@@ -840,3 +840,12 @@ fn rest_games(w: &mut crate::world::World, k: usize, games: &[usize]) -> Vec<Res
     }
     out
 }
+
+/// The rest of this season's high school games on the stand-in, for a
+/// measure that reads no high school game (`hs_engine_years` holds back the
+/// seasons after it).
+pub fn hs_stand_in(w: &mut crate::world::World) {
+    if let Some(hs) = &mut w.hs_season {
+        hs.on_engine = false;
+    }
+}

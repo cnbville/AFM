@@ -243,3 +243,90 @@ fn intention_is_no_promise_and_a_settled_clause_is() {
     assert_eq!(g.world.as_ref().unwrap().folk.promises.len(), promises);
     assert!(settled(&g, id).iter().any(|x| x.contains("his plan: play you as a true freshman")));
 }
+
+/// A plan about something for him is one he counts on (Cain 2026-12-22:
+/// "breaking a plan you agreed with a player costs you his trust"): it
+/// stays with him past the talk with what it is about, off the promise
+/// ledger, on his page and on his mind the next time you talk.
+#[test]
+fn a_plan_for_him_is_one_he_counts_on_past_the_talk() {
+    let (mut g, f, him) = game("plan-counts", true);
+    let f = f.unwrap();
+    let id = talk(&mut g, him, "role");
+    let promises = g.world.as_ref().unwrap().folk.promises.len();
+    let mut plan = act("plan", "start", "", "");
+    plan["when"] = "next_season".into();
+    plan["words"] = "I see you starting for us next year".into();
+    let v =
+        line(&mut g, &f, id, ear(vec![plan], vec![], false), "Good to hear.", "I see you starting for us next year.");
+    let h = heard(&v);
+    assert!(h.contains("a plan he'll count on, not a promise"), "{h}");
+    let w = g.world.as_mut().unwrap();
+    assert_eq!(w.folk.promises.len(), promises, "nothing on his promise ledger");
+    let x = w.folk.plans.last().expect("kept").clone();
+    assert!(x.to == him && x.what.is_some() && x.end.is_none(), "{x:?}");
+    w.today = w.today.add(3);
+    let page = g.call("people_player", &serde_json::json!({ "id": him })).unwrap();
+    let row = &page["plans"][0];
+    assert!(row["what"].as_str().unwrap().contains("a starting job") && row["words"] == x.words, "{row}");
+    // The next talk: he brings it, as a plan.
+    let id = talk(&mut g, him, "future");
+    line(&mut g, &f, id, ear(vec![], vec![], false), "Morning, Coach.", "Morning.");
+    let card = last(&f, VOICE);
+    assert!(card.contains("the coach told you his plan") && card.contains(&x.words), "{card}");
+    // Told he has no future here, it's gone, and he heard it from you.
+    let v = line(
+        &mut g,
+        &f,
+        id,
+        ear(vec![act("future", "no_future", "", "")], vec![], false),
+        "Then why'd you tell me that?",
+        "I don't see a spot for you here next year.",
+    );
+    assert_eq!(v["state"], "done");
+    let end = g.world.as_ref().unwrap().folk.plans[0].end;
+    assert!(matches!(end, Some((afm_engine::world::folk::plans::End::Changed, _))), "{end:?}");
+}
+
+/// What a line's plans are, for him to count on: the plan acts that name
+/// their kind and what the game took from a promise for a plan. A hope, a
+/// settled word and your word given aren't.
+#[test]
+fn hopes_and_promises_are_no_plan_he_counts_on() {
+    use super::super::ear::{Tags, reply};
+    use afm_engine::positions::Position;
+    let kinds = |acts: Vec<Value>, line: &str| {
+        let v = serde_json::json!({ "acts": acts, "hits": [], "dodged": false, "not_talk": false });
+        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(Position::CB) };
+        tags.plans(&reply(&v).unwrap(), &Default::default(), line, false)
+    };
+    let said = |a: &str, what: &str, words: &str| {
+        let mut x = act(a, what, "", "");
+        x["words"] = words.into();
+        x
+    };
+    let start = |a: &str, line: &str| kinds(vec![said(a, "start", line)], line).len();
+    assert_eq!(start("plan", "I see you starting next year"), 1);
+    assert_eq!(start("promise", "I see you starting next year"), 1, "heard as a promise, said as a plan");
+    assert_eq!(start("promise", "you'll start next year"), 0, "settled: a promise");
+    assert_eq!(start("plan", "I'm hoping you start next year"), 0, "a hope");
+    assert_eq!(start("plan", "maybe you start next year"), 0);
+    assert_eq!(start("plan", "I want to decide by Friday whether you start"), 0, "not decided");
+    assert_eq!(kinds(vec![said("plan", "", "blitz more")], "We'll blitz more").len(), 0, "nothing for him");
+    // What the ear puts in the value is a condition only when the line sets
+    // one.
+    let cond = |line: &str, value: &str| {
+        let mut x = said("plan", "touches", line);
+        x["value"] = value.into();
+        kinds(vec![x], line)[0].read.condition.clone()
+    };
+    assert_eq!(cond("The plan is to get you around 15 carries a game", "15 carries a game"), "");
+    assert_eq!(cond("If you have a good spring, the plan is more carries", "a good spring"), "practice");
+    // A move names its spot, in the value or in the words.
+    let mut to = said("plan", "position", "move you to safety");
+    let p = kinds(vec![to.clone()], "My plan is to move you to safety");
+    assert_eq!(p[0].position, Some(Position::S.index() as u8));
+    to["value"] = "S".into();
+    let p = kinds(vec![to], "My plan is to move you to safety");
+    assert_eq!((p[0].position, p[0].read.condition_words.as_str()), (Some(Position::S.index() as u8), ""));
+}

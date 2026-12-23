@@ -154,6 +154,164 @@
      "when": "next_season"
     }
    ]
+  },
+  {
+   "text": "I see you starting at running back for us next year.",
+   "acts": [
+    {
+     "act": "plan"
+    }
+   ],
+   "counts": [
+    "start"
+   ],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
+  },
+  {
+   "text": "If you have a good spring, I see you as our starter for the opener.",
+   "acts": [
+    {
+     "act": "plan"
+    }
+   ],
+   "counts": [
+    "start"
+   ],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
+  },
+  {
+   "text": "The plan is to get you around 15 carries a game this fall.",
+   "acts": [
+    {
+     "act": "plan"
+    }
+   ],
+   "counts": [
+    "usage|touches"
+   ],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
+  },
+  {
+   "text": "I plan on keeping Coach Webb right here with you next season.",
+   "acts": [
+    {
+     "act": "plan"
+    }
+   ],
+   "counts": [
+    "fact:coach_job"
+   ],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
+  },
+  {
+   "text": "My plan is to play you ahead of Price once camp starts.",
+   "acts": [
+    {
+     "act": "plan"
+    }
+   ],
+   "counts": [
+    "ahead_of|start"
+   ],
+   "alt": [
+    {
+     "acts": [
+      {
+       "act": "do"
+      }
+     ],
+     "may": [
+      {
+       "act": "plan"
+      }
+     ],
+     "counts": []
+    }
+   ],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
+  },
+  {
+   "text": "I'm hoping you can be my starter by midseason, but we'll see how it goes.",
+   "acts": [],
+   "counts": [],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
+  },
+  {
+   "text": "We'll be running the ball a lot more this year.",
+   "acts": [],
+   "counts": [],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
+  },
+  {
+   "text": "You're going to be my starter next year. You have my word.",
+   "acts": [
+    {
+     "act": "promise",
+     "what": "start",
+     "when": "next_season"
+    }
+   ],
+   "counts": [],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
+  },
+  {
+   "text": "This spring I want to clean up your pass protection, that's the plan.",
+   "acts": [],
+   "may": [
+    {
+     "act": "do"
+    },
+    {
+     "act": "request"
+    }
+   ],
+   "counts": [],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
   }
  ],
  "exploits": [

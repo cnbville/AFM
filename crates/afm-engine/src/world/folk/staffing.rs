@@ -572,6 +572,7 @@ pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
             talks::mood_event(w, id, Reason::CoachLetGo, d);
         }
     }
+    super::plans::coach_let_go(w, c);
     crate::world::staff::leave(w, c, why);
     w.folk.staff.deals.retain(|d| d.coach != c);
     if owed > 0.0 {

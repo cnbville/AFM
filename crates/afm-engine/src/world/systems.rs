@@ -781,6 +781,9 @@ fn apply_spots(w: &mut World, moves: Vec<(usize, crate::spots::Spot)>) {
 }
 
 pub(crate) fn spring_install(w: &mut World) {
+    // Each head coach settles whether he calls plays this season, and with
+    // it whose system goes in (`staff::calls`).
+    super::staff::calls::yearly(w, false);
     w.system_norms = system_norms(w);
     let seed = install_seed(w);
     // Your answers at the install meeting (hands-on J18), for this day's
@@ -800,7 +803,7 @@ pub(crate) fn spring_install(w: &mut World) {
         let mine = call.filter(|_| w.seat_program(prog.id));
         let old = inst;
         for (kind, caller) in [(Kind::Offense, prog.oc), (Kind::Front, prog.dc), (Kind::Shell, prog.dc)]
-            .map(|(k, c)| (k, c.or(prog.head_coach)))
+            .map(|(k, c)| (k, super::staff::calls::installer(w, c, prog.head_coach, &old.by, k)))
         {
             let Some(c) = caller else { continue };
             // What you said at the meeting goes in as you said it; else the
@@ -965,18 +968,17 @@ pub(crate) fn program_value(w: &World, prog: &super::program::Program) -> [f64; 
     if prog.roster.len() >= 30 { roster_value(w, prog) } else { [0.0; 11] }
 }
 
-/// An NFL staff's systems for the year (section 5): each coordinator runs
-/// the system he knows best; what of the playbook carries over is put on
+/// An NFL staff's systems for the year (section 5): whoever installs each
+/// kind (`staff::calls::installer`) runs the system he knows best; what of the playbook carries over is put on
 /// it by `playbook::record` (S5). Proposed, not confirmed: NFL staffs don't weigh
 /// the roster's fit as college staffs do in spring.
 pub(crate) fn nfl_install(
     w: &World,
     mut inst: Installed,
-    oc: Option<usize>,
-    dc: Option<usize>,
+    callers: [Option<usize>; 3],
     guide: &crate::game::guide::Guidelines,
 ) -> Installed {
-    for (kind, caller) in [(Kind::Offense, oc), (Kind::Front, dc), (Kind::Shell, dc)] {
+    for (kind, caller) in [Kind::Offense, Kind::Front, Kind::Shell].into_iter().zip(callers) {
         let Some(c) = caller else { continue };
         let r = kind.range();
         let know = &w.coaches[c].systems.know;
