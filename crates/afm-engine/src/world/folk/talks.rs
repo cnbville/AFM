@@ -1315,6 +1315,8 @@ pub enum Reason {
     /// A plan you told him didn't happen (`plans`): short of a broken
     /// promise, but he counted on it.
     PlanBroken = 28,
+    /// The head coach you work under sat him down (`ai_talks`).
+    HeadTalk = 29,
     // Live talks (the core declares them; the lanes that use them fill the
     // sizes). Their codes sit apart from the list above, so a reason a chips
     // lane adds there never takes one of their numbers in a save.
@@ -1357,6 +1359,7 @@ impl Reason {
             25 => Reason::SeasonOver,
             27 => Reason::OpenQuestion,
             28 => Reason::PlanBroken,
+            29 => Reason::HeadTalk,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
             42 => Reason::RecruitLie,
@@ -1365,7 +1368,7 @@ impl Reason {
     }
     /// Every reason, each read back from its code by `from_u8`
     /// (`tests::talks_matter`: a code left out reads as a talk with you).
-    pub const ALL: [Reason; 30] = [
+    pub const ALL: [Reason; 31] = [
         Reason::Talk,
         Reason::PromiseKept,
         Reason::PromiseBroken,
@@ -1393,6 +1396,7 @@ impl Reason {
         Reason::SeasonOver,
         Reason::OpenQuestion,
         Reason::PlanBroken,
+        Reason::HeadTalk,
         Reason::LieSeen,
         Reason::HardballHeard,
         Reason::RecruitLie,
@@ -1439,6 +1443,8 @@ impl Reason {
             (Reason::OpenQuestion, true) => "you answered a question his room asked",
             (Reason::OpenQuestion, false) => "still waiting on your answer to a question his room asked",
             (Reason::PlanBroken, _) => "a plan you told him didn't happen",
+            (Reason::HeadTalk, true) => "a talk with the head coach went well",
+            (Reason::HeadTalk, false) => "a talk with the head coach went badly",
             (Reason::LieSeen, _) => "found out something you told him wasn't true",
             (Reason::HardballHeard, _) => "heard what you said about him in his contract talks",
             (Reason::RecruitLie, _) => "what you told him when you recruited him wasn't true",
@@ -1765,27 +1771,27 @@ fn worry_old_on(w: &World, i: usize, portal: bool) -> Option<(Subject, String)> 
     })
 }
 
-/// The close friend who left your team lately and still weighs on him: a
+/// The close friend who left his team lately and still weighs on him: a
 /// cut, trade, transfer or graduation in the last four weeks, from a close
 /// tie (35+, as `ties::friends`; a family tie counts) whose leaving dipped
-/// his mood (`ties::your_week`), and not back on the roster since. The
-/// strongest such tie, by the friend's id.
+/// his mood (`ties::week`), and not back on the roster since. The strongest
+/// such tie, by the friend's id.
 pub fn friend_gone(w: &World, id: u32) -> Option<u32> {
     let today = w.today;
-    let gone = &w.folk.ties.gone;
-    if !gone.iter().any(|g| g.0 == id) {
+    let gone = w.folk.ties.lost(id);
+    if gone.is_empty() {
         return None;
     }
-    let roster = Team::seat(w).map(|t| t.roster(w)).unwrap_or_default();
+    let roster = super::person(w, id).and_then(|i| claims::team_of(w, i)).map(|t| t.roster(w)).unwrap_or_default();
     gone.iter()
-        .filter(|g| g.0 == id && g.2 >= FRIEND_HIT && g.3.days_to(today) <= 28)
+        .filter(|g| g.2 >= FRIEND_HIT && g.3.days_to(today) <= 28)
         .filter(|g| super::person(w, g.1).is_some_and(|j| !roster.contains(&j)))
         .max_by_key(|g| (g.2, g.3))
         .map(|g| g.1)
 }
 
 /// A close friend (`ties::friends`): his leaving dips the mood by 0.06 or
-/// more (0.12 x strength / 70, `ties::your_week`).
+/// more (0.12 x strength / 70, `ties::week`).
 const FRIEND_HIT: u8 = 35;
 
 /// His closest friend still on your roster.
@@ -2731,6 +2737,23 @@ pub(crate) fn praise_truth(w: &World, i: usize) -> f32 {
 /// for the day he's having.
 pub(crate) fn landing(w: &World, i: usize, m: Move, t: Tone, subject: Subject, rest: Rest, seed: u64) -> (f32, f32) {
     let p = &w.people[i];
+    let ear = 0.6 + 0.8 * p.trust + super::bonds::ear_you(w, p.player.id);
+    landing_on(w, i, m, t, subject, rest, ear, seed)
+}
+
+/// `landing` for whoever is talking: `ear` is how much of it he hears.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn landing_on(
+    w: &World,
+    i: usize,
+    m: Move,
+    t: Tone,
+    subject: Subject,
+    rest: Rest,
+    ear: f32,
+    seed: u64,
+) -> (f32, f32) {
+    let p = &w.people[i];
     let tr = &p.player.personality.traits;
     let z = |x: Trait| tr.z(x) as f32;
     let comp = ((p.player.personality.competitiveness - 10.0) / 10.0) as f32;
@@ -2795,10 +2818,9 @@ pub(crate) fn landing(w: &World, i: usize, m: Move, t: Tone, subject: Subject, r
         Tone::Firm => (0.02 * z(Trait::Professionalism), 0.0),
         Tone::Calm => (0.01 + 0.02 * z(Trait::Temper).max(0.0), 0.0),
     };
-    // His trust in you colours everything: a player who doesn't trust you
-    // hears less of it (topic 3); one close to you hears more (coach and
-    // player bonds: + 0.3 x closeness).
-    let ear = 0.6 + 0.8 * p.trust + super::bonds::ear_you(w, p.player.id);
+    // His trust in the man talking colours everything: a player who doesn't
+    // trust him hears less of it (topic 3); one close to him hears more
+    // (coach and player bonds: + 0.3 x closeness).
     let noise = (super::roll_n(w, seed, p.player.id as u64) as f32) * 0.025;
     ((dt + tt) * ear + noise - rest.cost, (dm + tm) * ear + noise)
 }
@@ -5867,7 +5889,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
             parent_calls(w, d);
             exit_meetings(w, d);
         }
-        ai_talks(w, d);
+        crate::world::clock::timed("ai talks", || ai_talks(w, d));
     }
 }
 
@@ -6014,41 +6036,68 @@ fn exit_note(w: &World, s: &Scene, i: usize, sheet: &Sheet) -> String {
     }
 }
 
-/// AI coaches talk too (topic 5): each week an AI head coach sees his
-/// unhappiest players. Since talk facts lane L4 he has your talk: what's on
-/// the player's mind, the move he reads as best (his relationships rating
-/// is how well he reads it) and the same landing (`talk_points::ai_talk`).
+/// AI coaches talk too (topic 5): each week in season, every second one out
+/// of it, a head coach who isn't you sits down with his unhappiest players,
+/// at every college, NFL club and high school (people gap 14: it was the
+/// colleges alone, so an NFL star or a school senior who soured stayed sour).
+/// Since talk facts lane L4 he has your talk: what's on the player's mind,
+/// the move he reads as best (his relationships rating is how well he reads
+/// it), the player's trust and closeness to him, and the same landing
+/// (`talk_points::ai_talk`).
 fn ai_talks(w: &mut World, d: Date) {
-    let seat = Team::run(w);
-    let in_season = d >= w.dates.fall_camp && d <= w.dates.bowl_season.1;
-    if !in_season && d.weekday() == Weekday::Mon && d.0 % 14 != 0 {
-        return;
-    }
-    let mut moves: Vec<(usize, f32, f32)> = Vec::new();
-    for p in 0..w.programs.len() {
-        if seat == Some(Team::College(p)) {
-            continue;
-        }
-        let Some(c) = w.programs[p].head_coach else { continue };
-        let rel = w.coaches[c].ability().relationships as f32;
-        let mut worst: Vec<(usize, f32)> = w.programs[p]
-            .roster
-            .iter()
-            .copied()
-            .filter(|&i| w.people[i].stage == Stage::College && w.people[i].mood < -0.3)
-            .map(|i| (i, w.people[i].mood))
-            .collect();
-        worst.sort_by(|a, b| a.1.total_cmp(&b.1));
-        // The same talk as yours (talk facts lane L4, rule 8): his topic, the
-        // move he reads best and how it lands.
-        for (i, _) in worst.into_iter().take(2) {
-            let (dt, dm) = tp::ai_talk(w, i, rel, 0xA17A ^ (d.0 as u64) << 20 ^ i as u64);
-            moves.push((i, dt, dm));
-        }
-    }
-    for (i, dt, dm) in moves {
+    use rayon::prelude::*;
+    let dates = &w.dates;
+    let second = d.0 % 14 == 0;
+    let school = second || (d >= dates.fall_camp && d <= dates.bowl_season.1);
+    let pro = second || (d >= dates.veterans_report && d <= dates.super_bowl);
+    let me = w.career.as_ref().map(|k| k.coach);
+    let world: &World = w;
+    let college = world.programs.iter().filter(|_| school).map(|p| (&p.roster, p.head_coach));
+    let clubs = world.clubs.iter().zip(&world.nfl).filter(|_| pro).map(|(k, t)| (&k.roster, t.head_coach));
+    let schools = world.high_schools.iter().filter(|_| school).map(|h| (&h.roster, h.coach));
+    let heads: Vec<(&Vec<usize>, usize)> =
+        college.chain(clubs).chain(schools).filter_map(|(r, c)| Some((r, c.filter(|&c| Some(c) != me)?))).collect();
+    // Each talk reads only its own player, so the teams go on every core and
+    // the talks land in team order.
+    let moves: Vec<(usize, usize, f32, f32)> = heads
+        .par_iter()
+        .with_min_len(16)
+        .flat_map_iter(|&(roster, c)| {
+            let mut worst: Vec<(usize, f32)> = roster
+                .iter()
+                .map(|&i| (i, &world.people[i]))
+                .filter(|(_, p)| p.mood < UNHAPPY && p.stage != Stage::Done)
+                .map(|(i, p)| (i, p.mood))
+                .collect();
+            worst.sort_by(|a, b| a.1.total_cmp(&b.1));
+            worst.truncate(TALKS_A_WEEK);
+            // The same talk as yours (talk facts lane L4, rule 8): his topic,
+            // the move he reads best and how it lands.
+            worst.into_iter().map(move |(i, _)| {
+                let (dt, dm) = tp::ai_talk(world, i, c, 0xA17A ^ (d.0 as u64) << 20 ^ i as u64);
+                (i, c, dt, dm)
+            })
+        })
+        .collect();
+    // On your own team (you work under him) it is a reason you can see.
+    let yours = Team::seat(w).map(|t| t.roster(w)).unwrap_or_default();
+    for (i, c, dt, dm) in moves {
         let p = &mut w.people[i];
-        p.trust = (p.trust + dt).clamp(0.0, 1.0);
-        p.mood = (p.mood + dm).clamp(-1.0, 1.0);
+        // The trust he keeps is in the coach camp read him with: a new one's
+        // starts at his first camp.
+        if p.trust_in == c as u32 {
+            p.trust = (p.trust + dt).clamp(0.0, 1.0);
+        }
+        if yours.contains(&i) {
+            let id = p.player.id;
+            mood_event(w, id, Reason::HeadTalk, dm);
+        } else {
+            p.mood = (p.mood + dm).clamp(-1.0, 1.0);
+        }
     }
 }
+
+/// An AI head coach sees the men under this mood, the unhappiest first, this
+/// many in a week he has talks.
+const UNHAPPY: f32 = -0.3;
+const TALKS_A_WEEK: usize = 2;

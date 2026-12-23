@@ -390,7 +390,15 @@ fn brother_of(w: &mut World, i: usize) -> u32 {
     w.people[k].camp_stars = 3;
     let (a, b) = (w.people[i].player.id, w.people[k].player.id);
     let mut list = w.folk.ties.list.clone();
-    list.push(Tie { a, b, kind: TieKind::Family, strength: 90, since: w.year as i16, together: false });
+    list.push(Tie {
+        a,
+        b,
+        kind: TieKind::Family,
+        strength: 90,
+        since: w.year as i16,
+        together: false,
+        at: afm_engine::world::folk::ties::NOWHERE,
+    });
     let mut ties = Ties::default();
     ties.list = list;
     ties.drawn = w.folk.ties.drawn;

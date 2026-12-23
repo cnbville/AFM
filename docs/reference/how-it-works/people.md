@@ -1,5 +1,7 @@
 # People: how it works today
 
+Every AI head coach's talks with unhappy players and friends leaving on every roster (people gap 14: `world/folk/talks.rs`, `ai_talks`; `world/folk/ties.rs`, `week`) added over main 70b9711 on 2026-12-23, before it merged.
+
 An assistant's powers (`folk::Team::run`, `Team::to_run`; `boss::over_you`; `game::live::Job`) added over main 90cdd8c on 2026-12-23, before it merged.
 
 College and high school trouble night by night, games owed counted by games played, and team rules that move the risk (`world/folk/offfield.rs`) added over main 90cdd8c on 2026-12-22, before it merged.
@@ -106,7 +108,7 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
 - How often do pros get in trouble? A daily base of 3%/365.25 before 2014, 2.2%/365.25 from 2014 (the same year's rate as the old weekly roll), scaled 0.25-2.5x by professionalism, stability and temper, rolled overnight every day; rulings come in office hours on their day, and suspensions count down each Tuesday (`world/people.rs`, `pro_arrests_day`, `pro_rulings_day`, `pro_trouble_week`).
 - Can grades cost a player practice? Yes, when you set the grades rule on People's Rules tab or give academic support the say in her report: a man behind in class at the Monday grade check sits practice (and games if set) until a check clears him, and the time goes to tutoring (see Grades and practice) (`world/folk/grades_rule.rs`).
 - Do AI teams have team rules? Yes: every AI NFL club, college and high school keeps its head coach's book (`ai_book`) and its players break it by the same weekly risk as yours; the coach sees and punishes some (see AI teams' rules) (`world/folk/rules.rs`, `ai_week`). The scenes and choices are only for your team (`your_week`).
-- Do friends matter? Yes. A friend leaving dips mood (your team). A friend's portal entry raises a college player's lean. Each friend on an NFL club adds 4% to the ties part of its free-agent score (weight 0.4 of ten parts), two at most (`world/folk/ties.rs`; `world/people.rs`, `ties_q`).
+- Do friends matter? Yes. A friend leaving dips the mood of the one who stayed, on every college and NFL roster and your high school's. A friend's portal entry raises a college player's lean. Each friend on an NFL club adds 4% to the ties part of its free-agent score (weight 0.4 of ten parts), two at most (`world/folk/ties.rs`; `world/people.rs`, `ties_q`).
 - Can a cut create a grudge? Yes, a veteran cut before his deal ran out, waived or not; so can a trade (see Grudges) (`world/pro/mod.rs`, `release_with`; `world/pro/trades.rs`, `trade_hurt`).
 - What happens to a man's promises, sits and stories when he leaves a team? They close the night he leaves, at your team and at every AI team, with a closing beat on each story; a man in the portal is still his team's until he lands (`world/folk/leaving.rs`; "A leaver's file closes" below).
 - How many talk hours do I get? 10 a week in season, 16 out of it. A one-on-one costs 1 (`world/folk/talks.rs`, `week_budget`, `start_talk`).
@@ -114,7 +116,7 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
 - Who gives the AI's talks? Its head coach: he scores every option on his room and picks the best, read with noise 0.12 x (1.7 - 0.07 x motivation) and a lean to fiery from his temper (`game/talk.rs`, `coach_pick`).
 - Do home visits change a recruit's choice? Yes: each school's case with him (its best point in each group, -0.012 to +0.03 a point, the whole case -0.03 to +0.06) adds to that school's pull, in both the yearly feel and signing day (`world/folk/case.rs`, `lands`, `Case::total`; `world/folk/dialogue.rs`, `home_talk`; `world/recruiting.rs`, `appeal`). See "Recruit and portal talks" below.
 - Do job interviews matter? Yes, for head jobs: three answers, each +0.45 on what the panel wants, 0 a step off, -0.3 the opposite, plus 0.015 x (Aura - 10); a missed interview is -1.0 in the hiring score. An answer about your past that your record contradicts is still on the table in plain words, marked as such; said, it can't earn its hit and costs the panel's trust, 0.15 to 0.3 by the panel's honesty (below) (`world/folk/dialogue.rs`, `interview_answer`, `interview_answers`, `against_cost`, `interview_bonus`; `world/front_office/market.rs`, `bonus`).
-- Do AI coaches talk to players? College only. Every second Monday out of season (weekly in season), each AI head coach talks to his 2 unhappiest players (mood < -0.3). Since talk facts lane L4 it is your talk: the topic is what's on the player's mind that the coach knows, any move the topic offers in any of the four tones (no promise); he reads the man right 0.25 + 0.035 x relationships of the time, the old chance of a good talk (`AI_READ_RIGHT`), and then picks the move that lands best, else one from the worse half of his options; it lands through the same `landing` as yours, with no promise and no side effect (`world/folk/talks.rs`, `ai_talks`; `world/folk/talk_points.rs`, `ai_talk`). It was a flat roll before (good 0.25 + 0.035 x relationships of the time).
+- Do AI coaches talk to players? Yes, at every college, NFL club and high school since people gap 14 (2026-12-23; it was the colleges alone). Every head coach who isn't you sits down with his 2 unhappiest players under a mood of -0.3: weekly in season (college and high school from fall camp to the end of bowl season, the NFL from the veterans' report day to the Super Bowl), every second Monday otherwise (`UNHAPPY`, `TALKS_A_WEEK`). It is your talk: the topic is what's on the player's mind that the coach knows, any move the topic offers in any of the four tones (no promise). He reads the man right 0.25 + 0.035 x his relationships of the time (`AI_READ_RIGHT`) and then picks the move that lands best, else one from the worse half of his options, so a poor one can make it worse. The player hears him by his trust in him (a fresh one for a coach he has just met) and how close they are; it lands through the same `landing_on` as yours, with no promise and no side effect. The trust it moves is his trust in that coach, only once a camp has read it with him. When you work under the head coach, a talk with one of your men is a reason you see ("a talk with the head coach went well") (`world/folk/talks.rs`, `ai_talks`; `world/folk/talk_points.rs`, `ai_talk`). Not covered: a man he sat down with last week counts in full again, where yours count less on the same point.
 - What can a talk stand on? The fact sheet: `claims::player`, `roster`, `recruit` and `team` give every talking point that is true today, the one most on his mind first. The one-on-ones (lane L4), the press (a man in trouble) and the boss's midseason check-in read it (lane L10), and the recruit and portal talks read `claims::recruit` (lane L5, `world/folk/pitch.rs`); the staff and scouting rooms have their own reader (lane L11, `claims/rooms.rs`), and so do your team's rooms (lane L9, `claims/team_rooms.rs`: the team talk, the first team meeting, a parent's call, the exit meetings, game day words) (`world/folk/claims/mod.rs`).
 - Can a line name last week's game in April? Not from the sheet: a game is on it for 7 days, a job won or lost for 28, a broken promise for 120 (`world/folk/claims/kinds.rs`, the catalogue; `sheet.rs`, `fresh`).
 
@@ -217,6 +219,28 @@ People gaps 2 and 8 (2026-12-22). Before this lane a mood was read once a year a
 - Portal entries 5,377 (5,422 before). Head coaches changed 156 and 8 (142 and 5): one season, too few to call.
 - Run time: 363 CPU seconds against 362 for the same eight months, so nothing to notice in a full world.
 
+### Every head coach talks, every friend counts (people gap 14)
+
+Before this (2026-12-23) only college head coaches sat down with unhappy players, and a friend leaving hurt only on your roster. Now every NFL and high school head coach does it too (Quick answers, "Do AI coaches talk to players?"), and every roster with ties feels who left ("Relationships", below). Sizes are the built ones, proposed, not confirmed.
+
+**One season, before and after** (`mood_check`, world seed 821 at scale 0.03 with one past year, 1 July to 1 March, the same file for both; games part ways once moods differ):
+
+| | Before | After |
+|---|---|---|
+| NFL players under -0.3, 28 August / 3 December / 1 March | 0.9% / 5.4% / 6.5% | 0.0% / 3.1% / 5.5% |
+| High school players under -0.3, the same days | 0.3% / 0.6% / 0.4% | 0.1% / 0.1% / 0.1% |
+| NFL players unhappy (below -0.15), 3 December / 1 March | 17% / 20% | 16% / 24% |
+| FBS players unhappy, the same | 15% / 15% | 14% / 17% |
+| Mean mood on 3 December, NFL / FBS / high school | 0.04 / 0.04 / 0.07 | 0.03 / 0.06 / 0.08 |
+| High schoolers very unhappy in August, their trust in the coach by March | 0.35 | 0.65 |
+| College and NFL players who lost a close friend in the 28 days before 1 March | not read | 2,743 |
+
+- The talks reach the few who are far down, not the room: a losing NFL team still has 49% unhappy on 3 December (49% before).
+- The NFL's and the FBS's few points more unhappy on 1 March come when friends leave once the season is over (one season, not separated from the rest).
+- Portal entries 5,078 (5,135 before), head coaches changed 109 and 8 (110 and 7), "lost the locker room" at 3 teams (5).
+- NFL trade requests (`ask_check 0.02 2 811 4`, the same file for both): 7.2 a season (8.8 before) over four seasons, inside what four seasons swing by.
+- Run time: 240 seconds for the eight months against 287 before, so nothing to notice in a full world.
+
 ## The room (captains and team mood)
 
 - Run at each college camp and NFL camp (`world/people.rs`, `settle_room`); the mood is read again after every game ("The season", above).
@@ -254,7 +278,7 @@ People gaps 2 and 8 (2026-12-22). Before this lane a mood was read once a year a
 - **Family**: an older brother from the same high school with the same surname, strength 90.
 - **Fading**: ties apart lose a third a year (family excepted). Ties under 15 are dropped. A "close friend" is strength 35+ (`friends`).
 - **Effects**:
-  - Your roster, weekly: a friend leaving gives -0.12 x strength/70 mood, and who left whom is kept four weeks for the talk about it (`Ties::gone`). Your first look in a new job (inside 7 days of starting) only brings the ties up to date: who left before you came costs no mood and makes no subject. With 2+ friends at 45+ on the roster, +0.015 each (up to 4) a month (`your_week`).
+  - Every roster with ties (each college, each NFL club and your high school), weekly: a friend leaving gives the one who stayed -0.12 x strength/70 mood, and who left whom is kept four weeks for the talk about it (`Ties::gone`, `Ties::lost`; an AI coach's talk can be about it too). It was your roster alone before people gap 14 (2026-12-23). A tie keeps the roster the two shared (`Tie::at`), so the man who left is never the one who's hurt, and two friends who move together lose nothing. The first look after more than two weeks without one (a file from before, a new world) only brings the ties up to date: who left before it costs no mood and makes no subject. On camp day the week is read before the new friendships are drawn. With 2+ friends at 45+ on the roster, +0.015 each (up to 4) on the first Monday of a month (`week`). On your roster both are reasons you see, on the others they move the mood itself.
   - College: a 45+ friend entering the portal multiplies a leaning player's lean by 1 + 0.25 x role x strength/100 x (1 + 0.04 x (loyalty - 10)), where role is 0.4 for last season's starter, 0.7 for a rotation player and 1 for anyone else: a starter weighs what he has before following a friend (Cain 2026-11-03; the sizes proposed, not confirmed) (`portal_pull`).
   - Free agency: +4% per friend on the club to the ties part of the offer score, at most 2 (`world/people.rs`, `ties_q`).
 

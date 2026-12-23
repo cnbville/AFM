@@ -968,7 +968,7 @@ fn friend_left(r: &Reader, m: &Man) -> Option<Point> {
     }
     let w = r.w;
     let gone = talks::friend_gone(w, m.id)?;
-    let day = w.folk.ties.gone.iter().filter(|g| g.0 == m.id && g.1 == gone).map(|g| g.3).max()?;
+    let day = w.folk.ties.lost(m.id).iter().filter(|g| g.1 == gone).map(|g| g.3).max()?;
     let name = r.name(gone)?;
     Some(Point::new(Kind::FriendLeft).on(day).text("gone", words::first(&name)).refer(Ref::Player(gone)))
 }

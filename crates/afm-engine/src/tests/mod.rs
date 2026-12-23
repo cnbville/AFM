@@ -2,6 +2,7 @@
 //! national class lives in afm-tools (it needs the debug summary).
 
 mod after_meeting;
+mod ai_head_talks;
 mod ai_promises;
 mod answers;
 mod aptitude;
