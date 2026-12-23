@@ -3,7 +3,9 @@
 //! gives the same league. High school, whose class is the quickest to make.
 
 use afm_engine::attributes::Attr;
+use afm_engine::craft::Craft;
 use afm_engine::game::roster::depth_chart;
+use afm_engine::game::synthetic::typical_craft;
 use afm_engine::player::Level;
 use afm_engine::positions::{Position, overall_for};
 use afm_tools::league::{test_league, test_league_people};
@@ -39,4 +41,21 @@ fn a_seed_gives_the_same_league_and_no_man_twice() {
         faces.dedup();
         assert_eq!(faces.len(), men.len(), "a man is on the team twice");
     }
+}
+
+/// A level plays as it did with flaws and tools in: the engine reads a man's
+/// points against his level's typical starter's, who carries what the
+/// level's men carry, so their mean read is about 0.
+#[test]
+fn flaws_and_tools_read_about_the_level() {
+    let level = Level::HS;
+    let league = test_league(level, 128, 9);
+    let corners: Vec<_> = league
+        .iter()
+        .flat_map(|t| depth_chart(t, 4.0).list(Position::CB).iter().take(2).map(|&i| &t.players[i]).collect::<Vec<_>>())
+        .collect();
+    let mean = corners.iter().map(|p| p.craft_vs(Craft::Peeks, level, 0.0)).sum::<f64>() / corners.len() as f64;
+    let typ = typical_craft(level, Position::CB, Craft::Peeks);
+    assert!(typ < 0.0, "corners carry it: {typ}");
+    assert!(mean.abs() < 0.6, "{mean}");
 }

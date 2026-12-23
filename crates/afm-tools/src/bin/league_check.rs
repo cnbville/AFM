@@ -14,6 +14,12 @@
 //! apart the men are there. The last line sums it up: the mean gap over every
 //! watched rating of every starter, in points.
 //!
+//! `league_check typical <file>`: the typical men the engine reads players
+//! about at every level (`game::synthetic::Typical`), measured on the test
+//! league's kind of teams; `crates/afm-engine/data/typical_men.csv` is this
+//! file. With `<level> <teams file...>` after it, on those worlds' teams, to
+//! compare.
+//!
 //! `league_check table <level> <teams file...>`: a level's chart for
 //! `league_chart.rs`, measured on those worlds' teams: how each place on the
 //! depth chart is rated, the men a team carries, its staff and what it runs.
@@ -21,6 +27,7 @@
 use afm_engine::attributes::Attr;
 use afm_engine::game::GameTeam;
 use afm_engine::game::roster::{GamePlayer, depth_chart, starters};
+use afm_engine::game::synthetic::{LEVELS, Typical};
 use afm_engine::player::Level;
 use afm_engine::positions::{Position, overall_for, raw_weight};
 use afm_engine::tendencies::Tend;
@@ -84,15 +91,19 @@ fn main() {
             println!("{} teams, {} games", t.0.len(), t.2.len());
         }
         "table" => {
-            let mut teams: Vec<GameTeam> = args[2..]
-                .iter()
-                .flat_map(|f| {
-                    let t: afm_tools::ab::CollegeTeams =
-                        serde_json::from_slice(&std::fs::read(f).expect("a teams file")).expect("a teams file");
-                    t.0
-                })
-                .collect();
-            table(level, &mut teams);
+            table(level, &mut worlds(&args[2..]));
+        }
+        "typical" => {
+            let mut out = Typical::header();
+            if args.len() > 2 {
+                let level = division(word(2)).0;
+                out += &Typical::measure(level, &worlds(&args[3..])).rows(level);
+            } else {
+                for level in LEVELS {
+                    out += &Typical::measure(level, afm_tools::league::typical_league(level)).rows(level);
+                }
+            }
+            std::fs::write(word(1), out).expect("write the typical men");
         }
         "men" => {
             let world: afm_tools::ab::CollegeTeams =
@@ -106,9 +117,21 @@ fn main() {
             men(level, &world.0, &test);
         }
         _ => eprintln!(
-            "league_check read <level> <world file> <teams file> | men <level> <teams file> [seed] [old] | table <level> <teams file...>"
+            "league_check read <level> <world file> <teams file> | men <level> <teams file> [seed] [old] | typical <file> [<level> <teams file...>] | table <level> <teams file...>"
         ),
     }
+}
+
+/// The teams in teams files.
+fn worlds(files: &[String]) -> Vec<GameTeam> {
+    files
+        .iter()
+        .flat_map(|f| {
+            let t: afm_tools::ab::CollegeTeams =
+                serde_json::from_slice(&std::fs::read(f).expect("a teams file")).expect("a teams file");
+            t.0
+        })
+        .collect()
 }
 
 fn men(level: Level, world: &[GameTeam], test: &[GameTeam]) {

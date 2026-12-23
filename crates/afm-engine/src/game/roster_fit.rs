@@ -267,10 +267,19 @@ pub struct LeagueMen {
     weight: Vec<f32>,
     /// The mean hitter read of the men listed at free safety and at strong
     /// safety (`scrimmage::hitter`), as `synthetic::typical_hitter` reads
-    /// the level's: the safeties' shell lean sits about them.
+    /// the level's: the safeties' shell lean sits about them. The third
+    /// number says which typical safety the read is about (`HIT_ABOUT`).
     #[serde(default)]
     hit: Vec<f32>,
 }
+
+/// The typical safety `LeagueMen::hit` is read about: 1 since 2026-12-23,
+/// when the level's typical men became a world's starters
+/// (`synthetic::typical`). A table saved before that holds two numbers about
+/// the old man; read beside today's hitter reads it would lean every
+/// safety of the season one way, so it is read as no table and the level's
+/// typical hitter stands in until the next season's table.
+const HIT_ABOUT: f32 = 1.0;
 
 /// A league's typical men being summed, team by team in the league's order,
 /// so a world reads the same table on any machine and core count, and a
@@ -356,6 +365,7 @@ impl LeagueSum {
                 (_, 0) => super::synthetic::typical_hitter(level, spot) as f32,
                 (v, m) => (v / m as f64) as f32,
             })
+            .chain([HIT_ABOUT])
             .collect();
         LeagueMen { men, cols: ROW as u16, teams: self.teams, weight, hit }
     }
@@ -373,10 +383,10 @@ impl LeagueMen {
 
     /// The mean hitter read of the men the league lists at free safety
     /// (`Spot::FS`) or strong safety (anything else), None for a table from
-    /// before it kept them.
+    /// before it kept them or from about an older typical safety.
     pub fn hitter_at(&self, spot: crate::spots::Spot) -> Option<f64> {
-        match self.hit.len() {
-            2 => Some(self.hit[if spot == crate::spots::Spot::FS { 0 } else { 1 }] as f64),
+        match self.hit[..] {
+            [fs, ss, HIT_ABOUT] => Some(if spot == crate::spots::Spot::FS { fs } else { ss } as f64),
             _ => None,
         }
     }
