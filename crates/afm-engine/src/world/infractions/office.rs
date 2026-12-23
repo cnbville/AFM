@@ -508,7 +508,9 @@ fn his_part(a: &Act, hc: usize) -> Option<Part> {
 /// The chance a head coach reports it.
 pub fn reports(w: &World, a: &Act, hc: Option<usize>) -> f64 {
     let Some(hc) = hc else { return NO_HEAD };
-    let staff = matches!(a.by, Party::Coach(c) if c != hc) || matches!(a.by, Party::Aide(..)) || a.staff.is_some();
+    let staff = matches!(a.by, Party::Coach(c) if c != hc)
+        || matches!(a.by, Party::Aide(..) | Party::Assistant(_))
+        || a.staff.is_some();
     let p = reports_by_part(his_part(a, hc), staff);
     let m: Makeup = makeup::makeup(w, Them::Coach(hc));
     let hot = if crate::world::staff::hot_seat::on(w, hc) { HOT } else { 1.0 };
@@ -633,7 +635,7 @@ pub fn level_three(a: &Act) -> bool {
 pub fn reinstatement(a: &Act) -> bool {
     let staff = |p: &Party| match *p {
         Party::Coach(c) => Some(c) == a.head || Some(c) == a.staff,
-        Party::Aide(..) | Party::You => true,
+        Party::Aide(..) | Party::Assistant(_) | Party::You => true,
         _ => false,
     };
     matches!(a.by, Party::Player(_))

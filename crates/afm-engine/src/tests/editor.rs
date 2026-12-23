@@ -279,3 +279,16 @@ fn the_note_on_his_page_says_what_you_changed_and_forgets_it_once_undone() {
     }
     assert!(editor::touched(&w, id).is_null(), "every edit undone: no note");
 }
+
+/// The staffs that place him read his frame's height, so a new height moves
+/// it with him, and an undo brings both back.
+#[test]
+fn a_new_height_moves_the_frame_his_staff_places_him_by() {
+    let (mut w, k, id) = boy();
+    w.set_editor(true);
+    let was = w.people[k].player.body;
+    editor::apply(&mut w, id, &edits(&[("b.height", json!(was.height.round() + 4.0))]), false).unwrap();
+    let now = w.people[k].player.body;
+    assert!((now.height - was.height).abs() > 3.0);
+    assert!((now.frame_height - was.frame_height - (now.height - was.height)).abs() < 1e-9);
+}

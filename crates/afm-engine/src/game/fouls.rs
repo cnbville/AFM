@@ -82,7 +82,13 @@ pub fn penalty(book: Fouls, year: i32, kind: FoulKind, side: usize, crossed: boo
             // NFHS: 15 from the previous spot, a first down only to 2012.
             Fouls::Nfhs => p(15.0, year < 2013),
         },
-        K::OffensivePassInterference => p(if book == Fouls::Nfl { 10.0 } else { 15.0 }, false),
+        // The NFL's 10; the NCAA's 15 to 2025 and 10 from 2026; the NFHS's
+        // 15.
+        K::OffensivePassInterference => match book {
+            Fouls::Nfl => p(10.0, false),
+            Fouls::Ncaa => p(if year >= 2026 { 10.0 } else { 15.0 }, false),
+            Fouls::Nfhs => p(15.0, false),
+        },
         K::RoughingPasser => p(15.0, true),
         // NFHS gives an automatic first down only for roughing the passer,
         // kicker, holder or snapper.
@@ -376,7 +382,11 @@ pub fn missed_fg_spot(rules: &Rules, los: f64, kick: f64, landed: Option<f64>, g
 
 /// Where the receiving team takes a kickoff that goes out of bounds (its
 /// own frame), from a free kick at `from` (the kicking team's yard line).
-/// The NFL its 40 (and the other leagues their own book's spot). College:
+/// The NFL 25 yards beyond the spot of the kick (the 40 from the 35, the
+/// 25 from the 50), 30 yards to 2010 (the 40 from the 30) and on a
+/// safety's free kick (the 50 from the 20); a kick short of the landing zone goes to
+/// the same spot (rules 6-1-5 and 6-2-3), and the other leagues have their
+/// own book's. College:
 /// its 35 through 2007, its 40 in 2008-2011, then 30 yards beyond the spot
 /// of the kick (the 35 from the 35). NFHS: 25 yards beyond it (the 35 from
 /// the 40). A spot measured from the kick moves with a free kick from
@@ -387,7 +397,7 @@ pub fn kick_out_spot(rules: &Rules, from: f64, goal: f64) -> f64 {
     }
     let beyond = |y: f64| (goal - from - y).clamp(1.0, goal - 1.0);
     match rules.foul_book() {
-        Fouls::Nfl => rules.code.kick_out_spot,
+        Fouls::Nfl => beyond(if season(rules.year) <= 2010 || from <= 20.0 { 30.0 } else { 25.0 }),
         Fouls::Ncaa => match season(rules.year) {
             ..=2007 => 35.0,
             2008..=2011 => 40.0,

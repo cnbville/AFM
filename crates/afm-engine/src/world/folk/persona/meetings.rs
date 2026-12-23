@@ -45,7 +45,7 @@ use crate::world::folk::{self as folk, Team, facts, takeover};
 /// JobCall and Family never took a typed line (nobody stored is across:
 /// a trip you go on or skip, a game director or search firm on the line,
 /// your own family), and HireReaction is the papers (`scene::NO_BOX`).
-pub const KINDS: [Kind; 20] = [
+pub const KINDS: [Kind; 21] = [
     Kind::Plan,
     Kind::Tour,
     Kind::Recruiting,
@@ -66,6 +66,7 @@ pub const KINDS: [Kind; 20] = [
     Kind::CombineTalk,
     Kind::Ground,
     Kind::Date,
+    Kind::Captains,
 ];
 
 /// Whether a meeting is one of these.

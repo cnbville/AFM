@@ -1617,6 +1617,13 @@ pub(crate) fn squad_team(
             head: coach.map(|c| season::coach_bold(w, c)),
         },
     );
+    // Your assistants a ruling keeps off the sideline: fewer eyes on their
+    // side, so it adjusts less during the game (infractions lane IF7).
+    if seat {
+        for (offense, c) in [(true, &mut team.staff.offense), (false, &mut team.staff.defense)] {
+            c.adaptation = (c.adaptation - w.hs_staff_missed(h, offense)).max(1.0);
+        }
+    }
     super::guide::apply(w, &mut team, guide, coach, coach);
     team.give_orders(crate::player::Level::HS);
     if varsity && w.seat_school() == Some(h) {
