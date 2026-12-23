@@ -124,6 +124,7 @@ mod infractions_office;
 mod infractions_review;
 mod infractions_store;
 mod infractions_yours;
+mod injury_ruling;
 mod install_meet;
 mod jan1;
 mod job_change;

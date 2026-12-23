@@ -74,6 +74,11 @@ pub fn chart(w: &World, i: usize) -> Chart {
         c.days = c.days.max(today.days_to(back).max(0) as u32);
         c.kind = c.kind.or(kind);
     }
+    // A pro's days out carry no kind; the part healing from it does
+    // (`training.healing`, every injury at every level).
+    if c.days > 0 && c.kind.is_none() {
+        c.kind = w.training.healing.get(&id).filter(|h| h.back > today).map(|h| h.kind);
+    }
     c.rushed = w.folk.rushed.iter().filter(|x| x.0 == id && x.1.days_to(today) <= 56).map(|x| x.1).max();
     c.majors = p
         .player
