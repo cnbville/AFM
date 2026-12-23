@@ -1,5 +1,7 @@
-//! Your staff's mock of the picks before yours: the public's grades, each
-//! club's needs as anyone can read them off its depth chart, and the noise
+//! Your staff's mock of the picks before yours: the public's grades, what
+//! each man's position is worth at the pick and each club's needs as anyone
+//! can read them off its depth chart (`draft_scale::worth`, what the clubs'
+//! own boards and the public mocks price by), and the noise
 //! of a draft nobody can call, run a few hundred times. It never looks at
 //! another club's own board. What comes out is a chance, not a promise.
 
@@ -8,6 +10,7 @@ use std::collections::HashMap;
 use afm_engine::positions::Position;
 use afm_engine::world::DraftRun;
 use afm_engine::world::World;
+use afm_engine::world::draft_scale::{franchise_chance, worth};
 
 /// How many drafts the staff runs.
 pub const RUNS: usize = 400;
@@ -17,7 +20,7 @@ const PLAYER_SD: f64 = 2.0;
 const CLUB_SD: f64 = 2.2;
 
 pub struct Mock {
-    /// The candidates (people indices), best public grade first.
+    /// The candidates (people indices), the public's best first.
     pub cands: Vec<usize>,
     /// For each checkpoint slot (board index), the share of runs in which
     /// each candidate was still there when that slot came up.
@@ -49,9 +52,9 @@ impl Rng {
 }
 
 /// A club's need at a position as the public reads it (its depth chart),
-/// for any club in the league.
-pub fn need(w: &World, club: usize, pos: Position) -> f64 {
-    w.nfl.get(club).map_or(0.0, |t| afm_engine::career::need(t, pos))
+/// for any club in the league, against the league's line there.
+pub fn need(w: &World, run: &DraftRun, club: usize, pos: Position) -> f64 {
+    w.nfl.get(club).map_or(0.0, |t| run.need(t, pos))
 }
 
 /// The positions a club drafts for.
@@ -68,34 +71,42 @@ pub fn run(w: &World, run: &DraftRun, me: usize, checks: &[usize], watch: &[usiz
     let from = (run.next as usize).saturating_sub(1);
     let upto = checks.iter().copied().max().unwrap_or(from).min(run.board.len());
     let n = (upto.saturating_sub(from) * 2 + 40).min(run.pool.len());
-    let cands: Vec<usize> = run.pool.iter().take(n).map(|x| x.0).collect();
-    let grade: Vec<f64> = run.pool.iter().take(n).map(|x| x.1).collect();
+    // The public's best left.
+    let mut left: Vec<(usize, f64)> = run.pool.clone();
+    left.sort_by_key(|x| run.public_rank.get(&x.0).copied().unwrap_or(usize::MAX));
+    left.truncate(n);
+    let cands: Vec<usize> = left.iter().map(|x| x.0).collect();
+    let grade: Vec<f64> = left.iter().map(|x| x.1).collect();
     let pos: Vec<Position> = cands.iter().map(|&i| w.people[i].player.position).collect();
-    // Each club's need per candidate in each round it picks, read once.
-    let mut needs: HashMap<(usize, u32), Vec<f64>> = HashMap::new();
-    for &(club, round) in run.board.iter().take(upto).skip(from) {
-        let rf = if round <= 2 { 0.5 } else { 1.0 };
-        needs.entry((club, round)).or_insert_with(|| {
-            pos.iter()
-                .map(|&p| {
-                    if club == me {
-                        return 0.0;
-                    }
-                    match p {
+    // What each slot's club would pay for each candidate over his grade: his
+    // position's value there and the club's need, read once.
+    let mut needs: HashMap<(usize, usize), f64> = HashMap::new();
+    let mut need_of =
+        |club: usize, p: Position| *needs.entry((club, p.index())).or_insert_with(|| need(w, run, club, p));
+    // The franchise chance: what a club without a quarterback of its own
+    // adds to the best one left while none is taken.
+    let mut wants_qb: Vec<Option<(u32, f64)>> = Vec::new();
+    let mut extra: Vec<Vec<f64>> = Vec::new();
+    for (k, &(club, round)) in run.board.iter().enumerate().take(upto).skip(from) {
+        wants_qb.push((round <= 2 && club != me).then(|| (round, need_of(club, Position::QB))));
+        extra.push(
+            (0..n)
+                .map(|j| {
+                    let p = pos[j];
+                    if p.is_specialist() {
                         // A kicker or a snapper goes only where he's needed, and late.
-                        Position::K | Position::P | Position::LS => {
-                            if round >= 4 && need(w, club, p) > 0.0 {
-                                0.0
-                            } else {
-                                -20.0
-                            }
+                        if club != me && (round < 4 || need_of(club, p) <= 0.0) {
+                            return -20.0;
                         }
-                        _ => rf * need(w, club, p),
                     }
+                    let nd = if club == me { 0.0 } else { need_of(club, p) };
+                    worth(p, grade[j], round, k as u32 + 1, nd, 1.0).total - grade[j]
                 })
-                .collect()
-        });
+                .collect(),
+        );
     }
+    let drafted_qb = run.picked.iter().any(|x| w.people[x.0].player.position == Position::QB);
+    let passers: Vec<usize> = (0..n).filter(|&j| pos[j] == Position::QB).collect();
     let mut there: Vec<(usize, Vec<f64>)> = checks.iter().map(|&c| (c, vec![0.0; n])).collect();
     let watched: Vec<usize> = (0..n).filter(|&j| watch.contains(&cands[j])).collect();
     let watch_below = watch.iter().any(|i| !cands.contains(i));
@@ -105,6 +116,7 @@ pub fn run(w: &World, run: &DraftRun, me: usize, checks: &[usize], watch: &[usiz
     let mut taken = vec![false; n];
     let mut base = vec![0.0; n];
     for _ in 0..RUNS {
+        let mut qb_gone = drafted_qb;
         taken.iter_mut().for_each(|t| *t = false);
         for (b, g) in base.iter_mut().zip(&grade) {
             *b = g + PLAYER_SD * rng.normal();
@@ -125,19 +137,32 @@ pub fn run(w: &World, run: &DraftRun, me: usize, checks: &[usize], watch: &[usiz
             if k >= upto {
                 break;
             }
-            let nd = &needs[&run.board[k]];
+            let nd = &extra[k - from];
+            let chance = match wants_qb[k - from] {
+                Some((round, need)) if !qb_gone => {
+                    let mut left: Vec<usize> = passers.iter().copied().filter(|&j| !taken[j]).collect();
+                    left.sort_by(|&a, &b| base[b].total_cmp(&base[a]));
+                    match left[..] {
+                        [best, next, ..] => Some((best, franchise_chance(base[best], base[next], round, need))),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
             let mut best: Option<(f64, usize)> = None;
             for j in 0..n {
                 if taken[j] {
                     continue;
                 }
-                let v = base[j] + nd[j] + CLUB_SD * rng.normal();
+                let qb = chance.filter(|c| c.0 == j).map_or(0.0, |c| c.1);
+                let v = base[j] + nd[j] + qb + CLUB_SD * rng.normal();
                 if best.is_none_or(|b| v > b.0) {
                     best = Some((v, j));
                 }
             }
             let Some((_, j)) = best else { break };
             taken[j] = true;
+            qb_gone |= pos[j] == Position::QB;
             *went[k - from].1.entry(cands[j]).or_default() += 1;
         }
     }

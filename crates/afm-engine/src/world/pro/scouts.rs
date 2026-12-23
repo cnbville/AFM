@@ -2028,7 +2028,7 @@ fn board_from(
         match r.and_then(|r| r.get(&i)) {
             Some(x) => {
                 b.filed += 1;
-                let own = align.align(p.player.position, x.grade);
+                let own = align.align(crate::world::draft_scale::pro_spot(p), x.grade);
                 let v_own = 1.0 / x.var.max(0.25);
                 let v_pub = trust_public / 16.0;
                 let mut g = (v_own * own + v_pub * public) / (v_own + v_pub);
