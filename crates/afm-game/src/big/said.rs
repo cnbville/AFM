@@ -1240,7 +1240,7 @@ fn leaving(w: &World) -> Option<(String, String)> {
     let mut cost = Vec::new();
     let pay = folk::hiring::pay_now(w, me);
     if pay > 0.0 {
-        let through = w.coaches[me].contract.map(|k| k.through).or_else(|| w.folk.staff.deal(me).map(|d| d.through));
+        let through = afm_engine::world::staff::deals::of(w, me).map(|k| k.through);
         cost.push(match through.filter(|t| *t >= w.year) {
             Some(t) => format!("You give up {} a year through {t}; nobody owes you the rest.", money(pay)),
             None => format!("You give up {} a year.", money(pay)),
