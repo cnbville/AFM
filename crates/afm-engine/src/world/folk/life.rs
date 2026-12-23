@@ -420,7 +420,7 @@ pub fn on_leave(w: &World, c: usize) -> Option<String> {
 /// a second opinion, or disputes the timeline (P3). World-wide, the year's
 /// count of second opinions is kept for the league's story.
 fn opinions_week(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     let roster = team.roster(w);
     let year = w.year;
     for i in roster {
@@ -598,7 +598,7 @@ pub(crate) fn rush_back(w: &mut World, team: Team, id: u32) -> (bool, String) {
 /// out, a friend kept, a new deal. How hard he pushes reads his ego and his
 /// mood; how much weight it carries reads his standing.
 fn star_week(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     if w.folk.scenes.iter().any(|s| s.kind == Kind::StarPower && s.date.days_to(d) < 45) {
         return;
     }

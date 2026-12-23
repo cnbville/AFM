@@ -479,8 +479,7 @@ fn boss_trust(w: &mut World, fam: Family, by: f32) -> bool {
         return false;
     }
     let Some(team) = crate::world::folk::Team::seat(w) else { return false };
-    let b = crate::world::folk::boss::boss(w, team);
-    w.folk.mine.nudge(b.key(), by);
+    crate::world::folk::boss::nudge(w, team, by);
     true
 }
 

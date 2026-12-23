@@ -393,7 +393,7 @@ pub(crate) fn year(w: &mut World) {
         // An AI drive that has waited a year with half its goal in, and the
         // fever up or money in the bank, pushes to break ground (CP11).
         if let Some(k) = open_drive(&w.capital, p)
-            && !w.seat_program(p)
+            && !w.runs_program(p)
         {
             let d = &w.capital.drives[k];
             let reserves = w.finance.college.get(p).map_or(0.0, |c| c.reserves as f64);
@@ -528,7 +528,7 @@ fn study(w: &mut World, k: usize, fever: f64, list: &[usize]) {
         }
         expected = e;
     }
-    let mine = w.seat_program(p);
+    let mine = w.runs_program(p);
     let set = w.capital.drives[k].set_by_you;
     let mut size = if set { w.capital.drives[k].size } else { advised.unwrap_or(Size::Small) };
     // An AI program on a fever sometimes goes bolder than the study (CP15,
@@ -596,7 +596,7 @@ fn asks(w: &mut World, k: usize, d: Date, fever: f64, list: &[usize]) {
         (x.program as usize, x.id, x.stage, x.rooms)
     };
     let mark = stage as u8;
-    let mine = w.seat_program(p);
+    let mine = w.runs_program(p);
     let hands_on = mine && w.capital.drives[k].hands_on;
     let stalled = w.capital.drives[k].stalled_until.is_some_and(|s| d < s);
     let coach = w.programs[p].head_coach.map(|c| c as u32);
@@ -661,7 +661,7 @@ fn asks(w: &mut World, k: usize, d: Date, fever: f64, list: &[usize]) {
 /// close, and an early launch that stalls (CP16).
 fn stage_checks(w: &mut World, k: usize, d: Date, fever: f64) {
     let (p, id) = (w.capital.drives[k].program as usize, w.capital.drives[k].id);
-    let mine = w.seat_program(p);
+    let mine = w.runs_program(p);
     let raised_now = raised(&w.capital, &w.capital.drives[k]);
     let x = w.capital.drives[k].clone();
     let months = Drive::months(x.since, d);
@@ -747,7 +747,7 @@ fn stall_check(w: &mut World, k: usize) {
         s.wins, s.losses
     );
     say(w, p, Loudness::Big, Some(Loudness::Small), text);
-    if w.seat_program(p) {
+    if w.runs_program(p) {
         let b = crate::world::folk::boss::boss(w, Team::College(p));
         w.folk.mine.nudge(b.key(), TRUST_STALL);
     }
@@ -772,7 +772,7 @@ fn close(w: &mut World, k: usize, fever: f64) {
     let short = 1.0 - got / x.goal.max(1.0);
     w.capital.drives[k].hit = Some(hit);
     let name = w.programs[p].name(w.options.names).to_string();
-    let mine = w.seat_program(p);
+    let mine = w.runs_program(p);
     if hit {
         let text = format!("{name}'s drive closes over its goal: {} raised for {}.", dollars(got), x.size.words());
         say(w, p, Loudness::Big, None, text);
@@ -934,7 +934,7 @@ fn building(w: &mut World, k: usize, d: Date, fever: f64) {
         say(w, p, Loudness::Big, Some(Loudness::Small), text);
     }
     let Some(o) = x.overrun.filter(|o| o.fix.is_none() && d >= o.found) else { return };
-    let mine = w.seat_program(p);
+    let mine = w.runs_program(p);
     if mine && !o.told {
         if let Some(r) = w.capital.drives[k].overrun.as_mut() {
             r.told = true;
@@ -1074,6 +1074,7 @@ fn yours(w: &World, p: usize) -> Result<usize, String> {
     if !w.seat_program(p) {
         return Err("Not your program.".into());
     }
+    Team::to_run(w, "The drive")?;
     open_drive(&w.capital, p).ok_or_else(|| "There's no drive under way.".to_string())
 }
 
@@ -1179,6 +1180,7 @@ pub fn fix_overrun(w: &mut World, p: usize, fix: Fix) -> Result<String, String> 
     if !w.seat_program(p) {
         return Err("Not your program.".into());
     }
+    Team::to_run(w, "The drive")?;
     let Some(k) = w
         .capital
         .drives

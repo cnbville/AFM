@@ -1,5 +1,7 @@
 # People: how it works today
 
+An assistant's powers (`folk::Team::run`, `Team::to_run`; `boss::over_you`; `game::live::Job`) added over main 90cdd8c on 2026-12-23, before it merged.
+
 Promises to recruits, yours and the AI staffs', on the room at his spot read against him (room read lane RR1, `world/spot_room.rs`) over main 98a7518 on 2026-12-22, before it merged.
 
 A new head coach's build years in the boss's wins goal (`boss::build_years`) added over main 3636c8d on 2026-12-21, before it merged. An AI head coach's fire lifting a losing room at the camp read (`manner::ai_fit`) added over main 0695645 on 2026-12-21, before it merged; only a coach new there, the one who lost wearing it (`Setting.lost_it`), over main 58d2791 on 2026-12-21, before it merged. No money promise to a man off next July's payroll (`catalogue::fits`, `SchoolPay`) added over main 918da1a on 2026-12-20, before it merged. The service academies' roster calls with no portal market (`roster_call`, `ncaa::takes_transfers`) added over main 6727263 on 2026-12-20, before it merged. A booster's man and his own giving on his card (`backers::his_coach`, `his_own`) added over main 930031a on 2026-12-16, before it merged. The room's take on a promise (Cain 2026-12-13, item 6) added over main 748edec on 2026-12-13, before it merged. Promise belief from good faith (Cain 2026-12-12, items 1 to 5) over main b7397a2 on 2026-12-12, before it merged. Promises spoken with no key (custom promises lane PW5: `world/folk/parts/speak.rs`; the bank's promise lines by family and moment, the promise in his voice, the fact sheet's "your word" and the real reason on a promise of parts) added over main a48f570 on 2026-12-11, before it merged.
@@ -953,6 +955,20 @@ Cain agreed 2026-12-06 (`docs/design/developer-loop.md`, DL8; decisions section 
 - A blocking room (tackles, interior linemen, tight ends, receivers, and backs when one sprang any): how many of the team's runs of 20 yards or more its men sprang (`PlayRecord::sprung`; [match-engine.md](match-engine.md), "The unlock"), and who sprang most ("Our receivers sprang 9 of Gibbs's 14 runs of 20 yards or more; St. Brown sprang 4."). Runs of 20+ once the team has 4 of them, else runs of 10+ once it has 4 (`UNLOCK_RUNS`, proposed, not confirmed). The runs are the lead back's when he had at least half of them and at least 4, else the team's.
 - A rushing room (edge rushers, defensive tackles, linebackers): its man with the highest double-team rate among men with 30 rushes or more (`UNLOCK_RUSHES`, proposed, not confirmed), his chip rate, and the teammate with the most pressures without a double on him on the dropbacks he was doubled, with his sacks ("Hutchinson drew a double team on 31% of his rushes and a chip on 9%. On those snaps McNeil had 14 pressures and 7 sacks without a double on him."). The counts are the Data section's own (`PlayRecord::rushers`, `doubles`, `chips`; a shared sack half to each man), so the room and his position card agree.
 - This season only: before your first game, and in the offseason after the season turns, the rooms have no line (last season's numbers stay on the Data section's cards).
+
+## An assistant's powers
+
+Your team and the team you run are two questions. `Team::seat` says which team you are on, whatever your job. `Team::run` says which team is yours to run: the same team for a head coach (an interim one too), none for a coordinator or a position coach. `Team::to_run(w, what)` is the same with the reason in words: "Letting a coach go is Dan Reyes's call. Tell him what you think: ask for a word with him on the Staff screen." (`world/folk/mod.rs`).
+
+Whatever a head coach decides asks `Team::run`, so an assistant's team runs on its AI head coach like any other:
+
+- **The staff.** Interviews, offers, raises, pay cuts, letting a coach go, junior posts and planned moves (`folk/staffing.rs`, `hiring.rs`, `juniors.rs`, `front_office/planned.rs`). An assistant can't let anyone go, himself included.
+- **The room.** The team meeting, the captains' council, filling a captain's place and promising a captaincy, team rules, the grades rule and discipline (`talks.rs`, `captain.rs`, `rules.rs`, `grades_rule.rs`, `persona/gameday/`). His own room's meetings and one-on-ones with his men stay his.
+- **The people above.** The athletic director's, owner's or principal's goals, first meeting, check-ins and review, and the press, are filed only for a head coach (`boss.rs`, `press.rs`). The man over an assistant is his head coach: `boss::over_you` gives his name and where you stand with him, `boss::nudge` moves that trust, and asking for a meeting (`boss::request_meeting`) is a sit-down in his office (`persona/office/sit.rs`), where you can say what you think.
+- **Money and facilities.** The drive, donors' calls, asks for a room or a building, a high school's fundraisers, and what the program breaks or reports (`world/capital/`, `infractions/acts.rs`, the game's `lane_money.rs`, `lane_legacy.rs`).
+- **Game day.** A coordinator is asked for his own side's snaps and plans his own side (a corner to throw at and draws, or the bracket and the spy); on 4th down he gets the snap once the head coach goes for it. A position coach's game stops only for a word with one of his men. The toss, kicks, tries, timeouts, challenges, the pregame talk and halftime are the head coach's (`game/live.rs`, `Job`, `Control::your_call`; `world/live_seat.rs`, `game_job`).
+
+A save from before this drops an assistant's open head-coach meetings and the goals the people above had set him (`folk::after_load`). Tests: `tests/assistants.rs`.
 
 ## Team rules (your team)
 
