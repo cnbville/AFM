@@ -100,6 +100,7 @@ pub mod pro;
 pub mod program;
 pub mod pronoun;
 pub mod records;
+pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
 pub mod road_marks;
 pub mod sandbox;
@@ -1437,6 +1438,12 @@ pub struct CalendarLog {
     /// (hands-on J16), counted in `decommits` too and never as flips.
     #[serde(default)]
     pub no_place: u32,
+    /// Offers AI staffs pulled over an injury or trouble, and commitments
+    /// they ended for one (`recruit_risk`), the last among the decommits.
+    #[serde(default)]
+    pub offers_pulled: u32,
+    #[serde(default)]
+    pub commits_dropped: u32,
     /// Signees let out of their signing after their head coach left.
     #[serde(default)]
     pub signee_releases: u32,
