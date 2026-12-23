@@ -749,6 +749,13 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
     {
         return "Sitting out (transfer)".into();
     }
+    // The game's own answer for the rest (a team rule, a grades rule, a
+    // cut, an opt-out, the postseason after a failed fall term).
+    if hurt.is_none()
+        && let Some(o) = person_index(w, p.player.id).and_then(|i| afm_engine::world::availability::out(w, i))
+    {
+        return afm_engine::text::upper_first(&o.why);
+    }
     hurt.unwrap_or_default()
 }
 
