@@ -256,6 +256,12 @@ pub(crate) struct CollegeSeason {
     /// next August's hype reads them once the stat lines are let go.
     #[serde(default)]
     pub heisman_reads: Vec<(u32, f32)>,
+    /// Every league pair's last meeting before this season (`league_rota`):
+    /// with this season's games, what next season's leagues rotate from.
+    /// Empty in a file from before the rotation, which starts from the
+    /// seasons it holds.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub met: super::league_rota::Meetings,
     /// Each program's division and conference this season (update 2, lane
     /// 6): last season's page reads its own year's leagues after realignment.
     #[serde(default)]
@@ -276,7 +282,7 @@ pub(crate) struct CollegeSeason {
 /// its rivalry series and the academy trophy, so the rosters, stat lines
 /// and polls are let go instead of riding through the whole season. The
 /// games stay (about a megabyte): last season's schedule page reads them
-/// (update 2, lane 6).
+/// (update 2, lane 6). So does the league pairs' memory (`met`), under one.
 pub(crate) fn keep_for_next_year(c: &mut CollegeSeason) {
     c.teams = Vec::new();
     c.coaches = Vec::new();
@@ -364,6 +370,7 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         declined: Vec::new(),
         heisman_vote: Vec::new(),
         heisman_reads: Vec::new(),
+        met: super::league_rota::meetings(w, w.year),
         confs: w.programs.iter().map(|p| (p.division, p.conference.clone())).collect(),
         men: Vec::new(),
     }
@@ -2274,7 +2281,7 @@ pub(crate) fn regular_season_end(w: &mut World, division: Division) {
                     .first()
                     .copied()
                     .or_else(|| order[k + 1..].iter().copied().find(|q| !declined.iter().any(|d| d.0 == *q)));
-                if split && !w.seat_program(t) && opp.is_some_and(|o| declines_title_game(w, cs, t, o, field)) {
+                if split && !w.runs_program(t) && opp.is_some_and(|o| declines_title_game(w, cs, t, o, field)) {
                     declined.push((t, name.clone()));
                     continue;
                 }

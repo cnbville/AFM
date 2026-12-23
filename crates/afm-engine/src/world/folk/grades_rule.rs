@@ -151,7 +151,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
     if d.weekday() != Weekday::Mon || setting(w) == 0 {
         return;
     }
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     if let Some(term) = school_on(team.level(), d) {
         let ids: Vec<u32> = w.folk.rules.held.iter().map(|x| x.0).collect();
         for id in ids {
@@ -170,7 +170,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
 /// rules take over: every hold ends. Returns (pulled, cleared, flagged).
 pub fn check(w: &mut World, d: Date, letter: bool) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
     let mut out = (Vec::new(), Vec::new(), Vec::new());
-    let Some(team) = Team::seat(w) else { return out };
+    let Some(team) = Team::run(w) else { return out };
     let roster = team.roster(w);
     let ids: Vec<u32> = roster.iter().map(|&i| w.people[i].player.id).collect();
     // Gone from the roster: off the lists (sanity check J4's rule).

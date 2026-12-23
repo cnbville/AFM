@@ -783,6 +783,13 @@ impl World {
     pub(crate) fn seat_club(&self, t: usize) -> bool {
         self.seat.is_some_and(|s| s.nfl_team == Some(t) && s.level == crate::calendar::Level::Nfl)
     }
+
+    /// Whether a college program is yours to run: the head coach's
+    /// decisions. An assistant's program (`seat_program`) is run by its
+    /// head coach, on the same rules as every other program.
+    pub(crate) fn runs_program(&self, prog: usize) -> bool {
+        self.seat_program(prog) && self.your_role().is_none()
+    }
 }
 
 /// A college team's season so far, for the screens.
@@ -1381,6 +1388,7 @@ impl World {
             dismissed: Vec::new(),
             ground_revealed: !matches!(start, Start::Head(Job::College(_))) || today.month() != 7,
             interim: None,
+            yours: Default::default(),
         });
         // A college head job taken in the summer is an interim's (summer
         // start, question 2): a deal through the season, and the athletic
@@ -1618,6 +1626,10 @@ pub struct Career {
     /// regular season (`staff::interim`).
     #[serde(default)]
     pub interim: Option<(u32, i32)>,
+    /// Big for you (`world::yours`): the news the game told you, for the
+    /// recap, your letters and the stops, and what the watcher saw last.
+    #[serde(default)]
+    pub yours: super::yours::Yours,
 }
 
 /// One player's kept attribute middles, oldest season first.

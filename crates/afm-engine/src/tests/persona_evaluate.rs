@@ -100,6 +100,7 @@ fn a_coach_asked_for_his_read_gives_it_in_words_and_nothing_is_decided() {
             words: "Take a look at him, I want to decide if we should cut him".into(),
             reading,
             promises: Vec::new(),
+            plans: Vec::new(),
         },
     };
     let t = conv.turn(&w, &room, &conv.said.reading);

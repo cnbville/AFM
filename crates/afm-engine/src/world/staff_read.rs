@@ -398,7 +398,12 @@ fn coach_facets(w: &World, team: Team, c: usize, role: Role) -> Vec<Facet> {
             "",
             1.2,
         ),
-        None if coord => facet("calling", "Calling".into(), "Game day", None, "You call the plays", 0.0),
+        None if coord => {
+            // You as head coach call his side, or an AI head coach does.
+            let you = w.seat_head();
+            let why = if you { "You call the plays" } else { "The head coach calls the plays" };
+            facet("calling", "Calling".into(), "Game day", None, why, 0.0)
+        }
         None => facet("calling", "Calling".into(), "Game day", None, "Doesn't call plays", 0.0),
     });
     v

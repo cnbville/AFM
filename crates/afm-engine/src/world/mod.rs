@@ -65,6 +65,7 @@ pub mod hs_year;
 pub mod hunt;
 pub mod infractions;
 pub mod kept;
+pub(crate) mod league_rota;
 pub mod legacy;
 pub mod live_seat;
 pub mod looks;
@@ -133,6 +134,7 @@ pub mod units;
 pub mod voters;
 mod which_season;
 pub mod wlog;
+pub mod yours;
 
 use rayon::prelude::*;
 

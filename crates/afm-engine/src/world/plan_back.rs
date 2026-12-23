@@ -395,13 +395,13 @@ fn throw_called(call: &str, name: &str) -> bool {
         && !PASS_CONCEPTS.iter().any(|c| c.name.len() > name.len() && c.name.ends_with(name) && ends(c.name))
 }
 
-/// The defense's first normal early downs, as many as its script has
+/// The defense's first early downs its script fits, as many as it has
 /// plays (the snaps its script is called on, `sheet::def_call`).
 fn def_script(s: &GameStats, mine: usize, n: usize) -> Vec<u32> {
     s.plays
         .iter()
         .filter(|r| r.offense != mine && scrimmage(r))
-        .filter(|r| r.down <= 2 && r.yardline_100 > 20.0 && r.yardline_100 < 90.0)
+        .filter(|r| sheet::script_down(r.quarter, r.down, r.togo) && r.yardline_100 > 20.0 && r.yardline_100 < 90.0)
         .take(n.min(12))
         .map(|r| r.n)
         .collect()

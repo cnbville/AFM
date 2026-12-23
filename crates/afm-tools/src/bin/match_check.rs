@@ -20,9 +20,9 @@
 
 extern crate afm_tools;
 use afm_engine::game::stats::PlayType;
-use afm_engine::game::synthetic::synthetic_league;
 use afm_engine::game::{Conditions, Venue, quick_game_in};
 use afm_engine::player::Level;
+use afm_tools::league::test_league;
 use rayon::prelude::*;
 use serde_json::Value;
 
@@ -137,6 +137,20 @@ fn conference_games(conf: &[String], seed: u32) -> Vec<(usize, usize)> {
     sched
 }
 
+/// AFM_TEAMS=<file>: a world's teams read from the file when it exists, else
+/// from the world and written to it (a world file takes a minute to read).
+fn kept_teams(read: impl FnOnce() -> afm_tools::ab::CollegeTeams) -> afm_tools::ab::CollegeTeams {
+    let keep = std::env::var("AFM_TEAMS").ok();
+    if let Some(b) = keep.as_ref().and_then(|k| std::fs::read(k).ok()) {
+        return serde_json::from_slice(&b).expect("the teams file");
+    }
+    let t = read();
+    if let Some(k) = &keep {
+        std::fs::write(k, serde_json::to_vec(&t).unwrap()).expect("write the teams file");
+    }
+    t
+}
+
 /// AFM_AB_WORLD=<world file> at a college level: the world's programs in
 /// that division (`FBS`, `FCS`, `D2`, `NAIA`, `D3` or `JUCO`) as its
 /// season's games played them, on its own schedule's games between two of
@@ -149,19 +163,8 @@ fn world_division(
     level: Level,
     seed: u32,
 ) -> (Vec<afm_engine::game::GameTeam>, Vec<(usize, usize)>) {
-    let keep = std::env::var("AFM_TEAMS").ok();
-    let cached: Option<afm_tools::ab::CollegeTeams> =
-        keep.as_ref().and_then(|k| std::fs::read(k).ok()).map(|b| serde_json::from_slice(&b).expect("the teams file"));
-    let (mut teams, conf, games) = cached.unwrap_or_else(|| {
-        let t = if level == Level::HS {
-            afm_tools::ab::world_hs(path)
-        } else {
-            afm_tools::ab::world_college(path, division)
-        };
-        if let Some(k) = &keep {
-            std::fs::write(k, serde_json::to_vec(&t).unwrap()).expect("write the teams file");
-        }
-        t
+    let (mut teams, conf, games) = kept_teams(|| {
+        if level == Level::HS { afm_tools::ab::world_hs(path) } else { afm_tools::ab::world_college(path, division) }
     });
     // Their league's own typical men (the run lean), when the kept file
     // has none.
@@ -447,11 +450,11 @@ fn main() {
         (Ok(path), _) => world_rosters(&path, level, seed),
         (_, Ok(path)) if level.is_college() || level == Level::HS => world_division(&path, division, level, seed),
         (_, Ok(path)) if level == Level::NFL => {
-            let w = afm_tools::ab::world_nfl(&path);
+            let w = kept_teams(|| afm_tools::ab::world_nfl_teams(&path)).0;
             assert_eq!(w.len(), 32, "a world with 32 NFL clubs");
-            (w.into_iter().map(|s| s.team).collect(), Vec::new())
+            (w, Vec::new())
         }
-        _ => (synthetic_league(level, 32, seed), Vec::new()),
+        _ => (test_league(level, 32, seed), Vec::new()),
     };
     let pair = |g: usize| if sched.is_empty() { pair_of(g) } else { sched[g % sched.len()] };
     // 0 games on a world's schedule: every game on it once, a season
@@ -764,6 +767,7 @@ fn main() {
                 two_from: rules.two_point_from,
                 qb_run: 0.3,
                 qb_legs: 0.0,
+                kill: 0.0,
                 seed: seed ^ k as u32,
                 favs: Vec::new(),
                 tells: film_tells(&teams[h].film),
@@ -1404,6 +1408,9 @@ fn main() {
     // [dropbacks, throws, completions, air yards, throws 20+ in the air,
     // 20+ gains, EPA, separation on 20+ throws].
     let mut cov_more = std::collections::BTreeMap::<&'static str, [f64; 8]>::new();
+    // Go, fade and seam balls by the same coverages: [throws, air yards,
+    // time to throw, completions, breakups, picks].
+    let mut goes = std::collections::BTreeMap::<&'static str, [f64; 6]>::new();
     let mut cov_route = std::collections::BTreeMap::<(String, usize), [f64; 3]>::new();
     let mut by_box = [[0.0f64; 2]; 3];
     let mut pts = Vec::new();
@@ -1600,6 +1607,15 @@ fn main() {
                         e[3] += p.air_yards;
                         e[4] += (p.air_yards >= 20.0) as u8 as f64;
                         e[7] += if p.air_yards >= 20.0 { p.separation } else { 0.0 };
+                        if matches!(p.route, "go" | "fade" | "seam") {
+                            let e = goes.entry(k).or_insert([0.0; 6]);
+                            e[0] += 1.0;
+                            e[1] += p.air_yards;
+                            e[2] += p.time_to_throw;
+                            e[3] += p.complete as u8 as f64;
+                            e[4] += (p.pbu.is_some() && !p.interception) as u8 as f64;
+                            e[5] += p.interception as u8 as f64;
+                        }
                     }
                 }
                 let e = cov_pass.entry(cv).or_insert([0.0; 6]);
@@ -2928,6 +2944,32 @@ fn main() {
                 f("gains_20_plus"),
                 e[6] / e[0].max(1.0),
                 f("epa")
+            );
+        }
+        // Real go routes by coverage (`go_balls.json`).
+        let gb: Value = serde_json::from_str(include_str!("../../../../data/real-world/go_balls.json")).unwrap();
+        println!(
+            "  go, fade and seam balls: throws, share of throws, air, time to throw, catch, breakup, pick (real go after each)"
+        );
+        for (k, e) in &goes {
+            let r = &gb[*k];
+            let f = |n: &str| r[n].as_f64().unwrap_or(f64::NAN);
+            let n = e[0].max(1.0);
+            println!(
+                "  {k:<8} {:>6.0}  {:.3} {:.3}  {:4.1} {:4.1}  {:.2} {:.2}  {:.3} {:.3}  {:.3} {:.3}  {:.3} {:.3}",
+                e[0],
+                e[0] / cov_more[k][1].max(1.0),
+                f("share"),
+                e[1] / n,
+                f("air_yards"),
+                e[2] / n,
+                f("median_time"),
+                e[3] / n,
+                f("catch"),
+                e[4] / n,
+                f("breakup"),
+                e[5] / n,
+                f("pick")
             );
         }
     }
@@ -8365,6 +8407,7 @@ fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
     let mut runs = [0.0f64; 5];
     let mut first = Vec::new();
     let mut fourth_back = 0.0;
+    let mut given = [0.0f64; 2];
     let (mut halves, mut at_120, mut pairs) = (0.0f64, 0.0f64, 0.0f64);
     for r in results {
         let plays = &r.stats.plays;
@@ -8400,6 +8443,14 @@ fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
                 }
                 if p.down == 4 && plays[i + 1..].iter().any(|n| n.kind != PT::NoPlay && n.offense != p.offense) {
                     fourth_back += 1.0;
+                }
+            }
+            // A side not ahead whose fourth-down kneel left the other side a
+            // snap before the half was over.
+            if p.down == 4 && (p.quarter == 2 || p.quarter == 4 && lead <= 0) {
+                let next = plays[i + 1..].iter().find(|n| n.kind != PT::NoPlay);
+                if next.is_some_and(|n| n.quarter == p.quarter && n.offense != p.offense) {
+                    given[(p.quarter == 4) as usize] += 1.0;
                 }
             }
             if run == Some((p.offense, p.quarter)) {
@@ -8456,6 +8507,13 @@ fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
         by_down[3] / tg,
         rl("0.0047"),
         fourth_back
+    );
+    println!(
+        "  4th-down kneels by a side not ahead that gave the ball back: second quarter {:.0}, fourth {:.0} in {} games{}",
+        given[0],
+        given[1],
+        results.len(),
+        rl("none in 1,424, 2021-25")
     );
     let n = runs.iter().sum::<f64>().max(1.0);
     println!(

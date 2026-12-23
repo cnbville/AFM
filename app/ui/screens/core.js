@@ -795,7 +795,7 @@ function peekHtml(x) {
   if (x.kind === "coach") {
     const j = x.job;
     return `<div class="pk-head">${face({ name: x.name }, 52)}<div><b>${esc(x.name)}</b><small>${j ? `${esc(j.role)}, ${esc(j.name)} since ${j.since}` : "Out of coaching"}</small><small>Age ${x.age} · ${esc(x.reputation)}</small></div></div>
-      <div class="pk-body">${j && j.record ? `<div class="kvline"><span>Record</span><b>${esc(j.record)}</b></div>` : ""}<div class="kvline"><span>Came up as</span><b>${esc(x.came_up)}</b></div>${x.titles ? `<div class="kvline"><span>Titles</span><b>${x.titles}</b></div>` : ""}</div>`;
+      <div class="pk-body">${j && j.record ? `<div class="kvline"><span>Record</span><b>${esc(j.record)}</b></div>` : ""}<div class="kvline"><span>Came up as</span><b>${esc(x.came_up)}</b></div>${x.calls ? `<div class="kvline"><span>Calls plays</span><b>${esc(x.calls)}</b></div>` : ""}${x.titles ? `<div class="kvline"><span>Titles</span><b>${x.titles}</b></div>` : ""}</div>`;
   }
   if (x.kind === "team") {
     const n = x.next;
@@ -1055,6 +1055,7 @@ async function runMove(m, who, at) {
     // A coach.
     case "raise": return moveMenu(at, "A raise", [[0.05, "5%"], [0.1, "10%"], [0.15, "15%"], [0.25, "25%: keep him from leaving"]], (v) => moveDo("people_raise", { coach: m.coach, share: Number(v) }));
     // Calling him in moves nothing: the meeting's answer asks first (lane A1).
+    case "boss_meeting": return ppGoScene(api("people_boss_meeting"));
     case "fire": return ppGoScene(api("people_fire", { coach: m.coach }));
     // An open graduate assistant, analyst or quality-control post (C36).
     case "junior_hire": return moveDo("people_junior_hire", { coach: m.coach, post: m.post });
@@ -1588,10 +1589,12 @@ function recapGo(r) {
 }
 const RECAP_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
 function recapRow(r) {
-  // A line with no moment to play (sanity check T3): what your staff took,
-  // what ended without you, another team's big day.
+  // A line with no moment to play (sanity check T3): your games, who was
+  // hurt, left and joined, your job and staff, what your staff took, what
+  // ended without you, another team's big day.
   if (r.x !== undefined) {
-    const tok = { staff: "Staff", lapsed: "Lapsed", elsewhere: "Other" }[r.kind] || "";
+    // News for you (your games, who left and joined) names its own token.
+    const tok = r.tok || { staff: "Staff", lapsed: "Lapsed", elsewhere: "Other" }[r.kind] || "";
     return `<div class="rc-row also"><span class="rc-main"><span class="rc-tok">${esc(tok)}</span><span class="rc-who"><b>${rich(r.x)}</b></span><span class="rc-note">${esc(r.note || "")}</span><span class="rc-date">${esc(r.date)}</span></span></div>`;
   }
   const tok = r.number || r.token;
@@ -2661,7 +2664,7 @@ screens.coach = async (a) => {
   if (tab === "Ratings") {
     body = c.your_staff ? await rrCoachTab(a.id) : typeof hrReadTab === "function" ? await hrReadTab(a.id) : "";
   } else if (tab === "Profile") {
-    body = `<div class="grid2"><div class="panel"><h2>Who ${he} is</h2><div class="kv"><dt>Age</dt><dd>${c.age}</dd><dt>Standing</dt><dd>${esc(c.reputation)}${c.standing_among ? ` <small class="muted">${esc(c.standing_among)}</small>` : ""}</dd>${c.renown ? `<dt>Name</dt><dd>${esc(c.renown)}</dd>` : ""}<dt>Came up as</dt><dd>${esc(c.came_up)}</dd><dt>As a player</dt><dd>${c.played ? esc(c.played.replace(/^Played: /, "")) : c.ex_pro ? "Played pro" : "Didn't play college football"}</dd><dt>Titles</dt><dd>${c.titles}</dd>${c.ats ? `<dt>Against the spread</dt><dd>${esc(c.ats)}</dd>` : ""}${c.mentor_line ? `<dt>Learned under</dt><dd>${rich(c.mentor_line)}</dd>` : ""}${c.voice ? `<dt>How you come across</dt><dd>${esc(c.voice)}</dd>` : ""}</div></div>
+    body = `<div class="grid2"><div class="panel"><h2>Who ${he} is</h2><div class="kv"><dt>Age</dt><dd>${c.age}</dd><dt>Standing</dt><dd>${esc(c.reputation)}${c.standing_among ? ` <small class="muted">${esc(c.standing_among)}</small>` : ""}</dd>${c.renown ? `<dt>Name</dt><dd>${esc(c.renown)}</dd>` : ""}<dt>Came up as</dt><dd>${esc(c.came_up)}</dd>${c.calls ? `<dt>Calls plays</dt><dd>${esc(c.calls)}</dd>` : ""}<dt>As a player</dt><dd>${c.played ? esc(c.played.replace(/^Played: /, "")) : c.ex_pro ? "Played pro" : "Didn't play college football"}</dd><dt>Titles</dt><dd>${c.titles}</dd>${c.ats ? `<dt>Against the spread</dt><dd>${esc(c.ats)}</dd>` : ""}${c.mentor_line ? `<dt>Learned under</dt><dd>${rich(c.mentor_line)}</dd>` : ""}${c.voice ? `<dt>How you come across</dt><dd>${esc(c.voice)}</dd>` : ""}</div></div>
       ${(c.closest || []).length ? `<div class="panel"><h2>Closest to ${him}</h2><div class="items">${c.closest.map((r) => `<div class="item"><span class="when">${esc(r.step)}</span><span>${playerLink(r.id, r.name)} <small class="sub">${esc(r.pos)}</small></span></div>`).join("")}</div></div>` : ""}
       <div class="panel"><h2>Contract <small>as reported</small></h2>${c.contract ? `<div class="st-tiles"><div><b>${money(c.contract.salary)}</b><small>a year</small></div><div><b>${c.contract.through}</b><small>through</small></div><div><b>${c.contract.buyout > 0 ? money(c.contract.buyout) : "None"}</b><small>buyout now</small></div></div>` : stEmpty("", "No contract reported.")}</div></div>`;
   } else if (tab === "Recruiting record") {
