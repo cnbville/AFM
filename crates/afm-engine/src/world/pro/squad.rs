@@ -38,6 +38,15 @@ fn elevations_used(w: &World, i: usize) -> u32 {
     w.people[i].pro.as_ref().and_then(|c| c.seasons.iter().find(|s| s.year == w.year)).map_or(0, |s| s.elevations)
 }
 
+/// How many squad men a club could elevate for its next game: the game's
+/// limit, or its healthy squad men with elevations left when fewer (none
+/// before 2020).
+pub(crate) fn elevation_cover(w: &World, t: usize) -> usize {
+    let Some((per_game, per_player)) = elevation_limits(w.year) else { return 0 };
+    let up = |&&i: &&usize| healthy(w, i, Status::PracticeSquad) && elevations_used(w, i) < per_player;
+    w.clubs[t].roster.iter().filter(up).take(per_game).count()
+}
+
 /// The spots the coverage and return units are built from.
 const TEAMS_SPOTS: [Position; 7] =
     [Position::LB, Position::S, Position::CB, Position::WR, Position::RB, Position::TE, Position::EDGE];
