@@ -184,13 +184,38 @@ impl World {
             Cal::HighSchool => (super::hs_year::seat_team(self, seat.program?)?, crate::player::Level::HS),
             Cal::Nfl => (super::pro::games::game_side(self, seat.nfl_team?)?.team, crate::player::Level::NFL),
             Cal::Other => (super::pro::other::seat_side(self, seat.other?)?, crate::player::Level::NFL),
-            _ => {
-                let prog = self.programs.get(seat.program?)?;
-                let mut team = super::season::game_team(self, prog)?;
-                crate::training::seat::sit_hurt(self, &mut team);
-                (team, super::division_level(prog.division))
-            }
+            _ => self.seat_college_team(true)?,
         })
+    }
+
+    /// Your college team today: on a game day's terms (`game`: the men the
+    /// game sits, from `availability::college_game_bar`, are off it, so the
+    /// staff's chart never starts a man the game won't play), else as it
+    /// practises (only the hurt are off: a man out for grades or sitting a
+    /// transfer year still practises).
+    fn seat_college_team(&self, game: bool) -> Option<(crate::game::GameTeam, crate::player::Level)> {
+        let prog = self.programs.get(self.seat?.program?)?;
+        let mut team = super::season::game_team(self, prog)?;
+        if !game {
+            crate::training::seat::sit_hurt(self, &mut team);
+            return Some((team, super::division_level(prog.division)));
+        }
+        // The game's own bars once the season's list is drawn, and in any
+        // season the same flags it is drawn from (`availability::out`).
+        let d = self.today;
+        let barred: std::collections::HashSet<u32> = prog
+            .roster
+            .iter()
+            .filter(|&&i| !super::availability::can_play(self, i))
+            .map(|&i| self.people[i].player.id)
+            .collect();
+        let cs = self.college.as_ref().filter(|c| c.started);
+        team.players.retain(|p| {
+            !barred.contains(&p.id)
+                && !self.training.hurt_out(p.id, d)
+                && cs.is_none_or(|cs| !super::availability::college_game_bar(self, cs, p.id, d))
+        });
+        Some((team, super::division_level(prog.division)))
     }
 
     /// Your team as it practises: at an NFL club its whole healthy roster
@@ -202,7 +227,8 @@ impl World {
             crate::calendar::Level::Nfl => {
                 Some((super::pro::games::practice_side(self, seat.nfl_team?)?.team, crate::player::Level::NFL))
             }
-            _ => self.seat_game_team(),
+            crate::calendar::Level::HighSchool | crate::calendar::Level::Other => self.seat_game_team(),
+            _ => self.seat_college_team(false),
         }
     }
 
@@ -513,7 +539,7 @@ impl World {
                 add(
                     d == y.official_visits_from
                         && self.rules.junior_officials
-                        && s.program.is_some_and(|c| fo::yours_program(self, c, fo::Duty::Visits)),
+                        && s.college().is_some_and(|c| fo::yours_program(self, c, fo::Duty::Visits)),
                     "Junior official visits open",
                     "Juniors may take official visits from today to 30 June: set them on your recruiting desk.".into(),
                 );
@@ -598,7 +624,7 @@ impl World {
 
     /// Your underclassmen with an NFL read (your college program).
     fn underclassmen_with_a_read(&self) -> usize {
-        let Some(c) = self.seat.and_then(|s| s.program) else { return 0 };
+        let Some(c) = self.seat_college() else { return 0 };
         self.programs.get(c).map_or(0, |p| {
             p.roster
                 .iter()
@@ -619,8 +645,7 @@ impl World {
     /// roster order (people indices): the morning's count and signing day's
     /// board (lane T5) read the same men.
     pub fn seniors_signing(&self) -> Vec<usize> {
-        let Some(h) = self.seat.filter(|s| s.level == crate::calendar::Level::HighSchool).and_then(|s| s.program)
-        else {
+        let Some(h) = self.seat_school() else {
             return Vec::new();
         };
         let seniors = super::hs_year::seniors(self, self.high_schools.get(h).map(|s| s.state));
@@ -742,12 +767,17 @@ impl World {
 
     /// Whether a college program is yours (its game team takes your order).
     pub(crate) fn seat_program(&self, prog: usize) -> bool {
-        self.seat.is_some_and(|s| s.program == Some(prog) && s.level == crate::calendar::Level::College)
+        self.seat_college() == Some(prog)
     }
 
     /// Your high school, when you coach one.
     pub(crate) fn seat_school(&self) -> Option<usize> {
-        self.seat.filter(|s| s.level == crate::calendar::Level::HighSchool).and_then(|s| s.program)
+        self.seat.and_then(|s| s.school())
+    }
+
+    /// Your college program, when you coach in college (`Seat::college`).
+    pub fn seat_college(&self) -> Option<usize> {
+        self.seat.and_then(|s| s.college())
     }
 
     pub(crate) fn seat_club(&self, t: usize) -> bool {
@@ -1303,6 +1333,7 @@ impl World {
             Job::Other(f) => Some(Employer::Other(f)),
             Job::Unemployed => None,
         };
+        self.storylines.watch.held = true;
         let id = super::staff::take_seat_with(self, you, employer, role, exit);
         self.seat = Some(match job {
             Job::HighSchool(s) => {
@@ -1359,6 +1390,11 @@ impl World {
             && super::staff::holder(self, e, Role::HeadCoach) == Some(id)
         {
             super::staff::interim::start(self, id);
+        }
+        // The news of it, now that your seat is set: he is out, you are in.
+        self.storylines.watch.held = false;
+        if let Some(e) = employer {
+            super::storylines::decided::staff(self, e);
         }
         let home = employer.and_then(|e| super::front_office::market::state_of(self, e));
         if let Some(c) = self.career.as_mut() {

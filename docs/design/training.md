@@ -149,7 +149,7 @@ Camp is when jobs are won: beat writers post daily "camp observations" of one-on
 - **Team, group and one-on-one reps are real battles.** Where the practice snaps run on the match engine (choice 3, confirmed), each rep is a play with the period's gear and contact rules (thud: the play ends at contact, no tackle to the ground), so practice wins and losses come from the same attributes as games. Where they don't, the same numbers come from a model fitted to the engine.
 - **The staff grade practice.** Each position coach grades his players' practice reps through his eye (scouting topic 1, built daily read), and the grades feed the depth chart battle in camp: a player who wins reps earns more reps with the ones. Practice grades carry noise from a few reps, as the play designer's practice read does.
 - **Practice players and gamers.** Consistency and temperament (hidden traits) and his mood make some players better in practice than in games and some the other way, so the staff's practice grades can mislead.
-- **You can watch any period** in the 2D view (section 10) or read its summary: the period's reps, who won the one-on-ones, the coach's notes, the injuries.
+- **You can watch any period** in the 2D view (section 10) or read its summary: the period's reps, who won the one-on-ones, the coach's notes, the injuries. *(Built 2026-12-17 and 2026-12-22 for your own team, with the 3D view too: `docs/reference/how-it-works/training.md`, "Practice battles and grades".)*
 - **The media watch too.** In the NFL and big programs, camp reports and open practices produce news (the built news and loudness), and a starter losing reps becomes a story.
 
 ## Topic 9. The offseason on their own (calendar parked item 1)

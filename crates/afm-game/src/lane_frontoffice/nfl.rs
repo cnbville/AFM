@@ -8,7 +8,7 @@
 use afm_engine::positions::Position;
 use afm_engine::world::folk::terms;
 use afm_engine::world::front_office::{self as fo, Duty, Owner, deals, nfl, roster};
-use afm_engine::world::pro::{self, Status, money};
+use afm_engine::world::pro::{self, Status, asks, money};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -70,6 +70,12 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "fo_block" => game.world.as_mut().map(|w| {
             deals::set_block(w, id(args)?, flag(args, "on"));
             Ok(json!({ "ok": true }))
+        }),
+        // Your answer to a man who asked for a trade: `yes` lets his agent
+        // look for one.
+        "fo_trade_ask" => game.world.as_mut().map(|w| {
+            let (id, yes) = (id(args)?, flag(args, "yes"));
+            asks::answer(w, id, yes).map(|t| json!({ "text": t, "done": true }))
         }),
         "fo_call" => game.world.as_mut().map(|w| {
             let k = args.get("k").and_then(Value::as_u64).ok_or("Missing call.")? as usize;

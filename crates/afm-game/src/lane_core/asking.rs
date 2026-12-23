@@ -119,6 +119,11 @@ pub fn page(w: &World, args: &Value) -> Value {
         {
             options.push(json!({ "text": "Talk to him now", "primary": true, "cmd": "people_talk", "args": { "id": id, "subject": s }, "scene": true }));
         }
+        // Your answer to a trade request, on the spot (`pro::asks`).
+        if let (Come::TradeRequest, Some(id), true) = (a.why, player_id(a), w.seat_head()) {
+            options.push(json!({ "text": "Let his agent find a trade", "cmd": "fo_trade_ask", "args": { "id": id, "yes": true } }));
+            options.push(json!({ "text": "Tell him you won't trade him", "cmd": "fo_trade_ask", "args": { "id": id, "yes": false } }));
+        }
         // Calls you return from here: his family about his playing time
         // (`coming::call_family`), a recruit by the contact rules
         // (`recruit_call`, `recruit_message`).

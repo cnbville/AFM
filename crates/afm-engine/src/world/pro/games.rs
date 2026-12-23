@@ -696,6 +696,7 @@ pub(crate) fn record_preseason(w: &mut World, r: &GameResult, sides: &[Side; 2])
         w.training.log_hurt(inj.id, inj.kind, 1 + days, w.today);
         if days >= 28 {
             crate::world::folk::bonds::injured(w, inj.id);
+            crate::world::folk::season_mood::hurt(w, inj.id, 1 + days as i32);
         }
         let Some(c) = w.people[i].pro.as_mut() else { continue };
         c.hurt_for(1 + days);
@@ -883,6 +884,7 @@ pub(crate) fn record(
         w.training.log_hurt(inj.id, inj.kind, 1 + days, w.today);
         if days >= 28 {
             crate::world::folk::bonds::injured(w, inj.id);
+            crate::world::folk::season_mood::hurt(w, inj.id, 1 + days as i32);
         }
         let Some(c) = w.people[i].pro.as_mut() else { continue };
         c.hurt_for(1 + days);
