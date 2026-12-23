@@ -13,7 +13,10 @@
 //! trades: 54% in the next draft, 38% the one after, 7% the one after that.
 //!
 //! Usage: trade_check <world file> <days> [engine]
-//! Games are on the stand-in unless `engine` is given.
+//! Games are on the stand-in unless `engine` is given. With `probe` in
+//! place of the days it plays nothing: for every man off his club's
+//! starting places, whether some other club's points for him clear the
+//! seller's ask today, by drafts since his.
 
 use afm_engine::world::World;
 use std::collections::{BTreeMap, HashMap};
@@ -46,6 +49,10 @@ fn main() {
     eprintln!("read in {:.0} s, {:?}", t0.elapsed().as_secs_f64(), w.today);
     if a.get(3).map(String::as_str) != Some("engine") {
         w.options.engine_from = Some(2100);
+    }
+    if a[2] == "probe" {
+        probe(&w);
+        return;
     }
     let days: u32 = a[2].parse().expect("days");
     let mut seen = w.market.picks.trades.len();
@@ -123,4 +130,56 @@ fn main() {
         println!("{b}");
     }
     eprintln!("done {:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// Men off their club's starting places today whose best buyer's points
+/// clear the seller's ask (its walk-away, at least 30, and 5% more), by
+/// drafts since his: what the market would sell if every club called.
+fn probe(w: &World) {
+    use afm_engine::world::front_office::deals;
+    use afm_engine::world::pro::{Status, bargain, office::Mode};
+    let year = w.year;
+    let last = last_draft(w);
+    let clubs: Vec<usize> =
+        (0..w.clubs.len()).filter(|&t| afm_engine::world::franchise::active_in(w, t, year)).collect();
+    let mut men = [0u32; 5];
+    let mut sold = [0u32; 5];
+    let mut over = [Vec::<f64>::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+    for &t in &clubs {
+        for (k, list) in w.clubs[t].depth.iter().enumerate() {
+            let pos = afm_engine::positions::Position::ALL[k];
+            if pos.is_specialist() {
+                continue;
+            }
+            let starters = afm_engine::league::depth_slots(pos).starters;
+            for &i in list.iter().skip(starters) {
+                let Some(c) = w.people[i].pro.as_ref() else { continue };
+                if c.status != Status::Roster || !c.contract.as_ref().is_some_and(|k| k.team == t && !k.no_trade) {
+                    continue;
+                }
+                let g = match c.draft {
+                    Some(dr) => ((last - dr.0).max(0) as usize).min(3),
+                    None => 4,
+                };
+                men[g] += 1;
+                let ask = bargain::reservation(w, t, i).max(30.0) * 1.05;
+                let best = clubs
+                    .iter()
+                    .filter(|&&o| o != t && w.clubs[o].office.mode != Mode::Rebuild)
+                    .map(|&o| deals::player_points(w, o, i))
+                    .fold(f64::MIN, f64::max);
+                if best >= ask {
+                    sold[g] += 1;
+                    over[g].push(best - ask);
+                }
+            }
+        }
+    }
+    println!("men off the starting places by drafts since his 0/1/2/3+/undrafted: {men:?}");
+    println!("a buyer's points clear the ask: {sold:?}");
+    for (g, v) in over.iter_mut().enumerate() {
+        v.sort_by(f64::total_cmp);
+        let med = v.get(v.len() / 2).copied().unwrap_or(0.0);
+        println!("  group {g}: {} clear it, median gap {med:.0} points", v.len());
+    }
 }
