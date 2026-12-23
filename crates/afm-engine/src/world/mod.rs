@@ -13,6 +13,7 @@
 
 pub mod analytics;
 pub mod availability;
+pub mod award_vote;
 pub mod background;
 pub mod bar;
 pub mod broadcast;

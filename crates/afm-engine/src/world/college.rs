@@ -3209,35 +3209,11 @@ pub(crate) fn bowl_practices(w: &mut World, date: Date) {
 
 // --- Awards and honors (A25) ---------------------------------------------------------------
 
-/// A season line's production as voters read it: a passer's yards and
-/// touchdowns accounted for, less interceptions; a runner's or receiver's
-/// yards from scrimmage and touchdowns; a defender's tackles, sacks, stops
-/// and interceptions.
-fn production(l: &Line, pos: crate::positions::Position) -> f64 {
-    use crate::positions::Position::*;
+/// A passer's, runner's or receiver's production as voters read it: yards
+/// and touchdowns accounted for, less interceptions.
+fn production(l: &Line) -> f64 {
     let scrimmage = (l.rush_yds + l.rec_yds) / 10.0 + 6.0 * (l.rush_td + l.rec_td) as f64;
-    let passing = l.pass_yds / 20.0 + 4.0 * l.pass_td as f64 - 3.0 * l.int_thrown as f64;
-    let defense = 1.0 * l.tackles as f64 + 6.0 * l.sacks + 4.0 * l.tfl + 10.0 * l.ints as f64;
-    match pos {
-        QB | RB | WR | TE => passing + scrimmage,
-        _ => 0.6 * defense,
-    }
-}
-
-/// The Heisman voters' kinds of candidate, with how they weigh each
-/// (placeholder voters, Claude's pick, proposed, not confirmed): the trophy
-/// goes to a quarterback about three times in four, to a back or a receiver
-/// now and then and almost never to a defender (2000-2024, from memory, to
-/// verify). Kickers and snappers are not candidates.
-fn heisman_kind(pos: crate::positions::Position) -> Option<(usize, f64)> {
-    use crate::positions::Position::*;
-    match pos {
-        QB => Some((0, 1.0)),
-        RB => Some((1, 0.84)),
-        WR | TE => Some((2, 0.78)),
-        K | P | LS => None,
-        _ => Some((3, 0.75)),
-    }
+    l.pass_yds / 20.0 + 4.0 * l.pass_td as f64 - 3.0 * l.int_thrown as f64 + scrimmage
 }
 
 /// What the position award voters count in a season line (A25): a passer's,
@@ -3250,7 +3226,7 @@ pub(crate) fn award_stats(l: &Line, pos: crate::positions::Position) -> f64 {
     use crate::positions::Position::*;
     let (tackles, sacks, tfl, ints, pbus) = (l.tackles as f64, l.sacks, l.tfl, l.ints as f64, l.pbus as f64);
     match pos {
-        QB | RB | WR | TE => production(l, pos),
+        QB | RB | WR | TE => production(l),
         K | P | LS => {
             const MADE: [f64; 4] = [1.0, 1.0, 1.25, 1.75];
             const MISSED: [f64; 4] = [2.0, 1.5, 1.0, 0.5];
@@ -3281,9 +3257,9 @@ pub(crate) fn award_film_weight(pos: crate::positions::Position) -> f64 {
     }
 }
 
-/// A position award's winner (A25), judged like the Heisman: the season's
-/// stats and film against the mean of the season's ten best at his position,
-/// over a full season (six games or more) in FBS for the team he is still
+/// A position award's winner (A25): the season's stats and film against the
+/// typical starter at his own position (`award_vote::against_spot`), over a
+/// full season (six games or more) in FBS for the team he is still
 /// on. His team's ranking and a former winner's higher bar count as for the
 /// Heisman: real winners nearly all play for ranked teams, a defender's big
 /// numbers on a weak team do not win it, and back-to-back winners are rare
@@ -3297,7 +3273,7 @@ fn show_pick(
     award: &str,
     positions: &[crate::positions::Position],
 ) -> Option<usize> {
-    let candidates: Vec<(u32, usize, usize, f64, f64, usize)> = cs
+    let mut candidates: Vec<(u32, usize, usize, f64, f64, usize)> = cs
         .lines
         .iter()
         .filter(|(_, l)| w.programs[l.program].division == Division::FBS && l.games >= 6)
@@ -3313,28 +3289,23 @@ fn show_pick(
             Some((id, i, k, award_stats(l, pos), l.grade_sum, l.program))
         })
         .collect();
-    // Each position's bar: the mean of its ten best, by stats and by film.
-    let top_ten = |mut v: Vec<f64>| {
-        v.sort_by(|a, b| b.total_cmp(a));
-        let top = &v[..v.len().min(10)];
-        (top.iter().sum::<f64>() / top.len().max(1) as f64).max(1.0)
-    };
-    let bars: Vec<(f64, f64)> = (0..positions.len())
-        .map(|k| {
-            let stats = candidates.iter().filter(|c| c.2 == k).map(|c| c.3).collect();
-            let film = candidates.iter().filter(|c| c.2 == k).map(|c| c.4).collect();
-            (top_ten(stats), top_ten(film))
-        })
-        .collect();
+    candidates.sort_unstable_by_key(|c| c.0);
+    let mut teams: Vec<usize> = candidates.iter().map(|c| c.5).collect();
+    teams.sort_unstable();
+    teams.dedup();
+    let seasons: Vec<_> =
+        candidates.iter().map(|c| (positions[c.2], c.3, c.4, award_film_weight(positions[c.2]))).collect();
+    let reads = super::award_vote::against_spot(&seasons, teams.len());
     let won = format!("Won the {award}");
     candidates
         .iter()
-        .map(|&(id, i, k, stats, film, prog)| {
-            let fw = award_film_weight(positions[k]);
-            let read = (1.0 - fw) * stats / bars[k].0 + fw * film / bars[k].1;
-            let team = rank.get(&prog).map_or(0.8, |&r| 1.3 - 0.02 * r.min(25) as f64);
+        .zip(reads)
+        .map(|(&(id, i, _, _, _, prog), read)| {
+            // The nation's first team is worth about what the Heisman's
+            // voters give it: two spreads of a position's starters.
+            let team = 2.0 * super::award_vote::rank_share(rank.get(&prog).copied());
             let former = w.people[i].notes.iter().any(|n| n.starts_with(&won));
-            (read * team * if former { 0.75 } else { 1.0 }, id, i)
+            (read + team - if former { 1.0 } else { 0.0 }, id, i)
         })
         .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
         .map(|(_, _, i)| i)
@@ -3362,10 +3333,10 @@ fn thousands(n: u32) -> String {
 struct Candidate {
     id: u32,
     program: usize,
-    /// Production against the season's ten best of his kind, weighted by
-    /// how voters treat his kind (the QB and RB lean).
+    /// His season over a typical starter's, in the same points at every
+    /// position (`award_vote::heisman_reads`).
     read: f64,
-    /// His team's ranking and record.
+    /// His team's ranking and record, on the same scale.
     team: f64,
     /// Preseason hype: last season's numbers, a finalist's return, stars.
     hype: f64,
@@ -3380,52 +3351,52 @@ struct Candidate {
 /// The Heisman ballots (the Heisman Trust's electorate): 870 media voters,
 /// 145 in each of six regions, every living former winner and one fan
 /// ballot (from 2007); each names three players, 3-2-1. Voters lean to
-/// their own region's players, to quarterbacks and backs, to players on
-/// winning teams, to big wins and big numbers and to the names hyped in
-/// August. Finalists: the top three and anyone else with 250 points or
-/// more, up to six (real fields run three to six). Weights are Claude's
-/// pick.
+/// their own region's players, to players on winning teams, to big wins and
+/// big numbers and to the names hyped in August. No position is favored:
+/// most winners are quarterbacks because their best seasons stand furthest
+/// over a typical starter's (`award_vote`). Finalists: the top three and anyone else with 250 points or
+/// more, up to six (real fields run three to six). What a season, a ranking
+/// and a loss are worth is fitted to the real vote points of 2004-2025;
+/// hype and region are Claude's picks.
 fn heisman_vote(
     w: &World,
     rank: &HashMap<usize, usize>,
     by_id: &HashMap<u32, usize>,
 ) -> (Vec<HeismanRow>, Vec<(u32, f32)>) {
+    use super::award_vote::{HEISMAN_BIG_WINS, HEISMAN_LOSS, HEISMAN_RANK};
     let cs = w.college.as_ref().unwrap();
     let year = cs.year;
-    let raw: Vec<(u32, usize, usize, f64, f64, usize)> = cs
+    let mut raw: Vec<(u32, usize, crate::positions::Position, f64, usize)> = cs
         .lines
         .iter()
         .filter(|(_, l)| w.programs[l.program].division == Division::FBS && l.games >= 6)
         .filter_map(|(&id, l)| {
             let i = *by_id.get(&id)?;
             let pos = w.people[i].player.position;
-            let (kind, weight) = heisman_kind(pos)?;
-            Some((id, i, kind, weight, production(l, pos), l.program))
+            super::award_vote::pool(pos)?;
+            Some((id, i, pos, award_stats(l, pos), l.program))
         })
         .collect();
-    let mut best: [Vec<f64>; 4] = Default::default();
-    for c in &raw {
-        best[c.2].push(c.4);
-    }
-    let bar: Vec<f64> = best
-        .iter_mut()
-        .map(|v| {
-            v.sort_by(|a, b| b.total_cmp(a));
-            let top = &v[..v.len().min(10)];
-            (top.iter().sum::<f64>() / top.len().max(1) as f64).max(1.0)
-        })
-        .collect();
-    // The season's reads kept for next August's hype (the lines go).
-    let mut reads: Vec<(u32, f32)> =
-        raw.iter().map(|c| (c.0, (c.3 * c.4 / bar[c.2]) as f32)).filter(|x| x.1 >= 0.25).collect();
-    reads.sort_by_key(|x| x.0);
+    raw.sort_unstable_by_key(|c| c.0);
+    let mut teams: Vec<usize> = raw.iter().map(|c| c.4).collect();
+    teams.sort_unstable();
+    teams.dedup();
+    let seasons: Vec<_> = raw.iter().map(|c| (c.2, c.3)).collect();
+    let read = super::award_vote::heisman_reads(&seasons, teams.len());
+    // The season's reads kept for next August's hype (the lines go), in
+    // id order as `raw` is.
+    let reads: Vec<(u32, f32)> = raw.iter().zip(&read).map(|(c, r)| (c.0, *r as f32)).filter(|x| x.1 >= 0.25).collect();
     let prev = w.college_prev.as_ref();
+    // How much an average voter weighs his team (the ballots below).
+    const TEAM_HABIT: f64 = 0.55;
     let mut cands: Vec<Candidate> = raw
         .iter()
-        .map(|&(id, i, kind, weight, prod, prog)| {
+        .zip(&read)
+        .map(|(&(id, i, _, _, prog), &read)| {
             let p = &w.people[i];
             let res = &cs.results[prog];
-            let team = rank.get(&prog).map_or(0.0, |&r| (26 - r.min(25)) as f64 / 25.0) - 0.06 * res.losses as f64;
+            let place = super::award_vote::rank_share(rank.get(&prog).copied());
+            let team = (HEISMAN_RANK * place - HEISMAN_LOSS * res.losses as f64) / TEAM_HABIT;
             // Last season's read as last season's vote kept it.
             let last = prev
                 .and_then(|c| c.heisman_reads.binary_search_by_key(&id, |x| x.0).ok().map(|k| c.heisman_reads[k].1))
@@ -3446,7 +3417,7 @@ fn heisman_vote(
             Candidate {
                 id,
                 program: prog,
-                read: weight * prod / bar[kind],
+                read,
                 team,
                 hype,
                 sig,
@@ -3457,7 +3428,7 @@ fn heisman_vote(
         })
         .collect();
     // The serious candidates: no ballot reaches deeper.
-    let base = |c: &Candidate| c.read + 0.5 * c.team + 0.2 * c.hype + c.sig;
+    let base = |c: &Candidate| c.read + TEAM_HABIT * c.team + 0.2 * c.hype + HEISMAN_BIG_WINS * c.sig;
     cands.sort_by(|a, b| base(b).total_cmp(&base(a)).then(a.id.cmp(&b.id)));
     cands.truncate(30);
     if cands.is_empty() {
@@ -3485,7 +3456,7 @@ fn heisman_vote(
                 c.read * (0.75 + 0.5 * f(v.stats))
                     + c.team * (0.3 + 0.5 * f(v.team))
                     + c.hype * 0.35 * f(v.hype)
-                    + c.sig * 0.6
+                    + c.sig * HEISMAN_BIG_WINS
                     + if c.region == v.region { 0.22 * (0.5 + f(v.homer)) } else { 0.0 }
                     - if c.former { 0.3 } else { 0.0 }
                     + 0.13 * key_normal(key ^ (v.id as u64) << 20, c.id as u64)
@@ -3506,7 +3477,8 @@ fn heisman_vote(
         let scores = cands
             .iter()
             .map(|c| {
-                c.read + 0.55 * c.team + 0.1 * c.hype + 0.6 * c.sig - if c.former { 0.3 } else { 0.0 }
+                c.read + TEAM_HABIT * c.team + 0.1 * c.hype + HEISMAN_BIG_WINS * c.sig
+                    - if c.former { 0.3 } else { 0.0 }
                     + 0.12 * key_normal(key ^ 0xF0F0 ^ (id as u64) << 24, c.id as u64)
             })
             .collect();

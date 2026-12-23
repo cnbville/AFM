@@ -1,9 +1,12 @@
 //! NFL honors (section 5): the Pro Bowl, the All-Pro teams, the season
 //! awards, the Super Bowl MVP, the NFL record book and the Pro Football Hall
 //! of Fame. Voting follows the real rules and voter habits (honors voting
-//! was settled before section 5): stats and film against the season's best
-//! at each position, a winning team for the MVP, reputation for the Pro
-//! Bowl. The weights are Claude's, proposed, not confirmed.
+//! was settled before section 5). The Pro Bowl and All-Pro teams hold a man
+//! to his own position: stats and film against its typical starter, with
+//! reputation for the Pro Bowl. The awards all positions share read every
+//! season in the same points over a typical starter's, and winning
+//! (`award_vote`, fitted to the AP's real voters). Sizes proposed, not
+//! confirmed.
 
 use std::collections::HashMap;
 
@@ -11,6 +14,7 @@ use super::Status;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::game::stats::StatLine;
 use crate::positions::Position;
+use crate::world::award_vote::{MVP_WINS, PLAYER_WINS, Read, Season, is_defense, is_offense, read_seasons};
 use crate::world::coach::Employer;
 use crate::world::{Stage, World};
 
@@ -189,8 +193,7 @@ struct Cand {
     pos: Position,
     team: usize,
     conf: usize,
-    stats: f64,
-    film: f64,
+    season: Season,
     rookie: bool,
 }
 
@@ -210,45 +213,25 @@ fn candidates(w: &World) -> Vec<Cand> {
                 return None;
             }
             let pos = p.player.position;
-            // A season on the stand-in has no box score: the voters go by
-            // how good he is.
-            let blank = s.stats.graded == 0 && s.stats.snaps_off + s.stats.snaps_def == 0;
-            let level = (p.player.overall() - 55.0).max(0.0);
             Some(Cand {
                 i,
                 id: p.player.id,
                 pos,
                 team,
                 conf: conf.get(team).copied().unwrap_or(0),
-                stats: if blank { level } else { stats_value(&s.stats, pos) },
-                film: if blank { level } else { s.stats.grade_sum },
+                season: Season::of(&s.stats, pos, p.player.overall()),
                 rookie: c.seasons.iter().all(|x| x.year == year || x.games == 0),
             })
         })
         .collect()
 }
 
-/// Each candidate's read against the season's ten best at his position.
-fn reads(cands: &[Cand]) -> Vec<f64> {
-    let mut bars: HashMap<Position, (f64, f64)> = HashMap::new();
-    for pos in Position::ALL {
-        let top = |mut v: Vec<f64>| {
-            v.sort_by(|a, b| b.total_cmp(a));
-            let t = &v[..v.len().min(10)];
-            (t.iter().sum::<f64>() / t.len().max(1) as f64).max(1.0)
-        };
-        let stats = cands.iter().filter(|c| c.pos == pos).map(|c| c.stats).collect();
-        let film = cands.iter().filter(|c| c.pos == pos).map(|c| c.film).collect();
-        bars.insert(pos, (top(stats), top(film)));
-    }
-    cands
-        .iter()
-        .map(|c| {
-            let fw = film_weight(c.pos);
-            let (bs, bf) = bars[&c.pos];
-            (1.0 - fw) * c.stats / bs + fw * c.film / bf
-        })
-        .collect()
+/// What the voters make of each candidate's season.
+fn reads(cands: &[Cand]) -> Vec<Read> {
+    let mut clubs: Vec<usize> = cands.iter().map(|c| c.team).collect();
+    clubs.sort_unstable();
+    clubs.dedup();
+    read_seasons(&cands.iter().map(|c| c.season).collect::<Vec<_>>(), clubs.len())
 }
 
 /// All-Pro places per team at each position (the AP's teams, from memory,
@@ -304,7 +287,7 @@ pub(crate) fn season_honors(w: &mut World, d: Date) {
                 .filter(|(_, c)| c.conf == conf && c.pos == pos)
                 .map(|(k, c)| {
                     let past = w.nfl_book.pro_bowls.iter().filter(|x| x.1 == c.id).count() as f64;
-                    (k, read[k] * (1.0 + 0.06 * past.min(5.0)) * (0.9 + 0.2 * win_share(c.team)))
+                    (k, read[k].spot + 0.25 * past.min(5.0) + 0.8 * win_share(c.team))
                 })
                 .collect();
             v.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -319,53 +302,49 @@ pub(crate) fn season_honors(w: &mut World, d: Date) {
             .iter()
             .enumerate()
             .filter(|(_, c)| c.pos == pos)
-            .map(|(k, c)| (k, read[k] * (0.95 + 0.1 * win_share(c.team))))
+            .map(|(k, c)| (k, read[k].spot + 0.4 * win_share(c.team)))
             .collect();
         v.sort_by(|a, b| b.1.total_cmp(&a.1));
         for (r, x) in v.iter().take(2 * n).enumerate() {
             all_pro.push((x.0, if r < n { 1 } else { 2 }));
         }
     }
-    // The awards. MVP: real winners are nearly all quarterbacks on winning
-    // teams (about 4 in 5 since 2000); a back or a defender needs a huge year.
-    let pick = |filter: &dyn Fn(&Cand) -> bool, weight: &dyn Fn(&Cand, f64) -> f64| -> Option<usize> {
+    // The awards. The MVP goes to the season worth most to a winning team,
+    // whatever his position; the players of the year to the season furthest
+    // over a typical starter's, winning counting a third as much.
+    let pick = |filter: &dyn Fn(&Cand) -> bool, case: &dyn Fn(usize, &Cand) -> f64| -> Option<usize> {
         cands
             .iter()
             .enumerate()
             .filter(|(_, c)| filter(c))
-            .map(|(k, c)| (k, weight(c, read[k])))
+            .map(|(k, c)| (k, case(k, c)))
             .max_by(|a, b| a.1.total_cmp(&b.1))
             .map(|x| x.0)
     };
-    let offense = |p: Position| matches!(p, Position::QB | Position::RB | Position::WR | Position::TE);
-    let defense = |p: Position| matches!(p, Position::EDGE | Position::DT | Position::LB | Position::CB | Position::S);
-    let pos_weight = |p: Position| match p {
-        Position::QB => 1.0,
-        Position::RB => 0.8,
-        Position::WR | Position::TE => 0.7,
-        _ => 0.55,
-    };
-    let mvp =
-        pick(&|c| offense(c.pos) || defense(c.pos), &|c, r| r * pos_weight(c.pos) * (0.4 + 1.2 * win_share(c.team)));
-    let opoy = pick(&|c| offense(c.pos), &|c, r| r * if c.pos == Position::QB { 0.9 } else { 1.0 });
-    let dpoy =
-        pick(&|c| defense(c.pos), &|c, r| r * if matches!(c.pos, Position::EDGE | Position::DT) { 1.1 } else { 1.0 });
+    let (offense, defense) = (is_offense, is_defense);
+    let mvp = pick(&|c| offense(c.pos) || defense(c.pos), &|k, c| read[k].worth + MVP_WINS * win_share(c.team));
+    let best = |k: usize, c: &Cand| read[k].points + PLAYER_WINS * win_share(c.team);
+    let opoy = pick(&|c| offense(c.pos), &best);
+    let dpoy = pick(&|c| defense(c.pos), &best);
     // Protector of the Year (from the 2025 season, minor bug B31): the
     // best offensive lineman, a little for winning.
     let protector = if year >= 2025 {
-        pick(&|c| matches!(c.pos, Position::OT | Position::IOL), &|c, r| r * (0.95 + 0.1 * win_share(c.team)))
+        pick(&|c| matches!(c.pos, Position::OT | Position::IOL), &|k, c| read[k].spot + 0.4 * win_share(c.team))
     } else {
         None
     };
-    let oroy = pick(&|c| c.rookie && offense(c.pos), &|_, r| r);
-    let droy = pick(&|c| c.rookie && defense(c.pos), &|_, r| r);
+    let oroy = pick(&|c| c.rookie && offense(c.pos), &|k, _| read[k].points);
+    let droy = pick(&|c| c.rookie && defense(c.pos), &|k, _| read[k].points);
     // Comeback: a good season after one lost to injury or a slump.
     let comeback = pick(
         &|c| {
+            if !offense(c.pos) && !defense(c.pos) {
+                return false;
+            }
             let last = w.people[c.i].pro.as_ref().and_then(|p| p.seasons.iter().find(|s| s.year == year - 1));
             last.is_some_and(|s| s.games <= 6 || s.ir_weeks >= 6)
         },
-        &|_, r| r,
+        &|k, _| read[k].worth,
     );
     let mut lines: Vec<(usize, String, Loudness, u32, String)> = Vec::new();
     for (k, award) in [
