@@ -30,6 +30,7 @@ pub(crate) mod pay;
 pub mod place;
 pub(crate) mod review;
 pub mod side_read;
+pub(crate) mod trust;
 
 /// The coaches the hiring searches walk (world speed lane): those not
 /// retired when the list was last taken, and every coach added since. A
@@ -1395,9 +1396,13 @@ fn pull_parts(w: &World, c: usize, o: Opening, job: Job, offer: f64, eye: Eye) -
         if let Some((by, why)) = super::ground::staff::offer_pull(w, c) {
             parts.push((by, why));
         }
-        // How his head coach talks to him and his guys (coach voice): a man
-        // gone at takes the first good offer; one who gets on with it stays.
-        if let Some((by, why)) = super::folk::persona::manner::offer_pull(w, c) {
+        // His trust in his head coach, and in an old one who is calling
+        // (people gap 7): a man who has stopped trusting him listens, one
+        // who believes in him stays. How his head coach talks to him and
+        // his guys (coach voice) is part of it.
+        if trust::on() {
+            parts.extend(trust::pull(w, c, o.employer));
+        } else if let Some((by, why)) = super::folk::persona::manner::offer_pull(w, c) {
             parts.push((by, why));
         }
     }
@@ -4104,6 +4109,9 @@ pub(crate) fn bring_his_staff(
         // His family weighs on following him as on any move (coach life
         // lane CL7), at the size a pull has on an offer's chance.
         let family: f64 = super::folk::coach_life::family_pull(w, f, Employer::College(p)).iter().map(|x| x.0).sum();
+        // A man goes where he trusts the head coach (people gap 7).
+        let share =
+            if trust::on() { share + trust::FOLLOW * (trust::in_head(w, f, hc) - trust::TYPICAL) } else { share };
         let yes = w.rng.chance(clamp(share + 1.5 * family, 0.05, 0.95));
         if super::folk::coach_life::logging_offers() {
             let chance = |x: f64| clamp(x, 0.05, 0.95);
@@ -4997,7 +5005,16 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
         let mut rng: Rng = w.rng.fork();
         let walk = super::folk::boss::booster_push(w, i);
         let athletic = program_earned(w, i);
-        let level = program::update_collective(&mut w.programs[i], win, year + 1, walk, fevers[i], athletic, &mut rng);
+        let level = program::update_collective(
+            &mut w.programs[i],
+            win,
+            year + 1,
+            walk,
+            fevers[i],
+            athletic,
+            &w.changes,
+            &mut rng,
+        );
         let p = &w.programs[i];
         // Collectives exist from July 2021 (11.5).
         if w.recording && level > 0 && p.division != Division::JUCO && super::ncaa::nil_era(year) {
