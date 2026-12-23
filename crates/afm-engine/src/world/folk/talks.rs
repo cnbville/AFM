@@ -1498,8 +1498,10 @@ pub enum Reason {
     /// A plan you told him didn't happen (`plans`): short of a broken
     /// promise, but he counted on it.
     PlanBroken = 28,
+    /// He came in during a game for a man who was benched (`pulled`).
+    CameIn = 29,
     /// The head coach you work under sat him down (`ai_talks`).
-    HeadTalk = 29,
+    HeadTalk = 30,
     // Live talks (the core declares them; the lanes that use them fill the
     // sizes). Their codes sit apart from the list above, so a reason a chips
     // lane adds there never takes one of their numbers in a save.
@@ -1542,7 +1544,8 @@ impl Reason {
             25 => Reason::SeasonOver,
             27 => Reason::OpenQuestion,
             28 => Reason::PlanBroken,
-            29 => Reason::HeadTalk,
+            29 => Reason::CameIn,
+            30 => Reason::HeadTalk,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
             42 => Reason::RecruitLie,
@@ -1579,6 +1582,7 @@ impl Reason {
         Reason::SeasonOver,
         Reason::OpenQuestion,
         Reason::PlanBroken,
+        Reason::CameIn,
         Reason::HeadTalk,
         Reason::LieSeen,
         Reason::HardballHeard,
@@ -1620,6 +1624,7 @@ impl Reason {
             (Reason::Leaders, false) => "didn't like your meeting with the team's leaders",
             (Reason::CoachLetGo, true) => "you let a coach he didn't rate go",
             (Reason::CoachLetGo, false) => "you let his coach go",
+            (Reason::CameIn, _) => "you put him in when it mattered",
             (Reason::JobWon, _) => "won a bigger role",
             (Reason::LongInjury, _) => "out hurt for weeks",
             (Reason::SeasonOver, _) => "his season ended with an injury",

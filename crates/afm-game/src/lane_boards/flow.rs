@@ -139,7 +139,7 @@ impl Wp {
 }
 
 /// A clock this high is college or high school overtime's: no clock.
-const UNTIMED: f64 = 1.0e6;
+pub(crate) const UNTIMED: f64 = 1.0e6;
 
 /// The chart's width for a snap of untimed overtime, in seconds.
 const OT_SNAP: f64 = 20.0;

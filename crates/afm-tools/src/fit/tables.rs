@@ -194,10 +194,11 @@ fn col_name(lay: &Layout, offense: bool, c: usize) -> String {
 
 /// The typical man just past a 53 at each watched job's position: the
 /// level's depth ladder carried one rung past the last man its rosters
-/// carry there. Each rating is the last man's on 256 synthetic teams plus
-/// his step from the man above him; his body is the last man's.
+/// carry there. Each rating is the last man's on the teams the level's
+/// typical men come from (`league::typical_league`) plus his step from the
+/// man above him; his body is the last man's.
 pub fn past_roster(level: Level, lay: &Layout) -> Vec<Repl> {
-    let league = afm_engine::game::synthetic::synthetic_league(level, 256, 0x53_0053);
+    let league = crate::league::typical_league(level);
     let charts: Vec<_> = league.iter().map(|t| depth_chart(t, 99.0)).collect();
     lay.men
         .iter()
