@@ -1514,8 +1514,14 @@ pub struct DraftRun {
     /// Each pick: the player, the pick, the club and why.
     pub picked: Vec<(usize, u32, usize, String)>,
     pub traded_up: std::collections::HashSet<u32>,
-    /// Draft-day trades: (buyer, seller, pick, what was given, future pick).
+    /// Draft-day trades: (buyer, seller, pick, what was given, and in a save
+    /// made mid-draft before 2026-12-23 next year's round given with it;
+    /// `futures` holds them now).
     pub swaps: Vec<(usize, usize, u32, String, Option<u32>)>,
+    /// Later drafts' picks given in those trades: (the trade's place in
+    /// `swaps`, draft year, round), each the buyer's own.
+    #[serde(default)]
+    pub futures: Vec<(usize, i32, u32)>,
     pub slides: Vec<(usize, usize, u32)>,
     /// The next pick, from 1.
     pub next: u32,
@@ -1550,6 +1556,15 @@ impl DraftRun {
     }
     pub fn slots(&self) -> usize {
         self.board.len()
+    }
+    /// The later picks given in trade `k`: (draft year, round).
+    pub fn given(&self, k: usize) -> impl Iterator<Item = (i32, u32)> + '_ {
+        let old = self.swaps[k].4.map(|r| (self.year + 1, r));
+        old.into_iter().chain(self.futures.iter().filter(move |f| f.0 == k).map(|f| (f.1, f.2)))
+    }
+    /// Whether a club has given its pick in a later draft away tonight.
+    pub fn promised(&self, club: usize, year: i32, round: u32) -> bool {
+        (0..self.swaps.len()).any(|k| self.swaps[k].0 == club && self.given(k).any(|g| g == (year, round)))
     }
     pub fn done(&self) -> bool {
         self.next as usize > self.board.len() || self.pool.is_empty()
@@ -1819,17 +1834,13 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
     let pick = run.next;
     let slot = pick as usize - 1;
     let round = run.board[slot].1;
-    // Clubs look at the best few hundred left by the public boards
-    // (their own sleepers among them).
-    let left: Vec<usize> = run.pool.iter().take(300).map(|x| x.0).collect();
-    // A trade on the clock (topic 11), from each GM's chart, his tier
-    // and a rival's need.
-    let promised: Vec<(usize, u32)> = run.swaps.iter().filter_map(|s| s.4.map(|r| (s.0, r))).collect();
-    if choice.is_none() && seat != Some(run.board[slot].0) {
-        let value = |t: usize, i: usize| draft_value(w, run, t, i, pick).map(|x| x.0);
-        if let Some(sw) = super::pro::scouts::trade_on_clock(w, &run.board, slot, &left, &value, &promised, seat) {
-            apply_swap(run, pick, &sw);
-        }
+    // A trade on the clock (topic 11): the clubs calling for this pick, each
+    // for the man it wants, and what the club holding it takes.
+    if choice.is_none()
+        && seat != Some(run.board[slot].0)
+        && let Some(sw) = super::pro::climb::on_clock(w, run, slot, seat)
+    {
+        apply_swap(run, pick, &sw);
     }
     let t = run.board[slot].0;
     let found = match choice {
@@ -1936,27 +1947,20 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
     !run.done()
 }
 
-/// Puts a trade on the clock on the board: the buyer takes this slot, the
-/// seller the buyer's, plus what was added.
-pub(crate) fn apply_swap(run: &mut DraftRun, pick: u32, sw: &super::pro::scouts::Swap) {
-    let slot = pick as usize - 1;
-    run.board[slot].0 = sw.buyer;
+/// Puts a trade on the board: the buyer takes this pick, the seller the
+/// buyer's, plus what was added. Returns what was given, in words.
+pub(crate) fn apply_swap(run: &mut DraftRun, pick: u32, sw: &super::pro::climb::Swap) -> String {
+    run.board[pick as usize - 1].0 = sw.buyer;
     run.board[sw.their_slot].0 = sw.seller;
-    let mut what = format!("pick {}", sw.their_slot + 1);
-    let mut future = None;
-    match sw.extra {
-        Some(super::pro::scouts::Extra::Slot(q)) => {
-            run.board[q].0 = sw.seller;
-            what += &format!(" and pick {}", q + 1);
-        }
-        Some(super::pro::scouts::Extra::Future(r)) => {
-            future = Some(r);
-            what += &format!(" and a {} round {r} pick", run.year + 1);
-        }
-        None => {}
+    for &q in &sw.slots {
+        run.board[q].0 = sw.seller;
     }
-    run.swaps.push((sw.buyer, sw.seller, pick, what, future));
+    let what = sw.words();
+    let k = run.swaps.len();
+    run.futures.extend(sw.futures.iter().map(|&(y, r)| (k, y, r)));
+    run.swaps.push((sw.buyer, sw.seller, pick, what.clone(), None));
     run.traded_up.insert(pick);
+    what
 }
 
 /// After the last pick: the trades on the books, the undrafted rush (with
@@ -2250,17 +2254,21 @@ pub(crate) fn commit_picks(w: &mut World, run: &mut DraftRun) {
     // The trades on the clock, on the books and in the news, each at its
     // pick's minute: the deal is announced as the buyer goes on the clock.
     let upto = if run.done() { run.board.len() as u32 } else { run.next.saturating_sub(1) };
-    let swaps: Vec<_> = run.swaps.iter().filter(|s| s.2 > from && s.2 <= upto).cloned().collect();
-    for (buyer, seller, pick, what, future) in swaps {
+    for k in 0..run.swaps.len() {
+        let (buyer, seller, pick, what, _) = run.swaps[k].clone();
+        if pick <= from || pick > upto {
+            continue;
+        }
+        let given: Vec<(i32, u32)> = run.given(k).collect();
         let night = stamps.get(pick as usize - 1).map_or(y.draft[0], |m| m.add_minutes(-2));
-        if let Some(r) = future {
-            super::pro::trades::give_pick(w, buyer, seller, draft_year + 1, r);
+        for &(year, r) in &given {
+            super::pro::trades::give_pick(w, buyer, seller, year, r);
         }
         let text = format!(
             "The {} trade up to pick {pick} with the {}, giving {what}.",
             w.nfl[buyer].name, w.nfl[seller].name
         );
-        let picks = future.map(|r| vec![(draft_year + 1, r, buyer)]).unwrap_or_default();
+        let picks = given.iter().map(|&(year, r)| (year, r, buyer)).collect();
         w.market.picks.trades.push(super::pro::trades::Trade {
             date: night.date,
             buyer,

@@ -421,6 +421,58 @@ pub fn draft_scales(w: &mut crate::world::World) -> [Vec<ArmPick>; 2] {
     out
 }
 
+/// A trade in a draft made for `draft_nights`.
+#[derive(Clone, Debug)]
+pub struct NightTrade {
+    pub pick: u32,
+    pub round: u32,
+    /// What the buyer gave, in the draft's own words: "pick 19 and pick 43
+    /// and a 2027 round 1 pick".
+    pub gave: String,
+    /// Who he took with the pick, if he still held it.
+    pub took: Option<(usize, crate::positions::Position)>,
+    /// Both GMs' charts: the classic one, or the surplus chart.
+    pub classic: [bool; 2],
+}
+
+/// This morning's draft made whole once for each seed, for what the trades
+/// on the clock cost and how many there are (`draft_trade_check`; trial
+/// tooling only): the boards and the needs stay, who calls whom is drawn
+/// again. The world is left as it was, with its draft set up.
+pub fn draft_nights(w: &mut crate::world::World, seeds: &[u32]) -> Vec<Vec<NightTrade>> {
+    let own = w.options.seed;
+    let run = crate::world::recruiting::draft_begin(w);
+    let mut out = Vec::new();
+    for &s in seeds {
+        w.options.seed = s;
+        let depth: Vec<_> = w.nfl.iter().map(|t| t.depth.clone()).collect();
+        let mut r = run.clone();
+        while crate::world::recruiting::draft_step(w, &mut r, None, None) {}
+        for (t, d) in w.nfl.iter_mut().zip(depth) {
+            t.depth = d;
+        }
+        out.push(
+            r.swaps
+                .iter()
+                .map(|x| NightTrade {
+                    pick: x.2,
+                    round: r.board[x.2 as usize - 1].1,
+                    gave: x.3.clone(),
+                    took: r
+                        .picked
+                        .iter()
+                        .find(|p| p.1 == x.2 && p.2 == x.0)
+                        .map(|p| (p.0, w.people[p.0].player.position)),
+                    classic: [x.0, x.1].map(|t| w.clubs[t].office.gm.classic_chart),
+                })
+                .collect(),
+        );
+    }
+    w.options.seed = own;
+    w.draft_run = Some(run);
+    out
+}
+
 /// A whole draft made from `r` on its own copy of the league's depth charts,
 /// the only part of the world a pick changes before the night's picks go on
 /// the books.

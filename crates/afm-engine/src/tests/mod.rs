@@ -29,6 +29,7 @@ mod check_in;
 mod claims;
 mod class_label;
 mod class_places;
+mod climb;
 mod coach_fire;
 mod coach_life;
 mod coach_market;

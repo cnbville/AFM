@@ -226,10 +226,7 @@ pub fn view(w: &World) -> Reply {
     // The trade calls on your GM's chart, with what the room says.
     let classic = w.clubs.get(me).is_none_or(|c| c.office.gm.classic_chart);
     let chart = |slot: usize| afm_engine::world::pro::trades::chart(classic, slot as f64 + 1.0);
-    let future = |r: u32| {
-        let mid = ((r - 1) as usize * teams + teams / 2) as f64;
-        0.85 * afm_engine::world::pro::trades::chart(classic, mid)
-    };
+    let future = |&(y, r): &(i32, u32)| afm_engine::world::pro::climb::future_points(w, me, y, r, run.year);
     let need_word = needs.first().map_or("starter".to_string(), |n| n.0.clone());
     let calls: Vec<Value> = l
         .offers
@@ -237,7 +234,8 @@ pub fn view(w: &World) -> Reply {
         .enumerate()
         .map(|(k, o)| {
             let give = chart(now);
-            let get = chart(o.their_slot) + o.slot_extra.map_or(0.0, chart) + o.future.map_or(0.0, future);
+            let get = chart(o.their_slot) + o.slots.iter().map(|&s| chart(s)).sum::<f64>()
+                + o.futures.iter().map(future).sum::<f64>();
             let any = mock.any_at(o.their_slot);
             let tens = (any * 10.0).round() as u32;
             let says = if watch.is_empty() {

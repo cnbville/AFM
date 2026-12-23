@@ -12,6 +12,7 @@
 pub mod asks;
 pub mod bargain;
 pub mod cfl;
+pub mod climb;
 pub mod games;
 pub mod honors;
 pub mod kicks;
