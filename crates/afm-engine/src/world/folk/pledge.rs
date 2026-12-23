@@ -9,8 +9,8 @@
 //!   what it adds, times how far they believe it (`make`). Belief is your
 //!   name for keeping your word, your read of people and the answers you
 //!   gave straight (as `dialogue::promise_pull`), times how likely it looks
-//!   from the public roster at his spot (the fact sheet's room: who stays
-//!   and who leaves). The promises design's belief, read from your name on
+//!   from the room at his spot read against him (`spot_room`: the men who
+//!   stay and have shown more than he has). The promises design's belief, read from your name on
 //!   the trail, his high school coach and his family, is its lane P1, which
 //!   replaces this read.
 //! - **It is kept on his case** with your school (`Case.promise`) and adds
@@ -35,6 +35,7 @@ use super::claims::{Ear, Group};
 use crate::calendar::Date;
 use crate::positions::Position;
 use crate::world::World;
+use crate::world::spot_room::{self, Odds};
 
 /// A promise to a recruit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,45 +125,53 @@ pub const ADDS: [f64; 6] = [1.0, 0.6, 0.5, 0.5, 0.4, 0.6];
 /// He believes it from this much (as a transfer's "believes").
 pub const BELIEVES: f64 = 0.6;
 
-/// How likely the promise looks from the room at his spot (0 crowded to 1
-/// open, the fact sheet's `Room`) and his stars.
-pub(crate) fn likely(k: Kind, room: f64, stars: u8) -> f64 {
-    let room = room.clamp(0.0, 1.0);
+/// How likely a promise on how you'll use him looks with no term to read.
+pub(crate) const USAGE_UNREAD: f64 = 0.85;
+
+/// How likely the promise looks from his odds in the room at his spot
+/// (`spot_room::Odds`: a start for a start, a real role for the rest) and
+/// his stars.
+pub(crate) fn likely(k: Kind, odds: Odds, stars: u8) -> f64 {
     match k {
-        Kind::Start => (0.35 + 0.65 * room) * (0.7 + 0.075 * stars as f64).min(1.0),
+        Kind::Start => (0.35 + 0.65 * odds.start) * (0.7 + 0.075 * stars as f64).min(1.0),
         Kind::Position => 1.0,
-        Kind::NoRedshirt => 0.6 + 0.4 * room,
-        Kind::Role | Kind::Early => 0.5 + 0.5 * room,
+        Kind::NoRedshirt => 0.6 + 0.4 * odds.role,
+        Kind::Role | Kind::Early => 0.5 + 0.5 * odds.role,
         // Read from the term itself (`usage::likely`).
-        Kind::Usage => 0.85,
+        Kind::Usage => USAGE_UNREAD,
     }
+}
+
+/// `likely` for recruit `i` in school `j`'s room as it stands.
+fn looks(w: &World, k: Kind, i: usize, j: usize) -> f64 {
+    likely(k, spot_room::room(w, i, j).odds(), w.people[i].stars)
 }
 
 /// How far he believes a promise from you (the promises design, sections
 /// 4 and 9; lane P1): the same six parts as your own player's, with the
 /// trail's name, the answers you gave him straight and his family in place
-/// of trust, and how likely it looks from the public roster at his spot.
-pub fn belief(w: &World, k: Kind, room: f64, stars: u8, i: usize, j: usize, ear: Ear) -> f64 {
-    super::promise::belief_out(w, i, j, ear, likely(k, room, stars))
+/// of trust, and how likely it looks from the room at his spot.
+pub fn belief(w: &World, k: Kind, i: usize, j: usize, ear: Ear) -> f64 {
+    super::promise::belief_out(w, i, j, ear, looks(w, k, i, j))
 }
 
 /// The parts of `belief` (talk arguments item 5: the reason he believes
 /// it or not).
-pub fn parts(w: &World, k: Kind, room: f64, stars: u8, i: usize, j: usize, ear: Ear) -> super::promise::Parts {
-    super::promise::parts_out(w, i, j, ear, likely(k, room, stars))
+pub fn parts(w: &World, k: Kind, i: usize, j: usize, ear: Ear) -> super::promise::Parts {
+    super::promise::parts_out(w, i, j, ear, looks(w, k, i, j))
 }
 
 /// You promise recruit `i` something for school `j`, said to `ear`: the
 /// promise goes on his case and pulls by how much playing time means to
 /// the listener, what it adds and how far they believe it. Returns (the
 /// pull, the belief), or None when a promise is already on his case.
-pub fn make(w: &mut World, i: usize, j: usize, k: Kind, ear: Ear, room: f64) -> Option<(f64, f64)> {
+pub fn make(w: &mut World, i: usize, j: usize, k: Kind, ear: Ear) -> Option<(f64, f64)> {
     let p = &w.people[i];
     if case::of(p, j).is_some_and(|c| c.promise != 0) {
         return None;
     }
     let care = super::claims::group_cares(p, ear)[Group::PlayingTime as usize] as f64;
-    let b = belief(w, k, room, p.stars, i, j, ear);
+    let b = belief(w, k, i, j, ear);
     let pull = PULL[k as usize] * care * ADDS[k as usize] * b;
     let pos = p.player.position as u8;
     let today = w.today;

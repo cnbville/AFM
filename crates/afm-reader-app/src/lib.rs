@@ -244,8 +244,10 @@ impl Reader {
         let seed = pages::meta(b).get("seed").and_then(book::cell_text)?;
         let mine = std::fs::metadata(&b.path).and_then(|m| m.modified()).ok()?;
         let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
-        for e in std::fs::read_dir(self.home.join("books")).ok()?.flatten() {
-            let p = e.path();
+        // By name, so two books of one moment are read in one order.
+        let mut books: Vec<_> = std::fs::read_dir(self.home.join("books")).ok()?.flatten().map(|e| e.path()).collect();
+        books.sort();
+        for p in books {
             if p == b.path || p.extension().and_then(|e| e.to_str()) != Some(library::BOOK_EXT) {
                 continue;
             }

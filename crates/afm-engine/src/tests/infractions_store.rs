@@ -5,7 +5,7 @@
 //! How "the same" is held: each test drives a piece the way the game does
 //! and checks the world against the rule the piece had before the store,
 //! restated here (the rogue boosters' penalties by the money found, the
-//! four-year limit, C15's lawsuit, C18's ruling, C19's June ruling, the
+//! four-year limit, C15's lawsuit, C19's June ruling, the
 //! repeat practice case). When the lane was built the same drives were
 //! printed on main and on the branch, 1,677 lines on two seeds and the
 //! three seats, and matched line for line. A file from before the store
@@ -302,9 +302,10 @@ fn c15_a_paid_exit_is_an_act_where_its_era_s_rules_make_it_one() {
 }
 
 #[test]
-fn c18_a_steered_transfer_is_undue_influence_and_the_ruling_a_case() {
+fn c18_a_steered_transfer_is_undue_influence_on_the_knowers() {
     let mut w = seat("hs");
     let Some(Team::High(h)) = Team::seat(&w) else { panic!("a high school seat") };
+    let rule = w.states[w.high_schools[h].state].transfer;
     let kids: Vec<usize> = (0..w.people.len()).rev().filter(|&i| w.people[i].stage == Stage::Pro).take(12).collect();
     for (k, &i) in kids.iter().enumerate() {
         let p = &mut w.people[i];
@@ -312,18 +313,21 @@ fn c18_a_steered_transfer_is_undue_influence_and_the_ruling_a_case() {
         p.hs = (h + 1 + k) % w.high_schools.len();
     }
     for &i in &kids {
+        let from = w.people[i].hs;
+        let first = w.people[i].hs_transfers == 0;
         let mut s = scene(&w, 18, w.people[i].player.id, 0, [0.0; 4]);
         backchannel::answer(&mut w, &mut s, 181, &Pick::default());
+        // He sits by the state's normal rule; what else it costs is the
+        // association's to say, weeks later (lane IF7).
+        assert_eq!(w.people[i].sit_out, if rule.free_once && first { 0.0 } else { rule.sit_out });
+        let a = w.infractions.acts.iter().rev().find(|a| a.rule == RuleId::UndueInfluence).expect("an act");
+        assert_eq!((a.by, a.at, a.against), (Party::You, Org::School(h), Some(Org::School(from))));
+        assert_eq!((a.other, a.out), (Some(Party::Player(w.people[i].player.id)), None));
+        assert!(a.there.iter().any(|x| matches!(x, Party::Contact(_))), "the trainer knows");
+        assert!(knowers::live(a, w.today), "yours is read by the month like anyone's");
     }
     assert_eq!(w.infractions.acts.iter().filter(|a| a.rule == RuleId::UndueInfluence).count(), kids.len());
-    let ruled: Vec<&inf::Case> = w.infractions.cases.iter().collect();
-    assert!(!ruled.is_empty() && ruled.len() < kids.len());
-    for c in ruled {
-        assert_eq!((c.forum, c.at, c.ruled), (Forum::Rules(Body::Association), Org::School(h), true));
-        let Some(Penalty::SitOut { player }) = c.penalties.first() else { panic!("he sits") };
-        let i = kids.iter().copied().find(|&i| w.people[i].player.id == *player).unwrap();
-        assert_eq!(w.people[i].sit_out, 1.0);
-    }
+    assert!(w.infractions.cases.is_empty(), "no ruling the day he comes");
 }
 
 #[test]

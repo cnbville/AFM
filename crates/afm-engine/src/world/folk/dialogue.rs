@@ -331,10 +331,8 @@ pub(crate) fn transfer_parts(w: &World, i: usize, kind: u8, perf: f64, bar: Opti
         _ => w.people[i].college.unwrap_or(0),
     };
     let plausible = match (kind, bar) {
-        (USAGE, _) => super::pledge::usage_on(w, w.people[i].player.id, j).map_or_else(
-            || super::pledge::likely(super::pledge::Kind::Usage, 0.5, w.people[i].stars),
-            |u| super::usage::likely(w, i, &u),
-        ),
+        (USAGE, _) => super::pledge::usage_on(w, w.people[i].player.id, j)
+            .map_or(super::pledge::USAGE_UNREAD, |u| super::usage::likely(w, i, &u)),
         (0, Some(b)) => (1.0 - 0.06 * (b - perf).max(0.0)).clamp(0.3, 1.0),
         _ => 1.0,
     };

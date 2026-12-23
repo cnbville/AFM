@@ -92,6 +92,7 @@ pub fn lag_corr(seasons: &[Season], value: impl Fn(&Season) -> Option<f64>, lag:
 /// Ranks (1 = highest value) with ties sharing their average place.
 fn rank_desc(values: &[(i64, f64)]) -> HashMap<i64, f64> {
     let mut v = values.to_vec();
+    // order-ok: equal values share one rank below.
     v.sort_by(|a, b| b.1.total_cmp(&a.1));
     let mut out = HashMap::new();
     let mut i = 0;
