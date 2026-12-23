@@ -312,11 +312,10 @@ fn draw(value: &[Vec<Option<i64>>], games: usize, seed: u64) -> Vec<Vec<bool>> {
     let set = |on: &mut Vec<Vec<bool>>, i: usize, j: usize, to: bool| {
         (on[i][j], on[j][i]) = (to, to);
     };
-    loop {
-        // Every chain of at most two games out and three in, or two in: a
-        // walk that swaps games in and out by turns from one member back to
-        // itself, or between two members with a game to spare.
-        let Some(chain) = better(value, &on, &count, games) else { break };
+    // Every chain of at most two games out and three in, or two in: a walk
+    // that swaps games in and out by turns from one member back to itself,
+    // or between two members with a game to spare.
+    while let Some(chain) = better(value, &on, &count, games) {
         for (k, w) in chain.windows(2).enumerate() {
             set(&mut on, w[0], w[1], k % 2 == 0);
         }

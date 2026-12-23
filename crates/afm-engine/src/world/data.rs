@@ -355,12 +355,14 @@ pub(crate) static LEAGUE_FORMS: LazyLock<Vec<LeagueRow>> = LazyLock::new(|| {
     t.rows.iter().map(row).collect()
 });
 
-/// Each listed rivalry's real home sites (`rivalry_hosts.csv`): from a
-/// season on, whether the first listed school hosts in even years.
-static RIVALRY_HOSTS: LazyLock<HashMap<(String, String), Vec<(i32, bool)>>> = LazyLock::new(|| {
+/// From a season on, whether a rivalry's first listed school hosts in even years.
+type HostRows = Vec<(i32, bool)>;
+
+/// Each listed rivalry's real home sites (`rivalry_hosts.csv`).
+static RIVALRY_HOSTS: LazyLock<HashMap<(String, String), HostRows>> = LazyLock::new(|| {
     let t = Table::parse(RIVALRY_HOSTS_CSV);
     let (a, b, first, even) = (t.col("a"), t.col("b"), t.col("first"), t.col("even_host"));
-    let mut out: HashMap<(String, String), Vec<(i32, bool)>> = HashMap::new();
+    let mut out: HashMap<(String, String), HostRows> = HashMap::new();
     for r in &t.rows {
         let from = r[first].trim().parse().unwrap_or(i32::MIN);
         out.entry((r[a].clone(), r[b].clone())).or_default().push((from, r[even].trim() == "a"));
