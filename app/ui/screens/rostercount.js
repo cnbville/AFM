@@ -50,7 +50,7 @@ function rcList(x) {
   const over = x.count.over;
   const cols = [
     { k: "go", t: "", l: true, v: (r) => (r.go ? 0 : r.keep ? 2 : 1), f: (r) => (r.go ? '<span class="tag due">To go</span>' : r.keep ? '<span class="tag soft">You keep him</span>' : '<span class="muted">Next in line</span>') },
-    { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${r.walk_on ? ' <small class="sub">walk-on</small>' : ""}` },
+    { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${pmvMark(r.id)}${r.walk_on ? ' <small class="sub">walk-on</small>' : ""}` },
     { k: "pos", t: "Pos", l: true },
     { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls) },
     { k: "read", t: "Read", v: (r) => mid(r.read), f: (r) => range(r.read, null, { p: r.id, k: "ovr" }) },
