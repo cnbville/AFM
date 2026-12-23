@@ -121,7 +121,7 @@ fn a_staff_drops_a_commitment_only_for_a_clearly_better_recruit() {
     let head = w.programs[j].head_coach.unwrap();
     assert!(!portal_room::clear_upgrade(&w, j, 1.0), "two kids it can't tell apart");
     assert!(portal_room::clear_upgrade(&w, j, 12.0));
-    let mut dropped = |w: &mut World, loyalty: f64, temper: f64| {
+    let dropped = |w: &mut World, loyalty: f64, temper: f64| {
         let q = &mut w.coaches[head].personality;
         (q.loyalty, q.temper, q.ambition) = (loyalty, temper, temper);
         (0..w.people.len()).filter(|&b| b != kid && portal_room::moves_on(w, j, kid, b, 12.0)).count()

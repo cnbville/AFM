@@ -4970,6 +4970,12 @@ pub(crate) fn class_rankings_news(w: &mut World, sign_year: i32, label: &str) {
     w.calendar.post(e);
 }
 
+/// Days a new commitment stands before he weighs another school against it:
+/// he chose between them that week, and no staff has worked on him since.
+/// Without it 1 in 10 of the kids who backed off had committed within the
+/// week. Proposed, not confirmed.
+const NEW_WORD: i32 = 7;
+
 /// The day's commitment announcements (T5.2): the verbal commitments
 /// decided at the last wave, each on the recruit's own day.
 pub(crate) fn announce_commitments(w: &mut World, d: Date) {
@@ -4982,7 +4988,7 @@ pub(crate) fn announce_commitments(w: &mut World, d: Date) {
         let Some(p) = w.people.get(i) else { continue };
         // A commitment given in the last week came after this choice (your
         // offer won him first); an older one is the one he is leaving.
-        let settled = p.cal.commit.is_some_and(|c| c.0 == j || c.1.days_to(d) < 7);
+        let settled = p.cal.commit.is_some_and(|c| c.0 == j || c.1.days_to(d) < NEW_WORD);
         if p.player.id != id || p.stage != Stage::HighSchool || settled || p.cal.signed.is_some() {
             continue;
         }
@@ -5674,7 +5680,7 @@ fn stickiness(p: &Person, prog: &Program, year: i32, heard: f64) -> f64 {
 /// points. Until 2026-12-23 a commitment weighed 10 points here, so nobody
 /// ever changed his mind before December, while nearly one Power 4 commitment
 /// in five is broken in a real cycle, two thirds of them before the signing
-/// weeks (`data/real-world/decommits.json`). At 0.3 a world breaks 19.5%
+/// weeks (`data/real-world/decommits.json`). At 0.3 a world breaks 21%
 /// (`commit_check`, seed 451). Proposed, not confirmed.
 const WORD_BAR: f64 = 0.3;
 
@@ -7831,7 +7837,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             .flat_map_iter(|j| {
                 let (boards, cursor, held, pool, seats) = (&boards, &cursor, &held, &pool, &seats);
                 let (taken_at, plans, fields, held_offer) = (&taken_at, &plans, &fields, &held_offer);
-                let (view, overall_of, fixed_at, w) = (&view, &overall_of, &fixed_at, &*w);
+                let (view, overall_of, fixed_at, quarterbacks, w) = (&view, &overall_of, &fixed_at, &quarterbacks, &*w);
                 Position::ALL.into_iter().filter(|x| !x.is_specialist()).filter_map(move |pos| {
                     let i = pos.index();
                     let ours = |k: usize| w.people[pool[k].person].cal.commit.is_some_and(|c| c.0 == j && !c.2);
@@ -7859,7 +7865,17 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                         let who = pool[k].person;
                         let me = overall_of[k] + 6.0;
                         let room = |at: usize| {
-                            view.recruit_fit(at, who, seat.pos, &seat.wants, me, seat.early, sign_year, &w.people)
+                            view.recruit_fit(
+                                at,
+                                who,
+                                seat.pos,
+                                &seat.wants,
+                                me,
+                                seat.early,
+                                sign_year,
+                                &w.people,
+                                quarterbacks,
+                            )
                         };
                         let here = fx.scholarship
                             + room(j)
@@ -8134,7 +8150,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             SignStage::Summer(_) => {
                 // Junior colleges recruit only at the end, from what is
                 // left (part D 9): nobody commits to one in summer.
-                if let Some((c, _, walk_on)) = p.cal.commit
+                if let Some((c, since, walk_on)) = p.cal.commit
+                    && since.days_to(today) >= NEW_WORD
                     && !pending.contains(&p.player.id)
                     && (own_offer[k] || walk_on)
                     && held[k].is_some_and(|h| {
@@ -14148,8 +14165,11 @@ mod tests {
         w.today = Date::ymd(year + 1, 1, 1);
         assert_eq!(next_class(&w), sign);
         let read = RosterRead::today(&w, sign);
-        let go =
-            |w: &World, i: usize, told: bool| gone(&w.people[i], &w.programs[mine], sign, w.draft_bars, read, told).0;
+        let go = |w: &World, i: usize, told: bool| {
+            let p = &w.people[i];
+            let sent = Sent { told: if told { vec![p.player.id] } else { Vec::new() }, ..Sent::default() };
+            gone(p, &w.programs[mine], sign, w.draft_bars, read, &sent).0
+        };
         assert_eq!(go(&w, senior, false), 1.0, "his fifth season, just played, is his last");
         assert!(go(&w, declarer, false) > 0.89, "he means to declare by the January deadline");
         let base = go(&w, backup, false);
