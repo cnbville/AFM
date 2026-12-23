@@ -1001,7 +1001,8 @@ fn flags_now(w: &World, i: usize, d: Date) -> u8 {
         if c.hold != Hold::None {
             f |= F_HOLDOUT;
         }
-        if c.wants_out {
+        // The story starts when it comes out (`asks`).
+        if c.shopped() {
             f |= F_WANTS_OUT;
         }
         if c.suspended > 0 {

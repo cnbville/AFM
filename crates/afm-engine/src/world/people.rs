@@ -1069,7 +1069,22 @@ fn expected(view: f64, bar: f64) -> f64 {
     }
 }
 
-fn starter_bars(w: &World, roster: &[usize]) -> [f64; crate::positions::POSITION_COUNT] {
+/// How far his place on the chart falls short of what he expects (the
+/// camp read's own terms), 0 when it doesn't: `place` from 0 at his spot,
+/// `bar` the room's last starter (`starter_bars`). The trade requests read
+/// it any week of the year (`pro::asks`).
+pub(crate) fn role_short(p: &Person, place: usize, slots: crate::league::DepthSlots, bar: f64) -> f64 {
+    let got = role_value(if place < slots.starters {
+        PlayingTime::Starter
+    } else if place < slots.starters + slots.rotation {
+        PlayingTime::Rotation
+    } else {
+        PlayingTime::Backup
+    });
+    (expected(self_view(p), bar) - got).max(0.0)
+}
+
+pub(crate) fn starter_bars(w: &World, roster: &[usize]) -> [f64; crate::positions::POSITION_COUNT] {
     let mut by: [Vec<f64>; crate::positions::POSITION_COUNT] = Default::default();
     for &i in roster {
         by[w.people[i].player.position.index()].push(w.people[i].player.overall());
