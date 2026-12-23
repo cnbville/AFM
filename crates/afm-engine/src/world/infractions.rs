@@ -462,6 +462,10 @@ pub struct Case {
     /// pieces' own cases.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps: Option<Box<case::Steps>>,
+    /// What today's rules made of an old ruling (`case::review`): its
+    /// penalties above are what stands of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<Box<case::review::Outcome>>,
 }
 
 impl Case {
@@ -481,7 +485,14 @@ impl Case {
             penalties: Vec::new(),
             yours: false,
             steps: None,
+            review: None,
         }
+    }
+
+    /// Whether a review set its finding aside: it never counts as an
+    /// earlier case.
+    pub fn set_aside(&self) -> bool {
+        self.review.as_ref().is_some_and(|r| r.set_aside)
     }
 
     /// Ruled today with these penalties.
@@ -549,6 +560,19 @@ pub struct Infractions {
     /// What the associations' rulings hold today: coaches off the
     /// sideline, schools out of the playoffs, boys ineligible (lane IF7).
     pub held: association::Held,
+    /// The rules its college cases were heard under (`case::review::RULES`);
+    /// 0 in a file from before the number was kept.
+    pub rules: u8,
+    /// What the review of a world's old cases did, once it ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reviewed: Option<case::review::Reviewed>,
+}
+
+impl Infractions {
+    /// A new world's: every case under today's rules.
+    pub fn new() -> Infractions {
+        Infractions { rules: case::review::RULES, ..Default::default() }
+    }
 }
 
 /// Whether a pending change was adopted and holds on a day.
@@ -729,6 +753,7 @@ pub(crate) fn ensure(w: &mut World) {
                 penalties,
                 yours: false,
                 steps: None,
+                review: None,
             };
             open(w, case, &acts);
         }
