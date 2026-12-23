@@ -670,7 +670,18 @@ pub(crate) fn bank_line(
 /// and the meeting is its own entry on the open-decisions list.
 pub const CAL_RULE: &str = "people: meeting";
 
-pub fn add(w: &mut World, mut s: Scene) -> u32 {
+pub fn add(w: &mut World, s: Scene) -> u32 {
+    add_with(w, s, true)
+}
+
+/// Adds a scene your staff takes the moment it comes (a recruit's family
+/// calling the coach who recruits him, `reach::day`): its record, with no
+/// letter of its own; the man who took it tells you in his memo.
+pub(crate) fn add_taken(w: &mut World, s: Scene) -> u32 {
+    add_with(w, s, false)
+}
+
+fn add_with(w: &mut World, mut s: Scene, letter: bool) -> u32 {
     w.folk.next_scene += 1;
     s.id = w.folk.next_scene;
     s.team = s.team.or(Team::seat(w));
@@ -692,7 +703,9 @@ pub fn add(w: &mut World, mut s: Scene) -> u32 {
         let loud = if s.kind == Kind::InstallMeeting { Loudness::Huge } else { Loudness::Medium };
         super::post_mine(w, s.date, loud, true, CAL_RULE, &text);
     }
-    super::letters::for_scene(w, &s);
+    if letter {
+        super::letters::for_scene(w, &s);
+    }
     // A call that rings already open (an agent calling back) begins here.
     if s.opened && !s.done {
         super::persona::talk::wrap::for_new(w, &s);
