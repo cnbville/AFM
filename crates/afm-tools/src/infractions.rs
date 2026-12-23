@@ -25,7 +25,7 @@
 //! it.
 
 use afm_engine::calendar::Date;
-use afm_engine::calendar::infractions::{self as book, Body};
+use afm_engine::calendar::infractions::{self as book, Body, Grade};
 use afm_engine::world::World;
 use afm_engine::world::data::Division;
 use afm_engine::world::infractions as inf;
