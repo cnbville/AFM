@@ -294,6 +294,10 @@ pub struct Recap {
     /// with what you left, what lapsed.
     #[serde(default)]
     pub also: Vec<Also>,
+    /// The news for you told in the stretch (`world::yours`): your games
+    /// and record, who was hurt, left and joined, your job and your staff.
+    #[serde(default)]
+    pub news: Vec<super::yours::News>,
 }
 
 /// One line of a recap that has no moment to play: its group, its day and
@@ -365,6 +369,12 @@ pub struct Desk {
     /// The last recap of what happened while you were away (T4).
     #[serde(default)]
     pub recap: Option<Recap>,
+    /// Your players already told as ruled out for something other than an
+    /// injury (grades, a suspension, a transfer year, a team rule), so the
+    /// letter on the day he is ruled out comes once (screen gaps 12-22,
+    /// gap 7). A man who can play again leaves it.
+    #[serde(default)]
+    pub ruled_out: Vec<u32>,
 }
 
 /// Days mail is kept (10d): it clears the morning it turns 31 days old.
@@ -426,21 +436,38 @@ impl Desk {
     /// still play; the rest go into one recap, and one whose hour isn't
     /// known goes there too. A recap not yet handed to the screens takes
     /// the next stretch's as well.
-    pub fn stand(&mut self, now: Moment, next: Moment, section: Moment) {
+    ///
+    /// `news` is the news for you (`world::yours`): what was told in the
+    /// stretch the clock ran past goes into the recap with it.
+    pub fn stand(&mut self, now: Moment, next: Moment, section: Moment, news: &[super::yours::News]) {
         if let Some((left, then)) = self.stood
             && now > then
         {
             let (away, here): (Vec<Reveal>, Vec<Reveal>) =
                 std::mem::take(&mut self.reveals).into_iter().partition(|r| r.at.is_none_or(|a| a < section));
             self.reveals = here;
-            if !away.is_empty() {
+            let told: Vec<super::yours::News> = news.iter().filter(|n| n.at > left && n.at <= now).cloned().collect();
+            if !away.is_empty() || !told.is_empty() {
                 match self.recap.as_mut().filter(|r| !r.seen) {
                     Some(r) => {
                         r.reveals.extend(away);
+                        for n in told {
+                            match r.news.iter_mut().find(|x| x.key == n.key) {
+                                Some(x) => *x = n,
+                                None => r.news.push(n),
+                            }
+                        }
                         r.to = now;
                     }
                     None => {
-                        self.recap = Some(Recap { from: left, to: now, reveals: away, seen: false, also: Vec::new() })
+                        self.recap = Some(Recap {
+                            from: left,
+                            to: now,
+                            reveals: away,
+                            seen: false,
+                            also: Vec::new(),
+                            news: told,
+                        })
                     }
                 }
             }
@@ -460,7 +487,9 @@ impl Desk {
                 r.also.extend(rows);
                 r.to = to;
             }
-            None => self.recap = Some(Recap { from, to, reveals: Vec::new(), seen: false, also: rows }),
+            None => {
+                self.recap = Some(Recap { from, to, reveals: Vec::new(), seen: false, also: rows, news: Vec::new() })
+            }
         }
     }
 

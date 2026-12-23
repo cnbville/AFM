@@ -93,6 +93,30 @@ fn new_plays_run() {
     assert!(thrown > 0 && thrown < 80, "RPO thrown {thrown} of 80");
 }
 
+/// The passer finds the man one on one deep before the snap
+/// (`one_on_one`): on mesh, whose go route is a clear-out the play never
+/// reads, passers throw it against Cover 1, where a corner is up on him
+/// alone, far more than against Cover 3, where the corner plays off with
+/// the deep third. (Before the lane they never threw it against either.)
+#[test]
+fn a_clear_out_one_on_one_is_live() {
+    let a = synthetic_team("A", Level::NFL, 0.0, OffScheme::WestCoast, 11);
+    let b = synthetic_team("B", Level::NFL, 0.0, OffScheme::WestCoast, 22);
+    let f = Formation::plain(Personnel::P11, Backfield::Shotgun, 1.0);
+    let call = OffCall::new(f, PlayKind::Pass(concept("mesh")), 1.0, false);
+    let goes = |cov: Coverage| {
+        let d = DefCall::new(DefPersonnel::Nickel, cov, Pressure::Four);
+        (0..300)
+            .filter(|&s| {
+                let r = trace_snap_opt(&a, &b, Level::NFL, call, d, 35.0, 900 + s, false);
+                r.route == "go" && r.target.is_some()
+            })
+            .count()
+    };
+    let (one, three) = (goes(Coverage::Cover1), goes(Coverage::Cover3));
+    assert!(one >= 15 && one > 3 * three, "go routes thrown into Cover 1 {one}, Cover 3 {three} (300 snaps each)");
+}
+
 /// The staff's best receiver isn't made the first look on a clear-out over
 /// a cloud corner (`reads_cloud`): on dagger, whose go route is its third
 /// read, passers throw the go against Cover 3, where a corner has him alone

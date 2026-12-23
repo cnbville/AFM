@@ -634,6 +634,13 @@ pub(crate) fn your_camp(w: &mut World, i: usize, prog: usize, d: Date) {
     test(w, i, At::Camp(prog as u16), d, key, &[]);
 }
 
+/// The laser times at a satellite camp your staff works at another school
+/// (national recruiting NR10): the host's camp, so its gates.
+pub(crate) fn satellite_camp(w: &mut World, i: usize, host: usize, d: Date) {
+    let key = w.options.seed as u64 ^ 0xCA3D_0000 ^ (d.0 as u64) << 20;
+    test(w, i, At::Camp(host as u16), d, key, &[]);
+}
+
 /// The forties the high schools list (S6c): one a year for each player the
 /// colleges ask about (rated, offered or getting looks), hand-timed and fast.
 fn school_forties(w: &mut World, d: Date) {

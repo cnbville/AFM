@@ -965,7 +965,6 @@ pub fn complain(w: &mut World, kind: Complaint, who: Them) {
     let keep = d.add(-730);
     book_mut(w).complaints.retain(|c| c.day >= keep);
     let Some(team) = Team::seat(w) else { return };
-    let boss = crate::world::folk::boss::boss(w, team).key();
     let (by, text) = match kind {
         Complaint::Abuse => {
             (-0.02, "A player's family has complained to the administration about how you talk to him.")
@@ -977,7 +976,7 @@ pub fn complain(w: &mut World, kind: Complaint, who: Them) {
         Complaint::PlayHurt => (-0.03, "The training room has gone over your head about pressure on a hurt player."),
         Complaint::Leak => (-0.015, "A beat writer quotes a source on your staff about how you treat your coaches."),
     };
-    w.folk.mine.nudge(boss, by);
+    crate::world::folk::boss::nudge(w, team, by);
     let loud =
         if kind == Complaint::Leak { crate::calendar::Loudness::Medium } else { crate::calendar::Loudness::Small };
     crate::world::folk::post_mine(w, d, loud, false, "people: complaint", text);
@@ -1058,7 +1057,7 @@ pub fn day(w: &mut World, d: Date) {
     match book(w).review {
         None if n >= bar && people.len() >= 3 => {
             book_mut(w).review = Some(Review { opened: d, at_open: n as u16 });
-            w.folk.mine.nudge(crate::world::folk::boss::boss(w, team).key(), -0.05);
+            crate::world::folk::boss::nudge(w, team, -0.05);
             crate::world::folk::post_mine(
                 w,
                 d,
@@ -1085,7 +1084,7 @@ pub fn day(w: &mut World, d: Date) {
                 );
                 crate::world::staff::leave(w, you, "fired for cause");
             } else {
-                w.folk.mine.nudge(crate::world::folk::boss::boss(w, team).key(), -0.03);
+                crate::world::folk::boss::nudge(w, team, -0.03);
                 book_mut(w).complaints.retain(|c| c.day > d);
                 crate::world::folk::post_mine(
                     w,

@@ -60,11 +60,18 @@ pub const REF_TOPICS: [(Topic, &str); 6] = [
 
 /// Whether you can sit down with him: a coach on your staff, someone in
 /// your building's cast (your boss, the GM, the team doctor, the academic
-/// director, a booster) or the compliance director.
+/// director, a booster) or the compliance director. An assistant sits down
+/// with his head coach, the staff, the doctor, the academic director and
+/// compliance.
 pub fn can_sit(w: &World, who: Them) -> bool {
     let Some(team) = Team::seat(w) else { return false };
     match who {
         Them::Coach(c) => asks::yours(w, c),
+        // An assistant's way up is his head coach: the athletic director,
+        // the owner and the boosters are the head coach's to sit down with.
+        Them::Cast(r, _) if w.your_role().is_some() => {
+            r.team == team && matches!(r.role, CastRole::Trainer | CastRole::Academic)
+        }
         Them::Cast(r, _) => {
             r.team == team
                 && matches!(
@@ -112,10 +119,18 @@ pub fn start(w: &mut World, who: Them, about: Option<u32>) -> Result<u32, String
     }
     // You go to the doctor; anyone else comes to you ("Adrian Johnson
     // comes by the training room", the talks audit of 2026-11-16).
+    // An assistant goes to his head coach.
     let doctor = doctor::is_doctor(w, who);
-    s.place = if doctor { "The training room".into() } else { "Your office".into() };
+    let up = matches!(who, Them::Coach(c) if w.your_boss() == Some(c));
+    s.place = match (doctor, up) {
+        (true, _) => "The training room".into(),
+        (_, true) => "The head coach's office".into(),
+        _ => "Your office".into(),
+    };
     s.narrate(if doctor {
         format!("You stop by the training room to see {name}.")
+    } else if up {
+        format!("You stop by {name}'s office.")
     } else {
         format!("{name} comes by your office.")
     });
@@ -201,7 +216,7 @@ fn chips(w: &World, s: &mut Scene) {
             s.pick(OPINION + k as u32, format!("Get {name} a second opinion."), "ask", "plain", "");
         }
     }
-    if let Some(off) = coordinator(w, him) {
+    if let Some(off) = coordinator(w, him).filter(|_| Team::run(w).is_some()) {
         for &m in plan_moves(off) {
             s.pick(PLAN + u32::from(m), plan_words(m), "ask", "plain", "");
         }
@@ -209,7 +224,7 @@ fn chips(w: &World, s: &mut Scene) {
     if kind == WhoKind::Booster {
         s.pick(FUND, "Could you put more into the collective?", "ask", "plain", "");
     }
-    if kind == WhoKind::Boss {
+    if kind == WhoKind::Boss && Team::run(w).is_some() {
         s.pick(MONEY, "I need more money for the staff.", "ask", "plain", "");
         s.pick(TIME, "I need more time to build this.", "ask", "plain", "");
         if matches!(Team::seat(w), Some(Team::College(_))) {
@@ -292,7 +307,7 @@ pub fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     let him = room.present[0].who;
     let conv = Conversation {
         parts: super::parts(),
-        said: Said { scene: id, words: picked.label.clone(), reading, promises: Vec::new() },
+        said: Said { scene: id, words: picked.label.clone(), reading, promises: Vec::new(), plans: Vec::new() },
     };
     let t = conv.turn(w, &room, &conv.said.reading);
     conv.apply(w, &t);

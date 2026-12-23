@@ -13,6 +13,7 @@
 use afm_engine::world::World;
 use afm_engine::world::data::Division;
 use afm_engine::world::finance::{self as fin, Owner, college, data, hs, nfl};
+use afm_engine::world::folk::Team;
 use serde_json::{Value, json};
 
 use crate::views::{TeamRef, date_text, mine, team_brief};
@@ -38,7 +39,9 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             _ => Err("Report cards are the NFL players' union's.".into()),
         }),
         "money_ask_facility" => match mine(w) {
-            Some(TeamRef::College(p)) => college::ask_facility(w, p).map(|text| json!({ "text": text })),
+            Some(TeamRef::College(p)) => Team::to_run(w, "Asking for a building")
+                .and_then(|_| college::ask_facility(w, p))
+                .map(|text| json!({ "text": text })),
             _ => Err("Only a college head coach can ask the athletic director for a building.".into()),
         },
         "money_hs_act" => hs_act(w, args),
@@ -341,6 +344,7 @@ fn hs_books(w: &World, h: usize, own: bool) -> Value {
 }
 
 fn hs_act(w: &mut World, args: &Value) -> Reply {
+    Team::to_run(w, "The program's money")?;
     let what = args.get("what").and_then(Value::as_str).unwrap_or("");
     let key = args.get("key").and_then(Value::as_str).unwrap_or("");
     let text = match what {
