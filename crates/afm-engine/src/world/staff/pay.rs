@@ -212,6 +212,7 @@ pub(crate) fn refresh(w: &mut World) {
             read.push((c as u32, (line * premium) as f32));
         }
     }
+    // order-ok: a coach has one job, so one row.
     read.sort_by_key(|x| x.0);
     w.folk.staff.market = read;
     ensure_nfl_contracts(w);

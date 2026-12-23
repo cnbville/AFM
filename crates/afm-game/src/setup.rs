@@ -16,11 +16,16 @@ use crate::views::{TeamRef, date_text, team_colors, team_name};
 
 /// A world or save file on disk.
 fn files(dir: &Path, ext: &str) -> Vec<Value> {
-    let mut v: Vec<(std::time::SystemTime, Value)> = std::fs::read_dir(dir)
+    let mut found: Vec<_> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .filter(|e| e.path().extension().is_some_and(|x| x == ext))
+        .collect();
+    // Two written in one moment stay in one order.
+    found.sort_by_key(|e| e.path());
+    let mut v: Vec<(std::time::SystemTime, Value)> = found
+        .into_iter()
         .map(|e| {
             let meta = e.metadata().ok();
             let when = meta.as_ref().and_then(|m| m.modified().ok()).unwrap_or(std::time::UNIX_EPOCH);
@@ -254,11 +259,15 @@ pub fn save_coach_profile(home: &Path, args: &Value) {
 
 /// The coaches you have made, newest first.
 pub fn coach_profiles(home: &Path) -> Value {
-    let mut list: Vec<Value> = std::fs::read_dir(coaches_dir(home))
+    let mut found: Vec<_> = std::fs::read_dir(coaches_dir(home))
         .into_iter()
         .flatten()
         .flatten()
         .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+        .collect();
+    found.sort_by_key(|e| e.path());
+    let mut list: Vec<Value> = found
+        .into_iter()
         .filter_map(|e| {
             let mut v: Value = serde_json::from_str(&std::fs::read_to_string(e.path()).ok()?).ok()?;
             v["file"] = json!(e.path().file_name()?.to_string_lossy());

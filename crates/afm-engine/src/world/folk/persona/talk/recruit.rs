@@ -1075,9 +1075,7 @@ fn role_pledge(w: &mut World, i: usize, transfer: bool, g: &Give) -> Option<Stri
         _ => pledge::Kind::Role,
     };
     let ear = crate::world::folk::pulls::deciding_ear(w, i);
-    let sheet = claims::recruit(w, i, j, ear);
-    let room = sheet.get(claims::Kind::Room).and_then(|p| p.proof).map_or(0.5, |p| p.strength as f64);
-    pledge::make(w, i, j, k, ear, room)?;
+    pledge::make(w, i, j, k, ear)?;
     let pos = w.people[i].player.position;
     Some(format!("You promised {}. It's checked once he's yours.", k.words(pos)))
 }

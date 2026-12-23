@@ -3,7 +3,7 @@
 //! the jersey sales lists. And the real-world tables the stories read
 //! (`data/real-world/*.csv`, sources in each file and in `stories_facts.md`).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
 
 use crate::calendar::{Date, Kind, Level, Loudness, Weekday};
@@ -832,7 +832,7 @@ pub fn game_rating(w: &World, i: usize) -> Option<u8> {
 /// roster, college players) ranked by position.
 fn rate_all(w: &World) -> HashMap<u32, u8> {
     let fame = fame(w);
-    let mut pools: HashMap<(bool, Position), Vec<(f64, u32)>> = HashMap::new();
+    let mut pools: BTreeMap<(bool, Position), Vec<(f64, u32)>> = BTreeMap::new();
     for (i, p) in w.people.iter().enumerate() {
         let pro = p.stage == crate::world::Stage::Pro && p.pro.as_ref().is_some_and(|c| c.team.is_some());
         let college = p.stage == crate::world::Stage::College;

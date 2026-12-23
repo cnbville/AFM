@@ -94,3 +94,22 @@ fn the_process_changes_on_its_days() {
     assert!(days.windows(2).all(|w| w[0] < w[1]));
     assert!(days.contains(&book::LEVELS_FROM) && days.contains(&(2026, 2, 25)) && days.contains(&(2024, 2, 23)));
 }
+
+#[test]
+fn every_rule_reads_in_plain_words() {
+    // The Compliance page shows these lines as they stand.
+    for r in book::RULES {
+        for t in [r.what, r.costs] {
+            assert!(!t.contains('`') && !t.contains("::") && !t.contains("built"), "{:?}: {t}", r.id);
+        }
+        // A world's schools have a history of their own, so a real case is
+        // no example there.
+        if matches!(r.body, Body::Ncaa | Body::Commission) {
+            for t in [r.what, r.costs] {
+                for name in ["Michigan", "Ohio State", "Tennessee", "Florida", "Dakota", "USC", "SMU"] {
+                    assert!(!t.contains(name), "{:?} names {name}: {t}", r.id);
+                }
+            }
+        }
+    }
+}
