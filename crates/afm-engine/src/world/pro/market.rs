@@ -3058,8 +3058,12 @@ pub const VESTED_SEASONS: u32 = 4;
 /// Operations' waiver overview): a vested veteran has four or more
 /// seasons of pension credit (credited seasons) and skips waivers until
 /// the trade deadline; from then to the end of the regular season every
-/// player goes through them. Under four credited seasons always.
+/// player goes through them. Under four credited seasons always. A
+/// practice squad player never does: let go, he is a free agent at once.
 pub(crate) fn waivable(w: &World, i: usize, d: Date) -> bool {
+    if w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::PracticeSquad) {
+        return false;
+    }
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
     credited < VESTED_SEASONS || (d > w.dates.trade_deadline.date && d < w.dates.black_monday)
 }

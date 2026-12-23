@@ -461,5 +461,25 @@ fn an_nfl_release_says_what_it_costs() {
     // A supplemental bid that could never land is refused, not asked.
     let r = g.call("supp_bid", &json!({ "id": fa, "round": 3 }));
     assert!(matches!(&r, Err(e) if e.contains("after 2019")), "{r:?}");
+
+    // From the final cuts on, Roster moves is the 53 day by day (screen gaps
+    // read, gap 15): no cut to plan, and each move asks with today's cost.
+    let w = g.world.as_mut().unwrap();
+    w.today = w.dates.cutdown.date.add(10);
+    let x = ok(&mut g, "fo_cutdown", json!({}));
+    assert_eq!(x["season"], true, "{x}");
+    let no = g.call("fo_plan", &json!({ "id": men[0], "cut": "release" })).unwrap_err();
+    assert!(no.contains("final cuts are made"), "{no}");
+    let rows = x["rows"].as_array().unwrap();
+    assert!(!rows.is_empty());
+    assert!(rows.iter().all(|r| r["cut"]["dead"].is_number() && r["waivers"].is_boolean() && r["ir"]["t"].is_string()));
+    let r = rows.iter().find(|r| r["waivers"] == true).expect("a man who goes through waivers");
+    let c = asked(&mut g, "fo_release", json!({ "id": r["id"] }));
+    assert!(c["what"].as_str().unwrap().contains("on waivers today"), "{c}");
+    assert!(c["cost"].as_str().unwrap().contains("dead money"), "{c}");
+    if let Some(r) = rows.iter().find(|r| r["squad"]["ok"] == true) {
+        let c = asked(&mut g, "fo_to_squad", json!({ "id": r["id"] }));
+        assert!(c["what"].as_str().unwrap().contains("practice squad"), "{c}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }

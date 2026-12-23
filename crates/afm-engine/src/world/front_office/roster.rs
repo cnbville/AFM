@@ -7,7 +7,7 @@
 use crate::calendar::{Date, Moment, Weekday, zone};
 use crate::world::World;
 use crate::world::clock::hour;
-use crate::world::pro::{self, Status, money, squad};
+use crate::world::pro::{self, Status, market, money, squad};
 
 use super::Duty;
 
@@ -35,6 +35,17 @@ pub struct RosterDesk {
     /// starter or a captain go, `pro::market::claims`): it doesn't ask
     /// twice, and passes on him if you leave it.
     pub asked: Vec<u32>,
+    /// Your men on the wire you waived to sign back to your practice squad
+    /// if no club claims them (`to_squad`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub back: Vec<u32>,
+}
+
+/// Whether the final cuts are made: from cutdown's deadline to the end of
+/// the season (the football year turns the day after the Super Bowl) a
+/// roster changes by the move, on the day, and there is no cut to plan.
+pub fn cuts_made(w: &World) -> bool {
+    w.now() >= w.dates.cutdown
 }
 
 /// Your cut to 53 on cutdown day, when the cutdown is yours: your plan
@@ -110,6 +121,11 @@ pub fn set_plan(w: &mut World, id: u32, cut: Option<Cut>) -> Result<(), String> 
     let i = super::index_of(w, id).ok_or("No such player.")?;
     if w.people[i].pro.as_ref().and_then(|c| c.team) != Some(t) {
         return Err("He isn't yours.".into());
+    }
+    // A plan made in season once waited for next year's cutdown, with nothing
+    // on the page to say so (screen gaps read, gap 15).
+    if cuts_made(w) {
+        return Err("The final cuts are made. In season, release him today on Roster moves.".into());
     }
     if cut == Some(Cut::Squad) && !squad_ok(w, i) {
         return Err("He has too many seasons for the practice squad.".into());
@@ -204,6 +220,65 @@ pub fn sign_to_squad(w: &mut World, id: u32) -> Result<String, String> {
     let text = format!("Signed {pname} to the practice squad.");
     super::note(w, text.clone(), Some(id));
     Ok(text)
+}
+
+/// How your player would leave today: over the waiver wire, where any club
+/// can take him and his contract, or free to sign anywhere at once (a
+/// veteran of four credited seasons before the trade deadline, a practice
+/// squad player always).
+pub fn over_waivers(w: &World, i: usize) -> bool {
+    market::waivable(w, i, w.today)
+}
+
+/// What sending one of your 53 to your practice squad today would do, or
+/// why it can't be done: he is let go first, as the rules have it, and
+/// signs back once no club has claimed him.
+pub fn to_squad_words(w: &World, id: u32) -> Result<String, String> {
+    let t = super::club(w).ok_or("You don't run an NFL club.")?;
+    let i = super::index_of(w, id).ok_or("No such player.")?;
+    let c = w.people[i].pro.as_ref().ok_or("Not a pro.")?;
+    if c.team != Some(t) || c.status != Status::Roster {
+        return Err("He isn't on your 53.".into());
+    }
+    if !cuts_made(w) || w.today > w.dates.super_bowl {
+        return Err("Practice squads run from cutdown day to the end of the season.".into());
+    }
+    if c.out_weeks > 0 {
+        return Err("He's hurt: release him with a settlement, or put him on injured reserve.".into());
+    }
+    let size = squad::squad_size(w, t);
+    if size == 0 {
+        return Err("There are no practice squads in this era.".into());
+    }
+    if !squad::squad_room(w, t, i) {
+        return Err("He has too many seasons for the practice squad, or its veteran places are full.".into());
+    }
+    // A place is held for every man you waived to bring back.
+    let lifted = super::roster_lifted(w, t);
+    if !lifted && pro::count(w, t, Status::PracticeSquad) + w.front_office.roster.back.len() >= size {
+        return Err(format!("Your squad is full ({size})."));
+    }
+    Ok(if over_waivers(w, i) {
+        "He goes on waivers today. If no club claims him by 4 PM ET tomorrow, he signs to your practice squad; a club that claims him keeps him, on his contract.".to_string()
+    } else {
+        "He has the seasons to skip waivers: he's released and signs to your practice squad today.".to_string()
+    })
+}
+
+/// Sends one of your 53 to your practice squad: released today, he signs
+/// back at once if he skips waivers, else when he clears them (`day`).
+pub fn to_squad(w: &mut World, id: u32) -> Result<String, String> {
+    to_squad_words(w, id)?;
+    let i = super::index_of(w, id).ok_or("No such player.")?;
+    let name = w.people[i].name.clone();
+    super::nfl::release(w, id, false)?;
+    if w.people[i].pro.as_ref().is_some_and(|c| c.on_waivers) {
+        w.front_office.roster.back.push(id);
+        return Ok(format!(
+            "{name} is on waivers. If no club claims him by 4 PM ET tomorrow, he signs to your practice squad."
+        ));
+    }
+    sign_to_squad(w, id)
 }
 
 /// Signs one of your squad players up to the 53 (a minimum deal through
@@ -318,11 +393,14 @@ pub fn claim(w: &mut World, id: u32, drop: Option<u32>, on: bool) -> Result<(), 
 }
 
 /// The desk's day: claims on players who left the wire are done; the cut
-/// plan is cleared once the cutdown has passed.
+/// plan is cleared once the cutdown has passed (every day after it, so a
+/// plan a save filed in season for next year's goes too), and the men you
+/// waived to bring back sign to your squad once they clear.
 pub(crate) fn day(w: &mut World, d: Date) {
-    if d == w.dates.cutdown.date.add(1) {
+    if d > w.dates.cutdown.date {
         w.front_office.roster.plan.clear();
     }
+    bring_back(w, d);
     // An ask about a man who has left the wire is done.
     if !w.front_office.roster.asked.is_empty() {
         let asked = std::mem::take(&mut w.front_office.roster.asked);
@@ -367,6 +445,41 @@ pub(crate) fn day(w: &mut World, d: Date) {
         super::note(w, text.clone(), Some(id));
         super::tell_about(w, d, text, false, &[i]);
     }
+}
+
+/// The men you waived to sign back to your squad who have left the wire:
+/// one no club claimed signs, and you hear how each went.
+fn bring_back(w: &mut World, d: Date) {
+    if w.front_office.roster.back.is_empty() {
+        return;
+    }
+    let back = std::mem::take(&mut w.front_office.roster.back);
+    let at = super::indices(w, &back);
+    let mut wait = Vec::new();
+    for id in back {
+        let Some(&i) = at.get(&id) else { continue };
+        let Some(c) = w.people[i].pro.as_ref() else { continue };
+        // You run another club now: he was your old one's to bring back.
+        if c.former != super::club(w) {
+            continue;
+        }
+        if c.on_waivers {
+            wait.push(id);
+            continue;
+        }
+        let name = w.people[i].name.clone();
+        let text = match c.team {
+            Some(o) => {
+                format!("The {} claimed {name} off waivers: he won't be back on your practice squad.", w.nfl[o].name)
+            }
+            None => match sign_to_squad(w, id) {
+                Ok(_) => format!("{name} cleared waivers and signed to your practice squad."),
+                Err(why) => format!("{name} cleared waivers but didn't sign to your practice squad: {why}"),
+            },
+        };
+        super::tell_about(w, d, text, false, &[i]);
+    }
+    w.front_office.roster.back = wait;
 }
 
 /// Your staff's ranking for the cut (best first, with each player's

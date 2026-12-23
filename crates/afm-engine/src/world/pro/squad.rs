@@ -584,17 +584,32 @@ fn take(w: &mut World, from: usize, t: usize, i: usize, d: Date, pay: f64) {
     );
 }
 
+/// What an injury settlement would pay a hurt player let go today, and for
+/// how many weeks: a week's pay for each week he is expected to miss, as
+/// many as the season has left. Pay already guaranteed is owed whether he
+/// is hurt or not, so it comes off. None when he is healthy.
+pub(crate) fn settlement(w: &World, i: usize) -> Option<(f64, u32)> {
+    let year = w.year;
+    let c = w.people[i].pro.as_ref()?;
+    let left = w.dates.nfl_weeks.iter().filter(|&&s| s >= w.today).count() as u32;
+    let weeks = c.out_weeks.min(w.rules.nfl_games).min(left);
+    if weeks == 0 {
+        return None;
+    }
+    let y = c.contract.as_ref().and_then(|k| k.year(year));
+    if c.status == Status::PracticeSquad {
+        return Some((money::practice_squad_week(year) * weeks as f64, weeks));
+    }
+    let base = y.map_or(money::minimum(year, 0), |y| y.base);
+    let owed = base * weeks as f64 / w.rules.nfl_games as f64;
+    Some(((owed - y.map_or(0.0, |y| y.guaranteed)).max(0.0), weeks))
+}
+
 /// An injury settlement (real): a player cut while hurt is paid for the
 /// weeks he is expected to miss, and the team owes it on this year's cap.
 pub(crate) fn settle_injury(w: &mut World, t: usize, i: usize) {
     let year = w.year;
-    let Some(c) = w.people[i].pro.as_ref() else { return };
-    if c.out_weeks == 0 {
-        return;
-    }
-    let weeks = (c.out_weeks as f64).min(w.rules.nfl_games as f64);
-    let base = c.contract.as_ref().and_then(|k| k.year(year)).map_or(money::minimum(year, 0), |y| y.base);
-    let owed = base * weeks / w.rules.nfl_games as f64;
+    let Some((owed, weeks)) = settlement(w, i) else { return };
     let id = w.people[i].player.id;
     w.clubs[t].add_dead(year, owed, id, DeadWhy::Settlement);
     let name = w.nfl[t].name;
@@ -603,8 +618,8 @@ pub(crate) fn settle_injury(w: &mut World, t: usize, i: usize) {
     p.note(format!(
         "Released by the {name} at {age} with an injury settlement ({} for about {} {}).",
         crate::numbers::money(owed),
-        weeks as u32,
-        crate::world::folk::noun(weeks as u32, "week")
+        weeks,
+        crate::world::folk::noun(weeks, "week")
     ));
     w.market.year_mut(year).settlements += 1;
 }
