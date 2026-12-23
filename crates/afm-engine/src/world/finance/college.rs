@@ -693,6 +693,16 @@ pub(crate) fn month(w: &mut World, m: u32) {
         }
         d.cash_month(m, net);
     }
+    // What you give your compliance office over a standard one, or save on
+    // it (infractions lane IS1): the rest of the office is in the line.
+    if let Some((p, extra)) = crate::world::infractions::office::extra_cost(w)
+        && let Some(d) = w.finance.college.get_mut(p)
+        && d.now.year != 0
+    {
+        let v = (extra * super::month_share(LINES[ADMIN].spread, m)) as f32;
+        d.now.l[ADMIN] += v;
+        d.cash_month(m, -v);
+    }
 }
 
 /// 1 July: last money year closes, this one opens; the conferences' deals
