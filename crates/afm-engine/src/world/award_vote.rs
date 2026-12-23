@@ -211,19 +211,22 @@ fn starters(pos: Position) -> usize {
     }
 }
 
+/// A season held to its own spot: position, stats, film and how much film
+/// counts.
+pub(crate) type SpotSeason = (Position, f64, f64, f64);
+
 /// Each season against the typical starter at his own position, in that
 /// position's spreads: stats and film, film at each man's own weight. For
 /// honors that hold men to their own spot (the All-Pro teams, the Pro Bowl,
-/// the college position awards). Seasons are (position, stats, film, how
-/// much film counts).
-pub(crate) fn against_spot(seasons: &[(Position, f64, f64, f64)], teams: usize) -> Vec<f64> {
+/// the college position awards).
+pub(crate) fn against_spot(seasons: &[SpotSeason], teams: usize) -> Vec<f64> {
     let bars: Vec<[(f64, f64); 2]> = Position::ALL
         .iter()
         .map(|&pos| {
-            let of = |f: &dyn Fn(&(Position, f64, f64, f64)) -> f64| {
+            let of = |f: fn(&SpotSeason) -> f64| {
                 typical(seasons.iter().filter(|s| s.0 == pos).map(f).collect(), teams * starters(pos))
             };
-            [of(&|s| s.1), of(&|s| s.2)]
+            [of(|s| s.1), of(|s| s.2)]
         })
         .collect();
     seasons
