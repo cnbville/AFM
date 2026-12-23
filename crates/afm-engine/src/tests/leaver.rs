@@ -213,7 +213,7 @@ fn a_dismissal_closes_his_file_and_holds_him_out_until_he_lands() {
     let team = Team::College(p);
     talks::promise(&mut w, PromiseTo::Player(who), PromiseKind::Start, 0);
     let sid = story(&mut w, team, i, K::TeamRules);
-    rules::dismiss(&mut w, i, team);
+    rules::dismiss(&mut w, i, team, "a DUI");
     leaving::night(&mut w);
     let p0 = w.folk.promises.iter().find(|x| x.to == PromiseTo::Player(who)).unwrap();
     assert_eq!(p0.kept, Some(false), "you dismissed him: broken");

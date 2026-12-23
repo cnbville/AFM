@@ -2,7 +2,7 @@
 
 Open meetings never dropped from the list (screen gaps 12-22, gap 3; 2026-12-23, over main 73e52df, before it merged).
 
-College games with a team short of men (2026-12-21, over main 58d2791, before it merged). High school grades moving up at each state's school year's end (2026-12-21, over main facb0bf, before it merged).
+College games with a team short of men (2026-12-21, over main 58d2791, before it merged). College and high school trouble overnight (`folk/offfield.rs`) over main 90cdd8c on 2026-12-22, before it merged. High school grades moving up at each state's school year's end (2026-12-21, over main facb0bf, before it merged).
 
 The summer start's world and day (lane SS1, 2026-12-19, over main a58b48a, before it merged).
 
@@ -76,6 +76,7 @@ Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` 
 - NFL practice injuries: each club practices on its own days (camp: every day but a preseason game's and the day after; season: the three days before a game that aren't the day after one) and its injuries come when its practice ends, a sixth of the week's risk a camp day and a third a season day (`training/days.rs`, `nfl_practice`, `practice_at`; `pro/games.rs`, `practice_injuries`).
 - College and high school practice injuries: rolled with Monday's week on a day the week practices (not a game day), they wait for that practice's end; heat illness at a high school practice waits the same way. One landing on a player already out keeps the longer layoff (`training/seat.rs`, `practice_injuries`, `heat_week`, `field_days`, `injury_day`, `SeatTraining.pending`; `training/week.rs`, `monday`, `TeamWeek.field_days`, `others_pending`; `training/days.rs`, `practice_at`). The week log counts only the injuries that have happened, and a staff note about a later day waits for it (`crates/afm-game/src/lane_training.rs`).
 - The NFL's Tuesday: holdouts, heal week and the in-season trouble countdown stay weekly; arrests are daily overnight, rulings daily in office hours (`pro/mod.rs`, `step`; `people.rs`, `pro_arrests_day`, `pro_rulings_day`).
+- College and high school trouble comes overnight too, at 1 a.m. every night of the year, before the courts open (`folk/offfield.rs`, `night`; since 2026-12-22, before that the whole year fell on camp's first day). The games owed and the dismissals due are read at 10 a.m. with the team rules (`offfield::day`).
 - Court cases open overnight every day, not on Wednesday (`folk/courts.rs`, `opens`).
 
 ## Practice hours
