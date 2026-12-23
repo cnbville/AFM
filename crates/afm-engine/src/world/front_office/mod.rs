@@ -337,9 +337,9 @@ pub(crate) fn roster_lifted(w: &World, t: usize) -> bool {
 }
 
 /// Your college program, if you hold one.
-pub(crate) fn program(w: &World) -> Option<usize> {
+pub fn program(w: &World) -> Option<usize> {
     w.career.as_ref()?;
-    w.seat.filter(|s| s.level == Level::College && w.seat_head()).and_then(|s| s.program)
+    w.seat_college().filter(|_| w.seat_head())
 }
 
 /// A draw keyed to the career (its own stream): the same question asked

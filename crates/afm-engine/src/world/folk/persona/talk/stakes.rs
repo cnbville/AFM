@@ -370,7 +370,7 @@ fn recruit_to_you(w: &World, him: Them) -> String {
         Them::Player(id) => folk::person(w, id).map(|i| &w.people[i]),
         _ => None,
     };
-    let ours = w.seat.and_then(|s| s.program);
+    let ours = w.seat_college();
     let signed = p.and_then(|p| p.cal.signed.as_ref().map(|s| s.program));
     let commit = p.and_then(|p| p.cal.commit.map(|c| c.0));
     match (signed, commit) {
@@ -423,6 +423,9 @@ fn this_talk(w: &World, s: &Scene, him: Them, kind: Kind, hold: Option<Holdover>
         ),
         (SceneKind::StaffMeeting | SceneKind::Proposal, Kind::Staff, _) => {
             "You came in to argue for something you believe in, and you want him to say yes".into()
+        }
+        (SceneKind::Captains, Kind::Player, _) => {
+            "You came to him for the room: the team is a captain short. You want to know if the players vote a new one or he names his man".into()
         }
         (SceneKind::Reference, _, _) => {
             "He's asking you about a coach you know: you tell what you know, as fairly as you would".into()

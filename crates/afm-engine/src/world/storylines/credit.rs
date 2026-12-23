@@ -479,8 +479,7 @@ fn boss_trust(w: &mut World, fam: Family, by: f32) -> bool {
         return false;
     }
     let Some(team) = crate::world::folk::Team::seat(w) else { return false };
-    let b = crate::world::folk::boss::boss(w, team);
-    w.folk.mine.nudge(b.key(), by);
+    crate::world::folk::boss::nudge(w, team, by);
     true
 }
 
@@ -735,7 +734,9 @@ pub(crate) fn staff_voice(w: &World, team: TeamKey) -> (String, String) {
             return (c.name.clone(), c.title.clone());
         }
     }
-    match w.career.as_ref().and_then(|c| c.hs_staff.first()) {
+    let held = &w.infractions.held;
+    let here = |a: &&crate::world::seat::HsAssistant| held.assistant(a.key(), w.today).is_none_or(|x| !x.barred());
+    match w.career.as_ref().and_then(|c| c.hs_staff.iter().find(here)) {
         Some(a) => (a.name.clone(), "Assistant coach".into()),
         None => ("Your staff".into(), "Staff".into()),
     }

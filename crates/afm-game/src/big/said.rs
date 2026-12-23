@@ -134,6 +134,20 @@ pub fn recruit_priority(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// Handing the small asks to your position coaches at once (screen gaps
+/// 12-22, gap 8): who they are, and what it costs with each.
+pub fn asking_hand(w: &World, _a: &Value) -> Option<Said> {
+    let (who, _, n) = crate::lane_core::asking::hand_small_said(w)?;
+    let s = if n == 1 { "" } else { "s" };
+    said(
+        format!("Hand {n} small ask{s} to your position coaches?"),
+        format!("Your position coaches take them for you: {who}."),
+        "Each asked for you, not your staff, so each takes it as being left waiting: a little of his trust, and a player's mood.",
+        FINAL,
+        "Hand them on",
+    )
+}
+
 pub fn recruit_offer_many(w: &World, a: &Value) -> Option<Said> {
     let n = ids(a).len();
     if n == 1 {
@@ -1541,7 +1555,7 @@ pub fn recruit_promise(w: &World, a: &Value) -> Option<Said> {
     // for him (SK67).
     let b = fc::budget(w, j);
     let banked = if afm_engine::world::hunt::is_yours(w, id) { b.hunt } else { 0.0 };
-    if nil.is_some_and(|x| !b.fits(x - s0 - banked)) || coll.is_some_and(|x| !b.fits_coll(x - c0)) {
+    if nil.is_some_and(|x| !b.fits_new(x - s0 - banked)) || coll.is_some_and(|x| !b.fits_coll(x - c0)) {
         return None;
     }
     // He is paid from the summer he arrives: a high school class's own year.

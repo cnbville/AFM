@@ -1153,6 +1153,27 @@ fn adj(hs: &HsSeasonState, school: usize, week: usize) -> f64 {
     hs.out.get(&school).and_then(|v| v.get(week)).copied().unwrap_or(0.0)
 }
 
+/// Each game (winner, loser) as its two teams' players take it
+/// (`folk::season_mood`): their season's feel moves with the result against
+/// the chance they had.
+fn rooms_feel(w: &mut World, games: &[(usize, usize)], playoff: bool) {
+    use super::folk::{Team, season_mood};
+    let hs = w.hs_season.as_ref().unwrap();
+    let felt: Vec<season_mood::Played> = games
+        .iter()
+        .map(|&(wn, l)| season_mood::Played {
+            teams: [wn, l].map(Team::High),
+            won: Some(true),
+            chance: win_chance(hs.results[wn].strength, hs.results[l].strength, HS_SPREAD, 0.0),
+            margin: None,
+            big: playoff,
+        })
+        .collect();
+    for g in &felt {
+        season_mood::played(w, g, None);
+    }
+}
+
 /// One Friday of a state's regular season: every classification plays.
 fn play_week(w: &mut World, s: usize, k: usize, d: Date) {
     let seed = w.options.seed as u64 ^ (w.year as u64) << 24 ^ (k as u64) << 8 ^ 0x6761;
@@ -1236,12 +1257,13 @@ fn play_week(w: &mut World, s: usize, k: usize, d: Date) {
         }
     }
     let played = engine_games(w, s, k, &engine, (d, &wx), false, seed ^ 0x55);
-    let hs = w.hs_season.as_mut().unwrap();
     let mut all: Vec<(usize, usize)> = outcomes.clone();
     for (&(h, a, _), home_wins) in engine.iter().zip(played) {
         all.push(if home_wins { (h, a) } else { (a, h) });
     }
     let teams: Vec<usize> = all.iter().flat_map(|&(a, b)| [a, b]).collect();
+    rooms_feel(w, &all, false);
+    let hs = w.hs_season.as_mut().unwrap();
     // The season so far, for the playoff ratings, and district records (U-d).
     for &(wn, l) in &all {
         hs.played.push((wn as u32, l as u32));
@@ -1476,7 +1498,7 @@ pub(crate) fn school_install(w: &World, h: usize, yours: bool) -> super::systems
 /// old one's playbook. Before camp, last season's stand.
 pub(crate) fn camp_install(w: &mut World) {
     use super::systems::{Kind, overlap};
-    let Some(h) = w.seat.filter(|s| s.level == crate::calendar::Level::HighSchool).and_then(|s| s.program) else {
+    let Some(h) = w.seat_school() else {
         return;
     };
     let season = w.season_now();
@@ -1614,8 +1636,16 @@ pub(crate) fn squad_team(
             guide: Default::default(),
             motivation: ab.map_or(10.0, |a| a.motivation),
             temper: coach.map_or(10.0, |c| w.coaches[c].personality.temper),
+            head: coach.map(|c| season::coach_bold(w, c)),
         },
     );
+    // Your assistants a ruling keeps off the sideline: fewer eyes on their
+    // side, so it adjusts less during the game (infractions lane IF7).
+    if seat {
+        for (offense, c) in [(true, &mut team.staff.offense), (false, &mut team.staff.defense)] {
+            c.adaptation = (c.adaptation - w.hs_staff_missed(h, offense)).max(1.0);
+        }
+    }
     super::guide::apply(w, &mut team, guide, coach, coach);
     team.give_orders(crate::player::Level::HS);
     if varsity && w.seat_school() == Some(h) {
@@ -2270,6 +2300,9 @@ fn play_round(w: &mut World, s: usize, r: usize, d: Date) {
             }
         }
     }
+    let felt: Vec<(usize, usize)> =
+        kept.iter().map(|&(_, a, b, wn)| (wn as usize, if wn == a { b } else { a } as usize)).collect();
+    rooms_feel(w, &felt, true);
     let hs = w.hs_season.as_mut().unwrap();
     hs.playoff_games.extend(kept);
     for bi in 0..hs.brackets.len() {
@@ -2710,6 +2743,12 @@ fn test_day(w: &mut World, d: Date) {
             Some(s) if s < 1000 => 0.25,
             Some(_) => 0.05,
         };
+        // Through the class of 2020 a score short of the NCAA's sliding scale
+        // keeps him out, so the staffs that want him have him sit again.
+        let short = p.class_of <= 2020
+            && p.cal.test_score.is_some()
+            && super::recruiting::eligibility_gpa(p.bg.gpa, p.cal.test_score, p.class_of) < p.bg.gpa;
+        let chance = if short { chance + (1.0 - chance) * super::recruiting::pursued(&w.programs, p) } else { chance };
         if key_uniform(seed, id) >= chance {
             continue;
         }

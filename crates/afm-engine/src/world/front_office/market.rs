@@ -235,6 +235,18 @@ pub fn role_title(r: Role) -> String {
     crate::text::upper_first(r.name())
 }
 
+/// Coach `c`'s title in the job he holds: "Interim head coach" for you in the
+/// season you coach as one (`staff::interim`), else his role.
+pub fn title_of(w: &World, c: usize) -> Option<String> {
+    let j = w.coaches.get(c)?.job?;
+    Some(if crate::world::staff::interim::is_interim(w, c) { "Interim head coach".into() } else { role_title(j.role) })
+}
+
+/// Your title in your job: every screen that names your seat reads it.
+pub fn your_title(w: &World) -> Option<String> {
+    title_of(w, me(w)?)
+}
+
 fn post(w: &mut World, d: Date, level: Level, text: String, decision: bool) {
     let mut e = Event::new(
         d,
@@ -1250,10 +1262,18 @@ impl World {
     pub fn controls(&self, pos: Position) -> bool {
         match self.your_role() {
             None => self.seat_head(),
-            Some(Role::OffensiveCoordinator) => Group::of(pos).offense() && Group::of(pos) != Group::Specialists,
-            Some(Role::DefensiveCoordinator) => !Group::of(pos).offense() && Group::of(pos) != Group::Specialists,
-            Some(Role::PositionCoach(g)) => Group::of(pos) == g,
-            Some(Role::HeadCoach) => true,
+            Some(_) => self.runs_room(Group::of(pos)),
+        }
+    }
+
+    /// Whether a position room is yours to meet and plan for: every room for
+    /// a head coach, a coordinator's side, a position coach's own.
+    pub fn runs_room(&self, g: Group) -> bool {
+        match self.your_role() {
+            None | Some(Role::HeadCoach) => true,
+            Some(Role::OffensiveCoordinator) => g.offense() && g != Group::Specialists,
+            Some(Role::DefensiveCoordinator) => !g.offense() && g != Group::Specialists,
+            Some(Role::PositionCoach(x)) => g == x,
         }
     }
 

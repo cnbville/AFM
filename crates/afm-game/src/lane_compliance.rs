@@ -31,9 +31,12 @@ use serde_json::{Value, json};
 use crate::lane_core::links;
 use crate::{Game, Reply};
 
+mod case_page;
+
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     Some(match cmd {
         "compliance" => game.w().map(view),
+        "compliance_case" => game.w().and_then(|w| case_page::view(w, args)),
         "compliance_back" => game.wm().and_then(|w| {
             let b = backing_of(args).ok_or("Lean, standard or full.")?;
             back(w, b)?;
@@ -174,7 +177,7 @@ fn watch(w: &World, j: usize) -> Vec<Value> {
 // --- What it reported -------------------------------------------------------
 
 /// The act's words without the man in front, whose name has its own place.
-fn doing(w: &World, a: &inf::Act) -> String {
+pub(crate) fn doing(w: &World, a: &inf::Act) -> String {
     let all = yours::act_words(w, a);
     let who = yours::party_words(w, a.by);
     let s = all.strip_prefix(&who).and_then(|s| s.strip_prefix(": ")).unwrap_or(&all);
@@ -182,7 +185,7 @@ fn doing(w: &World, a: &inf::Act) -> String {
 }
 
 /// Someone in an act, linked where he has a page.
-fn party(w: &World, p: Party) -> String {
+pub(crate) fn party(w: &World, p: Party) -> String {
     let name = yours::party_words(w, p);
     match p {
         Party::Coach(c) if w.coaches.get(c).is_some() => links::coach(c, &name),
@@ -246,6 +249,7 @@ fn reports(w: &World, j: usize) -> Vec<Value> {
                 },
                 "outcome": out,
                 "open": open,
+                "case": a.case,
                 "yours": a.head.is_some() && a.head == you,
                 "under": a.head.filter(|&h| Some(h) != you).and_then(|h| w.coaches.get(h).map(|c| links::coach(h, &c.name))),
             })
@@ -277,7 +281,7 @@ fn waiting(w: &World) -> Vec<Value> {
         .collect()
 }
 
-fn forum(c: &Case) -> &'static str {
+pub(crate) fn forum(c: &Case) -> &'static str {
     match c.forum {
         inf::Forum::Rules(b) => b.name(),
         _ => "The courts",
@@ -301,6 +305,7 @@ fn open_cases(w: &World, j: usize, head: bool) -> Vec<Value> {
                 _ => return None,
             };
             Some(json!({
+                "id": k,
                 "forum": forum(c),
                 "into": upper_first(&yours::case_words(w, k)),
                 "opened": c.opened.map(short_text_year),
@@ -325,6 +330,7 @@ fn past(w: &World, j: usize) -> Vec<Value> {
             (
                 day,
                 json!({
+                    "id": k,
                     "when": short_text_year(day),
                     "forum": forum(c),
                     "into": upper_first(&yours::case_words(w, k)),
@@ -674,6 +680,10 @@ fn view(w: &World) -> Value {
 mod tests {
     use super::*;
 
+    fn w_name(g: &Game, c: usize) -> String {
+        g.w().unwrap().coaches[c].name.clone()
+    }
+
     fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
         match g.call(cmd, &args) {
             Ok(v) => v,
@@ -762,6 +772,89 @@ mod tests {
         assert_eq!(v["known"].as_array().unwrap().len(), 1, "{}", v["known"]);
         assert_eq!(v["known"][0]["yours"], true);
         assert!(!v.to_string().contains("nobody here knows about"), "a break nobody told you of stays off the page");
+
+        // The case page (lane IS2): an NCAA case at the notice of
+        // allegations over a coach's tampering a former player told of, and
+        // one decided with its penalties.
+        let (open_id, decided_id, coach) = {
+            let w = g.wm().unwrap();
+            let j = week::seat_program(w).unwrap();
+            let at = Org::Program(j);
+            let coach = w.programs[j].position_coaches.iter().flatten().copied().next().unwrap();
+            let mut t = inf::Act::new(w, R::Tampering, at, Party::Coach(coach));
+            t.what = vec!["called a corner at another school".into()];
+            let a = inf::act(w, t);
+            w.infractions.leads.push(Lead {
+                act: a,
+                day: w.today,
+                channel: Channel::Knower,
+                teller: None,
+                part: None,
+                office: None,
+            });
+            let mut c = Case::new(w, inf::Forum::Rules(Body::Ncaa), at, Channel::Knower);
+            c.yours = true;
+            c.steps = Some(Box::new(case::Steps {
+                stage: Stage::Allegations,
+                next: w.today.add(90),
+                notice: Some(w.today),
+                path: None,
+                grade: None,
+                class: None,
+                factors: Vec::new(),
+                charges: Vec::new(),
+                probation: None,
+                yours: None,
+                appeal: None,
+            }));
+            let open_id = inf::open(w, c, &[a]);
+            let mut b = inf::Act::new(w, R::ExtraBenefit, at, Party::Booster(j));
+            b.what = vec!["paid a lineman's rent".into()];
+            let b = inf::act(w, b);
+            let mut d = Case::new(w, inf::Forum::Rules(Body::Ncaa), at, Channel::Press);
+            d.how = "a story ran".into();
+            d.ruling = "Two years of probation and a fine.".into();
+            let until = w.today.add(730);
+            let from = w.today.add(-10);
+            let d = d.ruled(
+                w,
+                vec![
+                    Penalty::Probation { until },
+                    Penalty::Fine { dollars: 50_000.0, who: None },
+                    Penalty::Calls { from, until: w.today.add(60) },
+                    Penalty::ShowCause { coach, years: 2, until: w.year + 2, head: false },
+                ],
+            );
+            let decided_id = inf::open(w, d, &[b]);
+            (open_id, decided_id, coach)
+        };
+        let list = ok(&mut g, "compliance_case", json!({}));
+        let rows = list["cases"].as_array().unwrap();
+        assert_eq!(rows.len(), 2, "{list}");
+        assert_eq!(rows[0]["id"], open_id, "open cases first");
+        assert_eq!(rows[0]["state"], "open");
+        let x = ok(&mut g, "compliance_case", json!({ "id": open_id }));
+        assert_eq!(x["record"], true, "the notice opens the record");
+        let al = x["allegations"]["rows"].as_array().unwrap();
+        assert_eq!(al.len(), 1, "{x}");
+        assert_eq!(al[0]["what"], "Called a corner at another school");
+        assert!(al[0]["firm"]["word"].is_string(), "counsel's read before the path: {x}");
+        let tl = x["timeline"].to_string();
+        assert!(tl.contains("The notice of allegations") && tl.contains("It came out"), "{tl}");
+        assert!(x["people"]["involved"].to_string().contains(&w_name(&g, coach)), "{}", x["people"]);
+        assert_eq!(x["penalties"].as_array().unwrap().len(), 0);
+        let y = ok(&mut g, "compliance_case", json!({ "id": decided_id }));
+        assert_eq!(y["state"], "decided");
+        let pens = y["penalties"].as_array().unwrap();
+        assert_eq!(pens.len(), 4, "{y}");
+        assert_eq!(pens[0]["state"], "now", "probation runs");
+        assert!(pens.iter().all(|p| p["lands"].as_str().is_some_and(|t| !t.is_empty())), "each says where it lands");
+        assert!(y["allegations"]["rows"][0]["firm"].is_null(), "a decided case has findings, not a read");
+        // The Compliance page links to both.
+        let v = ok(&mut g, "compliance", json!({}));
+        assert_eq!(v["open"][0]["id"], open_id, "{}", v["open"]);
+        // A case you would not know of is refused.
+        assert!(g.call("compliance_case", &json!({ "id": 99_999 })).is_err());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

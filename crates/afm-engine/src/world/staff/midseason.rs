@@ -62,12 +62,24 @@ fn fire_assistant(w: &mut World, e: Employer, role: Role, a: usize, record: (u32
     }
     let name = w.coaches[a].name.clone();
     let (wins, losses) = record;
-    let side = if role == Role::OffensiveCoordinator { "offense" } else { "defense" };
+    let off = role == Role::OffensiveCoordinator;
+    let side = if off { "offense" } else { "defense" };
+    let head = match e {
+        Employer::College(p) => w.programs[p].head_coach,
+        Employer::Nfl(t) => w.nfl[t].head_coach,
+        _ => None,
+    };
+    // A head coach who already called that side has nothing to take over.
+    let next = if head.and_then(|h| super::calls::side(w, h)) == Some(off) {
+        format!("The head coach keeps calling the {side}.")
+    } else {
+        format!("The head coach takes over the {side}.")
+    };
     match e {
         Employer::College(p) => {
             let school = w.programs[p].name(w.options.names).to_string();
             let text = format!(
-                "{school} fires {} {name} {} games into the season ({wins}-{losses}). The head coach takes over the {side}.",
+                "{school} fires {} {name} {} games into the season ({wins}-{losses}). {next}",
                 role.name(),
                 wins + losses
             );
@@ -75,7 +87,7 @@ fn fire_assistant(w: &mut World, e: Employer, role: Role, a: usize, record: (u32
         }
         Employer::Nfl(t) => {
             let text = format!(
-                "The {} fire {} {name} {} games into the season ({wins}-{losses}). The head coach takes over the {side}.",
+                "The {} fire {} {name} {} games into the season ({wins}-{losses}). {next}",
                 w.nfl[t].name,
                 role.name(),
                 wins + losses
@@ -162,6 +174,7 @@ pub(super) fn college_assistants(w: &mut World, gone: &[usize]) {
         let record = w.college.as_ref().map_or((0, 0), |cs| (cs.results[p].wins, cs.results[p].losses));
         fire_assistant(w, Employer::College(p), role, a, record);
     }
+    super::calls::college_week(w);
 }
 
 /// A high school head coach's chance on one Monday at the base badness,
@@ -439,6 +452,7 @@ pub(super) fn nfl_week(w: &mut World) {
             fire_assistant(w, Employer::Nfl(t), role, a, record);
         }
     }
+    super::calls::nfl_week(w);
     set_nfl_coaching(w);
 }
 
@@ -524,17 +538,8 @@ pub(super) fn interim_review(w: &mut World, c: usize, t: usize, openings: &mut V
     }
     leave(w, c, "not kept on after his interim spell");
     openings.push(super::Opening { employer: Employer::Nfl(t), role: Role::HeadCoach, prestige: 1.0 });
-    // The new head coach brings his own coordinators (each kept 30% of
-    // the time, as after a firing).
-    for role in [Role::OffensiveCoordinator, Role::DefensiveCoordinator] {
-        if let Some(a) = nfl_slot(&w.nfl[t], role)
-            && key(w, 0x1E7F ^ role.offense().map_or(0, |o| o as u64), t as u64) >= 0.3
-            && !market::spared(w, a, "let go by the new staff")
-        {
-            leave(w, a, "let go by the new staff");
-            openings.push(super::Opening { employer: Employer::Nfl(t), role, prestige: 1.0 });
-        }
-    }
+    // The other coordinator waits for the next head coach
+    // (`nfl_staff_review`).
     if w.recording {
         let text = format!("The {} move on from interim head coach {}.", w.nfl[t].name, w.coaches[c].name);
         let item = story(w, NewsKind::CoachFired, None, Some(t), &[c], text);

@@ -42,7 +42,7 @@ use crate::calendar::Date;
 use crate::player::PlayingTime;
 
 use super::data::Division;
-use super::elsewhere::{self, BIGGER_STAGE, MORE_MONEY};
+use super::elsewhere::{self, BIGGER_STAGE, COACHES_GONE, MORE_MONEY};
 use super::folk::talks::{PromiseKind, PromiseTo};
 use super::{Stage, World};
 
@@ -75,10 +75,13 @@ const PAID: &str = "well paid where he is";
 pub(crate) const UNDERPAID: &str = "underpaid where he is";
 const CONTRACT: &str = "a multi-year NIL deal with a buyout";
 pub(crate) const LIMIT: &str = "the day's read held at its limit";
+/// The college sports law (`sports_act`): his free transfer is used, so
+/// he'd sit his first season anywhere at his level.
+pub(crate) const WOULD_SIT: &str = "would sit out a season after another transfer";
 pub(crate) const LEVEL: &str = "against every player's read at his level";
 
 /// Every lean event the day's read writes.
-const READS: [&str; 21] = [
+const READS: [&str; 23] = [
     READ_UNDO,
     OLD_ROLE_HALF,
     YOUR_WORD,
@@ -98,6 +101,8 @@ const READS: [&str; 21] = [
     CONTRACT,
     LIMIT,
     LEVEL,
+    COACHES_GONE,
+    WOULD_SIT,
     MORE_MONEY,
     BIGGER_STAGE,
 ];
@@ -462,6 +467,13 @@ pub(crate) fn read_if(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'sta
     if (held - total).abs() > 1e-9 {
         parts.push((LIMIT, held / total));
     }
+    // A rule, not a feeling: outside the levelling and the limit, so the
+    // men it holds don't push the rest of the division out.
+    let mut held = held;
+    if let Some(f) = super::sports_act::sit_hold(w, &w.people[i], ctx.label) {
+        parts.push((WOULD_SIT, f));
+        held *= f;
+    }
     let away = pull(w, ctx, i, &parts, held);
     parts.extend(away);
     parts
@@ -511,7 +523,9 @@ pub(crate) fn elsewhere_rows(w: &World, label: i32) -> Vec<crate::debug::Elsewhe
                 school: b.school,
                 money: b.money,
                 place: b.place,
+                call: b.call,
                 hold: b.hold,
+                gone: b.gone,
                 chance: b.chance(),
                 felt,
             })
@@ -530,13 +544,19 @@ const FELT_MAX: f64 = 2.0;
 /// his school and collective paid him (never his own brand deals, which go
 /// with him) or a deal he holds for next year (2026-11-18: before, last
 /// July's whole NIL income, brand money in). His school's keep-him offer
-/// (the new NIL scheme, item 9) and a multi-year deal (item 12) count too.
+/// (the new NIL scheme, item 9) stands in place of last July's money, and a
+/// multi-year deal (item 12) counts too.
 fn money_next(w: &World, ctx: &Ctx, i: usize) -> f64 {
     let p = &w.people[i];
     let year = super::nil_bid::deal_year(w.today);
     let base = match ctx.next_deal.get(&p.player.id) {
         Some(&x) if p.college == ctx.mine => x,
-        _ => p.nil_paid().max(p.cal.nil_deal.filter(|d| d.pays(year)).map_or(0.0, |d| d.amount)),
+        // Once his school has made its offer, last year's one-year money is
+        // over: the offer is what it says he is worth.
+        _ => {
+            let deal = p.cal.nil_deal.filter(|d| d.pays(year)).map_or(0.0, |d| d.amount);
+            if p.cal.nil_keep.is_some() { deal } else { deal.max(p.nil_paid()) }
+        }
     };
     let keep = p.cal.nil_keep.map_or(0.0, |k| k.0);
     base.max(keep).max(p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.amount))

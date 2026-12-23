@@ -19,11 +19,13 @@
 //! are the college case: cases by stage, path and class, the months to a
 //! decision and the days to a Level III letter, probation and show-cause
 //! years, suspensions, vacated wins, players held out, visit and call
-//! limits, and the Commission's warnings, referrals and rulings. It only
-//! reads: no world plays differently for it.
+//! limits, and the Commission's warnings, referrals and rulings. A world
+//! from before 22 December 2026 also prints what its review lifted when it
+//! was opened (`review_text`). It only reads: no world plays differently for
+//! it.
 
 use afm_engine::calendar::Date;
-use afm_engine::calendar::infractions::{self as book, Body};
+use afm_engine::calendar::infractions::{self as book, Body, Grade};
 use afm_engine::world::World;
 use afm_engine::world::data::Division;
 use afm_engine::world::infractions as inf;
@@ -148,10 +150,12 @@ pub struct Measure {
     pub warnings: usize,
     pub referrals: usize,
     pub commission_rulings: usize,
-    /// Lane IF9: Division I football (FBS and FCS) at the NCAA, year by year.
     /// Lane IF7: the state associations, by calendar year.
     pub schools: Vec<SchoolRow>,
     pub high_schools: usize,
+    /// Lane IF8: the league office, by calendar year.
+    pub clubs: Vec<ClubRow>,
+    /// Lane IF9: Division I football (FBS and FCS) at the NCAA, year by year.
     pub years: Vec<YearRow>,
 }
 
@@ -249,7 +253,7 @@ fn who(p: &inf::Party) -> usize {
     match p {
         inf::Party::You => 0,
         inf::Party::Coach(_) => 1,
-        inf::Party::Aide(..) => 2,
+        inf::Party::Aide(..) | inf::Party::Assistant(_) => 2,
         inf::Party::Player(_) => 3,
         inf::Party::Family(_) => 4,
         inf::Party::Donor(_) => 5,
@@ -275,7 +279,7 @@ pub struct CaseRow {
 
 /// Reads a world's built pieces.
 pub fn measure(w: &World) -> Measure {
-    let yours = w.seat.and_then(|s| (s.level == afm_engine::calendar::Level::College).then_some(s.program).flatten());
+    let yours = w.seat_college();
     let mut cases: Vec<CaseRow> = Vec::new();
     for j in 0..w.programs.len() {
         for c in inf::booster_cases(w, j).filter(|c| c.ruled) {
@@ -319,6 +323,7 @@ pub fn measure(w: &World) -> Measure {
         all_cases: w.infractions.cases.len(),
         years: years_of(w),
         schools: schools_of(w),
+        clubs: clubs_of(w),
         high_schools: w.high_schools.len(),
         ..desks_of(w)
     }
@@ -451,6 +456,129 @@ fn schools_text(m: &Measure) -> String {
     s
 }
 
+/// The league's policies, as the measure's columns read them.
+pub const POLICIES: [(&str, afm_engine::calendar::infractions::RuleId); 7] = {
+    use afm_engine::calendar::infractions::RuleId as R;
+    [
+        ("tampering", R::NflTampering),
+        ("the cap", R::CapAndContracts),
+        ("practice", R::NflPracticeLimits),
+        ("the integrity of the game", R::GameIntegrity),
+        ("the injury report", R::InjuryReport),
+        ("betting", R::NflGambling),
+        ("conduct", R::PersonalConduct),
+    ]
+};
+
+/// A year at the league office (lane IF8).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ClubRow {
+    pub year: i32,
+    pub acts: usize,
+    pub leads: usize,
+    pub taken: usize,
+    /// Rulings by policy (`POLICIES`), and inquiries closed with nothing
+    /// proven.
+    pub ruled: [usize; POLICIES.len()],
+    pub closed: usize,
+    /// Picks forfeited in rounds 1 to 3 and later, by a ruling that day.
+    pub early: usize,
+    pub late: usize,
+    pub coaches_out: usize,
+    pub fines: f64,
+    pub appeals: usize,
+    pub cut: usize,
+}
+
+/// Lane IF8's rows: the league office, year by year.
+fn clubs_of(w: &World) -> Vec<ClubRow> {
+    use afm_engine::world::infractions::case::Stage;
+    let first = w.options.start_year - w.options.history_years as i32;
+    let mut rows: Vec<ClubRow> = (first..=w.year).map(|year| ClubRow { year, ..Default::default() }).collect();
+    let n = rows.len();
+    let row = |y: i32| usize::try_from(y - first).ok().filter(|&k| k < n);
+    let club = |o: inf::Org| matches!(o, inf::Org::Club(_));
+    for a in w.infractions.acts.iter().filter(|a| club(a.at)) {
+        if let Some(k) = row(a.year) {
+            rows[k].acts += 1;
+        }
+    }
+    for (m, l) in w.infractions.leads.iter().enumerate() {
+        if club(w.infractions.acts[l.act as usize].at)
+            && l.to_body()
+            && let Some(k) = row(l.day.year())
+        {
+            rows[k].leads += 1;
+            rows[k].taken += inf::knowers::taken_up(w, m, l) as usize;
+        }
+    }
+    for c in w.infractions.cases.iter().filter(|c| c.forum == inf::Forum::Rules(Body::League)) {
+        let Some(d) = c.decided.or(c.steps.as_ref().map(|s| s.next)) else { continue };
+        let Some(r) = row(d.year()).map(|k| &mut rows[k]) else { continue };
+        if !c.ruled {
+            r.closed += c.steps.as_ref().is_some_and(|s| s.stage == Stage::Closed) as usize;
+            continue;
+        }
+        if let Some(k) = POLICIES.iter().position(|p| Some(p.1) == c.rule(w)) {
+            r.ruled[k] += 1;
+        }
+        for p in &c.penalties {
+            match p {
+                inf::Penalty::Pick { round, .. } if *round <= 3 => r.early += 1,
+                inf::Penalty::Pick { .. } => r.late += 1,
+                inf::Penalty::CoachOut { .. } => r.coaches_out += 1,
+                inf::Penalty::Fine { dollars, .. } => r.fines += dollars,
+                _ => {}
+            }
+        }
+        if let Some(a) = c.steps.as_ref().and_then(|s| s.appeal) {
+            r.appeals += 1;
+            r.cut += (a.cut == Some(true)) as usize;
+        }
+    }
+    rows
+}
+
+/// The league office's table (lane IF8), beside the real rulings a year.
+fn clubs_text(m: &Measure, r: &serde_json::Value) -> String {
+    let mut s = String::from(
+        "\n## The league office (lane IF8), all clubs\n\n| policy | rulings a year | real |\n|---|---|---|\n",
+    );
+    // The first year only starts the desks.
+    let rows = m.clubs.get(1..).unwrap_or_default();
+    for (k, (name, _)) in POLICIES.iter().enumerate() {
+        // The real bets are counted from 2018, when the law on them fell.
+        let since = if *name == "betting" { 2018 } else { 0 };
+        let rows: Vec<&ClubRow> = rows.iter().filter(|x| x.year >= since).collect();
+        let years = rows.len().max(1) as f64;
+        let real = r["nfl_a_year"][*name].as_f64().map_or("not counted".into(), |x| format!("about {x}"));
+        let n: usize = rows.iter().map(|x| x.ruled[k]).sum();
+        let _ = writeln!(s, "| {name} | {:.2} | {real} |", n as f64 / years);
+    }
+    s.push_str("\n| year | acts | leads | taken up | tampering | cap | practice | integrity | injury report | betting | conduct | nothing proven | picks 1-3 | later picks | head coaches out | fines | appeals | cut |\n");
+    s.push_str("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+    for x in &m.clubs {
+        let by: Vec<String> = x.ruled.iter().map(|n| n.to_string()).collect();
+        let _ = writeln!(
+            s,
+            "| {} | {} | {} | {} | {} | {} | {} | {} | {} | ${:.0} | {} | {} |",
+            x.year,
+            x.acts,
+            x.leads,
+            x.taken,
+            by.join(" | "),
+            x.closed,
+            x.early,
+            x.late,
+            x.coaches_out,
+            x.fines,
+            x.appeals,
+            x.cut
+        );
+    }
+    s
+}
+
 /// Lane IF9's rows: Division I football at the NCAA, year by year.
 fn years_of(w: &World) -> Vec<YearRow> {
     use afm_engine::calendar::infractions::{Grade, Weight};
@@ -547,7 +675,7 @@ fn desks_of(w: &World) -> Measure {
             continue;
         }
         // The associations' cases are their own table (lane IF7).
-        if c.forum == inf::Forum::Rules(Body::Association) {
+        if matches!(c.forum, inf::Forum::Rules(Body::Association | Body::League)) {
             continue;
         }
         let k = match (s.stage, s.grade) {
@@ -1182,6 +1310,77 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         "\nWhy: every rule broken is an act from the people the world keeps (lane IF2), each comes out through the men who know of it or the paper trail, the press, the law and a rival (IF3) and a school's office (IF4), and the NCAA runs each lead it takes up as a case (IF5). Since IF9 a body takes up about one outside lead in five, as the NCAA does; an investigation asks only about the men in it; an act pulled in on the thread needs proof of its own, and what a cover-up hid comes out with it; a player's own benefit or bet that no staff member knew of goes to reinstatement, not a case; a head coach seldom reports a break that landed him a player; and the NCAA's NIL recruiting cases stop at the February 2024 injunction. What is left over real comes mostly from the NIL and portal years' tampering and NIL deals set up by staff."
     );
     s.push_str(&schools_text(m));
+    s.push_str(&clubs_text(m, r));
+    s
+}
+
+/// What the review of a world's old rulings did (`case::review`): FBS
+/// programs out of each postseason as ruled and as it stands, the year's
+/// Level I and II decisions, and what still runs. Empty for a world that
+/// had nothing to review.
+pub fn review_text(w: &World) -> String {
+    let mut s = String::new();
+    let Some(r) = &w.infractions.reviewed else { return s };
+    let on = r.on.map(|d| d.to_string()).unwrap_or_default();
+    let _ = writeln!(s, "## Old rulings heard again on {on}");
+    let _ = writeln!(
+        s,
+        "- {} rulings heard: {} set aside, {} cut, {} as they were; {} open cases closed",
+        r.heard,
+        r.set_aside,
+        r.cut,
+        r.heard - r.set_aside - r.cut,
+        r.closed
+    );
+    let _ = writeln!(
+        s,
+        "- lifted: {} programs' postseason, {} programs' scholarships, {} coaches' show-cause orders",
+        r.postseason.len(),
+        r.scholarships.len(),
+        r.show_causes
+    );
+    let power = |j: usize| w.programs[j].power_conference(w.year);
+    let _ = writeln!(
+        s,
+        "- season: FBS programs out of the postseason as ruled (power), as it stands (power); FBS and FCS Level I and II decisions as ruled, as they stand"
+    );
+    for y in w.year - 6..=w.year + 3 {
+        let mut out: [Vec<usize>; 2] = [Vec::new(), Vec::new()];
+        let mut decided = [0; 2];
+        for c in &w.infractions.cases {
+            let inf::Org::Program(j) = c.at else { continue };
+            let div = w.programs[j].division;
+            if div == Division::FBS {
+                let given = c.review.as_ref().map_or(&c.penalties, |r| &r.given);
+                for (k, v) in [given, &c.penalties].into_iter().enumerate() {
+                    let hit = v.iter().any(|p| matches!(*p, inf::Penalty::Postseason { years, until } if until - (years as i32) < y && y <= until));
+                    if hit && !out[k].contains(&j) {
+                        out[k].push(j);
+                    }
+                }
+            }
+            if matches!(div, Division::FBS | Division::FCS)
+                && c.forum == inf::Forum::Rules(Body::Ncaa)
+                && c.ruled
+                && c.decided.is_some_and(|d| d.year() == y)
+                && c.steps.as_ref().is_some_and(|s| !matches!(s.grade, Some(Grade::LevelIII | Grade::Secondary)))
+            {
+                decided[0] += 1;
+                decided[1] += !c.set_aside() as usize;
+            }
+        }
+        let p = |v: &Vec<usize>| v.iter().filter(|&&j| power(j)).count();
+        let _ = writeln!(
+            s,
+            "  - {y}: {} ({}), {} ({}); {}, {}",
+            out[0].len(),
+            p(&out[0]),
+            out[1].len(),
+            p(&out[1]),
+            decided[0],
+            decided[1]
+        );
+    }
     s
 }
 

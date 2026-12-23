@@ -3,6 +3,7 @@
 Reads nflverse release files (https://github.com/nflverse/nflverse-data/releases), saved in DIR:
   draft_picks.csv (draft_picks), players.csv (players), combine.csv (combine),
   historical_contracts.csv.gz (contracts), roster_YEAR.csv 1999-2025 (rosters),
+  roster_weekly_YEAR.csv 2002-2025 (weekly_rosters),
   stats_player_reg_YEAR.csv 1999-2025 (stats_player).
 
 Usage: python3 nfl_careers.py DIR OUTDIR > nfl_careers.json
@@ -133,6 +134,30 @@ out["roster_careers"] = {
 }
 ro2 = ro.join(car[["drafted"]], on="gsis_id")
 out["undrafted_share_of_rosters"] = {int(y): r(1 - v.drafted.mean(), 4) for y, v in ro2.groupby("season")}
+
+# The seasonal file lists anyone a club had that season, the practice squad,
+# reserve lists and men it cut included, so its share is not the 53's. The
+# weekly rosters split them: the 53 is active and inactive on the day.
+st_of = {"ACT": "53", "INA": "53", "DEV": "practice_squad", "RES": "reserve", "PUP": "reserve"}
+by_status = {}
+for y in range(2002, 2026):
+    w = pd.read_csv(f"{D}/roster_weekly_{y}.csv", low_memory=False)
+    w = w[(w.game_type == "REG") & w.gsis_id.notna()].copy()
+    w["undrafted"] = w.gsis_id.map(pl.drop_duplicates("gsis_id").set_index("gsis_id").draft_round).isna() & w.draft_number.isna()
+    w["st"] = w.status.map(st_of)
+    w["age"] = (pd.Timestamp(f"{y}-09-01") - pd.to_datetime(w.birth_date, errors="coerce")).dt.days / 365.25
+    by_status[y] = {}
+    # The last week but one: clubs shut men down in the last.
+    for name, wk in (("week_1", 1), ("late", int(w.week.max()) - 1)):
+        v = w[(w.week == wk) & w.st.notna()]
+        # Practice squads and reserve lists are only written down from 2017,
+        # and 2016's first week still lists the whole camp as active.
+        by_status[y][name] = {"week": wk, **{k: {"undrafted": r(g.undrafted.mean(), 4), "a_club": r(len(g) / 32, 1),
+                                                 "age": r(g.age.mean(), 2)} for k, g in v.groupby("st")
+                                             if (y >= 2017 if k != "53" else len(g) < 60 * 32)}}
+out["undrafted_by_status"] = {"years": "2002-2025, regular season weeks (nflverse weekly_rosters)",
+                              "note": "the 53 is active and inactive; practice squad and reserve apart, from 2017; late is the last week but one; age at September 1",
+                              "by_season": by_status}
 
 done = car[(car["last"] >= 2000) & (car["last"] <= 2020) & car.birth.notna()].copy()
 done["age"] = (pd.to_datetime(done["last"].astype(int).astype(str) + "-09-01") - pd.to_datetime(done.birth, errors="coerce")).dt.days / 365.25

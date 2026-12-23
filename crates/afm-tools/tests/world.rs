@@ -286,8 +286,9 @@ fn people_live() {
     for t in active_teams(w.year) {
         let c = &w.clubs[t];
         assert!(c.support.strength.rating > 0 && c.support.medical.rating > 0, "the {} lack staff", w.nfl[t].name);
-        // Six voted; one who has left since the vote is off the list.
-        assert!((3..=6).contains(&c.captains.len()), "the {} have {} captains", w.nfl[t].name, c.captains.len());
+        // Six voted; one who has left since is off the list, and one lost
+        // for the season keeps his place beside the man who stepped in.
+        assert!((1..=10).contains(&c.captains.len()), "the {} have {} captains", w.nfl[t].name, c.captains.len());
         assert!(
             c.captains.iter().all(|&i| w.people[i].pro.is_some()),
             "the {} captains point at non-pros",
@@ -296,7 +297,11 @@ fn people_live() {
     }
     let fbs: Vec<_> = w.programs.iter().filter(|p| p.division == Division::FBS && p.plays(w.year)).collect();
     assert!(fbs.iter().all(|p| p.support.academic.rating > 0));
-    assert!(fbs.iter().filter(|p| p.captains.len() >= 3).count() * 10 >= fbs.len() * 9);
+    // The season is over: its captains who graduated, declared or entered the
+    // portal are off the list, and most teams still have one who comes back.
+    assert!(fbs.iter().filter(|p| !p.captains.is_empty()).count() * 2 >= fbs.len());
+    let gone = fbs.iter().flat_map(|p| p.captains.iter().map(move |i| (p, i))).filter(|(p, i)| !p.roster.contains(i));
+    assert_eq!(gone.count(), 0, "FBS captains who left are still listed");
     // Rooms vote the men they watch play (minor bug 184): 97% of FBS
     // captains start or rotate on seed 1, 53% before the fix.
     let roles: Vec<_> = fbs.iter().flat_map(|p| p.captains.iter().filter_map(|&i| w.people[i].last_role)).collect();
@@ -549,7 +554,9 @@ fn five_stars_find_division_one_places() {
     // A drafted or undrafted pro still playing is in both lists (his
     // alumni record is written at the draft): count him once.
     let mut counted = std::collections::HashSet::new();
+    let mut all = 0;
     for p in w.people.iter().filter(|p| p.stars == 5) {
+        all += !p.path.is_empty() as u32;
         if let Some(c) = first(&p.path) {
             counted.insert(p.player.id);
             *at_juco.entry((p.class_of, c)).or_default() += 1;
@@ -559,12 +566,17 @@ fn five_stars_find_division_one_places() {
         if a.player.as_ref().is_some_and(|x| counted.contains(&x.id)) {
             continue;
         }
+        all += !a.colleges.is_empty() as u32;
         if let Some(c) = first(&a.colleges) {
             *at_juco.entry((a.class_of, c)).or_default() += 1;
         }
     }
-    eprintln!("5-stars who began at a junior college, by class and school: {at_juco:?}");
+    eprintln!("5-stars who began at a junior college, of {all}, by class and school: {at_juco:?}");
     assert!(at_juco.values().all(|&n| n <= 2), "{at_juco:?}");
+    // Real five-stars nearly always sign in Division I: of about 740 from
+    // 2009 to 2024, 3 missed a roster, all over grades.
+    let n: u32 = at_juco.values().sum();
+    assert!(n * 100 <= all, "{n} of {all} 5-stars began at a junior college: {at_juco:?}");
 }
 
 /// A seed gives the same world on any number of cores (bug check, build

@@ -19,6 +19,7 @@ pub mod data;
 pub mod hs;
 pub mod lines;
 pub mod nfl;
+pub mod realign;
 
 use std::collections::HashMap;
 
@@ -201,6 +202,13 @@ pub fn after_load(w: &mut World) {
     // Owners' ages and heirs (logic lane L1) for files from before them.
     crate::world::pro::owners::fill(w);
     college::redate_moves(w);
+    college::reprice_deals(w);
+    // A file from before the cap's resets were read off the books: the
+    // resets of money years whose budgets aren't set yet (February), so a
+    // year already paid keeps the cap it was paid on.
+    let y = w.today.year();
+    let from = if w.today < crate::calendar::Date::ymd(y, 2, 1) { y } else { y + 1 };
+    college::cap_resets(w, from, y + 2);
 }
 
 /// A coach fired with time left on his deal: the buyout lands on his

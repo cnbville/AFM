@@ -24,6 +24,8 @@
 //! AI's would, with your office's record and none of your picks. Every
 //! draw is keyed to the case. Every size is proposed, not confirmed.
 
+pub(crate) mod review;
+
 use super::{Act, Channel, Forum, Lead, Org, Part, Party, Penalty};
 use crate::calendar::infractions::{self as book, Body, Grade, Pending, RuleId as R, Weight};
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
@@ -479,8 +481,10 @@ pub(crate) fn day(w: &mut World) {
     for c in due {
         step(w, c);
     }
-    // The state associations' desks read the same leads (lane IF7).
+    // The state associations' desks read the same leads (lane IF7), and the
+    // league office's (lane IF8).
     super::association::day(w);
+    super::league::day(w);
 }
 
 /// Whether a lead's act is still one the body can charge: inside the
@@ -580,6 +584,7 @@ fn intake(w: &mut World, n: usize) {
 pub(crate) fn take_up(w: &mut World, n: usize) {
     match w.infractions.acts[w.infractions.leads[n].act as usize].at {
         Org::School(_) => super::association::intake(w, n),
+        Org::Club(_) => super::league::intake(w, n),
         _ => intake(w, n),
     }
 }
@@ -598,6 +603,9 @@ fn step(w: &mut World, c: u32) {
     let forum = w.infractions.cases[c as usize].forum;
     if forum == Forum::Rules(Body::Association) {
         return super::association::step(w, c);
+    }
+    if forum == Forum::Rules(Body::League) {
+        return super::league::step(w, c);
     }
     let commission = forum == Forum::Rules(Body::Commission);
     match s {
@@ -632,14 +640,19 @@ fn proven(w: &World, k: u32) -> bool {
 /// elsewhere one more knower to ask), and the reasonable-person standard
 /// for tampering once it passed.
 pub(crate) fn sure(w: &World, k: u32) -> f64 {
+    sure_on(w, k, |x| on_record(w, x))
+}
+
+/// The same, with what each act's leads prove read by `record`.
+fn sure_on(w: &World, k: u32, record: impl Fn(u32) -> f64) -> f64 {
     let a = &w.infractions.acts[k as usize];
-    let mut e = on_record(w, k);
+    let mut e = record(k);
     // What a cover-up hid comes out with it: the record or the man that
     // shows the lie shows what it was told to hide.
     if let Some(c) = a.case {
         for &x in &w.infractions.cases[c as usize].acts {
             if w.infractions.acts[x as usize].covers == Some(k) {
-                let s = on_record(w, x);
+                let s = record(x);
                 e = 1.0 - (1.0 - e) * (1.0 - s);
             }
         }
@@ -675,13 +688,12 @@ pub(crate) fn sure(w: &World, k: u32) -> f64 {
 /// What the act's own leads prove, each lead by its strength, a
 /// circumstantial one at half.
 fn on_record(w: &World, k: u32) -> f64 {
+    record_of(w, k, w.infractions.leads.iter().filter(|l| l.act == k))
+}
+
+fn record_of<'a>(w: &World, k: u32, leads: impl Iterator<Item = &'a Lead>) -> f64 {
     let a = &w.infractions.acts[k as usize];
-    w.infractions
-        .leads
-        .iter()
-        .filter(|l| l.act == k)
-        .map(|l| strength(l) * hearsay(w, a, l))
-        .fold(0.0, |acc, s| 1.0 - (1.0 - acc) * (1.0 - s))
+    leads.map(|l| strength(l) * hearsay(w, a, l)).fold(0.0, |acc, s| 1.0 - (1.0 - acc) * (1.0 - s))
 }
 
 /// Drops the acts that can't be proven from a case, and those its body no
@@ -887,7 +899,7 @@ fn priors(w: &World, j: usize, before: u32) -> Vec<(Date, Option<Date>)> {
         .iter()
         .enumerate()
         .filter(|(k, c)| (*k as u32) != before && c.at == Org::Program(j) && c.forum == Forum::Rules(Body::Ncaa))
-        .filter(|(_, c)| c.ruled)
+        .filter(|(_, c)| c.ruled && !c.set_aside() && c.decided.is_none_or(|d| d <= w.today))
         .filter(|(_, c)| {
             c.steps.as_ref().is_none_or(|s| {
                 s.stage == Stage::Decided && !matches!(s.grade, Some(Grade::LevelIII | Grade::Secondary))
@@ -924,7 +936,7 @@ fn rebuts(office: f64) -> f64 {
 }
 
 /// What a school's own record would bring to a case that opened today,
-/// whatever the break (`decide` reads the same marks).
+/// whatever the break (`verdict` reads the same marks).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Record {
     /// The factors its past and its office already hold.
@@ -991,11 +1003,100 @@ fn decide(w: &mut World, c: u32) {
         closed(w, c);
         return;
     }
+    let school = School::today(w, c, j);
+    let v = verdict(w, c, j, &acts, &school);
+    let penalties = penalties(w, c, j, &v);
+    {
+        let s = steps_mut(w, c);
+        s.stage = Stage::Decided;
+        s.next = today;
+        s.grade = Some(v.grade);
+        s.class = v.class_named.then_some(v.class);
+        s.factors = v.factors;
+        s.charges = v.charges;
+        s.probation = penalties.iter().find_map(|p| match p {
+            Penalty::Probation { until } => Some(*until),
+            _ => None,
+        });
+    }
+    let case = &mut w.infractions.cases[c as usize];
+    case.decided = Some(today);
+    case.ruled = true;
+    case.penalties = penalties;
+    let words = ruling(w, c);
+    w.infractions.cases[c as usize].ruling = words;
+    close_out(w, c);
+    decision_news(w, c, j);
+    // Your job, your boss, the donors, the sideline (lane IF6).
+    super::yours::decided(w, c);
+}
+
+/// What the committee finds in a case.
+struct Verdict {
+    /// Each act's weight.
+    levels: Vec<(u32, Weight)>,
+    grade: Grade,
+    level_one: bool,
+    class: Class,
+    /// Whether the process of the day names a class (from August 2013).
+    class_named: bool,
+    factors: Vec<Factor>,
+    charges: Vec<R>,
+    /// The head coach charged with head coach responsibility.
+    hc_charged: Option<usize>,
+    /// Exemplary cooperation.
+    exemplary: bool,
+    repeat: bool,
+    /// Lack of institutional control or a cover-up: what a postseason ban
+    /// needs.
+    worst: bool,
+    /// The men who played while ineligible, and their seasons.
+    played: Vec<(u32, Vec<i32>)>,
+}
+
+/// What the school itself brings to a ruling.
+struct School {
+    /// It may charge a head coach for his staff: always today, and on a
+    /// review only when the ruling did.
+    head: bool,
+    /// He showed that he promoted compliance and watched.
+    rebutted: bool,
+    /// A compliance office weaker than the typical one.
+    weak: bool,
+    /// A working system to monitor.
+    monitors: bool,
+    self_report: bool,
+    /// A history of reporting its own slips.
+    slips: bool,
+    /// Whether the coaches in it are gone, when the ruling's own day said
+    /// so; read from the staff otherwise.
+    let_go: Option<bool>,
+}
+
+impl School {
+    /// The school as it stands today.
+    fn today(w: &World, c: u32, j: usize) -> School {
+        let office = super::office::score(w, Who::Prog(j));
+        School {
+            head: true,
+            rebutted: key_uniform(seed(w, 0x10), c as u64) < rebuts(office),
+            weak: office < COOPERATES,
+            monitors: office >= MONITORS,
+            self_report: w.infractions.cases[c as usize].channel == Channel::Office,
+            slips: own_reports(w, Org::Program(j), w.today) >= HISTORY,
+            let_go: None,
+        }
+    }
+}
+
+/// The level, the charges beyond the acts, the factors and the class of a
+/// case over these acts, by today's process.
+fn verdict(w: &World, c: u32, j: usize, acts: &[u32], school: &School) -> Verdict {
+    let today = w.today;
     let process = book::process(today);
-    let levels: Vec<(u32, Weight)> = acts.iter().map(|&k| (k, level(w, k, &acts))).collect();
+    let levels: Vec<(u32, Weight)> = acts.iter().map(|&k| (k, level(w, k, acts))).collect();
     let serious = levels.iter().filter(|x| x.1 == Weight::Serious).count();
     let middle = levels.iter().filter(|x| x.1 == Weight::Middle).count();
-    let office = super::office::score(w, Who::Prog(j));
     let mut charges = Vec::new();
     // Head coach responsibility (Bylaw 11.1.1.1, from 2013): presumed for his
     // staff's Level I and II breaks unless he shows he promoted compliance
@@ -1028,17 +1129,14 @@ fn decide(w: &mut World, c: u32) {
         .max()
         .map(|x| x.2);
     let mut hc_charged = None;
-    if process.levels
-        && hc.is_some()
-        && (!staff_broke.is_empty() || knew)
-        && (knew || key_uniform(seed(w, 0x10), c as u64) >= rebuts(office))
+    if process.levels && school.head && hc.is_some() && (!staff_broke.is_empty() || knew) && (knew || !school.rebutted)
     {
         charges.push(R::HeadCoachResponsibility);
         hc_charged = hc;
     }
     // Failure to monitor: several Level II breaks by the staff and an office
     // weaker than the typical one.
-    if middle >= 2 && office < 0.0 {
+    if middle >= 2 && school.weak {
         charges.push(R::FailureToMonitor);
     }
     // Lack of institutional control: Level I or II breaks by three or more
@@ -1049,7 +1147,7 @@ fn decide(w: &mut World, c: u32) {
         let a = &w.infractions.acts[k as usize];
         a.covers.is_some() && a.head.is_some_and(|h| super::coach_of(w, a.by) == Some(h))
     });
-    if (serious + middle >= 3 && doers(w, &acts).len() >= 3 && span >= 2) || hc_cover {
+    if (serious + middle >= 3 && doers(w, acts).len() >= 3 && span >= 2) || hc_cover {
         charges.push(R::InstitutionalControl);
     }
     let charge_weight = charges.iter().map(|&r| book::rule(r).weight).max();
@@ -1080,7 +1178,7 @@ fn decide(w: &mut World, c: u32) {
     if knew {
         f.push(Factor::HeadCoach);
     }
-    let played = ineligible_men(w, j, &acts);
+    let played = ineligible_men(w, j, acts);
     if !played.is_empty() {
         f.push(Factor::IneligiblePlay);
     }
@@ -1093,14 +1191,14 @@ fn decide(w: &mut World, c: u32) {
     if middle >= 3 {
         f.push(Factor::ManyLevelII);
     }
-    let channel = w.infractions.cases[c as usize].channel;
-    let self_report = channel == Channel::Office;
-    if self_report {
+    if school.self_report {
         f.push(Factor::SelfReport);
     }
     let coaches_gone =
         levels.iter().filter(|x| x.1 != Weight::Minor).all(|(k, _)| match w.infractions.acts[*k as usize].by {
-            p @ (Party::Coach(_) | Party::You) => super::coach_of(w, p).is_none_or(|x| !on_staff(w, x, j)),
+            p @ (Party::Coach(_) | Party::You) => {
+                super::coach_of(w, p).is_none_or(|x| school.let_go.unwrap_or_else(|| !on_staff(w, x, j)))
+            }
             Party::Booster(_) | Party::Donor(_) | Party::Collective(_) => true,
             _ => false,
         });
@@ -1108,14 +1206,14 @@ fn decide(w: &mut World, c: u32) {
         f.push(Factor::Corrective);
     }
     let covered = f.contains(&Factor::CoverUp);
-    let exemplary = !covered && (self_report || office >= COOPERATES);
+    let exemplary = !covered && (school.self_report || !school.weak);
     if exemplary {
         f.push(Factor::Cooperation);
     }
-    if own_reports(w, Org::Program(j), today) >= HISTORY {
+    if school.slips {
         f.push(Factor::LevelThreeHistory);
     }
-    if office >= MONITORS {
+    if school.monitors {
         f.push(Factor::Monitoring);
     }
     if clean(&prior, today) {
@@ -1135,30 +1233,20 @@ fn decide(w: &mut World, c: u32) {
     };
     let repeat = f.contains(&Factor::Repeat);
     let worst = f.contains(&Factor::LackOfControl) || f.contains(&Factor::CoverUp);
-    let penalties = penalties(w, c, j, level_one, class, exemplary, repeat, worst, hc_charged, &levels, &played);
-    {
-        let s = steps_mut(w, c);
-        s.stage = Stage::Decided;
-        s.next = today;
-        s.grade = Some(grade);
-        s.class = process.classes.then_some(class);
-        s.factors = f;
-        s.charges = charges;
-        s.probation = penalties.iter().find_map(|p| match p {
-            Penalty::Probation { until } => Some(*until),
-            _ => None,
-        });
+    Verdict {
+        levels,
+        grade,
+        level_one,
+        class,
+        class_named: process.classes,
+        factors: f,
+        charges,
+        hc_charged,
+        exemplary,
+        repeat,
+        worst,
+        played,
     }
-    let case = &mut w.infractions.cases[c as usize];
-    case.decided = Some(today);
-    case.ruled = true;
-    case.penalties = penalties;
-    let words = ruling(w, c);
-    w.infractions.cases[c as usize].ruling = words;
-    close_out(w, c);
-    decision_news(w, c, j);
-    // Your job, your boss, the donors, the sideline (lane IF6).
-    super::yours::decided(w, c);
 }
 
 /// The men who played while ineligible: a player who took money or
@@ -1211,20 +1299,8 @@ fn next_postseason(w: &World) -> i32 {
 }
 
 /// The penalties, by the guidelines' ranges, each landing in its system.
-#[allow(clippy::too_many_arguments)]
-fn penalties(
-    w: &mut World,
-    c: u32,
-    j: usize,
-    level_one: bool,
-    class: Class,
-    exemplary: bool,
-    repeat: bool,
-    worst: bool,
-    hc_charged: Option<usize>,
-    levels: &[(u32, Weight)],
-    played: &[(u32, Vec<i32>)],
-) -> Vec<Penalty> {
+fn penalties(w: &mut World, c: u32, j: usize, found: &Verdict) -> Vec<Penalty> {
+    let &Verdict { level_one, class, exemplary, repeat, worst, hc_charged, ref levels, ref played, .. } = found;
     let today = w.today;
     let year = w.year;
     let process = book::process(today);
@@ -1622,6 +1698,7 @@ fn commission_finds(w: &mut World, c: u32) {
             && o.at == Org::Program(j)
             && o.forum == Forum::Rules(Body::Commission)
             && o.ruled
+            && !o.set_aside()
             && o.decided.is_some_and(|d| d.days_to(today) <= COMMISSION_REPEAT_DAYS)
     });
     let binds = super::passed(w, Pending::CommissionAgreement, today);

@@ -627,8 +627,7 @@ pub fn review_done(w: &World) -> bool {
 /// Your boss's trust moves (0-1).
 pub(crate) fn boss_by(w: &mut World, by: f32) {
     let Some(team) = crate::world::folk::Team::seat(w) else { return };
-    let b = crate::world::folk::boss::boss(w, team);
-    w.folk.mine.nudge(b.key(), by);
+    crate::world::folk::boss::nudge(w, team, by);
 }
 
 /// Your boss's trust now, 0-1.

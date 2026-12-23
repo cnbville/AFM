@@ -108,7 +108,8 @@ pub fn leverage(w: &World, seller: usize, i: usize) -> (f64, Vec<&'static str>) 
     let Some(c) = w.people[i].pro.as_ref() else { return (0.0, vec![]) };
     let mut keep = 1.0;
     let mut why = Vec::new();
-    if c.wants_out {
+    // A request he and the club kept to themselves costs nothing.
+    if c.shopped() {
         keep *= 0.5;
         why.push("He asked to be traded");
     }
@@ -225,7 +226,8 @@ pub fn movable(w: &World, t: usize, i: usize) -> bool {
 /// The buyer's package worth `value` on his own chart, built from what the
 /// seller values most for what it costs him: a player back he values less
 /// than the seller would at a spot the seller needs, then his picks, the
-/// biggest that fits first, then a condition or a swap for what's left.
+/// nearest draft's biggest that fits first, then a condition or a swap for
+/// what's left.
 pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: Limits) -> Option<Package> {
     if value <= 0.0 {
         return None;
@@ -279,7 +281,14 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
         .collect();
     avail.sort_by(|a, b| b.1.total_cmp(&a.1));
     while pk.picks.len() < 5 {
-        let Some(k) = avail.iter().position(|x| x.1 <= left * 1.08 && x.1 > 0.0) else { break };
+        // The nearest draft with a pick that fits, its biggest (gap 3: a
+        // seller asks for picks it can use soonest; real player trades
+        // 2016-2025 paid 54% of their picks in the next draft, 38% in the
+        // one after and 7% in the third, nflverse `trades.csv`; the biggest
+        // fitting pick of any draft paid half of them in the third).
+        let fits = |x: &(Pick, f64)| x.1 <= left * 1.08 && x.1 > 0.0;
+        let Some(near) = avail.iter().filter(|x| fits(x)).map(|x| x.0.year).min() else { break };
+        let Some(k) = avail.iter().position(|x| fits(x) && x.0.year == near) else { break };
         let (p, v) = avail.remove(k);
         left -= v;
         pk.cost += v;

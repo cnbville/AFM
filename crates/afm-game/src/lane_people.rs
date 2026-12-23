@@ -314,6 +314,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 .filter_map(|v| v.as_u64().map(|x| x as u32))
                 .take(8)
                 .collect();
+            Team::to_run(w, "The leadership council")?;
             w.folk.rules.council = ids;
             Ok(rules(w))
         })(),
@@ -810,15 +811,14 @@ fn agenda(w: &World) -> Value {
     let mut waiting: Vec<&Scene> = w.folk.scenes.iter().filter(|s| !s.done).collect();
     waiting.sort_by_key(|s| (s.date, s.id));
     let recent: Vec<Value> = w.folk.scenes.iter().rev().filter(|s| s.done).take(8).map(|s| scene_brief(w, s)).collect();
-    let b = boss::boss(w, team);
-    let bt = boss::trust(w, team);
+    let b = boss::over_you(w, team);
     let mood = talks::team_mood(w, team);
     let season = w.year;
     let goals: Vec<Value> = w
         .folk
         .goals
         .iter()
-        .filter(|g| g.season >= season - 1)
+        .filter(|g| Team::run(w).is_some() && g.season >= season - 1)
         .map(|g| json!({ "season": g.season, "words": upper_first(&g.kind.words(level)), "met": g.met }))
         .collect();
     let (promises, closed) = ledger(w);
@@ -830,13 +830,15 @@ fn agenda(w: &World) -> Value {
         "date": date_text(w.today),
         "hours": { "left": talks::hours_left(w), "week": talks::week_budget(w) },
         "mood": { "value": mood, "words": talks::mood_words(mood) },
-        "boss": { "link": b.link(), "title": b.title, "trust": bt, "words": boss::trust_words(bt, b.she) },
+        "boss": { "link": b.link, "title": b.title, "trust": b.trust, "words": b.words },
+        "run": Team::run(w).is_some(),
         "expectation": w.folk.mine.expectation,
         "waiting": waiting.iter().map(|s| scene_brief(w, s)).collect::<Vec<_>>(),
         "recent": recent,
         "goals": goals,
         "promises": promises,
         "closed": closed,
+        "plans": plans(w, None),
         "due": due,
         "takeover": w.folk.takeover.as_ref().and_then(|t| t.started).is_some_and(|d| d.days_to(w.today) <= 30),
         "subjects": Subject::ALL.iter().map(|s| json!({ "key": s.key(), "name": upper_first(s.name()) })).collect::<Vec<_>>(),
@@ -862,6 +864,45 @@ fn ledger(w: &World) -> (Vec<Value>, Vec<Value>) {
     open.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(b.2.cmp(&a.2)));
     closed.sort_by_key(|x| std::cmp::Reverse((x.0, x.1)));
     (open.into_iter().map(|x| x.3).collect(), closed.into_iter().map(|x| x.2).collect())
+}
+
+/// The plans you told your players here (`folk::plans`), one man's or all,
+/// newest first: what he counts on, your words, and where it stands or how
+/// it ended. A plan about something nobody can hold you to shows only on
+/// his own page, as what you told him.
+fn plans(w: &World, him: Option<u32>) -> Vec<Value> {
+    use folk::plans::End;
+    let here = Team::seat(w);
+    let shown = |x: &&folk::plans::Plan| {
+        Some(x.team) == here
+            && him.map_or(x.what.is_some(), |id| x.to == id)
+            && !matches!(x.end, Some((End::Closed, _)))
+    };
+    w.folk
+        .plans
+        .iter()
+        .rev()
+        .filter(shown)
+        .map(|x| {
+            let (key, name) = match (x.end.map(|e| e.0), folk::plans::state(w, x)) {
+                (Some(End::Done), _) => ("kept", "Happened"),
+                (Some(End::Changed), _) => ("closed", "You changed it"),
+                (Some(_), _) => ("broken", "Didn't happen"),
+                (None, Some(s)) => (s.key(), s.name()),
+                (None, None) => ("closed", "Told him"),
+            };
+            let i = folk::person(w, x.to);
+            json!({
+                "who": i.map(|i| folk::player_link(w, i)),
+                "what": x.what.as_deref().map(folk::plans::about),
+                "words": folk::plain(&x.words),
+                "made": date_text(x.day),
+                "due": x.what.as_deref().map(|p| date_text(p.due)),
+                "state": key,
+                "stateName": name,
+            })
+        })
+        .collect()
 }
 
 /// One promise as your screens show it (sanity check J5): who and what,
@@ -1068,6 +1109,7 @@ fn player(w: &World, id: u32) -> Reply {
         "out": out,
         "line": line,
         "promises": promises,
+        "plans": plans(w, Some(id)),
         // Your staff's sense of what's on his mind, only for your own players
         // (what your position coach would tell you).
         "staffSays": if mine { Some(upper_first(&worry)) } else { None },
@@ -1126,7 +1168,9 @@ fn room(w: &World) -> Value {
         })
         .collect();
     let mood = talks::team_mood(w, team);
-    json!({ "team": team_json(w, team), "mood": { "value": mood, "words": talks::mood_words(mood) }, "rows": rows, "hours": talks::hours_left(w) })
+    json!({ "team": team_json(w, team), "mood": { "value": mood, "words": talks::mood_words(mood), "why": folk::season_mood::room_why(w, team) }, "rows": rows, "hours": talks::hours_left(w),
+        // The position rooms your job meets.
+        "rooms": afm_engine::world::coach::Group::ALL.iter().enumerate().filter(|(_, g)| w.runs_room(**g)).map(|(k, _)| k).collect::<Vec<_>>() })
 }
 
 /// Your rulebook, the council, rituals and the rulings so far.
@@ -1201,6 +1245,9 @@ fn rules(w: &World) -> Value {
     });
     json!({
         "level": level_key(level),
+        // An assistant's team plays by its head coach's rules.
+        "run": Team::run(w).is_some(),
+        "headCoach": folk::head_coach(w),
         "kinds": kinds,
         "grades": grades,
         "load": book.load(),
@@ -1214,6 +1261,7 @@ fn rules(w: &World) -> Value {
 }
 
 fn rules_set(w: &mut World, args: &Value) -> Reply {
+    Team::to_run(w, "The team's rules")?;
     if let Some(r) = args.get("rituals").and_then(Value::as_u64) {
         w.folk.rules.rituals = r.min(2) as u8;
     }
@@ -1244,8 +1292,27 @@ fn rules_set(w: &mut World, args: &Value) -> Reply {
 fn boss_page(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
     let level = team.level();
-    let b = boss::boss(w, team);
-    let t = boss::trust(w, team);
+    // An assistant answers to his head coach: no goals of the boss's, no
+    // asks, and his way up is a word with him.
+    let over = boss::over_you(w, team);
+    let Some(b) = over.cast else {
+        return json!({
+            "team": team_json(w, team),
+            "run": false,
+            "boss": {
+                "coach": over.coach,
+                "link": over.link,
+                "name": over.name,
+                "title": over.title,
+                "age": over.coach.map(|c| w.coaches[c].age_on(w.today)),
+                "since": over.since,
+                "she": over.she,
+                "trust": { "value": over.trust, "words": over.words },
+            },
+            "controls": w.your_controls(),
+        });
+    };
+    let t = over.trust;
     let mut seasons: Vec<i32> = w.folk.goals.iter().map(|g| g.season).collect();
     seasons.sort_unstable();
     seasons.dedup();
@@ -1305,6 +1372,7 @@ fn boss_page(w: &World) -> Value {
     let can = !w.folk.scenes.iter().any(|s| s.kind == Kind::BossMeeting && s.c == 3 && s.date.days_to(w.today) < 30);
     json!({
         "team": team_json(w, team),
+        "run": true,
         "boss": cast_json(w, &b),
         "trust": t,
         "trustWords": boss::trust_words(t, b.she),
@@ -1472,6 +1540,10 @@ fn staff(w: &World) -> Value {
     json!({
         "team": team_json(w, team),
         "level": level_key(team.level()),
+        // Jobs and pay on the staff are the head coach's to give.
+        "run": Team::run(w).is_some(),
+        "headCoach": folk::head_coach(w),
+        "controls": w.your_controls(),
         "rows": rows,
         "openings": openings,
         "juniors": junior_rows,
@@ -1497,6 +1569,15 @@ pub(crate) fn coach_moves(w: &World, c: usize) -> Vec<Value> {
     let Some(team) = Team::seat(w) else { return Vec::new() };
     if w.career.as_ref().is_some_and(|x| x.coach == c) {
         return Vec::new();
+    }
+    // An assistant hires, pays and lets go of nobody: his word is with his
+    // head coach.
+    if Team::run(w).is_none() {
+        return if w.your_boss() == Some(c) {
+            vec![json!({ "k": "boss_meeting", "t": "Ask him for a word" })]
+        } else {
+            Vec::new()
+        };
     }
     if let Some((_, r)) = facts::assistants(w, team).into_iter().find(|x| x.0 == c) {
         let mut out = vec![
@@ -1616,6 +1697,7 @@ fn contacts(w: &World) -> Value {
         "tips": crate::lane_coaching::tips(w),
         "ledger": ledger,
         "interest": interest,
+        "run": Team::run(w).is_some(),
         "clinics": w.folk.network.clinics,
         "allstar": w.folk.network.allstar.iter().rev().map(|(y, g)| json!({ "year": y, "game": g })).collect::<Vec<_>>(),
         "hours": talks::hours_left(w),

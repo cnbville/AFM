@@ -193,6 +193,11 @@ fn the_toss_winner_chooses_and_high_school_has_no_replay() {
     assert_eq!(live::Replay::of(Level::NFL, 2010).challenges, 2);
     assert!(live::Replay::of(Level::NFL, 2024).assist);
     assert!(live::Replay::of(Level::FBS, 2020).booth_all);
+    // College's second challenge came in 2026, with a third after one win;
+    // the NFL's third needed two wins to 2023 and one from 2024.
+    let of = |l: Level, y: i32| (live::Replay::of(l, y).challenges, live::Replay::of(l, y).third_after);
+    assert_eq!([of(Level::FBS, 2025), of(Level::FBS, 2026), of(Level::SmallCollege, 2027)], [(1, 0), (2, 1), (2, 1)]);
+    assert_eq!([of(Level::NFL, 2003), of(Level::NFL, 2023), of(Level::NFL, 2024)], [(2, 0), (2, 2), (2, 1)]);
 }
 
 /// Sideline words never stack (lane J24): at a stoppage one word comes to

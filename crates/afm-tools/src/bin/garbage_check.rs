@@ -5,10 +5,10 @@
 //! Usage: garbage_check [fbs|nfl|hs] [games] [quality sd] [seed]
 
 use afm_engine::game::stats::{GameStats, PlayType};
-use afm_engine::game::synthetic::synthetic_team;
 use afm_engine::game::{GameTeam, OffScheme, quick_game};
 use afm_engine::player::Level;
 use afm_engine::rng::Rng;
+use afm_tools::league::test_team;
 use rayon::prelude::*;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -164,7 +164,7 @@ fn main() {
     let teams: Vec<GameTeam> = (0..48)
         .map(|k| {
             let q = rng.normal(0.0, sd);
-            synthetic_team(
+            test_team(
                 &format!("T{k}"),
                 level,
                 q,

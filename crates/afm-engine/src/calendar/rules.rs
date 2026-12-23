@@ -19,6 +19,7 @@
 
 use super::anchors::{CfbPostseason, cfb_postseason, nfl_regular_weeks};
 use crate::rng::Rng;
+use crate::world::data::Division;
 use crate::world::finance::data::league_revenue;
 
 /// How players change schools in an era.
@@ -169,6 +170,134 @@ pub fn power_four(conf: &str) -> bool {
     matches!(conf, "SEC" | "Big Ten" | "Big 12" | "ACC")
 }
 
+/// Teams in a division's own national playoff field in one season (the FBS
+/// reads `RuleBook::cfp_teams`; junior colleges are the NJCAA's field, and
+/// California's community colleges play for their own state title instead,
+/// `CCCAA_TEAMS`):
+/// - FCS: 16 to 2009, 20 in 2010-2012, 24 from 2013; 16 in the COVID spring
+///   of the 2020 season.
+/// - Division II: 16 from 1988, 24 from 2004, 28 from 2016, 32 from 2025
+///   (eight a super region, no byes; NCAA, 2025 Management Council).
+/// - Division III: 16 from 1985, 28 from 1999 (the first automatic bids),
+///   32 from 2005, 40 from 2024 (NCAA News 1999; D3football.com).
+/// - NAIA: 16 from 1987, 20 from 2023 (NAIA Council of Presidents).
+/// - NJCAA: the No. 1 and No. 2 teams in one title game, four from 2021.
+pub fn playoff_teams(division: Division, season: i32) -> usize {
+    match division {
+        Division::FBS => 0,
+        Division::FCS => match season {
+            ..=2009 => 16,
+            2010..=2012 => 20,
+            2020 => 16,
+            _ => 24,
+        },
+        Division::D2 => match season {
+            ..=1987 => 8,
+            1988..=2003 => 16,
+            2004..=2015 => 24,
+            2016..=2024 => 28,
+            _ => 32,
+        },
+        Division::D3 => match season {
+            ..=1984 => 8,
+            1985..=1998 => 16,
+            1999..=2004 => 28,
+            2005..=2023 => 32,
+            _ => 40,
+        },
+        Division::NAIA => match season {
+            ..=1986 => 8,
+            1987..=2022 => 16,
+            _ => 20,
+        },
+        Division::JUCO => {
+            if season >= 2021 {
+                4
+            } else {
+                2
+            }
+        }
+    }
+}
+
+/// California's community colleges (the CCCAA) are not NJCAA members: they
+/// play two four-team regional playoffs, the Northern California Football
+/// Conference's and the Southern California Football Association's, and
+/// the two regional winners play for the state title (CCCAA brackets
+/// 2021-2022). Their leagues are named for the two associations.
+pub const CCCAA_TEAMS: usize = 8;
+
+/// Whether a junior college league is one of California's (the CCCAA's):
+/// its region, `Some(true)` for the north.
+pub fn cccaa_region(conf: &str) -> Option<bool> {
+    if conf.starts_with("NCFC") {
+        Some(true)
+    } else if conf.starts_with("SCFA") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Whether a league's champion takes an automatic place in its division's
+/// national playoff in a season, `members` the league's football teams:
+/// - FCS: every league of six or more but the SWAC (which keeps its own
+///   title game) and the MEAC from 2015 (the Celebration Bowl); the Ivy
+///   League from 2025, the NEC and Big South (the OVC-Big South's half)
+///   from 2010, the Pioneer League from 2013, the UAC's old ASUN and WAC
+///   from 2022 (NCAA Division I Football Championship records).
+/// - Division II: every league of six or more from 2025, when the 32-team
+///   field replaced earned access (2025 NCAA Convention). Before it the
+///   field was the regional rankings' best alone.
+/// - Division III: every league of seven or more from 1999 (Pool A);
+///   independents and smaller leagues go in among the at-large places.
+/// - NAIA: every league of six or more; before 2023 only a champion inside
+///   the final poll's top 20 (`naia_rank_bar`).
+/// - Junior colleges: none (the NJCAA's field is the final poll's best).
+pub fn automatic_bid(division: Division, conf: &str, members: usize, season: i32) -> bool {
+    if conf.is_empty() || conf.contains("Independent") {
+        return false;
+    }
+    match division {
+        Division::FBS | Division::JUCO => false,
+        Division::FCS => {
+            members >= 6
+                && match conf {
+                    "SWAC" => false,
+                    "MEAC" => season <= 2014,
+                    "Ivy" => season >= 2025,
+                    "NEC" => season >= 2010,
+                    "PFL" => season >= 2013,
+                    "UAC" => season >= 2022,
+                    _ => true,
+                }
+        }
+        Division::D2 => season >= 2025 && members >= 6,
+        Division::D3 => season >= 1999 && members >= 7,
+        Division::NAIA => members >= 6,
+    }
+}
+
+/// Who sits out a national playoff whatever his record: the Ivy League
+/// before 2025, the SWAC (its title game falls on the first round's
+/// Saturday) and from 2015 the MEAC's champion, who plays the SWAC's in the
+/// Celebration Bowl (the rest of the MEAC can take an at-large place).
+pub fn sits_out(division: Division, conf: &str, champion: bool, season: i32) -> bool {
+    division == Division::FCS
+        && match conf {
+            "Ivy" => season < 2025,
+            "SWAC" => true,
+            "MEAC" => champion && season >= 2015,
+            _ => false,
+        }
+}
+
+/// Before 2023 an NAIA champion took his automatic place only from inside
+/// the final poll's top 20; from 2023 every champion does.
+pub fn naia_rank_bar(season: i32) -> Option<usize> {
+    (season < 2023).then_some(20)
+}
+
 /// The first season the SEC and Big Ten could break away (agreed change 8):
 /// the CFP's contract runs through the 2031-32 season, so 2032.
 pub const BREAKAWAY_FROM: i32 = 2032;
@@ -193,7 +322,10 @@ pub fn conference_rules(conf: &str, season: i32) -> (u32, bool) {
             (1996..=2010).contains(&season) || (2017..=LAST_POWER_TITLE_GAME).contains(&season),
         ),
         "ACC" => (8, (2005..=LAST_POWER_TITLE_GAME).contains(&season)),
-        "Pac-12" => (7, season >= 2011),
+        // Nine of them from 2006, a round robin while the league had ten
+        // schools; the league rebuilt in 2026 plays seven.
+        "Pac-10" => (if season >= 2006 { 9 } else { 8 }, false),
+        "Pac-12" => (if season <= 2023 { 9 } else { 7 }, season >= 2011),
         "American" => (8, season >= 2015),
         "CUSA" => (8, season >= 2005),
         "MAC" => (8, season >= 1997),
@@ -268,12 +400,8 @@ impl RuleBook {
                 CfbPostseason::TwentyFourTeam => 24,
             },
             fbs_games: if season >= 2006 { 12 } else { 11 },
-            fcs_playoff: match season {
-                ..=2009 => 16,
-                2010..=2012 => 20,
-                _ => 24,
-            },
-            d2_playoff: if season >= 2016 { 28 } else { 24 },
+            fcs_playoff: playoff_teams(Division::FCS, season) as u32,
+            d2_playoff: playoff_teams(Division::D2, season) as u32,
             transfer: match season {
                 ..=2017 => TransferRule::Permission,
                 2018..=2021 => TransferRule::OpenPortal,
@@ -282,7 +410,7 @@ impl RuleBook {
             },
             one_time_transfer: season >= 2021,
             nil: season >= 2021,
-            revenue_sharing: crate::world::ncaa::revenue_cap(season),
+            revenue_sharing: crate::world::ncaa::formula_cap(&[], season),
             early_signing: season + 1 >= 2018,
             junior_officials: season >= 2018,
             // The four-game redshirt (2018) ends with redshirts themselves
@@ -426,7 +554,18 @@ pub struct ChangeState {
     pub cfp_size: Option<(i32, u32)>,
     pub breakaway: Option<i32>,
     pub five_in_five: Option<i32>,
+    /// A file from before the rulings were kept by season: every ruling's
+    /// product, read as one ruling from the first one's season
+    /// (`revenue_rulings`). New rulings never add to it.
     pub revenue_factor: f64,
+    /// Each ruling on the revenue-sharing cap: the money year it takes hold
+    /// and its factor, kept in order (`Change::RevenueCap`).
+    #[serde(default)]
+    pub revenue_rulings: Vec<(i32, f64)>,
+    /// The settlement's resets of the cap read off the world's books: the
+    /// money year and its cap (`ncaa::cap_reset`, `finance::college::cap_resets`).
+    #[serde(default)]
+    pub revenue_resets: Vec<(i32, f64)>,
     pub cba_resolved: bool,
     pub lockout: Option<(i32, u32)>,
     /// A failed owners' vote, for the news: (season, change, yes votes).
@@ -434,6 +573,37 @@ pub struct ChangeState {
 }
 
 impl ChangeState {
+    /// The House settlement's revenue-sharing cap for a money year in this
+    /// world: the settlement's formula with its resets
+    /// (`ncaa::formula_cap`), times every ruling that has taken hold by
+    /// then. The one store every reader of the cap goes through.
+    pub fn revenue_cap(&self, season: i32) -> Option<f64> {
+        let cap = crate::world::ncaa::formula_cap(&self.revenue_resets, season)?;
+        Some(cap * self.ruling_factor(season))
+    }
+
+    /// The rulings' product for a money year. A file from before they were
+    /// kept by season reads its stored product from the first ruling's
+    /// season on.
+    fn ruling_factor(&self, season: i32) -> f64 {
+        let mut f: f64 = self.revenue_rulings.iter().filter(|r| r.0 <= season).map(|r| r.1).product();
+        if self.revenue_factor > 0.0 {
+            let from = self.applied.iter().find(|a| a.change == Change::RevenueCap).map_or(i32::MIN, |a| a.season);
+            if season >= from {
+                f *= self.revenue_factor;
+            }
+        }
+        f
+    }
+
+    /// Keeps a reset of the cap read off the books (once a season).
+    pub fn keep_reset(&mut self, season: i32, cap: f64) {
+        if !self.revenue_resets.iter().any(|r| r.0 == season) {
+            self.revenue_resets.push((season, cap));
+            self.revenue_resets.sort_by_key(|r| r.0);
+        }
+    }
+
     /// The rule book of a season with every change that has happened.
     pub fn rules(&self, season: i32) -> RuleBook {
         let mut r = RuleBook::era(season);
@@ -466,11 +636,7 @@ impl ChangeState {
         if self.five_in_five.is_some_and(|y| season >= y) {
             r.five_in_five = true;
         }
-        if let Some(cap) = r.revenue_sharing.as_mut()
-            && self.revenue_factor > 0.0
-        {
-            *cap *= self.revenue_factor;
-        }
+        r.revenue_sharing = self.revenue_cap(season);
         if let Some((y, days)) = self.lockout
             && y == season
         {
@@ -596,11 +762,18 @@ impl ChangeState {
         if rng.chance(odds.revenue_cap_ruling) {
             let up = rng.chance(0.65);
             let f = if up { rng.range(1.05, 1.25) } else { rng.range(0.8, 0.95) };
-            self.revenue_factor = if self.revenue_factor > 0.0 { self.revenue_factor * f } else { f };
+            // The summer's money was set in February, so a ruling holds from
+            // the next money year, when the schools set their budgets on it.
+            let from = season + 1;
+            self.revenue_rulings.push((from, f));
             let dir = if up { "raises" } else { "lowers" };
             out.push((
                 Change::RevenueCap,
-                format!("A ruling {dir} the revenue-sharing cap by {:.0}%.", (f - 1.0).abs() * 100.0),
+                format!(
+                    "A ruling {dir} the revenue-sharing cap by {:.0}% from the {from}-{:02} year.",
+                    (f - 1.0).abs() * 100.0,
+                    (from + 1) % 100
+                ),
             ));
             self.applied.push(AppliedChange { change: Change::RevenueCap, season, detail: format!("x{f:.2}") });
         }
@@ -638,6 +811,20 @@ mod tests {
         assert!(RuleBook::era(1994).salary_cap.is_some() && RuleBook::era(2030).salary_cap.is_some());
         assert_eq!(RuleBook::era(2012).fcs_playoff, 20);
         assert_eq!(RuleBook::era(2013).fcs_playoff, 24);
+        assert_eq!(RuleBook::era(2003).d2_playoff, 16);
+        assert_eq!(RuleBook::era(2024).d2_playoff, 28);
+        assert_eq!(RuleBook::era(2025).d2_playoff, 32);
+        assert_eq!(playoff_teams(Division::D3, 2023), 32);
+        assert_eq!(playoff_teams(Division::D3, 2024), 40);
+        assert_eq!(playoff_teams(Division::NAIA, 2022), 16);
+        assert_eq!(playoff_teams(Division::NAIA, 2023), 20);
+        assert!(automatic_bid(Division::FCS, "Ivy", 8, 2025) && !automatic_bid(Division::FCS, "Ivy", 8, 2024));
+        assert!(!automatic_bid(Division::D2, "PSAC", 15, 2024) && automatic_bid(Division::D2, "PSAC", 15, 2025));
+        assert!(automatic_bid(Division::D3, "OAC", 9, 2025) && !automatic_bid(Division::D3, "SCAC", 6, 2025));
+        assert!(!automatic_bid(Division::JUCO, "MACCC", 14, 2025));
+        assert_eq!(cccaa_region("NCFC Bay 6"), Some(true));
+        assert_eq!(cccaa_region("SCFA National Northern"), Some(false));
+        assert_eq!(cccaa_region("MACCC"), None);
         assert!(!RuleBook::era(2016).early_signing && RuleBook::era(2017).early_signing);
     }
 

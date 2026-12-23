@@ -508,7 +508,9 @@ fn his_part(a: &Act, hc: usize) -> Option<Part> {
 /// The chance a head coach reports it.
 pub fn reports(w: &World, a: &Act, hc: Option<usize>) -> f64 {
     let Some(hc) = hc else { return NO_HEAD };
-    let staff = matches!(a.by, Party::Coach(c) if c != hc) || matches!(a.by, Party::Aide(..)) || a.staff.is_some();
+    let staff = matches!(a.by, Party::Coach(c) if c != hc)
+        || matches!(a.by, Party::Aide(..) | Party::Assistant(_))
+        || a.staff.is_some();
     let p = reports_by_part(his_part(a, hc), staff);
     let m: Makeup = makeup::makeup(w, Them::Coach(hc));
     let hot = if crate::world::staff::hot_seat::on(w, hc) { HOT } else { 1.0 };
@@ -517,6 +519,18 @@ pub fn reports(w: &World, a: &Act, hc: Option<usize>) -> f64 {
         * hot
         * if matches!(a.gained, Gain::Signed | Gain::Moved) { LANDED } else { 1.0 };
     odds / (1.0 + odds)
+}
+
+/// Whether an old report of a break that landed a man, made before `LANDED`
+/// was read, would still be made: as often as today's odds are of the old
+/// ones, keyed to the lead (`case::review`). Any other report stands.
+pub(crate) fn still_reported(w: &World, n: usize, l: &Lead, a: &Act) -> bool {
+    if l.channel != Channel::Office || !matches!(a.gained, Gain::Signed | Gain::Moved) || level_three(a) {
+        return true;
+    }
+    let p = reports(w, a, a.head);
+    let odds = p / (1.0 - p) / LANDED;
+    key_uniform(seed(w, 0x61), n as u64) < p / (odds / (1.0 + odds))
 }
 
 /// The place's head coach, who answers for it.
@@ -577,9 +591,14 @@ pub(crate) fn hear(w: &mut World, n: usize) {
 }
 
 /// What hiding a break is: at a college the NCAA's unethical conduct, at a
-/// high school a false report to its association (lane IF7).
+/// high school a false report to its association (lane IF7), at a club a
+/// false answer to the league (lane IF8).
 pub(super) fn hiding(at: Org) -> R {
-    if matches!(at, Org::School(_)) { R::HsFalseReport } else { R::UnethicalConduct }
+    match at {
+        Org::School(_) => R::HsFalseReport,
+        Org::Club(_) => R::NflFalseAnswer,
+        Org::Program(_) => R::UnethicalConduct,
+    }
 }
 
 /// A head coach sits on an act his office brought him (with no head coach,
@@ -633,7 +652,7 @@ pub fn level_three(a: &Act) -> bool {
 pub fn reinstatement(a: &Act) -> bool {
     let staff = |p: &Party| match *p {
         Party::Coach(c) => Some(c) == a.head || Some(c) == a.staff,
-        Party::Aide(..) | Party::You => true,
+        Party::Aide(..) | Party::Assistant(_) | Party::You => true,
         _ => false,
     };
     matches!(a.by, Party::Player(_))

@@ -274,6 +274,13 @@ st-table.cv-dt { --st-table-zebra: transparent; }
 .cv-ask-row b { font-size: 16px; display: block; }
 .cv-ask-row small { display: block; font-size: 12px; color: var(--fg2); }
 .cv-ask-t { display: block; margin-top: 6px; font-size: 13.5px; line-height: 1.35; }
+.cv-ask-row small.cv-ask-who { color: var(--fg); opacity: .82; margin-top: 2px; }
+.cv-ask-row small.cv-ask-r { margin-top: 6px; color: var(--fg2); }
+.cv-ask-row small.cv-ask-r.good { color: var(--good); }
+.cv-ask-row small.cv-ask-r.warn { color: var(--gold); }
+.cv-ask-row small.cv-ask-r.bad { color: var(--live); }
+.cv-ask-hand { display: grid; gap: 6px; margin: 4px 0 12px; }
+.cv-ask-hand .st-btn { justify-self: start; }
 .cv-ask-w { display: grid; justify-items: end; gap: 4px; font-style: normal; }
 .cv-ask-w small { white-space: nowrap; }
 .cv-tag.hot { background: var(--live, #ff453a); color: #fff; }
