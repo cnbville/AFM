@@ -1950,6 +1950,7 @@ fn kick_sim<'a>(
 ) -> Sim<'a> {
     Sim {
         teams,
+        passer_league: None,
         agents: Vec::new(),
         // Room for a return's blocks in one allocation: capacity changes no
         // value or index (world speed lane).

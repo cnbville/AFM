@@ -6686,12 +6686,13 @@ impl<'a> Game<'a> {
             2 => 1.1,
             _ => 2.6,
         };
-        // His Football IQ is read about his level's typical starter, on the
+        // His Football IQ is read about his league's typical starter, on the
         // NFL's scale (EG5: on the raw rating college quarterbacks took 50%
         // more delays a snap than real, FBS 2023-24 against the NFL).
         let qp = &self.sides[o].team.players[qb];
-        let ts = |lv: Level| super::synthetic::typical_starter(lv, Position::QB, Attr::FootballIq);
-        let fiq = qp.a(Attr::FootballIq) - ts(self.s.rules.level) + ts(Level::NFL);
+        let ts = |lv: Level, l| roster_fit::typical_passer(lv, l, Attr::FootballIq);
+        let league = self.sides[o].team.league.as_deref();
+        let fiq = qp.a(Attr::FootballIq) - ts(self.s.rules.level, league) + ts(Level::NFL, None);
         if self.rng.chance(DELAY * by_down * (1.3 - fiq / 120.0) * (1.0 + 0.52 * crowd) * crew) {
             // Your timeout rule (update 2, G4): a timeout instead of five
             // yards when the rule leaves one to spend.
@@ -7293,6 +7294,7 @@ impl<'a> Game<'a> {
             rules: &self.s.rules,
             cond: Conditions { crowd, cold_unused: self.s.cold_unused[o], ..self.s.cond },
             crew: self.crew,
+            league: self.sides[o].team.league.as_deref(),
             strictness: [self.sides[o].team.staff.strictness, self.sides[d].team.staff.strictness],
             injury_scale: 1.0,
             record: self.recording(),
