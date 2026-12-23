@@ -149,6 +149,7 @@ fn anyone_who_can_make_the_trip_is_tested_and_posted() {
 fn a_posted_sheet_lives_through_a_save_and_goes_with_him() {
     let (mut w, _) = seat();
     let stop = busiest(&mut w);
+    next_door(&mut w, &stop);
     times::day(&mut w, stop.date);
     let before = w.times.marks.clone();
     assert!(!before.is_empty());
@@ -211,6 +212,7 @@ fn your_staff_reads_the_whole_sheet_and_finds_a_few() {
 fn a_small_college_sends_its_man_down_the_road() {
     let (mut w, prog) = seat();
     let stop = busiest(&mut w);
+    next_door(&mut w, &stop);
     let d = stop.date;
     // Move the seat's campus next to the stop, in Division II.
     let p = &mut w.programs[prog];
