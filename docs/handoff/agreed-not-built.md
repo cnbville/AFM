@@ -65,11 +65,10 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR2, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR9 (2026-12-22), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR2, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR9 (2026-12-22), NR10 (2026-12-23), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
 | NR11 | The open combine circuit | Not started | Nothing (NR wave 2 built) |
 | NR12 | Track meets and basketball circuits | Not started | Nothing (NR wave 2 built) |
 | NR15 | Every AI staff on the same channels, with one world measure | Not started | NR1-NR12, with DL6 |
@@ -210,7 +209,6 @@ Agreed with section 9 in the final build (2026-10-21, Cain 20:41 "yes"), trainin
 | Halftime changes | Each coordinator's adjustments with reasons, changes to the plan, a second-half script (the engine side is GP6) | Not started |
 | After the game | The locker-room talk, and the next day's grades by position coaches that feed the depth chart | Not started |
 | The forecast | The forecast shows in the weekly plan and shapes it | Not started |
-| What a practice gives back | Watch a period or read its summary: reps, one-on-one winners, coaches' notes, install progress | Not started |
 
 ## 12a. What recruits weigh besides money (RW1-RW6)
 
@@ -231,15 +229,6 @@ Agreed 2026-12-19 (thread "Review Codex's recruit reasons audit", `docs/design/r
 | RR2 | The decision reads the same room: early race, race page, staff case, signing day, portal ranking, with his competitiveness (items 5, 7, 8; measured in RW4's run) | Nothing (RR1 is built) |
 | RR3 | Portal usage promise keeps its doubt, the family-pressure check on real offers, the transfer's reason kept to decision day (items 9-11) | Nothing |
 | RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR2, RR3 |
-
-## 12b. The summer start (SS1-SS5)
-
-Agreed 2026-12-18 (thread "Design the summer-start rebrand", `docs/design/summer-start.md`, decisions section 55).
-
-| Lane | What it does | After |
-|---|---|---|
-| SS4 | Planned moves: player cuts and coach releases, the list, the reminders, places after planned exits, the carousel's read of a planned release, and the planned NIL cut (spec section 9, agreed 2026-12-19) | Nothing |
-| SS5 | The summer test world in the screen tests' cache and its first-morning check | SS1 |
 
 ## 13. Leftovers inside designs marked built
 

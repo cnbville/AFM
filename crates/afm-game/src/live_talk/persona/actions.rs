@@ -37,7 +37,7 @@ use crate::Game;
 use crate::lane_training::projects;
 
 /// Every action the ear may name with `do`, and what it means.
-pub const ROWS: [(&str, &str); 20] = [
+pub const ROWS: [(&str, &str); 22] = [
     ("skill_project", "start a skill project for a player of the coach's (value: the skill, from the actions list)"),
     ("end_skill_project", "end a player's skill project"),
     ("body_project", "start a body project for a player (value: strength or speed)"),
@@ -52,6 +52,8 @@ pub const ROWS: [(&str, &str); 20] = [
     ("scholarship", "put a walk-on on scholarship"),
     ("block", "put a pro on the trading block"),
     ("off_block", "take a pro off the trading block"),
+    ("trade_yes", "let the agent of a pro who asked for a trade find one"),
+    ("trade_no", "tell a pro who asked for a trade that the club won't trade him"),
     ("squad", "move a high school player to a squad (value: varsity, jv or freshman)"),
     ("my_players", "add a player to the coach's own watch list"),
     ("board", "add a recruit to the recruiting board"),
@@ -147,6 +149,8 @@ fn from_moves(w: &World, id: u32, key: &str, value: &str) -> Option<(String, Val
         "scholarship" => find("scholarship", None).map(|_| ("college_scholarship", json!({ "id": id })))?,
         "block" => find("block", Some(true)).map(|_| ("fo_block", json!({ "id": id, "on": true })))?,
         "off_block" => find("block", Some(false)).map(|_| ("fo_block", json!({ "id": id, "on": false })))?,
+        "trade_yes" => find("trade_yes", None).map(|_| ("fo_trade_ask", json!({ "id": id, "yes": true })))?,
+        "trade_no" => find("trade_no", None).map(|_| ("fo_trade_ask", json!({ "id": id, "yes": false })))?,
         "squad" => {
             let v = norm(value).replace(' ', "");
             moves
@@ -193,6 +197,15 @@ fn why_not(w: &World, id: u32, key: &str) -> String {
                 if key == "block" { "He's already on the block." } else { "He isn't on the block." }.into()
             } else {
                 "Only a pro on your club can go on the trading block.".into()
+            }
+        }),
+        "trade_yes" | "trade_no" => head().unwrap_or_else(|| {
+            if has("trade_yes") {
+                "You already told him no.".into()
+            } else if has("trade_no") {
+                "His agent is already looking.".into()
+            } else {
+                "He hasn't asked for a trade.".into()
             }
         }),
         "squad" => "He can't move to that squad.".into(),
@@ -387,6 +400,8 @@ fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, a
                 "scholarship" => format!("Put {name} on scholarship?"),
                 "block" => format!("Put {name} on the trading block?"),
                 "off_block" => format!("Take {name} off the trading block?"),
+                "trade_yes" => format!("Let {name}'s agent look for a trade?"),
+                "trade_no" => format!("Tell {name} you won't trade him?"),
                 "squad" => format!("Move {name} to {}?", args["squad"].as_str().unwrap_or("that squad")),
                 "my_players" => format!("Add {name} to your players?"),
                 "board" => format!("Add {name} to your recruiting board?"),
@@ -630,6 +645,8 @@ pub fn card_lines(w: &World, keys: &EarKeys) -> Vec<String> {
             "scholarship",
             "block",
             "off_block",
+            "trade_yes",
+            "trade_no",
             "squad",
             "my_players",
             "board",

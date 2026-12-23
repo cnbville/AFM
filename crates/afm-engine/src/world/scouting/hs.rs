@@ -45,7 +45,7 @@ pub struct HsSide {
 
 /// Your school when your seat is at a high school.
 pub fn school(w: &World) -> Option<usize> {
-    w.seat.filter(|s| s.level == Level::HighSchool).and_then(|s| s.program)
+    w.seat_school()
 }
 
 /// A staff's credit for you: your own record with it, or where your

@@ -633,7 +633,7 @@ fn came_in(w: &World, i: usize, prog: usize, since: Date, v: Voice) -> String {
 /// promises on how you'd use him.
 fn courted(w: &World, i: usize, v: Voice, out: &mut Vec<String>) {
     let p = &w.people[i];
-    let Some(prog) = w.seat.and_then(|s| s.program) else { return };
+    let Some(prog) = w.seat_college() else { return };
     let school = w.program_name(prog).to_string();
     let early = p.cal.early_offers.iter().find(|x| x.0 == prog).map(|x| x.1);
     let offered = early.is_some() || p.cal.offers.contains(&prog);

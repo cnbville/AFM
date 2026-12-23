@@ -235,6 +235,18 @@ pub fn role_title(r: Role) -> String {
     crate::text::upper_first(r.name())
 }
 
+/// Coach `c`'s title in the job he holds: "Interim head coach" for you in the
+/// season you coach as one (`staff::interim`), else his role.
+pub fn title_of(w: &World, c: usize) -> Option<String> {
+    let j = w.coaches.get(c)?.job?;
+    Some(if crate::world::staff::interim::is_interim(w, c) { "Interim head coach".into() } else { role_title(j.role) })
+}
+
+/// Your title in your job: every screen that names your seat reads it.
+pub fn your_title(w: &World) -> Option<String> {
+    title_of(w, me(w)?)
+}
+
 fn post(w: &mut World, d: Date, level: Level, text: String, decision: bool) {
     let mut e = Event::new(
         d,
