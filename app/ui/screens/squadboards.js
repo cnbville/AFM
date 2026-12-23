@@ -471,7 +471,7 @@ function sbSpotPanel(x, s, k) {
     <div class="sb-sec"><span class="sb-lbl">What matters at ${esc(s.pos)}</span>${keys}</div>
     <div class="sb-sec"><span class="sb-lbl">Depth at ${esc(s.slot)}</span>${depth}</div>
     ${coach}
-    <div class="st-actions">${linkTo("player", { id: p.id, tab: "Development" }, "Player page ›")}<button class="st-btn small glass" data-act="pcmp" data-id="${p.id}">Compare</button></div>`;
+    <div class="st-actions">${linkTo("player", { id: p.id, tab: "Development" }, "Player page ›")}<button class="st-btn small glass" data-act="pcmp" data-id="${p.id}">Compare</button>${menuBtn(p.id, p.name)}</div>`;
 }
 
 // ---------- H4 (lane 6): who put him there, and why (board 37) ----------
@@ -662,7 +662,7 @@ function sbMoney(r) {
 function sbRosterRow(r, on, hits) {
   const hurt = r.health !== "full" ? ` <span class="sb-tag ${r.health === "out" ? "bad" : "warn"}" title="${esc(r.health_why || r.status || "")}">${r.health === "out" ? "Out" : "Limited"}</span>` : "";
   const m = r.money || {};
-  return `<div class="sb-rr ${on ? "on" : ""}" data-act="sbrow" data-id="${r.id}" role="row">
+  return `<div class="sb-rr ${on ? "on" : ""}" data-act="sbrow" data-id="${r.id}" data-prow="${r.id}" role="row">
     <span class="sb-num">${r.num != null ? r.num : ""}</span>
     <span class="sb-who">${playerLink(r.id, r.name)}${hurt}<small>${pmvMark(r.id)} ${hits || ""}${esc(r.pos)} · ${esc(r.ht)}, ${r.wt} · ${esc(r.home)}</small></span>
     <span class="sb-yr">${sbPips(r.years)}</span>
@@ -683,7 +683,7 @@ function sbRosterPanel(r, x) {
     <div class="sb-sec"><span class="sb-lbl">What matters at ${esc(r.pos)}</span>${keys}</div>
     <div class="sb-cells"><div><span class="sb-lbl">Snaps</span><b>${r.snaps_pct != null ? r.snaps_pct + "%" : "–"}</b></div><div><span class="sb-lbl">${esc(m.label || "Money")}</span><b>${sbMoney(r) || "–"}</b></div><div><span class="sb-lbl">Health</span><b class="${r.health !== "full" ? "sb-warn" : ""}">${r.health === "out" ? "Out" : r.health === "limited" ? "Limited" : "Full"}</b></div><div><span class="sb-lbl">Morale</span><b class="${r.unhappy ? "sb-warn" : ""}">${esc(r.mood)}</b></div></div>
     ${line}
-    <div class="st-actions">${linkTo("player", { id: r.id }, "Player page ›")}${linkTo("player", { id: r.id, tab: "People" }, "Talk", "st-btn small glass")}</div>`;
+    <div class="st-actions">${linkTo("player", { id: r.id }, "Player page ›")}${linkTo("player", { id: r.id, tab: "People" }, "Talk", "st-btn small glass")}${menuBtn(r.id, r.name)}</div>`;
 }
 
 // ---------- drag and drop on the stadium (playtest bugs 12, 14 and 16) ----------
