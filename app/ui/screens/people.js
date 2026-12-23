@@ -191,7 +191,7 @@ async function ppRoom() {
   // half an hour, the room's position coach at the board.
   const rooms = ["Quarterbacks", "Running backs", "Receivers", "Offensive line", "Defensive line", "Linebackers", "Defensive backs", "Specialists"];
   const meet = `<p class="muted small">Meet a position room: ${rooms.map((x, k) => `<a class="link" data-act="pppositionmeet" data-g="${k}">${x}</a>`).join(" · ")}</p>`;
-  return `<section class="panel"><h2>The room <small>${esc(r.mood.words)} · ${ppHours(r.hours)} left this week</small></h2>${meet}${table("pp-room", cols, r.rows, { sort: "mood", empty: "No players." })}</section>`;
+  return `<section class="panel"><h2>The room <small>${esc(r.mood.words)}${r.mood.why ? ` (${esc(r.mood.why)})` : ""} · ${ppHours(r.hours)} left this week</small></h2>${meet}${table("pp-room", cols, r.rows, { sort: "mood", empty: "No players." })}</section>`;
 }
 function ppTrust(t) {
   return t >= 0.8 ? "Would run through a wall for you" : t >= 0.65 ? "Trusts you" : t >= 0.5 ? "Buying in" : t >= 0.38 ? "Waiting to see" : t >= 0.25 ? "Doubts you" : "Has stopped listening";
