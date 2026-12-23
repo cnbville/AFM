@@ -8365,6 +8365,7 @@ fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
     let mut runs = [0.0f64; 5];
     let mut first = Vec::new();
     let mut fourth_back = 0.0;
+    let mut given = [0.0f64; 2];
     let (mut halves, mut at_120, mut pairs) = (0.0f64, 0.0f64, 0.0f64);
     for r in results {
         let plays = &r.stats.plays;
@@ -8400,6 +8401,14 @@ fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
                 }
                 if p.down == 4 && plays[i + 1..].iter().any(|n| n.kind != PT::NoPlay && n.offense != p.offense) {
                     fourth_back += 1.0;
+                }
+            }
+            // A side not ahead whose fourth-down kneel left the other side a
+            // snap before the half was over.
+            if p.down == 4 && (p.quarter == 2 || p.quarter == 4 && lead <= 0) {
+                let next = plays[i + 1..].iter().find(|n| n.kind != PT::NoPlay);
+                if next.is_some_and(|n| n.quarter == p.quarter && n.offense != p.offense) {
+                    given[(p.quarter == 4) as usize] += 1.0;
                 }
             }
             if run == Some((p.offense, p.quarter)) {
@@ -8456,6 +8465,13 @@ fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
         by_down[3] / tg,
         rl("0.0047"),
         fourth_back
+    );
+    println!(
+        "  4th-down kneels by a side not ahead that gave the ball back: second quarter {:.0}, fourth {:.0} in {} games{}",
+        given[0],
+        given[1],
+        results.len(),
+        rl("none in 1,424, 2021-25")
     );
     let n = runs.iter().sum::<f64>().max(1.0);
     println!(
