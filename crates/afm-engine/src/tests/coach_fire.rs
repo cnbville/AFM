@@ -3,7 +3,7 @@
 //! sitting the next game's first half, and the game's flagged hits reaching
 //! the league office.
 
-use crate::calendar::Level as CalLevel;
+use crate::calendar::{Date, Level as CalLevel};
 use crate::game::GameResult;
 use crate::game::rules::{Rules, Targeting};
 use crate::game::sim::FoulKind;
@@ -112,7 +112,7 @@ fn flag(id: u32, kind: FoulKind, ejected: bool, second_half: bool) -> HitFlag {
 
 #[test]
 fn a_second_half_ejection_sits_the_next_first_half_once() {
-    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2026, ..Default::default() });
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2025, ..Default::default() });
     let teams = [Team::College(0), Team::College(1)];
     let flags = [flag(7, FoulKind::Targeting, true, true), flag(8, FoulKind::Targeting, true, false)];
     rules::game_flags(&mut w, CalLevel::College, teams, &flags, [&[], &[]]);
@@ -131,4 +131,26 @@ fn a_second_half_ejection_sits_the_next_first_half_once() {
     let hs = [flag(9, FoulKind::UnnecessaryRoughness, false, true), flag(10, FoulKind::Targeting, true, false)];
     rules::game_flags(&mut w, CalLevel::HighSchool, [Team::High(0), Team::High(1)], &hs, [&[], &[]]);
     assert_eq!(w.folk.discipline.flagged.len(), n + 1);
+}
+
+/// From 2026 a man's first targeting foul of a season costs him only the
+/// game it came in, even in the second half; his second the next game's
+/// first half, whichever half it came in (NCAA rule changes, 2026).
+#[test]
+fn from_2026_the_second_targeting_foul_carries_over() {
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2026, ..Default::default() });
+    // The empty world stands on 1 January, still the 2025 season.
+    w.today = Date::ymd(2026, 10, 3);
+    let teams = [Team::College(0), Team::College(1)];
+    let mut game = |id: u32, second_half: bool| {
+        let f = [flag(id, FoulKind::Targeting, true, second_half)];
+        rules::game_flags(&mut w, CalLevel::College, teams, &f, [&[], &[]]);
+        let out = w.folk.discipline.half_out.iter().any(|x| x.0 == id);
+        w.folk.discipline.half_out.clear();
+        out
+    };
+    assert!(!game(7, true), "the first, in the second half");
+    assert!(game(7, false), "the second, in the first half");
+    assert!(!game(7, true), "the third sits the whole next game, by the league office's Tuesday");
+    assert!(!game(8, true), "another man's first");
 }

@@ -252,6 +252,7 @@ fn give(w: &mut World, k: usize) {
         Way::Now | Way::Yearly => {
             if p < w.programs.len() {
                 w.programs[p].collective.budget += g.part.amount;
+                crate::world::sports_act::gift(w, p);
             }
             w.capital.book[k].paid_years = 1;
         }
@@ -371,6 +372,7 @@ fn pay(w: &mut World) {
         }
         if p < w.programs.len() {
             w.programs[p].collective.budget += amount;
+            crate::world::sports_act::gift(w, p);
         }
         w.capital.book[k].paid_years += 1;
     }
