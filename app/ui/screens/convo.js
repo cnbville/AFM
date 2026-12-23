@@ -139,6 +139,13 @@ function cvWord(p) {
   return `<i${slip ? ' class="bad"' : ""}>${esc(p.stateName || "Open")}, due ${esc(p.due)}</i>`;
 }
 
+// A plan he counts on, where it stands: no promise of yours.
+function cvPlan(p) {
+  const bad = p.state === "behind" || p.state === "broken";
+  const open = !["kept", "broken", "closed"].includes(p.state);
+  return `<i${p.state === "kept" ? ' class="ok"' : bad ? ' class="bad"' : ""}>${esc(p.stateName)}${open && p.due ? `, due ${esc(p.due)}` : ""}</i>`;
+}
+
 // "Now": his read, in dated lines, from what your people have seen.
 function cvNow(pp, T) {
   const mood = `<div class="cv-sec"><div class="cv-h">Your read<span>${pp.mine ? "your own" : "from outside"}</span></div>
@@ -149,14 +156,18 @@ function cvNow(pp, T) {
   const word = (pp.promises || []).length
     ? `<div class="cv-word"><b>Your word to him</b>${pp.promises.map((p) => `<span>${esc(ppCap(p.what))} ${cvWord(p)}</span>`).join("")}</div>`
     : "";
-  return mood + word;
+  const plans = (pp.plans || []).filter((p) => p.what);
+  const told = plans.length
+    ? `<div class="cv-word"><b>Plans he counts on</b>${plans.map((p) => `<span>${esc(ppCap(p.what))} ${cvPlan(p)}</span>`).join("")}</div>`
+    : "";
+  return mood + word + told;
 }
 function cvSideTab(tab, pp, lead) {
   if (tab === "File") {
     return `<div class="cv-sec">${pp.trust ? `<p class="cv-kv"><span>Trust</span><b>${esc(ppCap(pp.trust.words))}</b></p>` : ""}${pp.mentor ? `<p class="cv-kv"><span>Mentor</span><b>${cvT(pp.mentor)}</b></p>` : ""}${pp.case ? `<p class="cv-kv"><span>A case</span><b>${esc(pp.case)}</b></p>` : ""}${pp.line ? `<p class="cv-kv"><span>Your line</span><b>${esc(ppCap(pp.line))}</b></p>` : ""}<p><a class="link" data-go="player" data-id="${lead.id}">His full page</a></p></div>`;
   }
   if (tab === "With you") {
-    return `<div class="cv-sec">${(pp.promises || []).length ? pp.promises.map((p) => `<p class="cv-entry"><b>${esc(p.due)}</b> ${esc(ppCap(p.what))} ${cvWord(p)}${p.why ? `<br><span class="cv-small">${esc(p.why)}</span>` : ""}</p>`).join("") : '<p class="cv-small">No promises between you.</p>'}</div>`;
+    return `<div class="cv-sec">${(pp.promises || []).length ? pp.promises.map((p) => `<p class="cv-entry"><b>${esc(p.due)}</b> ${esc(ppCap(p.what))} ${cvWord(p)}${p.why ? `<br><span class="cv-small">${esc(p.why)}</span>` : ""}</p>`).join("") : '<p class="cv-small">No promises between you.</p>'}${(pp.plans || []).map((p) => `<p class="cv-entry"><b>${esc(p.made)}</b> Your plan: ${esc(p.what || p.words)} ${cvPlan(p)}</p>`).join("")}</div>`;
   }
   return `<div class="cv-sec">${(pp.ear || []).length ? pp.ear.map((e) => `<p class="cv-entry"><b>${esc(e.sure)}</b> ${cvT(e.who)}<br><span class="cv-small">${esc(e.what)}</span></p>`).join("") : '<p class="cv-small">Nobody your staff knows of.</p>'}</div>`;
 }

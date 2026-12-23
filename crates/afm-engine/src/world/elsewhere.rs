@@ -255,6 +255,7 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, (here, buyout): (
             let there = if gross > 0.0 {
                 recruiting::cleared(
                     &w.programs[j],
+                    &w.changes,
                     w.today,
                     gross,
                     recruiting::go_top(w, j, p, PlayingTime::Starter, edge),
