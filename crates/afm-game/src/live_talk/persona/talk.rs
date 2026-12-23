@@ -327,11 +327,13 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         // a dare is a dare, a future he earns said to encourage him is no
         // promise unless you give your word.
         let reading = afm_engine::world::folk::persona::purpose::recast(w, &room, &words, reading);
+        let mut plans = tags.plans(&er, &keys, &words, false);
         let (reading, mut promises) = ear::plan_holds(reading, promises, &er, &words);
         if reading.purpose.is_some_and(|p| p.encourages())
             && !afm_engine::world::folk::persona::purpose::word_given(&words)
         {
             promises.clear();
+            plans.clear();
         }
         let is_group = group::is_group(&s);
         // In a staff room the coach the line fits answers it, himself (Cain
@@ -356,7 +358,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
 
         let conv = Conversation {
             parts: parts_for(&s, &played),
-            said: Said { scene: id, words: words.clone(), reading, promises },
+            said: Said { scene: id, words: words.clone(), reading, promises, plans },
         };
         let mut t = conv.turn(w, &room, &conv.said.reading);
         // A negotiation's own answer, claim and asks (lane N5b).
@@ -367,7 +369,13 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         // The game's own staff notes under his line (a firm recruit: what
         // might unsettle him).
         notes.extend(t.notes.iter().cloned());
-        let heard = cards::heard(w, &room, &t);
+        let mut heard = cards::heard(w, &room, &t);
+        if let Some(Them::Player(pid) | Them::Kin(pid, _)) = talk::across(&room)
+            && !is_group
+            && conv.said.plans.iter().any(|p| folk::plans::counts(w, pid, p))
+        {
+            heard = heard.replace("a plan, not a promise", "a plan he'll count on, not a promise");
+        }
         let mut vc = cards::voice(w, &s, &room, &conv.parts, &t, &words, &keys);
         // A room: how it took the line, by groups (group talks, item 8), for
         // the screen and for the man who answers; and the man who answers
