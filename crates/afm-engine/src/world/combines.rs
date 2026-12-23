@@ -119,14 +119,19 @@ impl Stop {
 /// How many combines a spring a kid the colleges already know goes to when
 /// one is next door (stars, an offer or a fast track time): he mostly
 /// wants the invitation events, and one good test day is enough.
-const KNOWN: f64 = 1.3;
+const KNOWN: f64 = 0.78;
 /// The same for a kid nobody knows, at a typical drive: most never go, and
 /// the ones who do go to be found. Sized on a full world to the real
-/// circuit's 700 to 1,500 a stop.
-const UNKNOWN: f64 = 0.17;
+/// circuit's 700 to 1,530 a stop (about 1,050 on average).
+const UNKNOWN: f64 = 0.046;
 /// How his ambition moves it: this much at 1, about 1 at the typical 10,
 /// and as far up at 20.
 const DRIVE: f64 = 0.3;
+/// How strongly his state's football culture (7v7, spring ball, coaches who
+/// push kids to be seen; `StateInfo::culture`) moves it: a kid in Florida
+/// goes about twice as readily as one at the average, one in New York less
+/// than half.
+const CULTURE: f64 = 2.0;
 /// A boy who hasn't made his varsity seldom tests for colleges.
 const NO_VARSITY: f64 = 0.3;
 /// Miles at which his wish to go has halved: a known kid travels further.
@@ -147,14 +152,15 @@ pub fn miles(w: &World, p: &Person, stop: &Stop) -> f64 {
 /// How likely he is to go to a stop: how much he wants to be tested (his
 /// ambition, his place on a varsity, or what the colleges know already),
 /// how old he is, how far it is and what the trip costs his family.
-/// `known` is a kid with stars, an offer or a fast track time.
-pub fn odds(p: &Person, age: f64, known: bool, miles: f64) -> f64 {
+/// `known` is a kid with stars, an offer or a fast track time; `culture` is
+/// his state's football culture (`StateInfo::culture`).
+pub fn odds(p: &Person, age: f64, known: bool, miles: f64, culture: f64) -> f64 {
     let ambition = f64::from(p.player.personality.traits.ambition.clamp(1, 20));
     let want = if known {
         KNOWN
     } else {
         let varsity = if p.hs_lines.is_empty() { NO_VARSITY } else { 1.0 };
-        UNKNOWN * varsity * (DRIVE + (1.0 - DRIVE) * ambition / 10.0)
+        UNKNOWN * varsity * (DRIVE + (1.0 - DRIVE) * ambition / 10.0) * (CULTURE * culture).exp()
     };
     let half = if known { HALF.1 } else { HALF.0 };
     let near = 1.0 / (1.0 + (miles / half).powi(3));

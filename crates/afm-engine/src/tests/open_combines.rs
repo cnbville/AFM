@@ -40,12 +40,22 @@ fn busiest(w: &mut World) -> combines::Stop {
 }
 
 /// Every high school moved to the stop's own town, so the tiny world fills
-/// a day the way a full one does.
+/// a day the way a full one does, and every boy on a varsity.
 fn next_door(w: &mut World, stop: &combines::Stop) {
     let town = if stop.city == "New Jersey" { "Piscataway" } else { stop.city };
     for h in w.high_schools.iter_mut() {
         h.state = stop.state_index();
         h.town = town.to_string();
+    }
+    for p in w.people.iter_mut().filter(|p| p.stage == Stage::HighSchool && p.hs_lines.is_empty()) {
+        p.hs_lines.push(crate::world::hs_year::HsLine {
+            year: stop.date.year() as i16 - 1,
+            school: p.hs as u32,
+            pos: p.player.position,
+            games: 10,
+            s: [0; crate::world::hs_year::HS_STAT_COUNT],
+            listed: 0,
+        });
     }
     assert!(geo::miles_between(geo::place(stop.state_index(), town), stop.place()) < 60.0);
 }
@@ -104,15 +114,15 @@ fn anyone_who_can_make_the_trip_is_tested_and_posted() {
     let crowd = times::combine_crowd(&w, &stop);
     let unrated = crowd.iter().filter(|&&i| w.people[i].stars == 0).count();
     println!("{} at {}, {unrated} with no stars", crowd.len(), stop.name());
-    assert!(crowd.len() > 20 && unrated * 2 > crowd.len(), "{unrated} of {}", crowd.len());
+    assert!(crowd.len() > 10 && unrated * 2 > crowd.len(), "{unrated} of {}", crowd.len());
     // Farther kids come less, and a poor family doesn't fly.
     let i = crowd[0];
     let p = &mut w.people[i].clone();
-    let near = combines::odds(p, 1.0, false, 20.0);
-    assert!(near > 4.0 * combines::odds(p, 1.0, false, 300.0));
+    let near = combines::odds(p, 1.0, false, 20.0, 0.0);
+    assert!(near > 4.0 * combines::odds(p, 1.0, false, 300.0, 0.0));
     p.bg.money = 0.0;
-    assert_eq!(combines::odds(p, 1.0, true, 700.0), 0.0);
-    assert!(combines::odds(p, 1.0, false, 20.0) > 0.0, "a short drive any family can make");
+    assert_eq!(combines::odds(p, 1.0, true, 700.0, 0.0), 0.0);
+    assert!(combines::odds(p, 1.0, false, 20.0, 0.0) > 0.0, "a short drive any family can make");
     times::day(&mut w, d);
     for &i in &crowd {
         let id = w.people[i].player.id;
@@ -178,7 +188,8 @@ fn your_staff_reads_the_whole_sheet_and_finds_a_few() {
     let mean = |v: &[usize]| {
         v.iter().map(|&i| w.times.mark_on(w.people[i].player.id, d).unwrap().vertical()).sum::<f64>() / v.len() as f64
     };
-    let k = crowd.len() / 4;
+    let k = crowd.len() / 3;
+    assert!(k > 3, "{} tested", crowd.len());
     assert!(mean(&order[..k]) > mean(&order[order.len() - k..]) + 2.0);
     let found: Vec<_> = w.ground.leads.iter().filter(|l| l.how == How::Combine && l.since == d).cloned().collect();
     assert!(found.len() <= staff::SHEET_FLAGS);

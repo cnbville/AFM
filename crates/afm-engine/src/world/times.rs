@@ -488,7 +488,9 @@ pub fn combine_odds(w: &World, p: &Person, stop: &Stop) -> f64 {
         || !p.cal.offers.is_empty()
         || !p.cal.early_offers.is_empty()
         || best_100(w, p.player.id, y).is_some_and(|t| t <= 11.0);
-    combines::odds(p, age, known, combines::miles(w, p, stop))
+    let state = w.high_schools.get(p.hs).map_or(p.home_state, |h| h.state);
+    let culture = w.states.get(state).map_or(0.0, |s| s.culture);
+    combines::odds(p, age, known, combines::miles(w, p, stop), culture)
 }
 
 /// Whether he goes to a combine stop: the day's own rule, so the clock on

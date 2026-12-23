@@ -212,7 +212,10 @@ fn satellites(name: &str, w: &World, prog: usize) {
 fn circuit(w: &World) {
     let up = 1.0 / w.options.scale;
     let mut total = 0.0;
-    for s in combines::stops(w.dates.season) {
+    // This spring's, or the next one's once they are over.
+    let y = w.today.year();
+    let y = if combines::stops(y)[combines::COUNT - 1].date < w.today { y + 1 } else { y };
+    for s in combines::stops(y) {
         let (mut all, mut far, mut money, mut drive) = (0.0, 0.0, 0.0, 0.0);
         let mut stars = [0.0; 4];
         for p in &w.people {
@@ -222,7 +225,7 @@ fn circuit(w: &World) {
             }
             all += n;
             stars[[0, 1, 1, 2, 3, 3][p.stars.min(5) as usize]] += n;
-            money += n * p.bg.money;
+            money += n * p.family_money();
             let miles = combines::miles(w, p, &s);
             drive += n * miles;
             if miles > 250.0 {
@@ -232,9 +235,9 @@ fn circuit(w: &World) {
         total += all;
         let k = all.max(1e-9);
         println!(
-            "{:<14} {:?}: {all:>5.0} kids, stars 0/1-2/3/4+ {:.0}/{:.0}/{:.0}/{:.0}, {:.0} miles on average, {:.0}% past 250, money {:.2}",
+            "{:<14} {}: {all:>5.0} kids, stars 0/1-2/3/4+ {:.0}/{:.0}/{:.0}/{:.0}, {:.0} miles on average, {:.0}% past 250, money {:.2}",
             s.city,
-            s.date,
+            afm_engine::calendar::text::short_text_year(s.date),
             stars[0],
             stars[1],
             stars[2],
