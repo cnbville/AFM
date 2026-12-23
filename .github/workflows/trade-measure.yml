@@ -18,7 +18,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Main's pricing for the main arm
         if: matrix.arm == 'main'
-        run: git checkout 82884d3 -- crates/afm-engine/src/world/pro/trades.rs crates/afm-engine/src/world/pro/market.rs
+        run: git checkout 82884d3 -- crates/afm-engine/src/world/pro/trades.rs crates/afm-engine/src/world/pro/market.rs crates/afm-engine/src/world/pro/bargain.rs
       - name: Compile
         run: |
           cargo build --release --bin trade_check
