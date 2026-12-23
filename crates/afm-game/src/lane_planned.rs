@@ -197,6 +197,16 @@ pub(crate) fn row(w: &World, p: &Plan) -> Value {
     v
 }
 
+/// Your planned cuts by the player's id, for the status: every list of your
+/// own players marks them.
+pub(crate) fn cut_marks(w: &World) -> Value {
+    let marks = planned::list(w).iter().filter_map(|p| match p.who {
+        Who::Player(id) => Some((id.to_string(), json!({ "on": p.on, "words": planned::day_words(w, p) }))),
+        Who::Coach(_) => None,
+    });
+    Value::Object(marks.collect())
+}
+
 /// Your program's places under the limit once its planned cuts land: "96
 /// after 3 planned cuts, 9 open". None with no cut planned.
 pub(crate) fn places(w: &World, j: usize) -> Option<String> {
