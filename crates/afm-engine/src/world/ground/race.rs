@@ -541,6 +541,44 @@ pub(crate) fn watch(w: &mut World, d: Date) {
     w.ground.race.wavers.retain(|x| x.date >= cut);
 }
 
+/// Another school has won a commit of yours (`recruiting`'s weekly read):
+/// whether he goes now. You hear it first: the first week he wants out he
+/// tells you he is wavering, with your one call to fight for him, and he
+/// goes the week after if he still wants to.
+pub(crate) fn leaving(w: &mut World, i: usize, rival: usize, d: Date) -> bool {
+    if standing::seat_program(w).is_none() {
+        return true;
+    }
+    let id = w.people[i].player.id;
+    let warned = w.ground.race.wavers.iter().filter(|x| x.id == id).map(|x| x.date.days_to(d)).min();
+    if let Some(days) = warned.filter(|&n| n < WAVER_GAP) {
+        return days >= WARNED_DAYS;
+    }
+    let (name, school) = (w.people[i].name.clone(), w.programs[rival].real_name.clone());
+    let sign = format!("{school} has passed you with him");
+    let body = vec![
+        format!("{name} is wavering. {school} has passed you with him and his family, and has a place for him."),
+        "One call to his family this week is your chance to hold him.".into(),
+    ];
+    w.ground.race.wavers.push(Waver {
+        id,
+        rival: rival as u32,
+        date: d,
+        signs: vec![sign],
+        when: vec![(d, "offer".into())],
+        fought: None,
+        line: None,
+    });
+    if let Some(who) = people::head_coach_of(w, w.people[i].hs) {
+        standing::post_memo(w, who, d, format!("{name} is wavering"), body, 2);
+    }
+    false
+}
+
+/// Days between the warning about a commit of yours and the first he can
+/// leave.
+const WARNED_DAYS: i32 = 6;
+
 fn visit_words(v: crate::world::Visit, school: &str) -> String {
     match v {
         crate::world::Visit::Official => format!("he took an official visit to {school}"),

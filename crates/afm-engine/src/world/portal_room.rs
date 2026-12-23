@@ -187,25 +187,12 @@ impl Held {
         if steps < 1.0 {
             return None;
         }
-        let pers = &w.coaches[head].personality;
-        let unit = |x: f64| ((x - 10.0) / 10.0).clamp(-1.0, 1.0);
-        let hot = super::staff::hot_seat::unsure(w, head);
-        let lean = (0.3 * unit(pers.temper) + 0.3 * unit(pers.ambition) + if hot { 0.35 } else { 0.0 }
-            - 0.4 * unit(pers.loyalty))
-        .clamp(-1.0, 1.0);
         let kid = &w.people[c.person];
-        let prog = &w.programs[j];
-        let tie = super::recruiting::signee_tie(kid, j, w.today);
-        let home = if kid.home_state == prog.state { HOME_HOLD } else { 1.0 };
-        let pipe = prog.hs_pipeline.get(&kid.hs).map_or(0.0, |x| x.0);
         let chance = PUSH_BASE
             * need
             * (1.0 + EDGE_WEIGHT * edge).clamp(0.5, 2.0)
             * (0.5 * steps).min(2.0)
-            * (1.0 + lean)
-            * (1.0 - 0.5 * tie)
-            * home
-            * (1.0 - 0.5 * pipe.clamp(0.0, 1.0));
+            * lets_go(w, j, head, c.person);
         let key = ((t.player.id as u64) << 32) | kid.player.id as u64;
         (key_uniform(w.options.seed as u64 ^ 0x09A5_50FF ^ ((j as u64) << 40), key) < chance).then_some(c.person)
     }
@@ -220,6 +207,54 @@ impl Held {
             self.class[j].1 -= 1;
         }
     }
+}
+
+/// How readily head coach `head` of program `j` lets commitment `kid` go for
+/// a better man (1 for a middling coach and a kid with no tie): the coach's
+/// makeup, then what the kid's tie, his home state and his high school's
+/// pipeline would cost.
+fn lets_go(w: &World, j: usize, head: usize, kid: usize) -> f64 {
+    let pers = &w.coaches[head].personality;
+    let unit = |x: f64| ((x - 10.0) / 10.0).clamp(-1.0, 1.0);
+    let hot = super::staff::hot_seat::unsure(w, head);
+    let lean = (0.3 * unit(pers.temper) + 0.3 * unit(pers.ambition) + if hot { 0.35 } else { 0.0 }
+        - 0.4 * unit(pers.loyalty))
+    .clamp(-1.0, 1.0);
+    let (kid, prog) = (&w.people[kid], &w.programs[j]);
+    let tie = super::recruiting::signee_tie(kid, j, w.today);
+    let home = if kid.home_state == prog.state { HOME_HOLD } else { 1.0 };
+    let pipe = prog.hs_pipeline.get(&kid.hs).map_or(0.0, |x| x.0);
+    (1.0 + lean) * (1.0 - 0.5 * tie) * home * (1.0 - 0.5 * pipe.clamp(0.0, 1.0))
+}
+
+/// The steps by which a recruit reads over a commitment at his spot, on the
+/// staff's own board: a step is two of its board's errors on one recruit
+/// (`BOARD_ERR`, by the head coach's evaluating).
+fn upgrade_steps(w: &World, j: usize, gap: f64) -> f64 {
+    let eye = w.programs[j].head_coach.map_or(10.0, |c| w.coaches[c].evaluation());
+    gap / (CLEAR_GAP * BOARD_ERR * read_sd(eye) / READ_SD)
+}
+
+/// How far a staff's board misreads a recruit, in its eval points, for a
+/// head coach of 10 at evaluating (`recruiting`'s boards: 3.5 on film and on
+/// the projection, 0.6 and 0.4 of each).
+const BOARD_ERR: f64 = 2.5;
+
+/// Whether a recruit `gap` board points better is one the staff can tell
+/// from the commitment it holds.
+pub(crate) fn clear_upgrade(w: &World, j: usize, gap: f64) -> bool {
+    upgrade_steps(w, j, gap) >= 1.0
+}
+
+/// Whether program `j`'s staff drops commitment `kid` before signing day
+/// for recruit `better`, who reads `gap` board points over him and wants to
+/// come: the transfer push's rule (`pushes`) for a recruit. The same pair
+/// always gets the same answer, so a staff that kept him keeps him.
+pub(crate) fn moves_on(w: &World, j: usize, kid: usize, better: usize, gap: f64) -> bool {
+    let Some(head) = w.programs[j].head_coach else { return false };
+    let chance = PUSH_BASE * (0.5 * upgrade_steps(w, j, gap)).min(2.0) * lets_go(w, j, head, kid);
+    let key = ((w.people[better].player.id as u64) << 32) | w.people[kid].player.id as u64;
+    key_uniform(w.options.seed as u64 ^ 0x0B37_7E40 ^ ((j as u64) << 40), key) < chance
 }
 
 /// Program `j`'s staff tells commitment `kid` there is no place after all:

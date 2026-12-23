@@ -36,6 +36,7 @@ mod coach_fire;
 mod coach_life;
 mod coach_market;
 mod coaching_people;
+mod commit_switching;
 mod compact;
 mod craft;
 mod craft_work;
