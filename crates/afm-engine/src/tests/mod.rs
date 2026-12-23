@@ -217,6 +217,7 @@ mod recruit_budget;
 mod recruit_case;
 mod recruit_reach;
 mod reinjury;
+mod rest;
 mod review;
 mod roles;
 mod room_look;

@@ -263,6 +263,10 @@ pub struct Week {
     pub game: Option<Date>,
     pub answers: [Answer; 4],
     pub limits: Vec<(u32, u16)>,
+    /// Men held back from a game that changes nothing: the most snaps each
+    /// plays, 0 when he sits (`rest`, your NFL club's last week).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rest: Vec<(u32, u16)>,
     pub teams: Teams,
     /// Instructions for this opponent: player id and the instruction's key
     /// (`ORDERS`).

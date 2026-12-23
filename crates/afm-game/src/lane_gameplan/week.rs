@@ -15,6 +15,7 @@ use afm_engine::game::roster::{CHECKS, IFS};
 use afm_engine::positions::Position;
 use afm_engine::world::World;
 use afm_engine::world::plans::{self, ORDERS};
+use afm_engine::world::rest;
 use serde_json::{Value, json};
 
 use super::rules::rules_json;
@@ -270,6 +271,7 @@ pub(super) fn view(w: &World) -> Reply {
         "locked": this && wk.locked,
         "film_snaps": (film.off_snaps + film.def_snaps).round(),
         "answers": answers,
+        "rest": rest_json(w, this),
         "limits": limit_rows, "more_limits": more_limits, "two_deep": two_deep,
         "ifs": ifs, "checks": checks, "orders": orders, "teams": teams,
         "keys": keys, "keys_day": date_text(plan_day), "last_keys": last,
@@ -288,6 +290,52 @@ fn pick_share(v: Option<&Value>) -> Option<Option<f32>> {
     }
 }
 
+/// Who sits in a last game that changes nothing (`world::rest`): what is
+/// settled, your coordinator's word and list, and each man held back with
+/// the most snaps he plays. Null while the game still matters.
+fn rest_json(w: &World, this: bool) -> Value {
+    let Some(a) = rest::advice(w).filter(|_| w.seat_head()) else { return Value::Null };
+    let held: &[(u32, u16)] = if this { &w.plans.week.rest } else { &[] };
+    let row = |id: u32, n: Option<u16>, staff: Option<u16>| {
+        let i = person_index(w, id)?;
+        let p = &w.people[i];
+        Some(json!({ "id": id, "name": p.name, "pos": p.player.position.name(), "n": n, "staff": staff }))
+    };
+    let of = |list: &[(u32, u16)], id: u32| list.iter().find(|m| m.0 == id).map(|m| m.1);
+    let men: Vec<Value> = a
+        .men
+        .iter()
+        .filter_map(|m| row(m.0, of(held, m.0), Some(m.1)))
+        .chain(held.iter().filter(|m| of(&a.men, m.0).is_none()).filter_map(|m| row(m.0, Some(m.1), None)))
+        .collect();
+    json!({
+        "race": afm_engine::text::upper_first(&a.race.words()),
+        "by": a.by.map(|c| w.coaches[c].name.clone()),
+        "lean": a.rest, "men": men, "held": held.len(),
+    })
+}
+
+/// Who you hold back from a game that changes nothing: your staff's whole
+/// list (`all` "staff"), nobody ("none"), or one man's snaps (`n`: 0 sits,
+/// null plays as usual).
+fn set_rest(w: &mut World, x: &Value) -> Result<(), String> {
+    let advice = rest::advice(w).ok_or("This game still matters: use a snap limit.")?;
+    let men = &mut plans::week_mut(w).rest;
+    match x.get("all").and_then(Value::as_str) {
+        Some("staff") => *men = advice.men,
+        Some(_) => men.clear(),
+        None => {
+            let id = x.get("id").and_then(Value::as_u64).ok_or("Missing player.")? as u32;
+            men.retain(|m| m.0 != id);
+            if let Some(n) = x.get("n").and_then(Value::as_u64) {
+                men.push((id, n.min(120) as u16));
+            }
+        }
+    }
+    rest::changed(w);
+    Ok(())
+}
+
 /// One change to the week's plan.
 pub(super) fn set(w: &mut World, a: &Value) -> Result<(), String> {
     head(w)?;
@@ -296,6 +344,9 @@ pub(super) fn set(w: &mut World, a: &Value) -> Result<(), String> {
     let film = plans::opp_film(w, level, next.opp);
     let staff_ifs = plans::staff_ifs(&film);
     let staff_bits = plans::staff_checks(&film);
+    if let Some(x) = a.get("rest") {
+        set_rest(w, x)?;
+    }
     let wk = plans::week_mut(w);
     if let Some(x) = a.get("answer") {
         let k = x.get("k").and_then(Value::as_u64).ok_or("Missing group.")? as usize;

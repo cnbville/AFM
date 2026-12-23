@@ -537,7 +537,19 @@ window.dpWeekTab = async (h, parts) => {
   const limits = x.limits.map((l) => `<div class="dp-lrow"><span><b>${playerLink(l.id, l.name)} <small>· ${esc(l.pos)} · ${esc(l.practice)}${l.note ? ` · ${esc(l.note)}` : ""}</small></b><span class="ctl">${stMenu(`class="dp-wsel" data-dpch="dplimit" data-id="${l.id}"${dis}`, [...new Set([...limOpts, l.limit || 0])].sort((p, q) => p - q).map((v) => [v, v ? `${v} snaps` : "No limit"]), l.limit || 0)}</span></span><span><b class="${l.limit ? "gold" : ""}">${l.limit || "Full"}</b><small>${l.limit ? "snap limit" : "no limit"}</small></span></div>`).join("");
   const addable = x.two_deep.filter((p) => !x.limits.some((l) => l.id === p.id));
   const limitAdd = x.head && addable.length ? stMenu('class="dp-wsel" data-dpch="dplimitadd" aria-label="A limit for someone else"', [["", "A limit for someone else…"], ...addable.map((p) => [p.id, `${p.name} (${p.pos})`])], "") : "";
-  const p1 = `<div class="panel"><div><div class="dp-sec"><b>Their personnel, our answer</b><small>${esc(x.opp_name)}${x.film_snaps ? ` · ${x.film_snaps} snaps of film` : " · no film yet"}</small></div>${answers}</div>
+  // The last game with nothing left to gain: who sits, by your say.
+  const restRow = (m) => {
+    const opts = [["", "Plays as usual"], [30, "About a half"], [15, "A series or two"], [0, "Sits"]];
+    for (const v of [m.n, m.staff]) if (v != null && !opts.some((o) => o[0] === v)) opts.splice(opts.findIndex((o) => o[0] !== "" && o[0] < v), 0, [v, `${v} snaps`]);
+    const word = m.staff == null ? "your pick" : m.staff ? `staff: ${m.staff} snaps` : "staff: sits";
+    return `<div class="dp-lrow"><span><b>${playerLink(m.id, m.name)} <small>· ${esc(m.pos)} · ${word}</small></b><span class="ctl">${stMenu(`class="dp-wsel" data-dpch="dprest" data-id="${m.id}" aria-label="${esc(m.name)}"${dis}`, opts, m.n == null ? "" : m.n)}</span></span><span><b class="${m.n == null ? "" : "gold"}">${m.n == null ? "Full" : m.n || "Out"}</b><small>${m.n == null ? "plays" : m.n ? "snaps at most" : "he sits"}</small></span></div>`;
+  };
+  const restAdd = x.rest ? x.two_deep.filter((p) => !x.rest.men.some((m) => m.id === p.id)) : [];
+  const rest = x.rest ? `<div><div class="dp-sec"><b>Who plays in the last game</b><small>${x.rest.held ? `${dpPlural(x.rest.held, "man", "men")} held back` : "everyone plays"}</small></div>
+    <div class="dp-foot">${esc(x.rest.race)}. ${x.rest.by ? `${esc(x.rest.by)} would ${x.rest.lean ? "hold these men back" : "play everyone; these are the men you could hold back"}.` : ""}</div>
+    <div class="dp-btns" style="padding:8px 0"><button class="st-btn small ${x.rest.held ? "glass" : "primary"}" ${wk({ rest: { all: "staff" } })}${dis}>Hold back the staff's list</button><button class="st-btn small glass" ${wk({ rest: { all: "none" } })}${dis || (x.rest.held ? "" : " disabled")}>Everyone plays</button></div>
+    ${x.rest.men.map(restRow).join("")}${restAdd.length ? `<div style="padding-top:8px">${stMenu('class="dp-wsel" data-dpch="dprestadd" aria-label="Hold back someone else"', [["", "Hold back someone else…"], ...restAdd.map((p) => [p.id, `${p.name} (${p.pos})`])], "")}</div>` : ""}</div>` : "";
+  const p1 = `<div class="panel">${rest}<div><div class="dp-sec"><b>Their personnel, our answer</b><small>${esc(x.opp_name)}${x.film_snaps ? ` · ${x.film_snaps} snaps of film` : " · no film yet"}</small></div>${answers}</div>
     <div><div class="dp-sec"><b>Snap limits</b><small>back from injury or banged up</small></div>${limits || '<div class="dp-foot">Everyone in the two-deep practised in full: no limit needed.</div>'}${x.more_limits ? `<div class="dp-foot">${dpPlural(x.more_limits, "more man", "more men")} on load management after a heavy stretch; give any of them a limit below.</div>` : ""}${limitAdd ? `<div style="padding-top:8px">${limitAdd}</div>` : ""}</div>
     <div><div class="dp-sec"><b>Matchups</b><small>the week's plan against ${esc(x.opp_name)}</small></div>${parts.matchups || ""}</div></div>`;
   const ifs = x.ifs.map((f) => `<div class="dp-if"><span><span><i>IF </i>${esc(f.when)}</span><b><i>THEN </i>${esc(f.then)}</b>${f.staff ? "<small>your staff's pick from their film</small>" : ""}</span>${stToggle(`${wk({ if: { k: f.k, on: !f.on } })}${dis} aria-label="${esc(f.then)}"`, f.on)}</div>`).join("");
@@ -866,6 +878,12 @@ document.addEventListener("change", (ev) => {
       break;
     case "dplimitadd":
       if (v) dpDo("dp_week_set", { limit: { id: Number(v), n: 30 } }, el, "A 30-snap limit: change it on his line.");
+      break;
+    case "dprest":
+      dpDo("dp_week_set", { rest: { id: Number(d.id), n: v === "" ? null : Number(v) } }, el);
+      break;
+    case "dprestadd":
+      if (v) dpDo("dp_week_set", { rest: { id: Number(v), n: 0 } }, el, "He sits: change it on his line.");
       break;
     case "dporder":
       if (v) dpDo("dp_week_set", { order: { id: Number(v), k: Number(d.k), on: true } }, el);

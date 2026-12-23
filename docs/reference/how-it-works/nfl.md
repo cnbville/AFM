@@ -8,6 +8,8 @@ When your plans land (UI lane L6: an offer sheet's settling day, the option dead
 
 A kicker's kicks in every club's read of him (realism audit item 18) checked over main 8f8f08e on 2026-12-10, before it merged.
 
+Nothing left to play for (rested starters, a beaten club's young quarterback) checked over main a3e35dc on 2026-12-22, before it merged.
+
 Paths are relative to `crates/afm-engine/src/`. "Proposed, not confirmed" sizes are Claude's; the code says which.
 
 ## Quick answers
@@ -50,6 +52,19 @@ Paths are relative to `crates/afm-engine/src/`. "Proposed, not confirmed" sizes 
 - **Short rosters**: at cutdown and each Tuesday in season, a team below 53 signs the best street player at its thinnest spot. The engine needs 30 players to play a team (`world/pro/mod.rs`, `fill_roster`; `world/pro/games.rs`, `build_side`).
 - **IR**: minimum stay 6 weeks to 2011, 8 in 2012-19, 3 in 2020-21, 4 from 2022 (minor bug 212, B28); from 2024 a club gets two more returns once the playoffs start (`ir_returns_on`, which the medical staff's word reads too). Returns per season: 0 to 2011, 1 (2012-16), 2 (2017-19), unlimited (2020-21), 8 from 2022 (`world/pro/games.rs`, `ir_minimum`, `ir_returns`). The reserve list ends at the new league year. A player still hurt moves to PUP and comes back without using a return (`world/pro/mod.rs`, `league_year`, `heal_week`).
 - **Start of history**: each club gets generated veterans for its 53 slots plus 45% more as camp bodies. About 5 a team wait on the street, rated 66 ± 4 (`world/pro/mod.rs`, `fill_league`).
+
+## Nothing left to play for: rested starters and a look at the young quarterback
+
+Code: `world/rest.rs`, kept on `NflSeason::stretch` and saved. Every size is proposed, not confirmed. Real numbers: `data/real-world/rest_starters.json` (2015-2025); the check: `rest_check <world file> [seasons] [seed]`.
+
+- **When does the world read the race?** At dawn each Wednesday of the season's last nine weeks, and on every game day of the last week, so a Saturday result settles a Sunday's stakes (`day`). The games left are flipped like coins 400 times through the real tiebreakers (`read`, `nfl_year::field`); each club keeps its best and worst seed, the share of ways it gets in, and whether its bye or its home game can still change (`Race`). No rating is read.
+- **What are the states?** Locked: one seed only. Settled: in, and only the seed number can move. Clinched: in, with the bye or a home game open. Out: in fewer than 1 way in 50.
+- **Which AI clubs rest men?** Only settled ones, only in the last week. The share of the regulars held back is a centre (locked `LOCKED`, up from 2017 to 2021 as the 17th game and the single bye came; seed only `SEED_ONLY`) plus the head coach's own habit for his career (`habit`: his own draw, whether he plays starters in the preseason, his ambition) and the week's (`want`). Real clubs run from nobody to everybody.
+- **Who sits first?** The quarterback, the back, the men playing hurt, men 26 and older, the best men (`held`). A group rests only as many as it has healthy men behind them; the line is one group. About six in ten of them sit the whole game (`SITS`); the others play 8 to 32 snaps and come out.
+- **How does it reach the game?** A man who sits goes behind everyone at his spot on the actives (`pro/games.rs`, `actives`), so he dresses only where there is room and never starts. The others get a snap limit (`game_side`, `Prep::limits`). At a snap limit a man is off kick units too, and a punt returner who is hurt or at his limit is replaced (`game/flow.rs`, `kick_unit`, `punt_returner`).
+- **What does it cost?** 12.7 points on the line for the whole first team (`COST`), what the real lines moved; AFM's own games pay more, about 17 to 21 for most of the first team, because its second men are further behind (`rest_check`). The game's line moves that morning (`book`), and the stand-in's chance, the season's expectation and the opponent's strength read the weaker club (`nfl_year::strength`). Five men or more make the news.
+- **The young quarterback.** A club out of the race behind a quarterback in his fourth year or later gives the job to a healthy one in his first three years with under 16 starts, the highest pick first (`young_qb`). Each week's chance is `TRIAL` by his draft round, times 0.6 with the head coach on the hot seat and 1.1 without. He keeps it to the season's end (`Stretch::trial`, `order_depth`), and it makes the news. Beaten clubs don't shut their veterans down: real ones don't (8.6% of regulars play short in the last week, 7.9% on clubs still alive).
+- **Your club.** Nobody rests unless you say so. On the Wednesday before your last game, with nothing left to gain, your coordinator brings his list and says whether he would use it (`folk/staffing.rs`, `late_season`, `rest_open`; `rest::advice`): rest them, a series or two for all of them, or play to win. The week's plan has the same list man by man (`Week::rest`; `lane_gameplan/week.rs`, `rest_json`, `set_rest`; the app's `gameplan.js`). Out of the race, he asks once for a look at the young quarterback. A game you held a man back from says nothing against your word to him (`SeatGame::rested`, `folk/seen.rs`). As an assistant, or with an interim in your chair, the club decides as any other.
 
 ## Contracts and the cap
 

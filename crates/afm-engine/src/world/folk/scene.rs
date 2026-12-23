@@ -726,7 +726,7 @@ fn cal_text(s: &Scene) -> String {
 pub(crate) fn subject_coach(w: &World, s: &Scene) -> Option<usize> {
     let one = match s.kind {
         Kind::Holdover | Kind::Firing | Kind::Interview => true,
-        Kind::Proposal => s.c == 1,
+        Kind::Proposal => matches!(s.c, 1 | 4 | 5),
         _ => false,
     };
     (one && s.a < w.coaches.len() as u64).then_some(s.a as usize)

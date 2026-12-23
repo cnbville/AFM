@@ -520,6 +520,7 @@ pub(crate) fn grade(w: &World, t: usize, i: usize) -> f64 {
 /// from a fading veteran to the younger man (as the class model's camp).
 pub(crate) fn order_depth(w: &mut World, t: usize) {
     let mut depth: Vec<Vec<(usize, f64)>> = vec![Vec::new(); POSITION_COUNT];
+    let trial = super::rest::trial(w, t);
     for &i in &w.clubs[t].roster {
         let p = &w.people[i];
         let Some(pro) = p.pro.as_ref() else { continue };
@@ -538,6 +539,10 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
         }
         if pro.out_weeks > 0 || pro.hold == market::Hold::Out {
             v -= 50.0;
+        }
+        // Out of the race, the young quarterback has the job (`world::rest`).
+        if trial == Some(p.player.id) {
+            v += 40.0;
         }
         // 3.12 the owner's pet keeps his job.
         if w.clubs[t].office.owner.pet == Some(i) {

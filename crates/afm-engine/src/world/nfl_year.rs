@@ -25,7 +25,7 @@ use crate::text::upper_first;
 /// not confirmed: they keep the old yearly stand-in's spread.
 const PER_SD: f64 = 0.52;
 const PER_STAFF: f64 = 0.24;
-const HOME: f64 = 0.2;
+pub(crate) const HOME: f64 = 0.2;
 /// About one game in 300 ends tied.
 const TIE: f64 = 0.003;
 
@@ -95,6 +95,10 @@ pub(crate) struct NflSeason {
     /// club's team.
     #[serde(default)]
     pub men: Option<std::sync::Arc<crate::game::roster_fit::LeagueMen>>,
+    /// What each club still plays for in the last weeks, who it rests and
+    /// the young quarterbacks tried (`rest`).
+    #[serde(default)]
+    pub stretch: super::rest::Stretch,
 }
 
 /// A playoff game once played: its round (1 wild card .. 4 the Super
@@ -1113,7 +1117,10 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
     }
     let y = w.dates.clone();
     match t {
-        hour::DAWN => dated_events(w, d, &y),
+        hour::DAWN => {
+            dated_events(w, d, &y);
+            super::rest::day(w, d);
+        }
         hour::EARLY => {
             if d == y.black_monday {
                 black_monday(w, d);
@@ -2301,13 +2308,9 @@ fn win_totals(w: &mut World, d: Date) {
     post(w, d, Kind::News, Loudness::Small, "betting (A45)", text);
 }
 
-/// The opener's day: each roster and staff is read, and the season kicks off
-/// with the first game.
-fn kickoff(w: &mut World, d: Date) {
+/// Each club's strength and staff as the season kicks off.
+pub(crate) fn read_strengths(w: &mut World) {
     let n = w.nfl.len();
-    if w.nfl_season.as_ref().unwrap().weeks.is_empty() {
-        build_schedule(w, d);
-    }
     let active = w.nfl_season.as_ref().unwrap().active.clone();
     let strength: Vec<f64> = w.nfl.iter().map(|t| t.strength()).collect();
     let on: Vec<f64> = (0..n).filter(|&t| active[t]).map(|t| strength[t]).collect();
@@ -2320,13 +2323,39 @@ fn kickoff(w: &mut World, d: Date) {
     s.z = z;
     s.staff = staff;
     s.expect = vec![0.0; n];
+}
+
+/// The opener's day: each roster and staff is read, and the season kicks off
+/// with the first game.
+fn kickoff(w: &mut World, d: Date) {
+    if w.nfl_season.as_ref().unwrap().weeks.is_empty() {
+        build_schedule(w, d);
+    }
+    read_strengths(w);
+    let s = w.nfl_season.as_mut().unwrap();
     s.started = true;
     let at = s.slots.iter().flatten().map(|x| x.at).filter(|m| m.date == d).min().unwrap_or(Moment::at(d, 20, 20));
     post_at(w, at, Kind::Date, Loudness::Big, "", "The NFL season kicks off.");
 }
 
+/// A club's strength in its game on day `d`: the season's, less what it
+/// gives up by resting its regulars that day (`rest`).
+fn strength(s: &NflSeason, t: usize, d: Date) -> f64 {
+    s.z[t] - super::rest::weaker(s, t, d)
+}
+
+/// The home side's chance in a season game on day `d`, with who rests that
+/// day.
+pub(crate) fn win_prob_on(s: &NflSeason, home: usize, away: usize, field: f64, d: Date) -> f64 {
+    chance(s, [strength(s, home, d), strength(s, away, d)], home, away, field)
+}
+
 fn win_prob(s: &NflSeason, home: usize, away: usize, field: f64) -> f64 {
-    let x = PER_SD * (s.z[home] - s.z[away]) + PER_STAFF * (s.staff[home] - s.staff[away]) + field;
+    chance(s, [s.z[home], s.z[away]], home, away, field)
+}
+
+fn chance(s: &NflSeason, z: [f64; 2], home: usize, away: usize, field: f64) -> f64 {
+    let x = PER_SD * (z[0] - z[1]) + PER_STAFF * (s.staff[home] - s.staff[away]) + field;
     1.0 / (1.0 + (-x).exp())
 }
 
@@ -2358,7 +2387,7 @@ fn hang_lines(w: &mut World, k: usize) {
         .filter(|&(g, _)| s.slots[k][g].line.is_none() && !s.slots[k][g].played)
         .map(|(g, &(h, a))| {
             let field = if s.slots[k][g].site.is_some() { 0.0 } else { HOME };
-            (g, super::finance::lines::nfl(w, win_prob(s, h, a, field), h, a))
+            (g, super::finance::lines::nfl(w, win_prob_on(s, h, a, field, s.slots[k][g].at.date), h, a))
         })
         .collect();
     let s = w.nfl_season.as_mut().unwrap();
@@ -2452,8 +2481,9 @@ fn play_day(w: &mut World, d: Date, t: u16) {
         let (h, a) = s.weeks[k][g];
         let field = if s.slots[k][g].site.is_some() { 0.0 } else { HOME };
         let key = (h as u64) << 8 ^ a as u64;
-        let p = win_prob(s, h, a, field);
-        let pe = 1.0 / (1.0 + (-(PER_SD * (s.z[h] - s.z[a]) + field)).exp());
+        let p = win_prob_on(s, h, a, field, d);
+        let z = [strength(s, h, d), strength(s, a, d)];
+        let pe = 1.0 / (1.0 + (-(PER_SD * (z[0] - z[1]) + field)).exp());
         s.expect[h] += pe;
         s.expect[a] += 1.0 - pe;
         // The engine's score, or the stand-in's draw.
@@ -2461,7 +2491,7 @@ fn play_day(w: &mut World, d: Date, t: u16) {
             Some((r, _)) => {
                 let [x, y] = r.stats.score;
                 s.slots[k][g].score = Some([x.max(0) as u32, y.max(0) as u32]);
-                played.push(([h, a], [s.z[a], s.z[h]], s.slots[k][g].line, s.slots[k][g].site.is_some()));
+                played.push(([h, a], [z[1], z[0]], s.slots[k][g].line, s.slots[k][g].site.is_some()));
                 (if x > y { 0.0 } else { 1.0 }, 0.5, x == y)
             }
             None => (key_uniform(seed, key), p, key_uniform(seed ^ 0x7E, key) < TIE),

@@ -55,6 +55,10 @@ pub struct SeatGame {
     /// trainers' list. Empty at a school, whose list has them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hurt: Vec<u32>,
+    /// The men you held back because nothing rode on the game (`rest`): it
+    /// says nothing about their place.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rested: Vec<u32>,
 }
 
 /// A drawing on a paused frame of the film: a line, an arrow, a circle or
@@ -135,6 +139,10 @@ impl World {
             whistle: self.calendar.now.map(|(_, m)| m),
             mine: Some(mine as u8),
             hurt: Vec::new(),
+            rested: match level {
+                crate::calendar::Level::Nfl => super::rest::men(self, teams[mine]).into_iter().map(|r| r.0).collect(),
+                _ => Vec::new(),
+            },
         });
         if self.seat_games.len() > KEEP_GAMES {
             let cut = self.seat_games.len() - KEEP_GAMES;
