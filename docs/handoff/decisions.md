@@ -726,6 +726,12 @@ Every size is Claude's: proposed, not confirmed. How it works: `docs/reference/h
 - Cain, on the coordinator's list ("agreed on all"): breaking a plan you agreed with a player costs you his trust. A plan counts as broken when you break it, not when something outside your control stops it, such as his injury.
 - Built 2026-12-22 (`world/folk/plans.rs`; `docs/reference/how-it-works/live-talks.md`, "Plans he counts on"). Claude's picks, proposed, not confirmed: a third of a broken promise's cost (`PLAN_SHARE` 0.35), half of that when you tell him to his face it has changed (`CHANGED_SHARE`), his own trust and mood only, nothing gained when a plan happens, a hope or a maybe never judged, a plan about something you don't decide only remembered.
 
+## 59. Force Sign, and the plan by position as guidance (thread "Let ready recruits commit while places remain", 2026-12-23)
+
+- Your staff's plan at a position never keeps a ready recruit out of a class with places: it is guidance, and the head coach decides. On its own your staff goes up to two men past it for one above everyone still open on your board, as AI staffs do; the size is proposed, not confirmed.
+- Cain, 2026-12-23: "make it so that i cna press "More -> Force Sign" so i can immedaitely open up a spot irregardless of the other persons "wait"". It takes a ready recruit's yes at once, past the plan or a full class, never a man who isn't ready. The man keeps his place through signing day, nobody else loses his for him, and the roster limit still binds in the season.
+- The rule of 2026-12-01 stands for your staff on its own: no commitment past the class.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

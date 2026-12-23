@@ -156,12 +156,12 @@ function fcOfferCell(r) {
     const who = r.by && r.by !== "You" ? ` <small class="sub" title="${esc(r.why || "")}">· ${esc(r.by)}</small>` : "";
     // A commitment your class has no place for (J16): yours to settle.
     const none = r.no_place ? ' <span class="st-pill gold" title="Your class is over its places, and he is among the last of your commitments on your board. Make room, or tell him yourself while he has time; left to signing day, your recruiting coordinator tells him.">No place in the class</span>' : "";
-    // A yes with no place (`class_room`): commitments fill the class, or
-    // his position in your staff's plan; an offer holds none.
+    // A yes your staff doesn't take without you (`class_room`): commitments
+    // fill the class, or its plan at his position; an offer holds no place.
     const room = r.committable !== false ? ""
       : r.past === "position"
-        ? ` <span class="st-pill gold" title="Your class has places left, but the commitments you hold at ${esc(r.pos)} fill your staff's plan there: his yes waits until a place at his position opens, and your staff won't take it before. An offer holds no place; a commitment does.">Full at ${esc(r.pos)}</span>`
-        : ' <span class="st-pill gold" title="The commitments you hold fill the class\'s places: his yes waits until a place opens, and your staff won\'t take it before. An offer holds no place; a commitment does.">Past the class</span>';
+        ? ` <span class="st-pill gold" title="Your class has places left, but the commitments you hold at ${esc(r.pos)} fill your staff's plan there. The plan is guidance: your staff takes his yes only if he is above everyone still open on your board, and Force Sign, under More, takes it whenever he is ready.">Plan full at ${esc(r.pos)}</span>`
+        : ' <span class="st-pill gold" title="The commitments you hold fill the class\'s places: your staff takes no yes until a place opens. Force Sign, under More, takes it whenever he is ready and opens a place for him.">Past the class</span>';
     return `<span>Offered ${esc(r.offered_on || "")}</span>${who}${room}${none}${line}`;
   }
   if (r.pulled) return `<span class="muted">Pulled ${esc(r.pulled)}</span>${line}`;
@@ -231,7 +231,7 @@ function fcPlaceLedger(c, most, sum) {
   const p = c.places;
   if (!p || (!p.lines.length && !p.over && !p.waiting.length)) return "";
   const wait = p.waiting.length
-    ? `<p class="fc-pl-wait"><b>${fcPlural(p.waiting.length, "yes waits", "yeses wait")} for a place:</b> ${p.waiting.map((w) => `${playerLink(w.id, w.name)} <small class="sub">${esc(w.pos)} · since ${esc(w.since)}</small>`).join(", ")}. Your staff takes no yes once the class or his position is full of commitments; a place opens when a commitment leaves, you tell one there is no place by pulling his offer, or you free one with a cut, and your board's order decides who takes it.</p>`
+    ? `<p class="fc-pl-wait"><b>${fcPlural(p.waiting.length, "yes waits", "yeses wait")} ${p.left > 0 ? "for your word" : "for a place"}:</b> ${p.waiting.map((w) => `${playerLink(w.id, w.name)} <small class="sub">${esc(w.pos)} · since ${esc(w.since)}</small> <button class="st-btn small glass" data-fc="force" data-id="${w.id}" title="Take his yes today, past your staff's plan">Force Sign</button>`).join(" ")}</p><p class="sub">${p.left > 0 ? "The class has places; your staff's plan at their positions is full, and going past it is your call." : "The commitments you hold fill the class. A place opens when one leaves, you tell one there is no place by pulling his offer, or you free one with a cut; your board's order decides who takes it. Force Sign opens one now."}</p>`
     : "";
   const over = p.over ? `<p class="fc-pl-wait"><b>The class is ${fcPlural(p.over, "place")} over:</b> ${fcPlural(p.over, "commitment")} more than your staff reckons it has places for, so the count above reads 0.</p>` : "";
   const parts = sum
@@ -438,6 +438,8 @@ function fcActions(f) {
   const b = [];
   const closed = ["signed", "enrolled", "signed_elsewhere", "gone"].includes(f.standing);
   if (!["signed", "enrolled", "gone"].includes(f.standing)) b.push(fcFilmBtn(f));
+  // He'd say yes today: yours to take, whoever runs the board.
+  if (f.force) b.push(`<button class="st-btn small primary" data-fc="force" data-id="${f.id}" title="He'd say yes today: take it yourself, past your staff's plan">Force Sign</button>`);
   if (!f.board_yours) {
     b.push(`<p class="sub">Your coordinator runs the board: his offers and order stand until you take it back.</p>`);
   } else if (!closed) {
@@ -546,7 +548,7 @@ function fcBoardTable(x, k, yours) {
     ...(yours
       ? [{ k: "act", t: "", l: true, v: () => 0, f: (r) => {
           const closed = ["signed", "enrolled", "signed_elsewhere", "gone"].includes(r.standing);
-          return `<span class="fc-rowacts"><button class="fc-ib ${r.priority ? "on" : ""}" data-fc="prio" data-id="${r.id}" data-on="${r.priority ? 0 : 1}" title="${r.priority ? "Leave him to his position coach" : "Give him your own time"}">●</button>${closed ? "" : r.offered ? `<button class="st-btn small glass" data-fc="pull" data-id="${r.id}"${r.free_pull ? ' data-free="1" title="The old staff\'s offer: free to pull in your fresh start"' : ""}>Pull</button>` : `<button class="st-btn small primary" data-fc="offer" data-id="${r.id}">Offer</button>`}</span>`;
+          return `<span class="fc-rowacts"><button class="fc-ib ${r.priority ? "on" : ""}" data-fc="prio" data-id="${r.id}" data-on="${r.priority ? 0 : 1}" title="${r.priority ? "Leave him to his position coach" : "Give him your own time"}">●</button>${r.force ? `<button class="st-btn small primary" data-fc="force" data-id="${r.id}" title="He'd say yes today: take it yourself, past your staff's plan">Force Sign</button>` : ""}${closed ? "" : r.offered ? `<button class="st-btn small glass" data-fc="pull" data-id="${r.id}"${r.free_pull ? ' data-free="1" title="The old staff\'s offer: free to pull in your fresh start"' : ""}>Pull</button>` : `<button class="st-btn small primary" data-fc="offer" data-id="${r.id}">Offer</button>`}</span>`;
         } }]
       : []),
   ];
@@ -1174,6 +1176,7 @@ document.addEventListener(
         case "l7film": api("scout_ask", { id, kind: "Watch his film now" }).then((r) => { toast(r.said); render($(".view") && $(".view").scrollTop); }).catch((e) => toast(e.message || String(e))); break;
         // The game asks first, with what it costs (lane A1).
         case "pull": await fcDo("recruit_pull", { id }); break;
+        case "force": await fcDo("recruit_force", { id }); break;
         // The fresh start's reset: every old offer, or all but the commitments.
         case "reset": {
           const f = FC_FRESH;

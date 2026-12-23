@@ -37,7 +37,7 @@ Plans that land later asking when you file them (UI lane L6) checked over main a
 
 Each row is a command, what it changes (roster, staff, contract or offer) and a function that reads the world and the call's arguments into the dialog's words, or into nothing when the call makes no move: a trade call turned down (`fo_call` without `yes`), new trade terms walked away from (`tf_revised` without `yes`), a CFL offer not taken (`cfl_offer` without `say: take`), a meeting's answer that isn't final (`big/said.rs`).
 
-- College desk: `recruit_offer`, `recruit_offer_many`, `camp_offer`, `recruit_pull`, `recruit_pull_many`, `recruit_reset`, `chain_sign`, `chain_sign_all`, `visit_cancel`, `portal_offer`, `portal_pull`, `portal_visit_cancel`, `college_cut`, `college_scholarship`, `tryout_keep`, `redshirt_set`.
+- College desk: `recruit_offer`, `recruit_offer_many`, `camp_offer`, `recruit_force`, `recruit_pull`, `recruit_pull_many`, `recruit_reset`, `chain_sign`, `chain_sign_all`, `visit_cancel`, `portal_offer`, `portal_pull`, `portal_visit_cancel`, `college_cut`, `college_scholarship`, `tryout_keep`, `redshirt_set`.
 - Plans that land later (lane L6): `fo_claim`, `fo_option`, `fo_sheet`, `fo_plan`, `fo_protect`, `plan_cut`, `plan_release`, `supp_bid`, `recruit_promise`, `nil_set`, `nil_quiet`, `nil_usual`, `nil_clear`, `nil_term`.
 - High school: `hs_pitch` (the illegal pitch to a family, with what it costs if it comes out), `eval_athlete` (an athlete from another sport asked to come out).
 - Outside players: `l7_outside_sign`.

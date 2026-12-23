@@ -370,6 +370,19 @@ fn a_yes_that_waits_for_a_place_is_on_the_list_and_writes_one_letter() {
         mail::after_days(w);
     }
     assert_eq!(count(&g), 1, "not daily");
+    // The class has places and only your staff's plan stops him: the letter
+    // says the call is yours, never that the class has no place.
+    {
+        let w = g.world.as_mut().unwrap();
+        w.front_office.college.class_places.alerts.push(Alert { date: day.add(4), waiting: vec![id], left: 3 });
+        w.today = day.add(4);
+        mail::after_days(w);
+    }
+    assert_eq!(count(&g), 1);
+    let mails = &g.world.as_ref().unwrap().career.as_ref().unwrap().desk.mails;
+    let call = mails.iter().find(|m| m.subject.contains("your call")).expect("the letter that asks for your word");
+    let body = call.body.join(" ");
+    assert!(body.contains("Force Sign") && body.contains("3 places left"), "{body}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

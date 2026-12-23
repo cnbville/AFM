@@ -120,6 +120,8 @@ fn the_letter_comes_once_not_daily() {
     assert_eq!(b.alerts.len(), 2);
     assert!(!b.alert(d.add(6), Vec::new(), 2), "nobody waits");
     assert!(b.alert(d.add(9), vec![9], 0), "a new wait writes again");
+    assert!(b.alert(d.add(10), vec![9], 2), "the class has places again: the yes is your call");
+    assert!(!b.alert(d.add(11), vec![9], 2), "said once");
     assert_eq!(b.alerts.len(), 3);
 }
 
@@ -350,4 +352,23 @@ fn left_to_signing_day_the_coordinator_tells_the_last_men() {
         .flatten()
         .filter(|e| e.text.contains("flip") && told.iter().any(|&k| e.text.contains(&person(&w, ids[k]).name)));
     assert_eq!(flips.count(), 0, "no news line calls a man told a flip");
+}
+
+/// Force Sign (Cain 2026-12-23): a man you took past a full class keeps his
+/// place through signing day. The class two over, one of them yours by
+/// force, names only the last of the others, and signing day's call never
+/// goes to the man you took, last on your board or not.
+#[test]
+fn a_man_you_forced_past_a_full_class_is_never_told_there_is_no_place() {
+    use crate::world::recruiting::{SignStage, next_class, signing_stage};
+    let (mut w, _mine, ids) = over_by(2);
+    let last = *ids.last().unwrap();
+    cp::force(&mut w, last, true);
+    assert_eq!(cp::over(&w), vec![ids[ids.len() - 2]], "the one the class was over without him");
+    let season = next_class(&w) - 1;
+    signing_stage(&mut w, SignStage::Final, season);
+    let told = |w: &World, id: u32| person(w, id).notes.iter().any(|n| n.contains("no place left"));
+    assert!(!told(&w, last), "{:?}", person(&w, last).notes);
+    assert!(told(&w, ids[ids.len() - 2]), "the coordinator told the other");
+    assert_eq!(w.log.no_place, 1);
 }

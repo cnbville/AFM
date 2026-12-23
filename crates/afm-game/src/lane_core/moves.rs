@@ -267,6 +267,11 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
     }
     let board = w.front_office.college.board.iter().find(|t| t.id == id);
     let offered = board.is_some_and(|t| t.offered.is_some() && t.pulled.is_none());
+    // He'd say yes today: you take it yourself, past your staff's plan or a
+    // full class (Cain 2026-12-23), whoever runs the board.
+    if offered && fc::force_block(w, id).is_none() {
+        out.push(main(mv("force_sign", "Force Sign")));
+    }
     // Offers and pulls wait on the board's owner: your coordinator's while
     // he runs it.
     if w.front_office.owner(Duty::Board) == Owner::You {
