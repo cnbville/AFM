@@ -32,6 +32,14 @@ pub(crate) struct Side {
     pub who: HashMap<u32, (usize, bool)>,
 }
 
+/// On the roster, healthy and free to play today.
+pub(crate) fn can_dress(w: &World, i: usize) -> bool {
+    let p = &w.people[i];
+    p.pro.as_ref().is_some_and(|c| c.status == Status::Roster && c.out_weeks == 0 && crate::world::people::available(c))
+        && !crate::world::folk::rules::sitting(w, p.player.id, w.today)
+        && !w.training.hurt_out(p.player.id, w.today)
+}
+
 /// The game-day actives (the era's number): the starters and rotation at
 /// every spot first, then the next man at each spot in turn (the backup
 /// quarterback and linemen first), until the list is full. Players out
@@ -39,17 +47,18 @@ pub(crate) struct Side {
 pub(crate) fn actives(w: &World, t: usize) -> Vec<(usize, bool)> {
     let limit = w.rules.nfl_actives as usize;
     let club = &w.clubs[t];
-    let healthy = |i: &&usize| {
-        w.people[**i]
-            .pro
-            .as_ref()
-            .is_some_and(|c| c.status == Status::Roster && c.out_weeks == 0 && crate::world::people::available(c))
-            && !crate::world::folk::rules::sitting(w, w.people[**i].player.id, w.today)
-            && !w.training.hurt_out(w.people[**i].player.id, w.today)
-    };
+    // A man held out of a game that changes nothing (`world::rest`) goes
+    // behind everyone at his spot: he dresses only where there is room.
+    let rest = crate::world::rest::men(w, t);
+    let sits = |i: &usize| rest.iter().any(|r| r.1 == 0 && r.0 == w.people[*i].player.id);
     let lists: Vec<Vec<usize>> = Position::ALL
         .iter()
-        .map(|p| club.depth.get(p.index()).map_or(Vec::new(), |d| d.iter().filter(healthy).copied().collect()))
+        .map(|p| {
+            let ok = club.depth.get(p.index()).map_or(&[][..], |d| d.as_slice()).iter().copied();
+            let (out, mut v): (Vec<usize>, Vec<usize>) = ok.filter(|&i| can_dress(w, i)).partition(sits);
+            v.extend(out);
+            v
+        })
         .collect();
     let mut out: Vec<(usize, bool)> = Vec::new();
     for pos in Position::ALL {
@@ -119,7 +128,21 @@ fn pro_snaps(p: &super::super::Person) -> f64 {
 
 /// An NFL team for the match engine, its game-day actives dressed.
 pub(crate) fn game_side(w: &World, t: usize) -> Option<Side> {
-    build_side(w, t, actives(w, t))
+    let mut side = build_side(w, t, actives(w, t))?;
+    // The men held back today and the young quarterback on trial
+    // (`world::rest`).
+    let limits = &mut side.team.prep.limits;
+    for r in crate::world::rest::men(w, t) {
+        limits.retain(|l| l.0 != r.0);
+        limits.push(r);
+    }
+    let order = &mut side.team.order;
+    if let Some(id) = crate::world::rest::trial(w, t)
+        && !order.iter().any(|x| x.0 == Position::QB)
+    {
+        order.push((Position::QB, vec![id]));
+    }
+    Some(side)
 }
 
 /// An NFL club's practice team (section 6b, minor bug 361): everyone

@@ -234,6 +234,7 @@ mod recruit_case;
 mod recruit_reach;
 mod recruit_risk;
 mod reinjury;
+mod rest;
 mod revenue_cap;
 mod review;
 mod roles;

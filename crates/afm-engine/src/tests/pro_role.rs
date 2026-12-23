@@ -61,6 +61,7 @@ fn kept_game(w: &mut World, d: Date, teams: [usize; 2], lines: &[(u32, StatLine)
         whistle: None,
         mine,
         hurt: Vec::new(),
+        rested: Vec::new(),
     });
 }
 
@@ -232,6 +233,7 @@ fn another_leagues_seat_judges_its_own_games_on_its_own_calendar() {
         whistle: None,
         mine: Some(1),
         hurt: Vec::new(),
+        rested: Vec::new(),
     };
     assert_eq!(side_of(&g, Team::Other(f)), Some(1), "its games are yours to read");
     g.level = Level::Nfl;

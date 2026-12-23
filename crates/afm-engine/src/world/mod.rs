@@ -106,6 +106,7 @@ pub mod pronoun;
 pub mod records;
 pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
+pub mod rest;
 pub mod road_marks;
 pub mod sandbox;
 pub mod scan;

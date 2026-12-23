@@ -37,6 +37,7 @@ fn game(w: &World, t: usize, other: usize, score: [i32; 2]) -> SeatGame {
         whistle: Some(w.now()),
         mine: Some(0),
         hurt: Vec::new(),
+        rested: Vec::new(),
     }
 }
 
