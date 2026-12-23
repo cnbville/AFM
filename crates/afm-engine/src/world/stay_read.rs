@@ -75,10 +75,13 @@ const PAID: &str = "well paid where he is";
 pub(crate) const UNDERPAID: &str = "underpaid where he is";
 const CONTRACT: &str = "a multi-year NIL deal with a buyout";
 pub(crate) const LIMIT: &str = "the day's read held at its limit";
+/// The college sports law (`sports_act`): his free transfer is used, so
+/// he'd sit his first season anywhere at his level.
+pub(crate) const WOULD_SIT: &str = "would sit out a season after another transfer";
 pub(crate) const LEVEL: &str = "against every player's read at his level";
 
 /// Every lean event the day's read writes.
-const READS: [&str; 21] = [
+const READS: [&str; 22] = [
     READ_UNDO,
     OLD_ROLE_HALF,
     YOUR_WORD,
@@ -98,6 +101,7 @@ const READS: [&str; 21] = [
     CONTRACT,
     LIMIT,
     LEVEL,
+    WOULD_SIT,
     MORE_MONEY,
     BIGGER_STAGE,
 ];
@@ -472,6 +476,13 @@ pub(crate) fn read_if(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'sta
     let held = total.clamp(READ_MIN, READ_MAX);
     if (held - total).abs() > 1e-9 {
         parts.push((LIMIT, held / total));
+    }
+    // A rule, not a feeling: outside the levelling and the limit, so the
+    // men it holds don't push the rest of the division out.
+    let mut held = held;
+    if let Some(f) = super::sports_act::sit_hold(w, &w.people[i], ctx.label) {
+        parts.push((WOULD_SIT, f));
+        held *= f;
     }
     let away = pull(w, ctx, i, &parts, held);
     parts.extend(away);

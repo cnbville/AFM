@@ -52,7 +52,7 @@ const AMBITION: f64 = 1.4;
 const EGO: f64 = 0.5;
 const LOYALTY: f64 = 1.5;
 const SETTLES: f64 = 0.4;
-/// Sitting out a year first (`recruiting::transfer_sits`) keeps most
+/// Sitting out a year first (`recruiting::sits_there`) keeps most
 /// starters where they are.
 const SITS: f64 = 0.15;
 
@@ -237,14 +237,7 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, (here, buyout): (
         .map(|(j, m, s)| (j, m * if m > 0.0 { want_money } else { 1.0 }, s * if s > 0.0 { want_place } else { 1.0 }))
         .max_by(|x, y| (x.1 + x.2).total_cmp(&(y.1 + y.2)).then(y.0.cmp(&x.0)))?;
     let hold = STAY * (1.0 + LOYALTY * t.z(Trait::Loyalty) - SETTLES * t.z(Trait::Adaptability)).max(0.2);
-    let sits = recruiting::transfer_sits(
-        w.today,
-        b.one_time,
-        Division::FBS,
-        Division::FBS,
-        p.cal.graduated,
-        recruiting::four_year_transfers(w, p),
-    );
+    let sits = recruiting::sits_there(w, p, Division::FBS, b.one_time);
     Some(Best { school, money, place: stage, hold, sits })
 }
 

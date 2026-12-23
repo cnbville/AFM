@@ -114,6 +114,7 @@ pub mod season_page;
 pub mod seat;
 pub mod seat_names;
 pub mod sections;
+pub mod sports_act;
 pub mod staff;
 pub mod staff_read;
 pub mod stay_read;
@@ -1166,6 +1167,10 @@ pub struct World {
     /// While a late window opens: the programs whose players it draws.
     #[serde(skip)]
     pub(crate) window_programs: Vec<usize>,
+    /// The day the college sports law was signed, for tests and tools
+    /// (`sports_act::SIGNED` is the game's own). Not saved.
+    #[serde(skip)]
+    pub act_signed: Option<crate::calendar::Date>,
     /// Players whose head coach left for another college head job and wants
     /// them there (minor bug 86): player id, his new program, the pull.
     #[serde(default)]
@@ -1968,6 +1973,7 @@ impl World {
             coach_window: None,
             late_windows: Vec::new(),
             window_programs: Vec::new(),
+            act_signed: None,
             coach_follows: Vec::new(),
             recruit_weighs: Vec::new(),
             commit_book: None,
@@ -2705,9 +2711,10 @@ pub(crate) fn overflow_by_state(programs: &[Program], year: i32) -> [f64; 51] {
 pub(crate) const MIX_REV: u8 = 1;
 
 /// The version of everyone's frame: a file saved when talent at 14 set a
-/// boy's pounds takes the talent out of each frame when it loads
-/// (`World::after_load`, `athlete::frame_after_load`).
-pub(crate) const FRAME_REV: u8 = 1;
+/// boy's pounds (0) or his inches (1) takes the talent out of each frame
+/// when it loads (`World::after_load`, `athlete::frame_after_load`,
+/// `frame_height_after_load`).
+pub(crate) const FRAME_REV: u8 = 2;
 
 /// Each state's talent beside what its recruiting-service signees say
 /// (minor bug 246): the shift that gives each state its real share of
