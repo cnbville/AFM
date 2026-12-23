@@ -1,5 +1,7 @@
 # People: how it works today
 
+A teammate's pay (`world/folk/mate_pay.rs`; the money part of mood at college camp and beside a pro's own deal) added over main 4845b74 on 2026-12-23, before it merged.
+
 An assistant's powers (`folk::Team::run`, `Team::to_run`; `boss::over_you`; `game::live::Job`) added over main 90cdd8c on 2026-12-23, before it merged.
 
 Promises to recruits, yours and the AI staffs', on the room at his spot read against him (room read lane RR1, `world/spot_room.rs`) over main 98a7518 on 2026-12-22, before it merged.
@@ -97,6 +99,7 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
 - When is mood set? Rebuilt at college fall camp, high school camp and NFL camp. From the first game on, the season moves it at every team after every game: the result against the hopes for it, the room, and a job won or lost ("The season", below; `world/folk/season_mood.rs`). Dated events (talks, life, the media) push it too (`world/people.rs`, `college_camp_mood`, `hs_camp_mood`, `pro_mood`; `world/folk/talks.rs`, `mood_event`).
 - How much does mood move development? Morale = mood + 0.5 x room mood, clamped ±1.5. Growth is multiplied by 1 + 0.10 x morale, so ±15% at the extremes (`world/people.rs`, `morale`; `development.rs`, `morale_mult`).
 - Does mood cause holdouts, the portal, retirement? Holdouts: yes, -0.15 x mood in the push (`world/pro/market.rs`, `holdouts`). Portal lean: yes, unhappy (< -0.15) up to x1.6, happy (> 0.3) x0.85 (`world/college.rs`, the lean pushes). NFL retirement: no (`world/pro/mod.rs`, `season_end`).
+- Does a teammate's pay bother anyone? Yes, a few men a team: a college player minds what he heard a teammate makes, a pro what the contracts say, by his greed and ego against his loyalty and leadership (see A teammate's pay) (`world/folk/mate_pay.rs`).
 - What builds QB-receiver chemistry? Seasons on the same team: chem = 1 - e^(-0.55 x seasons), with this season counting as 0.5 (`world/chemistry.rs`, `seasons_together`, `chem_of`).
 - What does chemistry change in a game? Throw timing, ball placement, misread option routes, coverage hand-offs and O-line stunt pickups (`game/scrimmage.rs`). 0.45 is neutral (`game/roster.rs`, `TYPICAL_CHEM`).
 - Does Aura change contracts? No. It changes brand money, NIL brand deals and followers only (`world/fame.rs`, module notes, `brand_money`).
@@ -170,7 +173,7 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
   - He expects to start if his self-view ≥ the team's last starter at his spot, to rotate if within 4, else 0.25. Self-view = overall + 4 x ego z (if positive) + 1.5 x ambition z (`self_view`).
   - College men in their first year in school under 4 stars expect 0.3 less, as do NFL rookies from round 3 on or undrafted. The year is his year in school (`eligibility::school_year` at the season in play), not his seasons played: before 2026-12-21 a redshirt or a man who sat a transfer's year kept a freshman's low bar, so a role that would have stung him read as more than he expected and kept him from the portal.
   - NFL players whose role meets what they expect get +0.2. High schoolers get +0.2 flat, with no ambition factor.
-- **Money part** (NFL only): pay / worth - 1, clamped -1 to 0.5. Worth is the market price for his ladder rank. Rookie-scale, undrafted, future and squad deals count as fair until 3 accrued seasons. Tenders always count as fair (`world/people.rs`, `pay_and_worth`).
+- **Money part**: in the NFL, the worse of his own deal and a teammate's ("A teammate's pay", below); in college, a teammate's pay alone, 0 when nothing bothers him; high school 0. His own deal: pay / worth - 1, clamped -1 to 0.5. Worth is the market price for his ladder rank. Rookie-scale, undrafted, future and squad deals count as fair until 3 accrued seasons. Tenders always count as fair (`world/people.rs`, `pay_and_worth`).
 - **Winning part**: last season's 2 x win% - 1 (college and NFL; 0 in high school). **Life part**: 0.5 x (stability - 10)/10.
 - **The main reason** (`Person::mood_why`): the part pulling hardest. Below -0.15: the worst part. Above 0.15: the best of role or winning only (`world/people.rs`, `Why`, `read`).
 - **Dated reasons** (`world/folk/talks.rs`, `Reason`, `mood_event`, `residual`): talk, promise kept or broken, friend left, friends here, noise (media), discipline, life event, praise, benched, team talk, room, practice, a seat at the table for Thanksgiving, your first team meeting, your meeting with his position group, your meeting with the team's leaders and a coach you let go, a bigger role, a long injury and a season ended by one; and three for live talks with codes 40-42, a lie found out and a recruit's lie (`claims::truth`, `parts::judge`) and what his agent heard you say in his contract talks, which no code writes yet (live talks lane 3). `Reason::ALL` lists them all; a code `from_u8` doesn't know reads as a talk with you.
@@ -180,6 +183,19 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
   - Your week's outings and leadership council against an average staff's also move each of your players' mood by clamp(0.004 x extra minutes / 60, −0.01, 0.015) a week, straight onto mood, not as a dated reason (`training/seat.rs`, `team_effects`).
   - Each moves mood at once and fades by 25% a month (0.75^(days/30)).
   - Up to 12 are kept a person, and they are dropped after 240 days.
+
+## A teammate's pay (people gap 11, 2026-12-23)
+
+Until this lane nothing compared a player with a teammate: college camp read his money as 0, and a pro's read only his own deal against the market. It is read from the day's deals and roles and kept nowhere, so a raise, a deal for next year or the other man leaving ends it (`world/folk/mate_pay.rs`). All sizes proposed, not confirmed.
+
+- **What a college player knows** (`hears`): never the books. 76% of men tell teammates what they make (`TELLS`; a January 2023 survey of over 1,000 athletes, 415 of them Division I football players). A close friend hears it 95% of the time, a man at his position 70%, anyone else 30% (`TOLD`). A deal from $500,000 also gets around without him, to half the team (`NEWS`, `NEWS_HEARD`). The number he hears is off by up to 25% either way (`ROUGH`). What he heard holds until the next July 1.
+- **What counts**: the school's share and the collective's money (`Person::nil_paid`) from $25,000 a year, not a man's own brand deals. A man who came in the winter or spring counts from July 1, his first payday here (`paid_here`).
+- **Whom he looks at**: in college, his own position and any man who plays less than he does. In the NFL, where contracts are public, his own position and anyone the club signed this league year. A pro whose own price the rules set (`people::rule_priced`) waits his turn, and nobody holds a rookie scale deal (2011 on) against a teammate.
+- **When it bothers him**: from twice what the difference between them is worth as he sees himself (`STARTS`; his role, 3% a rating point, and in college what his position is paid), as bad as it gets at 8 times (`WORST`). A starting quarterback's price bothers nobody by itself.
+- **His makeup** (`care`): 0.4 + 0.6 x greed + 0.5 x ego - 0.4 x loyalty - 0.3 x leadership (z-scores), 0 to 1, times 0.7 for a man who rotates and 0.35 for one who sits. Under 0.25 (`SHRUG`) he shrugs it off.
+- **What it does**: it is his mood's money part at camp, weighted like a pro's (0.1 + 0.15 x greed), and through mood it reaches his portal lean, holdouts, growth and trade requests like any other part. Nothing pushes him straight to the portal.
+- **What the coach sees** (your team): his mood's reason reads money, his sheet's pay point names the man (`claims/player.rs`, `pay`, `mate`), your staff says "he's bothered by what (name) makes", and a talk opens on it. On his own card he has the number as it reached him, and that he only heard it (`persona/talk/standing.rs`, `mate_pay`); your coach's words never carry an amount. A raise from your NIL desk or an extension is the real fix.
+- **Measured** (`mood_check`, seed 827; `AFM_MATE_PAY=off` is the world before): MEASURED_HERE
 
 ## The season (mood from game to game)
 
@@ -1212,6 +1228,7 @@ Three letters offer to leave a word with your players to your staff. Before J13 
 
 - `player.rs`: `Traits::draw` correlations, `draw_aura` (0.2, 0.15).
 - `world/people.rs`: `year_book` pace (0.08 + 0.12), ego 0.4. `read` weights (0.4, 0.15, 0.15, 0.1, 0.1, 0.12, x1.6, 0.3/0.7, swing). `self_view` (4, 1.5), `expected` (4 points). `settle_room` (4/6 captains, strict 14, x1.5). `morale` clamp. `grudge` (6, 3, 3, 2). `ties_q` (0.015, 1.08, 0.04). Trouble: `kind_mix`, `games_for`, the base rates.
+- `world/folk/mate_pay.rs`: `FLOOR`, `POCKET`, `STARTS`, `WORST`, `SHRUG`, `POINT`, `TELLS`, `TOLD`, `NEWS`, `NEWS_HEARD`, `ROUGH`, `ROTATES`, `SITS`, `care`.
 - `development.rs`: `morale_mult` (0.10).
 - `world/chemistry.rs`: `chem_of` (0.55), +0.5 this season. `game/roster.rs`: `TYPICAL_CHEM` 0.45.
 - `world/folk/talks.rs`: `landing` move table, `praise_truth` (0.5, 0.9, 0.7/0.3, 0.25), on-point x1.3/0.7, ear 0.6 + 0.8 x trust, fade 0.75 a month, `week_budget` 10/16, promise effects (0.1, -0.22).

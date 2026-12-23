@@ -1129,6 +1129,8 @@ pub(crate) fn college_camp_mood(w: &mut World, roles: &[(usize, PlayingTime)]) {
         let room = w.programs[k].team_mood as f64;
         let mut colds = std::collections::HashMap::new();
         let next = super::eligibility::next_season(w);
+        // Who has heard what a teammate makes and minds it.
+        let pay = super::folk::mate_pay::college(w, &roster, |i| role_of.get(&i).copied());
         for &i in &roster {
             let Some(&role) = role_of.get(&i) else { continue };
             let (close, cold) = bond_parts(w, &roster, coach, i, &mut colds);
@@ -1142,7 +1144,7 @@ pub(crate) fn college_camp_mood(w: &mut World, roles: &[(usize, PlayingTime)]) {
             let parts = Parts {
                 role: clamp((role_value(role) - exp) * role_care(p), -1.0, 1.0),
                 win,
-                money: 0.0,
+                money: super::folk::mate_pay::part(pay.get(&i)),
                 life: 0.5 * (p.bg.stability - 10.0) / 10.0,
                 room,
                 coach_fit: super::folk::persona::manner::ai_fit(w, coach, i),
@@ -1229,19 +1231,24 @@ pub fn pay_and_worth(w: &World, i: usize) -> Option<(f64, f64)> {
     let p = &w.people[i];
     let c = p.pro.as_ref()?;
     let apy = c.contract.as_ref().map_or(0.0, |k| k.apy());
-    let scale = c.contract.as_ref().is_some_and(|k| match k.kind {
-        money::Kind::Tender => true,
-        money::Kind::Rookie | money::Kind::Undrafted | money::Kind::Future | money::Kind::PracticeSquad => {
-            c.accrued < 3
-        }
-        _ => false,
-    });
-    if scale {
+    if rule_priced(c) {
         return Some((apy, apy));
     }
     let pos = p.player.position;
     let view = market::market_grade(w, pos, market::consensus(w, i));
     Some((apy, market::market_price(w, pos, view, c.credited, p.player.age)))
+}
+
+/// Whether the rules priced a pro's deal and he may not negotiate yet
+/// (`pay_and_worth`).
+pub(crate) fn rule_priced(c: &super::pro::ProCareer) -> bool {
+    c.contract.as_ref().is_some_and(|k| match k.kind {
+        money::Kind::Tender => true,
+        money::Kind::Rookie | money::Kind::Undrafted | money::Kind::Future | money::Kind::PracticeSquad => {
+            c.accrued < 3
+        }
+        _ => false,
+    })
 }
 
 /// A pro's trust in his club, read at camp beside his trust in the head
@@ -1279,7 +1286,7 @@ fn club_trust(p: &mut Person, role: f64, pay: f64) {
 }
 
 /// A pro's role by his place on his club's depth chart.
-fn club_role(w: &World, t: usize, i: usize) -> PlayingTime {
+pub(crate) fn club_role(w: &World, t: usize, i: usize) -> PlayingTime {
     let p = &w.people[i];
     if p.pro.as_ref().is_some_and(|c| c.status == Status::PracticeSquad) {
         return PlayingTime::PracticeSquad;
@@ -1325,6 +1332,8 @@ pub(crate) fn pro_mood(w: &mut World) {
         let motivation = coach.map_or(10.0, |c| w.coaches[c].ability().motivation);
         let room = w.clubs[t].team_mood as f64;
         let mut roles = std::collections::HashMap::new();
+        // Contracts are public: whose deal bothers whom.
+        let pay = super::folk::mate_pay::club(w, &roster, |i| Some(club_role(w, t, i)));
         let mut colds = std::collections::HashMap::new();
         for &i in &roster {
             let (close, cold) = bond_parts(w, &roster, coach, i, &mut colds);
@@ -1333,7 +1342,13 @@ pub(crate) fn pro_mood(w: &mut World) {
             let role = club_role(w, t, i);
             roles.insert(i, role);
             let (apy, worth) = pay_and_worth(w, i).unwrap_or((0.0, 0.0));
-            let money = if worth <= 0.0 { 0.0 } else { clamp(apy / worth - 1.0, -1.0, 0.5) };
+            // The worse of his own deal against his market and a teammate's
+            // beside it: one complaint about money, never two.
+            let own = if worth <= 0.0 { 0.0 } else { clamp(apy / worth - 1.0, -1.0, 0.5) };
+            let money = match super::folk::mate_pay::part(pay.get(&i)) {
+                mate if mate < 0.0 => own.min(mate),
+                _ => own,
+            };
             // A rookie taken after round 2, or undrafted, knows he is
             // earning his place, as a college freshman under four stars
             // does; and a role at least as big as he thinks he deserves is
