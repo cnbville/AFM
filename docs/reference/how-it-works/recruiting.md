@@ -1,6 +1,5 @@
 # Recruiting: how it works today
 
-The planned cut's mark on your player lists added over main 4d28038 on 2026-12-22, before it merged.
 The college sports law, switched off until it is signed (`world/sports_act.rs`): built over main 90cdd8c on 2026-12-22, before it merged.
 
 What waits for a starter elsewhere, money or a bigger stage by his own makeup (`world/elsewhere.rs`): built over main 417dd99 on 2026-12-22, before it merged.
@@ -16,6 +15,8 @@ A cadet's leaving in his first two years counted once: the portal's share comes 
 Academic sits as rare as real: the university's probation and suspension, and a second ruling ends his time at his school (2026-12-21, over main 16cf2e6, before it merged).
 
 Offers hold no places in the class, only commitments do (`front_office::college::class_room`) built over main 970d959 on 2026-12-21, before it merged.
+
+The planned cut's mark on your player lists added over main 4d28038 on 2026-12-22, before it merged.
 
 A senior comes to campus after his own state's last day of school (`recruiting::enroll`, `hs_year::school_out`) built over main a8326b4 on 2026-12-21, before it merged. Late arrivals read on the Calendar, the tryout's room and the joining lines: built over main 401b50a on 2026-12-21.
 
