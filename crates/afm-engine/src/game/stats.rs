@@ -274,6 +274,11 @@ pub struct PlayRecord {
     /// never written.
     #[serde(skip)]
     pub families: [u8; 2],
+    /// A practice drill's rep, not a team snap (`scrimmage::Drill::code`):
+    /// 0 a team snap, 1 a 7-on-7, 2 a pass-rush one-on-one, 3 a receiver's
+    /// one-on-one. Read when a practice is summed up, never written.
+    #[serde(skip)]
+    pub drill: u8,
     /// Each pass rusher's first contact with a blocker, in seconds after
     /// the snap: the get-off the Data section shows.
     #[serde(default)]
@@ -445,6 +450,7 @@ impl PlayRecord {
             in_man: 0,
             contain: 0,
             families: [0; 2],
+            drill: 0,
             contact: Vec::new(),
             moving: false,
             out_of_pocket: false,

@@ -1785,6 +1785,34 @@ Still off, with their owners (each in `GAPS.md`):
 - **FBS:** holding high and unsportsmanlike conduct low against cfbfastR's play text, and false starts 10-20% high before fourth down.
 - **Pass interference** shares the catch point with SF5: whichever merges second measures it again.
 - **The defense holds only in man coverage**: real holds also come against zone (22% of the defense's holds on dropbacks, with 2023-24's labels, which call 45% of dropbacks man) and on runs (15% of all its holds; nflverse with FTN's labels, 2023-24). They belong with the coverage jobs (SF7).
+## A defensive foul on a touchdown (2026-12-22)
+
+**The cause.** The engine knew two answers to a flag: take it or decline it. On a touchdown the score is worth more than any yards, so the foul was always declined and nothing carried it on. A quarterback hit late on his touchdown throw got nothing for it.
+
+**What changed.** The score stands and the foul goes where each book says: 15-yard personal and unsportsmanlike fouls in the NFL and college, any foul in high school, on the try (half the distance closer) or on the kickoff, as the scoring coach chooses. The NFL has had the choice since 2019 and always marked the kickoff before. After a half's last play it moves the second half's kickoff; in college and high school overtime the other team's series; with nothing left to play it can only go on the try. A celebration foul on a half's last touchdown moves the second half's kickoff now too (it was lost). How it works: `docs/reference/how-it-works/match-engine.md`, "Penalties".
+
+**Measured** on the test leagues (1,500 games each, 500 for 2016) against `data/real-world/td_fouls.json`:
+
+| | carried, share of touchdowns | on the kickoff | try for two | closer kick |
+|---|---|---|---|---|
+| NFL 2026 (9,000 games) | 0.42% (204) | 11% | 46% | 43% |
+| real, 2026 through week 15 | 0.52% (6) | 0 of 6 | 2 of 6 | 4 of 6 |
+| NFL 2025 | 0.35% (31) | 3% | 45% | 52% |
+| real, 2024-25 | | 4% | 54% | 42% |
+| NFL 2021 | 0.40% (33) | 73% | 18% | 9% |
+| real, 2019-23 | 0.82% (2019-25) | 64% | 32% | 4% |
+| NFL 2016 | 0.38% (10) | all | | |
+| FBS | 0.42% (39) | 72% | 21% | 8% |
+| High school | 1.25% (99) | 67% | 32% | 1% |
+
+- The next drive starts 3.9 yards farther back after an NFL foul on the kickoff (24 kicks; real 3.9 on 89), 2.3 in college (28) and 9 in high school (65).
+- From 2026 a touchback on that kick comes out to the 20, so it takes ten yards or more off the next drive, not four (real 20.0 on 3 kicks against 30.1; here 20.3 on 22 against 32.1). The staff counts that (`TD_FOUL_KICKOFF_20`), so a few more NFL coaches take the kickoff than in 2025; real ones haven't yet.
+- High school coaches go for two after 30% of touchdowns, so more of them take the foul on the try.
+
+**What is left.** The scored-on team fouls on a touchdown less than half as often as real. One real foul in six is the beaten side's unsportsmanlike conduct or taunting (14 of 83), which the engine never draws on a score; roughing the passer (30) and late hits (22) on a touchdown are rarer here too.
+
+Sizes proposed, not confirmed.
+
 ## The kicking game: long kicks, blocks, returns and the weather (engine gaps lane EG3, 2026-11-19)
 
 Engine gaps items 11-14 and minor bugs 403 and 408 (`docs/design/engine-gaps.md`; Cain agreed to the audit on 2026-11-17, and the sizes are proposed, not confirmed). Long field goals are made at the real rate and the coach's estimate is the kick's own; a kick's rush plays out against its protection and a blocked kick is a live ball under each level's kick rules; returns break long ones more often; the range reads the weather; and a return's fouls are enforced. How each part works is in `docs/reference/how-it-works/match-engine.md`, "Kicking", with its formulas.
@@ -2329,7 +2357,7 @@ Games missed by position on a small world, seed 271 (new; scale 0.05, three year
 | injuries that cost a game, a player-season | 0.31 | 0.32 | about 0.42 |
 | game injuries costing a week or more, a team game | 0.897 | 0.984 | about 1.10 |
 
-Main's world put the games missed on the backs (3.09 a player-season, 2.3 times real) and almost none on the line. After, every position but the kickers and punters sits at 47-94% of its real count: quarterbacks (47%), tight ends (50%) and the line (58%) farthest under, the interior line and safeties (93%) closest. The world's NFL games run fewer injuries than the test league on both builds (0.984 a team game after, against 1.084). The world's own season rows give 0.37 games missed a player-season on main and 0.39 after: they leave out games on injured reserve, which nflverse's count keeps (minor bug 415).
+Main's world put the games missed on the backs (3.09 a player-season, 2.3 times real) and almost none on the line. After, every position but the kickers and punters sits at 47-94% of its real count: quarterbacks (47%), tight ends (50%) and the line (58%) farthest under, the interior line and safeties (93%) closest. The world's NFL games run fewer injuries than the test league on both builds (0.984 a team game after, against 1.084). The world's own season rows give 0.37 games missed a player-season on main and 0.39 after: they leave out games on injured reserve, which nflverse's count keeps (minor bug 415, fixed 2026-12-23: the rows count reserve, `docs/reference/how-it-works/injuries.md`, "Serious injuries and the reserve list (NFL)").
 
 The world's college and high school games rise more than the test leagues. Week-plus injuries a team game: college 0.963 to 1.103 and high school 0.664 to 0.792, where the FBS test league went 0.956 to 0.957 and the high school one 0.558 to 0.588. Measured on the college games, about 60% of the rise is on grass and 40% the turf's lean:
 
@@ -2352,7 +2380,7 @@ Still off:
 - High school week-plus injuries rose 5% on the default seed (0.558 to 0.588), 7% on four and 10% on four over main 590101e, most of it piles, where more men are around the ball (0.088 a team game, against 0.081 in the NFL).
 - The levels draw together on four seeds (the NFL 1.08 times FBS after, 1.15 on main; FBS 1.68 times high school, 1.74 on main; over main 590101e 1.05 and 1.68; real college games 2.5 times high school's): piles fall least from level to level.
 - In the world, college and high school week-plus injuries rose 15% and 19% (above): turf, and piles that run higher than the test league's.
-- The world's NFL season rows read 0.39 games missed a player-season against nflverse's 1.2, as they leave out games on injured reserve (minor bug 415).
+- The world's NFL season rows read 0.39 games missed a player-season against nflverse's 1.2, as they leave out games on injured reserve (minor bug 415, fixed 2026-12-23).
 - The hit at the catch point almost never hurts anyone (under 0.001 a team game): the engine rarely knocks a ball loose with a hit, and a catch held on to is a tackle.
 - The NFL's game concussions are 0.44 a game (real 0.45 in 2024, 0.59 in 2025).
 - The sideline's sizes (11.7% of injuries back in, after about 12 plays) have no real count on file to check against.
@@ -6645,30 +6673,45 @@ FBS games score 24.73 a team game under 2026's book and 24.64 under 2025's, with
 
 Proposed, not confirmed: where the men off the setup line stand, 15 seconds as the most time left for a staff's fair catch kick, `THROUGH` and `SHORT_TB` (a touchback at the 25 or worse is taken over a return), and the UIL taking each NCAA change the same season.
 
-## A defensive foul on a touchdown (2026-12-22)
+## Morale on the field (people gaps 1 and 6, 2026-12-23)
 
-**The cause.** The engine knew two answers to a flag: take it or decline it. On a touchdown the score is worth more than any yards, so the foul was always declined and nothing carried it on. A quarterback hit late on his touchdown throw got nothing for it.
+The cause: `game/talk.rs` put each man's mood into his fire, focus and composure going in (`mind_now`), but the game kept only what a talk changed (`land`: after less before), so mood sat on both sides and cancelled out. The people gap read (`afm/gap-research-people/people-gaps.md` in the project folder) measured it on 6,000 NFL games an arm: a whole team at mood -0.6 lost 0.01 points a game (± 0.15). And every AI team's players took one flat belief in their coach from his relationships rating (`world/season.rs`, `game_mind`), so a hated and a loved AI coach got the same from their men.
 
-**What changed.** The score stands and the foul goes where each book says: 15-yard personal and unsportsmanlike fouls in the NFL and college, any foul in high school, on the try (half the distance closer) or on the kickoff, as the scoring coach chooses. The NFL has had the choice since 2019 and always marked the kickoff before. After a half's last play it moves the second half's kickoff; in college and high school overtime the other team's series; with nothing left to play it can only go on the try. A celebration foul on a half's last touchdown moves the second half's kickoff now too (it was lost). How it works: `docs/reference/how-it-works/match-engine.md`, "Penalties".
+What changed (how it works: `docs/reference/how-it-works/match-engine.md`, "His mood and belief, all game"; `people.md`, "His belief in the coach on game day"):
 
-**Measured** on the test leagues (1,500 games each, 500 for 2016) against `data/real-world/td_fouls.json`:
+- Before the kickoff and again at halftime each man's mind at his mood and belief is read against the same man at his own baseline (mood 0, belief 0.5), through the same work a talk's change is, and the pulse keeps it all game under the talks (`talk::stand`, `Stand`, `Pulse::standing`, `Pulse::fade`).
+- It is uneven by makeup: a bad mood and a lost belief cost effort by (1 - pride) and focus by (1 - pride / 2), pride from his professionalism and competitiveness (`talk::pride`); effort reads against his own pitch of fire, so a man who comes in past it loses no power. A room down 14 or more at halftime that has stopped playing for its coach folds half again (`QUIT_BEHIND`). A good mood and a strong belief lift a little.
+- Every team's players believe their head coach by their own trust in him, as the camp read and the season keep it; a coach the trust isn't about gets a fresh man's trust (`game_mind`).
+- No flat team bonus: nothing reads the room's average.
 
-| | carried, share of touchdowns | on the kickoff | try for two | closer kick |
-|---|---|---|---|---|
-| NFL 2026 (9,000 games) | 0.42% (204) | 11% | 46% | 43% |
-| real, 2026 through week 15 | 0.52% (6) | 0 of 6 | 2 of 6 | 4 of 6 |
-| NFL 2025 | 0.35% (31) | 3% | 45% | 52% |
-| real, 2024-25 | | 4% | 54% | 42% |
-| NFL 2021 | 0.40% (33) | 73% | 18% | 9% |
-| real, 2019-23 | 0.82% (2019-25) | 64% | 32% | 4% |
-| NFL 2016 | 0.38% (10) | all | | |
-| FBS | 0.42% (39) | 72% | 21% | 8% |
-| High school | 1.25% (99) | 67% | 32% | 1% |
+What it does (`fire_check mood <level> 6000 733`: team 0 of the test league with every man set to the arm, against the same team at mood 0 and belief 0.5, the same games and seeds; the margin a game less that, ± its standard error over 40 blocks). The first sizes (half of these) moved the NFL's quit room only 0.56 points; doubled, it is under the rest of the field's noise but visible:
 
-- The next drive starts 3.9 yards farther back after an NFL foul on the kickoff (24 kicks; real 3.9 on 89), 2.3 in college (28) and 9 in high school (65).
-- From 2026 a touchback on that kick comes out to the 20, so it takes ten yards or more off the next drive, not four (real 20.0 on 3 kicks against 30.1; here 20.3 on 22 against 32.1). The staff counts that (`TD_FOUL_KICKOFF_20`), so a few more NFL coaches take the kickoff than in 2025; real ones haven't yet.
-- High school coaches go for two after 30% of touchdowns, so more of them take the foul on the try.
+| Arm | NFL margin | FBS margin | Starters' power, focus (NFL) |
+|---|---|---|---|
+| mood -0.6 | -0.62 (0.23) | -0.67 (0.22) | -0.67, -0.82 |
+| mood -0.3 | -0.46 (0.24) | -0.17 (0.23) | -0.33, -0.41 |
+| mood -0.15 | -0.20 (0.18) | +0.12 (0.26) | -0.17, -0.21 |
+| mood +0.15 | +0.18 (0.20) | +0.15 (0.22) | +0.06, 0 |
+| mood +0.3 | +0.02 (0.18) | -0.06 (0.21) | +0.12, 0 |
+| mood +0.6 | +0.33 (0.20) | +0.25 (0.23) | +0.24, 0 |
+| belief 0.2 | -0.49 (0.21) | -0.22 (0.23) | -0.33, 0 |
+| belief 0.8 | +0.03 (0.21) | +0.21 (0.24) | +0.09, 0 |
+| lost the room (mood -0.6, belief 0.2) | -0.90 (0.21) | -1.37 (0.21) | -1.03, -0.82 |
 
-**What is left.** The scored-on team fouls on a touchdown less than half as often as real. One real foul in six is the beaten side's unsportsmanlike conduct or taunting (14 of 83), which the engine never draws on a score; roughing the passer (30) and late hits (22) on a touchdown are rarer here too.
+Power in rating points of Strength, Lower Body and Pursuit (Motor and the first step with them), focus in trait points of Discipline and Concentration; composure moves 0.29 trait points at ±0.6 either way. By pride, a quit room costs its loosest starters (pride under 0.4) 1.34 power points and its proudest (over 0.6) 0.74 at the NFL; 1.19 and 0.37 in the FBS.
 
-Sizes proposed, not confirmed.
+Why this size: a room that has quit on its coach is rare and real football doesn't price it apart from talent; the effect is meant to be noteworthy and never to beat talent (a point a game is about 3% of a win). Every size proposed, not confirmed.
+
+**No spiral** (`mood_check run`, the seed 733 world at scale 0.03 with one past year, built once and played from 1 July on the engine twice, on main 034c040 and with this change; 3 December):
+
+| | Before | After |
+|---|---|---|
+| FBS teams winning a quarter or less / three quarters or more | 28 / 38 | 25 / 32 |
+| Other colleges, the same | 58 / 51 | 46 / 39 |
+| NFL, the same | 6 / 3 | 8 / 4 |
+| FBS mood since August, the losers / the winners | -0.120 / +0.068 | -0.135 / +0.073 |
+| FBS men unhappy, the losers / the winners | 36.6% / 4.9% | 38.5% / 5.1% |
+| "Lost the locker room" stories by 1 March | 5 | 11 |
+| Portal entries; head coaches changed (college, NFL) | 5,592; 191, 8 | 5,379; 152, 4 |
+
+Records grow no more lopsided: a losing team's room averages about -0.13, worth about 0.15 points a game, under a twentieth of a win over a season. One world and one season, so the stories, the portal and the coaching changes are within what another draw of results moves; the losing rooms run a little lower, which may be why more stories opened.
