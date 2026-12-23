@@ -1,7 +1,8 @@
 name: High school names measure
 # Scratch for long-run world gap 5 (removed before the PR merges): two
-# full-size stand-in worlds of one seed, names held (AFM_HS_NAMES=off) and
-# names drifting, each read by chain_check; the reads go to this branch.
+# stand-in worlds of one seed, names held (AFM_HS_NAMES=off) and names
+# drifting, each read by chain_check; a world pauses after 300 minutes and
+# the next segment carries it on; the reads go to this branch.
 on:
   push:
     branches: [claude/project-thread-xwu8th]
@@ -9,7 +10,24 @@ on:
 permissions:
   contents: write
 jobs:
-  arm:
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - run: CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release -p afm-tools --bin chain_check
+      - run: mkdir -p tools && cp target/release/chain_check tools/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chain-tool
+          path: tools/
+          retention-days: 3
+  seg1:
+    needs: [tools]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
@@ -20,18 +38,239 @@ jobs:
       - uses: actions/checkout@v4
       - name: Make room
         run: .github/scripts/make-room.sh
-      - uses: dtolnay/rust-toolchain@stable
-      - run: CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release -p afm-tools --bin chain_check
-      - name: Build and read the world
+      - uses: actions/download-artifact@v4
+        with:
+          name: chain-tool
+          path: tools
+      - uses: actions/download-artifact@v4
+        if: 1 > 1
+        continue-on-error: true
+        with:
+          name: half-${{ matrix.names }}-0
+          path: out
+      - name: Build or carry on, then read
+        id: build
         env:
           AFM_HS_NAMES: ${{ matrix.names }}
+          AFM_PAUSE_AFTER: "300"
         run: |
+          chmod +x tools/*
           f=.github/hs-names/run.txt
           get() { v=$(sed -n "s/^$1=//p" "$f" | head -1); echo "${v:-$2}"; }
-          target/release/chain_check new "$(get scale 1.0)" "$(get years 30)" "$(get seed 421)" out/w.afmworld > read.txt 2> build.txt || true
-          for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> read.txt; AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 target/release/chain_check out/w.afmworld >> read.txt 2>&1 || true; done
+          set +e
+          if [ -f out/w.afmworld.half ]; then
+            tools/chain_check resume out/w.afmworld.half out/w.afmworld > read.txt 2> build.txt
+          elif [ 1 = 1 ]; then
+            tools/chain_check new "$(get scale 0.5)" "$(get years 30)" "$(get seed 421)" out/w.afmworld > read.txt 2> build.txt
+          else
+            echo "done=yes" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          code=$?
+          set -e
+          tail -n 3 build.txt
+          if [ "$code" = 3 ]; then rm -f out/w.afmworld.half.part; echo "half=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> read.txt; AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 tools/chain_check out/w.afmworld >> read.txt 2>&1 || true; done
+      - name: Keep the half-built world
+        if: steps.build.outputs.half == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: half-${{ matrix.names }}-1
+          path: |
+            out/w.afmworld.half
+            out/w.afmdata.part/
+          retention-days: 2
+          compression-level: 0
       - name: Reads to the branch
-        if: always()
+        if: always() && steps.build.outputs.half != 'yes' && steps.build.outputs.done != 'yes'
+        run: |
+          d="hs-names-out/${GITHUB_RUN_ID}-${{ matrix.names }}"
+          mkdir -p "$d"; cp read.txt build.txt "$d/" || true
+          git config user.name hs-names; git config user.email hs-names@users.noreply.github.com
+          git add hs-names-out; git commit -q -m "High school names measure: run ${GITHUB_RUN_ID}, names ${{ matrix.names }}"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 7; done
+  seg2:
+    needs: [tools, seg1]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        names: [off, on]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: chain-tool
+          path: tools
+      - uses: actions/download-artifact@v4
+        if: 2 > 1
+        continue-on-error: true
+        with:
+          name: half-${{ matrix.names }}-1
+          path: out
+      - name: Build or carry on, then read
+        id: build
+        env:
+          AFM_HS_NAMES: ${{ matrix.names }}
+          AFM_PAUSE_AFTER: "300"
+        run: |
+          chmod +x tools/*
+          f=.github/hs-names/run.txt
+          get() { v=$(sed -n "s/^$1=//p" "$f" | head -1); echo "${v:-$2}"; }
+          set +e
+          if [ -f out/w.afmworld.half ]; then
+            tools/chain_check resume out/w.afmworld.half out/w.afmworld > read.txt 2> build.txt
+          elif [ 2 = 1 ]; then
+            tools/chain_check new "$(get scale 0.5)" "$(get years 30)" "$(get seed 421)" out/w.afmworld > read.txt 2> build.txt
+          else
+            echo "done=yes" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          code=$?
+          set -e
+          tail -n 3 build.txt
+          if [ "$code" = 3 ]; then rm -f out/w.afmworld.half.part; echo "half=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> read.txt; AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 tools/chain_check out/w.afmworld >> read.txt 2>&1 || true; done
+      - name: Keep the half-built world
+        if: steps.build.outputs.half == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: half-${{ matrix.names }}-2
+          path: |
+            out/w.afmworld.half
+            out/w.afmdata.part/
+          retention-days: 2
+          compression-level: 0
+      - name: Reads to the branch
+        if: always() && steps.build.outputs.half != 'yes' && steps.build.outputs.done != 'yes'
+        run: |
+          d="hs-names-out/${GITHUB_RUN_ID}-${{ matrix.names }}"
+          mkdir -p "$d"; cp read.txt build.txt "$d/" || true
+          git config user.name hs-names; git config user.email hs-names@users.noreply.github.com
+          git add hs-names-out; git commit -q -m "High school names measure: run ${GITHUB_RUN_ID}, names ${{ matrix.names }}"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 7; done
+  seg3:
+    needs: [tools, seg2]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        names: [off, on]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: chain-tool
+          path: tools
+      - uses: actions/download-artifact@v4
+        if: 3 > 1
+        continue-on-error: true
+        with:
+          name: half-${{ matrix.names }}-2
+          path: out
+      - name: Build or carry on, then read
+        id: build
+        env:
+          AFM_HS_NAMES: ${{ matrix.names }}
+          AFM_PAUSE_AFTER: "300"
+        run: |
+          chmod +x tools/*
+          f=.github/hs-names/run.txt
+          get() { v=$(sed -n "s/^$1=//p" "$f" | head -1); echo "${v:-$2}"; }
+          set +e
+          if [ -f out/w.afmworld.half ]; then
+            tools/chain_check resume out/w.afmworld.half out/w.afmworld > read.txt 2> build.txt
+          elif [ 3 = 1 ]; then
+            tools/chain_check new "$(get scale 0.5)" "$(get years 30)" "$(get seed 421)" out/w.afmworld > read.txt 2> build.txt
+          else
+            echo "done=yes" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          code=$?
+          set -e
+          tail -n 3 build.txt
+          if [ "$code" = 3 ]; then rm -f out/w.afmworld.half.part; echo "half=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> read.txt; AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 tools/chain_check out/w.afmworld >> read.txt 2>&1 || true; done
+      - name: Keep the half-built world
+        if: steps.build.outputs.half == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: half-${{ matrix.names }}-3
+          path: |
+            out/w.afmworld.half
+            out/w.afmdata.part/
+          retention-days: 2
+          compression-level: 0
+      - name: Reads to the branch
+        if: always() && steps.build.outputs.half != 'yes' && steps.build.outputs.done != 'yes'
+        run: |
+          d="hs-names-out/${GITHUB_RUN_ID}-${{ matrix.names }}"
+          mkdir -p "$d"; cp read.txt build.txt "$d/" || true
+          git config user.name hs-names; git config user.email hs-names@users.noreply.github.com
+          git add hs-names-out; git commit -q -m "High school names measure: run ${GITHUB_RUN_ID}, names ${{ matrix.names }}"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 7; done
+  seg4:
+    needs: [tools, seg3]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        names: [off, on]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: chain-tool
+          path: tools
+      - uses: actions/download-artifact@v4
+        if: 4 > 1
+        continue-on-error: true
+        with:
+          name: half-${{ matrix.names }}-3
+          path: out
+      - name: Build or carry on, then read
+        id: build
+        env:
+          AFM_HS_NAMES: ${{ matrix.names }}
+          AFM_PAUSE_AFTER: "300"
+        run: |
+          chmod +x tools/*
+          f=.github/hs-names/run.txt
+          get() { v=$(sed -n "s/^$1=//p" "$f" | head -1); echo "${v:-$2}"; }
+          set +e
+          if [ -f out/w.afmworld.half ]; then
+            tools/chain_check resume out/w.afmworld.half out/w.afmworld > read.txt 2> build.txt
+          elif [ 4 = 1 ]; then
+            tools/chain_check new "$(get scale 0.5)" "$(get years 30)" "$(get seed 421)" out/w.afmworld > read.txt 2> build.txt
+          else
+            echo "done=yes" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          code=$?
+          set -e
+          tail -n 3 build.txt
+          if [ "$code" = 3 ]; then rm -f out/w.afmworld.half.part; echo "half=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> read.txt; AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 tools/chain_check out/w.afmworld >> read.txt 2>&1 || true; done
+      - name: Keep the half-built world
+        if: steps.build.outputs.half == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: half-${{ matrix.names }}-4
+          path: |
+            out/w.afmworld.half
+            out/w.afmdata.part/
+          retention-days: 2
+          compression-level: 0
+      - name: Reads to the branch
+        if: always() && steps.build.outputs.half != 'yes' && steps.build.outputs.done != 'yes'
         run: |
           d="hs-names-out/${GITHUB_RUN_ID}-${{ matrix.names }}"
           mkdir -p "$d"; cp read.txt build.txt "$d/" || true

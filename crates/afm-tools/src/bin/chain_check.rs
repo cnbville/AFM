@@ -22,6 +22,8 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let w = if a.first().map(String::as_str) == Some("new") {
         build(&a[1..])
+    } else if a.first().map(String::as_str) == Some("resume") {
+        build(&a)
     } else {
         let path = a.first().expect("a world file");
         afm_engine::save::read_world(Path::new(path)).expect("read the world")
@@ -240,7 +242,17 @@ fn state_table(w: &World, code: &str) {
 
 /// A world on the stand-in, kept at the out file (default in the temp
 /// folder): `[scale] [history years] [seed] [out]`, defaults 1.0, 30, 743.
+/// With `AFM_PAUSE_AFTER=<minutes>` it stops at the first season's end past
+/// that, writes `out.half` (its tallies so far beside it) and leaves with
+/// code 3; `chain_check resume <out.half> <out>` carries it on the same way.
 fn build(a: &[String]) -> World {
+    if a.first().map(String::as_str) == Some("resume") {
+        let half = std::path::PathBuf::from(a.get(1).expect("a half-built world"));
+        let out = std::path::PathBuf::from(a.get(2).expect("the out file"));
+        let mut w = afm_engine::save::read_world(&half).expect("read the half-built world");
+        w.attach_tallies(&tallies(&out)).expect("the tallies so far");
+        return finish(w, &out);
+    }
     let scale: f64 = a.first().and_then(|s| s.parse().ok()).unwrap_or(1.0);
     let years: u32 = a.get(1).and_then(|s| s.parse().ok()).unwrap_or(30);
     let seed: u32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(743);
@@ -257,10 +269,29 @@ fn build(a: &[String]) -> World {
         keep_game_log: false,
         ..Default::default()
     };
+    let w = World::begin_recorded(opts, None, Some(&tallies(&out)));
+    finish(w, &out)
+}
+
+fn tallies(out: &Path) -> std::path::PathBuf {
+    out.with_extension("afmdata.part")
+}
+
+fn finish(mut w: World, out: &Path) -> World {
     let t = std::time::Instant::now();
-    let w =
-        World::new_watched(opts, |w, _| eprintln!("season {} done, {:.0} s", w.year - 1, t.elapsed().as_secs_f64()));
-    match afm_engine::save::write_world(&w, &out, "chain_check", "", None) {
+    let pause: Option<f64> = std::env::var("AFM_PAUSE_AFTER").ok().and_then(|v| v.parse().ok()).filter(|&m| m > 0.0);
+    let done = w.play_history(|w, _| {
+        eprintln!("season {} done, {:.0} s", w.year - 1, t.elapsed().as_secs_f64());
+        !(pause.is_some_and(|m| t.elapsed().as_secs_f64() > m * 60.0) && w.history_left() > 0)
+    });
+    if !done {
+        let half = out.with_extension("afmworld.half");
+        afm_engine::save::write_world(&w, &half, "chain_check", "", None).expect("write the half-built world");
+        eprintln!("paused: {}", half.display());
+        std::process::exit(3);
+    }
+    w.detach_tallies();
+    match afm_engine::save::write_world(&w, out, "chain_check", "", None) {
         Ok(()) => eprintln!("kept at {}", out.display()),
         Err(e) => eprintln!("not kept: {e}"),
     }
