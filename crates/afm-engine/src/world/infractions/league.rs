@@ -485,8 +485,12 @@ fn club(w: &mut World, c: u32, t: usize, acts: &[u32], rule: R, bad: f64, v: &mu
     let fine = dollars(w, club);
     v.push(Penalty::Fine { dollars: fine, who: None });
     pay(w, t, fine);
-    // The head coach, for what he did or knew.
-    let knew = acts.iter().any(|&k| case::head_part(w, &w.infractions.acts[k as usize]));
+    // The head coach, for what he did or knew. The books are the front
+    // office's: no coach has answered for a cap case he only heard of.
+    let knew = acts.iter().any(|&k| {
+        let a = &w.infractions.acts[k as usize];
+        case::head_part(w, a) && (rule != R::CapAndContracts || coach_of(w, a.by) == a.head)
+    });
     if knew && let Some(co) = acts.iter().find_map(|&k| w.infractions.acts[k as usize].head) {
         let you = crate::world::folk::persona::makeup::your_coach(w) == Some(co);
         let him = if you { Party::You } else { Party::Coach(co) };
