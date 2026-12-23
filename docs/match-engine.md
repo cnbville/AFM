@@ -1394,7 +1394,7 @@ Left open:
 - **Short play-action throws.** 5.7% of play-action throws are behind the line (real 14.8%), and air yards a play-action attempt are 11.8 (real 9.2).
 - **Pressure.** Play action is pressured 0.93 times as often as a straight drop (real 1.19), and its time to throw is 2.82 s (real 3.15).
 - **Straight drops from under center** (minor bug 411, fixed 2026-11-18): the gun draw added the system's gun lean and the caller's tell to a drop, and 21 and 22 personnel went under center whatever the play, 26% of straight drops (real 4%). A straight drop is now under center by a tenth of the system's under-center lean, led by the caller's tell, and a two-back package throws from the gun. NFL test league: straight drops under center 25.8% to 5.9% (a league with more under-center systems than the world's), dropbacks 31.9% to 15.4% (real 14.1%), snaps 44.1% to 33.6% (real 31.9%), runs 61.3% to 60.4% and play action 56.9% to 52.1% (real 58.0% and 58.1%). Screens, called after the look, go from 41.1% to 24.0% (real 18.7%). Straight drops from the gun are quicker and sacked less, which uncovers the pass rush's gap (SF8): sacks 1.64 to 1.43 a team game at the NFL (real 2.41), points 25.5 to 26.1 (test band 20-28), FBS 23.8 to 24.4, high school 18.6 to 18.9.
-- **The two-high floor test** reads 87% two-high under a 0.95 floor (main 91%): the coordinator leans off two-high against an offense that fakes and runs well from run looks.
+- **The two-high floor test** reads 87% two-high under a 0.95 floor (main 91%): the coordinator leans off two-high against an offense that fakes and runs well from run looks. Fixed 2026-12-23 ("Your standing calls on defense").
 - **The scramble drill** (minor bug 409, fixed 2026-11-18): the passer who breaks out of the pocket headed for a spot three yards away, so the spot's distance set his pace (2.2 a yard, 6.7 yd/s) for every passer. He now aims three steps ahead at 0.67 of his top speed, the same 6.7 yd/s for the NFL's typical starter, 6.2 for a 5.2 forty and 7.1 for a 4.5 (`EXTEND_PACE`).
 - **Faked throws count as play action** (minor bug 412, fixed 2026-11-18): `OffCall::family` reads the fake, `Film.faked` keeps how many throws of each concept came off one, and `Film::families` moves them from their concept's family (a faked flood is no longer a flood) to play action, screens excepted; so the film's mix, the ideas that spread from it, a new idea's surprise and how well a man knows his job (busts) see the fake. A new field on the film, empty in older saves.
 
@@ -6525,6 +6525,34 @@ FBS (1,500 games): a game's box 0.074 > 0.141, backs 0.048 > 0.124, shells 0.028
 - An offense's box spreads 0.040 men here, 0.104 in real football. The plan's reads are at real size; the rest of real offenses' spread follows how they line up (under center +0.04 men a spread of its share), and the engine's offenses vary less in their looks.
 - First down heavy boxes on dropbacks moved further over real: three receivers 21.1% > 24.9% (real 16.2%), two receivers 61.5% > 64.9% (50.3%), runs 32.4% > 32.6% (30.5%) and 66.1% > 68.9% (64.1%). A plan with more base personnel stands a linebacker in the box on passes as on runs; it is the queued lane on the nickel back in the box on passes.
 - The two-high share follows the box a little less than real (-0.44, real -0.57).
+
+## Your standing calls on defense (2026-12-23)
+
+**The cause.** A head coach who promised 95% two-high got it on 76% of the pass snaps, with or without the box plan. Two faults, both older than the run lanes of 22 December (it read 81% before them and 87% in November):
+- The promise closed 0.7 of the gap to it on each snap, before the last leans. So every lean off two-high (the look, today's runs, the box plan) came through at a third of its size, and each lane that added one took the promise down a little more. Closing the gap in full gave 87%.
+- The call sheet was drafted without the promise and then put its own coverage in the call's place. Without a sheet the same promise gave 84%. In rain, snow or wind the wet sheet turns every two-high call to Cover 3, so the promise was played on 31%.
+
+The same two faults held every other standing call on defense: single-high, robber and man promises, and the week's man share against a group. The week's five-man rush had two more of its own: it was a push on his habit, not a share, and a fifth of it went to simulated pressures, which send four. On offense the sheet was drafted without your promised leans, and a promise of no designed quarterback runs still ran 0.5%.
+
+**The fix** (`game/standing.rs`; how it works in `docs/reference/how-it-works/play-calling.md`). Standing calls are steered to last and in full, the sheet is drafted to them, and no sheet call that breaks one takes the place of one that keeps it. Snaps that need another call are named on the play log and stay his: the goal line, short yardage and, for all but two-high, protecting a lead. Sizes proposed, not confirmed: 5 points past a promise, at most 99%, and a game decided at `def_ease` 0.5.
+
+**Measured** (NFL test league, ten leagues of 24 games a row, seeds 80 to 89, before the merge with main f08fccb; your defense's pass snaps; the last column leaves out the snaps that stay his):
+
+| You ask for | Before | After | After, his snaps out | Points allowed, before and after | Yards allowed, before and after |
+|---|---|---|---|---|---|
+| nothing | 46.4% two-high | 46.4% | 47.6% | 20.75, 20.75 | 303.0, 303.0 |
+| 95% two-high | 75.7% | 95.4% | 98.5% | 22.40, 22.05 | 314.9, 314.7 |
+| 60% two-high | 58.5% | 65.6% | 67.6% | 22.50, 21.84 | 310.6, 311.8 |
+| 95% two-high in rain | 31.4% | 94.7% | 98% | 20.39 after | 297.1 after |
+| 80% single-high | 69.3% | 74.7% | 85% | 19.45, 21.70 | 291.4, 303.2 |
+| 30% robber | 18.2% | 26.6% | 35% | 21.91, 20.61 | 312.0, 297.1 |
+| 80% man (a promise) | 60.0% | 69.2% | 85% | 20.08, 20.53 | 282.0, 284.2 |
+| 80% man (the week's answer) | 56.1% | 64.2% | 79% | 20.48, 20.46 | 285.0, 279.5 |
+| 10% man | 18.6% | 14.4% | 10% | 22.73, 22.43 | 312.7, 324.2 |
+| five or more on 60% | 37.1% | 46.6% | 59% | 21.78, 20.77 | 303.5, 299.7 |
+| five or more on 5% | 14.4% | 7.4% | 6% | 21.11, 20.70 | 306.0, 301.1 |
+
+A row's points carry a standard error of about 0.7, so a before-and-after change carries about 0.9. The one change past two of them is 80% single-high (+2.3 points allowed, 11.8 yards): about one row in ten does that by luck, and more single-high than before may also cost a little. The defense still pays for what you ask of it: more two-high gives up more yards, more man fewer. Of the pass snaps, 1.7% are at the goal line, 3% short yardage and 17% to 22% protecting a lead (one of the two teams is often far ahead in the test league, and trailing teams throw). A game with no standing call is the same to the snap at the NFL, FBS and high school, dry and in rain, so AI teams' results stand.
 
 ## Screens and deep shots at every level (2026-12-22)
 
