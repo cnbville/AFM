@@ -1342,13 +1342,11 @@ pub(crate) fn pro_mood(w: &mut World) {
             let role = club_role(w, t, i);
             roles.insert(i, role);
             let (apy, worth) = pay_and_worth(w, i).unwrap_or((0.0, 0.0));
-            // The worse of his own deal against his market and a teammate's
-            // beside it: one complaint about money, never two.
+            // His own deal against his market, and what a teammate makes on
+            // top of it: a man underpaid anywhere minds it more beside one
+            // who just got his.
             let own = if worth <= 0.0 { 0.0 } else { clamp(apy / worth - 1.0, -1.0, 0.5) };
-            let money = match super::folk::mate_pay::part(pay.get(&i)) {
-                mate if mate < 0.0 => own.min(mate),
-                _ => own,
-            };
+            let money = clamp(own + super::folk::mate_pay::part(pay.get(&i)), -1.0, 0.5);
             // A rookie taken after round 2, or undrafted, knows he is
             // earning his place, as a college freshman under four stars
             // does; and a role at least as big as he thinks he deserves is

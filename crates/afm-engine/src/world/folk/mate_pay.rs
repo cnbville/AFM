@@ -15,20 +15,22 @@
 //!   in college anyone who plays less than he does ("Scout team players were
 //!   getting more than me", a BYU starter, February 2025). He takes it that
 //!   the quarterback who starts makes more. A pro also looks at whoever the
-//!   club paid this year (Trey Hendrickson the summer Cincinnati paid Ja'Marr
-//!   Chase and Tee Higgins, 2025).
+//!   club paid this year or last (Trey Hendrickson the summer Cincinnati
+//!   paid Ja'Marr Chase and Tee Higgins, 2025).
 //! - **What he can live with.** A better man earns more. It starts to bother
 //!   him at twice what the difference between them is worth as he sees
-//!   himself (`people::self_view`).
+//!   himself (`people::self_view`), a pro, who can look it up, at half as
+//!   much again.
 //! - **How he takes it.** Greed and ego sharpen it, loyalty and leadership
 //!   take it away, and a man who doesn't play feels less is owed him. Most
 //!   men shrug: in the survey 8% had seen NIL become a locker room problem.
 //!
 //! It is read from the deals and the roles of the day, so nothing is stored:
 //! a raise, a deal for next year or the other man leaving ends it. Camp's
-//! mood read takes it as his money part (`people::college_camp_mood`,
-//! `pro_mood`), and on your team his fact sheet names the man
-//! (`claims::player`, `pay`). All sizes proposed, not confirmed.
+//! mood read takes it as his money part, a pro's on top of his own deal
+//! against the market (`people::college_camp_mood`, `pro_mood`), and on your
+//! team his fact sheet names the man (`claims::player`, `pay`). All sizes
+//! proposed, not confirmed.
 
 use std::collections::HashMap;
 
@@ -44,9 +46,10 @@ const FLOOR: f64 = super::claims::player::NIL_FLOOR;
 /// What he counts himself as making at least: pocket money is no pay to
 /// multiply.
 const POCKET: f64 = 10_000.0;
-/// It starts at this many times what the difference between them is worth,
-/// and is as bad as it gets at this many.
-const STARTS: f64 = 2.0;
+/// It starts at this many times what the difference between them is worth
+/// (in college, where he has only heard it; in the NFL, where it is there to
+/// read), and is as bad as it gets at `WORST`.
+const STARTS: (f64, f64) = (2.0, 1.5);
 const WORST: f64 = 8.0;
 /// Less than this, weighed by his makeup, and he shrugs it off.
 const SHRUG: f64 = 0.25;
@@ -100,9 +103,9 @@ fn care(p: &Person) -> f64 {
         .clamp(0.0, 1.0)
 }
 
-/// How far a number is out of line: 0 under `STARTS`, 1 from `WORST`.
-fn out_of_line(times: f64) -> f64 {
-    if times < STARTS { 0.0 } else { (times.log2() / WORST.log2()).min(1.0) }
+/// How far a number is out of line: 0 under where it `starts`, 1 from `WORST`.
+fn out_of_line(times: f64, starts: f64) -> f64 {
+    if times < starts { 0.0 } else { (times.log2() / WORST.log2()).min(1.0) }
 }
 
 fn plays(role: PlayingTime) -> f64 {
@@ -192,11 +195,11 @@ pub(crate) fn college(
                     / recruiting::share_at(p.player.position);
             let times = |pay: f64| pay / (mine * worth.max(1.0));
             // Not even a wild rumor would do it.
-            if times(pay * (1.0 + ROUGH)) < STARTS {
+            if times(pay * (1.0 + ROUGH)) < STARTS.0 {
                 continue;
             }
             let Some(makes) = hears(w, i, j, pay) else { continue };
-            worse(&mut best, Heard { mate: j, makes, bothers: feels * out_of_line(times(makes)) });
+            worse(&mut best, Heard { mate: j, makes, bothers: feels * out_of_line(times(makes), STARTS.0) });
         }
         if let Some(h) = best {
             out.insert(i, h);
@@ -215,7 +218,8 @@ pub(crate) fn club(w: &World, roster: &[usize], role: impl Fn(usize) -> Option<P
         worth: f64,
         /// The scale priced it: he has no say in it yet.
         scale: bool,
-        /// The club paid him this league year.
+        /// The club paid him this league year or last: an August deal
+        /// comes after camp's read, so the next camp still feels it.
         new: bool,
     }
     let year = w.year;
@@ -231,7 +235,7 @@ pub(crate) fn club(w: &World, roster: &[usize], role: impl Fn(usize) -> Option<P
                 apy: k.apy(),
                 worth: market::market_price(w, p.player.position, view, c.credited, p.player.age),
                 scale: crate::world::people::rule_priced(c),
-                new: k.signed == year && k.kind != money::Kind::Rookie,
+                new: k.signed + 1 >= year && k.kind != money::Kind::Rookie,
             })
         })
         .collect();
@@ -255,7 +259,7 @@ pub(crate) fn club(w: &World, roster: &[usize], role: impl Fn(usize) -> Option<P
                 continue;
             }
             let times = m.apy / (d.apy * (m.worth / worth).max(1.0));
-            worse(&mut best, Heard { mate: m.i, makes: m.apy, bothers: feels * out_of_line(times) });
+            worse(&mut best, Heard { mate: m.i, makes: m.apy, bothers: feels * out_of_line(times, STARTS.1) });
         }
         if let Some(h) = best {
             out.insert(d.i, h);

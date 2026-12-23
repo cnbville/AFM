@@ -204,3 +204,37 @@ fn a_pro_reads_the_contracts() {
     w.people[i].pro.as_mut().unwrap().accrued = 1;
     assert!(!mate_pay::room(&w, Team::Nfl(t)).contains_key(&i));
 }
+
+#[test]
+fn a_teammates_new_deal_weighs_on_a_pros_camp() {
+    // The same club twice, but for whose fault the other man's money is: the
+    // rookie scale's, or the club's.
+    let camp = |kind: money::Kind| {
+        let (mut w, t) = nfl_world();
+        let year = w.year;
+        let men: Vec<usize> = w.clubs[t]
+            .roster
+            .iter()
+            .copied()
+            .filter(|&i| w.people[i].pro.as_ref().unwrap().status == Status::Roster)
+            .collect();
+        let i = men.iter().copied().find(|&a| people::club_role(&w, t, a) == PlayingTime::Starter).unwrap();
+        let j = men.iter().copied().find(|&a| a != i).unwrap();
+        // He is paid what the market says he's worth.
+        let c = w.people[i].pro.as_mut().unwrap();
+        c.accrued = 6;
+        c.contract = Some(money::build(t, money::Kind::Veteran, year, &money::Terms::flat(4, 3.0e6)));
+        let worth = people::pay_and_worth(&w, i).unwrap().1;
+        for (m, k, apy) in [(i, money::Kind::Veteran, worth), (j, kind, 8.0 * worth)] {
+            let c = w.people[m].pro.as_mut().unwrap();
+            c.accrued = 6;
+            c.contract = Some(money::build(t, k, year, &money::Terms::flat(4, apy)));
+        }
+        makeup(&mut w, i, true);
+        people::pro_mood(&mut w);
+        w.people[i].mood
+    };
+    let (with, without) = (camp(money::Kind::Veteran), camp(money::Kind::Rookie));
+    assert!(with < without, "{with} {without}");
+    assert!(without - with < 0.4, "one part of his mood: {with} {without}");
+}

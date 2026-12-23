@@ -173,7 +173,7 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
   - He expects to start if his self-view ≥ the team's last starter at his spot, to rotate if within 4, else 0.25. Self-view = overall + 4 x ego z (if positive) + 1.5 x ambition z (`self_view`).
   - College men in their first year in school under 4 stars expect 0.3 less, as do NFL rookies from round 3 on or undrafted. The year is his year in school (`eligibility::school_year` at the season in play), not his seasons played: before 2026-12-21 a redshirt or a man who sat a transfer's year kept a freshman's low bar, so a role that would have stung him read as more than he expected and kept him from the portal.
   - NFL players whose role meets what they expect get +0.2. High schoolers get +0.2 flat, with no ambition factor.
-- **Money part**: in the NFL, the worse of his own deal and a teammate's ("A teammate's pay", below); in college, a teammate's pay alone, 0 when nothing bothers him; high school 0. His own deal: pay / worth - 1, clamped -1 to 0.5. Worth is the market price for his ladder rank. Rookie-scale, undrafted, future and squad deals count as fair until 3 accrued seasons. Tenders always count as fair (`world/people.rs`, `pay_and_worth`).
+- **Money part**: in the NFL, his own deal less how much a teammate's pay bothers him ("A teammate's pay", below), -1 to 0.5; in college, a teammate's pay alone, 0 when nothing bothers him; high school 0. His own deal: pay / worth - 1, clamped -1 to 0.5. Worth is the market price for his ladder rank. Rookie-scale, undrafted, future and squad deals count as fair until 3 accrued seasons. Tenders always count as fair (`world/people.rs`, `pay_and_worth`).
 - **Winning part**: last season's 2 x win% - 1 (college and NFL; 0 in high school). **Life part**: 0.5 x (stability - 10)/10.
 - **The main reason** (`Person::mood_why`): the part pulling hardest. Below -0.15: the worst part. Above 0.15: the best of role or winning only (`world/people.rs`, `Why`, `read`).
 - **Dated reasons** (`world/folk/talks.rs`, `Reason`, `mood_event`, `residual`): talk, promise kept or broken, friend left, friends here, noise (media), discipline, life event, praise, benched, team talk, room, practice, a seat at the table for Thanksgiving, your first team meeting, your meeting with his position group, your meeting with the team's leaders and a coach you let go, a bigger role, a long injury and a season ended by one; and three for live talks with codes 40-42, a lie found out and a recruit's lie (`claims::truth`, `parts::judge`) and what his agent heard you say in his contract talks, which no code writes yet (live talks lane 3). `Reason::ALL` lists them all; a code `from_u8` doesn't know reads as a talk with you.
@@ -190,12 +190,22 @@ Until this lane nothing compared a player with a teammate: college camp read his
 
 - **What a college player knows** (`hears`): never the books. 76% of men tell teammates what they make (`TELLS`; a January 2023 survey of over 1,000 athletes, 415 of them Division I football players). A close friend hears it 95% of the time, a man at his position 70%, anyone else 30% (`TOLD`). A deal from $500,000 also gets around without him, to half the team (`NEWS`, `NEWS_HEARD`). The number he hears is off by up to 25% either way (`ROUGH`). What he heard holds until the next July 1.
 - **What counts**: the school's share and the collective's money (`Person::nil_paid`) from $25,000 a year, not a man's own brand deals. A man who came in the winter or spring counts from July 1, his first payday here (`paid_here`).
-- **Whom he looks at**: in college, his own position and any man who plays less than he does. In the NFL, where contracts are public, his own position and anyone the club signed this league year. A pro whose own price the rules set (`people::rule_priced`) waits his turn, and nobody holds a rookie scale deal (2011 on) against a teammate.
-- **When it bothers him**: from twice what the difference between them is worth as he sees himself (`STARTS`; his role, 3% a rating point, and in college what his position is paid), as bad as it gets at 8 times (`WORST`). A starting quarterback's price bothers nobody by itself.
+- **Whom he looks at**: in college, his own position and any man who plays less than he does. In the NFL, where contracts are public, his own position and anyone the club signed this league year or last (an August deal comes after camp's read, so the next camp feels it). A pro whose own price the rules set (`people::rule_priced`) waits his turn, and nobody holds a rookie scale deal (2011 on) against a teammate.
+- **When it bothers him**: from twice what the difference between them is worth as he sees himself, 1.5 times for a pro, who can look it up (`STARTS`; his role, 3% a rating point, and in college what his position is paid), as bad as it gets at 8 times (`WORST`). A starting quarterback's price bothers nobody by itself.
 - **His makeup** (`care`): 0.2 + 0.6 x greed + 0.5 x ego - 0.4 x loyalty - 0.3 x leadership (z-scores), 0 to 1, times 0.7 for a man who rotates and 0.35 for one who sits. Under 0.25 (`SHRUG`) he shrugs it off.
-- **What it does**: it is his mood's money part at camp, weighted like a pro's (0.1 + 0.15 x greed), and through mood it reaches his portal lean, holdouts, growth and trade requests like any other part. Nothing pushes him straight to the portal.
+- **What it does**: it is his mood's money part at camp (a pro's comes on top of his own deal's), weighted 0.1 + 0.15 x greed, and through mood it reaches his portal lean, holdouts, growth and trade requests like any other part. Nothing pushes him straight to the portal.
 - **What the coach sees** (your team): his mood's reason reads money, his sheet's pay point names the man (`claims/player.rs`, `pay`, `mate`), your staff says "he's bothered by what (name) makes", and a talk opens on it. On his own card he has the number as it reached him, and that he only heard it (`persona/talk/standing.rs`, `mate_pay`); your coach's words never carry an amount. A raise from your NIL desk or an extension is the real fix.
-- **Measured** (`mood_check`, seed 827; `AFM_MATE_PAY=off` is the world before): MEASURED_HERE
+- **Measured** (`mood_check`, seed 827, a small world with every FBS team and NFL club, one season played three times each way; `AFM_MATE_PAY=off` is the world before):
+
+| | before | after |
+|---|---|---|
+| FBS men it bothers at camp | (not read) | 7.3% (16% of starters), other college 2% |
+| their mood at camp | 0.053 | 0.015 (the rest 0.049 both ways) |
+| of the college men it bothers, entered the portal | 26.2% | 27.8% |
+| portal entries a season | 5,612 | 5,814 (one season to the next moves it by about 200) |
+| NFL men it bothers in late August | (not read) | 22 of 2,971; their mood -0.054 before, -0.060 after |
+
+  In the NFL few men mind it: clubs pay near the market, most men wait on a deal the rules priced, and the read comes at the start of camp, before a star who falls off there is worth less than he makes. That man is minded at the next camp, if he is still there.
 
 ## The season (mood from game to game)
 
