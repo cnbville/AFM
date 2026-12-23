@@ -10,7 +10,8 @@
 //! a bad veteran teaches bad habits the same way. Family: brothers in the
 //! world, and coaches' sons on rosters.
 //!
-//! What ties do: friends on the roster lift a mood and losing one dips it;
+//! What ties do, on every roster they are drawn on (`week`): friends on the
+//! roster lift a mood and losing one dips it;
 //! a friend leaving through the portal pushes the lean; in free agency a
 //! friend on a team pulls (`people::ties_q`). Sizes are Claude's picks
 //! (proposed, not confirmed): up to 6 close friends, formed each fall camp.
@@ -33,7 +34,7 @@ pub enum Kind {
 }
 
 /// One close tie: two player ids, its kind, strength (0-100) and the year it
-/// began. Twelve bytes.
+/// began.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Tie {
     pub a: u32,
@@ -43,6 +44,30 @@ pub struct Tie {
     pub since: i16,
     /// Both on the same roster at the last look.
     pub together: bool,
+    /// The roster that was (`spot`; `NOWHERE` until the next look): who
+    /// stayed on it and who left.
+    #[serde(default = "nowhere", skip_serializing_if = "is_nowhere")]
+    pub at: u16,
+}
+
+/// A roster in two bytes: a college, an NFL club or your high school.
+fn spot(t: Team) -> u16 {
+    match t {
+        Team::College(k) => k as u16,
+        Team::Nfl(k) => 0x4000 | k as u16,
+        Team::High(k) => 0x8000 | k as u16,
+        Team::Other(_) => NOWHERE,
+    }
+}
+
+const NOWHERE: u16 = u16::MAX;
+
+fn nowhere() -> u16 {
+    NOWHERE
+}
+
+fn is_nowhere(x: &u16) -> bool {
+    *x == NOWHERE
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -51,10 +76,12 @@ pub struct Ties {
     pub list: Vec<Tie>,
     /// The year the last fall's ties were drawn.
     pub drawn: i32,
-    /// Your players' close friends who left your roster lately: (who stayed,
-    /// who left, the tie's strength, the day), kept four weeks (a talk's
-    /// friend subject, `talks::friend_gone`).
+    /// Close friends who left a roster lately: (who stayed, who left, the
+    /// tie's strength, the day), kept four weeks (a talk's friend subject,
+    /// `talks::friend_gone`), in order of who stayed.
     pub gone: Vec<(u32, u32, u8, Date)>,
+    /// The last Monday every roster was looked at (`week`).
+    pub looked: Option<Date>,
     /// (player id, tie) sorted, built on first use after a change (never
     /// saved): free agency asks about friends for every offer.
     #[serde(skip)]
@@ -75,6 +102,12 @@ impl Ties {
         });
         let lo = ix.partition_point(|x| x.0 < id);
         ix[lo..].iter().take_while(move |x| x.0 == id).map(move |x| &self.list[x.1 as usize])
+    }
+
+    /// The friends he lost lately (`gone`).
+    pub fn lost(&self, id: u32) -> &[(u32, u32, u8, Date)] {
+        let lo = self.gone.partition_point(|g| g.0 < id);
+        &self.gone[lo..lo + self.gone[lo..].partition_point(|g| g.0 == id)]
     }
 
     fn changed(&mut self) {
@@ -105,7 +138,7 @@ pub(crate) fn bond(w: &mut World, a: u32, b: u32, by: u8) {
         t.strength = t.strength.saturating_add(by).min(100);
         t.together = true;
     } else {
-        ties.list.push(Tie { a, b, kind: Kind::Friend, strength: 25 + by, since: year, together: true });
+        ties.list.push(Tie { a, b, kind: Kind::Friend, strength: 25 + by, since: year, together: true, at: NOWHERE });
         ties.changed();
     }
 }
@@ -117,7 +150,15 @@ pub(crate) fn mentor(w: &mut World, a: u32, b: u32, strength: u8) {
     let year = w.year as i16;
     let ties = &mut w.folk.ties;
     ties.list.retain(|t| !(t.kind == Kind::Mentor && t.b == b));
-    ties.list.push(Tie { a, b, kind: Kind::Mentor, strength: strength.min(100), since: year, together: true });
+    ties.list.push(Tie {
+        a,
+        b,
+        kind: Kind::Mentor,
+        strength: strength.min(100),
+        since: year,
+        together: true,
+        at: NOWHERE,
+    });
     ties.changed();
 }
 
@@ -180,11 +221,12 @@ pub fn mentor_of(w: &World, id: u32) -> Option<u32> {
 
 /// The rosters ties are drawn on: every college program and NFL club, and
 /// your high school.
-fn rosters(w: &World) -> Vec<Vec<usize>> {
-    let mut v: Vec<Vec<usize>> = w.programs.iter().map(|p| p.roster.clone()).collect();
-    v.extend(w.clubs.iter().map(|c| c.roster.clone()));
-    if let Some(Team::High(h)) = Team::seat(w) {
-        v.push(w.high_schools[h].roster.clone());
+fn rosters(w: &World) -> Vec<(Team, &[usize])> {
+    let mut v: Vec<(Team, &[usize])> =
+        w.programs.iter().enumerate().map(|(k, p)| (Team::College(k), p.roster.as_slice())).collect();
+    v.extend(w.clubs.iter().enumerate().map(|(k, c)| (Team::Nfl(k), c.roster.as_slice())));
+    if let Some(t @ Team::High(h)) = Team::seat(w) {
+        v.push((t, w.high_schools[h].roster.as_slice()));
     }
     v
 }
@@ -212,14 +254,9 @@ fn draw(w: &mut World) {
     // Your outings and leadership council since last camp (TR32, TR33):
     // friendships on your roster form a little more often (proposed, not
     // confirmed: up to a quarter more, or a sixth fewer when you cut them).
-    let mine = match Team::seat(w) {
-        Some(Team::College(p)) => Some(p),
-        Some(Team::Nfl(c)) => Some(w.programs.len() + c),
-        Some(Team::High(_)) => Some(all.len() - 1),
-        _ => None,
-    };
+    let mine = Team::seat(w);
     let lift = (1.0 + w.training.bonds as f64).clamp(0.85, 1.25);
-    for (r, roster) in all.iter().enumerate() {
+    for (r, &(team, roster)) in all.iter().enumerate() {
         let live: Vec<usize> =
             roster.iter().copied().filter(|&i| w.people.get(i).is_some_and(|p| p.stage != Stage::Done)).collect();
         for &i in &live {
@@ -261,7 +298,7 @@ fn draw(w: &mut World) {
                 let social_q = (1.0 + 0.35 * tq.z(Trait::Leadership) + 0.25 * tq.z(Trait::Loyalty)
                     - 0.25 * tq.z(Trait::Ego))
                 .clamp(0.3, 1.8);
-                let chance = near * social * social_q * if Some(r) == mine { lift } else { 1.0 };
+                let chance = near * social * social_q * if Some(team) == mine { lift } else { 1.0 };
                 let u = crate::world::season::key_uniform(seed ^ id as u64, k as u64 ^ (jd as u64) << 20);
                 if u >= chance {
                     continue;
@@ -284,6 +321,7 @@ fn draw(w: &mut World) {
                             strength: if same_hs { 55 } else { 38 },
                             since: year as i16,
                             together: true,
+                            at: NOWHERE,
                         });
                         *count.entry(id).or_default() += 1;
                         *count.entry(jd).or_default() += 1;
@@ -321,7 +359,15 @@ fn draw(w: &mut World) {
                 let (a, b) = (w.people[v].player.id, w.people[y].player.id);
                 let taught = |t: &Tie| t.kind == Kind::Mentor && t.b == b;
                 if lead >= 13.0 && !w.folk.ties.of_id(b).any(taught) && !new.iter().any(taught) {
-                    new.push(Tie { a, b, kind: Kind::Mentor, strength: 50, since: year as i16, together: true });
+                    new.push(Tie {
+                        a,
+                        b,
+                        kind: Kind::Mentor,
+                        strength: 50,
+                        since: year as i16,
+                        together: true,
+                        at: NOWHERE,
+                    });
                 }
             }
         }
@@ -340,7 +386,15 @@ fn draw(w: &mut World) {
             }) {
                 let (a, b) = (w.people[j].player.id, p.player.id);
                 if !w.folk.ties.of_id(b).any(|t| t.kind == Kind::Family && t.b == b) {
-                    new.push(Tie { a, b, kind: Kind::Family, strength: 90, since: year as i16, together: true });
+                    new.push(Tie {
+                        a,
+                        b,
+                        kind: Kind::Family,
+                        strength: 90,
+                        since: year as i16,
+                        together: true,
+                        at: NOWHERE,
+                    });
                 }
             }
         }
@@ -355,6 +409,8 @@ fn draw(w: &mut World) {
         let a = on_team.get(&t.a);
         let together = a.is_some() && a == on_team.get(&t.b);
         t.together = together;
+        // Next Monday's look (`week`) says which roster.
+        t.at = NOWHERE;
         if !together && t.kind != Kind::Family {
             t.strength = (t.strength as f32 * 0.67) as u8;
         }
@@ -392,44 +448,75 @@ fn mentor_year(w: &mut World) {
     }
 }
 
-/// Weekly for your roster: a close friend gone (cut, traded, transferred)
-/// dips a mood; close friends on the roster lift it once a month.
-fn your_week(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
-    let roster: Vec<u32> = team.roster(w).iter().map(|&i| w.people[i].player.id).collect();
-    let mut gone: Vec<(u32, u32, u8)> = Vec::new();
-    for t in w.folk.ties.list.iter_mut() {
+/// Monday's look at every roster ties are drawn on: a close friend gone
+/// (cut, traded, transferred, graduated) dips the mood of the man who
+/// stayed; close friends still there lift it once a month. Before people gap
+/// 14 only your roster was looked at, so everywhere else a man lost his best
+/// friend to a trade and never felt it.
+fn week(w: &mut World, d: Date) {
+    let mut on: HashMap<u32, u16> = HashMap::with_capacity(w.folk.ties.list.len());
+    for (team, roster) in rosters(w) {
+        let k = spot(team);
+        let here = roster.iter().filter_map(|&i| w.people.get(i)).filter(|p| p.stage != Stage::Done);
+        on.extend(here.map(|p| (p.player.id, k)));
+    }
+    let ties = &mut w.folk.ties;
+    let mut gone: Vec<(u32, u32, u8, Date)> = Vec::new();
+    let lift = d.weekday() == Weekday::Mon && d.day() <= 7;
+    let mut near: HashMap<u32, u8> = HashMap::new();
+    for t in ties.list.iter_mut() {
         if t.kind == Kind::Mentor {
             continue;
         }
-        let ina = roster.contains(&t.a);
-        let inb = roster.contains(&t.b);
-        if t.together && ina != inb {
-            t.together = false;
-            let (stay, left) = if ina { (t.a, t.b) } else { (t.b, t.a) };
-            gone.push((stay, left, t.strength));
-        } else if ina && inb {
+        let (a, b) = (on.get(&t.a).copied(), on.get(&t.b).copied());
+        if a.is_some() && a == b {
             t.together = true;
-        }
-    }
-    // Who left whom, for the talk about it: four weeks. Your first look
-    // after taking the job only brings the ties up to date: who left before
-    // you came is old news to them.
-    w.folk.ties.gone.retain(|g| g.3.days_to(d) <= 28);
-    if w.folk.mine.since.is_some_and(|s| s.days_to(d) < 7) {
-        gone.clear();
-    }
-    for &(id, left, s) in &gone {
-        w.folk.ties.gone.push((id, left, s, d));
-        talks::mood_event(w, id, Reason::FriendLeft, -0.12 * s as f32 / 70.0);
-    }
-    if d.day() <= 7 {
-        for &id in &roster {
-            let n = w.folk.ties.of_id(id).filter(|t| t.kind == Kind::Friend && t.together && t.strength >= 45).count();
-            if n >= 2 {
-                talks::mood_event(w, id, Reason::FriendsHere, 0.015 * n.min(4) as f32);
+            t.at = a.unwrap_or(NOWHERE);
+            if lift && t.kind == Kind::Friend && t.strength >= 45 {
+                *near.entry(t.a).or_default() += 1;
+                *near.entry(t.b).or_default() += 1;
+            }
+        } else if t.together {
+            t.together = false;
+            // The one still where they both were stayed. A tie no look has
+            // placed yet: the one still on a roster.
+            let stayed = |x: Option<u16>| if t.at == NOWHERE { x.is_some() } else { x == Some(t.at) };
+            match (stayed(a), stayed(b)) {
+                (true, false) => gone.push((t.a, t.b, t.strength, d)),
+                (false, true) => gone.push((t.b, t.a, t.strength, d)),
+                _ => {}
             }
         }
+    }
+    // The first look at a world nobody has watched (a file from before every
+    // roster was) only brings the ties up to date: who left since last camp
+    // is old news.
+    if ties.looked.is_none_or(|x| x.days_to(d) > 14) {
+        gone.clear();
+    }
+    ties.looked = Some(d);
+    // Who left whom, for the talk about it: four weeks.
+    ties.gone.retain(|g| g.3.days_to(d) <= 28);
+    ties.gone.extend(&gone);
+    ties.gone.sort_unstable();
+    let yours = Team::seat(w).map(spot);
+    let mut feel = |id: u32, why: Reason, by: f32| {
+        // Your men keep it as a reason you can see.
+        if yours.is_some() && on.get(&id).copied() == yours {
+            talks::mood_event(w, id, why, by);
+        } else if let Some(i) = super::person(w, id) {
+            let p = &mut w.people[i];
+            p.mood = (p.mood + by).clamp(-1.0, 1.0);
+        }
+    };
+    gone.sort_unstable();
+    for &(id, _, s, _) in &gone {
+        feel(id, Reason::FriendLeft, -0.12 * s as f32 / 70.0);
+    }
+    let mut near: Vec<(u32, u8)> = near.into_iter().filter(|x| x.1 >= 2).collect();
+    near.sort_unstable();
+    for (id, n) in near {
+        feel(id, Reason::FriendsHere, 0.015 * n.min(4) as f32);
     }
 }
 
@@ -493,15 +580,19 @@ pub fn friends_on(w: &World, id: u32, t: usize) -> usize {
 }
 
 pub(crate) fn day(w: &mut World, d: Date) {
-    if d == w.dates.fall_camp && w.folk.ties.drawn < w.year {
+    // Yesterday's portal entries pull on their friends before the look
+    // below counts them gone.
+    if d >= w.dates.portal_open.add(-40) && d <= w.dates.portal_close.add(130) {
+        portal_pull(w, d);
+    }
+    let camp = d == w.dates.fall_camp && w.folk.ties.drawn < w.year;
+    // Camp draws the ties again: who left since Monday counts first.
+    if d.weekday() == Weekday::Mon || camp {
+        crate::world::clock::timed("ties week", || week(w, d));
+    }
+    if camp {
         draw(w);
         w.training.bonds = 0.0;
         mentor_year(w);
-    }
-    if d.weekday() == Weekday::Mon && w.seat.is_some() {
-        your_week(w, d);
-    }
-    if d >= w.dates.portal_open.add(-40) && d <= w.dates.portal_close.add(130) {
-        portal_pull(w, d);
     }
 }
