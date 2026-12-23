@@ -2,7 +2,8 @@
 half the distance closer, or on the kickoff (match rules gap 10).
 
 Writes td_fouls.json from:
-- nflverse play-by-play 2019-2025 (the choice came in 2019): touchdowns whose
+- nflverse play-by-play 2019-2026 (the choice came in 2019; 2026 through
+  week 15, counted on its own): touchdowns whose
   text has the other team's foul "enforced between downs", then the try's
   spot and the kickoff's
   (https://github.com/nflverse/nflverse-data/releases/tag/pbp)
@@ -20,7 +21,7 @@ import pandas as pd
 d = sys.argv[1]
 N = ["game_id", "season", "desc", "touchdown", "td_team", "penalty_team", "play_type", "yardline_100", "posteam",
      "two_point_attempt", "two_point_conv_result", "extra_point_attempt", "extra_point_result", "kickoff_attempt"]
-nfl = pd.concat([pd.read_csv(f"{d}/play_by_play_{y}.csv.gz", usecols=N, low_memory=False) for y in range(2019, 2026)],
+nfl = pd.concat([pd.read_csv(f"{d}/play_by_play_{y}.csv.gz", usecols=N, low_memory=False) for y in range(2019, 2027)],
                 ignore_index=True)
 desc = nfl.desc.fillna("")
 td = nfl[(nfl.touchdown == 1) & desc.str.contains("enforced between downs") & (nfl.penalty_team != nfl.td_team)]
@@ -37,7 +38,7 @@ for i in td.index:
         if nfl.kickoff_attempt[j] == 1:
             kick = nfl.yardline_100[j]
             break
-    era = "2019-2023" if nfl.season[i] < 2024 else "2024-2025"
+    era = "2019-2023" if nfl.season[i] < 2024 else "2024-2025" if nfl.season[i] < 2026 else "2026"
     if two and two[1] in (1, 7):
         how = f"try_{two[0]}"
     elif kick == 50:
@@ -46,23 +47,27 @@ for i in td.index:
         how = "neither"
     e = picks.setdefault(era, {})
     e[how] = e.get(how, 0) + 1
-two = nfl[nfl.two_point_attempt == 1]
-xp = nfl[nfl.extra_point_attempt == 1]
+old = nfl.season < 2026
+two = nfl[(nfl.two_point_attempt == 1) & old]
+xp = nfl[(nfl.extra_point_attempt == 1) & old]
 good = lambda t, c, y, w: [int((t.yardline_100 == y).sum()), round(float((t[c][t.yardline_100 == y] == w).mean()), 3)]
 nx = nfl.groupby("game_id")
 nxt = nfl.assign(ny=nx.yardline_100.shift(-1), np=nx.posteam.shift(-1), nt=nx.play_type.shift(-1))
 ko = nxt[(nxt.kickoff_attempt == 1) & nxt.nt.isin(["run", "pass"]) & (nxt.np == nxt.posteam)
          & ~desc.str.contains("onside")]
-start = {f"from_{k}": [int((ko.yardline_100 == y).sum()), round(float((100 - ko.ny[ko.yardline_100 == y]).mean()), 2)]
-         for k, y in (("35", 35), ("50", 50))}
+starts = lambda ko: {
+    f"from_{y}": [int((ko.yardline_100 == y).sum()), round(float((100 - ko.ny[ko.yardline_100 == y]).mean()), 2)]
+    for y in (35, 50)}
 out = {
     "nfl": {
-        "touchdowns": int((nfl.touchdown == 1).sum()),
-        "other_teams_personal_foul_enforced": len(td),
+        "touchdowns": int(((nfl.touchdown == 1) & old).sum()),
+        "other_teams_personal_foul_enforced": int((td.season < 2026).sum()),
+        "2026_touchdowns_and_fouls": [int(((nfl.touchdown == 1) & ~old).sum()), int((td.season == 2026).sum())],
         "taken": picks,
         "two_point_tries_from_1_and_2": [good(two, "two_point_conv_result", y, "success") for y in (1, 2)],
         "extra_points_snapped_from_7_and_15": [good(xp, "extra_point_result", y, "good") for y in (7, 15)],
-        "next_start_after_a_kickoff": start,
+        "next_start_after_a_kickoff": starts(ko[ko.season < 2026]),
+        "next_start_after_a_kickoff_2026": starts(ko[ko.season == 2026]),
     }
 }
 cfb = pd.concat([pd.read_parquet(f"{d}/cfb_{y}.parquet",

@@ -33,6 +33,10 @@ fn penalty_yards_and_first_downs_by_book_and_era() {
     // Offensive pass interference: 10 in the NFL, 15 below it.
     assert_eq!(p(Fouls::Nfl, 2025, K::OffensivePassInterference, 0, true).0, 10.0);
     assert_eq!(p(Fouls::Ncaa, 2025, K::OffensivePassInterference, 0, true).0, 15.0);
+    // The NCAA's came down to 10 in 2026.
+    assert_eq!(p(Fouls::Ncaa, 2026, K::OffensivePassInterference, 0, true).0, 10.0);
+    assert_eq!(p(Fouls::Ncaa, 0, K::OffensivePassInterference, 0, true).0, 10.0);
+    assert_eq!(p(Fouls::Nfhs, 2026, K::OffensivePassInterference, 0, true).0, 15.0);
     assert_eq!(p(Fouls::Nfhs, 2025, K::OffensivePassInterference, 0, true).0, 15.0);
     // NFHS pass interference: a first down only through 2012.
     assert!(p(Fouls::Nfhs, 2012, K::PassInterference, 1, true).1);
@@ -141,6 +145,11 @@ fn kick_rules_by_level() {
     // 2008-11, then 30 beyond the kick (the 35 from the 35, the 50 from a
     // free kick at the 20); high school 25 beyond it (the 35 from the 40).
     assert_eq!(fouls::kick_out_spot(&nfl, 35.0, 100.0), 40.0);
+    // From the 50 (after a 15-yard foul) the NFL's 25, from the 30 to 2010
+    // its 40, and a safety's free kick from the 20 the 50.
+    assert_eq!(fouls::kick_out_spot(&nfl, 50.0, 100.0), 25.0);
+    assert_eq!(fouls::kick_out_spot(&nfl, 20.0, 100.0), 50.0);
+    assert_eq!(fouls::kick_out_spot(&Rules::for_year(Level::NFL, 2005, false), 30.0, 100.0), 40.0);
     assert_eq!(fouls::kick_out_spot(&Rules::for_year(Level::FBS, 2005, false), 35.0, 100.0), 35.0);
     assert_eq!(fouls::kick_out_spot(&Rules::for_year(Level::FBS, 2010, false), 30.0, 100.0), 40.0);
     assert_eq!(fouls::kick_out_spot(&fbs, 35.0, 100.0), 35.0);
@@ -428,4 +437,126 @@ fn a_foul_on_a_touchdown_is_enforced() {
     for (from, yards) in &moved {
         assert!((usual - from - yards).abs() < 2.0, "{yards} yards up: {from} against {usual}");
     }
+}
+
+/// Texas high schools play overtime by the NCAA's rules, from the 25, and
+/// so did Massachusetts through 2018; every other state plays from the 10.
+/// Texas also follows the NCAA's touchbacks, took the two-minute timeout in
+/// 2025 and has no running clock in a rout.
+#[test]
+fn texas_and_massachusetts_overtime() {
+    use crate::game::rules::Overtime;
+    let ot = |s: &str, y: i32| Rules::high_school(s, y).overtime;
+    assert_eq!([ot("TX", 0), ot("TX", 2026), ot("TX", 2021)], [Overtime::College; 3]);
+    assert_eq!(ot("TX", 2019), Overtime::CollegeEra { two_from: 3, shootout_from: 5 });
+    assert_eq!(ot("MA", 2018), Overtime::CollegeEra { two_from: 3, shootout_from: 99 });
+    assert_eq!([ot("MA", 2019), ot("OH", 2026)], [Overtime::HighSchool; 2]);
+    let tx = |y: i32| Rules::high_school("TX", y);
+    assert_eq!([tx(2011).kickoff_touchback, tx(2012).kickoff_touchback], [20.0, 25.0]);
+    assert_eq!(
+        [tx(2024).two_minute_warning, tx(2025).two_minute_warning, tx(0).two_minute_warning],
+        [false, true, true]
+    );
+    assert!(tx(2026).mercy.is_none() && Rules::high_school("OH", 2026).mercy.is_some());
+    assert_eq!((tx(2026).kickoff_from, tx(2026).quarter), (40.0, 720.0));
+
+    // Played: where a tied game's first overtime series starts.
+    let teams = crate::game::synthetic::synthetic_league(Level::HS, 2, 9);
+    let starts = |state: &str, year: i32| {
+        let mut s = crate::game::GameSetup::new(&teams[0], &teams[1], Level::HS, 3);
+        s.rules = Rules::high_school(state, year);
+        s.year = year;
+        crate::game::flow::overtime_spot(&s)
+    };
+    assert_eq!([starts("TX", 2026), starts("MA", 2018)], [25.0; 2]);
+    assert_eq!([starts("OH", 2026), starts("MA", 2026)], [10.0; 2]);
+    // The win chance starts a possession from the same spot.
+    use crate::game::win_chance::Params;
+    let spot = |s: &str| Params::for_year(Level::HS, 2026).in_state(s, 2026).ot_spot;
+    assert_eq!([spot("TX"), spot("OH")], [Some(25.0), Some(10.0)]);
+}
+
+/// The NFL's kickoff year by year: the onside kick, the setup zone and a
+/// kick from the 50 (rules 6-1-1, 6-1-3 and 6-1-5).
+#[test]
+fn the_nfl_kickoff_by_year() {
+    use crate::game::flow::one_kickoff;
+    use crate::game::kicking::setup_spot;
+    use crate::game::{GameSetup, PlayType};
+    let nfl = |y: i32| Rules::for_year(Level::NFL, y, false);
+    assert_eq!([2023, 2024, 2025, 2026, 0].map(|y| nfl(y).setup_line()), [None, Some(7), Some(6), Some(5), Some(5)]);
+    assert_eq!([2023, 2024].map(|y| nfl(y).onside_declared()), [false, true]);
+    assert_eq!([(2025, 50.0), (2026, 50.0), (2026, 35.0)].map(|(y, x)| nfl(y).touchback_from(x)), [35.0, 20.0, 35.0]);
+    assert!(Rules::for_level(Level::FBS).setup_line().is_none());
+    // The men with a foot on the 35: as many as the year's rule asks, the
+    // rest behind it in the zone.
+    for (line, year) in [(7, 2024), (6, 2025), (5, 2026)] {
+        assert_eq!(nfl(year).setup_line(), Some(line));
+        let at: Vec<f64> = (1..11).map(|n| setup_spot(line, n, 11, 4.9)).collect();
+        assert_eq!(at.iter().filter(|&&x| x == 35.0).count(), line, "{year}: {at:?}");
+        assert!(at.iter().all(|x| (30.0..=35.0).contains(x)));
+    }
+    // From the 50 in 2026 the kick goes through the end zone, and the ball
+    // comes out only to the 20.
+    let teams = crate::game::synthetic::synthetic_league(Level::NFL, 2, 7);
+    let (mut deep, mut n) = (0, 0);
+    for seed in 0..30 {
+        let mut s = GameSetup::new(&teams[0], &teams[1], Level::NFL, seed);
+        s.rules = nfl(2026);
+        let r = one_kickoff(&s, 50.0);
+        assert_eq!(r.kind, PlayType::Kickoff);
+        n += 1;
+        if r.touchback {
+            deep += 1;
+            assert_eq!(r.tend.start, Some(20.0));
+        }
+    }
+    assert!(deep * 10 >= n * 8, "{deep} of {n} from the 50 are touchbacks");
+}
+
+/// The fair catch kick: in the NFL and high school every season, in college
+/// and Texas from 2026. A side in reach takes it with a half running out,
+/// even with no time left, ten yards past the spot and unrushed; without
+/// the rule, or ahead at the end, the half is over.
+#[test]
+fn the_fair_catch_kick() {
+    use crate::game::flow::after_fair_catch;
+    use crate::game::stats::FAIR_CATCH_KICK;
+    use crate::game::{GameSetup, PlayType};
+    let has = |l: Level, y: i32| Rules::for_year(l, y, false).fair_catch_kick;
+    assert!(has(Level::NFL, 1999) && has(Level::HS, 2005) && has(Level::FBS, 2026) && !has(Level::FBS, 2025));
+    assert!(has(Level::SmallCollege, 0) && !Rules::high_school("TX", 2025).fair_catch_kick);
+    assert!(Rules::high_school("TX", 2026).fair_catch_kick);
+    let teams = crate::game::synthetic::synthetic_league(Level::FBS, 2, 7);
+    let run = |year: i32, seed: u64, x: f64, q: u8, clock: f64, points: [i32; 2]| {
+        let mut s = GameSetup::new(&teams[0], &teams[1], Level::FBS, seed);
+        s.rules = Rules::for_year(Level::FBS, year, false);
+        s.year = year;
+        after_fair_catch(&s, x, q, clock, points)
+    };
+    let ends = |x: (Vec<crate::game::PlayRecord>, bool)| x.0.is_empty() && x.1;
+    let (mut made, mut n) = (0, 0);
+    for seed in 0..40 {
+        // From the other side's 30 with no time left, down two.
+        let (plays, over) = run(2026, seed, 70.0, 4, 0.0, [20, 22]);
+        assert_eq!(plays.len(), 1);
+        let k = &plays[0];
+        assert_eq!(
+            (k.kind, k.call.as_str(), k.kick_distance, k.blocked),
+            (PlayType::FieldGoal, FAIR_CATCH_KICK, 40.0, false)
+        );
+        assert!(over, "the untimed kick ends the game");
+        n += 1;
+        made += usize::from(k.kick_good);
+        // The same catch in 2025 ends the game, and so it does ahead.
+        assert!(ends(run(2025, seed, 70.0, 4, 0.0, [20, 22])));
+        assert!(ends(run(2026, seed, 70.0, 4, 0.0, [22, 20])));
+        // From its own 20 at halftime nobody kicks.
+        assert!(ends(run(2026, seed, 20.0, 2, 0.0, [0, 0])));
+        // With 10 seconds left before the half and timeouts in hand it
+        // still kicks; with two minutes left it plays on.
+        assert_eq!(run(2026, seed, 70.0, 2, 10.0, [0, 0]).0[0].call, FAIR_CATCH_KICK);
+        assert!(run(2026, seed, 70.0, 2, 110.0, [0, 0]).0.iter().all(|p| p.kind != PlayType::FieldGoal));
+    }
+    assert!(made * 10 >= n * 6, "{made} of {n} from 40 yards");
 }

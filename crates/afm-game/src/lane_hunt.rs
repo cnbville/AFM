@@ -228,7 +228,7 @@ fn bank(w: &World, h: &Hunt) -> Value {
             json!({
                 "nil": h.nil,
                 "hold": h.hold,
-                "left": b.left.max(0.0),
+                "left": b.for_new.max(0.0),
                 "total": b.total,
                 "promise": t.and_then(|t| t.nil),
                 "promise_coll": t.and_then(|t| t.nil_coll),

@@ -620,7 +620,11 @@
       foot = sideline();
     } else {
       // Your offense's snap, and 4th downs.
-      const fourth = v.down === 4 || p.staff_fourth;
+      // After a fair catch the next snap may be a free kick at the posts.
+      // With no time left it is that kick or the end of the half.
+      const free = !!p.free_kick;
+      const last = free && !p.offense.length;
+      const fourth = v.down === 4 || p.staff_fourth || free;
       const staffF = p.staff_fourth || "go";
       const choose = LV.fourth || (p.staff_fourth ? null : "go");
       head = `<div class="lv-ask"><span class="st-label">${esc(v.q)} ${esc(v.clock)} · your offense</span><h2>${esc(v.dd)} <small>at ${esc(rel(v.spot, true))}</small></h2></div>`;
@@ -628,11 +632,11 @@
       if (fourth) {
         const w = p.fourth_wp;
         const opt = (k, key, t, extra) => `<button class="lv-choice ${staffF === k ? "staff" : ""} ${choose === k ? "on" : ""}" data-act="lv-fourth" data-v="${k}"><kbd>${key}</kbd><b>${t}</b>${extra}${staffF === k ? "<small>Your staff's call</small>" : ""}</button>`;
-        fourthRow = `<div class="lv-choices">${opt("go", "G", "Go for it", w ? `<span class="lv-wpn">${pct(w[0])}</span>` : "")}${opt("punt", "P", "Punt", w ? `<span class="lv-wpn">${pct(w[1])}</span>` : "")}${p.fg_make != null ? opt("fg", "K", "Field goal", `<span class="lv-wpn">${w && w[2] ? pct(w[2]) : ""}</span><small>make about ${pct(p.fg_make)}</small>`) : ""}</div>`;
+        fourthRow = `<div class="lv-choices">${opt("go", "G", last ? "Let the half end" : free ? "Run a play" : "Go for it", w ? `<span class="lv-wpn">${pct(w[0])}</span>` : "")}${free ? "" : opt("punt", "P", "Punt", w ? `<span class="lv-wpn">${pct(w[1])}</span>` : "")}${p.fg_make != null ? opt("fg", "K", free ? "Free kick after the fair catch" : "Field goal", `<span class="lv-wpn">${w && w[2] ? pct(w[2]) : ""}</span><small>make about ${pct(p.fg_make)}</small>`) : ""}</div>`;
       }
       const showCalls = !fourth || choose === "go";
       body = `${advice}${fourthRow}${showCalls && p.offense.length ? `<div class="lv-calls">${p.offense.map((c, i) => callCard(c, i, "off")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any formation and play; off the week's sheet it's less practiced</small></span></button></div>` : ""}
-        ${fourth && choose && choose !== "go" ? `<div class="lv-row"><button class="st-btn primary" data-act="lv-fourth-go">${choose === "punt" ? "Send the punt team" : "Send the kicking team"} <kbd>↵</kbd></button></div>` : ""}`;
+        ${fourth && choose && (choose !== "go" || last) ? `<div class="lv-row"><button class="st-btn primary" data-act="lv-fourth-go">${choose === "punt" ? "Send the punt team" : choose === "go" ? "Head for the locker room" : "Send the kicking team"} <kbd>↵</kbd></button></div>` : ""}`;
       foot = sideline();
     }
     const word = typeof tkWordCard === "function" ? tkWordCard(st) : "";
@@ -988,9 +992,9 @@
       if (k === "n") return act(() => live["lv-take"]());
       if (k === "t" && ["snap", "defense"].includes(p.ask)) return act(() => live["lv-timeout"]());
       if (k === "f" && ["snap", "defense", "pat"].includes(p.ask)) return act(() => live["lv-sheet"]());
-      if (p.ask === "snap" && (p.view.down === 4 || p.staff_fourth)) {
+      if (p.ask === "snap" && (p.view.down === 4 || p.staff_fourth || p.free_kick)) {
         const m = { g: "go", p: "punt", k: "fg" }[k];
-        if (m && (m !== "fg" || p.fg_make != null)) return act(() => live["lv-fourth"]({ v: m }));
+        if (m && (m !== "fg" || p.fg_make != null) && !(m === "punt" && p.free_kick)) return act(() => live["lv-fourth"]({ v: m }));
       }
       if (p.ask === "pat" && (k === "k" || k === "g")) return act(() => live["lv-pat"]({ v: k === "g" ? "1" : "0" }));
       const n = Number(k);

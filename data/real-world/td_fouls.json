@@ -2,6 +2,10 @@
  "nfl": {
   "touchdowns": 10118,
   "other_teams_personal_foul_enforced": 83,
+  "2026_touchdowns_and_fouls": [
+   1145,
+   6
+  ],
   "taken": {
    "2019-2023": {
     "kickoff": 36,
@@ -13,6 +17,10 @@
     "try_kick": 11,
     "try_two": 14,
     "kickoff": 1
+   },
+   "2026": {
+    "try_kick": 4,
+    "try_two": 2
    }
   },
   "two_point_tries_from_1_and_2": [
@@ -43,6 +51,16 @@
    "from_50": [
     89,
     22.54
+   ]
+  },
+  "next_start_after_a_kickoff_2026": {
+   "from_35": [
+    2058,
+    30.1
+   ],
+   "from_50": [
+    3,
+    20.0
    ]
   }
  },
