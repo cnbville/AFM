@@ -970,11 +970,11 @@ pub(crate) fn fill_league(w: &mut World) {
         p.pro = Some(Box::new(c));
         w.people.push(p);
     }
+    super::staff::calls::yearly(w, true);
     for t in 0..n {
-        let tm = &w.nfl[t];
         let g = super::guide::club_guidelines(w, t);
-        let inst =
-            super::systems::nfl_install(w, Default::default(), tm.oc.or(tm.head_coach), tm.dc.or(tm.head_coach), &g);
+        let new = super::systems::Installed::default();
+        let inst = super::systems::nfl_install(w, new, installers(w, t, &new), &g);
         w.clubs[t].installed = inst;
     }
     office::staff_offices(w);
@@ -1554,6 +1554,15 @@ fn opening_day_cap(w: &mut World) {
     m.carryover = carried;
 }
 
+/// Who puts in each kind of system at club `t`, over `inst` as it stands
+/// (`staff::calls::installer`).
+fn installers(w: &World, t: usize, inst: &super::systems::Installed) -> [Option<usize>; 3] {
+    use super::systems::Kind;
+    let tm = &w.nfl[t];
+    [(Kind::Offense, tm.oc), (Kind::Front, tm.dc), (Kind::Shell, tm.dc)]
+        .map(|(kind, c)| super::staff::calls::installer(w, c, tm.head_coach, &inst.by, kind))
+}
+
 /// The new league year (March): expiring deals end and their players hit
 /// the market (`market::open_league_year`), the staffs install their
 /// systems, last year's tape fades and each front office picks its course.
@@ -1571,15 +1580,16 @@ pub(crate) fn league_year(w: &mut World, d: Date) {
     // tape fades (a new head coach's team shows little of the old one).
     // Your answers at the install meeting (hands-on J18).
     let call = super::folk::install_meet::call_for(w, crate::calendar::Level::Nfl);
+    // Each head coach settles whether he calls plays this season first.
+    super::staff::calls::yearly(w, true);
     for t in 0..w.clubs.len() {
-        let tm = &w.nfl[t];
         let g = super::guide::club_guidelines(w, t);
         let old = w.clubs[t].installed;
-        let (oc, dc) = (tm.oc.or(tm.head_coach), tm.dc.or(tm.head_coach));
-        let mut inst = super::systems::nfl_install(w, old, oc, dc, &g);
+        let by = installers(w, t, &old);
+        let mut inst = super::systems::nfl_install(w, old, by, &g);
         let mine = w.seat_club(t);
         if let Some(pick) = call.filter(|_| mine) {
-            inst = super::systems::with_call(old, inst, pick, [oc, dc, dc]);
+            inst = super::systems::with_call(old, inst, pick, by);
         }
         super::playbook::record(w, &old, &mut inst, super::coach::Employer::Nfl(t), w.year);
         if mine {
@@ -1939,7 +1949,7 @@ fn camp(w: &mut World, d: Date) {
             let p = &w.people[i];
             let Some(t) = p.pro.as_ref().and_then(|c| c.team) else { continue };
             let Some(room) = Room::of(p.player.position) else { continue };
-            if !w.seat_club(t) {
+            if !(w.seat_club(t) && w.controls(p.player.position)) {
                 rooms.entry((t, room)).or_default().push(i);
             } else {
                 // Your club's rooms are yours, but what he brought from his

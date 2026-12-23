@@ -5,7 +5,7 @@
 //! How "the same" is held: each test drives a piece the way the game does
 //! and checks the world against the rule the piece had before the store,
 //! restated here (the rogue boosters' penalties by the money found, the
-//! four-year limit, C15's lawsuit, C19's June ruling, the
+//! four-year limit, C15's lawsuit, C19's talk with an agent, the
 //! repeat practice case). When the lane was built the same drives were
 //! printed on main and on the branch, 1,677 lines on two seeds and the
 //! three seats, and matched line for line. A file from before the store
@@ -331,24 +331,25 @@ fn c18_a_steered_transfer_is_undue_influence_on_the_knowers() {
 }
 
 #[test]
-fn c19_a_leak_waits_for_the_league_s_june_ruling() {
+fn c19_talking_terms_early_is_tampering_on_the_knowers() {
     let mut w = seat("nfl");
     let Some(Team::Nfl(t)) = Team::seat(&w) else { panic!("an NFL seat") };
-    let pros: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::Pro).take(40).collect();
+    let pros: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::Pro).take(12).collect();
     for &i in &pros {
         let mut s = scene(&w, 19, w.people[i].player.id, 0, [0.0; 4]);
         backchannel::answer(&mut w, &mut s, 191, &Pick::default());
+        let a = w.infractions.acts.last().expect("an act");
+        assert_eq!((a.rule, a.by, a.at), (RuleId::NflTampering, Party::You, Org::Club(t)));
+        assert_eq!((a.other, a.out), (Some(Party::Player(w.people[i].player.id)), None));
+        assert!(a.there.iter().any(|x| matches!(x, Party::Contact(_))), "the agent knows");
+        assert!(a.against != Some(Org::Club(t)), "your own man isn't tampering against you");
+        assert!(knowers::live(a, w.today), "yours is read by the month like anyone's");
     }
-    assert_eq!(w.infractions.acts.iter().filter(|a| a.rule == RuleId::NflTampering).count(), pros.len());
-    let leaks = w.infractions.cases.len();
-    assert!(leaks >= 1 && w.infractions.cases.iter().all(|c| !c.ruled && c.at == Org::Club(t)));
-    let year = w.year;
-    backchannel::day(&mut w, Date::ymd(year, 6, 1));
-    // Each ruled once: a fifth-round pick, the club's fine and the GM's.
-    assert!(w.infractions.cases.iter().all(|c| c.ruled && c.penalties.len() == 3));
-    assert_eq!(w.market.picks.forfeited.iter().filter(|f| f.0 == year + 1 && f.1 == 5).count(), leaks);
-    backchannel::day(&mut w, Date::ymd(year, 6, 1));
-    assert_eq!(w.market.picks.forfeited.len(), leaks, "a case is ruled once");
+    assert!(w.infractions.cases.is_empty(), "no roll the day you talk");
+    // June 1 rules on nothing by itself any more.
+    let june = Date::ymd(w.today.year(), 6, 1);
+    backchannel::day(&mut w, june);
+    assert!(w.market.picks.forfeited.is_empty());
 }
 
 #[test]
@@ -429,9 +430,11 @@ fn an_older_file_moves_into_the_store() {
     inf::case::day(&mut w);
     let case = inf::booster_cases(&w, j).nth(1).expect("the NCAA takes it up");
     assert_eq!(case.dollars(&w), 1.0e9 + 9.0e6);
-    // The leak waits for June 1 and is ruled then.
-    backchannel::day(&mut w, Date::ymd(year, 6, 1));
-    assert!(w.market.picks.forfeited.iter().any(|f| f.0 == year + 1 && f.1 == 5));
+    // The leak goes to the league's desk (lane IF8), which looks into it.
+    let leak = w.infractions.cases.iter().position(|c| c.at == Org::Club(3)).expect("the leak's case") as u32;
+    assert!(w.infractions.open.contains(&leak) && w.infractions.cases[leak as usize].steps.is_some());
+    desks(&mut w, 61);
+    assert!(!w.infractions.open.contains(&leak) || w.infractions.cases[leak as usize].ruled, "ruled or closed");
     // Nothing old is written again, and the store round-trips.
     let bytes = rmp_serde::to_vec_named(&w.programs[j].era).unwrap();
     let back: ncaa::ProgramEra = rmp_serde::from_slice(&bytes).unwrap();

@@ -43,9 +43,9 @@ pub struct Squad {
     pub people: Vec<Player>,
 }
 
-/// The synthetic league every check uses: 32 teams at the level's spread.
+/// The test league every check uses: 32 teams at the level's spread.
 pub fn synthetic(level: Level, seed: u32) -> Vec<Squad> {
-    afm_engine::game::synthetic::synthetic_league_people(level, 32, seed)
+    crate::league::test_league_people(level, 32, seed)
         .into_iter()
         .map(|(team, people)| Squad { team, people })
         .collect()
@@ -63,6 +63,14 @@ pub fn world_nfl(path: &str) -> Vec<Squad> {
         sub_safeties(std::slice::from_mut(&mut s.team));
     }
     v
+}
+
+/// A world's 32 NFL clubs in the shape of `world_college` (no conferences and
+/// no games: the clubs play the tools' own schedule), so a check can keep them.
+pub fn world_nfl_teams(path: &str) -> CollegeTeams {
+    let teams: Vec<GameTeam> = world_nfl(path).into_iter().map(|s| s.team).collect();
+    let conf = vec![String::new(); teams.len()];
+    (teams, conf, Vec::new())
 }
 
 /// A world's teams with their next safeties taught the nickel (realism

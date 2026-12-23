@@ -503,3 +503,30 @@ fn a_familys_playing_time_ask_is_answered_by_your_call_and_costs_when_left() {
     set(&mut w, v[0]);
     assert!(coming::call_family(&mut w, pid).is_err());
 }
+
+/// The list of who asks for you reads the meeting an ask holds (screen
+/// gaps 12-22, gap 8: every urgent row said Continue held for it while it
+/// held for three): it waits now while its meeting rings, and once you held
+/// it the ask is heard and leaves the list, though what he came about
+/// still stands.
+#[test]
+fn an_ask_you_heard_leaves_the_list() {
+    use crate::world::folk::persona::coming::{self, Wait};
+    let (mut w, _, v) = room(1);
+    let i = v[0];
+    let pid = id(&w, i);
+    let today = w.today;
+    w.folk.life.events.push(Happening { id: pid, event: Event::Death, date: today, told: false });
+    let a = coming::comes(&w).into_iter().find(|a| a.about == pid).expect("he comes to you");
+    assert_eq!(coming::wait(&w, &a), Wait::Pending, "no meeting yet");
+    coming::day(&mut w);
+    let k = coming::wait(&w, &a);
+    assert!(matches!(k, Wait::Now(_) | Wait::Set { stops: true, .. }), "{k:?}");
+    assert!(coming::waiting(&w).iter().any(|(x, _)| x.about == pid));
+    let sid = w.folk.live.persona.asked.iter().find(|b| b.about == pid).unwrap().scene;
+    w.folk.scenes.iter_mut().find(|s| s.id == sid).unwrap().done = true;
+    assert!(coming::comes(&w).iter().any(|x| x.about == pid && x.urgent), "it still stands");
+    assert_eq!(coming::wait(&w, &a), Wait::Heard);
+    assert!(!coming::waiting(&w).iter().any(|(x, _)| x.about == pid), "off the list");
+    assert!(coming::him_words(&w, i).contains(','), "who he is: {}", coming::him_words(&w, i));
+}

@@ -935,7 +935,7 @@ fn trip_answer(w: &mut World, s: &mut Scene, code: u32) {
 /// East-West Shrine, the NFLPA bowl and state high school all-star games
 /// take college and high school coaches).
 fn allstar_day(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     let (when, game) = match team.level() {
         Level::Nfl => (w.dates.senior_bowl.add(-30), "the Senior Bowl"),
         Level::College => (w.dates.shrine_bowl.add(-30), "the East-West Shrine Bowl"),
@@ -1086,8 +1086,7 @@ fn call_answer(w: &mut World, s: &mut Scene, code: u32) {
                     .unwrap_or_default();
                 let text = format!("Reports: your name is on {what}'s list.");
                 super::post_mine(w, w.today.add(2), Loudness::Medium, false, "media: coaching search", &text);
-                let b = super::boss::boss(w, team);
-                w.folk.mine.nudge(b.key(), -0.08);
+                super::boss::nudge(w, team, -0.08);
                 for i in team.roster(w) {
                     w.people[i].trust = (w.people[i].trust - 0.015).max(0.0);
                 }
@@ -1095,8 +1094,7 @@ fn call_answer(w: &mut World, s: &mut Scene, code: u32) {
             }
         }
         _ => {
-            let b = super::boss::boss(w, team);
-            w.folk.mine.nudge(b.key(), 0.03);
+            super::boss::nudge(w, team, 0.03);
             s.outcome.push("You told them no.".into());
         }
     }

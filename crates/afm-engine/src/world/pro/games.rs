@@ -337,6 +337,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
             guide: Default::default(),
             motivation: hc.map_or(10.0, |a| a.motivation),
             temper: head.map_or(10.0, |c| w.coaches[c].personality.temper),
+            head: head.map(|c| crate::world::season::coach_bold(w, c)),
         },
     );
     // The head coach's guidelines (update 2, G2).

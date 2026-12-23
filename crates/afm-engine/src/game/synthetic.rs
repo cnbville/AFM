@@ -163,8 +163,9 @@ pub fn synthetic_team_people(
     finish_team(name, level, raw, &mut rng, seed, scheme)
 }
 
-/// Depth spots, game players and a staff for a team's players.
-fn finish_team(
+/// Depth spots, game players and a staff for a team's players, each with
+/// what he knows of the playbook and his seasons of games.
+pub fn finish_team(
     name: &str,
     level: Level,
     mut raw: Vec<(crate::player::Player, f64, f64)>,
@@ -212,6 +213,7 @@ fn finish_team(
         nickel: super::roster::nickel_habit(Rng::new(seed ^ 0x2545_F491).normal(0.0, 1.0)),
         dime: Rng::new(seed ^ 0x6C8E_9CF5).normal(0.0, 1.0),
         kick_lean: Rng::new(seed ^ 0x1F3D_5B79).normal(0.0, 1.0),
+        head: None,
         year: 2026,
         film_study: 10.0,
         install: absorb(aware).clamp(0.35, 1.0),

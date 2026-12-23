@@ -19,6 +19,7 @@ use super::roster::GameTeam;
 use super::rules::Rules;
 use super::sim::Conditions;
 use crate::player::Level;
+use crate::positions::Position;
 use crate::rng::{Rng, clamp};
 
 // ------------------------------------------------------------ settings
@@ -459,6 +460,20 @@ pub struct WordOffer {
     pub others: Vec<u32>,
 }
 
+/// What an assistant decides on game day: a coordinator calls his side's
+/// snaps, a position coach has a word with his own men. The toss, 4th
+/// downs, tries, onside kicks, timeouts, challenges and halftime are the
+/// head coach's.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Job {
+    /// Calls the offense's plays.
+    pub offense: bool,
+    /// Calls the defense.
+    pub defense: bool,
+    /// The positions he coaches.
+    pub men: Vec<Position>,
+}
+
 /// The game's link to you. Kept in the save with the game: your settings
 /// and every answer, by the number of the point it answered.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -479,6 +494,9 @@ pub struct Control {
     /// Your week's work, applied at kickoff.
     #[serde(default)]
     pub prep: Prep,
+    /// An assistant's part of the game (None: you are the head coach).
+    #[serde(default)]
+    pub job: Option<Job>,
     /// Set by a run.
     #[serde(skip)]
     pub asked: u32,
@@ -513,11 +531,33 @@ impl Control {
         self.inputs.iter().rev().find(|x| x.0 == a).map(|x| &x.1)
     }
 
+    /// Whether you coach this position: every one for a head coach.
+    pub fn coaches(&self, p: Position) -> bool {
+        self.job.as_ref().is_none_or(|j| j.men.contains(&p))
+    }
+
+    /// Whether the call at this point is your job's: every one for a head
+    /// coach, his side's snaps for a coordinator.
+    pub fn your_call(&self, ask: Ask) -> bool {
+        self.job.as_ref().is_none_or(|j| match ask {
+            Ask::Snap => j.offense,
+            Ask::Defense => j.defense,
+            _ => false,
+        })
+    }
+
     /// Does this point stop for you (only at or past the frontier)?
     pub(crate) fn stops(&self, ask: Ask, c: &StopCtx) -> bool {
         let s = &self.settings;
         if s.stop == StopMode::Off {
             return false;
+        }
+        // Another man's call never waits for you; one of your men waiting
+        // for a word does.
+        if !self.your_call(ask) {
+            return matches!(ask, Ask::Snap | Ask::Defense)
+                && c.word
+                && (s.stop == StopMode::EverySnap || s.situations.decisions);
         }
         match ask {
             Ask::Toss | Ask::Halftime => true,
