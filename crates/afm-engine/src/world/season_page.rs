@@ -1425,12 +1425,14 @@ pub fn college_ahead(w: &World, p: usize, from: i32) -> Vec<Ahead> {
             let Some(q) = w.programs.iter().find(|q| q.real_name == other) else { continue };
             if q.division != me.division
                 || !q.plays(y)
-                || (q.conference == me.conference && !me.conference.contains("Independent"))
+                || (q.conference == me.conference
+                    && !me.conference.contains("Independent")
+                    && r.slot != crate::calendar::data::RivalrySlot::ArmyNavy)
                 || super::data::rivalry_past(r.a, r.b).is_some_and(|h| !h.played(y))
             {
                 continue;
             }
-            let home = y % 2 == 0 && r.a == me.real_name || y % 2 != 0 && r.b == me.real_name;
+            let home = super::league_rota::rivalry_host(r.a, r.b, y) == me.real_name;
             let note = match r.neutral {
                 Some((_, town)) => format!("annual · {}, {town}", r.name_in(y)),
                 None => format!("annual · {}", r.name_in(y)),
