@@ -105,11 +105,37 @@ fn body_likeness(height: f64, weight: f64, pos: Position) -> f64 {
     (-0.5 * (dh * dh + dw * dw)).exp()
 }
 
-/// How talent shortens a body: kids who top out lower are shorter than
-/// draft prospects. Inches added to the draft-prospect frame.
+/// The inches talent moved a boy's height by until 2026-12-22, whatever his
+/// spot: a man made at a level (`body::adult_body`, the test leagues) still
+/// takes them, and a file from before reads its frames' heights back with
+/// them (`frame_height_after_load`).
 pub(crate) fn talent_inches(talent: f64) -> f64 {
     0.7 * clamp((talent - 72.0) / 12.0, -2.5, 0.5) * 1.6
 }
+
+/// The talent at 14 from which his height says nothing about how good he
+/// is. Football sorts by size on the way up: a boy too short for his spot
+/// stops at high school or a small college, so lower levels are shorter
+/// and their heights run wider. Once a man is tall enough to play college
+/// football at his spot, more inches make him no better a prospect (real
+/// drafted men, log of the pick an inch: tackles −0.03, safeties 0.00;
+/// `data/real-world/level_heights.json`), and what his height is worth is
+/// what it does on the field. Talent is drawn first here, so the sorting is
+/// written from its side: below this line a boy is short of his frame.
+/// Sized with `SHORT_BY` on 32 classes of 250,000. Proposed, not confirmed.
+const TALL_ENOUGH_FROM: f64 = 60.0;
+
+/// How many inches a typical high school player (talent 45) is short of a
+/// draft prospect at each spot: listed varsity seniors on 93 real rosters
+/// against drafted men's combine heights, less half an inch for the
+/// listing (`level_heights.json`). Kickers and punters, whom rosters rarely list on
+/// their own, take a small gap. Proposed, not confirmed. Order:
+/// `Position::ALL`.
+const SHORT_BY: [f64; POSITION_COUNT] = [4.2, 1.8, 2.3, 3.7, 4.3, 4.4, 3.5, 3.8, 2.4, 1.8, 2.9, 2.0, 2.0, 2.0];
+
+/// How much that differs from boy to boy, as a share of it: some low-level
+/// players have a draft prospect's height and lack the rest.
+const SHORT_VARIES: f64 = 0.5;
 
 /// The share of a draft prospect's weight a typical 14-year-old doesn't
 /// have in him yet, whatever his talent: the pounds his programs put on him
@@ -196,32 +222,39 @@ pub const WEIGHT_RANGE: (f64, f64) = (120.0, 480.0);
 /// safeties 2.2 heavy. Fitted on `body_sizes` (four 250,000 classes,
 /// drafted men against the combine 2000-2026); the pounds and spreads again on
 /// 2026-12-22, when talent stopped setting a boy's weight: 32 classes'
-/// drafted men a spot weigh within 3 lb of the real mean. Proposed, not
-/// confirmed.
+/// drafted men a spot weigh within 3 lb of the real mean, and the inches and
+/// height spreads the same day, when talent stopped setting his height.
+/// Proposed, not confirmed.
 pub const SIZE_FIT: [(f64, f64, f64, f64); POSITION_COUNT] = [
-    (0.7, 0.0, -4.0, 1.12),     // QB
-    (-0.27, 1.29, 8.0, 1.6),    // RB
-    (-0.39, 1.68, -11.0, 1.33), // WR
-    (0.14, 0.0, 15.0, 1.4),     // TE
-    (0.16, 0.0, 0.0, 1.25),     // OT
-    (0.0, 0.0, 1.0, 0.78),      // IOL
-    (-0.05, 0.0, 11.0, 1.15),   // EDGE
-    (0.0, 0.0, -10.0, 1.45),    // DT
-    (-0.33, 1.13, 8.0, 1.75),   // LB
-    (0.26, 0.97, -4.5, 0.95),   // CB
-    (0.41, 1.25, -12.0, 0.8),   // S
-    (0.0, 0.0, 0.0, 1.0),       // K
-    (0.0, 0.0, 0.0, 1.0),       // P
-    (0.0, 0.0, 0.0, 1.0),       // LS
+    (0.2, 0.6, -4.0, 1.12),    // QB
+    (0.13, 1.1, 8.0, 1.6),     // RB
+    (-0.69, 2.0, -11.0, 1.33), // WR
+    (0.14, 0.65, 15.0, 1.4),   // TE
+    (-0.24, 0.65, 0.0, 1.25),  // OT
+    (0.3, 0.8, 1.0, 0.78),     // IOL
+    (-0.15, 0.8, 11.0, 1.15),  // EDGE
+    (-0.4, 0.8, -10.0, 1.45),  // DT
+    (-0.68, 1.75, 8.0, 1.75),  // LB
+    (0.11, 1.17, -4.5, 0.95),  // CB
+    (0.06, 1.8, -12.0, 0.8),   // S
+    (0.0, 0.0, 0.0, 1.0),      // K
+    (0.0, 0.0, 0.0, 1.0),      // P
+    (0.0, 0.0, 0.0, 1.0),      // LS
 ];
 
-/// His grown height after his spot's size fit (`SIZE_FIT`), from his frame
-/// and the talent's shrink. The extra height draw is on its own stream
-/// keyed by his frame, so no other draw moves.
-fn fitted_height(natural: Position, fh: f64, fw: f64, talent: f64) -> f64 {
+/// His grown height, and his frame's height as a draft prospect at his spot
+/// (what the placement reads): the frame after his spot's size fit
+/// (`SIZE_FIT`), less what a boy who tops out below college football is
+/// short of it (`SHORT_BY`). Two boys at `TALL_ENOUGH_FROM` or better with
+/// the same frame are as tall whatever their talent. Both draws are on a
+/// stream keyed by his frame, so no other draw moves.
+fn fitted_height(natural: Position, fh: f64, fw: f64, talent: f64) -> (f64, f64) {
     let (fit_h, extra, _, _) = SIZE_FIT[natural.index()];
     let mut r = Rng::new(fh.to_bits() as u32 ^ (fw.to_bits() >> 20) as u32 ^ 0x51_2E5F);
-    clamp(fh + talent_inches(talent) + fit_h + r.normal(0.0, extra), HEIGHT_RANGE.0, HEIGHT_RANGE.1)
+    let frame = fh + fit_h + r.normal(0.0, extra);
+    let below = clamp((TALL_ENOUGH_FROM - talent) / (TALL_ENOUGH_FROM - 45.0), 0.0, 1.3);
+    let short = SHORT_BY[natural.index()] * below * r.normal(1.0, SHORT_VARIES).max(0.0);
+    (clamp(frame - short, HEIGHT_RANGE.0, HEIGHT_RANGE.1), frame)
 }
 
 /// His frame's weight after his spot's size fit (`SIZE_FIT`), as a draft
@@ -856,11 +889,12 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
             }
         }
     }
-    let height = fitted_height(natural, fh, fw, talent);
+    let (height, frame_height) = fitted_height(natural, fh, fw, talent);
     let frame = fitted_frame(natural, fw);
     let weight = clamp(playing_weight(frame, natural) * (1.0 - boy_share(natural)), WEIGHT_RANGE.0, WEIGHT_RANGE.1);
     let mut body = Body::grown(natural, height, weight, rng);
     body.frame_weight = frame;
+    body.frame_height = frame_height;
     thin_tops(&mut ceilings);
     (ceilings, body, natural, compete)
 }
@@ -1183,7 +1217,14 @@ fn misfit(height: f64, weight: f64, pos: Position) -> f64 {
 }
 
 fn player_misfit(p: &Player, pos: Position) -> f64 {
-    misfit(p.body.height - talent_inches(p.original_potential), p.body.frame_weight, pos)
+    misfit(p.body.frame_height, p.body.frame_weight, pos)
+}
+
+/// The height of a frame from before 2026-12-22, when it wasn't kept: how
+/// tall he is less the inches his talent at 14 moved him by. How tall he is
+/// today stays.
+pub(crate) fn frame_height_after_load(p: &mut Player) {
+    p.body.frame_height = p.body.height - talent_inches(p.original_potential);
 }
 
 /// How well he fits each position as a staff sees him, in rating points.
