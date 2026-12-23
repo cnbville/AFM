@@ -1192,6 +1192,9 @@ struct LeanSums {
     soft: f64,
     head: f64,
     total: f64,
+    /// The serious grades' leaned weights on top (`severe`), hard and soft.
+    sev_hard: f64,
+    sev_soft: f64,
 }
 
 fn lean_sums(cause: Cause) -> LeanSums {
@@ -1208,13 +1211,15 @@ fn lean_sums(cause: Cause) -> LeanSums {
             Cause::Plant,
         ];
         causes.map(|c| {
-            let mut s = LeanSums { hard: 0.0, soft: 0.0, head: 0.0, total: 0.0 };
+            let mut s = LeanSums { hard: 0.0, soft: 0.0, head: 0.0, total: 0.0, sev_hard: 0.0, sev_soft: 0.0 };
             for &(k, w) in &CONTACT_INJURIES {
                 let x = w * c.lean(k) / lean_norm(k);
                 if k.soft_tissue() {
                     s.soft += x;
+                    s.sev_soft += x * severe(k).0;
                 } else {
                     s.hard += x;
+                    s.sev_hard += x * severe(k).0;
                 }
                 if k == InjuryKind::Concussion {
                     s.head += x;
@@ -1226,16 +1231,37 @@ fn lean_sums(cause: Cause) -> LeanSums {
     })[cause as usize]
 }
 
-/// A mix's total and its soft-tissue part (`guarded_mix` in two numbers).
-fn mix_sums(mix: &[(InjuryKind, f64); 19]) -> (f64, f64) {
-    let total: f64 = mix.iter().map(|e| e.1).sum();
-    let soft: f64 = mix.iter().filter(|e| e.0.soft_tissue()).map(|e| e.1).sum();
-    (total, soft)
+/// A mix's sums (`guarded_mix` in numbers): its total and soft-tissue
+/// part, then its serious grades' (`severe`) total and soft-tissue part.
+#[derive(Clone, Copy)]
+struct MixSums {
+    total: f64,
+    soft: f64,
+    sev_total: f64,
+    sev_soft: f64,
+}
+
+impl MixSums {
+    /// The guarded mix's weight over its plain total, with `sev` of the
+    /// serious grades on top: 1 for an unguarded man at a level without them.
+    fn factor(&self, guard: f64, sev: f64) -> f64 {
+        (self.total + (guard - 1.0) * self.soft + sev * (self.sev_total + (guard - 1.0) * self.sev_soft)) / self.total
+    }
+}
+
+fn mix_sums(mix: &[(InjuryKind, f64); 19]) -> MixSums {
+    let sum = |soft_only: bool, sev: bool| -> f64 {
+        mix.iter()
+            .filter(|e| !soft_only || e.0.soft_tissue())
+            .map(|e| e.1 * if sev { severe(e.0).0 } else { 1.0 })
+            .sum()
+    };
+    MixSums { total: sum(false, false), soft: sum(true, false), sev_total: sum(false, true), sev_soft: sum(true, true) }
 }
 
 /// The sprint and plant mixes' sums, worked out once.
-fn strain_sums() -> [(f64, f64); 2] {
-    static SUMS: std::sync::OnceLock<[(f64, f64); 2]> = std::sync::OnceLock::new();
+fn strain_sums() -> [MixSums; 2] {
+    static SUMS: std::sync::OnceLock<[MixSums; 2]> = std::sync::OnceLock::new();
     *SUMS.get_or_init(|| [mix_sums(&SPRINT_INJURIES), mix_sums(&PLANT_INJURIES)])
 }
 
@@ -6198,7 +6224,7 @@ impl<'a> Sim<'a> {
     fn hurt_as(&mut self, i: usize, kind: InjuryKind, cause: Cause) {
         let recovery = self.player(i).traits.recovery;
         // Some bodies heal faster (hidden recovery; proposed, not confirmed).
-        let mut weeks = injury_weeks(kind, self.rng) * (1.3 - 0.03 * recovery);
+        let mut weeks = injury_weeks_in(kind, injury_severe_level(self.level), self.rng) * (1.3 - 0.03 * recovery);
         if kind == InjuryKind::Concussion {
             weeks *= self.concussion.length;
         }
@@ -6249,7 +6275,9 @@ impl<'a> Sim<'a> {
     /// more than heads and the game's mix by body part stays real.
     fn contact_factor(&self, i: usize, cause: Cause) -> (f64, f64) {
         let s = lean_sums(cause);
-        let leaned = s.hard + self.player(i).soft as f64 * s.soft;
+        let guard = self.player(i).soft as f64;
+        let sev = injury_severe_level(self.level);
+        let leaned = s.hard + guard * s.soft + sev * (s.sev_hard + guard * s.sev_soft);
         (leaned / s.total, s.head / leaned)
     }
 
@@ -6257,7 +6285,9 @@ impl<'a> Sim<'a> {
     /// leaned as in `contact_factor`: what a hit that hurts him did.
     fn contact_mix(&self, i: usize, cause: Cause) -> [(InjuryKind, f64); 19] {
         let guard = self.player(i).soft as f64;
-        CONTACT_INJURIES.map(|(k, w)| (k, w * if k.soft_tissue() { guard } else { 1.0 } * cause.lean(k) / lean_norm(k)))
+        let sev = injury_severe_level(self.level);
+        let (mix, _) = severe_mix(&CONTACT_INJURIES, sev);
+        mix.map(|(k, w)| (k, w * if k.soft_tissue() { guard } else { 1.0 } * cause.lean(k) / lean_norm(k)))
     }
 
     /// The injuries a play's work makes rather than one hit, at its end
@@ -6271,7 +6301,9 @@ impl<'a> Sim<'a> {
     /// his proneness and the strength staff's guard. One draw a man.
     pub fn wear(&mut self) {
         let turf = if self.cond.turf { TURF_NON_CONTACT } else { 1.0 };
-        let [(sprint_total, sprint_soft), (plant_total, plant_soft)] = strain_sums();
+        let [sprint_sums, plant_sums] = strain_sums();
+        let (sprint_total, plant_total) = (sprint_sums.total, plant_sums.total);
+        let sev = injury_severe_level(self.level);
         for i in 0..self.agents.len() {
             let a = &self.agents[i];
             let (sprint, plant, grind) = (a.sprint, a.plant, a.grind);
@@ -6300,8 +6332,8 @@ impl<'a> Sim<'a> {
             };
             // The strength staff's guard on the strains, as in `guarded_mix`.
             let base = self.injury_scale * prone * (1.0 + NC_TIRED * tired) * turf * heft;
-            let ps = base * SPRINT_RATE * sprint * (sprint_total + (soft - 1.0) * sprint_soft) / sprint_total;
-            let pp = base * PLANT_RATE * plant * (plant_total + (soft - 1.0) * plant_soft) / plant_total;
+            let ps = base * SPRINT_RATE * sprint * sprint_sums.factor(soft, sev);
+            let pp = base * PLANT_RATE * plant * plant_sums.factor(soft, sev);
             // The part he is playing hurt on, or came back from, goes again
             // more easily (engine gaps item 17), first in each band.
             let sx = self.again_strain(i, &SPRINT_INJURIES, sprint_total, base * SPRINT_RATE * sprint);
@@ -6319,14 +6351,14 @@ impl<'a> Sim<'a> {
                 if u < pg + gx + sx {
                     self.hurt_as(i, weak, Cause::Sprint);
                 } else {
-                    let (mix, _) = guarded_mix(&SPRINT_INJURIES, soft);
+                    let (mix, _) = guarded_mix(&severe_mix(&SPRINT_INJURIES, sev).0, soft);
                     self.hurt(i, &mix, Cause::Sprint);
                 }
             } else if u < pg + gx + ps + sx + pp + px {
                 if u < pg + gx + ps + sx + px {
                     self.hurt_as(i, weak, Cause::Plant);
                 } else {
-                    let (mix, _) = guarded_mix(&PLANT_INJURIES, soft);
+                    let (mix, _) = guarded_mix(&severe_mix(&PLANT_INJURIES, sev).0, soft);
                     self.hurt(i, &mix, Cause::Plant);
                 }
             }
@@ -6529,6 +6561,76 @@ pub fn complication(kind: InjuryKind, u: f64) -> f64 {
     }
     let size = (u * 16_777_216.0).fract();
     1.3 + 1.2 * size * size
+}
+
+/// The serious grade of each kind that a pro club puts straight on injured
+/// reserve (NFL games missed, 2026-12-23): a torn MCL, a meniscus or PCL
+/// repair; an ankle that needs a screw or a TightRope; a hamstring torn off
+/// the bone; a torn labrum, a pectoral, biceps or triceps; a Lisfranc or a
+/// Jones fracture; a nerve or disc in the neck or back; a sports hernia or a
+/// torn adductor; a hand or wrist that needs a plate. Each kind's mild
+/// grades (`injury_weeks`) were sized on the NFL's game-status reports,
+/// which never list a man put on reserve the day after he was hurt: real
+/// 2022-2025, 7.4 of a club's 11 in-season placements a season came
+/// without a report entry (nflverse weekly rosters and injury reports), and
+/// almost half of them stayed there to the season's end. So these come on
+/// top of the mild ones: the share is the serious grade's chance against
+/// the kind's reported injuries, then the serious grade's weeks out, drawn
+/// low-heavy as the rest are. A torn ACL or Achilles, a broken bone, ribs,
+/// a bruise and a concussion have none (their own ranges are the whole of
+/// it; a concussion's long tail is its complication). The NFL only: college
+/// and high school injuries were sized on surveillance that counts every
+/// injury that cost a day, and their week-plus spread reads at real
+/// (`injury_severe_level`). Proposed, not confirmed: every share and range,
+/// set so a world's reserve lists come to real by the week
+/// (`data/real-world/nfl_injured_lists.json`).
+pub const fn severe(k: InjuryKind) -> (f64, f64, f64) {
+    match k {
+        InjuryKind::Knee => (0.42, 8.0, 32.0),
+        InjuryKind::AnkleSprain => (0.12, 6.0, 16.0),
+        InjuryKind::HighAnkleSprain => (0.40, 6.0, 18.0),
+        InjuryKind::Hamstring => (0.16, 6.0, 18.0),
+        InjuryKind::Shoulder => (0.50, 8.0, 32.0),
+        InjuryKind::Foot => (0.40, 8.0, 28.0),
+        InjuryKind::Neck => (0.50, 6.0, 28.0),
+        InjuryKind::Back => (0.20, 6.0, 22.0),
+        InjuryKind::Groin => (0.12, 6.0, 16.0),
+        InjuryKind::Hip => (0.20, 6.0, 18.0),
+        InjuryKind::Quad => (0.20, 6.0, 18.0),
+        InjuryKind::Calf => (0.12, 6.0, 16.0),
+        InjuryKind::Hand => (0.12, 6.0, 14.0),
+        _ => (0.0, 0.0, 0.0),
+    }
+}
+
+/// How much of `severe` a level's games and practices carry: all of it in
+/// the pros, none below (see `severe`).
+pub fn injury_severe_level(level: Level) -> f64 {
+    if level == Level::NFL { 1.0 } else { 0.0 }
+}
+
+/// A mix with each kind's serious grade added at `sev` of its share
+/// (`severe`), and the factor on the injury's chance that adds them on top
+/// of the mild ones. At 0 the mix and the chance are what they were.
+pub fn severe_mix<const N: usize>(mix: &[(InjuryKind, f64); N], sev: f64) -> ([(InjuryKind, f64); N], f64) {
+    let total: f64 = mix.iter().map(|e| e.1).sum();
+    let out = mix.map(|(k, wgt)| (k, wgt * (1.0 + sev * severe(k).0)));
+    let lifted: f64 = out.iter().map(|e| e.1).sum();
+    (out, if total > 0.0 { lifted / total } else { 1.0 })
+}
+
+/// Weeks out for an injury of `kind` at a level carrying `sev` of the
+/// serious grades (`severe`): the serious grade's own chance among the
+/// kind's injuries, then its weeks; otherwise `injury_weeks`. At 0 it draws
+/// exactly as `injury_weeks` does.
+pub fn injury_weeks_in(kind: InjuryKind, sev: f64, rng: &mut Rng) -> f64 {
+    let (share, lo, hi) = severe(kind);
+    let s = sev * share;
+    if s > 0.0 && rng.next() < s / (1.0 + s) {
+        let u = rng.next();
+        return (lo + (hi - lo) * u * u) * complication(kind, u);
+    }
+    injury_weeks(kind, rng)
 }
 
 /// A body part that is hurt or still healing (re-injury, engine gaps item

@@ -2329,7 +2329,7 @@ Games missed by position on a small world, seed 271 (new; scale 0.05, three year
 | injuries that cost a game, a player-season | 0.31 | 0.32 | about 0.42 |
 | game injuries costing a week or more, a team game | 0.897 | 0.984 | about 1.10 |
 
-Main's world put the games missed on the backs (3.09 a player-season, 2.3 times real) and almost none on the line. After, every position but the kickers and punters sits at 47-94% of its real count: quarterbacks (47%), tight ends (50%) and the line (58%) farthest under, the interior line and safeties (93%) closest. The world's NFL games run fewer injuries than the test league on both builds (0.984 a team game after, against 1.084). The world's own season rows give 0.37 games missed a player-season on main and 0.39 after: they leave out games on injured reserve, which nflverse's count keeps (minor bug 415).
+Main's world put the games missed on the backs (3.09 a player-season, 2.3 times real) and almost none on the line. After, every position but the kickers and punters sits at 47-94% of its real count: quarterbacks (47%), tight ends (50%) and the line (58%) farthest under, the interior line and safeties (93%) closest. The world's NFL games run fewer injuries than the test league on both builds (0.984 a team game after, against 1.084). The world's own season rows give 0.37 games missed a player-season on main and 0.39 after: they leave out games on injured reserve, which nflverse's count keeps (minor bug 415, fixed 2026-12-23: the rows count reserve, `docs/reference/how-it-works/injuries.md`, "Serious injuries and the reserve list (NFL)").
 
 The world's college and high school games rise more than the test leagues. Week-plus injuries a team game: college 0.963 to 1.103 and high school 0.664 to 0.792, where the FBS test league went 0.956 to 0.957 and the high school one 0.558 to 0.588. Measured on the college games, about 60% of the rise is on grass and 40% the turf's lean:
 
@@ -2352,7 +2352,7 @@ Still off:
 - High school week-plus injuries rose 5% on the default seed (0.558 to 0.588), 7% on four and 10% on four over main 590101e, most of it piles, where more men are around the ball (0.088 a team game, against 0.081 in the NFL).
 - The levels draw together on four seeds (the NFL 1.08 times FBS after, 1.15 on main; FBS 1.68 times high school, 1.74 on main; over main 590101e 1.05 and 1.68; real college games 2.5 times high school's): piles fall least from level to level.
 - In the world, college and high school week-plus injuries rose 15% and 19% (above): turf, and piles that run higher than the test league's.
-- The world's NFL season rows read 0.39 games missed a player-season against nflverse's 1.2, as they leave out games on injured reserve (minor bug 415).
+- The world's NFL season rows read 0.39 games missed a player-season against nflverse's 1.2, as they leave out games on injured reserve (minor bug 415, fixed 2026-12-23).
 - The hit at the catch point almost never hurts anyone (under 0.001 a team game): the engine rarely knocks a ball loose with a hit, and a catch held on to is a tackle.
 - The NFL's game concussions are 0.44 a game (real 0.45 in 2024, 0.59 in 2025).
 - The sideline's sizes (11.7% of injuries back in, after about 12 plays) have no real count on file to check against.
@@ -6614,37 +6614,6 @@ The swing went because the check switched on and off with each opponent's film. 
 
 Sizes proposed, not confirmed.
 
-## The 2026 rule books and Texas's overtime (2026-12-22)
-
-**Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.
-
-**What changed on the field in 2026.**
-- **College:** offensive pass interference is 10 yards (15 before). A man's first targeting foul of a season costs him only the game he is in, his second the next game's first half too, a third or later the whole next game. A coach has two challenges and gets a third by winning one (one challenge before). A team that makes a fair catch may kick a free kick through the uprights, as the NFL and high school have always had it.
-- **The NFL:** either team may declare an onside kick at any time (only a trailing one in 2025, and only in the fourth quarter in 2024). The receiving team keeps five men on the setup line, not six (seven in 2024). A touchback on a kick from the 50 comes out to the 20. A kick out of bounds or short of the landing zone is spotted 25 yards from the kick, wherever a foul moved it (it was always the 40).
-- **Texas high schools:** the NCAA's overtime from the 25, its touchback and fair catch on kickoffs, its two-minute timeout from 2025 and its fair catch kick from 2026, and no running clock on a big lead. **Massachusetts through 2018:** the NCAA's overtime.
-
-**How it works.** Each is read off the season's own book (`game/rules.rs`, `Rules::for_year`, `high_school`, `setup_line`, `touchback_from`, `onside_declared`, `fair_catch_kick`; `game/fouls.rs`, `penalty`, `kick_out_spot`; `game/live.rs`, `Replay`; `world/folk/rules.rs`, `carries_half`), so a 2025 game still plays 2025's. The facts by season are in `docs/reference/how-it-works/match-engine.md`.
-- The NFL's third challenge has come after one win since 2024, not two; the engine asked for two in every season.
-- An onside kick that has to be declared surprises nobody, so NFL staffs no longer try one on the look and your plan doesn't offer it.
-- A kicker whose leg reaches past the end line with yards to spare, as from the 50 after a foul, kicks it out of the back (`THROUGH`). He used to aim five yards deep from anywhere.
-- The win chance starts a Texas overtime from the 25 too.
-
-**What it does** (`match_check` at 1,600 games, seed 3; the kick through the end zone came after these runs).
-
-| | before the setup line | 2026 | 2025 | 2024 | real 2025 |
-|---|---|---|---|---|---|
-| NFL points a team game | 24.92 | 24.80 | 24.97 | 24.37 | 22.51 (2021-25) |
-| NFL kickoff return | 27.1 | 27.5 | 27.5 | 27.4 | 25.9 |
-| NFL kickoff touchbacks | 27.7% | 27.6% | 28.2% | 25.5% | 22.0% |
-
-FBS games score 24.73 a team game under 2026's book and 24.64 under 2025's, with 48.2 penalty yards against 49.3. The number of men on the setup line barely moves the return; standing them on it, not spread through the zone, adds 0.4 yards.
-
-**What is left.**
-- A side weighs the fair catch kick only as a half runs out, never in the NFL's timed overtime, and a missed one isn't live for a return in the NFL.
-- Massachusetts's other rules of its own before 2019 aren't in the book.
-
-Proposed, not confirmed: where the men off the setup line stand, 15 seconds as the most time left for a staff's fair catch kick, `THROUGH` and `SHORT_TB` (a touchback at the 25 or worse is taken over a return), and the UIL taking each NCAA change the same season.
-
 ## College runs, sacks and picks (2026-12-23)
 
 **Real.** FBS against FBS, 2023-24 (cfbfastR): 11.8 drives a team game at 2.13 points each, 5.17 yards a carry with 15.3% of runs stopped for nothing, 60.8% completed, 6.0% of dropbacks sacked, 2.6% of throws picked, 42.3% of plays a success. In a built world's games (seed 661) FBS teams scored 26.2 points (27.0 real), but by runs that gained 5.80 a carry, over 8.4% sacks and 1.9% picks.
@@ -6680,3 +6649,77 @@ World 661's FBS teams run 11.2 drives a team game (10.9 before; real 11.8) at 2.
 - Passers throw 31 yards or more in the air on 7.2% of throws (real 4.0%) since the one-on-one deep ball, and 11 to 20 on 17.8% (19.4%).
 
 The typical men of every position but quarterback are still the test league's. Sizes proposed, not confirmed.
+
+## The 2026 rule books and Texas's overtime (2026-12-22)
+
+**Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.
+
+**What changed on the field in 2026.**
+- **College:** offensive pass interference is 10 yards (15 before). A man's first targeting foul of a season costs him only the game he is in, his second the next game's first half too, a third or later the whole next game. A coach has two challenges and gets a third by winning one (one challenge before). A team that makes a fair catch may kick a free kick through the uprights, as the NFL and high school have always had it.
+- **The NFL:** either team may declare an onside kick at any time (only a trailing one in 2025, and only in the fourth quarter in 2024). The receiving team keeps five men on the setup line, not six (seven in 2024). A touchback on a kick from the 50 comes out to the 20. A kick out of bounds or short of the landing zone is spotted 25 yards from the kick, wherever a foul moved it (it was always the 40).
+- **Texas high schools:** the NCAA's overtime from the 25, its touchback and fair catch on kickoffs, its two-minute timeout from 2025 and its fair catch kick from 2026, and no running clock on a big lead. **Massachusetts through 2018:** the NCAA's overtime.
+
+**How it works.** Each is read off the season's own book (`game/rules.rs`, `Rules::for_year`, `high_school`, `setup_line`, `touchback_from`, `onside_declared`, `fair_catch_kick`; `game/fouls.rs`, `penalty`, `kick_out_spot`; `game/live.rs`, `Replay`; `world/folk/rules.rs`, `carries_half`), so a 2025 game still plays 2025's. The facts by season are in `docs/reference/how-it-works/match-engine.md`.
+- The NFL's third challenge has come after one win since 2024, not two; the engine asked for two in every season.
+- An onside kick that has to be declared surprises nobody, so NFL staffs no longer try one on the look and your plan doesn't offer it.
+- A kicker whose leg reaches past the end line with yards to spare, as from the 50 after a foul, kicks it out of the back (`THROUGH`). He used to aim five yards deep from anywhere.
+- The win chance starts a Texas overtime from the 25 too.
+
+**What it does** (`match_check` at 1,600 games, seed 3; the kick through the end zone came after these runs).
+
+| | before the setup line | 2026 | 2025 | 2024 | real 2025 |
+|---|---|---|---|---|---|
+| NFL points a team game | 24.92 | 24.80 | 24.97 | 24.37 | 22.51 (2021-25) |
+| NFL kickoff return | 27.1 | 27.5 | 27.5 | 27.4 | 25.9 |
+| NFL kickoff touchbacks | 27.7% | 27.6% | 28.2% | 25.5% | 22.0% |
+
+FBS games score 24.73 a team game under 2026's book and 24.64 under 2025's, with 48.2 penalty yards against 49.3. The number of men on the setup line barely moves the return; standing them on it, not spread through the zone, adds 0.4 yards.
+
+**What is left.**
+- A side weighs the fair catch kick only as a half runs out, never in the NFL's timed overtime, and a missed one isn't live for a return in the NFL.
+- Massachusetts's other rules of its own before 2019 aren't in the book.
+
+Proposed, not confirmed: where the men off the setup line stand, 15 seconds as the most time left for a staff's fair catch kick, `THROUGH` and `SHORT_TB` (a touchback at the 25 or worse is taken over a return), and the UIL taking each NCAA change the same season.
+
+## Morale on the field (people gaps 1 and 6, 2026-12-23)
+
+The cause: `game/talk.rs` put each man's mood into his fire, focus and composure going in (`mind_now`), but the game kept only what a talk changed (`land`: after less before), so mood sat on both sides and cancelled out. The people gap read (`afm/gap-research-people/people-gaps.md` in the project folder) measured it on 6,000 NFL games an arm: a whole team at mood -0.6 lost 0.01 points a game (± 0.15). And every AI team's players took one flat belief in their coach from his relationships rating (`world/season.rs`, `game_mind`), so a hated and a loved AI coach got the same from their men.
+
+What changed (how it works: `docs/reference/how-it-works/match-engine.md`, "His mood and belief, all game"; `people.md`, "His belief in the coach on game day"):
+
+- Before the kickoff and again at halftime each man's mind at his mood and belief is read against the same man at his own baseline (mood 0, belief 0.5), through the same work a talk's change is, and the pulse keeps it all game under the talks (`talk::stand`, `Stand`, `Pulse::standing`, `Pulse::fade`).
+- It is uneven by makeup: a bad mood and a lost belief cost effort by (1 - pride) and focus by (1 - pride / 2), pride from his professionalism and competitiveness (`talk::pride`); effort reads against his own pitch of fire, so a man who comes in past it loses no power. A room down 14 or more at halftime that has stopped playing for its coach folds half again (`QUIT_BEHIND`). A good mood and a strong belief lift a little.
+- Every team's players believe their head coach by their own trust in him, as the camp read and the season keep it; a coach the trust isn't about gets a fresh man's trust (`game_mind`).
+- No flat team bonus: nothing reads the room's average.
+
+What it does (`fire_check mood <level> 6000 733`: team 0 of the test league with every man set to the arm, against the same team at mood 0 and belief 0.5, the same games and seeds; the margin a game less that, ± its standard error over 40 blocks). The first sizes (half of these) moved the NFL's quit room only 0.56 points; doubled, it is under the rest of the field's noise but visible:
+
+| Arm | NFL margin | FBS margin | Starters' power, focus (NFL) |
+|---|---|---|---|
+| mood -0.6 | -0.62 (0.23) | -0.67 (0.22) | -0.67, -0.82 |
+| mood -0.3 | -0.46 (0.24) | -0.17 (0.23) | -0.33, -0.41 |
+| mood -0.15 | -0.20 (0.18) | +0.12 (0.26) | -0.17, -0.21 |
+| mood +0.15 | +0.18 (0.20) | +0.15 (0.22) | +0.06, 0 |
+| mood +0.3 | +0.02 (0.18) | -0.06 (0.21) | +0.12, 0 |
+| mood +0.6 | +0.33 (0.20) | +0.25 (0.23) | +0.24, 0 |
+| belief 0.2 | -0.49 (0.21) | -0.22 (0.23) | -0.33, 0 |
+| belief 0.8 | +0.03 (0.21) | +0.21 (0.24) | +0.09, 0 |
+| lost the room (mood -0.6, belief 0.2) | -0.90 (0.21) | -1.37 (0.21) | -1.03, -0.82 |
+
+Power in rating points of Strength, Lower Body and Pursuit (Motor and the first step with them), focus in trait points of Discipline and Concentration; composure moves 0.29 trait points at ±0.6 either way. By pride, a quit room costs its loosest starters (pride under 0.4) 1.34 power points and its proudest (over 0.6) 0.74 at the NFL; 1.19 and 0.37 in the FBS.
+
+Why this size: a room that has quit on its coach is rare and real football doesn't price it apart from talent; the effect is meant to be noteworthy and never to beat talent (a point a game is about 3% of a win). Every size proposed, not confirmed.
+
+**No spiral** (`mood_check run`, the seed 733 world at scale 0.03 with one past year, built once and played from 1 July on the engine twice, on main 034c040 and with this change; 3 December):
+
+| | Before | After |
+|---|---|---|
+| FBS teams winning a quarter or less / three quarters or more | 28 / 38 | 25 / 32 |
+| Other colleges, the same | 58 / 51 | 46 / 39 |
+| NFL, the same | 6 / 3 | 8 / 4 |
+| FBS mood since August, the losers / the winners | -0.120 / +0.068 | -0.135 / +0.073 |
+| FBS men unhappy, the losers / the winners | 36.6% / 4.9% | 38.5% / 5.1% |
+| "Lost the locker room" stories by 1 March | 5 | 11 |
+| Portal entries; head coaches changed (college, NFL) | 5,592; 191, 8 | 5,379; 152, 4 |
+
+Records grow no more lopsided: a losing team's room averages about -0.13, worth about 0.15 points a game, under a twentieth of a win over a season. One world and one season, so the stories, the portal and the coaching changes are within what another draw of results moves; the losing rooms run a little lower, which may be why more stories opened.
