@@ -12,8 +12,9 @@
 //!   that shuts him out, `shuts_out`), said as a fact the game doesn't
 //!   prove false (one it can't check counts on his trust in you, as item
 //!   3's do). A fact that shuts him out is backed by the room at his spot
-//!   with as many men staying as it has starting places, or your staff's
-//!   plan with no starting job for a transfer (`pitch::straight_backed`).
+//!   with as many men ahead of him staying as it has starting places
+//!   (`spot_room`), or your staff's plan with no starting job for a
+//!   transfer (`pitch::straight_backed`).
 //!   A sting or a doubt with no fact stays what it was: a jab costs trust
 //!   (item 4), and putting a topic off tells him nothing true.
 //! - **A hard truth about your program**: the same on any other want of his

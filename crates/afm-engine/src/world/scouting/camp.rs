@@ -9,13 +9,24 @@
 //!
 //! Who comes (`odds`): a kid has the June camps his family and his standing
 //! give him (`times::camps_wanted`), and he spreads them over the schools
-//! that hold camps (FBS and FCS, and yours): each school's name (`draw`),
-//! how near it is, a big name's pull reaching further (`near`), and what
-//! the trip costs his family (`trip`). A school that wants him weighs
-//! `WANTED` times as much, yours when he is on your board, theirs when they
-//! offered him; a kid committed elsewhere mostly stays away. Your share of
-//! his camps is your weight over the sum. He comes to one of your two
-//! Saturdays. A kid you invited comes to the next one whatever the draw.
+//! that hold camps (FBS and FCS, and yours), each read from his own town:
+//! how near it is, a big name's pull reaching further (`near`), what the
+//! trip costs his family (`far`), and its name (`draw`). What the name is
+//! worth to him depends on who he is (`standing`). A kid the services rate
+//! chases the biggest names (`STEEP`). A kid nobody has rated goes to be
+//! found, and a coach who could take him counts for more than a famous one
+//! who won't look his way, so the small school down the road is nearly as
+//! good a day as the giant beside it (`STEEP_UNKNOWN`). A school that wants
+//! him weighs `WANTED` times as much, yours when he is on your board,
+//! theirs when they offered him; a kid committed elsewhere mostly stays
+//! away. Your share of his camps is your weight over the sum.
+//!
+//! How many days (`plan`): a staff can coach so many kids in a day
+//! (`SEATS`), so a school with more sign-ups than its two Saturdays hold
+//! opens more dates, as the big ones do (Ohio State four to nine one-day
+//! camps a June, Penn State three to six). You run the Saturdays, your
+//! staff the rest. A kid comes to one of them; a kid you invited comes to
+//! your next Saturday whatever the draw.
 //!
 //! Your seat only: the other schools' camps are `times::camps`, and AI
 //! staffs get this channel with lane NR15. Every size here is the build's
@@ -41,8 +52,12 @@ use crate::world::{Person, Stage, World, geo, recruiting, times};
 /// The head coach's own name in a camp's draw; the rest is the program's
 /// prestige (as your clinic's, lane NR8).
 pub const COACH_NAME: f64 = 0.4;
-/// How steeply kids choose the bigger name.
+/// How steeply a kid the services rate chooses the bigger name, and one
+/// nobody has rated.
 pub const STEEP: f64 = 1.5;
+pub const STEEP_UNKNOWN: f64 = 0.5;
+/// The stars at which a kid shops by the name alone.
+pub const RATED: f64 = 4.0;
 /// Miles at which a school's pull has halved, from a nameless school's to
 /// the biggest name's; it falls with the cube of the miles past that, so
 /// most of a crowd is local and the rest comes a few from each state.
@@ -50,17 +65,28 @@ pub const HALF: (f64, f64) = (50.0, 150.0);
 /// A trip up to this many miles is a day's drive any family can make; past
 /// the second it is a flight, which only money pays for.
 pub const TRIP: (f64, f64) = (250.0, 600.0);
-/// A school that wants him (your board, their offer) weighs this many
-/// times as much in his choice.
+/// How many times as much a school that offered him weighs in his choice (a
+/// recruit camps where he is wanted), and yours when he is on your board and
+/// your staff has asked him to come.
+pub const OFFERED: f64 = 30.0;
 pub const WANTED: f64 = 6.0;
-/// How much a kid committed to another school still weighs your camp.
+/// How much a kid committed to one school still weighs another's camp.
 pub const COMMITTED: f64 = 0.15;
 /// The most likely any kid is to come in a June.
 pub const MOST: f64 = 0.9;
-/// Kids one position coach flags off a camp day, and the most the letter
-/// names.
+/// The kids a staff can teach, time and watch in a one-day camp, and the
+/// most one-day camps a school holds in a June.
+pub const SEATS: f64 = 450.0;
+pub const MOST_DAYS: usize = 8;
+/// The dates your staff adds, in days from the second Saturday, the first
+/// one first: the Wednesdays, the Sunday and the Friday around your two,
+/// then the day after each.
+const MORE: [i32; MOST_DAYS - 2] = [4, -3, -6, 6, 1, 8];
+/// Kids one position coach flags off a camp day, the most the letter names,
+/// and the fewest when a June of many camps shares two Saturdays' worth.
 pub const FLAGS_EACH: usize = 2;
 pub const FLAGS: usize = 8;
+const FLAGS_LEAST: usize = 3;
 /// Walk-ups from one school that bring their coach along (the kids on your
 /// board always count as a contact with theirs).
 pub const BROUGHT: usize = 3;
@@ -73,9 +99,48 @@ pub const GROUP_SEEN: usize = 24;
 /// Keeps the camp's draws apart from every other keyed draw.
 const SALT: u64 = 0xCA4B_0009;
 
-/// Your one-day camps: the second and third Saturdays of June.
+/// The one-day camps you run: the second and third Saturdays of June.
 pub fn days(season: i32) -> [Date; 2] {
     crate::world::ground::week::beat::camp_days(season)
+}
+
+/// The dates a June's sign-ups need: your two Saturdays, and one more for
+/// each further `SEATS` kids expected.
+pub fn dates_for(expected: f64, season: i32) -> Vec<Date> {
+    let two = days(season);
+    let n = ((expected / SEATS).ceil() as usize).clamp(2, MOST_DAYS);
+    let mut v: Vec<Date> = two.into_iter().chain(MORE.iter().take(n - 2).map(|&k| two[0].add(k))).collect();
+    v.sort_unstable();
+    v
+}
+
+/// The dates your staff opened this June (`plan`), once it has.
+fn opened(w: &World, prog: usize, season: i32) -> Option<&Vec<Date>> {
+    let (p, v) = w.scouting.dept.camps.as_ref()?;
+    (*p as usize == prog && v.first().is_some_and(|d| d.year() == season)).then_some(v)
+}
+
+pub(crate) fn planned(w: &World, prog: usize, season: i32) -> bool {
+    opened(w, prog, season).is_some()
+}
+
+/// Your camp dates this June: the ones your staff opened, or your two
+/// Saturdays.
+pub fn dates(w: &World, prog: usize, season: i32) -> Vec<Date> {
+    opened(w, prog, season).cloned().unwrap_or_else(|| days(season).to_vec())
+}
+
+/// The camps your staff runs without you this June, first to last.
+pub fn staff_days(w: &World, prog: usize, season: i32) -> Vec<Date> {
+    let two = days(season);
+    dates(w, prog, season).into_iter().filter(|d| !two.contains(d)).collect()
+}
+
+/// Camp sign-up opens (1 May): your staff opens the June dates its
+/// sign-ups need, and keeps to them.
+pub(crate) fn plan(w: &mut World, prog: usize, season: i32) {
+    let expected: f64 = odds(w, prog, season).iter().map(|x| x.1).sum();
+    w.scouting.dept.camps = Some((prog as u32, dates_for(expected, season)));
 }
 
 /// How big a name a camp has (0-1): the program's prestige and its head
@@ -98,47 +163,93 @@ fn far(miles: f64) -> f64 {
     ((miles - TRIP.0) / (TRIP.1 - TRIP.0)).clamp(0.0, 1.0)
 }
 
-/// A camp's weight in a kid's choice, without his money: what any family
-/// can reach, and what only money reaches.
-fn weigh(draw: f64, miles: f64) -> (f64, f64) {
-    let v = draw.max(0.02).powf(STEEP) * near(draw, miles);
-    (v * (1.0 - far(miles)), v * far(miles))
+/// A camp's weight in a kid's choice, by what any family can reach and what
+/// only money reaches: to a rated kid, and to one nobody has rated.
+#[derive(Clone, Copy, Default)]
+struct Pull {
+    rated: (f64, f64),
+    unknown: (f64, f64),
 }
 
-/// Every other school that holds camps, as each state's kids see it (from
-/// the state's center).
+impl Pull {
+    fn plus(self, o: Pull, times: f64) -> Pull {
+        let sum = |a: (f64, f64), b: (f64, f64)| (a.0 + times * b.0, a.1 + times * b.1);
+        Pull { rated: sum(self.rated, o.rated), unknown: sum(self.unknown, o.unknown) }
+    }
+
+    /// What it weighs to a family with this money (rated, unknown).
+    fn to(self, money: f64) -> (f64, f64) {
+        (self.rated.0 + self.rated.1 * money, self.unknown.0 + self.unknown.1 * money)
+    }
+}
+
+fn weigh(draw: f64, miles: f64) -> Pull {
+    let (name, near, far) = (draw.max(0.02), near(draw, miles), far(miles));
+    let split = |v: f64| (v * near * (1.0 - far), v * near * far);
+    Pull { rated: split(name.powf(STEEP)), unknown: split(name.powf(STEEP_UNKNOWN)) }
+}
+
+/// How far a kid shops by the name (0-1): the stars the services gave him.
+fn standing(p: &Person) -> f64 {
+    (p.stars as f64 / RATED).clamp(0.0, 1.0)
+}
+
+/// Every other school that holds camps, as the kids of each town see it.
 struct Hosts {
-    /// Program index to its place in a state's row.
-    at: Vec<Option<usize>>,
-    /// Each state's row: every host's weight.
-    by: Vec<Vec<(f64, f64)>>,
-    /// Each state's sum over the hosts.
-    sum: Vec<(f64, f64)>,
+    /// Each program that holds camps: its name and its campus.
+    of: Vec<Option<(f64, (f64, f64))>>,
+    /// Each high school's place, and after them each state's center.
+    places: Vec<(f64, f64)>,
+    /// Each place's sum over the hosts.
+    sum: Vec<Pull>,
+    schools: usize,
+}
+
+impl Hosts {
+    /// The place a kid lives in.
+    fn home(&self, p: &Person) -> usize {
+        if p.hs < self.schools { p.hs } else { self.schools + p.home_state.min(geo::STATE_CENTERS.len() - 1) }
+    }
 }
 
 fn hosts(w: &World, prog: usize) -> Hosts {
     let year = w.year;
-    let list: Vec<usize> = (0..w.programs.len())
-        .filter(|&j| j != prog && times::camp_host_ok(&w.programs[j]) && w.programs[j].plays(year))
-        .collect();
-    let mut at = vec![None; w.programs.len()];
-    let mut places = Vec::with_capacity(list.len());
-    for (k, &j) in list.iter().enumerate() {
-        at[j] = Some(k);
-        let p = &w.programs[j];
-        places.push((draw(w, p), geo::campus(p.state, &p.city)));
-    }
-    let by: Vec<Vec<(f64, f64)>> = geo::STATE_CENTERS
+    let of: Vec<Option<(f64, (f64, f64))>> = w
+        .programs
         .iter()
-        .map(|&(_, lat, lon)| places.iter().map(|&(dr, c)| weigh(dr, geo::miles_between((lat, lon), c))).collect())
+        .enumerate()
+        .map(|(j, p)| {
+            (j != prog && times::camp_host_ok(p) && p.plays(year)).then(|| (draw(w, p), geo::campus(p.state, &p.city)))
+        })
         .collect();
-    let sum = by.iter().map(|v| v.iter().fold((0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1))).collect();
-    Hosts { at, by, sum }
+    let schools = w.high_schools.len();
+    let places: Vec<(f64, f64)> = w
+        .high_schools
+        .iter()
+        .map(|h| geo::place(h.state, &h.town))
+        .chain(geo::STATE_CENTERS.iter().map(|&(_, lat, lon)| (lat, lon)))
+        .collect();
+    // Schools of one town read the same, so each place is summed once.
+    let bits = |a: (f64, f64)| (a.0.to_bits(), a.1.to_bits());
+    let mut towns: Vec<(f64, f64)> = places.clone();
+    towns.sort_unstable_by_key(|&a| bits(a));
+    towns.dedup_by_key(|a| bits(*a));
+    let sums: Vec<Pull> = towns
+        .par_iter()
+        .map(|&t| {
+            of.iter().flatten().fold(Pull::default(), |s, &(dr, c)| s.plus(weigh(dr, geo::miles_between(t, c)), 1.0))
+        })
+        .collect();
+    let sum = places
+        .iter()
+        .map(|&a| towns.binary_search_by_key(&bits(a), |&t| bits(t)).map_or(Pull::default(), |k| sums[k]))
+        .collect();
+    Hosts { of, places, sum, schools }
 }
 
 /// Everyone who may come to your camps this June, with his chance of
 /// coming at all (people index, chance; in person order). The sum is the
-/// two days' expected crowd, short of the kids you invited.
+/// June's expected crowd over all your dates, short of the kids you invited.
 pub fn odds(w: &World, prog: usize, season: i32) -> Vec<(usize, f64)> {
     let mut board = dept::watch(w, prog);
     board.sort_unstable();
@@ -150,10 +261,8 @@ fn odds_with(w: &World, prog: usize, season: i32, board: &[usize]) -> Vec<(usize
     let mine = draw(w, p);
     let hosts = hosts(w, prog);
     let campus = geo::campus(p.state, &p.city);
-    // Your campus from each high school's town.
-    let miles: Vec<f64> = (0..w.high_schools.len())
-        .map(|h| geo::miles_between(recruiting::home_place(&w.high_schools, h, w.high_schools[h].state), campus))
-        .collect();
+    // Your camp from each place.
+    let ours: Vec<Pull> = hosts.places.iter().map(|&a| weigh(mine, geo::miles_between(a, campus))).collect();
     w.people
         .par_iter()
         .enumerate()
@@ -166,25 +275,29 @@ fn odds_with(w: &World, prog: usize, season: i32, board: &[usize]) -> Vec<(usize
                 (on_board && q.stage == Stage::HighSchool).then(|| times::camps_wanted(q, 1.0))
             })?;
             let money = q.bg.money.clamp(0.0, 1.0);
-            let pay = |x: (f64, f64)| x.0 + x.1 * money;
-            let miles = miles.get(q.hs).copied().unwrap_or_else(|| geo::miles(p.state, q.home_state));
+            let home = hosts.home(q);
             let yours = q.cal.offers.contains(&prog) || q.cal.early_offers.iter().any(|o| o.0 == prog);
-            let mut us = pay(weigh(mine, miles));
-            match q.cal.commit {
-                Some((j, _, _)) if j != prog => us *= COMMITTED,
-                _ if on_board || yours => us *= WANTED,
-                _ => {}
-            }
-            let st = q.home_state.min(hosts.by.len() - 1);
-            let mut them = pay(hosts.sum[st]);
+            let warm = match q.cal.commit {
+                Some((j, _, _)) if j != prog => COMMITTED,
+                Some(_) => OFFERED,
+                None if yours => OFFERED,
+                None if on_board => WANTED,
+                None => 1.0,
+            };
+            let mut them = hosts.sum[home];
             let mut asked: Vec<usize> = q.cal.offers.clone();
             asked.extend(q.cal.early_offers.iter().map(|o| o.0));
             asked.sort_unstable();
             asked.dedup();
-            for k in asked.into_iter().filter_map(|j| hosts.at.get(j).copied().flatten()) {
-                them += (WANTED - 1.0) * pay(hosts.by[st][k]);
+            for (dr, c) in asked.into_iter().filter_map(|j| hosts.of.get(j).copied().flatten()) {
+                them = them.plus(weigh(dr, geo::miles_between(hosts.places[home], c)), OFFERED - 1.0);
             }
-            let share = us / (us + them).max(1e-12);
+            // Yours already, he has little to look for anywhere else.
+            let others = if q.cal.commit.is_some_and(|c| c.0 == prog) { COMMITTED } else { 1.0 };
+            let (us, them) = (ours[home].to(money), them.to(money));
+            let part = |us: f64, them: f64| warm * us / (warm * us + others * them).max(1e-12);
+            let rated = standing(q);
+            let share = rated * part(us.0, them.0) + (1.0 - rated) * part(us.1, them.1);
             let chance = (1.0 - (-camps * share).exp()).min(MOST);
             (chance > 1e-6).then_some((i, chance))
         })
@@ -202,7 +315,8 @@ pub(crate) fn campers(w: &World, prog: usize, d: Date) -> Vec<usize> {
     let mut sorted = board.clone();
     sorted.sort_unstable();
     let key = readers::staff_key(Staff::Program(prog)) ^ SALT ^ (season as u64) << 40;
-    let second = days(season)[1] == d;
+    let dates = dates(w, prog, season);
+    let yours = days(season).contains(&d);
     // A kid at another school's camp today can't be at yours too.
     let mut in_state: Vec<Vec<usize>> = vec![Vec::new(); w.states.len()];
     for (j, g) in w.programs.iter().enumerate() {
@@ -216,7 +330,7 @@ pub(crate) fn campers(w: &World, prog: usize, d: Date) -> Vec<usize> {
             let q = &w.people[i];
             let id = q.player.id as u64;
             key_uniform(key, id) < chance
-                && (key_uniform(key ^ 0x5A7, id) < 0.5) == second
+                && dates[((key_uniform(key ^ 0x5A7, id) * dates.len() as f64) as usize).min(dates.len() - 1)] == d
                 && !at_yours(w, q.player.id, season)
                 && times::camp_host(w, q, d, Some(prog), &in_state[q.home_state]).is_none()
         })
@@ -227,7 +341,7 @@ pub(crate) fn campers(w: &World, prog: usize, d: Date) -> Vec<usize> {
         .dept
         .asks
         .iter()
-        .filter(|a| a.1 == Kind::Camp)
+        .filter(|a| yours && a.1 == Kind::Camp)
         .filter_map(|a| super::place(w, a.0))
         .filter(|&i| w.people[i].stage == Stage::HighSchool)
         .collect();
@@ -352,7 +466,9 @@ fn watch_walk_ups(w: &mut World, prog: usize, walk_ups: &[(usize, u32)], d: Date
         out.extend(v);
     }
     out.sort_by(|a, b| order(look, a, b));
-    out.truncate(FLAGS);
+    // More camps in a June are more of the same sign-ups, not more finds.
+    let camps = dates(w, prog, d.year()).len();
+    out.truncate((2 * FLAGS / camps).clamp(FLAGS_LEAST, FLAGS));
     out
 }
 
@@ -475,6 +591,9 @@ fn letter(w: &mut World, prog: usize, d: Date, kids: &[usize], ours: usize, walk
         open.push_str(" All of them signed up on their own.");
     }
     open.push_str(" Every one is measured and timed.");
+    if !days(d.year()).contains(&d) {
+        open.push_str(" The staff ran this one; the Saturdays are yours.");
+    }
     let mut body = vec![open];
     let on_leads = leads::seat(w) == Some(prog);
     let mut found: Vec<u32> = Vec::new();

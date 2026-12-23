@@ -1153,6 +1153,27 @@ fn adj(hs: &HsSeasonState, school: usize, week: usize) -> f64 {
     hs.out.get(&school).and_then(|v| v.get(week)).copied().unwrap_or(0.0)
 }
 
+/// Each game (winner, loser) as its two teams' players take it
+/// (`folk::season_mood`): their season's feel moves with the result against
+/// the chance they had.
+fn rooms_feel(w: &mut World, games: &[(usize, usize)], playoff: bool) {
+    use super::folk::{Team, season_mood};
+    let hs = w.hs_season.as_ref().unwrap();
+    let felt: Vec<season_mood::Played> = games
+        .iter()
+        .map(|&(wn, l)| season_mood::Played {
+            teams: [wn, l].map(Team::High),
+            won: Some(true),
+            chance: win_chance(hs.results[wn].strength, hs.results[l].strength, HS_SPREAD, 0.0),
+            margin: None,
+            big: playoff,
+        })
+        .collect();
+    for g in &felt {
+        season_mood::played(w, g, None);
+    }
+}
+
 /// One Friday of a state's regular season: every classification plays.
 fn play_week(w: &mut World, s: usize, k: usize, d: Date) {
     let seed = w.options.seed as u64 ^ (w.year as u64) << 24 ^ (k as u64) << 8 ^ 0x6761;
@@ -1236,12 +1257,13 @@ fn play_week(w: &mut World, s: usize, k: usize, d: Date) {
         }
     }
     let played = engine_games(w, s, k, &engine, (d, &wx), false, seed ^ 0x55);
-    let hs = w.hs_season.as_mut().unwrap();
     let mut all: Vec<(usize, usize)> = outcomes.clone();
     for (&(h, a, _), home_wins) in engine.iter().zip(played) {
         all.push(if home_wins { (h, a) } else { (a, h) });
     }
     let teams: Vec<usize> = all.iter().flat_map(|&(a, b)| [a, b]).collect();
+    rooms_feel(w, &all, false);
+    let hs = w.hs_season.as_mut().unwrap();
     // The season so far, for the playoff ratings, and district records (U-d).
     for &(wn, l) in &all {
         hs.played.push((wn as u32, l as u32));
@@ -1616,6 +1638,13 @@ pub(crate) fn squad_team(
             temper: coach.map_or(10.0, |c| w.coaches[c].personality.temper),
         },
     );
+    // Your assistants a ruling keeps off the sideline: fewer eyes on their
+    // side, so it adjusts less during the game (infractions lane IF7).
+    if seat {
+        for (offense, c) in [(true, &mut team.staff.offense), (false, &mut team.staff.defense)] {
+            c.adaptation = (c.adaptation - w.hs_staff_missed(h, offense)).max(1.0);
+        }
+    }
     super::guide::apply(w, &mut team, guide, coach, coach);
     team.give_orders(crate::player::Level::HS);
     if varsity && w.seat_school() == Some(h) {
@@ -2270,6 +2299,9 @@ fn play_round(w: &mut World, s: usize, r: usize, d: Date) {
             }
         }
     }
+    let felt: Vec<(usize, usize)> =
+        kept.iter().map(|&(_, a, b, wn)| (wn as usize, if wn == a { b } else { a } as usize)).collect();
+    rooms_feel(w, &felt, true);
     let hs = w.hs_season.as_mut().unwrap();
     hs.playoff_games.extend(kept);
     for bi in 0..hs.brackets.len() {
