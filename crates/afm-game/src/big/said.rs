@@ -1492,7 +1492,7 @@ pub fn recruit_promise(w: &World, a: &Value) -> Option<Said> {
     // for him (SK67).
     let b = fc::budget(w, j);
     let banked = if afm_engine::world::hunt::is_yours(w, id) { b.hunt } else { 0.0 };
-    if nil.is_some_and(|x| !b.fits(x - s0 - banked)) || coll.is_some_and(|x| !b.fits_coll(x - c0)) {
+    if nil.is_some_and(|x| !b.fits_new(x - s0 - banked)) || coll.is_some_and(|x| !b.fits_coll(x - c0)) {
         return None;
     }
     // He is paid from the summer he arrives: a high school class's own year.

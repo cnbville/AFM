@@ -3611,7 +3611,14 @@ pub fn four_year_transfers(w: &World, p: &Person) -> u32 {
 /// exception), had graduated. From 2021 a first undergraduate transfer
 /// plays at once, but a second one into Division I still sat until April
 /// 17, 2024 (minor bug B11).
-pub fn transfer_sits(day: Date, one_time: bool, to: Division, from: Division, graduated: bool, before: u32) -> bool {
+pub(crate) fn transfer_sits(
+    day: Date,
+    one_time: bool,
+    to: Division,
+    from: Division,
+    graduated: bool,
+    before: u32,
+) -> bool {
     let grad_free = graduated && day.year() >= 2006;
     if from == Division::JUCO || grad_free {
         return false;
@@ -3620,6 +3627,18 @@ pub fn transfer_sits(day: Date, one_time: bool, to: Division, from: Division, gr
         return to == Division::FBS;
     }
     before >= 1 && matches!(to, Division::FBS | Division::FCS) && !multi_transfers_free(day)
+}
+
+/// Whether player `p` would sit out his first season at a school of `to`
+/// if he moved today: the rules of the day (`transfer_sits`), and once the
+/// college sports law is signed the law's own (`sports_act::sits`), one
+/// free move since that day. `one_time` is the next season's rule book's.
+pub fn sits_there(w: &World, p: &Person, to: Division, one_time: bool) -> bool {
+    if super::sports_act::in_force(w) {
+        return super::sports_act::sits(w, p, to);
+    }
+    let from = p.college.map_or(to, |c| w.programs[c].division);
+    transfer_sits(w.today, one_time, to, from, p.cal.graduated, four_year_transfers(w, p))
 }
 
 /// The FBS's limit on official visitors a school hosts in a cycle, and the
@@ -7114,7 +7133,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         // Your collective's split puts more or less into the class (L9).
         // His stars read at its money level (`nil_bid::star_at`).
         let talent = super::nil_bid::star_at(w, super::nil_bid::level(prog), recruiting_stars(p));
-        (super::nil_bid::top_bid(prog.collective.budget, pos, talent * chance)
+        (super::nil_bid::top_bid(super::sports_act::newcomer_budget(w, j), pos, talent * chance)
             * super::legacy::college::split_q(w, j, 2)
             * rich(j))
         .max(floor)
@@ -9873,7 +9892,10 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             ups.iter().find(|&&up| perf - competition_discount(div) + competition_discount(up) >= median(up, pos) + 1.0)
         {
             let tampered = w.programs[c].collective.budget < 2.0e6;
-            let chance = PIPELINE.transfer_chance * if tampered { 1.6 } else { 1.0 } * era;
+            // A man who'd sit a season up there under the college sports law
+            // goes less often (`sports_act::sit_hold`).
+            let sit = super::sports_act::sit_hold(w, p, label).unwrap_or(1.0);
+            let chance = PIPELINE.transfer_chance * if tampered { 1.6 } else { 1.0 } * era * sit;
             if u < chance {
                 entrants.push((i, Why::MoveUp));
                 if up as usize + 1 < div as usize || matches!(div, Division::NAIA | Division::D3) {
@@ -10467,6 +10489,11 @@ fn suitors(
                 return None;
             }
             let p = &wr.people[i];
+            // Nobody signs a man who would sit out the last season he has
+            // (the college sports law, `sports_act::sits`).
+            if super::sports_act::sits(wr, p, d) && portal_left(wr, mk, i) < 2 {
+                return None;
+            }
             let role = role_at(ahead, slots);
             if full && s.held.pushes(wr, j, i, role, perf - median(d)).is_none() {
                 return None;
@@ -11288,15 +11315,8 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         } else {
             Step::Down
         };
-        let sits = why != Why::ProgramDropped
-            && transfer_sits(
-                today,
-                one_time,
-                to,
-                from,
-                w.people[i].cal.graduated,
-                four_year_transfers(w, &w.people[i]),
-            );
+        let sits = why != Why::ProgramDropped && sits_there(w, &w.people[i], to, one_time);
+        super::sports_act::moved(w, i, to);
         let (stars, starter, name) =
             (w.people[i].stars, w.people[i].last_role == Some(PlayingTime::Starter), w.people[i].name.clone());
         landings.push((i, j));
@@ -12480,8 +12500,10 @@ pub(crate) fn portal_nil(
     // range reads the payroll's weight, on his division's medians.
     let lift = lifts[super::nil_bid::level(prog)][p.player.position.index()];
     let talent = super::nil_bid::bid_talent(Some(role), recruiting_stars(p), edge - lift);
-    let gross = super::nil_bid::top_bid(prog.collective.budget, p.player.position, talent)
-        * super::legacy::college::split_q(w, j, 1);
+    // A man the college sports law has sit a season is worth less to it.
+    let gross = super::nil_bid::top_bid(super::sports_act::newcomer_budget(w, j), p.player.position, talent)
+        * super::legacy::college::split_q(w, j, 1)
+        * super::sports_act::bid_share(w, j, p);
     let (school, coll) = pots(prog, w.today, gross, super::nil_bid::range_top(w, j, p, Some(role), edge), free);
     (school, coll, gross)
 }
@@ -13169,7 +13191,7 @@ fn recruit_bid_now(w: &World, j: usize, i: usize) -> (f64, f64) {
     };
     let chance = super::nil_bid::play_chance(ahead, crate::game::roster::starters(pos));
     let talent = super::nil_bid::star_at(w, super::nil_bid::level(prog), recruiting_stars(p));
-    let top = super::nil_bid::top_bid(prog.collective.budget, pos, talent * chance)
+    let top = super::nil_bid::top_bid(super::sports_act::newcomer_budget(w, j), pos, talent * chance)
         * super::legacy::college::split_q(w, j, 2);
     (top.max(floor), floor)
 }
