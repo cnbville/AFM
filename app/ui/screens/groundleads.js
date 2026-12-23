@@ -28,7 +28,7 @@ const glLast = (n) => { const w = (n || "").split(" ").filter(Boolean); while (w
 // A line he said, in quotes once (the engine's own line may carry them already).
 const glQuote = (t) => `\u201C${String(t || "").replace(/^["\u201C]+|["\u201D"]+$/g, "")}\u201D`;
 const glWord = (n) => ["no", "one", "two", "three", "four", "five", "six"][n] ?? String(n);
-const glN = (n) => Number(n || 0).toLocaleString("en-US");
+const glN = (n) => numText(Number(n || 0));
 // The staff's sorts, best first, and the ones that cleared your level.
 const GL_SORT = { sure: 0, play: 1, look: 2, below: 3, waiting: 4, none: 5 };
 const glCleared = (r) => GL_SORT[r.sort] <= 2;
