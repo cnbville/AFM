@@ -14,6 +14,7 @@ High schoolers took a class's places first and transfers got what was left. Thre
 
 - The full-size world of seed 421 (published 2026-12-10), played on with stand-in games to 28 May 2026, then twice from that day to 28 July 2027 on one build: the new plans (`starter_moves <world> plan`) and the plans as they were (`habitoff`).
 - "Real" is 2026, counted off ESPN's rosters and 247Sports' commitments (`data/real-world/transfer_habits.json`). FCS signees are an estimate.
+- Both ran before main's all-year commitment switches (PR 1419) and the class plans' spring roles came in; neither was measured with this.
 - One recruiting year. The classes of the years after are not measured.
 
 ## New men on scholarship, class of 2027, a program

@@ -104,19 +104,17 @@ fn when_key(x: When) -> &'static str {
     }
 }
 
-/// Whether his move list has the line, and its words: "Plan his cut", or
-/// "His planned cut" once there is one.
-pub(crate) fn line(w: &World, who: Who) -> Option<&'static str> {
+/// The line's words on his move list: "Plan his cut", or "His planned cut"
+/// once there is one; and why he can't be planned for today, if he can't.
+pub(crate) fn line(w: &World, who: Who) -> (&'static str, Result<(), String>) {
     let has = planned::of(w, who).is_some();
-    if !has && planned::preview(w, who, When::On(w.today.add(1))).is_err() {
-        return None;
-    }
-    Some(match (who, has) {
+    let words = match (who, has) {
         (Who::Player(_), false) => "Plan his cut",
         (Who::Player(_), true) => "His planned cut",
         (Who::Coach(_), false) => "Plan his release",
         (Who::Coach(_), true) => "His planned release",
-    })
+    };
+    (words, if has { Ok(()) } else { planned::preview(w, who, When::On(w.today.add(1))).map(|_| ()) })
 }
 
 /// What his move menu offers: the days he can be planned for, each with its

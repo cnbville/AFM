@@ -18,9 +18,11 @@
 //!   of a man has (`stay_seen`), and for the rest it goes by how many men in
 //!   his role leave its kind of school. So no plan ever holds a man's true
 //!   chance, and the classes are still the right size on the whole;
-//! - **before fall camp** nobody has this year's role yet: last winter's
-//!   share at its kind of school, by the role he had. An FBS starter is read
-//!   on his own all year, since what waits for him elsewhere is there to see;
+//! - **before fall camp** nobody has played this year's role yet: last
+//!   winter's share at its kind of school, by the role today's depth chart
+//!   gives him for the season to come, this summer's arrivals too
+//!   (`recruiting::roles_ahead`). Last season's FBS starter is read on his
+//!   own all year, since what waits for him elsewhere is there to see;
 //! - **a standout below FBS** by his play against the level above: the
 //!   portal's own flat chance (`recruiting::moves_up`), nothing hidden.
 //!
@@ -36,7 +38,7 @@ use crate::calendar::{Date, Weekday};
 use crate::player::PlayingTime;
 
 use super::data::Division;
-use super::{Person, World, recruiting, stay_read, stay_seen};
+use super::{World, recruiting, stay_read, stay_seen};
 
 /// A chance under this isn't worth a line in the store.
 const FLOOR: f64 = 0.005;
@@ -94,6 +96,11 @@ impl From<Leaves> for Stored {
 }
 
 impl Leaves {
+    /// Before the first read.
+    pub(crate) fn unread(&self) -> bool {
+        self.read.is_none()
+    }
+
     /// The staff's read of this man, 0 when he isn't in it; None before the
     /// first read.
     pub(crate) fn read_of(&self, id: u32) -> Option<f64> {
@@ -139,10 +146,9 @@ fn kind(w: &World, j: usize) -> usize {
 /// Starter, rotation, backup, redshirt.
 const ROLES: usize = 4;
 
-/// The role his staff reads him in. A newcomer has none until fall camp,
-/// and most first-year men sit.
-fn role(p: &Person) -> usize {
-    match p.last_role {
+/// The place of a role in `Usual`: a man with none yet sits.
+fn role(r: Option<PlayingTime>) -> usize {
+    match r {
         Some(PlayingTime::Starter) => 0,
         Some(PlayingTime::Rotation) => 1,
         Some(PlayingTime::Backup) => 2,
@@ -155,7 +161,11 @@ fn read(w: &World) -> Leaves {
     let era = recruiting::era_factor(label, w.changes.rules(label).transfer);
     // Each man's own chance as the portal would draw him.
     let truth = stay_read::chances(w, label);
-    let at = |i: usize| (kind(w, w.people[i].college.expect("a college man")), role(&w.people[i]));
+    let camp = w.today >= w.dates.fall_camp;
+    // Until fall camp a man with no chance of his own yet counts in the role
+    // the season to come has for him.
+    let ahead = if camp { Vec::new() } else { recruiting::roles_ahead(w, None) };
+    let at = |i: usize| (kind(w, w.people[i].college.expect("a college man")), role(w.people[i].last_role));
     let shares = |of: &dyn Fn(usize, Option<f64>) -> Option<f64>| {
         let mut sums = [[(0.0f64, 0.0f64); ROLES]; KINDS];
         for &(i, p) in &truth {
@@ -171,7 +181,6 @@ fn read(w: &World) -> Leaves {
     // How many of each role leave: this season's once its roles are set, and
     // until the next fall camp. A file from before the read has none to go
     // by until then, so last season's leans stand in.
-    let camp = w.today >= w.dates.fall_camp;
     let mut usual = w.leaves.usual;
     if camp || w.leaves.read.is_none() {
         let leans = shares(&|i, _| Some(w.people[i].cal.lean * era).filter(|x| *x > 0.0));
@@ -183,14 +192,25 @@ fn read(w: &World) -> Leaves {
     let mut by: Vec<(u32, f32)> = truth
         .par_iter()
         .map(|&(i, p)| {
-            let (k, r) = at(i);
-            let Some(p) = p else { return (i, f64::from(usual[k][r]) * era) };
+            let (k, mut r) = at(i);
+            let Some(p) = p else {
+                if let Ok(a) = ahead.binary_search_by_key(&i, |x| x.0) {
+                    r = role(Some(ahead[a].2));
+                }
+                return (i, f64::from(usual[k][r]) * era);
+            };
             let clear = clarity(w, i, w.people[i].college.expect("a college man"));
             // The misread is a log-normal factor: held to a mean of one.
             let sd = stay_seen::MISREAD * (1.0 - clear);
             let off = (stay_seen::misread(w, w.people[i].player.id, clear) - 0.5 * sd * sd).exp();
             (i, clear * (p * off).min(1.0) + (1.0 - clear) * mean[k][r].unwrap_or(p))
         })
+        .chain(
+            ahead
+                .par_iter()
+                .filter(|&&(i, j, _)| arrives(w, i, j))
+                .map(|&(i, j, x)| (i, f64::from(usual[kind(w, j)][role(Some(x))]) * era)),
+        )
         .chain(recruiting::moves_up_all(w, label).into_par_iter())
         .map(|(i, x)| (w.people[i].player.id, x.min(TOP) as f32))
         .filter(|x| f64::from(x.1) >= FLOOR)
@@ -201,6 +221,15 @@ fn read(w: &World) -> Leaves {
     by.dedup_by_key(|x| x.0);
     by.shrink_to_fit();
     Leaves { read: Some(w.today), by: Arc::new(by), usual }
+}
+
+/// Whether he is on his way to this school for the season to come and could
+/// leave it through the winter window after.
+fn arrives(w: &World, i: usize, j: usize) -> bool {
+    let prog = &w.programs[j];
+    recruiting::signed_ahead(&w.people[i]).is_some()
+        && prog.division != Division::JUCO
+        && !super::ncaa::service_academy(prog)
 }
 
 /// How well his staff knows what he will do, 0 to 1. Yours is the read the

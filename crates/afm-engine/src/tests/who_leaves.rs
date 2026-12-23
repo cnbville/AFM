@@ -5,8 +5,9 @@
 
 use super::legacy::seat;
 use crate::player::{PlayingTime, Trait};
+use crate::positions::Position;
 use crate::world::recruiting::{class_chances, class_outlook};
-use crate::world::{Stage, World, stay_read, who_leaves};
+use crate::world::{Signed, Stage, World, recruiting, stay_read, who_leaves};
 
 /// Your program with these men and nobody else: (role, greed and ambition,
 /// loyalty), each after one season, in October.
@@ -96,8 +97,7 @@ fn the_read_stops_when_the_window_opens_and_is_saved() {
 }
 
 /// A backup and a redshirt are read by what each is likely to do, as a
-/// starter is, and until the next fall camp by what their like did last
-/// winter.
+/// starter is.
 #[test]
 fn every_role_is_read_as_the_portal_draws_it() {
     let backup = (PlayingTime::Backup, 10.0, 10.0);
@@ -115,10 +115,46 @@ fn every_role_is_read_as_the_portal_draws_it() {
     w.people[men[2]].cal.lean = 0.02;
     who_leaves::refresh(&mut w);
     assert!(back(&w, 0) < back(&w, 1), "{} against {}", back(&w, 0), back(&w, 1));
-    let left = 2.0 - back(&w, 0) - back(&w, 1);
-    // In the summer nobody has his role yet: both are the usual backup.
-    w.today = w.dates.fall_camp.add(-30);
+}
+
+/// In the summer nobody has played this year's role yet: each man counts at
+/// what the role today's chart gives him lost last winter, whatever he was
+/// last season, this summer's arrival too.
+#[test]
+fn a_summer_read_goes_by_the_season_to_come() {
+    let (mut w, mine, men) = room(&[(PlayingTime::Backup, 10.0, 10.0); 13]);
+    men.iter().for_each(|&i| w.people[i].player.position = Position::WR);
     who_leaves::refresh(&mut w);
-    assert_eq!(back(&w, 0), back(&w, 1));
-    assert!((2.0 - 2.0 * back(&w, 0) - left).abs() < 0.12, "{left} then {}", 2.0 - 2.0 * back(&w, 0));
+    let id = |w: &World, i: usize| w.people[i].player.id;
+    let winter = men.iter().map(|&i| w.leaves.read_of(id(&w, i)).unwrap()).sum::<f64>() / 13.0;
+    assert!(winter > 0.01, "{winter}");
+    // The last one is on his way from high school.
+    w.today = w.dates.fall_camp.add(-30);
+    let (new, today) = (men[12], w.today);
+    let q = &mut w.people[new];
+    (q.stage, q.college, q.college_seasons, q.last_role) = (Stage::HighSchool, None, 0, None);
+    q.cal.signed = Some(Signed {
+        program: mine,
+        walk_on: false,
+        date: today,
+        early_enrollee: false,
+        flipped: false,
+        committed: None,
+    });
+    w.programs[mine].roster.retain(|&i| i != new);
+    w.kept.note_signed(new, mine);
+    who_leaves::refresh(&mut w);
+    let roles = recruiting::roles_ahead(&w, Some(mine));
+    assert!(roles.iter().any(|x| x.0 == new), "the arrival is on the chart: {roles:?}");
+    let mut backups = 0;
+    for &(i, _, role) in &roles {
+        let read = w.leaves.read_of(id(&w, i)).unwrap();
+        if role == PlayingTime::Backup {
+            backups += 1;
+            assert!((read - winter).abs() < 0.01, "a backup to come: {read} against {winter}");
+        } else {
+            assert_eq!(read, 0.0, "no {role:?} was here last winter to go by");
+        }
+    }
+    assert!(backups > 0 && backups < roles.len(), "{roles:?}");
 }

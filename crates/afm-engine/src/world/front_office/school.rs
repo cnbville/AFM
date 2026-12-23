@@ -962,9 +962,19 @@ pub(crate) fn squad_roles(w: &World, roles: &mut [(usize, PlayingTime)]) {
     }
 }
 
-/// Moves a player to a squad (your choice). Seniors don't play JV (most
-/// state associations and leagues bar them), and only freshmen play on
+/// Whether a school team takes a boy in grade `g`. Seniors don't play JV
+/// (most state associations and leagues bar them), and only freshmen play on
 /// the freshman team.
+pub fn squad_takes(to: Squad, g: u32) -> Result<(), String> {
+    match to {
+        Squad::Jv if g == 12 => Err("Seniors don't play JV.".into()),
+        Squad::Freshman if g != 9 => Err("Only freshmen play on the freshman team.".into()),
+        _ => Ok(()),
+    }
+}
+
+/// Moves a player to a squad (your choice), where the team takes his grade
+/// (`squad_takes`).
 pub fn set_squad(w: &mut World, id: u32, to: Squad) -> Result<String, String> {
     // A move you make stands while your staff keeps the rest (SC6).
     let h = your_school(w).ok_or("You don't coach a high school.")?;
@@ -977,9 +987,7 @@ pub fn set_squad(w: &mut World, id: u32, to: Squad) -> Result<String, String> {
     match to {
         Squad::Jv if !jv => return Err(format!("{} doesn't field a JV team.", w.school_name(h))),
         Squad::Freshman if !fr => return Err(format!("{} doesn't field a freshman team.", w.school_name(h))),
-        Squad::Jv if g == 12 => return Err("Seniors don't play JV.".into()),
-        Squad::Freshman if g != 9 => return Err("Only freshmen play on the freshman team.".into()),
-        _ => {}
+        _ => squad_takes(to, g)?,
     }
     let today = w.today;
     let desk = &mut w.front_office.school;
