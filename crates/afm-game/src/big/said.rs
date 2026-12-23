@@ -186,9 +186,14 @@ pub fn recruit_force(w: &World, a: &Value) -> Option<Said> {
     }
     let r = fc::force_read(w, id(a)?)?;
     let pos = w.people[i].player.position.name();
-    let signs = fc::next_signing(w).map_or_else(String::new, |(d, _)| {
-        format!(" He signs when the next signing period opens, {}.", afm_engine::calendar::date_text(d))
-    });
+    let signs = match fc::next_signing(w) {
+        // Today's letters are the men's who had committed this morning.
+        Some((d, _)) if d <= w.today => " He signs at the next signing period after today's.".to_string(),
+        Some((d, _)) => {
+            format!(" He signs when the next signing period opens, {}.", afm_engine::calendar::date_text(d))
+        }
+        None => String::new(),
+    };
     let mut cost = if r.over > 0 {
         let of = if r.whole_roster { "players" } else { "scholarships" };
         format!(
