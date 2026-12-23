@@ -8,6 +8,7 @@ use rayon::prelude::*;
 
 use super::background::Decider;
 use super::data::{DIVISION_COUNT, Division};
+use super::family_say::{Side, View};
 use super::folk::persona::mind_player::Call as MindCall;
 use super::front_office as fo;
 use super::news::count;
@@ -3837,7 +3838,7 @@ fn level_value(d: Division) -> f64 {
 /// as in 247Sports' 2024 and 2025 classes (Ohio State 5 of 36; Georgia and
 /// Texas 4 of 32), not the 30-36% of long worlds before (proposed, not
 /// confirmed).
-const FEEL_SD: f64 = 0.07;
+pub(crate) const FEEL_SD: f64 = 0.07;
 
 /// How deep down each position board a staff recruits all year (11.18):
 /// three targets per spot in its plan, plus three, the way real staffs
@@ -4257,7 +4258,7 @@ fn utility_fit(
         u += ties * CHILDHOOD_LEAN;
     }
     if p.family.older_brother_at == Some(prog.id) {
-        u += if p.family.follows_brother { 0.15 } else { -0.05 };
+        u += brother_pull(&p.family);
     }
     // A system that shows him off (S7): a receiver leans to a passing
     // offense, a back to a running one.
@@ -4269,6 +4270,13 @@ fn utility_fit(
         u += FIVE_STAR_PULL * brand.powi(3) * lv;
     }
     u
+}
+
+/// What his older brother's program is worth to him: the brother he wants to
+/// follow, or a name to get out from under. His family's side of it is
+/// `family_say`.
+pub(crate) fn brother_pull(f: &super::background::Family) -> f64 {
+    if f.follows_brother { 0.15 } else { -0.05 }
 }
 
 /// What the years of service after a service academy cost a recruit who
@@ -5919,42 +5927,52 @@ struct Stood {
     /// How high he sat on its board, 0-1 (`utility_fit`'s `eval_rank`).
     standing: f64,
     walk_on: bool,
-    /// His ties there: the relationship, his own feel for the school and his
-    /// friends, without the hold of a commitment (his family's word).
+    /// His ties there: the relationship, the feel for the school (his and
+    /// his family's, by their word) and his friends, without the hold of a
+    /// commitment (his family's word).
     ties: f64,
+    /// How much more the school is worth to his family than to him before
+    /// anyone's wants ([`Side::more`]), which `ties` carries by their word.
+    theirs: f64,
 }
 
 /// How far a school must beat the one he signs with, by his own wants, for
 /// his signing to be his family's choice, in appeal points.
 const STEERED_GAP: f64 = 0.06;
 
-/// Whether recruit `i`'s family signs him with program `signed` past a
-/// school he would have picked himself (room read lane RR3). Both read the
-/// same offers: each school's money, room, relationship and standing for
-/// him. Only the wants differ, so a family that wants what he wants never
-/// steers him. A school both would now put first (a room that moved while
-/// offers went out) is nobody's pressure.
-#[allow(clippy::too_many_arguments)]
-fn chosen_for_him(
-    w: &World,
-    view: &RosterView,
+/// Recruit `i`'s offers as they stood when he signed, for whoever reads
+/// them: each school's money, room, relationship and standing for him are
+/// the same for everyone, and only the wants and the family's own feel and
+/// past differ (`family_say`).
+struct Offers<'a> {
+    w: &'a World,
+    view: &'a RosterView,
     i: usize,
-    fits: &[f64; 11],
+    fits: &'a [f64; 11],
     home: f64,
-    field: &TopTwo,
+    field: &'a TopTwo,
     year: i32,
-    signed: usize,
-    offers: &[Stood],
-    quarterbacks: &std::collections::HashMap<usize, f64>,
-) -> bool {
-    let Some(here) = offers.iter().rev().find(|o| o.program == signed) else { return false };
-    let p = &w.people[i];
-    let pos = p.player.position;
-    let me = p.player.overall() + 6.0;
-    let early = early_weight(recruiting_stars(p));
-    // How far `there` beats `here` by these wants.
-    let edge = |there: &Stood, wants: &super::background::Wants| -> f64 {
-        let lead = recruit_top_weight_by(p, wants, year);
+    list: &'a [Stood],
+    quarterbacks: &'a std::collections::HashMap<usize, f64>,
+}
+
+impl Offers<'_> {
+    /// How far `there` beats `here` in these eyes.
+    fn edge(&self, there: &Stood, here: &Stood, v: View) -> f64 {
+        let (w, year) = (self.w, self.year);
+        let p = &w.people[self.i];
+        let pos = p.player.position;
+        let me = p.player.overall() + 6.0;
+        let early = early_weight(recruiting_stars(p));
+        let wants = super::family_say::wants(p, v);
+        let lead = recruit_top_weight_by(p, &wants, year);
+        // The family's part of the ties is in by its word: out of his own
+        // read, in full in theirs.
+        let by = match v {
+            View::Both => 0.0,
+            View::His => -(p.family.word as f64),
+            View::Theirs => 1.0 - p.family.word as f64,
+        };
         let worth = |x: &Stood, other: &Stood| -> f64 {
             let prog = &w.programs[x.program];
             let place = if !x.walk_on {
@@ -5964,18 +5982,49 @@ fn chosen_for_him(
             } else {
                 walk_on_cost(p, prog, year + 1) + scholarship_given_up(pos, &w.programs[other.program])
             };
-            utility_fit(fits, &w.high_schools, p, wants, prog, year, x.money, x.standing, home)
+            utility_fit(self.fits, &w.high_schools, p, &wants, prog, year, x.money, x.standing, self.home)
                 + x.ties
-                + view.recruit_fit(x.program, i, pos, wants, me, early, year + 1, &w.people, quarterbacks)
-                + top_money(lead, x.money, field.other(x.program).max(other.money))
+                + by * x.theirs
+                + self.view.recruit_fit(
+                    x.program,
+                    self.i,
+                    pos,
+                    &wants,
+                    me,
+                    early,
+                    year + 1,
+                    &w.people,
+                    self.quarterbacks,
+                )
+                + top_money(lead, x.money, self.field.other(x.program).max(other.money))
                 - place
         };
         worth(there, here) - worth(here, there)
-    };
-    offers
-        .iter()
-        .filter(|o| o.program != signed)
-        .any(|o| edge(o, &p.family.own_wants) > STEERED_GAP && edge(o, &p.family.decider_wants) <= 0.0)
+    }
+
+    /// The one these eyes put first.
+    #[cfg(feature = "debug")]
+    fn first(&self, v: View) -> Option<&Stood> {
+        let mut best = self.list.first()?;
+        for o in &self.list[1..] {
+            if o.program != best.program && self.edge(o, best, v) > 0.0 {
+                best = o;
+            }
+        }
+        Some(best)
+    }
+
+    /// Whether his family signs him with program `signed` past a school he
+    /// would have picked himself (room read lane RR3). A family that wants
+    /// what he wants never steers him, and a school both would now put first
+    /// (a room that moved while offers went out) is nobody's pressure.
+    fn chosen_for_him(&self, signed: usize) -> bool {
+        let Some(here) = self.list.iter().rev().find(|o| o.program == signed) else { return false };
+        self.list
+            .iter()
+            .filter(|o| o.program != signed)
+            .any(|o| self.edge(o, here, View::His) > STEERED_GAP && self.edge(o, here, View::Both) <= 0.0)
+    }
 }
 
 /// How hard a committed recruit holds to his school (T5.1), in utility
@@ -7467,6 +7516,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let mut stood: Vec<Vec<Stood>> = vec![Vec::new(); pool.len()];
     let guided: Vec<bool> =
         pool.iter().map(|r| !summer && w.people[r.person].family.decider != Decider::Himself).collect();
+    #[cfg(not(feature = "debug"))]
+    let terms = &guided;
+    // The measure reads every signing's (`family_split`).
+    #[cfg(feature = "debug")]
+    let terms = &if !summer && crate::debug::family_wanted() { vec![true; pool.len()] } else { guided.clone() };
     // Whether a committed recruit's own school offered him a scholarship
     // this stage (J16).
     let mut own_offer = vec![false; pool.len()];
@@ -7590,8 +7644,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // depends on how long it has known him (better-seen kids are found
     // earlier), how much of the head coach's time he got, whether he saw the
     // campus, and the coaches' recruiting and relationship skills.
-    let feel =
-        |j: usize, k: usize| FEEL_SD * key_normal(seed ^ 77 ^ j as u64, w.people[pool[k].person].player.id as u64);
+    // His feel for each school and his family's, each by how much its word
+    // counts, with the family's past there (`family_say`).
+    let sides: Vec<Side> = pool.par_iter().map(|r| Side::of(w, &w.people[r.person])).collect();
+    let feel = |j: usize, k: usize| sides[k].feel(seed, j, programs[j].head_coach, FEEL_SD, View::Both);
+    let theirs = |j: usize, k: usize| sides[k].more(seed, j, programs[j].head_coach, FEEL_SD);
     let chemistry =
         |j: usize, k: usize| 0.03 * key_normal(seed ^ 91 ^ j as u64, w.people[pool[k].person].player.id as u64);
     // His own high school coach on a staff (C17: Gus Malzahn left
@@ -8227,10 +8284,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     continue;
                 }
                 offers[k].push(j);
-                if guided[k] {
+                if terms[k] {
                     let ties = fx.ties - hold(j, k);
                     let standing = if walk_on { 0.0 } else { 1.0 - rank };
-                    stood[k].push(Stood { program: j, money: offer, standing, walk_on, ties });
+                    stood[k].push(Stood { program: j, money: offer, standing, walk_on, ties, theirs: theirs(j, k) });
                 }
                 if held_u.is_some_and(|hu| hu >= u - given_up) {
                     continue;
@@ -8435,11 +8492,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let Some((_, u, j, walk_on, special)) = best else { continue };
             held[k] = Some(Held { program: j, base: u, special, walk_on, pos: i });
             offers[k].push(j);
-            if guided[k] {
+            if terms[k] {
                 let share = listed[k].iter().find(|x| x.0 == j).map_or(1.0, |x| x.2);
                 let standing = if walk_on { 0.0 } else { 1.0 - share };
                 let ties = relationship(j, k) + feel(j, k);
-                stood[k].push(Stood { program: j, money: 0.0, standing, walk_on, ties });
+                stood[k].push(Stood { program: j, money: 0.0, standing, walk_on, ties, theirs: theirs(j, k) });
             }
             scrambled[k] = true;
             held_term[k] = None;
@@ -8536,9 +8593,16 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 }
                 held[k] = Some(Held { program: j, base: u, special: false, walk_on: true, pos: i });
                 offers[k].push(j);
-                if guided[k] {
+                if terms[k] {
                     let ties = relationship(j, k) + feel(j, k);
-                    stood[k].push(Stood { program: j, money: 0.0, standing: 0.0, walk_on: true, ties });
+                    stood[k].push(Stood {
+                        program: j,
+                        money: 0.0,
+                        standing: 0.0,
+                        walk_on: true,
+                        ties,
+                        theirs: theirs(j, k),
+                    });
                 }
                 view.join(j, pos, who, p.player.overall() + 4.0, 0);
                 taken_walk_on[j] += 1;
@@ -8833,11 +8897,55 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         .filter(|x| guided[x.0])
         .filter_map(|&(k, _)| {
             let j = held[k]?.program;
-            let i = pool[k].person;
-            chosen_for_him(w, &view, i, &pool_fits[k], home_w[k], &fields[k], year, j, &stood[k], &quarterbacks)
-                .then_some(k)
+            let offers = Offers {
+                w,
+                view: &view,
+                i: pool[k].person,
+                fits: &pool_fits[k],
+                home: home_w[k],
+                field: &fields[k],
+                year,
+                list: &stood[k],
+                quarterbacks: &quarterbacks,
+            };
+            offers.chosen_for_him(j).then_some(k)
         })
         .collect();
+    #[cfg(feature = "debug")]
+    if !summer && crate::debug::family_wanted() {
+        let rows = decided.par_iter().filter_map(|&(k, _)| {
+            let j = held[k]?.program;
+            let i = pool[k].person;
+            let p = &w.people[i];
+            let offers = Offers {
+                w,
+                view: &view,
+                i,
+                fits: &pool_fits[k],
+                home: home_w[k],
+                field: &fields[k],
+                year,
+                list: &stood[k],
+                quarterbacks: &quarterbacks,
+            };
+            let (his, theirs) = (offers.first(View::His)?, offers.first(View::Theirs)?);
+            let apart = his.program != theirs.program;
+            Some(crate::debug::FamilyRead {
+                year,
+                person: p.player.id,
+                decider: p.family.decider,
+                word: p.family.word,
+                offers: stood[k].len(),
+                apart,
+                split: apart
+                    && offers.edge(his, theirs, View::His) > super::family_say::SPLIT_GAP
+                    && offers.edge(theirs, his, View::Theirs) > super::family_say::SPLIT_GAP,
+                steered: steered_to.contains(&k),
+                in_state: w.programs[j].state == p.home_state,
+            })
+        });
+        crate::debug::capture_family(rows.collect());
+    }
     let month = today.month() as usize - 1;
     // Each program's multi-year money for the coming money years (item
     // 12), read when the first term is signed.
@@ -12306,7 +12414,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         // read as the family's choice again).
         if why == Why::Steered {
             p.family.decider = Decider::Himself;
-            p.family.decider_wants = p.family.own_wants;
+            p.family.set_word(super::background::GROWN_WORD);
         }
         if to == Division::JUCO {
             p.juco = true;
@@ -14163,7 +14271,7 @@ pub(crate) fn first_wave(class_of: i32) -> Date {
 pub(crate) fn appeal(w: &World, i: usize, j: usize, nil: Option<f64>) -> f64 {
     let _paid = PaidScope::open(w);
     let nil = nil.unwrap_or_else(|| offer_money(w, j, i));
-    appeal_in(w, i, j, nil, &money_field(w, i, None))
+    appeal_in(w, i, j, nil, &money_field(w, i, None), View::Both)
 }
 
 /// What an official visit adds to a school's appeal: the weekend on campus.
@@ -14191,11 +14299,17 @@ pub(crate) fn official_lift(w: &World, i: usize, j: usize) -> f64 {
             + super::folk::program_family::dinner_share(w, id, j))
 }
 
-/// [`appeal`] with the money on his list read already ([`money_field`]).
-fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
+/// The seed his feel for a school is keyed by, his whole recruitment long.
+pub(crate) fn feel_seed(w: &World, p: &Person) -> u64 {
+    w.options.seed as u64 ^ (p.class_of as u64) << 20
+}
+
+/// [`appeal`] with the money on his list read already ([`money_field`]), in
+/// the eyes given: the decision's, his own or his family's.
+fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo, v: View) -> f64 {
     let p = &w.people[i];
     let prog = &w.programs[j];
-    let wants = p.family.decider_wants;
+    let wants = super::family_say::wants(p, v);
     let mut u = utility(
         &w.system_norms,
         &w.high_schools,
@@ -14207,8 +14321,7 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
         0.6,
         home_weight(&w.programs, p, w.year),
     );
-    let seed = w.options.seed as u64 ^ (p.class_of as u64) << 20;
-    u += FEEL_SD * key_normal(seed ^ 77 ^ j as u64, p.player.id as u64);
+    u += Side::of(w, p).feel(feel_seed(w, p), j, prog.head_coach, FEEL_SD, v);
     let contact = p.cal.visits.iter().filter(|v| v.0 == j).count().min(5) as f64;
     let official = p.cal.visits.iter().any(|v| v.0 == j && v.2 == super::Visit::Official);
     // The official visit's weekend; your athletic director's raises for
@@ -14225,7 +14338,9 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
     if let Some(k) = p.cal.early_offers.iter().position(|o| o.0 == j) {
         u += if k == 0 { 0.02 } else { 0.01 };
     }
-    if p.cal.commit.is_some_and(|c| c.0 == j) {
+    // The word he gave holds him, and the decision; what his family would
+    // rather have doesn't change with it.
+    if v != View::Theirs && p.cal.commit.is_some_and(|c| c.0 == j) {
         u += stickiness(p, prog, w.year, heard(w, p, j)) + fought(w, p, j);
     }
     // A fence you promised around your state (talk facts lane L8).
@@ -14237,7 +14352,7 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
         + super::legacy::college::u_lean(w, j, p.player.position, p.stars)
         // Your son leans to your program (coach life CL6).
         + super::folk::program_family::son_lean(w, p.player.id, j)
-        + top_money(recruit_top_weight(p, w.year), nil, field.other(j))
+        + top_money(recruit_top_weight_by(p, &wants, w.year), nil, field.other(j))
 }
 
 /// What a school means to a recruit, reason by reason (board 8): six of
@@ -14250,13 +14365,25 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
 /// NIL money carries what a clear top offer counts once more
 /// ([`top_money`]). The seven add up to `appeal` exactly.
 pub(crate) fn reason_parts(w: &World, i: usize, j: usize, nil: Option<f64>) -> [(f64, f64); 7] {
-    let p = &w.people[i];
     let nil = nil.unwrap_or_else(|| offer_money(w, j, i));
-    let mut six = six_parts(w, p, &w.programs[j], &p.family.decider_wants, nil, home_weight(&w.programs, p, w.year));
+    reasons_in(w, i, j, nil, View::Both)
+}
+
+fn reasons_in(w: &World, i: usize, j: usize, nil: f64, v: View) -> [(f64, f64); 7] {
+    let _paid = PaidScope::open(w);
+    let p = &w.people[i];
+    let wants = super::family_say::wants(p, v);
+    let field = money_field(w, i, None);
+    let mut six = six_parts(w, p, &w.programs[j], &wants, nil, home_weight(&w.programs, p, w.year));
     // The money that tops his list counts once more (F3), under money.
-    six[2].0 += top_money(recruit_top_weight(p, w.year), nil, money_field(w, i, None).other(j));
-    let rest = appeal(w, i, j, Some(nil)) - six.iter().map(|x| x.0).sum::<f64>();
+    six[2].0 += top_money(recruit_top_weight_by(p, &wants, w.year), nil, field.other(j));
+    let rest = appeal_in(w, i, j, nil, &field, v) - six.iter().map(|x| x.0).sum::<f64>();
     [six[0], six[1], six[2], six[3], six[4], six[5], (rest, clamp(0.5 + rest / 0.4, 0.0, 1.0))]
+}
+
+/// [`reason_parts`]' seven, in appeal points, in the eyes given.
+pub(crate) fn parts_by(w: &World, i: usize, j: usize, v: View) -> [f64; 7] {
+    reasons_in(w, i, j, offer_money(w, j, i), v).map(|x| x.0)
 }
 
 /// Six of [`utility_fit`]'s terms for one program, as `wants` weigh them
@@ -14673,9 +14800,17 @@ pub(crate) fn appeals(w: &World, i: usize, schools: &[usize], with: Option<(usiz
                 Some((x, money)) if x == j => money,
                 _ => offer_money(w, j, i),
             };
-            appeal_in(w, i, j, nil, &field)
+            appeal_in(w, i, j, nil, &field, View::Both)
         })
         .collect()
+}
+
+/// [`appeals`] in the eyes given: what he alone, or his family alone, makes
+/// of each school.
+pub(crate) fn appeals_by(w: &World, i: usize, schools: &[usize], v: View) -> Vec<f64> {
+    let _paid = PaidScope::open(w);
+    let field = money_field(w, i, None);
+    schools.iter().map(|&j| appeal_in(w, i, j, offer_money(w, j, i), &field, v)).collect()
 }
 
 /// How hard a recruit holds to the school he committed to, in appeal points.
@@ -15107,11 +15242,29 @@ mod tests {
         let mut fbs: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].power_conference(year)).collect();
         fbs.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
         let big = fbs[0];
-        let at = |program: usize, money: f64| Stood { program, money, standing: 0.9, walk_on: false, ties: 0.1 };
+        let at = |program: usize, money: f64| Stood {
+            program,
+            money,
+            standing: 0.9,
+            walk_on: false,
+            ties: 0.1,
+            theirs: 0.0,
+        };
         let read = |w: &World, signed: usize, offers: &[Stood]| {
             let mut field = TopTwo::new();
             offers.iter().for_each(|o| field.add(o.program, o.money));
-            chosen_for_him(w, &view, i, &fits, 1.0, &field, year, signed, offers, &reads)
+            let offers = Offers {
+                w,
+                view: &view,
+                i,
+                fits: &fits,
+                home: 1.0,
+                field: &field,
+                year,
+                list: offers,
+                quarterbacks: &reads,
+            };
+            offers.chosen_for_him(signed)
         };
         // The bigger name, whose staff he is close to, against each smaller
         // one that pays more, by a little or by far.

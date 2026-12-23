@@ -615,6 +615,15 @@ fn recruitment(w: &World, i: usize, v: Voice) -> Vec<String> {
     use crate::world::folk::pitch::{Reach, reach};
     let p = &w.people[i];
     let mut out = vec![ranking(w, i, v)];
+    // Where he and his family put different schools first (`family_say`).
+    if let Some(s) = crate::world::family_say::split(w, i) {
+        let n = p.name.split_whitespace().next().unwrap_or("your son");
+        match v {
+            Voice::You => out.push(s.his_words(w, i)),
+            Voice::Son(_) => out.push(s.their_words(w, i, n)),
+            Voice::Client => {}
+        }
+    }
     let j = college_seat(w);
     let mut offers: Vec<usize> = p
         .cal
