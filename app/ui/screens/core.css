@@ -84,9 +84,13 @@
 .popmenu .mcols { display: grid; gap: 2px; max-height: 46vh; overflow-y: auto; }
 .popmenu .mrow { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 8px; font-size: 13px; cursor: pointer; }
 .popmenu .mrow:hover { background: var(--fill-1); }
-.popmenu.ctx { padding: 6px; gap: 0; min-width: 230px; }
+.popmenu.ctx { padding: 6px; gap: 0; min-width: 230px; max-height: calc(100vh - 16px); }
 .popmenu.ctx button { display: flex; width: 100%; text-align: left; border: 0; background: none; color: var(--fg); padding: 7px 10px; border-radius: 8px; font: inherit; font-size: 13px; cursor: pointer; }
 .popmenu.ctx button:hover { background: var(--fill-2); }
+.popmenu.ctx button.shut { color: var(--fg3); cursor: default; }
+.popmenu.ctx button.shut:hover { background: none; }
+.popmenu.ctx button.shut small { display: block; color: var(--fg2); font-size: 11.5px; line-height: 1.35; }
+.popmenu.ctx button kbd { margin-left: auto; }
 .popmenu.ctx hr { border: 0; border-top: 1px solid var(--hair); margin: 4px 6px; }
 .popmenu.ctx .st-label { padding: 6px 10px 4px; }
 /* The add-a-filter form: a fixed width so a long option never widens or
