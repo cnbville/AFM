@@ -47,6 +47,18 @@ fn page_game(w: &World, level: CalLevel, teams: [usize; 2], date: Date) -> Optio
     })
 }
 
+/// The level's numbers in the game's season; a high school game's in its
+/// home state's rule book (overtime from the 25 in Texas).
+fn params(w: &World, level: CalLevel, lv: afm_engine::player::Level, home: usize, date: Date) -> Params {
+    let year = w.season_of(date);
+    let p = Params::for_year(lv, year);
+    let state = (level == CalLevel::HighSchool).then(|| w.high_schools.get(home)).flatten().map(|h| h.state);
+    match state.and_then(|s| w.states.get(s)) {
+        Some(s) => p.in_state(&s.code, year),
+        None => p,
+    }
+}
+
 impl Wp {
     /// A game on a date: the line from the home side's season page, else
     /// the home field (nothing at a neutral site).
@@ -56,7 +68,7 @@ impl Wp {
         let neutral = neutral || g.as_ref().is_some_and(|g| g.neutral);
         // The page's line is the home side's spread (negative when favoured).
         let line = g.and_then(|g| g.line).map(|l| -l[0] as f64);
-        let p = Params::for_year(lv, date.year());
+        let p = params(w, level, lv, teams[0], date);
         let p = if line.is_some() { p } else { p.without_line() };
         let home_spread = line.unwrap_or_else(|| if neutral { 0.0 } else { home_field(lv) });
         Wp { p, home_spread }
@@ -71,7 +83,7 @@ impl Wp {
                 // there is a neutral site, not a line.
                 let lv = super::game_level(w, g.level, g.teams);
                 let booked = !matches!(g.level, CalLevel::HighSchool | CalLevel::Other);
-                let p = Params::for_year(lv, g.date.year());
+                let p = params(w, g.level, lv, g.teams[0], g.date);
                 let p = if booked { p } else { p.without_line() };
                 Wp { p, home_spread: x as f64 }
             }

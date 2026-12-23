@@ -17,9 +17,9 @@ struct Played {
 }
 
 /// Games that went to overtime out of `n` with 90-second quarters.
-fn overtimes(level: Level, year: i32, playoff: bool, n: usize) -> Vec<Played> {
+fn overtimes(mut rules: Rules, year: i32, playoff: bool, n: usize) -> Vec<Played> {
+    let level = rules.level;
     let teams = synthetic_league(level, 8, 5);
-    let mut rules = Rules::for_year(level, year, playoff);
     rules.quarter = 90.0;
     (0..n)
         .into_par_iter()
@@ -56,21 +56,27 @@ fn taken_back(r: &PlayRecord) -> bool {
     r.defense_td || r.safety || r.kind == PlayType::Punt && r.touchdown && !r.turnover
 }
 
-const BOOKS: [(Level, i32, bool); 7] = [
-    (Level::NFL, 2025, false),
-    (Level::NFL, 2025, true),
-    (Level::NFL, 2018, false),
-    (Level::NFL, 2005, false),
-    (Level::FBS, 2025, false),
-    (Level::FBS, 2016, false),
-    (Level::HS, 2025, false),
+/// The level, the year, a playoff game and the state its schools play in.
+const BOOKS: [(Level, i32, bool, &str); 8] = [
+    (Level::NFL, 2025, false, ""),
+    (Level::NFL, 2025, true, ""),
+    (Level::NFL, 2018, false, ""),
+    (Level::NFL, 2005, false, ""),
+    (Level::FBS, 2025, false, ""),
+    (Level::FBS, 2016, false, ""),
+    (Level::HS, 2025, false, "OH"),
+    (Level::HS, 2026, false, "TX"),
 ];
 
 #[test]
 fn overtime_keeps_each_books_rules() {
     let mut returned = 0;
-    for (level, year, playoff) in BOOKS {
-        let games = overtimes(level, year, playoff, 500);
+    for (level, year, playoff, state) in BOOKS {
+        let rules = match level {
+            Level::HS => Rules::high_school(state, year),
+            _ => Rules::for_year(level, year, playoff),
+        };
+        let games = overtimes(rules, year, playoff, 500);
         // About 60 to 90 of them: enough to meet every case.
         assert!(games.len() > 25, "{level:?} {year}: {} overtimes", games.len());
         let untimed = level != Level::NFL;
@@ -86,11 +92,12 @@ fn overtime_keeps_each_books_rules() {
                 }
                 assert!(!untimed || r.kind != PlayType::Punt, "{}: a punt from the spot", at(r));
                 // A score on the other side's possession ends it. High
-                // school's defense can't score one but a safety.
+                // school's defense can't score one but a safety, save in
+                // Texas, on college's overtime.
                 if taken_back(r) && !is_try(r) {
                     returned += 1;
                     assert!(last, "{}: the game went on", at(r));
-                    assert!(level != Level::HS || r.safety, "{}: a return in high school", at(r));
+                    assert!(rules.overtime != Overtime::HighSchool || r.safety, "{}: a return in high school", at(r));
                 }
                 // The last play is a try only when it could change it.
                 if is_try(r) && last {
@@ -101,7 +108,7 @@ fn overtime_keeps_each_books_rules() {
             assert!(playoff || !untimed || g.score[0] != g.score[1], "{level:?} {year}: a tie");
         }
         // The old sudden death: one score.
-        if Rules::for_year(level, year, playoff).overtime == Overtime::SuddenDeath {
+        if rules.overtime == Overtime::SuddenDeath {
             assert!(games.iter().all(|g| !g.plays.iter().any(is_try)));
         }
     }

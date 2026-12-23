@@ -6409,7 +6409,7 @@ Sizes proposed, not confirmed.
 - **What a possession needs** (`flow.rs`, `overtime_ball`; `calling.rs`, `OvertimeBall`): the first series, any score wins, or behind and must score. Behind, nobody punts and nobody kicks for too few points. A side that can tie or win with a kick chooses as real coaches do (`tables.rs`, `overtime_go_habit`), and a sharp, bold coach moves toward the better win chance (`win_chance.rs`, `overtime_fourth`), as on any fourth down. Your own fourth-down chart and your staff's advice read the same win chances.
 - **Who scored** (`possession_over`, `ot_had`, `ot_last_word`): an interception, fumble or kick taken back counts as that side's possession, so it ends the game by each year's rule. A kick the receiving side loses counts as its chance.
 - **The try** (`try_is_moot`, `last_try`): left out when the touchdown settled it, in overtime and at 0:00 of the fourth quarter (the NFL still kicked it there until 2017). Down two on the last try a team goes for two; level, it takes the surer try.
-- **High school** (`defense_ends_play`): the ball is dead once the defense has it, in overtime and on a try.
+- **High school** (`defense_ends_play`): the ball is dead once the defense has it, in overtime and on a try. Texas plays college's rule on both, as it plays its overtime.
 - **Nerves and mood** (`crunch_left`): an overtime without a clock is a late, close game for every man in it.
 - **Playoffs**: a period that runs out goes on into another whoever leads, so a side still answering keeps its possession; three timeouts a side for each two periods.
 
@@ -6425,3 +6425,34 @@ Sizes proposed, not confirmed.
 Regulation plays the same but for a try at 0:00 that no longer counts and intercepted tries.
 
 Sizes proposed, not confirmed: the longest odds a coach kicks at when he has to score (35%, the old rule's), and that a kick under a coin flip follows the numbers at least half the time.
+
+## The 2026 rule books and Texas's overtime (2026-12-22)
+
+**Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.
+
+**What changed on the field in 2026.**
+- **College:** offensive pass interference is 10 yards (15 before). A man's first targeting foul of a season costs him only the game he is in, his second the next game's first half too, a third or later the whole next game. A coach has two challenges and gets a third by winning one (one challenge before). A team that makes a fair catch may kick a free kick through the uprights, as the NFL and high school have always had it.
+- **The NFL:** either team may declare an onside kick at any time (only a trailing one in 2025, and only in the fourth quarter in 2024). The receiving team keeps five men on the setup line, not six (seven in 2024). A touchback on a kick from the 50 comes out to the 20. A kick out of bounds or short of the landing zone is spotted 25 yards from the kick, wherever a foul moved it (it was always the 40).
+- **Texas high schools:** the NCAA's overtime from the 25, its touchback and fair catch on kickoffs, its two-minute timeout from 2025 and its fair catch kick from 2026, and no running clock on a big lead. **Massachusetts through 2018:** the NCAA's overtime.
+
+**How it works.** Each is read off the season's own book (`game/rules.rs`, `Rules::for_year`, `high_school`, `setup_line`, `touchback_from`, `onside_declared`, `fair_catch_kick`; `game/fouls.rs`, `penalty`, `kick_out_spot`; `game/live.rs`, `Replay`; `world/folk/rules.rs`, `carries_half`), so a 2025 game still plays 2025's. The facts by season are in `docs/reference/how-it-works/match-engine.md`.
+- The NFL's third challenge has come after one win since 2024, not two; the engine asked for two in every season.
+- An onside kick that has to be declared surprises nobody, so NFL staffs no longer try one on the look and your plan doesn't offer it.
+- A kicker whose leg reaches past the end line with yards to spare, as from the 50 after a foul, kicks it out of the back (`THROUGH`). He used to aim five yards deep from anywhere.
+- The win chance starts a Texas overtime from the 25 too.
+
+**What it does** (`match_check` at 1,600 games, seed 3; the kick through the end zone came after these runs).
+
+| | before the setup line | 2026 | 2025 | 2024 | real 2025 |
+|---|---|---|---|---|---|
+| NFL points a team game | 24.92 | 24.80 | 24.97 | 24.37 | 22.51 (2021-25) |
+| NFL kickoff return | 27.1 | 27.5 | 27.5 | 27.4 | 25.9 |
+| NFL kickoff touchbacks | 27.7% | 27.6% | 28.2% | 25.5% | 22.0% |
+
+FBS games score 24.73 a team game under 2026's book and 24.64 under 2025's, with 48.2 penalty yards against 49.3. The number of men on the setup line barely moves the return; standing them on it, not spread through the zone, adds 0.4 yards.
+
+**What is left.**
+- A side weighs the fair catch kick only as a half runs out, never in the NFL's timed overtime, and a missed one isn't live for a return in the NFL.
+- Massachusetts's other rules of its own before 2019 aren't in the book.
+
+Proposed, not confirmed: where the men off the setup line stand, 15 seconds as the most time left for a staff's fair catch kick, `THROUGH` and `SHORT_TB` (a touchback at the 25 or worse is taken over a return), and the UIL taking each NCAA change the same season.

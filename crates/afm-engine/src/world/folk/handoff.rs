@@ -388,6 +388,14 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
         Kind::Firing => skip("Let it drop", "You let it drop. He stays.")
             .gets(&["The decision, made your way."])
             .hold("Your decision", "Keep him or let him go."),
+        Kind::Captains => Fixed::new(
+            Tone::Standard,
+            "Let the room vote",
+            "The room votes",
+            "The players vote a man into the open place.",
+        )
+        .gets(&["The choice: their vote, your own man, or nobody."])
+        .hold("Your choice", "Who speaks for the room."),
         Kind::Proposal => skip("Let it drop", "You never answer; the staff keeps things as they were.")
             .bar("The coach's trust in you", -0.02)
             .gets(&["Your answer to what he asked for."])
