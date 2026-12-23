@@ -53,7 +53,7 @@ pub struct Calls {
 
 /// The typical man's log odds of calling his side when he first settles it,
 /// for an offensive and a defensive head coach.
-const NFL: [f64; 2] = [2.4, -0.4];
+const NFL: [f64; 2] = [2.0, 0.1];
 const FBS: [f64; 2] = [0.0, -1.7];
 /// Below FBS a staff is smaller and more head coaches do it themselves.
 const SMALL: [f64; 2] = [0.1, -1.2];
@@ -76,8 +76,8 @@ const LAST_SEASON: f64 = 0.7;
 
 /// A week's chance of a change in season at the base: the side a spread
 /// under its men, an even record, a man of two minds about it.
-const NFL_WEEK: f64 = 0.02;
-const COLLEGE_WEEK: f64 = 0.02;
+const NFL_WEEK: f64 = 0.1;
+const COLLEGE_WEEK: f64 = 0.05;
 /// The fewest games before anyone moves.
 const GAMES: u32 = 4;
 
@@ -143,7 +143,8 @@ pub fn calling(w: &World, c: usize) -> Option<[bool; 2]> {
                 [head == c; 2]
             } else {
                 let off = w.coaches[head].came_up.offense();
-                [(s.oc, true), (s.dc, false)].map(|(a, o)| if o == off { Some(head) } else { a.or(Some(head)) } == Some(c))
+                [(s.oc, true), (s.dc, false)]
+                    .map(|(a, o)| if o == off { Some(head) } else { a.or(Some(head)) } == Some(c))
             }
         }
         Employer::Other(_) => return None,
