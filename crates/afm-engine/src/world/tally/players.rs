@@ -505,6 +505,7 @@ impl Open {
             .chain(self.nfl.values().map(|s| (key(Level::Nfl, s.id), Cow::Borrowed(s))))
             .chain(self.cold.all::<Season>().into_iter().map(|(k, s)| (k, Cow::Owned(s))))
             .collect();
+        // order-ok: a season is kept once, open or packed, under its own key.
         v.sort_by_key(|x| x.0);
         v
     }

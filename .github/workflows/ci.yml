@@ -162,11 +162,13 @@ jobs:
           --skip lane_capital_pecking::tests::the_pecking_screen_ranks_the_conference_and_shows_only_what_you_know
           --skip lane_capital_drive::tests::the_drive_reads_in_shares_with_its_calls
           --skip lane_capital_seat::tests::the_seat_screen_reads_a_high_school_and_an_nfl_seat
+          --skip lane_compliance::tests::the_compliance_page_shows_what_you_know_and_nothing_you_do_not
       - run: cargo test --workspace --doc $ENGINE_LEAN
   # No decimals added up in a random order (a hash map's, or the order threads
   # finish in), in the engine, the game, the reader and the measuring tools:
   # the last bit of such a sum changes from run to run and can decide between
-  # two equal men, so one seed builds two worlds (PR #1356). The same-seed
+  # two equal men, so one seed builds two worlds (PR #1356). Nor a tie between
+  # two men that a hash map's order settles. The same-seed
   # test sees that only when a tie flips; this reads the code
   # (tools/order-check/README.md). On its own machine, beside "test".
   order:

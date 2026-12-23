@@ -747,6 +747,7 @@ pub(crate) fn record(
     if w.options.results.on {
         use crate::world::stories::TeamKey;
         let ev = crate::results::evidence(crate::player::Level::NFL, &r.stats, [&sides[0].team, &sides[1].team]);
+        // order-ok: a man plays for one side.
         let ids: HashMap<u32, (usize, Option<TeamKey>)> = (0..2)
             .flat_map(|s| sides[s].who.iter().map(move |(&id, &(i, _))| (id, (i, Some(TeamKey::Nfl(teams[s] as u16))))))
             .collect();

@@ -930,6 +930,7 @@ pub fn status(w: &World) -> Value {
         // another school is after (Leads, Your men).
         "ground_leads": crate::lane_leads::open_count(w),
         "ground_courted": crate::lane_groundstaff::courted_count(w),
+        "compliance": crate::lane_compliance::waiting_count(w),
         // Your planned cuts, for the mark beside his name in your lists.
         "planned_cuts": crate::lane_planned::cut_marks(w),
         // The interim coaching your team's last games (the Jan 1 start).
