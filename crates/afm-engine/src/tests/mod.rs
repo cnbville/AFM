@@ -91,6 +91,7 @@ mod ground_week;
 mod ground_winter;
 mod growth_reps;
 mod growth_signs;
+mod guess;
 mod haggling;
 mod hand_aim;
 mod handoff;

@@ -17,7 +17,7 @@ The research behind it is `docs/research/sequencing.md`. That covers the real nu
 
 ## Topic 1. The defense remembers direction (agreed 2026-11-27)
 
-Today the engine remembers run or pass by look (`calling.rs`, `Memory::belief`), and the defense leans on it (`scrimmage.rs`, `lean`). It does not remember which side the runs go.
+Today a defense guesses run or pass from the situation, the look and this opponent's own tells (`game/guess.rs`, 2026-12-22; plays and tactics topic 7), and its calls and its players lean on it (`scrimmage.rs`, `lean`). Direction and the keys build on that guess. It does not remember which side the runs go.
 
 - **What it remembers.** Runs by side, from this game and from film. Side means two things: the formation's strength side (the tight end or the trips side) and the field or boundary side. It remembers by the concept's family too: outside zone, inside zone, gap runs and boots.
 - **Who leans.** The defensive coordinator's call can slant or stunt the front toward the side he expects. Each defender can also cheat on his own, before the snap or on his first step. How far he cheats depends on his Discipline (less Discipline, more cheat) and on how sure his read of you is.
