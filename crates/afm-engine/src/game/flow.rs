@@ -880,7 +880,7 @@ impl<'a> Side<'a> {
         self.sat.fill(false);
         for k in 0..self.subs.len() {
             let Sub { out, inn, .. } = self.subs[k];
-            self.sat[out] = true;
+            self.sat[out] = !self.covers(&self.subs[k]);
             let Some(inn) = inn else { continue };
             let pos = self.team.players[out].position;
             let list = &mut self.depth.at[pos.index()];
@@ -899,6 +899,12 @@ impl<'a> Side<'a> {
             }
         }
         self.sit();
+    }
+
+    /// The man who came in is hurt and may still return: until then the man
+    /// he replaced fills in like any next man up.
+    fn covers(&self, s: &Sub) -> bool {
+        s.inn.is_some_and(|i| self.out[i] && self.sideline[i].is_some())
     }
 
     /// Who is off the field: resting in a decided game, or sat.
@@ -11238,15 +11244,20 @@ impl Game<'_> {
     }
 
     /// The men whose time on the bench is over go back in: their series is
-    /// done, or the man who took the place got hurt.
+    /// done, or the man who took the place is lost for the game. While he is
+    /// only being looked at, the man he replaced fills in.
     fn bring_back(&mut self, k: usize) {
         while let Some(at) = self.sides[k].subs.iter().position(|s| {
             let side = &self.sides[k];
             let unit = on_offense(side.team.players[s.out].position);
             s.until.is_some_and(|u| self.series_of(k, unit) > u)
-                || (s.inn.is_some_and(|i| side.out[i]) && !side.out[s.out])
+                || (s.inn.is_some_and(|i| side.out[i]) && !side.covers(s) && !side.out[s.out])
         }) {
             self.put_back(k, at);
+        }
+        let side = &self.sides[k];
+        if side.subs.iter().any(|s| side.sat[s.out] == side.covers(s)) {
+            self.sides[k].reseat();
         }
     }
 
@@ -11410,7 +11421,7 @@ impl Game<'_> {
             Change::Keep { id } => self.turn_down(k, id),
             Change::Back { id } => {
                 self.offers[k].retain(|o| o.out != id);
-                if let Some(at) = self.sat_at(k, id) {
+                while let Some(at) = self.sat_at(k, id) {
                     self.put_back(k, at);
                 }
             }
