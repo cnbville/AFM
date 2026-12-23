@@ -798,6 +798,9 @@ pub(crate) fn hired(w: &mut World, e: Employer, r: Role) {
     // A college job comes with the program's recruiting file (minor bug 248),
     // and with the portal open, its staff's portal board (lane J11).
     crate::world::scouting::dept::inherit(w);
+    // An NFL job comes with the club's pro department and its film, and
+    // the coaches' read of the men who played for it (screen gap 10).
+    crate::world::scouting::pro::take_over(w);
     crate::world::scouting::portal_tape::after_load(w);
     let name = employer_name(w, e);
     post(w, today, level_of(e), format!("You start as {} at {name}.", r.name()), false);
