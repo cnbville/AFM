@@ -233,6 +233,7 @@ mod roster_fit;
 mod roster_moves;
 mod rule_books;
 mod sandbox;
+mod satellite_camps;
 mod save;
 mod scan;
 mod scene_list;
