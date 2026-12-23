@@ -40,6 +40,23 @@ fn person_of(w: &World, team: Team, role: Role) -> Option<cast::Cast> {
 /// the meeting is the answer.
 pub const SCENE_LETTER: u64 = 0xF01C_0000_0000_0000;
 
+/// Who the man a meeting is about is, in a line: "Junior linebacker, a
+/// starter last season." (`coming::him_words`).
+fn him(w: &World, s: &Scene) -> Option<String> {
+    let i = super::person(w, s.a as u32)?;
+    Some(format!("{}.", super::persona::coming::him_words(w, i)))
+}
+
+/// Your staff's read of where your offer stands with a recruit, in a line
+/// (`offer_read`): "Your staff's read: close, it's between you and Auburn."
+fn race(w: &World, s: &Scene) -> Option<String> {
+    let i = super::person(w, s.a as u32)?;
+    let j = s.b as usize;
+    let r = crate::world::front_office::offer_read::read(w, i, j, None, 0.0)?;
+    let shown = crate::world::front_office::offer_read::shown(w, i, &r);
+    Some(format!("Your staff's read: {}.", crate::text::lower_first(&shown.words)))
+}
+
 /// Files the letter for a scene that comes to you.
 pub(crate) fn for_scene(w: &mut World, s: &Scene) {
     let Some(team) = s.team.or(Team::seat(w)) else { return };
@@ -193,7 +210,14 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
             let (n, t) = ops();
             // A player asking about his future files under the portal too.
             let keys = if s.title.ends_with("wants to talk about his future") { PLAYERS | PORTAL } else { PLAYERS };
-            (Head::Memo, n, t, s.title.clone(), vec![format!("{} asked for time with you{when}.", plink.clone().unwrap_or_else(|| "A player".into()))], keys)
+            let mut body = vec![format!("{} asked for time with you{when}.", plink.clone().unwrap_or_else(|| "A player".into()))];
+            // Who he is and, on his future, where your staff reads him
+            // (screen gaps 12-22, gap 8).
+            body.extend(him(w, s));
+            if keys & PORTAL != 0 {
+                body.extend(super::person(w, s.a as u32).and_then(|i| super::persona::coming::stay_words(w, i)));
+            }
+            (Head::Memo, n, t, s.title.clone(), body, keys)
         }
         // A recruit's family called (talk facts L6): a message to call back,
         // today when his decision is near and close (the call stops
@@ -202,12 +226,18 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
             let (n, t) = ops();
             let about = plink.clone().unwrap_or_else(|| "a recruit".into());
             let caller = s.place.trim_start_matches("A call from ");
+            // What they called about and who he is (screen gaps 12-22, gap
+            // 8: "Javontay's guardian called" named nothing else).
+            let what = super::pitch::family_about_words(w, s).map(|x| format!(" after {x}")).unwrap_or_default();
             let body = if s.stops {
-                format!("{caller} called about {about}. He's close to a decision and it's tight, so they want to hear from you today.")
+                format!("{caller} called about {about}{what}. He's close to a decision and it's tight, so they want to hear from you today.")
             } else {
-                format!("{caller} called about {about} and would like a call back this week.")
+                format!("{caller} called about {about}{what} and would like a call back this week.")
             };
-            (Head::Memo, n, t, s.title.clone(), vec![body], RECRUITING)
+            let mut body = vec![body];
+            body.extend(him(w, s));
+            body.extend(race(w, s));
+            (Head::Memo, n, t, s.title.clone(), body, RECRUITING)
         }
         Kind::Parents => {
             let (n, t) = ops();

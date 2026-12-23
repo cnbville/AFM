@@ -2053,6 +2053,25 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     {
         sides[ctl.team].mem.study(f, nfl);
     }
+    // The box each coordinator plans for this opponent (`answers::box_plan`):
+    // how much they lean to the pass on film past the league on the same
+    // downs, and how much more their men gain running than throwing as his
+    // scouts read them. Own stream, so the draws above stay.
+    let mut box_rng = Rng::new(((setup.seed >> 19) as u32) ^ (setup.seed as u32).rotate_left(13) ^ 0x2B7E_1516);
+    for k in 0..2 {
+        let them = &sides[1 - k];
+        let men = roster_fit::depth_men(them.team, &them.depth);
+        let fit = roster_fit::OffFit::of(&them.team.players, &men, setup.rules.level, them.team.league.as_deref());
+        let mean = |v: &[f32]| v.iter().map(|&x| x as f64).sum::<f64>() / v.len().max(1) as f64;
+        let gap = mean(&fit.run) - mean(&fit.pass);
+        let mem = &sides[k].mem;
+        let lean = (mem.opp_pass - mem.opp_pass_xp) / mem.opp_plays.max(1.0);
+        let c = sides[k].team.staff.defense;
+        let (load, light, high) = super::answers::box_plan(lean, gap, &c, &mut box_rng);
+        sides[k].mem.plan.load = load;
+        sides[k].mem.plan.light = light;
+        sides[k].mem.plan.high = high;
+    }
     let mut mind = Rng::new(((setup.seed >> 29) as u32) ^ (setup.seed as u32).rotate_left(11) ^ 0x6A09_E667);
     let habits = garbage::habits(setup.rules.level);
     for (k, side) in sides.iter_mut().enumerate() {
