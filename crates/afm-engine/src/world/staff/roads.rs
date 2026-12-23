@@ -343,7 +343,12 @@ pub(super) fn walk_away(w: &mut World, c: usize, why: &'static str) {
             }
             schedule_search(w, o);
         }
-        Employer::HighSchool(s) if head && midseason::hs_leaves(w, s, c, why).is_some() => {}
+        // Games played and games left: his interim has the rest.
+        Employer::HighSchool(s)
+            if head
+                && w.hs_season.as_ref().and_then(|hs| hs.results.get(s)).is_some_and(|t| t.games() > 0)
+                && !planned::season_over(w, Team::High(s), w.today)
+                && midseason::hs_leaves(w, s, c, why).is_some() => {}
         _ => {
             leave(w, c, why);
             fill_now(w, j.employer, j.role, o.prestige);

@@ -239,13 +239,9 @@ pub(crate) fn hs_fire(w: &mut World, s: usize, hc: usize) -> Option<usize> {
 /// A high school head coach goes during the season for `why`, his interim
 /// named as above. Your own staff aren't the world's coaches: with you
 /// leaving, your best assistant becomes one and takes the games. None (and
-/// nothing changes) before the first game or after the last.
+/// nothing changes) with nobody to hand the team to.
 pub(super) fn hs_leaves(w: &mut World, s: usize, hc: usize, why: &'static str) -> Option<usize> {
-    let team = crate::world::folk::Team::High(s);
-    let t = w.hs_season.as_ref().and_then(|hs| hs.results.get(s)).cloned().filter(|t| t.games() > 0)?;
-    if crate::world::front_office::planned::season_over(w, team, w.today) {
-        return None;
-    }
+    let t = w.hs_season.as_ref().and_then(|hs| hs.results.get(s)).cloned()?;
     let school = &w.high_schools[s];
     let i = [school.oc, school.dc]
         .into_iter()
