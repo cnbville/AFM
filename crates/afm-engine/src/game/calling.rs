@@ -3418,10 +3418,10 @@ pub fn fourth_down(staff: &Staff, sit: &Situation, level: Level, worth: &FourthW
     let bold = staff.bold();
     let agg = bold.aggressiveness + 4.0 * bold.nerve * sit.pressure();
     // Overtime's own needs first.
-    if let Some(ot) = &sit.fourth.ot {
-        if let Some(c) = overtime_fourth(ot, sit, level, gm, agg, rng) {
-            return c;
-        }
+    if let Some(ot) = &sit.fourth.ot
+        && let Some(c) = overtime_fourth(ot, sit, level, gm, agg, rng)
+    {
+        return c;
     }
     // A long miss costs a coach more than its worth: past 50 yards he wants
     // the kick to beat the punt by more the longer it is, a bold coach less
