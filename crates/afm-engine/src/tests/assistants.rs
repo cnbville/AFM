@@ -13,8 +13,7 @@ use crate::player::Level;
 use crate::positions::Position;
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Role};
-use crate::world::folk::persona::Them;
-use crate::world::folk::scene::Kind;
+use crate::world::folk::scene::{Kind, Who as With};
 use crate::world::folk::{self, Team, boss, staffing};
 use crate::world::front_office::planned::{self, When, Who};
 
@@ -95,8 +94,7 @@ fn an_assistant_answers_to_his_head_coach() {
     let id = boss::request_meeting(&mut w).unwrap();
     let s = w.folk.scenes.iter().find(|s| s.id == id).unwrap();
     assert_eq!(s.kind, Kind::Sitdown);
-    assert!(s.who.iter().any(|x| format!("{x:?}").contains(&w.coaches[hc].name)), "{:?}", s.who);
-    let _ = Them::Coach(hc);
+    assert_eq!(s.who, [With::Coach(hc)]);
 }
 
 #[test]
