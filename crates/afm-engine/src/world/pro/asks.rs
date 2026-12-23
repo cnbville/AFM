@@ -153,6 +153,8 @@ const REST: i32 = 150;
 const SUITORS: usize = 3;
 /// Days your club has before he takes your silence as an answer.
 const YOURS: i32 = 14;
+/// Days his agent looks before a club gives up on a trade.
+const PATIENCE: i32 = 28;
 
 /// What a man weighs: how strong each reason is, 0-1, and the push they
 /// make with his makeup and mood.
@@ -217,11 +219,19 @@ fn may_ask(w: &World, t: usize, i: usize, d: Date) -> bool {
         && !w.people[i].player.position.is_specialist()
         && k.team == t
         && k.last_year() >= w.year
+        && tradable(k, w.year)
         && c.suspended == 0
         && c.exempt == 0
         && !c.wants_out
         && c.ask.and_then(|a| a.over).is_none_or(|o| o.days_to(d) >= REST)
         && c.seasons.iter().any(|s| s.team == Some(t) && s.games > 0 && (s.year < w.year))
+}
+
+/// Whether his deal can be traded this year: as in every trade, not one he
+/// signed this league year, so a man who chose to stay in March doesn't ask
+/// out in May. A rookie deal and a tag, which he didn't choose, can.
+fn tradable(k: &money::Contract, year: i32) -> bool {
+    k.signed < year || matches!(k.kind, money::Kind::Rookie | money::Kind::Franchise | money::Kind::Transition)
 }
 
 /// Man `i`'s reasons and push today.
@@ -532,6 +542,22 @@ fn follow(w: &mut World, t: usize, i: usize, d: Date, club: &ClubRead) {
             say(w, t, i, d, seek);
             report(w, t, i, seek);
         }
+        // No club takes his deal at any price: before the season his own
+        // lets him go if that saves it room, and he finds a new one himself.
+        Said::Seek
+            if days >= PATIENCE
+                && !yours
+                && !fo::yours(w, t, Duty::Cap)
+                && fo::deals::window_open(w)
+                && d < w.dates.nfl_kickoff
+                && w.clubs[t].office.owner.pet != Some(i)
+                && w.people[i].pro.as_ref().is_some_and(|c| c.out_weeks == 0) =>
+        {
+            let x = calls(w, d, t, i);
+            if x.top <= 0.0 && market::no_taker(w, t, i, d) {
+                return;
+            }
+        }
         Said::No if !yours => {
             // Clubs do come around (the Browns on Kareem Hunt in 2022): in
             // the spring and as the deadline nears.
@@ -584,6 +610,53 @@ fn take_back(w: &mut World, t: usize, i: usize, d: Date) {
     }
 }
 
+/// What his agent hears when he calls every club about man `i`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Calls {
+    /// What his club wants for him, in trade points.
+    pub ask: f64,
+    /// Clubs that would start or rotate him, that he would join.
+    pub want: usize,
+    /// Of those, clubs that can't fit his deal, or whose trade his own
+    /// club couldn't fit.
+    pub no_room: usize,
+    /// Of the rest, clubs that value him with his deal under the ask.
+    pub under: usize,
+    /// The most any club with room values him, and the club that meets the
+    /// ask by the most.
+    pub top: f64,
+    pub best: Option<(usize, f64)>,
+}
+
+pub fn calls(w: &World, d: Date, seller: usize, i: usize) -> Calls {
+    let losing = w.people[i].pro.as_ref().and_then(|c| c.open_ask()).is_some_and(|a| a.why == Reason::Losing);
+    let mut x = Calls { ask: super::bargain::reservation(w, seller, i).max(1.0), top: f64::MIN, ..Calls::default() };
+    for b in crate::world::franchise::active_teams_in(w, w.year) {
+        if b == seller
+            || fo::yours(w, b, Duty::Trades)
+            || losing && w.clubs[b].office.mode == Mode::Rebuild
+            || !plays_there(w, b, i)
+            // His no-trade clause lets him pick among them.
+            || fo::deals::waives_not(w, i, seller, b)
+        {
+            continue;
+        }
+        x.want += 1;
+        if !trades::cap_fits(w, d, b, seller, i) {
+            x.no_room += 1;
+            continue;
+        }
+        let v = trades::player_points(w, b, i);
+        x.top = x.top.max(v);
+        if v < x.ask {
+            x.under += 1;
+        } else if x.best.is_none_or(|y| v > y.1) {
+            x.best = Some((b, v));
+        }
+    }
+    x
+}
+
 /// His agent's calls, each Tuesday a trade can be made and on deadline day:
 /// every club that would play him is asked, not only the ones whose biggest
 /// hole is his spot, and the one that values him most talks to his club,
@@ -599,39 +672,23 @@ pub(crate) fn shop(w: &mut World, d: Date, window: Window) -> bool {
     for &seller in &teams {
         for i in w.clubs[seller].roster.clone() {
             let Some(c) = w.people[i].pro.as_ref() else { continue };
-            let Some(a) = c.open_ask().filter(|a| a.said == Said::Seek) else { continue };
+            if c.open_ask().is_none_or(|a| a.said != Said::Seek) {
+                continue;
+            }
             let Some(k) = c.contract.as_ref().filter(|k| k.team == seller) else { continue };
             if c.status != Status::Roster || c.out_weeks > 0 || w.clubs[seller].office.owner.pet == Some(i) {
                 continue;
             }
-            // As in every trade: not a man who signed here this year.
-            if k.signed == w.year && k.kind != money::Kind::Rookie {
+            if !tradable(k, w.year) {
                 continue;
             }
             // Talks take weeks; the deadline makes everyone decide.
             if key(w, 7, d, i) >= if d == w.dates.trade_deadline.date { 0.8 } else { 0.35 } {
                 continue;
             }
-            let ask = super::bargain::reservation(w, seller, i).max(1.0);
-            let mut best: Option<(usize, f64)> = None;
-            for &b in &teams {
-                if b == seller
-                    || fo::yours(w, b, Duty::Trades)
-                    || a.why == Reason::Losing && w.clubs[b].office.mode == Mode::Rebuild
-                    || !plays_there(w, b, i)
-                    // His no-trade clause lets him pick among them.
-                    || fo::deals::waives_not(w, i, seller, b)
-                    || !trades::cap_fits(w, d, b, seller, i)
-                {
-                    continue;
-                }
-                let v = trades::player_points(w, b, i);
-                if v >= ask && best.is_none_or(|x| v > x.1) {
-                    best = Some((b, v));
-                }
-            }
-            let Some((buyer, _)) = best else { continue };
-            moved |= trades::close_deal(w, d, window, buyer, seller, i, ask);
+            let calls = calls(w, d, seller, i);
+            let Some((buyer, _)) = calls.best else { continue };
+            moved |= trades::close_deal(w, d, window, buyer, seller, i, calls.ask);
         }
     }
     moved

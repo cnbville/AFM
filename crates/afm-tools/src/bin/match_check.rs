@@ -20,9 +20,9 @@
 
 extern crate afm_tools;
 use afm_engine::game::stats::PlayType;
-use afm_engine::game::synthetic::synthetic_league;
 use afm_engine::game::{Conditions, Venue, quick_game_in};
 use afm_engine::player::Level;
+use afm_tools::league::test_league;
 use rayon::prelude::*;
 use serde_json::Value;
 
@@ -137,6 +137,20 @@ fn conference_games(conf: &[String], seed: u32) -> Vec<(usize, usize)> {
     sched
 }
 
+/// AFM_TEAMS=<file>: a world's teams read from the file when it exists, else
+/// from the world and written to it (a world file takes a minute to read).
+fn kept_teams(read: impl FnOnce() -> afm_tools::ab::CollegeTeams) -> afm_tools::ab::CollegeTeams {
+    let keep = std::env::var("AFM_TEAMS").ok();
+    if let Some(b) = keep.as_ref().and_then(|k| std::fs::read(k).ok()) {
+        return serde_json::from_slice(&b).expect("the teams file");
+    }
+    let t = read();
+    if let Some(k) = &keep {
+        std::fs::write(k, serde_json::to_vec(&t).unwrap()).expect("write the teams file");
+    }
+    t
+}
+
 /// AFM_AB_WORLD=<world file> at a college level: the world's programs in
 /// that division (`FBS`, `FCS`, `D2`, `NAIA`, `D3` or `JUCO`) as its
 /// season's games played them, on its own schedule's games between two of
@@ -149,19 +163,8 @@ fn world_division(
     level: Level,
     seed: u32,
 ) -> (Vec<afm_engine::game::GameTeam>, Vec<(usize, usize)>) {
-    let keep = std::env::var("AFM_TEAMS").ok();
-    let cached: Option<afm_tools::ab::CollegeTeams> =
-        keep.as_ref().and_then(|k| std::fs::read(k).ok()).map(|b| serde_json::from_slice(&b).expect("the teams file"));
-    let (mut teams, conf, games) = cached.unwrap_or_else(|| {
-        let t = if level == Level::HS {
-            afm_tools::ab::world_hs(path)
-        } else {
-            afm_tools::ab::world_college(path, division)
-        };
-        if let Some(k) = &keep {
-            std::fs::write(k, serde_json::to_vec(&t).unwrap()).expect("write the teams file");
-        }
-        t
+    let (mut teams, conf, games) = kept_teams(|| {
+        if level == Level::HS { afm_tools::ab::world_hs(path) } else { afm_tools::ab::world_college(path, division) }
     });
     // Their league's own typical men (the run lean), when the kept file
     // has none.
@@ -447,11 +450,11 @@ fn main() {
         (Ok(path), _) => world_rosters(&path, level, seed),
         (_, Ok(path)) if level.is_college() || level == Level::HS => world_division(&path, division, level, seed),
         (_, Ok(path)) if level == Level::NFL => {
-            let w = afm_tools::ab::world_nfl(&path);
+            let w = kept_teams(|| afm_tools::ab::world_nfl_teams(&path)).0;
             assert_eq!(w.len(), 32, "a world with 32 NFL clubs");
-            (w.into_iter().map(|s| s.team).collect(), Vec::new())
+            (w, Vec::new())
         }
-        _ => (synthetic_league(level, 32, seed), Vec::new()),
+        _ => (test_league(level, 32, seed), Vec::new()),
     };
     let pair = |g: usize| if sched.is_empty() { pair_of(g) } else { sched[g % sched.len()] };
     // 0 games on a world's schedule: every game on it once, a season

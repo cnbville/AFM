@@ -575,6 +575,14 @@ fn clock_json(kick: Option<u32>, level: CalLevel) -> Value {
     json!({ "in": t(k.saturating_sub(inn)), "out": t(k.saturating_sub(out)), "kick": t(k), "minutes": inn - out })
 }
 
+/// The team's talks before kickoff and at halftime are its head coach's.
+fn room_yours(w: &World) -> Result<(), String> {
+    if w.your_role().is_some() {
+        return Err(format!("{} talks to the team before kickoff.", afm_engine::world::folk::head_coach(w)));
+    }
+    Ok(())
+}
+
 /// The pregame room (D4), or the halftime room (D5) while your live game
 /// waits at halftime.
 pub(super) fn room(w: &World, a: &Value) -> Reply {
@@ -592,6 +600,9 @@ pub(super) fn room(w: &World, a: &Value) -> Reply {
                 json!({ "status": "played", "pregame": step.result.talks.pregame[l.game.ctl.team].as_ref().map(pick_json) }),
             ),
         };
+    }
+    if let Err(why) = room_yours(w) {
+        return closed(&why);
     }
     let Some(s) = w.seat_setup_today() else { return closed("The room opens on the day of the game.") };
     let side = if s.teams[0] == t { 0 } else { 1 };
@@ -793,6 +804,7 @@ pub(crate) fn typed_room(w: &World, moment: &str) -> Result<Typed, String> {
         "halftime" => true,
         _ => return Err("That room is not open.".into()),
     };
+    room_yours(w)?;
     let (level, t) = w.seat_team().ok_or("You have no team.")?;
     let me = seat_team(w).ok_or("You have no team.")?;
     let coach = format!("{}, head coach at {}", afm_engine::world::folk::scene::your_name(w), me.name(w));
@@ -879,6 +891,7 @@ pub(super) fn say(w: &mut World, a: &Value) -> Reply {
     if w.live.as_ref().is_some_and(|l| l.date == w.today) {
         return Err("The team is already on the field.".into());
     }
+    room_yours(w)?;
     let s = w.seat_setup_today().ok_or("You have no game today.")?;
     let (_, t) = w.seat_team().ok_or("You have no team.")?;
     let side = if s.teams[0] == t { 0 } else { 1 };

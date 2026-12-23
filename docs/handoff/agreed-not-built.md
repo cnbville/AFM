@@ -88,12 +88,10 @@ Topics agreed 2026-11-27 (decisions section 35, `docs/design/game-planning.md`).
 
 ## 6. Infractions (IF, IS)
 
-Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941), IF3 (#961), IF4 (#985), IF5 (#1026), IF6 (#1092) and IF7 are built.
+Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941), IF3 (#961), IF4 (#985), IF5 (#1026), IF6 (#1092), IF7 (#1372), IF8 and IF9 (#1307) are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| IF8 | The NFL league office | Not started | IF7 (built) |
-| IF9 | History and the world measure | Not started (cost yes given 2026-12-09, "when due") | IF8 |
 | IS2-IS3 | The screens (IS1, Compliance, built 2026-12-22 for the college seat) | Not started | The lanes they show |
 
 ## 7. Logic and screen lanes L1-L8: entries left
@@ -226,8 +224,7 @@ Agreed 2026-12-19 (thread "Review Codex's recruit reasons audit", `docs/design/r
 | Lane | What it does | After |
 |---|---|---|
 | RR2 | The decision reads the same room: early race, race page, staff case, signing day, portal ranking, with his competitiveness (items 5, 7, 8; measured in RW4's run) | Nothing (RR1 is built) |
-| RR3 | Portal usage promise keeps its doubt, the family-pressure check on real offers, the transfer's reason kept to decision day (items 9-11) | Nothing |
-| RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR2, RR3 |
+| RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR2 (RR1 and RR3 are built) |
 
 ## 13. Leftovers inside designs marked built
 

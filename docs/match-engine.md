@@ -6326,7 +6326,7 @@ By the coordinator (first down, three receivers): under 12 Adaptation the seven-
 
 FBS: points 25.40 > 25.73, yards a carry 5.21 > 5.19; the box's slopes +0.013, +0.389 and -0.068. High school: points 23.08 > 22.95, yards a carry 5.96 > 5.95; +0.011, +0.216 and -0.036. No college or high school participation data exists, so both are read beside the NFL's slopes.
 
-**Still different from real.** Real defenses set more of it before kickoff: the box so far today carries on at 0.84 of itself, here 0.10, because a real staff builds its boxes for this opponent during the week. The guess on run or pass from the look was its own lane ("Run or pass before the snap" below). Third and long boxes are too heavy (6.0 men, real 5.5), and so are those against one receiver (8.0, real 7.0).
+**Still different from real.** Real defenses set more of it before kickoff: the box so far today carries on at 0.84 of itself, here 0.10, because a real staff builds its boxes for this opponent during the week (its own lane, "The box planned for each opponent" below, which found most of the 0.84 to be FTN's charting: 0.58 on tracked boxes). The guess on run or pass from the look was its own lane ("Run or pass before the snap" below). Third and long boxes are too heavy (6.0 men, real 5.5), and so are those against one receiver (8.0, real 7.0).
 
 ## RPO throws at real value (2026-12-22)
 
@@ -6399,6 +6399,41 @@ The box still answers today's game at about its old size (men in the box a point
 
 Sizes proposed, not confirmed.
 
+## The box planned for each opponent (2026-12-23)
+
+**Real** (nflverse play-by-play with participation, 2022-25 regular seasons; `data/real-world/box_plan.json`, `scripts/box_plan.py`). Take each snap's box, backs and two-high shell against its situation and both teams' seasons, and average what is left over a team game: that is the game's plan, with snap noise taken out by splitting each game's snaps in two. A game's box spreads 0.139 men from game to game, its backs 0.138 and its two-high share 0.078. A heavier box comes with fewer backs (-0.40) and fewer two-high shells (-0.57). None of it carries to the same defense's next game or to a rematch, and how the two teams' run and pass games match up explains 0.6% of it: it is the week's own call. The box an offense faces follows how much it throws: 0.0087 men fewer a point it throws past the situation, a little more for its run EPA and less for its dropback EPA (both inside their noise).
+
+**The trap in the real numbers.** From 2023 nflverse's participation (and its box) is FTN's charted count, game by game, and the two defenses of one game move together (0.71, 0.68 and 0.49 by season; 2022's tracked boxes 0.08). That is a charter's own count, so the box's game spread from 2023 (0.20 to 0.33 men) and the 0.84 carry-over `run_answers.json` reads are mostly the charter's. On 2022's tracked boxes the box so far carries on at 0.58; the backs, a head count, carry on at 0.80 in every season.
+
+**The cause.** Nothing before kickoff set a box for the opponent. A game's box spread 0.072 men, its backs 0.040 and its shells 0.037, half to a third of real, and an offense that threw a lot saw nearly the same box as one that ran (0.0032 men a point).
+
+**The fix** (`game/answers.rs`, `box_plan`; `Plan::load`, `light`, `high`; the kickoff in `game/flow.rs`; sizes proposed, not confirmed). At kickoff each coordinator reads two things of the opponent: how much more than the league they threw on their film's downs (`Memory::opp_pass_xp`, `calling::film_pass_expected`, through his staff's film read), and how much more their men gain running than throwing as the roster table prices them (`roster_fit::OffFit`). Then he makes his week's call on the box (the log odds of the strong safety walking down), his personnel (the fifth back) and his shell (the two-high weight), each wider the more creative he is (0.5 at creativity 0, 1 at 10, 1.5 at 20). A fifth back takes about 0.9 men out of the box here, so a nickel plan walks the safety down with it, as real plans keep most of their box. Today's answers (above) move from this plan.
+
+**Results** (`AFM_GASH=file.csv match_check nfl 3000 7`, then `box_plan.py rows file.csv`; main 73e52df > this lane; real 2022 for the box, 2022-25 for the rest):
+
+| | before | after | real |
+|---|---|---|---|
+| a game's box past both teams, spread in men | 0.072 | 0.131 | 0.139 |
+| a game's backs | 0.040 | 0.138 | 0.138 |
+| a game's two-high share | 0.037 | 0.076 | 0.078 |
+| box and backs together | -0.82 | -0.39 | -0.40 |
+| box and two-high together | -0.97 | -0.44 | -0.57 |
+| the box so far today carries on | 0.14 | 0.58 | 0.58 |
+| the backs so far | 0.12 | 0.77 | 0.80 |
+| the two-high share so far | 0.14 | 0.40 | 0.33 |
+| box an offense faces, a point of pass lean | -0.0032 | -0.0080 | -0.0087 |
+| the same, a run EPA / a dropback EPA | +0.18 / -0.08 | +0.17 / -0.10 | +0.29 / -0.12 |
+| an offense's box, spread | 0.022 | 0.040 | 0.104 |
+| men in the box on runs | 6.72 | 6.73 | 6.67 |
+| points a team game | 24.78 | 24.78 | 22.51 |
+
+FBS (1,500 games): a game's box 0.074 > 0.141, backs 0.048 > 0.124, shells 0.028 > 0.073, the box so far 0.20 > 0.57; points 24.36 > 24.74 on seed 7 and 24.44 > 24.23 on seed 8 (3,000 games), so flat. High school: 0.082 > 0.138, 0.070 > 0.118, 0.025 > 0.069, 0.27 > 0.50; points 22.54 > 22.44. No college or high school participation data exists, so both are read beside the NFL's.
+
+**Still different from real.**
+- An offense's box spreads 0.040 men here, 0.104 in real football. The plan's reads are at real size; the rest of real offenses' spread follows how they line up (under center +0.04 men a spread of its share), and the engine's offenses vary less in their looks.
+- First down heavy boxes on dropbacks moved further over real: three receivers 21.1% > 24.9% (real 16.2%), two receivers 61.5% > 64.9% (50.3%), runs 32.4% > 32.6% (30.5%) and 66.1% > 68.9% (64.1%). A plan with more base personnel stands a linebacker in the box on passes as on runs; it is the queued lane on the nickel back in the box on passes.
+- The two-high share follows the box a little less than real (-0.44, real -0.57).
+
 ## Screens and deep shots at every level (2026-12-22)
 
 **Real.** FBS teams throw for 7.29 yards an attempt and score 27.0 points a team game, with 10.4% of throws gaining 20 or more. `data/real-world/fbs_depth.json` (`scripts/fbs_depth.py`, cfbfastR 2022-25 and nflverse 2023-25) has how deep they throw by down, distance and field beside the NFL's. `AFM_DEPTH=1 match_check` prints the engine beside it.
@@ -6427,7 +6462,72 @@ A world's teams throw deep on 16.1% of first and 10 (real 15.9%; 12.0% before) a
 **What is left.**
 - Points are still 3% under real in a world. Its drives are short of real's number (11.0 a team game, real 12.0): its runs succeed too often (5.8 yards a carry, real 5.12), so it punts too little, and it throws too few picks (0.60 a team game, real 0.80).
 - Too many catches 6 to 10 yards downfield (25% of them, real 17%), and long catches gain too little after the catch (5.2 yards past 30, real 7.0).
-- The test league throws and scores less than a world's teams at FBS, so size passing on both.
+- The test league threw and scored less than a world's teams at FBS. Fixed the same day: "The test league is built like a world", below.
+
+Sizes proposed, not confirmed.
+
+## The test league is built like a world (2026-12-22)
+
+**The gap.** The 32 test teams every engine lane is sized on played differently from a career's teams: the NFL test league took 1.8 sacks a team game where two built worlds' clubs took 2.4 to 3.0, and FBS teams ran for 5.2 yards a carry against 5.8 to 6.0. A size that put the test league at real put careers over it.
+
+**The cause.** The test men were not built like a world's. `game::synthetic` takes one elite shape per position and scales it down until the overall is right, so a man had the right overall on the wrong body and skills. A world makes athletes first, lets coaches place them and grows them year by year. World NFL passers start at Speed 47 and Strength 81; the test league's had 65 and 55. Over every watched rating of every starter the mean gap was 6.5 points at the NFL, 7.2 at FBS, 7.0 at FCS and 8.3 in high school. The test staffs were also weaker than a career's (reading and adapting 12 to 14 against 15 to 16) and gave no style, no orders and no coached habits.
+
+**The fix** (`afm_tools::league`, only tools; no career's game changes).
+- Every man comes out of the class sim (`career::watch_cohort`), the model a world runs on: made, placed, coached, recruited and drafted, seen as he goes into a season at the level. The class sim now coaches his habits as a world's staffs do (`career.rs`, `habit_staff`); its ratings don't move.
+- Teams are filled to a world's depth chart (`league_chart.rs`): what the first, second and third man at each position are rated, how many men a team carries, the staff's ratings, schemes and shells, and how long a line has played together. Measured with `league_check table` on worlds 661 and 659 (high school and the small colleges on 661).
+- `AFM_OLD_LEAGUE=1` gives the old league back, to read an older number again.
+
+**What it does** (`match_check`, 1,600 games; test leagues on seeds 1 and 2 averaged, each world on seed 1; main a3e35dc). Of the numbers that sat 3% or more from the worlds' before or after, the new league is nearer on 181 of 245 at the NFL, 197 of 234 at FBS and 237 of 263 in high school. The starters' mean gap is 3.4 points at the NFL and 2.0 at FBS, mostly the luck of 32 teams.
+
+| NFL | Before | Now | Worlds 661 and 659 | Real |
+|---|---|---|---|---|
+| Points a team game | 25.1 | 23.6 | 22.6 and 26.2 | 22.5 |
+| Yards a carry | 4.83 | 4.84 | 5.01 and 5.27 | 4.50 |
+| Completion | 66.3% | 64.1% | 62.4% and 64.6% | 64.5% |
+| Sacks a team game | 1.76 | 2.66 | 2.96 and 2.42 | 2.41 |
+| Sack rate | 5.0% | 7.4% | 8.8% and 7.1% | 6.8% |
+| Pressure rate | 24.0% | 30.3% | 32.2% and 29.2% | 22.2% |
+| Third downs converted | 42.4% | 38.1% | 37.7% and 40.9% | 39.8% |
+| Punts a team game | 3.21 | 3.97 | 4.06 and 3.47 | 3.88 |
+| Fumbles lost | 0.43 | 0.42 | 0.51 and 0.47 | 0.45 |
+| Scrambles | 3.5% | 2.9% | 2.7% and 2.7% | 4.9% |
+
+| FBS | Before | Now | Worlds 661 and 659 | Real |
+|---|---|---|---|---|
+| Points a team game | 24.4 | 26.7 | 26.1 and 28.2 | 27.0 |
+| Yards a carry | 5.21 | 5.64 | 5.81 and 5.95 | 5.12 |
+| Completion | 61.4% | 59.9% | 57.8% and 58.4% | 60.6% |
+| Sacks a team game | 1.86 | 2.45 | 2.53 and 2.48 | 2.00 |
+| Sack rate | 5.7% | 7.7% | 8.1% and 7.8% | - |
+| Pressure rate | 30.2% | 32.2% | 33.7% and 32.5% | - |
+| Third downs converted | 40.9% | 41.3% | 40.2% and 41.7% | 40.3% |
+| Punts a team game | 3.78 | 3.72 | 3.80 and 3.65 | - |
+| Fumbles lost | 0.46 | 0.48 | 0.52 and 0.52 | - |
+| Scrambles | 4.3% | 3.4% | 3.9% and 3.5% | - |
+
+| High school | Before | Now | Worlds 661 and 659 | Real |
+|---|---|---|---|---|
+| Points a team game | 21.7 | 20.1 | 21.0 and 20.6 | - |
+| Yards a carry | 6.02 | 6.45 | 6.44 and 6.45 | - |
+| Completion | 58.2% | 55.6% | 55.4% and 54.8% | - |
+| Sacks a team game | 1.79 | 3.10 | 2.78 and 2.78 | - |
+| Sack rate | 7.9% | 12.8% | 10.8% and 10.9% | - |
+| Pressure rate | 36.4% | 42.7% | 38.0% and 38.7% | - |
+| Third downs converted | 40.6% | 37.6% | 38.3% and 37.8% | - |
+| Punts a team game | 2.97 | 3.29 | 3.29 and 3.36 | - |
+| Fumbles lost | 0.35 | 0.39 | 0.38 and 0.38 | - |
+| Scrambles | 4.2% | 3.3% | 2.8% and 2.9% | - |
+
+**What this says about the engine's sizes.** Sizes set on the old league leave a career with too many sacks and pressures and too many long runs. Measure these again on the new league, and don't trust a test-league number written before this date:
+- The pass rush and protection: the four-man rush, the race up the arc and the hit as he throws (lane D1), inside rushers and blitzers, the passing-down front, throwaways and getting away.
+- The runs: the run block, the second level and the open-field tackle (long runs).
+- Passing sizes read on the test league alone; the ones checked on a world's teams too stand.
+- The coaches' and staffs' tables (`call_values.csv`, `roster_values.csv`, `fit_values.csv`) and the value tables. The value measure still plays the old men (`fit/`), since its typical team is the engine's own.
+- The analysts' models: expected completions (`XCOMP`) sit 3.8 points over high school throws, 1.9 over FBS's and 1.1 over FCS's on men like a world's (NFL 0.1), so a career's CPOE reads low there; expected yards, pass rate and the fourth-down tables were fitted the same way.
+
+**Left.**
+- The engine's own typical men (`synthetic::typical`, `typical_starter`) are still the old shapes. They are part of how a career's games play, so they stay until the sizes move with them (`GAPS.md`).
+- High school passers are sacked on 12.8% of dropbacks here against 10.8% on the worlds' teams, college passers complete 1 to 2 points more, and the NFL league is flagged 0.5 less a team game.
 
 Sizes proposed, not confirmed.
 

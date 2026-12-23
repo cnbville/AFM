@@ -717,6 +717,8 @@ The question, from the comparison of the game with 20 years of real stats: shoul
 3. It holds for every FBS starter; below FBS the standouts' own way up stays. The real rates are in the project's private notes.
 4. If makeup alone couldn't reach the real rate, the thread was to report it, not force it (the coordinator's brief). Measured on two played years: outside the Power 4 it reaches the real rate; at the Power 4 it doubles the rate (3-4% to 7-8% a year) and stays short of real, and it was not pushed further.
 
+The Power 4 part (2026-12-23): Power 4 starters moved half as often as real ones, and the reason first given, that their schools match every offer, didn't hold when tested. Five causes fixed where they start: what holds a starter leaves with the coaches he played for, and a coach who wants him along calls; his school's keep-him offer follows its own staff's calls and its own eye; those calls read next fall's room without the men who are done; a man's last year before January 2 is counted once; and once a keep-him offer is made, last year's one-year pay no longer stands under it. No flat rate and no push for being good alone, by Cain's answer.
+
 Every size is Claude's: proposed, not confirmed. How it works: `docs/reference/how-it-works/recruiting.md`, "What waits for a starter elsewhere".
 
 ## Superseded decisions

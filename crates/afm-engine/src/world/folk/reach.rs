@@ -411,8 +411,97 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
         s.f[2] = Point::ALL.iter().position(|&k| k == ev).unwrap_or(0) as f32;
         s.f[3] = g as u8 as f32;
         s.who = vec![Who::Player(id), Who::Group(who)];
-        scene::add(w, s);
+        match recruiter_takes(w, i, j, pressing) {
+            // His recruiter takes it as your staff would have (`pitch::hand`),
+            // and tells you in his Monday memo.
+            Some(c) => {
+                let sid = scene::add_taken(w, s);
+                let _ = scene::hand(w, sid);
+                took_call(w, j, d, i, &caller, c, sid);
+            }
+            None => {
+                scene::add(w, s);
+            }
+        }
     }
+}
+
+/// The stars from which a family calls the head coach himself, whoever
+/// recruits him (proposed, not confirmed).
+pub const CALLS_HEAD_STARS: u8 = 4;
+
+/// Who a recruit's family calls when something changes (screen gaps 12-22,
+/// gap 8: in the first six days of a summer start 38 family calls rang for
+/// the head coach, 14 on one day, most about kids he had never met). A
+/// family calls the man they know: the coach who recruits him (his
+/// position coach, `dialogue::caller`). They call you when it can't wait
+/// (his decision is near and the race close, `urgent`), when he is a blue
+/// chip (`CALLS_HEAD_STARS` or more: the head coach recruits those
+/// himself), when he gave you his word, or when they know you (Known or
+/// better with you on the Ground). The coach who takes it, or None when the
+/// call is yours (or nobody else recruits him).
+pub(crate) fn recruiter_takes(w: &World, i: usize, j: usize, pressing: bool) -> Option<usize> {
+    if pressing {
+        return None;
+    }
+    let you = w.career.as_ref().map(|c| c.coach)?;
+    let c = super::dialogue::caller(w, i, j).filter(|&c| c != you)?;
+    let p = &w.people[i];
+    let blue = p.stars >= CALLS_HEAD_STARS;
+    let his_word = p.cal.commit.is_some_and(|x| x.0 == j);
+    use crate::world::ground::people::{Holder, family_of};
+    use crate::world::ground::standing::{self, Level};
+    let knows = standing::points(w, family_of(w, i), Holder::Coach(you as u32)) >= Level::Known.floor();
+    (!blue && !his_word && !knows).then_some(c)
+}
+
+/// A recruit's public stars in words: "five-star". None unrated.
+pub fn star_words(stars: u8) -> Option<&'static str> {
+    Some(match stars {
+        5 => "five-star",
+        4 => "four-star",
+        3 => "three-star",
+        2 => "two-star",
+        1 => "one-star",
+        _ => return None,
+    })
+}
+
+/// The family call his recruiter took, as a line of that week's memo:
+/// "Javontay Reed's guardian (three-star edge, Lincoln High) called Coach
+/// Swarthout about the talk about your job. He took it."
+fn took_call(w: &mut World, j: usize, d: Date, i: usize, caller: &str, coach: usize, sid: u32) {
+    let p = &w.people[i];
+    let id = p.player.id;
+    let stars = star_words(p.stars).map(|x| format!("{x} ")).unwrap_or_default();
+    let spot = claims::words::spot(p.player.position);
+    let school = w.school_name(p.hs).to_string();
+    let link = super::player_link(w, i);
+    let who = caller.replacen(first_of(&w.people[i].name), &link, 1);
+    let about = w
+        .folk
+        .scenes
+        .iter()
+        .find(|s| s.id == sid)
+        .and_then(|s| super::pitch::family_about_words(w, s))
+        .map(|x| format!(" about {x}"))
+        .unwrap_or_default();
+    let man = super::coach_link(w, coach);
+    let role = super::facts::coach_role(w, coach);
+    let line = format!("{who} ({stars}{spot}, {school}) called {man} ({role}){about}. He took the call.");
+    let day = crate::world::desk::digest_day(d);
+    let mut m = crate::world::ground::standing::digest(
+        w,
+        crate::world::ground::key(&[0xFA11, j as u64, day.0 as u64]),
+        day,
+        "Coach, the recruits' families who called your position coaches last week:",
+    );
+    m.org_line = "Recruiting".to_string();
+    m.loud = 0;
+    let Some(c) = w.career.as_mut() else { return };
+    c.desk.fold(m, vec![line], &[id], |n| {
+        if n == 1 { "A family called your staff".to_string() } else { format!("{n} families called your staff") }
+    });
 }
 
 /// The event and group a family call is about (`day`).
