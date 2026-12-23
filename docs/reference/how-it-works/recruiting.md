@@ -1,7 +1,5 @@
 # Recruiting: how it works today
 
-Commitments that break all year (`word_bar`, `reopen`, `tells_him`, `outgrown`; `Sent::ahead`, the spring class plan on the coming season's roles) built over main 73e52df on 2026-12-23, before it merged.
-
 The college sports law, switched off until it is signed (`world/sports_act.rs`): built over main 90cdd8c on 2026-12-22, before it merged.
 
 What waits for a starter elsewhere, money or a bigger stage by his own makeup (`world/elsewhere.rs`): built over main 417dd99 on 2026-12-22, before it merged.
@@ -11,6 +9,8 @@ Your own camps open to any kid (national recruiting NR9: `scouting/camp.rs`) add
 The room at his spot, read against him (room read lane RR1, `world/spot_room.rs`; a quarterback's rivals on signing day too) over main 98a7518 on 2026-12-22, before it merged.
 
 A cadet graduates in four years: a service academy's clock is its own four years in school (`eligibility::clock_last`, `cadet`), built over main 903c302 on 2026-12-22, before it merged.
+
+Commitments that break all year (`word_bar`, `reopen`, `tells_him`, `outgrown`; `Sent::ahead`, the spring class plan on the coming season's roles) built over main 73e52df on 2026-12-23, before it merged.
 
 A cadet's leaving in his first two years counted once: the portal's share comes out of the academy's own total (2026-12-22, over main e105be9, before it merged).
 

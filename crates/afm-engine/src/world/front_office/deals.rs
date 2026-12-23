@@ -330,10 +330,19 @@ pub(crate) fn check(
 }
 
 /// A player with a no-trade clause at club `from` who won't waive it to go
-/// to club `to`: he waives it only for a club two points stronger.
+/// to club `to`: he waives it only for a club two points stronger. A man
+/// who asked out waives it for any club, or, tired of losing, for a
+/// stronger one.
 pub(crate) fn waives_not(w: &World, i: usize, from: usize, to: usize) -> bool {
-    w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).is_some_and(|k| k.no_trade)
-        && w.nfl[to].strength() < w.nfl[from].strength() + 2.0
+    let Some(c) = w.people[i].pro.as_ref() else { return false };
+    if !c.contract.as_ref().is_some_and(|k| k.no_trade) {
+        return false;
+    }
+    let better = w.nfl[to].strength() - w.nfl[from].strength();
+    if c.wants_out {
+        return c.open_ask().is_some_and(|a| a.why == pro::asks::Reason::Losing) && better <= 0.0;
+    }
+    better < 2.0
 }
 
 fn ids(p: &Proposal) -> Vec<u32> {
@@ -592,7 +601,7 @@ pub(crate) fn move_player(w: &mut World, i: usize, from: usize, to: usize, d: Da
     crate::world::storylines::decided::traded(w, i, from, to);
     crate::world::people::grudge(&mut w.people[i], from, hurt);
     let c = w.people[i].pro.as_mut().unwrap();
-    c.wants_out = false;
+    c.clear_ask();
     c.hold = pro::market::Hold::None;
     c.status = Status::Roster;
 }

@@ -779,7 +779,7 @@ fn absent_news(w: &mut World, missing: &[usize]) {
 /// The college teams the season keeps (built at camp) take the players'
 /// ratings as they stand now, and their practice impressions.
 pub(crate) fn refresh_college_teams(w: &mut World) {
-    let seat = w.seat.filter(|s| s.level == crate::calendar::Level::College).and_then(|s| s.program);
+    let seat = w.seat_college();
     let rels: Vec<f64> =
         w.programs.iter().map(|p| crate::world::season::coach_relationships(w, p.head_coach)).collect();
     let people = &w.people;

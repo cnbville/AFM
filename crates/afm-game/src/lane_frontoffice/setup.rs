@@ -347,7 +347,7 @@ pub(crate) fn seat_json(w: &World) -> Value {
     let job = market::your_job(w);
     json!({
         "head": w.seat_head(),
-        "role": job.map(|j| market::role_title(j.role)),
+        "role": market::your_title(w),
         "role_key": job.map(|j| role_key(j.role)),
         "controls": w.your_controls(),
         "out_of_work": job.is_none(),
@@ -365,7 +365,8 @@ pub(crate) fn title_line(w: &World) -> String {
         // The day you took it: a college job taken in February is the
         // hiring cycle's, but you have held it since that day.
         Some(j) => {
-            format!("{} since {}", market::role_title(j.role), date_text(c.market.job_since.unwrap_or(c.started)))
+            let title = market::your_title(w).unwrap_or_else(|| market::role_title(j.role));
+            format!("{title} since {}", date_text(c.market.job_since.unwrap_or(c.started)))
         }
         None => match c.market.out_since {
             Some(d) => format!("Out of coaching since {}", date_text(d)),
@@ -459,8 +460,9 @@ fn cycle_words(w: &World) -> Vec<Value> {
 pub(crate) fn market_view(w: &World) -> Value {
     let Some(c) = &w.career else { return Value::Null };
     let m = &c.market;
-    let job = market::your_job(w)
-        .map(|j| json!({ "team": employer_json(w, j.employer), "role": market::role_title(j.role), "since": j.first_season() }));
+    let job = market::your_job(w).map(
+        |j| json!({ "team": employer_json(w, j.employer), "role": market::your_title(w), "since": j.first_season() }),
+    );
     let i = &m.interest;
     // The searches' own test, so the page shows what they'd call you about.
     let fits = |e: Employer, r: Role| market::interest_fits(w, i, e, r);
