@@ -8743,7 +8743,13 @@ fn throw(
         let force = if sim.agents[d].engaged.is_some() { force.max(HIT_ARM) } else { force };
         let short = (HIT_SHORT * force.min(2.0) * hit_poise / HIT_POISE).min(0.6);
         to = q + (to - q).scale(1.0 - short);
-        arrive += HIT_HANG * short * flight;
+        // No longer up than its own speed can carry it: a throw that comes
+        // down that much shorter left with that much less of its speed
+        // squared, and its highest arc at that speed is the most it hangs.
+        let (g, v) = (GRAVITY_YARDS, ball_speed(power, dist));
+        let (u, d) = (v * v * (1.0 - short), dist * (1.0 - short));
+        let most = (2.0 * (u + (u * u - g * g * d * d).max(0.0).sqrt())).sqrt() / g;
+        arrive = t + (flight * (1.0 + HIT_HANG * short)).min(0.28 + most).max(flight);
     }
     // Batted at the line: the ball pops up off his hands and comes down a
     // yard or two past him. A screen is lofted over the rush.

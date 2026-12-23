@@ -128,7 +128,15 @@ fn frames_carry_poses_actions_and_ball_height() {
                 if f.ball_mode == BallMode::Held {
                     assert!((f.holder as usize) < f.players.len());
                 }
-                assert!(f.ball_z >= 0.0 && f.ball_z < 30.0);
+                assert!(
+                    f.ball_z >= 0.0 && f.ball_z < 30.0,
+                    "play {} ({:?}, {}, {:.0} air yards): the ball is {:.1} yards up",
+                    rec.n,
+                    rec.kind,
+                    rec.call,
+                    rec.air_yards,
+                    f.ball_z
+                );
             }
             if rec.kind == PlayType::Pass && rec.air_yards >= 30.0 {
                 deep_peak = deep_peak.max(frames.iter().map(|f| f.ball_z).fold(0.0, f32::max));

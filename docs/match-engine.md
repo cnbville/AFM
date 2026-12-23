@@ -6440,6 +6440,7 @@ Proposed, not confirmed: where the men off the setup line stand, 15 seconds as t
 - **A world's passers were read against the test league's.** Seed 661's FBS starters sit 5 to 10 points under them on the mental ratings, so all of them were slow to see a blitz. Every read a passer makes sits about his own league's typical starter now (`roster_fit::typical_passer`), as the calls already did.
 - **A soft ball was as hard to hold as a bullet, and a flip missed as wide as a longer throw.** Real open men miss 4.5% of catchable screens and 10% of balls 5 to 9 yards downfield (FTN charting, NFL 2022-23); the engine's missed about 10% at any depth (`SOFT_BALL`, `SOFT_BEND`, `AIM_FLIP`).
 - **Picks had slid to 1.8% to 1.9% at every level** as later lanes helped the passer: `FREE_PICK` 0.3 to 0.48, `FRONT_PICK` 0.4 to 0.6.
+- **A deep ball thrown as he was hit could hang 5 seconds**, 30 yards up: the hit's extra hang was a share of the flight with no regard for the ball's speed. It now hangs no longer than its highest arc at the speed it left with.
 - `call_values.csv` and the expected completion, rush and yards-after-catch models are measured again. The old table had the back screen off play action 5 yards too low, so staffs avoided it.
 
 **What it does** (`match_check` seed 5; main 998a942, then the lane over 73e52df, which has "Run or pass before the snap" in it; 2,000 games for the FBS worlds, 1,000 for the rest):
