@@ -2448,7 +2448,7 @@ impl<'a> Game<'a> {
         let stops = self.sides[o].timeouts as f64 + warning + chains;
         let gap = if self.rules().level == Level::NFL { 19.0 } else { 13.0 };
         let secs = 6.0 * snaps + gap * (snaps - 1.0 - stops).max(0.0);
-        let bold = clamp(1.0 + 0.1 * (self.sides[o].team.staff.offense.aggressiveness - 10.0), 0.5, 1.5);
+        let bold = clamp(1.0 + 0.1 * (self.sides[o].team.staff.bold().aggressiveness - 10.0), 0.5, 1.5);
         secs <= self.half_left() * bold
     }
 
@@ -2469,7 +2469,7 @@ impl<'a> Game<'a> {
         let yl = goal() - self.x;
         let drive = (self.stats.team[0].drives + self.stats.team[1].drives) as u64;
         let noise = 7.0 * crate::world::season::key_normal(self.s.seed ^ 0x4B4E_EE15, drive * 4 + self.quarter as u64);
-        let agg = self.sides[o].team.staff.offense.aggressiveness;
+        let agg = self.sides[o].team.staff.bold().aggressiveness;
         15.0 + 0.77 * (yl - 75.0) - (agg - 10.0) + noise
     }
 
@@ -2665,7 +2665,7 @@ impl<'a> Game<'a> {
             _ => 0.35,
         };
         let q4 = if self.quarter >= 4 { 0.54 } else { 1.0 };
-        let bold = clamp(self.sides[o].team.staff.offense.aggressiveness / 10.0, 0.3, 2.0);
+        let bold = clamp(self.sides[o].team.staff.bold().aggressiveness / 10.0, 0.3, 2.0);
         read && crate::world::season::key_uniform(self.s.seed ^ 0xFA4E_9007, self.n as u64)
             < base * score * q4 * bold * FAKE_LIFT / LOOK_READ
     }
@@ -2687,7 +2687,7 @@ impl<'a> Game<'a> {
         {
             return false;
         }
-        let bold = clamp(self.sides[o].team.staff.offense.aggressiveness / 10.0, 0.3, 2.0);
+        let bold = clamp(self.sides[o].team.staff.bold().aggressiveness / 10.0, 0.3, 2.0);
         let go = crate::world::season::key_uniform(self.s.seed ^ 0xFA4E_9009, self.n as u64) < FAKE_FG * bold;
         if go {
             self.sides[o].tricks |= 4;
@@ -3288,7 +3288,7 @@ impl<'a> Game<'a> {
             || (late && behind && !read.concede)
             || (!self.ot
                 && read.ease == 0.0
-                && self.rng.chance(0.002 * self.sides[team].team.staff.offense.aggressiveness / 10.0)
+                && self.rng.chance(0.002 * self.sides[team].team.staff.bold().aggressiveness / 10.0)
                 && !declared);
         // Your kickoff: an onside kick is yours to call (topic 6), within
         // the rules (`onside_allowed`).
