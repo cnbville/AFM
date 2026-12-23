@@ -1,0 +1,40 @@
+name: High school names measure
+# Scratch for long-run world gap 5 (removed before the PR merges): two
+# full-size stand-in worlds of one seed, names held (AFM_HS_NAMES=off) and
+# names drifting, each read by chain_check; the reads go to this branch.
+on:
+  push:
+    branches: [claude/project-thread-xwu8th]
+    paths: [.github/hs-names/run.txt]
+permissions:
+  contents: write
+jobs:
+  arm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        names: [off, on]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - run: CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release -p afm-tools --bin chain_check
+      - name: Build and read the world
+        env:
+          AFM_HS_NAMES: ${{ matrix.names }}
+        run: |
+          f=.github/hs-names/run.txt
+          get() { v=$(sed -n "s/^$1=//p" "$f" | head -1); echo "${v:-$2}"; }
+          target/release/chain_check new "$(get scale 1.0)" "$(get years 30)" "$(get seed 421)" out/w.afmworld > read.txt 2> build.txt || true
+          for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> read.txt; AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 target/release/chain_check out/w.afmworld >> read.txt 2>&1 || true; done
+      - name: Reads to the branch
+        if: always()
+        run: |
+          d="hs-names-out/${GITHUB_RUN_ID}-${{ matrix.names }}"
+          mkdir -p "$d"; cp read.txt build.txt "$d/" || true
+          git config user.name hs-names; git config user.email hs-names@users.noreply.github.com
+          git add hs-names-out; git commit -q -m "High school names measure: run ${GITHUB_RUN_ID}, names ${{ matrix.names }}"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 7; done

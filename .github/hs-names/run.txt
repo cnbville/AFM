@@ -1,0 +1,3 @@
+seed=421
+years=30
+scale=1.0

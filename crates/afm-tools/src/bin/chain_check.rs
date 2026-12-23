@@ -27,6 +27,9 @@ fn main() {
         afm_engine::save::read_world(Path::new(path)).expect("read the world")
     };
     titles(&w);
+    if std::env::var("AFM_TITLES_ONLY").is_ok() {
+        return;
+    }
     transfers(&w);
     blue_chips(&w);
     // AFM_STATE=GA: that state's schools by their old players' score.
@@ -276,9 +279,25 @@ fn titles(w: &World) {
         println!("No high school seasons kept.");
         return;
     };
-    println!("State titles, {first}-{last} ({} seasons):", last - first + 1);
-    let won: Vec<u32> =
-        w.high_schools.iter().map(|h| h.seasons.iter().filter(|s| s.state_title).count() as u32).collect();
+    // `AFM_MIN_CLASS=n` reads only the schools of classes of n schools or
+    // more: a small world's classes of one or two schools win every year.
+    let min_class: usize = std::env::var("AFM_MIN_CLASS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let mut class_size: BTreeMap<(usize, u32), usize> = BTreeMap::new();
+    for h in &w.high_schools {
+        *class_size.entry((h.state, h.classification)).or_default() += 1;
+    }
+    let read = |h: &afm_engine::world::high_school::HighSchool| class_size[&(h.state, h.classification)] >= min_class;
+    let groups = class_size.values().filter(|&&n| n >= min_class).count();
+    println!(
+        "State titles, {first}-{last} ({} seasons), classes of {min_class} schools or more ({groups} classes, {} schools):",
+        last - first + 1,
+        w.high_schools.iter().filter(|h| read(h)).count()
+    );
+    let won: Vec<u32> = w
+        .high_schools
+        .iter()
+        .map(|h| if read(h) { h.seasons.iter().filter(|s| s.state_title).count() as u32 } else { 0 })
+        .collect();
     let all: u32 = won.iter().sum();
     let mut order: Vec<usize> = (0..won.len()).collect();
     order.sort_by(|&a, &b| won[b].cmp(&won[a]).then(a.cmp(&b)));
@@ -297,7 +316,7 @@ fn titles(w: &World) {
         }
         best
     };
-    let runs: Vec<u32> = w.high_schools.iter().map(run).collect();
+    let runs: Vec<u32> = w.high_schools.iter().map(|h| if read(h) { run(h) } else { 0 }).collect();
     let mut by_run = runs.clone();
     by_run.sort_by(|a, b| b.cmp(a));
     println!("  longest runs in a row: {:?}", &by_run[..by_run.len().min(10)]);
@@ -329,7 +348,7 @@ fn titles(w: &World) {
     let half = |late: bool| -> (u32, u32) {
         let mut t = (0, 0);
         for h in &w.high_schools {
-            for _ in h.seasons.iter().filter(|s| s.state_title && (s.year > mid) == late) {
+            for _ in h.seasons.iter().filter(|s| read(h) && s.state_title && (s.year > mid) == late) {
                 t.0 += 1;
                 t.1 += (h.chain.built >= 0.75) as u32;
             }
@@ -346,7 +365,7 @@ fn titles(w: &World) {
     print!("  win share carried, correlation:");
     for k in [1, 3, 5, 10] {
         let mut pairs = Vec::new();
-        for h in &w.high_schools {
+        for h in w.high_schools.iter().filter(|h| read(h)) {
             let share: BTreeMap<i32, f64> = h
                 .seasons
                 .iter()
@@ -363,9 +382,9 @@ fn titles(w: &World) {
     }
     println!();
     // The build's powerhouses still ones, and new ones.
-    let built = w.high_schools.iter().filter(|h| h.chain.built >= 0.75).count();
-    let kept = w.high_schools.iter().filter(|h| h.chain.built >= 0.75 && h.is_powerhouse()).count();
-    let new = w.high_schools.iter().filter(|h| h.chain.built < 0.75 && h.is_powerhouse()).count();
+    let built = w.high_schools.iter().filter(|h| read(h) && h.chain.built >= 0.75).count();
+    let kept = w.high_schools.iter().filter(|h| read(h) && h.chain.built >= 0.75 && h.is_powerhouse()).count();
+    let new = w.high_schools.iter().filter(|h| read(h) && h.chain.built < 0.75 && h.is_powerhouse()).count();
     println!("  powerhouses: {built} at the build, {kept} of them still ones, {new} new ones");
 }
 
