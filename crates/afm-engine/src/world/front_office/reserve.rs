@@ -37,7 +37,15 @@ pub(crate) fn recommend(w: &mut World, i: usize, weeks: u32) {
     } else {
         format!("he'd sit at least {min} games and coming back uses one of your {returns} returns")
     };
-    let text = if weeks >= min {
+    // The club out of the race and the man out past its last game
+    // (`games::ir_due_at`).
+    let t = w.people[i].pro.as_ref().and_then(|c| c.team).unwrap_or(0);
+    let over = !pre && games::ir_due_at(w, t, w.today, weeks * 7);
+    let text = if weeks < min && over {
+        format!(
+            "Your medical staff recommends injured reserve for {pos} {name}: out about {weeks} weeks, past your last game. The list frees his spot on the 53 for a man who can play."
+        )
+    } else if weeks >= min {
         format!(
             "Your medical staff recommends injured reserve for {pos} {name}: out about {weeks} weeks. The list frees his spot on the 53; {back}."
         )
@@ -47,7 +55,7 @@ pub(crate) fn recommend(w: &mut World, i: usize, weeks: u32) {
         )
     };
     let d = w.today;
-    tell_about(w, d, text, weeks >= min, &[i]);
+    tell_about(w, d, text, weeks >= min || over, &[i]);
 }
 
 /// What putting him on injured reserve would mean today, or why you can't.

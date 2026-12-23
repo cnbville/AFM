@@ -1255,7 +1255,9 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
             let out = |i: usize| w.people[i].pro.as_ref().map_or(0, |c| c.out_weeks);
             let healthy = on.iter().filter(|&&i| out(i) == 0).count();
             if on.len() >= limit {
-                if healthy >= dress || my_ir {
+                // The squad men it can elevate on game day dress too
+                // (2020 on): a full 53 short by two still plays.
+                if healthy + squad::elevation_cover(w, t) >= dress || my_ir {
                     break;
                 }
                 let Some(&i) = on.iter().filter(|&&i| out(i) > 0).max_by_key(|&&i| (out(i), std::cmp::Reverse(i)))
@@ -1266,12 +1268,16 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
                 let c = w.people[i].pro.as_mut().unwrap();
                 c.status = Status::Reserve;
                 c.pup = false;
+                // He sits the list's shortest stay, healed or not (real
+                // rule, as at your club: `reserve::place`).
+                c.hurt_for(7 * games::ir_minimum(year));
                 changed = true;
                 if mine {
                     let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
                     let why = format!(
-                        "out {weeks} more week{}, past the list's minimum, and the roster needs the spot for a healthy {pos}",
-                        if weeks == 1 { "" } else { "s" }
+                        "out {weeks} more week{}, and the roster needs the spot for a healthy {pos}; the list sits him at least {} games",
+                        if weeks == 1 { "" } else { "s" },
+                        games::ir_minimum(year)
                     );
                     super::front_office::report::club(
                         w,
@@ -2902,12 +2908,17 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
             p.note(format!("Cut from the {name} roster at {age}, he stayed on the practice squad."));
         }
         for i in cut {
-            // Waived/injured and out for the season: unclaimed, he reverts
-            // to the club's injured reserve for the year (real rule; a
-            // club seldom claims a man who can't play this season), with
-            // no return (`games::out_for_season`).
+            // Waived/injured: unclaimed, he reverts to the club's injured
+            // reserve for the year, with no return (real rule; a club
+            // seldom claims a man who can't play now). A settlement is only
+            // for a man soon fit to play elsewhere, who takes his release
+            // and a few weeks' pay for it, so it goes by the list's own
+            // rule (`games::ir_due`). Real week 1 lists of 2022-2025
+            // (nflverse weekly rosters): 5.6 men a club, 2.4 of them with
+            // no NFL season or off a practice squad the year before, and
+            // three in four never back on a 53 that year.
             let out = w.people[i].pro.as_ref().map_or(0, |c| c.out_days.max(c.out_weeks * 7));
-            if out > 0 && games::out_for_season(w, d, out) {
+            if games::ir_due(out, year) {
                 let name = w.nfl[t].name;
                 let p = &mut w.people[i];
                 let age = p.row_age();

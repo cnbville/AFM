@@ -561,6 +561,19 @@ pub(crate) fn record_key(s: &NflSeason, t: usize) -> f64 {
         + 0.0001 * s.z.get(t).copied().unwrap_or(0.0)
 }
 
+/// Whether the regular season can no longer bring club `t` to the playoffs:
+/// were it to win out, `field` clubs of its conference would still have more
+/// wins, and one of its division (whose winner is in whatever the field).
+pub(crate) fn out_of_race(s: &NflSeason, t: usize, field: usize) -> bool {
+    let won = |x: usize| s.wins[x] as f64 + 0.5 * s.ties[x] as f64;
+    let left = s.weeks.iter().flatten().filter(|g| g.0 == t || g.1 == t).count() as f64
+        - (s.wins[t] + s.losses[t] + s.ties[t]) as f64;
+    let most = won(t) + left.max(0.0);
+    let past = |x: &usize| *x != t && s.active[*x] && s.conf[*x] == s.conf[t] && won(*x) > most;
+    let ahead: Vec<usize> = (0..s.wins.len()).filter(past).collect();
+    ahead.len() >= field && ahead.iter().any(|&x| s.div[x] == s.div[t])
+}
+
 /// The season's games by the real opponent formula (2002 on): six division
 /// games, four against a division of the same conference (a three-year
 /// rotation), four against a division of the other conference (four
