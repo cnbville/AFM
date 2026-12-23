@@ -198,8 +198,11 @@ fn period_json(w: &World, l: &WeekLog, d: &DayLog, at: usize, p: &Planned) -> Va
         "families": families,
         "notes": period_notes(w, mine(w), x),
         "film": !l.film.is_empty(),
-        // It ran as eleven on eleven: the line worked too.
-        "full": matches!(p.kind, Kind::SevenOnSeven | Kind::OneOnOnes),
+        // A one-on-one period's two stations, side by side.
+        "ones": (p.kind == Kind::OneOnOnes).then(|| json!({
+            "rush": x.ones[0], "held": x.ones[1], "routes": x.ones[2], "caught": x.ones[3],
+        })),
+        "seven": p.kind == Kind::SevenOnSeven,
     });
     v
 }
