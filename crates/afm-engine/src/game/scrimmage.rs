@@ -222,7 +222,9 @@ const LAT_SIDE: f64 = 2.0;
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Tactics {
     /// What the defense believes this look means (topic 7.2): how much more
-    /// often the offense runs from it than overall, and how sure it is (0-1).
+    /// often it is a run than the situation says (`guess::Guess::belief`),
+    /// and how sure it is (always 1 since the guess weighs its own evidence;
+    /// kept so older replays play the same).
     pub belief_run: f64,
     pub sure: f64,
     /// The defense staff's film study, 1-20: how well its players were
