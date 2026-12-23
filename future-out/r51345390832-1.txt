@@ -1,0 +1,779 @@
+######## ROUND 1 16:21
+
+=== F01 programs, leagues and independents by year and division
+
+>>> with ps as (select s.year y, coalesce(s.division,h._2,q.division) d, coalesce(s.conference,h._3,q.conference) c from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1 where s.wins+s.losses>0) select y,d,count(*) n,count(distinct c) leagues,sum(c='Independent') independents from ps where y in (2005,2015,2024,2025,2026,2028,2030,2032,2034,2035,2040,2044,2045) group by y,d
+y | d | n | leagues | independents
+2005 | D2 | 157 | 19 | 3
+2005 | D3 | 246 | 30 | 1
+2005 | FBS | 119 | 12 | 4
+2005 | FCS | 121 | 16 | 1
+2005 | JUCO | 113 | 16 | 9
+2005 | NAIA | 99 | 12 | 2
+2015 | D2 | 159 | 18 | 2
+2015 | D3 | 246 | 30 | 1
+2015 | FBS | 128 | 11 | 3
+2015 | FCS | 126 | 14 | 1
+2015 | JUCO | 113 | 16 | 9
+2015 | NAIA | 97 | 10 | 2
+2024 | D2 | 161 | 16 | 1
+2024 | D3 | 244 | 30 | 1
+2024 | FBS | 134 | 11 | 3
+2024 | FCS | 130 | 14 | 2
+2024 | JUCO | 113 | 16 | 9
+2024 | NAIA | 96 | 10 | 2
+2025 | D2 | 161 | 17 | 1
+2025 | D3 | 243 | 30 | 1
+2025 | FBS | 136 | 11 | 2
+2025 | FCS | 130 | 14 | 2
+2025 | JUCO | 113 | 16 | 9
+2025 | NAIA | 96 | 10 | 2
+2026 | D2 | 160 | 17 | 1
+2026 | D3 | 244 | 30 | 1
+2026 | FBS | 138 | 11 | 2
+2026 | FCS | 127 | 14 | 1
+2026 | JUCO | 113 | 16 | 9
+2026 | NAIA | 96 | 10 | 2
+2028 | D2 | 160 | 17 | 1
+2028 | D3 | 244 | 30 | 1
+2028 | FBS | 138 | 11 | 2
+2028 | FCS | 127 | 14 | 1
+2028 | JUCO | 113 | 16 | 9
+2028 | NAIA | 96 | 10 | 2
+2030 | D2 | 160 | 17 | 1
+2030 | D3 | 248 | 30 | 5
+2030 | FBS | 138 | 12 | 2
+2030 | FCS | 127 | 14 | 1
+2030 | JUCO | 114 | 16 | 10
+2030 | NAIA | 99 | 10 | 5
+2032 | D2 | 163 | 17 | 4
+2032 | D3 | 250 | 30 | 7
+2032 | FBS | 138 | 12 | 2
+2032 | FCS | 129 | 14 | 3
+2032 | JUCO | 115 | 16 | 11
+2032 | NAIA | 102 | 10 | 8
+2034 | D2 | 166 | 17 | 7
+2034 | D3 | 253 | 30 | 10
+2034 | FBS | 138 | 12 | 2
+2034 | FCS | 130 | 14 | 4
+2034 | JUCO | 115 | 16 | 11
+2034 | NAIA | 107 | 10 | 13
+
+=== F02 every applied change
+
+>>> select * from changes__applied
+_row | change | season | detail
+0 | ConferenceSwitch | 2027 | Rice: American to Big Ten
+1 | ConferenceSwitch | 2027 | Army: American to Big 12
+2 | ConferenceSwitch | 2027 | FIU: CUSA to Pac-12
+3 | HsTransferRules | 2027 | MD loosens
+4 | HsNil | 2027 | MS
+5 | SixteenTeamPlayoff | 2028 | owners voted 27-5
+6 | ConferenceSwitch | 2028 | UTEP: Mountain West to Big 12
+7 | ConferenceSwitch | 2028 | Sam Houston: CUSA to Pac-12
+8 | ConferenceSwitch | 2028 | Liberty: CUSA to Pac-12
+9 | ConferenceSwitch | 2028 | Temple: American to CUSA
+10 | HsNil | 2028 | MO
+11 | ConferenceSwitch | 2029 | Texas State: Pac-12 to Big 12
+12 | ConferenceSwitch | 2029 | Washington State: Pac-12 to Big 12
+13 | ConferenceSwitch | 2029 | Georgia Southern: Sun Belt to Pac-12
+14 | ConferenceSwitch | 2029 | Fresno State: Pac-12 to Big West
+15 | HsNil | 2029 | HI
+16 | HsTransferRules | 2029 | WI tightens
+17 | ConferenceSwitch | 2030 | Middle Tennessee: CUSA to Pac-12
+18 | ConferenceSwitch | 2030 | Jacksonville State: CUSA to Pac-12
+19 | ConferenceSwitch | 2030 | San Diego State: Pac-12 to Big West
+20 | ConferenceSwitch | 2030 | Fresno State: Big West to CUSA
+21 | HsTransferRules | 2030 | WY tightens
+22 | NewCba | 2031 | new CBA without a lockout
+23 | EighteenGames | 2031 | owners voted 28-4
+24 | ConferenceSwitch | 2031 | Fresno State: CUSA to Big West
+25 | ConferenceSwitch | 2032 | Temple: CUSA to Pac-12
+26 | ConferenceSwitch | 2032 | Florida Atlantic: American to Big West
+27 | ConferenceSwitch | 2032 | San Diego State: Big West to CUSA
+28 | ConferenceSwitch | 2033 | San Diego State: CUSA to Pac-12
+29 | HsNil | 2033 | AL
+30 | HsTransferRules | 2033 | DE loosens
+31 | HsTransferRules | 2033 | NY loosens
+32 | ConferenceSwitch | 2034 | Temple: Pac-12 to Big West
+33 | ConferenceSwitch | 2034 | San Diego State: Pac-12 to CUSA
+34 | RevenueCap | 2034 | x0.81
+35 | HsTransferRules | 2034 | IA tightens
+36 | HsTransferRules | 2034 | LA tightens
+37 | HsTransferRules | 2034 | WA tightens
+
+=== F04 size of each FBS league by year
+
+>>> with ps as (select s.year y, coalesce(s.conference,h._3,q.conference) c from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1 where coalesce(s.division,h._2,q.division)='FBS' and s.wins+s.losses>0) select c, sum(y=2025) y25, sum(y=2027) y27, sum(y=2030) y30, sum(y=2035) y35, sum(y=2040) y40, sum(y=2045) y45 from ps group by c
+c | y25 | y27 | y30 | y35 | y40 | y45
+ACC | 17 | 17 | 17 | 0 | 0 | 0
+American | 14 | 14 | 11 | 0 | 0 | 0
+Big 12 | 16 | 16 | 20 | 0 | 0 | 0
+Big East | 0 | 0 | 0 | 0 | 0 | 0
+Big Ten | 18 | 18 | 19 | 0 | 0 | 0
+Big West | 0 | 0 | 1 | 0 | 0 | 0
+CUSA | 12 | 10 | 8 | 0 | 0 | 0
+Independent | 2 | 2 | 2 | 0 | 0 | 0
+MAC | 13 | 13 | 13 | 0 | 0 | 0
+Mountain West | 12 | 10 | 9 | 0 | 0 | 0
+Pac-10 | 0 | 0 | 0 | 0 | 0 | 0
+Pac-12 | 2 | 8 | 9 | 0 | 0 | 0
+SEC | 16 | 16 | 16 | 0 | 0 | 0
+Sun Belt | 14 | 14 | 13 | 0 | 0 | 0
+WAC | 0 | 0 | 0 | 0 | 0 | 0
+
+=== F05 champions by division
+
+>>> with ps as (select s.year y, coalesce(s.division,h._2,q.division) d, s.national_title nt, coalesce(q.real_name,q.fictional_name) n, s.wins w, s.losses l from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1 where s.year>=2020) select d, group_concat(y||' '||n||' '||w||'-'||l,'; ') from (select * from ps where nt<>0 order by d,y) group by d
+d | group_concat(y||' '||n||' '||w||'-'||l,'; ')
+D2 | 2020 Savannah State 13-3; 2021 Morehouse 15-0; 2022 Johnson C. Smith 14-1; 2023 Erskine 15-0; 2024 Morehouse 14-1; 2025 Angelo State 11-2; 2026 Thomas More 15-0; 2027 Northwest Missouri State 16-0; 2028 Morehouse 14-1; 2029 Savannah State 15-1; 2030 Edward Waters 15-0; 2031 Savannah State 15-0; 2032 Northwest Missouri State 14-2; 2033 Savannah State 13-2
+D3 | 2020 Sul Ross State 14-1; 2021 Curry 13-2; 2022 Christopher Newport 15-0; 2023 Sul Ross State 15-0; 2024 Millikin 12-3; 2025 Christopher Newport 11-2; 2026 Howard Payne 12-2; 2027 Methodist 15-0; 2028 Brevard 14-1; 2029 Middlebury 14-1; 2030 Schreiner 13-2; 2031 Christopher Newport 15-0; 2032 Kean 15-0; 2033 Ripon 14-1
+FBS | 2020 Florida State 15-0; 2021 Vanderbilt 15-0; 2022 California 15-0; 2023 Ohio State 15-0; 2024 Texas Tech 16-0; 2025 Washington State 13-2; 2026 Florida State 16-0; 2027 Florida State 15-1; 2028 Florida State 16-0; 2029 Georgia Tech 14-2; 2030 Iowa State 16-0; 2031 Georgia 15-1; 2032 California 16-0; 2033 Texas 15-1
+FCS | 2020 Kennesaw State 14-1; 2021 Monmouth 12-3; 2022 Monmouth 14-1; 2023 Southern Illinois 12-4; 2024 Samford 12-3; 2025 Drake 8-5; 2026 Towson 13-2; 2027 Portland State 13-3; 2028 Samford 13-3; 2029 Southeastern Louisiana 14-1; 2030 Towson 12-3; 2031 Weber State 14-1; 2032 Tennessee State 13-2; 2033 Weber State 14-1
+JUCO | 2020 Georgia Military 10-0; 2021 Antelope Valley 11-0; 2022 San Jose City 11-0; 2023 Fresno City 10-1; 2024 Pasadena City 11-0; 2025 Compton 11-0; 2026 Pasadena City 10-1; 2027 Kilgore 11-0; 2028 Blinn 10-1; 2029 Navarro 11-0; 2030 Georgia Military 11-0; 2031 Itawamba CC 11-0; 2032 Fullerton 10-1; 2033 Trinity Valley CC 10-1
+NAIA | 2020 St. Thomas (FL) 13-1; 2021 St. Thomas (FL) 12-2; 2022 Arizona Christian 14-0; 2023 St. Thomas (FL) 14-0; 2024 Point 13-1; 2025 Point 13-1; 2026 Simpson (CA) 12-2; 2027 Point 13-1; 2028 Arizona Christian 13-2; 2029 Reinhardt 14-0; 2030 Warner 13-1; 2031 Olivet Nazarene 14-0; 2032 Olivet Nazarene 14-0; 2033 Olivet Nazarene 14-0
+
+=== F06 NFL money by year
+
+>>> with y as (select _parent t, year, l from finance__nfl__years), s as (select t, year, (select sum(value) from json_each(l) where key<10) inc, (select sum(value) from json_each(l) where key>=10) cost, json_extract(l,'$[10]') cash from y) select year, count(*) clubs, round(avg(inc)/1e6,1) income, round(avg(cost)/1e6,1) cost, round(avg(inc-cost)/1e6,1) profit, round(min(inc-cost)/1e6,1) worst, round(max(inc-cost)/1e6,1) best, round(avg(cash)/1e6,1) players from s where year>=2019 group by year
+year | clubs | income | cost | profit | worst | best | players
+2019 | 32 | 487.5 | 386.8 | 100.7 | 19.5 | 279.1 | 179.1
+2020 | 32 | 320.1 | 417.0 | -96.9 | -430.7 | -0.4 | 193.8
+2021 | 32 | 554.9 | 436.9 | 118.1 | -153.8 | 233.8 | 194.6
+2022 | 32 | 601.1 | 479.4 | 121.7 | -174.2 | 286.8 | 222.5
+2023 | 32 | 648.0 | 502.5 | 145.4 | -270.4 | 422.1 | 236.1
+2024 | 32 | 728.9 | 541.1 | 187.8 | -196.6 | 466.0 | 257.0
+2025 | 32 | 770.1 | 581.4 | 188.6 | -125.7 | 499.7 | 283.2
+2026 | 32 | 813.7 | 605.6 | 208.1 | -84.5 | 456.6 | 291.3
+2027 | 32 | 858.6 | 626.6 | 232.0 | -30.8 | 527.9 | 300.0
+2028 | 32 | 908.5 | 676.3 | 232.2 | -83.2 | 652.3 | 335.8
+2029 | 32 | 956.2 | 719.5 | 236.7 | -64.1 | 614.4 | 357.7
+2030 | 32 | 1020.3 | 770.2 | 250.0 | -25.1 | 507.4 | 372.3
+2031 | 32 | 1079.7 | 802.6 | 277.1 | -19.0 | 664.6 | 387.1
+2032 | 32 | 1153.1 | 853.6 | 299.4 | -73.7 | 617.4 | 416.3
+2033 | 32 | 1212.4 | 871.8 | 340.6 | 3.6 | 578.6 | 416.8
+
+=== F08 college money by year and division, line by line for FBS
+
+>>> with s as (select q.division d, y.year, (select sum(value) from json_each(y.l) where key<11) inc, (select sum(value) from json_each(y.l) where key>=11) cost from finance__college__years y join finance__college c on c._row=y._parent join programs q on q._row=c._row where y.year>=2019) select d, year, round(avg(inc)/1e6,2) income, round(avg(cost)/1e6,2) cost, sum(inc<cost) losers, count(*) n from s group by d,year
+d | year | income | cost | losers | n
+D2 | 2019 | 8.29 | 8.31 | 155 | 208
+D2 | 2020 | 7.79 | 7.8 | 154 | 208
+D2 | 2021 | 8.39 | 8.41 | 134 | 208
+D2 | 2022 | 8.66 | 8.74 | 147 | 208
+D2 | 2023 | 8.92 | 9.21 | 191 | 208
+D2 | 2024 | 9.2 | 9.47 | 171 | 208
+D2 | 2025 | 9.51 | 9.53 | 117 | 208
+D2 | 2026 | 9.86 | 9.86 | 115 | 208
+D2 | 2027 | 10.21 | 10.28 | 136 | 208
+D2 | 2028 | 10.55 | 10.62 | 130 | 208
+D2 | 2029 | 10.92 | 11.03 | 132 | 208
+D2 | 2030 | 11.29 | 11.35 | 154 | 208
+D2 | 2031 | 11.67 | 11.74 | 163 | 208
+D2 | 2032 | 12.08 | 12.14 | 147 | 208
+D2 | 2033 | 12.48 | 12.56 | 119 | 208
+D3 | 2019 | 1.99 | 1.99 | 226 | 316
+D3 | 2020 | 1.67 | 1.67 | 208 | 316
+D3 | 2021 | 1.96 | 1.95 | 213 | 316
+D3 | 2022 | 2.06 | 2.06 | 231 | 316
+D3 | 2023 | 2.16 | 2.2 | 247 | 316
+D3 | 2024 | 2.26 | 2.31 | 248 | 316
+D3 | 2025 | 2.33 | 2.33 | 176 | 316
+D3 | 2026 | 2.36 | 2.36 | 224 | 316
+D3 | 2027 | 2.46 | 2.45 | 225 | 316
+D3 | 2028 | 2.56 | 2.55 | 196 | 316
+D3 | 2029 | 2.65 | 2.65 | 191 | 316
+D3 | 2030 | 2.76 | 2.75 | 187 | 316
+D3 | 2031 | 2.87 | 2.87 | 211 | 316
+D3 | 2032 | 2.98 | 2.98 | 196 | 316
+D3 | 2033 | 3.09 | 3.09 | 229 | 316
+FBS | 2019 | 89.43 | 89.95 | 61 | 142
+FBS | 2020 | 77.51 | 77.56 | 59 | 142
+FBS | 2021 | 85.4 | 85.73 | 49 | 142
+FBS | 2022 | 90.4 | 91.33 | 77 | 142
+FBS | 2023 | 95.64 | 97.4 | 102 | 142
+FBS | 2024 | 100.55 | 102.61 | 100 | 142
+FBS | 2025 | 107.38 | 107.21 | 54 | 142
+FBS | 2026 | 113.97 | 113.94 | 67 | 142
+FBS | 2027 | 119.14 | 119.03 | 73 | 142
+FBS | 2028 | 124.69 | 123.99 | 64 | 142
+FBS | 2029 | 129.96 | 129.79 | 71 | 142
+FBS | 2030 | 134.95 | 134.53 | 67 | 142
+FBS | 2031 | 139.96 | 139.18 | 52 | 142
+FBS | 2032 | 144.84 | 144.42 | 69 | 142
+FBS | 2033 | 150.37 | 149.98 | 68 | 142
+FCS | 2019 | 23.82 | 23.69 | 70 | 208
+FCS | 2020 | 20.52 | 20.37 | 65 | 208
+FCS | 2021 | 23.69 | 23.56 | 65 | 208
+FCS | 2022 | 24.99 | 24.94 | 93 | 208
+FCS | 2023 | 26.06 | 26.2 | 118 | 208
+FCS | 2024 | 27.22 | 27.51 | 124 | 208
+FCS | 2025 | 28.25 | 28.06 | 42 | 208
+FCS | 2026 | 29.4 | 29.22 | 75 | 208
+FCS | 2027 | 30.55 | 30.37 | 48 | 208
+FCS | 2028 | 31.72 | 31.51 | 48 | 208
+FCS | 2029 | 32.93 | 32.71 | 69 | 208
+FCS | 2030 | 34.19 | 33.94 | 63 | 208
+FCS | 2031 | 35.41 | 35.2 | 37 | 208
+FCS | 2032 | 36.82 | 36.6 | 40 | 208
+FCS | 2033 | 38.28 | 37.96 | 37 | 208
+JUCO | 2019 | 13.19 | 13.35 | 112 | 147
+JUCO | 2020 | 13.23 | 13.41 | 115 | 147
+JUCO | 2021 | 13.59 | 13.76 | 114 | 147
+JUCO | 2022 | 13.85 | 14.02 | 109 | 147
+JUCO | 2023 | 14.12 | 14.29 | 108 | 147
+JUCO | 2024 | 14.38 | 14.55 | 108 | 147
+JUCO | 2025 | 14.83 | 15.0 | 113 | 147
+JUCO | 2026 | 15.28 | 15.46 | 112 | 147
+JUCO | 2027 | 15.75 | 15.93 | 109 | 147
+JUCO | 2028 | 16.23 | 16.42 | 111 | 147
+JUCO | 2029 | 16.72 | 16.92 | 108 | 147
+JUCO | 2030 | 17.24 | 17.43 | 105 | 147
+JUCO | 2031 | 17.76 | 17.96 | 115 | 147
+JUCO | 2032 | 18.31 | 18.52 | 107 | 147
+JUCO | 2033 | 18.87 | 19.08 | 109 | 147
+NAIA | 2019 | 5.26 | 5.26 | 74 | 160
+NAIA | 2020 | 4.99 | 4.99 | 84 | 160
+NAIA | 2021 | 5.33 | 5.33 | 110 | 160
+NAIA | 2022 | 5.5 | 5.5 | 120 | 160
+NAIA | 2023 | 5.67 | 5.67 | 72 | 160
+NAIA | 2024 | 5.83 | 5.83 | 94 | 160
+NAIA | 2025 | 6.03 | 6.02 | 106 | 160
+NAIA | 2026 | 6.23 | 6.22 | 106 | 160
+NAIA | 2027 | 6.44 | 6.44 | 102 | 160
+NAIA | 2028 | 6.66 | 6.66 | 85 | 160
+NAIA | 2029 | 6.88 | 6.88 | 94 | 160
+NAIA | 2030 | 7.12 | 7.12 | 106 | 160
+NAIA | 2031 | 7.36 | 7.35 | 95 | 160
+NAIA | 2032 | 7.61 | 7.61 | 96 | 160
+NAIA | 2033 | 7.87 | 7.86 | 106 | 160
+
+=== F12 awards by position from 2015
+
+>>> select _1 a, _0 y, _3 who from nfl_book__awards where _1 in ('MVP','Defensive Player of the Year') and _0>=2020 order by _1,_0
+a | y | who
+Defensive Player of the Year | 2020 | Christopher Ratcliff
+Defensive Player of the Year | 2021 | Bradley Receveur
+Defensive Player of the Year | 2022 | Brandon Love
+Defensive Player of the Year | 2023 | Alexander McNeil
+Defensive Player of the Year | 2024 | Matthew Williams
+Defensive Player of the Year | 2025 | Luke Williams
+Defensive Player of the Year | 2026 | Troy Bush
+Defensive Player of the Year | 2027 | Brandon Love
+Defensive Player of the Year | 2028 | Brandon Love
+Defensive Player of the Year | 2029 | Tyler Sims
+Defensive Player of the Year | 2030 | Isaiah Johnson
+Defensive Player of the Year | 2031 | Lamont Holder Jr.
+Defensive Player of the Year | 2032 | Lamont Holder Jr.
+Defensive Player of the Year | 2033 | Lamont Holder Jr.
+MVP | 2020 | Reece Welk
+MVP | 2021 | RaShan Fields Jr.
+MVP | 2022 | RaShan Fields Jr.
+MVP | 2023 | Reece Welk
+MVP | 2024 | Cameron Lord
+MVP | 2025 | Cameron Lord
+MVP | 2026 | Troy Bush
+MVP | 2027 | Brandon Love
+MVP | 2028 | Brandon Love
+MVP | 2029 | Adrian Campbell
+MVP | 2030 | Isaiah Johnson
+MVP | 2031 | Austin Reich
+MVP | 2032 | Austin Reich
+MVP | 2033 | Lamont Holder Jr.
+
+=== F13 NFL records with their years
+
+>>> select stat, career, round(value) v, holder, year from nfl_book__records
+stat | career | v | holder | year
+passing yards | 0 | 5793.0 | Ethan Freeman | 2009
+passing touchdowns | 0 | 54.0 | Paul Lawson | 1988
+rushing yards | 0 | 2759.0 | Richard Gillespie | 1989
+rushing touchdowns | 0 | 24.0 | John Riggins | 1983
+receptions | 0 | 161.0 | Colton Cooper | 2031
+receiving yards | 0 | 2664.0 | Andre Paul | 1990
+receiving touchdowns | 0 | 26.0 | Alex Trent | 2021
+sacks | 0 | 65.0 | Richard Moole | 1985
+interceptions | 0 | 14.0 | Night Train Lane | 1952
+passing yards | 1 | 67801.0 | Paul Lawson | 2001
+passing touchdowns | 1 | 604.0 | Paul Lawson | 2001
+rushing yards | 1 | 16246.0 | Willis Howell | 2004
+rushing touchdowns | 1 | 121.0 | Jamahl Washington | 2033
+receptions | 1 | 1322.0 | Donald Riddick | 2014
+receiving yards | 1 | 21895.0 | Donald Riddick | 2014
+receiving touchdowns | 1 | 200.0 | Donald Riddick | 2014
+interceptions | 1 | 81.0 | Paul Krause | 1979
+field goals | 0 | 54.0 | Greg Creager | 2009
+
+=== F16 NFL clubs and names, cities
+
+>>> select n._row, n.name, c.home__name, c.home__capacity, c.home__opened, round(c.value/1e9,2) v, c.votes_lost from nfl n join finance__nfl c on c._row=n._row
+_row | name | home__name | home__capacity | home__opened | v | votes_lost
+0 | Arizona Cardinals | State Farm Stadium | 63400 | 2006 | 9.15 | 0
+1 | Atlanta Falcons | Mercedes-Benz Stadium | 71000 | 2017 | 10.6 | 0
+2 | Baltimore Ravens | New Baltimore Stadium | 68075 | 2030 | 12.69 | 0
+3 | Buffalo Bills | New Highmark Stadium | 62000 | 2026 | 9.51 | 0
+4 | Carolina Panthers | Bank of America Stadium | 70000 | 1996 | 10.27 | 0
+5 | Chicago Bears | Soldier Field | 61500 | 2003 | 11.05 | 1
+6 | Cincinnati Bengals | Paycor Stadium | 65515 | 2000 | 8.56 | 2
+7 | Cleveland Browns | Brook Park Stadium | 65000 | 2029 | 10.53 | 0
+8 | Dallas Cowboys | AT&T Stadium | 80000 | 2009 | 15.16 | 1
+9 | Denver Broncos | New Denver Stadium | 68005 | 2030 | 11.42 | 0
+10 | Detroit Lions | Ford Field | 65000 | 2002 | 11.46 | 0
+11 | Green Bay Packers | Lambeau Field | 81441 | 2003 | 10.79 | 2
+12 | Houston Texans | New Houston Stadium | 69039 | 2031 | 12.74 | 0
+13 | Indianapolis Colts | Lucas Oil Stadium | 63000 | 2008 | 9.73 | 0
+14 | Jacksonville Jaguars | EverBank Stadium | 62000 | 1995 | 9.61 | 0
+15 | Kansas City Chiefs | GEHA Field at Arrowhead Stadium | 76416 | 2010 | 10.57 | 0
+16 | Las Vegas Raiders | Allegiant Stadium | 65000 | 2020 | 10.48 | 0
+17 | Los Angeles Chargers | SoFi Stadium | 70240 | 2020 | 9.73 | 0
+18 | Los Angeles Rams | SoFi Stadium | 70240 | 2020 | 11.32 | 0
+19 | Miami Dolphins | Hard Rock Stadium | 64767 | 2016 | 11.7 | 0
+20 | Minnesota Vikings | U.S. Bank Stadium | 66655 | 2016 | 10.08 | 0
+21 | New England Patriots | Gillette Stadium | 65878 | 2002 | 13.07 | 0
+22 | New Orleans Saints | Caesars Superdome | 73208 | 2024 | 10.6 | 0
+23 | New York Giants | MetLife Stadium | 82500 | 2010 | 12.26 | 0
+24 | New York Jets | MetLife Stadium | 82500 | 2010 | 11.94 | 0
+25 | Philadelphia Eagles | Lincoln Financial Field | 69796 | 2003 | 11.34 | 1
+26 | Pittsburgh Steelers | Acrisure Stadium | 68400 | 2001 | 10.53 | 0
+27 | San Francisco 49ers | Levi's Stadium | 68500 | 2014 | 11.16 | 0
+28 | Seattle Seahawks | New Seattle Stadium | 65758 | 2034 | 12.31 | 0
+29 | Oakland Buccaneers | Oakland Stadium | 65000 | 2033 | 10.97 | 0
+30 | Tennessee Titans | New Nissan Stadium | 60000 | 2027 | 10.5 | 0
+31 | Washington Commanders | Commanders Stadium at RFK | 65000 | 2030 | 12.08 | 0
+
+=== F18 prestige by division and year: mean, spread, top, moved
+
+>>> select q.division d, h._0 y, count(*) n, round(avg(h._1),3) m, round(max(h._1),3) hi, round(sqrt(avg(h._1*h._1)-avg(h._1)*avg(h._1)),4) sd from programs__prestige_history h join programs q on q._row=h._parent where h._0 in (1996,2005,2015,2025,2030,2035,2040,2045) group by 1,2
+d | y | n | m | hi | sd
+D2 | 1996 | 208 | 0.126 | 0.198 | 0.0168
+D2 | 2005 | 208 | 0.135 | 0.221 | 0.0218
+D2 | 2015 | 208 | 0.141 | 0.265 | 0.025
+D2 | 2025 | 208 | 0.145 | 0.23 | 0.0244
+D2 | 2030 | 208 | 0.147 | 0.225 | 0.0264
+D3 | 1996 | 316 | 0.088 | 0.151 | 0.0127
+D3 | 2005 | 316 | 0.096 | 0.269 | 0.0186
+D3 | 2015 | 316 | 0.099 | 0.246 | 0.0193
+D3 | 2025 | 316 | 0.1 | 0.246 | 0.0191
+D3 | 2030 | 316 | 0.101 | 0.178 | 0.0191
+FBS | 1996 | 142 | 0.54 | 0.893 | 0.1958
+FBS | 2005 | 142 | 0.57 | 0.99 | 0.1856
+FBS | 2015 | 142 | 0.594 | 0.972 | 0.171
+FBS | 2025 | 142 | 0.603 | 0.93 | 0.165
+FBS | 2030 | 142 | 0.612 | 0.971 | 0.1609
+FCS | 1996 | 208 | 0.203 | 0.344 | 0.0483
+FCS | 2005 | 208 | 0.22 | 0.406 | 0.0469
+FCS | 2015 | 208 | 0.227 | 0.382 | 0.0472
+FCS | 2025 | 208 | 0.232 | 0.336 | 0.0414
+FCS | 2030 | 208 | 0.233 | 0.332 | 0.0395
+JUCO | 1996 | 147 | 0.093 | 0.129 | 0.0121
+JUCO | 2005 | 147 | 0.1 | 0.153 | 0.0164
+JUCO | 2015 | 147 | 0.103 | 0.158 | 0.0183
+JUCO | 2025 | 147 | 0.106 | 0.165 | 0.0198
+JUCO | 2030 | 147 | 0.104 | 0.151 | 0.0189
+NAIA | 1996 | 160 | 0.105 | 0.165 | 0.0153
+NAIA | 2005 | 160 | 0.11 | 0.185 | 0.02
+NAIA | 2015 | 160 | 0.114 | 0.188 | 0.0241
+NAIA | 2025 | 160 | 0.116 | 0.221 | 0.0246
+NAIA | 2030 | 160 | 0.118 | 0.197 | 0.0273
+
+=== H01 every FBS program's pull parts
+
+>>> select q.real_name n, q.conference c, q.state st, s.code, round(q.fans,3) f, round(q.prestige,3) p, round(q.tradition,3) t, q.enrollment e from programs q left join states s on s._row=q.state where q.division='FBS' order by c, n
+n | c | st | code | f | p | t | e
+Boston College | ACC | 21 | MA | 0.675 | 0.731 | 0.615 | 15046
+California | ACC | 4 | CA | 0.983 | 0.945 | 0.988 | 45435
+Clemson | ACC | 40 | SC | 0.812 | 0.772 | 0.712 | 27341
+Duke | ACC | 33 | NC | 0.692 | 0.68 | 0.679 | 17620
+Florida State | ACC | 9 | FL | 0.995 | 0.91 | 0.927 | 45130
+Georgia Tech | ACC | 10 | GA | 0.976 | 0.896 | 0.95 | 43844
+Louisville | ACC | 17 | KY | 0.579 | 0.64 | 0.483 | 22140
+Miami (FL) | ACC | 9 | FL | 0.773 | 0.807 | 0.74 | 19096
+NC State | ACC | 33 | NC | 0.681 | 0.738 | 0.628 | 36831
+North Carolina | ACC | 33 | NC | 0.677 | 0.72 | 0.587 | 31733
+Pittsburgh | ACC | 38 | PA | 0.927 | 0.854 | 0.853 | 29238
+SMU | ACC | 43 | TX | 0.749 | 0.773 | 0.715 | 12385
+Stanford | ACC | 4 | CA | 0.917 | 0.817 | 0.766 | 17680
+Syracuse | ACC | 32 | NY | 0.817 | 0.801 | 0.766 | 21772
+Virginia | ACC | 46 | VA | 0.652 | 0.703 | 0.564 | 26026
+Virginia Tech | ACC | 46 | VA | 0.716 | 0.718 | 0.659 | 37279
+Wake Forest | ACC | 33 | NC | 0.618 | 0.684 | 0.612 | 8947
+Charlotte | American | 33 | NC | 0.38 | 0.444 | 0.307 | 30448
+East Carolina | American | 33 | NC | 0.542 | 0.478 | 0.407 | 28021
+Memphis | American | 42 | TN | 0.491 | 0.476 | 0.379 | 21622
+Navy | American | 20 | MD | 0.607 | 0.498 | 0.439 | 4528
+North Texas | American | 43 | TX | 0.392 | 0.418 | 0.28 | 46940
+South Florida | American | 9 | FL | 0.55 | 0.543 | 0.379 | 44322
+Tulane | American | 18 | LA | 0.542 | 0.503 | 0.394 | 13127
+Tulsa | American | 36 | OK | 0.423 | 0.405 | 0.334 | 3832
+UAB | American | 0 | AL | 0.495 | 0.489 | 0.371 | 22289
+UTSA | American | 43 | TX | 0.455 | 0.449 | 0.313 | 34734
+Arizona | Big 12 | 2 | AZ | 0.703 | 0.772 | 0.635 | 49471
+Arizona State | Big 12 | 2 | AZ | 0.814 | 0.738 | 0.709 | 77881
+Army | Big 12 | 32 | NY | 0.532 | 0.534 | 0.498 | 4594
+BYU | Big 12 | 44 | UT | 0.636 | 0.696 | 0.528 | 34802
+Baylor | Big 12 | 43 | TX | 0.768 | 0.759 | 0.667 | 20626
+Cincinnati | Big 12 | 35 | OH | 0.531 | 0.597 | 0.476 | 50921
+Colorado | Big 12 | 5 | CO | 0.765 | 0.772 | 0.653 | 37956
+Houston | Big 12 | 43 | TX | 0.572 | 0.651 | 0.532 | 47031
+Iowa State | Big 12 | 15 | IA | 0.843 | 0.82 | 0.734 | 30708
+Kansas | Big 12 | 16 | KS | 0.629 | 0.648 | 0.581 | 26780
+Kansas State | Big 12 | 16 | KS | 0.664 | 0.705 | 0.612 | 20229
+Oklahoma State | Big 12 | 36 | OK | 0.641 | 0.679 | 0.595 | 24660
+TCU | Big 12 | 43 | TX | 0.685 | 0.732 | 0.698 | 11938
+Texas State | Big 12 | 43 | TX | 0.517 | 0.544 | 0.441 | 37864
+Texas Tech | Big 12 | 43 | TX | 0.864 | 0.813 | 0.746 | 40542
+UCF | Big 12 | 9 | FL | 0.522 | 0.568 | 0.36 | 70406
+UTEP | Big 12 | 43 | TX | 0.629 | 0.593 | 0.46 | 24003
+Utah | Big 12 | 44 | UT | 0.544 | 0.623 | 0.49 | 34464
+Washington State | Big 12 | 47 | WA | 0.68 | 0.64 | 0.614 | 29843
+West Virginia | Big 12 | 48 | WV | 0.673 | 0.68 | 0.595 | 25474
+Illinois | Big Ten | 13 | IL | 0.843 | 0.788 | 0.768 | 56607
+Indiana | Big Ten | 14 | IN | 0.578 | 0.612 | 0.557 | 45328
+Iowa | Big Ten | 15 | IA | 0.79 | 0.724 | 0.736 | 29909
+Maryland | Big Ten | 20 | MD | 0.806 | 0.914 | 0.839 | 41272
+Michigan | Big Ten | 22 | MI | 0.813 | 0.778 | 0.821 | 50278
+Michigan State | Big Ten | 22 | MI | 0.835 | 0.775 | 0.761 | 49659
+Minnesota | Big Ten | 23 | MN | 0.869 | 0.86 | 0.852 | 52376
+Nebraska | Big Ten | 27 | NE | 0.732 | 0.765 | 0.739 | 24431
+Northwestern | Big Ten | 13 | IL | 0.707 | 0.758 | 0.662 | 22933
+Ohio State | Big Ten | 35 | OH | 0.978 | 0.872 | 0.927 | 61677
+Oregon | Big Ten | 37 | OR | 0.701 | 0.777 | 0.655 | 22257
+Penn State | Big Ten | 38 | PA | 0.926 | 0.862 | 0.809 | 47560
+Purdue | Big Ten | 14 | IN | 0.895 | 0.864 | 0.798 | 49639
+Rice | Big Ten | 43 | TX | 0.689 | 0.618 | 0.588 | 8285
+Rutgers | Big Ten | 30 | NJ | 0.771 | 0.748 | 0.682 | 50804
+UCLA | Big Ten | 4 | CA | 0.91 | 0.827 | 0.806 | 47516
+USC | Big Ten | 4 | CA | 0.84 | 0.779 | 0.813 | 49318
+Washington | Big Ten | 47 | WA | 0.672 | 0.711 | 0.626 | 52439
+Wisconsin | Big Ten | 49 | WI | 0.703 | 0.718 | 0.675 | 47932
+Florida Atlantic | Big West | 9 | FL | 0.561 | 0.561 | 0.425 | 30155
+Fresno State | Big West | 4 | CA | 0.554 | 0.517 | 0.426 | 24585
+Long Beach State | Big West | 4 | CA | 0.472 | 0.44 | 0.31 | 8000
+Pacific | Big West | 4 | CA | 0.462 | 0.431 | 0.292 | 8000
+Delaware | CUSA | 7 | DE | 0.425 | 0.413 | 0.283 | 24221
+Kennesaw State | CUSA | 10 | GA | 0.394 | 0.414 | 0.312 | 45152
+Missouri State | CUSA | 25 | MO | 0.358 | 0.433 | 0.266 | 23418
+New Mexico State | CUSA | 31 | NM | 0.43 | 0.419 | 0.354 | 13904
+Western Kentucky | CUSA | 17 | KY | 0.402 | 0.427 | 0.324 | 16750
+Cal State Fullerton | Independent | 4 | CA | 0.482 | 0.45 | 0.339 | 8000
+Notre Dame | Independent | 14 | IN | 0.855 | 0.732 | 0.781 | 13139
+UConn | Independent | 6 | CT | 0.532 | 0.546 | 0.394 | 32146
+Wichita State | Independent | 16 | KS | 0.488 | 0.448 | 0.354 | 8000
+Akron | MAC | 35 | OH | 0.363 | 0.36 | 0.282 | 14516
+Ball State | MAC | 14 | IN | 0.555 | 0.514 | 0.452 | 19337
+Bowling Green | MAC | 35 | OH | 0.471 | 0.498 | 0.415 | 17645
+Buffalo | MAC | 32 | NY | 0.31 | 0.367 | 0.218 | 32332
+Central Michigan | MAC | 22 | MI | 0.428 | 0.437 | 0.332 | 15465
+Eastern Michigan | MAC | 22 | MI | 0.529 | 0.529 | 0.441 | 15370
+Kent State | MAC | 35 | OH | 0.434 | 0.416 | 0.321 | 26597
+Miami (OH) | MAC | 35 | OH | 0.464 | 0.469 | 0.399 | 19216
+Ohio | MAC | 35 | OH | 0.454 | 0.477 | 0.377 | 24429
+Sacramento State | MAC | 4 | CA | 0.451 | 0.428 | 0.285 | 31274
+Toledo | MAC | 35 | OH | 0.402 | 0.454 | 0.338 | 17045
+UMass | MAC | 21 | MA | 0.446 | 0.453 | 0.325 | 32045
+Western Michigan | MAC | 22 | MI | 0.428 | 0.454 | 0.347 | 19038
+Air Force | Mountain West | 5 | CO | 0.504 | 0.456 | 0.382 | 4181
+Hawaii | Mountain West | 11 | HI | 0.579 | 0.547 | 0.467 | 19097
+Nevada | Mountain West | 28 | NV | 0.377 | 0.396 | 0.285 | 21034
+New Mexico | Mountain West | 31 | NM | 0.439 | 0.439 | 0.344 | 21738
+North Dakota State | Mountain West | 34 | ND | 0.431 | 0.44 | 0.301 | 11952
+Northern Illinois | Mountain West | 13 | IL | 0.417 | 0.457 | 0.326 | 16234
+San Jose State | Mountain West | 4 | CA | 0.405 | 0.451 | 0.326 | 37133
+UNLV | Mountain West | 28 | NV | 0.538 | 0.537 | 0.407 | 30679
+Wyoming | Mountain West | 50 | WY | 0.379 | 0.44 | 0.314 | 11479
+Boise State | Pac-12 | 12 | ID | 0.453 | 0.523 | 0.365 | 25830
+Colorado State | Pac-12 | 5 | CO | 0.425 | 0.479 | 0.362 | 32777
+FIU | Pac-12 | 9 | FL | 0.454 | 0.468 | 0.35 | 56732
+Georgia Southern | Pac-12 | 10 | GA | 0.552 | 0.531 | 0.451 | 27091
+Jacksonville State | Pac-12 | 0 | AL | 0.446 | 0.44 | 0.296 | 9540
+Liberty | Pac-12 | 46 | VA | 0.438 | 0.483 | 0.345 | 95148
+Middle Tennessee | Pac-12 | 42 | TN | 0.455 | 0.442 | 0.297 | 20857
+Oregon State | Pac-12 | 37 | OR | 0.645 | 0.622 | 0.623 | 33193
+Sam Houston | Pac-12 | 43 | TX | 0.425 | 0.453 | 0.321 | 21679
+San Diego State | Pac-12 | 4 | CA | 0.572 | 0.51 | 0.403 | 35732
+Temple | Pac-12 | 38 | PA | 0.762 | 0.606 | 0.603 | 35626
+Utah State | Pac-12 | 44 | UT | 0.477 | 0.498 | 0.394 | 27426
+Alabama | SEC | 0 | AL | 0.971 | 0.882 | 0.918 | 38316
+Arkansas | SEC | 3 | AR | 0.677 | 0.712 | 0.672 | 29068
+Auburn | SEC | 0 | AL | 0.868 | 0.781 | 0.769 | 31526
+Florida | SEC | 9 | FL | 0.83 | 0.776 | 0.692 | 55781
+Georgia | SEC | 10 | GA | 0.982 | 0.915 | 0.962 | 40118
+Kentucky | SEC | 17 | KY | 0.752 | 0.817 | 0.708 | 30390
+LSU | SEC | 18 | LA | 0.867 | 0.799 | 0.744 | 35912
+Mississippi State | SEC | 24 | MS | 0.63 | 0.642 | 0.559 | 23086
+Missouri | SEC | 25 | MO | 0.694 | 0.703 | 0.676 | 31412
+Oklahoma | SEC | 36 | OK | 0.75 | 0.778 | 0.796 | 28042
+Ole Miss | SEC | 24 | MS | 0.655 | 0.672 | 0.665 | 21203
+South Carolina | SEC | 40 | SC | 0.871 | 0.83 | 0.723 | 35471
+Tennessee | SEC | 42 | TN | 0.894 | 0.833 | 0.811 | 31701
+Texas | SEC | 43 | TX | 0.991 | 0.918 | 0.942 | 51991
+Texas A&M | SEC | 43 | TX | 0.938 | 0.888 | 0.839 | 72530
+Vanderbilt | SEC | 42 | TN | 0.864 | 0.815 | 0.828 | 13796
+Appalachian State | Sun Belt | 33 | NC | 0.479 | 0.51 | 0.369 | 21798
+Arkansas State | Sun Belt | 3 | AR | 0.49 | 0.513 | 0.384 | 12863
+Coastal Carolina | Sun Belt | 40 | SC | 0.352 | 0.413 | 0.26 | 10473
+Georgia State | Sun Belt | 10 | GA | 0.467 | 0.498 | 0.359 | 55466
+James Madison | Sun Belt | 46 | VA | 0.458 | 0.429 | 0.317 | 22224
+Louisiana | Sun Belt | 18 | LA | 0.466 | 0.47 | 0.379 | 16225
+Louisiana Tech | Sun Belt | 18 | LA | 0.421 | 0.437 | 0.322 | 11037
+Marshall | Sun Belt | 48 | WV | 0.419 | 0.442 | 0.318 | 11125
+Old Dominion | Sun Belt | 46 | VA | 0.39 | 0.437 | 0.291 | 23494
+South Alabama | Sun Belt | 0 | AL | 0.399 | 0.412 | 0.285 | 13992
+Southern Miss | Sun Belt | 24 | MS | 0.459 | 0.427 | 0.348 | 14146
+Troy | Sun Belt | 0 | AL | 0.392 | 0.434 | 0.282 | 14901
+ULM | Sun Belt | 18 | LA | 0.344 | 0.393 | 0.263 | 8565
+
+=== H03 media deals and leagues' moves
+
+>>> select event__when__date d, event__text t from log_events where event__text like '%media deal%' or event__text like '%joins the%' or event__text like '%leaves the%' or event__text like '%leave the%' limit 120
+d | t
+20270 | UMass officially joins the MAC today, ending its years as an independent.
+20270 | Richmond officially leaves the CAA for the Patriot today.
+20270 | Barton officially leaves the SAC for the Conference Carolinas today.
+20270 | Chowan officially leaves the GSC for the Conference Carolinas today.
+20270 | Erskine officially leaves the GSC for the Conference Carolinas today.
+20270 | UNC Pembroke officially leaves the MEC for the Conference Carolinas today.
+20270 | North Greenville officially leaves the GSC for the Conference Carolinas today.
+20270 | Shorter officially leaves the GSC for the Conference Carolinas today.
+20345 | Florida Atlantic's tradition is to honor a jersey rather than retire it. Terrence Bolden's No. 54 joins the list. The halftime ceremony for Terrence Bolden ran long. Nobody at Florida Atlantic's game against Michigan State complained.
+20635 | Boise State officially leaves the Mountain West for the Pac-12 today.
+20635 | Colorado State officially leaves the Mountain West for the Pac-12 today.
+20635 | Fresno State officially leaves the Mountain West for the Pac-12 today.
+20635 | Louisiana Tech officially leaves the CUSA for the Sun Belt today.
+20635 | Northern Illinois officially leaves the MAC for the Mountain West today.
+20635 | San Diego State officially leaves the Mountain West for the Pac-12 today.
+20635 | Texas State officially leaves the Sun Belt for the Pac-12 today.
+20635 | Utah State officially leaves the Mountain West for the Pac-12 today.
+20635 | UTEP officially leaves the CUSA for the Mountain West today.
+20635 | Sacred Heart officially joins the CAA today, ending its years as an independent.
+20635 | Southern Utah officially leaves the UAC for the Big Sky today.
+20635 | Tennessee Tech officially leaves the OVC-Big South for the SoCon today.
+20635 | Utah Tech officially leaves the UAC for the Big Sky today.
+20635 | Villanova officially leaves the CAA for the Patriot today.
+20635 | William & Mary officially leaves the CAA for the Patriot today.
+21000 | Rice accepts an invitation to leave the American for the Big Ten, from next season.
+21000 | Army accepts an invitation to leave the American for the Big 12, from next season.
+21000 | FIU accepts an invitation to leave the CUSA for the Pac-12, from next season.
+21366 | Rice officially leaves the American for the Big Ten today.
+21366 | Army officially leaves the American for the Big 12 today.
+21366 | FIU officially leaves the CUSA for the Pac-12 today.
+21366 | The MAC signs a new media deal through 2035: $2.9 million a school a year, about the same.
+21366 | UTEP accepts an invitation to leave the Mountain West for the Big 12, from next season.
+21366 | Sam Houston accepts an invitation to leave the CUSA for the Pac-12, from next season.
+21366 | Liberty accepts an invitation to leave the CUSA for the Pac-12, from next season.
+21366 | Temple accepts an invitation to leave the American for the CUSA, from next season.
+21430 | Minnesota's tradition is to honor a jersey rather than retire it. Dominik Willis' No. 50 joins the list. At halftime against Indiana, Minnesota honored Dominik Willis, and the visiting fans stood too.
+21521 | Utah is 4-8. Phillip Wisniewski of the Salt Lake City News says the next few weeks will decide Krause's future. "I leave the rumors to the people who get paid to write them," Krause said.
+21723 | Xavier Schaffner of the Houston Tribune spent the week on it. Will Michael Matthews get a long-term deal from Houston? "If I read everything they say about me, I'd never leave the house," Matthews said.
+21731 | UTEP officially leaves the Mountain West for the Big 12 today.
+21731 | Sam Houston officially leaves the CUSA for the Pac-12 today.
+21731 | Liberty officially leaves the CUSA for the Pac-12 today.
+21731 | Temple officially leaves the American for the CUSA today.
+21731 | Texas State accepts an invitation to leave the Pac-12 for the Big 12, from next season.
+21731 | Washington State accepts an invitation to leave the Pac-12 for the Big 12, from next season.
+21731 | Georgia Southern accepts an invitation to leave the Sun Belt for the Pac-12, from next season.
+21731 | Fresno State accepts an invitation to leave the Pac-12 for the Big West, from next season.
+21801 | BYU's tradition is to honor a jersey rather than retire it. Eli Taylor's No. 24 joins the list. Eli Taylor took the microphone for about thirty seconds at halftime of the North Texas game. He thanked BYU fans, his family and "everybody who blocked for me."
+21866 | No fine from the Big Ten, which leaves the question to each campus. Oregon said it would add security staff at the next big home game.
+22096 | Texas State officially leaves the Pac-12 for the Big 12 today.
+22096 | Washington State officially leaves the Pac-12 for the Big 12 today.
+22096 | Georgia Southern officially leaves the Sun Belt for the Pac-12 today.
+22096 | Fresno State officially leaves the Pac-12 for the Big West today.
+22096 | Middle Tennessee accepts an invitation to leave the CUSA for the Pac-12, from next season.
+22096 | Jacksonville State accepts an invitation to leave the CUSA for the Pac-12, from next season.
+22096 | San Diego State accepts an invitation to leave the Pac-12 for the Big West, from next season.
+22096 | Fresno State accepts an invitation to leave the Big West for the CUSA, from next season.
+22461 | Middle Tennessee officially leaves the CUSA for the Pac-12 today.
+22461 | Jacksonville State officially leaves the CUSA for the Pac-12 today.
+22461 | San Diego State officially leaves the Pac-12 for the Big West today.
+22461 | Fresno State officially leaves the Big West for the CUSA today.
+22461 | The Big Ten signs a new media deal through 2038: $92.3 million a school a year, about the same.
+22461 | Fresno State accepts an invitation to leave the CUSA for the Big West, from next season.
+22827 | Fresno State officially leaves the CUSA for the Big West today.
+22827 | The American signs a new media deal through 2039: $8.0 million a school a year, a cut.
+22827 | The Big 12 signs a new media deal through 2039: $59.0 million a school a year, about the same.
+22827 | The Big West signs a new media deal through 2039: $4.5 million a school a year, a raise.
+22827 | The CUSA signs a new media deal through 2039: $2.2 million a school a year, a raise.
+22827 | The Pac-12 signs a new media deal through 2039: $9.2 million a school a year, a cut.
+22827 | The Sun Belt signs a new media deal through 2039: $3.3 million a school a year, about the same.
+22827 | Temple accepts an invitation to leave the CUSA for the Pac-12, from next season.
+22827 | Florida Atlantic accepts an invitation to leave the American for the Big West, from next season.
+22827 | San Diego State accepts an invitation to leave the Big West for the CUSA, from next season.
+23192 | Temple officially leaves the CUSA for the Pac-12 today.
+23192 | Florida Atlantic officially leaves the American for the Big West today.
+23192 | San Diego State officially leaves the Big West for the CUSA today.
+23192 | The Mountain West signs a new media deal through 2040: $5.3 million a school a year, a cut.
+23192 | San Diego State accepts an invitation to leave the CUSA for the Pac-12, from next season.
+23257 | Maryland's tradition is to honor a jersey rather than retire it. Terrence Finley's No. 12 joins the list. The band spelled out Terrence Finley's number on the field at halftime of Maryland against Nebraska.
+
+=== H05 college title share by league, 2026 on
+
+>>> select conference c, sum(national_title) t, count(*) n from programs__seasons where division='FBS' and year>=2026 group by 1
+c | t | n
+ACC | 5 | 153
+American | 0 | 104
+Big 12 | 1 | 167
+Big Ten | 0 | 169
+Big West | 0 | 8
+CUSA | 0 | 69
+Independent | 0 | 18
+MAC | 0 | 117
+Mountain West | 0 | 84
+Pac-12 | 0 | 88
+SEC | 2 | 144
+Sun Belt | 0 | 121
+
+=== J02 SEC, Big Ten, Sun Belt league games by season
+
+>>> select g.season, a.conference c, count(*) n, group_concat(p.real_name||'>'||q.real_name,';') g from log_games g join programs p on p._row=g.home join programs q on q._row=g.away join programs__seasons a on a._parent=p._row and a.year=g.season join programs__seasons b on b._parent=q._row and b.year=g.season and b.conference=a.conference where a.division='FBS' and b.division='FBS' and g.level like '%ollege%' and a.conference in ('SEC','Big Ten','MAC') and g.season>=2026 group by 1,2
+season | c | n | g
+2026 | Big Ten | 84 | Illinois>Indiana;Illinois>Minnesota;Illinois>Nebraska;Illinois>Northwestern;Illinois>Washington;Indiana>Michigan;Indiana>Penn State;Indiana>Purdue;Indiana>USC;Indiana>Wisconsin;Iowa>Minnesota;Iowa>Nebraska;Iowa>Washington;Maryland>Indiana;Maryland>Northwestern;Maryland>Penn State;Maryland>Rutgers;Michigan>Iowa;Michigan>Michigan State;Michigan>Oregon;Michigan>Penn State;Michigan>UCLA;Michigan State>Illinois;Michigan State>Nebraska;Michigan State>Ohio State;Michigan State>Purdue;Minnesota>Maryland;Minnesota>Michigan;Minnesota>Michigan State;Minnesota>USC;Minnesota>Wisconsin;Nebraska>Indiana;Nebraska>Minnesota;Nebraska>Northwestern;Nebraska>Purdue;Northwestern>Iowa;Northwestern>Ohio State;Northwestern>Oregon;Northwestern>Rutgers;Northwestern>Washington;Ohio State>Maryland;Ohio State>Michigan;Ohio State>Nebraska;Ohio State>Penn State;Ohio State>USC;Oregon>Iowa;Oregon>Maryland;Oregon>Ohio State;Oregon>Wisconsin;Penn State>Illinois;Penn State>Michigan State;Penn State>Nebraska;Penn State>Ohio State;Penn State>Oregon;Penn State>UCLA;Penn State>Wisconsin;Purdue>Illinois;Purdue>Iowa;Purdue>Michigan;Purdue>Minnesota;Purdue>Penn State;Rutgers>Indiana;Rutgers>Michigan State;Rutgers>Oregon;Rutgers>Washington;Rutgers>Wisconsin;UCLA>Illinois;UCLA>Northwestern;UCLA>Ohio State;UCLA>Oregon;UCLA>Rutgers;USC>Iowa;USC>Maryland;USC>Michigan State;USC>Rutgers;USC>UCLA;Washington>Ohio State;Washington>Oregon;Washington>UCLA;Washington>USC;Wisconsin>Iowa;Wisconsin>Maryland;Wisconsin>Purdue;Wisconsin>Washington
+2026 | MAC | 53 | Akron>Ball State;Akron>Central Michigan;Akron>Eastern Michigan;Akron>Sacramento State;Akron>Western Michigan;Ball State>Buffalo;Ball State>Kent State;Ball State>UMass;Ball State>UMass;Bowling Green>Akron;Bowling Green>Ball State;Bowling Green>Eastern Michigan;Bowling Green>Ohio;Buffalo>Central Michigan;Buffalo>Eastern Michigan;Buffalo>Kent State;Buffalo>Ohio;Central Michigan>Miami (OH);Central Michigan>Ohio;Central Michigan>Toledo;Central Michigan>Western Michigan;Eastern Michigan>Ball State;Eastern Michigan>Sacramento State;Eastern Michigan>Toledo;Eastern Michigan>UMass;Kent State>Ohio;Kent State>Sacramento State;Kent State>Toledo;Kent State>UMass;Kent State>Western Michigan;Miami (OH)>Akron;Miami (OH)>Bowling Green;Miami (OH)>Kent State;Miami (OH)>UMass;Ohio>Akron;Ohio>Ball State;Ohio>Miami (OH);Ohio>Western Michigan;Sacramento State>Bowling Green;Sacramento State>Buffalo;Sacramento State>Central Michigan;Sacramento State>Miami (OH);Sacramento State>Toledo;Toledo>Bowling Green;Toledo>Buffalo;Toledo>UMass;UMass>Bowling Green;UMass>Buffalo;UMass>Central Michigan;Western Michigan>Ball State;Western Michigan>Eastern Michigan;Western Michigan>Miami (OH);Western Michigan>Toledo
+2026 | SEC | 74 | Alabama>Auburn;Alabama>Georgia;Alabama>LSU;Alabama>Ole Miss;Alabama>Tennessee;Arkansas>Kentucky;Arkansas>South Carolina;Arkansas>Texas;Arkansas>Texas A&M;Auburn>Florida;Auburn>Georgia;Auburn>LSU;Auburn>Missouri;Auburn>Texas A&M;Florida>Georgia;Florida>Missouri;Florida>Texas;Georgia>Alabama;Georgia>Mississippi State;Georgia>Texas;Georgia>Texas A&M;Kentucky>Florida;Kentucky>Oklahoma;Kentucky>Ole Miss;Kentucky>Tennessee;Kentucky>Texas;LSU>Arkansas;LSU>Florida;LSU>Georgia;LSU>Ole Miss;LSU>South Carolina;Mississippi State>Alabama;Mississippi State>Kentucky;Mississippi State>Texas;Mississippi State>Texas A&M;Mississippi State>Vanderbilt;Missouri>Alabama;Missouri>Arkansas;Missouri>Oklahoma;Missouri>Texas;Oklahoma>Alabama;Oklahoma>Arkansas;Oklahoma>Auburn;Oklahoma>Mississippi State;Oklahoma>South Carolina;Oklahoma>Vanderbilt;Ole Miss>Arkansas;Ole Miss>Auburn;Ole Miss>Georgia;Ole Miss>Mississippi State;Ole Miss>Missouri;South Carolina>Alabama;South Carolina>Auburn;South Carolina>Florida;South Carolina>Georgia;South Carolina>Kentucky;Tennessee>Florida;Tennessee>Mississippi State;Tennessee>Missouri;Tennessee>Oklahoma;Tennessee>Vanderbilt;Texas>Oklahoma;Texas>Tennessee;Texas>Texas A&M;Texas A&M>Florida;Texas A&M>LSU;Texas A&M>Ole Miss;Texas A&M>Tennessee;Vanderbilt>Alabama;Vanderbilt>Arkansas;Vanderbilt>Kentucky;Vanderbilt>LSU;Vanderbilt>Missouri;Vanderbilt>South Carolina
+2027 | Big Ten | 82 | Illinois>Nebraska;Illinois>Purdue;Illinois>UCLA;Illinois>USC;Indiana>Minnesota;Indiana>Ohio State;Indiana>Rutgers;Indiana>UCLA;Iowa>Illinois;Iowa>Indiana;Iowa>Michigan;Iowa>Ohio State;Iowa>Wisconsin;Maryland>Illinois;Maryland>Michigan State;Maryland>Minnesota;Maryland>Oregon;Maryland>Washington;Michigan>Nebraska;Michigan>Northwestern;Michigan>Ohio State;Michigan>Washington;Michigan State>Iowa;Michigan State>Michigan;Michigan State>Nebraska;Michigan State>Penn State;Michigan State>Purdue;Michigan State>USC;Minnesota>Illinois;Minnesota>Iowa;Minnesota>Oregon;Minnesota>UCLA;Nebraska>Iowa;Nebraska>Ohio State;Nebraska>Oregon;Nebraska>Rutgers;Nebraska>Wisconsin;Northwestern>Illinois;Northwestern>Minnesota;Northwestern>Nebraska;Northwestern>Penn State;Northwestern>Purdue;Ohio State>Maryland;Ohio State>Purdue;Ohio State>UCLA;Ohio State>Wisconsin;Oregon>Indiana;Oregon>Michigan State;Oregon>Purdue;Oregon>UCLA;Oregon>Washington;Penn State>Maryland;Penn State>Michigan;Penn State>Ohio State;Penn State>USC;Penn State>Wisconsin;Purdue>Indiana;Purdue>Minnesota;Purdue>Rutgers;Purdue>Washington;Rutgers>Iowa;Rutgers>Maryland;Rutgers>Michigan State;Rutgers>Northwestern;Rutgers>Penn State;UCLA>Michigan;UCLA>Northwestern;UCLA>USC;UCLA>Washington;USC>Indiana;USC>Michigan;USC>Nebraska;USC>Oregon;Washington>Illinois;Washington>Indiana;Washington>Northwestern;Washington>Penn State;Wisconsin>Maryland;Wisconsin>Michigan State;Wisconsin>Minnesota;Wisconsin>Rutgers;Wisconsin>USC
+2027 | MAC | 54 | Akron>Miami (OH);Akron>Ohio;Akron>Sacramento State;Akron>UMass;Akron>Western Michigan;Ball State>Akron;Ball State>Bowling Green;Ball State>Eastern Michigan;Ball State>Kent State;Ball State>UMass;Bowling Green>Buffalo;Bowling Green>Central Michigan;Bowling Green>Eastern Michigan;Bowling Green>UMass;Buffalo>Ball State;Buffalo>Central Michigan;Buffalo>Miami (OH);Buffalo>Sacramento State;Central Michigan>Akron;Central Michigan>Ohio;Central Michigan>UMass;Eastern Michigan>Akron;Eastern Michigan>Ohio;Eastern Michigan>Toledo;Eastern Michigan>Western Michigan;Kent State>Bowling Green;Kent State>Eastern Michigan;Kent State>Sacramento State;Kent State>UMass;Kent State>Western Michigan;Miami (OH)>Ball State;Miami (OH)>Central Michigan;Miami (OH)>Kent State;Miami (OH)>Ohio;Ohio>Ball State;Ohio>Buffalo;Ohio>Kent State;Sacramento State>Ball State;Sacramento State>Bowling Green;Sacramento State>Central Michigan;Sacramento State>Toledo;Toledo>Bowling Green;Toledo>Buffalo;Toledo>Kent State;Toledo>Miami (OH);UMass>Eastern Michigan;UMass>Miami (OH);UMass>Ohio;UMass>Toledo;UMass>Western Michigan;Western Michigan>Buffalo;Western Michigan>Central Michigan;Western Michigan>Sacramento State;Western Michigan>Toledo
+2027 | SEC | 74 | Alabama>Arkansas;Alabama>Georgia;Alabama>Kentucky;Alabama>South Carolina;Alabama>South Carolina;Alabama>Vanderbilt;Arkansas>LSU;Arkansas>Missouri;Arkansas>Oklahoma;Arkansas>South Carolina;Arkansas>Texas;Auburn>Alabama;Auburn>Kentucky;Auburn>Missouri;Auburn>Oklahoma;Auburn>Ole Miss;Florida>Kentucky;Florida>Mississippi State;Florida>Tennessee;Florida>Texas;Georgia>Auburn;Georgia>Florida;Georgia>Mississippi State;Georgia>Tennessee;Georgia>Texas A&M;Kentucky>Arkansas;Kentucky>Mississippi State;Kentucky>Texas A&M;LSU>Alabama;LSU>Georgia;LSU>Oklahoma;LSU>Texas A&M;Mississippi State>Arkansas;Mississippi State>Auburn;Mississippi State>LSU;Mississippi State>Ole Miss;Mississippi State>Tennessee;Missouri>Alabama;Missouri>Florida;Missouri>Mississippi State;Missouri>Ole Miss;Missouri>Vanderbilt;Oklahoma>Florida;Oklahoma>Georgia;Oklahoma>Missouri;Oklahoma>Ole Miss;Oklahoma>Texas;Ole Miss>Florida;Ole Miss>Kentucky;Ole Miss>South Carolina;Ole Miss>Vanderbilt;South Carolina>Auburn;South Carolina>Florida;South Carolina>Missouri;South Carolina>Texas A&M;Tennessee>Alabama;Tennessee>Kentucky;Tennessee>LSU;Tennessee>Ole Miss;Tennessee>Texas A&M;Texas>Georgia;Texas>Georgia;Texas>Kentucky;Texas>LSU;Texas>South Carolina;Texas>Vanderbilt;Texas A&M>Arkansas;Texas A&M>Oklahoma;Texas A&M>Texas;Texas A&M>Vanderbilt;Vanderbilt>Auburn;Vanderbilt>LSU;Vanderbilt>South Carolina;Vanderbilt>Tennessee
+2028 | Big Ten | 86 | Illinois>Iowa;Illinois>Michigan;Illinois>Michigan State;Illinois>Northwestern;Indiana>Iowa;Indiana>Michigan State;Indiana>Nebraska;Indiana>Oregon;Indiana>Purdue;Iowa>Minnesota;Iowa>Nebraska;Iowa>USC;Maryland>Indiana;Maryland>Northwestern;Maryland>Ohio State;Maryland>Purdue;Maryland>Rutgers;Maryland>USC;Michigan>Michigan State;Michigan>UCLA;Michigan>Wisconsin;Michigan State>Maryland;Michigan State>Rice;Michigan State>USC;Michigan State>Washington;Minnesota>Indiana;Minnesota>Oregon;Minnesota>Rice;Minnesota>Rutgers;Minnesota>Wisconsin;Nebraska>Illinois;Nebraska>Minnesota;Nebraska>Northwestern;Nebraska>Oregon;Northwestern>Michigan;Northwestern>Ohio State;Northwestern>Purdue;Northwestern>Wisconsin;Ohio State>Iowa;Ohio State>Michigan;Ohio State>Minnesota;Ohio State>UCLA;Ohio State>Washington;Oregon>Illinois;Oregon>Maryland;Oregon>Michigan;Oregon>Rice;Oregon>UCLA;Penn State>Maryland;Penn State>Michigan State;Penn State>Minnesota;Penn State>Northwestern;Penn State>Purdue;Penn State>Wisconsin;Purdue>Illinois;Purdue>Iowa;Purdue>Nebraska;Purdue>Rutgers;Rice>Illinois;Rice>Northwestern;Rice>Ohio State;Rice>Penn State;Rice>Purdue;Rutgers>Nebraska;Rutgers>Ohio State;Rutgers>UCLA;Rutgers>USC;Rutgers>Washington;UCLA>Illinois;UCLA>Indiana;UCLA>Iowa;UCLA>Michigan State;USC>Michigan;USC>Penn State;USC>Rice;USC>UCLA;USC>Washington;Washington>Michigan;Washington>Nebraska;Washington>Oregon;Washington>Penn State;Wisconsin>Indiana;Wisconsin>Iowa;Wisconsin>Nebraska;Wisconsin>Rutgers;Wisconsin>Washington
+2028 | MAC | 53 | Akron>Buffalo;Akron>Kent State;Akron>Miami (OH);Akron>Toledo;Ball State>Akron;Ball State>Eastern Michigan;Ball State>Ohio;Ball State>Western Michigan;Bowling Green>Ball State;Bowling Green>Central Michigan;Bowling Green>Miami (OH);Bowling Green>Sacramento State;Bowling Green>UMass;Buffalo>Eastern Michigan;Buffalo>Sacramento State;Buffalo>Toledo;Central Michigan>Akron;Central Michigan>Buffalo;Central Michigan>Eastern Michigan;Central Michigan>UMass;Central Michigan>Western Michigan;Eastern Michigan>Akron;Eastern Michigan>Kent State;Eastern Michigan>Toledo;Eastern Michigan>UMass;Eastern Michigan>UMass;Kent State>Central Michigan;Kent State>Sacramento State;Kent State>Western Michigan;Miami (OH)>Ball State;Miami (OH)>Buffalo;Miami (OH)>Kent State;Miami (OH)>Western Michigan;Ohio>Bowling Green;Ohio>Buffalo;Ohio>Kent State;Ohio>Miami (OH);Ohio>UMass;Sacramento State>Akron;Sacramento State>Miami (OH);Sacramento State>Ohio;Sacramento State>Toledo;Toledo>Ball State;Toledo>Bowling Green;Toledo>Central Michigan;Toledo>Ohio;UMass>Ball State;UMass>Buffalo;UMass>Kent State;UMass>Western Michigan;Western Michigan>Bowling Green;Western Michigan>Eastern Michigan;Western Michigan>Sacramento State
+2028 | SEC | 74 | Alabama>Auburn;Alabama>LSU;Alabama>South Carolina;Alabama>Tennessee;Alabama>Vanderbilt;Arkansas>Auburn;Arkansas>Florida;Arkansas>Oklahoma;Arkansas>Ole Miss;Arkansas>Texas A&M;Auburn>Georgia;Auburn>Missouri;Auburn>Oklahoma;Auburn>South Carolina;Auburn>Texas A&M;Florida>Alabama;Florida>Georgia;Florida>Kentucky;Georgia>Alabama;Georgia>Kentucky;Georgia>LSU;Georgia>Missouri;Georgia>Texas;Kentucky>Auburn;Kentucky>Mississippi State;Kentucky>Tennessee;Kentucky>Texas;Kentucky>Texas A&M;LSU>Arkansas;LSU>Mississippi State;LSU>Texas;Mississippi State>Alabama;Mississippi State>Arkansas;Mississippi State>Oklahoma;Mississippi State>South Carolina;Mississippi State>Tennessee;Missouri>Alabama;Missouri>Arkansas;Missouri>Oklahoma;Missouri>Ole Miss;Missouri>Tennessee;Oklahoma>Florida;Oklahoma>Georgia;Oklahoma>South Carolina;Oklahoma>Tennessee;Ole Miss>Florida;Ole Miss>Georgia;Ole Miss>LSU;Ole Miss>Mississippi State;Ole Miss>Tennessee;South Carolina>Kentucky;South Carolina>Missouri;South Carolina>Ole Miss;South Carolina>Texas;South Carolina>Vanderbilt;Tennessee>Florida;Tennessee>LSU;Tennessee>Vanderbilt;Texas>Arkansas;Texas>Florida;Texas>Mississippi State;Texas>Oklahoma;Texas>Texas A&M;Texas A&M>Alabama;Texas A&M>LSU;Texas A&M>Missouri;Texas A&M>Ole Miss;Texas A&M>Vanderbilt;Texas A&M>Vanderbilt;Vanderbilt>Auburn;Vanderbilt>Florida;Vanderbilt>Georgia;Vanderbilt>Kentucky;Vanderbilt>LSU
+2029 | Big Ten | 87 | Illinois>Michigan;Illinois>Nebraska;Illinois>Oregon;Illinois>Purdue;Illinois>Rice;Indiana>Illinois;Indiana>Minnesota;Indiana>Penn State;Indiana>Rice;Indiana>Rutgers;Indiana>Washington;Iowa>Michigan State;Iowa>Northwestern;Iowa>UCLA;Iowa>Washington;Iowa>Wisconsin;Maryland>Iowa;Maryland>Michigan State;Maryland>Northwestern;Maryland>Oregon;Maryland>Rice;Michigan>Maryland;Michigan>Minnesota;Michigan>Ohio State;Michigan State>Indiana;Michigan State>Michigan;Michigan State>Nebraska;Michigan State>Penn State;Minnesota>Iowa;Minnesota>Nebraska;Minnesota>Ohio State;Minnesota>UCLA;Minnesota>USC;Nebraska>Iowa;Nebraska>Maryland;Nebraska>Ohio State;Nebraska>Washington;Nebraska>Wisconsin;Northwestern>Illinois;Northwestern>Nebraska;Northwestern>Purdue;Northwestern>USC;Northwestern>Washington;Ohio State>Indiana;Ohio State>Northwestern;Ohio State>UCLA;Ohio State>Wisconsin;Oregon>Iowa;Oregon>Ohio State;Oregon>Purdue;Oregon>Rutgers;Oregon>UCLA;Penn State>Oregon;Penn State>Rice;Penn State>USC;Penn State>Washington;Penn State>Wisconsin;Purdue>Indiana;Purdue>Michigan;Purdue>Ohio State;Purdue>Penn State;Purdue>Rice;Rice>Michigan;Rice>Minnesota;Rice>UCLA;Rutgers>Iowa;Rutgers>Maryland;Rutgers>Penn State;Rutgers>Rice;Rutgers>Wisconsin;UCLA>Illinois;UCLA>Rutgers;UCLA>USC;UCLA>Washington;USC>Maryland;USC>Michigan;USC>Michigan State;USC>Purdue;USC>Wisconsin;Washington>Illinois;Washington>Michigan;Washington>Michigan State;Washington>Oregon;Washington>Rutgers;Wisconsin>Michigan State;Wisconsin>Minnesota;Wisconsin>Northwestern
+2029 | MAC | 53 | Akron>Ball State;Akron>Toledo;Akron>Western Michigan;Ball State>Bowling Green;Ball State>Kent State;Ball State>Sacramento State;Ball State>Toledo;Bowling Green>Central Michigan;Bowling Green>Eastern Michigan;Bowling Green>Miami (OH);Bowling Green>Ohio;Buffalo>Akron;Buffalo>Ball State;Buffalo>Eastern Michigan;Buffalo>Miami (OH);Central Michigan>Akron;Central Michigan>Buffalo;Central Michigan>Sacramento State;Central Michigan>UMass;Eastern Michigan>Central Michigan;Eastern Michigan>Miami (OH);Eastern Michigan>Sacramento State;Eastern Michigan>Sacramento State;Eastern Michigan>Toledo;Eastern Michigan>Western Michigan;Kent State>Akron;Kent State>Buffalo;Kent State>Miami (OH);Kent State>Ohio;Kent State>Toledo;Miami (OH)>Akron;Miami (OH)>Ohio;Miami (OH)>Toledo;Miami (OH)>UMass;Ohio>Buffalo;Ohio>Eastern Michigan;Ohio>Sacramento State;Ohio>Western Michigan;Sacramento State>Bowling Green;Sacramento State>Kent State;Sacramento State>UMass;Toledo>Bowling Green;Toledo>Central Michigan;Toledo>Sacramento State;UMass>Akron;UMass>Ball State;UMass>Bowling Green;UMass>Ohio;Western Michigan>Ball State;Western Michigan>Buffalo;Western Michigan>Central Michigan;Western Michigan>Kent State;Western Michigan>UMass
+2029 | SEC | 73 | Alabama>Arkansas;Alabama>Georgia;Alabama>Mississippi State;Alabama>Missouri;Alabama>South Carolina;Arkansas>Florida;Arkansas>Georgia;Arkansas>LSU;Arkansas>Missouri;Arkansas>Texas;Auburn>Alabama;Auburn>Oklahoma;Auburn>South Carolina;Auburn>Tennessee;Florida>Auburn;Florida>South Carolina;Florida>Tennessee;Georgia>Auburn;Georgia>Florida;Georgia>LSU;Georgia>Oklahoma;Georgia>South Carolina;Kentucky>Arkansas;Kentucky>Florida;Kentucky>Oklahoma;Kentucky>Ole Miss;Kentucky>Vanderbilt;LSU>Alabama;LSU>Kentucky;LSU>Mississippi State;LSU>Texas A&M;Mississippi State>Auburn;Mississippi State>Ole Miss;Mississippi State>Vanderbilt;Missouri>Auburn;Missouri>Kentucky;Missouri>Mississippi State;Missouri>Oklahoma;Missouri>Ole Miss;Missouri>South Carolina;Oklahoma>Arkansas;Oklahoma>Texas;Oklahoma>Texas A&M;Oklahoma>Vanderbilt;Ole Miss>Auburn;Ole Miss>Georgia;Ole Miss>LSU;Ole Miss>Texas;Ole Miss>Texas A&M;Ole Miss>Vanderbilt;South Carolina>Kentucky;South Carolina>Mississippi State;South Carolina>Oklahoma;South Carolina>Tennessee;South Carolina>Texas;Tennessee>Alabama;Tennessee>Kentucky;Tennessee>LSU;Tennessee>Mississippi State;Texas>Florida;Texas>Mississippi State;Texas>Tennessee;Texas>Vanderbilt;Texas A&M>Alabama;Texas A&M>Florida;Texas A&M>Georgia;Texas A&M>Missouri;Texas A&M>Tennessee;Texas A&M>Texas;Vanderbilt>Arkansas;Vanderbilt>Florida;Vanderbilt>LSU;Vanderbilt>Tennessee
+2030 | Big Ten | 87 | Illinois>Maryland;Illinois>Nebraska;Illinois>Northwestern;Illinois>Oregon;Indiana>Michigan State;Indiana>Penn State;Indiana>Purdue;Indiana>Wisconsin;Iowa>Minnesota;Iowa>Nebraska;Iowa>Penn State;Maryland>Michigan;Maryland>Minnesota;Maryland>Ohio State;Maryland>Purdue;Maryland>Purdue;Maryland>Rutgers;Michigan>Indiana;Michigan>Michigan State;Michigan>Penn State;Michigan>Wisconsin;Michigan State>Iowa;Michigan State>Maryland;Michigan State>Ohio State;Michigan State>USC;Minnesota>Nebraska;Minnesota>Oregon;Minnesota>Washington;Minnesota>Wisconsin;Nebraska>Michigan;Nebraska>Purdue;Nebraska>Rutgers;Nebraska>USC;Nebraska>Washington;Northwestern>Indiana;Northwestern>Maryland;Northwestern>Oregon;Northwestern>Rice;Northwestern>UCLA;Northwestern>Washington;Ohio State>Michigan;Ohio State>Minnesota;Ohio State>Rice;Ohio State>UCLA;Oregon>Michigan;Oregon>Ohio State;Oregon>Penn State;Oregon>UCLA;Penn State>Illinois;Penn State>Michigan State;Penn State>Minnesota;Penn State>Wisconsin;Purdue>Illinois;Purdue>Iowa;Purdue>Northwestern;Purdue>Oregon;Purdue>Washington;Rice>Indiana;Rice>Iowa;Rice>Maryland;Rice>Michigan;Rice>Oregon;Rice>USC;Rutgers>Iowa;Rutgers>Michigan State;Rutgers>Purdue;Rutgers>Rice;Rutgers>USC;UCLA>Illinois;UCLA>Indiana;UCLA>Nebraska;UCLA>Rutgers;UCLA>Washington;USC>Indiana;USC>Iowa;USC>Minnesota;USC>Northwestern;USC>Ohio State;USC>UCLA;Washington>Illinois;Washington>Penn State;Washington>Rutgers;Washington>Wisconsin;Wisconsin>Illinois;Wisconsin>Iowa;Wisconsin>Michigan State;Wisconsin>Ohio State
+2030 | MAC | 54 | Akron>Central Michigan;Akron>Kent State;Akron>Sacramento State;Akron>Toledo;Ball State>Akron;Ball State>Central Michigan;Ball State>Kent State;Ball State>Ohio;Bowling Green>Ball State;Bowling Green>Toledo;Bowling Green>Western Michigan;Buffalo>Akron;Buffalo>Ball State;Buffalo>Kent State;Buffalo>Sacramento State;Buffalo>Toledo;Central Michigan>Eastern Michigan;Central Michigan>UMass;Central Michigan>Western Michigan;Eastern Michigan>Bowling Green;Eastern Michigan>Buffalo;Eastern Michigan>Miami (OH);Eastern Michigan>Sacramento State;Eastern Michigan>Toledo;Kent State>Central Michigan;Kent State>Ohio;Kent State>Sacramento State;Miami (OH)>Akron;Miami (OH)>Ball State;Miami (OH)>Bowling Green;Miami (OH)>Buffalo;Miami (OH)>UMass;Ohio>Bowling Green;Ohio>Central Michigan;Ohio>Eastern Michigan;Ohio>Miami (OH);Ohio>UMass;Sacramento State>Ball State;Sacramento State>Bowling Green;Sacramento State>Miami (OH);Sacramento State>Ohio;Sacramento State>UMass;Toledo>Central Michigan;Toledo>Ohio;Toledo>UMass;Toledo>Western Michigan;UMass>Bowling Green;UMass>Eastern Michigan;UMass>Kent State;UMass>Western Michigan;Western Michigan>Akron;Western Michigan>Buffalo;Western Michigan>Kent State;Western Michigan>Miami (OH)
+2030 | SEC | 74 | Alabama>Auburn;Alabama>LSU;Alabama>Mississippi State;Alabama>Tennessee;Alabama>Texas A&M;Arkansas>Auburn;Arkansas>Georgia;Arkansas>Kentucky;Arkansas>Tennessee;Arkansas>Vanderbilt;Auburn>Florida;Auburn>Georgia;Auburn>Oklahoma;Auburn>Ole Miss;Auburn>Texas;Florida>Alabama;Florida>Georgia;Florida>Mississippi State;Georgia>Kentucky;Georgia>Texas A&M;Kentucky>Florida;Kentucky>LSU;Kentucky>Ole Miss;Kentucky>Tennessee;Kentucky>Vanderbilt;LSU>Arkansas;LSU>Florida;LSU>Oklahoma;LSU>Tennessee;Mississippi State>Arkansas;Mississippi State>Georgia;Mississippi State>Missouri;Mississippi State>Oklahoma;Mississippi State>Vanderbilt;Missouri>Alabama;Missouri>Arkansas;Missouri>Auburn;Missouri>Florida;Missouri>South Carolina;Oklahoma>Alabama;Oklahoma>Arkansas;Oklahoma>Kentucky;Oklahoma>Texas A&M;Oklahoma>Vanderbilt;Ole Miss>LSU;Ole Miss>Mississippi State;Ole Miss>South Carolina;Ole Miss>Texas;South Carolina>Alabama;South Carolina>Florida;South Carolina>Georgia;South Carolina>LSU;South Carolina>Mississippi State;Tennessee>Florida;Tennessee>Missouri;Tennessee>Ole Miss;Tennessee>South Carolina;Tennessee>Texas A&M;Tennessee>Vanderbilt;Texas>Georgia;Texas>Kentucky;Texas>Missouri;Texas>Oklahoma;Texas>South Carolina;Texas>Texas A&M;Texas A&M>Alabama;Texas A&M>Auburn;Texas A&M>LSU;Texas A&M>Ole Miss;Texas A&M>South Carolina;Vanderbilt>Georgia;Vanderbilt>Missouri;Vanderbilt>Ole Miss;Vanderbilt>Texas
+2031 | Big Ten | 89 | Illinois>Michigan;Illinois>Nebraska;Illinois>Penn State;Illinois>Purdue;Illinois>Rice;Indiana>Iowa;Indiana>Ohio State;Indiana>Oregon;Indiana>UCLA;Indiana>USC;Indiana>Wisconsin;Iowa>Maryland;Iowa>Rutgers;Iowa>Wisconsin;Maryland>Illinois;Maryland>Michigan;Maryland>Nebraska;Maryland>Penn State;Maryland>USC;Maryland>Wisconsin;Michigan>Minnesota;Michigan>Ohio State;Michigan>Rice;Michigan>UCLA;Michigan State>Michigan;Michigan State>Penn State;Michigan State>Purdue;Michigan State>Washington;Michigan State>Wisconsin;Minnesota>Iowa;Minnesota>Maryland;Minnesota>Michigan State;Minnesota>Purdue;Minnesota>UCLA;Nebraska>Indiana;Nebraska>Iowa;Nebraska>Michigan State;Nebraska>Oregon;Northwestern>Illinois;Northwestern>Indiana;Northwestern>Michigan State;Northwestern>Rice;Northwestern>Rutgers;Ohio State>Nebraska;Ohio State>Northwestern;Ohio State>Penn State;Ohio State>Rice;Ohio State>Rutgers;Oregon>Michigan;Oregon>Minnesota;Oregon>Ohio State;Oregon>Purdue;Oregon>Washington;Penn State>Iowa;Penn State>Nebraska;Penn State>Rutgers;Penn State>UCLA;Penn State>Washington;Purdue>Indiana;Purdue>Northwestern;Purdue>Ohio State;Purdue>Rice;Purdue>Rutgers;Rice>Iowa;Rice>Rutgers;Rice>Washington;Rutgers>Maryland;Rutgers>Minnesota;Rutgers>Oregon;Rutgers>Wisconsin;UCLA>Illinois;UCLA>Indiana;UCLA>Maryland;UCLA>Rice;UCLA>USC;UCLA>Washington;USC>Iowa;USC>Michigan;USC>Michigan State;USC>Northwestern;USC>Oregon;Washington>Illinois;Washington>Minnesota;Washington>Northwestern;Washington>USC;Wisconsin>Minnesota;Wisconsin>Nebraska;Wisconsin>Penn State;Wisconsin>UCLA
+2031 | MAC | 54 | Akron>Buffalo;Akron>Eastern Michigan;Akron>Kent State;Ball State>Akron;Ball State>Bowling Green;Ball State>Miami (OH);Ball State>Sacramento State;Bowling Green>Eastern Michigan;Bowling Green>Miami (OH);Bowling Green>UMass;Bowling Green>Western Michigan;Buffalo>Central Michigan;Buffalo>Ohio;Buffalo>UMass;Buffalo>Western Michigan;Central Michigan>Akron;Central Michigan>Ball State;Central Michigan>Sacramento State;Eastern Michigan>Central Michigan;Eastern Michigan>Kent State;Eastern Michigan>Miami (OH);Eastern Michigan>Sacramento State;Eastern Michigan>Western Michigan;Kent State>Ball State;Kent State>Bowling Green;Kent State>Buffalo;Kent State>Ohio;Kent State>Toledo;Miami (OH)>Akron;Miami (OH)>Buffalo;Miami (OH)>Eastern Michigan;Miami (OH)>Ohio;Miami (OH)>Toledo;Ohio>Ball State;Ohio>Bowling Green;Ohio>Sacramento State;Ohio>UMass;Ohio>Western Michigan;Sacramento State>Buffalo;Sacramento State>Kent State;Sacramento State>Toledo;Sacramento State>UMass;Toledo>Akron;Toledo>Bowling Green;Toledo>Central Michigan;Toledo>Eastern Michigan;UMass>Akron;UMass>Ball State;UMass>Central Michigan;UMass>Toledo;UMass>Western Michigan;Western Michigan>Central Michigan;Western Michigan>Miami (OH);Western Michigan>Toledo
+2031 | SEC | 75 | Alabama>Florida;Alabama>Georgia;Alabama>Mississippi State;Alabama>Missouri;Alabama>South Carolina;Arkansas>Auburn;Arkansas>LSU;Arkansas>Missouri;Arkansas>Ole Miss;Arkansas>Texas A&M;Auburn>Alabama;Auburn>LSU;Auburn>Mississippi State;Auburn>Vanderbilt;Florida>Arkansas;Florida>Kentucky;Florida>Missouri;Florida>Oklahoma;Florida>Tennessee;Georgia>Auburn;Georgia>Florida;Georgia>Kentucky;Georgia>Oklahoma;Georgia>Texas A&M;Georgia>Texas A&M;Kentucky>Arkansas;Kentucky>Oklahoma;Kentucky>South Carolina;LSU>Alabama;LSU>Ole Miss;LSU>Tennessee;Mississippi State>Georgia;Mississippi State>Ole Miss;Mississippi State>Texas A&M;Mississippi State>Vanderbilt;Missouri>Auburn;Missouri>Kentucky;Missouri>LSU;Missouri>Mississippi State;Missouri>Texas;Oklahoma>Alabama;Oklahoma>LSU;Oklahoma>Mississippi State;Oklahoma>Texas;Oklahoma>Texas A&M;Ole Miss>Kentucky;Ole Miss>Missouri;Ole Miss>Oklahoma;Ole Miss>South Carolina;Ole Miss>Texas;Ole Miss>Vanderbilt;South Carolina>Arkansas;South Carolina>Florida;South Carolina>Mississippi State;Tennessee>Alabama;Tennessee>Auburn;Tennessee>Georgia;Tennessee>Kentucky;Tennessee>South Carolina;Texas>Auburn;Texas>LSU;Texas>South Carolina;Texas>Tennessee;Texas>Vanderbilt;Texas A&M>Florida;Texas A&M>Kentucky;Texas A&M>LSU;Texas A&M>South Carolina;Texas A&M>Texas;Texas A&M>Texas;Vanderbilt>Alabama;Vanderbilt>Arkansas;Vanderbilt>Georgia;Vanderbilt>Oklahoma;Vanderbilt>Tennessee
+2032 | Big Ten | 88 | Illinois>Iowa;Illinois>Michigan State;Illinois>Minnesota;Illinois>Northwestern;Illinois>UCLA;Indiana>Minnesota;Indiana>Penn State;Indiana>Purdue;Indiana>Rice;Indiana>USC;Iowa>Indiana;Iowa>Minnesota;Iowa>Nebraska;Maryland>Indiana;Maryland>Minnesota;Maryland>Ohio State;Maryland>Rice;Maryland>Rutgers;Maryland>Wisconsin;Michigan>Illinois;Michigan>Maryland;Michigan>Michigan State;Michigan>Minnesota;Michigan State>Indiana;Michigan State>Northwestern;Michigan State>Oregon;Michigan State>Washington;Minnesota>Ohio State;Minnesota>Rutgers;Minnesota>Wisconsin;Nebraska>Michigan;Nebraska>Minnesota;Nebraska>Rice;Nebraska>UCLA;Nebraska>Washington;Northwestern>Nebraska;Northwestern>Ohio State;Northwestern>Oregon;Northwestern>Penn State;Northwestern>USC;Northwestern>Washington;Ohio State>Iowa;Ohio State>Michigan;Ohio State>Michigan State;Ohio State>Oregon;Ohio State>Penn State;Ohio State>Purdue;Oregon>Maryland;Oregon>Minnesota;Oregon>Nebraska;Oregon>Purdue;Penn State>Illinois;Penn State>Michigan State;Penn State>Nebraska;Penn State>Rice;Penn State>Wisconsin;Purdue>Illinois;Purdue>Iowa;Purdue>Michigan State;Purdue>Minnesota;Purdue>Rice;Purdue>USC;Rice>Michigan;Rice>UCLA;Rice>Washington;Rice>Wisconsin;Rutgers>Iowa;Rutgers>Michigan;Rutgers>Michigan State;Rutgers>Purdue;Rutgers>USC;UCLA>Iowa;UCLA>Northwestern;UCLA>Oregon;UCLA>Rutgers;USC>Maryland;USC>Oregon;USC>Penn State;USC>UCLA;USC>Wisconsin;Washington>Illinois;Washington>Maryland;Washington>Michigan;Washington>Rutgers;Wisconsin>Indiana;Wisconsin>Iowa;Wisconsin>UCLA;Wisconsin>Washington
+2032 | MAC | 53 | Akron>Ball State;Akron>Kent State;Akron>Sacramento State;Akron>Toledo;Ball State>Bowling Green;Ball State>Eastern Michigan;Ball State>Western Michigan;Bowling Green>Akron;Bowling Green>Buffalo;Bowling Green>Eastern Michigan;Bowling Green>Miami (OH);Bowling Green>Toledo;Buffalo>Akron;Buffalo>Ball State;Buffalo>Central Michigan;Central Michigan>Ohio;Central Michigan>UMass;Central Michigan>Western Michigan;Eastern Michigan>Akron;Eastern Michigan>Central Michigan;Eastern Michigan>Miami (OH);Eastern Michigan>Ohio;Eastern Michigan>Sacramento State;Eastern Michigan>Toledo;Kent State>Ball State;Kent State>Bowling Green;Kent State>Buffalo;Kent State>Sacramento State;Kent State>Western Michigan;Miami (OH)>Buffalo;Miami (OH)>Central Michigan;Miami (OH)>Kent State;Miami (OH)>Sacramento State;Ohio>Bowling Green;Ohio>Miami (OH);Ohio>Western Michigan;Sacramento State>Central Michigan;Sacramento State>Eastern Michigan;Sacramento State>Ohio;Sacramento State>UMass;Toledo>Ball State;Toledo>Buffalo;Toledo>Central Michigan;Toledo>Ohio;UMass>Ball State;UMass>Kent State;UMass>Miami (OH);UMass>Ohio;UMass>Toledo;Western Michigan>Akron;Western Michigan>Buffalo;Western Michigan>Sacramento State;Western Michigan>UMass
+2032 | SEC | 74 | Alabama>Arkansas;Alabama>Auburn;Alabama>Florida;Alabama>LSU;Alabama>Oklahoma;Alabama>Tennessee;Alabama>Vanderbilt;Arkansas>Auburn;Arkansas>Florida;Arkansas>Ole Miss;Arkansas>South Carolina;Auburn>Georgia;Auburn>LSU;Auburn>Missouri;Auburn>Tennessee;Florida>Georgia;Florida>Missouri;Florida>Tennessee;Georgia>Arkansas;Georgia>Mississippi State;Georgia>Oklahoma;Georgia>Texas;Kentucky>Florida;Kentucky>Mississippi State;Kentucky>South Carolina;Kentucky>Tennessee;Kentucky>Texas;LSU>Arkansas;LSU>Kentucky;LSU>Mississippi State;LSU>Oklahoma;LSU>South Carolina;Mississippi State>Auburn;Mississippi State>Florida;Mississippi State>Missouri;Mississippi State>Texas;Missouri>Alabama;Missouri>Arkansas;Missouri>Georgia;Missouri>Texas A&M;Missouri>Vanderbilt;Oklahoma>Arkansas;Oklahoma>Auburn;Oklahoma>Kentucky;Oklahoma>Tennessee;Ole Miss>Alabama;Ole Miss>Georgia;Ole Miss>Kentucky;Ole Miss>Mississippi State;Ole Miss>Texas;South Carolina>Alabama;South Carolina>Florida;South Carolina>Oklahoma;South Carolina>Ole Miss;South Carolina>Texas A&M;Tennessee>Missouri;Tennessee>Ole Miss;Tennessee>Texas A&M;Tennessee>Vanderbilt;Texas>LSU;Texas>Oklahoma;Texas>South Carolina;Texas>Texas A&M;Texas>Vanderbilt;Texas A&M>Georgia;Texas A&M>LSU;Texas A&M>Mississippi State;Texas A&M>Ole Miss;Texas A&M>Vanderbilt;Vanderbilt>Alabama;Vanderbilt>Auburn;Vanderbilt>Florida;Vanderbilt>Kentucky;Vanderbilt>Oklahoma
+2033 | Big Ten | 87 | Illinois>Iowa;Illinois>Michigan State;Illinois>Purdue;Illinois>UCLA;Illinois>USC;Indiana>Ohio State;Indiana>Oregon;Indiana>Rice;Indiana>Rutgers;Indiana>UCLA;Indiana>Wisconsin;Iowa>Michigan State;Iowa>Ohio State;Iowa>UCLA;Iowa>USC;Iowa>Wisconsin;Maryland>Iowa;Maryland>Michigan;Maryland>Nebraska;Maryland>Washington;Maryland>Wisconsin;Michigan>Illinois;Michigan>Indiana;Michigan>Ohio State;Michigan>Rice;Michigan State>Michigan;Michigan State>Northwestern;Michigan State>Penn State;Michigan State>Wisconsin;Minnesota>Iowa;Minnesota>Penn State;Minnesota>Purdue;Minnesota>Washington;Nebraska>Illinois;Nebraska>Iowa;Nebraska>Minnesota;Nebraska>Rutgers;Northwestern>Illinois;Northwestern>Maryland;Northwestern>Nebraska;Northwestern>Oregon;Northwestern>UCLA;Ohio State>Minnesota;Ohio State>Nebraska;Ohio State>Purdue;Ohio State>USC;Ohio State>Wisconsin;Oregon>Illinois;Oregon>Michigan State;Oregon>Minnesota;Oregon>Penn State;Oregon>Rice;Oregon>Wisconsin;Penn State>Indiana;Penn State>Maryland;Penn State>Northwestern;Penn State>Rutgers;Purdue>Illinois;Purdue>Indiana;Purdue>Michigan State;Purdue>Oregon;Purdue>Penn State;Rice>Maryland;Rice>Minnesota;Rice>USC;Rice>Washington;Rutgers>Maryland;Rutgers>Michigan;Rutgers>Rice;Rutgers>UCLA;Rutgers>Washington;UCLA>Michigan;UCLA>Nebraska;UCLA>Ohio State;UCLA>USC;USC>Michigan;USC>Northwestern;USC>Purdue;USC>Washington;Washington>Michigan State;Washington>Nebraska;Washington>Northwestern;Washington>Penn State;Wisconsin>Minnesota;Wisconsin>Purdue;Wisconsin>Rice;Wisconsin>Rutgers
+2033 | MAC | 53 | Akron>Kent State;Akron>Miami (OH);Akron>Sacramento State;Akron>UMass;Ball State>Akron;Ball State>Buffalo;Ball State>Central Michigan;Ball State>Sacramento State;Bowling Green>Akron;Bowling Green>Eastern Michigan;Bowling Green>Kent State;Bowling Green>Ohio;Bowling Green>Toledo;Buffalo>Akron;Buffalo>Bowling Green;Buffalo>Eastern Michigan;Buffalo>Kent State;Buffalo>Sacramento State;Central Michigan>Akron;Central Michigan>Kent State;Central Michigan>Sacramento State;Eastern Michigan>Ball State;Eastern Michigan>Central Michigan;Eastern Michigan>Miami (OH);Eastern Michigan>Ohio;Eastern Michigan>UMass;Kent State>Eastern Michigan;Kent State>Ohio;Kent State>Toledo;Kent State>Western Michigan;Miami (OH)>Bowling Green;Miami (OH)>Buffalo;Miami (OH)>Ohio;Miami (OH)>Toledo;Miami (OH)>Western Michigan;Ohio>Central Michigan;Ohio>Toledo;Ohio>UMass;Sacramento State>Bowling Green;Sacramento State>Miami (OH);Sacramento State>UMass;Sacramento State>Western Michigan;Toledo>Ball State;Toledo>Buffalo;Toledo>Central Michigan;Toledo>Western Michigan;UMass>Ball State;UMass>Bowling Green;UMass>Miami (OH);UMass>Western Michigan;Western Michigan>Ball State;Western Michigan>Central Michigan;Western Michigan>Ohio
+2033 | SEC | 76 | Alabama>Florida;Alabama>Mississippi State;Alabama>Missouri;Alabama>South Carolina;Alabama>Texas;Arkansas>LSU;Arkansas>Missouri;Arkansas>Ole Miss;Arkansas>Texas A&M;Arkansas>Vanderbilt;Auburn>Alabama;Auburn>Florida;Auburn>LSU;Auburn>Oklahoma;Auburn>Ole Miss;Auburn>Texas;Florida>Mississippi State;Florida>Missouri;Florida>South Carolina;Florida>Texas A&M;Florida>Vanderbilt;Georgia>Arkansas;Georgia>Auburn;Georgia>Florida;Georgia>Kentucky;Georgia>South Carolina;Kentucky>Arkansas;Kentucky>Ole Miss;Kentucky>South Carolina;Kentucky>Texas;Kentucky>Texas A&M;LSU>Alabama;LSU>Georgia;LSU>Kentucky;LSU>Texas A&M;Mississippi State>Arkansas;Mississippi State>Georgia;Mississippi State>Missouri;Mississippi State>Ole Miss;Mississippi State>Tennessee;Missouri>Auburn;Missouri>Kentucky;Missouri>Oklahoma;Missouri>Tennessee;Missouri>Texas;Oklahoma>Alabama;Oklahoma>Arkansas;Oklahoma>Kentucky;Oklahoma>South Carolina;Oklahoma>Texas;Oklahoma>Vanderbilt;Ole Miss>Georgia;Ole Miss>LSU;Ole Miss>South Carolina;Ole Miss>Texas A&M;Ole Miss>Vanderbilt;South Carolina>Auburn;South Carolina>Tennessee;South Carolina>Vanderbilt;Tennessee>Alabama;Tennessee>Kentucky;Tennessee>LSU;Tennessee>Oklahoma;Texas>Alabama;Texas>Florida;Texas>Kentucky;Texas>Mississippi State;Texas>Vanderbilt;Texas A&M>Mississippi State;Texas A&M>Oklahoma;Texas A&M>Tennessee;Texas A&M>Texas;Vanderbilt>Georgia;Vanderbilt>LSU;Vanderbilt>Tennessee;Vanderbilt>Texas A&M
+2034 | Big Ten | 87 | Illinois>Indiana;Illinois>Iowa;Illinois>Northwestern;Illinois>Ohio State;Illinois>USC;Indiana>Nebraska;Indiana>Northwestern;Indiana>Ohio State;Indiana>Purdue;Indiana>USC;Iowa>Minnesota;Iowa>Nebraska;Iowa>Northwestern;Iowa>UCLA;Maryland>Penn State;Maryland>Purdue;Maryland>Rutgers;Maryland>USC;Maryland>Washington;Michigan>Iowa;Michigan>Michigan State;Michigan>Minnesota;Michigan>Oregon;Michigan State>Oregon;Michigan State>Purdue;Michigan State>Rice;Michigan State>UCLA;Minnesota>Maryland;Minnesota>Rice;Minnesota>Rutgers;Minnesota>Wisconsin;Nebraska>Maryland;Nebraska>Minnesota;Nebraska>Northwestern;Nebraska>Ohio State;Nebraska>UCLA;Northwestern>Oregon;Northwestern>Penn State;Northwestern>Washington;Northwestern>Wisconsin;Ohio State>Iowa;Ohio State>Maryland;Ohio State>Michigan;Ohio State>Washington;Ohio State>Wisconsin;Oregon>Illinois;Oregon>Nebraska;Oregon>Ohio State;Oregon>Rice;Penn State>Indiana;Penn State>Michigan;Penn State>Michigan State;Penn State>Oregon;Penn State>Purdue;Purdue>Illinois;Purdue>Michigan;Purdue>Rutgers;Purdue>Washington;Purdue>Wisconsin;Rice>Illinois;Rice>Iowa;Rice>Penn State;Rice>Rutgers;Rutgers>Indiana;Rutgers>Michigan;Rutgers>Michigan State;Rutgers>Northwestern;Rutgers>Penn State;UCLA>Illinois;UCLA>Maryland;UCLA>Minnesota;UCLA>Rice;UCLA>Washington;USC>Michigan;USC>Minnesota;USC>Oregon;USC>Rutgers;USC>UCLA;Washington>Michigan State;Washington>Oregon;Washington>Penn State;Washington>Rice;Wisconsin>Indiana;Wisconsin>Iowa;Wisconsin>Michigan State;Wisconsin>Nebraska;Wisconsin>USC
+2034 | MAC | 53 | Akron>Ball State;Akron>Ohio;Akron>Toledo;Akron>UMass;Ball State>Bowling Green;Ball State>Central Michigan;Ball State>Kent State;Ball State>Sacramento State;Bowling Green>Akron;Bowling Green>Miami (OH);Bowling Green>Ohio;Buffalo>Akron;Buffalo>Ball State;Buffalo>Central Michigan;Buffalo>Eastern Michigan;Buffalo>Western Michigan;Central Michigan>Akron;Central Michigan>Kent State;Central Michigan>Sacramento State;Central Michigan>UMass;Central Michigan>Western Michigan;Eastern Michigan>Kent State;Eastern Michigan>Toledo;Eastern Michigan>UMass;Eastern Michigan>Western Michigan;Kent State>Bowling Green;Kent State>Buffalo;Kent State>Toledo;Kent State>UMass;Miami (OH)>Buffalo;Miami (OH)>Central Michigan;Miami (OH)>Eastern Michigan;Miami (OH)>Sacramento State;Ohio>Ball State;Ohio>Eastern Michigan;Ohio>Miami (OH);Ohio>Toledo;Sacramento State>Akron;Sacramento State>Eastern Michigan;Sacramento State>Eastern Michigan;Sacramento State>Ohio;Sacramento State>UMass;Toledo>Bowling Green;Toledo>Miami (OH);Toledo>Sacramento State;Toledo>Western Michigan;UMass>Bowling Green;UMass>Buffalo;UMass>Miami (OH);Western Michigan>Ball State;Western Michigan>Bowling Green;Western Michigan>Kent State;Western Michigan>Ohio
+2034 | SEC | 72 | Alabama>Auburn;Alabama>Florida;Alabama>LSU;Alabama>Mississippi State;Alabama>Tennessee;Arkansas>Florida;Arkansas>Georgia;Arkansas>Kentucky;Arkansas>Tennessee;Arkansas>Vanderbilt;Auburn>Georgia;Auburn>LSU;Auburn>Missouri;Auburn>Texas A&M;Florida>Georgia;Florida>Kentucky;Florida>Missouri;Florida>South Carolina;Georgia>Kentucky;Georgia>LSU;Georgia>Ole Miss;Kentucky>Auburn;Kentucky>Ole Miss;Kentucky>South Carolina;Kentucky>Tennessee;Kentucky>Texas A&M;LSU>Arkansas;LSU>Oklahoma;LSU>Ole Miss;LSU>Texas;Mississippi State>Florida;Mississippi State>Kentucky;Mississippi State>LSU;Mississippi State>Oklahoma;Missouri>Arkansas;Missouri>Mississippi State;Missouri>Oklahoma;Missouri>Tennessee;Missouri>Texas A&M;Oklahoma>Alabama;Oklahoma>Arkansas;Oklahoma>Auburn;Oklahoma>Vanderbilt;Ole Miss>Alabama;Ole Miss>Auburn;Ole Miss>Florida;Ole Miss>Mississippi State;Ole Miss>South Carolina;South Carolina>Arkansas;South Carolina>Mississippi State;South Carolina>Missouri;South Carolina>Oklahoma;South Carolina>Texas;Tennessee>Auburn;Tennessee>Georgia;Tennessee>Texas;Tennessee>Texas A&M;Tennessee>Vanderbilt;Texas>Florida;Texas>Georgia;Texas>Missouri;Texas>Oklahoma;Texas>Texas A&M;Texas A&M>Alabama;Texas A&M>LSU;Texas A&M>Mississippi State;Texas A&M>Vanderbilt;Vanderbilt>Alabama;Vanderbilt>Georgia;Vanderbilt>Ole Miss;Vanderbilt>South Carolina;Vanderbilt>Texas
+
+=== J04 new programs: seasons after the start
+
+>>> select q.real_name n, q.division d, q.state s, q.conference c, count(*) yrs, sum(y.wins) w, sum(y.losses) l, sum(y.conference_title) ct, sum(y.national_title) nt, min(y.year) f from new_teams__programs t join programs q on q._row=t.program join programs__seasons y on y._parent=q._row and y.year>=2027 group by q._row order by d
+n | d | s | c | yrs | w | l | ct | nt | f
+Nova Southeastern | D2 | 9 | Independent | 1 | 7 | 4 | 0 | 0 | 2034
+Barry | D2 | 9 | Independent | 1 | 4 | 7 | 0 | 0 | 2034
+Flagler | D2 | 9 | Independent | 3 | 13 | 20 | 0 | 0 | 2032
+Francis Marion | D2 | 40 | Independent | 1 | 7 | 4 | 0 | 0 | 2034
+Cal State Dominguez Hills | D2 | 4 | Independent | 4 | 12 | 27 | 0 | 0 | 2031
+South Lyon College | D2 | 22 | Independent | 4 | 21 | 23 | 0 | 0 | 2031
+Emory | D3 | 10 | Independent | 4 | 16 | 24 | 0 | 0 | 2031
+Oglethorpe | D3 | 10 | Independent | 1 | 2 | 8 | 0 | 0 | 2034
+Suffolk | D3 | 21 | Independent | 5 | 18 | 31 | 0 | 0 | 2030
+Rhode Island College | D3 | 39 | Independent | 5 | 28 | 23 | 0 | 0 | 2030
+York (PA) | D3 | 38 | Independent | 5 | 26 | 24 | 0 | 0 | 2030
+UC Santa Cruz | D3 | 4 | Independent | 6 | 40 | 23 | 0 | 0 | 2029
+Waianae Christian University | D3 | 11 | Independent | 3 | 19 | 11 | 0 | 0 | 2032
+University of Post Falls | D3 | 12 | Independent | 1 | 3 | 6 | 0 | 0 | 2034
+Kaufman Wesleyan | D3 | 43 | Independent | 1 | 1 | 9 | 0 | 0 | 2034
+St. John's (NY) | FCS | 32 | Independent | 1 | 8 | 3 | 0 | 0 | 2034
+UC Riverside | FCS | 4 | Independent | 3 | 12 | 21 | 0 | 0 | 2032
+Cleveland State | FCS | 35 | Independent | 4 | 26 | 19 | 0 | 0 | 2031
+Peyton Community College | JUCO | 5 | Independent | 4 | 20 | 14 | 0 | 0 | 2031
+Dickinson Community College | JUCO | 34 | Independent | 5 | 9 | 31 | 0 | 0 | 2030
+Spring Arbor | NAIA | 22 | Independent | 4 | 18 | 20 | 0 | 0 | 2031
+Cornerstone | NAIA | 22 | Independent | 5 | 18 | 30 | 0 | 0 | 2030
+Oregon Tech | NAIA | 37 | Independent | 6 | 22 | 29 | 0 | 0 | 2029
+Oklahoma City | NAIA | 36 | Independent | 6 | 10 | 46 | 0 | 0 | 2029
+San Angelo Wesleyan | NAIA | 43 | Independent | 1 | 8 | 3 | 0 | 0 | 2034
+Fort Dodge Wesleyan | NAIA | 15 | Independent | 1 | 3 | 7 | 0 | 0 | 2034
+Kapaa College | NAIA | 11 | Independent | 1 | 7 | 3 | 0 | 0 | 2034
+Washington Christian University | NAIA | 8 | Independent | 3 | 12 | 18 | 0 | 0 | 2032
+White Plains Christian University | NAIA | 32 | Independent | 4 | 12 | 25 | 0 | 0 | 2031
+Charleston Christian University | NAIA | 48 | Independent | 2 | 7 | 13 | 0 | 0 | 2033
+University of Lawrenceburg | NAIA | 17 | Independent | 1 | 3 | 7 | 0 | 0 | 2034
+
+=== J05 independents' seasons: games played and playoff trips
+
+>>> select y.year, y.division d, count(*) n, round(avg(y.wins+y.losses),1) g, round(avg(y.wins*1.0/(y.wins+y.losses)),3) wp, sum(y.conference_title) ct from programs__seasons y where y.conference='Independent' and y.year>=2027 group by 1,2
+year | d | n | g | wp | ct
+2027 | D2 | 1 | 9.0 | 0.667 | 0
+2027 | D3 | 1 | 10.0 | 0.5 | 0
+2027 | FBS | 2 | 13.0 | 0.769 | 0
+2027 | FCS | 1 | 10.0 | 0.6 | 0
+2027 | JUCO | 9 | 8.8 | 0.582 | 0
+2027 | NAIA | 2 | 10.0 | 0.6 | 0
+2028 | D2 | 1 | 11.0 | 0.455 | 0
+2028 | D3 | 1 | 11.0 | 0.727 | 0
+2028 | FBS | 2 | 13.0 | 0.692 | 0
+2028 | FCS | 1 | 8.0 | 0.25 | 0
+2028 | JUCO | 9 | 9.1 | 0.595 | 0
+2028 | NAIA | 2 | 11.0 | 0.591 | 0
+2029 | D2 | 1 | 11.0 | 0.091 | 0
+2029 | D3 | 2 | 10.0 | 0.5 | 0
+2029 | FBS | 2 | 12.5 | 0.673 | 0
+2029 | FCS | 1 | 11.0 | 0.273 | 0
+2029 | JUCO | 9 | 8.4 | 0.497 | 0
+2029 | NAIA | 4 | 9.3 | 0.392 | 0
+2030 | D2 | 1 | 11.0 | 0.545 | 0
+2030 | D3 | 5 | 9.8 | 0.529 | 0
+2030 | FBS | 2 | 13.0 | 0.692 | 0
+2030 | FCS | 1 | 11.0 | 0.0 | 0
+2030 | JUCO | 10 | 8.8 | 0.538 | 0
+2030 | NAIA | 5 | 10.0 | 0.32 | 0
+2031 | D2 | 3 | 11.0 | 0.182 | 0
+2031 | D3 | 6 | 10.0 | 0.367 | 0
+2031 | FBS | 2 | 12.5 | 0.51 | 0
+2031 | FCS | 2 | 11.5 | 0.689 | 0
+2031 | JUCO | 11 | 8.5 | 0.596 | 0
+2031 | NAIA | 7 | 9.7 | 0.407 | 0
+2032 | D2 | 4 | 9.8 | 0.356 | 0
+2032 | D3 | 7 | 10.1 | 0.531 | 0
+2032 | FBS | 2 | 12.5 | 0.679 | 0
+2032 | FCS | 3 | 11.0 | 0.394 | 0
+2032 | JUCO | 11 | 8.7 | 0.535 | 0
+2032 | NAIA | 8 | 9.4 | 0.392 | 0
+2033 | D2 | 4 | 11.0 | 0.386 | 0
+2033 | D3 | 7 | 10.3 | 0.549 | 0
+2033 | FBS | 2 | 13.0 | 0.692 | 0
+2033 | FCS | 3 | 11.0 | 0.242 | 0
+2033 | JUCO | 11 | 8.6 | 0.57 | 0
+2033 | NAIA | 9 | 9.9 | 0.389 | 0
+2034 | D2 | 7 | 10.9 | 0.471 | 0
+2034 | D3 | 10 | 10.1 | 0.455 | 0
+2034 | FBS | 2 | 12.0 | 0.625 | 0
+2034 | FCS | 4 | 11.0 | 0.409 | 0
+2034 | JUCO | 11 | 8.6 | 0.619 | 0
+2034 | NAIA | 13 | 9.7 | 0.416 | 0
+
+=== J08 national champions' boys: high school state titles 2026 on
+
+>>> select t.c titles, count(*) schools from (select _parent, sum(state_title) c from high_schools__seasons where year>=2026 group by 1) t group by 1 order by 1
+titles | schools
+0 | 12142
+1 | 1511
+2 | 315
+3 | 120
+4 | 47
+5 | 29
+6 | 20
+7 | 14
+8 | 10
+9 | 4
+
+=== J09 Hall by position, all classes
+
+>>> select _3 pos, count(*) n from nfl_book__hall group by 1
+pos | n
+CB | 16
+DT | 10
+EDGE | 20
+IOL | 25
+K | 9
+LB | 17
+OT | 14
+P | 6
+QB | 10
+RB | 6
+S | 13
+TE | 9
+WR | 22
+######## END ROUND 1
