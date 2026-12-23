@@ -14,7 +14,11 @@
 //! starter's best place elsewhere as he weighs it. `plan` and `planoff`
 //! read the class plans instead (`world::who_leaves`; `planoff` with the
 //! starters staying, as before it): what each staff expected to lose on four
-//! days against who entered, and what it signed and has left in August.
+//! days against who entered, and what it signed and has left in August, with
+//! each level's share of new men out of the portal, how far its programs part
+//! and hold from year to year, beside the real count
+//! (`data/real-world/transfer_habits.json`); `habitoff` is `plan` without the
+//! head coach's habit (`world::transfer_habit`), as before it.
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
@@ -202,6 +206,7 @@ fn main() {
     let out = args.get(at + 1).cloned();
     afm_engine::debug::no_elsewhere(mode == "off");
     afm_engine::debug::starters_stay(mode == "planoff");
+    afm_engine::debug::no_transfer_habit(mode == "habitoff");
     eprintln!("{:?}, season {}", w.today, w.year);
     // The season under way in December.
     let year = if w.today.month() >= 2 { w.today.year() } else { w.today.year() - 1 };
@@ -210,9 +215,12 @@ fn main() {
         probe(&mut w, year, out.as_deref());
         return;
     }
-    if mode.starts_with("plan") {
+    if mode.starts_with("plan") || mode == "habitoff" {
+        let mut last = HashMap::new();
         for y in year..year + cycles {
-            plans(&mut w, y, &mode);
+            let now = plans(&mut w, y, &mode);
+            shares(&w, &now, &last, y + 1, &mode);
+            last = now;
         }
         return;
     }
@@ -236,9 +244,83 @@ fn play_to(w: &mut World, day: Date) {
 /// and his chance to leave.
 type Expected = (u32, usize, usize, usize, f64);
 
+/// One program's new men in a class: its level, those out of high school on
+/// scholarship, the transfers, and its head coach (his id).
+struct New {
+    tier: usize,
+    signees: f64,
+    transfers: f64,
+    coach: Option<usize>,
+}
+
+impl New {
+    fn share(&self) -> f64 {
+        self.transfers / (self.transfers + self.signees).max(1.0)
+    }
+}
+
+/// The share of new men out of the portal by level, as the real count reads
+/// it: the mean, how far programs part, a head coach's first season against
+/// the rest, and how well last year's share says this year's.
+fn shares(w: &World, now: &HashMap<usize, New>, last: &HashMap<usize, New>, fall: i32, mode: &str) {
+    let corr = |v: &[(f64, f64)]| {
+        let n = v.len() as f64;
+        let (a, b) = (v.iter().map(|x| x.0).sum::<f64>() / n, v.iter().map(|x| x.1).sum::<f64>() / n);
+        let s = |f: &dyn Fn(&(f64, f64)) -> f64| v.iter().map(f).sum::<f64>();
+        s(&|x| (x.0 - a) * (x.1 - b)) / (s(&|x| (x.0 - a).powi(2)) * s(&|x| (x.1 - b).powi(2))).sqrt()
+    };
+    println!("== {mode}: how the class of {fall} was built, by program ==");
+    for (t, level) in TIERS.iter().enumerate() {
+        let mut of: Vec<(usize, &New)> = now.iter().filter(|x| x.1.tier == t).map(|x| (*x.0, x.1)).collect();
+        of.sort_by_key(|x| x.0);
+        let quantiles = |f: &dyn Fn(&New) -> f64| {
+            let mut v: Vec<f64> = of.iter().map(|x| f(x.1)).collect();
+            v.sort_by(f64::total_cmp);
+            [0.1, 0.25, 0.5, 0.75, 0.9]
+                .map(|q| v.get((q * v.len().saturating_sub(1) as f64).round() as usize).copied().unwrap_or(0.0))
+        };
+        let mean = |first: Option<bool>, f: &dyn Fn(&New) -> f64| {
+            let new_coach =
+                |n: &New| n.coach.and_then(|c| w.coaches[c].job.as_ref()).is_some_and(|j| j.first_season() == fall);
+            let v: Vec<f64> = of.iter().filter(|x| first.is_none_or(|y| new_coach(x.1) == y)).map(|x| f(x.1)).collect();
+            (v.iter().sum::<f64>() / v.len().max(1) as f64, v.len())
+        };
+        println!(
+            "{level}: transfers {:.1} {:.0?}, signees on aid {:.1} {:.0?}, share {:.2} {:.2?}",
+            mean(None, &|n| n.transfers).0,
+            quantiles(&|n| n.transfers),
+            mean(None, &|n| n.signees).0,
+            quantiles(&|n| n.signees),
+            mean(None, &New::share).0,
+            quantiles(&New::share)
+        );
+        for (name, first) in [("a new head coach", true), ("a head coach who stayed", false)] {
+            let (x, n) = mean(Some(first), &|n| n.transfers);
+            println!(
+                "{level}, {name} ({n}): transfers {x:.1}, signees {:.1}, share {:.2}",
+                mean(Some(first), &|n| n.signees).0,
+                mean(Some(first), &New::share).0
+            );
+        }
+        let pairs = |same: bool| -> Vec<(f64, f64)> {
+            of.iter()
+                .filter_map(|(j, n)| {
+                    last.get(j).filter(|l| (l.coach == n.coach) == same).map(|l| (l.share(), n.share()))
+                })
+                .collect()
+        };
+        for (name, v) in [("the same head coach", pairs(true)), ("another head coach", pairs(false))] {
+            if v.len() > 5 {
+                println!("{level}, last year's share against this year's, {name}: r {:.2} over {}", corr(&v), v.len());
+            }
+        }
+    }
+}
+
 /// The class plans of one cycle: the forecast on four days against who
-/// entered, then each level's class and rosters in August.
-fn plans(w: &mut World, y: i32, mode: &str) {
+/// entered, then each level's class and rosters in August. Gives each
+/// program's new men.
+fn plans(w: &mut World, y: i32, mode: &str) -> HashMap<usize, New> {
     const ROLES: [&str; 4] = ["starter", "rotation", "backup", "redshirt"];
     let role = |p: &Person| match p.last_role {
         Some(PlayingTime::Starter) => Some(0),
@@ -365,14 +447,20 @@ fn plans(w: &mut World, y: i32, mode: &str) {
             *came.entry(j).or_default() += 1;
         }
     }
+    let mut built = HashMap::new();
     for (j, prog) in w.programs.iter().enumerate() {
         let t = tier(w, j);
-        if t > 2 || !prog.plays(fall) {
+        if !prog.plays(fall) || prog.division == Division::JUCO {
             continue;
         }
         // A man still looking for a school is on no fall roster.
         let looking = |i: usize| w.people[i].cal.portal.is_some();
         let new = prog.roster.iter().filter(|&&i| w.people[i].class_of == fall && !w.people[i].walk_on).count();
+        let transfers = came.get(&j).copied().unwrap_or(0) as f64;
+        built.insert(j, New { tier: t, signees: new as f64, transfers, coach: prog.head_coach });
+        if t > 2 {
+            continue;
+        }
         let used = afm_engine::world::counts::places_used(w, j, fall);
         let gone = afm_engine::debug::places_looking(w, j, fall);
         let mut best: Vec<f64> =
@@ -384,7 +472,7 @@ fn plans(w: &mut World, y: i32, mode: &str) {
             [
                 lost.get(&j).copied().unwrap_or(0) as f64,
                 new as f64,
-                came.get(&j).copied().unwrap_or(0) as f64,
+                transfers,
                 used.used.saturating_sub(gone) as f64,
                 used.limit as f64,
                 best.iter().sum::<f64>() / best.len().max(1) as f64,
@@ -409,6 +497,7 @@ fn plans(w: &mut World, y: i32, mode: &str) {
             );
         }
     }
+    built
 }
 
 /// Each starter's best place elsewhere on the eve of the winter window.

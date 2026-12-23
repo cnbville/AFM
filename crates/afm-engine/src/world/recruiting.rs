@@ -2479,9 +2479,17 @@ struct ClassPlan {
     /// 2026-12-10): its read of the men there who will enter it
     /// (`transfer_out`), within the position's places in the class. A high
     /// schooler takes one only when the staff reads him at least as good as
-    /// `jan_bar` there (`jan_open`).
+    /// `jan_bar` there (`place_open`). Since 2026-12-23 they are `hold`
+    /// spread over the positions, not only the men it expects to lose.
     #[serde(default)]
     jan: [usize; POSITION_COUNT],
+    /// The places of the whole class the staff holds for the winter window's
+    /// transfers: its head coach's habit (`transfer_habit`), less the
+    /// transfers it has signed already. A total, since a class fills its
+    /// `slots` long before every position's places are gone: kept by position
+    /// alone, the other positions' recruits took them all.
+    #[serde(default)]
+    hold: usize,
     /// The least a transfer the staff takes at each position would be: the
     /// man at the foot of its two-deep there next fall, as it reads who comes
     /// back (`two_deep_bar`).
@@ -2511,32 +2519,47 @@ impl ClassPlan {
     }
 
     /// Whether a scholarship place at position `i` is open to a recruit the
-    /// staff reads at `worth` (`jan_worth`), with `taken` of the position's
-    /// places already taken: the places it doesn't keep for the winter
-    /// window are open to anyone it offers, a kept one only to a recruit at
-    /// least as good as the least transfer it would take there (Cain
-    /// 2026-12-10: keeping a place must never make a staff pass on a
-    /// recruit good enough and later sign a worse or equal player).
-    fn place_open(&self, i: usize, taken: usize, worth: f64) -> bool {
+    /// staff reads at `worth` next fall (`first_fall`), with `taken` of the
+    /// position's places and `class` of the class's already taken: the places
+    /// it doesn't hold for the winter window are open to anyone it offers, a
+    /// held one only to a recruit who would play there next fall as well as
+    /// the least transfer it would take (Cain 2026-12-10: keeping a place must
+    /// never make a staff pass on a recruit good enough and later sign a worse
+    /// or equal player). Specialists hold none.
+    fn place_open(&self, i: usize, taken: usize, class: usize, worth: f64) -> bool {
         let all = self.scholarship[i];
-        taken < all.saturating_sub(self.jan[i]) || (taken < all && worth >= self.jan_bar[i])
+        let free = Position::ALL[i].is_specialist() || class < self.slots.saturating_sub(self.hold);
+        (free && taken < all.saturating_sub(self.jan[i])) || (taken < all && worth >= self.jan_bar[i])
     }
 }
 
 /// How much of the way from his film to the ceiling the staff reads in him a
-/// recruit is on average over his college seasons, as the January room
-/// weighs him against a transfer (`jan_worth`): about 0.3 of what is left
+/// recruit is on average over his college seasons, as a staff grades a
+/// commitment beside a transfer (`jan_worth`): about 0.3 of what is left
 /// closes each year, so his four seasons average 0.56 of the way (proposed,
 /// not confirmed).
 pub(crate) const JAN_ROAD: f64 = 0.56;
 
-/// A recruit as a staff weighs him against a transfer for a place it keeps
-/// for the winter window: what he gives it a season, on average, while he
-/// is there, from his film to the ceiling it reads in him (`JAN_ROAD`). The
-/// transfer is read at what he is now, though most also grow a little, so
-/// a tie goes to the recruit.
+/// What a recruit gives a staff a season, on average, while he is there,
+/// from his film to the ceiling it reads in him (`JAN_ROAD`): how it grades
+/// a commitment against the rest of its class when a transfer wants his
+/// place (`portal_room`).
 pub(crate) fn jan_worth(film: f64, ceiling: f64) -> f64 {
     film + JAN_ROAD * (ceiling - film).max(0.0)
+}
+
+/// How much of the way from his film to that ceiling a recruit is by his
+/// first fall (proposed, not confirmed: the first of the yearly steps of
+/// `JAN_ROAD`).
+const FIRST_FALL_ROAD: f64 = 0.3;
+
+/// A recruit as a staff weighs him for a place it holds for a transfer: what
+/// he would be next fall, the day the transfer would play. Until 2026-12-23
+/// he was read at his average over four seasons (`jan_worth`) against a man
+/// who helps now, and nearly every recruit of a Power 4 class cleared the
+/// foot of its two-deep.
+fn first_fall(film: f64, ceiling: f64) -> f64 {
+    film + FIRST_FALL_ROAD * (ceiling - film).max(0.0)
 }
 
 /// The least a transfer a staff takes at a position would be (the January
@@ -3105,6 +3128,9 @@ pub(crate) struct Sent {
     cut: Vec<u32>,
     /// Who it expects to lose to the portal (`who_leaves`).
     leaves: super::who_leaves::Leaves,
+    /// How much of its class each staff means to take from the portal
+    /// (`transfer_habit`).
+    habits: super::transfer_habit::Habits,
 }
 
 impl Sent {
@@ -3113,6 +3139,7 @@ impl Sent {
             told: super::folk::roster_call::told_ids(w),
             cut: fo::planned::leaving_before(w, sign_year),
             leaves: w.leaves.clone(),
+            habits: super::transfer_habit::Habits::read(w, sign_year),
         }
     }
 
@@ -3202,6 +3229,7 @@ fn class_plan(
     // after them, so the matching counts only its own period's signees.
     let mut signed_class = 0;
     let mut signed_places = 0;
+    let mut signed_transfers = 0;
     for &i in signed {
         let p = &people[i];
         let Some(s) = p.cal.signed else { continue };
@@ -3214,6 +3242,7 @@ fn class_plan(
         }
         if !s.walk_on {
             signed_class += 1;
+            signed_transfers += (p.stage == Stage::College) as usize;
         }
     }
     let mut plan = ClassPlan { whole_roster, ..Default::default() };
@@ -3262,31 +3291,6 @@ fn class_plan(
             if plan.whole_roster { target } else { real_roster(pos) * level_roster(prog.division) / REAL_ROSTER_TOTAL };
         plan.open_at[k] = crate::rng::round_half_up(depth - now[k][0] - now[k][1]).max(0.0) as usize;
     }
-    // The January room (Cain 2026-12-10, research item 4 of 2026-12-01): a
-    // staff that will lose men in the winter window keeps their places for
-    // the transfers it takes there, as real staffs plan their class around
-    // the portal, and signs high schoolers into the rest. Its read of who
-    // will enter sizes it, within the position's places in the class; a
-    // recruit it reads at least as good as the least transfer it would take
-    // still gets one (`place_open`). Specialists and junior colleges keep
-    // none. Your own board is yours (`run_signing_stage`).
-    if window {
-        let all: Vec<f64> = men.iter().flatten().filter(|m| m.1 >= 0.5).map(|m| m.0).collect();
-        let typical = if all.is_empty() {
-            0.0
-        } else {
-            let mut v = all;
-            v.sort_by(|a, b| a.total_cmp(b));
-            v[v.len() / 2]
-        };
-        for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
-            let k = pos.index();
-            plan.jan[k] = (crate::rng::round_half_up(out[k]).max(0.0) as usize).min(plan.scholarship[k]);
-            if plan.jan[k] > 0 {
-                plan.jan_bar[k] = two_deep_bar(&mut men[k], crate::league::depth_slots(pos).starters, typical);
-            }
-        }
-    }
     let room = limit.saturating_sub(returning.round() as usize);
     plan.room = room;
     // Under a scholarship limit only the specialists' walk-on places sit
@@ -3318,7 +3322,69 @@ fn class_plan(
     if whole_roster {
         plan.walk_on_room = room - plan.slots;
     }
+    if window {
+        hold_places(&mut plan, prog, &mut men, &out, [signed_class, signed_transfers], sent);
+    }
     plan
+}
+
+/// The January room (Cain 2026-12-10, research item 4 of 2026-12-01, and
+/// 2026-12-23): before the winter window a staff holds places in its class
+/// for the transfers it means to take there, as real staffs plan their class
+/// around the portal, and signs high schoolers into the rest. How many is its
+/// head coach's habit (`transfer_habit`): the share of the class's new men on
+/// scholarship, less the transfers signed already. They go first where it
+/// expects to lose men to the window (`out`) and where its two-deep next fall
+/// is short of men it can play (`men`: each man's play and chance of being
+/// back). A recruit who would play there next fall as well as the least
+/// transfer it would take still gets one (`place_open`). Specialists and
+/// junior colleges hold none. Your own board is yours (`run_signing_stage`).
+fn hold_places(
+    plan: &mut ClassPlan,
+    prog: &Program,
+    men: &mut [Vec<(f64, f64)>],
+    out: &[f64; POSITION_COUNT],
+    [signed_class, signed_transfers]: [usize; 2],
+    sent: &Sent,
+) {
+    let mut back: Vec<f64> = men.iter().flatten().filter(|m| m.1 >= 0.5).map(|m| m.0).collect();
+    back.sort_by(|a, b| a.total_cmp(b));
+    let typical = back.get(back.len() / 2).copied().unwrap_or(0.0);
+    let class = (signed_class + plan.slots) as f64;
+    let regular = |k: usize| !Position::ALL[k].is_specialist();
+    // The men it expects to lose, each at a position with a place for his
+    // replacement.
+    let lost: f64 = (0..POSITION_COUNT)
+        .filter(|&k| regular(k))
+        .map(|k| crate::rng::round_half_up(out[k]).clamp(0.0, plan.scholarship[k] as f64))
+        .sum();
+    let Some(share) = sent.habits.share(prog.id, if class > 0.0 { lost / class } else { 0.0 }) else {
+        // As before the habit (trial tooling and hand-built plans): the men
+        // it expects to lose, position by position.
+        for k in (0..POSITION_COUNT).filter(|&k| regular(k)) {
+            plan.jan[k] = (crate::rng::round_half_up(out[k]).max(0.0) as usize).min(plan.scholarship[k]);
+            if plan.jan[k] > 0 {
+                plan.jan_bar[k] =
+                    two_deep_bar(&mut men[k], crate::league::depth_slots(Position::ALL[k]).starters, typical);
+            }
+        }
+        return;
+    };
+    plan.hold =
+        (crate::rng::round_half_up(share * class).max(0.0) as usize).saturating_sub(signed_transfers).min(plan.slots);
+    let mut want = [0.0; POSITION_COUNT];
+    let mut most = [0; POSITION_COUNT];
+    for k in (0..POSITION_COUNT).filter(|&k| regular(k)) {
+        let starters = crate::league::depth_slots(Position::ALL[k]).starters;
+        let ready: f64 = men[k].iter().filter(|m| m.0 >= typical).map(|m| m.1).sum();
+        most[k] = plan.scholarship[k];
+        // A place nobody ready is missing from still counts a little, so
+        // places past the holes in the two-deep go where the class has the
+        // most.
+        want[k] = out[k] + (2.0 * starters as f64 - ready).max(0.0) + 0.1 * plan.scholarship[k] as f64;
+        plan.jan_bar[k] = two_deep_bar(&mut men[k], starters, typical);
+    }
+    plan.jan = super::transfer_habit::spread(plan.hold, &want, &most);
 }
 
 /// What a kicking camp measures (fix list 1.4): leg power, accuracy by
@@ -6613,10 +6679,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // sees against the others at the same spot. Kickers, punters and long
     // snappers are ranked on what the camps measure (fix list 1.4).
     type Board = Vec<(usize, f64, bool)>;
-    // Beside each board, the staff's read of each recruit at a position
-    // where it keeps places for the winter window (`jan_worth`), by pool
-    // index: a kept place is his only if he reads at least as good as the
-    // least transfer it would take there (`ClassPlan::place_open`).
+    // Beside each board, the staff's read of what each recruit would be next
+    // fall, where it holds places for the winter window (`first_fall`), by
+    // pool index: a held place is his only if he reads at least as good as
+    // the least transfer it would take there (`ClassPlan::place_open`).
     type Worths = std::collections::HashMap<usize, f64>;
     let (mut boards, jan_worths): (Vec<Vec<Board>>, Vec<Worths>) = programs
         .par_iter()
@@ -6822,8 +6888,15 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // A kept place for the winter window: his own commitment
                 // keeps his, and anyone else is weighed against the
                 // transfer (the January room).
-                if plan.jan[c.pos.index()] > 0 {
-                    let worth = if holds { f64::INFINITY } else { jan_worth(c.film, c.proj + read(2)) };
+                if plan.hold > 0 || plan.jan[c.pos.index()] > 0 {
+                    let ceiling = c.proj + read(2);
+                    let worth = if holds {
+                        f64::INFINITY
+                    } else if super::transfer_habit::off() {
+                        jan_worth(c.film, ceiling)
+                    } else {
+                        first_fall(c.film, ceiling)
+                    };
                     worths.insert(c.k, worth);
                 }
                 seen.push((c.k, eval, special, c.pos));
@@ -6930,6 +7003,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // unless you leave them open (the January room is the AI staffs').
     if let Some(m) = &mine {
         plans[m.program].jan = [0; POSITION_COUNT];
+        plans[m.program].hold = 0;
     }
     let mj = mine.as_ref().map(|m| m.program);
     let fill = mine.as_ref().is_some_and(|m| m.fill);
@@ -7074,6 +7148,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
      -> Option<(usize, bool)> {
         let plan = &plans[j];
         let head = |i: usize| boards[j][i].get(cursor[j][i]).map(|e| e.1);
+        // The next recruit at a spot as the staff reads him next fall.
+        let worth_of = |i: usize| {
+            boards[j][i].get(cursor[j][i]).and_then(|x| jan_worths[j].get(&x.0)).copied().unwrap_or(f64::INFINITY)
+        };
         let sch_room = taken[j] < plan.slots;
         let mut best: Option<(usize, f64, bool)> = None;
         // The best recruit left at a regular position still open: the bar a full position must clear.
@@ -7086,11 +7164,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let star = boards[j][i].get(cursor[j][i]).is_some_and(|x| elite(j, x.0) || hunted(j, x.0))
                 && taken[j] < plan.slots + OVER_CLASS
                 && taken_at[j][i][0] < plan.scholarship[i] + OVER_PLAN;
-            // A place the staff keeps for the winter window is open only to
+            // A place the staff holds for the winter window is open only to
             // a recruit at least as good as the transfer it would take.
-            let worth =
-                boards[j][i].get(cursor[j][i]).and_then(|x| jan_worths[j].get(&x.0)).copied().unwrap_or(f64::INFINITY);
-            let sch_open = (sch_room && plan.place_open(i, taken_at[j][i][0], worth)) || star;
+            let sch_open = (sch_room && plan.place_open(i, taken_at[j][i][0], taken[j], worth_of(i))) || star;
             // Under the House limit, a walk-on place at a regular position
             // opens only in the final period, once the portal has had its turn.
             let late = final_like || !plan.whole_roster || pos.is_specialist();
@@ -7112,7 +7188,12 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 let i = pos.index();
                 let Some(e) = head(i) else { continue };
                 let full = taken_at[j][i][0] >= plan.scholarship[i];
+                // He takes one of the class's places, so past the ones it
+                // doesn't hold for January he needs what a held one asks.
+                let held_back =
+                    plan.hold > 0 && taken[j] >= plan.slots.saturating_sub(plan.hold) && worth_of(i) < plan.jan_bar[i];
                 if full
+                    && !held_back
                     && taken_at[j][i][0] < plan.scholarship[i] + OVER_PLAN
                     && e >= bar + margin
                     && best.is_none_or(|b| e > b.1)
@@ -14164,15 +14245,61 @@ mod tests {
         // recruit at least as good as the transfer.
         let open = p.scholarship[k] - p.jan[k];
         let bar = p.jan_bar[k];
-        assert!(p.place_open(k, open.saturating_sub(1), f64::NEG_INFINITY) || open == 0);
-        assert!(!p.place_open(k, open, bar - 0.1), "a lesser recruit waits for January");
-        assert!(p.place_open(k, open, bar), "a tie goes to the recruit");
-        assert!(!p.place_open(k, p.scholarship[k], f64::INFINITY), "the position is full");
+        assert!(p.place_open(k, open.saturating_sub(1), 0, f64::NEG_INFINITY) || open == 0);
+        assert!(!p.place_open(k, open, 0, bar - 0.1), "a lesser recruit waits for January");
+        assert!(p.place_open(k, open, 0, bar), "a tie goes to the recruit");
+        assert!(!p.place_open(k, p.scholarship[k], 0, f64::INFINITY), "the position is full");
+        assert!(first_fall(50.0, 70.0) > 50.0 && first_fall(50.0, 70.0) < jan_worth(50.0, 70.0));
         assert!(jan_worth(50.0, 70.0) > 50.0 && jan_worth(50.0, 70.0) < 70.0);
         assert_eq!(jan_worth(60.0, 55.0), 60.0, "a ceiling read below his film is his film");
         // The window behind: nothing kept.
         let after = plan(&w, RosterRead::settled(&w, sign));
         assert_eq!(after.jan, [0; POSITION_COUNT]);
+
+        // The head coach's habit (Cain 2026-12-23): the staff holds that
+        // share of the whole class for the window, fewer once it has signed
+        // some, and once the rest is full no position is open to a recruit
+        // who wouldn't play next fall.
+        let planned = |w: &World, signed: &[usize], read: RosterRead| {
+            let sent = Sent::read(w, sign);
+            let p = class_plan(
+                &w.programs[mine],
+                &w.people,
+                signed,
+                sign,
+                w.options.seed as u64,
+                w.draft_bars,
+                read,
+                &sent,
+            );
+            (p, sent.habits)
+        };
+        let (h, habits) = planned(&w, &[], read);
+        let lost = (0..POSITION_COUNT).map(|k| p.jan[k]).sum::<usize>() as f64 / h.slots as f64;
+        let share = habits.share(w.programs[mine].id, lost).unwrap();
+        assert_eq!(h.hold, crate::rng::round_half_up(share * h.slots as f64) as usize);
+        assert!(h.hold > 0 && h.hold < h.slots, "{} of {}", h.hold, h.slots);
+        assert_eq!(h.jan.iter().sum::<usize>(), h.hold, "every held place is kept somewhere");
+        for pos in Position::ALL {
+            let i = pos.index();
+            assert!(h.jan[i] <= h.scholarship[i]);
+            if pos.is_specialist() {
+                assert_eq!(h.jan[i], 0);
+            } else if h.scholarship[i] > 0 {
+                let full = h.slots - h.hold;
+                assert!(!h.place_open(i, 0, full, h.jan_bar[i] - 0.1), "{pos:?} waits for January");
+                assert!(h.place_open(i, 0, full, h.jan_bar[i]), "{pos:?} takes a man who plays next fall");
+            }
+        }
+        assert_eq!(planned(&w, &[], RosterRead::settled(&w, sign)).0.hold, 0, "the window behind: nothing held");
+        // A head coach in his first season there takes more transfers than
+        // the same man in his tenth.
+        let c = w.programs[mine].head_coach.expect("a head coach");
+        let mut by_time = |first: i32| {
+            w.coaches[c].job.as_mut().unwrap().first = first;
+            planned(&w, &[], read).0.hold
+        };
+        assert!(by_time(sign) > by_time(sign - 9), "a new head coach turns over the roster");
     }
 
     /// Minor bug 372: a playoff team's player of yours who means to enter the
