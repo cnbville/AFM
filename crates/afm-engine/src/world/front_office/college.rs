@@ -1796,7 +1796,7 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
             // An NCAA case's cut on official visitors (infractions lanes IF5
             // and IF6): what is left on the day, less the visits you have
             // set before it.
-            if !lift && let Some(Some(left)) = crate::world::infractions::case::visits_left(w, d).get(j).copied() {
+            if !lift && let Some(left) = crate::world::infractions::case::visits_left_at(w, j, d) {
                 let set = w
                     .front_office
                     .college

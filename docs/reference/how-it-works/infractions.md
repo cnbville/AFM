@@ -2,6 +2,8 @@
 
 Checked against main at d8be953 on 2026-12-09, with lane IF0 (the rule book, the real targets and the measure) before it merged. Lane IF1 (one store) checked over main ab2c1eb on 2026-12-09, before it merged. C15's paid exits in the store checked over main df71c5a on 2026-12-09, before it merged. Lane IF3 (the knowers) checked over main 9de934c on 2026-12-10, before it merged.
 
+The visit cuts counted in one walk (visit days' speed) checked over main 9488501 on 2026-12-23, before it merged.
+
 Lane IF4 (the compliance office) checked over main c1a0af0 on 2026-12-10, before it merged.
 
 Your high school assistants by name in an act, and their suspensions, checked over main a3e35dc on 2026-12-22, before it merged.
@@ -180,7 +182,8 @@ Checked over main 1f6a6f2 on 2026-12-10, before it merged. `world/infractions/ca
 - **The Level III letter** (`letter`): 8 to 36 days (`letter_days`); a fine of $1,000 to $5,000 for an ineligible player, a contact slip fined one time in three, the coach who did it suspended a game 3% of the time.
 - **The Commission's desk** (`commission_finds`, from July 2025, 2 to 6 months): the player sits 20% of a season. Before its participation agreement (item 13) binds it warns, or refers a repeat (inside two years) or cap evasion to the NCAA, which opens at the allegations. Once it binds, it fines $50,000 plus the deal's dollars (twice for evasion) and bans the postseason a year for evasion of $500,000 or more or a repeat.
 - **Your seat**: a case at your program runs with your part in it since IF6 (below), and its visit and call limits hold for you too.
-- **Readers**: `penalty_words` (a case's penalties in words), `on_probation`, `no_calls`, `visits_left`, `college_rule`. The old booster roll (`ncaa_case`, `findable`) is gone; `ncaa::enforcement` keeps the December sweep, the donors' year and the acts' year.
+- **Readers**: `penalty_words` (a case's penalties in words), `on_probation`, `no_calls`, `visits_left` (every program under a visit cut), `visits_left_at` (one program), `college_rule`. The old booster roll (`ncaa_case`, `findable`) is gone; `ncaa::enforcement` keeps the December sweep, the donors' year and the acts' year.
+- **What does a visit cut cost in time?** One walk of everyone on each official visit day, however many programs are cut (`visits_left`, `officials_since`), and none when nobody is. A recruit's file asks for your program only (`visits_left_at`), which walks only while your own program is cut, once until somebody on the people list changes.
 
 ## Your part (lane IF6)
 

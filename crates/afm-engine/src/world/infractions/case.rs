@@ -34,6 +34,7 @@ use crate::world::data::Division;
 use crate::world::folk::Team;
 use crate::world::folk::claims::words::counted;
 use crate::world::people::Who;
+use crate::world::scan::Row;
 use crate::world::season::key_uniform;
 use crate::world::{Stage as Life, World};
 
@@ -1371,7 +1372,7 @@ fn penalties(w: &mut World, c: u32, j: usize, found: &Verdict) -> Vec<Penalty> {
     // without recruiting calls.
     let cut = pick(w, c, 0x5, r.visits);
     if cut >= 0.01 {
-        let hosted = officials_since(w, j, today.add(-365));
+        let hosted = officials_since(w, &[(j, today.add(-365))])[0];
         let cap = ((1.0 - cut) * hosted as f64).floor() as u32;
         v.push(Penalty::Visits { cut: cut as f32, cap, from: today, until: today.add(365) });
     }
@@ -1521,13 +1522,27 @@ pub(crate) fn sit_through(w: &World, games: u8) -> Date {
     }
 }
 
-/// Official visitors a program hosted since a day.
-fn officials_since(w: &World, j: usize, from: Date) -> u32 {
-    let mut n = 0;
-    for p in &w.people {
+/// Official visitors each program in `since` hosted since its own day: one
+/// walk of everyone however many programs are asked about, and none when
+/// nobody is.
+fn officials_since(w: &World, since: &[(usize, Date)]) -> Vec<u32> {
+    let mut n = vec![0; since.len()];
+    if since.is_empty() {
+        return n;
+    }
+    // Which programs are asked about, so a visit anywhere else costs one look.
+    let mut asked = vec![false; w.programs.len()];
+    for &(j, _) in since {
+        if let Some(a) = asked.get_mut(j) {
+            *a = true;
+        }
+    }
+    for (_, p) in w.people_where(|r| r.has(Row::VISITS)) {
         for v in &p.cal.visits {
-            if v.0 == j && v.1 >= from && v.2 == crate::world::Visit::Official {
-                n += 1;
+            if v.2 == crate::world::Visit::Official && asked.get(v.0) == Some(&true) {
+                for (k, _) in since.iter().enumerate().filter(|(_, s)| s.0 == v.0 && v.1 >= s.1) {
+                    n[k] += 1;
+                }
             }
         }
     }
@@ -1871,24 +1886,67 @@ pub fn no_calls(w: &World, d: Date) -> Vec<bool> {
     v
 }
 
-/// The official visitors a program may still host today under a case's
+/// The official visitors each program may still host today under a case's
 /// cut: its cap less those hosted since the cut began.
 pub fn visits_left(w: &World, d: Date) -> Vec<Option<u32>> {
     let mut v: Vec<Option<u32>> = vec![None; w.programs.len()];
+    let (since, caps) = cuts(w, d, |j| j < w.programs.len());
+    for ((&(j, _), cap), n) in since.iter().zip(caps).zip(officials_since(w, &since)) {
+        let left = cap.saturating_sub(n);
+        v[j] = Some(v[j].map_or(left, |x| x.min(left)));
+    }
+    v
+}
+
+thread_local! {
+    /// The last count for one program, kept while nobody on the people list
+    /// changes (`People::stamp`): a recruit's file asks about every Friday
+    /// ahead of him, and the visitors hosted are the same for each.
+    static HOSTED: std::cell::RefCell<Option<Hosted>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The people list's stamp, the program with the day its cut began (one a
+/// cut), and the visitors hosted since.
+type Hosted = ((u64, u64), Vec<(usize, Date)>, Vec<u32>);
+
+/// `visits_left` for one program: other programs' cuts are never counted.
+pub fn visits_left_at(w: &World, j: usize, d: Date) -> Option<u32> {
+    let (since, caps) = cuts(w, d, |k| k == j);
+    if since.is_empty() {
+        return None;
+    }
+    let stamp = w.people.stamp();
+    let hosted = HOSTED.with(|h| {
+        let mut h = h.borrow_mut();
+        match &*h {
+            Some((at, asked, n)) if *at == stamp && *asked == since => n.clone(),
+            _ => {
+                let n = officials_since(w, &since);
+                *h = Some((stamp, since, n.clone()));
+                n
+            }
+        }
+    });
+    caps.iter().zip(hosted).map(|(cap, n)| cap.saturating_sub(n)).min()
+}
+
+/// The visit cuts in force on `d` at the programs `at` takes: (program, the
+/// day it began) and its cap, a row a cut.
+fn cuts(w: &World, d: Date, at: impl Fn(usize) -> bool) -> (Vec<(usize, Date)>, Vec<u32>) {
+    let mut rows = (Vec::new(), Vec::new());
     for case in limited(w) {
         let Org::Program(j) = case.at else { continue };
-        for p in &case.penalties {
+        for p in case.penalties.iter().filter(|_| at(j)) {
             if let Penalty::Visits { cap, from, until, .. } = *p
                 && from <= d
                 && d < until
-                && j < v.len()
             {
-                let left = cap.saturating_sub(officials_since(w, j, from));
-                v[j] = Some(v[j].map_or(left, |x| x.min(left)));
+                rows.0.push((j, from));
+                rows.1.push(cap);
             }
         }
     }
-    v
+    rows
 }
 
 /// The cases with recruiting limits: decided ones whose penalties hold a
