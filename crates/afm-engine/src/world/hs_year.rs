@@ -1636,6 +1636,7 @@ pub(crate) fn squad_team(
             guide: Default::default(),
             motivation: ab.map_or(10.0, |a| a.motivation),
             temper: coach.map_or(10.0, |c| w.coaches[c].personality.temper),
+            head: coach.map(|c| season::coach_bold(w, c)),
         },
     );
     // Your assistants a ruling keeps off the sideline: fewer eyes on their
@@ -2742,6 +2743,12 @@ fn test_day(w: &mut World, d: Date) {
             Some(s) if s < 1000 => 0.25,
             Some(_) => 0.05,
         };
+        // Through the class of 2020 a score short of the NCAA's sliding scale
+        // keeps him out, so the staffs that want him have him sit again.
+        let short = p.class_of <= 2020
+            && p.cal.test_score.is_some()
+            && super::recruiting::eligibility_gpa(p.bg.gpa, p.cal.test_score, p.class_of) < p.bg.gpa;
+        let chance = if short { chance + (1.0 - chance) * super::recruiting::pursued(&w.programs, p) } else { chance };
         if key_uniform(seed, id) >= chance {
             continue;
         }

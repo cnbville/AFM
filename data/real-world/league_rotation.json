@@ -1,0 +1,325 @@
+{
+ "source": "sportsdataverse cfb_schedules 2001-2026 (CFBD); scripts/league_schedules.py",
+ "note": "Leagues of 10 or more. waits: seasons between two league games of a pair that isn't on the league's yearly list, both schools in the league all along, 2020 left out. host_changes: share of all league pairs' next games at the other school.",
+ "leagues": {
+  "ACC": {
+   "waits": {
+    "1": 156,
+    "2": 60,
+    "3": 26,
+    "4": 39,
+    "5": 12,
+    "6": 6,
+    "7": 2
+   },
+   "host_changes": 0.951
+  },
+  "American": {
+   "waits": {
+    "1": 227,
+    "2": 26,
+    "3": 37,
+    "4": 2
+   },
+   "host_changes": 0.97
+  },
+  "Atlantic 10": {
+   "waits": {
+    "1": 31,
+    "2": 1,
+    "3": 13
+   },
+   "host_changes": 0.677
+  },
+  "Big 12": {
+   "waits": {
+    "1": 604,
+    "2": 84,
+    "3": 67
+   },
+   "host_changes": 0.965
+  },
+  "Big Sky": {
+   "waits": {
+    "1": 300,
+    "2": 123,
+    "3": 17,
+    "4": 2
+   },
+   "host_changes": 0.913
+  },
+  "Big Ten": {
+   "waits": {
+    "1": 380,
+    "2": 86,
+    "3": 84,
+    "4": 16,
+    "5": 8,
+    "6": 1
+   },
+   "host_changes": 0.912
+  },
+  "CAA": {
+   "waits": {
+    "1": 511,
+    "2": 57,
+    "3": 34,
+    "4": 5,
+    "5": 6
+   },
+   "host_changes": 0.886
+  },
+  "CCIW": {
+   "waits": {
+    "1": 126
+   },
+   "host_changes": 0.71
+  },
+  "CIAA": {
+   "waits": {
+    "1": 170,
+    "2": 7,
+    "3": 11,
+    "5": 1
+   },
+   "host_changes": 0.946
+  },
+  "CUSA": {
+   "waits": {
+    "1": 349,
+    "2": 24,
+    "3": 50,
+    "4": 2,
+    "5": 3,
+    "6": 1
+   },
+   "host_changes": 0.967
+  },
+  "Great American": {
+   "waits": {
+    "1": 328
+   },
+   "host_changes": 0.982
+  },
+  "Great Midwest Athletic": {
+   "waits": {
+    "1": 126
+   },
+   "host_changes": 0.932
+  },
+  "Lone Star": {
+   "waits": {
+    "1": 147
+   },
+   "host_changes": 0.923
+  },
+  "MAC": {
+   "waits": {
+    "1": 224,
+    "2": 87,
+    "3": 63,
+    "4": 22,
+    "5": 14,
+    "6": 3,
+    "8": 1
+   },
+   "host_changes": 0.938
+  },
+  "MEAC": {
+   "waits": {
+    "1": 358,
+    "2": 10,
+    "3": 26,
+    "4": 3
+   },
+   "host_changes": 0.937
+  },
+  "MSCAC": {
+   "waits": {
+    "1": 64
+   },
+   "host_changes": 0.984
+  },
+  "MVFC": {
+   "waits": {
+    "1": 428,
+    "2": 18,
+    "3": 20
+   },
+   "host_changes": 0.924
+  },
+  "Mid America": {
+   "waits": {
+    "1": 254
+   },
+   "host_changes": 0.893
+  },
+  "Mid Atlantic": {
+   "waits": {
+    "1": 164
+   },
+   "host_changes": 1.0
+  },
+  "Midwest": {
+   "waits": {
+    "1": 171
+   },
+   "host_changes": 0.789
+  },
+  "Minnesota": {
+   "waits": {
+    "1": 140,
+    "2": 1,
+    "3": 3
+   },
+   "host_changes": 0.701
+  },
+  "Mountain East": {
+   "waits": {
+    "1": 154,
+    "2": 4
+   },
+   "host_changes": 0.926
+  },
+  "Mountain West": {
+   "waits": {
+    "1": 164,
+    "2": 46,
+    "3": 47
+   },
+   "host_changes": 0.974
+  },
+  "NESCAC": {
+   "waits": {
+    "1": 179
+   },
+   "host_changes": 0.989
+  },
+  "Northern Sun": {
+   "waits": {
+    "1": 267,
+    "2": 42,
+    "3": 6
+   },
+   "host_changes": 0.754
+  },
+  "Ohio": {
+   "waits": {
+    "1": 90
+   },
+   "host_changes": 0.981
+  },
+  "PFL": {
+   "waits": {
+    "1": 571,
+    "2": 22,
+    "3": 37,
+    "4": 2,
+    "5": 2
+   },
+   "host_changes": 0.905
+  },
+  "PSAC": {
+   "waits": {
+    "1": 65,
+    "2": 1,
+    "3": 10,
+    "4": 1,
+    "5": 8
+   },
+   "host_changes": 0.96
+  },
+  "Pac-10": {
+   "waits": {
+    "1": 365,
+    "2": 10,
+    "3": 5
+   },
+   "host_changes": 0.861
+  },
+  "Pac-12": {
+   "waits": {
+    "1": 142,
+    "2": 3,
+    "3": 35
+   },
+   "host_changes": 0.948
+  },
+  "Presidents'": {
+   "waits": {
+    "1": 155,
+    "2": 9
+   },
+   "host_changes": 0.86
+  },
+  "Rocky Mountain": {
+   "waits": {
+    "1": 225
+   },
+   "host_changes": 0.876
+  },
+  "SEC": {
+   "waits": {
+    "1": 175,
+    "2": 14,
+    "3": 30,
+    "4": 52,
+    "5": 7,
+    "6": 5,
+    "7": 4,
+    "8": 2,
+    "9": 3
+   },
+   "host_changes": 0.958
+  },
+  "SIAC": {
+   "waits": {
+    "1": 209,
+    "2": 3,
+    "3": 11,
+    "4": 1
+   },
+   "host_changes": 0.918
+  },
+  "SWAC": {
+   "waits": {
+    "1": 306,
+    "2": 16,
+    "3": 10
+   },
+   "host_changes": 0.938
+  },
+  "South Atlantic": {
+   "waits": {
+    "1": 173,
+    "2": 8,
+    "3": 6
+   },
+   "host_changes": 0.789
+  },
+  "Southland": {
+   "waits": {
+    "1": 276,
+    "2": 9,
+    "3": 9,
+    "4": 1
+   },
+   "host_changes": 0.892
+  },
+  "Sun Belt": {
+   "waits": {
+    "1": 196,
+    "2": 23,
+    "3": 25,
+    "4": 3
+   },
+   "host_changes": 0.935
+  },
+  "WAC": {
+   "waits": {
+    "1": 115
+   },
+   "host_changes": 0.992
+  }
+ }
+}

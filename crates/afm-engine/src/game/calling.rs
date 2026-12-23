@@ -210,6 +210,19 @@ pub struct Plan {
     /// 1 robber (0 none).
     #[serde(default)]
     pub shell_floor: [f32; 3],
+    /// How heavy a box the coordinator wants against this opponent, made
+    /// before kickoff (`answers::box_plan`): on the log odds of the strong
+    /// safety walking down, and against it the fifth back and the two-high
+    /// shells (0 the typical plan).
+    #[serde(default)]
+    pub load: f64,
+    /// And on the odds of a fifth back on the field, his plan for their
+    /// groups this week apart from the box.
+    #[serde(default)]
+    pub light: f64,
+    /// And on the two-high shells' weight, his plan for the shell.
+    #[serde(default)]
+    pub high: f64,
 }
 
 /// Your defense's answer to one of their personnel groups (update 2,
@@ -272,6 +285,11 @@ pub struct Memory {
     /// What the other offense has done.
     pub opp_pass: f64,
     pub opp_plays: f64,
+    /// The passes the league would throw on the downs of the prep snaps in
+    /// `opp_plays` (their film's downs, `film_pass_expected`): what they
+    /// threw past it is how much they lean to the pass (`answers::box_plan`).
+    #[serde(default)]
+    pub opp_pass_xp: f64,
     pub opp_deep_epa: f64,
     pub opp_runs: f64,
     pub opp_quick: f64,
@@ -322,6 +340,7 @@ impl Default for Memory {
             snaps_seen: 0.0,
             opp_pass: 0.0,
             opp_plays: 0.0,
+            opp_pass_xp: 0.0,
             opp_deep_epa: 0.0,
             opp_runs: 0.0,
             opp_quick: 0.0,
@@ -338,6 +357,19 @@ impl Default for Memory {
             opp_scheme: None,
         }
     }
+}
+
+/// The passes the league throws on a film's downs: each down's plays at the
+/// level's pass rate on its typical distance (first and 10, second and 7,
+/// third and 6, fourth and 3), level score, the second quarter. Film keeps
+/// no distances, so this stands for its situations.
+pub fn film_pass_expected(f: &Film, college: bool) -> f64 {
+    const TOGO: [f64; 4] = [10.0, 7.0, 6.0, 3.0];
+    f.by_down
+        .iter()
+        .enumerate()
+        .map(|(d, x)| x[1] as f64 * tables::real_pass_rate((d as u8 + 1).min(3), TOGO[d], 0, 2, 900.0, college))
+        .sum()
 }
 
 impl Memory {
@@ -370,6 +402,7 @@ impl Memory {
         self.opp_scheme = Some(opp.off_scheme);
         self.opp_pass += habit * (0.58 + opp.off_scheme.pass_lean());
         self.opp_plays += habit;
+        self.opp_pass_xp += habit * 0.58;
         // The tape itself, scaled to what the staff can break down, with a
         // count error that grows as study falls.
         let noisy = |x: f32, rng: &mut Rng| (x as f64 * (1.0 + rng.normal(0.0, 0.35 * (1.0 - study)))).max(0.0);
@@ -395,6 +428,7 @@ impl Memory {
             let passes: f32 = opp_film.by_down.iter().map(|x| x[0]).sum();
             self.opp_pass += k * passes as f64;
             self.opp_plays += k * opp_film.off_snaps as f64;
+            self.opp_pass_xp += k * film_pass_expected(opp_film, !nfl);
             self.film = k * opp_film.off_snaps as f64;
         }
     }
@@ -417,11 +451,19 @@ impl Memory {
         }
         self.opp_pass += f.by_down.iter().map(|x| x[0] as f64).sum::<f64>();
         self.opp_plays += f.off_snaps as f64;
+        self.opp_pass_xp += film_pass_expected(f, !nfl);
         self.film += f.off_snaps as f64;
     }
 
     fn rate(&self, x: f64) -> f64 {
         (x + 1.0) / (self.snaps_seen + 4.0)
+    }
+
+    /// The share of the coverages seen, on film and today, with two deep
+    /// safeties.
+    pub fn two_high(&self) -> f64 {
+        self.cov_seen.iter().enumerate().filter(|(k, _)| Coverage::ALL[*k].high() == 2).map(|x| x.1).sum::<f64>()
+            / self.cov_seen.iter().sum::<f64>().max(1.0)
     }
 
     /// Their looks on film, against how their system lines up (`guess`).
@@ -603,11 +645,15 @@ pub struct OffCtx {
     /// roster is read (a draft of your call sheet before the week).
     #[serde(skip)]
     pub fit: super::roster_fit::OffFit,
+    /// The share of throws his quarterback will take to a run at the line
+    /// on a kill down (`flow::kill_share`).
+    #[serde(default)]
+    pub kill: f64,
 }
 
 impl OffCtx {
     /// A typical roster with nothing asked of the caller.
-    pub(super) fn plain() -> OffCtx {
+    pub(crate) fn plain() -> OffCtx {
         OffCtx {
             has_fb: true,
             te_count: 3,
@@ -621,6 +667,7 @@ impl OffCtx {
             lean: Lean::default(),
             players: 11,
             fit: Default::default(),
+            kill: 0.0,
         }
     }
 }
@@ -851,6 +898,13 @@ pub fn call_offense_memo(
     if sit.togo <= 1.0 && sit.down >= 3 {
         p_pass = p_pass.min(0.45);
     }
+    // The table counts plays as they were run. With the check to a run
+    // against two high on, some of his throws end as runs, so he sends in
+    // more of them: the look decides which snaps are the runs, not how many
+    // there are.
+    if kill_down(sit) {
+        p_pass /= 1.0 - ctx.kill;
+    }
     let p_pass = clamp(p_pass, 0.03, 0.97);
     let mut pass = rng.chance(p_pass);
     let strength = if rng.chance(0.5) { 1.0 } else { -1.0 };
@@ -1050,6 +1104,16 @@ pub(super) fn look_share(scheme: OffScheme, ctx: &OffCtx, f: &Formation, short: 
 const TELL_COMMON: f64 = 0.15;
 const TELLS_YEAR: i32 = 2026;
 
+/// A down the check to a run against two high fits: a run can keep the
+/// offense on schedule there. Longer than that a run gives the down away
+/// whatever the shell: real NFL runs on second and 8 or more lose 0.08 to
+/// 0.12 points against any box while throws gain 0.09 to 0.13, and offenses
+/// throw on 91% of them into a five-man box, 71% into six (11 personnel in
+/// the gun, close games, nflverse participation data 2023-25).
+pub(crate) fn kill_down(sit: &Situation) -> bool {
+    sit.down <= 2 && sit.togo <= if sit.down == 1 { 10.0 } else { 6.0 }
+}
+
 /// A short-yardage call: third or fourth and two or less, or the ball
 /// inside the three.
 pub(crate) fn short_call(sit: &Situation) -> bool {
@@ -1228,9 +1292,7 @@ pub(super) fn fake_lean(scheme: OffScheme) -> f64 {
 
 /// The coordinator's reason, as he'd say it (topic 6.6).
 fn call_why(staff: &Staff, mem: &Memory, sit: &Situation, call: &OffCall) -> &'static str {
-    let cover_two =
-        mem.cov_seen.iter().enumerate().filter(|(k, _)| Coverage::ALL[*k].high() == 2).map(|x| x.1).sum::<f64>()
-            / mem.cov_seen.iter().sum::<f64>().max(1.0);
+    let cover_two = mem.two_high();
     let blitz = mem.rate(mem.blitzes);
     match call.kind {
         PlayKind::Run(_) if cover_two > 0.55 => "they keep two safeties deep, so the box is light",
@@ -2585,7 +2647,7 @@ pub fn call_defense_memo(
         let runs = PACKAGE_RUNS[(wr.max(1) - 1).min(3)];
         let given = |k: usize| runs * f[k][0] as f64 + (1.0 - runs) * f[k][1] as f64;
         let fit = trust(c.creativity) * (given(0) - given(1));
-        let light = lean_odds(light, PACKAGE_HABIT * habit + front + fit + answers::backs_lean(&today));
+        let light = lean_odds(light, PACKAGE_HABIT * habit + front + fit + answers::backs_lean(&today, &mem.plan));
         let dime = lean_odds(dime, PACKAGE_DIME_WITH * habit + PACKAGE_DIME_OWN * staff.dime);
         let u = rng.next();
         if u < dime.min(light) {
@@ -2641,7 +2703,7 @@ pub fn call_defense_memo(
                     1.0
                 };
                 w *= 1.0 + sharp * (deep_hurting * 3.0 + (opp_pass - 0.55).max(0.0) * 1.5);
-                w *= answers::shell_lean(&today).exp();
+                w *= answers::shell_lean(&today, &mem.plan).exp();
                 w *= (-SHELL_LOOK * acts * guess.look).exp();
             }
             // A hitter at safety rotates down into the box more, a rangy
@@ -3234,6 +3296,9 @@ pub fn make_plan(
         fear,
         man_floor: 0.0,
         shell_floor: [0.0; 3],
+        load: 0.0,
+        light: 0.0,
+        high: 0.0,
     }
 }
 
@@ -3268,7 +3333,9 @@ pub fn fourth_down(staff: &Staff, sit: &Situation, level: Level, fg_make: f64, r
     }
     let gm = staff.game_management;
     // Behind late, a gambler goes for it more and a tight coach less (topic 6.5).
-    let agg = staff.offense.aggressiveness + 4.0 * staff.offense.nerve * sit.pressure();
+    // It is the head coach's call, whoever calls the plays.
+    let bold = staff.bold();
+    let agg = bold.aggressiveness + 4.0 * bold.nerve * sit.pressure();
     // Caution: what a coach needs to see before he goes for it.
     let margin = 0.06 * (11.0 - agg) + 0.03 * (11.0 - gm) + 0.35;
     let noise = rng.normal(0.0, 0.5 * (1.3 - gm / 20.0));
@@ -3374,7 +3441,7 @@ pub fn fourth_ev_read(y: f64, togo: f64, fg_make: f64, college: bool, read: Four
 pub fn go_for_three(staff: &Staff, diff_after_td: i32, quarter: u8, game_left: f64, rng: &mut Rng) -> bool {
     let late = quarter >= 4 && game_left < 900.0;
     let chart = late && matches!(diff_after_td, -3 | -10 | -11 | 4 | 5 | -17);
-    let lean = 0.05 + 0.01 * (staff.offense.aggressiveness - 10.0);
+    let lean = 0.05 + 0.01 * (staff.bold().aggressiveness - 10.0);
     chart && rng.chance(0.7) || !late && rng.chance(lean.max(0.0))
 }
 
@@ -3402,7 +3469,7 @@ pub fn go_for_two(
     let says = if late { chart } else { 2.0 * two_point_make(level) > xp_make + 0.02 };
     // The coach moves off the habit toward the numbers the way he does on
     // fourth downs (`fourth_down`): the level's typical coach keeps it.
-    let follow = follow_share(staff.game_management, staff.offense.aggressiveness)
+    let follow = follow_share(staff.game_management, staff.bold().aggressiveness)
         - follow_share(super::rules::coach_norm(level), 10.0);
     let says = if says { 1.0 } else { 0.0 };
     rng.chance(clamp(habit + follow * (says - habit), 0.0, 1.0))

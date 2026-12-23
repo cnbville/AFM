@@ -217,7 +217,11 @@ pub const TIME_ASKS: &[(&str, TimeAsk)] = &[("finish_day", said::finish_day)];
 /// so it watches them as before; with nothing to say they play at once.
 /// An NIL promise is a plan of its own and asks every time (the table),
 /// with your staff's word in it.
-pub const HEEDS: &[(&str, TimeAsk)] = &[("visit_set", said::visit_set), ("recruit_priority", said::recruit_priority)];
+pub const HEEDS: &[(&str, TimeAsk)] = &[
+    ("visit_set", said::visit_set),
+    ("recruit_priority", said::recruit_priority),
+    ("talk_asking_hand", said::asking_hand),
+];
 
 /// The confirms that land a move asked about on a card of their own (a
 /// talk's action or final answer, `live_talk`).
