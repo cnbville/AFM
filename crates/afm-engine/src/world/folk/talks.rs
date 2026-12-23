@@ -504,7 +504,7 @@ pub fn set_terms(w: &mut World, k: usize, t: super::promise::Terms) -> f64 {
 /// A playing-time promise's day: the end of the term its window opens in
 /// (section 7: judged over the games, from its date to the end of its
 /// term; the season unless you said otherwise).
-fn due_for(w: &World, kind: PromiseKind, by: super::promise::By) -> Date {
+pub(crate) fn due_for(w: &World, kind: PromiseKind, by: super::promise::By) -> Date {
     let base = promise_due(w, kind, 0);
     if !super::promise::over_games(kind) {
         return base;
@@ -695,6 +695,7 @@ pub(crate) fn he_left(w: &mut World, id: u32, team: Team, exit: super::leaving::
     let seat = Team::seat(w);
     let Some(i) = super::person(w, id) else { return };
     let playing = w.people[i].stage != Stage::Done;
+    super::plans::he_left(w, id, team, exit);
     for k in 0..w.folk.promises.len() {
         let p = &w.folk.promises[k];
         if p.kept.is_some() || !matches!(p.to, PromiseTo::Player(x) if x == id) || p.team.or(seat) != Some(team) {
@@ -762,6 +763,13 @@ pub(crate) fn settle_word(w: &mut World, to: PromiseTo, kept: bool, cost: f32, w
     settle(w, to, kept, cost, why, 0.0, &[super::Name::Room], club, &Weigh::FULL)
 }
 
+/// What a promise broken in full costs his trust, before what he counted on
+/// and who carries it.
+pub(crate) const BROKEN_TRUST: f32 = 0.22;
+/// His mood moves this much for each point his trust does when your word is
+/// kept or broken.
+pub(crate) const MOOD_PER_TRUST: f32 = 1.4;
+
 /// `club` is the NFL club whose word it was, which a pro holds it against.
 #[allow(clippy::too_many_arguments)]
 fn settle(
@@ -784,14 +792,14 @@ fn settle(
                 let dt = if kept {
                     super::promise::kept_trust(said) * weigh.kept
                 } else {
-                    -0.22 * cost * weigh.him * super::bonds::betrayal(w, id, me)
+                    -BROKEN_TRUST * cost * weigh.him * super::bonds::betrayal(w, id, me)
                 };
                 if !kept {
                     super::bonds::broke_word(w, id, me);
                 }
                 let pp = &mut w.people[i];
                 pp.trust = (pp.trust + dt).clamp(0.0, 1.0);
-                mood_event(w, id, why, if kept { 0.1 * 1.4 * weigh.kept } else { dt * 1.4 });
+                mood_event(w, id, why, if kept { 0.1 * MOOD_PER_TRUST * weigh.kept } else { dt * MOOD_PER_TRUST });
                 if !kept {
                     for f in super::ties::friends(w, id) {
                         if let Some(j) = super::person(w, f) {
@@ -978,6 +986,7 @@ pub(crate) fn let_go(w: &mut World, i: usize, club: usize) {
             p.sent = true;
         }
     }
+    super::plans::let_go(w, id, team);
 }
 
 /// You leave a job (`market::left`): each promise learns the team you made
@@ -994,6 +1003,7 @@ pub(crate) fn job_left(w: &mut World, why: &str) {
         return;
     }
     judge_settled(w, old);
+    super::plans::job_lost(w);
     let today = w.today;
     for k in 0..w.folk.promises.len() {
         let p = &w.folk.promises[k];
@@ -1127,9 +1137,7 @@ fn back_with_you(w: &mut World) {
     if !w.folk.promises.iter().any(|p| p.sent && p.kept.is_none()) {
         return;
     }
-    let squad =
-        |i: usize| w.people[i].pro.as_ref().is_some_and(|c| c.status == crate::world::pro::Status::PracticeSquad);
-    let ids: Vec<u32> = team.roster(w).iter().filter(|&&i| !squad(i)).map(|&i| w.people[i].player.id).collect();
+    let ids = on_your_roster(w);
     for p in w.folk.promises.iter_mut().filter(|p| p.sent && p.kept.is_none() && p.team.is_none_or(|t| t == team)) {
         if of_his_place(p).is_some_and(|id| ids.contains(&id)) {
             p.sent = false;
@@ -1137,11 +1145,20 @@ fn back_with_you(w: &mut World) {
     }
 }
 
+/// The men on your roster, its practice squad apart (`back_with_you`).
+pub(crate) fn on_your_roster(w: &World) -> Vec<u32> {
+    let Some(team) = Team::seat(w) else { return Vec::new() };
+    let squad =
+        |i: usize| w.people[i].pro.as_ref().is_some_and(|c| c.status == crate::world::pro::Status::PracticeSquad);
+    team.roster(w).iter().filter(|&&i| !squad(i)).map(|&i| w.people[i].player.id).collect()
+}
+
 /// You start at a new job (`market::hired`): a promise made at another
 /// team can't be kept here. One that you'd stay is broken, judged today
 /// (`kept`), if he was still there (`still_with`); the rest close quietly,
 /// as when he leaves on his own. Proposed, not confirmed.
 pub(crate) fn job_taken(w: &mut World) {
+    super::plans::job_taken(w);
     let now = Team::seat(w);
     let today = w.today;
     for k in 0..w.folk.promises.len() {
@@ -1295,6 +1312,9 @@ pub enum Reason {
     /// A question his room asked you in a meeting that you left open: a
     /// little each week he waits on your answer (group meetings GM2, item 3).
     OpenQuestion = 27,
+    /// A plan you told him didn't happen (`plans`): short of a broken
+    /// promise, but he counted on it.
+    PlanBroken = 28,
     // Live talks (the core declares them; the lanes that use them fill the
     // sizes). Their codes sit apart from the list above, so a reason a chips
     // lane adds there never takes one of their numbers in a save.
@@ -1336,6 +1356,7 @@ impl Reason {
             24 => Reason::LongInjury,
             25 => Reason::SeasonOver,
             27 => Reason::OpenQuestion,
+            28 => Reason::PlanBroken,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
             42 => Reason::RecruitLie,
@@ -1344,7 +1365,7 @@ impl Reason {
     }
     /// Every reason, each read back from its code by `from_u8`
     /// (`tests::talks_matter`: a code left out reads as a talk with you).
-    pub const ALL: [Reason; 29] = [
+    pub const ALL: [Reason; 30] = [
         Reason::Talk,
         Reason::PromiseKept,
         Reason::PromiseBroken,
@@ -1371,6 +1392,7 @@ impl Reason {
         Reason::LongInjury,
         Reason::SeasonOver,
         Reason::OpenQuestion,
+        Reason::PlanBroken,
         Reason::LieSeen,
         Reason::HardballHeard,
         Reason::RecruitLie,
@@ -1416,6 +1438,7 @@ impl Reason {
             (Reason::SeasonOver, _) => "his season ended with an injury",
             (Reason::OpenQuestion, true) => "you answered a question his room asked",
             (Reason::OpenQuestion, false) => "still waiting on your answer to a question his room asked",
+            (Reason::PlanBroken, _) => "a plan you told him didn't happen",
             (Reason::LieSeen, _) => "found out something you told him wasn't true",
             (Reason::HardballHeard, _) => "heard what you said about him in his contract talks",
             (Reason::RecruitLie, _) => "what you told him when you recruited him wasn't true",
@@ -3133,7 +3156,7 @@ pub fn topic_of_slot(n: u32) -> Option<Topic> {
 /// What a promise read from a typed line is, for your player (live talks
 /// lane 9; lane P1's terms): its kind from the reading, not from a chip's
 /// label. A place keeps the rank the chip works out.
-fn read_kind(w: &World, i: usize, p: &super::scene::PromiseRead) -> Option<PromiseKind> {
+pub(crate) fn read_kind(w: &World, i: usize, p: &super::scene::PromiseRead) -> Option<PromiseKind> {
     let rank = super::promise::place_rank(w, i);
     Some(match p.kind.as_str() {
         "start" | "ahead_of" => PromiseKind::Start,
@@ -3175,7 +3198,12 @@ pub fn draft_round(words: &str) -> u8 {
 
 /// The terms a promise read from a typed line carries (the promise design,
 /// section 3): by when, on what condition, ahead of whom.
-fn read_terms(w: &World, i: usize, kind: PromiseKind, p: &super::scene::PromiseRead) -> super::promise::Terms {
+pub(crate) fn read_terms(
+    w: &World,
+    i: usize,
+    kind: PromiseKind,
+    p: &super::scene::PromiseRead,
+) -> super::promise::Terms {
     use super::promise::{By, Cond, Terms};
     // A pick by a round carries no terms past its round (in the kind).
     if matches!(kind, PromiseKind::Draft(_)) {
@@ -5189,7 +5217,7 @@ pub fn parent_word(w: &World, i: usize) -> &'static str {
 
 /// A parent call you made from "Asking for you", returning the family's
 /// call about his playing time (`Scene.c`; `coming::call_family`).
-pub(crate) const PARENT_CALL_BACK: i64 = 1;
+pub const PARENT_CALL_BACK: i64 = 1;
 
 fn parent_open(w: &mut World, s: &mut Scene) {
     let id = s.a as u32;
@@ -5819,6 +5847,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     back_with_you(w);
     check_promises(w, d);
     super::parts::judge::day(w, d);
+    super::plans::day(w, d);
     super::terms::day(w, d);
     super::usage::warn(w, d);
     super::claims::truth::check_lies(w, d);

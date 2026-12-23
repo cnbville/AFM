@@ -337,7 +337,7 @@ pub(crate) fn roster_lifted(w: &World, t: usize) -> bool {
 }
 
 /// Your college program, if you hold one.
-pub(crate) fn program(w: &World) -> Option<usize> {
+pub fn program(w: &World) -> Option<usize> {
     w.career.as_ref()?;
     w.seat_college().filter(|_| w.seat_head())
 }

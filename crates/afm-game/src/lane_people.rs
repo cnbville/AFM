@@ -855,6 +855,7 @@ fn agenda(w: &World) -> Value {
         "goals": goals,
         "promises": promises,
         "closed": closed,
+        "plans": plans(w, None),
         "due": due,
         "takeover": w.folk.takeover.as_ref().and_then(|t| t.started).is_some_and(|d| d.days_to(w.today) <= 30),
         "subjects": Subject::ALL.iter().map(|s| json!({ "key": s.key(), "name": upper_first(s.name()) })).collect::<Vec<_>>(),
@@ -880,6 +881,45 @@ fn ledger(w: &World) -> (Vec<Value>, Vec<Value>) {
     open.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(b.2.cmp(&a.2)));
     closed.sort_by_key(|x| std::cmp::Reverse((x.0, x.1)));
     (open.into_iter().map(|x| x.3).collect(), closed.into_iter().map(|x| x.2).collect())
+}
+
+/// The plans you told your players here (`folk::plans`), one man's or all,
+/// newest first: what he counts on, your words, and where it stands or how
+/// it ended. A plan about something nobody can hold you to shows only on
+/// his own page, as what you told him.
+fn plans(w: &World, him: Option<u32>) -> Vec<Value> {
+    use folk::plans::End;
+    let here = Team::seat(w);
+    let shown = |x: &&folk::plans::Plan| {
+        Some(x.team) == here
+            && him.map_or(x.what.is_some(), |id| x.to == id)
+            && !matches!(x.end, Some((End::Closed, _)))
+    };
+    w.folk
+        .plans
+        .iter()
+        .rev()
+        .filter(shown)
+        .map(|x| {
+            let (key, name) = match (x.end.map(|e| e.0), folk::plans::state(w, x)) {
+                (Some(End::Done), _) => ("kept", "Happened"),
+                (Some(End::Changed), _) => ("closed", "You changed it"),
+                (Some(_), _) => ("broken", "Didn't happen"),
+                (None, Some(s)) => (s.key(), s.name()),
+                (None, None) => ("closed", "Told him"),
+            };
+            let i = folk::person(w, x.to);
+            json!({
+                "who": i.map(|i| folk::player_link(w, i)),
+                "what": x.what.as_deref().map(folk::plans::about),
+                "words": folk::plain(&x.words),
+                "made": date_text(x.day),
+                "due": x.what.as_deref().map(|p| date_text(p.due)),
+                "state": key,
+                "stateName": name,
+            })
+        })
+        .collect()
 }
 
 /// One promise as your screens show it (sanity check J5): who and what,
@@ -1086,6 +1126,7 @@ fn player(w: &World, id: u32) -> Reply {
         "out": out,
         "line": line,
         "promises": promises,
+        "plans": plans(w, Some(id)),
         // Your staff's sense of what's on his mind, only for your own players
         // (what your position coach would tell you).
         "staffSays": if mine { Some(upper_first(&worry)) } else { None },

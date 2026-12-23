@@ -306,7 +306,11 @@ pub struct Elsewhere {
     /// him, in appeal points.
     pub money: f64,
     pub place: f64,
+    /// The call of a coach of his who left, and what still holds him here.
+    pub call: f64,
     pub hold: f64,
+    /// What his coaches' exit took off what held him.
+    pub gone: f64,
     /// His yearly chance to go for it, and what his days here make of it.
     pub chance: f64,
     pub felt: f64,
@@ -317,8 +321,17 @@ pub struct Elsewhere {
 /// copy of the world: the offers stay made.
 pub fn elsewhere(w: &mut World) -> Vec<Elsewhere> {
     let label = w.year;
-    crate::world::nil_bid::keep_offers(w, label);
+    let calls = crate::world::folk::roster_call::window_calls(w);
+    crate::world::nil_bid::keep_offers(w, label, &calls);
     crate::world::stay_read::elsewhere_rows(w, label)
+}
+
+/// Every FBS staff's call on each of its men today: (his index in
+/// `World::people`, whether he is judged for a starter's job, the call,
+/// how far his projection sits over the coach's bar).
+pub fn staff_calls(w: &World) -> Vec<(usize, bool, crate::world::folk::roster_call::Move, f64)> {
+    use crate::world::folk::roster_call::{Job, fbs_calls};
+    fbs_calls(w).into_iter().map(|c| (c.i, c.job == Job::Starter, c.mv, c.last - c.bar)).collect()
 }
 
 /// Multiplies the money of `programs` by `factor` for a trial: a school
@@ -664,4 +677,13 @@ fn cfp_season(w: &World, cs: &crate::world::college::CollegeSeason) -> String {
 /// (`recruiting::academy_applicant`), for trial tools.
 pub fn academy_applicant(p: &crate::world::Person) -> bool {
     crate::world::recruiting::academy_applicant(p)
+}
+
+/// The rest of this season's high school games on the stand-in, for a
+/// measure that reads no high school game (`hs_engine_years` holds back the
+/// seasons after it).
+pub fn hs_stand_in(w: &mut crate::world::World) {
+    if let Some(hs) = &mut w.hs_season {
+        hs.on_engine = false;
+    }
 }

@@ -1389,6 +1389,7 @@ impl World {
             dismissed: Vec::new(),
             ground_revealed: !matches!(start, Start::Head(Job::College(_))) || today.month() != 7,
             interim: None,
+            yours: Default::default(),
         });
         // A college head job taken in the summer is an interim's (summer
         // start, question 2): a deal through the season, and the athletic
@@ -1627,6 +1628,10 @@ pub struct Career {
     /// regular season (`staff::interim`).
     #[serde(default)]
     pub interim: Option<(u32, i32)>,
+    /// Big for you (`world::yours`): the news the game told you, for the
+    /// recap, your letters and the stops, and what the watcher saw last.
+    #[serde(default)]
+    pub yours: super::yours::Yours,
 }
 
 /// One player's kept attribute middles, oldest season first.

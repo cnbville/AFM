@@ -19,6 +19,7 @@ use crate::rng::{Rng, clamp};
 
 use super::front_office::{market, school};
 
+pub mod calls;
 pub(crate) mod hot_seat;
 pub mod interim;
 mod midseason;
@@ -568,6 +569,8 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     }
     w.coaches[coach].contract = None;
     let c = &mut w.coaches[coach];
+    // Who calls the plays is settled anew in the next job.
+    c.calls = Default::default();
     c.history.push(Stint {
         employer: job.employer,
         role: job.role,
