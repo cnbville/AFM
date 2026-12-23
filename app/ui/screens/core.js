@@ -2800,7 +2800,7 @@ function tpRing(v) {
 function tpTiles(t) {
   const tiles = [];
   tiles.push([t.record, esc(t.record_note || "this season")]);
-  if (t.table && t.table.place) tiles.push([TP_ORD(t.table.place), esc(t.table.name) + (t.table.champ ? " champions" : "") + (t.table.year ? ` in ${t.table.year}` : "")]);
+  if (t.table && t.table.place) tiles.push([TP_ORD(t.table.place), (t.table.champ ? `${esc(t.table.league || t.table.name)} champions` : esc(t.table.name)) + (t.table.year ? ` in ${t.table.year}` : "")]);
   const b = t.books || {};
   if (t.ref.kind === "nfl") {
     if (b.capped) tiles.push([b.over ? "Over" : `${b.room}%`, b.over ? "over the cap" : "of the cap still free"]);
@@ -3060,12 +3060,12 @@ screens.standings = async (a) => {
   let body = "";
   if (tab === "Regular season") {
     const x = await api("standings", a.conference ? { conference: a.conference } : {});
-    const groups = x.groups.map((g) => `<div class="panel"><h2>${compIn(g.name)}${esc(g.name)}</h2>${table("st:" + g.name, [
+    const groups = x.groups.map((g) => `<div class="panel"><h2>${compIn(x.conference || g.name)}${esc(g.name)}${g.note ? ` <small>${esc(g.note)}</small>` : ""}</h2>${table("st:" + g.name, [
       { k: "team", t: "Team", l: true, f: (t) => teamChip(t.team, 20) + (t.champ ? ' <small class="muted">champions</small>' : ""), v: (t) => t.team.name },
       ...(g.teams[0] && g.teams[0].cw != null ? [{ k: "conf", t: "Conf", f: (t) => `${t.cw}-${t.cl}`, v: (t) => t.cw - t.cl + t.cw / 100 }] : []),
       { k: "all", t: "Overall", f: (t) => `<b>${t.w}-${t.l}${t.t ? "-" + t.t : ""}</b>`, v: (t) => t.w - t.l + t.w / 100 },
     ], g.teams.map((t) => ({ ...t, mine: t.team.mine })), { tools: false })}</div>`).join("");
-    const confs = x.conferences ? stMenu('data-act="conf" aria-label="Conference"', x.conferences, x.groups[0] ? x.groups[0].name : null) : "";
+    const confs = x.conferences ? stMenu('data-act="conf" aria-label="Conference"', x.conferences, x.conference || null) : "";
     body = `${confs ? `<div class="tbar">${confs}</div>` : ""}<div class="${x.groups.length > 1 ? "grid2" : ""}">${groups || stEmpty("", "No standings until the season starts.")}</div>`;
   } else {
     const B = keep("brackets", {});

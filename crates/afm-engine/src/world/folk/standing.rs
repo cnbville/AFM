@@ -357,20 +357,28 @@ fn title(w: &World, team: Team, season: i32) -> Reading {
                         format!("{wn}-{l} · {} won the {conf}", w.program_name(champ))
                     };
                 } else {
-                    // The race to the title game: the top two of the table
-                    // meet there.
+                    // The race for the league's places in its title game (two
+                    // from the table, or each division's winner), or for the
+                    // title itself without one.
+                    let race = crate::world::league_rules::race(w, &conf, &mates, season);
+                    let group = race.group_of(p).cloned();
+                    let places = group.as_ref().map_or(1, |g| g.places);
+                    let (mates, table) = match group.filter(|g| !g.name.is_empty()) {
+                        Some(g) => (g.members, format!("{conf} {}", g.name)),
+                        None => (mates, "table".to_string()),
+                    };
                     let rec = |q: usize| (cs.results[q].conf_wins as f64, cs.results[q].conf_losses as f64);
                     let ahead = mates.iter().filter(|&&q| q != p && games_apart(rec(q), rec(p)) > 0.0).count();
                     let mut others: Vec<f64> =
                         mates.iter().filter(|&&q| q != p).map(|&q| games_apart(rec(p), rec(q))).collect();
                     others.sort_by(|a, b| a.total_cmp(b));
-                    // The second-best other team is the line to the game.
-                    let line = others.get(1).copied().unwrap_or(0.0);
-                    r.heading = ahead < 2;
+                    // The best other team left without a place is the line.
+                    let line = others.get(places - 1).copied().unwrap_or(0.0);
+                    r.heading = ahead < places;
                     r.close = line.abs() <= 1.0;
                     r.started = me.conf_wins + me.conf_losses > 0;
                     r.now = format!(
-                        "{}-{} in the {conf} · {} in the table",
+                        "{}-{} in the {conf} · {} in the {table}",
                         me.conf_wins,
                         me.conf_losses,
                         crate::world::folk::persona::review::ordinal(ahead + 1)

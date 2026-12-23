@@ -206,12 +206,13 @@ fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
     // The conference's standings.
     let ids: Vec<usize> =
         w.programs.iter().filter(|p| p.conference == conf && p.division == prog.division).map(|p| p.id).collect();
-    // As conferences publish them: the champion first, then the
-    // conference winning share (0-0 last), fewer losses, the overall share.
-    let table = w.college_conference_table(&ids, prev);
+    // As the league publishes them (`college_standings`), its division's
+    // table where the winners play for the title.
+    let own = w.college_standings(&ids, prev).into_iter().find(|s| s.teams.contains(&j));
+    let table: Vec<_> = own.iter().flat_map(|s| &s.teams).map(|&t| (t, w.college_record_in(t, prev))).collect();
     let ap = latest("ap").or(latest("cfp"));
     let standings = json!({
-        "title": format!("{conf_name} standings"),
+        "title": format!("{} standings", own.as_ref().map_or(conf_name.as_str(), |s| s.name.as_str())),
         "cols": ["Conference", "Overall", "AP"],
         "rows": table.iter().enumerate().map(|(k, (p, r))| json!({
             "place": k + 1,

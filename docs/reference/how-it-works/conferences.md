@@ -1,6 +1,6 @@
 # Conferences: moves and league schedules, how it works today
 
-Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League schedules" over main d3b3801 on 2026-12-23 (thread "Rotate league opponents like real").
+Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year").
 
 Who changes FBS conference after 2026, what the networks pay for a school, and what a league with no team left holds. The history before 2026 is the real one (`college_history.csv`). Every size here is proposed, not confirmed; the targets are the real moves of 2005-2025 (`data/real-world/realign_real.json`, from `data/real-world/scripts/realign_real.py`).
 
@@ -22,11 +22,23 @@ Who changes FBS conference after 2026, what the networks pay for a school, and w
 
 - Who does a school play in its league? The opponents its league plays every year, then the ones it has waited longest for, so no pair waits longer than the rotation needs ("League schedules" below). Before 2026-12-23 the open games were drawn at random each year.
 
+## League rules by year (`world/league_rules.rs`)
+
+One place knows a college league's rules in a season. The schedule, the title games, the standings, the odds and the stories ask it. The rules are data, a source on each row: `data/real-world/league_games.csv` (counts) and `league_schedules.csv` (divisions, yearly games, `title`, `site`, `tiebreak`). After 2026 the last known rule goes on.
+
+- **League games** (`games`): the league's real count that year, else eight, never more than one against each other member. The SEC 6, 7, 8 (1992) and 9 (2026); the Big Ten 9 from 2016; the Big 12 9 from 2011; the ACC 8, then 9 from 2026; the Pac-10 9 from 2006; the Pac-12 7 from 2026. Below the FBS too: the GAC 11, the PSAC 6, 7 and 10, and so on. Before 2026-12-23 every league below the FBS played eight and the ACC never moved to nine.
+- **When not every member plays the same number:** in 2026 Boston College, Clemson, Florida State, Georgia Tech and North Carolina play eight ACC games and the other twelve nine, as published. From 2027 the ACC's 17 schools can't all play nine, so one plays eight, a different one each year. Any league with an odd total does the same.
+- **Who plays the title game** (`race`): the two division winners, or the top two, by the league's own rule that year. Top two since: the ACC 2023 (and 2020), the Pac-12 2022, the Big 12 2017, the American 2020, Conference USA 2022, the Mountain West 2023, the SEC, Big Ten and MAC 2024. The Sun Belt and the SWAC still match division winners. The WAC played one in 1996-1998. The Power 4 play their last in 2026. A league that lost its divisions (three schools apart, or no game left for the others) plays its top two. Before 2026-12-23 every title game matched the top two.
+- **Ties** (`Table`): each league's published steps, in order: head to head, the common opponents, the best placed of them down the table, the opponents' records, the division's record, total wins, the ranking. The ACC from 2026 goes from head to head to the ranking. A step that parts some of the tied keeps the best of them, who start over at the first step. A league with no steps on file: head to head (its division's record next, with divisions), the common opponents, the ranking. The SEC's scoring-margin step and the computers read as the ranking.
+- **Where** (`title_site`): each year's real neutral site, else the better seed's stadium.
+- **On screen:** `World::college_standings` gives a table for each division when the winners play for the title, else one table, in the league's own order. The team page, the polls page, the season page's finish and the standings page all read it.
+- **What stays out:** 2020's pandemic rules (the world plays a full season), except the ACC's ten games with Notre Dame in it.
+
 ## League schedules (`world/league_rota.rs`)
 
 Every college league at every level sets its games when the season's schedule is built (`schedule::build`), before contracts and other games go in.
 
-- **How many:** each FBS league's own count by year (`calendar::rules::conference_rules`), eight below FBS, one fewer than the members in a small league (`conference_games`).
+- **How many:** each member's own count that year (`league_rules::games`, above).
 - **Every year:** the league's divisions and yearly opponents of that season, from the real leagues' formats since 1984 (`data/real-world/league_schedules.csv`; after 2026 the last known format goes on). A league with no format on file plays only its listed rivalries every year (`form`).
 - **Rivalries:** a league whose yearly games are all on file lets its other rivalries rotate, as the SEC does with Alabama and LSU from 2026. A rivalry with a school that joined later stays yearly.
 - **The rest rotate** (`worth`, `opponents`): the return of last season's first game comes first, then pairs that have never met, then the longest wait. Most leagues play an opponent two years running, home and away; the ones marked `single` change every rotating game each year (the SEC, Big Ten, Big 12 and ACC now).
@@ -34,7 +46,8 @@ Every college league at every level sets its games when the season's schedule is
 - **Members change:** the memory is by pair of schools, so a newcomer has met nobody and comes first; everyone else keeps their turn. A newcomer joins the smallest division. Divisions are dropped when one is three schools bigger (`split`) or when they leave a member no game for the rest of the league, as in the ACC with Notre Dame in 2020 (`form`).
 - **Army and Navy** play eight league games each beside their own game, which is never a league game.
 - **Memory:** every pair's last meeting and when each last hosted, up to 30 years back, on the season (`CollegeSeason::met`). A file from before 2026-12-23 has none and starts from the seasons it holds.
-- **An odd count** (the ACC's 17 schools at nine games) leaves one school a game short.
+- **Weeks:** a league that plays in every week it has (the GAC's 12 schools, 11 games in 11 weeks) takes its weeks from the rounds of a round robin, seated around its rivalries' dates (`schedule.rs`, `round_robin`). One game at a time left its last pairs without a week.
+- **An odd count** (the ACC's 17 schools at nine games) leaves one school a game short, a different one each year (`league_rules::games`).
 
 Over 40 seasons of one format (`tests/league_rota.rs`, 146 real leagues since 1984 and plain ones of 4 to 24 schools): the longest wait between two members, and the longest until a school hosts the same opponent again.
 
@@ -49,7 +62,7 @@ Over 40 seasons of one format (`tests/league_rota.rs`, 146 real leagues since 19
 
 In a league whose opponents change every year, nine games in ten go to the other school and the tenth stays, to keep home and road games even; the real leagues plan their sites years ahead and do a little better.
 
-Real waits by league: `data/real-world/league_rotation.json`. Not in it yet: the published opponents of 2026 and after, and the ACC's ninth league game.
+Real waits by league: `data/real-world/league_rotation.json`. Not in it yet: the published opponents of 2026 and after.
 
 ## A school's worth to the networks
 
@@ -96,6 +109,7 @@ Why so few moves now: in these worlds no Group of 5 school plays as well as the 
 ## Where the knobs are
 
 - `world/finance/realign.rs`: `DRAW_WEIGHT`, `FORM_WEIGHT`, `UNDER_THE_LOWEST`, `ACADEMICS`, `MAP`, `MAP_SMALL`, `MAP_FREE`, `MAP_SPAN`, `EXIT_YEARS`, `TIE`, `TURF`, `BAR`, `CROWDED`, `ROOMY`, `BAR_REBUILD`, `POWER_MOST`, `OTHER_MOST`, `SHOP_REBUILD`, `SHOP_LOST`, `SHOP_DEAL`, `SHOP_IDLE`, `FCS_FORM`.
+- `world/league_rules.rs`: `DEFAULT_GAMES`; the rules are rows in `league_games.csv` and `league_schedules.csv`.
 - `world/league_rota.rs`: `worth`'s ladder, `STARTS`, `REMEMBERED`, `split`; the formats are rows in `league_schedules.csv`.
 - `world/finance/college.rs`: `HOMES_TYPICAL`, `DEAL_ENDS`, `state_people`.
 - The measure: `cargo run --release -p afm-tools --bin realign_check -- [seed] [history_years] [future_years] [scale]` (`AFM_LOAD` reads a world and `AFM_PLAY=1` plays it on, `AFM_BUILT` writes the world as built and `AFM_SAVE` as played, `AFM_READS=1` prints each league's six best reads and a power league's four best from below).
