@@ -876,12 +876,8 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                 // Your players hurt in practice sit too.
                 // And players sitting by a team rule (update 3, F18) or hurt
                 // in a game (A1).
-                t.players.retain(|p| {
-                    !cs.out.contains_key(&p.id)
-                        && !capped.contains(&p.id)
-                        && !w.training.hurt_out(p.id, date)
-                        && !super::folk::rules::sitting(w, p.id, date)
-                });
+                t.players
+                    .retain(|p| !capped.contains(&p.id) && !super::availability::college_game_bar(w, cs, p.id, date));
                 t.week = week(me);
                 t.league = league_of(w, cs, me);
                 // The parts still healing (engine gaps item 17).
@@ -4969,12 +4965,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
     };
     let strip = |t: &GameTeam, me: usize| {
         let mut t = t.clone();
-        t.players.retain(|p| {
-            !cs.out.contains_key(&p.id)
-                && !capped.contains(&p.id)
-                && !w.training.hurt_out(p.id, date)
-                && !super::folk::rules::sitting(w, p.id, date)
-        });
+        t.players.retain(|p| !capped.contains(&p.id) && !super::availability::college_game_bar(w, cs, p.id, date));
         t.week = week(me);
         t.league = league_of(w, cs, me);
         // The parts still healing (engine gaps item 17), as `play_day`.
