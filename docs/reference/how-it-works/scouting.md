@@ -1,5 +1,7 @@
 # Scouting: how it works today
 
+Your club's pro department walks in with its last year, grades the street and the coming free agents, and the club's coaches keep their read of the men who left (screen gap 10: `scouting/pro.rs`, `readers.rs`, `former`) added over main 8456671 on 2026-12-23, before it merged.
+
 Satellite camps (national recruiting NR10: `scouting/satellite.rs`) added over main 8b2b5b2 on 2026-12-23, before it merged; adding one or calling one off only for the head coach over main b633286 on 2026-12-23, before it merged.
 
 Camp crowds at real (who picks which camp, more dates for a big school: `scouting/camp.rs`) over main 42e2ccd on 2026-12-22, before it merged.
@@ -352,7 +354,12 @@ All in `world/recruiting.rs`, `run_signing_stage` (the board per position):
 
 ## Pro scouting
 
-- Your NFL seat: a pro director and 3 pro scouts to 1999, 4 to 2014, 5 after (+1 for an owner 15+), each covering a share of the other clubs. Spring grade on March Mondays (a quarter of each scout's clubs a week); in season one club a week, Mondays September-January; pro film looks kept two years (`world/scouting/pro.rs`, `staff`, `day`).
+- Your NFL seat: a pro director and 3 pro scouts to 1999, 4 to 2014, 5 after (+1 for an owner 15+), each covering a share of the other clubs. Spring grade on March Mondays (a quarter of each scout's clubs a week); in season one club a week, Mondays September-January; pro film looks kept two years (`world/scouting/pro.rs`, `staff`, `day`, `work`).
+- February Mondays: each pro scout grades the coming free agents on his clubs (a deal that ends before this league year), any not graded in the last four weeks, so the class is read before the market opens (`work`).
+- The street on Tuesdays, all year: every free agent no club holds and not on waivers (`on_street`), the never graded and longest ago first, then the most NFL snaps in the last two seasons, then id, up to 8 reports a scout (`STREET_REPORTS`), a man graded again after 56 days (`STREET_REGRADE`); each by the scout who follows his last club, the director for the club's own former men (`street_list`). Sizes proposed, not confirmed.
+- The department belongs to the club (screen gap 10, 2026-12-23): on the day you take an NFL job (`take_over`, from `start_with`, `market::hired` and after a load) it is staffed for that club and its last 365 days of work are filed before your first day as written work, on the league as it stands today: the spring grade, the season's follows, February's free agents and the Tuesday street lists (`remember`). A new club's department replaces the old one, and the old club's pro film goes (`ProSide::club`); a new job at the same club keeps it. Before, the department started empty on your first day and never graded a man without a club, so every free agent read "Not seen".
+- Your club's own men: each day the men on its books are kept with the day and their head coach (`ProSide::ours`); a man who leaves keeps the coaches' read, eight weekly practice looks to his last day there by that head coach (and you if you were on the staff), with game looks in season, for two years (`KEPT_DAYS`; `readers.rs`, `former`). On a new job the men of the club's last two seasons come in from their season records: the last day from their weeks there that season (none: cut in camp, 25 August), the head coach of that season, the GM where there was none (`remember`, `head_in`).
+- What they see stays a read: pro film is a film look like any other (`file.rs`), so a range around the truth with its spread, never his number.
 - Tuesday tryouts: a tryout look by your head coach (`pro.rs`, `tryout`).
 - AI clubs: no pro files; `world/pro/mod.rs`, `grade`. sd = (1 + (20 - GM skill) × 0.25) × 0.6 / (1 + 0.4 × pro seasons), keyed by club, player and year.
 
