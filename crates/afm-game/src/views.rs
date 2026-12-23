@@ -1625,8 +1625,7 @@ pub(crate) fn yours_test(w: &World) -> impl Fn(&afm_engine::calendar::Event) -> 
     let names = hs_names(w);
     move |e| {
         seat.is_some_and(|s| {
-            (s.level == CalLevel::College && e.program.is_some() && e.program == s.program)
-                || (e.nfl_team.is_some() && e.nfl_team == s.nfl_team)
+            (e.program.is_some() && e.program == s.college()) || (e.nfl_team.is_some() && e.nfl_team == s.nfl_team)
         }) || about_us(&names, e)
             || matches!(e.rule, "Your school" | "Your career")
     }
@@ -2664,7 +2663,9 @@ pub fn coach(w: &World, c: usize) -> Result<Value, String> {
         let team = employer_brief(w, j.employer);
         let name = employer_name(w, j.employer);
         let record = (j.role == Role::HeadCoach).then(|| job_record(w, c));
-        json!({ "team": team["ref"], "name": name, "role": j.role.name(), "since": j.first_season(), "record": record })
+        let role = afm_engine::world::front_office::market::title_of(w, c)
+            .map_or_else(String::new, |t| afm_engine::text::lower(&t));
+        json!({ "team": team["ref"], "name": name, "role": role, "since": j.first_season(), "record": record })
     });
     // A graduate assistant, analyst or quality-control coach (C36).
     let job = job.or_else(|| {

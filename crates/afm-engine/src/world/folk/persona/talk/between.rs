@@ -633,7 +633,7 @@ fn came_in(w: &World, i: usize, prog: usize, since: Date, v: Voice) -> String {
 /// promises on how you'd use him.
 fn courted(w: &World, i: usize, v: Voice, out: &mut Vec<String>) {
     let p = &w.people[i];
-    let Some(prog) = w.seat.and_then(|s| s.program) else { return };
+    let Some(prog) = w.seat_college() else { return };
     let school = w.program_name(prog).to_string();
     let early = p.cal.early_offers.iter().find(|x| x.0 == prog).map(|x| x.1);
     let offered = early.is_some() || p.cal.offers.contains(&prog);
@@ -1049,6 +1049,9 @@ fn moods(w: &World, id: u32, out: &mut Vec<String>) {
             (Reason::Discipline, false) => "you felt the coach treated you unfairly over discipline",
             (Reason::Praise, _) => "the coach praised you in public",
             (Reason::Benched, _) => "the coach benched you",
+            (Reason::JobWon, _) => "you won a bigger role",
+            (Reason::LongInjury, _) => "you went down with a long injury",
+            (Reason::SeasonOver, _) => "an injury ended your season",
             (Reason::TeamTalk, true) => "the coach's team talk got to you",
             (Reason::TeamTalk, false) => "you didn't buy the coach's team talk",
             (Reason::FirstMeeting, true) => "the coach's first team meeting got to you",

@@ -1332,7 +1332,7 @@ fn target_words(w: &World, t: dept::Target) -> String {
             _ => w.states.get(r as usize).map_or("A state".into(), |s| s.code.to_string()),
         },
         dept::Target::Group(g) => {
-            format!("Every {} in the class", afm_engine::text::lower(Group::ALL[(g as usize).min(7)].name()))
+            format!("All {} in the class", afm_engine::text::lower(Group::ALL[(g as usize).min(7)].name()))
         }
         dept::Target::CrossCheck => "Cross-check the top of the board".into(),
     }
@@ -1356,7 +1356,7 @@ fn assign_targets(w: &World, staff: readers::Staff) -> Vec<Value> {
     let mut v = vec![json!({ "key": "cross", "words": "Cross-check the top of the board" })];
     for (g, gr) in Group::ALL.iter().enumerate() {
         v.push(
-            json!({ "key": format!("group{g}"), "words": format!("Every {} in the class", afm_engine::text::lower(gr.name())) }),
+            json!({ "key": format!("group{g}"), "words": format!("All {} in the class", afm_engine::text::lower(gr.name())) }),
         );
     }
     match staff {
@@ -2121,11 +2121,7 @@ pub fn pro_scouting(w: &World, args: &Value) -> Reply {
 // --- College: recruit and portal scouting (scouting topics 15, 17) -----------------------
 
 pub fn recruit_scouting(w: &World, args: &Value) -> Reply {
-    let prog = w
-        .seat
-        .filter(|s| s.level == CalLevel::College)
-        .and_then(|s| s.program)
-        .ok_or("Only a college staff scouts recruits.")?;
+    let prog = w.seat_college().ok_or("Only a college staff scouts recruits.")?;
     let staff = readers::Staff::Program(prog);
     let what = args.get("list").and_then(Value::as_str).unwrap_or("board");
     let season = w.dates.season;

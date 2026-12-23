@@ -16,6 +16,7 @@ use crate::world::folk::rules::Response;
 use crate::world::folk::talks::{PromiseTo, Reason};
 use crate::world::folk::{Team, life, scene, talks};
 use crate::world::people::Trouble;
+use crate::world::pro::asks::Said;
 use crate::world::pro::market::Hold;
 
 /// A game grade (0-100, 60 average) that makes his last game one of the
@@ -879,7 +880,8 @@ fn pay(r: &Reader, m: &Man) -> Option<Point> {
     Some(Point::new(Kind::Pay).state("gap", gap))
 }
 
-/// A pro holding in, holding out, or asking for a trade.
+/// A pro holding in, holding out, or asking for a trade, with what he
+/// says it is about and what the club told him (`pro::asks`).
 fn wants_out(r: &Reader, m: &Man) -> Option<Point> {
     let c = r.w.people[m.i].pro.as_ref()?;
     let hold = match (c.hold, c.wants_out) {
@@ -888,7 +890,18 @@ fn wants_out(r: &Reader, m: &Man) -> Option<Point> {
         (Hold::None, true) => "trade",
         (Hold::None, false) => return None,
     };
-    Some(Point::new(Kind::WantsOut).state("hold", hold).state("trade", yes_no(c.wants_out)))
+    let mut pt = Point::new(Kind::WantsOut).state("hold", hold).state("trade", yes_no(c.wants_out));
+    if let Some(a) = c.open_ask() {
+        pt = pt.state("why", a.why.key()).state(
+            "answer",
+            match a.said {
+                Said::Waiting => "none yet",
+                Said::No => "the club said no",
+                Said::Seek => "his agent may look for a trade",
+            },
+        );
+    }
+    Some(pt)
 }
 
 /// The portal on his mind. His lean is his own: you know it only once he

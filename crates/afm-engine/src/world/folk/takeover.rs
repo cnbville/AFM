@@ -440,7 +440,11 @@ fn schedule(w: &World, team: Team, d0: Date) -> Vec<(i32, Kind, u64, String, Str
                 1,
                 Kind::PressIntro,
                 0,
-                format!("Introduced as {name}'s head coach"),
+                if summer {
+                    format!("Introduced as {name}'s interim head coach")
+                } else {
+                    format!("Introduced as {name}'s head coach")
+                },
                 format!("{building}, the media room, {}", clock(11 * 60)),
             ));
             v.push((
