@@ -3346,6 +3346,7 @@ pub enum FourthDown {
 pub fn fourth_down(staff: &Staff, sit: &Situation, level: Level, fg_make: f64, rng: &mut Rng) -> FourthDown {
     let y = sit.yardline_100;
     let togo = sit.togo;
+    // Behind late, a gambler goes for it more and a tight coach less (topic 6.5).
     // It is the head coach's call, whoever calls the plays.
     let bold = staff.bold();
     let agg = bold.aggressiveness + 4.0 * bold.nerve * sit.pressure();
@@ -3372,7 +3373,6 @@ pub fn fourth_down(staff: &Staff, sit: &Situation, level: Level, fg_make: f64, r
         ev_go_adj -= 0.6;
     }
     let gm = staff.game_management;
-    // Behind late, a gambler goes for it more and a tight coach less (topic 6.5).
     // Caution: what a coach needs to see before he goes for it.
     let margin = 0.06 * (11.0 - agg) + 0.03 * (11.0 - gm) + 0.35;
     let noise = rng.normal(0.0, 0.5 * (1.3 - gm / 20.0));
