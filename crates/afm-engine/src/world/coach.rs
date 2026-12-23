@@ -416,6 +416,9 @@ pub struct Work {
     /// life lane CL7); unset for everyone else (yours is your life's,
     /// `you.rs`).
     pub strain: crate::world::folk::coach_life::Strain,
+    /// An AI head coach's own play calling in the job he holds: the side he
+    /// calls himself, if any (`staff::calls`).
+    pub calls: super::staff::calls::Calls,
 }
 
 impl Default for Work {
@@ -436,6 +439,7 @@ impl Default for Work {
             freedom_norm: 0.0,
             yours: None,
             strain: Default::default(),
+            calls: Default::default(),
         }
     }
 }
@@ -700,6 +704,7 @@ pub fn generate_coach_as(
             freedom_norm: 0.0,
             yours: None,
             strain: Default::default(),
+            calls: Default::default(),
         })),
     }
 }

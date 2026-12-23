@@ -214,6 +214,12 @@ pub fn after_load(w: &mut World) {
     crate::world::pro::owners::fill(w);
     college::redate_moves(w);
     college::reprice_deals(w);
+    // A file from before the cap's resets were read off the books: the
+    // resets of money years whose budgets aren't set yet (February), so a
+    // year already paid keeps the cap it was paid on.
+    let y = w.today.year();
+    let from = if w.today < crate::calendar::Date::ymd(y, 2, 1) { y } else { y + 1 };
+    college::cap_resets(w, from, y + 2);
 }
 
 /// A stable draw in 0-1 for an entity and a purpose (its own stream: no

@@ -19,6 +19,7 @@ use crate::rng::{Rng, clamp};
 
 use super::front_office::{market, school};
 
+pub mod calls;
 pub mod deals;
 pub(crate) mod hot_seat;
 pub mod interim;
@@ -566,6 +567,8 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
         w.coaches[coach].contract = None;
     }
     let c = &mut w.coaches[coach];
+    // Who calls the plays is settled anew in the next job.
+    c.calls = Default::default();
     c.history.push(Stint {
         employer: job.employer,
         role: job.role,
@@ -4996,7 +4999,16 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
         let mut rng: Rng = w.rng.fork();
         let walk = super::folk::boss::booster_push(w, i);
         let athletic = program_earned(w, i);
-        let level = program::update_collective(&mut w.programs[i], win, year + 1, walk, fevers[i], athletic, &mut rng);
+        let level = program::update_collective(
+            &mut w.programs[i],
+            win,
+            year + 1,
+            walk,
+            fevers[i],
+            athletic,
+            &w.changes,
+            &mut rng,
+        );
         let p = &w.programs[i];
         // Collectives exist from July 2021 (11.5).
         if w.recording && level > 0 && p.division != Division::JUCO && super::ncaa::nil_era(year) {

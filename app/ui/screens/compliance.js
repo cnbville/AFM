@@ -21,7 +21,7 @@
 
 I.compliance = '<path d="M12 3.5 5 6v5.5c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6z"/><path d="m9 12 2.2 2.2L15.2 10"/>';
 CRUMBS.compliance = "Compliance";
-GOTO.compliance = () => [["Staff", "people_staff"], ["Calendar", "calendar"], ["Finances", "money"]];
+GOTO.compliance = () => [["Cases", "compliance_case"], ["Staff", "people_staff"], ["Calendar", "calendar"], ["Finances", "money"]];
 
 const CMPL_TABS = [["office", "The office"], ["risks", "Your risks"], ["rules", "The rules"]];
 
@@ -93,7 +93,7 @@ function cmplReports(rows) {
     coach = who;
     return `<tr class="group"><td colspan="5">Under ${who}</td></tr>`;
   };
-  const body = rows.map((r) => `${group(r)}<tr><td class="l" data-v="${esc(r.day)}">${esc(r.when)}</td><td class="l cmpl-nowrap">${esc(r.grade)}</td><td class="l wrap"><b>${rich(r.who)}</b><br>${esc(r.what)}</td><td class="l wrap">${rich(r.found)}</td><td class="l wrap${r.open ? " cmpl-dim" : ""}">${esc(r.outcome)}</td></tr>`).join("");
+  const body = rows.map((r) => `${group(r)}<tr><td class="l" data-v="${esc(r.day)}">${esc(r.when)}</td><td class="l cmpl-nowrap">${esc(r.grade)}</td><td class="l wrap"><b>${rich(r.who)}</b><br>${esc(r.what)}</td><td class="l wrap">${rich(r.found)}</td><td class="l wrap${r.open ? " cmpl-dim" : ""}">${r.case != null ? linkTo("compliance_case", { id: r.case }, esc(r.outcome)) : esc(r.outcome)}</td></tr>`).join("");
   return stTable('class="plain" data-key="complreports"', head, body, { text: true, noun: ["report", "reports"], cols: false, pin: 1 });
 }
 
@@ -103,7 +103,7 @@ function cmplRisks(x) {
     ? `<section class="panel cmpl-p cmpl-now">${cmplHead("Waiting for you")}${x.waiting.map((s) => `<div class="cmpl-row"><span><b>${esc(s.title)}</b><small>${esc(s.when)}</small></span>${linkTo("people_scene", { id: s.scene }, s.due ? "Open it" : "See it", "st-btn small primary")}</div>`).join("")}</section>`
     : "";
   const open = x.open.length
-    ? x.open.map((c) => `<div class="cmpl-item bad"><b>${esc(c.into)}</b><p>${esc(c.stands)}</p><small>${esc(c.forum)}${c.opened ? `, opened ${esc(c.opened)}` : ""}</small></div>`).join("")
+    ? x.open.map((c) => `<div class="cmpl-item bad"><b>${linkTo("compliance_case", { id: c.id }, esc(c.into))}</b><p>${esc(c.stands)}</p><small>${esc(c.forum)}${c.opened ? `, opened ${esc(c.opened)}` : ""}</small></div>`).join("")
     : stEmpty("small", "No case is open at the program.");
   return `${wait}<div class="cmpl-two">
       <section class="panel cmpl-p">${cmplHead("Open cases")}${open}</section>
@@ -111,7 +111,7 @@ function cmplRisks(x) {
     </div>
     <section class="panel cmpl-p">${cmplHead("What you know that isn't out", "Only what you did, or were told")}${cmplKnown(x.known)}</section>
     <section class="panel cmpl-p">${cmplHead("If a case opened today", "What the school's record would bring to it")}${cmplRecord(x.record)}</section>
-    ${x.past.length ? `<section class="panel cmpl-p">${cmplHead("Decided cases", "The last ten years")}${x.past.map((c) => `<div class="cmpl-item"><b>${esc(c.into)}</b>${c.ruling ? `<p>${esc(c.ruling)}</p>` : ""}<small>${esc(c.forum)}, ${esc(c.when)}</small></div>`).join("")}</section>` : ""}`;
+    ${x.past.length ? `<section class="panel cmpl-p">${cmplHead("Decided cases", "The last ten years")}${x.past.map((c) => `<div class="cmpl-item"><b>${linkTo("compliance_case", { id: c.id }, esc(c.into))}</b>${c.ruling ? `<p>${esc(c.ruling)}</p>` : ""}<small>${esc(c.forum)}, ${esc(c.when)}</small></div>`).join("")}</section>` : ""}`;
 }
 
 function cmplLimits(rows) {
@@ -149,6 +149,93 @@ function cmplRules(x) {
   return `<section class="panel cmpl-p">${cmplHead("The recruiting calendar", today)}${cal}</section>
     <section class="panel cmpl-p">${cmplHead("The rules today", "Press one for what it costs")}${groups.map((g) => `<div class="cmpl-grp"><h3>${esc(g.name)}</h3>${g.rows.map(rule).join("")}</div>`).join("")}</section>
     <div class="cmpl-two"><section class="panel cmpl-p">${cmplHead("How a case runs")}<ol class="cmpl-steps">${x.runs.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></section>${coming}</div>`;
+}
+
+// ---------- the case (lane IS2) ----------
+/* compliance_case { id }   one case at your program or high school: where
+ *                          it stands, its timeline, the allegations, the
+ *                          people, your choices, the factors and the
+ *                          penalties with where each one lands.
+ * compliance_case {}       your cases, open ones first.
+ * It reads `compliance_case` (lane_compliance/case_page.rs), which sends only
+ * what you would know. Amber only for what counts against you; gold only
+ * for what waits for you. */
+CRUMBS.compliance_case = "Cases";
+GOTO.compliance_case = () => [["Compliance", "compliance"], ["School office", "school"], ["Inbox", "inbox"]];
+
+screens.compliance_case = async (args) => {
+  const id = args && args.id != null ? args.id : null;
+  const x = await api("compliance_case", id != null ? { id } : {});
+  if (x.none) { title("Cases"); return `<div class="pad cmpl"><section class="panel">${stEmpty("", esc(x.none))}</section></div>`; }
+  if (id == null) return cmplCaseList(x, args);
+  title(plainText(x.into), "Case");
+  const st = x.state === "open" ? "Open" : x.state === "closed" ? "Closed" : "Decided";
+  const facts = [["Who rules", esc(x.forum)], ["Opened", esc(x.opened || "")], x.decided ? ["Decided", esc(x.decided)] : null, x.grade ? ["Level", esc(x.grade)] : null, x.class ? ["Class", esc(x.class)] : null, x.path ? ["Path", esc(x.path)] : null].filter(Boolean);
+  const head = `<section class="panel cmpl-p${x.state === "open" ? " cmpl-case-open" : ""}"><div class="cmpl-big"><b>${esc(x.stands)}</b><span>${st}</span></div>
+    ${x.next ? `<p class="cmpl-line">${esc(x.next)}</p>` : ""}${x.ruling ? `<p class="cmpl-line"><b>The ruling:</b> ${rich(x.ruling)}</p>` : ""}${x.how ? `<p class="cmpl-dim">It came out when ${esc(x.how.charAt(0).toLowerCase() + x.how.slice(1))}.</p>` : ""}
+    <dl class="cmpl-dl cmpl-facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></section>`;
+  const wait = x.meetings.filter((m) => m.waiting);
+  const now = wait.length ? `<section class="panel cmpl-p cmpl-now">${cmplHead("Waiting for you")}${wait.map((m) => `<div class="cmpl-row"><span><b>${esc(m.title)}</b><small>${esc(m.when)}</small></span>${linkTo("people_scene", { id: m.scene }, m.due ? "Open it" : "See it", "st-btn small primary")}</div>`).join("")}</section>` : "";
+  return `<div class="pad cmpl">${pageHead({ kicker: rich(x.at), title: esc(x.into), goto: gotoFor("compliance_case", args, x) })}${now}${head}
+    <div class="cmpl-two"><section class="panel cmpl-p">${cmplHead("Timeline")}${cmplTimeline(x.timeline)}</section>
+      <section class="panel cmpl-p">${cmplHead("Your choices", "What you did in it, and the meetings it brought you")}${cmplChoices(x)}</section></div>
+    <section class="panel cmpl-p">${cmplHead("The allegations", x.allegations.decided ? "What was found" : x.record ? "What it charges, and how firm each one is as the school's counsel reads the record" : "What it is looking into")}${cmplAlleged(x)}</section>
+    <section class="panel cmpl-p">${cmplHead("The people")}${cmplPeopleCase(x.people)}</section>
+    ${x.factors ? `<section class="panel cmpl-p">${cmplHead("What the decision weighed")}<div class="cmpl-three"><div class="cmpl-side"><h3>For the school</h3>${x.factors.for.length ? `<ul>${x.factors.for.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="cmpl-dim">Nothing</p>'}</div><div class="cmpl-side bad"><h3>Against it</h3>${x.factors.against.length ? `<ul>${x.factors.against.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="cmpl-dim">Nothing</p>'}</div></div></section>` : ""}
+    <section class="panel cmpl-p">${cmplHead("The penalties", "Each one and where it lands")}${cmplPenalties(x)}</section></div>`;
+};
+
+function cmplCaseList(x, args) {
+  title("Cases", x.place || "");
+  const body = x.cases.length
+    ? x.cases.map((c) => `<div class="cmpl-row"><span><b>${linkTo("compliance_case", { id: c.id }, esc(c.into))}</b><small>${esc(c.forum)}${c.here ? "" : ` · ${esc(c.at)}`} · ${esc(c.when)}${c.grade ? ` · ${esc(c.grade)}` : ""}</small></span><span class="cmpl-until${c.state === "open" ? " cmpl-bad" : ""}">${esc(c.stands)}</span></div>`).join("")
+    : stEmpty("small", x.level === "hs" ? "No case at your school you know of." : "No case at your program you know of.", x.level === "hs" ? "A break your athletic office finds comes to you through your principal." : "A break your office finds comes to you through your director of compliance.");
+  return `<div class="pad cmpl">${pageHead({ kicker: esc(x.place || ""), title: "Cases", goto: gotoFor("compliance_case", args, x) })}<section class="panel cmpl-p">${cmplHead("Your cases", "Open ones first")}${body}</section></div>`;
+}
+
+function cmplTimeline(rows) {
+  if (!rows.length) return stEmpty("small", "Nothing on it yet.");
+  return `<ol class="cmpl-time">${rows.map((r) => `<li class="${esc(r.kind)}"><time datetime="${esc(r.day)}">${esc(r.when)}</time><span>${rich(r.what)}</span></li>`).join("")}</ol>`;
+}
+
+function cmplChoices(x) {
+  const made = x.choices.map((c) => `<div class="cmpl-row"><span><b>${esc(c.what)}</b><small>${rich(c.why)}</small></span></div>`).join("");
+  const met = x.meetings.filter((m) => !m.waiting).map((m) => `<div class="cmpl-row"><span><b>${linkTo("people_scene", { id: m.scene }, esc(m.title))}</b><small>${m.outcome ? rich(m.outcome) : m.handed ? "Left to your staff" : ""}</small></span><span class="cmpl-until">${esc(m.when)}</span></div>`).join("");
+  if (!made && !met) return stEmpty("small", x.here ? "Nothing yet." : "It ran before your time.", x.state === "open" && x.head ? "Each step that is yours comes to you as a meeting." : "");
+  return `${made}${met}`;
+}
+
+function cmplAlleged(x) {
+  const a = x.allegations;
+  const kinds = a.kinds ? `<p class="cmpl-line">The notice of inquiry names <b>${esc(a.kinds.charAt(0).toLowerCase() + a.kinds.slice(1))}</b>. The allegations themselves come with the notice of allegations.</p>` : "";
+  const rows = a.rows.map((r) => `<div class="cmpl-item${a.decided ? " bad" : ""}"><b>${r.yours ? "You" : rich(r.who)}: ${esc(r.what)}</b>
+      <p>${esc(r.rule)}, ${esc(r.grade)}. ${esc(r.when)}${r.meant ? "" : ", a mistake"}${r.dollars ? `, ${esc(r.dollars)}` : ""}.</p>
+      <dl class="cmpl-dl">${r.came ? `<dt>How it came out</dt><dd>${rich(r.came)}</dd>` : ""}${r.firm ? `<dt>How firm</dt><dd><b class="cmpl-firm ${esc(r.firm.word.toLowerCase().replace(/ /g, "-"))}">${esc(r.firm.word)}</b> ${esc(r.firm.note)}</dd>` : ""}</dl></div>`).join("");
+  const unseen = !a.kinds && a.unseen ? `<p class="cmpl-dim">${cmplN(a.unseen, "more matter", "more matters")} you have not seen.</p>` : "";
+  const charges = x.charges.length ? `<div class="cmpl-side bad"><h3>Charged beyond the acts</h3><ul>${x.charges.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "";
+  const none = !rows && !kinds ? stEmpty("small", x.state === "closed" ? "Nothing could be proven." : "Nothing you have seen.") : "";
+  return `${kinds}${rows}${unseen}${charges}${none}`;
+}
+
+function cmplPeopleCase(p) {
+  const across = p.across.map((m) => `<div class="cmpl-man"><b>${esc(m.name)}</b><span>${esc(m.role)}</span><small></small></div>`).join("");
+  const inv = p.involved.length ? `<div class="cmpl-grp"><h3>In it</h3>${p.involved.map((m) => `<div class="cmpl-row"><span><b>${rich(m.who)}</b><small>${esc(m.part.charAt(0).toUpperCase() + m.part.slice(1))}</small></span></div>`).join("")}</div>` : "";
+  const you = p.you ? `<div class="cmpl-row"><span><b>You</b><small>Your interview${p.you.when ? `, ${esc(p.you.when)}` : ""}</small></span><span class="cmpl-until">${esc(p.you.said)}</span></div>` : "";
+  const ivs = p.interviews.length
+    ? `<div class="cmpl-grp"><h3>The interviews</h3>${you}${p.interviews.map((m) => `<div class="cmpl-row"><span><b>${rich(m.who)}</b><small>About ${esc(m.about)}: ${esc(m.part)}${m.inside ? ", still with you" : ", gone from the program"}</small></span><span class="cmpl-until${m.true ? "" : " cmpl-bad"}">${esc(m.said)}</span></div>`).join("")}</div>`
+    : you ? `<div class="cmpl-grp"><h3>The interviews</h3>${you}<p class="cmpl-dim">Your men's answers are in the record from the notice of allegations.</p></div>` : "";
+  return `<div class="cmpl-men">${across}</div>${inv}${ivs}`;
+}
+
+const CMPL_PEN_STATE = { now: "Running", ahead: "Ahead", done: "Done" };
+function cmplPenalties(x) {
+  if (!x.penalties.length) {
+    const why = x.state === "open" ? "None yet: it isn't decided." : x.state === "closed" ? "None: nothing was proven." : "None beyond a reprimand.";
+    return stEmpty("small", why);
+  }
+  const head = '<tr><th class="l">Penalty</th><th class="l">Where it lands</th><th class="l">When</th><th class="l">Now</th></tr>';
+  const body = x.penalties.map((p) => `<tr${p.state === "now" ? ' class="cmpl-running"' : ""}><td class="l wrap"><b>${rich(p.what)}</b></td><td class="l wrap">${rich(p.lands)}</td><td class="l cmpl-nowrap">${esc(p.when)}</td><td class="l">${CMPL_PEN_STATE[p.state] || ""}</td></tr>`).join("");
+  return stTable('class="plain" data-key="complpenalties"', head, body, { text: true, find: false, cols: false, pin: 1, sort: false });
 }
 
 Object.assign(CORE_MORE, {

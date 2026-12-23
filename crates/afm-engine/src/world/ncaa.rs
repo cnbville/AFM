@@ -451,7 +451,8 @@ pub fn no_aid_words(prog: &Program, season: i32) -> Option<String> {
 /// years through 2025 keep their sizes. After 2026 the
 /// third-party pot grows about 5% a year (item 2; Opendorse puts the whole
 /// market at $4.5B in 2026-27 and over $5B by 2028-29), where the revenue
-/// cap grows 4% (proposed sizes, fitted on seed 41).
+/// cap grows by the settlement's rule, `revenue_cap` (proposed sizes,
+/// fitted on seed 41).
 pub fn nil_market(year: i32) -> f64 {
     match year {
         y if y < NIL_START => 0.0,
@@ -470,15 +471,64 @@ pub const MARKET_GROWTH: f64 = 1.05;
 /// at the Power 4 (the Texas model, $15.37M of $20.5M).
 pub const FOOTBALL_SHARE: f64 = 0.75;
 
-/// The House settlement's yearly cap on what a school shares with its
-/// athletes: $20.5M in 2025-26, then the College Sports Commission's
-/// $21.58M for 2026-27, growing 4% a year (minor bug B17).
-pub fn revenue_cap(season: i32) -> Option<f64> {
-    match season {
-        ..HOUSE_START => None,
-        HOUSE_START => Some(20.5e6),
-        _ => Some(21.58e6 * 1.04f64.powi(season - HOUSE_START - 1)),
+/// The House settlement's cap on what a school shares with its athletes,
+/// one figure a money year for every school (the settlement's own rule,
+/// Knight Commission brief of 12 February 2025 and the NCAA's overview of
+/// April 2025): 22% of the average "Pool Revenue" of the defendant
+/// conferences' schools (media rights, tickets, sponsorships, licensing,
+/// conference and NCAA money; never donations, student fees or the
+/// university's support), worked out again every three years, with the
+/// second and third year of each cycle 4% over the year before. The first
+/// cycle's figures are the real ones: $20.5M for 2025-26 and the College
+/// Sports Commission's $21.58M for 2026-27 (AP and ESPN, January 2026;
+/// some outlets wrote $21.3M, the bare 4%), then 4% for 2027-28. From
+/// 2028-29 each reset season reads the world's own books
+/// (`finance::college::cap_resets`) and is kept on `ChangeState`, so a
+/// ruling on the cap (`Change::RevenueCap`) and every reset reach the money
+/// through this one door. The settlement runs ten years, to 2034-35; the
+/// game keeps the same cycle after it (proposed, not confirmed: no report
+/// says what follows).
+pub fn revenue_cap(rules: &crate::calendar::ChangeState, season: i32) -> Option<f64> {
+    rules.revenue_cap(season)
+}
+
+/// The first cycle's real caps (2025-26 and 2026-27).
+pub const CAP_FIRST: f64 = 20.5e6;
+pub const CAP_SECOND: f64 = 21.58e6;
+/// The settlement's rise in the second and third year of each cycle.
+pub const CAP_ESCALATOR: f64 = 1.04;
+/// Years between the settlement's resets of the cap.
+pub const CAP_CYCLE: i32 = 3;
+/// A reset reads the books this many money years before its season: the
+/// 2025-26 cap was set in spring 2025 on the 2023-24 reports, the last
+/// ones filed (`CAP_BASE_BOOKS`).
+pub const CAP_LAG: i32 = 2;
+/// The money year whose books the first cap read (2023-24).
+pub const CAP_BASE_BOOKS: i32 = HOUSE_START - CAP_LAG;
+
+/// Whether the settlement works the cap out again for `season`: 2028-29,
+/// 2031-32, 2034-35 and every third year after.
+pub fn cap_reset(season: i32) -> bool {
+    season > HOUSE_START && (season - HOUSE_START) % CAP_CYCLE == 0
+}
+
+/// The cap by the settlement's formula alone, before any ruling: a reset
+/// season reads its stored figure (`resets`, the world's books), a season
+/// whose reset could not be read (no books) and every other season is 4%
+/// over the year before.
+pub(crate) fn formula_cap(resets: &[(i32, f64)], season: i32) -> Option<f64> {
+    if season < HOUSE_START {
+        return None;
     }
+    let mut cap = CAP_FIRST;
+    for s in HOUSE_START + 1..=season {
+        cap = match resets.iter().find(|r| r.0 == s) {
+            Some(&(_, v)) if cap_reset(s) => v,
+            _ if s == HOUSE_START + 1 => CAP_SECOND,
+            _ => cap * CAP_ESCALATOR,
+        };
+    }
+    Some(cap)
 }
 
 /// Whether a school shares revenue with its athletes that year: every FBS
@@ -486,7 +536,7 @@ pub fn revenue_cap(season: i32) -> Option<f64> {
 /// (`opted_out`), and from 2026 the FCS programs that opted into the House
 /// settlement (item 4); below FCS none.
 pub fn shares_revenue(prog: &Program, year: i32) -> bool {
-    revenue_cap(year).is_some()
+    year >= HOUSE_START
         && match prog.division {
             Division::FBS => !opted_out(prog),
             Division::FCS => year > HOUSE_START && !opted_out(prog),
@@ -515,8 +565,8 @@ pub fn shares_revenue(prog: &Program, year: i32) -> bool {
 /// two constants were refitted so the mean pot stays where it was on seed
 /// 381's world: the books' American schools now pay about three times a
 /// MAC school's.
-pub fn revenue_share(prog: &Program, year: i32, earned: f64) -> f64 {
-    let Some(cap) = revenue_cap(year) else { return 0.0 };
+pub fn revenue_share(prog: &Program, year: i32, earned: f64, rules: &crate::calendar::ChangeState) -> f64 {
+    let Some(cap) = revenue_cap(rules, year) else { return 0.0 };
     if !shares_revenue(prog, year) {
         return 0.0;
     }
@@ -542,8 +592,8 @@ const FCS_SHARE: f64 = 0.044;
 /// Power 4 school already shares the whole cap (football's 75% and the
 /// other sports' 25%), so it has none; a Group of 5 or opted-in FCS school
 /// sharing far less has the rest of the cap, less what moved already.
-pub fn share_room(prog: &Program, year: i32) -> f64 {
-    let Some(cap) = revenue_cap(year) else { return 0.0 };
+pub fn share_room(prog: &Program, year: i32, rules: &crate::calendar::ChangeState) -> f64 {
+    let Some(cap) = revenue_cap(rules, year) else { return 0.0 };
     if !shares_revenue(prog, year) {
         return 0.0;
     }
@@ -555,11 +605,11 @@ pub fn share_room(prog: &Program, year: i32) -> f64 {
 /// 2026, the school's marketing partners, `program::nil_lift`) at the
 /// market as it stood that year, plus revenue sharing. None before July
 /// 2021.
-pub fn nil_budget(prog: &Program, year: i32, earned: f64) -> f64 {
+pub fn nil_budget(prog: &Program, year: i32, earned: f64, rules: &crate::calendar::ChangeState) -> f64 {
     if !nil_open(prog, year) {
         return 0.0;
     }
-    nil_market(year) * super::program::third_party(prog, year) + revenue_share(prog, year, earned)
+    nil_market(year) * super::program::third_party(prog, year) + revenue_share(prog, year, earned, rules)
 }
 
 /// Two pots from July 1, 2025, the House settlement's first day (B18): the
@@ -603,10 +653,12 @@ pub fn school_pot(prog: &Program, d: Date) -> f64 {
     }
     // An old save without the stored figure reads a Power 4 school's cap
     // share; a school below it has its figure from its books each year.
+    // Such a file is from before any ruling or reset (B18, 2026), so the
+    // settlement's own cap is the world's.
     let s = if prog.collective.school > 0.0 {
         prog.collective.school
     } else if prog.power_four() {
-        revenue_share(prog, d.year(), 0.0)
+        revenue_share(prog, d.year(), 0.0, &crate::calendar::ChangeState::default())
     } else {
         0.0
     };
