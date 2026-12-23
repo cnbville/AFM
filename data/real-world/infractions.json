@@ -288,7 +288,7 @@
   "roosevelt_wa_2025": "ineligible players: a postseason ban, 2023 and 2024 games vacated"
  },
  "nfl_cases": {
-  "source": "the league's rulings, as cited in docs/design/infractions.md",
+  "source": "the league's rulings: the ones cited in docs/design/infractions.md, and news reports of each (searched 2026-12-22 for lane IF8)",
   "patriots_2007": {
    "rule": "filming signals",
    "picks": "2008 first round",
@@ -324,6 +324,132 @@
   "ridley_2022": {
    "rule": "betting on NFL games",
    "player": "a season"
+  },
+  "panthers_1995": {
+   "rule": "tampering",
+   "about": "the Steelers' defensive coordinator, hired as head coach",
+   "picks": "a second and a sixth"
+  },
+  "niners_2001_2002": {
+   "rule": "the cap",
+   "picks": "a 2001 fifth and a 2002 third"
+  },
+  "steelers_2001": {
+   "rule": "the cap",
+   "picks": "a 2001 third"
+  },
+  "broncos_2002_2005": {
+   "rule": "the cap",
+   "picks": "a 2002 third and a 2005 third"
+  },
+  "niners_2008": {
+   "rule": "tampering",
+   "about": "a Bears linebacker under contract",
+   "picks": "a 2008 fifth, and thirds swapped"
+  },
+  "jets_2009": {
+   "rule": "the injury report",
+   "fines": 125000,
+   "note": "the club $75,000, the head coach and the general manager $25,000 each"
+  },
+  "lions_2011": {
+   "rule": "tampering",
+   "about": "a coordinator's remarks on another club's players",
+   "picks": "a sixth, and fifths swapped"
+  },
+  "four_clubs_2012": {
+   "rule": "the injury report",
+   "fines": 80000,
+   "note": "$20,000 each"
+  },
+  "falcons_2015": {
+   "rule": "crowd noise piped in",
+   "picks": "a 2016 fifth",
+   "fines": 350000
+  },
+  "browns_2015": {
+   "rule": "texts to the sideline",
+   "general_manager": "four games",
+   "fines": 250000
+  },
+  "jets_2015": {
+   "rule": "tampering",
+   "about": "the owner's remarks on another club's corner",
+   "fines": 100000
+  },
+  "chiefs_2016": {
+   "rule": "tampering",
+   "about": "a free agent receiver before the window",
+   "picks": "a 2016 third and a 2017 sixth",
+   "fines": 335000,
+   "appeal": "rejected"
+  },
+  "seahawks_2016": {
+   "rule": "practice",
+   "picks": "a 2017 fifth",
+   "fines": 600000,
+   "otas": "a week"
+  },
+  "raiders_and_dolphins_2018": {
+   "rule": "the injury report",
+   "fines": 50000
+  },
+  "lions_and_steelers_2019": {
+   "rule": "the injury report",
+   "fines": 175000
+  },
+  "patriots_2020": {
+   "rule": "filming another club's sideline",
+   "picks": "a 2021 third",
+   "fines": 1100000,
+   "months": 6
+  },
+  "vikings_2021": {
+   "rule": "the cap",
+   "picks": "a 2021 seventh"
+  },
+  "jaguars_niners_cowboys_2021": {
+   "rule": "practice",
+   "fines": 600000,
+   "otas": "days of the next program",
+   "note": "the Jaguars $200,000 and the head coach $100,000; the other two half of it"
+  },
+  "cardinals_2023": {
+   "rule": "tampering",
+   "about": "the Eagles' defensive coordinator, hired as head coach",
+   "picks": "picks swapped with the Eagles"
+  },
+  "texans_2023": {
+   "rule": "the cap",
+   "picks": "a 2023 fifth",
+   "fines": 175000,
+   "appeal": "cut from a fourth and $250,000"
+  },
+  "players_2023": {
+   "rule": "betting",
+   "player": "about ten players in the year: a season for NFL games, six games for other sports at the building (two from 29 September 2023)"
+  },
+  "falcons_2023": {
+   "rule": "the injury report",
+   "fines": 100000
+  },
+  "eagles_2024": {
+   "rule": "tampering",
+   "about": "a free agent back before the window",
+   "picks": "none: cleared"
+  },
+  "ravens_2025": {
+   "rule": "the injury report",
+   "fines": 100000
   }
+ },
+ "nfl_a_year": {
+  "source": "counted from nfl_cases over the years each policy was read for (tampering 2011-24, the cap 2000-24, practice 2011-24, the integrity of the game 2007-24, the injury report 2009-25, betting 2018-25); rulings the press didn't carry are missing, so read them as floors",
+  "tampering": 0.4,
+  "the cap": 0.3,
+  "practice": 1.0,
+  "the integrity of the game": 0.4,
+  "the injury report": 0.7,
+  "betting": 1.6
  }
 }

@@ -1440,65 +1440,22 @@ fn c19_answer(w: &mut World, s: &mut Scene, code: u32) {
             super::noun(ideal.years, "year"),
             (100.0 * ideal.gtd).round()
         ));
-        // Talking terms before the market opens is tampering (P2): it can
-        // leak (proposed, not confirmed: one time in ten).
+        // Talking terms before the market opens is tampering (P2): an act
+        // on the store, with the agent, his client and the old club who
+        // hears of it (`infractions::knowers`); the league rules on what
+        // comes out (`infractions::league`).
         let mut a = infractions::Act::new(w, RuleId::NflTampering, Org::Club(t), Party::You);
         a.other = Some(Party::Player(id));
+        a.head = w.career.as_ref().map(|c| c.coach);
         a.there.push(Party::Contact(Other::Agent(a_idx)));
-        let act = infractions::act(w, a);
-        if roll(w, 0x191, id as u64 ^ (year as u64) << 32) < 0.1 {
-            let mut case = infractions::Case::new(w, Forum::Rules(Body::League), Org::Club(t), Channel::Press);
-            case.yours = true;
-            infractions::open(w, case, &[act]);
-            news(
-                w,
-                Level::Nfl,
-                format!("Reports: the {} spoke with {name}'s camp before the window opened.", w.nfl[t].name),
-                None,
-            );
-            s.outcome.push("Word got out. The league is looking into it.".into());
-        }
+        a.against = w.people[i].pro.as_ref().and_then(|c| c.team).filter(|&f| f != t).map(Org::Club);
+        a.dollars = ask;
+        a.what.push("terms talked before the window opened".into());
+        infractions::act(w, a);
     } else {
         s.outcome.push(format!("He'll call you first about {name} when the window opens."));
     }
     s.end();
-}
-
-/// The league's ruling on a leaked case (June 1, as with the Falcons in
-/// 2024): a fifth-round pick in the next draft forfeited, the club fined
-/// $250,000 and the general manager $50,000.
-fn league_rulings(w: &mut World) {
-    let year = w.year;
-    let cases: Vec<usize> = w
-        .infractions
-        .cases
-        .iter()
-        .enumerate()
-        .filter(|(_, c)| c.forum == Forum::Rules(Body::League) && !c.ruled && c.year == year)
-        .map(|(k, _)| k)
-        .collect();
-    for k in cases {
-        let Org::Club(t) = w.infractions.cases[k].at else { continue };
-        crate::world::pro::trades::forfeit_pick(w, t, year + 1, 5);
-        if let Some(c) = w.finance.nfl.get_mut(t) {
-            c.now.l[crate::world::finance::nfl::BUSINESS] += 250_000.0;
-        }
-        let today = w.today;
-        let case = &mut w.infractions.cases[k];
-        case.ruled = true;
-        case.decided = Some(today);
-        case.penalties = vec![
-            Penalty::Pick { year: year + 1, round: 5 },
-            Penalty::Fine { dollars: 250_000.0, who: None },
-            Penalty::Fine { dollars: 50_000.0, who: Some(Party::Gm(t)) },
-        ];
-        let text = format!(
-            "The league finds the {} tampered: they forfeit a {} fifth-round pick, the club is fined $250,000 and the general manager $50,000.",
-            w.nfl[t].name,
-            year + 1
-        );
-        news(w, Level::Nfl, text, None);
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1558,9 +1515,6 @@ pub(crate) fn day(w: &mut World, d: Date) {
         if !gone.is_empty() {
             w.folk.backchannel.placed.retain(|s| !gone.contains(&s.player));
         }
-    }
-    if m == 6 && dd == 1 {
-        league_rulings(w);
     }
     if w.seat.is_none() {
         return;

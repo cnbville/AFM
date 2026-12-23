@@ -39,6 +39,7 @@ pub mod pro;
 pub mod public;
 pub mod reach;
 pub mod readers;
+pub mod satellite;
 pub mod services;
 pub mod signs;
 pub mod social;

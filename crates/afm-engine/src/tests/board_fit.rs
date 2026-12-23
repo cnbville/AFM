@@ -53,7 +53,7 @@ fn edge() -> (World, usize, usize, usize, usize) {
 
 fn board(w: &World, t: usize, i: usize) -> scouts::Board {
     let pos = w.people[i].player.position;
-    let align = PositionAligner::for_draft(&[(pos, 60.0)], 1);
+    let align = PositionAligner::for_draft(&[(pos, 60.0)], 1, &crate::league::demand(&w.nfl), 1);
     scouts::board_for(w, t, &[(i, 60.0)], &align)
 }
 
