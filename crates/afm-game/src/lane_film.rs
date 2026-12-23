@@ -988,6 +988,7 @@ fn satellites_view(w: &World) -> Value {
     };
     let rule = satellite::rule(season, &w.programs[prog].conference);
     json!({
+        "head": w.seat_head(),
         "planned": planned,
         "options": options,
         "days_left": satellite::days_left(w, prog, season),

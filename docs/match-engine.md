@@ -2329,7 +2329,7 @@ Games missed by position on a small world, seed 271 (new; scale 0.05, three year
 | injuries that cost a game, a player-season | 0.31 | 0.32 | about 0.42 |
 | game injuries costing a week or more, a team game | 0.897 | 0.984 | about 1.10 |
 
-Main's world put the games missed on the backs (3.09 a player-season, 2.3 times real) and almost none on the line. After, every position but the kickers and punters sits at 47-94% of its real count: quarterbacks (47%), tight ends (50%) and the line (58%) farthest under, the interior line and safeties (93%) closest. The world's NFL games run fewer injuries than the test league on both builds (0.984 a team game after, against 1.084). The world's own season rows give 0.37 games missed a player-season on main and 0.39 after: they leave out games on injured reserve, which nflverse's count keeps (minor bug 415).
+Main's world put the games missed on the backs (3.09 a player-season, 2.3 times real) and almost none on the line. After, every position but the kickers and punters sits at 47-94% of its real count: quarterbacks (47%), tight ends (50%) and the line (58%) farthest under, the interior line and safeties (93%) closest. The world's NFL games run fewer injuries than the test league on both builds (0.984 a team game after, against 1.084). The world's own season rows give 0.37 games missed a player-season on main and 0.39 after: they leave out games on injured reserve, which nflverse's count keeps (minor bug 415, fixed 2026-12-23: the rows count reserve, `docs/reference/how-it-works/injuries.md`, "Serious injuries and the reserve list (NFL)").
 
 The world's college and high school games rise more than the test leagues. Week-plus injuries a team game: college 0.963 to 1.103 and high school 0.664 to 0.792, where the FBS test league went 0.956 to 0.957 and the high school one 0.558 to 0.588. Measured on the college games, about 60% of the rise is on grass and 40% the turf's lean:
 
@@ -2352,7 +2352,7 @@ Still off:
 - High school week-plus injuries rose 5% on the default seed (0.558 to 0.588), 7% on four and 10% on four over main 590101e, most of it piles, where more men are around the ball (0.088 a team game, against 0.081 in the NFL).
 - The levels draw together on four seeds (the NFL 1.08 times FBS after, 1.15 on main; FBS 1.68 times high school, 1.74 on main; over main 590101e 1.05 and 1.68; real college games 2.5 times high school's): piles fall least from level to level.
 - In the world, college and high school week-plus injuries rose 15% and 19% (above): turf, and piles that run higher than the test league's.
-- The world's NFL season rows read 0.39 games missed a player-season against nflverse's 1.2, as they leave out games on injured reserve (minor bug 415).
+- The world's NFL season rows read 0.39 games missed a player-season against nflverse's 1.2, as they leave out games on injured reserve (minor bug 415, fixed 2026-12-23).
 - The hit at the catch point almost never hurts anyone (under 0.001 a team game): the engine rarely knocks a ball loose with a hit, and a catch held on to is a tackle.
 - The NFL's game concussions are 0.44 a game (real 0.45 in 2024, 0.59 in 2025).
 - The sideline's sizes (11.7% of injuries back in, after about 12 plays) have no real count on file to check against.
