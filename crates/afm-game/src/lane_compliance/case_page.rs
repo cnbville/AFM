@@ -20,7 +20,7 @@
 
 use afm_engine::calendar::infractions::{self as book, Body, Grade};
 use afm_engine::calendar::{Date, iso, short_text_from, short_text_year};
-use afm_engine::text::upper_first;
+use afm_engine::text::{lower_first, upper_first};
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::makeup;
 use afm_engine::world::folk::persona::talk::channels;
@@ -448,11 +448,6 @@ fn timeline(w: &World, k: u32, c: &Case, open: bool) -> Vec<Value> {
             json!({ "day": iso(d), "when": short_text_from(d, w.today), "what": what, "kind": kind })
         })
         .collect()
-}
-
-fn lower_first(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_lowercase().collect::<String>() + c.as_str())
 }
 
 // --- Allegations --------------------------------------------------------------------------
