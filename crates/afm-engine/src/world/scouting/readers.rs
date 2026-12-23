@@ -584,7 +584,7 @@ fn own_roster(w: &World, staff: Staff, i: usize) -> Vec<(u32, Kind, crate::calen
         }
     };
     if !mine {
-        return Vec::new();
+        return former(w, staff, i);
     }
     let today = w.today;
     let mut v = Vec::new();
@@ -598,6 +598,33 @@ fn own_roster(w: &World, staff: Staff, i: usize) -> Vec<(u32, Kind, crate::calen
         }
         if matches!(d.parts().1, 9..=12) {
             v.push((coach.or(you(w)).map_or(EVENT as u32, |c| COACH + c as u32), Kind::Game, d.add(-2)));
+        }
+    }
+    v
+}
+
+/// A man who played for your club in the last two years: its coaches
+/// keep their read of him (screen gap 10), the last eight weeks he was
+/// there, by the head coach he played for and you if you were on the
+/// staff (`pro::ProSide::ours`).
+fn former(w: &World, staff: Staff, i: usize) -> Vec<(u32, Kind, crate::calendar::Date)> {
+    let Staff::Club(t) = staff else { return Vec::new() };
+    let p = &w.people[i];
+    if p.stage != Stage::Pro || seat_staff(w) != Some(staff) || w.scouting.pro.club.map(|k| k.0) != Some(t as u32) {
+        return Vec::new();
+    }
+    let Some(o) = w.scouting.pro.ours.get(&p.player.id) else { return Vec::new() };
+    let mut v = Vec::new();
+    for k in 0..8 {
+        let d = o.left.add(-7 * k);
+        v.push((o.coach, Kind::Practice, d));
+        if o.you
+            && let Some(y) = you(w)
+        {
+            v.push((COACH + y as u32, Kind::Practice, d.add(-1)));
+        }
+        if matches!(d.parts().1, 9..=12) {
+            v.push((o.coach, Kind::Game, d.add(-2)));
         }
     }
     v

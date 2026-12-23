@@ -457,6 +457,8 @@ pub(crate) fn after_load(w: &mut crate::world::World) {
     services::catch_up(w);
     // A save from before minor bug 248 takes over its program's file.
     dept::inherit(w);
+    // A save from before screen gap 10 takes over its club's pro work.
+    pro::take_over(w);
     // A save from before lane J11 draws its staff's portal board.
     portal_tape::after_load(w);
     // A save from before minor bug 333: each class's size for its look-back.
