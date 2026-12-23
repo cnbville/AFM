@@ -7,6 +7,7 @@
 use super::legacy::seat;
 use crate::calendar::Date;
 use crate::player::{DevelopmentEvent, PlayingTime, Trait};
+use crate::world::availability::{self, Bar};
 use crate::world::folk::offfield::{self, Kind};
 use crate::world::folk::rules::{self, Response, RuleKind, Violation};
 use crate::world::folk::scene::{self, Kind as SceneKind, Scene};
@@ -185,9 +186,16 @@ fn sit_him_for_the_next_game_costs_the_next_game_in_season_or_before_it() {
     schedule(&mut w, p, first, 12);
     w.today = first.add(31);
     let who = id(&w, v[1]);
+    // Trouble on file bars nobody: the games he owes do, and the depth
+    // chart says how many.
+    w.people[v[1]].cal.trouble = true;
+    assert_eq!(availability::out(&w, v[1]), None);
     rule(&mut w, v[1], 503);
+    let o = availability::out(&w, v[1]).expect("he sits");
+    assert_eq!((o.bar, o.why.as_str()), (Bar::TeamRule, "suspended by you, 1 game to sit"));
     let day = w.today;
     assert_eq!(missed(&mut w, team, who, day, first.add(90)), vec![first.add(35)], "the next game and no more");
+    assert!(availability::can_play(&w, v[1]), "served, he plays again");
 }
 
 #[test]
@@ -202,6 +210,8 @@ fn the_ncaas_games_are_not_your_call_and_follow_a_transfer() {
     assert!(!offfield::happens(&mut w, i, Kind::Academic, day), "no case for the courts");
     let x = offfield::owed(&w, who).expect("he sits").clone();
     assert_eq!((x.games, x.ruled), (0, 4));
+    let o = availability::out(&w, i).expect("he sits");
+    assert_eq!((o.bar, o.why.as_str()), (Bar::Suspended, "ruled ineligible, 4 games to sit"));
     assert!(w.people[i].player.history.last().is_none_or(|h| h.events.has(DevelopmentEvent::Suspended)));
     assert_eq!(missed(&mut w, team, who, day, first.add(10)).len(), 2);
     assert_eq!(offfield::owed(&w, who).unwrap().left(), 2);

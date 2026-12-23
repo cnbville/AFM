@@ -1,8 +1,8 @@
 //! Can he play his team's next game, and if not, why (screen gaps 12-22,
 //! gap 7). One answer the game day and every screen read: a college game
-//! strips the season's list of men who sit (grades, a suspension, a
-//! transfer year, the portal, an opt-out, a cut), the men hurt and the men
-//! sitting by a team's rule (`college_game_bar`), and `out` says the same
+//! strips the season's list of men who sit (grades, a transfer year, the
+//! portal, an opt-out, a cut), the men hurt and the men sitting by a ruling
+//! or a team's rule (`college_game_bar`), and `out` says the same
 //! in words for the depth chart, Squad, Home, the help and the inbox. A
 //! high school reads `hs_year::can_play`'s bars, an NFL club its actives'.
 //!
@@ -75,7 +75,6 @@ pub(crate) fn college_game_bar(w: &World, cs: &CollegeSeason, id: u32, d: Date) 
 fn season_word(why: &str) -> Bar {
     match why {
         "academically ineligible" => Bar::Grades,
-        "suspended" => Bar::Suspended,
         "sitting out a transfer year" => Bar::Transfer,
         "entered the transfer portal" => Bar::Portal,
         "cut from the team" => Bar::Cut,
@@ -105,8 +104,6 @@ pub fn out(w: &World, i: usize) -> Option<Out> {
                 Some("sitting out a transfer year")
             } else if p.cal.academic_sit {
                 Some("academically ineligible")
-            } else if p.cal.trouble {
-                Some("suspended")
             } else if p.cut_here().is_some() {
                 Some("cut from the team")
             } else {
@@ -116,16 +113,13 @@ pub fn out(w: &World, i: usize) -> Option<Out> {
                 let bar = season_word(why);
                 let tail = match bar {
                     Bar::Grades if p.cal.fall_ineligible && !p.cal.academic_sit => " for the postseason",
-                    Bar::Grades | Bar::Suspended | Bar::Transfer => " this season",
+                    Bar::Grades | Bar::Transfer => " this season",
                     _ => "",
                 };
                 return Some(Out::new(bar, format!("{why}{tail}")));
             }
         }
         Stage::HighSchool => {
-            if p.cal.trouble {
-                return Some(Out::new(Bar::Suspended, "suspended this season"));
-            }
             if w.hs_grade_out_now(i) {
                 return Some(Out::new(Bar::Grades, "out for grades this week"));
             }
@@ -150,8 +144,19 @@ pub fn out(w: &World, i: usize) -> Option<Out> {
     sitting(w, id, d)
 }
 
-/// A team's own sit in words (`rules::sitting`).
+/// A ruling or a team's own sit in words (`rules::sitting`). Trouble on file
+/// bars nobody by itself: only the games he still owes do.
 fn sitting(w: &World, id: u32, d: Date) -> Option<Out> {
+    if let Some(x) = folk::offfield::owed(w, id).filter(|_| folk::rules::sitting(w, id, d)) {
+        let games = super::news::count(x.left() as u32, "game");
+        return Some(match (x.off, x.ruled, x.why.is_empty()) {
+            (true, ..) => Out::new(Bar::Suspended, "dismissed from the team"),
+            (_, 0, false) => Out::new(Bar::TeamRule, format!("suspended by you, {games} to sit")),
+            (_, 0, true) => Out::new(Bar::Suspended, format!("suspended by his coach, {games} to sit")),
+            _ if x.games == 0 => Out::new(Bar::Suspended, format!("ruled ineligible, {games} to sit")),
+            _ => Out::new(Bar::Suspended, format!("suspended, {games} to sit")),
+        });
+    }
     if let Some(x) = w.folk.out.iter().filter(|x| x.0 == id && x.1 >= d).max_by_key(|x| x.1) {
         let why = if x.2.is_empty() { "sitting by a team rule".to_string() } else { x.2.clone() };
         return Some(Out::new(Bar::TeamRule, format!("{why}, through {}", date_text(x.1))));
