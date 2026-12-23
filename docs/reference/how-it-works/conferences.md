@@ -9,8 +9,9 @@ Who changes FBS conference after 2026, what the networks pay for a school, and w
 - What is a school worth to the networks? Its pull (0.55 × fans^1.5 + 0.25 × prestige + 0.2 × tradition) times its market, (its homes ÷ 2.5 million)^0.25 (`world/finance/college.rs`, `media_value`).
 - Does a school count its whole state? No. Its homes are its state's people times its share of the pull of the Division I schools there that play: Rice brings the part of Texas that watches Rice, Nebraska all of Nebraska (`media_value`). Before 2026-12-23 every school counted its whole state.
 - Who picks, the league or the school? The league. Its members read each school, invite the ones that clear their bar, and the school says yes or no (`world/finance/realign.rs`, `realign`, `case`, `yes_chance`).
-- What does a league read? The school's TV draw and its last three seasons against who it played, each against the league's average member; whether it played worse than the league's weakest member; its academics; its miles to the three nearest members; its ties; members in its state with more pull (`realign::case`).
-- When does a league shop? Always when it is under eight members, 80% of summers after it loses a member, 45% when its deal comes up within two seasons, 8% otherwise (`realign::shop_chance`).
+- What does a league read? The school's TV draw and its last three seasons against who it played, each against the league's average member; whether it played worse than the league's weakest member; its academics; its mean miles to the members; its ties; members in its state with more pull (`realign::case`).
+- When does a league shop? Always when it is under eight members, 80% of summers after it loses a member, 45% when its deal comes up within two seasons, 15% otherwise (`realign::shop_chance`).
+- Does a big league ever take a school from below that has played worse than its weakest member? No: that school's bar is out of reach (`realign::case`). Between power leagues and below them it only costs the read.
 - How many does it take? Up to four when it refills (under eight or a member lost), else two, and never past 18 members for a power league or 14 for the others (`realign::realign`, `POWER_MOST`, `OTHER_MOST`).
 - Does a school ever say no? Yes. A power school never steps down; a school from below says yes to a power league 95% of the time; any other move needs more pay after the exit fee, or (inside the Group of 5) a league much nearer home for about the same money (`realign::yes_chance`).
 - Can an FCS school be invited? Only by a league under eight members, which fills from below; its results read at 0.6 of an FBS season's (`realign::form`, `FCS_FORM`).
@@ -33,10 +34,10 @@ Against the members it will have next season (those staying and those announced 
 - 0.6 × its draw (its value ÷ the members' mean) + 0.4 × its form (its last three seasons' `season_share` ÷ the members' mean). 1 is an average member.
 - −0.15 when its form is under the league's weakest member's (`UNDER_THE_LOWEST`).
 - −0.5 × (the members' mean academics − its own, when lower) × the members' mean academics (`ACADEMICS`; AAU 1, R1 0.75, R2 0.5, other 0.25).
-- −0.25 × (its mean miles to the three nearest members − 500) ÷ 1,000, from 0 to 1 (`MAP`, `MAP_FREE`, `MAP_SPAN`; campus places from `geo::campus`).
+- −0.5 for a power league, −0.8 for the others, × (its mean miles to the members − 600) ÷ 1,200, from 0 to 1 (`MAP`, `MAP_SMALL`, `MAP_FREE`, `MAP_SPAN`; campus places from `geo::campus`).
 - +0.04 for each member (up to three) it has a listed rivalry with (`calendar::data::RIVALRIES`) or has shared a league with, in the world's seasons or its real past (`shared_league`).
 - −0.04 for each member in its state with more value (`TURF`).
-- The bar: 0.95, + 0.05 for each member past 14; 0.55 for a league under eight (`BAR`, `CROWDED`, `BAR_REBUILD`).
+- The bar: 0.95, + 0.05 for each member past 16; 0.55 for a league under eight; out of reach for a school from below to a power league when its form is under the weakest member's (`BAR`, `CROWDED`, `ROOMY`, `BAR_REBUILD`).
 
 What it does not read: a school's budget, facilities or basketball, a reduced media share for a newcomer, or a vote member by member.
 
@@ -44,14 +45,28 @@ What it does not read: a school's budget, facilities or basketball, a reduced me
 
 - From 2027, each July with the money year (`college::money_year`). Leagues shop in order of their members' mean value, the richest first, each on its own draw.
 - A shopping league reads every FBS school that fields a team (and the FCS when it is under eight), skips its own members, Notre Dame, schools already moving and a power school for a league below the power leagues, ranks those that clear the bar, and invites down the list up to its room. Each school is asked once a summer.
-- The school's answer (`yes_chance`): 0 for a power school to a league below; 0.95 from below to a power league; else 0.4 to 0.8 when 0.85 × the new pay − its pay − a fifth of its exit fee (2 × its pay from a power league, 0.8 × otherwise) is above 0; else 0.4 for a Group of 5 school when the new league's members are 30% nearer and the pay within 10%.
+- The school's answer (`yes_chance`): 0 for a power school to a league below; 0.95 from below to a power league; else 0.4 to 0.8 when 0.85 × the new pay − its pay − a tenth of its exit fee (2 × its pay from a power league, 0.8 × otherwise; `EXIT_YEARS`) is above 0; else 0.4 for a Group of 5 school when the new league's members are 30% nearer and the pay within 10%.
 - A move is announced that summer and takes effect on 1 July of the next season (`college::announce`, `switch`). An FCS school that moves up is FBS from that day.
+
+## Measured (seeds 743 and 757, scale 0.02, stand-in games, 2027-2036)
+
+Read with `realign_check` against the real moves of 2005-2025 (`realign_real.json`).
+
+| | Main before (seed 743) | Now, seed 743 | Now, seed 757 | Real 2005-2025 |
+|---|---|---|---|---|
+| FBS moves a season | 2.44 | 0.44 | 0.44 | 4.14 |
+| Into a power league from below | 6, all under half of FBS by form, 5 under the league's weakest | 0 | 0 | 14 in 21 seasons, form at the 83rd percentile, none under the weakest |
+| Power to power | 0 | 2 (Clemson and Florida State to the SEC, both top 10% by form) | 1 (Miami to the SEC, top 2%) | 21 in 21 seasons |
+| Below the power leagues | 16, nine of them into or out of the dead Missouri Valley and PCAA | 2 (UNLV and UTEP to the Pac-12) | 3 (Middle Tennessee to the MAC, San Jose State and UNLV to the Pac-12) | 50 in 21 seasons |
+| Deals of leagues with no team | Missouri Valley, PCAA | none | none | none |
+
+Why so few moves now: in these worlds no Group of 5 school plays as well as the power leagues' weakest member over three seasons (the Group of 5's best form 0.53 to 0.55, the power leagues' worst 0.53 to 0.55 in 2036; real top Group of 5 schools stand near the 85th percentile), so no school rises and no cascade starts behind it; the big Group of 5 leagues stand at 14, and FCS schools move up only into a league under eight.
 
 ## Where the knobs are
 
-- `world/finance/realign.rs`: `DRAW_WEIGHT`, `FORM_WEIGHT`, `UNDER_THE_LOWEST`, `ACADEMICS`, `MAP`, `MAP_FREE`, `MAP_SPAN`, `TIE`, `TURF`, `BAR`, `CROWDED`, `BAR_REBUILD`, `POWER_MOST`, `OTHER_MOST`, `SHOP_REBUILD`, `SHOP_LOST`, `SHOP_DEAL`, `SHOP_IDLE`, `FCS_FORM`.
+- `world/finance/realign.rs`: `DRAW_WEIGHT`, `FORM_WEIGHT`, `UNDER_THE_LOWEST`, `ACADEMICS`, `MAP`, `MAP_SMALL`, `MAP_FREE`, `MAP_SPAN`, `EXIT_YEARS`, `TIE`, `TURF`, `BAR`, `CROWDED`, `ROOMY`, `BAR_REBUILD`, `POWER_MOST`, `OTHER_MOST`, `SHOP_REBUILD`, `SHOP_LOST`, `SHOP_DEAL`, `SHOP_IDLE`, `FCS_FORM`.
 - `world/finance/college.rs`: `HOMES_TYPICAL`, `DEAL_ENDS`, `state_people`.
-- The measure: `cargo run --release -p afm-tools --bin realign_check -- [seed] [history_years] [future_years] [scale]` (`AFM_LOAD` reads a world, `AFM_SAVE` writes it, `AFM_READS=1` prints each league's six best reads).
+- The measure: `cargo run --release -p afm-tools --bin realign_check -- [seed] [history_years] [future_years] [scale]` (`AFM_LOAD` reads a world and `AFM_PLAY=1` plays it on, `AFM_BUILT` writes the world as built and `AFM_SAVE` as played, `AFM_READS=1` prints each league's six best reads and a power league's four best from below).
 
 ## Related pages
 

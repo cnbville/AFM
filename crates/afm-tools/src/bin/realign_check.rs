@@ -8,7 +8,9 @@
 //! into a power league from below, power to power, and below the power
 //! leagues.
 //! Usage: realign_check [seed] [history_years] [future_years] [scale]
-//! (`AFM_LOAD=<world file>` reads a world already played on instead).
+//! (`AFM_LOAD=<world file>` reads a world instead, `AFM_PLAY=1` plays it on
+//! `future_years`; `AFM_BUILT=<file>` writes the world as built and
+//! `AFM_SAVE=<file>` as played; `AFM_READS=1` prints each league's best reads).
 
 use afm_engine::world::data::Division;
 use afm_engine::world::program::{Program, season_share};
@@ -21,7 +23,17 @@ fn main() {
     let future: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(10);
     let scale: f64 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(0.02);
     let w = match std::env::var("AFM_LOAD") {
-        Ok(path) => afm_engine::save::read_world(std::path::Path::new(&path)).expect("read the world"),
+        Ok(path) => {
+            let mut w = afm_engine::save::read_world(std::path::Path::new(&path)).expect("read the world");
+            // AFM_PLAY=1: play the loaded world on `future` seasons.
+            if std::env::var("AFM_PLAY").is_ok() {
+                for _ in 0..future {
+                    w.advance_year();
+                    eprintln!("season {} played", w.year - 1);
+                }
+            }
+            w
+        }
         Err(_) => {
             let opts = WorldOptions {
                 seed,
@@ -32,6 +44,11 @@ fn main() {
                 ..Default::default()
             };
             let mut w = World::new_watched(opts, |w, secs| eprintln!("season {} built in {secs:.0}s", w.year - 1));
+            // AFM_BUILT=<file>: the world as built, before it plays on.
+            if let Ok(path) = std::env::var("AFM_BUILT") {
+                afm_engine::save::write_world(&w, std::path::Path::new(&path), "realign_check", "built", None)
+                    .expect("write the world");
+            }
             for _ in 0..future {
                 w.advance_year();
                 eprintln!("season {} played", w.year - 1);
@@ -53,6 +70,27 @@ fn main() {
 /// best, with the parts (`AFM_READS=1`).
 fn reads(w: &World) {
     use afm_engine::world::finance::realign;
+    // How the two levels' last three seasons meet: the Group of 5's best
+    // against the power leagues' worst.
+    let mut g5: Vec<(f64, &str)> = Vec::new();
+    let mut p4: Vec<(f64, &str)> = Vec::new();
+    for (p, x) in w.programs.iter().enumerate() {
+        if x.division != Division::FBS || !x.plays(w.year) {
+            continue;
+        }
+        let f = realign::form(x);
+        if afm_engine::world::finance::college::tier(w, p, w.year) == 0 {
+            p4.push((f, &x.real_name));
+        } else {
+            g5.push((f, &x.real_name));
+        }
+    }
+    g5.sort_by(|a, b| b.0.total_cmp(&a.0));
+    p4.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let show =
+        |v: &[(f64, &str)]| v.iter().take(8).map(|x| format!("{} {:.2}", x.1, x.0)).collect::<Vec<_>>().join(", ");
+    println!("\nlast three seasons' form, the Group of 5's best: {}", show(&g5));
+    println!("the power leagues' worst: {}", show(&p4));
     println!("\nthe leagues' best reads in {}:", w.year);
     for d in &w.finance.deals {
         let mut r: Vec<(f64, usize, realign::Case)> = (0..w.programs.len())
@@ -69,7 +107,13 @@ fn reads(w: &World) {
             .collect();
         r.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         println!("  {}:", d.conference);
-        for (_, p, c) in r.iter().take(6) {
+        // A power league's best from below too.
+        let below: Vec<&(f64, usize, realign::Case)> = r
+            .iter()
+            .filter(|x| power(&d.conference, w.year) && afm_engine::world::finance::college::tier(w, x.1, w.year) != 0)
+            .take(4)
+            .collect();
+        for (_, p, c) in r.iter().take(6).chain(below) {
             println!(
                 "    {} ({}): read {:.2} bar {:.2}, draw {:.2}, form {:.2}{}, schooling -{:.2}, {:.0} mi, ties {}, turf {}",
                 w.programs[*p].real_name,

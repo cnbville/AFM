@@ -31,17 +31,27 @@ use crate::world::program::{Program, season_share};
 pub const DRAW_WEIGHT: f64 = 0.6;
 pub const FORM_WEIGHT: f64 = 0.4;
 /// Off the read for a school that has played worse than the league's
-/// weakest member its last three seasons (none of the 14 real ones had).
+/// weakest member its last three seasons. A power league never takes one
+/// from below (none of the 14 real ones from 2005 to 2025 had); a move
+/// between two power leagues or below them can (19% and 26% of the real
+/// ones), as leagues fell apart or schools followed the money.
 pub const UNDER_THE_LOWEST: f64 = 0.15;
 /// Off the read for each step of academics under the league's average,
 /// times how much the league's own members hold it (a league of research
 /// universities minds most).
 pub const ACADEMICS: f64 = 0.5;
-/// Off the read at the most for a school far from the league (its three
-/// nearest members), from `MAP_FREE` miles to `MAP_FREE + MAP_SPAN`.
-pub const MAP: f64 = 0.25;
-pub const MAP_FREE: f64 = 500.0;
-pub const MAP_SPAN: f64 = 1000.0;
+/// Off the read at the most for a school far from the league (its mean
+/// miles to every member: every sport plays them all), from `MAP_FREE`
+/// miles to `MAP_FREE + MAP_SPAN`. A power league's money carries a far
+/// school with a big draw (USC and UCLA to the Big Ten); a smaller league's
+/// budget minds the miles more (`MAP_SMALL`).
+pub const MAP: f64 = 0.5;
+pub const MAP_SMALL: f64 = 0.8;
+pub const MAP_FREE: f64 = 600.0;
+pub const MAP_SPAN: f64 = 1200.0;
+/// The years a school spreads its exit fee over when it weighs a move:
+/// a move is for good.
+pub const EXIT_YEARS: f64 = 10.0;
 /// On the read for each member it has a rivalry with or shared a league
 /// with (up to three).
 pub const TIE: f64 = 0.04;
@@ -50,9 +60,10 @@ pub const TIE: f64 = 0.04;
 pub const TURF: f64 = 0.04;
 /// The members invite a school whose read reaches this (1 an average
 /// member: a league takes one a little under its average), plus
-/// `CROWDED` for each member past 14.
+/// `CROWDED` for each member past `ROOMY`.
 pub const BAR: f64 = 0.95;
 pub const CROWDED: f64 = 0.05;
+pub const ROOMY: usize = 16;
 /// A league under eight members, which FBS requires, takes what it can.
 pub const BAR_REBUILD: f64 = 0.55;
 /// Most members a power league and the others hold (the Big Ten's 18;
@@ -65,7 +76,7 @@ pub const OTHER_MOST: usize = 14;
 pub const SHOP_REBUILD: f64 = 1.0;
 pub const SHOP_LOST: f64 = 0.8;
 pub const SHOP_DEAL: f64 = 0.45;
-pub const SHOP_IDLE: f64 = 0.08;
+pub const SHOP_IDLE: f64 = 0.15;
 /// An FCS school's results read at this share of an FBS school's (an FCS
 /// champion reads like a middling Group of 5 team).
 pub const FCS_FORM: f64 = 0.6;
@@ -81,7 +92,7 @@ pub struct Case {
     pub above_lowest: bool,
     /// Its academics' gap under the league's average, times how much the league holds them.
     pub schooling: f64,
-    /// The mean miles to its three nearest members.
+    /// The mean miles to its members.
     pub miles: f64,
     /// Members it has a rivalry with or shared a league with.
     pub ties: u32,
@@ -183,10 +194,9 @@ pub fn case(w: &World, p: usize, c: &str, year: i32) -> Option<Case> {
     let acad = m.iter().map(|&q| academics(w.programs[q].academic_tier)).sum::<f64>() / n;
     let schooling = (acad - academics(me.academic_tier)).max(0.0) * acad;
     let here = geo::campus(me.state, &me.city);
-    let mut miles: Vec<f64> =
-        m.iter().map(|&q| geo::miles_between(here, geo::campus(w.programs[q].state, &w.programs[q].city))).collect();
-    miles.sort_by(f64::total_cmp);
-    let near = miles.iter().take(3).sum::<f64>() / miles.len().min(3) as f64;
+    let near =
+        m.iter().map(|&q| geo::miles_between(here, geo::campus(w.programs[q].state, &w.programs[q].city))).sum::<f64>()
+            / n;
     let ties = m.iter().filter(|&&q| rivals(me, &w.programs[q]) || shared_league(me, &w.programs[q])).count() as u32;
     let turf = m.iter().zip(&values).filter(|(q, v)| w.programs[**q].state == me.state && **v > mine).count() as u32;
     let mut read = DRAW_WEIGHT * draw + FORM_WEIGHT * form_rel;
@@ -194,10 +204,16 @@ pub fn case(w: &World, p: usize, c: &str, year: i32) -> Option<Case> {
         read -= UNDER_THE_LOWEST;
     }
     read -= ACADEMICS * schooling;
-    read -= MAP * clamp((near - MAP_FREE) / MAP_SPAN, 0.0, 1.0);
+    read -= if power(c, year) { MAP } else { MAP_SMALL } * clamp((near - MAP_FREE) / MAP_SPAN, 0.0, 1.0);
     read += TIE * ties.min(3) as f64;
     read -= TURF * turf as f64;
-    let bar = if m.len() < 8 { BAR_REBUILD } else { BAR + CROWDED * m.len().saturating_sub(14) as f64 };
+    let bar = if m.len() < 8 {
+        BAR_REBUILD
+    } else if !above_lowest && power(c, year) && tier(w, p, year) != 0 {
+        f64::INFINITY
+    } else {
+        BAR + CROWDED * m.len().saturating_sub(ROOMY) as f64
+    };
     Some(Case { draw, form: form_rel, above_lowest, schooling, miles: near, ties, turf, read, bar })
 }
 
@@ -229,7 +245,7 @@ fn yes_chance(w: &World, p: usize, c: &str, year: i32) -> f64 {
     let v = media_value(w, p);
     let new_pay = d.k as f64 * (mean * m.len() as f64 + v) / (m.len() + 1) as f64 * 1.035f64.powi((year - 2026).max(0));
     let exit = own_pay * if from_power { 2.0 } else { 0.8 };
-    let gain = 0.85 * new_pay - own_pay - exit / 5.0;
+    let gain = 0.85 * new_pay - own_pay - exit / EXIT_YEARS;
     if gain > 0.0 {
         return clamp(0.4 + gain / own_pay.max(1.0e6), 0.4, 0.8);
     }
