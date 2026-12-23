@@ -300,7 +300,7 @@ pub(crate) fn heard(w: &World, c: u32) -> Option<&Yours> {
 
 /// Whether you did an act or knew of it: yours, or one your office brought
 /// you.
-pub(super) fn you_knew(a: &Act) -> bool {
+pub fn you_knew(a: &Act) -> bool {
     a.by == Party::You || a.knew.iter().any(|x| x.who == Party::You)
 }
 
@@ -318,7 +318,7 @@ fn staff(p: Party) -> bool {
 // --- Words ------------------------------------------------------------------------------
 
 /// Someone in an act, in a few words.
-pub(super) fn party_words(w: &World, p: Party) -> String {
+pub fn party_words(w: &World, p: Party) -> String {
     match p {
         Party::You => "You".into(),
         Party::Coach(c) => w.coaches.get(c).map_or_else(|| "A coach".into(), |x| x.name.clone()),
@@ -352,7 +352,7 @@ pub(super) fn party_words(w: &World, p: Party) -> String {
 
 /// An act in a line: who and what, by the rule's name when its own words
 /// are missing.
-pub(crate) fn act_words(w: &World, a: &Act) -> String {
+pub fn act_words(w: &World, a: &Act) -> String {
     if matches!(a.at, Org::School(_))
         && let Some(x) = super::school_seat::act_words(w, a)
     {
@@ -375,7 +375,7 @@ pub(crate) fn act_words(w: &World, a: &Act) -> String {
 }
 
 /// A case's acts in a line, by their rules.
-pub(super) fn case_words(w: &World, c: u32) -> String {
+pub fn case_words(w: &World, c: u32) -> String {
     let x = &w.infractions.cases[c as usize];
     let mut names: Vec<&str> = Vec::new();
     for &k in &x.acts {
@@ -389,7 +389,7 @@ pub(super) fn case_words(w: &World, c: u32) -> String {
 }
 
 /// Who knows of an act, in words: up to four of its people beside you.
-pub(super) fn knowers_words(w: &World, a: &Act) -> String {
+pub fn knowers_words(w: &World, a: &Act) -> String {
     let v: Vec<String> =
         knowers::knowers(a).into_iter().filter(|x| x.0 != Party::You).take(4).map(|x| party_words(w, x.0)).collect();
     if v.is_empty() { "nobody else".into() } else { crate::world::folk::claims::words::list(&v) }

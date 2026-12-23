@@ -94,7 +94,7 @@ Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infrac
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| IS1-IS3 | The screens | Not started | The lanes they show |
+| IS2-IS3 | The screens (IS1, Compliance, built 2026-12-22 for the college seat) | Not started | The lanes they show |
 
 ## 7. Logic and screen lanes L1-L8: entries left
 
