@@ -291,7 +291,7 @@ fn suspend(w: &mut World, p: usize, games: u8) {
     let forum = Forum::Rules(crate::calendar::infractions::Body::Ncaa);
     let mut c = inf::Case::new(w, forum, Org::Program(p), Channel::Paper);
     c.ruled = true;
-    c.penalties.push(Penalty::Suspension { program: p, season, interim: None, games });
+    c.penalties.push(Penalty::Suspension { program: p, season, interim: None, games, coach: None });
     w.infractions.cases.push(c);
 }
 

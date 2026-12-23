@@ -391,7 +391,7 @@ fn every_game_of_a_season_is_on_one_coachs_record() {
         let forum = Forum::Rules(crate::calendar::infractions::Body::Ncaa);
         let mut c = inf::Case::new(&w, forum, Org::Program(p), Channel::Paper);
         c.ruled = true;
-        c.penalties.push(Penalty::Suspension { program: p, season, interim: None, games: 6 });
+        c.penalties.push(Penalty::Suspension { program: p, season, interim: None, games: 6, coach: None });
         w.infractions.cases.push(c);
     }
     // Saved and read again halfway, with men suspended.
