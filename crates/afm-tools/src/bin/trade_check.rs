@@ -144,6 +144,9 @@ fn probe(w: &World) {
         (0..w.clubs.len()).filter(|&t| afm_engine::world::franchise::active_in(w, t, year)).collect();
     let mut men = [0u32; 5];
     let mut sold = [0u32; 5];
+    let mut cleared = [0u32; 5];
+    let mut first = [0u32; 5];
+    let mut ahead = [0u32; 3];
     let mut over = [Vec::<f64>::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()];
     for &t in &clubs {
         for (k, list) in w.clubs[t].depth.iter().enumerate() {
@@ -163,20 +166,41 @@ fn probe(w: &World) {
                 };
                 men[g] += 1;
                 let ask = bargain::reservation(w, t, i).max(30.0) * 1.05;
-                let best = clubs
+                let Some((o, best)) = clubs
                     .iter()
                     .filter(|&&o| o != t && w.clubs[o].office.mode != Mode::Rebuild)
-                    .map(|&o| deals::player_points(w, o, i))
-                    .fold(f64::MIN, f64::max);
-                if best >= ask {
+                    .map(|&o| (o, deals::player_points(w, o, i)))
+                    .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+                else {
+                    continue;
+                };
+                if best < ask {
+                    continue;
+                }
+                cleared[g] += 1;
+                // The package at the middle of the gap, as the window builds
+                // it, must be worth 95% of the ask on the seller's chart.
+                let lim = bargain::Limits { back: true, draft_only: None, cond: true, swap: true };
+                let price = ask + (best - ask) * 0.5;
+                let Some(pk) = bargain::build(w, o, t, i, price, lim) else { continue };
+                if pk.worth >= ask * 0.95 {
                     sold[g] += 1;
                     over[g].push(best - ask);
+                    let firsts = pk.picks.iter().filter(|p| p.round == 1).count();
+                    if firsts > 0 {
+                        first[g] += 1;
+                    }
+                    for p in &pk.picks {
+                        ahead[((p.year - last - 1).max(0) as usize).min(2)] += 1;
+                    }
                 }
             }
         }
     }
     println!("men off the starting places by drafts since his 0/1/2/3+/undrafted: {men:?}");
-    println!("a buyer's points clear the ask: {sold:?}");
+    println!("a buyer's points clear the ask: {cleared:?}");
+    println!("and his package is worth 95% of it to the seller: {sold:?}, a first in it: {first:?}");
+    println!("the packages' picks by drafts past the next: {ahead:?}");
     for (g, v) in over.iter_mut().enumerate() {
         v.sort_by(f64::total_cmp);
         let med = v.get(v.len() / 2).copied().unwrap_or(0.0);
