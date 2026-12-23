@@ -8957,8 +8957,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         .filter_map(|&(k, _)| {
             let j = held[k]?.program;
             let who = pool[k].person;
-            let me = |j: usize| me_of(j, k);
-            // Read again here: the world has moved since `open_at`.
+            // Read again here: the world has moved since `me_of` and `open_at`.
+            let me = |j: usize| {
+                if w.people[who].stage == Stage::College { super::spot_room::me(w, who, j) } else { me_hs[k] }
+            };
             let room = |j: usize| start.open(j, who, w.people[who].player.position, me(j), horizon[k]);
             let offers = Offers {
                 w,
@@ -8981,7 +8983,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let j = held[k]?.program;
             let i = pool[k].person;
             let p = &w.people[i];
-            let me = |j: usize| me_of(j, k);
+            let me = |j: usize| if p.stage == Stage::College { super::spot_room::me(w, i, j) } else { me_hs[k] };
             let room = |j: usize| start.open(j, i, w.people[i].player.position, me(j), horizon[k]);
             let offers = Offers {
                 w,
