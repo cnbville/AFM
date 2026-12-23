@@ -726,6 +726,17 @@ Every size is Claude's: proposed, not confirmed. How it works: `docs/reference/h
 - Cain, on the coordinator's list ("agreed on all"): breaking a plan you agreed with a player costs you his trust. A plan counts as broken when you break it, not when something outside your control stops it, such as his injury.
 - Built 2026-12-22 (`world/folk/plans.rs`; `docs/reference/how-it-works/live-talks.md`, "Plans he counts on"). Claude's picks, proposed, not confirmed: a third of a broken promise's cost (`PLAN_SHARE` 0.35), half of that when you tell him to his face it has changed (`CHANGED_SHARE`), his own trust and mood only, nothing gained when a plan happens, a hope or a maybe never judged, a plan about something you don't decide only remembered.
 
+## 59. Staffs hold January places for transfers by their head coach's habit (thread "Hold January places for transfers", 2026-12-23)
+
+The question, from the gap read on recruiting: may staffs hold some January places back for transfers, depending on the head coach's habits? Cain, 2026-12-23: "yes".
+
+1. It changes how the January room of 2026-12-10 sizes its places: not only the men a staff expects to lose, but the share of its class its head coach means to take from the portal.
+2. No flat quota. The share comes from the real count by level and season, the real program, the head coach's time there and the man himself.
+3. His condition of 2026-12-10 stands (never pass on a high schooler good enough and later sign a worse or equal player), read on the day the transfer would play: next fall, not the kid's average over four years.
+4. Your own board stays yours: it holds nothing unless you leave places open.
+
+What comes from the count and what is Claude's (proposed, not confirmed): `docs/reference/how-it-works/recruiting.md`, "The January room".
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

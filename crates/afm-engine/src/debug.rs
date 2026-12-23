@@ -302,6 +302,13 @@ pub fn starters_stay(on: bool) {
     crate::world::who_leaves::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// The class plans as they were before a head coach's habit held January
+/// places for transfers (`world::transfer_habit`), for a before and after on
+/// one build.
+pub fn no_transfer_habit(on: bool) {
+    crate::world::transfer_habit::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Each program's plan for the next class today: (places, those kept for the
 /// winter window's transfers, the mean level asked of a recruit there).
 pub fn planned_places(w: &World) -> Vec<(usize, usize, Option<f64>)> {
