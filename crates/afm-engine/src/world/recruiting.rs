@@ -9881,7 +9881,59 @@ pub(crate) fn window_open(w: &World, j: usize) -> bool {
 pub(crate) fn cut_enters(w: &mut World, i: usize) -> bool {
     let p = &w.people[i];
     let Some(c) = p.college.filter(|_| p.stage == Stage::College && p.cut_here().is_some()) else { return false };
-    if p.cal.portal.is_some() || !window_open(w, c) {
+    if !window_open(w, c) {
+        return false;
+    }
+    sent_enters(w, i, c, Why::Cut)
+}
+
+/// A man his school dismissed looks for another the same day, while
+/// transfers are still looking for one (from the winter window to fall
+/// camp, `portal_camp`): the windows bind a man who chooses to leave, not
+/// one with no team. In the season he waits for the winter window, his
+/// first chance to play again. True when he entered.
+pub(crate) fn dismissed_enters(w: &mut World, i: usize) -> bool {
+    let p = &w.people[i];
+    let Some(c) = p.college.filter(|_| p.stage == Stage::College && p.cut_here().is_none()) else { return false };
+    if p.cal.declare_plan == Some(true)
+        || w.portal_market.as_ref().is_none_or(|m| super::ncaa::service_owed(&w.programs[c], p, m.label))
+    {
+        return false;
+    }
+    if !sent_enters(w, i, c, Why::Dismissed) {
+        return false;
+    }
+    if serious_matter(w, i)
+        && let Some(m) = w.portal_market.as_mut()
+    {
+        m.serious.insert(i);
+    }
+    if let Some(cs) = w.college.as_mut() {
+        cs.out.insert(w.people[i].player.id, "entered the transfer portal");
+    }
+    true
+}
+
+/// Whether what he was dismissed for closes most schools' doors to him
+/// (`offfield::Kind::serious`); a dismissal with no matter on file draws
+/// the class model's share.
+fn serious_matter(w: &World, i: usize) -> bool {
+    let id = w.people[i].player.id;
+    let share = w
+        .folk
+        .offfield
+        .matters
+        .get(&id)
+        .and_then(|m| m.kind)
+        .map_or(PIPELINE.college_trouble.serious_share, super::folk::offfield::Kind::serious);
+    key_uniform(w.options.seed as u64 ^ 0x5E10_u64 ^ ((w.year as u64) << 24), id as u64) < share
+}
+
+/// A man his school sent off enters the open market today (`cut_enters`,
+/// `dismissed_enters`): his own days to decide, no season left out.
+fn sent_enters(w: &mut World, i: usize, c: usize, why: Why) -> bool {
+    let p = &w.people[i];
+    if p.cal.portal.is_some() {
         return false;
     }
     let Some(market) = w.portal_market.as_ref() else { return false };
@@ -9896,7 +9948,7 @@ pub(crate) fn cut_enters(w: &mut World, i: usize) -> bool {
     let seed = w.options.seed as u64 ^ ((market.label as u64) << 24) ^ 0xA5;
     let decide_in = 3 + (22.0 * (1.0 - q) * key_uniform(seed ^ 0xD7, p.player.id as u64)).round() as i32;
     let today = w.today;
-    if let Some(e) = enter_portal(w, i, c, today, today.add(decide_in), Why::Cut, None) {
+    if let Some(e) = enter_portal(w, i, c, today, today.add(decide_in), why, None) {
         w.calendar.post(e);
     }
     w.log.portal_entries += 1;
@@ -10412,6 +10464,14 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             }
             continue;
         }
+        // Dismissed while no window was open (`dismissed_enters`): the first
+        // one after it, whichever it is.
+        if super::folk::rules::is_dismissed(w, p.player.id, today) {
+            if !super::college::no_season_left(p, div, label) && p.cal.declare_plan != Some(true) {
+                entrants.push((i, Why::Dismissed));
+            }
+            continue;
+        }
         // His draw for this window. It must be uniform: it was a squeezed
         // normal (most draws near 0.5), so an 18% lean came true about 3% of
         // the time and the portal ran at about a tenth of its real size
@@ -10479,10 +10539,6 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         if which == PortalWindow::Winter && !w.programs[c].plays(label + 1) && !done && p.cal.declare_plan != Some(true)
         {
             entrants.push((i, Why::ProgramDropped));
-            continue;
-        }
-        if !done && p.player.history.last().is_some_and(|h| h.events.has(crate::player::DevelopmentEvent::Dismissed)) {
-            entrants.push((i, Why::Dismissed));
             continue;
         }
         if done || div == Division::JUCO || p.cal.declare_plan == Some(true) {
@@ -10694,7 +10750,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             today.add((len * (1.0 - q).powi(2) * key_uniform(seed ^ 0xE7, id)).floor() as i32)
         };
         let decide_in = 3 + (22.0 * (1.0 - q) * key_uniform(seed ^ 0xD7, id)).round() as i32;
-        if why == Why::Dismissed && w.people[i].rng.chance(PIPELINE.college_trouble.serious_share) {
+        if why == Why::Dismissed && serious_matter(w, i) {
             serious.insert(i);
         }
         // Told he has no future here (or to play elsewhere): no talk to ask

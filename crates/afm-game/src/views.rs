@@ -727,8 +727,8 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
     if let Some(e) = p.cal.portal {
         return portal_words(e, w.today);
     }
-    if p.cal.trouble {
-        return "Suspended".into();
+    if let Some(s) = afm_engine::world::folk::offfield::status(w, p.player.id) {
+        return s;
     }
     if p.cal.academic_sit {
         return "Academically ineligible".into();
