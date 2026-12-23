@@ -1,0 +1,64 @@
+name: Seed check
+# Proves one seed builds one world: three copies of a world from the same
+# seed and the same compiled tool, each on its own machine (one held to three
+# of its four cores), compared store by store at every season's end
+# (`AFM_PRINTS`, tools/seed-check/compare.py). Each leg runs up to `pause`
+# minutes, then hands its half-built worlds on (seed-leg.yml), and the copies
+# are compared after every leg, so a split stops the run early and names its
+# first season and its stores. A full 30-year world takes three or four legs,
+# most of a day. The result is the run's notices, which the API shows too
+# (`gh api repos/cnbville/AFM/check-runs/<job id>/annotations`). By hand
+# (Actions, Seed check, Run workflow).
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Seed (a new one)"
+        required: true
+      years:
+        description: "Years of history"
+        default: "30"
+      scale:
+        description: "World scale"
+        default: "1"
+      pause:
+        description: "Minutes after which a leg stops at a season's end"
+        default: "270"
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --bin afm_world
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seed-tool
+          path: target/release/afm_world
+          retention-days: 5
+  leg1:
+    needs: tools
+    uses: ./.github/workflows/seed-leg.yml
+    with: { leg: 1, seed: "${{ inputs.seed }}", years: "${{ inputs.years }}", scale: "${{ inputs.scale }}", pause: "${{ inputs.pause }}" }
+  leg2:
+    needs: leg1
+    if: needs.leg1.outputs.more == 'yes'
+    uses: ./.github/workflows/seed-leg.yml
+    with: { leg: 2, seed: "${{ inputs.seed }}", years: "${{ inputs.years }}", scale: "${{ inputs.scale }}", pause: "${{ inputs.pause }}" }
+  leg3:
+    needs: leg2
+    if: needs.leg2.outputs.more == 'yes'
+    uses: ./.github/workflows/seed-leg.yml
+    with: { leg: 3, seed: "${{ inputs.seed }}", years: "${{ inputs.years }}", scale: "${{ inputs.scale }}", pause: "${{ inputs.pause }}" }
+  leg4:
+    needs: leg3
+    if: needs.leg3.outputs.more == 'yes'
+    uses: ./.github/workflows/seed-leg.yml
+    with: { leg: 4, seed: "${{ inputs.seed }}", years: "${{ inputs.years }}", scale: "${{ inputs.scale }}", pause: "0" }

@@ -100,7 +100,7 @@ const NAV_SCREENS = [
   { go: "fo_expiring", label: "Deals and tags", icon: "tag", sec: "office", seats: ["nfl"], when: "head", also: ["Extensions", "Franchise tag"] },
   { go: "fo_market", label: "Free agency", icon: "fa", sec: "office", seats: ["nfl"], when: "head" },
   { go: "fo_trades", label: "Trades", icon: "trade", sec: "office", seats: ["nfl"], when: "head" },
-  { go: "fo_moves", label: "Roster moves", icon: "cut", sec: "office", seats: ["nfl"], when: "head", also: ["Cuts", "Practice squad", "Waivers"] },
+  { go: "fo_moves", label: "Roster moves", icon: "cut", sec: "office", seats: ["nfl"], when: "head", also: ["Cuts", "Release", "Practice squad", "Injured reserve", "Waivers"] },
   { go: "recruit_find", label: "Find recruits", icon: "find", sec: "office", seats: ["college"], when: "head" },
   { go: "visits_desk", label: "Visits", icon: "visit", sec: "office", seats: ["college"], when: "head" },
   { go: "portal_desk", label: "Transfer portal", icon: "portal", sec: "office", seats: ["college"], when: "head" },
