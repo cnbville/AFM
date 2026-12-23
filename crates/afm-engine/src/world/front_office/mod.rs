@@ -198,7 +198,7 @@ impl Duty {
                 "Your staff puts the best varsity players up and the young ones on JV and the freshman team."
             }
             Duty::InjuredReserve => {
-                "Your medical staff puts a player out past the list's minimum on injured reserve and brings him back healed while returns last."
+                "Your medical staff puts a player out past the list's minimum, or past your last game once you're out of the race, on injured reserve and brings him back healed while returns last."
             }
             Duty::Players => "Your position coaches carry a word with a player that you left to them from a letter.",
             Duty::Install => {

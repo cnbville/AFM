@@ -81,6 +81,7 @@ fn game(w: &mut World, p: usize, d: Date, lines: &[(u32, u32)], hurt: &[u32]) {
         whistle: None,
         mine: None,
         hurt: hurt.to_vec(),
+        rested: Vec::new(),
     });
 }
 

@@ -69,6 +69,7 @@
 .fo-form input[type="range"] { accent-color: var(--accent); width: 100%; }
 .fo-check { display: flex !important; align-items: center; gap: 8px !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; color: var(--fg) !important; font-weight: 600 !important; cursor: pointer; }
 .fo-check input { accent-color: var(--accent); width: 16px; height: 16px; }
+.fo-rowacts { display: inline-flex; gap: 6px; }
 .fo-warn { padding: 10px 14px; border-radius: 14px; font-size: 13px; line-height: 1.45; background: color-mix(in oklab, var(--live) 14%, transparent); box-shadow: inset 3px 0 0 var(--live); }
 .fo-voidrow td { color: var(--fg3); font-style: italic; }
 .fo-patience { display: inline-block; width: 90px; height: 6px; border-radius: 6px; background: var(--fill-2); overflow: hidden; vertical-align: middle; margin-left: 8px; }

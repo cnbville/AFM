@@ -523,6 +523,58 @@ pub fn draft_scales(w: &mut crate::world::World) -> [Vec<ArmPick>; 2] {
     out
 }
 
+/// A trade in a draft made for `draft_nights`.
+#[derive(Clone, Debug)]
+pub struct NightTrade {
+    pub pick: u32,
+    pub round: u32,
+    /// What the buyer gave, in the draft's own words: "pick 19 and pick 43
+    /// and a 2027 round 1 pick".
+    pub gave: String,
+    /// Who he took with the pick, if he still held it.
+    pub took: Option<(usize, crate::positions::Position)>,
+    /// Both GMs' charts: the classic one, or the surplus chart.
+    pub classic: [bool; 2],
+}
+
+/// This morning's draft made whole once for each seed, for what the trades
+/// on the clock cost and how many there are (`draft_trade_check`; trial
+/// tooling only): the boards and the needs stay, who calls whom is drawn
+/// again. The world is left as it was, with its draft set up.
+pub fn draft_nights(w: &mut crate::world::World, seeds: &[u32]) -> Vec<Vec<NightTrade>> {
+    let own = w.options.seed;
+    let run = crate::world::recruiting::draft_begin(w);
+    let mut out = Vec::new();
+    for &s in seeds {
+        w.options.seed = s;
+        let depth: Vec<_> = w.nfl.iter().map(|t| t.depth.clone()).collect();
+        let mut r = run.clone();
+        while crate::world::recruiting::draft_step(w, &mut r, None, None) {}
+        for (t, d) in w.nfl.iter_mut().zip(depth) {
+            t.depth = d;
+        }
+        out.push(
+            r.swaps
+                .iter()
+                .map(|x| NightTrade {
+                    pick: x.2,
+                    round: r.board[x.2 as usize - 1].1,
+                    gave: x.3.clone(),
+                    took: r
+                        .picked
+                        .iter()
+                        .find(|p| p.1 == x.2 && p.2 == x.0)
+                        .map(|p| (p.0, w.people[p.0].player.position)),
+                    classic: [x.0, x.1].map(|t| w.clubs[t].office.gm.classic_chart),
+                })
+                .collect(),
+        );
+    }
+    w.options.seed = own;
+    w.draft_run = Some(run);
+    out
+}
+
 /// A whole draft made from `r` on its own copy of the league's depth charts,
 /// the only part of the world a pick changes before the night's picks go on
 /// the books.
@@ -766,6 +818,174 @@ fn cfp_season(w: &World, cs: &crate::world::college::CollegeSeason) -> String {
 /// (`recruiting::academy_applicant`), for trial tools.
 pub fn academy_applicant(p: &crate::world::Person) -> bool {
     crate::world::recruiting::academy_applicant(p)
+}
+
+/// A club's cut ranking as its staff sees it (`pro::cut_scores`), best
+/// first: (person, score, the club's read of him), for trial tools.
+pub fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64, f64)> {
+    crate::world::pro::cut_scores(w, t).into_iter().map(|(i, s)| (i, s, crate::world::pro::grade(w, t, i))).collect()
+}
+
+/// A club in the last week of a made-up season (`rest_run`): what it still
+/// played for, and how its regulars' snaps and its margin moved between
+/// the same game with the men held back and with everyone playing.
+#[derive(Clone, Debug)]
+pub struct RestRow {
+    pub year: i32,
+    pub club: usize,
+    pub race: crate::world::rest::Race,
+    /// The share of its regulars it held back.
+    pub share: f32,
+    /// Each regular: position, his snaps with the rest and without.
+    pub men: Vec<(crate::positions::Position, u32, u32)>,
+    /// Its margin with the rest less its margin without.
+    pub margin: i32,
+}
+
+/// A club-week out of the race behind a veteran with a young quarterback on
+/// the roster: his draft round (8 undrafted) and whether he got the job.
+pub type TrialRow = (usize, usize, u32, bool);
+
+/// The late season read, one made-up season on a world whose NFL season has
+/// begun (rest starters): every game to the last weeks is drawn from the
+/// clubs' strengths, the last nine weeks' mornings run as the game runs
+/// them, and the last week's games play twice on the engine. The world's
+/// season is put back afterwards.
+pub fn rest_run(w: &mut crate::world::World, seed: u32) -> (Vec<RestRow>, Vec<TrialRow>) {
+    use crate::world::{nfl_year, pro, rest};
+    let kept = (w.nfl_season.clone(), w.options.seed, w.today, w.calendar.clone());
+    let depth: Vec<_> = w.clubs.iter().map(|c| c.depth.clone()).collect();
+    w.options.seed = seed;
+    let n = w.nfl.len();
+    if let Some(s) = w.nfl_season.as_mut() {
+        s.started = true;
+        s.booked = false;
+        s.stretch = Default::default();
+        s.results.clear();
+        for v in [&mut s.wins, &mut s.losses, &mut s.ties, &mut s.div_wins] {
+            v.iter_mut().for_each(|x| *x = 0);
+        }
+        s.slots.iter_mut().flatten().for_each(|x| x.played = false);
+    }
+    // Before the season has kicked off, its strengths as they stand today.
+    if w.nfl_season.as_ref().is_some_and(|s| s.z.len() != n || s.z.iter().all(|z| *z == 0.0)) {
+        nfl_year::read_strengths(w);
+    }
+    let weeks = w.nfl_season.as_ref().map_or(0, |s| s.weeks.len());
+    let (mut rows, mut trials) = (Vec::new(), Vec::new());
+    for k in 0..weeks {
+        let mut days: Vec<_> = w.nfl_season.as_ref().unwrap().slots[k].iter().map(|x| x.at.date).collect();
+        days.sort_unstable();
+        days.dedup();
+        let Some(&first) = days.first() else { continue };
+        if k + 9 >= weeks {
+            let mut wed = first;
+            while wed.weekday() != crate::calendar::Weekday::Wed {
+                wed = wed.add(-1);
+            }
+            if wed != first {
+                w.today = wed;
+                rest::day(w, wed);
+            }
+        }
+        for &d in &days {
+            w.today = d;
+            if k + 9 >= weeks {
+                let open: Vec<(usize, u32)> = (0..n)
+                    .filter(|&t| rest::race(w, t).is_some_and(|r| r.done()) && rest::trial(w, t).is_none())
+                    .filter(|&t| {
+                        let s = w.nfl_season.as_ref().unwrap();
+                        s.weeks[k].iter().zip(&s.slots[k]).any(|(g, x)| x.at.date == d && (g.0 == t || g.1 == t))
+                    })
+                    .filter_map(|t| {
+                        let y = rest::young_qb(w, t)?.1;
+                        Some((t, w.people[y].pro.as_ref().and_then(|c| c.draft).map_or(8, |x| x.1)))
+                    })
+                    .collect();
+                rest::day(w, d);
+                trials.extend(open.into_iter().map(|(t, r)| (k, t, r, rest::trial(w, t).is_some())));
+            }
+            let s = w.nfl_season.as_ref().unwrap();
+            let today: Vec<usize> = (0..s.weeks[k].len()).filter(|&g| s.slots[k][g].at.date == d).collect();
+            if k + 1 == weeks {
+                rows.extend(rest_games(w, k, &today));
+            }
+            let s = w.nfl_season.as_mut().unwrap();
+            for g in today {
+                let (h, a) = s.weeks[k][g];
+                let p = nfl_year::win_prob_on(s, h, a, nfl_year::HOME, d);
+                let home = crate::world::season::key_uniform(seed as u64 ^ (k as u64) << 32 ^ 0x4E57, g as u64) < p;
+                let (win, lose) = if home { (h, a) } else { (a, h) };
+                s.wins[win] += 1;
+                s.losses[lose] += 1;
+                s.div_wins[win] += u32::from(s.div[h] == s.div[a]);
+                s.results.push((h as u8, a as u8, if home { 1 } else { -1 }));
+                s.slots[k][g].played = true;
+            }
+        }
+    }
+    (w.nfl_season, w.options.seed, w.today, w.calendar) = kept;
+    for (c, d) in w.clubs.iter_mut().zip(depth) {
+        c.depth = d;
+    }
+    pro::mirror(w);
+    (rows, trials)
+}
+
+/// A day's last-week games, each played with the men held back and without.
+fn rest_games(w: &mut crate::world::World, k: usize, games: &[usize]) -> Vec<RestRow> {
+    use crate::world::{pro, rest};
+    let s = w.nfl_season.as_ref().unwrap();
+    let list: Vec<pro::games::Fixture> = games
+        .iter()
+        .map(|&g| pro::games::Fixture {
+            home: s.weeks[k][g].0,
+            away: s.weeks[k][g].1,
+            at: s.slots[k][g].at,
+            neutral: false,
+            loud: 0.0,
+            seed: w.options.seed as u64 ^ (g as u64) << 40,
+            playoff: false,
+        })
+        .collect();
+    let with = pro::games::play(w, &list);
+    let regulars: Vec<Vec<usize>> = (0..w.clubs.len()).map(|t| rest::regulars(w, t).0).collect();
+    let stretch = std::mem::take(&mut w.nfl_season.as_mut().unwrap().stretch.rest);
+    let without = pro::games::play(w, &list);
+    w.nfl_season.as_mut().unwrap().stretch.rest = stretch;
+    let mut out = Vec::new();
+    for (f, (a, b)) in list.iter().zip(with.iter().zip(&without)) {
+        let (Some((a, _)), Some((b, _))) = (a, b) else { continue };
+        for (side, t) in [f.home, f.away].into_iter().enumerate() {
+            let snaps = |r: &crate::game::GameResult, id: u32| {
+                r.stats.players[side].get(&id).map_or(0, |l| l.snaps_off + l.snaps_def)
+            };
+            let margin = |r: &crate::game::GameResult| r.stats.score[side] - r.stats.score[1 - side];
+            out.push(RestRow {
+                year: w.year,
+                club: t,
+                race: rest::race(w, t).unwrap_or_default(),
+                share: w
+                    .nfl_season
+                    .as_ref()
+                    .unwrap()
+                    .stretch
+                    .rest
+                    .get(t)
+                    .filter(|r| r.day == Some(w.today))
+                    .map_or(0.0, |r| r.share),
+                men: regulars[t]
+                    .iter()
+                    .map(|&i| {
+                        let p = &w.people[i].player;
+                        (p.position, snaps(a, p.id), snaps(b, p.id))
+                    })
+                    .collect(),
+                margin: margin(a) - margin(b),
+            });
+        }
+    }
+    out
 }
 
 /// The rest of this season's high school games on the stand-in, for a

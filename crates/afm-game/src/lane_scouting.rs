@@ -1682,12 +1682,10 @@ fn board_list(w: &mut World, id: u32, list: u8, on: bool) -> Result<(), String> 
 pub(crate) fn offer_json(w: &World, l: &live::LiveDraft, o: &live::TradeOffer, k: usize) -> Value {
     let slot_text = |s: usize| l.run.board.get(s).map_or(String::new(), |x| format!("pick {} (round {})", s + 1, x.1));
     let mut gets = vec![slot_text(o.their_slot)];
-    if let Some(s) = o.slot_extra {
-        gets.push(slot_text(s));
-    }
-    if let Some(r) = o.future {
-        gets.push(format!("their {} round {r} pick", w.year + 1));
-    }
+    gets.extend(o.slots.iter().map(|&s| slot_text(s)));
+    // Theirs when they come up for your pick, yours when you go up for one.
+    let whose = if o.after.is_some() { "their" } else { "your" };
+    gets.extend(o.futures.iter().map(|(y, r)| format!("{whose} {y} round {r} pick")));
     json!({
         "k": k,
         "from": team_brief(w, TeamRef::Nfl(o.from)),

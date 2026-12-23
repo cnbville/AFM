@@ -877,6 +877,29 @@ impl<'a> Side<'a> {
                 })
     }
 
+    /// The man back for a punt: the chart's, or once he is hurt or at his
+    /// snap limit the next returner, then the fastest man at receiver or
+    /// corner who can go.
+    fn punt_returner(&self) -> usize {
+        let first = self.depth.punt_returner;
+        let ok = |i: usize| !self.out[i] && !self.spent(i);
+        if ok(first) {
+            return first;
+        }
+        let next = self.depth.kick_returners.iter().copied().find(|&i| ok(i));
+        let fast = || {
+            [Position::WR, Position::CB]
+                .iter()
+                .flat_map(|&p| self.depth.list(p).iter().copied())
+                .filter(|&i| ok(i) && !self.benched[i] && !self.starts(i))
+                .max_by(|&a, &b| {
+                    let v = |i: usize| self.team.players[i].a(Attr::Speed);
+                    v(a).total_cmp(&v(b)).then(b.cmp(&a))
+                })
+        };
+        next.or_else(fast).unwrap_or(first)
+    }
+
     /// A kick unit's `n` men: the returner or the kicker first, then the
     /// backups who fit the job.
     fn kick_unit(&self, receiving: bool, n: usize) -> Vec<usize> {
@@ -884,7 +907,13 @@ impl<'a> Side<'a> {
         let mut used = Vec::new();
         let mut on = Vec::new();
         if receiving {
-            let rets = self.depth.kick_returners.iter().copied().filter(|&i| !self.out[i]).collect::<Vec<_>>();
+            let rets = self
+                .depth
+                .kick_returners
+                .iter()
+                .copied()
+                .filter(|&i| !self.out[i] && !self.spent(i))
+                .collect::<Vec<_>>();
             on.extend(rets.iter().take(1));
         } else {
             on.push(self.kickoff_kicker());
@@ -892,11 +921,16 @@ impl<'a> Side<'a> {
         used.extend(on.iter().copied());
         // Coverage and return units: fast backups first.
         let mut pool: Vec<usize> = (0..ps.len())
-            .filter(|&i| !self.out[i] && !used.contains(&i) && !ps[i].position.is_specialist() && !self.benched[i])
+            .filter(|&i| {
+                !self.out[i]
+                    && !used.contains(&i)
+                    && !ps[i].position.is_specialist()
+                    && !self.benched[i]
+                    && !self.spent(i)
+            })
             .collect();
-        let starters: Vec<usize> =
-            [Position::QB].iter().flat_map(|p| self.depth.list(*p).iter().take(1).copied()).collect();
-        pool.retain(|i| !starters.contains(i));
+        let starter = self.depth.list(Position::QB).iter().copied().find(|&i| !self.spent(i));
+        pool.retain(|&i| Some(i) != starter);
         // A starter only beats a backup who is far worse at it (part C 3:
         // real units are backups and young players; `KICK_UNIT_STARTER`).
         // A return unit wants men who can block in space (tight ends,
@@ -2607,11 +2641,12 @@ impl<'a> Game<'a> {
         let side = &self.sides[rec];
         let ps = &side.team.players;
         let (ret, front) = if punt {
-            let mut used = vec![side.depth.punt_returner];
+            let pr = side.punt_returner();
+            let mut used = vec![pr];
             let mut front = side.cover_pick(Position::LB, 3, &mut used);
             front.extend(side.cover_pick(Position::DT, 2, &mut used));
             front.extend(side.cover_pick(Position::EDGE, 2, &mut used));
-            (Some(side.depth.punt_returner), front)
+            (Some(pr), front)
         } else {
             let on = side.kick_unit(true, self.rules().code.players as usize);
             (on.first().copied(), on.into_iter().skip(1).take(5).collect())
@@ -5793,7 +5828,7 @@ impl<'a> Game<'a> {
         // The long snapper is the unit's center and covers down the middle lane.
         kick_on.insert(5.min(kick_on.len()), sn);
         let opp = &self.sides[d];
-        let pr = opp.depth.punt_returner;
+        let pr = opp.punt_returner();
         let mut ret_on = vec![pr];
         let mut used2 = vec![pr];
         ret_on.extend(opp.cover_pick(Position::CB, 2, &mut used2));
