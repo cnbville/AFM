@@ -1428,7 +1428,7 @@ fn chances(w: &mut World, _d: Date) {
             if c.out_weeks >= 6 && roll(w, 0x5E0D, id) < 0.04 {
                 opens.push((K::SecondOpinion, i));
             }
-            if c.wants_out && c.trust < 0.3 && roll(w, 0xFE0D, id) < 0.2 {
+            if c.shopped() && c.trust.min(p.trust as f64) < 0.3 && roll(w, 0xFE0D, id) < 0.2 {
                 opens.push((K::PublicFeud, i));
             }
         }

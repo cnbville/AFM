@@ -1985,7 +1985,10 @@ fn room(c: &Ctx) -> Value {
             "mid": mid,
             "st": st,
             "caps": front_caps,
-            "you_role": c.role.unwrap_or("head coach"),
+            "you_role": match c.role {
+                Some(r) => r.to_string(),
+                None => afm_engine::world::front_office::market::your_title(w).map_or_else(|| "head coach".into(), |t| afm_engine::text::lower(&t)),
+            },
             "cap_head": match last {
                 Some(s) if s.year != year && !c.in_season() => format!("{}, {year}: the starters from {}", c.name, s.year),
                 _ => format!("{}, {year}: the starters", c.name),

@@ -233,7 +233,7 @@ Proposed, not confirmed: how much each look narrows each attribute group. The bu
 
 **Clubs disagree for real reasons.** Each club's doctors read the same body with their own error, and each GM and owner weighs risk his own way (section 5's risk bias). A player with a big medical question slides on most boards and goes early on one.
 
-**Recruits:** college staffs see injuries mostly through film and the high school's trainer, if there is one, and a staff may pull an offer after a bad injury, by the coach's style and how full the class is.
+**Recruits:** college staffs see injuries mostly through film and the high school's trainer, if there is one, and a staff may pull an offer after a bad injury, by the coach's style and how full the class is. *(Built 2026-12-22: `world/recruit_risk.rs`.)*
 
 ---
 
@@ -454,7 +454,7 @@ Proposed, not confirmed: how much each look narrows each attribute group. The bu
 - **Junior days, official and unofficial visits:** character and family reads, and the relationship (built).
 - **Calls to his coach, teachers and counselor:** character, academics, and the high school coach's own credibility (topic 17).
 - **Transcripts:** the academic read, by the era's rules, read by your academic staff (section 6, topic 10).
-- **Social media and trouble:** character notes, and a reason to pull an offer.
+- **Social media and trouble:** character notes, and a reason to pull an offer. *(Trouble built 2026-12-22: `world/recruit_risk.rs`; social media posts not yet.)*
 
 **Each recruiting service is its own evaluator** (topic 2): its analysts' looks are film and the showcases, with their own biases (bigger programs' camps, players who go viral). The composite exists from 2012. The built shared read and the star quotas stay as how each service turns its read into stars.
 

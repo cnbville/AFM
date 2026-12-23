@@ -12,6 +12,7 @@
 //! game is decided from the two teams' starters, with home field and luck.
 
 pub mod analytics;
+pub mod availability;
 pub mod background;
 pub mod bar;
 pub mod broadcast;
@@ -100,6 +101,7 @@ pub mod pro;
 pub mod program;
 pub mod pronoun;
 pub mod records;
+pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
 pub mod road_marks;
 pub mod sandbox;
@@ -1437,6 +1439,12 @@ pub struct CalendarLog {
     /// (hands-on J16), counted in `decommits` too and never as flips.
     #[serde(default)]
     pub no_place: u32,
+    /// Offers AI staffs pulled over an injury or trouble, and commitments
+    /// they ended for one (`recruit_risk`), the last among the decommits.
+    #[serde(default)]
+    pub offers_pulled: u32,
+    #[serde(default)]
+    pub commits_dropped: u32,
     /// Signees let out of their signing after their head coach left.
     #[serde(default)]
     pub signee_releases: u32,
@@ -1608,6 +1616,8 @@ pub struct CalendarLog {
 pub struct Seat {
     pub level: crate::calendar::Level,
     pub nfl_team: Option<usize>,
+    /// Your college program's index, or your high school's for a high
+    /// school seat: read it through `college` or `school`.
     pub program: Option<usize>,
     /// A club in another pro league (`Level::Other`; later extras topic 5),
     /// by its franchise in `world::pro::other`.
@@ -1621,8 +1631,20 @@ impl Seat {
     /// coaches in college (a high school seat keeps its school there).
     pub fn cares(&self, e: &crate::calendar::Event) -> bool {
         e.level == self.level
-            || (self.level == crate::calendar::Level::College && e.program.is_some() && e.program == self.program)
+            || (e.program.is_some() && e.program == self.college())
             || (e.nfl_team.is_some() && e.nfl_team == self.nfl_team)
+    }
+
+    /// Your college program, when you coach in college. `program` holds a
+    /// high school's index for a high school seat, which is no college's, so
+    /// every read that means a college goes through here.
+    pub fn college(&self) -> Option<usize> {
+        self.program.filter(|_| self.level == crate::calendar::Level::College)
+    }
+
+    /// Your high school, when you coach one (`program` read as a school).
+    pub fn school(&self) -> Option<usize> {
+        self.program.filter(|_| self.level == crate::calendar::Level::HighSchool)
     }
 }
 

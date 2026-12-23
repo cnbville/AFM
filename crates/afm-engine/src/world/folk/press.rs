@@ -1116,9 +1116,7 @@ pub const FENCE_DAYS: i32 = 365;
 pub(crate) fn fence_pull(w: &World, p: &crate::world::Person, j: usize) -> f64 {
     match w.folk.fence {
         Some((st, said))
-            if p.home_state == st
-                && said.days_to(w.today) <= FENCE_DAYS
-                && w.seat.as_ref().and_then(|x| x.program) == Some(j) =>
+            if p.home_state == st && said.days_to(w.today) <= FENCE_DAYS && w.seat_college() == Some(j) =>
         {
             FENCE_PULL
         }

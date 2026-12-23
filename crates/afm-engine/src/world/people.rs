@@ -1069,7 +1069,22 @@ fn expected(view: f64, bar: f64) -> f64 {
     }
 }
 
-fn starter_bars(w: &World, roster: &[usize]) -> [f64; crate::positions::POSITION_COUNT] {
+/// How far his place on the chart falls short of what he expects (the
+/// camp read's own terms), 0 when it doesn't: `place` from 0 at his spot,
+/// `bar` the room's last starter (`starter_bars`). The trade requests read
+/// it any week of the year (`pro::asks`).
+pub(crate) fn role_short(p: &Person, place: usize, slots: crate::league::DepthSlots, bar: f64) -> f64 {
+    let got = role_value(if place < slots.starters {
+        PlayingTime::Starter
+    } else if place < slots.starters + slots.rotation {
+        PlayingTime::Rotation
+    } else {
+        PlayingTime::Backup
+    });
+    (expected(self_view(p), bar) - got).max(0.0)
+}
+
+pub(crate) fn starter_bars(w: &World, roster: &[usize]) -> [f64; crate::positions::POSITION_COUNT] {
     let mut by: [Vec<f64>; crate::positions::POSITION_COUNT] = Default::default();
     for &i in roster {
         by[w.people[i].player.position.index()].push(w.people[i].player.overall());
@@ -1845,6 +1860,12 @@ pub(crate) fn pro_arrests_day(w: &mut World, d: Date) {
         })
         .collect();
     for (i, kind) in new {
+        // A bet on the league's games is an act in the infractions store
+        // (`infractions::acts`, `nfl_year`), found and ruled on there; the
+        // draw stays so every other kind keeps its real share.
+        if kind == Trouble::Gambling {
+            continue;
+        }
         let guilty = matches!(kind, Trouble::Ped | Trouble::Gambling | Trouble::Dui)
             || key_uniform(seed ^ 0x9117, i as u64) < 0.45;
         let weeks =
@@ -1917,10 +1938,42 @@ pub(crate) fn pro_trouble_week(w: &mut World, d: Date) {
 /// guarantee voided where the deal says so, and a team that cuts a
 /// low-value player over a serious case.
 fn rule(w: &mut World, d: Date, case: &Case) {
+    let roll = key_uniform(w.options.seed as u64 ^ 0x2017 ^ d.0 as u64, case.person as u64);
+    given(w, d, case, games_for(case.kind, w.year, case.guilty, roll), roll);
+}
+
+/// The league office opened a case on a pro (`infractions::league`): a bet
+/// on its games comes out through someone who knew, not through a police
+/// blotter. It is on his record, in the news and on his mind like any case.
+pub(crate) fn league_opened(w: &mut World, i: usize, kind: Trouble, d: Date) {
+    let Some(c) = w.people[i].pro.as_mut() else { return };
+    let again = c.case.is_some_and(|pc| pc.recent(d) > 0.0);
+    c.case = Some(PastCase { kind, day: d, games: None, again });
+    let team = c.team;
+    let age = w.people[i].row_age();
+    w.people[i].note(format!("Off-field trouble at {age}: {}.", kind.words()));
+    let year = w.year;
+    w.market.year_mut(year).trouble += 1;
+    super::folk::talk_points::arrest_mood(w, i);
+    if w.recording {
+        let who = pro::describe(w, i);
+        market::post(w, d, team, Some(i), Loudness::Medium, Kind::News, format!("{who}: {}.", kind.words()));
+    }
+}
+
+/// The league office's ruling on a case it opened: his games (none when
+/// nothing could be proven), carried like every suspension.
+pub(crate) fn league_ruled(w: &mut World, i: usize, games: u32) {
+    let d = w.today;
+    let Some(pc) = w.people[i].pro.as_ref().and_then(|c| c.case) else { return };
+    let case = Case { person: i, kind: Trouble::Gambling, ruling: d, guilty: games > 0, opened: pc.day };
+    given(w, d, &case, games, 1.0);
+}
+
+/// A ruling lands: his games, his pay, the news, and what his club does.
+fn given(w: &mut World, d: Date, case: &Case, games: u32, roll: f64) {
     let year = w.year;
     let i = case.person;
-    let roll = key_uniform(w.options.seed as u64 ^ 0x2017 ^ d.0 as u64, i as u64);
-    let games = games_for(case.kind, year, case.guilty, roll);
     let Some(c) = w.people[i].pro.as_mut() else { return };
     c.exempt = 0;
     record_ruling(c, case, d, games);
@@ -1958,6 +2011,10 @@ fn rule(w: &mut World, d: Date, case: &Case) {
         Kind::News,
         format!("{who} is suspended {games} games ({}).", case.kind.words()),
     );
+    // The league's personal conduct policy keeps its own record of it.
+    if matches!(case.kind, Trouble::Assault | Trouble::Domestic | Trouble::Weapons | Trouble::Theft) {
+        super::infractions::league::conduct(w, i, case.kind.words(), case.opened, games);
+    }
     // A team cuts a fringe player over a violent case (post-2014 more often).
     if let Some(t) = team
         && matches!(case.kind, Trouble::Domestic | Trouble::Assault | Trouble::Weapons)
