@@ -324,3 +324,313 @@ fn no_reason_given(m: &HashMap<u32, f64>) -> f64 {
     // order-ok:
     m.values().sum() // BAD
 }
+
+// Ties: two equal items, and the map's order says which comes first.
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+struct Id(u32);
+
+#[derive(Clone)]
+struct Man {
+    id: Id,
+    state: u32,
+    score: f64,
+}
+
+struct Row {
+    who: Id,
+    name: String,
+    n: u32,
+}
+
+fn best_man(m: &HashMap<Id, f64>) -> Option<Id> {
+    m.iter().max_by(|a, b| a.1.total_cmp(b.1)).map(|(k, _)| *k) // BAD
+}
+fn best_by_key(m: &HashMap<Id, u32>) -> Option<Id> {
+    m.iter().max_by_key(|(_, n)| **n).map(|(k, _)| *k) // BAD
+}
+fn sorted_by_score(m: &HashMap<Id, f64>) -> Vec<(Id, f64)> {
+    let mut v: Vec<(Id, f64)> = m.iter().map(|(k, s)| (*k, *s)).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1)); // BAD
+    v
+}
+fn sorted_rows(m: &HashMap<Id, u32>) -> Vec<Row> {
+    let mut v = Vec::new();
+    for (k, n) in m {
+        v.push(Row { who: *k, name: String::new(), n: *n });
+    }
+    v.sort_by_key(|r| std::cmp::Reverse(r.n)); // BAD
+    v
+}
+fn sorted_by_half_the_key(m: &HashMap<(Id, u32), f64>) -> Vec<(Id, u32)> {
+    let mut v: Vec<(Id, u32)> = m.keys().copied().collect();
+    v.sort_by_key(|x| x.0); // BAD
+    v
+}
+fn sorted_groups_by_score(men: &HashMap<Id, Man>) -> BTreeMap<u32, Vec<(f64, Id)>> {
+    let mut by: BTreeMap<u32, Vec<(f64, Id)>> = BTreeMap::new();
+    for (id, x) in men {
+        by.entry(x.state).or_default().push((x.score, *id));
+    }
+    for v in by.values_mut() {
+        v.sort_by(|a, b| b.0.total_cmp(&a.0)); // BAD
+    }
+    by
+}
+fn top(v: &mut Vec<(Id, f64)>) {
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+}
+fn sorted_in_a_helper(m: &HashMap<Id, f64>) -> Vec<(Id, f64)> {
+    let mut v: Vec<(Id, f64)> = m.iter().map(|(k, s)| (*k, *s)).collect();
+    top(&mut v); // BAD
+    v
+}
+fn by_hand(m: &HashMap<Id, f64>) -> Option<Id> {
+    let (mut who, mut best) = (None, 0.0);
+    for (k, s) in m {
+        if *s > best {
+            best = *s;
+            who = Some(*k); // BAD
+        }
+    }
+    who
+}
+fn a_pair_by_hand(m: &HashMap<Id, f64>) -> Option<(f64, Id)> {
+    let mut best: Option<(f64, Id)> = None;
+    for (k, s) in m {
+        if best.is_none_or(|(b, _)| *s > b) {
+            best = Some((*s, *k)); // BAD
+        }
+    }
+    best
+}
+fn the_first(m: &HashMap<Id, f64>) -> Option<Id> {
+    m.iter().find(|(_, s)| **s > 0.5).map(|(k, _)| *k) // BAD
+}
+fn any_one(m: &HashSet<Id>) -> Option<Id> {
+    m.iter().copied().next() // BAD
+}
+fn any_ten(m: &HashSet<Id>) -> Vec<Id> {
+    m.iter().copied().take(10).collect() // BAD
+}
+fn returned(m: &HashMap<Id, f64>) -> Option<Id> {
+    for (k, s) in m {
+        if *s > 0.5 {
+            return Some(*k); // BAD
+        }
+    }
+    None
+}
+fn last_in(m: &HashMap<Id, Man>) -> HashMap<u32, Id> {
+    let mut by = HashMap::new();
+    for (k, x) in m {
+        by.insert(x.state, *k); // BAD
+    }
+    by
+}
+fn any_past_three(m: &HashMap<Id, f64>, me: Id) -> Option<Id> {
+    let (mut who, mut best) = (None, 0.0);
+    for (k, s) in m {
+        if k.0 > 3 {
+            who = Some(*k); // BAD
+        }
+        if *k == me {
+            continue;
+        }
+        if *s > best {
+            best = *s;
+            who = Some(*k); // BAD
+        }
+    }
+    who
+}
+fn one_state_by_score(m: &HashMap<(u32, Id), f64>, state: u32) -> Vec<(f64, u32, Id)> {
+    let mut v: Vec<(f64, u32, Id)> = m.iter().filter(|(k, _)| k.0 == state).map(|(k, s)| (*s, k.0, k.1)).collect();
+    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1))); // BAD
+    v
+}
+fn one_or_the_other(m: &HashMap<Id, (u32, f64)>) -> Option<Id> {
+    m.iter() // BAD
+        .map(|(k, x)| if x.0 > 3 { (x.1, k.0) } else { (x.1, x.0) })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|x| Id(x.1))
+}
+fn no_reason_for_a_tie(m: &HashMap<Id, f64>) -> Option<Id> {
+    // order-ok:
+    m.keys().copied().next() // BAD
+}
+fn first_in_stays(m: &HashMap<Id, Man>) -> BTreeMap<u32, Id> {
+    let mut by = BTreeMap::new();
+    for (k, x) in m {
+        by.entry(x.state).or_insert(*k); // BAD
+    }
+    by
+}
+fn collected_by_state(m: &HashMap<Id, Man>) -> BTreeMap<u32, Id> {
+    m.iter().map(|(k, x)| (x.state, *k)).collect() // BAD
+}
+struct Rng(u32);
+impl Rng {
+    fn draw(&mut self) -> f64 {
+        self.0 += 1;
+        self.0 as f64
+    }
+}
+fn dice(m: &mut HashMap<Id, f64>, rng: &mut Rng) {
+    for x in m.values_mut() {
+        *x = rng.draw(); // BAD
+    }
+}
+
+// Ties that are settled.
+
+fn best_with_a_key(m: &HashMap<Id, f64>) -> Option<Id> {
+    m.iter().max_by(|a, b| a.1.total_cmp(b.1).then(b.0.cmp(a.0))).map(|(k, _)| *k)
+}
+fn best_with_a_tuple(m: &HashMap<Id, u32>) -> Option<Id> {
+    m.iter().max_by_key(|(k, n)| (**n, std::cmp::Reverse(**k))).map(|(k, _)| *k)
+}
+fn best_by_names(m: &HashMap<Id, f64>) -> Option<Id> {
+    m.iter().map(|(k, s)| (*s, k)).max_by(|(a, i), (b, j)| a.total_cmp(b).then_with(|| j.0.cmp(&i.0))).map(|x| *x.1)
+}
+fn sorted_with_a_key(m: &HashMap<Id, f64>) -> Vec<(Id, f64)> {
+    let mut v: Vec<(Id, f64)> = m.iter().map(|(k, s)| (*k, *s)).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v
+}
+fn rows_with_a_key(m: &HashMap<Id, u32>) -> Vec<Row> {
+    let mut v = Vec::new();
+    for (k, n) in m {
+        v.push(Row { who: *k, name: String::new(), n: *n });
+    }
+    v.sort_by(|a, b| b.n.cmp(&a.n).then_with(|| a.who.cmp(&b.who)));
+    v
+}
+fn both_halves(m: &HashMap<(Id, u32), f64>) -> Vec<(Id, u32)> {
+    let mut v: Vec<(Id, u32)> = m.keys().copied().collect();
+    v.sort_by_key(|&(a, b)| (b, a));
+    v
+}
+fn all_of_it(m: &HashMap<Id, (u32, u32)>) -> Vec<(u32, u32)> {
+    let mut v: Vec<(u32, u32)> = m.values().copied().collect();
+    v.sort();
+    v.sort_by(|a, b| b.cmp(a));
+    v.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+    v
+}
+fn men_by_id(m: &HashMap<Id, Man>) -> Vec<&Man> {
+    let mut v: Vec<&Man> = m.values().filter(|x| x.score > 0.2).collect();
+    v.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.id.cmp(&b.id)));
+    v
+}
+fn groups_with_a_key(men: &HashMap<Id, Man>) -> BTreeMap<u32, Vec<(f64, Id)>> {
+    let mut by: BTreeMap<u32, Vec<(f64, Id)>> = BTreeMap::new();
+    for (id, x) in men {
+        by.entry(x.state).or_default().push((x.score, *id));
+    }
+    for v in by.values_mut() {
+        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    }
+    by
+}
+fn by_hand_with_a_key(m: &HashMap<Id, f64>) -> Option<(f64, Id)> {
+    let mut best: Option<(f64, Id)> = None;
+    for (k, s) in m {
+        if best.is_none_or(|(b, i)| *s > b || *s == b && *k < i) {
+            best = Some((*s, *k));
+        }
+    }
+    best
+}
+fn only_the_largest(m: &HashMap<Id, f64>) -> f64 {
+    let mut best = 0.0;
+    for s in m.values() {
+        if *s > best {
+            best = *s;
+        }
+        best = best.max(*s);
+    }
+    best
+}
+fn sorted_then_first(m: &HashSet<Id>) -> Option<Id> {
+    let mut v: Vec<Id> = m.iter().copied().collect();
+    v.sort_unstable();
+    v.into_iter().next()
+}
+fn yes_or_no(m: &HashMap<Id, f64>) -> bool {
+    for s in m.values() {
+        if *s > 0.5 {
+            return true;
+        }
+    }
+    let mut seen = false;
+    for s in m.values() {
+        if *s < 0.1 {
+            seen = true;
+        }
+    }
+    seen
+}
+fn turned_round(m: &HashMap<Id, Man>) -> HashMap<Id, u32> {
+    let mut by = HashMap::new();
+    for (k, x) in m {
+        by.insert(*k, x.state);
+    }
+    by
+}
+fn from_an_ordered_list(v: &mut Vec<(Id, f64)>) -> Option<Id> {
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
+}
+fn one_year(m: &HashMap<(u32, Id), f64>, year: u32) -> Vec<(Id, f64)> {
+    let mut v: Vec<(Id, f64)> = m.iter().filter(|(k, _)| k.0 == year).map(|(k, s)| (k.1, *s)).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v
+}
+fn the_one(m: &HashMap<Id, f64>, me: Id) -> Option<f64> {
+    for (k, s) in m {
+        if *k != me {
+            continue;
+        }
+        return Some(*s);
+    }
+    m.iter().find(|(k, _)| **k == me).map(|(_, s)| *s)
+}
+fn each_man_once(m: &HashMap<Id, f64>, out: &mut [f64]) {
+    let ids: Vec<Id> = m.iter().filter(|(_, s)| **s > 0.5).map(|(k, _)| *k).collect();
+    for id in ids {
+        out[id.0 as usize] = m[&id];
+    }
+}
+fn files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut v: Vec<_> = std::fs::read_dir(dir).into_iter().flatten().flatten().collect();
+    v.sort_by_key(|e| e.path());
+    v.into_iter().map(|e| e.path()).collect()
+}
+fn a_question_mark(m: &HashMap<Id, f64>, x: &[f64]) -> Option<u32> {
+    let mut n = 0;
+    for k in m.keys() {
+        n += *x.get(k.0 as usize)? as u32;
+    }
+    Some(n)
+}
+fn a_reason_for_a_tie(m: &HashMap<Id, f64>) -> Option<Id> {
+    // order-ok: the map holds one
+    m.keys().copied().next()
+}
+fn its_own_dice(m: &mut HashMap<Id, f64>) {
+    for (k, x) in m.iter_mut() {
+        let mut rng = Rng(k.0);
+        *x = rng.draw();
+    }
+}
+fn collected_by_place(m: &HashMap<usize, f64>, men: &[Man]) -> HashMap<Id, f64> {
+    m.iter().map(|(&i, s)| (men[i].id, *s)).collect()
+}
+fn collected_by_id(m: &HashMap<Id, Man>, year: u32) -> BTreeMap<(u32, Id), f64> {
+    let mut n: BTreeMap<u32, u32> = BTreeMap::new();
+    for x in m.values() {
+        *n.entry(x.state).or_insert(0) += 1;
+    }
+    m.iter().map(|(k, x)| ((year, *k), x.score)).collect()
+}
