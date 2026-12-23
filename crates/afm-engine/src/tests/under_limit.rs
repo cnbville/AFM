@@ -40,6 +40,7 @@ fn camp(n: usize, limit: usize) -> (World, usize, Vec<usize>) {
     case.decided = Some(Date::ymd(year - 1, 6, 12));
     case.penalties = vec![Penalty::Scholarships { total: 0, a_season: (105 - limit) as u32, until: year + 1 }];
     w.infractions.cases.push(case);
+    w.college = Some(crate::world::college::new_season(&w));
     (w, j, men)
 }
 
