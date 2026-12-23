@@ -18,6 +18,8 @@ The engine is a Rust library with no UI. A desktop app will call it later.
 
 The plan is in [docs/roadmap.md](docs/roadmap.md). The player model rules are in [docs/development-model.md](docs/development-model.md), and every decision in [docs/decisions.md](docs/decisions.md).
 
+Check [NFL - Fix Log](docs/NFL%20-%20Fix%20Log.md) before revisiting an NFL decision. Record confirmed fixes and future additions there.
+
 ## Commands
 
 ```sh
