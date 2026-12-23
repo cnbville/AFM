@@ -65,11 +65,10 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR2, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR9 (2026-12-22), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR2, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR9 (2026-12-22), NR10 (2026-12-23), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
 | NR11 | The open combine circuit | Not started | Nothing (NR wave 2 built) |
 | NR12 | Track meets and basketball circuits | Not started | Nothing (NR wave 2 built) |
 | NR15 | Every AI staff on the same channels, with one world measure | Not started | NR1-NR12, with DL6 |

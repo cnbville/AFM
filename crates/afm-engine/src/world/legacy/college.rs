@@ -165,12 +165,6 @@ pub struct Brand {
     pub risk: String,
 }
 
-fn win_share(prog: &crate::world::program::Program, n: usize) -> f64 {
-    let s: Vec<_> = prog.seasons.iter().rev().take(n).collect();
-    let (wn, l) = s.iter().fold((0, 0), |a, x| (a.0 + x.wins, a.1 + x.losses));
-    wn as f64 / (wn + l).max(1) as f64
-}
-
 fn academics(t: crate::world::data::AcademicTier) -> f64 {
     use crate::world::data::AcademicTier::*;
     match t {
@@ -181,35 +175,32 @@ fn academics(t: crate::world::data::AcademicTier) -> f64 {
     }
 }
 
-/// The conference a program would climb to: the poorer power conference
-/// for a Group of 5 school, the Group of 5 for an FCS school.
+/// The conference a program would climb to: of the next level's leagues
+/// (a power league for a Group of 5 school, the Group of 5 for an FCS
+/// school), the one whose members read it best (`realign::case`), so the
+/// page names the league that would really look at it.
 fn target_conf(w: &World, p: usize) -> Option<String> {
-    use crate::world::finance::college::{media_value, tier};
+    use crate::world::finance::college::tier;
+    use crate::world::finance::realign;
     let prog = &w.programs[p];
     let t = tier(w, p, w.year);
     if t == 0 {
         return None;
     }
     let want = if t == 1 { 0 } else { 1 };
-    let mut confs: Vec<(f64, String)> = Vec::new();
+    let mut confs: Vec<String> = Vec::new();
     for (q, x) in w.programs.iter().enumerate() {
         if x.division != Division::FBS || x.conference == prog.conference || !x.plays(w.year) {
             continue;
         }
-        if tier(w, q, w.year) != want {
+        if x.conference.contains("Independent") || tier(w, q, w.year) != want || confs.contains(&x.conference) {
             continue;
         }
-        let v = media_value(w, q);
-        match confs.iter_mut().find(|c| c.1 == x.conference) {
-            Some(c) => c.0 += v,
-            None => confs.push((v, x.conference.clone())),
-        }
+        confs.push(x.conference.clone());
     }
-    // The nearest climb: the conference with the most members in your state
-    // or the poorest of the level.
-    let in_state = |c: &str| w.programs.iter().filter(|x| x.conference == c && x.state == prog.state).count();
-    confs.sort_by(|a, b| in_state(&b.1).cmp(&in_state(&a.1)).then(a.0.total_cmp(&b.0)));
-    confs.into_iter().next().map(|c| c.1)
+    confs.sort();
+    let read = |c: &str| realign::case(w, p, c, w.year).map_or(f64::NEG_INFINITY, |x| x.read - x.bar);
+    confs.into_iter().max_by(|a, b| read(a).total_cmp(&read(b)).then(b.cmp(a)))
 }
 
 /// L7: your brand now, against the conference you'd climb to.
@@ -231,6 +222,7 @@ pub fn brand_home(w: &World, p: usize) -> Option<Brand> {
 
 fn brand_vs(w: &World, p: usize, target: String) -> Option<Brand> {
     use crate::world::finance::college::media_value;
+    use crate::world::finance::realign::form;
     let members: Vec<usize> =
         (0..w.programs.len()).filter(|&q| w.programs[q].conference == target && w.programs[q].plays(w.year)).collect();
     if members.is_empty() {
@@ -245,7 +237,9 @@ fn brand_vs(w: &World, p: usize, target: String) -> Option<Brand> {
     };
     let prog = &w.programs[p];
     let bars = vec![
-        ("Wins".to_string(), win_share(prog, 5), avg(&|q| win_share(&w.programs[q], 5))),
+        // The league reads its last three seasons against who it played
+        // (`realign::form`), as the invitation does.
+        ("Wins".to_string(), form(prog), avg(&|q| form(&w.programs[q]))),
         ("TV and market".to_string(), market(p), avg(&market)),
         ("Attendance".to_string(), prog.fans, avg(&|q| w.programs[q].fans)),
         ("Facilities".to_string(), prog.facilities, avg(&|q| w.programs[q].facilities)),
@@ -253,16 +247,15 @@ fn brand_vs(w: &World, p: usize, target: String) -> Option<Brand> {
         ("Budget".to_string(), budget(p) / top_budget, avg(&|q| budget(q) / top_budget)),
     ];
     let mine = media_value(w, p);
-    let mean = avg(&|q| media_value(w, q));
     let rank = 1 + members.iter().filter(|&&q| media_value(w, q) > mine).count() as u32;
-    let interest = mine >= 0.97 * mean;
+    let interest = crate::world::finance::realign::would_invite(w, p, &target);
     let invited = w.realign.iter().any(|r| r.0 == p);
     let weakest =
         bars.iter().filter(|b| b.1 < b.2).min_by(|a, b| (a.1 - a.2).total_cmp(&(b.1 - b.2))).map(|b| b.0.clone());
     let next = if invited {
         "The invitation is accepted: you move next season.".to_string()
     } else if interest {
-        format!("You'd raise the {target}'s pay. An invitation comes when it shops.")
+        format!("The {target}'s members would vote you in. An invitation comes when it shops.")
     } else {
         match weakest {
             Some(b) => format!("{b}: the gap the {target} looks at first."),
