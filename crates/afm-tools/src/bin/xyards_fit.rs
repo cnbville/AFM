@@ -9,11 +9,11 @@
 
 use afm_engine::game::flow::quick_game_in;
 use afm_engine::game::stats::PlayType;
-use afm_engine::game::synthetic::synthetic_league;
 use afm_engine::player::Level;
 use afm_engine::world::tally::expect::{
     XRUSH_TERMS, XYAC_TERMS, depth_row, expected_rush, expected_yac, run_gap, third, xrush_features, xyac_features,
 };
+use afm_tools::league::test_league;
 use rayon::prelude::*;
 
 /// A designed run: box, outside, yards to the goal, to go, yards gained.
@@ -74,7 +74,7 @@ fn main() {
     let mut rush_table = Vec::new();
     let mut yac_table = Vec::new();
     for level in [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL] {
-        let teams = synthetic_league(level, 32, seed);
+        let teams = test_league(level, 32, seed);
         let plays: Vec<(Vec<Run>, Vec<Catch>)> = (0..games)
             .into_par_iter()
             .map(|g| {
