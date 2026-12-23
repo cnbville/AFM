@@ -88,7 +88,7 @@ fn high_school_head_coaches_do_too() {
     let pool: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).collect();
     let coached: Vec<usize> =
         (0..w.high_schools.len()).filter(|&h| w.high_schools[h].coach.is_some()).take(pool.len() / 6).collect();
-    for (k, men) in pool.chunks_exact(6).enumerate().take(coached.len()) {
+    for (k, men) in pool.as_chunks::<6>().0.iter().enumerate().take(coached.len()) {
         let h = coached[k];
         w.high_schools[h].roster = men.to_vec();
         for &i in men {
