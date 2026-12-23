@@ -1126,7 +1126,7 @@ fn room(w: &World) -> Value {
         })
         .collect();
     let mood = talks::team_mood(w, team);
-    json!({ "team": team_json(w, team), "mood": { "value": mood, "words": talks::mood_words(mood) }, "rows": rows, "hours": talks::hours_left(w) })
+    json!({ "team": team_json(w, team), "mood": { "value": mood, "words": talks::mood_words(mood), "why": folk::season_mood::room_why(w, team) }, "rows": rows, "hours": talks::hours_left(w) })
 }
 
 /// Your rulebook, the council, rituals and the rulings so far.

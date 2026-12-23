@@ -69,6 +69,21 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
 /// His wants, with a support head's job at stake or not as given (talk
 /// direction lane TD11), or as the talk he's in has it when `None`.
 pub fn raw_in(w: &World, him: Them, job_at_stake: Option<bool>) -> Vec<(WantKind, f32)> {
+    raw_with(w, him, job_at_stake, true)
+}
+
+/// His wants as another school weighs them, for an AI staff's talk or
+/// promise: no hand of his in a talk with your staff in them. The money
+/// discount below is your talk's (leverage lanes LV2-LV4: a kid you haven't
+/// offered doesn't haggle over money); an AI staff talks only to the kids it
+/// has offered (its calls go to its offers, its officials to the kids it
+/// offered, its promises onto its case), and a kid it has offered isn't on
+/// the line, where the share is 1.
+pub fn own(w: &World, him: Them) -> Vec<(WantKind, f32)> {
+    raw_with(w, him, None, false)
+}
+
+fn raw_with(w: &World, him: Them, job_at_stake: Option<bool>, yours: bool) -> Vec<(WantKind, f32)> {
     let kind = makeup::kind(w, him);
     let m = makeup::makeup(w, him);
     let mut out = Vec::new();
@@ -150,7 +165,7 @@ pub fn raw_in(w: &World, him: Them, job_at_stake: Option<bool>) -> Vec<(WantKind
             // plans, in the portal, a pro on the bubble), money weighs less
             // the weaker his hand (leverage lane LV2). Everyone else's wants
             // are untouched.
-            if kind == Kind::Player && super::talk::leverage::place_on_the_line(w, him) {
+            if yours && kind == Kind::Player && super::talk::leverage::place_on_the_line(w, him) {
                 let k = super::talk::leverage::read(w, None, him).map_or(1.0, |l| l.wants_share());
                 for x in out.iter_mut().filter(|x| x.0 == WantKind::Money) {
                     x.1 *= k;
@@ -158,7 +173,7 @@ pub fn raw_in(w: &World, him: Them, job_at_stake: Option<bool>) -> Vec<(WantKind
             }
             // A recruit or a transfer you haven't offered: the same, by his
             // hand (lane LV3).
-            if matches!(kind, Kind::Recruit | Kind::Transfer) {
+            if yours && matches!(kind, Kind::Recruit | Kind::Transfer) {
                 let k = super::talk::leverage::money_share(w, him);
                 for x in out.iter_mut().filter(|x| x.0 == WantKind::Money) {
                     x.1 *= k;
