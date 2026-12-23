@@ -550,6 +550,16 @@ pub(crate) fn worth_heard(w: &World, t: usize, i: usize, word: f64) -> (f64, f64
     (view, (apy * (1.0 - cut)).max(money::minimum(w.year, credited)))
 }
 
+/// What a recent off-field case takes off club `t`'s price for him, as a
+/// share (`case_cut` on the club's own read): the trades' draft read of a
+/// man the league hasn't seen play takes the same off (gap 3).
+pub(crate) fn price_cut(w: &World, t: usize, i: usize) -> f64 {
+    if w.people[i].pro.as_ref().and_then(|c| c.case).is_none() {
+        return 0.0;
+    }
+    case_cut(w, t, i, worth_clean(w, t, i, 0.0).2)
+}
+
 /// The most a recent case takes off a club's price (proposed, not
 /// confirmed).
 pub const CASE_CAP: f64 = 0.15;
@@ -2821,6 +2831,8 @@ enum Cut {
     Cap,
     /// Not in his coaches' plans (`plan_cuts`).
     Plans,
+    /// He asked out and no club would trade for his deal (`no_taker`).
+    Asked,
 }
 
 /// The men an AI club lets go before the league year because they aren't
@@ -2910,6 +2922,10 @@ fn let_go(
     let (kind, report) = match why {
         Cut::Cap => ("a cap casualty", "a cap casualty: {read}, and the room is worth more"),
         Cut::Plans => ("not in his coaches' plans", "not in the coaches' plans: {read}, and his release saves room"),
+        Cut::Asked => (
+            "after a trade request no club would meet",
+            "he asked out and no club would trade for his deal: {read}, and his release saves room",
+        ),
     };
     if mine {
         let (dead, next) = k.dead_if_cut(year, d, designate);
@@ -2948,8 +2964,27 @@ fn let_go(
     match why {
         Cut::Cap => w.market.year_mut(year).cap_cuts += 1,
         Cut::Plans => w.market.year_mut(year).plan_cuts += 1,
+        Cut::Asked => w.market.year_mut(year).asks_released += 1,
     }
     space(w, t, year) - before
+}
+
+/// A man with permission to find a trade whose deal no club wants: his club
+/// releases him when he isn't worth his hit to it (`thin`) and the release
+/// makes real room, the test its spring releases use. Whether it did.
+pub(crate) fn no_taker(w: &mut World, t: usize, i: usize, d: Date) -> bool {
+    let year = w.year;
+    let split = super::after_june1(w, d);
+    let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).filter(|k| k.team == t) else {
+        return false;
+    };
+    let (save, hit) = (k.cut_savings(year, d, split), k.cap_hit(year));
+    let room = room_made(save, hit, super::next_in(w, t, year));
+    if room <= money::minimum(year, 4) || !thin(worth(w, t, i).1 - hit, hit) {
+        return false;
+    }
+    let_go(w, t, i, d, save, split, &mut 0, Cut::Asked, false, &mut Vec::new());
+    true
 }
 
 /// One line to your inbox for the moves your cap manager made on your club
@@ -3536,6 +3571,9 @@ pub struct MarketYear {
     pub asks_traded: u32,
     #[serde(default)]
     pub asks_dropped: u32,
+    /// Released when no club would trade for their deals.
+    #[serde(default)]
+    pub asks_released: u32,
     pub trades: u32,
     pub deadline_trades: u32,
     /// Trades from the season's first week through the deadline.

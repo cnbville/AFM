@@ -1360,10 +1360,18 @@ impl World {
     pub fn controls(&self, pos: Position) -> bool {
         match self.your_role() {
             None => self.seat_head(),
-            Some(Role::OffensiveCoordinator) => Group::of(pos).offense() && Group::of(pos) != Group::Specialists,
-            Some(Role::DefensiveCoordinator) => !Group::of(pos).offense() && Group::of(pos) != Group::Specialists,
-            Some(Role::PositionCoach(g)) => Group::of(pos) == g,
-            Some(Role::HeadCoach) => true,
+            Some(_) => self.runs_room(Group::of(pos)),
+        }
+    }
+
+    /// Whether a position room is yours to meet and plan for: every room for
+    /// a head coach, a coordinator's side, a position coach's own.
+    pub fn runs_room(&self, g: Group) -> bool {
+        match self.your_role() {
+            None | Some(Role::HeadCoach) => true,
+            Some(Role::OffensiveCoordinator) => g.offense() && g != Group::Specialists,
+            Some(Role::DefensiveCoordinator) => !g.offense() && g != Group::Specialists,
+            Some(Role::PositionCoach(x)) => g == x,
         }
     }
 

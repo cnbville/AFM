@@ -306,7 +306,13 @@ pub fn choices(w: &World, who: Who) -> Vec<When> {
 /// What a plan filed today would do, or why it can't be filed: the game's
 /// question reads it before `file` does anything.
 pub fn preview(w: &World, who: Who, when: When) -> Result<Plan, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
+    let team = Team::to_run(
+        w,
+        match who {
+            Who::Player(_) => "Planning a player's cut",
+            Who::Coach(_) => "Planning to let a coach go",
+        },
+    )?;
     let today = w.today;
     if let When::On(d) = when {
         if d <= today {
@@ -509,8 +515,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if w.front_office.planned.is_empty() {
         return;
     }
-    let seat = Team::seat(w);
-    // Another job: the plans were your old team's.
+    let seat = Team::run(w);
+    // Another job: the plans were your old team's, or the head coach's.
     w.front_office.planned.retain(|p| Some(p.team) == seat);
     let plans = w.front_office.planned.clone();
     for p in plans {
