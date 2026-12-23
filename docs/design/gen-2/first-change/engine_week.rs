@@ -236,6 +236,8 @@ fn one_scheduled_focus_per_position_including_reserves() {
                 assert_eq!(p.attributes.get(a), before.get(a), "{position:?} {a:?}");
             }
         }
+        println!("POSITION {position:?} {role:?} {task:?} {:.8} -> {:.8} 67 others unchanged",
+                 before.get(task), p.attributes.get(task));
         count += 1;
     }
     assert_eq!(count, 14);
@@ -342,18 +344,39 @@ fn injured_area(kind: afm_engine::game::sim::InjuryKind) -> Option<open_learning
 
 #[test]
 fn an_injured_edge_can_trade_lost_rush_work_for_film_and_upper_body() {
-    check_edge_plan(afm_engine::game::sim::InjuryKind::Knee, open_learning::StrengthArea::Upper);
+    check_edge_plan(afm_engine::game::sim::InjuryKind::Knee, open_learning::StrengthArea::Upper, None);
 }
 
 #[test]
 fn an_edge_with_a_shoulder_restriction_can_target_legs_if_cleared() {
-    check_edge_plan(afm_engine::game::sim::InjuryKind::Shoulder, open_learning::StrengthArea::Lower);
+    check_edge_plan(afm_engine::game::sim::InjuryKind::Shoulder, open_learning::StrengthArea::Lower, None);
+}
+
+/// Keep variation across people separate from repeated draws for one player.
+/// No exclusions or rerolls. Use the same players for the two restrictions.
+#[test]
+fn paired_plans_for_64_generated_edges() {
+    use afm_engine::game::sim::InjuryKind::{Knee, Shoulder};
+    use open_learning::StrengthArea::{Lower, Upper};
+    for (injury, area) in [(Knee, Upper), (Shoulder, Lower)] {
+        let mut outcomes = [0; 3];
+        let mut total = 0.0;
+        for id in 1000..1064 {
+            let difference = check_edge_plan(injury, area, Some(id));
+            assert!(difference.is_finite());
+            outcomes[if difference > 0.0 { 0 } else if difference == 0.0 { 1 } else { 2 }] += 1;
+            total += difference;
+        }
+        println!("64 EDGE {injury:?} higher={} same={} lower={} mean extra={:.8}",
+                 outcomes[0], outcomes[1], outcomes[2], total / 64.0);
+    }
 }
 
 fn check_edge_plan(
     injury: afm_engine::game::sim::InjuryKind,
     area: open_learning::StrengthArea,
-) {
+    sample: Option<u32>,
+) -> f64 {
     use afm_engine::development::{SeasonContext, develop_season};
     use afm_engine::game::sim::InjuryKind;
     use afm_engine::training::plan::{Contact, Gear, Kind, Period, Week};
@@ -407,12 +430,20 @@ fn check_edge_plan(
     assert_eq!(recovery(&edited), recovery(&restricted));
     assert!(week_load(&edited, role, false).0 > week_load(&restricted, role, false).0);
 
-    let mut p = prospect(Position::EDGE);
+    let mut p = match sample {
+        Some(id) => generate_prospect(&mut Rng::new(format!("edge-paired-{id}")), ProspectOptions {
+            id: Some(id), position: Some(Position::EDGE), age: Some(18), talent_z: None,
+        }),
+        None => prospect(Position::EDGE),
+    };
     let mut ctx = SeasonContext::new(Level::FBS, 10.0, PlayingTime::Starter);
     ctx.defer = true;
-    develop_season(&mut p, &ctx, &mut Rng::new("edge-open"));
+    let seed = sample.map_or_else(|| "edge-open".to_string(), |id| format!("edge-year-{id}"));
+    develop_season(&mut p, &ctx, &mut Rng::new(seed));
     assert!(p.train.pending());
-    p.attributes.set(PlayRecognition, 55.0);
+    if sample.is_none() {
+        p.attributes.set(PlayRecognition, 55.0);
+    }
     let mut staged = p.train;
     let tasks = [PlayRecognition, target];
     let focus = attended_week(&year, &frame, &mut staged, day, role,
@@ -453,25 +484,36 @@ fn check_edge_plan(
     let mut positive = 0;
     let ordinary = FocusHistory::default().preview(&p.attributes, focus).unwrap();
     let mut edited_film = 0.0;
-    for key in 0..128 {
+    let (label, draws) = if sample.is_some() { ("cohort", 1) } else { ("reference", 128) };
+    for key in 0..draws {
         let mut next = p.attributes;
         let mut history = FocusHistory::default();
         history.settle_reassigned(&mut next, focus, window, plan, |selected, mins| {
             assert_eq!((selected, mins), (area, 10));
             Ok(physical(edited_share, key))
         }).unwrap();
-        let difference = next.get(target) - physical(ordinary_share, key);
+        // Compare both end-of-week values, including the same ordinary
+        // physical settlement. A positive difference need not be a gain
+        // relative to the start of the week.
+        let control_strength = physical(ordinary_share, key);
+        let difference = next.get(target) - control_strength;
         delta += difference;
         positive += usize::from(difference > 0.0);
         edited_film = next.get(PlayRecognition);
         assert!(edited_film > ordinary.get(PlayRecognition));
-        for a in Attr::ALL {
-            if a != target && a != PlayRecognition {
-                assert_eq!(next.get(a), p.attributes.get(a), "{a:?}");
-            }
-        }
+        let changed = Attr::ALL.into_iter()
+            .filter(|&a| a != target && a != PlayRecognition)
+            .filter(|&a| next.get(a) != p.attributes.get(a) || ordinary.get(a) != p.attributes.get(a))
+            .count();
+        assert_eq!(changed, 0, "unexpected spillover for player {} key {key}", p.id);
+        println!("PAIR,{label},{injury:?},{},{key},{target:?},{:.9},{:.9},{edited_film:.9},{:.9},{control_strength:.9},{:.9},{changed}",
+                 p.id, p.attributes.get(PlayRecognition), ordinary.get(PlayRecognition),
+                 p.attributes.get(target), next.get(target));
     }
-    println!("EDGE {injury:?} {target:?} ordinary film={:.6} edited={edited_film:.6} strength share={ordinary_share:.8} -> {edited_share:.8} mean extra={:.8} positive={positive}/128 recovery={}",
-             ordinary.get(PlayRecognition), delta / 128.0, recovery(&edited));
-    assert!(delta > 0.0);
+    if sample.is_none() {
+        println!("EDGE {injury:?} {target:?} ordinary film={:.6} edited={edited_film:.6} strength share={ordinary_share:.8} -> {edited_share:.8} mean extra={:.8} positive={positive}/128 recovery={}",
+                 ordinary.get(PlayRecognition), delta / 128.0, recovery(&edited));
+        assert!(delta > 0.0);
+    }
+    delta / draws as f64
 }

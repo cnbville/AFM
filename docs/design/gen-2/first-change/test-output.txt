@@ -1,0 +1,98 @@
+running 25 tests
+test an_edge_with_a_shoulder_restriction_can_target_legs_if_cleared ... ok
+test an_injured_edge_can_trade_lost_rush_work_for_film_and_upper_body ... ok
+test college_calendar_preserves_missed_time_through_a_fresh_training_year ... ok
+test film_and_field_priority_order_does_not_change_a_corners_week ... ok
+test one_scheduled_focus_per_position_including_reserves ... ok
+test open_learning::tests::a_hold_cannot_be_banked_as_a_punt ... ok
+test open_learning::tests::bad_second_point_cannot_spend_or_close_the_week ... ok
+test open_learning::tests::coverage_without_a_jam_earns_only_coverage ... ok
+test open_learning::tests::film_and_lifting_compete_for_the_same_minutes ... ok
+test open_learning::tests::focus_redistributes_only_the_selected_time ... ok
+test open_learning::tests::high_ratings_cost_more_but_display_99_is_no_wall ... ok
+test open_learning::tests::many_small_credits_cross_the_knee_like_one_period ... ok
+test open_learning::tests::missed_weeks_close_but_invalid_records_can_be_corrected ... ok
+test open_learning::tests::mixed_work_uses_each_points_attendance_in_either_order ... ok
+test open_learning::tests::no_work_and_bad_input_cannot_change_ratings ... ok
+test open_learning::tests::one_budget_for_each_of_the_fourteen_position_examples ... ok
+test open_learning::tests::one_settlement_for_both_channels_and_no_replay ... ok
+test open_learning::tests::one_week_spends_a_fraction_of_one_pool ... ok
+test open_learning::tests::only_lost_field_time_after_recovery_can_be_reassigned ... ok
+test open_learning::tests::physical_and_raw_power_never_receive_open_credit ... ok
+test open_learning::tests::preview_then_new_batch_same_monday_cannot_pay_again ... ok
+test open_learning::tests::two_point_plan_reserves_time_even_when_one_drill_is_missed ... ok
+test paired_plans_for_64_generated_edges ... ok
+test player_and_history_reload_before_and_after_a_paid_week ... ok
+test same_scheduled_work_ignores_only_the_changed_ceiling ... ok
+
+successes:
+
+---- an_edge_with_a_shoulder_restriction_can_target_legs_if_cleared stdout ----
+EDGE Shoulder LowerBody ordinary film=55.027008 edited=55.036011 strength share=0.00800000 -> 0.00851088 mean extra=0.00715788 positive=128/128 recovery=370
+
+---- an_injured_edge_can_trade_lost_rush_work_for_film_and_upper_body stdout ----
+EDGE Knee Strength ordinary film=55.027008 edited=55.036011 strength share=0.00800000 -> 0.00851088 mean extra=0.00660171 positive=128/128 recovery=370
+
+---- college_calendar_preserves_missed_time_through_a_fresh_training_year stdout ----
+WR calendar_weeks=53 funded=21 units=2.176807 rating=57.176788
+P calendar_weeks=53 funded=23 units=2.218555 rating=57.218525
+
+---- film_and_field_priority_order_does_not_change_a_corners_week stdout ----
+CB Full field=55.027008 film=55.027008
+CB Injury field=55.000000 film=55.027008
+CB Grades field=55.000000 film=55.027008
+CB Rest(2) field=55.007046 film=55.027008
+CB Absent field=55.000000 film=55.000000
+
+---- one_scheduled_focus_per_position_including_reserves stdout ----
+POSITION QB Starter QuickRelease 31.19413567 -> 31.24815178 67 others unchanged
+POSITION RB Starter BallSecurity 37.92266464 -> 37.97668076 67 others unchanged
+POSITION WR Young RouteRunning 30.60395432 -> 30.65797043 67 others unchanged
+POSITION TE Starter Catching 36.88863754 -> 36.94265366 67 others unchanged
+POSITION OT Starter PassBlocking 28.19296646 -> 28.24698257 67 others unchanged
+POSITION IOL Starter HandUse 28.64044189 -> 28.69445801 67 others unchanged
+POSITION EDGE Starter FinesseRush 38.43157196 -> 38.48558807 67 others unchanged
+POSITION DT Starter BlockShedding 36.39105225 -> 36.44506836 67 others unchanged
+POSITION LB Starter Tackling 36.77520752 -> 36.82922363 67 others unchanged
+POSITION CB Backup ManCoverage 30.86406708 -> 30.91808319 67 others unchanged
+POSITION S Starter ZoneCoverage 34.76543427 -> 34.81945038 67 others unchanged
+POSITION K Specialist LongKickAccuracy 28.87908745 -> 28.96011353 67 others unchanged
+POSITION P Specialist PuntPlacement 33.95301437 -> 34.03403854 67 others unchanged
+POSITION LS Specialist LongSnapping 28.67086983 -> 28.75189590 67 others unchanged
+
+---- paired_plans_for_64_generated_edges stdout ----
+64 EDGE Knee higher=54 same=1 lower=9 mean extra=0.00256307
+64 EDGE Shoulder higher=57 same=1 lower=6 mean extra=0.00252590
+
+---- same_scheduled_work_ignores_only_the_changed_ceiling stdout ----
+WR (2026, 9, 7) share=0.02000000 attendance=1.00000 single=55.054016 split=55.027008 missed=55.000000
+
+
+successes:
+    an_edge_with_a_shoulder_restriction_can_target_legs_if_cleared
+    an_injured_edge_can_trade_lost_rush_work_for_film_and_upper_body
+    college_calendar_preserves_missed_time_through_a_fresh_training_year
+    film_and_field_priority_order_does_not_change_a_corners_week
+    one_scheduled_focus_per_position_including_reserves
+    open_learning::tests::a_hold_cannot_be_banked_as_a_punt
+    open_learning::tests::bad_second_point_cannot_spend_or_close_the_week
+    open_learning::tests::coverage_without_a_jam_earns_only_coverage
+    open_learning::tests::film_and_lifting_compete_for_the_same_minutes
+    open_learning::tests::focus_redistributes_only_the_selected_time
+    open_learning::tests::high_ratings_cost_more_but_display_99_is_no_wall
+    open_learning::tests::many_small_credits_cross_the_knee_like_one_period
+    open_learning::tests::missed_weeks_close_but_invalid_records_can_be_corrected
+    open_learning::tests::mixed_work_uses_each_points_attendance_in_either_order
+    open_learning::tests::no_work_and_bad_input_cannot_change_ratings
+    open_learning::tests::one_budget_for_each_of_the_fourteen_position_examples
+    open_learning::tests::one_settlement_for_both_channels_and_no_replay
+    open_learning::tests::one_week_spends_a_fraction_of_one_pool
+    open_learning::tests::only_lost_field_time_after_recovery_can_be_reassigned
+    open_learning::tests::physical_and_raw_power_never_receive_open_credit
+    open_learning::tests::preview_then_new_batch_same_monday_cannot_pay_again
+    open_learning::tests::two_point_plan_reserves_time_even_when_one_drill_is_missed
+    paired_plans_for_64_generated_edges
+    player_and_history_reload_before_and_after_a_paid_week
+    same_scheduled_work_ignores_only_the_changed_ceiling
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.40s

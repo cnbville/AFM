@@ -2,7 +2,7 @@
 
 **23 December 2026 · Next up · [24 December build plan and runnable first change](gen-2/build-day.md)**
 
-**Owner priority** — Work together on the module ahead of the noon deadline on 24 December. Use the 24-hour build window for implementation. Open development of teachable skills is settled. Start with a receiver who can learn past his old ceiling through the existing practice plan. By hour 6, show the coaching tradeoff in a real week. By hour 24, aim for a reviewable, opt-in fresh career with verified save and season behavior. All 24 [starter and calendar tests](gen-2/build-day.md#what-is-ready-to-run) passed with synthetic players. The example receiver crossed his former ceiling. An [injured EDGE](gen-2/build-day.md#reassigning-practice-time-during-injury) gained both play recognition and upper-body strength when his coach reassigned missed rush work. The schedule and tuning are proposals. Career integration is pending.
+**Owner priority** — Work together on the module ahead of the noon deadline on 24 December. Use the 24-hour build window for implementation. Open development of teachable skills is settled. Start with a receiver who can learn past his old ceiling through the existing practice plan. By hour 6, show the coaching tradeoff in a real week. By hour 24, aim for a reviewable, opt-in fresh career with verified save and season behavior. All 25 [starter and calendar tests](gen-2/build-day.md#what-is-ready-to-run) passed with synthetic players. The example receiver crossed his former ceiling. In a [64-player comparison](gen-2/first-change/evidence.md), 54 EDGE players finished with higher upper-body strength after a coach redirected missed rush work, one tied and nine finished lower. The schedule and tuning are proposals. Career integration is pending.
 
 A coach sees a 16-year-old with an extraordinary physical tool and a serious football weakness. Should he offer a scholarship? What can he do with that player in September? What could he teach over four years, and who loses practice time while he does it? A smaller program that answers well should have a chance. The player can refuse the plan, choose the wrong school, recover late or never make the league.
 
@@ -20,6 +20,7 @@ This page is the shared record for the owner, research and building team. It car
 
 | If you need… | Read |
 |---|---|
+| The latest test evidence, matched player rows, counterexamples and replay checks | [Evidence report](gen-2/first-change/evidence.md) · [Test output](gen-2/first-change/test-output.txt) · [Paired ratings](gen-2/first-change/paired-results.csv) |
 | What to build first, how to run it and what to cut if time runs short | [24-hour implementation plan](gen-2/build-day.md) |
 | Why this started, the player generator, the important backtracks and both team reviews | [Origins and review history](gen-2/history.md) |
 | The competing formulas, opportunity counts, extreme outcomes and the all-position trials | [Development evidence](gen-2/development.md) |
@@ -92,6 +93,12 @@ The first build runs alongside Phase 1. The phases track outstanding questions t
 | 23 Dec 2026 | Q03 and Q04 · Finding · [Field and film attendance](gen-2/build-day.md#field-and-film-attendance). | Using the first priority's minutes for both caused a backup corner to lose completed film work in the injury example. The module now checks each priority separately. Swapping the order gave identical results in all five scenarios. A missed session leaves its share unused. D12 below resolves the open reassignment question. |
 | 23 Dec 2026 | D12 · Owner decision · [Injury and training time](gen-2/build-day.md#reassigning-practice-time-during-injury). | Allow the coach to split missed field time across additional film and training an unaffected area. This supersedes the assumption that all missed time has to stay unused. Without a change of plan it still earns nothing. |
 | 23 Dec 2026 | D02, D05, D12 · Finding · [Paired EDGE tests](gen-2/first-change/engine_week.rs). | One generated player, two restrictions and 128 matched keys per restriction. Five extra film minutes and ten lifting minutes increased only play recognition and the selected strength rating in these tests. The split, permissions and effect sizes remain provisional. |
+| 23 Dec 2026 | D12 · Finding · [64 players, two injury scenarios](gen-2/first-change/evidence.md). | The revised plan beat the control on strength for 54 of 64 players with the knee restriction and 57 of the same 64 with the shoulder restriction. Both comparisons had losses. The earlier 128 draws for one player remain useful for checking repeatability. They cannot establish a universal benefit. |
+| 23 Dec 2026 | Owner request · [Show evidence with test results](#reporting-test-results). | Include measured differences, exceptions, denominators, raw evidence and limits when reporting completed tests. |
+
+### Reporting test results
+
+Show the owner the comparison alongside the test count. Give the starting values, control and changed outcomes, the number of distinct players and repeated draws, and the size of the difference. Include a counterexample or a failed check when one exists. Link the actual output, source and reproducible inputs. Name any assumptions and state which game paths remain untested. Keep the summary short enough to read in chat.
 
 ### How to add a response
 

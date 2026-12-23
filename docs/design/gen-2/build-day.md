@@ -12,6 +12,8 @@ No further ceiling study is on the critical path. D01, D02, D05 and D10 set the 
 
 ## What is ready to run
 
+[Measured outcomes and exceptions](first-change/evidence.md) · [Test transcript](first-change/test-output.txt) · [All 384 paired results](first-change/paired-results.csv)
+
 From the repository root on the decision-log branch, run
 
 ```sh
@@ -20,7 +22,7 @@ cargo test --locked --manifest-path docs/design/gen-2/first-change/Cargo.toml
 
 **17 standalone tests** cover the pricing and spending rules, 68 attributes, 14 example pairs and a per-player weekly marker. Leave the harness, manifest and lockfile here when moving the module.
 
-**24 tests including the engine fixture** ran against AFM [68252ad5](https://github.com/cnbville/AFM/commit/68252ad559936ad1de7591ae4f00de994468a6d6) on 23 December. This count includes the same 17 tests plus seven [calendar and replay tests](first-change/engine_week.rs). To reproduce in an isolated worktree containing this kit, run
+**25 tests including the engine fixture** ran against AFM [68252ad5](https://github.com/cnbville/AFM/commit/68252ad559936ad1de7591ae4f00de994468a6d6) on 23 December. This count includes the same 17 tests plus eight [calendar and replay tests](first-change/engine_week.rs). To reproduce in an isolated worktree containing this kit, run
 
 ```sh
 mkdir -p crates/afm-engine/tests
@@ -72,9 +74,11 @@ All five comparisons matched when the priority order was reversed. Removing the 
 
 Use `FocusHistory::settle_reassigned` in place of the ordinary settlement for that Monday. `InjuryWindow` describes available time and permissions. `Reassignment` describes completed replacements. Price film once together with normal film. The physical model must return the selected rating after the amended workout, including normal lifting once. Preserve all unrelated ratings. Reject overspending, missing evidence, training the restricted area and replays. A failed projection leaves both the ratings and the week's marker unchanged.
 
-**Engine check.** The [fixture](first-change/engine_week.rs) used one generated college EDGE, the week of 7 September 2026 and 128 matched random keys per scenario. It kept the recovery periods, fit the new sessions inside a practice day, checked the schedule rules and measured additional load. Both alternatives used AFM's existing work absorption, practice shares and physical growth function. The injury, clearance, spare staff capacity and completed drill evidence were supplied by the test.
+**Original single-player comparison.** The [fixture](first-change/engine_week.rs) used one generated college EDGE, the week of 7 September 2026 and 128 matched random keys per scenario. It kept the recovery periods, fit the new sessions inside a practice day, checked the schedule rules and measured additional load. Both alternatives used AFM's existing work absorption, practice shares and physical growth function. The injury, clearance, spare staff capacity and completed drill evidence were supplied by the test.
 
 Play recognition went from 55 to **55.0270** with ordinary film and **55.0360** with the revised plan. Against the same injured schedule without the extra lifting, mean upper-body strength rose an additional **0.00660** in the knee example. With a shoulder restriction and permission to train the legs, mean lower-body strength rose an additional **0.00716**. Each difference was positive in 128 of 128 matched comparisons. The other 66 ratings stayed unchanged in the isolated projections, including speed and finesse rush. These are repeated draws for one player, not a population estimate or a guaranteed gain.
+
+**Wider comparison.** On 64 additional generated players, the same change improved strength relative to the original plan for 54 with the knee restriction and 57 with the shoulder restriction. Both groups had one tie. The mean advantage was approximately 0.0025 rating points. [Inspect the player-level results and losses](first-change/evidence.md).
 
 **Integration detail.** This version maps `Strength` and balance to the strength family, while `LowerBody` falls through to technique. Applying a family-wide increase could reward the wrong tasks. The fixture projects the weight-room share on a temporary player and keeps just the requested physical rating. For the build, supply an attribute-specific share at the existing physical write, preserve its normal ceilings and random draws, and account for load once. The full injury calendar, staff allocation, CPU decision and career save path still need integration.
 
