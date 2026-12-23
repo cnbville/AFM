@@ -6376,6 +6376,7 @@ Sizes proposed, not confirmed.
 - **A chance for his man** (`MAN_CHANCE`): past 12 yards, when the man who has the receiver sets the window, the passer asks for 0.8 yards less room. With that man over the top watching the ball he gets none of it.
 - **The corner turns** (`on_his_hip`, `HIP`): within 1.5 yards of his man on a route up the field, he looks back when the receiver does and finds the ball as any other defender does. On a long ball he has time to; on a short one he plays the hands as before.
 - **Interference by depth** (`PI_DEPTH`): balls of 21 yards and more already drew 1.4 times real's flags, since deep defenders came to play closer to the ball after it was last sized. It is sized again.
+- **A hit on a deep throw** (`throw`): the ball hangs no longer than the speed left on it can keep it up. A hit on a 37-yard throw sent it 30 yards high, more than four seconds in the air.
 - **The coaches' table of what beats what** (`data/call_values.csv`) measured again: plays with a clear-out gained 3 to 4 yards against Cover 1 (drive +3.9, Y-option +3.8, mills +2.9), and nothing against zone moved.
 
 **What it does** (`AFM_SHELL=1 AFM_COVROUTE=1 match_check`, seed 1; NFL 4,000 games, FBS 2,000, high school 1,000; main 9d1872e > this lane; real is the NFL's):

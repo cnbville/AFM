@@ -8727,7 +8727,11 @@ fn throw(
         let force = if sim.agents[d].engaged.is_some() { force.max(HIT_ARM) } else { force };
         let short = (HIT_SHORT * force.min(2.0) * hit_poise / HIT_POISE).min(0.6);
         to = q + (to - q).scale(1.0 - short);
-        arrive += HIT_HANG * short * flight;
+        // It hangs no longer than the speed left on it can keep it up, so a
+        // long ball flutters down short instead of going up like a punt (a
+        // hit on a 37-yard throw had it 30 yards high).
+        let up = 2.0 * (1.0 - short) * ball_speed(power, dist) / GRAVITY_YARDS;
+        arrive += (HIT_HANG * short * flight).min((up - flight).max(0.0));
     }
     // Batted at the line: the ball pops up off his hands and comes down a
     // yard or two past him. A screen is lofted over the rush.
