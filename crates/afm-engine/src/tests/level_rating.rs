@@ -87,7 +87,9 @@ fn a_draft_board_puts_the_best_punter_in_the_fourth_round_not_the_top_20() {
     };
     let plain = PositionAligner::new(&samples);
     assert!(rank_of_best(&plain, Position::P) <= 40, "lined up, the best punter is near the top");
-    let draft = PositionAligner::for_draft(&samples, slots);
+    let share = 1.0 / Position::ALL.iter().filter(|p| !p.is_specialist()).count() as f64;
+    let demand = Position::ALL.map(|p| if p.is_specialist() { 0.0 } else { share });
+    let draft = PositionAligner::for_draft(&samples, slots, &demand, slots);
     let k = rank_of_best(&draft, Position::K);
     let p = rank_of_best(&draft, Position::P);
     let ls = rank_of_best(&draft, Position::LS);
@@ -99,8 +101,10 @@ fn a_draft_board_puts_the_best_punter_in_the_fourth_round_not_the_top_20() {
     let high = draft.align(Position::K, 120.0);
     let capped = samples.iter().filter(|&&(p, x)| draft.align(p, x) > high).count() + 1;
     assert!((35..=60).contains(&capped), "a kicker read at 120 grades at {capped}");
-    // Everyone else keeps his place.
-    assert_eq!(draft.align(Position::QB, 60.0), plain.align(Position::QB, 60.0));
+    // Every other position has the same class and the same openings here, so
+    // a man reads about what he did; the kickers' high numbers lift nobody.
+    let now = draft.align(Position::QB, 60.0);
+    assert!((now - 60.0).abs() < 2.0, "a quarterback at 60 reads {now}");
 }
 
 /// The number never goes out alone (sanity check O3): it says where it

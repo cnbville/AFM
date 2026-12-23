@@ -24,12 +24,12 @@ use afm_engine::attributes::Attr;
 use afm_engine::game::rules::trait_norm;
 use afm_engine::game::sim::FoulKind;
 use afm_engine::game::stats::{PlayRecord, PlayType, expected_completion_at};
-use afm_engine::game::synthetic::synthetic_league;
 use afm_engine::game::talk::{Move, Pick, Subject, Tone};
 use afm_engine::game::{GameResult, GameTeam, quick_game};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
 use afm_engine::tendencies::Tend;
+use afm_tools::league::test_league;
 use rayon::prelude::*;
 
 fn level_of(s: Option<&str>) -> Level {
@@ -56,7 +56,7 @@ fn pct(v: &mut [f64], q: f64) -> f64 {
 }
 
 fn hits(level: Level, games: usize, seed: u32) {
-    let teams = synthetic_league(level, 32, seed);
+    let teams = test_league(level, 32, seed);
     let t0 = std::time::Instant::now();
     let results: Vec<GameResult> = (0..games)
         .into_par_iter()
@@ -393,7 +393,7 @@ fn landings(team: &GameTeam, level: Level, safety: u32, qb: u32) {
 /// playoff game's); 0 lets the engine read them (0.25 in the test league).
 fn run(games: usize, seed: u32, stakes: f32) {
     let level = Level::NFL;
-    let mut base = synthetic_league(level, 32, seed);
+    let mut base = test_league(level, 32, seed);
     for t in &mut base {
         t.day.stakes = stakes;
     }
@@ -495,7 +495,7 @@ fn old_worth(team: &GameTeam, pick: &Pick, cx: &afm_engine::game::talk::Ctx, w: 
 /// heat). A check on how coach fire moved the AI's talks.
 fn talks(level: Level, seed: u32) {
     use afm_engine::game::talk;
-    let teams = synthetic_league(level, 32, seed);
+    let teams = test_league(level, 32, seed);
     let none = afm_engine::game::garbage::Context::default();
     let name = |p: &Pick| format!("{:?}/{:?}/{:?}", p.mv, p.tone, p.subject);
     let mut new_picks = std::collections::BTreeMap::<String, usize>::new();
