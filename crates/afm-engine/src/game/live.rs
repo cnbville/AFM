@@ -385,6 +385,9 @@ pub struct Pending {
     pub staff_onside: bool,
     pub staff_toss: Option<TossChoice>,
     pub staff_challenge: bool,
+    /// This snap may be a free kick at the posts after the fair catch.
+    #[serde(default)]
+    pub free_kick: bool,
     /// The play caller's next choices from the same box (send it back).
     pub off_options: Vec<OffCall>,
     pub def_options: Vec<DefCall>,
@@ -644,11 +647,12 @@ pub struct Officiating {
 /// The replay rules of a level and era (topic 6): who may review what.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Replay {
-    /// Challenges a coach starts the game with (NFL 2, college 1, high
-    /// school 0).
+    /// Challenges a coach starts the game with (NFL 2, college 1 to 2025
+    /// and 2 from 2026, high school 0).
     pub challenges: u8,
-    /// A third challenge when the first two both win (NFL, 2004 on).
-    pub third: bool,
+    /// Challenges won that bring a third: both of the first two in the NFL
+    /// from 2004, one from 2024; one in college from 2026. 0: no third.
+    pub third_after: u8,
     /// The booth reviews scoring plays (NFL 2011 on).
     pub booth_scores: bool,
     /// The booth reviews turnovers (NFL 2012 on).
@@ -665,7 +669,7 @@ impl Replay {
     pub fn of(level: Level, year: i32) -> Replay {
         let none = Replay {
             challenges: 0,
-            third: false,
+            third_after: 0,
             booth_scores: false,
             booth_turnovers: false,
             booth_all: false,
@@ -676,7 +680,11 @@ impl Replay {
             // The NFL's replay returned in 1999 with the coach's challenge.
             Level::NFL if year >= 1999 => Replay {
                 challenges: 2,
-                third: year >= 2004,
+                third_after: match year {
+                    ..=2003 => 0,
+                    2004..=2023 => 2,
+                    _ => 1,
+                },
                 booth_scores: year >= 2011,
                 booth_turnovers: year >= 2012,
                 booth_all: false,
@@ -685,11 +693,12 @@ impl Replay {
             },
             Level::NFL => none,
             // NCAA instant replay from 2006 (the Big Ten tried it in 2004):
-            // the booth may stop any play, and each coach has one challenge.
+            // the booth may stop any play, and each coach has one
+            // challenge; two from 2026, a third when he wins one of them.
             Level::HS => none,
             _ if year >= 2006 => Replay {
-                challenges: 1,
-                third: false,
+                challenges: if year >= 2026 { 2 } else { 1 },
+                third_after: if year >= 2026 { 1 } else { 0 },
                 booth_scores: true,
                 booth_turnovers: true,
                 booth_all: true,

@@ -1142,6 +1142,7 @@ fn pending_json(
         "staff_onside": p.staff_onside,
         "staff_toss": p.staff_toss.map(toss_name),
         "staff_challenge": p.staff_challenge,
+        "free_kick": p.free_kick,
         "offense": offense,
         "defense": defense,
         "their_personnel": p.their_personnel.map(|x| x.name()),

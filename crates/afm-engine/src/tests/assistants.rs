@@ -121,6 +121,7 @@ fn no_head_coachs_work_is_filed_for_an_assistant() {
         Kind::StaffMeeting,
         Kind::Discipline,
         Kind::Council,
+        Kind::Captains,
     ];
     let filed: Vec<Kind> = w.folk.scenes.iter().map(|s| s.kind).filter(|k| theirs.contains(k)).collect();
     assert!(filed.is_empty(), "{filed:?}");
@@ -131,7 +132,7 @@ fn a_save_from_before_drops_the_head_coachs_meetings_and_goals() {
     let (mut w, ..) = assistant("college", Role::OffensiveCoordinator);
     let today = w.today;
     let old = |kind| folk::scene::Scene::new(kind, today, "Old");
-    w.folk.scenes = vec![old(Kind::BossMeeting), old(Kind::Discipline), old(Kind::OneOnOne)];
+    w.folk.scenes = vec![old(Kind::BossMeeting), old(Kind::Captains), old(Kind::OneOnOne)];
     w.folk.goals = vec![boss::Goal {
         kind: boss::GoalKind::Develop,
         season: w.year,

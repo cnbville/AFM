@@ -3929,6 +3929,7 @@ fn booster_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
         && let Team::College(p) = team
     {
         w.programs[p].collective.budget += b.yearly * 0.15;
+        crate::world::sports_act::gift(w, p);
     }
     s.outcome.push(outcome);
     s.end();

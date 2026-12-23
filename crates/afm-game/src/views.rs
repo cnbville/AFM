@@ -2598,12 +2598,17 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
             juniors(w, places, Employer::Nfl(i), &mut rows);
         }
         TeamRef::HighSchool(i) => {
+            use afm_engine::world::infractions::{Party, association};
+            let suspended = |w: &World, p: Party, role: String| match association::out_words(w, p) {
+                Some(x) => format!("{role} · {x}"),
+                None => role,
+            };
             let s = &w.high_schools[i];
             // An AI school's coordinators are coaches of the world (C37).
             for (c, role) in [(s.coach, "Head coach"), (s.oc, "Offensive coordinator"), (s.dc, "Defensive coordinator")]
             {
                 if let Some(c) = c {
-                    rows.push(coach_row(w, places, c, role));
+                    rows.push(coach_row(w, places, c, &suspended(w, Party::Coach(c), role.into())));
                 }
             }
             // Your own assistants: teachers who coach for a stipend.
@@ -2618,7 +2623,7 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
                         None => g.coach_title().to_string(),
                     };
                     rows.push(json!({
-                        "id": null, "name": a.name, "role": role, "age": a.age_on(w.today),
+                        "id": null, "name": a.name, "role": suspended(w, Party::Assistant(a.key()), role), "age": a.age_on(w.today),
                         "reputation": "Local",
                         "came_up": a.subject.as_ref().map_or("Walk-on coach (doesn't teach)".to_string(), |s| format!("Teaches {s}")),
                         "record": "", "since": a.since, "pay": a.stipend, "you": false,

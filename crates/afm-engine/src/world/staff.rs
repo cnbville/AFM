@@ -4896,6 +4896,8 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
             w.news.extend(news::nil_warnings(year, i, &name, level, booster_left, change));
         }
     }
+    // The college sports law's retention fund and cap, once it is signed.
+    super::sports_act::settle(w, year + 1);
     // Where the power programs can't take every signee, by this season's
     // conferences (minor bug 104).
     w.overflow = super::overflow_by_state(&w.programs, year);
