@@ -16,7 +16,7 @@
 //! After the undrafted rush, the players nobody signed get rookie minicamp
 //! tryouts on a trial basis, and a few earn a contract that weekend.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use super::readers::{COACH, PERSONNEL, PRO_SCOUT};
 use super::{Kind, SeatLook};
@@ -50,8 +50,8 @@ pub struct ProSide {
     /// The club's own men, by player id: the last day each was on its
     /// books and who coached him then, kept two years after he left so
     /// its coaches keep their read of him.
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    pub ours: HashMap<u32, Ours>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ours: BTreeMap<u32, Ours>,
 }
 
 /// One of the club's own men (`ProSide::ours`).
