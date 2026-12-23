@@ -1,5 +1,7 @@
 # People: how it works today
 
+What a benching during a game leaves (`world/folk/pulled.rs`) added over main 73e52dffc on 2026-12-23, before it merged.
+
 Promises to recruits, yours and the AI staffs', on the room at his spot read against him (room read lane RR1, `world/spot_room.rs`) over main 98a7518 on 2026-12-22, before it merged.
 
 A new head coach's build years in the boss's wins goal (`boss::build_years`) added over main 3636c8d on 2026-12-21, before it merged. An AI head coach's fire lifting a losing room at the camp read (`manner::ai_fit`) added over main 0695645 on 2026-12-21, before it merged; only a coach new there, the one who lost wearing it (`Setting.lost_it`), over main 58d2791 on 2026-12-21, before it merged. No money promise to a man off next July's payroll (`catalogue::fits`, `SchoolPay`) added over main 918da1a on 2026-12-20, before it merged. The service academies' roster calls with no portal market (`roster_call`, `ncaa::takes_transfers`) added over main 6727263 on 2026-12-20, before it merged. A booster's man and his own giving on his card (`backers::his_coach`, `his_own`) added over main 930031a on 2026-12-16, before it merged. The room's take on a promise (Cain 2026-12-13, item 6) added over main 748edec on 2026-12-13, before it merged. Promise belief from good faith (Cain 2026-12-12, items 1 to 5) over main b7397a2 on 2026-12-12, before it merged. Promises spoken with no key (custom promises lane PW5: `world/folk/parts/speak.rs`; the bank's promise lines by family and moment, the promise in his voice, the fact sheet's "your word" and the real reason on a promise of parts) added over main a48f570 on 2026-12-11, before it merged.
@@ -170,6 +172,14 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
   - Your week's outings and leadership council against an average staff's also move each of your players' mood by clamp(0.004 x extra minutes / 60, −0.01, 0.015) a week, straight onto mood, not as a dated reason (`training/seat.rs`, `team_effects`).
   - Each moves mood at once and fades by 25% a month (0.75^(days/30)).
   - Up to 12 are kept a person, and they are dropped after 240 days.
+
+## A benching during a game
+
+`world/folk/pulled.rs`, `after_game`, read off `GameStats.subs` after every engine game, both teams, every level, your staff's changes like anyone's. Sizes proposed, not confirmed.
+
+- **The man who sat** (struggling, a lost ball or a personal foul; a rest or a look for a teammate costs nobody anything): mood down by (0.05 + 0.01 for each point of ego past 10) x (0.5 + how little he had earned it), all of it for the game, half if he got back in, 0.35 for a series; trust in the head coach down by up to 0.05, only as far as he hadn't earned it (`sting`). "Earned" is what his day shows (`game::pull`, `Today::earned`, 0 to 1). On your team it is the dated reason "benched".
+- **The man who came in for the game**: +0.03 mood and +0.01 trust, "you put him in when it mattered" (`Reason::CameIn`).
+- **The room**: when you bench a man for the game and his day shows almost no reason (earned under 0.3), the other men at his position who played trust you 0.02 less.
 
 ## The room (captains and team mood)
 

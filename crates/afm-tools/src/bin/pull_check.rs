@@ -15,10 +15,25 @@ use afm_engine::positions::Position;
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 
+/// A change, as the real ones were read.
+struct Pull {
+    pos: Position,
+    note: Note,
+    /// Points ahead when he came out.
+    margin: i32,
+    /// The quarter of the first snap after it (halftime is the third) and
+    /// whether his team's chance to win still stood between 2% and 98%.
+    quarter: u8,
+    live: bool,
+    /// His dropbacks and their expected points.
+    dropbacks: usize,
+    epa: f64,
+}
+
 /// What one game gives the count.
 #[derive(Default)]
 struct Seen {
-    subs: Vec<(Position, Note, i32, u16, f64)>,
+    subs: Vec<Pull>,
     two_qbs: usize,
     /// A lead back's first fumble on a run in a close first three quarters
     /// (45% or more of the backs' first four carries or more, four or more
@@ -42,7 +57,16 @@ fn see(teams: [&GameTeam; 2], s: &GameStats) -> Seen {
                     && matches!(r.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble)
             })
         };
-        out.subs.push((pos, *n, margin, mine().count() as u16, mine().map(|r| r.epa).sum()));
+        let next = s.plays.iter().find(|r| r.n > n.play);
+        out.subs.push(Pull {
+            pos,
+            note: *n,
+            margin,
+            quarter: next.map_or(4, |r| r.quarter),
+            live: next.is_some_and(|r| r.wp_before > 0.02 && r.wp_before < 0.98),
+            dropbacks: mine().count(),
+            epa: mine().map(|r| r.epa).sum(),
+        });
     }
     for k in 0..2 {
         let mut by: BTreeMap<u32, u32> = BTreeMap::new();
@@ -137,26 +161,28 @@ fn main() {
         "\nTwo quarterbacks with 5+ dropbacks: {:.2}% of team games (real NFL 7.5%, FBS 19.2% with 5+ passes)",
         100.0 * seen.iter().map(|s| s.two_qbs).sum::<usize>() as f64 / tg
     );
-    let qb: Vec<_> = subs.iter().filter(|s| s.0 == Position::QB).collect();
+    let all = subs.iter().filter(|s| s.pos == Position::QB).count();
+    let qb: Vec<_> = subs.iter().filter(|s| s.pos == Position::QB && s.live).collect();
     let m = qb.len().max(1) as f64;
     println!(
-        "Quarterback pulled: {:.2}% of team games (real NFL 0.85%, FBS about 4%)\n  behind {:.0}% (NFL 91%, FBS 70%), ahead {:.0}%, by {:.1} points (NFL -10), {:.0} dropbacks (NFL 19), {:.1} expected points (NFL -5.7); quarter 1-4 or halftime {:?} (NFL 1, 3, 13, 6)",
+        "Quarterback pulled in a live game: {:.2}% of team games, {:.2}% in all (real NFL 0.85%, FBS about 4%)\n  behind {:.0}% (NFL 91%, FBS 70%), ahead {:.0}%, by {:.1} points (NFL -10), {:.0} dropbacks (NFL 19), {:.1} expected points (NFL -5.7); quarters 1-4 {:?} (NFL 1, 3, 13, 6)",
         100.0 * qb.len() as f64 / tg,
-        100.0 * qb.iter().filter(|s| s.2 < 0).count() as f64 / m,
-        100.0 * qb.iter().filter(|s| s.2 > 0).count() as f64 / m,
-        qb.iter().map(|s| s.2 as f64).sum::<f64>() / m,
-        qb.iter().map(|s| s.3 as f64).sum::<f64>() / m,
-        qb.iter().map(|s| s.4).sum::<f64>() / m,
-        [1u8, 2, 3, 4].map(|q| qb.iter().filter(|s| s.1.quarter == q).count()),
+        100.0 * all as f64 / tg,
+        100.0 * qb.iter().filter(|s| s.margin < 0).count() as f64 / m,
+        100.0 * qb.iter().filter(|s| s.margin > 0).count() as f64 / m,
+        qb.iter().map(|s| s.margin as f64).sum::<f64>() / m,
+        qb.iter().map(|s| s.dropbacks as f64).sum::<f64>() / m,
+        qb.iter().map(|s| s.epa).sum::<f64>() / m,
+        [1u8, 2, 3, 4].map(|q| qb.iter().filter(|s| s.quarter == q).count()),
     );
     println!("\nEveryone else, a team game (and % of a starter's games):");
     for pos in Position::ALL.into_iter().filter(|p| *p != Position::QB) {
-        let at: Vec<_> = subs.iter().filter(|s| s.0 == pos).collect();
+        let at: Vec<_> = subs.iter().filter(|s| s.pos == pos).collect();
         if at.is_empty() {
             continue;
         }
         let starters = afm_engine::league::depth_slots(pos).starters as f64;
-        let count = |w: Why, sp: Span| at.iter().filter(|s| s.1.why == w && s.1.span == sp).count() as f64 / tg;
+        let count = |w: Why, sp: Span| at.iter().filter(|s| s.note.why == w && s.note.span == sp).count() as f64 / tg;
         println!(
             "  {pos:<5} struggling {:.4} ({:.2}%)  fumble game {:.4} series {:.4}  foul {:.4}",
             count(Why::Struggling, Span::Game),

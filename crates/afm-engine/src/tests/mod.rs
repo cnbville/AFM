@@ -209,6 +209,7 @@ mod pronouns;
 mod protection;
 mod public_bar;
 mod pull_file;
+mod pulls;
 mod quiet_cut;
 mod ratings;
 mod reached_out;
