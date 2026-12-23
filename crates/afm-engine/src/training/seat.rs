@@ -986,7 +986,7 @@ pub struct SeatTeam {
 pub(crate) fn seat_staff_code(w: &World) -> Option<u32> {
     use crate::progression::{StaffAt, staff_code};
     let seat = w.seat?;
-    Some(match (seat.nfl_team, seat.program, w.seat_school()) {
+    Some(match (seat.nfl_team, seat.college(), seat.school()) {
         (Some(t), _, _) => staff_code(StaffAt::Nfl, t),
         (_, Some(c), _) => staff_code(StaffAt::College, c),
         (_, _, Some(h)) => staff_code(StaffAt::HighSchool, h),
@@ -2382,10 +2382,7 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
         year: w.year,
         kind: crate::world::news::NewsKind::PracticeCase,
         channel: crate::world::news::Channel::News,
-        program: w
-            .seat
-            .filter(|s| s.level != crate::calendar::Level::Nfl && s.level != crate::calendar::Level::HighSchool)
-            .and_then(|s| s.program),
+        program: w.seat_college(),
         text: format!(
             "{team} broke the practice rules ({}): {pen}.",
             what.first().cloned().unwrap_or_default().trim_end_matches('.')
@@ -2437,7 +2434,7 @@ fn camp_news(w: &mut World, st: &SeatTeam, d: Date, log: &WeekLog, roles: &HashM
         .find(|(id, g)| *g <= 50 && by_id.get(id).is_some_and(|i| roles.get(i) == Some(&Role::Starter)));
     let team = match st.tier {
         Tier::Pro => w.seat.and_then(|s| s.nfl_team).map(|t| w.nfl_team_name(t)),
-        _ => w.seat.and_then(|s| s.program).map(|c| w.program_name(c).to_string()),
+        _ => w.seat_college().map(|c| w.program_name(c).to_string()),
     }
     .unwrap_or_default();
     let mut lines = Vec::new();
@@ -2465,7 +2462,7 @@ fn camp_news(w: &mut World, st: &SeatTeam, d: Date, log: &WeekLog, roles: &HashM
                 year: w.year,
                 kind: crate::world::news::NewsKind::Camp,
                 channel: crate::world::news::Channel::News,
-                program: w.seat.filter(|s| s.level != crate::calendar::Level::Nfl).and_then(|s| s.program),
+                program: w.seat_college(),
                 text,
                 refs: Vec::new(),
             }
@@ -2708,7 +2705,7 @@ fn practice_injuries(
     let seat = w.seat.as_ref();
     // With the sports scientists' (support departments, question 5).
     let guard = match st.tier {
-        Tier::College => seat.and_then(|s| s.program).map_or(1.0, |c| {
+        Tier::College => seat.and_then(|s| s.college()).map_or(1.0, |c| {
             let lab = w.programs[c].campus.level(crate::world::capital::rooms::Room::SportsScience);
             crate::world::departments::game_guard(w, crate::world::people::Who::Prog(c), lab)
         }),
@@ -3007,7 +3004,7 @@ impl World {
     /// Your college team kept for the season takes your latest depth
     /// chart, packages and plan (after you change them).
     pub fn refresh_seat_team(&mut self) {
-        let Some(c) = self.seat.filter(|s| s.level == Cal::College).and_then(|s| s.program) else { return };
+        let Some(c) = self.seat_college() else { return };
         // The interim's games are his staff's (the Jan 1 start).
         if self.seat_interim().is_some() {
             return;

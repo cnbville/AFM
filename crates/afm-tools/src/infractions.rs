@@ -275,7 +275,7 @@ pub struct CaseRow {
 
 /// Reads a world's built pieces.
 pub fn measure(w: &World) -> Measure {
-    let yours = w.seat.and_then(|s| (s.level == afm_engine::calendar::Level::College).then_some(s.program).flatten());
+    let yours = w.seat_college();
     let mut cases: Vec<CaseRow> = Vec::new();
     for j in 0..w.programs.len() {
         for c in inf::booster_cases(w, j).filter(|c| c.ruled) {

@@ -446,7 +446,7 @@ fn his_coach(w: &World, i: usize, j: usize) -> Option<usize> {
 /// His development weighs more with him (and whoever decides with him)
 /// than his snaps.
 fn development_first(w: &World, i: usize) -> bool {
-    let wants = super::persona::wanting::raw(w, super::persona::Them::Player(w.people[i].player.id));
+    let wants = super::persona::wanting::own(w, super::persona::Them::Player(w.people[i].player.id));
     let of = |k: WantKind| wants.iter().filter(|x| x.0 == k).map(|x| x.1).sum::<f32>();
     of(WantKind::Development) > of(WantKind::Role)
 }
@@ -528,7 +528,7 @@ pub(crate) fn read_odds(w: &mut World) {
 fn coach_stays(w: &mut World, i: usize, j: usize, c: usize, k: usize, ear: Ear, truth: f64) {
     let p = &w.people[i];
     let (id, pos) = (p.player.id, p.player.position as u8);
-    let wants = super::persona::wanting::raw(w, super::persona::Them::Player(id));
+    let wants = super::persona::wanting::own(w, super::persona::Them::Player(id));
     let top = wants.iter().map(|x| x.1).fold(0.0f32, f32::max).max(1e-3);
     let dev = wants.iter().filter(|x| x.0 == WantKind::Development).map(|x| x.1).sum::<f32>() / top;
     let b = belief(w, i, c, ear, super::parts::read_likely(w, i, truth), false);

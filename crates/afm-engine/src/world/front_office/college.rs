@@ -4782,11 +4782,7 @@ pub fn windows(w: &World) -> Vec<(Date, Date, &'static str)> {
     }
     // The carousel's window is only for players whose head coach changed:
     // shown when yours did (review of minor bug B12).
-    let changed = w
-        .seat
-        .filter(|s| s.level == Level::College)
-        .and_then(|s| s.program)
-        .is_some_and(|p| w.programs[p].hc_changed == crate::world::staff::cycle_year(w));
+    let changed = w.seat_college().is_some_and(|p| w.programs[p].hc_changed == crate::world::staff::cycle_year(w));
     if let Some((open, close)) = w.coach_window
         && changed
     {
