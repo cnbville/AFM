@@ -642,13 +642,14 @@ pub fn stand(w: &mut World) {
     let date = if last.minute < 5 * 60 { last.date.add(-1) } else { last.date };
     let section = z.to_eastern(Moment::at(date, zone::SECTION_HOURS[Zone::section_of(last.minute)], 0));
     if let Some(c) = w.career.as_mut() {
-        c.desk.stand(now, next, section);
+        c.desk.stand(now, next, section, &c.yours.news);
     }
 }
 
-/// The recap's groups (T4), in this order: your job, a title, the recruits
-/// who chose you, the ones who chose elsewhere, then the books. A kind not
-/// named here comes after them, under its own kicker.
+/// The recap's moment groups (T4) and their headings: `recap_json` sets
+/// them among the news (a title with your games, your job's with your job),
+/// the recruits who chose you and elsewhere then the books after, in this
+/// order. A kind not named here comes after them, under its own kicker.
 const RECAP_GROUPS: [(&str, &str); 9] = [
     ("fired", "Your job ended"),
     ("hire", "A new job"),
@@ -674,45 +675,49 @@ fn span_text(w: &World, from: afm_engine::calendar::Moment, to: afm_engine::cale
     }
 }
 
-/// A recap as the screens draw it: its stretch, and its moments grouped by
-/// kind, each row with its page and its place in the recap (`k`), so it can
-/// be played on its own.
+/// A recap as the screens draw it: its stretch, and its rows grouped. The
+/// order (screen gaps of 2026-12-22, gap 6): your games and record and a
+/// title, who was hurt, left and joined, your job (its moments, then its
+/// news), your staff's changes and what your staff decided, then the
+/// recruits and the books, then what lapsed and other teams' big days. A
+/// moment's row has its page and its place in the recap (`k`), so it can be
+/// played on its own; a line of news or a staff line has its words.
 fn recap_json(w: &World, r: &Recap) -> Value {
+    use afm_engine::world::yours::Group;
     let mut kinds: Vec<&str> = RECAP_GROUPS.iter().map(|g| g.0).collect();
     for x in &r.reveals {
         if !kinds.contains(&x.kind.as_str()) {
             kinds.push(&x.kind);
         }
     }
-    let groups: Vec<Value> = kinds
-        .into_iter()
-        .filter_map(|kind| {
-            let mut rows: Vec<(usize, &Reveal)> =
-                r.reveals.iter().enumerate().filter(|(_, x)| x.kind == kind).collect();
-            let first = rows.first()?.1;
-            let title =
-                RECAP_GROUPS.iter().find(|g| g.0 == kind).map_or_else(|| first.kicker.clone(), |g| g.1.to_string());
-            rows.sort_by_key(|(k, x)| (x.date, *k));
-            let rows: Vec<Value> = rows
-                .into_iter()
-                .map(|(k, x)| {
-                    json!({
-                        "k": k, "kind": x.kind, "name": x.name, "kicker": x.kicker, "number": x.number,
-                        "token": x.token, "sub": x.sub, "verdict": x.verdict, "quiet": x.quiet,
-                        "flag": x.flag,
-                        "date": afm_engine::calendar::short_text_from(x.date, w.today),
-                        "about": about_json(w, x.about),
-                    })
+    let moments = |kind: &str| -> Option<Value> {
+        let mut rows: Vec<(usize, &Reveal)> = r.reveals.iter().enumerate().filter(|(_, x)| x.kind == kind).collect();
+        let first = rows.first()?.1;
+        let title =
+            RECAP_GROUPS.iter().find(|g| g.0 == kind).map_or_else(|| first.kicker.clone(), |g| g.1.to_string());
+        rows.sort_by_key(|(k, x)| (x.date, *k));
+        let rows: Vec<Value> = rows
+            .into_iter()
+            .map(|(k, x)| {
+                json!({
+                    "k": k, "kind": x.kind, "name": x.name, "kicker": x.kicker, "number": x.number,
+                    "token": x.token, "sub": x.sub, "verdict": x.verdict, "quiet": x.quiet,
+                    "flag": x.flag,
+                    "date": afm_engine::calendar::short_text_from(x.date, w.today),
+                    "about": about_json(w, x.about),
                 })
-                .collect();
-            Some(json!({ "kind": kind, "title": title, "rows": rows }))
-        })
-        .collect();
+            })
+            .collect();
+        Some(json!({ "kind": kind, "title": title, "rows": rows }))
+    };
+    let news = |g: Group| -> Option<Value> {
+        let rows = news_rows(w, r, g);
+        (!rows.is_empty()).then(|| json!({ "kind": g.key(), "title": g.title(), "rows": rows }))
+    };
     // Lines that are no moment (T3): what your staff did with what you left,
     // what lapsed, and other teams' big days. No play button; its words are
     // already its row.
-    let mut groups = groups;
-    for (kind, title) in ALSO_GROUPS {
+    let also = |kind: &str, title: &str| -> Option<Value> {
         let rows: Vec<Value> = r
             .also
             .iter()
@@ -724,11 +729,64 @@ fn recap_json(w: &World, r: &Recap) -> Value {
                 })
             })
             .collect();
-        if !rows.is_empty() {
-            groups.push(json!({ "kind": kind, "title": title, "rows": rows }));
+        (!rows.is_empty()).then(|| json!({ "kind": kind, "title": title, "rows": rows }))
+    };
+    let also_title = |kind: &str| ALSO_GROUPS.iter().find(|g| g.0 == kind).map_or("", |g| g.1);
+    let mut groups: Vec<Option<Value>> = vec![news(Group::Results), moments("title")];
+    groups.extend([news(Group::Hurt), news(Group::Lost), news(Group::Gained)]);
+    groups.extend([moments("fired"), moments("hire"), news(Group::Job), news(Group::Staff)]);
+    groups.push(also("staff", also_title("staff")));
+    groups.extend(kinds.iter().filter(|k| !matches!(**k, "title" | "fired" | "hire")).map(|k| moments(k)));
+    groups.extend([also("lapsed", also_title("lapsed")), also("elsewhere", also_title("elsewhere"))]);
+    let groups: Vec<Value> = groups.into_iter().flatten().collect();
+    json!({ "span": span_text(w, r.from, r.to), "count": r.reveals.len() + r.also.len() + r.news.len(), "groups": groups })
+}
+
+/// A news group longer than this folds its lesser rows (`News::rank` 1)
+/// into one: "And 18 more: ...".
+const FOLD_PAST: usize = 6;
+
+/// The most names a folded row lists before "and the rest".
+const FOLD_NAMES: usize = 12;
+
+/// A news group's rows, oldest first (`world::yours`): each named row, and
+/// the lesser ones folded into one when the group runs long.
+fn news_rows(w: &World, r: &Recap, g: afm_engine::world::yours::Group) -> Vec<Value> {
+    let mut list: Vec<&afm_engine::world::yours::News> = r.news.iter().filter(|n| n.group == g).collect();
+    list.sort_by_key(|n| n.at);
+    let fold = list.len() > FOLD_PAST && list.iter().filter(|n| n.rank > 0).count() > 1;
+    let row = |n: &afm_engine::world::yours::News| {
+        json!({
+            "k": null, "kind": g.key(), "tok": g.token(), "x": n.text, "note": n.note,
+            "date": afm_engine::calendar::short_text_from(n.at.date, w.today),
+        })
+    };
+    let mut rows: Vec<Value> = list.iter().filter(|n| !fold || n.rank == 0).map(|n| row(n)).collect();
+    if fold {
+        let rest: Vec<&&afm_engine::world::yours::News> = list.iter().filter(|n| n.rank > 0).collect();
+        let mut names: Vec<String> =
+            rest.iter().take(FOLD_NAMES).map(|n| if n.short.is_empty() { n.text.clone() } else { n.short.clone() }).collect();
+        if rest.len() > FOLD_NAMES {
+            names.push(format!("and {} others", rest.len() - FOLD_NAMES));
         }
+        let (a, b) = (rest[0].at.date, rest[rest.len() - 1].at.date);
+        let date = if a == b {
+            afm_engine::calendar::short_text_from(a, w.today)
+        } else {
+            format!(
+                "{} to {}",
+                afm_engine::calendar::short_text_from(a, w.today),
+                afm_engine::calendar::short_text_from(b, w.today)
+            )
+        };
+        let more = if rows.is_empty() { "" } else { " more" };
+        rows.push(json!({
+            "k": null, "kind": g.key(), "tok": g.token(),
+            "x": format!("{}{more}: {}", rest.len(), names.join(", ")),
+            "note": "", "date": date,
+        }));
     }
-    json!({ "span": span_text(w, r.from, r.to), "count": r.reveals.len() + r.also.len(), "groups": groups })
+    rows
 }
 
 /// The recap's other groups (T3), after the moments: what your staff did
