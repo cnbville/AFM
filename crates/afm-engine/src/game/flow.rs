@@ -7288,6 +7288,7 @@ impl<'a> Game<'a> {
             call.why
         };
         r.defense_call = dcall.describe();
+        r.families = [1 + fam as u8, 1 + dcall.coverage.family() as u8];
         r.dpers = 1 + dcall.personnel as u8;
         if fake.is_none() && call.kind != PlayKind::Kneel {
             r.freedom = freedom_level;
@@ -10363,6 +10364,21 @@ pub struct PracticeSnap {
 /// training model), so the engine's are cleared between snaps. The plays
 /// come back booked, with their grades, in a game's stats.
 pub fn practice_snaps(off: &GameTeam, def: &GameTeam, level: Level, snaps: &[PracticeSnap], seed: u64) -> GameStats {
+    practice_film(off, def, level, snaps, seed, false).0
+}
+
+/// The practice snaps with each one's frames beside it when `record` is on
+/// (none for a play the engine never tracks): watching a period plays the
+/// same snaps again. The frames are output only (`pose.rs`), so the plays
+/// are the same either way.
+pub fn practice_film(
+    off: &GameTeam,
+    def: &GameTeam,
+    level: Level,
+    snaps: &[PracticeSnap],
+    seed: u64,
+    record: bool,
+) -> (GameStats, Vec<Option<Vec<Frame>>>) {
     // A fix shows on the practice field first (individual practice topic
     // 6.2): practice reads each man's flaws and tools as they are there.
     let practice = |t: &GameTeam| {
@@ -10371,10 +10387,12 @@ pub fn practice_snaps(off: &GameTeam, def: &GameTeam, level: Level, snaps: &[Pra
         t
     };
     let (off, def) = (&practice(off), &practice(def));
-    let setup = GameSetup::new(off, def, level, seed);
+    let mut setup = GameSetup::new(off, def, level, seed);
+    setup.record = record;
     let mut g = bare_game(&setup, off, def, 35.0, seed);
     let fresh: [Vec<f64>; 2] = [g.sides[0].energy.clone(), g.sides[1].energy.clone()];
     let mut stats = GameStats { level: Some(level), ..Default::default() };
+    let mut film = Vec::new();
     for (k, s) in snaps.iter().enumerate() {
         for (side, e) in g.sides.iter_mut().zip(fresh.iter()) {
             side.energy.clone_from(e);
@@ -10392,10 +10410,15 @@ pub fn practice_snaps(off: &GameTeam, def: &GameTeam, level: Level, snaps: &[Pra
         g.ball_y = super::geom::mid();
         g.stats.plays.clear();
         let r = g.snap_play_as(false, s.run);
+        if record {
+            let of = g.res.frames.iter().rposition(|f| f.0 == r.n);
+            film.push(of.map(|i| g.res.frames.swap_remove(i).1));
+            g.res.frames.clear();
+        }
         stats.book(&r);
         stats.plays.push(r);
     }
-    stats
+    (stats, film)
 }
 
 /// The line's slots a position's men fill on your Offense board, left to

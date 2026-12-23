@@ -19,6 +19,7 @@ pub mod data;
 pub mod hs;
 pub mod lines;
 pub mod nfl;
+pub mod realign;
 
 use std::collections::HashMap;
 
@@ -201,6 +202,7 @@ pub fn after_load(w: &mut World) {
     // Owners' ages and heirs (logic lane L1) for files from before them.
     crate::world::pro::owners::fill(w);
     college::redate_moves(w);
+    college::reprice_deals(w);
     // A file from before the cap's resets were read off the books: the
     // resets of money years whose budgets aren't set yet (February), so a
     // year already paid keeps the cap it was paid on.
