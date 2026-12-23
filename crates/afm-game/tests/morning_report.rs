@@ -80,6 +80,7 @@ fn a_morning_letter_tells_what_your_staff_did_and_only_then() {
             what: format!("Landed {name}, LB from Elsewhere State"),
             why: "your staff reads him 71 to 76, at or above the bar for your LB room".into(),
             door: Door::to("portal_desk", "Take the portal back, or let him go from the roster"),
+            gone: None,
         });
         (id, name, date)
     };

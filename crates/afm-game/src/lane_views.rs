@@ -4,6 +4,7 @@
 //! The film room (later extras topics 2 and 3, screens topic 12): one of
 //! your kept games played again from its seed with frames on, kept only
 //! while you watch it, and handed to the 2D and 3D views a snap at a time.
+//! A period of your practice is watched the same way (training topic 8).
 
 mod film;
 pub mod numbers;
@@ -14,6 +15,7 @@ use std::sync::Mutex;
 use afm_engine::world::seat::FilmMark;
 use serde_json::{Value, json};
 
+use crate::lane_training::days::Period;
 use crate::{Game, Reply};
 
 pub use film::Film;
@@ -23,6 +25,9 @@ static FILM: Mutex<Option<Film>> = Mutex::new(None);
 /// The game you are playing live, as far as it has gone: built again when
 /// you have answered since (your answers so far are its key).
 static LIVE: Mutex<Option<(LiveKey, Film)>> = Mutex::new(None);
+
+/// The week of practice being watched, by its Monday and its film.
+static PRACTICE: Mutex<Option<((i32, u64), Film)>> = Mutex::new(None);
 
 type LiveKey = (u32, [usize; 2], usize, u32);
 
@@ -57,6 +62,28 @@ fn with_live<T>(
         *slot = Some((key, Film::open_live(w)?));
     }
     f(&slot.as_ref().unwrap().1, w)
+}
+
+/// A period of one of your practices that is over, with its week's film.
+fn with_practice<T>(
+    game: &Game,
+    args: &Value,
+    f: impl FnOnce(&Film, &afm_engine::world::World, &Period) -> Result<T, String>,
+) -> Result<T, String> {
+    use std::hash::{Hash, Hasher};
+    let w = game.world.as_ref().ok_or("No world is loaded.")?;
+    let day = args.get("day").and_then(Value::as_i64).ok_or("Missing day.")? as i32;
+    let at = args.get("period").and_then(Value::as_u64).ok_or("Missing period.")? as usize;
+    let p = Period::find(w, day, at).ok_or("Your staff charted no snaps in that period.")?;
+    let mut h = std::hash::DefaultHasher::new();
+    p.week.film.hash(&mut h);
+    let key = (p.week.monday.0, h.finish());
+    let mut slot = PRACTICE.lock().map_err(|_| "The film room is busy.".to_string())?;
+    if slot.as_ref().is_none_or(|x| x.0 != key) {
+        *slot = None;
+        *slot = Some((key, Film::open_practice(w, p.week)?));
+    }
+    f(&slot.as_ref().unwrap().1, w, &p)
 }
 
 fn plays_arg(args: &Value) -> Vec<u32> {
@@ -100,6 +127,16 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             with_film(game, k, |f| Ok(f.grade_sheet()))
         })(),
         "film_live_grades" => with_live(game, |f, _| Ok(f.grade_sheet())),
+        // A period of a practice that is over (training topic 8): its
+        // charted snaps, their film and its grade sheet.
+        "film_practice" => with_practice(game, args, |f, w, p| Ok(f.practice_index(w, p.log, p.date, &p.title()))),
+        "film_practice_plays" => {
+            let ns = plays_arg(args);
+            with_practice(game, args, |f, _, p| {
+                Ok(Value::Array(ns.iter().filter(|&&n| p.has(n)).filter_map(|&n| f.play(n).ok()).collect()))
+            })
+        }
+        "film_practice_grades" => with_practice(game, args, |f, _, p| Ok(f.grade_sheet_of(|n| p.has(n)))),
         // Your drawings on the film, saved with the game.
         "film_marks" => (|| {
             let k = game_index(args)?;
@@ -138,6 +175,9 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 *s = None;
             }
             if let Ok(mut s) = LIVE.lock() {
+                *s = None;
+            }
+            if let Ok(mut s) = PRACTICE.lock() {
                 *s = None;
             }
             Ok(json!({ "closed": true }))

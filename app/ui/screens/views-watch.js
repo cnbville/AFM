@@ -13,9 +13,12 @@
   const { SET, saveSettings } = V;
 
   // ---------------------------------------------------------------- sources
-  // Where a film's snaps come from: one of your kept games, or the game you
-  // are playing live. Snaps asked for in the same moment go as one call.
+  // Where a film's snaps come from: one of your kept games, the game you
+  // are playing live, or a period of your practice ({ day, period }). Snaps
+  // asked for in the same moment go as one call.
   function source(kind, index) {
+    const ask = kind === "live" ? ["film_live", {}] : kind === "practice" ? ["film_practice", index] : ["film", { index }];
+    const plays = { live: "film_live_plays", practice: "film_practice_plays" }[kind] || "film_plays";
     const queue = new Map();
     let timer = 0;
     const flush = async () => {
@@ -24,7 +27,7 @@
       queue.clear();
       const ns = want.map((w) => w[0]);
       try {
-        const list = kind === "live" ? await api("film_live_plays", { n: ns }) : await api("film_plays", { index, n: ns });
+        const list = await api(plays, { ...ask[1], n: ns });
         const by = new Map(list.map((c) => [c.n, c]));
         for (const [n, cb] of want) {
           const c = by.get(n);
@@ -38,14 +41,14 @@
     return {
       kind,
       index,
-      open: () => (kind === "live" ? api("film_live") : api("film", { index })),
-      grades: () => (kind === "live" ? api("film_live_grades") : api("film_grades", { index })),
+      open: () => api(ask[0], ask[1]),
+      grades: () => api({ live: "film_live_grades", practice: "film_practice_grades" }[kind] || "film_grades", ask[1]),
       clip: (n) =>
         new Promise((res, rej) => {
           queue.set(n, { res, rej });
           if (!timer) timer = setTimeout(flush, 0);
         }),
-      saveMarks: (marks) => (kind === "live" ? Promise.resolve() : api("film_marks", { index, marks })),
+      saveMarks: (marks) => (kind === "kept" ? api("film_marks", { index, marks }) : Promise.resolve()),
     };
   }
 
@@ -156,7 +159,7 @@
         <div class="vw-main">
           <div class="vw-stage">
             <div class="vw-host"></div>
-            <div class="vw-bug">${teamChip(a, 1)}<span class="vw-bug-at">at</span>${teamChip(h, 0)}<span class="vw-bug-clock"></span><span class="vw-bug-dd"></span></div>
+            <div class="vw-bug">${ix.practice ? `<span class="vw-bug-what">${esc(ix.practice.title)}</span>` : `${teamChip(a, 1)}<span class="vw-bug-at">at</span>${teamChip(h, 0)}`}<span class="vw-bug-clock"></span><span class="vw-bug-dd"></span></div>
             <div class="vw-ng"></div>
             <div class="vw-card" hidden></div>
             <div class="vw-man" hidden></div>
@@ -242,6 +245,8 @@
       const ok = {
         all: () => true,
         key: (p) => p.key,
+        run: (p) => p.tags.run_pass === "run",
+        pass: (p) => p.tags.run_pass === "pass",
         offense: (p) => p.tags.unit === "scrimmage" && p.off === (mine ?? 0),
         defense: (p) => p.tags.unit === "scrimmage" && p.off !== (mine ?? 0),
         special: (p) => p.tags.unit === "special teams",
@@ -395,13 +400,15 @@
       const ix = this.film.ix;
       const off = ix.teams[p.off];
       const bug = this.$(".vw-bug");
-      bug.querySelector('[data-side="0"]').textContent = p.score[0];
-      bug.querySelector('[data-side="1"]').textContent = p.score[1];
+      if (!ix.practice) {
+        bug.querySelector('[data-side="0"]').textContent = p.score[0];
+        bug.querySelector('[data-side="1"]').textContent = p.score[1];
+      }
       bug.querySelectorAll(".vw-bug-team").forEach((el, k) => el.classList.toggle("ball", (k === 0 ? 1 : 0) === p.off && p.tags.unit === "scrimmage"));
-      bug.querySelector(".vw-bug-clock").textContent = `${qWord(p.q)} ${p.clock}`;
+      bug.querySelector(".vw-bug-clock").textContent = ix.practice ? p.unit : `${qWord(p.q)} ${p.clock}`;
       bug.querySelector(".vw-bug-dd").textContent = p.down > 0 ? `${downText(p)} · ${p.spot}` : KIND_WORDS[p.kind] || p.kind;
       const calls = [p.call && `<b>${esc(off.short || off.name)}:</b> ${esc(p.call)}`, p.defcall && `<b>${esc(ix.teams[1 - p.off].short || ix.teams[1 - p.off].name)}:</b> ${esc(p.defcall)}`].filter(Boolean).join(" · ");
-      const epa = p.kind === "Kickoff" || p.kind === "ExtraPoint" ? "" : `<span class="vw-epa ${p.epa > 0 ? "up" : p.epa < 0 ? "down" : ""}" title="Expected points added for ${esc(off.name)}">${signed(p.epa, 2)} EPA</span>`;
+      const epa = ix.practice || p.kind === "Kickoff" || p.kind === "ExtraPoint" ? "" : `<span class="vw-epa ${p.epa > 0 ? "up" : p.epa < 0 ? "down" : ""}" title="Expected points added for ${esc(off.name)}">${signed(p.epa, 2)} EPA</span>`;
       const pos = this.list.length > 1 ? `<span class="vw-of">${this.pos + 1} of ${this.list.length}${this.listName ? " · " + esc(this.listName) : ""}</span>` : "";
       this.$(".vw-cap").innerHTML = `<div class="vw-cap-text">${esc(p.text)}</div><div class="vw-cap-sub">${calls}${p.why ? ` <em>${esc(p.why)}</em>` : ""} ${epa} ${pos}</div>`;
     }
@@ -417,7 +424,7 @@
       const u = this.film.uni[p.off];
       const big = p.down > 0 ? downText(p) : KIND_WORDS[p.kind] || p.kind;
       const sub = [p.down > 0 ? p.spot : "", p.tags.personnel ? p.tags.personnel + " personnel" : "", p.tags.formation].filter(Boolean).join(" · ");
-      el.innerHTML = `<div class="vw-card-in" style="--c:${u.c1}"><span class="st-label">${esc(off.name)} · ${qWord(p.q)} ${esc(p.clock)}</span><b>${esc(big)}</b><small>${esc(sub)}</small></div>`;
+      el.innerHTML = `<div class="vw-card-in" style="--c:${u.c1}"><span class="st-label">${ix.practice ? `${esc(ix.practice.title)} · ${esc(p.unit)}` : `${esc(off.name)} · ${qWord(p.q)} ${esc(p.clock)}`}</span><b>${esc(big)}</b><small>${esc(sub)}</small></div>`;
       el.hidden = false;
     }
     // The tracking numbers as the broadcast shows them, each once it means
@@ -663,7 +670,7 @@
       const grade = (c.grades || {})[id];
       const ft = Math.floor(pl.ht / 12), inch = Math.round(pl.ht - ft * 12);
       const html = `<span class="vw-man-num st-outline">${pl.num}</span>
-        <div class="vw-man-who"><a class="link" data-go="player" data-id="${id}">${esc(pl.name)}</a><small>${esc(pl.pos)} · ${ft}-${inch}, ${Math.round(pl.wt)} lb · ${esc(this.film.ix.teams[pl.side].name)}</small>
+        <div class="vw-man-who"><a class="link" data-go="player" data-id="${id & 0x7fffffff}">${esc(pl.name)}</a><small>${esc(pl.pos)} · ${ft}-${inch}, ${Math.round(pl.wt)} lb · ${esc(this.film.ix.teams[pl.side].name)}</small>
         <small class="vw-man-act">${esc(act)}${m && m.speed > 1.5 ? ` · ${(m.speed * 2.045).toFixed(1)} mph` : ""}</small>
         ${grade ? `<div class="vw-man-grade"><span class="vw-mark m${grade.mark === "+" ? "p" : grade.mark === "-" ? "m" : "z"}">${grade.mark}</span>${grade.notes.map((n) => esc(n)).join(" · ")}</div>` : ""}</div>
         <div class="vw-man-btns"><button class="st-btn small glass" data-vw="iso" data-id="${id}">${this.isolateId === id ? "Clear isolate" : "Isolate"} <kbd>I</kbd></button><button class="vw-ib small" data-vw="unpick" aria-label="Close">${ico(IC.close)}</button></div>`;
@@ -742,14 +749,16 @@
       const ix = this.film.ix;
       const u = this.film.uni[p.off];
       const cls = [p.tags.result === "touchdown" ? "td" : "", p.tags.result === "turnover" ? "to" : "", p.key ? "key" : ""].join(" ");
+      const what = esc(p.down > 0 ? downText(p) + " · " + p.spot : KIND_WORDS[p.kind] || p.kind);
+      if (ix.practice) return `<button class="vw-row ${cls}" data-vw="row" data-n="${p.n}" style="--c:${u.c1}"><span class="vw-row-q st-tnum">${ix.plays.indexOf(p) + 1}</span><i></i><span class="vw-row-t"><small>${what}</small>${esc(p.text)}</span></button>`;
       const epa = p.kind === "Kickoff" || p.kind === "ExtraPoint" ? "" : `<span class="vw-row-epa ${p.epa > 0 ? "up" : p.epa < 0 ? "down" : ""}">${signed(p.epa, 1)}</span>`;
-      return `<button class="vw-row ${cls}" data-vw="row" data-n="${p.n}" style="--c:${u.c1}"><span class="vw-row-q st-tnum">${qWord(p.q)} ${esc(p.clock)}</span><i></i><span class="vw-row-t"><small>${esc(p.down > 0 ? downText(p) + " · " + p.spot : KIND_WORDS[p.kind] || p.kind)}${ix.teams[p.off] ? " · " + esc(ix.teams[p.off].short || ix.teams[p.off].name) : ""}</small>${esc(p.text)}</span>${epa}</button>`;
+      return `<button class="vw-row ${cls}" data-vw="row" data-n="${p.n}" style="--c:${u.c1}"><span class="vw-row-q st-tnum">${qWord(p.q)} ${esc(p.clock)}</span><i></i><span class="vw-row-t"><small>${what}${ix.teams[p.off] ? " · " + esc(ix.teams[p.off].short || ix.teams[p.off].name) : ""}</small>${esc(p.text)}</span>${epa}</button>`;
     }
     panelPlays() {
       const ix = this.film.ix;
       const mine = ix.mine;
       const name = (k) => (mine != null ? "Your" : esc(ix.teams[0].short || ix.teams[0].name));
-      const kinds = [["all", "Every snap"], ["key", "Key plays"], ["offense", `${name()} offense`], ["defense", `${name()} defense`], ["special", "Special teams"]];
+      const kinds = ix.practice ? [["all", "Every snap"], ["run", "Runs"], ["pass", "Passes"]] : [["all", "Every snap"], ["key", "Key plays"], ["offense", `${name()} offense`], ["defense", `${name()} defense`], ["special", "Special teams"]];
       const count = (k) => this.listFor(k).length;
       const chips = `<div class="vw-chiprow">${kinds.map(([k, t]) => `<button data-vw="list" data-k="${k}" aria-pressed="${!this.listName && this.listKind === k}">${t} <small>${count(k)}</small></button>`).join("")}</div>`;
       const inList = new Set(this.list);
@@ -757,8 +766,9 @@
       const rows = ix.plays
         .filter((p) => inList.has(p.n))
         .map((p) => {
-          const head = p.q !== lastQ ? `<div class="vw-qhead">${p.q > 4 ? "Overtime" : "Quarter " + p.q}<small>${esc(ix.teams[1].short || ix.teams[1].name)} ${p.score[1]} · ${esc(ix.teams[0].short || ix.teams[0].name)} ${p.score[0]}</small></div>` : "";
-          lastQ = p.q;
+          const part = ix.practice ? p.unit : p.q;
+          const head = part === lastQ ? "" : ix.practice ? `<div class="vw-qhead">${esc(part)}</div>` : `<div class="vw-qhead">${p.q > 4 ? "Overtime" : "Quarter " + p.q}<small>${esc(ix.teams[1].short || ix.teams[1].name)} ${p.score[1]} · ${esc(ix.teams[0].short || ix.teams[0].name)} ${p.score[0]}</small></div>`;
+          lastQ = part;
           return head + this.rowHtml(p);
         })
         .join("");
@@ -786,7 +796,7 @@
       const mine = ix.mine ?? 0;
       const who = ix.mine != null ? "Your" : ix.teams[0].short || ix.teams[0].name;
       return [
-        ["side", "Unit", (p) => (p.tags.unit !== "scrimmage" ? "Special teams" : p.off === mine ? `${who} offense` : `${who} defense`)],
+        ["side", "Unit", (p) => (ix.practice ? p.unit : p.tags.unit !== "scrimmage" ? "Special teams" : p.off === mine ? `${who} offense` : `${who} defense`)],
         ["down", "Down", (p) => (p.down > 0 && p.tags.unit === "scrimmage" ? ORD[p.down] : "")],
         ["dist", "Distance", (p) => (p.tags.dist ? { short: "Short (1-3)", medium: "Medium (4-6)", long: "Long (7+)" }[p.tags.dist] : "")],
         ["zone", "Field", (p) => p.tags.zone],
@@ -845,7 +855,7 @@
     panelGrades() {
       const c = this.clip;
       const ix = this.film.ix;
-      if (ix.mine == null) return stEmpty("", "Your position coaches grade your own team's film only.");
+      if (ix.mine == null && !ix.practice) return stEmpty("", "Your position coaches grade your own team's film only.");
       const g = (c && c.grades) || {};
       const ids = Object.keys(g).map(Number);
       const snap = ids.length
@@ -859,7 +869,7 @@
         : stEmpty("", "Nobody of yours to grade on this snap.");
       let sheet;
       if (!this.sheet) {
-        sheet = '<div class="vw-sheetwait"><span></span>Your position coaches are grading the game…</div>';
+        sheet = '<div class="vw-sheetwait"><span></span>Your position coaches are grading the ${ix.practice ? "period" : "game"}…</div>';
         if (!this._sheetAsk) {
           this._sheetAsk = true;
           this.film.source
@@ -883,12 +893,12 @@
             const tone = r.grade >= 90 ? "up" : r.grade < 80 ? "down" : "";
             return `${head}<button class="vw-sheet" data-vw="gcut" data-id="${r.id}" title="Watch his snaps, isolated on him"><span class="vw-sheet-who"><b>#${r.num} ${esc(r.name)}</b> <small>${esc(r.pos)}</small><small class="vw-grade-notes">${r.notes.map(([k, n]) => `${esc(k)}${n > 1 ? " ×" + n : ""}`).join(" · ")}${r.busts ? ` · <span class="down">${r.busts} bust${r.busts > 1 ? "s" : ""}</span>` : ""}${r.loafs ? ` · <span class="down">${r.loafs} loaf${r.loafs > 1 ? "s" : ""}</span>` : ""}</small></span><span class="vw-sheet-n"><b class="${tone} st-tnum">${r.grade}%</b><small class="st-tnum">${r.snaps} snap${r.snaps === 1 ? "" : "s"} · +${r.plus} −${r.minus}</small></span></button>`;
           })
-          .join("") || stEmpty("", esc(this.sheet.err || "No grades for this game."));
+          .join("") || stEmpty("", esc(this.sheet.err || `No grades for this ${ix.practice ? "period" : "game"}.`));
       }
-      return `<div class="vw-sec"><span class="st-label">This snap</span>${snap}</div><div class="vw-sec"><span class="st-label">The game · the share of snaps each man did his job</span>${sheet}</div>`;
+      return `<div class="vw-sec"><span class="st-label">This snap</span>${snap}</div><div class="vw-sec"><span class="st-label">The ${ix.practice ? "period" : "game"} · the share of snaps each man did his job</span>${sheet}</div>`;
     }
     panelDraw() {
-      const live = this.film.source.kind === "live";
+      const live = this.film.source.kind === "live" || this.film.source.kind === "practice";
       const c = this.clip;
       const mine = c ? this.marks.map((m, i) => [m, i]).filter(([m]) => m.play === c.n) : [];
       return `<div class="vw-sec"><span class="st-label">Draw on the film</span>
@@ -897,7 +907,7 @@
         <div class="vw-colors">${COLORS.map((c, i) => `<button data-vw="color" data-i="${i}" aria-pressed="${this.color === i}" style="--c:${c}" title="${COLOR_NAMES[i]}" aria-label="${COLOR_NAMES[i]}"></button>`).join("")}</div>
         <div class="vw-drawbtns"><button class="st-btn small glass" data-vw="undo" ${this.marks.length ? "" : "disabled"}>${ico(IC.undo)} Undo <kbd>Z</kbd></button><button class="st-btn small glass" data-vw="clearsnap" ${mine.length ? "" : "disabled"}>Clear this snap</button></div></div>
         <div class="vw-sec"><span class="st-label">On this snap</span>${mine.length ? mine.map(([m, i]) => `<button class="vw-markrow" data-vw="jump" data-t="${m.t}"><i style="background:${COLORS[m.color]}"></i>${KIND_TOOL[m.kind]} at ${m.t < 0 ? "the set" : m.t.toFixed(1) + " s"}<span class="link" data-vw="delmark" data-i="${i}">Delete</span></button>`).join("") : stEmpty("", "No drawings on this snap yet.")}</div>
-        <div class="vw-sec"><span class="st-label">The whole game</span><p class="vw-note">${this.marks.length} drawing${this.marks.length === 1 ? "" : "s"} on ${((k) => `${k} snap${k === 1 ? "" : "s"}`)(new Set(this.marks.map((m) => m.play)).size)}. ${this.marks.length ? '<a class="link" data-vw="markcut">Watch the snaps you drew on</a>' : ""}</p></div>`;
+        <div class="vw-sec"><span class="st-label">The whole ${this.film.ix.practice ? "period" : "game"}</span><p class="vw-note">${this.marks.length} drawing${this.marks.length === 1 ? "" : "s"} on ${((k) => `${k} snap${k === 1 ? "" : "s"}`)(new Set(this.marks.map((m) => m.play)).size)}. ${this.marks.length ? '<a class="link" data-vw="markcut">Watch the snaps you drew on</a>' : ""}</p></div>`;
     }
     panelView() {
       const sw = (k, t, sub) => `<label class="vw-sw"><input type="checkbox" data-vw="set" data-k="${k}" ${SET[k] ? "checked" : ""}><span class="vw-sw-t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span><i></i></label>`;
@@ -1175,7 +1185,7 @@
   // ---------------------------------------------------------------- mounting
   async function mount(el, src, opts = {}) {
     el.dataset.on = "1";
-    el.innerHTML = `<div class="vw-loading"><span class="vw-spin"></span><b>${opts.live ? "Loading the snaps so far" : "Loading the film"}</b><small>${opts.live ? "" : "The game plays again from its own seed: every snap as it happened."}</small></div>`;
+    el.innerHTML = `<div class="vw-loading"><span class="vw-spin"></span><b>${opts.live ? "Loading the snaps so far" : "Loading the film"}</b><small>${opts.live ? "" : src.kind === "practice" ? "The practice runs again from its own seed: every rep as it happened." : "The game plays again from its own seed: every snap as it happened."}</small></div>`;
     let ix;
     try {
       ix = await src.open();

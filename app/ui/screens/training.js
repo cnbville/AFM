@@ -444,12 +444,14 @@ function twSide(x, draft, edit) {
     const kd = twKind(x, p.kind);
     const it = twLayout(x, day, meta).find((q) => q.i === i);
     const who = twRunner(x, p);
+    const over = trOver(x, meta, i, p);
     const fam = twFamily(x, p);
     const famGrows = fam ? (x.options.grows.find((g) => g[0] === fam) || [])[1] : "";
     const whoCell = who ? (who.group ? `<a class="link" data-act="tr-wcoach" data-key="${who.key}">${esc(who.name)}</a>` : who.you ? "You" : who.id != null ? `<a class="link" data-act="tr-wcoach" data-key="${who.key}">${esc(who.name)}</a>` : esc(who.name)) : "—";
     h = `${pr(`Period · ${esc(meta.weekday)} ${esc(meta.short)}`)}<h2>${esc(twName(x, p))}</h2>
       <div class="tw-lede">${it && it.t != null ? clockText(it.t) : "Evening"} · ${twMin(p)} min${twDetail(x, p) ? ` · ${esc(twDetail(x, p))}` : ""}</div>
       <div class="tw-cells">${twCell("Runs it", whoCell)}${twCell(who && who.teach === false ? "Your read of his work" : "Teaching", who && who.words ? `${esc(who.words)}${who.sure ? ` <small>· ${esc(who.sure.toLowerCase())}</small>` : ""}` : "—")}${twCell("Family", esc(fam || "None"))}${twCell("The rule", esc(twCountedText(x, p, day.game)))}</div>
+      ${over ? `<div class="tw-sec"><span class="tw-k">What it gave back</span><p>${trPeriodLine(over.p.gave.line)}</p>${trWatch(over.r, over.p)}${trGave(over.p.gave)}</div>` : ""}
       <div class="tw-sec"><span class="tw-k">What it is</span><p>${esc(twIs(p))}</p></div>
       <div class="tw-sec"><span class="tw-k">What it grows</span><p>${esc(trCap(kd.grows || ""))}${famGrows ? `<br><span class="muted">${esc(fam)}: ${esc(famGrows)}</span>` : ""}</p></div>`;
     if (edit && !day.game) h += twEditor(x, p, i, meta.allowed);
@@ -704,24 +706,75 @@ function weekTab(x) {
   const callPick = calls.length ? `<label class="tw-hour" title="The strength staff tests for an hour and the day's training goes. Pick a called day again to take it back."><span class="st-label">Call a testing day</span>${stMenu('class="small" data-act="tr-testday"', [["", called.length ? `Called: ${called.map((c) => c.text).join(", ")}` : "Pick a day (costs its training)"], ...calls.map((c) => [c.day, c.text + (c.called ? " · called, pick to take back" : "")])], "")}</label>` : "";
   const numbers = `<div class="tw-sect"><h2>The strength coach's numbers</h2><span class="muted">${n.date ? `${n.baseline ? "Your staff's baseline" : n.previous ? "The previous staff's testing day" : "Testing day"}, ${esc(n.date)}` : "No testing yet"}${n.next ? ` · next testing day ${esc(n.next)}` : ""} · ${n.date && n.previous && !n.baseline ? "from the team's records" : `from ${esc(x.staff.str ? x.staff.str.name : "the strength staff")}`}${n.older && n.older.length ? ` · ${n.older.length} earlier ${n.older.length === 1 ? "day" : "days"} on each player's Body and testing tab` : ""}</span>${callPick}</div>${twNumbers(x)}`;
   const where = `<div class="tw-sect"><h2>Who's where</h2><span class="muted">Rehab, new arrivals, other sports, study hall</span></div>${twWhere(x)}`;
-  const gave = own ? "" : `<div class="tw-sect"><h2>What each practice gave back</h2><span class="muted">Each practice once it's over: the team periods, who stood out, the one-on-ones, the coaches' notes and who was hurt</span></div>${x.practice_days.length ? x.practice_days.map(trDayReport).join("") : `<div class="panel tw-panel">${stEmpty("", "No practice over yet this week.", "Each one reports here when it ends.")}</div>`}`;
+  const gave = own ? "" : `<div class="tw-sect"><h2>What each practice gave back</h2><span class="muted">Each practice once it's over: the team periods, who stood out, the one-on-ones, the coaches' notes and who was hurt. Open a period for its own summary, or watch it</span></div>${x.practice_days.length ? trInstalled(x) + x.practice_days.map(trDayReport).join("") : `<div class="panel tw-panel">${stEmpty("", "No practice over yet this week.", "Each one reports here when it ends.")}</div>`}`;
   return `<div class="tw">${head}${cards}${breaches}${grid}${gave}${prep}${panels}${numbers}${where}</div>${twSide(x, draft, edit)}`;
 }
 // One practice's report (training topic 8, "read its summary"). The snaps
 // are the ones your staff charted, a sample of the day's team reps.
 function trDayReport(r) {
   const line = (t) => `${t.snaps} charted team ${t.snaps === 1 ? "snap" : "snaps"} · ${esc(t.verdict)} · offense on schedule ${t.pct}% · ${t.touchdowns} TD · ${t.big} of 20+ yards · ${t.takeaways} ${t.takeaways === 1 ? "takeaway" : "takeaways"} · ${t.sacks} ${t.sacks === 1 ? "sack" : "sacks"}`;
-  const periods = r.periods.map((p) => `${esc(p.label)} ${p.min}`).join(" · ");
   const graders = (v) => v.map((b) => `<div class="item"><span class="when">${b.grade}</span><span>${rich(b.link)}</span></div>`).join("");
   const stood = graders(r.best) + (r.worst.length ? `<div class="st-label">Had a hard day</div>${graders(r.worst)}` : "");
   const fights = r.battles.map((b) => `<div class="item story"><span>${rich(b.a)} <b>${b.aw}-${b.bw}</b> ${rich(b.b)}</span></div>`).join("");
   const notes = r.notes.map((n) => `<div class="item story"><span>${rich(n)}</span></div>`).join("");
   const hurt = r.hurt.map((h) => `<div class="item"><span>${rich(h.link)}: ${esc(h.what)} · back about ${esc(h.until)}</span></div>`).join("");
-  return `<div class="panel warm"><h2>${esc(r.weekday)}${r.today ? " · today" : ""} <small>${esc(r.date)} · ${r.minutes} min on the field${periods ? ` · ${periods}` : ""}</small></h2>
+  return `<div class="panel warm"><h2>${esc(r.weekday)}${r.today ? " · today" : ""} <small>${esc(r.date)} · ${r.minutes} min on the field</small></h2>
     <p class="sub">${line(r.team)}</p>${r.scrimmage ? `<p class="sub"><b>Scrimmage</b> ${line(r.scrimmage)}</p>` : ""}
     <div class="grid2"><div><div class="st-label">Stood out</div><div class="items">${stood || stEmpty("", "Too few reps to grade.")}</div></div>
     <div><div class="st-label">One-on-ones</div><div class="items">${fights || stEmpty("", "No one-on-one with three reps or more.")}</div></div></div>
+    ${r.periods.length ? `<div class="st-label">Period by period</div>${r.periods.map((p) => trPeriodRow(r, p)).join("")}` : ""}
     ${notes ? `<div class="st-label">The coaches</div><div class="items">${notes}</div>` : ""}${hurt ? `<div class="st-label">Hurt</div><div class="items">${hurt}</div>` : ""}</div>`;
+}
+// One period of a practice that is over: its line, Watch, and its summary
+// when it is open. A period of drills has minutes only.
+function trPeriodRow(r, p) {
+  const key = `${r.day}-${p.at}`;
+  const meta = `${p.min} min${p.reps ? ` · ${esc(p.contact)} · about ${trPlural(p.reps, "rep")}` : ""}`;
+  if (!p.gave) return `<div class="tw-gper"><span class="tw-gper-name">${esc(p.label)}<small>${meta}</small></span><span class="muted">${p.reps ? "No snap charted" : "Drills and teaching, no team snaps"}</span></div>`;
+  const g = p.gave;
+  const open = !!(TR.gave && TR.gave.has(key));
+  return `<div class="tw-gper ${open ? "open" : ""}"><button class="tw-gper-name" data-act="tr-gave" data-k="${key}" aria-expanded="${open}">${esc(p.label)}<small>${meta}</small></button><span>${trPeriodLine(g.line)}</span>${trWatch(r, p)}</div>${open ? `<div class="tw-gper-in">${trGave(g)}</div>` : ""}`;
+}
+const trPeriodLine = (t) => `${trPlural(t.snaps, "snap")} charted · ${esc(t.verdict)} · offense on schedule ${t.pct}%`;
+const trWatch = (r, p) => (p.gave.film ? `<button class="st-btn small glass" data-act="tr-watch" data-d="${r.day}" data-i="${p.at}">Watch</button>` : "");
+// What a period gave back, in full: who won, who missed his job, what was
+// put in and what the coaches say.
+function trGave(g) {
+  const graded = (v) => v.map((b) => `<div class="item"><span class="when">${b.grade}</span><span>${rich(b.link)}</span></div>`).join("");
+  const box = (t, h) => (h ? `<div><div class="st-label">${t}</div><div class="items">${h}</div></div>` : "");
+  const t = g.line;
+  const score = [[t.touchdowns, "touchdown"], [t.big, "play of 20+ yards", "plays of 20+ yards"], [t.takeaways, "takeaway"], [t.sacks, "sack"]].filter((q) => q[0]).map((q) => trPlural(...q)).join(" · ");
+  const parts = [
+    box("Stood out", graded(g.best)),
+    box("Had a hard time", graded(g.worst)),
+    box("One-on-ones", g.battles.map((b) => `<div class="item story"><span>${rich(b.a)} <b>${b.aw}-${b.bw}</b> ${rich(b.b)}</span></div>`).join("")),
+    box("Missed assignments", g.busts.slice(0, 5).map((b) => `<div class="item"><span class="when">${b.n}</span><span>${rich(b.link)}</span></div>`).join("") + (g.busts.length > 5 ? `<div class="item"><span></span><span class="muted">and ${g.busts.length - 5} more</span></div>` : "")),
+    box("Put in", g.families.map((f) => `<div class="item"><span class="when">${trPlural(f.reps, "rep")}</span><span>${esc(trCap(f.name))} <span class="muted">· ${f.offense ? "offense" : "defense"} won ${f.won}${f.busts ? ` · ${trPlural(f.busts, "missed assignment")}` : ""}</span></span></div>`).join("")),
+    box("The coaches", g.notes.map((n) => `<div class="item story"><span>${rich(n)}</span></div>`).join("")),
+  ].join("");
+  return `${score ? `<p class="muted">${score}</p>` : ""}<div class="tw-gave">${parts || stEmpty("", "Too few reps to grade anybody.")}</div>${g.full ? `<p class="muted tw-note">Your staff charts this period as eleven-on-eleven pass snaps, so the line's work counts too.</p>` : ""}`;
+}
+// The practice and its period behind a period of this week's plan, once it
+// is over.
+function trOver(x, meta, i, p) {
+  const r = (x.practice_days || []).find((q) => q.weekday === meta.weekday);
+  const g = r && r.periods.find((q) => q.at === i && q.kind === p.kind && q.min === twMin(p));
+  return g && g.gave ? { r, p: g } : null;
+}
+// Install progress: each concept family's charted reps so far this week,
+// against how well your two-deep knows it.
+function trInstalled(x) {
+  const n = x.installed;
+  if (!n) return "";
+  const sheet = n.rows.some((f) => f.sheet);
+  const side = (off) => {
+    const rows = n.rows.filter((f) => f.offense === off);
+    if (!rows.length) return "";
+    return `<tr class="group"><td colspan="${sheet ? 6 : 5}">${off ? "Offense" : "Defense"}</td></tr>${rows.map((f) => `<tr><td>${esc(trCap(f.name))}</td><td>${f.reps || '<span class="amber">None yet</span>'}</td><td>${f.pct == null ? "" : f.pct + "%"}</td><td>${f.reps ? f.busts : ""}</td><td class="${f.ready === false ? "amber" : ""}">${f.now == null ? "" : `${f.now}%${f.ready ? "" : " · not ready"}`}</td>${sheet ? `<td class="muted">${f.sheet ? "Yes" : ""}</td>` : ""}</tr>`).join("")}`;
+  };
+  return `<div class="panel tw-panel tw-installed">${twPh("Install progress", n.left ? `${trPlural(n.left, "practice")} still to come this week` : "the week's practices are over")}
+    ${stTable('class="tw-small plain"', `<tr><th>Concept</th><th>Reps charted</th><th>Won</th><th>Missed assignments</th><th>Your two-deep knows it</th>${sheet ? "<th>On this week's sheet</th>" : ""}</tr>`, side(true) + side(false))}
+    <div class="tw-mini">Reps are the ones your staff charted, for all units. Won is the concept's own side: a run or pass on schedule for the offense, a stop for the defense.${n.ready != null ? ` ${n.ready}% is ready for a game.` : ""} <a class="link" data-go="plans" data-tab="Installs">Installs</a> has each group.</div></div>`;
 }
 function playersTab(x) {
   const cols = [
@@ -1461,6 +1514,12 @@ document.addEventListener("click", async (ev) => {
         break;
       }
       case "tr-wclose": twClose(); break;
+      case "tr-gave":
+        TR.gave = TR.gave || new Set();
+        if (!TR.gave.delete(d.k)) TR.gave.add(d.k);
+        trLocal();
+        break;
+      case "tr-watch": await AFMViews.watchFull(AFMViews.source("practice", { day: Number(d.d), period: Number(d.i) })); break;
       case "tr-wcoach": TR.sel = null; TW.side = { kind: "coach", key: d.key, n: d.n != null ? Number(d.n) : null }; trLocal(); break;
       case "tr-wplayer": TR.sel = null; TW.side = { kind: "player", id: Number(d.id) }; trLocal(); break;
       case "tr-wrule": TR.sel = null; TW.side = { kind: "rule" }; trLocal(); break;
