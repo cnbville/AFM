@@ -1,0 +1,200 @@
+{
+ "source": "nflverse play-by-play and participation with FTN's charting, regular seasons 2022-2025, outside the 10",
+ "note": "how it is made is in scripts/run_guess.py",
+ "told_by_the_situation": 0.784,
+ "and_the_look": 0.829,
+ "heavy_first_down": {
+  "1_receivers": {
+   "runs": 0.321,
+   "dropbacks": 0.188
+  },
+  "2_receivers": {
+   "runs": 0.641,
+   "dropbacks": 0.503
+  },
+  "2_receivers_8_men": {
+   "runs": 0.158,
+   "dropbacks": 0.095
+  },
+  "3_receivers": {
+   "runs": 0.305,
+   "dropbacks": 0.162
+  }
+ },
+ "heavy_slope": {
+  "1_receivers": {
+   "situation": 0.63,
+   "look": 0.54
+  },
+  "2_receivers": {
+   "situation": 0.65,
+   "look": 0.54
+  },
+  "3_receivers": {
+   "situation": 0.53,
+   "look": 0.59
+  }
+ },
+ "first_down_by_look": {
+  "1 gun": {
+   "snaps": 900,
+   "run": 0.366,
+   "box": 6.59,
+   "heavy": 0.154
+  },
+  "1 pistol": {
+   "snaps": 408,
+   "run": 0.833,
+   "box": 7.02,
+   "heavy": 0.284
+  },
+  "1 under center": {
+   "snaps": 3792,
+   "run": 0.741,
+   "box": 7.13,
+   "heavy": 0.307
+  },
+  "2 gun": {
+   "snaps": 6947,
+   "run": 0.346,
+   "box": 6.38,
+   "heavy": 0.426
+  },
+  "2 pistol": {
+   "snaps": 1899,
+   "run": 0.723,
+   "box": 6.62,
+   "heavy": 0.554
+  },
+  "2 under center": {
+   "snaps": 11217,
+   "run": 0.664,
+   "box": 6.83,
+   "heavy": 0.68
+  },
+  "3 gun": {
+   "snaps": 20160,
+   "run": 0.282,
+   "box": 5.88,
+   "heavy": 0.15
+  },
+  "3 pistol": {
+   "snaps": 1552,
+   "run": 0.78,
+   "box": 6.23,
+   "heavy": 0.293
+  },
+  "3 under center": {
+   "snaps": 7380,
+   "run": 0.678,
+   "box": 6.43,
+   "heavy": 0.399
+  },
+  "4 gun": {
+   "snaps": 247,
+   "run": 0.259,
+   "box": 5.57,
+   "heavy": 0.632
+  }
+ },
+ "first_down_3_receivers_by_time": {
+  "the rest": {
+   "snaps": 24359,
+   "run": 0.461,
+   "box": 6.14,
+   "heavy": 0.248
+  },
+  "two minutes": {
+   "snaps": 4733,
+   "run": 0.145,
+   "box": 5.51,
+   "heavy": 0.081
+  }
+ },
+ "3_receivers_by_down": {
+  "1 3-6": {
+   "snaps": 151,
+   "run": 0.444,
+   "box": 6.02,
+   "heavy": 0.245
+  },
+  "1 7+": {
+   "snaps": 28940,
+   "run": 0.409,
+   "box": 6.04,
+   "heavy": 0.221
+  },
+  "2 1-2": {
+   "snaps": 1969,
+   "run": 0.542,
+   "box": 6.08,
+   "heavy": 0.241
+  },
+  "2 3-6": {
+   "snaps": 6331,
+   "run": 0.43,
+   "box": 6.07,
+   "heavy": 0.233
+  },
+  "2 7+": {
+   "snaps": 17191,
+   "run": 0.238,
+   "box": 5.88,
+   "heavy": 0.143
+  },
+  "3 1-2": {
+   "snaps": 2934,
+   "run": 0.511,
+   "box": 6.27,
+   "heavy": 0.34
+  },
+  "3 3-6": {
+   "snaps": 6878,
+   "run": 0.106,
+   "box": 5.79,
+   "heavy": 0.128
+  },
+  "3 7+": {
+   "snaps": 10959,
+   "run": 0.067,
+   "box": 5.47,
+   "heavy": 0.084
+  },
+  "4 1-2": {
+   "snaps": 729,
+   "run": 0.446,
+   "box": 6.42,
+   "heavy": 0.413
+  },
+  "4 3-6": {
+   "snaps": 608,
+   "run": 0.021,
+   "box": 5.69,
+   "heavy": 0.115
+  },
+  "4 7+": {
+   "snaps": 460,
+   "run": 0.015,
+   "box": 5.15,
+   "heavy": 0.067
+  }
+ },
+ "two_high_slope_early_downs": {
+  "situation": -0.36,
+  "look": -0.18
+ },
+ "two_high_by_look": {
+  "gun": 0.467,
+  "pistol": 0.371,
+  "under center": 0.349
+ },
+ "men_in_the_box": {
+  "runs": 6.6,
+  "dropbacks": 5.92
+ },
+ "slope_by_defense": {
+  "team_seasons": 128,
+  "mean": 0.62,
+  "spread_past_noise": 0.19
+ }
+}

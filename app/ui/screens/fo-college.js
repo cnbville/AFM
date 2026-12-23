@@ -473,7 +473,7 @@ function fcActions(f) {
     const market = two
       ? `The going rate for ${kind} at a school like yours: about ${money(f.usual)} of revenue share and a ${money(f.usual_coll)} collective deal, which NIL Go clears up to his range.`
       : `Schools like yours usually pay ${kind} about ${money(f.usual)}.`;
-    const left = two ? `${money(f.budget.left)} left in the revenue share and ${money(f.budget.coll_left)} in the collective` : `${money(f.budget.left)} left this year`;
+    const left = two ? `${money(f.budget.for_new)} left in the revenue share and ${money(f.budget.coll_left)} in the collective` : `${money(f.budget.left)} left this year`;
     nil = `<div class="fc-nil"><span class="st-label">NIL promise <small>optional</small></span>
         <div class="fc-nilrow">${box("Revenue share", "promise", f.nil)}${two ? box("Collective deal", "pcoll", f.nil_coll) + fcTerm(f.id, f.years, "How many years your promise is guaranteed. A guarantee is worth more to some recruits than others; if he transfers he owes half of what is left.") : ""}<button class="st-btn small primary" data-fc="promise" data-id="${f.id}">Promise</button></div>
         <small class="sub">${state} ${market} The going rate for his position tops out near ${money(f.nil_max)}, but only your money limits you: ${left}.</small>
@@ -630,7 +630,7 @@ function fcPortalMoves(f) {
     const what = f.two_pots ? "revenue share" : "NIL";
     pay = `<div class="fc-nil"><span class="st-label">Your offer <small>${what} a year, optional</small></span>
       <div class="fc-nilrow">${nilIn}${f.two_pots ? fcTerm(f.id, f.years, "How many years your offer is guaranteed, up to his seasons left. If he has a multi-year deal where he is, you pay his buyout on top.") : ""}<button class="st-btn small ${f.offered ? "glass" : "primary"}" data-fc="poffer" data-id="${f.id}">${f.offered ? "Change it" : "Offer"}</button></div>
-      <small class="sub">${f.nil != null || f.coll != null ? (f.two_pots ? `You offered ${money(f.nil || 0)} of revenue share and a ${money(f.coll || 0)} collective deal a year.` : `You offered ${money(f.nil)} a year.`) : f.offered ? "Your offer is the place alone: no money." : "A blank box is no money."} About ${money(f.usual)} is usual from a budget like yours, only a guide; ${money(f.budget.left)} left this year.</small>${fcAnswer(f.answer)}</div>`;
+      <small class="sub">${f.nil != null || f.coll != null ? (f.two_pots ? `You offered ${money(f.nil || 0)} of revenue share and a ${money(f.coll || 0)} collective deal a year.` : `You offered ${money(f.nil)} a year.`) : f.offered ? "Your offer is the place alone: no money." : "A blank box is no money."} About ${money(f.usual)} is usual from a budget like yours, only a guide; ${money(f.budget.for_new)} left this year.</small>${fcAnswer(f.answer)}</div>`;
   } else if (f.shopping && !f.committed) {
     b.push(`<button class="st-btn small ${f.offered ? "glass" : "primary"}" data-fc="poffer" data-id="${f.id}">${f.offered ? "Offer stands" : "Offer a place"}</button>`);
   }
@@ -952,9 +952,12 @@ screens.nil_desk = async () => {
       <div class="item"><span>Promised to recruits</span><b>${m(recruits)}</b></div>
       <div class="item"><span>Offered in the portal</span><b>${m(portal)}</b></div>
       <div class="item tot"><span>Left</span><b class="${left < 0 ? "fc-over" : ""}">${m(left)}</b></div>`;
+  // The college sports law's retention fund, once it is signed.
+  const fund = b.retention > 0 ? `<div class="item"><span>Of it, only for players who finished a season with you</span><b>${m(b.retention)}</b></div>` : "";
+  const forNew = b.retention > 0 ? `<div class="item"><span>Of what's left, open to recruits and transfers</span><b class="${b.for_new < 0 ? "fc-over" : ""}">${m(b.for_new)}</b></div>` : "";
   const ledger = two
     ? `<div class="st-ledger fc-ledger"><div><span class="st-label">Revenue share · you set it</span>
-      <div class="item tot"><span>This year</span><b>${m(b.revenue_share)}</b></div>${out(b.roster, b.recruits, b.portal, b.left, "Your roster deals")}</div>
+      <div class="item tot"><span>This year</span><b>${m(b.revenue_share)}</b></div>${fund}${out(b.roster, b.recruits, b.portal, b.left, "Your roster deals")}${forNew}</div>
     <div><span class="st-label">Collective deal · you set it</span>
       <div class="item tot"><span>From boosters this year</span><b>${m(b.collective)}</b></div>${out(b.coll_roster, b.coll_recruits, b.coll_portal, b.coll_left, "Your roster deals")}
       <div class="item"><span>NIL Go clears of your roster deals</span><b>${m(b.collective_roster)}</b></div>

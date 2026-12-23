@@ -1112,7 +1112,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
     let college = inp.level != crate::player::Level::NFL;
     let mut rng = Rng::new(inp.seed);
     let mut mem = Memory::default();
-    mem.study(film);
+    mem.study(film, !college);
     let te = team.players.iter().filter(|p| p.position == crate::positions::Position::TE).count();
     let fb = team.players.iter().filter(|p| p.position == crate::positions::Position::RB).count() >= 2;
     let ctx = OffCtx {
@@ -1306,7 +1306,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
         );
     }
     let mut dmem = Memory::default();
-    dmem.study(film);
+    dmem.study(film, !college);
     let looks = [
         (Formation::plain(Personnel::P11, Backfield::Shotgun, 1.0), 6.0),
         (Formation::plain(Personnel::P12, Backfield::UnderCenter, 1.0), 2.5),
