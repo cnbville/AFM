@@ -76,6 +76,8 @@ pub(crate) struct File {
     #[serde(default)]
     strain: Option<crate::world::folk::coach_life::Strain>,
     #[serde(default)]
+    away: Option<Away>,
+    #[serde(default)]
     calls: super::staff::calls::Calls,
 }
 
@@ -101,6 +103,7 @@ impl From<File> for Coach {
                 freedom_norm: f.freedom_norm.unwrap_or(b.freedom_norm),
                 yours: f.yours,
                 strain: f.strain.unwrap_or_default(),
+                away: f.away,
                 calls: f.calls,
             })
         });
@@ -188,6 +191,9 @@ struct View<'a> {
     /// Written only once his first week has turned (lane CL7).
     #[serde(skip_serializing_if = "no_strain")]
     strain: &'a crate::world::folk::coach_life::Strain,
+    /// Written only for a coach on a road out of a job (`staff::roads`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    away: Option<Away>,
     /// Written only once a head coach has settled it (`staff::calls`).
     #[serde(skip_serializing_if = "no_calls")]
     calls: super::staff::calls::Calls,
@@ -247,6 +253,7 @@ impl serde::Serialize for Coach {
             fame: self.fame,
             junior: &self.junior,
             strain: &w.strain,
+            away: w.away,
             calls: w.calls,
         }
         .serialize(s)

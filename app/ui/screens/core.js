@@ -1568,7 +1568,7 @@ function bmReveal(r) {
   const facts = r.facts && r.facts.length ? `<div class="bm-facts">${r.facts.map((f) => `<span class="st-fact">${esc(f[0])} <b>${esc(f[1])}</b></span>`).join("")}</div>` : "";
   const goB = (label, go2, args, id) => `<button class="st-btn glass" type="button" data-act="revealopen" data-go2="${go2}"${args ? ` data-args='${esc(JSON.stringify(args))}'` : ""}${id != null ? ` data-id="${id}"` : ""}>${esc(label)}</button>`;
   let acts = "";
-  if (r.kind === "fired") acts += goB("Look for your next job", "market", {});
+  if (r.kind === "fired" || r.kind === "retired") acts += goB("See what's next", "market", {});
   else if (r.kind === "hire") acts += goB("Meet your staff", "staff", {});
   else if (r.about && r.about.kind === "player") acts += goB(r.kind === "commit" || r.kind === "signing" || r.kind === "miss" ? "Open his file" : "Open his page", "player", null, r.about.id);
   else if (r.about && r.about.kind === "coach") acts += goB("Open his page", "coach", null, r.about.id);
@@ -1635,7 +1635,7 @@ function recapPending() {
 // player, the coach or the team it is about.
 function recapGo(r) {
   const a = r.about;
-  if (r.kind === "fired") return ' data-go="market"';
+  if (r.kind === "fired" || r.kind === "retired") return ' data-go="market"';
   if (!a) return "";
   if (a.kind === "player" || a.kind === "coach") return ` data-go="${a.kind}" data-id="${a.id}"`;
   if (a.kind === "team" && a.ref) return ` data-go="team" data-args='${esc(JSON.stringify(a.ref))}'`;
@@ -2733,7 +2733,7 @@ screens.coach = async (a) => {
   } else {
     body = `<div class="panel"><h2>Your notes on ${esc(c.name)}</h2>${(c.notes || []).length ? `<div class="items">${c.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span>${esc(n.text)}</span></div>`).join("")}</div>` : stEmpty("", "No notes yet.")}<button class="st-btn small primary" data-act="cnote" data-id="${c.id ?? a.id}" data-name="${esc(c.name)}">Add a note</button></div>`;
   }
-  return `<div class="pad">${pageHead({ kicker: jobLine(c.job), title: `${esc(c.name)}${c.you ? ' <span class="st-pill gold">You</span>' : ""}`, actions: `${!c.you && !c.your_staff && S.status && S.status.seat ? `<button class="st-btn small primary" data-act="hrhire" data-id="${a.id}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}<button class="st-btn small glass" data-act="cnote" data-id="${a.id}" data-name="${esc(c.name)}">${icon("note")} Add a note</button>${!c.you && S.status && S.status.mine ? `<button class="st-btn small glass" data-act="cmore" data-id="${a.id}" data-name="${esc(c.name)}">More ▾</button>` : ""}` })}${gotoFor("coach", a, c)}${tabs("ctab", tab === "Notes" ? names : [...names.slice(0, -1), { name: "Notes", badge: (c.notes || []).length || "" }], tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: c.job || !c.now ? jobLine(c.job) : esc(c.now), title: `${esc(c.name)}${c.you ? ' <span class="st-pill gold">You</span>' : ""}`, actions: `${!c.you && !c.your_staff && S.status && S.status.seat ? `<button class="st-btn small primary" data-act="hrhire" data-id="${a.id}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}<button class="st-btn small glass" data-act="cnote" data-id="${a.id}" data-name="${esc(c.name)}">${icon("note")} Add a note</button>${!c.you && S.status && S.status.mine ? `<button class="st-btn small glass" data-act="cmore" data-id="${a.id}" data-name="${esc(c.name)}">More ▾</button>` : ""}` })}${gotoFor("coach", a, c)}${tabs("ctab", tab === "Notes" ? names : [...names.slice(0, -1), { name: "Notes", badge: (c.notes || []).length || "" }], tab)}<div class="tabbody">${body}</div></div>`;
 };
 // Hiring is your staff screen's tab (people.js): only a career with a job has one.
 GOTO.coach = (a, c) => [c.job && c.job.team ? ["His team", "team", c.job.team] : null, c.job && c.job.team ? ["His staff", "staff", c.job.team] : null, S.status && S.status.mine && screens.people_staff ? ["Hiring", "people_staff", { tab: "Hiring" }] : null, ["Coaching carousel", "history", { tab: "Coaching carousel" }]];
@@ -2767,7 +2767,8 @@ screens.you = async (a) => {
       ${y.style ? `<div class="panel"><h2>Your coaching style <small>1-20</small></h2>${STYLE.map(([k, t, lo, hi]) => `<div class="attr"><span>${esc(t)} <small class="sub">${esc(lo)} to ${esc(hi)}</small></span><span class="rg"><span class="t"><i style="left:0;width:${(y.style[k] / 20) * 100}%;background:${rateColor(y.style[k] * 5)}"></i></span><b>${Math.round(y.style[k])}</b></span></div>`).join("")}</div>` : ""}</div>${typeof youLife === "function" ? youLife(y) : ""}`;
   } else if (tab === "Contract") {
     const c = y.contract;
-    body = c ? `<div class="panel"><h2>Your contract</h2><div class="st-tiles"><div><b>${money(c.salary)}</b><small>a year</small></div><div><b>${c.through}</b><small>through</small></div><div><b>${money(c.buyout)}</b><small>what firing you costs now</small></div><div><b>${Math.round((c.buyout_share || 0) * 100)}%</b><small>of what's left is guaranteed</small></div></div><p class="sub">Your boss reads your contract with your results: a big buyout buys patience, a small one doesn't.</p></div>` : stEmpty("", "No written contract: high school coaches work year to year.");
+    body = c ? `<div class="panel"><h2>Your contract</h2><div class="st-tiles"><div><b>${money(c.salary)}</b><small>a year</small></div><div><b>${c.through}</b><small>through</small></div><div><b>${money(c.buyout)}</b><small>what firing you costs now</small></div><div><b>${Math.round((c.buyout_share || 0) * 100)}%</b><small>of what's left is guaranteed</small></div></div><p class="sub">Your boss reads your contract with your results: a big buyout buys patience, a small one doesn't.</p></div>` : stEmpty("", S.status && S.status.seat && S.status.seat.out_of_work ? "No contract while you have no job." : "No written contract: high school coaches work year to year.");
+    if (typeof leaveJob === "function") body += leaveJob();
   } else if (tab === "Coaching tree") {
     body = `<div class="panel"><h2>Coaches who learned under you</h2>${treeHtml(y.tree, "Nobody has come up under you yet. Assistants who work for you a few years join your tree when they move on.")}</div>`;
   } else if (tab === "Big moments") {

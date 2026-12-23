@@ -1781,9 +1781,8 @@ fn contacts(w: &World) -> Value {
         .filter_map(|c| {
             let (link, now, coach) = match (c.coach_id(), c.other) {
                 (Some(k), _) if k < w.coaches.len() => {
-                    let co = &w.coaches[k];
                     let now = facts::team_of_coach(w, k).map_or_else(
-                        || if co.retired { "Retired".to_string() } else { "Out of work".to_string() },
+                        || afm_engine::world::staff::roads::words(w, k).unwrap_or_else(|| "Out of work".to_string()),
                         |t| format!("{}, {}", upper_first(&facts::coach_role(w, k)), t.link(w)),
                     );
                     (folk::coach_link(w, k), now, Some(k))

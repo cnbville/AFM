@@ -5,7 +5,8 @@
 //! cost), read from the same functions, so the confirm and the screen
 //! never disagree. Wording is proposed, not confirmed.
 
-use afm_engine::calendar::{Date, Moment};
+use afm_engine::calendar::{Date, Moment, date_text};
+use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::folk::{self, scene, talks};
 use afm_engine::world::front_office::college::{self as fc, VisitKind};
 use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, roster, walk_ons};
@@ -1137,6 +1138,117 @@ pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
         FINAL,
         "Take the job",
     )
+}
+
+/// What ends with your job the day you give it up, then what it costs you.
+fn leaving(w: &World) -> Option<(String, String)> {
+    use afm_engine::world::staff::roads::{self, Moment as When};
+    let me = market::me(w)?;
+    let job = market::your_job(w)?;
+    let head = job.role == Role::HeadCoach;
+    let mut what = vec!["Your job ends today.".to_string()];
+    if let (Employer::College(p), true) = (job.employer, head) {
+        what.push("Your players may enter the transfer portal, and your staff waits on the next head coach.".into());
+        let n = roads::unsigned(w, p);
+        if n > 0 {
+            what.push(format!(
+                "{} may reopen his recruitment.",
+                if n == 1 { "Your one commit".into() } else { format!("Each of your {n} commits") }
+            ));
+        }
+    } else if head {
+        what.push("Your staff waits on the next head coach.".into());
+    }
+    let mut cost = Vec::new();
+    let pay = folk::hiring::pay_now(w, me);
+    if pay > 0.0 {
+        let through = w.coaches[me].contract.map(|k| k.through).or_else(|| w.folk.staff.deal(me).map(|d| d.through));
+        cost.push(match through.filter(|t| *t >= w.year) {
+            Some(t) => format!("You give up {} a year through {t}; nobody owes you the rest.", money(pay)),
+            None => format!("You give up {} a year.", money(pay)),
+        });
+    }
+    match roads::moment(w, folk::Team::from_employer(job.employer)) {
+        When::Offseason => {}
+        When::Season => cost.push("You leave a team with games left: your reputation takes a hit everywhere.".into()),
+        When::Postseason => cost.push(
+            "You leave a team still playing in the postseason: your reputation takes a big hit everywhere.".into(),
+        ),
+    }
+    Some((what.join(" "), cost.join(" ")))
+}
+
+pub fn career_resign(w: &World, _: &Value) -> Option<Said> {
+    let job = market::your_job(w)?;
+    let (mut what, cost) = leaving(w)?;
+    if let (Employer::HighSchool(_), Role::HeadCoach) = (job.employer, job.role) {
+        what.push_str(" You still teach at the school.");
+    }
+    what.push_str(" You can look for another job from today.");
+    let at = market::employer_name(w, job.employer);
+    said(format!("Resign at {at}?"), what, cost, FINAL, "Resign")
+}
+
+pub fn career_retire(w: &World, _: &Value) -> Option<Said> {
+    let me = market::me(w)?;
+    if w.coaches[me].done() {
+        return None;
+    }
+    let (what, cost) = leaving(w).unwrap_or_default();
+    let what =
+        format!("{what} No one calls you about jobs, and every offer on the table goes. The game goes on without you.");
+    let back = if market::your_job(w).is_some() {
+        "You can come back to coaching any day, but not to this job."
+    } else {
+        "You can come back to coaching any day."
+    };
+    said("Retire from coaching?".into(), what.trim(), cost, back, "Retire")
+}
+
+/// A road out of work that changes something you'd have to rebuild: a post
+/// started or given up, or offers you lose. Going on television, or back to
+/// looking, from nothing asks nothing.
+pub fn career_road(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::staff::roads::{self, Choice};
+    let me = market::me(w)?;
+    if market::your_job(w).is_some() {
+        return None;
+    }
+    let choice = crate::lane_frontoffice::setup::road_choice(a).ok()?;
+    let post = w.coaches[me].junior_now().map(|j| market::employer_name(w, j.employer));
+    let offers = w.career.as_ref()?.market.offers.len();
+    let ends = post.as_ref().map(|at| format!("Your analyst post at {at} ends today."));
+    let with = |s: &str| ends.iter().cloned().chain([s.to_string()]).collect::<Vec<_>>().join(" ");
+    match choice {
+        Choice::Analyst(p) => {
+            let x = roads::analyst_posts(w).into_iter().find(|x| x.program == p)?;
+            said(
+                format!("Become an analyst at {}?", w.program_name(p)),
+                with(
+                    "You work in the building and never coach on the field. The head coach gets to know you month by month, and searches still call you.",
+                ),
+                format!("It pays {} a year.", money(x.pay)),
+                "You can leave it any day.",
+                "Take the post",
+            )
+        }
+        Choice::YearOut => said(
+            "Take a year out?".into(),
+            with(&format!("No one calls you about jobs until {}.", date_text(roads::back_on(w)))),
+            match offers {
+                0 => "Your name fades a little while you're away.".to_string(),
+                1 => "The offer on the table goes, and your name fades a little while you're away.".to_string(),
+                n => format!("The {n} offers on the table go, and your name fades a little while you're away."),
+            },
+            "You can end it early and take calls again.",
+            "Take the year",
+        ),
+        Choice::Television | Choice::Look => {
+            ends.as_ref()?;
+            let to = if choice == Choice::Look { "You look for the next job from home." } else { "You go on the air." };
+            said("Leave your analyst post?".into(), with(to), "", "They won't hold it for you.", "Leave it")
+        }
+    }
 }
 
 // --- Meetings ---------------------------------------------------------------------------------

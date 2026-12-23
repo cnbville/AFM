@@ -2729,6 +2729,8 @@ pub fn coach(w: &World, c: usize) -> Result<Value, String> {
         "standing_among": place.among(w),
         "renown": name_words(co.name_value()), "played": played_words(w, c),
         "came_up": came_up(w, c), "calls": calls_line(w, c), "ex_pro": co.ex_pro, "job": job, "history": history,
+        // What he does without a job ("Retired", "On national television").
+        "now": afm_engine::world::staff::roads::words(w, c),
         "mentor": mentor, "titles": co.career_titles,
         "you": w.career.as_ref().is_some_and(|k| k.coach == c),
         "she": afm_engine::world::pronoun::coach(w, c).she,

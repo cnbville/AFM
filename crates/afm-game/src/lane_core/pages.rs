@@ -1031,7 +1031,7 @@ pub fn find(w: &World, q: &str) -> Value {
         .take(8)
         .map(|(i, c)| {
             let job = views::coach(w, i).ok().and_then(|v| v["job"].as_object().map(|j| format!("{} {}", j.get("name").and_then(Value::as_str).unwrap_or(""), j.get("role").and_then(Value::as_str).unwrap_or(""))));
-            json!({ "kind": "coach", "id": i, "name": c.name, "sub": job.unwrap_or_else(|| if c.retired { "Retired".into() } else { "Out of coaching".into() }) })
+            json!({ "kind": "coach", "id": i, "name": c.name, "sub": job.or_else(|| afm_engine::world::staff::roads::words(w, i)).unwrap_or_else(|| "Out of coaching".into()) })
         })
         .collect();
     if !coaches.is_empty() {

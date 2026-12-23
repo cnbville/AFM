@@ -308,7 +308,7 @@ fn national_hall(w: &mut World) {
     let year = w.year;
     let mut best: Vec<(f64, usize, String)> = Vec::new();
     for (c, coach) in w.coaches.iter().enumerate() {
-        if !coach.retired || inducted(w, c, "US") {
+        if !coach.done() || inducted(w, c, "US") {
             continue;
         }
         let Some(st) = hs_state(w, coach) else { continue };
@@ -371,7 +371,7 @@ pub(crate) fn pro_hall(w: &mut World) -> Option<usize> {
     let mut best: Option<(f64, usize, String)> = None;
     for (c, coach) in w.coaches.iter().enumerate() {
         // The NFL's own book may hold him already (an older save's seat).
-        if !coach.retired || inducted(w, c, "PRO") || w.nfl_book.hall_coaches.iter().any(|x| x.1 == c) {
+        if !coach.done() || inducted(w, c, "PRO") || w.nfl_book.hall_coaches.iter().any(|x| x.1 == c) {
             continue;
         }
         let (n, wins, losses, titles, last) = nfl_record(w, coach);

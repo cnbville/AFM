@@ -2784,9 +2784,13 @@ fn black_monday(w: &mut World, d: Date) {
                 coach.losses += s.losses[t].saturating_sub(at.1);
             }
         } else if let Some(h) = hc {
+            // An interim's record is his own games: the man before him took
+            // his with him (`staff::midseason::credit_games`).
+            let before = w.folk.staff.interims.iter().find(|x| x.0 as usize == t && x.1 as usize == h);
+            let (won, lost) = before.map_or((0, 0), |x| (x.2, x.3));
             let coach = &mut w.coaches[h];
-            coach.wins += s.wins[t];
-            coach.losses += s.losses[t];
+            coach.wins += s.wins[t].saturating_sub(won);
+            coach.losses += s.losses[t].saturating_sub(lost);
             coach.season_reputation(vs, 0.0, true, Seen::TOP);
         }
         // A coordinator is judged on his unit: the team's year and his side's own form.
