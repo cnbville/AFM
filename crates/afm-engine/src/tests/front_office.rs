@@ -737,6 +737,48 @@ fn spring_releases_hear_the_coaches() {
 }
 
 #[test]
+fn a_spring_restructure_leaves_next_spring_its_room() {
+    // A club that must find room before the league year pushes money into
+    // next year only as far as next year's books can take it beside what
+    // that spring will need: its own spring room, the season's reserve and
+    // a minimum deal for each place still open. A GM with the Saints' habit
+    // fills the year instead. Without it every club opened each spring
+    // short, and one couldn't get under the cap on opening day.
+    let run = |habit: f64| {
+        let (mut w, you) = nfl_world();
+        let (year, d) = (w.year, w.today);
+        let extra = money::price_cap(year) * 0.25;
+        let (mut pushed, mut over) = (0.0, 0);
+        for t in 0..w.clubs.len() {
+            if t == you || !crate::world::franchise::active_in(&w, t, year) {
+                continue;
+            }
+            w.clubs[t].office.gm.restructures = habit;
+            let limit = pro::market::next_books_limit(&w, t);
+            let cap = money::price_cap(year + 1);
+            if habit >= 1.0 {
+                assert!((limit - cap).abs() < 1.0, "the habit leaves nothing free");
+            } else {
+                assert!(limit <= cap * 0.875 + 1.0, "club {t}: {:.3} of next year's cap", limit / cap);
+            }
+            let before = pro::payroll(&w, t, year + 1);
+            // Only restructures: a cut's June 1 half lands next year too.
+            pro::market::clear_room(&mut w, t, d, true, extra, false, None);
+            let after = pro::payroll(&w, t, year + 1);
+            assert!(after <= limit.max(before) + 1.0, "club {t}: {:.3} of next year's cap", after / cap);
+            pushed += after - before;
+            over += usize::from(after > before + 1.0);
+        }
+        (pushed / money::price_cap(year), over)
+    };
+    let (careful, some) = run(0.0);
+    let (saints, more) = run(1.0);
+    eprintln!("pushed into next year: {careful:.2} caps by {some} careful clubs, {saints:.2} by {more} with the habit");
+    assert!(some > 0, "no careful club borrowed at all");
+    assert!(saints > careful, "the habit pushes no more");
+}
+
+#[test]
 fn the_draft_hears_the_coaches_calls() {
     // Staff urgency spec 5 (logic lane L4): a club's draft needs read its
     // coaches' calls. Each starter's job they would sign or draft a man over,
@@ -855,4 +897,86 @@ fn the_draft_hears_the_coaches_calls() {
         pos.name(),
         total
     );
+}
+
+/// Gap 3 (12-22 gap read): a man the league hasn't seen play is worth his
+/// draft slot to another club, more to the club and GM that drafted him,
+/// and his rating only as he proves it in games.
+#[test]
+fn a_fresh_pick_is_worth_his_slot_until_he_plays() {
+    use crate::world::pro::trades;
+    let (mut w, mine) = nfl_world();
+    w.today = w.dates.draft[2].date.add(30);
+    let year = w.year;
+    let teams: Vec<usize> =
+        (0..w.clubs.len()).filter(|&t| t != mine && crate::world::franchise::active_in(&w, t, year)).collect();
+    // A club's man on a deal, made its second-round pick of this spring by
+    // its GM, on a rookie deal with no snaps yet.
+    let (t, i) = teams
+        .iter()
+        .flat_map(|&t| w.clubs[t].roster.iter().map(move |&i| (t, i)))
+        .find(|&(t, i)| {
+            let c = w.people[i].pro.as_ref().unwrap();
+            c.status == Status::Roster
+                && c.contract.as_ref().is_some_and(|k| k.team == t)
+                && !w.people[i].player.position.is_specialist()
+        })
+        .expect("a pro on a deal");
+    w.clubs[t].office.gm.since = year - 3;
+    {
+        let c = w.people[i].pro.as_mut().unwrap();
+        c.draft = Some((year, 2, 40, t));
+        c.first_year = year;
+        c.seasons.clear();
+        c.case = None;
+        let k = c.contract.as_mut().unwrap();
+        k.kind = money::Kind::Rookie;
+    }
+    assert_eq!(trades::unproven(&w, i), 1.0);
+    // Another club on the same chart pays his slot, whatever its own read.
+    let o = *teams.iter().find(|&&o| o != t).unwrap();
+    w.clubs[o].office.gm.classic_chart = w.clubs[t].office.gm.classic_chart;
+    // Each club's doctors read his record their own way.
+    let clean = |w: &World, c: usize| 1.0 - pro::bargain::health_cut(pro::bargain::doctors(w, c, i));
+    let theirs = trades::player_points(&w, o, i) / clean(&w, o);
+    let ours = trades::player_points(&w, t, i) / clean(&w, t);
+    assert!(theirs > 0.0, "{theirs}");
+    // His own club believes in its pick, unless it is about to cut him.
+    assert!((ours / theirs - trades::BELIEF).abs() < 0.01, "{ours} against {theirs}");
+    assert!((trades::points_doubted(&w, t, i) / clean(&w, t) - theirs).abs() < 1.0);
+    // A starter's season of snaps proves him: his worth is his play's.
+    let c = w.people[i].pro.as_mut().unwrap();
+    c.seasons.push(pro::ProSeason { year, snaps: [900, 0, 0], ..Default::default() });
+    assert_eq!(trades::unproven(&w, i), 0.0);
+    // And by his fourth league year the slot says nothing.
+    w.people[i].pro.as_mut().unwrap().seasons.clear();
+    w.people[i].pro.as_mut().unwrap().draft = Some((year - 3, 2, 40, t));
+    assert_eq!(trades::unproven(&w, i), 0.0);
+}
+
+/// Gap 3: next year's pick is priced about a round later (real draft-night
+/// trades 2010-2025: 0.40 of a mid-round pick's classic points), more so
+/// for a contender or a GM losing his owner's trust.
+#[test]
+fn a_pick_next_year_is_priced_about_a_round_later() {
+    use crate::world::pro::office::Mode;
+    use crate::world::pro::trades;
+    let (mut w, mine) = nfl_world();
+    w.today = w.dates.draft[2].date.add(30);
+    let year = w.year;
+    let t = (0..w.clubs.len()).find(|&t| t != mine && crate::world::franchise::active_in(&w, t, year)).unwrap();
+    let o = &mut w.clubs[t].office;
+    o.gm.classic_chart = true;
+    o.mode = Mode::Middle;
+    o.owner.trust = 0.5;
+    let share = |w: &World| trades::pick_value(w, t, year + 2, 1, t) / trades::pick_value(w, t, year + 1, 1, t);
+    let middle = share(&w);
+    assert!((0.38..0.46).contains(&middle), "{middle}");
+    w.clubs[t].office.mode = Mode::Contend;
+    let contend = share(&w);
+    w.clubs[t].office.mode = Mode::Rebuild;
+    let rebuild = share(&w);
+    assert!(contend < middle && middle < rebuild, "{contend} {middle} {rebuild}");
+    w.clubs[t].office.owner.trust = 0.1;
+    assert!(share(&w) < rebuild);
 }

@@ -202,7 +202,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     let has_film = club.film.off_snaps >= 40.0;
     // The interim at your club while he has its games (the Jan 1 start).
     let head = w.nfl_head(t);
-    let (seat, rel) = (w.seat_club(t), crate::world::season::coach_relationships(w, head));
+    let seat = w.seat_club(t);
     let mut who = HashMap::new();
     let mut players: Vec<GamePlayer> = Vec::with_capacity(list.len());
     for &(i, starter) in &list {
@@ -220,7 +220,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         let experience =
             p.college_snaps as f64 / crate::world::season::SEASON_SNAPS as f64 + pro_snaps(p) / NFL_SEASON_SNAPS as f64;
         let mut g = GamePlayer::from_player(&p.player, know, experience);
-        (g.mood, g.belief) = crate::world::season::game_mind(p, seat, rel);
+        (g.mood, g.belief) = crate::world::season::game_mind(p, seat, head);
         crate::world::season::bond_mind(w, p.player.id, head, &mut g);
         let iq = 0.5 * (p.player.attributes.get(Attr::FootballIq) + p.player.attributes.get(Attr::PlayRecognition));
         let mind = clamp(0.92 + 0.08 * (iq - 60.0) / 25.0, 0.82, 1.04);
@@ -337,6 +337,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
             guide: Default::default(),
             motivation: hc.map_or(10.0, |a| a.motivation),
             temper: head.map_or(10.0, |c| w.coaches[c].personality.temper),
+            head: head.map(|c| crate::world::season::coach_bold(w, c)),
         },
     );
     // The head coach's guidelines (update 2, G2).
@@ -698,16 +699,18 @@ pub(crate) fn record_preseason(w: &mut World, r: &GameResult, sides: &[Side; 2])
             crate::world::folk::bonds::injured(w, inj.id);
             crate::world::folk::season_mood::hurt(w, inj.id, 1 + days as i32);
         }
+        let season = out_for_season(w, w.today, 1 + days);
         let Some(c) = w.people[i].pro.as_mut() else { continue };
         c.hurt_for(1 + days);
         if weeks >= 6 {
-            // A vested veteran goes straight to injured reserve; anyone else
-            // hurt before the cutdown must be waived/injured first (real
-            // rule), so the cutdown decides: kept, he goes to reserve after
-            // it; not kept, he is released with an injury settlement
-            // (trial 9: every camp injury went to reserve, so settlements
-            // almost never happened).
-            let vested = c.accrued >= 4;
+            // A vested veteran out for the season goes straight to injured
+            // reserve (`out_for_season`); anyone else hurt before the
+            // cutdown must be waived/injured first (real rule), so the
+            // cutdown decides: kept, he goes to reserve after it; not kept,
+            // he is released with an injury settlement, or reverts to the
+            // list when out for the season (trial 9: every camp injury went
+            // to reserve, so settlements almost never happened).
+            let vested = c.accrued >= 4 && season;
             let placed = vested && !you;
             if placed {
                 c.status = Status::Reserve;
@@ -823,11 +826,16 @@ pub(crate) fn record(
             s.stats.add(l);
         }
     }
-    // Who each team played without (minor bug 96): a man on its roster
-    // still out hurt at kickoff missed the game, and his season row counts
-    // it. The real 1.2 games a season are the regular season's injury
-    // reports, which leave out men on injured reserve, so they don't count
-    // here either. The rows used to keep the yearly step's roll (0.56).
+    // Who each team played without (minor bug 96): a man on its roster or
+    // its reserve list still out hurt at kickoff missed the game, and his
+    // season row counts it. The real 2.5 games a season count both, the
+    // reserve list's weeks and the men listed out on the 53, as nflverse's
+    // weekly rosters and injury reports have them (2022-2025,
+    // `nfl_injured_lists.json`; NFL games missed, 2026-12-23: the rows had
+    // left the reserve list out against the reports' 1.2, which leave out
+    // every man put on reserve without a report entry). A healed man
+    // waiting on reserve for a return isn't hurt. The rows used to keep the
+    // yearly step's roll (0.56).
     if !postseason {
         let mut hurt = w.hurt_pros.0.clone();
         hurt.sort_unstable();
@@ -836,7 +844,9 @@ pub(crate) fn record(
             let Ok(i) = w.people.binary_search_by_key(&id, |p| p.player.id) else { continue };
             let p = &mut w.people[i];
             let out = p.pro.as_ref().is_some_and(|c| {
-                c.out_weeks > 0 && c.status == Status::Roster && c.team.is_some_and(|t| teams.contains(&t))
+                c.out_weeks > 0
+                    && matches!(c.status, Status::Roster | Status::Reserve)
+                    && c.team.is_some_and(|t| teams.contains(&t))
             });
             if let Some(row) = p.player.history.last_mut().filter(|h| out && h.level == crate::player::Level::NFL) {
                 row.games_missed += 1;
@@ -876,7 +886,7 @@ pub(crate) fn record(
         } + crate::world::capital::nfl::recovery_units(&w.capital, t);
         let days = (inj.weeks * (1.0 - 0.12 * med) * 7.0).ceil().max(1.0) as u32;
         let weeks = days.div_ceil(7);
-        let ir = weeks >= ir_minimum(year);
+        let ir = ir_due(days, year);
         // Your club decides its own list (minor bug 73): the medical staff
         // recommends.
         let you = crate::world::front_office::reserve::you_decide(w, i);
@@ -975,7 +985,7 @@ pub(crate) fn seat_hurt(
 /// risk (`share`), for the clubs practicing then (`clubs`), right after
 /// their practice (`training::days`).
 pub(crate) fn practice_injuries(w: &mut World, d: crate::calendar::Date, clubs: &[usize], share: f64) {
-    use crate::game::sim::{InjuryKind as K, injury_weeks};
+    use crate::game::sim::{InjuryKind as K, injury_weeks_in};
     let year = w.year;
     let camp = d < w.dates.cutdown.date;
     let base = if camp { 0.0155 } else { 0.009 } * share;
@@ -1006,6 +1016,8 @@ pub(crate) fn practice_injuries(w: &mut World, d: crate::calendar::Date, clubs: 
         // 303) with the sports scientists' (support departments).
         let guard = crate::world::departments::game_guard(w, who, nfl_lab(w, t));
         let (mix, guarded) = crate::game::sim::guarded_mix(&MIX, guard);
+        // The serious grades a club puts straight on reserve (`sim::severe`).
+        let (mix, serious) = crate::game::sim::severe_mix(&mix, 1.0);
         let name = w.nfl[t].name;
         let roster = w.clubs[t].roster.clone();
         // The week's practice plan (section 6b): more padded and full-speed
@@ -1027,13 +1039,15 @@ pub(crate) fn practice_injuries(w: &mut World, d: crate::calendar::Date, clubs: 
             // 17): its weight in the mix and the chance with it.
             let weak = w.training.weak(p.player.id, d);
             let (wmix, again) = crate::game::sim::weak_mix(&mix, weak);
-            if key_uniform(seed, p.player.id as u64) >= base * prone * age * spec * plan * load * guarded * again {
+            if key_uniform(seed, p.player.id as u64)
+                >= base * prone * age * spec * plan * load * guarded * serious * again
+            {
                 continue;
             }
             let mut rng = crate::rng::Rng::new((seed as u32) ^ p.player.id.wrapping_mul(0x9E37_79B1));
             let kind = rng.weighted(&wmix);
             let recovery = p.player.game.recovery;
-            let weeks = injury_weeks(kind, &mut rng) * (1.3 - 0.03 * recovery) * (1.0 - 0.12 * med);
+            let weeks = injury_weeks_in(kind, 1.0, &mut rng) * (1.3 - 0.03 * recovery) * (1.0 - 0.12 * med);
             let (weeks, _) = crate::game::sim::again_weeks(weak, kind, weeks);
             // Day by day from tomorrow (B1).
             let days = (weeks * 7.0).ceil() as u32;
@@ -1043,12 +1057,13 @@ pub(crate) fn practice_injuries(w: &mut World, d: crate::calendar::Date, clubs: 
             let weeks = days.div_ceil(7);
             let vested = c.accrued >= 4;
             let squad = c.status == Status::PracticeSquad;
+            let season = out_for_season(w, d, days);
             let you = crate::world::front_office::reserve::you_decide(w, i);
             w.hurt_pros.0.push(w.people[i].player.id);
             w.training.log_hurt(w.people[i].player.id, kind, days, d);
             let c = w.people[i].pro.as_mut().unwrap();
             c.hurt_for(days);
-            let due = if camp { weeks >= 6 && vested } else { weeks >= ir_minimum(year) && !squad };
+            let due = if camp { season && vested } else { ir_due(days, year) && !squad };
             // Your club decides its own list (minor bug 73).
             let ir = due && !you;
             if ir {
@@ -1089,6 +1104,31 @@ pub(crate) fn ir_minimum(year: i32) -> u32 {
         2020 | 2021 => 3,
         _ => 4,
     }
+}
+
+/// Whether a club puts a man out `days` on injured reserve in season (NFL
+/// games missed, 2026-12-23): only when he will miss more than the list's
+/// shortest stay, a week past it. A man due back about when the minimum
+/// would let him stays on the 53 and sits: the list costs his roster place
+/// nothing then but takes one of the season's returns and holds him past
+/// his healing if he heals early. Real 2022-2025 (nflverse injury reports
+/// and weekly rosters): about 6.5 of a club's men listed out a season
+/// missed four games or more, and 3.6 of them went on reserve. Proposed, not
+/// confirmed: the week.
+pub(crate) fn ir_due(days: u32, year: i32) -> bool {
+    days >= 7 * (ir_minimum(year) + 1)
+}
+
+/// Whether a man hurt on `d` for `days` is out past the regular season's
+/// last Sunday (NFL games missed, 2026-12-23). Before the cutdown a club
+/// puts a vested man on injured reserve only then, since a list made
+/// before the cutdown ends his season (real rule); anyone out less waits
+/// for the cutdown and goes on the list after it with his return open.
+/// A man cut while out for the season who clears waivers reverts to the
+/// club's list (real: waived/injured) rather than taking a settlement,
+/// which would cost the club the same and its rights to him.
+pub(crate) fn out_for_season(w: &World, d: crate::calendar::Date, days: u32) -> bool {
+    w.dates.nfl_weeks.last().is_some_and(|&last| d.add(days as i32) > last)
 }
 
 /// How many players a team may bring back from injured reserve in a

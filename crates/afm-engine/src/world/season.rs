@@ -14,7 +14,7 @@ use super::data::Division;
 use super::{Stage, World, division_level};
 use crate::athlete::Eye;
 use crate::attributes::Attr;
-use crate::development::{SeasonContext, Trouble, develop_season};
+use crate::development::{SeasonContext, develop_season};
 use crate::game::playbook::{FAMILY_COUNT, Family};
 use crate::game::{Caller, GamePlayer, GameTeam, Staff as GameStaff};
 use crate::league::depth_slots;
@@ -424,6 +424,19 @@ pub(crate) fn program_chart(
     prog: &super::program::Program,
     order: &[(Position, Vec<u32>)],
 ) -> Vec<(usize, PlayingTime)> {
+    camp_chart(w, prog, &[], order)
+}
+
+/// `program_chart` with the men who arrive before fall camp in it
+/// (`coming`: signees and transfers not yet on the roster), so a chart read
+/// in spring has the roster the camp will have (the class plan's read of
+/// who leaves in the winter, `recruiting::roles_ahead`).
+pub(crate) fn camp_chart(
+    w: &World,
+    prog: &super::program::Program,
+    coming: &[usize],
+    order: &[(Position, Vec<u32>)],
+) -> Vec<(usize, PlayingTime)> {
     let year = w.year as u64;
     let seed = w.options.seed as u64;
     let people = &w.people;
@@ -431,6 +444,7 @@ pub(crate) fn program_chart(
     let mut entries: Vec<(usize, Position, f64)> = prog
         .roster
         .iter()
+        .chain(coming)
         .map(|&i| {
             let p = &people[i];
             let (class, _) = super::eligibility::college_class(p, next, next, prog.division);
@@ -696,15 +710,6 @@ pub(crate) fn reps_read(
     .map(|r| r.share as f64)
 }
 
-/// The college trouble roll's base before his personality, background and
-/// the program's engagement staff. College players are a steadier group
-/// than high schoolers (more work ethic and professionalism, less temper),
-/// so the class model's 3% base came out at about 2.5% of college players
-/// a season (the book read 2.0%: the dismissed leave college); 3.6% gives
-/// the design's 3%, measured on a full world (minor bug 112; proposed, not
-/// confirmed: no national college rate is on file).
-const COLLEGE_TROUBLE: f64 = 0.036;
-
 /// Whether a step at this stage reads his real injuries (realism audit
 /// item 1): his last season played on the engine, so its game injuries
 /// are logged beside its practice ones. A season on the stand-in, and a
@@ -797,7 +802,6 @@ pub(crate) struct DeptReads {
     pub diet: [f64; 3],
     /// The students at risk, then the rest.
     pub academic: [f64; 2],
-    pub engagement: f64,
 }
 
 /// Each program's departments for the season step: its players counted by
@@ -825,7 +829,6 @@ fn college_depts(w: &World, role_of: &[Option<PlayingTime>]) -> Vec<DeptReads> {
                 medical: dp::tiers(w, who, Area::Medical, c),
                 diet: dp::tiers(w, who, Area::Diet, c),
                 academic: [ac[0], ac[1]],
-                engagement: dp::team(w, who, Area::Engagement),
             }
         })
         .collect()
@@ -850,7 +853,7 @@ pub(crate) fn typical_strength(w: &World, d: Division) -> f64 {
 /// The AI staffs' project changes this checkpoint, by person (the
 /// progression update): each college program's and high school's rooms
 /// (`progression::Room`), by the head coach's lean and the position
-/// coach's eye. Your seat's team is left to you.
+/// coach's eye. The rooms your job covers are left to you.
 fn ai_projects(w: &World, role_of: &[Option<PlayingTime>]) -> HashMap<usize, Vec<crate::progression::Change>> {
     use crate::progression::{Lean, Room, StaffAt, ai_room, moved, staff_code};
     let mut rooms: HashMap<(bool, usize, Room), Vec<usize>> = HashMap::new();
@@ -869,7 +872,7 @@ fn ai_projects(w: &World, role_of: &[Option<PlayingTime>]) -> HashMap<usize, Vec
             _ => continue,
         };
         let yours = if key.0 { w.seat_program(key.1) } else { w.seat_school() == Some(key.1) };
-        if yours {
+        if yours && w.controls(p.player.position) {
             // Your rooms are yours to fill, but a project he brought from
             // his last staff ends here as on any staff.
             let staff = staff_code(if key.0 { StaffAt::College } else { StaffAt::HighSchool }, key.1);
@@ -1106,8 +1109,8 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         w.results.ledgers = rest;
         mine
     };
-    // The men you got help for after trouble (talk facts lane L4).
-    let helped = super::folk::talk_points::helped_ids(w);
+    // Who camp opens without: dismissed, or most of a season still to sit.
+    let sits = super::folk::offfield::long_sits(w);
     // The AI staffs' skill projects (the progression update, design items
     // 8 and 13-15), room by room; your own staff's are yours to set.
     let projects = ai_projects(w, &role_of);
@@ -1166,7 +1169,6 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
     let capital = &w.capital;
     people.par_iter_mut().zip(role_of.par_iter()).enumerate().for_each(|(i, (p, role))| {
         let Some(role) = *role else { return };
-        p.incident = false;
         // The cycle's lean, kept for a cadet's decision below (`academy_leave`)
         // before the new season clears it.
         let cycle_lean = p.cal.lean;
@@ -1183,7 +1185,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         let mut scheme = None;
         let mut physical_coaching = None;
         let mut strength_dev = 0.0;
-        let (level, coaching, team_situation, base_trouble) = match p.stage {
+        let (level, coaching, team_situation) = match p.stage {
             Stage::HighSchool => {
                 let s = &schools[p.hs];
                 let teach = s.coach.map_or(7.0, |c| coaches[c].teaching(group));
@@ -1205,7 +1207,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
                     physical_coaching = Some(coaching + super::hs_staff::STRENGTH_SHARE * strength + lift);
                 }
                 strength_dev = strength;
-                (Level::HS, coaching, (s.resources - 0.5) * 0.1, 0.012)
+                (Level::HS, coaching, (s.resources - 0.5) * 0.1)
             }
             Stage::College => {
                 let prog = &programs[p.college.unwrap_or(0)];
@@ -1239,70 +1241,23 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
                         + 0.15 * (6.0 + 12.0 * super::capital::rooms::physical(prog)),
                 );
                 strength_dev = s - t_s;
-                (
-                    division_level(prog.division),
-                    college_coaching(prog, coaches, group),
-                    (prog.facilities - 0.5) * 0.15,
-                    COLLEGE_TROUBLE,
-                )
+                (division_level(prog.division), college_coaching(prog, coaches, group), (prog.facilities - 0.5) * 0.15)
             }
-            Stage::PrepSchool => (Level::HS, 12.0, 0.05, 0.01),
+            Stage::PrepSchool => (Level::HS, 12.0, 0.05),
             // A mission or a military term (A3): no coaching and no games, a
             // year older; he keeps himself in what shape he can.
-            Stage::Away => (Level::SmallCollege, 2.0, 0.0, 0.002),
+            Stage::Away => (Level::SmallCollege, 2.0, 0.0),
             // A U Sports player (SK77): a season at his school, coached
             // about like a small college; a global prospect in his own
             // country's league (proposed, not confirmed).
-            Stage::CflPool => (Level::SmallCollege, 10.0, 0.0, 0.01),
+            Stage::CflPool => (Level::SmallCollege, 10.0, 0.0),
             _ => return,
         };
         let role = if p.stage == Stage::PrepSchool { PlayingTime::Rotation } else { role };
-        let pers = &p.player.personality;
-        // Section 6 topic 7: professionalism and temper join effort and
-        // coachability; a good room and a strict head coach lower it.
-        let tr = &pers.traits;
-        let trouble_p = base_trouble
-            * clamp(
-                1.0 + (10.0 - pers.work_ethic) * 0.07 + (10.0 - pers.coachability) * 0.04
-                    - 0.5 * tr.z(crate::player::Trait::Professionalism)
-                    + 0.3 * tr.z(crate::player::Trait::Temper),
-                0.25,
-                3.0,
-            )
-            * background::trouble_multiplier(&p.player, &p.bg)
-            // A good player engagement staff makes trouble a little rarer
-            // (update 2, Q4; proposed, not confirmed: 12% at either end).
-            * match p.college {
-                Some(c) if p.stage == Stage::College => 1.0 - 0.12 * super::people::Support::zf(depts[c].engagement),
-                _ => 1.0,
-            }
-            * if helped.contains(&p.player.id) { 1.0 - super::folk::talk_points::HELP_CUT } else { 1.0 }
-            // Campus life and the players' lounge (Capital lane C2).
-            * match p.college {
-                Some(c) if p.stage == Stage::College => {
-                    let prog = &programs[c];
-                    let life = prog.grades[super::program::GradeCat::CampusLife as usize] / 100.0;
-                    super::capital::rooms::trouble_factor(prog, life)
-                }
-                _ => 1.0,
-            };
-        let mut trouble = None;
-        if p.rng.chance(trouble_p) {
-            p.incident = true;
-            let nil = year >= 2021u64;
-            let kind = super::people::amateur_kind(&mut p.rng, p.stage == Stage::College, nil);
-            let age = p.player.age;
-            p.note(format!("Off-field trouble at {age}: {kind}."));
-            trouble = Some(
-                if p.stage == Stage::College
-                    && (p.on_notice || p.rng.chance(crate::career::PIPELINE.college_trouble.dismissal_share))
-                {
-                    Trouble::Dismissed
-                } else {
-                    Trouble::Suspended
-                },
-            );
-        }
+        // Trouble comes on its own night (`folk::offfield`). A season he
+        // mostly sits is known here only for a man off the team, or one who
+        // still owes half of it or more.
+        let trouble = sits.get(&p.player.id).copied();
         let role = if trouble.is_some() { PlayingTime::Backup } else { role };
         // Academics (note 6): an academic redshirt sits his first year; a
         // student short at the spring term's progress check sits the fall
@@ -1457,7 +1412,6 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         // competition. A redshirt is decided now; whether the season counts
         // is settled when it ends, by the games he played (the 2018 rule).
         p.cal.academic_sit = academic_sit;
-        p.cal.trouble = trouble.is_some();
         // From 2026-27 Division I has no redshirts (five years to play five,
         // S11): every year on the roster counts, settled January 2.
         let five = p.stage == Stage::College
@@ -1473,21 +1427,9 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         } else if p.stage == Stage::College && !academic_sit {
             if role == PlayingTime::Redshirt {
                 p.redshirt_used = true;
-            } else if trouble.is_none() {
+            } else {
                 p.cal.count_pending = true;
             }
-        }
-        match trouble {
-            Some(Trouble::Suspended) => {
-                p.on_notice = true;
-                let age = p.player.age - 1;
-                p.note(format!("Suspended for the season at {age}."));
-            }
-            Some(Trouble::Dismissed) => {
-                let age = p.player.age - 1;
-                p.note(format!("Dismissed from his team at {age}."));
-            }
-            None => {}
         }
         if p.rng.chance(background::quit_chance(&p.player, &p.bg)) {
             let age = p.player.age - 1;
@@ -1541,26 +1483,12 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             }
         }
     }
-    // The year's college trouble rate, counted before the dismissed leave.
+    // The year's college players, for the trouble rate (each case counts on
+    // its night, `folk::offfield`).
     for (i, p) in w.people.iter().enumerate() {
         if role_of[i].is_some() && p.player.history.last().is_some_and(|h| h.level.is_college()) {
             w.log.college_rolled += 1;
-            w.log.college_trouble += p.cal.trouble as u32;
         }
-    }
-    // Your men's incidents this step rolled: tonight's arrests, each a case
-    // in the courts (`courts::opens`). One rolled before your job, or at the
-    // team a man came from, was that staff's.
-    let mut fresh: Vec<u32> = seat_mine
-        .iter()
-        .filter(|&&i| role_of[i].is_some() && w.people[i].incident)
-        .map(|&i| w.people[i].player.id)
-        .collect();
-    if !fresh.is_empty() {
-        let courts = &mut w.folk.courts.fresh;
-        courts.append(&mut fresh);
-        courts.sort_unstable();
-        courts.dedup();
     }
 }
 
@@ -1686,15 +1614,15 @@ pub(crate) fn record_lineups(w: &mut World) {
                 _ => {}
             }
         }
-        let call = |c: Option<usize>| {
-            c.or(p.head_coach).map_or(0.0, |c| {
+        let call = |c: Option<usize>, off: bool| {
+            play_caller(w, c, p.head_coach, off).map_or(0.0, |c| {
                 let a = w.coaches[c].ability();
                 0.6 * a.scheme + 0.4 * a.game_management
             })
         };
         w.game_log.extras.insert(
             (w.year, p.id),
-            [rot.0 / rot.1.max(1.0), rot.1, exp.0 / exp.1.max(1.0), kick, call(p.oc), call(p.dc)],
+            [rot.0 / rot.1.max(1.0), rot.1, exp.0 / exp.1.max(1.0), kick, call(p.oc, true), call(p.dc, false)],
         );
     }
 }
@@ -1887,9 +1815,18 @@ pub(crate) fn coach_caller(w: &World, who: Option<usize>, slot: usize) -> Caller
     }
 }
 
+/// A head coach's boldness on his own decisions (`Staff::bold`), as his
+/// play caller's is read: his ambition, and his nerve under pressure.
+pub(crate) fn coach_bold(w: &World, c: usize) -> crate::game::roster::Bold {
+    let ambition = w.coaches[c].personality.ambition;
+    let nerve = clamp(0.04 * (ambition - 10.0) + 0.4 * key_normal(0x4E4E, c as u64), -1.0, 1.0);
+    crate::game::roster::Bold { aggressiveness: ambition, nerve }
+}
+
 /// Who calls a side's plays (plays and tactics topic 6.1): its coordinator,
-/// or the head coach without one; you, as head coach, when you call that
-/// side yourself.
+/// or the head coach without one; the head coach when he calls that side
+/// himself: you as you chose, an AI one as he settled it (`staff::calls`).
+/// As a coordinator you call your own side.
 pub(crate) fn play_caller(w: &World, coordinator: Option<usize>, head: Option<usize>, offense: bool) -> Option<usize> {
     // You out on your doctor's orders call nothing (coach life CL1).
     let here = |c: &usize| !super::folk::you::away(w, *c);
@@ -1897,6 +1834,11 @@ pub(crate) fn play_caller(w: &World, coordinator: Option<usize>, head: Option<us
     let yours = head.and_then(|h| w.coaches[h].yours);
     match yours {
         Some(y) if (if offense { y.calls_offense } else { y.calls_defense }) => head,
+        None if !coordinator.is_some_and(|c| super::front_office::market::is_you(w, c))
+            && head.is_some_and(|h| super::staff::calls::side(w, h) == Some(offense)) =>
+        {
+            head
+        }
         _ => coordinator.or(head),
     }
 }
@@ -1916,10 +1858,15 @@ pub(crate) fn your_calls(w: &World, who: Option<usize>, base: f64, adaptation: f
 /// The systems are the ones the staff installed this spring (S3); each man
 /// knows the playbook by his years in it (`playbook::years`, S5).
 /// How a player comes into a game (dialogue D4): his mood, and how much
-/// he believes his head coach: your players their trust in you, everyone
-/// else by his coach's way with people (proposed, not confirmed).
-pub(crate) fn game_mind(p: &super::Person, seat: bool, relationships: f64) -> (f32, f32) {
-    let belief = if seat { p.trust } else { (0.5 + 0.015 * (relationships as f32 - 10.0)).clamp(0.25, 0.75) };
+/// he believes the head coach on his sideline: his own trust in him at
+/// every team, yours and the AI's alike (people gap 6), as the camp read
+/// and the season keep it (`people::read`, `folk::season_mood`). A coach
+/// his trust isn't about (an interim, a new man since camp, a transfer's
+/// old coach) gets the fresh trust of a man he has just met. Your own
+/// players' trust is in you, whoever stands in on the sideline.
+pub(crate) fn game_mind(p: &super::Person, seat: bool, head: Option<usize>) -> (f32, f32) {
+    let belief =
+        if seat || head.is_some_and(|c| p.trust_in == c as u32) { p.trust } else { super::people::fresh_trust(p) };
     (p.mood, belief)
 }
 
@@ -1935,11 +1882,6 @@ pub(crate) fn bond_mind(w: &World, id: u32, head: Option<usize>, g: &mut GamePla
     }
 }
 
-/// The head coach's way with people, for `game_mind`.
-pub(crate) fn coach_relationships(w: &World, c: Option<usize>) -> f64 {
-    c.map_or(10.0, |c| w.coaches[c].ability().relationships)
-}
-
 pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<GameTeam> {
     let inst = prog.installed;
     // The coach on the sideline: an interim after his head coach left in
@@ -1947,7 +1889,7 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
     // you out on your doctor's orders (coach life CL1).
     let head =
         super::folk::you::head_for(w, super::coach::Employer::College(prog.id), prog.sideline.or(prog.head_coach));
-    let (seat, rel) = (w.seat_program(prog.id), coach_relationships(w, head));
+    let seat = w.seat_program(prog.id);
     // What the playbook leans on (plays and tactics topic 4): families the
     // team runs a lot get the reps, the rest are known less well. Its own
     // tape says which; with none yet every family counts the same.
@@ -1970,7 +1912,7 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             let experience = p.college_snaps as f64 / SEASON_SNAPS as f64;
             let know = super::playbook::known(super::playbook::years(w, p, w.year), 1.0, 0.78, 0.05, 0.95);
             let mut g = GamePlayer::from_player(&p.player, know, experience);
-            (g.mood, g.belief) = game_mind(p, seat, rel);
+            (g.mood, g.belief) = game_mind(p, seat, head);
             bond_mind(w, p.player.id, head, &mut g);
             // Per family: reps by how much the playbook uses it, and the
             // understanding a sharp player builds faster (topic 4.2, 4.4;
@@ -2070,6 +2012,7 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             guide: Default::default(),
             motivation: hc.map_or(10.0, |a| a.motivation),
             temper: head.map_or(10.0, |c| w.coaches[c].personality.temper),
+            head: head.map(|c| coach_bold(w, c)),
         },
     );
     // The head coach's guidelines (update 2, G2).

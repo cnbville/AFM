@@ -10,7 +10,7 @@ own scheme, aggressiveness and what is working in the game.
 
 Usage: python3 nfl_situations.py DIR 2021 2022 2023 2024 2025 > nfl_situations.json
 """
-import csv, gzip, json, sys
+import csv, gzip, json, sys, math
 from collections import defaultdict
 
 def f(x):
@@ -40,9 +40,24 @@ def time_b(half_sec, qtr):
         return "late"
     return "normal"
 
+def by_yard(pr, yards):
+    """How far each distance on second and third down parts from its
+    bucket's rate at the same score, on the log odds, away from the two
+    minutes before a half ends and the fourth quarter's last seven
+    (nfl_pass_rate_yards.csv)."""
+    t = defaultdict(lambda: [0.0, 0, 0])
+    for k, down, togo, passing in yards:
+        c = t[(down, togo)]
+        c[0] += pr[k][0] / pr[k][1]
+        c[1] += passing
+        c[2] += 1
+    odds = lambda p: math.log(p / (1 - p))
+    return {f"{d}|{y}": {"odds": round(odds(p / n) - odds(e / n), 3), "n": n} for (d, y), (e, p, n) in sorted(t.items()) if n >= 150}
+
 def main():
     folder, years = sys.argv[1], sys.argv[2:]
     pr = defaultdict(lambda: [0, 0])
+    yards = []
     go = defaultdict(lambda: [0, 0])
     habit = defaultdict(lambda: [0, 0])
     wp = defaultdict(lambda: [0.0, 0])
@@ -78,8 +93,12 @@ def main():
                     continue
                 if pt in ("run", "pass") and down <= 3:
                     k = f"{int(down)}|{togo_b(togo)}|{score_b(sd)}|{time_b(hs or 0, q or 1)}"
-                    pr[k][0] += pt == "pass"
+                    # A dropback is a pass call however it ends: nflverse
+                    # files a scramble under play_type "run".
+                    pr[k][0] += pt == "pass" or r["qb_scramble"] == "1"
                     pr[k][1] += 1
+                    if down >= 2 and togo <= 20 and k.endswith("normal"):
+                        yards.append((k, int(down), int(togo), pt == "pass" or r["qb_scramble"] == "1"))
                 if down == 4 and yl is not None:
                     yb = min(9, int(yl) // 10) * 10
                     k = f"{togo_b(togo)}|{yb}|{score_b(sd)}"
@@ -109,6 +128,7 @@ def main():
         "source": "nflverse play-by-play, regular seasons " + ", ".join(years),
         "note": "pass_rate key: down|togo bucket (1,3,6,10,15)|score diff bucket (-15,-8,-1,0,7,14,15)|time (normal, late = 4th qtr last 7 min, two_minute = last 2 min of a half). fourth_go key: togo bucket|yardline_100 bucket (10s)|score bucket (fourth_go_habit the same without the 4th qtr's last 150 s down 4+). win_prob key: score diff (4-pt buckets)|game seconds left (5-min buckets)|yardline_100 quarter.",
         "pass_rate": {k: {"rate": round(v[0] / v[1], 4), "n": v[1]} for k, v in sorted(pr.items()) if v[1] >= 30},
+        "pass_rate_yards": by_yard(pr, yards),
         "fourth_go": {k: {"rate": round(v[0] / v[1], 4), "n": v[1]} for k, v in sorted(go.items()) if v[1] >= 15},
         "fourth_go_habit": {k: {"rate": round(v[0] / v[1], 4), "n": v[1]} for k, v in sorted(habit.items()) if v[1] >= 15},
         "win_prob": {k: {"wp": round(v[0] / v[1], 4), "n": v[1]} for k, v in sorted(wp.items()) if v[1] >= 30},

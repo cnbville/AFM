@@ -1002,10 +1002,7 @@ pub fn hear(w: &mut World, k: usize) -> f64 {
     let PromiseTo::Player(id) = p.to else { return 0.0 };
     let Some(i) = super::person(w, id) else { return 0.0 };
     let mut t = p.terms;
-    t.base = match p.kind {
-        PromiseKind::Touches => touches_now(w, i) as f32,
-        _ => share_now(w, i) as f32,
-    };
+    t.base = base_now(w, i, p.kind);
     if t.cond == Cond::Stat {
         let ok = fair(w, i, p.kind, &t);
         t.fair = if ok { 1 } else { -1 };
@@ -1023,6 +1020,15 @@ pub fn hear(w: &mut World, k: usize) -> f64 {
     x.belief = b as f32;
     x.said = b as f32;
     b
+}
+
+/// What he had when he heard it (`Terms::base`): his touches for a word on
+/// touches, else his share of the snaps.
+pub fn base_now(w: &World, i: usize, kind: PromiseKind) -> f32 {
+    match kind {
+        PromiseKind::Touches => touches_now(w, i) as f32,
+        _ => share_now(w, i) as f32,
+    }
 }
 
 /// The open promise to a player made today, newest first.
@@ -1229,9 +1235,10 @@ pub fn cond_met(w: &World, i: usize, p: &Promise, games: &[seen::Game]) -> Optio
                 _ => ones * 2 >= worked.len(),
             })
         }
-        Cond::Conduct => {
-            Some(!q.incident && !w.folk.rules.rulings.iter().any(|r| r.id == q.player.id && r.date >= p.made))
-        }
+        Cond::Conduct => Some(
+            !super::offfield::since(w, q.player.id, p.made)
+                && !w.folk.rules.rulings.iter().any(|r| r.id == q.player.id && r.date >= p.made),
+        ),
         Cond::Grades => Some(!q.cal.spring_ineligible && !q.cal.fall_ineligible),
         Cond::Weight => {
             if w.today < w.dates.fall_camp && p.made < w.dates.fall_camp {

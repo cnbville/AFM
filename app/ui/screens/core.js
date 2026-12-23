@@ -237,7 +237,10 @@ function sortRows(list, cols, s) {
 }
 // A table of players, found by its name cell's link to a player or his
 // scouting file: the id of each row's player, or null for another table.
-const PLAYER_CELL = /data-go="(?:player|scout)"[^>]*?data-id="(\d+)"/;
+// A recruit's name opens his recruit file and a transfer's his portal file:
+// both are players all the same.
+const PLAYER_PAGES = ["player", "scout", "recruit_file", "portal_file"];
+const PLAYER_CELL = new RegExp(`data-go="(?:${PLAYER_PAGES.join("|")})"[^>]*?data-id="(\\d+)"`);
 function playerIdOf(cols, rows) {
   if (!rows.length) return null;
   const c = cols.find((x) => x.f && PLAYER_CELL.test(String(x.f(rows[0]) || "")));
@@ -473,6 +476,8 @@ async function moveBarAct(act, el) {
       let lists = [];
       try { lists = await Promise.all(ids.map((id) => api("moves", { id }))); } catch (e) { toast(e.message); return true; }
       const sig = (m) => `${m.k}|${m.squad || ""}|${m.list ?? ""}|${m.on ?? ""}`;
+      // One press for all of them: only what every one is open to today.
+      lists = lists.map((l) => (l || []).filter((m) => !m.why));
       const common = (lists[0] || []).filter((m) => BULK.includes(m.k) && lists.every((l) => l.some((x) => sig(x) === sig(m))));
       const r = el.getBoundingClientRect();
       const cmd = { board: "recruit_add", unboard: "recruit_remove", offer: "recruit_offer", squad: "set_squad", predraft: "board_list", block: "fo_block", keep: "keep_talk" };
@@ -789,13 +794,13 @@ function peekHtml(x) {
   if (x.kind === "player") {
     return `<div class="pk-head">${face({ name: x.name, initials: x.initials, team: x.team }, 52)}<div><b>${esc(x.name)}</b><small>${esc(x.pos)}${x.jersey != null ? ` · #${x.jersey}` : ""} · ${x.team ? esc(x.team.name) : esc(x.where)}</small><small>${esc(x["class"])} · age ${x.age} · ${esc(x.ht)}, ${x.wt} lb ${stars(x.stars)}</small></div></div>
       <div class="pk-body">${x.read ? `<div class="kvline"><span>Your staff's read</span>${range(x.read)}</div>` : ""}${x.yours ? `<div class="kvline"><span>Your own read</span>${yourRange(x.yours)}</div>` : ""}${x.level_rating ? `<div class="kvline"><span>Level rating</span>${standing(x.level_rating, x.id, { tag: "b" })}</div>` : ""}${x.now ? `<div class="kvline"><span>${esc(x.now_label)}</span><b>${esc(x.now)}</b></div>` : ""}${x.last ? `<div class="kvline"><span>${esc(x.last_label || "Last season")}</span><b>${esc(x.last)}</b></div>` : ""}${x.status ? `<div class="kvline"><span>Status</span><b>${esc(x.status)}</b></div>` : ""}</div>
-      ${(() => { const mv = peekMoves(x); return mv.length ? `<div class="pk-moves">${mv.map((m) => moveBtn(m, { id: x.id, name: x.name }, "st-btn small glass")).join("")}</div>` : ""; })()}
+      ${(() => { const mv = peekMoves(x); return S.status && S.status.mine ? `<div class="pk-moves">${mv.map((m) => moveBtn(m, { id: x.id, name: x.name }, "st-btn small glass")).join("")}${menuBtn(x.id, x.name)}</div>` : ""; })()}
       <div class="pk-foot">${x.listed ? '<span class="st-pill">On my list</span>' : ""}${x.noted ? '<span class="st-pill">Has my note</span>' : ""}<span class="muted small">Click to open · shift-click beside · right-click for more</span></div>`;
   }
   if (x.kind === "coach") {
     const j = x.job;
     return `<div class="pk-head">${face({ name: x.name }, 52)}<div><b>${esc(x.name)}</b><small>${j ? `${esc(j.role)}, ${esc(j.name)} since ${j.since}` : "Out of coaching"}</small><small>Age ${x.age} · ${esc(x.reputation)}</small></div></div>
-      <div class="pk-body">${j && j.record ? `<div class="kvline"><span>Record</span><b>${esc(j.record)}</b></div>` : ""}<div class="kvline"><span>Came up as</span><b>${esc(x.came_up)}</b></div>${x.titles ? `<div class="kvline"><span>Titles</span><b>${x.titles}</b></div>` : ""}</div>`;
+      <div class="pk-body">${j && j.record ? `<div class="kvline"><span>Record</span><b>${esc(j.record)}</b></div>` : ""}<div class="kvline"><span>Came up as</span><b>${esc(x.came_up)}</b></div>${x.calls ? `<div class="kvline"><span>Calls plays</span><b>${esc(x.calls)}</b></div>` : ""}${x.titles ? `<div class="kvline"><span>Titles</span><b>${x.titles}</b></div>` : ""}</div>`;
   }
   if (x.kind === "team") {
     const n = x.next;
@@ -940,21 +945,25 @@ function ctxMenu(ev, items) {
   closeMenu();
   const m = document.createElement("div");
   m.className = "popmenu ctx";
-  m.innerHTML = items.map((it, i) => (it === "-" ? '<hr>' : `<button data-i="${i}">${esc(it.label)}${it.key ? `<kbd>${esc(it.key)}</kbd>` : ""}</button>`)).join("");
+  // An item with `why` can't be picked now: it stays in its place, greyed,
+  // with the reason under it.
+  m.innerHTML = items.map((it, i) => (it === "-" ? '<hr>' : it.why ? `<button class="shut" aria-disabled="true"><span>${esc(it.label)}<small>${esc(it.why)}</small></span></button>` : `<button data-i="${i}">${esc(it.label)}${it.key ? `<kbd>${esc(it.key)}</kbd>` : ""}</button>`)).join("");
   document.body.appendChild(m);
   m.style.left = Math.min(window.innerWidth - m.offsetWidth - 8, ev.clientX) + "px";
   m.style.top = Math.min(window.innerHeight - m.offsetHeight - 8, ev.clientY) + "px";
   // The item closes the menu before its call, so the sign goes on the control
   // under the menu's place (`acting`), and the run is awaited.
   const from = ev.target instanceof Element ? ev.target : document.elementFromPoint(ev.clientX, ev.clientY);
-  m.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; closeMenu(); acting(from, e, () => items[Number(b.dataset.i)].run()); });
+  m.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) { e.stopPropagation(); return; } closeMenu(); acting(from, e, () => items[Number(b.dataset.i)].run()); });
   setTimeout(() => document.addEventListener("click", closeMenu, { once: true }), 0);
 }
 // ---------- moves (minor bugs 62-64) ----------
 // One list of what you can do with a player, a coach or a team for your
-// seat, from the game ("moves"): the right-click menu, the player page's
-// hero, the hover card and the ⋯ at the end of player rows all draw from
-// it, so a move is wherever you look at him.
+// seat, from the game ("moves"). A player has one menu (`playerMenu`): the
+// right-click on his name or his row, the ⋯ at the end of his row, and More
+// on his page and on his hover card all open it, so it reads the same
+// wherever you look at him. A move that can't be made today stays in its
+// place, greyed, with the game's reason (`why`).
 const TALK_SUBJECTS = [["role", "His role"], ["usage", "His touches"], ["money", "His money"], ["behavior", "His behavior"], ["life", "Life away from football"], ["team", "The team"], ["future", "His future"]];
 const STAY_GO = [[0, "Stay a year"], [1, "Your call"], [2, "You're ready"]];
 function moveMenu(at, title, items, pick) {
@@ -984,6 +993,7 @@ function comparePick(id, name) {
 }
 // Runs one move on `who` ({id, name}); `at` is where a choice opens.
 async function runMove(m, who, at) {
+  if (m.why) { toast(m.why); return; }
   const id = Number(who.id), name = who.name || "him";
   switch (m.k) {
     case "talk": return moveMenu(at, "Talk to him about", TALK_SUBJECTS, (s) => ppGoScene(api("people_talk", { id, subject: s })));
@@ -994,9 +1004,7 @@ async function runMove(m, who, at) {
     case "block": return moveDo("fo_block", { id, on: m.on }, m.on ? "On the block: buyers will call." : "Off the block.");
     // The game asks first on every move in the world, with its cost (lane A1).
     case "ir": return moveDo("ir_place", { id });
-    case "ir_back":
-      if (m.why) { toast(m.why); return; }
-      return moveDo("ir_back", { id });
+    case "ir_back": return moveDo("ir_back", { id });
     // Your answer to his trade request.
     case "trade_yes":
     case "trade_no": return moveDo("fo_trade_ask", { id, yes: m.k === "trade_yes" });
@@ -1032,6 +1040,7 @@ async function runMove(m, who, at) {
       }
     }
     case "poffer": return moveDo("portal_offer", { id });
+    case "ppull": return moveDo("portal_pull", { id });
     case "offer": return moveDo("recruit_offer", { id });
     case "pull": return moveDo("recruit_pull", { id });
     case "board": return moveDo("recruit_add", { id });
@@ -1055,6 +1064,7 @@ async function runMove(m, who, at) {
     // A coach.
     case "raise": return moveMenu(at, "A raise", [[0.05, "5%"], [0.1, "10%"], [0.15, "15%"], [0.25, "25%: keep him from leaving"]], (v) => moveDo("people_raise", { coach: m.coach, share: Number(v) }));
     // Calling him in moves nothing: the meeting's answer asks first (lane A1).
+    case "boss_meeting": return ppGoScene(api("people_boss_meeting"));
     case "fire": return ppGoScene(api("people_fire", { coach: m.coach }));
     // An open graduate assistant, analyst or quality-control post (C36).
     case "junior_hire": return moveDo("people_junior_hire", { coach: m.coach, post: m.post });
@@ -1082,7 +1092,47 @@ async function depthStep(id, dir) {
 // The moves on a menu, in the order the game gives them.
 function moveItems(moves, who, at) {
   // After the menu's own click has closed it, so a choice it opens stays.
-  return moves.map((m) => ({ label: m.t + (["talk", "ask", "stay_go", "raise", "ir", "ir_back", "cut", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal"].includes(m.k) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
+  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "ir", "ir_back", "cut", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
+}
+// What a page adds to a player's menu, after his moves: each entry takes his
+// row there (or null) and his id, and gives menu items or null.
+const MENU_EXTRAS = [];
+// A player's one menu: his pages, his moves in the game's order, what the
+// page adds, and his name to copy. The same wherever it opens: a name that
+// leads to his recruit, portal or scouting file has that file among his
+// moves. `at` is where it opens and a choice after it, `row` his table row.
+async function playerMenu(who, at, row, extra = []) {
+  const id = Number(who.id);
+  let x;
+  try { x = await api("move_menu", { id }); } catch (e) { toast(e.message || String(e)); return; }
+  const name = x.name || who.name || "";
+  const own = MENU_EXTRAS.flatMap((f) => f(row, id) || []).concat(extra);
+  const items = [
+    { label: "Player page", run: () => go("player", { id }) },
+    { label: "Open beside", key: "⇧ click", run: () => openBeside("player", { id }) },
+    { label: "Open in a new window", key: "⌘ click", run: () => openWindow("player", { id }) },
+    "-", ...moveItems(x.moves, { id, name }, at),
+    ...(own.length ? ["-", ...own] : []),
+    "-", { label: "Copy name", run: () => navigator.clipboard && navigator.clipboard.writeText(name) },
+  ];
+  const r = at.getBoundingClientRect();
+  ctxMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + (r.bottom > r.top ? 4 : 0) }, items);
+}
+// A coach's one menu, the same way: right-click on his name, and More on his
+// page.
+async function coachMenu(who, at) {
+  const id = Number(who.id), name = who.name || "";
+  let moves;
+  try { moves = (await api("moves", { kind: "coach", id })) || []; } catch (e) { toast(e.message || String(e)); return; }
+  const r = at.getBoundingClientRect();
+  ctxMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + (r.bottom > r.top ? 4 : 0) }, [
+    { label: "Coach page", run: () => go("coach", { id }) },
+    { label: "Open beside", key: "⇧ click", run: () => openBeside("coach", { id }) },
+    { label: "Open in a new window", key: "⌘ click", run: () => openWindow("coach", { id }) },
+    ...(moves.length ? ["-", ...moveItems(moves, { id, name }, at)] : []),
+    "-", { label: "Write a note…", run: () => noteBox({ kind: "coach", id, name }, S.title || "Page") },
+    { label: "Copy name", run: () => navigator.clipboard && navigator.clipboard.writeText(name) },
+  ]);
 }
 // The hover card's three moves for the screen you're on (topic 17 rule 4).
 const PEEK_MOVES = {
@@ -1095,7 +1145,8 @@ const PEEK_MOVES = {
   squads: ["squad", "talk"], colleges_calling: ["call", "recruiting", "talk"],
 };
 function peekMoves(x) {
-  const all = x.moves || [];
+  // The card's quick buttons are what he's open to today; its More has all.
+  const all = (x.moves || []).filter((m) => !m.why);
   const want = PEEK_MOVES[S.route && S.route.screen] || [];
   const extra = { depth: { k: "go_depth", t: "Depth chart" }, depth_up: { k: "depth_up", t: "Move up" }, depth_down: { k: "depth_down", t: "Move down" }, recruiting: { k: "go_recruiting", t: "Recruiting tab" } };
   const pick = [];
@@ -1120,54 +1171,58 @@ document.addEventListener("click", async (ev) => {
 async function moveClick(b, m, who) {
   if (m.k === "go_depth") { peekHide(); return go("depth", { pid: who.id }); }
   if (m.k === "go_recruiting") { peekHide(); return go("player", { id: who.id, tab: "Recruiting" }); }
-  if (m.k === "more") {
-    let moves;
-    try { moves = (await api("moves", { id: who.id })) || []; } catch (e) { return; }
-    const r = b.getBoundingClientRect();
-    return ctxMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + 4 }, [...moveItems(moves, who, b), "-", { label: "Open beside", key: "⇧ click", run: () => openBeside("player", { id: who.id }) }]);
-  }
   // The hover card goes away: a menu the move opens anchors where it was.
   const rect = b.getBoundingClientRect();
   const at = { getBoundingClientRect: () => rect };
+  const row = b.closest("tr");
   if (b.closest(".peek")) peekHide();
+  if (m.k === "more") return playerMenu(who, at, row);
   return runMove(m, who, at);
 }
 // A move as a button (the hero) or a quiet link (the hover card).
 function moveBtn(m, who, cls = "st-btn glass") {
   return `<button class="${cls}" data-move="${esc(JSON.stringify(m))}" data-id="${who.id}" data-name="${esc(who.name || "")}">${esc(m.t)}</button>`;
 }
-// The ⋯ at the end of a player row (SC4): the same menu as right-click.
+// More on a card about a player: his whole menu.
+function menuBtn(id, name) {
+  return moveBtn({ k: "more", t: "More ▾" }, { id, name }, "st-btn small glass");
+}
+// The ⋯ at the end of a player row (SC4): his menu, as right-click opens it.
 function rowMore(id, name) {
   return `<button class="rowmore" data-move='{"k":"more"}' data-id="${id}" data-name="${esc(name || "")}" title="Moves for ${esc(name || "him")}" aria-label="Moves">⋯</button>`;
 }
 document.addEventListener("contextmenu", async (ev) => {
   const a = ev.target.closest && ev.target.closest("a[data-go]");
-  if (!a || !S.status || !S.status.mine) return;
+  if (!S.status || !S.status.mine) return;
+  const row = ev.target.closest && ev.target.closest("tr");
+  if (!a) {
+    // Off his name, his row still opens his menu: a table's row with a ⋯, or
+    // a board's row that says whose it is (`data-prow`).
+    const board = ev.target.closest && ev.target.closest("[data-prow]");
+    const m = ev.target.closest && !ev.target.closest("input, st-menu") && (board || (row && row.closest("st-table") && row.querySelector(".rowmore[data-id]")));
+    if (!m) return;
+    ev.preventDefault();
+    peekHide();
+    const x = ev.clientX, y = ev.clientY;
+    return playerMenu({ id: m.dataset.prow || m.dataset.id, name: m.dataset.name }, { getBoundingClientRect: () => ({ left: x, right: x, top: y, bottom: y }) }, row);
+  }
   ev.preventDefault();
   const d = a.dataset;
   const args = linkArgs(d);
   const name = a.textContent.trim();
   const at = { x: ev.clientX, y: ev.clientY };
-  // A name that opens his scouting file is still a player (bug 62).
-  const player = d.go === "player" || (d.go === "scout" && args.id != null);
+  // Where a choice opens: at the click.
+  const anchor = { getBoundingClientRect: () => ({ left: at.x, right: at.x, top: at.y, bottom: at.y }) };
+  peekHide();
+  // A name that opens one of his files is still a player (bug 62).
+  if (PLAYER_PAGES.includes(d.go) && args.id != null) return playerMenu({ id: args.id, name }, anchor, row);
+  if (d.go === "coach") return coachMenu({ id: args.id, name }, anchor);
   const items = [
     { label: "Open", run: () => go(d.go, args) },
     { label: "Open beside", key: "⇧ click", run: () => openBeside(d.go, args) },
     { label: "Open in a new window", key: "⌘ click", run: () => openWindow(d.go, args) },
   ];
-  // Where a choice opens: at the click.
-  const anchor = { getBoundingClientRect: () => ({ left: at.x, right: at.x, top: at.y, bottom: at.y }) };
-  peekHide();
-  if (player) {
-    let moves = [];
-    try { moves = (await api("moves", { id: args.id })) || []; } catch (e) { moves = []; }
-    if (d.go === "scout") items.push({ label: "Player page", run: () => go("player", { id: args.id }) });
-    items.push("-", ...moveItems(moves, { id: args.id, name }, anchor));
-  } else if (d.go === "coach") {
-    let moves = [];
-    try { moves = (await api("moves", { kind: "coach", id: args.id })) || []; } catch (e) { moves = []; }
-    items.push("-", ...moveItems(moves, { id: args.id, name }, anchor), { label: "Write a note…", run: () => noteBox({ kind: "coach", id: args.id, name }, S.title || "Page") });
-  } else if (d.go === "team") {
+  if (d.go === "team") {
     let moves = [];
     try { moves = (await api("moves", { kind: args.kind, id: args.id })) || []; } catch (e) { moves = []; }
     items.push("-", ...moveItems(moves, { id: args.id, name }, anchor), { label: "Roster", run: () => go("roster", args) }, { label: "Schedule", run: () => go("schedule", args) }, { label: "Write a note…", run: () => noteBox({ kind: "team", id: teamCode(args), name }, S.title || "Page") });
@@ -1588,10 +1643,12 @@ function recapGo(r) {
 }
 const RECAP_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
 function recapRow(r) {
-  // A line with no moment to play (sanity check T3): what your staff took,
-  // what ended without you, another team's big day.
+  // A line with no moment to play (sanity check T3): your games, who was
+  // hurt, left and joined, your job and staff, what your staff took, what
+  // ended without you, another team's big day.
   if (r.x !== undefined) {
-    const tok = { staff: "Staff", lapsed: "Lapsed", elsewhere: "Other" }[r.kind] || "";
+    // News for you (your games, who left and joined) names its own token.
+    const tok = r.tok || { staff: "Staff", lapsed: "Lapsed", elsewhere: "Other" }[r.kind] || "";
     return `<div class="rc-row also"><span class="rc-main"><span class="rc-tok">${esc(tok)}</span><span class="rc-who"><b>${rich(r.x)}</b></span><span class="rc-note">${esc(r.note || "")}</span><span class="rc-date">${esc(r.date)}</span></span></div>`;
   }
   const tok = r.number || r.token;
@@ -1859,14 +1916,13 @@ async function coreAct(act, el, ev) {
     }
     case "pnote": noteBox({ kind: "player", id: Number(d.id), name: d.name }, `Player page · ${d.name}`); return true;
     case "pmore": {
-      let rest = [];
-      try { rest = JSON.parse(d.moves); } catch (e) { rest = []; }
-      const who = { id: Number(d.id), name: d.name };
-      const r = el.getBoundingClientRect();
-      const items = rest.map((m) => (m.k === "links"
-        ? { label: m.t, run: () => { go("player", { id: who.id, tab: "Overview" }); setTimeout(() => document.getElementById("plinks")?.scrollIntoView({ block: "start", behavior: "smooth" }), 120); } }
-        : moveItems([m], who, el)[0]));
-      ctxMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + 4 }, items);
+      // His own page adds his Dynamic Links.
+      const links = () => { go("player", { id: Number(d.id), tab: "Overview" }); setTimeout(() => document.getElementById("plinks")?.scrollIntoView({ block: "start", behavior: "smooth" }), 120); };
+      await playerMenu({ id: d.id, name: d.name }, el, null, d.links ? [{ label: "Dynamic Links", run: links }] : []);
+      return true;
+    }
+    case "cmore": {
+      await coachMenu({ id: d.id, name: d.name }, el);
       return true;
     }
     case "pnotedel": {
@@ -2571,15 +2627,13 @@ document.addEventListener("keydown", (ev) => {
 });
 // Your rating in a table: the number with a star, blank when unrated.
 const myStarsCol = (hide) => ({ k: "my_stars", t: "Mine", tip: "Your own rating, out of ten stars", hide, v: (r) => r.my_stars ?? null, f: (r) => (r.my_stars ? `<span class="phero-mine"><i>★</i> ${r.my_stars / 2}</span>` : '<span class="muted">-</span>') });
-// The hero's moves (minor bug 63): the main ones as buttons, the rest
-// under More with Dynamic Links, a note and Compare.
+// The hero's moves (minor bug 63): the main ones he's open to as buttons,
+// and More with his whole menu, the same as on every other page.
 function heroMoves(p, listBtn) {
   const who = { id: p.id, name: p.name };
   const moves = (p.moves || []).filter((m) => m.k !== "list_add" && m.k !== "list_remove");
-  const main = moves.filter((m) => m.main).slice(0, 4);
-  const rest = moves.filter((m) => !main.includes(m));
-  if (p.links && p.links.length) rest.push({ k: "links", t: "Dynamic Links" });
-  const more = rest.length ? `<button class="st-btn glass" data-act="pmore" data-id="${p.id}" data-name="${esc(p.name)}" data-moves="${esc(JSON.stringify(rest))}">More ▾</button>` : "";
+  const main = moves.filter((m) => m.main && !m.why).slice(0, 4);
+  const more = moves.length ? `<button class="st-btn glass" data-act="pmore" data-id="${p.id}" data-name="${esc(p.name)}"${p.links && p.links.length ? ' data-links="1"' : ""}>More ▾</button>` : "";
   return `${main.map((m, k) => moveBtn(m, who, k === 0 ? "st-btn primary" : "st-btn glass")).join("")}${listBtn}${more}`;
 }
 // His path at your place (lane 7, SK64): when he'd play, who's ahead of
@@ -2661,7 +2715,7 @@ screens.coach = async (a) => {
   if (tab === "Ratings") {
     body = c.your_staff ? await rrCoachTab(a.id) : typeof hrReadTab === "function" ? await hrReadTab(a.id) : "";
   } else if (tab === "Profile") {
-    body = `<div class="grid2"><div class="panel"><h2>Who ${he} is</h2><div class="kv"><dt>Age</dt><dd>${c.age}</dd><dt>Standing</dt><dd>${esc(c.reputation)}${c.standing_among ? ` <small class="muted">${esc(c.standing_among)}</small>` : ""}</dd>${c.renown ? `<dt>Name</dt><dd>${esc(c.renown)}</dd>` : ""}<dt>Came up as</dt><dd>${esc(c.came_up)}</dd><dt>As a player</dt><dd>${c.played ? esc(c.played.replace(/^Played: /, "")) : c.ex_pro ? "Played pro" : "Didn't play college football"}</dd><dt>Titles</dt><dd>${c.titles}</dd>${c.ats ? `<dt>Against the spread</dt><dd>${esc(c.ats)}</dd>` : ""}${c.mentor_line ? `<dt>Learned under</dt><dd>${rich(c.mentor_line)}</dd>` : ""}${c.voice ? `<dt>How you come across</dt><dd>${esc(c.voice)}</dd>` : ""}</div></div>
+    body = `<div class="grid2"><div class="panel"><h2>Who ${he} is</h2><div class="kv"><dt>Age</dt><dd>${c.age}</dd><dt>Standing</dt><dd>${esc(c.reputation)}${c.standing_among ? ` <small class="muted">${esc(c.standing_among)}</small>` : ""}</dd>${c.renown ? `<dt>Name</dt><dd>${esc(c.renown)}</dd>` : ""}<dt>Came up as</dt><dd>${esc(c.came_up)}</dd>${c.calls ? `<dt>Calls plays</dt><dd>${esc(c.calls)}</dd>` : ""}<dt>As a player</dt><dd>${c.played ? esc(c.played.replace(/^Played: /, "")) : c.ex_pro ? "Played pro" : "Didn't play college football"}</dd><dt>Titles</dt><dd>${c.titles}</dd>${c.ats ? `<dt>Against the spread</dt><dd>${esc(c.ats)}</dd>` : ""}${c.mentor_line ? `<dt>Learned under</dt><dd>${rich(c.mentor_line)}</dd>` : ""}${c.voice ? `<dt>How you come across</dt><dd>${esc(c.voice)}</dd>` : ""}</div></div>
       ${(c.closest || []).length ? `<div class="panel"><h2>Closest to ${him}</h2><div class="items">${c.closest.map((r) => `<div class="item"><span class="when">${esc(r.step)}</span><span>${playerLink(r.id, r.name)} <small class="sub">${esc(r.pos)}</small></span></div>`).join("")}</div></div>` : ""}
       <div class="panel"><h2>Contract <small>as reported</small></h2>${c.contract ? `<div class="st-tiles"><div><b>${money(c.contract.salary)}</b><small>a year</small></div><div><b>${c.contract.through}</b><small>through</small></div><div><b>${c.contract.buyout > 0 ? money(c.contract.buyout) : "None"}</b><small>buyout now</small></div></div>` : stEmpty("", "No contract reported.")}</div></div>`;
   } else if (tab === "Recruiting record") {
@@ -2679,7 +2733,7 @@ screens.coach = async (a) => {
   } else {
     body = `<div class="panel"><h2>Your notes on ${esc(c.name)}</h2>${(c.notes || []).length ? `<div class="items">${c.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span>${esc(n.text)}</span></div>`).join("")}</div>` : stEmpty("", "No notes yet.")}<button class="st-btn small primary" data-act="cnote" data-id="${c.id ?? a.id}" data-name="${esc(c.name)}">Add a note</button></div>`;
   }
-  return `<div class="pad">${pageHead({ kicker: jobLine(c.job), title: `${esc(c.name)}${c.you ? ' <span class="st-pill gold">You</span>' : ""}`, actions: `${!c.you && !c.your_staff && S.status && S.status.seat ? `<button class="st-btn small primary" data-act="hrhire" data-id="${a.id}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}<button class="st-btn small glass" data-act="cnote" data-id="${a.id}" data-name="${esc(c.name)}">${icon("note")} Add a note</button>` })}${gotoFor("coach", a, c)}${tabs("ctab", tab === "Notes" ? names : [...names.slice(0, -1), { name: "Notes", badge: (c.notes || []).length || "" }], tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: jobLine(c.job), title: `${esc(c.name)}${c.you ? ' <span class="st-pill gold">You</span>' : ""}`, actions: `${!c.you && !c.your_staff && S.status && S.status.seat ? `<button class="st-btn small primary" data-act="hrhire" data-id="${a.id}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}<button class="st-btn small glass" data-act="cnote" data-id="${a.id}" data-name="${esc(c.name)}">${icon("note")} Add a note</button>${!c.you && S.status && S.status.mine ? `<button class="st-btn small glass" data-act="cmore" data-id="${a.id}" data-name="${esc(c.name)}">More ▾</button>` : ""}` })}${gotoFor("coach", a, c)}${tabs("ctab", tab === "Notes" ? names : [...names.slice(0, -1), { name: "Notes", badge: (c.notes || []).length || "" }], tab)}<div class="tabbody">${body}</div></div>`;
 };
 // Hiring is your staff screen's tab (people.js): only a career with a job has one.
 GOTO.coach = (a, c) => [c.job && c.job.team ? ["His team", "team", c.job.team] : null, c.job && c.job.team ? ["His staff", "staff", c.job.team] : null, S.status && S.status.mine && screens.people_staff ? ["Hiring", "people_staff", { tab: "Hiring" }] : null, ["Coaching carousel", "history", { tab: "Coaching carousel" }]];

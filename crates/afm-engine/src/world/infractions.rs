@@ -15,14 +15,17 @@
 //!   AI's alike (`exit_rule`);
 //! - C18: a transfer steered to your high school is an undue influence act,
 //!   and the association's ruling a case;
-//! - C19: talking terms before the window is a tampering act, and the
-//!   league's ruling a case decided on June 1.
+//! - C19: talking terms before the window is a tampering act.
 //!
 //! Lane IF1 moves them and changes no result: the same rolls on the same
 //! keys, the same penalties landing in the same systems (a program's
 //! scholarships and postseason, a coach's show-cause, the sideline, the
 //! books, the draft). Later lanes replace each flat roll (IF2 acts, IF3
 //! knowers, IF5 the college case, IF7 the associations, IF8 the league).
+//!
+//! Lane IF8 gives the league office its desk (`league`): every lead on a
+//! club, its investigation, its ruling by the policy and the commissioner's
+//! appeal, and your part in one at your club (`club_seat`).
 //!
 //! Lane IF2 gives everyone else their acts (`acts`): donors who pay in
 //! place of the rogue booster roll, staffs, players, families, agents,
@@ -47,7 +50,9 @@
 pub mod acts;
 pub mod association;
 pub mod case;
+pub mod club_seat;
 pub mod knowers;
+pub mod league;
 pub mod office;
 pub mod school_seat;
 pub mod yours;
@@ -557,8 +562,13 @@ pub struct Infractions {
     /// older file, whose leads they leave as they were.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heard: Option<u32>,
-    /// What the associations' rulings hold today: coaches off the
-    /// sideline, schools out of the playoffs, boys ineligible (lane IF7).
+    /// The leads the league office has read (lane IF8); none in an older
+    /// file, whose leads it leaves as they were.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub league: Option<u32>,
+    /// What the associations' and the league's rulings hold today: coaches
+    /// off the sideline, schools out of the playoffs, boys ineligible
+    /// (lanes IF7 and IF8).
     pub held: association::Held,
     /// The rules its college cases were heard under (`case::review::RULES`);
     /// 0 in a file from before the number was kept.
@@ -689,6 +699,11 @@ pub(crate) fn ensure(w: &mut World) {
     if w.infractions.heard.is_none() {
         w.infractions.heard = Some(w.infractions.leads.len() as u32);
     }
+    // And one from before the league office's (lane IF8).
+    let before_league = w.infractions.league.is_none();
+    if before_league {
+        w.infractions.league = Some(w.infractions.leads.len() as u32);
+    }
     // The rogue boosters' payments not yet found, and their cases.
     for j in 0..w.programs.len() {
         let paid = std::mem::take(&mut w.programs[j].era.old_paid);
@@ -799,7 +814,7 @@ pub(crate) fn ensure(w: &mut World) {
             open(w, case, &[id]);
         }
     }
-    // C19's leaks waiting on the league, and the ghost transfer suspensions.
+    // C19's leaks waiting on the league.
     let leaks = std::mem::take(&mut w.folk.backchannel.old_cases);
     for (t, year) in leaks {
         let mut a = Act::new(w, RuleId::NflTampering, Org::Club(t), Party::You);
@@ -811,6 +826,10 @@ pub(crate) fn ensure(w: &mut World) {
         case.opened = None;
         case.yours = true;
         open(w, case, &[id]);
+    }
+    // A leak that waited for the old June ruling goes to the league's desk.
+    if before_league {
+        league::waiting(w);
     }
     let suspended = std::mem::take(&mut w.folk.backchannel.old_suspended);
     for (j, season, interim) in suspended {

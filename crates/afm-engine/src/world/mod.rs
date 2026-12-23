@@ -13,6 +13,7 @@
 
 pub mod analytics;
 pub mod availability;
+pub mod award_vote;
 pub mod background;
 pub mod bar;
 pub mod broadcast;
@@ -65,6 +66,7 @@ pub mod hs_year;
 pub mod hunt;
 pub mod infractions;
 pub mod kept;
+pub(crate) mod league_rota;
 pub mod legacy;
 pub mod live_seat;
 pub mod looks;
@@ -133,6 +135,7 @@ pub mod units;
 pub mod voters;
 mod which_season;
 pub mod wlog;
+pub mod yours;
 
 use rayon::prelude::*;
 
@@ -348,7 +351,8 @@ pub struct Person {
     pub on_notice: bool,
     /// How his grades move each high school year (hidden), GPA points.
     pub(crate) gpa_trend: f64,
-    /// Off-field incidents this season (for the locker room).
+    /// In trouble off the field in the past year (`folk::offfield`; a pro:
+    /// before he turned pro).
     pub incident: bool,
     pub notes: Vec<String>,
     /// What the dated systems know about him this year (section 4).
@@ -688,7 +692,6 @@ impl PersonCal {
     /// A new season's start: last season's flags go.
     pub fn season_reset(&mut self) {
         self.academic_sit = false;
-        self.trouble = false;
         self.hs_grade_out = 0;
         self.spring_notice = false;
         self.may_graduate = false;
@@ -1435,6 +1438,11 @@ pub struct CalendarLog {
     /// (`portal_room`), among the decommits.
     #[serde(default)]
     pub commits_pushed: u32,
+    /// Commitments an AI staff dropped before signing day for a clearly
+    /// better recruit at their spot (`portal_room::moves_on`), among the
+    /// decommits.
+    #[serde(default)]
+    pub commits_outgrown: u32,
     /// Commitments ended because the school's class had no place for them
     /// (hands-on J16), counted in `decommits` too and never as flips.
     #[serde(default)]

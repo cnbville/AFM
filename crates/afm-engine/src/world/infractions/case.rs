@@ -481,8 +481,10 @@ pub(crate) fn day(w: &mut World) {
     for c in due {
         step(w, c);
     }
-    // The state associations' desks read the same leads (lane IF7).
+    // The state associations' desks read the same leads (lane IF7), and the
+    // league office's (lane IF8).
     super::association::day(w);
+    super::league::day(w);
 }
 
 /// Whether a lead's act is still one the body can charge: inside the
@@ -582,6 +584,7 @@ fn intake(w: &mut World, n: usize) {
 pub(crate) fn take_up(w: &mut World, n: usize) {
     match w.infractions.acts[w.infractions.leads[n].act as usize].at {
         Org::School(_) => super::association::intake(w, n),
+        Org::Club(_) => super::league::intake(w, n),
         _ => intake(w, n),
     }
 }
@@ -600,6 +603,9 @@ fn step(w: &mut World, c: u32) {
     let forum = w.infractions.cases[c as usize].forum;
     if forum == Forum::Rules(Body::Association) {
         return super::association::step(w, c);
+    }
+    if forum == Forum::Rules(Body::League) {
+        return super::league::step(w, c);
     }
     let commission = forum == Forum::Rules(Body::Commission);
     match s {

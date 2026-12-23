@@ -424,6 +424,17 @@ impl Caller {
     }
 }
 
+/// The head coach's own boldness, for the decisions that are his whoever
+/// calls the plays: fourth downs, tries for two or three, fakes, surprise
+/// onside kicks, the clock before halftime (`Staff::bold`).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Bold {
+    /// 1-20, as `Caller::aggressiveness`.
+    pub aggressiveness: f64,
+    /// -1 to 1, as `Caller::nerve`.
+    pub nerve: f64,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Staff {
     pub offense: Caller,
@@ -486,6 +497,11 @@ pub struct Staff {
     /// `kicking::kick_call`.
     #[serde(default)]
     pub kick_lean: f64,
+    /// The head coach's own boldness; None on a staff with no head coach of
+    /// its own (the test league, a game saved before): the play caller's
+    /// (`bold`).
+    #[serde(default)]
+    pub head: Option<Bold>,
 }
 
 fn ten() -> f64 {
@@ -526,7 +542,14 @@ impl Staff {
             temper: 10.0,
             dime: 0.0,
             kick_lean: 0.0,
+            head: None,
         }
+    }
+
+    /// Whose boldness decides fourth downs, tries, fakes and surprise
+    /// onside kicks: the head coach's, not his play caller's.
+    pub fn bold(&self) -> Bold {
+        self.head.unwrap_or(Bold { aggressiveness: self.offense.aggressiveness, nerve: self.offense.nerve })
     }
 }
 
@@ -771,8 +794,15 @@ pub const CHECKS: [&str; 4] = [
     "Out of a run into a loaded box",
     "Out of a throw, to the run, against a light box with two deep",
     "Hot throw against Cover 0",
-    "To the run against two high on early downs",
+    "To the run against two high, on 1st and 10 or 2nd and 6 or less",
 ];
+
+/// The share of a defense's coverages on film with two deep safeties.
+pub fn two_high_share(film: &Film) -> f32 {
+    use super::playbook::Coverage;
+    let all: f32 = film.cov.iter().sum::<f32>().max(1.0);
+    Coverage::ALL.iter().filter(|c| c.high() == 2).map(|c| film.cov[*c as usize]).sum::<f32>() / all
+}
 
 /// The staff's own checks for an opponent (G19), as bits of `CHECKS`: the
 /// hot throw when their film shows Cover 0 on one snap in twelve or more,
@@ -782,7 +812,7 @@ pub fn staff_checks(film: &Film) -> u8 {
     use super::playbook::Coverage;
     let all: f32 = film.cov.iter().sum::<f32>().max(1.0);
     let zero = film.cov[Coverage::Cover0 as usize] / all;
-    let two: f32 = Coverage::ALL.iter().filter(|c| c.high() == 2).map(|c| film.cov[*c as usize]).sum::<f32>() / all;
+    let two = two_high_share(film);
     (if zero >= 0.08 { 4 } else { 0 }) | (if two >= 0.5 { 8 } else { 0 })
 }
 

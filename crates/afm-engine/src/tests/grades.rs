@@ -344,3 +344,54 @@ fn a_second_ruling_or_a_suspension_ends_his_time_at_his_school() {
         assert!(!w.programs[j.unwrap()].roster.contains(&i));
     }
 }
+
+/// A senior short of the NCAA's line to sign (2026-12-22, from a five-star
+/// in 20 starting at a junior college or nowhere, real 3 of 740): the line
+/// reads his test as well as his grades, the more Division I schools want
+/// him the harder he is worked with, and a term's work moves him at most a
+/// term's worth.
+#[test]
+fn a_wanted_senior_is_worked_with_to_the_ncaas_line() {
+    use crate::rng::Rng;
+    use crate::world::data::Division;
+    use crate::world::recruiting::{self as rec, Eligibility};
+    // The line is the least GPA that signs with the test he has.
+    for test in [None, Some(700), Some(980), Some(1050), Some(1200)] {
+        for class in [2014, 2020, 2021] {
+            let line = rec::line_to_sign(test, class);
+            let signs = |gpa: f64| {
+                rec::ncaa_tier(Division::FBS, rec::eligibility_gpa(gpa, test, class)) != Eligibility::NonQualifier
+            };
+            assert!(signs(line + 1e-9) && !signs(line - 0.01), "{test:?} in {class}: {line}");
+        }
+    }
+    // Pursuit counts Division I schools, each once.
+    let mut w = seat("college");
+    let i = 0;
+    let d1: Vec<usize> = (0..w.programs.len())
+        .filter(|&j| matches!(w.programs[j].division, Division::FBS | Division::FCS))
+        .take(20)
+        .collect();
+    let d3 = w.programs.iter().position(|p| p.division == Division::D3).expect("a Division III school");
+    let today = w.today;
+    let read = |w: &mut World, offers: Vec<usize>, early: Vec<usize>| {
+        let c = &mut w.people[i].cal;
+        c.commit = None;
+        c.offers = offers;
+        c.early_offers = early.into_iter().map(|j| (j, today)).collect();
+        rec::pursued(&w.programs, &w.people[i])
+    };
+    assert_eq!(read(&mut w, vec![d3], vec![]), 0.0);
+    let one = read(&mut w, vec![d1[0]], vec![d1[0]]);
+    let all = read(&mut w, d1.clone(), vec![]);
+    assert!(one > 0.0 && one < 0.2 && all > 0.8, "{one} and {all}");
+    // A term's work: over the line within reach, part of the way further
+    // off, never for a man who needs none.
+    let mut rng = Rng::new(7u32);
+    let up = rec::term_of_work(1.9, 2.0, 1.0, &mut rng).expect("within reach");
+    assert!((2.0..=2.05).contains(&up), "{up}");
+    let up = rec::term_of_work(1.6, 2.0, 1.0, &mut rng).expect("part of the way");
+    assert!(up > 1.6 && up <= 1.6 + rec::TERM_LIFT, "{up}");
+    assert_eq!(rec::term_of_work(2.4, 2.0, 1.0, &mut rng), None);
+    assert_eq!(rec::term_of_work(1.9, 2.0, 0.0, &mut rng), None);
+}

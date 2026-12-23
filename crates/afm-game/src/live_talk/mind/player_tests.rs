@@ -340,6 +340,51 @@ fn what_you_say_youre_doing_runs_after_one_confirm_without_your_word() {
     assert_eq!(f.asked().len(), asked + 1, "one call, his mind's");
 }
 
+/// Your plan as he quoted it is read by the ear on those words alone and
+/// kept as one he counts on, never on the promise ledger; a later line that
+/// takes it back ends it, and what that does to his trust is his to say.
+#[test]
+fn a_plan_he_quotes_is_one_he_counts_on() {
+    let (mut g, f, him) = game("plan");
+    let id = talk(&mut g, him);
+    let ear_says = |f: &Fake, a: Value| {
+        let v = json!({ "acts": [a], "hits": [], "dodged": false, "not_talk": false,
+            "manner": { "heat": "even", "language": "clean", "aim": "out", "care": "neutral", "say": "tell" } });
+        f.push(EAR, Ok(body(&v.to_string(), 900, 60)));
+    };
+    let act = |name: &str, what: &str, words: &str| {
+        json!({ "act": name, "topic": "none", "about": "", "of": "", "claim": "none", "value": "", "speaks_to": "",
+            "deal": "none", "what": what, "when": "next_season", "date": "", "words": words, "gives": [], "terms": [], "fact": null })
+    };
+    let line = "I see you starting for us next year.";
+    let mut v = record("That's what I came to hear.", Value::Null, Value::Null, ("higher", "a little"));
+    v["coach_plan"] = json!(line);
+    push(&f, &v);
+    ear_says(&f, act("plan", "start", line));
+    let v = say(&mut g, id, line);
+    assert!(v["heard"].as_str().unwrap().contains("He'll count on your plan, short of a promise"), "{v}");
+    let w = g.world.as_ref().unwrap();
+    assert!(w.folk.promises.is_empty() && w.folk.live.persona.minds.words.is_empty(), "no word of yours");
+    let x = &w.folk.plans[0];
+    assert!(x.to == him && x.what.is_some() && x.words == line, "{x:?}");
+    // Words that aren't in your line are no plan of yours, and call no ear.
+    let asked = f.asked().len();
+    let mut v = record("Okay.", Value::Null, Value::Null, ("same", "none"));
+    v["coach_plan"] = json!("you'll be a captain");
+    push(&f, &v);
+    say(&mut g, id, "Get some rest.");
+    assert_eq!(f.asked().len(), asked + 1, "one call, his mind's");
+    // Taken back to his face.
+    let line = "I don't see you starting next year anymore.";
+    let mut v = record("You told me different.", Value::Null, Value::Null, ("lower", "clearly"));
+    v["coach_plan"] = json!(line);
+    push(&f, &v);
+    ear_says(&f, act("future", "no_future", line));
+    let v = say(&mut g, id, line);
+    assert!(v["heard"].as_str().unwrap().contains("You changed the plan you told him"), "{v}");
+    assert_eq!(trust(&g, him), 0.55, "his trust moves at the talk's end, by where he stands");
+}
+
 #[test]
 fn an_action_that_cant_run_is_said_and_he_hears_why() {
     let (mut g, f, him) = game("cant");

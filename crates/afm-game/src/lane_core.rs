@@ -98,6 +98,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         // The inbox and the desk.
         "mail" => Ok(desk::list(w, args)),
         "talk_asking" => Ok(asking::page(w, args)),
+        "talk_asking_hand" => asking::hand_small(w),
         "letter" => id_arg(args).and_then(|id| desk::open(w, id)),
         "mail_set" => desk::set(w, args),
         "mail_answer" => (|| {
@@ -136,7 +137,9 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             Ok(json!({ "id": id, "my_stars": w.my_stars(id) }))
         })(),
         "watch_set" => desk::watch_set(w, args),
-        // The moves that fit a player, a coach or a team (minor bugs 62-64).
+        // A player's one menu, the same on every page: his name and moves.
+        "move_menu" => id_arg(args).map(|id| moves::menu(w, id as u32)),
+        // The moves of a player, a coach or a team (minor bugs 62-64).
         "moves" => (|| {
             let kind = args.get("kind").and_then(Value::as_str).unwrap_or("player");
             Ok(json!(match kind {
