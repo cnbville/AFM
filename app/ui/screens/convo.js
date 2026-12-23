@@ -589,6 +589,7 @@ Object.assign(CORE_MORE, {
     try {
       const r = await api(el.dataset.cmd, JSON.parse(el.dataset.args || "{}"));
       if (r && r.done) S.status = await api("status");
+      if (r && r.done && r.text) toast(r.text);
       refresh(el);
     } catch (e) { toast(e.message); el.disabled = false; }
   },
