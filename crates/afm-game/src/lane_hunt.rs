@@ -264,9 +264,8 @@ fn bank(w: &World, h: &Hunt) -> Value {
 
 fn boss_json(w: &World) -> Value {
     let Some(t) = afm_engine::world::folk::Team::seat(w) else { return Value::Null };
-    let b = afm_engine::world::folk::boss::boss(w, t);
-    let trust = afm_engine::world::folk::boss::trust(w, t);
-    json!({ "name": b.name, "title": b.title, "words": afm_engine::world::folk::boss::trust_words(trust, b.she) })
+    let b = afm_engine::world::folk::boss::over_you(w, t);
+    json!({ "name": b.name, "title": b.title, "words": b.words })
 }
 
 fn yours_json(w: &World, h: &Hunt) -> Value {

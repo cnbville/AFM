@@ -29,6 +29,9 @@
 //! down wins or loses his snap on the field like anyone else, and the grass
 //! he left is there to throw into.
 //!
+//! The box he plans for this opponent before kickoff is `box_plan`, the
+//! base all of this moves from.
+//!
 //! Sized on the NFL test league with the same fit on its own snaps
 //! (`match_check`, `AFM_GASH`; the results in `docs/match-engine.md`, "Defenses
 //! answer the run"). Proposed, not confirmed.
@@ -124,6 +127,7 @@ pub fn safety_down(mem: &Memory, sit: &Situation, receivers: usize, ctx: &DefCtx
     if mem.plan.box_up {
         l += DOWN_PLAN;
     }
+    l += mem.plan.load;
     (1.0 - sit.def_ease) / (1.0 + (-l).exp())
 }
 
@@ -131,8 +135,8 @@ pub fn safety_down(mem: &Memory, sit: &Situation, receivers: usize, ctx: &DefCtx
 /// against a run they see more of, or can't stop, lighter against a pass.
 const BACKS: Today = Today { share: -6.0, run: -0.12, pass: 1.4 };
 
-pub fn backs_lean(today: &Today) -> f64 {
-    BACKS.share * today.share + BACKS.run * today.run + BACKS.pass * today.pass
+pub fn backs_lean(today: &Today, plan: &super::calling::Plan) -> f64 {
+    BACKS.share * today.share + BACKS.run * today.run + BACKS.pass * today.pass + plan.light
 }
 
 /// How far today's runs move the two-high shells, on the log of their
@@ -141,6 +145,65 @@ pub fn backs_lean(today: &Today) -> f64 {
 const SHELL_RUN: f64 = -0.08;
 const SHELL_HOLD: f64 = -0.25;
 
-pub fn shell_lean(today: &Today) -> f64 {
-    SHELL_HOLD + SHELL_RUN * today.run
+pub fn shell_lean(today: &Today, plan: &super::calling::Plan) -> f64 {
+    SHELL_HOLD + SHELL_RUN * today.run + plan.high
 }
+
+/// The box a coordinator plans for this opponent before kickoff (section
+/// 12, "set the box for each opponent"), on the log odds of the strong
+/// safety walking down (`Plan::load`), of a fifth back (`Plan::light`) and
+/// on the two-high shells' weight (`Plan::high`).
+///
+/// Real NFL defenses set a good part of their box for the game in front of
+/// them (nflverse with participation, `data/real-world/box_plan.json`,
+/// `scripts/box_plan.py`). Past both teams' seasons and the situation, a
+/// game's box spreads 0.139 men from game to game (2022, the box from Next
+/// Gen Stats' tracking; from 2023 FTN's charters count it game by game and
+/// both defenses of one game move together, a charter's own count), its
+/// backs on the field
+/// 0.138 and its two-high share 0.078; the box so far today carries on at
+/// 0.58 of itself. None of it carries to the same defense's next game or to
+/// a rematch, and how the two teams' run and pass games match up explains
+/// none of it: it is the week's own plan. Against an offense, the box it
+/// sees follows how much it throws: 0.0086 men fewer for each point it
+/// throws past the situation, and a little its run and pass games' worth.
+/// A heavier box comes with fewer backs (-0.40) and fewer two-high shells
+/// (-0.57), and a nickel plan often walks the safety down to keep the box.
+///
+/// So the coordinator reads two things of the opponent: how much more than
+/// the league they threw on their film's downs (`pass_lean`, a share), and
+/// how much more their men gain running than throwing as the roster table
+/// prices them (`gap`, its yards a call over the typical team's, run calls'
+/// mean less pass calls'). Then he makes his week's call on the box, his
+/// personnel and his shell, each wider the more creative he is. Sized on
+/// the NFL test league against the real numbers above (proposed, not
+/// confirmed): before it, the box spread 0.072 men from game to game, the
+/// backs 0.040 and the shells 0.037, and an offense's box 0.0032 men a
+/// point of pass lean.
+pub fn box_plan(pass_lean: f64, gap: f64, c: &Caller, rng: &mut crate::rng::Rng) -> (f64, f64, f64) {
+    let own = PLAN_OWN.0 + PLAN_OWN.1 * c.creativity.clamp(0.0, 20.0);
+    let read = -PLAN_PASS * pass_lean + PLAN_GAP * gap;
+    let light = -PLAN_BACKS * read + rng.normal(0.0, PLAN_LIGHT * own);
+    let load = read + rng.normal(0.0, PLAN_BOX * own) + PLAN_WITH * light;
+    let high = rng.normal(0.0, PLAN_HIGH * own);
+    (load, light, high)
+}
+
+/// The log odds of the safety down for a share of their plays thrown past
+/// the league's, and for a yard a call more on runs than passes.
+const PLAN_PASS: f64 = 10.0;
+const PLAN_GAP: f64 = 0.7;
+/// Against a heavier read, a little less of the fifth back.
+const PLAN_BACKS: f64 = 0.3;
+/// The week's own call, on the log odds of the safety down and of the fifth
+/// back and on the two-high weight, at creativity 10.
+const PLAN_BOX: f64 = 1.1;
+const PLAN_LIGHT: f64 = 1.2;
+const PLAN_HIGH: f64 = 0.35;
+/// A nickel plan walks the safety down with it: a fifth back takes a man
+/// out of the box (0.9 of one on the test league), and real plans keep
+/// most of it.
+const PLAN_WITH: f64 = 1.1;
+/// How wide his week's call is by his creativity: 0.5 at 0, 1 at 10, 1.5
+/// at 20.
+const PLAN_OWN: (f64, f64) = (0.5, 0.05);

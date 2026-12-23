@@ -7,6 +7,7 @@ mod ai_promises;
 mod answers;
 mod aptitude;
 mod assignments;
+mod assistants;
 mod board_fit;
 mod bodies;
 mod bond_store;
