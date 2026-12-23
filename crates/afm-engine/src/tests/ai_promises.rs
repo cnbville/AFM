@@ -93,9 +93,12 @@ fn a_seller_promises_more_than_a_careful_coach_and_his_room_decides_what() {
         ai_promise::recruit(&mut w, i, j, Ear::Decider, s)
     });
     assert!(k.is_some());
-    assert!(ai_promise::room(&w, i, j) < before);
-    // An open room reads a start sure; a crowded one doesn't.
-    room_of(&mut w, j, 12);
+    let after = ai_promise::room(&w, i, j);
+    assert!(after.size() < before.size());
+    // An open room reads a start sure; one full of better men doesn't.
+    for k in room_of(&mut w, j, 12) {
+        w.people[k].last_performance = Some(80.0).into();
+    }
     let (_, crowded_starts) = promises(&mut w, j, &v);
     assert!(seller_starts > crowded_starts + 40, "open {seller_starts}, crowded {crowded_starts}");
 }

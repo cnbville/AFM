@@ -357,7 +357,9 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Level I: probation, a fine, scholarships (or their cost from July 2025), recruiting limits, a show-cause for the staff who paid, vacated wins when he played (USC 2010; Tennessee 2023: $8 million and 28 scholarships over five years).",
+        // Real: USC 2010; Tennessee 2023, $8 million and 28 scholarships over
+        // five years.
+        costs: "Level I: probation, a fine, scholarships (or their cost from July 2025), recruiting limits, a show-cause for the staff who paid, and vacated wins when he played.",
         source: NCAA_LEVELS,
     },
     Rule {
@@ -365,7 +367,7 @@ pub const RULES: &[Rule] = &[
         body: Body::Ncaa,
         name: "Extra benefits",
         cite: "Bylaw 16.11",
-        what: "Money, goods or favors for an enrolled player that other students don't get, from the staff or a booster. Selling his own name, gear or awards was this until NIL began on July 1, 2021 (Ohio State 2010).",
+        what: "Money, goods or favors for an enrolled player that other students don't get, from the staff or a booster. Selling his own name, gear or awards was this until NIL began on July 1, 2021.",
         binds: SCHOOL | STAFF | BOOSTER | PLAYER,
         weight: Weight::Middle,
         up: &[Money, Intent, Pattern, HeadCoach, CoverUp],
@@ -381,7 +383,7 @@ pub const RULES: &[Rule] = &[
         body: Body::Ncaa,
         name: "NIL as a recruiting inducement",
         cite: "Interim NIL policy (July 1, 2021) and the May 2022 booster guidance",
-        what: "A collective's or booster's NIL deal used to land a recruit or a transfer. Enforcement stopped with the February 23, 2024 injunction (Tennessee and Virginia against the NCAA); from July 1, 2025 the Commission's rules take its place.",
+        what: "A collective's or booster's NIL deal used to land a recruit or a transfer. Enforcement stopped with the February 23, 2024 injunction; from July 1, 2025 the Commission's rules take its place.",
         binds: SCHOOL | STAFF | BOOSTER | COLLECTIVE | RECRUIT,
         // Both real decisions were Level II whatever the money, the deals'
         // number and whoever set it up (Miami's head coach in 2023, Florida
@@ -393,7 +395,9 @@ pub const RULES: &[Rule] = &[
         until: Some((2025, 7, 1)),
         unenforced_from: Some((2024, 2, 23)),
         pending: &[],
-        costs: "Florida State 2024 (Level II): two years' probation, the booster cut off three years and the collective one, an assistant suspended and shown cause.",
+        // Real: Florida State 2024 (Level II), two years' probation, the booster
+        // cut off three years and the collective one.
+        costs: "Level II: about two years' probation, the booster or collective cut off for years, and a suspension and a show-cause for the staff who set it up.",
         source: "NCAA interim NIL policy (2021); Florida State decision (January 2024); the Tennessee and Virginia injunction (February 23, 2024)",
     },
     Rule {
@@ -417,7 +421,7 @@ pub const RULES: &[Rule] = &[
         body: Body::Ncaa,
         name: "Contact outside the calendar",
         cite: "Bylaw 13.1 (contacts, calls, dead and quiet periods)",
-        what: "Calls, texts, visits or contact with a recruit before the dates or outside the periods the calendar allows (`calendar::contact`).",
+        what: "Calls, texts, visits or contact with a recruit before the dates or outside the periods the calendar allows.",
         binds: STAFF | HEAD_COACH | BOOSTER,
         weight: Weight::Minor,
         up: &[Pattern, Intent, HeadCoach, Many],
@@ -441,7 +445,10 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[Pending::EngagementPeriod, Pending::ReasonablePerson],
-        costs: "North Dakota 2026 (Level II): a year's probation, $25,000, a week without calls in the January window, fewer official visits, a one-game suspension and a one-year show-cause for the assistant; the head coach not charged.",
+        // Real: North Dakota 2026 (Level II), a year's probation, $25,000, a
+        // week without calls in January, a one-game suspension and a one-year
+        // show-cause for the assistant; the head coach not charged.
+        costs: "Level II: about a year's probation, a fine, a stretch without calls in the portal window, fewer official visits, and a suspension and a show-cause for the staff who made contact.",
         source: "North Dakota decision (June 2026); Division I Board report (January 2026)",
     },
     Rule {
@@ -481,7 +488,7 @@ pub const RULES: &[Rule] = &[
         body: Body::Ncaa,
         name: "Practice past the hours",
         cite: "Bylaw 17 (20 hours a week in season, 8 out of it; CARA)",
-        what: "Required athletic activities past the week's hours or outside the season's dates (built at your seat: `training::offseason`).",
+        what: "Required athletic activities past the week's hours or outside the season's dates.",
         binds: SCHOOL | HEAD_COACH | STAFF,
         weight: Weight::Minor,
         up: &[Pattern, Intent, HeadCoach, CoverUp],
@@ -489,7 +496,7 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Level III: the hours given back twice over; a pattern is Level II (excess play, practice and CARA were 6% of 2024-25's Level I and II violations).",
+        costs: "Level III: the hours given back twice over; a pattern is Level II.",
         source: "NCAA 2024-25 Infractions Annual Report; the 20-hour rule (1991)",
     },
     Rule {
@@ -505,7 +512,10 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Michigan 2025 (Level I with the cover-up): over $20 million with the conversions, official visits down 25%, 14 weeks without recruiting calls, the head coach three games, show-causes of 8 and 10 years.",
+        // Real: Michigan 2025 (Level I with the cover-up), over $20 million with
+        // the conversions, official visits down 25%, 14 weeks without calls, the
+        // head coach three games, show-causes of 8 and 10 years.
+        costs: "Level II, or Level I with a cover-up: heavy fines, fewer official visits, weeks without recruiting calls, games out for the head coach and show-causes of years.",
         source: "Michigan decision (August 2025)",
     },
     Rule {
@@ -521,7 +531,7 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Level III: $500 a game and $500 a player, up to $5,000 an incident; in a Level I or II case the wins he played in are vacated (every such case in 2024-25).",
+        costs: "Level III: $500 a game and $500 a player, up to $5,000 an incident; in a Level I or II case the wins he played in are vacated.",
         source: NCAA_L3,
     },
     Rule {
@@ -537,7 +547,7 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Level I: vacated wins for every game the men played, probation, show-causes (academic integrity and certification were 9% of 2024-25's Level I and II violations).",
+        costs: "Level I: vacated wins for every game the men played, probation, show-causes.",
         source: NCAA_LEVELS,
     },
     Rule {
@@ -553,7 +563,7 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Betting on his own team ends a college career; other bets cost a share of a season by the money (the reinstatement guidelines, 2023). Betting was 33% of 2025's Level I and II violations.",
+        costs: "Betting on his own team ends a college career; other bets cost a share of a season by the money (the reinstatement guidelines, 2023).",
         source: "NCAA sports betting reinstatement guidelines (2023); Inside the Infractions Process, 2025",
     },
     Rule {
@@ -569,7 +579,8 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Level I on its own: Ohio State's Jim Tressel, 2011, a five-year show-cause.",
+        // Real: Ohio State's Jim Tressel 2011, a five-year show-cause.
+        costs: "Level I on its own: a show-cause of years, and for a head coach usually the job.",
         source: NCAA_LEVELS,
     },
     Rule {
@@ -585,7 +596,9 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Level I; Michigan 2025's committee found an \"overwhelming\" cover-up.",
+        // Real: Michigan 2025, where the committee found an "overwhelming"
+        // cover-up.
+        costs: "Level I: it counts against the school in the whole case, and a show-cause for the man who refused.",
         source: NCAA_LEVELS,
     },
     Rule {
@@ -601,7 +614,9 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Suspensions for games (and from 2024 the days between them) and a show-cause; North Dakota's head coach was not charged in 2026 because he rebutted it.",
+        // Real: North Dakota's head coach was not charged in 2026 because he
+        // rebutted it.
+        costs: "Suspensions for games (and from 2024 the days between them) and a show-cause. A head coach who shows he taught the rules and watched isn't charged.",
         source: NCAA_LEVELS,
     },
     Rule {
@@ -633,7 +648,9 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Level I: the biggest cases' penalties (USC 2010: two postseasons and 30 scholarships); a repeat major case within five years could bring the death penalty (SMU 1987).",
+        // Real: USC 2010, two postseasons and 30 scholarships; SMU 1987, the
+        // death penalty.
+        costs: "Level I: the biggest cases' penalties, postseasons and scholarships with them; a repeat major case within five years could cost whole seasons.",
         source: NCAA_LEVELS,
     },
     // ------------------------------------------------------- Commission
@@ -666,7 +683,8 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[Pending::CommissionAgreement],
-        costs: "Warning letters and investigations (several power programs in 2026); binding penalties wait on the participation agreement.",
+        // Real: several power programs in 2026.
+        costs: "Warning letters and investigations; binding penalties wait on the participation agreement.",
         source: "CBS Sports, the Commission's cap evasion investigations (2026); Front Office Sports",
     },
     // ------------------------------------------------------- High school
@@ -788,7 +806,7 @@ pub const RULES: &[Rule] = &[
         body: Body::League,
         name: "Practice past the CBA's limits",
         cite: "The 2011 CBA (padded practices, offseason contact)",
-        what: "Padded practices past the season's 14, or contact in the offseason program (built at your seat).",
+        what: "Padded practices past the season's 14, or contact in the offseason program.",
         binds: CLUB | HEAD_COACH,
         weight: Weight::Minor,
         up: &[Pattern, Intent],
@@ -796,7 +814,7 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Offseason practices forfeited and fines (built: `training::offseason::penalty`).",
+        costs: "Offseason practices forfeited and fines.",
         source: "The 2011 CBA",
     },
     Rule {
@@ -860,7 +878,7 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Suspensions and fines by the conduct (trouble off the field is built in people, `docs/design/people.md`).",
+        costs: "Suspensions and fines by the conduct.",
         source: "NFL personal conduct policy (2007)",
     },
 ];

@@ -435,7 +435,7 @@ async function frCamp() {
   const c = await api("camp");
   title("Your camp");
   if (!c.open) {
-    return `<div class="pad sl fm"><header class="fm-head"><div><div class="st-label">Film room · camp</div><h1 class="fm-h1">Your one-day camp</h1><p class="fm-sub">${c.camp_day ? "The campers are checking in." : "Your camps are the second and third Saturdays in June."}</p></div></header>${c.camp_day ? frCard("Open the gates", frBtn("frcampopen", {}, "Start camp", "primary")) : ""}</div>`;
+    return `<div class="pad sl fm"><header class="fm-head"><div><div class="st-label">Film room · camp</div><h1 class="fm-h1">Your one-day camp</h1><p class="fm-sub">${c.camp_day ? "The campers are checking in." : `You run the camps on the second and third Saturdays in June.${c.staff_days.length ? ` So many kids signed up that your staff runs ${c.staff_days.length === 1 ? "another" : `${c.staff_days.length} more`}: ${esc(c.staff_days.join("; "))}.` : ""}`}</p></div></header>${c.camp_day ? frCard("Open the gates", frBtn("frcampopen", {}, "Start camp", "primary")) : ""}</div>`;
   }
   const groups = stSwitch('aria-label="Your group"', c.groups.map((g, k) => [k, esc(g)]), c.group, (k) => `data-act="frcampcoach" data-g="${k}"`);
   const campers = `${stTable('class="fm-tbl"', `<tr><th>Camper</th><th>School</th><th></th></tr>`, `${c.campers.map((p) => `<tr><td>${frWho(p.id, p.name)} <span class="fm-dim">${esc(p.pos)}</span></td><td class="fm-dim">${esc(p.meta)}</td><td>${p.offered || c.offered.includes(p.id) ? '<span class="fm-gold">Offered</span>' : frBtn("frcampoffer", { id: p.id }, "Offer on the spot")}</td></tr>`).join("")}`, { text: true })}`;
