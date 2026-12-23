@@ -736,6 +736,8 @@ fn scene(w: &mut World, id: u32) -> Reply {
     v["step"] = json!(s.step);
     v["hours"] = json!(talks::hours_left(w));
     v["team"] = s.team.map_or(Value::Null, |t| team_json(w, t));
+    // A compliance meeting's case, once you know of it: the way back to it.
+    v["case"] = json!(crate::lane_compliance::case_page::of_scene(w, &s));
     // The others waiting today, for "next meeting".
     let next = w
         .folk

@@ -267,6 +267,7 @@ Before 2013 cases were major or secondary. A repeat major case within five years
 - **IS2, the case:** its timeline, the allegations, the people, your choices, the penalties and where each one lands.
   - **Built in IS2 (2026-12-23), college and high school seats:** `crates/afm-game/src/lane_compliance/case_page.rs`, the screen `compliance_case` in `app/ui/screens/compliance.js`; how it works in `docs/reference/how-it-works/infractions.md`, "The case page (lane IS2)". Claude's picks under the proxy, proposed, not confirmed: a page reached from Compliance, the School office and the search rather than a sidebar line; one list of your cases with open ones first; before the notice of allegations the school sees only the kinds of breaks the notice of inquiry names, from it the whole record (who told, each man's answer), as in the NCAA's secure file; how firm each allegation is in words (stands, firm, fair, thin) from the hearing's own reading, shown only before the decision; the timeline keeps the first and last break, not every payment; a high school's case on the same page, since your school's case is "the case" too. The NFL's league office comes with IF8.
 - **IS3, the world's cases** in the Data section: every case by year, level, school and penalty, the NFL's rulings and the states' rulings.
+  - **Built in IS3 (2026-12-23), every seat:** `crates/afm-game/src/lane_compliance/world_cases.rs`, the screen `infractions` in `app/ui/screens/compliance.js`; how it works in `docs/reference/how-it-works/infractions.md`, "The world's cases (lane IS3)". Claude's picks under the proxy, proposed, not confirmed: it opens on your own level and division (at a high school your state); a college case shows from its notice of allegations, a state's or the league's once ruled, as in real life; the Commission's warning letter stays the school's own, like a Level III letter; a penalty still running reads bright and one that is over dim; how a case came out shows once it is ruled, never who told by name; the newest 400 rows, with the year and the state for the rest. With it, a compliance meeting links to its case.
 - Letters (`mail/compliance.rs`), news and talks carry the rest.
 
 ## What it replaces (IF1)
@@ -313,7 +314,7 @@ Two era fixes come with IF5: a case decided after July 2025 turns a scholarship 
 | IF9 | history and the world measure | built 2026-12-21 (the measure and the sizes; the history by era is the world's own) |
 | IS1 | the Compliance screen (college seat) | yes, 2026-12-22 |
 | IS2 | the case page (college and high school seats) | no, 2026-12-23 |
-| IS3 | the world's cases | no |
+| IS3 | the world's cases | no, 2026-12-23 |
 
 - Order: IF0 and IF1 first; IF2 and IF3 together; IF4; IF5; then IF6, IF7 and IF8 side by side; IF9 last. Each screen comes after the lane it shows.
 - Saves: a save keeps the cases its history recorded. New acts start the day the lanes land.
