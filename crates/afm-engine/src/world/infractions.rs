@@ -95,6 +95,9 @@ pub enum Party {
     Agent(usize),
     /// Someone on a staff the world doesn't keep by name.
     Aide(Org, Aide),
+    /// One of your high school assistants (`seat::HsAssistant::key`): the
+    /// world keeps him on your own staff only, as no coach of its own.
+    Assistant(u64),
 }
 
 /// A staff job the world doesn't keep by name (lane IF2): the people a
@@ -111,8 +114,8 @@ pub enum Aide {
     Equipment,
     /// The strength staff.
     Strength,
-    /// An assistant coach on your high school staff (the world keeps those
-    /// by name only; lane IF7).
+    /// An assistant coach on your high school staff, in files from before
+    /// `Party::Assistant` named him.
     Assistant,
     /// A club's cap office (football administration).
     CapOffice,
@@ -125,6 +128,18 @@ pub fn coach_of(w: &World, p: Party) -> Option<usize> {
         Party::Coach(c) => Some(c),
         Party::You => crate::world::folk::persona::makeup::your_coach(w),
         _ => None,
+    }
+}
+
+/// One of your high school assistants is a coach of the world's from now on
+/// (a head job elsewhere): what he did is that coach's.
+pub(crate) fn now_coach(w: &mut World, who: u64, c: usize) {
+    let (was, now) = (Party::Assistant(who), Party::Coach(c));
+    for a in w.infractions.acts.iter_mut().filter(|a| a.by == was) {
+        a.by = now;
+    }
+    for l in w.infractions.leads.iter_mut().filter(|l| l.teller == Some(was)) {
+        l.teller = Some(now);
     }
 }
 
@@ -402,7 +417,8 @@ pub enum Penalty {
     /// The College Sports Commission referred it to NCAA enforcement.
     Referral,
     /// A high school coach off the sideline through a day, wherever he
-    /// coaches (lane IF7); ten games are a season.
+    /// coaches, or one of your assistants (lane IF7); ten games are a
+    /// season.
     CoachOut { coach: Party, games: u8, until: Date },
     /// Games of this season forfeited: wins that count as losses, and as
     /// wins for the schools they beat (lane IF7).
@@ -446,6 +462,10 @@ pub struct Case {
     /// pieces' own cases.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps: Option<Box<case::Steps>>,
+    /// What today's rules made of an old ruling (`case::review`): its
+    /// penalties above are what stands of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<Box<case::review::Outcome>>,
 }
 
 impl Case {
@@ -465,7 +485,14 @@ impl Case {
             penalties: Vec::new(),
             yours: false,
             steps: None,
+            review: None,
         }
+    }
+
+    /// Whether a review set its finding aside: it never counts as an
+    /// earlier case.
+    pub fn set_aside(&self) -> bool {
+        self.review.as_ref().is_some_and(|r| r.set_aside)
     }
 
     /// Ruled today with these penalties.
@@ -533,6 +560,19 @@ pub struct Infractions {
     /// What the associations' rulings hold today: coaches off the
     /// sideline, schools out of the playoffs, boys ineligible (lane IF7).
     pub held: association::Held,
+    /// The rules its college cases were heard under (`case::review::RULES`);
+    /// 0 in a file from before the number was kept.
+    pub rules: u8,
+    /// What the review of a world's old cases did, once it ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reviewed: Option<case::review::Reviewed>,
+}
+
+impl Infractions {
+    /// A new world's: every case under today's rules.
+    pub fn new() -> Infractions {
+        Infractions { rules: case::review::RULES, ..Default::default() }
+    }
 }
 
 /// Whether a pending change was adopted and holds on a day.
@@ -713,6 +753,7 @@ pub(crate) fn ensure(w: &mut World) {
                 penalties,
                 yours: false,
                 steps: None,
+                review: None,
             };
             open(w, case, &acts);
         }

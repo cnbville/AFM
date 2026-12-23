@@ -10,6 +10,7 @@ use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::Who;
 use afm_engine::world::front_office::{Duty, Owner, nfl, redshirt, reserve, school, walk_ons};
 use afm_engine::world::pro::Status;
+use afm_engine::world::pro::asks::Said;
 use afm_engine::world::scouting::{predraft, public};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -114,6 +115,18 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
             let mut v = mv("block", if on { "Take off the trading block" } else { "Put on the trading block" });
             v["on"] = json!(!on);
             out.push(v);
+        }
+        // Your answer to his trade request (`pro::asks`).
+        if head && let Some(c) = c.filter(|c| c.wants_out) {
+            let said = c.open_ask().map(|a| a.said);
+            for (k, t, is) in [
+                ("trade_yes", "Let his agent find a trade", Said::Seek),
+                ("trade_no", "Tell him you won't trade him", Said::No),
+            ] {
+                if said != Some(is) {
+                    out.push(main(mv(k, t)));
+                }
+            }
         }
         // Injured reserve: your call, with your medical staff's word (bug 73).
         if let Ok(words) = reserve::place_words(w, id) {

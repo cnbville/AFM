@@ -77,6 +77,7 @@ pub(crate) mod nfl_year;
 pub mod nil_bid;
 pub mod norms;
 pub mod room_read;
+pub mod spot_room;
 pub use nfl_year::NflTeamSeason;
 pub use recruiting::{DraftRun, NilKept};
 pub use season::{key_normal, key_uniform, level_from_read, level_pool, season_group};
@@ -113,6 +114,7 @@ pub mod season_page;
 pub mod seat;
 pub mod seat_names;
 pub mod sections;
+pub mod sports_act;
 pub mod staff;
 pub mod staff_read;
 pub mod stay_read;
@@ -1098,6 +1100,14 @@ pub struct World {
     /// (lane RW1, `room_read::Norm`), read the day after each draft.
     #[serde(default)]
     pub(crate) room_norms: room_read::Norms,
+    /// What a first college season shows over the high school film before
+    /// it, by stars (lane RR1, `spot_room::Lift`), read the day after each
+    /// draft, and the version of that read (`spot_room::LIFT_REV`): a file
+    /// saved before the lane reads 0 and reads it once when it loads.
+    #[serde(default)]
+    pub(crate) first_lift: spot_room::Lift,
+    #[serde(default)]
+    pub(crate) first_lift_rev: u8,
     /// The version of the programs' pipeline and head coach reads
     /// (`dev_gap::DEV_GAP_REV`): a file saved before lane RW2 reads 0 and
     /// reads every program once when it loads.
@@ -1151,6 +1161,10 @@ pub struct World {
     /// While a late window opens: the programs whose players it draws.
     #[serde(skip)]
     pub(crate) window_programs: Vec<usize>,
+    /// The day the college sports law was signed, for tests and tools
+    /// (`sports_act::SIGNED` is the game's own). Not saved.
+    #[serde(skip)]
+    pub act_signed: Option<crate::calendar::Date>,
     /// Players whose head coach left for another college head job and wants
     /// them there (minor bug 86): player id, his new program, the pull.
     #[serde(default)]
@@ -1594,6 +1608,8 @@ pub struct CalendarLog {
 pub struct Seat {
     pub level: crate::calendar::Level,
     pub nfl_team: Option<usize>,
+    /// Your college program's index, or your high school's for a high
+    /// school seat: read it through `college` or `school`.
     pub program: Option<usize>,
     /// A club in another pro league (`Level::Other`; later extras topic 5),
     /// by its franchise in `world::pro::other`.
@@ -1607,8 +1623,20 @@ impl Seat {
     /// coaches in college (a high school seat keeps its school there).
     pub fn cares(&self, e: &crate::calendar::Event) -> bool {
         e.level == self.level
-            || (self.level == crate::calendar::Level::College && e.program.is_some() && e.program == self.program)
+            || (e.program.is_some() && e.program == self.college())
             || (e.nfl_team.is_some() && e.nfl_team == self.nfl_team)
+    }
+
+    /// Your college program, when you coach in college. `program` holds a
+    /// high school's index for a high school seat, which is no college's, so
+    /// every read that means a college goes through here.
+    pub fn college(&self) -> Option<usize> {
+        self.program.filter(|_| self.level == crate::calendar::Level::College)
+    }
+
+    /// Your high school, when you coach one (`program` read as a school).
+    pub fn school(&self) -> Option<usize> {
+        self.program.filter(|_| self.level == crate::calendar::Level::HighSchool)
     }
 }
 
@@ -1924,6 +1952,8 @@ impl World {
             developer_rev: developer::DEVELOPER_REV,
             room_rev: room_read::ROOM_REV,
             room_norms: Default::default(),
+            first_lift: Default::default(),
+            first_lift_rev: spot_room::LIFT_REV,
             dev_gap_rev: dev_gap::DEV_GAP_REV,
             system_norms: Default::default(),
             recruiting_log: RecruitingLog::default(),
@@ -1950,6 +1980,7 @@ impl World {
             coach_window: None,
             late_windows: Vec::new(),
             window_programs: Vec::new(),
+            act_signed: None,
             coach_follows: Vec::new(),
             recruit_weighs: Vec::new(),
             commit_book: None,
@@ -2008,7 +2039,7 @@ impl World {
             results: crate::results::Book::default(),
             ground: Default::default(),
             capital: Default::default(),
-            infractions: Default::default(),
+            infractions: infractions::Infractions::new(),
             bars: Default::default(),
             kept: Default::default(),
         };
@@ -2687,9 +2718,10 @@ pub(crate) fn overflow_by_state(programs: &[Program], year: i32) -> [f64; 51] {
 pub(crate) const MIX_REV: u8 = 1;
 
 /// The version of everyone's frame: a file saved when talent at 14 set a
-/// boy's pounds takes the talent out of each frame when it loads
-/// (`World::after_load`, `athlete::frame_after_load`).
-pub(crate) const FRAME_REV: u8 = 1;
+/// boy's pounds (0) or his inches (1) takes the talent out of each frame
+/// when it loads (`World::after_load`, `athlete::frame_after_load`,
+/// `frame_height_after_load`).
+pub(crate) const FRAME_REV: u8 = 2;
 
 /// Each state's talent beside what its recruiting-service signees say
 /// (minor bug 246): the shift that gives each state its real share of

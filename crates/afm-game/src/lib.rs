@@ -13,6 +13,7 @@ pub mod cards;
 pub mod career_save;
 pub mod colors;
 pub mod counts;
+pub mod dated;
 pub mod depth_plan;
 pub mod files;
 pub mod forecast;
@@ -31,6 +32,7 @@ pub mod lane_capital_project;
 pub mod lane_capital_seat;
 pub mod lane_cfl;
 pub mod lane_coaching;
+pub mod lane_compliance;
 pub mod lane_core;
 pub mod lane_data;
 pub mod lane_draftroom;
@@ -647,6 +649,7 @@ impl Game {
                     lane_capital_project::call,
                     lane_capital_pecking::call,
                     lane_capital_seat::call,
+                    lane_compliance::call,
                     lane_capital_campus::call,
                     lane_data::call,
                     notebook::call,

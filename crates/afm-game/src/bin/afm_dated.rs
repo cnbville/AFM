@@ -20,10 +20,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use afm_engine::calendar::{Date, YearDates};
-
-/// The summer start's day: days before fall camp (question 3, three weeks).
-const TAKEOVER_LEAD: i32 = 21;
+use afm_engine::calendar::Date;
 
 #[global_allocator]
 static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -37,14 +34,7 @@ fn main() {
     let t = Instant::now();
     let mut w = afm_game::files::read_world(&src).unwrap_or_else(|e| panic!("{e}"));
     eprintln!("read {} in {:.0} s, today {}", src.display(), t.elapsed().as_secs_f64(), w.today);
-    let d = YearDates::new(w.today.year());
-    let target: Date = match kind {
-        "spring" => d.spring_practice.0,
-        "summer" => d.fall_camp,
-        "season" => d.cfb_weeks[1].add(-5),
-        "takeover" => d.fall_camp.add(-TAKEOVER_LEAD),
-        _ => panic!("{usage}"),
-    };
+    let target: Date = afm_game::dated::day(kind, w.today.year()).expect(usage);
     assert!(w.today <= target, "the world already stands past {target}");
     std::fs::create_dir_all(&out).expect("out folder");
     let stem = src.file_stem().and_then(|s| s.to_str()).unwrap();

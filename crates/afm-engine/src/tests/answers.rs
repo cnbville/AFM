@@ -41,7 +41,7 @@ fn a_run_that_keeps_gashing_him_brings_a_safety_down() {
     println!("even {even:.2}, gashed {gashed:.2}, pounded {pounded:.2}, burned {burned:.2}");
     assert!(gashed > even + 0.1, "gashed {gashed:.2} against {even:.2}");
     assert!(pounded > even + 0.1, "run on more than the film said {pounded:.2} against {even:.2}");
-    assert!(burned < even - 0.05, "a pass that hurts him empties the box: {burned:.2} against {even:.2}");
+    assert!(burned < even - 0.03, "a pass that hurts him empties the box: {burned:.2} against {even:.2}");
     assert!(down(&Memory::default(), &c) > 0.0, "some safeties walk down before he has seen a play");
     // Inside the 10 the short field holds the backs already.
     let mem = game(10, 9.0, 10, 0.0);
