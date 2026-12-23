@@ -391,6 +391,10 @@ pub struct PromiseRead {
     pub claim: Option<super::claims::Stated>,
     /// How you'll use him, when the kind is "usage" (`usage::read`).
     pub usage: Option<super::usage::Usage>,
+    /// The spot a "position" promise names (the position's index): the new
+    /// one when you'd move him, his own when he'd stay there. None when the
+    /// words named none.
+    pub position: Option<u8>,
     /// A promise none of the kinds names, on one fact of the catalogue
     /// (kind "fact", custom promises lane PW2, `parts::heard`).
     pub fact: Option<super::parts::heard::FactRead>,
@@ -754,7 +758,7 @@ fn cal_text(s: &Scene) -> String {
 pub(crate) fn subject_coach(w: &World, s: &Scene) -> Option<usize> {
     let one = match s.kind {
         Kind::Holdover | Kind::Firing | Kind::Interview => true,
-        Kind::Proposal => s.c == 1,
+        Kind::Proposal => matches!(s.c, 1 | 4 | 5),
         _ => false,
     };
     (one && s.a < w.coaches.len() as u64).then_some(s.a as usize)

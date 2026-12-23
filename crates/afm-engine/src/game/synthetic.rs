@@ -2,7 +2,8 @@
 //! roster at a level's typical strength, built from the same player model.
 
 use super::roster::*;
-use crate::attributes::{Attr, MIN_RATING, RATING_BOUND};
+use crate::attributes::{ATTRIBUTE_COUNT, Attr, MIN_RATING, RATING_BOUND};
+use crate::craft::CRAFT_COUNT;
 use crate::player::{Level, ProspectOptions, generate_prospect, talent_from_z};
 use crate::positions::{POSITION_COUNT, Position, overall_for};
 use crate::rng::{Rng, clamp};
@@ -270,20 +271,26 @@ pub fn team_from_ratings(name: &str, level: Level, list: &[RatedPlayer], scheme:
     finish_team(name, level, raw, &mut rng, seed, scheme).0
 }
 
-/// The typical dressed player at each position at each level: his mean
-/// rating in every attribute and his mean height, weight and arm length,
-/// measured once on 64 synthetic teams a level (the rosters `trait_norm` was
-/// measured on). A read added for a within-level slope (the A/B tests,
-/// minor bugs 274-289) reads a player against this, so the level's typical
-/// player plays as before and only how much players differ changes: a read
-/// centred on NFL players moved FBS passing 0.35 yards an attempt and NFL
-/// sacks 0.2 a team game.
-struct Typical {
-    attrs: Vec<[f64; crate::attributes::ATTRIBUTE_COUNT]>,
+/// The typical men at a level, measured on teams built like a world's
+/// (`data/typical_men.csv`; `league_check typical` in afm-tools writes it
+/// from the test league, whose men come out of the class sim a world runs
+/// on, on a world's depth charts). A read added for a within-level slope
+/// (the A/B tests, minor bugs 274-289) reads a player against this, so the
+/// level's typical player plays as before and only how much players differ
+/// changes: a read centred on NFL players moved FBS passing 0.35 yards an
+/// attempt and NFL sacks 0.2 a team game.
+///
+/// Until 2026-12-23 these were the mean of 64 teams scaled off one elite
+/// shape a position: the right overall on the wrong body and skills.
+pub struct Typical {
+    /// The typical dressed player at each position: his mean rating in
+    /// every attribute, over the men a team dresses (`roster_counts`).
+    attrs: Vec<[f64; ATTRIBUTE_COUNT]>,
+    /// His mean height, weight and arm length.
     body: Vec<(f64, f64, f64)>,
     /// The mean hitter read of the men listed at free and strong safety
     /// (`scrimmage::hitter`): staffs list the hitter at strong safety, so
-    /// he reads about +1 at the NFL and the free safety about -0.2.
+    /// he reads heavier than the free safety.
     hit: [f64; 2],
     /// The typical starter: the mean rating of the men each depth chart
     /// starts at the position (`roster::starters`), the men most snaps go
@@ -291,123 +298,224 @@ struct Typical {
     /// where they were sits about him (minor bug 283: about the dressed
     /// player, a slope that is steeper than the old one lifts or sinks
     /// every starting lineup, since starters rate above the dressed mean).
-    start: Vec<[f64; crate::attributes::ATTRIBUTE_COUNT]>,
+    start: Vec<[f64; ATTRIBUTE_COUNT]>,
     /// The typical starter's flaws and tools (individual practice): the
     /// mean rating points of each at the position, 0 for the men without
     /// it. The engine reads a man's own against it, so a level plays as it
     /// did and only how men differ changes.
-    craft: Vec<[f64; crate::craft::CRAFT_COUNT]>,
+    craft: Vec<[f64; CRAFT_COUNT]>,
     /// The typical man at each of a position's first three places on the
     /// depth chart (lane SF10): his mean ratings and weight, so the
     /// roster's read of a team's second tight end or nickel corner sits
     /// about the level's typical second tight end or nickel corner
     /// (`roster_fit::reference`).
-    at: Vec<[([f64; crate::attributes::ATTRIBUTE_COUNT], f64); 3]>,
+    at: Vec<[Man; 3]>,
     /// The typical fullback: the back or tight end past the first whom the
     /// staff would seat there (`Side::pick_fb`), his ratings and weight.
-    fb: ([f64; crate::attributes::ATTRIBUTE_COUNT], f64),
+    fb: Man,
 }
 
-static TYPICAL: std::sync::LazyLock<Vec<Typical>> = std::sync::LazyLock::new(|| {
-    [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL]
-        .into_iter()
-        .map(|level| {
-            let league = synthetic_league(level, 64, 0x7E_1CA1);
-            let mut attrs = vec![[60.0; crate::attributes::ATTRIBUTE_COUNT]; POSITION_COUNT];
-            let mut body = vec![(73.0, 230.0, 31.5); POSITION_COUNT];
-            for pos in Position::ALL {
-                let men: Vec<&GamePlayer> =
-                    league.iter().flat_map(|t| t.players.iter()).filter(|p| p.position == pos).collect();
-                if men.is_empty() {
-                    let (h, w, a) = crate::links::combine_mean(pos);
-                    body[pos.index()] = (h, w, a);
-                    continue;
-                }
-                let n = men.len() as f64;
-                for a in Attr::ALL {
-                    attrs[pos.index()][a.index()] = men.iter().map(|p| p.a(a)).sum::<f64>() / n;
-                }
-                body[pos.index()] = (
-                    men.iter().map(|p| p.height).sum::<f64>() / n,
-                    men.iter().map(|p| p.weight).sum::<f64>() / n,
-                    men.iter().map(|p| p.arm).sum::<f64>() / n,
-                );
-            }
-            let s = Position::S.index();
-            let mut hit = [0.0; 2];
-            for (k, spot) in [crate::spots::Spot::FS, crate::spots::Spot::SS].into_iter().enumerate() {
-                let men: Vec<f64> = league
-                    .iter()
-                    .flat_map(|t| t.players.iter())
-                    .filter(|p| p.position == Position::S && p.spot == spot)
-                    .map(|p| super::scrimmage::hit_read(p, &|a| attrs[s][a.index()], body[s].1))
-                    .collect();
-                hit[k] = if men.is_empty() { 0.0 } else { men.iter().sum::<f64>() / men.len() as f64 };
-            }
-            let margin = if level == Level::HS { 4.0 } else { 99.0 };
-            let charts: Vec<super::roster::Depth> =
-                league.iter().map(|t| super::roster::depth_chart(t, margin)).collect();
-            let mut start = attrs.clone();
-            let mut craft = vec![[0.0; crate::craft::CRAFT_COUNT]; POSITION_COUNT];
-            for pos in Position::ALL {
-                let men: Vec<&GamePlayer> = league
-                    .iter()
-                    .zip(&charts)
-                    .flat_map(|(t, d)| {
-                        d.list(pos).iter().take(super::roster::starters(pos)).map(move |&i| &t.players[i])
-                    })
-                    .collect();
-                if men.is_empty() {
-                    continue;
-                }
-                let n = men.len() as f64;
-                for a in Attr::ALL {
-                    start[pos.index()][a.index()] = men.iter().map(|p| p.a(a)).sum::<f64>() / n;
-                }
-                for c in crate::craft::Craft::ALL {
-                    craft[pos.index()][c.index()] = men.iter().map(|p| p.craft.pts(c, 0.0)).sum::<f64>() / n;
-                }
-            }
-            let mean = |men: &[&GamePlayer], fallback: ([f64; crate::attributes::ATTRIBUTE_COUNT], f64)| {
-                if men.is_empty() {
-                    return fallback;
-                }
-                let n = men.len() as f64;
-                let mut v = [0.0; crate::attributes::ATTRIBUTE_COUNT];
-                for a in Attr::ALL {
-                    v[a.index()] = men.iter().map(|p| p.a(a)).sum::<f64>() / n;
-                }
-                (v, men.iter().map(|p| p.weight).sum::<f64>() / n)
-            };
-            let mut at = vec![[([0.0; crate::attributes::ATTRIBUTE_COUNT], 0.0); 3]; POSITION_COUNT];
-            for pos in Position::ALL {
-                for (k, slot) in at[pos.index()].iter_mut().enumerate() {
-                    let men: Vec<&GamePlayer> = league
-                        .iter()
-                        .zip(&charts)
-                        .filter_map(|(t, d)| d.list(pos).get(k).map(|&i| &t.players[i]))
-                        .collect();
-                    *slot = mean(&men, (attrs[pos.index()], body[pos.index()].1));
-                }
-            }
-            let fbs: Vec<&GamePlayer> = league
+/// A typical man's ratings and weight.
+type Man = ([f64; ATTRIBUTE_COUNT], f64);
+
+pub(crate) const TYPICAL_CSV: &str = include_str!("../../data/typical_men.csv");
+
+/// The rows a position has in the file, in this order, then the men who are
+/// no position's own: the fullback and the two safety jobs' hitter reads.
+const TYPICAL_ROWS: [&str; 5] = ["dressed", "starter", "first", "second", "third"];
+
+static TYPICAL: std::sync::LazyLock<Vec<Typical>> =
+    std::sync::LazyLock::new(|| LEVELS.into_iter().map(|l| Typical::parse(TYPICAL_CSV, l)).collect());
+
+/// The levels a typical man is kept for, in `level_slot`'s order.
+pub const LEVELS: [Level; 5] = [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL];
+
+impl Typical {
+    /// A typical man at every position before anyone is measured there (a
+    /// high school team dresses no long snapper).
+    fn blank() -> Typical {
+        let attrs = vec![[60.0; ATTRIBUTE_COUNT]; POSITION_COUNT];
+        let body: Vec<_> = Position::ALL.iter().map(|&p| crate::links::combine_mean(p)).collect();
+        let at = Position::ALL.iter().map(|p| [(attrs[p.index()], body[p.index()].1); 3]).collect();
+        let fb = (attrs[0], body[Position::RB.index()].1);
+        Typical {
+            start: attrs.clone(),
+            craft: vec![[0.0; CRAFT_COUNT]; POSITION_COUNT],
+            attrs,
+            body,
+            hit: [0.0; 2],
+            at,
+            fb,
+        }
+    }
+
+    /// The typical men of a league's teams.
+    pub fn measure(level: Level, league: &[GameTeam]) -> Typical {
+        let mut out = Typical::blank();
+        let margin = if level == Level::HS { 4.0 } else { 99.0 };
+        let charts: Vec<Depth> = league.iter().map(|t| depth_chart(t, margin)).collect();
+        // The men at a position on each chart, the first `n` of its own.
+        let men_at = |pos: Position, n: usize| -> Vec<&GamePlayer> {
+            let own = |t: &'_ GameTeam, i: usize| t.players[i].position == pos;
+            league
                 .iter()
                 .zip(&charts)
-                .filter_map(|(t, d)| {
-                    let fb = crate::spots::Spot::FB.index();
-                    d.list(Position::RB)
-                        .iter()
-                        .skip(1)
-                        .chain(d.list(Position::TE).iter().skip(1))
-                        .map(|&i| &t.players[i])
-                        .max_by(|a, b| a.spot_r[fb].total_cmp(&b.spot_r[fb]))
-                })
+                .flat_map(|(t, d)| d.list(pos).iter().filter(move |&&i| own(t, i)).take(n).map(move |&i| &t.players[i]))
+                .collect()
+        };
+        let mean = |men: &[&GamePlayer], f: &dyn Fn(&GamePlayer) -> f64| {
+            men.iter().map(|p| f(p)).sum::<f64>() / men.len() as f64
+        };
+        let ratings = |men: &[&GamePlayer]| -> [f64; ATTRIBUTE_COUNT] {
+            let mut v = [0.0; ATTRIBUTE_COUNT];
+            for a in Attr::ALL {
+                v[a.index()] = mean(men, &|p| p.a(a));
+            }
+            v
+        };
+        for (pos, dressed) in roster_counts(level) {
+            let k = pos.index();
+            let men = men_at(pos, dressed);
+            if men.is_empty() {
+                continue;
+            }
+            out.attrs[k] = ratings(&men);
+            out.body[k] = (mean(&men, &|p| p.height), mean(&men, &|p| p.weight), mean(&men, &|p| p.arm));
+            // Whoever starts there, a two-way man too.
+            let first: Vec<&GamePlayer> = league
+                .iter()
+                .zip(&charts)
+                .flat_map(|(t, d)| d.list(pos).iter().take(starters(pos)).map(move |&i| &t.players[i]))
                 .collect();
-            let fb = mean(&fbs, (attrs[Position::RB.index()], body[Position::RB.index()].1));
-            Typical { attrs, body, hit, start, craft, at, fb }
-        })
-        .collect()
-});
+            out.start[k] = ratings(&first);
+            for c in crate::craft::Craft::ALL {
+                out.craft[k][c.index()] = mean(&first, &|p| p.craft.pts(c, 0.0));
+            }
+            for (place, slot) in out.at[k].iter_mut().enumerate() {
+                let there: Vec<&GamePlayer> = league
+                    .iter()
+                    .zip(&charts)
+                    .filter_map(|(t, d)| d.list(pos).get(place).map(|&i| &t.players[i]))
+                    .collect();
+                let there = if there.is_empty() { &men } else { &there };
+                *slot = (ratings(there), mean(there, &|p| p.weight));
+            }
+        }
+        let s = Position::S.index();
+        let safeties = men_at(Position::S, 4);
+        for (slot, spot) in out.hit.iter_mut().zip([crate::spots::Spot::FS, crate::spots::Spot::SS]) {
+            let men: Vec<&GamePlayer> = safeties.iter().copied().filter(|p| p.spot == spot).collect();
+            if !men.is_empty() {
+                *slot = mean(&men, &|p| super::scrimmage::hit_read(p, &|a| out.attrs[s][a.index()], out.body[s].1));
+            }
+        }
+        let fullback = crate::spots::Spot::FB.index();
+        let fbs: Vec<&GamePlayer> = league
+            .iter()
+            .zip(&charts)
+            .filter_map(|(t, d)| {
+                d.list(Position::RB)
+                    .iter()
+                    .skip(1)
+                    .chain(d.list(Position::TE).iter().skip(1))
+                    .map(|&i| &t.players[i])
+                    .max_by(|a, b| a.spot_r[fullback].total_cmp(&b.spot_r[fullback]))
+            })
+            .collect();
+        if !fbs.is_empty() {
+            out.fb = (ratings(&fbs), mean(&fbs, &|p| p.weight));
+        }
+        out
+    }
+
+    /// The file's first line.
+    pub fn header() -> String {
+        let mut h = "level,position,man,height,weight,arm,hitter".to_string();
+        for a in Attr::ALL {
+            h += &format!(",{a:?}");
+        }
+        for c in crate::craft::Craft::ALL {
+            h += &format!(",{c:?}");
+        }
+        h + "\n"
+    }
+
+    /// The typical men as the file's rows at a level.
+    pub fn rows(&self, level: Level) -> String {
+        let num = |v: Option<f64>, d: usize| v.map_or(String::new(), |v| format!("{v:.d$}"));
+        let mut out = String::new();
+        let mut row = |pos: &str,
+                       man: &str,
+                       (h, w, a): (Option<f64>, Option<f64>, Option<f64>),
+                       hit: Option<f64>,
+                       attrs: Option<&[f64; ATTRIBUTE_COUNT]>,
+                       craft: Option<&[f64; CRAFT_COUNT]>| {
+            let mut cells = vec![format!("{level:?}"), pos.to_string(), man.to_string()];
+            cells.extend([num(h, 2), num(w, 1), num(a, 2), num(hit, 3)]);
+            cells.extend((0..ATTRIBUTE_COUNT).map(|k| num(attrs.map(|v| v[k]), 1)));
+            cells.extend((0..CRAFT_COUNT).map(|k| num(craft.map(|v| v[k]), 2)));
+            out += &cells.join(",");
+            out += "\n";
+        };
+        for (pos, n) in roster_counts(level) {
+            if n == 0 {
+                continue;
+            }
+            let k = pos.index();
+            let name = format!("{pos:?}");
+            let (h, w, a) = self.body[k];
+            row(&name, "dressed", (Some(h), Some(w), Some(a)), None, Some(&self.attrs[k]), None);
+            row(&name, "starter", (None, None, None), None, Some(&self.start[k]), Some(&self.craft[k]));
+            for (man, slot) in TYPICAL_ROWS[2..].iter().zip(&self.at[k]) {
+                row(&name, man, (None, Some(slot.1), None), None, Some(&slot.0), None);
+            }
+        }
+        row("FB", "fullback", (None, Some(self.fb.1), None), None, Some(&self.fb.0), None);
+        row("FS", "hitter", (None, None, None), Some(self.hit[0]), None, None);
+        row("SS", "hitter", (None, None, None), Some(self.hit[1]), None, None);
+        out
+    }
+
+    /// A level's typical men from the file.
+    pub fn parse(csv: &str, level: Level) -> Typical {
+        let mut out = Typical::blank();
+        let mut lines = csv.lines();
+        let head: Vec<&str> = lines.next().unwrap_or("").split(',').collect();
+        let col = |name: &str| head.iter().position(|h| *h == name).unwrap_or_else(|| panic!("typical men: no {name}"));
+        let attr_cols: Vec<usize> = Attr::ALL.iter().map(|a| col(&format!("{a:?}"))).collect();
+        let craft_cols: Vec<usize> = crate::craft::Craft::ALL.iter().map(|c| col(&format!("{c:?}"))).collect();
+        let (height, weight, arm, hitter) = (col("height"), col("weight"), col("arm"), col("hitter"));
+        let name = format!("{level:?}");
+        for line in lines {
+            let cells: Vec<&str> = line.split(',').collect();
+            if cells[0] != name {
+                continue;
+            }
+            let num = |c: usize| cells[c].parse::<f64>().unwrap_or_else(|_| panic!("typical men: {line}"));
+            let ratings = || std::array::from_fn(|k| num(attr_cols[k]));
+            match (cells[1], cells[2]) {
+                ("FB", _) => out.fb = (ratings(), num(weight)),
+                ("FS", _) => out.hit[0] = num(hitter),
+                ("SS", _) => out.hit[1] = num(hitter),
+                (pos, man) => {
+                    let k = Position::ALL.iter().find(|p| format!("{p:?}") == pos).expect("a position").index();
+                    match TYPICAL_ROWS.iter().position(|r| *r == man).expect("a typical man") {
+                        0 => {
+                            out.attrs[k] = ratings();
+                            out.body[k] = (num(height), num(weight), num(arm));
+                        }
+                        1 => {
+                            out.start[k] = ratings();
+                            out.craft[k] = std::array::from_fn(|c| num(craft_cols[c]));
+                        }
+                        d => out.at[k][d - 2] = (ratings(), num(weight)),
+                    }
+                }
+            }
+        }
+        out
+    }
+}
 
 fn level_slot(level: Level) -> usize {
     match level {

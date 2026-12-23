@@ -16,7 +16,7 @@ use crate::world::folk::{ai_promise, dialogue, pitch};
 use crate::world::{Stage, World, spot_room};
 
 /// A season on his file.
-fn season(w: &World, i: usize, level: Level, play: f64) -> SeasonRecord {
+pub(super) fn season(w: &World, i: usize, level: Level, play: f64) -> SeasonRecord {
     let p = &w.people[i].player;
     SeasonRecord {
         age: p.age,
@@ -227,4 +227,77 @@ fn a_man_reads_at_his_schools_level() {
     // The step up to the FBS from the small colleges.
     w.programs[mine].division = Division::FBS;
     assert!((at(&w) - here + 5.0).abs() < 1e-6);
+}
+
+// ----- Room read lane RR2: his choice reads the same room.
+
+#[test]
+fn his_choice_weighs_the_room_he_talks_about() {
+    let (mut w, mine, others, i) = recruit(Position::WR, 5, 72.0);
+    men(&mut w, mine, Position::WR, &[58.0; 8]);
+    men(&mut w, others[0], Position::WR, &[76.0, 74.0, 72.0]);
+    // The full room of weaker men is open to him; three better men shut
+    // the emptier one.
+    let open = |w: &World, j: usize| spot_room::open(w, i, j);
+    let size = |w: &World, j: usize| spot_room::felt(w, i, j).years(3).size();
+    assert!(size(&w, mine) > 0.85, "{}", size(&w, mine));
+    assert!(size(&w, others[0]) < 0.75 && size(&w, mine) > size(&w, others[0]) + 0.2, "{}", size(&w, others[0]));
+    // On the school grades' scale in his choice.
+    assert!((open(&w, mine) - (0.55 + 0.44 * size(&w, mine))).abs() < 1e-12);
+    // The staff's case, the race page and signing day read that number, not
+    // the school-wide grade.
+    w.programs[mine].grades[crate::world::program::GradeCat::PlayingTime as usize] = 0.0;
+    assert_eq!(crate::world::folk::case::backing(&w, i, mine)[0], open(&w, mine));
+    let parts = crate::world::recruiting::reason_parts(&w, i, mine, Some(0.0));
+    assert!((parts[1].1 - open(&w, mine) * 0.84).abs() < 1e-9, "{parts:?}");
+    for j in [mine, others[0], others[1]] {
+        assert!((crate::world::recruiting::signing_room(&w, i, j) - open(&w, j)).abs() < 1e-12);
+    }
+    // And the point he makes about the room has the same size.
+    let sheet = claims::recruit(&w, i, mine, Ear::Himself);
+    let pt = sheet.get(Kind::Room).unwrap();
+    assert!((pt.proof.unwrap().strength as f64 - size(&w, mine)).abs() < 1e-6, "{pt:?}");
+}
+
+#[test]
+fn a_man_ahead_counts_by_the_seasons_he_has_left() {
+    let (mut w, mine, others, i) = recruit(Position::CB, 3, 60.0);
+    men(&mut w, mine, Position::CB, &[68.0, 68.0]);
+    men(&mut w, others[0], Position::CB, &[68.0, 68.0]);
+    // The same two better men, one room's a year older.
+    let arrive = spot_room::arrival(&w, &w.people[i]);
+    let young = spot_room::left_at(&w, &w.people[w.programs[mine].roster[0]], arrive);
+    let roster = w.programs[others[0]].roster.clone();
+    for k in roster {
+        let q = &mut w.people[k];
+        q.class_of -= 1;
+        q.college_seasons += 1;
+        let old = spot_room::left_at(&w, &w.people[k], arrive);
+        assert!(old >= 1 && old < young, "{old} {young}");
+    }
+    let (young, old) = (spot_room::room(&w, i, mine), spot_room::room(&w, i, others[0]));
+    assert_eq!((young.ahead(), old.ahead()), (2, 2), "both rooms shut him out his first fall");
+    assert!(spot_room::open(&w, i, others[0]) > spot_room::open(&w, i, mine) + 0.03);
+    // A man with no season left by then has left the room.
+    let k = w.programs[others[0]].roster[0];
+    w.people[k].college_seasons = 9;
+    assert_eq!(spot_room::left_at(&w, &w.people[k], arrive), 0);
+    assert_eq!(spot_room::room(&w, i, others[0]).leaving, 1);
+}
+
+#[test]
+fn a_sure_kid_shrugs_off_a_close_rival_and_an_unsure_one_fears_him() {
+    let (mut w, mine, _, i) = recruit(Position::RB, 3, 60.0);
+    men(&mut w, mine, Position::RB, &[59.0]);
+    let room = spot_room::room(&w, i, mine);
+    let at = |w: &mut World, c: f64| {
+        w.people[i].player.personality.competitiveness = c;
+        spot_room::felt(w, i, mine).men[0]
+    };
+    let (sure, even, unsure) = (at(&mut w, 20.0), at(&mut w, 10.5), at(&mut w, 1.0));
+    assert!(sure < even && even < unsure, "{sure} {even} {unsure}");
+    assert!((even - room.men[0]).abs() < 1e-12, "a kid in the middle reads it as the public does");
+    assert!(unsure - sure < 0.25, "a little: {sure} to {unsure}");
+    // The public's room, what you could back, doesn't move with him.
+    assert_eq!(spot_room::room(&w, i, mine), room);
 }

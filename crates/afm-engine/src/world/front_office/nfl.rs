@@ -1789,6 +1789,15 @@ pub fn restructure(w: &mut World, id: u32, voids: u32) -> Result<String, String>
     Ok(text)
 }
 
+/// The injury settlement your release of player `i` would owe today, and
+/// its weeks: from the day veterans report to the end of the season a hurt
+/// player is let go with one, as at the final cuts (`squad::settle_injury`).
+pub fn settlement_due(w: &World, i: usize) -> Option<(f64, u32)> {
+    (w.today >= w.dates.veterans_report && w.today <= w.dates.super_bowl)
+        .then(|| pro::squad::settlement(w, i))
+        .flatten()
+}
+
 /// Releases a player now. `june1` designates the release post-June 1 (two
 /// a year, real since 2011): his later proration lands next year.
 pub fn release(w: &mut World, id: u32, june1: bool) -> Result<String, String> {
@@ -1812,6 +1821,10 @@ pub fn release(w: &mut World, id: u32, june1: bool) -> Result<String, String> {
     let (now, later) =
         c.contract.as_ref().map_or((0.0, 0.0), |k| k.dead_if_cut(year, today, june1 || pro::after_june1(w, today)));
     let name = w.people[i].name.clone();
+    let settle = settlement_due(w, i);
+    if settle.is_some() {
+        pro::squad::settle_injury(w, t, i);
+    }
     pro::club_lets_go(w, i);
     pro::release_with(w, i, today, "released by your front office", june1, true, DeadWhy::Released);
     // His stories close on it today (sanity check J3).
@@ -1824,11 +1837,14 @@ pub fn release(w: &mut World, id: u32, june1: bool) -> Result<String, String> {
     if june1 {
         w.front_office.nfl.june1.push((id, year));
     }
-    let text = if later > 0.0 {
+    let mut text = if later > 0.0 {
         format!("Released {name}: {} dead money this year, {} next year.", super::dollars(now), super::dollars(later))
     } else {
         format!("Released {name}: {} dead money.", super::dollars(now))
     };
+    if let Some((owed, _)) = settle.filter(|x| x.0 >= 1.0) {
+        text += &format!(" His injury settlement adds {}.", super::dollars(owed));
+    }
     super::note(w, text.clone(), Some(id));
     Ok(text)
 }

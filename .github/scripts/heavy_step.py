@@ -2,7 +2,7 @@
 """Runs one heavy cargo command of CI's test job (ci.yml) or a Full tests shard
 (full-tests.yml) with the machine's memory in its log:
 
-    python3 .github/scripts/heavy_step.py [--engine-built] -- cargo ...
+    python3 .github/scripts/heavy_step.py [--fence] [--engine-built] -- cargo ...
 
 Every 30 seconds (MEMORY_EVERY) a line says how much memory is in use (swap
 included), the most so far, and every process over 300 MB, a compiler by its
@@ -17,6 +17,18 @@ step before it (ci.yml, ENGINE; full-tests.yml, the matrix's engine). If
 cargo starts compiling afm-engine anyway, the command is stopped at once with
 an error that says why, instead of compiling the engine beside everything
 else and running the runner out of memory.
+
+With --fence the command runs in a systemd scope whose memory.high leaves
+FENCE_ROOM_GB of the machine's memory to everything else (2026-12-23). The
+engine's unit-test build peaks at about 17 GB of a 15.6 GB machine whatever
+its codegen units or opt-level (18.2 GB at 16, 256 and opt-level 1 alike: it
+is the compiler's own picture of the crate), so without a fence the kernel
+takes pages from the runner's own programs as readily as from the compiler,
+and a machine starved that way stops answering GitHub ("lost communication":
+2 of 10 quick checks on 2026-12-23, both in that build). Inside the fence the
+compiler's oldest pages go to swap and the runner keeps its memory. Above
+memory.high the kernel slows and reclaims; it never kills. Where systemd-run
+can't make a scope, the command runs without one and the log says so.
 """
 
 import os
@@ -28,6 +40,7 @@ import threading
 import time
 
 EVERY = float(os.environ.get("MEMORY_EVERY", "30"))  # seconds between memory lines
+FENCE_ROOM_GB = 2.5  # memory --fence keeps for the runner and the system
 SMALLEST_MB = 300  # processes below this are left out of the line
 COLOUR = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 ENGINE_COMPILE = re.compile(r"^\s*Compiling afm-engine v")
@@ -101,6 +114,33 @@ def memory_line():
     )
 
 
+def fenced(args):
+    """args to run inside a systemd scope that leaves FENCE_ROOM_GB to the rest."""
+    high = meminfo()["MemTotal"] * 1024 - int(FENCE_ROOM_GB * 2**30)
+    scope = [
+        "sudo", "-n", "systemd-run", "--scope", "--quiet",
+        f"--uid={os.getuid()}", f"--gid={os.getgid()}", "-p", f"MemoryHigh={high}", "--",
+    ]
+    try:
+        ok = subprocess.run(scope + ["/usr/bin/true"], capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        ok = False
+    if not ok:
+        say("memory fence: systemd-run can't make a scope on this machine, so none")
+        return args
+    say(
+        f"memory fence: past {gb(high // 1024)} GB the command's oldest pages go to swap, "
+        f"so {FENCE_ROOM_GB} GB stay for the runner"
+    )
+    # sudo starts the command with its own environment (GitHub's runners
+    # ignore -E: "preserving the entire environment is not supported"), and
+    # cargo reads its own (CARGO_INCREMENTAL, CARGO_HOME, PATH for rustup):
+    # without this a fenced build is another build of the engine than the
+    # next step's (PR 1442's first run). So the command gets this one whole.
+    keep = [f"{k}={v}" for k, v in sorted(os.environ.items())]
+    return scope + ["/usr/bin/env", "-i"] + keep + args
+
+
 def memory_lines(stop):
     while not stop.wait(EVERY):
         try:
@@ -111,6 +151,9 @@ def memory_lines(stop):
 
 def main():
     args = sys.argv[1:]
+    fence = bool(args) and args[0] == "--fence"
+    if fence:
+        args = args[1:]
     engine_built = bool(args) and args[0] == "--engine-built"
     if engine_built:
         args = args[1:]
@@ -119,6 +162,8 @@ def main():
     if not args:
         sys.exit(__doc__)
 
+    if fence:
+        args = fenced(args)
     memory_line()
     stop = threading.Event()
     threading.Thread(target=memory_lines, args=(stop,), daemon=True).start()

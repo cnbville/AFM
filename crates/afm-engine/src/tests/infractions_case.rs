@@ -195,6 +195,54 @@ fn before_house_the_cut_and_the_ban_land_on_the_program() {
 }
 
 #[test]
+fn visit_cuts_count_each_program_s_own_visitors_since_its_own_day() {
+    use crate::world::Visit;
+    let mut w = world();
+    let d = w.today;
+    let at = others(&w);
+    let (a, b, free) = (at[0], at[1], at[2]);
+    // `a` has two cuts of different days, `b` one, and `b`'s old one ran out.
+    for (j, cap, from, until) in [
+        (a, 5, d.add(-100), d.add(265)),
+        (a, 3, d.add(-20), d.add(345)),
+        (b, 4, d.add(-50), d.add(315)),
+        (b, 0, d.add(-400), d),
+    ] {
+        let mut c = inf::Case::new(&w, Forum::Rules(Body::Ncaa), Org::Program(j), Channel::Press);
+        c.penalties.push(Penalty::Visits { cut: 0.2, cap, from, until });
+        w.infractions.cases.push(c);
+    }
+    for p in w.people.iter_mut() {
+        p.cal.visits.clear();
+    }
+    for (i, v) in [
+        (a, d.add(-101), Visit::Official),
+        (a, d.add(-100), Visit::Official),
+        (a, d.add(-10), Visit::Official),
+        (a, d.add(-9), Visit::Unofficial),
+        (b, d.add(-50), Visit::Official),
+        (free, d.add(-5), Visit::Official),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        w.people[i].cal.visits.push(v);
+    }
+    // Two of five since the first cut, one of three since the second.
+    let left = case::visits_left(&w, d);
+    assert_eq!((left[a], left[b], left[free]), (Some(2), Some(3), None));
+    for j in 0..w.programs.len() {
+        assert_eq!(case::visits_left_at(&w, j, d), left[j]);
+    }
+    // A visitor more counts at once.
+    w.people[9].cal.visits.push((a, d, Visit::Official));
+    assert_eq!(case::visits_left_at(&w, a, d), Some(1));
+    // `a`'s first cut ends before its second.
+    assert_eq!(case::visits_left_at(&w, a, d.add(300)), Some(1));
+    assert_eq!(case::visits_left_at(&w, b, d.add(315)), None);
+}
+
+#[test]
 fn the_commission_warns_then_refers_then_rules_once_its_agreement_binds() {
     let mut w = world();
     w.today = Date::ymd(2026, 2, 2);

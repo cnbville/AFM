@@ -172,10 +172,10 @@ fn his_deal_runs_out_and_he_signs_for_one_year_only() {
         set(&mut w, c, t);
         let year = w.year;
         w.folk.staff.renewed = year - 1;
-        w.folk.staff.deals.iter_mut().find(|d| d.coach == c).unwrap().through = year - 1;
+        w.coaches[c].contract.as_mut().unwrap().through = year - 1;
         let d = w.dates.signing_day;
         crate::world::folk::staffing::day(&mut w, d);
-        let through = w.folk.staff.deal(c).unwrap().through;
+        let through = w.coaches[c].contract.unwrap().through;
         assert_eq!(through > year, usual, "trust {t}: through {through} in {year}");
     }
 }

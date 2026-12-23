@@ -1,0 +1,22 @@
+/* The Roster count (screen gap 9). Every class is rcn- so the app's global
+   names never restyle it; gold only for what has to go. */
+.rcn { display: grid; gap: 16px; align-content: start; font-variant-numeric: tabular-nums; }
+.rcn-two { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .rcn-two { grid-template-columns: minmax(0, 1fr); } }
+.rcn-p { display: grid; gap: 0; align-content: start; }
+.rcn-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--hair); }
+.rcn-row > b { font-size: 17px; font-weight: 700; text-align: right; }
+.rcn-row span { font-size: 13.5px; }
+.rcn-row small { display: block; font-size: 12.5px; line-height: 1.45; color: var(--fg2); }
+.rcn-row.sum { border-top: 2px solid var(--fg3); }
+.rcn-row.sum > b { font-size: 22px; font-weight: 800; }
+.rcn-men { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 5px; }
+.rcn-men small { display: inline; color: var(--fg3); }
+.rcn-more summary { margin-top: 5px; font-size: 12.5px; color: var(--fg2); cursor: pointer; }
+.rcn-big { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 6px; }
+.rcn-big b { font-size: 34px; font-weight: 800; line-height: 1.1; }
+.rcn-big span { font-size: 13px; color: var(--fg2); }
+.rcn-pen { margin: 6px 0 0; font-size: 13px; }
+.rcn-day { display: flex; align-items: baseline; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.rcn-day b { font-size: 17px; font-weight: 700; }
+.rcn-day span { font-size: 13px; color: var(--fg2); }

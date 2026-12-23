@@ -1,0 +1,149 @@
+{
+ "about": "NFL regulars held back late in the season by what the team still played for, and beaten teams' young quarterbacks (scripts/rest_starters.py says how each is read). Development checks only.",
+ "years": "2015-2025",
+ "last_week": {
+  "alive": {
+   "clubs": 69,
+   "short": 0.079,
+   "none": 0.87,
+   "most": 0.014,
+   "sat": 0.033,
+   "qb_short": 0.051,
+   "qb_sat": 0.034,
+   "short_by_era": {
+    "2020_on": 0.084,
+    "to_2019": 0.07
+   }
+  },
+  "locked": {
+   "clubs": 25,
+   "short": 0.564,
+   "none": 0.12,
+   "most": 0.48,
+   "sat": 0.326,
+   "qb_short": 0.737,
+   "qb_sat": 0.421,
+   "short_by_era": {
+    "2020_on": 0.651,
+    "to_2019": 0.435
+   }
+  },
+  "out": {
+   "clubs": 172,
+   "short": 0.086,
+   "none": 0.843,
+   "most": 0.0,
+   "sat": 0.038,
+   "qb_short": 0.113,
+   "qb_sat": 0.049,
+   "short_by_era": {
+    "2020_on": 0.101,
+    "to_2019": 0.072
+   }
+  },
+  "place_open": {
+   "clubs": 51,
+   "short": 0.068,
+   "none": 0.922,
+   "most": 0.0,
+   "sat": 0.018,
+   "qb_short": 0.021,
+   "qb_sat": 0.0,
+   "short_by_era": {
+    "2020_on": 0.089,
+    "to_2019": 0.046
+   }
+  },
+  "seed_only": {
+   "clubs": 35,
+   "short": 0.307,
+   "none": 0.4,
+   "most": 0.2,
+   "sat": 0.215,
+   "qb_short": 0.433,
+   "qb_sat": 0.3,
+   "short_by_era": {
+    "2020_on": 0.321,
+    "to_2019": 0.28
+   }
+  }
+ },
+ "week_before": {
+  "alive": {
+   "clubs": 129,
+   "short": 0.062,
+   "none": 0.899,
+   "most": 0.0,
+   "sat": 0.032,
+   "qb_short": 0.055,
+   "qb_sat": 0.046,
+   "short_by_era": {
+    "2020_on": 0.076,
+    "to_2019": 0.044
+   }
+  },
+  "locked": {
+   "clubs": 1,
+   "short": 0.056,
+   "none": 1.0,
+   "most": 0.0,
+   "sat": 0.0,
+   "qb_short": 0.0,
+   "qb_sat": 0.0,
+   "short_by_era": {
+    "to_2019": 0.056
+   }
+  },
+  "out": {
+   "clubs": 144,
+   "short": 0.09,
+   "none": 0.792,
+   "most": 0.0,
+   "sat": 0.051,
+   "qb_short": 0.078,
+   "qb_sat": 0.052,
+   "short_by_era": {
+    "2020_on": 0.104,
+    "to_2019": 0.076
+   }
+  },
+  "place_open": {
+   "clubs": 67,
+   "short": 0.052,
+   "none": 0.91,
+   "most": 0.0,
+   "sat": 0.027,
+   "qb_short": 0.0,
+   "qb_sat": 0.0,
+   "short_by_era": {
+    "2020_on": 0.047,
+    "to_2019": 0.059
+   }
+  },
+  "seed_only": {
+   "clubs": 9,
+   "short": 0.031,
+   "none": 1.0,
+   "most": 0.0,
+   "sat": 0.031,
+   "qb_short": 0.0,
+   "qb_sat": 0.0,
+   "short_by_era": {
+    "2020_on": 0.038,
+    "to_2019": 0.018
+   }
+  }
+ },
+ "young_qb": {
+  "round_1_2": 0.455,
+  "round_3_5": 0.099,
+  "later": 0.058,
+  "club_weeks": {
+   "round_1_2": 22,
+   "round_3_5": 101,
+   "later": 52
+  },
+  "club_seasons": 0.338,
+  "years": "2015-2024"
+ }
+}

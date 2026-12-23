@@ -221,6 +221,17 @@ function applyFilters(rows, cols, st) {
   if (st.chips.mine) list = list.filter((r) => r.mine);
   return list;
 }
+// A list a remembered filter has emptied says which filters, and takes them
+// all off with one button. `on` holds each filter's name as markup (a false
+// one is off), `clear` puts the list back. With nothing on: null, so the
+// list says its own words.
+const UNFILTER = {};
+function stFiltered(key, what, on, clear) {
+  const names = on.filter(Boolean);
+  if (!names.length) return null;
+  UNFILTER[key] = clear;
+  return stEmpty("", esc(what), `Filtered to ${names.map((n) => `<b>${n}</b>`).join(" · ")}.`, { label: "Clear filters", act: "unfilter", data: { key } });
+}
 function sortRows(list, cols, s) {
   const cmp = (k, dir) => {
     const c = cols.find((c) => c.k === k);
@@ -390,7 +401,10 @@ function table(key, cols, rows, opts = {}) {
     delete LAZY[key];
     body = build(list, null).html;
   }
-  const empty = stEmpty("", esc(rows.length ? "Nothing matches these filters." : opts.empty || "Nothing here yet."));
+  const on = [st.chips.listed && "On my list", st.chips.noted && "Has my note", st.chips.mine && "Mine", ...st.filters.map((f) => `${esc(colName(cols.find((c) => c.k === f.k) || {}) || f.k)} ${esc(FILTER_OPS[f.op] || f.op)} ${esc(f.v)}`)];
+  const empty = (rows.length && stFiltered("tbl:" + key, "Nothing matches these filters.", on, () => { st.filters = []; st.chips = {}; }))
+    || (!rows.length && opts.none)
+    || stEmpty("", esc(rows.length ? "Nothing matches these filters." : opts.empty || "Nothing here yet."));
   const tools = opts.tools === false ? {} : tableTools(key, cols, st, rows, opts);
   return `${stTable(`class="warm" data-key="${esc(key)}"${lazyAttrs}`, `${groups}<tr>${head}</tr>`, body, {
     pin: (opts.pin || 1) + (opts.select ? 1 : 0), hidden: st.hidden, empty: lazy ? undefined : empty, find: lazy ? true : undefined, noun: opts.noun, total: opts.total,
@@ -704,7 +718,7 @@ async function bigFill(key) {
     html += `<tr class="${r.mine ? "mine" : ""}" style="height:${rowH}px">${cols.map((c) => `<td class="${c.l ? "l" : ""} ${c.stat ? "statcell" : ""}"${c.stat ? ` data-stat="${esc(c.stat)}"` : ""}>${c.f ? c.f(r) : esc(num(r[c.k]))}${c.chips && chips ? " " + chips : ""}</td>`).join("")}</tr>`;
   }
   if (total > end) html += `<tr class="spacer" style="height:${(total - end) * rowH}px"><td colspan="${cols.length}"></td></tr>`;
-  box.querySelector("tbody").innerHTML = total ? html : `<tr class="st-empty"><td colspan="${cols.length}">${stEmpty("", esc(B.empty || "Nothing matches."))}</td></tr>`;
+  box.querySelector("tbody").innerHTML = total ? html : `<tr class="st-empty"><td colspan="${cols.length}">${B.none || stEmpty("", esc(B.empty || "Nothing matches."))}</td></tr>`;
   const foot = document.querySelector(`[data-bigfoot="${key}"]`);
   if (foot) foot.textContent = total ? `${numText(total)} row${total === 1 ? "" : "s"} · the game sorts them all` : "";
 }
@@ -779,6 +793,24 @@ function peekHide() {
   PEEK.el = null;
   PEEK.on = null;
 }
+// The card stays only while the pointer is on the name it describes or on the
+// card. A page that draws itself again, a row that goes and a sheet that
+// opens over it send no mouseout, so after any change to the page or a
+// scroll the card looks at what is under the pointer now.
+function peekPoint(ev) { PEEK.x = ev.clientX; PEEK.y = ev.clientY; }
+function peekCheck() {
+  if (!PEEK.el || PEEK.check) return;
+  PEEK.check = setTimeout(() => {
+    PEEK.check = 0;
+    if (!PEEK.el) return;
+    const at = document.elementFromPoint(PEEK.x, PEEK.y);
+    if (!at || !(PEEK.on.contains(at) || PEEK.el.contains(at))) peekHide();
+  }, 200);
+}
+document.addEventListener("mousemove", peekPoint, true);
+document.addEventListener("mouseover", peekPoint, true);
+new MutationObserver(peekCheck).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
+document.addEventListener("scroll", peekCheck, true);
 function peekKey(a) {
   const d = a.dataset;
   // A cell of the depth strip (screens/depthview.js) rests on its group.
@@ -1005,6 +1037,7 @@ async function runMove(m, who, at) {
     // The game asks first on every move in the world, with its cost (lane A1).
     case "ir": return moveDo("ir_place", { id });
     case "ir_back": return moveDo("ir_back", { id });
+    case "to_squad": return moveDo("fo_to_squad", { id });
     // Your answer to his trade request.
     case "trade_yes":
     case "trade_no": return moveDo("fo_trade_ask", { id, yes: m.k === "trade_yes" });
@@ -1043,6 +1076,7 @@ async function runMove(m, who, at) {
     case "ppull": return moveDo("portal_pull", { id });
     case "offer": return moveDo("recruit_offer", { id });
     case "pull": return moveDo("recruit_pull", { id });
+    case "force_sign": return moveDo("recruit_force", { id });
     case "board": return moveDo("recruit_add", { id });
     case "unboard": return moveDo("recruit_remove", { id });
     case "visit_plan":
@@ -1092,7 +1126,7 @@ async function depthStep(id, dir) {
 // The moves on a menu, in the order the game gives them.
 function moveItems(moves, who, at) {
   // After the menu's own click has closed it, so a choice it opens stays.
-  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "ir", "ir_back", "cut", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
+  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "to_squad", "ir", "ir_back", "cut", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal", "force_sign"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
 }
 // What a page adds to a player's menu, after his moves: each entry takes his
 // row there (or null) and his id, and gives menu items or null.
@@ -1139,9 +1173,9 @@ const PEEK_MOVES = {
   depth: ["dev", "depth_up", "depth_down"],
   roster: ["talk", "dev", "depth"],
   training: ["dev", "talk", "depth"],
-  recruit_board: ["offer", "pull", "board", "file"], recruiting: ["offer", "pull", "board", "file"], visits_desk: ["file", "offer", "pull"], recruit_find: ["offer", "pull", "board", "file"],
+  recruit_board: ["force_sign", "offer", "pull", "board", "file"], recruiting: ["force_sign", "offer", "pull", "board", "file"], visits_desk: ["file", "force_sign", "offer", "pull"], recruit_find: ["offer", "pull", "board", "file"],
   portal_desk: ["portal", "pcall", "poffer", "keep", "talk"], portal_file: ["pcall", "poffer"], nil_desk: ["file", "talk"],
-  fo_market: ["deal", "visit", "scout"], fo_expiring: ["deal", "talk"], fo_cap: ["restructure", "release", "deal"], fo_moves: ["release", "ir", "ir_back"], fo_trades: ["trade", "block", "scout"],
+  fo_market: ["deal", "visit", "scout"], fo_expiring: ["deal", "talk"], fo_cap: ["restructure", "release", "deal"], fo_moves: ["release", "to_squad", "ir", "ir_back"], fo_trades: ["trade", "block", "scout"],
   squads: ["squad", "talk"], colleges_calling: ["call", "recruiting", "talk"],
 };
 function peekMoves(x) {
@@ -1568,7 +1602,7 @@ function bmReveal(r) {
   const facts = r.facts && r.facts.length ? `<div class="bm-facts">${r.facts.map((f) => `<span class="st-fact">${esc(f[0])} <b>${esc(f[1])}</b></span>`).join("")}</div>` : "";
   const goB = (label, go2, args, id) => `<button class="st-btn glass" type="button" data-act="revealopen" data-go2="${go2}"${args ? ` data-args='${esc(JSON.stringify(args))}'` : ""}${id != null ? ` data-id="${id}"` : ""}>${esc(label)}</button>`;
   let acts = "";
-  if (r.kind === "fired") acts += goB("Look for your next job", "market", {});
+  if (r.kind === "fired" || r.kind === "retired") acts += goB("See what's next", "market", {});
   else if (r.kind === "hire") acts += goB("Meet your staff", "staff", {});
   else if (r.about && r.about.kind === "player") acts += goB(r.kind === "commit" || r.kind === "signing" || r.kind === "miss" ? "Open his file" : "Open his page", "player", null, r.about.id);
   else if (r.about && r.about.kind === "coach") acts += goB("Open his page", "coach", null, r.about.id);
@@ -1635,7 +1669,7 @@ function recapPending() {
 // player, the coach or the team it is about.
 function recapGo(r) {
   const a = r.about;
-  if (r.kind === "fired") return ' data-go="market"';
+  if (r.kind === "fired" || r.kind === "retired") return ' data-go="market"';
   if (!a) return "";
   if (a.kind === "player" || a.kind === "coach") return ` data-go="${a.kind}" data-id="${a.id}"`;
   if (a.kind === "team" && a.ref) return ` data-go="team" data-args='${esc(JSON.stringify(a.ref))}'`;
@@ -1810,6 +1844,7 @@ async function coreAct(act, el, ev) {
       return true;
     }
     case "openmail": go("inbox", { open: d.id }); return true;
+    case "unfilter": { const f = UNFILTER[d.key]; if (f) { f(); refresh(el); } return true; }
     case "mshow": keep("mail", {}).show = d.v; refresh(el); return true;
     case "mchip": keep("mail", {}).key = d.v; refresh(el); return true;
     case "msaved": { const m = keep("mail", {}); m.saved = !m.saved; refresh(el); return true; }
@@ -2270,12 +2305,14 @@ screens.inbox = async (a) => {
   }).join("");
   const seg = stSwitch('aria-label="Show"', [["all", "All", x.total], ["need", "Needs you", x.need], ["unread", "Unread", x.unread], ["read", "Read", x.total - x.unread]].map(([v, t, n]) => [v, t, { badge: n }]), M.show, { act: "mshow" });
   const chips = [["", "All", x.total], ...x.keywords.filter((k) => k.count > 0 || k.name === M.key).map((k) => [k.name, k.name, k.count])].map(([v, t, n]) => `<button class="chip" data-act="mchip" data-v="${esc(v)}" aria-pressed="${M.key === v}">${esc(t)}<small>${n}</small></button>`).join("");
-  const none = M.q || M.key || M.saved || M.show !== "all" ? "No mail matches." : "No mail yet. It arrives each morning as the days play.";
+  const on = [{ need: "Needs you", unread: "Unread", read: "Read" }[M.show], M.key && esc(M.key), M.saved && "Saved mails", M.q && `the search "${esc(M.q)}"`];
+  const none = (x.total && stFiltered("mail", "No mail matches.", on, () => Object.assign(M, { show: "all", key: "", q: "", saved: false })))
+    || stEmpty("", x.total ? "No mail matches." : "No mail yet. It arrives each morning as the days play.");
   return `<div class="pad inbox ib">
     <header class="phead"><div class="phead-copy"><div class="st-label">${x.need} need you · ${x.quiet} other unread · kept 30 days</div><div class="h1">Inbox</div></div><div class="phead-act"><div class="msearch">${icon("search")}<input id="mq" value="${esc(M.q)}" placeholder="Search subject, sender and letters" autocomplete="off"></div></div></header>
     <div class="mbar">${seg}<span class="tspace"></span><button class="tbtn ${M.saved ? "on" : ""}" data-act="msaved">${icon("star")} Saved mails <small>${x.saved}</small></button>${x.asking ? `<button class="tbtn" data-go="asking" title="Calls and texts that come to you">${icon("note")} Asking for you <small>${x.asking}</small></button>` : ""}<button class="tbtn" data-act="notes">${icon("note")} Notes <small>${x.notes}</small></button><button class="tbtn" data-act="mallread">Mark all read</button></div>
     <div class="ib-chips">${chips}</div>
-    <div class="ib-panes"><div class="mlist ib-list" data-keep="iblist">${rows || stEmpty("", none)}</div><div class="ib-read">${stEmpty("", "Pick a message", `${x.need ? `${x.need} wait${x.need === 1 ? "s" : ""} on you.` : "Nothing waits on you."} Arrow keys move between messages.`)}</div></div></div>`;
+    <div class="ib-panes"><div class="mlist ib-list" data-keep="iblist">${rows || none}</div><div class="ib-read">${stEmpty("", "Pick a message", `${x.need ? `${x.need} wait${x.need === 1 ? "s" : ""} on you.` : "Nothing waits on you."} Arrow keys move between messages.`)}</div></div></div>`;
 };
 
 // ---------- the player page (S1-S3) ----------
@@ -2733,7 +2770,7 @@ screens.coach = async (a) => {
   } else {
     body = `<div class="panel"><h2>Your notes on ${esc(c.name)}</h2>${(c.notes || []).length ? `<div class="items">${c.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span>${esc(n.text)}</span></div>`).join("")}</div>` : stEmpty("", "No notes yet.")}<button class="st-btn small primary" data-act="cnote" data-id="${c.id ?? a.id}" data-name="${esc(c.name)}">Add a note</button></div>`;
   }
-  return `<div class="pad">${pageHead({ kicker: jobLine(c.job), title: `${esc(c.name)}${c.you ? ' <span class="st-pill gold">You</span>' : ""}`, actions: `${!c.you && !c.your_staff && S.status && S.status.seat ? `<button class="st-btn small primary" data-act="hrhire" data-id="${a.id}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}<button class="st-btn small glass" data-act="cnote" data-id="${a.id}" data-name="${esc(c.name)}">${icon("note")} Add a note</button>${!c.you && S.status && S.status.mine ? `<button class="st-btn small glass" data-act="cmore" data-id="${a.id}" data-name="${esc(c.name)}">More ▾</button>` : ""}` })}${gotoFor("coach", a, c)}${tabs("ctab", tab === "Notes" ? names : [...names.slice(0, -1), { name: "Notes", badge: (c.notes || []).length || "" }], tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: c.job || !c.now ? jobLine(c.job) : esc(c.now), title: `${esc(c.name)}${c.you ? ' <span class="st-pill gold">You</span>' : ""}`, actions: `${!c.you && !c.your_staff && S.status && S.status.seat ? `<button class="st-btn small primary" data-act="hrhire" data-id="${a.id}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}<button class="st-btn small glass" data-act="cnote" data-id="${a.id}" data-name="${esc(c.name)}">${icon("note")} Add a note</button>${!c.you && S.status && S.status.mine ? `<button class="st-btn small glass" data-act="cmore" data-id="${a.id}" data-name="${esc(c.name)}">More ▾</button>` : ""}` })}${gotoFor("coach", a, c)}${tabs("ctab", tab === "Notes" ? names : [...names.slice(0, -1), { name: "Notes", badge: (c.notes || []).length || "" }], tab)}<div class="tabbody">${body}</div></div>`;
 };
 // Hiring is your staff screen's tab (people.js): only a career with a job has one.
 GOTO.coach = (a, c) => [c.job && c.job.team ? ["His team", "team", c.job.team] : null, c.job && c.job.team ? ["His staff", "staff", c.job.team] : null, S.status && S.status.mine && screens.people_staff ? ["Hiring", "people_staff", { tab: "Hiring" }] : null, ["Coaching carousel", "history", { tab: "Coaching carousel" }]];
@@ -2767,7 +2804,8 @@ screens.you = async (a) => {
       ${y.style ? `<div class="panel"><h2>Your coaching style <small>1-20</small></h2>${STYLE.map(([k, t, lo, hi]) => `<div class="attr"><span>${esc(t)} <small class="sub">${esc(lo)} to ${esc(hi)}</small></span><span class="rg"><span class="t"><i style="left:0;width:${(y.style[k] / 20) * 100}%;background:${rateColor(y.style[k] * 5)}"></i></span><b>${Math.round(y.style[k])}</b></span></div>`).join("")}</div>` : ""}</div>${typeof youLife === "function" ? youLife(y) : ""}`;
   } else if (tab === "Contract") {
     const c = y.contract;
-    body = c ? `<div class="panel"><h2>Your contract</h2><div class="st-tiles"><div><b>${money(c.salary)}</b><small>a year</small></div><div><b>${c.through}</b><small>through</small></div><div><b>${money(c.buyout)}</b><small>what firing you costs now</small></div><div><b>${Math.round((c.buyout_share || 0) * 100)}%</b><small>of what's left is guaranteed</small></div></div><p class="sub">Your boss reads your contract with your results: a big buyout buys patience, a small one doesn't.</p></div>` : stEmpty("", "No written contract: high school coaches work year to year.");
+    body = c ? `<div class="panel"><h2>Your contract</h2><div class="st-tiles"><div><b>${money(c.salary)}</b><small>a year</small></div><div><b>${c.through}</b><small>through</small></div><div><b>${money(c.buyout)}</b><small>what firing you costs now</small></div>${c.exit > 0 ? `<div><b>${money(c.exit)}</b><small>what a new school pays to get you</small></div>` : ""}<div><b>${Math.round((c.buyout_share || 0) * 100)}%</b><small>of what's left is guaranteed</small></div></div><p class="sub">Your boss reads your contract with your results: a big buyout buys patience, a small one doesn't.</p></div>` : stEmpty("", S.status && S.status.seat && S.status.seat.out_of_work ? "No contract while you have no job." : "No written contract: high school coaches work year to year.");
+    if (typeof leaveJob === "function") body += leaveJob();
   } else if (tab === "Coaching tree") {
     body = `<div class="panel"><h2>Coaches who learned under you</h2>${treeHtml(y.tree, "Nobody has come up under you yet. Assistants who work for you a few years join your tree when they move on.")}</div>`;
   } else if (tab === "Big moments") {
@@ -3131,7 +3169,11 @@ screens.leaders = async (a) => {
   ];
   // Its own Columns button asks the game for any stat it keeps, so the
   // part's picker (which only hides the columns drawn) stays off.
-  const html = bigTable({ key: "leaders", cmd: "leaders", args, cols, picker: false, pin: 2, empty: "Nobody qualifies yet." });
+  // A pick whose list is gone at this level (a conference, at the NFL) still
+  // filters, so an empty board names every one.
+  const on = [L.pos && esc(L.pos), L.conf && esc(L.conf), L.cls && `Class ${esc(L.cls)}`, L.age && `Age ${esc(L.age)}`, L.state && esc(STATE_NAMES[L.state] || L.state), L.listed && "On my list"];
+  const none = stFiltered("leaders", "Nobody who qualifies matches.", on, () => Object.assign(L, { pos: "", conf: "", cls: "", age: "", state: "", listed: false }));
+  const html = bigTable({ key: "leaders", cmd: "leaders", args, cols, picker: false, pin: 2, none, empty: "Nobody qualifies yet." });
   BIG.leaders.cache.set(0, x.rows);
   BIG.leaders.total = x.total;
   const sel = (k, list, cur, all) => stMenu(`data-act="lsel" data-k="${k}"`, [...(all ? [["", all]] : []), ...list], cur ?? "");
@@ -3164,7 +3206,7 @@ screens.finder = async (a) => {
     { k: "state", t: "From", l: true },
     { k: "team", t: "Where", l: true, nosort: true, f: (r) => (r.team ? teamChip(r.team, 18) : esc(r.where || "")) },
   ];
-  const html = bigTable({ key: "finder", cmd: "finder", args: { filters: F.filters }, cols, sort: "stars", empty: "Nobody matches these filters." });
+  const html = bigTable({ key: "finder", cmd: "finder", args: { filters: F.filters }, cols, sort: "stars", none: stFiltered("finder", "Nobody matches these filters.", F.filters.map(label), () => { F.filters = []; }) });
   return `<div class="pad">${pageHead({ kicker: "Everyone in football, sorted by the game", title: "Player finder", sub: "Build a search from filters. Save it as a watch and your personnel office tells you every Monday who's new." })}
     <div class="tbar">${chips || '<span class="muted small">No filters: everyone.</span>'}<button class="tbtn" data-act="fadd">+ Filter</button><span class="tspace"></span><button class="tbtn" data-act="fwatch" ${F.filters.length ? "" : "disabled"}>${icon("star")} Watch this search</button><button class="tbtn" data-act="fcsv">CSV</button></div>${html}</div>`;
 };

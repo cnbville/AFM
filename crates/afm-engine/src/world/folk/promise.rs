@@ -214,6 +214,45 @@ pub struct Terms {
     /// stops keeping it, and warns you before each game.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub off: bool,
+    /// What he weighed when you set a weight as the condition: the way he
+    /// had to go to reach `bar` (0 in a promise from before it was kept).
+    #[serde(skip_serializing_if = "no_lbs")]
+    pub lbs: f32,
+}
+
+fn no_lbs(x: &f32) -> bool {
+    *x == 0.0
+}
+
+/// The weight your words ask for, from what he weighs now: a weight as said
+/// ("get to 240"), or the pounds to gain or lose ("ten pounds" is a gain
+/// unless you say lose, drop or cut). 0 when the words name no number.
+pub(crate) fn weight_said(words: &str, now: f32) -> f32 {
+    let low = words.to_lowercase();
+    let said = low.split(|c: char| !c.is_ascii_alphanumeric()).find_map(|x| {
+        let digits = x.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+        digits.parse::<f32>().ok().or_else(|| small_number(x))
+    });
+    match said {
+        Some(n) if n >= 120.0 => n,
+        Some(n) if ["lose", "losing", "drop", "cut", "shed", "slim"].iter().any(|x| low.contains(x)) => now - n,
+        Some(n) => now + n,
+        None => 0.0,
+    }
+}
+
+/// The numbers a coach says in words about pounds.
+fn small_number(x: &str) -> Option<f32> {
+    Some(match x {
+        "five" => 5.0,
+        "eight" => 8.0,
+        "ten" => 10.0,
+        "twelve" => 12.0,
+        "fifteen" => 15.0,
+        "twenty" => 20.0,
+        "thirty" => 30.0,
+        _ => return None,
+    })
 }
 
 impl Terms {
@@ -323,6 +362,27 @@ pub fn season_ahead_end(w: &World, made: Date) -> Date {
         _ => w.dates.fbs_regular_end.add(3),
     };
     if e > made.add(14) { e } else { e.add(365) }
+}
+
+/// The opener of the season ahead of your team after `made`, or that
+/// season's end once it has been played.
+pub(crate) fn opener_ahead(w: &World, made: Date) -> Date {
+    let end = season_ahead_end(w, made);
+    let first = match league_seasons(w, made).filter(|ss| !ss.is_empty()) {
+        Some(ss) => ss.iter().map(|s| s.0).find(|d| *d > made),
+        None => {
+            let weeks = match Team::seat(w).map(|t| t.level()) {
+                Some(Level::Nfl) => &w.dates.nfl_weeks,
+                _ => &w.dates.cfb_weeks,
+            };
+            let mut d = weeks.first().copied().unwrap_or(w.dates.fall_camp.add(30));
+            while d <= made {
+                d = d.add(364);
+            }
+            Some(d)
+        }
+    };
+    first.map_or(end, |d| d.min(end))
 }
 
 /// The seasons a coach's words name today, as the ear reads "this season"
@@ -669,7 +729,7 @@ fn looks(w: &World, j: usize) -> f64 {
 pub fn likely_own(w: &World, i: usize, kind: PromiseKind, t: &Terms) -> f64 {
     let p = &w.people[i];
     let me = crate::world::people::self_view(p);
-    let ahead: Vec<u32> = match t.ahead {
+    let ahead: Vec<u32> = match rival(w, i, t) {
         Some(a) => vec![a],
         None => seen::ahead(w, i),
     };
@@ -701,11 +761,18 @@ pub fn likely_own(w: &World, i: usize, kind: PromiseKind, t: &Terms) -> f64 {
     k.clamp(0.3, 1.0)
 }
 
+/// The teammate you said he'd play ahead of, while the two play the same
+/// position: once either has moved there is no spot between them to win.
+fn rival(w: &World, i: usize, t: &Terms) -> Option<u32> {
+    let his = w.people[i].player.position;
+    t.ahead.filter(|&a| super::person(w, a).is_none_or(|j| w.people[j].player.position == his))
+}
+
 /// The man he has to pass, as `likely_own` reads him: the teammate named,
 /// or the best of the men ahead of him as he sees them (for the reason he
 /// doubts it, `doubt::likely_own_words`).
 pub(super) fn best_ahead(w: &World, i: usize, t: &Terms) -> Option<usize> {
-    let ahead: Vec<u32> = match t.ahead {
+    let ahead: Vec<u32> = match rival(w, i, t) {
         Some(a) => vec![a],
         None => seen::ahead(w, i),
     };
@@ -1227,7 +1294,7 @@ pub fn cond_met(w: &World, i: usize, p: &Promise, games: &[seen::Game]) -> Optio
             let grade = |id: u32| {
                 w.training.grades.iter().find(|x| x.0 == id).filter(|x| x.2 > 0).map(|x| (x.1 / x.2 as f32) as f64)
             };
-            let other = t.ahead.or_else(|| seen::ahead(w, i).first().copied());
+            let other = rival(w, i, t).or_else(|| seen::ahead(w, i).first().copied());
             let Some(o) = other.and_then(|o| super::person(w, o)) else { return Some(true) };
             let ones = worked.iter().filter(|g| **g == crate::training::seat::GROUP_ONES).count();
             Some(match (grade(id), grade(w.people[o].player.id)) {
@@ -1244,17 +1311,26 @@ pub fn cond_met(w: &World, i: usize, p: &Promise, games: &[seen::Game]) -> Optio
             if w.today < w.dates.fall_camp && p.made < w.dates.fall_camp {
                 return None;
             }
+            // No number said: nothing to weigh him against.
+            if t.lbs > 0.0 && t.bar <= 0.0 {
+                return None;
+            }
             let lbs = q.player.body.weight as f32;
-            Some((lbs - t.bar).abs() <= 3.0 || weight_toward(q, t.bar))
+            Some((lbs - t.bar).abs() <= 3.0 || weight_toward(q, t))
         }
         Cond::Health => Some(!seen::hurt_on(w, q.player.id, w.today)),
     }
 }
 
 /// A weight condition is met past the mark in the direction asked (down
-/// for a man asked to lose it, up for one asked to gain).
-fn weight_toward(q: &Person, bar: f32) -> bool {
-    let lbs = q.player.body.weight as f32;
+/// for a man asked to lose it, up for one asked to gain): from what he
+/// weighed when you said it, else (a promise from before that was kept) by
+/// his spot.
+fn weight_toward(q: &Person, t: &Terms) -> bool {
+    let (lbs, bar) = (q.player.body.weight as f32, t.bar);
+    if t.lbs > 0.0 {
+        return if bar >= t.lbs { lbs >= bar } else { lbs <= bar };
+    }
     let ideal_heavy = matches!(q.player.position, Position::OT | Position::IOL | Position::DT);
     if ideal_heavy { lbs >= bar } else { lbs <= bar }
 }
@@ -1264,7 +1340,8 @@ fn weight_toward(q: &Person, bar: f32) -> bool {
 fn window(w: &World, p: &Promise, to: Date) -> Vec<seen::Game> {
     let PromiseTo::Player(id) = p.to else { return Vec::new() };
     let from = opens(w, p.made, p.terms.by);
-    seen::games(w, id, from, to, p.terms.ahead)
+    let ahead = super::person(w, id).and_then(|i| rival(w, i, &p.terms));
+    seen::games(w, id, from, to, ahead)
 }
 
 /// What he sees of an open promise today.
@@ -1865,6 +1942,7 @@ fn day_test(kind: PromiseKind) -> DayTest {
         PromiseKind::Contract
         | PromiseKind::Raise
         | PromiseKind::Work(_)
+        | PromiseKind::Move(_)
         | PromiseKind::Booster(Want::SayOnPlayer | Want::OldSchool) => DayTest::Do,
         _ => DayTest::Event,
     }
@@ -1886,6 +1964,12 @@ fn day_read(w: &World, p: &Promise) -> (State, String) {
     let now = super::talks::kept(w, p);
     match (test, now) {
         (_, true) => (State::OnTrack, done_words(p)),
+        // Under way, he sees it coming.
+        _ if let (PromiseTo::Player(id), Some(pos)) = (p.to, p.kind.spot())
+            && super::talks::learning(w, id, pos) =>
+        {
+            (State::OnTrack, "He's learning it: the move is on his practice plan.".into())
+        }
         (DayTest::Hold, false) => (State::Behind, broken_words(w, p)),
         _ => (State::Waiting, String::new()),
     }
@@ -1906,12 +1990,18 @@ fn done_words(p: &Promise) -> String {
             }
             format!("{s} is on his plan.")
         }
+        PromiseKind::Move(pos) => format!("He plays {} now.", spot_name(pos)),
         PromiseKind::Recruit(k, _) if R::of(k) == Some(R::Early) => "He has played for you.".into(),
         PromiseKind::Recruit(k, _) if R::of(k) == Some(R::NoRedshirt) => "He has played past a redshirt.".into(),
         PromiseKind::Booster(Want::SayOnPlayer) => "The kid he named has had his look.".into(),
         PromiseKind::Booster(Want::OldSchool) => "His old school's best prospects have heard from you.".into(),
         _ => String::new(),
     }
+}
+
+/// A position by its index, as people say it.
+fn spot_name(pos: u8) -> &'static str {
+    super::claims::words::spot(Position::ALL[pos as usize % crate::positions::POSITION_COUNT])
 }
 
 /// What breaks a promise kept by holding things as they are, as it stands.
@@ -1963,8 +2053,12 @@ pub fn test_words(w: &World, p: &Promise) -> String {
         PromiseKind::Raise => "A raise or a new title for him by its day.".into(),
         PromiseKind::Place(_) => "He's still on your team on its day.".into(),
         PromiseKind::Position(pos) => format!("He's still at {} on its day.", spot(pos)),
+        PromiseKind::Move(pos) => format!(
+            "He plays {} by its day. A move he's still learning then has until he finishes it.",
+            spot(pos)
+        ),
         PromiseKind::Recruit(k, pos) => match R::of(k) {
-            Some(R::Position) => format!("He's still at {} at the end of his first season.", spot(pos)),
+            Some(R::Position) => format!("He plays {} at the end of his first season.", spot(pos)),
             Some(R::Early) => "He plays in a game for you by his fourth.".into(),
             Some(R::NoRedshirt) if w.changes.rules(w.dates.season).four_game_redshirt => {
                 "He plays in more than four games for you in his first season.".into()

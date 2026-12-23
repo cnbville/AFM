@@ -1216,10 +1216,10 @@ fn lean_sums(cause: Cause) -> LeanSums {
                 let x = w * c.lean(k) / lean_norm(k);
                 if k.soft_tissue() {
                     s.soft += x;
-                    s.sev_soft += x * severe(k).0;
+                    s.sev_soft += x * severe_share(k);
                 } else {
                     s.hard += x;
-                    s.sev_hard += x * severe(k).0;
+                    s.sev_hard += x * severe_share(k);
                 }
                 if k == InjuryKind::Concussion {
                     s.head += x;
@@ -1253,7 +1253,7 @@ fn mix_sums(mix: &[(InjuryKind, f64); 19]) -> MixSums {
     let sum = |soft_only: bool, sev: bool| -> f64 {
         mix.iter()
             .filter(|e| !soft_only || e.0.soft_tissue())
-            .map(|e| e.1 * if sev { severe(e.0).0 } else { 1.0 })
+            .map(|e| e.1 * if sev { severe_share(e.0) } else { 1.0 })
             .sum()
     };
     MixSums { total: sum(false, false), soft: sum(true, false), sev_total: sum(false, true), sev_soft: sum(true, true) }
@@ -1611,7 +1611,8 @@ pub struct FumbleSnap {
     /// Only the fumbler may advance his own team's fumble on this play
     /// (fourth down, a try, after the two-minute warning, by the book).
     pub fumbler_only: bool,
-    /// The defense's recovery ends the play (a high school try).
+    /// The play ends once the defense has the ball, on a recovery or an
+    /// interception (a high school try, and a high school overtime series).
     pub defense_ends: bool,
     /// The returner signaled for a fair catch: the receiving team may fall
     /// on its muff but not advance it, as no book lets it run once the
@@ -1793,6 +1794,9 @@ pub enum Ball {
 /// A play in progress.
 pub struct Sim<'a> {
     pub teams: [&'a [GamePlayer]; 2],
+    /// The offense's own league's typical men this season, None for the
+    /// level's (`typical_passer`).
+    pub passer_league: Option<&'a super::roster_fit::LeagueMen>,
     pub agents: Vec<Agent>,
     pub eng: Vec<Engagement>,
     pub ball: Ball,
@@ -2876,6 +2880,18 @@ impl<'a> Sim<'a> {
             }
             Ball::Loose(p) | Ball::Dead(p) => p,
         }
+    }
+
+    /// The typical starting passer the snap's quarterback is read about:
+    /// his own league's this season when the world gave his team one, else
+    /// his level's (`roster_fit::typical_passer`).
+    pub fn typical_passer(&self, a: Attr) -> f64 {
+        super::roster_fit::typical_passer(self.level, self.passer_league, a)
+    }
+
+    /// The typical passer on a roster (`roster_fit::typical_passers`).
+    pub fn typical_passers(&self, a: Attr) -> f64 {
+        super::roster_fit::typical_passers(self.level, self.passer_league, a)
     }
 
     /// Can `i` see point `p`? A cone of about 140 degrees in front, with
@@ -5177,13 +5193,16 @@ impl<'a> Sim<'a> {
             0.003 * (lower - 60.0) + 0.005 * (legs - 60.0) + 0.003 * (balance - 60.0) + 0.002 * (elusive - 60.0)
         };
         // His skill over his level's typical man at his position counts
-        // `CARRIER_FIGHT` times (backs' yards after contact).
+        // `CARRIER_FIGHT` times (backs' yards after contact), and both men's
+        // technique is read on the pros' scale (`pro_gap`).
         let typical = skill(typ(Attr::LowerBody), typ(Attr::LegDrive), typ(Attr::Balance), typ(Attr::Elusiveness));
         let his = 0.003 * low
             + 0.003 * ram
             + skill(r.a(Attr::LowerBody), r.a(Attr::LegDrive) + upright, r.a(Attr::Balance), r.a(Attr::Elusiveness));
         let resist = 1.0
             + typical
+            + 0.005 * pro_gap(level, pos, Attr::LegDrive)
+            + 0.002 * pro_gap(level, pos, Attr::Elusiveness)
             + CARRIER_FIGHT * (his - typical)
             + 0.006 * (self.trait20(c, Attr::Competitiveness) - 10.0)
             + 0.15 * self.lean(c, Tend::Contact)
@@ -5202,7 +5221,11 @@ impl<'a> Sim<'a> {
             let d = &self.agents[i];
             // The thumper (Battering ram on defense): five tackling points.
             let f = 1.0
-                + 0.03 * (d.a(Attr::Tackling) + self.link(i, &[Link::BatteringRam]) - 60.0)
+                + 0.03
+                    * (d.a(Attr::Tackling)
+                        + pro_gap(level, self.player(i).position, Attr::Tackling)
+                        + self.link(i, &[Link::BatteringRam])
+                        - 60.0)
                 + 0.012 * (d.a(Attr::LowerBody) - 60.0)
                 + 0.01 * (self.trait20(i, Attr::Competitiveness) - 10.0)
                 - 0.12 * self.lean(i, Tend::Strip)
@@ -6541,44 +6564,60 @@ pub fn complication(kind: InjuryKind, u: f64) -> f64 {
     1.3 + 1.2 * size * size
 }
 
-/// The serious grade of each kind that a pro club puts straight on injured
-/// reserve (NFL games missed, 2026-12-23): a torn MCL, a meniscus or PCL
-/// repair; an ankle that needs a screw or a TightRope; a hamstring torn off
-/// the bone; a torn labrum, a pectoral, biceps or triceps; a Lisfranc or a
-/// Jones fracture; a nerve or disc in the neck or back; a sports hernia or a
-/// torn adductor; a hand or wrist that needs a plate. Each kind's mild
-/// grades (`injury_weeks`) were sized on the NFL's game-status reports,
-/// which never list a man put on reserve the day after he was hurt: real
-/// 2022-2025, 7.4 of a club's 11 in-season placements a season came
-/// without a report entry (nflverse weekly rosters and injury reports), and
-/// almost half of them stayed there to the season's end. So these come on
-/// top of the mild ones: the share is the serious grade's chance against
-/// the kind's reported injuries, then the serious grade's weeks out, drawn
-/// low-heavy as the rest are. A torn ACL or Achilles, a broken bone, ribs,
-/// a bruise and a concussion have none (their own ranges are the whole of
-/// it; a concussion's long tail is its complication). The NFL only: college
-/// and high school injuries were sized on surveillance that counts every
-/// injury that cost a day, and their week-plus spread reads at real
-/// (`injury_severe_level`). Proposed, not confirmed: every share and range,
-/// set so a world's reserve lists come to real by the week
-/// (`data/real-world/nfl_injured_lists.json`).
-pub const fn severe(k: InjuryKind) -> (f64, f64, f64) {
+/// The serious grades of each kind that a pro club puts straight on injured
+/// reserve (NFL games missed, 2026-12-23): a partial tear or a bad sprain
+/// that heals in six to twelve weeks, and one that needs an operation and
+/// four months or more. Knee: a grade 2 or 3 MCL, a meniscus trim; a
+/// meniscus, PCL or patellar tendon repair. Ankle: a bad sprain; one fixed
+/// with a screw or a TightRope and its ligaments. Shoulder: a sprained AC
+/// joint, a dislocation; a torn labrum or rotator cuff, a pectoral, biceps
+/// or triceps repair. Foot: a stress reaction; a Lisfranc or a Jones
+/// fracture. Hamstring, quad, calf: a partial tear; one torn off the bone.
+/// Neck and back: a nerve; a disc. Groin and hip: a sports hernia; a torn
+/// adductor or hip labrum. Hand and wrist: a plate or a ligament. A broken
+/// bone: a leg or an ankle set by surgery.
+///
+/// Each kind's mild grades (`injury_weeks`) were sized on the NFL's
+/// game-status reports, which never list a man put on reserve the day after
+/// he was hurt: real 2022-2025, 7.4 of a club's 11 in-season placements a
+/// season came without a report entry (nflverse weekly rosters and injury
+/// reports). So these come on top of the mild ones: each grade's chance
+/// against the kind's reported injuries, then its weeks out, drawn
+/// low-heavy as the rest are. The two grades are apart because the real
+/// list is: of the men placed, 40% are back by eight weeks, 46% by ten and
+/// only 52% by fourteen, starters and backups alike, so the men who stay
+/// aren't the ones a club leaves there but the ones who had surgery (one
+/// range of 6 to 32 weeks brought two thirds back). A torn ACL or
+/// Achilles, ribs, a bruise and a concussion have none (their own ranges
+/// are the whole of it; a concussion's long tail is its complication). The
+/// NFL only: college and high school injuries were sized on surveillance
+/// that counts every injury that cost a day, and their week-plus spread
+/// reads at real (`injury_severe_level`). Proposed, not confirmed: every
+/// share and range, set so a world's reserve lists come to real by the week
+/// and by who comes back (`data/real-world/nfl_injured_lists.json`).
+pub const fn severe(k: InjuryKind) -> [(f64, f64, f64); 2] {
     match k {
-        InjuryKind::Knee => (0.42, 8.0, 32.0),
-        InjuryKind::AnkleSprain => (0.12, 6.0, 16.0),
-        InjuryKind::HighAnkleSprain => (0.40, 6.0, 18.0),
-        InjuryKind::Hamstring => (0.16, 6.0, 18.0),
-        InjuryKind::Shoulder => (0.50, 8.0, 32.0),
-        InjuryKind::Foot => (0.40, 8.0, 28.0),
-        InjuryKind::Neck => (0.50, 6.0, 28.0),
-        InjuryKind::Back => (0.20, 6.0, 22.0),
-        InjuryKind::Groin => (0.12, 6.0, 16.0),
-        InjuryKind::Hip => (0.20, 6.0, 18.0),
-        InjuryKind::Quad => (0.20, 6.0, 18.0),
-        InjuryKind::Calf => (0.12, 6.0, 16.0),
-        InjuryKind::Hand => (0.12, 6.0, 14.0),
-        _ => (0.0, 0.0, 0.0),
+        InjuryKind::Knee => [(0.12, 6.0, 12.0), (0.24, 16.0, 36.0)],
+        InjuryKind::AnkleSprain => [(0.05, 6.0, 12.0), (0.05, 14.0, 24.0)],
+        InjuryKind::HighAnkleSprain => [(0.20, 6.0, 12.0), (0.14, 14.0, 24.0)],
+        InjuryKind::Hamstring => [(0.07, 6.0, 12.0), (0.07, 16.0, 28.0)],
+        InjuryKind::Shoulder => [(0.10, 6.0, 12.0), (0.32, 16.0, 32.0)],
+        InjuryKind::Foot => [(0.10, 6.0, 12.0), (0.24, 14.0, 30.0)],
+        InjuryKind::Neck => [(0.10, 6.0, 12.0), (0.32, 16.0, 32.0)],
+        InjuryKind::Back => [(0.07, 6.0, 12.0), (0.10, 14.0, 30.0)],
+        InjuryKind::Groin => [(0.06, 6.0, 12.0), (0.04, 12.0, 20.0)],
+        InjuryKind::Hip | InjuryKind::Quad => [(0.09, 6.0, 12.0), (0.08, 14.0, 28.0)],
+        InjuryKind::Calf => [(0.07, 6.0, 12.0), (0.03, 12.0, 20.0)],
+        InjuryKind::Hand => [(0.08, 6.0, 12.0), (0.02, 12.0, 20.0)],
+        InjuryKind::Fracture => [(0.0, 0.0, 0.0), (0.21, 16.0, 32.0)],
+        _ => [(0.0, 0.0, 0.0); 2],
     }
+}
+
+/// Both serious grades' chance against the kind's reported injuries.
+pub const fn severe_share(k: InjuryKind) -> f64 {
+    let [partial, surgery] = severe(k);
+    partial.0 + surgery.0
 }
 
 /// How much of `severe` a level's games and practices carry: all of it in
@@ -6592,21 +6631,25 @@ pub fn injury_severe_level(level: Level) -> f64 {
 /// of the mild ones. At 0 the mix and the chance are what they were.
 pub fn severe_mix<const N: usize>(mix: &[(InjuryKind, f64); N], sev: f64) -> ([(InjuryKind, f64); N], f64) {
     let total: f64 = mix.iter().map(|e| e.1).sum();
-    let out = mix.map(|(k, wgt)| (k, wgt * (1.0 + sev * severe(k).0)));
+    let out = mix.map(|(k, wgt)| (k, wgt * (1.0 + sev * severe_share(k))));
     let lifted: f64 = out.iter().map(|e| e.1).sum();
     (out, if total > 0.0 { lifted / total } else { 1.0 })
 }
 
 /// Weeks out for an injury of `kind` at a level carrying `sev` of the
-/// serious grades (`severe`): the serious grade's own chance among the
+/// serious grades (`severe`): each serious grade's own chance among the
 /// kind's injuries, then its weeks; otherwise `injury_weeks`. At 0 it draws
 /// exactly as `injury_weeks` does.
 pub fn injury_weeks_in(kind: InjuryKind, sev: f64, rng: &mut Rng) -> f64 {
-    let (share, lo, hi) = severe(kind);
-    let s = sev * share;
-    if s > 0.0 && rng.next() < s / (1.0 + s) {
-        let u = rng.next();
-        return (lo + (hi - lo) * u * u) * complication(kind, u);
+    let share = sev * severe_share(kind);
+    if share > 0.0 {
+        let grades = severe(kind);
+        let r = rng.next() * (1.0 + share);
+        if r < share {
+            let (_, lo, hi) = if r < sev * grades[0].0 { grades[0] } else { grades[1] };
+            let u = rng.next();
+            return (lo + (hi - lo) * u * u) * complication(kind, u);
+        }
     }
     injury_weeks(kind, rng)
 }
@@ -6745,4 +6788,18 @@ pub fn weak_mix<const N: usize>(mix: &[(InjuryKind, f64); N], weak: Option<Weak>
         }
     });
     (out, (total + extra) / total)
+}
+
+/// How far a level's typical man at `pos` sits under the NFL's in a skill:
+/// added to a man's own, it reads him against the men he plays, on the pros'
+/// scale. The tackle fight reads Tackling, Leg Drive and Elusiveness so:
+/// they are technique, and his man's is as far behind. Strength and mass stay
+/// as they are, since a body is a body at any level. Tackling counts six
+/// times what either of the runner's two does, so read raw the gap fell on
+/// the tackler: a typical college tackler was a weak pro, every fight lasted
+/// longer and gained more, and world seed 661's FBS backs ran for 5.80 yards
+/// a carry (real 5.17) with 12.6% of runs stopped for nothing (real 15.3%).
+fn pro_gap(level: crate::player::Level, pos: crate::positions::Position, a: Attr) -> f64 {
+    use super::synthetic::typical;
+    typical(crate::player::Level::NFL, pos, a) - typical(level, pos, a)
 }

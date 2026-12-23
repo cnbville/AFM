@@ -1682,12 +1682,22 @@ fn decides(w: &mut World, s: &mut Scene, t: &Talk) {
         Decider::Grandparent => (2, "I'll have the last word on this.", "His grandmother decides."),
         Decider::Handler => (3, "He listens to me on this. I'll have the last word.", "His trainer decides."),
     };
+    let split = crate::world::family_say::split(w, t.i);
+    let himself = t.himself() || p.family.decider == Decider::Himself;
     let me = scene::your_name(w);
     s.you(&me, "Who has the final say in this?");
     let sp = speaker(w, t);
-    let x = say(w, s, 53, &["recruit.tell.decides".into()], &sp, &base(w, t)).unwrap_or_else(|| plain.into());
+    // A family behind whatever he picks isn't one that wants him elsewhere.
+    let own_call = split.is_some() && code == 0;
+    let x = (!own_call)
+        .then(|| say(w, s, 53, &["recruit.tell.decides".into()], &sp, &base(w, t)))
+        .flatten()
+        .unwrap_or_else(|| if own_call { "It's my call in the end.".into() } else { plain.into() });
     let name = who(w, t);
     s.them(&name, x, Some(note_words.into()));
+    if let Some(d) = split {
+        s.them(&name, d.said(himself, code == 3), crate::world::family_say::file_words(w, t.i));
+    }
     note(w, t, code, Ev::Decides, None);
 }
 
@@ -2990,7 +3000,7 @@ pub fn promise_blocked(w: &World, s: &Scene, kind: &str) -> Option<NoPromise> {
     if let Some(held) = pledge::on_case(w, t.i, t.j) {
         let what = match held {
             pledge::Kind::Usage => usage_words(w, t.id, t.j),
-            k => k.words(w.people[t.i].player.position),
+            k => k.words(pledge::spot_on(w, t.i, t.j)),
         };
         let said = if kind == "usage" { Some(pledge::Kind::Usage) } else { hs_kind(kind) };
         return Some(NoPromise::Held { same: said == Some(held), what });
@@ -3058,13 +3068,23 @@ fn transfer_kind(kind: &str) -> Option<u8> {
     }
 }
 
+/// The spot a typed promise is about: the one your words named, else his.
+pub(crate) fn promised_spot(w: &World, i: usize, p: &scene::PromiseRead) -> crate::positions::Position {
+    p.position
+        .filter(|_| p.kind == "position")
+        .and_then(|k| crate::positions::Position::ALL.get(k as usize).copied())
+        .unwrap_or(w.people[i].player.position)
+}
+
 /// A promise said in a typed line, counted the moment you say it (live
 /// talks v3, question 4): the chip's promise (`pledge::make`, or a
 /// transfer's `portal::promise`), with a usage term when your words named
-/// one. Returns your promise in words and how far he believes it, or None
-/// when the talk can't make one (one made already, your offer isn't out,
-/// no place for him).
-pub fn promise_typed(w: &mut World, s: &Scene, kind: &str, term: Option<super::usage::Usage>) -> Option<(String, f64)> {
+/// one, on the spot your words named (`PromiseRead::position`). Returns
+/// your promise in words and how far he believes it, or None when the talk
+/// can't make one (one made already, your offer isn't out, no place for
+/// him).
+pub fn promise_typed(w: &mut World, s: &Scene, p: &scene::PromiseRead) -> Option<(String, f64)> {
+    let (kind, term) = (p.kind.as_str(), p.usage);
     let t = talk(w, s)?;
     if !can_promise_now(w, s) {
         return None;
@@ -3081,12 +3101,12 @@ pub fn promise_typed(w: &mut World, s: &Scene, kind: &str, term: Option<super::u
         };
         return Some((what, belief));
     }
-    let pos = w.people[t.i].player.position;
+    let pos = promised_spot(w, t.i, p);
     let (k, made) = match (kind, term) {
         ("usage", Some(u)) => (pledge::Kind::Usage, pledge::make_usage(w, t.i, t.j, u, t.ear)),
         _ => {
             let k = hs_kind(kind)?;
-            (k, pledge::make(w, t.i, t.j, k, t.ear))
+            (k, pledge::make_at(w, t.i, t.j, k, pos, t.ear))
         }
     };
     let (_, belief) = made?;

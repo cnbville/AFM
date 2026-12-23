@@ -1,0 +1,61 @@
+{
+ "source": "Public write-ups read through web search on 2026-12-23; the sites themselves are blocked from the build machine, so each number is as the write-up quotes it",
+ "mock_drafts": {
+  "scoring": "The Huddle Report's: a point for each first-rounder named and two more for the right club, 96 at most",
+  "median_2026": 37,
+  "top_10_average_2026": 46,
+  "best_five_year_averages": [
+   42.0,
+   42.4
+  ],
+  "record": 59,
+  "record_named": 27,
+  "record_right_club": 16,
+  "named_27_or_more": {
+   "2016": "2 of 56 mocks",
+   "2017": "34 of 62 mocks"
+  },
+  "best_2024": {
+   "named": 29,
+   "right_club": 15
+  },
+  "reads_as": "25 to 27 of 32 first-rounders named and 5 to 9 on the right club",
+  "urls": [
+   "https://www.mockdraftscores.com/how-accurate-are-mock-drafts",
+   "https://www.yardbarker.com/nfl/articles/nfl_draft_experts_draft_accuracy_who_was_best/s1_17100_43516212",
+   "https://www.bloggingtheboys.com/2016/5/7/11606510",
+   "https://www.bloggingtheboys.com/2017/5/1/15493170"
+  ]
+ },
+ "big_boards": {
+  "consensus_overlap": 0.8,
+  "what": "share of a consensus board's best X who go in the first X picks, about the same for every X",
+  "urls": [
+   "https://www.pff.com/news/draft-pff-data-study-can-the-consensus-big-board-really-predict-the-2021-nfl-draft"
+  ]
+ },
+ "advisory_committee": {
+  "first_or_second_grade_went_in_first_two_rounds_2014_2024": 0.879,
+  "men": 214,
+  "round_1_grade_went_there_2012_2014": 0.737,
+  "round_2_grade": 0.854,
+  "round_3_grade": 0.529,
+  "third_or_lower_undrafted_2012_2014": 0.53,
+  "urls": [
+   "https://operations.nfl.com/the-players/development-pipeline/college-advisory-committee/",
+   "https://www.nfl.com/news/story/0ap2000000365987"
+  ]
+ },
+ "early_entrants": {
+  "2021": 128,
+  "2022": 100,
+  "2023": 82,
+  "2024": 58,
+  "2025": 70,
+  "2026": 63,
+  "undrafted": {
+   "2021": 28,
+   "2024": 5
+  }
+ }
+}

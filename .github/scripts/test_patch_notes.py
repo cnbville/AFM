@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Checks for patch_notes.py: reading a PR body, the game-change test, and the two entries."""
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import patch_notes as pn  # noqa: E402
@@ -50,6 +53,61 @@ class T(unittest.TestCase):
         self.assertEqual(pn.pr_number("Merge pull request #428 from a/b"), 428)
         self.assertEqual(pn.pr_number("Team page: x (#398)"), 398)
         self.assertIsNone(pn.pr_number("Merge main into the stale follow-up"))
+
+    def test_a_merge_group_stands_as_its_pull_requests(self):
+        def git(*args):
+            r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], capture_output=True, text=True, check=True)
+            return r.stdout.strip()
+
+        def change(name, subject):
+            with open(name, "w") as f:
+                f.write(subject)
+            git("add", name)
+            git("commit", "-qm", subject)
+
+        here = os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            os.chdir(d)
+            try:
+                git("init", "-qb", "main")
+                change("a", "start")
+                base = git("rev-parse", "HEAD")
+                for n in (7, 8):
+                    git("checkout", "-qb", f"lane{n}", base)
+                    change(f"lane{n}.rs", f"lane {n}, first try")
+                    change(f"lane{n}.rs", f"lane {n}")
+                git("checkout", "-qb", "group", base)
+                for n in (7, 8):
+                    git("merge", "-q", "--no-ff", "-m", f"Merge pull request #{n} from x/lane{n}", f"lane{n}")
+                change("fix.rs", "Make the two fit")
+                git("checkout", "-q", "main")
+                change("b", "On its own (#6)")
+                git("merge", "-q", "--no-ff", "-m", "Merge pull request #9 from x/group", "group")
+                git("checkout", "-qb", "lane10", base)
+                change("lane10.rs", "lane 10")
+                git("checkout", "-q", "main")
+                git("merge", "-q", "--no-ff", "-m", "Merge pull request #10 from x/lane10", "lane10")
+                got = pn.commits_between(base, "HEAD", [])
+                files = git("diff", "--name-only", f"{got[1]['sha']}^1", got[1]["sha"])
+            finally:
+                os.chdir(here)
+        self.assertEqual([c["pr"] for c in got], [6, 7, 8, 10])
+        self.assertEqual(files, "lane7.rs")
+
+    def test_a_pull_request_in_two_groups_counts_once(self):
+        def c(pr):
+            return {"sha": "x", "subject": "s", "pr": pr, "game": True}
+
+        builds = {"a": [c(7), c(8), c(None)], "b": [c(8), c(9), c(9), c(None)]}
+
+        class Prs:
+            def get(self, n, refresh=False):
+                return None
+
+        chain = [(1, "0", "2026-12-23"), (2, "a", "2026-12-23"), (3, "b", "2026-12-24")]
+        with unittest.mock.patch.object(pn, "commits_between", lambda base, sha, pats: builds[sha]):
+            got = pn.build_entries(chain, Prs(), [], set())
+        self.assertEqual([[i["pr"] for i in e["items"]] for e in got], [[9, None], [7, 8, None]])
 
     def test_game_files(self):
         pats = pn.ignore_patterns()

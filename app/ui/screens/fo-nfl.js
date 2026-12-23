@@ -1,8 +1,9 @@
 // Front office screens: the NFL desk (lane 10). Your front office's home,
 // the cap sheet by year, expiring deals with tags and tenders, the
 // negotiation room, free agency, the trade desk and roster moves (the cut
-// to 53, the practice squad, the waiver wire). Every number is the
-// league's or your staff's read; a player's hidden wants never show.
+// to 53 until the final cuts, then the 53 day by day and injured reserve;
+// the practice squad, the waiver wire). Every number is the league's or
+// your staff's read; a player's hidden wants never show.
 "use strict";
 
 Object.assign(CRUMBS, {
@@ -123,7 +124,7 @@ screens.fo_cap = async (a) => {
     { k: "gtd_left", t: "Gtd left", tip: "Pay still guaranteed from this league year on", f: (r) => (r.gtd_left ? foM(r.gtd_left) : '<span class="muted">-</span>') },
     { k: "dead", t: "Dead if cut", div: true, v: (r) => r.cut.dead, f: (r) => foM(r.cut.dead) },
     { k: "saves", t: "Saves", tip: "Cap room a release frees this year", v: (r) => r.cut.saves, f: (r) => `<span class="${r.cut.saves < 0 ? "neg" : "pos"}">${foM(r.cut.saves)}</span>` },
-    { k: "act", t: "", f: (r) => (r.where === "Practice squad" ? `<span class="muted">Squad</span>` : foBtn("capmove", "Restructure or release", { id: r.id, name: r.name, voids: x.voids_ok ? 1 : 0, re: r.can_restructure ? 1 : 0, last: r.last_year ? 1 : 0, dead: r.cut.dead, saves: r.cut.saves, dj: r.cut.dead_june1, dj2: r.cut.dead_june1_next, sj: r.cut.saves_june1, june1: x.after_june1 ? 0 : 2 - x.june1_used })) },
+    { k: "act", t: "", f: (r) => (r.where === "Practice squad" ? `<span class="muted">Squad</span>` : foBtn("capmove", "Restructure or release", { id: r.id, name: r.name, voids: x.voids_ok ? 1 : 0, re: r.can_restructure ? 1 : 0, last: r.last_year ? 1 : 0, dead: r.cut.dead, saves: r.cut.saves, dj: r.cut.dead_june1, dj2: r.cut.dead_june1_next, sj: r.cut.saves_june1, june1: x.after_june1 ? 0 : 2 - x.june1_used, split: x.after_june1 ? 1 : 0 })) },
   ];
   const dead = x.dead.map((d) => `<tr><td class="l">${d.year}</td><td class="l">${playerLink(d.id, d.name)}</td><td class="l">${esc(d.why)}</td><td>${foM(d.amount)}</td></tr>`).join("") || `<tr><td class="l" colspan="4">${stEmpty("", "No dead money on the books.")}</td></tr>`;
   const picks = x.picks.map(foPick).join("") || '<span class="muted">No picks.</span>';
@@ -277,7 +278,7 @@ screens.fo_market = async () => {
   return `<div class="film"><div class="pad fo">
     ${foHead(x.team, "Free agency", `<b>${esc(x.phase)}.</b> The negotiating window opens ${esc(x.opens)}; the league year ${esc(x.league_year)}. Your offers sit beside every other club's, and each player takes the one that fits what he wants. Room ${foM(x.room)} · roster ${x.roster} of ${x.limit}.`, foOwner("free_agency", x.owner))}
     <div class="filters">${posSeg}${stToggle('data-act="fo" data-fo="mstreet"', f.street, "Include the street")}${stToggle('data-act="fo" data-fo="mmine"', f.mine, "Your talks only")}</div>
-    ${table("fo_market", cols, rows, { sort: "market", empty: "Nobody on the market fits." })}
+    ${table("fo_market", cols, rows, { sort: "market", empty: "Nobody on the market fits.", none: stFiltered("fo_market", "Nobody on the market matches.", [f.pos && esc((x.positions.find((p) => p[0] === f.pos) || [f.pos, f.pos])[1]), f.mine && "Your talks only"], () => Object.assign(f, { pos: "", mine: false })) })}
   </div></div>`;
 };
 
@@ -335,15 +336,64 @@ screens.fo_trades = async (a = {}) => {
   </div></div>`;
 };
 
-// ---------- Roster moves: the cut, the squad, the wire ----------
+// ---------- Roster moves: the cut, the 53, the squad, reserve, the wire ----------
+// A button whose move isn't open for him today: greyed, with why.
+const foOff = (text, why) => `<button class="st-btn small glass" disabled title="${esc(why)}">${esc(text)}</button>`;
+// The 53 from the final cuts to the end of the season: every move lands
+// today, with today's cost, and the game asks before each.
+function foSeason53(x) {
+  const c = (r) => r.cut || {};
+  const cols = [
+    { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name, "Contract") },
+    { k: "pos", t: "Pos", l: true },
+    { k: "age", t: "Age" },
+    { k: "class", t: "Exp", l: true, v: (r) => classRank(r.class) },
+    { k: "ovr", t: "Rating", v: (r) => mid(r.ovr), f: (r) => range(r.ovr, null, { p: r.id, k: "ovr" }) },
+    { k: "out", t: "Health", l: true, v: (r) => r.out, f: (r) => (r.out ? `<span class="dot bad"></span>Out ${r.out} wk` : '<span class="muted">Healthy</span>') },
+    { k: "hit", t: "Cap hit", div: true, f: (r) => foM(r.hit) },
+    { k: "dead", t: "Dead now", tip: "Dead money on this year's cap if you release him today", v: (r) => c(r).dead || 0, f: (r) => foM(c(r).dead) },
+    { k: "next", t: "Next year", tip: "Dead money a release today leaves on next year's cap", v: (r) => c(r).next || 0, f: (r) => (c(r).next ? foM(c(r).next) : '<span class="muted">-</span>') },
+    { k: "settle", t: "Settlement", tip: "What a hurt player is owed if you release him today: his pay for the weeks he is expected to miss", v: (r) => c(r).settle || 0, f: (r) => (c(r).settle ? foM(c(r).settle) : '<span class="muted">-</span>') },
+    { k: "saves", t: "Saves", tip: "Cap room a release today frees this year, before a settlement", v: (r) => c(r).saves || 0, f: (r) => `<span class="${c(r).saves < 0 ? "neg" : "pos"}">${foM(c(r).saves)}</span>` },
+    { k: "waivers", t: "Leaves by", l: true, div: true, tip: "Waivers: any club can claim him and his contract until 4 PM ET the next day. Free agent: he can sign anywhere at once.", v: (r) => (r.waivers ? "Waivers" : "Free agent"), f: (r) => (r.waivers ? "Waivers" : "Free agent") },
+    { k: "act", t: "", l: true, f: (r) => `<span class="fo-rowacts">${foBtn("letgo", "Release", { id: r.id })}${r.squad.ok ? foBtn("tosquad", "To the squad", { id: r.id }) : foOff("To the squad", r.squad.t)}${r.ir.ok ? foBtn("irput", "Injured reserve", { id: r.id }) : r.out ? foOff("Injured reserve", r.ir.t) : ""}</span>` },
+  ];
+  const coming = x.coming.length ? `<p class="sub">On waivers, back to your squad if no club claims him: ${x.coming.map((r) => playerLink(r.id, r.name)).join(", ")}.</p>` : "";
+  return `<p class="sub"><b>${x.rows.length} of ${x.limit}</b> on the 53 · ${x.squad} of ${x.squad_limit} on the squad · ${x.reserve.length} on injured reserve · cap room <b class="${x.room < 0 ? "neg" : ""}">${foM(x.room)}</b>. The final cuts are made: a move lands today, at the cost shown.${x.deadline ? ` Players with four seasons skip waivers until the trade deadline (${esc(x.deadline)}).` : " Since the trade deadline every player released goes through waivers."}${x.squad + x.coming.length >= x.squad_limit ? " Your squad is full: release a squad player before you send one down." : ""}</p>${coming}
+    ${table("fo_53", cols, x.rows, { pin: 2, groupBy: (r) => r.pos, groups: [{ t: "", span: 6 }, { t: "Released today", span: 5, div: true }, { t: "Moves", span: 2, div: true }], empty: "Nobody on your roster." })}`;
+}
+// Your men on reserve: who can come back, and the returns you have left.
+function foReserve(x) {
+  const c = (r) => r.cut || {};
+  const cols = [
+    { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) },
+    { k: "pos", t: "Pos", l: true },
+    { k: "age", t: "Age" },
+    { k: "ovr", t: "Rating", v: (r) => mid(r.ovr), f: (r) => range(r.ovr, null, { p: r.id, k: "ovr" }) },
+    { k: "list", t: "List", l: true, tip: "PUP: the physically unable to perform list. Coming off it uses no return.", v: (r) => (r.pup ? "PUP" : "Injured reserve"), f: (r) => (r.pup ? "PUP" : "Injured reserve") },
+    { k: "out", t: "Back in", l: true, v: (r) => (r.over ? 99 : r.out), f: (r) => (r.over ? '<span class="muted">Out for the season</span>' : r.out ? `${r.out} week${r.out === 1 ? "" : "s"}` : '<span class="st-pill good">Healed</span>') },
+    { k: "hit", t: "Cap hit", div: true, f: (r) => foM(r.hit) },
+    { k: "dead", t: "Dead if released", v: (r) => c(r).dead || 0, f: (r) => foM(c(r).dead) },
+    { k: "settle", t: "Settlement", tip: "What a hurt player is owed if you release him today: his pay for the weeks he is expected to miss", v: (r) => c(r).settle || 0, f: (r) => (c(r).settle ? foM(c(r).settle) : '<span class="muted">-</span>') },
+    { k: "act", t: "", l: true, div: true, f: (r) => `<span class="fo-rowacts">${r.back.ok ? foBtn("irback", "Bring him back", { id: r.id }, "primary") : foOff("Bring him back", r.back.t)}${foBtn("letgo", "Release", { id: r.id })}</span>` },
+  ];
+  return `<p class="sub">A player on injured reserve frees his spot on the 53 and still counts on the cap. ${x.returns ? `<b>${x.returns_left} of ${x.returns}</b> returns left this season · ` : ""}${x.rows.length} of ${x.limit} on the 53.</p>
+    <div class="filters">${foOwner("injured_reserve", x.ir_owner)}</div>
+    ${table("fo_ir", cols, x.reserve, { sort: "hit", empty: "Nobody on injured reserve." })}`;
+}
 screens.fo_moves = async () => {
-  const tab = keep("fomoves", { t: "Cut to 53" });
-  const tabs = ["Cut to 53", "Practice squad", "Waiver wire"];
+  const tab = keep("fomoves", { t: "" });
+  // The final cuts turn the page over: until then the cut to plan, from
+  // then to the end of the season the roster you change by the day.
+  const x53 = await api("fo_cutdown");
+  const tabs = x53.season ? ["The 53", "Practice squad", "Injured reserve", "Waiver wire"] : ["Cut to 53", "Practice squad", "Waiver wire"];
+  if (!tabs.includes(tab.t)) tab.t = tabs[0];
   let body = "";
-  let team = null;
-  if (tab.t === "Cut to 53") {
-    const x = await api("fo_cutdown");
-    team = x.team;
+  let team = x53.team;
+  if (tab.t === "The 53") body = foSeason53(x53);
+  else if (tab.t === "Injured reserve") body = foReserve(x53);
+  else if (tab.t === "Cut to 53") {
+    const x = x53;
     const final = (r) => r.plan || r.staff;
     const n = (k) => x.rows.filter((r) => final(r) === k).length;
     // The staff's call is a choice of its own, picked until you make one.
@@ -367,8 +417,8 @@ screens.fo_moves = async () => {
   } else if (tab.t === "Practice squad") {
     const x = await api("fo_squad");
     team = x.team;
-    const sq = x.squad.map((r) => `<tr><td class="l">${playerLink(r.id, r.name)}</td><td class="l">${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td>${r.elevations}</td><td>${x.protect ? `<label class="fo-check"><input type="checkbox" data-fo-protect="${r.id}" ${r.protected ? "checked" : ""}> Protect</label>` : ""}</td><td>${foBtn("signup", "Sign to the 53", { id: r.id })}</td></tr>`).join("") || `<tr><td class="l" colspan="7">${stEmpty("", "Nobody on the squad.")}</td></tr>`;
-    const st = x.street.map((r) => `<tr><td class="l">${playerLink(r.id, r.name)}</td><td class="l">${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td class="l">${r.team ? teamLink(r.team) : '<span class="muted">Unsigned</span>'}</td><td>${x.open ? foBtn("signsquad", "Sign to the squad", { id: r.id }) : ""}</td></tr>`).join("");
+    const sq = x.squad.map((r) => `<tr><td class="l">${playerLink(r.id, r.name)}</td><td class="l">${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td>${r.elevations}</td><td>${x.protect ? `<label class="fo-check"><input type="checkbox" data-fo-protect="${r.id}" ${r.protected ? "checked" : ""}> Protect</label>` : ""}</td><td><span class="fo-rowacts">${foBtn("signup", "Sign to the 53", { id: r.id })}${foBtn("letgo", "Release", { id: r.id })}</span></td></tr>`).join("") || `<tr><td class="l" colspan="7">${stEmpty("", "Nobody on the squad.")}</td></tr>`;
+    const st = x.street.map((r) => `<tr><td class="l">${playerLink(r.id, r.name)}</td><td class="l">${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td class="l">${r.team ? teamLink(r.team) : '<span class="muted">Unsigned</span>'}</td><td>${x.open ? foBtn("signsquad", "Sign", { id: r.id }) : ""}</td></tr>`).join("");
     body = `<p class="sub">${x.squad.length} of ${x.limit} on the squad · roster ${x.roster} of ${x.roster_limit}. ${x.protect ? `Protect up to ${x.protect} a week: other clubs can sign the rest to their 53.` : ""} ${x.open ? "" : "Squads are formed at cutdown."}</p>
       <div class="filters">${foOwner("practice_squad", x.owner)}</div>
       <div class="grid2"><div class="panel"><h2>Your squad</h2>${stTable("", `<tr><th class="l">Player</th><th class="l">Pos</th><th>Age</th><th>Rating</th><th title="Game-day elevations this season">Elev.</th><th></th><th></th></tr>`, sq)}</div>
@@ -408,10 +458,13 @@ async function foCapMove(kind, id, name, cap) {
     if (v != null) await foDo("fo_restructure", { id, voids: Number(v) });
     return;
   }
+  // Only before 1 June is there a way to choose; the game asks either way,
+  // with the cost.
   const split = c.june1 > 0 && (c.dj2 > 0 || c.dj !== c.dead);
+  if (!split) { await foDo("fo_release", { id, june1: false }); return; }
   const v = await foChoose(`Release ${name}`, "Every later year's bonus spread lands on the cap, with any guaranteed pay he's owed.", [
     { v: "now", t: `Release now · ${foM(c.dead)} dead, ${c.saves >= 0 ? "saves" : "costs"} ${foM(Math.abs(c.saves || 0))}` },
-    ...(split ? [{ v: "june1", t: `Post-June 1 designation · ${foM(c.dj)} dead now, ${foM(c.dj2)} next year`, s: `Saves ${foM(c.sj)} this year once 1 June passes. ${c.june1} of 2 left this year.` }] : []),
+    { v: "june1", t: `Post-June 1 designation · ${foM(c.dj)} dead now, ${foM(c.dj2)} next year`, s: `Saves ${foM(c.sj)} this year once 1 June passes. ${c.june1} of 2 left this year.` },
   ]);
   if (v) await foDo("fo_release", { id, june1: v === "june1" });
 }
@@ -481,9 +534,10 @@ document.addEventListener("click", async (ev) => {
         const opts = [];
         if (Number(d.re) && !Number(d.last)) opts.push({ v: "re0", t: "Restructure over the years left", s: "His base above the minimum becomes a signing bonus spread over his deal: room now, more on later caps." });
         if (Number(d.re) && Number(d.voids)) opts.push({ v: "re2", t: "Restructure with two void years", s: "Spreads it further; what's left lands on the cap the year the deal voids." });
-        opts.push({ v: "now", t: `Release him now · ${foM(Number(d.dead))} dead, ${Number(d.saves) >= 0 ? "saves" : "costs"} ${foM(Math.abs(Number(d.saves)))}`, s: "Every later year's bonus spread lands on this year's cap, with any guaranteed pay he's owed." });
+        opts.push({ v: "now", t: `Release him now · ${foM(Number(d.dead))} dead, ${Number(d.saves) >= 0 ? "saves" : "costs"} ${foM(Math.abs(Number(d.saves)))}`, s: `${Number(d.split) ? "This year's share of his bonus lands now, the rest next year" : "Every later year's bonus spread lands on this year's cap"}, with any guaranteed pay he's owed.` });
         if (Number(d.june1) > 0 && (Number(d.dj2) > 0 || Number(d.dj) !== Number(d.dead))) opts.push({ v: "june1", t: `Release with a post-June 1 designation · ${foM(Number(d.dj))} dead now, ${foM(Number(d.dj2))} next year`, s: `Saves ${foM(Number(d.sj))} once 1 June passes. ${d.june1} of 2 left this year.` });
-        const v = await foChoose(d.name, "", opts);
+        // A release is all there is: the game asks, with the cost.
+        const v = opts.length === 1 ? "now" : await foChoose(d.name, "", opts);
         if (v === "re0" || v === "re2") await foDo("fo_restructure", { id, voids: v === "re2" ? 2 : 0 });
         else if (v === "now" || v === "june1") await foDo("fo_release", { id, june1: v === "june1" });
         break;
@@ -527,6 +581,11 @@ document.addEventListener("click", async (ev) => {
       case "mmine": { const f = keep("fomarket", {}); f.mine = !f.mine; foRedraw(); break; }
       case "mtab": keep("fomoves", {}).t = d.t; foRedraw(); break;
       case "plan": await foDo("fo_plan", { id, cut: d.cut || null }); break;
+      // Roster moves in season: each asks first, with today's cost.
+      case "letgo": await foDo("fo_release", { id, june1: false }); break;
+      case "tosquad": await foDo("fo_to_squad", { id }); break;
+      case "irput": await foDo("ir_place", { id }); break;
+      case "irback": await foDo("ir_back", { id }); break;
       case "signup": await foDo("fo_sign_up", { id }); break;
       case "signsquad": await foDo("fo_sign_squad", { id }); break;
       case "claim": await foDo("fo_claim", { id, on: d.on === "1" }); break;

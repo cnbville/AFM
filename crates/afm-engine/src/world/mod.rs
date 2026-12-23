@@ -35,12 +35,14 @@ pub mod decisions;
 pub mod desk;
 pub mod dev_gap;
 pub mod developer;
+pub mod draft_scale;
 pub(crate) mod early_entry;
 pub mod editor;
 pub mod eligibility;
 pub(crate) mod elsewhere;
 pub mod ethnicity;
 pub mod fame;
+pub mod family_say;
 pub mod finance;
 pub mod folk;
 pub(crate) mod follow_recruiter;
@@ -59,6 +61,7 @@ pub mod growth;
 pub mod guide;
 pub mod help;
 pub mod high_school;
+pub mod hs_assistants;
 pub mod hs_playoffs;
 pub(crate) mod hs_staff;
 pub(crate) mod hs_transfer;
@@ -67,6 +70,7 @@ pub mod hunt;
 pub mod infractions;
 pub mod kept;
 pub(crate) mod league_rota;
+pub mod led;
 pub mod legacy;
 pub mod live_seat;
 pub mod looks;
@@ -105,6 +109,7 @@ pub mod pronoun;
 pub mod records;
 pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
+pub mod rest;
 pub mod road_marks;
 pub mod sandbox;
 pub mod scan;
@@ -130,10 +135,13 @@ pub mod systems;
 pub mod tally;
 pub mod tape;
 pub mod times;
+pub(crate) mod transfer_habit;
 pub mod trends;
+pub mod under_limit;
 pub mod units;
 pub mod voters;
 mod which_season;
+pub(crate) mod who_leaves;
 pub mod wlog;
 pub mod yours;
 
@@ -409,8 +417,8 @@ pub struct Later {
     /// One of the House settlement's designated student-athletes: a walk-on
     /// his school would have had to cut to reach the 105 limit, named on
     /// the day it planned its first class under the limit
-    /// (`counts::designate`). While he pays his own way he takes no place
-    /// under the limit, at any school, for the rest of his eligibility.
+    /// (`counts::designate`). He takes no place under the limit, at any
+    /// school, on scholarship or not, for the rest of his eligibility.
     pub designated: bool,
     /// His role before he transferred, until his first season at the new school is logged.
     pub(crate) transfer_from: Option<PlayingTime>,
@@ -1081,6 +1089,11 @@ pub struct World {
     /// log instead.
     #[serde(default)]
     pub(crate) portal_landings: recruiting::PortalLandings,
+    /// The starters each staff expects to lose to the winter window ahead,
+    /// read each Monday for its class plan (`who_leaves`). A file from
+    /// before it is read when it loads.
+    #[serde(default)]
+    pub(crate) leaves: who_leaves::Leaves,
     /// The version of the pros' roles (`pro::role::PRO_ROLE_REV`): a file
     /// saved before code oddity 29's fix reads 0 and has every pro's role
     /// written from his seasons when it loads.
@@ -1388,6 +1401,10 @@ pub struct World {
     /// ladder of milestones (the program's bar, lane PB1, `bar`).
     #[serde(default)]
     pub bars: bar::Bars,
+    /// The games this season and last that a stand-in led, or a man who left
+    /// his job in season (`led`).
+    #[serde(default)]
+    pub led: Vec<led::Led>,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -1963,6 +1980,7 @@ impl World {
             nil_rev: nil_bid::NIL_REV,
             nil_book: Default::default(),
             portal_landings: Default::default(),
+            leaves: Default::default(),
             pro_role_rev: pro::role::PRO_ROLE_REV,
             standing_rev: staff::STANDING_REV,
             developer_rev: developer::DEVELOPER_REV,
@@ -2057,6 +2075,7 @@ impl World {
             capital: Default::default(),
             infractions: infractions::Infractions::new(),
             bars: Default::default(),
+            led: Vec::new(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).
@@ -2441,30 +2460,8 @@ impl World {
     /// brand (and every boy in a state without one).
     fn draw_home_ties(&mut self, start: usize) {
         let seed = self.options.seed as u64;
-        let year = self.year;
-        let mut by_state: Vec<Vec<(usize, f64)>> = vec![Vec::new(); 51];
-        let mut national: Vec<(usize, f64)> = Vec::new();
-        for p in &self.programs {
-            if !matches!(p.division, Division::FBS | Division::FCS) || !p.plays(year) {
-                continue;
-            }
-            let pull = p.fans * (0.3 + p.grades[program::GradeCat::Tradition as usize] / 100.0);
-            by_state[p.state].push((p.id, pull));
-            if p.division == Division::FBS {
-                national.push((p.id, pull * p.prestige_rel * p.prestige_rel));
-            }
-        }
-        let pick = |list: &[(usize, f64)], u: f64| -> Option<usize> {
-            let total: f64 = list.iter().map(|x| x.1).sum();
-            let mut left = u * total;
-            for &(id, wgt) in list {
-                if left < wgt {
-                    return Some(id);
-                }
-                left -= wgt;
-            }
-            list.last().map(|x| x.0)
-        };
+        let (by_state, national) = self.fan_bases();
+        let pick = by_fans;
         // Who feels the pull comes from his family as much as from chance
         // (minor bug 89): a settled home, and a parent or grandparent making
         // the choice, keep a boy closer. Read against his own class, so each
@@ -2502,7 +2499,38 @@ impl World {
             let list = if local.is_empty() || season::key_uniform(seed ^ 0x57A4, id) < 0.2 { &national } else { local };
             person.childhood_team =
                 pick(list, season::key_uniform(seed ^ 0x57A5, id)).map(|t| u16::try_from(t).expect("a program index"));
+            family_say::draw_past(person, seed, local, &national, pick);
         }
+    }
+
+    /// The parents' old schools of the given people (`family_say`).
+    pub(crate) fn draw_pasts(&mut self, who: &[usize]) {
+        let seed = self.options.seed as u64;
+        let (by_state, national) = self.fan_bases();
+        for &i in who {
+            let p = &mut self.people[i];
+            family_say::draw_past(p, seed, &by_state[p.home_state], &national, by_fans);
+        }
+    }
+
+    /// The programs a family can have grown up with, by state and across the
+    /// country, each with how many people it pulls (its fan base and its
+    /// tradition).
+    fn fan_bases(&self) -> (Vec<FanBases>, FanBases) {
+        let year = self.year;
+        let mut by_state: Vec<FanBases> = vec![Vec::new(); 51];
+        let mut national: FanBases = Vec::new();
+        for p in &self.programs {
+            if !matches!(p.division, Division::FBS | Division::FCS) || !p.plays(year) {
+                continue;
+            }
+            let pull = p.fans * (0.3 + p.grades[program::GradeCat::Tradition as usize] / 100.0);
+            by_state[p.state].push((p.id, pull));
+            if p.division == Division::FBS {
+                national.push((p.id, pull * p.prestige_rel * p.prestige_rel));
+            }
+        }
+        (by_state, national)
     }
 
     /// Athlete first (topic 5.2): each high school's head coach places the
@@ -2879,7 +2907,8 @@ fn new_kid(
         },
         &mut rng,
     );
-    let family = generate_family(&bg, Some(structure), &mut rng);
+    let mut family = generate_family(&bg, Some(structure), &mut rng);
+    background::listens(&mut family, &player.personality);
     apply_background(&mut player, &mut bg, &family, &mut rng);
     people::sync_new(&mut player, &bg, &family);
     // Drawn with the odds of the position his body fits now, before any
@@ -2937,6 +2966,23 @@ fn new_kid(
         looks: looks::Looks::new(seed_world, id),
         later: Default::default(),
     }
+}
+
+/// Programs, each with how many people it pulls (`World::fan_bases`).
+type FanBases = Vec<(usize, f64)>;
+
+/// The program at `u` (0 to 1) of a list weighted by its pull
+/// (`World::fan_bases`).
+fn by_fans(list: &[(usize, f64)], u: f64) -> Option<usize> {
+    let total: f64 = list.iter().map(|x| x.1).sum();
+    let mut left = u * total;
+    for &(id, wgt) in list {
+        if left < wgt {
+            return Some(id);
+        }
+        left -= wgt;
+    }
+    list.last().map(|x| x.0)
 }
 
 /// Many people found by id in one read (speed lane SP4). A binary search

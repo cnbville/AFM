@@ -760,7 +760,7 @@ fn promise_words(p: &Promise, v: Voice) -> String {
         PromiseKind::Recruit(k, at) => match pledge::Kind::of(k) {
             Some(pledge::Kind::Start) => format!("a start in {} first season", v.his()),
             Some(pledge::Kind::Role) => format!("a real role in {} first season", v.his()),
-            Some(pledge::Kind::Position) => format!("that {} stay at {}", v.hed(), spot(at)),
+            Some(pledge::Kind::Position) => format!("that {} play {}", v.hed(), spot(at)),
             Some(pledge::Kind::Early) => "an early chance to play".into(),
             Some(pledge::Kind::NoRedshirt) => "no redshirt year".into(),
             Some(pledge::Kind::Usage) | None => {
@@ -768,6 +768,7 @@ fn promise_words(p: &Promise, v: Voice) -> String {
             }
         },
         PromiseKind::Position(at) => format!("that {} stay at {}", v.hed(), spot(at)),
+        PromiseKind::Move(at) => format!("a move to {}", spot(at)),
         PromiseKind::Usage => p.terms.usage.map_or_else(|| "how he'd use you".into(), |u| you_words(&u.words(), v)),
         PromiseKind::Draft(r) if r >= 7 => format!("that his club would draft {}", v.him()),
         PromiseKind::Draft(1) => format!("that his club would take {} in the first round", v.him()),
@@ -1076,6 +1077,7 @@ fn moods(w: &World, id: u32, out: &mut Vec<String>) {
             (Reason::Discipline, false) => "you felt the coach treated you unfairly over discipline",
             (Reason::Praise, _) => "the coach praised you in public",
             (Reason::Benched, _) => "the coach benched you",
+            (Reason::CameIn, _) => "the coach put you in when it mattered",
             (Reason::JobWon, _) => "you won a bigger role",
             (Reason::LongInjury, _) => "you went down with a long injury",
             (Reason::SeasonOver, _) => "an injury ended your season",

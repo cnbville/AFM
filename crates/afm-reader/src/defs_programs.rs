@@ -305,7 +305,7 @@ pub const CHECKS: &[Check] = &[
         scale: 1.0,
         years: None,
         detail: None,
-        real: Real::Fixed(5.8, r#"ESPN FBS rosters 2022-24 (recruiting.rs real_roster)"#, r#"2022-2024"#),
+        real: Real::Fixed(5.8, r#"ESPN FBS rosters 2022-24 (athlete.rs college_roster)"#, r#"2022-2024"#),
         tol: (0.1, 0.25, 0.0),
         needs: W,
         how: r#"College quarterbacks at FBS programs today over the FBS programs with players."#,
@@ -1523,7 +1523,7 @@ pub const PANELS: &[Panel] = &[
         area: "C20",
         title: r#"FBS players a roster by position"#,
         kind: "bars",
-        note: r#"College players at FBS programs today per program, by position, against the real FBS rosters (ESPN 2022-24, about 118 listed; `recruiting.rs` real_roster)."#,
+        note: r#"College players at FBS programs today per program, by position, against the real FBS rosters (ESPN 2022-24, about 118 listed; `athlete.rs` college_roster)."#,
         sql: r#"WITH r(pos, v) AS (VALUES ('QB', 5.8), ('RB', 8.5), ('WR', 16.2), ('TE', 7.4), ('OT', 9.36), ('IOL', 10.14), ('EDGE', 9.1), ('DT', 8.4), ('LB', 14.6), ('CB', 10.21), ('S', 11.99), ('K', 3.5), ('P', 2.0), ('LS', 2.5)),
          t AS (SELECT COUNT(DISTINCT x.college) AS n FROM people x JOIN programs p ON p._row = x.college WHERE x.stage = 'College' AND p.division = 'FBS')
          SELECT r.pos AS label, ROUND(1.0 * COUNT(x._row) / (SELECT n FROM t), 2) AS world, r.v AS real FROM r

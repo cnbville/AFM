@@ -4,8 +4,6 @@
 //! how a staff changes them, and the level-centred read.
 
 use crate::craft::{Craft, Crafts, FULL, Worn};
-use crate::game::roster::OffScheme;
-use crate::game::synthetic::{synthetic_team, typical_craft};
 use crate::player::{Level, ProspectOptions, generate_prospect};
 use crate::{Position, Rng};
 
@@ -76,27 +74,6 @@ fn a_good_staff_fixes_flaws_and_a_poor_one_lets_them_grow() {
     println!("flaw size held at 22: staff 5 {poor:.2}, 11 {mid:.2}, 16 {good:.2}");
     assert!(good < mid && mid < poor, "{good} {mid} {poor}");
     assert!(good > 0.1, "even a great staff leaves some habits: {good}");
-}
-
-#[test]
-fn the_engine_reads_them_against_the_level_so_a_level_plays_as_it_did() {
-    // The typical starter's own points in a flaw sit near what the level's
-    // men carry: their mean read against it is about 0.
-    for level in [Level::HS, Level::NFL] {
-        let mut sum = 0.0;
-        let mut n = 0.0;
-        for k in 0..16u32 {
-            let t = synthetic_team("T", level, 0.0, OffScheme::WestCoast, 4100 + k);
-            for p in t.players.iter().filter(|p| p.position == Position::CB) {
-                sum += p.craft_vs(Craft::Peeks, level, 0.0);
-                n += 1.0;
-            }
-        }
-        let typ = typical_craft(level, Position::CB, Craft::Peeks);
-        println!("{level:?}: typical Peeks {typ:.2}, mean against it {:.2}", sum / n);
-        assert!(typ < 0.0, "corners carry it: {typ}");
-        assert!((sum / n).abs() < 0.6, "{}", sum / n);
-    }
 }
 
 /// A 20-year-old tackle with a typical overset (0.5), coachability 16 and a
