@@ -535,6 +535,16 @@ fn read_json(w: &World, m: &Member, f: usize) -> Value {
     })
 }
 
+/// His job, and until when a ruling keeps him from it.
+fn title_now(w: &World, m: &Member) -> String {
+    use afm_engine::world::infractions::{Party, association};
+    let who = m.coach.map(Party::Coach).or(m.hs.map(|_| Party::Assistant(m.key)));
+    match who.and_then(|p| association::out_words(w, p)) {
+        Some(x) => format!("{} · {x}", m.title),
+        None => m.title.clone(),
+    }
+}
+
 fn row_json(w: &World, m: &Member) -> Value {
     let key0 = m.keys.first().copied();
     let sure = key0.and_then(|f| sr::now(w, m, f)).map(|r| sr::sure_words(r.0, r.1));
@@ -550,7 +560,7 @@ fn row_json(w: &World, m: &Member) -> Value {
         "coach": m.coach,
         "name": m.name,
         "she": m.she,
-        "title": m.title,
+        "title": title_now(w, m),
         "dept": m.dept.name(),
         "with": format!("{} season", ordinal(seasons_with(w, m))),
         "since": if m.not_yours.is_some() { format!("since {}", m.since) } else if m.kept { "kept on".to_string() } else { format!("hired {}", m.since) },
@@ -769,7 +779,7 @@ fn detail(w: &World, m: &Member) -> Value {
         "coach": m.coach,
         "name": m.name,
         "she": m.she,
-        "role": format!("{} · {} season with you", m.title, ordinal(seasons_with(w, m))),
+        "role": format!("{} · {} season with you", title_now(w, m), ordinal(seasons_with(w, m))),
         "contract": contract,
         "hired": hired_words(m),
         "key": m.facets.get(k0).map(|f| f.name.to_lowercase()),

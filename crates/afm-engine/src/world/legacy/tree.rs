@@ -443,7 +443,9 @@ pub(crate) fn assistant_pick(w: &World, school: usize) -> Option<usize> {
     let pct = yw as f64 / (yw + yl).max(1) as f64;
     for (i, a) in k.hs_staff.iter().enumerate() {
         let years = w.year - a.since;
-        if years < 3 || a.age > 58 {
+        // No school hires a man its association just ruled on.
+        let ruled = w.infractions.held.staff.iter().any(|x| x.who == a.key());
+        if years < 3 || a.age > 58 || ruled {
             continue;
         }
         let coord = if a.coordinator.is_some() { 0.06 } else { 0.0 };
@@ -479,6 +481,8 @@ pub(crate) fn promote_assistant(w: &mut World, i: usize) -> Option<usize> {
     if let Some(k) = w.career.as_mut() {
         k.hs_staff.remove(i);
     }
+    // What he did for you follows him to his new job.
+    crate::world::infractions::now_coach(w, a.key(), c);
     memo(
         w,
         "legacy-tree-hs",
