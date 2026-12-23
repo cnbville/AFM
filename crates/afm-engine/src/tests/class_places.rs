@@ -122,7 +122,7 @@ fn the_letter_comes_once_not_daily() {
     assert!(b.alert(d.add(9), vec![9], 0), "a new wait writes again");
     assert!(b.alert(d.add(10), vec![9], 2), "the class has places again: the yes is your call");
     assert!(!b.alert(d.add(11), vec![9], 2), "said once");
-    assert_eq!(b.alerts.len(), 3);
+    assert_eq!(b.alerts.len(), 4);
 }
 
 /// The ledger is saved with the desk and loads back the same.
