@@ -389,6 +389,8 @@ fn run(w: &mut World, mut gone: Vec<(u32, Team, Exit)>) {
 /// `ai_out`, your benchings, a club's games inside his suspension count.
 fn sits(w: &mut World, id: u32, team: Team) {
     let mine: Vec<Sat> = w.folk.leaving.sat.iter().filter(|s| s.id == id && s.team == team).copied().collect();
+    // The games he still owed: the NCAA's go with him (`offfield`).
+    super::offfield::left(w, id, team);
     if mine.is_empty() && Team::seat(w) != Some(team) {
         return;
     }

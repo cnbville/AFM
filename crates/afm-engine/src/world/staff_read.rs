@@ -1439,9 +1439,9 @@ pub fn rests_on(w: &World, m: &Member, f: usize) -> String {
         "discipline" | "life" if !players.is_empty() => {
             let trouble = players.iter().filter(|&&i| w.people[i].incident).count();
             if trouble == 0 {
-                format!("No off-field trouble among {} this season", plural(players.len(), "player"))
+                format!("No off-field trouble among {} in the past year", plural(players.len(), "player"))
             } else {
-                format!("{} with off-field trouble this season", plural(trouble, "player"))
+                format!("{} with off-field trouble in the past year", plural(trouble, "player"))
             }
         }
         "network" | "recruiting" if m.coach.is_some() => {

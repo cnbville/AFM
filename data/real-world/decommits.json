@@ -1,0 +1,39 @@
+{
+  "what": "How often real FBS recruits break a verbal commitment, and in which month",
+  "read": "2026-12-22",
+  "class_shares": {
+    "power4_class_2024": { "committed": 1738, "decommitted": 327, "share": 0.188 },
+    "source": "https://247sports.com/college/iowa-state/longformarticle/college-footballs-decommitment-reality-what-the-2024-recruiting-class-says-about-if-commitments-stick-or-not-234573678/"
+  },
+  "site_totals": {
+    "class_2026": 1043,
+    "class_2025": 832,
+    "note": "every decommitment 247Sports lists, all levels it follows",
+    "sources": [
+      "https://247sports.com/season/2026-football/decommits/?sortby=rank",
+      "https://247sports.com/season/2025-football/decommits/"
+    ]
+  },
+  "five_stars_class_2025_flipped_at_least_once": 11,
+  "by_month": {
+    "note": "43 dated decommitments on eight team pages, a small sample; coaching-change exits after signing day left out",
+    "mar_may": 2,
+    "jun": 3,
+    "jul": 7,
+    "aug": 1,
+    "sep": 1,
+    "oct": 5,
+    "nov_1_25": 10,
+    "from_nov_26": 14
+  },
+  "dates": {
+    "wisconsin_2026": ["06-03", "07-18", "10-13", "11-03", "11-17", "11-19", "11-26", "12-02", "12-03"],
+    "michigan_2026": ["07-05", "09-28"],
+    "cincinnati_2026": ["05-06", "06-11", "10-13", "10-28", "12-03", "12-03"],
+    "smu_2026": ["04-12", "06-27", "10-22", "11-26"],
+    "texas_2026": ["11-05", "11-28", "12-03", "12-03"],
+    "ohio_state_2026": ["07-16", "10-03", "11-03", "11-23", "12-03"],
+    "purdue_2026": ["11-26", "12-03", "12-03"],
+    "alabama_2025": ["07-03", "07-27", "07-27", "07-29", "08-18", "11-13", "11-14", "11-17", "11-20", "12-04"]
+  }
+}
