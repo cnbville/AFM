@@ -478,6 +478,9 @@ fn a_coach_who_left_calls_his_starter_to_his_new_school() {
 fn a_keep_him_offer_goes_by_his_own_staffs_call() {
     use crate::world::folk::roster_call::{Call, Job, Move, Why};
     let (mut w, i) = yours(PlayingTime::Starter, 1);
+    // The first season schools pay their players: before it nobody offers.
+    w.today = crate::calendar::Date::ymd(w.dates.season, 9, 1);
+    assert!(crate::world::ncaa::two_pots(w.today));
     // A starter at an AI school with money, and richer schools who want him.
     let mine = w.people[i].college.unwrap();
     let fbs: Vec<usize> = (0..w.programs.len())
