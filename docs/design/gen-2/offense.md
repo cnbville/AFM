@@ -130,6 +130,6 @@ An event identifies a task or technique the engine used. It cannot certify corre
 
 **Offense.** Restore ordinary work alongside the paired portion within the same time budget. Grade a runner's available lanes and cut before contact. Distinguish whose job a free rusher was, which blocker faced a real power move and when a TE gave up a route to help. Include independent drills and coached film that can supply a scarce opportunity. Check retention after instruction stops. Keep the starter and replacement outcomes separate.
 
-**Other positions.** Carry the same test to EDGE, DT, LB, CB and S, then K, P and LS using the [remaining Phase 1 plan](phase-one.md). The offense sample cannot settle their opportunities or growth rates. Phase 1 remains open. This record changes no game rules, saves or production code.
+**Subsequent findings.** The [defense and specialist comparison](defense.md) covers EDGE, DT, LB, CB, S, K, P and LS on separate teams, including a test of solo credit for the nickel corner. The [remaining Phase 1 plan](phase-one.md) brings the two types of work together. Phase 1 remains open. This record changes no game rules, saves or production code.
 
 [Return to shared decisions](../gen-2-decisions.md)

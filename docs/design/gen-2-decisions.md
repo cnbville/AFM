@@ -4,11 +4,13 @@
 
 A coach sees a 16-year-old with an extraordinary physical tool and a serious football weakness. Should he offer a scholarship? What can he do with that player in September? What could he teach over four years, and who loses practice time while he does it? A smaller program that answers well should have a chance. The player can refuse the plan, choose the wrong school, recover late or never make the league.
 
-**The owner chose open development of teachable skills across all 14 positions.** The current research question is whether a coach can develop a complete player under that rule. The first Phase 1 trial found that the common test can presently change only **40 of 137 key position–skill combinations**. For example, every one of 192 offensive tackles gained five points in both blocking ratings. Six other key skills at tackle were held fixed. Calling those 192 players complete would be a measurement error.
+**The owner chose open development of teachable skills across all 14 positions.** The current research question is whether a coach can develop a complete player under that rule. The first Phase 1 trial varied **40 of 137 key position–skill combinations**. For example, every one of 192 offensive tackles gained five points in both blocking ratings. Six other key skills at tackle were held fixed. Calling those 192 players complete would be a measurement error.
 
-**Latest finding · Phase 1B offense.** On 96 fresh teams, 236 of 1,056 original starters gained five points in both selected skills when coaching was split equally. Alternating the focus produced 234. This near tie follows from how credit was allocated. A practice rotation moved the third receiver's median jam-and-route opportunities from one to twelve at a measurable cost to the first receiver. See [the six offensive comparisons, depth chart experiment and evidence files](gen-2/offense.md).
+**Latest finding · Phase 1B defense and special teams.** The first paired comparison now reaches all 14 positions. On 96 new teams, 277 of 1,344 listed defenders and specialists gained five points in both selected skills under an even split, compared with 270 when alternating. The third corners logged 6,487 man assignments without a recorded jam. Counting solo work improved coverage in a dedicated nickel test. The general exam was inconclusive for that role. See [the eight comparisons and the all-position evidence map](gen-2/defense.md).
 
-**Next decision for review** — Which actions justify separate learning and how should a coach divide attention when two occur together? Keep ordinary work for the player who only did one task. Test that proposal and the [remaining positions](gen-2/phase-one.md) before choosing a growth rate. The career engine and existing saves remain unchanged.
+**Phase 1B offense.** On 96 fresh teams, 236 of 1,056 original starters gained five points in both selected skills when coaching was split equally. Alternating the focus produced 234. This near tie follows from how credit was allocated. A practice rotation moved the third receiver's median jam-and-route opportunities from one to twelve at a measurable cost to the first receiver. See [the six offensive comparisons, depth chart experiment and evidence files](gen-2/offense.md).
+
+**Next decision for review** — How should coaches allocate one player's time across ordinary work, shared tasks and targeted instruction? Across 137 key entries we can identify a task for 62, have only indirect evidence for 14 and still lack a specific observation for 61. The studies varied 52 distinct entries in total across separate trials. The [next proposed comparison](gen-2/phase-one.md) puts individual and shared work on one calendar, tests retention and changes roles. The career engine and existing saves remain unchanged.
 
 ## How to use this record
 
@@ -22,6 +24,7 @@ This page is the shared record for the owner, research and building team. It car
 | Why staff can miss a good player, quiet positions, a 50-TD season, transfers and draft competition | [Scouting through the NFL](gen-2/pathway.md) |
 | All-position baseline, missing skills by position, checks and planned tests | [Phase 1 notebook](gen-2/phase-one.md) |
 | Shared practice, single-skill tradeoffs, receiver rotation and teammate effects | [Offensive trials](gen-2/offense.md) |
+| Nickel coverage, linebacker rotation, kicking and protection, combined coverage across all 14 positions | [Defense and special teams](gen-2/defense.md) |
 | A disagreement, proposed change, evidence request or new decision | [Review queue](#review-queue) and [change record](#change-record) |
 
 ## What has been decided
@@ -46,7 +49,7 @@ A decision here describes the football direction. Numbers in research tables are
 
 | Phase | Question | Current position | Evidence needed to move on |
 |---|---|---|---|
-| 1 · Complete players | Can a real workload develop several skills together while leaving specialists and weaknesses? | Phase 1A covered all positions. Phase 1B tested six offensive pairs and a practice rotation. Coverage and the extreme upper end remain the main problems. | Whole profiles, different routes to improvement, retention, finite time, new cohorts and football results by job. |
+| 1 · Complete players | Can a real workload develop several skills together while leaving specialists and weaknesses? | Phase 1A covered all positions. Phase 1B tested one pair at every position in two cohorts. The combined workload, missing observations and upper tail remain open. | Whole profiles, different routes to improvement, retention, finite time, new cohorts and football results by job. |
 | 2 · Career choices | Can the same prospect plausibly succeed or fail in different environments? | Earlier pilots exposed biases. A full comparison is pending. | Matched early starter, taught reserve, limited role, late starter, good and poor fit, transfer and stay. Track decisions and opportunity costs. |
 | 3 · Connected world | Can the game discover, teach, recruit and employ these players fairly? | Separate recruiting, film and draft audits have results. Integration is open. | Mature classes from age 14 to retirement, observed information at each date, realistic vacancies, non-draftees, undrafted signings, roster survival and meaningful work. |
 | 4 · Build and transition | Which behavior is worth shipping and how do existing careers survive? | No production authorization. | Owner choices, compatibility plan, implementation review, realism and cost comparisons, rollback and replay checks. |
@@ -59,7 +62,7 @@ These phases describe the current project. The older numbered scouting studies a
 |---|---|---|
 | Q01 | Which capacities can teaching change? | Compare 56 open skills with nine physical attributes and three powers protected against alternatives. Reject a boundary that lets repetition create raw physical power or freezes legitimate technique. |
 | Q02 | How does a 14-year-old arrive? | Separate preparation and prior experience from future learning. Test correlated skill groups, first exposure and age without an overall destination. Reject an intake that removes either raw projects or complete standouts. |
-| Q03 | How does broad development coexist with focused teaching? | The [offensive trial](gen-2/offense.md) isolated shared work. Restore solo work, then test coached film, feedback after mistakes and continuity. Compare with equal minutes, competition and staff availability. No free gains for unobserved work. |
+| Q03 | How does broad development coexist with focused teaching? | The [offensive trial](gen-2/offense.md) isolated shared work. The [nickel test](gen-2/defense.md) restored solo work for one role. Extend this to all positions, then test coached film, feedback after mistakes and continuity. Compare with equal minutes, competition and staff availability. No free gains for unobserved work. |
 | Q04 | How should behavior, effort and form change? | Compare slow development of six behavioral skills with other treatments. Isolate voluntary work, refusals, recovery, injuries and temporary effects. No settled ±2 or ±3 adjustment. |
 | Q05 | How should staff quality and school choice enter? | Reconcile with [coach guidelines](coach-system-guidelines.md), [recruiting decisions](coach-system-decisions.md) and [talent evaluation](coach-system-talent-evaluation-decisions.md). Diagnose, observe and teach before deciding how the game represents a coach. Legacy numerical tests are historical controls only. |
 | Q06 | How much does the match engine need to change? | Compare narrow assignment and read corrections with the present physical simulation. Resolve [R1–R9](gen-2/plays.md) before permanent learning depends on them. |
@@ -78,6 +81,7 @@ These phases describe the current project. The older numbered scouting studies a
 | 23 Dec 2026 | All-position comparison, separate recruiting and draft research. | Add package-specific opportunities, specialist work, fixed teammates and position-specific scouting checks. Keep the linebacker correction visible. |
 | 23 Dec 2026 | Owner requested Phase 1 and this shared record. First balanced versus concentrated trial completed. | Build the missing evidence for whole players before selecting a formula. This is a research finding. |
 | 23 Dec 2026 | Q03 · Finding · [Phase 1B offense](gen-2/offense.md). The owner requested offense first. | Compare shared and individual learning within the same schedule. Moving practice opportunities changed who developed. No bonus or growth formula approved. |
+| 23 Dec 2026 | Q03 · Finding · [Phase 1B defense and specialists](gen-2/defense.md). | Preserve the opportunity to learn from solo work. A pair requirement excluded every nickel corner from his man assignments. The practice swaps moved work among players. The cost and size of any learning benefit remain open. |
 
 ### How to add a response
 

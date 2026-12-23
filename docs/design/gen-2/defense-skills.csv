@@ -1,0 +1,117 @@
+position,skill,profile,phase1a,phase1b,evidence,practice,live,listed,reserve,observation_or_gap
+EDGE,HandUse,key,1,1,event,20487,40728,61215,0,Logged run block or front pass engagement while rushing
+EDGE,Anchor,key,0,0,event,9145,18122,27267,0,Run-block resistance includes anchor. Double teams unresolved
+EDGE,PowerRush,key,0,0,open,,,,,Need move actually used including failures and counters
+EDGE,FinesseRush,key,0,0,open,,,,,Need actual speed or finesse move including failed attempts
+EDGE,BlockShedding,key,1,0,event,9145,18122,27267,0,Logged block on a designed run
+EDGE,ZoneCoverage,other,0,0,event,603,1266,1869,0,Zone defender detected at least one route threat
+EDGE,Tackling,key,1,0,event,2391,4738,7129,0,Credited tackler or recorded missed tackle
+EDGE,Pursuit,key,0,0,proxy,2391,4738,7129,0,Arrival at a tackle attempt. Pursuit before contact unresolved
+EDGE,Traffic,other,0,0,open,,,,,Need bodies obstructing a defined path and escape attempt
+EDGE,FootballIq,other,0,0,open,,,,,Need graded reads and plausible alternatives
+EDGE,PlayRecognition,key,0,0,proxy,603,1266,1869,0,Zone threat present during pattern read
+EDGE,Anticipation,key,0,1,event,11342,22606,33948,0,Front rusher engaged in a pass block while rushing
+EDGE,Discipline,other,0,0,open,,,,,Need repeated rule decisions including avoided fouls
+EDGE,Toughness,other,0,0,open,,,,,Need comparable adversity and a measured response
+EDGE,Motor,key,0,0,open,,,,,Need effort over repeated matched assignments
+EDGE,Competitiveness,other,0,0,open,,,,,Need behavior across comparable contested situations
+EDGE,Physicality,other,0,0,open,,,,,Need choices at matched leverage
+DT,HandUse,key,1,0,event,24677,49202,70862,3017,Logged run block or front pass engagement while rushing
+DT,Anchor,key,0,1,event,12394,24712,35590,1516,Run-block resistance includes anchor. Double teams unresolved
+DT,PowerRush,key,0,0,open,,,,,Need move actually used including failures and counters
+DT,FinesseRush,key,0,0,open,,,,,Need actual speed or finesse move including failed attempts
+DT,BlockShedding,key,1,1,event,12394,24712,35590,1516,Logged block on a designed run
+DT,Tackling,key,1,0,event,2459,4877,7141,195,Credited tackler or recorded missed tackle
+DT,Pursuit,other,0,0,proxy,2459,4877,7141,195,Arrival at a tackle attempt. Pursuit before contact unresolved
+DT,Traffic,key,0,0,open,,,,,Need bodies obstructing a defined path and escape attempt
+DT,FootballIq,other,0,0,open,,,,,Need graded reads and plausible alternatives
+DT,PlayRecognition,key,0,0,open,,,,,Need a documented read or break for this role
+DT,Anticipation,key,0,0,event,12283,24490,35272,1501,Front rusher engaged in a pass block while rushing
+DT,Discipline,other,0,0,open,,,,,Need repeated rule decisions including avoided fouls
+DT,Toughness,other,0,0,open,,,,,Need comparable adversity and a measured response
+DT,Motor,key,0,0,open,,,,,Need effort over repeated matched assignments
+DT,Competitiveness,other,0,0,open,,,,,Need behavior across comparable contested situations
+DT,Physicality,other,0,0,open,,,,,Need choices at matched leverage
+LB,ContestedCatch,other,0,0,open,,,,,Need a reachable contested ball and a chance to play it
+LB,BallTracking,other,0,0,open,,,,,Need a tracked flight and time when defender found it
+LB,HandUse,other,0,0,event,6355,12498,18853,0,Logged run block or front pass engagement while rushing
+LB,Anchor,other,0,0,event,6355,12498,18853,0,Run-block resistance includes anchor. Double teams unresolved
+LB,BlockShedding,key,1,0,event,6355,12498,18853,0,Logged block on a designed run
+LB,ManCoverage,key,1,0,event,3880,7662,11542,0,Time in man while QB still able to pass
+LB,ZoneCoverage,key,1,0,event,6180,12303,18483,0,Zone defender detected at least one route threat
+LB,Disguise,other,0,0,open,,,,,Need actual pre-snap responsibility and intended rotation
+LB,Tackling,key,1,1,event,4492,9120,13612,0,Credited tackler or recorded missed tackle
+LB,Pursuit,key,0,1,proxy,4492,9120,13612,0,Arrival at a tackle attempt. Pursuit before contact unresolved
+LB,Blitzing,key,1,0,event,2147,4461,6608,0,Back-seven rush tick while QB still able to pass
+LB,Traffic,key,0,0,open,,,,,Need bodies obstructing a defined path and escape attempt
+LB,FootballIq,key,0,0,open,,,,,Need graded reads and plausible alternatives
+LB,PlayRecognition,key,0,0,proxy,6180,12303,18483,0,Zone threat present during pattern read
+LB,Anticipation,key,0,0,open,,,,,Need a documented read or break for this role
+LB,Decisions,other,0,0,open,,,,,Need identifiable alternatives and a decision deadline
+LB,Concentration,other,0,0,open,,,,,Need known job and observed lapse or recovery
+LB,Discipline,key,0,0,open,,,,,Need repeated rule decisions including avoided fouls
+LB,Communication,key,0,0,open,,,,,Need coverage exchange and response to a call
+LB,Toughness,other,0,0,open,,,,,Need comparable adversity and a measured response
+LB,Motor,key,0,0,open,,,,,Need effort over repeated matched assignments
+LB,Competitiveness,other,0,0,open,,,,,Need behavior across comparable contested situations
+LB,Physicality,key,0,0,open,,,,,Need choices at matched leverage
+CB,Catching,other,0,0,open,,,,,Need actual interception catch window
+CB,ContestedCatch,key,0,0,open,,,,,Need a reachable contested ball and a chance to play it
+CB,BallTracking,key,0,0,open,,,,,Need a tracked flight and time when defender found it
+CB,ManCoverage,key,1,1,event,8766,17501,19780,6487,Time in man while QB still able to pass
+CB,ZoneCoverage,key,1,0,event,8288,16577,18512,6353,Zone defender detected at least one route threat
+CB,Press,key,1,1,event,4125,8184,12309,0,Jam settled at the line including a loss
+CB,Disguise,other,0,0,open,,,,,Need actual pre-snap responsibility and intended rotation
+CB,Tackling,key,1,0,event,2786,5589,5842,2533,Credited tackler or recorded missed tackle
+CB,Pursuit,other,0,0,proxy,2786,5589,5842,2533,Arrival at a tackle attempt. Pursuit before contact unresolved
+CB,Blitzing,other,0,0,event,622,1150,0,1772,Back-seven rush tick while QB still able to pass
+CB,FootballIq,key,0,0,open,,,,,Need graded reads and plausible alternatives
+CB,PlayRecognition,key,0,0,proxy,8288,16577,18512,6353,Zone threat present during pattern read
+CB,Anticipation,key,0,0,open,,,,,Need a documented read or break for this role
+CB,Composure,other,0,0,open,,,,,Need comparable situations at different pressure and recovery
+CB,Concentration,other,0,0,open,,,,,Need known job and observed lapse or recovery
+CB,Discipline,key,0,0,open,,,,,Need repeated rule decisions including avoided fouls
+CB,Toughness,other,0,0,open,,,,,Need comparable adversity and a measured response
+CB,Motor,other,0,0,open,,,,,Need effort over repeated matched assignments
+CB,Competitiveness,other,0,0,open,,,,,Need behavior across comparable contested situations
+CB,Physicality,other,0,0,open,,,,,Need choices at matched leverage
+S,ContestedCatch,key,0,0,open,,,,,Need a reachable contested ball and a chance to play it
+S,BallTracking,key,0,0,open,,,,,Need a tracked flight and time when defender found it
+S,ManCoverage,key,1,0,event,1219,2473,3692,0,Time in man while QB still able to pass
+S,ZoneCoverage,key,1,1,event,10493,20937,31430,0,Zone defender detected at least one route threat
+S,Press,other,0,0,open,,,,,No recorded opportunity for this action
+S,Disguise,key,0,0,open,,,,,Need actual pre-snap responsibility and intended rotation
+S,Tackling,key,1,0,event,4035,7841,11876,0,Credited tackler or recorded missed tackle
+S,Pursuit,key,0,0,proxy,4035,7841,11876,0,Arrival at a tackle attempt. Pursuit before contact unresolved
+S,Blitzing,other,0,0,event,539,963,1502,0,Back-seven rush tick while QB still able to pass
+S,Traffic,other,0,0,open,,,,,Need bodies obstructing a defined path and escape attempt
+S,FootballIq,key,0,0,open,,,,,Need graded reads and plausible alternatives
+S,PlayRecognition,key,0,1,proxy,10493,20937,31430,0,Zone threat present during pattern read
+S,Anticipation,key,0,0,open,,,,,Need a documented read or break for this role
+S,Decisions,other,0,0,open,,,,,Need identifiable alternatives and a decision deadline
+S,Concentration,other,0,0,open,,,,,Need known job and observed lapse or recovery
+S,Discipline,other,0,0,open,,,,,Need repeated rule decisions including avoided fouls
+S,Communication,key,0,0,open,,,,,Need coverage exchange and response to a call
+S,Toughness,other,0,0,open,,,,,Need comparable adversity and a measured response
+S,Motor,other,0,0,open,,,,,Need effort over repeated matched assignments
+S,Competitiveness,other,0,0,open,,,,,Need behavior across comparable contested situations
+S,Physicality,other,0,0,open,,,,,Need choices at matched leverage
+K,ShortKickAccuracy,key,1,0,event,2653,5307,7960,0,Released field goal with positive short share below 50 yards
+K,LongKickAccuracy,key,1,1,event,2242,4490,6732,0,Released field goal with positive long share over 30 yards
+K,KickTrajectory,key,0,1,event,3071,6137,9208,0,Flight angle evaluated against a real field-goal rush
+K,KickoffTechnique,key,0,0,open,,,,,Need kickoff or onside period
+K,GetOff,key,0,0,event,3071,6137,9208,0,Operation clock on a field goal reaching rush or on a punt
+K,Composure,key,0,0,open,,,,,Need comparable situations at different pressure and recovery
+K,Concentration,key,0,0,open,,,,,Need known job and observed lapse or recovery
+P,Catching,key,0,0,event,3070,6134,9204,0,P as holder on a clean snap only
+P,PuntPlacement,key,1,1,event,3050,6093,9143,0,Positive unblocked punt
+P,GetOff,key,0,1,event,3072,6144,9216,0,Operation clock on a field goal reaching rush or on a punt
+P,Composure,key,0,0,open,,,,,Need comparable situations at different pressure and recovery
+P,Concentration,key,0,0,open,,,,,Need known job and observed lapse or recovery
+LS,PassBlocking,key,0,1,event,6143,12281,18424,0,Punt front matchup or field goal reaching interior rush evaluation
+LS,Anchor,key,0,0,open,,,,,Need isolated anchor work. Interior protection uses pass blocking
+LS,Tackling,key,0,0,open,,,,,Need snapper coverage and tackle opportunities on returns
+LS,LongSnapping,key,1,1,event,6144,12288,18432,0,Field goal or punt snap attempt including bad snaps
+LS,FootballIq,key,0,0,open,,,,,Need graded reads and plausible alternatives
+LS,Composure,key,0,0,open,,,,,Need comparable situations at different pressure and recovery
+LS,Concentration,key,0,0,open,,,,,Need known job and observed lapse or recovery

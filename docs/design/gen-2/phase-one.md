@@ -4,7 +4,7 @@
 
 **23 December 2026 · Phase 1A completed. Phase 1 remains open.** Before asking how many complete players we can produce, check how much of a player the common trial can actually change. The answer is **40 of 137 key position–skill combinations**. All 14 positions participated. The missing 97 were held fixed by the experiment. This is a limit of our test, not a finding that those skills cannot improve in AFM.
 
-[Continue to the offensive pair tests](offense.md)
+[Offensive pair tests](offense.md) · [Defense, specialists and all-position findings](defense.md)
 
 **Recommendation for review** — Keep balanced practice as the control. Add verifiable work in the missing skills, especially assignments that combine recognition with technique. Test targeted coaching against the same minutes of ordinary work. Hold off on a global reward increase.
 
@@ -91,9 +91,15 @@ No scrimmage-yardage comparison between either concentrated schedule and steady 
 - Specialist periods use AFM field goal and punt routines with a rush. The field goal range is 25–51 yards. Only a released kick earns accuracy work, split between short and long by the game's distance blend. Positive unblocked punts earn placement credit. Every attempted snap, including an error, reaches LS. A holder does not earn punt credit. No penalty replay is simulated for these operations.
 - Checks covered 10,656 session rows and 62,976 job rows including reserves. They verified matched starting ratings and IDs, unchanged bodies and untested attributes, equal scheduled volume by type, and zero growth for zero work. Aggregate tables are in the repository. Local synthetic ledgers, build artifacts and the experimental driver stay outside the game.
 
-## Phase 1B · Offensive findings and remaining comparisons
+## Phase 1B · First pair comparisons at all 14 positions
 
-**[First offensive results](offense.md)** — QB, RB, WR, TE, OT and IOL were each tested in isolation against a new opponent. The study also changed supporting talent and moved receiver practice without adding snaps. It tests a subset of the plan below. The 1A results above retain their original scope. The other eight positions and the combined workload are still open.
+**[First offensive results](offense.md)** — QB, RB, WR, TE, OT and IOL were each tested in isolation against a new opponent. The study also changed supporting talent and moved receiver practice without adding snaps. It tests a subset of the plan below. The 1A results above retain their original scope. The combined workload remains open.
+
+**[Defense and special teams](defense.md)** — EDGE, DT, LB, CB, S, K, P and LS completed the same seven-plan comparison in a second cohort. Tests included the three LB jobs, the nickel corner, a switch in the coverage mix, a shared specialist calendar and a change of protection. The even split and alternating plans again finished close. The nickel test showed why individual work must remain eligible even without a paired task. Across the two 1B studies, 27 keys and OT footwork were varied. Together with 1A that makes 52 distinct keys tested somewhere, with 15 overlaps.
+
+## Phase 1C · Proposed combined workload
+
+Use fresh teams and the same minutes to compare ordinary teaching, a targeted correction and poor-fit instruction. First preserve every legitimate solo opportunity, then allocate limited attention when skills coincide. Track which teammate gives up a rep and which skill loses focus. Test the original job, a change of role or teammates and retention after instruction stops. Treat unobserved work as unknown. Do not select a global growth rate from the threshold totals.
 
 **Question for the building team** — For each of the following jobs, what can the engine observe today, what can be reconstructed without another simulation and what is currently unknowable? Use D05, Q03 and R5–R7. Start by rejecting any proxy that changes merely because a teammate is better.
 
