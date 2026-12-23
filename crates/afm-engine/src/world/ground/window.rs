@@ -8,7 +8,7 @@
 //! - his next public dates: an open combine he goes to, the national
 //!   finals he's invited to, a college's June camp, his season's first game
 //!   (or Friday's game in season), each from the rule that plays that day
-//!   (`times::regional_goes`, `national_invited`, `camp_host`;
+//!   (`times::combine_goes`, `national_invited`, `camp_host`;
 //!   `hs_year::state_season_dates`), so the date the card names is the date
 //!   the world will play, unless his calendar changes first (an offer moves
 //!   his camps, a star brings an invitation);
