@@ -12,6 +12,7 @@
 //! game is decided from the two teams' starters, with home field and luck.
 
 pub mod analytics;
+pub mod availability;
 pub mod background;
 pub mod bar;
 pub mod broadcast;
