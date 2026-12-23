@@ -2698,9 +2698,10 @@ pub(crate) fn overflow_by_state(programs: &[Program], year: i32) -> [f64; 51] {
 pub(crate) const MIX_REV: u8 = 1;
 
 /// The version of everyone's frame: a file saved when talent at 14 set a
-/// boy's pounds takes the talent out of each frame when it loads
-/// (`World::after_load`, `athlete::frame_after_load`).
-pub(crate) const FRAME_REV: u8 = 1;
+/// boy's pounds (0) or his inches (1) takes the talent out of each frame
+/// when it loads (`World::after_load`, `athlete::frame_after_load`,
+/// `frame_height_after_load`).
+pub(crate) const FRAME_REV: u8 = 2;
 
 /// Each state's talent beside what its recruiting-service signees say
 /// (minor bug 246): the shift that gives each state its real share of
