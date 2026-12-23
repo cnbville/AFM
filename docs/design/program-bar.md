@@ -473,6 +473,37 @@ Position coaches are 2% of the FBS's promotions and 11-23% below it. How often h
 
 **What is left.** Division II still fills 80% of its head jobs with sitting head coaches (real 21%): the NAIA's and Division III's winners outrank every assistant on its lists, its own men too. The NAIA and Division III promote about half and two thirds as often as real. Outputs in the project folder at `afm/program-bar/promotions/`.
 
+## Division II head jobs (2026-12-23)
+
+Thread "Fix Division II head coach hires", the gap promotions from within left: Division II filled 80% of its head jobs with sitting head coaches (real 21%).
+
+**Real.** Division II's 104 named hires of 2022-2025 on Wikipedia's season pages (the pages `coach_changes_lower.json` reads), by the hire's previous job: about 28% its own staff, 45% assistants elsewhere and 21% head coaches. About half the outside assistants came from a level or two up (The Citadel's and Gardner-Webb's offensive coordinators, East Tennessee State's defensive coordinator, Navy's offensive line coach, Georgia's special teams coordinator, Rice's receivers coach), and about four in ten of those had only run a room. Most head coaches came from other Division II schools; sitting Division III and NAIA head coaches were about 7% of the hires.
+
+**Cause**, from a trace of every college head search of the seed 739 world on main:
+- A head search's list took assistants from its own level only, and head coaches from its own level and one below. For Division II that is its own coordinators against every head coach of Division II, Division III and the NAIA: an FCS coordinator or position coach was never on it.
+- The trade reads Divisions II and III, the NAIA and the junior colleges as one level (`seen_at`, `SmallCollege`), so a Division III or NAIA head coach's record, name and heat reached a Division II search in full. They topped 73% of its lists, and a Division III head coach was hired at 45% of its searches.
+
+**Built** (`staff.rs`, `candidate_pool`, `head_record_by`, `rung_share`, `hottest_by`, `at_home`; how it works in `docs/reference/how-it-works/staff-and-coaches.md`; sizes proposed, not confirmed):
+- A college head search also calls the coordinators and position coaches a level up (Division II the FCS's, the FCS the FBS's, Division III and the NAIA Division II's), each on the interest he'd show.
+- A rung down inside the trade's small-college level reads at `RUNG`, 0.49 a rung, as an FBS search reads an FCS head record: his head record, and his name and heat as far as they rise over the level's typical man, on the list, the short list and the out-of-work names.
+- A position coach on another staff pays half of `SIDE_FIRST` (`SIDE_AWAY_SHARE`): his own school has watched what he hasn't run, an outside search reads his room at a bigger program.
+
+Three tries on the same seed (0.02, 12 years, games on the stand-in), 2016-2025. The first (the list a level up, the record a rung down) took Division II to 69% sitting head coaches; the second (the name a rung down at 0.7) to 55%, the short list still full of Division III winners; the third reads the short list a rung down too and one size, 0.49, for everything.
+
+| Division II | Main | Built | Real |
+|---|---|---|---|
+| Sitting head coaches | 80% | 29% | 21% |
+| Assistants elsewhere | 12% | 47% | 45% |
+| Its own staff (where each came from) | 7% | 21% | 28% |
+| Promoted from its own staff, all | 7% | 22% | 28% |
+| after a firing | 3% | 8% | 9% |
+| after a head coach who left on his own | 8% | 29% | 35% |
+| Position coaches among them | 11% | 17% | about a fifth |
+
+The rest, built beside main: own staff promotions FBS 17% to 20% (real 14%), FCS 19% to 19% (19%), NAIA 27% to 30% (51%), Division III 23% to 24% (36%); a level's share is about 2 to 4 points of noise. Head coach changes a season: Division II 17.8% to 16.2% (real 18.2%), Division III 14.8% to 9.5% (13.2%), the NAIA 12.2% to 9.2% (17.7%), because Division III and NAIA head coaches who leave for another job fell from 7.7% and 6.1% a season to 1.7% and 1.3% (real 3.6% and 5.6%): Division II no longer takes them, and the world keeps almost none of their real moves (laterals at their own level, assistant jobs a level up, resignations). Outputs in the project folder at `afm/program-bar/division2/`.
+
+**What is left.** The NAIA and Division III still promote less than real (30% and 24%, real 51% and 36%) and see too few head coach changes now. The FCS's head coaches still leave for another job twice as often as real (11.9% a season, real 5.3%), two thirds of them to FBS coordinator jobs.
+
 ## Lanes (agreed 2026-12-20)
 
 Each in its own fresh thread, in this order:
