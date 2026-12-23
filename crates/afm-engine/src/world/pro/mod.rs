@@ -675,6 +675,20 @@ pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
 /// The offseason rule of 51.
 const TOP_51: usize = 51;
 
+/// How many of the 51 places that count in an offseason a club has nobody
+/// under contract for in a league year.
+pub(crate) fn open_places(w: &World, t: usize, year: i32) -> usize {
+    let held = w.clubs[t]
+        .roster
+        .iter()
+        .filter(|&&i| {
+            let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
+            k.is_some_and(|k| k.team == t && k.last_year() >= year)
+        })
+        .count();
+    TOP_51.saturating_sub(held)
+}
+
 /// Whether only a club's 51 biggest cap hits count on a league year's
 /// books today: the offseason, until the first game (real).
 fn only_51_count(w: &World, year: i32) -> bool {
@@ -2701,10 +2715,13 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
             let p = &mut w.people[i];
             let c = p.pro.as_mut().unwrap();
             c.status = Status::Roster;
-            if c.out_weeks >= 6 && you {
+            // The in-season rule (`games::ir_due`): out past the list's
+            // shortest stay and a week.
+            let due = games::ir_due(c.out_days.max(c.out_weeks * 7), year);
+            if due && you {
                 let weeks = c.out_weeks;
                 super::front_office::reserve::recommend(w, i, weeks);
-            } else if c.out_weeks >= 6 {
+            } else if due {
                 let weeks = c.out_weeks;
                 c.status = Status::Reserve;
                 c.pup = false;
@@ -2740,6 +2757,24 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
             p.note(format!("Cut from the {name} roster at {age}, he stayed on the practice squad."));
         }
         for i in cut {
+            // Waived/injured and out for the season: unclaimed, he reverts
+            // to the club's injured reserve for the year (real rule; a
+            // club seldom claims a man who can't play this season), with
+            // no return (`games::out_for_season`).
+            let out = w.people[i].pro.as_ref().map_or(0, |c| c.out_days.max(c.out_weeks * 7));
+            if out > 0 && games::out_for_season(w, d, out) {
+                let name = w.nfl[t].name;
+                let p = &mut w.people[i];
+                let age = p.row_age();
+                let c = p.pro.as_mut().unwrap();
+                c.status = Status::Reserve;
+                c.pup = false;
+                c.ir_out = true;
+                p.note(format!(
+                    "Waived/injured by the {name} at {age}; unclaimed, he reverted to their injured reserve for the season."
+                ));
+                continue;
+            }
             squad::settle_injury(w, t, i);
             cut_by_club(w, i, d, "cut at the final cutdown");
         }
