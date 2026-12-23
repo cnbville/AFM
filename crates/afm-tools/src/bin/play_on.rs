@@ -3,6 +3,9 @@
 //! code paths as the game, with every game on the stand-in unless
 //! `engine` is given (quick checks only).
 //! Usage: play_on <world file> <days> <out file> [engine]
+//! `new:<scale>:<history years>:<seed>` in place of the world file builds a
+//! small world on the stand-in first, stopped on Jan 1 (`-` as the out file
+//! writes nothing).
 
 use std::path::Path;
 use std::time::Instant;
@@ -10,9 +13,23 @@ use std::time::Instant;
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let t = Instant::now();
-    let mut w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let mut w = if let Some(spec) = args[1].strip_prefix("new:") {
+        let v: Vec<f64> = spec.split(':').map(|x| x.parse().expect("new:<scale>:<years>:<seed>")).collect();
+        afm_engine::world::World::new(afm_engine::world::WorldOptions {
+            scale: v[0],
+            history_years: v[1] as u32,
+            seed: v[2] as u32,
+            engine_from: Some(2100),
+            stop_jan1: true,
+            ..Default::default()
+        })
+    } else {
+        afm_engine::save::read_world(Path::new(&args[1])).expect("read the world")
+    };
     eprintln!("read {:?} in {:.0} s, {:?}", args[1], t.elapsed().as_secs_f64(), w.today);
-    if args.get(4).map(String::as_str) != Some("engine") {
+    if args.get(4).map(String::as_str) == Some("engine") {
+        w.options.engine_from = None;
+    } else {
         w.options.engine_from = Some(2100);
     }
     let days: u32 = args[2].parse().expect("days");
@@ -76,6 +93,14 @@ fn main() {
                 eprintln!("ROSTER {pos} {:.2} {:.2} {:.2}", v[0], v[1], v[2]);
             }
         }
+        // The injured lists each week of the season (NFL games missed,
+        // 2026-12-23): men a club on reserve, healed ones among them, and
+        // men on the 53 still out hurt. Real, nflverse weekly rosters
+        // 2022-25: reserve and PUP 7.3 to 7.8 a club in week 1, 10.7 to
+        // 13.4 in week 18.
+        if let Some(k) = w.dates.nfl_weeks.iter().position(|&s| w.today == s) {
+            reserve_week(&w, k + 1);
+        }
         // Who went undrafted, in the season's first and last weeks.
         if w.dates.nfl_weeks.first().is_some_and(|&s| w.today == s)
             || w.dates.nfl_weeks.last().is_some_and(|&s| w.today == s)
@@ -117,7 +142,7 @@ fn main() {
     );
     summary(&w);
     arm_report(&arm_rows);
-    if days > 0 {
+    if days > 0 && args[3] != "-" {
         afm_engine::save::write_world(&w, Path::new(&args[3]), "play_on", "play_on", None).expect("write the world");
     }
     eprintln!("wrote {:?}, {:?}, {:.0} s", args[3], w.today, t.elapsed().as_secs_f64());
@@ -151,6 +176,49 @@ fn undrafted(w: &afm_engine::world::World) {
             men.len()
         );
     }
+}
+
+/// The injured lists in a week of the season: men a club on reserve (how
+/// many of them healed, how many placed before the cutdown), men on the 53
+/// still out hurt, and the season's reserve returns used a club.
+fn reserve_week(w: &afm_engine::world::World, week: usize) {
+    use afm_engine::world::pro::Status;
+    let clubs = w.clubs.len().max(1) as f64;
+    let (mut res, mut healed, mut camp, mut hurt53) = (0.0, 0.0, 0.0, 0.0);
+    for p in w.people.iter().filter(|p| p.stage == afm_engine::world::Stage::Pro) {
+        let Some(c) = p.pro.as_ref().filter(|c| c.team.is_some()) else { continue };
+        match c.status {
+            Status::Reserve => {
+                res += 1.0;
+                healed += (c.out_days == 0 && c.out_weeks == 0) as u32 as f64;
+                camp += c.ir_out as u32 as f64;
+            }
+            Status::Roster => hurt53 += (c.out_days > 0 || c.out_weeks > 0) as u32 as f64,
+            _ => {}
+        }
+    }
+    let used = w.clubs.iter().map(|c| c.ir_used).sum::<u32>() as f64;
+    // Games missed hurt so far this season a man on a club's 53 or list
+    // (real 2022-25 over the whole season: 2.3 to 2.8 a man on a 53).
+    let rows: Vec<u32> = w
+        .people
+        .iter()
+        .filter(|p| p.stage == afm_engine::world::Stage::Pro)
+        .filter(|p| {
+            p.pro.as_ref().is_some_and(|c| c.team.is_some() && matches!(c.status, Status::Roster | Status::Reserve))
+        })
+        .filter_map(|p| p.player.history.last().filter(|h| h.level == afm_engine::player::Level::NFL))
+        .map(|h| h.games_missed)
+        .collect();
+    let missed = rows.iter().sum::<u32>() as f64 / rows.len().max(1) as f64;
+    eprintln!(
+        "RESERVE week {week}: {:.1} a club ({:.1} healed, {:.1} placed in camp), {:.1} on the 53 out hurt, {:.1} returns used, {missed:.2} games missed a man so far",
+        res / clubs,
+        healed / clubs,
+        camp / clubs,
+        hurt53 / clubs,
+        used / clubs
+    );
 }
 
 /// The league's last two market years, dead money and the Hall's last classes.

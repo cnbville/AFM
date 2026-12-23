@@ -265,6 +265,7 @@ Before 2013 cases were major or secondary. A repeat major case within five years
 - **IS1, Compliance:** your office's director and staff, what they watch, the calendar's dead and quiet periods, Level III reports, the risks you carry, and your era's rules in plain words.
   - **Built in IS1 (2026-12-22), the college seat:** `crates/afm-game/src/lane_compliance.rs`, `app/ui/screens/compliance.js`; how it works in `docs/reference/how-it-works/infractions.md`, "The Compliance screen (lane IS1)". The backing choice (IN4) is on it and its money is on the college's books. Claude's picks, proposed, not confirmed: three tabs (The office, Your risks, The rules); the office's strength in five words and never a rating; the share of breaks it finds in words; an assistant coach sees everything but can't set the backing; every self-report in the list, not only Level III; the calendar a year ahead. Not on it yet: a high school's association and the NFL's league office (they follow IF7 and IF8), and your staff's own time spent on compliance (IN4), which no system reads.
 - **IS2, the case:** its timeline, the allegations, the people, your choices, the penalties and where each one lands.
+  - **Built in IS2 (2026-12-23), college and high school seats:** `crates/afm-game/src/lane_compliance/case_page.rs`, the screen `compliance_case` in `app/ui/screens/compliance.js`; how it works in `docs/reference/how-it-works/infractions.md`, "The case page (lane IS2)". Claude's picks under the proxy, proposed, not confirmed: a page reached from Compliance, the School office and the search rather than a sidebar line; one list of your cases with open ones first; before the notice of allegations the school sees only the kinds of breaks the notice of inquiry names, from it the whole record (who told, each man's answer), as in the NCAA's secure file; how firm each allegation is in words (stands, firm, fair, thin) from the hearing's own reading, shown only before the decision; the timeline keeps the first and last break, not every payment; a high school's case on the same page, since your school's case is "the case" too. The NFL's league office comes with IF8.
 - **IS3, the world's cases** in the Data section: every case by year, level, school and penalty, the NFL's rulings and the states' rulings.
 - Letters (`mail/compliance.rs`), news and talks carry the rest.
 
@@ -311,7 +312,8 @@ Two era fixes come with IF5: a case decided after July 2025 turns a scholarship 
 | IF8 | the NFL league office | built 2026-12-22 |
 | IF9 | history and the world measure | built 2026-12-21 (the measure and the sizes; the history by era is the world's own) |
 | IS1 | the Compliance screen (college seat) | yes, 2026-12-22 |
-| IS2-IS3 | the screens | no |
+| IS2 | the case page (college and high school seats) | no, 2026-12-23 |
+| IS3 | the world's cases | no |
 
 - Order: IF0 and IF1 first; IF2 and IF3 together; IF4; IF5; then IF6, IF7 and IF8 side by side; IF9 last. Each screen comes after the lane it shows.
 - Saves: a save keeps the cases its history recorded. New acts start the day the lanes land.

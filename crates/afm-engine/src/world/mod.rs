@@ -13,6 +13,7 @@
 
 pub mod analytics;
 pub mod availability;
+pub mod award_vote;
 pub mod background;
 pub mod bar;
 pub mod broadcast;
@@ -65,6 +66,7 @@ pub mod hs_year;
 pub mod hunt;
 pub mod infractions;
 pub mod kept;
+pub(crate) mod league_rota;
 pub mod legacy;
 pub mod live_seat;
 pub mod looks;
