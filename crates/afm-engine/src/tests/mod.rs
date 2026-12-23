@@ -229,6 +229,7 @@ mod rule_books;
 mod sandbox;
 mod save;
 mod scan;
+mod scene_list;
 mod schedule;
 mod schedule_share;
 mod school_choice;

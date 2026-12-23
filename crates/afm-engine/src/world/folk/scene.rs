@@ -694,15 +694,26 @@ pub fn add(w: &mut World, mut s: Scene) -> u32 {
         super::persona::talk::wrap::for_new(w, &s);
     }
     w.folk.scenes.push(s);
-    // Keep the newest scenes; drop old finished ones first.
-    if w.folk.scenes.len() > 80 {
-        if let Some(k) = w.folk.scenes.iter().position(|x| x.done) {
-            w.folk.scenes.remove(k);
-        } else {
-            w.folk.scenes.remove(0);
-        }
-    }
+    trim(w);
     id
+}
+
+/// How many meetings the list keeps once the finished ones are dropped.
+pub const KEPT: usize = 80;
+
+/// Keeps the list short by dropping the oldest finished meetings, never one
+/// that is still open. An open meeting ends only on its own way: you hold
+/// it, hand it on, or the day's sweeps hand it to your staff after its hour
+/// or lapse it a week on (`day`, `overnight`), each with its own record.
+/// The list once dropped the oldest open meeting whenever all 80 were open,
+/// so a summer of portal and family calls deleted the first team meeting
+/// on the calendar and a discipline ruling counting down, with no word
+/// (screen gaps 12-22, gap 3). Open meetings stay bounded by those sweeps.
+fn trim(w: &mut World) {
+    while w.folk.scenes.len() > KEPT {
+        let Some(k) = w.folk.scenes.iter().position(|x| x.done) else { break };
+        w.folk.scenes.remove(k);
+    }
 }
 
 /// A scene's line on the calendar: its title, after the kind of meeting
