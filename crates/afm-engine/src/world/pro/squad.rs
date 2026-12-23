@@ -514,6 +514,36 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
     changed
 }
 
+/// A man a club cut at the final cutdown for its practice squad who
+/// cleared waivers signs with it (real: clubs sign their squads once the
+/// claims are in), at the season's squad pay, if it still has his place.
+pub(crate) fn sign_cleared(w: &mut World, t: usize, i: usize, d: Date) {
+    let year = w.year;
+    if !super::super::franchise::active_in(w, t, year)
+        || super::count(w, t, Status::PracticeSquad) >= squad_size(w, t)
+        || !squad_room(w, t, i)
+    {
+        return;
+    }
+    let weeks = ((w.dates.super_bowl.0 - d.0) as f64 / 7.0).clamp(1.0, w.rules.nfl_games as f64 + 1.0);
+    let pay = money::practice_squad_week(year) * weeks;
+    let deal = money::build(t, money::Kind::PracticeSquad, year, &money::Terms::flat(1, pay));
+    let name = super::possessive(w.nfl[t].name);
+    let p = &mut w.people[i];
+    let c = p.pro.as_mut().unwrap();
+    c.team = Some(t);
+    c.status = Status::PracticeSquad;
+    c.contract = Some(deal);
+    c.ps_seasons += 1;
+    c.weeks_unsigned = 0;
+    if c.teams.last() != Some(&t) {
+        c.teams.push(t);
+    }
+    let age = p.row_age();
+    p.note(format!("Cleared waivers and signed to the {name} practice squad at {age}."));
+    w.clubs[t].roster.push(i);
+}
+
 /// One of a team's own practice squad signed up to its 53: a minimum deal
 /// through the next season, as most are (proposed, not confirmed).
 fn sign_up(w: &mut World, t: usize, i: usize, pay: f64) {

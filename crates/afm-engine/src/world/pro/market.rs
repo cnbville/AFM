@@ -3141,8 +3141,13 @@ pub(crate) fn claims(w: &mut World, d: Date) {
                 let owed = k.guaranteed_left(year, d);
                 w.clubs[f].add_dead(year, owed, w.people[i].player.id, DeadWhy::Waived);
             }
+            // Cut for the club's practice squad: he signs with it.
+            if let Some(f) = w.people[i].pro.as_mut().unwrap().squad_for.take() {
+                super::squad::sign_cleared(w, f, i, d);
+            }
             continue;
         };
+        w.people[i].pro.as_mut().unwrap().squad_for = None;
         if let Some(j) = drop {
             super::club_lets_go(w, j);
             release_with(w, j, d, "let go after a waiver claim", false, false, DeadWhy::Released);

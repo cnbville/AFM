@@ -646,3 +646,9 @@ fn cfp_season(w: &World, cs: &crate::world::college::CollegeSeason) -> String {
 pub fn academy_applicant(p: &crate::world::Person) -> bool {
     crate::world::recruiting::academy_applicant(p)
 }
+
+/// A club's cut ranking as its staff sees it (`pro::cut_scores`), best
+/// first: (person, score, the club's read of him), for trial tools.
+pub fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64, f64)> {
+    crate::world::pro::cut_scores(w, t).into_iter().map(|(i, s)| (i, s, crate::world::pro::grade(w, t, i))).collect()
+}

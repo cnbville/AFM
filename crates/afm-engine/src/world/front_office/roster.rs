@@ -39,7 +39,12 @@ pub struct RosterDesk {
 
 /// Your cut to 53 on cutdown day, when the cutdown is yours: your plan
 /// first, then the staff's ranking for every place you left open.
-pub(crate) fn seat_cutdown(w: &World, t: usize, keep: &[(usize, f64)]) -> Option<(Vec<usize>, Vec<usize>, Vec<usize>)> {
+pub(crate) fn seat_cutdown(
+    w: &World,
+    t: usize,
+    keep: &[(usize, f64)],
+    league: &pro::CutMarks,
+) -> Option<(Vec<usize>, Vec<usize>, Vec<usize>)> {
     // Your plan stands whoever holds the cutdown; the staff fills the rest (SC6).
     if !super::yours(w, t, Duty::Cutdown) && !(super::seat_head_club(w, t) && !w.front_office.roster.plan.is_empty()) {
         return None;
@@ -48,7 +53,7 @@ pub(crate) fn seat_cutdown(w: &World, t: usize, keep: &[(usize, f64)]) -> Option
     let limit = w.rules.nfl_roster as usize;
     let of = |i: usize| plan.iter().find(|x| x.0 == w.people[i].player.id).map(|x| x.1);
     // The staff's own cut, for the places you left open.
-    let (staff53, staff_ps, _) = pro::cut_split(w, t, keep);
+    let (staff53, staff_ps, _) = pro::cut_split_at(w, t, keep, league);
     // Sandbox mode's roster limits: every player you keep or mark for the
     // squad stays, past 53 and past the squad's size (the staff still fills
     // only to the real sizes).
