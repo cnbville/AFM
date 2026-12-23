@@ -124,6 +124,7 @@ mod job_people;
 mod kick_game;
 mod kick_read;
 mod kick_units;
+mod kneels;
 mod lane7;
 mod lane9;
 mod leagues;
