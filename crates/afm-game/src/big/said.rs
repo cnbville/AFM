@@ -947,6 +947,50 @@ pub fn people_raise(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// Recommending a man for your high school staff (coaching careers gap 4).
+pub fn hs_hire(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::hs_assistants as hsa;
+    let role = crate::lane_people::role_arg(a).ok()?;
+    let who = a.get("who")?.as_str()?;
+    let pick = hsa::applicants(w, role).into_iter().find(|x| match x.who {
+        hsa::Who::Own(s) => who == format!("own:{s}"),
+        hsa::Who::Coach(c) => who == format!("coach:{c}"),
+        hsa::Who::Drawn(k) => who == format!("drawn:{k}"),
+    })?;
+    let teach = match (&pick.subject, pick.now.ends_with("here")) {
+        (Some(s), false) => format!(" The principal hires him to teach {s}, which fills this year's opening in it."),
+        _ => String::new(),
+    };
+    said(
+        format!("Recommend {} as your {}?", pick.name, role.name()),
+        format!("He coaches for a stipend of {} a season.{teach}", money(pick.stipend as f64)),
+        "",
+        "You can let him go later; his classroom stays his.",
+        "Recommend him",
+    )
+}
+
+/// Letting a man on your high school staff go.
+pub fn hs_let_go(w: &World, a: &Value) -> Option<Said> {
+    let slot = num(a, "slot")? as u32;
+    let m = afm_engine::world::hs_assistants::by_slot(w, slot)?;
+    let keeps = match &m.subject {
+        Some(s) => format!(" He keeps teaching {s} at the school."),
+        None => String::new(),
+    };
+    said(
+        format!("Let {} go?", m.name),
+        format!("His coaching stipend ends today and the job opens on your staff.{keeps}"),
+        "",
+        if m.coach.is_some() {
+            "He goes on the coaching market; you can hire him back only if he's still free."
+        } else {
+            "He won't apply again this year."
+        },
+        "Let him go",
+    )
+}
+
 pub fn junior_hire(w: &World, a: &Value) -> Option<Said> {
     let who = match (num(a, "coach"), num(a, "former")) {
         (Some(c), _) => coach(w, Some(c)),

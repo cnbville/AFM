@@ -1363,6 +1363,7 @@ impl World {
             seed: career_seed,
             notes: Vec::new(),
             hs_staff: Vec::new(),
+            hs_subjects_filled: Vec::new(),
             forecast_base: Vec::new(),
             desk: Default::default(),
             role: (role != Role::HeadCoach && employer.is_some()).then_some(role),
@@ -1511,6 +1512,10 @@ pub struct Career {
     /// Your high school staff, when you coach a high school.
     #[serde(default)]
     pub hs_staff: Vec<HsAssistant>,
+    /// The school's teaching openings your hires filled, by football year
+    /// (`hs_assistants::subject_openings`).
+    #[serde(default)]
+    pub hs_subjects_filled: Vec<(i32, String)>,
     /// The growth step's context for each of your men at his last step
     /// with you, by id: his forecast reads it forward (`forecast`).
     #[serde(default)]
@@ -1779,6 +1784,15 @@ pub struct HsAssistant {
     /// keeps it); None in older saves.
     #[serde(default)]
     pub ethnicity: Option<super::ethnicity::Ethnicity>,
+    /// The coach of the world he is (`hs_assistants`): your coordinators are
+    /// the school's own coaches; a position coach is a teacher kept only on
+    /// your list (None).
+    #[serde(default)]
+    pub coach: Option<usize>,
+    /// His number on your staff, kept from his first day to his last, for
+    /// the screens and your scouting department's readers.
+    #[serde(default = "super::hs_assistants::no_slot")]
+    pub slot: u32,
 }
 
 impl You {
@@ -1809,7 +1823,7 @@ pub(crate) fn assistant_born_key(name: &str, year: i32) -> u64 {
 
 /// Subjects high school coaches teach (proposed, not confirmed: weighted
 /// toward physical education and history, as real staffs are).
-const SUBJECTS: [&str; 10] = [
+pub(crate) const SUBJECTS: [&str; 10] = [
     "physical education",
     "physical education",
     "history",
@@ -1823,10 +1837,14 @@ const SUBJECTS: [&str; 10] = [
 ];
 
 impl World {
-    /// Your high school staff from the school's size, money and standing
-    /// (lane HS4, `hs_staff::staff_size`, proposed, not confirmed; ability
-    /// around what the school's resources buy, the stand-in AI schools use).
+    /// Your high school staff on your first day, from the school's size,
+    /// money and standing (lane HS4, `hs_staff::staff_size`, proposed, not
+    /// confirmed): the school's own coordinators held over
+    /// (`hs_assistants::held_over`; a seat it has empty is yours to fill),
+    /// then teachers in the rooms a staff its size fills, their ability
+    /// around what the school's resources buy, the stand-in AI schools use.
     pub(crate) fn hire_hs_staff(&mut self, h: usize) -> Vec<HsAssistant> {
+        let mut staff = super::hs_assistants::held_over(self, h);
         let school = &self.high_schools[h];
         let n = super::hs_staff::staff_size(school);
         let mean = 4.0 + 12.0 * school.resources;
@@ -1834,37 +1852,34 @@ impl World {
         let state = school.state;
         let year = self.year;
         let mut rng = crate::rng::Rng::new(self.options.seed ^ 0x45AF_F000 ^ h as u32);
-        // Coordinators first, then the groups a staff fills in order
+        // The groups a staff fills in order after its two coordinators
         // (`hs_staff::ROOMS`, the order every school's staff reads).
-        let order: Vec<(Option<bool>, u8)> = [(Some(true), 0), (Some(false), 6)]
-            .into_iter()
-            .chain(super::hs_staff::ROOMS.iter().map(|&g| (None, g)))
-            .collect();
-        order[..n.min(order.len())]
-            .iter()
-            .map(|&(coordinator, group)| {
-                // His age first: the state's pool reads his generation (minor bug 242).
-                let age = 24 + (rng.next() * 34.0) as u32;
-                let pool = super::ethnicity::CoachPool::HighSchool(state);
-                let eth = super::ethnicity::coach_ethnicity(pool, year, age, &mut rng);
-                let name = super::names::person_name(eth, year - age as i32, &mut rng);
-                // Some states allow walk-on coaches who don't teach.
-                let subject = (rng.next() > 0.15).then(|| SUBJECTS[(rng.next() * 10.0) as usize % 10].to_string());
-                let lead = if coordinator.is_some() { 1.0 } else { 0.0 };
-                HsAssistant {
-                    born: crate::calendar::born::birth_date(assistant_born_key(&name, year), age, year),
-                    name,
-                    age,
-                    coordinator,
-                    group,
-                    subject,
-                    stipend: (2500.0 + 5500.0 * rich + 1500.0 * lead + rng.normal(0.0, 800.0)).max(1000.0) as u32,
-                    teaching: crate::rng::clamp(mean + lead + rng.normal(0.0, 2.5), 1.0, 20.0),
-                    since: year - (rng.next() * 8.0) as i32,
-                    ethnicity: Some(eth),
-                }
-            })
-            .collect()
+        let rooms = &super::hs_staff::ROOMS[..n.saturating_sub(2).min(super::hs_staff::ROOMS.len())];
+        for &group in rooms {
+            // His age first: the state's pool reads his generation (minor bug 242).
+            let age = 24 + (rng.next() * 34.0) as u32;
+            let pool = super::ethnicity::CoachPool::HighSchool(state);
+            let eth = super::ethnicity::coach_ethnicity(pool, year, age, &mut rng);
+            let name = super::names::person_name(eth, year - age as i32, &mut rng);
+            // Some states allow walk-on coaches who don't teach.
+            let subject = (rng.next() > 0.15).then(|| SUBJECTS[(rng.next() * 10.0) as usize % 10].to_string());
+            let slot = staff.len() as u32;
+            staff.push(HsAssistant {
+                born: crate::calendar::born::birth_date(assistant_born_key(&name, year), age, year),
+                name,
+                age,
+                coordinator: None,
+                group,
+                subject,
+                stipend: (2500.0 + 5500.0 * rich + rng.normal(0.0, 800.0)).max(1000.0) as u32,
+                teaching: crate::rng::clamp(mean + rng.normal(0.0, 2.5), 1.0, 20.0),
+                since: year - (rng.next() * 8.0) as i32,
+                ethnicity: Some(eth),
+                coach: None,
+                slot,
+            });
+        }
+        staff
     }
 
     /// One of your high school assistants, by his key.
@@ -2077,6 +2092,9 @@ impl World {
             super::staff::standing_after_load(self);
             self.standing_rev = super::staff::STANDING_REV;
         }
+        // Your high school staff's slots, and coordinators linked to the
+        // school's own coaches (coaching careers gap 4).
+        super::hs_assistants::after_load(self);
         let room = self.people.len() + self.people.len() / 3;
         self.people.shrink_to(room);
         // Each level's teams index its own list: a high school seat's

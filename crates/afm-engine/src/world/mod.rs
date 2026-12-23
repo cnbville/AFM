@@ -59,6 +59,7 @@ pub mod growth;
 pub mod guide;
 pub mod help;
 pub mod high_school;
+pub mod hs_assistants;
 pub mod hs_playoffs;
 pub(crate) mod hs_staff;
 pub(crate) mod hs_transfer;

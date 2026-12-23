@@ -461,28 +461,16 @@ pub(crate) fn assistant_pick(w: &World, school: usize) -> Option<usize> {
     None
 }
 
-/// Your assistant becomes a head coach: a coach of the world's from now
-/// on, with you as his mentor.
+/// Your assistant becomes a head coach: a coach of the world from now
+/// on, with you as his mentor (`hs_assistants::to_world`); a coordinator
+/// of yours already is one, and leaves his job for it.
 pub(crate) fn promote_assistant(w: &mut World, i: usize) -> Option<usize> {
-    let a = w.career.as_mut()?.hs_staff.get(i).cloned()?;
-    let me = super::you(w)?.0;
-    let state = w.seat_school().map_or(0, |h| w.high_schools[h].state);
-    let c = crate::world::staff::new_hs_coach(w, state, a.age);
-    w.names_changed += 1;
-    let co = &mut w.coaches[c];
-    co.name = a.name.clone();
-    co.born = a.born;
-    if let Some(e) = a.ethnicity {
-        co.ethnicity = e;
-    }
-    co.mentor = Some(me);
-    let g = a.group as usize % co.ability.teaching.len();
-    co.ability.teaching[g] = a.teaching;
-    if let Some(k) = w.career.as_mut() {
-        k.hs_staff.remove(i);
-    }
-    // What he did for you follows him to his new job.
-    crate::world::infractions::now_coach(w, a.key(), c);
+    let a = w.career.as_ref()?.hs_staff.get(i).cloned()?;
+    super::you(w)?;
+    let c = match a.coach {
+        Some(_) => crate::world::hs_assistants::release(w, i, "left for another job")?,
+        None => crate::world::hs_assistants::to_world(w, i)?,
+    };
     memo(
         w,
         "legacy-tree-hs",

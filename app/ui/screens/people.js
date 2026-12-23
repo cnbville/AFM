@@ -487,11 +487,26 @@ screens.people_staff = async (a) => {
     const jopen = x.run ? (x.juniorPosts || []).filter((p) => p.open > 0) : [];
     const jhead = x.level === "nfl" ? "Quality control" : "Graduate assistants and analysts";
     const juniors = (x.juniorPosts || []).length ? `<section class="panel"><h2>${jhead} <small>${x.juniors.length} · year to year${jopen.length ? ` · open: ${jopen.map((p) => `${p.open} ${esc(p.name.toLowerCase())}`).join(", ")} <a class="link" data-act="tab" data-key="pstab" data-t="Hiring">fill ›</a>` : ""}</small></h2>${table("ps-juniors", jcols, x.juniors, { empty: "Nobody in these posts.", tools: false })}</section>` : "";
+    // A high school's staff (coaching careers gap 4): teachers who coach
+    // for a stipend, the coordinators coaches of the world.
+    const hsCols = [
+      { k: "name", t: "Coach", l: true, f: (r) => (r.link ? rich(r.link) : esc(r.name)), v: (r) => r.name },
+      { k: "job", t: "Job", l: true },
+      { k: "age", t: "Age" },
+      { k: "since", t: "Since" },
+      { k: "subject", t: "Teaches", l: true, f: (r) => esc(r.subject || "Walk-on coach"), v: (r) => r.subject || "" },
+      { k: "read", t: "Your read", tip: "Your read of his teaching on the hidden 1 to 20 scale, from his work for you", f: (r) => `${r.read[0]}–${r.read[1]}`, v: (r) => r.read[0] + r.read[1] },
+      { k: "stipend", t: "Stipend" },
+      { k: "act", t: "", f: (r) => `<button class="st-btn small glass" data-act="pphsgo" data-slot="${r.slot}">Let go</button>`, v: () => 0 },
+    ];
+    const st = x.stipends;
+    const hsOpen = x.openings.length ? ` · open: ${x.openings.map((o) => esc(o.name.toLowerCase())).join(", ")} <a class="link" data-act="tab" data-key="pstab" data-t="Hiring">fill ›</a>` : "";
+    const hsPanel = x.level === "hs" ? `<section class="panel"><h2>Your high school staff <small>${st ? `${st.used} of ${st.paid} stipends` : x.hs.length}${hsOpen}</small></h2>${table("ps-hs", hsCols, x.hs, { empty: "Nobody on your staff: every stipend is open.", tools: false })}</section>` : "";
     const whose = x.run ? "" : `<p class="muted">Hiring, pay and letting a coach go are ${esc(x.headCoach)}’s calls. Your job covers ${esc(x.controls)}.</p>`;
-    body = `${whose}<section class="panel"><h2>${x.run ? "Your assistants" : "The staff"} <small>${x.rows.length}${x.owed ? ` · still owed to coaches you let go: ${esc(x.owed)}` : ""}</small></h2>${table("ps-staff", cols, x.rows, { empty: x.level === "hs" ? "Your high school staff is below." : "No assistants." })}</section>
+    body = whose + hsPanel + (x.level === "hs" ? "" : `<section class="panel"><h2>${x.run ? "Your assistants" : "The staff"} <small>${x.rows.length}${x.owed ? ` · still owed to coaches you let go: ${esc(x.owed)}` : ""}</small></h2>${table("ps-staff", cols, x.rows, { empty: "No assistants." })}</section>`) + `
       ${juniors}<section class="panel"><h2>Support staff and the rest of the building</h2>${table("ps-support", [{ k: "title", t: "Job", l: true }, { k: "name", t: "Name", l: true, f: (r) => (r.link ? rich(r.link) : esc(r.name)) }, { k: "age", t: "Age" }, { k: "since", t: "Since" }, { k: "subject", t: "Teaches", l: true, f: (r) => esc(r.subject || "") }, { k: "pay", t: "Pay" }], x.support, { tools: false, empty: "Nobody on file." })}</section>`;
   } else if (tab === "Hiring") {
-    body = await hrSearch(x);
+    body = x.level === "hs" ? await hrHsSearch(x) : await hrSearch(x);
   } else {
     body = await hrWatch();
   }
@@ -627,6 +642,9 @@ Object.assign(CORE_MORE, {
   },
   // Calling him in moves nothing: the meeting's answer asks first (lane A1).
   ppfire: (el) => ppGoScene(api("people_fire", { coach: Number(el.dataset.id) })),
+  pphsgo: async (el) => {
+    try { const r = await api("people_hs_let_go", { slot: Number(el.dataset.slot) }); toast(plainText(r.text)); refresh(el); } catch (e) { toast(e.message); }
+  },
   pprole: (el) => { keep("pshire", {}).role = el.dataset.v; keep("hrfilter", { page: 0 }).page = 0; refresh(el); },
   ppinterview: (el) => ppGoScene(api("people_interview", { coach: Number(el.dataset.id), role: el.dataset.role })),
 });

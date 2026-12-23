@@ -107,6 +107,7 @@ mod hiring;
 mod his_word;
 mod hot_seat;
 mod house_designation;
+mod hs_assistants;
 mod hs_playoffs;
 mod hs_pool;
 mod hs_seat_visits;
