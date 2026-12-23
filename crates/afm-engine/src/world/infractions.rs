@@ -700,7 +700,7 @@ pub fn suspensions(w: &World, season: i32) -> Vec<(usize, usize, usize, Option<u
 /// to the interim for good, with nobody left to come back.
 pub(crate) fn pass_games(w: &mut World, p: usize, from: Option<usize>, to: Option<usize>) {
     let season = w.dates.season;
-    for (k, n, prog, i, games) in suspensions(w, season) {
+    for (k, n, prog, i, games, _) in suspensions(w, season) {
         if prog == p
             && i.is_some()
             && (from.is_none() || i == from)

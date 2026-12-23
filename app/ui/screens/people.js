@@ -369,10 +369,13 @@ screens.people_scene = async (a) => {
   // Who's in the room.
   const side = ppSide(s, lead, pp, cast);
   return `<div class="pp-room" style="--c1:${colors[0]};--c2:${colors[1] || colors[0]}">
-    <header class="pp-roomhead"><div class="st-label">${esc(s.kindName)} · ${esc(s.dateText)}${s.place ? ` · ${esc(s.place)}` : ""}</div><h1>${rich(s.title_rich || s.title)}</h1>${s.team ? `<div class="pp-roomteam">${rich(s.team.link)}</div>` : ""}</header>
+    <header class="pp-roomhead"><div class="st-label">${esc(s.kindName)} · ${esc(s.dateText)}${s.place ? ` · ${esc(s.place)}` : ""}</div><h1>${rich(s.title_rich || s.title)}</h1>${s.team ? `<div class="pp-roomteam">${rich(s.team.link)}</div>` : ""}${ppCase(s)}</header>
     <div class="pp-stage ${s.done ? "done" : ""}">${side}<main class="pp-talk">${lines}${docs}${outcome}</main>${moves}</div></div>`;
 };
 GOTO.people_scene = () => [["People", "people"], ["Inbox", "inbox"], ["Calendar", "calendar"]];
+
+// A compliance meeting's way back to its case, once you know of one.
+const ppCase = (s) => (s.case == null ? "" : `<div class="pp-roomteam">${linkTo("compliance_case", { id: s.case }, "Open the case")}</div>`);
 
 function ppSide(s, lead, pp, cast) {
   const others = (s.who || []).slice(1);
