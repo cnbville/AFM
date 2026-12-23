@@ -504,10 +504,7 @@ pub const OFFERS_NAMED: usize = 5;
 /// The coach's own school when he coaches college (head coach or
 /// assistant): the school whose offer the card weighs against the rest.
 fn college_seat(w: &World) -> Option<usize> {
-    w.seat
-        .filter(|s| s.level == crate::calendar::Level::College)
-        .and_then(|s| s.program)
-        .filter(|&j| j < w.programs.len())
+    w.seat_college().filter(|&j| j < w.programs.len())
 }
 
 /// A school's level as a recruit's family says it: Power 4 and its

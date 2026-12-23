@@ -108,7 +108,8 @@ pub fn leverage(w: &World, seller: usize, i: usize) -> (f64, Vec<&'static str>) 
     let Some(c) = w.people[i].pro.as_ref() else { return (0.0, vec![]) };
     let mut keep = 1.0;
     let mut why = Vec::new();
-    if c.wants_out {
+    // A request he and the club kept to themselves costs nothing.
+    if c.shopped() {
         keep *= 0.5;
         why.push("He asked to be traded");
     }

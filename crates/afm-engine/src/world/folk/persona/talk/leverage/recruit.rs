@@ -172,7 +172,7 @@ pub(super) fn read(w: &World, id: u32) -> Option<Leverage> {
 
 /// Who he is to you, what rides on it and his factors, in `v`'s words.
 fn build(w: &World, i: usize, v: &Voice) -> Option<(&'static str, Decides, bool, Vec<Factor>)> {
-    let j = w.seat.and_then(|s| s.program)?;
+    let j = w.seat_college()?;
     let p = &w.people[i];
     let id = p.player.id;
     if p.cal.signed.is_some() {
