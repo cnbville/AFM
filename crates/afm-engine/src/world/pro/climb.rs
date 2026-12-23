@@ -48,7 +48,7 @@ const CLOSE: f64 = 0.95;
 const BOTHER: f64 = 0.08;
 /// What a deal has to be worth over its price before a GM picks up the
 /// phone or says yes: trading takes a clear gain, not an even one.
-const EDGE: f64 = 0.1;
+const EDGE: f64 = 0.15;
 /// The share of the gap between the price asked and the second club's top
 /// that the seller gets.
 const BIDDING: f64 = 0.5;
@@ -56,7 +56,7 @@ const BIDDING: f64 = 0.5;
 /// own appetite for deals (`bargain::style`, 0.15 to 0.85); past 1 every GM
 /// but the ones who hate a deal looks at each pick. By the last two rounds
 /// clubs mostly sit and wait for the undrafted rush.
-const CALLS: [f64; 7] = [2.0, 4.0, 2.2, 0.8, 0.7, 0.25, 0.25];
+const CALLS: [f64; 7] = [2.5, 5.0, 2.5, 0.8, 0.7, 0.25, 0.25];
 /// How many places down the chance to call is halved, in round one and
 /// after it: the farther down, the more a man has to be worth of their
 /// picks.
