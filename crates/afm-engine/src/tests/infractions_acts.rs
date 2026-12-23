@@ -125,9 +125,16 @@ fn the_year_s_acts_come_from_people_and_never_from_you() {
             assert!(day <= Date::ymd(2016, 12, 6) && day.year() >= first - 1 && a.year == day.year());
             if Some(a.at) == mine {
                 // Your own seat's choices stay yours: your club's practice,
-                // injury report and cap, your school's practice, your head
-                // coach's acts.
-                assert!(!matches!(a.rule, RuleId::NflPracticeLimits | RuleId::InjuryReport | RuleId::CapAndContracts));
+                // injury report, cap and game day, your school's practice,
+                // your head coach's acts.
+                assert!(!matches!(
+                    a.rule,
+                    RuleId::NflPracticeLimits
+                        | RuleId::InjuryReport
+                        | RuleId::CapAndContracts
+                        | RuleId::GameIntegrity
+                        | RuleId::NflTampering
+                ));
                 assert!(!matches!(a.at, Org::School(_)), "{level}: your school's practice is yours");
                 assert!(a.rule != RuleId::OffCampusScouting);
             }

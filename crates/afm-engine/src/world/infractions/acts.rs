@@ -165,9 +165,9 @@ fn ncaa(d: Division) -> bool {
     matches!(d, Division::FBS | Division::FCS | Division::D2 | Division::D3)
 }
 
-/// Your program, when you hold a college seat.
+/// Your program, when you run it: an assistant's staff acts like any other.
 fn your_program(w: &World) -> Option<usize> {
-    match Team::seat(w) {
+    match Team::run(w) {
         Some(Team::College(j)) => Some(j),
         _ => None,
     }
@@ -648,10 +648,97 @@ fn schemes(w: &mut World) {
 /// cap or contract error (four in five of them mistakes; the 49ers' in
 /// 2024), at an ordinary head coach (proposed, not confirmed: the league
 /// rules on about one practice case a year, Seattle 2012, 2014 and 2016).
+/// The cap office finds and reports nearly every cap error, so the league's
+/// rulings, about one every three years, size the errors themselves.
 const NFL_PRACTICE: f64 = 0.04;
 const NFL_INJURY: f64 = 0.08;
-const NFL_CAP: f64 = 0.025;
+const NFL_CAP: f64 = 0.012;
 const NFL_CAP_MISTAKE: f64 = 0.8;
+/// A club's chance a year of an edge the rules forbid on game day, at an
+/// ordinary head coach (seven the league ruled on from 2007 to 2020, about
+/// one every two years; proposed, not confirmed). What it is comes from
+/// the real ones (`league::EDGES`); a pool goes on until it is found or dies
+/// out (`schemes`).
+const NFL_EDGE: f64 = 0.03;
+/// Talks with a man still under contract elsewhere: a head coach hired off
+/// another club's staff this winter (the Panthers and Dom Capers in 1995,
+/// the Cardinals and Jonathan Gannon in 2023), and a player traded for in
+/// the past year (the Dolphins, 2019-22), at an ordinary general manager
+/// (proposed, not confirmed).
+const NFL_HIRE_TAMPER: f64 = 0.05;
+const NFL_TRADE_TAMPER: f64 = 0.02;
+
+const HIRED: &str = "talks with the new head coach before his old club's season allowed them";
+
+/// A general manager's makeup on what he is willing to do.
+fn gm_lean(w: &World, t: usize) -> f64 {
+    let r = crate::world::folk::cast::CastRef::new(Team::Nfl(t), crate::world::folk::cast::Role::Gm, 0);
+    let term = crate::world::folk::cast::get(w, r).term;
+    lean(&makeup::makeup(w, Them::Cast(r, term)))
+}
+
+/// Game day past the rules at a club this year.
+fn edge(w: &World, t: usize, c: usize, s: u64) -> Option<Act> {
+    let (org, key) = (Org::Club(t), t as u64);
+    if key_uniform(s ^ 0x30, key) >= NFL_EDGE * coach_lean(w, c) {
+        return None;
+    }
+    let mut u = key_uniform(s ^ 0x31, key);
+    let (what, ..) = super::league::EDGES.iter().find(|e| {
+        u -= e.2;
+        u < 0.0
+    })?;
+    // Who did it: the staff's film man, a coach, the equipment room, the
+    // front office.
+    let by = match super::league::EDGES.iter().position(|e| e.0 == *what) {
+        Some(0) => Party::Aide(org, Aide::Analyst),
+        Some(1) => w.nfl[t].dc.map_or(Party::Coach(c), Party::Coach),
+        Some(2 | 3) => Party::Aide(org, Aide::Equipment),
+        _ => Party::Gm(t),
+    };
+    let d = crate::calendar::Date::ymd(w.year, 9, 10).add((key_uniform(s ^ 0x32, key) * 80.0) as i32);
+    let mut a = new_act(w, RuleId::GameIntegrity, org, by, d);
+    a.head = Some(c);
+    a.gained = Gain::Edge;
+    a.goes_on = *what == super::league::POOL;
+    a.what.push((*what).into());
+    Some(a)
+}
+
+/// A man under contract the club talked to and then got: its new head coach
+/// off another club's staff, and the players it traded for this year.
+fn talked_early(w: &World, t: usize, s: u64, v: &mut Vec<Act>) {
+    let lean = gm_lean(w, t);
+    let year = w.year;
+    let mut keep = |other: Party, from: usize, d: Date, what: &str| {
+        let mut a = new_act(w, RuleId::NflTampering, Org::Club(t), Party::Gm(t), d);
+        a.other = Some(other);
+        a.against = Some(Org::Club(from));
+        a.head = w.nfl[t].head_coach;
+        a.gained = Gain::Signed;
+        a.what.push(what.into());
+        v.push(a);
+    };
+    if let Some(c) = w.nfl[t].head_coach
+        && w.coaches[c].job.is_some_and(|j| j.since == year)
+        && let Some(st) = w.coaches[c].history.last()
+        && let crate::world::coach::Employer::Nfl(from) = st.employer
+        && from != t
+        && st.to + 1 >= year
+        && key_uniform(s ^ 0x33, t as u64) < NFL_HIRE_TAMPER * lean
+    {
+        keep(Party::Coach(c), from, crate::calendar::Date::ymd(year, 1, 15), HIRED);
+    }
+    for x in w.market.picks.trades.iter().rev().take_while(|x| x.date.days_to(w.today) <= 365) {
+        if x.buyer == t
+            && x.seller != t
+            && key_uniform(s ^ 0x34, x.player as u64 ^ (t as u64) << 40) < NFL_TRADE_TAMPER * lean
+        {
+            keep(Party::Player(x.player), x.seller, x.date.add(-7), super::league::UNDER_CONTRACT);
+        }
+    }
+}
+
 /// A pro's chance a year of betting against the league's policy, before
 /// legal betting and once it reached everyone (Calvin Ridley 2022; five
 /// players in 2023; proposed, not confirmed).
@@ -663,7 +750,7 @@ fn nfl_year(w: &World, v: &mut Vec<Act>) {
     let today = w.today;
     let s = seed(w, 0xF0);
     let you = makeup::your_coach(w);
-    let mine = match Team::seat(w) {
+    let mine = match Team::run(w) {
         Some(Team::Nfl(t)) => Some(t),
         _ => None,
     };
@@ -696,7 +783,9 @@ fn nfl_year(w: &World, v: &mut Vec<Act>) {
                     a.what.push("a hurt starter left off the injury report".into());
                     v.push(a);
                 }
+                v.extend(edge(w, t, c, s));
             }
+            talked_early(w, t, s, v);
             // The cap office's mistakes by what football administration
             // teaches it (lane IF4).
             let slips = NFL_CAP * NFL_CAP_MISTAKE * super::office::teach(w, crate::world::people::Who::Club(t));
@@ -756,7 +845,7 @@ fn high_school_year(w: &World, v: &mut Vec<Act>) {
     let year = w.year;
     let s = seed(w, 0x45);
     let you = makeup::your_coach(w);
-    let mine = match Team::seat(w) {
+    let mine = match Team::run(w) {
         Some(Team::High(h)) => Some(h),
         _ => None,
     };
@@ -1080,7 +1169,8 @@ pub(crate) fn agent_signed(w: &mut World, i: usize, a: usize) {
 /// caller leaves out a club whose free agency is yours.
 const FA_TAMPER: f64 = 0.2;
 
-pub(crate) fn fa_agreed(w: &mut World, i: usize, t: usize, apy: f64) {
+/// `former`: the club he played for, whose man he still was.
+pub(crate) fn fa_agreed(w: &mut World, i: usize, t: usize, apy: f64, former: Option<usize>) {
     let id = w.people[i].player.id;
     let k = id as u64;
     let s = seed(w, 0xFA);
@@ -1088,9 +1178,7 @@ pub(crate) fn fa_agreed(w: &mut World, i: usize, t: usize, apy: f64) {
     if u >= FA_TAMPER * LEAN_CAP {
         return;
     }
-    let r = crate::world::folk::cast::CastRef::new(Team::Nfl(t), crate::world::folk::cast::Role::Gm, 0);
-    let term = crate::world::folk::cast::get(w, r).term;
-    if u >= FA_TAMPER * lean(&makeup::makeup(w, Them::Cast(r, term))) {
+    if u >= FA_TAMPER * gm_lean(w, t) {
         return;
     }
     let mut a = Act::new(w, RuleId::NflTampering, Org::Club(t), Party::Gm(t));
@@ -1101,6 +1189,7 @@ pub(crate) fn fa_agreed(w: &mut World, i: usize, t: usize, apy: f64) {
     }
     a.dollars = apy;
     a.gained = Gain::Signed;
+    a.against = former.filter(|&f| f != t).map(Org::Club);
     a.what.push("terms talked before the window opened".into());
     act(w, a);
 }
@@ -1121,7 +1210,7 @@ const HS_FALSE_ADDRESS: f64 = 0.1;
 const HS_ASSISTANT: f64 = 0.4;
 
 pub(crate) fn hs_moved(w: &mut World, i: usize, from: usize, to: usize, why: HsWhy, family: bool, out_of_state: bool) {
-    let mine = match Team::seat(w) {
+    let mine = match Team::run(w) {
         Some(Team::High(h)) => Some(h),
         _ => None,
     };

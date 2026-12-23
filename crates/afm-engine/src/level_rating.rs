@@ -234,14 +234,18 @@ fn scale_from(mut points: SeasonAnchors) -> LevelScale {
 pub struct PositionAligner {
     maps: [Option<(f64, f64)>; POSITION_COUNT],
     all_mid: f64,
-    /// Kickers, punters and long snappers on a draft board (`for_draft`);
-    /// empty elsewhere.
+    /// A draft board's positions (`by_demand`), and its kickers, punters and
+    /// long snappers (`for_draft`); empty elsewhere.
     #[serde(default)]
     ladders: Vec<Ladder>,
+    /// (ladder grade, board grade), best first: a draft board spreads its men
+    /// as the class itself does (`by_demand`); empty elsewhere.
+    #[serde(default)]
+    spread: Vec<(f64, f64)>,
 }
 
-/// A specialist position on a draft board: his grade read off his place in
-/// his position's class.
+/// A position on a draft board: a man's grade read off his place in his
+/// position's class.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Ladder {
     position: Position,
@@ -254,24 +258,25 @@ struct Ladder {
 }
 
 impl Ladder {
-    /// Between two rungs a read falls between their grades; past either
-    /// end it moves at the slope.
     fn read(&self, x: f64) -> f64 {
-        let r = &self.rungs;
-        let (first, last) = (r[0], r[r.len() - 1]);
-        let g = if x >= first.0 {
-            first.1 + (x - first.0) * self.slope
-        } else {
-            r.windows(2)
-                .find(|w| x >= w[1].0)
-                .map(|w| {
-                    let ((hi, ghi), (lo, glo)) = (w[0], w[1]);
-                    if hi - lo < 1e-9 { ghi } else { glo + (ghi - glo) * (x - lo) / (hi - lo) }
-                })
-                .unwrap_or(last.1 + (x - last.0) * self.slope)
-        };
-        g.min(self.cap)
+        climb(&self.rungs, self.slope, x).min(self.cap)
     }
+}
+
+/// A read of `x` on rungs from best to worst: between two rungs it falls
+/// between their grades; past either end it moves at the slope.
+fn climb(r: &[(f64, f64)], slope: f64, x: f64) -> f64 {
+    let (first, last) = (r[0], r[r.len() - 1]);
+    if x >= first.0 {
+        return first.1 + (x - first.0) * slope;
+    }
+    r.windows(2)
+        .find(|w| x >= w[1].0)
+        .map(|w| {
+            let ((hi, ghi), (lo, glo)) = (w[0], w[1]);
+            if hi - lo < 1e-9 { ghi } else { glo + (ghi - glo) * (x - lo) / (hi - lo) }
+        })
+        .unwrap_or(last.1 + (x - last.0) * slope)
 }
 
 impl PositionAligner {
@@ -293,10 +298,74 @@ impl PositionAligner {
             }
             maps[i] = Some((mid, (all_high - all_mid) / (high - mid)));
         }
-        PositionAligner { maps, all_mid, ladders: Vec::new() }
+        PositionAligner { maps, all_mid, ladders: Vec::new(), spread: Vec::new() }
     }
 
-    /// The draft board's scale: aligned like `new`, but a kicker, punter or
+    /// A draft class on one scale, each position at the depth the league's
+    /// openings reach (`league::demand`, a share per position). Clubs draft to
+    /// fill places, so a man is worth what the job he can win is: with 10% of
+    /// the openings at linebacker and 6% at tackle, the tenth linebacker and
+    /// the sixth tackle stand level. Real drafts follow the openings more than
+    /// the class: a position group's picks swing from year to year by half to
+    /// four fifths of what chance alone would give
+    /// (`data/real-world/draft_demand.json`, `draft_year_sd`). Each
+    /// position climbs a ladder of three rungs (`DEPTHS`), from its few best to
+    /// the last man the `picks` reach, set at the whole class's grades at the
+    /// same depths; a man past either end moves at the ladder's own slope. A
+    /// position with too few men to reach that far keeps `new`'s line.
+    /// The ladders set the order; the board's best then stand as far apart as
+    /// the class's best (`spread`). The ladders' straight top left them
+    /// closer together, so a club's own opinion moved men further than real
+    /// clubs' do.
+    pub fn by_demand(samples: &[(Position, f64)], demand: &[f64; POSITION_COUNT], picks: usize) -> Self {
+        /// The rungs, as shares of the picks (proposed, not confirmed).
+        const DEPTHS: [f64; 3] = [0.12, 0.35, 1.0];
+        /// The fewest men a ladder reaches down to, so a small world's few
+        /// picks don't set a position's scale on two men.
+        const REACH: f64 = 8.0;
+        let mut a = Self::new(samples);
+        let sorted = |keep: &dyn Fn(Position) -> bool| {
+            let mut v: Vec<f64> = samples.iter().filter(|s| keep(s.0)).map(|s| s.1).collect();
+            v.sort_unstable_by(|x, y| y.total_cmp(x));
+            v
+        };
+        let all = sorted(&|p| !p.is_specialist());
+        // The grade at a depth (1 is the best man), between two men by share.
+        let at = |v: &[f64], depth: f64| {
+            let d = (depth - 1.0).clamp(0.0, (v.len() - 1) as f64);
+            let (k, part) = (d.floor() as usize, d.fract());
+            v[k] + part * (v[(k + 1).min(v.len() - 1)] - v[k])
+        };
+        for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
+            let his = sorted(&|p| p == pos);
+            let share = demand[pos.index()];
+            let reach = (share * picks as f64).max(REACH);
+            if share <= 0.0 || (his.len() as f64) < reach {
+                continue;
+            }
+            let rungs: Vec<(f64, f64)> = DEPTHS
+                .into_iter()
+                .map(|d| (d * reach).max(1.0))
+                .map(|rank| (at(&his, rank), at(&all, rank / share)))
+                .collect();
+            let (first, last) = (rungs[0], rungs[rungs.len() - 1]);
+            if first.0 - last.0 < 0.5 {
+                continue;
+            }
+            let slope = (first.1 - last.1) / (first.0 - last.0);
+            a.ladders.push(Ladder { position: pos, rungs, slope, cap: f64::MAX });
+        }
+        if !a.ladders.is_empty() {
+            let mut board: Vec<f64> =
+                samples.iter().filter(|s| !s.0.is_specialist()).map(|&(p, x)| a.align(p, x)).collect();
+            board.sort_unstable_by(|x, y| y.total_cmp(x));
+            let ranks = std::iter::successors(Some(1), |r| Some(r * 2)).take_while(|&r| r < picks).chain([picks]);
+            a.spread = ranks.map(|r| (at(&board, r as f64), at(&all, r as f64))).collect();
+        }
+        a
+    }
+
+    /// The draft board's scale: aligned like `by_demand`, but a kicker, punter or
     /// long snapper is worth the pick clubs take him at, not his standing
     /// among his own. Lining up every position's best put the best punter
     /// in the top 20. Each specialist position is read off its own class in
@@ -311,8 +380,8 @@ impl PositionAligner {
     /// only with a need: about two kickers and two punters a draft, as real
     /// clubs do (2000-2025: one kicker in round one, no punter before pick
     /// 70).
-    pub fn for_draft(samples: &[(Position, f64)], slots: usize) -> Self {
-        let mut a = Self::new(samples);
+    pub fn for_draft(samples: &[(Position, f64)], slots: usize, demand: &[f64; POSITION_COUNT], picks: usize) -> Self {
+        let mut a = Self::by_demand(samples, demand, picks);
         let mut all: Vec<f64> = samples.iter().filter(|s| !s.0.is_specialist()).map(|&(p, x)| a.align(p, x)).collect();
         all.sort_unstable_by(|x, y| y.total_cmp(x));
         if all.is_empty() {
@@ -336,13 +405,14 @@ impl PositionAligner {
 
     #[inline]
     pub fn align(&self, position: Position, overall: f64) -> f64 {
-        if let Some(l) = self.ladders.iter().find(|l| l.position == position) {
-            return l.read(overall);
-        }
-        match self.maps[position.index()] {
-            Some((mid, slope)) => self.all_mid + (overall - mid) * slope,
-            None => overall,
-        }
+        let g = match self.ladders.iter().find(|l| l.position == position) {
+            Some(l) => l.read(overall),
+            None => match self.maps[position.index()] {
+                Some((mid, slope)) => self.all_mid + (overall - mid) * slope,
+                None => overall,
+            },
+        };
+        if self.spread.is_empty() || position.is_specialist() { g } else { climb(&self.spread, 1.0, g) }
     }
 }
 
