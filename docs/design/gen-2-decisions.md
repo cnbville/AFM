@@ -1,0 +1,82 @@
+# Gen 2 player development decision log
+
+**23 December 2026 · Phase 1 in progress · Research and design only**
+
+A coach sees a 16-year-old with an extraordinary physical tool and a serious football weakness. Should he offer a scholarship? What can he do with that player in September? What could he teach over four years, and who loses practice time while he does it? A smaller program that answers well should have a chance. The player can refuse the plan, choose the wrong school, recover late or never make the league.
+
+**The owner chose open development of teachable skills across all 14 positions.** The current research question is whether a coach can develop a complete player under that rule. The first Phase 1 trial found that the common test can presently change only **40 of 137 key position–skill combinations**. For example, every one of 192 offensive tackles gained five points in both blocking ratings. Six other key skills at tackle were held fixed. Calling those 192 players complete would be a measurement error.
+
+**Next decision for review** — Which missing skills have an observable drill, play or film task good enough to test? Start with [the position table and the next comparison](gen-2/phase-one.md). There is no request to replace the career engine, select a growth rate, change existing saves or approve a release.
+
+## How to use this record
+
+This page is the shared record for the owner, research and building team. It carries the current decisions and links to the evidence below. A reader can review the reasoning without a chat transcript, private season database or local handoff. The older [AFM decisions log](../decisions.md) records the historical contract, including individual ceilings and a hidden potential estimate. Those describe the baseline under review. Approval to investigate a replacement leaves the shipped contract in force until a build decision explicitly changes it.
+
+| If you need… | Read |
+|---|---|
+| Why this started, the player generator, the important backtracks and both team reviews | [Origins and review history](gen-2/history.md) |
+| The competing formulas, opportunity counts, extreme outcomes and the all-position trials | [Development evidence](gen-2/development.md) |
+| What a play can teach, Four Verticals, read order, RPOs and engine decisions R1–R9 | [On-field decisions](gen-2/plays.md) |
+| Why staff can miss a good player, quiet positions, a 50-TD season, transfers and draft competition | [Scouting through the NFL](gen-2/pathway.md) |
+| Latest controlled comparison, missing skills by position, checks and planned tests | [Phase 1 notebook](gen-2/phase-one.md) |
+| A disagreement, proposed change, evidence request or new decision | [Review queue](#review-queue) and [change record](#change-record) |
+
+## What has been decided
+
+A decision here describes the football direction. Numbers in research tables are observations or test inputs. A recommendation becomes a decision when the owner accepts it. The team can challenge any assumption and report a contrary result against its ID.
+
+| ID | Owner direction | Consequence for tests |
+|---|---|---|
+| D01 | Remove personal ceilings on teachable football and mental skills at every position. | Compare identical opportunities after changing only obsolete future information. A hidden lifetime learning rate, preassigned breakout age, fixed rank or secret NFL flag would recreate the problem. A common scale and increasing cost at the top remain possible. |
+| D02 | Protect physical identity, particularly the work already done on speed. | Preserve frame, height, reach, physical rarity, maturation, conditioning and strength training. Separate raw power from its technical use. Keep the same physical path when comparing teaching choices. The exact power boundary is open. |
+| D03 | Make a raw prospect worth investigating without giving away his entire profile. | Test exceptional complete athletes and exceptional specialists. Separate rarity among high-school peers from absolute readiness for the next level. Keep both the risk of a bust and a path to recovery. |
+| D04 | Let teaching, scheme, actual work, opposition, teammates and the player's own choices change careers. | Measure attendance, availability, ambition, fit, competition and costs to other players. Early playing time, elite facilities or a famous school must each be capable of losing a comparison. Transfers must have consequences. |
+| D05 | Spend the time once and recognize the actual work of every participant. | Multiple genuine lessons can share a snap. Include losses, mistakes and useful off-ball work. A call, starting label, target, touchdown or win alone earns no blanket increase. Repeated work should have diminishing returns and crowd out something else. |
+| D06 | The call sets the read. Staff can create opportunities deliberately. | Honor personnel, formation, motion, progression, leverage and explicit alerts. The passer may make mistakes. Preserve a correct checkdown, missed shot, late opening, placement error, receiver error and displaced help as different events. Preserve the box score. |
+| D07 | Preserve hot stretches, slumps and recovery. | Separate underlying learning from form, injury, fatigue, changing protection and supporting talent. Repeated pressure can affect a healthy player after protection improves. Coordinate with temporary ratings to prevent a second payment or penalty. |
+| D08 | Require evidence for scouting, public reputation, recruiting and professional evaluation. | Dynamic stars, private staff opinions and role value can disagree. Maintain high-school information limits and earned film, including tape with zero attempts. Human and CPU evaluators need legitimate sources. A great season can force reconsideration. |
+| D09 | Keep the coaching decision meaningful at schools of different resources. | Show what the coach recognizes, teaches or changes and what that costs. A staff with the right specialty can matter more at a smaller school. The owner controls the coach system. No new attribute, perk or effect size is settled here. |
+| D10 | Test all positions and start Phase 1 with complete-player development. | Carry QB, RB, WR, TE, OT, IOL, EDGE, DT, LB, CB, S, K, P and LS separately. Report weak results and absent evidence. Retain the ability to isolate one group with unchanged teammates. |
+| D11 | Keep one shared decision history in the repository. | Carry reasons, corrections, assumptions, tests and open questions forward here. Keep research, independent review and authorization to build distinct. Use aggregate synthetic evidence. Keep private saves, licensed records and raw conversations out of the log. |
+
+## Where the project stands
+
+| Phase | Question | Current position | Evidence needed to move on |
+|---|---|---|---|
+| 1 · Complete players | Can a real workload develop several skills together while leaving specialists and weaknesses? | Started. Specialization and role tradeoffs demonstrated in controlled trials. Coverage and the extreme upper end remain the main problems. | Whole profiles, different routes to improvement, retention, finite time, new cohorts and football results by job. |
+| 2 · Career choices | Can the same prospect plausibly succeed or fail in different environments? | Earlier pilots exposed biases. A full comparison is pending. | Matched early starter, taught reserve, limited role, late starter, good and poor fit, transfer and stay. Track decisions and opportunity costs. |
+| 3 · Connected world | Can the game discover, teach, recruit and employ these players fairly? | Separate recruiting, film and draft audits have results. Integration is open. | Mature classes from age 14 to retirement, observed information at each date, realistic vacancies, non-draftees, undrafted signings, roster survival and meaningful work. |
+| 4 · Build and transition | Which behavior is worth shipping and how do existing careers survive? | No production authorization. | Owner choices, compatibility plan, implementation review, realism and cost comparisons, rollback and replay checks. |
+
+These phases describe the current project. The older numbered scouting studies and 5A–5N were historical experiments. Their numbers do not indicate completion of this roadmap. There is no validated percentage complete.
+
+## Review queue
+
+| ID | Question still open | Research recommendation and what could change it |
+|---|---|---|
+| Q01 | Which capacities can teaching change? | Compare 56 open skills with nine physical attributes and three powers protected against alternatives. Reject a boundary that lets repetition create raw physical power or freezes legitimate technique. |
+| Q02 | How does a 14-year-old arrive? | Separate preparation and prior experience from future learning. Test correlated skill groups, first exposure and age without an overall destination. Reject an intake that removes either raw projects or complete standouts. |
+| Q03 | How does broad development coexist with focused teaching? | Test role-specific practice, paired lessons, coached film, feedback after mistakes and continuity. Compare with equal minutes, competition and staff availability. No free gains for unobserved work. |
+| Q04 | How should behavior, effort and form change? | Compare slow development of six behavioral skills with other treatments. Isolate voluntary work, refusals, recovery, injuries and temporary effects. No settled ±2 or ±3 adjustment. |
+| Q05 | How should staff quality and school choice enter? | Reconcile with [coach guidelines](coach-system-guidelines.md), [recruiting decisions](coach-system-decisions.md) and [talent evaluation](coach-system-talent-evaluation-decisions.md). Diagnose, observe and teach before deciding how the game represents a coach. Legacy numerical tests are historical controls only. |
+| Q06 | How much does the match engine need to change? | Compare narrow assignment and read corrections with the present physical simulation. Resolve [R1–R9](gen-2/plays.md) before permanent learning depends on them. |
+| Q07 | What rates of exceptional players, busts, late risers and draft outcomes are believable? | Use fixed and contemporary standards, player stories and entire cohorts. Existing AFM distributions are diagnostic references. No owner-approved quotas, automatic grade boosts or guaranteed paths. |
+| Q08 | Which decisions can consume each observation? | Trace information from first discovery through the draft. Test both human and CPU paths after changing hidden information alone, then change legitimate evidence alone. |
+| Q09 | What happens to historical players, existing careers, old replays and performance? | Compare approaches on real save sizes and full weeks. Scope, migration, rollout, player-facing information and the implementation order all need explicit decisions. |
+
+## Change record
+
+| Date | Entry | Effect |
+|---|---|---|
+| 10–18 Oct 2026 | Historical AFM decisions introduced hidden potential, attribute ceilings, breakout adjustments and an expanded attribute set. | Retain Original as the reference for comparison. |
+| 2–17 Dec 2026 | Owner-led coach design and talent evaluation established separate responsibilities for coaching background, school fit and recognition. | Defer representation to the linked owner records. |
+| By 23 Dec 2026 | Attribute and progression studies, engineering review and two written challenges. | Pursue open football development. Withdraw the fixed five-skill budget, automatic starter reward and claims that prior trials proved a complete pipeline. See [history](gen-2/history.md). |
+| 23 Dec 2026 | Play-reward trials and receiver diagnosis. | Specialization has evidence. The read order can deprive a player of a job. Increasing rewards alone does little for a missing opportunity. |
+| 23 Dec 2026 | All-position comparison, separate recruiting and draft research. | Add package-specific opportunities, specialist work, fixed teammates and position-specific scouting checks. Keep the linebacker correction visible. |
+| 23 Dec 2026 | Owner requested Phase 1 and this shared record. First balanced versus concentrated trial completed. | Build the missing evidence for whole players before selecting a formula. This is a research finding. |
+
+### How to add a response
+
+Use one dated entry per question. Link the affected ID and any supporting commit or test. Record who made the judgment, which player group it affects, the strongest objection, the comparison that could settle it, the denominator and what remains uncertain. Mark the entry **owner decision**, **finding**, **proposal**, **disputed**, **superseded** or **implemented**. For a replacement, name the older entry and explain why it changed. Keep the old result with its original population and assumptions. For implementation, link the merged change and verification separately. An unanswered proposal stays open.
+
+An example entry would read “Q03 · Finding · 23 Dec 2026. All 96 first tight ends developed their routes by at least five points. None did so in pass protection. Check assignment, help and actual contact before increasing the reward. See Phase 1A.”
