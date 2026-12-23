@@ -333,7 +333,7 @@ Built 2026-12-23 (coaching career gap 2; `world/staff/deals.rs`). Sizes proposed
 - **Older worlds and saves** (`carry_over`, once, on the first day): the assistants' old deals move onto the coaches at their pay, years and share, college head coaches get exit terms, and what you owed the staff you had let go is paid over the next twelve months.
 - **The coming college sports law** would cap a buyout at one year's base. `deals::limit` is the one place it goes; today it changes nothing.
 - On screen: Staff, Contracts lists what he is owed if you let him go and what he owes if he leaves; the hiring search and the job openings show a man's buyout beside his ask.
-- Measured with `coach_money_check` (six seasons on a small world: pay, buyouts, exit money and reserves by level and year, the NFL's coaches' line).
+- Measured with `coach_money_check` on seed 811 (scale 0.02, 12 years of history, six seasons on, games on the stand-in), the same world before and after. Coaches' pay a year on the mean power conference school's books in 2030: $7.6M before, $16.5M after (its head coach earns $7.1M, its assistants $9.5M); Group of 5 $1.5M to $4.4M, FCS $0.38M to $1.41M; the mean NFL club's coaches' line $38.2M to $43.0M. The biggest college buyout year went from $103M (a whole buyout in one month, 2027) to $11.0M. Median reserves hold: power -$4.7M to -$1.7M, Group of 5 $4.1M to $5.7M, FCS $2.4M to $2.6M in 2030; what football costs more, the other sports' line gives up in the July budget (power $62.6M to $50.7M). FBS head coaches fired over the seven years 2025-31: 88 before, 97 after; coordinators 396 and 409.
 
 ## The staff market (your side)
 
