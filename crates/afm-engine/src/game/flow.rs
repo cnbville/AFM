@@ -4812,7 +4812,7 @@ impl<'a> Game<'a> {
         let kicker_range = self.kicker_range(o);
         let last = if own { None } else { self.last_call(o, fg_dist, kicker_range) };
         if last == Some(Last::Kick) {
-            if self.probe == Some(Ask::Snap) {
+            if self.holds_kick() {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_fourth = Some(FourthDown::FieldGoal);
                 p.advice.push(
@@ -4840,7 +4840,7 @@ impl<'a> Game<'a> {
                 1.0,
                 false,
             );
-            if self.probe == Some(Ask::Snap) {
+            if self.holds_kick() {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_off = Some(call);
                 p.advice.push("Victory formation: the clock can be run out from here.".into());
@@ -4939,7 +4939,7 @@ impl<'a> Game<'a> {
                 choice = c;
             }
             self.fourth_note = Some(self.fourth_model(o, if fg_dist <= kicker_range + 3.0 { make } else { 0.0 }));
-            if self.probe == Some(Ask::Snap) && choice != FourthDown::Go {
+            if choice != FourthDown::Go && self.holds_kick() {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_fourth = Some(choice);
                 // If you go for it instead: the plays your coordinator
@@ -9408,6 +9408,30 @@ impl<'a> Game<'a> {
         None
     }
 
+    /// Whether this snap stops for you when the staff kicks or kneels: that
+    /// is the head coach's call, so a coordinator's game plays on. With a
+    /// change to his lineup still open it is played again from kickoff past
+    /// this point (`Control::past`), so the staff makes it before the snap
+    /// as in any game.
+    fn holds_kick(&mut self) -> bool {
+        if self.probe != Some(Ask::Snap) {
+            return false;
+        }
+        let open = !self.offers_at(Ask::Snap).is_empty();
+        match self.ctl.as_mut() {
+            Some(c) if c.job.is_some() => {
+                if open {
+                    c.past = c.pause_at.map(|a| a + 1);
+                    return true;
+                }
+                c.pause_at = None;
+                self.probe = None;
+                false
+            }
+            _ => true,
+        }
+    }
+
     /// Stop the game here for you.
     fn hold(&mut self, p: Pending) {
         if let Some(c) = self.ctl.as_mut() {
@@ -9481,6 +9505,7 @@ impl<'a> Game<'a> {
         let k = self.ctl_team();
         if matches!(ask, Ask::Snap | Ask::Defense | Ask::Halftime) {
             p.men = self.men(k);
+            p.men.retain(|m| self.ctl.as_ref().is_none_or(|c| c.coaches(m.pos)));
         }
         // One word comes to you at a stoppage, the costliest (lane J24);
         // the others' position coaches have theirs before the snap.
@@ -11304,6 +11329,11 @@ impl<'a> Game<'a> {
         };
         let mut best: Option<(u32, f64)> = None;
         for w in self.words_ready(k) {
+            // An assistant has a word with his own men.
+            let his = self.sides[k].team.players.iter().find(|p| p.id == w.id).map(|p| p.position);
+            if !self.ctl.as_ref().is_some_and(|c| his.is_some_and(|p| c.coaches(p))) {
+                continue;
+            }
             let l = lost(w);
             if best.is_none_or(|b| l > b.1) {
                 best = Some((w.id, l));
@@ -11470,7 +11500,8 @@ impl Game<'_> {
     }
 
     /// What your staff wants to change, as it waits for you at this stop:
-    /// the unit on the field's, everyone's at halftime.
+    /// the unit on the field's, everyone's at halftime. An assistant is
+    /// asked about his own men; the head coach decides on the others.
     fn offers_at(&self, ask: Ask) -> Vec<Offer> {
         let k = self.ctl_team();
         if k > 1 {
@@ -11482,7 +11513,11 @@ impl Game<'_> {
             Ask::Halftime => None,
             _ => return Vec::new(),
         };
-        let mine = |o: &&Offer| unit.is_none_or(|u| self.unit(k, o.out) == Some(u));
+        let his = |id: u32| {
+            let p = self.sides[k].team.players.iter().find(|p| p.id == id);
+            self.ctl.as_ref().is_some_and(|c| p.is_some_and(|p| c.coaches(p.position)))
+        };
+        let mine = |o: &&Offer| unit.is_none_or(|u| self.unit(k, o.out) == Some(u)) && his(o.out);
         self.offers[k].iter().filter(mine).copied().collect()
     }
 

@@ -154,7 +154,7 @@ pub(super) fn input(a: &Value, p: &Pending) -> Result<Input, String> {
         return Err("You change your lineup before a snap or at halftime.".into());
     }
     let id = |k: &str| a.get(k).and_then(Value::as_u64).map(|x| x as u32);
-    let find = |id: u32| p.men.iter().find(|m| m.id == id).ok_or("He isn't dressed today.");
+    let find = |id: u32| p.men.iter().find(|m| m.id == id).ok_or("He isn't one of your men dressed today.");
     Ok(Input::Lineup(match a.get("do").and_then(Value::as_str) {
         Some("back") => {
             let m = find(id("id").ok_or("Pick a player.")?)?;
@@ -163,7 +163,7 @@ pub(super) fn input(a: &Value, p: &Pending) -> Result<Input, String> {
             }
             Change::Back { id: m.id }
         }
-        Some("keep") => Change::Keep { id: id("id").ok_or("Pick a player.")? },
+        Some("keep") => Change::Keep { id: find(id("id").ok_or("Pick a player.")?)?.id },
         _ => {
             let out = find(id("out").ok_or("Pick who comes out.")?)?;
             if out.state != State::Up {
