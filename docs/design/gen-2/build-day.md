@@ -12,7 +12,7 @@ No further ceiling study is on the critical path. D01, D02, D05 and D10 set the 
 
 ## What is ready to run
 
-[Measured outcomes and exceptions](first-change/evidence.md) · [Test transcript](first-change/test-output.txt) · [All 384 paired results](first-change/paired-results.csv)
+[16 injury patterns and all positions](first-change/stretches.md) · [One-week outcomes and exceptions](first-change/evidence.md) · [Test transcript](first-change/test-output.txt) · [All 384 paired results](first-change/paired-results.csv)
 
 From the repository root on the decision-log branch, run
 
@@ -21,6 +21,8 @@ cargo test --locked --manifest-path docs/design/gen-2/first-change/Cargo.toml
 ```
 
 **17 standalone tests** cover the pricing and spending rules, 68 attributes, 14 example pairs and a per-player weekly marker. Leave the harness, manifest and lockfile here when moving the module.
+
+**26 distinct tests through 24 December.** The [multi-week test](first-change/injury_spells.rs) adds one longitudinal exercise to the 25 below. Both targets include the same 17 module tests. [Reproduce the two runs and compare their outputs](first-change/stretches.md#reproduce-the-results).
 
 **25 tests including the engine fixture** ran against AFM [68252ad5](https://github.com/cnbville/AFM/commit/68252ad559936ad1de7591ae4f00de994468a6d6) on 23 December. This count includes the same 17 tests plus eight [calendar and replay tests](first-change/engine_week.rs). To reproduce in an isolated worktree containing this kit, run
 
@@ -79,6 +81,10 @@ Use `FocusHistory::settle_reassigned` in place of the ordinary settlement for th
 Play recognition went from 55 to **55.0270** with ordinary film and **55.0360** with the revised plan. Against the same injured schedule without the extra lifting, mean upper-body strength rose an additional **0.00660** in the knee example. With a shoulder restriction and permission to train the legs, mean lower-body strength rose an additional **0.00716**. Each difference was positive in 128 of 128 matched comparisons. The other 66 ratings stayed unchanged in the isolated projections, including speed and finesse rush. These are repeated draws for one player, not a population estimate or a guaranteed gain.
 
 **Wider comparison.** On 64 additional generated players, the same change improved strength relative to the original plan for 54 with the knee restriction and 57 with the shoulder restriction. Both groups had one tie. The mean advantage was approximately 0.0025 rating points. [Inspect the player-level results and losses](first-change/evidence.md).
+
+**Duration and recurrence.** [2,176 generated players, 16 schedules, two restrictions](first-change/stretches.md) showed that a coaching change can help across multiple absences. For 512 EDGEs the mean upper strength advantage by February was +0.0144 after one eight-week knee restriction, +0.0142 after two four-week stretches and +0.0143 after four two-week stretches. In the single eight-week case the revised plan added 0.0720 play recognition. Both injured plans missed 0.2161 finesse rush compared with healthy practice. Use the actual weekly calendar. Never allocate a lump sum based on projected time out.
+
+**Build check for D12.** Verify that an EDGE resumes his field drill for the two healthy weeks between two four-week absences. On the second absence keep his accumulated work and most recent paid Monday. Reject a replay after save and reload. Include a summer control where no missed drill is available to replace. Show activity time separately from the expected rating effect. Under the current position weights QB, WR, CB, S, K and P received no weekly strength change from additional lifting. Check the target's eligibility before offering a benefit. Preserve the existing physical rules pending a separate decision.
 
 **Integration detail.** This version maps `Strength` and balance to the strength family, while `LowerBody` falls through to technique. Applying a family-wide increase could reward the wrong tasks. The fixture projects the weight-room share on a temporary player and keeps just the requested physical rating. For the build, supply an attribute-specific share at the existing physical write, preserve its normal ceilings and random draws, and account for load once. The full injury calendar, staff allocation, CPU decision and career save path still need integration.
 

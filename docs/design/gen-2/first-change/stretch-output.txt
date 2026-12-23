@@ -1,0 +1,53 @@
+running 18 tests
+test open_learning::tests::a_hold_cannot_be_banked_as_a_punt ... ok
+test open_learning::tests::bad_second_point_cannot_spend_or_close_the_week ... ok
+test open_learning::tests::coverage_without_a_jam_earns_only_coverage ... ok
+test open_learning::tests::film_and_lifting_compete_for_the_same_minutes ... ok
+test open_learning::tests::focus_redistributes_only_the_selected_time ... ok
+test open_learning::tests::high_ratings_cost_more_but_display_99_is_no_wall ... ok
+test open_learning::tests::many_small_credits_cross_the_knee_like_one_period ... ok
+test open_learning::tests::missed_weeks_close_but_invalid_records_can_be_corrected ... ok
+test open_learning::tests::mixed_work_uses_each_points_attendance_in_either_order ... ok
+test open_learning::tests::no_work_and_bad_input_cannot_change_ratings ... ok
+test open_learning::tests::one_budget_for_each_of_the_fourteen_position_examples ... ok
+test open_learning::tests::one_settlement_for_both_channels_and_no_replay ... ok
+test open_learning::tests::one_week_spends_a_fraction_of_one_pool ... ok
+test open_learning::tests::only_lost_field_time_after_recovery_can_be_reassigned ... ok
+test open_learning::tests::physical_and_raw_power_never_receive_open_credit ... ok
+test open_learning::tests::preview_then_new_batch_same_monday_cannot_pay_again ... ok
+test open_learning::tests::two_point_plan_reserves_time_even_when_one_drill_is_missed ... ok
+test single_and_repeated_injuries ...
+GROUP QB 128 players 4096 pairs
+GROUP RB 128 players 4096 pairs
+GROUP WR 128 players 4096 pairs
+GROUP TE 128 players 4096 pairs
+GROUP OT 128 players 4096 pairs
+GROUP IOL 128 players 4096 pairs
+GROUP EDGE 512 players 16384 pairs
+GROUP DT 128 players 4096 pairs
+GROUP LB 128 players 4096 pairs
+GROUP CB 128 players 4096 pairs
+GROUP S 128 players 4096 pairs
+GROUP K 128 players 4096 pairs
+GROUP P 128 players 4096 pairs
+GROUP LS 128 players 4096 pairs
+TOTAL 2176 players 16 patterns 2 injury sites 69632 pairs
+ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 34.79s
+
+Replay in the same isolated engine checkout
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.99s
+TOTAL 2176 players 16 patterns 2 injury sites 69632 pairs
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 111.71s
+
+The two raw CSV files matched byte for byte. The calendar and all four summaries also matched.
+Matched 69632 pairs on 2176 players
+SHA256 ca595d18aae9b6e6c49b731c6ad6b7f4c3589326091d548144085df42af0dcde
+EDGE knee eight 1 106001
+EDGE knee eight 0 106130
+EDGE knee eight -1 106004
+Verified 448 cells and 75 example rows
+
+Build note
+The local rust-objcopy could not load its LLVM library when stripping build-script debug symbols. Cargo completed compilation and both test runs.
