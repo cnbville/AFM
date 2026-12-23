@@ -76,6 +76,12 @@ fn main() {
                 eprintln!("ROSTER {pos} {:.2} {:.2} {:.2}", v[0], v[1], v[2]);
             }
         }
+        // Who went undrafted, in the season's first and last weeks.
+        if w.dates.nfl_weeks.first().is_some_and(|&s| w.today == s)
+            || w.dates.nfl_weeks.last().is_some_and(|&s| w.today == s)
+        {
+            undrafted(&w);
+        }
         // Cap room in camp (minor bug 87's depth trades): clubs by room.
         if w.today == w.dates.veterans_report.add(7) {
             let mut room: Vec<f64> =
@@ -115,6 +121,36 @@ fn main() {
         afm_engine::save::write_world(&w, Path::new(&args[3]), "play_on", "play_on", None).expect("write the world");
     }
     eprintln!("wrote {:?}, {:?}, {:.0} s", args[3], w.today, t.elapsed().as_secs_f64());
+}
+
+/// The undrafted men on the clubs' books by status, and among this year's
+/// rookies (audit item 13). Real, nflverse's weekly rosters, late in the
+/// season: the 53 25.7% to 28.6% in 2022-25, the reserve list 26%, the
+/// practice squad 67% to 69%; 34 to 70 undrafted rookies on a 53 in week 1
+/// and 130 to 174 on a squad (`nfl_careers.json`, `undrafted_by_status`).
+fn undrafted(w: &afm_engine::world::World) {
+    use afm_engine::world::pro::Status;
+    let class = w.people.iter().filter_map(|p| p.pro.as_ref()?.draft).map(|d| d.0).max();
+    for (name, status) in
+        [("the 53", Status::Roster), ("practice squad", Status::PracticeSquad), ("reserve", Status::Reserve)]
+    {
+        let men: Vec<_> = w
+            .people
+            .iter()
+            .filter(|p| p.stage == afm_engine::world::Stage::Pro)
+            .filter_map(|p| p.pro.as_ref())
+            .filter(|c| c.team.is_some() && c.status == status)
+            .collect();
+        let n = men.iter().filter(|c| c.draft.is_none()).count();
+        let rookies = men.iter().filter(|c| Some(c.first_year) == class).count();
+        let free = men.iter().filter(|c| Some(c.first_year) == class && c.draft.is_none()).count();
+        eprintln!(
+            "UNDRAFTED {:?} {name}: {:.1}% of {}, {free} of its {rookies} rookies",
+            w.today,
+            100.0 * n as f64 / men.len().max(1) as f64,
+            men.len()
+        );
+    }
 }
 
 /// The league's last two market years, dead money and the Hall's last classes.

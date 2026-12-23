@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1176", date: "23 Dec", title: "Ground's calls go to your coordinator until your first winter and 1 more",
+    notes: [
+      "Defenses now adjust when you keep running on them. Pound the ball and a safety walks down into the box, which leaves grass behind him to throw into.",
+      "AI coordinators read how often you run, how well your last eight runs went and how well you throw.",
+      "A coordinator who adapts fast answers more. One who reads the game poorly overreacts to a single long run.",
+      "Hurt them through the air and they take men back out of the box.",
+      "Two receivers no longer always meet seven men in the box.",
+      "On your own one-high calls, your staff walks the safety down when the run calls for it. The play's why line tells you when he was there.",
+    ],
+  },
+  {
     v: "0.2.1173", date: "22 Dec", title: "Run-pass options play like real ones and 11 more",
     notes: [
       "Coaches at FCS and smaller colleges now keep their jobs about as long as real ones do, so the lower levels have steadier staffs and fewer firings each winter.",
