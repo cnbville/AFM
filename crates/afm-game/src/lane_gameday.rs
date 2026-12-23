@@ -526,6 +526,7 @@ fn hub(w: &World) -> Value {
     });
     json!({
         "has_game": true,
+        "job": w.game_job().map(|j| json!({ "offense": j.offense, "defense": j.defense, "covers": w.your_controls() })),
         "today": today,
         "date": views::date_text(n.date),
         "in": w.today.days_to(n.date),
@@ -830,9 +831,25 @@ fn pick_of(v: &Value) -> Option<Option<u32>> {
     }
 }
 
+/// An assistant plans his own side: the corner to throw at and the draws
+/// are the offense's, the bracket and the spy the defense's, the kicks the
+/// head coach's.
+fn plan_job(w: &World, j: &live::Job, has: impl Fn(&str) -> bool) -> Result<(), String> {
+    let theirs = (!j.offense && (has("target_cb") || has("draws")))
+        || (!j.defense && (has("bracket") || has("spy")))
+        || has("kick_away");
+    if theirs {
+        return Err(format!("That isn't your part of the plan. Your job covers {}.", w.your_controls()));
+    }
+    Ok(())
+}
+
 fn set_plan(w: &mut World, a: &Value) -> Reply {
     if w.live.as_ref().is_some_and(|l| l.date == w.today) {
         return Err("The game is under way: change the plan from the sideline.".into());
+    }
+    if let Some(j) = w.game_job() {
+        plan_job(w, &j, |k| a.get(k).is_some())?;
     }
     plan_for_next(w)?;
     let p = &mut w.gameday.plan;
@@ -902,6 +919,17 @@ pub(crate) fn hint(w: &mut World, a: &Value) -> Reply {
         film::hints(tape, side, &names).into_iter().find(|x| x.key == key).ok_or("That hint is not on this tape.")?;
     if found.effect == film::Effect::Note {
         return Err("Nothing in the plan answers that one: the battles decide it.".into());
+    }
+    let part = match found.effect {
+        film::Effect::TargetCb(_) => "target_cb",
+        film::Effect::Bracket(_) => "bracket",
+        film::Effect::Spy => "spy",
+        film::Effect::KickAway => "kick_away",
+        film::Effect::Draws => "draws",
+        _ => "",
+    };
+    if let Some(j) = w.game_job() {
+        plan_job(w, &j, |k| k == part)?;
     }
     let p = &mut w.gameday.plan;
     p.hints.retain(|x| !(x.0 == d && [x.1, x.2] == [h, aw] && x.3 == key));
@@ -1181,6 +1209,7 @@ fn live_state(w: &mut World) -> Reply {
     let cond = l.game.params.cond;
     let neutral = l.game.params.neutral;
     let take_next = l.game.ctl.take_next;
+    let job = l.game.ctl.job.clone();
     // An NFL toss winner may defer only from 2008.
     let can_defer = level != CalLevel::Nfl || l.game.home.staff.year >= 2008;
     let w: &World = w;
@@ -1260,6 +1289,7 @@ fn live_state(w: &mut World) -> Reply {
         "wp": page::wp_series(&r.stats, &m),
         "settings": settings_json(w, &settings),
         "take_next": take_next,
+        "job": job.map(|j| json!({ "offense": j.offense, "defense": j.defense, "covers": w.your_controls() })),
         "weather": weather_json(&cond, level_of(level), mine == 0 || neutral),
         "their_players": roster,
         "after": after,
@@ -1422,6 +1452,31 @@ fn answer(w: &mut World, a: &Value) -> Reply {
     let p = step.pending.ok_or("The game is over.")?;
     let kind = a.get("kind").and_then(Value::as_str).unwrap_or("staff");
     let opt = a.get("option").and_then(Value::as_u64).map(|x| x as usize);
+    // An assistant answers for his own job: his side's play and his side's
+    // part of the plan, a word with his men, or the staff's call.
+    if let Some(j) = l.game.ctl.job.as_ref() {
+        let plan = |k: &str| a.get(k).is_some_and(|v| !v.is_null());
+        let kick = a.get("fourth").and_then(Value::as_str).is_some_and(|f| f != "go");
+        let ok = match kind {
+            "call" => j.offense && p.ask == Ask::Snap && !kick,
+            "tempo" => j.offense,
+            "defense" => j.defense && p.ask == Ask::Defense,
+            "plan" => {
+                (j.offense || !(plan("target_cb") || plan("draws")))
+                    && (j.defense || !(plan("bracket") || plan("spy")))
+                    && !plan("kick_away")
+            }
+            "word" | "said" => {
+                let id = a.get("id").and_then(Value::as_u64).map(|x| x as u32);
+                p.words.iter().any(|x| Some(x.id) == id)
+            }
+            "staff" => true,
+            _ => false,
+        };
+        if !ok {
+            return Err("That's the head coach's call on the sideline, not yours.".into());
+        }
+    }
     let offense = |p: &Pending| -> Result<Option<OffCall>, String> {
         if let Some(c) = a.get("custom") {
             return custom_off(c).map(Some);

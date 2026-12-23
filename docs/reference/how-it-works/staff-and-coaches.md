@@ -1,6 +1,10 @@
 # Staff and coaches: how it works today
 
-Your title as an interim and the seasons a coach has coached in his job (summer start lane SS5: `market::title_of`, `Job::seasons_coached`) added over main 4d28038 on 2026-12-22, before it merged. Who led the games (`world/led.rs`) checked over main 7842e1d on 2026-12-23, before it merged.
+Who led the games (`world/led.rs`) checked over main 7842e1d on 2026-12-23, before it merged.
+
+Hiring, pay and letting go only for the head coach (`folk::Team::to_run`) added over main 90cdd8c on 2026-12-23, before it merged.
+
+Your title as an interim and the seasons a coach has coached in his job (summer start lane SS5: `market::title_of`, `Job::seasons_coached`) added over main 4d28038 on 2026-12-22, before it merged.
 
 The summer takeover (summer start lane SS2: a start after spring ball keeps the winter's hires, AI summer exits with an interim for the season, a hire's coaching-change window by the rule of its day; `staff.rs`, `after_spring_ball`, `summer_exits`, `summer_why`, `hire_window_days`) added over main 4bc9be7 on 2026-12-19, before it merged; your interim job and the athletic director's call (`staff/interim.rs`) over main acb10ef on 2026-12-20, before it merged; the same call for AI summer interims (`interim::ai_review`) over main a5500a1 on 2026-12-20, before it merged. In-season interims' own keep chance (`interim::fired_keep_chance`) over main 75d55f4 on 2026-12-20, before it merged. High school in-season interims' call (`interim::hs_call`) over main 6a04337 on 2026-12-20, before it merged. Knowledge that follows the playbook (years in it, a new staff's or a new system's carry, a high school transfer starting again; `world/playbook.rs`) checked over main ce7976a on 2026-12-21, before it merged.
 
@@ -311,6 +315,8 @@ Built 2026-11-17 from `docs/design/support-departments.md` (Cain: "agree on all"
   - A new job starts at none (`folk/takeover.rs`, `begin`).
 
 ## The staff market (your side)
+
+The staff market is a head coach's. A coordinator or position coach sees the staff and can ask his head coach for a word, but hires, pays and lets go of nobody ([people.md](people.md), "An assistant's powers").
 
 - The Hiring search (`world/folk/staffing.rs`, `candidates`; C21, C22, C26, C39): every coach who isn't retired, over 70, under a show-cause, on your staff or out of coaching with no past, for any job (your own graduate assistants and analysts stay in it: a full-time job is their promotion), no fit test and no cap, 50 to a page. Filters: level now, job now (head coach, coordinator, position coach, junior, out of work), came up as, age, reputation, known to you, out of work. Sorts read only what you see: reputation (+2 × warmth), your read's middle, your potential words' rank, age, his ask. A coordinator job shows scheme and calling beside teaching. NFL clubs can block a lateral move.
 - Your read of any coach: `coach_look.rs`, below ("Finding and hiring coaches").

@@ -6,10 +6,12 @@
 
 use crate::calendar::{Date, Level};
 use crate::game::calling::Film;
-use crate::game::live::{FourthChart, LiveGame, Params, PlanChange, Prep, Settings, Tempo, TwoChart};
+use crate::game::live::{FourthChart, Job, LiveGame, Params, PlanChange, Prep, Settings, Tempo, TwoChart};
 use crate::game::{GameResult, GameTeam};
 
 use super::World;
+use super::coach::Role;
+use crate::positions::Position;
 
 /// Your game today as the day will play it.
 pub struct SeatSetup {
@@ -262,8 +264,20 @@ impl World {
         let prep = self.seat_prep(opp, them);
         let mut game = LiveGame::new(s.home, s.away, s.params, side, self.gameday.settings);
         game.ctl.prep = prep;
+        game.ctl.job = self.game_job();
         self.live = Some(LiveSeat { date: self.today, level: s.level, teams: s.teams, names: s.names, game });
         Ok(())
+    }
+
+    /// Your part of game day: None for a head coach, an assistant's by his
+    /// job.
+    pub fn game_job(&self) -> Option<Job> {
+        let r = self.your_role()?;
+        Some(Job {
+            offense: r == Role::OffensiveCoordinator,
+            defense: r == Role::DefensiveCoordinator,
+            men: Position::ALL.iter().copied().filter(|&p| self.controls(p)).collect(),
+        })
     }
 
     /// Your week's work for today's game against `opp` (whose team as it
@@ -345,6 +359,7 @@ impl World {
         let settings = Settings { stop: crate::game::live::StopMode::Off, ..self.gameday.settings };
         let mut g = LiveGame::new(s.home, s.away, s.params, side, settings);
         g.ctl.prep = prep;
+        g.ctl.job = self.game_job();
         Some((s.teams, g.finish()))
     }
 

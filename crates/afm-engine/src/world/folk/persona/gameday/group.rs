@@ -236,7 +236,7 @@ pub fn room(w: &World, s: &Scene) -> Option<Room> {
 /// Opens a meeting with your leadership council (or your captains when you
 /// have none): once a week, half an hour of your week.
 pub fn start_council(w: &mut World) -> Result<u32, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
+    let team = Team::to_run(w, "The captains' council")?;
     if let Some(s) = w.folk.scenes.iter().find(|s| !s.done && s.kind == Kind::Council) {
         return Ok(s.id);
     }

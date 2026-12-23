@@ -272,7 +272,7 @@ fn winter_open(w: &World, season: i32) -> Option<Date> {
 /// to a program a level up, the one whose head coach knows the most people
 /// near the kid's school; it pays the era's price from its money.
 pub(crate) fn ai_head_starts(w: &mut World, movers: &[usize], label: i32) {
-    let mine = match Team::seat(w) {
+    let mine = match Team::run(w) {
         Some(Team::College(p)) => Some(p),
         _ => None,
     };
@@ -327,7 +327,7 @@ fn caller(w: &World, p: usize) -> Option<usize> {
 /// contact at 0.3 or warmer, the friend you've sent players to first, a
 /// third of the weeks, once a season).
 fn c15_week(w: &mut World, d: Date) {
-    let Some(Team::College(j)) = Team::seat(w) else { return };
+    let Some(Team::College(j)) = Team::run(w) else { return };
     let season = w.dates.season;
     if w.folk.backchannel.called >= season {
         return;
@@ -844,7 +844,7 @@ pub fn hs_hire(w: &World, c: usize) -> Result<Option<u32>, String> {
 /// coach his own position group).
 fn ai_hs_hires(w: &mut World) {
     let season = w.dates.season;
-    let mine = match Team::seat(w) {
+    let mine = match Team::run(w) {
         Some(Team::College(p)) => Some(p),
         _ => None,
     };
@@ -968,7 +968,7 @@ fn closeness(w: &World, i: usize, h: usize) -> f32 {
 /// a five-star (C17's line), so it's rare. Proposed, not confirmed: an 8%
 /// chance a week while you're in the kid's top three, once a kid.
 fn c20_week(w: &mut World, d: Date) {
-    let Some(Team::College(j)) = Team::seat(w) else { return };
+    let Some(Team::College(j)) = Team::run(w) else { return };
     let m = d.parts().1;
     if !(m >= 11 || m == 1) || w.folk.scenes.iter().any(|s| s.kind == Kind::ReachOut && s.b == 3 && !s.done) {
         return;
@@ -1325,7 +1325,7 @@ fn steered_check(w: &mut World) {
 /// word on a client headed for free agency (proposed, not confirmed: a
 /// fifth of the weekdays, once a year).
 fn c19_day(w: &mut World, d: Date) {
-    let Some(Team::Nfl(t)) = Team::seat(w) else { return };
+    let Some(Team::Nfl(t)) = Team::run(w) else { return };
     let opens = w.dates.tampering_open.map_or(w.dates.league_year.date, |m| m.date);
     let left = d.days_to(opens);
     if !(1..=10).contains(&left) || w.folk.backchannel.agent_call >= w.year || roll(w, 0x19, d.0 as u64) > 0.2 {
