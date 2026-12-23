@@ -2854,10 +2854,9 @@ pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) 
     // Your hunt draws on what you set aside for him (SK67).
     let banked = if crate::world::hunt::is_yours(w, id) { b.hunt } else { 0.0 };
     if let Some(x) = nil
-        && !b.fits(x - cur_s - banked)
+        && !b.fits_new(x - cur_s - banked)
     {
-        let what = if two { "revenue share" } else { "NIL budget" };
-        return Err(format!("That's more than the {} left in your {what}.", dollars(b.left.max(0.0))));
+        return Err(b.short_new());
     }
     if let Some(x) = coll
         && !b.fits_coll(x - cur_c)
@@ -2910,7 +2909,7 @@ pub fn money_room(w: &World, id: u32) -> Option<f64> {
             cur + if crate::world::hunt::is_yours(w, id) { b.hunt } else { 0.0 }
         }
     };
-    Some((b.left + held).max(0.0))
+    Some((b.for_new + held).max(0.0))
 }
 
 /// Your NIL money this year, and where it is going.
@@ -2941,6 +2940,12 @@ pub struct Budget {
     /// Set aside for your hunt and not yet promised to him (SK67).
     pub hunt: f64,
     pub left: f64,
+    /// The part of `yours` only players who finished a season here may be
+    /// paid from (the college sports law's retention fund, once signed).
+    pub retention: f64,
+    /// What of `left` a recruit, a transfer or a man who hasn't finished a
+    /// season here can still be paid: `left` itself without the fund.
+    pub for_new: f64,
     /// The collective's pot in two pots, as you hand it out: your roster's
     /// collective deals as written, recruits' and portal targets'.
     pub coll_roster: f64,
@@ -2960,11 +2965,39 @@ impl Budget {
         self.unlimited || more <= self.left + 1.0
     }
 
+    /// Does `more` new money for a man who hasn't finished a season here (a
+    /// recruit, a transfer) fit? He can't be paid from the retention fund.
+    pub fn fits_new(&self, more: f64) -> bool {
+        self.unlimited || more <= self.for_new + 1.0
+    }
+
+    /// Why new money for a newcomer doesn't fit.
+    pub fn short_new(&self) -> String {
+        let what = if self.two_pots { "revenue share" } else { "NIL budget" };
+        if self.for_new < self.left - 0.5 {
+            return format!(
+                "That's more than the {} left for newcomers: the rest of your revenue share is the retention fund, \
+                 only for players who finished a season with you.",
+                dollars(self.for_new.max(0.0))
+            );
+        }
+        format!("That's more than the {} left in your {what}.", dollars(self.left.max(0.0)))
+    }
+
     /// Does `more` new money fit in the collective's pot? Always, with the
     /// budget lifted.
     pub fn fits_coll(&self, more: f64) -> bool {
         self.unlimited || more <= self.coll_left + 1.0
     }
+}
+
+/// Whether one of your players came after the last season (a transfer who
+/// landed, an early enrollee): on July 1 he hasn't finished a season with
+/// you, so the retention fund can't pay him. From July 1 the next deals are
+/// for the July after the season he is about to play.
+fn newcomer(w: &World, p: &crate::world::Person) -> bool {
+    let year = deals_year(w);
+    year == w.today.year() && (p.cal.nil_role.is_some() || p.class_of >= year)
 }
 
 pub fn budget(w: &World, j: usize) -> Budget {
@@ -3041,6 +3074,17 @@ pub fn budget(w: &World, j: usize) -> Budget {
     let yours = if two_pots { revenue_share } else { total } + buyouts_in - buyouts_out;
     let collective = (total - revenue_share).max(0.0);
     let coll_pot = if two_pots { collective } else { 0.0 };
+    let left = yours - roster - recruits - portal - hunt;
+    // The retention fund pays the men you had first, so newcomers can take
+    // everything outside it.
+    let retention = if two_pots { prog.collective.retention.min(revenue_share) } else { 0.0 };
+    let for_new = if retention > 0.0 {
+        let new: f64 =
+            roster_ids.iter().filter(|x| newcomer(w, &w.people[x.1])).filter_map(|x| school_now.get(&x.0)).sum();
+        left.min(yours - retention - new - recruits - portal - hunt)
+    } else {
+        left
+    };
     Budget {
         total,
         revenue_share,
@@ -3053,7 +3097,9 @@ pub fn budget(w: &World, j: usize) -> Budget {
         recruits,
         portal,
         hunt,
-        left: yours - roster - recruits - portal - hunt,
+        left,
+        retention,
+        for_new,
         coll_roster,
         coll_recruits,
         coll_portal,
@@ -3523,10 +3569,14 @@ pub(crate) fn put_deal(
     let b = budget(w, j);
     if let Some(x) = school
         && x > old_s + 0.5
-        && !b.fits(x - old_s)
+        && !(if newcomer(w, &w.people[i]) { b.fits_new(x - old_s) } else { b.fits(x - old_s) })
     {
-        let what = if two { "revenue share" } else { "NIL budget" };
-        return Err(format!("That's more than the {} left in your {what}.", dollars(b.left.max(0.0))));
+        return Err(if b.fits(x - old_s) {
+            b.short_new()
+        } else {
+            let what = if two { "revenue share" } else { "NIL budget" };
+            format!("That's more than the {} left in your {what}.", dollars(b.left.max(0.0)))
+        });
     }
     if let Some(x) = coll
         && x > old_c + 0.5
@@ -4006,10 +4056,9 @@ pub fn portal_offer(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>)
         .find(|t| t.id == id && !t.settled)
         .map_or((0.0, 0.0), |t| (t.nil.unwrap_or(0.0), t.nil_coll.unwrap_or(0.0)));
     if let Some(x) = nil
-        && !b.fits(x - old_s)
+        && !b.fits_new(x - old_s)
     {
-        let what = if two { "revenue share" } else { "NIL budget" };
-        return Err(format!("That's more than the {} left in your {what}.", dollars(b.left.max(0.0))));
+        return Err(b.short_new());
     }
     if let Some(x) = coll
         && !b.fits_coll(x - old_c)
@@ -4377,7 +4426,7 @@ pub fn official_cap(d: crate::calendar::Date) -> Option<usize> {
     rec::official_cap(d)
 }
 
-pub use rec::{PortalReasons, four_year_transfers, multi_transfers_free, transfer_sits};
+pub use rec::{PortalReasons, multi_transfers_free, sits_there};
 
 pub fn next_class(w: &World) -> i32 {
     rec::next_class(w)
@@ -4782,11 +4831,7 @@ pub fn windows(w: &World) -> Vec<(Date, Date, &'static str)> {
     }
     // The carousel's window is only for players whose head coach changed:
     // shown when yours did (review of minor bug B12).
-    let changed = w
-        .seat
-        .filter(|s| s.level == Level::College)
-        .and_then(|s| s.program)
-        .is_some_and(|p| w.programs[p].hc_changed == crate::world::staff::cycle_year(w));
+    let changed = w.seat_college().is_some_and(|p| w.programs[p].hc_changed == crate::world::staff::cycle_year(w));
     if let Some((open, close)) = w.coach_window
         && changed
     {

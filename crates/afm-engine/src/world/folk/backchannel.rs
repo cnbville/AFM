@@ -1039,7 +1039,7 @@ pub(crate) fn c20_open(w: &mut World, s: &mut Scene) {
     s.narrate(rule.to_string());
     let holder = w
         .seat
-        .and_then(|x| x.program)
+        .and_then(|x| x.college())
         .and_then(|j| crate::world::staff::holder(w, Employer::College(j), Role::PositionCoach(g)))
         .map(|h| w.coaches[h].name.clone());
     let cost = holder.map_or("The spot is open.".to_string(), |h| format!("{h} loses his job to make room."));
@@ -1056,7 +1056,7 @@ pub(crate) fn c20_open(w: &mut World, s: &mut Scene) {
 pub(crate) fn c20_answer(w: &mut World, s: &mut Scene, code: u32) {
     let c = s.a as usize;
     let Some(i) = super::person(w, s.c as u32) else { return s.end() };
-    let Some(j) = w.seat.and_then(|x| x.program) else { return s.end() };
+    let Some(j) = w.seat_college() else { return s.end() };
     let id = w.people[i].player.id;
     let kid = player_link(w, i);
     if code != 87 {

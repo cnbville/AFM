@@ -1003,6 +1003,39 @@ fn go_between(nil: bool) -> f64 {
     if nil { 0.85 } else { 0.3 }
 }
 
+/// The go-between behind each tampering act kept before the store knew one
+/// (worlds from before 22 December 2026), on the draw the act was made with
+/// (`case::review`).
+pub(crate) fn off_the_books(w: &mut World) {
+    let base = w.options.seed as u64 ^ 0x1F2_0000 ^ 0x5A;
+    for a in &mut w.infractions.acts {
+        let (RuleId::Tampering, Party::Coach(_), Some(Party::Player(id)), Gain::Moved) =
+            (a.rule, a.by, a.other, a.gained)
+        else {
+            continue;
+        };
+        if a.go_between {
+            continue;
+        }
+        if !a.there.is_empty() {
+            a.go_between = true;
+            continue;
+        }
+        // The call came one to eight weeks before the day he landed, whose
+        // year keyed its draws (`landed`).
+        let Some(d) = a.date else { continue };
+        let keyed = |year: i32| base ^ ((year as u64) << 24);
+        let landed = |year: i32| d.add(7 + (key_uniform(keyed(year) ^ 0x2, id as u64) * 50.0) as i32);
+        let Some(year) = [a.year, a.year + 1].into_iter().find(|&y| landed(y).year() == y) else { continue };
+        let nil = landed(year) >= day(NIL_FROM);
+        let go = key_uniform(keyed(year) ^ 0x3, id as u64);
+        if go < go_between(nil) {
+            a.go_between = true;
+            a.what = vec!["word through an agent, a trainer or a former teammate before he entered".into()];
+        }
+    }
+}
+
 /// What the era made of tampering: contact without his school's
 /// permission before the portal, a sit-out year until the one-time
 /// transfer, then money (proposed, not confirmed: 0.3, 0.6, 1).
