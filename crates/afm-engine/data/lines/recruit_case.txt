@@ -210,3 +210,22 @@ We never expected {team} to call, Coach. ~ parent
 A call from you is a big deal in this house. ~ parent
 Our boy has dreamed about this, Coach. ~ grandparent
 He's been hoping for a look like this, Coach. ~ handler
+
+# The room at his spot when plenty stay and none of them stands in his
+# way (room read lane RR1: read against him, never a headcount). Your
+# lines, beside the ones in own_lines_run.txt.
+@key recruit.pitch.room.elite
+{staying} back at {pos}, and not one of them does what you do. ~ depth=open
+Count the heads if you want, {name}. Then watch the film. You're the best one in it. ~ depth=open
+That's a full {pos} room on paper. On the field it's yours to take. ~ depth=open
+We have {staying} coming back at {pos}. I'd still line you up first. ~ depth=open
+Numbers don't start games, {name}. You'd be ahead of the men we have at {pos}. ~ depth=open
+Don't let {staying} names at {pos} fool you. Nobody there is your level. ~ depth=open
+
+@key recruit.pitch.room.strong
+{staying} of them are back at {pos}, and none has shown what you've shown. ~ depth=open
+There are bodies at {pos}, sure. There isn't one who keeps you off the field. ~ depth=open
+A lot of guys at {pos}, {name}, and a clear road for you all the same. ~ depth=open
+You'd walk in as the best {pos} we have. The rest is work. ~ depth=open
+Look past the headcount at {pos}. Look at who's any good. That's your way in. ~ depth=open
+I have {staying} at {pos} and I'm still calling you. That should tell you something. ~ depth=open
