@@ -985,10 +985,21 @@ pub(crate) fn hotness(w: &World, c: usize, reader: Seen) -> f64 {
 
 /// The `k` hottest names on a list to a search at a level, hottest first.
 fn hottest(w: &World, list: &[usize], k: usize, reader: Seen) -> Vec<usize> {
+    hottest_by(w, list, k, reader, None)
+}
+
+/// [`hottest`] for a college head search at ladder rung `rung`: a man's
+/// heat from a lower rung of the same trade level reaches it at
+/// [`rung_share`], as his name does on its list.
+fn hottest_by(w: &World, list: &[usize], k: usize, reader: Seen, rung: Option<u8>) -> Vec<usize> {
     if k == 0 {
         return Vec::new();
     }
-    let mut ranked: Vec<(f64, usize)> = list.iter().map(|&c| (hotness(w, c, reader), c)).collect();
+    let heat = |c: usize| {
+        let h = hotness(w, c, reader);
+        rung.map_or(h, |r| reader.typical + rung_share(w, c, reader, r) * (h - reader.typical))
+    };
+    let mut ranked: Vec<(f64, usize)> = list.iter().map(|&c| (heat(c), c)).collect();
     let by = |a: &(f64, usize), b: &(f64, usize)| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1));
     // Only the top k need sorting.
     if ranked.len() > k {
@@ -1983,6 +1994,32 @@ const HEAD_WIN: f64 = 10.0;
 const HEAD_FADE: f64 = 0.85;
 const HEAD_PRIOR_GAMES: f64 = 12.0;
 
+/// A rung down the college ladder inside one of the trade's levels
+/// (Division III or the NAIA to a Division II search, a junior college to a
+/// Division III or NAIA one): a head search sees this share of a man's work
+/// there each rung, his head record, his name and his heat, as an FBS
+/// search sees an FCS head record. The trade reads the small colleges as
+/// one level, but an athletic director knows a Division III program gives
+/// no scholarships. Division II hired about 7% of its head coaches from
+/// sitting Division III and NAIA head coaches in 2022-2025 (the Wikipedia
+/// season pages `coach_changes_lower.json` reads), the world 65% when it
+/// read them as its own. Proposed, not confirmed.
+const RUNG: f64 = 0.49;
+
+/// How much of a man's name and heat a college head search at ladder rung
+/// `rung` sees when he works at a lower rung of the same trade level:
+/// [`RUNG`] a rung. One elsewhere.
+pub(crate) fn rung_share(w: &World, c: usize, reader: Seen, rung: u8) -> f64 {
+    let co = &w.coaches[c];
+    let at = co.job.map(|j| j.employer).or_else(|| co.history.last().map(|s| s.employer));
+    match at {
+        Some(e @ Employer::College(q)) if employer_seen(w, e).shows == reader.shows => {
+            RUNG.powi(ladder(w.programs[q].division).saturating_sub(rung) as i32)
+        }
+        _ => 1.0,
+    }
+}
+
 /// What his record as a head coach is worth to a head search at a level
 /// (`reader`), in the score's points. Every head job he held and holds
 /// counts, each as far as the search sees its level and fading by the
@@ -1996,7 +2033,9 @@ const HEAD_PRIOR_GAMES: f64 = 12.0;
 /// pro head jobs: owners doubt that college success carries over (11.11),
 /// which the score's doubt already prices.
 /// Zero for a man who has never been a head coach.
-pub(crate) fn head_record(w: &World, c: usize, reader: Seen, pro_only: bool) -> f64 {
+/// For a college search, `rung` is its ladder rung ([`ladder`]): a head job
+/// at a lower rung on the trade's same level counts at [`RUNG`] a rung.
+pub(crate) fn head_record_by(w: &World, c: usize, reader: Seen, rung: Option<u8>, pro_only: bool) -> f64 {
     let co = &w.coaches[c];
     let cy = cycle_year(w);
     let (mut seasons, mut seen, mut wins, mut games) = (0.0, 0.0, 0.0, 0.0);
@@ -2005,7 +2044,16 @@ pub(crate) fn head_record(w: &World, c: usize, reader: Seen, pro_only: bool) -> 
             return;
         }
         let shows = employer_seen(w, e).shows;
-        let shows = if shows >= reader.shows { 1.0 } else { (shows / reader.shows).powi(2) };
+        let shows = if shows >= reader.shows {
+            match (rung, e) {
+                (Some(r), Employer::College(q)) if shows == reader.shows => {
+                    RUNG.powi(ladder(w.programs[q].division).saturating_sub(r) as i32)
+                }
+                _ => 1.0,
+            }
+        } else {
+            (shows / reader.shows).powi(2)
+        };
         let fade = HEAD_FADE.powi((cy - to).max(0));
         let n = ((to - from).max(0) as f64).max(((won + lost) as f64 / 12.0).min(1.0));
         seasons += fade * n;
@@ -2042,6 +2090,15 @@ const KNOWN_HERE: f64 = 2.25;
 /// FBS were position coaches or associate head coaches.
 const SIDE_FIRST: f64 = 4.75;
 
+/// The share of [`SIDE_FIRST`] a man who has only run a room pays at
+/// another school's head search: his own school has watched every week what
+/// he hasn't run, where an outside search reads a room at a bigger program
+/// on his résumé. Sized on Division II's real hires of 2022-2025, about one
+/// in five of them a position coach from a level or two up (Navy's
+/// offensive line coach, Georgia's special teams coordinator, Rice's
+/// receivers coach). Proposed, not confirmed.
+const SIDE_AWAY_SHARE: f64 = 0.5;
+
 /// What a team whose head coach left on his own puts on carrying on with the
 /// men who built it with him. A team that let its head coach go wants a
 /// change. Real promotions after a firing against after a coach who left:
@@ -2049,13 +2106,18 @@ const SIDE_FIRST: f64 = 4.75;
 /// III 26% and 38%, the NFL 14% and 40%.
 const CARRY_ON: f64 = 2.25;
 
-/// What a team's own man adds to his read in its head search: the work it
-/// has watched ([`KNOWN_HERE`]), the side he has never run ([`SIDE_FIRST`])
-/// and its wish to carry on (`carry`, [`carry_on`]). Nothing for an outsider.
+/// What a man adds to his read in a head search at `e`: the work its own
+/// people have watched ([`KNOWN_HERE`]) and its wish to carry on (`carry`,
+/// [`carry_on`]) for one of its own men, and for any man who has only run a
+/// room, on its staff or another's, the side he has never run
+/// ([`SIDE_FIRST`]).
 pub(crate) fn at_home(w: &World, c: usize, e: Employer, carry: f64) -> f64 {
-    let Some(job) = w.coaches[c].job.filter(|j| j.employer == e) else { return 0.0 };
-    let known = if matches!(e, Employer::HighSchool(_)) { 0.0 } else { KNOWN_HERE };
+    let Some(job) = w.coaches[c].job else { return 0.0 };
     let side = if matches!(job.role, Role::PositionCoach(_)) { SIDE_FIRST } else { 0.0 };
+    if job.employer != e {
+        return -SIDE_AWAY_SHARE * side;
+    }
+    let known = if matches!(e, Employer::HighSchool(_)) { 0.0 } else { KNOWN_HERE };
     known + carry - side
 }
 
@@ -2250,7 +2312,22 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // standing reads the résumé).
     let reader = employer_seen(w, o.employer);
     let carry = if o.role == Role::HeadCoach { carry_on(w, o.employer) } else { 0.0 };
-    let buzzes: Vec<f64> = candidates.iter().map(|&c| buzz_by(w, c, needs.name, reader)).collect();
+    let search_rung = match o.employer {
+        Employer::College(p) => Some(ladder(w.programs[p].division)),
+        _ => None,
+    };
+    let buzzes: Vec<f64> = candidates
+        .iter()
+        .map(|&c| {
+            let buzz = buzz_by(w, c, needs.name, reader);
+            match search_rung {
+                Some(r) if o.role == Role::HeadCoach => {
+                    reader.typical + rung_share(w, c, reader, r) * (buzz - reader.typical)
+                }
+                _ => buzz,
+            }
+        })
+        .collect();
     let mut scored: Vec<(usize, f64)> = candidates
         .into_iter()
         .zip(buzzes)
@@ -2322,7 +2399,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
                     // hasn't (head coaching experience). A high school's
                     // search reads its own way, as before.
                     if !is_hs {
-                        s += head_record(w, c, reader, nfl);
+                        s += head_record_by(w, c, reader, search_rung, nfl);
                     }
                 }
             }
@@ -4249,11 +4326,19 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
             let mut list: Vec<usize> = Vec::new();
             let fits = |role: Role, same: bool, below: bool, above: bool| -> bool {
                 match (o.role, role) {
-                    (Role::HeadCoach, Role::PositionCoach(_)) => false,
                     // A coordinator a level down rarely jumps straight to a
                     // head job; head coaches there do (note 5).
                     (Role::HeadCoach, Role::HeadCoach) => same || below,
-                    (Role::HeadCoach, _) => same,
+                    // The assistants a level up take the head jobs below
+                    // them: an FCS coordinator or an FBS position coach
+                    // runs his own program a level down (Division II
+                    // 2022-2025 hired The Citadel's and Gardner-Webb's
+                    // offensive coordinators, Navy's offensive line coach
+                    // and Georgia's special teams coordinator). About half
+                    // its outside assistants came from a level or two up,
+                    // and about four in ten of those had only run a room.
+                    (Role::HeadCoach, Role::PositionCoach(_)) => above,
+                    (Role::HeadCoach, _) => same || above,
                     // Coordinators come from coordinators, head coaches a level
                     // down, and position coaches on that side of the ball.
                     (Role::OffensiveCoordinator | Role::DefensiveCoordinator, Role::HeadCoach) => below,
@@ -4315,9 +4400,10 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
             // down, coordinators, NFL coordinators), not from the hottest
             // men in the trade, most of whom sit in bigger jobs.
             let head = o.role == Role::HeadCoach;
+            let head_rung = head.then(|| ladder(div));
             let (list, up) = callable(w, &list, o);
             let (near, near_up) = callable(w, &near, o);
-            pool.extend(hottest(w, if head { &up } else { &list }, short, reader));
+            pool.extend(hottest_by(w, if head { &up } else { &list }, short, reader, head_rung));
             // The names in its own state (in-state searches): the athletic
             // director, the boosters and the state's press see these men
             // up close every fall, so a head or coordinator search calls the
@@ -4330,7 +4416,7 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
                 Role::OffensiveCoordinator | Role::DefensiveCoordinator => NEAR_COORD,
                 Role::PositionCoach(_) => 0,
             };
-            pool.extend(hottest(w, if head { &near_up } else { &near }, near_k, reader));
+            pool.extend(hottest_by(w, if head { &near_up } else { &near }, near_k, reader, head_rung));
             sample(w, &list, 40, &mut pool);
             // Out-of-work head coaches and coordinators (minor bug 124): a
             // fired head coach is a name every search knows, not one in a
@@ -4340,7 +4426,7 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
             // level or above, in the last three seasons (five, proposed, not
             // confirmed).
             let out = callable(w, &out_of_work(w, o.role, div, moved), o).0;
-            pool.extend(hottest(w, &out, 5, reader));
+            pool.extend(hottest_by(w, &out, 5, reader, head_rung));
             // The school's own coordinators: every real head search looks at
             // its own men (Lincoln Riley at Oklahoma in 2017, Ryan Day at
             // Ohio State in 2018, Marcus Freeman at Notre Dame in 2021), and
