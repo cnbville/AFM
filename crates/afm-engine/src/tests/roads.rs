@@ -42,6 +42,8 @@ fn you_resign_and_the_job_opens() {
 #[test]
 fn leaving_in_season_costs_your_name() {
     let mut w = seat("college");
+    // Who led each game is kept once the world plays its days (`world::led`).
+    w.recording = true;
     let c = me(&w);
     let Employer::College(p) = w.coaches[c].job.unwrap().employer else { panic!("a college seat") };
     // Mid-October, three wins and four losses in: the results are set by
