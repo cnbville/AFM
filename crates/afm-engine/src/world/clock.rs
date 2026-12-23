@@ -1641,7 +1641,7 @@ mod tests {
                     // A man who asks for a word stops you at his own hour,
                     // besides the sections (his news from home, on a roll).
                     let word = crate::world::folk::scene::rings_now(&w, &before);
-                    if !word || now.minute % 60 == 0 && [5, 8, 13, 16, 19, 22].contains(&(now.minute / 60)) {
+                    if !word || [5, 8, 13, 16, 19, 22].map(|h| h * 60).contains(&now.minute) {
                         got.push(now.minute / 60);
                     }
                 }
