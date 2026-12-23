@@ -2513,9 +2513,10 @@ struct ClassPlan {
     /// alone, the other positions' recruits took them all.
     #[serde(default)]
     hold: usize,
-    /// The least a transfer the staff takes at each position would be: the
-    /// man at the foot of its two-deep there next fall, as it reads who comes
-    /// back (`two_deep_bar`).
+    /// What the staff can expect a transfer to be at each position: the
+    /// typical man the portal brought its level there last (`Habits::brings`),
+    /// and at least the foot of its own two-deep next fall, as it reads who
+    /// comes back (`two_deep_bar`).
     #[serde(default)]
     jan_bar: [f64; POSITION_COUNT],
 }
@@ -2546,7 +2547,7 @@ impl ClassPlan {
     /// position's places and `class` of the class's already taken: the places
     /// it doesn't hold for the winter window are open to anyone it offers, a
     /// held one only to a recruit who would play there next fall as well as
-    /// the least transfer it would take (Cain 2026-12-10: keeping a place must
+    /// the transfer it can expect there (Cain 2026-12-10: keeping a place must
     /// never make a staff pass on a recruit good enough and later sign a worse
     /// or equal player). Specialists hold none.
     fn place_open(&self, i: usize, taken: usize, class: usize, worth: f64) -> bool {
@@ -3346,7 +3347,7 @@ fn class_plan(
         plan.walk_on_room = room - plan.slots;
     }
     if window {
-        hold_places(&mut plan, prog, &mut men, &out, [signed_class, signed_transfers], sent);
+        hold_places(&mut plan, prog, sign_year, &mut men, &out, [signed_class, signed_transfers], sent);
     }
     plan
 }
@@ -3359,12 +3360,14 @@ fn class_plan(
 /// scholarship, less the transfers signed already. They go first where it
 /// expects to lose men to the window (`out`) and where its two-deep next fall
 /// is short of men it can play (`men`: each man's play and chance of being
-/// back). A recruit who would play there next fall as well as the least
-/// transfer it would take still gets one (`place_open`). Specialists and
-/// junior colleges hold none. Your own board is yours (`run_signing_stage`).
+/// back). A recruit who would play there next fall as well as the transfer it
+/// can expect still gets one (`place_open`): the typical man the portal
+/// brought its level there last (`Habits::brings`), and never one who would
+/// miss its two-deep. Specialists and junior colleges hold none. Your own board is yours (`run_signing_stage`).
 fn hold_places(
     plan: &mut ClassPlan,
     prog: &Program,
+    sign_year: i32,
     men: &mut [Vec<(f64, f64)>],
     out: &[f64; POSITION_COUNT],
     [signed_class, signed_transfers]: [usize; 2],
@@ -3405,7 +3408,8 @@ fn hold_places(
         // places past the holes in the two-deep go where the class has the
         // most.
         want[k] = out[k] + (2.0 * starters as f64 - ready).max(0.0) + 0.1 * plan.scholarship[k] as f64;
-        plan.jan_bar[k] = two_deep_bar(&mut men[k], starters, typical);
+        let foot = two_deep_bar(&mut men[k], starters, typical);
+        plan.jan_bar[k] = sent.habits.brings(prog, sign_year, Position::ALL[k]).map_or(foot, |b| b.max(foot));
     }
     plan.jan = super::transfer_habit::spread(plan.hold, &want, &most);
 }
@@ -6773,7 +6777,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // Beside each board, the staff's read of what each recruit would be next
     // fall, where it holds places for the winter window (`first_fall`), by
     // pool index: a held place is his only if he reads at least as good as
-    // the least transfer it would take there (`ClassPlan::place_open`).
+    // the transfer it can expect there (`ClassPlan::place_open`).
     type Worths = std::collections::HashMap<usize, f64>;
     let (mut boards, jan_worths): (Vec<Vec<Board>>, Vec<Worths>) = programs
         .par_iter()

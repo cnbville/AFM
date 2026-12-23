@@ -28,15 +28,21 @@
 //!   makeup says is Claude's pick (proposed, not confirmed).
 //!
 //! Counted by `data/real-world/scripts/transfer_habits.py`.
+//!
+//! What a held place waits for is read too ([`Habits::brings`]): the typical
+//! man the portal brought the level at the position last, by his play this
+//! fall. A recruit takes the place only if he would be that good next fall.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
 use super::World;
 use super::coach::{Coach, GROUP_COUNT};
-use super::data::Division;
+use super::data::{DIVISION_COUNT, Division};
 use super::program::Program;
 use super::season::key_normal;
+use super::{Person, Stage};
+use crate::positions::{POSITION_COUNT, Position};
 
 const REAL_JSON: &str = include_str!("../../../../data/real-world/transfer_habits.json");
 const REAL_CSV: &str = include_str!("../../../../data/real-world/transfer_habits.csv");
@@ -58,6 +64,10 @@ const RECRUITING: f64 = -0.4;
 const TEACHING: f64 = -0.35;
 const LOYALTY: f64 = -0.3;
 const AMBITION: f64 = 0.38;
+
+/// The fewest newcomers a level needs at a position before its typical one
+/// says anything (proposed, not confirmed).
+const NEWCOMERS_MIN: usize = 8;
 
 /// Trial tooling (`debug`): the class plans as they were before the habit,
 /// so one build measures both. The game has no switch.
@@ -147,7 +157,39 @@ struct Habit {
 
 /// Every program's habit for the class of one season, by program id.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Habits(Vec<Habit>);
+pub(crate) struct Habits {
+    of: Vec<Habit>,
+    /// What the portal brings, by tier and position.
+    brings: Vec<[Option<f64>; POSITION_COUNT]>,
+}
+
+/// The tier a program's newcomers are read in: its division, the power
+/// conferences on their own.
+fn tier(prog: &Program, season: i32) -> usize {
+    if level(prog, season) == Some(0) { DIVISION_COUNT } else { prog.division as usize }
+}
+
+/// Whether a man came to program `j` through the portal and is in his first
+/// season there or about to play it.
+fn newcomer(p: &Person, j: usize) -> bool {
+    p.stage == Stage::College && p.transfers > 0 && p.college_staff.iter().filter(|s| s.1 == j).count() <= 1
+}
+
+/// The typical newcomer at each tier's positions, by his play now.
+fn brought(w: &World, season: i32) -> Vec<[Option<f64>; POSITION_COUNT]> {
+    let mut men: Vec<Vec<Vec<f64>>> = vec![vec![Vec::new(); POSITION_COUNT]; DIVISION_COUNT + 1];
+    for (j, prog) in w.programs.iter().enumerate() {
+        let at = &mut men[tier(prog, season)];
+        for p in prog.roster.iter().map(|&i| &w.people[i]).filter(|p| newcomer(p, j)) {
+            at[p.player.position.index()].push(p.player.overall());
+        }
+    }
+    let middle = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        (v.len() >= NEWCOMERS_MIN).then(|| v[v.len() / 2])
+    };
+    men.iter_mut().map(|at| std::array::from_fn(|k| middle(&mut at[k]))).collect()
+}
 
 impl Habits {
     /// Read today, for the class of fall `season`.
@@ -202,7 +244,7 @@ impl Habits {
             }
             Habit { usual: at.and_then(|l| usual(l, season)), lean }
         };
-        Habits(w.programs.iter().map(read).collect())
+        Habits { of: w.programs.iter().map(read).collect(), brings: brought(w, season) }
     }
 
     /// The share of its new men program `j` means to take from the portal;
@@ -210,7 +252,14 @@ impl Habits {
     /// for a level and season nobody has counted. `None` where the plan reads
     /// no habit.
     pub(crate) fn share(&self, j: usize, expected: f64) -> Option<f64> {
-        self.0.get(j).map(|h| (h.usual.unwrap_or(expected) + h.lean).clamp(0.0, 1.0))
+        self.of.get(j).map(|h| (h.usual.unwrap_or(expected) + h.lean).clamp(0.0, 1.0))
+    }
+
+    /// How good a man program `prog` can expect the portal to bring it at
+    /// `pos`: the typical one its level's programs took last. `None` where
+    /// they took too few to say.
+    pub(crate) fn brings(&self, prog: &Program, season: i32, pos: Position) -> Option<f64> {
+        self.brings.get(tier(prog, season)).and_then(|at| at[pos.index()])
     }
 }
 
