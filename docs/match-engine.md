@@ -6655,28 +6655,28 @@ Proposed, not confirmed: where the men off the setup line stand, 15 seconds as t
 - **A world's passers were read against the test league's.** Seed 661's FBS starters sit 5 to 10 points under them on the mental ratings, so all of them were slow to see a blitz. Every read a passer makes sits about his own league's typical starter now (`roster_fit::typical_passer`), as the calls already did.
 - **A soft ball was as hard to hold as a bullet, and a flip missed as wide as a longer throw.** Real open men miss 4.5% of catchable screens and 10% of balls 5 to 9 yards downfield (FTN charting, NFL 2022-23); the engine's missed about 10% at any depth (`SOFT_BALL`, `SOFT_BEND`, `AIM_FLIP`).
 - **Picks had slid to 1.8% to 1.9% at every level** as later lanes helped the passer: `FREE_PICK` 0.3 to 0.48, `FRONT_PICK` 0.4 to 0.6.
-- **A deep ball thrown as he was hit could hang 5 seconds**, 30 yards up: the hit's extra hang was a share of the flight with no regard for the ball's speed. It now hangs no longer than its highest arc at the speed it left with.
 - `call_values.csv` and the expected completion, rush and yards-after-catch models are measured again, the models on the test league built like a world, so a career's CPOE centres on zero. The old table had the back screen off play action 5 yards too low, so staffs avoided it.
 
-**What it does** (`match_check` seed 5; main 998a942, then the lane over b633286, which has "Run or pass before the snap", the kneel fix and the new test league in it; 2,000 games for the FBS worlds, 1,000 for the rest; the test leagues before are the section above's, on other seeds):
+**What it does** (`match_check` seed 5; main 998a942, then the lane over f08fccb, which has the day's other engine lanes in it: "Run or pass before the snap", the kneel fix, the new test league, "The box planned for each opponent", the one-on-one deep ball against Cover 1 and second and long; 2,000 games for the FBS worlds, 1,000 for the rest; the test leagues before are the section above's, on other seeds):
 
 | | points | real | yards a carry | real | sacks | picks a team game | real | completion | yards an attempt |
 |---|---|---|---|---|---|---|---|---|---|
-| FBS, world 661 | 26.2 > 24.1 | 27.0 | 5.80 > 5.20 | 5.17 | 8.4% > 5.8% | 0.60 > 0.79 | 0.80 | 58.2% > 60.3% | 7.24 > 6.97 |
-| FBS, world 451 | 27.7 > 25.4 | 27.0 | 5.79 > 5.22 | 5.17 | 7.3% > 5.3% | 0.62 > 0.82 | 0.80 | 58.8% > 60.2% | 7.38 > 7.07 |
-| FBS, world 659 | 27.9 > 25.4 | 27.0 | 5.91 > 5.34 | 5.17 | 8.0% > 5.8% | 0.56 > 0.79 | 0.80 | 58.1% > 60.4% | 7.50 > 7.12 |
-| FCS, world 661 | 30.5 > 25.5 | 26.5 | 6.61 > 5.58 | 5.10 | 7.9% > 5.5% | 0.59 > 0.84 | 0.83 | 58.4% > 60.3% | 7.46 > 6.89 |
-| High school, world 661 | 21.2 > 21.3 | 25.9 | 6.48 > 5.81 | | 10.7% > 6.4% | 0.45 > 0.60 | | 55.2% > 61.3% | 6.58 > 7.10 |
-| NFL, world 661 | 22.7 > 23.3 | 22.5 | 5.03 > 4.94 | 4.50 | 8.6% > 7.5% | 0.57 > 0.76 | 0.76 | 62.3% > 63.2% | 6.69 > 6.74 |
-| FBS test league | 26.7 > 24.7 | 27.0 | 5.64 > 5.04 | 5.17 | 7.7% > 6.3% | 0.73 | 0.80 | 59.9% > 60.1% | 7.05 |
-| NFL test league | 23.6 > 24.0 | 22.5 | 4.84 > 4.89 | 4.50 | 7.4% > 7.0% | 0.73 | 0.76 | 64.1% > 64.8% | 6.98 |
+| FBS, world 661 | 26.2 > 24.4 | 27.0 | 5.80 > 5.19 | 5.17 | 8.4% > 5.8% | 0.60 > 0.81 | 0.80 | 58.2% > 59.5% | 7.24 > 7.10 |
+| FBS, world 451 | 27.7 > 25.6 | 27.0 | 5.79 > 5.20 | 5.17 | 7.3% > 5.4% | 0.62 > 0.83 | 0.80 | 58.8% > 60.0% | 7.38 > 7.19 |
+| FBS, world 659 | 27.9 > 25.7 | 27.0 | 5.91 > 5.31 | 5.17 | 8.0% > 5.7% | 0.56 > 0.83 | 0.80 | 58.1% > 59.5% | 7.50 > 7.29 |
+| FCS, world 661 | 30.5 > 25.6 | 26.5 | 6.61 > 5.60 | 5.10 | 7.9% > 5.4% | 0.59 > 0.87 | 0.83 | 58.4% > 59.6% | 7.46 > 6.92 |
+| High school, world 661 | 21.2 > 20.8 | 25.9 | 6.48 > 5.80 | | 10.7% > 6.4% | 0.45 > 0.63 | | 55.2% > 60.9% | 6.58 > 7.20 |
+| NFL, world 661 | 22.7 > 24.7 | 22.5 | 5.03 > 4.95 | 4.50 | 8.6% > 7.1% | 0.57 > 0.87 | 0.76 | 62.3% > 62.6% | 6.69 > 6.93 |
+| FBS test league | 26.7 > 24.9 | 27.0 | 5.64 > 4.97 | 5.17 | 7.7% > 5.9% | 0.78 | 0.80 | 59.9% > 59.7% | 7.19 |
+| NFL test league | 23.6 > 24.2 | 22.5 | 4.84 > 4.80 | 4.50 | 7.4% > 7.4% | 0.75 | 0.76 | 64.1% > 64.8% | 7.03 |
 
-World 661's FBS teams run 11.2 drives a team game (10.9 before) at 2.06 points (2.32; real 2.13) and succeed on 43.3% of plays (46.5%; real 42.3%).
+World 661's FBS teams run 11.2 drives a team game (10.9 before; real 11.8) at 2.10 points (2.32; real 2.13) and succeed on 43.7% of plays (46.5%; real 42.3%).
 
-**Points at FBS fall 2 to 3 under real.** The easy runs stood in for things the engine is short of:
-- Long runs: 6.0% of runs go 15 or more (real 7.2%), 2.9% 20 or more (4.0%), 0.5% 40 or more (1.0%).
+**Points at FBS fall 1 to 3 under real.** The easy runs stood in for things the engine is short of:
+- Long runs: 6.0% of runs go 15 or more (real 7.2%), 2.8% 20 or more (4.0%), 0.5% 40 or more (1.0%).
 - Kickoff returns average 17 yards in a world's college games (real 20.6), and touchdowns on them are a fifth of real, so drives start deeper.
-- Short yardage: third and 1 or 2 is converted 63% of the time (real 70%) and teams are stopped on fourth down 1.05 times a game (0.79), partly because they go for it more.
+- Short yardage: third and 1 or 2 is converted 63% of the time (real 70%) and teams are stopped on fourth down 1.01 times a game (0.79), partly because they go for it more.
 - Pick sixes are half as common as real, and tied games are rare.
+- Passers throw 31 yards or more in the air on 7.2% of throws (real 4.0%) since the one-on-one deep ball, and 11 to 20 on 17.8% (19.4%).
 
 The typical men of every position but quarterback are still the test league's. Sizes proposed, not confirmed.

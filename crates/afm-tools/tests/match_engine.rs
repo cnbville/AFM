@@ -121,7 +121,8 @@ fn nfl_games_look_like_the_nfl() {
 #[test]
 fn fbs_games_look_like_fbs() {
     let t = play(Level::FBS, 160, 5);
-    // About 26.5 here, 26 to 28 on two built worlds' FBS teams (2026-12-22).
+    // About 25 here, 24 to 26 on three built worlds' FBS teams (2026-12-23,
+    // docs/match-engine.md, "College runs, sacks and picks").
     within("points per team game", t.points / t.team_games, 18.0, 36.0, 27.0);
     // Known gap: a few points under the real 60.6%.
     within("completion %", t.cmp / t.att, 0.52, 0.67, 0.606);
@@ -133,8 +134,8 @@ fn fbs_games_look_like_fbs() {
     // on throws deeper than real with few throwaways (GAPS.md, "NFL and FBS
     // passing run over real").
     within("yards per attempt", t.pass_yds / t.att, 6.2, 8.8, 7.29);
-    // About 5.6 here, 5.8 to 6.0 on two built worlds' FBS teams
-    // (2026-12-22): over real.
+    // About 5.0 here, 5.2 to 5.3 on three built worlds' FBS teams
+    // (2026-12-23).
     within("yards per carry", t.rush_yds / t.carries.max(1.0), 3.3, 6.2, 5.12);
     // About 0.41 here, as on two built worlds' FBS teams (2026-12-22).
     within("third down conversion", t.third_conv / t.third, 0.29, 0.47, 0.403);

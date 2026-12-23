@@ -12,7 +12,7 @@ The RPO's read (RPO throws at real value) checked over main dcd3552 on 2026-12-2
 
 One answer to who can play (screen gaps 12-22, gap 7) checked over main 3ef8fb6 on 2026-12-23, before it merged.
 
-The hit as he throws on a screen (the FBS passing lane) checked over main af803e1 on 2026-12-22, before it merged. The tackle fight's skills read against the level, the passer read about his own league's typical starter, the back screen thrown before the rush arrives, the soft ball, the flip's miss and the picks' size (the college scoring lane) checked over main 73e52df on 2026-12-23 and merged with main at b633286 (the 2026 rule books, the kneel fix, the test league built like a world) the same day, before it merged.
+The hit as he throws on a screen (the FBS passing lane) checked over main af803e1 on 2026-12-22, before it merged. The tackle fight's skills read against the level, the passer read about his own league's typical starter, the back screen thrown before the rush arrives, the soft ball, the flip's miss and the picks' size (the college scoring lane) checked over main 73e52df on 2026-12-23 and merged with main at f08fccb (the 2026 rule books, the kneel fix, the test league built like a world, the box planned for each opponent, the one-on-one deep ball, second and long) the same day, before it merged.
 
 The passing-down front (nickel and dime sacks) checked over main dcd3552 on 2026-12-22, before it merged.
 
