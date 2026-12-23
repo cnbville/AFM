@@ -398,7 +398,7 @@ fn a_typed_line_to_the_doctor_plays_on_the_office_parts() {
     };
     let conv = Conversation {
         parts: office::parts(),
-        said: Said { scene: sid, words: "Where's he at?".into(), reading, promises: Vec::new() },
+        said: Said { scene: sid, words: "Where's he at?".into(), reading, promises: Vec::new(), plans: Vec::new() },
     };
     let t = conv.turn(&w, &room, &conv.said.reading);
     assert_eq!(t.told.len(), 1);
@@ -444,7 +444,7 @@ fn grind(rel: f64, n: usize) -> Vec<f32> {
         };
         let conv = Conversation {
             parts: office::parts(),
-            said: Said { scene: sid, words: "Where's he at?".into(), reading, promises: Vec::new() },
+            said: Said { scene: sid, words: "Where's he at?".into(), reading, promises: Vec::new(), plans: Vec::new() },
         };
         let t = conv.turn(&w, &room, &conv.said.reading);
         conv.apply(&mut w, &t);

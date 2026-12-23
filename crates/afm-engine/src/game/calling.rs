@@ -210,6 +210,19 @@ pub struct Plan {
     /// 1 robber (0 none).
     #[serde(default)]
     pub shell_floor: [f32; 3],
+    /// How heavy a box the coordinator wants against this opponent, made
+    /// before kickoff (`answers::box_plan`): on the log odds of the strong
+    /// safety walking down, and against it the fifth back and the two-high
+    /// shells (0 the typical plan).
+    #[serde(default)]
+    pub load: f64,
+    /// And on the odds of a fifth back on the field, his plan for their
+    /// groups this week apart from the box.
+    #[serde(default)]
+    pub light: f64,
+    /// And on the two-high shells' weight, his plan for the shell.
+    #[serde(default)]
+    pub high: f64,
 }
 
 /// Your defense's answer to one of their personnel groups (update 2,
@@ -272,6 +285,11 @@ pub struct Memory {
     /// What the other offense has done.
     pub opp_pass: f64,
     pub opp_plays: f64,
+    /// The passes the league would throw on the downs of the prep snaps in
+    /// `opp_plays` (their film's downs, `film_pass_expected`): what they
+    /// threw past it is how much they lean to the pass (`answers::box_plan`).
+    #[serde(default)]
+    pub opp_pass_xp: f64,
     pub opp_deep_epa: f64,
     pub opp_runs: f64,
     pub opp_quick: f64,
@@ -322,6 +340,7 @@ impl Default for Memory {
             snaps_seen: 0.0,
             opp_pass: 0.0,
             opp_plays: 0.0,
+            opp_pass_xp: 0.0,
             opp_deep_epa: 0.0,
             opp_runs: 0.0,
             opp_quick: 0.0,
@@ -338,6 +357,19 @@ impl Default for Memory {
             opp_scheme: None,
         }
     }
+}
+
+/// The passes the league throws on a film's downs: each down's plays at the
+/// level's pass rate on its typical distance (first and 10, second and 7,
+/// third and 6, fourth and 3), level score, the second quarter. Film keeps
+/// no distances, so this stands for its situations.
+pub fn film_pass_expected(f: &Film, college: bool) -> f64 {
+    const TOGO: [f64; 4] = [10.0, 7.0, 6.0, 3.0];
+    f.by_down
+        .iter()
+        .enumerate()
+        .map(|(d, x)| x[1] as f64 * tables::real_pass_rate((d as u8 + 1).min(3), TOGO[d], 0, 2, 900.0, college))
+        .sum()
 }
 
 impl Memory {
@@ -370,6 +402,7 @@ impl Memory {
         self.opp_scheme = Some(opp.off_scheme);
         self.opp_pass += habit * (0.58 + opp.off_scheme.pass_lean());
         self.opp_plays += habit;
+        self.opp_pass_xp += habit * 0.58;
         // The tape itself, scaled to what the staff can break down, with a
         // count error that grows as study falls.
         let noisy = |x: f32, rng: &mut Rng| (x as f64 * (1.0 + rng.normal(0.0, 0.35 * (1.0 - study)))).max(0.0);
@@ -395,6 +428,7 @@ impl Memory {
             let passes: f32 = opp_film.by_down.iter().map(|x| x[0]).sum();
             self.opp_pass += k * passes as f64;
             self.opp_plays += k * opp_film.off_snaps as f64;
+            self.opp_pass_xp += k * film_pass_expected(opp_film, !nfl);
             self.film = k * opp_film.off_snaps as f64;
         }
     }
@@ -417,6 +451,7 @@ impl Memory {
         }
         self.opp_pass += f.by_down.iter().map(|x| x[0] as f64).sum::<f64>();
         self.opp_plays += f.off_snaps as f64;
+        self.opp_pass_xp += film_pass_expected(f, !nfl);
         self.film += f.off_snaps as f64;
     }
 
@@ -2585,7 +2620,7 @@ pub fn call_defense_memo(
         let runs = PACKAGE_RUNS[(wr.max(1) - 1).min(3)];
         let given = |k: usize| runs * f[k][0] as f64 + (1.0 - runs) * f[k][1] as f64;
         let fit = trust(c.creativity) * (given(0) - given(1));
-        let light = lean_odds(light, PACKAGE_HABIT * habit + front + fit + answers::backs_lean(&today));
+        let light = lean_odds(light, PACKAGE_HABIT * habit + front + fit + answers::backs_lean(&today, &mem.plan));
         let dime = lean_odds(dime, PACKAGE_DIME_WITH * habit + PACKAGE_DIME_OWN * staff.dime);
         let u = rng.next();
         if u < dime.min(light) {
@@ -2641,7 +2676,7 @@ pub fn call_defense_memo(
                     1.0
                 };
                 w *= 1.0 + sharp * (deep_hurting * 3.0 + (opp_pass - 0.55).max(0.0) * 1.5);
-                w *= answers::shell_lean(&today).exp();
+                w *= answers::shell_lean(&today, &mem.plan).exp();
                 w *= (-SHELL_LOOK * acts * guess.look).exp();
             }
             // A hitter at safety rotates down into the box more, a rangy
@@ -3234,6 +3269,9 @@ pub fn make_plan(
         fear,
         man_floor: 0.0,
         shell_floor: [0.0; 3],
+        load: 0.0,
+        light: 0.0,
+        high: 0.0,
     }
 }
 
