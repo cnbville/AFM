@@ -319,6 +319,9 @@ fn rest_json(w: &World, this: bool) -> Value {
 /// list (`all` "staff"), nobody ("none"), or one man's snaps (`n`: 0 sits,
 /// null plays as usual).
 fn set_rest(w: &mut World, x: &Value) -> Result<(), String> {
+    if !w.seat_head() {
+        return Err("Who sits is your head coach's call.".into());
+    }
     let advice = rest::advice(w).ok_or("This game still matters: use a snap limit.")?;
     let men = &mut plans::week_mut(w).rest;
     match x.get("all").and_then(Value::as_str) {
