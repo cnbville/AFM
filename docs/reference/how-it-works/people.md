@@ -1,5 +1,7 @@
 # People: how it works today
 
+Every AI head coach's talks with unhappy players and friends leaving on every roster (people gap 14: `world/folk/talks.rs`, `ai_talks`; `world/folk/ties.rs`, `week`) added over main 70b9711 on 2026-12-23, before it merged.
+
 An assistant's powers (`folk::Team::run`, `Team::to_run`; `boss::over_you`; `game::live::Job`) added over main 90cdd8c on 2026-12-23, before it merged.
 
 Promises to recruits, yours and the AI staffs', on the room at his spot read against him (room read lane RR1, `world/spot_room.rs`) over main 98a7518 on 2026-12-22, before it merged.
@@ -214,6 +216,28 @@ People gaps 2 and 8 (2026-12-22). Before this lane a mood was read once a year a
 - By 1 March the losing FBS teams' change is -0.05, the same as before: a college season heals over the winter.
 - Portal entries 5,377 (5,422 before). Head coaches changed 156 and 8 (142 and 5): one season, too few to call.
 - Run time: 363 CPU seconds against 362 for the same eight months, so nothing to notice in a full world.
+
+### Every head coach talks, every friend counts (people gap 14)
+
+Before this (2026-12-23) only college head coaches sat down with unhappy players, and a friend leaving hurt only on your roster. Now every NFL and high school head coach does it too (Quick answers, "Do AI coaches talk to players?"), and every roster with ties feels who left ("Relationships", below). Sizes are the built ones, proposed, not confirmed.
+
+**One season, before and after** (`mood_check`, world seed 821 at scale 0.03 with one past year, 1 July to 1 March, the same file for both; games part ways once moods differ):
+
+| | Before | After |
+|---|---|---|
+| NFL players under -0.3, 28 August / 3 December / 1 March | 0.9% / 5.4% / 6.5% | 0.0% / 3.1% / 5.5% |
+| High school players under -0.3, the same days | 0.3% / 0.6% / 0.4% | 0.1% / 0.1% / 0.1% |
+| NFL players unhappy (below -0.15), 3 December / 1 March | 17% / 20% | 16% / 24% |
+| FBS players unhappy, the same | 15% / 15% | 14% / 17% |
+| Mean mood on 3 December, NFL / FBS / high school | 0.04 / 0.04 / 0.07 | 0.03 / 0.06 / 0.08 |
+| High schoolers very unhappy in August, their trust in the coach by March | 0.35 | 0.65 |
+| College and NFL players who lost a close friend in the 28 days before 1 March | not read | 2,743 |
+
+- The talks reach the few who are far down, not the room: a losing NFL team still has 49% unhappy on 3 December (49% before).
+- The NFL's and the FBS's few points more unhappy on 1 March come when friends leave once the season is over (one season, not separated from the rest).
+- Portal entries 5,078 (5,135 before), head coaches changed 109 and 8 (110 and 7), "lost the locker room" at 3 teams (5).
+- NFL trade requests (`ask_check 0.02 2 811 4`, the same file for both): 7.2 a season (8.8 before) over four seasons, inside what four seasons swing by.
+- Run time: 240 seconds for the eight months against 287 before, so nothing to notice in a full world.
 
 ## The room (captains and team mood)
 

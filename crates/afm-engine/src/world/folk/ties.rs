@@ -60,7 +60,8 @@ fn spot(t: Team) -> u16 {
     }
 }
 
-const NOWHERE: u16 = u16::MAX;
+/// No roster yet: the next look places it.
+pub const NOWHERE: u16 = u16::MAX;
 
 fn nowhere() -> u16 {
     NOWHERE
