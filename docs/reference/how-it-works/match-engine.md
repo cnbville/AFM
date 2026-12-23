@@ -6,7 +6,7 @@ Ineligible downfield on play action (engine gaps item 24 of 2026-12-08) checked 
 
 The RPO's read (RPO throws at real value) checked over main dcd3552 on 2026-12-22, before it merged.
 
-The hit as he throws on a screen (the FBS passing lane) checked over main af803e1 on 2026-12-22, before it merged. The tackle fight's skills read against the level, the passer read about his own league's typical starter, the back screen thrown before the rush arrives, the soft ball, the flip's miss and the picks' size (the college scoring lane) checked over main 8b2b5b2 on 2026-12-23, before it merged.
+The hit as he throws on a screen (the FBS passing lane) checked over main af803e1 on 2026-12-22, before it merged. The tackle fight's skills read against the level, the passer read about his own league's typical starter, the back screen thrown before the rush arrives, the soft ball, the flip's miss and the picks' size (the college scoring lane) checked over main 73e52df on 2026-12-23, before it merged.
 
 The passing-down front (nickel and dime sacks) checked over main dcd3552 on 2026-12-22, before it merged.
 
