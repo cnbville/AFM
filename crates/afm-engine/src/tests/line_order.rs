@@ -254,7 +254,14 @@ fn a_named_man_keeps_his_spot_when_another_cannot_dress() {
 fn a_package_keeps_the_line_you_labelled() {
     let level = Level::NFL;
     let teams = synthetic_league(level, 4, 63);
-    let goal = PracticeSnap { down: 1, togo: 2.0, yardline_100: 2.0, half_left: 900.0, run: Some(true) };
+    let goal = PracticeSnap {
+        down: 1,
+        togo: 2.0,
+        yardline_100: 2.0,
+        half_left: 900.0,
+        run: Some(true),
+        drill: Default::default(),
+    };
     let mut package = 0;
     for t in 0..2 {
         let staff = staff_line(&teams[t], level);

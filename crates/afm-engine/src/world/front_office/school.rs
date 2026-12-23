@@ -1447,7 +1447,11 @@ pub fn goal_now(w: &World, h: usize, g: &Goal) -> (u32, bool) {
         }
         GoalKind::Numbers => (roster.len() as u32, roster.len() as u32 >= g.target),
         GoalKind::Behavior => {
-            let n = roster.iter().filter(|&&i| w.people[i].cal.trouble || w.people[i].incident).count() as u32;
+            // The school year's trouble, from the summer before its season.
+            let from = Date::ymd(w.year, 7, 1);
+            let n =
+                roster.iter().filter(|&&i| crate::world::folk::offfield::since(w, w.people[i].player.id, from)).count()
+                    as u32;
             (n, n <= g.target)
         }
     }
