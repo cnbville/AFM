@@ -2165,6 +2165,8 @@ fn due_checks(w: &mut World, d: Date) {
                 Some(match s.nums[2] {
                     1 => "dismissed",
                     2 => "suspended",
+                    // He never missed a game.
+                    3 if here => "cleared",
                     _ if here => "suspended",
                     _ => "dismissed",
                 })

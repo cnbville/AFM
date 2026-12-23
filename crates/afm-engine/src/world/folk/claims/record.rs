@@ -31,6 +31,8 @@ pub enum Mark {
     League(String),
     /// Sat games by your ruling.
     Yours(u8),
+    /// Games his school gave him, and what for.
+    Team(String, String),
     /// Dismissed from his team.
     Dismissed,
     /// Ruled ineligible (grades, a high school transfer rule).
@@ -77,6 +79,7 @@ impl Entry {
                 None => format!("{was} suspended for a season by {}, at {}", school(you), self.age),
             },
             Mark::League(what) => format!("{was} suspended by the NFL {when}: {what}"),
+            Mark::Team(games, why) => format!("{was} suspended {games} by {} {when}: {why}", school(you)),
             Mark::Yours(0) => format!("{was} suspended by the coach {when}"),
             Mark::Yours(n) => {
                 format!("{was} suspended by the coach {when}, {n} game{}", if *n == 1 { "" } else { "s" })
@@ -137,6 +140,20 @@ fn read(note: &str) -> Option<(Mark, u32)> {
             Mark::League(if why.is_empty() { games.to_string() } else { format!("{games} for {why}") }),
             age,
         ));
+    }
+    // "Suspended 2 games by his team at 20 for a DUI."
+    if let Some(r) = note.strip_prefix("Suspended ")
+        && let Some((games, rest)) = r.split_once(" by his team at ")
+    {
+        let (age, why) = age_and(rest)?;
+        return Some((Mark::Team(games.to_string(), why.trim_start_matches("for ").to_string()), age));
+    }
+    // "Ruled ineligible for 4 games by the NCAA at 20 for a gambling case."
+    if let Some(r) = note.strip_prefix("Ruled ineligible for ")
+        && let Some((games, rest)) = r.split_once(" at ")
+    {
+        let (age, why) = age_and(rest)?;
+        return Some((Mark::Ineligible(format!("{games}, {why}")), age));
     }
     for head in ["Dismissed from his team at ", "Dismissed from the team at ", "Dismissed at "] {
         if let Some(r) = note.strip_prefix(head) {

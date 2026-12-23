@@ -478,7 +478,9 @@ pub(crate) fn start(w: &mut World) {
     let coaches: Vec<CoachContext> = w.programs.iter().map(|p| season::coach_context(w, p)).collect();
     #[cfg(feature = "debug")]
     crate::debug::capture_teams(w.year, &teams, &results.iter().map(|r| r.strength).collect::<Vec<_>>());
-    // Academic sits and suspended or dismissed players sit out. A redshirt
+    // Academic sits, transfer sits and men cut sit the season out. A man
+    // suspended or dismissed sits by the games he owes, wherever they fall
+    // (`folk::rules::sitting`, `folk::offfield`). A redshirt
     // stays on the game roster: the staff plays him when he is needed, and
     // the games he plays decide whether he keeps the year (settled January
     // 2 by the era's rule).
@@ -491,8 +493,6 @@ pub(crate) fn start(w: &mut World) {
             out.insert(p.player.id, "sitting out a transfer year");
         } else if p.cal.academic_sit {
             out.insert(p.player.id, "academically ineligible");
-        } else if p.cal.trouble {
-            out.insert(p.player.id, "suspended");
         } else if p.cut_here().is_some() {
             out.insert(p.player.id, "cut from the team");
         }
@@ -703,7 +703,10 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
             let mut planned: Vec<(crate::positions::Position, f64, u32)> = Vec::new();
             for &i in &prog.roster {
                 let p = &w.people[i];
-                if p.stage != Stage::College || cs.out.contains_key(&p.player.id) {
+                if p.stage != Stage::College
+                    || cs.out.contains_key(&p.player.id)
+                    || super::folk::rules::sitting(w, p.player.id, w.today)
+                {
                     continue;
                 }
                 if camp_redshirt(p) {
@@ -3680,6 +3683,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
     let cs = w.college.as_ref().unwrap();
     let results: Vec<TeamResult> = cs.results.clone();
     let credited = cs.credited.clone();
+    let trouble: Vec<u32> = w.programs.iter().map(|g| super::folk::offfield::incidents(w, &g.roster)).collect();
     for p in 0..w.programs.len() {
         let t = &results[p];
         if t.games() == 0 {
@@ -3713,7 +3717,8 @@ pub(crate) fn record_regular_season(w: &mut World) {
             sides: None,
             rooms: None,
         });
-        let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
+        // The year's trouble in his room.
+        let locker = clamp(trouble[p] as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
         let staff = staff_of(prog, head);
         let seen = super::staff::employer_seen(w, super::coach::Employer::College(p));
         for (c, is_head) in staff {
@@ -3961,6 +3966,7 @@ pub(crate) fn finish(w: &mut World) {
     });
     // His real injuries since camp name his row (audit item 1).
     let mut book = std::mem::take(&mut w.training.year_hurt);
+    let still_out = super::folk::offfield::still_out(w);
     for p in w.people.iter_mut() {
         if !matches!(p.stage, Stage::College | Stage::Declared) {
             continue;
@@ -3985,7 +3991,7 @@ pub(crate) fn finish(w: &mut World) {
         // so does a player who had no college step this season (an early
         // enrollee arrives in January), so his first camp reads his role.
         let games = snaps.get(&p.player.id).map_or(0, |s| s.1);
-        let sat = season::sat_season(p.last_role, games, p.cal.trouble, 4);
+        let sat = season::sat_season(p.last_role, games, still_out.contains(&p.player.id), 4);
         let k = played_for(p, year).and_then(|c| scale.get(c).copied().flatten()).filter(|_| on_engine);
         p.reps = k.filter(|_| !sat && !p.player.position.is_specialist()).map(|k| super::Reps {
             year,
@@ -4140,7 +4146,6 @@ fn follow_chart(w: &mut World, date: Date, teams: &[usize]) {
             } else if w.training.hurt_out(id, date)
                 || cs.out.contains_key(&id)
                 || super::folk::rules::sitting(w, id, date)
-                || p.cal.trouble
             {
                 continue;
             } else {
