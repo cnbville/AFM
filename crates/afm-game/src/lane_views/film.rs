@@ -28,7 +28,7 @@ use afm_engine::game::sim::Frame;
 use afm_engine::game::stats::{GameStats, KICK_PUNT_FLAG, PlayRecord, PlayType};
 use afm_engine::game::{GameResult, GameSetup, ReplaySetup};
 use afm_engine::positions::Position;
-use afm_engine::training::practice::{PracticeFilm, line_of};
+use afm_engine::training::practice::{PracticeFilm, line_of, ones_of};
 use afm_engine::training::seat::{PeriodLog, WeekLog};
 use afm_engine::world::World;
 use afm_engine::world::ethnicity::Ethnicity;
@@ -173,7 +173,7 @@ impl Film {
         // As with a game: shown only when it is the same practice.
         let same = l.days.iter().flat_map(|d| &d.periods).all(|p| {
             let plays: Option<Vec<&PlayRecord>> = p.plays.iter().map(|&k| reel.plays.get(k as usize)).collect();
-            plays.is_some_and(|v| line_of(&v) == p.line)
+            plays.is_some_and(|v| line_of(&v) == p.line && ones_of(&v) == p.ones)
         });
         if !same {
             return Err("This practice ran on an earlier version of the match engine, so its film can't be played back. Practices from now on have film.".into());

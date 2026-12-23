@@ -777,3 +777,81 @@ fn a_practice_plays_back_the_same() {
     assert_eq!(of(true), of(false), "every rep has a family on each side");
     assert!(of(true) as usize * 10 > b.plays.len() * 8);
 }
+
+/// The drills that aren't eleven on eleven (training topic 8): a 7-on-7
+/// has no line and nobody rushing, so no sack and no scramble, only a
+/// coverage sack at the horn; a one-on-one period is a blocker against a
+/// rusher and a receiver against his man, side by side, each rep won by one
+/// of the two.
+#[test]
+fn drills_run_as_drills() {
+    use crate::game::playbook::ORole;
+    use crate::game::scrimmage::DSlot;
+    use crate::game::stats::PlayType;
+    use crate::training::practice::{SEAT_CAP, run, team_snaps};
+    let level = crate::player::Level::FBS;
+    let team = crate::game::synthetic::synthetic_league(level, 4, 23).remove(0);
+    let mut days: [Day; 7] = Default::default();
+    days[1].periods = vec![
+        Period::new(Kind::SevenOnSeven, 30, Gear::Shells, Contact::Control),
+        Period::new(Kind::OneOnOnes, 24, Gear::Pads, Contact::Live),
+        Period::new(Kind::Team, 10, Gear::Pads, Contact::Thud),
+    ];
+    let wk = Week { days };
+    let mut spots = std::collections::HashSet::new();
+    let starters: std::collections::HashSet<u32> =
+        team.players.iter().filter(|p| spots.insert(p.position)).map(|p| p.id).collect();
+    let none = std::collections::HashSet::new();
+    let snaps = team_snaps(&wk);
+    let b = run(&team, level, &snaps, SEAT_CAP, &starters, &none, true, false, 41);
+    let kind = |k: usize| snaps[b.tags[k].1 as usize].0;
+    let line_role = |x: &u8| [ORole::LT, ORole::LG, ORole::C, ORole::RG, ORole::RT].iter().any(|r| *r as u8 == *x);
+    let front_slot = |x: &u8| [DSlot::LE, DSlot::RE, DSlot::DTL, DSlot::DTR, DSlot::NT].iter().any(|s| *s as u8 == *x);
+    let (mut sevens, mut horns, mut done) = (0, 0, 0);
+    let (mut rush, mut rush_won, mut routes, mut caught, mut thrown) = (0, 0, 0, 0, 0);
+    let mut team_blocks = (0u32, 0u32);
+    for (k, r) in b.plays.iter().enumerate() {
+        if r.kind == PlayType::NoPlay {
+            continue;
+        }
+        match kind(k) {
+            Kind::SevenOnSeven => {
+                sevens += 1;
+                assert_eq!(r.drill, 1);
+                assert!(!r.roles[0].iter().any(line_role) && !r.roles[1].iter().any(front_slot), "{}", r.call);
+                assert!(r.sackers.is_empty() && r.kind != PlayType::Scramble && r.kind != PlayType::Run, "{}", r.call);
+                horns += (r.kind == PlayType::Sack) as u32;
+                done += r.complete as u32;
+            }
+            Kind::OneOnOnes if r.drill == 2 => {
+                rush += 1;
+                assert_eq!((r.on_field[0].len(), r.on_field[1].len(), r.blocks.len()), (1, 1, 1), "{}", r.call);
+                assert!(r.passer.is_none());
+                rush_won += (!r.blocks[0].3) as u32;
+            }
+            Kind::OneOnOnes => {
+                routes += 1;
+                assert_eq!(r.drill, 3);
+                assert_eq!((r.on_field[0].len(), r.on_field[1].len()), (2, 1), "{}", r.call);
+                thrown += (r.target == Some(r.on_field[0][1])) as u32;
+                caught += r.complete as u32;
+            }
+            _ => {
+                assert_eq!(r.drill, 0);
+                for b in r.blocks.iter().filter(|b| b.2) {
+                    team_blocks.0 += 1;
+                    team_blocks.1 += (!b.3 || b.5) as u32;
+                }
+            }
+        }
+    }
+    eprintln!("team periods: {} pass blocks, the rusher won {}", team_blocks.0, team_blocks.1);
+    eprintln!(
+        "7-on-7 {sevens} snaps, {done} complete, {horns} coverage sacks; pass rush {rush} reps, rusher won {rush_won}; routes {routes} reps, {thrown} thrown to him, {caught} caught"
+    );
+    assert!(sevens >= 20 && rush >= 10 && routes >= 10);
+    assert!(horns * 10 < sevens, "the passer gets it out against no rush");
+    assert!(rush_won > 0 && rush_won < rush, "both sides win pass-rush reps");
+    assert!(thrown * 10 >= routes * 9, "the ball goes to him");
+    assert!(caught > 0 && caught < routes, "both sides win the receivers' reps");
+}

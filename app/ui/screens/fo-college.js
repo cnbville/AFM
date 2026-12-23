@@ -1349,27 +1349,24 @@ document.addEventListener("keydown", (ev) => {
   const b = cell.querySelector(`[data-dir="${ev.key === "ArrowUp" ? "up" : "down"}"]`);
   if (b && !b.disabled) b.click();
 });
-// Right-click a board row: the same moves as the arrows, and more.
-document.addEventListener("contextmenu", (ev) => {
-  if (ev.defaultPrevented) return;
-  const tr = ev.target.closest && ev.target.closest("tr");
-  const cell = tr && tr.querySelector("[data-fcrow]");
-  if (!cell || !tr.closest('st-table[data-key="fcboard"]')) return;
-  const id = Number(cell.dataset.fcrow), place = Number(cell.dataset.place), name = cell.dataset.name;
-  const to = (n, text) => () => fcDo("recruit_move", { id, to: n }, text);
-  const items = [
-    { label: "Open his file", run: () => go("recruit_file", { id }) },
-    "-",
-    ...(place > 1 ? [{ label: "Move up one place", run: to(Math.max(0, place - 2)) }, { label: "Move to the top", run: to(0) }] : []),
+// The board adds his place on it to his menu: the same moves as the arrows,
+// and more.
+MENU_EXTRAS.push((tr, id) => {
+  const cell = tr && tr.closest('st-table[data-key="fcboard"]') && tr.querySelector("[data-fcrow]");
+  if (!cell || Number(cell.dataset.fcrow) !== id) return null;
+  const place = Number(cell.dataset.place);
+  const to = (n) => () => fcDo("recruit_move", { id, to: n });
+  const top = place > 1 ? null : "He's first on your board.";
+  return [
+    { label: "Move up one place", why: top, run: to(Math.max(0, place - 2)) },
+    { label: "Move to the top", why: top, run: to(0) },
     { label: "Move down one place", run: to(place) },
     { label: "Move to the bottom", run: to(99999) },
     { label: "Move to a rank…", run: () => fcMoveTo(id, place) },
-    "-",
     cell.dataset.prio === "1"
       ? { label: "Leave him to his position coach", run: () => fcDo("recruit_priority", { id, on: false }) }
       : { label: "Give him your own time", run: () => fcDo("recruit_priority", { id, on: true }) },
   ];
-  ctxMenu({ preventDefault() { ev.preventDefault(); }, clientX: ev.clientX, clientY: ev.clientY, target: ev.target }, items);
 });
 // Enter in a money box presses its button: Promise, Set or the portal offer.
 document.addEventListener("keydown", (ev) => {
