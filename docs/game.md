@@ -881,7 +881,7 @@ Board V9 (`BigBoardPB3.dc.html`) on the game's own data (`screens/draftroom.js` 
 
 #### Claude's picks (proposed, not confirmed)
 
-- The chance he's there: your staff runs the picks before yours 400 times on the public's grades, each club's needs read off its depth chart (half in rounds 1-2, like the desks' mocks), a 2.0-point spread for the class from run to run and 2.2 for each club's taste; a kicker, punter or snapper only from round 4 where needed. Never another club's own board. The same room gives the same mock.
+- The chance he's there: your staff runs the picks before yours 400 times on the public's grades, what each man's position is worth at the pick and each club's needs read off its depth chart (as the clubs' own boards and the desks' mocks price them), a 2.0-point spread for the class from run to run and 2.2 for each club's taste; a kicker, punter or snapper only from round 4 where needed. Never another club's own board. The same room gives the same mock.
 - The board shows your top 40; the mock strip the next six picks before yours; the analytics staff watches your top 15 need-fits for a trade call and speaks when 6 or more of 10 mocks keep one at the caller's pick, else your director says it's too far down.
 - Your needs: Hole 100, Thin 75, Average 45, Solid 20, Strength 5, now 60% and next fall 40%, the weakest spot at a position deciding it, the kicker and punter left out; the top three get the gold dot.
 - Value at your pick: a steal when your board has him 5 or more places better than your pick, fair to 4 worse, else a reach.

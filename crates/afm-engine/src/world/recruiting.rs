@@ -348,7 +348,7 @@ fn veteran_top5(pos: Position) -> f64 {
 }
 
 /// The average veteran price over the eleven non-specialist positions.
-const VETERAN_MEAN: f64 = 0.111;
+pub(crate) const VETERAN_MEAN: f64 = 0.111;
 
 /// The league minimum, as a share of the cap.
 const VETERAN_MIN: f64 = 0.004;
@@ -356,7 +356,7 @@ const VETERAN_MIN: f64 = 0.004;
 /// What a prospect would cost on the open market once he is what his grade
 /// says, as a share of the cap: the minimum for a backup, up to the top-five
 /// price for an elite one (proposed, not confirmed: the curve's bend).
-fn market_value(top5: f64, grade: f64) -> f64 {
+pub(crate) fn market_value(top5: f64, grade: f64) -> f64 {
     VETERAN_MIN + (top5 - VETERAN_MIN) * clamp((grade - 66.0) / 24.0, 0.0, 1.0).powf(1.6)
 }
 
@@ -370,7 +370,7 @@ fn market_value(top5: f64, grade: f64) -> f64 {
 /// finding 8: priced on veteran pay alone, round one took receivers 22.3%,
 /// edge rushers 20.5%, tackles 6.1% and corners 7.7% (proposed, not
 /// confirmed: each step sized to the gap in grade points).
-fn draft_top5(pos: Position) -> f64 {
+pub(crate) fn draft_top5(pos: Position) -> f64 {
     match pos {
         Position::QB => 0.234,
         Position::EDGE => 0.148,
@@ -389,24 +389,6 @@ fn draft_top5(pos: Position) -> f64 {
     }
 }
 
-/// Board points per share of the cap a year (sized so the value term is
-/// about the old flat premiums at the top of the board: a quarterback
-/// graded 85 about 12 points, an edge graded 90 about 7).
-const BOARD_PER_CAP: f64 = 140.0;
-
-/// What a position is worth on draft day, in board points (trial 4 topic 6):
-/// each team values a prospect by what his position is worth on draft day
-/// ([`draft_top5`]) against a player of the same grade at an average
-/// position. A
-/// quarterback's market is twice an edge rusher's, so a quarterback graded
-/// a few points lower still goes first; a back's or a tight end's is below
-/// average, so they slide. The rookie deal is the same at a pick whatever
-/// the position, so what a team saves is this value too (it shows in the
-/// pick's reason).
-fn draft_position_value(pos: Position, grade: f64) -> f64 {
-    BOARD_PER_CAP * (market_value(draft_top5(pos), grade) - market_value(VETERAN_MEAN, grade))
-}
-
 /// What a pick costs a year on the 2026 rookie scale, as a share of the
 /// cap (nflverse contracts, `rookie_scale_2026.csv`; the 2025 cap of
 /// $279.2 million): a straight line through the real slots, about 5.1% for
@@ -419,19 +401,6 @@ fn rookie_cap_share(pick: u32) -> f64 {
         0.0120 - (0.0120 - 0.0058) * (p - 33.0) / 31.0
     } else {
         (0.0058 - 0.0018 * (p - 64.0) / 193.0).max(0.004)
-    }
-}
-
-/// A flat discount on kickers, punters and long snappers in the December
-/// read, on top of the position value (which shrinks in later rounds), so
-/// the public's boards and a specialist's own round read put them where the
-/// draft takes them (proposed, not confirmed). On draft day the board's
-/// own scale places them instead (`PositionAligner::for_draft`).
-fn specialist_draft_discount(pos: Position) -> f64 {
-    match pos {
-        Position::K | Position::P => 2.0,
-        Position::LS => 5.0,
-        _ => 0.0,
     }
 }
 
@@ -605,6 +574,47 @@ fn exhausted(p: &Person, programs: &[Program], draft_year: i32) -> bool {
     super::eligibility::exhausted_after(p, d, draft_year - 1)
 }
 
+/// How many picks the public's projected rounds are cut from.
+fn read_slots(w: &World) -> usize {
+    (PIPELINE.draft_picks * w.options.scale).round().max(1.0) as usize
+}
+
+/// Each man's read on the draft's scale among `rows` (his place in the
+/// people list, his pro position, his raw grade): his score, the round it
+/// projects to (8 past the last) and his rank from 1.
+fn class_reads(w: &World, rows: &[(usize, Position, f64)], slots: usize) -> Vec<(usize, super::DraftRead, usize)> {
+    let samples: Vec<(Position, f64)> = rows.iter().map(|r| (r.1, r.2)).collect();
+    let scale = super::draft_scale::DraftScale::of(w, &samples, slots);
+    let scores: Vec<f64> = rows.iter().map(|&(_, pos, raw)| scale.score(pos, scale.grade(pos, raw))).collect();
+    let mut board = scores.clone();
+    board.sort_by(|a, b| b.total_cmp(a));
+    rows.iter()
+        .zip(scores)
+        .map(|(&(i, _, grade), score)| {
+            let rank = board.partition_point(|&v| v > score) + 1;
+            let round = if rank <= slots { crate::career::draft_round(rank as u32, slots as u32) } else { 8 };
+            (i, super::DraftRead { grade, score, round }, rank)
+        })
+        .collect()
+}
+
+/// The class is set: once the last early entrant's days to take it back are
+/// over, the public reads the men who are in, not everyone who could have
+/// been, and after each all-star game it reads them again.
+pub(crate) fn class_is_set(w: &mut World) {
+    let rows: Vec<(usize, Position, f64)> = w
+        .people
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.stage == Stage::Declared)
+        .filter_map(|(i, p)| p.cal.draft_read.map(|r| (i, super::draft_scale::pro_spot(p), r.grade)))
+        .collect();
+    let slots = read_slots(w);
+    for (i, read, _) in class_reads(w, &rows, slots) {
+        w.people[i].cal.draft_read = Some(read);
+    }
+}
+
 /// December draft reads (T3.1, T3.2): NFL staffs and the advisory committee
 /// read every draft-eligible player once the regular season ends. The read
 /// drives bowl opt-outs and each underclassman's January choice, which he
@@ -629,7 +639,7 @@ pub(crate) fn draft_reads(w: &mut World) {
     for p in w.people.iter().filter(|p| read(p)) {
         listed[p.player.position.index()] += 1.0;
     }
-    let mut rows: Vec<(usize, f64, f64)> = Vec::new();
+    let mut rows: Vec<(usize, Position, f64)> = Vec::new();
     let wr: &World = w;
     let eligible: Vec<(usize, usize)> =
         wr.people.iter().enumerate().filter(|(_, p)| read(p)).filter_map(|(i, p)| p.college.map(|c| (i, c))).collect();
@@ -717,29 +727,17 @@ pub(crate) fn draft_reads(w: &mut World) {
         let grade =
             rep.overall + (0.25 + 0.2 * youth) * (rep.potential - rep.overall) - competition_discount(division) - flags
                 + tape_lean;
-        // The board's own position values (part C 2): the December read
-        // ranks a long snapper as the draft does, far down the board, so
-        // combine invites go to real prospects. The round's weight follows
-        // the grade.
-        let pos = seen.position;
-        let rf = if grade >= 78.0 {
-            1.0
-        } else if grade >= 72.0 {
-            0.6
-        } else {
-            0.3
-        };
-        let score = grade + draft_position_value(pos, grade) * rf - specialist_draft_discount(pos);
-        rows.push((i, grade, score));
+        rows.push((i, seen.position, grade));
     }
-    let mut board: Vec<f64> = rows.iter().map(|r| r.2).collect();
-    board.sort_by(|a, b| b.total_cmp(a));
-    let slots = (PIPELINE.draft_picks * w.options.scale).round().max(1.0) as usize;
-    for &(i, grade, score) in &rows {
-        let rank = board.partition_point(|&v| v > score) + 1;
-        let round = if rank <= slots { crate::career::draft_round(rank as u32, slots as u32) } else { 8 };
+    let slots = read_slots(w);
+    // The clubs' own scale and position values (`draft_scale`), so a long
+    // snapper stands far down the board and combine invites go to real
+    // prospects.
+    let class = class_reads(w, &rows, slots);
+    for &(i, read, rank) in &class {
+        let round = read.round;
         let p = &mut w.people[i];
-        p.cal.draft_read = Some(super::DraftRead { grade, score, round });
+        p.cal.draft_read = Some(read);
         p.cal.declare_plan = None;
         p.cal.declare_why = None;
         if exhausted(p, &w.programs, draft_year) {
@@ -1618,16 +1616,16 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     // Traded picks to their owners and free agency's compensatory picks.
     super::pro::trades::board_owners(w, draft_year, &mut board, &base);
     let declared_ids: Vec<usize> = declared.iter().map(|d| d.0).collect();
-    let align = crate::level_rating::PositionAligner::for_draft(
+    let scale = super::draft_scale::DraftScale::on(
         &declared_ids.iter().map(|&i| (w.people[i].player.position, grades[&i])).collect::<Vec<_>>(),
         full_draft(w, board.len()),
-        demand.unwrap_or(&[0.0; crate::positions::POSITION_COUNT]),
         board.len(),
+        demand.unwrap_or(&[0.0; crate::positions::POSITION_COUNT]),
     );
     let mut pool: Vec<(usize, f64)> = declared_ids
         .iter()
         .map(|&i| {
-            let g = align.align(w.people[i].player.position, grades[&i])
+            let g = scale.grade(w.people[i].player.position, grades[&i])
                 + 1.0 * key_normal(seed ^ draft_year as u64, w.people[i].player.id as u64);
             (i, g)
         })
@@ -1635,9 +1633,13 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     pool.sort_by(|a, b| b.1.total_cmp(&a.1));
     // Each club picks from its own board, read from its own scouts' files
     // (section 7, topic 9); the public grade only fills in what it barely saw.
-    let mut boards = super::pro::scouts::boards(w, &pool, &align);
+    let mut boards = super::pro::scouts::boards(w, &pool, &scale.align);
     super::scouting::predraft::on_boards(w, &board, &mut boards);
-    let public_rank = super::pro::scouts::public_ranks(&pool);
+    // The public's order prices each position, as its boards did all spring.
+    let mut by_score: Vec<(usize, f64)> =
+        pool.iter().map(|&(i, g)| (i, scale.score(w.people[i].player.position, g))).collect();
+    by_score.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let public_rank = super::pro::scouts::public_ranks(&by_score);
     let places = super::scouting::places(w);
     let hunts = super::hunt::ai::club_hunts(w, draft_year)
         .into_iter()
@@ -1713,11 +1715,6 @@ pub const SERVICE_WAIT_COST: f64 = 4.0;
 
 pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u32) -> Option<(f64, f64, f64, f64)> {
     let round = run.board.get(pick as usize - 1).map_or(7, |s| s.1);
-    let rf = match round {
-        1 | 2 => 1.0,
-        3 | 4 => 0.6,
-        _ => 0.3,
-    };
     let b = run.boards.get(t)?;
     if b.dnd.contains(&i) {
         return None;
@@ -1742,50 +1739,30 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
     // take the best player left (proposed, not confirmed: a need weight
     // from 0.5 to 1.5, his own for his career).
     let style = 0.5 + key_uniform(0xD4A7, w.nfl[t].id as u64);
-    let need = need_here * if round <= 2 { 0.5 } else { 1.0 } * style;
-    // A quarterback's premium is about need: a team happy with its starter
-    // doesn't spend a first-round pick on another.
-    // At the very top any team without a franchise QB takes the best one.
-    let top_qb = clamp(1.0 - (pick as f64 - 1.0) / 8.0, 0.0, 1.0);
-    let qb_gate = if pos == Position::QB { clamp((need_here + 2.0) / 4.0, 0.2, 1.0).max(top_qb) } else { 1.0 };
-    let pv = draft_position_value(pos, g) * rf * qb_gate;
-    // At the very top, a great player at a lesser position is worth less than
-    // his grade says: a generational WR or safety rarely goes first.
-    let lesser = !matches!(pos, Position::QB | Position::EDGE | Position::OT);
-    let top = clamp(1.0 - (pick as f64 - 1.0) / 10.0, 0.0, 1.0);
-    let damp = if lesser { 0.35 * (g - 85.0).max(0.0) * top } else { 0.0 };
+    let worth = super::draft_scale::worth(pos, g, round, pick, need_here, style);
     // The man a club hunts (SK67): it takes him at its pick, and trades up
     // for him, more readily.
     let hunt = if run.hunts.contains(&(t, i)) { super::hunt::HUNT_EDGE } else { 0.0 };
-    // The one franchise chance: rounds 1-2, a club without a young
-    // franchise quarterback (`career::need`'s -8).
-    let scarce =
-        if pos == Position::QB && round <= 2 && need_here > -7.0 { qb_scarcity(w, run, b, i, g, rf) } else { 0.0 };
+    let scarce = if pos == Position::QB { qb_scarcity(w, run, b, i, g, round, need_here) } else { 0.0 };
     // An academy graduate who would serve first (`service_years`).
     let wait =
         SERVICE_WAIT_COST * f64::from(super::ncaa::service_years(w, run.picked.iter().map(|x| x.0), i, run.year));
-    Some((g + pv + need - damp + hunt + scarce - wait, pv + scarce, need, g))
+    Some((worth.total + hunt + scarce - wait, worth.position + scarce, worth.need, g))
 }
 
-/// How much of the drop to the next quarterback a club without a franchise
-/// quarterback adds to the class's best one on its board (proposed, not
-/// confirmed: half lifted every quarterback in turn, 4.4 in round one
-/// against a real 3.0, so it now stops once the first is taken).
-const QB_SCARCITY: f64 = 1.0;
-
-/// The one franchise chance (realism audit item 4). A starting quarterback
-/// almost never reaches free agency, so a club without one gets him in the
-/// draft or not at all, and the class's best quarterback is worth to it
-/// what it loses by settling for the next one: his value over the second
-/// quarterback left on its own board, in grade and position value. Only
-/// the best quarterback on its board, only until the draft's first
-/// quarterback is taken (then the chance is gone: the next is not the
-/// class's one); the caller asks only in the first two rounds and only for
-/// a club whose own starter is not a young franchise quarterback
-/// (`career::need`'s -8). The other positions have a market,
-/// so a club that misses one signs a veteran instead.
-fn qb_scarcity(w: &World, run: &DraftRun, b: &super::pro::scouts::Board, i: usize, g: f64, rf: f64) -> f64 {
-    if run.picked.iter().any(|x| w.people[x.0].player.position == Position::QB) {
+/// The one franchise chance (`draft_scale::franchise_chance`) on a club's own
+/// board: only its best quarterback left, and only until the draft's first
+/// quarterback is taken.
+fn qb_scarcity(
+    w: &World,
+    run: &DraftRun,
+    b: &super::pro::scouts::Board,
+    i: usize,
+    g: f64,
+    round: u32,
+    need: f64,
+) -> f64 {
+    if round > 2 || run.picked.iter().any(|x| w.people[x.0].player.position == Position::QB) {
         return 0.0;
     }
     let mut next: Option<f64> = None;
@@ -1801,9 +1778,7 @@ fn qb_scarcity(w: &World, run: &DraftRun, b: &super::pro::scouts::Board, i: usiz
             next = Some(h);
         }
     }
-    let Some(h) = next else { return 0.0 };
-    let worth = |x: f64| x + draft_position_value(Position::QB, x) * rf;
-    QB_SCARCITY * (worth(g) - worth(h)).max(0.0)
+    next.map_or(0.0, |h| super::draft_scale::franchise_chance(g, h, round, need))
 }
 
 /// One pick. `choice` is the player your war room took (a place in the

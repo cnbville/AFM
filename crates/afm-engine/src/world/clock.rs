@@ -883,6 +883,16 @@ fn later(w: &mut World, d: Date, y: &YearDates) {
     if d == y.title_game.add(4 + 3) && y.title_game.add(4) > y.declare_deadline {
         recruiting::declarations(w, recruiting::Declare::Withdraw);
     }
+    if d == class_set(y) {
+        recruiting::class_is_set(w);
+    }
+}
+
+/// The day the last early entrant's time to take it back runs out: the
+/// playoff teams' own days come after everyone else's.
+fn class_set(y: &YearDates) -> Date {
+    let playoff = y.title_game.add(4);
+    if playoff > y.declare_deadline { playoff.add(3).max(y.declare_withdraw) } else { y.declare_withdraw }
 }
 
 /// 4:00 PM: the All-American Bowl's final (a 1 PM Eastern kickoff).
@@ -972,6 +982,9 @@ fn all_star(w: &mut World, d: Date, date: Date, name: &'static str, level: Level
         hs_year::all_star_game(w, name);
     } else {
         recruiting::all_star_game(w, name);
+        if d > class_set(&w.dates) {
+            recruiting::class_is_set(w);
+        }
     }
 }
 

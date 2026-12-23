@@ -7,6 +7,7 @@ use crate::league::{demand, depth_slots, leave_chance, make_league, starter_line
 use crate::level_rating::PositionAligner;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::Rng;
+use crate::world::draft_scale::{DraftScale, franchise_chance, position_value, worth};
 
 /// Even shares over the eleven positions, one of them moved.
 fn shares(moved: Position, times: f64) -> [f64; POSITION_COUNT] {
@@ -107,4 +108,46 @@ fn the_weakest_of_three_is_not_a_hole_at_every_club() {
     let own = |pos: Position| mean(&|t| need_at(t, pos, lines[pos.index()]));
     assert!(one_line > 1.0, "on one line every club reads a hole inside: {one_line}");
     assert!((own(Position::IOL) - own(Position::TE)).abs() < 0.7);
+}
+
+/// How many of the best `picks` by the scale's score play `pos`.
+fn read_early(class: &[(Position, f64)], picks: usize, pos: Position) -> usize {
+    let scale = DraftScale::on(class, picks, picks, &shares(pos, 1.0));
+    let mut v: Vec<(f64, Position)> = class.iter().map(|&(p, x)| (scale.score(p, scale.grade(p, x)), p)).collect();
+    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.iter().take(picks).filter(|x| x.1 == pos).count()
+}
+
+#[test]
+fn projections_do_not_follow_a_position_graded_higher() {
+    // Raw grades run higher at some positions than others. The December read
+    // once put every tight end graded five points up in front of the rest.
+    let class = class();
+    let up: Vec<(Position, f64)> =
+        class.iter().map(|&(p, x)| (p, if p == Position::TE { x + 5.0 } else { x })).collect();
+    let (n, m) = (read_early(&class, 257, Position::TE), read_early(&up, 257, Position::TE));
+    assert!(n.abs_diff(m) <= 3, "{n} tight ends read in the draft, {m} with every one graded five points up");
+}
+
+#[test]
+fn a_projection_and_a_club_price_a_position_the_same() {
+    // The public's score at the top of the board and a club with nothing
+    // special at the position differ only by the club's need.
+    let class = class();
+    let scale = DraftScale::on(&class, 257, 257, &shares(Position::LB, 1.0));
+    for pos in [Position::EDGE, Position::CB, Position::RB, Position::IOL] {
+        let g = 84.0;
+        let club = worth(pos, g, 1, 20, 0.0, 1.0);
+        assert!((scale.score(pos, g) - club.total).abs() < 1e-9, "{pos}");
+        assert_eq!(club.position, position_value(pos, g));
+    }
+}
+
+#[test]
+fn only_a_club_without_a_quarterback_pays_for_the_best_one() {
+    let (set, open) = (worth(Position::QB, 84.0, 1, 20, -8.0, 1.0), worth(Position::QB, 84.0, 1, 20, 3.0, 1.0));
+    assert!(set.position < 0.25 * open.position);
+    assert_eq!(franchise_chance(86.0, 80.0, 1, -8.0), 0.0);
+    assert_eq!(franchise_chance(86.0, 80.0, 3, 3.0), 0.0);
+    assert!(franchise_chance(86.0, 80.0, 1, 3.0) > 6.0);
 }

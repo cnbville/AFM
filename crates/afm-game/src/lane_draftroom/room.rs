@@ -59,8 +59,8 @@ pub(crate) fn own_needs(w: &World) -> Vec<(String, f64)> {
 }
 
 /// A club's top needs as anyone reads them off its depth chart.
-fn public_needs(w: &World, club: usize) -> Vec<&'static str> {
-    let mut v: Vec<(f64, Position)> = DRAFT_POS.iter().map(|&p| (sim::need(w, club, p), p)).collect();
+fn public_needs(w: &World, run: &afm_engine::world::DraftRun, club: usize) -> Vec<&'static str> {
+    let mut v: Vec<(f64, Position)> = DRAFT_POS.iter().map(|&p| (sim::need(w, run, club, p), p)).collect();
     v.sort_by(|a, b| b.0.total_cmp(&a.0));
     v.into_iter().filter(|x| x.0 > 0.0).take(3).map(|x| x.1.name()).collect()
 }
@@ -208,7 +208,7 @@ pub fn view(w: &World) -> Reply {
             });
             json!({
                 "pick": k + 1, "slot": k, "round": run.board[k].1, "team": team_brief(w, TeamRef::Nfl(club)),
-                "needs": public_needs(w, club), "guess": guess, "on_clock": k == now,
+                "needs": public_needs(w, run, club), "guess": guess, "on_clock": k == now,
             })
         })
         .collect();

@@ -34,6 +34,7 @@ pub mod decisions;
 pub mod desk;
 pub mod dev_gap;
 pub mod developer;
+pub mod draft_scale;
 pub(crate) mod early_entry;
 pub mod editor;
 pub mod eligibility;
