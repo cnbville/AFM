@@ -550,6 +550,16 @@ pub(crate) fn worth_heard(w: &World, t: usize, i: usize, word: f64) -> (f64, f64
     (view, (apy * (1.0 - cut)).max(money::minimum(w.year, credited)))
 }
 
+/// What a recent off-field case takes off club `t`'s price for him, as a
+/// share (`case_cut` on the club's own read): the trades' draft read of a
+/// man the league hasn't seen play takes the same off (gap 3).
+pub(crate) fn price_cut(w: &World, t: usize, i: usize) -> f64 {
+    if w.people[i].pro.as_ref().and_then(|c| c.case).is_none() {
+        return 0.0;
+    }
+    case_cut(w, t, i, worth_clean(w, t, i, 0.0).2)
+}
+
 /// The most a recent case takes off a club's price (proposed, not
 /// confirmed).
 pub const CASE_CAP: f64 = 0.15;
