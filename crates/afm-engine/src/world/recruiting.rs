@@ -2518,6 +2518,11 @@ fn specialist_scholarships(pos: Position) -> f64 {
     }
 }
 
+/// How far a staff goes past its plan at a position for a clearly better
+/// recruit (fix list 1.3; proposed, not confirmed). Your own staff keeps it
+/// too (`front_office::college::class_room`).
+pub(crate) const OVER_PLAN: usize = 2;
+
 /// A staff's class plan (fix list 1.1, 1.2, 1.6): how many it signs at each
 /// position this year, on scholarship and as walk-ons, and the room it has.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -7288,6 +7293,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // not qualify can't sign; the school's own bar takes a special admit.
     let mut coordinator: Vec<usize> = Vec::new();
     let mut own_at = [0usize; POSITION_COUNT];
+    // The most your staff signs at each position without you: `OVER_PLAN`
+    // past its plan, however many commitments you took there yourself.
+    let mut own_cap = [0usize; POSITION_COUNT];
     let mut priority: std::collections::HashSet<usize> = std::collections::HashSet::new();
     let mut promise: std::collections::HashMap<usize, f64> = std::collections::HashMap::new();
     if let Some(m) = &mine {
@@ -7299,7 +7307,18 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             pool.iter().enumerate().map(|(k, r)| (r.person, k)).collect();
         let mut mb: Vec<Board> = vec![Vec::new(); POSITION_COUNT];
         let mut order = m.offers.clone();
-        order.sort_by_key(|o| !w.people[o.person].cal.commit.is_some_and(|c| c.0 == j));
+        // Commitments first, the men you took past your staff's plan ahead
+        // of the others.
+        let ours = |o: &fo::college::StageOffer| w.people[o.person].cal.commit.is_some_and(|c| c.0 == j);
+        let forced = |o: &fo::college::StageOffer| m.forced.iter().any(|f| f.0 == w.people[o.person].player.id);
+        order.sort_by_key(|o| (!ours(o), !forced(o)));
+        // A man you took past a full class opened a place of his own: the
+        // class signs that many commitments past its places, and no one
+        // else.
+        let held = order.iter().filter(|o| ours(o)).count();
+        let forced_held = order.iter().filter(|o| ours(o) && forced(o)).count();
+        let opened = m.forced.iter().filter(|f| f.1).count();
+        plans[j].slots = plans[j].slots.max(held.min(plans[j].slots + opened)).max(forced_held);
         for (n, o) in order.iter().enumerate() {
             let Some(&k) = k_of.get(&o.person) else { continue };
             if pool[k].juco_mover
@@ -7324,6 +7343,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         for i in 0..POSITION_COUNT {
             own_at[i] = mb[i].len();
             let need = plans[j].scholarship[i];
+            own_cap[i] = need + OVER_PLAN;
             if m.fill && own_at[i] < need {
                 let theirs: Vec<(usize, f64, bool)> =
                     boards[j][i].iter().copied().filter(|e| !mb[i].iter().any(|x| x.0 == e.0)).collect();
@@ -7347,6 +7367,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     .filter(|e| w.people[pool[e.0].person].cal.commit.is_some_and(|c| c.0 == j && !c.2))
                     .count();
                 plans[j].scholarship[i] = if lift_roster { own_at[i] } else { own_at[i].min(need.max(held)) };
+                if lift_roster {
+                    own_cap[i] = own_at[i];
+                }
             }
         }
         boards[j] = mb;
@@ -7380,7 +7403,6 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         walk_on: bool,
         pos: usize,
     }
-    const OVER_PLAN: usize = 2;
     // A Division I staff always finds a place for a 5-star it wants, over
     // a full class too (proposed, not confirmed: two places). Trial 9: once
     // the classes were full, the 5-stars who waited for February had no
@@ -7455,6 +7477,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         }
     }
     let hunted = |j: usize, k: usize| hunters[k].contains(&j);
+    // The places a staff goes to at a position for talent past its plan.
+    let over_cap = |j: usize, i: usize| {
+        if Some(j) == mj { own_cap[i] } else { plans[j].scholarship[i] + OVER_PLAN }
+    };
     let mut cursor = vec![[0usize; POSITION_COUNT]; pn];
     let mut held: Vec<Option<Held>> = vec![None; pool.len()];
     let mut taken = vec![0usize; pn];
@@ -7542,8 +7568,18 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
         }
         // Talent beats need (fix list 1.3).
-        if let Some(bar) = open_bar {
-            let margin = film_sd * (1.0 - 0.75 * programs[j].prestige_rel);
+        // On your board your order is the read, so a man above the best
+        // left at an open spot is the better one, and with nobody left at
+        // one a place still open goes to the next man on it, as your staff's
+        // daily commitments do (`front_office::college::class_room`; Cain
+        // 2026-12-23).
+        let bar = match open_bar {
+            Some(b) if Some(j) == mj => Some(b),
+            Some(b) => Some(b + film_sd * (1.0 - 0.75 * programs[j].prestige_rel)),
+            None if Some(j) == mj && sch_room => Some(f64::NEG_INFINITY),
+            None => None,
+        };
+        if let Some(bar) = bar {
             for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
                 let i = pos.index();
                 let Some(e) = head(i) else { continue };
@@ -7554,8 +7590,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     plan.hold > 0 && taken[j] >= plan.slots.saturating_sub(plan.hold) && worth_of(i) < plan.jan_bar[i];
                 if full
                     && !held_back
-                    && taken_at[j][i][0] < plan.scholarship[i] + OVER_PLAN
-                    && e >= bar + margin
+                    && taken_at[j][i][0] < over_cap(j, i)
+                    && e >= bar
                     && best.is_none_or(|b| e > b.1)
                 {
                     best = Some((i, e, false));
@@ -8395,7 +8431,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 } else {
                     // A 5-star's two places over the class, over what is left of the plan.
                     let over = if elite(j, k) { OVER_CLASS } else { 0 };
-                    taken[j] < plan.slots + over && taken_at[j][i][0] < plan.scholarship[i] + OVER_PLAN
+                    taken[j] < plan.slots + over && taken_at[j][i][0] < over_cap(j, i)
                 };
                 let walk_on = !scholarship;
                 if walk_on && !plan.late_walk_on(i, [taken[j], taken_walk_on[j]], taken_at[j][i]) {

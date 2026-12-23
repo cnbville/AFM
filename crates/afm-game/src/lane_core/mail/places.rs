@@ -1,9 +1,10 @@
 //! The class's places as a letter (sanity check hands-on, lane J7): the day
-//! the class can no longer take every yes you are waiting on, your
-//! recruiting office writes once, with what took the places and what you
-//! can do. It comes again only when more yeses wait than the last letter
-//! spoke of (`class_places::close_day`), never daily. It is an estimate by
-//! your staff and says so.
+//! your staff no longer takes every yes you are waiting on, your recruiting
+//! office writes once, with the reason (the class is full, or only its plan
+//! at a position is and the call is yours), what took the places and what
+//! you can do. It comes again only when more yeses wait than the last letter
+//! spoke of or a full class has places again (`class_places::close_day`),
+//! never daily. It is an estimate by your staff and says so.
 
 use afm_engine::calendar::Date;
 use afm_engine::world::front_office::class_places;
@@ -30,31 +31,40 @@ pub(super) fn letters(pen: &mut Pen, from: Date, to: Date) {
                 Some(format!("{} ({})", links::player(id, &p.name), p.player.position.name()))
             })
             .collect();
-        let subject = if n == 1 {
-            "A yes waits for a place in the class".to_string()
-        } else {
-            format!("{n} yeses wait for a place in the class")
+        // Places left: only your staff's plan by position stops them.
+        let yours = a.left > 0;
+        let subject = match (yours, n) {
+            (true, 1) => "A recruit would commit: your call".to_string(),
+            (true, _) => format!("{n} recruits would commit: your call"),
+            (false, 1) => "A yes waits for a place in the class".to_string(),
+            (false, _) => format!("{n} yeses wait for a place in the class"),
         };
         let mut m =
             pen.memo(&format!("classplaces|{pi}"), a.date, pen.stamp(a.date, 7 * 60 + 15), Job::Personnel, subject);
         m.body = vec![format!(
-            "{}, {} would say yes to us today, and the class has no place for {}: {}.",
+            "{}, {} would say yes to us today, {}: {}.",
             pen.dear,
             if n == 1 { "one recruit".to_string() } else { format!("{n} recruits") },
-            if n == 1 { "him" } else { "them" },
+            match (yours, n) {
+                (true, 1) => "past our plan at his position",
+                (true, _) => "past our plan at their positions",
+                (false, 1) => "and the class has no place for him",
+                (false, _) => "and the class has no place for them",
+            },
             join(&named)
         )];
         m.body.push(match a.left {
             l if l < 0 => format!(
-                "Our staff's estimate is that the class holds {} more {} than it has places for. Your staff takes no commitment past the class, so each yes waits and his offer stands.",
+                "Our staff's estimate is that the class holds {} more {} than it has places for. Your staff takes no commitment past the class on its own, so each yes waits and his offer stands.",
                 -l,
                 if l == -1 { "commitment" } else { "commitments" }
             ),
-            0 => "Our staff's estimate is that the class has no place left. Your staff takes no commitment past the class, so each yes waits and his offer stands.".to_string(),
+            0 => "Our staff's estimate is that the class has no place left. Your staff takes no commitment past the class on its own, so each yes waits and his offer stands.".to_string(),
             l => format!(
-                "Our staff's estimate is {l} {} left in the class, but none at {}: the commitments you hold there fill our plan at the position. An offer holds no place; a commitment does. Your staff takes no commitment past the plan, so each yes waits and his offer stands.",
+                "The class has {l} {} left by our staff's estimate. The commitments you hold at {} fill our plan there, so taking {} means one fewer at a spot we still need. The plan is ours; the call is yours.",
                 if l == 1 { "place" } else { "places" },
-                if n == 1 { "his position" } else { "their positions" }
+                if n == 1 { "his position" } else { "their positions" },
+                if n == 1 { "him" } else { "one" }
             ),
         });
         // What took the places: the latest lines up to this day, newest first.
@@ -76,10 +86,16 @@ pub(super) fn letters(pen: &mut Pen, from: Date, to: Date) {
             m.body.push("What took the places lately:".to_string());
             m.body.extend(took);
         }
-        m.body.push(
-            "What you can do: [[s:recruit_board|open your board]] and tell a commitment there is no place by pulling his offer, free a place on the roster with a cut, or wait for a commitment to leave. The estimate moves as men decide to leave. When a place opens, your board's order decides who takes it."
-                .to_string(),
-        );
+        let force = "Force Sign, in a player's menu under More, takes his yes today";
+        m.body.push(if yours {
+            format!(
+                "What you can do: {force}. Leave it, and his offer stands, but he can still choose another school. [[s:recruit_board|Your board]] has each of them."
+            )
+        } else {
+            format!(
+                "What you can do: {force} and opens a place for him, and the roster has to be back under its limit by the season. Or [[s:recruit_board|open your board]] and tell a commitment there is no place by pulling his offer, free a place on the roster with a cut, or wait for a commitment to leave. The estimate moves as men decide to leave. When a place opens, your board's order decides who takes it."
+            )
+        });
         m.keys |= RECRUITING;
         m.loud = 2;
         m.ids = a.waiting.clone();

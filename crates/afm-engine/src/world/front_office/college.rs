@@ -8,9 +8,10 @@
 //!   On each commitment wave and signing day the matching offers down your
 //!   board instead of your staff's: commitments first, then your order.
 //!   Each recruit weighs your offer by the same appeal, relationship and
-//!   room as any AI offer, and holds the best one. Your class can't pass the
-//!   NCAA's signee cap or the roster limit, so an offer past them isn't
-//!   committable until a place opens. Where `fill_board` is on, your
+//!   room as any AI offer, and holds the best one. Your staff takes no yes
+//!   past the NCAA's signee cap or the roster limit, and goes past its plan
+//!   at a position only for a better man; you can take any ready recruit's
+//!   yourself (Force Sign, `take_yes`). Where `fill_board` is on, your
 //!   recruiting coordinator offers down his own board at a position whose
 //!   spots your offers don't cover, and says so.
 //! - **Visits.** Your program hosts only the visits you set: official
@@ -429,6 +430,9 @@ pub(crate) struct StageBoard {
     pub program: usize,
     pub offers: Vec<StageOffer>,
     pub fill: bool,
+    /// The men whose yes you took past your staff's plan, and whether each
+    /// opened a place past a full class (`class_places::forced`).
+    pub forced: Vec<(u32, bool)>,
 }
 
 /// Your program when the duty is yours.
@@ -473,7 +477,8 @@ pub(crate) fn stage_board(w: &World) -> Option<StageBoard> {
             Some(StageOffer { person, priority: t.priority, nil })
         })
         .collect();
-    Some(StageBoard { program: j, offers, fill: w.front_office.fill_board })
+    let forced = super::class_places::forced(w, rec::next_class(w));
+    Some(StageBoard { program: j, offers, fill: w.front_office.fill_board, forced })
 }
 
 pub(crate) fn visits_program(w: &World) -> Option<usize> {
@@ -2450,7 +2455,7 @@ pub fn offer(w: &mut World, id: u32) -> Result<String, String> {
     let text = offer_at(w, j, id, Source::You, None)?;
     // Your film look, and any coach of yours it overrules (SK25, SK28).
     super::chain::on_offer(w, id);
-    let yes = board_check(w, j, id).map(|t| format!(" {t}")).unwrap_or_default();
+    let yes = offer_check(w, j, id).map(|t| format!(" {t}")).unwrap_or_default();
     Ok(text + &yes)
 }
 
@@ -2896,7 +2901,7 @@ pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) 
     let r = promise_reaction(w, i, j, before, after);
     let said = remember(w, r);
     // Enough for him, he commits now (the satisfaction bar).
-    let yes = board_check(w, j, id).map(|t| format!(" {t}")).unwrap_or_default();
+    let yes = offer_check(w, j, id).map(|t| format!(" {t}")).unwrap_or_default();
     Ok(match after {
         Some((x, c)) if two => {
             format!(
@@ -4536,10 +4541,10 @@ pub fn hs_read(w: &World, i: usize) -> Option<super::offer_read::Shown> {
     Some(super::offer_read::shown(w, i, &r))
 }
 
-/// Each morning: the recruits holding your offer who now clear their bar.
-/// A yes needs a place in the class (`class_room`), read once and again
-/// after each commitment the morning takes, since a flip takes a place no
-/// offer held for him.
+/// Each morning: the recruits holding your offer who now clear their bar,
+/// as far as your staff takes a yes without you (`class_room`), read once
+/// and again after each commitment the morning takes, since a flip takes a
+/// place no offer held for him.
 fn board_bar(w: &mut World, j: usize) {
     let ids: Vec<u32> = w
         .front_office
@@ -4566,12 +4571,108 @@ fn board_bar(w: &mut World, j: usize) {
 /// A recruit of the class signing next who holds your offer, leads his
 /// race for you by his bar and has a place in your class commits to you
 /// now (one committed elsewhere flips), and signs at the first signing day
-/// open to him. Some words for you.
+/// open to him. Some words for you. You asked him yourself, so your
+/// staff's plan at his position doesn't stop it (`commit_ready`).
 pub(crate) fn board_check(w: &mut World, j: usize, id: u32) -> Option<String> {
     if !commit_ready(w, j, id) {
         return None;
     }
     commit_here(w, j, id)
+}
+
+/// The same after an offer or a number from your board: a man your staff
+/// would take commits at once (`class_room`), and one past the plan at his
+/// position is yours to take (`take_yes`), so offers sent together to one
+/// position don't fill the class with it.
+fn offer_check(w: &mut World, j: usize, id: u32) -> Option<String> {
+    if !race_ready(w, j, id) {
+        return None;
+    }
+    if class_room(w, j).get(&id) != Some(&false) {
+        return commit_here(w, j, id);
+    }
+    let i = super::index_of(w, id)?;
+    let left = crate::world::counts::places_left(w, j);
+    let pos = w.people[i].player.position;
+    no_place(&left, pos).map(|n| format!("He'd say yes today, but {}. {FORCE_HINT}", n.words(pos)))
+}
+
+/// Where the override is, for every line that says a yes waits.
+pub(crate) const FORCE_HINT: &str = "Force Sign, in his menu under More, takes his yes at once.";
+
+/// Why you can't take a recruit's yes yourself today (`take_yes`), or None
+/// when he waits only for your word.
+pub fn force_block(w: &World, id: u32) -> Option<String> {
+    let Some(j) = super::program(w) else { return Some("You have no college job.".into()) };
+    let Some(i) = super::index_of(w, id) else { return Some("No such player.".into()) };
+    if w.people[i].cal.commit.is_some_and(|c| c.0 == j) {
+        return Some("He's committed to you already.".into());
+    }
+    if !offered_here(w, id) {
+        return Some("He doesn't hold your offer.".into());
+    }
+    (!race_ready(w, j, id)).then(|| "He isn't ready to say yes today.".into())
+}
+
+/// Force Sign (Cain 2026-12-23: a spot opened "irregardless of the other
+/// persons "wait""): you take a ready recruit's
+/// yes yourself, whoever runs your board. Neither your staff's plan at his
+/// position nor a full class stops it: past a full class he opens a place
+/// of his own (`class_places::force`), so nobody else in the class loses
+/// his, and the roster is yours to bring under its limit. A man who isn't
+/// ready to say yes is never forced.
+pub fn take_yes(w: &mut World, id: u32) -> Result<String, String> {
+    if let Some(why) = force_block(w, id) {
+        return Err(why);
+    }
+    let j = super::program(w).ok_or("You have no college job.")?;
+    let waits = class_room(w, j).get(&id) == Some(&false);
+    let full = crate::world::counts::places_left(w, j).open == 0;
+    let text = commit_here(w, j, id).ok_or("No such player.")?;
+    if waits {
+        super::class_places::force(w, id, full);
+    }
+    Ok(text)
+}
+
+/// What Force Sign leads to, for its confirm: where his yes puts the class.
+#[derive(Clone, Copy, Debug)]
+pub struct ForceRead {
+    /// How many commitments past the class's places he makes it, 0 when it
+    /// has a place for him.
+    pub over: usize,
+    /// How many of them hold places you opened, his among them: men who
+    /// have to leave the roster, for no commitment loses his place for him.
+    pub opened: usize,
+    /// His number at his position, and your staff's plan there.
+    pub at: usize,
+    pub plan: usize,
+    /// The limit the class counts against, on the whole roster or on
+    /// scholarships, and the season it binds.
+    pub limit: usize,
+    pub whole_roster: bool,
+    pub season: i32,
+}
+
+pub fn force_read(w: &World, id: u32) -> Option<ForceRead> {
+    let j = super::program(w)?;
+    let i = super::index_of(w, id)?;
+    let now = super::class_places::read(w, j);
+    let left = crate::world::counts::places_left(w, j);
+    let o = outlook(w, j);
+    let pos = w.people[i].player.position.index();
+    let plan = o.need[pos];
+    let over = (1 - now.raw()).max(0) as usize;
+    let opened = super::class_places::forced(w, now.year).iter().filter(|f| f.1).count();
+    Some(ForceRead {
+        over,
+        opened: over.min(opened + 1),
+        whole_roster: o.whole_roster,
+        at: plan + left.past[pos] - left.at[pos] + 1,
+        plan,
+        limit: now.limit as usize,
+        season: now.year,
+    })
 }
 
 /// His commitment to you, taken: the board's line and the inbox's.
@@ -4580,6 +4681,7 @@ fn commit_here(w: &mut World, j: usize, id: u32) -> Option<String> {
     let p = &w.people[i];
     let from = p.cal.commit.map(|c| w.program_name(c.0).to_string());
     let today = w.today;
+    let past = no_place(&crate::world::counts::places_left(w, j), p.player.position) == Some(NoPlace::Position);
     rec::commit_now(w, i, j, today, false);
     // The morning scan has heard it from you already.
     let seen = standing(&w.people[i], j);
@@ -4595,17 +4697,19 @@ fn commit_here(w: &mut World, j: usize, id: u32) -> Option<String> {
         Some(old) => format!("{name} ({pos}) flips his commitment from {old} to you: your offer was what he wanted."),
         None => format!("{name} ({pos}) commits to you: your offer was what he wanted, and he's done waiting."),
     };
+    let text = if past { format!("{text} He is past your staff's plan at {pos}.") } else { text };
     note(w, text.clone(), Some(id));
     tell(w, today, text.clone(), false);
     Some(text)
 }
 
-/// Whether a recruit would commit to you today (`board_check`'s rule
-/// without doing it): he would say yes (`race_ready`) and your class has a
-/// place for him (`class_room`). Live talks v3 (lane N5a): asking him to
-/// commit runs `board_check`.
+/// Whether a recruit would commit to you today if you asked him
+/// (`board_check`'s rule without doing it): he would say yes
+/// (`race_ready`) and the class has a place left. A full plan at his
+/// position doesn't stop you, only your staff (`class_room`). Live talks
+/// v3 (lane N5a): asking him to commit runs `board_check`.
 pub(crate) fn commit_ready(w: &World, j: usize, id: u32) -> bool {
-    race_ready(w, j, id) && class_room(w, j).get(&id) != Some(&false)
+    race_ready(w, j, id) && crate::world::counts::places_left(w, j).open > 0
 }
 
 /// Whether a recruit would say yes to you today: of the class signing
@@ -4627,21 +4731,23 @@ pub(crate) fn race_ready(w: &World, j: usize, id: u32) -> bool {
     super::offer_read::read(w, i, j, None, 0.0).is_some_and(|r| r.commits())
 }
 
-/// Whether a yes from each recruit holding your offer has a place in the
-/// class signing next, by player id: the board's "Past the class", and the
-/// rule your staff's daily commitments keep (Cain 2026-12-01: your staff
-/// stop taking commitments once the class is full). A place is taken by a
-/// commitment, never by an offer: the class's places still open
-/// (`counts::places_left`: your staff's plan less the commitments you hold,
-/// on your board or not) take the first yeses, in the class and at his
-/// position, as every AI staff's do (`recruiting`, "the first to say yes
-/// take them"). More offers out than places is how recruiting works. A
-/// recruit has no place when the class is full of commitments or his
-/// position is (`no_place`); his yes waits until a place opens (a
-/// commitment you hold leaves, you pull one's offer, or your staff's
-/// estimate moves as men decide to leave), and his offer stands. When
-/// several say yes on one morning, your board's order decides who takes the
-/// last places (`board_bar`). A commitment you hold keeps his place. One
+/// Whether your staff takes a yes from each recruit holding your offer
+/// without asking you, by player id: the rule its daily commitments keep.
+/// A place is taken by a commitment, never by an offer: more offers out
+/// than places is how recruiting works.
+///
+/// - The class is full of commitments (`counts::places_left`): no yes is
+///   taken, by your staff or by you (Cain 2026-12-01).
+/// - The class and his position have a place: the first yeses take them,
+///   as at every AI school.
+/// - The class has places but the commitments at his position fill your
+///   staff's plan there: the plan is guidance, not a limit (Cain
+///   2026-12-23). Your staff takes him when talent beats need (`over_plan`,
+///   as an AI staff does); any other is your call (`take_yes`), and his
+///   offer stands meanwhile.
+///
+/// When several say yes on one morning, your board's order decides who
+/// goes first (`board_bar`). A commitment you hold keeps his place. One
 /// committed elsewhere who would flip needs a place as an open one does.
 /// Recruits of another class, the signed and the gone are not in it.
 pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
@@ -4655,6 +4761,9 @@ pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
         .map(|t| t.id)
         .collect();
     let at = super::indices(w, &live);
+    // Whether a recruit nobody has yet, at a position with places left,
+    // stands above the man being read: your board is best first.
+    let mut open_above = false;
     let mut room = HashMap::new();
     for id in live {
         let Some(&i) = at.get(&id) else { continue };
@@ -4662,12 +4771,19 @@ pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
         if p.class_of != left.year {
             continue;
         }
+        let pos = p.player.position;
         match standing(p, j) {
             Standing::CommittedHere => {
                 room.insert(id, true);
             }
-            Standing::Open | Standing::CommittedElsewhere => {
-                room.insert(id, no_place(&left, p.player.position).is_none());
+            s @ (Standing::Open | Standing::CommittedElsewhere) => {
+                let takes = match no_place(&left, pos) {
+                    None => true,
+                    Some(NoPlace::Class) => false,
+                    Some(NoPlace::Position) => !open_above && over_plan(&left, pos),
+                };
+                room.insert(id, takes);
+                open_above |= s == Standing::Open && left.at[pos.index()] > 0;
             }
             _ => {}
         }
@@ -4675,13 +4791,23 @@ pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
     room
 }
 
-/// Why a yes has no place in the class signing next (`class_room`).
+/// Whether your staff may go past its plan at a position without you, for a
+/// recruit above everyone still open at the positions with places left:
+/// the AI staffs' own rule (`recruiting::OVER_PLAN`, talent beats need),
+/// read on your board's order. Kickers, punters and snappers follow the
+/// plan exactly.
+fn over_plan(left: &crate::world::counts::PlacesLeft, pos: Position) -> bool {
+    !pos.is_specialist() && left.past[pos.index()] < rec::OVER_PLAN
+}
+
+/// Why your staff doesn't take a yes for the class signing next
+/// (`class_room`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoPlace {
     /// The commitments you hold fill the class's places.
     Class,
     /// The class has places, but the commitments you hold at his position
-    /// fill your staff's plan there.
+    /// fill your staff's plan there: your call (`take_yes`).
     Position,
 }
 
@@ -4699,14 +4825,15 @@ impl NoPlace {
         match self {
             NoPlace::Class => "your class has no place for him yet: the commitments you hold fill it".to_string(),
             NoPlace::Position => format!(
-                "your class has no place for him yet at {}: the commitments you hold there fill your staff's plan at the position",
+                "the commitments you hold at {} fill your staff's plan there: the class has places, so taking him is your call",
                 pos.name()
             ),
         }
     }
 }
 
-/// Whether a yes at `pos` has a place among the places left (`class_room`).
+/// Why a yes at `pos` finds the class or your staff's plan at his position
+/// full, among the places left (`class_room`).
 pub fn no_place(left: &crate::world::counts::PlacesLeft, pos: Position) -> Option<NoPlace> {
     if left.open == 0 {
         Some(NoPlace::Class)
@@ -5231,32 +5358,29 @@ mod tests {
         assert!(short_of_line(&w, j, i).is_some());
     }
 
-    /// Class places (Cain 2026-12-01, the sanity check's O4): the first
-    /// yeses take the class's places left (`counts::places_left`), in the
-    /// class and at his spot; an offer holds none. Once the commitments
-    /// fill his spot, a recruit who would say yes reads "full at his
-    /// position" and neither your offer nor the morning's check takes his
-    /// commitment; when a place opens (you pull a commitment's offer), the
-    /// first in your board's order commits the next morning.
-    #[test]
-    fn a_yes_waits_for_a_place_in_the_class() {
-        let (mut w, j) = world(true);
+    /// `n` recruits of the class at one position, each holding only an offer
+    /// from you and easy to please, so each would say yes to it; the plan's
+    /// places there. Nobody else is on your board.
+    fn eager(w: &mut World, j: usize, past: usize) -> (Position, usize, Vec<u32>) {
         w.front_office.fill_board = false;
-        let class = rec::next_class(&w);
-        let left = crate::world::counts::places_left(&w, j);
-        let pos = Position::ALL.into_iter().filter(|p| !p.is_specialist()).max_by_key(|p| left.at[p.index()]).unwrap();
-        let room = left.at[pos.index()].min(left.open);
-        assert!(room >= 1, "a place to fill at {pos:?}: {left:?}");
-        // Room for `room` at the spot, and two more: each holds only your
-        // offer and is easy to please, so each would say yes to it.
+        w.front_office.college.board.clear();
+        let class = rec::next_class(w);
+        let left = crate::world::counts::places_left(w, j);
+        let pos = Position::ALL
+            .into_iter()
+            .filter(|p| !p.is_specialist() && left.at[p.index()] > 0)
+            .min_by_key(|p| left.at[p.index()])
+            .unwrap();
+        let room = left.at[pos.index()];
+        assert!(left.open >= room + past, "the class has places past the plan at {pos:?}: {left:?}");
         let men: Vec<usize> = (0..w.people.len())
             .filter(|&i| {
                 let p = &w.people[i];
                 p.stage == Stage::HighSchool && p.class_of == class && p.cal.commit.is_none() && p.cal.signed.is_none()
             })
-            .take(room + 2)
+            .take(room + past)
             .collect();
-        assert_eq!(men.len(), room + 2);
+        assert_eq!(men.len(), room + past);
         for &i in &men {
             let p = &mut w.people[i];
             p.player.position = pos;
@@ -5268,29 +5392,121 @@ mod tests {
             (t.ego, t.ambition, t.loyalty) = (1, 1, 20);
             p.player.personality.love_of_game = 20.0;
         }
-        let ids: Vec<u32> = men.iter().map(|&i| w.people[i].player.id).collect();
+        (pos, room, men.iter().map(|&i| w.people[i].player.id).collect())
+    }
+
+    fn here(w: &World, j: usize, id: u32) -> bool {
+        w.people.iter().any(|p| p.player.id == id && p.cal.commit.is_some_and(|c| c.0 == j))
+    }
+
+    /// The plan at a position is guidance (Cain 2026-12-23): your staff
+    /// takes two men past it on its own, the next waits for your word, and
+    /// Force Sign takes him at once while the class has places.
+    #[test]
+    fn the_plan_at_a_position_waits_for_your_word_and_force_sign_takes_him() {
+        let (mut w, j) = world(true);
+        let (pos, room, ids) = eager(&mut w, j, rec::OVER_PLAN + 1);
         for &id in &ids {
             offer(&mut w, id).unwrap();
         }
-        let here = |w: &World, i: usize| w.people[i].cal.commit.is_some_and(|c| c.0 == j);
-        let yes: Vec<bool> = men.iter().map(|&i| here(&w, i)).collect();
-        assert_eq!(yes, [vec![true; room], vec![false; 2]].concat(), "the first {room} take the places");
-        let fits = class_room(&w, j);
-        for &id in &ids[room..] {
-            assert!(race_ready(&w, j, id), "he would say yes");
-            assert_eq!(fits.get(&id), Some(&false), "past the class");
-            assert!(!commit_ready(&w, j, id));
+        let yes: Vec<bool> = ids.iter().map(|&id| here(&w, j, id)).collect();
+        assert_eq!(yes, [vec![true; room + rec::OVER_PLAN], vec![false]].concat(), "the plan and two past it");
+        let last = *ids.last().unwrap();
+        assert!(race_ready(&w, j, last), "he would say yes");
+        assert_eq!(class_room(&w, j).get(&last), Some(&false), "not without your word");
+        assert_eq!(no_place_for(&w, j, last), Some(NoPlace::Position), "the class has places");
+        board_bar(&mut w, j);
+        assert!(!here(&w, j, last), "the morning leaves him to you");
+        let r = force_read(&w, last).unwrap();
+        assert_eq!((r.over, r.opened, r.at), (0, 0, r.plan + rec::OVER_PLAN + 1), "{r:?}");
+        let text = take_yes(&mut w, last).unwrap();
+        assert!(here(&w, j, last) && text.contains("past your staff's plan"), "{text}");
+        assert_eq!(super::super::class_places::forced(&w, rec::next_class(&w)), vec![(last, false)]);
+        assert_eq!(crate::world::counts::places_left(&w, j).past[pos.index()], rec::OVER_PLAN + 1);
+        assert_eq!(take_yes(&mut w, last).unwrap_err(), "He's committed to you already.");
+    }
+
+    /// Your staff goes past its plan only for a man above everyone still
+    /// open at a position with places left, so a class doesn't fill with
+    /// one position.
+    #[test]
+    fn your_staff_goes_past_the_plan_only_for_the_better_man() {
+        let (mut w, j) = world(true);
+        let (pos, room, ids) = eager(&mut w, j, 1);
+        let left = crate::world::counts::places_left(&w, j);
+        let other = Position::ALL
+            .into_iter()
+            .find(|p| *p != pos && !p.is_specialist() && left.at[p.index()] > 0)
+            .expect("another position with places left");
+        let class = rec::next_class(&w);
+        // A recruit still open at that position, best on your board.
+        let star = (0..w.people.len())
+            .find(|&i| {
+                let p = &w.people[i];
+                p.stage == Stage::HighSchool
+                    && p.class_of == class
+                    && p.cal.commit.is_none()
+                    && p.cal.signed.is_none()
+                    && !ids.contains(&p.player.id)
+            })
+            .unwrap();
+        w.people[star].player.position = other;
+        let id = w.people[star].player.id;
+        offer(&mut w, id).unwrap();
+        w.people[star].cal.commit = None;
+        for &id in &ids {
+            offer(&mut w, id).unwrap();
         }
-        assert_eq!(crate::world::counts::places_left(&w, j).at[pos.index()], left.at[pos.index()] - room);
+        let last = ids[room];
+        assert!(!here(&w, j, last), "the man above him is still open");
+        assert_eq!(class_room(&w, j).get(&last), Some(&false));
+        // Nobody above him is open any more: your staff takes him.
+        w.people[star].cal.commit = Some((j, w.today, false));
         board_bar(&mut w, j);
-        assert!(men[room..].iter().all(|&i| !here(&w, i)), "the morning takes no yes past the class");
-        // A place opens: the first past the class commits the next morning,
-        // the second still waits.
-        pull(&mut w, ids[0]).unwrap();
-        assert!(!here(&w, men[0]));
+        assert!(here(&w, j, last));
+    }
+
+    /// Force Sign past a full class (Cain 2026-12-23): your staff takes
+    /// nobody, you take him at once, he opens a place of his own, and
+    /// nobody in the class, he included, is without one for it.
+    #[test]
+    fn force_sign_opens_a_place_in_a_full_class() {
+        let (mut w, j) = world(true);
+        let (_, _, ids) = eager(&mut w, j, 1);
+        let last = *ids.last().unwrap();
+        // The class filled by commitments at other spots.
+        let class = rec::next_class(&w);
+        let open = crate::world::counts::places_left(&w, j).open;
+        let today = w.today;
+        let fill: Vec<usize> = (0..w.people.len())
+            .filter(|&i| {
+                let p = &w.people[i];
+                p.stage == Stage::HighSchool
+                    && p.class_of == class
+                    && p.cal.commit.is_none()
+                    && p.cal.signed.is_none()
+                    && !ids.contains(&p.player.id)
+            })
+            .take(open)
+            .collect();
+        for i in fill {
+            w.people[i].cal.commit = Some((j, today, false));
+        }
+        assert_eq!(crate::world::counts::places_left(&w, j).open, 0);
+        let text = offer(&mut w, last).unwrap();
+        assert!(!here(&w, j, last) && race_ready(&w, j, last) && text.contains("Force Sign"), "{text}");
         board_bar(&mut w, j);
-        assert!(here(&w, men[room]), "a place opened for him");
-        assert!(!here(&w, men[room + 1]));
+        assert!(!here(&w, j, last), "your staff never goes past the class");
+        let r = force_read(&w, last).unwrap();
+        assert_eq!((r.over, r.opened), (1, 1), "{r:?}");
+        // Who isn't ready is never forced.
+        let cold = w.people.iter().find(|p| p.stage == Stage::HighSchool && p.class_of == class + 1).unwrap().player.id;
+        assert!(take_yes(&mut w, cold).is_err());
+        take_yes(&mut w, last).unwrap();
+        assert!(here(&w, j, last));
+        super::super::class_places::close_day(&mut w, today);
+        assert_eq!(super::super::class_places::forced(&w, class), vec![(last, true)]);
+        assert!(super::super::class_places::over(&w).is_empty(), "nobody is without a place for him");
     }
 
     /// "Past the class" with places left (Cain 2026-12-21: "how can i be

@@ -794,6 +794,9 @@ pub struct PlacesLeft {
     pub open: usize,
     /// Open places at each position (index).
     pub at: [usize; POSITION_COUNT],
+    /// At each position (index): scholarship commitments past the plan
+    /// there. They took places in the class other positions were planned.
+    pub past: [usize; POSITION_COUNT],
     /// The men the count leaves out because you planned their cuts.
     pub planned: usize,
 }
@@ -820,9 +823,10 @@ pub fn places_left(w: &World, j: usize) -> PlacesLeft {
 
 /// `places_left` from a class plan and its class, both already read.
 pub fn left_of(o: &ClassOutlook, c: &Class) -> PlacesLeft {
-    let mut at = [0; POSITION_COUNT];
-    for (k, n) in at.iter_mut().enumerate() {
-        *n = o.need[k].saturating_sub(c.aid[k][0]);
+    let (mut at, mut past) = ([0; POSITION_COUNT], [0; POSITION_COUNT]);
+    for k in 0..POSITION_COUNT {
+        at[k] = o.need[k].saturating_sub(c.aid[k][0]);
+        past[k] = c.aid[k][0].saturating_sub(o.need[k]);
     }
-    PlacesLeft { year: o.sign_year, open: o.slots.saturating_sub(c.aid_committed()), at, planned: o.planned }
+    PlacesLeft { year: o.sign_year, open: o.slots.saturating_sub(c.aid_committed()), at, past, planned: o.planned }
 }

@@ -737,6 +737,12 @@ The question, from the gap read on recruiting: may staffs hold some January plac
 
 What comes from the count and what is Claude's (proposed, not confirmed): `docs/reference/how-it-works/recruiting.md`, "The January room".
 
+## 60. Force Sign, and the plan by position as guidance (thread "Let ready recruits commit while places remain", 2026-12-23)
+
+- Your staff's plan at a position never keeps a ready recruit out of a class with places: it is guidance, and the head coach decides. On its own your staff goes up to two men past it for one above everyone still open on your board, as AI staffs do; the size is proposed, not confirmed.
+- Cain, 2026-12-23: "make it so that i cna press "More -> Force Sign" so i can immedaitely open up a spot irregardless of the other persons "wait"". It takes a ready recruit's yes at once, past the plan or a full class, never a man who isn't ready. The man keeps his place through signing day, nobody else loses his for him, and the roster limit still binds in the season.
+- The rule of 2026-12-01 stands for your staff on its own: no commitment past the class.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

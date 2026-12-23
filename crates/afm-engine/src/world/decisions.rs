@@ -496,33 +496,53 @@ fn nil_payday(w: &World, v: &mut Vec<Decision>) {
     });
 }
 
-/// A recruit ready to say yes whose yes waits for a place in your class
-/// (lane J7, `class_places`): your staff takes no commitment once the class
-/// or his position is full of commitments (Cain 2026-12-01), so he stays on your board with his offer standing
-/// until a place opens. One entry for each man, from the day he began to
-/// wait. Nothing lapses with it, so it holds no day.
+/// A recruit ready to say yes whose yes your staff doesn't take without you
+/// (lane J7, `class_places`): the commitments you hold fill the class, or
+/// your staff's plan at his position while the class has places (then it is
+/// your call; Cain 2026-12-23). One entry for each man, from the day he
+/// began to wait, with the reason of today. Force Sign takes his yes either
+/// way (`college::take_yes`). Nothing lapses with it, so it holds no day.
 fn class_places(w: &World, v: &mut Vec<Decision>) {
+    use super::front_office::college::{NoPlace, class_room, no_place};
     let waiting = super::front_office::class_places::waiting(w);
     if waiting.is_empty() {
         return;
     }
     let Some(j) = super::front_office::program(w) else { return };
     let left = super::counts::places_left(w, j);
+    let room = class_room(w, j);
     let ids: Vec<u32> = waiting.iter().map(|x| x.0).collect();
     let at = super::front_office::indices(w, &ids);
     for (id, since) in waiting {
         let Some(&i) = at.get(&id) else { continue };
         let p = &w.people[i];
         let pos = p.player.position;
-        let why = super::front_office::college::no_place(&left, pos)
-            .map_or_else(|| "your class has no place for him".to_string(), |n| n.words(pos));
+        let who = format!("{} ({}) would say yes", p.name, pos.name());
+        let why = no_place(&left, pos).filter(|_| room.get(&id) != Some(&true));
+        let (kind, what, if_not) = match why {
+            Some(n @ NoPlace::Class) => (
+                "A yes waits for a place",
+                format!("{who}, but {}", n.words(pos)),
+                "His offer stands, and he can still choose another school. Your staff takes no yes past the class's places: one opens when a commitment you hold leaves, you pull one's offer, or your staff's estimate moves as men decide to leave. Force Sign, in his menu under More, takes his yes today and opens a place for him.",
+            ),
+            Some(n @ NoPlace::Position) => (
+                "A yes needs your word",
+                format!("{who}, but {}", n.words(pos)),
+                "His offer stands, and he can still choose another school. Your staff goes past its plan only for a man above everyone still open on your board. Force Sign, in his menu under More, takes his yes today.",
+            ),
+            None => (
+                "A yes comes in the morning",
+                format!("{who}, and a place opened today: your staff takes his yes in the morning"),
+                "Your staff takes his yes in the morning. Force Sign, in his menu under More, takes it today.",
+            ),
+        };
         v.push(Decision {
             source: Source::ClassPlace(id),
-            kind: "A yes waits for a place",
-            what: format!("{} ({}) would say yes, but {why}", p.name, pos.name()),
+            kind,
+            what,
             since,
             by: None,
-            if_not: "He stays on your board and his offer stands. Your staff takes no yes once the class or his position is full of commitments: a place opens when a commitment you hold leaves, you tell one there is no place by pulling his offer, or your staff's estimate moves as men decide to leave. When a place opens, your board's order decides who takes it.".to_string(),
+            if_not: if_not.to_string(),
             cost: String::new(),
             holds: false,
             costs: false,
