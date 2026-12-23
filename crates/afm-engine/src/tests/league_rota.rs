@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::calendar::YearDates;
 use crate::calendar::data::RIVALRIES;
-use crate::world::data::{Division, LEAGUE_FORMS};
+use crate::world::data::LEAGUE_FORMS;
 use crate::world::deals;
 use crate::world::league_rota::{Form, Meetings, Pair, army_navy, form, pair, remember, season_games};
 use crate::world::league_rules;
