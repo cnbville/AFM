@@ -48,9 +48,11 @@
 //! its list.
 
 pub mod acts;
+pub mod arrive;
 pub mod association;
 pub mod case;
 pub mod club_seat;
+pub mod heard;
 pub mod knowers;
 pub mod league;
 pub mod office;
@@ -467,7 +469,8 @@ pub struct Case {
     pub how: String,
     pub ruling: String,
     pub penalties: Vec<Penalty>,
-    /// Against your team, in your seat.
+    /// Against your team, in your seat: from the day it opened, or the day
+    /// you took the job with it open (`arrive`).
     pub yours: bool,
     /// Its steps at the college desks (lane IF5): the stage, the path, the
     /// level and class, the factors and probation. None for the built
@@ -653,7 +656,8 @@ pub fn practice_rule(r: RuleId) -> bool {
 
 /// Your practice cases in every seat you held, in the order they came.
 pub fn your_practice_cases(w: &World) -> impl Iterator<Item = &Case> {
-    w.infractions.cases.iter().filter(|c| c.yours && c.rule(w).is_some_and(practice_rule))
+    let you = |c: &Case| c.acts.first().is_some_and(|&k| w.infractions.acts[k as usize].by == Party::You);
+    w.infractions.cases.iter().filter(move |c| c.yours && c.rule(w).is_some_and(practice_rule) && you(c))
 }
 
 /// The practice rule your level's book uses: the NCAA's countable hours,
@@ -700,6 +704,23 @@ pub(crate) fn head_at(w: &World, c: usize) -> Option<usize> {
     let j = w.coaches.get(c)?.job.as_ref()?;
     let super::coach::Employer::College(p) = j.employer else { return None };
     (j.role == super::coach::Role::HeadCoach && w.programs[p].head_coach == Some(c)).then_some(p)
+}
+
+/// A suspended head coach's games at a college pass on: from a stand-in who
+/// left to the next man, or, with the head coach himself gone (`from` none),
+/// to the interim for good, with nobody left to come back.
+pub(crate) fn pass_games(w: &mut World, p: usize, from: Option<usize>, to: Option<usize>) {
+    let season = w.dates.season;
+    for (k, n, prog, i, games) in suspensions(w, season) {
+        if prog == p
+            && i.is_some()
+            && (from.is_none() || i == from)
+            && w.today < back_on(season, games)
+            && let Penalty::Suspension { interim, .. } = &mut w.infractions.cases[k].penalties[n]
+        {
+            *interim = to;
+        }
+    }
 }
 
 /// A file from before the one store: what the built pieces kept in their

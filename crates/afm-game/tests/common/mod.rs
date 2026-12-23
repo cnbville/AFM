@@ -226,6 +226,9 @@ pub fn screens(g: &mut afm_game::Game) -> Vec<(&'static str, Value)> {
         ("money_data", json!({})),
         ("money_data", json!({ "kind": "nfl", "id": 3 })),
         ("money_data", json!({ "kind": "hs", "id": 5 })),
+        ("infractions_world", json!({ "division": "all" })),
+        ("infractions_world", json!({ "level": "nfl" })),
+        ("infractions_world", json!({ "level": "hs", "state": "all" })),
     ];
     for level in ["college", "nfl", "hs"] {
         v.push(("leaders", json!({ "level": level })));

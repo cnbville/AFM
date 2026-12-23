@@ -1475,17 +1475,21 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     // A suspended head coach's games go to his interim.
     if m == 9 && dd == 1 {
+        let mut standing: Vec<usize> = Vec::new();
         for (k, n, p, set, _) in infractions::suspensions(w, season) {
+            // A second suspension of his keeps the first one's stand-in.
             if w.programs[p].sideline.is_none() {
                 // The man you named (lane IF6), if he is still on the staff.
                 let named = set.filter(|&c| {
                     w.coaches.get(c).and_then(|x| x.job).is_some_and(|j| j.employer == Employer::College(p))
                 });
-                let i = named.or_else(|| crate::world::staff::interim(w, p));
-                w.programs[p].sideline = i;
-                if let Penalty::Suspension { interim, .. } = &mut w.infractions.cases[k].penalties[n] {
-                    *interim = i;
-                }
+                w.programs[p].sideline = named.or_else(|| crate::world::staff::interim(w, p));
+                standing.push(p);
+            }
+            if standing.contains(&p)
+                && let Penalty::Suspension { interim, .. } = &mut w.infractions.cases[k].penalties[n]
+            {
+                *interim = w.programs[p].sideline;
             }
         }
     }
@@ -1494,8 +1498,15 @@ pub(crate) fn day(w: &mut World, d: Date) {
     let all = if (9..=11).contains(&m) { infractions::suspensions(w, season) } else { Vec::new() };
     for &(_, _, p, i, g) in &all {
         let still = all.iter().any(|x| x.2 == p && infractions::back_on(season, x.4) > d);
-        if d == infractions::back_on(season, g) && !still && i.is_some() && w.programs[p].sideline == i {
-            w.programs[p].sideline = None;
+        let prog = &mut w.programs[p];
+        // With no head coach to come back, the stand-in is the interim.
+        if d == infractions::back_on(season, g)
+            && !still
+            && i.is_some()
+            && prog.sideline == i
+            && prog.head_coach.is_some()
+        {
+            prog.sideline = None;
         }
     }
     if m == 8 && dd == 1 {

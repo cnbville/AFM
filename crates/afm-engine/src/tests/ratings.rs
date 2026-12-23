@@ -13,6 +13,7 @@ use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
 use crate::world::folk::staffing;
 use crate::world::norms::{self, Pool, Rated};
+use crate::world::staff::deals;
 use crate::world::staff_read::{self as sr, Dept};
 use crate::world::{Stage, World};
 
@@ -183,11 +184,13 @@ fn a_coach_who_moves_signs_a_new_deal_at_his_new_jobs_pay() {
         crate::world::staff::salary(w, j.employer, j.role)
     };
     // An older save kept a deal from his last school: it is signed again once.
-    let c = w.folk.staff.deals[0].coach;
-    w.folk.staff.deals[0].salary = 1000.0;
+    let c = (0..w.coaches.len())
+        .find(|&c| w.coaches[c].job.is_some_and(|j| j.role != Role::HeadCoach) && deals::of(&w, c).is_some())
+        .expect("an assistant with a deal");
+    w.coaches[c].contract.as_mut().unwrap().salary = 1000.0;
     w.folk.staff.repriced = false;
     staffing::ensure(&mut w);
-    let now = w.folk.staff.deal(c).expect("a deal").salary;
+    let now = deals::of(&w, c).expect("a deal").salary;
     assert!((0.5..=2.0).contains(&(now / pay(&w, c))), "repriced to {now}, his job pays {}", pay(&w, c));
     // A Division III position coach hired by an FBS program leaves his deal
     // behind and signs one at FBS pay from his first day.
@@ -198,13 +201,13 @@ fn a_coach_who_moves_signs_a_new_deal_at_his_new_jobs_pay() {
         })
     };
     let c = (0..w.coaches.len())
-        .find(|&c| college(c, Division::D3) && w.folk.staff.deal(c).is_some())
+        .find(|&c| college(c, Division::D3) && deals::of(&w, c).is_some())
         .expect("a Division III position coach with a deal");
-    let (old, role) = (w.folk.staff.deal(c).unwrap().salary, w.coaches[c].job.unwrap().role);
+    let (old, role) = (deals::of(&w, c).unwrap().salary, w.coaches[c].job.unwrap().role);
     let to = (0..w.programs.len()).rev().find(|&p| w.programs[p].division == Division::FBS).expect("an FBS program");
     crate::world::staff::leave(&mut w, c, "left for another job");
     crate::world::staff::hire(&mut w, c, Employer::College(to), role);
-    let now = w.folk.staff.deal(c).expect("a new deal").salary;
+    let now = deals::of(&w, c).expect("a new deal").salary;
     assert!(now > 2.0 * old, "new deal {now}, old {old}");
     assert!((0.5..=2.0).contains(&(now / pay(&w, c))), "new deal {now}, his job pays {}", pay(&w, c));
 }

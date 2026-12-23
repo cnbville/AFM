@@ -65,7 +65,7 @@ pub fn job_weight(w: &World, c: usize) -> f32 {
     match holdover(w, c) {
         Some(Holdover::OnTheLine) => 0.6,
         Some(Holdover::Kept) => 0.25,
-        None if w.folk.staff.deal(c).is_some_and(|d| d.through <= w.year) => 0.15,
+        None if crate::world::staff::deals::of(w, c).is_some_and(|d| d.through <= w.year) => 0.15,
         None => 0.05,
     }
 }
@@ -248,9 +248,9 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
 /// His deal as he knows it: when it runs out, and what you'd owe him if
 /// you let him go.
 fn deal_words(w: &World, c: usize) -> Option<String> {
-    let d = w.folk.staff.deal(c)?;
-    let share = if d.buyout > 0.0 { d.buyout } else { 0.25 };
-    let owed = match share {
+    let d = crate::world::staff::deals::of(w, c)?;
+    let owed = match d.buyout_share {
+        x if x >= 0.95 => "all of what's left on it",
         x if x >= 0.75 => "most of what's left on it",
         x if x >= 0.45 => "about half of what's left on it",
         _ => "a part of what's left on it",
@@ -552,7 +552,7 @@ pub fn case_facts(w: &World, c: usize) -> Vec<String> {
     if holdover(w, c).is_some() {
         out.push("he knows these players and the recruits".into());
     }
-    if let Some(d) = w.folk.staff.deal(c) {
+    if let Some(d) = crate::world::staff::deals::of(w, c) {
         out.push(format!("his deal runs through the {} season", d.through));
     }
     out.extend(junior_facts(w, c, false));
@@ -653,7 +653,7 @@ pub fn situation(w: &World, s: &Scene, him: Them) -> Vec<String> {
                 (None, SceneKind::Firing) => out.push("You called him in about his job.".to_string()),
                 _ => {}
             }
-            if let Some(d) = w.folk.staff.deal(c)
+            if let Some(d) = crate::world::staff::deals::of(w, c)
                 && d.through <= w.year
             {
                 out.push("His deal ends after this season.".to_string());

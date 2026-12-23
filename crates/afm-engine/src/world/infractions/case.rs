@@ -578,6 +578,7 @@ fn intake(w: &mut World, n: usize) {
     w.infractions.open.push(id);
     // An investigation at your program: your part in it (lane IF6).
     super::yours::opened(w, id);
+    super::heard::opened(w, id);
 }
 
 /// A lead the school reported after the desks had read it (your own
@@ -731,9 +732,10 @@ fn drop_stopped(w: &mut World, c: u32) -> Vec<u32> {
 pub(crate) fn closed(w: &mut World, c: u32) {
     let today = w.today;
     let s = steps_mut(w, c);
-    s.stage = Stage::Closed;
+    let from = std::mem::replace(&mut s.stage, Stage::Closed);
     s.next = today;
     close_out(w, c);
+    super::heard::closed(w, c, from);
 }
 
 // --- The NCAA's steps ------------------------------------------------------------------
@@ -767,6 +769,7 @@ fn investigated(w: &mut World, c: u32) {
     if mine {
         super::yours::noticed(w, c);
     }
+    super::heard::noticed(w, c);
 }
 
 /// The parties settle on a path.
@@ -1030,6 +1033,7 @@ fn decide(w: &mut World, c: u32) {
     decision_news(w, c, j);
     // Your job, your boss, the donors, the sideline (lane IF6).
     super::yours::decided(w, c);
+    super::heard::ruled(w, c);
 }
 
 /// What the committee finds in a case.
@@ -1288,13 +1292,13 @@ fn pick(w: &World, c: u32, salt: u64, (lo, hi): (f64, f64)) -> f64 {
 
 /// The first season not yet played: this one before its games start,
 /// else the next.
-fn next_season(w: &World) -> i32 {
+pub(super) fn next_season(w: &World) -> i32 {
     let s = w.dates.season;
     if w.today < Date::ymd(s, 8, 25) { s } else { s + 1 }
 }
 
 /// The first postseason still to come.
-fn next_postseason(w: &World) -> i32 {
+pub(super) fn next_postseason(w: &World) -> i32 {
     let s = w.dates.season;
     if w.today < Date::ymd(s, 12, 1) { s } else { s + 1 }
 }
@@ -1671,6 +1675,7 @@ fn letter(w: &mut World, c: u32) {
     case.penalties = v;
     case.ruling = "A letter from the NCAA's staff and the conference.".into();
     close_out(w, c);
+    super::heard::ruled(w, c);
 }
 
 // --- The Commission's desk --------------------------------------------------------------
@@ -1753,6 +1758,7 @@ fn commission_finds(w: &mut World, c: u32) {
     case.penalties = v;
     case.ruling = ruling;
     close_out(w, c);
+    super::heard::ruled(w, c);
     if refer {
         // The NCAA charges it: its notice comes with the referral's facts.
         let u = key_uniform(seed(w, 0x40), c as u64);
@@ -1766,6 +1772,7 @@ fn commission_finds(w: &mut World, c: u32) {
         w.infractions.open.push(id);
         // At your program the path is yours to pick (lane IF6).
         super::yours::noticed(w, id);
+        super::heard::noticed(w, id);
     }
 }
 
@@ -1787,43 +1794,104 @@ fn ruling(w: &World, c: u32) -> String {
 
 /// Each penalty in a few words.
 pub fn penalty_words(w: &World, case: &super::Case) -> Vec<String> {
-    let mut v = Vec::new();
-    for p in &case.penalties {
-        let t = match p {
-            Penalty::Probation { until } => {
-                let years = case.decided.map_or(0, |d| ((d.days_to(*until) as f64) / 365.25).round() as i32);
-                format!("{} of probation", counted(years as u32, "year"))
-            }
-            Penalty::Fine { dollars, .. } => format!("a {} fine", crate::world::front_office::dollars(*dollars)),
-            Penalty::Scholarships { total, .. } => format!("{total} scholarships"),
-            Penalty::Postseason { years, .. } => {
-                format!("{} without a postseason", counted(*years, "year"))
-            }
-            Penalty::Visits { cut, .. } => format!("official visits down {:.0}%", cut * 100.0),
-            Penalty::Calls { from, until } => {
-                format!("{} without recruiting calls", counted((from.days_to(*until) / 7) as u32, "week"))
-            }
-            Penalty::ShowCause { coach, years, .. } => {
-                format!("a {}-year show-cause order for {}", years, w.coaches[*coach].name)
-            }
-            Penalty::Suspension { games, .. } => {
-                format!("the head coach out {}", counted(*games as u32, "game"))
-            }
-            Penalty::Vacated { season, wins } => {
-                format!("{} vacated from {season}", counted(*wins, "win"))
-            }
-            Penalty::Ineligible { games, .. } => {
-                format!("a player out {}", counted(*games as u32, "game"))
-            }
-            Penalty::Disassociation => "the booster cut off".to_string(),
-            _ => continue,
-        };
-        v.push(t);
-    }
+    let mut v: Vec<String> = case.penalties.iter().filter_map(|p| penalty_word(w, case, p)).collect();
     if v.is_empty() {
         v.push("a public reprimand".into());
     }
     v
+}
+
+/// One penalty in a few words, when it has any.
+fn penalty_word(w: &World, case: &super::Case, p: &Penalty) -> Option<String> {
+    Some(match p {
+        Penalty::Probation { until } => {
+            let years = case.decided.map_or(0, |d| ((d.days_to(*until) as f64) / 365.25).round() as i32);
+            format!("{} of probation", counted(years as u32, "year"))
+        }
+        Penalty::Fine { dollars, .. } => format!("a {} fine", crate::world::front_office::dollars(*dollars)),
+        Penalty::Scholarships { total, .. } => counted(*total, "scholarship"),
+        Penalty::Postseason { years, .. } => {
+            format!("{} without a postseason", counted(*years, "year"))
+        }
+        Penalty::Visits { cut, .. } => format!("official visits down {:.0}%", cut * 100.0),
+        Penalty::Calls { from, until } => {
+            format!("{} without recruiting calls", counted((from.days_to(*until) / 7) as u32, "week"))
+        }
+        Penalty::ShowCause { coach, years, .. } => {
+            format!("a {}-year show-cause order for {}", years, w.coaches[*coach].name)
+        }
+        Penalty::Suspension { games, .. } => {
+            format!("the head coach out {}", counted(*games as u32, "game"))
+        }
+        Penalty::Vacated { season, wins } => {
+            format!("{} vacated from {season}", counted(*wins, "win"))
+        }
+        Penalty::Ineligible { games, .. } => {
+            format!("a player out {}", counted(*games as u32, "game"))
+        }
+        Penalty::Disassociation => "the booster cut off".to_string(),
+        _ => return None,
+    })
+}
+
+/// What a file from before 23 December 2026 kept for a penalty whose count
+/// was lost ("years of probation"), with today's words.
+fn numberless(p: &Penalty, now: String) -> Option<(String, String)> {
+    let one = match p {
+        Penalty::Probation { .. } | Penalty::Postseason { .. } => "year",
+        Penalty::Calls { .. } => "week",
+        Penalty::Suspension { .. } | Penalty::Ineligible { .. } => "game",
+        Penalty::Vacated { .. } => "win",
+        _ => return None,
+    };
+    // The count is the word before the noun: "four years of probation".
+    let at = now.find(&format!(" {one}"))?;
+    let from = now[..at].rfind(' ').map_or(0, |k| k + 1);
+    Some((format!("{}{}", &now[..from], &now[at + 1..]), now))
+}
+
+/// The rulings and stories a file kept without their numbers get them back,
+/// from the penalties themselves: the case, the program's story, the news
+/// and the letters on your desk.
+pub(super) fn renumber(w: &mut World) {
+    for c in 0..w.infractions.cases.len() {
+        let x = &w.infractions.cases[c];
+        let Org::Program(j) = x.at else { continue };
+        if !x.ruled || !x.ruling.contains(": year of probation") && !x.ruling.contains(": years of probation") {
+            continue;
+        }
+        let old = x.ruling.clone();
+        let Some((head, rest)) = old.split_once(": ") else { continue };
+        let mut parts: Vec<String> = rest.trim_end_matches('.').split(", ").map(str::to_string).collect();
+        for p in &x.penalties {
+            let Some((was, now)) = penalty_word(w, x, p).and_then(|now| numberless(p, now)) else { continue };
+            if let Some(part) = parts.iter_mut().find(|t| **t == was) {
+                *part = now;
+            }
+        }
+        let new = format!("{head}: {}.", parts.join(", "));
+        if new == old {
+            continue;
+        }
+        w.infractions.cases[c].ruling = new.clone();
+        for (_, line) in w.programs[j].story.iter_mut().filter(|x| x.1.contains(&old)) {
+            *line = line.replace(&old, &new);
+        }
+        for n in w.news.iter_mut().filter(|n| n.program == Some(j) && n.text.contains(&old)) {
+            n.text = n.text.replace(&old, &new);
+        }
+        for e in w.calendar.events.values_mut().flatten().chain(&mut w.calendar.history) {
+            if e.text.contains(&old) {
+                e.text = e.text.replace(&old, &new);
+            }
+        }
+        let Some(career) = w.career.as_mut() else { continue };
+        for line in career.desk.mails.iter_mut().flat_map(|m| &mut m.body) {
+            if line.contains(&old) {
+                *line = line.replace(&old, &new);
+            }
+        }
+    }
 }
 
 /// A notice of allegations at an FBS program is news.

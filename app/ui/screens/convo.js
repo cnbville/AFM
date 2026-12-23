@@ -240,7 +240,7 @@ function cvCenter(s, lead, T, key, box) {
   const composer = !s.done && box
     ? `<div class="cv-comp">${toBar}${aiSayBox(s, key, { preset: { cmd: "people_say", args: { id: s.id }, limit: 400 }, log: key, words: { ph: s.kind === "OneOnOne" ? `Say it the way you would say it to ${cvWho(T, lead).him}.` : "Type what you'd say. The moves still work.", title: "Say it your way" } })}</div>`
     : "";
-  return `<header class="cv-top"><div><div class="st-label">${place}</div><h2 class="cv-title">${cvT(s.title_rich || s.title)}</h2>${T.lede ? `<p class="cv-lede">${cvT(T.lede)}</p>` : ""}</div>${big != null ? `<div class="cv-time"><span class="st-label">Talk time</span><span class="cv-n"><b class="st-outline">${esc(big)}</b><span class="cv-unit">${unit}</span></span><small>${sub}</small></div>` : ""}</header>
+  return `<header class="cv-top"><div><div class="st-label">${place}</div><h2 class="cv-title">${cvT(s.title_rich || s.title)}</h2>${T.lede ? `<p class="cv-lede">${cvT(T.lede)}</p>` : ""}${s.case != null ? `<p class="cv-lede">${linkTo("compliance_case", { id: s.case }, "Open the case")}</p>` : ""}</div>${big != null ? `<div class="cv-time"><span class="st-label">Talk time</span><span class="cv-n"><b class="st-outline">${esc(big)}</b><span class="cv-unit">${unit}</span></span><small>${sub}</small></div>` : ""}</header>
     <div class="cv-log"><div>${bits.join("")}${docs}${confirm}${ended}</div></div>${composer}`;
 }
 const bitsPrevBy = (lines, i) => (i > 0 ? lines[i - 1].by : -1);

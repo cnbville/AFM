@@ -243,7 +243,7 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     let coach = ok(&mut g, "people_staff", json!({}))["rows"][0]["coach"].clone();
     let w = g.world.as_mut().unwrap();
     let (year, him) = (w.year, coach.as_u64().unwrap() as usize);
-    let deal = w.folk.staff.deals.iter_mut().find(|d| d.coach == him).expect("his deal");
+    let deal = w.coaches[him].contract.as_mut().expect("his deal");
     deal.through = deal.through.max(year);
     let c = asked(&mut g, "plan_release", json!({ "coach": coach, "when": "contract" }));
     assert!(c["cost"].as_str().unwrap().contains("nothing"), "{c}");
@@ -287,7 +287,56 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     ] {
         let _ = g.call(cmd, &args);
     }
+
+    leaves_and_takes_the_roads(&mut g);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Leaving your job and the roads out of work (coaching careers gap 6):
+/// resigning and retiring ask first with what they cost, and out of work
+/// the market names the road you're on and offers the others.
+fn leaves_and_takes_the_roads(g: &mut Game) {
+    let road = |g: &mut Game| ok(g, "market", json!({}))["roads"].clone();
+    assert!(road(g).is_null(), "no roads while you have a job");
+    let c = asked(g, "career_retire", json!({}));
+    assert!(c["cost"].as_str().is_some_and(|x| x.contains("give up")), "the pay he gives up: {c}");
+    let c = asked(g, "career_resign", json!({}));
+    assert!(c["title"].as_str().unwrap().starts_with("Resign at"), "{c}");
+    assert!(c["what"].as_str().unwrap().contains("ends today"), "{c}");
+    let v = ok(g, "career_resign", json!({ "confirmed": true }));
+    assert_eq!(v["status"]["seat"]["out_of_work"], true, "{}", v["status"]["seat"]);
+    assert_eq!(road(g)["on"], "look");
+
+    // A year out asks, and searches leave you alone until you end it.
+    let c = asked(g, "career_road", json!({ "road": "year" }));
+    assert!(c["what"].as_str().unwrap().contains("No one calls you"), "{c}");
+    ok(g, "career_road", json!({ "road": "year", "confirmed": true }));
+    let r = road(g);
+    assert_eq!((&r["on"], &r["quiet"]), (&json!("year"), &json!(true)), "{r}");
+    ok(g, "career_road", json!({ "road": "look" }));
+    assert_eq!(road(g)["quiet"], false);
+
+    // An analyst post, when a program has one: it asks, it is what the
+    // screens say you do, and leaving it asks.
+    if let Some(p) = road(g)["posts"].as_array().unwrap().first() {
+        let p = p["team"]["ref"]["id"].clone();
+        asked(g, "career_road", json!({ "road": "analyst", "program": p }));
+        ok(g, "career_road", json!({ "road": "analyst", "program": p, "confirmed": true }));
+        let r = road(g);
+        assert_eq!(r["on"], "analyst", "{r}");
+        asked(g, "career_road", json!({ "road": "look" }));
+        ok(g, "career_road", json!({ "road": "look", "confirmed": true }));
+    }
+
+    // Retired: the page says so, and coming back needs no question.
+    let c = asked(g, "career_retire", json!({}));
+    assert_eq!(c["cost"].as_str().unwrap_or(""), "", "nothing to give up without a job: {c}");
+    ok(g, "career_retire", json!({ "confirmed": true }));
+    assert_eq!(road(g)["on"], "retired");
+    let me = g.world.as_ref().unwrap().career.as_ref().unwrap().coach;
+    assert_eq!(ok(g, "coach", json!({ "id": me }))["now"], "Retired");
+    ok(g, "career_road", json!({ "road": "look" }));
+    assert_eq!(road(g)["on"], "look");
 }
 
 /// A recruit who can't sign as things stand (hands-on lane J17): the pill's
