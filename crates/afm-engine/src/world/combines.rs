@@ -117,13 +117,13 @@ impl Stop {
 // --- Who goes ----------------------------------------------------------------------------
 
 /// How many combines a spring a kid the colleges already know goes to when
-/// one is next door (stars, an offer or a fast track time): he mostly
+/// one is next door (stars, a Division I offer or a fast track time): he mostly
 /// wants the invitation events, and one good test day is enough.
-const KNOWN: f64 = 0.78;
+const KNOWN: f64 = 0.7;
 /// The same for a kid nobody knows, at a typical drive: most never go, and
 /// the ones who do go to be found. Sized on a full world to the real
 /// circuit's 700 to 1,530 a stop (about 1,050 on average).
-const UNKNOWN: f64 = 0.046;
+const UNKNOWN: f64 = 0.04;
 /// How his ambition moves it: this much at 1, about 1 at the typical 10,
 /// and as far up at 20.
 const DRIVE: f64 = 0.3;
@@ -152,7 +152,7 @@ pub fn miles(w: &World, p: &Person, stop: &Stop) -> f64 {
 /// How likely he is to go to a stop: how much he wants to be tested (his
 /// ambition, his place on a varsity, or what the colleges know already),
 /// how old he is, how far it is and what the trip costs his family.
-/// `known` is a kid with stars, an offer or a fast track time; `culture` is
+/// `known` is a kid with stars, a Division I offer or a fast track time; `culture` is
 /// his state's football culture (`StateInfo::culture`).
 pub fn odds(p: &Person, age: f64, known: bool, miles: f64, culture: f64) -> f64 {
     let ambition = f64::from(p.player.personality.traits.ambition.clamp(1, 20));
