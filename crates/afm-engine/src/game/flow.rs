@@ -1772,6 +1772,8 @@ struct Game<'a> {
     must_go: bool,
     /// The defense's call this snap came off its script (G11).
     def_script: bool,
+    /// What everyone's tape said of this snap's look (`guess`).
+    guessed: super::guess::Guess,
     /// The return team showed the look on this punt (G18), for its record.
     kick_look: bool,
     /// Five yards already given up before this kick (EG5): a delay of game
@@ -1913,8 +1915,9 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     // topic 5.1) and makes its matchup plan (5.4).
     let (hs, as_) = (setup.home.staff, setup.away.staff);
     let mut prep = Rng::new(((setup.seed >> 17) as u32) ^ (setup.seed as u32).rotate_left(5) ^ 0x3C6E_F372);
-    sides[0].mem.prepare(&as_, &setup.away.film, &hs, &mut prep);
-    sides[1].mem.prepare(&hs, &setup.home.film, &as_, &mut prep);
+    let nfl = setup.rules.level == Level::NFL;
+    sides[0].mem.prepare(&as_, &setup.away.film, &hs, nfl, &mut prep);
+    sides[1].mem.prepare(&hs, &setup.home.film, &as_, nfl, &mut prep);
     // The quarterback's checks and the "if" lines (G19, G20): each staff
     // reads them off the other team's film, the same way for every team;
     // your week's plan sets yours.
@@ -2040,7 +2043,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     if ctl.team < 2
         && let Some(f) = &ctl.prep.study
     {
-        sides[ctl.team].mem.study(f);
+        sides[ctl.team].mem.study(f, nfl);
     }
     let mut mind = Rng::new(((setup.seed >> 29) as u32) ^ (setup.seed as u32).rotate_left(11) ^ 0x6A09_E667);
     let habits = garbage::habits(setup.rules.level);
@@ -2100,6 +2103,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         trying: false,
         must_go: false,
         def_script: false,
+        guessed: Default::default(),
         kick_look: false,
         kick_delay: false,
         fake: None,
@@ -7111,7 +7115,9 @@ impl<'a> Game<'a> {
             }
         }
         let fam = call.family();
-        let (belief_run, sure) = self.sides[d].mem.belief(call.formation.look());
+        // Run or pass, as his defense guesses it from the look (`guess`).
+        self.guessed = super::guess::Guess::common(self.sides[d].mem.opp_scheme, &sit, &call.formation);
+        let belief_run = self.guessed.against(&self.sides[d].mem, &call.formation).belief();
         let mut r = self.new_record(match call.kind {
             PlayKind::Run(_) | PlayKind::Rpo(..) => PlayType::Run,
             PlayKind::Pass(_) => PlayType::Pass,
@@ -7232,7 +7238,7 @@ impl<'a> Game<'a> {
         }
         let tac = scrimmage::Tactics {
             belief_run,
-            sure,
+            sure: 1.0,
             study: self.sides[d].team.staff.film_study,
             pre_read,
             fooled,
@@ -8373,7 +8379,11 @@ impl<'a> Game<'a> {
                 m.run_res[rc as usize][1] += 1.0;
             }
             let md = &mut self.sides[d].mem;
-            md.opp_look[look][pass_look] += 1.0;
+            if let Some(x) = md.opp_tell.get_mut(look) {
+                let [v, more] = super::guess::lesson(&self.guessed, pass_look == 0);
+                x[0] += v;
+                x[1] += more;
+            }
             if let Some(rc) = ran {
                 md.opp_run_res[rc as usize][0] += epa_est;
                 md.opp_run_res[rc as usize][1] += 1.0;
@@ -10053,6 +10063,7 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         trying: false,
         must_go: false,
         def_script: false,
+        guessed: Default::default(),
         kick_look: false,
         kick_delay: false,
         fake: None,
