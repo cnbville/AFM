@@ -195,8 +195,8 @@ screens.recruit_board = async (a) => {
   const sg = x.calendar.signing;
   const homes = x.homes.slice(0, 3).map((h) => esc(h.date)).join(", ");
   const heroLine = `${esc(fcCap(x.calendar.period))} · ${esc(x.calendar.rule)}`;
-  const sub = `${esc(c.count.words)}. ${esc(fcCap(c.left.words))}${c.count.offers_out ? `. ${esc(c.count.offers_words)}` : ""}.${homes ? ` Home weekends left: ${homes}.` : ""}`;
-  const panel = `<h2>The class so far <small>${esc(x.division)} · ${c.whole_roster ? `${c.limit}-man roster` : c.yearly ? `${c.yearly} signees a year` : "no signing limit"}${sg ? ` · ${esc(sg.name.toLowerCase())} ${esc(sg.date)}` : ""}</small></h2>
+  const sub = `${esc(c.count.words)}. ${esc(fcCap(c.left.words))}${c.count.offers_out ? `. ${esc(c.count.offers_words)}` : ""}.${rcSentence(c.roster)}${homes ? ` Home weekends left: ${homes}.` : ""}`;
+  const panel = `<h2>The class so far <small>${esc(x.division)} · ${c.whole_roster ? `<span title="${esc(c.limit_why)}">${c.limit}-man roster</span>` : c.yearly ? `${c.yearly} signees a year` : "no signing limit"}${sg ? ` · ${esc(sg.name.toLowerCase())} ${esc(sg.date)}` : ""}</small></h2>
     ${fcTiles([
       [String(c.count.n), `In the class of ${year}`],
       [c.rank ? ordinal(c.rank) : "-", c.rank ? `Public rank of ${c.rank_of}` : "Not ranked yet"],
@@ -566,11 +566,11 @@ function fcPlan(x) {
   // expects back, so it says so beside the counted places.
   const est = "next fall, your staff's estimate after the men it expects to leave";
   const limit = c.whole_roster
-    ? `From 2025 the House settlement caps the whole roster at ${c.limit}, with no signee limit: room for ${c.room} more ${est}.`
+    ? `${esc(c.limit_why)} No signee limit: room for ${c.room} more ${est}.`
     : `${c.yearly ? `The ${c.body} allows ${c.yearly} signees a year; ${c.signed} signed so far. ` : `The ${c.body} sets no yearly signing limit. `}${
         c.aid === "none" ? `${esc(c.aid_why || "Division III gives no athletic aid")}; room for ${c.room} more ${est}.`
         : c.aid === "shared" ? `${c.equiv} scholarships are shared out${c.aid_max ? ` among at most ${c.aid_max} players on aid` : ""}; room for ${c.room} more ${est}.`
-        : `Your ${c.limit} scholarships leave room for ${c.room} ${est}.`}`;
+        : `${esc(c.limit_why)} Your ${c.limit} scholarships leave room for ${c.room} ${est}.`}`;
   const duties = x.duties.list
     .map((d) => `<div class="fc-dutyrow"><div><b>${esc(d.name)}</b><small class="sub">${d.yours ? "You run it. Your staff steps in only when you hand it over." : esc(d.staff)} ${hoDutyLink(d.key)}</small></div>
       ${stSwitch('aria-label="Who does it"', [["you", "You"], ["staff", "Your staff"]], d.yours ? "you" : "staff", (o) => `data-fc="duty" data-duty="${d.key}" data-owner="${o}"`)}</div>`)
@@ -883,7 +883,7 @@ screens.portal_desk = async () => {
     // list of men and of your players in the portal); the columns wait for the map.
     await dvFetch(["needs"]);
     const stayCols = fcStayCols(DV.data.needs);
-    body = `<p class="sub">${esc(x.counts.roster.words)}. ${esc(x.counts.next.words)}. Your players by how likely they are to leave, in your staff's words: their read is only as good as their eye and his trust in you, and sharper once he has sat down with you. A talk sways a player the way your relationships with players do: a good one keeps him, a poor one can push him.</p>
+    body = `<p class="sub">${esc(x.counts.roster.words)}.${rcSentence(x.counts.head)}${x.counts.head.next ? "" : ` ${esc(x.counts.next.words)}.`} Your players by how likely they are to leave, in your staff's words: their read is only as good as their eye and his trust in you, and sharper once he has sat down with you. A talk sways a player the way your relationships with players do: a good one keeps him, a poor one can push him.</p>
     ${table("fcproster", [
       { k: "rank", t: "", v: (r) => -r.rank, f: (r) => fcDot(fcTone(r.tone)) },
       { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name, "People") + pmvMark(r.id) },
@@ -926,7 +926,7 @@ screens.portal_desk = async () => {
 function fcAidTiles(sch) {
   if (!sch) return [];
   const aid = sch.aid === "none" ? ["None", sch.aidWhy ? "Athletic aid" : "Athletic aid (Division III)"] : [`${sch.onAid}${sch.limit ? "/" + sch.limit : ""}`, sch.aid === "equivalency" ? `On aid · ${sch.equiv} equivalencies` : "On scholarship"];
-  return [aid, sch.whole ? [`${sch.places.n}/${sch.places.of}`, fcCap(sch.places.label)] : [String(sch.count.n), `On the roster · ${sch.walkOns} walk-ons`]];
+  return [aid, sch.whole ? rcTile(sch.places) : [String(sch.count.n), `On the roster · ${sch.walkOns} walk-ons`]];
 }
 screens.nil_desk = async () => {
   const [x, cap] = await Promise.all([api("nil_desk"), api("board_cap").catch(() => null)]);
@@ -1067,10 +1067,10 @@ screens.walkons_desk = async () => {
   const aid = x.aid.none
     ? ["None", x.aid.none]
     : x.aid.whole
-      ? [`${x.squad.n}/${x.squad.cap}`, "Roster places · any can carry aid"]
+      ? [String(x.aid.on), "On scholarship · any man may be"]
       : [`${x.aid.on}/${x.aid.limit}`, "On scholarship"];
   const earned = x.rows.filter((r) => r.earned).length;
-  const panel = `<h2>Season ${x.season} <small>walk-ons and aid</small></h2>${fcTiles([aid, [String(x.rows.length), "Walk-ons"], [String(earned), "In the two-deep"], [x.squad.whole ? `${x.squad.n}/${x.squad.cap}` : `${x.squad.n}`, x.squad.whole ? "House roster limit" : `On the squad · room to ${x.squad.cap}`]])}`;
+  const panel = `<h2>Season ${x.season} <small>walk-ons and aid</small></h2>${fcTiles([aid, [String(x.rows.length), "Walk-ons"], [String(earned), "In the two-deep"], x.squad.whole ? rcTile(x.count) : [`${x.squad.n}`, `On the squad · room to ${x.squad.cap}`]])}`;
   const cols = [
     { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) + pmvMark(r.id) },
     { k: "pos", t: "Pos", l: true },

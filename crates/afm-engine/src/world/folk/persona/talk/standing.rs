@@ -457,9 +457,8 @@ fn aid_words(w: &World, i: usize, v: Voice) -> Option<String> {
     );
     if p.designated {
         x.push_str(&format!(
-            ". {} one of the school's designated walk-ons under the House settlement: while {} own way {} no place under the roster limit",
+            ". {} one of the school's designated players under the House settlement: {} no place under the roster limit, on scholarship or not",
             v.are(),
-            if v == Voice::You { "you pay your" } else { "he pays his" },
             if v == Voice::You { "you take" } else { "he takes" }
         ));
     }

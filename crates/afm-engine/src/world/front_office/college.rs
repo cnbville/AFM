@@ -343,6 +343,10 @@ pub struct CollegeDesk {
     /// the desk today, kept from him until his season is over.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub quiet: Vec<super::quiet_cut::Quiet>,
+    /// The men you told your staff to keep when it cuts to the roster limit
+    /// (ids): they go last (`under_limit::keep`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub keep: Vec<u32>,
 }
 
 /// How long a new head coach's fresh start lasts, the day he takes over

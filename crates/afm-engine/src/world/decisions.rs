@@ -42,6 +42,9 @@ pub enum Source {
     /// Your class over its places: the commitments it has no place for
     /// (hands-on J16), one entry for all of them.
     ClassOver,
+    /// Your roster over the limit it must meet before your first game
+    /// (`under_limit::over`).
+    RosterOver,
 }
 
 /// One open decision.
@@ -105,6 +108,7 @@ pub fn open(w: &World) -> Vec<Decision> {
     nil_payday(w, &mut v);
     class_places(w, &mut v);
     class_over(w, &mut v);
+    roster_over(w, &mut v);
     if let Some(c) = &w.career
         && !c.dismissed.is_empty()
     {
@@ -137,6 +141,7 @@ fn dismissed_key(d: &Decision) -> Option<(u8, u64, Date)> {
         Source::NilPayday => (3, 0),
         Source::ClassPlace(id) => (4, id as u64),
         Source::ClassOver => (5, 0),
+        Source::RosterOver => (6, 0),
     };
     Some((k, id, d.since))
 }
@@ -591,6 +596,27 @@ fn class_over(w: &World, v: &mut Vec<Decision>) {
             if n == 1 { "him" } else { "them" },
             if n == 1 { "he is" } else { "they are" },
             if n == 1 { "his" } else { "their" },
+        ),
+        cost: String::new(),
+        holds: false,
+        costs: true,
+    });
+}
+
+/// Your roster over its limit (`under_limit`), from the week before fall
+/// camp until the evening before your first game, when your staff cuts it to
+/// the limit by its own list.
+fn roster_over(w: &World, v: &mut Vec<Decision>) {
+    let Some((n, since, by)) = super::under_limit::over(w) else { return };
+    v.push(Decision {
+        source: Source::RosterOver,
+        kind: "Your roster is over its limit",
+        what: format!("{n} {} to go before your first game", if n == 1 { "player has" } else { "players have" }),
+        since,
+        by: Some(by),
+        if_not: format!(
+            "Your staff cuts {} by its list the evening before your first game.",
+            if n == 1 { "him" } else { "them" }
         ),
         cost: String::new(),
         holds: false,

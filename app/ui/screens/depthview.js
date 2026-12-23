@@ -197,11 +197,11 @@ function dvSteps(page) {
   const cur = dvCurrentStep(page);
   const cap = d.cap && d.cap.scholarships;
   const steps = [];
-  // 1. Roster cuts: the places taken next fall, the room the portal and
-  // the class read (the game's one count, with its words on hover).
-  if (cap && cap.next) {
-    const nx = cap.next;
-    steps.push({ n: 1, t: "Roster cuts", main: `${nx.n} of ${nx.of} for ${nx.season}`, note: nx.over ? `${nx.over} over` : `${nx.open} to spare`, low: nx.over > 0, tip: nx.words });
+  // 1. Roster cuts: the one roster count, its limit's reason on hover; it
+  // opens the staff's list (rostercount.js).
+  if (cap && (cap.whole || cap.limit)) {
+    const c = cap.places;
+    steps.push({ n: 1, t: "Roster cuts", main: `${c.n} of ${c.of} for ${c.season}`, note: c.over ? `${c.over} over` : `${c.open} to spare`, low: c.over > 0, tip: `${c.standing}. ${c.why}` });
   } else if (cap) steps.push({ n: 1, t: "Roster cuts", main: `${cap.count.n} on the roster`, note: "", tip: cap.count.words });
   else steps.push({ n: 1, t: "Roster cuts", main: "Your squad", note: "" });
   // 2 and 3: the portal desk's roster and targets.
@@ -385,7 +385,7 @@ function dvOpenNeeds(g) {
   openBeside("needs", {});
 }
 function dvStep(n) {
-  if (n === 1) return go("roster");
+  if (n === 1) return go("rostercount");
   if (n === 2 || n === 3) {
     const k = keep("fcp", { tab: "entrants", pos: "ALL", div: "ALL" });
     k.tab = n === 2 ? "roster" : "targets";
