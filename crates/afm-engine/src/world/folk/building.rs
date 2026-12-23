@@ -235,11 +235,9 @@ impl Cause {
             Cause::Life(e) if e.good() => Sort::News,
             Cause::Life(_) | Cause::FriendGone => Sort::Personal,
             Cause::Mood(r) => match r {
-                Reason::Benched
-                | Reason::JobWon
-                | Reason::Discipline
-                | Reason::ArrestShame
-                | Reason::ArrestAnger => Sort::Football,
+                Reason::Benched | Reason::JobWon | Reason::Discipline | Reason::ArrestShame | Reason::ArrestAnger => {
+                    Sort::Football
+                }
                 Reason::Praise | Reason::PromiseKept => Sort::News,
                 _ => Sort::Personal,
             },

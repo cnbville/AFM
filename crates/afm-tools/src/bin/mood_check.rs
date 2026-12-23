@@ -20,8 +20,9 @@ use std::time::Instant;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-/// A room on a day: its level, wins and losses, team mood and men.
+/// A room on a day: its team (an NFL club or not, its number), level, wins and losses, team mood and men.
 struct Room {
+    team: (bool, usize),
     level: &'static str,
     won: f64,
     mood: f64,
@@ -34,11 +35,17 @@ fn rooms(w: &World) -> Vec<Room> {
     for (k, p) in w.programs.iter().enumerate().filter(|(_, p)| p.plays(w.year) && !p.roster.is_empty()) {
         let level = if p.division.name() == "FBS" { "FBS" } else { "other college" };
         let (mood, r) = (p.team_mood as f64, w.college_record(k));
-        out.push(Room { level, won: share(r.wins, r.losses), mood, men: p.roster.clone() });
+        out.push(Room { team: (false, k), level, won: share(r.wins, r.losses), mood, men: p.roster.clone() });
     }
     for (t, c) in w.clubs.iter().enumerate().filter(|x| !x.1.roster.is_empty()) {
         let r = w.nfl_record(t);
-        out.push(Room { level: "NFL", won: share(r.0, r.1), mood: c.team_mood as f64, men: c.roster.clone() });
+        out.push(Room {
+            team: (true, t),
+            level: "NFL",
+            won: share(r.0, r.1),
+            mood: c.team_mood as f64,
+            men: c.roster.clone(),
+        });
     }
     out
 }
@@ -170,7 +177,7 @@ fn main() {
     let looks = [(year, 8, 28), (year, 10, 1), (year, 12, 3), (year + 1, 1, 5), (year + 1, 3, 1)];
     let mut first: HashMap<u32, f32> = HashMap::new();
     let mut rifts: BTreeMap<u32, String> = BTreeMap::new();
-    let mut last: Vec<Room> = Vec::new();
+    let mut last: HashMap<(bool, usize), f64> = HashMap::new();
     for (k, &(y, m, d)) in looks.iter().enumerate() {
         while w.today < Date::ymd(y, m, d) {
             w.advance_day();
@@ -184,13 +191,13 @@ fn main() {
         let mut now = rooms(&w);
         // Once the books close the records reset: the season's stay.
         if k > 2 {
-            for (r, l) in now.iter_mut().zip(&last) {
-                r.won = l.won;
+            for r in &mut now {
+                r.won = last.get(&r.team).copied().unwrap_or(r.won);
             }
         }
         show(&w, &now, &first);
         if k == 2 {
-            last = now;
+            last = now.iter().map(|r| (r.team, r.won)).collect();
         }
         println!("{:.0} s", t.elapsed().as_secs_f64());
     }

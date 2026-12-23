@@ -92,6 +92,7 @@ pub fn topic_of(c: Cause) -> Topic {
         Cause::Life(Event::Wedding) => Topic::Point(Point::Wedding),
         Cause::Life(_) | Cause::Birthday | Cause::DropBy | Cause::DeansList => Subject::Life.into(),
         Cause::Mood(Reason::Benched) => Topic::Point(Point::LostJob),
+        Cause::Mood(Reason::JobWon) => Topic::Point(Point::WonJob),
         Cause::Mood(Reason::ArrestShame | Reason::ArrestAnger) => Topic::Point(Point::Arrest),
         Cause::Mood(Reason::PromiseBroken) => Topic::Point(Point::PromiseBroken),
         Cause::Mood(Reason::Discipline) => Subject::Behavior.into(),
@@ -100,7 +101,7 @@ pub fn topic_of(c: Cause) -> Topic {
         Cause::Grades => Topic::Point(Point::Grades),
         Cause::Hurt => Topic::Point(Point::Hurt),
         Cause::Back => Topic::Point(Point::Back),
-        Cause::FirstStart | Cause::Mood(Reason::JobWon) => Topic::Point(Point::WonJob),
+        Cause::FirstStart => Topic::Point(Point::WonJob),
         Cause::FriendGone => Subject::Friend.into(),
     }
 }
