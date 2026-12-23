@@ -403,7 +403,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 
   Traced and fixed 2026-12-23 (the final cut): every position kept exactly its `depth_slots` count, which adds up to 53, so every club's 53 was the same by position and a thin spot's undrafted rookie beat a deep spot's drafted one; the class model's rookie protection also kept too few late picks. Now each position keeps its fewest, the best of the rest fill the 53 on one scale up to each position's most, a rookie deal buys patience by round (`CUT_PATIENCE`) and squad men go through waivers first. On the seed 661 summer world's 2025 cut, read on the eve of week 1: drafted rookies on 53s 193 to 209, undrafted 89 to 63, picks on squads 36 to 20 (see [nfl.md](../reference/how-it-works/nfl.md), "Why the cut changed"). Sizes proposed, not confirmed. The share by week waits on a world played a year on.
 
-  The checks now read the 53 against the 53 (`N4.undrafted`) and practice squads against practice squads (`N4.undrafted_squad`); the average age check had the same fault and reads real 27.2 on 1 January (the worlds 27.4). What is still off beside it: the reserve list holds 4.6 to 5.7 men a club (real 12.7), which is item 15's injuries.
+  The checks now read the 53 against the 53 (`N4.undrafted`) and practice squads against practice squads (`N4.undrafted_squad`); the average age check had the same fault and reads real 27.2 on 1 January (the worlds 27.4). What is still off beside it: the reserve list holds 4.6 to 5.7 men a club (real 12.7), which is item 15's injuries (read on the stand-in, which makes no NFL game injuries; on the engine since item 15, 7.6 to 9.2 in week 18).
 
 **14. NIL is spread too evenly across a power roster.**
 - World: 24% of Power 4 players earn under $10,000 a year and 44% of SEC and Big Ten players earn $100,000 or more. A power program pays $27M to $31M in all; the Power 4 total of $1.94B sits beside Opendorse's $1.9B for 2025.
@@ -416,7 +416,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - World: 0.28 to 0.34 games missed a player-season (real 1.2).
 - Likely cause: a season row leaves out games on injured reserve, where the long absences are (`docs/reference/how-it-works/injuries.md`; `world/pro/games.rs`, `record`). So part of this is the count, not the injuries. Measure both before changing either.
 - Touches: injuries, careers, depth, the medical read.
-- Status: known as a count.
+- Status: built 2026-12-23 (thread "Bring NFL games missed to real"; `docs/reference/how-it-works/injuries.md`, "Serious injuries and the reserve list (NFL)"). Both halves were real: the rows left out the list, and the NFL's injuries held almost none of the long ones, since real clubs put 7.4 of their 11.0 in-season placements straight on the list without a report first and the mix was sized on the reports (`data/real-world/nfl_injured_lists.json`). The NFL's kinds have a serious grade now, the list takes a man out the minimum and a week, and the cutdown follows the real rules. On a small world played two seasons on the engine: 2.11 games missed a man on a 53 or a list (real 2.35, 2.12 to 2.57); the list 7.6 to 9.2 a club in week 18 (real 10.7 to 13.4) and 2.9 to 3.4 in week 1 (5.6). Sizes proposed, not confirmed.
 
 **16. NFL passing and scoring are still hot.**
 - World: 24.9 points a team game in 2025 (real 22.5), 7.8 yards an attempt (7.05), QB EPA 0.147 a dropback (0.070), 11.8 passers a year over 4,000 yards (9.4), time to throw 2.28 s (2.71), pressure rate 21.4% (29.5%).
