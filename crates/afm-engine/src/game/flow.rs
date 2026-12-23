@@ -271,11 +271,22 @@ const HAIL_SHORT: f64 = 5.0;
 
 /// The fourth-down sums' read of the two teams (engine gaps item 20,
 /// `Game::fourth_read`): the log odds a point of the matchup at the point of
-/// attack; each level's real gross punt (NFL 46.5, FBS 42.3, FCS and below
+/// attack, as the engine's own fourth downs answer to it; each level's real gross punt (NFL 46.5, FBS 42.3, FCS and below
 /// 40.0 yards: the repo's college targets; high school 36) and the yards of
 /// return and touchback it gives back (proposed, not confirmed, but the
 /// real gross punts).
-const CONV_EDGE: f64 = 0.02;
+const CONV_EDGE: f64 = 0.01;
+/// The passing half of the same read, on the log odds a point about the
+/// level's typical starters: the passer's hand and head, his receivers'
+/// routes and hands, the coverage, and the line against the rush, each as
+/// the engine's own fourth downs answer to them, and the share of it with a
+/// yard and a half or less to go, where most of them run (proposed, not
+/// confirmed).
+const CONV_QB: f64 = 0.014;
+const CONV_TARGETS: f64 = 0.022;
+const CONV_COVER: f64 = 0.043;
+const CONV_RUSH: f64 = 0.009;
+const CONV_SHORT: f64 = 0.6;
 const PUNT_GROSS: [f64; 4] = [46.5, 42.3, 40.0, 36.0];
 const PUNT_COST: f64 = 5.5;
 /// A defense's timeout after a play that leaves the clock running is the
@@ -2432,9 +2443,10 @@ impl<'a> Game<'a> {
     /// gaps item 20). The chance to convert moves with the matchup at the
     /// point of attack: the offense's five starting linemen's run blocking
     /// and its lead back's leg drive against the defense's four starting
-    /// linemen's block shedding and its first linebacker's tackling, each
-    /// about its level's typical starter, `CONV_EDGE` on the log odds a
-    /// point. The punt is the punter's own: his level's real gross punt
+    /// linemen's block shedding and its first linebacker's tackling, and the
+    /// passing side the same way: the passer, his receivers, the coverage
+    /// and the rush, each about its level's typical starter (`CONV_EDGE`,
+    /// `CONV_QB` and the rest on the log odds a point). The punt is the punter's own: his level's real gross punt
     /// (`PUNT_GROSS`) less `PUNT_COST` yards of return and touchback, and
     /// the engine's 0.14 yards a point of punt power about his level's
     /// typical punter (`kicking::punt`). A miss goes back the level's way
@@ -2457,7 +2469,22 @@ impl<'a> Game<'a> {
         let back = mean(o, &[(Position::RB, 1)], Attr::LegDrive);
         let front = mean(1 - o, &[(Position::DT, 2), (Position::EDGE, 2)], Attr::BlockShedding);
         let lb = mean(1 - o, &[(Position::LB, 1)], Attr::Tackling);
-        let edge = CONV_EDGE * (line + 0.5 * back - front - 0.5 * lb);
+        let many = |k: usize, picks: &[(Position, usize)], attrs: &[Attr]| -> f64 {
+            attrs.iter().map(|&a| mean(k, picks, a)).sum::<f64>() / attrs.len() as f64
+        };
+        let run = CONV_EDGE * (line + 0.5 * back - front - 0.5 * lb);
+        let qb = many(
+            o,
+            &[(Position::QB, 1)],
+            &[Attr::ShortAccuracy, Attr::MediumAccuracy, Attr::Decisions, Attr::FootballIq],
+        );
+        let targets = many(o, &[(Position::WR, 3), (Position::TE, 1)], &[Attr::RouteRunning, Attr::Catching]);
+        let man = many(1 - o, &[(Position::CB, 3)], &[Attr::ManCoverage, Attr::PlayRecognition]);
+        let zone = many(1 - o, &[(Position::S, 2)], &[Attr::ZoneCoverage, Attr::PlayRecognition]);
+        let protect = mean(o, &[(Position::OT, 2), (Position::IOL, 3)], Attr::PassBlocking)
+            - many(1 - o, &[(Position::EDGE, 2), (Position::DT, 2)], &[Attr::PowerRush, Attr::FinesseRush]);
+        let pass = CONV_QB * qb + CONV_TARGETS * targets - CONV_COVER * 0.5 * (man + zone) + CONV_RUSH * protect;
+        let edge = run + pass * if self.togo <= 1.5 { CONV_SHORT } else { 1.0 };
         let side = &self.sides[o];
         let p = &side.team.players[side.punter()];
         let gross = match level {
@@ -2518,7 +2545,7 @@ impl<'a> Game<'a> {
             spread: 0.0,
             answering: ball != calling::OvertimeBall::First,
         };
-        let (conv, ..) = calling::fourth_ev_read(yl, self.togo, make, self.below_nfl(), *read);
+        let conv = calling::fourth_conv(self.togo, read.conv, self.below_nfl());
         let back = |x: f64| x.clamp(1.0, 99.0);
         let over = [
             back(100.0 - yl),
@@ -2527,6 +2554,40 @@ impl<'a> Game<'a> {
         ];
         let win = super::win_chance::overtime_fourth(&p, &s, conv, make, over);
         Some(calling::Overtime4th { ball, untimed, make, win })
+    }
+
+    /// What this fourth down is worth: the win chance after each way it can
+    /// end (`calling::fourth_wins`), with this kicker's chance from here
+    /// (none past his range, or at worse than three in ten while there is
+    /// time for something better) and this punter's net. An overtime of
+    /// series has no clock to read, so it reads the expected points.
+    fn fourth_worth(&self, o: usize) -> calling::FourthWorth {
+        let yl = (goal() - self.x).clamp(1.0, 99.0);
+        let dist = goal() - self.x + self.kick_yards();
+        let read = self.fourth_read(o);
+        let make = self.fg_make_estimate(o, dist);
+        let try_it = dist <= self.kicker_range(o) + 3.0 && (make > 0.3 || self.half_left() <= 120.0);
+        if self.ot && !self.ot_timed() {
+            let w = calling::fourth_ev_worth(yl, self.togo, make, self.below_nfl(), read);
+            return calling::FourthWorth { kick: w.kick.filter(|_| try_it), ..w };
+        }
+        let state = super::win_chance::State {
+            quarter: self.quarter,
+            clock: self.clock.max(0.0),
+            lead: self.diff(o) as f64,
+            down: 4,
+            togo: self.togo,
+            yl,
+            timeouts: [self.sides[o].timeouts, self.sides[1 - o].timeouts],
+            spread: 0.0,
+            answering: false,
+        };
+        let p = super::win_chance::Params {
+            quarter: self.rules().quarter,
+            warning: self.rules().two_minute_warning,
+            ..super::win_chance::Params::for_level(self.rules().level)
+        };
+        calling::fourth_wins(&p, &state, read, try_it.then_some(make))
     }
 
     /// How the man with the ball plays the clock on this snap (engine gaps
@@ -5209,10 +5270,8 @@ impl<'a> Game<'a> {
         // Fourth down.
         if self.down == self.rules().downs() {
             let make = self.fg_make_estimate(o, fg_dist);
-            let mut choice = calling::fourth_down(&staff, &sit, self.rules().level, make, &mut self.rng);
-            if choice == FourthDown::FieldGoal && fg_dist > kicker_range + 3.0 {
-                choice = if yl < 40.0 { FourthDown::Go } else { FourthDown::Punt };
-            }
+            let worth = self.fourth_worth(o);
+            let mut choice = calling::fourth_down(&staff, &sit, self.rules().level, &worth, &mut self.rng);
             choice = self.garbage_fourth(choice, yl);
             // The field goal line your word set (the promises on usage):
             // inside it the staff kicks where it would have punted.
@@ -5220,10 +5279,11 @@ impl<'a> Game<'a> {
             if line > 0 && choice == FourthDown::Punt && yl <= line as f64 {
                 choice = FourthDown::FieldGoal;
             }
-            if let Some(c) = self.chart_fourth(o, make, fg_dist <= kicker_range + 3.0) {
+            if let Some(c) = self.chart_fourth(o, &worth, fg_dist <= kicker_range + 3.0) {
                 choice = c;
             }
-            self.fourth_note = Some(self.fourth_model(o, if fg_dist <= kicker_range + 3.0 { make } else { 0.0 }));
+            let [go, punt, kick] = self.fourth_model(&worth, sit.fourth.ot);
+            self.fourth_note = Some([go as f32, punt as f32, kick as f32, worth.conv as f32]);
             if choice != FourthDown::Go && self.holds_kick() {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_fourth = Some(choice);
@@ -5477,7 +5537,7 @@ impl<'a> Game<'a> {
 
     /// Your 4th-down chart on your own snaps (topic 2): from the true win
     /// chance of each choice. None leaves the staff's judgment.
-    fn chart_fourth(&self, o: usize, make: f64, in_range: bool) -> Option<FourthDown> {
+    fn chart_fourth(&self, o: usize, worth: &calling::FourthWorth, in_range: bool) -> Option<FourthDown> {
         let prep = &self.ctl.as_ref().filter(|c| c.team == o)?.prep;
         let chart = prep.fourth;
         // Your own cells on the chart (update 2, G4), outside the last five
@@ -5502,10 +5562,10 @@ impl<'a> Game<'a> {
             live::FourthChart::Aggressive => -0.02,
             live::FourthChart::Conservative => 0.04,
         };
-        let sit = self.situation();
+        let ot = self.situation().fourth.ot;
         // Overtime, where the possession has to do something: the win
         // chances with what it needs, and no choice that can't win.
-        if let Some(ot) = sit.fourth.ot {
+        if let Some(ot) = ot {
             let [go, punt, fg] = ot.win;
             let punts = ot.ball == calling::OvertimeBall::AnyScoreWins && !ot.untimed;
             let kick = [(FourthDown::FieldGoal, fg, ot.make > 0.0), (FourthDown::Punt, punt, punts)]
@@ -5517,48 +5577,42 @@ impl<'a> Game<'a> {
                 _ => FourthDown::Go,
             });
         }
-        let make = if in_range { make } else { 0.0 };
-        let (_, go, punt, fg) = calling::fourth_values(&sit, make);
-        let len = 4.0 * self.rules().quarter;
-        let left = if self.ot { 300.0 } else { self.game_left() };
-        let lead = self.diff(o) as f64;
-        let wp = |ev: f64| live::win_prob(lead, ev, left, len);
-        let kick = if make > 0.3 && wp(fg) >= wp(punt) {
-            (FourthDown::FieldGoal, wp(fg))
-        } else {
-            (FourthDown::Punt, wp(punt))
+        let kick = match worth.kick {
+            Some(k) if k >= worth.punt => (FourthDown::FieldGoal, k),
+            _ => (FourthDown::Punt, worth.punt),
         };
-        Some(if wp(go) >= kick.1 + edge { FourthDown::Go } else { kick.0 })
+        Some(if worth.go() >= kick.1 + edge { FourthDown::Go } else { kick.0 })
     }
 
-    /// Garbage time on 4th down: a leader with the game won punts in his own
-    /// half, and in field-goal range often goes for it with the backups
-    /// rather than add three (real FBS up 28+ in the 4th: go 62%, kick 38%;
-    /// close games 33% and 66%). A good sport refuses the kick more often.
+    /// Garbage time on 4th down, for a head coach who reads the game
+    /// otherwise than the typical one: the real calls by score and clock
+    /// (`tables::real_fourth_go`) hold what coaches do in a won or a lost
+    /// game, so only his departure from the typical read moves the call
+    /// (the same way as `calling::EASE_RUN`; the flat pull stood on top of
+    /// a table that already held it). A leader who calls it off sooner
+    /// punts in his own half; with the backups in a good sport passes up
+    /// the kick for the play and a bad one takes the points; a side that
+    /// gives up sooner lets the offense play for the touchdown.
     fn garbage_fourth(&mut self, choice: FourthDown, yl: f64) -> FourthDown {
         let read = self.sides[self.poss].coach.read;
-        // Beaten, three points change nothing: he lets the offense play for
-        // the touchdown (real FBS, down 28+ in the 4th quarter: 83% go for
-        // it in field goal range).
-        if read.concede && choice == FourthDown::FieldGoal && self.mind.chance(garbage::CONCEDED_GO) {
-            return FourthDown::Go;
-        }
-        if read.ease <= 0.0 {
-            return choice;
+        if read.concede && !read.typical_concede && choice == FourthDown::FieldGoal {
+            return if self.mind.chance(garbage::CONCEDED_GO) { FourthDown::Go } else { choice };
         }
         if yl > 50.0 {
-            if choice == FourthDown::Go && self.mind.chance(0.7 * read.ease) {
+            let sooner = (read.ease - read.typical_ease).max(0.0);
+            if choice == FourthDown::Go && sooner > 0.0 && self.mind.chance(0.7 * sooner) {
                 return FourthDown::Punt;
             }
             return choice;
         }
-        // With the backups in, the kick reads as running it up.
-        if choice == FourthDown::FieldGoal && read.step >= 1 {
-            let s = self.sides[self.poss].team.staff.sportsmanship;
-            let base = garbage::habits(self.rules().level).fg_go;
-            if self.mind.chance(clamp(base + 0.04 * (s - 10.0), 0.05, 0.95)) {
-                return FourthDown::Go;
-            }
+        if read.ease > 0.0 && read.step >= 1 {
+            let lean = 0.04 * (self.sides[self.poss].team.staff.sportsmanship - 10.0);
+            let in_range = goal() - self.x + self.kick_yards() <= self.kicker_range(self.poss);
+            return match choice {
+                FourthDown::FieldGoal if lean > 0.0 && self.mind.chance(lean) => FourthDown::Go,
+                FourthDown::Go if lean < 0.0 && in_range && self.mind.chance(-lean) => FourthDown::FieldGoal,
+                c => c,
+            };
         }
         choice
     }
@@ -9902,10 +9956,9 @@ impl<'a> Game<'a> {
                 p.free_kick = self.free_now;
             }
             if self.down == 4 {
-                let make = p.fg_make.unwrap_or(0.0);
-                let sit = self.situation();
-                let (conv, go, punt, fg) = calling::fourth_values(&sit, make);
-                let ot = sit.fourth.ot;
+                let worth = self.fourth_worth(o);
+                let conv = worth.conv;
+                let ot = self.situation().fourth.ot;
                 if ot.is_some_and(|o| o.ball == calling::OvertimeBall::MustScore) {
                     let down = -self.diff(o);
                     p.advice.push(match down {
@@ -9927,24 +9980,16 @@ impl<'a> Game<'a> {
                     // The analytics staff's numbers (Q37), with its error:
                     // a sharper staff is closer to the truth (proposed, not
                     // confirmed: game management stands in for the analyst).
-                    let len = 4.0 * self.rules().quarter;
-                    let left = if self.ot { 300.0 } else { self.game_left() };
-                    let lead = self.diff(o) as f64;
                     let gm = self.sides[o].team.staff.game_management;
                     let mut nr = Rng::new((self.s.seed as u32) ^ self.n.wrapping_mul(0x2C1B_3C6D) ^ 0xA5A5);
                     let sd = 0.025 * (1.3 - gm / 20.0);
-                    let mut wp =
-                        |ev: f64| clamp(live::win_prob(lead, ev, left, len) + nr.normal(0.0, sd), 0.001, 0.999);
-                    let mut w = [wp(go), wp(punt), if make > 0.05 { wp(fg) } else { 0.0 }];
-                    if let Some(ot) = ot {
-                        w = ot.win.map(|x| {
-                            // A choice that can't win needs no analyst.
-                            if x <= 0.0 { 0.0 } else { clamp(x + nr.normal(0.0, sd), 0.001, 0.999) }
-                        });
-                    }
+                    let mut read = |w: f64| clamp(w + nr.normal(0.0, sd), 0.001, 0.999);
+                    // A choice that can't win needs no analyst.
+                    let w = self.fourth_model(&worth, ot).map(|x| if x <= 0.0 { 0.0 } else { read(x) });
                     p.fourth_wp = Some(w);
                     let punt = if p.no_punt { String::new() } else { format!(", punt {:.0}%", 100.0 * w[1]) };
-                    let kick = if make > 0.05 { format!(", kick {:.0}%", 100.0 * w[2]) } else { String::new() };
+                    let kicks = ot.map_or(worth.kick.is_some(), |o| o.make > 0.05);
+                    let kick = if kicks { format!(", kick {:.0}%", 100.0 * w[2]) } else { String::new() };
                     p.advice.push(format!(
                         "Analytics, win chance: go {:.0}%{punt}{kick}. Teams convert 4th and {togo} about {:.0}% of the time.",
                         100.0 * w[0],
@@ -10120,19 +10165,10 @@ impl<'a> Game<'a> {
     }
 
     /// The model's win chance of going, punting and kicking on this 4th
-    /// down (no analyst's error), and the chance to convert.
-    fn fourth_model(&self, o: usize, make: f64) -> [f32; 4] {
-        let sit = self.situation();
-        let (conv, go, punt, fg) = calling::fourth_values(&sit, make);
-        if let Some(ot) = sit.fourth.ot {
-            let [go, punt, fg] = ot.win.map(|x| x as f32);
-            return [go, punt, fg, conv as f32];
-        }
-        let len = 4.0 * self.rules().quarter;
-        let left = if self.ot { 300.0 } else { self.game_left() };
-        let lead = self.diff(o) as f64;
-        let wp = |ev: f64| live::win_prob(lead, ev, left, len) as f32;
-        [wp(go), wp(punt), if make > 0.05 { wp(fg) } else { 0.0 }, conv as f32]
+    /// down (no analyst's error): in overtime with what the possession has
+    /// to do, otherwise `fourth_worth`. 0 for a kick nobody would try.
+    fn fourth_model(&self, worth: &calling::FourthWorth, ot: Option<calling::Overtime4th>) -> [f64; 3] {
+        ot.map_or([worth.go(), worth.punt, worth.kick.unwrap_or(0.0)], |o| o.win)
     }
 
     /// Your timeout.

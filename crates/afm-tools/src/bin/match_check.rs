@@ -1510,10 +1510,18 @@ fn main() {
             }
             let o = p.offense.min(1);
             let diff = p.score[o] - p.score[1 - o];
+            let left = p.clock + if p.quarter % 2 == 1 { ko_book.quarter } else { 0.0 };
             *m.entry("fourth_n").or_default() += 1.0;
             *m.entry("fourth_n_go").or_default() += go as u8 as f64;
-            *m.entry("fourth_table").or_default() +=
-                afm_engine::game::tables::real_fourth_go_rate(p.togo, p.yardline_100, diff, level != Level::NFL);
+            *m.entry("fourth_table").or_default() += afm_engine::game::tables::real_fourth_go_share(
+                p.togo,
+                p.yardline_100,
+                diff,
+                p.quarter,
+                left,
+                1.5,
+                level != Level::NFL,
+            );
         }
         // Drives: a new one starts when the offense changes.
         let mut last: Option<usize> = None;

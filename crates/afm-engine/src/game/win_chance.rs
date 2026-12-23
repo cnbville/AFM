@@ -645,6 +645,41 @@ pub fn overtime_fourth(p: &Params, s: &State, conv: f64, make: f64, over: [f64; 
     ]
 }
 
+/// The seconds a fourth down takes before the next snap: a play from
+/// scrimmage, a punt with its return, a field goal.
+const FOURTH_SECS: [f64; 3] = [6.0, 9.0, 5.0];
+
+/// The offense's win chance after each way a fourth down can end, in
+/// regulation: converted, turned over on downs, punted to `punt` yards from
+/// the other side's goal, a field goal made, and one missed with the ball
+/// going over `miss` yards out. The game is over once its clock is out.
+pub fn fourth_ends(p: &Params, s: &State, punt: f64, miss: f64) -> [f64; 5] {
+    let after = |lead: f64, secs: f64, mine: Option<f64>, yl: f64| -> f64 {
+        let clock = s.clock - secs;
+        if clock <= 0.0 && s.quarter >= 4 {
+            return settle(lead);
+        }
+        let now = State { clock: clock.max(1.0), ..*s };
+        match mine {
+            Some(yl) => chance(p, &State { lead, down: 1, togo: 10.0_f64.min(yl), yl, ..now }),
+            None => 1.0 - chance(p, &other(&now, lead, yl.clamp(1.0, 99.0), s.answering)),
+        }
+    };
+    let [play, kick, goal] = FOURTH_SECS;
+    let kept = if s.togo >= s.yl {
+        after(s.lead + 6.0 + p.try_pts, play, None, p.start)
+    } else {
+        after(s.lead, play, Some(s.yl - s.togo), 0.0)
+    };
+    [
+        kept,
+        after(s.lead, play, None, 100.0 - s.yl),
+        after(s.lead, kick, None, punt),
+        after(s.lead + 3.0, goal, None, p.start),
+        after(s.lead, goal, None, miss),
+    ]
+}
+
 /// The home team's chance before a play in the log, with the home side's
 /// expected margin before the game (`home_spread`, 0 with no line). A
 /// play in college or high school overtime needs to know whether its side

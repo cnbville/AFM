@@ -12,6 +12,7 @@ use super::guess::{self, Guess};
 use super::playbook::*;
 use super::roster::{Caller, Front, NICKEL_RANGE, NICKEL_SPREAD, NICKEL_TYPICAL, OffScheme, Shell, Staff};
 use super::tables::{self, Clock};
+use super::win_chance::{Params, State, fourth_ends};
 use crate::player::Level;
 use crate::rng::{Rng, clamp};
 
@@ -589,13 +590,65 @@ impl Default for FourthRead {
     }
 }
 
-/// The chance to convert on fourth down from the yards to go (real NFL:
-/// about 70% on fourth and 1, 50% on fourth and 5, 33% on fourth and 10),
-/// moved on its log odds by the matchup (`FourthRead::conv`).
-fn fourth_conv(togo: f64, edge: f64) -> f64 {
-    let base = clamp(0.70 * (-0.085 * (togo - 1.0)).exp(), 0.12, 0.75);
-    let lo = (base / (1.0 - base)).ln() + edge;
-    clamp(1.0 / (1.0 + (-lo).exp()), 0.05, 0.9)
+/// What a fourth down is worth to the side with the ball, on one scale: win
+/// chances in a game (`Game::fourth_worth`), expected points from the spot
+/// alone (`fourth_ev`). Kept and lost are the first down made and missed.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct FourthWorth {
+    pub conv: f64,
+    pub kept: f64,
+    pub lost: f64,
+    pub punt: f64,
+    /// The field goal, its make counted; None from past the kicker's range.
+    pub kick: Option<f64>,
+    /// How much more the field goal is worth than the punt in points, the
+    /// other side's next ball counted (0 where the whole scale is points).
+    pub points: f64,
+    /// The same fourth down for the typical sides behind the real go rates:
+    /// how far the chance to convert stands above what going needs
+    /// (`FourthWorth::room`).
+    pub typical: f64,
+}
+
+impl FourthWorth {
+    pub fn go(&self) -> f64 {
+        self.conv * self.kept + (1.0 - self.conv) * self.lost
+    }
+    /// The better of the punt and the field goal.
+    pub fn best(&self) -> f64 {
+        self.kick.map_or(self.punt, |k| k.max(self.punt))
+    }
+    /// How far the chance to convert stands above the chance going for it
+    /// needs to beat the better kick. Nothing when the call hardly matters.
+    pub fn room(&self) -> f64 {
+        let swing = self.kept - self.lost;
+        if swing < 0.002 {
+            return 0.0;
+        }
+        clamp(self.conv - (self.best() - self.lost) / swing, -1.0, 1.0)
+    }
+}
+
+/// The log odds of converting by the exact yards to go, as the engine's own
+/// fourth downs go (NFL then below it, 3,200 games each, straight between
+/// the steps): 70% and 75% with a yard to go, 60% and 61% with two, 44% and
+/// 40% with five, 24% and 22% with ten. The real NFL's go 70, 60, 54 and
+/// 31%. The old curve stood above the engine's own from three yards out.
+const CONV_YARDS: [f64; 12] = [0.4, 1.0, 1.75, 2.5, 3.5, 5.0, 7.0, 9.0, 11.5, 14.0, 18.0, 25.0];
+const CONV_ODDS: [[f64; 12]; 2] = [
+    [1.02, 0.87, 0.47, 0.33, 0.04, -0.25, -0.72, -0.98, -1.4, -1.8, -2.6, -3.2],
+    [1.38, 1.1, 0.55, 0.28, 0.0, -0.4, -0.82, -1.0, -1.6, -2.0, -2.6, -3.5],
+];
+
+/// The chance to convert on fourth down from the exact yards to go, moved on
+/// its log odds by the matchup (`FourthRead::conv`).
+pub fn fourth_conv(togo: f64, edge: f64, college: bool) -> f64 {
+    let odds = &CONV_ODDS[college as usize];
+    let t = clamp(togo, CONV_YARDS[0], CONV_YARDS[11]);
+    let k = CONV_YARDS[1..11].iter().filter(|&&y| t > y).count();
+    let f = (t - CONV_YARDS[k]) / (CONV_YARDS[k + 1] - CONV_YARDS[k]);
+    let lo = odds[k] + f * (odds[k + 1] - odds[k]) + edge;
+    clamp(1.0 / (1.0 + (-lo).exp()), 0.02, 0.93)
 }
 
 impl Situation {
@@ -3340,72 +3393,102 @@ pub enum FourthDown {
     FieldGoal,
 }
 
-/// Fourth down (topic 4.2): expected points of going, punting and kicking
-/// from the real EP table, then the head coach's own lean. Sharp and
-/// aggressive coaches follow the numbers; weaker ones stay too cautious.
-pub fn fourth_down(staff: &Staff, sit: &Situation, level: Level, fg_make: f64, rng: &mut Rng) -> FourthDown {
-    let y = sit.yardline_100;
-    let togo = sit.togo;
-    // Behind late, a gambler goes for it more and a tight coach less (topic 6.5).
-    // It is the head coach's call, whoever calls the plays.
+/// Fourth down: what real coaches do here, then this coach and these teams.
+/// The real go rate reads the exact yards to go, the spot, the score, the
+/// quarter and its clock (`tables::real_fourth_go`), so what a team needs
+/// late is in it, minute by minute, and the first quarter plays like one. On
+/// its log odds the call moves by
+///
+/// - what these teams change: how much more room the chance to convert has
+///   over what going needs than it has for the typical sides behind the
+///   real rates (their line and receivers against this defense, their own
+///   kicker, punter and level: `FourthWorth::room`, `GO_ROOM`);
+/// - the head coach's boldness, whoever calls the plays, and his nerve when
+///   behind (`GO_BOLD`; topic 6.5);
+///
+/// and his game management moves him toward the better call, or away from it
+/// below his level's norm (`GO_SHARP`). When neither kick leaves a chance to
+/// win and going does, he goes. Otherwise the better kick is by its worth on
+/// this score and clock. Overtime asks first what the possession has to do
+/// (`overtime_fourth`).
+pub fn fourth_down(staff: &Staff, sit: &Situation, level: Level, worth: &FourthWorth, rng: &mut Rng) -> FourthDown {
+    let gm = staff.game_management;
     let bold = staff.bold();
     let agg = bold.aggressiveness + 4.0 * bold.nerve * sit.pressure();
     // Overtime's own needs first.
     if let Some(ot) = &sit.fourth.ot {
-        if let Some(c) = overtime_fourth(ot, sit, level, staff.game_management, agg, rng) {
+        if let Some(c) = overtime_fourth(ot, sit, level, gm, agg, rng) {
             return c;
         }
     }
-    // The values from the level's tables and the two teams (engine gaps
-    // item 20: `FourthRead`).
-    let (_, ev_go, ev_punt, ev_fg) = fourth_values(sit, fg_make);
-    let mut ev_go_adj = ev_go;
-    // The scoreboard late: a team that must score goes; a team ahead plays it safe.
-    let late = sit.quarter >= 4 && sit.game_left < 300.0;
-    // A beaten team that has given up plays it straight.
-    if late && sit.score_diff < 0 && !sit.concede {
-        let need = -sit.score_diff;
-        if need > 3 || sit.game_left < 120.0 {
-            ev_go_adj += 1.2 + (300.0 - sit.game_left) / 100.0;
-        }
-    }
-    if late && sit.score_diff > 0 {
-        ev_go_adj -= 0.6;
-    }
-    let gm = staff.game_management;
-    // Caution: what a coach needs to see before he goes for it.
-    let margin = 0.06 * (11.0 - agg) + 0.03 * (11.0 - gm) + 0.35;
-    let noise = rng.normal(0.0, 0.5 * (1.3 - gm / 20.0));
-    // A long miss costs a coach more than its points: past 50 yards he wants
+    // A long miss costs a coach more than its worth: past 50 yards he wants
     // the kick to beat the punt by more the longer it is, a bold coach less
     // (`LONG_KICK_CAUTION`; engine gaps item 11).
-    let kick_yards = y + super::flow::kick_add();
-    let caution = LONG_KICK_CAUTION * (kick_yards - 50.0).max(0.0) * clamp(1.5 - agg / 20.0, 0.5, 1.5);
-    let best_kick = if ev_fg > ev_punt + caution && fg_make > 0.3 {
-        (FourthDown::FieldGoal, ev_fg)
-    } else {
-        (FourthDown::Punt, ev_punt)
+    let kick_yards = sit.yardline_100 + super::flow::kick_add();
+    let caution = LONG_KICK_CAUTION
+        * (kick_yards - 50.0).max(0.0)
+        * clamp(1.5 - agg / 20.0, 0.5, 1.5)
+        * (worth.kept - worth.lost).max(0.0);
+    let kick = match worth.kick {
+        Some(k) if k + POINT_TAKEN * worth.points > worth.punt + caution => FourthDown::FieldGoal,
+        _ => FourthDown::Punt,
     };
-    // Real coaches still mostly kick: the real go rate as a habit. In the
-    // NFL it is the rate outside the late window the last line fills itself
-    // (nflverse 2021-2025: 0.18 of the real 1.46 tries a team game came in
-    // the fourth quarter's last 2:30 down four or more; counted twice, they
-    // helped NFL teams to 1.90 tries a game, minor bug 142).
-    let habit = tables::real_fourth_go_habit(togo, y, sit.score_diff, sit.college);
-    // How far he trusts the numbers over the habit. The real rates are every
-    // kind of coach together, so the level's typical coach keeps the habit;
-    // a sharper, bolder one moves toward what the numbers say, a weaker or
-    // more cautious one away from it (every coach used to follow them on
-    // top of the habit, minor bug 142; proposed, not confirmed).
-    let follow = follow_share(gm, agg) - follow_share(super::rules::coach_norm(level), 10.0);
-    let says = if ev_go_adj + noise > best_kick.1 + margin { 1.0 } else { 0.0 };
-    let go = rng.chance(clamp(habit + follow * (says - habit), 0.0, 1.0));
-    if go || (late && sit.score_diff < -3 && sit.game_left < 150.0 && !sit.concede) {
-        FourthDown::Go
-    } else {
-        best_kick.0
+    let go = worth.go();
+    if sit.score_diff < 0 && !sit.concede && go > LAST_CHANCE && worth.best() < 0.1 * go {
+        return FourthDown::Go;
     }
+    let real = tables::real_fourth_go(
+        sit.togo,
+        sit.yardline_100,
+        sit.score_diff,
+        sit.quarter,
+        sit.half_left,
+        sit.timeouts as f64,
+        sit.college,
+    );
+    let room = worth.room();
+    let odds = GO_POOLED * real
+        + clamp(GO_ROOM * (room - worth.typical), -GO_ROOM_MOST, GO_ROOM_MOST)
+        + GO_BOLD * (agg - 10.0);
+    let p = 1.0 / (1.0 + (-odds).exp());
+    let says = if room > 0.0 { 1.0 } else { 0.0 };
+    let follow = clamp(GO_SHARP * (gm - super::rules::coach_norm(level)), -0.15, 0.15);
+    if rng.chance(clamp(p + follow * (says - p), 0.0, 1.0)) { FourthDown::Go } else { kick }
 }
+
+/// The go call's log odds for the whole of the room (`FourthWorth::room`).
+/// Real coaches' log odds of going move 2.5 to 4.0 for a point an offensive
+/// play of their own offense's season where the log odds of converting move
+/// 1.5, about two for one, and a point of conversion's log odds is worth a
+/// quarter in chance (nflverse and cfbfastR 2021-25; proposed, not
+/// confirmed).
+const GO_ROOM: f64 = 8.0;
+/// The most the teams move it either way (proposed, not confirmed).
+const GO_ROOM_MOST: f64 = 3.0;
+/// The go call's log odds a point of the head coach's boldness about the
+/// typical 10. Real head coaches spread 0.41 (NFL) and 0.43 (FBS) about the
+/// typical call on the same fourth downs over a career and 0.46 and 0.60
+/// over a season (`fourth_go_calls.csv`'s sources); boldness spreads about
+/// 3.5 points (proposed, not confirmed; it moved the rate by a hundredth a
+/// point, so the boldest and the most careful coach called alike).
+const GO_BOLD: f64 = 0.12;
+/// The real rate pools coaches of every nerve and teams of every strength,
+/// which draws its log odds toward even; one typical coach's stand this much
+/// farther out (the usual correction, the root of 1 + 0.35 of the spread's
+/// square, for a spread of 0.5 in log odds). Without it the coaches together
+/// went a tenth more often than the real rate they were built on.
+const GO_POOLED: f64 = 1.045;
+/// How far a point of game management over the level's norm moves him toward
+/// the better call (proposed, not confirmed).
+const GO_SHARP: f64 = 0.012;
+/// What a point is worth to a coach when it no longer moves the win chance:
+/// real sides far ahead or far behind still take the field goal over a punt
+/// in range (proposed, not confirmed; a point is worth about 0.03 of win
+/// chance early in an even game).
+const POINT_TAKEN: f64 = 0.002;
+/// A side behind with a win chance below this whatever it does plays it as
+/// real beaten teams do (proposed, not confirmed).
+const LAST_CHANCE: f64 = 0.005;
 
 /// The shortest odds a coach sends his kicker out on when only this kick or
 /// the first down keeps the game going (the old overtime rule's own line).
@@ -3447,20 +3530,14 @@ fn overtime_fourth(
     Some(if go { FourthDown::Go } else { FourthDown::FieldGoal })
 }
 
-/// The numbers behind a fourth down, for the analytics staff (game day
-/// topic 6): the chance to convert and the expected points of going,
-/// punting and kicking, from the same real tables `fourth_down` uses.
-pub fn fourth_values(sit: &Situation, fg_make: f64) -> (f64, f64, f64, f64) {
-    fourth_ev_read(sit.yardline_100, sit.togo, fg_make, sit.college, sit.fourth)
-}
-
 /// How much more than the punt a long field goal must be worth to a coach
-/// of average boldness, in points a yard past 50: real NFL coaches kick from
+/// of average boldness, a yard past 50, as a share of what the first down
+/// is worth over the turnover: real NFL coaches kick from
 /// their 39-41 a quarter of the time and punt a third (nflverse 2024-25,
 /// outside a half's last two minutes), where the expected points say kick;
 /// the coach's own aggressiveness scales it from half to one and a half
 /// (proposed, not confirmed).
-pub const LONG_KICK_CAUTION: f64 = 0.04;
+pub const LONG_KICK_CAUTION: f64 = 0.009;
 
 /// Where a punt from `y` yards out leaves the other team, as its distance
 /// to the goal: a 41-yard net from deep in his end; from their side of
@@ -3481,31 +3558,79 @@ pub fn punt_start_net(y: f64, net: f64) -> f64 {
     100.0 - (y - net).max(12.0)
 }
 
-/// `fourth_values` from the spot alone (yards to the goal, yards to go):
-/// also what the morning-after bots read your calls with (lane 8). Below
-/// the NFL it reads the college table.
+/// The numbers behind a fourth down from the spot alone (yards to the goal,
+/// yards to go): the chance to convert and the expected points of going,
+/// punting and kicking. The morning-after bots read your calls with it
+/// (lane 8). Below the NFL it reads the college table.
 pub fn fourth_ev(y: f64, togo: f64, fg_make: f64, college: bool) -> (f64, f64, f64, f64) {
-    fourth_ev_read(y, togo, fg_make, college, FourthRead::default())
+    let w = fourth_ev_worth(y, togo, fg_make, college, FourthRead::default());
+    (w.conv, w.go(), w.punt, w.kick.unwrap_or(0.0))
 }
 
-/// `fourth_ev` with the two teams and the level read in (engine gaps item
-/// 20): the chance to convert moved by the matchup, the punter's own net
-/// punt and the level's spot for a miss.
-pub fn fourth_ev_read(y: f64, togo: f64, fg_make: f64, college: bool, read: FourthRead) -> (f64, f64, f64, f64) {
-    let conv = fourth_conv(togo, read.conv);
+/// A fourth down's worth in expected points, with the two teams and the
+/// level read in (engine gaps item 20): the chance to convert moved by the
+/// matchup, the punter's own net punt and the level's spot for a miss. For
+/// where there is no clock to read a win chance from (an overtime of
+/// series).
+pub fn fourth_ev_worth(y: f64, togo: f64, fg_make: f64, college: bool, read: FourthRead) -> FourthWorth {
     let ep = |d: u8, t: f64, y: f64| tables::expected_points_in(college, d, t, y);
     let after_score = 0.95;
-    let go_ok = if togo >= y { 6.95 - after_score } else { ep(1, 10.0_f64.min(y - togo), y - togo) };
-    let go_fail = -ep(1, 10.0, 100.0 - y);
-    let ev_go = conv * go_ok + (1.0 - conv) * go_fail;
-    // Where the opponent starts after the punt, as its distance to the goal:
-    // the punter's own net, pinned at their 12 (`punt_start_net`).
-    let opp_punt = punt_start_net(y, read.punt);
-    let ev_punt = -ep(1, 10.0, opp_punt.min(99.0));
-    // A miss gives them the ball back from the level's spot (or the 20).
-    let opp_miss = (100.0 - y - read.miss_back).min(80.0);
-    let ev_fg = fg_make * (3.0 - after_score) + (1.0 - fg_make) * -ep(1, 10.0, opp_miss.max(1.0));
-    (conv, ev_go, ev_punt, ev_fg)
+    let worth = |make: f64, read: FourthRead| {
+        // Where the opponent starts after the punt, as its distance to the
+        // goal: the punter's own net, pinned at their 12
+        // (`punt_start_net`). A miss gives them the ball back from the
+        // level's spot (or the 20).
+        let opp_punt = punt_start_net(y, read.punt);
+        let opp_miss = (100.0 - y - read.miss_back).min(80.0);
+        FourthWorth {
+            conv: fourth_conv(togo, read.conv, college),
+            kept: if togo >= y { 6.95 - after_score } else { ep(1, 10.0_f64.min(y - togo), y - togo) },
+            lost: -ep(1, 10.0, 100.0 - y),
+            punt: -ep(1, 10.0, opp_punt.min(99.0)),
+            kick: Some(make * (3.0 - after_score) + (1.0 - make) * -ep(1, 10.0, opp_miss.max(1.0))),
+            points: 0.0,
+            typical: 0.0,
+        }
+    };
+    let usual = worth(typical_make(y, college), FourthRead { miss_back: read.miss_back, ..FourthRead::default() });
+    FourthWorth { typical: usual.room(), ..worth(fg_make, read) }
+}
+
+/// A fourth down's worth in win chances, from the score, the clock and the
+/// timeouts (`win_chance::fourth_ends`): the teams' read, and the field
+/// goal's chance (None when nobody would try it).
+pub fn fourth_wins(p: &Params, s: &State, read: FourthRead, make: Option<f64>) -> FourthWorth {
+    let college = p.level != Level::NFL;
+    let miss = (100.0 - s.yl - read.miss_back).min(80.0);
+    let [kept, lost, punt, good, bad] = fourth_ends(p, s, punt_start_net(s.yl, read.punt), miss);
+    let kick = |make: f64| make * good + (1.0 - make) * bad;
+    let theirs = typical_make(s.yl, college);
+    let usual = FourthWorth {
+        conv: fourth_conv(s.togo, 0.0, college),
+        kept,
+        lost,
+        punt,
+        kick: (theirs > 0.3).then(|| kick(theirs)),
+        points: 0.0,
+        typical: 0.0,
+    };
+    let points = make.map_or(0.0, |m| {
+        let w = fourth_ev_worth(s.yl, s.togo, m, college, read);
+        w.kick.unwrap_or(w.punt) - w.punt
+    });
+    FourthWorth {
+        conv: fourth_conv(s.togo, read.conv, college),
+        kick: make.map(kick),
+        points,
+        typical: usual.room(),
+        ..usual
+    }
+}
+
+/// The typical kicker's chance from here at the level the real go rates
+/// come from (the NFL's or FBS's).
+fn typical_make(y: f64, college: bool) -> f64 {
+    Params::for_level(if college { Level::FBS } else { Level::NFL }).fg_make(y)
 }
 
 /// Go for two after a touchdown (the chart, plus the coach's lean and how
