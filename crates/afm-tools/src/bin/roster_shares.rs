@@ -88,6 +88,7 @@ fn main() {
     };
     println!("{:?}; shares of the roster in percent, (real)", w.today);
     let (mut men, mut changed, mut spot) = (0usize, 0usize, 0usize);
+    let season = w.season_of(w.today);
     let mut moves = std::collections::BTreeMap::new();
     for d in [Division::FBS, Division::FCS, Division::D2, Division::NAIA, Division::D3, Division::JUCO] {
         let mut n = [0; POSITION_COUNT];
@@ -97,10 +98,15 @@ fn main() {
             for &i in &p.roster {
                 let q = &w.people[i].player;
                 n[q.position.index()] += 1;
+                // Men back from the season before, as the real count reads.
+                if w.people[i].class_of >= season {
+                    continue;
+                }
                 men += 1;
-                // Moved since he turned this age: this fall's look, for most.
+                // Moved at this fall's look: he turned a year older right
+                // after it, with the season's development.
                 if let [.., (_, from), (age, to)] = q.position_history[..]
-                    && age == q.age
+                    && age + 1 == q.age
                 {
                     spot += 1;
                     if group(from) != group(to) {
@@ -130,7 +136,7 @@ fn main() {
     row("HS", w.high_schools.len(), &hs, None);
     let pct = |k: usize| 100.0 * k as f64 / men.max(1) as f64;
     println!(
-        "college men who changed position this year: {:.1}%, group {:.1}% (real {REAL_CHANGED})",
+        "returning college men moved to another spot this fall: {:.1}%, to another group {:.1}% (real {REAL_CHANGED})",
         pct(spot),
         pct(changed)
     );
