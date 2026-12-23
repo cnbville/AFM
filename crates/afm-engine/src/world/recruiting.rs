@@ -7114,6 +7114,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let mut stood: Vec<Vec<Stood>> = vec![Vec::new(); pool.len()];
     let guided: Vec<bool> =
         pool.iter().map(|r| !summer && w.people[r.person].family.decider != Decider::Himself).collect();
+    #[cfg(not(feature = "debug"))]
+    let terms = &guided;
+    // The measure reads every signing's (`family_split`).
+    #[cfg(feature = "debug")]
+    let terms = &if !summer && crate::debug::family_wanted() { vec![true; pool.len()] } else { guided.clone() };
     // Whether a committed recruit's own school offered him a scholarship
     // this stage (J16).
     let mut own_offer = vec![false; pool.len()];
@@ -7825,7 +7830,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     continue;
                 }
                 offers[k].push(j);
-                if guided[k] {
+                if terms[k] {
                     let ties = fx.ties - hold(j, k);
                     let standing = if walk_on { 0.0 } else { 1.0 - rank };
                     stood[k].push(Stood { program: j, money: offer, standing, walk_on, ties, theirs: theirs(j, k) });
@@ -7960,7 +7965,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let Some((_, u, j, walk_on, special)) = best else { continue };
             held[k] = Some(Held { program: j, base: u, special, walk_on, pos: i });
             offers[k].push(j);
-            if guided[k] {
+            if terms[k] {
                 let share = listed[k].iter().find(|x| x.0 == j).map_or(1.0, |x| x.2);
                 let standing = if walk_on { 0.0 } else { 1.0 - share };
                 let ties = relationship(j, k) + feel(j, k);
@@ -8061,7 +8066,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 }
                 held[k] = Some(Held { program: j, base: u, special: false, walk_on: true, pos: i });
                 offers[k].push(j);
-                if guided[k] {
+                if terms[k] {
                     let ties = relationship(j, k) + feel(j, k);
                     stood[k].push(Stood {
                         program: j,
@@ -13630,7 +13635,9 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo, v: View) -
     if let Some(k) = p.cal.early_offers.iter().position(|o| o.0 == j) {
         u += if k == 0 { 0.02 } else { 0.01 };
     }
-    if p.cal.commit.is_some_and(|c| c.0 == j) {
+    // The word he gave holds him, and the decision; what his family would
+    // rather have doesn't change with it.
+    if v != View::Theirs && p.cal.commit.is_some_and(|c| c.0 == j) {
         u += stickiness(p, prog, w.year, heard(w, p, j)) + fought(w, p, j);
     }
     // A fence you promised around your state (talk facts lane L8).

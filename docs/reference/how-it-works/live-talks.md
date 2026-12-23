@@ -1,6 +1,7 @@
 # Live talks: how it works today
 
 A family's own wishes on both cards (`world/family_say.rs`, `split`) over main 9eeab26 on 2026-12-23, before it merged.
+
 Who asks for you, and why (screen gaps 12-22, gap 8: `coming::wait`, `waiting`, `him_words`; `lane_core/asking.rs`) built over main e2704ac on 2026-12-23, before it merged.
 
 A recruit's hand only with a college seat, and AI staffs' promises weighing his wants without it (`wanting::own`), over main 998a942 on 2026-12-23, before it merged.

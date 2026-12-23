@@ -2490,10 +2490,10 @@ impl World {
     /// The programs a family can have grown up with, by state and across the
     /// country, each with how many people it pulls (its fan base and its
     /// tradition).
-    fn fan_bases(&self) -> (Vec<Vec<(usize, f64)>>, Vec<(usize, f64)>) {
+    fn fan_bases(&self) -> (Vec<FanBases>, FanBases) {
         let year = self.year;
-        let mut by_state: Vec<Vec<(usize, f64)>> = vec![Vec::new(); 51];
-        let mut national: Vec<(usize, f64)> = Vec::new();
+        let mut by_state: Vec<FanBases> = vec![Vec::new(); 51];
+        let mut national: FanBases = Vec::new();
         for p in &self.programs {
             if !matches!(p.division, Division::FBS | Division::FCS) || !p.plays(year) {
                 continue;
@@ -2937,6 +2937,9 @@ fn new_kid(
         later: Default::default(),
     }
 }
+
+/// Programs, each with how many people it pulls (`World::fan_bases`).
+type FanBases = Vec<(usize, f64)>;
 
 /// The program at `u` (0 to 1) of a list weighted by its pull
 /// (`World::fan_bases`).

@@ -156,7 +156,8 @@ fn a_family_and_its_son_put_different_schools_first_and_say_so() {
 #[test]
 fn a_parents_old_school_pulls_the_family_and_him_by_its_word() {
     let (mut w, boys) = offered();
-    let i = boys[0];
+    // A trainer who decides has no old school in it.
+    let i = boys.into_iter().find(|&i| w.people[i].family.decider != Decider::Handler).unwrap();
     let schools = w.people[i].cal.offers.clone();
     w.people[i].family.past = None;
     w.people[i].family.set_word(0.5);
@@ -206,7 +207,7 @@ fn a_boy_who_listens_gives_his_family_more_weight() {
     let (_, f) = families(1).remove(0);
     let word = |coachability: f64, loyalty: u8, ego: u8| {
         let (w, boys) = offered();
-        let mut p = w.people[boys[0]].player.personality.clone();
+        let mut p = w.people[boys[0]].player.personality;
         p.coachability = coachability;
         (p.traits.loyalty, p.traits.ego) = (loyalty, ego);
         let mut f = f.clone();

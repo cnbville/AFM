@@ -22,7 +22,10 @@ use super::{Person, Stage, World};
 
 /// How far a family's feel for a school follows his: they saw the same
 /// campus and the same people on the same day (a correlation).
-const FEEL_SHARED: f64 = 0.4;
+const FEEL_SHARED: f64 = 0.2;
+/// How wide a family's feel spreads against his: it carries its own read of
+/// the staff too, where his relationship with them is kept once for both.
+const FEEL_WIDE: f64 = 1.3;
 /// The program a father played for, in his family's eyes, in appeal points
 /// (the team a boy grew up with is worth 0.18 to him, a brother he wants to
 /// follow 0.15). Family who played there is one of the ties real recruits
@@ -119,7 +122,9 @@ impl Side {
         if self.word <= 0.0 {
             return his;
         }
-        FEEL_SHARED * his + (1.0 - FEEL_SHARED * FEEL_SHARED).sqrt() * key_normal(seed ^ 0xFA_4D ^ j as u64, self.id)
+        FEEL_WIDE
+            * (FEEL_SHARED * his
+                + (1.0 - FEEL_SHARED * FEEL_SHARED).sqrt() * key_normal(seed ^ 0xFA_4D ^ j as u64, self.id))
     }
 
     /// What the family's past is worth at program `j`, led by `head`.
@@ -218,39 +223,47 @@ pub fn split(w: &World, i: usize) -> Option<Split> {
     Some(Split { his: a, theirs: b, why: why(w, i, a, b), theirs_leads: both == t })
 }
 
-/// What moves his family from his school `a` to theirs, `b`: the part of
-/// their read that differs most from his.
+/// What moves his family from his school `a` to theirs, `b`: something `b`
+/// is better at in their own eyes, and the one of those where they part from
+/// him most.
 fn why(w: &World, i: usize, a: usize, b: usize) -> Why {
+    use super::recruiting::{FEEL_SD, feel_seed, parts_by};
     let p = &w.people[i];
     let side = Side::of(w, p);
     let head = |j: usize| w.programs[j].head_coach;
     let (ta, tb) = (side.ties(a, head(a)), side.ties(b, head(b)));
-    let parts = |v: View, j: usize| super::recruiting::parts_by(w, i, j, v);
-    let (fa, fb, ha, hb) = (parts(View::Theirs, a), parts(View::Theirs, b), parts(View::His, a), parts(View::His, b));
-    let d = |k: usize| (fb[k] - fa[k]) - (hb[k] - ha[k]);
-    // The seventh part is everything else: his state and the team he grew up
-    // with count by how much home does, and the feel and the past are
-    // theirs.
+    let theirs = [parts_by(w, i, a, View::Theirs), parts_by(w, i, b, View::Theirs)];
+    let his = [parts_by(w, i, a, View::His), parts_by(w, i, b, View::His)];
+    // How far `b` is ahead on part `k`, for them and for him.
+    let ahead = |k: usize| (theirs[1][k] - theirs[0][k], his[1][k] - his[0][k]);
+    let seed = feel_seed(w, p);
+    let people = (
+        FEEL_SD * (side.their_feel(seed, b) - side.their_feel(seed, a)),
+        FEEL_SD * (side.his_feel(seed, b) - side.his_feel(seed, a)),
+    );
     let past: f64 = (0..3).map(|k| tb[k] - ta[k]).sum();
-    let seed = super::recruiting::feel_seed(w, p);
-    let gap = |j: usize| super::recruiting::FEEL_SD * (side.their_feel(seed, j) - side.his_feel(seed, j));
-    let people = gap(b) - gap(a);
+    // The seventh part is everything else: his state and the team he grew up
+    // with count by how much home does, and the feel and the past are their
+    // own lines here.
+    let (home, rest) = (ahead(0), ahead(6));
+    let home = (home.0 + rest.0 - past - people.0, home.1 + rest.1 - people.1);
     let list = [
-        (Why::Home, d(0) + d(6) - past - people),
-        (Why::PlayingTime, d(1)),
-        (Why::Money, d(2)),
-        (Why::Development, d(3)),
-        (Why::Winning, d(4)),
-        (Why::Academics, d(5)),
-        (Why::Parent, tb[0] - ta[0]),
-        (Why::Brother, tb[1] - ta[1]),
-        (Why::Coach, tb[2] - ta[2]),
+        (Why::Home, home),
+        (Why::PlayingTime, ahead(1)),
+        (Why::Money, ahead(2)),
+        (Why::Development, ahead(3)),
+        (Why::Winning, ahead(4)),
+        (Why::Academics, ahead(5)),
+        (Why::Parent, (tb[0] - ta[0], 0.0)),
+        (Why::Brother, (tb[1] - ta[1], 0.0)),
+        (Why::Coach, (tb[2] - ta[2], 0.0)),
         (Why::People, people),
     ];
-    let mut best = list[0];
-    for x in &list[1..] {
-        if x.1 > best.1 {
-            best = *x;
+    let mut best = (Why::People, f64::NEG_INFINITY);
+    for (x, (they, he)) in list {
+        let by = they.min(they - he);
+        if by > best.1 {
+            best = (x, by);
         }
     }
     best.0
@@ -293,13 +306,17 @@ impl Split {
             _ => "They have the last word",
         };
         let handler = p.family.decider == Decider::Handler;
+        let draw = self.draw("your").replace("he'd", "you'd");
+        let (they, draw, care) = if handler {
+            ("he", draw.replace("they trust", "he trusts"), "You owe him and don't run him down")
+        } else {
+            ("they", draw, "You love them and don't run them down")
+        };
         format!(
-            "You and {who} don't agree on where: you'd pick {}, {} would rather have you at {}, {}. {last}. You love \
-             them and don't run them down; you say it when it fits, and never as a complaint about them",
+            "You and {who} don't agree on where: you'd pick {}, {they} would rather have you at {}, {draw}. {last}. \
+             {care}; you say it when it fits, and never as a complaint",
             w.program_name(self.his),
-            if handler { "he" } else { "they" },
             w.program_name(self.theirs),
-            self.draw("your").replace("he'd", "you'd"),
         )
     }
 
@@ -322,11 +339,16 @@ impl Split {
 
     /// The disagreement said out loud with no school named, by him or by
     /// whoever decides for him.
-    pub fn said(&self, himself: bool) -> String {
+    pub fn said(&self, himself: bool, handler: bool) -> String {
         let x = self.plain();
         if himself {
             let x = x.replace("he'd", "I'd").replace("his brother", "my brother");
-            format!("We don't all see it the same yet, though. My family would rather have me {x}.")
+            if handler {
+                let x = x.replace("they trust", "he trusts");
+                format!("We don't see it the same yet, though. My trainer would rather have me {x}.")
+            } else {
+                format!("We don't all see it the same yet, though. My family would rather have me {x}.")
+            }
         } else {
             format!("He and I don't see it the same yet, though. I'd rather have him {x}.")
                 .replace("they trust", "I trust")
@@ -356,7 +378,10 @@ pub fn file_words(w: &World, i: usize) -> Option<String> {
     let s = split(w, i)?;
     let handler = w.people[i].family.decider == Decider::Handler;
     Some(if handler {
-        format!("They don't agree on where: the trainer wants him {}.", s.plain())
+        format!(
+            "He and his trainer don't agree on where: the trainer wants him {}.",
+            s.plain().replace("they trust", "he trusts")
+        )
     } else {
         format!("He and his family don't agree on where: they want him {}.", s.plain())
     })
@@ -389,6 +414,24 @@ pub(crate) fn draw_past(
     }
     let list = if local.is_empty() || u(0x57B2) >= near { national } else { local };
     p.family.past = pick(list, u(0x57B3)).map(|t| u16::try_from(t).expect("a program index"));
+}
+
+/// How recruit `i` and his family read the offers he holds today, signed or
+/// not (`family_split`): how many, whether they put different schools first,
+/// and whether each would mind the other's.
+#[cfg(feature = "debug")]
+pub fn apart(w: &World, i: usize) -> Option<(usize, bool, bool)> {
+    let schools = super::front_office::college::offered_by(w, i);
+    if schools.len() < 2 {
+        return None;
+    }
+    let read = |v: View| {
+        let a = super::recruiting::appeals_by(w, i, &schools, v);
+        ((1..a.len()).fold(0, |k, x| if a[x] > a[k] { x } else { k }), a)
+    };
+    let ((h, his), (t, theirs)) = (read(View::His), read(View::Theirs));
+    let mind = theirs[t] - theirs[h] > SPLIT_GAP && his[h] - his[t] > SPLIT_GAP;
+    Some((schools.len(), h != t, h != t && mind))
 }
 
 /// A file from before families had wishes of their own: the high schoolers

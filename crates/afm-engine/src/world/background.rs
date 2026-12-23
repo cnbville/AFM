@@ -325,7 +325,11 @@ pub fn generate_family(bg: &Background, structure_hint: Option<FamilyStructure>,
 /// `family_split` so that families put another of his offers first about as
 /// often as real ones do (36% of college-bound seniors weren't usually in
 /// step with their parents on whether a school fit, Zinch, 600 seniors).
-const SHARED: f64 = 0.2;
+const SHARED: f64 = 0.1;
+/// How much further a family's first concern stands out from the rest than
+/// its circumstances alone would put it: most families have one or two things
+/// they judge every school by. Proposed, not confirmed.
+const CONCERN: f64 = 1.5;
 /// How much a family's word counts, by who decides: himself, a parent or
 /// grandparent, a handler. Over every boy it averages under a half: students
 /// hold more sway than their parents but not full control (Huntington-Klein,
@@ -365,21 +369,21 @@ pub(crate) fn own_wishes(bg: &Background, f: &mut Family, seed: u32) {
         }
     } else {
         Wants {
-            money: r.range(0.02, 0.14) + poor * r.range(0.0, 0.42),
-            close_to_home: 0.45 * r.next().powf(1.2) + 0.08 * bg.home_stability + when(one, 0.03) + when(grand, 0.06)
+            money: r.range(0.02, 0.14) + poor * r.range(0.0, 0.38),
+            close_to_home: 0.36 * r.next().powf(1.2) + 0.08 * bg.home_stability + when(one, 0.03) + when(grand, 0.06)
                 - when(absent, 0.08),
-            playing_time: r.range(0.02, 0.22) + when(f.parent_style == ParentStyle::LoudAtGames, 0.08),
-            academics: r.range(0.0, 0.22) + 0.08 * bg.money + when(grand, 0.03),
-            development: r.range(0.02, 0.22)
+            playing_time: r.range(0.02, 0.25) + when(f.parent_style == ParentStyle::LoudAtGames, 0.08),
+            academics: r.range(0.0, 0.23) + 0.08 * bg.money + when(grand, 0.03),
+            development: r.range(0.02, 0.25)
                 + match f.bloodline {
                     Bloodline::None => 0.0,
                     Bloodline::CollegePlayer => 0.05,
                     Bloodline::NflPlayer => 0.12,
                 },
-            prestige: r.range(0.0, 0.2) + when(f.parent_style == ParentStyle::SocialMedia, 0.08),
+            prestige: r.range(0.0, 0.26) + when(f.parent_style == ParentStyle::SocialMedia, 0.08),
         }
     };
-    let drawn = drawn.with(&drawn, |x, _| x.max(0.0)).normalized();
+    let drawn = drawn.with(&drawn, |x, _| x.max(0.0).powf(CONCERN)).normalized();
     let theirs = f.own_wants.with(&drawn, |own, fam| SHARED * own + (1.0 - SHARED) * fam);
     let at = match f.decider {
         Decider::Himself => 0,

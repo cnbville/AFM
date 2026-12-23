@@ -1696,7 +1696,7 @@ fn decides(w: &mut World, s: &mut Scene, t: &Talk) {
     let name = who(w, t);
     s.them(&name, x, Some(note_words.into()));
     if let Some(d) = split {
-        s.them(&name, d.said(himself), crate::world::family_say::file_words(w, t.i));
+        s.them(&name, d.said(himself, code == 3), crate::world::family_say::file_words(w, t.i));
     }
     note(w, t, code, Ev::Decides, None);
 }
