@@ -22,16 +22,24 @@
 I.gdlead = '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8v6M8 11h6"/>';
 CRUMBS.groundleads = "Leads";
 
-const GL = { id: null, ask: null, pin: null };
+const GL = { id: null, ask: null, pin: null, tab: null, order: [], f: { read: "cleared", pos: "", cls: "", how: "" } };
 const glIni = (name, size = 28) => `<span class="gl-ini" style="--s:${size}px">${esc((name || "?").split(/[\s,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase())}</span>`;
 const glLast = (n) => { const w = (n || "").split(" ").filter(Boolean); while (w.length > 1 && /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(w[w.length - 1])) w.pop(); return w[w.length - 1] || ""; };
 // A line he said, in quotes once (the engine's own line may carry them already).
 const glQuote = (t) => `\u201C${String(t || "").replace(/^["\u201C]+|["\u201D"]+$/g, "")}\u201D`;
 const glWord = (n) => ["no", "one", "two", "three", "four", "five", "six"][n] ?? String(n);
+const glN = (n) => Number(n || 0).toLocaleString("en-US");
+// The staff's sorts, best first, and the ones that cleared your level.
+const GL_SORT = { sure: 0, play: 1, look: 2, below: 3, waiting: 4, none: 5 };
+const glCleared = (r) => GL_SORT[r.sort] <= 2;
+// The All leads table shows this many rows at most; the count says how many match.
+const GL_ROWS = 400;
 
 screens.groundleads = async (args) => {
   const list = await api("ground_leads", {});
   const rows = list.leads || [];
+  const byId = new Map(rows.map((r) => [r.kid.id, r]));
+  const short = (list.short || []).filter((x) => byId.has(x.id));
   // The sidebar's count is the status's (read each day); a drop or an
   // offer here changes it before the next status, so the list sets it.
   if (S.status) S.status.ground_leads = rows.length;
@@ -39,18 +47,26 @@ screens.groundleads = async (args) => {
   // A closed lead's card opens from a link or the closed list (its card
   // stays on his file).
   if (args && args.id) { GL.id = +args.id; GL.pin = GL.id; delete args.id; }
-  if (!rows.some((r) => r.kid.id === GL.id) && GL.pin !== GL.id) GL.id = rows.length ? (rows.find((r) => r.ready) || rows[0]).kid.id : null;
-  title("Leads", rows.length ? `${rows.length} open` : "None open");
+  // Nothing picked (the first visit too) or a pick that left your leads:
+  // the short list's first, else the first with every blank filled, else
+  // the newest (screen gaps 12-22, gap 12).
+  if (!byId.has(GL.id) && (GL.id == null || GL.pin !== GL.id)) {
+    const first = short.length ? byId.get(short[0].id) : rows.find((r) => r.ready) || rows[0];
+    GL.id = first ? first.kid.id : null;
+  }
+  if (!GL.tab) GL.tab = short.length ? "short" : "all";
+  title("Leads", rows.length ? `${glN(rows.length)} open` : "None open");
   const shut = glShutList(list);
-  const ready = rows.filter((r) => r.ready).length;
+  const pile = list.pile || {};
   const top = (x) => {
     const sv = x ? x.services : null;
     const nextStat = sv && !sv.rated ? `<div class="gl-stat"><span>Services' next update</span><b>${esc(shortText(sv.next.date))} · ${esc(sv.next.season)}</b></div>` : "";
+    const sorted = rows.length ? `<div class="gl-stat"><span>Your staff's sort</span><b>${glN(pile.cleared)} cleared your level · ${glN(pile.sorted)} read</b></div>` : "";
     return `<div class="gl-top"><div><h1>${esc(dateText(list.today))}</h1><small>${esc(list.finder || "")}</small></div><div class="gl-sp"></div>
-      <div class="gl-stat"><span>Leads</span><b>${rows.length} open${ready ? ` · ${ready} with every blank filled` : ""}</b></div>${nextStat}
-      ${rows.length > 1 ? `<button class="st-btn primary" data-act="glnext">Next lead</button>` : ""}</div>`;
+      <div class="gl-stat"><span>Leads</span><b>${glN(rows.length)} open</b></div>${sorted}${nextStat}
+      ${GL.order.length > 1 ? `<button class="st-btn primary" data-act="glnext">Next lead</button>` : ""}</div>`;
   };
-  if (GL.id == null) {
+  if (!rows.length && GL.id == null) {
     const none = shut
       ? `<section class="gl-pb gl-none"><div class="gl-lab">No open leads</div>
       <b class="gl-h">Every lead you had has closed.</b>
@@ -59,16 +75,85 @@ screens.groundleads = async (args) => {
       <b class="gl-h">Nobody has told you about a kid yet.</b>
       <p>A lead starts when a person on your ground gives you a name: a head coach's list, a call that carries news, a tip from an alum, a kid who walks up at your camp. Your staff has to be at the schools for any of it to happen.</p>
       <div><button class="st-btn primary" data-go="groundweek">Open this week</button> <button class="st-btn glass" data-go="ground">Open the map</button></div></section>`;
+    GL.order = [];
     return `<div class="pad sl gl">${top(null)}${none}${shut}</div>`;
   }
-  const x = await api("ground_lead", { id: GL.id });
-  const CAP = 14;
-  let shown = rows.slice(0, CAP);
-  if (!shown.some((r) => r.kid.id === GL.id)) shown = [...shown.slice(0, CAP - 1), rows.find((r) => r.kid.id === GL.id)];
-  const strip = rows.length > 1 ? `<div class="gl-strip" role="group" aria-label="Your leads">${shown.map((r) => `<button class="gl-chip${r.kid.id === GL.id ? " on" : ""}" aria-pressed="${r.kid.id === GL.id}" data-act="glpick" data-id="${r.kid.id}"><span class="gl-face sm" data-face="${r.kid.id}">${glIni(r.kid.name, 26)}</span><span class="tx"><b>${esc(r.kid.name)}</b><small>${esc(r.kid.pos)} · ${r.filled}/5</small></span></button>`).join("")}${rows.length > shown.length ? `<span class="gl-more">${rows.length - shown.length} more. Next lead walks through them all.</span>` : ""}</div>` : "";
+  const tabs = stTabs('aria-label="Your leads"', [
+    ["short", "Your staff's short list", { badge: short.length }],
+    ["all", "Every lead", { badge: glN(rows.length) }],
+    ["closed", "Closed", { badge: list.closed_n || null }],
+  ], GL.tab, { act: "gltab" });
+  let view;
+  if (GL.tab === "closed") {
+    GL.order = (list.closed || []).map((c) => c.id);
+    view = shut || stEmpty("", "No lead closed in the last 30 days.", "A lead closes when he commits, signs, leaves school, gets his fourth star, you offer him, or nobody works him for two months.");
+  } else if (GL.tab === "all") {
+    view = glAll(rows);
+  } else {
+    view = glShort(short, byId, pile);
+  }
+  const x = GL.id != null ? await api("ground_lead", { id: GL.id }) : null;
   setTimeout(glFaces, 30);
-  return `<div class="pad sl gl">${top(x)}${strip}<div class="gl-grid">${glLeft(x)}${glMid(x)}${glRight(x)}</div>${shut}</div>`;
+  const card = x ? `<div class="gl-grid">${glLeft(x)}${glMid(x)}${glRight(x)}</div>` : "";
+  return `<div class="pad sl gl">${top(x)}${tabs}${view}${card}</div>`;
 };
+
+// Where the pile stands, in your staff's words.
+function glPileLine(pile) {
+  if (!pile.open) return "";
+  const parts = [`Your personnel staff has read the reels of ${glN(pile.sorted)} of your ${glN(pile.open)} leads: ${glN(pile.cleared)} cleared your level and ${glN(pile.below)} didn't.`];
+  const wait = (pile.waiting || 0) - (pile.no_reel || 0);
+  if (wait > 0) parts.push(`${glN(wait)} wait for their Mondays, after the kids who send you their film.`);
+  if (pile.no_reel) parts.push(`${glN(pile.no_reel)} have no reel to sort: a junior college mover comes with his coach's word.`);
+  return `<p class="gl-note">${esc(parts.join(" "))}</p>`;
+}
+
+// A lead's name as the way to his card.
+const glName = (r) => `<button class="gl-link" data-act="glpick" data-id="${r.kid.id}">${esc(r.kid.name)}</button>`;
+
+// The short list: the leads whose reels cleared your level, each with why.
+function glShort(short, byId, pile) {
+  GL.order = short.map((x) => x.id);
+  const line = glPileLine(pile);
+  if (!short.length) {
+    const wait = (pile.waiting || 0) - (pile.no_reel || 0);
+    return `<section class="gl-pb">${stEmpty("", "No lead's reel has cleared your level yet.", wait > 0 ? `Your personnel staff reads the pile on Mondays: ${glN(wait)} still wait.` : "A lead whose reel clears your level comes here with why.", { label: "See every lead", act: "gltab", data: { v: "all" } })}${line}</section>`;
+  }
+  const body = short.map((s) => {
+    const r = byId.get(s.id);
+    const why = (s.reasons || []).map((t, i) => `<span class="${i ? "gl-why2" : "gl-why1"}">${esc(t)}</span>`).join("");
+    return `<tr${r.kid.id === GL.id ? ' class="on"' : ""}><td>${glName(r)}</td><td>${esc(r.kid.pos)}</td><td>${esc(r.kid.year_words || "")}</td><td>${esc(r.kid.state_code || "")}</td><td class="wrap"><div class="gl-whys">${why}</div></td><td class="num">${r.filled}/5</td></tr>`;
+  }).join("");
+  const table = stTable('class="gl-tbl" data-key="glshort"', `<tr><th>Lead</th><th>Pos</th><th>Year</th><th>State</th><th>Why your staff brings him</th><th class="num">Blanks</th></tr>`, body, { text: true, sort: false, find: false, noun: ["lead", "leads"] });
+  return `<section class="gl-pb"><div class="gl-row"><div class="gl-lab">Your staff's short list</div><span class="gl-dim sm">best first, from the reels they read</span></div>${table}${line}</section>`;
+}
+
+// Every lead, as one table: filter by the staff's sort, position, class and
+// how he came, search by name or school, sort by any column.
+function glAll(rows) {
+  const F = GL.f;
+  const sorted = [...rows].sort((a, b) => (GL_SORT[a.sort] ?? 9) - (GL_SORT[b.sort] ?? 9) || String(b.since_iso).localeCompare(String(a.since_iso)) || a.kid.id - b.kid.id);
+  const reads = { cleared: glCleared, all: () => true, below: (r) => r.sort === "below", waiting: (r) => r.sort === "waiting", none: (r) => r.sort === "none" };
+  const n = (k) => rows.filter(reads[k]).length;
+  const keep = sorted.filter((r) => (reads[F.read] || reads.all)(r) && (!F.pos || r.kid.pos === F.pos) && (!F.cls || String(r.kid.class_of) === F.cls) && (!F.how || r.how === F.how));
+  const uniq = (f) => [...new Set(rows.map(f))].filter((v) => v != null && v !== "");
+  const pos = uniq((r) => r.kid.pos).sort();
+  const cls = uniq((r) => r.kid.class_of).sort();
+  const how = [...new Map(rows.map((r) => [r.how, r.how_words])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  const menu = (k, label, items) => stMenu(`class="small" data-act="glf" data-k="${k}" aria-label="${label}"`, items, F[k]);
+  const tools = [
+    menu("read", "Your staff's sort", [["cleared", `Cleared your level · ${glN(n("cleared"))}`], ["all", `Every lead · ${glN(rows.length)}`], ["below", `Below your level · ${glN(n("below"))}`], ["waiting", `Not sorted yet · ${glN(n("waiting"))}`], ["none", `No reel to sort · ${glN(n("none"))}`]]),
+    menu("pos", "Position", [["", "Every position"], ...pos.map((p) => [p, p])]),
+    menu("cls", "Class", [["", "Every class"], ...cls.map((c) => [String(c), `Class of ${c}`])]),
+    menu("how", "How he came", [["", "However he came"], ...how.map(([k, w]) => [k, w.replace(/^./, (c) => c.toUpperCase())])]),
+  ].join("");
+  const shown = keep.slice(0, GL_ROWS);
+  GL.order = shown.map((r) => r.kid.id);
+  const body = shown.map((r) => `<tr${r.kid.id === GL.id ? ' class="on"' : ""}><td>${glName(r)}</td><td>${esc(r.kid.pos)}</td><td data-v="${r.kid.class_of}">${esc(r.kid.year_words || `class of ${r.kid.class_of}`)}</td><td>${esc(r.kid.state_code || "")}</td><td>${esc(r.kid.school || "")}</td><td data-v="${GL_SORT[r.sort] ?? 9}">${esc(r.sort_words)}</td><td>${esc(r.from || r.how_words)}</td><td class="num">${r.filled}/5</td><td class="num">${(r.kid.offers || []).length}</td><td data-v="${esc(r.since_iso)}">${esc(r.since)}</td></tr>`).join("");
+  const table = stTable('class="gl-tbl dense" data-key="glall"', `<tr><th>Lead</th><th>Pos</th><th>Year</th><th>State</th><th>School</th><th>Your staff's sort</th><th>Who told you</th><th class="num">Blanks</th><th class="num">Offers</th><th>Since</th></tr>`, body, { text: true, find: true, total: keep.length, noun: ["lead", "leads"], tools, empty: "No lead matches these filters." });
+  const more = keep.length > shown.length ? `<p class="gl-note">The first ${glN(GL_ROWS)} of ${glN(keep.length)}, by your staff's sort and newest first. Narrow it with the filters; the search reads the rows shown.</p>` : "";
+  return `<section class="gl-pb">${table}${more}</section>`;
+}
 
 // The leads that closed in the last 30 days, each with why (sanity check
 // Y1): a name leaves your leads by itself once what it was about is over.
@@ -163,10 +248,12 @@ function glMid(x) {
   const bl = x.blanks, l = x.lead, k = x.kid;
   const n = bl.filter((b) => b.filled).length;
   const open = bl.filter((b) => !b.filled);
+  // The first blank your staff can still fill leads the line.
+  const next = open.find((b) => b.can !== false) || open[0];
   const C = 2 * Math.PI * 38;
   const ring = `<svg width="92" height="92" viewBox="0 0 92 92" role="img" aria-label="${n} of 5 blanks filled"><circle cx="46" cy="46" r="38" class="gl-rb"/><circle cx="46" cy="46" r="38" class="gl-rf" stroke-dasharray="${(C * n / 5).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 46 46)"/><text x="46" y="53" text-anchor="middle" class="gl-rt">${n}/5</text></svg>`;
   const head = open.length === 0 ? "Every blank is filled" : open.length === 1 ? `One blank left: ${open[0].name.toLowerCase()}` : `${glWord(open.length).replace(/^./, (c) => c.toUpperCase())} blanks to fill`;
-  const sub = open.length ? `${esc(open[0].fills)}, ${esc(open[0].time)}.${open.some((b) => b.asked) ? " You've asked for one already." : ""}` : "Everything your staff can learn about him is in the file.";
+  const sub = open.length ? `${esc(next.fills)}${next.time ? `, ${esc(next.time)}` : ""}.${open.some((b) => b.asked) ? " You've asked for one already." : ""}` : "Everything your staff can learn about him is in the file.";
   const hero = `<section class="gl-pb gl-hero">${ring}<div><div class="gl-lab">The lead card · five blanks</div><div class="gl-big">${esc(head)}</div><div class="gl-dim">${sub}</div></div></section>`;
 
   const forties = (x.growth.times || []).filter((t) => t.event === "Forty").sort((a, b) => (a.timed === "Laser" ? -1 : 1) - (b.timed === "Laser" ? -1 : 1));
@@ -183,10 +270,11 @@ function glMid(x) {
     if (b.filled) {
       return `<div class="gl-ev"><span class="n">${i + 1}</span><div><b>${esc(b.name)}</b><p>${esc(found(b))}</p></div><div class="wh">${glIni(b.filled.by, 28)}<div><b>${esc(b.filled.by)}</b>${esc(b.filled.how || "")} · ${esc(shortText(b.filled.iso))}</div></div></div>`;
     }
-    const first = b === open[0];
+    const first = b === next;
     const note = b.key === "character" && l && l.how !== "reached" ? `${esc(l.from ? glLast(l.from.name) : "He")} says ${esc(glQuote(l.said))} That's what he tells you at ${esc((l.from && l.from.level) || "his level")}.` : "";
     const btn = b.asked
       ? `<span class="gl-wait">Asked. It waits for its day.</span>`
+      : b.can === false ? `<span class="gl-wait">Not before he leaves school</span>`
       : `<button class="st-btn ${first ? "primary" : "glass"}" data-act="glfill" data-id="${k.id}" data-blank="${esc(b.key)}">${esc(glFillWord(b))}</button><small class="gl-dim">${esc(b.time)}</small>`;
     return `<div class="gl-ev open"><span class="n">${i + 1}</span><div><b class="gl-gold">${esc(b.name)} · open</b><p>${note || esc(b.fills) + "."}</p></div><div class="act">${btn}</div></div>`;
   }).join("");
@@ -335,15 +423,15 @@ const glSay = (r) => { if (r && r.text) toast(r.text); };
 Object.assign(CORE_MORE, {
   glpick: (el) => { GL.id = +el.dataset.id; GL.pin = null; GL.ask = null; refresh(el); },
   glshut: (el) => { GL.id = +el.dataset.id; GL.pin = GL.id; GL.ask = null; refresh(el); },
-  glnext: async (el) => {
-    try {
-      const rows = (await api("ground_leads", {})).leads;
-      const i = rows.findIndex((r) => r.kid.id === GL.id);
-      if (rows.length) { GL.id = rows[(i + 1) % rows.length].kid.id; GL.pin = null; }
-    } catch (e) { toast(e.message); }
+  // Next lead walks the list you're on: the short list, the table's rows
+  // as filtered, or the closed ones.
+  glnext: (el) => {
+    const o = GL.order;
+    if (o.length) { const i = o.indexOf(GL.id); GL.id = o[(i + 1) % o.length]; GL.pin = GL.tab === "closed" ? GL.id : null; }
     GL.ask = null;
     refresh(el);
   },
+  gltab: (el) => { GL.tab = el.dataset.v; GL.ask = null; refresh(el); },
   glfill: async (el) => {
     try { glSay(await api("ground_fill", { id: +el.dataset.id, blank: el.dataset.blank })); } catch (e) { toast(e.message); }
     GL.ask = null;
@@ -364,4 +452,12 @@ Object.assign(CORE_MORE, {
     try { glSay(await api("ground_lead_drop", { id: +el.dataset.id })); } catch (e) { toast(e.message); }
     refresh(el);
   },
+});
+
+// The All leads table's filters.
+document.addEventListener("change", (ev) => {
+  const t = ev.target;
+  if (!t || !t.dataset || t.dataset.act !== "glf") return;
+  GL.f[t.dataset.k] = t.value || "";
+  refresh(t);
 });
