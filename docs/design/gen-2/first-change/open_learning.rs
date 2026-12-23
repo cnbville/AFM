@@ -1,7 +1,8 @@
 //! Candidate for the opt-in Gen 2 path. One batch per player per settlement.
 //! The caller verifies attendance and drills. FocusHistory guards the one
 //! weekly focus payment. Ordinary reps still need their own event identity.
-//! No player ceiling or career forecast enters here.
+//! The body model owns all strength changes. No personal ceiling or career
+//! forecast prices a football lesson.
 
 use crate::attributes::{Attr, AttributeGroup, Attributes, ATTRIBUTE_COUNT, MIN_RATING, RATING_BOUND};
 
@@ -41,6 +42,8 @@ pub enum WorkError {
     NotMonday,
     AlreadySettled,
     OutOfOrder,
+    Unavailable,
+    MissingEvidence(Attr),
 }
 
 /// The fraction is specific to this point's eligible instruction, before
@@ -64,6 +67,47 @@ pub struct FocusWeek<'a> {
     pub verified: &'a [Attr],
 }
 
+/// Which physical rating AFM's existing strength model may settle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StrengthArea {
+    Upper,
+    Lower,
+}
+
+impl StrengthArea {
+    pub fn rating(self) -> Attr {
+        match self {
+            Self::Upper => Attr::Strength,
+            Self::Lower => Attr::LowerBody,
+        }
+    }
+}
+
+/// Supplied by the restricted practice schedule. Counts are additional
+/// minutes after required recovery, ordinary work and staff commitments.
+/// A missing injury location never implies clearance for lifting.
+#[derive(Clone, Copy)]
+pub struct InjuryWindow {
+    pub injured: Option<StrengthArea>,
+    pub available: u8,
+    pub film_capacity: u8,
+    pub lift_capacity: u8,
+}
+
+/// Only completed, explicitly reassigned work. A missed session on its own
+/// still takes the ordinary zero-credit path. Minutes are in AFM's standard
+/// 30-minute weekly focus allocation, not all the time off the field.
+#[derive(Clone, Copy)]
+pub struct Reassignment {
+    pub missed_field_skill: Attr,
+    pub film_skill: Attr,
+    pub film_minutes: u8,
+    pub lift_area: StrengthArea,
+    pub lift_minutes: u8,
+}
+
+pub const FOCUS_MINUTES: f64 = 30.0;
+
 /// Persist one marker with the player's ratings in open careers. It follows
 /// the player across transfers and year-end. Do not reset it with Train.
 /// This guards one chronological focus stream, not arbitrary event batches.
@@ -78,11 +122,7 @@ impl Default for FocusHistory {
 }
 
 impl FocusHistory {
-    pub fn preview(
-        &self,
-        current: &Attributes,
-        week: FocusWeek<'_>,
-    ) -> Result<Attributes, WorkError> {
+    fn prepare(&self, week: FocusWeek<'_>) -> Result<Lessons, WorkError> {
         // Day zero was Thursday. The first Monday was day four.
         if week.monday.rem_euclid(7) != 4 {
             return Err(WorkError::NotMonday);
@@ -94,7 +134,78 @@ impl FocusHistory {
             return Err(WorkError::OutOfOrder);
         }
         let units = focus_budget(week.covered_share, 1.0)?;
-        Lessons::focus_period(units, week.first, week.second, week.verified)?.project(current)
+        Lessons::focus_period(units, week.first, week.second, week.verified)
+    }
+
+    pub fn preview(
+        &self,
+        current: &Attributes,
+        week: FocusWeek<'_>,
+    ) -> Result<Attributes, WorkError> {
+        self.prepare(week)?.project(current)
+    }
+
+    /// Settle the edited plan instead of calling settle twice. The caller
+    /// provides a side-effect-free physical projection for the selected
+    /// area, including its normal work exactly once. It returns an absolute
+    /// rating, never a bonus to add to a second weight-room settlement.
+    pub fn settle_reassigned(
+        &mut self,
+        current: &mut Attributes,
+        week: FocusWeek<'_>,
+        window: InjuryWindow,
+        work: Reassignment,
+        project_strength: impl FnOnce(StrengthArea, u8) -> Result<f64, WorkError>,
+    ) -> Result<(), WorkError> {
+        let mut batch = self.prepare(week)?;
+        let source = std::iter::once(week.first).chain(week.second)
+            .find(|p| p.skill == work.missed_field_skill)
+            .ok_or(WorkError::Unavailable)?;
+        if !teachable(source.skill) || source.skill.profile().group != AttributeGroup::Technical {
+            return Err(WorkError::Unavailable);
+        }
+        let split = week.second.is_some_and(|p| p.skill != week.first.skill);
+        let reserved = if split { FOCUS_MINUTES / 2.0 } else { FOCUS_MINUTES };
+        let lost = reserved * (1.0 - source.attended_fraction);
+        let spent = f64::from(work.film_minutes) + f64::from(work.lift_minutes);
+        if spent > lost.min(f64::from(window.available)) + 1e-9 {
+            return Err(WorkError::OverBudget);
+        }
+        if work.film_minutes > window.film_capacity || work.lift_minutes > window.lift_capacity {
+            return Err(WorkError::Unavailable);
+        }
+        if work.film_minutes > 0 {
+            let film = work.film_skill;
+            if film.profile().group != AttributeGroup::Mental
+                || matches!(film, Attr::Physicality | Attr::Toughness)
+            {
+                return Err(WorkError::Unavailable);
+            }
+            if !week.verified.contains(&film) {
+                return Err(WorkError::MissingEvidence(film));
+            }
+            // Merge with ordinary film before the one rounding step.
+            let fraction = f64::from(work.film_minutes) / FOCUS_MINUTES;
+            batch.credits[film.index()] += focus_budget(week.covered_share, fraction)?;
+        }
+        let mut next = batch.project(current)?;
+        if work.lift_minutes > 0 {
+            if window.injured.is_none_or(|area| area == work.lift_area) {
+                return Err(WorkError::Unavailable);
+            }
+            let target = work.lift_area.rating();
+            if !week.verified.contains(&target) {
+                return Err(WorkError::MissingEvidence(target));
+            }
+            let after = project_strength(work.lift_area, work.lift_minutes)?;
+            if !(MIN_RATING..=RATING_BOUND).contains(&after) {
+                return Err(WorkError::BadRating(target));
+            }
+            next.set(target, after);
+        }
+        *current = next;
+        self.0 = week.monday;
+        Ok(())
     }
 
     /// Finalize once, after all evidence for the week is in. A missed week
@@ -454,6 +565,110 @@ mod tests {
         skills.set(RouteRunning, 55.0);
         history.settle(&mut skills, monday(11)).unwrap();
         assert!(skills.get(RouteRunning) > 55.0);
+    }
+
+    fn injured_edge() -> (FocusWeek<'static>, InjuryWindow, Reassignment) {
+        let week = FocusWeek {
+            first: FocusPoint { skill: FinesseRush, attended_fraction: 0.0 },
+            second: Some(full(PlayRecognition)),
+            verified: &[PlayRecognition, Strength],
+            ..monday(4)
+        };
+        let window = InjuryWindow {
+            injured: Some(StrengthArea::Lower),
+            available: 15,
+            film_capacity: 15,
+            lift_capacity: 10,
+        };
+        let work = Reassignment {
+            missed_field_skill: FinesseRush,
+            film_skill: PlayRecognition,
+            film_minutes: 5,
+            lift_area: StrengthArea::Upper,
+            lift_minutes: 10,
+        };
+        (week, window, work)
+    }
+
+    #[test]
+    fn only_lost_field_time_after_recovery_can_be_reassigned() {
+        let (week, window, work) = injured_edge();
+        let mut history = FocusHistory::default();
+        let mut skills = Attributes::filled(55.0);
+        let mut refused = |w, time, plan| {
+            history.settle_reassigned(&mut skills, w, time, plan, |_, _| panic!("unapproved lift"))
+        };
+        let partial = FocusWeek {
+            first: FocusPoint { attended_fraction: 0.5, ..week.first }, ..week
+        };
+        assert_eq!(refused(partial, window, work), Err(WorkError::OverBudget));
+        let recovery = InjuryWindow { available: 12, ..window };
+        assert_eq!(refused(week, recovery, work), Err(WorkError::OverBudget));
+        let extra = Reassignment { film_minutes: 6, ..work };
+        assert_eq!(refused(week, window, extra), Err(WorkError::OverBudget));
+        let no_staff = InjuryWindow { film_capacity: 0, ..window };
+        assert_eq!(refused(week, no_staff, work), Err(WorkError::Unavailable));
+        let no_clearance = InjuryWindow { lift_capacity: 0, ..window };
+        assert_eq!(refused(week, no_clearance, work), Err(WorkError::Unavailable));
+        let unknown = InjuryWindow { injured: None, ..window };
+        assert_eq!(refused(week, unknown, work), Err(WorkError::Unavailable));
+        let wrong = Reassignment { lift_area: StrengthArea::Lower, ..work };
+        assert_eq!(refused(week, window, wrong), Err(WorkError::Unavailable));
+        let no_film = FocusWeek { verified: &[Strength], ..week };
+        assert_eq!(refused(no_film, window, work), Err(WorkError::MissingEvidence(PlayRecognition)));
+        let no_lift = FocusWeek { verified: &[PlayRecognition], ..week };
+        assert_eq!(refused(no_lift, window, work), Err(WorkError::MissingEvidence(Strength)));
+        assert_eq!(skills, Attributes::filled(55.0));
+        assert_eq!(history, FocusHistory::default());
+    }
+
+    #[test]
+    fn one_settlement_for_both_channels_and_no_replay() {
+        let (week, window, work) = injured_edge();
+        let mut history = FocusHistory::default();
+        let mut skills = Attributes::filled(55.0);
+        let ordinary = history.preview(&skills, week).unwrap();
+        let bad = history.settle_reassigned(&mut skills, week, window, work, |_, _| Ok(f64::NAN));
+        assert_eq!(bad, Err(WorkError::BadRating(Strength)));
+        assert_eq!(skills, Attributes::filled(55.0));
+        history.settle_reassigned(&mut skills, week, window, work, |area, mins| {
+            assert_eq!((area, mins), (StrengthArea::Upper, 10));
+            Ok(55.125) // A stub for an absolute physical projection.
+        }).unwrap();
+        assert_eq!(skills.get(Strength), 55.125);
+        assert!(skills.get(PlayRecognition) > ordinary.get(PlayRecognition));
+        assert_eq!(skills.get(LowerBody), 55.0);
+        assert_eq!(skills.get(FinesseRush), 55.0);
+        let before = skills;
+        let replay = history.settle_reassigned(&mut skills, week, window, work, |_, _| panic!("replay"));
+        assert_eq!(replay, Err(WorkError::AlreadySettled));
+        assert_eq!(history.settle(&mut skills, week), Err(WorkError::AlreadySettled));
+        assert_eq!(skills, before);
+    }
+
+    #[test]
+    fn film_and_lifting_compete_for_the_same_minutes() {
+        let (week, window, work) = injured_edge();
+        let mut skills = Attributes::filled(55.0);
+        let film = Reassignment { film_minutes: 15, lift_minutes: 0, ..work };
+        FocusHistory::default().settle_reassigned(&mut skills, week, window, film,
+            |_, _| panic!("no lift")).unwrap();
+        let mut sole = Attributes::filled(55.0);
+        let full_film = FocusWeek { first: full(PlayRecognition), second: None, ..week };
+        FocusHistory::default().settle(&mut sole, full_film).unwrap();
+        assert_eq!(skills, sole);
+        let mut mirror = Attributes::filled(55.0);
+        let upper_injury = InjuryWindow { injured: Some(StrengthArea::Upper), ..window };
+        let leg = Reassignment { lift_area: StrengthArea::Lower, ..work };
+        let checked = FocusWeek { verified: &[PlayRecognition, LowerBody], ..week };
+        FocusHistory::default().settle_reassigned(&mut mirror, checked, upper_injury, leg,
+            |area, _| {
+                assert_eq!(area, StrengthArea::Lower);
+                Ok(55.125)
+            }).unwrap();
+        assert!(mirror.get(PlayRecognition) < skills.get(PlayRecognition));
+        assert_eq!(mirror.get(Strength), 55.0);
+        assert_eq!(mirror.get(LowerBody), 55.125);
     }
 
     #[test]

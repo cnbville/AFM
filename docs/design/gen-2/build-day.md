@@ -18,9 +18,9 @@ From the repository root on the decision-log branch, run
 cargo test --locked --manifest-path docs/design/gen-2/first-change/Cargo.toml
 ```
 
-**14 standalone tests** cover the pricing and spending rules, 68 attributes, 14 example pairs and a per-player weekly marker. Leave the harness, manifest and lockfile here when moving the module.
+**17 standalone tests** cover the pricing and spending rules, 68 attributes, 14 example pairs and a per-player weekly marker. Leave the harness, manifest and lockfile here when moving the module.
 
-**19 tests including the engine fixture** ran against AFM [68252ad5](https://github.com/cnbville/AFM/commit/68252ad559936ad1de7591ae4f00de994468a6d6) on 23 December. This count includes the same 14 tests plus five [calendar and replay tests](first-change/engine_week.rs). To reproduce in an isolated worktree containing this kit, run
+**24 tests including the engine fixture** ran against AFM [68252ad5](https://github.com/cnbville/AFM/commit/68252ad559936ad1de7591ae4f00de994468a6d6) on 23 December. This count includes the same 17 tests plus seven [calendar and replay tests](first-change/engine_week.rs). To reproduce in an isolated worktree containing this kit, run
 
 ```sh
 mkdir -p crates/afm-engine/tests
@@ -56,7 +56,27 @@ Values show route running / release. Two copies of the same receiver with former
 | Two field rest days | +0.0070 | +0.0270 |
 | Absent from all staff work | 0 | 0 |
 
-All five comparisons matched when the priority order was reversed. Removing the film evidence also removed that gain in every case. The results describe one schedule and one generated corner. Whether a coach can deliberately reassign unused time before practice remains open.
+All five comparisons matched when the priority order was reversed. Removing the film evidence also removed that gain in every case. The results describe one schedule and one generated corner. D12 below covers an explicit change of plan.
+
+## Reassigning practice time during injury
+
+**D12 · Owner decision, 23 December.** A coach can change the plan before practice. An EDGE who cannot drill his rush because of a leg injury can spend some of that time reading film and some training his upper body. Both can improve in the same week. A restriction by itself awards nothing.
+
+| Sample EDGE plan | Field rush | Play recognition on film | Extra upper-body work | Unused |
+|---|---:|---:|---:|---:|
+| Original 30-minute focus allocation | 15 | 15 | 0 | 0 |
+| Injured, no change to the plan | 0 | 15 | 0 | 15 |
+| Injured, coach revises the plan | 0 | 20 | 10 | 0 |
+
+**Prototype assumptions.** The split is an example. Protect recovery first. Limit the change to the smaller of the missed focus minutes and the time actually available after all commitments. Apply staff capacity and the player's in-game restrictions to each activity. Verify what was completed. If the injury location is unknown, withhold additional lifting. A diagnosis alone never grants training permission.
+
+Use `FocusHistory::settle_reassigned` in place of the ordinary settlement for that Monday. `InjuryWindow` describes available time and permissions. `Reassignment` describes completed replacements. Price film once together with normal film. The physical model must return the selected rating after the amended workout, including normal lifting once. Preserve all unrelated ratings. Reject overspending, missing evidence, training the restricted area and replays. A failed projection leaves both the ratings and the week's marker unchanged.
+
+**Engine check.** The [fixture](first-change/engine_week.rs) used one generated college EDGE, the week of 7 September 2026 and 128 matched random keys per scenario. It kept the recovery periods, fit the new sessions inside a practice day, checked the schedule rules and measured additional load. Both alternatives used AFM's existing work absorption, practice shares and physical growth function. The injury, clearance, spare staff capacity and completed drill evidence were supplied by the test.
+
+Play recognition went from 55 to **55.0270** with ordinary film and **55.0360** with the revised plan. Against the same injured schedule without the extra lifting, mean upper-body strength rose an additional **0.00660** in the knee example. With a shoulder restriction and permission to train the legs, mean lower-body strength rose an additional **0.00716**. Each difference was positive in 128 of 128 matched comparisons. The other 66 ratings stayed unchanged in the isolated projections, including speed and finesse rush. These are repeated draws for one player, not a population estimate or a guaranteed gain.
+
+**Integration detail.** This version maps `Strength` and balance to the strength family, while `LowerBody` falls through to technique. Applying a family-wide increase could reward the wrong tasks. The fixture projects the weight-room share on a temporary player and keeps just the requested physical rating. For the build, supply an attribute-specific share at the existing physical write, preserve its normal ceilings and random draws, and account for load once. The full injury calendar, staff allocation, CPU decision and career save path still need integration.
 
 **Next integration risk** — Supply real evidence per priority. Check the user and CPU paths against the same underlying assignments, including a player without a manually selected focus.
 
@@ -77,8 +97,8 @@ Use [the engine source](../../../crates/afm-engine/src/) at the build SHA. Keep 
 
 1. In `training/seat.rs::week`, capture the current week's eligible work **before** adding `train.due`. Use the result of the existing `cover` call once. Check role, attendance, restrictions, a matching drill and actual instruction. A checked box alone earns nothing. A pulled player may still do eligible film work. A team absence supplies zero staff minutes. Keep practice and live work separate.
 2. For the first WR demonstration use `b[Family::Technique as usize]` from that call. Price the single pool via `focus_budget(week_share, 1.0)`. Each `FocusPoint` carries its own eligible minutes divided by `development::USUAL_FOCUS_MINUTES` (30), capped at one. Use the restricted field or film schedule for that point. Use the same calendar basis throughout the year for each player, including the kicking calendar for specialists. Cross-family work shares that one pool. Never sum weekly family shares. The provisional 2.70084911 units apply to **one full neutral year of focused work across the player**. This borrows a scale from the [paired experiment](offense.md). That experiment did not calibrate an annual career rate.
-3. Pair each distinct plan rating with its own attendance in `FocusWeek` and supply the verified drills. Two priorities reserve half each. Unworked time stays spent. An ordinary observed rep instead uses `Lessons::record` once for all distinct tasks. Never give the same minutes to both. Use the residual `remaining()` for the final share when splitting a period. No extra lift, second focus cost, positional blanket or automatic catch-up. If only family totals exist, report the gap. A whole technique period cannot prove a jam.
-4. Persist one `FocusHistory` per open-career player alongside underlying ratings. Keep it through transfers and training resets. Feed one complete `FocusWeek` with its original Monday. Use `preview` for projections. Stage `cover` on a copy of `Train` and commit it only when `settle` succeeds. A missed session closes at zero. A duplicate reports `AlreadySettled` and an older input reports `OutOfOrder`. Deliver deferred weeks in calendar order. Retain the normal season bookkeeping. Ordinary reps still require separate event identity. Never interpret old family balances as current focus.
+3. Pair each distinct plan rating with its own attendance in `FocusWeek` and supply the verified drills. Two priorities reserve half each. Missing a session yields zero unless the coach schedules and the player completes a permitted replacement under D12. An ordinary observed rep instead uses `Lessons::record` once for all distinct tasks. Never give the same minutes to both. Use the residual `remaining()` for the final share when splitting a period. Skip the legacy focus multiplier, second focus cost, positional blanket and automatic catch-up. If only family totals exist, report the gap. A whole technique period cannot prove a jam.
+4. Persist one `FocusHistory` per open-career player alongside underlying ratings. Keep it through transfers and training resets. Feed one complete `FocusWeek` with its original Monday. Use `preview` for the unedited plan. For an injury reassignment stage the revised plan and its physical projection together as described under D12. Stage `cover` on a copy of `Train` and commit it only when `settle` succeeds. A missed session closes at zero. A duplicate reports `AlreadySettled` and an older input reports `OutOfOrder`. Deliver deferred weeks in calendar order. Retain the normal season bookkeeping. Ordinary reps still require separate event identity. Never interpret old family balances as current focus.
 5. Apply the same eligibility test in `training/week.rs::monday` for CPU players and in fast simulation. Require a recorded task on both sides. If the CPU has only family totals, implement one equivalent explicit practice assignment for both sides or stop at the isolated demo. Silent CPU stagnation fails the playable target.
 
 ## Integration checklist

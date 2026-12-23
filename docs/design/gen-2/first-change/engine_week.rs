@@ -327,3 +327,151 @@ fn film_and_field_priority_order_does_not_change_a_corners_week() {
         assert_eq!(no_film.attributes.get(ManCoverage), coverage);
     }
 }
+
+/// A location can rule out work. It cannot grant clearance on its own.
+fn injured_area(kind: afm_engine::game::sim::InjuryKind) -> Option<open_learning::StrengthArea> {
+    use afm_engine::game::sim::InjuryKind::*;
+    use open_learning::StrengthArea::*;
+    match kind {
+        AnkleSprain | HighAnkleSprain | Hamstring | Knee | Acl | Foot | Groin |
+        Calf | Hip | Quad | Achilles => Some(Lower),
+        Shoulder | Hand => Some(Upper),
+        Bruise | Concussion | Ribs | Fracture | Back | Neck => None,
+    }
+}
+
+#[test]
+fn an_injured_edge_can_trade_lost_rush_work_for_film_and_upper_body() {
+    check_edge_plan(afm_engine::game::sim::InjuryKind::Knee, open_learning::StrengthArea::Upper);
+}
+
+#[test]
+fn an_edge_with_a_shoulder_restriction_can_target_legs_if_cleared() {
+    check_edge_plan(afm_engine::game::sim::InjuryKind::Shoulder, open_learning::StrengthArea::Lower);
+}
+
+fn check_edge_plan(
+    injury: afm_engine::game::sim::InjuryKind,
+    area: open_learning::StrengthArea,
+) {
+    use afm_engine::development::{SeasonContext, develop_season};
+    use afm_engine::game::sim::InjuryKind;
+    use afm_engine::training::plan::{Contact, Gear, Kind, Period, Week};
+    use afm_engine::training::rules::check_week;
+    use afm_engine::training::week::books;
+    use afm_engine::training::work::{absorb_factor, ratio, share, week_load, week_work};
+    use afm_engine::training::{FAMILIES, land_after};
+    use afm_engine::{Level, PlayingTime};
+    use open_learning::{FOCUS_MINUTES, InjuryWindow, Reassignment, StrengthArea};
+    use Attr::{FinesseRush, PlayRecognition};
+    let target = area.rating();
+
+    assert_eq!(FOCUS_MINUTES, USUAL_FOCUS_MINUTES);
+    assert_eq!(injured_area(InjuryKind::Shoulder), Some(StrengthArea::Upper));
+    assert_eq!(injured_area(InjuryKind::Fracture), None);
+    let (year, frame, day) = college();
+    let games: Vec<_> = year.cfb_weeks.iter().copied()
+        .filter(|&g| g >= day && g < day.add(7)).collect();
+    let tier = Tier::College;
+    let role = Role::Starter;
+    let (_, actual) = work_out(tier, &frame, day, &Style::default(), &games, false, "", false, 0);
+    let normal = staff_week(tier, &frame, day, &games, false, "", false, &|slot| neutral(tier, slot));
+    let restricted = own_week(&actual, &Plan::default(), true, false);
+    let rules = books(&frame, day, "", false);
+    let plan = Reassignment {
+        missed_field_skill: FinesseRush,
+        film_skill: PlayRecognition,
+        film_minutes: 5,
+        lift_area: area,
+        lift_minutes: 10,
+    };
+
+    // Preserve every recovery period. Fit both replacements into one day
+    // with actual lost field time, without violating the week's rules.
+    let edited = (0..7).find_map(|i| {
+        let d = &restricted.days[i];
+        if d.game || d.rest() || !rules[i].coaches || actual.days[i].field() < 15
+            || d.minutes() + 15 > actual.days[i].minutes()
+        {
+            return None;
+        }
+        let mut candidate = restricted.clone();
+        let periods = &mut candidate.days[i].periods;
+        periods.push(Period::new(Kind::Film, plan.film_minutes, Gear::None, Contact::Air));
+        periods.push(Period::new(Kind::WeightRoom, plan.lift_minutes, Gear::None, Contact::Air));
+        check_week(&rules, &candidate).is_empty().then_some(candidate)
+    }).expect("room for both replacements after recovery");
+    let recovery = |w: &Week| w.days.iter().flat_map(|d| &d.periods)
+        .filter(|p| p.kind == Kind::Recovery).map(|p| u32::from(p.min)).sum::<u32>();
+    assert!(recovery(&restricted) > 0);
+    assert_eq!(recovery(&edited), recovery(&restricted));
+    assert!(week_load(&edited, role, false).0 > week_load(&restricted, role, false).0);
+
+    let mut p = prospect(Position::EDGE);
+    let mut ctx = SeasonContext::new(Level::FBS, 10.0, PlayingTime::Starter);
+    ctx.defer = true;
+    develop_season(&mut p, &ctx, &mut Rng::new("edge-open"));
+    assert!(p.train.pending());
+    p.attributes.set(PlayRecognition, 55.0);
+    let mut staged = p.train;
+    let tasks = [PlayRecognition, target];
+    let focus = attended_week(&year, &frame, &mut staged, day, role,
+        (FinesseRush, Some(PlayRecognition)), &tasks, Attendance::Injury);
+    assert_eq!(focus.first.attended_fraction, 0.0);
+    assert_eq!(focus.second.unwrap().attended_fraction, 1.0);
+    // Explicit synthetic staff limits and permission for this player.
+    let window = InjuryWindow {
+        injured: injured_area(injury),
+        available: 15,
+        film_capacity: 5,
+        lift_capacity: 10,
+    };
+
+    // Use AFM's absorbed work and existing physical pricing. Project the
+    // ordinary and amended schedules separately with identical random keys.
+    // Copy back only the selected rating. Family-wide boosts would also
+    // affect balance and other training that was never performed.
+    let base = weekly_base(&frame, &frame.weeks(), block_of_week(&frame, day));
+    let work = |w: &Week| week_work(w, role, false, absorb_factor(&p));
+    let strength_share = |w: &Week| {
+        share(&base, &ratio(&work(w), &work(&normal)), 1.0)[Family::Strength as usize]
+    };
+    let ordinary_share = strength_share(&restricted);
+    let edited_share = strength_share(&edited);
+    assert!(edited_share > ordinary_share);
+    let physical = |amount: f64, key: u64| {
+        let mut trial = p.clone();
+        let mut shares = [0.0; FAMILIES];
+        // LowerBody falls through to Technique in this AFM version. Send
+        // the weight-room share to the lookup slot for this projection
+        // only, then discard every other change to the scratch player.
+        shares[family_of(target) as usize] = amount;
+        land_after(&mut trial, &shares, &[0.0; FAMILIES], None, key);
+        trial.attributes.get(target)
+    };
+    let mut delta = 0.0;
+    let mut positive = 0;
+    let ordinary = FocusHistory::default().preview(&p.attributes, focus).unwrap();
+    let mut edited_film = 0.0;
+    for key in 0..128 {
+        let mut next = p.attributes;
+        let mut history = FocusHistory::default();
+        history.settle_reassigned(&mut next, focus, window, plan, |selected, mins| {
+            assert_eq!((selected, mins), (area, 10));
+            Ok(physical(edited_share, key))
+        }).unwrap();
+        let difference = next.get(target) - physical(ordinary_share, key);
+        delta += difference;
+        positive += usize::from(difference > 0.0);
+        edited_film = next.get(PlayRecognition);
+        assert!(edited_film > ordinary.get(PlayRecognition));
+        for a in Attr::ALL {
+            if a != target && a != PlayRecognition {
+                assert_eq!(next.get(a), p.attributes.get(a), "{a:?}");
+            }
+        }
+    }
+    println!("EDGE {injury:?} {target:?} ordinary film={:.6} edited={edited_film:.6} strength share={ordinary_share:.8} -> {edited_share:.8} mean extra={:.8} positive={positive}/128 recovery={}",
+             ordinary.get(PlayRecognition), delta / 128.0, recovery(&edited));
+    assert!(delta > 0.0);
+}
