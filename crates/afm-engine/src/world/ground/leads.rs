@@ -284,6 +284,41 @@ impl Blank {
         }
     }
 
+    /// The next step for this kid: what fills it, its time and the look you
+    /// ask for, read against how long he is still in high school (screen
+    /// gaps 12-22, gap 12). A kid who leaves school before your next June
+    /// camp is measured at his school (its winter or spring testing) and
+    /// can't be timed by your staff at all; a senior whose last season is
+    /// over is seen at his school.
+    pub fn step(self, w: &World, i: usize) -> Step {
+        let college = w.people[i].stage == Stage::College;
+        let (what, time) = self.fills();
+        let plain = Step { what: what.to_string(), time, kind: Some(self.ask(college)) };
+        if college {
+            return plain;
+        }
+        let camp = camp_fits(w, i);
+        match self {
+            Blank::Size if !camp => Step {
+                what: "See him at his school for its testing numbers".into(),
+                time: "a school visit",
+                kind: Some(Kind::Practice),
+            },
+            Blank::Speed if !camp => Step {
+                what: "No camp of yours before he leaves school: only a showcase or his track times can time him now"
+                    .into(),
+                time: "",
+                kind: None,
+            },
+            Blank::Live if last_season_over(w, i) => Step {
+                what: "See him at his school before he signs".into(),
+                time: "a school visit",
+                kind: Some(Kind::Practice),
+            },
+            _ => plain,
+        }
+    }
+
     /// What fills it, and its time.
     pub fn fills(self) -> (&'static str, &'static str) {
         match self {
@@ -297,11 +332,12 @@ impl Blank {
 
     /// Whether a look fills it.
     fn by(self, l: &SeatLook) -> bool {
-        let spring = matches!(l.date.parts().1, 4 | 5);
+        let tested = matches!(l.date.parts().1, 1 | 2 | 4 | 5);
         match self {
-            // His school measures him in the spring; your camp and a
-            // showcase measure him too.
-            Blank::Size => matches!(l.kind, Kind::Camp | Kind::Showcase) || (spring && l.kind == Kind::Practice),
+            // His school measures him in its winter testing after the
+            // season and again in the spring, and a coach at his school then
+            // gets its numbers; your camp and a showcase measure him too.
+            Blank::Size => matches!(l.kind, Kind::Camp | Kind::Showcase) || (tested && l.kind == Kind::Practice),
             Blank::Speed => matches!(l.kind, Kind::Camp | Kind::Showcase),
             Blank::Tape => {
                 matches!(l.kind, Kind::HsFilm | Kind::Film | Kind::SideFilm | Kind::CollegeFilm | Kind::PortalFilm)
@@ -323,6 +359,37 @@ impl Blank {
     }
 }
 
+/// A blank's next step (`Blank::step`): what fills it, its time, and the
+/// look you ask for (None: nothing your staff can do before he leaves
+/// school).
+#[derive(Clone, Debug)]
+pub struct Step {
+    pub what: String,
+    pub time: &'static str,
+    pub kind: Option<Kind>,
+}
+
+/// Your next June camp: the third Saturday of June, this year's until it
+/// has passed.
+pub fn next_camp(d: Date) -> Date {
+    let this = Date::nth_weekday(d.year(), 6, crate::calendar::Weekday::Sat, 3);
+    if d < this { this } else { Date::nth_weekday(d.year() + 1, 6, crate::calendar::Weekday::Sat, 3) }
+}
+
+/// Whether your next June camp comes before his senior year: a June camp
+/// in his class's own year comes after his signing day (February) and,
+/// for nearly every state, after his last school day.
+pub fn camp_fits(w: &World, i: usize) -> bool {
+    next_camp(w.today).year() < w.people[i].class_of
+}
+
+/// A senior whose last high school season is played: from 1 January of his
+/// senior year until he leaves.
+pub fn last_season_over(w: &World, i: usize) -> bool {
+    let p = &w.people[i];
+    matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && p.class_of <= w.today.year()
+}
+
 /// One blank on a lead: who filled it and when.
 #[derive(Clone, Debug)]
 pub struct Filled {
@@ -335,10 +402,14 @@ pub struct Filled {
 /// The five blanks of a kid's file, each with the first look that filled it.
 pub fn blanks(w: &World, id: u32) -> [Filled; 5] {
     let looks = w.scouting.dept.looks.get(&id);
+    let i = crate::world::scouting::place(w, id);
     Blank::ALL.map(|b| {
         let filled = looks.and_then(|v| v.iter().filter(|l| b.by(l)).min_by_key(|l| l.date).map(|l| (l.date, l.who)));
-        let asked = w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == b.ask(false))
-            || w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == b.ask(true));
+        let kinds = match i {
+            Some(i) => vec![b.step(w, i).kind],
+            None => vec![Some(b.ask(false)), Some(b.ask(true))],
+        };
+        let asked = kinds.into_iter().flatten().any(|k| w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == k));
         Filled { blank: b, filled, asked }
     })
 }
@@ -1104,11 +1175,11 @@ pub(crate) fn from_news(w: &mut World, prog: usize, n: &News) {
 pub fn fill(w: &mut World, id: u32, b: Blank) -> Result<String, String> {
     seat(w).ok_or("Ground works for a college staff.")?;
     let i = crate::world::scouting::place(w, id).ok_or("No such player.")?;
-    let college = w.people[i].stage == Stage::College;
     if blanks(w, id).iter().any(|f| f.blank == b && f.filled.is_some()) {
         return Err(format!("{} is filled already.", b.name()));
     }
-    let kind = b.ask(college);
+    let step = b.step(w, i);
+    let Some(kind) = step.kind else { return Err(format!("{}.", step.what)) };
     if w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == kind) {
         return Err("You asked for it already: it waits for its day.".into());
     }
@@ -1120,19 +1191,12 @@ pub fn fill(w: &mut World, id: u32, b: Blank) -> Result<String, String> {
     {
         w.ground.leads[k].closed = None;
     }
-    let (what, time) = b.fills();
-    let when = match b {
-        Blank::Size | Blank::Speed => {
-            let y = if d < Date::nth_weekday(d.year(), 6, crate::calendar::Weekday::Sat, 3) {
-                d.year()
-            } else {
-                d.year() + 1
-            };
-            format!("He's invited to your camp in June {y}.")
-        }
-        Blank::Live => "A coach goes on your next evaluation day.".into(),
-        Blank::Tape => "Your staff will watch it within the week.".into(),
-        Blank::Character => "The calls go out within three days.".into(),
+    let (what, time) = (step.what, step.time);
+    let when = match kind {
+        Kind::Camp => format!("He's invited to your camp in June {}.", next_camp(d).year()),
+        Kind::Practice => "His position coach goes on your next day on the road there.".into(),
+        Kind::HsFilm | Kind::CollegeFilm => "Your staff will watch it within the week.".into(),
+        _ => "The calls go out within three days.".into(),
     };
     Ok(format!("{what} ({time}). {when}"))
 }
