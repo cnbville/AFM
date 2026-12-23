@@ -126,6 +126,7 @@ mod kick_read;
 mod kick_units;
 mod lane7;
 mod lane9;
+mod league_rota;
 mod leagues;
 mod leave_it;
 mod leaver;
