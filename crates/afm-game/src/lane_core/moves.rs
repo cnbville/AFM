@@ -14,7 +14,7 @@
 use afm_engine::world::folk::reach;
 use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::Who;
-use afm_engine::world::front_office::{deals, nfl, portal, redshirt, reserve, school, walk_ons};
+use afm_engine::world::front_office::{deals, nfl, portal, redshirt, reserve, roster, school, walk_ons};
 use afm_engine::world::pro::Status;
 use afm_engine::world::pro::asks::Said;
 use afm_engine::world::scouting::{own as scouting_own, predraft, public};
@@ -152,6 +152,10 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
             let mut v = mv("release", "Release him");
             v["cap"] = cap;
             out.push(v);
+        }
+        // From cutdown day on, down to the practice squad (Roster moves).
+        if head && !c.is_some_and(|c| c.status == Status::PracticeSquad) {
+            out.push(ruled(mv("to_squad", "Send to the practice squad"), roster::to_squad_words(w, id)));
         }
         if head {
             let on = w.front_office.trades.block.contains(&id);

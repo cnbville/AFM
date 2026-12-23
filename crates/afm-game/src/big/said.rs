@@ -604,11 +604,13 @@ pub fn fo_restructure(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
-pub fn fo_release(w: &World, a: &Value) -> Option<Said> {
-    let june1 = flag(a, "june1");
-    let cap = pro_index(w, a).and_then(|i| crate::lane_frontoffice::nfl::cap_moves(w, i));
+/// What releasing him costs today, in words, as the game books it: dead
+/// money this year and next, what it saves, and a hurt player's settlement.
+fn release_cost(w: &World, a: &Value, june1: bool) -> String {
+    let i = pro_index(w, a);
+    let cap = i.and_then(|i| crate::lane_frontoffice::nfl::cap_moves(w, i));
     let f = |k: &str| cap.as_ref().and_then(|c| c[k].as_f64()).unwrap_or(0.0);
-    let cost = if cap.is_none() {
+    let mut cost = if cap.is_none() {
         String::new()
     } else if june1 {
         format!(
@@ -619,17 +621,36 @@ pub fn fo_release(w: &World, a: &Value) -> Option<Said> {
         )
     } else {
         let s = f("saves");
+        let next = f("next");
         format!(
-            "{} dead money; {} {} this year.",
+            "{} dead money{}; {} {} this year.",
             money(f("dead")),
+            if next > 0.0 { format!(" this year and {} next year", money(next)) } else { String::new() },
             if s >= 0.0 { "saves" } else { "costs" },
             money(s.abs())
         )
     };
+    if let Some((owed, weeks)) = i.and_then(|i| nfl::settlement_due(w, i)).filter(|x| x.0 >= 1.0) {
+        cost += &format!(
+            " He's hurt: his injury settlement adds {} for {weeks} week{}.",
+            money(owed),
+            if weeks == 1 { "" } else { "s" }
+        );
+    }
+    cost.trim_start().to_string()
+}
+
+pub fn fo_release(w: &World, a: &Value) -> Option<Said> {
+    let june1 = flag(a, "june1");
+    let what = if pro_index(w, a).is_some_and(|i| roster::over_waivers(w, i)) {
+        "He goes on waivers today: any club can claim him, on his contract, until 4 PM ET tomorrow. If none does, he's free to sign anywhere."
+    } else {
+        "He's off your roster today, free to sign with any club."
+    };
     said(
         format!("Release {}{}?", name(w, id(a)), if june1 { " with the post-June 1 designation" } else { "" }),
-        "He's off your roster today, free to sign with any club.",
-        cost,
+        what,
+        release_cost(w, a, june1),
         FINAL,
         "Release him",
     )
@@ -782,6 +803,18 @@ pub fn fo_sign_up(w: &World, a: &Value) -> Option<Said> {
         "His pay counts on your cap from today.",
         "Sending him back down means waivers, where any club can claim him.",
         "Sign him up",
+    )
+}
+
+pub fn fo_to_squad(w: &World, a: &Value) -> Option<Said> {
+    // Not possible for him: the move itself says why.
+    let what = roster::to_squad_words(w, id(a)?).ok()?;
+    said(
+        format!("Send {} to your practice squad?", name(w, id(a))),
+        what,
+        release_cost(w, a, false),
+        "He's released to get there, so it can't be taken back.",
+        "Send him down",
     )
 }
 
@@ -1382,9 +1415,13 @@ pub fn plan_release(w: &World, a: &Value) -> Option<Said> {
 
 /// The men a cutdown plan will cut (`fo_plan`'s `cut` of "release" or
 /// "squad"): yours, and for the practice squad only men who can go there,
-/// as each man's id and row. None when it cuts nobody. The question and the
-/// promises it would break (`big::word`) both read it.
+/// as each man's id and row. None when it cuts nobody, and once the final
+/// cuts are made (from then on a man is released on the day). The question
+/// and the promises it would break (`big::word`) both read it.
 pub(crate) fn plan_cuts(w: &World, a: &Value) -> Option<(bool, Vec<(u32, usize)>)> {
+    if roster::cuts_made(w) {
+        return None;
+    }
     let squad = match a.get("cut").and_then(Value::as_str) {
         Some("release") => false,
         Some("squad") => true,
@@ -1408,9 +1445,7 @@ pub(crate) fn plan_cuts(w: &World, a: &Value) -> Option<(bool, Vec<(u32, usize)>
 pub fn fo_plan(w: &World, a: &Value) -> Option<Said> {
     let (squad, men) = plan_cuts(w, a)?;
     let men: Vec<usize> = men.into_iter().map(|(_, i)| i).collect();
-    let cut = w.dates.cutdown;
-    let when =
-        if w.now() >= cut { "at next year's cutdown".to_string() } else { format!("at {}, cutdown day,", at(w, cut)) };
+    let when = format!("at {}, cutdown day,", at(w, w.dates.cutdown));
     let (dead, saves) = men
         .iter()
         .filter_map(|&i| crate::lane_frontoffice::nfl::cut_dead(w, i))
