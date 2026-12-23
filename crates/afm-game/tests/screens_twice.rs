@@ -69,6 +69,7 @@ fn screens(g: &mut Game) -> Vec<(&'static str, Value)> {
         ("capital_drive", json!({})),
         ("capital_project", json!({})),
         ("capital_pecking", json!({})),
+        ("compliance", json!({})),
         // Your team.
         ("sb_roster", json!({})),
         ("sb_depth", json!({})),
