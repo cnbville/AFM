@@ -306,7 +306,10 @@ pub fn idea(p: &Point) -> Option<String> {
         K::SickParent | K::Divorce | K::MoneyLost => home(),
         K::Homesick => "How are you settling in here? Do you miss home?".into(),
         K::PromiseOpen | K::PromiseBroken => return None,
-        K::Pay => "How do you feel about your deal?".into(),
+        K::Pay => match p.get("mate") {
+            Some(m) => format!("I hear {}'s money is bothering you. Talk to me.", first(m)),
+            None => "How do you feel about your deal?".into(),
+        },
         K::WantsOut => "I hear you want out. Talk to me.".into(),
         K::Portal => "Have you been thinking about the portal?".into(),
         K::Draft => "What are you hearing about the draft?".into(),
@@ -383,7 +386,12 @@ pub fn worry_words(p: &Point) -> String {
         K::Back => "he's worried about his body since he came back".into(),
         K::PromiseOpen => "he's waiting to see if you keep your word".into(),
         K::PromiseBroken => "he hasn't forgotten the promise you broke".into(),
-        K::Pay => "he thinks he's underpaid".into(),
+        // A teammate's pay (`mate_pay`): what he heard, by the man's name.
+        K::Pay => match p.get("mate") {
+            Some(m) if p.is("gap", "mate") => format!("he's bothered by what {m} makes"),
+            Some(m) => format!("he thinks he's underpaid, and what {m} makes bothers him"),
+            None => "he thinks he's underpaid".into(),
+        },
         K::WantsOut => match p.check("why") {
             Some(why) => format!("he wants out over {why}"),
             None => "he wants out".into(),

@@ -622,7 +622,7 @@ fn star_week(w: &mut World, d: Date) {
     }
     let p = &w.people[i];
     let want = match crate::world::people::Why::from_u8(p.mood_why) {
-        crate::world::people::Why::Money if p.stage == Stage::Pro => 3,
+        crate::world::people::Why::Money => 3,
         crate::world::people::Why::Role => 0,
         crate::world::people::Why::Coach | crate::world::people::Why::Losing => 1,
         _ => 0,
@@ -661,7 +661,11 @@ fn star_open(w: &mut World, s: &mut Scene) {
         ),
         3 => (
             "He wants a new deal, or he wants out.".into(),
-            "I've outplayed this contract. Either they pay me or I'd like to play somewhere that will.",
+            if matches!(team, Team::College(_)) {
+                "I know what some guys in this room make, and I know what I make. Fix it, or I'll go somewhere that will."
+            } else {
+                "I've outplayed this contract. Either they pay me or I'd like to play somewhere that will."
+            },
         ),
         _ => (
             "He wants the ball more, and a say in the game plan.".into(),
