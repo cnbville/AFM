@@ -168,7 +168,13 @@ pub fn set_protect(w: &mut World, id: u32, on: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Signs a free agent to your practice squad for the weeks left.
+/// Why a man good enough for another club's 53 won't sign to your squad.
+fn turns_down(w: &World, o: usize) -> String {
+    format!("He won't sign to a practice squad: the {} would have him on their 53.", w.nfl[o].name)
+}
+
+/// Signs a free agent to your practice squad for the weeks left. A man
+/// another club would have on its 53 says no.
 pub fn sign_to_squad(w: &mut World, id: u32) -> Result<String, String> {
     let t = super::club(w).ok_or("You don't run an NFL club.")?;
     let i = super::index_of(w, id).ok_or("No such player.")?;
@@ -187,6 +193,9 @@ pub fn sign_to_squad(w: &mut World, id: u32) -> Result<String, String> {
     }
     if !squad::squad_room(w, t, i) {
         return Err("He isn't eligible for your squad (seasons, or no veteran place left).".into());
+    }
+    if let Some(o) = market::wanted(w, i, t) {
+        return Err(turns_down(w, o));
     }
     if !super::roster_lifted(w, t) && pro::count(w, t, Status::PracticeSquad) >= size {
         return Err(format!("Your squad is full ({size})."));
@@ -258,8 +267,15 @@ pub fn to_squad_words(w: &World, id: u32) -> Result<String, String> {
     if !lifted && pro::count(w, t, Status::PracticeSquad) + w.front_office.roster.back.len() >= size {
         return Err(format!("Your squad is full ({size})."));
     }
+    let wanted = market::wanted(w, i, t);
     Ok(if over_waivers(w, i) {
-        "He goes on waivers today. If no club claims him by 4 PM ET tomorrow, he signs to your practice squad; a club that claims him keeps him, on his contract.".to_string()
+        let mut text = "He goes on waivers today. If no club claims him by 4 PM ET tomorrow, he signs to your practice squad; a club that claims him keeps him, on his contract.".to_string();
+        if wanted.is_some() {
+            text += " Your pro scouts think another club would have him on its 53: don't count on getting him back.";
+        }
+        text
+    } else if let Some(o) = wanted {
+        return Err(turns_down(w, o));
     } else {
         "He has the seasons to skip waivers: he's released and signs to your practice squad today.".to_string()
     })

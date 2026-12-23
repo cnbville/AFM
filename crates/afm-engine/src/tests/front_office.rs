@@ -2,6 +2,7 @@
 //! code, the rules hold for you as for the AI, and what you hand to your
 //! staff is decided the AI's way.
 
+use crate::attributes::Attr;
 use crate::world::front_office::{self as fo, Duty, Owner, deals, nfl, roster};
 use crate::world::pro::{self, Status, money};
 use crate::world::seat::{Job, You};
@@ -392,7 +393,8 @@ fn injured_reserve_is_your_call_on_the_leagues_rules() {
 }
 
 /// Your club ten days after the final cuts, with one place open on its
-/// squad, and a healthy man of its 53 with this many seasons.
+/// squad, and a healthy man of its 53 with this many seasons, too poor
+/// a player for another club's.
 fn in_season(seasons: u32) -> (World, usize, usize) {
     let (mut w, t) = nfl_world();
     w.today = w.dates.cutdown.date.add(10);
@@ -411,9 +413,16 @@ fn in_season(seasons: u32) -> (World, usize, usize) {
         .iter()
         .find(|&&i| {
             let c = w.people[i].pro.as_ref().unwrap();
-            c.status == Status::Roster && c.out_weeks == 0 && c.contract.as_ref().is_some_and(|k| k.team == t)
+            c.status == Status::Roster
+                && c.out_weeks == 0
+                && c.contract.as_ref().is_some_and(|k| k.team == t)
+                && !w.people[i].player.position.is_specialist()
         })
         .unwrap();
+    for a in Attr::ALL {
+        w.people[i].player.attributes.set(a, 45.0);
+    }
+    assert!(pro::market::wanted(&w, i, t).is_none(), "another club has a place for a poor player");
     let c = w.people[i].pro.as_mut().unwrap();
     (c.accrued, c.credited) = (seasons, seasons);
     (w, t, i)
@@ -488,6 +497,30 @@ fn a_veteran_skips_waivers_until_the_trade_deadline() {
     let (mut w, _, i) = in_season(7);
     w.today = w.dates.trade_deadline.date.add(1);
     assert!(roster::over_waivers(&w, i));
+}
+
+/// A veteran another club would have on its 53 doesn't take your squad's
+/// place, sent down or off the street.
+#[test]
+fn a_man_wanted_on_another_53_turns_your_squad_down() {
+    let (mut w, t, _) = in_season(1);
+    let men = w.clubs[t].roster.clone();
+    let best = men
+        .into_iter()
+        .filter(|&i| {
+            let c = w.people[i].pro.as_ref().unwrap();
+            c.status == Status::Roster && c.out_weeks == 0 && c.contract.is_some()
+        })
+        .max_by(|&a, &b| pro::grade(&w, t, a).total_cmp(&pro::grade(&w, t, b)))
+        .unwrap();
+    let id = w.people[best].player.id;
+    let c = w.people[best].pro.as_mut().unwrap();
+    (c.accrued, c.credited) = (6, 6);
+    assert!(pro::market::wanted(&w, best, t).is_some(), "no club wants your best man");
+    let no = roster::to_squad_words(&w, id).unwrap_err();
+    assert!(no.contains("on their 53"), "{no}");
+    nfl::release(&mut w, id, false).unwrap();
+    assert!(roster::sign_to_squad(&mut w, id).is_err());
 }
 
 #[test]

@@ -3263,6 +3263,26 @@ fn starter(w: &World, t: usize, j: usize) -> bool {
 /// over a club's worst at the spot was claimed, 443 to 727 on that day
 /// across the league, real 33.
 fn club_claim(w: &World, t: usize, i: usize, limit: usize, d: Date) -> Option<Option<usize>> {
+    let cost = w.people[i].pro.as_ref().unwrap().contract.as_ref().map_or(0.0, |k| k.cap_hit(w.year));
+    club_takes(w, t, i, limit, d, cost)
+}
+
+/// The club that would have player `i` on its 53 today at the minimum, the
+/// best by its read of him, `but` one: a man one of them wants doesn't sign
+/// to a practice squad.
+pub(crate) fn wanted(w: &World, i: usize, but: usize) -> Option<usize> {
+    let (year, d) = (w.year, w.today);
+    let limit = super::roster_limit(w, d);
+    let pay = money::minimum(year, w.people[i].pro.as_ref()?.credited);
+    (0..w.clubs.len())
+        .filter(|&t| t != but && crate::world::franchise::active_in(w, t, year))
+        .filter(|&t| club_takes(w, t, i, limit, d, pay).is_some())
+        .max_by(|&a, &b| grade(w, a, i).total_cmp(&grade(w, b, i)).then(b.cmp(&a)))
+}
+
+/// Whether club `t` would put player `i` on its 53 at `cost` on this year's
+/// cap, and the man it would let go for him (`club_claim`'s rule).
+fn club_takes(w: &World, t: usize, i: usize, limit: usize, d: Date, cost: f64) -> Option<Option<usize>> {
     let year = w.year;
     let pos = w.people[i].player.position;
     let playbook = CLAIM_PLAYBOOK;
@@ -3335,7 +3355,6 @@ fn club_claim(w: &World, t: usize, i: usize, limit: usize, d: Date) -> Option<Op
         }
     };
     let freed = drop.map_or(0.0, saves);
-    let cost = w.people[i].pro.as_ref().unwrap().contract.as_ref().map_or(0.0, |k| k.cap_hit(year));
     (space(w, t, year) + freed > cost).then_some(drop)
 }
 

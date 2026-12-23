@@ -203,8 +203,8 @@ fn yours(w: &World, id: u32) -> Result<(usize, usize), String> {
 }
 
 /// Between the league year and the final cutdown, for your moves: you act
-/// on the morning of `w.today`, before that day's league year opening or
-/// cutdown runs.
+/// on the morning of `w.today`, before that day's league year opening runs,
+/// and the in-season rules hold from the moment the final cuts are made.
 fn before_cut(w: &World) -> bool {
-    w.today > w.dates.league_year.date && w.today <= w.dates.cutdown.date
+    w.today > w.dates.league_year.date && !super::roster::cuts_made(w)
 }
