@@ -294,12 +294,26 @@ fn a_file_from_before_the_desk_leaves_its_old_leads_alone() {
     assert!(w.infractions.acts[k as usize].case.is_some(), "a new one is read");
 }
 
+/// Your staff hired, its offensive coordinator the best man on it, and his
+/// key.
+fn assistants(w: &mut World) -> u64 {
+    let h = mine(w);
+    let mut staff = w.hire_hs_staff(h);
+    for (k, a) in staff.iter_mut().enumerate() {
+        a.teaching = if k == 0 { 16.0 } else { 9.0 };
+    }
+    let who = staff[0].key();
+    w.career.as_mut().unwrap().hs_staff = staff;
+    who
+}
+
 /// An assistant's undue influence at your school that your athletic
 /// director found: the act, the boy and your principal's meeting.
 fn brought(w: &mut World) -> (u32, u32, u32) {
     let h = mine(w);
     let from = other(w);
-    let (k, id) = landed(w, h, from, Party::Aide(Org::School(h), Aide::Assistant));
+    let who = assistants(w);
+    let (k, id) = landed(w, h, from, Party::Assistant(who));
     knowers::lead(w, k, Channel::Office, None);
     assert_eq!(w.infractions.leads.last().unwrap().office, Some(Verdict::Yours));
     (k, id, *scenes(w, seat_::BRING).last().expect("your principal brings it to you"))
@@ -454,4 +468,92 @@ fn school_rules_and_acts_read_as_plain_words() {
         assert_eq!(t.contains(&name), !matches!(rule, HsPracticeDates | HsFalseReport), "{t}");
         assert!(!t.starts_with(char::is_lowercase), "{t}");
     }
+}
+
+/// Your assistant is ruled on by name: he sits, never you, and your side of
+/// the ball misses him by how good he is.
+#[test]
+fn your_assistant_sits_for_what_he_did() {
+    let mut w = world();
+    let (h, from) = (mine(&w), other(&w));
+    let who = assistants(&mut w);
+    let me = w.high_schools[h].coach.unwrap();
+    let mut sat = false;
+    for _ in 0..8 {
+        let (k, _) = landed(&mut w, h, from, Party::Assistant(who));
+        let name = w.hs_assistant(who).unwrap().name.clone();
+        let t = seat_::act_words(&w, &w.infractions.acts[k as usize]).unwrap();
+        assert!(t.starts_with(&name), "{t}");
+        held(&mut w, k, Channel::Rival);
+        run(&mut w, 1);
+        let c = w.infractions.acts[k as usize].case.expect("taken up");
+        ruled(&mut w, c);
+        if steps(&w, c).stage == Stage::Closed {
+            continue;
+        }
+        sat = true;
+        let x = &w.infractions.cases[c as usize];
+        assert!(
+            x.penalties.iter().any(|p| matches!(p, Penalty::CoachOut { coach: Party::Assistant(z), .. } if *z == who))
+        );
+        assert!(x.ruling.contains(&format!("{name} suspended for")), "{}", x.ruling);
+        assert!(!association::head_out(&w, h) && !w.infractions.held.coach_out(me, w.today), "you didn't know");
+        assert!(association::out_words(&w, Party::Assistant(who)).is_some());
+        assert!(w.hs_staff_missed(h, true) > 0.0 && w.hs_staff_missed(h, false) == 0.0);
+        let r = *scenes(&w, seat_::RULING).last().expect("the ruling");
+        let s = scene::open(&mut w, r).unwrap();
+        let said = s.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ");
+        assert!(said.matches(name.as_str()).count() >= 2, "{said}");
+        break;
+    }
+    assert!(sat, "some ruling holds");
+}
+
+/// A few games keep him off the sideline and leave him the week; a year
+/// takes his room too, and nobody covers it better than he taught it. Once
+/// he is back everything is as it was.
+#[test]
+fn a_year_out_takes_his_room_and_a_few_games_only_the_games() {
+    use crate::world::coach::Group;
+    let mut w = world();
+    let h = mine(&w);
+    let who = assistants(&mut w);
+    let whole = Group::ALL.map(|g| w.hs_staff_teaching(h, g));
+    let today = w.today;
+    let out = |games| association::StaffOut { who, from: today, until: today.add(30), games, case: 0 };
+    w.infractions.held.staff = vec![out(2)];
+    assert_eq!(Group::ALL.map(|g| w.hs_staff_teaching(h, g)), whole, "the week is still his");
+    let missed = w.hs_staff_missed(h, true);
+    assert!(missed > 0.0);
+    w.infractions.held.staff = vec![out(10)];
+    assert!(w.hs_staff_teaching(h, Group::QB).unwrap() < whole[0].unwrap());
+    for (g, was) in Group::ALL.iter().zip(whole) {
+        assert!(w.hs_staff_teaching(h, *g) <= was, "{g:?}");
+    }
+    // The side feels it in the game, and a poor coach is hardly missed.
+    assert_eq!(w.hs_staff_missed(h, true), missed);
+    for a in &mut w.career.as_mut().unwrap().hs_staff {
+        a.teaching = if a.key() == who { 5.0 } else { 9.0 };
+    }
+    assert_eq!(w.hs_staff_missed(h, true), 0.0);
+    w.today = today.add(30);
+    assert!(w.infractions.held.assistant(who, w.today).is_none(), "back");
+    // A staff of one side short of anyone else still has a room to read.
+    w.today = today;
+    let c = w.career.as_mut().unwrap();
+    c.hs_staff.truncate(1);
+    assert_eq!(w.hs_staff_teaching(h, Group::QB), Some(4.0));
+}
+
+/// An assistant who takes a head job elsewhere takes what he did with him,
+/// and nobody hires one whose ruling is fresh.
+#[test]
+fn what_he_did_follows_him_to_his_own_school() {
+    let mut w = world();
+    let (h, from) = (mine(&w), other(&w));
+    let who = assistants(&mut w);
+    let (k, _) = landed(&mut w, h, from, Party::Assistant(who));
+    let c = crate::world::legacy::tree::promote_assistant(&mut w, 0).expect("a head coach now");
+    assert_eq!(w.infractions.acts[k as usize].by, Party::Coach(c));
+    assert!(w.hs_assistant(who).is_none());
 }

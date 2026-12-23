@@ -329,7 +329,12 @@ fn write(w: &mut World, i: usize, s: Slot, v: f64) {
         Slot::Aura => p.player.personality.traits.aura = v.round().clamp(1.0, 20.0) as u8,
         Slot::Aptitude => p.player.personality.traits.aptitude = v.round().clamp(1.0, 20.0) as u8,
         Slot::Tend(t) => p.player.tend.set(t, v),
-        Slot::Height => p.player.body.height = v,
+        Slot::Height => {
+            // The staffs that place him read his frame's height, which moves
+            // with him.
+            p.player.body.frame_height += v - p.player.body.height;
+            p.player.body.height = v;
+        }
         Slot::Weight => p.player.body.weight = v,
         Slot::Arm => p.player.body.arm = v,
         Slot::Hand => p.player.body.hand = v,

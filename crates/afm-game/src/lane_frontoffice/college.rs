@@ -1754,14 +1754,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
             continue;
         }
         let t = d.portal.iter().find(|t| t.id == p.player.id && !t.settled);
-        let sits = desk::transfer_sits(
-            w.today,
-            one_time,
-            mine_div,
-            w.programs[c].division,
-            p.cal.graduated,
-            desk::four_year_transfers(w, p),
-        );
+        let sits = desk::sits_there(w, p, mine_div, one_time);
         let read = views::person_index(w, p.player.id).map_or(reads::Read::NotSeen, |k| reads::overall(w, k));
         let key = p.last_performance.get().unwrap_or(p.player.overall()) * 0.0
             + stars_of(p) as f64 * 10.0
@@ -1907,7 +1900,9 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
         TransferRule::Windows => "Two windows a year, winter and spring; a coaching change opens its own.",
         TransferRule::January => "One window in January, and a coaching change's own.",
     };
-    let sit_text = if one_time && desk::multi_transfers_free(w.today) {
+    let sit_text = if afm_engine::world::sports_act::in_force(w) {
+        "One free transfer between four-year schools as an undergraduate (federal law, counted since it was signed); each later one sits a season, unless he graduated, his head coach left or his school dropped football."
+    } else if one_time && desk::multi_transfers_free(w.today) {
         "Any transfer who is academically eligible plays at once (since April 2024)."
     } else if one_time {
         "A first undergraduate transfer plays at once (the one-time exception, 2021); a second one sits a season."
@@ -2060,16 +2055,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         .collect();
     let meter = t.filter(|t| t.offered.is_some() && shopping).and_then(|_| portal::meter(w, i));
     let one_time = w.changes.rules(w.year + 1).one_time_transfer;
-    let sits = c.is_some_and(|c| {
-        desk::transfer_sits(
-            today,
-            one_time,
-            w.programs[j].division,
-            w.programs[c].division,
-            p.cal.graduated,
-            desk::four_year_transfers(w, p),
-        )
-    });
+    let sits = c.is_some() && desk::sits_there(w, p, w.programs[j].division, one_time);
     let talks: Vec<Value> = t
         .map(|t| {
             t.talks
@@ -2207,6 +2193,7 @@ fn budget_json(w: &World, j: usize) -> Value {
         "total": b.total, "revenue_share": b.revenue_share, "collective": b.collective,
         "two_pots": b.two_pots, "yours": b.yours, "collective_roster": b.collective_roster, "nil_go_held": b.nil_go_held,
         "roster": b.roster, "recruits": b.recruits, "portal": b.portal, "left": b.left,
+        "retention": b.retention, "for_new": b.for_new,
         "coll_roster": b.coll_roster, "coll_recruits": b.coll_recruits, "coll_portal": b.coll_portal, "coll_left": b.coll_left,
         "total_text": dollars(b.total), "left_text": dollars(b.left),
     })
