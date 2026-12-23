@@ -1682,12 +1682,22 @@ fn decides(w: &mut World, s: &mut Scene, t: &Talk) {
         Decider::Grandparent => (2, "I'll have the last word on this.", "His grandmother decides."),
         Decider::Handler => (3, "He listens to me on this. I'll have the last word.", "His trainer decides."),
     };
+    let split = crate::world::family_say::split(w, t.i);
+    let himself = t.himself() || p.family.decider == Decider::Himself;
     let me = scene::your_name(w);
     s.you(&me, "Who has the final say in this?");
     let sp = speaker(w, t);
-    let x = say(w, s, 53, &["recruit.tell.decides".into()], &sp, &base(w, t)).unwrap_or_else(|| plain.into());
+    // A family behind whatever he picks isn't one that wants him elsewhere.
+    let own_call = split.is_some() && code == 0;
+    let x = (!own_call)
+        .then(|| say(w, s, 53, &["recruit.tell.decides".into()], &sp, &base(w, t)))
+        .flatten()
+        .unwrap_or_else(|| if own_call { "It's my call in the end.".into() } else { plain.into() });
     let name = who(w, t);
     s.them(&name, x, Some(note_words.into()));
+    if let Some(d) = split {
+        s.them(&name, d.said(himself), crate::world::family_say::file_words(w, t.i));
+    }
     note(w, t, code, Ev::Decides, None);
 }
 

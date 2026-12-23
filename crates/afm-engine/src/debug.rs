@@ -158,6 +158,48 @@ pub fn star_rating(class: i32) -> Option<StarRating> {
     STARS.lock().unwrap().iter().find(|x| x.0 == class).cloned()
 }
 
+/// One signing with two offers or more, read on the offers as they stood that
+/// morning (`family_split`): how far he and his family were apart. Only
+/// reads; off unless a tool turns it on with [`keep_family_reads`].
+#[derive(Clone, Copy, Debug)]
+pub struct FamilyRead {
+    pub year: i32,
+    pub person: u32,
+    pub decider: crate::world::background::Decider,
+    /// How much his family's word counts.
+    pub word: f32,
+    pub offers: usize,
+    /// He and his family put different schools first.
+    pub apart: bool,
+    /// And each would mind the other's by more than a signing's own line.
+    pub split: bool,
+    /// He signed where his family would and he wouldn't.
+    pub steered: bool,
+    /// He signed in his home state.
+    pub in_state: bool,
+}
+
+static FAMILY_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static FAMILY: std::sync::Mutex<Vec<FamilyRead>> = std::sync::Mutex::new(Vec::new());
+
+/// Keep every signing's family read from now on.
+pub fn keep_family_reads(on: bool) {
+    FAMILY_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn family_wanted() -> bool {
+    FAMILY_ON.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn capture_family(rows: Vec<FamilyRead>) {
+    FAMILY.lock().unwrap().extend(rows);
+}
+
+/// The reads kept so far.
+pub fn family_reads() -> Vec<FamilyRead> {
+    FAMILY.lock().unwrap().clone()
+}
+
 /// A world player's hidden reads (the world reader, lane R2): how visible
 /// he is to recruiters, his grades' trend, and the role he left when he
 /// transferred.

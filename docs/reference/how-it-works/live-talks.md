@@ -1,5 +1,7 @@
 # Live talks: how it works today
 
+A family's own wishes on both cards (`world/family_say.rs`, `split`) over main 9eeab26 on 2026-12-23, before it merged.
+
 A recruit's hand only with a college seat, and AI staffs' promises weighing his wants without it (`wanting::own`), over main 998a942 on 2026-12-23, before it merged.
 
 The hard truth about his place and a promise you can't back read the room at his spot against him (room read lane RR1, `world/spot_room.rs`) over main 98a7518 on 2026-12-22, before it merged.
@@ -1670,6 +1672,7 @@ Items 6 and 7 of `docs/design/talk-arguments.md` (Cain agreed 2026-12-06). Befor
   - their own pronouns (`pronoun::of` on whoever answers): his mother's or grandmother's card says she, and so do her makeup words and "Heard as" ("a claim she knows is false"); the game's lines this turn about him stay his ("he" is her son or client), a family's own life is told to them ("You raised Andreas", `home::kin`), so neither is turned, and asked how they are with nothing stored, the answer is told to them (`talk::own_nothing`).
 - **Real standing (item 7).** `talk::standing` (`recruitment`, `ranking`, `portal_market`, `boards`), written to whoever speaks (`spoken`: "You're", "Your son is", "Your client is"):
   - his ranking: "a three-star cornerback: No. 412 in the class nationally and No. 38 at cornerback" (`services::class_ranks`, counted as the claim check counts: a kid who has left the world holds no place), or "The recruiting services haven't ranked you: you're unranked";
+  - where he and his family put different schools first among his offers (`family_say::split`; `recruiting.md`, "Who decides"): on his card "You and your family don't agree on where: you'd pick X, they would rather have you at Y, for how close it is to home. They have the last word", on a parent's or a trainer's the same from their side. Both cards say to bring it up when it fits, and he never runs them down. Nothing when either could live with the other's pick, with one offer, or once he has signed;
   - each offer, early offers included, by school and level (`level_words`: Power 4 and its conference by the year's power conferences, FBS independent, Group of 5 and its conference, FCS and its conference, Division II, NAIA, Division III, junior college) and what the school has done to land him, the most it has done (`push_words`: an official visit taken or set, its head coach in your home, an unofficial visit, its staff at his school); the five best names by prestige (`OFFERS_NAMED`), the rest counted; or no offers yet;
   - your school against the best of them on the landing read's yardstick (`pitch::reach`): your offer the only one, his best by a clear step, level with his best, or not his best ("X is a clear step above it"); not offered yet, where your offer would stand;
   - a transfer in the portal: the schools after him by school and level (`front_office::portal::race`), or none yet;

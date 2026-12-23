@@ -2175,19 +2175,33 @@ fn run_visits(w: &mut World, j: usize, d: Date) {
     }
 }
 
-/// How a visit went, in his words: his own feel for the school.
+/// How a visit went, in his words: his own feel for the school, and his
+/// family's where it is far from his.
 fn feel_word(w: &World, i: usize, j: usize) -> String {
     let p = &w.people[i];
-    let seed = w.options.seed as u64 ^ (p.class_of as u64) << 20;
-    let z = crate::world::season::key_normal(seed ^ 77 ^ j as u64, p.player.id as u64);
-    match z {
-        z if z > 1.0 => "He came away sold on the place.".into(),
-        z if z > 0.3 => "He liked what he saw.".into(),
-        z if z > -0.3 => "He was polite, hard to read.".into(),
-        z if z > -1.0 => "He left lukewarm.".into(),
-        _ => "It didn't click for him.".into(),
-    }
+    let seed = rec::feel_seed(w, p);
+    let side = crate::world::family_say::Side::of(w, p);
+    let z = side.his_feel(seed, j);
+    let family = side.their_feel(seed, j);
+    let apart = match family - z {
+        _ if p.family.decider == crate::world::background::Decider::Handler => "",
+        x if x > FAMILY_APART => " His family liked it more than he did.",
+        x if x < -FAMILY_APART => " His family left with more doubts than he did.",
+        _ => "",
+    };
+    let his: &str = match z {
+        z if z > 1.0 => "He came away sold on the place.",
+        z if z > 0.3 => "He liked what he saw.",
+        z if z > -0.3 => "He was polite, hard to read.",
+        z if z > -1.0 => "He left lukewarm.",
+        _ => "It didn't click for him.",
+    };
+    format!("{his}{apart}")
 }
+
+/// How far a family's feel for a school must sit from his to show on a
+/// visit, in spreads. Proposed, not confirmed.
+const FAMILY_APART: f64 = 1.2;
 
 // --- Board, offers and the money ------------------------------------------------------------
 
@@ -4442,6 +4456,15 @@ pub fn race(w: &World, id: u32) -> Vec<(usize, f64)> {
 }
 
 pub fn race_at(w: &World, i: usize) -> Vec<(usize, f64)> {
+    let schools = offered_by(w, i);
+    let appeals = rec::appeals(w, i, &schools, None);
+    let mut v: Vec<(usize, f64)> = schools.into_iter().zip(appeals).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v
+}
+
+/// The schools with an offer out to him today, yours too, in id order.
+pub(crate) fn offered_by(w: &World, i: usize) -> Vec<usize> {
     let p = &w.people[i];
     let j = super::program(w);
     let mut schools: Vec<usize> = p.cal.offers.iter().copied().chain(p.cal.early_offers.iter().map(|o| o.0)).collect();
@@ -4458,10 +4481,7 @@ pub fn race_at(w: &World, i: usize) -> Vec<(usize, f64)> {
     }
     schools.sort_unstable();
     schools.dedup();
-    let appeals = rec::appeals(w, i, &schools, None);
-    let mut v: Vec<(usize, f64)> = schools.into_iter().zip(appeals).collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    v
+    schools
 }
 
 /// A recruit's satisfaction bar for your offer (Cain 2026-11-07: a
