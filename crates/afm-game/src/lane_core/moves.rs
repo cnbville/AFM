@@ -239,7 +239,8 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
             out.push(ruled(mv("nil_deal", "Change NIL"), paid));
         }
         let r = redshirt::read(w, id);
-        let on = r.as_ref().is_ok_and(|r| r.redshirt);
+        // Out of season the mark is last season's: there's nothing to undo.
+        let on = r.as_ref().is_ok_and(|r| r.redshirt && r.can.is_ok());
         let mut v = mv("redshirt", if on { "Play him" } else { "Redshirt him" });
         v["on"] = json!(!on);
         if let Ok(r) = &r {

@@ -794,7 +794,7 @@ function peekHtml(x) {
   if (x.kind === "player") {
     return `<div class="pk-head">${face({ name: x.name, initials: x.initials, team: x.team }, 52)}<div><b>${esc(x.name)}</b><small>${esc(x.pos)}${x.jersey != null ? ` · #${x.jersey}` : ""} · ${x.team ? esc(x.team.name) : esc(x.where)}</small><small>${esc(x["class"])} · age ${x.age} · ${esc(x.ht)}, ${x.wt} lb ${stars(x.stars)}</small></div></div>
       <div class="pk-body">${x.read ? `<div class="kvline"><span>Your staff's read</span>${range(x.read)}</div>` : ""}${x.yours ? `<div class="kvline"><span>Your own read</span>${yourRange(x.yours)}</div>` : ""}${x.level_rating ? `<div class="kvline"><span>Level rating</span>${standing(x.level_rating, x.id, { tag: "b" })}</div>` : ""}${x.now ? `<div class="kvline"><span>${esc(x.now_label)}</span><b>${esc(x.now)}</b></div>` : ""}${x.last ? `<div class="kvline"><span>${esc(x.last_label || "Last season")}</span><b>${esc(x.last)}</b></div>` : ""}${x.status ? `<div class="kvline"><span>Status</span><b>${esc(x.status)}</b></div>` : ""}</div>
-      ${(() => { const mv = peekMoves(x); return S.status && S.status.mine ? `<div class="pk-moves">${mv.map((m) => moveBtn(m, { id: x.id, name: x.name }, "st-btn small glass")).join("")}${moveBtn({ k: "more", t: "More ▾" }, { id: x.id, name: x.name }, "st-btn small glass")}</div>` : ""; })()}
+      ${(() => { const mv = peekMoves(x); return S.status && S.status.mine ? `<div class="pk-moves">${mv.map((m) => moveBtn(m, { id: x.id, name: x.name }, "st-btn small glass")).join("")}${menuBtn(x.id, x.name)}</div>` : ""; })()}
       <div class="pk-foot">${x.listed ? '<span class="st-pill">On my list</span>' : ""}${x.noted ? '<span class="st-pill">Has my note</span>' : ""}<span class="muted small">Click to open · shift-click beside · right-click for more</span></div>`;
   }
   if (x.kind === "coach") {
@@ -1183,6 +1183,10 @@ async function moveClick(b, m, who) {
 function moveBtn(m, who, cls = "st-btn glass") {
   return `<button class="${cls}" data-move="${esc(JSON.stringify(m))}" data-id="${who.id}" data-name="${esc(who.name || "")}">${esc(m.t)}</button>`;
 }
+// More on a card about a player: his whole menu.
+function menuBtn(id, name) {
+  return moveBtn({ k: "more", t: "More ▾" }, { id, name }, "st-btn small glass");
+}
 // The ⋯ at the end of a player row (SC4): his menu, as right-click opens it.
 function rowMore(id, name) {
   return `<button class="rowmore" data-move='{"k":"more"}' data-id="${id}" data-name="${esc(name || "")}" title="Moves for ${esc(name || "him")}" aria-label="Moves">⋯</button>`;
@@ -1192,13 +1196,15 @@ document.addEventListener("contextmenu", async (ev) => {
   if (!S.status || !S.status.mine) return;
   const row = ev.target.closest && ev.target.closest("tr");
   if (!a) {
-    // Off his name, his row still opens his menu.
-    const m = row && row.closest("st-table") && !ev.target.closest("input, st-menu") && row.querySelector('.rowmore[data-id]');
+    // Off his name, his row still opens his menu: a table's row with a ⋯, or
+    // a board's row that says whose it is (`data-prow`).
+    const board = ev.target.closest && ev.target.closest("[data-prow]");
+    const m = ev.target.closest && !ev.target.closest("input, st-menu") && (board || (row && row.closest("st-table") && row.querySelector(".rowmore[data-id]")));
     if (!m) return;
     ev.preventDefault();
     peekHide();
     const x = ev.clientX, y = ev.clientY;
-    return playerMenu({ id: m.dataset.id, name: m.dataset.name }, { getBoundingClientRect: () => ({ left: x, right: x, top: y, bottom: y }) }, row);
+    return playerMenu({ id: m.dataset.prow || m.dataset.id, name: m.dataset.name }, { getBoundingClientRect: () => ({ left: x, right: x, top: y, bottom: y }) }, row);
   }
   ev.preventDefault();
   const d = a.dataset;
