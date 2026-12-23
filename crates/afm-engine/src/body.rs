@@ -49,6 +49,11 @@ pub struct Body {
     /// The weight his frame carries naturally, before a position's weight
     /// program adds or takes off pounds.
     pub frame_weight: f64,
+    /// The height his frame has as a draft prospect at his spot, before
+    /// what a boy who tops out below college football is short of it
+    /// (`athlete::fitted_height`): what the placement reads.
+    #[serde(default)]
+    pub frame_height: f64,
     /// Throws left-handed: his blind side is his right.
     pub left_handed: bool,
     /// Kicks with his left foot: the ball spins the other way.
@@ -175,7 +180,17 @@ impl Body {
         let (arm, hand, wingspan) = limbs(pos, height, rng);
         let left_handed = rng.chance(LEFT_HANDED);
         let left_footed = rng.chance(if left_handed { 0.6 } else { RIGHTY_LEFT_FOOTED });
-        Body { height, weight, arm, hand, wingspan, frame_weight: weight, left_handed, left_footed }
+        Body {
+            height,
+            weight,
+            arm,
+            hand,
+            wingspan,
+            frame_weight: weight,
+            frame_height: height,
+            left_handed,
+            left_footed,
+        }
     }
 }
 
@@ -207,7 +222,8 @@ pub fn adult_body(id: u32, pos: Position, potential: f64, strength_z: f64, speed
     let left_handed = rng.chance(LEFT_HANDED);
     let left_footed = rng.chance(if left_handed { 0.6 } else { RIGHTY_LEFT_FOOTED });
     let frame_weight = crate::athlete::frame_behind(pos, potential, 0.0, weight);
-    Body { height, weight, arm, hand, wingspan, frame_weight, left_handed, left_footed }
+    let frame_height = height - crate::athlete::talent_inches(potential);
+    Body { height, weight, arm, hand, wingspan, frame_weight, frame_height, left_handed, left_footed }
 }
 
 /// How a position group fills out (update 3, A12; Cain 2026-10-25: "give
@@ -350,6 +366,7 @@ pub fn body_at(p: &Player, age: f64) -> Body {
         hand: a.hand * (0.9 + 0.1 * grown),
         wingspan: a.wingspan * k,
         frame_weight: a.frame_weight,
+        frame_height: a.frame_height,
         left_handed: a.left_handed,
         left_footed: a.left_footed,
     }
