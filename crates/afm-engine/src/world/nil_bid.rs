@@ -877,7 +877,7 @@ pub(crate) fn keep_offers(w: &mut World, label: i32) {
         let s = if b > 0.0 { (super::ncaa::school_pot(prog, today) / b).clamp(0.0, 1.0) } else { 0.0 };
         let role = w.people[i].last_role;
         let top = range_top(w, j, &w.people[i], role, edge.max(-99.0));
-        let room = super::ncaa::share_room(prog, year);
+        let room = super::ncaa::share_room(prog, year, &w.changes);
         let coll = keep * (1.0 - s);
         let r = review(today, coll, top, room, free == Some(j));
         count(w, coll, &r);
@@ -936,8 +936,8 @@ fn refit(w: &mut World) {
     if super::ncaa::nil_era(year) {
         let athletic: Vec<f64> = (0..w.programs.len()).map(|p| super::staff::program_earned(w, p)).collect();
         for (p, prog) in w.programs.iter_mut().enumerate() {
-            prog.collective.budget = super::ncaa::nil_budget(prog, year, athletic[p]);
-            prog.collective.school = super::ncaa::revenue_share(prog, year, athletic[p]);
+            prog.collective.budget = super::ncaa::nil_budget(prog, year, athletic[p], &w.changes);
+            prog.collective.school = super::ncaa::revenue_share(prog, year, athletic[p], &w.changes);
         }
     }
     if super::ncaa::two_pots(d) {

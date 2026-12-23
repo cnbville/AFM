@@ -223,6 +223,7 @@ mod recruit_case;
 mod recruit_reach;
 mod recruit_risk;
 mod reinjury;
+mod revenue_cap;
 mod review;
 mod roles;
 mod room_look;

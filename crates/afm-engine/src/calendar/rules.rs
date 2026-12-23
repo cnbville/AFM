@@ -282,7 +282,7 @@ impl RuleBook {
             },
             one_time_transfer: season >= 2021,
             nil: season >= 2021,
-            revenue_sharing: crate::world::ncaa::revenue_cap(season),
+            revenue_sharing: crate::world::ncaa::formula_cap(&[], season),
             early_signing: season + 1 >= 2018,
             junior_officials: season >= 2018,
             // The four-game redshirt (2018) ends with redshirts themselves
@@ -426,7 +426,18 @@ pub struct ChangeState {
     pub cfp_size: Option<(i32, u32)>,
     pub breakaway: Option<i32>,
     pub five_in_five: Option<i32>,
+    /// A file from before the rulings were kept by season: every ruling's
+    /// product, read as one ruling from the first one's season
+    /// (`revenue_rulings`). New rulings never add to it.
     pub revenue_factor: f64,
+    /// Each ruling on the revenue-sharing cap: the money year it takes hold
+    /// and its factor, kept in order (`Change::RevenueCap`).
+    #[serde(default)]
+    pub revenue_rulings: Vec<(i32, f64)>,
+    /// The settlement's resets of the cap read off the world's books: the
+    /// money year and its cap (`ncaa::cap_reset`, `finance::college::cap_resets`).
+    #[serde(default)]
+    pub revenue_resets: Vec<(i32, f64)>,
     pub cba_resolved: bool,
     pub lockout: Option<(i32, u32)>,
     /// A failed owners' vote, for the news: (season, change, yes votes).
@@ -434,6 +445,37 @@ pub struct ChangeState {
 }
 
 impl ChangeState {
+    /// The House settlement's revenue-sharing cap for a money year in this
+    /// world: the settlement's formula with its resets
+    /// (`ncaa::formula_cap`), times every ruling that has taken hold by
+    /// then. The one store every reader of the cap goes through.
+    pub fn revenue_cap(&self, season: i32) -> Option<f64> {
+        let cap = crate::world::ncaa::formula_cap(&self.revenue_resets, season)?;
+        Some(cap * self.ruling_factor(season))
+    }
+
+    /// The rulings' product for a money year. A file from before they were
+    /// kept by season reads its stored product from the first ruling's
+    /// season on.
+    fn ruling_factor(&self, season: i32) -> f64 {
+        let mut f: f64 = self.revenue_rulings.iter().filter(|r| r.0 <= season).map(|r| r.1).product();
+        if self.revenue_factor > 0.0 {
+            let from = self.applied.iter().find(|a| a.change == Change::RevenueCap).map_or(i32::MIN, |a| a.season);
+            if season >= from {
+                f *= self.revenue_factor;
+            }
+        }
+        f
+    }
+
+    /// Keeps a reset of the cap read off the books (once a season).
+    pub fn keep_reset(&mut self, season: i32, cap: f64) {
+        if !self.revenue_resets.iter().any(|r| r.0 == season) {
+            self.revenue_resets.push((season, cap));
+            self.revenue_resets.sort_by_key(|r| r.0);
+        }
+    }
+
     /// The rule book of a season with every change that has happened.
     pub fn rules(&self, season: i32) -> RuleBook {
         let mut r = RuleBook::era(season);
@@ -466,11 +508,7 @@ impl ChangeState {
         if self.five_in_five.is_some_and(|y| season >= y) {
             r.five_in_five = true;
         }
-        if let Some(cap) = r.revenue_sharing.as_mut()
-            && self.revenue_factor > 0.0
-        {
-            *cap *= self.revenue_factor;
-        }
+        r.revenue_sharing = self.revenue_cap(season);
         if let Some((y, days)) = self.lockout
             && y == season
         {
@@ -596,11 +634,18 @@ impl ChangeState {
         if rng.chance(odds.revenue_cap_ruling) {
             let up = rng.chance(0.65);
             let f = if up { rng.range(1.05, 1.25) } else { rng.range(0.8, 0.95) };
-            self.revenue_factor = if self.revenue_factor > 0.0 { self.revenue_factor * f } else { f };
+            // The summer's money was set in February, so a ruling holds from
+            // the next money year, when the schools set their budgets on it.
+            let from = season + 1;
+            self.revenue_rulings.push((from, f));
             let dir = if up { "raises" } else { "lowers" };
             out.push((
                 Change::RevenueCap,
-                format!("A ruling {dir} the revenue-sharing cap by {:.0}%.", (f - 1.0).abs() * 100.0),
+                format!(
+                    "A ruling {dir} the revenue-sharing cap by {:.0}% from the {from}-{:02} year.",
+                    (f - 1.0).abs() * 100.0,
+                    (from + 1) % 100
+                ),
             ));
             self.applied.push(AppliedChange { change: Change::RevenueCap, season, detail: format!("x{f:.2}") });
         }
