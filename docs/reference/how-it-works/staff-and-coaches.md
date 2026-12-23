@@ -296,7 +296,7 @@ Built 2026-12-23 (coaching careers gap 6, people topics 13 and 14; `world/staff/
 - **Out of work you choose what you do** (`roads::choose`, the Job market's "Until the next job"; `market.roads` in the page's data):
   - *Wait for the next job*: searches call you as before.
   - *Television or radio* (`desk_for`): a name of 12 or more gets a national network, 8 or more a conference network if you have coached in college, any man who has coached above high school the local broadcast. Searches still call.
-  - *An analyst post* (`analyst_posts`, `join`): up to eight programs: those whose head coach knows you, then a few each cycle whose staff a man of your standing would lift (at most 12% each); the one that let you go this cycle never; at the post's pay; you work off the field and the head coach gets to know you. Searches still call.
+  - *An analyst post* (`analyst_posts`, `join`): up to eight programs: those whose head coach knows you, then a few each cycle whose staff a man of your standing would lift (at most 12% each); the one that let you go this cycle never; at the post's pay; you work off the field and the head coach gets to know you a little better on the first of each month (`known_at_post`). Searches still call.
   - *A year out*: no search calls you and you can't ask one until the next hiring cycle, unless you end it early (`sitting_out`).
   - *Retired*: no calls until you come back, any day you like. The Halls read a retired coach as done (`Coach::done`).
 - A name fades 8% a year for a coach with no job and no post (`fade`), half that on a conference network, not at all on a national one.

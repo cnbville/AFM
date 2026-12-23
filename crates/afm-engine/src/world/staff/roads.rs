@@ -460,10 +460,12 @@ fn leave_post(w: &mut World, me: usize) {
     }
 }
 
-/// Your year out ends on its day: searches can call again, and your inbox
-/// says so.
+/// Your road's day: your post's head coach gets to know you month by month,
+/// and your year out ends on its day, when searches can call again and your
+/// inbox says so.
 pub(crate) fn day(w: &mut World) {
     let Some(me) = market::me(w) else { return };
+    known_at_post(w, me);
     if of(w, me).is_some_and(|a| a.road == Road::YearOut) && !sitting_out(w, me) {
         w.coaches[me].end_road();
         market::tell(w, "Your year out is over. Searches can call you again; the Job market lists what's open.");
@@ -541,15 +543,33 @@ pub fn analyst_posts(w: &World) -> Vec<AnalystPost> {
     out
 }
 
-/// You start the post: the head coach comes to know you, as he would any man
-/// on his staff, so his next opening is one you're called about.
+/// You start the post.
 fn join(w: &mut World, me: usize, post: &AnalystPost) {
-    let e = Employer::College(post.program);
-    let year = w.year;
-    w.coaches[me].junior =
-        Some(Junior { employer: e, post: Post::Analyst, group: post.group, since: year, until: None });
-    let Some(hc) = w.programs[post.program].head_coach else { return };
-    market::meet(w, hc, format!("You were an analyst on his staff at {}", w.program_name(post.program)), 0.5);
+    w.coaches[me].junior = Some(Junior {
+        employer: Employer::College(post.program),
+        post: Post::Analyst,
+        group: post.group,
+        since: w.year,
+        until: None,
+    });
+}
+
+/// What a month on his staff adds to how well its head coach knows you, and
+/// how well he can come to know a man off the field (proposed, not
+/// confirmed).
+const MONTH_KNOWN: f64 = 0.1;
+const POST_KNOWN: f64 = 0.6;
+
+/// The first of each month on your post, its head coach knows you a little
+/// better, as he would any man on his staff, so his next opening is one
+/// you're called about.
+fn known_at_post(w: &mut World, me: usize) {
+    let Some(j) = w.coaches[me].junior_now().filter(|_| w.today.day() == 1) else { return };
+    let Employer::College(p) = j.employer else { return };
+    let Some(hc) = w.programs[p].head_coach else { return };
+    let known = market::known_by(w, hc).unwrap_or(0.0);
+    let now = (known + MONTH_KNOWN).min(POST_KNOWN);
+    market::meet(w, hc, format!("You were an analyst on his staff at {}", w.program_name(p)), now as f32);
 }
 
 /// Whether you work for this program as an analyst and would take the job:

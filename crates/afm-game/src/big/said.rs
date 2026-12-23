@@ -1167,7 +1167,7 @@ pub fn career_road(w: &World, a: &Value) -> Option<Said> {
             said(
                 format!("Become an analyst at {}?", w.program_name(p)),
                 with(
-                    "You work in the building and never coach on the field. The head coach gets to know you, and searches still call you.",
+                    "You work in the building and never coach on the field. The head coach gets to know you month by month, and searches still call you.",
                 ),
                 format!("It pays {} a year.", money(x.pay)),
                 "You can leave it any day.",

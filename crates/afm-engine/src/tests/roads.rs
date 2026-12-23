@@ -126,7 +126,18 @@ fn every_road_out_of_work() {
     assert_eq!((j.employer, j.post), (Employer::College(post.program), Post::Analyst));
     assert!(roads::of(&w, c).is_none(), "one road at a time");
     let hc = w.programs[post.program].head_coach.unwrap();
-    assert!(market::known_by(&w, hc).is_some());
+    // The head coach gets to know you by the month, not the day you start.
+    let known = |w: &World| market::known_by(w, hc).unwrap_or(0.0);
+    let before = known(&w);
+    while w.today.day() != 1 {
+        w.today = w.today.add(1);
+    }
+    roads::day(&mut w);
+    let month = known(&w);
+    assert!(before < month && month < 0.2 + before, "{before} to {month}");
+    w.today = w.today.add(1);
+    roads::day(&mut w);
+    assert_eq!(known(&w), month);
     // A year out: no calls until its day, then the inbox says so.
     roads::choose(&mut w, Choice::YearOut).unwrap();
     assert!(w.coaches[c].junior_now().is_none());
