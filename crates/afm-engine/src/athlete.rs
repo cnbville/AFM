@@ -105,11 +105,69 @@ fn body_likeness(height: f64, weight: f64, pos: Position) -> f64 {
     (-0.5 * (dh * dh + dw * dw)).exp()
 }
 
-/// How talent shrinks a body: kids who top out lower are smaller than draft
-/// prospects. Returns (inches, pounds) added to the draft-prospect frame.
-pub(crate) fn talent_size(talent: f64) -> (f64, f64) {
-    let size = clamp((talent - 72.0) / 12.0, -2.5, 0.5);
-    (0.7 * size * 1.6, (0.3 + 1.3 * size) * 14.0)
+/// The inches talent moved a boy's height by until 2026-12-22, whatever his
+/// spot: a man made at a level (`body::adult_body`, the test leagues) still
+/// takes them, and a file from before reads its frames' heights back with
+/// them (`frame_height_after_load`).
+pub(crate) fn talent_inches(talent: f64) -> f64 {
+    0.7 * clamp((talent - 72.0) / 12.0, -2.5, 0.5) * 1.6
+}
+
+/// The talent at 14 from which his height says nothing about how good he
+/// is. Football sorts by size on the way up: a boy too short for his spot
+/// stops at high school or a small college, so lower levels are shorter
+/// and their heights run wider. Once a man is tall enough to play college
+/// football at his spot, more inches make him no better a prospect (real
+/// drafted men, log of the pick an inch: tackles −0.03, safeties 0.00;
+/// `data/real-world/level_heights.json`), and what his height is worth is
+/// what it does on the field. Talent is drawn first here, so the sorting is
+/// written from its side: below this line a boy is short of his frame.
+/// Sized with `SHORT_BY` on 32 classes of 250,000. Proposed, not confirmed.
+const TALL_ENOUGH_FROM: f64 = 60.0;
+
+/// How many inches a typical high school player (talent 45) is short of a
+/// draft prospect at each spot: listed varsity seniors on 93 real rosters
+/// against drafted men's combine heights, less half an inch for the
+/// listing (`level_heights.json`). Kickers and punters, whom rosters rarely list on
+/// their own, take a small gap. Proposed, not confirmed. Order:
+/// `Position::ALL`.
+const SHORT_BY: [f64; POSITION_COUNT] = [4.2, 1.8, 2.3, 3.7, 4.3, 4.4, 3.5, 3.8, 2.4, 1.8, 2.9, 2.0, 2.0, 2.0];
+
+/// How much that differs from boy to boy, as a share of it: some low-level
+/// players have a draft prospect's height and lack the rest.
+const SHORT_VARIES: f64 = 0.5;
+
+/// The share of a draft prospect's weight a typical 14-year-old doesn't
+/// have in him yet, whatever his talent: the pounds his programs put on him
+/// as he turns into a college and pro player (`development::weight_room_pace`).
+/// Linemen gain most of all. What his age still has to fill comes on top
+/// (`body::body_now`). Sized so high school seniors weigh what rosters list
+/// (`data/real-world/hs_weights.json`, listings run a few pounds over:
+/// receivers 165 lb, linebackers 194, safeties 162, linemen 237, defensive
+/// tackles 229) and the ESPN 300's boys are near their college weight.
+/// Proposed, not confirmed.
+const BOY_SHARE: f64 = 0.14;
+const BOY_SHARE_LINE: f64 = 0.21;
+
+/// The potential from which a man's program feeds him to a draft prospect's
+/// weight. Below it he fills out to the level he can play at, down to a
+/// boy's share at 45. It sits under nearly every drafted man, so among them
+/// the better one isn't the heavier one, as at the real draft (log of the
+/// pick a 10 lb: linebackers −0.04, corners −0.03, defensive tackles
+/// −0.01). Proposed, not confirmed.
+const FULL_WEIGHT_FROM: f64 = 69.0;
+
+fn boy_share(pos: Position) -> f64 {
+    match pos {
+        Position::OT | Position::IOL | Position::DT => BOY_SHARE_LINE,
+        _ => BOY_SHARE,
+    }
+}
+
+/// The share of a draft prospect's weight a man of this potential doesn't
+/// carry.
+pub(crate) fn level_share(pos: Position, potential: f64) -> f64 {
+    boy_share(pos) * clamp((FULL_WEIGHT_FROM - potential) / (FULL_WEIGHT_FROM - 45.0), 0.0, 1.1)
 }
 
 /// The frame a boy grows into, as if he were a draft prospect: about three in
@@ -130,15 +188,21 @@ fn draw_frame(rng: &mut Rng) -> (f64, f64) {
 /// The heavy side of a tackle's, guard's or defensive tackle's weight
 /// against its light side (item 10): real linemen's heavy tail runs long
 /// (0.41% of FBS and FCS listings at 350+, drafted tackles' heaviest 1%
-/// 365 lb). It widens his weight once his spot is chosen (`fitted_size`),
-/// not his frame, so who becomes a lineman and where stays as drawn.
-/// Proposed, not confirmed: sized on `body_sizes`. One stretch can't give
-/// real's narrow middle and long tail: the placement's weight program
-/// takes a heavy boy 60% of the way back (at most 25 lb). At 1.6 drafted
-/// tackles weigh 315 (sd 15, real 13), their heaviest 1% 346 (real 365);
-/// at 2.0 the tail reaches 353 but the class sim then drafts tackles at
-/// 16% of picks (real 8%, its own 12% at 1.6).
-pub const HEAVY_SIDE: f64 = 1.6;
+/// 365 lb). It widens his weight once his spot is chosen (`fitted_frame`),
+/// not his frame, so who becomes a lineman and where stays as drawn. The
+/// placement's weight program takes a heavy boy 60% of the way back (at
+/// most 25 lb), so it takes this much to leave real's tail. Proposed, not
+/// confirmed: sized on `body_sizes` (1.6 at all three until talent stopped
+/// setting a boy's weight, 2026-12-22, which had made the better linemen
+/// the heavier ones).
+fn heavy_side(pos: Position) -> Option<f64> {
+    match pos {
+        Position::OT => Some(2.4),
+        Position::IOL => Some(2.1),
+        Position::DT => Some(2.6),
+        _ => None,
+    }
+}
 
 /// The widest body a boy can be drawn with (physical study item 9: no
 /// creation limits inside what people are). Real combine men run 64 to 82
@@ -151,43 +215,82 @@ pub const WEIGHT_RANGE: (f64, f64) = (120.0, 480.0);
 /// heights and weights): (inches added, the extra height spread's sd,
 /// pounds added, the weight spread's scale about the combine's mean; for
 /// tackles, guards and defensive tackles only on the light side, the heavy
-/// side taking `HEAVY_SIDE`).
+/// side taking `heavy_side`).
 /// Without it the spots that share a frame squeeze each other's sizes:
 /// receivers' heights ran sd 1.51 (real 2.26) with no 5'8 man in a
 /// thousand drafts (real 3.7%), and receivers 7.6 lb, corners 3.5 and
 /// safeties 2.2 heavy. Fitted on `body_sizes` (four 250,000 classes,
-/// drafted men against the combine 2000-2026). Proposed, not confirmed.
+/// drafted men against the combine 2000-2026); the pounds and spreads again on
+/// 2026-12-22, when talent stopped setting a boy's weight: 32 classes'
+/// drafted men a spot weigh within 3 lb of the real mean, and the inches and
+/// height spreads the same day, when talent stopped setting his height.
+/// Proposed, not confirmed.
 pub const SIZE_FIT: [(f64, f64, f64, f64); POSITION_COUNT] = [
-    (0.70, 0.0, -8.6, 0.84),    // QB
-    (-0.27, 1.29, 4.3, 1.07),   // RB
-    (-0.39, 1.68, -12.7, 0.95), // WR
-    (0.14, 0.0, -7.0, 0.57),    // TE
-    (0.16, 0.0, -6.8, 0.76),    // OT
-    (0.0, 0.0, -0.5, 0.64),     // IOL
-    (-0.05, 0.0, -2.6, 0.79),   // EDGE
-    (0.0, 0.0, -14.5, 0.83),    // DT
-    (-0.33, 1.13, -0.2, 0.92),  // LB
-    (0.26, 0.97, -6.2, 0.49),   // CB
-    (0.41, 1.25, -9.6, 0.65),   // S
-    (0.0, 0.0, 0.0, 1.0),       // K
-    (0.0, 0.0, 0.0, 1.0),       // P
-    (0.0, 0.0, 0.0, 1.0),       // LS
+    (0.2, 0.6, -4.0, 1.12),    // QB
+    (0.13, 1.1, 8.0, 1.6),     // RB
+    (-0.69, 2.0, -11.0, 1.33), // WR
+    (0.14, 0.65, 15.0, 1.4),   // TE
+    (-0.24, 0.65, 0.0, 1.25),  // OT
+    (0.3, 0.8, 1.0, 0.78),     // IOL
+    (-0.15, 0.8, 11.0, 1.15),  // EDGE
+    (-0.4, 0.8, -10.0, 1.45),  // DT
+    (-0.68, 1.75, 8.0, 1.75),  // LB
+    (0.11, 1.17, -4.5, 0.95),  // CB
+    (0.06, 1.8, -12.0, 0.8),   // S
+    (0.0, 0.0, 0.0, 1.0),      // K
+    (0.0, 0.0, 0.0, 1.0),      // P
+    (0.0, 0.0, 0.0, 1.0),      // LS
 ];
 
-/// His height and weight after his spot's size fit (`SIZE_FIT`), from his
-/// frame and the talent's shrink. The extra height draw is on its own
+/// His grown height, and his frame's height as a draft prospect at his spot
+/// (what the placement reads): the frame after his spot's size fit
+/// (`SIZE_FIT`), less what a boy who tops out below college football is
+/// short of it (`SHORT_BY`). Two boys at `TALL_ENOUGH_FROM` or better with
+/// the same frame are as tall whatever their talent. Both draws are on a
 /// stream keyed by his frame, so no other draw moves.
-pub(crate) fn fitted_size(natural: Position, fh: f64, fw: f64, talent: f64) -> (f64, f64) {
-    let (dh, dw) = talent_size(talent);
-    let (fit_h, extra, fit_w, scale) = SIZE_FIT[natural.index()];
+fn fitted_height(natural: Position, fh: f64, fw: f64, talent: f64) -> (f64, f64) {
+    let (fit_h, extra, _, _) = SIZE_FIT[natural.index()];
     let mut r = Rng::new(fh.to_bits() as u32 ^ (fw.to_bits() >> 20) as u32 ^ 0x51_2E5F);
-    let height = clamp(fh + dh + fit_h + r.normal(0.0, extra), HEIGHT_RANGE.0, HEIGHT_RANGE.1);
+    let frame = fh + fit_h + r.normal(0.0, extra);
+    let below = clamp((TALL_ENOUGH_FROM - talent) / (TALL_ENOUGH_FROM - 45.0), 0.0, 1.3);
+    let short = SHORT_BY[natural.index()] * below * r.normal(1.0, SHORT_VARIES).max(0.0);
+    (clamp(frame - short, HEIGHT_RANGE.0, HEIGHT_RANGE.1), frame)
+}
+
+/// His frame's weight after his spot's size fit (`SIZE_FIT`), as a draft
+/// prospect's.
+fn fitted_frame(natural: Position, fw: f64) -> f64 {
+    let (_, _, fit_w, scale) = SIZE_FIT[natural.index()];
     let wm = combine_size(natural).2;
-    let w = lb_weight(natural, fw + dw + fit_w);
-    // An interior lineman's heavy side runs long (item 10).
-    let heavy = matches!(natural, Position::OT | Position::IOL | Position::DT) && w > wm;
-    let weight = clamp(wm + if heavy { HEAVY_SIDE } else { scale } * (w - wm), WEIGHT_RANGE.0, WEIGHT_RANGE.1);
-    (height, weight)
+    let w = lb_weight(natural, fw + fit_w);
+    // A lineman's heavy side runs long (item 10).
+    let heavy = heavy_side(natural).filter(|_| w > wm);
+    wm + heavy.unwrap_or(scale) * (w - wm)
+}
+
+/// The weight a frame (as a draft prospect's) plays at in a spot, at a
+/// draft prospect's level.
+pub fn playing_weight(frame: f64, pos: Position) -> f64 {
+    let (_, _, wm, ws) = combine_size(pos);
+    if pos == Position::LS {
+        // A long snapper plays at a snapper's weight, cutting or adding to
+        // it (real FBS and NFL snappers: about 6'2", 235-250 lb).
+        clamp(frame, LS_MIN_WEIGHT, LS_MAX_WEIGHT)
+    } else if pos.is_specialist() {
+        // Kickers and punters weigh what real ones do (update 3, A19: NFL
+        // kickers 194 lb, punters 213, where the frame alone made them 224
+        // and 225): the combine's spread at his spot, keeping how big his
+        // frame runs among lean builds.
+        clamp(wm + ws * (frame - 220.0) / 26.0, wm - 2.5 * ws, wm + 2.5 * ws)
+    } else {
+        placed_weight(frame, wm)
+    }
+}
+
+/// Tens of pounds he plays over his spot's combine weight, at a draft
+/// prospect's level.
+fn size_z(natural: Position, fw: f64) -> f64 {
+    (playing_weight(fitted_frame(natural, fw), natural) - combine_size(natural).2) / 10.0
 }
 
 /// The athlete's shape: what each attribute would be if he became an elite
@@ -547,28 +650,24 @@ static FRAME_SPEED: LazyLock<[(f64, f64); POSITION_COUNT]> = LazyLock::new(|| {
 });
 
 /// Speed-and-burst rating points (the forty's 0.75 speed + 0.25 burst mix)
-/// a man has for 10 lb of grown weight over his spot's typical frame at his
-/// talent (the forty by weight lane, 2026-12-20). Sized so the drafted men
-/// of 32 classes of 250,000 run what the real combine's heavier men run at
-/// the same draft slot (nflverse 2005-2025, `data/real-world/forty_weight.json`,
-/// read by `bench_check`). The forty already reads his mass on its own
-/// (0.033 s a 10 lb, `body::forty_weight`); where real heavier men run
-/// slower than that a heavier man is slower for his size, and at safety,
-/// where they run about as fast as lighter men, a little quicker. The sizes are larger than
-/// the slopes they give, because two things on the way to the draft pull
-/// them back: a spot's weight program carries only about half a frame's
-/// distance (`placed_weight`), and a better prospect is drawn both heavier
-/// (`talent_size`) and, where his spot reads speed, faster (`speed_lean`),
-/// most at linebacker and corner. Drafted men's forty per 10 lb at the same
-/// slot, engine (real, its 95% band): QB 0.051 (0.053, 0.034-0.072), RB
-/// 0.031 (0.031), WR 0.018 (0.018), TE 0.077 (0.069, 0.055-0.083), OT
-/// 0.057 (0.058), IOL 0.052 (0.055), EDGE 0.050 (0.051), DT 0.054 (0.060,
-/// 0.053-0.068), LB 0.034 (0.044, 0.035-0.053), CB 0.019 (0.021), S 0.004
-/// (0.007); before, LB 0.010, DT 0.012, CB 0.009, S 0.023, TE 0.036, OT
-/// 0.027, IOL 0.023. No top or floor. Proposed, not confirmed. Order:
-/// `Position::ALL`.
+/// a man has for each 10 lb he plays at over his spot's typical frame (the
+/// forty by weight lane, 2026-12-20; sized again 2026-12-22, when talent at
+/// 14 stopped setting a boy's weight). Sized so the drafted men of 32
+/// classes of 250,000 run what the real combine's heavier men run
+/// (nflverse 2005-2025, `data/real-world/forty_weight.json`, read by
+/// `bench_check`). The forty already reads his mass on its own (0.033 s a
+/// 10 lb, `body::forty_weight`); where real heavier men run slower than
+/// that a heavier man is slower for his size, and at receiver and safety,
+/// where they run about as fast as lighter men, quicker. Drafted men's
+/// forty per 10 lb at the same slot, engine (real): QB 0.047 (0.053), RB
+/// 0.031 (0.031), WR 0.018 (0.018), TE 0.064 (0.069), OT 0.056 (0.058),
+/// IOL 0.043 (0.055), EDGE 0.053 (0.051), DT 0.070 (0.060), LB 0.050
+/// (0.044), CB 0.029 (0.021), S 0.015 (0.007). Until 2026-12-22 the sizes
+/// ran two to five times the slopes they gave (LB -9.0), because a better
+/// prospect was drawn both heavier and faster and the draft mixed the two.
+/// No top or floor. Proposed, not confirmed. Order: `Position::ALL`.
 pub const SPEED_FOR_SIZE: [f64; POSITION_COUNT] =
-    [-2.9, -0.45, 0.25, -6.8, -3.5, -3.45, -1.7, -5.5, -9.0, -1.55, 1.0, 0.0, 0.0, 0.0];
+    [-0.4, 0.0, 1.0, -6.3, -1.8, -1.4, -2.2, -3.8, -2.0, 0.2, 4.6, 0.0, 0.0, 0.0];
 
 /// His speed for his size at his spot. The frame's blend of what bodies
 /// like his run (`speed_base`) rightly sets each spot's speed, but inside
@@ -576,19 +675,17 @@ pub const SPEED_FOR_SIZE: [f64; POSITION_COUNT] =
 /// linebacker or defensive tackle looked more like a lighter, faster spot's
 /// body: drafted linebackers ran 0.010 s slower per 10 lb at the same slot
 /// (real 0.044), defensive tackles 0.012 (real 0.060), safeties 0.023
-/// (real 0.007). Inside his spot his speed for his size now comes from his
-/// grown weight against his spot's typical frame at his talent
+/// (real 0.007). Inside his spot his speed for his size now comes from the
+/// weight his frame plays at against his spot's typical frame
 /// (`SPEED_FOR_SIZE`), about the spot's mean, so a spot's speed doesn't
 /// move with talent either. Kickers, punters and snappers keep theirs.
-fn speed_for_size(mix: f64, natural: Position, talent: f64, fw: f64) -> f64 {
+fn speed_for_size(mix: f64, natural: Position, fw: f64) -> f64 {
     if matches!(natural, Position::K | Position::P | Position::LS) {
         return mix;
     }
     let k = SPEED_FOR_SIZE[natural.index()];
     let (mean_mix, mean_fw) = FRAME_SPEED[natural.index()];
-    let w = fitted_size(natural, 0.0, fw, talent).1;
-    let typical = fitted_size(natural, 0.0, mean_fw, talent).1;
-    mean_mix + k * (w - typical) / 10.0
+    mean_mix + k * (size_z(natural, fw) - size_z(natural, mean_fw))
 }
 
 /// The z-score behind a talent (`player::talent_from_z` inverted).
@@ -692,7 +789,7 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
     let lean = speed_lean(speed_share);
     let roll = thin_roll(lean * talent_z(talent) + (1.0 - lean * lean).sqrt() * explosive, lean);
     let (mix, lead) = speed_base((fh, fw), natural);
-    let mix = speed_for_size(mix, natural, talent, fw);
+    let mix = speed_for_size(mix, natural, fw);
     let speed = mix - 0.25 * lead + SPEED_SD * roll;
     let accel = mix + 0.75 * lead + SPEED_SD * roll;
     let mut base = Attributes::default();
@@ -716,7 +813,7 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
         // the spot's mean blend and the blend at its mean frame (a constant
         // that made up every tackle's overall in technique).
         let (mix0, lead0) = speed_base(t.mean, natural);
-        let mix0 = speed_for_size(mix0, natural, talent, t.mean.1);
+        let mix0 = speed_for_size(mix0, natural, t.mean.1);
         let slower = weight(natural, Attr::Speed) * ((mix0 - mix) - 0.25 * (lead0 - lead))
             + weight(natural, Attr::Acceleration) * ((mix0 - mix) + 0.75 * (lead0 - lead));
         let (dh, dw) = (fh - t.mean.0, fw - t.mean.1);
@@ -792,8 +889,12 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
             }
         }
     }
-    let (height, weight) = fitted_size(natural, fh, fw, talent);
-    let body = Body::grown(natural, height, weight, rng);
+    let (height, frame_height) = fitted_height(natural, fh, fw, talent);
+    let frame = fitted_frame(natural, fw);
+    let weight = clamp(playing_weight(frame, natural) * (1.0 - boy_share(natural)), WEIGHT_RANGE.0, WEIGHT_RANGE.1);
+    let mut body = Body::grown(natural, height, weight, rng);
+    body.frame_weight = frame;
+    body.frame_height = frame_height;
     thin_tops(&mut ceilings);
     (ceilings, body, natural, compete)
 }
@@ -902,8 +1003,7 @@ fn body_lean(base: &mut Attributes, natural: Position, talent: f64, fw: f64, rol
         }
         _ => return,
     };
-    let w = fitted_size(natural, 0.0, fw, talent).1;
-    let z = (w - combine_size(natural).2) / 10.0;
+    let z = size_z(natural, fw);
     let x = match natural {
         Position::S => LEAN_S * z,
         _ => LEAN_LB * z - LEAN_LB_SLOW * roll,
@@ -918,29 +1018,27 @@ fn body_lean(base: &mut Attributes, natural: Position, talent: f64, fw: f64, rol
     hold_overall(base, natural, talent);
 }
 
-/// Strength and lower-body rating points a man has for 10 lb over his
-/// spot's combine weight, at the same overall (the strength draw lane,
-/// 2026-12-20). Sized so the drafted men of 32 classes of 250,000 bench
-/// what the real combine's heavier men bench at the same draft slot
-/// (nflverse 2005-2025, `data/real-world/bench_weight.json`, read by
-/// `bench_check`): the bench reads his mass on its own (0.73 reps a 10 lb),
-/// so where real heavier men bench less than their mass gives (the line,
-/// tight ends, edges, quarterbacks) a heavier man is a little weaker for
-/// his size, and where they bench more (backs, receivers, corners,
-/// safeties) a little stronger. At the same overall, drafted men's reps per
-/// 10 lb, engine (real): QB 0.59 (raw 0.79, 18 men at the same slot), RB
-/// 0.89 (0.89), WR 1.15 (1.12), TE 0.47 (0.44), OT 0.37 (0.43), IOL 0.48
-/// (0.41), EDGE 0.63 (0.78), DT 0.50 (0.58), LB 1.00 (0.89), CB 0.98
-/// (1.05), S 1.60 (1.79); before, EDGE 1.87, TE 1.42, QB 1.74. The
-/// linebackers' and safeties' strength used to come from the body lean
-/// (`body_lean`), sized on run tackles; it comes from here now. Since the
-/// bend by size lane (`FEET_FOR_SIZE`, 2026-12-21): QB 0.52, RB 0.98, WR
-/// 1.14, TE 0.19, OT 0.50, IOL 0.53, EDGE 0.64, DT 0.49, LB 0.77, CB 0.91,
-/// S 1.36, each within about 2 of its noise (0.17) of real. No top or
+/// Strength and lower-body rating points a man has for each 10 lb he plays
+/// at over his spot's combine weight, at the same overall (the strength
+/// draw lane, 2026-12-20; sized again 2026-12-22, when talent at 14 stopped
+/// setting a boy's weight). Sized so the drafted men of 32 classes of
+/// 250,000 bench what the real combine's heavier men bench at the same
+/// draft slot (nflverse 2005-2025, `data/real-world/bench_weight.json`,
+/// read by `bench_check`): the bench reads his mass on its own (0.73 reps a
+/// 10 lb), so where real heavier men bench less than their mass gives (the
+/// line, tight ends, edges, quarterbacks) a heavier man is a little weaker
+/// for his size, and where they bench more (backs, receivers, corners,
+/// safeties) a little stronger. Drafted men's reps per 10 lb at the same
+/// slot, engine (real): QB 0.46 (raw 0.79, 18 men at the same slot), RB
+/// 0.90 (0.89), WR 1.03 (1.12), TE 0.58 (0.44), OT 0.60 (0.43), IOL 0.21
+/// (0.41), EDGE 0.63 (0.78), DT 0.64 (0.58), LB 0.95 (0.89), CB 1.17
+/// (1.05), S 1.46 (1.79), each within about 2 of its noise (0.17) of real.
+/// The linebackers' and safeties' strength used to come from the body lean
+/// (`body_lean`), sized on run tackles; it comes from here now. No top or
 /// floor: a freak's size and strength are his own. Proposed, not
 /// confirmed. Order: `Position::ALL`.
 pub const STRENGTH_FOR_SIZE: [f64; POSITION_COUNT] =
-    [-0.3, 1.2, 1.4, -1.4, -1.4, -1.0, -1.3, -1.0, 0.45, 1.9, 2.2, 0.0, 0.0, 0.0];
+    [-0.3, 1.2, 1.4, -1.4, -1.4, -1.0, -1.3, -0.1, 1.0, 1.3, 2.9, 0.0, 0.0, 0.0];
 
 /// His strength for his size at his spot (`STRENGTH_FOR_SIZE`), by the
 /// weight his spot's program puts him at, his overall there kept.
@@ -949,16 +1047,15 @@ fn strength_for_size(base: &mut Attributes, natural: Position, talent: f64, fw: 
     if k == 0.0 {
         return;
     }
-    let w = fitted_size(natural, 0.0, fw, talent).1;
-    let x = k * (w - combine_size(natural).2) / 10.0;
+    let x = k * size_z(natural, fw);
     base.add(Attr::Strength, x);
     base.add(Attr::LowerBody, x);
     hold_overall(base, natural, talent);
 }
 
-/// Agility points a man has for 10 lb over his spot's combine weight, at
-/// the same overall (the bend by size lane, 2026-12-21). Before it his
-/// frame's likeness to the next heavier spot's elite shape and the
+/// Agility points a man has for each 10 lb he plays at over his spot's
+/// combine weight, at the same overall (the bend by size lane, 2026-12-21).
+/// Before it his frame's likeness to the next heavier spot's elite shape and the
 /// make-up at his overall gave a heavier man at one spot about a point a
 /// 10 lb more Agility and Flexibility, so heavier linemen ran the 3-cone
 /// and the shuttle nearly as fast as light ones: drafted tackles 0.031 s
@@ -970,24 +1067,25 @@ fn strength_for_size(base: &mut Attributes, natural: Position, talent: f64, fw: 
 /// 250,000 so the drafted men run the real combine's 3-cone and 20-yard
 /// shuttle a 10 lb at the same draft slot (nflverse 2005-2025,
 /// `data/real-world/agility_weight.json`, read by `agility_check`). At the
-/// same overall, drafted men's 3-cone and shuttle seconds a 10 lb, engine
-/// (real): QB 0.059 and 0.054 (0.062 and 0.050), RB 0.043 and 0.032 (0.042
-/// and 0.033), WR 0.029 and 0.011 (0.031 and 0.019), TE 0.079 and 0.051
-/// (0.079 and 0.052), OT 0.119 and 0.077 (0.114 and 0.074), IOL 0.106 and
-/// 0.075 (0.099 and 0.066), EDGE 0.070 and 0.042 (0.068 and 0.040), DT
-/// 0.113 and 0.067 (0.103 and 0.060), LB 0.039 and 0.020 (0.037 and
-/// 0.024), CB 0.026 and 0.019 (0.016 and 0.013), S 0.023 and 0.011 (0.026
+/// same slot, drafted men's 3-cone and shuttle seconds a 10 lb, engine
+/// (real), sized again 2026-12-22 when talent at 14 stopped setting a boy's
+/// weight: QB 0.079 and 0.057 (0.062 and 0.050), RB 0.039 and 0.031 (0.042
+/// and 0.033), WR 0.034 and 0.020 (0.031 and 0.019), TE 0.085 and 0.059
+/// (0.079 and 0.052), OT 0.124 and 0.084 (0.114 and 0.074), IOL 0.099 and
+/// 0.064 (0.099 and 0.066), EDGE 0.076 and 0.045 (0.068 and 0.040), DT
+/// 0.106 and 0.066 (0.103 and 0.060), LB 0.054 and 0.035 (0.037 and
+/// 0.024), CB 0.022 and 0.014 (0.016 and 0.013), S 0.047 and 0.029 (0.026
 /// and 0.020); each position's mean as before. No top or floor. Proposed,
 /// not confirmed. Order: `Position::ALL`.
 pub const FEET_FOR_SIZE: [f64; POSITION_COUNT] =
-    [-1.9, 0.0, 1.2, -3.5, -5.8, -3.6, -0.6, -3.3, -1.5, 0.1, -0.3, 0.0, 0.0, 0.0];
+    [-1.5, 0.4, 2.0, -2.0, -5.5, -2.1, 0.7, -2.0, 2.8, 3.0, 3.5, 0.0, 0.0, 0.0];
 
-/// Flexibility points a man has for 10 lb over his spot's combine weight,
-/// at the same overall: the 3-cone's bend once `FEET_FOR_SIZE` sets the
+/// Flexibility points a man has for each 10 lb he plays at over his spot's
+/// combine weight, at the same overall: the 3-cone's bend once `FEET_FOR_SIZE` sets the
 /// shuttle's feet (the bend by size lane). Proposed, not confirmed. Order:
 /// `Position::ALL`.
 pub const BEND_FOR_SIZE: [f64; POSITION_COUNT] =
-    [-1.3, 0.6, 0.2, -1.9, -2.0, -3.9, -1.4, -3.9, 1.5, 1.1, -0.6, 0.0, 0.0, 0.0];
+    [0.6, 1.8, 1.4, -1.0, -2.0, -2.0, -0.3, -2.3, 2.5, 3.2, 3.0, 0.0, 0.0, 0.0];
 
 /// His feet and bend for his size at his spot (`FEET_FOR_SIZE`,
 /// `BEND_FOR_SIZE`), by the weight his spot's program puts him at, his
@@ -997,7 +1095,7 @@ fn feet_for_size(base: &mut Attributes, natural: Position, talent: f64, fw: f64)
     if ka == 0.0 && kf == 0.0 {
         return;
     }
-    let z = (fitted_size(natural, 0.0, fw, talent).1 - combine_size(natural).2) / 10.0;
+    let z = size_z(natural, fw);
     base.add(Attr::Agility, ka * z);
     base.add(Attr::Flexibility, kf * z);
     // His skills make up what his feet and bend moved, on the technique his
@@ -1119,8 +1217,14 @@ fn misfit(height: f64, weight: f64, pos: Position) -> f64 {
 }
 
 fn player_misfit(p: &Player, pos: Position) -> f64 {
-    let (dh, dw) = talent_size(p.original_potential);
-    misfit(p.body.height - dh, p.body.frame_weight - dw, pos)
+    misfit(p.body.frame_height, p.body.frame_weight, pos)
+}
+
+/// The height of a frame from before 2026-12-22, when it wasn't kept: how
+/// tall he is less the inches his talent at 14 moved him by. How tall he is
+/// today stays.
+pub(crate) fn frame_height_after_load(p: &mut Player) {
+    p.body.frame_height = p.body.height - talent_inches(p.original_potential);
 }
 
 /// How well he fits each position as a staff sees him, in rating points.
@@ -1150,6 +1254,8 @@ pub fn set_position(p: &mut Player, pos: Position) {
     // Rust from poor prep took his old position's technique: it comes back
     // before he moves.
     crate::training::prep::unrust(p);
+    // The spot his weight was last set for.
+    let from = p.position_history.last().map(|h| h.1);
     p.position = pos;
     if !listed {
         p.position_history.reserve_exact(1);
@@ -1168,37 +1274,50 @@ pub fn set_position(p: &mut Player, pos: Position) {
         .unwrap_or(crate::spots::spots_of(pos)[0]);
     p.spot = s;
     p.spots_played |= s.bit();
-    let target = position_weight(p, pos);
+    // His weight follows the spot's, and he keeps what his program has put
+    // on him: it moves by what his frame plays at there against here.
     let frame = p.body.frame_weight;
-    p.body.weight = if pos == Position::LS {
-        // A long snapper plays at a snapper's weight, cutting or adding to
-        // it (real FBS and NFL snappers: about 6'2", 235-250 lb).
-        clamp(frame, LS_MIN_WEIGHT, LS_MAX_WEIGHT)
-    } else if pos.is_specialist() {
-        // Kickers and punters weigh what real ones do (update 3, A19: NFL
-        // kickers 194 lb, punters 213, where the frame alone made them 224
-        // and 225): the combine's spread at his spot, keeping how big his
-        // frame runs among lean builds.
-        let (_, _, wm, ws) = combine_size(pos);
-        clamp(wm + ws * (frame - 220.0) / 26.0, wm - 2.5 * ws, wm + 2.5 * ws)
-    } else {
-        placed_weight(frame, target)
+    let to = playing_weight(frame, pos);
+    p.body.weight = match from {
+        _ if pos == Position::LS => to,
+        Some(from) => p.body.weight * to / playing_weight(frame, from),
+        None => to * (1.0 - boy_share(pos)),
     };
     // The new spot's technique he never learned (individual practice).
     crate::craft::moved(p);
 }
 
-/// A position's playing weight for him: the combine's average there, less
-/// what lower talent takes off a body.
-pub(crate) fn position_weight(p: &Player, pos: Position) -> f64 {
-    position_weight_for(p.original_potential, pos)
+/// The weight his spot's program aims at: what his frame plays at there, at
+/// the level of his potential.
+pub fn program_weight(pos: Position, potential: f64, frame_weight: f64) -> f64 {
+    playing_weight(frame_weight, pos) * (1.0 - level_share(pos, potential))
 }
 
-/// `position_weight` for a talent (a ceiling read stands in for it on a
-/// projection).
-pub fn position_weight_for(talent: f64, pos: Position) -> f64 {
-    let (_, _, wm, _) = combine_size(pos);
-    wm + talent_size(talent).1
+/// Takes the talent out of a frame from before 2026-12-22, when talent at
+/// 14 set a boy's pounds (about 1.5 lb a point under 78) and his frame's
+/// weight was kept with them.
+pub(crate) fn frame_after_load(p: &mut Player) {
+    let size = clamp((p.original_potential - 72.0) / 12.0, -2.5, 0.5);
+    p.body.frame_weight -= (0.3 + 1.3 * size) * 14.0;
+}
+
+/// The frame weight behind a grown man's weight at his spot and potential
+/// (`program_weight` undone), for a man made grown (`body::adult_body`) or
+/// a projection. `left` is the share of the way from a typical boy's weight
+/// his program still has to go.
+pub(crate) fn frame_behind(pos: Position, potential: f64, left: f64, weight: f64) -> f64 {
+    let (_, _, wm, ws) = combine_size(pos);
+    let level = level_share(pos, potential);
+    let share = level + left * (boy_share(pos) - level).max(0.0);
+    let w = weight / (1.0 - share);
+    if pos == Position::LS {
+        w
+    } else if pos.is_specialist() {
+        220.0 + 26.0 * (w - wm) / ws
+    } else {
+        let d = w - wm;
+        wm + clamp(d / 0.4, d - 30.0, d + 25.0)
+    }
 }
 
 /// Where a position's weight program puts a frame when he moves there:

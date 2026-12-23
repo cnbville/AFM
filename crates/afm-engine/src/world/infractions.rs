@@ -15,14 +15,17 @@
 //!   AI's alike (`exit_rule`);
 //! - C18: a transfer steered to your high school is an undue influence act,
 //!   and the association's ruling a case;
-//! - C19: talking terms before the window is a tampering act, and the
-//!   league's ruling a case decided on June 1.
+//! - C19: talking terms before the window is a tampering act.
 //!
 //! Lane IF1 moves them and changes no result: the same rolls on the same
 //! keys, the same penalties landing in the same systems (a program's
 //! scholarships and postseason, a coach's show-cause, the sideline, the
 //! books, the draft). Later lanes replace each flat roll (IF2 acts, IF3
 //! knowers, IF5 the college case, IF7 the associations, IF8 the league).
+//!
+//! Lane IF8 gives the league office its desk (`league`): every lead on a
+//! club, its investigation, its ruling by the policy and the commissioner's
+//! appeal, and your part in one at your club (`club_seat`).
 //!
 //! Lane IF2 gives everyone else their acts (`acts`): donors who pay in
 //! place of the rogue booster roll, staffs, players, families, agents,
@@ -45,9 +48,13 @@
 //! its list.
 
 pub mod acts;
+pub mod association;
 pub mod case;
+pub mod club_seat;
 pub mod knowers;
+pub mod league;
 pub mod office;
+pub mod school_seat;
 pub mod yours;
 
 use crate::calendar::Date;
@@ -93,6 +100,9 @@ pub enum Party {
     Agent(usize),
     /// Someone on a staff the world doesn't keep by name.
     Aide(Org, Aide),
+    /// One of your high school assistants (`seat::HsAssistant::key`): the
+    /// world keeps him on your own staff only, as no coach of its own.
+    Assistant(u64),
 }
 
 /// A staff job the world doesn't keep by name (lane IF2): the people a
@@ -109,6 +119,9 @@ pub enum Aide {
     Equipment,
     /// The strength staff.
     Strength,
+    /// An assistant coach on your high school staff, in files from before
+    /// `Party::Assistant` named him.
+    Assistant,
     /// A club's cap office (football administration).
     CapOffice,
 }
@@ -120,6 +133,18 @@ pub fn coach_of(w: &World, p: Party) -> Option<usize> {
         Party::Coach(c) => Some(c),
         Party::You => crate::world::folk::persona::makeup::your_coach(w),
         _ => None,
+    }
+}
+
+/// One of your high school assistants is a coach of the world's from now on
+/// (a head job elsewhere): what he did is that coach's.
+pub(crate) fn now_coach(w: &mut World, who: u64, c: usize) {
+    let (was, now) = (Party::Assistant(who), Party::Coach(c));
+    for a in w.infractions.acts.iter_mut().filter(|a| a.by == was) {
+        a.by = now;
+    }
+    for l in w.infractions.leads.iter_mut().filter(|l| l.teller == Some(was)) {
+        l.teller = Some(now);
     }
 }
 
@@ -386,14 +411,23 @@ pub enum Penalty {
     Visits { cut: f32, cap: u32, from: Date, until: Date },
     /// No recruiting calls from `from` to `until` (`case::no_calls`).
     Calls { from: Date, until: Date },
-    /// Wins vacated from a season (`ProgramSeason::vacated`).
+    /// Wins vacated from a season (`ProgramSeason::vacated`; at a high
+    /// school `HsSeason::vacated`).
     Vacated { season: i32, wins: u32 },
-    /// A college player ruled ineligible for games (through a day).
+    /// A college or high school player ruled ineligible for games (through a
+    /// day).
     Ineligible { player: u32, games: u8, through: Date },
     /// The College Sports Commission's warning letter.
     Warning,
     /// The College Sports Commission referred it to NCAA enforcement.
     Referral,
+    /// A high school coach off the sideline through a day, wherever he
+    /// coaches, or one of your assistants (lane IF7); ten games are a
+    /// season.
+    CoachOut { coach: Party, games: u8, until: Date },
+    /// Games of this season forfeited: wins that count as losses, and as
+    /// wins for the schools they beat (lane IF7).
+    Forfeits { season: i32, wins: u32 },
 }
 
 fn half_season() -> u8 {
@@ -433,6 +467,10 @@ pub struct Case {
     /// pieces' own cases.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps: Option<Box<case::Steps>>,
+    /// What today's rules made of an old ruling (`case::review`): its
+    /// penalties above are what stands of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<Box<case::review::Outcome>>,
 }
 
 impl Case {
@@ -452,7 +490,14 @@ impl Case {
             penalties: Vec::new(),
             yours: false,
             steps: None,
+            review: None,
         }
+    }
+
+    /// Whether a review set its finding aside: it never counts as an
+    /// earlier case.
+    pub fn set_aside(&self) -> bool {
+        self.review.as_ref().is_some_and(|r| r.set_aside)
     }
 
     /// Ruled today with these penalties.
@@ -510,9 +555,34 @@ pub struct Infractions {
     /// file, whose leads they leave as they were.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub read: Option<u32>,
-    /// The cases still on their way (lane IF5).
+    /// The cases still on their way (lanes IF5 and IF7).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub open: Vec<u32>,
+    /// The leads the state associations have read (lane IF7); none in an
+    /// older file, whose leads they leave as they were.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heard: Option<u32>,
+    /// The leads the league office has read (lane IF8); none in an older
+    /// file, whose leads it leaves as they were.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub league: Option<u32>,
+    /// What the associations' and the league's rulings hold today: coaches
+    /// off the sideline, schools out of the playoffs, boys ineligible
+    /// (lanes IF7 and IF8).
+    pub held: association::Held,
+    /// The rules its college cases were heard under (`case::review::RULES`);
+    /// 0 in a file from before the number was kept.
+    pub rules: u8,
+    /// What the review of a world's old cases did, once it ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reviewed: Option<case::review::Reviewed>,
+}
+
+impl Infractions {
+    /// A new world's: every case under today's rules.
+    pub fn new() -> Infractions {
+        Infractions { rules: case::review::RULES, ..Default::default() }
+    }
 }
 
 /// Whether a pending change was adopted and holds on a day.
@@ -625,6 +695,15 @@ pub(crate) fn ensure(w: &mut World) {
     if w.infractions.read.is_none() {
         w.infractions.read = Some(w.infractions.leads.len() as u32);
     }
+    // And one from before the state associations' desk (lane IF7).
+    if w.infractions.heard.is_none() {
+        w.infractions.heard = Some(w.infractions.leads.len() as u32);
+    }
+    // And one from before the league office's (lane IF8).
+    let before_league = w.infractions.league.is_none();
+    if before_league {
+        w.infractions.league = Some(w.infractions.leads.len() as u32);
+    }
     // The rogue boosters' payments not yet found, and their cases.
     for j in 0..w.programs.len() {
         let paid = std::mem::take(&mut w.programs[j].era.old_paid);
@@ -689,6 +768,7 @@ pub(crate) fn ensure(w: &mut World) {
                 penalties,
                 yours: false,
                 steps: None,
+                review: None,
             };
             open(w, case, &acts);
         }
@@ -734,7 +814,7 @@ pub(crate) fn ensure(w: &mut World) {
             open(w, case, &[id]);
         }
     }
-    // C19's leaks waiting on the league, and the ghost transfer suspensions.
+    // C19's leaks waiting on the league.
     let leaks = std::mem::take(&mut w.folk.backchannel.old_cases);
     for (t, year) in leaks {
         let mut a = Act::new(w, RuleId::NflTampering, Org::Club(t), Party::You);
@@ -746,6 +826,10 @@ pub(crate) fn ensure(w: &mut World) {
         case.opened = None;
         case.yours = true;
         open(w, case, &[id]);
+    }
+    // A leak that waited for the old June ruling goes to the league's desk.
+    if before_league {
+        league::waiting(w);
     }
     let suspended = std::mem::take(&mut w.folk.backchannel.old_suspended);
     for (j, season, interim) in suspended {

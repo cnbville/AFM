@@ -20,9 +20,9 @@
 
 extern crate afm_tools;
 use afm_engine::game::stats::PlayType;
-use afm_engine::game::synthetic::synthetic_league;
 use afm_engine::game::{Conditions, Venue, quick_game_in};
 use afm_engine::player::Level;
+use afm_tools::league::test_league;
 use rayon::prelude::*;
 use serde_json::Value;
 
@@ -137,6 +137,20 @@ fn conference_games(conf: &[String], seed: u32) -> Vec<(usize, usize)> {
     sched
 }
 
+/// AFM_TEAMS=<file>: a world's teams read from the file when it exists, else
+/// from the world and written to it (a world file takes a minute to read).
+fn kept_teams(read: impl FnOnce() -> afm_tools::ab::CollegeTeams) -> afm_tools::ab::CollegeTeams {
+    let keep = std::env::var("AFM_TEAMS").ok();
+    if let Some(b) = keep.as_ref().and_then(|k| std::fs::read(k).ok()) {
+        return serde_json::from_slice(&b).expect("the teams file");
+    }
+    let t = read();
+    if let Some(k) = &keep {
+        std::fs::write(k, serde_json::to_vec(&t).unwrap()).expect("write the teams file");
+    }
+    t
+}
+
 /// AFM_AB_WORLD=<world file> at a college level: the world's programs in
 /// that division (`FBS`, `FCS`, `D2`, `NAIA`, `D3` or `JUCO`) as its
 /// season's games played them, on its own schedule's games between two of
@@ -149,19 +163,8 @@ fn world_division(
     level: Level,
     seed: u32,
 ) -> (Vec<afm_engine::game::GameTeam>, Vec<(usize, usize)>) {
-    let keep = std::env::var("AFM_TEAMS").ok();
-    let cached: Option<afm_tools::ab::CollegeTeams> =
-        keep.as_ref().and_then(|k| std::fs::read(k).ok()).map(|b| serde_json::from_slice(&b).expect("the teams file"));
-    let (mut teams, conf, games) = cached.unwrap_or_else(|| {
-        let t = if level == Level::HS {
-            afm_tools::ab::world_hs(path)
-        } else {
-            afm_tools::ab::world_college(path, division)
-        };
-        if let Some(k) = &keep {
-            std::fs::write(k, serde_json::to_vec(&t).unwrap()).expect("write the teams file");
-        }
-        t
+    let (mut teams, conf, games) = kept_teams(|| {
+        if level == Level::HS { afm_tools::ab::world_hs(path) } else { afm_tools::ab::world_college(path, division) }
     });
     // Their league's own typical men (the run lean), when the kept file
     // has none.
@@ -447,11 +450,11 @@ fn main() {
         (Ok(path), _) => world_rosters(&path, level, seed),
         (_, Ok(path)) if level.is_college() || level == Level::HS => world_division(&path, division, level, seed),
         (_, Ok(path)) if level == Level::NFL => {
-            let w = afm_tools::ab::world_nfl(&path);
+            let w = kept_teams(|| afm_tools::ab::world_nfl_teams(&path)).0;
             assert_eq!(w.len(), 32, "a world with 32 NFL clubs");
-            (w.into_iter().map(|s| s.team).collect(), Vec::new())
+            (w, Vec::new())
         }
-        _ => (synthetic_league(level, 32, seed), Vec::new()),
+        _ => (test_league(level, 32, seed), Vec::new()),
     };
     let pair = |g: usize| if sched.is_empty() { pair_of(g) } else { sched[g % sched.len()] };
     // 0 games on a world's schedule: every game on it once, a season
@@ -3074,6 +3077,10 @@ fn main() {
     // AFM_RPO=1: run-pass options, the throws and the handoffs, against FTN's.
     if std::env::var("AFM_RPO").is_ok() {
         rpo_read(&results, level);
+    }
+    // AFM_DEPTH=1: how deep the throws go by down and field, and the screens.
+    if std::env::var("AFM_DEPTH").is_ok() {
+        depth_read(&results, level);
     }
     // AFM_LATE=1: calls by score and clock (late-game calling, realism audit
     // item 11) against `late_calls.json`.
@@ -8361,6 +8368,7 @@ fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
     let mut runs = [0.0f64; 5];
     let mut first = Vec::new();
     let mut fourth_back = 0.0;
+    let mut given = [0.0f64; 2];
     let (mut halves, mut at_120, mut pairs) = (0.0f64, 0.0f64, 0.0f64);
     for r in results {
         let plays = &r.stats.plays;
@@ -8396,6 +8404,14 @@ fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
                 }
                 if p.down == 4 && plays[i + 1..].iter().any(|n| n.kind != PT::NoPlay && n.offense != p.offense) {
                     fourth_back += 1.0;
+                }
+            }
+            // A side not ahead whose fourth-down kneel left the other side a
+            // snap before the half was over.
+            if p.down == 4 && (p.quarter == 2 || p.quarter == 4 && lead <= 0) {
+                let next = plays[i + 1..].iter().find(|n| n.kind != PT::NoPlay);
+                if next.is_some_and(|n| n.quarter == p.quarter && n.offense != p.offense) {
+                    given[(p.quarter == 4) as usize] += 1.0;
                 }
             }
             if run == Some((p.offense, p.quarter)) {
@@ -8452,6 +8468,13 @@ fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
         by_down[3] / tg,
         rl("0.0047"),
         fourth_back
+    );
+    println!(
+        "  4th-down kneels by a side not ahead that gave the ball back: second quarter {:.0}, fourth {:.0} in {} games{}",
+        given[0],
+        given[1],
+        results.len(),
+        rl("none in 1,424, 2021-25")
     );
     let n = runs.iter().sum::<f64>().max(1.0);
     println!(
@@ -12092,6 +12115,85 @@ fn late_calls(results: &[afm_engine::game::GameResult], level: Level) {
                 100.0 * i / p.max(1.0)
             );
         }
+    }
+}
+
+/// `AFM_DEPTH=1`: how often a throw goes 20 or more yards by down and field,
+/// how far the ball is in the air when it is caught and what comes after,
+/// and the screens, against the real league's (`data/real-world/fbs_depth.json`,
+/// college against FBS, the NFL against its own). Throwaways and picks are
+/// left out of the deep shares, as there.
+fn depth_read(results: &[afm_engine::game::GameResult], level: Level) {
+    let book: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../data/real-world/fbs_depth.json")).unwrap();
+    let (deep, caught) = match level {
+        Level::NFL => (&book["nfl"]["deep_2023_25"], &book["nfl"]["caught_2023_25"]),
+        _ => (&book["fbs"]["deep_2025"], &book["fbs"]["caught_2025"]),
+    };
+    let real = |v: &serde_json::Value| v.as_f64().unwrap_or(f64::NAN);
+    let thrown: Vec<_> = results
+        .iter()
+        .flat_map(|g| &g.stats.plays)
+        .filter(|p| p.kind == PlayType::Pass && !p.nullified && !p.throw_away)
+        .collect();
+    let share = |of: &dyn Fn(&afm_engine::game::stats::PlayRecord) -> bool| {
+        let v: Vec<_> = thrown.iter().filter(|p| !p.interception && of(p)).collect();
+        v.iter().filter(|p| p.air_yards.round() >= 20.0).count() as f64 / v.len().max(1) as f64
+    };
+    println!(
+        "\n=== How deep they throw (AFM_DEPTH; real {}) ===",
+        if level == Level::NFL { "NFL 2023-25" } else { "FBS 2025" }
+    );
+    println!("  throws of 20+ yards: {:.3} (real {:.3})", share(&|_| true), real(&deep["deep_share"]));
+    for (down, lo, hi) in
+        [(1, 7, 10), (2, 1, 3), (2, 4, 6), (2, 7, 10), (2, 11, 40), (3, 1, 3), (3, 4, 6), (3, 7, 10), (3, 11, 40)]
+    {
+        let togo = |p: &afm_engine::game::stats::PlayRecord| {
+            p.down == down && (lo as f64..=hi as f64).contains(&p.togo.round())
+        };
+        println!(
+            "    down {down}, {lo} to {hi} to go: {:.3} (real {:.3})",
+            share(&togo),
+            real(&deep[format!("down_{down}_and_{lo}_{hi}")])
+        );
+    }
+    for (lo, hi) in [(21, 40), (41, 60), (61, 80), (81, 99)] {
+        println!(
+            "    {lo} to {hi} yards to the goal: {:.3} (real {:.3})",
+            share(&|p| (lo as f64..=hi as f64).contains(&p.yardline_100.round())),
+            real(&deep[format!("to_goal_{lo}_{hi}")])
+        );
+    }
+    let catches = thrown.iter().filter(|p| p.complete).count().max(1) as f64;
+    println!("  by air yards: share of throws, completion | share of catches, yards after");
+    for (lo, hi, key) in [
+        (-99.0, 0.0, "behind_or_at_line"),
+        (0.0, 5.0, "1_5"),
+        (5.0, 10.0, "6_10"),
+        (10.0, 15.0, "11_15"),
+        (15.0, 20.0, "16_20"),
+        (20.0, 30.0, "21_30"),
+        (30.0, 99.0, "31_plus"),
+    ] {
+        let v: Vec<_> = thrown.iter().filter(|p| p.air_yards.round() > lo && p.air_yards.round() <= hi).collect();
+        let c: Vec<_> = v.iter().filter(|p| p.complete).collect();
+        println!(
+            "    {key:18} {:.3} {:.3} | {:.3} (real {:.3}) {:.2} ({:.2})",
+            v.len() as f64 / thrown.len().max(1) as f64,
+            c.len() as f64 / v.len().max(1) as f64,
+            c.len() as f64 / catches,
+            real(&caught[key]["share_of_catches"]),
+            c.iter().map(|p| p.yac).sum::<f64>() / c.len().max(1) as f64,
+            real(&caught[key]["yards_after"])
+        );
+    }
+    for name in ["RB screen", "tunnel screen", "bubble screen"] {
+        let v: Vec<_> = thrown.iter().filter(|p| p.call.ends_with(name)).collect();
+        println!(
+            "  {name}: {:.2} a team game, completed {:.3}",
+            v.len() as f64 / (2.0 * results.len() as f64),
+            v.iter().filter(|p| p.complete).count() as f64 / v.len().max(1) as f64
+        );
     }
 }
 

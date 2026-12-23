@@ -134,6 +134,20 @@ pub fn recruit_priority(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// Handing the small asks to your position coaches at once (screen gaps
+/// 12-22, gap 8): who they are, and what it costs with each.
+pub fn asking_hand(w: &World, _a: &Value) -> Option<Said> {
+    let (who, _, n) = crate::lane_core::asking::hand_small_said(w)?;
+    let s = if n == 1 { "" } else { "s" };
+    said(
+        format!("Hand {n} small ask{s} to your position coaches?"),
+        format!("Your position coaches take them for you: {who}."),
+        "Each asked for you, not your staff, so each takes it as being left waiting: a little of his trust, and a player's mood.",
+        FINAL,
+        "Hand them on",
+    )
+}
+
 pub fn recruit_offer_many(w: &World, a: &Value) -> Option<Said> {
     let n = ids(a).len();
     if n == 1 {
@@ -953,6 +967,55 @@ pub fn junior_hire(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// How much you back your compliance office (infractions lane IS1): who
+/// comes or goes today, and what it costs beside a standard one.
+pub fn compliance_back(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::infractions::office::{self, Backing};
+    let to = crate::lane_compliance::backing_of(a)?;
+    let j = afm_engine::world::ground::week::seat_program(w)?;
+    let who = afm_engine::world::people::Who::Prog(j);
+    if office::backing(w, who) == to {
+        return None;
+    }
+    let plan = office::plans(w)?.into_iter().find(|p| p.backing == to)?;
+    let now = 1 + office::of(w, who).staff.len();
+    let n = plan.people;
+    let people = |k: usize| noun(k, "person", "people");
+    let moves = match n.cmp(&now) {
+        std::cmp::Ordering::Greater => format!("The office hires {} today and has {n} in all.", people(n - now)),
+        std::cmp::Ordering::Less => {
+            format!("The office lets {} go today, the least able first, and has {n} in all.", people(now - n))
+        }
+        std::cmp::Ordering::Equal => format!("The office stays at {} this year.", people(n)),
+    };
+    let does = match to {
+        Backing::Lean => " It teaches your staff less, so they make more mistakes, and it finds fewer of them.",
+        Backing::Standard => "",
+        Backing::Full => " It teaches your staff more, so they make fewer mistakes, and it finds more of them first.",
+    };
+    let cost = match plan.extra.round() {
+        x if x > 0.0 => format!("About {} a year more than a standard office.", money(x)),
+        x if x < 0.0 => format!("It saves about {} a year against a standard office.", money(-x)),
+        _ => String::new(),
+    };
+    said(
+        match to {
+            Backing::Lean => "Run a lean compliance office?",
+            Backing::Standard => "Go back to a standard compliance office?",
+            Backing::Full => "Back your compliance office in full?",
+        }
+        .into(),
+        format!("{moves}{does}"),
+        cost,
+        "You can change it any day, but the people who go don't come back.",
+        match to {
+            Backing::Lean => "Make it lean",
+            Backing::Standard => "Make it standard",
+            Backing::Full => "Back it in full",
+        },
+    )
+}
+
 pub fn junior_pick(_: &World, _: &Value) -> Option<Said> {
     said(
         "Let the room's coach bring in his own man?".into(),
@@ -1265,6 +1328,58 @@ pub fn fo_sheet(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// A player's cut on a day of its own (summer start, lane SS4): what it
+/// will do and the day it lands. A plan the desk would refuse asks nothing
+/// (the command says why).
+pub fn plan_cut(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::front_office::planned::{self, Who};
+    let id = id(a)?;
+    let who = Who::Player(id);
+    let p = planned::preview(w, who, crate::lane_planned::when(a).ok()?).ok()?;
+    let name = name(w, Some(id));
+    let man = &w.people[folk::person(w, id)?];
+    let costs = fc::cut_costs(w, man, man.college?);
+    let myself = a.get("myself").and_then(Value::as_bool).unwrap_or(p.myself);
+    let teller = match planned::teller(w, id) {
+        _ if myself => "You tell him yourself that day".into(),
+        Some(t) => format!("{t}, his position coach, tells him that day"),
+        None => "Your staff tells him that day".into(),
+    };
+    said(
+        format!("Plan to cut {name}?"),
+        format!(
+            "He's cut {}, at 5 PM. Until then he isn't told; your staff knows. {teller}, and he's free to find a new school through the transfer portal.",
+            planned::day_words(w, &p)
+        ),
+        format!("{costs} Next fall's count leaves him out from today."),
+        "You can take it off any time before it lands. A line reminds you a week ahead and again that morning.",
+        if planned::of(w, who).is_some() { "Change the plan" } else { "Plan it" },
+    )
+}
+
+/// A coach's release on a day of its own (summer start, lane SS4).
+pub fn plan_release(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::front_office::planned::{self, Who};
+    let c = num(a, "coach")? as usize;
+    let who = Who::Coach(c);
+    let p = planned::preview(w, who, crate::lane_planned::when(a).ok()?).ok()?;
+    let owed = planned::owed_then(w, &p, c);
+    said(
+        format!("Plan to let {} go?", planned::name(w, who)),
+        format!(
+            "You let him go {}, at 5 PM. Until then he isn't told and he coaches on. The talk is on your calendar that morning; hold it or not, he's gone by five.",
+            planned::day_words(w, &p)
+        ),
+        if owed > 0.0 {
+            format!("About {} of his deal, owed on that day.", money(owed))
+        } else {
+            "You'll owe him nothing.".to_string()
+        },
+        "You can take it off any time before it lands. If another school hires him first, the plan is off and you owe him nothing.",
+        if planned::of(w, who).is_some() { "Change the plan" } else { "Plan it" },
+    )
+}
+
 /// The men a cutdown plan will cut (`fo_plan`'s `cut` of "release" or
 /// "squad"): yours, and for the practice squad only men who can go there,
 /// as each man's id and row. None when it cuts nobody. The question and the
@@ -1440,7 +1555,7 @@ pub fn recruit_promise(w: &World, a: &Value) -> Option<Said> {
     // for him (SK67).
     let b = fc::budget(w, j);
     let banked = if afm_engine::world::hunt::is_yours(w, id) { b.hunt } else { 0.0 };
-    if nil.is_some_and(|x| !b.fits(x - s0 - banked)) || coll.is_some_and(|x| !b.fits_coll(x - c0)) {
+    if nil.is_some_and(|x| !b.fits_new(x - s0 - banked)) || coll.is_some_and(|x| !b.fits_coll(x - c0)) {
         return None;
     }
     // He is paid from the summer he arrives: a high school class's own year.

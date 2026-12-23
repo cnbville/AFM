@@ -2,12 +2,12 @@
 //! heavier men there bench (the strength draw lane, 2026-12-20): his frame
 //! chooses his spot but no longer carries the next heavier spot's strength.
 
-use crate::athlete::{STRENGTH_FOR_SIZE, create};
+use crate::athlete::{STRENGTH_FOR_SIZE, create, playing_weight};
 use crate::attributes::Attr;
 use crate::positions::{Position, overall_for};
 use crate::rng::Rng;
 
-/// Strength points a 10 lb at the same overall, among a spot's new boys'
+/// Strength points a 10 lb he plays at, at the same overall, among a spot's new boys'
 /// ceilings.
 fn slope(pos: Position) -> f64 {
     let mut rng = Rng::new("strength-size");
@@ -16,7 +16,7 @@ fn slope(pos: Position) -> f64 {
         let talent = 72.0 + 8.0 * rng.normal(0.0, 1.0);
         let (c, body, natural, _) = create(&mut rng, talent);
         if natural == pos {
-            w.push(body.weight);
+            w.push(playing_weight(body.frame_weight, pos));
             s.push(c.get(Attr::Strength));
             o.push(overall_for(pos, &c));
         }

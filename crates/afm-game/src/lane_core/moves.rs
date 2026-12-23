@@ -7,8 +7,10 @@
 //! line, the numbers a dialog shows).
 
 use afm_engine::world::front_office::college::{self as fc, Standing};
+use afm_engine::world::front_office::planned::Who;
 use afm_engine::world::front_office::{Duty, Owner, nfl, redshirt, reserve, school, walk_ons};
 use afm_engine::world::pro::Status;
+use afm_engine::world::pro::asks::Said;
 use afm_engine::world::scouting::{predraft, public};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -114,6 +116,18 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
             v["on"] = json!(!on);
             out.push(v);
         }
+        // Your answer to his trade request (`pro::asks`).
+        if head && let Some(c) = c.filter(|c| c.wants_out) {
+            let said = c.open_ask().map(|a| a.said);
+            for (k, t, is) in [
+                ("trade_yes", "Let his agent find a trade", Said::Seek),
+                ("trade_no", "Tell him you won't trade him", Said::No),
+            ] {
+                if said != Some(is) {
+                    out.push(main(mv(k, t)));
+                }
+            }
+        }
         // Injured reserve: your call, with your medical staff's word (bug 73).
         if let Ok(words) = reserve::place_words(w, id) {
             let mut v = mv("ir", "Place on injured reserve");
@@ -216,6 +230,8 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
             v["words"] = json!(words);
             out.push(v);
         }
+        // The same cut on a day of its own (summer start, lane SS4).
+        out.extend(crate::lane_planned::line(w, Who::Player(id)).map(|t| mv("plan_cut", t)));
         // A walk-on earns a scholarship (lane B of the Jan 1 start).
         if let Ok(words) = walk_ons::scholarship_words(w, id) {
             let mut v = mv("scholarship", "Put him on scholarship");

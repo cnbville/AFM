@@ -272,7 +272,7 @@ fn winter_open(w: &World, season: i32) -> Option<Date> {
 /// to a program a level up, the one whose head coach knows the most people
 /// near the kid's school; it pays the era's price from its money.
 pub(crate) fn ai_head_starts(w: &mut World, movers: &[usize], label: i32) {
-    let mine = match Team::seat(w) {
+    let mine = match Team::run(w) {
         Some(Team::College(p)) => Some(p),
         _ => None,
     };
@@ -327,7 +327,7 @@ fn caller(w: &World, p: usize) -> Option<usize> {
 /// contact at 0.3 or warmer, the friend you've sent players to first, a
 /// third of the weeks, once a season).
 fn c15_week(w: &mut World, d: Date) {
-    let Some(Team::College(j)) = Team::seat(w) else { return };
+    let Some(Team::College(j)) = Team::run(w) else { return };
     let season = w.dates.season;
     if w.folk.backchannel.called >= season {
         return;
@@ -844,7 +844,7 @@ pub fn hs_hire(w: &World, c: usize) -> Result<Option<u32>, String> {
 /// coach his own position group).
 fn ai_hs_hires(w: &mut World) {
     let season = w.dates.season;
-    let mine = match Team::seat(w) {
+    let mine = match Team::run(w) {
         Some(Team::College(p)) => Some(p),
         _ => None,
     };
@@ -968,7 +968,7 @@ fn closeness(w: &World, i: usize, h: usize) -> f32 {
 /// a five-star (C17's line), so it's rare. Proposed, not confirmed: an 8%
 /// chance a week while you're in the kid's top three, once a kid.
 fn c20_week(w: &mut World, d: Date) {
-    let Some(Team::College(j)) = Team::seat(w) else { return };
+    let Some(Team::College(j)) = Team::run(w) else { return };
     let m = d.parts().1;
     if !(m >= 11 || m == 1) || w.folk.scenes.iter().any(|s| s.kind == Kind::ReachOut && s.b == 3 && !s.done) {
         return;
@@ -1039,7 +1039,7 @@ pub(crate) fn c20_open(w: &mut World, s: &mut Scene) {
     s.narrate(rule.to_string());
     let holder = w
         .seat
-        .and_then(|x| x.program)
+        .and_then(|x| x.college())
         .and_then(|j| crate::world::staff::holder(w, Employer::College(j), Role::PositionCoach(g)))
         .map(|h| w.coaches[h].name.clone());
     let cost = holder.map_or("The spot is open.".to_string(), |h| format!("{h} loses his job to make room."));
@@ -1056,7 +1056,7 @@ pub(crate) fn c20_open(w: &mut World, s: &mut Scene) {
 pub(crate) fn c20_answer(w: &mut World, s: &mut Scene, code: u32) {
     let c = s.a as usize;
     let Some(i) = super::person(w, s.c as u32) else { return s.end() };
-    let Some(j) = w.seat.and_then(|x| x.program) else { return s.end() };
+    let Some(j) = w.seat_college() else { return s.end() };
     let id = w.people[i].player.id;
     let kid = player_link(w, i);
     if code != 87 {
@@ -1229,11 +1229,10 @@ fn c18_open(w: &mut World, s: &mut Scene) {
     s.pick(182, "\"I don't take kids that way.\"", "Refuse", "calm", "He'll take his kids elsewhere for a while.");
 }
 
-/// Your state association's undue influence rule: until each state's real
-/// rule is built, every state uses California's (CIF Bylaw 510), which
-/// reaches 7v7 and club teams and treats following such a coach as a
-/// violation on its face (proposed, not confirmed: ruled so two times in
-/// five; the kid sits a year and your standing drops).
+/// A trainer steers a boy to you: undue influence by your state's own rule
+/// (infractions lane IF7). He moves on the state's normal rule; whether it
+/// comes out is up to who knows of it, and what it costs is the
+/// association's ruling (`infractions::association`).
 fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
     let Some(Team::High(h)) = Team::seat(w) else { return s.end() };
     let id = s.a as u32;
@@ -1253,17 +1252,11 @@ fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
     let to_name = w.school_name(h).to_string();
     let state = w.high_schools[h].state;
     let rule = w.states[state].transfer;
-    let ruled = roll(w, 0x510, id as u64) < 0.4;
     let today = w.today;
+    let name = w.people[i].name.clone();
     {
         let p = &mut w.people[i];
-        p.sit_out = if ruled {
-            1.0
-        } else if rule.free_once && p.hs_transfers == 0 {
-            0.0
-        } else {
-            rule.sit_out
-        };
+        p.sit_out = if rule.free_once && p.hs_transfers == 0 { 0.0 } else { rule.sit_out };
         p.hs_transfers = p.hs_transfers.saturating_add(1);
         p.move_school(h, today);
         let age = p.player.age;
@@ -1276,36 +1269,18 @@ fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
     w.folk.backchannel.steered.push(Steered { player: id, by: Other::Former(f), date: w.today, checked: false });
     let mut a = infractions::Act::new(w, RuleId::UndueInfluence, Org::School(h), Party::You);
     a.other = Some(Party::Player(id));
+    a.against = Some(Org::School(from));
+    a.head = you(w);
+    a.gained = infractions::Gain::Moved;
     a.there.push(Party::Contact(Other::Former(f)));
-    let act = infractions::act(w, a);
+    a.what.push(format!("took {name} from his trainer, who steered him over for a promised start"));
+    infractions::act(w, a);
     if let Some(k) = k {
         let x = &mut w.folk.network.contacts[k];
         x.shift(-1);
         x.last = Some(w.today);
     }
-    let name = w.people[i].name.clone();
     s.outcome.push(format!("{name} transferred to {to_name}. You promised him the job and the ball."));
-    if ruled {
-        let mut penalties = vec![Penalty::SitOut { player: id }, Penalty::Sanction];
-        if let Some(c) = you(w) {
-            crate::world::staff::nudge_standing(w, c, -0.5);
-            penalties.push(Penalty::Standing { coach: Party::You, points: 0.5 });
-        }
-        let mut case = infractions::Case::new(w, Forum::Rules(Body::Association), Org::School(h), Channel::Enforcement)
-            .ruled(w, penalties);
-        case.yours = true;
-        infractions::open(w, case, &[act]);
-        news(
-            w,
-            Level::HighSchool,
-            format!(
-                "The state association rules {name}'s move to {to_name} undue influence: he sits a year and the school is sanctioned."
-            ),
-            None,
-        );
-        s.outcome
-            .push("The association ruled it undue influence: he sits a year, and the school is sanctioned.".into());
-    }
     s.end();
 }
 
@@ -1350,7 +1325,7 @@ fn steered_check(w: &mut World) {
 /// word on a client headed for free agency (proposed, not confirmed: a
 /// fifth of the weekdays, once a year).
 fn c19_day(w: &mut World, d: Date) {
-    let Some(Team::Nfl(t)) = Team::seat(w) else { return };
+    let Some(Team::Nfl(t)) = Team::run(w) else { return };
     let opens = w.dates.tampering_open.map_or(w.dates.league_year.date, |m| m.date);
     let left = d.days_to(opens);
     if !(1..=10).contains(&left) || w.folk.backchannel.agent_call >= w.year || roll(w, 0x19, d.0 as u64) > 0.2 {
@@ -1465,65 +1440,22 @@ fn c19_answer(w: &mut World, s: &mut Scene, code: u32) {
             super::noun(ideal.years, "year"),
             (100.0 * ideal.gtd).round()
         ));
-        // Talking terms before the market opens is tampering (P2): it can
-        // leak (proposed, not confirmed: one time in ten).
+        // Talking terms before the market opens is tampering (P2): an act
+        // on the store, with the agent, his client and the old club who
+        // hears of it (`infractions::knowers`); the league rules on what
+        // comes out (`infractions::league`).
         let mut a = infractions::Act::new(w, RuleId::NflTampering, Org::Club(t), Party::You);
         a.other = Some(Party::Player(id));
+        a.head = w.career.as_ref().map(|c| c.coach);
         a.there.push(Party::Contact(Other::Agent(a_idx)));
-        let act = infractions::act(w, a);
-        if roll(w, 0x191, id as u64 ^ (year as u64) << 32) < 0.1 {
-            let mut case = infractions::Case::new(w, Forum::Rules(Body::League), Org::Club(t), Channel::Press);
-            case.yours = true;
-            infractions::open(w, case, &[act]);
-            news(
-                w,
-                Level::Nfl,
-                format!("Reports: the {} spoke with {name}'s camp before the window opened.", w.nfl[t].name),
-                None,
-            );
-            s.outcome.push("Word got out. The league is looking into it.".into());
-        }
+        a.against = w.people[i].pro.as_ref().and_then(|c| c.team).filter(|&f| f != t).map(Org::Club);
+        a.dollars = ask;
+        a.what.push("terms talked before the window opened".into());
+        infractions::act(w, a);
     } else {
         s.outcome.push(format!("He'll call you first about {name} when the window opens."));
     }
     s.end();
-}
-
-/// The league's ruling on a leaked case (June 1, as with the Falcons in
-/// 2024): a fifth-round pick in the next draft forfeited, the club fined
-/// $250,000 and the general manager $50,000.
-fn league_rulings(w: &mut World) {
-    let year = w.year;
-    let cases: Vec<usize> = w
-        .infractions
-        .cases
-        .iter()
-        .enumerate()
-        .filter(|(_, c)| c.forum == Forum::Rules(Body::League) && !c.ruled && c.year == year)
-        .map(|(k, _)| k)
-        .collect();
-    for k in cases {
-        let Org::Club(t) = w.infractions.cases[k].at else { continue };
-        crate::world::pro::trades::forfeit_pick(w, t, year + 1, 5);
-        if let Some(c) = w.finance.nfl.get_mut(t) {
-            c.now.l[crate::world::finance::nfl::BUSINESS] += 250_000.0;
-        }
-        let today = w.today;
-        let case = &mut w.infractions.cases[k];
-        case.ruled = true;
-        case.decided = Some(today);
-        case.penalties = vec![
-            Penalty::Pick { year: year + 1, round: 5 },
-            Penalty::Fine { dollars: 250_000.0, who: None },
-            Penalty::Fine { dollars: 50_000.0, who: Some(Party::Gm(t)) },
-        ];
-        let text = format!(
-            "The league finds the {} tampered: they forfeit a {} fifth-round pick, the club is fined $250,000 and the general manager $50,000.",
-            w.nfl[t].name,
-            year + 1
-        );
-        news(w, Level::Nfl, text, None);
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1583,9 +1515,6 @@ pub(crate) fn day(w: &mut World, d: Date) {
         if !gone.is_empty() {
             w.folk.backchannel.placed.retain(|s| !gone.contains(&s.player));
         }
-    }
-    if m == 6 && dd == 1 {
-        league_rulings(w);
     }
     if w.seat.is_none() {
         return;

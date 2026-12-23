@@ -591,6 +591,119 @@ pub fn hs_nil_rule(code: &str) -> HsNilRule {
     })
 }
 
+/// Whether an association takes the postseason away over recruiting
+/// (infractions lane IF7).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum HsBan {
+    /// The usual penalty for a coach who recruits.
+    Usual,
+    /// Only for a repeat, several boys or falsified papers.
+    Grave,
+    /// Not one of its penalties.
+    None,
+}
+
+/// Which games an association takes back when an ineligible boy played.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum HsForfeits {
+    /// Every game he played.
+    All,
+    /// Only the last one (Idaho).
+    Last,
+    /// The board mostly waives them for an honest mistake (Delaware).
+    Waived,
+}
+
+/// How long a boy an association rules out sits.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum HsOut {
+    /// Days, 0 where the boy himself isn't ruled out (Florida).
+    Days(i32),
+    /// At that school for good.
+    School,
+}
+
+/// A state association's penalties for recruiting and false papers, from
+/// `hs_states.csv` (infractions lane IF7; each with its source there).
+#[derive(Clone, Copy, Debug)]
+pub struct HsPenalties {
+    pub boy: HsOut,
+    /// The head coach's games out, least and most; ten a season or a year.
+    pub coach: (f64, f64),
+    /// The school's fine in dollars, least and most.
+    pub fine: (f64, f64),
+    pub ban: HsBan,
+    /// The longest postseason ban, in years.
+    pub ban_years: u32,
+    pub probation: u32,
+    pub forfeits: HsForfeits,
+    /// Days out for false papers.
+    pub false_info: i32,
+}
+
+/// What stands in for a state missing from the data: the usual range.
+const HS_PENALTIES_USUAL: HsPenalties = HsPenalties {
+    boy: HsOut::Days(365),
+    coach: (2.0, 10.0),
+    fine: (0.0, 0.0),
+    ban: HsBan::Grave,
+    ban_years: 1,
+    probation: 1,
+    forfeits: HsForfeits::All,
+    false_info: 365,
+};
+
+static HS_PENALTIES: LazyLock<HashMap<String, HsPenalties>> = LazyLock::new(|| {
+    let t = Table::parse(HS_STATES_CSV);
+    let state = t.col("state");
+    let cols = [
+        "recruit_player_out",
+        "recruit_coach_games",
+        "recruit_fine",
+        "recruit_ban",
+        "recruit_ban_years",
+        "recruit_probation_years",
+        "recruit_forfeits",
+        "false_info_out",
+    ]
+    .map(|c| t.col(c));
+    let range = |v: &str| -> (f64, f64) {
+        let (a, b) = v.split_once('-').unwrap_or((v, v));
+        let lo = a.trim().parse().unwrap_or(0.0);
+        (lo, b.trim().parse().unwrap_or(lo))
+    };
+    t.rows
+        .iter()
+        .map(|r| {
+            let x = |k: usize| r[cols[k]].trim();
+            let rule = HsPenalties {
+                boy: if x(0) == "school" { HsOut::School } else { HsOut::Days(x(0).parse().unwrap_or(365)) },
+                coach: range(x(1)),
+                fine: range(x(2)),
+                ban: match x(3) {
+                    "usual" => HsBan::Usual,
+                    "none" => HsBan::None,
+                    _ => HsBan::Grave,
+                },
+                ban_years: x(4).parse().unwrap_or(1),
+                probation: x(5).parse().unwrap_or(1),
+                forfeits: match x(6) {
+                    "last" => HsForfeits::Last,
+                    "waived" => HsForfeits::Waived,
+                    _ => HsForfeits::All,
+                },
+                false_info: x(7).parse().unwrap_or(365),
+            };
+            (r[state].clone(), rule)
+        })
+        .collect()
+});
+
+/// A state association's penalties for recruiting and false papers.
+pub fn hs_penalties(code: &str) -> HsPenalties {
+    HS_PENALTIES.get(code).copied().unwrap_or(HS_PENALTIES_USUAL)
+}
+
 /// The first football season a state's high school players could earn NIL
 /// money (minor bug B19): California first, in 2021; the year each
 /// association or legislature allowed it, from the `hs_nil_from` column

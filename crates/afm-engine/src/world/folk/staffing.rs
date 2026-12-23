@@ -29,6 +29,7 @@ use crate::player::{PlayingTime, Trait};
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::data::Division;
+use crate::world::front_office::planned;
 
 /// An assistant's deal.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
@@ -495,12 +496,30 @@ pub fn drawn_staff(w: &World, team: Team) -> Vec<Drawn> {
 /// the books (`fire`), the meeting's words and the question before it
 /// (sanity check lane A1).
 pub fn owed(w: &World, c: usize) -> f64 {
+    owed_in(w, c, w.year)
+}
+
+/// What letting coach `c` go in football year `year` would cost (`owed`
+/// today): a planned release that lands after the Super Bowl owes a season
+/// less (`front_office::planned`).
+pub fn owed_in(w: &World, c: usize, year: i32) -> f64 {
     if w.coaches[c].job.is_none() {
         return 0.0;
     }
     w.folk.staff.deal(c).map_or(0.0, |d| {
-        d.salary * (d.through - w.year + 1).max(0) as f64 * if d.buyout > 0.0 { d.buyout as f64 } else { 0.25 }
+        d.salary * (d.through - year + 1).max(0) as f64 * if d.buyout > 0.0 { d.buyout as f64 } else { 0.25 }
     })
+}
+
+/// Whether coach `c` works for you: one of your assistants or a junior man
+/// on your staff.
+pub fn on_your_staff(w: &World, c: usize) -> bool {
+    let Some(team) = Team::run(w) else { return false };
+    w.coaches
+        .get(c)
+        .and_then(|x| x.job)
+        .is_some_and(|j| Team::from_employer(j.employer) == team && j.role != Role::HeadCoach)
+        || my_junior(w, c)
 }
 
 /// The line on what letting coach `c` go costs, as his meeting says it.
@@ -516,6 +535,8 @@ pub fn owed_words(w: &World, c: usize) -> String {
 /// Lets a coach go (takeover item 5, topic 11): his job ends, you owe the
 /// rest of his deal, and the room reacts by what it thought of him.
 pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
+    // A planned release of him is done with.
+    planned::forget(w, planned::Who::Coach(c));
     let Some(job) = w.coaches[c].job else { return fire_junior(w, c) };
     let year = w.year;
     let owed = owed(w, c);
@@ -713,7 +734,7 @@ pub fn now_words(w: &World, c: usize) -> String {
 /// know.
 pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
     let empty = Search { list: Vec::new(), total: 0, page: 0, pages: 0 };
-    let Some(team) = Team::seat(w) else { return empty };
+    let Some(team) = Team::run(w) else { return empty };
     let emp = team.employer();
     let you = w.career.as_ref().map(|c| c.coach);
     let x = super::coach_look::Ctx::new(w);
@@ -842,7 +863,7 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
 
 /// The open jobs on your staff.
 pub fn openings(w: &World) -> Vec<Role> {
-    let Some(team) = Team::seat(w) else { return Vec::new() };
+    let Some(team) = Team::run(w) else { return Vec::new() };
     match team {
         Team::College(p) => {
             let prog = &w.programs[p];
@@ -876,7 +897,7 @@ pub fn openings(w: &World) -> Vec<Role> {
 
 /// Opens an interview with a candidate (a talk, topic 11).
 pub fn start_interview(w: &mut World, c: usize, role: Role) -> Result<u32, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
+    let team = Team::to_run(w, "Interviewing a coach for the staff")?;
     if w.coaches.get(c).is_none() {
         return Err("No such coach.".into());
     }
@@ -1143,6 +1164,7 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
 
 /// Gives an assistant a raise (keeps a promise of one).
 pub fn raise(w: &mut World, c: usize, share: f64) -> Result<String, String> {
+    Team::to_run(w, "Staff pay")?;
     if w.folk.staff.deal(c).is_none() && my_junior(w, c) {
         return raise_junior(w, c, share);
     }
@@ -1158,6 +1180,7 @@ pub fn raise(w: &mut World, c: usize, share: f64) -> Result<String, String> {
 /// that was on the line (leverage lane LV1, `leverage::Leverage::floor`).
 /// Only his pay changes.
 pub fn cut(w: &mut World, c: usize, salary: f64) -> Result<String, String> {
+    Team::to_run(w, "Staff pay")?;
     let d = w.folk.staff.deals.iter_mut().find(|d| d.coach == c).ok_or("He has no deal with you.")?;
     if salary >= d.salary || salary <= 0.0 {
         return Err("That isn't a pay cut.".into());
@@ -1184,14 +1207,8 @@ fn raise_junior(w: &mut World, c: usize, share: f64) -> Result<String, String> {
 
 /// Opens the conversation when you let a coach go.
 pub fn start_firing(w: &mut World, c: usize) -> Result<u32, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
-    let on = w
-        .coaches
-        .get(c)
-        .and_then(|x| x.job)
-        .is_some_and(|j| Team::from_employer(j.employer) == team && j.role != Role::HeadCoach)
-        || my_junior(w, c);
-    if !on {
+    let team = Team::to_run(w, "Letting a coach go")?;
+    if !on_your_staff(w, c) {
         return Err("He isn't on your staff.".into());
     }
     let mut s = Scene::new(Kind::Firing, w.today, format!("Letting {} go", w.coaches[c].name));
@@ -1270,6 +1287,7 @@ fn firing_answer(w: &mut World, s: &mut Scene, code: u32) {
     let c = s.a as usize;
     if code == 73 {
         w.folk.mine.nudge(coach_key(c), -0.1);
+        planned::forget(w, planned::Who::Coach(c));
         s.outcome.push("You kept him. He knows how close it was.".into());
         s.end();
         return;
@@ -1299,7 +1317,7 @@ fn firing_answer(w: &mut World, s: &mut Scene, code: u32) {
 // Proposals from your staff (topic 10: they disagree, and bring you ideas).
 
 fn proposals_week(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     if w.folk.scenes.iter().any(|s| s.kind == Kind::Proposal && s.date.days_to(d) < 10) {
         return;
     }
@@ -1522,6 +1540,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         }
         Kind::Firing => {
             s.handed = Some("nobody".into());
+            planned::forget(w, planned::Who::Coach(s.a as usize));
             s.outcome.push("You let it drop. He stays.".into());
         }
         _ => {
@@ -1560,7 +1579,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         // past what their employer can pay; your own staff's deals are
         // yours to redo and take the 3%.
         crate::world::staff::pay::refresh(w);
-        let mine = Team::seat(w).map(|t| t.employer());
+        let mine = Team::run(w).map(|t| t.employer());
         let pays: Vec<f64> = w
             .folk
             .staff

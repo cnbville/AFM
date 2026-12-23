@@ -28,21 +28,21 @@
 //! A lead is not a case. A lead to a compliance office is heard there (lane
 //! IF4, `office::hear`): reported to the body, sat on, or at your place
 //! waiting for you; the office also finds some acts itself, as a fifth eye
-//! (`office::sees`). The college case (IF5), the associations (IF7) and the
-//! league office (IF8) take leads on. Until then only the NCAA's booster
-//! case reads them (`ncaa::enforcement`): a lead on
-//! a payment to a recruit that the NCAA takes up opens it, in place of the
-//! old yearly roll. A ghost
+//! (`office::sees`). The college case (IF5), the state associations (IF7,
+//! `association`) and the league office (IF8, `league`) take leads on. A ghost
 //! transfer from February 2026 is on the portal's record, so it always comes
 //! out (`eyes`; your own in `folk::backchannel`). A press report of a
 //! serious break at an FBS program or an NFL club is news.
 //!
 //! Your own acts at a college (C15's tampering, ghost transfers and paid
 //! exits, your cover-ups and the rest) are on the knowers like anyone's
-//! since lane IF6; at a high school and a club they keep the built pieces'
-//! own discovery until IF7 and IF8, and your practice past the rules keeps
-//! its own weekly roll. Your coach is never drawn as a knower: you learn of
-//! a break through your office (IF6, `yours::bring`).
+//! since lane IF6, and at a high school (a boy you pitched or a trainer
+//! steered to you, practice past the state's rules) since lane IF7, and at a
+//! club (the agent you heard a number from, practice past the CBA's limits)
+//! since lane IF8; a college's practice past the rules keeps its own weekly
+//! roll. Your
+//! coach is never drawn as a knower: you learn of a break through your
+//! office (`yours::bring`).
 //!
 //! Every draw is keyed, so nothing else in the world moves. Every size is
 //! proposed, not confirmed: IF9's world measure sets them against the share
@@ -90,6 +90,7 @@ pub(crate) fn key_of(p: Party) -> u64 {
         Party::Family(id) => (9, id as u64),
         Party::Agent(a) => (10, a as u64),
         Party::Aide(org, aide) => (11, org_key(org) << 4 | aide as u64),
+        Party::Assistant(who) => (12, who),
     };
     tag << 56 | (v & 0x00FF_FFFF_FFFF_FFFF)
 }
@@ -216,7 +217,7 @@ fn head_knew(a: &Act) -> f64 {
     match a.by {
         Party::Gm(_) => 0.5,
         Party::Aide(_, Aide::Analyst) => 0.35,
-        Party::Coach(_) => 0.3,
+        Party::Coach(_) | Party::Assistant(_) => 0.3,
         Party::Donor(_) | Party::Booster(_) | Party::Collective(_) | Party::Family(_) => 0.25,
         Party::Player(_) => 0.05,
         _ => 0.2,
@@ -237,6 +238,20 @@ fn staff_knew(a: &Act) -> f64 {
     }
 }
 
+/// The coaches drawn as knowing a player's own bet or benefits when three in
+/// ten did (worlds from before 21 December 2026) forget it past `staff_knew`,
+/// on the same draw (`case::review`).
+pub(crate) fn kept_from_coaches(w: &mut World) {
+    let s = seed(w, 0x10);
+    for (k, a) in w.infractions.acts.iter_mut().enumerate() {
+        let (Party::Player(_), Some(c)) = (a.by, a.staff) else { continue };
+        let u = key_uniform(s ^ 0x2, k as u64);
+        if u >= staff_knew(a) && u < 0.3 && a.head != Some(c) {
+            a.knew.retain(|x| x.who != Party::Coach(c) || x.part != Part::Knew);
+        }
+    }
+}
+
 /// The chance the school or club it was done against heard of it (proposed,
 /// not confirmed): the boy's old high school coach most (he lost him and
 /// hears where he went), a transfer's old staff when he mentions the call or
@@ -246,6 +261,8 @@ fn rival_hears(rule: R) -> f64 {
         R::UndueInfluence => 0.6,
         R::Tampering => 0.4,
         R::ResidencyFraud => 0.3,
+        // The old club hears the price move early, and what his camp said.
+        R::NflTampering => 0.35,
         _ => 0.2,
     }
 }
@@ -471,6 +488,14 @@ pub fn tie(w: &World, p: Party, a: &Act, today: Date, cut: &HashSet<u32>) -> Tie
             let years = when(a).days_to(today) / 365;
             if years < AIDE_YEARS { Tie::Inside } else { Tie::Gone }
         }
+        // Yours by name: gone once he coaches elsewhere or you do.
+        Party::Assistant(who) => {
+            if w.hs_assistant(who).is_some() && super::your_org(w) == Some(a.at) {
+                Tie::Inside
+            } else {
+                Tie::Gone
+            }
+        }
         Party::Booster(j) => {
             if w.programs.get(j).is_some_and(|x| x.era.rogue.is_some()) {
                 Tie::Outside
@@ -478,6 +503,8 @@ pub fn tie(w: &World, p: Party, a: &Act, today: Date, cut: &HashSet<u32>) -> Tie
                 Tie::Gone
             }
         }
+        // The man who did it, or his successor's word on him.
+        Party::Gm(t) if w.clubs.get(t).is_some_and(|c| c.office.gm.since > when(a).year()) => Tie::Gone,
         Party::Gm(_) => Tie::Inside,
         Party::Collective(_) | Party::Contact(_) => Tie::Outside,
     }
@@ -540,6 +567,18 @@ fn reach(part: Part, willful: bool, tie: Tie, exposed: bool, dollars: f64, run: 
         x *= 1.0 + (dollars / STORY).min(1.0);
     }
     x
+}
+
+/// A high school is a town: the coach who lost a boy signs his transfer
+/// papers and sees where he plays on Friday, and boys and parents talk
+/// (proposed, not confirmed: a rival four times as often, the other side
+/// and the men there three times).
+fn town(a: &Act, part: Part) -> f64 {
+    match (a.at, part) {
+        (Org::School(_), Part::Rival) => 4.0,
+        (Org::School(_), Part::Gained | Part::There) => 3.0,
+        _ => 1.0,
+    }
 }
 
 /// His makeup's share of it.
@@ -644,13 +683,30 @@ pub fn eyes(w: &World, a: &Act, today: Date) -> [f64; 4] {
         R::IneligiblePlayer => [0.35, 0.0, 0.0, 0.0],
         R::Betting => [0.3 * bets, 0.0, 0.02, 0.0],
         R::ResidencyFraud => [0.15, 0.0, 0.0, 0.0],
+        // Texas reviews every new boy's earlier school and coach on its own
+        // form, and from 2024 each school with many transfers; elsewhere an
+        // office notices now and then, and the local paper.
+        R::UndueInfluence => [if texas(w, a) { 0.12 } else { 0.03 }, 0.02, 0.0, 0.0],
         R::HsPracticeDates => [0.0, 0.0, 0.0, 0.05],
-        R::NflTampering => [0.02, 0.03, 0.0, 0.0],
+        // A slip of the tongue in front of the cameras (the Jets' owner in
+        // 2015, the Falcons' new passer in 2024), or a call on the logs.
+        R::NflTampering => [0.01, 0.02, 0.0, 0.0],
         R::CapAndContracts => [0.6, 0.0, 0.0, 0.0],
-        R::InjuryReport => [0.1, 0.02, 0.0, 0.0],
+        // Every club films its practices, and the league and the union can
+        // ask for the film.
+        R::NflPracticeLimits => [0.4, 0.02, 0.0, 0.0],
+        R::InjuryReport => [0.15, 0.05, 0.0, 0.0],
+        // Game-day staff check the balls and the sideline; a man filming or a
+        // crowd too loud is there for the other club to see.
+        R::GameIntegrity => [0.1, 0.05, 0.0, 0.1],
         R::NflGambling => [0.35 * bets, 0.0, 0.02, 0.0],
         _ => [0.0; 4],
     }
+}
+
+/// Whether an act is at a Texas high school.
+fn texas(w: &World, a: &Act) -> bool {
+    matches!(a.at, Org::School(h) if w.high_schools.get(h).is_some_and(|s| w.states[s.state].code == "TX"))
 }
 
 const EYES: [Channel; 4] = [Channel::Paper, Channel::Press, Channel::Law, Channel::Rival];
@@ -699,13 +755,32 @@ pub fn holds(l: &Lead) -> f64 {
 /// Whether a body takes up the `n`th lead in the store: keyed to the lead,
 /// so it is the same each time it is looked at.
 pub fn taken_up(w: &World, n: usize, l: &Lead) -> bool {
-    key_uniform(seed(w, 0x30), n as u64) < holds(l)
+    let p = match w.infractions.acts[l.act as usize].at {
+        // A state association's own desk (lane IF7).
+        Org::School(_) => super::association::holds(l),
+        // The league office (lane IF8).
+        Org::Club(_) => super::league::holds(l),
+        Org::Program(_) => holds(l),
+    };
+    key_uniform(seed(w, 0x30), n as u64) < p
 }
 
 /// How long an investigation asks people at a place (proposed, not
 /// confirmed: a year, the NCAA's six months of investigation and the months
 /// to agree on the allegations).
 const INQUIRY_DAYS: i32 = 365;
+/// A state association's, weeks (lane IF7, `association::inquiry_days`).
+const INQUIRY_DAYS_HS: i32 = 60;
+/// The league office's, months (lane IF8, `league::inquiry_days`).
+const INQUIRY_DAYS_NFL: i32 = 150;
+
+fn inquiry_days(o: Org) -> i32 {
+    match o {
+        Org::School(_) => INQUIRY_DAYS_HS,
+        Org::Club(_) => INQUIRY_DAYS_NFL,
+        Org::Program(_) => INQUIRY_DAYS,
+    }
+}
 
 /// The men an investigation is asking about today, by place: a lead on a
 /// Level I or II break a body took up (to the body, a rival, the press, a
@@ -728,13 +803,16 @@ fn investigated(w: &World, today: Date) -> HashMap<Org, Vec<Party>> {
             continue;
         }
         let e = start.entry(a.at).or_insert((l.day, Vec::new()));
-        if e.0.days_to(l.day) > INQUIRY_DAYS {
+        if e.0.days_to(l.day) > inquiry_days(a.at) {
             *e = (l.day, Vec::new());
         }
         asked(&mut e.1, a);
     }
-    let mut s: HashMap<Org, Vec<Party>> =
-        start.into_iter().filter(|(_, (d, _))| d.days_to(today) <= INQUIRY_DAYS).map(|(o, (_, v))| (o, v)).collect();
+    let mut s: HashMap<Org, Vec<Party>> = start
+        .into_iter()
+        .filter(|(o, (d, _))| d.days_to(today) <= inquiry_days(*o))
+        .map(|(o, (_, v))| (o, v))
+        .collect();
     for c in &w.infractions.cases {
         let on = c.steps.as_ref().map_or(!c.ruled, |x| {
             matches!(
@@ -767,6 +845,75 @@ fn exposed(under: &HashMap<Org, Vec<Party>>, a: &Act) -> bool {
     under.get(&a.at).is_some_and(|v| v.contains(&a.by) || a.staff.is_some_and(|c| v.contains(&Party::Coach(c))))
 }
 
+/// Whether a man who told in an old world still would: the desk's own draw
+/// for him that month, with the investigation asking about the act or not
+/// (`case::review`). What the eyes found, and a man since dead, stand.
+pub(crate) fn still_told(w: &World, l: &Lead, exposed: bool, cut: &HashSet<u32>) -> bool {
+    let (Some(p), Some(part)) = (l.teller, l.part) else { return true };
+    let a = &w.infractions.acts[l.act as usize];
+    let t = if part == Part::Rival { Tie::Outside } else { tie(w, p, a, l.day, cut) };
+    if t == Tie::Dead {
+        return true;
+    }
+    let (y, m, _) = l.day.parts();
+    let tick = (y as u64) * 12 + m as u64;
+    let u = key_uniform(seed(w, 0x20) ^ 0x2 ^ key_of(p), (l.act as u64) << 24 ^ tick);
+    u < odds(part, a.willful, &makeup_of(w, p), t, exposed, a.dollars, run_years(a), false)
+}
+
+/// The men each college investigation asked about, replayed lead by lead
+/// (`case::review`): the same year from the first lead a body took up, and
+/// longer while a case it brought is undecided, as `investigated` reads it.
+#[derive(Default)]
+pub(crate) struct Inquiries {
+    start: HashMap<Org, (Date, Vec<Party>)>,
+    /// Each place's cases: opened, and decided when it was.
+    cases: HashMap<Org, Vec<(Date, Option<Date>)>>,
+}
+
+impl Inquiries {
+    pub(crate) fn new(w: &World) -> Inquiries {
+        let mut cases: HashMap<Org, Vec<(Date, Option<Date>)>> = HashMap::new();
+        for c in &w.infractions.cases {
+            if let (Org::Program(_), Some(d)) = (c.at, c.opened) {
+                cases.entry(c.at).or_default().push((d, c.decided));
+            }
+        }
+        Inquiries { start: HashMap::new(), cases }
+    }
+
+    fn on(&self, at: Org, first: Date, day: Date) -> bool {
+        first.days_to(day) <= INQUIRY_DAYS
+            || self
+                .cases
+                .get(&at)
+                .into_iter()
+                .flatten()
+                .any(|&(o, d)| first <= o && o <= day && d.is_none_or(|d| day < d) && o.days_to(day) <= 730)
+    }
+
+    /// Whether an investigation asks about an act on a day.
+    pub(crate) fn ask(&self, a: &Act, day: Date) -> bool {
+        self.start.get(&a.at).is_some_and(|(first, men)| {
+            self.on(a.at, *first, day)
+                && (men.contains(&a.by) || a.staff.is_some_and(|c| men.contains(&Party::Coach(c))))
+        })
+    }
+
+    /// A body took a lead on an act up.
+    pub(crate) fn took(&mut self, a: &Act, day: Date) {
+        if super::office::level_three(a) {
+            return;
+        }
+        let stale = self.start.get(&a.at).is_some_and(|e| !self.on(a.at, e.0, day));
+        let e = self.start.entry(a.at).or_insert((day, Vec::new()));
+        if stale {
+            *e = (day, Vec::new());
+        }
+        asked(&mut e.1, a);
+    }
+}
+
 /// Places that went after other men's players themselves in the last two
 /// years (glass houses).
 fn tampered(w: &World, today: Date) -> HashSet<Org> {
@@ -780,7 +927,7 @@ fn tampered(w: &World, today: Date) -> HashSet<Org> {
 }
 
 /// Donors the school cut off after a case found their payments.
-fn cut_off(w: &World) -> HashSet<u32> {
+pub(crate) fn cut_off(w: &World) -> HashSet<u32> {
     w.infractions
         .acts
         .iter()
@@ -792,17 +939,18 @@ fn cut_off(w: &World) -> HashSet<u32> {
         .collect()
 }
 
-/// Whether the monthly pass reads an act: hidden, not yours at a high
-/// school or a club (the built pieces find those until IF7 and IF8; your
-/// college acts are read since IF6), dated, inside the horizon and still
-/// something a body can take up.
-fn live(a: &Act, today: Date) -> bool {
+/// Whether the monthly pass reads an act: hidden, dated, inside the
+/// horizon and still something a body can take up. A high school's is shorter: an association
+/// looks at this season and the last, and boys graduate.
+pub(crate) fn live(a: &Act, today: Date) -> bool {
     let d = when(a);
     a.case.is_none()
         && a.out.is_none()
-        && (a.by != Party::You || matches!(a.at, Org::Program(_)))
         && d <= today
-        && a.through.unwrap_or(d).year() + HORIZON >= today.year()
+        && match a.at {
+            Org::School(_) => d.add(365 * super::association::LIMIT_YEARS) >= today,
+            _ => a.through.unwrap_or(d).year() + HORIZON >= today.year(),
+        }
         && pursued(a, today)
 }
 
@@ -862,7 +1010,7 @@ pub(crate) fn month(w: &mut World) {
                     continue;
                 }
                 let u = key_uniform(s ^ 0x2 ^ key_of(p), kk);
-                let r = reach(part, a.willful, t, exposed, a.dollars, run, rival_glass);
+                let r = reach(part, a.willful, t, exposed, a.dollars, run, rival_glass) * town(a, part);
                 if u >= (r * MAKEUP_MOST).min(MONTH_MOST) {
                     continue;
                 }
@@ -967,7 +1115,17 @@ fn report(w: &World, a: &Act) -> Option<(Level, Option<usize>, String)> {
         R::OffCampusScouting => {
             format!("Reports: {place} sent people to future opponents' games to film their signals.")
         }
-        R::NflTampering => format!("Reports: {place} talked terms with {him} before the window opened."),
+        R::NflTampering if matches!(a.other, Some(Party::Coach(_))) => {
+            format!("Reports: {place} talked to their new head coach before they were allowed to.")
+        }
+        R::NflTampering if a.other.is_some() => {
+            format!("Reports: {place} talked terms with {him} before they were allowed to.")
+        }
+        R::NflTampering => format!("Reports: {place} went after another club's man under contract."),
+        R::GameIntegrity => format!(
+            "Reports: {place} {}.",
+            a.what.first().map_or("bent the rules on game day", |x| x.trim_end_matches('.'))
+        ),
         R::CapAndContracts => format!("Reports: {place} kept pay off the cap through a side deal."),
         R::NflGambling => {
             format!(
@@ -1004,7 +1162,26 @@ pub fn told(w: &World, l: &Lead) -> String {
         book::Body::League => "the league office",
     };
     let who = l.teller.map(|p| teller(a, p, l.part));
+    if matches!(a.at, Org::Club(_)) {
+        return match (l.channel, who) {
+            (Channel::Office, _) => "the club reported it".into(),
+            (Channel::Knower, Some(_)) if matches!(l.teller, Some(Party::Player(_))) && l.part == Some(Part::There) => {
+                "a player went to the union".into()
+            }
+            (Channel::Knower, Some(x)) => format!("{x} told {body}"),
+            (Channel::Rival, _) | (_, Some("a rival club's coach")) => "a rival club complained to the league".into(),
+            (Channel::Press, Some(x)) => format!("{x} told a reporter"),
+            (Channel::Press, None) => "a reporter dug it up".into(),
+            (Channel::Paper, _) => paper(a.rule).into(),
+            (Channel::Law, _) => "a criminal investigation turned it up".into(),
+            _ => format!("{body} found it"),
+        };
+    }
+    // A high school's compliance office is its athletic director.
+    let school = matches!(a.at, Org::School(_));
     match (l.channel, who) {
+        (Channel::Office, Some(x)) if school => format!("{x} told the athletic director and the school reported it"),
+        (Channel::Office, None) if school => "the athletic office found it and the school reported it".into(),
         (Channel::Office, Some(x)) => format!("{x} told the compliance office and the school reported it"),
         (Channel::Office, None) => "the compliance office found it and the school reported it".into(),
         (Channel::Knower, Some(x)) => format!("{x} told {body}"),
@@ -1025,10 +1202,15 @@ fn teller(a: &Act, p: Party, part: Option<Part>) -> &'static str {
         (Party::Family(_), _) => "the player's family",
         (Party::Player(_), Some(Part::Did | Part::Gained)) => "the player himself",
         (Party::Player(_), _) => "a teammate",
+        (Party::Coach(_), Some(Part::Rival)) if matches!(a.at, Org::Club(_)) => "a rival club's coach",
         (Party::Coach(c), Some(Part::Rival)) if Some(c) != a.head => "a rival school's coach",
         (Party::Coach(c), _) if Some(c) == a.head => "the head coach",
-        (Party::Coach(_), Some(Part::Did)) => "the coach who did it",
+        (Party::Coach(_) | Party::Assistant(_), Some(Part::Did)) => "the coach who did it",
         (Party::Coach(_), _) => "a coach who knew",
+        (Party::Agent(_), Some(Part::Gained)) => "an agent",
+        (Party::Agent(_) | Party::Contact(super::Other::Agent(_)), _) if matches!(a.at, Org::Club(_)) => {
+            "the player's agent"
+        }
         (Party::Agent(_), _) => "an agent",
         (Party::Gm(_), _) => "the general manager",
         (Party::Aide(..), _) => "a staff member",
@@ -1047,7 +1229,10 @@ fn paper(rule: R) -> &'static str {
         R::IneligiblePlayer => "the eligibility check caught it",
         R::ImpermissibleContact | R::Tampering | R::NflTampering => "the call logs showed it",
         R::ResidencyFraud => "the residency check caught it",
+        R::UndueInfluence => "the review of his transfer papers caught it",
         R::InjuryReport => "the league's injury report review caught it",
+        R::NflPracticeLimits => "the practice film showed it",
+        R::GameIntegrity => "the league's game-day check caught it",
         R::StaffLimits | R::CountableHours => "the staff's own logs showed it",
         _ => "a record showed it",
     }

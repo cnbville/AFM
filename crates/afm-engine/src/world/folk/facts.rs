@@ -168,20 +168,19 @@ pub fn rival(w: &World, team: Team) -> Option<(Team, &'static str, u32, u32)> {
     match team {
         Team::College(p) => {
             let cs = w.college.as_ref().or(w.college_prev.as_ref())?;
-            let mut found: Option<(usize, usize, usize)> = None;
+            let mut found: Option<(usize, usize, usize, usize)> = None;
             for (&(a, b), &(r, first)) in &cs.rivalry_of {
                 if a == p || b == p {
                     let other = if a == p { b } else { a };
                     // A trophy or a rivalry-week slot outranks the rest.
                     let rank = crate::calendar::data::RIVALRIES[r].trophy.is_some() as usize;
                     if found.is_none_or(|f| rank > f.2 || (rank == f.2 && r < f.0)) {
-                        found = Some((r, other, rank));
+                        // order-ok: a listed rivalry is one pair's.
+                        found = Some((r, other, rank, first));
                     }
-                    let _ = first;
                 }
             }
-            let (r, other, _) = found?;
-            let first = cs.rivalry_of.iter().find(|x| x.1.0 == r).map(|x| x.1.1)?;
+            let (r, other, _, first) = found?;
             let s = cs.series.get(r)?;
             let (ours, theirs) = if first == p { (s.wins[0], s.wins[1]) } else { (s.wins[1], s.wins[0]) };
             Some((Team::College(other), crate::calendar::data::RIVALRIES[r].name_in(w.year), ours, theirs))
@@ -417,7 +416,8 @@ pub fn due(w: &World, team: Team) -> Vec<(Date, String)> {
     match team.level() {
         Level::College => {
             if let Some((open, close)) = w.folk.window.map(|x| (x.1, x.2)) {
-                v.push((open, "The coaching-change transfer window opens for your players (15 days)".into()));
+                let days = open.days_to(close) + 1;
+                v.push((open, format!("The coaching-change transfer window opens for your players ({days} days)")));
                 v.push((close, "The coaching-change window closes".into()));
             }
             v.push((y.signing_day, "National signing day: the rest of the class signs".into()));

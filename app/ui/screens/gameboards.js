@@ -662,11 +662,13 @@ function bdCapCollege(x, st) {
   const rosterLine = sch.whole
     ? `<span class="bd-dim${over ? " bad" : ""}">${esc(sch.places.words)}${sch.roster > sch.counted ? ` · ${sch.roster - sch.counted} outside the limit: designated walk-ons or a COVID year` : ""}</span>`
     : `<span class="bd-dim">${sch.walkOns} walk-ons · ${esc(sch.count.words)}</span>`;
+  // The places once your planned cuts land (summer start, lane SS4).
+  const plannedLine = sch.places.after_planned ? `<span class="bd-dim">${linkTo("planned", {}, `${esc(sch.places.after_planned)} ›`)}</span>` : "";
   // Next fall's places: who returns to a place and the signees.
   const nextLine = sch.next ? `<span class="bd-dim${sch.next.over ? " bad" : ""}">${esc(sch.next.words)}</span>` : "";
   const aidHow = sch.aid === "none" ? (sch.aidWhy ? esc(sch.aidWhy) : "no athletic aid in Division III") : sch.aid === "equivalency" ? `on aid · ${sch.equiv} equivalencies, shared out` : `on aid${sch.limit ? "" : " · no scholarship limit"}`;
   const schCard = `<div class="bd-card"><div class="bd-line2"><span class="st-label">Scholarships, ${sch.season}</span><span class="bd-dim">${esc(x.level_name)}</span></div>
-    <div class="bd-hero"><b class="bd-cond bd-big${(sch.limit && sch.onAid > sch.limit) || over ? " bad" : ""}">${sch.aid === "none" ? "—" : `${sch.onAid}${sch.limit ? `/${sch.limit}` : ""}`}</b><span class="bd-how"><span>${aidHow}</span>${rosterLine}${nextLine}</span></div>
+    <div class="bd-hero"><b class="bd-cond bd-big${(sch.limit && sch.onAid > sch.limit) || over ? " bad" : ""}">${sch.aid === "none" ? "—" : `${sch.onAid}${sch.limit ? `/${sch.limit}` : ""}`}</b><span class="bd-how"><span>${aidHow}</span>${rosterLine}${plannedLine}${nextLine}</span></div>
     ${sch.limit ? `<div class="bd-xp"><span class="bd-bar"><i style="width:${Math.min(100, (100 * sch.onAid) / sch.limit).toFixed(1)}%"></i></span></div>` : ""}
     ${bdCells([{ k: "Signees allowed", v: sch.signees ? String(sch.signees) : "no limit" }, { k: "Open now", v: sch.limit ? String(Math.max(0, sch.limit - sch.onAid)) : "—", bad: sch.limit && sch.onAid > sch.limit }])}
     <div class="bd-links"><a class="link" data-go="recruiting">Recruiting ›</a><a class="link" data-go="roster">Squad ›</a></div></div>`;
@@ -872,7 +874,7 @@ screens.locker = async (a) => {
   return `<div class="pad bd bd-lock">
     <header class="bd-head"><span class="bd-crest">${mark(x.team, 40)}</span><div class="bd-head-copy"><span class="st-label">${esc(x.team.name)} · the locker room · ${esc(x.date)}${after}</span><h1 class="bd-h1">Who's close to whom</h1></div>
       ${chem ? `<div class="bd-headr"><span class="st-label">Chemistry</span>${chem}</div>` : ""}</header>
-    <div class="bd-tabrow">${pageTabs(tabs("bd:lockt", BD_LOCK_TABS, tab, "inline"))}<span class="bd-dim">The room is ${esc(x.mood.words)} · <a class="link" data-go="people" data-tab="Room">People ›</a></span></div>
+    <div class="bd-tabrow">${pageTabs(tabs("bd:lockt", BD_LOCK_TABS, tab, "inline"))}<span class="bd-dim">The room is ${esc(x.mood.words)}${x.mood.why ? ` (${esc(x.mood.why)})` : ""} · <a class="link" data-go="people" data-tab="Room">People ›</a></span></div>
     <div class="bd-cols">
       <section class="bd-panel">${main}</section>
       <aside class="bd-panel bd-side">${bdLockCard(x, sel)}${bdLockNotes(x)}</aside>

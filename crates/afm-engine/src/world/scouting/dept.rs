@@ -151,6 +151,15 @@ pub struct Dept {
     /// them with the kids your staff knows (`sweep::swept`).
     #[serde(default)]
     pub swept: Vec<(u32, Date)>,
+    /// Your June camps' dates, opened on 1 May (`camp::plan`): the program
+    /// they are for and the days, first to last.
+    #[serde(default)]
+    pub camps: Option<(u32, Vec<Date>)>,
+    /// The satellite camps your staff works at other schools' campuses
+    /// (national recruiting NR10, `satellite`), planned on 1 May with your
+    /// own dates or added by you; this June's and the next.
+    #[serde(default)]
+    pub satellites: Vec<super::satellite::Satellite>,
 }
 
 /// Your staff's portal board (lane J11): the program it is for, the day it
@@ -886,8 +895,19 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
     crate::world::ground::week::road::day(w, prog, d);
     // Your one-day camps in June: anyone may sign up, drawn by your name,
     // his family's money and his distance (`camp`, national recruiting NR9).
-    if super::camp::days(season).contains(&d) {
+    // Sign-up opens on 1 May (the day you take over, in May), with as many
+    // dates as the sign-ups need.
+    if d.month() == 5 && !super::camp::planned(w, prog, season) {
+        super::camp::plan(w, prog, season);
+        // Satellite camps at other schools' campuses (NR10), in the camp
+        // days your own leave.
+        super::satellite::plan(w, prog, season);
+    }
+    if d.month() == 6 && super::camp::dates(w, prog, season).contains(&d) {
         super::camp::day(w, prog, d);
+    }
+    if d.month() == 6 {
+        super::satellite::day(w, prog, d);
     }
     // Visits the recruits took with you become looks (junior days,
     // officials, unofficials, your home visits): the family, the kid on

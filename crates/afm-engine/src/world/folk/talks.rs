@@ -1285,6 +1285,13 @@ pub enum Reason {
     /// You let his coach go (`staffing::fire`): the room's read of your
     /// call, beside the loss itself (`CoachLeft`) for a man close to him.
     CoachLetGo = 22,
+    /// He plays more than he did: a bigger role than his season started with
+    /// (`season_mood`).
+    JobWon = 23,
+    /// Out four weeks or more.
+    LongInjury = 24,
+    /// An injury that ends his season.
+    SeasonOver = 25,
     /// A question his room asked you in a meeting that you left open: a
     /// little each week he waits on your answer (group meetings GM2, item 3).
     OpenQuestion = 27,
@@ -1325,6 +1332,9 @@ impl Reason {
             20 => Reason::PositionRoom,
             21 => Reason::Leaders,
             22 => Reason::CoachLetGo,
+            23 => Reason::JobWon,
+            24 => Reason::LongInjury,
+            25 => Reason::SeasonOver,
             27 => Reason::OpenQuestion,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
@@ -1334,7 +1344,7 @@ impl Reason {
     }
     /// Every reason, each read back from its code by `from_u8`
     /// (`tests::talks_matter`: a code left out reads as a talk with you).
-    pub const ALL: [Reason; 26] = [
+    pub const ALL: [Reason; 29] = [
         Reason::Talk,
         Reason::PromiseKept,
         Reason::PromiseBroken,
@@ -1357,6 +1367,9 @@ impl Reason {
         Reason::PositionRoom,
         Reason::Leaders,
         Reason::CoachLetGo,
+        Reason::JobWon,
+        Reason::LongInjury,
+        Reason::SeasonOver,
         Reason::OpenQuestion,
         Reason::LieSeen,
         Reason::HardballHeard,
@@ -1398,6 +1411,9 @@ impl Reason {
             (Reason::Leaders, false) => "didn't like your meeting with the team's leaders",
             (Reason::CoachLetGo, true) => "you let a coach he didn't rate go",
             (Reason::CoachLetGo, false) => "you let his coach go",
+            (Reason::JobWon, _) => "won a bigger role",
+            (Reason::LongInjury, _) => "out hurt for weeks",
+            (Reason::SeasonOver, _) => "his season ended with an injury",
             (Reason::OpenQuestion, true) => "you answered a question his room asked",
             (Reason::OpenQuestion, false) => "still waiting on your answer to a question his room asked",
             (Reason::LieSeen, _) => "found out something you told him wasn't true",
@@ -1468,11 +1484,16 @@ pub fn residual(w: &World, id: u32) -> f32 {
     w.folk.moods.iter().find(|x| x.0 == id).map_or(0.0, |x| felt(&x.1, today, k))
 }
 
-/// A hard event (a death in the family, a public benching, his arrest):
+/// A hard event (a death in the family, a public benching, his arrest, a
+/// long injury):
 /// what a behavioral health clinician helps him back from (support
 /// departments, question 6).
 fn hard(why: u8, v: i8) -> bool {
-    v < 0 && matches!(Reason::from_u8(why), Reason::LifeEvent | Reason::Benched | Reason::ArrestShame)
+    v < 0
+        && matches!(
+            Reason::from_u8(why),
+            Reason::LifeEvent | Reason::Benched | Reason::ArrestShame | Reason::LongInjury | Reason::SeasonOver
+        )
 }
 
 /// The share of a reason's weight left after `days`: a quarter fades a
@@ -1487,8 +1508,26 @@ fn felt(notes: &[super::MoodNote], today: Date, k: f32) -> f32 {
     notes.iter().map(|&(d, r, v)| left(r, v, d.days_to(today), k)).sum()
 }
 
-/// His dated reasons still felt, newest first, in words.
+/// What moves his mood now, in words: his dated reasons still felt, newest
+/// first, then the season itself (`season_mood`).
 pub fn reasons(w: &World, id: u32) -> Vec<(Date, String, f32)> {
+    let mut v = dated(w, id);
+    if let Some((day, by)) = super::person(w, id).and_then(|i| super::season_mood::part(w, i))
+        && by.abs() >= 0.02
+    {
+        let words = match (by > 0.0, day.days_to(w.today) > 30) {
+            (true, false) => "how well the season is going",
+            (false, false) => "how badly the season is going",
+            (true, true) => "how well the season went",
+            (false, true) => "how badly the season went",
+        };
+        v.push((day, words.into(), by));
+    }
+    v
+}
+
+/// His dated reasons still felt, newest first, in words.
+pub fn dated(w: &World, id: u32) -> Vec<(Date, String, f32)> {
     let today = w.today;
     let k = super::person(w, id).map_or(1.0, |i| crate::world::departments::clinic_for(w, i)) as f32;
     let mut v: Vec<(Date, String, f32)> = w.folk.moods.iter().find(|x| x.0 == id).map_or(Vec::new(), |x| {
@@ -4755,7 +4794,7 @@ pub(crate) fn finish_talk(w: &mut World, s: &mut Scene, id: u32) {
 
 /// Opens a team talk you called (`team_talk` command): once a week.
 pub fn start_team_talk(w: &mut World) -> Result<u32, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
+    let team = Team::to_run(w, "Talking to the whole team")?;
     if let Some(s) = w.folk.scenes.iter().find(|s| !s.done && s.kind == Kind::TeamTalk) {
         return Ok(s.id);
     }
@@ -5150,7 +5189,7 @@ pub fn parent_word(w: &World, i: usize) -> &'static str {
 
 /// A parent call you made from "Asking for you", returning the family's
 /// call about his playing time (`Scene.c`; `coming::call_family`).
-pub(crate) const PARENT_CALL_BACK: i64 = 1;
+pub const PARENT_CALL_BACK: i64 = 1;
 
 fn parent_open(w: &mut World, s: &mut Scene) {
     let id = s.a as u32;
@@ -5826,7 +5865,7 @@ pub(crate) fn asked_to_leave(w: &World, id: u32) -> bool {
 /// a punishment of yours, his money or a position move (talk facts lane
 /// L9, `claims::team_rooms::family`). Before the lane only his role.
 fn parent_calls(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     if team.level() == Level::Nfl {
         return;
     }
@@ -5876,6 +5915,8 @@ fn exit_meetings(w: &mut World, d: Date) {
         .iter()
         .copied()
         .filter(|&i| !super::facts::leaving(w, i) || w.people[i].stage == Stage::College)
+        // An assistant meets the men he coaches.
+        .filter(|&i| Team::run(w).is_some() || w.may_plan(w.people[i].player.id))
         .map(|i| {
             let p = &w.people[i];
             let draft = p.cal.draft_read.map_or(0.0, |r| if r.round <= 3 { 1.0 } else { 0.3 });
@@ -5949,7 +5990,7 @@ fn exit_note(w: &World, s: &Scene, i: usize, sheet: &Sheet) -> String {
 /// the player's mind, the move he reads as best (his relationships rating
 /// is how well he reads it) and the same landing (`talk_points::ai_talk`).
 fn ai_talks(w: &mut World, d: Date) {
-    let seat = Team::seat(w);
+    let seat = Team::run(w);
     let in_season = d >= w.dates.fall_camp && d <= w.dates.bowl_season.1;
     if !in_season && d.weekday() == Weekday::Mon && d.0 % 14 != 0 {
         return;

@@ -5,8 +5,9 @@
 //! once however often it is taken.
 
 use super::legacy::seat;
-use crate::player::PlayingTime;
+use crate::player::{PlayingTime, Trait};
 use crate::world::college::{self, COACH_GONE};
+use crate::world::elsewhere::{self, BIGGER_STAGE, COACHES_GONE, MORE_MONEY};
 use crate::world::folk::talks::{self, PromiseKind, PromiseTo};
 use crate::world::stay_read::{self, Ctx, LEVEL, READ_MAX, READ_MIN};
 use crate::world::{Stage, World};
@@ -45,9 +46,14 @@ fn product(parts: &[(&'static str, f64)]) -> f64 {
     parts.iter().map(|x| x.1).product()
 }
 
-/// His own read, before it is levelled against everyone's.
+/// His own read, before it is levelled against everyone's and before what
+/// waits for a starter elsewhere is added on top (`world::elsewhere`).
 fn own(parts: &[(&'static str, f64)]) -> f64 {
-    parts.iter().filter(|x| x.0 != LEVEL).map(|x| x.1).product()
+    parts.iter().filter(|x| x.0 != LEVEL && !waits(x.0)).map(|x| x.1).product()
+}
+
+fn waits(why: &str) -> bool {
+    [COACHES_GONE, MORE_MONEY, BIGGER_STAGE].contains(&why)
 }
 
 #[test]
@@ -80,7 +86,8 @@ fn the_read_decides_who_leaves_not_how_many() {
             continue;
         }
         let parts = stay_read::read(&w, &ctx, i);
-        let f: f64 = parts.iter().filter(|x| x.0 != "the day's read held at its limit").map(|x| x.1).product();
+        let f: f64 =
+            parts.iter().filter(|x| x.0 != "the day's read held at its limit" && !waits(x.0)).map(|x| x.1).product();
         let prev: f64 = p.cal.lean_events.iter().filter(|e| stay_read::is_read(e.1)).map(|e| e.2).product();
         let lean = p.cal.lean / prev;
         let s = by.entry(w.programs[c].division).or_default();
@@ -381,4 +388,139 @@ fn his_money_is_next_years_deal_and_never_his_own_brand() {
     let ctx = Ctx::new(&w, w.year);
     let parts = stay_read::read(&w, &ctx, i);
     assert!(!underpaid(&parts), "next year's deal: {parts:?}");
+}
+
+/// A starter of yours with this makeup, and how much more he leans out for
+/// what waits elsewhere: the read's parts for it.
+fn drawn(greed: f64, ambition: f64, loyalty: f64) -> (World, usize, Vec<(&'static str, f64)>) {
+    let (mut w, i) = yours(PlayingTime::Starter, 1);
+    let t = &mut w.people[i].player.personality.traits;
+    t.set(Trait::Greed, greed);
+    t.set(Trait::Ambition, ambition);
+    t.set(Trait::Loyalty, loyalty);
+    t.set(Trait::Ego, ambition);
+    t.set(Trait::Adaptability, 10.0);
+    let ctx = Ctx::new(&w, w.year);
+    let parts = stay_read::read(&w, &ctx, i).into_iter().filter(|x| waits(x.0)).collect();
+    (w, i, parts)
+}
+
+#[test]
+fn a_starter_leaves_for_more_only_when_he_is_that_kind_of_man() {
+    // The same starter at the same school: one lives for money and the big
+    // stage, the other is content and loyal (Cain 2026-12-22).
+    let (_, _, hungry) = drawn(20.0, 20.0, 1.0);
+    let (_, _, content) = drawn(1.0, 1.0, 20.0);
+    assert!(product(&hungry) > 2.0, "a greedy, ambitious man with no ties: {hungry:?}");
+    assert!(content.is_empty(), "a content, loyal starter is drawn by nothing: {content:?}");
+}
+
+#[test]
+fn a_starters_pull_is_read_afresh_and_names_his_reason() {
+    let (mut w, i, first) = drawn(20.0, 20.0, 1.0);
+    let base = w.people[i].cal.lean;
+    let year = w.year;
+    stay_read::read_all(&mut w, year);
+    let once = w.people[i].cal.lean;
+    assert!(once > base, "{base} then {once}: {first:?}");
+    assert!(elsewhere::draws(&w.people[i]).is_some(), "what waits elsewhere is most of his lean");
+    assert!(elsewhere::without(&w.people[i]) < once);
+    stay_read::read_all(&mut w, year);
+    assert!((w.people[i].cal.lean - once).abs() < 1e-9, "{once} then {}", w.people[i].cal.lean);
+    // A backup is never drawn this way: his reason is his place.
+    w.people[i].last_role = Some(PlayingTime::Backup);
+    stay_read::read_all(&mut w, year);
+    assert!(elsewhere::draws(&w.people[i]).is_none());
+}
+
+/// A starter's best place elsewhere today.
+fn best(w: &World, i: usize) -> elsewhere::Best {
+    let b = elsewhere::Board::new(w, w.year);
+    elsewhere::best(w, &b, w.year, i, 0.0).expect("somewhere he'd start")
+}
+
+#[test]
+fn a_coach_who_left_no_longer_holds_his_starter() {
+    let (mut w, i, _) = drawn(16.0, 16.0, 10.0);
+    let c = w.people[i].college.unwrap();
+    let group = crate::world::coach::Group::of(w.people[i].player.position) as usize;
+    let (head, room) = (w.programs[c].head_coach, w.programs[c].position_coaches[group]);
+    let old = (0..w.coaches.len()).find(|&x| Some(x) != head && Some(x) != room).unwrap();
+    let year = w.year;
+    let mut read = |head, room| {
+        w.people[i].college_staff = vec![(year, c, head, room)];
+        best(&w, i)
+    };
+    let here = read(head, room);
+    let no_head = read(Some(old), room);
+    let neither = read(Some(old), Some(old));
+    assert_eq!(here.gone, 0.0, "the men he played for are here");
+    assert!(no_head.hold < here.hold && neither.hold < no_head.hold, "{here:?} {no_head:?} {neither:?}");
+    assert!((neither.hold + neither.gone - here.hold).abs() < 1e-9, "their exit took off only their own part");
+    assert!(neither.hold > 0.0, "his teammates still hold him");
+    // The part their exit gave him is its own reason.
+    let named = |b: &elsewhere::Best| elsewhere::parts(b, 1.0, 0.02, 1.0).iter().any(|x| x.0 == COACHES_GONE);
+    assert!(!named(&here), "{here:?}");
+    assert!(named(&neither), "{neither:?}");
+}
+
+#[test]
+fn a_coach_who_left_calls_his_starter_to_his_new_school() {
+    let (mut w, i, _) = drawn(16.0, 16.0, 10.0);
+    let before = best(&w, i);
+    w.coach_follows.push((w.people[i].player.id, before.school, 0.2));
+    let after = best(&w, i);
+    assert_eq!(after.school, before.school);
+    assert!((after.call - 0.2).abs() < 1e-6 && after.chance() > before.chance(), "{before:?} then {after:?}");
+}
+
+#[test]
+fn a_keep_him_offer_goes_by_his_own_staffs_call() {
+    use crate::world::folk::roster_call::{Call, Job, Move, Why};
+    let (mut w, i) = yours(PlayingTime::Starter, 1);
+    // The first season schools pay their players: before it nobody offers.
+    w.today = crate::calendar::Date::ymd(w.dates.season, 9, 1);
+    assert!(crate::world::ncaa::two_pots(w.today));
+    // A starter at an AI school with money, and richer schools who want him.
+    let mine = w.people[i].college.unwrap();
+    let fbs: Vec<usize> = (0..w.programs.len())
+        .filter(|&j| j != mine && w.programs[j].division == crate::world::data::Division::FBS)
+        .collect();
+    for &j in &fbs {
+        w.programs[j].collective.budget = 30.0e6;
+    }
+    let c = fbs[0];
+    w.programs[mine].roster.retain(|&x| x != i);
+    w.programs[c].roster.push(i);
+    w.people[i].college = Some(c);
+    w.people[i].last_performance = crate::player::OptF64::some(80.0);
+    let overall = w.people[i].player.overall();
+    let call = |mv| Call {
+        i,
+        id: w.people[i].player.id,
+        coach: None,
+        spot: w.people[i].player.position,
+        job: Job::Starter,
+        place: (1, 1),
+        now: overall,
+        last: overall,
+        good: overall,
+        years: 2,
+        line: overall,
+        bar: overall,
+        market: 1.0,
+        mv,
+        why: Why::InTime,
+        plain: mv,
+        own: false,
+    };
+    let calls = [Move::Keep, Move::Over, Move::MoveOn].map(|mv| vec![(c, vec![call(mv)])]);
+    let year = w.year;
+    let [keep, over, on] = calls.map(|calls| {
+        (w.people[i].cal.nil_keep, w.people[i].cal.nil_deal) = (None, None);
+        crate::world::nil_bid::keep_offers(&mut w, year, &calls);
+        w.people[i].cal.nil_keep.map_or(0.0, |k| k.0)
+    });
+    assert!(keep > 0.0 && over < 0.7 * keep, "a man over him: he's worth a backup's money, {over} against {keep}");
+    assert_eq!(on, 0.0, "no money for a man his staff is moving on from");
 }

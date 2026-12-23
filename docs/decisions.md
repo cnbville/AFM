@@ -211,6 +211,15 @@ The second PR of the thread "Refit third-party NIL market" (the deals-in-later-y
 ### The NFL cap follows league revenue (2026-11-26)
 Cain, on the future run's item 1 ("how would you regulate that if teams have different revenue?", then "as long as it makes all teams follow the same rules it's good"). The cap after 2026 is the league year's revenue (the whole league's, as the CBA's "all revenue" counts it) times a fixed share, over 32: one cap for every club, as the real CBA sets it each March. It replaces the 8% rule with its media-deal jump (Cain 2026-10-16), which outgrew revenue by about 4% a year. The poorer clubs are covered by what the world already has: the equal national money (about 60% of revenue), the visiting gate pool and the cash floor (90% of four years' caps). Proposed, not confirmed: the share is 2026's (37.1% of the world's revenue), so there is no step at the handover; 2024's (35.5%) would give a 1.4% raise in 2027.
 
+### A boy's weight comes from his frame (2026-12-22)
+Cain, "go ahead" on both questions of the speed for size trace (`docs/trials/speed-for-size-trace.md`):
+- Talent at 14 stops setting a boy's weight inside his position. His weight comes from his frame.
+- The weight room aims at a man's potential as it stands each year, not his potential at 14, so the size gap between levels stays.
+Claude's picks, proposed, not confirmed: a typical 14-year-old is short of a draft prospect's weight by 14% (linemen 21%), put on by his programs; a program feeds him to all of it from potential 69 and to a boy's share at 45; half the gap a year in high school (an eighth before, when creation gave him the pounds at 14); a move of position keeps what his programs put on him; kickers and punters are on the weight room too; the sizes for speed, strength, feet, bend and fit by weight set again on drafted men. How it works: `docs/reference/how-it-works/body.md`.
+
+### A boy's height without his talent (2026-12-22)
+The gap the weight work left, built under Cain's rule that reported gaps are fixed right away. From talent 60 at 14 up, his height is his frame's, whatever his talent; below it he is short of his frame by his spot's own gap, since real lower levels are shorter and height can't be put on a man later. What a man's height is worth is what it does on the field. Claude's picks, proposed, not confirmed: the line at 60, each spot's inches (1.8 for backs and corners to 4.4 for guards and centers, from real varsity rosters) and how much they vary. Numbers: `docs/trials/speed-for-size-trace.md`, "Height without talent".
+
 ## Assumed, not yet confirmed
 - The rest of `docs/design/season-calendar-and-pacing.md` (week-by-week calendar, tension tiers, climax budget) is a draft for section 4.
 

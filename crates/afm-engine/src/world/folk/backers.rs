@@ -526,7 +526,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if d.weekday() != crate::calendar::Weekday::Mon {
         return;
     }
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     let Some((_, r, term)) = open_promise(w, Want::Access) else { return };
     let Some(b) = backer(w, r, term) else { return };
     let season = w.dates.season;

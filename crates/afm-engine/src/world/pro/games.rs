@@ -696,6 +696,7 @@ pub(crate) fn record_preseason(w: &mut World, r: &GameResult, sides: &[Side; 2])
         w.training.log_hurt(inj.id, inj.kind, 1 + days, w.today);
         if days >= 28 {
             crate::world::folk::bonds::injured(w, inj.id);
+            crate::world::folk::season_mood::hurt(w, inj.id, 1 + days as i32);
         }
         let Some(c) = w.people[i].pro.as_mut() else { continue };
         c.hurt_for(1 + days);
@@ -747,6 +748,7 @@ pub(crate) fn record(
     if w.options.results.on {
         use crate::world::stories::TeamKey;
         let ev = crate::results::evidence(crate::player::Level::NFL, &r.stats, [&sides[0].team, &sides[1].team]);
+        // order-ok: a man plays for one side.
         let ids: HashMap<u32, (usize, Option<TeamKey>)> = (0..2)
             .flat_map(|s| sides[s].who.iter().map(move |(&id, &(i, _))| (id, (i, Some(TeamKey::Nfl(teams[s] as u16))))))
             .collect();
@@ -882,6 +884,7 @@ pub(crate) fn record(
         w.training.log_hurt(inj.id, inj.kind, 1 + days, w.today);
         if days >= 28 {
             crate::world::folk::bonds::injured(w, inj.id);
+            crate::world::folk::season_mood::hurt(w, inj.id, 1 + days as i32);
         }
         let Some(c) = w.people[i].pro.as_mut() else { continue };
         c.hurt_for(1 + days);

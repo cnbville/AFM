@@ -2030,7 +2030,7 @@ I'd rather tell you the truth. Nobody in that room has a hold on the job.
 You'd walk into a real competition, and one you can win.
 There's no star ahead of you here. Just the work.
 The job is open, {name}. Come take it.
-No blue chip is sitting on that job. Win the reps and it's yours.
+Nobody is sitting on that job. Win the reps and it's yours.
 Fair fight, clear door. Your {pos} group is wide open.
 Nobody here can say the job is theirs. Come prove it's yours.
 That job isn't spoken for. You'd be right in the mix from day one.
@@ -2085,7 +2085,7 @@ Nobody in that room has locked it down. Earn it.
 You'd be competing, not waiting. I like that.
 This room is wide open. Show me you're the guy.
 No one is handed the job here. That's the point.
-The quarterback room is thin on stars. Come take your shot.
+Nobody has run away with that quarterback room. Come take your shot.
 I won't hand you the job, {name}. But the door is open.
 Show up, work, win it. Nobody's standing in your way.
 It's an honest fight at quarterback, and you can win it.
@@ -3481,6 +3481,8 @@ You want more out of football, {name}. We can give you that. ~ why=move_up
 You've outgrown where you were. Come play at this level. ~ why=move_up
 Better competition makes you better. Come get it here. ~ why=move_up
 Bigger stage, tougher practices, better football. That's us. ~ why=move_up
+You started where you were. Come start for something bigger, {name}. ~ why=bigger_stage
+You want to play for a title. We do that here. ~ why=bigger_stage
 You want to play, {name}. Here, you'll play. ~ why=playing_time
 You'll get your shot on the field early. I'll put that to you straight. ~ why=playing_time
 The {pos} room has a spot for you. Come take the reps. ~ why=playing_time
@@ -3517,6 +3519,8 @@ Wanting a fair deal is not greedy. Let's see what works here. ~ why=money
 You want to play at a higher level. Let's see if this fits. ~ why=move_up
 Moving up is a big step. I'll be straight about what it takes. ~ why=move_up
 We play good football here. Come see if it's your level. ~ why=move_up
+You want a bigger stage. I'll tell you straight how close we are. ~ why=bigger_stage
+Starting wasn't enough for you. I like that. Let me show you where we're going. ~ why=bigger_stage
 You want more snaps, and that's fair. I'll tell you what I see at {pos}. ~ why=playing_time
 Playing time is earned here. You'll get a real chance. ~ why=playing_time
 Wanting to play is why you left. I respect that. Let me tell you what we'd do. ~ why=playing_time
@@ -3548,6 +3552,8 @@ Let's talk about your value. I won't dodge the question, {name}. ~ why=money
 You want a bigger stage. This {team} program is ready for you. ~ why=move_up
 Step up in competition, {name}. This is the place to do it. ~ why=move_up
 You've outgrown where you were. We'll push you further. ~ why=move_up
+You gave up a starting job for a bigger stage, {name}. We've got one. ~ why=bigger_stage
+The games you want to play in, we play in. Come be part of it. ~ why=bigger_stage
 Snaps go to the guys who earn them. Come earn yours here. ~ why=playing_time
 I'll tell you where you stand. Always. That's how I coach.
 You'll know where you stand from day one, {name}.
@@ -3589,6 +3595,7 @@ I can't match every offer, {name}. I'll tell you what we really have. ~ why=mone
 Money matters. I won't oversell what we can do. Let's talk plainly. ~ why=money
 I can't promise a bigger stage, {name}. I can promise to push you. ~ why=move_up
 This isn't the top of the mountain. It's a place to get better. ~ why=move_up
+You want the big games, {name}. We're building toward them, and I won't say we're there. ~ why=bigger_stage
 You want to play more. I can promise an honest shot. ~ why=playing_time
 I won't promise snaps, {name}. You earn them in our {pos} room. ~ why=playing_time
 Come earn your reps here. That's the only deal I can offer. ~ why=playing_time

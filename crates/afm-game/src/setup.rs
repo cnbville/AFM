@@ -15,11 +15,16 @@ use crate::views::{TeamRef, date_text, team_colors, team_name};
 
 /// A world or save file on disk.
 fn files(dir: &Path, ext: &str) -> Vec<Value> {
-    let mut v: Vec<(std::time::SystemTime, Value)> = std::fs::read_dir(dir)
+    let mut found: Vec<_> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .filter(|e| e.path().extension().is_some_and(|x| x == ext))
+        .collect();
+    // Two written in one moment stay in one order.
+    found.sort_by_key(|e| e.path());
+    let mut v: Vec<(std::time::SystemTime, Value)> = found
+        .into_iter()
         .map(|e| {
             let meta = e.metadata().ok();
             let when = meta.as_ref().and_then(|m| m.modified().ok()).unwrap_or(std::time::UNIX_EPOCH);
@@ -253,11 +258,15 @@ pub fn save_coach_profile(home: &Path, args: &Value) {
 
 /// The coaches you have made, newest first.
 pub fn coach_profiles(home: &Path) -> Value {
-    let mut list: Vec<Value> = std::fs::read_dir(coaches_dir(home))
+    let mut found: Vec<_> = std::fs::read_dir(coaches_dir(home))
         .into_iter()
         .flatten()
         .flatten()
         .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+        .collect();
+    found.sort_by_key(|e| e.path());
+    let mut list: Vec<Value> = found
+        .into_iter()
         .filter_map(|e| {
             let mut v: Value = serde_json::from_str(&std::fs::read_to_string(e.path()).ok()?).ok()?;
             v["file"] = json!(e.path().file_name()?.to_string_lossy());
@@ -610,9 +619,14 @@ pub(crate) fn hs_expectation(prestige: f64, titles: u32) -> &'static str {
 pub fn jobs(w: &World, level: &str) -> Value {
     use crate::views::{job_record, prestige_words, season_record, team_line};
     let d = &w.dates;
+    let shown = w.season_shown(match level {
+        "nfl" => afm_engine::calendar::Level::Nfl,
+        "hs" => afm_engine::calendar::Level::HighSchool,
+        _ => afm_engine::calendar::Level::College,
+    });
     let coach = |c: Option<usize>| {
         c.and_then(|c| w.coaches.get(c).map(|co| (c, co))).map(|(c, co)| {
-            let years = co.job.map_or(0, |j| (w.year - j.since).max(0));
+            let years = co.job.map_or(0, |j| j.seasons_coached(shown));
             json!({ "name": co.name, "age": co.age_on(w.today), "record": job_record(w, c), "seasons": years, "id": c })
         })
     };

@@ -17,6 +17,7 @@
 use afm_engine::calendar::Level;
 use afm_engine::calendar::date_text;
 use afm_engine::world::World;
+use afm_engine::world::folk::Team;
 use afm_engine::world::front_office::index_of;
 use afm_engine::world::legacy::{self as lg, ambitions, guys, hall, scheme, tree, view};
 use afm_engine::world::scoreboard::{self, Door, Light};
@@ -80,6 +81,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             Ok(json!({ "said": said }))
         })(),
         "legacy_grow" => (|| {
+            Team::to_run(w, "What each coach works on")?;
             let c = num(args, "coach")? as usize;
             if c >= w.coaches.len() {
                 return Err("No such coach.".into());
@@ -89,11 +91,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             Ok(page(w))
         })(),
         "legacy_window" => (|| {
+            Team::to_run(w, "The club's plan")?;
             let c = num(args, "choice")? as u8;
             lg::nfl::set_choice(w, c);
             Ok(chases(w))
         })(),
         "legacy_split" => (|| {
+            Team::to_run(w, "Where the collective's money goes")?;
             let f = |k: &str| args.get(k).and_then(Value::as_f64).unwrap_or(0.0).max(0.0) as f32;
             let s = [f("stars"), f("transfers"), f("class")];
             if s.iter().sum::<f32>() <= 0.0 {

@@ -253,12 +253,14 @@ pub fn fail_chance(effort: f64, stamina: f64, tier: Tier) -> f64 {
 /// The chance a week of practice outside the rules is found out (topic 3:
 /// a player complains to the union or the NCAA, a video, an assistant who
 /// leaves), more for each extra breach and when someone got hurt
-/// (proposed, not confirmed: most real cases surface within weeks).
+/// (proposed, not confirmed: most real cases surface within weeks). A high
+/// school's are on the knowers instead (infractions lane IF7), so its
+/// chance here is none.
 pub fn found_out(tier: Tier, breaches: usize, hurt: bool) -> f64 {
     let base = match tier {
-        Tier::Pro => 0.3,
+        // On the infractions store since lanes IF7 and IF8: whoever knows tells.
+        Tier::Pro | Tier::High => 0.0,
         Tier::College => 0.2,
-        Tier::High => 0.15,
     };
     clamp(base * (1.0 + 0.25 * breaches.saturating_sub(1) as f64) * if hurt { 1.6 } else { 1.0 }, 0.0, 0.9)
 }

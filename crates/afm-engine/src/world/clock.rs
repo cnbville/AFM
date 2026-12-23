@@ -654,6 +654,8 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
     if d == y.december_graduation {
         college::december_graduation(w);
     }
+    // The college sports law takes hold on the day's money, once signed.
+    super::sports_act::day(w);
     // --- The offseason's windows (T3): portal, draft deadlines, enrollment ----------
     let season = w.year;
     let rule = w.rules.transfer;
@@ -891,6 +893,8 @@ fn deadline(w: &mut World, d: Date, y: &YearDates) {
 /// 5:00 PM: the Senior Bowl's and HBCU Legacy Bowl's finals (afternoon
 /// kickoffs).
 fn market(w: &mut World, d: Date, y: &YearDates) {
+    // Your planned cuts and releases due today are made.
+    super::front_office::planned::land(w, d);
     all_star(w, d, y.senior_bowl, "Senior Bowl", Level::College);
     all_star(w, d, y.hbcu_bowl, "HBCU Legacy Bowl", Level::College);
 }
@@ -933,6 +937,8 @@ fn evening(w: &mut World, d: Date, y: &YearDates) {
     if d == y.spring_game {
         hs_year::spring_game(w);
     }
+    // Staffs go over the men they offered: injuries and trouble.
+    timed("recruit risk", || super::recruit_risk::monday(w, d));
     // Offers before a class's first wave (part B 34), week by week.
     timed("early offers", || recruiting::early_offer_week(w, d));
     if let Some(wave) = recruiting_week(y, d) {
