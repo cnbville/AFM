@@ -40,10 +40,10 @@ fn the_first_pick_cannot_be_had_for_a_second() {
         None => {}
         Some(p) => assert!(p.len() >= 4 && paid(&a, &p) >= 0.95 * gap(0, 10)),
     }
-    // Up to 5, a real price: next year's first and more (San Francisco paid
+    // Up to 3, a real price: next year's first and more (San Francisco paid
     // two later firsts and a third to go from 12 to 3 in 2021).
-    let p = package(&a, gap(4, 10)).expect("he can cover it");
-    assert!(p.len() >= 2 && paid(&a, &p) >= 0.95 * gap(4, 10));
+    let p = package(&a, gap(2, 10)).expect("he can cover it");
+    assert!(p.len() >= 2 && paid(&a, &p) >= 0.95 * gap(2, 10));
 }
 
 #[test]
@@ -52,8 +52,8 @@ fn a_deal_takes_this_drafts_picks_first() {
     // Three places up from 11: the third covers it, so nothing later goes.
     let near = package(&a, gap(7, 10)).unwrap();
     assert!(near.iter().all(|&k| a[k].slot.is_some()), "{:?}", near.iter().map(|&k| a[k].slot).collect::<Vec<_>>());
-    // Into the top five next year's first goes, and the year after's stays.
-    let far = package(&a, gap(4, 10)).unwrap();
+    // Up to 3 next year's first goes, and the year after's stays.
+    let far = package(&a, gap(2, 10)).unwrap();
     assert!(far.iter().any(|&k| a[k].future.0 == YEAR + 1));
     assert!(far.iter().all(|&k| a[k].future.0 <= YEAR + 1));
 }
