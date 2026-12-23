@@ -163,16 +163,26 @@ pub(crate) fn practice_end(w: &World, tier: Tier, t: usize, d: Date) -> Moment {
     w.team_zone(level, t).to_eastern(Moment::at(d, local / 60, local % 60))
 }
 
-/// When your team's practice on `d` ends, Eastern (5 AM without a seat).
-pub fn seat_practice_end(w: &World, d: Date) -> Moment {
-    let Some((level, t)) = w.seat_team() else { return zone::moment(d, 0) };
-    let tier = match level {
+fn tier_of(level: Level) -> Tier {
+    match level {
         Level::HighSchool => Tier::High,
         Level::Nfl => Tier::Pro,
         _ => Tier::College,
-    };
+    }
+}
+
+/// When your team's practice on `d` ends, Eastern (5 AM without a seat).
+pub fn seat_practice_end(w: &World, d: Date) -> Moment {
+    let Some((level, t)) = w.seat_team() else { return zone::moment(d, 0) };
+    let tier = tier_of(level);
     let local = practice_start(w, tier, t, d) + practice_length(tier);
     w.team_zone(level, t).to_eastern(Moment::at(d, local / 60, local % 60))
+}
+
+/// When your team's practice on `d` starts, in local minutes.
+pub fn seat_practice_start(w: &World, d: Date) -> u16 {
+    let Some((level, t)) = w.seat_team() else { return 15 * 60 };
+    practice_start(w, tier_of(level), t, d)
 }
 
 /// The clubs practicing on `d` and when each practice ends.
