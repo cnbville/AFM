@@ -3553,7 +3553,7 @@ pub const PANELS: &[Panel] = &[
         area: "S16",
         title: r#"Who calls the plays, and with what (debug)"#,
         kind: "table",
-        note: r#"Each level now: how often the head coach calls a side because the seat is empty, and the coordinators' scheme, game management and ambition (the caller's skill, reading, creativity, nerve and aggressiveness are worked out from these and his systems each game, `coach_caller`; not stored)."#,
+        note: r#"Each level now: how often the head coach calls a side because the seat is empty (a head coach who calls one by choice, `staff::calls`, is not counted here), and the coordinators' scheme, game management and ambition (the caller's skill, reading, creativity, nerve and aggressiveness are worked out from these and his systems each game, `coach_caller`; not stored)."#,
         sql: r#"WITH cj AS MATERIALIZED (SELECT c.*, CASE WHEN c.job__employer__College IS NOT NULL THEN p.division WHEN c.job__employer__HighSchool IS NOT NULL THEN 'HS'
          WHEN c.job__employer__Nfl IS NOT NULL THEN 'NFL' ELSE 'Other' END AS level, CASE WHEN c.job__role = 'HeadCoach' THEN 'Head coach' WHEN c.job__role = 'OffensiveCoordinator' THEN 'Offensive coordinator'
          WHEN c.job__role = 'DefensiveCoordinator' THEN 'Defensive coordinator' WHEN c.job__role__PositionCoach IS NOT NULL THEN 'Position coach' END AS role, p.prestige AS prestige

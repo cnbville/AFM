@@ -1206,6 +1206,7 @@ pub const COLLECTIVE_FEVER: f64 = 0.05;
 
 /// The booster base's year: `fever` is the program's fever on the day
 /// (Capital lane C3; 0 before the drives live).
+#[allow(clippy::too_many_arguments)]
 pub fn update_collective(
     p: &mut Program,
     win_pct: f64,
@@ -1213,6 +1214,7 @@ pub fn update_collective(
     walk: f64,
     fever: f64,
     earned: f64,
+    rules: &crate::calendar::ChangeState,
     rng: &mut Rng,
 ) -> u32 {
     let before = p.collective.boosters();
@@ -1259,8 +1261,8 @@ pub fn update_collective(
         c.drying_years = 0;
     }
     let level = c.drying_years;
-    p.collective.budget = super::ncaa::nil_budget(p, next, earned);
-    p.collective.school = super::ncaa::revenue_share(p, next, earned);
+    p.collective.budget = super::ncaa::nil_budget(p, next, earned, rules);
+    p.collective.school = super::ncaa::revenue_share(p, next, earned, rules);
     // A new money year's room under the cap (item 11).
     p.collective.moved = 0.0;
     // Set again under the law, where it reaches (`sports_act::settle`).
