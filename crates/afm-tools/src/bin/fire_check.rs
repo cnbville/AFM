@@ -19,6 +19,14 @@
 //! and ejections, breakups, big hits and hot plays; the passer's completion
 //! over expected, sacks, interceptions and EPA. 272 games an arm by default;
 //! stakes 0.8 plays them as playoff games.
+//!
+//! `fire_check mood <nfl|fbs|fcs|hs> [games] [seed]`: morale on the field
+//! (people gaps 1 and 6): team 0 of the test league with every man's mood
+//! and belief in his head coach set to each arm's, against the same team as
+//! it is (mood 0, belief 0.5), A/B on the same seeds: points for, against
+//! and the margin a game with its spread over 40 blocks, and first what
+//! each arm leaves on his men all game (`talk::stand`) by their pride.
+//! 6,000 games an arm by default.
 
 use afm_engine::attributes::Attr;
 use afm_engine::game::rules::trait_norm;
@@ -557,6 +565,130 @@ fn talks(level: Level, seed: u32) {
     }
 }
 
+/// The arms of `mood`: (name, mood, belief in the head coach).
+const MOOD_ARMS: [(&str, f32, f32); 10] = [
+    ("as is", 0.0, 0.5),
+    ("mood -0.6", -0.6, 0.5),
+    ("mood -0.3", -0.3, 0.5),
+    ("mood -0.15", -0.15, 0.5),
+    ("mood +0.15", 0.15, 0.5),
+    ("mood +0.3", 0.3, 0.5),
+    ("mood +0.6", 0.6, 0.5),
+    ("belief 0.2", 0.0, 0.2),
+    ("belief 0.8", 0.0, 0.8),
+    ("lost the room", -0.6, 0.2),
+];
+
+fn with_mind(t: &GameTeam, mood: f32, belief: f32) -> GameTeam {
+    let mut t = t.clone();
+    for p in &mut t.players {
+        p.mood = mood;
+        p.belief = belief;
+    }
+    t
+}
+
+fn mood(level: Level, games: usize, seed: u32) {
+    use afm_engine::game::talk;
+    let base = test_league(level, 32, seed);
+    let none = afm_engine::game::garbage::Context::default();
+    // What each arm leaves on team 0's men all game, the men who play
+    // first, by their pride (low under 0.4, high over 0.6).
+    println!(
+        "what each arm leaves on team 0 all game (starters; rating points of power and fine work, trait points of focus and composure):"
+    );
+    println!(
+        "{:<16}{:>8}{:>8}{:>8}{:>8}   {:>22}{:>22}",
+        "", "power", "fine", "focus", "poise", "power low/high pride", "focus low/high pride"
+    );
+    for &(name, m, b) in &MOOD_ARMS {
+        let t = with_mind(&base[0], m, b);
+        let cx = talk::ctx(&t, level, false, &none, talk::Moment::Pregame);
+        let w = talk::weights(&t);
+        let (mut n, mut sum) = (0.0, [0.0f64; 4]);
+        let (mut lo, mut hi) = ([0.0f64; 3], [0.0f64; 3]);
+        for (p, &k) in t.players.iter().zip(&w) {
+            if k < 1.0 {
+                continue;
+            }
+            let st = talk::stand(p, &cx);
+            n += 1.0;
+            for (x, v) in sum.iter_mut().zip([st.power, st.fine, st.focus, st.poise]) {
+                *x += v;
+            }
+            let pr = talk::pride(p);
+            let bin = if pr < 0.4 {
+                Some(&mut lo)
+            } else if pr > 0.6 {
+                Some(&mut hi)
+            } else {
+                None
+            };
+            if let Some(bin) = bin {
+                bin[0] += 1.0;
+                bin[1] += st.power;
+                bin[2] += st.focus;
+            }
+        }
+        let a = |v: &[f64; 3], i: usize| if v[0] > 0.0 { v[i] / v[0] } else { 0.0 };
+        println!(
+            "{name:<16}{:>8.2}{:>8.2}{:>8.2}{:>8.2}   {:>22}{:>22}",
+            sum[0] / n,
+            sum[1] / n,
+            sum[2] / n,
+            sum[3] / n,
+            format!("{:+.2} / {:+.2} ({:.0}/{:.0})", a(&lo, 1), a(&hi, 1), lo[0], hi[0]),
+            format!("{:+.2} / {:+.2}", a(&lo, 2), a(&hi, 2)),
+        );
+    }
+    let blocks = 40usize;
+    let per = games.div_ceil(blocks);
+    let t = std::time::Instant::now();
+    // (points for, points against) for team 0, game by game.
+    let arms: Vec<Vec<(f64, f64)>> = MOOD_ARMS
+        .iter()
+        .map(|&(_, m, b)| {
+            let me = with_mind(&base[0], m, b);
+            (0..games)
+                .into_par_iter()
+                .map(|g| {
+                    let opp = &base[1 + g % 31];
+                    let s = seed as u64 * 1_000_003 + g as u64;
+                    if g.is_multiple_of(2) {
+                        let r = quick_game(&me, opp, level, s);
+                        (r.stats.score[0] as f64, r.stats.score[1] as f64)
+                    } else {
+                        let r = quick_game(opp, &me, level, s);
+                        (r.stats.score[1] as f64, r.stats.score[0] as f64)
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    println!("{level:?}, {games} games an arm, seed {seed}, {:.0} s", t.elapsed().as_secs_f64());
+    println!("{:<16}{:>10}{:>10}{:>10}{:>22}", "", "for", "against", "margin", "margin less as is");
+    let blk = |v: &[(f64, f64)]| -> Vec<f64> {
+        (0..blocks)
+            .map(|b| {
+                let part = &v[(b * per).min(v.len())..((b + 1) * per).min(v.len())];
+                part.iter().map(|x| x.0 - x.1).sum::<f64>() / part.len().max(1) as f64
+            })
+            .collect()
+    };
+    let b0 = blk(&arms[0]);
+    let m0 = arms[0].iter().map(|x| x.0 - x.1).sum::<f64>() / games as f64;
+    for (k, &(name, _, _)) in MOOD_ARMS.iter().enumerate() {
+        let v = &arms[k];
+        let g = games as f64;
+        let (f, a) = (v.iter().map(|x| x.0).sum::<f64>() / g, v.iter().map(|x| x.1).sum::<f64>() / g);
+        let d: Vec<f64> = blk(v).iter().zip(&b0).map(|(x, y)| x - y).collect();
+        let mean = d.iter().sum::<f64>() / d.len() as f64;
+        let sd = (d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (d.len() - 1) as f64).sqrt();
+        let se = sd / (d.len() as f64).sqrt();
+        println!("{name:<16}{f:>10.2}{a:>10.2}{:>10.2}{:>22}", f - a, format!("{:+.2} ({se:.2})", f - a - m0));
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(|s| s.as_str()) {
@@ -577,8 +709,14 @@ fn main() {
             let stakes = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(0.0);
             run(games, seed, stakes);
         }
+        Some("mood") => {
+            let level = level_of(args.get(2).map(|s| s.as_str()));
+            let games = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(6000);
+            let seed = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(1);
+            mood(level, games, seed);
+        }
         _ => eprintln!(
-            "usage: fire_check hits <nfl|fbs|fcs|hs> [games] [seed] | fire_check talks <level> [seed] | fire_check run [games] [seed] [stakes]"
+            "usage: fire_check mood <level> [games] [seed] | fire_check hits <nfl|fbs|fcs|hs> [games] [seed] | fire_check talks <level> [seed] | fire_check run [games] [seed] [stakes]"
         ),
     }
 }

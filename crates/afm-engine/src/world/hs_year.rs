@@ -1557,7 +1557,6 @@ pub(crate) fn squad_team(
     } else {
         Vec::new()
     };
-    let (seat_mind, rel_mind) = (seat, season::coach_relationships(w, w.high_schools[h].coach));
     let players: Vec<GamePlayer> = dressed
         .iter()
         .map(|&i| {
@@ -1571,7 +1570,7 @@ pub(crate) fn squad_team(
             let book = super::playbook::years(w, &w.people[i], season);
             let know = super::playbook::known(book, 0.0, 0.72 + head, 0.04, 0.9);
             let mut g = GamePlayer::from_player(p, know, 0.7 * years);
-            (g.mood, g.belief) = season::game_mind(&w.people[i], seat_mind, rel_mind);
+            (g.mood, g.belief) = season::game_mind(&w.people[i], seat, w.high_schools[h].coach);
             season::bond_mind(w, w.people[i].player.id, w.high_schools[h].coach, &mut g);
             g
         })

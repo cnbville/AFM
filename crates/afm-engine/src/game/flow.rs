@@ -11044,9 +11044,12 @@ impl<'a> Game<'a> {
         let pick = pick.or(team.day.room).unwrap_or_else(|| super::talk::coach_pick(team, &cx, seed));
         let ls = super::talk::room_tilted(team, &pick, &cx, tilts);
         for (i, l) in ls.iter().enumerate() {
-            // A flinch outlasts a talk (coach fire, item 5).
+            // A flinch outlasts a talk (coach fire, item 5), and what his
+            // mood and belief are worth is his all game, read before it and
+            // again at halftime with the score (people gap 1).
             let flinch = self.sides[k].pulse[i].flinch;
-            self.sides[k].pulse[i] = super::talk::Pulse::of(l);
+            let st = super::talk::stand(&team.players[i], &cx);
+            self.sides[k].pulse[i] = super::talk::Pulse::standing(l, st);
             self.sides[k].pulse[i].flinch = flinch;
         }
         self.res.talks.rooms.push(super::talk::note(team, &ls, k, half));

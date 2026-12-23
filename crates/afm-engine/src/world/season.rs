@@ -1858,10 +1858,15 @@ pub(crate) fn your_calls(w: &World, who: Option<usize>, base: f64, adaptation: f
 /// The systems are the ones the staff installed this spring (S3); each man
 /// knows the playbook by his years in it (`playbook::years`, S5).
 /// How a player comes into a game (dialogue D4): his mood, and how much
-/// he believes his head coach: your players their trust in you, everyone
-/// else by his coach's way with people (proposed, not confirmed).
-pub(crate) fn game_mind(p: &super::Person, seat: bool, relationships: f64) -> (f32, f32) {
-    let belief = if seat { p.trust } else { (0.5 + 0.015 * (relationships as f32 - 10.0)).clamp(0.25, 0.75) };
+/// he believes the head coach on his sideline: his own trust in him at
+/// every team, yours and the AI's alike (people gap 6), as the camp read
+/// and the season keep it (`people::read`, `folk::season_mood`). A coach
+/// his trust isn't about (an interim, a new man since camp, a transfer's
+/// old coach) gets the fresh trust of a man he has just met. Your own
+/// players' trust is in you, whoever stands in on the sideline.
+pub(crate) fn game_mind(p: &super::Person, seat: bool, head: Option<usize>) -> (f32, f32) {
+    let belief =
+        if seat || head.is_some_and(|c| p.trust_in == c as u32) { p.trust } else { super::people::fresh_trust(p) };
     (p.mood, belief)
 }
 
@@ -1877,11 +1882,6 @@ pub(crate) fn bond_mind(w: &World, id: u32, head: Option<usize>, g: &mut GamePla
     }
 }
 
-/// The head coach's way with people, for `game_mind`.
-pub(crate) fn coach_relationships(w: &World, c: Option<usize>) -> f64 {
-    c.map_or(10.0, |c| w.coaches[c].ability().relationships)
-}
-
 pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<GameTeam> {
     let inst = prog.installed;
     // The coach on the sideline: an interim after his head coach left in
@@ -1889,7 +1889,7 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
     // you out on your doctor's orders (coach life CL1).
     let head =
         super::folk::you::head_for(w, super::coach::Employer::College(prog.id), prog.sideline.or(prog.head_coach));
-    let (seat, rel) = (w.seat_program(prog.id), coach_relationships(w, head));
+    let seat = w.seat_program(prog.id);
     // What the playbook leans on (plays and tactics topic 4): families the
     // team runs a lot get the reps, the rest are known less well. Its own
     // tape says which; with none yet every family counts the same.
@@ -1912,7 +1912,7 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             let experience = p.college_snaps as f64 / SEASON_SNAPS as f64;
             let know = super::playbook::known(super::playbook::years(w, p, w.year), 1.0, 0.78, 0.05, 0.95);
             let mut g = GamePlayer::from_player(&p.player, know, experience);
-            (g.mood, g.belief) = game_mind(p, seat, rel);
+            (g.mood, g.belief) = game_mind(p, seat, head);
             bond_mind(w, p.player.id, head, &mut g);
             // Per family: reps by how much the playbook uses it, and the
             // understanding a sharp player builds faster (topic 4.2, 4.4;
