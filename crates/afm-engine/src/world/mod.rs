@@ -67,6 +67,7 @@ pub mod hunt;
 pub mod infractions;
 pub mod kept;
 pub(crate) mod league_rota;
+pub mod league_rules;
 pub mod legacy;
 pub mod live_seat;
 pub mod looks;

@@ -580,10 +580,10 @@ fn totals(p: &SeasonPage, level: CalLevel) -> Value {
         |x: u32| if scored.is_empty() { "-".to_string() } else { format!("{x} <small>{:.1}</small>", x as f64 / n) };
     let margin = pf as i64 - pa as i64;
     // No place before a game is played.
-    let place = p
-        .place
-        .filter(|_| all.iter().sum::<u32>() > 0)
-        .map_or("-".to_string(), |(a, b)| format!("{} of {b}", ordinal(a)));
+    let place = p.place.filter(|_| all.iter().sum::<u32>() > 0).map_or("-".to_string(), |(a, b)| {
+        let of = if p.division.is_empty() { String::new() } else { format!(" in the {}", p.division) };
+        format!("{} of {b}{of}", ordinal(a))
+    });
     let league = match level {
         CalLevel::Nfl => "Division",
         CalLevel::HighSchool => "District",

@@ -50,7 +50,7 @@ Sources: [CFP release, 2026-11-09](https://collegefootballplayoff.com/news/2026/
 | Format by era | Polls only to 1997, BCS 1998-2013, 4 teams 2014-2023, **12 teams from 2024 forever** | `calendar/anchors.rs`, `cfb_postseason`; `calendar/rules.rs`, `cfp_teams` |
 | Expansion | A random "bigger college playoff" change, 25% a year from 2027, to 16 (60%) or 14 teams (topic 11's change 6) | `calendar/rules.rs`, `college_year`, `CHANGE_ODDS.bigger_cfp` |
 | SEC-Big Ten breakaway | 2% a year from 2028 | same |
-| Conference title games | Every FBS league with one keeps it every year (SEC from 1992, Big Ten 2011 ...) | `calendar/rules.rs`, `conference_rules` |
+| Conference title games | Every FBS league with one keeps it every year (SEC from 1992, Big Ten 2011 ...) | `calendar/rules.rs`, `conference_rules` (since 2026-12-23 `world/league_rules.rs`) |
 | Champion without a game | The best conference win-loss margin, then overall win share, then ranking; one champion only, no head-to-head, no co-champions (history too: Big Ten 2010 has one champion, real had three) | `world/college.rs`, `conference_order`, `regular_season_end` |
 | Field | The five best-ranked conference champions, then the best of the rest; 2024 champions' byes, then the top four seeds | `world/college.rs`, `selection_day` |
 | Bracket | Pads to a power of two, so 24 would make a 32 bracket with byes for 1-8 and 1 v 16-17 (right); but **both early rounds take the first round's dates** (rounds before the quarterfinals all read `cfp_first_round`) | `world/college.rs`, `selection_day`, `Bracket::new` |
