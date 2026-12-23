@@ -53,6 +53,7 @@ fn input() -> DraftIn {
         tells: Vec::new(),
         designs: Vec::new(),
         players: 11,
+        kill: 0.0,
     }
 }
 

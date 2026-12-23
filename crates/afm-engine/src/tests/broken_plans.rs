@@ -1,0 +1,283 @@
+//! Plans you told a player (`folk::plans`, Cain 2026-12-22: "breaking a
+//! plan you agreed with a player costs you his trust"): kept with what they
+//! are about, judged by the promises' own readers, and paid for only when
+//! you broke them.
+
+use super::legacy::seat;
+use crate::calendar::{Date, Level};
+use crate::game::stats::{GameStats, StatLine};
+use crate::player::PlayingTime;
+use crate::positions::Position;
+use crate::world::folk::leaving::Exit;
+use crate::world::folk::parts::heard::FactRead;
+use crate::world::folk::plans::{self, End, PlanRead};
+use crate::world::folk::scene::PromiseRead;
+use crate::world::folk::talks::{self, PromiseKind, PromiseTo, Reason};
+use crate::world::folk::{Team, facts, staffing};
+use crate::world::seat::SeatGame;
+use crate::world::{Stage, World};
+
+/// Your college program and two linebackers on it, here for every game:
+/// the man you tell a plan, and the one who plays ahead of him.
+fn room() -> (World, usize, usize, u32, u32) {
+    let mut w = seat("college");
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    w.add_class_aged(19);
+    let year = w.year;
+    let v: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(2).collect();
+    let you = w.career.as_ref().map(|c| c.coach).unwrap() as u32;
+    let arrived = w.today.add(-300);
+    for &i in &v {
+        let q = &mut w.people[i];
+        q.stage = Stage::College;
+        q.college = Some(p);
+        q.class_of = year - 1;
+        q.college_seasons = 1;
+        q.last_role = Some(PlayingTime::Backup);
+        q.player.position = Position::LB;
+        q.trust = 0.6;
+        q.trust_in = you;
+        q.mood = 0.0;
+        let id = q.player.id;
+        w.programs[p].roster.push(i);
+        w.training.arrived.push((id, arrived));
+    }
+    let (him, other) = (w.people[v[0]].player.id, w.people[v[1]].player.id);
+    (w, p, v[0], him, other)
+}
+
+fn plan(kind: &str, by: &str) -> PlanRead {
+    PlanRead {
+        read: PromiseRead { kind: kind.into(), by: by.into(), ..PromiseRead::default() },
+        position: None,
+        words: "I see you starting for us".into(),
+    }
+}
+
+/// A fresh room with this plan told, the same every time.
+fn told(x: &PlanRead) -> (World, usize, usize, u32, u32, usize) {
+    let (mut w, p, i, him, other) = room();
+    let k = plans::tell(&mut w, him, Some(x), &x.words).expect("a plan he counts on");
+    (w, p, i, him, other, k)
+}
+
+fn game(w: &mut World, p: usize, d: Date, lines: &[(u32, u32)], hurt: &[u32]) {
+    let opp = (0..w.programs.len()).find(|&j| j != p).unwrap();
+    let mut stats = GameStats::default();
+    for &(who, snaps) in lines {
+        stats.players[0].insert(who, StatLine { snaps_def: snaps, tackles: 3, games: 1, ..Default::default() });
+    }
+    w.seat_games.push(SeatGame {
+        date: d,
+        level: Level::College,
+        teams: [p, opp],
+        names: [w.program_name(p).to_string(), w.program_name(opp).to_string()],
+        stats,
+        replay: Vec::new(),
+        marks: Vec::new(),
+        gone: Vec::new(),
+        spread: None,
+        talks: Default::default(),
+        whistle: None,
+        mine: None,
+        hurt: hurt.to_vec(),
+    });
+}
+
+/// Four games with him on the bench (or playing), then the morning after
+/// the day the plan is judged.
+fn season(w: &mut World, p: usize, k: usize, him: u32, other: u32, plays: bool) {
+    let made = w.today;
+    for n in 0..4 {
+        let (mine, his) = if plays { (62, 8) } else { (6, 64) };
+        game(w, p, made.add(7 * n + 5), &[(him, mine), (other, his)], &[]);
+    }
+    judge(w, k);
+}
+
+fn morning(w: &mut World) {
+    let d = w.today;
+    plans::day(w, d);
+}
+
+fn judge(w: &mut World, k: usize) {
+    let due = w.folk.plans[k].what.as_ref().unwrap().due;
+    w.today = due.max(w.today.add(40));
+    morning(w);
+}
+
+fn end(w: &World, k: usize) -> Option<End> {
+    w.folk.plans[k].end.map(|e| e.0)
+}
+
+fn blamed(w: &World, id: u32) -> bool {
+    w.folk.moods.iter().any(|m| m.0 == id && m.1.iter().any(|e| e.1 == Reason::PlanBroken as u8))
+}
+
+#[test]
+fn a_plan_you_dont_do_costs_his_trust_less_than_a_promise() {
+    let (mut w, p, i, him, other) = room();
+    let k =
+        plans::tell(&mut w, him, Some(&plan("start", "")), "I see you starting for us").expect("a plan he counts on");
+    assert!(w.folk.promises.is_empty(), "nothing on the promise ledger");
+    let clean = w.folk.mine.names;
+    season(&mut w, p, k, him, other, false);
+    assert_eq!(end(&w, k), Some(End::Broken));
+    let cost = 0.6 - w.people[i].trust;
+    assert!(cost > 0.01, "{cost}");
+    assert!(blamed(&w, him), "with a dated reason in his mood");
+    assert!(!blamed(&w, other), "nobody else hears of it");
+    assert_eq!(w.folk.mine.names, clean, "no word of yours was broken");
+    // The same start as a promise, judged on the same games.
+    let (mut same, ..) = room();
+    talks::promise(&mut same, PromiseTo::Player(him), PromiseKind::Start, 0);
+    let made = same.today;
+    for n in 0..4 {
+        game(&mut same, p, made.add(7 * n + 5), &[(him, 6), (other, 64)], &[]);
+    }
+    let due = same.folk.promises.last().unwrap().due;
+    same.today = due.max(made.add(40));
+    let d = same.today;
+    talks::day(&mut same, d);
+    let full = 0.6 - same.people[i].trust;
+    assert!(full > 2.0 * cost, "a promise costs more: {full} against {cost}");
+    // Once: another morning takes nothing more.
+    let t = w.people[i].trust;
+    w.today = w.today.add(1);
+    morning(&mut w);
+    assert_eq!(w.people[i].trust, t);
+}
+
+#[test]
+fn a_plan_that_happens_pays_nothing_and_one_injury_stopped_costs_nothing() {
+    let (mut w, p, i, him, other, k) = told(&plan("start", ""));
+    season(&mut w, p, k, him, other, true);
+    assert_eq!((end(&w, k), w.people[i].trust), (Some(End::Done), 0.6));
+    // Hurt all the way: he was in none of the games.
+    let (mut hurt, p, i, him, other, k) = told(&plan("start", ""));
+    for n in 0..4 {
+        let d = hurt.today.add(7 * n + 5);
+        game(&mut hurt, p, d, &[(other, 64)], &[him]);
+    }
+    judge(&mut hurt, k);
+    assert_eq!((end(&hurt, k), hurt.people[i].trust), (Some(End::Closed), 0.6));
+    assert!(!blamed(&hurt, him));
+}
+
+#[test]
+fn cut_from_the_place_you_planned_for_him_it_breaks_and_leaving_himself_it_closes() {
+    let (mut w, _, i, him, _, k) = told(&plan("start", "next_season"));
+    let team = Team::seat(&w).unwrap();
+    talks::he_left(&mut w, him, team, Exit::Dismissed);
+    assert_eq!(end(&w, k), Some(End::Broken));
+    assert!(w.people[i].trust < 0.6);
+    let (mut own, ..) = told(&plan("start", "next_season"));
+    talks::he_left(&mut own, him, team, Exit::Transferred);
+    assert_eq!((end(&own, k), own.people[i].trust), (Some(End::Closed), 0.6));
+}
+
+#[test]
+fn what_isnt_yours_to_do_is_only_remembered() {
+    let (mut w, _, i, him, _) = room();
+    // A season line is the games', a condition nobody can read hangs on
+    // nothing, a role with no number is a word, a football plan too.
+    let title = PlanRead {
+        read: PromiseRead {
+            kind: "fact".into(),
+            fact: Some(FactRead { key: "season".into(), arg: "title".into(), ..FactRead::default() }),
+            ..PromiseRead::default()
+        },
+        ..plan("fact", "")
+    };
+    let mut feel = plan("start", "");
+    feel.read.condition_words = "if it feels right".into();
+    for x in [title, feel, plan("role", ""), plan("captain", "")] {
+        assert_eq!(plans::tell(&mut w, him, Some(&x), &format!("the {} plan", x.read.kind)), None, "{x:?}");
+        assert!(!plans::counts(&w, him, &x));
+    }
+    plans::tell(&mut w, him, None, "blitz a lot more");
+    assert!(w.folk.plans.iter().all(|x| x.what.is_none()));
+    w.today = w.today.add(30);
+    morning(&mut w);
+    assert!(plans::on_his_mind(&w, him).iter().any(|x| x.words == "blitz a lot more"), "he remembers it");
+    assert_eq!(w.people[i].trust, 0.6);
+    // A year on, it's gone.
+    w.today = w.today.add(400);
+    morning(&mut w);
+    assert!(w.folk.plans.is_empty());
+}
+
+#[test]
+fn your_word_or_a_newer_plan_on_the_same_thing_takes_its_place() {
+    let (mut w, _, i, him, _) = room();
+    let k = plans::tell(&mut w, him, Some(&plan("start", "")), "I see you starting").unwrap();
+    assert_eq!(plans::tell(&mut w, him, Some(&plan("start", "")), "you're starting in my book"), Some(k), "said again");
+    talks::promise(&mut w, PromiseTo::Player(him), PromiseKind::Start, 0);
+    let trust = w.people[i].trust;
+    morning(&mut w);
+    assert_eq!(end(&w, k), Some(End::Closed), "the promise is what counts now");
+    assert_eq!(w.people[i].trust, trust);
+    assert_eq!(plans::tell(&mut w, him, Some(&plan("start", "")), "still starting"), None, "covered by your word");
+}
+
+#[test]
+fn told_to_his_face_that_it_changed_costs_half() {
+    let (mut w, _, i, him, _, k) = told(&plan("start", "next_season"));
+    let line = plans::changed(&mut w, k).unwrap();
+    assert!(line.contains("a starting job"), "{line}");
+    assert_eq!(plans::changed(&mut w, k), None, "once");
+    let face = 0.6 - w.people[i].trust;
+    let (mut cut, ..) = told(&plan("start", "next_season"));
+    let team = Team::seat(&cut).unwrap();
+    talks::he_left(&mut cut, him, team, Exit::Dismissed);
+    let full = 0.6 - cut.people[i].trust;
+    assert!(face > 0.0 && (face / full - 0.5).abs() < 0.05, "{face} against {full}");
+}
+
+#[test]
+fn a_planned_move_is_judged_on_the_spot_you_named() {
+    let (mut w, _, _, him, _) = room();
+    let mut x = plan("position", "");
+    assert_eq!(plans::tell(&mut w, him, Some(&x), "a new spot for you"), None, "no spot named");
+    x.position = Some(Position::S.index() as u8);
+    let (mut w, _, i, _, _, k) = told(&x);
+    let what = plans::about(w.folk.plans[k].what.as_ref().unwrap());
+    assert!(what.contains("play") && what.contains("safety"), "{what}");
+    let (mut moved, ..) = told(&x);
+    moved.people[i].player.position = Position::S;
+    judge(&mut moved, k);
+    assert_eq!((end(&moved, k), moved.people[i].trust), (Some(End::Done), 0.6));
+    judge(&mut w, k);
+    assert_eq!(end(&w, k), Some(End::Broken));
+}
+
+#[test]
+fn a_coach_you_said_would_stay_breaks_it_only_when_you_let_him_go() {
+    let (w, ..) = room();
+    let team = Team::seat(&w).unwrap();
+    let me = w.career.as_ref().unwrap().coach;
+    let c = facts::assistants(&w, team).into_iter().map(|x| x.0).find(|&c| c != me).unwrap();
+    let mut x = plan("fact", "");
+    x.read.fact = Some(FactRead { key: "coach_job".into(), coach: Some(c as u32), ..FactRead::default() });
+    let (mut w, _, i, _, _, k) = told(&x);
+    let t = w.people[i].trust;
+    staffing::fire(&mut w, c, "results");
+    assert_eq!(end(&w, k), Some(End::Broken));
+    assert!(w.people[i].trust < t);
+    // He took another job himself.
+    let (mut own, ..) = told(&x);
+    crate::world::staff::leave(&mut own, c, "took another job");
+    own.today = own.today.add(1);
+    morning(&mut own);
+    assert_eq!(end(&own, k), Some(End::Closed));
+    assert_eq!(own.people[i].trust, 0.6);
+}
+
+#[test]
+fn a_plan_stays_with_the_job_you_told_it_at_and_in_the_save() {
+    let (mut w, _, i, _, _, k) = told(&plan("start", "next_season"));
+    let back: Vec<plans::Plan> = serde_json::from_str(&serde_json::to_string(&w.folk.plans).unwrap()).unwrap();
+    assert_eq!(format!("{back:?}"), format!("{:?}", w.folk.plans));
+    plans::job_lost(&mut w);
+    assert_eq!((end(&w, k), w.people[i].trust), (Some(End::Closed), 0.6));
+}

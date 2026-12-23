@@ -141,6 +141,19 @@ pub fn four_minute(sit: &Situation) -> bool {
     sit.quarter >= 4 && (1..=16).contains(&sit.score_diff) && sit.game_left <= 300.0
 }
 
+/// An early down the opening script fits: first and ten, or second and four
+/// to six. Its calls are drawn for those (`world/plans.rs`, `box_spec`), so
+/// behind the sticks, or with a yard or two to go, the staff goes to the
+/// box for that down and the script waits. The opening is over at halftime.
+pub(crate) fn script_down(quarter: u8, down: u8, togo: f64) -> bool {
+    quarter <= 2
+        && match down {
+            1 => togo <= 10.0,
+            2 => (4.0..7.0).contains(&togo),
+            _ => false,
+        }
+}
+
 /// The boxes for a snap, best first: the two-minute drill when the offense
 /// must hurry, the four-minute offense when it leads late.
 pub fn boxes(sit: &Situation, two_point: bool) -> Vec<u8> {
@@ -362,9 +375,9 @@ pub fn off_call(
         return None;
     }
     let off = |x: &SheetCall| ctx.no_qb_runs && matches!(x.3, PlayKind::Run(r) if qb_designed(r));
-    // The opening script (G11), in its order, on normal early downs.
+    // The opening script (G11), in its order, on the early downs it fits.
     let script = box_list(sheet, SCRIPT, 0);
-    let normal = sit.down <= 2
+    let normal = script_down(sit.quarter, sit.down, sit.togo)
         && sit.yardline_100 > 20.0
         && sit.yardline_100 < 90.0
         && !ctx.hurry
@@ -475,9 +488,12 @@ pub fn def_call(
         return None;
     }
     // The defense's opening script (G11): its first calls in order on
-    // normal early downs, each testing something on their offense.
+    // the early downs it fits, each testing something on their offense.
     let script = box_list(sheet, SCRIPT, 0);
-    let normal = sit.down <= 2 && sit.yardline_100 > 20.0 && sit.yardline_100 < 90.0 && !ctx.two_point;
+    let normal = script_down(sit.quarter, sit.down, sit.togo)
+        && sit.yardline_100 > 20.0
+        && sit.yardline_100 < 90.0
+        && !ctx.two_point;
     let passing = (sit.down == 3 && sit.togo >= 4.0) || (sit.down == 2 && sit.togo >= 7.0);
     let blitz = own.pressure.extra() > 0;
     let keeps = |x: &DefSheetCall| ctx.stand.takes(own.coverage, x.0);

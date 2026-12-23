@@ -75,6 +75,8 @@ pub(crate) struct File {
     junior: Option<Junior>,
     #[serde(default)]
     strain: Option<crate::world::folk::coach_life::Strain>,
+    #[serde(default)]
+    calls: super::staff::calls::Calls,
 }
 
 impl From<File> for Coach {
@@ -99,6 +101,7 @@ impl From<File> for Coach {
                 freedom_norm: f.freedom_norm.unwrap_or(b.freedom_norm),
                 yours: f.yours,
                 strain: f.strain.unwrap_or_default(),
+                calls: f.calls,
             })
         });
         let mut c = Coach {
@@ -185,6 +188,14 @@ struct View<'a> {
     /// Written only once his first week has turned (lane CL7).
     #[serde(skip_serializing_if = "no_strain")]
     strain: &'a crate::world::folk::coach_life::Strain,
+    /// Written only once a head coach has settled it (`staff::calls`).
+    #[serde(skip_serializing_if = "no_calls")]
+    calls: super::staff::calls::Calls,
+}
+
+/// Nothing settled about calling plays: the file skips it.
+fn no_calls(c: &super::staff::calls::Calls) -> bool {
+    *c == Default::default()
 }
 
 /// No stress kept yet (a coach outside lane CL7's men, or before his
@@ -236,6 +247,7 @@ impl serde::Serialize for Coach {
             fame: self.fame,
             junior: &self.junior,
             strain: &w.strain,
+            calls: w.calls,
         }
         .serialize(s)
     }
