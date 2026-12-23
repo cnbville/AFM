@@ -1,0 +1,54 @@
+name: Draft check (world)
+# Drafted positions on a published full-size world (draft_need_check demand,
+# docs/reference/how-it-works/draft.md): the world is played on, games on the
+# stand-in, and each draft morning's draft is made twice, on the boards' scale
+# before 2026-12-22 and on today's, beside the real drafts.
+# By hand only, about an hour on one runner. Nothing is published: the report
+# goes to the run's summary and an artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The worlds page release to read"
+        default: "world-2026-seed421-jan2026-b745c35"
+      drafts:
+        description: "Drafts to make"
+        default: "4"
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compile the tool
+        run: cargo build --release --bin draft_need_check
+      - name: Download the world
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          cd out
+          gh release download "$TAG" --repo cnbville/afm-worlds --pattern '*.afmworld*'
+          f=$(ls | sed -n 's/\(.*\.afmworld\)\.[0-9]*$/\1/p' | head -1)
+          if [ -n "$f" ]; then cat "$f".[0-9][0-9][0-9] > "$f" && rm "$f".[0-9][0-9][0-9]; fi
+          ls -la && df -h / /mnt
+      - name: The drafts
+        env:
+          DRAFTS: ${{ inputs.drafts }}
+        run: |
+          f=$(realpath "$(ls out/*.afmworld | head -1)")
+          target/release/draft_need_check demand "$f" "$DRAFTS" 2>&1 | tee draft-check.txt
+          { echo '```'; cat draft-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: draft-check
+          path: draft-check.txt
+          retention-days: 30

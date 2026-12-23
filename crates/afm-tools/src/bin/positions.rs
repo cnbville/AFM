@@ -353,6 +353,22 @@ fn main() {
             );
         }
     }
+    // By round: the first, the second and third, the rest.
+    {
+        let mut bands = [[0usize; POSITION_COUNT]; 3];
+        for r in recs {
+            let Some(pick) = r.draft_pick else { continue };
+            let p = r.at_draft.as_deref().unwrap_or(&r.player);
+            bands[(pick > 32) as usize + (pick > 100) as usize][p.position.index()] += 1;
+        }
+        let total = bands.map(|b| b.iter().sum::<usize>().max(1) as f64);
+        println!("pos   picks 1-32  33-100  101 on");
+        for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
+            let k = pos.index();
+            let [a, b, c] = [0, 1, 2].map(|i| 100.0 * bands[i][k] as f64 / total[i]);
+            println!("{:<4} {a:8.1} {b:8.1} {c:8.1}  (by round)", pos.name());
+        }
+    }
     println!("pos   strength  arm   bench (real)");
     // No long snappers come out of a class (they sign as free agents).
     for pos in Position::ALL.into_iter().filter(|&p| p != Position::LS) {

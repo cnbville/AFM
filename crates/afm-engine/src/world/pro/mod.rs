@@ -515,10 +515,17 @@ pub(crate) fn grade(w: &World, t: usize, i: usize) -> f64 {
     let p = &w.people[i];
     // A kicker's kicks count with his rating (realism audit item 18).
     let ovr = kicks::seen(w, i);
-    let seasons = p.pro.as_ref().map_or(0, |c| c.seasons.len()) as f64;
-    let skill = w.nfl.get(t).map_or(10.0, |x| x.draft_skill);
-    let sd = crate::career::draft_board_noise(skill) * 0.6 / (1.0 + 0.4 * seasons);
+    let sd = read_doubt(w, t, i);
     ovr + sd * key_normal(w.options.seed as u64 ^ 0x6A0E ^ (t as u64) << 40, p.player.id as u64 ^ (w.year as u64) << 32)
+}
+
+/// How far team `t`'s read of player `i` can be off (one standard
+/// deviation on the rating scale, `grade`'s misread): wider for a GM with a
+/// weaker eye, narrower for every season of pro tape on him.
+pub(crate) fn read_doubt(w: &World, t: usize, i: usize) -> f64 {
+    let seasons = w.people[i].pro.as_ref().map_or(0, |c| c.seasons.len()) as f64;
+    let skill = w.nfl.get(t).map_or(10.0, |x| x.draft_skill);
+    crate::career::draft_board_noise(skill) * 0.6 / (1.0 + 0.4 * seasons)
 }
 
 /// Orders a team's active players at each position by its view of them:

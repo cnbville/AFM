@@ -31,6 +31,10 @@ pub struct RosterDesk {
     pub claims: Vec<(u32, Option<u32>)>,
     /// Players put on the wire, with the day (the claim period), league-wide.
     pub wire: Vec<(u32, Date)>,
+    /// Men on the wire your staff asked you about (a claim that would let a
+    /// starter or a captain go, `pro::market::claims`): it doesn't ask
+    /// twice, and passes on him if you leave it.
+    pub asked: Vec<u32>,
 }
 
 /// Your cut to 53 on cutdown day, when the cutdown is yours: your plan
@@ -237,7 +241,7 @@ pub fn sign_up(w: &mut World, id: u32) -> Result<String, String> {
 /// Marks a player put on the wire today (every club's), so a career can
 /// see him for the claim period.
 pub(crate) fn waived(fo: &mut super::FrontOffice, id: u32, d: Date) {
-    fo.roster.wire.retain(|x| x.1.days_to(d) <= 2);
+    fo.roster.wire.retain(|x| x.1.days_to(d) <= 2 && x.0 != id);
     fo.roster.wire.push((id, d));
 }
 
@@ -318,6 +322,15 @@ pub fn claim(w: &mut World, id: u32, drop: Option<u32>, on: bool) -> Result<(), 
 pub(crate) fn day(w: &mut World, d: Date) {
     if d == w.dates.cutdown.date.add(1) {
         w.front_office.roster.plan.clear();
+    }
+    // An ask about a man who has left the wire is done.
+    if !w.front_office.roster.asked.is_empty() {
+        let asked = std::mem::take(&mut w.front_office.roster.asked);
+        let at = super::indices(w, &asked);
+        w.front_office.roster.asked = asked
+            .into_iter()
+            .filter(|id| at.get(id).is_some_and(|&i| w.people[i].pro.as_ref().is_some_and(|c| c.on_waivers)))
+            .collect();
     }
     let ids: Vec<u32> = w.front_office.roster.claims.iter().map(|x| x.0).collect();
     if ids.is_empty() {

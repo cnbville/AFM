@@ -7,10 +7,10 @@
 use afm_engine::attributes::Attr;
 use afm_engine::game::geom::{DT, V2, v2};
 use afm_engine::game::sim::Agent;
-use afm_engine::game::synthetic::synthetic_team;
 use afm_engine::game::{GamePlayer, OffScheme};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_tools::league::test_team;
 
 /// Runs through `points` in order. `stop[k]`: touch the line and come back
 /// (shuttle), otherwise round the cone at speed.
@@ -87,7 +87,7 @@ fn cone(gp: &GamePlayer) -> f64 {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let weight: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(200.0);
-    let t = synthetic_team("D", Level::NFL, 0.0, OffScheme::WestCoast, 1);
+    let t = test_team("D", Level::NFL, 0.0, OffScheme::WestCoast, 1);
     let mut base = t.players.iter().find(|p| p.position == Position::WR).unwrap().clone();
     base.weight = weight;
     for a in [Attr::Speed, Attr::Acceleration, Attr::Agility] {
