@@ -700,7 +700,8 @@ impl World {
     /// suspended or gone (`led`), and they count.
     pub fn career_record(&self, c: usize) -> (u32, u32) {
         let Some(co) = self.coaches.get(c) else { return (0, 0) };
-        let now = self.stint_record(c);
+        // The last job's count stays on him until the next; its stint has it.
+        let now = if co.job.is_some() { self.stint_record(c) } else { (0, 0) };
         co.history.iter().fold(now, |a, s| (a.0 + s.wins, a.1 + s.losses))
     }
 

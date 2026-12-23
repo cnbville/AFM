@@ -209,7 +209,9 @@ pub(crate) fn head(w: &World, t: TeamKey) -> Option<usize> {
 /// (`world::led`).
 pub(crate) fn career_wins(w: &World, c: usize) -> u32 {
     let co = &w.coaches[c];
-    co.wins + co.history.iter().map(|s| s.wins).sum::<u32>()
+    // The last job's count stays on him until the next; its stint has it.
+    let now = if co.job.is_some() { co.wins } else { 0 };
+    now + co.history.iter().map(|s| s.wins).sum::<u32>()
 }
 
 /// A story's subject for a player, a coach, a team's season, two teams.
