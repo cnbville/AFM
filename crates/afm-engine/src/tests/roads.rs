@@ -46,7 +46,7 @@ fn leaving_in_season_costs_your_name() {
     let Employer::College(p) = w.coaches[c].job.unwrap().employer else { panic!("a college seat") };
     // Mid-October, three wins and four losses in: the results are set by
     // hand, since a world this small has no teams to play them.
-    let mut cs = crate::world::college::new_season(&mut w);
+    let mut cs = crate::world::college::new_season(&w);
     cs.started = true;
     cs.results[p].wins = 3;
     cs.results[p].losses = 4;
