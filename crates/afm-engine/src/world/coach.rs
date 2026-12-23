@@ -230,6 +230,14 @@ impl Job {
     pub fn season_no(&self, season: i32) -> i32 {
         (season - self.first_season() + 1).max(1)
     }
+
+    /// The seasons he has coached in the job, for the screens. `shown` is the
+    /// newest season with a game played at his level (`World::season_shown`):
+    /// the football year turns in February, so from then to the first game
+    /// `World::year` is a season he hasn't coached yet.
+    pub fn seasons_coached(&self, shown: i32) -> i32 {
+        (shown - self.first_season() + 1).max(0)
+    }
 }
 
 /// A junior post (C36): the first rung below the coaching staff, held by

@@ -593,8 +593,11 @@ fn season_rest(w: &World, e: Employer, d: Date) -> Date {
         Employer::College(p) => match w.programs[p].division {
             Division::FBS => (Some(y.fbs_regular_end), Some(y.title_game)),
             Division::FCS => (Some(y.fcs_regular_end), y.fcs_rounds.last().copied()),
-            Division::JUCO => (Some(y.juco_regular_end), Some(y.juco_title)),
-            _ => (Some(y.d2_regular_end), y.d2_rounds.last().copied()),
+            Division::JUCO => (
+                Some(y.juco_regular_end),
+                crate::world::college::division_rounds(y, Division::JUCO, true).last().copied(),
+            ),
+            d => (Some(y.d2_regular_end), crate::world::college::division_rounds(y, d, false).last().copied()),
         },
         Employer::Nfl(_) => (y.nfl_weeks.last().copied(), Some(y.super_bowl)),
         Employer::HighSchool(s) => {

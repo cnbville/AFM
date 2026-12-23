@@ -369,6 +369,12 @@ pub struct Desk {
     /// The last recap of what happened while you were away (T4).
     #[serde(default)]
     pub recap: Option<Recap>,
+    /// Your players already told as ruled out for something other than an
+    /// injury (grades, a suspension, a transfer year, a team rule), so the
+    /// letter on the day he is ruled out comes once (screen gaps 12-22,
+    /// gap 7). A man who can play again leaves it.
+    #[serde(default)]
+    pub ruled_out: Vec<u32>,
 }
 
 /// Days mail is kept (10d): it clears the morning it turns 31 days old.
