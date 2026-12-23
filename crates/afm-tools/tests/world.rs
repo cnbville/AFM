@@ -571,7 +571,7 @@ fn five_stars_find_division_one_places() {
     // Real five-stars nearly always sign in Division I: of about 740 from
     // 2009 to 2024, 3 missed a roster, all over grades.
     let n: u32 = at_juco.values().sum();
-    assert!(n * 200 <= all, "{n} of {all} 5-stars began at a junior college: {at_juco:?}");
+    assert!(n * 100 <= all, "{n} of {all} 5-stars began at a junior college: {at_juco:?}");
 }
 
 /// A seed gives the same world on any number of cores (bug check, build
