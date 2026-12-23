@@ -8781,7 +8781,11 @@ impl Why {
 /// (`elsewhere::draws`).
 fn drawn(p: &Person) -> Option<Why> {
     let draw = super::elsewhere::draws(p)?;
-    Some(if draw == super::elsewhere::MORE_MONEY { Why::Money } else { Why::Stage })
+    Some(match draw {
+        super::elsewhere::COACHES_GONE => Why::CoachingChange,
+        super::elsewhere::MORE_MONEY => Why::Money,
+        _ => Why::Stage,
+    })
 }
 
 /// The market a window opens: every program's room without this window's
@@ -9678,10 +9682,13 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             }
         }
     }
-    // Before the winter window each school offers the starters it wants
-    // back what keeps them (the new NIL scheme, item 9).
+    // Before the winter window each staff makes its calls on its men (staff
+    // urgency), and each school offers the ones it wants back what keeps
+    // them, by those calls (the new NIL scheme, item 9).
+    let calls =
+        if which == PortalWindow::Winter { super::folk::roster_call::window_calls(w) } else { Default::default() };
     if which == PortalWindow::Winter {
-        super::nil_bid::keep_offers(w, label);
+        super::nil_bid::keep_offers(w, label, &calls);
     }
     // Each player reads his whole situation on the window's day (playtest
     // bug 15): his place next fall, your word, trust, mood, his money.
@@ -9689,8 +9696,11 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
     // The men each staff is moving on from are told before the winter
     // window (staff urgency): most enter it, in place of the program's
     // lean draws, so its expected entrants stay the same (spec 5).
-    let (mut told, cands): (std::collections::HashSet<usize>, Vec<(usize, f64)>) =
-        if which == PortalWindow::Winter { super::folk::roster_call::told_for_window(w) } else { Default::default() };
+    let (mut told, cands): (std::collections::HashSet<usize>, Vec<(usize, f64)>) = if which == PortalWindow::Winter {
+        super::folk::roster_call::told_for_window(w, calls)
+    } else {
+        Default::default()
+    };
     let (flow, ai_told): (Vec<f64>, Vec<usize>) = if told.is_empty() && cands.is_empty() {
         (vec![1.0; w.programs.len()], Vec::new())
     } else {
