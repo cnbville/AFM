@@ -66,28 +66,48 @@ pub struct PickBook {
     pub cfa: Vec<(i32, usize, usize, usize, f64)>,
     /// Minority coaches hired away as head coaches: (year, old team, offseasons there).
     pub diversity: Vec<(i32, usize, u32)>,
-    /// Picks forfeited for a supplemental draft choice: (draft year, round,
-    /// original team).
+    /// Picks given up for a supplemental draft choice or by a ruling of the
+    /// league office: (draft year, round, original team).
     #[serde(default)]
     pub forfeited: Vec<(i32, u32, usize)>,
 }
 
+/// Who owns a forfeited pick: nobody, so nobody can trade it, spend it or
+/// give it up again.
+pub const NOBODY: usize = usize::MAX;
+
 impl PickBook {
+    /// The club that holds a pick, `NOBODY` once it is forfeited.
     pub fn owner_of(&self, year: i32, round: u32, orig: usize) -> usize {
+        if self.forfeited.contains(&(year, round, orig)) {
+            return NOBODY;
+        }
         self.owner.get(&(year, round, orig)).copied().unwrap_or(orig)
     }
 }
 
-/// Hands over a pick (an offer sheet's compensation, a trade).
-/// A club gives up its own pick in a round of a coming draft (a
-/// supplemental draft choice): the pick it holds in that round, its own or
-/// one it acquired.
+/// A club gives up a pick in a round of a coming draft (a supplemental
+/// draft choice, a ruling of the league office): one it holds in that round,
+/// its own first. Nothing when it holds none.
 pub(crate) fn forfeit_pick(w: &mut World, team: usize, year: i32, round: u32) {
     let teams = super::super::franchise::active_teams_in(w, year);
-    let orig = teams.iter().copied().find(|&o| w.market.picks.owner_of(year, round, o) == team).unwrap_or(team);
-    w.market.picks.forfeited.push((year, round, orig));
+    let holds = |&o: &usize| w.market.picks.owner_of(year, round, o) == team;
+    if let Some(orig) = Some(team).filter(holds).or_else(|| teams.iter().copied().find(holds)) {
+        w.market.picks.forfeited.push((year, round, orig));
+    }
 }
 
+/// A forfeited pick given back (an appeal): the last one a club gave up in
+/// that round. Whether there was one.
+pub(crate) fn restore_pick(w: &mut World, team: usize, year: i32, round: u32) -> bool {
+    let b = &mut w.market.picks;
+    let held = |o: usize| b.owner.get(&(year, round, o)).copied().unwrap_or(o) == team;
+    let Some(k) = b.forfeited.iter().rposition(|f| f.0 == year && f.1 == round && held(f.2)) else { return false };
+    b.forfeited.remove(k);
+    true
+}
+
+/// Hands over a pick (an offer sheet's compensation, a trade).
 pub(crate) fn give_pick(w: &mut World, from: usize, to: usize, year: i32, round: u32) {
     // The giver's own pick in that round if he still has it, else one he
     // holds from another team.
@@ -131,7 +151,7 @@ pub(crate) fn board_owners(w: &World, year: i32, board: &mut Vec<(usize, u32)>, 
             (0..n).map(|i| full[((i as f64 / scale) as usize).min(full.len() - 1)]).collect()
         };
     }
-    // A pick given up in a supplemental draft is gone from the board.
+    // A forfeited pick is gone from the board.
     let lost: Vec<(u32, usize)> = w.market.picks.forfeited.iter().filter(|f| f.0 == year).map(|f| (f.1, f.2)).collect();
     if !lost.is_empty() {
         board.retain(|s| s.1 & COMP != 0 || !lost.contains(&(s.1, s.0)));

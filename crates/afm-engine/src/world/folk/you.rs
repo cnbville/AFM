@@ -276,7 +276,7 @@ pub(crate) fn head_for(w: &World, e: Employer, head: Option<usize>) -> Option<us
 
 /// A staff's best man, who coaches the games while its head coach is out
 /// (none of them out himself).
-fn stand_in(w: &World, e: Employer) -> Option<usize> {
+pub(crate) fn stand_in(w: &World, e: Employer) -> Option<usize> {
     match e {
         Employer::College(p) => crate::world::staff::interim(w, p),
         Employer::Nfl(t) => super::takeover::nfl_coordinator(w, t),

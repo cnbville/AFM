@@ -163,8 +163,9 @@ pub fn synthetic_team_people(
     finish_team(name, level, raw, &mut rng, seed, scheme)
 }
 
-/// Depth spots, game players and a staff for a team's players.
-fn finish_team(
+/// Depth spots, game players and a staff for a team's players, each with
+/// what he knows of the playbook and his seasons of games.
+pub fn finish_team(
     name: &str,
     level: Level,
     mut raw: Vec<(crate::player::Player, f64, f64)>,
