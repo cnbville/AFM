@@ -160,10 +160,9 @@ fn look(w: &World, team: Team, prev: Option<&Seen>) -> Seen {
         .map(|&i| {
             let p = &w.people[i];
             let id = p.player.id;
-            let key = same_day.and_then(|s| s.roster.iter().find(|m| m.id == id)).map_or_else(
-                || captains.contains(&i) || crate::world::folk::seen::starter(w, i),
-                |m| m.key,
-            );
+            let key = same_day
+                .and_then(|s| s.roster.iter().find(|m| m.id == id))
+                .map_or_else(|| captains.contains(&i) || crate::world::folk::seen::starter(w, i), |m| m.key);
             Man { id, name: p.name.clone(), pos: p.player.position.name().to_string(), key }
         })
         .collect();
@@ -262,7 +261,11 @@ fn compare(w: &World, prev: &Seen, now: &Seen) -> Vec<News> {
     }
     let man = |id: u32| now.roster.iter().chain(prev.roster.iter()).find(|m| m.id == id);
     let who = |m: &Man| {
-        if m.key { format!("{} ({}, a starter)", player_link(m.id, &m.name), m.pos) } else { format!("{} ({})", player_link(m.id, &m.name), m.pos) }
+        if m.key {
+            format!("{} ({}, a starter)", player_link(m.id, &m.name), m.pos)
+        } else {
+            format!("{} ({})", player_link(m.id, &m.name), m.pos)
+        }
     };
     let rank = |m: &Man| if m.key { 0 } else { 1 };
     let short = |m: &Man| format!("{} ({})", player_link(m.id, &m.name), m.pos);
@@ -272,11 +275,16 @@ fn compare(w: &World, prev: &Seen, now: &Seen) -> Vec<News> {
         let Some((days, what)) = out_days(w, i) else { continue };
         let weeks = (days + 6) / 7;
         out.push(
-            News::new(w, format!("hurt:{id}:{}", today.0), Group::Hurt, format!("{} is out about {weeks} weeks", who(m)))
-                .note(format!("{what}."))
-                .short(short(m))
-                .rank(rank(m))
-                .about(0, id),
+            News::new(
+                w,
+                format!("hurt:{id}:{}", today.0),
+                Group::Hurt,
+                format!("{} is out about {weeks} weeks", who(m)),
+            )
+            .note(format!("{what}."))
+            .short(short(m))
+            .rank(rank(m))
+            .about(0, id),
         );
     }
     // Into the portal, and off the roster (one line a man: leaving takes
@@ -321,7 +329,8 @@ fn compare(w: &World, prev: &Seen, now: &Seen) -> Vec<News> {
         if old.is_some_and(|o| o.1 == s.1) {
             continue;
         }
-        let n = News::new(w, format!("staff:{}:{}", s.0, s.1), Group::Staff, format!("{} is your new {}", line(s), s.0));
+        let n =
+            News::new(w, format!("staff:{}:{}", s.0, s.1), Group::Staff, format!("{} is your new {}", line(s), s.0));
         out.push(match old {
             Some(o) => n.note(format!("{} is gone.", o.1)),
             None => n,
@@ -333,8 +342,13 @@ fn compare(w: &World, prev: &Seen, now: &Seen) -> Vec<News> {
     }
     for o in prev.staff.iter().filter(|o| !now.staff.iter().any(|s| s.0 == o.0)) {
         out.push(
-            News::new(w, format!("staff:{}:open:{}", o.0, today.0), Group::Staff, format!("{} left: no {} yet", line(o), o.0))
-                .note("The job is open."),
+            News::new(
+                w,
+                format!("staff:{}:open:{}", o.0, today.0),
+                Group::Staff,
+                format!("{} left: no {} yet", line(o), o.0),
+            )
+            .note("The job is open."),
         );
     }
     // Your job.
@@ -355,8 +369,13 @@ fn compare(w: &World, prev: &Seen, now: &Seen) -> Vec<News> {
     }
     if !prev.boss.is_empty() && !now.boss.is_empty() && prev.boss != now.boss {
         out.push(
-            News::new(w, format!("job:boss:{}", now.boss), Group::Job, format!("{} is your new athletic director", now.boss))
-                .note(format!("{} is out. A new boss reads your goals afresh.", prev.boss)),
+            News::new(
+                w,
+                format!("job:boss:{}", now.boss),
+                Group::Job,
+                format!("{} is your new athletic director", now.boss),
+            )
+            .note(format!("{} is out. A new boss reads your goals afresh.", prev.boss)),
         );
     }
     out

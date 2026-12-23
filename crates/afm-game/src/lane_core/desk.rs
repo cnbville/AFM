@@ -693,8 +693,7 @@ fn recap_json(w: &World, r: &Recap) -> Value {
     let moments = |kind: &str| -> Option<Value> {
         let mut rows: Vec<(usize, &Reveal)> = r.reveals.iter().enumerate().filter(|(_, x)| x.kind == kind).collect();
         let first = rows.first()?.1;
-        let title =
-            RECAP_GROUPS.iter().find(|g| g.0 == kind).map_or_else(|| first.kicker.clone(), |g| g.1.to_string());
+        let title = RECAP_GROUPS.iter().find(|g| g.0 == kind).map_or_else(|| first.kicker.clone(), |g| g.1.to_string());
         rows.sort_by_key(|(k, x)| (x.date, *k));
         let rows: Vec<Value> = rows
             .into_iter()
@@ -764,8 +763,11 @@ fn news_rows(w: &World, r: &Recap, g: afm_engine::world::yours::Group) -> Vec<Va
     let mut rows: Vec<Value> = list.iter().filter(|n| !fold || n.rank == 0).map(|n| row(n)).collect();
     if fold {
         let rest: Vec<&&afm_engine::world::yours::News> = list.iter().filter(|n| n.rank > 0).collect();
-        let mut names: Vec<String> =
-            rest.iter().take(FOLD_NAMES).map(|n| if n.short.is_empty() { n.text.clone() } else { n.short.clone() }).collect();
+        let mut names: Vec<String> = rest
+            .iter()
+            .take(FOLD_NAMES)
+            .map(|n| if n.short.is_empty() { n.text.clone() } else { n.short.clone() })
+            .collect();
         if rest.len() > FOLD_NAMES {
             names.push(format!("and {} others", rest.len() - FOLD_NAMES));
         }
@@ -853,4 +855,49 @@ pub fn quiet(w: &World) -> usize {
 /// arrives at its stamp; `world::desk::arrived`).
 pub fn shown(w: &World, m: &Mail) -> bool {
     afm_engine::world::desk::arrived(w, m)
+}
+
+#[cfg(test)]
+mod recap_tests {
+    use super::*;
+    use afm_engine::calendar::Moment;
+    use afm_engine::world::WorldOptions;
+    use afm_engine::world::desk::Also;
+    use afm_engine::world::yours::{Group, News};
+
+    /// The recap leads with your games, then who was hurt, left and
+    /// joined, then your staff's lines (gap 6), and a long group folds its
+    /// lesser rows into one.
+    #[test]
+    fn the_recap_leads_with_your_games_and_folds_long_groups() {
+        let w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+        let at = |k: u16| Moment { date: w.today, minute: 600 + k };
+        let n = |key: String, g: Group, rank: u8, k: u16| News { at: at(k), rank, ..News::new(&w, key, g, "line") };
+        let mut news = vec![n("game:0".into(), Group::Results, 0, 0), n("star".into(), Group::Lost, 0, 1)];
+        news.extend((0..9).map(|k| n(format!("out:{k}"), Group::Lost, 1, 2 + k)));
+        let r = Recap {
+            from: at(0),
+            to: at(100),
+            reveals: Vec::new(),
+            seen: false,
+            also: vec![Also {
+                kind: "staff".into(),
+                at: at(50),
+                text: "A meeting".into(),
+                refs: Vec::new(),
+                program: None,
+                nfl_team: None,
+                note: String::new(),
+            }],
+            news,
+        };
+        let v = recap_json(&w, &r);
+        let kinds: Vec<&str> = v["groups"].as_array().unwrap().iter().map(|g| g["kind"].as_str().unwrap()).collect();
+        assert_eq!(kinds, ["games", "left", "staff"], "{v}");
+        let left = v["groups"][1]["rows"].as_array().unwrap();
+        assert_eq!(left.len(), 2, "the starter on his own row, nine others in one: {left:?}");
+        assert!(left[1]["x"].as_str().unwrap().starts_with("9 more:"), "{left:?}");
+        assert_eq!(left[0]["tok"], "Out");
+        assert_eq!(v["count"], 12);
+    }
 }

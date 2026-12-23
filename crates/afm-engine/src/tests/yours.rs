@@ -22,8 +22,7 @@ fn nfl_career() -> (World, usize) {
 }
 
 fn game(w: &World, t: usize, other: usize, score: [i32; 2]) -> SeatGame {
-    let mut stats = GameStats::default();
-    stats.score = score;
+    let stats = GameStats { score, ..Default::default() };
     SeatGame {
         date: w.today,
         level: crate::calendar::Level::Nfl,
@@ -78,7 +77,9 @@ fn the_watcher_tells_what_changed_on_your_team() {
     let left = of(Group::Lost);
     assert!(left.iter().any(|n| n.about == Some((0, cut_id)) && n.note == "A free agent."), "{told:?}");
     assert!(
-        of(Group::Staff).iter().any(|n| n.text.contains("offensive coordinator") && n.about == Some((1, new_oc as u32))),
+        of(Group::Staff)
+            .iter()
+            .any(|n| n.text.contains("offensive coordinator") && n.about == Some((1, new_oc as u32))),
         "{told:?}"
     );
     assert!(told.iter().all(|n| n.weight == Weight::Recap), "the watcher only fills the recap");

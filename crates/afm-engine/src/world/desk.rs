@@ -481,7 +481,9 @@ impl Desk {
                 r.also.extend(rows);
                 r.to = to;
             }
-            None => self.recap = Some(Recap { from, to, reveals: Vec::new(), seen: false, also: rows, news: Vec::new() }),
+            None => {
+                self.recap = Some(Recap { from, to, reveals: Vec::new(), seen: false, also: rows, news: Vec::new() })
+            }
         }
     }
 

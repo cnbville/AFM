@@ -59,7 +59,13 @@ impl Before {
     pub fn take(w: &World) -> Before {
         Before {
             from: w.now(),
-            open: decisions::open(w).into_iter().map(|d| { let due = due(&d); (d.source, d.what, d.if_not, due) }).collect(),
+            open: decisions::open(w)
+                .into_iter()
+                .map(|d| {
+                    let due = due(&d);
+                    (d.source, d.what, d.if_not, due)
+                })
+                .collect(),
             handed: w.folk.scenes.iter().filter(|s| s.done && s.handed.is_some()).map(|s| s.id).collect(),
         }
     }
