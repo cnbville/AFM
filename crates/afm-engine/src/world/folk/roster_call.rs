@@ -744,7 +744,7 @@ pub fn club_calls(w: &World, t: usize) -> Vec<Call> {
 pub fn club_calls_at(w: &World, t: usize, marks: Option<&LevelMarks>) -> Vec<Call> {
     let team = Team::Nfl(t);
     let table = growth::cached(w);
-    if Team::seat(w) == Some(team) {
+    if Team::run(w) == Some(team) {
         return calls_by(w, team, &table, &|i, c| your_read(w, i, c).map(|r| r.0), &|i| his_coach(w, i), marks);
     }
     calls_by(w, team, &table, &|i, _| Some(ai_read(w, i)), &|i| his_coach(w, i), marks)
@@ -983,7 +983,7 @@ fn meeting_days(w: &World, team: Team) -> Vec<(Date, Occasion)> {
 /// Each day: your staff's roster meeting on its day (Cain: "whenever it
 /// makes sense, like the first meetings, before portals etc").
 pub(crate) fn day(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     for (day, occ) in meeting_days(w, team) {
         if day != d {
             continue;
@@ -1127,8 +1127,9 @@ fn tell(w: &mut World, i: usize, today: Date) {
 /// The order a staff cuts in to reach a limit: the men it would move on
 /// from, the furthest under their bar first; then, when they aren't enough,
 /// the men it would bring somebody in over but keep, the backups it would
-/// keep and the starters, each group the same way. Before 2026-12-23 it stopped at the first group, so a trim
-/// could leave a roster over its limit.
+/// keep and the starters, each group the same way. Before 2026-12-23 it
+/// stopped at the first two groups, so a trim could leave a roster over its
+/// limit.
 pub(crate) fn cut_order(calls: &[Call]) -> Vec<&Call> {
     let turn = |c: &Call| match (c.mv, c.job) {
         (Move::MoveOn, _) => 0,
@@ -1189,7 +1190,7 @@ type ProgramCalls = (usize, Vec<(usize, f64)>, Vec<(u8, u8)>);
 /// it has (`Folk.over`, read by the portal market).
 pub(crate) fn told_for_window(w: &mut World) -> (HashSet<usize>, Vec<(usize, f64)>) {
     let mut told = HashSet::new();
-    let seat = match Team::seat(w) {
+    let seat = match Team::run(w) {
         Some(Team::College(j)) => Some(j),
         _ => None,
     };
