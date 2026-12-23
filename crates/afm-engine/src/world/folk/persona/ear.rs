@@ -742,6 +742,10 @@ pub struct Turn {
     /// Open promises of yours this line went back on (P1's indexes), broken
     /// in `apply` with the promise layer's cost (talk replies item 6).
     pub broken: Vec<u32>,
+    /// Open plans you told him that this line changes, by their place in
+    /// `Folk.plans`: he heard it from you, so `apply` costs half
+    /// (`plans::changed`).
+    pub changed: Vec<u32>,
     /// What this line settled, for the talk's settled list (talk replies
     /// item 11): "agreed: ...", "promised: ...", "refused: ...", "open: ...".
     pub settled: Vec<String>,

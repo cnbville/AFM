@@ -1486,7 +1486,7 @@ fn make_with(
             _ => 0.0,
         };
         if by != 0.0 {
-            w.folk.mine.nudge(boss.key(), by);
+            crate::world::folk::boss::nudge(w, t, by);
         }
         let writers = match mv {
             Move::Quiet => -0.015,

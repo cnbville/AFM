@@ -179,10 +179,83 @@ pub fn boss(w: &World, team: Team) -> Cast {
     cast::get(w, CastRef::new(team, cast::boss_role(team), 0))
 }
 
-/// His trust in you, 0-1.
-pub fn trust(w: &World, team: Team) -> f32 {
+/// Whose trust in you your job at this team rests on: your boss's, or your
+/// head coach's when you are his assistant.
+fn answer_to(w: &World, team: Team) -> u64 {
+    match w.your_boss() {
+        Some(hc) if Team::seat(w) == Some(team) => super::coach_key(hc),
+        _ => boss(w, team).key(),
+    }
+}
+
+/// The man you answer to at a team, for the screens: your boss, or your head
+/// coach when you're his assistant.
+pub struct Over {
+    pub name: String,
+    pub link: String,
+    pub title: String,
+    pub she: bool,
+    /// The year he took his job.
+    pub since: i32,
+    /// The world's coach he is, when he is your head coach.
+    pub coach: Option<usize>,
+    /// Your boss as the cast keeps him, when he isn't.
+    pub cast: Option<Cast>,
+    /// His trust in you (0-1) and what it means in words.
+    pub trust: f32,
+    pub words: String,
+}
+
+pub fn over_you(w: &World, team: Team) -> Over {
+    let trust = trust(w, team);
+    if let Some(hc) = w.your_boss().filter(|_| Team::seat(w) == Some(team)) {
+        let c = &w.coaches[hc];
+        return Over {
+            name: c.name.clone(),
+            link: super::coach_link(w, hc),
+            title: "Head coach".into(),
+            she: false,
+            since: c.job.map_or(w.year, |j| j.first_season()),
+            coach: Some(hc),
+            cast: None,
+            trust,
+            words: head_words(trust).into(),
+        };
+    }
     let b = boss(w, team);
-    w.folk.mine.trust_of(b.key()).unwrap_or(0.5)
+    Over {
+        name: b.name.clone(),
+        link: b.link(),
+        title: b.title.clone(),
+        she: b.she,
+        since: b.since,
+        coach: None,
+        trust,
+        words: trust_words(trust, b.she),
+        cast: Some(b),
+    }
+}
+
+/// Where you stand with your head coach, as his assistant, in one sentence.
+fn head_words(t: f32) -> &'static str {
+    match t {
+        t if t >= 0.75 => "He leans on you and says so to the staff.",
+        t if t >= 0.6 => "He is pleased with your work.",
+        t if t >= 0.45 => "He is watching how you do.",
+        t if t >= 0.3 => "He is losing patience with you.",
+        _ => "He is thinking about a change at your job.",
+    }
+}
+
+/// The trust in you of the man you answer to, 0-1.
+pub fn trust(w: &World, team: Team) -> f32 {
+    w.folk.mine.trust_of(answer_to(w, team)).unwrap_or(0.5)
+}
+
+/// Moves the trust in you of the man you answer to.
+pub(crate) fn nudge(w: &mut World, team: Team, by: f32) {
+    let key = answer_to(w, team);
+    w.folk.mine.nudge(key, by);
 }
 
 /// How the people you answer to feel about you, in a few words: one scale
@@ -1124,9 +1197,13 @@ fn meeting_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
 }
 
 /// You ask your boss for a meeting (topic 12): once a month at most; the
-/// ask itself costs nothing but an hour.
+/// ask itself costs nothing but an hour. An assistant's word is with his
+/// head coach, a sit-down in his office (`persona::office::sit`).
 pub fn request_meeting(w: &mut World) -> Result<u32, String> {
-    let team = Team::seat(w).ok_or("You have no job.")?;
+    if let Some(hc) = w.your_boss() {
+        return super::persona::office::sit::start(w, super::persona::Them::Coach(hc), None);
+    }
+    let team = Team::to_run(w, "Taking something to the people above him")?;
     let today = w.today;
     if w.folk.scenes.iter().any(|s| s.kind == Kind::BossMeeting && s.c == 3 && s.date.days_to(today) < 30) {
         let pro =
@@ -1444,7 +1521,7 @@ pub fn review_push(w: &World, c: usize) -> f64 {
     if w.career.as_ref().map(|x| x.coach) != Some(c) {
         return 0.0;
     }
-    let Some(team) = Team::seat(w) else { return 0.0 };
+    let Some(team) = Team::run(w) else { return 0.0 };
     let t = trust(w, team) as f64;
     let missed = w.folk.goals.iter().filter(|g| g.season == w.year - 1 && g.met == Some(false)).count() as f64;
     let met = w.folk.goals.iter().filter(|g| g.season == w.year - 1 && g.met == Some(true)).count() as f64;
@@ -1455,7 +1532,7 @@ pub fn review_push(w: &World, c: usize) -> f64 {
 /// update for your program): low trust and broken promises raise the
 /// chance he walks away (up to +6 points).
 pub fn booster_push(w: &World, p: usize) -> f64 {
-    if Team::seat(w) != Some(Team::College(p)) {
+    if Team::run(w) != Some(Team::College(p)) {
         return 0.0;
     }
     let team = Team::College(p);
@@ -1499,7 +1576,7 @@ pub fn meeting_days(w: &World, team: Team, season: i32) -> Option<(Date, Date, D
 /// The meetings on the calendar: before the season, at midseason and after
 /// the last game.
 pub(crate) fn day(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     // A develop goal takes the young men you start the season with.
     super::develop::day(w, team, d);
     let Some(since) = w.folk.mine.since else { return };
