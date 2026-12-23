@@ -64,7 +64,7 @@ fn next_slot(list: &[HsAssistant]) -> u32 {
 fn stipend(w: &World, h: usize, coordinator: bool, key: u64) -> u32 {
     let rich = w.high_schools[h].resources;
     let lead = if coordinator { 1500.0 } else { 0.0 };
-    let noise = 800.0 * key_normal(w.options.seed as u64 ^ 0x5717_E9D, key);
+    let noise = 800.0 * key_normal(w.options.seed as u64 ^ 0x0571_7E9D, key);
     (2500.0 + 5500.0 * rich + lead + noise).max(1000.0) as u32
 }
 
@@ -220,7 +220,7 @@ pub(crate) fn year(w: &mut World) {
     for a in &k.hs_staff {
         let key = a.key() ^ (year as u64) << 48;
         let age = a.age_on(today) as f64;
-        let u = key_uniform(seed ^ 0x45A5_7E9, key);
+        let u = key_uniform(seed ^ 0x045A_57E9, key);
         let step = key_uniform(seed ^ 0x0045_C00D, key ^ 0x51E9);
         match a.coach {
             // The world retires a coordinator; stepping away is the AI
@@ -754,24 +754,20 @@ pub fn let_go(w: &mut World, slot: u32) -> Result<String, String> {
 /// work.
 pub(crate) fn after_load(w: &mut World) {
     let Some(k) = w.career.as_mut() else { return };
-    let mut next = k.hs_staff.iter().map(|a| a.slot).filter(|&s| s != u32::MAX).map(|s| s + 1).max().unwrap_or(0);
-    for a in k.hs_staff.iter_mut().filter(|a| a.slot == u32::MAX) {
+    let first = k.hs_staff.iter().map(|a| a.slot).filter(|&s| s != u32::MAX).map(|s| s + 1).max().unwrap_or(0);
+    for (next, a) in (first..).zip(k.hs_staff.iter_mut().filter(|a| a.slot == u32::MAX)) {
         a.slot = next;
-        next += 1;
     }
     let Some(h) = w.seat_school() else { return };
     if w.career.as_ref().is_some_and(|k| k.role.is_some()) {
         return;
     }
-    loop {
-        let Some((i, a)) = w
-            .career
-            .as_ref()
-            .and_then(|k| k.hs_staff.iter().enumerate().find(|(_, a)| a.coordinator.is_some() && a.coach.is_none()))
-            .map(|(i, a)| (i, a.clone()))
-        else {
-            break;
-        };
+    while let Some((i, a)) = w
+        .career
+        .as_ref()
+        .and_then(|k| k.hs_staff.iter().enumerate().find(|(_, a)| a.coordinator.is_some() && a.coach.is_none()))
+        .map(|(i, a)| (i, a.clone()))
+    {
         let off = a.coordinator == Some(true);
         let role = if off { Role::OffensiveCoordinator } else { Role::DefensiveCoordinator };
         let held = if off { w.high_schools[h].oc } else { w.high_schools[h].dc };

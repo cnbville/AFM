@@ -1511,7 +1511,7 @@ fn staff(w: &World) -> Value {
 /// not confirmed).
 fn hs_read(w: &World, teaching: f64, wide: f64, key: u64) -> [u8; 2] {
     // A keyed draw about 0 (four mixed uniforms, about a normal's spread).
-    let mut x = w.options.seed as u64 ^ 0x4A5E_AD ^ key;
+    let mut x = w.options.seed as u64 ^ 0x004A_5EAD ^ key;
     let mut sum = 0.0;
     for _ in 0..4 {
         x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
