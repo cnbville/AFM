@@ -130,7 +130,9 @@ def nfl(folder):
                 sd, hs, q = f(r["score_differential"]), f(r["half_seconds_remaining"]), f(r["qtr"])
                 if down is None or togo is None or sd is None or hs is None or q is None or down > 3:
                     continue
-                passing = r["play_type"] == "pass"
+                # nflverse files a scramble under play_type "run"; it was a
+                # pass call.
+                passing = r["play_type"] == "pass" or r["qb_scramble"] == "1"
                 fb = fine_b(hs, q)
                 for k in keys(down, togo, sd, hs, q, fb):
                     rows[k][0] += passing

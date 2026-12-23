@@ -7318,7 +7318,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let weigh = |j: usize, k: usize, gross: f64| -> f64 {
         let prog = &programs[j];
         let p = &w.people[pool[k].person];
-        cleared(prog, w.today, gross, go_top_recruit(w, j, p), go_free == Some(j)) * term_of(j, k, gross).1
+        cleared(prog, &w.changes, w.today, gross, go_top_recruit(w, j, p), go_free == Some(j)) * term_of(j, k, gross).1
             + super::ncaa::booster_cash(prog, pool[k].person) * rich(j)
     };
     // A school's offer: (what he weighs, the bid itself). A rising program
@@ -8395,7 +8395,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let s = if b > 0.0 { (super::ncaa::school_pot(prog, today) / b).clamp(0.0, 1.0) } else { 0.0 };
                     let coll = held_gross[k] * (1.0 - s);
                     let top = go_top_recruit(w, j, &w.people[i]);
-                    let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today));
+                    let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today), &w.changes);
                     let r = super::nil_bid::review(today, coll, top, room, go_free == Some(j));
                     super::nil_bid::count_in(&mut w.log, coll, &r);
                     w.programs[j].collective.moved += r.moved;
@@ -8854,6 +8854,7 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
                     None if super::ncaa::two_pots(today) => 0.0,
                     None => cleared(
                         &w.programs[j],
+                        &w.changes,
                         today,
                         budget * v / pool.max(1e-9),
                         go_top_now(w, j, &w.people[i], &medians),
@@ -10747,8 +10748,14 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
     // weighs with him as a recruit's does.
     let buyout = p.cal.nil_buyout.max(0.0);
     let weigh = |s: &Suitor, g: f64| -> f64 {
-        cleared(&w.programs[s.0], w.today, (g - buyout).max(0.0), go_top(w, s.0, p, s.3, s.4), go_free == Some(s.0))
-            * portal_term(w, p, s.3, s.4, money.left, g - buyout).1
+        cleared(
+            &w.programs[s.0],
+            &w.changes,
+            w.today,
+            (g - buyout).max(0.0),
+            go_top(w, s.0, p, s.3, s.4),
+            go_free == Some(s.0),
+        ) * portal_term(w, p, s.3, s.4, money.left, g - buyout).1
     };
     // Each AI suitor's top bid and its appeal without the money terms.
     let tops: Vec<Option<f64>> = out.iter().map(|s| s.6).collect();
@@ -11595,7 +11602,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             let s = if b > 0.0 { (super::ncaa::school_pot(prog, today) / b).clamp(0.0, 1.0) } else { 0.0 };
             let coll = (g - buyout).max(0.0) * (1.0 - s);
             let top = go_top(w, j, &w.people[i], role, edge);
-            let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today));
+            let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today), &w.changes);
             let r = super::nil_bid::review(today, coll, top, room, nil_go_free(w) == Some(j));
             super::nil_bid::count(w, coll, &r);
             w.programs[j].collective.moved += r.moved;
@@ -11809,7 +11816,14 @@ pub(crate) fn nil_go(today: Date, deal: f64, top: f64) -> f64 {
 /// collective's, and nothing reviews it.
 /// `free`: sandbox mode's NIL Go switch on your program (`nil_go_free`),
 /// where NIL Go clears the collective's part in full.
-pub(crate) fn pots(prog: &Program, today: Date, money: f64, top: f64, free: bool) -> (f64, f64) {
+pub(crate) fn pots(
+    prog: &Program,
+    rules: &crate::calendar::ChangeState,
+    today: Date,
+    money: f64,
+    top: f64,
+    free: bool,
+) -> (f64, f64) {
     let total = prog.collective.budget;
     let s = if total > 0.0 { (super::ncaa::school_pot(prog, today) / total).clamp(0.0, 1.0) } else { 0.0 };
     let school = money * s;
@@ -11818,15 +11832,22 @@ pub(crate) fn pots(prog: &Program, today: Date, money: f64, top: f64, free: bool
     }
     // What NIL Go denies moves into football's revenue share as far as the
     // room under the cap goes (the new NIL scheme, item 11).
-    let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today));
+    let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today), rules);
     let r = super::nil_bid::review(today, money - school, top, room, false);
     (school + r.moved, r.cleared)
 }
 
 /// The money a player gets from a program's usual offer once NIL Go has
 /// read the collective's part (B18).
-pub(crate) fn cleared(prog: &Program, today: Date, money: f64, top: f64, free: bool) -> f64 {
-    let (s, c) = pots(prog, today, money, top, free);
+pub(crate) fn cleared(
+    prog: &Program,
+    rules: &crate::calendar::ChangeState,
+    today: Date,
+    money: f64,
+    top: f64,
+    free: bool,
+) -> f64 {
+    let (s, c) = pots(prog, rules, today, money, top, free);
     s + c
 }
 
@@ -12725,7 +12746,8 @@ pub(crate) fn portal_nil(
         * super::legacy::college::split_q(w, j, 1)
         * super::sports_act::bid_share(w, j, p)
         * super::recruit_risk::bid_share(w, j, p);
-    let (school, coll) = pots(prog, w.today, gross, super::nil_bid::range_top(w, j, p, Some(role), edge), free);
+    let (school, coll) =
+        pots(prog, &w.changes, w.today, gross, super::nil_bid::range_top(w, j, p, Some(role), edge), free);
     (school, coll, gross)
 }
 
@@ -12907,7 +12929,8 @@ pub(crate) fn nil_payouts(w: &mut World) {
                         Some(x) => (0.0, x),
                         None => {
                             let top = nil_bid::range_top(w, j, &w.people[i], row.role, row.edge);
-                            let room = if two { super::ncaa::share_room(&w.programs[j], year) } else { 0.0 };
+                            let room =
+                                if two { super::ncaa::share_room(&w.programs[j], year, &w.changes) } else { 0.0 };
                             let r = nil_bid::review(today, row.coll, top, room, go_free == Some(j));
                             nil_bid::count(w, row.coll, &r);
                             w.programs[j].collective.moved += r.moved;
@@ -13379,7 +13402,7 @@ pub(crate) fn usual_nil_parts(w: &World, j: usize, i: usize) -> (f64, f64) {
     let (top, floor) = recruit_bid(w, j, i);
     let rival = p.cal.offers.iter().filter(|&&k| k != j).map(|&k| recruit_top(w, k, i)).fold(0.0, f64::max);
     let money = super::nil_bid::price(top, rival).max(floor);
-    pots(prog, w.today, money, go_top_recruit(w, j, p), nil_go_free(w) == Some(j))
+    pots(prog, &w.changes, w.today, money, go_top_recruit(w, j, p), nil_go_free(w) == Some(j))
 }
 
 /// Program `j`'s top bid for recruit `i` (the new NIL scheme, items 6 and

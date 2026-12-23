@@ -459,6 +459,13 @@ impl Memory {
         (x + 1.0) / (self.snaps_seen + 4.0)
     }
 
+    /// The share of the coverages seen, on film and today, with two deep
+    /// safeties.
+    pub fn two_high(&self) -> f64 {
+        self.cov_seen.iter().enumerate().filter(|(k, _)| Coverage::ALL[*k].high() == 2).map(|x| x.1).sum::<f64>()
+            / self.cov_seen.iter().sum::<f64>().max(1.0)
+    }
+
     /// Their looks on film, against how their system lines up (`guess`).
     fn learn_looks(&mut self, looks: &[[f64; 2]], nfl: bool) {
         let scheme = self.opp_scheme.unwrap_or(OffScheme::WestCoast);
@@ -638,11 +645,15 @@ pub struct OffCtx {
     /// roster is read (a draft of your call sheet before the week).
     #[serde(skip)]
     pub fit: super::roster_fit::OffFit,
+    /// The share of throws his quarterback will take to a run at the line
+    /// on a kill down (`flow::kill_share`).
+    #[serde(default)]
+    pub kill: f64,
 }
 
 impl OffCtx {
     /// A typical roster with nothing asked of the caller.
-    pub(super) fn plain() -> OffCtx {
+    pub(crate) fn plain() -> OffCtx {
         OffCtx {
             has_fb: true,
             te_count: 3,
@@ -656,6 +667,7 @@ impl OffCtx {
             lean: Lean::default(),
             players: 11,
             fit: Default::default(),
+            kill: 0.0,
         }
     }
 }
@@ -886,6 +898,13 @@ pub fn call_offense_memo(
     if sit.togo <= 1.0 && sit.down >= 3 {
         p_pass = p_pass.min(0.45);
     }
+    // The table counts plays as they were run. With the check to a run
+    // against two high on, some of his throws end as runs, so he sends in
+    // more of them: the look decides which snaps are the runs, not how many
+    // there are.
+    if kill_down(sit) {
+        p_pass /= 1.0 - ctx.kill;
+    }
     let p_pass = clamp(p_pass, 0.03, 0.97);
     let mut pass = rng.chance(p_pass);
     let strength = if rng.chance(0.5) { 1.0 } else { -1.0 };
@@ -1085,6 +1104,16 @@ pub(super) fn look_share(scheme: OffScheme, ctx: &OffCtx, f: &Formation, short: 
 const TELL_COMMON: f64 = 0.15;
 const TELLS_YEAR: i32 = 2026;
 
+/// A down the check to a run against two high fits: a run can keep the
+/// offense on schedule there. Longer than that a run gives the down away
+/// whatever the shell: real NFL runs on second and 8 or more lose 0.08 to
+/// 0.12 points against any box while throws gain 0.09 to 0.13, and offenses
+/// throw on 91% of them into a five-man box, 71% into six (11 personnel in
+/// the gun, close games, nflverse participation data 2023-25).
+pub(crate) fn kill_down(sit: &Situation) -> bool {
+    sit.down <= 2 && sit.togo <= if sit.down == 1 { 10.0 } else { 6.0 }
+}
+
 /// A short-yardage call: third or fourth and two or less, or the ball
 /// inside the three.
 pub(crate) fn short_call(sit: &Situation) -> bool {
@@ -1263,9 +1292,7 @@ pub(super) fn fake_lean(scheme: OffScheme) -> f64 {
 
 /// The coordinator's reason, as he'd say it (topic 6.6).
 fn call_why(staff: &Staff, mem: &Memory, sit: &Situation, call: &OffCall) -> &'static str {
-    let cover_two =
-        mem.cov_seen.iter().enumerate().filter(|(k, _)| Coverage::ALL[*k].high() == 2).map(|x| x.1).sum::<f64>()
-            / mem.cov_seen.iter().sum::<f64>().max(1.0);
+    let cover_two = mem.two_high();
     let blitz = mem.rate(mem.blitzes);
     match call.kind {
         PlayKind::Run(_) if cover_two > 0.55 => "they keep two safeties deep, so the box is light",
