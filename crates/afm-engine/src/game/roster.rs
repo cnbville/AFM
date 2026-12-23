@@ -771,8 +771,15 @@ pub const CHECKS: [&str; 4] = [
     "Out of a run into a loaded box",
     "Out of a throw, to the run, against a light box with two deep",
     "Hot throw against Cover 0",
-    "To the run against two high on early downs",
+    "To the run against two high, on 1st and 10 or 2nd and 6 or less",
 ];
+
+/// The share of a defense's coverages on film with two deep safeties.
+pub fn two_high_share(film: &Film) -> f32 {
+    use super::playbook::Coverage;
+    let all: f32 = film.cov.iter().sum::<f32>().max(1.0);
+    Coverage::ALL.iter().filter(|c| c.high() == 2).map(|c| film.cov[*c as usize]).sum::<f32>() / all
+}
 
 /// The staff's own checks for an opponent (G19), as bits of `CHECKS`: the
 /// hot throw when their film shows Cover 0 on one snap in twelve or more,
@@ -782,7 +789,7 @@ pub fn staff_checks(film: &Film) -> u8 {
     use super::playbook::Coverage;
     let all: f32 = film.cov.iter().sum::<f32>().max(1.0);
     let zero = film.cov[Coverage::Cover0 as usize] / all;
-    let two: f32 = Coverage::ALL.iter().filter(|c| c.high() == 2).map(|c| film.cov[*c as usize]).sum::<f32>() / all;
+    let two = two_high_share(film);
     (if zero >= 0.08 { 4 } else { 0 }) | (if two >= 0.5 { 8 } else { 0 })
 }
 

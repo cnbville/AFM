@@ -235,6 +235,7 @@ mod school_choice;
 mod scoreboard;
 mod scouting;
 mod search_interest;
+mod second_long;
 mod senior_enrollment;
 mod service_academies;
 mod side_read;

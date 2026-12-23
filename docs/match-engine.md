@@ -6398,3 +6398,41 @@ A world's teams throw deep on 16.1% of first and 10 (real 15.9%; 12.0% before) a
 - The test league throws and scores less than a world's teams at FBS, so size passing on both.
 
 Sizes proposed, not confirmed.
+
+## Second and long (2026-12-22)
+
+**Real.** NFL offenses in close games (within 8, the first three quarters, outside the last two minutes of a half) drop back on 66% of second and 8 to 10 and 82% of second and 11 or more (nflverse 2022-25, scrambles counted as dropbacks). The engine's clubs in two built worlds did on 52% and 56%.
+
+**The causes.**
+- **The check to a run against two high ignored the distance** (`run_scrimmage_call`). A staff turns it on when half the opponent's coverages on film are two-high, so it was on in most weeks. It turned a throw on second and 15 into a run as readily as one on first and ten. It also added runs to a rate that already counts them: the real table counts plays as they were run, checks and all. And its read was backwards: it fired against a one-high look the quarterback had seen through, and not against one that fooled him.
+- **The opening script ignored it too** (`sheet::off_call`). Its 15 plays, two thirds of them drawn for first and ten, were called in order on any first or second down until they ran out.
+- **The real table counted a scramble as a run.** nflverse writes it that way. So the NFL's staffs aimed at 90% on third and 7 to 10 (really 97%), 76% on second and 11 or more (79%) and 44% on first and ten (46%).
+- **The table was read by the engine's fractions of a yard.** Third and 1.3 fell in the row for third and 2 to 3 and second and 10.4 in the row for 11 or more, and one row holds second and 9 (75% dropbacks) with second and 10 (60%).
+
+**The fix.**
+- The check is for downs a run keeps on schedule: first and 10 or less, second and 6 or less (`calling::kill_down`). Real runs on second and 8 or more lose 0.08 to 0.12 points against any box. On those downs his caller sends in enough more throws to cover the ones his quarterback will kill (`flow::kill_share`, `KILL_TAKEN` 0.62, `OffCtx::kill`), so the look decides which snaps are the runs, not how many there are.
+- He reads what he sees: a disguise that fools him looks like two deep with the safety out of the box, one he reads doesn't.
+- The script waits for the downs it was drawn for (`sheet::script_down`: first half, first and 10 or less, second and 4 to 6) and is drawn for those. The defense's script follows the same rule.
+- `nfl_pass_rate.csv` and the NFL half of `late_calls.json` count a scramble as a called pass. Yards to go are read as the scorer writes them (`tables::official`), and each distance on second and third down moves its row's rate (`nfl_pass_rate_yards.csv`). A passing down's marks moved with the table (`PASS_DOWN_FROM`, `PASS_DOWN_FULL`), so the rush pins its ears back on the same downs as before.
+
+**What it does** (four NFL seasons on each world's clubs, close games as above, dropbacks as a share of plays; before is main with the run or pass guess):
+
+| NFL | seed 661 | seed 659 | real |
+|---|---|---|---|
+| first and 8 to 10 | 44% > 48% | 44% > 47% | 45% |
+| second and 1 to 3 | 40% > 32% | 40% > 32% | 31% |
+| second and 4 to 7 | 48% > 52% | 48% > 51% | 54% |
+| second and 8 to 10 | 52% > 64% | 53% > 63% | 66% |
+| second and 11 or more | 55% > 79% | 56% > 78% | 82% |
+| third and 4 to 7 | 87% > 92% | 87% > 92% | 94% |
+| third and 8 to 10 | 89% > 95% | 89% > 95% | 97% |
+| every play | 55% > 59% | 55% > 59% | 60% |
+| a team's true swing in run share from week to week | 6 > 0 points | 4 > 0 | 0 |
+| throws a team game | 30.1 > 32.9 | 30.7 > 33.4 | 33.3 |
+| runs a team game, scrambles in | 28.5 > 26.4 | 28.7 > 26.7 | 26.2 |
+
+The swing went because the check switched on and off with each opponent's film. Offenses score more for it: touchdowns from scrimmage go from 2.35 to 2.52 and from 2.83 to 3.03 a team game, since a throw on second and long is worth more than a run there. On the test league (`match_check nfl 1600 1`) points are 24.7 (24.8 before; real 22.5), throws 32.7 and carries 26.5 a team game (real 33.3 and 26.2). FBS moves only through the script and the check: 24.2 points a team game (24.1 before).
+
+**Left.** NFL points were over real before and a world's clubs now score about one more a game. Sides far behind in the fourth quarter still throw 5 to 8 points too little and sides far ahead 4 points too much. The college table still counts scrambles as runs, since cfbfastR has no scramble flag, and is read by its four distance rows.
+
+Sizes proposed, not confirmed.

@@ -6259,15 +6259,17 @@ const READ_NEED: f64 = 0.3;
 /// A passing down (realism audit item 11, lane D3): how sure a defense is
 /// of a pass from the down, distance, score and clock, read as the level's
 /// real pass rate there, nothing below `PASS_DOWN_FROM` and all of it from
-/// `PASS_DOWN_FULL`. Real NFL offenses pass 44% of the time on first and
-/// 10, 61% on second and 10, 66% on third and 2-3, 88% on third and 4-6
-/// and 90% on third and 7-10 (neutral score and clock). Proposed, not
-/// confirmed.
-const PASS_DOWN_FROM: f64 = 0.75;
-const PASS_DOWN_FULL: f64 = 0.88;
+/// `PASS_DOWN_FULL`, each for the NFL and below it. Real NFL offenses drop
+/// back 46% of the time on first and 10, 64% on second and 10, 71% on third
+/// and 2-3, 93% on third and 4-6 and 97% on third and 7-10 (neutral score
+/// and clock). The college table still counts a scramble as a run, so its
+/// marks sit lower. Proposed, not confirmed.
+const PASS_DOWN_FROM: [f64; 2] = [0.80, 0.75];
+const PASS_DOWN_FULL: [f64; 2] = [0.925, 0.88];
 
-pub fn passing_down(pass_rate: f64) -> f64 {
-    clamp((pass_rate - PASS_DOWN_FROM) / (PASS_DOWN_FULL - PASS_DOWN_FROM), 0.0, 1.0)
+pub fn passing_down(pass_rate: f64, college: bool) -> f64 {
+    let k = usize::from(college);
+    clamp((pass_rate - PASS_DOWN_FROM[k]) / (PASS_DOWN_FULL[k] - PASS_DOWN_FROM[k]), 0.0, 1.0)
 }
 
 /// The sticks on third and fourth down (lane D3): a catch short of the line
