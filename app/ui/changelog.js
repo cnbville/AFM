@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1173", date: "22 Dec", title: "Run-pass options play like real ones and 11 more",
+    notes: [
+      "Coaches at FCS and smaller colleges now keep their jobs about as long as real ones do, so the lower levels have steadier staffs and fewer firings each winter.",
+      "FCS, Division II, NAIA, Division III and junior college coaches are fired and let go at their real rates.",
+      "A coach at a small school is no longer let go every time his short deal runs out after an average year.",
+      "Division III coaches, who are often on the faculty, are fired rarely.",
+      "A family's call about a staff change now stays on the change instead of drifting to money.",
+      "A call about a coach leaving or a commitment at his spot doesn't open with money unless money is on the table.",
+    ],
+  },
+  {
     v: "0.2.1160", date: "22 Dec", title: "Extend a kept head coach by his standing, not a full new deal and 6 more",
     notes: [
       "Defenses now mix their coverages the way real coordinators do, with fewer two-deep looks and more Cover 3.",
