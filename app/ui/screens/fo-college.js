@@ -884,7 +884,7 @@ screens.portal_desk = async () => {
     body = `<p class="sub">${esc(x.counts.roster.words)}. ${esc(x.counts.next.words)}. Your players by how likely they are to leave, in your staff's words: their read is only as good as their eye and his trust in you, and sharper once he has sat down with you. A talk sways a player the way your relationships with players do: a good one keeps him, a poor one can push him.</p>
     ${table("fcproster", [
       { k: "rank", t: "", v: (r) => -r.rank, f: (r) => fcDot(fcTone(r.tone)) },
-      { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name, "People") },
+      { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name, "People") + pmvMark(r.id) },
       { k: "pos", t: "Pos", l: true },
       { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls) },
       { k: "role", t: "Last season", l: true, tip: "The role he had last season", v: (r) => r.role || "", f: (r) => esc(r.role || "-") },
@@ -985,7 +985,7 @@ screens.nil_desk = async () => {
   };
   const going = (v) => (v ? `<span class="muted">${money(v)}</span>` : '<span class="muted">-</span>');
   const cols = [
-    { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${r.inherited ? ' <span class="st-pill" title="The old staff\'s deal: it stands until you set your own number">Old staff\'s</span>' : ""}` },
+    { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${pmvMark(r.id)}${r.inherited ? ' <span class="st-pill" title="The old staff\'s deal: it stands until you set your own number">Old staff\'s</span>' : ""}` },
     { k: "pos", t: "Pos", l: true },
     { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls), f: (r) => clsOf(r) },
     { k: "left", t: "Yrs left", tip: "July paydays he has left: seasons after this one. 0 is off the payroll", f: (r) => (r.off ? '<span class="muted">0</span>' : r.left) },
@@ -1070,7 +1070,7 @@ screens.walkons_desk = async () => {
   const earned = x.rows.filter((r) => r.earned).length;
   const panel = `<h2>Season ${x.season} <small>walk-ons and aid</small></h2>${fcTiles([aid, [String(x.rows.length), "Walk-ons"], [String(earned), "In the two-deep"], [x.squad.whole ? `${x.squad.n}/${x.squad.cap}` : `${x.squad.n}`, x.squad.whole ? "House roster limit" : `On the squad · room to ${x.squad.cap}`]])}`;
   const cols = [
-    { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) },
+    { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) + pmvMark(r.id) },
     { k: "pos", t: "Pos", l: true },
     { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls) },
     { k: "role", t: "Role", l: true, v: (r) => (r.earned ? 1 : 0), f: (r) => `${r.earned ? fcDot("good") : ""}${esc(r.role || "-")}` },
