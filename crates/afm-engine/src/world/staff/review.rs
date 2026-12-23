@@ -403,14 +403,15 @@ pub(crate) fn hs(w: &World, c: usize, h: usize, job: Job, push: f64) -> Read {
         .map(|x| 2.0 * faded(year - x.year))
         .sum();
     r.legacy = titles.min(2.0) / 2.0;
-    let share = |x: &super::super::high_school::HsSeason| x.wins as f64 / f64::from((x.wins + x.losses).max(1));
+    // As played: the wins an association took back after the season count.
+    let games = |x: &super::super::high_school::HsSeason| f64::from((x.wins + x.vacated + x.losses).max(1));
+    let share = |x: &super::super::high_school::HsSeason| f64::from(x.wins + x.vacated) / games(x);
     let n = school.seasons.len();
     if n >= 2 {
         let q = &school.seasons[n - 2];
         r.gain = share(s) - share(q);
-        let margin = |x: &super::super::high_school::HsSeason| {
-            (f64::from(x.points[0]) - f64::from(x.points[1])) / f64::from((x.wins + x.losses).max(1))
-        };
+        let margin =
+            |x: &super::super::high_school::HsSeason| (f64::from(x.points[0]) - f64::from(x.points[1])) / games(x);
         if q.points != [0, 0] && s.points != [0, 0] {
             r.seen = clamp((margin(s) - margin(q)) / 10.0, -1.0, 1.0);
         }

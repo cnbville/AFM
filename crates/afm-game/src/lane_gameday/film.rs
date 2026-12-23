@@ -676,6 +676,7 @@ pub fn hints(t: &Tape, side: u8, n: &Names) -> Vec<Hint> {
             });
         }
     }
+    // order-ok: a hint's key names what it is about, and each is found once.
     all.sort_by(|a, b| b.strength.total_cmp(&a.strength).then(a.key.cmp(&b.key)));
     // At most two "for your eyes" notes, so a tape whose strongest finds
     // are all lost battles still shows the best one the plan can answer.
