@@ -48,7 +48,8 @@ pub struct Params {
     /// goal it attacks).
     pub start: f64,
     /// Overtime: the NFL's timed period, or college's alternating
-    /// possessions from a spot (the 25; high school's Kansas plan, the 10).
+    /// possessions from a spot (the 25; high school's Kansas plan, the 10,
+    /// but the 25 where a state plays NCAA overtime, `in_state`).
     pub ot_spot: Option<f64>,
     /// How far apart two of the level's sides are, as the spread of the
     /// lines books hang (points over a game): what a game with no line
@@ -133,6 +134,15 @@ impl Params {
             p.warning = year >= 2024;
         }
         p
+    }
+
+    /// A high school game's numbers in its state's book
+    /// (`Rules::high_school`): the overtime spot, the 25 in Texas and in
+    /// Massachusetts through 2018, and Texas's two-minute timeout.
+    pub fn in_state(self, state: &str, year: i32) -> Params {
+        let r = super::Rules::high_school(state, year);
+        let spot = if r.college_ot().is_some() { 25.0 } else { 10.0 };
+        Params { ot_spot: Some(spot), warning: r.two_minute_warning, ..self }
     }
 
     /// The same level for a game with no line (high school's always).
