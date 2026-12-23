@@ -210,7 +210,6 @@ Agreed with section 9 in the final build (2026-10-21, Cain 20:41 "yes"), trainin
 | Halftime changes | Each coordinator's adjustments with reasons, changes to the plan, a second-half script (the engine side is GP6) | Not started |
 | After the game | The locker-room talk, and the next day's grades by position coaches that feed the depth chart | Not started |
 | The forecast | The forecast shows in the weekly plan and shapes it | Not started |
-| What a practice gives back | Watch a period or read its summary: reps, one-on-one winners, coaches' notes, install progress | Not started |
 
 ## 12a. What recruits weigh besides money (RW1-RW6)
 
