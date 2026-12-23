@@ -89,10 +89,22 @@ fn trust_in_you_keeps_your_men_at_every_level_and_a_head_job_still_wins() {
         let (deep, typical, gone) = (yes(&mut w, c, side, 0.95), yes(&mut w, c, side, 0.6), yes(&mut w, c, side, 0.1));
         assert!(deep <= typical && typical < gone, "{level}: a like job {deep} {typical} {gone}");
         assert!(gone > 1.5 * deep, "{level}: {deep} against {gone}");
-        let head = elsewhere(&w, c, Role::HeadCoach);
+        let mut head = elsewhere(&w, c, Role::HeadCoach);
+        // A high school head job has no first-head-job part of its own (only
+        // a rung over a coordinator's), and this seat is one of the strongest
+        // schools: so there his school is made a typical one and the better
+        // job is the head job at the strongest.
+        if let Employer::HighSchool(s) = w.coaches[c].job.unwrap().employer {
+            w.high_schools[s].prestige = 0.4;
+            let q = (0..w.high_schools.len())
+                .filter(|&q| q != s && w.high_schools[q].coach.is_some())
+                .max_by(|&a, &b| w.high_schools[a].prestige.total_cmp(&w.high_schools[b].prestige).then(b.cmp(&a)));
+            let e = Employer::HighSchool(q.unwrap());
+            head = Opening { employer: e, role: Role::HeadCoach, prestige: staff::employer_prestige(&w, e) };
+        }
         let (deep, gone) = (yes(&mut w, c, head, 0.95), yes(&mut w, c, head, 0.1));
         assert!(deep > 0.65 * gone, "{level}: a head job {deep} against {gone}");
-        assert!(deep > 0.3 || level == "hs", "{level}: a head job is hard to turn down: {deep}");
+        assert!(deep > 0.3, "{level}: a head job is hard to turn down: {deep}");
     }
 }
 
