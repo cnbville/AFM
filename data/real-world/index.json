@@ -9,8 +9,8 @@
   "unconfirmed": "a proposal Raichel hasn't answered"
  },
  "counts": {
-  "files": 77,
-  "figures": 829,
+  "files": 78,
+  "figures": 847,
   "debug_lab_figures": 15,
   "in_code": 146,
   "memory_notes": 337,
@@ -1394,6 +1394,18 @@
    ],
    "bytes": 3173
   },
+  "level_heights.json": {
+   "source": "MaxPreps 2026 varsity football rosters (the hs_weights.json sample, 93 teams with heights), college rosters 2023-2025 (sportsdataverse cfbfastR-data) and nflverse's combine 2005-2025, read 2026-12-22",
+   "years": "2005-2026",
+   "level": "high school, college, draft",
+   "status": "sourced",
+   "holes": "high school and college heights are listed, not measured; no Division II, III or NAIA; most college linemen and many defensive backs listed without an exact spot; no kickers or punters",
+   "script": "scripts/level_heights.py",
+   "areas": [
+    "G7"
+   ],
+   "bytes": 6860
+  },
   "hs_games_rows.csv": {
    "source": "the same read as hs_games.json: one row per 11-player team line (no names)",
    "years": "2026",
@@ -1458,11 +1470,14 @@
   "nfl_timeout_habit.csv",
   "nfl_top5_shares.csv",
   "nfl_two_point_habit.csv",
+  "package_rush.json",
   "program_bar.json",
   "program_persistence.json",
   "qb_pressure.json",
   "receiver_shares.json",
   "results_real.json",
+  "rpo.json",
+  "run_answers.json",
   "run_lengths.json",
   "sequencing.json",
   "shells.json",
@@ -10539,6 +10554,192 @@
    }
   },
   {
+   "key": "level_heights.json:hs_teams_with_heights",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": 93
+  },
+  {
+   "key": "level_heights.json:high_school.sophomores",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced"
+  },
+  {
+   "key": "level_heights.json:high_school.juniors",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced"
+  },
+  {
+   "key": "level_heights.json:high_school.seniors",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced"
+  },
+  {
+   "key": "level_heights.json:college.power conferences",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced"
+  },
+  {
+   "key": "level_heights.json:college.rest of the FBS",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced"
+  },
+  {
+   "key": "level_heights.json:college.FCS",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced"
+  },
+  {
+   "key": "level_heights.json:drafted.QB",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": {
+    "n": 226,
+    "mean": 75.0,
+    "sd": 1.72,
+    "log_pick_per_inch": -0.061,
+    "band": 0.137
+   }
+  },
+  {
+   "key": "level_heights.json:drafted.RB",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": {
+    "n": 381,
+    "mean": 70.5,
+    "sd": 1.7,
+    "log_pick_per_inch": -0.056,
+    "band": 0.047
+   }
+  },
+  {
+   "key": "level_heights.json:drafted.WR",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": {
+    "n": 575,
+    "mean": 72.57,
+    "sd": 2.27,
+    "log_pick_per_inch": -0.042,
+    "band": 0.033
+   }
+  },
+  {
+   "key": "level_heights.json:drafted.TE",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": {
+    "n": 272,
+    "mean": 76.43,
+    "sd": 1.39,
+    "log_pick_per_inch": -0.068,
+    "band": 0.057
+   }
+  },
+  {
+   "key": "level_heights.json:drafted.OT",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": {
+    "n": 316,
+    "mean": 77.67,
+    "sd": 1.22,
+    "log_pick_per_inch": -0.032,
+    "band": 0.109
+   }
+  },
+  {
+   "key": "level_heights.json:drafted.IOL",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": {
+    "n": 435,
+    "mean": 76.14,
+    "sd": 1.26,
+    "log_pick_per_inch": -0.013,
+    "band": 0.058
+   }
+  },
+  {
+   "key": "level_heights.json:drafted.EDGE",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": {
+    "n": 446,
+    "mean": 75.52,
+    "sd": 1.41,
+    "log_pick_per_inch": -0.151,
+    "band": 0.075
+   }
+  },
+  {
+   "key": "level_heights.json:drafted.DT",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": {
+    "n": 418,
+    "mean": 75.24,
+    "sd": 1.52,
+    "log_pick_per_inch": -0.067,
+    "band": 0.059
+   }
+  },
+  {
+   "key": "level_heights.json:drafted.LB",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": {
+    "n": 458,
+    "mean": 73.49,
+    "sd": 1.37,
+    "log_pick_per_inch": -0.04,
+    "band": 0.058
+   }
+  },
+  {
+   "key": "level_heights.json:drafted.CB",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": {
+    "n": 475,
+    "mean": 71.56,
+    "sd": 1.61,
+    "log_pick_per_inch": -0.07,
+    "band": 0.046
+   }
+  },
+  {
+   "key": "level_heights.json:drafted.S",
+   "file": "level_heights.json",
+   "years": "2005-2026",
+   "status": "sourced",
+   "value": {
+    "n": 369,
+    "mean": 72.1,
+    "sd": 1.5,
+    "log_pick_per_inch": 0.004,
+    "band": 0.056
+   }
+  },
+  {
    "key": "hs_games_rows.csv",
    "file": "hs_games_rows.csv",
    "years": "2026",
@@ -12958,19 +13159,19 @@
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 1269,
+   "line": 1284,
    "text": "// snapper (from memory, to verify): two of each at most, however well",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 1451,
+   "line": 1466,
    "text": "/// the last day (real recent drafts, from memory: round 1 about 6 minutes a",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 2410,
+   "line": 2425,
    "text": "/// participation counts over teams, from memory, to verify).",
    "status": "from memory"
   },
@@ -15083,6 +15284,7 @@
    "hs_games.json",
    "hs_top_recruits.json",
    "hs_weights.json",
+   "level_heights.json",
    "hs_games_rows.csv",
    "hs_special_teams.json",
    "in code: High school real figures from memory (points, sacks, receiving, interceptions, streak record)",
