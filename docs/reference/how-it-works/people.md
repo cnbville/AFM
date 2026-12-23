@@ -1,7 +1,5 @@
 # People: how it works today
 
-The staff's order of cuts to the roster limit (`roster_call::cut_order`, `world/under_limit.rs`) over main d60235e on 2026-12-23, before it merged.
-
 An assistant's powers (`folk::Team::run`, `Team::to_run`; `boss::over_you`; `game::live::Job`) added over main 90cdd8c on 2026-12-23, before it merged.
 
 Promises to recruits, yours and the AI staffs', on the room at his spot read against him (room read lane RR1, `world/spot_room.rs`) over main 98a7518 on 2026-12-22, before it merged.
@@ -13,6 +11,8 @@ The roster calls read next fall's room, and the years left before January 2 (`fo
 The built promise kinds on the catalogue (custom promises lane PW3: `world/folk/parts/built.rs`; one judging door, nine new catalogue facts, the college money promise on the school's pay) added over main af4d799 on 2026-12-10, before it merged.
 
 He, she or they for everyone (`world/pronoun.rs`: `Pro`, `of`, `family`, `one_parent`; women among college athletic directors and NFL agents; the screens' `pronoun()`) added over main 2e65343 on 2026-12-11, before it merged.
+
+The staff's order of cuts to the roster limit (`roster_call::cut_order`, `world/under_limit.rs`) over main d60235e on 2026-12-23, before it merged.
 
 A typed promise read into parts and the missing facts list (custom promises lane PW2: `world/folk/parts/heard.rs`; the ear's `fact`) added over main e4a95cd on 2026-12-10, before it merged.
 

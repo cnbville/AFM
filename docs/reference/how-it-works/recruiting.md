@@ -1,7 +1,5 @@
 # Recruiting: how it works today
 
-Walk-on scholarships and cuts to the roster limit on the one roster count (`world/under_limit.rs`, screen gaps 12-22, gap 9): built over main d60235e on 2026-12-23, before it merged.
-
 Who a recruit's family calls (`reach::recruiter_takes`, `took_call`) built over main e2704ac on 2026-12-23, before it merged.
 
 AI staffs weigh a recruit's and a transfer's injuries and trouble (`world/recruit_risk.rs`, gap 5 of the recruiting read): built over main a3e35dc on 2026-12-22, before it merged.
@@ -13,6 +11,8 @@ What waits for a starter elsewhere, money or a bigger stage by his own makeup (`
 What holds a starter while his coaches are there, and keep-him offers by his own staff's calls and eye (`world/elsewhere.rs`, `nil_bid::keep_offers`, `folk/roster_call.rs`, `window_calls`): built over main 998a942 on 2026-12-23, before it merged.
 
 Your own camps open to any kid (national recruiting NR9: `scouting/camp.rs`) added over main 98a7518 on 2026-12-22, before it merged.
+
+Walk-on scholarships and cuts to the roster limit on the one roster count (`world/under_limit.rs`, screen gaps 12-22, gap 9): built over main d60235e on 2026-12-23, before it merged.
 
 The room at his spot, read against him (room read lane RR1, `world/spot_room.rs`; a quarterback's rivals on signing day too) over main 98a7518 on 2026-12-22, before it merged.
 
