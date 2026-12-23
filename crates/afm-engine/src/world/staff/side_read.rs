@@ -171,13 +171,17 @@ pub(crate) fn fit(rows: &[(f64, f64, f64)]) -> Option<Vec<f64>> {
     (sd > 1e-9).then(|| res.iter().map(|r| r / sd).collect())
 }
 
-/// The side reads of every college program's season just booked
-/// (`college::record_regular_season`), one fit a division, side and kind
-/// of game (the engine's expected points, or the stand-in's points).
-pub(crate) fn college(w: &mut World) {
-    let Some(cs) = w.college.as_ref() else { return };
-    let year = cs.year;
+/// What a college program made of its season, or of one still under way:
+/// its games, its engine totals and its points scored and allowed.
+type Made = (u32, super::super::program::SeasonTotals, [u32; 2]);
+
+/// Each college program's sides read against their men (`college`), from
+/// what `made` says each made of its games: one fit a division, side and
+/// kind of game (the engine's expected points, or the stand-in's points).
+fn college_reads(w: &World, made: impl Fn(usize) -> Option<Made>) -> Vec<[Option<f32>; 2]> {
     let n = w.programs.len();
+    let mut out: Vec<[Option<f32>; 2]> = vec![[None; 2]; n];
+    let Some(cs) = w.college.as_ref() else { return out };
     let sides: Vec<[Option<f64>; 2]> = w
         .programs
         .iter()
@@ -201,12 +205,10 @@ pub(crate) fn college(w: &mut World) {
     // Rows by (division, engine or not, side): program, own, opponents', production.
     let mut groups: Groups = Default::default();
     for (p, prog) in w.programs.iter().enumerate() {
-        let Some(s) = prog.seasons.last().filter(|s| s.year == year) else { continue };
-        let games = s.wins + s.losses;
+        let Some((games, t, points)) = made(p) else { continue };
         if games == 0 || prog.roster.len() < super::super::season::DRESS {
             continue;
         }
-        let t = &s.totals;
         let engine = t.plays >= MIN_PLAYS && t.plays_allowed >= MIN_PLAYS;
         for side in 0..2 {
             let (sum, count) = opp[p][side];
@@ -215,16 +217,15 @@ pub(crate) fn college(w: &mut World) {
             let y = match (engine, side) {
                 (true, 0) => t.epa / f64::from(t.plays),
                 (true, _) => -t.epa_allowed / f64::from(t.plays_allowed),
-                (false, 0) => f64::from(s.points[0]) / f64::from(games),
-                (false, _) => -f64::from(s.points[1]) / f64::from(games),
+                (false, 0) => f64::from(points[0]) / f64::from(games),
+                (false, _) => -f64::from(points[1]) / f64::from(games),
             };
-            if !engine && s.points == [0, 0] {
+            if !engine && points == [0, 0] {
                 continue;
             }
             groups.entry((prog.division, engine, side)).or_default().push((p, (own, o, y)));
         }
     }
-    let mut out: Vec<[Option<f32>; 2]> = vec![[None; 2]; n];
     for ((_, _, side), list) in groups {
         let rows: Vec<(f64, f64, f64)> = list.iter().map(|x| x.1).collect();
         if let Some(z) = fit(&rows) {
@@ -233,6 +234,26 @@ pub(crate) fn college(w: &mut World) {
             }
         }
     }
+    out
+}
+
+/// The same reads with the season under way, for a head coach who weighs
+/// who calls his plays (`calls::college_week`).
+pub(crate) fn college_so_far(w: &World) -> Vec<[Option<f32>; 2]> {
+    college_reads(w, |p| {
+        let r = w.college.as_ref()?.results.get(p)?;
+        Some((r.games(), r.totals, r.points))
+    })
+}
+
+/// The side reads of every college program's season just booked
+/// (`college::record_regular_season`).
+pub(crate) fn college(w: &mut World) {
+    let Some(year) = w.college.as_ref().map(|cs| cs.year) else { return };
+    let out = college_reads(w, |p| {
+        let s = w.programs[p].seasons.last().filter(|s| s.year == year)?;
+        Some((s.wins + s.losses, s.totals, s.points))
+    });
     let rooms = rooms(w);
     for (p, prog) in w.programs.iter_mut().enumerate() {
         if let Some(s) = prog.seasons.last_mut().filter(|s| s.year == year) {
@@ -339,11 +360,10 @@ fn nfl_side(t: &crate::league::Team, offense: bool) -> Option<f64> {
     (n > 0).then(|| sum / f64::from(n))
 }
 
-/// The side reads of the NFL regular season just booked, from its games
-/// played on the engine (the stand-in draws only winners, so none).
-pub(crate) fn nfl(w: &mut World) {
-    let Some(s) = w.nfl_season.as_ref() else { return };
-    let year = s.year;
+/// Each NFL club's sides read against their men, from the season's games
+/// so far on the engine (the stand-in draws only winners, so none).
+pub(crate) fn nfl_reads(w: &World) -> Option<Vec<[Option<f32>; 2]>> {
+    let s = w.nfl_season.as_ref()?;
     let n = w.nfl.len();
     let sides: Vec<[Option<f64>; 2]> = w.nfl.iter().map(|t| [nfl_side(t, true), nfl_side(t, false)]).collect();
     let mut opp = vec![[(0.0, 0u32); 2]; n];
@@ -374,7 +394,7 @@ pub(crate) fn nfl(w: &mut World) {
     }
     // Most of the season on the stand-in: nothing to read.
     if all == 0 || 5 * scored < 4 * all {
-        return;
+        return None;
     }
     let mut out: Vec<[Option<f32>; 2]> = vec![[None; 2]; n];
     for side in 0..2 {
@@ -394,6 +414,13 @@ pub(crate) fn nfl(w: &mut World) {
             }
         }
     }
+    Some(out)
+}
+
+/// The side reads of the NFL regular season just booked.
+pub(crate) fn nfl(w: &mut World) {
+    let Some(year) = w.nfl_season.as_ref().map(|s| s.year) else { return };
+    let Some(out) = nfl_reads(w) else { return };
     for rec in w.nfl_seasons.iter_mut().rev().take_while(|r| r.year == year) {
         if let [Some(a), Some(b)] = out[rec.team] {
             rec.sides = Some([a, b]);
