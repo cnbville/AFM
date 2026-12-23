@@ -9,6 +9,7 @@
 //! `Member` lists, each carrying the person's index), so the strength,
 //! need and draft logic read real players.
 
+pub mod asks;
 pub mod bargain;
 pub mod cfl;
 pub mod games;
@@ -177,6 +178,10 @@ pub struct ProCareer {
     pub hold: market::Hold,
     /// Asked for a trade.
     pub wants_out: bool,
+    /// The request itself: why, the club's answer, whether it is out
+    /// (`asks`). Kept a while after he takes it back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ask: Option<asks::Ask>,
     /// A restricted free agent's tender until the offer sheet deadline.
     pub rfa: Option<money::Tender>,
     /// The team he last left (comp picks, waivers, loyalty).
@@ -265,6 +270,7 @@ impl ProCareer {
             trust: 1.0,
             hold: market::Hold::None,
             wants_out: false,
+            ask: None,
             rfa: None,
             former: None,
             expired: false,
@@ -1382,6 +1388,10 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             } else if d > y.veterans_report && d <= y.super_bowl && d.weekday() == crate::calendar::Weekday::Tue {
                 market::holdouts(w, d, false);
             }
+            // Trade requests: who asks, what his club says (`asks`).
+            if d.weekday() == crate::calendar::Weekday::Tue {
+                super::clock::timed("pro asks", || asks::week(w, d));
+            }
             if d == y.nfl_kickoff {
                 // From the first game every contract counts against the cap.
                 market::cap_moves(w, d, false);
@@ -1443,6 +1453,17 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             if d == y.trade_deadline.date.add(-4) || d == y.trade_deadline.date {
                 trades::trade_window(w, d, trades::Window::Deadline);
                 changed = true;
+            }
+            // The agents of the men allowed to look for a trade call around.
+            if d.weekday() == crate::calendar::Weekday::Tue || d == y.trade_deadline.date {
+                let window = if d >= y.trade_deadline.date.add(-4) {
+                    trades::Window::Deadline
+                } else if d >= y.nfl_kickoff {
+                    trades::Window::Season
+                } else {
+                    trades::Window::Offseason
+                };
+                changed |= asks::shop(w, d, window);
             }
         }
         hour::DEADLINE => {
@@ -1698,7 +1719,7 @@ pub(crate) fn release_with(w: &mut World, i: usize, d: Date, why: &str, june1: b
     c.expired = false;
     c.rfa = None;
     c.hold = market::Hold::None;
-    c.wants_out = false;
+    c.clear_ask();
     c.ideal = None;
     w.clubs[t].roster.retain(|&x| x != i);
     let id = w.people[i].player.id;

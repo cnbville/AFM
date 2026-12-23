@@ -280,7 +280,7 @@ fn area_detail(w: &World, prog: usize, id: u16, talent: &[f32], schools: &[usize
         json!({
             "id": p, "name": w.program_name(p), "yours": p == prog, "level": level_json(pts),
             "line": level_words(c),
-            "coach": coach.map(|k| json!({ "name": k.name, "years": k.job.as_ref().map_or(0, |j| (w.year - j.since).max(0)) })),
+            "coach": coach.map(|k| json!({ "name": k.name, "years": k.job.as_ref().map_or(0, |j| j.seasons_coached(w.season_shown(afm_engine::calendar::Level::College))) })),
         })
     });
     // The county line: how many it holds and how many are over a state line.

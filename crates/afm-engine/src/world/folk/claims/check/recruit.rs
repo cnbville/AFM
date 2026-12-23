@@ -861,7 +861,7 @@ pub(crate) enum Due {
 /// went elsewhere never sees it.
 pub(crate) fn due(w: &World, to: u32, today: Date) -> Due {
     let Some(i) = person(w, to) else { return Due::Lapse };
-    let Some(j) = w.seat.and_then(|s| s.program) else { return Due::Lapse };
+    let Some(j) = w.seat_college() else { return Due::Lapse };
     let p = &w.people[i];
     match p.stage {
         Stage::College if p.college == Some(j) => Due::Judge,
