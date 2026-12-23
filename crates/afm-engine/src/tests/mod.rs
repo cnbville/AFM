@@ -254,6 +254,7 @@ mod sports_act;
 mod spot_room;
 mod staff_knows_nil;
 mod staff_report;
+mod staff_trust;
 mod stale_games;
 mod standing;
 mod stay_read;
