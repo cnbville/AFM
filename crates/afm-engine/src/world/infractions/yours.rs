@@ -124,6 +124,10 @@ pub struct Yours {
     /// At a high school (lane IF7): the day you held the boy out yourself,
     /// before the association ruled.
     pub sat: Option<Date>,
+    /// The day you took the job with the case already open (`arrive`; none:
+    /// it opened under you), and whether your boss has raised it.
+    pub inherited: Option<Date>,
+    pub raised: bool,
 }
 
 // --- Sizes (proposed, not confirmed) ------------------------------------------------
@@ -302,6 +306,31 @@ pub(crate) fn heard(w: &World, c: u32) -> Option<&Yours> {
 /// you.
 pub fn you_knew(a: &Act) -> bool {
     a.by == Party::You || a.knew.iter().any(|x| x.who == Party::You)
+}
+
+/// Whether an act happened while you ran the place: yours, or under you as
+/// its head coach (with no head coach on record, since you took the job).
+pub(super) fn on_your_watch(w: &World, a: &Act) -> bool {
+    a.by == Party::You
+        || match a.head {
+            Some(h) => Some(h) == your_coach(w),
+            None => crate::world::folk::job::this_job(w, knowers::when(a)),
+        }
+}
+
+/// Whether any act in a case did.
+pub(super) fn any_on_your_watch(w: &World, c: u32) -> bool {
+    w.infractions.cases[c as usize].acts.iter().any(|&k| on_your_watch(w, &w.infractions.acts[k as usize]))
+}
+
+/// A line said of a case you inherited, with a space after it; empty for one
+/// that opened under you.
+pub(super) fn before_you(w: &World, c: u32) -> &'static str {
+    if yours(w, c).is_some_and(|y| y.inherited.is_some()) {
+        "It started before you took over, but the answer is yours now. "
+    } else {
+        ""
+    }
 }
 
 /// The men a body's rules bind (the NCAA's Bylaw 10.1: staff and players;
@@ -680,13 +709,54 @@ pub(crate) fn opened(w: &mut World, c: u32) {
     if st.stage != Stage::Investigation {
         return;
     }
-    let today = w.today;
-    let days = today.days_to(st.next).max(15);
-    let day = today.add(((days as f64 * INTERVIEW_AT).round() as i32).clamp(14, days - 1));
-    yours_mut(w, c).interview = Some(day);
+    let days = w.today.days_to(st.next).max(15);
+    inquiry(w, c, w.today, "The NCAA opens an investigation");
+    interview(w, c, days);
+}
+
+/// You took the job with the case open: the meetings its step still has
+/// for you, two days in (your boss has the first), and the investigator's
+/// interview unless he is about done.
+pub(super) fn inherited(w: &mut World, c: u32) {
+    if !plays(w, c) {
+        return;
+    }
+    match w.infractions.cases[c as usize].at {
+        Org::Club(_) => return super::club_seat::opened(w, c),
+        Org::School(_) => return super::school_seat::opened(w, c),
+        Org::Program(_) => {}
+    }
+    let Some(st) = w.infractions.cases[c as usize].steps.as_ref() else { return };
+    let (stage, left) = (st.stage, w.today.days_to(st.next));
+    match stage {
+        Stage::Investigation => {
+            let said = yours(w, c).is_some_and(|y| y.said.is_some());
+            if left > 1 {
+                inquiry(w, c, sits_on(w, c), "The NCAA case you walked into");
+            }
+            if left > 14 && !said {
+                interview(w, c, left);
+            }
+        }
+        Stage::Allegations if left > 0 => allegations(w, c, sits_on(w, c)),
+        _ => {}
+    }
+}
+
+/// The day you sit down over a case's step: today, or two days in (your
+/// boss has the first) for one you took over with the job, before its step
+/// is due.
+pub(super) fn sits_on(w: &World, c: u32) -> Date {
+    let left = w.infractions.cases[c as usize].steps.as_ref().map_or(0, |s| w.today.days_to(s.next));
+    let took = yours(w, c).is_some_and(|y| y.inherited == Some(w.today));
+    if took { w.today.add(2.min(left - 1).max(0)) } else { w.today }
+}
+
+/// Your director of compliance on the investigation: your word to the staff.
+fn inquiry(w: &mut World, c: u32, day: Date, title: &str) {
     let Org::Program(j) = w.infractions.cases[c as usize].at else { return };
     let team = Team::College(j);
-    let mut s = Scene::new(Kind::Compliance, today, "The NCAA opens an investigation");
+    let mut s = Scene::new(Kind::Compliance, day, title);
     s.b = INQUIRY;
     s.a = c as u64;
     s.stops = false;
@@ -694,6 +764,15 @@ pub(crate) fn opened(w: &mut World, c: u32) {
     s.place = "Your office".into();
     s.who.push(director_who(w, team));
     scene::add(w, s);
+}
+
+/// The investigator's interview with you, a share of the way through the
+/// `days` the investigation has left.
+fn interview(w: &mut World, c: u32, days: i32) {
+    let Org::Program(j) = w.infractions.cases[c as usize].at else { return };
+    let team = Team::College(j);
+    let day = w.today.add(((days as f64 * INTERVIEW_AT).round() as i32).clamp(14, days - 1));
+    yours_mut(w, c).interview = Some(day);
     let name = investigator_person(w, c).0;
     let mut s = Scene::new(Kind::Compliance, day, format!("{name} of the NCAA interviews you"));
     s.b = INTERVIEW;
@@ -726,10 +805,19 @@ fn open_inquiry(w: &mut World, s: &mut Scene) {
     let name = rules::name(w, dir).unwrap_or_else(|| "Your director of compliance".into());
     s.them(
         &name,
-        format!(
-            "Coach, the NCAA's enforcement staff called. They've opened an investigation into {}. They'll want to talk to you, the staff and some of our players over the next few months.",
-            case_words(w, c)
-        ),
+        match yours(w, c).and_then(|y| y.inherited) {
+            Some(_) => format!(
+                "Coach, you need to know what you walked into. The NCAA's enforcement staff opened an investigation into {}{}, before you took over. They'll still want to talk to you, the staff and some of our players.",
+                case_words(w, c),
+                w.infractions.cases[c as usize]
+                    .opened
+                    .map_or(String::new(), |d| format!(" in {}", crate::calendar::text::month_words(d)))
+            ),
+            None => format!(
+                "Coach, the NCAA's enforcement staff called. They've opened an investigation into {}. They'll want to talk to you, the staff and some of our players over the next few months.",
+                case_words(w, c)
+            ),
+        },
         None,
     );
     s.them(&name, "How do you want the staff to handle it?", None);
@@ -824,8 +912,16 @@ fn open_interview(w: &mut World, s: &mut Scene) {
     s.them(&name, format!("Coach, thank you for your time. We're looking into {}.", case_words(w, c)), None);
     let mine = your_acts(w, c);
     if mine.is_empty() {
-        s.them(&name, "Tell me what you knew about any of it, and when.", None);
-        s.pick(621, "\"I'll tell you what I know.\"", "Answer", "calm", "You knew nothing of it, and you say so.");
+        let (ask, hint) = if any_on_your_watch(w, c) {
+            ("Tell me what you knew about any of it, and when.", "You knew nothing of it, and you say so.")
+        } else {
+            (
+                "I know it was before your time. Tell me what you've found since you took over, and what the staff has told you.",
+                "It happened before you took over, and you say so.",
+            )
+        };
+        s.them(&name, ask, None);
+        s.pick(621, "\"I'll tell you what I know.\"", "Answer", "calm", hint);
     } else {
         s.them(&name, "Tell me what you knew about it, and when you knew it.", None);
         s.pick(
@@ -1047,12 +1143,15 @@ fn attach(w: &mut World, c: u32, k: u32) {
 
 /// The notice of allegations at your program: you pick the path.
 pub(crate) fn noticed(w: &mut World, c: u32) {
-    if !plays(w, c) {
-        return;
+    if plays(w, c) {
+        allegations(w, c, w.today);
     }
+}
+
+fn allegations(w: &mut World, c: u32, day: Date) {
     let Org::Program(j) = w.infractions.cases[c as usize].at else { return };
     let team = Team::College(j);
-    let mut s = Scene::new(Kind::Compliance, w.today, "The NCAA's notice of allegations");
+    let mut s = Scene::new(Kind::Compliance, day, "The NCAA's notice of allegations");
     s.b = ALLEGATIONS;
     s.a = c as u64;
     s.stops = false;
@@ -1087,7 +1186,20 @@ fn open_allegations(w: &mut World, s: &mut Scene) {
     let name = rules::name(w, dir).unwrap_or_else(|| "Your director of compliance".into());
     let x = &w.infractions.cases[c as usize];
     let lines: Vec<String> = x.acts.iter().map(|&k| act_words(w, &w.infractions.acts[k as usize])).collect();
-    s.them(&name, "Coach, the NCAA's notice of allegations came in today.", None);
+    // One that came before you took over is still the school's to answer.
+    let came = x.steps.as_ref().and_then(|t| t.notice);
+    let before = yours(w, c).and_then(|y| y.inherited).zip(came).filter(|(mine, came)| came <= mine).map(|x| x.1);
+    s.them(
+        &name,
+        match before {
+            Some(d) => format!(
+                "Coach, the NCAA's notice of allegations came in on {}, before you took over. We still have to answer it.",
+                crate::calendar::text::date_words_year(d)
+            ),
+            None => "Coach, the NCAA's notice of allegations came in today.".to_string(),
+        },
+        None,
+    );
     for l in lines.iter().take(6) {
         s.narrate(format!("{l}."));
     }
@@ -1274,7 +1386,8 @@ fn your_part(w: &World, c: u32) -> YourPart {
     let Some(st) = x.steps.as_ref() else { return YourPart::default() };
     let mut p = YourPart {
         level_one: matches!(st.grade, Some(Grade::LevelI | Grade::Major)),
-        charged: st.charges.contains(&R::HeadCoachResponsibility),
+        // His staff's breaks, when he was their head coach.
+        charged: st.charges.contains(&R::HeadCoachResponsibility) && any_on_your_watch(w, c),
         ..YourPart::default()
     };
     for &k in &x.acts {
@@ -1294,7 +1407,7 @@ fn your_part(w: &World, c: u32) -> YourPart {
 }
 
 /// A show-cause order the case put on you: its years and last year.
-fn your_show_cause(w: &World, c: u32) -> Option<(u32, i32)> {
+pub(super) fn your_show_cause(w: &World, c: u32) -> Option<(u32, i32)> {
     let me = your_coach(w)?;
     w.infractions.cases.get(c as usize)?.penalties.iter().find_map(|p| match *p {
         Penalty::ShowCause { coach, years, until, .. } if coach == me => Some((years, until)),
@@ -1311,18 +1424,9 @@ fn your_show_cause(w: &World, c: u32) -> Option<(u32, i32)> {
 /// coach's (`case::let_go`): you're out now and the job market tells you,
 /// or in season you coach it out and leave at the NCAA's December step.
 pub(crate) fn decided(w: &mut World, c: u32) {
-    if let Some((years, until)) = your_show_cause(w, c) {
-        let y = &w.dates;
-        let in_season = w.today >= y.fall_camp && w.today < y.fbs_regular_end;
-        if in_season && plays(w, c) {
-            let Org::Program(j) = w.infractions.cases[c as usize].at else { return };
-            let school = w.program_name(j).to_string();
-            let a = if matches!(years, 8 | 11 | 18) { "an" } else { "a" };
-            let text = format!(
-                "The Committee on Infractions names you in {a} {years}-year show-cause order. You coach out the season at {school}; after it you're gone, and no college will hire you through {until}. High school and NFL jobs stay open to you."
-            );
-            crate::world::folk::post_mine(w, w.today, Loudness::Big, false, "people: show-cause", &text);
-        }
+    // An order on you decides your job itself, and is told wherever you
+    // work by now (`heard`).
+    if your_show_cause(w, c).is_some() {
         return;
     }
     if !plays(w, c) {
@@ -1338,8 +1442,11 @@ pub(crate) fn decided(w: &mut World, c: u32) {
     let p = your_part(w, c);
     let team = Team::College(j);
     let level = if p.level_one { TRUST_LEVEL_I } else { TRUST_LEVEL_II };
-    let mut d = -level * p.weight().max(0.25);
-    if reported {
+    // A finding on your program costs you something even with no part in it,
+    // but not one from before you took over.
+    let ran_it = any_on_your_watch(w, c);
+    let mut d = -level * if ran_it { p.weight().max(0.25) } else { p.weight() };
+    if reported && ran_it {
         d += TRUST_REPORTED;
     }
     let boss = crate::world::folk::boss::boss(w, team).key();
@@ -1774,13 +1881,18 @@ pub fn knows(w: &World, him: Them, topic: Topic) -> Vec<Known> {
         Some(t @ Team::Nfl(_)) => super::club_seat::owner(w, t) == him,
         t => rules::director(w, t.unwrap_or(Team::College(usize::MAX))) == Some(him),
     };
+    // An athletic director hears from the NCAA too.
+    let ad = matches!(team, Some(t @ Team::College(_))
+        if office_talk::cast_them(w, CastRef::new(t, cast::boss_role(t), 0)) == him);
     let words = if let Some(c) = case_of(him) {
         w.infractions.cases.get(c as usize).map(|_| format!("the NCAA is looking into {}", case_words(w, c)))
-    } else if office {
+    } else if office || ad {
         let at = super::your_org(w);
         let open = w.infractions.open.iter().copied().rev().find(|&c| Some(w.infractions.cases[c as usize].at) == at);
         match open {
             Some(c) => Some(format!("{body} has a case open at the {place}: {}", case_words(w, c))),
+            // What the office found is the director's to bring you.
+            None if ad => None,
             None => w
                 .infractions
                 .leads

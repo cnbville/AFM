@@ -9,8 +9,8 @@
 //! and NFL clubs, 35% of them out of coaching the next season, about a fifth
 //! of those on television or radio.
 //!
-//! Money is not here: what leaving costs or pays (an exit clause, an offset
-//! on a buyout) belongs to the contracts lane, in [`walk_away`].
+//! Money is not here: what leaving costs or pays (exit money, an offset on
+//! a buyout) is `deals::ended`'s.
 
 use super::*;
 use crate::calendar::{Date, date_text};
@@ -312,9 +312,8 @@ fn give_up(w: &mut World, job: Job, why: &'static str) {
 /// interim as it does after a firing; every other job is filled now (a high
 /// school's coordinator chair waits for its head coach, `hs_staff_year`).
 ///
-/// Money: nothing is paid or owed here today. An exit clause, or pay given
-/// up, belongs in this one place once contracts carry them (coaching careers
-/// gap 2).
+/// Money: his deal ends with the job and nothing is owed either way
+/// (`deals::ended`); a man who goes to another job owes his exit money.
 pub(super) fn walk_away(w: &mut World, c: usize, why: &'static str) {
     let Some(j) = w.coaches[c].job else { return };
     let head = j.role == Role::HeadCoach;

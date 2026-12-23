@@ -540,6 +540,12 @@ pub(crate) fn market_view(w: &World) -> Value {
     let i = &m.interest;
     // The searches' own test, so the page shows what they'd call you about.
     let fits = |e: Employer, r: Role| market::interest_fits(w, i, e, r);
+    // Its rules cases: a school that wants you tells you what it knows, an
+    // opening only what is public (`infractions::arrive`).
+    let cases = |e: Employer, asked: bool| {
+        use afm_engine::world::infractions::arrive;
+        arrive::org_of(e).map_or(Vec::new(), |at| arrive::disclose(w, at, asked))
+    };
     let prestige = |e: Employer| match e {
         Employer::HighSchool(s) => w.high_schools[s].prestige * 0.35,
         Employer::College(p) => 0.2 + 0.5 * w.programs[p].prestige,
@@ -561,6 +567,7 @@ pub(crate) fn market_view(w: &World) -> Value {
                 json!({
                     "team": employer_json(w, o.employer),
                     "line": line,
+                    "cases": cases(o.employer, false),
                     "role": market::role_title(o.role),
                     "role_key": role_key(o.role),
                     "decides": o.decides.map(date_text),
@@ -581,6 +588,7 @@ pub(crate) fn market_view(w: &World) -> Value {
                 "k": k,
                 "team": employer_json(w, o.employer),
                 "line": crate::views::employer_line(w, o.employer),
+                "cases": cases(o.employer, true),
                 "role": market::role_title(o.role),
                 "pay": o.pay,
                 "years": o.years,

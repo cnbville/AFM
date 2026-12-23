@@ -1130,10 +1130,15 @@ pub fn eval_review_close(w: &World, _: &Value) -> Option<Said> {
 }
 
 pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::infractions::arrive;
     let o = w.career.as_ref()?.market.offers.get(num(a, "k")? as usize)?;
+    // A rules case there is yours from the day you start.
+    let cases = arrive::org_of(o.employer).map_or(Vec::new(), |at| arrive::disclose(w, at, true));
+    let cases =
+        if cases.is_empty() { String::new() } else { format!(" You'd take over this too: {}", cases.join(" ")) };
     said(
         format!("Take the {} job at {}?", afm_engine::text::lower(o.role.name()), market::employer_name(w, o.employer)),
-        "You leave your job today, and every other offer on the table goes.",
+        format!("You leave your job today, and every other offer on the table goes.{cases}"),
         format!("{} a year for {}.", money(o.pay), noun(o.years as usize, "year", "years")),
         FINAL,
         "Take the job",

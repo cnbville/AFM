@@ -396,6 +396,9 @@ fn timeline(w: &World, k: u32, c: &Case, open: bool) -> Vec<Value> {
     }
     let y = yours::yours(w, k);
     if let Some(y) = y {
+        if let Some(d) = y.inherited {
+            v.push((d, 3, "You take the job, and the case with it".into(), "you"));
+        }
         if let Some(d) = y.interview {
             let what = match y.said {
                 Some(s) => format!("Your interview with the investigator: {}", lower_first(said_words(s))),
@@ -790,14 +793,18 @@ fn penalties(w: &World, c: &Case) -> Vec<Value> {
                 format!("Through {until}"),
                 if until >= w.year { "now" } else { "done" },
             ),
-            Penalty::Suspension { season, interim, games, .. } => {
+            Penalty::Suspension { season, interim, games, coach: man, .. } => {
                 let back = inf::back_on(season, games);
                 let who = match interim {
                     Some(i) => format!("{} coaches the games.", links::coach(i, &w.coaches[i].name)),
                     None => "The interim on the sideline is named by the first of September.".into(),
                 };
                 add(
-                    format!("The head coach out the first {}", noun(games as usize, "game", "games")),
+                    format!(
+                        "{} out the first {}",
+                        man.map_or("The head coach".to_string(), &coach),
+                        noun(games as usize, "game", "games")
+                    ),
                     format!("Game day: {who} Practice and talks in between count too."),
                     format!("The {season} season, back {}", short_text_year(back)),
                     state(w, Some(Date::ymd(season, 9, 1)), Some(back)),

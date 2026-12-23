@@ -357,6 +357,9 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     // A world whose college cases were ruled before the fixes of 22
     // December 2026: its penalties heard again under today's rules, once.
     crate::world::infractions::case::review::after_load(&mut w);
+    // A case that was open when you took your job, from before it became
+    // yours, and a ruling kept without its numbers.
+    crate::world::infractions::arrive::after_load(&mut w);
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);
