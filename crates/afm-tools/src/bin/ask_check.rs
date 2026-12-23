@@ -6,10 +6,15 @@
 //! role, the rest losing or a falling out; about half end in a trade).
 //! Usage: ask_check [scale] [history_years] [seed] [seasons]
 //! `AFM_ASK_ROWS=file` writes every eligible man's case each Tuesday (tab
-//! separated) for sizing the bar away from the world.
+//! separated) for sizing the bar away from the world. `AFM_ASK_WORLD=file`
+//! keeps the built world there and plays on from it the next time.
+//! A "seek" line is what a man with permission hears that week: what his
+//! club wants, how many clubs would play him, how many have no room or
+//! value him under that, and the most any would give (in trade points).
 
 use afm_engine::calendar::{Date, Weekday};
-use afm_engine::world::pro::asks::{Ask, Reason};
+use afm_engine::world::front_office as fo;
+use afm_engine::world::pro::asks::{self, Ask, Reason, Said};
 use afm_engine::world::{World, WorldOptions};
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -28,8 +33,21 @@ fn main() {
     let seed: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(739);
     let seasons: i32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(6);
     let t0 = std::time::Instant::now();
-    let mut w =
-        World::new(WorldOptions { seed, scale, history_years: years, engine_from: Some(2100), ..Default::default() });
+    // A world kept from an earlier run plays on at once.
+    let kept = std::env::var("AFM_ASK_WORLD").ok().map(std::path::PathBuf::from);
+    let mut w = match &kept {
+        Some(f) if f.exists() => afm_engine::save::read_world(f).expect("read the world file"),
+        _ => World::new(WorldOptions {
+            seed,
+            scale,
+            history_years: years,
+            engine_from: Some(2100),
+            ..Default::default()
+        }),
+    };
+    if let Some(f) = kept.filter(|f| !f.exists()) {
+        afm_engine::save::write_world(&w, &f, "ask_check", "ask_check", None).expect("write the world file");
+    }
     let first = w.year;
     println!(
         "world: scale {scale}, {years} years of history, seed {seed}, built in {:.0} s",
@@ -46,6 +64,9 @@ fn main() {
         w.advance_day();
         let today = w.today;
         follow(&w, today, &mut open, &mut ends, &mut days);
+        if today.weekday() == Weekday::Tue && fo::deals::window_open(&w) {
+            sought(&w, today);
+        }
         if today.weekday() == Weekday::Tue
             && let Some(f) = rows.as_mut()
         {
@@ -73,8 +94,10 @@ fn main() {
             }
         }
     }
-    println!("\nyear  role losing coach pay home | public allowed paid traded dropped | trades of players in the year");
-    let mut sum = [0u32; 11];
+    println!(
+        "\nyear  role losing coach pay home | public allowed paid traded dropped released | trades of players in the year"
+    );
+    let mut sum = [0u32; 12];
     for y in first..first + seasons {
         let Some(m) = w.market.years.iter().find(|m| m.year == y) else { continue };
         let trades = w.market.picks.trades.iter().filter(|t| t.date.year() == y).count() as u32;
@@ -90,20 +113,21 @@ fn main() {
             m.asks_paid,
             m.asks_traded,
             m.asks_dropped,
+            m.asks_released,
             trades,
         ];
         for (s, x) in sum.iter_mut().zip(r) {
             *s += x;
         }
         println!(
-            "{y}  {:>4} {:>6} {:>5} {:>3} {:>4} | {:>6} {:>7} {:>4} {:>6} {:>7} | {:>4}",
-            r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]
+            "{y}  {:>4} {:>6} {:>5} {:>3} {:>4} | {:>6} {:>7} {:>4} {:>6} {:>7} {:>8} | {:>4}",
+            r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]
         );
     }
     let n = seasons as f64;
     let asks: u32 = sum[..5].iter().sum();
     println!(
-        "a season: {:.1} requests ({}), {:.1} public, {:.1} allowed, {:.1} paid, {:.1} traded, {:.1} taken back; {:.1} trades",
+        "a season: {:.1} requests ({}), {:.1} public, {:.1} allowed, {:.1} paid, {:.1} traded, {:.1} taken back, {:.1} released; {:.1} trades",
         asks as f64 / n,
         Reason::ALL
             .iter()
@@ -117,6 +141,7 @@ fn main() {
         sum[8] as f64 / n,
         sum[9] as f64 / n,
         sum[10] as f64 / n,
+        sum[11] as f64 / n,
     );
     println!("how they ended: {ends:?}");
     days.sort_unstable();
@@ -183,6 +208,31 @@ fn follow(
                 open.remove(&id);
             }
             _ => {}
+        }
+    }
+}
+
+/// What every man with permission hears this week: why no trade comes.
+fn sought(w: &World, today: Date) {
+    for (t, club) in w.clubs.iter().enumerate() {
+        for &i in &club.roster {
+            let Some(c) = w.people[i].pro.as_ref() else { continue };
+            if c.open_ask().is_none_or(|a| a.said != Said::Seek) {
+                continue;
+            }
+            let x = asks::calls(w, today, t, i);
+            println!(
+                "    seek {today} {} {}, signed {:?}, hurt {}: ask {:.1}, {} would play him, {} no room, {} under, best {:.1}",
+                w.people[i].name,
+                w.nfl[t].name,
+                c.contract.as_ref().map(|k| (k.signed, k.kind)),
+                c.out_weeks,
+                x.ask,
+                x.want,
+                x.no_room,
+                x.under,
+                x.top
+            );
         }
     }
 }
