@@ -2277,7 +2277,7 @@ pub(crate) fn regular_season_end(w: &mut World, division: Division) {
                     .first()
                     .copied()
                     .or_else(|| order[k + 1..].iter().copied().find(|q| !declined.iter().any(|d| d.0 == *q)));
-                if split && !w.seat_program(t) && opp.is_some_and(|o| declines_title_game(w, cs, t, o, field)) {
+                if split && !w.runs_program(t) && opp.is_some_and(|o| declines_title_game(w, cs, t, o, field)) {
                     declined.push((t, name.clone()));
                     continue;
                 }

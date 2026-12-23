@@ -200,12 +200,29 @@ pub(crate) fn opened(w: &mut World, id: u32, case: Date, charge: &str) {
     s.team = Some(team);
     s.place = "Your office".into();
     let _ = charge;
-    let sid = super::scene::add(w, s);
+    let Some(sid) = file(w, s) else { return };
     // A starter's arrest is a huge moment of yours (J19): a holiday comes
     // back the morning of the ruling.
     if w.people[i].last_role == Some(crate::player::PlayingTime::Starter) {
         super::scene::loud(w, sid, crate::calendar::Loudness::Huge);
     }
+}
+
+/// A ruling on an arrest or a court day goes to the man who makes it: on
+/// your list when you run the team; an assistant's head coach rules by his
+/// program's standard (`hand`), and you hear what he decided. Returns the
+/// meeting when it is yours.
+fn file(w: &mut World, mut s: Scene) -> Option<u32> {
+    if Team::run(w).is_some() {
+        return Some(super::scene::add(w, s));
+    }
+    hand(w, &mut s);
+    if !s.outcome.is_empty() {
+        let hc = super::head_coach(w);
+        let hc = crate::text::upper_first(&hc);
+        super::note(w, "rules", hc.clone(), format!("{hc} ruled: {}", s.outcome.join(" ")), None);
+    }
+    None
 }
 
 /// An arrest meeting: the ruling the morning after, not the court day.
@@ -296,8 +313,9 @@ pub(crate) fn settled(w: &mut World, id: u32, case: Date, out: Outcome) {
             for j in team.roster(w) {
                 w.people[j].trust = (w.people[j].trust + ROOM_WRONG_DISMISS).clamp(0.0, 1.0);
             }
+            let by = if Team::run(w).is_some() { "You had dismissed him" } else { "He was dismissed" };
             let text = format!(
-                "The case against {} is over: {}. You had dismissed him over it; the room remembers.",
+                "The case against {} is over: {}. {by} over it; the room remembers.",
                 player_link(w, i),
                 out.words()
             );
@@ -333,7 +351,7 @@ pub(crate) fn settled(w: &mut World, id: u32, case: Date, out: Outcome) {
     s.f[0] = out.code();
     s.team = Some(team);
     s.place = "Your office".into();
-    super::scene::add(w, s);
+    file(w, s);
 }
 
 /// Whether an arrest meeting, or its court day, still waits for your

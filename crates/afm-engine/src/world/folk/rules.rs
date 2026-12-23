@@ -462,7 +462,7 @@ fn rules_base(level: Level) -> f32 {
 /// coach and softer for a loose one, and a loose coach goes easier on a
 /// star (proposed, not confirmed).
 fn ai_week(w: &mut World, d: Date) {
-    let seat = Team::seat(w);
+    let seat = Team::run(w);
     let mut teams: Vec<Team> = Vec::new();
     if rules_season(w, Level::Nfl, d) {
         teams.extend((0..w.clubs.len()).map(Team::Nfl));
@@ -652,7 +652,7 @@ pub(crate) fn file_case(w: &mut World, team: Team, i: usize, kind: RuleKind, d: 
 
 /// Weekly: your players break your rules, and your staff sees some of them.
 fn your_week(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     let level = team.level();
     if !w.folk.rules.set && w.folk.rules.rules.is_empty() {
         w.folk.rules = Rulebook { council: std::mem::take(&mut w.folk.rules.council), ..standard(level) };
@@ -1115,7 +1115,9 @@ pub(crate) fn carry_out(
     talks::mood_event(w, id, Reason::Discipline, dm);
     // You stood by him with a fair punishment: the bond's hard moment
     // (coach and player bonds, section 6). A dismissal leaves him.
-    if let Some(me) = w.career.as_ref().map(|k| k.coach) {
+    // (An assistant's head coach ruled: the moment is his.)
+    let ruler = w.your_boss().or(w.career.as_ref().map(|k| k.coach));
+    if let Some(me) = ruler {
         if resp == Response::Dismiss {
             super::bonds::left_him(w, id, Some(me), super::bonds::What::Cut);
         } else if gap.abs() <= 1 && room_gap.abs() <= 1 {
@@ -1147,7 +1149,9 @@ pub(crate) fn carry_out(
             }
         }
     }
-    w.folk.mine.hard = (w.folk.mine.hard + 0.04 * (sev - 2) as f32).clamp(-1.0, 1.0);
+    if Team::run(w).is_some() {
+        w.folk.mine.hard = (w.folk.mine.hard + 0.04 * (sev - 2) as f32).clamp(-1.0, 1.0);
+    }
     // An arrest you sat him for is on his season, where scouts read it.
     if matches!(over, Over::Arrest { .. }) && (3..6).contains(&sev) && level != Level::Nfl {
         offfield::mark(w, i, crate::player::DevelopmentEvent::Suspended);
@@ -1268,11 +1272,20 @@ pub(crate) fn carry_out(
         }
     }
     w.folk.cases.retain(|v| v.id != id || v.scene != s.id);
+    let yours = Team::run(w).is_some();
     let words = resp.words(level);
     s.outcome.push(format!(
         "{name}: {words}{extra}{}.{}",
-        if staff { ", by your staff's standard" } else { "" },
-        if uneven > 0 { " The room noticed you didn't treat it the way you treated the last one." } else { "" }
+        match (staff, yours) {
+            (false, _) => "",
+            (true, true) => ", by your staff's standard",
+            (true, false) => ", by the program's standard",
+        },
+        match (uneven > 0, yours) {
+            (false, _) => "",
+            (true, true) => " The room noticed you didn't treat it the way you treated the last one.",
+            (true, false) => " The room noticed it wasn't treated the way the last one was.",
+        }
     ));
     let mut pen = scene::pen(w, s, 3);
     let spk = super::voice::Speaker::player(w, i);
@@ -2120,7 +2133,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         super::grades_rule::week(w, d);
     }
     // Rookie rituals at camp (P8).
-    if let Some(team) = Team::seat(w) {
+    if let Some(team) = Team::run(w) {
         let camp = match team.level() {
             Level::Nfl => w.dates.rookies_report.add(3),
             Level::College => w.dates.fall_camp.add(2),

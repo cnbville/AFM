@@ -372,7 +372,7 @@ const fn typical_rules(level: Level) -> f64 {
 /// (`rules::ai_book`), against the typical room.
 pub fn rules_factor(w: &World, team: Option<Team>) -> f64 {
     let Some(t) = team else { return 1.0 };
-    let f = if Team::seat(w) == Some(t) {
+    let f = if Team::run(w) == Some(t) {
         rules::trouble_factor(w)
     } else {
         match t.head_coach(w).filter(|&c| c < w.coaches.len()) {
@@ -493,6 +493,9 @@ pub(crate) fn night(w: &mut World, d: Date) {
 pub(crate) fn happens(w: &mut World, i: usize, kind: Kind, d: Date) -> bool {
     let team = team_of(w, i);
     let mine = team.is_some() && team == Team::seat(w);
+    // Yours to rule on when you run the team: an assistant's head coach
+    // rules by his own standard, and you hear of it.
+    let yours = mine && Team::run(w).is_some();
     // Trouble found him before: an older matter on his story.
     let again = w.people[i].notes.iter().any(|n| n.starts_with("Off-field trouble"));
     let college = w.people[i].stage == Stage::College;
@@ -508,8 +511,9 @@ pub(crate) fn happens(w: &mut World, i: usize, kind: Kind, d: Date) -> bool {
     let mut court = false;
     if let Some(t) = team {
         let r = ruling(w, i, t, kind, d, again, was_on_notice);
-        if mine && (kind.police() || kind == Kind::TeamRules) {
-            // Yours to rule on.
+        if mine && (kind.police() || yours && kind == Kind::TeamRules) {
+            // A meeting rules on it: yours, or (a police matter on an
+            // assistant's team) his head coach's, `arrests::opened`.
             if kind.police() {
                 court = true;
             } else {
@@ -517,7 +521,7 @@ pub(crate) fn happens(w: &mut World, i: usize, kind: Kind, d: Date) -> bool {
             }
         } else {
             m.games = r.games + r.ruled;
-            if !mine {
+            if !yours {
                 m.dismiss_on = r.dismissed.then(|| {
                     // The school decides in the next days; he sits meanwhile.
                     d.add(
@@ -528,11 +532,12 @@ pub(crate) fn happens(w: &mut World, i: usize, kind: Kind, d: Date) -> bool {
             if m.games > 0 {
                 let games = crate::world::news::count(m.games as u32, "game");
                 let by = r.by;
-                let why = if mine {
+                let what = if r.ruled > 0 {
                     format!("ruled ineligible for {games} by {by} over {}", kind.words())
                 } else {
-                    String::new()
+                    format!("suspended {games} by {} over {}", super::head_coach(w), kind.words())
                 };
+                let why = if mine { what.clone() } else { String::new() };
                 add(w, id, t, r.games, r.ruled, d.add(1), why);
                 let p = &mut w.people[i];
                 p.note(if r.ruled > 0 {
@@ -543,10 +548,15 @@ pub(crate) fn happens(w: &mut World, i: usize, kind: Kind, d: Date) -> bool {
                 mark(w, i, DevelopmentEvent::Suspended);
                 if mine {
                     let name = w.people[i].name.clone();
-                    let text = format!("{name} is ruled ineligible for {games} by {by} over {}.", kind.words());
+                    let text = format!("{name} is {what}.");
                     let loud = if rules::is_star(w, i) { Loudness::Medium } else { Loudness::Small };
                     super::post_mine_about(w, d.add(1), loud, false, "people: discipline", &text, None, Some(id));
-                    super::note(w, "rules", "The compliance office".into(), text, None);
+                    let from = if r.ruled > 0 {
+                        "The compliance office".into()
+                    } else {
+                        crate::text::upper_first(&super::head_coach(w))
+                    };
+                    super::note(w, "rules", from, text, None);
                 }
             }
         }

@@ -22,12 +22,12 @@ use std::fmt::Write as _;
 
 use afm_engine::attributes::ATTRIBUTE_COUNT;
 use afm_engine::game::flow::quick_game_in;
-use afm_engine::game::synthetic::synthetic_league;
 use afm_engine::game::{GamePlayer, GameTeam};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
 use afm_engine::results::{self, Fit, OWN, Read};
 use afm_engine::rng::Rng;
+use afm_tools::league::test_league;
 use rayon::prelude::*;
 
 /// A man's ratings, then his own (body and hidden traits), as one game had them.
@@ -228,7 +228,7 @@ fn main() {
     csv.push('\n');
     let mut team_rows = Vec::new();
     for (li, level) in [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL].into_iter().enumerate() {
-        let teams = synthetic_league(level, 32, seed);
+        let teams = test_league(level, 32, seed);
         let st: Vec<f64> = teams.iter().map(results::strength).collect();
         let sm = mean(st.iter().copied());
         let ss = (mean(st.iter().map(|s| (s - sm).powi(2)))).sqrt();

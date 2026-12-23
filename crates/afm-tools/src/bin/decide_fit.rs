@@ -12,13 +12,13 @@
 
 use afm_engine::game::flow::quick_game_in;
 use afm_engine::game::stats::{PlayRecord, PlayType};
-use afm_engine::game::synthetic::synthetic_league;
 use afm_engine::player::Level;
 use afm_engine::world::tally::calls::punt_to;
 use afm_engine::world::tally::decide::{
     self, FG_BANDS, PGWE_TERMS, PUNT_BANDS, TOGO_BANDS, fg_band, garbage, pgwe_features, punt_band, togo_band,
 };
 use afm_engine::world::tally::games::adv;
+use afm_tools::league::test_league;
 use rayon::prelude::*;
 
 #[derive(Default, Clone)]
@@ -149,7 +149,7 @@ fn main() {
     let names = ["High school", "FBS", "FCS", "Small colleges", "NFL"];
     let mut out: Vec<Fit> = Vec::new();
     for level in [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL] {
-        let teams = synthetic_league(level, 32, seed);
+        let teams = test_league(level, 32, seed);
         let parts: Vec<Tally> = (0..games)
             .into_par_iter()
             .map(|g| {

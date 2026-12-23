@@ -110,6 +110,7 @@ pub mod bar;
 pub mod dashboard;
 pub mod fit;
 pub mod infractions;
+pub mod league;
 pub mod raw;
 pub mod schedule;
 pub mod stats;

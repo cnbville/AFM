@@ -8,6 +8,7 @@ use super::legacy::seat;
 use crate::calendar::Date;
 use crate::player::{DevelopmentEvent, PlayingTime, Trait};
 use crate::world::availability::{self, Bar};
+use crate::world::coach::{Employer, Role};
 use crate::world::folk::offfield::{self, Kind};
 use crate::world::folk::rules::{self, Response, RuleKind, Violation};
 use crate::world::folk::scene::{self, Kind as SceneKind, Scene};
@@ -265,6 +266,28 @@ fn another_school_rules_by_what_he_did_and_a_dismissed_man_is_off_the_team() {
         rules::day(&mut w, d);
     }
     assert!(rules::is_dismissed(&w, id(&w, i), w.today));
+}
+
+/// An assistant doesn't rule: his head coach does, by the same standard as
+/// any other, and he hears of it.
+#[test]
+fn an_assistants_head_coach_rules_on_his_men() {
+    let (mut w, p, _) = room(1);
+    let to = (0..w.programs.len()).find(|&q| q != p && w.programs[q].head_coach.is_some()).unwrap();
+    crate::world::staff::take_job(&mut w, Employer::College(to), Role::OffensiveCoordinator);
+    let first = w.dates.labor_day.add(-2);
+    schedule(&mut w, to, first, 12);
+    w.today = first.add(10);
+    let men = put(&mut w, to, 20);
+    let day = w.today;
+    w.folk.cases.clear();
+    for &i in &men {
+        assert!(!offfield::happens(&mut w, i, Kind::TeamRules, day));
+    }
+    assert!(w.folk.cases.is_empty(), "no meeting in an assistant's office");
+    let i = *men.iter().find(|&&i| offfield::owed(&w, id(&w, i)).is_some_and(|x| x.left() == 1)).expect("he sits");
+    let o = availability::out(&w, i).unwrap();
+    assert_eq!((o.bar, o.why.as_str()), (Bar::Suspended, "suspended by his coach, 1 game to sit"));
 }
 
 #[test]

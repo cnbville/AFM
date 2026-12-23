@@ -151,8 +151,10 @@ fn sitting(w: &World, id: u32, d: Date) -> Option<Out> {
         let games = super::news::count(x.left() as u32, "game");
         return Some(match (x.off, x.ruled, x.why.is_empty()) {
             (true, ..) => Out::new(Bar::Suspended, "dismissed from the team"),
-            (_, 0, false) => Out::new(Bar::TeamRule, format!("suspended by you, {games} to sit")),
-            (_, 0, true) => Out::new(Bar::Suspended, format!("suspended by his coach, {games} to sit")),
+            (_, 0, false) if folk::Team::run(w).is_some() => {
+                Out::new(Bar::TeamRule, format!("suspended by you, {games} to sit"))
+            }
+            (_, 0, _) => Out::new(Bar::Suspended, format!("suspended by his coach, {games} to sit")),
             _ if x.games == 0 => Out::new(Bar::Suspended, format!("ruled ineligible, {games} to sit")),
             _ => Out::new(Bar::Suspended, format!("suspended, {games} to sit")),
         });
