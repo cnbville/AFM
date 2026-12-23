@@ -1714,6 +1714,11 @@ struct Game<'a> {
     ran_off: f64,
     /// The period goes on for an untimed down (engine gaps item 22).
     untimed: bool,
+    /// The last kick was fair caught and the book has the fair catch kick:
+    /// the next snap may be a free kick at the posts instead.
+    free_kick: bool,
+    /// This snap may be that free kick.
+    free_now: bool,
     // overtime
     ot: bool,
     ot_round: u32,
@@ -2094,6 +2099,8 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         warned_in_play: false,
         ran_off: 0.0,
         untimed: false,
+        free_kick: false,
+        free_now: false,
         pace: 1.0,
         no_huddle: false,
         kick_back: 0.0,
@@ -2694,6 +2701,11 @@ impl<'a> Game<'a> {
         if rule == 0 || self.sides[team].tricks & 2 != 0 || self.ot || !self.onside_allowed(team) {
             return false;
         }
+        // Declared (the NFL since 2024), it surprises nobody: the plan's
+        // "if the look shows" has nothing to spring.
+        if rule == 1 && self.rules().onside_declared() {
+            return false;
+        }
         if self.sides[team].coach.read.ease > 0.0 {
             return false;
         }
@@ -3266,21 +3278,24 @@ impl<'a> Game<'a> {
         let late = self.quarter >= 4 && self.game_left() < 180.0;
         let behind = self.diff(team) < 0 && self.diff(team) >= -16;
         let read = self.sides[team].coach.read;
-        let onside = onside
+        // Nobody is surprised where it must be declared (the NFL since 2024).
+        let declared = self.rules().onside_declared();
+        let mut onside = onside
             || (late && behind && !read.concede)
             || (!self.ot
                 && read.ease == 0.0
-                && self.rng.chance(0.002 * self.sides[team].team.staff.offense.aggressiveness / 10.0));
+                && self.rng.chance(0.002 * self.sides[team].team.staff.offense.aggressiveness / 10.0)
+                && !declared);
         // Your kickoff: an onside kick is yours to call (topic 6), within
-        // the rules (the NFL's 2024 kickoff: declared, and only when
-        // trailing; in 2024 only in the fourth quarter).
-        let mut onside = onside;
+        // the rules (`onside_allowed`).
         // A surprise onside kick in your plan (update 2, G18): only when the
-        // return team's front line bails early, or called once. Spent and
-        // logged once the kick really goes onside (your answer first).
+        // return team's front line bails early, or called once (declared,
+        // where the book asks for it). Spent and logged once the kick really
+        // goes onside (your answer first).
         let look = self.return_look(rec, false);
-        let surprise = !onside && !late && self.surprise_onside(team, look);
-        if surprise {
+        let planned = !onside && !late && self.surprise_onside(team, look);
+        let surprise = planned && !declared;
+        if planned {
             onside = true;
         }
         if self.user_is(team) {
@@ -3291,7 +3306,11 @@ impl<'a> Game<'a> {
                     let mut p = self.pending(Ask::Onside);
                     p.staff_onside = onside;
                     if !self.onside_allowed(team) {
-                        p.advice.push("Onside kick not allowed now: under the NFL's kickoff rules it must be declared, and only by a team that trails.".into());
+                        p.advice.push(if self.sides[team].team.staff.year == 2024 {
+                            "Onside kick not allowed now: in 2024 it must be declared, and only by a team that trails in the fourth quarter.".into()
+                        } else {
+                            "Onside kick not allowed now: in 2025 it must be declared, and only by a team that trails.".into()
+                        });
                     }
                     self.hold(p);
                     return;
@@ -3299,9 +3318,14 @@ impl<'a> Game<'a> {
                 None => {}
             }
         }
-        if surprise && onside {
+        if planned && onside {
             self.sides[team].tricks |= 2;
-            self.log(team, "A surprise onside kick: their front line turned and ran early.".to_string());
+            let how = if declared {
+                "An onside kick from the plan, declared to the officials."
+            } else {
+                "A surprise onside kick: their front line turned and ran early."
+            };
+            self.log(team, how.to_string());
         }
         // The other leagues' fourth-down play in place of an onside kick
         // (X7): the kicking team keeps the ball if it makes `togo` from its
@@ -3351,6 +3375,7 @@ impl<'a> Game<'a> {
         // the book leaves it to the kicking team (`kicking::kick_call`).
         let mut rules = self.s.rules;
         rules.kickoff_from = from;
+        rules.kickoff_touchback = self.rules().touchback_from(from);
         let along = self.wind_along(team);
         if kt.style == 0 && !onside && !rules.nfl_kickoff {
             let half_end = !self.ot && self.quarter == 2 && self.half_left() < 60.0;
@@ -3534,8 +3559,38 @@ impl<'a> Game<'a> {
         self.drive_start_poss = self.poss;
         self.stats.team[self.poss].drives += 1;
         self.stats.team[self.poss].start_sum += self.x;
+        let caught = r.fair_catch;
         self.stats.book(&r);
         self.stats.plays.push(r);
+        if caught {
+            self.fair_caught();
+        }
+    }
+
+    /// The side with the ball has just made a fair catch: where the book
+    /// has it (`Rules::fair_catch_kick`) its next snap may be a free kick at
+    /// the posts from here, and when the half ran out on the catch it may
+    /// still take that kick, untimed. The period goes on for it only when
+    /// the staff would kick (`last_call`), nobody trying one from out of
+    /// reach.
+    fn fair_caught(&mut self) {
+        if !self.rules().fair_catch_kick || self.ot {
+            return;
+        }
+        self.free_kick = true;
+        if self.clock <= 0.0 && matches!(self.quarter, 2 | 4) {
+            self.free_now = true;
+            let o = self.poss;
+            let dist = goal() - self.x + self.kick_yards();
+            self.untimed = self.last_call(o, dist, self.kicker_range(o)) == Some(Last::Kick);
+            self.free_now = false;
+        }
+    }
+
+    /// The yards a field goal goes past the line now: the end zone's ten,
+    /// and the hold's seven unless it is a free kick after a fair catch.
+    fn kick_yards(&self) -> f64 {
+        if self.free_now { kick_add() - kicking::HOLD_DEPTH } else { kick_add() }
     }
 
     /// A defensive call made legal under the book (X7): no more rushers
@@ -4544,6 +4599,8 @@ impl<'a> Game<'a> {
         self.pick_your_word();
         // The fourth-down play in place of an onside kick (X7) is this snap only.
         let must_go = std::mem::take(&mut self.must_go);
+        // The free kick after a fair catch is this snap only too.
+        self.free_now = std::mem::take(&mut self.free_kick);
         self.mark = (false, false, false, String::new());
         // Your offense's snap (game day topics 4-6): a timeout, a word to
         // the coordinator, the tempo, then the call; or the staff's.
@@ -4586,8 +4643,13 @@ impl<'a> Game<'a> {
             if f == FourthDown::Punt {
                 self.punt();
             } else {
-                self.field_goal(yl + kick_add());
+                self.field_goal(yl + self.kick_yards());
             }
+            return;
+        }
+        // Time ran out on the fair catch: only the free kick can follow it.
+        if own && self.free_now && self.clock <= 0.0 {
+            self.log(self.poss, "No free kick after the fair catch: the half is over.".to_string());
             return;
         }
         let o = self.poss;
@@ -4597,15 +4659,24 @@ impl<'a> Game<'a> {
         // The half's last snap (engine gaps item 15): a kick, a kneel, a
         // throw to the end zone or the laterals, by the score, the spot and
         // the time.
-        let fg_dist = yl + kick_add();
+        let fg_dist = yl + self.kick_yards();
         let kicker_range = self.kicker_range(o);
         let last = if own { None } else { self.last_call(o, fg_dist, kicker_range) };
         if last == Some(Last::Kick) {
             if self.probe == Some(Ask::Snap) {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_fourth = Some(FourthDown::FieldGoal);
-                p.advice.push("Time is nearly out: your staff sends the field goal unit on.".into());
-                p.off_options = self.go_options();
+                p.advice.push(
+                    if self.free_now {
+                        "Time is nearly out: your staff takes the free kick after the fair catch."
+                    } else {
+                        "Time is nearly out: your staff sends the field goal unit on."
+                    }
+                    .into(),
+                );
+                if self.clock > 0.0 {
+                    p.off_options = self.go_options();
+                }
                 self.hold(p);
                 return;
             }
@@ -5065,7 +5136,7 @@ impl<'a> Game<'a> {
         // The second quarter at any score, and the end of regulation tied
         // (engine gaps item 15): out of the kicker's range with too little
         // time to get there, clock running or not.
-        let in_range = goal() - self.x + kick_add() <= self.kicker_range(o);
+        let in_range = goal() - self.x + self.kick_yards() <= self.kicker_range(o);
         (self.quarter == 2 || self.quarter == 4 && lead == 0) && !in_range && self.half_left() <= self.kneel_time()
     }
 
@@ -5131,14 +5202,17 @@ impl<'a> Game<'a> {
     /// side the clock says should kneel kneels (`kneel_time`). From inside
     /// `HAIL_FROM` a side throws fades to the end zone, from there to its
     /// passer's reach a Hail Mary; from farther the second quarter and a
-    /// tie kneel, and a side behind calls the laterals.
+    /// tie kneel, and a side behind calls the laterals. A side that may
+    /// take the free kick after a fair catch takes it with the same 15
+    /// seconds left even with a timeout: a snap first would give it a rushed
+    /// kick from seven yards farther back (proposed, not confirmed).
     fn last_call(&self, o: usize, fg_dist: f64, range: f64) -> Option<Last> {
         if self.ot || !(self.quarter == 2 || self.quarter == 4) {
             return None;
         }
         let left = self.half_left();
         let in_range = fg_dist <= range;
-        let stopped = !self.running && self.sides[o].timeouts == 0;
+        let stopped = !self.running && (self.sides[o].timeouts == 0 || self.free_now);
         if !(left <= LAST_SNAP || in_range && stopped && left <= LAST_STOPPED) {
             return None;
         }
@@ -5193,6 +5267,10 @@ impl<'a> Game<'a> {
         super::scrimmage::longest_throw(level, side.team.players[qb].a(Attr::ArmStrength)) - 7.0
     }
     fn field_goal(&mut self, dist: f64) {
+        if self.free_now {
+            self.fair_catch_kick(dist);
+            return;
+        }
         let o = self.poss;
         // The fouls at the snap (EG5, item 21): before it a dead ball, and
         // the down is played again from the new spot; a man offside as the
@@ -5213,27 +5291,7 @@ impl<'a> Game<'a> {
         }
         self.kick_delay = false;
         let mut r = self.new_record(PlayType::FieldGoal);
-        let late = self.quarter >= 4 && self.game_left() < 150.0;
-        let d = self.diff(o);
-        let decides = late && (-3..=0).contains(&d) || self.ot;
-        let mut pressure: f64 = if decides {
-            0.8
-        } else if late && d.abs() <= 8 {
-            0.4
-        } else {
-            0.1
-        };
-        if self.s.playoff {
-            pressure += 0.15;
-        }
-        // Icing: the defense calls time before a big kick.
-        if decides && self.sides[1 - o].timeouts > 0 && self.rng.chance(0.5) {
-            self.sides[1 - o].timeouts -= 1;
-            pressure += 0.1;
-            let left = self.sides[1 - o].timeouts;
-            self.log(1 - o, format!("Timeout to ice the kicker ({left} left)."));
-        }
-        let pressure: f64 = pressure.min(1.0);
+        let pressure = self.kick_pressure(o);
         let (fg, live) = self.kick(o, dist, pressure, &mut r);
         // The flags on the kick (item 21): the other side's offside at the
         // snap and the rush's into the kicker, holder or snapper, the
@@ -5341,6 +5399,84 @@ impl<'a> Game<'a> {
             self.stats.plays.push(r);
             self.change_possession(spot, false);
         }
+    }
+
+    /// A field goal's moment, 0 to 1: the game on the line, the playoffs,
+    /// and the timeout that ices him.
+    fn kick_pressure(&mut self, o: usize) -> f64 {
+        let late = self.quarter >= 4 && self.game_left() < 150.0;
+        let d = self.diff(o);
+        let decides = late && (-3..=0).contains(&d) || self.ot;
+        let mut pressure: f64 = if decides {
+            0.8
+        } else if late && d.abs() <= 8 {
+            0.4
+        } else {
+            0.1
+        };
+        if self.s.playoff {
+            pressure += 0.15;
+        }
+        // Icing: the defense calls time before a big kick.
+        if decides && self.sides[1 - o].timeouts > 0 && self.rng.chance(0.5) {
+            self.sides[1 - o].timeouts -= 1;
+            pressure += 0.1;
+            let left = self.sides[1 - o].timeouts;
+            self.log(1 - o, format!("Timeout to ice the kicker ({left} left)."));
+        }
+        pressure.min(1.0)
+    }
+
+    /// The fair catch kick: a free kick at the posts from the spot of the
+    /// catch, `dist` yards, the other side ten yards off the ball. Three
+    /// points like any field goal; a miss is the other side's ball where its
+    /// book puts a missed one, from the spot of the kick.
+    fn fair_catch_kick(&mut self, dist: f64) {
+        let o = self.poss;
+        let mut r = self.new_record(PlayType::FieldGoal);
+        r.call = FAIR_CATCH_KICK.into();
+        let pressure = self.kick_pressure(o);
+        let (k, _, h, wall, rush) = self.fg_units(o);
+        let along = self.wind_along(o);
+        let ps = &self.sides[o].team.players;
+        let fg = kicking::fair_catch_kick(
+            &ps[k],
+            &ps[h],
+            dist,
+            pressure,
+            kicking::season_form(ps[k].id, self.s.year),
+            &self.s.cond,
+            along,
+            self.s.rules.level,
+            &mut self.rng,
+        );
+        r.kicker = Some(ps[k].id);
+        r.on_field = [
+            wall.iter().map(|&i| ps[i].id).chain([ps[h].id, ps[k].id]).collect(),
+            rush.iter().map(|&i| self.sides[1 - o].team.players[i].id).collect(),
+        ];
+        r.kick_distance = dist;
+        r.kick_good = fg.made;
+        r.kick_pressure = pressure;
+        r.why = fg.why;
+        r.duration = 3.0;
+        self.tick_play(r.duration);
+        self.running = false;
+        if fg.made {
+            self.add_points(o, 3);
+            r.epa = 3.0 - r.ep_before;
+            self.stats.book(&r);
+            self.stats.plays.push(r);
+            self.end_drive_score();
+            return;
+        }
+        let landed = (fg.carry < dist).then_some(self.x + fg.carry);
+        let spot = fouls::missed_fg_spot(&self.s.rules, self.x, self.x, landed, goal());
+        r.turnover = true;
+        r.epa = -ep_at(self.below_nfl(), 1, 10.0, goal() - spot) - r.ep_before;
+        self.stats.book(&r);
+        self.stats.plays.push(r);
+        self.change_possession(spot, false);
     }
 
     fn end_drive_score(&mut self) {
@@ -5890,6 +6026,9 @@ impl<'a> Game<'a> {
                 self.stats.plays.push(r);
                 self.ball_y = mid();
                 self.change_possession(x, false);
+                if kr.fair_catch {
+                    self.fair_caught();
+                }
                 return;
             }
             None => {}
@@ -5959,6 +6098,9 @@ impl<'a> Game<'a> {
         self.stats.plays.push(r);
         self.ball_y = mid();
         self.change_possession(spot, false);
+        if kr.fair_catch {
+            self.fair_caught();
+        }
     }
 
     /// Players on the field for a call.
@@ -9109,6 +9251,7 @@ impl<'a> Game<'a> {
             staff_onside: false,
             staff_toss: None,
             staff_challenge: false,
+            free_kick: false,
             off_options: Vec::new(),
             def_options: Vec::new(),
             their_personnel: None,
@@ -9135,9 +9278,10 @@ impl<'a> Game<'a> {
         let o = self.poss;
         if ask == Ask::Snap {
             let yl = goal() - self.x;
-            let dist = yl + kick_add();
+            let dist = yl + self.kick_yards();
             if dist <= self.kicker_range(o) + 6.0 {
                 p.fg_make = Some(self.fg_make_estimate(o, dist));
+                p.free_kick = self.free_now;
             }
             if self.down == 4 {
                 let make = p.fg_make.unwrap_or(0.0);
@@ -9405,8 +9549,9 @@ impl<'a> Game<'a> {
     }
 
     /// May this team kick onside now? The NFL's kickoff from 2024 on asks
-    /// for it to be declared, and only by a team that trails (in 2024 only
-    /// in the fourth quarter).
+    /// for it to be declared: in 2024 only by a team that trails in the
+    /// fourth quarter, in 2025 by one that trails, from 2026 by any team at
+    /// any time (rule 6-1-1).
     fn onside_allowed(&self, team: usize) -> bool {
         if self.rules().level != Level::NFL || !self.rules().nfl_kickoff {
             return true;
@@ -9414,7 +9559,7 @@ impl<'a> Game<'a> {
         let year = self.sides[team].team.staff.year;
         let trailing = self.diff(team) < 0;
         match year {
-            y if y >= 2025 => trailing,
+            2025 => trailing,
             2024 => trailing && self.quarter >= 4,
             _ => true,
         }
@@ -9755,7 +9900,7 @@ impl<'a> Game<'a> {
             let name = self.sides[t].team.name.clone();
             if overturned {
                 self.challenge_wins[t] += 1;
-                if rp.third && self.challenge_wins[t] == 2 {
+                if rp.third_after > 0 && self.challenge_wins[t] == rp.third_after {
                     self.challenges[t] += 1;
                 }
                 self.log(t, format!("{name} challenge won: the ruling is reversed."));
@@ -10027,6 +10172,58 @@ fn unused() -> crate::game::geom::V2 {
     v2(0.0, 0.0)
 }
 
+/// Tests only: the home side's fair catch at `x` with `clock` left in a
+/// quarter and the score `points`, and what follows it: the plays, and
+/// whether that half (or the game) is over after the next snap.
+#[cfg(test)]
+pub(crate) fn after_fair_catch(
+    setup: &GameSetup,
+    x: f64,
+    quarter: u8,
+    clock: f64,
+    points: [i32; 2],
+) -> (Vec<PlayRecord>, bool) {
+    let mut g = bare_game(setup, setup.home, setup.away, x, setup.seed);
+    g.quarter = quarter;
+    g.clock = clock;
+    g.running = false;
+    for (t, &p) in points.iter().enumerate() {
+        g.stats.team[t].points = p;
+    }
+    while g.stats.quarters.len() < quarter as usize {
+        g.stats.quarters.push([0, 0]);
+    }
+    let before = g.stats.plays.len();
+    g.fair_caught();
+    g.end_of_period();
+    if !g.over && g.quarter == quarter {
+        g.scrimmage();
+        g.end_of_period();
+    }
+    (g.stats.plays[before..].to_vec(), g.over || g.quarter != quarter)
+}
+
+/// Tests only: how far from the end zone a tied game's first overtime
+/// series starts.
+#[cfg(test)]
+pub(crate) fn overtime_spot(setup: &GameSetup) -> f64 {
+    let mut g = bare_game(setup, setup.home, setup.away, 50.0, setup.seed);
+    g.quarter = 4;
+    while g.stats.quarters.len() < 4 {
+        g.stats.quarters.push([0, 0]);
+    }
+    g.start_overtime();
+    goal() - g.x
+}
+
+/// Tests only: a kickoff by the home side from its own `from`.
+#[cfg(test)]
+pub(crate) fn one_kickoff(setup: &GameSetup, from: f64) -> PlayRecord {
+    let mut g = bare_game(setup, setup.home, setup.away, 50.0, setup.seed);
+    g.kickoff(0, from, false);
+    g.stats.plays.pop().expect("a kickoff")
+}
+
 /// A bare game at one spot, for the trace tools.
 fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los: f64, seed: u64) -> Game<'a> {
     let mut g = Game {
@@ -10053,6 +10250,8 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         warned_in_play: false,
         ran_off: 0.0,
         untimed: false,
+        free_kick: false,
+        free_now: false,
         pace: 1.0,
         no_huddle: false,
         kick_back: 0.0,

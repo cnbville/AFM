@@ -440,7 +440,11 @@ fn schedule(w: &World, team: Team, d0: Date) -> Vec<(i32, Kind, u64, String, Str
                 1,
                 Kind::PressIntro,
                 0,
-                format!("Introduced as {name}'s head coach"),
+                if summer {
+                    format!("Introduced as {name}'s interim head coach")
+                } else {
+                    format!("Introduced as {name}'s head coach")
+                },
                 format!("{building}, the media room, {}", clock(11 * 60)),
             ));
             v.push((
@@ -3929,6 +3933,7 @@ fn booster_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
         && let Team::College(p) = team
     {
         w.programs[p].collective.budget += b.yearly * 0.15;
+        crate::world::sports_act::gift(w, p);
     }
     s.outcome.push(outcome);
     s.end();

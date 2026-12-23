@@ -520,7 +520,9 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
         1 => 0.25 + 0.3 * fans,
         _ => 0.0,
     };
-    b.l[REV_SHARE] = (data::share_cap(year) * opt) as f32;
+    // The college sports law's retention fund comes on top, once signed.
+    let fund = crate::world::sports_act::department_fund(w, prog, year, earned);
+    b.l[REV_SHARE] = (data::share_cap(year) * opt + fund) as f32;
     if (2025..=2034).contains(&year) && matches!(prog.division, Division::FBS | Division::FCS) {
         b.l[HOUSE] = match t {
             0 => 2.5e6,
@@ -1047,8 +1049,7 @@ pub(crate) fn dated(w: &mut World, d: Date) {
     }
     // Public schools' NCAA financial reports are published each winter.
     if d == Date::ymd(year, 1, 20)
-        && let Some(p) = w.seat.and_then(|s| s.program)
-        && w.seat_program(p)
+        && let Some(p) = w.seat_college()
         && let Some(b) = w.finance.college[p].years.last()
     {
         let rev = Dept::revenue(b);

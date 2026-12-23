@@ -876,15 +876,17 @@ impl Held {
 fn jobs_held(w: &World) -> Vec<Held> {
     let Some(c) = w.career.as_ref() else { return Vec::new() };
     let co = &w.coaches[c.coach];
-    let held = |from: i32, to: Option<i32>, e: Employer, r: Role| Held {
+    let held = |from: i32, to: Option<i32>, e: Employer, role: String| Held {
         from,
         to,
-        role: market::role_title(r),
+        role,
         team: views::employer_ref(e).map_or_else(String::new, |t| links::team(w, t)),
     };
-    let mut out: Vec<Held> = co.history.iter().map(|s| held(s.from, Some(s.to), s.employer, s.role)).collect();
+    let mut out: Vec<Held> =
+        co.history.iter().map(|s| held(s.from, Some(s.to), s.employer, market::role_title(s.role))).collect();
     if let Some(j) = co.job {
-        out.push(held(j.first_season(), None, j.employer, j.role));
+        let title = market::title_of(w, c.coach).unwrap_or_else(|| market::role_title(j.role));
+        out.push(held(j.first_season(), None, j.employer, title));
     }
     out
 }

@@ -513,7 +513,7 @@ impl World {
                 add(
                     d == y.official_visits_from
                         && self.rules.junior_officials
-                        && s.program.is_some_and(|c| fo::yours_program(self, c, fo::Duty::Visits)),
+                        && s.college().is_some_and(|c| fo::yours_program(self, c, fo::Duty::Visits)),
                     "Junior official visits open",
                     "Juniors may take official visits from today to 30 June: set them on your recruiting desk.".into(),
                 );
@@ -598,7 +598,7 @@ impl World {
 
     /// Your underclassmen with an NFL read (your college program).
     fn underclassmen_with_a_read(&self) -> usize {
-        let Some(c) = self.seat.and_then(|s| s.program) else { return 0 };
+        let Some(c) = self.seat_college() else { return 0 };
         self.programs.get(c).map_or(0, |p| {
             p.roster
                 .iter()
@@ -619,8 +619,7 @@ impl World {
     /// roster order (people indices): the morning's count and signing day's
     /// board (lane T5) read the same men.
     pub fn seniors_signing(&self) -> Vec<usize> {
-        let Some(h) = self.seat.filter(|s| s.level == crate::calendar::Level::HighSchool).and_then(|s| s.program)
-        else {
+        let Some(h) = self.seat_school() else {
             return Vec::new();
         };
         let seniors = super::hs_year::seniors(self, self.high_schools.get(h).map(|s| s.state));
@@ -742,12 +741,17 @@ impl World {
 
     /// Whether a college program is yours (its game team takes your order).
     pub(crate) fn seat_program(&self, prog: usize) -> bool {
-        self.seat.is_some_and(|s| s.program == Some(prog) && s.level == crate::calendar::Level::College)
+        self.seat_college() == Some(prog)
     }
 
     /// Your high school, when you coach one.
     pub(crate) fn seat_school(&self) -> Option<usize> {
-        self.seat.filter(|s| s.level == crate::calendar::Level::HighSchool).and_then(|s| s.program)
+        self.seat.and_then(|s| s.school())
+    }
+
+    /// Your college program, when you coach in college (`Seat::college`).
+    pub fn seat_college(&self) -> Option<usize> {
+        self.seat.and_then(|s| s.college())
     }
 
     pub(crate) fn seat_club(&self, t: usize) -> bool {
@@ -1303,6 +1307,7 @@ impl World {
             Job::Other(f) => Some(Employer::Other(f)),
             Job::Unemployed => None,
         };
+        self.storylines.watch.held = true;
         let id = super::staff::take_seat_with(self, you, employer, role, exit);
         self.seat = Some(match job {
             Job::HighSchool(s) => {
@@ -1359,6 +1364,11 @@ impl World {
             && super::staff::holder(self, e, Role::HeadCoach) == Some(id)
         {
             super::staff::interim::start(self, id);
+        }
+        // The news of it, now that your seat is set: he is out, you are in.
+        self.storylines.watch.held = false;
+        if let Some(e) = employer {
+            super::storylines::decided::staff(self, e);
         }
         let home = employer.and_then(|e| super::front_office::market::state_of(self, e));
         if let Some(c) = self.career.as_mut() {
@@ -1741,6 +1751,12 @@ impl You {
 }
 
 impl HsAssistant {
+    /// Who he is, for the staff book, an act he does and a ruling on him:
+    /// kept from his first day to his last.
+    pub fn key(&self) -> u64 {
+        super::staff_read::hs_key(&self.name, self.since)
+    }
+
     /// His age on a day, from his date of birth (A1).
     pub fn age_on(&self, d: crate::calendar::Date) -> u32 {
         crate::calendar::born::age_or(self.born, d, self.age)
@@ -1813,22 +1829,77 @@ impl World {
             .collect()
     }
 
+    /// One of your high school assistants, by his key.
+    pub fn hs_assistant(&self, who: u64) -> Option<&HsAssistant> {
+        self.career.as_ref()?.hs_staff.iter().find(|a| a.key() == who)
+    }
+
     /// What your high school staff teaches a position group: its best man
     /// for the group, coordinators covering their side (people topic 10;
-    /// proposed, not confirmed).
+    /// proposed, not confirmed). A man his association barred from coaching
+    /// for a year teaches nobody (infractions lane IF7): the rest of the
+    /// staff covers his room.
     pub(crate) fn hs_staff_teaching(&self, h: usize, group: super::coach::Group) -> Option<f64> {
         if self.seat_school() != Some(h) {
             return None;
         }
-        let staff = &self.career.as_ref()?.hs_staff;
-        let g = group as u8;
-        let offense = matches!(g, 0..=3);
+        let held = &self.infractions.held;
+        room_without(&self.career.as_ref()?.hs_staff, group as u8, |a| {
+            held.assistant(a.key(), self.today).is_some_and(|x| x.barred())
+        })
+    }
+
+    /// What a side of the ball misses on your sideline today with its
+    /// suspended assistants out, in points of teaching (0 with everyone
+    /// there): half what its rooms lose, half what it loses in the man who
+    /// runs the side. A good coach is missed, a poor one hardly.
+    pub(crate) fn hs_staff_missed(&self, h: usize, offense: bool) -> f64 {
+        let held = &self.infractions.held;
+        if held.staff.is_empty() || self.seat_school() != Some(h) {
+            return 0.0;
+        }
+        let Some(staff) = self.career.as_ref().map(|c| &c.hs_staff) else { return 0.0 };
+        let gone = |a: &HsAssistant| held.assistant(a.key(), self.today).is_some();
+        let rooms = if offense { 0..=3u8 } else { 4..=6u8 };
+        let n = rooms.clone().count() as f64;
+        let lost = |g: u8| match (room_without(staff, g, |_| false), room_without(staff, g, gone)) {
+            (Some(all), Some(now)) => all - now,
+            _ => 0.0,
+        };
+        let taught = rooms.clone().map(lost).sum::<f64>() / n;
+        let led = staff.iter().find(|a| a.coordinator == Some(offense) && gone(a)).map_or(0.0, |lead| {
+            let next = staff.iter().filter(|a| !gone(a) && rooms.contains(&a.group)).map(|a| a.teaching - HS_STRETCH);
+            (lead.teaching - next.max_by(f64::total_cmp).unwrap_or(HS_NOBODY)).max(0.0)
+        });
+        0.5 * taught + 0.5 * led
+    }
+}
+
+/// What a coach loses teaching a room he doesn't coach every day.
+const HS_STRETCH: f64 = 1.5;
+/// A room's teaching with nobody left to cover it: the floor of what a
+/// school's resources buy (`hire_hs_staff`).
+const HS_NOBODY: f64 = 4.0;
+
+/// A high school staff's teaching of a group with some of its men gone: the
+/// room's own coach, or its side's coordinator stretched; with both gone,
+/// the best man left on the staff, stretched twice, and never more than the
+/// room had. None when the room never had anyone.
+fn room_without(staff: &[HsAssistant], g: u8, gone: impl Fn(&HsAssistant) -> bool) -> Option<f64> {
+    let offense = matches!(g, 0..=3);
+    let best = |here: &dyn Fn(&HsAssistant) -> bool| {
         staff
             .iter()
-            .filter(|a| a.group == g || a.coordinator == Some(offense) && g != 7)
-            .map(|a| if a.group == g { a.teaching } else { a.teaching - 1.5 })
+            .filter(|a| here(a) && (a.group == g || a.coordinator == Some(offense) && g != 7))
+            .map(|a| if a.group == g { a.teaching } else { a.teaching - HS_STRETCH })
             .max_by(f64::total_cmp)
-    }
+    };
+    let all = best(&|_| true)?;
+    let now = best(&|a| !gone(a)).unwrap_or_else(|| {
+        let left = staff.iter().filter(|a| !gone(a)).map(|a| a.teaching).max_by(f64::total_cmp);
+        left.map_or(HS_NOBODY, |t| (t - 2.0 * HS_STRETCH).max(HS_NOBODY))
+    });
+    Some(now.min(all))
 }
 
 /// The top of your own star rating of a player, in half stars: ten stars.
@@ -1943,11 +2014,16 @@ impl World {
             self.mix_rev = super::MIX_REV;
         }
         // A file from when talent at 14 set a boy's pounds: his frame comes
-        // back to what it is without his talent in it. What he weighs today
-        // stays.
+        // back to what it is without his talent in it. A file from before
+        // a frame kept its own height: the same for his inches. What he
+        // weighs today and how tall he is stay.
         if self.frame_rev < super::FRAME_REV {
+            let pounds = self.frame_rev < 1;
             for p in self.people.iter_mut() {
-                crate::athlete::frame_after_load(&mut p.player);
+                if pounds {
+                    crate::athlete::frame_after_load(&mut p.player);
+                }
+                crate::athlete::frame_height_after_load(&mut p.player);
             }
             self.frame_rev = super::FRAME_REV;
         }
