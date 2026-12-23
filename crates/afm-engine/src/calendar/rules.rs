@@ -322,7 +322,10 @@ pub fn conference_rules(conf: &str, season: i32) -> (u32, bool) {
             (1996..=2010).contains(&season) || (2017..=LAST_POWER_TITLE_GAME).contains(&season),
         ),
         "ACC" => (8, (2005..=LAST_POWER_TITLE_GAME).contains(&season)),
-        "Pac-12" => (7, season >= 2011),
+        // Nine of them from 2006, a round robin while the league had ten
+        // schools; the league rebuilt in 2026 plays seven.
+        "Pac-10" => (if season >= 2006 { 9 } else { 8 }, false),
+        "Pac-12" => (if season <= 2023 { 9 } else { 7 }, season >= 2011),
         "American" => (8, season >= 2015),
         "CUSA" => (8, season >= 2005),
         "MAC" => (8, season >= 1997),

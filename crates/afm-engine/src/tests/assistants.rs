@@ -16,6 +16,7 @@ use crate::world::coach::{Employer, Group, Role};
 use crate::world::folk::scene::{Kind, Who as With};
 use crate::world::folk::{self, Team, boss, staffing};
 use crate::world::front_office::planned::{self, When, Who};
+use crate::world::scouting::satellite;
 
 /// Your seat in `role` at a team of `level` whose head job another man has.
 fn assistant(level: &str, role: Role) -> (World, usize, usize) {
@@ -73,6 +74,11 @@ fn an_assistant_cannot_hire_pay_or_let_a_coach_go() {
             assert!(staffing::start_interview(&mut w, c, Role::PositionCoach(Group::OL)).is_err());
         }
         assert!(staffing::openings(&w).is_empty());
+        if level == "college" {
+            // Nor send the staff to a satellite camp.
+            let why = satellite::add(&mut w, 0).unwrap_err();
+            assert!(why.contains(&name), "{why}");
+        }
         let now: Vec<_> = men.iter().map(|&c| w.coaches[c].job).collect();
         assert_eq!(jobs, now, "{level}: nobody's job moved");
     }
