@@ -1614,6 +1614,8 @@ pub struct CalendarLog {
 pub struct Seat {
     pub level: crate::calendar::Level,
     pub nfl_team: Option<usize>,
+    /// Your college program's index, or your high school's for a high
+    /// school seat: read it through `college` or `school`.
     pub program: Option<usize>,
     /// A club in another pro league (`Level::Other`; later extras topic 5),
     /// by its franchise in `world::pro::other`.
@@ -1627,8 +1629,20 @@ impl Seat {
     /// coaches in college (a high school seat keeps its school there).
     pub fn cares(&self, e: &crate::calendar::Event) -> bool {
         e.level == self.level
-            || (self.level == crate::calendar::Level::College && e.program.is_some() && e.program == self.program)
+            || (e.program.is_some() && e.program == self.college())
             || (e.nfl_team.is_some() && e.nfl_team == self.nfl_team)
+    }
+
+    /// Your college program, when you coach in college. `program` holds a
+    /// high school's index for a high school seat, which is no college's, so
+    /// every read that means a college goes through here.
+    pub fn college(&self) -> Option<usize> {
+        self.program.filter(|_| self.level == crate::calendar::Level::College)
+    }
+
+    /// Your high school, when you coach one (`program` read as a school).
+    pub fn school(&self) -> Option<usize> {
+        self.program.filter(|_| self.level == crate::calendar::Level::HighSchool)
     }
 }
 
@@ -2032,7 +2046,7 @@ impl World {
             results: crate::results::Book::default(),
             ground: Default::default(),
             capital: Default::default(),
-            infractions: Default::default(),
+            infractions: infractions::Infractions::new(),
             bars: Default::default(),
             kept: Default::default(),
         };

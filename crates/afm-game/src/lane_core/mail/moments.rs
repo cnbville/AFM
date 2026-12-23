@@ -56,7 +56,7 @@ pub(super) fn ord(n: u32) -> String {
 /// "You're hired": the job you were given, in the boss's expectation.
 pub(super) fn hire(w: &World, me: TeamRef, d: Date) -> Reveal {
     let team = views::team_name(w, me);
-    let role = w.career.as_ref().and_then(|c| c.role).map_or("Head coach", |r| r.name());
+    let role = afm_engine::world::front_office::market::your_title(w).unwrap_or_else(|| "Head coach".into());
     let (rec, note) = views::season_record(w, me);
     let mut facts = vec![("Last season".to_string(), if note.is_empty() { rec } else { format!("{rec} ({note})") })];
     // The roster as every screen counts it (`counts::roster_count`): an
@@ -72,7 +72,7 @@ pub(super) fn hire(w: &World, me: TeamRef, d: Date) -> Reveal {
         kicker: "The job is yours".into(),
         number: d.year().to_string(),
         name: team,
-        sub: format!("{} · {}", upper_first(role), views::team_line(w, me)),
+        sub: format!("{} · {}", role, views::team_line(w, me)),
         verdict: expectation(w, me),
         about: Some((ABOUT_TEAM, team_code(me))),
         colors: views::team_colors(w, me),

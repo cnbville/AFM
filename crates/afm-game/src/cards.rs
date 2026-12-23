@@ -210,7 +210,7 @@ fn seat_part(w: &World) -> Value {
                 afm_engine::world::front_office::market::role_title(j.role)
             }
             _ if matches!(t, TeamRef::Nfl(_)) => "Head coach and GM".to_string(),
-            _ => "Head coach".to_string(),
+            _ => afm_engine::world::front_office::market::your_title(w).unwrap_or_else(|| "Head coach".to_string()),
         },
         "line": views::team_line(w, t),
         "record": if note == "this season" { record } else { format!("{record} {note}") },
