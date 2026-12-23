@@ -49,7 +49,7 @@ fn see(teams: [&GameTeam; 2], s: &GameStats) -> Seen {
         let pos = teams[k].players.iter().find(|p| p.id == n.out).map_or(Position::QB, |p| p.position);
         // The score and his day when he came out.
         let before = || s.plays.iter().filter(|r| r.n <= n.play);
-        let margin = before().last().map_or(0, |r| r.score[k] - r.score[1 - k]);
+        let margin = before().next_back().map_or(0, |r| r.score[k] - r.score[1 - k]);
         let mine = || {
             before().filter(|r| {
                 r.passer == Some(n.out)
