@@ -957,6 +957,15 @@ fn camp_view(w: &World) -> Value {
         (Some(readers::Staff::Program(p)), Some(c)) => camp::from_words(w, p, &c.campers),
         _ => String::new(),
     };
+    // The camps your staff runs without you, still ahead.
+    let staff_days: Vec<String> = match readers::seat_staff(w) {
+        Some(readers::Staff::Program(p)) => camp::staff_days(w, p, w.dates.season)
+            .into_iter()
+            .filter(|&d| d >= w.today)
+            .map(afm_engine::calendar::date_words)
+            .collect(),
+        _ => Vec::new(),
+    };
     let person = |id: u32| {
         sc::place(w, id).map(|i| {
             let p = &w.people[i];
@@ -966,6 +975,7 @@ fn camp_view(w: &World) -> Value {
     };
     json!({
         "camp_day": there::camp_day(w),
+        "staff_days": staff_days,
         "open": c.is_some(),
         "total": c.map_or(0, |c| c.campers.len()),
         "from": from,

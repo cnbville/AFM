@@ -433,11 +433,8 @@ pub(crate) enum Window {
 /// September and October (the rates proposed, not confirmed).
 pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
     let year = w.year;
-    let june1 = super::after_june1(w, d);
     let teams: Vec<usize> = (0..w.clubs.len()).filter(|&t| super::super::franchise::active_in(w, t, year)).collect();
-    if w.market.fleece.len() < w.nfl.len() {
-        w.market.fleece = vec![vec![0.0; w.nfl.len()]; w.nfl.len()];
-    }
+    fleece_book(w);
     let mut moved: Vec<usize> = Vec::new();
     for &buyer in &teams {
         // Your calls are your own (lane 10).
@@ -516,7 +513,7 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
                     let rank = w.clubs[seller].depth[pos.index()].iter().position(|&j| j == i).unwrap_or(9);
                     sm == Mode::Rebuild && w.people[i].player.age >= 26
                         || rank >= starters
-                        || c.wants_out
+                        || c.may_go()
                         || crate::world::front_office::deals::on_block(w, seller, i)
                         // A veteran who costs the seller more than he is worth
                         // to it: real clubs shop him before cutting him (bug 87).
@@ -535,21 +532,7 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
                 if vb < ask {
                     continue;
                 }
-                // The buyer takes only the pay still to come (bug 123), under
-                // the league's cap: before the first game the top 51, without
-                // the reserve the staffs hold back for signings (minor bug 87:
-                // every club sat below that reserve in camp, so no player was
-                // traded from the draft to September; real 30 a year,
-                // trades.csv 2021-2025).
-                let left = left_to_pay(k, year, paid_share(w, d));
-                if cap_room(w, buyer, year) < left {
-                    continue;
-                }
-                // The seller must stay under the cap too (real): the bonus it
-                // keeps and the pay it has handed out stay on its cap as his
-                // cap number comes off.
-                let paid = k.cap_hit(year) - k.year(year).map_or(0.0, |x| x.proration) - left;
-                if cap_room(w, seller, year) + k.cap_hit(year) < kept_bonus(k, year, june1).0 + paid {
+                if !cap_fits(w, d, buyer, seller, i) {
                     continue;
                 }
                 reached = reached.max(3);
@@ -565,82 +548,124 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
             }
         }
         let Some((seller, i, _, ask)) = best else { continue };
-        // TF20: the same bargain as yours. The price lands between the
-        // seller's ask and the buyer's top by who bargains harder; talks
-        // fail more often between two hard bargainers.
-        let (sb, ss) = (super::bargain::style(w, buyer), super::bargain::style(w, seller));
-        if key_uniform(w.options.seed as u64 ^ 0x7EAE ^ d.0 as u64, i as u64)
-            < 0.2 + 0.3 * 0.5 * (sb.haggle + ss.haggle)
-        {
-            w.market.year_mut(year).trade_funnel[4] += 1;
-            shopping_rumor(w, i, seller, d);
-            continue;
-        }
-        let top = player_points(w, buyer, i);
-        let price = ask + (top - ask) * clamp(0.5 + 0.3 * (ss.haggle - sb.haggle), 0.2, 0.8);
-        let yours = crate::world::front_office::yours(w, seller, crate::world::front_office::Duty::Trades);
-        let lim = super::bargain::Limits { back: !yours, draft_only: None, cond: !yours, swap: !yours };
-        let Some(mut pk) = super::bargain::build(w, buyer, seller, i, price, lim).filter(|p| p.worth >= ask * 0.95)
-        else {
-            w.market.year_mut(year).trade_funnel[5] += 1;
-            continue;
-        };
-        // An owner with the last word signs off on a blockbuster (TF16).
-        if super::bargain::blockbuster(w, i, &pk.picks)
-            && (super::bargain::owner_yes(w, buyer, true, d.0 as u64 ^ i as u64) == Some(false)
-                || !yours && super::bargain::owner_yes(w, seller, false, d.0 as u64 ^ i as u64) == Some(false))
-        {
-            w.market.year_mut(year).trade_funnel[5] += 1;
-            continue;
-        }
-        // The physical reads his record (TF15): a failed one voids the
-        // deal; a new finding takes the cheapest pick off, and the seller
-        // goes on if what's left still meets its walk-away.
-        match super::bargain::exam(w, buyer, i, d.0 as u64).0 {
-            super::bargain::Exam::Failed => {
-                let who = super::describe(w, i);
-                post(
-                    w,
-                    d,
-                    Some(seller),
-                    Some(i),
-                    Loudness::Medium,
-                    Kind::Transfer,
-                    format!("A trade for {who} is voided after a failed physical."),
-                );
-                continue;
-            }
-            super::bargain::Exam::Revised if pk.picks.len() > 1 => {
-                let k = (0..pk.picks.len())
-                    .min_by(|&a, &b| {
-                        crate::world::front_office::deals::pick_points(w, seller, &pk.picks[a])
-                            .total_cmp(&crate::world::front_office::deals::pick_points(w, seller, &pk.picks[b]))
-                    })
-                    .unwrap();
-                let cut = crate::world::front_office::deals::pick_points(w, seller, &pk.picks[k]);
-                if pk.worth - cut < super::bargain::reservation(w, seller, i) {
-                    continue;
-                }
-                pk.worth -= cut;
-                pk.picks.remove(k);
-                if pk.cond.is_some_and(|c| !pk.picks.contains(&c.0)) {
-                    pk.cond = None;
-                }
-            }
-            _ => {}
-        }
-        // A call to your club waits for your answer (lane 10).
-        if yours {
-            crate::world::front_office::deals::call_in(w, d, buyer, seller, i, pk.picks);
+        if close_deal(w, d, window, buyer, seller, i, ask) {
             moved.push(i);
-            continue;
         }
-        execute(w, d, buyer, seller, i, &pk, window);
-        moved.push(i);
     }
     if window == Window::Offseason && d >= w.dates.cutdown.date.add(-7) {
         depth_trades(w, d, &teams, &mut moved);
     }
+}
+
+/// The book of who got the better of whom, one row a club.
+fn fleece_book(w: &mut World) {
+    if w.market.fleece.len() < w.nfl.len() {
+        w.market.fleece = vec![vec![0.0; w.nfl.len()]; w.nfl.len()];
+    }
+}
+
+/// Whether both clubs' caps take a trade of player `i` on day `d`. The
+/// buyer takes only the pay still to come (bug 123), under the league's
+/// cap: before the first game the top 51, without the reserve the staffs
+/// hold back for signings (minor bug 87: every club sat below that reserve
+/// in camp, so no player was traded from the draft to September; real 30 a
+/// year, trades.csv 2021-2025). The seller must stay under the cap too
+/// (real): the bonus it keeps and the pay it has handed out stay on its cap
+/// as his cap number comes off.
+pub(crate) fn cap_fits(w: &World, d: Date, buyer: usize, seller: usize, i: usize) -> bool {
+    let year = w.year;
+    let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return false };
+    let left = left_to_pay(k, year, paid_share(w, d));
+    if cap_room(w, buyer, year) < left {
+        return false;
+    }
+    let paid = k.cap_hit(year) - k.year(year).map_or(0.0, |x| x.proration) - left;
+    cap_room(w, seller, year) + k.cap_hit(year) >= kept_bonus(k, year, super::after_june1(w, d)).0 + paid
+}
+
+/// Two clubs' talks over player `i`, from the seller's `ask` to a deal, a
+/// call to your club (which waits for your answer) or none. Whether he is
+/// spoken for in this window.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn close_deal(
+    w: &mut World,
+    d: Date,
+    window: Window,
+    buyer: usize,
+    seller: usize,
+    i: usize,
+    ask: f64,
+) -> bool {
+    let year = w.year;
+    fleece_book(w);
+    // TF20: the same bargain as yours. The price lands between the
+    // seller's ask and the buyer's top by who bargains harder; talks
+    // fail more often between two hard bargainers.
+    let (sb, ss) = (super::bargain::style(w, buyer), super::bargain::style(w, seller));
+    if key_uniform(w.options.seed as u64 ^ 0x7EAE ^ d.0 as u64, i as u64) < 0.2 + 0.3 * 0.5 * (sb.haggle + ss.haggle) {
+        w.market.year_mut(year).trade_funnel[4] += 1;
+        shopping_rumor(w, i, seller, d);
+        return false;
+    }
+    let top = player_points(w, buyer, i);
+    let price = ask + (top - ask) * clamp(0.5 + 0.3 * (ss.haggle - sb.haggle), 0.2, 0.8);
+    let yours = crate::world::front_office::yours(w, seller, crate::world::front_office::Duty::Trades);
+    let lim = super::bargain::Limits { back: !yours, draft_only: None, cond: !yours, swap: !yours };
+    let Some(mut pk) = super::bargain::build(w, buyer, seller, i, price, lim).filter(|p| p.worth >= ask * 0.95) else {
+        w.market.year_mut(year).trade_funnel[5] += 1;
+        return false;
+    };
+    // An owner with the last word signs off on a blockbuster (TF16).
+    if super::bargain::blockbuster(w, i, &pk.picks)
+        && (super::bargain::owner_yes(w, buyer, true, d.0 as u64 ^ i as u64) == Some(false)
+            || !yours && super::bargain::owner_yes(w, seller, false, d.0 as u64 ^ i as u64) == Some(false))
+    {
+        w.market.year_mut(year).trade_funnel[5] += 1;
+        return false;
+    }
+    // The physical reads his record (TF15): a failed one voids the
+    // deal; a new finding takes the cheapest pick off, and the seller
+    // goes on if what's left still meets its walk-away.
+    match super::bargain::exam(w, buyer, i, d.0 as u64).0 {
+        super::bargain::Exam::Failed => {
+            let who = super::describe(w, i);
+            post(
+                w,
+                d,
+                Some(seller),
+                Some(i),
+                Loudness::Medium,
+                Kind::Transfer,
+                format!("A trade for {who} is voided after a failed physical."),
+            );
+            return false;
+        }
+        super::bargain::Exam::Revised if pk.picks.len() > 1 => {
+            let k = (0..pk.picks.len())
+                .min_by(|&a, &b| {
+                    crate::world::front_office::deals::pick_points(w, seller, &pk.picks[a])
+                        .total_cmp(&crate::world::front_office::deals::pick_points(w, seller, &pk.picks[b]))
+                })
+                .unwrap();
+            let cut = crate::world::front_office::deals::pick_points(w, seller, &pk.picks[k]);
+            if pk.worth - cut < super::bargain::reservation(w, seller, i) {
+                return false;
+            }
+            pk.worth -= cut;
+            pk.picks.remove(k);
+            if pk.cond.is_some_and(|c| !pk.picks.contains(&c.0)) {
+                pk.cond = None;
+            }
+        }
+        _ => {}
+    }
+    // A call to your club waits for your answer (lane 10).
+    if yours {
+        crate::world::front_office::deals::call_in(w, d, buyer, seller, i, pk.picks);
+        return true;
+    }
+    execute(w, d, buyer, seller, i, &pk, window);
+    true
 }
 
 /// Cutdown week (minor bug 87): a club about to cut a player
@@ -944,7 +969,7 @@ fn execute(
         crate::world::storylines::decided::traded(w, j, buyer, seller);
         crate::world::people::grudge(&mut w.people[j], buyer, hurt);
         let c = w.people[j].pro.as_mut().unwrap();
-        c.wants_out = false;
+        c.clear_ask();
         c.hold = super::market::Hold::None;
     }
     let to = w.nfl[buyer].name;
@@ -1011,8 +1036,12 @@ fn execute(
         my.season_trades += 1;
     }
     let c = w.people[i].pro.as_mut().unwrap();
-    c.wants_out = false;
+    let asked = c.wants_out;
+    c.clear_ask();
     c.hold = super::market::Hold::None;
+    if asked {
+        w.market.year_mut(year).asks_traded += 1;
+    }
     let player = w.people[i].player.id;
     w.market.picks.trades.push(Trade { date: d, buyer, seller, player, picks, text });
 }
@@ -1020,6 +1049,10 @@ fn execute(
 /// A shopping effort that leaks (topic 6 question 4): the player hears it;
 /// a loyal veteran takes it worst.
 pub(crate) fn shopping_rumor(w: &mut World, i: usize, seller: usize, d: Date) {
+    // A man who asked out wants to hear it.
+    if w.people[i].pro.as_ref().is_some_and(|c| c.wants_out) {
+        return;
+    }
     if key_uniform(0x5A0B ^ d.0 as u64, i as u64) > 0.3 {
         return;
     }

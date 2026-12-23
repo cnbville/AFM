@@ -9,14 +9,13 @@ use afm_engine::calendar::day_text;
 use afm_engine::text::upper_first;
 use std::collections::{HashMap, HashSet};
 
-use afm_engine::calendar::Date;
 use afm_engine::game::stats::{GameStats, PlayType, SPRUNG_RUN};
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
 use afm_engine::world::World;
 use afm_engine::world::charts::pair_chemistry;
 use afm_engine::world::folk::ties::Kind;
-use afm_engine::world::folk::{Team, life, rules, takeover, talks, ties};
+use afm_engine::world::folk::{Team, life, rules, season_mood, takeover, talks, ties};
 use afm_engine::world::people::Why;
 use afm_engine::world::stay_seen::Seer;
 use serde_json::{Value, json};
@@ -364,7 +363,7 @@ pub fn board(w: &World) -> Reply {
         "team": views::team_brief(w, tref),
         "date": day_text(w.today),
         "after": last,
-        "mood": { "words": talks::mood_words(mood), "step": mood_step(mood) },
+        "mood": { "words": talks::mood_words(mood), "step": mood_step(mood), "why": season_mood::room_why(w, team) },
         "roster": n,
         "shown": pick.len(),
         "groups": GROUPS,
@@ -691,8 +690,13 @@ fn node(
     let id = p.player.id;
     let m = mood_step(p.mood);
     let reasons = talks::reasons(w, id);
-    // The trend: what moved him these last two weeks.
-    let recent: Vec<&(Date, String, f32)> = reasons.iter().filter(|x| x.0.days_to(w.today) <= 14).collect();
+    // The trend: what moved him these last two weeks, the season by what it
+    // moved in them, not by all it has put on him.
+    let mut recent = talks::dated(w, id);
+    recent.retain(|x| x.0.days_to(w.today) <= 14);
+    if let Some((day, _)) = season_mood::part(w, i) {
+        recent.push((day, String::new(), season_mood::moved(w, i, 14)));
+    }
     let net: f32 = recent.iter().map(|x| x.2).sum();
     let trend = if net > 0.05 {
         recent.iter().find(|x| x.2 > 0.0).map_or("rising".into(), |x| format!("rising since {}", day_text(x.0)))

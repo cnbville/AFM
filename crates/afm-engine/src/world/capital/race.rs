@@ -192,7 +192,7 @@ pub const KEEP_YEARS: i32 = 4;
 
 /// Your college program, if you coach one.
 fn seat_college(w: &World) -> Option<usize> {
-    w.seat.filter(|s| s.level == Level::College).and_then(|s| s.program)
+    w.seat_college()
 }
 
 /// A rival in the race: a program in your conference, or one in your

@@ -89,6 +89,7 @@ pub(crate) fn key_of(p: Party) -> u64 {
         Party::Family(id) => (9, id as u64),
         Party::Agent(a) => (10, a as u64),
         Party::Aide(org, aide) => (11, org_key(org) << 4 | aide as u64),
+        Party::Assistant(who) => (12, who),
     };
     tag << 56 | (v & 0x00FF_FFFF_FFFF_FFFF)
 }
@@ -215,7 +216,7 @@ fn head_knew(a: &Act) -> f64 {
     match a.by {
         Party::Gm(_) => 0.5,
         Party::Aide(_, Aide::Analyst) => 0.35,
-        Party::Coach(_) => 0.3,
+        Party::Coach(_) | Party::Assistant(_) => 0.3,
         Party::Donor(_) | Party::Booster(_) | Party::Collective(_) | Party::Family(_) => 0.25,
         Party::Player(_) => 0.05,
         _ => 0.2,
@@ -233,6 +234,20 @@ fn staff_knew(a: &Act) -> f64 {
         // head coach (Ohio State's 2010 sales reached one staff member).
         (_, Party::Player(_)) => 0.05,
         _ => 0.3,
+    }
+}
+
+/// The coaches drawn as knowing a player's own bet or benefits when three in
+/// ten did (worlds from before 21 December 2026) forget it past `staff_knew`,
+/// on the same draw (`case::review`).
+pub(crate) fn kept_from_coaches(w: &mut World) {
+    let s = seed(w, 0x10);
+    for (k, a) in w.infractions.acts.iter_mut().enumerate() {
+        let (Party::Player(_), Some(c)) = (a.by, a.staff) else { continue };
+        let u = key_uniform(s ^ 0x2, k as u64);
+        if u >= staff_knew(a) && u < 0.3 && a.head != Some(c) {
+            a.knew.retain(|x| x.who != Party::Coach(c) || x.part != Part::Knew);
+        }
     }
 }
 
@@ -469,6 +484,14 @@ pub fn tie(w: &World, p: Party, a: &Act, today: Date, cut: &HashSet<u32>) -> Tie
         Party::Aide(..) => {
             let years = when(a).days_to(today) / 365;
             if years < AIDE_YEARS { Tie::Inside } else { Tie::Gone }
+        }
+        // Yours by name: gone once he coaches elsewhere or you do.
+        Party::Assistant(who) => {
+            if w.hs_assistant(who).is_some() && super::your_org(w) == Some(a.at) {
+                Tie::Inside
+            } else {
+                Tie::Gone
+            }
         }
         Party::Booster(j) => {
             if w.programs.get(j).is_some_and(|x| x.era.rogue.is_some()) {
@@ -801,6 +824,75 @@ fn exposed(under: &HashMap<Org, Vec<Party>>, a: &Act) -> bool {
     under.get(&a.at).is_some_and(|v| v.contains(&a.by) || a.staff.is_some_and(|c| v.contains(&Party::Coach(c))))
 }
 
+/// Whether a man who told in an old world still would: the desk's own draw
+/// for him that month, with the investigation asking about the act or not
+/// (`case::review`). What the eyes found, and a man since dead, stand.
+pub(crate) fn still_told(w: &World, l: &Lead, exposed: bool, cut: &HashSet<u32>) -> bool {
+    let (Some(p), Some(part)) = (l.teller, l.part) else { return true };
+    let a = &w.infractions.acts[l.act as usize];
+    let t = if part == Part::Rival { Tie::Outside } else { tie(w, p, a, l.day, cut) };
+    if t == Tie::Dead {
+        return true;
+    }
+    let (y, m, _) = l.day.parts();
+    let tick = (y as u64) * 12 + m as u64;
+    let u = key_uniform(seed(w, 0x20) ^ 0x2 ^ key_of(p), (l.act as u64) << 24 ^ tick);
+    u < odds(part, a.willful, &makeup_of(w, p), t, exposed, a.dollars, run_years(a), false)
+}
+
+/// The men each college investigation asked about, replayed lead by lead
+/// (`case::review`): the same year from the first lead a body took up, and
+/// longer while a case it brought is undecided, as `investigated` reads it.
+#[derive(Default)]
+pub(crate) struct Inquiries {
+    start: HashMap<Org, (Date, Vec<Party>)>,
+    /// Each place's cases: opened, and decided when it was.
+    cases: HashMap<Org, Vec<(Date, Option<Date>)>>,
+}
+
+impl Inquiries {
+    pub(crate) fn new(w: &World) -> Inquiries {
+        let mut cases: HashMap<Org, Vec<(Date, Option<Date>)>> = HashMap::new();
+        for c in &w.infractions.cases {
+            if let (Org::Program(_), Some(d)) = (c.at, c.opened) {
+                cases.entry(c.at).or_default().push((d, c.decided));
+            }
+        }
+        Inquiries { start: HashMap::new(), cases }
+    }
+
+    fn on(&self, at: Org, first: Date, day: Date) -> bool {
+        first.days_to(day) <= INQUIRY_DAYS
+            || self
+                .cases
+                .get(&at)
+                .into_iter()
+                .flatten()
+                .any(|&(o, d)| first <= o && o <= day && d.is_none_or(|d| day < d) && o.days_to(day) <= 730)
+    }
+
+    /// Whether an investigation asks about an act on a day.
+    pub(crate) fn ask(&self, a: &Act, day: Date) -> bool {
+        self.start.get(&a.at).is_some_and(|(first, men)| {
+            self.on(a.at, *first, day)
+                && (men.contains(&a.by) || a.staff.is_some_and(|c| men.contains(&Party::Coach(c))))
+        })
+    }
+
+    /// A body took a lead on an act up.
+    pub(crate) fn took(&mut self, a: &Act, day: Date) {
+        if super::office::level_three(a) {
+            return;
+        }
+        let stale = self.start.get(&a.at).is_some_and(|e| !self.on(a.at, e.0, day));
+        let e = self.start.entry(a.at).or_insert((day, Vec::new()));
+        if stale {
+            *e = (day, Vec::new());
+        }
+        asked(&mut e.1, a);
+    }
+}
+
 /// Places that went after other men's players themselves in the last two
 /// years (glass houses).
 fn tampered(w: &World, today: Date) -> HashSet<Org> {
@@ -814,7 +906,7 @@ fn tampered(w: &World, today: Date) -> HashSet<Org> {
 }
 
 /// Donors the school cut off after a case found their payments.
-fn cut_off(w: &World) -> HashSet<u32> {
+pub(crate) fn cut_off(w: &World) -> HashSet<u32> {
     w.infractions
         .acts
         .iter()
@@ -1068,7 +1160,7 @@ fn teller(a: &Act, p: Party, part: Option<Part>) -> &'static str {
         (Party::Player(_), _) => "a teammate",
         (Party::Coach(c), Some(Part::Rival)) if Some(c) != a.head => "a rival school's coach",
         (Party::Coach(c), _) if Some(c) == a.head => "the head coach",
-        (Party::Coach(_), Some(Part::Did)) => "the coach who did it",
+        (Party::Coach(_) | Party::Assistant(_), Some(Part::Did)) => "the coach who did it",
         (Party::Coach(_), _) => "a coach who knew",
         (Party::Agent(_), _) => "an agent",
         (Party::Gm(_), _) => "the general manager",

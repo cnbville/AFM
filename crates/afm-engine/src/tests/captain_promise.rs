@@ -16,7 +16,7 @@ use crate::world::{Stage, World};
 /// Your college program with a room of `n` linebackers in their second
 /// year, all starters: man 0 the room's natural leader down to man n-1,
 /// the last. Your coach lets the room vote unless `strict`.
-fn room(n: usize, strict: bool) -> (World, usize, Vec<usize>) {
+pub(super) fn room(n: usize, strict: bool) -> (World, usize, Vec<usize>) {
     let mut w = seat("college");
     let p = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
@@ -46,25 +46,25 @@ fn room(n: usize, strict: bool) -> (World, usize, Vec<usize>) {
     (w, p, v)
 }
 
-fn id(w: &World, i: usize) -> u32 {
+pub(super) fn id(w: &World, i: usize) -> u32 {
     w.people[i].player.id
 }
 
 /// Promise man `i` a captaincy today; its index.
-fn promise(w: &mut World, i: usize) -> usize {
+pub(super) fn promise(w: &mut World, i: usize) -> usize {
     let him = id(w, i);
     talks::promise(w, PromiseTo::Player(him), PromiseKind::Captain, 0);
     w.folk.promises.len() - 1
 }
 
 /// Fall camp: the staff sets everyone a starter and the room votes.
-fn camp(w: &mut World, v: &[usize]) {
+pub(super) fn camp(w: &mut World, v: &[usize]) {
     w.today = w.dates.fall_camp;
     let roles: Vec<(usize, PlayingTime)> = v.iter().map(|&i| (i, PlayingTime::Starter)).collect();
     crate::world::people::college_camp_mood(w, &roles);
 }
 
-fn room_name(w: &World) -> f32 {
+pub(super) fn room_name(w: &World) -> f32 {
     w.folk.mine.name(Name::Room)
 }
 

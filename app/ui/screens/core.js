@@ -997,6 +997,9 @@ async function runMove(m, who, at) {
     case "ir_back":
       if (m.why) { toast(m.why); return; }
       return moveDo("ir_back", { id });
+    // Your answer to his trade request.
+    case "trade_yes":
+    case "trade_no": return moveDo("fo_trade_ask", { id, yes: m.k === "trade_yes" });
     case "trade": { Object.assign(foTrade(), { team: m.team, give: [], givePicks: [], get: [id], getPicks: [], cond: null, answer: null, shop: null }); return go("fo_trades", { team: m.team, get: [id] }); }
     case "trade_with": { Object.assign(foTrade(), { team: m.team, get: [], getPicks: [], cond: null, answer: null }); return go("fo_trades", { team: m.team }); }
     case "visit": return moveDo("fo_visit", { id });
