@@ -217,7 +217,8 @@ pub fn numbers(m: &Mark, forty: Option<f64>) -> String {
     }
     v.push(format!("a {}-inch vertical", m.vertical()));
     let b = m.broad() as u32;
-    v.push(format!("a {}'{} broad jump", b / 12, b % 12));
+    let (ft, a) = (b / 12, if matches!(b / 12, 8 | 11) { "an" } else { "a" });
+    v.push(format!("{a} {ft}'{} broad jump", b % 12));
     v.push(format!("a {:.2} shuttle", m.shuttle()));
     v.join(", ")
 }

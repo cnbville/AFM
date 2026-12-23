@@ -39,6 +39,17 @@ fn busiest(w: &mut World) -> combines::Stop {
     stop
 }
 
+/// Every high school moved to the stop's own town, so the tiny world fills
+/// a day the way a full one does.
+fn next_door(w: &mut World, stop: &combines::Stop) {
+    let town = if stop.city == "New Jersey" { "Piscataway" } else { stop.city };
+    for h in w.high_schools.iter_mut() {
+        h.state = stop.state_index();
+        h.town = town.to_string();
+    }
+    assert!(geo::miles_between(geo::place(stop.state_index(), town), stop.place()) < 60.0);
+}
+
 fn letters(w: &World) -> Vec<(String, Vec<String>, Vec<u32>)> {
     w.career
         .as_ref()
@@ -88,6 +99,7 @@ fn the_rule_book_by_era() {
 fn anyone_who_can_make_the_trip_is_tested_and_posted() {
     let (mut w, _) = seat();
     let stop = busiest(&mut w);
+    next_door(&mut w, &stop);
     let d = stop.date;
     let crowd = times::combine_crowd(&w, &stop);
     let unrated = crowd.iter().filter(|&&i| w.people[i].stars == 0).count();
@@ -155,6 +167,7 @@ fn a_posted_sheet_lives_through_a_save_and_goes_with_him() {
 fn your_staff_reads_the_whole_sheet_and_finds_a_few() {
     let (mut w, prog) = seat();
     let stop = busiest(&mut w);
+    next_door(&mut w, &stop);
     let d = stop.date;
     assert!(!combines::may_attend(&w, prog, d));
     let crowd = times::combine_crowd(&w, &stop);
