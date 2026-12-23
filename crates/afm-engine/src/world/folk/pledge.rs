@@ -125,6 +125,9 @@ pub const ADDS: [f64; 6] = [1.0, 0.6, 0.5, 0.5, 0.4, 0.6];
 /// He believes it from this much (as a transfer's "believes").
 pub const BELIEVES: f64 = 0.6;
 
+/// How likely a promise on how you'll use him looks with no term to read.
+pub(crate) const USAGE_UNREAD: f64 = 0.85;
+
 /// How likely the promise looks from his odds in the room at his spot
 /// (`spot_room::Odds`: a start for a start, a real role for the rest) and
 /// his stars.
@@ -135,7 +138,7 @@ pub(crate) fn likely(k: Kind, odds: Odds, stars: u8) -> f64 {
         Kind::NoRedshirt => 0.6 + 0.4 * odds.role,
         Kind::Role | Kind::Early => 0.5 + 0.5 * odds.role,
         // Read from the term itself (`usage::likely`).
-        Kind::Usage => 0.85,
+        Kind::Usage => USAGE_UNREAD,
     }
 }
 

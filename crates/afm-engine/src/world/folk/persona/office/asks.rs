@@ -400,6 +400,10 @@ pub fn words(w: &World, him: Them, ask: &Request, wl: &Willing) -> Vec<String> {
     if !on_your_staff(w, c) {
         return Vec::new();
     }
+    // Two assistants don't change the plan between them.
+    if Team::run(w).is_none() {
+        return vec![format!("The plan is {}'s to change, not an assistant's.", folk::head_coach(w))];
+    }
     let Some(a) = plan_ask(w, said) else {
         return vec!["He asks what you want changed: the pressure, the coverage, or the run and pass mix.".into()];
     };
@@ -449,6 +453,9 @@ fn plan_counter(w: &World, a: &PlanAsk, view: f64) -> super::super::terms::Count
 /// How willing a coordinator is to make a plan change (the sit-down's chip
 /// is the plain ask he always took on his side of the ball).
 fn plan_willing(w: &World, c: usize, words: &str) -> Option<Willing> {
+    if Team::run(w).is_none() {
+        return Some(Willing::No);
+    }
     let a = plan_ask(w, words)?;
     let role = w.coaches[c].job.map(|j| j.role);
     let his_side = match role {
@@ -605,6 +612,12 @@ pub fn willing(w: &World, him: Them, ask: &Request) -> Option<Willing> {
     let team = Team::seat(w)?;
     let yes = |b: bool| if b { Willing::Yes } else { Willing::No };
     if doctor::is_doctor(w, him) {
+        // An assistant speaks to the doctor for his own men only.
+        if let Request::SecondOpinion(id) | Request::Clear(id) = ask
+            && !w.may_plan(*id)
+        {
+            return Some(Willing::No);
+        }
         return match ask {
             Request::SecondOpinion(id) => {
                 let i = folk::person(w, *id)?;
@@ -644,7 +657,8 @@ pub fn willing(w: &World, him: Them, ask: &Request) -> Option<Willing> {
     // grades (talk direction TD13): she takes it.
     if academic_head(w, him) {
         return match ask {
-            Request::GradesHold(_) => Some(Willing::Yes),
+            // Who sits practice is a team rule, the head coach's.
+            Request::GradesHold(_) => Some(yes(Team::run(w).is_some())),
             _ => None,
         };
     }

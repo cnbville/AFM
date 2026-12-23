@@ -53,6 +53,7 @@ mod signing;
 mod title_game;
 mod trail;
 mod trainer;
+mod yours;
 
 /// Lines a college seat's messages carry, so the Continue card leaves them
 /// out: the portal's and the signing rankings'.
@@ -570,6 +571,11 @@ const DIGEST_SPAN: i32 = 8;
 /// calls it after Continue, a day and a holiday). Mail older than 30 days
 /// is never written, so a long holiday costs nothing.
 pub fn after_days(w: &mut World) {
+    // What changed on your team since the last stop goes in big for you's
+    // store first (`world::yours`): the recap of a stretch you were away
+    // for reads it, and a piece of news that brings a letter is written
+    // below with the rest.
+    afm_engine::world::yours::watch(w);
     // Who had a recruiting move on which day, for `people_mail` (built by
     // one walk the first time, then kept up by the world).
     w.kept_days_ready();
@@ -1064,7 +1070,11 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
             let mut m = pen.boss_letter(&format!("staff|{my_name}"), d, 16 * 60, "Staff changes".into());
             m.body = vec![format!("{},", pen.dear)];
             m.body.extend(staff_moves);
-            m.body.push("Let me know what you need from the department to fill the gap.".into());
+            // Filling the gap is the head coach's; an assistant hears it from
+            // him.
+            if w.seat_head() {
+                m.body.push("Let me know what you need from the department to fill the gap.".into());
+            }
             m.keys |= STAFF;
             pen.out.push(m);
         }
@@ -1101,6 +1111,8 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
     moments::gather(&pen, from, to, reveals);
     compliance::practice_cases(&mut pen, from, to);
     weekly_mail(&mut pen, from, to, c.coach);
+    // The news told for you that brings a letter (`world::yours`).
+    yours::letters(&mut pen, &|id| c.desk.has(id));
     mails.append(&mut pen.out);
 }
 
@@ -1867,7 +1879,7 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
         ];
         m.loud = 2;
         pen.out.push(m);
-        // The boss writes after a third straight loss.
+        // The boss writes to his head coach after a third straight loss.
         let streak = games[..=k]
             .iter()
             .rev()
@@ -1880,7 +1892,7 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
                 g.stats.score[sd] < g.stats.score[1 - sd]
             })
             .count();
-        if streak == 3 {
+        if streak == 3 && w.seat_head() {
             let mut b = pen.boss_letter(
                 &format!("streak|{}", g.date.0),
                 g.date.add(1),

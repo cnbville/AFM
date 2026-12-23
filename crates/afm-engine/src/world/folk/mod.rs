@@ -59,6 +59,7 @@ pub mod network;
 pub mod parts;
 pub mod persona;
 pub mod pitch;
+pub mod plans;
 pub mod pledge;
 pub mod press;
 pub mod program_family;
@@ -86,6 +87,20 @@ pub mod your_people;
 use super::World;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 
+/// An assistant's head coach by name.
+pub fn head_coach(w: &World) -> String {
+    w.your_boss().map_or_else(|| "the head coach".into(), |h| w.coaches[h].name.clone())
+}
+
+/// What an assistant can do about a call that isn't his: say what he thinks.
+fn tell_him(w: &World) -> &'static str {
+    if w.your_boss().is_some() {
+        "Tell him what you think: ask for a word with him on the Staff screen."
+    } else {
+        "The job is open right now."
+    }
+}
+
 /// A team any person can belong to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Team {
@@ -106,6 +121,25 @@ impl Team {
             Level::Other => Team::Other(s.other?),
             _ => Team::College(s.program?),
         })
+    }
+
+    /// The team you run: yours when you hold its head job. An assistant has
+    /// a team (`seat`) but doesn't run it: its staff, its goals, its rules
+    /// and its rulings are his head coach's, by the same rules as every
+    /// other team's. Anything the head coach decides, or that is brought to
+    /// him to decide, reads this and never `seat`.
+    pub fn run(w: &World) -> Option<Team> {
+        Team::seat(w).filter(|_| w.your_role().is_none())
+    }
+
+    /// The team you run, or whose call `what` is when you're an assistant
+    /// ("Letting a coach go"), for the actions only a head coach takes.
+    pub fn to_run(w: &World, what: &str) -> Result<Team, String> {
+        let team = Team::seat(w).ok_or("You have no team.")?;
+        if w.your_role().is_none() {
+            return Ok(team);
+        }
+        Err(format!("{what} is {}'s call. {}", head_coach(w), tell_him(w)))
     }
 
     pub fn name(self, w: &World) -> String {
@@ -418,6 +452,10 @@ pub struct Folk {
     /// Your people log: everything the meetings, talks and reports told you.
     pub log: Vec<Entry>,
     pub promises: Vec<talks::Promise>,
+    /// The plans you told your players (`plans`): no promise, but one you
+    /// don't do costs you his trust.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<plans::Plan>,
     /// Promises the world couldn't hold you to, by what was promised
     /// (custom promises lane PW2, `parts::heard`): kept with your save so
     /// the facts people promise most can be added later.
@@ -602,6 +640,32 @@ pub fn after_load(w: &mut World) {
         // then, and your names and the rest stay as they are.)
         w.folk.mine = Mine { team: Team::seat(w), since: Some(w.today.add(-60)), ..Default::default() };
         network::build(w);
+    }
+    // An assistant's save from before the head coach's work was his alone:
+    // the athletic director's goals and the head coach's meetings filed for
+    // you are dropped (a held one stays in your log).
+    if Team::seat(w).is_some() && Team::run(w).is_none() {
+        use scene::Kind as K;
+        w.folk.goals.retain(|g| matches!(g.kind, boss::GoalKind::Campaign(_)));
+        w.folk.scenes.retain(|s| {
+            s.done
+                || !matches!(
+                    s.kind,
+                    K::BossFirst
+                        | K::BossMeeting
+                        | K::TeamMeeting
+                        | K::PressIntro
+                        | K::Press
+                        | K::StaffReport
+                        | K::StaffMeeting
+                        | K::Discipline
+                        | K::Council
+                        | K::Firing
+                        | K::Interview
+                        | K::Proposal
+                        | K::Captains
+                )
+        });
     }
     // A career that took an NFL club with games left and an interim for
     // them, saved before your first season was counted as the next one.

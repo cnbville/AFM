@@ -1464,6 +1464,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 if let Some(k) = first {
                     let r = ps.reads.remove(k);
                     ps.reads.insert(0, r);
+                } else if !fed && let Some(r) = one_on_one(&mut sim, ps, off_n, qb, los) {
+                    ps.reads.retain(|&x| x != r);
+                    ps.reads.insert(0, r);
                 }
             }
         }
@@ -6585,6 +6588,24 @@ const BALL_COVER: f64 = 0.15;
 /// real (Cover 0, 1 and 2-man).
 const MAN_FEEL: f64 = 0.25;
 
+/// A man defender within this many yards of his receiver as they run down
+/// the field is in phase: he can turn his head without losing him, as
+/// corners are coached to (out of phase he plays the hands). He looks back
+/// when the receiver does and finds the ball as any man who breaks on it
+/// (`FIND_BALL`), so on a long ball he plays it, and on a short one or late
+/// he plays the hands as before. With his back turned to the end, a corner on
+/// the hip broke up 15% of the deep balls against Cover 1 (real 21%) and
+/// 45% were caught (real 33%, `data/real-world/go_balls.json`). Proposed, not
+/// confirmed.
+const HIP: f64 = 1.5;
+
+/// One on one downfield the passer gives his man a chance: yards less room
+/// he asks for past 12 yards when the man who has him sets the window, none
+/// of it with that man over the top watching the ball (`help_over`). Sized
+/// with `ONE_ON_ONE` on real throws 20+ yards in the air against Cover 1
+/// (14.4%, `data/real-world/shells.json`). Proposed, not confirmed.
+const MAN_CHANCE: f64 = 0.8;
+
 /// A breakup, a point of his job's coverage about his level's typical
 /// starter at his position (0.004 from 60 before).
 const BREAKUP_COVER: f64 = 0.012;
@@ -7683,6 +7704,9 @@ fn quarterback(
         // look.
         let depth = (p.x - s.los) * sim.goal;
         let contest = 1.0 - if depth > 12.0 { by.map_or(0.0, |d| help_over(sim, qb, r, d)) } else { 0.0 };
+        // The man who has him sets the window: one on one downfield, and the
+        // passer gives his man the chance (`MAN_CHANCE`).
+        let alone = depth > 12.0 && by.is_some_and(|d| has_him(sim, d, r));
         let run_under = if depth > 15.0 {
             let wr = |a: Attr| super::synthetic::typical(sim.level, Position::WR, a);
             let deep_typ = 0.4 * wr(Attr::Acceleration) + 0.6 * wr(Attr::Speed);
@@ -7721,6 +7745,7 @@ fn quarterback(
             - over_line
             - big
             - contest * (0.05 * (depth - 12.0).max(0.0)).min(1.2)
+            - if alone { contest * MAN_CHANCE } else { 0.0 }
             - if s.los + depth >= goal() { END_ZONE_TRUST } else { 0.0 }
             - RED_ZONE_TRUST * clamp((20.0 - (goal() - s.los)) / 20.0, 0.0, 1.0)
             - 1.0 * sling
@@ -8704,7 +8729,11 @@ fn throw(
         let force = if sim.agents[d].engaged.is_some() { force.max(HIT_ARM) } else { force };
         let short = (HIT_SHORT * force.min(2.0) * hit_poise / HIT_POISE).min(0.6);
         to = q + (to - q).scale(1.0 - short);
-        arrive += HIT_HANG * short * flight;
+        // It hangs no longer than the speed left on it can keep it up, so a
+        // long ball flutters down short instead of going up like a punt (a
+        // hit on a 37-yard throw had it 30 yards high).
+        let up = 2.0 * (1.0 - short) * ball_speed(power, dist) / GRAVITY_YARDS;
+        arrive += (HIT_HANG * short * flight).min((up - flight).max(0.0));
     }
     // Batted at the line: the ball pops up off his hands and comes down a
     // yard or two past him. A screen is lofted over the rush.
@@ -8778,6 +8807,14 @@ fn throw(
         } else {
             (arrive - 0.45 - man_feel + 0.004 * (100.0 - pr) - cover).max(t + (base - cover).max(0.05))
         };
+        // A man running down the field on his receiver's hip looks back when
+        // the receiver does, and has the length of the flight to find the
+        // ball over his shoulder (`HIP`).
+        if !sees && has_him(sim, d, r) && on_his_hip(sim, d, r) {
+            let look = t + 0.25 + 0.003 * (100.0 - sim.agents[r].a(Attr::BallTracking));
+            sim.agents[d].ball_react = sim.agents[d].ball_react.min(look + (base - cover).max(0.05));
+            sim.agents[d].saw_throw = true;
+        }
         // A route jumper who guessed right broke before the ball was out;
         // one who guessed wrong turned the wrong way and finds it late.
         match sim.notes.tend.jump {
@@ -8947,6 +8984,71 @@ fn reads_cloud(sim: &mut Sim, off_n: usize, qb: usize, r: usize, los: f64) -> bo
     }
     let read = (field_read(&sim.agents[qb]) - typical_field_read(sim.level)) / 10.0;
     sim.rng.chance(clamp(KNOW_CLOUD + KNOW_CLOUD_READ * read, 0.4, 0.98))
+}
+
+/// The passer's look at a man one on one deep before the snap
+/// (`one_on_one`): how often the level's typical starting passer takes an
+/// even matchup, how much more a point the receiver's edge is over the
+/// corner's Man Coverage, both about their level's typical starters, and how
+/// much of it a 10 points of his field read are worth. Sized on real go
+/// routes' share of the throws against Cover 1 (13%, `engine_targets.json`);
+/// the last is `KNOW_CLOUD_READ`'s size. Proposed, not confirmed.
+const ONE_ON_ONE: f64 = 0.35;
+const ONE_ON_ONE_EDGE: f64 = 0.01;
+const ONE_ON_ONE_READ: f64 = 0.1;
+/// A corner lined up no deeper than this many yards is up on his man with
+/// his back to the ball once he runs; one who plays off keeps the route in
+/// front of him.
+const UP_ON_HIM: f64 = 3.0;
+/// A deep man whose spot is within this many yards across the field of where
+/// the route finishes can get over the top of it: a post safety in the
+/// middle can't reach the sideline, a half safety or a deep third can.
+const DEEP_HELP: f64 = 13.0;
+
+/// The one-on-one look: a man on a go or a fade with a corner up on him in
+/// man and no deep man on his side of the field. Passers are taught to find
+/// it before the snap and take it whatever the play is, so a clear-out the
+/// play never reads is live too; with two of them he looks at the better
+/// matchup. Against Cover 1 real passers throw 13% of their targets on go
+/// routes, 84% of those as their first read (FTN 2022-25,
+/// `data/real-world/go_balls.json`). The engine's sent a man deep one on one
+/// on two dropbacks in three and read him first on one in ten, mostly never,
+/// since only the play's own order chose, so the ball went underneath to the
+/// back. Returns the man he looks at first.
+fn one_on_one(sim: &mut Sim, ps: &Pass, off_n: usize, qb: usize, los: f64) -> Option<usize> {
+    if !matches!(ps.concept.drop, Drop::Quick | Drop::Medium | Drop::Deep) {
+        return None;
+    }
+    let edge = |r: usize| -> Option<f64> {
+        let Job::Route { name: "go" | "fade", pts, .. } = &sim.agents[r].job else { return None };
+        let end = pts.last()?;
+        let d = (off_n..sim.agents.len()).find(|&d| has_him(sim, d, r))?;
+        let help = (off_n..sim.agents.len()).any(
+            |k| matches!(sim.agents[k].job, Job::Zone { spot, deep: true, .. } if (spot.y - end.y).abs() < DEEP_HELP),
+        );
+        if help || sim.agents[d].pos.x - los > UP_ON_HIM {
+            return None;
+        }
+        let typ = super::synthetic::typical_starter(sim.level, sim.player(d).position, Attr::ManCoverage);
+        Some(receiving_edge(sim.level, sim.player(r)) - (sim.agents[d].a(Attr::ManCoverage) - typ))
+    };
+    let (r, e) = (0..off_n).filter_map(|r| edge(r).map(|e| (r, e))).max_by(|a, b| a.1.total_cmp(&b.1))?;
+    let read = (field_read(&sim.agents[qb]) - typical_field_read(sim.level)) / 10.0;
+    let take = (ONE_ON_ONE + ONE_ON_ONE_EDGE * e) * (1.0 + ONE_ON_ONE_READ * read);
+    sim.rng.chance(clamp(take, 0.0, 0.95)).then_some(r)
+}
+
+/// Defender `d` has receiver `r` in man.
+fn has_him(sim: &Sim, d: usize, r: usize) -> bool {
+    matches!(sim.agents[d].job, Job::Man { target, .. } if target == r)
+}
+
+/// Defender `d` runs down the field on receiver `r`'s hip: within `HIP` yards
+/// of him on a route that goes up the field and not across it.
+fn on_his_hip(sim: &Sim, d: usize, r: usize) -> bool {
+    let (da, ra) = (&sim.agents[d], &sim.agents[r]);
+    let v = ra.vel.len();
+    da.pos.dist(ra.pos) <= HIP && v > 4.0 && ra.vel.x * sim.goal > 0.85 * v
 }
 
 /// A man as a receiver on one scale, every rating about the level's
@@ -11286,6 +11388,10 @@ const OPI_HELP: f64 = 0.3;
 /// the ball on far more throws than the size was fitted on: the NFL test
 /// league's flags a target by air yards now sit within a quarter of real's
 /// in every band (1-5 yards 0.006, real 0.008; 31+ 0.039, real 0.043; the
-/// audit's item 16). Proposed, not confirmed.
-const PI_DEPTH: (f64, f64) = (0.05, 32.0);
+/// audit's item 16). Sized a third time with the one-on-one deep ball
+/// (2026-12-22, it was 0.05 + air / 32): the deep men who came to play
+/// closer to the ball since had already put balls of 21 yards and more at
+/// 1.4 times real's flags a target, and a corner on the hip who turns for
+/// the ball is at it more often still. Proposed, not confirmed.
+const PI_DEPTH: (f64, f64) = (0.17, 66.0);
 const OPI_BASE: f64 = 0.032;
