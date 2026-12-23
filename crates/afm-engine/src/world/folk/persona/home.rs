@@ -805,7 +805,12 @@ fn kin(w: &World, i: usize, k: u8) -> Vec<Bit> {
             out.push(bit(98, Troubles, "The family lost someone close in the last year".into(), HARD));
         }
         HomeNews::ParentIll => {
-            out.push(bit(99, Troubles, "Someone in the house is seriously ill, and it's hard on everyone".into(), HARD));
+            out.push(bit(
+                99,
+                Troubles,
+                "Someone in the house is seriously ill, and it's hard on everyone".into(),
+                HARD,
+            ));
         }
         _ => {}
     }

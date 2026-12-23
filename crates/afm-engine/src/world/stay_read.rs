@@ -179,9 +179,7 @@ pub(crate) fn from_home(w: &World, i: usize) -> Option<(&'static str, f64)> {
 /// The share of his lean the news from home put there, at his last read: a
 /// man leaves for his family that often when he goes (`Why::Home`).
 pub(crate) fn home_share(p: &super::Person) -> f64 {
-    last_read(p)
-        .find(|e| [ILL_FAR, LOSS_FAR, MISSES_HOME].contains(&e.0))
-        .map_or(0.0, |e| (1.0 - 1.0 / e.1).max(0.0))
+    last_read(p).find(|e| [ILL_FAR, LOSS_FAR, MISSES_HOME].contains(&e.0)).map_or(0.0, |e| (1.0 - 1.0 / e.1).max(0.0))
 }
 
 /// His place next fall as he guesses it.

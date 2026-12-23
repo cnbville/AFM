@@ -319,7 +319,8 @@ pub(crate) fn miles_from_home(w: &World, p: &Person) -> Option<f64> {
         Stage::College => p.college.map(|c| recruiting::home_miles(&w.high_schools, p, &w.programs[c])),
         Stage::HighSchool => {
             let h = w.high_schools.get(p.hs)?;
-            (h.state != p.home_state && recruiting::boarding(h)).then(|| crate::world::geo::miles(p.home_state, h.state))
+            (h.state != p.home_state && recruiting::boarding(h))
+                .then(|| crate::world::geo::miles(p.home_state, h.state))
         }
         _ => None,
     }
