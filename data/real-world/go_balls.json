@@ -1,0 +1,279 @@
+{
+ "source": "nflverse play-by-play, participation and FTN charting, regular seasons 2022-2025, throws with a charted route",
+ "COVER_0": {
+  "throws": 2647,
+  "goes": 300,
+  "share": 0.1133,
+  "first_read": 0.887,
+  "median_time": 2.0,
+  "air_yards": 16.5,
+  "catch": 0.323,
+  "yards_a_throw": 6.13,
+  "breakup": 0.233,
+  "pick": 0.027,
+  "contested": 0.373,
+  "catchable": 0.453,
+  "by_air": {
+   "15-19": {
+    "n": 38,
+    "catch": 0.342
+   },
+   "20-24": {
+    "n": 31,
+    "catch": 0.29
+   },
+   "25-29": {
+    "n": 45,
+    "catch": 0.244
+   }
+  }
+ },
+ "COVER_1": {
+  "throws": 19564,
+  "goes": 2460,
+  "share": 0.1257,
+  "first_read": 0.839,
+  "median_time": 2.4,
+  "air_yards": 24.1,
+  "catch": 0.333,
+  "yards_a_throw": 9.18,
+  "breakup": 0.209,
+  "pick": 0.027,
+  "contested": 0.354,
+  "catchable": 0.449,
+  "by_air": {
+   "10-14": {
+    "n": 225,
+    "catch": 0.4
+   },
+   "15-19": {
+    "n": 439,
+    "catch": 0.41
+   },
+   "20-24": {
+    "n": 495,
+    "catch": 0.352
+   },
+   "25-29": {
+    "n": 466,
+    "catch": 0.326
+   },
+   "30-34": {
+    "n": 304,
+    "catch": 0.289
+   },
+   "35-39": {
+    "n": 192,
+    "catch": 0.26
+   },
+   "40-80": {
+    "n": 180,
+    "catch": 0.222
+   }
+  }
+ },
+ "2_MAN": {
+  "throws": 3385,
+  "goes": 336,
+  "share": 0.0993,
+  "first_read": 0.842,
+  "median_time": 2.5,
+  "air_yards": 24.4,
+  "catch": 0.286,
+  "yards_a_throw": 8.19,
+  "breakup": 0.238,
+  "pick": 0.06,
+  "contested": 0.345,
+  "catchable": 0.39,
+  "by_air": {
+   "10-14": {
+    "n": 40,
+    "catch": 0.3
+   },
+   "15-19": {
+    "n": 58,
+    "catch": 0.241
+   },
+   "20-24": {
+    "n": 62,
+    "catch": 0.29
+   },
+   "25-29": {
+    "n": 56,
+    "catch": 0.339
+   },
+   "30-34": {
+    "n": 36,
+    "catch": 0.333
+   },
+   "40-80": {
+    "n": 38,
+    "catch": 0.263
+   }
+  }
+ },
+ "COVER_2": {
+  "throws": 12662,
+  "goes": 680,
+  "share": 0.0537,
+  "first_read": 0.712,
+  "median_time": 2.7,
+  "air_yards": 24.0,
+  "catch": 0.432,
+  "yards_a_throw": 12.05,
+  "breakup": 0.163,
+  "pick": 0.065,
+  "contested": 0.215,
+  "catchable": 0.528,
+  "by_air": {
+   "10-14": {
+    "n": 63,
+    "catch": 0.413
+   },
+   "15-19": {
+    "n": 140,
+    "catch": 0.486
+   },
+   "20-24": {
+    "n": 158,
+    "catch": 0.525
+   },
+   "25-29": {
+    "n": 99,
+    "catch": 0.444
+   },
+   "30-34": {
+    "n": 60,
+    "catch": 0.317
+   },
+   "35-39": {
+    "n": 52,
+    "catch": 0.25
+   },
+   "40-80": {
+    "n": 68,
+    "catch": 0.338
+   }
+  }
+ },
+ "COVER_3": {
+  "throws": 16612,
+  "goes": 1062,
+  "share": 0.0639,
+  "first_read": 0.754,
+  "median_time": 2.77,
+  "air_yards": 26.9,
+  "catch": 0.406,
+  "yards_a_throw": 12.51,
+  "breakup": 0.167,
+  "pick": 0.057,
+  "contested": 0.249,
+  "catchable": 0.502,
+  "by_air": {
+   "10-14": {
+    "n": 79,
+    "catch": 0.582
+   },
+   "15-19": {
+    "n": 196,
+    "catch": 0.515
+   },
+   "20-24": {
+    "n": 178,
+    "catch": 0.427
+   },
+   "25-29": {
+    "n": 150,
+    "catch": 0.42
+   },
+   "30-34": {
+    "n": 121,
+    "catch": 0.298
+   },
+   "35-39": {
+    "n": 104,
+    "catch": 0.337
+   },
+   "40-80": {
+    "n": 184,
+    "catch": 0.277
+   }
+  }
+ },
+ "COVER_4": {
+  "throws": 7654,
+  "goes": 541,
+  "share": 0.0707,
+  "first_read": 0.749,
+  "median_time": 2.87,
+  "air_yards": 27.2,
+  "catch": 0.311,
+  "yards_a_throw": 9.37,
+  "breakup": 0.185,
+  "pick": 0.057,
+  "contested": 0.218,
+  "catchable": 0.407,
+  "by_air": {
+   "10-14": {
+    "n": 69,
+    "catch": 0.435
+   },
+   "15-19": {
+    "n": 79,
+    "catch": 0.304
+   },
+   "20-24": {
+    "n": 67,
+    "catch": 0.284
+   },
+   "25-29": {
+    "n": 61,
+    "catch": 0.311
+   },
+   "30-34": {
+    "n": 54,
+    "catch": 0.296
+   },
+   "35-39": {
+    "n": 62,
+    "catch": 0.339
+   },
+   "40-80": {
+    "n": 114,
+    "catch": 0.237
+   }
+  }
+ },
+ "COVER_6": {
+  "throws": 3882,
+  "goes": 260,
+  "share": 0.067,
+  "first_read": 0.769,
+  "median_time": 2.77,
+  "air_yards": 25.6,
+  "catch": 0.388,
+  "yards_a_throw": 10.98,
+  "breakup": 0.2,
+  "pick": 0.077,
+  "contested": 0.238,
+  "catchable": 0.508,
+  "by_air": {
+   "15-19": {
+    "n": 47,
+    "catch": 0.468
+   },
+   "20-24": {
+    "n": 50,
+    "catch": 0.42
+   },
+   "25-29": {
+    "n": 43,
+    "catch": 0.442
+   },
+   "40-80": {
+    "n": 31,
+    "catch": 0.323
+   }
+  }
+ }
+}

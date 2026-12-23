@@ -6,6 +6,10 @@
 //! the Group of 5's and the FCS's departments spend against the NCAA's own
 //! figures (logic lane L2; `AFM_SPREAD_CSV=<file>` also writes every
 //! Division I school's opening books).
+//! The House revenue-sharing cap year by year beside the Power 4's Pool
+//! Revenue and what each level pays its players (`cap_report`).
+//! `AFM_ACT=YYYY` plays the world with the college sports law signed on
+//! 1 January of that year.
 //! Usage: finance_check [seed] [history_years] [future_years] [scale]
 
 use afm_engine::world::data::Division;
@@ -40,6 +44,9 @@ fn main() {
     let opts =
         WorldOptions { seed, history_years: years, keep_game_log: false, scale, engine_from, ..Default::default() };
     let mut w = World::new_watched(opts, |w, secs| println!("season {} built in {secs:.0}s", w.year - 1));
+    if let Some(y) = std::env::var("AFM_ACT").ok().and_then(|v| v.parse::<i32>().ok()) {
+        w.act_signed = Some(afm_engine::calendar::Date::ymd(y, 1, 1));
+    }
     for _ in 0..future {
         w.advance_year();
         println!("season {} played", w.year - 1);
@@ -54,6 +61,81 @@ fn main() {
     lines_report(&w);
     pay_report(&w);
     spread_report(&w);
+    cap_report(&w);
+}
+
+/// The revenue-sharing cap by money year: the world's cap (resets and
+/// rulings), the settlement's 4% path without them, the Power 4's average
+/// Pool Revenue (the lines a reset reads) and the cap as its share, then
+/// each level's average revenue-sharing line and its net (revenue less
+/// costs), so a cap that runs away from the money shows.
+fn cap_report(w: &World) {
+    use afm_engine::calendar::ChangeState;
+    use afm_engine::world::finance::college as c;
+    let pool = [c::CONFERENCE, c::POSTSEASON, c::TICKETS, c::NCAA, c::LICENSING, c::GUARANTEES_IN, c::OTHER_SPORTS];
+    println!("\n== Revenue-sharing cap by money year ($M) ==");
+    println!("rulings: {:?}  resets: {:?}", w.changes.revenue_rulings, w.changes.revenue_resets);
+    println!(
+        "{:<6} {:>7} {:>7} {:>8} {:>6} | {:>7} {:>7} {:>7} | {:>7} {:>7} | {:>6}",
+        "year", "cap", "4% only", "P4 pool", "share", "P4 rev", "P4 shr", "P4 net", "G5 shr", "G5 net", "FCS sh"
+    );
+    let plain = ChangeState::default();
+    let last = w.finance.college.iter().flat_map(|d| d.years.iter().map(|b| b.year)).max().unwrap_or(0);
+    for y in 2023..=last + 2 {
+        // (count, revenue, pool, revenue-sharing line, net) by tier.
+        let mut t = [(0usize, 0.0f64, 0.0f64, 0.0f64, 0.0f64); 3];
+        for (p, d) in w.finance.college.iter().enumerate() {
+            let Some(prog) = w.programs.get(p) else { continue };
+            let Some(b) = d.years.iter().find(|b| b.year == y) else { continue };
+            let k = match prog.division {
+                Division::FBS if prog.power_four() => 0,
+                Division::FBS => 1,
+                Division::FCS => 2,
+                _ => continue,
+            };
+            let r = c::Dept::revenue(b);
+            t[k].0 += 1;
+            t[k].1 += r;
+            t[k].2 += pool.iter().map(|&i| b.l[i] as f64).sum::<f64>();
+            t[k].3 += b.l[c::REV_SHARE] as f64;
+            t[k].4 += r - c::Dept::costs(b);
+        }
+        let m = |k: usize, v: f64| if t[k].0 > 0 { v / t[k].0 as f64 / 1e6 } else { f64::NAN };
+        let cap = w.changes.revenue_cap(y).unwrap_or(0.0) / 1e6;
+        let pool_avg = m(0, t[0].2);
+        println!(
+            "{:<6} {:>7.2} {:>7.2} {:>8.1} {:>5.1}% | {:>7.1} {:>7.2} {:>7.1} | {:>7.2} {:>7.1} | {:>6.2}{}",
+            y,
+            cap,
+            plain.revenue_cap(y).unwrap_or(0.0) / 1e6,
+            pool_avg,
+            100.0 * cap / pool_avg,
+            m(0, t[0].1),
+            m(0, t[0].3),
+            m(0, t[0].4),
+            m(1, t[1].3),
+            m(1, t[1].4),
+            m(2, t[2].3),
+            if afm_engine::world::ncaa::cap_reset(y) { "  reset" } else { "" },
+        );
+    }
+    // This money year's player money by level, the cap's reach.
+    let mut b = [(0usize, 0.0f64, 0.0f64); 3];
+    for prog in &w.programs {
+        let k = match prog.division {
+            Division::FBS if prog.power_four() => 0,
+            Division::FBS => 1,
+            Division::FCS => 2,
+            _ => continue,
+        };
+        b[k].0 += 1;
+        b[k].1 += prog.collective.school;
+        b[k].2 += prog.collective.budget;
+    }
+    for (k, name) in ["Power 4", "Group of 5", "FCS"].iter().enumerate() {
+        let n = b[k].0.max(1) as f64;
+        println!("{name}: school share {:.2}M, whole NIL budget {:.2}M a program", b[k].1 / n / 1e6, b[k].2 / n / 1e6);
+    }
 }
 
 /// How far apart a level's departments spend (logic lane L2, Group of 5
@@ -458,7 +540,7 @@ fn share_lines(w: &World) {
         };
         let key = if prog.division == Division::FBS { prog.conference.clone() } else { "(FCS)".to_string() };
         rows.entry(key).or_default().push([
-            ncaa::revenue_share(prog, w.year, books) / 1.0e6,
+            ncaa::revenue_share(prog, w.year, books, &w.changes) / 1.0e6,
             old / 1.0e6,
             books / 1.0e6,
             guess / 1.0e6,

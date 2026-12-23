@@ -28,7 +28,7 @@
 //! at your desk): recruits and transfers never take more than the money
 //! outside the fund.
 
-use crate::calendar::Date;
+use crate::calendar::{ChangeState, Date};
 
 use super::data::Division;
 use super::program::{Collective, Program};
@@ -131,8 +131,8 @@ pub(crate) fn bid_share(w: &World, j: usize, p: &Person) -> f64 {
 
 /// The most football can pay from the retention fund in money year `year`:
 /// its share of the school's limit, as of the cap (`ncaa::FOOTBALL_SHARE`).
-fn football_limit(year: i32) -> f64 {
-    let growth = match (ncaa::revenue_cap(year), ncaa::revenue_cap(2026)) {
+fn football_limit(rules: &ChangeState, year: i32) -> f64 {
+    let growth = match (ncaa::revenue_cap(rules, year), ncaa::revenue_cap(rules, 2026)) {
         (Some(now), Some(first)) => (now / first).max(1.0),
         _ => 1.0,
     };
@@ -141,8 +141,8 @@ fn football_limit(year: i32) -> f64 {
 
 /// Football's part of the fund at a school whose department earns `earned`
 /// a year, from its own money.
-fn own_fund(year: i32, earned: f64) -> f64 {
-    (ncaa::FOOTBALL_SHARE * FUND_SHARE * earned.max(0.0)).min(football_limit(year))
+fn own_fund(rules: &ChangeState, year: i32, earned: f64) -> f64 {
+    (ncaa::FOOTBALL_SHARE * FUND_SHARE * earned.max(0.0)).min(football_limit(rules, year))
 }
 
 /// Puts the law on a program's money for `year`: `own`, the school's own
@@ -150,16 +150,16 @@ fn own_fund(year: i32, earned: f64) -> f64 {
 /// under the cap. Money over the cap goes to the fund while it has room
 /// (the donors give it to the school instead) and is gone past that. A
 /// second pass on the same money changes nothing.
-fn put_on(c: &mut Collective, year: i32, own: f64, counts: bool) {
+fn put_on(c: &mut Collective, rules: &ChangeState, year: i32, own: f64, counts: bool) {
     let share = (c.school - c.retention).max(0.0);
     let third = (c.budget - c.school).max(0.0);
     let mut fund = c.retention.max(own);
     let mut open = share + third;
     if counts {
-        let cap = ncaa::FOOTBALL_SHARE * ncaa::revenue_cap(year).unwrap_or(f64::INFINITY);
+        let cap = ncaa::FOOTBALL_SHARE * ncaa::revenue_cap(rules, year).unwrap_or(f64::INFINITY);
         let over = (open - cap).max(0.0);
         open -= over;
-        fund = (fund + over).min(football_limit(year).max(fund));
+        fund = (fund + over).min(football_limit(rules, year).max(fund));
     }
     let part = if share + third > 0.0 { share / (share + third) } else { 1.0 };
     c.retention = fund;
@@ -184,8 +184,8 @@ pub(crate) fn settle(w: &mut World, year: i32) {
     let counts = year >= counts_from().year();
     for j in 0..w.programs.len() {
         if reaches(&w.programs[j], year) {
-            let own = own_fund(year, super::staff::program_earned(w, j));
-            put_on(&mut w.programs[j].collective, year, own, counts);
+            let own = own_fund(&w.changes, year, super::staff::program_earned(w, j));
+            put_on(&mut w.programs[j].collective, &w.changes, year, own, counts);
         }
     }
 }
@@ -211,7 +211,7 @@ pub fn after_load(w: &mut World) {
 pub(crate) fn gift(w: &mut World, j: usize) {
     let year = w.today.year();
     if in_force(w) && year >= counts_from().year() && reaches(&w.programs[j], year) {
-        put_on(&mut w.programs[j].collective, year, 0.0, true);
+        put_on(&mut w.programs[j].collective, &w.changes, year, 0.0, true);
     }
 }
 
@@ -235,5 +235,5 @@ pub(crate) fn newcomer_budget(w: &World, j: usize) -> f64 {
 /// money year `year`, for its books.
 pub(crate) fn department_fund(w: &World, prog: &Program, year: i32, earned: f64) -> f64 {
     let on = signed(w).is_some_and(|d| d <= Date::ymd(year, 7, 1));
-    if on && reaches(prog, year) { own_fund(year, earned) / ncaa::FOOTBALL_SHARE } else { 0.0 }
+    if on && reaches(prog, year) { own_fund(&w.changes, year, earned) / ncaa::FOOTBALL_SHARE } else { 0.0 }
 }

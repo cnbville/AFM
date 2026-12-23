@@ -64,7 +64,7 @@ fn meeting(w: &mut World) -> (u32, crate::world::folk::persona::room::Room) {
 fn said(sid: u32, words: &str, reading: Reading) -> Conversation<'static> {
     Conversation {
         parts: Parts::today(),
-        said: Said { scene: sid, words: words.into(), reading, promises: Vec::new() },
+        said: Said { scene: sid, words: words.into(), reading, promises: Vec::new(), plans: Vec::new() },
     }
 }
 
@@ -197,6 +197,7 @@ fn a_promise_to_the_room_is_to_every_man_in_it() {
                 ..Reading::default()
             },
             promises: vec![p],
+            plans: Vec::new(),
         },
     };
     let t = conv.turn(&w, &room, &conv.said.reading);
@@ -226,6 +227,7 @@ fn a_promise_to_the_room_is_to_every_man_in_it() {
                 ..Reading::default()
             },
             promises: vec![p],
+            plans: Vec::new(),
         },
     };
     let t = conv.turn(&w, &room, &conv.said.reading);
