@@ -77,7 +77,7 @@ fn period_label(p: &Planned) -> String {
     let what =
         SITUATIONS.get(p.what as usize).filter(|_| p.what > 0 && matches!(p.kind, Kind::Team | Kind::Situations));
     match what {
-        Some(x) => format!("{}, {}", p.name(), x.to_lowercase()),
+        Some(x) => format!("{}, {}", p.name(), afm_engine::text::lower(x)),
         None => p.name(),
     }
 }
