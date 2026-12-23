@@ -147,9 +147,12 @@ pub struct Today {
     pub pressures_allowed: u8,
 }
 
+/// Something a play adds to a man's day.
+type Adds<'a> = &'a dyn Fn(&mut Today);
+
 /// Reads one play into the men it touched. `man` finds a player's line of
 /// today by his id.
-pub fn read(r: &PlayRecord, man: &mut dyn FnMut(u32, &dyn Fn(&mut Today))) {
+pub fn read(r: &PlayRecord, man: &mut dyn FnMut(u32, Adds)) {
     for &(kind, _, id, _, accepted) in &r.penalties {
         if accepted && kind.personal() {
             man(id, &|t| t.personal_fouls += 1);
