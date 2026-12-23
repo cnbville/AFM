@@ -216,6 +216,7 @@ mod recap;
 mod recruit_budget;
 mod recruit_case;
 mod recruit_reach;
+mod recruit_risk;
 mod reinjury;
 mod review;
 mod roles;
