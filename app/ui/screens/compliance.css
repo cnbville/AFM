@@ -77,3 +77,19 @@
   .cmpl-rule .cmpl-dl { padding-left: 0; }
 }
 .cmpl-nowrap { white-space: nowrap; }
+
+/* The case (lane IS2): its head, its timeline and how firm each charge is. */
+.cmpl-p.cmpl-case-open { box-shadow: inset 2px 0 0 var(--cmpl-amber); }
+.cmpl-facts { grid-template-columns: 110px minmax(0, 1fr); }
+.cmpl-bad { color: var(--cmpl-amber); }
+.cmpl-time { margin: 0; padding: 0; list-style: none; display: grid; }
+.cmpl-time li { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 12px; padding: 7px 0 7px 12px; border-top: 1px solid var(--hair); font-size: 13px; line-height: 1.45; box-shadow: inset 2px 0 0 var(--fill-3); }
+.cmpl-time li:first-child { border-top: 0; }
+.cmpl-time time { color: var(--fg3); font-size: 12.5px; }
+.cmpl-time li.you { box-shadow: inset 2px 0 0 var(--fg); }
+.cmpl-time li.ahead { box-shadow: inset 2px 0 0 var(--gold); color: var(--fg2); }
+.cmpl-time li.act, .cmpl-time li.out { color: var(--fg2); }
+.cmpl-firm { font-weight: 700; color: var(--fg); }
+.cmpl-firm.thin { color: var(--fg3); }
+.cmpl-firm.stands, .cmpl-firm.firm { color: var(--cmpl-amber); }
+.cmpl-running { --st-mark: var(--cmpl-amber); }
