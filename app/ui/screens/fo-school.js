@@ -390,7 +390,7 @@ document.addEventListener("click", async (ev) => {
           const r = d.fs === "road" ? await api("career_road", { road: d.road, ...(d.program ? { program: Number(d.program) } : {}) }) : await api(d.fs === "resign" ? "career_resign" : "career_retire");
           S.status = r.status;
           toast(r.text);
-          if (d.fs !== "road") { S.back = []; S.fwd = []; go("home", {}, false); await loadReveals(); } else render(top());
+          if (d.fs !== "road") { S.back = []; S.fwd = []; go("home", {}, false); } else render(top());
           break;
         }
         case "decline": { const r = await api("market_decline", { k: Number(d.k) }); toast(r.text); S.status = await api("status"); render(top()); break; }

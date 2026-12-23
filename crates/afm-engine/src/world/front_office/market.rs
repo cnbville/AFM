@@ -916,8 +916,16 @@ fn fired_reveal(w: &mut World, name: &str, why: &str) {
     };
     if let Some(s) = stint {
         let seasons = (s.to - s.from + 1).max(1);
-        r.number = seasons.to_string();
-        r.sub = format!("{} at {name} · {} to {}", if seasons == 1 { "season" } else { "seasons" }, s.from, s.to);
+        // Gone before a game was played there: no season to count.
+        if s.role == Role::HeadCoach && s.from == s.to && s.wins + s.losses == 0 {
+            r.sub = format!("before your first game at {name}");
+        } else {
+            r.number = seasons.to_string();
+            r.sub = match seasons {
+                1 => format!("season at {name} · {}", s.to),
+                _ => format!("seasons at {name} · {} to {}", s.from, s.to),
+            };
+        }
         if s.wins + s.losses > 0 {
             r.facts.push(("Record".into(), format!("{}\u{2013}{}", s.wins, s.losses)));
         }

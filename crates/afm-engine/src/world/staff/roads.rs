@@ -137,6 +137,15 @@ const OUT: f64 = -1.43;
 const OUT_POWER: f64 = 1.05;
 const OUT_NFL: f64 = 0.73;
 const OUT_AGE: f64 = 0.066;
+/// From this age the world's own retirements (the carousel's) add the rest,
+/// so the fit's age stops here.
+const OUT_AGE_TOP: f64 = 60.0;
+/// The chance a man out for a season stays out for the next too, year by
+/// year: of the 80 real ones who came back, 32 sat out two or more, and 15
+/// of those three or more.
+const LONGER: f64 = 0.4;
+/// The most seasons he sits out before he takes calls again.
+const LONGEST: i32 = 5;
 /// A point of ambition past the middle (proposed, not confirmed): the
 /// driven man takes the next job, whatever it is.
 const OUT_AMBITION: f64 = -0.1;
@@ -159,7 +168,10 @@ pub(crate) fn out_chance(w: &World, c: usize, e: Employer) -> Option<f64> {
             _ => return None,
         };
     let co = &w.coaches[c];
-    let x = OUT + at + OUT_AGE * (co.age as f64 - 50.0) + OUT_AMBITION * (co.personality.ambition - 10.0);
+    let x = OUT
+        + at
+        + OUT_AGE * ((co.age as f64).min(OUT_AGE_TOP) - 50.0)
+        + OUT_AMBITION * (co.personality.ambition - 10.0);
     Some(1.0 / (1.0 + (-x).exp()))
 }
 
@@ -183,7 +195,8 @@ pub(crate) fn after_firing(w: &mut World, c: usize, e: Employer) {
         Some(d) if u(2) < tv => Road::Television(d),
         _ => Road::YearOut,
     };
-    w.coaches[c].away = Some(Away { road, since: w.today, back: cycle + 1 });
+    let years = 1 + (1..LONGEST).take_while(|&k| u(2 + k as u64) < LONGER).count() as i32;
+    w.coaches[c].away = Some(Away { road, since: w.today, back: cycle + years });
 }
 
 // ---------------------------------------------------------------------------
@@ -514,7 +527,7 @@ pub fn analyst_posts(w: &World) -> Vec<AnalystPost> {
         let why = if knows > 0.0 {
             format!("{name} knows you and wants your eyes on his staff's work.")
         } else {
-            format!("{name} wants a man with your record in the room.")
+            format!("{name} has room for an experienced coach on his staff.")
         };
         out.push(AnalystPost { program: p, group, pay: junior_pay(w, e, Post::Analyst), why, knows });
     }

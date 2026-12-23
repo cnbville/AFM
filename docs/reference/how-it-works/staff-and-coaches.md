@@ -300,10 +300,10 @@ Built 2026-12-23 (coaching careers gap 6, people topics 13 and 14; `world/staff/
   - *A year out*: no search calls you and you can't ask one until the next hiring cycle, unless you end it early (`sitting_out`).
   - *Retired*: no calls until you come back, any day you like. The Halls read a retired coach as done (`Coach::done`).
 - A name fades 8% a year for a coach with no job and no post (`fade`), half that on a conference network, not at all on a national one.
-- **AI head coaches fired by an FBS program or an NFL club** choose the same way the day they go (`after_firing`): the chance to sit out the next season is a logistic fit to 279 real ones (`data/real-world/coach_after_firing.json`: 65% coach again the next season; a Group of 5 man of 50 sits out 19% of the time, a power program's 41%, an NFL club's 33%, more with age), a driven man less. About a fifth of those go on television, more with a bigger name. No search lists a man who sits out. Before this every fired man weighed every offer the same winter, and 93% were back at once.
+- **AI head coaches fired by an FBS program or an NFL club** choose the same way the day they go (`after_firing`): the chance to sit out the next season is a logistic fit to 279 real ones (`data/real-world/coach_after_firing.json`: 65% coach again the next season; a Group of 5 man of 50 sits out 19% of the time, a power program's 41%, an NFL club's 33%, more with age up to 60, where retirement adds the rest), a driven man less; each further year four in ten stay out again (`LONGER`). About a fifth of those go on television, more with a bigger name. No search lists a man who sits out. Before this every fired man weighed every offer the same winter, and 93% were back at once.
 - A road ends the day a coach takes a job or a post (`Coach::end_road`). It is on his page, in searches, in the tree and on the coaching cards (`roads::words`), and saved with him.
 - An NFL head coach who goes during the season now keeps that season's games on his record and his interim gets only his own (`midseason::credit_games`; before, the interim got them all).
-- Measured with `road_check`.
+- Measured with `road_check` on a small world of 14 seasons (seed 797, 181 men): 64% of fired men coach again the next season, real 64.5%; after a power program 47% (real 55), a Group of 5 one 72% (78), an NFL club 71% (63). That run came before the further years out and the stop at 60 were added: it had nobody out two seasons or more (real 11.5%) and a third of the men of 60 and over back at once (real 49%).
 
 ## Pay
 

@@ -200,6 +200,9 @@ fn fired_ai_head_coaches_take_the_season_off() {
     }
     let share = out.len() as f64 / heads.iter().step_by(3).count() as f64;
     assert!((0.2..0.55).contains(&share), "{share:.2}");
+    let cycle = crate::world::staff::cycle_year(&w);
+    let more = out.iter().filter(|&&c| w.coaches[c].away.unwrap().back > cycle + 1).count();
+    assert!(more > 0 && more < out.len(), "some stay out longer than a season: {more} of {}", out.len());
     carousel(&mut w, Scope::College);
     assert!(out.iter().all(|&c| w.coaches[c].job.is_none()), "nobody hires a man taking the year off");
 }
