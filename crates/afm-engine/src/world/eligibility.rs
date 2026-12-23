@@ -135,6 +135,11 @@ pub struct Roads {
     /// (`cadet`) his clock is the academy's four years in school.
     #[serde(default)]
     pub cadet: Option<u16>,
+    /// His undergraduate moves between four-year schools under the college
+    /// sports law (`sports_act::sits`): one is free, each later one sits a
+    /// season. Moves before the law was signed don't count.
+    #[serde(default)]
+    pub act_transfers: u8,
 }
 
 /// Whether a season ran under the five-year model at a division.

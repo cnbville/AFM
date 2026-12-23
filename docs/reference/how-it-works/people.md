@@ -78,6 +78,8 @@ College followers and honors in fame (the college followings retune) checked ove
 
 The You page (coach life CS1: `lane_core/life.rs`, and `you::stress_why`, `ahead`, `week_ahead`) added over main 0813060 on 2026-12-08, before it merged.
 
+Captains' places that open in season (`folk/captain.rs`, `day`; `people::room_vote`) added over main a3e35dc on 2026-12-23, before it merged.
+
 Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked in code as Claude's (proposed, not confirmed).
 
 ## Quick answers
@@ -180,6 +182,13 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
   - Otherwise: leadership + 0.3 x ego + 3 x standing.
   - Plus noise with sd 1.5.
 - **Your room keeps your captain promises** when it votes (`folk::captain::name`, below, "Captain promises"): a man you promised it whom the vote left out is named beside the men it voted, so your room can have 5 (college) or 7 (NFL) captains.
+- **A place that opens in season** (`folk::captain::day`, every morning in office hours, 2026-12-23): before it the list was set at camp and nothing looked again, so by December 100 captains had left their teams and were still listed.
+  - A man who left comes off the list the next morning, all year: off the roster, out of football, and in college in the portal, cut or dismissed (`captain::left`).
+  - In season a short team fills its place at the week's team meeting, Monday in college and Wednesday in the NFL, while it has 2 or more games on its schedule (`GAMES_LEFT`). Later than that, and all spring, the place waits for the next camp.
+  - A captain lost for the season (hurt, suspended or shut down past the last game, `captain::lost`) stays a captain and another man steps in beside him, so a list can run over 4 or 6. A shorter injury changes nothing. Real ones: Kyle Dugger for Ja'Whaun Bentley and Hunter Henry for David Andrews (Patriots 2024), Wes Welker voted in for Ryan Clady (Broncos 2013), Peyton Ramsey for Coy Cronk (Indiana 2019).
+  - Who: the next man in camp's own vote (`people::room_vote`: the same score, the roles they play now, the same noise a man a season, so whoever just missed at camp is next). A strict head coach picks him; else the room votes. A side of the ball with no captain left gets its own man first (`captain::order`). Being named lifts his mood 0.05 (`NAMED_MOOD`).
+  - **Your team**: a captain comes by your office after practice that day (`scene::Kind::Captains`, `captain::meet`), says who is gone and who the players talk about. You let the room vote, name one of the five men the room looks to (a man you promised a captaincy is always among them), or play on (you're asked again only when you lose another). Naming a man over the room costs what it costs at camp (below, "Captain promises"); the room's next man costs nothing. Handed on or missed, the room votes. Naming the man you promised keeps the promise that day.
+  - Sizes are Claude's (proposed, not confirmed). Tests: `tests/captain_places.rs`. High schools name no captains.
 - **Team mood** = the standing-weighted mean of moods (captains count double). If negative, it is multiplied by 1 - 0.4 x the captains' leadership (a captain in a bad mood counts 0.3), clamped 0.6-1.2. Then x1.5, clamped ±1.
 - **What reads it**:
   - development, at half weight (`morale`)
