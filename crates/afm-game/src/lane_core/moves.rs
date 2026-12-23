@@ -14,7 +14,7 @@
 use afm_engine::world::folk::reach;
 use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::Who;
-use afm_engine::world::front_office::{deals, nfl, portal, redshirt, reserve, school, walk_ons};
+use afm_engine::world::front_office::{deals, nfl, portal, redshirt, reserve, roster, school, walk_ons};
 use afm_engine::world::pro::Status;
 use afm_engine::world::pro::asks::Said;
 use afm_engine::world::scouting::{own as scouting_own, predraft, public};
@@ -153,6 +153,10 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
             v["cap"] = cap;
             out.push(v);
         }
+        // From cutdown day on, down to the practice squad (Roster moves).
+        if head && !c.is_some_and(|c| c.status == Status::PracticeSquad) {
+            out.push(ruled(mv("to_squad", "Send to the practice squad"), roster::to_squad_words(w, id)));
+        }
         if head {
             let on = w.front_office.trades.block.contains(&id);
             let mut v = mv("block", if on { "Take off the trading block" } else { "Put on the trading block" });
@@ -289,6 +293,11 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
     });
     let board = w.front_office.college.board.iter().find(|t| t.id == id);
     let offered = board.is_some_and(|t| t.offered.is_some() && t.pulled.is_none());
+    // He'd say yes today: you take it yourself, past your staff's plan or a
+    // full class (Cain 2026-12-23), whoever runs the board.
+    if offered && matches!(st, Standing::Open | Standing::CommittedElsewhere) {
+        out.push(main(ruled(mv("force_sign", "Force Sign"), fc::force_block(w, id).map_or(Ok(()), Err))));
+    }
     // Offers and pulls wait on the board's owner: your coordinator's while
     // he runs it. The old staff's offer in your fresh start costs nothing to
     // pull.

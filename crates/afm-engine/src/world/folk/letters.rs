@@ -154,8 +154,9 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
                 t,
                 s.title.clone(),
                 vec![format!(
-                    "{}'s camp wants an outside specialist to look at the injury before we go ahead with our plan. I'd like your call on it.",
-                    plink.clone().unwrap_or_else(|| "A player".into())
+                    "{}'s camp wants an outside specialist to look at {} before we go ahead with our plan. I'd like your call on it.",
+                    plink.clone().unwrap_or_else(|| "A player".into()),
+                    injury_words(w, team, player),
                 )],
                 INJURIES | PLAYERS,
             )
@@ -323,4 +324,21 @@ pub fn takeover_schedule(w: &World) -> Vec<Vec<String>> {
         }
     }
     if rows.len() == 1 { Vec::new() } else { rows }
+}
+
+/// A second opinion's injury as the trainer puts it in his memo: the
+/// part and the medical staff's estimate of his time out (`doctor::chart`,
+/// `estimate`), so the memo names what the ruling is about.
+fn injury_words(w: &World, team: Team, player: Option<u32>) -> String {
+    use super::persona::office::doctor;
+    let Some((id, i)) = player.and_then(|id| super::person(w, id).map(|i| (id, i))) else {
+        return "the injury".into();
+    };
+    let c = doctor::chart(w, i);
+    if !c.hurt() {
+        return "the injury".into();
+    }
+    let est = doctor::estimate(w, team, id, c.days);
+    let what = c.kind.map_or("the injury".to_string(), |k| format!("his {}", k.name()));
+    format!("{what} (our doctors have him out {})", crate::game::sim::out_for(est as i32))
 }

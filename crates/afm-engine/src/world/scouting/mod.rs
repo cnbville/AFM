@@ -487,14 +487,9 @@ pub(crate) fn after_draft(w: &mut crate::world::World, board: &[(usize, u32)], t
     w.scouting.predraft = Default::default();
 }
 
-/// One player's place by id.
+/// One player's place by id (`World::person_at`).
 pub fn place(w: &crate::world::World, id: u32) -> Option<usize> {
-    // People are kept in the order they were made, so ids rise along the
-    // list; a binary search finds him, the scan is a fallback.
-    match w.people.binary_search_by_key(&id, |p| p.player.id) {
-        Ok(i) => Some(i),
-        Err(_) => w.people.iter().position(|p| p.player.id == id),
-    }
+    w.person_at(id)
 }
 
 /// The people list's place for each player id.

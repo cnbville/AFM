@@ -566,7 +566,7 @@ screens.needs = async (a) => {
   const head = pageHead({
     kicker: `${esc(x.level)} · roster planning`,
     title: `<span class="sb-crest">${mark(x.team, 40)}</span>Where the Holes Open`,
-    sub: `Each starting spot now and the next two falls: who stays, who leaves, who arrives, each man's read carried forward by how players his age grow. ${esc(x.roster_line)}.`,
+    sub: `Each starting spot now and the next two falls: who stays, who leaves, who arrives, each man's read carried forward by how players his age grow. ${esc(x.roster_line)}.${x.counts ? ` ${linkTo("rostercount", {}, "See who counts ›")}` : ""}`,
     goto: gotoLine([["Depth chart", "depth"], ["Squad", "roster"], ...fills.slice(0, 2)]),
   });
   return `<div class="film sb"><div class="pad sb-pad">${head}
@@ -626,7 +626,7 @@ screens.roster = async (a) => {
     return `<div class="sb-band"><span class="sb-bn">${esc(g.name)}</span><small>${of}${sbPlural(g.count, "player")} · starters ${u.value != null ? u.value : "–"}${u.rank ? ` · ${esc(u.rank_words)} ${esc(u.among)}` : ""}</small><small class="sb-mix">${mix}</small></div>${rows.map((r) => sbRosterRow(r, pick && r.id === pick.id, qon ? qfHits(r, qs, qfields) : "")).join("")}`;
   }).join("") || (qon ? qfNone("mine", inRail, qs, qfields) : "");
   const pageH = pageHead({
-    kicker: `${esc(x.level_name)} · ${x.count ? esc(x.count.words) : sbPlural(x.rows.length, "player")}${pmvPlaces(x.after_planned)}`,
+    kicker: `${esc(x.level_name)} · ${x.count ? esc(x.count.words) : sbPlural(x.rows.length, "player")}${rcLine(x.head)}${pmvPlaces(x.after_planned)}`,
     title: `<span class="sb-crest">${mark(x.team, 40)}</span>${esc(x.team.name)}`,
     sub: `Your staff reads them every day. Snaps and grades from ${esc(x.season_words)}'s games.`,
     goto: gotoFor("roster", a),

@@ -42,6 +42,9 @@ pub enum Source {
     /// Your class over its places: the commitments it has no place for
     /// (hands-on J16), one entry for all of them.
     ClassOver,
+    /// Your roster over the limit it must meet before your first game
+    /// (`under_limit::over`).
+    RosterOver,
 }
 
 /// One open decision.
@@ -105,6 +108,7 @@ pub fn open(w: &World) -> Vec<Decision> {
     nil_payday(w, &mut v);
     class_places(w, &mut v);
     class_over(w, &mut v);
+    roster_over(w, &mut v);
     if let Some(c) = &w.career
         && !c.dismissed.is_empty()
     {
@@ -137,6 +141,7 @@ fn dismissed_key(d: &Decision) -> Option<(u8, u64, Date)> {
         Source::NilPayday => (3, 0),
         Source::ClassPlace(id) => (4, id as u64),
         Source::ClassOver => (5, 0),
+        Source::RosterOver => (6, 0),
     };
     Some((k, id, d.since))
 }
@@ -496,33 +501,53 @@ fn nil_payday(w: &World, v: &mut Vec<Decision>) {
     });
 }
 
-/// A recruit ready to say yes whose yes waits for a place in your class
-/// (lane J7, `class_places`): your staff takes no commitment once the class
-/// or his position is full of commitments (Cain 2026-12-01), so he stays on your board with his offer standing
-/// until a place opens. One entry for each man, from the day he began to
-/// wait. Nothing lapses with it, so it holds no day.
+/// A recruit ready to say yes whose yes your staff doesn't take without you
+/// (lane J7, `class_places`): the commitments you hold fill the class, or
+/// your staff's plan at his position while the class has places (then it is
+/// your call; Cain 2026-12-23). One entry for each man, from the day he
+/// began to wait, with the reason of today. Force Sign takes his yes either
+/// way (`college::take_yes`). Nothing lapses with it, so it holds no day.
 fn class_places(w: &World, v: &mut Vec<Decision>) {
+    use super::front_office::college::{NoPlace, class_room, no_place};
     let waiting = super::front_office::class_places::waiting(w);
     if waiting.is_empty() {
         return;
     }
     let Some(j) = super::front_office::program(w) else { return };
     let left = super::counts::places_left(w, j);
+    let room = class_room(w, j);
     let ids: Vec<u32> = waiting.iter().map(|x| x.0).collect();
     let at = super::front_office::indices(w, &ids);
     for (id, since) in waiting {
         let Some(&i) = at.get(&id) else { continue };
         let p = &w.people[i];
         let pos = p.player.position;
-        let why = super::front_office::college::no_place(&left, pos)
-            .map_or_else(|| "your class has no place for him".to_string(), |n| n.words(pos));
+        let who = format!("{} ({}) would say yes", p.name, pos.name());
+        let why = no_place(&left, pos).filter(|_| room.get(&id) != Some(&true));
+        let (kind, what, if_not) = match why {
+            Some(n @ NoPlace::Class) => (
+                "A yes waits for a place",
+                format!("{who}, but {}", n.words(pos)),
+                "His offer stands, and he can still choose another school. Your staff takes no yes past the class's places: one opens when a commitment you hold leaves, you pull one's offer, or your staff's estimate moves as men decide to leave. Force Sign, in his menu under More, takes his yes today and opens a place for him.",
+            ),
+            Some(n @ NoPlace::Position) => (
+                "A yes needs your word",
+                format!("{who}, but {}", n.words(pos)),
+                "His offer stands, and he can still choose another school. Your staff goes past its plan only for a man above everyone still open on your board. Force Sign, in his menu under More, takes his yes today.",
+            ),
+            None => (
+                "A yes comes in the morning",
+                format!("{who}, and a place opened today: your staff takes his yes in the morning"),
+                "Your staff takes his yes in the morning. Force Sign, in his menu under More, takes it today.",
+            ),
+        };
         v.push(Decision {
             source: Source::ClassPlace(id),
-            kind: "A yes waits for a place",
-            what: format!("{} ({}) would say yes, but {why}", p.name, pos.name()),
+            kind,
+            what,
             since,
             by: None,
-            if_not: "He stays on your board and his offer stands. Your staff takes no yes once the class or his position is full of commitments: a place opens when a commitment you hold leaves, you tell one there is no place by pulling his offer, or your staff's estimate moves as men decide to leave. When a place opens, your board's order decides who takes it.".to_string(),
+            if_not: if_not.to_string(),
             cost: String::new(),
             holds: false,
             costs: false,
@@ -571,6 +596,27 @@ fn class_over(w: &World, v: &mut Vec<Decision>) {
             if n == 1 { "him" } else { "them" },
             if n == 1 { "he is" } else { "they are" },
             if n == 1 { "his" } else { "their" },
+        ),
+        cost: String::new(),
+        holds: false,
+        costs: true,
+    });
+}
+
+/// Your roster over its limit (`under_limit`), from the week before fall
+/// camp until the evening before your first game, when your staff cuts it to
+/// the limit by its own list.
+fn roster_over(w: &World, v: &mut Vec<Decision>) {
+    let Some((n, since, by)) = super::under_limit::over(w) else { return };
+    v.push(Decision {
+        source: Source::RosterOver,
+        kind: "Your roster is over its limit",
+        what: format!("{n} {} to go before your first game", if n == 1 { "player has" } else { "players have" }),
+        since,
+        by: Some(by),
+        if_not: format!(
+            "Your staff cuts {} by its list the evening before your first game.",
+            if n == 1 { "him" } else { "them" }
         ),
         cost: String::new(),
         holds: false,

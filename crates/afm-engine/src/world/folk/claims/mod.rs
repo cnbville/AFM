@@ -166,26 +166,28 @@ impl<'a> Reader<'a> {
     }
 
     /// Who committed to a program or signed with it in the last month:
-    /// (his place in the people, the day, whether he signed). One pass
-    /// over the world, kept for the program asked first.
+    /// (his place in the people, the day, whether he signed), in the
+    /// people list's order, kept for the program asked first. It asks the
+    /// men with a move dated in that month (`World::kept_days`), or
+    /// everyone when that list isn't ready.
     pub fn joined(&self, prog: usize) -> Vec<(usize, Date, bool)> {
-        let scan = |prog: usize| -> Vec<(usize, Date, bool)> {
+        let one = |i: usize| -> Option<(usize, Date, bool)> {
+            let p = &self.w.people[i];
             let fresh = |d: Date| (0..=kinds::NEWS_DAYS).contains(&d.days_to(self.today));
-            self.w
-                .people
-                .iter()
-                .enumerate()
-                .filter_map(|(i, p)| {
-                    if let Some(s) = p.cal.signed.filter(|s| s.program == prog && !s.walk_on) {
-                        return fresh(s.date).then_some((i, s.date, true));
-                    }
-                    let (j, day, walk_on) = p.cal.commit?;
-                    (j == prog && !walk_on && fresh(day)).then_some((i, day, false))
-                })
-                .collect()
+            if let Some(s) = p.cal.signed.filter(|s| s.program == prog && !s.walk_on) {
+                return fresh(s.date).then_some((i, s.date, true));
+            }
+            let (j, day, walk_on) = p.cal.commit?;
+            (j == prog && !walk_on && fresh(day)).then_some((i, day, false))
         };
-        let (p, v) = self.joined.get_or_init(|| (prog, scan(prog)));
-        if *p == prog { v.clone() } else { scan(prog) }
+        let scan = || -> Joined {
+            match self.w.kept_days(self.today.add(-kinds::NEWS_DAYS), self.today) {
+                Some(men) => men.into_iter().filter_map(one).collect(),
+                None => (0..self.w.people.len()).filter_map(one).collect(),
+            }
+        };
+        let (p, v) = self.joined.get_or_init(|| (prog, scan()));
+        if *p == prog { v.clone() } else { scan() }
     }
 
     /// What one of your college players is paid as he knows it: your deals

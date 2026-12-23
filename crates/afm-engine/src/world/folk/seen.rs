@@ -77,7 +77,8 @@ pub fn weeks(w: &World, id: u32) -> Vec<(Date, u8)> {
 #[derive(Clone, Debug)]
 pub struct Game {
     pub date: Date,
-    /// Out hurt that day: the game says nothing about your word.
+    /// Out hurt that day, or held back in a game that changed nothing
+    /// (`SeatGame::rested`): the game says nothing about your word.
     pub hurt: bool,
     /// His line, None when he didn't play.
     pub line: Option<StatLine>,
@@ -136,7 +137,8 @@ pub fn games(w: &World, id: u32, from: Date, to: Date, mate: Option<u32>) -> Vec
     {
         let Some(side) = super::claims::side_of(g, team) else { continue };
         let line = g.stats.players[side].get(&id).cloned();
-        let hurt = hurt_in(w, g, id);
+        // Hurt, or held back with nothing riding on it: it says nothing.
+        let hurt = hurt_in(w, g, id) || g.rested.contains(&id);
         // A game before he came (or one he isn't known to have been here
         // for) says nothing.
         if line.is_none() && !hurt && since.is_none_or(|d| d > g.date) {
@@ -145,7 +147,8 @@ pub fn games(w: &World, id: u32, from: Date, to: Date, mate: Option<u32>) -> Vec
         // A specialist's field is the kicking game.
         let field = |l: &StatLine| if kicks { l.snaps_st } else { snaps(l, off) };
         let most = g.stats.players[side].values().map(field).max().unwrap_or(0);
-        let mate = mate.map(|m| (g.stats.players[side].get(&m).map_or(0, field), hurt_in(w, g, m)));
+        let mate =
+            mate.map(|m| (g.stats.players[side].get(&m).map_or(0, field), hurt_in(w, g, m) || g.rested.contains(&m)));
         out.push(Game { date: g.date, hurt, line, most, offense: off, kicks, mate, at, side });
     }
     out.sort_by_key(|g| g.date);

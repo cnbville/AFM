@@ -487,9 +487,8 @@ fn aid_words(w: &World, i: usize, v: Voice) -> Option<String> {
     );
     if p.designated {
         x.push_str(&format!(
-            ". {} one of the school's designated walk-ons under the House settlement: while {} own way {} no place under the roster limit",
+            ". {} one of the school's designated players under the House settlement: {} no place under the roster limit, on scholarship or not",
             v.are(),
-            if v == Voice::You { "you pay your" } else { "he pays his" },
             if v == Voice::You { "you take" } else { "he takes" }
         ));
     }
@@ -646,6 +645,15 @@ fn recruitment(w: &World, i: usize, v: Voice) -> Vec<String> {
     use crate::world::folk::pitch::{Reach, reach};
     let p = &w.people[i];
     let mut out = vec![ranking(w, i, v)];
+    // Where he and his family put different schools first (`family_say`).
+    if let Some(s) = crate::world::family_say::split(w, i) {
+        let n = p.name.split_whitespace().next().unwrap_or("your son");
+        match v {
+            Voice::You => out.push(s.his_words(w, i)),
+            Voice::Son(_) => out.push(s.their_words(w, i, n)),
+            Voice::Client => {}
+        }
+    }
     let j = college_seat(w);
     let mut offers: Vec<usize> = p
         .cal

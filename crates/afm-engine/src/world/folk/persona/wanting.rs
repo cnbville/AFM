@@ -183,9 +183,10 @@ fn raw_with(w: &World, him: Them, job_at_stake: Option<bool>, yours: bool) -> Ve
         Them::Kin(_, slot) => {
             let Some(i) = makeup::index(w, him) else { return out };
             let f = &w.people[i].family;
-            // The decider weighs what the family weighs; the others the
-            // same, and their son's good above all.
-            from_wants(&f.decider_wants, if slot == 0 { 1.0 } else { 0.7 }, &mut out);
+            // The decider weighs what the family wants itself, whatever he
+            // wants (`background::own_wishes`); the others the same, and
+            // their son's good above all.
+            from_wants(&f.family_wants(), if slot == 0 { 1.0 } else { 0.7 }, &mut out);
             out.push((WantKind::Family, if slot == 0 { 0.12 } else { 0.3 }));
             // Their son's hand while what rides on it is in play (lane LV4).
             let k = super::talk::leverage::money_share(w, him);

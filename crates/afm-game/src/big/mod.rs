@@ -84,6 +84,7 @@ pub const TABLE: &[Big] = &[
     big("recruit_offer", Kind::Offer, said::recruit_offer),
     big("recruit_offer_many", Kind::Offer, said::recruit_offer_many),
     big("camp_offer", Kind::Offer, said::recruit_offer),
+    big("recruit_force", Kind::Offer, said::recruit_force),
     big("recruit_pull", Kind::Offer, said::recruit_pull),
     big("recruit_pull_many", Kind::Offer, said::recruit_pull_many),
     big("recruit_reset", Kind::Offer, said::recruit_reset),
@@ -118,6 +119,7 @@ pub const TABLE: &[Big] = &[
     big("tf_night", Kind::Roster, said::tf_night),
     big("fo_sign_squad", Kind::Roster, said::fo_sign_squad),
     big("fo_sign_up", Kind::Roster, said::fo_sign_up),
+    big("fo_to_squad", Kind::Roster, said::fo_to_squad),
     big("ir_place", Kind::Roster, said::ir_place),
     big("ir_back", Kind::Roster, said::ir_back),
     // The draft rooms.
@@ -135,11 +137,16 @@ pub const TABLE: &[Big] = &[
     big("people_raise", Kind::Contract, said::people_raise),
     big("people_junior_hire", Kind::Staff, said::junior_hire),
     big("people_junior_pick", Kind::Staff, said::junior_pick),
+    big("people_hs_hire", Kind::Staff, said::hs_hire),
+    big("people_hs_let_go", Kind::Staff, said::hs_let_go),
     big("eval_sign", Kind::Staff, said::eval_sign),
     big("eval_hire", Kind::Staff, said::eval_hire),
     big("eval_let_go", Kind::Staff, said::eval_let_go),
     big("eval_review_close", Kind::Staff, said::eval_review_close),
     big("market_accept", Kind::Staff, said::market_accept),
+    big("career_resign", Kind::Staff, said::career_resign),
+    big("career_retire", Kind::Staff, said::career_retire),
+    big("career_road", Kind::Staff, said::career_road),
     big("compliance_back", Kind::Staff, said::compliance_back),
     // Plans that land later: filed today, made on a day of their own (the
     // wire's close, a deadline, the cutdown, Tuesday's moves, the
@@ -256,7 +263,7 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
     let num = |k: &str| args.get(k).and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())));
     let id = num("id").map(|x| x as u32);
     let acts: Vec<Act> = match cmd {
-        "college_cut" | "fo_release" | "plan_cut" => id.map(Act::Cut).into_iter().collect(),
+        "college_cut" | "fo_release" | "fo_to_squad" | "plan_cut" => id.map(Act::Cut).into_iter().collect(),
         // Plans that land later (UI lane L6) warn when you file them: a cut
         // at the cutdown, a waiver claim and a supplemental bid if they land.
         "fo_plan" => said::plan_cuts(w, args)
@@ -277,14 +284,14 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
         "tf_accept" | "tf_revised" => {
             w.front_office.trades.shop.as_ref().map(|s| Act::Trade(s.player)).into_iter().collect()
         }
-        "recruit_offer" | "camp_offer" | "portal_offer" | "fo_offer" | "fo_sign_squad" | "draft_pick" | "cfl_pick"
-        | "l7_outside_sign" => id.map(Act::Sign).into_iter().collect(),
+        "recruit_offer" | "recruit_force" | "camp_offer" | "portal_offer" | "fo_offer" | "fo_sign_squad"
+        | "draft_pick" | "cfl_pick" | "l7_outside_sign" => id.map(Act::Sign).into_iter().collect(),
         "chain_sign" => id
             .filter(|i| w.front_office.chain.recs.iter().any(|r| r.id == *i && !r.pull))
             .map(Act::Sign)
             .into_iter()
             .collect(),
-        "market_accept" => vec![Act::Leave],
+        "market_accept" | "career_resign" | "career_retire" => vec![Act::Leave],
         "people_answer" => {
             let (sid, code) = (num("id").unwrap_or(0) as u32, num("code").unwrap_or(0) as u32);
             w.folk

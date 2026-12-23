@@ -525,6 +525,8 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         timed("college start", || college::start(w));
         college::lean_checkpoint(w, college::LeanCheck::FallCamp);
     }
+    // The starters each staff expects to lose, for its class plan.
+    timed("who leaves", || super::who_leaves::day(w, d));
     if d == y.finals_week.0 {
         college::finals_week(w);
     }
@@ -886,6 +888,16 @@ fn later(w: &mut World, d: Date, y: &YearDates) {
     if d == y.title_game.add(4 + 3) && y.title_game.add(4) > y.declare_deadline {
         recruiting::declarations(w, recruiting::Declare::Withdraw);
     }
+    if d == class_set(y) {
+        recruiting::class_is_set(w);
+    }
+}
+
+/// The day the last early entrant's time to take it back runs out: the
+/// playoff teams' own days come after everyone else's.
+fn class_set(y: &YearDates) -> Date {
+    let playoff = y.title_game.add(4);
+    if playoff > y.declare_deadline { playoff.add(3).max(y.declare_withdraw) } else { y.declare_withdraw }
 }
 
 /// 4:00 PM: the All-American Bowl's final (a 1 PM Eastern kickoff).
@@ -898,6 +910,8 @@ fn deadline(w: &mut World, d: Date, y: &YearDates) {
 fn market(w: &mut World, d: Date, y: &YearDates) {
     // Your planned cuts and releases due today are made.
     super::front_office::planned::land(w, d);
+    // Your roster is at its limit the evening before your first game.
+    super::under_limit::deadline_day(w, d);
     all_star(w, d, y.senior_bowl, "Senior Bowl", Level::College);
     all_star(w, d, y.hbcu_bowl, "HBCU Legacy Bowl", Level::College);
 }
@@ -975,6 +989,9 @@ fn all_star(w: &mut World, d: Date, date: Date, name: &'static str, level: Level
         hs_year::all_star_game(w, name);
     } else {
         recruiting::all_star_game(w, name);
+        if d > class_set(&w.dates) {
+            recruiting::class_is_set(w);
+        }
     }
 }
 

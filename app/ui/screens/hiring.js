@@ -76,7 +76,7 @@ async function hrOffer(coach, role) {
   const prom = x.promises.map((p) => `<label class="hrg-chk"><input type="checkbox" name="pr" value="${esc(p.key)}"><span>${esc(p.name)}</span><small class="muted">${esc(p.believe)}</small></label>`).join("");
   const clauses = [["", "None"], ...x.clauses.map((c) => [`${c.mark}.${c.reward}`, c.words])];
   const html = `<b>Offer ${esc(x.name)} the ${esc(job.name.toLowerCase())} job</b>
-    <small class="sub">He asks about ${esc(job.asks)}.${x.talk ? ` ${esc(x.talk)}` : ""}${job.outside ? " It's outside the group he came up in: an adaptable man minds less." : ""} A low offer brings a warning, not the end; a promise counts by how much he believes it.</small>
+    <small class="sub">He asks about ${esc(job.asks)}.${job.exit ? ` You also pay his school ${esc(job.exit)} to get him out of his deal.` : ""}${x.talk ? ` ${esc(x.talk)}` : ""}${job.outside ? " It's outside the group he came up in: an adaptable man minds less." : ""} A low offer brings a warning, not the end; a promise counts by how much he believes it.</small>
     <div class="hrg-form"><label>Salary a year<input name="salary" value="${Math.round(job.asksValue / 1000) * 1000}" autocomplete="off"></label>
     <label>Years${stMenu('name="years"', [1, 2, 3, 4, 5], 2)}</label></div>
     <span class="st-label">Promises <small>only what you control</small></span><div class="hrg-proms">${prom}</div>
@@ -152,7 +152,7 @@ async function hrSearch(x) {
     { k: "read", t: c.coord ? "Teaching, his side" : "Teaching", tip: "Your read on the hidden 1 to 20 scale", f: (r) => hrMini(r.read, "teaching"), v: (r) => r.read[0] + r.read[1] },
     ...(c.coord ? [{ k: "scheme", t: "Scheme", f: (r) => hrMini(r.scheme, "scheme"), v: (r) => r.scheme[0] + r.scheme[1] }, { k: "calling", t: "Calling", f: (r) => hrMini(r.calling, "play calling"), v: (r) => r.calling[0] + r.calling[1] }] : []),
     { k: "potential", t: "Potential", l: true, wrap: true, f: (r) => `<span class="hrg-two">${esc(r.potential)}${r.hours ? `<small>${r.hours} ${r.hours === 1 ? "hour" : "hours"} in</small>` : ""}</span>` },
-    { k: "asks", t: "Asks", v: (r) => r.asksValue },
+    { k: "asks", t: "Asks", f: (r) => `<span class="hrg-two">${esc(r.asks)}${r.exit ? `<small>+ ${esc(r.exit)} buyout</small>` : ""}</span>`, v: (r) => r.asksValue, tip: "What he asks a year. A buyout is what you pay his school once to get him out of his deal" },
     { k: "act", t: "", f: (r) => `<span class="hrg-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${r.coach}" data-role="${c.role}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${r.coach}" data-role="${c.role}" ${open ? "" : 'disabled title="The job isn\'t open on your staff: let someone go first"'}>Offer</button></span>`, v: () => 0 },
   ];
   const pager = c.pages > 1 ? `<div class="hrg-pager"><button class="st-btn small glass" data-act="hrpage" data-v="${c.page - 1}" ${c.page <= 0 ? "disabled" : ""}>Previous</button><span>Page ${c.page + 1} of ${c.pages}</span><button class="st-btn small glass" data-act="hrpage" data-v="${c.page + 1}" ${c.page + 1 >= c.pages ? "disabled" : ""}>Next</button></div>` : "";
@@ -160,6 +160,31 @@ async function hrSearch(x) {
   const on = [picked("level", HR_LEVELS), picked("job", HR_JOBS), picked("cameUp", HR_GROUPS), F.ageMin && `Age from ${esc(F.ageMin)}`, F.ageMax && `Age to ${esc(F.ageMax)}`, F.repMin && `Reputation from ${esc(F.repMin)}`, F.known && "Known to you", F.free && "Out of work"];
   const none = stFiltered("hiring", "Nobody matches these filters.", on, () => { for (const key of ["level", "job", "cameUp", "ageMin", "ageMax", "repMin", "known", "free"]) delete F[key]; F.page = 0; });
   return `${juniors}<section class="panel hrg"><h2>${esc(c.roleName)} <small>${numText(c.total)} coaches · ${open ? "any of them can be offered the job" : "the job isn't open: let someone go first, or keep him in mind"} · ${hrHours(c.hours)} left this week</small></h2>${seg}${filters}${table("hr-cand", cols, c.rows, { empty: "Nobody matches these filters.", none, tools: false })}${pager}</section>`;
+}
+
+// Your high school staff's openings (coaching careers gap 4): you
+// recommend, the principal hires. An outside teacher needs an opening in
+// his subject this year; a teacher in the building or a walk-on doesn't.
+async function hrHsSearch(x) {
+  if (!x.openings.length) {
+    const st = x.stipends;
+    return `<section class="panel hrg"><h2>Your high school staff</h2>${stEmpty("", "Every stipend is taken.", st ? `The school pays ${st.paid} coaching stipends. Let a man go to open one.` : "Let a man go to open a job.")}</section>`;
+  }
+  const k = keep("pshshire", { role: x.openings[0].key });
+  if (!x.openings.some((o) => o.key === k.role)) k.role = x.openings[0].key;
+  const seg = stSwitch('aria-label="Job"', x.openings.map((o) => [o.key, esc(o.name)]), k.role, { act: "hrhsrole" });
+  let c;
+  try { c = await api("people_hs_applicants", { role: k.role }); } catch (e) { return `<section class="panel hrg">${seg}${panelFailed(e)}</section>`; }
+  const cols = [
+    { k: "name", t: "Name", l: true, f: (r) => `<span class="hrg-two">${r.link ? rich(r.link) : esc(r.name)}<small>${r.age}</small></span>`, v: (r) => r.name },
+    { k: "now", t: "Now", l: true, wrap: true },
+    { k: "subject", t: "Teaches", l: true, f: (r) => esc(r.subject || "Doesn't teach"), v: (r) => r.subject || "" },
+    { k: "read", t: "Teaching", tip: "Your read on the hidden 1 to 20 scale", f: (r) => `${r.read[0]}–${r.read[1]}`, v: (r) => r.read[0] + r.read[1] },
+    { k: "stipend", t: "Stipend" },
+    { k: "act", t: "", f: (r) => (r.blocked ? `<span class="sub">${esc(r.blocked)}</span>` : `<button class="st-btn small primary" data-act="hrhshire" data-role="${c.role}" data-who="${r.who}">Recommend</button>`), v: () => 0 },
+  ];
+  const subj = c.subjects.length ? `Teaching openings this year: ${c.subjects.map(esc).join(", ")}.` : "The school has no teaching openings left this year.";
+  return `<section class="panel hrg"><h2>${esc(c.roleName)} <small>you recommend, the principal hires</small></h2>${seg}<p class="small">${subj}</p>${table("hr-hs", cols, c.rows, { empty: "Nobody has applied.", tools: false })}</section>`;
 }
 
 // Coaches to watch (C42).
@@ -228,6 +253,10 @@ Object.assign(CORE_MORE, {
     });
   },
   hroffer: (el) => hrOffer(Number(el.dataset.id), el.dataset.role),
+  hrhsrole: (el) => { keep("pshshire", {}).role = el.dataset.v; refresh(el); },
+  hrhshire: async (el) => {
+    try { const r = await api("people_hs_hire", { role: el.dataset.role, who: el.dataset.who }); toast(plainText(r.text)); refresh(el); } catch (e) { toast(e.message); }
+  },
   hrfilm: (el) => hrLook(el, "hiring_film"),
   hraround: (el) => hrLook(el, "hiring_around"),
   hrsource: (el) => hrLook(el, "hiring_source", { source: el.dataset.src }),

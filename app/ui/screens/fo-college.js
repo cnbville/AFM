@@ -156,12 +156,12 @@ function fcOfferCell(r) {
     const who = r.by && r.by !== "You" ? ` <small class="sub" title="${esc(r.why || "")}">· ${esc(r.by)}</small>` : "";
     // A commitment your class has no place for (J16): yours to settle.
     const none = r.no_place ? ' <span class="st-pill gold" title="Your class is over its places, and he is among the last of your commitments on your board. Make room, or tell him yourself while he has time; left to signing day, your recruiting coordinator tells him.">No place in the class</span>' : "";
-    // A yes with no place (`class_room`): commitments fill the class, or
-    // his position in your staff's plan; an offer holds none.
+    // A yes your staff doesn't take without you (`class_room`): commitments
+    // fill the class, or its plan at his position; an offer holds no place.
     const room = r.committable !== false ? ""
       : r.past === "position"
-        ? ` <span class="st-pill gold" title="Your class has places left, but the commitments you hold at ${esc(r.pos)} fill your staff's plan there: his yes waits until a place at his position opens, and your staff won't take it before. An offer holds no place; a commitment does.">Full at ${esc(r.pos)}</span>`
-        : ' <span class="st-pill gold" title="The commitments you hold fill the class\'s places: his yes waits until a place opens, and your staff won\'t take it before. An offer holds no place; a commitment does.">Past the class</span>';
+        ? ` <span class="st-pill gold" title="Your class has places left, but the commitments you hold at ${esc(r.pos)} fill your staff's plan there. The plan is guidance: your staff takes his yes only if he is above everyone still open on your board, and Force Sign, under More, takes it whenever he is ready.">Plan full at ${esc(r.pos)}</span>`
+        : ' <span class="st-pill gold" title="The commitments you hold fill the class\'s places: your staff takes no yes until a place opens. Force Sign, under More, takes it whenever he is ready and opens a place for him.">Past the class</span>';
     return `<span>Offered ${esc(r.offered_on || "")}</span>${who}${room}${none}${line}`;
   }
   if (r.pulled) return `<span class="muted">Pulled ${esc(r.pulled)}</span>${line}`;
@@ -195,8 +195,8 @@ screens.recruit_board = async (a) => {
   const sg = x.calendar.signing;
   const homes = x.homes.slice(0, 3).map((h) => esc(h.date)).join(", ");
   const heroLine = `${esc(fcCap(x.calendar.period))} · ${esc(x.calendar.rule)}`;
-  const sub = `${esc(c.count.words)}. ${esc(fcCap(c.left.words))}${c.count.offers_out ? `. ${esc(c.count.offers_words)}` : ""}.${homes ? ` Home weekends left: ${homes}.` : ""}`;
-  const panel = `<h2>The class so far <small>${esc(x.division)} · ${c.whole_roster ? `${c.limit}-man roster` : c.yearly ? `${c.yearly} signees a year` : "no signing limit"}${sg ? ` · ${esc(sg.name.toLowerCase())} ${esc(sg.date)}` : ""}</small></h2>
+  const sub = `${esc(c.count.words)}. ${esc(fcCap(c.left.words))}${c.count.offers_out ? `. ${esc(c.count.offers_words)}` : ""}.${rcSentence(c.roster)}${homes ? ` Home weekends left: ${homes}.` : ""}`;
+  const panel = `<h2>The class so far <small>${esc(x.division)} · ${c.whole_roster ? `<span title="${esc(c.limit_why)}">${c.limit}-man roster</span>` : c.yearly ? `${c.yearly} signees a year` : "no signing limit"}${sg ? ` · ${esc(sg.name.toLowerCase())} ${esc(sg.date)}` : ""}</small></h2>
     ${fcTiles([
       [String(c.count.n), `In the class of ${year}`],
       [c.rank ? ordinal(c.rank) : "-", c.rank ? `Public rank of ${c.rank_of}` : "Not ranked yet"],
@@ -234,7 +234,7 @@ function fcPlaceLedger(c, most, sum) {
   const p = c.places;
   if (!p || (!p.lines.length && !p.over && !p.waiting.length)) return "";
   const wait = p.waiting.length
-    ? `<p class="fc-pl-wait"><b>${fcPlural(p.waiting.length, "yes waits", "yeses wait")} for a place:</b> ${p.waiting.map((w) => `${playerLink(w.id, w.name)} <small class="sub">${esc(w.pos)} · since ${esc(w.since)}</small>`).join(", ")}. Your staff takes no yes once the class or his position is full of commitments; a place opens when a commitment leaves, you tell one there is no place by pulling his offer, or you free one with a cut, and your board's order decides who takes it.</p>`
+    ? `<p class="fc-pl-wait"><b>${fcPlural(p.waiting.length, "yes waits", "yeses wait")} ${p.left > 0 ? "for your word" : "for a place"}:</b> ${p.waiting.map((w) => `${playerLink(w.id, w.name)} <small class="sub">${esc(w.pos)} · since ${esc(w.since)}</small> <button class="st-btn small glass" data-fc="force" data-id="${w.id}" title="Take his yes today, past your staff's plan">Force Sign</button>`).join(" ")}</p><p class="sub">${p.left > 0 ? "The class has places; your staff's plan at their positions is full, and going past it is your call." : "The commitments you hold fill the class. A place opens when one leaves, you tell one there is no place by pulling his offer, or you free one with a cut; your board's order decides who takes it. Force Sign opens one now."}</p>`
     : "";
   const over = p.over ? `<p class="fc-pl-wait"><b>The class is ${fcPlural(p.over, "place")} over:</b> ${fcPlural(p.over, "commitment")} more than your staff reckons it has places for, so the count above reads 0.</p>` : "";
   const parts = sum
@@ -441,6 +441,8 @@ function fcActions(f) {
   const b = [];
   const closed = ["signed", "enrolled", "signed_elsewhere", "gone"].includes(f.standing);
   if (!["signed", "enrolled", "gone"].includes(f.standing)) b.push(fcFilmBtn(f));
+  // He'd say yes today: yours to take, whoever runs the board.
+  if (f.force) b.push(`<button class="st-btn small primary" data-fc="force" data-id="${f.id}" title="He'd say yes today: take it yourself, past your staff's plan">Force Sign</button>`);
   if (!f.board_yours) {
     b.push(`<p class="sub">Your coordinator runs the board: his offers and order stand until you take it back.</p>`);
   } else if (!closed) {
@@ -549,7 +551,7 @@ function fcBoardTable(x, k, yours) {
     ...(yours
       ? [{ k: "act", t: "", l: true, v: () => 0, f: (r) => {
           const closed = ["signed", "enrolled", "signed_elsewhere", "gone"].includes(r.standing);
-          return `<span class="fc-rowacts"><button class="fc-ib ${r.priority ? "on" : ""}" data-fc="prio" data-id="${r.id}" data-on="${r.priority ? 0 : 1}" title="${r.priority ? "Leave him to his position coach" : "Give him your own time"}">●</button>${closed ? "" : r.offered ? `<button class="st-btn small glass" data-fc="pull" data-id="${r.id}"${r.free_pull ? ' data-free="1" title="The old staff\'s offer: free to pull in your fresh start"' : ""}>Pull</button>` : `<button class="st-btn small primary" data-fc="offer" data-id="${r.id}">Offer</button>`}</span>`;
+          return `<span class="fc-rowacts"><button class="fc-ib ${r.priority ? "on" : ""}" data-fc="prio" data-id="${r.id}" data-on="${r.priority ? 0 : 1}" title="${r.priority ? "Leave him to his position coach" : "Give him your own time"}">●</button>${r.force ? `<button class="st-btn small primary" data-fc="force" data-id="${r.id}" title="He'd say yes today: take it yourself, past your staff's plan">Force Sign</button>` : ""}${closed ? "" : r.offered ? `<button class="st-btn small glass" data-fc="pull" data-id="${r.id}"${r.free_pull ? ' data-free="1" title="The old staff\'s offer: free to pull in your fresh start"' : ""}>Pull</button>` : `<button class="st-btn small primary" data-fc="offer" data-id="${r.id}">Offer</button>`}</span>`;
         } }]
       : []),
   ];
@@ -567,11 +569,11 @@ function fcPlan(x) {
   // expects back, so it says so beside the counted places.
   const est = "next fall, your staff's estimate after the men it expects to leave";
   const limit = c.whole_roster
-    ? `From 2025 the House settlement caps the whole roster at ${c.limit}, with no signee limit: room for ${c.room} more ${est}.`
+    ? `${esc(c.limit_why)} No signee limit: room for ${c.room} more ${est}.`
     : `${c.yearly ? `The ${c.body} allows ${c.yearly} signees a year; ${c.signed} signed so far. ` : `The ${c.body} sets no yearly signing limit. `}${
         c.aid === "none" ? `${esc(c.aid_why || "Division III gives no athletic aid")}; room for ${c.room} more ${est}.`
         : c.aid === "shared" ? `${c.equiv} scholarships are shared out${c.aid_max ? ` among at most ${c.aid_max} players on aid` : ""}; room for ${c.room} more ${est}.`
-        : `Your ${c.limit} scholarships leave room for ${c.room} ${est}.`}`;
+        : `${esc(c.limit_why)} Your ${c.limit} scholarships leave room for ${c.room} ${est}.`}`;
   const duties = x.duties.list
     .map((d) => `<div class="fc-dutyrow"><div><b>${esc(d.name)}</b><small class="sub">${d.yours ? "You run it. Your staff steps in only when you hand it over." : esc(d.staff)} ${hoDutyLink(d.key)}</small></div>
       ${stSwitch('aria-label="Who does it"', [["you", "You"], ["staff", "Your staff"]], d.yours ? "you" : "staff", (o) => `data-fc="duty" data-duty="${d.key}" data-owner="${o}"`)}</div>`)
@@ -884,7 +886,7 @@ screens.portal_desk = async () => {
     // list of men and of your players in the portal); the columns wait for the map.
     await dvFetch(["needs"]);
     const stayCols = fcStayCols(DV.data.needs);
-    body = `<p class="sub">${esc(x.counts.roster.words)}. ${esc(x.counts.next.words)}. Your players by how likely they are to leave, in your staff's words: their read is only as good as their eye and his trust in you, and sharper once he has sat down with you. A talk sways a player the way your relationships with players do: a good one keeps him, a poor one can push him.</p>
+    body = `<p class="sub">${esc(x.counts.roster.words)}.${rcSentence(x.counts.head)}${x.counts.head.next ? "" : ` ${esc(x.counts.next.words)}.`} Your players by how likely they are to leave, in your staff's words: their read is only as good as their eye and his trust in you, and sharper once he has sat down with you. A talk sways a player the way your relationships with players do: a good one keeps him, a poor one can push him.</p>
     ${table("fcproster", [
       { k: "rank", t: "", v: (r) => -r.rank, f: (r) => fcDot(fcTone(r.tone)) },
       { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name, "People") + pmvMark(r.id) },
@@ -927,7 +929,7 @@ screens.portal_desk = async () => {
 function fcAidTiles(sch) {
   if (!sch) return [];
   const aid = sch.aid === "none" ? ["None", sch.aidWhy ? "Athletic aid" : "Athletic aid (Division III)"] : [`${sch.onAid}${sch.limit ? "/" + sch.limit : ""}`, sch.aid === "equivalency" ? `On aid · ${sch.equiv} equivalencies` : "On scholarship"];
-  return [aid, sch.whole ? [`${sch.places.n}/${sch.places.of}`, fcCap(sch.places.label)] : [String(sch.count.n), `On the roster · ${sch.walkOns} walk-ons`]];
+  return [aid, sch.whole ? rcTile(sch.places) : [String(sch.count.n), `On the roster · ${sch.walkOns} walk-ons`]];
 }
 screens.nil_desk = async () => {
   const [x, cap] = await Promise.all([api("nil_desk"), api("board_cap").catch(() => null)]);
@@ -1068,10 +1070,10 @@ screens.walkons_desk = async () => {
   const aid = x.aid.none
     ? ["None", x.aid.none]
     : x.aid.whole
-      ? [`${x.squad.n}/${x.squad.cap}`, "Roster places · any can carry aid"]
+      ? [String(x.aid.on), "On scholarship · any man may be"]
       : [`${x.aid.on}/${x.aid.limit}`, "On scholarship"];
   const earned = x.rows.filter((r) => r.earned).length;
-  const panel = `<h2>Season ${x.season} <small>walk-ons and aid</small></h2>${fcTiles([aid, [String(x.rows.length), "Walk-ons"], [String(earned), "In the two-deep"], [x.squad.whole ? `${x.squad.n}/${x.squad.cap}` : `${x.squad.n}`, x.squad.whole ? "House roster limit" : `On the squad · room to ${x.squad.cap}`]])}`;
+  const panel = `<h2>Season ${x.season} <small>walk-ons and aid</small></h2>${fcTiles([aid, [String(x.rows.length), "Walk-ons"], [String(earned), "In the two-deep"], x.squad.whole ? rcTile(x.count) : [`${x.squad.n}`, `On the squad · room to ${x.squad.cap}`]])}`;
   const cols = [
     { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) + pmvMark(r.id) },
     { k: "pos", t: "Pos", l: true },
@@ -1177,6 +1179,7 @@ document.addEventListener(
         case "l7film": api("scout_ask", { id, kind: "Watch his film now" }).then((r) => { toast(r.said); render($(".view") && $(".view").scrollTop); }).catch((e) => toast(e.message || String(e))); break;
         // The game asks first, with what it costs (lane A1).
         case "pull": await fcDo("recruit_pull", { id }); break;
+        case "force": await fcDo("recruit_force", { id }); break;
         // The fresh start's reset: every old offer, or all but the commitments.
         case "reset": {
           const f = FC_FRESH;

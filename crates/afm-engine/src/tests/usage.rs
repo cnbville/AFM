@@ -383,6 +383,7 @@ fn game(w: &mut World, p: usize, d: Date, id: u32, rushes: u32, stunts: u32, pun
         whistle: None,
         mine: None,
         hurt: Vec::new(),
+        rested: Vec::new(),
     });
 }
 

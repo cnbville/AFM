@@ -1,0 +1,102 @@
+name: Seed check leg
+# One leg of the seed check (seed-check.yml): each copy of the world built on
+# for up to `pause` minutes, then compared at every season they share. A
+# copy's half-built world, its tallies and its prints so far go to the next
+# leg as `seed-half-<leg>-<copy>`, kept five days: resumed again, the half
+# from the last leg before a split is the short way to trace it.
+on:
+  workflow_call:
+    inputs:
+      leg: { type: number, required: true }
+      seed: { type: string, required: true }
+      years: { type: string, required: true }
+      scale: { type: string, required: true }
+      pause: { type: string, required: true }
+    outputs:
+      more:
+        description: "yes when a copy has seasons left"
+        value: ${{ jobs.compare.outputs.more }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { copy: a, cores: "0-3" }
+          - { copy: b, cores: "0-3" }
+          - { copy: c, cores: "0-2" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: seed-tool
+          path: tool
+      - name: What the last leg left of this copy
+        if: inputs.leg > 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in "seed-half-$((${{ inputs.leg }} - 1))-${{ matrix.copy }}" "seed-prints-$((${{ inputs.leg }} - 1))-${{ matrix.copy }}"; do
+            gh run download "${{ github.run_id }}" --name "$n" --dir out || echo "no $n"
+          done
+          ls -la out/
+      - name: Build on
+        env:
+          AFM_WORLD_LOG: "off"
+          AFM_STOP: jan1
+          AFM_PAUSE_AFTER: ${{ inputs.pause }}
+          AFM_PRINTS: out/prints-${{ matrix.copy }}.txt
+        run: |
+          chmod +x tool/afm_world
+          if ls out/*.afmworld.half > /dev/null 2>&1; then
+            taskset -c "${{ matrix.cores }}" tool/afm_world resume out/*.afmworld.half
+          elif [ "${{ inputs.leg }}" = 1 ]; then
+            taskset -c "${{ matrix.cores }}" tool/afm_world "${{ inputs.seed }}" "${{ inputs.years }}" out "${{ inputs.scale }}"
+          else
+            echo "this copy was done before"
+          fi
+          ls -la out/ && du -sh out/* && df -h / /mnt
+          if ls -d out/*.afmdata > /dev/null 2>&1; then
+            (cd out/*.afmdata && find . -type f | sort | xargs sha256sum) > "out/tallies-${{ matrix.copy }}.txt"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seed-half-${{ inputs.leg }}-${{ matrix.copy }}
+          path: |
+            out/*.afmworld.half
+            out/*.afmdata.part/
+          retention-days: 5
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seed-prints-${{ inputs.leg }}-${{ matrix.copy }}
+          path: |
+            out/prints-*.txt
+            out/tallies-*.txt
+          retention-days: 30
+  compare:
+    needs: build
+    runs-on: ubuntu-latest
+    outputs:
+      more: ${{ steps.more.outputs.more }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: seed-prints-${{ inputs.leg }}-*
+          path: prints
+          merge-multiple: true
+      - name: Compare the copies
+        run: python3 -I tools/seed-check/compare.py prints
+      - id: more
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" --jq '[.artifacts[].name | select(startswith("seed-half-${{ inputs.leg }}-"))] | length')
+          echo "$n copies have seasons left"
+          if [ "$n" -gt 0 ]; then echo "more=yes" >> "$GITHUB_OUTPUT"; fi

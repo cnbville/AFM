@@ -93,3 +93,17 @@
 .cmpl-firm.thin { color: var(--fg3); }
 .cmpl-firm.stands, .cmpl-firm.firm { color: var(--cmpl-amber); }
 .cmpl-running { --st-mark: var(--cmpl-amber); }
+
+/* The world's cases (lane IS3): the years as bars, and each penalty bright
+   while it runs. */
+.cmpl-yrs { display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
+.cmpl-yr { flex: 1 1 0; min-width: 34px; max-width: 72px; display: grid; justify-items: center; gap: 3px; padding: 4px 2px; border: 0; border-radius: 8px; background: none; color: var(--fg3); font: inherit; cursor: pointer; }
+.cmpl-yr em { font-size: 12px; font-style: normal; color: var(--fg2); }
+.cmpl-yr i { width: 14px; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--fill-3); }
+.cmpl-yr small { font-size: 11.5px; color: var(--fg3); }
+.cmpl-yr:hover:not(:disabled) { background: var(--fill-1); }
+.cmpl-yr:disabled { cursor: default; opacity: .55; }
+.cmpl-yr.on { background: var(--fill-2); }
+.cmpl-yr.on em, .cmpl-yr.on small { color: var(--fg); }
+.cmpl-yr.on i { background: var(--fg); }
+.cmpl-on { color: var(--fg); }

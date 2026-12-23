@@ -575,7 +575,7 @@ Video and equipment staff are named people with no ratings: they matter to a rea
 
 **Moving between levels** follows the real paths in both directions, with the real gaps: a high school coach's first college job is usually a position, analyst or coordinator job unless his name is big; an NFL coach can walk into a big college job; a college coach entering the NFL faces the bigger league's skepticism. Each move carries the real costs: buyouts, permission and trades in the NFL, and the timing of each level's calendar (no high school job mid-school-year, college searches in late November and December, NFL hires after the playoffs).
 
-**Leaving on your own.** You can resign, retire or take another job while employed, under the same rules: your buyout in college, permission or a trade for picks in the NFL, the end of the school year in high school. Your players and recruits feel it (topics 2 and 3), and leaving in the middle of a bowl run or a playoff push costs your name.
+**Leaving on your own** (resigning, retiring and the roads out of work built 2026-12-23, `world/staff/roads.rs`; buyouts, payouts and offsets not yet). You can resign, retire or take another job while employed, under the same rules: your buyout in college, permission or a trade for picks in the NFL, the end of the school year in high school. Your players and recruits feel it (topics 2 and 3), and leaving in the middle of a bowl run or a playoff push costs your name.
 
 ---
 

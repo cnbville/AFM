@@ -20,9 +20,12 @@
 
 use super::super::World;
 use super::super::bar::{self, Level, Rung};
-use super::super::coach::Job;
+use super::super::coach::{Employer, Job};
 use super::super::college::PollKind;
 use super::super::data::Division;
+use super::super::high_school::HsSeason;
+use super::super::led;
+use super::super::nfl_year::NflTeamSeason;
 use super::super::program::ProgramSeason;
 use super::super::schedule::GameKind;
 use crate::rng::clamp;
@@ -239,6 +242,11 @@ pub(crate) fn college(w: &World, c: usize, p: usize, job: Job, push: f64, error:
     };
     let level = Level::College(s.division.unwrap_or(prog.division));
     let worths = worths_before(w, level, year);
+    // The season he answers for: a stand-in's games count as his roster
+    // should have done in them (`led`).
+    let e = Employer::College(p);
+    let (wins, losses) = led::judged(w, e, year, c, s.wins, s.losses);
+    let s = &ProgramSeason { wins, losses, ..s.clone() };
     let mark = bar::mark(&reached_college_so_far(s), &worths);
     let standing = w.bars.college.get(p).map_or(bar::Standing { bar: None, bank: 0.0 }, |b| b.standing(c, year));
     let (heat, covered) = heat_of(standing, mark);
@@ -276,6 +284,9 @@ pub(crate) fn college(w: &World, c: usize, p: usize, job: Job, push: f64, error:
         let (mut close, mut blowouts, mut losses) = (0, 0, 0);
         for g in cs.games.iter().filter(|g| g.kind == GameKind::Regular && (g.home == p || g.away == p)) {
             let Some(pl) = g.played.as_ref() else { continue };
+            if led::missed(w, e, year, c, g.date) {
+                continue;
+            }
             let home = g.home == p;
             let them = if home { g.away } else { g.home };
             let won = pl.home_won == home;
@@ -346,6 +357,12 @@ pub(crate) fn nfl(w: &World, c: usize, t: usize, job: Job, push: f64) -> Read {
     let Some(s) = w.nfl_seasons.iter().rev().find(|s| s.team == t) else { return Read::default() };
     let year = s.year;
     let season_no = job.season_no(year);
+    // The season he answers for (`led`).
+    let e = Employer::Nfl(t);
+    let games = f64::from((s.wins + s.losses + s.ties).max(1));
+    let off = led::others_share(w, e, year, c, games);
+    let (wins, losses) = led::judged(w, e, year, c, s.wins, s.losses);
+    let s = &NflTeamSeason { wins, losses, ..s.clone() };
     let mut reached = bar::reached_nfl(s);
     let in_field = w.nfl_season.as_ref().is_some_and(|x| x.year == year && x.seed.get(t).copied().flatten().is_some());
     if in_field && !reached.contains(&Rung::Playoffs) {
@@ -370,7 +387,7 @@ pub(crate) fn nfl(w: &World, c: usize, t: usize, job: Job, push: f64) -> Read {
     r.legacy = titles.min(2.0) / 2.0;
     let ws = &w.nfl[t].win_share;
     if ws.len() >= 2 {
-        r.gain = ws[ws.len() - 1] - ws[ws.len() - 2];
+        r.gain = ws[ws.len() - 1] - off - ws[ws.len() - 2];
     }
     let roster = w.coaches[c].recent.last().copied().unwrap_or(0.0);
     r.settle(roster, push, 0.0);
@@ -385,7 +402,11 @@ pub(crate) fn hs(w: &World, c: usize, h: usize, job: Job, push: f64) -> Read {
     let year = s.year;
     let season_no = job.season_no(year);
     let book = w.bars.hs.get(h);
-    let mark = match book.and_then(|b| b.seasons.last()).filter(|m| m.year == year) {
+    // The season he answers for (`led`).
+    let (wins, losses) = led::judged(w, Employer::HighSchool(h), year, c, s.wins, s.losses);
+    let whole = wins == s.wins;
+    let s = &HsSeason { wins, losses, ..s.clone() };
+    let mark = match book.and_then(|b| b.seasons.last()).filter(|m| m.year == year && whole) {
         Some(m) => f64::from(m.mark),
         None => {
             let state = w.states.iter().position(|st| st.schools.contains(&h)).unwrap_or(0) as u16;
@@ -404,14 +425,13 @@ pub(crate) fn hs(w: &World, c: usize, h: usize, job: Job, push: f64) -> Read {
         .sum();
     r.legacy = titles.min(2.0) / 2.0;
     // As played: the wins an association took back after the season count.
-    let games = |x: &super::super::high_school::HsSeason| f64::from((x.wins + x.vacated + x.losses).max(1));
-    let share = |x: &super::super::high_school::HsSeason| f64::from(x.wins + x.vacated) / games(x);
+    let games = |x: &HsSeason| f64::from((x.wins + x.vacated + x.losses).max(1));
+    let share = |x: &HsSeason| f64::from(x.wins + x.vacated) / games(x);
     let n = school.seasons.len();
     if n >= 2 {
         let q = &school.seasons[n - 2];
         r.gain = share(s) - share(q);
-        let margin =
-            |x: &super::super::high_school::HsSeason| (f64::from(x.points[0]) - f64::from(x.points[1])) / games(x);
+        let margin = |x: &HsSeason| (f64::from(x.points[0]) - f64::from(x.points[1])) / games(x);
         if q.points != [0, 0] && s.points != [0, 0] {
             r.seen = clamp((margin(s) - margin(q)) / 10.0, -1.0, 1.0);
         }

@@ -1187,6 +1187,7 @@ function jobFile(st, j) {
     kv += `<span>Class</span><span>${esc(j.class)} · ${numText(j.enrollment)} students${j.private ? " · private" : ""}</span><span>State titles</span><span>${j.titles || "None"}</span>
       <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>The principal and the school board; most high school head coaches also teach.</span>`;
   }
+  if ((j.cases || []).length) kv += `<span>Rules cases</span><span class="pg-cases">${j.cases.map(esc).join("<br>")}</span>`;
   kv += `<span>Expectation</span><span>${esc(j.expectation)}</span><span>The calendar</span><span>${esc(j.calendar)}</span>`;
   const grades = j.grades ? `<div class="pg-grades-h">What recruits see · program grades</div><div class="pg-grades">${j.grades.map(([n, v]) => `<div><span>${esc(n[0].toUpperCase() + n.slice(1))}</span><b>${v}</b></div>`).join("")}</div>` : "";
   // Start with no offers out: the old staff's offers go on day one, so the

@@ -911,7 +911,8 @@ pub fn committed_to_you(w: &World, him: Them) -> bool {
 }
 
 /// A yes that waits for a place in your class, in your staff's words: the
-/// class full of commitments, or his position (`college::no_place_for`).
+/// class is full of commitments (`college::no_place_for`). A plan full at
+/// his position never stops one you asked for (`college::commit_ready`).
 fn waits_words(w: &World, j: usize, id: u32, act: &str) -> String {
     let why = front_office::index_of(w, id).and_then(|i| {
         let pos = w.people[i].player.position;
@@ -930,7 +931,8 @@ pub fn commit_on_offer(w: &mut World, him: Them) -> Option<String> {
     } else {
         let j = front_office::program(w)?;
         if !front_office::college::commit_ready(w, j, id) {
-            return front_office::college::race_ready(w, j, id).then(|| waits_words(w, j, id, "commit"));
+            return front_office::college::race_ready(w, j, id)
+                .then(|| format!("{} {}", waits_words(w, j, id, "commit"), front_office::college::FORCE_HINT));
         }
         front_office::college::board_check(w, j, id)
     }
