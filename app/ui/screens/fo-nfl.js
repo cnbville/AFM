@@ -277,7 +277,7 @@ screens.fo_market = async () => {
   return `<div class="film"><div class="pad fo">
     ${foHead(x.team, "Free agency", `<b>${esc(x.phase)}.</b> The negotiating window opens ${esc(x.opens)}; the league year ${esc(x.league_year)}. Your offers sit beside every other club's, and each player takes the one that fits what he wants. Room ${foM(x.room)} · roster ${x.roster} of ${x.limit}.`, foOwner("free_agency", x.owner))}
     <div class="filters">${posSeg}${stToggle('data-act="fo" data-fo="mstreet"', f.street, "Include the street")}${stToggle('data-act="fo" data-fo="mmine"', f.mine, "Your talks only")}</div>
-    ${table("fo_market", cols, rows, { sort: "market", empty: "Nobody on the market fits." })}
+    ${table("fo_market", cols, rows, { sort: "market", empty: "Nobody on the market fits.", none: stFiltered("fo_market", "Nobody on the market matches.", [f.pos && esc((x.positions.find((p) => p[0] === f.pos) || [f.pos, f.pos])[1]), f.mine && "Your talks only"], () => Object.assign(f, { pos: "", mine: false })) })}
   </div></div>`;
 };
 

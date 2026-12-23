@@ -898,6 +898,7 @@ screens.roster = async (a) => {
       // The quick filter's columns sit in the Player group, after his class.
       groups: [{ t: "Player", span: 4 + allCols.length - cols.length }, { t: "Body · measured", span: 4, div: true }, { t: "Opinion", who: x.mine ? "your position coaches" : "public", span: 4, div: true }],
       empty: qfOn(qs, qfields) ? qfEmpty(base, qs, qfields) : undefined,
+      none: !base.length && x.rows.length ? stFiltered("roster", "Nobody on this squad matches.", [f.unit !== "ALL" && { OFF: "Offense", DEF: "Defense", ST: "Special teams" }[f.unit], f.cls !== "ALL" && esc((bands.find((b) => b[0] === f.cls) || [f.cls, f.cls])[1]), f.injured && "Injured only"], () => Object.assign(f, { unit: "ALL", cls: "ALL", injured: false })) : null,
     })}
   </div></div>`;
 };

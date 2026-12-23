@@ -224,6 +224,9 @@ screens.recruit_board = async (a) => {
   </div></div>`;
 };
 
+// A position pick's name ("g:OL" is the group, depthview.js).
+const fcPosName = (v) => (v.startsWith("g:") ? v.slice(2) : v);
+
 // What the class's places are made of and what moved them (lane J7): the
 // sum with its minus, the men whose yes waits for a place, and the dated
 // lines, newest first. Your staff's estimate, and it says so.
@@ -552,7 +555,7 @@ function fcBoardTable(x, k, yours) {
   ];
   const note = `${rows.length} of ${x.rows.length} shown. Rest on a row for his staff's reason; a row opens his file.${yours ? " Tick rows to pull their offers together." : ""}`;
   return `<div class="filters">${fcSeg("fcb", "cls", classes, k.cls)}${fcSeg("fcb", "pos", posOpts, k.pos)}${k.pos.startsWith("g:") ? dvPickPill() : ""}${fcSeg("fcb", "offers", offerOpts, k.offers)}${fcSeg("fcb", "order", [["mine", "Your order"], ["pos", "By position"]], k.order)}<span class="sub fc-note">${esc(note)}</span></div>
-    ${table("fcboard", cols, rows, { pin: 2, groupBy: k.order === "pos" ? (r) => r.pos : null, empty: "Nobody on the board in this view.", groups: [{ t: "Recruit", span: 7 }, { t: "Your staff", who: "position coaches", span: 4, div: true }, { t: "His recruitment", span: 3, div: true }, { t: "Yours", span: yours ? 3 : 2, div: true }] })}`;
+    ${table("fcboard", cols, rows, { pin: 2, groupBy: k.order === "pos" ? (r) => r.pos : null, empty: "Nobody on the board in this view.", none: stFiltered("fcboard", "Nobody on the board in this view.", [k.pos !== "ALL" && esc(fcPosName(k.pos)), k.offers !== "all" && (offerOpts.find((o) => o[0] === k.offers) || [])[1]], () => { k.pos = "ALL"; k.offers = "all"; }), groups: [{ t: "Recruit", span: 7 }, { t: "Your staff", who: "position coaches", span: 4, div: true }, { t: "His recruitment", span: 3, div: true }, { t: "Yours", span: yours ? 3 : 2, div: true }] })}`;
 }
 
 // The class plan: the spots your staff would fill, the NCAA's limits, who
@@ -861,7 +864,7 @@ screens.portal_desk = async () => {
     const posSel = stMenu('data-fcf2="pos" aria-label="Position"', [["ALL", "Every position"], { group: "Positions", items: POS }, { group: "Groups", items: ["OL", "DL", "DB", "Specialists"] }], k.pos);
     const divs = [["ALL", "Every division"], ["FBS", "FBS"], ["FCS", "FCS"], ["D2", "D2"], ["NAIA", "NAIA"], ["D3", "D3"], ["JUCO", "JUCO"]];
     body = `<div class="filters">${posSel}${fcSeg("fcp", "div", divs, k.div)}<span class="sub fc-note">${esc(x.closed || x.sit)}</span></div>
-      ${table("fcportal", cols, x.entrants, { sort: null, total: x.shown, noun: ["player", "players"], empty: x.closed ? "The academy takes no transfers." : open ? "Nobody in the portal matches." : "The portal is closed: entrants come when a window opens.", groups: [{ t: "Player", span: 7 }, { t: "Your staff", span: 2, div: true }, { t: "His move", span: 3, div: true }, { t: "Yours", span: 1, div: true }] })}`;
+      ${table("fcportal", cols, x.entrants, { sort: null, total: x.shown, noun: ["player", "players"], none: stFiltered("fcportal", "Nobody in the portal matches.", [k.pos !== "ALL" && esc(fcPosName(k.pos)), k.div !== "ALL" && esc((divs.find((d) => d[0] === k.div) || [k.div, k.div])[1])], () => { k.pos = "ALL"; k.div = "ALL"; }), empty: x.closed ? "The academy takes no transfers." : open ? "Nobody in the portal matches." : "The portal is closed: entrants come when a window opens.", groups: [{ t: "Player", span: 7 }, { t: "Your staff", span: 2, div: true }, { t: "His move", span: 3, div: true }, { t: "Yours", span: 1, div: true }] })}`;
   } else if (k.tab === "targets") {
     body = table("fcptargets", [
       { k: "name", t: "Player", l: true, f: (r) => fcLink("portal_file", r.name, { id: r.id }) },
