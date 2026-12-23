@@ -2,7 +2,8 @@
 //! `docs/design/national-recruiting.md`, "NR10: satellite camps"): in June
 //! your staff works a one-day camp at another school's campus in a talent
 //! area your own camp doesn't reach, a guest beside the host's staff. Any
-//! kid near it may come, drawn by your name and the host's together, and
+//! kid near it may come, drawn by your name as far as your men there carry
+//! it, and
 //! every camper is measured and timed on the host's gates. The men you send
 //! coach their own groups, read the walk-ups there by their own eye, and
 //! the ones they stop for come to you in one letter that night as leads.
@@ -107,14 +108,35 @@ fn rule_for(w: &World, prog: usize, season: i32) -> Rule {
     rule(season, &w.programs[prog].conference)
 }
 
-/// A satellite camp's place and name (`camp::Site`): the host's campus,
-/// and your name and the host's together, since a kid comes for the
-/// biggest name there and the rest add to it.
+/// A satellite camp's place and pull (`camp::Site`): the host's campus,
+/// your name, and the part of your staff that works it. A kid comes to it
+/// to be seen by your men, so your name counts by the share of the staff
+/// you'd have at your own camp who are there (`presence`): two men of
+/// eleven are a guest's table at another school's camp, not your camp. The
+/// host's own campers, who come for the host, are not read (its offers
+/// still warm a kid to its campus, `camp::odds_at`).
 fn site(w: &World, s: &Satellite) -> Site {
     let host = s.host as usize;
     let h = &w.programs[host];
-    let (you, them) = (camp::draw(w, &w.programs[s.program as usize]), camp::draw(w, h));
-    Site { campus: geo::campus(h.state, &h.city), draw: 1.0 - (1.0 - you) * (1.0 - them), host }
+    let prog = s.program as usize;
+    Site {
+        campus: geo::campus(h.state, &h.city),
+        draw: camp::draw(w, &w.programs[prog]),
+        presence: presence(w, prog, s.men.len()),
+        host,
+    }
+}
+
+/// The part of your camp's staff a satellite camp has (0-1): its men over
+/// your on-field coaches (the head coach, the coordinators and the position
+/// coaches), a staff counted as five at least. Proposed, not confirmed.
+pub fn presence(w: &World, prog: usize, men: usize) -> f64 {
+    let p = &w.programs[prog];
+    let mut staff: Vec<usize> = [p.head_coach, p.oc, p.dc].into_iter().flatten().collect();
+    staff.extend(p.position_coaches.iter().flatten());
+    staff.sort_unstable();
+    staff.dedup();
+    (men as f64 / staff.len().max(5) as f64).clamp(0.0, 1.0)
 }
 
 /// The school that would hold your camp in an area: the nearest college
@@ -168,13 +190,8 @@ pub fn candidates(w: &World, prog: usize) -> Vec<(u16, usize, f64)> {
 
 /// This June's satellite camps for your program, first to last.
 pub fn this_june(w: &World, prog: usize, season: i32) -> Vec<&Satellite> {
-    let mut v: Vec<&Satellite> = w
-        .scouting
-        .dept
-        .satellites
-        .iter()
-        .filter(|s| s.program as usize == prog && s.date.year() == season)
-        .collect();
+    let mut v: Vec<&Satellite> =
+        w.scouting.dept.satellites.iter().filter(|s| s.program as usize == prog && s.date.year() == season).collect();
     v.sort_by_key(|s| s.date);
     v
 }
@@ -216,11 +233,12 @@ fn flights_left(w: &World, prog: usize, season: i32) -> usize {
 /// recruits its state), then the position coaches whose groups hold the
 /// most kids on your board there, then the rest of the position coaches in
 /// group order.
-fn men_for(w: &World, prog: usize, area: u16, most: usize) -> Vec<u32> {
+pub fn men_for(w: &World, prog: usize, area: u16, most: usize) -> Vec<u32> {
     let p = &w.programs[prog];
     let mut men: Vec<usize> = Vec::new();
     let a = areas::area(area);
-    if let Some(m) = beats::on_area(w, prog, area).first().copied().or_else(|| dept::area_coach(w, prog, a.state as u8)) {
+    if let Some(m) = beats::on_area(w, prog, area).first().copied().or_else(|| dept::area_coach(w, prog, a.state as u8))
+    {
         men.push(m);
     }
     let mut groups = vec![0usize; Group::ALL.len()];
@@ -374,15 +392,12 @@ pub fn expected(w: &World, s: &Satellite) -> Vec<(usize, f64)> {
 /// other man there covers. (man, groups).
 fn groups(w: &World, prog: usize, men: &[u32]) -> Vec<Option<u32>> {
     let p = &w.programs[prog];
-    let mut by: Vec<Option<u32>> = (0..Group::ALL.len())
-        .map(|g| p.position_coaches[g].map(|c| c as u32).filter(|c| men.contains(c)))
-        .collect();
+    let mut by: Vec<Option<u32>> =
+        (0..Group::ALL.len()).map(|g| p.position_coaches[g].map(|c| c as u32).filter(|c| men.contains(c))).collect();
     let free: Vec<u32> = men.iter().copied().filter(|m| !by.contains(&Some(*m))).collect();
     if !free.is_empty() {
-        let mut k = 0;
-        for slot in by.iter_mut().filter(|s| s.is_none()) {
+        for (k, slot) in by.iter_mut().filter(|s| s.is_none()).enumerate() {
             *slot = Some(free[k % free.len()]);
-            k += 1;
         }
     }
     by
@@ -507,7 +522,11 @@ fn letter(
     if walked > 0 && nobody == n && n > 1 {
         open.push_str(" None of them has an offer from anyone.");
     } else if walked > 0 && nobody > 0 {
-        open.push_str(&format!(" {} of them {} no offer from anyone.", num(nobody as i64), if nobody == 1 { "has" } else { "have" }));
+        open.push_str(&format!(
+            " {} of them {} no offer from anyone.",
+            num(nobody as i64),
+            if nobody == 1 { "has" } else { "have" }
+        ));
     }
     let mut body = vec![open];
     let found = camp::flag_lines(w, prog, d, flags, (&name, key), leads::How::Satellite, &mut body);
@@ -523,17 +542,15 @@ fn letter(
             if on_leads {
                 body.push(if k == 1 { "He's on your leads." } else { "They're on your leads." }.into());
             }
-            format!("Satellite camp: {} kids at {host}, and {} to look at", num(n as i64), if k == 1 { "one".to_string() } else { k.to_string() })
+            format!(
+                "Satellite camp: {} kids at {host}, and {} to look at",
+                num(n as i64),
+                if k == 1 { "one".to_string() } else { k.to_string() }
+            )
         }
     };
-    let mut m = crate::world::storylines::credit::mail(
-        w,
-        &format!("nr10camp{}", d.0),
-        Head::Email,
-        name.clone(),
-        job,
-        subject,
-    );
+    let mut m =
+        crate::world::storylines::credit::mail(w, &format!("nr10camp{}", d.0), Head::Email, name.clone(), job, subject);
     m.body = body;
     m.sign = name;
     m.keys = 1 << 2;

@@ -36,11 +36,8 @@ fn busiest(w: &World, prog: usize) -> (u16, usize) {
         .filter(|&a| geo::miles_between(campus, areas::area(a).center) > satellite::SAT_MILES)
         .filter_map(|a| satellite::host_for(w, prog, a).map(|h| (a, h)))
         .max_by_key(|&(a, _)| {
-            let kids = w
-                .people
-                .iter()
-                .filter(|p| p.stage == Stage::HighSchool && by[a as usize].contains(&p.hs))
-                .count();
+            let kids =
+                w.people.iter().filter(|p| p.stage == Stage::HighSchool && by[a as usize].contains(&p.hs)).count();
             (kids, std::cmp::Reverse(a))
         })
         .expect("a far area with a host")

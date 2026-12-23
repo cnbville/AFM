@@ -159,7 +159,7 @@ fn satellites(name: &str, w: &World, prog: usize) {
             date: camp::days(w.dates.season)[0],
             host: host as u32,
             area,
-            men: Vec::new(),
+            men: satellite::men_for(w, prog, area, satellite::MEN),
             by_you: false,
             done: None,
         };

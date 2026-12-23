@@ -30,7 +30,7 @@
 //!
 //! The same read sizes a satellite camp your staff works at another
 //! school's campus (lane NR10, `satellite`): a `Site` in place of your
-//! campus, with your name and the host's together.
+//! campus, with your name counted by the part of your staff there.
 //!
 //! Your seat only: the other schools' camps are `times::camps`, and AI
 //! staffs get this channel with lane NR15. Every size here is the build's
@@ -217,11 +217,13 @@ impl Hosts {
 }
 
 /// A one-day camp your staff works away from your campus (lane NR10,
-/// `satellite`): where it is, the name it draws by (yours and the host's
-/// together) and the school that holds it.
+/// `satellite`): where it is, the name it draws by (yours), the part of
+/// your staff there and the school that holds it.
 pub(super) struct Site {
     pub campus: (f64, f64),
     pub draw: f64,
+    /// The part of your camp's staff there (`satellite::presence`).
+    pub presence: f64,
     pub host: usize,
 }
 
@@ -271,7 +273,7 @@ pub fn odds(w: &World, prog: usize, season: i32) -> Vec<(usize, f64)> {
 
 /// Everyone who may come to a satellite camp your staff works (lane NR10),
 /// with his chance of coming that day: the kids near the host, drawn by
-/// your name and the host's together, against every school's camps and
+/// your name as far as your men there carry it, against every school's camps and
 /// your own Saturdays.
 pub(super) fn odds_at(w: &World, prog: usize, season: i32, site: &Site) -> Vec<(usize, f64)> {
     let mut board = dept::watch(w, prog);
@@ -300,7 +302,11 @@ fn odds_with(w: &World, prog: usize, season: i32, board: &[usize], site: Option<
     // Your camp from each place, and the satellite camp.
     let ours: Vec<Pull> = hosts.places.iter().map(|&a| weigh(mine, geo::miles_between(a, campus))).collect();
     let away: Vec<Pull> = match site {
-        Some(s) => hosts.places.iter().map(|&a| weigh(s.draw, geo::miles_between(a, s.campus))).collect(),
+        Some(s) => hosts
+            .places
+            .iter()
+            .map(|&a| Pull::default().plus(weigh(s.draw, geo::miles_between(a, s.campus)), s.presence))
+            .collect(),
         None => Vec::new(),
     };
     w.people
@@ -343,9 +349,8 @@ fn odds_with(w: &World, prog: usize, season: i32, board: &[usize], site: Option<
                         None => warm.max(warmth(q, s.host, false)),
                     };
                     let sat = away[home].to(money);
-                    let part = |sat: f64, us: f64, them: f64| {
-                        here * sat / (here * sat + warm * us + others * them).max(1e-12)
-                    };
+                    let part =
+                        |sat: f64, us: f64, them: f64| here * sat / (here * sat + warm * us + others * them).max(1e-12);
                     rated * part(sat.0, us.0, them.0) + (1.0 - rated) * part(sat.1, us.1, them.1)
                 }
             };
