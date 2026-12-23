@@ -535,6 +535,7 @@ pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
             talks::mood_event(w, id, Reason::CoachLetGo, d);
         }
     }
+    super::plans::coach_let_go(w, c);
     // The buyout starts with his leaving (`staff::deals::ended`).
     crate::world::staff::leave(w, c, why);
     w.folk.mine.set_trust(coach_key(c), 0.1);

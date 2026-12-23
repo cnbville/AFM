@@ -1589,10 +1589,12 @@ function recapGo(r) {
 }
 const RECAP_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
 function recapRow(r) {
-  // A line with no moment to play (sanity check T3): what your staff took,
-  // what ended without you, another team's big day.
+  // A line with no moment to play (sanity check T3): your games, who was
+  // hurt, left and joined, your job and staff, what your staff took, what
+  // ended without you, another team's big day.
   if (r.x !== undefined) {
-    const tok = { staff: "Staff", lapsed: "Lapsed", elsewhere: "Other" }[r.kind] || "";
+    // News for you (your games, who left and joined) names its own token.
+    const tok = r.tok || { staff: "Staff", lapsed: "Lapsed", elsewhere: "Other" }[r.kind] || "";
     return `<div class="rc-row also"><span class="rc-main"><span class="rc-tok">${esc(tok)}</span><span class="rc-who"><b>${rich(r.x)}</b></span><span class="rc-note">${esc(r.note || "")}</span><span class="rc-date">${esc(r.date)}</span></span></div>`;
   }
   const tok = r.number || r.token;

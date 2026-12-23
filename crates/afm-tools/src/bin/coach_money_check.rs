@@ -17,6 +17,9 @@ use std::io::Write;
 
 const TIERS: [&str; 5] = ["Power", "Group of 5", "FCS", "Division II", "NAIA, DIII, JUCO"];
 
+/// A program's money year: the program, its season's money and its books' lines.
+type Row = (usize, college::Season, Vec<f64>);
+
 fn tier(w: &World, p: usize, year: i32) -> usize {
     match w.programs[p].division {
         Division::D2 => 3,
@@ -77,7 +80,7 @@ fn main() {
     println!(
         "== colleges by money year: median program, $ thousands (signed = mean pay of the men on staff the day the books closed) =="
     );
-    let mut all: BTreeMap<(usize, i32), Vec<(usize, college::Season, Vec<f64>)>> = BTreeMap::new();
+    let mut all: BTreeMap<(usize, i32), Vec<Row>> = BTreeMap::new();
     for p in 0..w.finance.college.len().min(w.programs.len()) {
         let d = &w.finance.college[p];
         for (b, s) in d.years.iter().zip(&d.seasons) {
@@ -109,7 +112,7 @@ fn main() {
         }
         let n = rows.len() as f64;
         let mean = |k: usize| rows.iter().map(|r| r.2[k]).sum::<f64>() / n / 1e3;
-        let med = |f: &dyn Fn(&(usize, college::Season, Vec<f64>)) -> f64| {
+        let med = |f: &dyn Fn(&Row) -> f64| {
             let mut v: Vec<f64> = rows.iter().map(f).collect();
             median(&mut v) / 1e3
         };
