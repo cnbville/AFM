@@ -525,6 +525,8 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         timed("college start", || college::start(w));
         college::lean_checkpoint(w, college::LeanCheck::FallCamp);
     }
+    // The starters each staff expects to lose, for its class plan.
+    timed("who leaves", || super::who_leaves::day(w, d));
     if d == y.finals_week.0 {
         college::finals_week(w);
     }

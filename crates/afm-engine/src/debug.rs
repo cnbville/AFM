@@ -296,6 +296,46 @@ pub fn no_elsewhere(on: bool) {
     crate::world::elsewhere::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// The class plans as they were before a staff expected to lose starters
+/// (`world::who_leaves`), for a before and after on one build.
+pub fn starters_stay(on: bool) {
+    crate::world::who_leaves::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Each program's plan for the next class today: (places, those kept for the
+/// winter window's transfers, the mean level asked of a recruit there).
+pub fn planned_places(w: &World) -> Vec<(usize, usize, Option<f64>)> {
+    rec::planned_places(w)
+}
+
+/// Each college man's chance to enter the winter window ahead as his staff's
+/// class plan counts it today: (his index, the chance).
+pub fn portal_reads(w: &World) -> Vec<(usize, f64)> {
+    rec::portal_reads(w)
+}
+
+/// Each college man's chance to enter the winter window ahead, as the
+/// portal would draw him today, which no staff holds: (his index, the
+/// chance). Before fall camp, only the FBS starters'.
+pub fn portal_truth(w: &World) -> Vec<(usize, f64)> {
+    crate::world::stay_read::chances(w, w.year).into_iter().filter_map(|(i, x)| Some((i, x?))).collect()
+}
+
+/// The places under program `j`'s limit in `season` its men still looking
+/// for a school in the portal take on today's books.
+pub fn places_looking(w: &World, j: usize, season: i32) -> usize {
+    let prog = &w.programs[j];
+    let whole = crate::world::ncaa::whole_roster_limit(prog, season);
+    let men = prog.roster.iter().map(|&i| &w.people[i]);
+    men.filter(|p| p.cal.portal.is_some() && crate::world::counts::takes_a_place(p, whole, season)).count()
+}
+
+/// His lean times the window's flow, as it stands: what the window drew on
+/// once it has opened.
+pub fn portal_drew(w: &World, i: usize) -> f64 {
+    (w.people[i].cal.lean * rec::era_factor(w.year, w.changes.rules(w.year).transfer)).min(1.0)
+}
+
 /// What waits elsewhere for one FBS starter on the winter window's day.
 pub struct Elsewhere {
     /// His index in `World::people`.

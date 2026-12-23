@@ -134,6 +134,7 @@ pub mod trends;
 pub mod units;
 pub mod voters;
 mod which_season;
+pub(crate) mod who_leaves;
 pub mod wlog;
 pub mod yours;
 
@@ -1081,6 +1082,11 @@ pub struct World {
     /// log instead.
     #[serde(default)]
     pub(crate) portal_landings: recruiting::PortalLandings,
+    /// The starters each staff expects to lose to the winter window ahead,
+    /// read each Monday for its class plan (`who_leaves`). A file from
+    /// before it is read when it loads.
+    #[serde(default)]
+    pub(crate) leaves: who_leaves::Leaves,
     /// The version of the pros' roles (`pro::role::PRO_ROLE_REV`): a file
     /// saved before code oddity 29's fix reads 0 and has every pro's role
     /// written from his seasons when it loads.
@@ -1963,6 +1969,7 @@ impl World {
             nil_rev: nil_bid::NIL_REV,
             nil_book: Default::default(),
             portal_landings: Default::default(),
+            leaves: Default::default(),
             pro_role_rev: pro::role::PRO_ROLE_REV,
             standing_rev: staff::STANDING_REV,
             developer_rev: developer::DEVELOPER_REV,

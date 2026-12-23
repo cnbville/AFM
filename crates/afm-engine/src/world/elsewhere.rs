@@ -196,9 +196,9 @@ impl Best {
 }
 
 /// The best place elsewhere for player `i`, an FBS starter with a season
-/// left; `here` is his own school's money for next year. None for anyone
-/// else, or with nowhere he'd start.
-pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, here: f64) -> Option<Best> {
+/// left; `here` is his own school's money for next year and `buyout` what its
+/// deal costs to leave. None for anyone else, or with nowhere he'd start.
+pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, (here, buyout): (f64, f64)) -> Option<Best> {
     let p = &w.people[i];
     let c = p.college?;
     if off()
@@ -245,7 +245,6 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, here: f64) -> Opt
     let fits = super::systems::fits(&p.player, pos, &w.system_norms);
     let place = |j: usize| recruiting::place_appeal(w, &fits, p, j);
     let home = place(c);
-    let buyout = p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.buyout());
     let follows = b.follows.get(&p.player.id);
     let (school, money, stage, call) = open
         .iter()

@@ -2939,9 +2939,8 @@ fn leaving(
     limit: u32,
     bars: Option<(f64, f64)>,
     draft: DraftRead,
-    role: Option<PlayingTime>,
     portal: Option<f64>,
-    told: bool,
+    word: Word,
 ) -> f64 {
     if d == Division::JUCO {
         // Junior college players move up or stop after two seasons.
@@ -2967,23 +2966,82 @@ fn leaving(
     } else {
         0.0
     };
-    1.0 - (1.0 - early) * (1.0 - transfer_out(role, portal, told))
+    1.0 - (1.0 - early) * (1.0 - transfer_out(p, portal, word))
 }
 
 /// The staff's read of a man's chance to enter the winter window (`portal`:
-/// the era's flow while the window is still ahead): the yearly entry chance
-/// by role, times the era's flow, as the world's own portal draws it
-/// (`lean_checkpoint`, `portal_open`). A man his staff told he isn't in
-/// the plans enters the window as the world draws him
-/// (`roster_call::told_goes`), whatever his role. `role`: his role in the season
-/// before that window (`Sent::role`).
-fn transfer_out(role: Option<PlayingTime>, portal: Option<f64>, told: bool) -> f64 {
-    match (portal, role) {
-        _ if told => super::folk::roster_call::TOLD_GO,
-        (Some(era), Some(PlayingTime::Backup)) => PIPELINE.portal_entry.backup * era,
-        (Some(era), Some(PlayingTime::Rotation)) => PIPELINE.portal_entry.rotation * era,
+/// the era's flow while the window is still ahead), whatever his role
+/// (`who_leaves`). A man his staff told he isn't in the plans enters the
+/// window as the world draws him (`roster_call::told_goes`). With no read
+/// yet, his role's own yearly rate times the era's flow stands in: until
+/// 2026-12-22 that was the whole read, too much for a backup and nothing for
+/// a starter or a redshirt, so a class was planned around starters who then
+/// left.
+fn transfer_out(p: &Person, portal: Option<f64>, word: Word) -> f64 {
+    if word.told {
+        return super::folk::roster_call::TOLD_GO;
+    }
+    let Some(era) = portal else { return 0.0 };
+    let old = super::who_leaves::off();
+    if let Some(x) = word.leaves.filter(|_| !old) {
+        return x;
+    }
+    era * match word.role {
+        Some(PlayingTime::Backup) => PIPELINE.portal_entry.backup,
+        Some(PlayingTime::Rotation) => PIPELINE.portal_entry.rotation,
+        Some(PlayingTime::Redshirt) if !p.cal.academic_sit && !old => REDSHIRT_PORTAL * early_weight(p.stars),
         _ => 0.0,
     }
+}
+
+/// Each college man's chance to enter the winter window ahead as his staff's
+/// class plan counts it today (`debug`): (his index, the chance). Empty once
+/// the window has opened.
+#[cfg(feature = "debug")]
+pub(crate) fn portal_reads(w: &World) -> Vec<(usize, f64)> {
+    let sign_year = next_class(w);
+    let read = RosterRead::today(w, sign_year);
+    let sent = Sent::read(w, sign_year, read, None);
+    let Some(era) = read.portal_ahead() else { return Vec::new() };
+    let mut out = Vec::new();
+    for prog in w.programs.iter().filter(|p| p.division != Division::JUCO && !super::ncaa::service_academy(p)) {
+        for &i in &prog.roster {
+            let p = &w.people[i];
+            if p.stage == Stage::College
+                && p.cal.portal.is_none()
+                && !super::college::no_season_left(p, prog.division, sign_year - 1)
+            {
+                out.push((i, transfer_out(p, Some(era), sent.word(p))));
+            }
+        }
+    }
+    out
+}
+
+/// Each program's plan for the next class, as a signing stage would take it
+/// today (`debug`): the places in the class, those it keeps for the winter
+/// window's transfers and the mean of what it asks of a recruit there.
+#[cfg(feature = "debug")]
+pub(crate) fn planned_places(w: &World) -> Vec<(usize, usize, Option<f64>)> {
+    let plans = stage_plans(w, next_class(w)).plans;
+    let read = |p: &ClassPlan| {
+        let kept: usize = p.jan.iter().sum();
+        let bar: f64 = p.jan.iter().zip(p.jan_bar).map(|(&n, b)| n as f64 * b).sum();
+        (p.slots, kept, (kept > 0).then(|| bar / kept as f64))
+    };
+    plans.iter().map(read).collect()
+}
+
+/// What a man's staff knows of his leaving through the portal.
+#[derive(Clone, Copy, Debug, Default)]
+struct Word {
+    /// His staff told him he isn't in the plans.
+    told: bool,
+    /// Its read of his chance (`who_leaves`); None before its first.
+    leaves: Option<f64>,
+    /// His role in the season before the window (`Sent::role`), which
+    /// stands in until that read.
+    role: Option<PlayingTime>,
 }
 
 /// The chances a player is gone before next fall, and before the fall after
@@ -3014,12 +3072,13 @@ fn gone(
     read: RosterRead,
     sent: &Sent,
 ) -> (f64, f64) {
-    let (d, role) = (prog.division, sent.role(p));
+    let d = prog.division;
     let academy = super::ncaa::service_academy(prog);
     // The window before the fall of `sign_year` belongs to the season before.
     // A cadet's portal road is inside his academy's total (below).
     let free = |sign: i32| !academy && !super::ncaa::service_owed(prog, p, sign - 1);
-    let told = sent.told(p) && !super::ncaa::service_owed(prog, p, sign_year - 1);
+    let word = sent.word(p);
+    let told = word.told && !super::ncaa::service_owed(prog, p, sign_year - 1);
     let seasons = p.college_seasons + read.pending(p);
     // By February the entrants have left; those still here are staying.
     // (They used to keep a December read's 3% change of mind, about one
@@ -3040,9 +3099,8 @@ fn gone(
         } else {
             p.cal.declare_plan.map_or(DraftRead::Guess, DraftRead::Plan)
         },
-        role,
         read.portal_ahead().filter(|_| free(sign_year)),
-        told,
+        Word { told, ..word },
     );
     let after = leaving(
         p,
@@ -3052,9 +3110,8 @@ fn gone(
         super::eligibility::seasons_allowed(sign_year + 1, d),
         bars,
         if academy { DraftRead::Settled } else { DraftRead::Guess },
-        role,
         free(sign_year + 1).then_some(read.portal_era),
-        false,
+        Word { told: false, ..word },
     );
     let (next, after) = if academy {
         // The fall camps from today's to the class's fall, then the next.
@@ -3114,8 +3171,8 @@ fn expected(
     Some(gone(p, prog, sign_year, bars, read, sent))
 }
 
-/// The men a staff is sending away itself, as its class plan counts them
-/// (sorted ids).
+/// The men a staff is sending away itself and the ones it expects to lose,
+/// as its class plan counts them (sorted ids).
 #[derive(Default)]
 pub(crate) struct Sent {
     /// Told he isn't in the plans: he likely enters the window
@@ -3124,25 +3181,31 @@ pub(crate) struct Sent {
     /// Your planned cuts that land before the class's fall: gone, unless
     /// you take the plan off (`front_office::planned::leaving_before`).
     cut: Vec<u32>,
-    /// Before fall camp, each man's role in the season to come (sorted
-    /// ids), as his staff's depth chart has him today
-    /// (`season::camp_chart`): the winter window before the class's fall
+    /// Who it expects to lose to the portal (`who_leaves`).
+    leaves: super::who_leaves::Leaves,
+    /// Until its first such read, each man's role in the season to come
+    /// before fall camp (sorted ids), as his staff's depth chart has him
+    /// today (`roles_ahead`): the winter window before the class's fall
     /// follows that season, so it is the role his chance of a transfer
-    /// reads. From camp on `last_role` is that season's own. Before
-    /// 2026-12-23 every spring and summer plan read last season's role: a
-    /// freshman or a transfer had none and an old redshirt still read as
-    /// one, so none of them could leave, and on the morning of fall camp
-    /// the FBS classes grew by a third at once (3,403 places to 4,604 on
-    /// seed 451), which let 3,700 recruits commit and 670 switch in one
-    /// week of August.
+    /// reads. From camp on `last_role` is that season's own.
     ahead: Vec<(u32, PlayingTime)>,
 }
 
 impl Sent {
     /// `only`: the one program the read is for, or every program.
     fn read(w: &World, sign_year: i32, read: RosterRead, only: Option<usize>) -> Sent {
-        let ahead = if read.played == Played::Ahead { roles_ahead(w, only) } else { Vec::new() };
-        Sent { told: super::folk::roster_call::told_ids(w), cut: fo::planned::leaving_before(w, sign_year), ahead }
+        let by_role = w.leaves.unread() || super::who_leaves::off();
+        let mut ahead: Vec<(u32, PlayingTime)> = Vec::new();
+        if by_role && read.played == Played::Ahead {
+            ahead.extend(roles_ahead(w, only).into_iter().map(|(i, _, role)| (w.people[i].player.id, role)));
+            ahead.sort_unstable_by_key(|x| x.0);
+        }
+        Sent {
+            told: super::folk::roster_call::told_ids(w),
+            cut: fo::planned::leaving_before(w, sign_year),
+            leaves: w.leaves.clone(),
+            ahead,
+        }
     }
 
     /// His role in the season before the class's fall, as his staff sees it.
@@ -3153,8 +3216,9 @@ impl Sent {
         }
     }
 
-    fn told(&self, p: &Person) -> bool {
-        self.told.binary_search(&p.player.id).is_ok()
+    fn word(&self, p: &Person) -> Word {
+        let id = p.player.id;
+        Word { told: self.told.binary_search(&id).is_ok(), leaves: self.leaves.read_of(id), role: self.role(p) }
     }
 
     fn cut(&self, p: &Person) -> bool {
@@ -3163,9 +3227,15 @@ impl Sent {
 }
 
 /// Each man's role in the season to come on his school's depth chart today
-/// (`season::camp_chart`), this summer's arrivals in it, by id: `only` one
-/// program's, or every program's.
-fn roles_ahead(w: &World, only: Option<usize>) -> Vec<(u32, PlayingTime)> {
+/// (`season::camp_chart`), this summer's arrivals in it: (his index, that
+/// school, the role), by index. `only` one program's, or every program's.
+///
+/// Before 2026-12-23 every spring and summer plan read last season's role: a
+/// freshman or a transfer had none and an old redshirt still read as one, so
+/// none of them could leave, and on the morning of fall camp the FBS classes
+/// grew by a third at once (3,403 places to 4,604 on seed 451), which let
+/// 3,700 recruits commit and 670 switch in one week of August.
+pub(crate) fn roles_ahead(w: &World, only: Option<usize>) -> Vec<(usize, usize, PlayingTime)> {
     let order = w.seat_order();
     // A junior college man signed at a four-year school is on both rosters:
     // he plays at his new one.
@@ -3175,13 +3245,13 @@ fn roles_ahead(w: &World, only: Option<usize>) -> Vec<(u32, PlayingTime)> {
         super::season::camp_chart(w, &w.programs[j], &coming, &order)
             .into_iter()
             .filter(move |&(i, _)| signed_ahead(&w.people[i]).is_none_or(|s| s.program == j))
-            .map(|(i, role)| (w.people[i].player.id, role))
+            .map(move |(i, role)| (i, j, role))
     };
-    let mut roles: Vec<(u32, PlayingTime)> = match only {
+    let mut roles: Vec<(usize, usize, PlayingTime)> = match only {
         Some(j) => chart(j).collect(),
         None => (0..w.programs.len()).into_par_iter().flat_map_iter(chart).collect(),
     };
-    roles.sort_unstable_by_key(|x| x.0);
+    roles.sort_unstable_by_key(|x| (x.0, x.1));
     roles
 }
 
@@ -3247,7 +3317,7 @@ fn class_plan(
         stay[k][wo] += 1.0 - two;
         if window {
             men[k].push((p.player.overall(), 1.0 - next));
-            let t = transfer_out(sent.role(p), read.portal_ahead(), sent.told(p));
+            let t = transfer_out(p, read.portal_ahead(), sent.word(p));
             out[k] += t.min(next);
         }
         if takes_a_place(p, whole_roster, sign_year) {
@@ -3275,7 +3345,7 @@ fn class_plan(
         stay[k][wo] += 1.0 - two;
         if arrives && window {
             men[k].push((p.player.overall(), 1.0 - next));
-            out[k] += transfer_out(sent.role(p), read.portal_ahead(), sent.told(p)).min(next);
+            out[k] += transfer_out(p, read.portal_ahead(), sent.word(p)).min(next);
         }
         if super::counts::signee_takes_a_place(p, s.walk_on, whole_roster) {
             returning += 1.0 - next;
@@ -10054,6 +10124,59 @@ pub(crate) fn era_factor(label: i32, rule: crate::calendar::rules::TransferRule)
     }
 }
 
+/// The highest level a standout below FBS plays well enough to start at,
+/// by each level's median starter: an FCS star's is FBS; a Division II
+/// star's FBS straight away (Ali Marpet and Shaquille Leonard went to the
+/// NFL from D2, Jaxon Smith-Njigba's kind of jump rarer) or FCS; an NAIA or
+/// Division III standout's FCS or Division II (Division III to Division I
+/// needs no waiver) (A3).
+fn moves_up(
+    medians: &[[f64; POSITION_COUNT]; DIVISION_COUNT],
+    from: Division,
+    pos: Position,
+    perf: f64,
+) -> Option<Division> {
+    let ups: &[Division] = match from {
+        Division::FCS => &[Division::FBS],
+        Division::D2 => &[Division::FBS, Division::FCS],
+        Division::NAIA | Division::D3 => &[Division::FCS, Division::D2],
+        _ => &[],
+    };
+    ups.iter().copied().find(|&up| {
+        perf - competition_discount(from) + competition_discount(up) >= medians[up as usize][pos.index()] + 1.0
+    })
+}
+
+/// A standout's yearly chance to move up, before the era's flow: more where
+/// his collective has little to hold him with.
+fn move_up_chance(w: &World, prog: &Program, p: &Person, label: i32) -> f64 {
+    let tampered = prog.collective.budget < 2.0e6;
+    // A man who'd sit a season up there under the college sports law goes
+    // less often (`sports_act::sit_hold`).
+    let sit = super::sports_act::sit_hold(w, p, label).unwrap_or(1.0);
+    PIPELINE.transfer_chance * if tampered { 1.6 } else { 1.0 } * sit
+}
+
+/// Every small college man good enough for the level above, with a season
+/// left after `label`, and his chance to enter its winter window for it
+/// (`portal_open`): his play is there for anyone to see, his staff first.
+pub(crate) fn moves_up_all(w: &World, label: i32) -> Vec<(usize, f64)> {
+    let medians = nil_medians(w);
+    let era = era_factor(label, w.changes.rules(label).transfer);
+    (0..w.programs.len())
+        .flat_map(|j| w.programs[j].roster.iter().map(move |&i| (j, i)))
+        .filter(|&(j, i)| {
+            let (p, div) = (&w.people[i], w.programs[j].division);
+            p.stage == Stage::College
+                && p.college == Some(j)
+                && p.cal.portal.is_none()
+                && p.last_performance.get().is_some_and(|x| moves_up(&medians, div, p.player.position, x).is_some())
+                && !super::college::no_season_left(p, div, label)
+        })
+        .map(|(j, i)| (i, move_up_chance(w, &w.programs[j], &w.people[i], label) * era))
+        .collect()
+}
+
 /// The last portal cycles' landings by the level a man left (audit item
 /// 20's FCS lane, agreed by Cain 2026-12-03): for each cycle (its label,
 /// the season just played), by origin division, the entrants who decided
@@ -10317,7 +10440,6 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             }
         }
     }
-    let median = |d: Division, pos: Position| medians[d as usize][pos.index()];
     // A head coach meets the players he wants to keep before the window (T3).
     if which == PortalWindow::Winter {
         let sway: Vec<f64> = w
@@ -10546,26 +10668,9 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         }
         let pos = p.player.position;
         let perf = p.last_performance.get().unwrap_or(0.0);
-        // The levels a standout can move up to, highest first (A3): an FCS
-        // star to FBS; a Division II star straight to FBS (Ali Marpet and
-        // Shaquille Leonard went to the NFL from D2, Jaxon Smith-Njigba's
-        // kind of jump rarer) or to FCS; NAIA and Division III standouts to
-        // FCS or Division II (Division III to Division I needs no waiver).
-        let ups: &[Division] = match div {
-            Division::FCS => &[Division::FBS],
-            Division::D2 => &[Division::FBS, Division::FCS],
-            Division::NAIA | Division::D3 => &[Division::FCS, Division::D2],
-            _ => &[],
-        };
         // Standouts below FBS get noticed; richer programs quietly reach out first (never punished).
-        if let Some(&up) =
-            ups.iter().find(|&&up| perf - competition_discount(div) + competition_discount(up) >= median(up, pos) + 1.0)
-        {
-            let tampered = w.programs[c].collective.budget < 2.0e6;
-            // A man who'd sit a season up there under the college sports law
-            // goes less often (`sports_act::sit_hold`).
-            let sit = super::sports_act::sit_hold(w, p, label).unwrap_or(1.0);
-            let chance = PIPELINE.transfer_chance * if tampered { 1.6 } else { 1.0 } * era * sit;
+        if let Some(up) = moves_up(&medians, div, pos, perf) {
+            let chance = move_up_chance(w, &w.programs[c], p, label) * era;
             if u < chance {
                 entrants.push((i, Why::MoveUp));
                 if up as usize + 1 < div as usize || matches!(div, Division::NAIA | Division::D3) {
@@ -10738,7 +10843,11 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         w.log.portal_by_division[div as usize] += 1;
         let p = &w.people[i];
         let perf = p.last_performance.get().unwrap_or(p.player.overall());
-        let q = clamp((perf - median(div, p.player.position)) / 10.0 + 0.4 + 0.1 * p.stars as f64, 0.0, 1.0);
+        let q = clamp(
+            (perf - medians[div as usize][p.player.position.index()]) / 10.0 + 0.4 + 0.1 * p.stars as f64,
+            0.0,
+            1.0,
+        );
         let id = p.player.id as u64;
         let entered_on = if matches!(why, Why::Dismissed | Why::Cut) {
             today
@@ -14608,7 +14717,11 @@ mod tests {
         let read = RosterRead::today(&w, sign);
         let go = |w: &World, i: usize, told: bool| {
             let p = &w.people[i];
-            let sent = Sent { told: if told { vec![p.player.id] } else { Vec::new() }, ..Sent::default() };
+            let sent = Sent {
+                told: if told { vec![p.player.id] } else { Vec::new() },
+                leaves: w.leaves.clone(),
+                ..Sent::default()
+            };
             gone(p, &w.programs[mine], sign, w.draft_bars, read, &sent).0
         };
         assert_eq!(go(&w, senior, false), 1.0, "his fifth season, just played, is his last");
@@ -14710,7 +14823,7 @@ mod tests {
         };
         let p = plan(&w, read);
         let k = Position::WR.index();
-        let each = transfer_out(w.people[wr[0]].last_role, read.portal_ahead(), false);
+        let each = transfer_out(&w.people[wr[0]], read.portal_ahead(), Sent::default().word(&w.people[wr[0]]));
         let expect = (crate::rng::round_half_up(6.0 * each) as usize).min(p.scholarship[k]);
         assert!(expect >= 2, "six backups in the window: {each} each");
         assert_eq!(p.jan[k], expect, "the staff's read of who enters keeps their places");

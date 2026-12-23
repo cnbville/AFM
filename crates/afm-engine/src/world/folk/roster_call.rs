@@ -1221,6 +1221,17 @@ pub(crate) fn fbs_calls(w: &World) -> Vec<Call> {
 /// once: its keep-him offers (`nil_bid::keep_offers`) and the men it tells
 /// (`told_for_window`) go by the same ones. Yours are your own.
 pub(crate) fn window_calls(w: &World) -> Vec<ProgramCalls> {
+    calls_at(w, &acts, true)
+}
+
+/// The FBS staffs' calls as they'd make them today, for the offers each
+/// staff knows it will make when the window opens (`nil_bid::keeps_ahead`).
+pub(crate) fn fbs_window_calls(w: &World) -> Vec<ProgramCalls> {
+    calls_at(w, &|d| d == Division::FBS, false)
+}
+
+/// `window`: the window's own day, the only one its trace is for.
+fn calls_at(w: &World, of: &dyn Fn(Division) -> bool, window: bool) -> Vec<ProgramCalls> {
     if !ai_on() {
         return Vec::new();
     }
@@ -1231,9 +1242,9 @@ pub(crate) fn window_calls(w: &World) -> Vec<ProgramCalls> {
     let table = growth::table(w);
     let marks = LevelMarks::of(w);
     let progs: Vec<usize> = (0..w.programs.len())
-        .filter(|&j| Some(j) != seat && acts(w.programs[j].division) && w.programs[j].plays(w.year + 1))
+        .filter(|&j| Some(j) != seat && of(w.programs[j].division) && w.programs[j].plays(w.year + 1))
         .collect();
-    if std::env::var("AFM_URGENCY_TRACE").is_ok() {
+    if window && std::env::var("AFM_URGENCY_TRACE").is_ok() {
         trace(w, &progs, &table, &marks);
     }
     use rayon::prelude::*;
