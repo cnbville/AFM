@@ -10,9 +10,9 @@
 
 use super::weekly::{class_scores, employer, note, opener, roll, team_of_employer};
 use super::{
-    F_HOLDOUT, F_INCIDENT, F_OPTED, F_PORTAL, F_SUSPENDED, F_TAGGED, F_WANTS_OUT, K, Part, Who, cname, coach_spot,
-    college, end, end_once, in_season, mine, on, open_of, pid, player_spot, pname, s_coach, s_player, s_season,
-    team_of, team_spot, tell, tname,
+    F_HOLDOUT, F_OPTED, F_PORTAL, F_SUSPENDED, F_TAGGED, F_WANTS_OUT, K, Part, Who, cname, coach_spot, college, end,
+    end_once, in_season, mine, on, open_of, pid, player_spot, pname, s_coach, s_player, s_season, team_of, team_spot,
+    tell, tname,
 };
 use crate::calendar::{Date, Level};
 use crate::player::PlayingTime;
@@ -1018,9 +1018,6 @@ fn flags_now(w: &World, i: usize, d: Date) -> u8 {
     if p.cal.opted_out && p.cal.opt_out_on.is_none_or(|x| x <= d) {
         f |= F_OPTED;
     }
-    if p.incident {
-        f |= F_INCIDENT;
-    }
     f
 }
 
@@ -1159,13 +1156,6 @@ fn rose(w: &mut World, i: usize, f: u8, d: Date) {
         let text = format!("{name} opts out of the bowl game to get ready for the draft.");
         let s = player_spot(w, K::OptOut, i).fact(text, 3.0).public();
         tell(w, s);
-    }
-    if f & F_INCIDENT != 0 && on(w, t) && !matches!(t, TeamKey::Nfl(_)) && notable_college(w, i) {
-        // The news comes out over camp and the first weeks.
-        let until = opener(w, t).unwrap_or(d.add(21)).add(14);
-        let span = d.days_to(until).max(1);
-        let when = d.add((roll(w, 0x1C1D, id as u64) * span as f64) as i32);
-        w.storylines.watch.incidents.push((when, id));
     }
 }
 
@@ -1344,9 +1334,19 @@ fn life(w: &mut World, d: Date) {
     }
 }
 
-/// The season's off-field trouble, as it comes out: an arrest, a team
-/// rule broken, grades. Whether he was dismissed or suspended is already
-/// decided; the story's answer comes about ten days later.
+/// Trouble tonight at a team the press follows (`folk::offfield`): it is
+/// out in the morning when he is a name.
+pub(crate) fn trouble(w: &mut World, i: usize, d: Date) {
+    if team_of(w, i).is_some_and(|t| on(w, t)) && notable_college(w, i) {
+        let id = w.people[i].player.id;
+        w.storylines.watch.incidents.push((d.add(1), id));
+    }
+}
+
+/// Off-field trouble as it comes out: an arrest, a team rule broken,
+/// grades, and the games his team or the NCAA gave him for it. The story's
+/// answer is his dismissal on the day his school decides it, or about ten
+/// days on.
 fn incidents(w: &mut World, d: Date) {
     if w.storylines.watch.incidents.is_empty() {
         return;
@@ -1363,7 +1363,10 @@ fn incidents(w: &mut World, d: Date) {
             .find_map(|n| n.strip_prefix("Off-field trouble at ").and_then(|r| r.split(": ").nth(1)))
             .map(|s| s.trim_end_matches('.').to_string());
         let Some(what) = what else { continue };
-        let dismissed = p.notes.iter().rev().take(4).any(|n| n.starts_with("Dismissed from his team"));
+        let matter = w.folk.offfield.matters.get(&id).copied();
+        let games = matter.map_or(0, |m| m.games);
+        let dismiss_on = matter.and_then(|m| m.dismiss_on);
+        let dismissed = dismiss_on.is_some();
         let kind = if what.contains("academic") || what.contains("grades") {
             K::Academics
         } else if what.contains("team rules")
@@ -1377,13 +1380,23 @@ fn incidents(w: &mut World, d: Date) {
         };
         let name = pname(w, i);
         let text = match kind {
+            K::Academics if games > 0 => {
+                format!(
+                    "{name} is ruled ineligible for {} over {what}.",
+                    crate::world::news::count(games as u32, "game")
+                )
+            }
             K::Academics => format!("{name} is ruled ineligible over {what}."),
-            _ => format!("{name} is suspended indefinitely after {what}."),
+            _ if dismissed => format!("{name} is suspended indefinitely after {what}."),
+            _ if games > 0 => {
+                format!("{name} is suspended for {} after {what}.", crate::world::news::count(games as u32, "game"))
+            }
+            _ => format!("{name} is in trouble over {what}. His team says it is handling it."),
         };
         let s = player_spot(w, kind, i)
-            .nums([0, 0, if dismissed { 1 } else { 2 }, 0])
+            .nums([0, 0, if dismissed { 1 } else { 2 + i32::from(games == 0) }, 0])
             .word(what)
-            .due(d.add(10))
+            .due(dismiss_on.map_or(d.add(10), |x| x.add(1)))
             .fact(text, 4.0)
             .public();
         tell(w, s);

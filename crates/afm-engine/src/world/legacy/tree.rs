@@ -160,8 +160,8 @@ fn node(w: &World, c: usize, generation: u8, parent: Option<u32>, mine: Option<E
             };
             (line, head, rival)
         }
-        None if co.retired => (format!("Retired, {wins}-{losses} as head coach"), false, false),
-        None => ("Between jobs".into(), false, false),
+        None if co.done() => (format!("Retired, {wins}-{losses} as head coach"), false, false),
+        None => (crate::world::staff::roads::words(w, c).unwrap_or_else(|| "Between jobs".into()), false, false),
     };
     let yours = mine.is_some_and(|m| co.job.is_some_and(|j| j.employer == m));
     Node { coach: Some(c as u32), name: co.name.clone(), line, generation, parent, head, rival, yours }
@@ -461,36 +461,42 @@ pub(crate) fn assistant_pick(w: &World, school: usize) -> Option<usize> {
     None
 }
 
-/// Your assistant becomes a head coach: a coach of the world's from now
-/// on, with you as his mentor.
+/// Your assistant becomes a head coach: a coach of the world from now
+/// on, with you as his mentor (`hs_assistants::to_world`); a coordinator
+/// of yours already is one, and leaves his job for it.
 pub(crate) fn promote_assistant(w: &mut World, i: usize) -> Option<usize> {
-    let a = w.career.as_mut()?.hs_staff.get(i).cloned()?;
-    let me = super::you(w)?.0;
-    let state = w.seat_school().map_or(0, |h| w.high_schools[h].state);
-    let c = crate::world::staff::new_hs_coach(w, state, a.age);
-    w.names_changed += 1;
-    let co = &mut w.coaches[c];
-    co.name = a.name.clone();
-    co.born = a.born;
-    if let Some(e) = a.ethnicity {
-        co.ethnicity = e;
-    }
-    co.mentor = Some(me);
-    let g = a.group as usize % co.ability.teaching.len();
-    co.ability.teaching[g] = a.teaching;
-    if let Some(k) = w.career.as_mut() {
-        k.hs_staff.remove(i);
-    }
-    // What he did for you follows him to his new job.
-    crate::world::infractions::now_coach(w, a.key(), c);
+    let name = w.career.as_ref()?.hs_staff.get(i)?.name.clone();
+    let c = assistant_to_coach(w, i, "left for another job")?;
     memo(
         w,
         "legacy-tree-hs",
-        format!("{} takes a head job", a.name),
+        format!("{name} takes a head job"),
         vec![format!(
-            "{} is leaving your staff: a school in the state hired him as its head coach. You lose a good man and gain a branch.",
-            a.name
+            "{name} is leaving your staff: a school in the state hired him as its head coach. You lose a good man and gain a branch."
         )],
     );
+    Some(c)
+}
+
+/// Your high school assistant who would take the team if you went: a
+/// coordinator first, then the best teacher.
+pub(crate) fn best_assistant(w: &World) -> Option<usize> {
+    let staff = &w.career.as_ref()?.hs_staff;
+    let rank = |i: usize| (staff[i].coordinator.is_some(), staff[i].teaching);
+    (0..staff.len()).max_by(|&a, &b| {
+        let (x, y) = (rank(a), rank(b));
+        x.0.cmp(&y.0).then(x.1.total_cmp(&y.1)).then(b.cmp(&a))
+    })
+}
+
+/// Your high school assistant as a coach of the world's, off your staff,
+/// with you as his mentor (`hs_assistants::to_world`); a coordinator of
+/// yours already is one, and leaves his job for `why`.
+pub(crate) fn assistant_to_coach(w: &mut World, i: usize, why: &'static str) -> Option<usize> {
+    super::you(w)?;
+    let c = match w.career.as_ref()?.hs_staff.get(i)?.coach {
+        Some(_) => crate::world::hs_assistants::release(w, i, why)?,
+        None => crate::world::hs_assistants::to_world(w, i)?,
+    };
     Some(c)
 }

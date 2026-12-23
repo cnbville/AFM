@@ -499,9 +499,7 @@ fn player(w: &World, id: u32) -> Result<Value, String> {
             "note": "The state's rule for a transfer without a family move.",
         }));
     }
-    if p.cal.trouble {
-        eligibility.push(json!({ "what": "Conduct", "words": "Suspended", "ok": false, "note": "" }));
-    } else if let Some(x) = w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today) {
+    if let Some(x) = w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today) {
         eligibility
             .push(json!({ "what": "Out", "words": x.2, "ok": false, "note": format!("Through {}", date_text(x.1)) }));
     } else if afm_engine::world::folk::rules::sitting(w, id, w.today) {

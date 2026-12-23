@@ -47,7 +47,6 @@ fn fill(w: &mut World, team: Team, d: Date) -> u32 {
     f.cases.push(Violation { id, kind: RuleKind::Curfew, date: d, scene: 0, prior: 0 });
     f.staff.recruit_bonus = 0.1;
     f.staff.pool_bonus = 0.1;
-    f.staff.owed.push((w.year, 250_000.0));
     f.mine_tones.push(3);
     f.bulletin = Some((team, d));
     f.fence = Some((5, d));
@@ -120,7 +119,7 @@ fn a_new_job_leaves_the_old_jobs_people_behind() {
     }
     assert!(f.goals.is_empty() && f.asks.is_empty() && f.cases.is_empty(), "the old boss's goals, asks and cases");
     assert_eq!((f.staff.recruit_bonus, f.staff.pool_bonus), (0.0, 0.0));
-    assert!(f.staff.owed.is_empty() && f.mine_tones.is_empty());
+    assert!(f.mine_tones.is_empty());
     assert!(f.bulletin.is_none() && f.fence.is_none() && f.dialogue.case.is_none());
     assert!(f.hiring.talks.iter().all(|t| t.closed == Some(d1) && t.thinking.is_none()), "the offer went with it");
     assert!(f.hiring.promises.is_empty());

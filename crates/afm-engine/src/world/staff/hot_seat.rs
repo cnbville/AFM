@@ -46,6 +46,7 @@ use crate::world::data::Division;
 use crate::world::folk::Team;
 use crate::world::folk::staffing::{Seat, SeatAt};
 use crate::world::front_office::market;
+use crate::world::led;
 use crate::world::news::NewsKind;
 
 /// The benefit of the doubt a boss gives his head coach, in games of .500
@@ -275,12 +276,16 @@ fn share(wins: u32, losses: u32) -> f64 {
 
 /// A college program's season so far, as its athletic director reads it.
 fn college_season(w: &World, p: usize, c: usize) -> Option<Season> {
-    let cs = w.college.as_ref()?;
-    let t = cs.results.get(p)?;
+    // The games he led: a stand-in's aren't his to answer for (`led`).
+    let e = Employer::College(p);
+    let t = led::own(w, e, c);
     let nth = w.coaches[c].job.map_or(1, |j| j.season_no(w.year));
-    let last = w.programs[p].seasons.iter().rev().find(|s| s.year < w.year).map_or(0.5, |s| share(s.wins, s.losses));
+    let last = w.programs[p].seasons.iter().rev().find(|s| s.year < w.year).map_or(0.5, |s| {
+        let (wins, losses) = led::judged(w, e, s.year, c, s.wins, s.losses);
+        share(wins, losses)
+    });
     Some(Season {
-        won: t.wins as f64,
+        won: t.won(),
         games: t.games() as f64,
         expect: t.expected,
         nth,
@@ -294,12 +299,15 @@ fn college_season(w: &World, p: usize, c: usize) -> Option<Season> {
 
 /// A high school's season so far, as its principal reads it.
 fn hs_season(w: &World, s: usize, c: usize) -> Option<Season> {
-    let t = w.hs_season.as_ref()?.results.get(s)?;
+    let e = Employer::HighSchool(s);
+    let t = led::own(w, e, c);
     let nth = w.coaches[c].job.map_or(1, |j| j.season_no(w.year));
-    let last =
-        w.high_schools[s].seasons.iter().rev().find(|x| x.year < w.year).map_or(0.5, |x| share(x.wins, x.losses));
+    let last = w.high_schools[s].seasons.iter().rev().find(|x| x.year < w.year).map_or(0.5, |x| {
+        let (wins, losses) = led::judged(w, e, x.year, c, x.wins, x.losses);
+        share(wins, losses)
+    });
     Some(Season {
-        won: t.wins as f64,
+        won: t.won(),
         games: t.games() as f64,
         expect: t.expected,
         nth,
@@ -504,7 +512,7 @@ pub(crate) fn college_week(w: &mut World) {
         if s.games < 4.0 {
             continue;
         }
-        let r = &cs.results[p];
+        let r = led::own(w, Employer::College(p), c);
         let record = record_text(r.wins, r.losses, 0);
         let bad = read(s);
         match on(w, c) {
@@ -535,8 +543,12 @@ pub(crate) fn hs_week(w: &mut World) {
         }
         let Some(c) = w.high_schools.get(s).and_then(|x| x.coach) else { continue };
         let Some(season) = hs_season(w, s, c) else { continue };
+        if season.games < 4.0 {
+            continue;
+        }
         let bad = read(season);
-        let record = record_text(t.wins, t.losses, 0);
+        let own = led::own(w, Employer::HighSchool(s), c);
+        let record = record_text(own.wins, own.losses, 0);
         match on(w, c) {
             true if bad < SEAT_COOL => cooled.push((c, s, record)),
             false if bad >= SEAT_HOT => warmed.push((c, s, record, season.nth)),

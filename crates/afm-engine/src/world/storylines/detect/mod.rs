@@ -96,8 +96,6 @@ pub(crate) const F_WANTS_OUT: u8 = 2;
 pub(crate) const F_SUSPENDED: u8 = 4;
 pub(crate) const F_PORTAL: u8 = 8;
 pub(crate) const F_OPTED: u8 = 16;
-/// An off-field incident this season already queued for the news.
-pub(crate) const F_INCIDENT: u8 = 64;
 /// Franchise or transition tagged this league year.
 pub(crate) const F_TAGGED: u8 = 128;
 
@@ -204,11 +202,14 @@ pub(crate) fn head(w: &World, t: TeamKey) -> Option<usize> {
     super::tell::head_coach(w, t)
 }
 
-/// A coach's career wins as a head coach, across every stint.
+/// A coach's career wins as a head coach, across every stint: an
+/// assistant's wins are games he led for a head coach suspended or gone
+/// (`world::led`).
 pub(crate) fn career_wins(w: &World, c: usize) -> u32 {
     let co = &w.coaches[c];
-    let past: u32 = co.history.iter().filter(|s| s.role == crate::world::coach::Role::HeadCoach).map(|s| s.wins).sum();
-    past + if co.job.is_some_and(|j| j.role == crate::world::coach::Role::HeadCoach) { co.wins } else { 0 }
+    // The last job's count stays on him until the next; its stint has it.
+    let now = if co.job.is_some() { co.wins } else { 0 };
+    now + co.history.iter().map(|s| s.wins).sum::<u32>()
 }
 
 /// A story's subject for a player, a coach, a team's season, two teams.

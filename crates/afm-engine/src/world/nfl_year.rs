@@ -2400,6 +2400,8 @@ fn play_day(w: &mut World, d: Date, t: u16) {
     if todays.is_empty() {
         return;
     }
+    // The games a suspended head coach misses are his stand-in's (`led`).
+    let suspended = super::led::kickoff(w, Level::Nfl);
     let mut weeks: Vec<usize> = todays.iter().map(|x| x.0).collect();
     weeks.dedup();
     for &k in &weeks {
@@ -2592,6 +2594,7 @@ fn play_day(w: &mut World, d: Date, t: u16) {
             post(w, d, Kind::News, Loudness::Small, "betting (A45)", format!("Week {} lines open.", k + 2));
         }
     }
+    super::led::played(w, suspended);
 }
 
 /// NFL games on the match engine once the world plays its games there
@@ -2729,7 +2732,7 @@ pub(crate) fn field(w: &World, s: &NflSeason) -> ([Vec<usize>; 2], Vec<Option<us
 
 /// Black Monday: the regular season's book, the playoff field, and the
 /// firings (topic 2). Hires wait until after the conference title games.
-fn black_monday(w: &mut World, d: Date) {
+pub(crate) fn black_monday(w: &mut World, d: Date) {
     let year = w.year;
     let n = w.nfl.len();
     let Some(s) = w.nfl_season.as_ref() else { return };
@@ -2738,8 +2741,7 @@ fn black_monday(w: &mut World, d: Date) {
     }
     let s = s.clone();
     // Your club taken in season (the Jan 1 start): its interim finished
-    // the season and gets the games since you took it (you, with no
-    // interim); the man you replaced got his the day he left.
+    // the season (you, with no interim).
     let took = w.nfl_takeover();
     // The division winners: each conference's first seeds, one a division.
     let (_, seeds) = field(w, &s);
@@ -2752,7 +2754,8 @@ fn black_monday(w: &mut World, d: Date) {
     let per_conf = [divisions(0), divisions(1)];
     // The season's book, under the coach of most of its games.
     for t in (0..n).filter(|&t| s.active[t]) {
-        let coach = w.nfl_book_coach(t);
+        let games = super::led::nfl_season(&s, t);
+        let coach = super::led::season_coach(w, super::coach::Employer::Nfl(t), s.year, games);
         w.nfl_seasons.push(NflTeamSeason {
             year: s.year,
             team: t,
@@ -2771,23 +2774,24 @@ fn black_monday(w: &mut World, d: Date) {
         let games = (s.wins[t] + s.losses[t] + s.ties[t]).max(1);
         let share = (s.wins[t] as f64 + 0.5 * s.ties[t] as f64) / games as f64;
         let vs = share - s.expect[t] / games as f64;
+        // The games not on somebody's record yet are the chair's, and he is
+        // read on the ones he led (`led`).
+        let e = super::coach::Employer::Nfl(t);
+        let all = super::led::nfl_season(&s, t);
+        let rest = all.less(super::led::on_record(w, e, s.year));
+        let chair = super::led::chair(w, e);
+        let his = chair.map_or(0.0, |c| super::led::vs_expectation(w, e, s.year, c, all));
         let team = &mut w.nfl[t];
         team.win_share.push(share);
         if team.win_share.len() > 3 {
             team.win_share.remove(0);
         }
-        let (hc, oc, dc) = (team.head_coach, team.oc, team.dc);
-        if let Some((_, c, at)) = took.filter(|x| x.0 == t) {
-            if let Some(c) = c.or(hc) {
-                let coach = &mut w.coaches[c];
-                coach.wins += s.wins[t].saturating_sub(at.0);
-                coach.losses += s.losses[t].saturating_sub(at.1);
+        let (oc, dc) = (team.oc, team.dc);
+        if let Some(c) = chair {
+            super::led::credit(w, c, e, rest.wins, rest.losses, 0);
+            if took.is_none_or(|x| x.0 != t) {
+                w.coaches[c].season_reputation(his, 0.0, true, Seen::TOP);
             }
-        } else if let Some(h) = hc {
-            let coach = &mut w.coaches[h];
-            coach.wins += s.wins[t];
-            coach.losses += s.losses[t];
-            coach.season_reputation(vs, 0.0, true, Seen::TOP);
         }
         // A coordinator is judged on his unit: the team's year and his side's own form.
         for (c, off) in [(oc, true), (dc, false)] {

@@ -478,7 +478,9 @@ pub(crate) fn start(w: &mut World) {
     let coaches: Vec<CoachContext> = w.programs.iter().map(|p| season::coach_context(w, p)).collect();
     #[cfg(feature = "debug")]
     crate::debug::capture_teams(w.year, &teams, &results.iter().map(|r| r.strength).collect::<Vec<_>>());
-    // Academic sits and suspended or dismissed players sit out. A redshirt
+    // Academic sits, transfer sits and men cut sit the season out. A man
+    // suspended or dismissed sits by the games he owes, wherever they fall
+    // (`folk::rules::sitting`, `folk::offfield`). A redshirt
     // stays on the game roster: the staff plays him when he is needed, and
     // the games he plays decide whether he keeps the year (settled January
     // 2 by the era's rule).
@@ -491,8 +493,6 @@ pub(crate) fn start(w: &mut World) {
             out.insert(p.player.id, "sitting out a transfer year");
         } else if p.cal.academic_sit {
             out.insert(p.player.id, "academically ineligible");
-        } else if p.cal.trouble {
-            out.insert(p.player.id, "suspended");
         } else if p.cut_here().is_some() {
             out.insert(p.player.id, "cut from the team");
         }
@@ -703,7 +703,10 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
             let mut planned: Vec<(crate::positions::Position, f64, u32)> = Vec::new();
             for &i in &prog.roster {
                 let p = &w.people[i];
-                if p.stage != Stage::College || cs.out.contains_key(&p.player.id) {
+                if p.stage != Stage::College
+                    || cs.out.contains_key(&p.player.id)
+                    || super::folk::rules::sitting(w, p.player.id, w.today)
+                {
                     continue;
                 }
                 if camp_redshirt(p) {
@@ -778,6 +781,8 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
     if idx.is_empty() {
         return;
     }
+    // The games a suspended head coach misses are his stand-in's (`led`).
+    let out = super::led::kickoff(w, CalLevel::College);
     // Severe weather (A38): a hurricane moves a regular-season game to a
     // later open Saturday, or cancels it when there is none. Snow is played in.
     let mut moved = Vec::new();
@@ -1349,6 +1354,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             }
         }
     }
+    super::led::played(w, out);
     advance_brackets(w);
 }
 
@@ -3652,18 +3658,6 @@ pub(crate) fn awards(w: &mut World, which: &'static str) {
 
 // --- The season's end ----------------------------------------------------------------------
 
-/// The head coach a program fired during `season`, if any.
-fn fired_during(w: &World, p: usize, season: i32) -> Option<usize> {
-    w.coaches.iter().position(|c| {
-        c.history.last().is_some_and(|s| {
-            s.employer == super::coach::Employer::College(p)
-                && s.role == super::coach::Role::HeadCoach
-                && s.to == season
-                && s.ended.starts_with("fired during the season")
-        })
-    })
-}
-
 /// The regular season's book at the Sunday after rivalry week (section 4:
 /// coaches are judged and fired before the title games). Pushes each
 /// program's season (updated as its postseason ends) and moves reputations.
@@ -3680,6 +3674,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
     let cs = w.college.as_ref().unwrap();
     let results: Vec<TeamResult> = cs.results.clone();
     let credited = cs.credited.clone();
+    let trouble: Vec<u32> = w.programs.iter().map(|g| super::folk::offfield::incidents(w, &g.roster)).collect();
     for p in 0..w.programs.len() {
         let t = &results[p];
         if t.games() == 0 {
@@ -3690,17 +3685,20 @@ pub(crate) fn record_regular_season(w: &mut World) {
         // November keeps it and his interim, on the sideline at the end,
         // doesn't get a season of his own.
         let (cw, cl) = credited[p];
-        let fired = (cw + cl > 0 && 2 * (cw + cl) >= t.games()).then(|| fired_during(w, p, year)).flatten();
+        let e = super::coach::Employer::College(p);
+        let coach = super::led::season_coach(w, e, year, t.into());
+        // The coach whose games these are: an interim after an in-season
+        // firing. He is read on the games he led.
+        let head = super::led::chair(w, e);
+        let his = head.map_or(0.0, |c| super::led::vs_expectation(w, e, year, c, t.into()));
         let prog = &mut w.programs[p];
-        // The coach on the sideline: an interim after an in-season firing.
-        let head = prog.sideline.or(prog.head_coach);
         prog.seasons.push(super::program::ProgramSeason {
             year,
             wins: t.wins,
             losses: t.losses,
             conference_title: t.conference_title,
             national_title: false,
-            coach: fired.or(head),
+            coach,
             strength: t.strength,
             totals: t.totals,
             conference_won: t.conference_title.then(|| prog.conference.clone()),
@@ -3713,14 +3711,16 @@ pub(crate) fn record_regular_season(w: &mut World) {
             sides: None,
             rooms: None,
         });
-        let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
+        // The year's trouble in his room.
+        let locker = clamp(trouble[p] as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
         let staff = staff_of(prog, head);
-        let seen = super::staff::employer_seen(w, super::coach::Employer::College(p));
+        let seen = super::staff::employer_seen(w, e);
         for (c, is_head) in staff {
             if is_head {
-                super::staff::credit_head(w, c, p, t.wins.saturating_sub(cw), t.losses.saturating_sub(cl), 0);
+                super::led::credit(w, c, e, t.wins.saturating_sub(cw), t.losses.saturating_sub(cl), 0);
             }
-            w.coaches[c].season_reputation(t.vs_expectation(), locker, is_head, seen);
+            let vs = if is_head { his } else { t.vs_expectation() };
+            w.coaches[c].season_reputation(vs, locker, is_head, seen);
         }
         w.college.as_mut().unwrap().credited[p] = (t.wins, t.losses);
     }
@@ -3759,12 +3759,13 @@ fn staff_of(prog: &super::program::Program, head: Option<usize>) -> Vec<(usize, 
 /// The fitted spread carries into next season's running expectation.
 fn refit_expectations(w: &mut World) {
     let Some(cs) = w.college.as_ref() else { return };
-    let games: Vec<(usize, usize, f64, bool)> = cs
+    let games: Vec<(usize, usize, f64, bool, Date)> = cs
         .games
         .iter()
         .filter(|g| g.kind == GameKind::Regular)
         .filter_map(|g| {
-            g.played.as_ref().map(|pl| (g.home, g.away, if g.site.is_some() { 0.0 } else { 0.8 }, pl.home_won))
+            let adv = if g.site.is_some() { 0.0 } else { 0.8 };
+            g.played.as_ref().map(|pl| (g.home, g.away, adv, pl.home_won, g.date))
         })
         .collect();
     if games.len() < 200 {
@@ -3774,7 +3775,7 @@ fn refit_expectations(w: &mut World) {
     let loglik = |spread: f64| -> f64 {
         games
             .iter()
-            .map(|&(h, a, adv, won)| {
+            .map(|&(h, a, adv, won, _)| {
                 let p = win_chance(pre[h], pre[a], spread, adv).clamp(1e-6, 1.0 - 1e-6);
                 if won { p.ln() } else { (1.0 - p).ln() }
             })
@@ -3794,12 +3795,16 @@ fn refit_expectations(w: &mut World) {
     }
     let spread = 0.5 * (lo + hi);
     let mut expected = vec![0.0; pre.len()];
-    for &(h, a, adv, _) in &games {
+    let mut chances = Vec::with_capacity(games.len());
+    for &(h, a, adv, _, d) in &games {
         let pe = win_chance(pre[h], pre[a], spread, adv);
         expected[h] += pe;
         expected[a] += 1.0 - pe;
+        chances.push((h, a, d, pe));
     }
     w.college_spread = spread;
+    let season = cs.year;
+    super::led::refit(w, season, &chances);
     let cs = w.college.as_mut().unwrap();
     for (r, e) in cs.results.iter_mut().zip(expected) {
         r.expected = e;
@@ -3870,6 +3875,10 @@ pub(crate) fn finish(w: &mut World) {
                 continue;
             }
             let (cw, cl) = credited[p];
+            let e = super::coach::Employer::College(p);
+            // The man with the team's last games gets the postseason (part
+            // B 45): a retiring coach who stayed, or the interim.
+            let head = super::led::chair(w, e);
             let prog = &mut w.programs[p];
             if let Some(s) = prog.seasons.last_mut().filter(|s| s.year == year) {
                 s.wins = t.wins;
@@ -3893,20 +3902,17 @@ pub(crate) fn finish(w: &mut World) {
                 prog.titles += 1;
             }
             let stage = prog.prestige_rel;
-            // The coach on the sideline gets the postseason (part B 45): a
-            // retiring coach who stayed, or the interim.
-            let head = prog.sideline.or(prog.head_coach);
             let staff = staff_of(prog, head);
             // A title the man who left was already credited with stays his.
             let best = t.best_title();
-            let best = if title_credited.contains(&(p, best)) { TitleKind::None } else { best };
-            let seen = super::staff::employer_seen(w, super::coach::Employer::College(p));
+            let his = if title_credited.contains(&(p, best)) { TitleKind::None } else { best };
+            let seen = super::staff::employer_seen(w, e);
             for (c, is_head) in staff {
                 if is_head {
-                    let title = (best != TitleKind::None) as u32;
-                    super::staff::credit_head(w, c, p, t.wins.saturating_sub(cw), t.losses.saturating_sub(cl), title);
+                    let title = (his != TitleKind::None) as u32;
+                    super::led::credit(w, c, e, t.wins.saturating_sub(cw), t.losses.saturating_sub(cl), title);
                 }
-                w.coaches[c].title_reputation(best, is_head, stage, seen);
+                w.coaches[c].title_reputation(if is_head { his } else { best }, is_head, stage, seen);
             }
         }
         for prog in w.programs.iter_mut() {
@@ -3962,6 +3968,7 @@ pub(crate) fn finish(w: &mut World) {
     });
     // His real injuries since camp name his row (audit item 1).
     let mut book = std::mem::take(&mut w.training.year_hurt);
+    let still_out = super::folk::offfield::still_out(w);
     for p in w.people.iter_mut() {
         if !matches!(p.stage, Stage::College | Stage::Declared) {
             continue;
@@ -3986,7 +3993,7 @@ pub(crate) fn finish(w: &mut World) {
         // so does a player who had no college step this season (an early
         // enrollee arrives in January), so his first camp reads his role.
         let games = snaps.get(&p.player.id).map_or(0, |s| s.1);
-        let sat = season::sat_season(p.last_role, games, p.cal.trouble, 4);
+        let sat = season::sat_season(p.last_role, games, still_out.contains(&p.player.id), 4);
         let k = played_for(p, year).and_then(|c| scale.get(c).copied().flatten()).filter(|_| on_engine);
         p.reps = k.filter(|_| !sat && !p.player.position.is_specialist()).map(|k| super::Reps {
             year,
@@ -4141,7 +4148,6 @@ fn follow_chart(w: &mut World, date: Date, teams: &[usize]) {
             } else if w.training.hurt_out(id, date)
                 || cs.out.contains_key(&id)
                 || super::folk::rules::sitting(w, id, date)
-                || p.cal.trouble
             {
                 continue;
             } else {

@@ -827,8 +827,10 @@ pub(crate) fn seat_look(w: &mut World, t: TeamKey, c: usize) {
         TeamKey::Hs(_) => Date::ymd(year, 12, 1),
         _ => regular_end(w, t).unwrap_or(w.dates.fbs_regular_end).add(1),
     };
-    let (through, buyout) =
-        w.coaches[c].contract.as_ref().map_or((0, 0), |k| (k.through, (k.buyout(year) / 1e6).round() as i32));
+    let (through, buyout) = w.coaches[c]
+        .contract
+        .as_ref()
+        .map_or((0, 0), |k| (k.through, (crate::world::staff::deals::owed(w, c) / 1e6).round() as i32));
     let s = coach_spot(w, K::HotSeat, c, t).due(due).truth(truth).nums([wins as i32, losses as i32, through, buyout]);
     let Some(id) = tell(w, s) else { return };
     let (public, heat) = w.storylines.get(id).map_or((false, 0.0), |s| (s.public, s.heat));
@@ -2166,6 +2168,8 @@ fn due_checks(w: &mut World, d: Date) {
                 Some(match s.nums[2] {
                     1 => "dismissed",
                     2 => "suspended",
+                    // He never missed a game.
+                    3 if here => "cleared",
                     _ if here => "suspended",
                     _ => "dismissed",
                 })

@@ -108,18 +108,32 @@ pub fn milestones(worths: &[Option<f64>; RUNG_COUNT], bar: f64, open: impl Fn(Ru
 
 /// Whether `team` can reach a milestone in `season` at all: an independent
 /// has no conference to win, some leagues play no title game, only the FBS
-/// plays bowls, and a team banned from the postseason plays none.
+/// plays bowls, and a ruling that closes the postseason closes what is won
+/// there (`played_after`).
 fn open_to(w: &World, team: Team, r: Rung, season: i32) -> bool {
+    if played_after(team, r) && crate::world::infractions::arrive::closed_in(w, team, season) {
+        return false;
+    }
     let Team::College(p) = team else { return true };
     let prog = &w.programs[p];
-    let banned = prog.era.banned(season);
     let alone = prog.conference.contains("Independent");
     match r {
-        Rung::Bowl => prog.division == Division::FBS && !banned,
+        Rung::Bowl => prog.division == Division::FBS,
         Rung::TitleGame => !alone && crate::calendar::rules::conference_rules(&prog.conference, season).1,
         Rung::ConferenceTitle => !alone,
-        Rung::Playoffs | Rung::Round(_) | Rung::Title => !banned,
         _ => true,
+    }
+}
+
+/// Whether a milestone is only won in the games a ruling can close: a bowl
+/// or the playoffs, and at a college the conference title, whose game a
+/// banned team is left out of. A high school's district title is won in its
+/// regular season.
+pub fn played_after(team: Team, r: Rung) -> bool {
+    match r {
+        Rung::Bowl | Rung::Playoffs | Rung::Round(_) | Rung::Title => true,
+        Rung::TitleGame | Rung::ConferenceTitle => matches!(team, Team::College(_)),
+        _ => false,
     }
 }
 

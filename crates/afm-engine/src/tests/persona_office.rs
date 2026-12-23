@@ -412,7 +412,7 @@ fn a_goal_in_your_assistants_deal_is_a_clause_on_the_season() {
     use crate::world::folk::terms::On;
     let mut w = seat("college");
     let c =
-        (0..w.coaches.len()).find(|&c| asks::on_your_staff(&w, c) && w.folk.staff.deals.iter().any(|d| d.coach == c));
+        (0..w.coaches.len()).find(|&c| asks::on_your_staff(&w, c) && crate::world::staff::deals::of(&w, c).is_some());
     let Some(c) = c else { return };
     let wins = crate::world::folk::terms::read(None, "wins", Some(9.0), false).unwrap();
     assert!(wins.season);

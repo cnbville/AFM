@@ -1993,7 +1993,6 @@ fn news_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                 m.sign = "Best,".into();
                 pen.out.push(m);
             }
-            NewsKind::NcaaPenalty => compliance::ncaa(pen, d, n),
             NewsKind::ConferenceTitle | NewsKind::NationalTitle => {
                 let mut m = pen.boss_letter(&format!("title|{pi}"), d, 10 * 60, "Champions".into());
                 m.body = vec![

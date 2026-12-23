@@ -177,7 +177,7 @@ fn he_puts_one_thing_behind_a_good_year() {
     let year = w.programs[p].seasons.last().unwrap().year;
     goal(&mut w, GoalKind::Wins(7), year, GOOD);
     w.folk.goals[0].met = Some(true);
-    w.coaches[you].contract = Some(Contract { through: year + 2, salary: 1.0e6, buyout_share: 0.5 });
+    w.coaches[you].contract = Some(Contract::new(year + 2, 1.0e6, 0.5));
     let mut s = Scene::new(Kind::BossMeeting, w.today, "After the season you gave them");
     s.c = boss::REWARD;
     s.b = year as u64;
@@ -239,7 +239,7 @@ fn donors_take_the_season_against_the_bar() {
 fn an_owner_extends_the_coach_who_beat_the_bar() {
     let mut w = seat("nfl");
     let c = (0..w.nfl.len()).filter_map(|t| w.nfl[t].head_coach).find(|&c| w.coaches[c].titles == 0).unwrap();
-    let k = Contract { through: w.year + 3, salary: 8.0e6, buyout_share: 0.5 };
+    let k = Contract::new(w.year + 3, 8.0e6, 0.5);
     let through = |w: &mut World, share: f64, over: Option<f64>, left: i32| {
         w.coaches[c].contract = Some(Contract { through: w.year + left, ..k });
         pay::nfl_kept(w, c, share, over);

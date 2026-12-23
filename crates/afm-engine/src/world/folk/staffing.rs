@@ -27,11 +27,13 @@ use super::{Team, coach_key, coach_link, facts, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
 use crate::world::World;
-use crate::world::coach::{Employer, Group, Role};
+use crate::world::coach::{Contract, Employer, Group, Job, Role};
 use crate::world::data::Division;
 use crate::world::front_office::planned;
+use crate::world::staff::deals;
 
-/// An assistant's deal.
+/// An assistant's deal as worlds and saves wrote it before the one pay
+/// store (`staff::deals`, `carry_over`): read from an old file only.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Deal {
     pub coach: usize,
@@ -87,7 +89,10 @@ impl Seat {
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Staffs {
-    pub deals: Vec<Deal>,
+    /// An old file's assistants' deals, moved onto the coaches when it
+    /// loads (`staff::deals::carry_over`); empty after.
+    #[serde(rename = "deals", skip_serializing_if = "Vec::is_empty")]
+    pub old_deals: Vec<Deal>,
     /// Raises you gave (coach, day): a promise of a raise is kept by one.
     pub raises: Vec<(usize, Date)>,
     /// Your boss's raises to the staff pool, as a share above the usual: 0.1
@@ -101,8 +106,10 @@ pub struct Staffs {
     pub terms: Vec<(u64, u16)>,
     /// Interviews you've held (coach, day, his interview read 1-20).
     pub interviewed: Vec<(usize, Date, f32)>,
-    /// Dead money for staff you fired (dollars, by year).
-    pub owed: Vec<(i32, f64)>,
+    /// An old file's dead money for staff you fired (dollars, by year),
+    /// moved to the books' buyouts the same way; empty after.
+    #[serde(rename = "owed", skip_serializing_if = "Vec::is_empty")]
+    pub old_owed: Vec<(i32, f64)>,
     /// The year contracts were last renewed.
     pub renewed: i32,
     /// Deals carried over from another job were repriced once (older saves
@@ -185,9 +192,6 @@ pub fn my_juniors(w: &World) -> Vec<usize> {
 }
 
 impl Staffs {
-    pub fn deal(&self, c: usize) -> Option<&Deal> {
-        self.deals.iter().find(|d| d.coach == c)
-    }
     pub fn raised_since(&self, c: usize, d: Date) -> bool {
         self.raises.iter().any(|x| x.0 == c && x.1 >= d)
     }
@@ -230,110 +234,74 @@ fn pay(w: &World, e: Employer, r: Role) -> f64 {
     crate::world::staff::salary(w, e, r)
 }
 
-/// An assistant deal's usual length in years and its buyout share: power
-/// conference coordinators three years with half owed, their position
-/// coaches two with 30%, other colleges a year at a time, the NFL two or
-/// three years.
-fn deal_terms(w: &World, c: usize, e: Employer, r: Role) -> (i32, f32) {
-    match e {
-        Employer::Nfl(_) | Employer::Other(_) => (2 + (super::roll(w, 0xDEA1, c as u64) < 0.4) as i32, 0.0),
-        Employer::College(p) => {
-            let big = w.programs[p].division == Division::FBS && w.programs[p].power_conference(w.year);
-            match (big, r) {
-                (true, Role::OffensiveCoordinator | Role::DefensiveCoordinator) => (3, 0.5),
-                (true, _) => (2, 0.3),
-                _ => (1, 0.0),
-            }
-        }
-        Employer::HighSchool(_) => (1, 0.0),
-    }
-}
-
 /// A newly hired assistant's deal at his job's pay, from today (the world's
-/// own moves; a hire you make carries the deal you offered).
+/// own moves; a hire you make carries the deal you offered). Its length and
+/// terms are the job's usual ones (`staff::deals`).
 pub(crate) fn sign(w: &mut World, c: usize) {
-    let Some(job) = w.coaches[c].job else { return };
-    if job.role == Role::HeadCoach || matches!(job.employer, Employer::HighSchool(_)) || w.folk.staff.deal(c).is_some()
-    {
+    if !unsigned(w, c) {
         return;
     }
+    let Some(job) = w.coaches[c].job else { return };
+    let years = deals::length(w, c, job.employer, job.role);
+    let k = usual(w, c, job, years, w.year + years - 1);
+    w.coaches[c].contract = Some(k);
+}
+
+/// Whether he holds an assistant's job that carries a deal (not a high
+/// school's) and has none.
+fn unsigned(w: &World, c: usize) -> bool {
+    let co = &w.coaches[c];
+    co.job.is_some_and(|j| j.role != Role::HeadCoach && !matches!(j.employer, Employer::HighSchool(_)))
+        && co.deal().is_none()
+}
+
+/// The deal his job usually gets a man of his standing.
+fn usual(w: &World, c: usize, job: Job, years: i32, through: i32) -> Contract {
     let base = pay(w, job.employer, job.role);
     let rep = crate::world::staff::standing_at(w, c, job.employer);
     let salary = (base * (0.8 + 0.4 * rep / 20.0)).round();
-    let (years, buyout) = deal_terms(w, c, job.employer, job.role);
-    w.folk.staff.deals.push(Deal { coach: c, salary, through: w.year + years - 1, buyout });
+    deals::deal(w, c, job.employer, job.role, salary, through, years)
+}
+
+/// Where the cycle of a man's deals has him now: a coach who has stayed
+/// past his first deal signed again on the same terms each time it ran out,
+/// so the current one ends where its cycle does (not this season for
+/// everyone).
+fn cycle_end(w: &World, job: Job, years: i32) -> i32 {
+    let cycles = (w.year - job.since).max(0) / years + 1;
+    (job.since + years * cycles - 1).max(w.year)
 }
 
 /// Fills a deal for every assistant who lacks one (old worlds, new hires).
 pub fn ensure(w: &mut World) {
-    let year = w.year;
+    deals::carry_over(w);
     if !w.folk.staff.repriced {
         w.folk.staff.repriced = true;
         reprice(w);
     }
-    let mut have: std::collections::HashSet<usize> = w.folk.staff.deals.iter().map(|d| d.coach).collect();
-    let mut add: Vec<Deal> = Vec::new();
     for c in 0..w.coaches.len() {
-        let Some(job) = w.coaches[c].job else { continue };
-        if job.role == Role::HeadCoach || matches!(job.employer, Employer::HighSchool(_)) || have.contains(&c) {
-            continue;
+        if let Some(job) = w.coaches[c].job.filter(|_| unsigned(w, c)) {
+            let years = deals::length(w, c, job.employer, job.role);
+            let k = usual(w, c, job, years, cycle_end(w, job, years));
+            w.coaches[c].contract = Some(k);
         }
-        let base = pay(w, job.employer, job.role);
-        let rep = crate::world::staff::standing_at(w, c, job.employer);
-        let salary = (base * (0.8 + 0.4 * rep / 20.0)).round();
-        let (years, buyout) = deal_terms(w, c, job.employer, job.role);
-        // A coach who has stayed past his first deal signed again on the
-        // same terms each time it ran out, so the current one ends where
-        // its cycle does (not this season for everyone).
-        let cycles = (year - job.since).max(0) / years + 1;
-        add.push(Deal { coach: c, salary, through: (job.since + years * cycles - 1).max(year), buyout });
-        have.insert(c);
     }
-    w.folk.staff.deals.extend(add);
-    // Deals of coaches no longer in an assistant job are dropped.
-    let keep: Vec<bool> = w
-        .folk
-        .staff
-        .deals
-        .iter()
-        .map(|d| {
-            w.coaches
-                .get(d.coach)
-                .and_then(|c| c.job)
-                .is_some_and(|j| j.role != Role::HeadCoach && !matches!(j.employer, Employer::HighSchool(_)))
-        })
-        .collect();
-    let mut k = 0;
-    w.folk.staff.deals.retain(|_| {
-        let x = keep[k];
-        k += 1;
-        x
-    });
 }
 
 /// Older saves kept an assistant's deal when he moved, so a coach who went
 /// from a small school to a big one kept his old pay. A deal far from what
 /// his job pays (under half or over twice) is signed again at his job's pay.
 fn reprice(w: &mut World) {
-    let year = w.year;
-    for k in 0..w.folk.staff.deals.len() {
-        let c = w.folk.staff.deals[k].coach;
-        let Some(job) = w.coaches.get(c).and_then(|co| co.job) else { continue };
-        if job.role == Role::HeadCoach || matches!(job.employer, Employer::HighSchool(_)) {
-            continue;
-        }
+    for c in 0..w.coaches.len() {
+        let Some(job) = w.coaches[c].job.filter(|j| j.role != Role::HeadCoach) else { continue };
+        let Some(have) = w.coaches[c].deal().map(|k| k.salary) else { continue };
         let base = pay(w, job.employer, job.role);
-        let have = w.folk.staff.deals[k].salary;
         if base <= 0.0 || (0.5..=2.0).contains(&(have / base)) {
             continue;
         }
-        let rep = crate::world::staff::standing_at(w, c, job.employer);
-        let (years, buyout) = deal_terms(w, c, job.employer, job.role);
-        let cycles = (year - job.since).max(0) / years + 1;
-        let d = &mut w.folk.staff.deals[k];
-        d.salary = (base * (0.8 + 0.4 * rep / 20.0)).round();
-        d.through = (job.since + years * cycles - 1).max(year);
-        d.buyout = buyout;
+        let years = deals::length(w, c, job.employer, job.role);
+        let k = usual(w, c, job, years, cycle_end(w, job, years));
+        w.coaches[c].contract = Some(k);
     }
 }
 
@@ -491,24 +459,20 @@ pub fn drawn_staff(w: &World, team: Team) -> Vec<Drawn> {
 }
 
 /// What letting coach `c` go today owes (takeover item 5): the rest of his
-/// deal at its buyout share, a quarter where none is written, and nothing
-/// for a junior post, which is year to year (`fire_junior`). One sum for
-/// the books (`fire`), the meeting's words and the question before it
-/// (sanity check lane A1).
+/// deal at its buyout share (`staff::deals`), and nothing for a junior post,
+/// which is year to year (`fire_junior`). One sum for the books, the
+/// meeting's words and the question before it (sanity check lane A1).
 pub fn owed(w: &World, c: usize) -> f64 {
-    owed_in(w, c, w.year)
+    owed_on(w, c, w.today)
 }
 
-/// What letting coach `c` go in football year `year` would cost (`owed`
-/// today): a planned release that lands after the Super Bowl owes a season
-/// less (`front_office::planned`).
-pub fn owed_in(w: &World, c: usize, year: i32) -> f64 {
-    if w.coaches[c].job.is_none() {
-        return 0.0;
+/// What letting coach `c` go on day `d` would cost (`owed` today): a
+/// planned release that lands later owes less (`front_office::planned`).
+pub fn owed_on(w: &World, c: usize, d: Date) -> f64 {
+    match w.coaches[c].job {
+        Some(j) if j.role != Role::HeadCoach => deals::owed_on(w, c, d),
+        _ => 0.0,
     }
-    w.folk.staff.deal(c).map_or(0.0, |d| {
-        d.salary * (d.through - year + 1).max(0) as f64 * if d.buyout > 0.0 { d.buyout as f64 } else { 0.25 }
-    })
 }
 
 /// Whether coach `c` works for you: one of your assistants or a junior man
@@ -538,7 +502,6 @@ pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
     // A planned release of him is done with.
     planned::forget(w, planned::Who::Coach(c));
     let Some(job) = w.coaches[c].job else { return fire_junior(w, c) };
-    let year = w.year;
     let owed = owed(w, c);
     let name = w.coaches[c].name.clone();
     // The room (topic 11): players in his group; a coach they loved costs
@@ -573,14 +536,8 @@ pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
         }
     }
     super::plans::coach_let_go(w, c);
+    // The buyout starts with his leaving (`staff::deals::ended`).
     crate::world::staff::leave(w, c, why);
-    w.folk.staff.deals.retain(|d| d.coach != c);
-    if owed > 0.0 {
-        match w.folk.staff.owed.iter_mut().find(|x| x.0 == year) {
-            Some(x) => x.1 += owed,
-            None => w.folk.staff.owed.push((year, owed)),
-        }
-    }
     w.folk.mine.set_trust(coach_key(c), 0.1);
     let text = format!(
         "{name} is out as {}{}{}.",
@@ -640,6 +597,8 @@ pub struct Candidate {
     pub hours: f32,
     /// His ask for this job (C31).
     pub asks: f64,
+    /// What his school is owed if you hire him away (`staff::deals`).
+    pub exit: f64,
     /// Can his team block the move (NFL lateral)?
     pub blocked: bool,
     /// The job is outside the group he came up in (C39).
@@ -854,6 +813,7 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
                 potential: super::coach_look::potential_in(w, &x, c).0,
                 hours: look.map_or(0.0, |l| l.film + l.talk),
                 asks: super::hiring::ask(w, c, role),
+                exit: deals::exit_owed(w, c, role),
                 blocked,
                 outside,
             }
@@ -892,7 +852,9 @@ pub fn openings(w: &World) -> Vec<Role> {
             }
             v
         }
-        Team::High(_) | Team::Other(_) => Vec::new(),
+        // A high school's: the stipends its principal pays (coaching careers gap 4).
+        Team::High(h) => crate::world::hs_assistants::openings(w, h),
+        Team::Other(_) => Vec::new(),
     }
 }
 
@@ -1166,10 +1128,10 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
 /// Gives an assistant a raise (keeps a promise of one).
 pub fn raise(w: &mut World, c: usize, share: f64) -> Result<String, String> {
     Team::to_run(w, "Staff pay")?;
-    if w.folk.staff.deal(c).is_none() && my_junior(w, c) {
+    if deals::of(w, c).is_none() && my_junior(w, c) {
         return raise_junior(w, c, share);
     }
-    let d = w.folk.staff.deals.iter_mut().find(|d| d.coach == c).ok_or("He has no deal with you.")?;
+    let d = deals::assistant_mut(w, c).ok_or("He has no deal with you.")?;
     d.salary = (d.salary * (1.0 + share)).round();
     let s = d.salary;
     w.folk.staff.raises.push((c, w.today));
@@ -1182,7 +1144,7 @@ pub fn raise(w: &mut World, c: usize, share: f64) -> Result<String, String> {
 /// Only his pay changes.
 pub fn cut(w: &mut World, c: usize, salary: f64) -> Result<String, String> {
     Team::to_run(w, "Staff pay")?;
-    let d = w.folk.staff.deals.iter_mut().find(|d| d.coach == c).ok_or("He has no deal with you.")?;
+    let d = deals::assistant_mut(w, c).ok_or("He has no deal with you.")?;
     if salary >= d.salary || salary <= 0.0 {
         return Err("That isn't a pay cut.".into());
     }
@@ -1550,6 +1512,18 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     }
 }
 
+/// Your men who would only sign for a year (people gap 7), each with why.
+fn one_year_words(w: &mut World, d: Date, short: &[usize]) {
+    let you = w.career.as_ref().filter(|_| w.seat_head()).map(|k| k.coach);
+    for &c in short.iter().filter(|_| you.is_some()) {
+        let name = w.coaches[c].name.clone();
+        let text = format!(
+            "{name}'s deal ran out and he only signed for one more year. He wants to see that he can trust your word before he ties himself to you for longer."
+        );
+        super::post_mine_about(w, d, Loudness::Medium, false, "people: staff", &text, Some(c), None);
+    }
+}
+
 /// The staff's year and week: deals renewed each February, new hires get
 /// deals, AI high school staffs turn over, proposals reach you.
 pub(crate) fn day(w: &mut World, d: Date) {
@@ -1562,47 +1536,31 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if d == w.dates.signing_day && w.folk.staff.renewed < w.year {
         w.folk.staff.renewed = w.year;
         let year = w.year;
-        // A deal that ran out is signed again for its usual length.
-        let lengths: Vec<i32> = w
-            .folk
-            .staff
-            .deals
-            .iter()
-            .map(|dl| {
-                w.coaches
-                    .get(dl.coach)
-                    .and_then(|co| co.job)
-                    .map_or(1, |j| deal_terms(w, dl.coach, j.employer, j.role).0)
-            })
-            .collect();
         // The new pay (realism audit item 6): the world's assistants re-sign
         // at their market read when it says more than a 3% raise, never
         // past what their employer can pay; your own staff's deals are
         // yours to redo and take the 3%.
         crate::world::staff::pay::refresh(w);
         let mine = Team::run(w).map(|t| t.employer());
-        let pays: Vec<f64> = w
-            .folk
-            .staff
-            .deals
-            .iter()
-            .map(|dl| {
-                let job = w.coaches.get(dl.coach).and_then(|co| co.job);
-                if dl.through >= year {
-                    dl.salary
-                } else if job.is_some_and(|j| Some(j.employer) == mine) {
-                    dl.salary * 1.03
-                } else {
-                    crate::world::staff::pay::renewed(w, dl.coach, dl.salary, 1.03)
-                }
-            })
-            .collect();
-        for ((dl, years), pay) in w.folk.staff.deals.iter_mut().zip(lengths).zip(pays) {
-            if dl.through < year {
-                dl.through = year + years - 1;
-                dl.salary = pay.round();
+        // A deal that ran out is signed again for its usual length, on the
+        // job's usual terms, or for one year by a man who doesn't trust his
+        // head coach enough to tie himself to him (people gap 7).
+        let mut short: Vec<usize> = Vec::new();
+        for c in 0..w.coaches.len() {
+            let Some(job) = w.coaches[c].job.filter(|j| j.role != Role::HeadCoach) else { continue };
+            let Some(k) = w.coaches[c].deal().copied().filter(|k| k.through < year) else { continue };
+            let my = Some(job.employer) == mine;
+            let salary = if my { k.salary * 1.03 } else { crate::world::staff::pay::renewed(w, c, k.salary, 1.03) };
+            let usual = deals::length(w, c, job.employer, job.role);
+            let signs = usual <= 1 || crate::world::staff::trust::signs(w, c, salary / k.salary.max(1.0));
+            if !signs && my {
+                short.push(c);
             }
+            let years = if signs { usual } else { 1 };
+            let k = deals::deal(w, c, job.employer, job.role, salary.round(), year + years - 1, years);
+            w.coaches[c].contract = Some(k);
         }
+        one_year_words(w, d, &short);
         // High school staffs turn over (about one school in seven a year).
         let n = w.high_schools.len();
         for h in 0..n {
@@ -1613,8 +1571,6 @@ pub(crate) fn day(w: &mut World, d: Date) {
                 }
             }
         }
-        let cut = w.folk.staff.owed.iter().position(|x| x.0 >= year - 5).unwrap_or(0);
-        w.folk.staff.owed.drain(..cut);
     }
     let _ = (Level::Nfl, Trait::Ego, DocRow::default(), Doc::default());
 }

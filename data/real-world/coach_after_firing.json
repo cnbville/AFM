@@ -1,0 +1,3159 @@
+{
+ "source": "Wikipedia infoboxes' coaching jobs (read 2026-12-23), coach_firings.json, nflverse games.csv; scripts/coach_after_firing.py",
+ "note": "out = full seasons between the one he was let go in and his next job; television reads as out (`television`: his article puts him on the air within four years); men of the 2023 season may still come back",
+ "fbs": {
+  "men": 171,
+  "back_the_next_season": {
+   "men": 112,
+   "share": 0.655
+  },
+  "out_one_season": {
+   "men": 27,
+   "share": 0.158
+  },
+  "out_two_or_more_and_back": {
+   "men": 18,
+   "share": 0.105
+  },
+  "not_back": {
+   "men": 14,
+   "share": 0.082
+  },
+  "next_season": {
+   "position coach": {
+    "men": 39,
+    "share": 0.228
+   },
+   "off the field": {
+    "men": 31,
+    "share": 0.181
+   },
+   "coordinator": {
+    "men": 28,
+    "share": 0.164
+   },
+   "head coach": {
+    "men": 14,
+    "share": 0.082
+   }
+  }
+ },
+ "fbs_power": {
+  "men": 94,
+  "back_the_next_season": {
+   "men": 52,
+   "share": 0.553
+  },
+  "out_one_season": {
+   "men": 17,
+   "share": 0.181
+  },
+  "out_two_or_more_and_back": {
+   "men": 16,
+   "share": 0.17
+  },
+  "not_back": {
+   "men": 9,
+   "share": 0.096
+  },
+  "next_season": {
+   "off the field": {
+    "men": 15,
+    "share": 0.16
+   },
+   "coordinator": {
+    "men": 14,
+    "share": 0.149
+   },
+   "position coach": {
+    "men": 12,
+    "share": 0.128
+   },
+   "head coach": {
+    "men": 11,
+    "share": 0.117
+   }
+  }
+ },
+ "fbs_group_of_5": {
+  "men": 77,
+  "back_the_next_season": {
+   "men": 60,
+   "share": 0.779
+  },
+  "out_one_season": {
+   "men": 10,
+   "share": 0.13
+  },
+  "out_two_or_more_and_back": {
+   "men": 2,
+   "share": 0.026
+  },
+  "not_back": {
+   "men": 5,
+   "share": 0.065
+  },
+  "next_season": {
+   "position coach": {
+    "men": 27,
+    "share": 0.351
+   },
+   "off the field": {
+    "men": 16,
+    "share": 0.208
+   },
+   "coordinator": {
+    "men": 14,
+    "share": 0.182
+   },
+   "head coach": {
+    "men": 3,
+    "share": 0.039
+   }
+  }
+ },
+ "nfl": {
+  "men": 108,
+  "back_the_next_season": {
+   "men": 68,
+   "share": 0.63
+  },
+  "out_one_season": {
+   "men": 21,
+   "share": 0.194
+  },
+  "out_two_or_more_and_back": {
+   "men": 14,
+   "share": 0.13
+  },
+  "not_back": {
+   "men": 5,
+   "share": 0.046
+  },
+  "next_season": {
+   "coordinator": {
+    "men": 31,
+    "share": 0.287
+   },
+   "position coach": {
+    "men": 16,
+    "share": 0.148
+   },
+   "head coach": {
+    "men": 13,
+    "share": 0.12
+   },
+   "off the field": {
+    "men": 8,
+    "share": 0.074
+   }
+  }
+ },
+ "by_age": {
+  "under 45": {
+   "men": 49,
+   "back_the_next_season": {
+    "men": 40,
+    "share": 0.816
+   },
+   "out_one_season": {
+    "men": 4,
+    "share": 0.082
+   },
+   "out_two_or_more_and_back": {
+    "men": 4,
+    "share": 0.082
+   },
+   "not_back": {
+    "men": 1,
+    "share": 0.02
+   },
+   "next_season": {
+    "coordinator": {
+     "men": 14,
+     "share": 0.286
+    },
+    "position coach": {
+     "men": 11,
+     "share": 0.224
+    },
+    "off the field": {
+     "men": 10,
+     "share": 0.204
+    },
+    "head coach": {
+     "men": 5,
+     "share": 0.102
+    }
+   }
+  },
+  "45-54": {
+   "men": 125,
+   "back_the_next_season": {
+    "men": 83,
+    "share": 0.664
+   },
+   "out_one_season": {
+    "men": 25,
+    "share": 0.2
+   },
+   "out_two_or_more_and_back": {
+    "men": 13,
+    "share": 0.104
+   },
+   "not_back": {
+    "men": 4,
+    "share": 0.032
+   },
+   "next_season": {
+    "coordinator": {
+     "men": 33,
+     "share": 0.264
+    },
+    "position coach": {
+     "men": 24,
+     "share": 0.192
+    },
+    "off the field": {
+     "men": 15,
+     "share": 0.12
+    },
+    "head coach": {
+     "men": 11,
+     "share": 0.088
+    }
+   }
+  },
+  "55-59": {
+   "men": 54,
+   "back_the_next_season": {
+    "men": 32,
+    "share": 0.593
+   },
+   "out_one_season": {
+    "men": 12,
+    "share": 0.222
+   },
+   "out_two_or_more_and_back": {
+    "men": 5,
+    "share": 0.093
+   },
+   "not_back": {
+    "men": 5,
+    "share": 0.093
+   },
+   "next_season": {
+    "position coach": {
+     "men": 12,
+     "share": 0.222
+    },
+    "head coach": {
+     "men": 8,
+     "share": 0.148
+    },
+    "coordinator": {
+     "men": 7,
+     "share": 0.13
+    },
+    "off the field": {
+     "men": 5,
+     "share": 0.093
+    }
+   }
+  },
+  "60 and over": {
+   "men": 51,
+   "back_the_next_season": {
+    "men": 25,
+    "share": 0.49
+   },
+   "out_one_season": {
+    "men": 7,
+    "share": 0.137
+   },
+   "out_two_or_more_and_back": {
+    "men": 10,
+    "share": 0.196
+   },
+   "not_back": {
+    "men": 9,
+    "share": 0.176
+   },
+   "next_season": {
+    "off the field": {
+     "men": 9,
+     "share": 0.176
+    },
+    "position coach": {
+     "men": 8,
+     "share": 0.157
+    },
+    "coordinator": {
+     "men": 5,
+     "share": 0.098
+    },
+    "head coach": {
+     "men": 3,
+     "share": 0.059
+    }
+   }
+  }
+ },
+ "television": {
+  "sat_out": 99,
+  "on_air": 16
+ },
+ "men": [
+  {
+   "season": 2010,
+   "team": "minnesota",
+   "coach": "Tim Brewster",
+   "age": 50,
+   "out": 1,
+   "next": "Mississippi State (WR)",
+   "kind": "position coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2010,
+   "team": "north texas",
+   "coach": "Todd Dodge",
+   "age": 47,
+   "out": 0,
+   "next": "Pittsburgh (QB)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2010,
+   "team": "colorado",
+   "coach": "Dan Hawkins",
+   "age": 50,
+   "out": 2,
+   "next": "Montreal Alouettes",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": true
+  },
+  {
+   "season": 2010,
+   "team": "ball state",
+   "coach": "Stan Parrish",
+   "age": 64,
+   "out": 0,
+   "next": "Siena Heights (QB)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2010,
+   "team": "miami",
+   "coach": "Randy Shannon",
+   "age": 44,
+   "out": 1,
+   "next": "TCU (Linebackers coach)",
+   "kind": "position coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2010,
+   "team": "indiana",
+   "coach": "Bill Lynch",
+   "age": 56,
+   "out": 2,
+   "next": "DePauw",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2010,
+   "team": "arkansas state",
+   "coach": "Steve Roberts",
+   "age": 46,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2010,
+   "team": "louisiana",
+   "coach": "Rickey Bustle",
+   "age": 57,
+   "out": 0,
+   "next": "Tulane (QB)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2010,
+   "team": "pittsburgh",
+   "coach": "Dave Wannstedt",
+   "age": 58,
+   "out": 0,
+   "next": "Buffalo Bills (Associate head coach & linebackers coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2010,
+   "team": "maryland",
+   "coach": "Ralph Friedgen",
+   "age": 63,
+   "out": 3,
+   "next": "Rutgers (OC)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2010,
+   "team": "michigan",
+   "coach": "Rich Rodriguez",
+   "age": 47,
+   "out": 1,
+   "next": "Arizona",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2010,
+   "team": "north carolina",
+   "coach": "Butch Davis",
+   "age": 59,
+   "out": 6,
+   "next": "FIU",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2011,
+   "team": "new mexico",
+   "coach": "Mike Locksley",
+   "age": 42,
+   "out": 0,
+   "next": "Maryland (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2011,
+   "team": "arizona",
+   "coach": "Mike Stoops",
+   "age": 50,
+   "out": 0,
+   "next": "Oklahoma (Associate head coach, co-defensive coordinator & defensive backs coach)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2011,
+   "team": "penn state",
+   "coach": "Joe Paterno",
+   "age": 85,
+   "out": null,
+   "next": null,
+   "television": true
+  },
+  {
+   "season": 2011,
+   "team": "akron",
+   "coach": "Rob Ianello",
+   "age": 46,
+   "out": 0,
+   "next": "Kansas (WR/RC)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2011,
+   "team": "memphis",
+   "coach": "Larry Porter",
+   "age": 39,
+   "out": 0,
+   "next": "Arizona State (RB)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2011,
+   "team": "illinois",
+   "coach": "Ron Zook",
+   "age": 57,
+   "out": 2,
+   "next": "Green Bay Packers (Special teams assistant)",
+   "kind": "position coach",
+   "level": "NFL",
+   "television": true
+  },
+  {
+   "season": 2011,
+   "team": "uab",
+   "coach": "Neil Callaway",
+   "age": 56,
+   "out": 1,
+   "next": "Western Kentucky (OL)",
+   "kind": "position coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2011,
+   "team": "kansas",
+   "coach": "Turner Gill",
+   "age": 49,
+   "out": 0,
+   "next": "Liberty",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2011,
+   "team": "arizona state",
+   "coach": "Dennis Erickson",
+   "age": 64,
+   "out": 0,
+   "next": "South Albany HS (OR) (Volunteer assistant)",
+   "kind": "position coach",
+   "level": "high school"
+  },
+  {
+   "season": 2011,
+   "team": "ucla",
+   "coach": "Rick Neuheisel",
+   "age": 50,
+   "out": 7,
+   "next": "Arizona Hotshots (Head coach)",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": true
+  },
+  {
+   "season": 2011,
+   "team": "washington state",
+   "coach": "Paul Wulff",
+   "age": 44,
+   "out": 0,
+   "next": "San Francisco 49ers (OA)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2011,
+   "team": "texas a m",
+   "coach": "Mike Sherman",
+   "age": 57,
+   "out": 0,
+   "next": "Miami Dolphins (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2011,
+   "team": "colorado state",
+   "coach": "Steve Fairchild",
+   "age": 53,
+   "out": 0,
+   "next": "San Diego Chargers (OA)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2011,
+   "team": "fresno state",
+   "coach": "Pat Hill",
+   "age": 60,
+   "out": 0,
+   "next": "Atlanta Falcons (Offensive line coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2011,
+   "team": "arkansas",
+   "coach": "Bobby Petrino",
+   "age": 50,
+   "out": 1,
+   "next": "Western Kentucky",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2012,
+   "team": "idaho",
+   "coach": "Robb Akey",
+   "age": 46,
+   "out": 1,
+   "next": "Minnesota Vikings (ADL)",
+   "kind": "position coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2012,
+   "team": "tennessee",
+   "coach": "Derek Dooley",
+   "age": 44,
+   "out": 0,
+   "next": "Dallas Cowboys (Wide receivers coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2012,
+   "team": "kentucky",
+   "coach": "Joker Phillips",
+   "age": 49,
+   "out": 0,
+   "next": "Florida (WR/RC)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2012,
+   "team": "western michigan",
+   "coach": "Bill Cubit",
+   "age": 59,
+   "out": 0,
+   "next": "Illinois (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2012,
+   "team": "california",
+   "coach": "Jeff Tedford",
+   "age": 51,
+   "out": 1,
+   "next": "Tampa Bay Buccaneers (OC)",
+   "kind": "coordinator",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2012,
+   "team": "arkansas",
+   "coach": "John L. Smith",
+   "age": 64,
+   "out": 0,
+   "next": "Fort Lewis",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2012,
+   "team": "auburn",
+   "coach": "Gene Chizik",
+   "age": 51,
+   "out": 2,
+   "next": "North Carolina (DC)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": true
+  },
+  {
+   "season": 2012,
+   "team": "boston college",
+   "coach": "Frank Spaziani",
+   "age": 65,
+   "out": 3,
+   "next": "New Mexico State (DC)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2012,
+   "team": "colorado",
+   "coach": "Jon Embree",
+   "age": 47,
+   "out": 0,
+   "next": "Cleveland Browns (Tight ends coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2012,
+   "team": "nc state",
+   "coach": "Tom O'Brien",
+   "age": 64,
+   "out": 0,
+   "next": "Virginia (AHC-O/TE)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2012,
+   "team": "purdue",
+   "coach": "Danny Hope",
+   "age": 53,
+   "out": 2,
+   "next": "South Florida (co-OC/OL)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2012,
+   "team": "southern miss",
+   "coach": "Ellis Johnson",
+   "age": 61,
+   "out": 0,
+   "next": "Auburn (DC)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2012,
+   "team": "south florida",
+   "coach": "Skip Holtz",
+   "age": 48,
+   "out": 0,
+   "next": "Louisiana Tech (Head coach)",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2012,
+   "team": "fiu",
+   "coach": "Mario Cristobal",
+   "age": 42,
+   "out": 0,
+   "next": "Alabama (AHC/OL/RC)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2013,
+   "team": "usc",
+   "coach": "Lane Kiffin",
+   "age": 38,
+   "out": 0,
+   "next": "Alabama (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2013,
+   "team": "uconn",
+   "coach": "Paul Pasqualoni",
+   "age": 64,
+   "out": 0,
+   "next": "Chicago Bears (Defensive line coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2013,
+   "team": "miami oh",
+   "coach": "Don Treadwell",
+   "age": 53,
+   "out": 0,
+   "next": "Kent State (RB)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2013,
+   "team": "florida atlantic",
+   "coach": "Carl Pelini",
+   "age": 48,
+   "out": 1,
+   "next": "Youngstown State (DC/LB)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2013,
+   "team": "eastern michigan",
+   "coach": "Ron English",
+   "age": 45,
+   "out": 2,
+   "next": "San Jose State (DC)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2013,
+   "team": "wyoming",
+   "coach": "Dave Christensen",
+   "age": 52,
+   "out": 0,
+   "next": "Utah (Offensive coordinator & tight ends coach)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2013,
+   "team": "army",
+   "coach": "Rich Ellerson",
+   "age": 60,
+   "out": 2,
+   "next": "Jacksonville (DC)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2013,
+   "team": "umass",
+   "coach": "Charley Molnar",
+   "age": 52,
+   "out": 0,
+   "next": "Idaho (WR)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2014,
+   "team": "buffalo",
+   "coach": "Jeff Quinn",
+   "age": 52,
+   "out": 0,
+   "next": "Notre Dame (offensive analyst)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2014,
+   "team": "houston",
+   "coach": "Tony Levine",
+   "age": 42,
+   "out": 1,
+   "next": "Western Kentucky (ST/TE)",
+   "kind": "position coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2014,
+   "team": "kansas",
+   "coach": "Charlie Weis",
+   "age": 58,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2014,
+   "team": "michigan",
+   "coach": "Brady Hoke",
+   "age": 56,
+   "out": 1,
+   "next": "Oregon (DC)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2014,
+   "team": "nebraska",
+   "coach": "Bo Pelini",
+   "age": 47,
+   "out": 0,
+   "next": "Youngstown State",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2014,
+   "team": "tulsa",
+   "coach": "Bill Blankenship",
+   "age": 58,
+   "out": 1,
+   "next": "Fayetteville HS (AR)",
+   "kind": "position coach",
+   "level": "high school",
+   "television": false
+  },
+  {
+   "season": 2015,
+   "team": "east carolina",
+   "coach": "Ruffin McNeill",
+   "age": 57,
+   "out": 0,
+   "next": "Virginia (AHC/DL)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2015,
+   "team": "georgia",
+   "coach": "Mark Richt",
+   "age": 55,
+   "out": 0,
+   "next": "Miami (FL)",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2015,
+   "team": "hawaii",
+   "coach": "Norm Chow",
+   "age": 69,
+   "out": 0,
+   "next": "Mira Costa HS (CA) (Assistant)",
+   "kind": "position coach",
+   "level": "high school"
+  },
+  {
+   "season": 2015,
+   "team": "illinois",
+   "coach": "Tim Beckman",
+   "age": 50,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2015,
+   "team": "illinois",
+   "coach": "Bill Cubit",
+   "age": 62,
+   "out": 1,
+   "next": "Martin County HS (FL)",
+   "kind": "head coach",
+   "level": "high school",
+   "television": false
+  },
+  {
+   "season": 2015,
+   "team": "iowa state",
+   "coach": "Paul Rhoads",
+   "age": 48,
+   "out": 0,
+   "next": "Arkansas (DB)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2015,
+   "team": "ul monroe",
+   "coach": "Todd Berry",
+   "age": 55,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2015,
+   "team": "maryland",
+   "coach": "Randy Edsall",
+   "age": 57,
+   "out": 1,
+   "next": "UConn",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2015,
+   "team": "miami",
+   "coach": "Al Golden",
+   "age": 46,
+   "out": 0,
+   "next": "Detroit Lions (Tight ends coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2015,
+   "team": "north texas",
+   "coach": "Dan McCarney",
+   "age": 62,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2015,
+   "team": "rutgers",
+   "coach": "Kyle Flood",
+   "age": 44,
+   "out": 1,
+   "next": "Atlanta Falcons (AOL)",
+   "kind": "position coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2015,
+   "team": "syracuse",
+   "coach": "Scott Shafer",
+   "age": 48,
+   "out": 1,
+   "next": "Middle Tennessee (DC/S)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2015,
+   "team": "tulane",
+   "coach": "Curtis Johnson",
+   "age": 54,
+   "out": 0,
+   "next": "Chicago Bears (Wide receivers coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2015,
+   "team": "usc",
+   "coach": "Steve Sarkisian",
+   "age": 41,
+   "out": 0,
+   "next": "Alabama (Offensive assistant/Interim offensive coordinator)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2015,
+   "team": "baylor",
+   "coach": "Art Briles",
+   "age": 60,
+   "out": 2,
+   "next": "Guelfi Firenze",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2016,
+   "team": "fiu",
+   "coach": "Ron Turner",
+   "age": 63,
+   "out": 0,
+   "next": "Carolina Panthers (Offensive consultant)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2016,
+   "team": "fresno state",
+   "coach": "Tim DeRuyter",
+   "age": 53,
+   "out": 0,
+   "next": "California (DC/ILB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2016,
+   "team": "georgia state",
+   "coach": "Trent Miles",
+   "age": 53,
+   "out": 0,
+   "next": "Philadelphia Eagles (Offensive quality control/assistant running backs coach)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2016,
+   "team": "lsu",
+   "coach": "Les Miles",
+   "age": 63,
+   "out": 2,
+   "next": "Kansas",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2016,
+   "team": "purdue",
+   "coach": "Darrell Hazell",
+   "age": 52,
+   "out": 0,
+   "next": "Minnesota Vikings (WR)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2016,
+   "team": "california",
+   "coach": "Sonny Dykes",
+   "age": 47,
+   "out": 0,
+   "next": "TCU (off. analyst)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2016,
+   "team": "florida atlantic",
+   "coach": "Charlie Partridge",
+   "age": 43,
+   "out": 0,
+   "next": "Pittsburgh (DL)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2016,
+   "team": "minnesota",
+   "coach": "Tracy Claeys",
+   "age": 48,
+   "out": 1,
+   "next": "Washington State (DC)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2016,
+   "team": "san jose state",
+   "coach": "Ron Caragher",
+   "age": 49,
+   "out": 1,
+   "next": "San Diego State (abbrOCRCOn-campus recruiting coordinator)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2016,
+   "team": "texas",
+   "coach": "Charlie Strong",
+   "age": 56,
+   "out": 0,
+   "next": "South Florida (Head coach)",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2016,
+   "team": "uconn",
+   "coach": "Bob Diaco",
+   "age": 43,
+   "out": 0,
+   "next": "Nebraska (DC)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2017,
+   "team": "georgia southern",
+   "coach": "Tyson Summers",
+   "age": 37,
+   "out": 0,
+   "next": "Georgia (DQC)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2017,
+   "team": "florida",
+   "coach": "Jim McElwain",
+   "age": 55,
+   "out": 0,
+   "next": "Michigan (WR)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2017,
+   "team": "tennessee",
+   "coach": "Butch Jones",
+   "age": 49,
+   "out": 0,
+   "next": "Alabama (OA)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2017,
+   "team": "ucla",
+   "coach": "Jim Mora",
+   "age": 56,
+   "out": 3,
+   "next": "UConn (OA)",
+   "kind": "off the field",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2017,
+   "team": "kent state",
+   "coach": "Paul Haynes",
+   "age": 48,
+   "out": 0,
+   "next": "Michigan State (DB)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2017,
+   "team": "arkansas",
+   "coach": "Bret Bielema",
+   "age": 47,
+   "out": 0,
+   "next": "New England Patriots (consultant)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2017,
+   "team": "nebraska",
+   "coach": "Mike Riley",
+   "age": 64,
+   "out": 0,
+   "next": "Oregon State (Consultant)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2017,
+   "team": "rice",
+   "coach": "David Bailiff",
+   "age": 59,
+   "out": 1,
+   "next": "Texas A&M–Commerce",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2017,
+   "team": "texas a m",
+   "coach": "Kevin Sumlin",
+   "age": 53,
+   "out": 0,
+   "next": "Arizona (Head coach)",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2017,
+   "team": "louisiana",
+   "coach": "Mark Hudspeth",
+   "age": 49,
+   "out": 0,
+   "next": "Mississippi State (AHC/TE)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2017,
+   "team": "arizona",
+   "coach": "Rich Rodriguez",
+   "age": 54,
+   "out": 1,
+   "next": "Ole Miss (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2018,
+   "team": "bowling green",
+   "coach": "Mike Jinks",
+   "age": 46,
+   "out": 0,
+   "next": "USC (RB)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2018,
+   "team": "maryland",
+   "coach": "D. J. Durkin",
+   "age": 40,
+   "out": 0,
+   "next": "Atlanta Falcons (consultant)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2018,
+   "team": "louisville",
+   "coach": "Bobby Petrino",
+   "age": 57,
+   "out": 1,
+   "next": "Missouri State",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2018,
+   "team": "colorado",
+   "coach": "Mike MacIntyre",
+   "age": 53,
+   "out": 0,
+   "next": "Ole Miss (DC/S)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2018,
+   "team": "texas state",
+   "coach": "Everett Withers",
+   "age": 55,
+   "out": 0,
+   "next": "New York Giants (DB)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2018,
+   "team": "east carolina",
+   "coach": "Scottie Montgomery",
+   "age": 40,
+   "out": 0,
+   "next": "Maryland (Offensive coordinator & quarterbacks coach)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2018,
+   "team": "kansas",
+   "coach": "David Beaty",
+   "age": 48,
+   "out": 0,
+   "next": "Texas (Consultant)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2018,
+   "team": "charlotte",
+   "coach": "Brad Lambert",
+   "age": 53,
+   "out": 0,
+   "next": "Marshall (DC/LB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2018,
+   "team": "central michigan",
+   "coach": "John Bonamego",
+   "age": 55,
+   "out": 0,
+   "next": "Detroit Lions (Special teams coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2018,
+   "team": "north carolina",
+   "coach": "Larry Fedora",
+   "age": 56,
+   "out": 0,
+   "next": "Texas (analyst)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2018,
+   "team": "texas tech",
+   "coach": "Kliff Kingsbury",
+   "age": 39,
+   "out": 0,
+   "next": "Arizona Cardinals (Head coach)",
+   "kind": "head coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2018,
+   "team": "akron",
+   "coach": "Terry Bowden",
+   "age": 62,
+   "out": 0,
+   "next": "Clemson (GA)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2018,
+   "team": "houston",
+   "coach": "Major Applewhite",
+   "age": 40,
+   "out": 0,
+   "next": "Alabama (analyst)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2019,
+   "team": "rutgers",
+   "coach": "Chris Ash",
+   "age": 46,
+   "out": 0,
+   "next": "Texas (DC/S)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2019,
+   "team": "florida state",
+   "coach": "Willie Taggart",
+   "age": 43,
+   "out": 0,
+   "next": "Florida Atlantic (Head coach)",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2019,
+   "team": "arkansas",
+   "coach": "Chad Morris",
+   "age": 51,
+   "out": 0,
+   "next": "Auburn (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2019,
+   "team": "boston college",
+   "coach": "Steve Addazio",
+   "age": 60,
+   "out": 0,
+   "next": "Colorado State",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2019,
+   "team": "missouri",
+   "coach": "Barry Odom",
+   "age": 43,
+   "out": 0,
+   "next": "Arkansas (AHC/DC/S)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2019,
+   "team": "utsa",
+   "coach": "Frank Wilson",
+   "age": 46,
+   "out": 0,
+   "next": "McNeese State",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2019,
+   "team": "south florida",
+   "coach": "Charlie Strong",
+   "age": 59,
+   "out": 0,
+   "next": "Alabama (Defensive analyst)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2019,
+   "team": "ole miss",
+   "coach": "Matt Luke",
+   "age": 43,
+   "out": 0,
+   "next": "Georgia (AHC/OL)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2019,
+   "team": "mississippi state",
+   "coach": "Joe Moorhead",
+   "age": 46,
+   "out": 0,
+   "next": "Oregon (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2020,
+   "team": "south carolina",
+   "coach": "Will Muschamp",
+   "age": 49,
+   "out": 0,
+   "next": "Georgia (STC)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2020,
+   "team": "vanderbilt",
+   "coach": "Derek Mason",
+   "age": 51,
+   "out": 0,
+   "next": "Auburn (DC)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2020,
+   "team": "illinois",
+   "coach": "Lovie Smith",
+   "age": 62,
+   "out": 0,
+   "next": "Houston Texans (Associate head coach & defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2020,
+   "team": "auburn",
+   "coach": "Gus Malzahn",
+   "age": 55,
+   "out": 0,
+   "next": "UCF",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2020,
+   "team": "south alabama",
+   "coach": "Steve Campbell",
+   "age": 54,
+   "out": 0,
+   "next": "UMS-Wright (AL) (volunteer)",
+   "kind": "position coach",
+   "level": "high school"
+  },
+  {
+   "season": 2020,
+   "team": "ul monroe",
+   "coach": "Matt Viator",
+   "age": 57,
+   "out": 0,
+   "next": "Louisiana (QC)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2020,
+   "team": "arizona",
+   "coach": "Kevin Sumlin",
+   "age": 56,
+   "out": 0,
+   "next": "Alabama (Analyst)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2020,
+   "team": "texas",
+   "coach": "Tom Herman",
+   "age": 45,
+   "out": 0,
+   "next": "Chicago Bears (offensive analyst)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2020,
+   "team": "marshall",
+   "coach": "Doc Holliday",
+   "age": 63,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2020,
+   "team": "tennessee",
+   "coach": "Jeremy Pruitt",
+   "age": 46,
+   "out": 0,
+   "next": "New York Giants (Senior defensive assistant)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2020,
+   "team": "kansas",
+   "coach": "Les Miles",
+   "age": 67,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2021,
+   "team": "usc",
+   "coach": "Clay Helton",
+   "age": 49,
+   "out": 0,
+   "next": "Georgia Southern",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2021,
+   "team": "georgia southern",
+   "coach": "Chad Lunsford",
+   "age": 44,
+   "out": 0,
+   "next": "Florida Atlantic (ST/TE)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2021,
+   "team": "washington state",
+   "coach": "Nick Rolovich",
+   "age": 42,
+   "out": 3,
+   "next": "California (Senior offensive assistant)",
+   "kind": "off the field",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2021,
+   "team": "texas tech",
+   "coach": "Matt Wells",
+   "age": 48,
+   "out": 0,
+   "next": "Oklahoma (OA)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2021,
+   "team": "tcu",
+   "coach": "Gary Patterson",
+   "age": 61,
+   "out": 0,
+   "next": "Texas (special assistant to HC)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2021,
+   "team": "akron",
+   "coach": "Tom Arth",
+   "age": 40,
+   "out": 0,
+   "next": "Los Angeles Chargers (Pass game specialist)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2021,
+   "team": "umass",
+   "coach": "Walt Bell",
+   "age": 37,
+   "out": 0,
+   "next": "Indiana (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2021,
+   "team": "washington",
+   "coach": "Jimmy Lake",
+   "age": 45,
+   "out": 1,
+   "next": "Los Angeles Rams (Assistant head coach)",
+   "kind": "position coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2021,
+   "team": "virginia tech",
+   "coach": "Justin Fuente",
+   "age": 45,
+   "out": 1,
+   "next": "Indiana (analyst)",
+   "kind": "off the field",
+   "level": "college or other",
+   "television": true
+  },
+  {
+   "season": 2021,
+   "team": "florida",
+   "coach": "Dan Mullen",
+   "age": 49,
+   "out": 3,
+   "next": "UNLV",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": true
+  },
+  {
+   "season": 2021,
+   "team": "troy",
+   "coach": "Chip Lindsey",
+   "age": 47,
+   "out": 0,
+   "next": "UCF (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2021,
+   "team": "lsu",
+   "coach": "Ed Orgeron",
+   "age": 60,
+   "out": 4,
+   "next": "LSU (special assistant to recruiting and defense)",
+   "kind": "off the field",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2021,
+   "team": "miami",
+   "coach": "Manny Diaz",
+   "age": 47,
+   "out": 0,
+   "next": "Penn State (DC/LB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2021,
+   "team": "louisiana tech",
+   "coach": "Skip Holtz",
+   "age": 57,
+   "out": 0,
+   "next": "Birmingham Stallions (Head coach/offensive coordinator & quarterbacks coach)",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2021,
+   "team": "new mexico state",
+   "coach": "Doug Martin",
+   "age": 58,
+   "out": 1,
+   "next": "New Orleans Breakers (OC/WR)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2021,
+   "team": "duke",
+   "coach": "David Cutcliffe",
+   "age": 67,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2021,
+   "team": "temple",
+   "coach": "Rod Carey",
+   "age": 50,
+   "out": 0,
+   "next": "Indiana (QC/OL)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2021,
+   "team": "colorado state",
+   "coach": "Steve Addazio",
+   "age": 62,
+   "out": 0,
+   "next": "Texas A&M (OL)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2022,
+   "team": "nebraska",
+   "coach": "Scott Frost",
+   "age": 47,
+   "out": 1,
+   "next": "Los Angeles Rams (Senior analyst)",
+   "kind": "off the field",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2022,
+   "team": "arizona state",
+   "coach": "Herm Edwards",
+   "age": 68,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2022,
+   "team": "georgia tech",
+   "coach": "Geoff Collins",
+   "age": 51,
+   "out": 1,
+   "next": "North Carolina (DC)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2022,
+   "team": "colorado",
+   "coach": "Karl Dorrell",
+   "age": 59,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2022,
+   "team": "wisconsin",
+   "coach": "Paul Chryst",
+   "age": 57,
+   "out": 0,
+   "next": "Texas (OA/special asst. to HC)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2022,
+   "team": "charlotte",
+   "coach": "Will Healy",
+   "age": 37,
+   "out": 0,
+   "next": "UCF (AHC/OA/adv.)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2022,
+   "team": "auburn",
+   "coach": "Bryan Harsin",
+   "age": 46,
+   "out": 2,
+   "next": "California (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2022,
+   "team": "south florida",
+   "coach": "Jeff Scott",
+   "age": 42,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2022,
+   "team": "north texas",
+   "coach": "Seth Littrell",
+   "age": 44,
+   "out": 0,
+   "next": "Oklahoma (OA)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2022,
+   "team": "florida atlantic",
+   "coach": "Willie Taggart",
+   "age": 46,
+   "out": 0,
+   "next": "Baltimore Ravens (Running backs coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2022,
+   "team": "tulsa",
+   "coach": "Philip Montgomery",
+   "age": 51,
+   "out": 0,
+   "next": "Auburn (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2022,
+   "team": "texas state",
+   "coach": "Jake Spavital",
+   "age": 37,
+   "out": 0,
+   "next": "California (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2022,
+   "team": "western michigan",
+   "coach": "Tim Lester",
+   "age": 45,
+   "out": 0,
+   "next": "Green Bay Packers (Senior analyst)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2022,
+   "team": "unlv",
+   "coach": "Marcus Arroyo",
+   "age": 42,
+   "out": 1,
+   "next": "Arizona State\n(OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2022,
+   "team": "navy",
+   "coach": "Ken Niumatalolo",
+   "age": 57,
+   "out": 0,
+   "next": "UCLA (TE)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2022,
+   "team": "northwestern",
+   "coach": "Pat Fitzgerald",
+   "age": 48,
+   "out": 0,
+   "next": "Loyola Academy (IL) (volunteer assistant)",
+   "kind": "position coach",
+   "level": "high school"
+  },
+  {
+   "season": 2023,
+   "team": "michigan state",
+   "coach": "Mel Tucker",
+   "age": 51,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2023,
+   "team": "texas a m",
+   "coach": "Jimbo Fisher",
+   "age": 58,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2023,
+   "team": "boise state",
+   "coach": "Andy Avalos",
+   "age": 42,
+   "out": 0,
+   "next": "TCU (DC)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2023,
+   "team": "mississippi state",
+   "coach": "Zach Arnett",
+   "age": 37,
+   "out": 0,
+   "next": "Ole Miss (analyst)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2023,
+   "team": "syracuse",
+   "coach": "Dino Babers",
+   "age": 62,
+   "out": 0,
+   "next": "Arizona (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2023,
+   "team": "new mexico",
+   "coach": "Danny Gonzales",
+   "age": 47,
+   "out": 0,
+   "next": "Arizona (LB/ST)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2023,
+   "team": "houston",
+   "coach": "Dana Holgorsen",
+   "age": 52,
+   "out": 0,
+   "next": "TCU (DA)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2023,
+   "team": "utep",
+   "coach": "Dana Dimel",
+   "age": 61,
+   "out": 0,
+   "next": "Illinois (senior off. assistant)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2023,
+   "team": "ul monroe",
+   "coach": "Terry Bowden",
+   "age": 67,
+   "out": 0,
+   "next": "Delhi Charter School (LA) (assistant)",
+   "kind": "position coach",
+   "level": "high school"
+  },
+  {
+   "season": 2023,
+   "team": "middle tennessee",
+   "coach": "Rick Stockstill",
+   "age": 66,
+   "out": 0,
+   "next": "Florida State (OA)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2023,
+   "team": "nevada",
+   "coach": "Ken Wilson",
+   "age": 59,
+   "out": 0,
+   "next": "TCU (LB)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2023,
+   "team": "utah state",
+   "coach": "Blake Anderson",
+   "age": 54,
+   "out": 1,
+   "next": "Southern Miss (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2008,
+   "team": "CLE",
+   "coach": "Romeo Crennel",
+   "age": 61,
+   "out": 1,
+   "next": "Kansas City Chiefs (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2008,
+   "team": "DEN",
+   "coach": "Mike Shanahan",
+   "age": 56,
+   "out": 1,
+   "next": "Washington Redskins (Head coach)",
+   "kind": "head coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2008,
+   "team": "DET",
+   "coach": "Rod Marinelli",
+   "age": 59,
+   "out": 0,
+   "next": "Chicago Bears (Assistant head coach & defensive line coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2008,
+   "team": "KC",
+   "coach": "Herm Edwards",
+   "age": 54,
+   "out": 9,
+   "next": "Arizona State (Head coach)",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": true
+  },
+  {
+   "season": 2008,
+   "team": "LA",
+   "coach": "Scott Linehan",
+   "age": 45,
+   "out": 0,
+   "next": "Detroit Lions (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2008,
+   "team": "LV",
+   "coach": "Lane Kiffin",
+   "age": 33,
+   "out": 0,
+   "next": "Tennessee",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2008,
+   "team": "NYJ",
+   "coach": "Eric Mangini",
+   "age": 37,
+   "out": 0,
+   "next": "Cleveland Browns (Head coach)",
+   "kind": "head coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2008,
+   "team": "SF",
+   "coach": "Mike Nolan",
+   "age": 49,
+   "out": 0,
+   "next": "Denver Broncos (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2008,
+   "team": "TB",
+   "coach": "Jon Gruden",
+   "age": 45,
+   "out": 9,
+   "next": "Oakland / Las Vegas Raiders (Head coach)",
+   "kind": "head coach",
+   "level": "NFL",
+   "television": true
+  },
+  {
+   "season": 2009,
+   "team": "BUF",
+   "coach": "Dick Jauron",
+   "age": 59,
+   "out": 0,
+   "next": "Philadelphia Eagles (Senior assistant & defensive backs coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2009,
+   "team": "SEA",
+   "coach": "Jim Mora",
+   "age": 48,
+   "out": 2,
+   "next": "UCLA",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": true
+  },
+  {
+   "season": 2009,
+   "team": "WAS",
+   "coach": "Jim Zorn",
+   "age": 56,
+   "out": 0,
+   "next": "Baltimore Ravens (<BR>Quarterbacks coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2010,
+   "team": "CAR",
+   "coach": "John Fox",
+   "age": 55,
+   "out": 0,
+   "next": "Denver Broncos (Head coach)",
+   "kind": "head coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2010,
+   "team": "CLE",
+   "coach": "Eric Mangini",
+   "age": 39,
+   "out": 2,
+   "next": "San Francisco 49ers (Offensive consultant)",
+   "kind": "off the field",
+   "level": "NFL",
+   "television": true
+  },
+  {
+   "season": 2010,
+   "team": "DAL",
+   "coach": "Wade Phillips",
+   "age": 63,
+   "out": 0,
+   "next": "Houston Texans (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2010,
+   "team": "DEN",
+   "coach": "Josh McDaniels",
+   "age": 34,
+   "out": 0,
+   "next": "St. Louis Rams (Offensive coordinator & quarterbacks coach)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2010,
+   "team": "LV",
+   "coach": "Tom Cable",
+   "age": 46,
+   "out": 0,
+   "next": "Seattle Seahawks (Assistant head coach & offensive line coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2010,
+   "team": "MIN",
+   "coach": "Brad Childress",
+   "age": 54,
+   "out": 1,
+   "next": "Cleveland Browns (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2010,
+   "team": "SF",
+   "coach": "Mike Singletary",
+   "age": 52,
+   "out": 0,
+   "next": "Minnesota Vikings (Special assistant head coach & linebackers coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2010,
+   "team": "TEN",
+   "coach": "Jeff Fisher",
+   "age": 52,
+   "out": 1,
+   "next": "St. Louis / Los Angeles Rams (Head coach)",
+   "kind": "head coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2011,
+   "team": "IND",
+   "coach": "Jim Caldwell",
+   "age": 56,
+   "out": 0,
+   "next": "Baltimore Ravens (Quarterbacks coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2011,
+   "team": "JAX",
+   "coach": "Jack Del Rio",
+   "age": 48,
+   "out": 0,
+   "next": "Denver Broncos (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2011,
+   "team": "KC",
+   "coach": "Todd Haley",
+   "age": 44,
+   "out": 0,
+   "next": "Pittsburgh Steelers (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2011,
+   "team": "LA",
+   "coach": "Steve Spagnuolo",
+   "age": 52,
+   "out": 0,
+   "next": "New Orleans Saints (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2011,
+   "team": "LV",
+   "coach": "Hue Jackson",
+   "age": 46,
+   "out": 0,
+   "next": "Cincinnati Bengals (Secondary assistant & special teams assistant coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2011,
+   "team": "MIA",
+   "coach": "Tony Sparano",
+   "age": 50,
+   "out": 0,
+   "next": "New York Jets (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2011,
+   "team": "TB",
+   "coach": "Raheem Morris",
+   "age": 35,
+   "out": 0,
+   "next": "Washington Redskins (Defensive backs coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2012,
+   "team": "ARI",
+   "coach": "Ken Whisenhunt",
+   "age": 50,
+   "out": 0,
+   "next": "San Diego Chargers (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2012,
+   "team": "BUF",
+   "coach": "Chan Gailey",
+   "age": 60,
+   "out": 2,
+   "next": "New York Jets (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2012,
+   "team": "CHI",
+   "coach": "Lovie Smith",
+   "age": 54,
+   "out": 1,
+   "next": "Tampa Bay Buccaneers (Head coach)",
+   "kind": "head coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2012,
+   "team": "CLE",
+   "coach": "Pat Shurmur",
+   "age": 47,
+   "out": 0,
+   "next": "Philadelphia Eagles (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2012,
+   "team": "JAX",
+   "coach": "Mike Mularkey",
+   "age": 51,
+   "out": 1,
+   "next": "Tennessee Titans (Tight ends coach)",
+   "kind": "position coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2012,
+   "team": "KC",
+   "coach": "Romeo Crennel",
+   "age": 65,
+   "out": 1,
+   "next": "Houston Texans (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2012,
+   "team": "LAC",
+   "coach": "Norv Turner",
+   "age": 60,
+   "out": 0,
+   "next": "Cleveland Browns (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2012,
+   "team": "PHI",
+   "coach": "Andy Reid",
+   "age": 54,
+   "out": 0,
+   "next": "Kansas City Chiefs (Head coach)",
+   "kind": "head coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2013,
+   "team": "CLE",
+   "coach": "Rob Chudzinski",
+   "age": 45,
+   "out": 0,
+   "next": "Indianapolis Colts (Associate head coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2013,
+   "team": "DET",
+   "coach": "Jim Schwartz",
+   "age": 47,
+   "out": 0,
+   "next": "Buffalo Bills (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2013,
+   "team": "HOU",
+   "coach": "Gary Kubiak",
+   "age": 52,
+   "out": 0,
+   "next": "Baltimore Ravens (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2013,
+   "team": "MIN",
+   "coach": "Leslie Frazier",
+   "age": 54,
+   "out": 0,
+   "next": "Tampa Bay Buccaneers (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2013,
+   "team": "TB",
+   "coach": "Greg Schiano",
+   "age": 47,
+   "out": 2,
+   "next": "Ohio State (AHC/DC)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2013,
+   "team": "TEN",
+   "coach": "Mike Munchak",
+   "age": 53,
+   "out": 0,
+   "next": "Pittsburgh Steelers (Offensive line coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2013,
+   "team": "WAS",
+   "coach": "Mike Shanahan",
+   "age": 61,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2014,
+   "team": "ATL",
+   "coach": "Mike Smith",
+   "age": 55,
+   "out": 1,
+   "next": "Tampa Bay Buccaneers (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2014,
+   "team": "CHI",
+   "coach": "Marc Trestman",
+   "age": 58,
+   "out": 0,
+   "next": "Baltimore Ravens (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2014,
+   "team": "DEN",
+   "coach": "John Fox",
+   "age": 59,
+   "out": 0,
+   "next": "Chicago Bears (Head coach)",
+   "kind": "head coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2014,
+   "team": "LV",
+   "coach": "Dennis Allen",
+   "age": 42,
+   "out": 0,
+   "next": "New Orleans Saints (Senior defensive assistant)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2014,
+   "team": "NYJ",
+   "coach": "Rex Ryan",
+   "age": 52,
+   "out": 0,
+   "next": "Buffalo Bills (Head coach)",
+   "kind": "head coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2014,
+   "team": "SF",
+   "coach": "Jim Harbaugh",
+   "age": 51,
+   "out": 0,
+   "next": "Michigan (Head coach)",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2015,
+   "team": "CLE",
+   "coach": "Mike Pettine",
+   "age": 49,
+   "out": 1,
+   "next": "Seattle Seahawks (Consultant)",
+   "kind": "off the field",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2015,
+   "team": "MIA",
+   "coach": "Joe Philbin",
+   "age": 54,
+   "out": 0,
+   "next": "Indianapolis Colts (Assistant head coach & offensive line coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2015,
+   "team": "NYG",
+   "coach": "Tom Coughlin",
+   "age": 69,
+   "out": 7,
+   "next": "Las Vegas Raiders (Consultant)",
+   "kind": "off the field",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2015,
+   "team": "PHI",
+   "coach": "Chip Kelly",
+   "age": 52,
+   "out": 0,
+   "next": "San Francisco 49ers",
+   "kind": "head coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2015,
+   "team": "SF",
+   "coach": "Jim Tomsula",
+   "age": 47,
+   "out": 1,
+   "next": "Washington Redskins (Defensive line coach)",
+   "kind": "position coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2015,
+   "team": "TB",
+   "coach": "Lovie Smith",
+   "age": 57,
+   "out": 0,
+   "next": "Illinois (Head coach)",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2015,
+   "team": "TEN",
+   "coach": "Ken Whisenhunt",
+   "age": 53,
+   "out": 0,
+   "next": "San Diego / Los Angeles Chargers (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2016,
+   "team": "BUF",
+   "coach": "Rex Ryan",
+   "age": 54,
+   "out": null,
+   "next": null,
+   "television": true
+  },
+  {
+   "season": 2016,
+   "team": "JAX",
+   "coach": "Gus Bradley",
+   "age": 50,
+   "out": 0,
+   "next": "Los Angeles Chargers (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2016,
+   "team": "LA",
+   "coach": "Jeff Fisher",
+   "age": 58,
+   "out": 4,
+   "next": "Tennessee State (Advisor)",
+   "kind": "off the field",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2016,
+   "team": "LAC",
+   "coach": "Mike McCoy",
+   "age": 44,
+   "out": 0,
+   "next": "Denver Broncos (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2016,
+   "team": "SF",
+   "coach": "Chip Kelly",
+   "age": 53,
+   "out": 1,
+   "next": "UCLA",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": true
+  },
+  {
+   "season": 2017,
+   "team": "CHI",
+   "coach": "John Fox",
+   "age": 62,
+   "out": 4,
+   "next": "Indianapolis Colts (Senior defensive assistant)",
+   "kind": "off the field",
+   "level": "NFL",
+   "television": true
+  },
+  {
+   "season": 2017,
+   "team": "DET",
+   "coach": "Jim Caldwell",
+   "age": 62,
+   "out": 1,
+   "next": "Miami Dolphins (Assistant head coach & quarterbacks coach)",
+   "kind": "position coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2017,
+   "team": "IND",
+   "coach": "Chuck Pagano",
+   "age": 57,
+   "out": 1,
+   "next": "Chicago Bears (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2017,
+   "team": "LV",
+   "coach": "Jack Del Rio",
+   "age": 54,
+   "out": 2,
+   "next": "Washington Football Team / Commanders (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL",
+   "television": true
+  },
+  {
+   "season": 2017,
+   "team": "NYG",
+   "coach": "Ben McAdoo",
+   "age": 40,
+   "out": 2,
+   "next": "Jacksonville Jaguars (Quarterbacks coach)",
+   "kind": "position coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2017,
+   "team": "TEN",
+   "coach": "Mike Mularkey",
+   "age": 56,
+   "out": 1,
+   "next": "Atlanta Falcons (Tight ends coach)",
+   "kind": "position coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2018,
+   "team": "ARI",
+   "coach": "Steve Wilks",
+   "age": 49,
+   "out": 0,
+   "next": "Cleveland Browns (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2018,
+   "team": "CIN",
+   "coach": "Marvin Lewis",
+   "age": 60,
+   "out": 0,
+   "next": "Arizona State (Special advisor)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2018,
+   "team": "CLE",
+   "coach": "Hue Jackson",
+   "age": 53,
+   "out": 2,
+   "next": "Tennessee State (Offensive coordinator & quarterbacks coach)",
+   "kind": "coordinator",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2018,
+   "team": "DEN",
+   "coach": "Vance Joseph",
+   "age": 46,
+   "out": 0,
+   "next": "Arizona Cardinals (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2018,
+   "team": "GB",
+   "coach": "Mike McCarthy",
+   "age": 55,
+   "out": 1,
+   "next": "Dallas Cowboys (Head coach)",
+   "kind": "head coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2018,
+   "team": "MIA",
+   "coach": "Adam Gase",
+   "age": 40,
+   "out": 0,
+   "next": "New York Jets (Head coach)",
+   "kind": "head coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2018,
+   "team": "NYJ",
+   "coach": "Todd Bowles",
+   "age": 55,
+   "out": 0,
+   "next": "Tampa Bay Buccaneers (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2018,
+   "team": "TB",
+   "coach": "Dirk Koetter",
+   "age": 59,
+   "out": 0,
+   "next": "Atlanta Falcons (OC)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2019,
+   "team": "CAR",
+   "coach": "Ron Rivera",
+   "age": 57,
+   "out": 0,
+   "next": "Washington Redskins / Football Team / Commanders (Head coach)",
+   "kind": "head coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2019,
+   "team": "CLE",
+   "coach": "Freddie Kitchens",
+   "age": 45,
+   "out": 0,
+   "next": "New York Giants (Tight ends coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2019,
+   "team": "DAL",
+   "coach": "Jason Garrett",
+   "age": 53,
+   "out": 0,
+   "next": "New York Giants (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2019,
+   "team": "NYG",
+   "coach": "Pat Shurmur",
+   "age": 54,
+   "out": 0,
+   "next": "Denver Broncos (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2019,
+   "team": "WAS",
+   "coach": "Jay Gruden",
+   "age": 52,
+   "out": 0,
+   "next": "Jacksonville Jaguars (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2020,
+   "team": "ATL",
+   "coach": "Dan Quinn",
+   "age": 50,
+   "out": 0,
+   "next": "Dallas Cowboys (Defensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2020,
+   "team": "DET",
+   "coach": "Matt Patricia",
+   "age": 46,
+   "out": 0,
+   "next": "New England Patriots (senior football advisor)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2020,
+   "team": "HOU",
+   "coach": "Bill O'Brien",
+   "age": 51,
+   "out": 0,
+   "next": "Alabama (OC/QB)",
+   "kind": "coordinator",
+   "level": "college or other"
+  },
+  {
+   "season": 2020,
+   "team": "JAX",
+   "coach": "Doug Marrone",
+   "age": 56,
+   "out": 0,
+   "next": "Alabama (Offensive line coach)",
+   "kind": "position coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2020,
+   "team": "LAC",
+   "coach": "Anthony Lynn",
+   "age": 52,
+   "out": 0,
+   "next": "Detroit Lions (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2020,
+   "team": "NYJ",
+   "coach": "Adam Gase",
+   "age": 42,
+   "out": 5,
+   "next": "Los Angeles Chargers (Passing game specialist)",
+   "kind": "position coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2020,
+   "team": "PHI",
+   "coach": "Doug Pederson",
+   "age": 52,
+   "out": 1,
+   "next": "Jacksonville Jaguars (Head coach)",
+   "kind": "head coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2021,
+   "team": "CHI",
+   "coach": "Matt Nagy",
+   "age": 43,
+   "out": 0,
+   "next": "Kansas City Chiefs (Senior assistant & quarterbacks coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2021,
+   "team": "DEN",
+   "coach": "Vic Fangio",
+   "age": 63,
+   "out": 0,
+   "next": "Philadelphia Eagles (Consultant)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2021,
+   "team": "HOU",
+   "coach": "David Culley",
+   "age": 66,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2021,
+   "team": "JAX",
+   "coach": "Urban Meyer",
+   "age": 57,
+   "out": null,
+   "next": null,
+   "television": true
+  },
+  {
+   "season": 2021,
+   "team": "MIA",
+   "coach": "Brian Flores",
+   "age": 40,
+   "out": 0,
+   "next": "Pittsburgh Steelers (Senior defensive assistant & linebackers coach)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2021,
+   "team": "MIN",
+   "coach": "Mike Zimmer",
+   "age": 65,
+   "out": 0,
+   "next": "Jackson State (Analyst/consultant)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2021,
+   "team": "NYG",
+   "coach": "Joe Judge",
+   "age": 40,
+   "out": 0,
+   "next": "New England Patriots (OA/QB)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2022,
+   "team": "ARI",
+   "coach": "Kliff Kingsbury",
+   "age": 43,
+   "out": 0,
+   "next": "USC (Senior offensive analyst)",
+   "kind": "off the field",
+   "level": "college or other"
+  },
+  {
+   "season": 2022,
+   "team": "CAR",
+   "coach": "Matt Rhule",
+   "age": 47,
+   "out": 0,
+   "next": "Nebraska",
+   "kind": "head coach",
+   "level": "college or other"
+  },
+  {
+   "season": 2022,
+   "team": "DEN",
+   "coach": "Nathaniel Hackett",
+   "age": 43,
+   "out": 0,
+   "next": "New York Jets (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2022,
+   "team": "HOU",
+   "coach": "Lovie Smith",
+   "age": 64,
+   "out": null,
+   "next": null,
+   "television": false
+  },
+  {
+   "season": 2022,
+   "team": "IND",
+   "coach": "Frank Reich",
+   "age": 61,
+   "out": 0,
+   "next": "Carolina Panthers (Head coach)",
+   "kind": "head coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2023,
+   "team": "ATL",
+   "coach": "Arthur Smith",
+   "age": 41,
+   "out": 0,
+   "next": "Pittsburgh Steelers (OC)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2023,
+   "team": "CAR",
+   "coach": "Chris Tabor",
+   "age": 52,
+   "out": 1,
+   "next": "Buffalo Bills (Special teams coordinator)",
+   "kind": "coordinator",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2023,
+   "team": "CAR",
+   "coach": "Frank Reich",
+   "age": 62,
+   "out": 1,
+   "next": "Stanford (Interim head coach)",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2023,
+   "team": "LAC",
+   "coach": "Brandon Staley",
+   "age": 41,
+   "out": 0,
+   "next": "San Francisco 49ers (Assistant head coach/defense)",
+   "kind": "position coach",
+   "level": "NFL"
+  },
+  {
+   "season": 2023,
+   "team": "LAC",
+   "coach": "Giff Smith",
+   "age": 55,
+   "out": 0,
+   "next": "Los Angeles Rams (Defensive line coach & run game coordinator)",
+   "kind": "coordinator",
+   "level": "NFL"
+  },
+  {
+   "season": 2023,
+   "team": "LV",
+   "coach": "Josh McDaniels",
+   "age": 47,
+   "out": 1,
+   "next": "New England Patriots (Offensive coordinator)",
+   "kind": "coordinator",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2023,
+   "team": "NE",
+   "coach": "Bill Belichick",
+   "age": 71,
+   "out": 1,
+   "next": "North Carolina",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  },
+  {
+   "season": 2023,
+   "team": "SEA",
+   "coach": "Pete Carroll",
+   "age": 72,
+   "out": 1,
+   "next": "Las Vegas Raiders (Head coach)",
+   "kind": "head coach",
+   "level": "NFL",
+   "television": false
+  },
+  {
+   "season": 2023,
+   "team": "TEN",
+   "coach": "Mike Vrabel",
+   "age": 48,
+   "out": 0,
+   "next": "Cleveland Browns (Coaching and personnel consultant)",
+   "kind": "off the field",
+   "level": "NFL"
+  },
+  {
+   "season": 2023,
+   "team": "WAS",
+   "coach": "Ron Rivera",
+   "age": 61,
+   "out": 3,
+   "next": "California (Head coach)",
+   "kind": "head coach",
+   "level": "college or other",
+   "television": false
+  }
+ ]
+}
