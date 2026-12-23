@@ -8,15 +8,15 @@ use afm_engine::player::{ProspectOptions, generate_prospect};
 use afm_engine::tendencies::Style;
 use afm_engine::training::plan::neutral;
 use afm_engine::training::rules::{Block, Frame, Tier, weekly_base};
-use afm_engine::training::seat::{focus_minutes, staff_works};
+use afm_engine::training::seat::{Plan, focus_minutes, own_week, pulled_week, staff_works};
 use afm_engine::training::week::{block_of_week, staff_week, work_out};
 use afm_engine::training::work::Role;
-use afm_engine::training::{Family, Train, cover};
+use afm_engine::training::{Family, Train, cover, family_of};
 use afm_engine::{Attr, Player, Position, Rng};
 
 #[path = "../../../docs/design/gen-2/first-change/open_learning.rs"]
 mod open_learning;
-use open_learning::{FocusHistory, FocusWeek, WorkError, focus_budget};
+use open_learning::{FocusHistory, FocusPoint, FocusWeek, WorkError, focus_budget};
 
 fn prospect(position: Position) -> Player {
     generate_prospect(&mut Rng::new("open-week"), ProspectOptions {
@@ -25,6 +25,15 @@ fn prospect(position: Position) -> Player {
         age: Some(18),
         talent_z: Some(1.0),
     })
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Attendance {
+    Full,
+    Injury,
+    Grades,
+    Rest(u8),
+    Absent,
 }
 
 /// Use AFM's college calendar, fitted staff and neutral schedules, actual
@@ -39,27 +48,57 @@ fn schedule<'a>(
     plan: (Attr, Option<Attr>),
     verified: &'a [Attr],
 ) -> FocusWeek<'a> {
+    attended_week(year, frame, train, day, role, plan, verified, Attendance::Full)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn attended_week<'a>(
+    year: &YearDates,
+    frame: &Frame,
+    train: &mut Train,
+    day: Date,
+    role: Role,
+    plan: (Attr, Option<Attr>),
+    verified: &'a [Attr],
+    attendance: Attendance,
+) -> FocusWeek<'a> {
     let games: Vec<_> = year.cfb_weeks.iter().copied()
         .filter(|&g| g >= day && g < day.add(7)).collect();
     let tier = Tier::College;
     let block = block_of_week(frame, day);
     let (team, actual) = work_out(tier, frame, day, &Style::default(), &games, false, "", false, 0);
     let normal = staff_week(tier, frame, day, &games, false, "", false, &|slot| neutral(tier, slot));
-    let minutes = if !team.own && staff_works(&normal, false) {
-        focus_minutes(&actual, &normal, &actual, role, block == Block::Camp, false, None)
-    } else {
-        0.0
+    let mut individual = Plan::default();
+    if let Attendance::Rest(days) = attendance {
+        individual.rest = days;
+    }
+    let attended = match attendance {
+        Attendance::Grades => pulled_week(&actual, &individual),
+        _ => own_week(&actual, &individual, matches!(attendance, Attendance::Injury), false),
     };
-    let focus = Focus::two(plan.0, plan.1, minutes);
+    // Price staff instruction only. Use the actual restricted schedule in
+    // both slots so the base never includes a removed drill or extra work.
+    let point = |skill| {
+        let film = family_of(skill) == Family::Mental;
+        let eligible = !team.own && !matches!(attendance, Attendance::Absent)
+            && !(matches!(attendance, Attendance::Grades) && !film)
+            && staff_works(&normal, film);
+        let minutes = if eligible {
+            focus_minutes(&attended, &normal, &attended, role, block == Block::Camp, film, None)
+        } else {
+            0.0
+        };
+        FocusPoint { skill, attended_fraction: (minutes / USUAL_FOCUS_MINUTES).min(1.0) }
+    };
+    let focus = Focus::two(plan.0, plan.1, USUAL_FOCUS_MINUTES);
     let base = weekly_base(frame, &frame.weeks(), block);
     let covered = cover(train, &base);
     let source = if role == Role::Specialist { Family::Kicking } else { Family::Technique };
     FocusWeek {
         monday: day.0,
         covered_share: covered[source as usize],
-        attended_fraction: (focus.minutes / USUAL_FOCUS_MINUTES).min(1.0),
-        first: focus.attr,
-        second: focus.second,
+        first: point(focus.attr),
+        second: focus.second.map(point),
         verified,
     }
 }
@@ -94,7 +133,9 @@ fn same_scheduled_work_ignores_only_the_changed_ceiling() {
     let mut single = before;
     let mut absent = before;
     FocusHistory::default().settle(&mut single, FocusWeek { second: None, ..week }).unwrap();
-    FocusHistory::default().settle(&mut absent, FocusWeek { attended_fraction: 0.0, ..week }).unwrap();
+    let missed = attended_week(&year, &frame, &mut Train::default(), day, Role::Starter,
+        (RouteRunning, Some(Release)), &[RouteRunning, Release], Attendance::Absent);
+    FocusHistory::default().settle(&mut absent, missed).unwrap();
     FocusHistory::default().settle(&mut low.attributes, week).unwrap();
     FocusHistory::default().settle(&mut high.attributes, other).unwrap();
     assert_eq!(low.attributes, high.attributes);
@@ -109,7 +150,7 @@ fn same_scheduled_work_ignores_only_the_changed_ceiling() {
     assert_eq!(single.get(Release), 55.0);
     assert_eq!(absent, before);
     println!("WR {:?} share={:.8} attendance={:.5} single={:.6} split={:.6} missed={:.6}",
-             day.parts(), week.covered_share, week.attended_fraction, single.get(RouteRunning),
+             day.parts(), week.covered_share, week.first.attended_fraction, single.get(RouteRunning),
              low.attributes.get(RouteRunning), absent.get(RouteRunning));
 }
 
@@ -216,7 +257,7 @@ fn college_calendar_preserves_missed_time_through_a_fresh_training_year() {
         let mut last = None;
         while day < frame.end {
             let w = schedule(&year, &frame, &mut p.train, day, role, (skill, None), &tasks);
-            let budget = focus_budget(w.covered_share, w.attended_fraction).unwrap();
+            let budget = focus_budget(w.covered_share, w.first.attended_fraction).unwrap();
             let start = p.attributes;
             ledger.settle(&mut p.attributes, w).unwrap();
             if budget > 0.0 {
@@ -239,5 +280,50 @@ fn college_calendar_preserves_missed_time_through_a_fresh_training_year() {
         assert_eq!(p.attributes, end);
         println!("{pos:?} calendar_weeks={weeks} funded={paid} units={spent:.6} rating={:.6}",
                  p.attributes.get(skill));
+    }
+}
+
+#[test]
+fn film_and_field_priority_order_does_not_change_a_corners_week() {
+    use Attr::{ManCoverage, PlayRecognition};
+    let (year, frame, day) = college();
+    let mut cb = prospect(Position::CB);
+    cb.attributes.set(ManCoverage, 55.0);
+    cb.attributes.set(PlayRecognition, 55.0);
+    let run = |first, second, attendance, verified: &[Attr]| {
+        let mut p = cb.clone();
+        let week = attended_week(&year, &frame, &mut p.train, day, Role::Backup,
+                                 (first, Some(second)), verified, attendance);
+        FocusHistory::default().settle(&mut p.attributes, week).unwrap();
+        p
+    };
+    let both = &[ManCoverage, PlayRecognition];
+    let full = run(ManCoverage, PlayRecognition, Attendance::Full, both);
+    let film = full.attributes.get(PlayRecognition);
+    assert!(film > 55.0);
+    assert_eq!(full.attributes.get(ManCoverage), film);
+    for status in [Attendance::Full, Attendance::Injury, Attendance::Grades,
+                   Attendance::Rest(2), Attendance::Absent] {
+        // Even a stale field tag cannot bypass a week off the field.
+        let p = run(ManCoverage, PlayRecognition, status, both);
+        assert_eq!(p, run(PlayRecognition, ManCoverage, status, both));
+        let coverage = p.attributes.get(ManCoverage);
+        let read = p.attributes.get(PlayRecognition);
+        println!("CB {status:?} field={coverage:.6} film={read:.6}");
+        match status {
+            Attendance::Full => assert_eq!(p, full),
+            Attendance::Injury | Attendance::Grades => {
+                assert_eq!(coverage, 55.0);
+                assert_eq!(read, film);
+            }
+            Attendance::Rest(_) => {
+                assert!(coverage > 55.0 && coverage < film);
+                assert_eq!(read, film);
+            }
+            Attendance::Absent => assert_eq!(p.attributes, cb.attributes),
+        }
+        let no_film = run(ManCoverage, PlayRecognition, status, &[ManCoverage]);
+        assert_eq!(no_film.attributes.get(PlayRecognition), 55.0);
+        assert_eq!(no_film.attributes.get(ManCoverage), coverage);
     }
 }
