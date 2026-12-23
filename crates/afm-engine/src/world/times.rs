@@ -488,8 +488,8 @@ pub fn combine_odds(w: &World, p: &Person, stop: &Stop) -> f64 {
     // small college's offer, and they still go to be found.
     let big = |j: usize| w.programs.get(j).is_some_and(camp_host_ok);
     let known = p.stars >= 2
-        || p.cal.offers.iter().any(|&j| big(j as usize))
-        || p.cal.early_offers.iter().any(|o| big(o.0 as usize))
+        || p.cal.offers.iter().any(|&j| big(j))
+        || p.cal.early_offers.iter().any(|o| big(o.0))
         || best_100(w, p.player.id, y).is_some_and(|t| t <= 11.0);
     let state = w.high_schools.get(p.hs).map_or(p.home_state, |h| h.state);
     let culture = w.states.get(state).map_or(0.0, |s| s.culture);
