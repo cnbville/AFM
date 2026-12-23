@@ -244,7 +244,7 @@ The circuit itself, who goes and what is posted: [recruiting.md](recruiting.md),
 - **A man there** (`goes`, `out`): when the rules allow it and the city is a drive from campus, the coach who works its area goes. It is a day on the road (one of the spring's evaluation days). He sees every kid there, reads each by his own eye and your department's instruction (best now, or projection) and stops for up to five (`camp::watch_groups`, `THERE_FLAGS`); your board and live leads there get a live look ("At a combine").
 - **Off the sheet** (`sheet`, `sheet_order`): otherwise a free personnel staffer reads the posted results, every kid by his forty, vertical, broad, shuttle, cone, height and weight against the others in his position group that day; on projection his signs of growth and the years he has left count too. He pulls the film of the first 30 (`FILM`) no one has watched and keeps at most two whose film clears your level's floor (`SHEET_FLAGS`), each with the sheet and a film look in his file.
 - **The letter:** one a stop, that night, with how many tested, who of yours did, and each find with his numbers, stars, offers and why. Each is a lead (`How::Combine`). Nothing comes when nobody of yours tested and nobody stood out.
-- **Measured** (`camp_check <world> combines`): MEASURED
+- **Measured** (`camp_check <world> combines` for the expected crowds): the seed 421 world, played from 1 January to 13 June 2026, tested 14,574 kids, 1,041 a stop: Las Vegas 230, Los Angeles 596, Houston 619, Miami 640, Tampa 829, New Orleans 621, Dallas 970, Atlanta 1,641, Charlotte 1,398, Washington 1,745, Cincinnati 1,226, New Jersey 1,913, Chicago 1,259, St. Louis 887 (real 700 to 1,530). Three in four had no stars.
 
 ## Satellite camps (national recruiting NR10)
 
