@@ -589,8 +589,8 @@ mod tests {
         // means) are cached; written-out cards are lighter than a live one.
         // 15,000 since talk direction TD12 (the plan act and short replies),
         // 16,000 since TD8 (bring and the offer's back), 17,000 since the
-        // kept plans and players' trade asks (about 16,040): the band grows
-        // with the catalogues; the cost line below is the real bound.
+        // plans a player counts on: the band grows with the catalogues; the
+        // cost line below is the real bound.
         assert!((3000.0..17000.0).contains(&ear_rules), "{ear_rules}");
         assert!((100.0..1500.0).contains(&ear_card), "{ear_card}");
         // The voice's rules grew past 3,000 with TD3's direction and TD5's
