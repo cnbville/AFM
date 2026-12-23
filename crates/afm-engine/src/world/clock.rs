@@ -654,6 +654,8 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
     if d == y.december_graduation {
         college::december_graduation(w);
     }
+    // The college sports law takes hold on the day's money, once signed.
+    super::sports_act::day(w);
     // --- The offseason's windows (T3): portal, draft deadlines, enrollment ----------
     let season = w.year;
     let rule = w.rules.transfer;
