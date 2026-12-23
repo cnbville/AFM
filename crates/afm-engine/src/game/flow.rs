@@ -16,7 +16,7 @@ use super::playbook::*;
 use super::roster::*;
 use super::roster_fit;
 use super::rules::{FirstDownStop, Overtime, Rules};
-use super::scrimmage::{self, DSlot, KeepSnap, Snap, SnapResult};
+use super::scrimmage::{self, DSlot, Drill, KeepSnap, Snap, SnapResult};
 use super::sideline;
 use super::sim::{ClockRun, Conditions, Crew, Foul, FoulKind, Frame, Injury, InjuryKind, LooseEnd, Mood, Notes};
 use super::stats::*;
@@ -63,6 +63,38 @@ pub const PROTECT_LEAN: f64 = 1.0;
 /// own lines). A promise of either sets him at least there.
 pub const KILL_FREEDOM: f64 = 0.35;
 pub const FULL_FREEDOM: f64 = 0.7;
+
+/// His freedom at the line and the chance he sees and gets a check across:
+/// his coach's trust (a promise of a kill call or full audibles sets him at
+/// least there), then his Play Recognition and Football IQ, less a road
+/// crowd.
+fn at_the_line(team: &GameTeam, qp: &GamePlayer, crowd: f64) -> (f64, f64) {
+    let mut freedom = clamp(0.85 - 0.035 * team.staff.strictness + 0.04 * qp.experience.min(5.0), 0.1, 0.95);
+    if let Some(&(_, lv)) = team.prep.keep.freedom.iter().find(|x| x.0 == qp.id) {
+        freedom = freedom.max(if lv >= 3 { FULL_FREEDOM } else { KILL_FREEDOM });
+    }
+    let iq = 0.5 * qp.a(Attr::PlayRecognition) + 0.5 * qp.a(Attr::FootballIq);
+    (freedom, clamp((iq - 40.0) / 50.0, 0.05, 0.95) * line_noise(crowd))
+}
+
+/// A road crowd drowns out checks at the line: hand signals carry fewer of
+/// them.
+fn line_noise(crowd: f64) -> f64 {
+    1.0 - 0.5 * crowd
+}
+
+/// How much of what he could kill on their two-deep share he does: the rest
+/// has an extra man in the box he counts or no second play in the huddle
+/// (0.63 and 0.60 on two worlds' NFL clubs; proposed, not confirmed).
+const KILL_TAKEN: f64 = 0.62;
+
+/// The share of throws called on a kill down (`calling::kill_down`) his
+/// quarterback will take to a run with the check against two high on
+/// (`CHECKS`' last), from how often this defense plays two deep (`two`).
+pub(crate) fn kill_share(team: &GameTeam, qp: &GamePlayer, checks: u8, two: f64, crowd: f64) -> f64 {
+    let (freedom, sees) = at_the_line(team, qp, crowd);
+    if checks >> 3 & 1 == 0 || freedom < KILL_FREEDOM { 0.0 } else { KILL_TAKEN * two * sees }
+}
 
 /// Who lines up where on a snap: the offense by role, the defense by slot.
 type Lineup = (Vec<(ORole, usize)>, Vec<(DSlot, usize)>);
@@ -1801,6 +1833,10 @@ struct Game<'a> {
     /// The one word that comes to you at this stoppage, the costliest
     /// (lane J24): its player's id, chosen when the plays are read.
     word_pick: Option<u32>,
+    /// A practice drill's rep and its number at its station (practice
+    /// drills): who works it rotates by the number.
+    drill: Drill,
+    drill_rep: u32,
 }
 
 /// Whether a plan's "if they do this" line (`roster::IFS`) shows in a
@@ -1965,6 +2001,10 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
             two_from: setup.rules.two_point_from,
             qb_run,
             qb_legs,
+            kill: side.depth.list(Position::QB).iter().copied().find(|&i| !side.out[i]).map_or(0.0, |i| {
+                let crowd = if setup.neutral || k == 0 { 0.0 } else { setup.cond.crowd * side.team.prep.noise };
+                kill_share(side.team, &side.team.players[i], side.checks, two_high_share(&opp.film) as f64, crowd)
+            }),
             seed: ((setup.seed >> 29) as u32) ^ (setup.seed as u32).rotate_left(11) ^ 0x51EE_7000 ^ k as u32,
             favs: Vec::new(),
             tells: crate::world::plans::film_tells(&own.film),
@@ -2141,6 +2181,8 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         scanned: 0,
         drive_fouls: Vec::new(),
         word_pick: None,
+        drill: Drill::Team,
+        drill_rep: 0,
     };
     if let Some(c) = g.ctl.as_mut() {
         c.asked = 0;
@@ -2448,7 +2490,7 @@ impl<'a> Game<'a> {
         let stops = self.sides[o].timeouts as f64 + warning + chains;
         let gap = if self.rules().level == Level::NFL { 19.0 } else { 13.0 };
         let secs = 6.0 * snaps + gap * (snaps - 1.0 - stops).max(0.0);
-        let bold = clamp(1.0 + 0.1 * (self.sides[o].team.staff.offense.aggressiveness - 10.0), 0.5, 1.5);
+        let bold = clamp(1.0 + 0.1 * (self.sides[o].team.staff.bold().aggressiveness - 10.0), 0.5, 1.5);
         secs <= self.half_left() * bold
     }
 
@@ -2469,7 +2511,7 @@ impl<'a> Game<'a> {
         let yl = goal() - self.x;
         let drive = (self.stats.team[0].drives + self.stats.team[1].drives) as u64;
         let noise = 7.0 * crate::world::season::key_normal(self.s.seed ^ 0x4B4E_EE15, drive * 4 + self.quarter as u64);
-        let agg = self.sides[o].team.staff.offense.aggressiveness;
+        let agg = self.sides[o].team.staff.bold().aggressiveness;
         15.0 + 0.77 * (yl - 75.0) - (agg - 10.0) + noise
     }
 
@@ -2665,7 +2707,7 @@ impl<'a> Game<'a> {
             _ => 0.35,
         };
         let q4 = if self.quarter >= 4 { 0.54 } else { 1.0 };
-        let bold = clamp(self.sides[o].team.staff.offense.aggressiveness / 10.0, 0.3, 2.0);
+        let bold = clamp(self.sides[o].team.staff.bold().aggressiveness / 10.0, 0.3, 2.0);
         read && crate::world::season::key_uniform(self.s.seed ^ 0xFA4E_9007, self.n as u64)
             < base * score * q4 * bold * FAKE_LIFT / LOOK_READ
     }
@@ -2687,7 +2729,7 @@ impl<'a> Game<'a> {
         {
             return false;
         }
-        let bold = clamp(self.sides[o].team.staff.offense.aggressiveness / 10.0, 0.3, 2.0);
+        let bold = clamp(self.sides[o].team.staff.bold().aggressiveness / 10.0, 0.3, 2.0);
         let go = crate::world::season::key_uniform(self.s.seed ^ 0xFA4E_9009, self.n as u64) < FAKE_FG * bold;
         if go {
             self.sides[o].tricks |= 4;
@@ -3288,7 +3330,7 @@ impl<'a> Game<'a> {
             || (late && behind && !read.concede)
             || (!self.ot
                 && read.ease == 0.0
-                && self.rng.chance(0.002 * self.sides[team].team.staff.offense.aggressiveness / 10.0)
+                && self.rng.chance(0.002 * self.sides[team].team.staff.bold().aggressiveness / 10.0)
                 && !declared);
         // Your kickoff: an onside kick is yours to call (topic 6), within
         // the rules (`onside_allowed`).
@@ -6979,6 +7021,10 @@ impl<'a> Game<'a> {
             lean: self.sides[o].lean(),
             players: self.rules().code.players,
             fit: self.off_fit(&sit),
+            kill: qb.map_or(0.0, |i| {
+                let side = &self.sides[o];
+                kill_share(side.team, &side.team.players[i], side.checks, side.mem.two_high(), self.home_crowd(o))
+            }),
         };
         let mut call = calling::call_offense(&staff_o, &self.sides[o].mem, &sit, &ctx, &mut self.rng);
         // Your four-minute plan (update 2, G4): run it out, or keep
@@ -7167,6 +7213,83 @@ impl<'a> Game<'a> {
         Some(dcall)
     }
 
+    /// Who works a drill's rep (practice drills), from the men the call put
+    /// on the field. A 7-on-7 is everyone but the two lines. A pass-rush
+    /// one-on-one is one of the line against one of the front, a tackle
+    /// against an edge and the guards and center against the tackles, each
+    /// blocker in turn and each facing the next rusher every time round; a
+    /// receiver's is a wide receiver against a corner (a slot against the
+    /// nickel or a safety) two reps in three, a tight end or a back against
+    /// a linebacker or the strong safety the third.
+    fn drill_lineup(&self, off: &mut Vec<(ORole, usize)>, def: &mut Vec<(DSlot, usize)>) {
+        let k = self.drill_rep as usize;
+        let qb = off.iter().find(|x| x.0 == ORole::QB).copied();
+        // One man of `a` against one of `b`, each in turn.
+        let pair = |a: &[(ORole, usize)], b: &[(DSlot, usize)], k: usize| {
+            let (i, round) = (k % a.len(), k / a.len());
+            (a[i], b[(i + round) % b.len()])
+        };
+        match self.drill {
+            Drill::Team => {}
+            Drill::Seven => {
+                off.retain(|x| !x.0.is_line());
+                def.retain(|x| !x.0.is_line());
+            }
+            Drill::PassRush => {
+                let line: Vec<(ORole, usize)> = off.iter().filter(|x| x.0.is_line()).copied().collect();
+                let front: Vec<(DSlot, usize)> = def.iter().filter(|x| x.0.is_line()).copied().collect();
+                let (Some(qb), false, false) = (qb, line.is_empty(), front.is_empty()) else { return };
+                let b = line[k % line.len()];
+                let tackle = matches!(b.0, ORole::LT | ORole::RT);
+                let mut pool: Vec<(DSlot, usize)> =
+                    front.iter().filter(|x| matches!(x.0, DSlot::LE | DSlot::RE) == tackle).copied().collect();
+                if pool.is_empty() {
+                    pool = front;
+                }
+                let d = pool[(k % line.len() + k / line.len()) % pool.len()];
+                *off = vec![qb, b];
+                *def = vec![d];
+            }
+            Drill::Routes => {
+                let Some(qb) = qb else { return };
+                let wide = |r: ORole| matches!(r, ORole::X | ORole::Z | ORole::Slot | ORole::Slot2 | ORole::Slot3);
+                let slot = |r: ORole| matches!(r, ORole::Slot | ORole::Slot2 | ORole::Slot3);
+                let wrs: Vec<(ORole, usize)> = off.iter().filter(|x| wide(x.0)).copied().collect();
+                let backs: Vec<(ORole, usize)> = off
+                    .iter()
+                    .filter(|x| x.0.is_back() || matches!(x.0, ORole::TE | ORole::TE2 | ORole::TE3))
+                    .copied()
+                    .collect();
+                let dbs: Vec<(DSlot, usize)> = def.iter().filter(|x| x.0.is_db()).copied().collect();
+                let corners: Vec<(DSlot, usize)> =
+                    dbs.iter().filter(|x| matches!(x.0, DSlot::CBL | DSlot::CBR)).copied().collect();
+                let inside: Vec<(DSlot, usize)> =
+                    dbs.iter().filter(|x| !matches!(x.0, DSlot::CBL | DSlot::CBR)).copied().collect();
+                let lbs: Vec<(DSlot, usize)> =
+                    def.iter().filter(|x| x.0.is_lb() || x.0 == DSlot::SS).copied().collect();
+                let backs_turn = k % 3 == 2 && !backs.is_empty() && !lbs.is_empty();
+                let (r, d) = if backs_turn {
+                    pair(&backs, &lbs, k / 3)
+                } else if !wrs.is_empty() && !dbs.is_empty() {
+                    let (r, _) = pair(&wrs, &dbs, k - k / 3);
+                    let pool = if slot(r.0) && !inside.is_empty() {
+                        &inside
+                    } else if !corners.is_empty() {
+                        &corners
+                    } else {
+                        &dbs
+                    };
+                    let (_, d) = pair(&wrs, pool, k - k / 3);
+                    (r, d)
+                } else {
+                    return;
+                };
+                *off = vec![qb, r];
+                *def = vec![d];
+            }
+        }
+    }
+
     fn run_scrimmage_call(&mut self, mut call: OffCall, dcall: Option<DefCall>) -> PlayRecord {
         let o = self.poss;
         let d = 1 - o;
@@ -7187,6 +7310,16 @@ impl<'a> Game<'a> {
             !self.trying && !self.ot && (self.quarter == 2 || self.quarter == 4) && self.half_left() <= LAST_SNAP;
         let mut dcall =
             self.legal_defense(dcall.unwrap_or(DefCall::new(DefPersonnel::Base, Coverage::Cover3, Pressure::Four)));
+        // A drill (practice drills) is a throw from the shotgun with nobody
+        // rushing: no run, no screen with nobody to block for it.
+        if self.drill != Drill::Team {
+            dcall.pressure = Pressure::Four;
+            if !matches!(call.kind, PlayKind::Pass(c) if pass_concept(c).drop != Drop::Screen) {
+                call.kind = PlayKind::Pass(calling::quick_check(sit.togo));
+                call.alt = None;
+            }
+            call.formation.backfield = Backfield::Shotgun;
+        }
         self.sides[d].frozen = self.no_huddle;
         // Who sits by the week's plan this snap (G14, G15).
         let passing = passing_down(&sit);
@@ -7203,6 +7336,7 @@ impl<'a> Game<'a> {
                 let burner = self.speed_package(&call, &mut off);
                 self.deep_man(&call, &mut off, burner);
                 self.keep_lineup(&call, &dcall, &mut off, &mut def);
+                self.drill_lineup(&mut off, &mut def);
                 (off, def)
             }
         };
@@ -7230,20 +7364,7 @@ impl<'a> Game<'a> {
         // audibles. Trust grows with experience; a strict coach gives less.
         let qb = off.iter().find(|x| x.0 == ORole::QB).map(|x| x.1).unwrap_or(0);
         let qp = &self.sides[o].team.players[qb];
-        let box_n = def
-            .iter()
-            .filter(|(s, _)| s.is_line() || s.is_lb() || *s == DSlot::SS && dcall.coverage.high() < 2)
-            .count() as i32;
-        let blockers =
-            5 + off.iter().filter(|x| matches!(x.0, ORole::TE | ORole::TE2 | ORole::TE3 | ORole::FB)).count() as i32;
-        let numbers = box_n - blockers;
-        let mut freedom =
-            clamp(0.85 - 0.035 * self.sides[o].team.staff.strictness + 0.04 * qp.experience.min(5.0), 0.1, 0.95);
-        // Your word to him (the promises on usage): the plan gives him at
-        // least a kill call, or full audibles.
-        if let Some(&(_, lv)) = self.sides[o].team.prep.keep.freedom.iter().find(|x| x.0 == qp.id) {
-            freedom = freedom.max(if lv >= 3 { FULL_FREEDOM } else { KILL_FREEDOM });
-        }
+        let (freedom, sees) = at_the_line(self.sides[o].team, qp, self.home_crowd(o));
         let freedom_level = if freedom >= FULL_FREEDOM {
             3
         } else if freedom >= KILL_FREEDOM {
@@ -7254,7 +7375,6 @@ impl<'a> Game<'a> {
         let iq = 0.5 * qp.a(Attr::PlayRecognition) + 0.5 * qp.a(Attr::FootballIq);
         // His read of the shell: a disguise fools him unless he out-thinks
         // the secondary (3.5).
-        let shows_two = dcall.coverage.high() == 2 || dcall.disguise;
         let db_iq = def
             .iter()
             .filter(|(s, _)| s.is_db())
@@ -7273,12 +7393,17 @@ impl<'a> Game<'a> {
             / def.iter().filter(|(s, _)| s.is_db()).count().max(1) as f64;
         let fooled =
             dcall.disguise && dcall.coverage.high() < 2 && !self.rng.chance(clamp(0.5 + 0.02 * (iq - db_iq), 0.1, 0.9));
-        // A road crowd drowns out checks at the line: hand signals carry
-        // fewer of them.
-        let noise = 1.0 - 0.5 * self.home_crowd(o);
-        let sees = clamp((iq - 40.0) / 50.0, 0.05, 0.95) * noise;
+        // What he takes the shell for: a disguise that fools him looks like
+        // two deep, with the strong safety out of the box he counts.
+        let sees_two = dcall.coverage.high() == 2 || fooled;
+        let box_n = def.iter().filter(|(s, _)| s.is_line() || s.is_lb() || *s == DSlot::SS && !sees_two).count() as i32;
+        let blockers =
+            5 + off.iter().filter(|x| matches!(x.0, ORole::TE | ORole::TE2 | ORole::TE3 | ORole::FB)).count() as i32;
+        let numbers = box_n - blockers;
+        let noise = line_noise(self.home_crowd(o));
         let mut audible = false;
-        if !sit.hurry() && !last && call.kind != PlayKind::Kneel && fake.is_none() {
+        // A drill is the call it was set up as: no check to a run.
+        if !sit.hurry() && !last && call.kind != PlayKind::Kneel && fake.is_none() && self.drill == Drill::Team {
             let run_called = matches!(call.kind, PlayKind::Run(_));
             let pass_called = matches!(call.kind, PlayKind::Pass(c) if pass_concept(c).depth != PassDepth::Screen);
             // Run into a loaded box, or throw against a light one with two deep.
@@ -7295,7 +7420,7 @@ impl<'a> Game<'a> {
             let keep_run = sit.quarter >= 4 && sit.score_diff > 0 && (sit.half_left <= 300.0 || sit.ease >= 0.5);
             let want = if !on(0) && run_called && numbers >= 2 && sit.togo > 2.0 && !keep_run {
                 Some(true)
-            } else if !on(1) && pass_called && numbers <= -1 && (shows_two && !fooled) && sit.togo <= 6.0 {
+            } else if !on(1) && pass_called && numbers <= -1 && sees_two && sit.togo <= 6.0 {
                 Some(false)
             } else if on(2)
                 && run_called
@@ -7305,7 +7430,7 @@ impl<'a> Game<'a> {
                 && !keep_run
             {
                 Some(true)
-            } else if on(3) && pass_called && sit.down <= 2 && shows_two && !fooled && numbers <= 0 {
+            } else if on(3) && pass_called && calling::kill_down(&sit) && sees_two && numbers <= 0 {
                 Some(false)
             } else {
                 None
@@ -7489,14 +7614,11 @@ impl<'a> Game<'a> {
             },
             qb_legs: qb_legs(&self.sides[o].team.players[qb], self.s.rules.level, self.sides[o].team.league.as_deref()),
             feed_ref: scrimmage::feed_refs(self.sides[o].team.league.as_deref()),
-            pass_down: scrimmage::passing_down(super::tables::real_pass_rate(
-                sit.down,
-                sit.togo,
-                sit.score_diff,
-                sit.quarter,
-                sit.half_left,
-                sit.college,
-            )),
+            pass_down: {
+                let c = sit.college;
+                let rate = tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.quarter, sit.half_left, c);
+                scrimmage::passing_down(rate, c)
+            },
         };
         let snap = Snap {
             teams: [&self.sides[o].team.players, &self.sides[d].team.players],
@@ -7524,6 +7646,7 @@ impl<'a> Game<'a> {
             chart: self.s.keep || self.ctl.is_some(),
             hurry: sit.hurry() && !last,
             clock_run: self.clock_run(),
+            drill: self.drill,
             two_gap: self.sides[d].team.staff.front == Front::ThreeFour,
             tac,
             mood: self.mood(o),
@@ -9424,6 +9547,7 @@ impl<'a> Game<'a> {
             lean: self.sides[o].lean(),
             players: self.rules().code.players,
             fit: self.off_fit(&self.situation()),
+            kill: 0.0,
         };
         (ctx, qb_threat)
     }
@@ -10371,6 +10495,8 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         scanned: 0,
         drive_fouls: Vec::new(),
         word_pick: None,
+        drill: Drill::Team,
+        drill_rep: 0,
     };
     g.stats.quarters.push([0, 0]);
     g
@@ -10477,6 +10603,9 @@ pub struct PracticeSnap {
     pub yardline_100: f64,
     pub half_left: f64,
     pub run: Option<bool>,
+    /// A team snap, or a drill that is not eleven on eleven (a 7-on-7, a
+    /// one-on-one at either station).
+    pub drill: Drill,
 }
 
 /// Practice snaps on the engine (training topic 8, choice 3): `off`'s
@@ -10515,6 +10644,8 @@ pub fn practice_film(
     let fresh: [Vec<f64>; 2] = [g.sides[0].energy.clone(), g.sides[1].energy.clone()];
     let mut stats = GameStats { level: Some(level), ..Default::default() };
     let mut film = Vec::new();
+    // Each drill's reps so far: who works the next one turns on it.
+    let mut reps = [0u32; 4];
     for (k, s) in snaps.iter().enumerate() {
         for (side, e) in g.sides.iter_mut().zip(fresh.iter()) {
             side.energy.clone_from(e);
@@ -10531,7 +10662,11 @@ pub fn practice_film(
         g.clock = s.half_left.min(900.0);
         g.ball_y = super::geom::mid();
         g.stats.plays.clear();
-        let r = g.snap_play_as(false, s.run);
+        g.drill = s.drill;
+        g.drill_rep = reps[s.drill as usize];
+        reps[s.drill as usize] += 1;
+        let mut r = g.snap_play_as(false, s.run);
+        drill_record(&mut r, s.drill);
         if record {
             let of = g.res.frames.iter().rposition(|f| f.0 == r.n);
             film.push(of.map(|i| g.res.frames.swap_remove(i).1));
@@ -10541,6 +10676,43 @@ pub fn practice_film(
         stats.plays.push(r);
     }
     (stats, film)
+}
+
+/// A drill's rep as the staff keeps it (practice drills): marked as the
+/// drill it was, and a pass-rush one-on-one is the blocker's and the
+/// rusher's alone: the passer is the bag they work to, and the rep is the
+/// rusher's when he got there or beat the block, the blocker's when he
+/// held him up to the whistle.
+fn drill_record(r: &mut PlayRecord, drill: Drill) {
+    r.drill = drill.code();
+    match drill {
+        Drill::Team => {}
+        Drill::Seven => r.call = format!("7-on-7: {}", r.call),
+        Drill::Routes => r.call = format!("One-on-one: {} route", r.route),
+        Drill::PassRush => {
+            r.call = "One-on-one: pass rush".into();
+            if let Some(qb) = r.passer.take() {
+                if let Some(k) = r.on_field[0].iter().position(|&id| id == qb) {
+                    r.on_field[0].remove(k);
+                    if k < r.roles[0].len() {
+                        r.roles[0].remove(k);
+                    }
+                }
+                if r.carrier == Some(qb) {
+                    r.carrier = None;
+                }
+            }
+            // The rusher's rep if he got to the bag, or if he beat the
+            // block as the engine charts it (he won the hand fight, or the
+            // blocker gave up the pressure) before the whistle.
+            if let (Some(&b), Some(&d)) = (r.on_field[0].first(), r.on_field[1].first()) {
+                let block = r.blocks.iter().find(|x| x.0 == b && x.1 == d).copied();
+                let beat = block.is_some_and(|x| !x.3 || x.5);
+                let won = r.sackers.is_empty() && !beat;
+                r.blocks = vec![(b, d, true, won, block.map_or(0.0, |x| x.4), !won)];
+            }
+        }
+    }
 }
 
 /// The line's slots a position's men fill on your Offense board, left to
@@ -10872,9 +11044,12 @@ impl<'a> Game<'a> {
         let pick = pick.or(team.day.room).unwrap_or_else(|| super::talk::coach_pick(team, &cx, seed));
         let ls = super::talk::room_tilted(team, &pick, &cx, tilts);
         for (i, l) in ls.iter().enumerate() {
-            // A flinch outlasts a talk (coach fire, item 5).
+            // A flinch outlasts a talk (coach fire, item 5), and what his
+            // mood and belief are worth is his all game, read before it and
+            // again at halftime with the score (people gap 1).
             let flinch = self.sides[k].pulse[i].flinch;
-            self.sides[k].pulse[i] = super::talk::Pulse::of(l);
+            let st = super::talk::stand(&team.players[i], &cx);
+            self.sides[k].pulse[i] = super::talk::Pulse::standing(l, st);
             self.sides[k].pulse[i].flinch = flinch;
         }
         self.res.talks.rooms.push(super::talk::note(team, &ls, k, half));

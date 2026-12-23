@@ -124,6 +124,49 @@ pub fn orole_label(r: ORole) -> &'static str {
     }
 }
 
+/// What a snap is (practice drills, training topic 8): a team snap, or one
+/// of the practice periods that is not eleven on eleven. A 7-on-7 has no
+/// line: the quarterback, his backs and receivers against the linebackers
+/// and the secondary, nobody rushing, and a ball still in his hand at
+/// `SEVEN_HORN` is a coverage sack, as 7-on-7 keeps it. A one-on-one is
+/// one man against one man at one of the period's two stations: a blocker
+/// against a rusher, who wins by reaching the bag where the passer would
+/// set (`BAG_REACH`) before the whistle (`RUSH_WHISTLE`); or a receiver
+/// against the man covering him, the passer throwing him the ball on his
+/// route by `ROUTE_THROW` whatever the coverage.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Drill {
+    #[default]
+    Team,
+    Seven,
+    PassRush,
+    Routes,
+}
+
+impl Drill {
+    /// The number a play record keeps (`PlayRecord::drill`).
+    pub fn code(self) -> u8 {
+        self as u8
+    }
+    /// One man against one man: no down, no concept, no line of the
+    /// offense against the defense.
+    pub fn one_on_one(self) -> bool {
+        matches!(self, Drill::PassRush | Drill::Routes)
+    }
+}
+
+/// A 7-on-7's horn: a ball still in the passer's hand is a coverage sack
+/// (the four seconds 7-on-7 plays to).
+pub const SEVEN_HORN: f64 = 4.0;
+/// A pass-rush one-on-one's whistle: the blocker has won the rep if the
+/// rusher hasn't reached the bag by then (proposed, not confirmed).
+pub const RUSH_WHISTLE: f64 = 3.0;
+/// How close the rusher has to get to the bag to win the rep.
+pub const BAG_REACH: f64 = 1.0;
+/// A receiver's one-on-one: the passer has the ball on its way by then,
+/// open or not (proposed, not confirmed).
+pub const ROUTE_THROW: f64 = 3.0;
+
 /// Everything a snap needs.
 #[cfg_attr(any(test, feature = "engine-reads"), derive(Clone))]
 pub struct Snap<'a> {
@@ -183,6 +226,8 @@ pub struct Snap<'a> {
     pub fumble: super::sim::FumbleSnap,
     /// How the man with the ball plays the clock (engine gaps item 18).
     pub clock_run: super::sim::ClockRun,
+    /// A team snap, or a practice drill that is not eleven on eleven.
+    pub drill: Drill,
 }
 
 /// A Hail Mary (engine gaps item 15, proposed, not confirmed): the
@@ -736,11 +781,14 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     // The travelling corner (C1) is decided before the defense lines up,
     // so he lines up on the man he takes.
     let travel = s.fake_punt.is_none() && travels(s, &agents, rng);
-    let def_spots = if s.fake_punt.is_some() {
+    let mut def_spots = if s.fake_punt.is_some() {
         return_spots(s, &agents, &role_of)
     } else {
         align_defense(s, &agents, &role_of, travel)
     };
+    if s.drill.one_on_one() {
+        drill_spots(s, &mut agents, &role_of, &mut def_spots, rng);
+    }
     for (k, &(d, p)) in s.defense.iter().enumerate() {
         let gp = super::sim::hampered(&s.teams[1][p], s.hurt[1][p]);
         let spot = def_spots[k];
@@ -895,7 +943,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     // item 3): the back (or the fullback, with no back there) meets the
     // quarterback at the mesh. From an empty set it is a straight drop.
     let pa_call = s.call.play_action();
-    let fake_back = if pa_call {
+    let fake_back = if pa_call && !s.drill.one_on_one() {
         [ORole::RB, ORole::FB].into_iter().filter_map(find).find(|&k| {
             let p = sim.agents[k].pos;
             p.x < los - 2.0 && (p.y - by).abs() < 4.5
@@ -978,6 +1026,10 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         let freeze = if jet && slot.is_lb() { 0.10 * bite } else { 0.0 };
         let new_job = JOB_READ * s.new_job.get(sim.agents[i].p).copied().unwrap_or(0.0) as f64;
         sim.agents[i].read_at = (base + extra + tend + slow + prep + freeze + 0.12 * tac.novelty + new_job).max(0.12);
+        // A drill is a throw and everyone knows it: no run to read.
+        if s.drill != Drill::Team {
+            sim.agents[i].read_at = 0.12;
+        }
     }
     // A fake punt into a return team that turned to set up the return (its
     // front has its back to the play), or a fake field goal into a block
@@ -1209,13 +1261,24 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             // A bad shotgun snap (high, low or wide) costs him the top of his
             // drop: rare, about 0.4% at 60 and a handful a team season
             // (proposed, not confirmed). The fumbled snap is not modelled.
-            if f.backfield != Backfield::UnderCenter {
+            if f.backfield != Backfield::UnderCenter && s.drill == Drill::Team {
                 let snap = sim.agents[center].a(Attr::ShotgunSnap);
                 if sim.rng.chance(clamp(0.004 - 0.0001 * (snap - 60.0), 0.001, 0.012)) {
                     set_at += 0.3 + 0.3 * sim.rng.next();
                 }
             }
-            let reads = reads_in(c, &f).iter().filter_map(|r| find(*r)).collect::<Vec<_>>();
+            // A receiver's one-on-one: he runs a route off the tree, and he
+            // is the passer's only read.
+            let reads = if s.drill == Drill::Routes {
+                let mine: Vec<usize> = (0..off_n).filter(|&i| i != qb).collect();
+                for &i in &mine {
+                    let route = drill_route(&mut sim, i);
+                    sim.agents[i].job = route_job(&sim.agents[i], route, los, by, false);
+                }
+                mine
+            } else {
+                reads_in(c, &f).iter().filter_map(|r| find(*r)).collect::<Vec<_>>()
+            };
             pass = Some(Pass {
                 reads,
                 read: 0,
@@ -1285,6 +1348,14 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 sim.fake = Some(b);
             }
             assign_defense(&mut sim, s, off_n, &slot_of, &role_of, true, travel);
+            // The man in a receiver's one-on-one is on him, man to man.
+            if s.drill == Drill::Routes
+                && let Some(&r) = pass.as_ref().and_then(|ps| ps.reads.first())
+            {
+                for d in off_n..sim.agents.len() {
+                    sim.agents[d].job = man_job(&sim, d, r);
+                }
+            }
             if s.call.hail {
                 hail_defense(&mut sim, off_n);
             }
@@ -1463,6 +1534,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 };
                 if let Some(k) = first {
                     let r = ps.reads.remove(k);
+                    ps.reads.insert(0, r);
+                } else if !fed && let Some(r) = one_on_one(&mut sim, ps, off_n, qb, los) {
+                    ps.reads.retain(|&x| x != r);
                     ps.reads.insert(0, r);
                 }
             }
@@ -1647,7 +1721,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         );
         let ((base, wq), wild) = if gun { (SNAP_SHOTGUN, SNAP_WILD.1) } else { (SNAP_UNDER_CENTER, SNAP_WILD.0) };
         let (q, c) = (wq * fq, (1.0 - wq) * fc);
-        if center != qb && sim.rng.chance(base * (q + c) * wet) {
+        if s.drill == Drill::Team && center != qb && sim.rng.chance(base * (q + c) * wet) {
             // The center's fault, and the ball never got to him: his.
             let his = sim.rng.chance(c / (q + c)) && sim.rng.chance(wild);
             let at = if gun { sim.rng.range(0.3, 0.4) } else { sim.rng.range(0.05, 0.15) };
@@ -1695,6 +1769,25 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         sim.t += DT;
         sim.link_speeds();
         let t = sim.t;
+        // A drill's horn (practice drills): the ball still in the passer's
+        // hand ends the rep, a coverage sack in a 7-on-7, the blocker's rep
+        // on a pass rush.
+        if s.drill != Drill::Team
+            && sim.carrier() == Some(qb)
+            && pass.as_ref().is_some_and(|p| p.thrown.is_none() && !p.scramble)
+        {
+            let end = match s.drill {
+                Drill::Seven => SEVEN_HORN,
+                Drill::PassRush => RUSH_WHISTLE,
+                _ => ROUTE_THROW + 1.5,
+            };
+            if t >= end {
+                sim.dead = true;
+                sim.ball = Ball::Dead(sim.agents[qb].pos);
+                sim.record_frame();
+                break;
+            }
+        }
         trail.record(&sim.agents);
         // The snap on the ground (engine gaps item 5): under center at his
         // feet as he comes away, in the shotgun off his hands or past him
@@ -2389,6 +2482,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             && !ps.broken
             && sim.carrier() == Some(qb)
             && !sim.dead
+            && s.drill != Drill::PassRush
         {
             if let Some(th) = quarterback(&mut sim, ps, qb, s, center) {
                 // A lineman too far downfield when a pass crosses the line:
@@ -2750,7 +2844,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             && !sim.dead
         {
             let qb_pocket = c == qb && pass.as_ref().is_some_and(|p| p.thrown.is_none() && !p.scramble && !p.broken);
-            if qb_pocket {
+            if qb_pocket && s.drill == Drill::PassRush {
+                bag_touch(&mut sim, c);
+            } else if qb_pocket {
                 // A sack attempt: the rusher against the quarterback's escape.
                 sack_check(&mut sim, c, pass.as_mut().unwrap(), los);
             } else {
@@ -3242,6 +3338,85 @@ fn ss_depth(s: &Snap, di: usize) -> f64 {
 /// man was 6 or more yards from him at the throw three times as often, on
 /// a hitch or a screen as much as deep, and a defense that travelled
 /// played worse than one that never did (`docs/trials/corner-speed-trace.md`).
+/// Where a one-on-one lines up (practice drills): the passer at the bag
+/// seven yards deep on a pass-rush rep, the rusher a yard off his blocker
+/// in the shade his job plays (outside a tackle, the guard's outside
+/// shoulder, a shade on the center); on a receiver's rep the man covering
+/// him across from him, pressed or off by the coach's word, a corner at
+/// his outside shoulder, a linebacker or safety a little inside.
+fn drill_spots(s: &Snap, agents: &mut [Agent], roles: &[Option<ORole>], spots: &mut [V2], rng: &mut Rng) {
+    let (los, by) = (s.los, s.ball_y);
+    let Some(me) = roles.iter().position(|r| r.is_some_and(|r| r != ORole::QB)) else { return };
+    let Some(spot) = spots.first_mut() else { return };
+    let at = agents[me].pos;
+    let wide = at.y - by;
+    match s.drill {
+        Drill::PassRush => {
+            if let Some(qb) = roles.iter().position(|r| *r == Some(ORole::QB)) {
+                agents[qb].pos = v2(los - 7.0, by);
+            }
+            let side = if wide.abs() > 0.3 {
+                wide.signum()
+            } else if rng.chance(0.5) {
+                1.0
+            } else {
+                -1.0
+            };
+            let shade = match roles[me] {
+                Some(ORole::LT | ORole::RT) => 1.0,
+                Some(ORole::LG | ORole::RG) => 0.6,
+                _ => 0.4,
+            };
+            *spot = v2(los + 1.0, at.y + side * shade);
+        }
+        Drill::Routes => {
+            let corner = matches!(s.defense.first(), Some((DSlot::CBL | DSlot::CBR | DSlot::NCB | DSlot::DCB, _)));
+            let press = rng.chance(if corner { 0.5 } else { 0.25 });
+            let inside = if wide.abs() > 0.3 { -wide.signum() } else { 1.0 };
+            let (off, lean) = match (press, corner) {
+                (true, _) => (1.0, 0.3 * inside),
+                (false, true) => (6.5, -0.8 * inside),
+                (false, false) => (5.0, 1.0 * inside),
+            };
+            *spot = v2(los.max(at.x) + off, at.y + lean);
+        }
+        _ => {}
+    }
+}
+
+/// A receiver's route on his one-on-one rep, off the tree his position
+/// works on in the drill.
+fn drill_route(sim: &mut Sim, i: usize) -> Route {
+    const WR: [Route; 10] = [
+        Route::Go,
+        Route::Fade,
+        Route::Slant,
+        Route::Out(12.0),
+        Route::In(12.0),
+        Route::Curl(12.0),
+        Route::Hitch(6.0),
+        Route::Comeback(15.0),
+        Route::Post(14.0),
+        Route::Corner(12.0),
+    ];
+    const TE: [Route; 7] = [
+        Route::Seam,
+        Route::Out(8.0),
+        Route::In(10.0),
+        Route::Sit(6.0),
+        Route::Corner(12.0),
+        Route::Slant,
+        Route::Curl(10.0),
+    ];
+    const RB: [Route; 6] = [Route::Angle, Route::Wheel, Route::Out(5.0), Route::Sit(5.0), Route::Slant, Route::Flat];
+    let list: &[Route] = match sim.agents[i].label {
+        "RB" | "FB" => &RB,
+        "TE" => &TE,
+        _ => &WR,
+    };
+    *sim.rng.pick(list)
+}
+
 fn travels(s: &Snap, offense: &[Agent], rng: &mut Rng) -> bool {
     if !s.dcall.coverage.is_man() || s.tac.fear <= 0.0 {
         return false;
@@ -6259,15 +6434,17 @@ const READ_NEED: f64 = 0.3;
 /// A passing down (realism audit item 11, lane D3): how sure a defense is
 /// of a pass from the down, distance, score and clock, read as the level's
 /// real pass rate there, nothing below `PASS_DOWN_FROM` and all of it from
-/// `PASS_DOWN_FULL`. Real NFL offenses pass 44% of the time on first and
-/// 10, 61% on second and 10, 66% on third and 2-3, 88% on third and 4-6
-/// and 90% on third and 7-10 (neutral score and clock). Proposed, not
-/// confirmed.
-const PASS_DOWN_FROM: f64 = 0.75;
-const PASS_DOWN_FULL: f64 = 0.88;
+/// `PASS_DOWN_FULL`, each for the NFL and below it. Real NFL offenses drop
+/// back 46% of the time on first and 10, 64% on second and 10, 71% on third
+/// and 2-3, 93% on third and 4-6 and 97% on third and 7-10 (neutral score
+/// and clock). The college table still counts a scramble as a run, so its
+/// marks sit lower. Proposed, not confirmed.
+const PASS_DOWN_FROM: [f64; 2] = [0.80, 0.75];
+const PASS_DOWN_FULL: [f64; 2] = [0.925, 0.88];
 
-pub fn passing_down(pass_rate: f64) -> f64 {
-    clamp((pass_rate - PASS_DOWN_FROM) / (PASS_DOWN_FULL - PASS_DOWN_FROM), 0.0, 1.0)
+pub fn passing_down(pass_rate: f64, college: bool) -> f64 {
+    let k = usize::from(college);
+    clamp((pass_rate - PASS_DOWN_FROM[k]) / (PASS_DOWN_FULL[k] - PASS_DOWN_FROM[k]), 0.0, 1.0)
 }
 
 /// The sticks on third and fourth down (lane D3): a catch short of the line
@@ -6584,6 +6761,24 @@ const BALL_COVER: f64 = 0.15;
 /// coverage was completed 67.5% of the time in the NFL against about 57%
 /// real (Cover 0, 1 and 2-man).
 const MAN_FEEL: f64 = 0.25;
+
+/// A man defender within this many yards of his receiver as they run down
+/// the field is in phase: he can turn his head without losing him, as
+/// corners are coached to (out of phase he plays the hands). He looks back
+/// when the receiver does and finds the ball as any man who breaks on it
+/// (`FIND_BALL`), so on a long ball he plays it, and on a short one or late
+/// he plays the hands as before. With his back turned to the end, a corner on
+/// the hip broke up 15% of the deep balls against Cover 1 (real 21%) and
+/// 45% were caught (real 33%, `data/real-world/go_balls.json`). Proposed, not
+/// confirmed.
+const HIP: f64 = 1.5;
+
+/// One on one downfield the passer gives his man a chance: yards less room
+/// he asks for past 12 yards when the man who has him sets the window, none
+/// of it with that man over the top watching the ball (`help_over`). Sized
+/// with `ONE_ON_ONE` on real throws 20+ yards in the air against Cover 1
+/// (14.4%, `data/real-world/shells.json`). Proposed, not confirmed.
+const MAN_CHANCE: f64 = 0.8;
 
 /// A breakup, a point of his job's coverage about his level's typical
 /// starter at his position (0.004 from 60 before).
@@ -7265,6 +7460,16 @@ fn quarterback(
     let t = sim.t;
     let los = s.los;
     let me = sim.agents[qb].pos;
+    // A receiver's one-on-one: the ball goes to him on his route by
+    // `ROUTE_THROW`, open or not.
+    if s.drill == Drill::Routes
+        && ps.commit.is_none()
+        && t >= ROUTE_THROW
+        && let Some(&r) = ps.reads.first()
+    {
+        let at = t + motion_len(&sim.agents[qb], 0.0);
+        ps.commit = Some((r, at, at));
+    }
     ps.motion = false;
     // Out of the pocket as FTN charts it: he has left the tackle box (the
     // same 4 yards as the grounding rule's). Lane EG7 counted him out from
@@ -7683,6 +7888,9 @@ fn quarterback(
         // look.
         let depth = (p.x - s.los) * sim.goal;
         let contest = 1.0 - if depth > 12.0 { by.map_or(0.0, |d| help_over(sim, qb, r, d)) } else { 0.0 };
+        // The man who has him sets the window: one on one downfield, and the
+        // passer gives his man the chance (`MAN_CHANCE`).
+        let alone = depth > 12.0 && by.is_some_and(|d| has_him(sim, d, r));
         let run_under = if depth > 15.0 {
             let wr = |a: Attr| super::synthetic::typical(sim.level, Position::WR, a);
             let deep_typ = 0.4 * wr(Attr::Acceleration) + 0.6 * wr(Attr::Speed);
@@ -7721,6 +7929,7 @@ fn quarterback(
             - over_line
             - big
             - contest * (0.05 * (depth - 12.0).max(0.0)).min(1.2)
+            - if alone { contest * MAN_CHANCE } else { 0.0 }
             - if s.los + depth >= goal() { END_ZONE_TRUST } else { 0.0 }
             - RED_ZONE_TRUST * clamp((20.0 - (goal() - s.los)) / 20.0, 0.0, 1.0)
             - 1.0 * sling
@@ -7774,7 +7983,8 @@ fn quarterback(
     // breaks out of the pocket to extend the play at `BAIL` for one of the
     // middle lean, as much more as he leaves the pocket (tendencies), or
     // stays for the checkdown. Once a play: a passer who stays has made it.
-    if !ps.bail
+    if s.drill == Drill::Team
+        && !ps.bail
         && best.is_none()
         && ps.extend.is_none()
         && ps.commit.is_none()
@@ -7891,7 +8101,12 @@ fn quarterback(
         // `GIVE_UP_DECIDE` and `GIVE_UP_IQ` a 10 points: on the old straight
         // line a level's typical man set every passer's slope, and
         // Decisions moved neither picks nor sacks enough.
-        if force && !ps.give_up && ck.is_none_or(|c| c.1 < 0.0) && sim.rng.chance(give_up_chance(sim, qb)) {
+        if force
+            && !ps.give_up
+            && s.drill != Drill::Routes
+            && ck.is_none_or(|c| c.1 < 0.0)
+            && sim.rng.chance(give_up_chance(sim, qb))
+        {
             ps.give_up = true;
         }
         best = if ps.give_up { None } else { ck };
@@ -7952,6 +8167,7 @@ fn quarterback(
     // has given up on the pass he looks for no man.
     if !screen
         && !ps.give_up
+        && s.drill != Drill::Routes
         && ps.commit.is_none()
         && let Some(b) = best
         && b.1 < READ_NEED
@@ -8037,7 +8253,9 @@ fn quarterback(
         && sim
             .rng
             .chance(clamp(0.03 + 0.004 * (speed - 50.0), 0.01, 0.2) * leaves * if ready { RUN_READY } else { 1.0 });
-    if want_run || (pressure > 1.0 && lane && speed > 75.0 && sim.rng.chance((0.25 * leaves).min(0.9))) {
+    if s.drill == Drill::Team
+        && (want_run || (pressure > 1.0 && lane && speed > 75.0 && sim.rng.chance((0.25 * leaves).min(0.9))))
+    {
         qb_why(8, s.dcall.coverage);
         ps.scramble = true;
         return None;
@@ -8050,7 +8268,8 @@ fn quarterback(
     // tenth of a second, a runner (who mostly takes off instead) at as
     // little as 0.045 (proposed, not confirmed).
     let lean = sim.lean(qb, Tend::Scramble);
-    if ps.extend.is_none()
+    if s.drill == Drill::Team
+        && ps.extend.is_none()
         && (over || pressure > 0.5)
         && lane
         && t > 1.6
@@ -8071,15 +8290,16 @@ fn quarterback(
     let see = clamp(AWAY_SEE + AWAY_SEE_PP * (feel - ts_feel) / 10.0, 0.1, 1.5);
     let dead = on_him < see;
     let imminent = urgent || dead;
-    let away = ps.give_up && (outside || !flicked)
-        || (over || dead)
-            && (outside || !flicked)
-            && (imminent || t > clock_out + 0.5)
-            && sim.rng.chance(
-                0.06 + 0.003 * pro(ts(Attr::Decisions))
-                    + THROW_AWAY_DECIDE * (pro(sim.agents[qb].a(Attr::Decisions)) - pro(ts(Attr::Decisions)))
-                    + if outside { 0.12 } else { 0.0 },
-            );
+    let away = s.drill != Drill::Routes
+        && (ps.give_up && (outside || !flicked)
+            || (over || dead)
+                && (outside || !flicked)
+                && (imminent || t > clock_out + 0.5)
+                && sim.rng.chance(
+                    0.06 + 0.003 * pro(ts(Attr::Decisions))
+                        + THROW_AWAY_DECIDE * (pro(sim.agents[qb].a(Attr::Decisions)) - pro(ts(Attr::Decisions)))
+                        + if outside { 0.12 } else { 0.0 },
+                ));
     if away {
         qb_why(7, s.dcall.coverage);
         // Throw it away out of bounds past the line. Intentional grounding
@@ -8123,7 +8343,11 @@ fn quarterback(
         if lost {
             away_count(8);
         }
-        if (short || lost) && sim.rng.chance(clamp(GROUND_SEEN * sim.crew.pass_interference, 0.0, 1.0)) {
+        // A drill has no flag for it: nobody is rushing him.
+        if s.drill == Drill::Team
+            && (short || lost)
+            && sim.rng.chance(clamp(GROUND_SEEN * sim.crew.pass_interference, 0.0, 1.0))
+        {
             away_count(9);
             let (id, at) = (sim.agents[qb].id, me.x);
             sim.notes.fouls.push(Foul { kind: FoulKind::IntentionalGrounding, side: 0, player: id, at });
@@ -8704,7 +8928,11 @@ fn throw(
         let force = if sim.agents[d].engaged.is_some() { force.max(HIT_ARM) } else { force };
         let short = (HIT_SHORT * force.min(2.0) * hit_poise / HIT_POISE).min(0.6);
         to = q + (to - q).scale(1.0 - short);
-        arrive += HIT_HANG * short * flight;
+        // It hangs no longer than the speed left on it can keep it up, so a
+        // long ball flutters down short instead of going up like a punt (a
+        // hit on a 37-yard throw had it 30 yards high).
+        let up = 2.0 * (1.0 - short) * ball_speed(power, dist) / GRAVITY_YARDS;
+        arrive += (HIT_HANG * short * flight).min((up - flight).max(0.0));
     }
     // Batted at the line: the ball pops up off his hands and comes down a
     // yard or two past him. A screen is lofted over the rush.
@@ -8778,6 +9006,14 @@ fn throw(
         } else {
             (arrive - 0.45 - man_feel + 0.004 * (100.0 - pr) - cover).max(t + (base - cover).max(0.05))
         };
+        // A man running down the field on his receiver's hip looks back when
+        // the receiver does, and has the length of the flight to find the
+        // ball over his shoulder (`HIP`).
+        if !sees && has_him(sim, d, r) && on_his_hip(sim, d, r) {
+            let look = t + 0.25 + 0.003 * (100.0 - sim.agents[r].a(Attr::BallTracking));
+            sim.agents[d].ball_react = sim.agents[d].ball_react.min(look + (base - cover).max(0.05));
+            sim.agents[d].saw_throw = true;
+        }
         // A route jumper who guessed right broke before the ball was out;
         // one who guessed wrong turned the wrong way and finds it late.
         match sim.notes.tend.jump {
@@ -8947,6 +9183,71 @@ fn reads_cloud(sim: &mut Sim, off_n: usize, qb: usize, r: usize, los: f64) -> bo
     }
     let read = (field_read(&sim.agents[qb]) - typical_field_read(sim.level)) / 10.0;
     sim.rng.chance(clamp(KNOW_CLOUD + KNOW_CLOUD_READ * read, 0.4, 0.98))
+}
+
+/// The passer's look at a man one on one deep before the snap
+/// (`one_on_one`): how often the level's typical starting passer takes an
+/// even matchup, how much more a point the receiver's edge is over the
+/// corner's Man Coverage, both about their level's typical starters, and how
+/// much of it a 10 points of his field read are worth. Sized on real go
+/// routes' share of the throws against Cover 1 (13%, `engine_targets.json`);
+/// the last is `KNOW_CLOUD_READ`'s size. Proposed, not confirmed.
+const ONE_ON_ONE: f64 = 0.35;
+const ONE_ON_ONE_EDGE: f64 = 0.01;
+const ONE_ON_ONE_READ: f64 = 0.1;
+/// A corner lined up no deeper than this many yards is up on his man with
+/// his back to the ball once he runs; one who plays off keeps the route in
+/// front of him.
+const UP_ON_HIM: f64 = 3.0;
+/// A deep man whose spot is within this many yards across the field of where
+/// the route finishes can get over the top of it: a post safety in the
+/// middle can't reach the sideline, a half safety or a deep third can.
+const DEEP_HELP: f64 = 13.0;
+
+/// The one-on-one look: a man on a go or a fade with a corner up on him in
+/// man and no deep man on his side of the field. Passers are taught to find
+/// it before the snap and take it whatever the play is, so a clear-out the
+/// play never reads is live too; with two of them he looks at the better
+/// matchup. Against Cover 1 real passers throw 13% of their targets on go
+/// routes, 84% of those as their first read (FTN 2022-25,
+/// `data/real-world/go_balls.json`). The engine's sent a man deep one on one
+/// on two dropbacks in three and read him first on one in ten, mostly never,
+/// since only the play's own order chose, so the ball went underneath to the
+/// back. Returns the man he looks at first.
+fn one_on_one(sim: &mut Sim, ps: &Pass, off_n: usize, qb: usize, los: f64) -> Option<usize> {
+    if !matches!(ps.concept.drop, Drop::Quick | Drop::Medium | Drop::Deep) {
+        return None;
+    }
+    let edge = |r: usize| -> Option<f64> {
+        let Job::Route { name: "go" | "fade", pts, .. } = &sim.agents[r].job else { return None };
+        let end = pts.last()?;
+        let d = (off_n..sim.agents.len()).find(|&d| has_him(sim, d, r))?;
+        let help = (off_n..sim.agents.len()).any(
+            |k| matches!(sim.agents[k].job, Job::Zone { spot, deep: true, .. } if (spot.y - end.y).abs() < DEEP_HELP),
+        );
+        if help || sim.agents[d].pos.x - los > UP_ON_HIM {
+            return None;
+        }
+        let typ = super::synthetic::typical_starter(sim.level, sim.player(d).position, Attr::ManCoverage);
+        Some(receiving_edge(sim.level, sim.player(r)) - (sim.agents[d].a(Attr::ManCoverage) - typ))
+    };
+    let (r, e) = (0..off_n).filter_map(|r| edge(r).map(|e| (r, e))).max_by(|a, b| a.1.total_cmp(&b.1))?;
+    let read = (field_read(&sim.agents[qb]) - typical_field_read(sim.level)) / 10.0;
+    let take = (ONE_ON_ONE + ONE_ON_ONE_EDGE * e) * (1.0 + ONE_ON_ONE_READ * read);
+    sim.rng.chance(clamp(take, 0.0, 0.95)).then_some(r)
+}
+
+/// Defender `d` has receiver `r` in man.
+fn has_him(sim: &Sim, d: usize, r: usize) -> bool {
+    matches!(sim.agents[d].job, Job::Man { target, .. } if target == r)
+}
+
+/// Defender `d` runs down the field on receiver `r`'s hip: within `HIP` yards
+/// of him on a route that goes up the field and not across it.
+fn on_his_hip(sim: &Sim, d: usize, r: usize) -> bool {
+    let (da, ra) = (&sim.agents[d], &sim.agents[r]);
+    let v = ra.vel.len();
+    da.pos.dist(ra.pos) <= HIP && v > 4.0 && ra.vel.x * sim.goal > 0.85 * v
 }
 
 /// A man as a receiver on one scale, every rating about the level's
@@ -9361,6 +9662,20 @@ const HIT_ARM: f64 = 0.5;
 const MOVE_MISS: f64 = 0.25;
 const MOVE_MISS_POINT: f64 = 0.002;
 const MOVE_SLOPE: f64 = 0.8;
+
+/// A pass-rush one-on-one: the rusher who reaches the bag wins the rep.
+fn bag_touch(sim: &mut Sim, qb: usize) {
+    let (me, t) = (sim.agents[qb].pos, sim.t);
+    let near = (0..sim.agents.len()).find(|&d| {
+        let a = &sim.agents[d];
+        a.side == 1 && a.up(t) && a.pos.dist(me) < BAG_REACH
+    });
+    if let Some(d) = near {
+        sim.notes.sackers = vec![sim.agents[d].id];
+        sim.dead = true;
+        sim.ball = Ball::Dead(me);
+    }
+}
 
 fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
     let t = sim.t;
@@ -11286,6 +11601,10 @@ const OPI_HELP: f64 = 0.3;
 /// the ball on far more throws than the size was fitted on: the NFL test
 /// league's flags a target by air yards now sit within a quarter of real's
 /// in every band (1-5 yards 0.006, real 0.008; 31+ 0.039, real 0.043; the
-/// audit's item 16). Proposed, not confirmed.
-const PI_DEPTH: (f64, f64) = (0.05, 32.0);
+/// audit's item 16). Sized a third time with the one-on-one deep ball
+/// (2026-12-22, it was 0.05 + air / 32): the deep men who came to play
+/// closer to the ball since had already put balls of 21 yards and more at
+/// 1.4 times real's flags a target, and a corner on the hip who turns for
+/// the ball is at it more often still. Proposed, not confirmed.
+const PI_DEPTH: (f64, f64) = (0.17, 66.0);
 const OPI_BASE: f64 = 0.032;

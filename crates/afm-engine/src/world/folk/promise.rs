@@ -1302,9 +1302,10 @@ pub fn cond_met(w: &World, i: usize, p: &Promise, games: &[seen::Game]) -> Optio
                 _ => ones * 2 >= worked.len(),
             })
         }
-        Cond::Conduct => {
-            Some(!q.incident && !w.folk.rules.rulings.iter().any(|r| r.id == q.player.id && r.date >= p.made))
-        }
+        Cond::Conduct => Some(
+            !super::offfield::since(w, q.player.id, p.made)
+                && !w.folk.rules.rulings.iter().any(|r| r.id == q.player.id && r.date >= p.made),
+        ),
         Cond::Grades => Some(!q.cal.spring_ineligible && !q.cal.fall_ineligible),
         Cond::Weight => {
             if w.today < w.dates.fall_camp && p.made < w.dates.fall_camp {

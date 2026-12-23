@@ -131,11 +131,17 @@ fn position_of(words: &str) -> Option<Position> {
     super::ear::position(words).and_then(|k| Position::ALL.get(k as usize).copied())
 }
 
+/// The moves of the screens' menus he is open to today: a menu also shows
+/// the ones he isn't, each with its `why`.
+fn open_moves(w: &World, id: u32) -> Vec<Value> {
+    crate::lane_core::moves::player(w, id).into_iter().filter(|m| m["why"].is_null()).collect()
+}
+
 /// A move of his from the screens' menus (`lane_core::moves::player`) that
 /// fits this action, with the command that runs it (the screens'
 /// `runMove`).
 fn from_moves(w: &World, id: u32, key: &str, value: &str) -> Option<(String, Value)> {
-    let moves = crate::lane_core::moves::player(w, id);
+    let moves = open_moves(w, id);
     let find = |k: &str, on: Option<bool>| {
         moves.iter().find(|m| m["k"] == k && on.is_none_or(|o| m["on"].as_bool() == Some(o))).cloned()
     };
@@ -143,9 +149,7 @@ fn from_moves(w: &World, id: u32, key: &str, value: &str) -> Option<(String, Val
         "redshirt" => find("redshirt", Some(true)).map(|_| ("redshirt_set", json!({ "id": id, "on": true })))?,
         "play" => find("redshirt", Some(false)).map(|_| ("redshirt_set", json!({ "id": id, "on": false })))?,
         "reserve" => find("ir", None).map(|_| ("ir_place", json!({ "id": id })))?,
-        "reserve_back" => {
-            find("ir_back", None).filter(|m| m["why"].is_null()).map(|_| ("ir_back", json!({ "id": id })))?
-        }
+        "reserve_back" => find("ir_back", None).map(|_| ("ir_back", json!({ "id": id })))?,
         "scholarship" => find("scholarship", None).map(|_| ("college_scholarship", json!({ "id": id })))?,
         "block" => find("block", Some(true)).map(|_| ("fo_block", json!({ "id": id, "on": true })))?,
         "off_block" => find("block", Some(false)).map(|_| ("fo_block", json!({ "id": id, "on": false })))?,
@@ -171,7 +175,7 @@ fn from_moves(w: &World, id: u32, key: &str, value: &str) -> Option<(String, Val
 /// same rule the menu reads.
 fn why_not(w: &World, id: u32, key: &str) -> String {
     let head = || (!w.seat_head()).then(|| "That's the head coach's call, not yours.".to_string());
-    let menu_moves = crate::lane_core::moves::player(w, id);
+    let menu_moves = open_moves(w, id);
     let has = |k: &str| menu_moves.iter().any(|m| m["k"] == k);
     match key {
         "redshirt" | "play" => head().unwrap_or_else(|| match redshirt::read(w, id) {
@@ -183,12 +187,7 @@ fn why_not(w: &World, id: u32, key: &str) -> String {
             },
         }),
         "reserve" => reserve::place_words(w, id).err().unwrap_or_else(|| "He can't go on injured reserve now.".into()),
-        "reserve_back" => menu_moves
-            .iter()
-            .find(|m| m["k"] == "ir_back")
-            .and_then(|m| m["why"].as_str().map(str::to_string))
-            .or_else(|| reserve::activate_words(w, id).err())
-            .unwrap_or_else(|| "He isn't on injured reserve.".into()),
+        "reserve_back" => reserve::activate_words(w, id).err().unwrap_or_else(|| "He isn't on injured reserve.".into()),
         "scholarship" => head()
             .or_else(|| walk_ons::scholarship_words(w, id).err())
             .unwrap_or_else(|| "He's already on scholarship.".into()),

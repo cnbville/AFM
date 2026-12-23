@@ -56,6 +56,7 @@ fn ctx() -> OffCtx {
         lean: Default::default(),
         players: 11,
         fit: Default::default(),
+        kill: 0.0,
     }
 }
 
