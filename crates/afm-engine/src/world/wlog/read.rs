@@ -44,6 +44,7 @@ pub fn segments(dir: &Path) -> std::io::Result<Vec<Segment>> {
             out.push(Segment { kind: kind.clone(), year, seq, path });
         }
     }
+    // order-ok: the three are the file's own path.
     out.sort_by(|a, b| (&a.kind, a.year, a.seq).cmp(&(&b.kind, b.year, b.seq)));
     Ok(out)
 }

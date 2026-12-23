@@ -121,7 +121,7 @@ Paths are under `crates/afm-engine/src/`. Ratings are 1-99 unless a line says "2
 - Each defender's read time = max(0.12, 0.22 + 0.0075 × (100 - Play Recognition + level gap) + 0.12 × U - 0.14 × lean(Downhill) + fake + film + job + prep + motion + 0.12 × novelty) seconds (`run_snap`).
   - Level gap: the Play Recognition norm at his level minus FBS's (NFL +19, high school -19), so a typical defender reads alike at every level (`run_snap`; `game/rules.rs`, `trait_norm`).
   - Fake (play action or a draw): (0.15 + 0.012 × (100 - PR) × U) × sell × bite × max(1 + 0.9 × lean(Downhill), 0.1); sell = e^(0.01 × (QB Ball Handling - his level's typical starter's)), never capped (`SELL_PER_POINT`; scheme-fit item 3: it was clamp(1 + 0.01 × (Ball Handling - 60), 0.6, 1.4), so nearly every college and pro starter sold it alike); bite = clamp(1.5 - 0.05 × Discipline20, 0.5, 1.5). On play action the read time is also how long the fake holds him (below, "Play action").
-  - Film: ±0.16 × keyed, sooner when what the look tells matches the play; keyed = belief lean × (0.5 + 0.5 × film study / 20) × clamp(PR / 80, 0.3, 1.2) (`run_snap`; `game/calling.rs`, `belief`).
+  - Film: ±0.16 × keyed, sooner when what the look tells matches the play; keyed = belief lean × (0.5 + 0.5 × film study / 20) × clamp(PR / 80, 0.3, 1.2) (`run_snap`; the belief is `guess::Guess::belief`, play-calling page).
   - Job: 0.12 × (0.9 - his knowledge of the front or coverage family). Jet or orbit motion: +0.10 × bite for linebackers.
   - Prep: 0.3 × (his prep factor - 1): +0.1 s Unprepared, +0.06 Underprepared, +0.024 Patchy, -0.0075 Prepared, -0.021 Sharp (`run_snap`; `training/prep.rs`, `game_factor`).
   - Downhill applies to linebackers and safeties only.

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Runs the order check: decimals added up in a random order (README.md).
+"""Runs the order check: decimals added up in a random order, and ties a random
+order settles (README.md).
 
   python3 tools/order-check/run.py            every crate of the workspace
   python3 tools/order-check/run.py cases      only the check's own cases
@@ -40,7 +41,8 @@ def install():
 def build(target):
     """The check, named by its own text so cargo checks again when it changes."""
     src = HERE / "order_check.rs"
-    name = hashlib.sha256(src.read_bytes() + TOOLCHAIN.encode()).hexdigest()[:12]
+    text = b"".join(f.read_bytes() for f in (src, HERE / "ties.rs"))
+    name = hashlib.sha256(text + TOOLCHAIN.encode()).hexdigest()[:12]
     home = target / "order-check" / name
     driver = home / "order-check"
     sysroot = out("rustc", f"+{TOOLCHAIN}", "--print", "sysroot")
@@ -90,7 +92,7 @@ def main():
         if m.get("reason") != "compiler-message":
             continue
         m = m["message"]
-        if m["message"].startswith("random-order sum: "):
+        if m["message"].startswith("random-order "):
             at = next(s for s in m["spans"] if s["is_primary"])
             found.add((at["file_name"], at["line_start"], m["message"], at["text"][0]["text"].strip()))
         elif m["level"] == "error":
@@ -100,10 +102,10 @@ def main():
     for file, line, what, text in sorted(found):
         print(f"{file}:{line}: {what}\n    {text}")
     if found:
-        print(f"\n{len(found)} found. The same seed can build another world when these come out a bit apart:"
-              "\nsort by a key first or walk a BTreeMap (tools/order-check/README.md).")
+        print(f"\n{len(found)} found. The same seed can build another world when these come out another way:"
+              "\nsort by a key first, settle ties with one, or walk a BTreeMap (tools/order-check/README.md).")
         sys.exit(1)
-    print("No decimals added up in a random order.")
+    print("No decimals added up and no ties settled in a random order.")
 
 
 if __name__ == "__main__":

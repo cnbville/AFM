@@ -8,6 +8,63 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1173 (22 Dec, shipped): size the colleges below the FBS's firing read on real firings (PR #1341), keep money off a family's call about a staff change (PR #1349), give the contested deep ball's room only to a race, not into help over the top (PR #1348), and 10 more
+**TLDR:** 13 changes ship together. Coaches at FCS and smaller colleges now keep their jobs about as long as real ones do, so the lower levels have steadier staffs and fewer firings each winter. A family's call about a staff change now stays on the change instead of drifting to money. Plus 11 more below.
+- Size the colleges below the FBS's firing read on real firings (PR #1341): Coaches at FCS and smaller colleges now keep their jobs about as long as real ones do, so the lower levels have steadier staffs and fewer firings each winter.
+- FCS, Division II, NAIA, Division III and junior college coaches are fired and let go at their real rates. (PR #1341)
+- A coach at a small school is no longer let go every time his short deal runs out after an average year. (PR #1341)
+- Division III coaches, who are often on the faculty, are fired rarely. (PR #1341)
+- Keep money off a family's call about a staff change (PR #1349): A family's call about a staff change now stays on the change instead of drifting to money.
+- A call about a coach leaving or a commitment at his spot doesn't open with money unless money is on the table. (PR #1349)
+- Give the contested deep ball's room only to a race, not into help over the top (PR #1348): Quarterbacks now respect a safety sitting over the top: they still take the deep shot when their man is racing a corner, but they no longer lob it in front of a half safety watching them.
+- Deep balls into two-deep safeties are a little rarer. (PR #1348)
+- Passers throw a touch shorter against every zone look, closer to the real NFL. (PR #1348)
+- A one-on-one deep shot against a corner in trail is unchanged. (PR #1348)
+- Draw a heavier man slower for his size inside his position (PR #1287): Heavier players at a position now run the forty the way real heavier players do. A 260 lb linebacker or a 320 lb tackle is slower for his size than a light one, as at the real combine.
+- Heavier linebackers, defensive tackles, tight ends and linemen run slower forties than light ones at their spot, by the real amount. (PR #1287)
+- Heavier safeties and receivers keep about their speed, as real ones do. (PR #1287)
+- Forty times at a position now spread as widely as the real combine's. (PR #1287)
+- Fill the academies' classes: every applicant on the admissions list (PR #1350): Army, Navy and Air Force now bring in full classes of cadets, so their squads grow toward the real size of about 190.
+- The academies see every boy who applied and plays football, not only the rated ones. (PR #1350)
+- Each academy plans its class around the cadets who resign after plebe year and after the second year. (PR #1350)
+- Their freshman classes now run about 60 to 75, as at the real academies. (PR #1350)
+- Judge each position coach on his own room, not a flat roll (lane PB5) (PR #1351): Head coaches now keep or replace their position coaches by how each room actually develops and plays, so staffs around the country change for reasons you can see.
+- A position coach whose players grow faster than their age group usually keeps his job, even after a losing season. (PR #1351)
+- A room that stalls puts its coach on thin ice, more so when the head coach's own seat is warm. (PR #1351)
+- Far fewer position coaches are let go each winter, closer to real college football. (PR #1351)
+- Graduate academy cadets after their fourth year (PR #1352): Army, Navy and Air Force players now graduate after four years, as real cadets and midshipmen do.
+- An academy senior's last season is his fourth year: no fifth year from the new five-in-five rule or a redshirt. (PR #1352)
+- Roster screens, class planning and seasons left now show academy seniors as leaving. (PR #1352)
+- A cadet who left for another school before his service plays on that school's rules. (PR #1352)
+- Keep small-college head coaches as long as real (PR #1354): Coaches at Division II, NAIA and Division III schools now stay about as long as real ones, so small-college staffs no longer turn over every couple of years.
+- NAIA and Division III are now side by side in the coaching world, as they are in real life, instead of one being a step up from the other. (PR #1354)
+- A sitting head coach rarely gives up his own program to be a coordinator somewhere bigger. (PR #1354)
+- A school's own coordinator gets a fairer look when its head job opens. (PR #1354)
+- Make a deep man in zone keep his area, so Cover 2's half safety closes on the deep ball (PR #1353): Safeties in two-deep coverage now get over the top of deep balls like real ones, so the sideline shot against Cover 2 is no longer a free completion.
+- A deep safety keeps track of every deep route in his half, even one that gets behind his eyes. (PR #1353)
+- He runs with a route that drifts toward the sideline instead of trailing it across the field. (PR #1353)
+- He breaks on a deep ball wherever it is thrown in his half. (PR #1353)
+- Make a seed build the same world on every run (PR #1356): no summary in the PR
+- Bring a third edge inside on passing downs, tackles on early downs (PR #1358): Defenses now change their line for passing downs like real ones do. Watch a third edge rusher line up inside on third and long.
+- Tackles hold the middle on first and second down. (PR #1358)
+- On passing downs a spare edge comes inside, more often when he rushes better than the tackle he replaces. (PR #1358)
+- Your best pass-rushing tackles play more on passing downs, your run stoppers more on early downs. (PR #1358)
+- Quarterbacks go down a little more often on third and long. (PR #1358)
+- Your own nickel and dime packages and line rotation still come first. (PR #1358)
+- Weigh the room in every position look, so the draft takes each position closer to its real share (PR #1355): Players stay at the position their coaches placed them at more often, so rosters and the NFL draft carry each position closer to real life.
+- Coaches no longer quietly move most of their big men to tackle or edge each spring: a man moves when the new spot fits him and his room has a place. (PR #1355)
+- Pro scouts list draft prospects against what an NFL roster carries, so fewer guards are projected at tackle. (PR #1355)
+- Each draft takes more defensive tackles and tight ends and fewer tackles, closer to real drafts. (PR #1355)
+- Run-pass options play like real ones (PR #1359): The quarterback now reads one defender on a run-pass option, like in real football, and that defender's discipline decides whether the ball is handed off or thrown.
+- Your quarterback reads the linebacker or slot defender caught between the run and the throw. (PR #1359)
+- A disciplined defender stays under the throw and takes it away. One who flies downhill gets beaten behind his back. (PR #1359)
+- A quarterback who handles the ball well at the mesh fools that defender more often. (PR #1359)
+- Most run-pass option throws are now quick ones near the line, and long free touchdowns on them are much rarer. (PR #1359)
+- Handoffs off a run-pass option gain more, and staffs rarely call one on third and long. (PR #1359)
+- Value tables measured again: FBS, FCS, NFL, HS on engine 66c7821 [skip ci]
+- Look at: the coaching changes around the FCS and the smaller colleges after the season. (PR #1341) the family calls in your inbox on your first day in a new job. (PR #1349) your passer's deep throws against Cover 2 and Cover 4 in the play log. (PR #1348)
+- Docs and tooling merged too, no game change: Infractions docs: NIL-years fix on the full-size world (PR #1347).
+
 ## 0.2.1160 (22 Dec, shipped): size the coverage families' mixes on real NFL calls (PR #1338), count a young cadet's leaving once (PR #1340), read a last-chance season through the real firing fit (PR #1342), and 4 more
 **TLDR:** 7 changes ship together. Defenses now mix their coverages the way real coordinators do, with fewer two-deep looks and more Cover 3. The service academies now lose their young cadets the way they really do, mostly to the academy life and only a few to the transfer portal. Plus 5 more below.
 - Size the coverage families' mixes on real NFL calls (PR #1338): Defenses now mix their coverages the way real coordinators do, with fewer two-deep looks and more Cover 3.

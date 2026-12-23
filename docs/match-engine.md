@@ -6326,7 +6326,7 @@ By the coordinator (first down, three receivers): under 12 Adaptation the seven-
 
 FBS: points 25.40 > 25.73, yards a carry 5.21 > 5.19; the box's slopes +0.013, +0.389 and -0.068. High school: points 23.08 > 22.95, yards a carry 5.96 > 5.95; +0.011, +0.216 and -0.036. No college or high school participation data exists, so both are read beside the NFL's slopes.
 
-**Still different from real.** Real defenses set more of it before kickoff: the box so far today carries on at 0.84 of itself, here 0.10, because a real staff builds its boxes for this opponent during the week. Real defenses also guess run or pass from the look better: seven in the box on 31% of first-down runs and 16% of dropbacks against three receivers, here 21% and 20%. Third and long boxes are too heavy (6.0 men, real 5.5), and so are those against one receiver (8.0, real 7.0).
+**Still different from real.** Real defenses set more of it before kickoff: the box so far today carries on at 0.84 of itself, here 0.10, because a real staff builds its boxes for this opponent during the week. The guess on run or pass from the look was its own lane ("Run or pass before the snap" below). Third and long boxes are too heavy (6.0 men, real 5.5), and so are those against one receiver (8.0, real 7.0).
 
 ## RPO throws at real value (2026-12-22)
 
@@ -6360,6 +6360,42 @@ High school throws are worth +0.184 (800 games). Whole games: NFL points 25.81 >
 - NFL handoffs still lose 0.18 a play. The held line costs them about 0.6 yards on fixed calls, and it is sized on ineligible-downfield flags, now 0.065 a team game (real 0.106).
 - FBS passing and scoring sit further under real: the RPO's free yards hid part of a shortage the dropbacks have.
 - NFL staffs call an RPO on 1.8% of plays (real 5.0%).
+
+Sizes proposed, not confirmed.
+
+## Run or pass before the snap (2026-12-22)
+
+**Real.** nflverse with FTN's charting, 2022-25 regular seasons, 102,000 snaps outside the 10 (`data/real-world/run_guess.json`, `scripts/run_guess.py`). The situation tells a run from a pass fairly well, the look better. Boxes follow the log odds of a run at one slope, 0.53 to 0.65, whether the situation or the look brings it, so real defenses use both the same way. Against three receivers on first down a seventh man is in the box on 40% of snaps under center, 15% in the gun and 8% in the two-minute drill.
+
+**The cause.** The engine's offenses give the look away about as real ones do (first down, three receivers: 70% runs under center, 32% in the gun; real 68% and 28%), but a defense hardly saw it. Its only read (`Memory::belief`) was how often this opponent had run from exactly that personnel, backfield and set on film, against its overall run share: 65 snaps at most spread over 108 looks, pulled back toward "this look says nothing". Nothing told it what everyone in football knows, that under center is a run or a fake and the two-minute drill a pass. And two in five of the calls that walked the safety down were disguised as two-high, which kept him up.
+
+**The fix** (`game/guess.rs`; plays and tactics topic 7; the game-planning design's direction memory and keys, GP1, aren't needed for it and build on it):
+- **The guess** is the situation (the league's own table, moved by the system the opponent is known for), then the look (how a typical caller of that system lines up for runs and fakes against straight drops, with the situation's real play-action rate), then this opponent's own tells from film and today. The last starts from how far real offenses differ from each other. A caller who shows one look for both loses his tells, one who tips his runs gets read harder. It never reads the play called.
+- **The coordinator** acts on it by his Reading and Adaptation (`guess::acts`, sized so coordinators differ as much as real ones): it walks the safety down (`answers::safety_down`, in place of a table by down and distance) and moves the two-high shells by the look (`SHELL_LOOK`).
+- **The players** key on what the look adds to the situation, as before but on the new guess. A fake from a run look holds them longer.
+- **A safety at linebacker depth can't show two deep:** a call that brings him down isn't disguised as two-high.
+- The answers to today's runs and passes (the section above) are turned down to match, since they add to a guess that now moves the box.
+
+**What it does** (`AFM_GASH=file.csv match_check nfl 3000 7`, read by `run_guess.py rows`; main af803e1 > this lane):
+
+| NFL, a man more in the box than the receivers ask for | before > now | real |
+|---|---|---|
+| first down, three receivers: runs | 21.7% > 32.4% | 30.5% |
+| the same, dropbacks | 19.4% > 20.6% | 16.2% |
+| the same, under center | 24.6% > 41.5% | 39.9% |
+| the same, in the gun | 18.6% > 18.9% | 15.0% |
+| the same, two-minute drill | 17.4% > 14.0% | 8.1% |
+| slope on the situation, three receivers | 0.25 > 0.71 | 0.53 |
+| slope on the look, three receivers | 0.12 > 0.63 | 0.59 |
+| first down, two receivers: runs / dropbacks | 59.1% / 57.1% > 66.4% / 61.8% | 64.1% / 50.3% |
+| two-high by look, gun / under center | 47.7% / 41.0% > 48.0% / 36.6% | 46.7% / 34.9% |
+
+The box still answers today's game at about its old size (men in the box a point of run share: 0.65 > 0.68, real 0.55). Whole games barely move (the "now" side also carries PR 1360 from main): NFL points 25.01 > 24.76 (real 22.51), yards a carry 4.94 > 4.88 (4.50), yards an attempt 7.02 > 7.00 (7.05), sacks 1.9 a team game either way. Dropbacks off play action from under center go from 7.7 yards to 7.9. At FBS (1,000 games, before a last small trim of the box) the loaded box on first-down runs against three receivers goes from about 41% to 45% and on dropbacks holds at about 40%, points 24.50 > 24.08; at high schools it holds at 39% on runs and goes from 38% to 36% on dropbacks, points 22.79 > 22.25. No open file has college boxes, so both keep the box about as heavy as it was on their own typical down.
+
+**Still different from real.**
+- The two-minute drill's box is still too heavy: the nickel over the slot stands in the box on 8% to 9% of dropbacks whatever is called, so no guess empties it.
+- Against one receiver the box is loaded on 8 snaps in 10 whatever the look says (real 3 in 10). The defense's men decide it, not the guess.
+- College has a seventh man in the box on 4 dropbacks in 10 against three receivers in the gun. Its front counts the nickel in.
 
 Sizes proposed, not confirmed.
 

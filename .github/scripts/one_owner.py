@@ -71,6 +71,7 @@ OWNERS = {
     "screens/capitaldonors.css": ["cpd", "cpd-"],
     "screens/capitaldrive.css": ["cdr", "cdr-"],
     "screens/capitalpecking.css": ["cpk", "cpk-"],
+    "screens/compliance.css": ["cmpl", "cmpl-"],
     "screens/capitalproject.css": ["cpj", "cpj-"],
     "screens/capitalseat.css": ["cps", "cps-"],
     "screens/cfl.css": ["cf", "cf-"],
