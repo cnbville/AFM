@@ -331,6 +331,29 @@ fn own(w: &World, c: usize, o: &Offer) -> Weighed {
     if o.gives.iter().any(|g| matches!(g, Give::Calling)) && side(w, c).is_none() {
         return Weighed::No;
     }
+    // More years tie him to you: a man who has stopped trusting you wants
+    // money for them, or stays free to go (people gap 7).
+    if let (Some(s), Some(y)) =
+        (salary, o.gives.iter().find_map(|g| if let Give::Years(y) = g { Some(*y) } else { None }))
+        && s > 0.0
+    {
+        use crate::world::staff::trust;
+        let money = o.gives.iter().find_map(|g| if let Give::Money(x) = g { Some(*x) } else { None }).unwrap_or(s);
+        if !trust::signs(w, c, money / s) {
+            return match trust::sign_price(w, c) {
+                Some(raise) => {
+                    let n = (s * raise).ceil();
+                    Weighed::Counter(Counter {
+                        asks: vec![Give::Money(n).words(), Give::Years(y).words()],
+                        gives: vec![Give::Money(n), Give::Years(y)],
+                        terms: Vec::new(),
+                        why: None,
+                    })
+                }
+                None => Weighed::No,
+            };
+        }
+    }
     Weighed::Yes
 }
 

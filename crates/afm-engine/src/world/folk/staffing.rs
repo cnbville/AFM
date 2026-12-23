@@ -1510,6 +1510,18 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     }
 }
 
+/// Your men who would only sign for a year (people gap 7), each with why.
+fn one_year_words(w: &mut World, d: Date, short: &[usize]) {
+    let you = w.career.as_ref().filter(|_| w.seat_head()).map(|k| k.coach);
+    for &c in short.iter().filter(|_| you.is_some()) {
+        let name = w.coaches[c].name.clone();
+        let text = format!(
+            "{name}'s deal ran out and he only signed for one more year. He wants to see that he can trust your word before he ties himself to you for longer."
+        );
+        super::post_mine_about(w, d, Loudness::Medium, false, "people: staff", &text, Some(c), None);
+    }
+}
+
 /// The staff's year and week: deals renewed each February, new hires get
 /// deals, AI high school staffs turn over, proposals reach you.
 pub(crate) fn day(w: &mut World, d: Date) {
@@ -1529,19 +1541,24 @@ pub(crate) fn day(w: &mut World, d: Date) {
         crate::world::staff::pay::refresh(w);
         let mine = Team::run(w).map(|t| t.employer());
         // A deal that ran out is signed again for its usual length, on the
-        // job's usual terms.
+        // job's usual terms, or for one year by a man who doesn't trust his
+        // head coach enough to tie himself to him (people gap 7).
+        let mut short: Vec<usize> = Vec::new();
         for c in 0..w.coaches.len() {
             let Some(job) = w.coaches[c].job.filter(|j| j.role != Role::HeadCoach) else { continue };
             let Some(k) = w.coaches[c].deal().copied().filter(|k| k.through < year) else { continue };
-            let salary = if Some(job.employer) == mine {
-                k.salary * 1.03
-            } else {
-                crate::world::staff::pay::renewed(w, c, k.salary, 1.03)
-            };
-            let years = deals::length(w, c, job.employer, job.role);
+            let my = Some(job.employer) == mine;
+            let salary = if my { k.salary * 1.03 } else { crate::world::staff::pay::renewed(w, c, k.salary, 1.03) };
+            let usual = deals::length(w, c, job.employer, job.role);
+            let signs = usual <= 1 || crate::world::staff::trust::signs(w, c, salary / k.salary.max(1.0));
+            if !signs && my {
+                short.push(c);
+            }
+            let years = if signs { usual } else { 1 };
             let k = deals::deal(w, c, job.employer, job.role, salary.round(), year + years - 1, years);
             w.coaches[c].contract = Some(k);
         }
+        one_year_words(w, d, &short);
         // High school staffs turn over (about one school in seven a year).
         let n = w.high_schools.len();
         for h in 0..n {

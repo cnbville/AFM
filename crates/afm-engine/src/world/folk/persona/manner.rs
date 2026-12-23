@@ -1202,7 +1202,9 @@ pub fn recruit_fit(w: &World, c: usize, p: &crate::world::Person) -> f64 {
     f64::from(12.0 * t.trust).clamp(-0.6, 0.4)
 }
 
-/// The pull of an offer for a coach on a staff (staff::weigh_offer): a
+/// What a head coach's manner alone is worth on an offer for a coach on his
+/// staff (`staff::trust` weighs it inside the man's trust, and reads this
+/// for why): a
 /// head coach who goes at him, or his guys, pushes him out the door with
 /// the first good offer; one he gets on with keeps him a little. Yours
 /// from what he has seen of you, an AI head coach's from his traits.
@@ -1224,23 +1226,30 @@ pub fn offer_pull(w: &World, c: usize) -> Option<(f64, String)> {
     }
     let him = Them::Coach(c);
     let yours = w.career.as_ref().is_some_and(|k| k.coach == head);
-    let (m, buf, usual) = if yours {
+    let lands = if yours {
         let s = seen_of(w, him)?;
         if s.own < 3.0 {
             return None;
         }
-        (s.manner, buffer(w, him), Some(s.manner.heat))
+        let set = Setting { public: true, ..Setting::default() };
+        land(&s.manner, &wants(w, him), buffer(w, him), Some(s.manner.heat), &set).trust
     } else {
-        let m = ai(w, head);
-        (m, 0.5, Some(m.heat))
+        head_lands(w, c, head)
     };
-    let t = land(&m, &wants(w, him), buf, usual, &Setting { public: true, ..Setting::default() });
-    let pull = (-0.6 * t.trust as f64).clamp(-0.015, 0.03);
+    let pull = (-0.6 * lands as f64).clamp(-0.015, 0.03);
     if pull.abs() < 0.004 {
         return None;
     }
     let why = if pull > 0.0 { "a head coach who goes at him and his guys" } else { "" };
     Some((pull, why.to_string()))
+}
+
+/// How an AI head coach's way of talking lands on a man of his staff: the
+/// trust a day of it moves (`staff::trust` reads it into his trust in him).
+pub(crate) fn head_lands(w: &World, c: usize, head: usize) -> f32 {
+    let m = ai(w, head);
+    let set = Setting { public: true, ..Setting::default() };
+    land(&m, &wants(w, Them::Coach(c)), 0.5, Some(m.heat), &set).trust
 }
 
 /// An AI college head coach fired for cause after an outside review: the

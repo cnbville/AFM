@@ -498,6 +498,18 @@ fn weigh_in(w: &World, c: usize, role: Role, t: &Terms, now: f64, family: bool) 
     // Your tie and your name.
     let warm = network::warmth(w, c) as f64;
     parts.push((0.4 * warm, if warm >= 0.4 { "he knows you".into() } else { String::new() }));
+    // He has worked for you: what you were to him then (people gap 7), at
+    // the size it has on a carousel offer.
+    if let Some(y) = you.filter(|_| crate::world::staff::trust::on())
+        && !super::staffing::on_your_staff(w, c)
+        && crate::world::staff::trust::years_under(w, c, y) > 0.0
+    {
+        use crate::world::staff::trust::{PULL, TYPICAL, in_head};
+        let by = FAMILY_SCALE * PULL * (in_head(w, c, y) - TYPICAL);
+        let why =
+            if by > 0.0 { "he believed in you when he worked for you" } else { "how it went when he worked for you" };
+        parts.push((by, why.into()));
+    }
     let rep = facts::your_rep(w) / 20.0;
     parts.push((0.3 * (rep - 0.5), String::new()));
     // Uprooting: a man in a job pays to move; out of work, he wants one.
