@@ -10,7 +10,7 @@ When your plans land (UI lane L6: an offer sheet's settling day, the option dead
 
 A kicker's kicks in every club's read of him (realism audit item 18) checked over main 8f8f08e on 2026-12-10, before it merged.
 
-Trade requests (`pro::asks`) checked over main a3e35dc on 2026-12-22, before it merged.
+Trade requests (`pro::asks`) checked over main f9a8238 on 2026-12-23.
 
 Paths are relative to `crates/afm-engine/src/`. "Proposed, not confirmed" sizes are Claude's; the code says which.
 
@@ -192,7 +192,7 @@ An agent is a woman by the era's share among NFLPA-certified agents (`pro::marke
 
 A pro who wants out (`world/pro/asks.rs`, `ProCareer::ask` and `wants_out`; built 2026-12-22, all sizes proposed, not confirmed). Before it a request came only from a camp holdout, so a full season saw none.
 
-- **Who weighs it**: each Tuesday every man on a 53 who has played a season for the club, under contract, not suspended, no kicker, punter or snapper (`may_ask`). A request he took back rests 150 days (`REST`).
+- **Who weighs it**: each Tuesday every man on a 53 who has played a season for the club, under contract, not suspended, no kicker, punter or snapper (`may_ask`), and whose deal can be traded this year: as in every trade, not one he signed this league year, so a man who chose to stay in March doesn't ask out in May; a rookie deal or a tag, which he didn't choose, can (`tradable`). A request he took back rests 150 days (`REST`).
 - **The five reasons**, each 0 to 1 (`case`):
   - his role: his place on the chart against his own view of himself, the camp read's terms (`people::role_short`); 0.9 for a man who started last season, 0.85 for a first or second round pick in his first five seasons, 0.6 for anyone else, none while he is hurt;
   - the losing: the club's win share, last season counting full, the one before half and this one from five games in, from 45% down to 28%, for a starter whose market grade is past 74 (full at 82), more for a man who wants to win, from 27 on and at a rebuilding club, x0.6 in a new head coach's first year;
@@ -203,9 +203,10 @@ A pro who wants out (`world/pro/asks.rs`, `ProCareer::ask` and `wants_out`; buil
 - **Quiet or out loud**: some ask in public at once, by temper; a quiet request left with a no or no answer comes out later (`tell`). While it is quiet no other club knows, so it takes nothing off his price (`ProCareer::shopped`, read by `bargain::leverage` and the storylines).
 - **What an AI club does**, the next week (`follow`): over his pay it tries a new deal first (`market::extendable`, `extend_talk`); else it says no or gives his agent permission to find a trade (`lets_go`: 12% for a starter, 60% for a man it doesn't start, more for a rebuilding club's veteran, for a man the GM didn't bring in, in his last year or when he costs more than he's worth to it; never the owner's pet). A no costs his trust in the club, more for a proud man; a club can come around in the spring and in the last two weeks before the deadline.
 - **With permission** his agent calls every club, each Tuesday a trade can be made and on deadline day (`shop`): any club that would start or rotate him, under both caps, not only the ones whose biggest hole is his spot. The one that values him most talks to his club on the same bargain as every trade (`trades::close_deal`). A man tired of losing won't go to a rebuilding club, and a man who asked out waives his no-trade clause (tired of losing, only for a stronger club; `deals::waives_not`).
+- **No taker**: when four weeks of calls (`PATIENCE`, 28 days) find every club valuing his deal under nothing (`calls`), an AI club releases him before the season, if he isn't worth his hit to it and the release makes more than a veteran's minimum of room, the test of its spring releases (`market::no_taker`; counted in `asks_released`). Your own club never releases him by itself.
 - **How it ends**: a trade, a new deal (`market::extend` clears it: before, a paid man still counted as wanting out), a release, or he takes it back when the reason fades or there is no trade to get.
 - **Your club**: he comes to you with his reason ("Asking for you", an urgent ask), and you answer there, from the moves on his page or in the talk itself: let his agent find a trade (the offers come to you and you still decide) or tell him no (`asks::answer`, the game's `fo_trade_ask`). Two weeks with no answer he takes as a no. Staff that run your trades answer for you and tell you in the morning report. A month after a no he comes back if he still wants out.
-- **Measured**: on a small world (seed 743, two full seasons, `ask_check`): 20 requests in 2026 and 10 in 2027, 12 and 8 of them known to the league (said out loud, or his agent calling with permission), against 0 before. By reason, both seasons: his deal 17, his role 9, home 2, the losing 1, his coach 1 (the losing 2 more in spring 2028). Of the 20 known, 7 were traded, 5 got a new deal, 6 took it back, 2 left at the end of their deals. Real years have about 8 to 12 publicly known requests, about half ending in a trade and a quarter in a new deal: Claude's own count from press reports 2021-26, not a sourced table.
+- **Measured** (2026-12-23, on the season moods of PR 1408): on a small world (seed 751, three full seasons, `ask_check`): 31 requests, about 10 a season, 7, 7 and 6 of them known to the league (said out loud, or his agent calling with permission), against 0 before. By reason: his deal 11, the losing 10, his role 8, his coach 2. Of the 20 known, 15 left (13 traded, 2 released) and 5 took it back; of the 11 the club kept quiet, 5 got a new deal, 5 took it back and 1 was traded. Before `tradable` and `no_taker` only 5 of 25 known got their trade: men who had just signed asked out of deals no club may trade that year, and a man whose deal every club valued under nothing stayed stuck. Real years have about 8 to 12 publicly known requests, about half ending in a trade and a quarter in a new deal: Claude's own count from press reports 2021-26, not a sourced table.
 
 ## Front offices
 
@@ -330,7 +331,7 @@ Paths are in `world/pro/cfl.rs` unless named. Cain agreed to the design and the 
 - `world/pro/trades.rs`: `CLASSIC`, `SURPLUS`, urgency 0.3/0.18/0.08, call odds 0.45/0.1/0.45, talks fail 0.2 + 0.3 x haggle, the price split 0.5 ± 0.3, `player_points` 0.35 and 0.5 + race.
 - `world/pro/bargain.rs` (all proposed, not confirmed): styles 0.15-0.85, race by mode 0.7/0.45/0.15, doctors' misread 0.35 and the exam's 0.2, `health_cut` 0.15 to 0.3, leverage 0.5/0.7/0.75/0.7, keeps 0.3 + 0.4 x haggle, opener 0.9 - 0.2 x haggle, owner odds, the builder's 60-point gap and 5 picks.
 - `world/front_office/finder.rs` (all proposed, not confirmed): answers in 1-2 days, offers hold 2-3, the 10% leak, the 60% floor, the open shop's 0.8, the counter's 10-35%, the bluff's odds, 60 points of distrust for a year.
-- `world/pro/asks.rs` (all proposed, not confirmed): `BAR` 0.6, `WEEK` 6%, `FULL` 0.35, `CALM` 0.8, `REST` 150 days, `SUITORS` 3, `YOURS` 14 days, the weights in `case`, `season_of` and `lets_go`.
+- `world/pro/asks.rs` (all proposed, not confirmed): `BAR` 0.6, `WEEK` 6%, `FULL` 0.35, `CALM` 0.8, `REST` 150 days, `SUITORS` 3, `YOURS` 14 days, `PATIENCE` 28 days, the weights in `case`, `season_of` and `lets_go`.
 - `world/pro/office.rs`: `new_gm` means, `draw_power` (0.8, 0.7, 0.2), `fan_year`, `choose_modes` (±0.6).
 - `world/pro/squad.rs`: elevation limits, `veteran_places`. `world/pro/games.rs`: `ir_minimum`, `ir_returns`.
 - `world/pro/honors.rs`: slots, `film_weight`, `stats_value`, MVP weights, Hall thresholds (12, 20, 0.6).
