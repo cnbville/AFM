@@ -2046,6 +2046,38 @@ Measured with `AFM_GAPS=1 match_check`, seed 1, old and new on the same games (2
 
 Points barely move (NFL 26.42 to 26.45, FBS 25.34 to 25.55, high school 21.19 to 21.30): the leader now runs a play where it knelt too early, and kicks on fourth down where it gave the ball back. What is left: the second quarter's kneels (NFL 0.216 a team game, real 0.176; `kneel_time`, lane EG4's sizes) and FBS's 1.16 a team game, against a real count that writes many kneels as runs (cfbfastR's named kneels 0.43); both in `GAPS.md`.
 
+## Kneeling when not ahead (match rules gap 1, 2026-12-22)
+
+A tied side late, or any side before halftime, could kneel four times and hand the ball over in kicking range. In 3,200 even NFL games 64 tied sides did it in the fourth quarter and 121 sides did before halftime. In 1,424 real NFL games (nflverse 2021-25, `data/real-world/scripts/kneel_half.py`) none of the 519 kneels late in a half gave the ball away.
+
+**The causes** (`game/flow.rs`):
+- `should_kneel` and `last_call` asked a side that wasn't ahead only for the spot and the time. The leader's sum (`kneels_out`) counts the downs left and the other side's timeouts, and they didn't read it.
+- The defense called its timeouts after a kneel at every play's rate. Real defenses stopped the clock after 2 of 264 such second-quarter kneels: the offense only kneels when it works.
+- A tied side started 12 seconds sooner than one before halftime. Real sides don't (28 of 98 knelt, 31 by the second quarter's own habit).
+
+**The fix:**
+- **The same sum for everyone** (`kneels_half`): a side kneels only when that runs the half out. Its last down is a deep ball that takes 6 seconds, as real sides do it. A side that can't kneel it out runs its usual plays and punts on fourth down, as real ones do.
+- **Fourth down with 6 seconds or less, too far for a Hail Mary** (`Last::Heave`): a deep ball. Real sides in their own half there threw 30 times and knelt once, at 0:01.
+- **The defense** keeps its timeout after a kneel when stopping the clock wouldn't get it the ball.
+- **When to start** (`kneel_time`): fitted to 1,258 real first downs. Half kneel with 15 s left at their own 25, about 0.8 s sooner a yard farther back, with a spread of 7.8 s (4 before). Tied is the same.
+- No kneel for a safety from his own goal line.
+
+**What it does** (each team against its own copy, seed 41, 3,200 NFL games and 1,600 at FBS and high school, before > after on the same games):
+
+| | NFL | real NFL | FBS | HS |
+|---|---|---|---|---|
+| kneels that gave the ball away, tied late | 64 > 0 | 0 | 25 > 0 | 26 > 0 |
+| the same before halftime | 121 > 0 | 0 | 72 > 0 | 61 > 0 |
+| second-quarter kneels a team game | 0.229 > 0.157 | 0.166 | 0.298 > 0.181 | 0.254 > 0.145 |
+| games tied with 2:00 left that go to overtime | 20% > 33% | 26% (88 games) | 27% > 29% | 19% > 32% |
+| points a team game | 24.35 > 24.30 | | 24.31 > 24.06 | 19.74 > 19.98 |
+
+`AFM_GAPS=1 match_check` counts them ("4th-down kneels by a side not ahead"); on its own league the second quarter's kneels are 0.154 a team game (real 0.176, 2022-24).
+
+**What is left.** On second and third down with 6 seconds or less a side in its own half kneels 85% of the time (real 22%, 58 snaps): real sides throw there. NFL games with a 3-point lead at 2:00 reach overtime 13% of the time (8% before, real 20%), from fourth downs and late drives, which are their own gaps.
+
+Sizes proposed, not confirmed.
+
 ## The QB's reads and the receivers (scheme-fit lane SF4, items 5, 6 and 25, 2026-11-19)
 
 Design: `docs/design/scheme-fit.md`, items 5, 6 and 25, in Cain's words: Decisions makes a better passer, not just a careful one, keeping the split (Football IQ stays the pre-snap and protection read, Decisions becomes picking the right throw); route running and hands drive a receiver's results ("absolutely, that diversity is pivotal"); and the quarterback feeds his receivers by their receiving. The targets: fewer picks without losing depth, and more points; route running beats zone too; hands decide drops and contested balls at their real size; speed pays deep and after the catch, not in separation; height pays in contested catches and the red zone; who is looked at first reads hands, routes and getting open, each man against his own position's typical starter. Built on lanes SF1 and SF2 and engine gaps items 29 and 30 (main dcdde89), measured again over main 36b6367 (minor bugs 409-412, the play action leftovers, and the recentred 14-year-old habits, which redraw every synthetic roster's flaws), over main 569e61f, which brings engine gaps lane EG2 (ball security: live fumbles, fumbled snaps, strip sacks), over main a7c9bf6, which brings lane EG5 (each level's rule book and the flags), over main 0972bef, which brings lane EG3 (the kicking game), and over main b4c6206, which brings lane EG4 (the end of halves: the Hail Mary, laterals and the clock); every number below is over b4c6206. Merging EG4 in turned up minor bug 423, fixed here after the measuring; the fix moves nothing else (below). It takes SF2's hand-off: the second tight end out-drew the first in 13 personnel. How it works: `docs/reference/how-it-works/match-engine.md` (the first read, the window, the reaction to the throw, the catch point). Every size is Claude's, proposed, not confirmed.
