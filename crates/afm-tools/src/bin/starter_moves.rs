@@ -354,7 +354,7 @@ fn plans(w: &mut World, y: i32, mode: &str) {
         let looking = |i: usize| w.people[i].cal.portal.is_some();
         let new = prog.roster.iter().filter(|&&i| w.people[i].class_of == fall && !w.people[i].walk_on).count();
         let used = afm_engine::world::counts::places_used(w, j, fall);
-        let gone = prog.roster.iter().filter(|&&i| looking(i) && !w.people[i].walk_on).count();
+        let gone = afm_engine::debug::places_looking(w, j, fall);
         let mut best: Vec<f64> =
             prog.roster.iter().filter(|&&i| !looking(i)).map(|&i| w.people[i].player.overall()).collect();
         best.sort_by(|a, b| b.total_cmp(a));
