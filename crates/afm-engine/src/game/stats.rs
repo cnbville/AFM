@@ -1159,6 +1159,9 @@ pub struct GameStats {
     /// (the receiver bracketed, the corner attacked; 0 none).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fired: Vec<(u8, u8, u32, u32)>,
+    /// The changes made to a lineup during the game (`pull`), both teams.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subs: Vec<super::pull::Note>,
 }
 
 /// A hit the officials flagged in a game (coach fire, item 4): what the

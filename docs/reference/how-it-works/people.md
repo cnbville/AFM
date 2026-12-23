@@ -1,5 +1,7 @@
 # People: how it works today
 
+What a benching during a game leaves (`world/folk/pulled.rs`) added over main 73e52dffc on 2026-12-23, before it merged.
+
 An assistant's powers (`folk::Team::run`, `Team::to_run`; `boss::over_you`; `game::live::Job`) added over main 90cdd8c on 2026-12-23, before it merged.
 
 College and high school trouble night by night, games owed counted by games played, and team rules that move the risk (`world/folk/offfield.rs`) added over main 90cdd8c on 2026-12-22, before it merged.
@@ -182,6 +184,14 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
   - Your week's outings and leadership council against an average staff's also move each of your players' mood by clamp(0.004 x extra minutes / 60, −0.01, 0.015) a week, straight onto mood, not as a dated reason (`training/seat.rs`, `team_effects`).
   - Each moves mood at once and fades by 25% a month (0.75^(days/30)).
   - Up to 12 are kept a person, and they are dropped after 240 days.
+
+## A benching during a game
+
+`world/folk/pulled.rs`, `after_game`, read off `GameStats.subs` after every engine game, both teams, every level, your staff's changes like anyone's. Sizes proposed, not confirmed.
+
+- **The man who sat** (struggling, a lost ball or a personal foul; a rest or a look for a teammate costs nobody anything): mood down by (0.05 + 0.01 for each point of ego past 10) x (0.5 + how little he had earned it), all of it for the game, half if he got back in, 0.35 for a series; trust in the head coach down by up to 0.05, only as far as he hadn't earned it (`sting`). "Earned" is what his day shows (`game::pull`, `Today::earned`, 0 to 1). On your team it is the dated reason "benched".
+- **The man who came in for the game**: +0.03 mood and +0.01 trust, "you put him in when it mattered" (`Reason::CameIn`).
+- **The room**: when you bench a man for the game and his day shows almost no reason (earned under 0.3), the other men at his position who played trust you 0.02 less.
 
 ## The season (mood from game to game)
 
@@ -981,7 +991,7 @@ Whatever a head coach decides asks `Team::run`, so an assistant's team runs on i
 - **The room.** The team meeting, the captains' council, filling a captain's place and promising a captaincy, team rules, the grades rule and discipline (`talks.rs`, `captain.rs`, `rules.rs`, `grades_rule.rs`, `persona/gameday/`). His own room's meetings and one-on-ones with his men stay his.
 - **The people above.** The athletic director's, owner's or principal's goals, first meeting, check-ins and review, and the press, are filed only for a head coach (`boss.rs`, `press.rs`). The man over an assistant is his head coach: `boss::over_you` gives his name and where you stand with him, `boss::nudge` moves that trust, and asking for a meeting (`boss::request_meeting`) is a sit-down in his office (`persona/office/sit.rs`), where you can say what you think.
 - **Money and facilities.** The drive, donors' calls, asks for a room or a building, a high school's fundraisers, and what the program breaks or reports (`world/capital/`, `infractions/acts.rs`, the game's `lane_money.rs`, `lane_legacy.rs`).
-- **Game day.** A coordinator is asked for his own side's snaps and plans his own side (a corner to throw at and draws, or the bracket and the spy); on 4th down he gets the snap once the head coach goes for it. A position coach's game stops only for a word with one of his men. The toss, kicks, tries, timeouts, challenges, the pregame talk and halftime are the head coach's (`game/live.rs`, `Job`, `Control::your_call`; `world/live_seat.rs`, `game_job`).
+- **Game day.** A coordinator is asked for his own side's snaps and plans his own side (a corner to throw at and draws, or the bracket and the spy); on 4th down he gets the snap once the head coach goes for it. A position coach's game stops only for a word with one of his men or a change the staff wants among them. Benching, resting and swapping during the game covers the men he coaches (`Control::coaches`); the head coach decides on the others. The toss, kicks, tries, timeouts, challenges, the pregame talk and halftime are the head coach's (`game/live.rs`, `Job`, `Control::your_call`; `world/live_seat.rs`, `game_job`).
 
 A save from before this drops an assistant's open head-coach meetings and the goals the people above had set him (`folk::after_load`). Tests: `tests/assistants.rs`.
 

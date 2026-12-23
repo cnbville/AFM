@@ -333,6 +333,9 @@ pub enum Input {
     /// unsportsmanlike flag on your sideline, 15 yards from the succeeding
     /// spot; the snap then asks again.
     BenchFlag,
+    /// A change of your lineup (topics 5 and 8, `pull`): sit a man, put one
+    /// back, or turn down your staff's change; the snap asks again.
+    Lineup(super::pull::Change),
 }
 
 /// The kinds of points where you may decide.
@@ -442,6 +445,14 @@ pub struct Pending {
     /// At halftime: the talk you gave, once you gave it (dialogue D5).
     #[serde(default)]
     pub talked: Option<super::talk::Pick>,
+    /// The changes your staff wants to the unit on the field (both at
+    /// halftime): made if you leave the call to it, turned down when you
+    /// call the snap yourself.
+    #[serde(default)]
+    pub offers: Vec<super::pull::Offer>,
+    /// Your men for the lineup picker, by position in the chart's order.
+    #[serde(default)]
+    pub men: Vec<super::pull::Man>,
 }
 
 /// A player waiting for a word (dialogue D6). At most one comes to you at a
@@ -507,6 +518,9 @@ pub struct Control {
     pub pending: Option<Pending>,
     #[serde(skip)]
     pub pause_at: Option<u32>,
+    /// Set when a stop turned out not to be yours: play again, past here.
+    #[serde(skip)]
+    pub past: Option<u32>,
 }
 
 /// Where a snap stands, for the stop rule.
@@ -523,6 +537,8 @@ pub struct StopCtx {
     pub word: bool,
     /// A foul on your touchdown is yours to take on the try or later.
     pub td_foul: bool,
+    /// Your staff wants to change the lineup (`pull`).
+    pub pull: bool,
 }
 
 impl Control {
@@ -556,10 +572,10 @@ impl Control {
             return false;
         }
         // Another man's call never waits for you; one of your men waiting
-        // for a word does.
+        // for a word, or a change the staff wants among them, does.
         if !self.your_call(ask) {
             return matches!(ask, Ask::Snap | Ask::Defense)
-                && c.word
+                && (c.word || c.pull)
                 && (s.stop == StopMode::EverySnap || s.situations.decisions);
         }
         match ask {
@@ -575,9 +591,9 @@ impl Control {
                 if s.stop == StopMode::EverySnap || self.take_next {
                     return true;
                 }
-                // A player waiting for a word stops it when you take the
-                // decisions (dialogue D6).
-                if c.word && s.situations.decisions {
+                // A player waiting for a word (dialogue D6), or a change your
+                // staff wants, stops it when you take the decisions.
+                if (c.word || c.pull) && s.situations.decisions {
                     return true;
                 }
                 let t = &s.situations;
@@ -903,10 +919,16 @@ impl LiveGame {
     fn run_keep(&mut self, keep: bool) -> Step {
         let mut setup = self.params.setup(&self.home, &self.away);
         setup.keep = keep;
-        let ctl = std::mem::take(&mut self.ctl);
-        let (result, ctl, view) = super::flow::play_game_ctl(&setup, ctl);
-        self.ctl = ctl;
-        Step { result, pending: self.ctl.pending.clone(), view }
+        loop {
+            let ctl = std::mem::take(&mut self.ctl);
+            let (result, ctl, view) = super::flow::play_game_ctl(&setup, ctl);
+            self.ctl = ctl;
+            if let Some(a) = self.ctl.past.take() {
+                self.ctl.frontier = a;
+                continue;
+            }
+            return Step { result, pending: self.ctl.pending.clone(), view };
+        }
     }
 
     /// Answer the waiting decision and play on to the next one.
