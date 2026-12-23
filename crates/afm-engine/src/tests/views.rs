@@ -130,10 +130,9 @@ fn frames_carry_poses_actions_and_ball_height() {
                 }
                 assert!(
                     f.ball_z >= 0.0 && f.ball_z < 30.0,
-                    "play {} ({:?}, {}, {:.0} air yards): the ball is {:.1} yards up",
+                    "play {} ({:?}, {:.0} air yards): the ball is {:.1} yards up",
                     rec.n,
                     rec.kind,
-                    rec.call,
                     rec.air_yards,
                     f.ball_z
                 );

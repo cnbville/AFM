@@ -6,12 +6,14 @@ mod ai_promises;
 mod answers;
 mod aptitude;
 mod assignments;
+mod assistants;
 mod board_fit;
 mod bodies;
 mod bond_store;
 mod bonds;
 mod booster_leverage;
 mod boss_build;
+mod broken_plans;
 mod building;
 mod built_promises;
 mod capital;
@@ -46,6 +48,7 @@ mod develop_goal;
 mod developer;
 mod development;
 mod discipline;
+mod draft_demand;
 mod draft_grades;
 mod editor;
 mod faces;
@@ -113,6 +116,7 @@ mod infractions_acts;
 mod infractions_association;
 mod infractions_case;
 mod infractions_knowers;
+mod infractions_league;
 mod infractions_office;
 mod infractions_review;
 mod infractions_store;
@@ -340,3 +344,4 @@ pub fn prospects(n: usize, seed: &str, talent_z: f64) -> Vec<Player> {
         .collect()
 }
 mod your_camp;
+mod yours;

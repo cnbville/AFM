@@ -139,6 +139,13 @@ function cvWord(p) {
   return `<i${slip ? ' class="bad"' : ""}>${esc(p.stateName || "Open")}, due ${esc(p.due)}</i>`;
 }
 
+// A plan he counts on, where it stands: no promise of yours.
+function cvPlan(p) {
+  const bad = p.state === "behind" || p.state === "broken";
+  const open = !["kept", "broken", "closed"].includes(p.state);
+  return `<i${p.state === "kept" ? ' class="ok"' : bad ? ' class="bad"' : ""}>${esc(p.stateName)}${open && p.due ? `, due ${esc(p.due)}` : ""}</i>`;
+}
+
 // "Now": his read, in dated lines, from what your people have seen.
 function cvNow(pp, T) {
   const mood = `<div class="cv-sec"><div class="cv-h">Your read<span>${pp.mine ? "your own" : "from outside"}</span></div>
@@ -149,14 +156,18 @@ function cvNow(pp, T) {
   const word = (pp.promises || []).length
     ? `<div class="cv-word"><b>Your word to him</b>${pp.promises.map((p) => `<span>${esc(ppCap(p.what))} ${cvWord(p)}</span>`).join("")}</div>`
     : "";
-  return mood + word;
+  const plans = (pp.plans || []).filter((p) => p.what);
+  const told = plans.length
+    ? `<div class="cv-word"><b>Plans he counts on</b>${plans.map((p) => `<span>${esc(ppCap(p.what))} ${cvPlan(p)}</span>`).join("")}</div>`
+    : "";
+  return mood + word + told;
 }
 function cvSideTab(tab, pp, lead) {
   if (tab === "File") {
     return `<div class="cv-sec">${pp.trust ? `<p class="cv-kv"><span>Trust</span><b>${esc(ppCap(pp.trust.words))}</b></p>` : ""}${pp.mentor ? `<p class="cv-kv"><span>Mentor</span><b>${cvT(pp.mentor)}</b></p>` : ""}${pp.case ? `<p class="cv-kv"><span>A case</span><b>${esc(pp.case)}</b></p>` : ""}${pp.line ? `<p class="cv-kv"><span>Your line</span><b>${esc(ppCap(pp.line))}</b></p>` : ""}<p><a class="link" data-go="player" data-id="${lead.id}">His full page</a></p></div>`;
   }
   if (tab === "With you") {
-    return `<div class="cv-sec">${(pp.promises || []).length ? pp.promises.map((p) => `<p class="cv-entry"><b>${esc(p.due)}</b> ${esc(ppCap(p.what))} ${cvWord(p)}${p.why ? `<br><span class="cv-small">${esc(p.why)}</span>` : ""}</p>`).join("") : '<p class="cv-small">No promises between you.</p>'}</div>`;
+    return `<div class="cv-sec">${(pp.promises || []).length ? pp.promises.map((p) => `<p class="cv-entry"><b>${esc(p.due)}</b> ${esc(ppCap(p.what))} ${cvWord(p)}${p.why ? `<br><span class="cv-small">${esc(p.why)}</span>` : ""}</p>`).join("") : '<p class="cv-small">No promises between you.</p>'}${(pp.plans || []).map((p) => `<p class="cv-entry"><b>${esc(p.made)}</b> Your plan: ${esc(p.what || p.words)} ${cvPlan(p)}</p>`).join("")}</div>`;
   }
   return `<div class="cv-sec">${(pp.ear || []).length ? pp.ear.map((e) => `<p class="cv-entry"><b>${esc(e.sure)}</b> ${cvT(e.who)}<br><span class="cv-small">${esc(e.what)}</span></p>`).join("") : '<p class="cv-small">Nobody your staff knows of.</p>'}</div>`;
 }
@@ -638,14 +649,16 @@ document.addEventListener("change", (ev) => {
 });
 
 // ---------- inbox: people asking for you (board 4) ----------
-// Calls and texts that come to you (lane N1's "coming"): the list, one
-// person's thread, and what the urgent one needs from you. The game sends
+// Who asks for you (lane N1's "coming" and the families' calls that rang),
+// most important first. Each row says who he is, your staff's read and
+// whether Continue holds for it (screen gaps 12-22, gap 8). The game sends
 //   talk_asking {open?} -> {
-//     items:  [{id, ini, name, sub, text, when, tag, urgent}],
+//     items:  [{id, ini, name, sub, text, who, read, tone, tag, urgent, wait, small}],
 //     open:   {id, ini, name, sub, quiet:{tag, text}, days:[{day, lines:[{by, text, time, note, heard,
 //                 tell, kind}]}], reply:{label, ph, note, send:{cmd,args}, call:{cmd,args}}},
 //     stops:  {tag, kind, name, ini, sub, text, know:[{head?, text}], options:[{text, primary, cmd, args}],
-//                 warn, label, why} }
+//                 warn, label, why},
+//     hand:   {text, note, cmd, args} (the small ones to your position coaches, one press) }
 // A line's `kind` is "grapevine" for what reached him from someone else.
 screens.asking = async (a) => {
   const colors = (S.status && S.status.mine && S.status.mine.colors) || ["#2b3140", "#11141b"];
@@ -653,8 +666,12 @@ screens.asking = async (a) => {
   // A call that failed is the page's own error (pageFailed), with Back.
   const x = await api("talk_asking", { open: a.open ?? null });
   title("Asking for you");
-  const list = (x.items || []).map((i) => `<button type="button" class="cv-ask-row ${i.urgent ? "hot" : ""} ${x.open && x.open.id === i.id ? "on" : ""}" data-act="cvopen" data-id="${esc(i.id)}"><span class="cv-ini">${esc(i.ini || cvIni(i.name))}</span><span><b>${esc(i.name)}</b><small>${esc(i.sub || "")}</small><span class="cv-ask-t">${cvT(i.text)}</span></span><em class="cv-ask-w">${i.tag ? `<i class="cv-tag ${i.urgent ? "hot" : ""}">${esc(i.tag)}</i>` : ""}<small>${esc(i.when || "")}</small></em></button>`).join("");
-  const left = `<div class="cv-h cv-bigh"><em>Asking for you</em></div><p class="cv-small">Urgent ones are marked Now. The rest wait here.</p><div class="cv-asklist">${list || '<p class="cv-small">Nobody is waiting on you.</p>'}</div>`;
+  const tone = (t) => (t === "good" ? "good" : t === "bad" ? "bad" : t === "warn" ? "warn" : "");
+  const on = x.stops && (x.items || []).find((i) => i.name === x.stops.name);
+  const list = (x.items || []).map((i) => `<button type="button" class="cv-ask-row ${i.urgent ? "hot" : ""} ${(a.open ? a.open === i.id : on === i) ? "on" : ""}" data-act="cvopen" data-id="${esc(i.id)}" title="${esc(i.wait || "")}"><span class="cv-ini">${esc(i.ini || cvIni(i.name))}</span><span><b>${esc(i.name)}</b><small>${esc(i.sub || "")}</small>${i.who ? `<small class="cv-ask-who">${esc(i.who)}</small>` : ""}<span class="cv-ask-t">${cvT(i.text)}</span>${i.read ? `<small class="cv-ask-r ${tone(i.tone)}">${esc(i.read)}</small>` : ""}</span><em class="cv-ask-w">${i.tag ? `<i class="cv-tag ${i.urgent ? "hot" : ""}">${esc(i.tag)}</i>` : ""}${i.small ? `<small>Small</small>` : ""}</em></button>`).join("");
+  const h = x.hand;
+  const hand = h ? `<div class="cv-ask-hand"><button type="button" class="st-btn small glass" data-act="cvdo" data-cmd="${esc(h.cmd)}" data-args='${esc(JSON.stringify(h.args || {}))}'>${esc(h.text)}</button><small class="cv-small">${esc(h.note || "")}</small></div>` : "";
+  const left = `<div class="cv-h cv-bigh"><em>Asking for you</em></div><p class="cv-small">Most important first. Now means Continue holds for it.</p>${hand}<div class="cv-asklist">${list || '<p class="cv-small">Nobody is waiting on you.</p>'}</div>`;
   const o = x.open;
   let mid = `<p class="cv-narr cv-quiet">Pick someone to answer.</p>`;
   if (o) {
@@ -673,16 +690,16 @@ screens.asking = async (a) => {
   }
   const st = x.stops;
   const right = st
-    ? `<div class="cv-stopline"><em class="cv-tag hot">${esc(st.tag || "Stops Continue")}</em><small>${esc(st.kind || "")}</small></div>
+    ? `<div class="cv-stopline"><em class="cv-tag ${st.tag === "Now" ? "hot" : ""}">${esc(st.tag || "Waiting")}</em><small>${esc(st.kind || "")}</small></div>
        <div class="cv-who big"><span class="cv-ini big">${esc(st.ini || cvIni(st.name))}</span><div><h2 class="cv-title">${esc(st.name)}</h2><p class="cv-small">${esc(st.sub || "")}</p></div></div>
        <p class="cv-bigq">${cvT(st.text)}</p>
-       ${(st.know || []).length ? `<div class="cv-sec"><div class="cv-h"><em>What you know</em></div>${st.know.map((k) => `<p>${cvT(k.text)}</p>`).join("")}</div>` : ""}
+       ${(st.know || []).length ? `<div class="cv-sec"><div class="cv-h"><em>What your staff knows</em></div>${st.know.map((k) => `${k.head ? `<span class="st-label">${esc(k.head)}</span>` : ""}<p>${cvT(k.text)}</p>`).join("")}</div>` : ""}
        ${(st.options || []).map((op) => op.go
          ? `<button type="button" class="cv-bigbtn" data-act="cvgo" data-go="${esc(op.go)}" data-args='${esc(JSON.stringify(op.args || {}))}'>${esc(op.text)}</button>`
          : `<button type="button" class="cv-bigbtn ${op.primary ? "pri" : ""}" data-act="${op.scene ? "cvscene" : "cvdo"}" data-cmd="${esc(op.cmd)}" data-args='${esc(JSON.stringify(op.args || {}))}'>${esc(op.text)}</button>`).join("")}
        ${st.warn ? `<p class="cv-warnbox">${cvT(st.warn)}</p>` : ""}
-       ${st.why ? `<div class="cv-sec"><div class="cv-h"><em>Why now</em></div><p class="cv-small">${esc(st.why)}</p></div>` : ""}`
-    : `<div class="cv-h"><em>Nobody is pressing</em></div><p class="cv-small">A family crisis, a trade request, an agent's deadline and a player who asked about his future are marked Now. Everything else waits in this list.</p>`;
+       ${st.why ? `<div class="cv-sec"><div class="cv-h"><em>Continue</em></div><p class="cv-small">${esc(st.why)}</p></div>` : ""}`
+    : `<div class="cv-h"><em>Nobody is waiting on you</em></div><p class="cv-small">When a player, a family or an agent asks for you, he shows here with who he is and what your staff reads.</p>`;
   return `<div class="cv st-room" style="--accent:${esc(colors[0])};--accent-2:${esc(colors[1] || colors[0])}"><i></i><i></i><i></i>
     <div class="cv-grid cv-grid-ask"><section class="cv-col st-glass cv-left">${left}</section><section class="cv-col st-glass cv-mid">${mid}</section><aside class="cv-col st-glass cv-right">${right}</aside></div></div>`;
 };

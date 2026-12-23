@@ -306,7 +306,11 @@ pub struct Elsewhere {
     /// him, in appeal points.
     pub money: f64,
     pub place: f64,
+    /// The call of a coach of his who left, and what still holds him here.
+    pub call: f64,
     pub hold: f64,
+    /// What his coaches' exit took off what held him.
+    pub gone: f64,
     /// His yearly chance to go for it, and what his days here make of it.
     pub chance: f64,
     pub felt: f64,
@@ -317,8 +321,17 @@ pub struct Elsewhere {
 /// copy of the world: the offers stay made.
 pub fn elsewhere(w: &mut World) -> Vec<Elsewhere> {
     let label = w.year;
-    crate::world::nil_bid::keep_offers(w, label);
+    let calls = crate::world::folk::roster_call::window_calls(w);
+    crate::world::nil_bid::keep_offers(w, label, &calls);
     crate::world::stay_read::elsewhere_rows(w, label)
+}
+
+/// Every FBS staff's call on each of its men today: (his index in
+/// `World::people`, whether he is judged for a starter's job, the call,
+/// how far his projection sits over the coach's bar).
+pub fn staff_calls(w: &World) -> Vec<(usize, bool, crate::world::folk::roster_call::Move, f64)> {
+    use crate::world::folk::roster_call::{Job, fbs_calls};
+    fbs_calls(w).into_iter().map(|c| (c.i, c.job == Job::Starter, c.mv, c.last - c.bar)).collect()
 }
 
 /// Multiplies the money of `programs` by `factor` for a trial: a school
@@ -397,45 +410,64 @@ pub struct DraftAb {
 /// night's picks go on the books). The world is left with the draft set up,
 /// the calls heard, for its own clock to make as it would have.
 pub fn draft_ab(w: &mut crate::world::World) -> DraftAb {
-    use crate::world::recruiting::{draft_begin, draft_step};
-    let run = draft_begin(w);
-    let depth: Vec<_> = w.nfl.iter().map(|t| t.depth.clone()).collect();
+    let run = crate::world::recruiting::draft_begin(w);
     let calls = run.called.clone();
-    let arm = |heard: bool, w: &mut crate::world::World| {
-        let mut r = run.clone();
-        if !heard {
-            r.called.clear();
-        }
-        let mut out = Vec::new();
-        loop {
-            let before = r.picked.len();
-            let go = draft_step(w, &mut r, None, None);
-            if let Some((i, pick, club, why)) = r.picked.get(before).cloned() {
-                let pos = w.people[i].player.position;
-                let made =
-                    r.picked[..before].iter().filter(|x| x.2 == club && w.people[x.0].player.position == pos).count();
-                let open = match calls.iter().filter(|c| c.club == club && c.pos == pos).nth(made) {
-                    Some(c) if c.starter => 2,
-                    Some(_) => 1,
-                    None => 0,
-                };
-                let round = r.board.get(pick as usize - 1).map_or(7, |s| s.1);
-                let public = r.public_rank.get(&i).copied();
-                out.push(ArmPick { pick, round, club, i, pos, public, open, why });
-            }
-            if !go {
-                break;
-            }
-        }
-        for (t, d) in w.nfl.iter_mut().zip(&depth) {
-            t.depth = d.clone();
-        }
-        out
-    };
-    let off = arm(false, w);
-    let on = arm(true, w);
+    let mut unheard = run.clone();
+    unheard.called.clear();
+    let off = draft_arm(w, unheard, &calls);
+    let on = draft_arm(w, run.clone(), &calls);
     w.draft_run = Some(run);
     DraftAb { calls, on, off }
+}
+
+/// This morning's draft made twice (`draft_need_check demand`; trial tooling
+/// only): on boards that line each position up on its own entrants and read
+/// every club's need on one line, as they did before 2026-12-22, and on
+/// today's (`league::demand`, `league::starter_lines`). The world is left
+/// with today's draft set up.
+pub fn draft_scales(w: &mut crate::world::World) -> [Vec<ArmPick>; 2] {
+    let before = crate::world::recruiting::draft_begin_on(w, None);
+    let run = crate::world::recruiting::draft_begin(w);
+    let calls = run.called.clone();
+    let out = [draft_arm(w, before, &calls), draft_arm(w, run.clone(), &calls)];
+    w.draft_run = Some(run);
+    out
+}
+
+/// A whole draft made from `r` on its own copy of the league's depth charts,
+/// the only part of the world a pick changes before the night's picks go on
+/// the books.
+fn draft_arm(
+    w: &mut crate::world::World,
+    mut r: crate::world::recruiting::DraftRun,
+    calls: &[crate::world::pro::Called],
+) -> Vec<ArmPick> {
+    let depth: Vec<_> = w.nfl.iter().map(|t| t.depth.clone()).collect();
+    let mut out = Vec::new();
+    loop {
+        let before = r.picked.len();
+        let go = crate::world::recruiting::draft_step(w, &mut r, None, None);
+        if let Some((i, pick, club, why)) = r.picked.get(before).cloned() {
+            let pos = w.people[i].player.position;
+            let made =
+                r.picked[..before].iter().filter(|x| x.2 == club && w.people[x.0].player.position == pos).count();
+            let open = match calls.iter().filter(|c| c.club == club && c.pos == pos).nth(made) {
+                Some(c) if c.starter => 2,
+                Some(_) => 1,
+                None => 0,
+            };
+            let round = r.board.get(pick as usize - 1).map_or(7, |s| s.1);
+            let public = r.public_rank.get(&i).copied();
+            out.push(ArmPick { pick, round, club, i, pos, public, open, why });
+        }
+        if !go {
+            break;
+        }
+    }
+    for (t, d) in w.nfl.iter_mut().zip(depth) {
+        t.depth = d;
+    }
+    out
 }
 
 /// A world saved with its draft set up but no pick made yet sets it up

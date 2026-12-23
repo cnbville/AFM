@@ -2053,6 +2053,25 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     {
         sides[ctl.team].mem.study(f, nfl);
     }
+    // The box each coordinator plans for this opponent (`answers::box_plan`):
+    // how much they lean to the pass on film past the league on the same
+    // downs, and how much more their men gain running than throwing as his
+    // scouts read them. Own stream, so the draws above stay.
+    let mut box_rng = Rng::new(((setup.seed >> 19) as u32) ^ (setup.seed as u32).rotate_left(13) ^ 0x2B7E_1516);
+    for k in 0..2 {
+        let them = &sides[1 - k];
+        let men = roster_fit::depth_men(them.team, &them.depth);
+        let fit = roster_fit::OffFit::of(&them.team.players, &men, setup.rules.level, them.team.league.as_deref());
+        let mean = |v: &[f32]| v.iter().map(|&x| x as f64).sum::<f64>() / v.len().max(1) as f64;
+        let gap = mean(&fit.run) - mean(&fit.pass);
+        let mem = &sides[k].mem;
+        let lean = (mem.opp_pass - mem.opp_pass_xp) / mem.opp_plays.max(1.0);
+        let c = sides[k].team.staff.defense;
+        let (load, light, high) = super::answers::box_plan(lean, gap, &c, &mut box_rng);
+        sides[k].mem.plan.load = load;
+        sides[k].mem.plan.light = light;
+        sides[k].mem.plan.high = high;
+    }
     let mut mind = Rng::new(((setup.seed >> 29) as u32) ^ (setup.seed as u32).rotate_left(11) ^ 0x6A09_E667);
     let habits = garbage::habits(setup.rules.level);
     for (k, side) in sides.iter_mut().enumerate() {
@@ -4648,7 +4667,7 @@ impl<'a> Game<'a> {
         let kicker_range = self.kicker_range(o);
         let last = if own { None } else { self.last_call(o, fg_dist, kicker_range) };
         if last == Some(Last::Kick) {
-            if self.probe == Some(Ask::Snap) {
+            if self.holds_kick() {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_fourth = Some(FourthDown::FieldGoal);
                 p.advice.push(
@@ -4676,7 +4695,7 @@ impl<'a> Game<'a> {
                 1.0,
                 false,
             );
-            if self.probe == Some(Ask::Snap) {
+            if self.holds_kick() {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_off = Some(call);
                 p.advice.push("Victory formation: the clock can be run out from here.".into());
@@ -4775,7 +4794,7 @@ impl<'a> Game<'a> {
                 choice = c;
             }
             self.fourth_note = Some(self.fourth_model(o, if fg_dist <= kicker_range + 3.0 { make } else { 0.0 }));
-            if self.probe == Some(Ask::Snap) && choice != FourthDown::Go {
+            if choice != FourthDown::Go && self.holds_kick() {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_fourth = Some(choice);
                 // If you go for it instead: the plays your coordinator
@@ -9242,6 +9261,22 @@ impl<'a> Game<'a> {
         None
     }
 
+    /// Whether this snap stops for you when the staff kicks or kneels: that
+    /// is the head coach's call, so a coordinator's game plays on.
+    fn holds_kick(&mut self) -> bool {
+        if self.probe != Some(Ask::Snap) {
+            return false;
+        }
+        match self.ctl.as_mut() {
+            Some(c) if c.job.is_some() => {
+                c.pause_at = None;
+                self.probe = None;
+                false
+            }
+            _ => true,
+        }
+    }
+
     /// Stop the game here for you.
     fn hold(&mut self, p: Pending) {
         if let Some(c) = self.ctl.as_mut() {
@@ -11129,6 +11164,11 @@ impl<'a> Game<'a> {
         };
         let mut best: Option<(u32, f64)> = None;
         for w in self.words_ready(k) {
+            // An assistant has a word with his own men.
+            let his = self.sides[k].team.players.iter().find(|p| p.id == w.id).map(|p| p.position);
+            if !self.ctl.as_ref().is_some_and(|c| his.is_some_and(|p| c.coaches(p))) {
+                continue;
+            }
             let l = lost(w);
             if best.is_none_or(|b| l > b.1) {
                 best = Some((w.id, l));
