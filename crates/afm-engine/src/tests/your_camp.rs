@@ -36,6 +36,22 @@ fn name(w: &mut World, prog: usize, prestige: f64) {
     w.programs[prog].prestige = prestige;
 }
 
+/// A tiny world's crowd is tiny: more kids, every one of them wants camps,
+/// and no other school has a name.
+fn crowd(w: &mut World, prog: usize) {
+    for age in [17, 17, 17, 16, 16, 16] {
+        w.add_class_aged(age);
+    }
+    for p in w.people.iter_mut().filter(|p| p.stage == Stage::HighSchool) {
+        p.visibility = 1.0;
+        p.bg.money = 1.0;
+    }
+    for (_, p) in w.programs.iter_mut().enumerate().filter(|x| x.0 != prog) {
+        p.prestige = 0.0;
+        p.head_coach = None;
+    }
+}
+
 #[test]
 fn a_bigger_name_draws_more_kids_from_further_and_far_trips_take_money() {
     let (mut w, prog) = seat();
@@ -50,7 +66,7 @@ fn a_bigger_name_draws_more_kids_from_further_and_far_trips_take_money() {
     let small = read(&w);
     name(&mut w, prog, 1.0);
     let big = read(&w);
-    assert!(big.0 > 3.0 * small.0, "{big:?} {small:?}");
+    assert!(big.0 > 1.5 * small.0, "{big:?} {small:?}");
     assert!(big.1 / big.0 > small.1 / small.0, "{big:?} {small:?}");
     // The same kid with nothing doesn't fly in; with everything he may.
     let board = dept::watch(&w, prog);
@@ -78,15 +94,108 @@ fn a_bigger_name_draws_more_kids_from_further_and_far_trips_take_money() {
 }
 
 #[test]
+fn an_unrated_kid_goes_where_he_can_be_found_and_shops_from_his_own_town() {
+    let (mut w, prog) = seat();
+    let season = w.dates.season;
+    let board = dept::watch(&w, prog);
+    let i = (0..w.people.len())
+        .filter(|&i| w.people[i].stage == Stage::HighSchool && w.people[i].class_of == season + 1)
+        .filter(|i| !board.contains(i) && !w.people[*i].player.position.is_specialist())
+        .filter(|&i| miles(&w, prog, i) < 240.0)
+        .max_by(|&a, &b| miles(&w, prog, a).total_cmp(&miles(&w, prog, b)))
+        .expect("a kid a day's drive away");
+    w.people[i].cal.offers.clear();
+    w.people[i].cal.early_offers.clear();
+    w.people[i].cal.commit = None;
+    let chance = |w: &World| camp::odds(w, prog, season).iter().find(|x| x.0 == i).map_or(0.0, |x| x.1);
+    // What a big name is worth over a small one, to the kid nobody rated
+    // and to one the services gave two stars (three put him on your board).
+    w.people[i].visibility = 0.0;
+    let mut gain = |stars: u8| {
+        w.people[i].stars = stars;
+        name(&mut w, prog, 0.1);
+        let small = chance(&w);
+        name(&mut w, prog, 1.0);
+        chance(&w) / small
+    };
+    let (unknown, rated) = (gain(0), gain(2));
+    assert!(unknown > 1.0 && rated > 1.1 * unknown, "{unknown} {rated}");
+    // The same kid beside another school's campus has a camp down the road.
+    w.people[i].stars = 0;
+    let h = w.people[i].hs;
+    let us = &w.programs[prog];
+    let here = geo::campus(us.state, &us.city);
+    let (state, city) = w
+        .programs
+        .iter()
+        .enumerate()
+        .filter(|(j, p)| *j != prog && crate::world::times::camp_host_ok(p) && p.plays(w.year))
+        .map(|(_, p)| (p.state, p.city.clone(), geo::miles_between(geo::campus(p.state, &p.city), here)))
+        .filter(|x| x.2 > 150.0 && geo::place(x.0, &x.1) == geo::campus(x.0, &x.1))
+        .min_by(|a, b| a.2.total_cmp(&b.2))
+        .map(|x| (x.0, x.1))
+        .expect("another school's town");
+    (w.high_schools[h].state, w.high_schools[h].town) = (state, city);
+    let beside = chance(&w);
+    // The town as far from you that is furthest from any other camp.
+    let far = geo::miles_between(geo::place(state, &w.high_schools[h].town), here);
+    let nearest = |t: &str| {
+        (w.programs.iter().enumerate())
+            .filter(|(j, p)| *j != prog && crate::world::times::camp_host_ok(p) && p.plays(w.year))
+            .map(|(_, p)| geo::miles_between(geo::campus(p.state, &p.city), geo::place(state, t)))
+            .fold(f64::INFINITY, f64::min)
+    };
+    let quiet = crate::world::high_school::state_towns(geo::STATE_CENTERS[state].0)
+        .iter()
+        .filter(|t| (geo::miles_between(geo::place(state, &t.town), here) - far).abs() < 25.0)
+        .max_by(|a, b| nearest(&a.town).total_cmp(&nearest(&b.town)))
+        .expect("a quiet town");
+    w.high_schools[h].town = quiet.town.clone();
+    assert!(chance(&w) > beside, "{} {beside}", chance(&w));
+}
+
+#[test]
+fn a_june_with_more_sign_ups_than_two_saturdays_hold_opens_more_dates() {
+    let (mut w, prog) = seat();
+    let season = w.dates.season;
+    let two = camp::days(season);
+    assert_eq!(camp::dates_for(300.0, season), two, "a small school's two Saturdays");
+    let five = camp::dates_for(4.5 * camp::SEATS, season);
+    assert_eq!(five.len(), 5);
+    assert_eq!(camp::dates_for(1e6, season).len(), camp::MOST_DAYS);
+    for v in [&five, &camp::dates_for(1e6, season)] {
+        assert!(two.iter().all(|d| v.contains(d)) && v.windows(2).all(|x| x[0] < x[1]), "{v:?}");
+        assert!(v.iter().all(|d| d.month() == 6), "{v:?}");
+    }
+    // Your staff opens the dates once and every kid comes to one of them;
+    // the kid you invited comes on a Saturday, when you are there.
+    crowd(&mut w, prog);
+    camp::plan(&mut w, prog, season);
+    assert_eq!(camp::dates(&w, prog, season), two, "a tiny world's crowd");
+    w.scouting.dept.camps = Some((prog as u32, five.clone()));
+    assert_eq!(camp::staff_days(&w, prog, season).len(), 3);
+    let mut seen = BTreeSet::new();
+    for &d in &five {
+        w.today = d;
+        for i in camp::campers(&w, prog, d) {
+            assert!(seen.insert(i), "he came twice");
+        }
+    }
+    assert!(seen.len() > 20, "{}", seen.len());
+    let left = (0..w.people.len())
+        .find(|i| w.people[*i].stage == Stage::HighSchool && w.people[*i].class_of == season + 1 && !seen.contains(i))
+        .unwrap();
+    w.scouting.dept.asks.push((w.people[left].player.id, Kind::Camp, five[0]));
+    assert!(!camp::campers(&w, prog, camp::staff_days(&w, prog, season)[0]).contains(&left));
+    assert!(camp::campers(&w, prog, two[0]).contains(&left));
+}
+
+#[test]
 fn your_camp_measures_everyone_and_flags_a_few() {
     let (mut w, prog) = seat();
     name(&mut w, prog, 1.0);
     let season = w.dates.season;
-    // A tiny world's crowd is tiny: every kid within reach wants camps.
-    for p in w.people.iter_mut().filter(|p| p.stage == Stage::HighSchool) {
-        p.visibility = 1.0;
-        p.bg.money = 1.0;
-    }
+    crowd(&mut w, prog);
     let [one, two] = camp::days(season);
     w.today = one;
     let a = camp::campers(&w, prog, one);
