@@ -302,6 +302,12 @@ pub fn starters_stay(on: bool) {
     crate::world::who_leaves::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Each program's plan for the next class today: (places, those kept for the
+/// winter window's transfers, the mean level asked of a recruit there).
+pub fn planned_places(w: &World) -> Vec<(usize, usize, Option<f64>)> {
+    rec::planned_places(w)
+}
+
 /// Each college man's chance to enter the winter window ahead as his staff's
 /// class plan counts it today: (his index, the chance).
 pub fn portal_reads(w: &World) -> Vec<(usize, f64)> {

@@ -2945,6 +2945,20 @@ pub(crate) fn portal_reads(w: &World) -> Vec<(usize, f64)> {
     out
 }
 
+/// Each program's plan for the next class, as a signing stage would take it
+/// today (`debug`): the places in the class, those it keeps for the winter
+/// window's transfers and the mean of what it asks of a recruit there.
+#[cfg(feature = "debug")]
+pub(crate) fn planned_places(w: &World) -> Vec<(usize, usize, Option<f64>)> {
+    let plans = stage_plans(w, next_class(w)).plans;
+    let read = |p: &ClassPlan| {
+        let kept: usize = p.jan.iter().sum();
+        let bar: f64 = p.jan.iter().zip(p.jan_bar).map(|(&n, b)| n as f64 * b).sum();
+        (p.slots, kept, (kept > 0).then(|| bar / kept as f64))
+    };
+    plans.iter().map(read).collect()
+}
+
 /// What a man's staff knows of his leaving through the portal.
 #[derive(Clone, Copy, Debug, Default)]
 struct Word {

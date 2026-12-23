@@ -248,11 +248,28 @@ fn plans(w: &mut World, y: i32, mode: &str) {
         _ => None,
     };
     let mut seen: Vec<(Date, Vec<Expected>)> = Vec::new();
+    println!();
     for d in [Date::ymd(y, 7, 1), Date::ymd(y, 9, 15), Date::ymd(y, 12, 1), Date::ymd(y + 1, 1, 1)] {
         if d < w.today {
             continue;
         }
         play_to(w, d);
+        let places = afm_engine::debug::planned_places(w);
+        for (t, level) in TIERS.iter().enumerate().take(3) {
+            let of: Vec<_> = (0..places.len()).filter(|&j| tier(w, j) == t && places[j].0 > 0).collect();
+            let mean = |f: &dyn Fn(usize) -> Option<f64>| {
+                let v: Vec<f64> = of.iter().filter_map(|&j| f(j)).collect();
+                v.iter().sum::<f64>() / v.len().max(1) as f64
+            };
+            println!(
+                "{mode}, {:?}: {level}, {} classes: {:.1} places, {:.1} kept for transfers, {:.1} asked of a recruit there",
+                d.parts(),
+                of.len(),
+                mean(&|j| Some(places[j].0 as f64)),
+                mean(&|j| Some(places[j].1 as f64)),
+                mean(&|j| places[j].2)
+            );
+        }
         let v = afm_engine::debug::portal_reads(w)
             .into_iter()
             .filter_map(|(i, x)| {
@@ -267,7 +284,10 @@ fn plans(w: &mut World, y: i32, mode: &str) {
     // role: they part only where the read misses something the day changes.
     let eve: Vec<(u32, f64)> =
         afm_engine::debug::portal_truth(w).into_iter().map(|(i, x)| (w.people[i].player.id, x)).collect();
-    play_to(w, Date::ymd(y + 1, 1, 3));
+    // The morning after it opens: January 2 in 2026, the first business day
+    // from January 2 on after that.
+    let open = w.dates.portal_open;
+    play_to(w, open.add(1));
     let at: HashMap<u32, usize> = w.people.iter().enumerate().map(|(i, p)| (p.player.id, i)).collect();
     // Everyone the winter windows took, the coaching changes' in December
     // with them. An entrant with no school keeps looking until fall camp and
