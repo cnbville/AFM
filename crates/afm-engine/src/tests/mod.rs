@@ -33,6 +33,7 @@ mod class_places;
 mod coach_fire;
 mod coach_life;
 mod coach_market;
+mod coach_pay;
 mod coaching_people;
 mod compact;
 mod craft;

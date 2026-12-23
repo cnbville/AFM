@@ -11,6 +11,7 @@ use crate::world::folk::scene::Kind as Meet;
 use crate::world::folk::{Team, facts, staffing};
 use crate::world::front_office::planned::{self, When, Who};
 use crate::world::schedule::{GameKind, Played};
+use crate::world::staff::deals;
 use crate::world::{Stage, World};
 
 /// Your program in early September with two young players on it.
@@ -195,7 +196,7 @@ fn a_coach_is_let_go_on_his_day_and_a_hired_one_costs_nothing() {
     }
 
     // Gap 10's twin for a deal: when it ends, nothing is owed.
-    let through = w.folk.staff.deal(c).unwrap().through;
+    let through = deals::of(&w, c).unwrap().through;
     planned::file(&mut w, Who::Coach(c), When::Contract, None).unwrap();
     let p = planned::of(&w, Who::Coach(c)).unwrap().clone();
     let want = if through == w.year { w.dates.super_bowl.add(1) } else { YearDates::new(through + 1).start };
@@ -203,7 +204,7 @@ fn a_coach_is_let_go_on_his_day_and_a_hired_one_costs_nothing() {
     assert_eq!(planned::owed_then(&w, &p, c), 0.0);
 
     // Another school hires the second man: the plan drops, nothing owed.
-    let owed = w.folk.staff.owed.clone();
+    let owed = w.finance.severance.len();
     let other = w.programs.iter().position(|p| p.id != j).unwrap();
     w.coaches[b].job.as_mut().unwrap().employer = Employer::College(other);
     play(&mut w, day.add(-3));
@@ -213,7 +214,7 @@ fn a_coach_is_let_go_on_his_day_and_a_hired_one_costs_nothing() {
         "{:?}",
         lines(&w)
     );
-    assert_eq!(w.folk.staff.owed, owed);
+    assert_eq!(w.finance.severance.len(), owed);
 
     // The first man: the talk that morning, out by five.
     w.today = day;

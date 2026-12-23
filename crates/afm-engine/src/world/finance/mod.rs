@@ -26,6 +26,7 @@ use std::collections::HashMap;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::world::World;
 use crate::world::season::key_uniform;
+use crate::world::staff::deals::{self, Exit, Severance};
 
 /// Every book of the world.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -56,6 +57,14 @@ pub struct Finance {
     pub posted_month: Option<(i32, u32)>,
     /// Programs announced this year as moving up a division with their move.
     pub move_up: Vec<usize>,
+    /// Buyouts owed to coaches let go, paid by the month (`staff::deals`).
+    pub severance: Vec<Severance>,
+    /// Coaches between a college job and the next one today, with what they
+    /// owe the school they left; empty once the day is done.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub exits: Vec<Exit>,
+    /// Every coach's deal is on the coach (`staff::deals::carry_over`).
+    pub one_store: bool,
 }
 
 /// Who a project belongs to.
@@ -174,6 +183,7 @@ pub(crate) fn ensure(w: &mut World) {
 /// The money side of a day: every dated step.
 pub(crate) fn day(w: &mut World, d: Date) {
     ensure(w);
+    deals::day(w);
     let (y, m, dd) = d.parts();
     // Monthly accruals on the first of each month.
     if dd == 1 && w.finance.posted_month != Some((y, m)) {
@@ -181,6 +191,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         nfl::month(w, m);
         college::month(w, m);
         hs::month(w, m);
+        deals::month(w);
     }
     if d == w.dates.start {
         nfl::year_start(w);
@@ -203,29 +214,6 @@ pub fn after_load(w: &mut World) {
     crate::world::pro::owners::fill(w);
     college::redate_moves(w);
     college::reprice_deals(w);
-}
-
-/// A coach fired with time left on his deal: the buyout lands on his
-/// employer's books (paid over the money year).
-pub(crate) fn buyout(w: &mut World, employer: crate::world::coach::Employer, amount: f64) {
-    use crate::world::coach::Employer;
-    if amount <= 0.0 || !w.finance.ready {
-        return;
-    }
-    match employer {
-        Employer::College(p) => {
-            if let Some(d) = w.finance.college.get_mut(p) {
-                d.now.l[college::BUYOUTS] += amount as f32;
-                d.cash_month(w.today.month(), -(amount as f32));
-            }
-        }
-        Employer::Nfl(t) => {
-            if let Some(c) = w.finance.nfl.get_mut(t) {
-                c.now.l[nfl::COACHES] += amount as f32;
-            }
-        }
-        Employer::HighSchool(_) | Employer::Other(_) => {}
-    }
 }
 
 /// A stable draw in 0-1 for an entity and a purpose (its own stream: no

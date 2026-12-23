@@ -17,6 +17,7 @@ use crate::world::folk::boss::{AskKind, GoalKind};
 use crate::world::folk::hiring::{self, PROMISE_CALLING, PROMISE_TITLE, Terms};
 use crate::world::folk::scene::Kind;
 use crate::world::folk::{Team, cast, staffing};
+use crate::world::staff::deals;
 
 /// An offer that is about a coach's job: money, years, a title, the
 /// play-calling or the job itself.
@@ -288,11 +289,8 @@ pub fn refused(w: &mut World, team: Team, o: &Offer, she: bool) -> String {
 /// play-calling; a pay cut is a no.
 fn own(w: &World, c: usize, o: &Offer) -> Weighed {
     let junior = junior_post(w, c);
-    let salary = if junior {
-        crate::world::folk::staffing::junior_salary(w, c)
-    } else {
-        w.folk.staff.deals.iter().find(|d| d.coach == c).map(|d| d.salary)
-    };
+    let salary =
+        if junior { crate::world::folk::staffing::junior_salary(w, c) } else { deals::of(w, c).map(|d| d.salary) };
     // A graduate assistant, analyst or quality-control coach has a post
     // year to year, not a deal: more money is all that can be given him
     // (a title or the play-calling is a full-time job's, his years the
@@ -398,11 +396,7 @@ fn own_agree(w: &mut World, c: usize, o: &Offer) -> Vec<String> {
     let junior = junior_post(w, c);
     // His pay now: the deal's, or a junior post's (`staffing::junior_salary`).
     let pay = |w: &World| {
-        if junior {
-            crate::world::folk::staffing::junior_salary(w, c)
-        } else {
-            w.folk.staff.deals.iter().find(|d| d.coach == c).map(|d| d.salary)
-        }
+        if junior { crate::world::folk::staffing::junior_salary(w, c) } else { deals::of(w, c).map(|d| d.salary) }
     };
     if !junior && let Some(s) = pay(w) {
         out.extend(add_goals(w, c, o, s));
@@ -427,7 +421,7 @@ fn own_agree(w: &mut World, c: usize, o: &Offer) -> Vec<String> {
             }
             Give::Years(y) => {
                 let year = w.year;
-                if let Some(d) = w.folk.staff.deals.iter_mut().find(|d| d.coach == c) {
+                if let Some(d) = deals::assistant_mut(w, c) {
                     d.through = (d.through + i32::from(*y)).min(year + 5);
                     out.push(format!("{name}'s deal now runs through {}.", d.through));
                 }

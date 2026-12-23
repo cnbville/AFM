@@ -14,10 +14,12 @@ use super::{Book, Line, Owner, Project, ProjectKind, Spread, dollars, draw, draw
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::rng::clamp;
 use crate::world::World;
+use crate::world::coach::Employer;
 use crate::world::data::Division;
 use crate::world::deals::Money;
 use crate::world::folk::Team;
 use crate::world::schedule::GameKind;
+use crate::world::staff::deals;
 
 pub const CONFERENCE: usize = 0;
 pub const POSTSEASON: usize = 1;
@@ -468,7 +470,6 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
     let prog = &w.programs[p];
     let t = tier(w, p, year);
     let idx = data::college_index(year);
-    let coach_idx = data::coach_index(year);
     let fans = prog.fans;
     let mut b = Book::<N>::new(year);
     let dept = &w.finance.college[p];
@@ -514,11 +515,9 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
     } * idx) as f32;
     b.l[STUDENT_FEES] = (prog.enrollment as f64 * dept.fee as f64 * data::hs_index(year)) as f32;
     // Money out: football first.
-    let staff_ids =
-        [prog.head_coach, prog.oc, prog.dc].into_iter().chain(prog.position_coaches.iter().copied()).flatten();
-    let pay: f64 = staff_ids.filter_map(|c| w.coaches.get(c).and_then(|c| c.contract)).map(|k| k.salary).sum::<f64>();
-    let pay = if pay > 0.0 { pay * coach_idx } else { default_pay(prog.division, t) * coach_idx };
+    let (pay, owed) = coach_money(w, p, year);
     b.l[COACHES] = pay as f32;
+    b.l[BUYOUTS] = owed as f32;
     // Football's support staff and recruiting lines come out of what the
     // department earns (realism audit item 9; Knight-Newhouse: departments
     // spend about what they bring in, and spending varies widely inside the
@@ -650,6 +649,30 @@ pub fn football_push(prestige: f64, reserves: f64, earned: f64) -> f64 {
     clamp(0.8 + 0.4 * prestige + room, 0.75, 1.3)
 }
 
+/// What a program's coaches cost in a money year, that year's dollars: the
+/// pay of the head coach and every assistant on the staff today
+/// (`staff::deals::payroll`; the usual sum where nobody is signed yet) and
+/// the buyouts it already owes.
+fn coach_money(w: &World, p: usize, year: i32) -> (f64, f64) {
+    let e = Employer::College(p);
+    let idx = data::coach_index(year);
+    let pay = deals::payroll(w, e);
+    let pay = if pay > 0.0 { pay } else { default_pay(w.programs[p].division, tier(w, p, year)) };
+    (pay * idx, deals::scheduled(w, e, w.today) * idx)
+}
+
+/// This money year's budgets for coaches' pay, set again on today's staffs
+/// (an older world's books left the assistants out).
+pub(crate) fn budget_pay(w: &mut World) {
+    for p in 0..w.finance.college.len().min(w.programs.len()) {
+        let year = w.finance.college[p].budget.year;
+        if year != 0 {
+            let (pay, _) = coach_money(w, p, year);
+            w.finance.college[p].budget.l[COACHES] = pay as f32;
+        }
+    }
+}
+
 fn default_pay(d: Division, t: u8) -> f64 {
     match (t, d) {
         (0, _) => 16.0e6,
@@ -720,10 +743,16 @@ pub(crate) fn raise_staff(w: &mut World, p: usize, share: f64) {
 
 /// The month's money.
 pub(crate) fn month(w: &mut World, m: u32) {
-    for d in w.finance.college.iter_mut() {
+    // The coaches' line pays the men on the staff, not the budget's share: a
+    // man hired since July is on it, one who left is not.
+    let n = w.finance.college.len();
+    let pay: Vec<f64> = (0..n.min(w.programs.len())).map(|p| deals::payroll(w, Employer::College(p))).collect();
+    for (p, d) in w.finance.college.iter_mut().enumerate() {
         let mut net = 0.0f32;
+        let staff = pay.get(p).copied().unwrap_or(0.0) * data::coach_index(d.budget.year);
         for (k, line) in LINES.iter().enumerate() {
-            let v = (d.budget.l[k] as f64 * super::month_share(line.spread, m)) as f32;
+            let year = if k == COACHES && staff > 0.0 { staff } else { d.budget.l[k] as f64 };
+            let v = (year * super::month_share(line.spread, m)) as f32;
             if v == 0.0 {
                 continue;
             }
@@ -799,7 +828,10 @@ fn close_year(w: &mut World, p: usize) {
     if d.now.year == 0 {
         return;
     }
-    // Lines paid only through the year are trued up to its budget.
+    // Lines paid only through the year are trued up to its budget. The
+    // coaches' is what the staff was paid, so only a book the world opened
+    // in the middle of its year needs it.
+    let first = d.years.is_empty();
     for k in [
         CONFERENCE,
         GIFTS,
@@ -818,6 +850,9 @@ fn close_year(w: &mut World, p: usize) {
         OTHER_COSTS,
         ADMIN,
     ] {
+        if k == COACHES && !first {
+            continue;
+        }
         d.now.l[k] = d.now.l[k].max(d.budget.l[k] * 0.98);
     }
     let net = Dept::revenue(&d.now) - Dept::costs(&d.now);
