@@ -68,14 +68,3 @@ jobs:
           wait
           cat moves-out/*.txt
           gzip -f moves-out/*.csv || true
-      - name: Push the read
-        if: always()
-        env:
-          TAG: ${{ inputs.tag }}
-        run: |
-          d="moves-out/r${{ github.run_id }}"
-          mkdir -p "$d" && mv moves-out/*.* "$d"/ && echo "$TAG" > "$d/tag.txt"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f "$d" && git commit -m "Starter moves read [skip ci]"
-          for k in 1 2 3; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break; sleep 5; done

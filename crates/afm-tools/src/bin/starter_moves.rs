@@ -269,6 +269,11 @@ fn plans(w: &mut World, y: i32, mode: &str) {
         afm_engine::debug::portal_truth(w).into_iter().map(|(i, x)| (w.people[i].player.id, x)).collect();
     play_to(w, Date::ymd(y + 1, 1, 3));
     let at: HashMap<u32, usize> = w.people.iter().enumerate().map(|(i, p)| (p.player.id, i)).collect();
+    // Everyone the winter windows took, the coaching changes' in December
+    // with them. An entrant with no school keeps looking until fall camp and
+    // has no record before he decides.
+    let mut in_portal: std::collections::HashSet<u32> =
+        w.people.iter().filter(|p| p.cal.portal.is_some()).map(|p| p.player.id).collect();
     let mut drew = [[[0.0f64; 4]; 4]; 4];
     for (id, x) in &eve {
         let Some((i, p)) = at.get(id).map(|&i| (i, &w.people[i])) else { continue };
@@ -288,8 +293,7 @@ fn plans(w: &mut World, y: i32, mode: &str) {
         }
     }
     play_to(w, Date::ymd(y + 1, 7, 28));
-    let in_portal: std::collections::HashSet<u32> =
-        w.recruiting_log.portal.iter().filter(|r| r.year == label).map(|r| r.id).collect();
+    in_portal.extend(w.recruiting_log.portal.iter().filter(|r| r.year == label).map(|r| r.id));
     println!("\n== {mode}: what each staff expected to lose in the {label} winter window, and who entered ==");
     for (d, v) in &seen {
         for (t, level) in TIERS.iter().enumerate() {
@@ -346,9 +350,13 @@ fn plans(w: &mut World, y: i32, mode: &str) {
         if t > 2 || !prog.plays(fall) {
             continue;
         }
+        // A man still looking for a school is on no fall roster.
+        let looking = |i: usize| w.people[i].cal.portal.is_some();
         let new = prog.roster.iter().filter(|&&i| w.people[i].class_of == fall && !w.people[i].walk_on).count();
         let used = afm_engine::world::counts::places_used(w, j, fall);
-        let mut best: Vec<f64> = prog.roster.iter().map(|&i| w.people[i].player.overall()).collect();
+        let gone = prog.roster.iter().filter(|&&i| looking(i) && !w.people[i].walk_on).count();
+        let mut best: Vec<f64> =
+            prog.roster.iter().filter(|&&i| !looking(i)).map(|&i| w.people[i].player.overall()).collect();
         best.sort_by(|a, b| b.total_cmp(a));
         best.truncate(44);
         rows.push((
@@ -357,7 +365,7 @@ fn plans(w: &mut World, y: i32, mode: &str) {
                 lost.get(&j).copied().unwrap_or(0) as f64,
                 new as f64,
                 came.get(&j).copied().unwrap_or(0) as f64,
-                used.used as f64,
+                used.used.saturating_sub(gone) as f64,
                 used.limit as f64,
                 best.iter().sum::<f64>() / best.len().max(1) as f64,
             ],
