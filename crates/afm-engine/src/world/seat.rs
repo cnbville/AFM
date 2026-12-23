@@ -1449,6 +1449,8 @@ impl World {
         if let Some(c) = self.career.as_mut() {
             (c.desk.of, c.desk.of_since) = (of, Some(today));
         }
+        // A rules case open at your new place is yours to answer.
+        super::infractions::arrive::arrive(self, true);
         id
     }
 }
@@ -1493,6 +1495,9 @@ pub(crate) fn job_changed(w: &mut World) {
     // The people side keeps its own owner (`Mine.team`), so it changes
     // hands here too when only it still held the old job.
     super::folk::job::changed(w);
+    // A rules case open at your new place, or at the one you now run, is
+    // yours to answer.
+    super::infractions::arrive::arrive(w, true);
 }
 
 /// Your career (section 8): who you are, your coach in the world, where you

@@ -7,6 +7,7 @@ use afm_engine::tendencies::Style;
 use afm_engine::world::World;
 use afm_engine::world::coach::{GROUP_COUNT, Yours};
 use afm_engine::world::ethnicity::Ethnicity;
+use afm_engine::world::infractions::Org;
 use afm_engine::world::seat::{Job, Profile, You};
 use serde_json::{Value, json};
 
@@ -576,6 +577,13 @@ pub fn towns(w: &World, state: &str) -> Value {
     json!({ "towns": by.into_iter().map(|(t, s)| json!({ "town": t, "schools": s })).collect::<Vec<_>>() })
 }
 
+/// What a boss asks for while a ruling keeps his team out of the postseason
+/// (`infractions::arrive`), else what `usual` says: the job's file, Home and
+/// the welcome letter all ask it here.
+pub(crate) fn asked_of(w: &World, me: TeamRef, usual: impl FnOnce() -> String) -> String {
+    afm_engine::world::infractions::arrive::asked_instead(w, crate::counts::team(me)).unwrap_or_else(usual)
+}
+
 /// What the boss expects from a new head coach, in words, from how big the
 /// job is at its level and how last season went (proposed, not confirmed).
 pub(crate) fn college_expectation(rel: f64) -> &'static str {
@@ -636,6 +644,13 @@ pub fn jobs(w: &World, level: &str) -> Value {
         json!({ "ref": t.json(), "name": team_name(w, t), "colors": [c1, c2], "line": team_line(w, t),
                 "record": record, "record_note": note })
     };
+    // A rules case the place has open, and what still runs from the last: it
+    // tells the man it wants before he signs (`infractions::arrive`).
+    let known = afm_engine::world::infractions::arrive::places(w);
+    let cases = |at: Org| match known.contains(&at) {
+        true => json!(afm_engine::world::infractions::arrive::disclose(w, at, true)),
+        false => json!([]),
+    };
     let mut v: Vec<(f64, Value)> = match level {
         "nfl" => {
             let cap = afm_engine::world::pro::money::price_cap(w.year);
@@ -661,6 +676,7 @@ pub fn jobs(w: &World, level: &str) -> Value {
                     j["cap_room"] = json!(room.round());
                     j["coach"] = json!(coach(w.nfl[t].head_coach));
                     j["gm"] = json!({ "name": club.office.gm.name, "since": club.office.gm.since });
+                    j["cases"] = cases(Org::Club(t));
                     j["expectation"] = json!(nfl_expectation(
                         last.map_or(8, |s| s.wins),
                         last.map_or(0, |s| s.round),
@@ -746,7 +762,10 @@ pub fn jobs(w: &World, level: &str) -> Value {
                     j["titles"] = json!(s.state_titles);
                     j["private"] = json!(s.private);
                     j["coach"] = json!(coach(s.coach));
-                    j["expectation"] = json!(hs_expectation(s.prestige, s.state_titles));
+                    j["expectation"] = json!(asked_of(w, TeamRef::HighSchool(s.id), || {
+                        hs_expectation(s.prestige, s.state_titles).to_string()
+                    }));
+                    j["cases"] = cases(Org::School(s.id));
                     j["calendar"] = json!(calendar);
                     j["sub"] = json!(format!("{}, {} · {}", s.town, code, crate::views::hs_class(w, s.id)));
                     (-s.prestige, j)
@@ -802,7 +821,10 @@ pub fn jobs(w: &World, level: &str) -> Value {
                         });
                     }
                     j["ad"] = json!(p.ad.as_ref().map(|a| json!({ "name": a.name, "since": a.since })));
-                    j["expectation"] = json!(college_expectation(p.prestige_rel));
+                    j["expectation"] = json!(asked_of(w, TeamRef::College(p.id), || {
+                        college_expectation(p.prestige_rel).to_string()
+                    }));
+                    j["cases"] = cases(Org::Program(p.id));
                     j["grades"] = json!(grades);
                     j["titles"] = json!(p.titles);
                     j["titles_text"] = json!(college_titles_text(p));

@@ -48,9 +48,11 @@
 //! its list.
 
 pub mod acts;
+pub mod arrive;
 pub mod association;
 pub mod case;
 pub mod club_seat;
+pub mod heard;
 pub mod knowers;
 pub mod league;
 pub mod office;
@@ -385,6 +387,10 @@ pub enum Penalty {
         interim: Option<usize>,
         #[serde(default = "half_season")]
         games: u8,
+        /// The man who sits: it is his, and stays off whoever follows him in
+        /// the job (None in an older file: whoever holds it).
+        #[serde(default)]
+        coach: Option<usize>,
     },
     /// A fine: the school or club pays, or the man named.
     Fine { dollars: f64, who: Option<Party> },
@@ -460,7 +466,8 @@ pub struct Case {
     pub how: String,
     pub ruling: String,
     pub penalties: Vec<Penalty>,
-    /// Against your team, in your seat.
+    /// Against your team, in your seat: from the day it opened, or the day
+    /// you took the job with it open (`arrive`).
     pub yours: bool,
     /// Its steps at the college desks (lane IF5): the stage, the path, the
     /// level and class, the factors and probation. None for the built
@@ -646,7 +653,8 @@ pub fn practice_rule(r: RuleId) -> bool {
 
 /// Your practice cases in every seat you held, in the order they came.
 pub fn your_practice_cases(w: &World) -> impl Iterator<Item = &Case> {
-    w.infractions.cases.iter().filter(|c| c.yours && c.rule(w).is_some_and(practice_rule))
+    let you = |c: &Case| c.acts.first().is_some_and(|&k| w.infractions.acts[k as usize].by == Party::You);
+    w.infractions.cases.iter().filter(move |c| c.yours && c.rule(w).is_some_and(practice_rule) && you(c))
 }
 
 /// The practice rule your level's book uses: the NCAA's countable hours,
@@ -670,15 +678,17 @@ pub fn your_org(w: &World) -> Option<Org> {
 }
 
 /// The head coach suspensions for a season, each with the case, the
-/// penalty's place in it, the program, the interim and the games.
-pub fn suspensions(w: &World, season: i32) -> Vec<(usize, usize, usize, Option<usize>, u8)> {
+/// penalty's place in it, the program, the interim, the games and whether
+/// the man who was suspended still has the job.
+pub fn suspensions(w: &World, season: i32) -> Vec<(usize, usize, usize, Option<usize>, u8, bool)> {
     let mut v = Vec::new();
     for (k, c) in w.infractions.cases.iter().enumerate() {
         for (n, p) in c.penalties.iter().enumerate() {
-            if let Penalty::Suspension { program, season: s, interim, games } = *p
+            if let Penalty::Suspension { program, season: s, interim, games, coach } = *p
                 && s == season
             {
-                v.push((k, n, program, interim, games));
+                let his = coach.is_none() || w.programs.get(program).is_some_and(|x| x.head_coach == coach);
+                v.push((k, n, program, interim, games, his));
             }
         }
     }
@@ -842,7 +852,7 @@ pub(crate) fn ensure(w: &mut World) {
         case.opened = None;
         case.ruled = true;
         case.yours = true;
-        case.penalties = vec![Penalty::Suspension { program: j, season, interim, games: half_season() }];
+        case.penalties = vec![Penalty::Suspension { program: j, season, interim, games: half_season(), coach: None }];
         open(w, case, &[id]);
     }
 }

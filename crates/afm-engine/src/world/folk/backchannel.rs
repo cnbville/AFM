@@ -170,7 +170,9 @@ pub(crate) fn bonds(w: &World) -> HashMap<(u32, usize), f64> {
 /// transfer's half season, an NCAA case's games: `infractions::back_on`).
 pub fn suspended(w: &World, prog: usize) -> bool {
     let season = w.dates.season;
-    infractions::suspensions(w, season).iter().any(|s| s.2 == prog && w.today < infractions::back_on(season, s.4))
+    infractions::suspensions(w, season)
+        .iter()
+        .any(|s| s.2 == prog && s.5 && w.today < infractions::back_on(season, s.4))
 }
 
 /// An agent's first word on a player for a club this league year (C19).
@@ -603,7 +605,7 @@ fn ghost_recorded(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) 
         d.now.l[crate::world::finance::college::OTHER_COSTS] += fine as f32;
     }
     let penalties = vec![
-        Penalty::Suspension { program: j, season: label + 1, interim: None, games: 6 },
+        Penalty::Suspension { program: j, season: label + 1, interim: None, games: 6, coach: w.programs[j].head_coach },
         Penalty::Fine { dollars: fine, who: None },
     ];
     let mut case =
@@ -1469,8 +1471,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     // A suspended head coach's games go to his interim.
     if m == 9 && dd == 1 {
-        for (k, n, p, set, _) in infractions::suspensions(w, season) {
-            if w.programs[p].sideline.is_none() {
+        for (k, n, p, set, _, his) in infractions::suspensions(w, season) {
+            if his && w.programs[p].sideline.is_none() {
                 // The man you named (lane IF6), if he is still on the staff.
                 let named = set.filter(|&c| {
                     w.coaches.get(c).and_then(|x| x.job).is_some_and(|j| j.employer == Employer::College(p))
@@ -1486,7 +1488,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     // Each suspension ends on its own day; the interim stays while another
     // still runs.
     let all = if (9..=11).contains(&m) { infractions::suspensions(w, season) } else { Vec::new() };
-    for &(_, _, p, i, g) in &all {
+    for &(_, _, p, i, g, _) in &all {
         let still = all.iter().any(|x| x.2 == p && infractions::back_on(season, x.4) > d);
         if d == infractions::back_on(season, g) && !still && i.is_some() && w.programs[p].sideline == i {
             w.programs[p].sideline = None;

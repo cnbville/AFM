@@ -265,13 +265,13 @@ screens.market = async () => {
   const offers = x.offers.map((o) => `<div class="fs-offer">
       <div class="fs-who">${mark(o.team, 40)}<div><b>${esc(o.role)}, ${teamLink(o.team)}</b><small>${esc(o.line)} · offered ${esc(o.made)} · answer by ${esc(o.until)}</small></div></div>
       <div class="st-tiles"><div><b>${money(o.pay)}</b><small>a year</small></div><div><b>${o.years}</b><small>year${o.years === 1 ? "" : "s"}</small></div></div>
-      <p>${esc(o.why)}</p><p class="sub">${esc(o.family)}</p>
+      <p>${esc(o.why)}</p><p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}
       <div class="st-actions"><button class="st-btn primary" data-fs="accept" data-k="${o.k}">Take the job</button><button class="st-btn glass" data-fs="decline" data-k="${o.k}">Turn it down</button>${screens.jobpick ? linkTo("jobpick", { index: o.k }, "What you'd walk into", "st-btn glass") : ""}</div>
     </div>`).join("");
   const q = f.q.trim().toLowerCase();
   let open = x.openings.filter((o) => (f.show === "all" || o.fits || o.applied) && (!q || `${o.team.name} ${o.line} ${o.role}`.toLowerCase().includes(q)));
   const cap = f.n || 250;
-  const rows = open.slice(0, cap).map((o) => `<tr><td class="l"><span class="teamcell">${mark(o.team, 22)} <span>${teamLink(o.team)}<br><small class="sub">${esc(o.line)}</small></span></span></td><td class="l">${esc(o.role)}</td><td class="l">${esc(o.pay)}</td><td class="l">${o.decides ? `Decides around ${esc(o.decides)}` : "Open now"}</td>
+  const rows = open.slice(0, cap).map((o) => `<tr><td class="l"><span class="teamcell">${mark(o.team, 22)} <span>${teamLink(o.team)}<br><small class="sub">${esc(o.line)}${(o.cases || []).map((x) => ` · ${esc(x)}`).join("")}</small></span></span></td><td class="l">${esc(o.role)}</td><td class="l">${esc(o.pay)}</td><td class="l">${o.decides ? `Decides around ${esc(o.decides)}` : "Open now"}</td>
     <td class="l">${o.applied ? '<span class="st-pill good">Your name is in</span>' : `<button class="st-btn small glass" data-fs="apply" data-kind="${o.team.ref.kind}" data-id="${o.team.ref.id}" data-role="${o.role_key}">Put your name in</button>`}</td></tr>`).join("");
   const chk = (k, t) => `<label class="fs-check"><input type="checkbox" data-fs-int="${k}" ${i[k] ? "checked" : ""}> ${esc(t)}</label>`;
   // The states you'd move to: chips you can take off, and a list to add one.
