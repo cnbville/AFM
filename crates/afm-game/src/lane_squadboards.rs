@@ -313,10 +313,18 @@ pub(crate) fn letter(pct: f64) -> &'static str {
     }
 }
 
-/// Is he hurt, held out or limited this week.
+/// Is he hurt, held out or limited this week. "out" is the game's own
+/// answer (`availability::out`): hurt, ineligible, suspended, sitting a
+/// transfer year or by a team rule, so every screen sits whom the game sits.
 pub(crate) fn health(w: &World, i: usize) -> (&'static str, String) {
     let id = w.people[i].player.id;
     let (status, why) = crate::lane_training::practice_status(w, id, i);
+    if status == "out" {
+        return (status, why);
+    }
+    if let Some(o) = afm_engine::world::availability::out(w, i) {
+        return ("out", o.why);
+    }
     if status != "full" {
         return (status, why);
     }

@@ -8,10 +8,10 @@
 
 use afm_engine::attributes::Attr;
 use afm_engine::game::roster::depth_chart;
-use afm_engine::game::synthetic::synthetic_team;
 use afm_engine::game::{GameTeam, OffScheme, TeamStats, quick_game};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_tools::league::test_team;
 use rayon::prelude::*;
 
 /// Starters per position in an 11-on-11 base lineup.
@@ -124,7 +124,7 @@ fn play(a: &GameTeam, b: &GameTeam, games: usize, seed: u64) -> (f64, f64) {
 /// at one position raised by `by` on every attribute. Prints points of
 /// margin per rating point per player, against the real-world band.
 fn values(games: usize, seed: u32, by: f64) {
-    let base = synthetic_team("A", level(), 0.0, OffScheme::WestCoast, seed);
+    let base = test_team("A", level(), 0.0, OffScheme::WestCoast, seed);
     // Real value per player per rating point, relative to the QB (see
     // data/real-world/position_value.md).
     let groups: [(&str, Vec<Position>, &str); 11] = [
@@ -181,7 +181,7 @@ fn values(games: usize, seed: u32, by: f64) {
 /// or front changed on one side. A scheme should not be worth points by itself.
 fn schemes(games: usize, seed: u32) {
     use afm_engine::game::{Front, Shell};
-    let base = synthetic_team("A", level(), 0.0, OffScheme::WestCoast, seed);
+    let base = test_team("A", level(), 0.0, OffScheme::WestCoast, seed);
     println!(
         "{:?}, {games} games per line, same players; base: {:?}, {:?}, {:?}\n",
         level(),
@@ -266,8 +266,8 @@ fn main() {
     let games: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1000);
     let seed: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(1);
     // Same scheme on both sides so the only difference is the boost.
-    let a = synthetic_team("A", Level::FBS, 0.0, OffScheme::WestCoast, seed);
-    let b = synthetic_team("B", Level::FBS, 0.0, OffScheme::WestCoast, seed + 1);
+    let a = test_team("A", Level::FBS, 0.0, OffScheme::WestCoast, seed);
+    let b = test_team("B", Level::FBS, 0.0, OffScheme::WestCoast, seed + 1);
     let all: Vec<Position> = STARTERS.iter().map(|s| s.0).collect();
     let total = starters(&all);
     let (w0, m0) = play(&a, &b, games, 1);

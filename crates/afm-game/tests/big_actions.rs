@@ -209,6 +209,13 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     assert_eq!((v["players"][0]["myself"].as_bool(), v["players"][0]["on"].as_bool()), (Some(true), Some(true)), "{v}");
     assert_eq!(v["coaches"][0]["owed"].as_str(), Some("Nothing"), "{v}");
     assert!(ok(&mut g, "profile", json!({ "id": paid }))["planned_cut"].is_object());
+    // The lists of your own players mark him from the status.
+    let mark = ok(&mut g, "status", json!({}))["planned_cuts"][paid.to_string()].clone();
+    assert_eq!(
+        (mark["on"].as_bool(), mark["words"].as_str()),
+        (Some(true), Some(format!("on {words}").as_str())),
+        "{mark}"
+    );
     ok(&mut g, "plan_take_off", json!({ "id": paid }));
     ok(&mut g, "plan_take_off", json!({ "coach": coach }));
     let v = ok(&mut g, "planned", json!({}));
