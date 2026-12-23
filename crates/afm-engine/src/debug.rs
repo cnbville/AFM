@@ -724,7 +724,7 @@ pub fn rest_run(w: &mut crate::world::World, seed: u32) -> (Vec<RestRow>, Vec<Tr
                     })
                     .collect();
                 rest::day(w, d);
-                trials.extend(open.into_iter().map(|(t, r)| (k, t, r as u32, rest::trial(w, t).is_some())));
+                trials.extend(open.into_iter().map(|(t, r)| (k, t, r, rest::trial(w, t).is_some())));
             }
             let s = w.nfl_season.as_ref().unwrap();
             let today: Vec<usize> = (0..s.weeks[k].len()).filter(|&g| s.slots[k][g].at.date == d).collect();
