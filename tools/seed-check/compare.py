@@ -18,7 +18,7 @@ Any other is a list built in a random order, which can split the world later.
 import sys
 from pathlib import Path
 
-SETS = {"moved_cycle", "college", "portal_market", "stats", "marks"}
+SETS = {"moved_cycle", "college", "portal_market", "stats", "marks", "others"}
 
 
 def read(path):

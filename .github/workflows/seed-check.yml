@@ -1,5 +1,4 @@
 name: Seed check
-run-name: Seed check 711, 30 years, scale 1
 # Proves one seed builds one world: three copies of a world from the same
 # seed and the same compiled tool, each on its own machine (one held to three
 # of its four cores), compared store by store at every season's end
@@ -11,9 +10,6 @@ run-name: Seed check 711, 30 years, scale 1
 # (`gh api repos/cnbville/AFM/check-runs/<job id>/annotations`). By hand
 # (Actions, Seed check, Run workflow).
 on:
-  push:
-    branches: [claude/project-thread-byef0z]
-    paths: [.github/workflows/seed-check.yml]
   workflow_dispatch:
     inputs:
       seed:
@@ -50,19 +46,19 @@ jobs:
   leg1:
     needs: tools
     uses: ./.github/workflows/seed-leg.yml
-    with: { leg: 1, seed: "${{ inputs.seed || '711' }}", years: "${{ inputs.years || '30' }}", scale: "${{ inputs.scale || '1' }}", pause: "${{ inputs.pause || '270' }}" }
+    with: { leg: 1, seed: "${{ inputs.seed }}", years: "${{ inputs.years }}", scale: "${{ inputs.scale }}", pause: "${{ inputs.pause }}" }
   leg2:
     needs: leg1
     if: needs.leg1.outputs.more == 'yes'
     uses: ./.github/workflows/seed-leg.yml
-    with: { leg: 2, seed: "${{ inputs.seed || '711' }}", years: "${{ inputs.years || '30' }}", scale: "${{ inputs.scale || '1' }}", pause: "${{ inputs.pause || '270' }}" }
+    with: { leg: 2, seed: "${{ inputs.seed }}", years: "${{ inputs.years }}", scale: "${{ inputs.scale }}", pause: "${{ inputs.pause }}" }
   leg3:
     needs: leg2
     if: needs.leg2.outputs.more == 'yes'
     uses: ./.github/workflows/seed-leg.yml
-    with: { leg: 3, seed: "${{ inputs.seed || '711' }}", years: "${{ inputs.years || '30' }}", scale: "${{ inputs.scale || '1' }}", pause: "${{ inputs.pause || '270' }}" }
+    with: { leg: 3, seed: "${{ inputs.seed }}", years: "${{ inputs.years }}", scale: "${{ inputs.scale }}", pause: "${{ inputs.pause }}" }
   leg4:
     needs: leg3
     if: needs.leg3.outputs.more == 'yes'
     uses: ./.github/workflows/seed-leg.yml
-    with: { leg: 4, seed: "${{ inputs.seed || '711' }}", years: "${{ inputs.years || '30' }}", scale: "${{ inputs.scale || '1' }}", pause: "0" }
+    with: { leg: 4, seed: "${{ inputs.seed }}", years: "${{ inputs.years }}", scale: "${{ inputs.scale }}", pause: "0" }
