@@ -1,0 +1,132 @@
+a,b,first,even_host
+Ohio State,Michigan,,a
+Alabama,Auburn,,a
+Georgia,Georgia Tech,,a
+Clemson,South Carolina,,a
+Florida,Florida State,,b
+Oregon,Oregon State,,b
+Washington,Washington State,,b
+Washington,Washington State,2025,a
+USC,UCLA,,b
+Stanford,California,,b
+Texas,Texas A&M,,a
+Texas,Texas A&M,2024,b
+Ole Miss,Mississippi State,,a
+LSU,Texas A&M,,b
+LSU,Texas A&M,2026,a
+Tennessee,Vanderbilt,,b
+Minnesota,Wisconsin,,b
+Indiana,Purdue,,b
+Indiana,Purdue,2014,a
+Illinois,Northwestern,,b
+Iowa,Nebraska,,a
+Penn State,Michigan State,,a
+Maryland,Rutgers,,a
+Maryland,Rutgers,2009,b
+Maryland,Rutgers,2014,a
+Kansas,Kansas State,,a
+Kansas,Kansas State,2011,b
+Oklahoma,Oklahoma State,,b
+Oklahoma,Oklahoma State,2011,a
+Utah,BYU,,a
+Arizona,Arizona State,,a
+Duke,North Carolina,,a
+Virginia,Virginia Tech,,b
+Louisville,Kentucky,,a
+Louisville,Kentucky,2021,b
+Pittsburgh,West Virginia,,a
+Miami (FL),Florida State,,a
+Alabama,Tennessee,,b
+Alabama,LSU,,b
+Auburn,Georgia,,a
+Auburn,Georgia,2013,b
+Michigan,Michigan State,,a
+Michigan,Michigan State,2014,b
+Michigan,Michigan State,2021,a
+Michigan,Minnesota,,b
+Michigan,Minnesota,2003,a
+Michigan,Minnesota,2005,b
+Michigan,Minnesota,2014,a
+Michigan,Minnesota,2017,b
+Michigan,Minnesota,2023,a
+Michigan,Minnesota,2026,b
+Iowa,Iowa State,,a
+Iowa,Minnesota,,b
+Iowa,Minnesota,2011,a
+Iowa,Minnesota,2014,b
+Wisconsin,Iowa,,b
+Wisconsin,Iowa,2013,a
+Wisconsin,Iowa,2014,b
+Nebraska,Wisconsin,,a
+Nebraska,Wisconsin,2014,b
+Nebraska,Wisconsin,2021,a
+Purdue,Illinois,,b
+USC,Notre Dame,,a
+Notre Dame,Navy,,b
+Navy,Air Force,,b
+Army,Air Force,,a
+Colorado,Colorado State,,a
+Colorado,Colorado State,2005,b
+Wyoming,Colorado State,,b
+Wyoming,Colorado State,2005,a
+Wyoming,Colorado State,2013,b
+Boise State,Fresno State,,a
+Boise State,Fresno State,2017,b
+Boise State,Fresno State,2018,a
+Boise State,Fresno State,2025,b
+Nevada,UNLV,,b
+New Mexico,New Mexico State,,b
+Toledo,Bowling Green,,a
+Ohio,Miami (OH),,b
+Central Michigan,Western Michigan,,a
+Houston,Rice,,b
+Houston,Rice,2021,a
+SMU,TCU,,b
+SMU,TCU,2007,a
+Baylor,TCU,,a
+Baylor,TCU,2010,b
+Baylor,TCU,2012,a
+Texas Tech,TCU,,a
+Texas Tech,TCU,2006,b
+Texas Tech,TCU,2026,a
+Utah State,BYU,,a
+Utah State,BYU,2006,b
+Utah State,BYU,2008,a
+Utah State,BYU,2012,b
+Southern Miss,Louisiana Tech,,b
+Southern Miss,Louisiana Tech,2013,a
+Southern Miss,Louisiana Tech,2026,b
+Marshall,Ohio,,b
+Marshall,Ohio,2010,a
+Marshall,Ohio,2019,b
+UCF,South Florida,,a
+UCF,South Florida,2013,b
+Appalachian State,Georgia Southern,,b
+Cincinnati,Louisville,,b
+Memphis,UAB,,b
+Memphis,UAB,2023,a
+Kentucky,Tennessee,,b
+Missouri,Arkansas,,a
+Missouri,Arkansas,2026,b
+LSU,Arkansas,,b
+Hawaii,Wyoming,,a
+Hawaii,Wyoming,2025,b
+Georgia State,Georgia Southern,,a
+Montana,Montana State,,a
+Montana,Montana State,2021,b
+Harvard,Yale,,a
+Lafayette,Lehigh,,a
+Lafayette,Lehigh,2024,b
+Lafayette,Lehigh,2026,a
+Jackson State,Alcorn State,,b
+Jackson State,Alcorn State,2025,a
+Jackson State,Alcorn State,2026,b
+William & Mary,Richmond,,a
+William & Mary,Richmond,2021,b
+North Dakota,South Dakota,,b
+North Dakota,South Dakota,2016,a
+North Dakota,South Dakota,2026,b
+Eastern Washington,Idaho,,a
+Eastern Washington,Idaho,2012,b
+Eastern Washington,Idaho,2018,a
+Eastern Washington,Idaho,2021,b
