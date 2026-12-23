@@ -1057,7 +1057,7 @@ pub(crate) fn open(w: &mut World, s: &mut Scene, team: Team) {
     if occ == Occasion::FallCamp
         && let Team::College(j) = team
     {
-        let over_by = over_limit(w, j);
+        let over_by = crate::world::under_limit::headline(w, j).over();
         if over_by > 0 {
             s.narrate(format!("You're {} over the limit before camp.", count_men(over_by)));
             s.pick(
@@ -1105,7 +1105,7 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, _team: Team, code: u32) {
             s.outcome.push(format!("Your coaches told {} they aren't in the plans.", count_men(n)));
         }
         44 => {
-            let n = seat_trim(w);
+            let n = crate::world::under_limit::trim(w).len();
             s.outcome.push(format!("Cut {} to reach the limit.", count_men(n)));
         }
         _ => s.outcome.push("The list is filed. The calls are yours.".into()),
@@ -1131,46 +1131,39 @@ fn tell(w: &mut World, i: usize, today: Date) {
     p.cal.lean_events.push((today, "his coaches told him he isn't in the plans", 1.0));
 }
 
-/// Men over the limit this season, as the roster's places count them
-/// (`counts::places_used`, the number the screens show).
-fn over_limit(w: &World, j: usize) -> usize {
-    crate::world::counts::places_used(w, j, w.year).over()
+/// The order a staff cuts in to reach a limit: the men it would move on
+/// from or bring a man in over, the furthest under their bar first; then,
+/// when they aren't enough, the backups it would keep, then the starters,
+/// the same way. Before 2026-12-23 it stopped at the first group, so a trim
+/// could leave a roster over its limit.
+pub(crate) fn cut_order(calls: &[Call]) -> Vec<&Call> {
+    let turn = |c: &Call| match (c.mv, c.job) {
+        (Move::MoveOn | Move::Over, _) => 0,
+        (Move::Keep, Job::Depth) => 1,
+        (Move::Keep, Job::Starter) => 2,
+    };
+    let mut v: Vec<&Call> = calls.iter().collect();
+    v.sort_by(|a, b| turn(a).cmp(&turn(b)).then((a.last - a.bar).total_cmp(&(b.last - b.bar))).then(a.id.cmp(&b.id)));
+    v
 }
 
-/// The order a trim cuts in: the men furthest under their bar first.
-fn trim_order(w: &World, j: usize, calls: &[Call]) -> Vec<usize> {
-    let s = w.year;
-    let whole = crate::world::ncaa::whole_roster_limit(&w.programs[j], s);
-    let mut v: Vec<&Call> = calls
-        .iter()
-        .filter(|c| c.mv != Move::Keep && crate::world::recruiting::takes_a_place(&w.people[c.i], whole, s))
-        .collect();
-    v.sort_by(|a, b| (a.last - a.bar).total_cmp(&(b.last - b.bar)).then(a.id.cmp(&b.id)));
-    v.into_iter().map(|c| c.i).collect()
+/// How many of `cut_order` are men the staff would move on from or bring a
+/// man in over; the men after them it would keep.
+pub(crate) fn unwanted(order: &[&Call]) -> usize {
+    order.iter().take_while(|c| c.mv != Move::Keep).count()
 }
 
-/// Your trim to the limit: your cuts, by the staff's list.
-fn seat_trim(w: &mut World) -> usize {
-    let Some(Team::College(j)) = Team::seat(w) else { return 0 };
-    let n = over_limit(w, j);
-    // The men whose cuts you planned go first: you've made that call.
-    let whole = crate::world::ncaa::whole_roster_limit(&w.programs[j], w.year);
-    let mut order: Vec<usize> = w.programs[j]
-        .roster
-        .iter()
-        .copied()
-        .filter(|&i| planned::is_on(w, planned::Who::Player(w.people[i].player.id)))
-        .filter(|&i| crate::world::recruiting::takes_a_place(&w.people[i], whole, w.year))
-        .collect();
-    order.extend(trim_order(w, j, &meeting_calls(w)));
-    let mut done = 0;
-    for i in order.into_iter().take(n) {
-        let id = w.people[i].player.id;
-        if crate::world::front_office::college::cut(w, id).is_ok() {
-            done += 1;
-        }
+/// Your staff's reason for his place on its list of cuts.
+pub(crate) fn cut_words(w: &World, c: &Call) -> String {
+    match c.mv {
+        Move::Keep => format!(
+            "Your staff would keep him. He is next only because the limit leaves no room, {} of {} in the {} room.",
+            c.place.0,
+            c.place.1,
+            c.spot.name()
+        ),
+        _ => words(w, c),
     }
-    done
 }
 
 // --- The AI's staffs -------------------------------------------------------------
@@ -1356,10 +1349,9 @@ pub(crate) fn camp_trim(w: &mut World) {
     if !ai_on() {
         return;
     }
-    let seat = match Team::seat(w) {
-        Some(Team::College(j)) => Some(j),
-        _ => None,
-    };
+    // Yours is cut by your word, or by your staff the evening before your
+    // first game (`under_limit`).
+    let seat = crate::world::front_office::program(w);
     let mut tables: Option<(growth::Table, LevelMarks)> = None;
     let today = w.today;
     let s = w.year;
@@ -1367,7 +1359,7 @@ pub(crate) fn camp_trim(w: &mut World) {
         if Some(j) == seat || !w.programs[j].plays(s) {
             continue;
         }
-        let n = over_limit(w, j);
+        let n = crate::world::counts::places_used(w, j, s).over();
         if n == 0 {
             continue;
         }
@@ -1377,7 +1369,9 @@ pub(crate) fn camp_trim(w: &mut World) {
             }
             let (table, marks) = tables.as_ref().unwrap();
             let cs = ai_calls(w, j, table, marks);
-            trim_order(w, j, &cs)
+            let whole = crate::world::ncaa::whole_roster_limit(&w.programs[j], s);
+            let counts = |i: usize| crate::world::recruiting::takes_a_place(&w.people[i], whole, s);
+            cut_order(&cs).into_iter().map(|c| c.i).filter(|&i| counts(i)).collect::<Vec<_>>()
         };
         let aid_kept = crate::world::ncaa::aid_kept(&w.programs[j], s);
         let school = w.program_name(j).to_string();

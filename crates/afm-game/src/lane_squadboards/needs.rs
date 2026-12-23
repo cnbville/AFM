@@ -355,12 +355,11 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
     let roster_n = views::roster_people(w, t).len();
     let roster_line = match t {
         TeamRef::College(c) => {
-            // The roster on the books and next fall's places, in the words
-            // every screen uses (`counts`).
-            use afm_engine::world::counts;
-            let on = counts::roster_count(w, afm_engine::world::folk::Team::College(c));
-            let next = counts::places_next(w, c, counts::next_fall(w));
-            format!("{} · {}", on.words(), next.words())
+            // The roster on the books and the count against the limit, in
+            // the words every screen uses (`counts`).
+            let on = afm_engine::world::counts::roster_count(w, afm_engine::world::folk::Team::College(c));
+            let head = crate::counts::head_json(w, c);
+            format!("{} · {}", on.words(), head["standing"].as_str().unwrap_or_default())
         }
         TeamRef::Nfl(n) => {
             // The front office's own count: the men on the roster, not the

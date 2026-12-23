@@ -129,6 +129,7 @@ pub mod tally;
 pub mod tape;
 pub mod times;
 pub mod trends;
+pub mod under_limit;
 pub mod units;
 pub mod voters;
 mod which_season;
@@ -405,8 +406,8 @@ pub struct Later {
     /// One of the House settlement's designated student-athletes: a walk-on
     /// his school would have had to cut to reach the 105 limit, named on
     /// the day it planned its first class under the limit
-    /// (`counts::designate`). While he pays his own way he takes no place
-    /// under the limit, at any school, for the rest of his eligibility.
+    /// (`counts::designate`). He takes no place under the limit, at any
+    /// school, on scholarship or not, for the rest of his eligibility.
     pub designated: bool,
     /// His role before he transferred, until his first season at the new school is logged.
     pub(crate) transfer_from: Option<PlayingTime>,

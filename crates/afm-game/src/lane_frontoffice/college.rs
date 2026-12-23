@@ -949,6 +949,9 @@ fn class_plan(w: &World, j: usize) -> Value {
         "slots": o.slots,
         "room": o.room,
         "limit": o.limit,
+        // Why the limit is what it is, an NCAA penalty named.
+        "limit_why": afm_engine::world::under_limit::limit(w, j, o.sign_year).why,
+        "roster": crate::counts::head_json(w, j),
         "signees": o.signees,
         "whole_roster": o.whole_roster,
         // Signed letters toward a yearly cap: the signees and the men on
@@ -1822,6 +1825,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
     let counts_json = json!({
         "roster": crate::counts::roster_json(&counts::roster_count(w, Team::College(j))),
         "next": crate::counts::places_json(&counts::places_next(w, j, next)),
+        "head": crate::counts::head_json(w, j),
     });
     // Players elsewhere with whispers about them: a quiet word is possible.
     let mut whispers: Vec<(u8, Value)> = Vec::new();
@@ -2427,6 +2431,7 @@ fn walk_ons(w: &World, j: usize) -> Reply {
             Err(e) => json!({ "none": e }),
         },
         "squad": { "n": squad, "cap": cap, "whole": whole },
+        "count": crate::counts::head_json(w, j),
         "rows": rows.into_iter().map(|r| r.2).collect::<Vec<_>>(),
         "tryout": {
             "from": day_text(from), "to": day_text(to),

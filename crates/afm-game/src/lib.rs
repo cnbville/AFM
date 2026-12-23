@@ -65,6 +65,7 @@ pub mod lane_planned;
 pub mod lane_portalday;
 pub mod lane_race;
 pub mod lane_ratings;
+mod lane_roster_count;
 pub mod lane_schedule;
 pub mod lane_scouting;
 pub mod lane_signing;
@@ -605,6 +606,7 @@ impl Game {
                     lane_money::call,
                     lane_people::call,
                     lane_planned::call,
+                    lane_roster_count::call,
                     lane_scouting::call,
                     lane_stories::call,
                     lane_storylines::call,
