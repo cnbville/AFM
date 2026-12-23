@@ -590,7 +590,7 @@ fn with_mind(t: &GameTeam, mood: f32, belief: f32) -> GameTeam {
 
 fn mood(level: Level, games: usize, seed: u32) {
     use afm_engine::game::talk;
-    let base = synthetic_league(level, 32, seed);
+    let base = test_league(level, 32, seed);
     let none = afm_engine::game::garbage::Context::default();
     // What each arm leaves on team 0's men all game, the men who play
     // first, by their pride (low under 0.4, high over 0.6).
