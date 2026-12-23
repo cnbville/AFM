@@ -3449,10 +3449,12 @@ impl<'a> Game<'a> {
         }
         self.ot_first = first;
         self.ot_poss = [0, 0];
-        // Level again: nobody plays a won or a lost game any more.
+        // Level again: nobody plays a won or a lost game any more. A man sat
+        // for the game stays sat.
         for s in self.sides.iter_mut() {
             s.coach.read = garbage::Read::default();
-            s.benched.fill(false);
+            s.rest.fill(false);
+            s.sit();
         }
         match self.rules().overtime {
             Overtime::Shootout { rounds, from } => {

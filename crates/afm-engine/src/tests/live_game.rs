@@ -117,7 +117,7 @@ fn their_foul_on_your_touchdown_is_yours_to_place() {
     };
     let settings = Settings { stop: StopMode::Situations, situations, ..Settings::default() };
     let (mut early, mut placed) = (false, 0);
-    for seed in 0..60u64 {
+    for seed in 0..240u64 {
         let (home, away) = teams(level, 5);
         let setup = GameSetup::new(&home, &away, level, seed);
         let mut live = LiveGame::new(home.clone(), away.clone(), Params::of(&setup), 0, settings);
@@ -150,7 +150,7 @@ fn their_foul_on_your_touchdown_is_yours_to_place() {
             return;
         }
     }
-    panic!("no foul to place in 60 games: {placed}, one before the half: {early}");
+    panic!("no foul to place in 240 games: {placed}, one before the half: {early}");
 }
 
 #[test]
