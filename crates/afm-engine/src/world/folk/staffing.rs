@@ -1550,6 +1550,18 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     }
 }
 
+/// Your men who would only sign for a year (people gap 7), each with why.
+fn one_year_words(w: &mut World, d: Date, short: &[usize]) {
+    let you = w.career.as_ref().filter(|_| w.seat_head()).map(|k| k.coach);
+    for &c in short.iter().filter(|_| you.is_some()) {
+        let name = w.coaches[c].name.clone();
+        let text = format!(
+            "{name}'s deal ran out and he only signed for one more year. He wants to see that he can trust your word before he ties himself to you for longer."
+        );
+        super::post_mine_about(w, d, Loudness::Medium, false, "people: staff", &text, Some(c), None);
+    }
+}
+
 /// The staff's year and week: deals renewed each February, new hires get
 /// deals, AI high school staffs turn over, proposals reach you.
 pub(crate) fn day(w: &mut World, d: Date) {
@@ -1562,19 +1574,6 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if d == w.dates.signing_day && w.folk.staff.renewed < w.year {
         w.folk.staff.renewed = w.year;
         let year = w.year;
-        // A deal that ran out is signed again for its usual length.
-        let lengths: Vec<i32> = w
-            .folk
-            .staff
-            .deals
-            .iter()
-            .map(|dl| {
-                w.coaches
-                    .get(dl.coach)
-                    .and_then(|co| co.job)
-                    .map_or(1, |j| deal_terms(w, dl.coach, j.employer, j.role).0)
-            })
-            .collect();
         // The new pay (realism audit item 6): the world's assistants re-sign
         // at their market read when it says more than a 3% raise, never
         // past what their employer can pay; your own staff's deals are
@@ -1597,12 +1596,29 @@ pub(crate) fn day(w: &mut World, d: Date) {
                 }
             })
             .collect();
+        // A deal that ran out is signed again for its usual length, or for
+        // one year by a man who doesn't trust his head coach enough to tie
+        // himself to him (people gap 7).
+        let mut short: Vec<usize> = Vec::new();
+        let mut lengths: Vec<i32> = Vec::with_capacity(pays.len());
+        for (dl, pay) in w.folk.staff.deals.iter().zip(&pays) {
+            let job = w.coaches.get(dl.coach).and_then(|co| co.job);
+            let usual = job.map_or(1, |j| deal_terms(w, dl.coach, j.employer, j.role).0);
+            let signs = dl.through >= year
+                || usual <= 1
+                || crate::world::staff::trust::signs(w, dl.coach, pay / dl.salary.max(1.0));
+            if !signs && job.is_some_and(|j| Some(j.employer) == mine) {
+                short.push(dl.coach);
+            }
+            lengths.push(if signs { usual } else { 1 });
+        }
         for ((dl, years), pay) in w.folk.staff.deals.iter_mut().zip(lengths).zip(pays) {
             if dl.through < year {
                 dl.through = year + years - 1;
                 dl.salary = pay.round();
             }
         }
+        one_year_words(w, d, &short);
         // High school staffs turn over (about one school in seven a year).
         let n = w.high_schools.len();
         for h in 0..n {

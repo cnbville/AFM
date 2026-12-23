@@ -1952,6 +1952,33 @@ Tried and dropped (NFL, seed 1):
 
 Still off (`GAPS.md`, over lane EG3): a half's last 5 s take one snap where real teams often fit two (a quick throw at the end zone, then the kick), so of the pool's second-quarter snaps the engine kicks 35% (real 51%) and kneels 51% (18%), and the pool is 0.47 snaps a game (real 0.74); spikes are 0.9% of the pool (real 8.5%); untimed downs come one in 100 games (real one in 68), since the Hail Mary's crowd (`crowd_ball`) skips the catch point where lane EG5 reads pass interference (item 27); the fourth quarter's pool throws deep more and kicks less than real teams' (deep shots 9.7% of the pool, real 2.7%; field goals 5.1%, real 11.1%), likely from where its late drives stand when time runs out rather than the call itself (not measured); laterals come a little often at the NFL (29%, real 22%) and in college and high school (41% and 58%, unmeasured against real); and few plays reach the sideline, the rest of S6.2, which this lane left to the receivers' routes (SF4) and long runs (SF9): designed runs end out of bounds 1.2% of the time (real 5.5%).
 
+## Overtime by its real rules (2026-12-22)
+
+**Real.** `data/real-world/overtime_calls.json` (`scripts/overtime_calls.py`, cfbfastR 2018-25 with 253 FBS overtime games, nflverse 2012-25 with 228 NFL ones) has every fourth down in overtime. Down four or more on the last possession, FBS teams went for it on 71 of 73 (the other two are errors in the feed). Down one to three they kick: 26 of 27. No NFL team behind in overtime has punted in 14 seasons. No try is taken once it can't change who wins: high school and college by rule, the NFL since 2018 (rule 4-8-2). A score by the defense ends the game; in high school its takeaway only ends the series, dead at the spot.
+
+**The cause.** The overtime code never asked what a possession needs. College and high school overtime ran on a dummy clock of a billion seconds, so every rule for a side running out of time stayed off. The end of a possession never asked who had scored on it, and the try never asked whether the game was decided. The same dummy clock also told players a college overtime wasn't a close and late moment, and gave a time of possession of 16,666,694 minutes.
+
+**The fix:**
+- **What a possession needs** (`flow.rs`, `overtime_ball`; `calling.rs`, `OvertimeBall`): the first series, any score wins, or behind and must score. Behind, nobody punts and nobody kicks for too few points. A side that can tie or win with a kick chooses as real coaches do (`tables.rs`, `overtime_go_habit`), and a sharp, bold coach moves toward the better win chance (`win_chance.rs`, `overtime_fourth`), as on any fourth down. Your own fourth-down chart and your staff's advice read the same win chances.
+- **Who scored** (`possession_over`, `ot_had`, `ot_last_word`): an interception, fumble or kick taken back counts as that side's possession, so it ends the game by each year's rule. A kick the receiving side loses counts as its chance.
+- **The try** (`try_is_moot`, `last_try`): left out when the touchdown settled it, in overtime and at 0:00 of the fourth quarter (the NFL still kicked it there until 2017). Down two on the last try a team goes for two; level, it takes the surer try.
+- **High school** (`defense_ends_play`): the ball is dead once the defense has it, in overtime and on a try. Texas plays college's rule on both, as it plays its overtime.
+- **Nerves and mood** (`crunch_left`): an overtime without a clock is a late, close game for every man in it.
+- **Playoffs**: a period that runs out goes on into another whoever leads, so a side still answering keeps its possession; three timeouts a side for each two periods.
+
+**What it does** (3,200 even games a level, seed 41, the same games before and after):
+
+| | FBS | high school | NFL | NFL playoffs |
+|---|---|---|---|---|
+| overtime games | 116 | 84 > 83 | 133 > 134 | 127 |
+| a side behind kicked or punted itself out | 22 > 0 | 18 > 0 | 23 > 0 | 27 > 0 |
+| a try with the game won | 44 > 0 | 26 > 0 | 36 > 0 | 58 > 0 |
+| played on after a score by the defense | 0 | 0 | 1 > 0 | 1 > 0 |
+
+Regulation plays the same but for a try at 0:00 that no longer counts and intercepted tries.
+
+Sizes proposed, not confirmed: the longest odds a coach kicks at when he has to score (35%, the old rule's), and that a kick under a coin flip follows the numbers at least half the time.
+
 ## The clock between snaps: timeouts when real teams call them (2026-12-08)
 
 The target: `GAPS.md`, "The clock barely runs between some in-bounds snaps": in 40 engine games 9% of in-bounds runs had the next snap 2-8 s later, where real ones leave 30-40 s outside the hurry-up. Cain agreed to trace and fix it on 2026-12-08. Every size is proposed, not confirmed. Real numbers are nflverse play-by-play, regular seasons 2021-25.
@@ -2329,7 +2356,7 @@ Games missed by position on a small world, seed 271 (new; scale 0.05, three year
 | injuries that cost a game, a player-season | 0.31 | 0.32 | about 0.42 |
 | game injuries costing a week or more, a team game | 0.897 | 0.984 | about 1.10 |
 
-Main's world put the games missed on the backs (3.09 a player-season, 2.3 times real) and almost none on the line. After, every position but the kickers and punters sits at 47-94% of its real count: quarterbacks (47%), tight ends (50%) and the line (58%) farthest under, the interior line and safeties (93%) closest. The world's NFL games run fewer injuries than the test league on both builds (0.984 a team game after, against 1.084). The world's own season rows give 0.37 games missed a player-season on main and 0.39 after: they leave out games on injured reserve, which nflverse's count keeps (minor bug 415).
+Main's world put the games missed on the backs (3.09 a player-season, 2.3 times real) and almost none on the line. After, every position but the kickers and punters sits at 47-94% of its real count: quarterbacks (47%), tight ends (50%) and the line (58%) farthest under, the interior line and safeties (93%) closest. The world's NFL games run fewer injuries than the test league on both builds (0.984 a team game after, against 1.084). The world's own season rows give 0.37 games missed a player-season on main and 0.39 after: they leave out games on injured reserve, which nflverse's count keeps (minor bug 415, fixed 2026-12-23: the rows count reserve, `docs/reference/how-it-works/injuries.md`, "Serious injuries and the reserve list (NFL)").
 
 The world's college and high school games rise more than the test leagues. Week-plus injuries a team game: college 0.963 to 1.103 and high school 0.664 to 0.792, where the FBS test league went 0.956 to 0.957 and the high school one 0.558 to 0.588. Measured on the college games, about 60% of the rise is on grass and 40% the turf's lean:
 
@@ -2352,7 +2379,7 @@ Still off:
 - High school week-plus injuries rose 5% on the default seed (0.558 to 0.588), 7% on four and 10% on four over main 590101e, most of it piles, where more men are around the ball (0.088 a team game, against 0.081 in the NFL).
 - The levels draw together on four seeds (the NFL 1.08 times FBS after, 1.15 on main; FBS 1.68 times high school, 1.74 on main; over main 590101e 1.05 and 1.68; real college games 2.5 times high school's): piles fall least from level to level.
 - In the world, college and high school week-plus injuries rose 15% and 19% (above): turf, and piles that run higher than the test league's.
-- The world's NFL season rows read 0.39 games missed a player-season against nflverse's 1.2, as they leave out games on injured reserve (minor bug 415).
+- The world's NFL season rows read 0.39 games missed a player-season against nflverse's 1.2, as they leave out games on injured reserve (minor bug 415, fixed 2026-12-23).
 - The hit at the catch point almost never hurts anyone (under 0.001 a team game): the engine rarely knocks a ball loose with a hit, and a catch held on to is a tackle.
 - The NFL's game concussions are 0.44 a game (real 0.45 in 2024, 0.59 in 2025).
 - The sideline's sizes (11.7% of injuries back in, after about 12 plays) have no real count on file to check against.
@@ -6645,29 +6672,45 @@ FBS games score 24.73 a team game under 2026's book and 24.64 under 2025's, with
 
 Proposed, not confirmed: where the men off the setup line stand, 15 seconds as the most time left for a staff's fair catch kick, `THROUGH` and `SHORT_TB` (a touchback at the 25 or worse is taken over a return), and the UIL taking each NCAA change the same season.
 
-## Overtime by its real rules (2026-12-22)
+## Morale on the field (people gaps 1 and 6, 2026-12-23)
 
-**Real.** `data/real-world/overtime_calls.json` (`scripts/overtime_calls.py`, cfbfastR 2018-25 with 253 FBS overtime games, nflverse 2012-25 with 228 NFL ones) has every fourth down in overtime. Down four or more on the last possession, FBS teams went for it on 71 of 73 (the other two are errors in the feed). Down one to three they kick: 26 of 27. No NFL team behind in overtime has punted in 14 seasons. No try is taken once it can't change who wins: high school and college by rule, the NFL since 2018 (rule 4-8-2). A score by the defense ends the game; in high school its takeaway only ends the series, dead at the spot.
+The cause: `game/talk.rs` put each man's mood into his fire, focus and composure going in (`mind_now`), but the game kept only what a talk changed (`land`: after less before), so mood sat on both sides and cancelled out. The people gap read (`afm/gap-research-people/people-gaps.md` in the project folder) measured it on 6,000 NFL games an arm: a whole team at mood -0.6 lost 0.01 points a game (± 0.15). And every AI team's players took one flat belief in their coach from his relationships rating (`world/season.rs`, `game_mind`), so a hated and a loved AI coach got the same from their men.
 
-**The cause.** The overtime code never asked what a possession needs. College and high school overtime ran on a dummy clock of a billion seconds, so every rule for a side running out of time stayed off. The end of a possession never asked who had scored on it, and the try never asked whether the game was decided. The same dummy clock also told players a college overtime wasn't a close and late moment, and gave a time of possession of 16,666,694 minutes.
+What changed (how it works: `docs/reference/how-it-works/match-engine.md`, "His mood and belief, all game"; `people.md`, "His belief in the coach on game day"):
 
-**The fix:**
-- **What a possession needs** (`flow.rs`, `overtime_ball`; `calling.rs`, `OvertimeBall`): the first series, any score wins, or behind and must score. Behind, nobody punts and nobody kicks for too few points. A side that can tie or win with a kick chooses as real coaches do (`tables.rs`, `overtime_go_habit`), and a sharp, bold coach moves toward the better win chance (`win_chance.rs`, `overtime_fourth`), as on any fourth down. Your own fourth-down chart and your staff's advice read the same win chances.
-- **Who scored** (`possession_over`, `ot_had`, `ot_last_word`): an interception, fumble or kick taken back counts as that side's possession, so it ends the game by each year's rule. A kick the receiving side loses counts as its chance.
-- **The try** (`try_is_moot`, `last_try`): left out when the touchdown settled it, in overtime and at 0:00 of the fourth quarter (the NFL still kicked it there until 2017). Down two on the last try a team goes for two; level, it takes the surer try.
-- **High school** (`defense_ends_play`): the ball is dead once the defense has it, in overtime and on a try. Texas plays college's rule on both, as it plays its overtime.
-- **Nerves and mood** (`crunch_left`): an overtime without a clock is a late, close game for every man in it.
-- **Playoffs**: a period that runs out goes on into another whoever leads, so a side still answering keeps its possession; three timeouts a side for each two periods.
+- Before the kickoff and again at halftime each man's mind at his mood and belief is read against the same man at his own baseline (mood 0, belief 0.5), through the same work a talk's change is, and the pulse keeps it all game under the talks (`talk::stand`, `Stand`, `Pulse::standing`, `Pulse::fade`).
+- It is uneven by makeup: a bad mood and a lost belief cost effort by (1 - pride) and focus by (1 - pride / 2), pride from his professionalism and competitiveness (`talk::pride`); effort reads against his own pitch of fire, so a man who comes in past it loses no power. A room down 14 or more at halftime that has stopped playing for its coach folds half again (`QUIT_BEHIND`). A good mood and a strong belief lift a little.
+- Every team's players believe their head coach by their own trust in him, as the camp read and the season keep it; a coach the trust isn't about gets a fresh man's trust (`game_mind`).
+- No flat team bonus: nothing reads the room's average.
 
-**What it does** (3,200 even games a level, seed 41, the same games before and after):
+What it does (`fire_check mood <level> 6000 733`: team 0 of the test league with every man set to the arm, against the same team at mood 0 and belief 0.5, the same games and seeds; the margin a game less that, ± its standard error over 40 blocks). The first sizes (half of these) moved the NFL's quit room only 0.56 points; doubled, it is under the rest of the field's noise but visible:
 
-| | FBS | high school | NFL | NFL playoffs |
-|---|---|---|---|---|
-| overtime games | 116 | 84 > 83 | 133 > 134 | 127 |
-| a side behind kicked or punted itself out | 22 > 0 | 18 > 0 | 23 > 0 | 27 > 0 |
-| a try with the game won | 44 > 0 | 26 > 0 | 36 > 0 | 58 > 0 |
-| played on after a score by the defense | 0 | 0 | 1 > 0 | 1 > 0 |
+| Arm | NFL margin | FBS margin | Starters' power, focus (NFL) |
+|---|---|---|---|
+| mood -0.6 | -0.62 (0.23) | -0.67 (0.22) | -0.67, -0.82 |
+| mood -0.3 | -0.46 (0.24) | -0.17 (0.23) | -0.33, -0.41 |
+| mood -0.15 | -0.20 (0.18) | +0.12 (0.26) | -0.17, -0.21 |
+| mood +0.15 | +0.18 (0.20) | +0.15 (0.22) | +0.06, 0 |
+| mood +0.3 | +0.02 (0.18) | -0.06 (0.21) | +0.12, 0 |
+| mood +0.6 | +0.33 (0.20) | +0.25 (0.23) | +0.24, 0 |
+| belief 0.2 | -0.49 (0.21) | -0.22 (0.23) | -0.33, 0 |
+| belief 0.8 | +0.03 (0.21) | +0.21 (0.24) | +0.09, 0 |
+| lost the room (mood -0.6, belief 0.2) | -0.90 (0.21) | -1.37 (0.21) | -1.03, -0.82 |
 
-Regulation plays the same but for a try at 0:00 that no longer counts and intercepted tries.
+Power in rating points of Strength, Lower Body and Pursuit (Motor and the first step with them), focus in trait points of Discipline and Concentration; composure moves 0.29 trait points at ±0.6 either way. By pride, a quit room costs its loosest starters (pride under 0.4) 1.34 power points and its proudest (over 0.6) 0.74 at the NFL; 1.19 and 0.37 in the FBS.
 
-Sizes proposed, not confirmed: the longest odds a coach kicks at when he has to score (35%, the old rule's), and that a kick under a coin flip follows the numbers at least half the time.
+Why this size: a room that has quit on its coach is rare and real football doesn't price it apart from talent; the effect is meant to be noteworthy and never to beat talent (a point a game is about 3% of a win). Every size proposed, not confirmed.
+
+**No spiral** (`mood_check run`, the seed 733 world at scale 0.03 with one past year, built once and played from 1 July on the engine twice, on main 034c040 and with this change; 3 December):
+
+| | Before | After |
+|---|---|---|
+| FBS teams winning a quarter or less / three quarters or more | 28 / 38 | 25 / 32 |
+| Other colleges, the same | 58 / 51 | 46 / 39 |
+| NFL, the same | 6 / 3 | 8 / 4 |
+| FBS mood since August, the losers / the winners | -0.120 / +0.068 | -0.135 / +0.073 |
+| FBS men unhappy, the losers / the winners | 36.6% / 4.9% | 38.5% / 5.1% |
+| "Lost the locker room" stories by 1 March | 5 | 11 |
+| Portal entries; head coaches changed (college, NFL) | 5,592; 191, 8 | 5,379; 152, 4 |
+
+Records grow no more lopsided: a losing team's room averages about -0.13, worth about 0.15 points a game, under a twentieth of a win over a season. One world and one season, so the stories, the portal and the coaching changes are within what another draw of results moves; the losing rooms run a little lower, which may be why more stories opened.

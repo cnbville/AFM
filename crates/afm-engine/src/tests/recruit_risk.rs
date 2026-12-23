@@ -101,6 +101,23 @@ fn a_staff_acts_on_what_it_has_heard() {
     assert!(risk::record(&w, &w.people[i]).is_none());
 }
 
+/// A matter counts whether or not it cost him a game (an arrest in July),
+/// and a second in one year counts beside the first.
+#[test]
+fn trouble_counts_without_a_suspension() {
+    let (mut w, i) = world();
+    row(&mut w, i, Ev::Breakout, 1);
+    let age = w.people[i].player.history.last().unwrap().age;
+    assert!(risk::record(&w, &w.people[i]).is_none());
+    let hit = |w: &mut World| {
+        w.people[i].note(format!("Off-field trouble at {age}: an arrest."));
+        share(w, i, true, |v| risk::out(v, 3))
+    };
+    let (one, two) = (hit(&mut w), hit(&mut w));
+    assert!((0.2..0.5).contains(&one), "one arrest {one:.3}");
+    assert!(two > one + 0.2, "two arrests {two:.3}");
+}
+
 /// Staffs differ, and a strict one with a big name minds trouble more than
 /// a junior college.
 #[test]
