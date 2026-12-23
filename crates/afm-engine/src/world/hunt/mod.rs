@@ -359,11 +359,8 @@ pub fn bank(w: &mut World, nil: Option<f64>, hold: Option<bool>) -> Result<Strin
             return Err("NIL deals are allowed from 1 July 2021.".into());
         }
         let b = crate::world::front_office::college::budget(w, j);
-        if !b.fits(x - current) {
-            return Err(format!(
-                "That's more than the {} left in your NIL budget.",
-                crate::world::front_office::dollars(b.left.max(0.0))
-            ));
+        if !b.fits_new(x - current) {
+            return Err(b.short_new());
         }
     }
     let d = w.today;
