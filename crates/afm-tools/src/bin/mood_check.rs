@@ -5,7 +5,7 @@
 //! stories, the portal and the head coaches who changed.
 //!
 //! `mood_check build <file> [scale] [history years] [seed]` makes a world
-//! and stops on 1 July; `mood_check run <file>` plays it on, its
+//! and stops on 1 July; `mood_check run <file> [luck]` plays it on, its
 //! college and NFL games on the engine.
 //!
 //! It also reads who minds a teammate's pay (people gap 11,
@@ -241,6 +241,8 @@ fn main() {
         return;
     }
     let mut w: World = afm_engine::save::read_world(file).expect("a world file");
+    // Another season of the same world, to read luck from a difference.
+    w.options.seed ^= num(3, 0.0) as u32;
     let year = w.today.year();
     let heads = |w: &World| -> Vec<Option<usize>> {
         w.programs.iter().map(|p| p.head_coach).chain(w.nfl.iter().map(|t| t.head_coach)).collect()

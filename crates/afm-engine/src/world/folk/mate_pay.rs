@@ -92,10 +92,11 @@ fn on() -> bool {
     *ON
 }
 
-/// How much of it a man like him feels at all, 0 to 1.
+/// How much of it a man like him feels at all, 0 to 1. The ordinary man
+/// (0.2) shrugs: it takes greed or ego to mind.
 fn care(p: &Person) -> f64 {
     let t = &p.player.personality.traits;
-    (0.4 + 0.6 * t.z(Trait::Greed) + 0.5 * t.z(Trait::Ego) - 0.4 * t.z(Trait::Loyalty) - 0.3 * t.z(Trait::Leadership))
+    (0.2 + 0.6 * t.z(Trait::Greed) + 0.5 * t.z(Trait::Ego) - 0.4 * t.z(Trait::Loyalty) - 0.3 * t.z(Trait::Leadership))
         .clamp(0.0, 1.0)
 }
 
