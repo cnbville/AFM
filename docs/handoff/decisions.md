@@ -721,6 +721,11 @@ The Power 4 part (2026-12-23): Power 4 starters moved half as often as real ones
 
 Every size is Claude's: proposed, not confirmed. How it works: `docs/reference/how-it-works/recruiting.md`, "What waits for a starter elsewhere".
 
+## 58. A broken plan costs trust (thread "Make broken plans cost a player's trust", 2026-12-22)
+
+- Cain, on the coordinator's list ("agreed on all"): breaking a plan you agreed with a player costs you his trust. A plan counts as broken when you break it, not when something outside your control stops it, such as his injury.
+- Built 2026-12-22 (`world/folk/plans.rs`; `docs/reference/how-it-works/live-talks.md`, "Plans he counts on"). Claude's picks, proposed, not confirmed: a third of a broken promise's cost (`PLAN_SHARE` 0.35), half of that when you tell him to his face it has changed (`CHANGED_SHARE`), his own trust and mood only, nothing gained when a plan happens, a hope or a maybe never judged, a plan about something you don't decide only remembered.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

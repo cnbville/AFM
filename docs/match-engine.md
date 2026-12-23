@@ -10,7 +10,7 @@ Section 3, built 2026-10-13/14. The design is `docs/design/match-engine.md`; thi
 | `scrimmage.rs` | One snap: alignment, assignments, QB reads, routes, coverage, run fits, the throw and the catch. |
 | `kicking.rs` | Kickoffs, punts, field goals, extra points. Ball flight from leg, wind, cold and altitude; returns are full tracked plays. |
 | `playbook.rs` | Personnel, formations, routes, pass and run concepts, fronts, coverages, pressures. |
-| `calling.rs` | Coordinators call plays from real situational rates (nflverse), bent by scheme, aggressiveness and in-game learning. Fourth downs and the clock are coaching skill. |
+| `calling.rs` | Whoever calls that side (a coordinator, or the head coach who does it himself, `world/staff/calls.rs`) calls plays from real situational rates (nflverse), bent by scheme, aggressiveness and in-game learning. Fourth downs, tries, fakes and onside kicks read the head coach's own nerve (`Staff::bold`). Fourth downs and the clock are coaching skill. |
 | `flow.rs` | The game: downs, clock, scoring, penalties, overtime, substitutions, fatigue, injuries, momentum. Every game replays from its seed. |
 | `rules.rs` | Real rules per level (quarter length, kickoff rules, overtime). Only rules differ by level; the quality of play comes from the players. |
 | `stats.rs` | The play log and every stat computed from it: classic, advanced (EPA, CPOE, pressure and win rates, separation, YAC), grades, and the high school "as reported" view. |
@@ -6528,6 +6528,89 @@ Sizes proposed, not confirmed.
 **Left.**
 - The engine's own typical men (`synthetic::typical`, `typical_starter`) are still the old shapes. They are part of how a career's games play, so they stay until the sizes move with them (`GAPS.md`).
 - High school passers are sacked on 12.8% of dropbacks here against 10.8% on the worlds' teams, college passers complete 1 to 2 points more, and the NFL league is flagged 0.5 less a team game.
+
+Sizes proposed, not confirmed.
+
+## The one-on-one deep ball (2026-12-22)
+
+**Real.** NFL passers throw 13% of their targets on go routes against Cover 1. 84% of those were the passer's first read, the ball gone in 2.4 seconds, and 33% were caught (`data/real-world/go_balls.json`, `scripts/go_balls_real.py`: nflverse with participation and FTN charting, 2022-25). The engine threw 6.2%, and the merges of the same day on two-deep shells, RPOs and screens hadn't moved it. `AFM_SHELL=1 match_check` now prints go balls by coverage beside real.
+
+**The causes,** traced decision by decision on the NFL test league (800 games, seed 1, main 9d1872e):
+- **The read.** Two in three dropbacks against Cover 1 sent a man deep one on one, but only the play's own order said who the passer looked at. The go route was the first read on about one play in ten, and on 38 dropbacks in a hundred a clear-out nobody read (mesh, drive, flood). With his reads covered by men, he threw to the back underneath. The window was there: 40% of go routes against a pressed corner were open by half a yard or more 1.6 seconds in, and closed by 2.0.
+- **The corner on the hip.** Once passers threw the ball, 45% were caught. A man defender with his back turned waited for the last seven tenths of a second, and could never count as having the ball in his eyes, so a corner running step for step with his man broke up 15% of them (real 21%). Corners are coached to turn their head when they are in phase and play the hands when they aren't.
+
+**The fix** (`game/scrimmage.rs`):
+- **The look before the snap** (`one_on_one`, `ONE_ON_ONE`, `ONE_ON_ONE_EDGE`, `ONE_ON_ONE_READ`, `UP_ON_HIM`, `DEEP_HELP`): a man on a go or a fade, a corner up on him in man, no deep man on his side. The passer looks there first 35% of the time in an even matchup, 1 point more for each point the receiver's edge is over the corner's Man Coverage, and a little more often the better he reads the field. It counts whether or not the play reads that route. The feed of the best receiver and your promises still come first. With a deep third, a half safety or a corner playing off there is no look, so other zones stay as they were.
+- **A chance for his man** (`MAN_CHANCE`): past 12 yards, when the man who has the receiver sets the window, the passer asks for 0.8 yards less room. With that man over the top watching the ball he gets none of it.
+- **The corner turns** (`on_his_hip`, `HIP`): within 1.5 yards of his man on a route up the field, he looks back when the receiver does and finds the ball as any other defender does. On a long ball he has time to; on a short one he plays the hands as before.
+- **Interference by depth** (`PI_DEPTH`): balls of 21 yards and more already drew 1.4 times real's flags, since deep defenders came to play closer to the ball after it was last sized. It is sized again.
+- **A hit on a deep throw** (`throw`): the ball hangs no longer than the speed left on it can keep it up. A hit on a 37-yard throw sent it 30 yards high, more than four seconds in the air.
+- **The coaches' table of what beats what** (`data/call_values.csv`) measured again: plays with a clear-out gained 3 to 4 yards against Cover 1 (drive +3.9, Y-option +3.8, mills +2.9), and nothing against zone moved.
+
+**What it does** (`AFM_SHELL=1 AFM_COVROUTE=1 match_check`, seed 1; NFL 4,000 games, FBS 2,000, high school 1,000; main 9d1872e > this lane; real is the NFL's):
+
+| Against Cover 1 | NFL | FBS | high school | real |
+|---|---|---|---|---|
+| go, fade and seam share | 6.2% > 13.1% | 6.5% > 14.0% | 5.8% > 12.2% | 13.1% |
+| their catch rate | 42.9% > 42.6% | 36.8% > 33.3% | 34.8% > 31.2% | 33.1% |
+| throws 20+ in the air | 9.5% > 14.5% | 10.7% > 15.9% | 8.9% > 14.2% | 14.4% |
+| air yards | 6.33 > 7.90 | 6.70 > 8.24 | 6.25 > 7.85 | 9.04 |
+| 20+ gains a dropback | 7.5% > 9.0% | 7.9% > 8.9% | 7.1% > 8.3% | 9.6% |
+| EPA a dropback | +0.013 > +0.056 | -0.004 > +0.015 | -0.109 > -0.108 | +0.044 |
+
+| The league | NFL | real NFL | FBS | real FBS | high school | real high school |
+|---|---|---|---|---|---|---|
+| yards an attempt | 6.85 > 7.00 | 7.05 | 6.99 > 7.06 | 7.29 | 6.38 > 6.45 | 7.85 |
+| completion | 65.7% > 65.1% | 64.5% | 61.1% > 60.8% | 60.6% | 57.6% > 57.0% | |
+| throws of 20+ yards | 10.1% > 11.7% | 11.2% | 10.9% > 12.3% | 13.7% | 8.9% > 10.4% | |
+| interceptions a team game | 0.656 > 0.684 | 0.756 | 0.646 > 0.630 | 0.804 | 0.415 > 0.450 | |
+| pass interference a team game | 0.527 > 0.502 | 0.497 | 0.399 > 0.383 | | 0.209 > 0.203 | |
+| points a team game | 24.37 > 24.93 | 22.51 | 23.98 > 24.51 | 26.97 | 22.18 > 22.30 | 25.90 |
+
+NFL points rose 0.5 a team game over three seeds (0.56, 0.58 and 0.38). They were already 2 to 3 points over real, from runs that gain too much and too few sacks; passing yards a throw are now at real. Cover 3 stays where it was (deep share 10.3% > 10.4%). Defenses that know the table call Cover 1 about 7% less often.
+
+**What is left.**
+- NFL passers still complete the deep ball against a man too often (42% of go balls against Cover 1, real 33%; FBS and high school are at real), and it travels 28 yards in the air (real 24).
+- Against Cover 0 go balls went past real (15.8% of throws, real 11.3%), and 12.2% of its throws go 20+ (8.0% before, real 8.9%).
+- Against Cover 1 digs and crossers draw 6% of the targets (real 14.5%), deep outs 2% (5.5%) and slants 4% (9%), while the flat and swing draw 32% (23%).
+
+Sizes proposed, not confirmed.
+
+## Second and long (2026-12-22)
+
+**Real.** NFL offenses in close games (within 8, the first three quarters, outside the last two minutes of a half) drop back on 66% of second and 8 to 10 and 82% of second and 11 or more (nflverse 2022-25, scrambles counted as dropbacks). The engine's clubs in two built worlds did on 52% and 56%.
+
+**The causes.**
+- **The check to a run against two high ignored the distance** (`run_scrimmage_call`). A staff turns it on when half the opponent's coverages on film are two-high, so it was on in most weeks. It turned a throw on second and 15 into a run as readily as one on first and ten. It also added runs to a rate that already counts them: the real table counts plays as they were run, checks and all. And its read was backwards: it fired against a one-high look the quarterback had seen through, and not against one that fooled him.
+- **The opening script ignored it too** (`sheet::off_call`). Its 15 plays, two thirds of them drawn for first and ten, were called in order on any first or second down until they ran out.
+- **The real table counted a scramble as a run.** nflverse writes it that way. So the NFL's staffs aimed at 90% on third and 7 to 10 (really 97%), 76% on second and 11 or more (79%) and 44% on first and ten (46%).
+- **The table was read by the engine's fractions of a yard.** Third and 1.3 fell in the row for third and 2 to 3 and second and 10.4 in the row for 11 or more, and one row holds second and 9 (75% dropbacks) with second and 10 (60%).
+
+**The fix.**
+- The check is for downs a run keeps on schedule: first and 10 or less, second and 6 or less (`calling::kill_down`). Real runs on second and 8 or more lose 0.08 to 0.12 points against any box. On those downs his caller sends in enough more throws to cover the ones his quarterback will kill (`flow::kill_share`, `KILL_TAKEN` 0.62, `OffCtx::kill`), so the look decides which snaps are the runs, not how many there are.
+- He reads what he sees: a disguise that fools him looks like two deep with the safety out of the box, one he reads doesn't.
+- The script waits for the downs it was drawn for (`sheet::script_down`: first half, first and 10 or less, second and 4 to 6) and is drawn for those. The defense's script follows the same rule.
+- `nfl_pass_rate.csv` and the NFL half of `late_calls.json` count a scramble as a called pass. Yards to go are read as the scorer writes them (`tables::official`), and each distance on second and third down moves its row's rate (`nfl_pass_rate_yards.csv`). A passing down's marks moved with the table (`PASS_DOWN_FROM`, `PASS_DOWN_FULL`), so the rush pins its ears back on the same downs as before.
+
+**What it does** (four NFL seasons on each world's clubs, close games as above, dropbacks as a share of plays; before is main with the run or pass guess):
+
+| NFL | seed 661 | seed 659 | real |
+|---|---|---|---|
+| first and 8 to 10 | 44% > 48% | 44% > 47% | 45% |
+| second and 1 to 3 | 40% > 32% | 40% > 32% | 31% |
+| second and 4 to 7 | 48% > 52% | 48% > 51% | 54% |
+| second and 8 to 10 | 52% > 64% | 53% > 63% | 66% |
+| second and 11 or more | 55% > 79% | 56% > 78% | 82% |
+| third and 4 to 7 | 87% > 92% | 87% > 92% | 94% |
+| third and 8 to 10 | 89% > 95% | 89% > 95% | 97% |
+| every play | 55% > 59% | 55% > 59% | 60% |
+| a team's true swing in run share from week to week | 6 > 0 points | 4 > 0 | 0 |
+| throws a team game | 30.1 > 32.9 | 30.7 > 33.4 | 33.3 |
+| runs a team game, scrambles in | 28.5 > 26.4 | 28.7 > 26.7 | 26.2 |
+
+The swing went because the check switched on and off with each opponent's film. Offenses score more for it: touchdowns from scrimmage go from 2.35 to 2.52 and from 2.83 to 3.03 a team game, since a throw on second and long is worth more than a run there. On the test league (`match_check nfl 1600 1`) points are 24.7 (24.8 before; real 22.5), throws 32.7 and carries 26.5 a team game (real 33.3 and 26.2). FBS moves only through the script and the check: 24.2 points a team game (24.1 before).
+
+**Left.** NFL points were over real before and a world's clubs now score about one more a game. Sides far behind in the fourth quarter still throw 5 to 8 points too little and sides far ahead 4 points too much. The college table still counts scrambles as runs, since cfbfastR has no scramble flag, and is read by its four distance rows.
 
 Sizes proposed, not confirmed.
 

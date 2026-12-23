@@ -42,9 +42,9 @@ fn academies_give_no_athletic_aid_and_stay_out_of_the_house_settlement() {
             assert_eq!(ncaa::roster_limits(prog, season), (ncaa::ACADEMY_SQUAD, ncaa::ACADEMY_SQUAD), "{name}");
         }
         assert!(!ncaa::shares_revenue(prog, 2026));
-        assert_eq!(ncaa::revenue_share(prog, 2026, 60.0e6), 0.0);
+        assert_eq!(ncaa::revenue_share(prog, 2026, 60.0e6, &Default::default()), 0.0);
         assert!(!ncaa::nil_open(prog, 2026) && !ncaa::nil_open(prog, 2021));
-        assert_eq!(ncaa::nil_budget(prog, 2026, 60.0e6), 0.0);
+        assert_eq!(ncaa::nil_budget(prog, 2026, 60.0e6, &Default::default()), 0.0);
     }
     // Every other FBS school is unchanged: athletic aid, the House limit,
     // revenue sharing and NIL.
