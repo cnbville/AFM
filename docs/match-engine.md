@@ -6326,7 +6326,7 @@ By the coordinator (first down, three receivers): under 12 Adaptation the seven-
 
 FBS: points 25.40 > 25.73, yards a carry 5.21 > 5.19; the box's slopes +0.013, +0.389 and -0.068. High school: points 23.08 > 22.95, yards a carry 5.96 > 5.95; +0.011, +0.216 and -0.036. No college or high school participation data exists, so both are read beside the NFL's slopes.
 
-**Still different from real.** Real defenses set more of it before kickoff: the box so far today carries on at 0.84 of itself, here 0.10, because a real staff builds its boxes for this opponent during the week. The guess on run or pass from the look was its own lane ("Run or pass before the snap" below). Third and long boxes are too heavy (6.0 men, real 5.5), and so are those against one receiver (8.0, real 7.0).
+**Still different from real.** Real defenses set more of it before kickoff: the box so far today carries on at 0.84 of itself, here 0.10, because a real staff builds its boxes for this opponent during the week (its own lane, "The box planned for each opponent" below, which found most of the 0.84 to be FTN's charting: 0.58 on tracked boxes). The guess on run or pass from the look was its own lane ("Run or pass before the snap" below). Third and long boxes are too heavy (6.0 men, real 5.5), and so are those against one receiver (8.0, real 7.0).
 
 ## RPO throws at real value (2026-12-22)
 
@@ -6398,6 +6398,41 @@ The box still answers today's game at about its old size (men in the box a point
 - College has a seventh man in the box on 4 dropbacks in 10 against three receivers in the gun. Its front counts the nickel in.
 
 Sizes proposed, not confirmed.
+
+## The box planned for each opponent (2026-12-23)
+
+**Real** (nflverse play-by-play with participation, 2022-25 regular seasons; `data/real-world/box_plan.json`, `scripts/box_plan.py`). Take each snap's box, backs and two-high shell against its situation and both teams' seasons, and average what is left over a team game: that is the game's plan, with snap noise taken out by splitting each game's snaps in two. A game's box spreads 0.139 men from game to game, its backs 0.138 and its two-high share 0.078. A heavier box comes with fewer backs (-0.40) and fewer two-high shells (-0.57). None of it carries to the same defense's next game or to a rematch, and how the two teams' run and pass games match up explains 0.6% of it: it is the week's own call. The box an offense faces follows how much it throws: 0.0087 men fewer a point it throws past the situation, a little more for its run EPA and less for its dropback EPA (both inside their noise).
+
+**The trap in the real numbers.** From 2023 nflverse's participation (and its box) is FTN's charted count, game by game, and the two defenses of one game move together (0.71, 0.68 and 0.49 by season; 2022's tracked boxes 0.08). That is a charter's own count, so the box's game spread from 2023 (0.20 to 0.33 men) and the 0.84 carry-over `run_answers.json` reads are mostly the charter's. On 2022's tracked boxes the box so far carries on at 0.58; the backs, a head count, carry on at 0.80 in every season.
+
+**The cause.** Nothing before kickoff set a box for the opponent. A game's box spread 0.072 men, its backs 0.040 and its shells 0.037, half to a third of real, and an offense that threw a lot saw nearly the same box as one that ran (0.0032 men a point).
+
+**The fix** (`game/answers.rs`, `box_plan`; `Plan::load`, `light`, `high`; the kickoff in `game/flow.rs`; sizes proposed, not confirmed). At kickoff each coordinator reads two things of the opponent: how much more than the league they threw on their film's downs (`Memory::opp_pass_xp`, `calling::film_pass_expected`, through his staff's film read), and how much more their men gain running than throwing as the roster table prices them (`roster_fit::OffFit`). Then he makes his week's call on the box (the log odds of the strong safety walking down), his personnel (the fifth back) and his shell (the two-high weight), each wider the more creative he is (0.5 at creativity 0, 1 at 10, 1.5 at 20). A fifth back takes about 0.9 men out of the box here, so a nickel plan walks the safety down with it, as real plans keep most of their box. Today's answers (above) move from this plan.
+
+**Results** (`AFM_GASH=file.csv match_check nfl 3000 7`, then `box_plan.py rows file.csv`; main 73e52df > this lane; real 2022 for the box, 2022-25 for the rest):
+
+| | before | after | real |
+|---|---|---|---|
+| a game's box past both teams, spread in men | 0.072 | 0.131 | 0.139 |
+| a game's backs | 0.040 | 0.138 | 0.138 |
+| a game's two-high share | 0.037 | 0.076 | 0.078 |
+| box and backs together | -0.82 | -0.39 | -0.40 |
+| box and two-high together | -0.97 | -0.44 | -0.57 |
+| the box so far today carries on | 0.14 | 0.58 | 0.58 |
+| the backs so far | 0.12 | 0.77 | 0.80 |
+| the two-high share so far | 0.14 | 0.40 | 0.33 |
+| box an offense faces, a point of pass lean | -0.0032 | -0.0080 | -0.0087 |
+| the same, a run EPA / a dropback EPA | +0.18 / -0.08 | +0.17 / -0.10 | +0.29 / -0.12 |
+| an offense's box, spread | 0.022 | 0.040 | 0.104 |
+| men in the box on runs | 6.72 | 6.73 | 6.67 |
+| points a team game | 24.78 | 24.78 | 22.51 |
+
+FBS (1,500 games): a game's box 0.074 > 0.141, backs 0.048 > 0.124, shells 0.028 > 0.073, the box so far 0.20 > 0.57; points 24.36 > 24.74 on seed 7 and 24.44 > 24.23 on seed 8 (3,000 games), so flat. High school: 0.082 > 0.138, 0.070 > 0.118, 0.025 > 0.069, 0.27 > 0.50; points 22.54 > 22.44. No college or high school participation data exists, so both are read beside the NFL's.
+
+**Still different from real.**
+- An offense's box spreads 0.040 men here, 0.104 in real football. The plan's reads are at real size; the rest of real offenses' spread follows how they line up (under center +0.04 men a spread of its share), and the engine's offenses vary less in their looks.
+- First down heavy boxes on dropbacks moved further over real: three receivers 21.1% > 24.9% (real 16.2%), two receivers 61.5% > 64.9% (50.3%), runs 32.4% > 32.6% (30.5%) and 66.1% > 68.9% (64.1%). A plan with more base personnel stands a linebacker in the box on passes as on runs; it is the queued lane on the nickel back in the box on passes.
+- The two-high share follows the box a little less than real (-0.44, real -0.57).
 
 ## Screens and deep shots at every level (2026-12-22)
 
