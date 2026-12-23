@@ -91,6 +91,7 @@ const NAV_SCREENS = [
     // The men other schools want: here while Ground's own line is locked.
     badge: () => (S.status?.ground_winter === "locked" && S.status.ground_courted) || 0 },
   { go: "people", label: "People", icon: "people", sec: "team", also: ["Meetings"] },
+  { go: "compliance", label: "Compliance", icon: "compliance", sec: "team", seats: ["college"], badge: () => (S.status && S.status.compliance) || 0, also: ["Rules", "NCAA", "Violations"] },
   { go: "planned", label: "Planned moves", icon: "clip", sec: "team", seats: ["college", "nfl", "hs"], when: "head", also: ["Planned cuts", "Planned releases"] },
   { go: "money", label: "Finances", icon: "ledger", sec: "team", seats: ["college", "nfl", "hs"], also: ["Money", "Budget"] },
   // ---------- the office: the desks are the head coach's ----------
