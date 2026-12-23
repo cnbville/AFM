@@ -47,6 +47,7 @@ mod places;
 mod polls;
 mod portal;
 mod report;
+mod ruled_out;
 mod selection;
 mod signing;
 mod title_game;
@@ -601,6 +602,11 @@ pub fn after_days(w: &mut World) {
     if start <= today {
         compose(w, me, start, today, &mut mails, &mut reveals);
     }
+    // The letter on the day a man is ruled out (gap 7): who can't play
+    // now, told once each.
+    let ruled = ruled_out::out_now(w, me);
+    mails.extend(ruled_out::letter(w, me, &ruled, &c.desk.ruled_out));
+    let ruled: Vec<u32> = ruled.iter().map(|(k, _)| w.people[*k].player.id).collect();
     let (mails, held): (Vec<Mail>, Vec<Mail>) = mails.into_iter().partition(|m| {
         w.has_come(w.seat_zone().to_eastern(afm_engine::calendar::Moment { date: m.date, minute: m.minute }))
     });
@@ -655,6 +661,7 @@ pub fn after_days(w: &mut World) {
         }
     }
     desk.hired_for = Some(team_code(me));
+    desk.ruled_out = ruled;
     if start <= done || first_time {
         desk.through = Some(done.max(desk.through.unwrap_or(done)));
     }
@@ -664,7 +671,9 @@ pub fn after_days(w: &mut World) {
 fn your_names(w: &World) -> (String, String, String) {
     let Some(c) = &w.career else { return ("Coach".into(), "Head coach".into(), String::new()) };
     let last = c.you.name.split_whitespace().last().unwrap_or("").to_string();
-    (format!("Coach {last}"), format!("{}, head coach", c.you.name), c.you.name.clone())
+    let title = afm_engine::world::front_office::market::your_title(w)
+        .map_or_else(|| "head coach".into(), |t| afm_engine::text::lower(&t));
+    (format!("Coach {last}"), format!("{}, {title}", c.you.name), c.you.name.clone())
 }
 
 /// What your boss hired you to do, in his words.
@@ -699,25 +708,37 @@ fn welcome(w: &World, me: TeamRef, mails: &mut Vec<Mail>, reveals: &mut Vec<Reve
     (m.date, m.minute) = (at.date, at.minute);
     let expect = expectation(w, me);
     let (rec, note) = views::season_record(w, me);
+    // A summer start is the interim's: a deal for the season, and the team
+    // away until report day (summer start SS5).
+    let interim = afm_engine::world::staff::interim::is_interim(w, c.coach);
+    let signed = if interim {
+        "You are the interim head coach for this season, and we decide on the job after the regular season. The office is yours and the staff have been told you start today."
+    } else {
+        "The contract is signed, the office is yours and the staff have been told you start today."
+    };
     m.body = vec![
         format!("{dear},"),
-        format!(
-            "On behalf of everyone at {the}{}, welcome. The contract is signed, the office is yours and the staff have been told you start today.",
-            links::team(w, me)
-        ),
+        format!("On behalf of everyone at {the}{}, welcome. {signed}", links::team(w, me)),
         format!(
             "Last season we went {rec}{}. I will be plain about what we expect: {expect}",
             if note.is_empty() { String::new() } else { format!(" ({note})") }
         ),
-        "My door is open. I would rather hear about a problem from you in March than read about it in November."
-            .to_string(),
+        format!(
+            "My door is open. I would rather hear about a problem from you in {} than read about it in November.",
+            if interim { "August" } else { "March" }
+        ),
     ];
     // The takeover's first two weeks (people, lane 6), set by the staff.
     let plan = afm_engine::world::folk::letters::takeover_schedule(w);
     if !plan.is_empty() {
+        let order = if interim {
+            "The staff has set your first weeks below: the staff first, then the leaders and the people around the program, and the whole team on the day the players report."
+        } else {
+            "The staff has set your first two weeks below: the team first, then the staff, the leaders and the people around the program."
+        };
         m.body.insert(
             3,
-            "The staff has set your first two weeks below: the team first, then the staff, the leaders and the people around the program. Anything you can't get to, they will cover and tell you how it went. [[s:people?tab=Takeover|The takeover file]] keeps it all in one place.".to_string(),
+            format!("{order} Anything you can't get to, they will cover and tell you how it went. [[s:people?tab=Takeover|The takeover file]] keeps it all in one place."),
         );
         m.table = plan;
     }

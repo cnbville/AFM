@@ -99,7 +99,17 @@ pub struct WeekLog {
     /// practice ends. Empty in a week logged before it.
     #[serde(default)]
     pub days: Vec<DayLog>,
+    /// Everything that decided the week's charted snaps, packed
+    /// (`practice::PracticeFilm`, about 30 KB), so a period can be watched:
+    /// your last `FILM_WEEKS` weeks. Empty for an older week and one logged
+    /// before periods had film.
+    #[serde(default)]
+    pub film: Vec<u8>,
 }
+
+/// How many weeks of practice film your staff keeps (proposed, not
+/// confirmed: a month, about 120 KB in a save).
+pub const FILM_WEEKS: usize = 4;
 
 /// One practice's charted team snaps: the offense against the defense, the
 /// day's best and worst graders, its one-on-ones and its scrimmage. The
@@ -118,6 +128,46 @@ pub struct DayLog {
     pub worst: Vec<(u32, u8)>,
     /// The day's one-on-ones: (winner id, loser id, wins, losses).
     pub battles: Vec<(u32, u32, u8, u8)>,
+    /// Each period that ran team snaps, in the day's order. Empty in a day
+    /// logged before it.
+    #[serde(default)]
+    pub periods: Vec<PeriodLog>,
+}
+
+/// What one period gave back (training topic 8, "read its summary"): its
+/// charted snaps, who won his reps, the one-on-ones, the missed
+/// assignments and the concept families it put in.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PeriodLog {
+    /// The period's place in the day's plan (`DayPlan::periods`).
+    pub at: u8,
+    pub line: DayLine,
+    /// The period's best and worst graders: (id, grade as the staff see it).
+    pub best: Vec<(u32, u8)>,
+    pub worst: Vec<(u32, u8)>,
+    /// One-on-ones: (winner id, loser id, wins, losses).
+    pub battles: Vec<(u32, u32, u8, u8)>,
+    /// Who missed his assignment, and how often.
+    pub busts: Vec<(u32, u8)>,
+    pub families: Vec<FamilyReps>,
+    /// Which of the week's charted snaps these are (their place in the
+    /// order they ran), for its film.
+    pub plays: Vec<u16>,
+}
+
+/// One concept family's charted reps: an offensive family on its plays, the
+/// coverage on the passes it faced, the front on the runs, the pressures on
+/// every blitz.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct FamilyReps {
+    /// `playbook::Family` as a number.
+    pub family: u8,
+    pub reps: u16,
+    /// Reps its own side won: the offense on schedule, the defense holding
+    /// it off.
+    pub won: u16,
+    /// Missed assignments on those reps by its own side.
+    pub busts: u16,
 }
 
 /// The offense against the defense on a set of practice snaps.
@@ -986,7 +1036,7 @@ pub struct SeatTeam {
 pub(crate) fn seat_staff_code(w: &World) -> Option<u32> {
     use crate::progression::{StaffAt, staff_code};
     let seat = w.seat?;
-    Some(match (seat.nfl_team, seat.program, w.seat_school()) {
+    Some(match (seat.nfl_team, seat.college(), seat.school()) {
         (Some(t), _, _) => staff_code(StaffAt::Nfl, t),
         (_, Some(c), _) => staff_code(StaffAt::College, c),
         (_, _, Some(h)) => staff_code(StaffAt::HighSchool, h),
@@ -2008,6 +2058,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         worst: Vec::new(),
         battles: Vec::new(),
         days: Vec::new(),
+        film: Vec::new(),
     };
     if !own_time {
         super::practice::seat_battles(w, &st, &pw, &roles, seed, &mut log);
@@ -2082,6 +2133,10 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     if w.training.log.len() > 16 {
         w.training.log.remove(0);
     }
+    let old = w.training.log.len().saturating_sub(FILM_WEEKS);
+    for l in &mut w.training.log[..old] {
+        l.film = Vec::new();
+    }
     // End of a block: the department heads report.
     if st.frame.block(d.add(7)) != pw.block {
         block_report(w, &st, d, pw.block);
@@ -2124,6 +2179,7 @@ pub(crate) fn game_injuries(
         // Four weeks or more: a hard moment of his bonds with his coaches.
         if days >= 28 {
             crate::world::folk::bonds::injured(w, inj.id);
+            crate::world::folk::season_mood::hurt(w, inj.id, 1 + days);
         }
         if seat == Some(*team) {
             if w.training.hurt.iter().any(|h| h.id == inj.id && h.until >= back) {
@@ -2382,10 +2438,7 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
         year: w.year,
         kind: crate::world::news::NewsKind::PracticeCase,
         channel: crate::world::news::Channel::News,
-        program: w
-            .seat
-            .filter(|s| s.level != crate::calendar::Level::Nfl && s.level != crate::calendar::Level::HighSchool)
-            .and_then(|s| s.program),
+        program: w.seat_college(),
         text: format!(
             "{team} broke the practice rules ({}): {pen}.",
             what.first().cloned().unwrap_or_default().trim_end_matches('.')
@@ -2437,7 +2490,7 @@ fn camp_news(w: &mut World, st: &SeatTeam, d: Date, log: &WeekLog, roles: &HashM
         .find(|(id, g)| *g <= 50 && by_id.get(id).is_some_and(|i| roles.get(i) == Some(&Role::Starter)));
     let team = match st.tier {
         Tier::Pro => w.seat.and_then(|s| s.nfl_team).map(|t| w.nfl_team_name(t)),
-        _ => w.seat.and_then(|s| s.program).map(|c| w.program_name(c).to_string()),
+        _ => w.seat_college().map(|c| w.program_name(c).to_string()),
     }
     .unwrap_or_default();
     let mut lines = Vec::new();
@@ -2465,7 +2518,7 @@ fn camp_news(w: &mut World, st: &SeatTeam, d: Date, log: &WeekLog, roles: &HashM
                 year: w.year,
                 kind: crate::world::news::NewsKind::Camp,
                 channel: crate::world::news::Channel::News,
-                program: w.seat.filter(|s| s.level != crate::calendar::Level::Nfl).and_then(|s| s.program),
+                program: w.seat_college(),
                 text,
                 refs: Vec::new(),
             }
@@ -2708,7 +2761,7 @@ fn practice_injuries(
     let seat = w.seat.as_ref();
     // With the sports scientists' (support departments, question 5).
     let guard = match st.tier {
-        Tier::College => seat.and_then(|s| s.program).map_or(1.0, |c| {
+        Tier::College => seat.and_then(|s| s.college()).map_or(1.0, |c| {
             let lab = w.programs[c].campus.level(crate::world::capital::rooms::Room::SportsScience);
             crate::world::departments::game_guard(w, crate::world::people::Who::Prog(c), lab)
         }),
@@ -3007,7 +3060,7 @@ impl World {
     /// Your college team kept for the season takes your latest depth
     /// chart, packages and plan (after you change them).
     pub fn refresh_seat_team(&mut self) {
-        let Some(c) = self.seat.filter(|s| s.level == Cal::College).and_then(|s| s.program) else { return };
+        let Some(c) = self.seat_college() else { return };
         // The interim's games are his staff's (the Jan 1 start).
         if self.seat_interim().is_some() {
             return;
