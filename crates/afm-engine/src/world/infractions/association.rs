@@ -59,6 +59,28 @@ pub struct Out {
     pub case: u32,
 }
 
+/// One of your high school assistants off the sideline by a ruling.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct StaffOut {
+    /// Who he is (`seat::HsAssistant::key`).
+    pub who: u64,
+    pub from: Date,
+    /// The day he is back.
+    pub until: Date,
+    pub games: u8,
+    pub case: u32,
+}
+
+impl StaffOut {
+    /// Whether he can't coach at all until he is back: a year's suspension
+    /// takes the practice field too (D.H. Conley, North Carolina: "coaching, attending
+    /// or participating in any way"; Millard South, 2025), a few games only
+    /// the games (Lehi, 2025: practice allowed).
+    pub fn barred(&self) -> bool {
+        self.games >= YEAR_GAMES
+    }
+}
+
 /// A school out of a season's playoffs.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Banned {
@@ -88,6 +110,8 @@ pub struct BoyOut {
 #[serde(default)]
 pub struct Held {
     pub coaches: Vec<Out>,
+    /// Your own assistants (at a high school seat).
+    pub staff: Vec<StaffOut>,
     pub banned: Vec<Banned>,
     pub boys: Vec<BoyOut>,
 }
@@ -96,6 +120,11 @@ impl Held {
     /// Whether a coach is off the sideline on a day.
     pub fn coach_out(&self, c: usize, d: Date) -> bool {
         self.coaches.iter().any(|x| x.coach == c && x.from <= d && d < x.until)
+    }
+
+    /// The ruling one of your assistants sits under on a day.
+    pub fn assistant(&self, who: u64, d: Date) -> Option<&StaffOut> {
+        self.staff.iter().filter(|x| x.who == who && x.from <= d && d < x.until).max_by_key(|x| (x.barred(), x.until))
     }
 
     /// Whether a school is out of a season's playoffs.
@@ -128,6 +157,8 @@ pub(crate) const HEAD_WORTH: f64 = 1.5;
 /// on his grades costs (`hs_year::start_state`: 8 for the whole eleven on
 /// each side).
 const STARTER_WORTH: f64 = 8.0 / 22.0;
+/// Games from which a suspension is a year (ten a year).
+const YEAR_GAMES: u8 = 10;
 /// How long a break can still be taken up: this season's and last's.
 pub(crate) const LIMIT_YEARS: i32 = 2;
 /// Days to a slip's letter: 4 to 18.
@@ -205,6 +236,7 @@ fn prune(w: &mut World) {
     let (today, year) = (w.today, w.year);
     let mut held = std::mem::take(&mut w.infractions.held);
     held.coaches.retain(|x| x.until > today || x.from.add(365) > today);
+    held.staff.retain(|x| x.until > today || x.from.add(365) > today);
     held.banned.retain(|x| x.season >= year);
     held.boys.retain(|x| {
         x.until > today
@@ -304,7 +336,7 @@ pub(super) fn step(w: &mut World, c: u32) {
 
 /// Someone on a school's staff.
 fn on_staff(p: Party) -> bool {
-    matches!(p, Party::Coach(_) | Party::You | Party::Aide(..))
+    matches!(p, Party::Coach(_) | Party::You | Party::Aide(..) | Party::Assistant(_))
 }
 
 fn hides(r: R) -> bool {
@@ -556,12 +588,20 @@ fn sit(w: &mut World, id: u32, h: usize, until: Date) {
 /// range, a head coach who knew half as long, a liar at the top of it.
 fn coaches(w: &mut World, c: u32, acts: &[u32], h: usize, pen: &HsPenalties, f: &Finding, v: &mut Vec<Penalty>) {
     let mut men: Vec<(usize, Party, f64)> = Vec::new();
+    let mut staff: Vec<(u64, f64)> = Vec::new();
     for &k in acts {
         let a = &w.infractions.acts[k as usize];
         if !a.willful || super::practice_rule(a.rule) {
             continue;
         }
         let mut put = |p: Party, x: f64| {
+            if let Party::Assistant(who) = p {
+                match staff.iter_mut().find(|m| m.0 == who) {
+                    Some(m) => m.1 = m.1.max(x),
+                    None => staff.push((who, x)),
+                }
+                return;
+            }
             let Some(co) = coach_of(w, p) else { return };
             match men.iter_mut().find(|m| m.0 == co) {
                 Some(m) => m.2 = m.2.max(x),
@@ -599,13 +639,26 @@ fn coaches(w: &mut World, c: u32, acts: &[u32], h: usize, pen: &HsPenalties, f: 
         }
         v.push(Penalty::Standing { coach: p, points: lost });
     }
+    // Your assistants, while they coach for you: what a man's absence costs
+    // is read where he works (`World::hs_staff_teaching`, `hs_staff_missed`).
+    for (who, x) in staff {
+        if w.seat_school() != Some(h) || w.hs_assistant(who).is_none() {
+            continue;
+        }
+        let games = (pen.coach.0 + (pen.coach.1 - pen.coach.0) * x).round() as u8;
+        if games > 0 {
+            let until = back_after(w, h, games);
+            w.infractions.held.staff.push(StaffOut { who, from: today, until, games, case: c });
+            v.push(Penalty::CoachOut { coach: Party::Assistant(who), games, until });
+        }
+    }
 }
 
 /// The day a coach out `games` is back: ten games are a year; fewer are the
 /// school's next games, this season and then the next.
 fn back_after(w: &World, h: usize, games: u8) -> Date {
-    if games >= 10 {
-        return w.today.add(365 * (games as i32 / 10));
+    if games >= YEAR_GAMES {
+        return w.today.add(365 * (games / YEAR_GAMES) as i32);
     }
     let left = hs_year::days_left(w, h);
     let n = games as usize;
@@ -696,6 +749,19 @@ fn ease(w: &mut World, c: u32) -> Vec<String> {
             }
         }
     }
+    for x in held.staff.iter_mut().filter(|x| x.case == c && x.until > today) {
+        let was = x.until;
+        x.until = today.add((today.days_to(was) + 1) / 2);
+        let name = super::yours::party_words(w, Party::Assistant(x.who));
+        out.push(format!("{name} back {}", date_words_year(x.until)));
+        for p in &mut w.infractions.cases[c as usize].penalties {
+            if let Penalty::CoachOut { coach, until, .. } = p
+                && *coach == Party::Assistant(x.who)
+            {
+                *until = x.until;
+            }
+        }
+    }
     if let Some(k) = held.banned.iter().rposition(|x| x.case == c) {
         let x = held.banned.remove(k);
         out.push(format!("the {} playoffs given back", x.season));
@@ -775,7 +841,7 @@ pub fn words(w: &World, x: &super::Case) -> Vec<String> {
             Penalty::CoachOut { coach, games, .. } => {
                 let who = match coach_of(w, coach) {
                     Some(k) => w.coaches[k].name.clone(),
-                    None => "a coach".into(),
+                    None => super::yours::party_words(w, coach),
                 };
                 match games {
                     20.. => format!("{who} suspended for two years"),
@@ -829,6 +895,23 @@ fn news(w: &mut World, c: u32, h: usize, slip: bool) {
     );
     let loud = if near && !slip { Loudness::Medium } else { Loudness::Small };
     w.calendar.post(Event::new(w.today, Level::HighSchool, Kind::News, loud, text));
+}
+
+/// How long a coach or one of your assistants is off your sideline, for
+/// the staff screens: none while he can coach.
+pub fn out_words(w: &World, p: Party) -> Option<String> {
+    let held = &w.infractions.held;
+    let today = w.today;
+    let (until, barred) = match p {
+        Party::Assistant(who) => held.assistant(who, today).map(|x| (x.until, x.barred()))?,
+        _ => {
+            let c = coach_of(w, p)?;
+            let mine = held.coaches.iter().filter(|x| x.coach == c && x.from <= today && today < x.until);
+            (mine.map(|x| x.until).max()?, false)
+        }
+    };
+    let day = date_words_year(until);
+    Some(if barred { format!("suspended from coaching until {day}") } else { format!("suspended until {day}") })
 }
 
 // --- What the season reads --------------------------------------------------------------------

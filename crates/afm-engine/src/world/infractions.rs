@@ -95,6 +95,9 @@ pub enum Party {
     Agent(usize),
     /// Someone on a staff the world doesn't keep by name.
     Aide(Org, Aide),
+    /// One of your high school assistants (`seat::HsAssistant::key`): the
+    /// world keeps him on your own staff only, as no coach of its own.
+    Assistant(u64),
 }
 
 /// A staff job the world doesn't keep by name (lane IF2): the people a
@@ -111,8 +114,8 @@ pub enum Aide {
     Equipment,
     /// The strength staff.
     Strength,
-    /// An assistant coach on your high school staff (the world keeps those
-    /// by name only; lane IF7).
+    /// An assistant coach on your high school staff, in files from before
+    /// `Party::Assistant` named him.
     Assistant,
     /// A club's cap office (football administration).
     CapOffice,
@@ -125,6 +128,18 @@ pub fn coach_of(w: &World, p: Party) -> Option<usize> {
         Party::Coach(c) => Some(c),
         Party::You => crate::world::folk::persona::makeup::your_coach(w),
         _ => None,
+    }
+}
+
+/// One of your high school assistants is a coach of the world's from now on
+/// (a head job elsewhere): what he did is that coach's.
+pub(crate) fn now_coach(w: &mut World, who: u64, c: usize) {
+    let (was, now) = (Party::Assistant(who), Party::Coach(c));
+    for a in w.infractions.acts.iter_mut().filter(|a| a.by == was) {
+        a.by = now;
+    }
+    for l in w.infractions.leads.iter_mut().filter(|l| l.teller == Some(was)) {
+        l.teller = Some(now);
     }
 }
 
@@ -402,7 +417,8 @@ pub enum Penalty {
     /// The College Sports Commission referred it to NCAA enforcement.
     Referral,
     /// A high school coach off the sideline through a day, wherever he
-    /// coaches (lane IF7); ten games are a season.
+    /// coaches, or one of your assistants (lane IF7); ten games are a
+    /// season.
     CoachOut { coach: Party, games: u8, until: Date },
     /// Games of this season forfeited: wins that count as losses, and as
     /// wins for the schools they beat (lane IF7).

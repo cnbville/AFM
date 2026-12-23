@@ -1,0 +1,764 @@
+//! The Compliance screen (infractions lane IS1, `docs/design/infractions.md`
+//! IN14, IN4): your college's compliance office, what it watches, what it
+//! has reported, the recruiting calendar's periods, the risks you carry and
+//! your era's rules in plain words.
+//!
+//! - `compliance`: the view. It reads only what you would know: your own
+//!   part in a break, what your office brought you, what the school
+//!   reported and the cases out in the open. A break nobody has told you of
+//!   stays in the engine, and so does the director's rating: the office
+//!   reads in people, words and shares.
+//! - `compliance_back {backing}` (`lean`, `standard`, `full`): how much you
+//!   back the office. A head coach's choice, asked first (`big`): people
+//!   are hired or let go the same day.
+//!
+//! A high school's association and the NFL's league office are lanes of
+//! their own (IF7, IF8), so this is a college seat's page.
+
+use afm_engine::calendar::infractions::{self as book, Body, Pending, RuleId as R, Weight};
+use afm_engine::calendar::{Date, Period, YearDates, iso, recruiting_period, short_text_from, short_text_year};
+use afm_engine::text::upper_first;
+use afm_engine::world::World;
+use afm_engine::world::folk::persona::makeup;
+use afm_engine::world::folk::scene::Kind as Meet;
+use afm_engine::world::ground::{staff as ground_staff, week};
+use afm_engine::world::infractions::case::{self, Stage};
+use afm_engine::world::infractions::office::{self, Backing, Plan};
+use afm_engine::world::infractions::{self as inf, Case, Channel, Lead, Org, Party, Penalty, Verdict, knowers, yours};
+use afm_engine::world::people::{Staffer, Who};
+use serde_json::{Value, json};
+
+use crate::lane_core::links;
+use crate::{Game, Reply};
+
+pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
+    Some(match cmd {
+        "compliance" => game.w().map(view),
+        "compliance_back" => game.wm().and_then(|w| {
+            let b = backing_of(args).ok_or("Lean, standard or full.")?;
+            back(w, b)?;
+            Ok(view(w))
+        }),
+        _ => return None,
+    })
+}
+
+pub(crate) fn key(b: Backing) -> &'static str {
+    match b {
+        Backing::Lean => "lean",
+        Backing::Standard => "standard",
+        Backing::Full => "full",
+    }
+}
+
+pub(crate) fn backing_of(args: &Value) -> Option<Backing> {
+    let k = args.get("backing")?.as_str()?;
+    Backing::ALL.into_iter().find(|&b| key(b) == k)
+}
+
+fn back(w: &mut World, b: Backing) -> Result<(), String> {
+    if week::seat_program(w).is_none() {
+        return Err("Only a college has a compliance office to back.".into());
+    }
+    if !ground_staff::you_are_head(w) {
+        return Err("How much the office gets is the head coach's call.".into());
+    }
+    office::back(w, b);
+    Ok(())
+}
+
+pub(crate) fn noun(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+// --- The office -------------------------------------------------------------
+
+/// An office's strength in words, around a typical Group of 5 one.
+fn strength(score: f64) -> &'static str {
+    match score {
+        s if s >= 0.9 => "Strong",
+        s if s >= 0.3 => "Good",
+        s if s >= -0.3 => "Average",
+        s if s >= -0.9 => "Thin",
+        _ => "Very thin",
+    }
+}
+
+fn person(w: &World, s: &Staffer) -> Value {
+    json!({ "name": s.name, "age": (s.born > 0).then(|| w.year - s.born), "since": s.since })
+}
+
+/// Where your office's size stands in your conference (its division, for an
+/// independent).
+fn standing(w: &World, j: usize) -> Value {
+    let me = &w.programs[j];
+    let size = |k: usize| office::of(w, Who::Prog(k)).people();
+    let same = |k: &usize| {
+        let p = &w.programs[*k];
+        p.division == me.division && p.conference == me.conference
+    };
+    let mates: Vec<usize> = (0..w.programs.len()).filter(same).collect();
+    if mates.len() < 4 {
+        return Value::Null;
+    }
+    let mine = size(j);
+    let ahead = mates.iter().filter(|&&k| size(k) > mine).count();
+    let level = mates.iter().filter(|&&k| k != j && size(k) == mine).count();
+    json!({ "rank": ahead + 1, "tied": level > 0, "of": mates.len(), "conference": w.conference_name(&me.conference) })
+}
+
+fn plan_json(p: &Plan, now: Backing) -> Value {
+    json!({
+        "key": key(p.backing),
+        "people": p.people,
+        "extra": p.extra.round(),
+        "strength": strength(p.score),
+        "slips": (office::finds(p.score, None) * 100.0).round(),
+        "now": p.backing == now,
+    })
+}
+
+fn office_json(w: &World, j: usize) -> Value {
+    let who = Who::Prog(j);
+    let o = office::of(w, who);
+    let now = office::backing(w, who);
+    json!({
+        "director": person(w, &o.director),
+        "half": o.time < 1.0,
+        "staff": o.staff.iter().map(|s| person(w, s)).collect::<Vec<_>>(),
+        "people": 1 + o.staff.len(),
+        "strength": strength(office::score(w, who)),
+        "standing": standing(w, j),
+        "backing": key(now),
+        "plans": office::plans(w).map(|v| v.iter().map(|p| plan_json(p, now)).collect::<Vec<_>>()),
+    })
+}
+
+/// How often in words: the share of a kind of break the office finds inside
+/// a year.
+fn often(p: f64) -> String {
+    match p {
+        p if p >= 0.8 => "Nearly all".into(),
+        p if p >= 0.6 => "Most".into(),
+        p if p >= 0.42 => "About half".into(),
+        p if p >= 0.04 => format!("About 1 in {}", (1.0 / p).round()),
+        _ => "Seldom".into(),
+    }
+}
+
+/// What the office watches: the kind of break, what it reads to find one,
+/// and the rule whose rate it goes by (none: the staff's mistakes).
+const WATCHED: [(&str, &str, Option<R>); 8] = [
+    ("Your staff's own mistakes", "Call logs, visit forms and people who own up", None),
+    ("Playing a man who isn't certified", "Transcripts and certification before he plays", Some(R::IneligiblePlayer)),
+    ("Practice past the hours", "The week's practice logs", Some(R::CountableHours)),
+    ("Calls and visits out of bounds", "Call logs and visit lists", Some(R::ImpermissibleContact)),
+    ("A deal NIL Go didn't clear", "The deals players report", Some(R::UnclearedDeal)),
+    ("Money or gifts to players", "Cars, housing and what people mention", Some(R::ExtraBenefit)),
+    ("Betting", "The apps' reports and what people mention", Some(R::Betting)),
+    ("Cash to recruits, tampering, agents", "Nothing is on paper: only a person who talks", Some(R::RecruitInducement)),
+];
+
+fn watch(w: &World, j: usize) -> Vec<Value> {
+    let score = office::score(w, Who::Prog(j));
+    WATCHED
+        .iter()
+        .filter(|x| x.2.is_none_or(|r| book::rule(r).enforced(w.today)))
+        .map(|&(what, how, r)| {
+            let p = office::finds(score, r);
+            json!({ "what": what, "how": how, "often": often(p), "share": (p * 100.0).round() })
+        })
+        .collect()
+}
+
+// --- What it reported -------------------------------------------------------
+
+/// The act's words without the man in front, whose name has its own place.
+fn doing(w: &World, a: &inf::Act) -> String {
+    let all = yours::act_words(w, a);
+    let who = yours::party_words(w, a.by);
+    let s = all.strip_prefix(&who).and_then(|s| s.strip_prefix(": ")).unwrap_or(&all);
+    upper_first(s)
+}
+
+/// Someone in an act, linked where he has a page.
+fn party(w: &World, p: Party) -> String {
+    let name = yours::party_words(w, p);
+    match p {
+        Party::Coach(c) if w.coaches.get(c).is_some() => links::coach(c, &name),
+        Party::Player(id) if afm_engine::world::folk::person(w, id).is_some() => links::player(id, &name),
+        _ => name,
+    }
+}
+
+/// What came of a report, from its case.
+fn outcome(w: &World, a: &inf::Act) -> (bool, String) {
+    let Some(c) = a.case.and_then(|c| w.infractions.cases.get(c as usize)) else {
+        return (true, "Sent. No answer yet".into());
+    };
+    let stage = c.steps.as_ref().map(|s| s.stage);
+    match stage {
+        Some(Stage::Letter) => (true, "Waiting on the letter".into()),
+        Some(Stage::Investigation | Stage::Allegations | Stage::Resolution) => (true, "Became a case".into()),
+        Some(Stage::Closed) => (false, "Closed, no penalty".into()),
+        Some(Stage::Decided) | None if c.ruled => {
+            let v = case::penalty_words(w, c);
+            (false, if v.is_empty() { "A letter, no penalty".into() } else { upper_first(&v.join(", ")) })
+        }
+        _ => (true, "Sent. No answer yet".into()),
+    }
+}
+
+/// Every break the school's office reported itself, newest first: the small
+/// slips and the bigger ones a head coach had it send.
+fn reports(w: &World, j: usize) -> Vec<Value> {
+    let you = makeup::your_coach(w);
+    let mut v: Vec<&Lead> = w
+        .infractions
+        .leads
+        .iter()
+        .filter(|l| l.channel == Channel::Office && l.office == Some(Verdict::Reported))
+        .filter(|l| w.infractions.acts[l.act as usize].at == Org::Program(j))
+        .collect();
+    v.sort_by_key(|l| (std::cmp::Reverse(l.day), std::cmp::Reverse(l.act)));
+    v.into_iter()
+        .map(|l| {
+            let a = &w.infractions.acts[l.act as usize];
+            let r = book::rule(a.rule);
+            let small = office::level_three(a);
+            let grade = if small { book::grade(r.body, Weight::Minor, l.day) } else { r.grade(l.day) };
+            let (open, out) = outcome(w, a);
+            json!({
+                "day": iso(l.day),
+                "when": short_text_from(l.day, w.today),
+                "grade": upper_first(grade.name()),
+                "small": small,
+                "rule": r.name,
+                "who": party(w, a.by),
+                "what": doing(w, a),
+                "found": match l.teller {
+                    Some(p) if p == a.by => "They told the office themselves".into(),
+                    Some(p @ (Party::Coach(_) | Party::Player(_) | Party::Donor(_) | Party::Agent(_))) => {
+                        format!("{} told the office", party(w, p))
+                    }
+                    Some(p) => format!("{} told the office", yours::party_words(w, p)),
+                    None => "The office found it".into(),
+                },
+                "outcome": out,
+                "open": open,
+                "yours": a.head.is_some() && a.head == you,
+                "under": a.head.filter(|&h| Some(h) != you).and_then(|h| w.coaches.get(h).map(|c| links::coach(h, &c.name))),
+            })
+        })
+        .collect()
+}
+
+// --- The risks you carry ----------------------------------------------------
+
+/// How many compliance matters wait for you today (the sidebar's badge).
+pub fn waiting_count(w: &World) -> usize {
+    waiting(w).iter().filter(|x| x["due"] == true).count()
+}
+
+/// Compliance matters waiting for you: the meetings still open.
+fn waiting(w: &World) -> Vec<Value> {
+    w.folk
+        .scenes
+        .iter()
+        .filter(|s| s.kind == Meet::Compliance && !s.done && s.handed.is_none())
+        .map(|s| {
+            json!({
+                "scene": s.id,
+                "title": s.title,
+                "when": short_text_from(s.date, w.today),
+                "due": s.date <= w.today,
+            })
+        })
+        .collect()
+}
+
+fn forum(c: &Case) -> &'static str {
+    match c.forum {
+        inf::Forum::Rules(b) => b.name(),
+        _ => "The courts",
+    }
+}
+
+/// A case still running that you would know of: everything at your own
+/// program as its head coach; as an assistant, once it is public (the
+/// notice of allegations is news).
+fn open_cases(w: &World, j: usize, head: bool) -> Vec<Value> {
+    inf::cases_at(w, Org::Program(j))
+        .filter_map(|(k, c)| {
+            let s = c.steps.as_ref()?;
+            let stands = match s.stage {
+                Stage::Investigation if head => "They are interviewing people and asking for records.".to_string(),
+                Stage::Allegations => "The notice of allegations is out. The school settles on its path.".to_string(),
+                Stage::Resolution => match s.path {
+                    Some(p) => format!("On its way to a decision through {}.", p.words()),
+                    None => "On its way to a decision.".into(),
+                },
+                _ => return None,
+            };
+            Some(json!({
+                "forum": forum(c),
+                "into": upper_first(&yours::case_words(w, k)),
+                "opened": c.opened.map(short_text_year),
+                "stands": stands,
+            }))
+        })
+        .collect()
+}
+
+/// The program's decided cases of the last ten years, whoever coached:
+/// they are public, and they weigh on the next one.
+fn past(w: &World, j: usize) -> Vec<Value> {
+    let mut v: Vec<(Date, Value)> = inf::cases_at(w, Org::Program(j))
+        .filter(|(_, c)| c.ruled)
+        .filter(|(_, c)| {
+            c.steps.as_ref().is_none_or(|s| {
+                s.stage == Stage::Decided && !matches!(s.grade, Some(book::Grade::LevelIII | book::Grade::Secondary))
+            })
+        })
+        .map(|(k, c)| {
+            let day = c.decided.unwrap_or_else(|| Date::ymd(c.year, 12, 1));
+            (
+                day,
+                json!({
+                    "when": short_text_year(day),
+                    "forum": forum(c),
+                    "into": upper_first(&yours::case_words(w, k)),
+                    "ruling": c.ruling,
+                }),
+            )
+        })
+        .filter(|(d, _)| d.days_to(w.today) <= 10 * 365)
+        .collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.0));
+    v.into_iter().map(|x| x.1).collect()
+}
+
+/// Breaks you did or know of that no body has heard of: who else knows, and
+/// how long one can be charged. Never one nobody told you of.
+fn known(w: &World) -> Vec<Value> {
+    let reported = |k: u32| w.infractions.leads.iter().any(|l| l.act == k && office::to_body(l));
+    let mut v: Vec<(Date, Value)> = w
+        .infractions
+        .acts
+        .iter()
+        .enumerate()
+        .filter(|(k, a)| {
+            matches!(a.at, Org::Program(_))
+                && a.case.is_none()
+                && yours::you_knew(a)
+                && case::in_time(a, w.today)
+                && !reported(*k as u32)
+        })
+        .map(|(_, a)| {
+            let r = book::rule(a.rule);
+            let day = knowers::when(a);
+            let until = if a.willful || a.goes_on {
+                "It can be charged however old it gets: it was meant.".to_string()
+            } else {
+                let last = a.through.unwrap_or(day).year();
+                format!("It can be charged through {}.", last + book::process(w.today).limit_years as i32)
+            };
+            let Org::Program(p) = a.at else { unreachable!() };
+            (
+                day,
+                json!({
+                    "when": short_text_year(day),
+                    "at": w.program_name(p),
+                    "rule": r.name,
+                    "grade": upper_first(r.grade(w.today).name()),
+                    "yours": a.by == Party::You,
+                    "who": party(w, a.by),
+                    "what": doing(w, a),
+                    "knows": upper_first(&yours::knowers_words(w, a)),
+                    "until": until,
+                    "costs": r.costs,
+                }),
+            )
+        })
+        .collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.0));
+    v.into_iter().map(|x| x.1).collect()
+}
+
+/// What earlier cases hold the program, you and your staff to today.
+fn limits(w: &World, j: usize) -> Vec<Value> {
+    let today = w.today;
+    let mut v: Vec<Value> = Vec::new();
+    let mut add = |what: String, until: String, why: &str| v.push(json!({ "what": what, "until": until, "why": why }));
+    if let Some(d) = case::on_probation(w, j) {
+        add("Probation".into(), short_text_year(d), "A new case inside it counts as a repeat.");
+    }
+    for (_, c) in inf::cases_at(w, Org::Program(j)) {
+        for p in &c.penalties {
+            match *p {
+                Penalty::Postseason { until, .. } if until >= w.year => {
+                    add("No postseason".into(), format!("the {until} season"), "No bowl, playoff or title game.");
+                }
+                Penalty::Scholarships { a_season, until, .. } if until >= w.year => {
+                    add(
+                        format!("{a_season} fewer scholarships a season"),
+                        format!("the {until} season"),
+                        "Off your roster's room.",
+                    );
+                }
+                Penalty::Calls { from, until } if from <= today && today < until => {
+                    add(
+                        "No recruiting calls".into(),
+                        short_text_year(until),
+                        "No one on the staff may call a recruit.",
+                    );
+                }
+                Penalty::Suspension { season, games, .. } if season >= w.year => {
+                    add(
+                        format!("The head coach sits {}", noun(games as usize, "game", "games")),
+                        format!("the {season} season"),
+                        "The interim runs the sideline.",
+                    );
+                }
+                _ => {}
+            }
+        }
+    }
+    if let Some(n) = case::visits_left(w, today)[j] {
+        let until = inf::cases_at(w, Org::Program(j))
+            .flat_map(|(_, c)| &c.penalties)
+            .filter_map(|p| match *p {
+                Penalty::Visits { from, until, .. } if from <= today && today < until => Some(until),
+                _ => None,
+            })
+            .max();
+        add(
+            format!("{} left", noun(n as usize, "official visit", "official visits")),
+            until.map_or_else(String::new, short_text_year),
+            "A case cut how many you may host.",
+        );
+    }
+    let you = makeup::your_coach(w);
+    let p = &w.programs[j];
+    for c in [p.head_coach, p.oc, p.dc].into_iter().chain(p.position_coaches.iter().copied()).flatten() {
+        if let Some(y) = w.coaches[c].show_cause.filter(|&y| y >= w.year) {
+            let who = if Some(c) == you { "You".to_string() } else { links::coach(c, &w.coaches[c].name) };
+            add(
+                format!("{who}: show-cause order"),
+                y.to_string(),
+                "Any college that hires a coach under one takes on the limits.",
+            );
+        }
+    }
+    v
+}
+
+/// What the school's own record would bring to a case that opened today.
+fn record(w: &World, j: usize, head: bool) -> Value {
+    let r = case::record(w, j);
+    let (against, held): (Vec<_>, Vec<_>) = r.factors.iter().partition(|f| f.aggravating());
+    let words = |v: Vec<&case::Factor>| {
+        v.into_iter()
+            .map(|f| match f {
+                case::Factor::Cooperation => "An office that can help an investigation in full".to_string(),
+                f => upper_first(f.words()),
+            })
+            .collect::<Vec<_>>()
+    };
+    let missing: Vec<String> = [
+        (case::Factor::Cooperation, "An office strong enough to run the school's side of a case"),
+        (case::Factor::Monitoring, "A stronger office: a working compliance system counts for you"),
+        (case::Factor::LevelThreeHistory, "Two of its own Level III reports in four years show a school that reports"),
+    ]
+    .into_iter()
+    .filter(|(f, _)| !r.factors.contains(f))
+    .map(|(_, t)| t.to_string())
+    .collect();
+    json!({
+        "for": words(held),
+        "against": words(against),
+        "missing": missing,
+        "reports": r.reports,
+        // A head coach is presumed responsible for his staff's breaks (from
+        // August 2013) unless he shows he taught and watched.
+        "answers": (head && book::process(w.today).levels).then_some(match r.answers {
+            a if a >= 0.8 => "You would almost surely answer for it too",
+            a if a >= 0.6 => "You would probably answer for it too",
+            a if a >= 0.4 => "It could go either way for you",
+            _ => "You could probably show you taught and watched",
+        }),
+    })
+}
+
+// --- The calendar -----------------------------------------------------------
+
+fn period_words(p: Period) -> (&'static str, &'static str, &'static str) {
+    match p {
+        Period::Contact => ("contact", "Contact", "Meet recruits and their families anywhere, on campus or at home"),
+        Period::Evaluation => ("eval", "Evaluation", "Watch them play and visit their schools, no meetings off campus"),
+        Period::Quiet => ("quiet", "Quiet", "Meet them on your campus only"),
+        Period::Dead => ("dead", "Dead", "No meetings anywhere and no visits, only calls and messages"),
+    }
+}
+
+/// How far ahead the page reads the calendar, and how far back for the
+/// start of the period running today.
+const AHEAD: i32 = 365;
+const BEHIND: i32 = 200;
+
+/// The recruiting calendar from the period running today to a year out.
+fn periods(w: &World) -> Vec<Value> {
+    let mut dates: Vec<(i32, YearDates)> = Vec::new();
+    let mut on = |d: Date| {
+        let s = w.season_of(d);
+        if !dates.iter().any(|x| x.0 == s) {
+            dates.push((s, YearDates::new(s)));
+        }
+        recruiting_period(&dates.iter().find(|x| x.0 == s).expect("just added").1, d)
+    };
+    let now = on(w.today);
+    let back = (1..=BEHIND).take_while(|&k| on(w.today.add(-k)) == now).count() as i32;
+    let mut runs: Vec<(Period, Date, Date)> = vec![(now, w.today.add(-back), w.today)];
+    for k in 1..=AHEAD {
+        let d = w.today.add(k);
+        let p = on(d);
+        match runs.last_mut() {
+            Some(r) if r.0 == p => r.2 = d,
+            _ => runs.push((p, d, d)),
+        }
+    }
+    // The last one is cut off by the read's end, so its last day isn't true.
+    runs.pop();
+    runs.iter()
+        .map(|&(p, a, b)| {
+            let (key, name, means) = period_words(p);
+            json!({
+                "key": key,
+                "name": name,
+                "means": means,
+                "from": links::day(a, &short_text_from(a, w.today)),
+                "to": links::day(b, &short_text_from(b, w.today)),
+                "days": a.days_to(b) + 1,
+                "now": a <= w.today && w.today <= b,
+                "left": (a <= w.today && w.today <= b).then(|| w.today.days_to(b)),
+            })
+        })
+        .collect()
+}
+
+// --- The rules --------------------------------------------------------------
+
+/// A rule counts as new for this many days after it came in.
+const NEW: i32 = 2 * 365;
+
+fn rules(w: &World) -> Vec<Value> {
+    let d = w.today;
+    let mut v: Vec<&book::Rule> = [Body::Ncaa, Body::Commission].iter().flat_map(|&b| book::in_force(b, d)).collect();
+    v.sort_by_key(|r| (r.body == Body::Commission, std::cmp::Reverse(r.weight)));
+    v.into_iter()
+        .map(|r| {
+            let from = book::day(r.from);
+            json!({
+                "name": r.name,
+                "cite": r.cite,
+                "group": match r.body {
+                    Body::Commission => "The College Sports Commission".to_string(),
+                    _ => upper_first(r.grade(d).name()),
+                },
+                "what": r.what,
+                "costs": r.costs,
+                "binds": r.bound().join(", "),
+                "new": (r.from != book::ALWAYS && from.days_to(d) <= NEW).then(|| short_text_year(from)),
+                "idle": (!r.enforced(d)).then(|| r.unenforced_from.map(|u| short_text_year(book::day(u)))),
+            })
+        })
+        .collect()
+}
+
+/// How a case runs at the NCAA today, a line a step.
+fn how_it_runs(w: &World) -> Vec<String> {
+    let p = book::process(w.today);
+    let mut v = Vec::new();
+    v.push(if p.levels {
+        "A Level III slip goes in on paper and comes back as a letter in weeks. Level I and II breaks are investigated."
+            .to_string()
+    } else {
+        "A secondary slip goes in on paper and comes back as a letter in weeks. Major breaks are investigated.".into()
+    });
+    v.push(format!(
+        "A break can be charged for {} years. One that was meant, or that went on, has no limit.",
+        p.limit_years
+    ));
+    v.push(if p.negotiated {
+        "Most cases end in an agreement on the facts and penalties. The rest go to the Committee on Infractions."
+            .to_string()
+    } else {
+        "The Committee on Infractions decides, on facts both sides agree to or after a hearing.".into()
+    });
+    if p.classes {
+        v.push("The committee weighs what counts for and against the school, then sets penalties by the level and that balance.".into());
+    }
+    if p.show_cause_follows {
+        v.push("A show-cause order follows a coach: the next school takes on his limits.".into());
+    }
+    if p.cooperation_lifts_ban {
+        v.push("A school that helps the investigation in full usually keeps its postseason.".into());
+    }
+    if p.house_conversions {
+        v.push("Scholarship cuts and postseason bans can be paid as fines, sized to what they would have cost.".into());
+    }
+    if p.commission {
+        v.push(if inf::passed(w, Pending::CommissionAgreement, w.today) {
+            "The College Sports Commission rules on the revenue cap and outside deals, and its rulings bind the schools.".to_string()
+        } else {
+            "The College Sports Commission rules on the revenue cap and outside deals. It can warn a school or send it to the NCAA.".into()
+        });
+    }
+    v
+}
+
+/// The changes on the table that haven't passed: real proposals from 2026.
+fn coming(w: &World) -> Vec<Value> {
+    if w.today < Date::ymd(2026, 8, 1) {
+        return Vec::new();
+    }
+    Pending::ALL
+        .iter()
+        .map(|&p| {
+            json!({
+                "name": p.name(),
+                "passed": inf::passed(w, p, w.today),
+                "what": match p {
+                    Pending::CommissionAgreement => "The Commission's rulings would bind every power school, up to a lost postseason.",
+                    Pending::EngagementPeriod => "Talks with players who may enter the portal would be legal in a set window before it opens.",
+                    Pending::ReasonablePerson => "Tampering could be charged on what a reasonable person would conclude, without proof of the talk.",
+                },
+            })
+        })
+        .collect()
+}
+
+// --- The page ---------------------------------------------------------------
+
+fn view(w: &World) -> Value {
+    // Not your seat's page: an answer, not a failure (the screen draws it as
+    // an empty place and keeps its error part for a call that failed).
+    let Some(j) = week::seat_program(w) else {
+        return json!({ "none": "A compliance office is a college's. You don't coach at one." });
+    };
+    let head = ground_staff::you_are_head(w);
+    json!({
+        "program": w.program_name(j),
+        "today": iso(w.today),
+        "head": head,
+        "office": office_json(w, j),
+        "watch": watch(w, j),
+        "reports": reports(w, j),
+        "waiting": waiting(w),
+        "open": open_cases(w, j, head),
+        "known": known(w),
+        "limits": limits(w, j),
+        "past": past(w, j),
+        "record": record(w, j, head),
+        "periods": periods(w),
+        "rules": rules(w),
+        "runs": how_it_runs(w),
+        "coming": coming(w),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
+        match g.call(cmd, &args) {
+            Ok(v) => v,
+            Err(e) => panic!("{cmd}: {e}"),
+        }
+    }
+
+    #[test]
+    fn how_often_reads_in_words() {
+        assert_eq!(often(0.9), "Nearly all");
+        assert_eq!(often(0.65), "Most");
+        assert_eq!(often(0.5), "About half");
+        assert_eq!(often(0.3), "About 1 in 3");
+        assert_eq!(often(0.1), "About 1 in 10");
+        assert_eq!(often(0.02), "Seldom");
+    }
+
+    /// The Compliance page on a small world: your office and its three
+    /// backings (a change asks first), a slip your office reported, a break
+    /// you did under your risks, and a hidden one nobody told you of
+    /// nowhere on the page.
+    #[test]
+    fn the_compliance_page_shows_what_you_know_and_nothing_you_do_not() {
+        let dir = std::env::temp_dir().join(format!("afm-compliance-screen-{}", std::process::id()));
+        let mut g = Game::new(dir.clone());
+        ok(&mut g, "build_world", json!({ "seed": 23, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
+        let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
+        let job = jobs["jobs"][0]["ref"].clone();
+        ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
+        let v = ok(&mut g, "compliance", json!({}));
+        assert_eq!(v["head"], true);
+        assert_eq!(
+            v["office"]["people"].as_u64().unwrap() as usize,
+            1 + v["office"]["staff"].as_array().unwrap().len()
+        );
+        assert_eq!(v["office"]["plans"].as_array().unwrap().len(), 3);
+        assert_eq!(v["office"]["backing"], "standard");
+        // Today's period is the first, each starts the day after the last
+        // one ends, and the dead ones are there.
+        let p = v["periods"].as_array().unwrap();
+        assert_eq!(p[0]["now"], true, "{p:?}");
+        assert!(p.windows(2).all(|x| x[0]["key"] != x[1]["key"]), "{p:?}");
+        assert!(p.iter().any(|x| x["key"] == "dead") && p.iter().any(|x| x["key"] == "quiet"), "{p:?}");
+        // The rules of the day: the ghost transfer's from February 2026.
+        let names: Vec<&str> = v["rules"].as_array().unwrap().iter().filter_map(|r| r["name"].as_str()).collect();
+        assert!(names.contains(&"Tampering") && names.contains(&"Evading the cap"), "{names:?}");
+
+        // Backing the office asks first, then changes it.
+        assert!(g.call("compliance_back", &json!({ "backing": "full" })).is_err(), "it hires people: it asks");
+        let v = ok(&mut g, "compliance_back", json!({ "backing": "full", "confirmed": true }));
+        assert_eq!(v["office"]["backing"], "full");
+        assert_eq!(v["office"]["people"], v["office"]["plans"][2]["people"]);
+
+        {
+            let w = g.wm().unwrap();
+            let j = week::seat_program(w).unwrap();
+            let at = Org::Program(j);
+            w.infractions = Default::default();
+            // A slip the office found and reported.
+            let mut slip =
+                inf::Act::new(w, R::ImpermissibleContact, at, Party::Coach(w.programs[j].head_coach.unwrap()));
+            slip.willful = false;
+            slip.what = vec!["called a recruit a day early".into()];
+            let k = inf::act(w, slip);
+            w.infractions.leads.push(Lead {
+                act: k,
+                day: w.today,
+                channel: Channel::Office,
+                teller: None,
+                part: None,
+                office: Some(Verdict::Reported),
+            });
+            // One you did, and one a man on your staff keeps to himself.
+            let mut mine = inf::Act::new(w, R::Tampering, at, Party::You);
+            mine.what = vec!["called a quarterback who isn't in the portal".into()];
+            inf::act(w, mine);
+            let mut quiet = inf::Act::new(w, R::RecruitInducement, at, Party::Booster(j));
+            quiet.what = vec!["paid a kid nobody here knows about".into()];
+            let q = inf::act(w, quiet) as usize;
+            w.infractions.acts[q].knew.clear();
+        }
+        let v = ok(&mut g, "compliance", json!({}));
+        assert_eq!(v["reports"].as_array().unwrap().len(), 1, "{}", v["reports"]);
+        assert_eq!(v["reports"][0]["what"], "Called a recruit a day early");
+        assert_eq!(v["reports"][0]["open"], true);
+        assert_eq!(v["known"].as_array().unwrap().len(), 1, "{}", v["known"]);
+        assert_eq!(v["known"][0]["yours"], true);
+        assert!(!v.to_string().contains("nobody here knows about"), "a break nobody told you of stays off the page");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
