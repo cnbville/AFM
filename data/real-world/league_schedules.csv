@@ -1,0 +1,252 @@
+league,first,last,kind,name,schools,source
+SEC,1992,2011,division,East,Florida; Georgia; Kentucky; South Carolina; Tennessee; Vanderbilt,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,1992,2011,division,West,Alabama; Arkansas; Auburn; LSU; Mississippi State; Ole Miss,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,1992,2011,annual,,Alabama; Tennessee,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,1992,2011,annual,,Auburn; Georgia,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,1992,2011,annual,,Florida; LSU,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,1992,2011,annual,,Kentucky; Mississippi State,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,1992,2011,annual,,Arkansas; South Carolina,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,1992,2011,annual,,Ole Miss; Vanderbilt,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,1992,2002,annual,,Alabama; Vanderbilt,"https://en.wikipedia.org/wiki/Southeastern_Conference (two yearly opponents across the divisions; the full list from memory, it fits every school twice)"
+SEC,1992,2002,annual,,Auburn; Florida,"https://en.wikipedia.org/wiki/Southeastern_Conference (two yearly opponents across the divisions; the full list from memory, it fits every school twice)"
+SEC,1992,2002,annual,,Kentucky; LSU,"https://en.wikipedia.org/wiki/Southeastern_Conference (two yearly opponents across the divisions; the full list from memory, it fits every school twice)"
+SEC,1992,2002,annual,,Mississippi State; South Carolina,"https://en.wikipedia.org/wiki/Southeastern_Conference (two yearly opponents across the divisions; the full list from memory, it fits every school twice)"
+SEC,1992,2002,annual,,Arkansas; Tennessee,"https://en.wikipedia.org/wiki/Southeastern_Conference (two yearly opponents across the divisions; the full list from memory, it fits every school twice)"
+SEC,1992,2002,annual,,Georgia; Ole Miss,"https://en.wikipedia.org/wiki/Southeastern_Conference (two yearly opponents across the divisions; the full list from memory, it fits every school twice)"
+SEC,2012,2023,division,East,Florida; Georgia; Kentucky; Missouri; South Carolina; Tennessee; Vanderbilt,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,2012,2023,division,West,Alabama; Arkansas; Auburn; LSU; Mississippi State; Ole Miss; Texas A&M,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,2012,2023,annual,,Alabama; Tennessee,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,2012,2023,annual,,Auburn; Georgia,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,2012,2023,annual,,Florida; LSU,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,2012,2023,annual,,Kentucky; Mississippi State,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,2012,2023,annual,,Ole Miss; Vanderbilt,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,2012,2013,annual,,Arkansas; South Carolina,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+SEC,2012,2013,annual,,Missouri; Texas A&M,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+SEC,2014,2023,annual,,Arkansas; Missouri,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,2014,2023,annual,,South Carolina; Texas A&M,https://en.wikipedia.org/wiki/Southeastern_Conference
+SEC,2012,2023,single,,,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+SEC,2026,,league,,Alabama; Arkansas; Auburn; Florida; Georgia; Kentucky; LSU; Mississippi State; Missouri; Oklahoma; Ole Miss; South Carolina; Tennessee; Texas; Texas A&M; Vanderbilt,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Alabama; Auburn,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Alabama; Mississippi State,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Alabama; Tennessee,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Arkansas; LSU,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Arkansas; Missouri,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Arkansas; Texas,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Auburn; Georgia,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Auburn; Vanderbilt,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Florida; Georgia,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Florida; Kentucky,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Florida; South Carolina,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Georgia; South Carolina,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Kentucky; South Carolina,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Kentucky; Tennessee,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,LSU; Ole Miss,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,LSU; Texas A&M,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Mississippi State; Ole Miss,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Mississippi State; Vanderbilt,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Missouri; Oklahoma,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Missouri; Texas A&M,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Oklahoma; Ole Miss,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Oklahoma; Texas,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Tennessee; Vanderbilt,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,annual,,Texas; Texas A&M,https://www.aol.com/articles/sec-announces-9-game-football-235040880.html
+SEC,2026,,single,,,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,league,,Illinois; Indiana; Iowa; Michigan; Michigan State; Minnesota; Northwestern; Ohio State; Penn State; Purdue; Wisconsin,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,annual,,Illinois; Northwestern,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,annual,,Northwestern; Purdue,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,annual,,Minnesota; Wisconsin,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,annual,,Iowa; Wisconsin,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,annual,,Michigan State; Penn State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,annual,,Michigan; Ohio State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,annual,,Illinois; Indiana,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,annual,,Iowa; Minnesota,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,annual,,Michigan; Michigan State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,annual,,Ohio State; Penn State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,1993,2010,annual,,Indiana; Purdue,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2011,2013,division,Legends,Iowa; Michigan; Michigan State; Minnesota; Nebraska; Northwestern,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2011,2013,division,Leaders,Illinois; Indiana; Ohio State; Penn State; Purdue; Wisconsin,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2011,2013,annual,,Illinois; Northwestern,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2011,2013,annual,,Minnesota; Wisconsin,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2011,2013,annual,,Nebraska; Penn State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2011,2013,annual,,Iowa; Purdue,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2011,2013,annual,,Michigan; Ohio State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2011,2013,annual,,Indiana; Michigan State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2014,2023,division,West,Illinois; Iowa; Minnesota; Nebraska; Northwestern; Purdue; Wisconsin,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2014,2023,division,East,Indiana; Maryland; Michigan; Michigan State; Ohio State; Penn State; Rutgers,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2014,2023,annual,,Indiana; Purdue,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2016,,single,,,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Ten,2024,,league,,Illinois; Indiana; Iowa; Maryland; Michigan; Michigan State; Minnesota; Nebraska; Northwestern; Ohio State; Oregon; Penn State; Purdue; Rutgers; UCLA; USC; Washington; Wisconsin,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,Illinois; Northwestern,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,Illinois; Purdue,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,Indiana; Purdue,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,Iowa; Minnesota,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,Iowa; Nebraska,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,Iowa; Wisconsin,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,Maryland; Rutgers,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,Michigan; Michigan State,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,Michigan; Ohio State,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,Minnesota; Wisconsin,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,Oregon; Washington,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big Ten,2024,,annual,,UCLA; USC,https://umterps.com/news/2023/6/8/big-ten-football-schedule-format-announced-for-2024-2025
+Big 12,1996,2010,division,North,Colorado; Iowa State; Kansas; Kansas State; Missouri; Nebraska,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big 12,1996,2010,division,South,Baylor; Oklahoma; Oklahoma State; Texas; Texas A&M; Texas Tech,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big 12,2024,,league,,Arizona; Arizona State; BYU; Baylor; Cincinnati; Colorado; Houston; Iowa State; Kansas; Kansas State; Oklahoma State; TCU; Texas Tech; UCF; Utah; West Virginia,https://byucougars.com/news/2023/11/1/big-12-announces-football-scheduling-matrix-for-2024-2027-seasons
+Big 12,2024,,annual,,BYU; Utah,https://byucougars.com/news/2023/11/1/big-12-announces-football-scheduling-matrix-for-2024-2027-seasons
+Big 12,2024,,annual,,Baylor; TCU,https://byucougars.com/news/2023/11/1/big-12-announces-football-scheduling-matrix-for-2024-2027-seasons
+Big 12,2024,,annual,,Kansas; Kansas State,https://byucougars.com/news/2023/11/1/big-12-announces-football-scheduling-matrix-for-2024-2027-seasons
+Big 12,2024,,annual,,Arizona; Arizona State,https://byucougars.com/news/2023/11/1/big-12-announces-football-scheduling-matrix-for-2024-2027-seasons
+Big 12,2023,,single,,,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2005,2012,division,Atlantic,Boston College; Clemson; Florida State; Maryland; NC State; Wake Forest,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2005,2012,division,Coastal,Duke; Georgia Tech; Miami (FL); North Carolina; Virginia; Virginia Tech,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2005,2012,annual,,Clemson; Georgia Tech,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2005,2012,annual,,Maryland; Virginia,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2005,2012,annual,,Florida State; Miami (FL),"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2005,2012,annual,,NC State; North Carolina,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2005,2012,annual,,Boston College; Virginia Tech,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2005,2012,annual,,Duke; Wake Forest,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2013,2013,division,Atlantic,Boston College; Clemson; Florida State; Maryland; NC State; Syracuse; Wake Forest,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2013,2013,division,Coastal,Duke; Georgia Tech; Miami (FL); North Carolina; Pittsburgh; Virginia; Virginia Tech,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2014,2022,division,Atlantic,Boston College; Clemson; Florida State; Louisville; NC State; Syracuse; Wake Forest,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2014,2022,division,Coastal,Duke; Georgia Tech; Miami (FL); North Carolina; Pittsburgh; Virginia; Virginia Tech,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2013,2022,annual,,Clemson; Georgia Tech,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2013,2022,annual,,Florida State; Miami (FL),"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2013,2022,annual,,NC State; North Carolina,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2013,2022,annual,,Boston College; Virginia Tech,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2013,2022,annual,,Duke; Wake Forest,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2013,2022,annual,,Pittsburgh; Syracuse,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2013,2013,annual,,Maryland; Virginia,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2014,2022,annual,,Louisville; Virginia,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2023,2023,annual,,Boston College; Miami (FL),"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Boston College; Pittsburgh,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Boston College; Syracuse,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Clemson; Florida State,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Clemson; Georgia Tech,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Clemson; NC State,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Duke; NC State,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Duke; North Carolina,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Duke; Wake Forest,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Florida State; Miami (FL),"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Florida State; Syracuse,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Georgia Tech; Louisville,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Georgia Tech; Wake Forest,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Louisville; Miami (FL),"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Louisville; Virginia,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,NC State; North Carolina,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,North Carolina; Virginia,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Pittsburgh; Syracuse,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Pittsburgh; Virginia Tech,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Virginia; Virginia Tech,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2023,2023,annual,,Virginia Tech; Wake Forest,"the 3-5-5 model of 2023-2026 (yearly opponents from memory, each pair met in 2023)"
+ACC,2012,,single,,,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+ACC,2024,,league,,Boston College; California; Clemson; Duke; Florida State; Georgia Tech; Louisville; Miami (FL); NC State; North Carolina; Pittsburgh; SMU; Stanford; Syracuse; Virginia; Virginia Tech; Wake Forest,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,Boston College; Syracuse,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,Boston College; Pittsburgh,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,Pittsburgh; Syracuse,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,North Carolina; Virginia,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,Duke; North Carolina,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,NC State; North Carolina,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,NC State; Wake Forest,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,Duke; NC State,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,Duke; Wake Forest,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,Virginia; Virginia Tech,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,Clemson; Florida State,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,Florida State; Miami (FL),https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,Miami (FL); Virginia Tech,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,California; Stanford,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,SMU; Stanford,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+ACC,2024,,annual,,California; SMU,https://www.on3.com/news/acc-network-announces-annual-protected-matchups-through-2030-season
+Pac-12,2011,2023,division,North,California; Oregon; Oregon State; Stanford; Washington; Washington State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Pac-12,2011,2023,division,South,Arizona; Arizona State; Colorado; UCLA; USC; Utah,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Pac-12,2011,2023,annual,,Stanford; USC,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Pac-12,2011,2023,annual,,California; USC,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Pac-12,2011,2023,annual,,California; UCLA,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Pac-12,2011,2023,annual,,Stanford; UCLA,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+WAC,1996,1997,division,Mountain,BYU; New Mexico; Rice; SMU; TCU; Tulsa; UTEP; Utah,https://en.wikipedia.org/wiki/Template:1996_Western_Athletic_Conference_football_standings
+WAC,1996,1997,division,Pacific,Air Force; Colorado State; Fresno State; Hawaii; San Diego State; San Jose State; UNLV; Wyoming,https://en.wikipedia.org/wiki/Template:1996_Western_Athletic_Conference_football_standings
+WAC,1998,1998,division,Mountain,Air Force; Colorado State; Rice; SMU; TCU; Tulsa; UNLV; Wyoming,https://en.wikipedia.org/wiki/Template:1998_Western_Athletic_Conference_football_standings
+WAC,1998,1998,division,Pacific,BYU; Fresno State; Hawaii; New Mexico; San Diego State; San Jose State; UTEP; Utah,https://en.wikipedia.org/wiki/Template:1998_Western_Athletic_Conference_football_standings
+MAC,1997,1998,division,East,Akron; Bowling Green; Kent State; Marshall; Miami (OH); Ohio,https://en.wikipedia.org/wiki/Template:1997_Mid-American_Conference_football_standings
+MAC,1997,2001,division,West,Ball State; Central Michigan; Eastern Michigan; Northern Illinois; Toledo; Western Michigan,https://en.wikipedia.org/wiki/Template:1997_Mid-American_Conference_football_standings
+MAC,1999,2001,division,East,Akron; Bowling Green; Buffalo; Kent State; Marshall; Miami (OH); Ohio,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+MAC,2002,2004,division,East,Akron; Buffalo; Kent State; Marshall; Miami (OH); Ohio; UCF,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+MAC,2002,2004,division,West,Ball State; Bowling Green; Central Michigan; Eastern Michigan; Northern Illinois; Toledo; Western Michigan,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+MAC,2005,2006,division,East,Akron; Bowling Green; Buffalo; Kent State; Miami (OH); Ohio,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+MAC,2005,2023,division,West,Ball State; Central Michigan; Eastern Michigan; Northern Illinois; Toledo; Western Michigan,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+MAC,2007,2011,division,East,Akron; Bowling Green; Buffalo; Kent State; Miami (OH); Ohio; Temple,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+MAC,2012,2015,division,East,Akron; Bowling Green; Buffalo; Kent State; Miami (OH); Ohio; UMass,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+MAC,2016,2023,division,East,Akron; Bowling Green; Buffalo; Kent State; Miami (OH); Ohio,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+MAC,1997,2001,annual,,Bowling Green; Toledo,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+MAC,2005,2023,annual,,Bowling Green; Toledo,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+MAC,2024,,single,,,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+CUSA,2005,2012,division,West,Houston; Rice; SMU; Tulane; Tulsa; UTEP,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+CUSA,2005,2012,division,East,East Carolina; Marshall; Memphis; Southern Miss; UAB; UCF,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+CUSA,2013,2013,division,East,East Carolina; FIU; Florida Atlantic; Marshall; Middle Tennessee; Southern Miss; UAB,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+CUSA,2013,2013,division,West,Louisiana Tech; North Texas; Rice; Tulane; Tulsa; UTEP; UTSA,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+CUSA,2014,2016,division,East,Charlotte; FIU; Florida Atlantic; Marshall; Middle Tennessee; Old Dominion; UAB; Western Kentucky,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+CUSA,2014,2016,division,West,Louisiana Tech; North Texas; Rice; Southern Miss; UTEP; UTSA,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+CUSA,2017,2021,division,East,Charlotte; FIU; Florida Atlantic; Marshall; Middle Tennessee; Old Dominion; Western Kentucky,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+CUSA,2017,2021,division,West,Louisiana Tech; North Texas; Rice; Southern Miss; UAB; UTEP; UTSA,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2013,2022,division,Mountain,Air Force; Boise State; Colorado State; New Mexico; Utah State; Wyoming,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2013,2022,division,West,Fresno State; Hawaii; Nevada; San Diego State; San Jose State; UNLV,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,league,,Air Force; Boise State; Colorado State; New Mexico; Utah State; Wyoming; Fresno State; Hawaii; Nevada; San Diego State; San Jose State; UNLV,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,Air Force; Colorado State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,Air Force; San Jose State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,Air Force; Wyoming,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,Boise State; San Diego State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,Boise State; Utah State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,Colorado State; Wyoming,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,Fresno State; Nevada,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,Fresno State; San Jose State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,Hawaii; San Diego State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,Hawaii; UNLV,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,Nevada; UNLV,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Mountain West,2023,2025,annual,,New Mexico; Utah State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+American,2015,2019,division,West,Houston; Memphis; Navy; SMU; Tulane; Tulsa,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+American,2015,2019,division,East,Cincinnati; East Carolina; South Florida; Temple; UCF; UConn,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+American,2024,,single,,,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Sun Belt,2018,2021,division,East,Appalachian State; Coastal Carolina; Georgia Southern; Georgia State; Troy,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Sun Belt,2018,2021,division,West,Arkansas State; Louisiana; South Alabama; Texas State; ULM,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Sun Belt,2022,,division,East,Appalachian State; Coastal Carolina; Georgia Southern; Georgia State; James Madison; Marshall; Old Dominion,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Sun Belt,2022,2025,division,West,Arkansas State; Louisiana; South Alabama; Southern Miss; Texas State; Troy; ULM,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Sun Belt,2026,,division,West,Arkansas State; Louisiana; Louisiana Tech; South Alabama; Southern Miss; Troy; ULM,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Sun Belt,2022,,single,,,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Yankee,1993,1996,division,New England,Boston University; Maine; New Hampshire; Rhode Island; UConn; UMass,https://en.wikipedia.org/wiki/Template:1993_Yankee_Conference_football_standings
+Yankee,1993,1996,division,Mid-Atlantic,Delaware; James Madison; Northeastern; Richmond; Villanova; William & Mary,https://en.wikipedia.org/wiki/Template:1993_Yankee_Conference_football_standings
+Atlantic 10,1997,1997,division,New England,Boston University; Maine; New Hampshire; Rhode Island; UConn; UMass,https://en.wikipedia.org/wiki/Template:1997_Atlantic_10_Conference_football_standings
+Atlantic 10,1998,1998,division,New England,Maine; New Hampshire; Rhode Island; UConn; UMass,https://en.wikipedia.org/wiki/Template:1998_Atlantic_10_Conference_football_standings
+Atlantic 10,1997,1998,division,Mid-Atlantic,Delaware; James Madison; Northeastern; Richmond; Villanova; William & Mary,https://en.wikipedia.org/wiki/Template:1997_Atlantic_10_Conference_football_standings
+Atlantic 10,2004,2006,division,North,Hofstra; Maine; New Hampshire; Northeastern; Rhode Island; UMass,https://en.wikipedia.org/wiki/Template:2004_Atlantic_10_Conference_football_standings
+Atlantic 10,2004,2006,division,South,Delaware; James Madison; Richmond; Towson; Villanova; William & Mary,https://en.wikipedia.org/wiki/Template:2004_Atlantic_10_Conference_football_standings
+CAA,2007,2009,division,North,Hofstra; Maine; New Hampshire; Northeastern; Rhode Island; UMass,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+CAA,2007,2009,division,South,Delaware; James Madison; Richmond; Towson; Villanova; William & Mary,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+CAA,2023,,single,,,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+SWAC,1999,2020,division,East,Alabama A&M; Alabama State; Alcorn State; Jackson State; Mississippi Valley State,https://en.wikipedia.org/wiki/Template:1999_Southwestern_Athletic_Conference_football_standings
+SWAC,1999,2020,division,West,Arkansas-Pine Bluff; Grambling State; Prairie View A&M; Southern; Texas Southern,https://en.wikipedia.org/wiki/Template:1999_Southwestern_Athletic_Conference_football_standings
+SWAC,2021,,division,East,Alabama A&M; Alabama State; Bethune-Cookman; Florida A&M; Jackson State; Mississippi Valley State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+SWAC,2021,,division,West,Alcorn State; Arkansas-Pine Bluff; Grambling State; Prairie View A&M; Southern; Texas Southern,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+SWAC,2021,,annual,,Alcorn State; Jackson State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,league,,Cal Poly; Eastern Washington; Idaho; Idaho State; Montana; Montana State; Northern Arizona; Northern Colorado; Portland State; Sacramento State; UC Davis; Weber State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Idaho State; Weber State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Montana; Montana State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Northern Arizona; Northern Colorado,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Montana; Portland State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Eastern Washington; Montana State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Eastern Washington; Idaho,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Idaho; Idaho State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Northern Colorado; Portland State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Cal Poly; UC Davis,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Cal Poly; Sacramento State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Sacramento State; UC Davis,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+Big Sky,2022,,annual,,Northern Arizona; Weber State,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+PSAC,1984,2025,division,East,Bloomsburg; East Stroudsburg; Kutztown; Lock Haven; Millersville; Shepherd; Shippensburg; West Chester,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+PSAC,1984,2025,division,West,Gannon; IUP; PennWest California; PennWest Clarion; PennWest Edinboro; Seton Hill; Slippery Rock,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+PSAC,2026,,division,East,Bloomsburg; East Stroudsburg; Kutztown; Millersville; Shepherd; Shippensburg; West Chester,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+PSAC,2026,,division,West,Gannon; IUP; Lock Haven; PennWest California; PennWest Clarion; PennWest Edinboro; Seton Hill; Slippery Rock,"cfb_schedules 2001-2026 (sportsdataverse, CFBD)"
+KCAC,1984,,division,one,Friends; Kansas Wesleyan; McPherson; Saint Mary (KS); Southwestern (KS); Sterling,https://en.wikipedia.org/wiki/Template:2025_Kansas_Collegiate_Athletic_Conference_football_standings
+KCAC,1984,,division,two,Avila; Bethany (KS); Bethel (KS); Evangel; Ottawa (KS); Tabor,https://en.wikipedia.org/wiki/Template:2025_Kansas_Collegiate_Athletic_Conference_football_standings
+Frontier,1984,,division,East,Dakota State; Dickinson State; Mayville State; Montana State-Northern; Montana Tech; Rocky Mountain; Valley City State,https://en.wikipedia.org/wiki/Template:2025_Frontier_Conference_football_standings
+Frontier,1984,,division,West,Arizona Christian; Carroll (MT); College of Idaho; Eastern Oregon; Montana Western; Simpson (CA); Southern Oregon,https://en.wikipedia.org/wiki/Template:2025_Frontier_Conference_football_standings
+Mid-States,1984,,division,Mideast,Defiance; Indiana Wesleyan; Lawrence Tech; Madonna; Saint Francis (IN); Taylor,https://defianceathletics.com/sports/fball/2026-27/releases/20260506drjz6x
+Mid-States,1984,,division,Midwest,Judson; Marian (IN); Olivet Nazarene; Saint Mary-of-the-Woods; Saint Xavier; St. Francis (IL),https://defianceathletics.com/sports/fball/2026-27/releases/20260506drjz6x
+MACCC,1984,,division,North,Coahoma CC; East Mississippi CC; Holmes CC; Itawamba CC; Mississippi Delta CC; Northeast Mississippi CC; Northwest Mississippi CC,https://en.wikipedia.org/wiki/Mississippi_Association_of_Community_Colleges_Conference
+MACCC,1984,,division,South,Copiah-Lincoln CC; East Central CC (MS); Hinds CC; Jones College; Mississippi Gulf Coast CC; Pearl River CC; Southwest Mississippi CC,https://en.wikipedia.org/wiki/Mississippi_Association_of_Community_Colleges_Conference
