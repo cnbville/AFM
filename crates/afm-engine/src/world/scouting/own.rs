@@ -2480,16 +2480,35 @@ pub fn request_advisory(w: &mut World, id: u32, on: bool) -> Result<String, Stri
     Ok(format!("{name} goes to the committee."))
 }
 
-/// Your stay-or-go talk with a junior (SK21): stay a year, your call, or go.
-pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
+/// Whether you can have the stay-or-go talk with him (his place in the
+/// world), or why not: it waits for the NFL's December read, which takes in
+/// men three years out of high school (`recruiting::draft_reads`).
+pub fn stay_or_go_rule(w: &World, id: u32) -> Result<usize, String> {
     let Some(Staff::Program(prog)) = readers::seat_staff(w) else {
         return Err("Only his college coach has this talk.".into());
     };
     let i = super::place(w, id).ok_or("No such player.")?;
     let p = &w.people[i];
-    if p.college != Some(prog) || p.stage != Stage::College || p.cal.draft_read.is_none() {
-        return Err("Only your underclassmen with an NFL read.".into());
+    if p.college != Some(prog) || p.stage != Stage::College {
+        return Err("He isn't on your roster.".into());
     }
+    if crate::world::college::no_season_left(p, w.programs[prog].division, w.year) {
+        return Err("This is his last season: he has no year to stay for.".into());
+    }
+    if p.cal.draft_read.is_none() {
+        let first = p.class_of + 3;
+        return Err(if super::public::draft_year(w) < first {
+            format!("The NFL can't take him before the {first} draft, three years after high school.")
+        } else {
+            "This talk waits for the NFL's read of him in December.".into()
+        });
+    }
+    Ok(i)
+}
+
+/// Your stay-or-go talk with a junior (SK21): stay a year, your call, or go.
+pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
+    let i = stay_or_go_rule(w, id)?;
     let year = w.year;
     let say = say.min(2);
     w.scouting.own.talks.retain(|x| !(x.0 == id && x.1 == year));
