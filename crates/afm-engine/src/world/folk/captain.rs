@@ -91,10 +91,10 @@ pub fn next_naming(w: &World) -> Option<Date> {
     Some(if d > w.today { d } else { d.add(364) })
 }
 
-/// Whether you can promise him a captaincy: your college or NFL team, and
-/// he's on it.
+/// Whether you can promise him a captaincy: the college or NFL team you run,
+/// and he's on it.
 pub fn open(w: &World, i: usize) -> bool {
-    next_naming(w).is_some() && Team::seat(w).is_some_and(|t| t.roster(w).contains(&i))
+    next_naming(w).is_some() && Team::run(w).is_some_and(|t| t.roster(w).contains(&i))
 }
 
 /// How likely it looks to him: within the captains his read of the vote
@@ -442,9 +442,10 @@ fn strict(w: &World, team: Team) -> bool {
 
 /// Every morning: the men who left come off their team's captains, and on
 /// the day of the week's team meeting a team short of captains fills the
-/// place. Yours comes to you.
+/// place. The team you run comes to you; an assistant's head coach sees to
+/// his own.
 pub(crate) fn day(w: &mut World, d: Date) {
-    let mine = Team::seat(w);
+    let mine = Team::run(w);
     if w.folk.captains.team != mine {
         w.folk.captains = Book { team: mine, ..Default::default() };
     }
@@ -492,7 +493,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
 
 /// Your places still to answer for, with the season's last game.
 fn yours(w: &World, s: &Scene) -> Option<(Team, Date, usize)> {
-    let team = s.team.filter(|&t| Team::seat(w) == Some(t))?;
+    let team = s.team.filter(|&t| Team::run(w) == Some(t))?;
     let last = season(w, team)?;
     let n = short(w, team, last).saturating_sub(w.folk.captains.open);
     (n > 0).then_some((team, last, n))

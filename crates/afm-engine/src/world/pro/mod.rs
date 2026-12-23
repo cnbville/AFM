@@ -1940,7 +1940,7 @@ fn camp(w: &mut World, d: Date) {
             let p = &w.people[i];
             let Some(t) = p.pro.as_ref().and_then(|c| c.team) else { continue };
             let Some(room) = Room::of(p.player.position) else { continue };
-            if !w.seat_club(t) {
+            if !(w.seat_club(t) && w.controls(p.player.position)) {
                 rooms.entry((t, room)).or_default().push(i);
             } else {
                 // Your club's rooms are yours, but what he brought from his

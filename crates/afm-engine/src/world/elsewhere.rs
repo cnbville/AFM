@@ -14,7 +14,10 @@
 //!   it. So a school that matches the market gives him no money reason;
 //! - the place is everything else he weighs in a school, on his own wants
 //!   (`recruiting::utility`): its level and name, the road to the pros,
-//!   home, academics.
+//!   home, academics, and a staff there that recruited him before;
+//! - what holds him is here only while it is: his teammates, the head coach
+//!   he played for and his position coach. A coach who left takes his part
+//!   along, and may call him to his new school.
 //!
 //! Who he is decides what that is worth. Greed sizes the money, ambition
 //! and ego the stage, loyalty what it takes to leave at all. A man whose
@@ -27,6 +30,8 @@
 //! up is the standouts' own road (`recruiting::portal_open`). Sizes
 //! proposed, not confirmed.
 
+use std::collections::HashMap;
+
 use crate::player::{PlayingTime, Trait};
 use crate::positions::POSITION_COUNT;
 
@@ -37,11 +42,17 @@ use super::{Stage, World, nil_bid};
 /// The lean events the pull writes: the money's part, then the place's.
 pub(crate) const MORE_MONEY: &str = "real money waiting elsewhere";
 pub(crate) const BIGGER_STAGE: &str = "a bigger stage waiting elsewhere";
+/// The part his coaches' own exit adds: what no longer holds him here, and
+/// the one of them who wants him where he is now.
+pub(crate) const COACHES_GONE: &str = "the coaches he played for are gone";
 
 /// What a school has to beat by to move a starter of average loyalty, in
-/// `recruiting::utility`'s points: his teammates, his coaches, a system he
-/// knows and the move itself.
-const STAY: f64 = 0.45;
+/// `recruiting::utility`'s points, each part held only while it is here:
+/// his teammates, his campus and the move itself; the head coach he played
+/// for, his system and what he promised him; and his position coach.
+const STAY_TEAM: f64 = 0.05;
+const STAY_HEAD: f64 = 0.15;
+const STAY_ROOM: f64 = 0.05;
 /// How fast the chance to leave grows past what holds him, per point.
 const RATE: f64 = 0.9;
 /// How far his makeup moves each side of it, per trait point over ten
@@ -84,6 +95,10 @@ pub(crate) struct Board {
     unproven: nil_bid::Unproven,
     free: Option<usize>,
     one_time: bool,
+    /// The head or position coach a player played for who took a job and
+    /// wants him along (`World::coach_follows`): the school, what the call
+    /// is worth to him.
+    follows: HashMap<u32, (usize, f64)>,
     /// The window's own flow (`recruiting::era_factor`), which the portal's
     /// draw multiplies every lean by. The pull is a yearly chance already.
     era: f64,
@@ -121,6 +136,7 @@ impl Board {
             unproven,
             free: recruiting::nil_go_free(w),
             one_time: w.changes.rules(label + 1).one_time_transfer,
+            follows: w.coach_follows.iter().map(|f| (f.0, (f.1, f.2 as f64))).collect(),
             era: recruiting::era_factor(label, rules.transfer),
         }
     }
@@ -146,7 +162,11 @@ pub(crate) struct Best {
     pub school: usize,
     pub money: f64,
     pub place: f64,
+    /// The call of a coach of his who left and works there now.
+    pub call: f64,
     pub hold: f64,
+    /// What his coaches' exit took off what held him.
+    pub gone: f64,
     /// He'd sit a season out first.
     pub sits: bool,
 }
@@ -154,8 +174,18 @@ pub(crate) struct Best {
 impl Best {
     /// His yearly chance to go for it.
     pub(crate) fn chance(&self) -> f64 {
-        let over = (self.money + self.place - self.hold).max(0.0);
-        (1.0 - (-RATE * over).exp()) * if self.sits { SITS } else { 1.0 }
+        self.odds(self.money + self.place + self.call - self.hold)
+    }
+
+    fn odds(&self, over: f64) -> f64 {
+        (1.0 - (-RATE * over.max(0.0)).exp()) * if self.sits { SITS } else { 1.0 }
+    }
+
+    /// The share of that chance his coaches' exit gave him: the rest he'd
+    /// have had with them still here.
+    fn coaches_share(&self) -> f64 {
+        let c = self.chance();
+        if c > 0.0 { 1.0 - self.odds(self.money + self.place - self.hold - self.gone) / c } else { 0.0 }
     }
 
     /// The money's share of what draws him.
@@ -216,7 +246,8 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, here: f64) -> Opt
     let place = |j: usize| recruiting::place_appeal(w, &fits, p, j);
     let home = place(c);
     let buyout = p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.buyout());
-    let (school, money, stage) = open
+    let follows = b.follows.get(&p.player.id);
+    let (school, money, stage, call) = open
         .iter()
         .map(|&(j, top)| {
             // The others who want him and what he has here set the price.
@@ -235,11 +266,30 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, here: f64) -> Opt
             };
             (j, purse.over(there, here), place(j) - home)
         })
-        .map(|(j, m, s)| (j, m * if m > 0.0 { want_money } else { 1.0 }, s * if s > 0.0 { want_place } else { 1.0 }))
-        .max_by(|x, y| (x.1 + x.2).total_cmp(&(y.1 + y.2)).then(y.0.cmp(&x.0)))?;
-    let hold = STAY * (1.0 + LOYALTY * t.z(Trait::Loyalty) - SETTLES * t.z(Trait::Adaptability)).max(0.2);
+        .map(|(j, m, s)| {
+            // Who he knows there: a coach of his who left and wants him
+            // along, or a staff that recruited him out of high school, as
+            // the portal itself reads them once he's in it.
+            let call = follows.filter(|f| f.0 == j).map_or(0.0, |f| f.1);
+            let known = super::fortunes::transfer_bond(w, i, j).1;
+            let m = m * if m > 0.0 { want_money } else { 1.0 };
+            (j, m, s * if s > 0.0 { want_place } else { 1.0 } + known, call)
+        })
+        .max_by(|x, y| (x.1 + x.2 + x.3).total_cmp(&(y.1 + y.2 + y.3)).then(y.0.cmp(&x.0)))?;
+    // The coaches he played for last fall, against the ones here today.
+    let prog = &w.programs[c];
+    let (head, room) = match p.college_staff.last().filter(|s| s.1 == c) {
+        Some(s) => (
+            s.2.is_some() && s.2 != prog.head_coach,
+            s.3.is_some() && s.3 != prog.position_coaches[super::coach::Group::of(pos) as usize],
+        ),
+        None => (false, false),
+    };
+    let own = (1.0 + LOYALTY * t.z(Trait::Loyalty) - SETTLES * t.z(Trait::Adaptability)).max(0.2);
+    let gone = own * (if head { STAY_HEAD } else { 0.0 } + if room { STAY_ROOM } else { 0.0 });
+    let hold = own * (STAY_TEAM + STAY_HEAD + STAY_ROOM) - gone;
     let sits = recruiting::sits_there(w, p, Division::FBS, b.one_time);
-    Some(Best { school, money, place: stage, hold, sits })
+    Some(Best { school, money, place: stage, call, hold, gone, sits })
 }
 
 /// The pull as his lean's own events: what each part multiplies a lean of
@@ -250,10 +300,11 @@ pub(crate) fn parts(b: &Best, era: f64, lean: f64, feel: f64) -> Vec<(&'static s
     if lean <= 0.0 || add < 1e-4 {
         return Vec::new();
     }
-    let money = add * b.money_share();
+    let coaches = add * b.coaches_share();
+    let money = (add - coaches) * b.money_share();
     let mut v = Vec::new();
     let mut at = lean;
-    for (why, x) in [(MORE_MONEY, money), (BIGGER_STAGE, add - money)] {
+    for (why, x) in [(COACHES_GONE, coaches), (MORE_MONEY, money), (BIGGER_STAGE, add - coaches - money)] {
         if x > 1e-6 {
             v.push((why, (at + x) / at));
             at += x;
@@ -263,29 +314,36 @@ pub(crate) fn parts(b: &Best, era: f64, lean: f64, feel: f64) -> Vec<(&'static s
 }
 
 /// What each part of the pull multiplied his lean by at his last read.
-fn last(p: &super::Person) -> (f64, f64) {
+fn last(p: &super::Person) -> (f64, f64, f64) {
     let part = |why: &str| super::stay_read::last_read(p).filter(|e| e.0 == why).map(|e| e.1).product::<f64>();
-    (part(MORE_MONEY), part(BIGGER_STAGE))
+    (part(COACHES_GONE), part(MORE_MONEY), part(BIGGER_STAGE))
 }
 
 /// His lean with nothing waiting elsewhere: the part of the portal's flow a
 /// staff's word that he isn't in its plans replaces
 /// (`folk::roster_call::flow_factors`). What waits elsewhere isn't.
 pub(crate) fn without(p: &super::Person) -> f64 {
-    let (m, s) = last(p);
-    p.cal.lean / (m * s)
+    let (c, m, s) = last(p);
+    p.cal.lean / (c * m * s)
 }
 
 /// What drew him when the pull is most of his lean, as the last day's read
-/// left it: [`MORE_MONEY`] or [`BIGGER_STAGE`], None when he has other
-/// reasons first.
+/// left it: [`COACHES_GONE`], [`MORE_MONEY`] or [`BIGGER_STAGE`], None when he
+/// has other reasons first.
 pub(crate) fn draws(p: &super::Person) -> Option<&'static str> {
-    let (m, s) = last(p);
-    if m * s < 2.0 {
+    let (c, m, s) = last(p);
+    if c * m * s < 2.0 {
         return None;
     }
     // Of a lean of 1 before them, each added this much.
-    Some(if m - 1.0 >= m * (s - 1.0) { MORE_MONEY } else { BIGGER_STAGE })
+    let (coaches, money, stage) = (c - 1.0, c * (m - 1.0), c * m * (s - 1.0));
+    Some(if coaches >= money.max(stage) {
+        COACHES_GONE
+    } else if money >= stage {
+        MORE_MONEY
+    } else {
+        BIGGER_STAGE
+    })
 }
 
 /// The lean events that are his place and his nature, already in what holds

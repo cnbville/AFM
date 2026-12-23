@@ -200,7 +200,13 @@ fn an_ask_put_to_the_room_runs_only_when_it_names_a_man() {
     let reading = Reading { acts: vec![Act::Request(Request::Mentor(kid))], ..Reading::default() };
     let conv = Conversation {
         parts: Parts::today(),
-        said: Said { scene: sid, words: "Take the freshman under your wing.".into(), reading, promises: Vec::new() },
+        said: Said {
+            scene: sid,
+            words: "Take the freshman under your wing.".into(),
+            reading,
+            promises: Vec::new(),
+            plans: Vec::new(),
+        },
     };
     let t = conv.turn(&w, &room, &conv.said.reading);
     assert_eq!(t.asked[0].1, Willing::Yes, "{:?}", t.asked);
@@ -212,7 +218,13 @@ fn an_ask_put_to_the_room_runs_only_when_it_names_a_man() {
     let reading = Reading { acts: vec![Act::Request(Request::Class)], ..Reading::default() };
     let conv = Conversation {
         parts: Parts::today(),
-        said: Said { scene: sid, words: "Every one of you goes to class.".into(), reading, promises: Vec::new() },
+        said: Said {
+            scene: sid,
+            words: "Every one of you goes to class.".into(),
+            reading,
+            promises: Vec::new(),
+            plans: Vec::new(),
+        },
     };
     let t = conv.turn(&w, &room, &conv.said.reading);
     assert_eq!(t.asked[0].1, Willing::Yes, "{:?}", t.asked);
