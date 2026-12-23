@@ -202,7 +202,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     let has_film = club.film.off_snaps >= 40.0;
     // The interim at your club while he has its games (the Jan 1 start).
     let head = w.nfl_head(t);
-    let (seat, rel) = (w.seat_club(t), crate::world::season::coach_relationships(w, head));
+    let seat = w.seat_club(t);
     let mut who = HashMap::new();
     let mut players: Vec<GamePlayer> = Vec::with_capacity(list.len());
     for &(i, starter) in &list {
@@ -220,7 +220,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         let experience =
             p.college_snaps as f64 / crate::world::season::SEASON_SNAPS as f64 + pro_snaps(p) / NFL_SEASON_SNAPS as f64;
         let mut g = GamePlayer::from_player(&p.player, know, experience);
-        (g.mood, g.belief) = crate::world::season::game_mind(p, seat, rel);
+        (g.mood, g.belief) = crate::world::season::game_mind(p, seat, head);
         crate::world::season::bond_mind(w, p.player.id, head, &mut g);
         let iq = 0.5 * (p.player.attributes.get(Attr::FootballIq) + p.player.attributes.get(Attr::PlayRecognition));
         let mind = clamp(0.92 + 0.08 * (iq - 60.0) / 25.0, 0.82, 1.04);
