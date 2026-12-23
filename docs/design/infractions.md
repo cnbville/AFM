@@ -341,7 +341,7 @@ Two era fixes come with IF5: a case decided after July 2025 turns a scholarship 
 - A forfeited pick belongs to nobody, so no trade, offer sheet or supplemental bid can spend it. Before, one could still be traded.
 - Not carried: an owner's or a general manager's suspension, and an AI club's lost OTA days (they are ruled and told, and change nothing on the field).
 
-@@DMEASURE@@
+Measured on one small world (seed 739, 14 years): tampering, practice and betting come out near the real count a year; cap cases came at twice it, so the errors were halved (`NFL_CAP`); the injury report runs a little over and game day under, both inside luck at that size. The table is in `docs/reference/how-it-works/infractions.md`, "The league office".
 
 ## Left out, in `GAPS.md`
 

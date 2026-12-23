@@ -648,9 +648,11 @@ fn schemes(w: &mut World) {
 /// cap or contract error (four in five of them mistakes; the 49ers' in
 /// 2024), at an ordinary head coach (proposed, not confirmed: the league
 /// rules on about one practice case a year, Seattle 2012, 2014 and 2016).
+/// The cap office finds and reports nearly every cap error, so the league's
+/// rulings, about one every three years, size the errors themselves.
 const NFL_PRACTICE: f64 = 0.04;
 const NFL_INJURY: f64 = 0.08;
-const NFL_CAP: f64 = 0.025;
+const NFL_CAP: f64 = 0.012;
 const NFL_CAP_MISTAKE: f64 = 0.8;
 /// A club's chance a year of an edge the rules forbid on game day, at an
 /// ordinary head coach (seven the league ruled on from 2007 to 2020, about

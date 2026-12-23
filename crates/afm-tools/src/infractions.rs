@@ -544,8 +544,11 @@ fn clubs_text(m: &Measure, r: &serde_json::Value) -> String {
     );
     // The first year only starts the desks.
     let rows = m.clubs.get(1..).unwrap_or_default();
-    let years = rows.len().max(1) as f64;
     for (k, (name, _)) in POLICIES.iter().enumerate() {
+        // The real bets are counted from 2018, when the law on them fell.
+        let since = if *name == "betting" { 2018 } else { 0 };
+        let rows: Vec<&ClubRow> = rows.iter().filter(|x| x.year >= since).collect();
+        let years = rows.len().max(1) as f64;
         let real = r["nfl_a_year"][*name].as_f64().map_or("not counted".into(), |x| format!("about {x}"));
         let n: usize = rows.iter().map(|x| x.ruled[k]).sum();
         let _ = writeln!(s, "| {name} | {:.2} | {real} |", n as f64 / years);
