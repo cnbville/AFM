@@ -59,6 +59,9 @@ fn weighs_time(w: &mut World, kids: &[usize]) -> (usize, usize) {
     fc::add(w, id).unwrap();
     fc::offer(w, id).unwrap();
     w.people[i].cal.commit_timing = Some(CommitTiming::Summer(4));
+    // A blue chip: his family calls the head coach himself, whoever
+    // recruits him (`reach::recruiter_takes`).
+    w.people[i].stars = reach::CALLS_HEAD_STARS;
     let pos = w.people[i].player.position;
     let other = *kids.iter().find(|&&k| k != i && w.people[k].player.position == pos).expect("another at his spot");
     (i, other)
@@ -671,4 +674,44 @@ fn only_a_family_tied_to_the_coach_who_left_calls_about_it() {
     let other = Room::ALL.into_iter().find(|&g| g != room && g != Room::Specialists && g.offense() != room.offense());
     w.coaches[k].history.last_mut().unwrap().role = Role::PositionCoach(other.unwrap());
     assert!(!reach::tied_to_left(&w, i, mine, k, today), "another room's coach");
+}
+
+/// A family that doesn't know you, about a three-star whose call can wait,
+/// calls the coach who recruits him (screen gaps 12-22, gap 8): he takes
+/// the call as your staff would, what they called about is talked through,
+/// and it is a line of his Monday memo, not a letter that waits on you.
+#[test]
+fn a_three_stars_family_calls_his_recruiter() {
+    let (mut w, mine, kids) = class(400);
+    let (i, other) = weighs_time(&mut w, &kids);
+    w.people[i].stars = 3;
+    let id = w.people[i].player.id;
+    assert!(!reach::urgent(&w, i, mine), "his decision is months off");
+    let coach = crate::world::folk::dialogue::caller(&w, i, mine);
+    let you = w.career.as_ref().map(|c| c.coach);
+    assert!(coach.is_some() && coach != you, "a position coach recruits him");
+    assert_eq!(reach::recruiter_takes(&w, i, mine, false), coach);
+    assert_eq!(reach::recruiter_takes(&w, i, mine, true), None, "a call that can't wait is yours");
+    let today = w.today;
+    w.people[other].cal.commit = Some((mine, today, false));
+    let mut sid = None;
+    for _ in 0..7 {
+        let d = w.today;
+        reach::day(&mut w, mine, d);
+        sid = w.folk.scenes.iter().find(|s| s.kind == Scenes::FamilyCall && s.a == id as u64).map(|s| s.id);
+        if sid.is_some() {
+            break;
+        }
+        w.today = w.today.add(1);
+    }
+    let sid = sid.expect("they call");
+    let s = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
+    assert!(s.done && s.handed.is_some(), "his recruiter took it");
+    let desk = &w.career.as_ref().unwrap().desk;
+    let letter = crate::world::folk::letters::SCENE_LETTER ^ sid as u64;
+    assert!(!desk.mails.iter().any(|m| m.id == letter), "no letter waits on you");
+    let memo = desk.mails.iter().find(|m| m.ids.contains(&id) && m.subject.contains("called your staff"));
+    let memo = memo.expect("a line of the memo");
+    assert!(memo.body.iter().any(|l| l.contains("He took the call")), "{:?}", memo.body);
+    assert!(reach::family_reason(&w, i, mine).is_none_or(|x| x.0 != Kind::CommitAtSpot), "talked through");
 }

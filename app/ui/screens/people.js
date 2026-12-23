@@ -108,7 +108,7 @@ screens.people = async (a) => {
   const pct = hrs.week ? Math.max(0, Math.min(100, (hrs.left / hrs.week) * 100)) : 0;
   const sub = `${esc(x.date)} · the room is <b>${esc(x.mood.words.toLowerCase())}</b> · ${rich(x.boss.link)}: ${esc(x.boss.words.toLowerCase())}`;
   const actions = `<div class="pp-week" title="Hours for people this week, beyond film and the game plan. They refill on Monday."><span class="st-label">Your week</span><b>${ppHours(hrs.left)}</b><small>of ${ppHours(hrs.week)} left</small><span class="pp-bar"><i style="width:${pct}%"></i></span></div>
-    <button class="st-btn small glass" data-act="ppteamtalk" title="Talk to the whole team (half an hour, once a week)">${icon("talk")} Team talk</button>`;
+    ${x.run ? `<button class="st-btn small glass" data-act="ppteamtalk" title="Talk to the whole team (half an hour, once a week)">${icon("talk")} Team talk</button>` : ""}`;
   return `<div class="pad">${pageHead({ kicker: rich(x.team.link), title: "People", sub, actions, goto: gotoFor("people", a, x) })}${pageTabs(tabs("pptab", tabList, tab))}<div class="tabbody">${body}</div></div>`;
 };
 GOTO.people = () => [["Your staff", "people_staff"], ["Squad", "roster"], ["Inbox", "inbox", { key: "Your people" }], ["Calendar", "calendar"], ["Your profile", "you"]];
@@ -140,7 +140,7 @@ function ppAgenda(x) {
     <div class="col"><section class="panel"><h2>Waiting for you <small>${now.length || ""}</small></h2>${waiting}</section>${later}
       <section class="panel"><h2>Lately <small>what came of it</small></h2>${recent}</section></div>
     <div class="col">
-      <section class="panel"><h2>Your boss <small>${esc(x.boss.title)}</small></h2><p class="bigline">${rich(x.boss.link)}</p><p class="muted">${esc(x.boss.words)}</p>${goals}<div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">Ask for a meeting</button><a class="link small" data-act="pptabgo" data-t="Boss">The full file</a></div></section>
+      <section class="panel"><h2>Your boss <small>${esc(x.boss.title)}</small></h2><p class="bigline">${rich(x.boss.link)}</p><p class="muted">${esc(x.boss.words)}</p>${x.run ? goals : '<p class="muted small">The team’s goals are his. Yours is the job he gave you.</p>'}<div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">${x.run ? "Ask for a meeting" : "Ask him for a word"}</button><a class="link small" data-act="pptabgo" data-t="Boss">The full file</a></div></section>
       <section class="panel"><h2>Promises <small>the ledger${x.promises.length ? ` · ${x.promises.length} open` : ""}</small></h2>${promises}</section>
       <section class="panel"><h2>Coming up</h2>${due}</section>
       <section class="panel"><h2>What was said <small><a class="link" data-act="pptabgo" data-t="Log">All of it</a></small></h2>${log}</section>
@@ -181,7 +181,7 @@ async function ppRoom() {
   // A meeting with one position room (group talks, item 9): once a week each,
   // half an hour, the room's position coach at the board.
   const rooms = ["Quarterbacks", "Running backs", "Receivers", "Offensive line", "Defensive line", "Linebackers", "Defensive backs", "Specialists"];
-  const meet = `<p class="muted small">Meet a position room: ${rooms.map((x, k) => `<a class="link" data-act="pppositionmeet" data-g="${k}">${x}</a>`).join(" · ")}</p>`;
+  const meet = `<p class="muted small">Meet a position room: ${r.rooms.map((k) => `<a class="link" data-act="pppositionmeet" data-g="${k}">${rooms[k]}</a>`).join(" · ")}</p>`;
   return `<section class="panel"><h2>The room <small>${esc(r.mood.words)}${r.mood.why ? ` (${esc(r.mood.why)})` : ""} · ${ppHours(r.hours)} left this week</small></h2>${meet}${table("pp-room", cols, r.rows, { sort: "mood", empty: "No players." })}</section>`;
 }
 function ppTrust(t) {
@@ -191,6 +191,10 @@ function ppTrust(t) {
 async function ppRules() {
   const r = await api("people_rules");
   if (r.none) return "";
+  if (!r.run) {
+    const sit = r.out.length ? `<div class="items">${r.out.map((o) => `<div class="item"><span class="when">to ${esc(o.through)}</span><span>${rich(o.link)}: ${esc(o.why)}</span></div>`).join("")}</div>` : stEmpty("", "Nobody is sitting.");
+    return `<div class="grid2"><div class="col"><section class="panel"><h2>The team’s rules</h2><p>${esc(r.headCoach)} sets the rules, runs the council and rules on every case. Your men live by them.</p><div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">Ask him for a word</button></div></section></div><div class="col"><section class="panel"><h2>Sitting now</h2>${sit}</section></div></div>`;
+  }
   const levels = [[0, "Off"], [1, "Lenient"], [2, "Firm"], [3, "Strict"]];
   // The grades rule has its own settings (talk direction TD13).
   const gradeLevels = [[0, "Off"], [1, "Practice"], [2, "Practice and games"]];
@@ -220,6 +224,7 @@ async function ppRules() {
 async function ppBoss() {
   const b = await api("people_boss");
   if (b.none) return "";
+  if (!b.run) return ppHeadCoach(b);
   const goals = b.goals.length
     ? b.goals.map((g) => `<h3 class="pp-h3">${g.season}</h3><div class="items">${g.rows.map((r) => `<div class="item"><span class="when">${r.deal > 0 ? "Raised" : r.deal < 0 ? "Asked down" : "As set"}</span><span>${esc(r.words)} ${r.met === true ? '<span class="tag gold">Met</span>' : r.met === false ? '<span class="tag due">Missed</span>' : r.now ? '<span class="tag soft">On track</span>' : '<span class="tag soft">Not yet</span>'}</span></div>`).join("")}</div>`).join("")
     : stEmpty("", "No goals yet.");
@@ -230,6 +235,15 @@ async function ppBoss() {
   return `<div class="grid2"><div class="col">${ppCastCard(b.boss, `<div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet" ${b.canRequest ? "" : `disabled title="You saw ${P.him} less than a month ago"`}>Ask for a meeting</button></div>`)}
       <section class="panel"><h2>Goals</h2>${goals}</section></div>
     <div class="col"><section class="panel"><h2>What you've asked for</h2>${asks}</section><section class="panel"><h2>Meetings</h2>${meet}</section>${others ? `<section class="panel"><h2>Above and around ${P.him}</h2>${others}</section>` : ""}</div></div>`;
+}
+// An assistant answers to his head coach: who he is, where you stand with
+// him, what your job covers, and a word with him.
+function ppHeadCoach(b) {
+  const c = b.boss;
+  return `<div class="grid2"><div class="col"><section class="panel pp-person"><div class="pp-person-top">${face({ name: c.name, colors: null }, 64)}<div><div class="st-label">${esc(c.title)}</div><p class="bigline">${rich(c.link)}</p><p class="muted small">${c.age} · in the job since ${c.since} · ${rich(b.team.link)}</p></div></div>
+      <div class="kv"><dt>Where you stand</dt><dd>${esc(c.trust.words)}</dd><dt>Your job covers</dt><dd>${esc(b.controls)}</dd></div>
+      <div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet">Ask him for a word</button></div></section></div>
+    <div class="col"><section class="panel"><h2>Whose call it is</h2><p>The staff, the team’s rules, discipline, the press and the people above are his. If you see something you’d do differently, tell him.</p></section></div></div>`;
 }
 function ppCastCard(c, extra = "") {
   const rep = (c.reputation || []).map((r) => `<li>${esc(r)}</li>`).join("");
@@ -248,7 +262,7 @@ async function ppNetwork() {
     { k: "last", t: "Last talked", l: true, f: (x) => esc(x.last || "—"), v: (x) => x.last || "" },
     { k: "record", t: "His word", l: true, tip: "Tips he sent you that have settled, and how many held up.", f: (x) => (x.record ? esc(x.record) : '<span class="muted">—</span>'), v: (x) => x.record || "" },
     { k: "balance", t: "Favours", tip: "Plus: he owes you. Minus: you owe him.", f: (x) => (x.balance > 0 ? `<span class="delta up">+${x.balance}</span>` : x.balance < 0 ? `<span class="delta down">${x.balance}</span>` : "") },
-    { k: "reach", t: "", f: (x) => x.coach == null ? "" : `<span class="hrg-acts"><button class="st-btn small glass" data-act="ppreach" data-id="${x.coach}" ${x.recent >= 3 ? 'title="You\'ve called him a lot this month"' : ""}>Reach out</button><button class="st-btn small glass" data-act="hrhire" data-id="${x.coach}" title="Interview him or make an offer for a job you have open">Hire</button></span>`, v: () => 0 },
+    { k: "reach", t: "", f: (x) => x.coach == null ? "" : `<span class="hrg-acts"><button class="st-btn small glass" data-act="ppreach" data-id="${x.coach}" ${x.recent >= 3 ? 'title="You\'ve called him a lot this month"' : ""}>Reach out</button>${n.run ? `<button class="st-btn small glass" data-act="hrhire" data-id="${x.coach}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}</span>`, v: () => 0 },
   ];
   const ledger = n.ledger.length ? `<div class="items">${n.ledger.map((f) => `<div class="item"><span class="when">${esc(f.date)}</span><span>${f.asked ? "You asked" : "He asked"}: ${rich(f.words)} · ${rich(f.who)}</span></div>`).join("")}</div>` : stEmpty("", "No favours either way yet.");
   const interest = n.interest.length ? `<div class="items">${n.interest.map((i) => `<div class="item"><span class="when">${i.year}</span><span>${rich(i.team)}: ${rich(i.words)}</span></div>`).join("")}</div>` : stEmpty("", "Nobody has asked about you.", "Win, and they will.");
@@ -417,7 +431,10 @@ screens.people_staff = async (a) => {
   }
   // The office's old tab names still open where they lived.
   const was = { "Your staff": "Contracts", "Support staff": "Contracts" }[a && a.tab];
-  const tab = tabOf("pstab", PS_TABS, was ? { ...a, tab: was } : a);
+  // Hiring is the head coach's: an assistant sees the staff and can tell
+  // him what he thinks.
+  const psTabs = x.run ? PS_TABS : PS_TABS.filter((t) => t !== "Hiring");
+  const tab = tabOf("pstab", psTabs, was ? { ...a, tab: was } : a);
   title("Your staff", tab);
   let body = "";
   if (tab === "Quality") {
@@ -441,6 +458,7 @@ screens.people_staff = async (a) => {
       { k: "family", t: "At home", l: true, wrap: true, hide: true },
       { k: "act", t: "", f: (r) => `<button class="st-btn small glass" data-act="ppraise" data-id="${r.coach}">Raise</button> <button class="st-btn small glass" data-act="ppfire" data-id="${r.coach}" data-name="${esc(plainText(r.link))}">Let go</button> ${pmvBtn(r)}`, v: () => 0 },
     ];
+    if (!x.run) cols.pop();
     // Graduate assistants, analysts and quality control (C36): year to
     // year, so letting one go owes nothing and opens the post.
     const jcols = [
@@ -455,18 +473,20 @@ screens.people_staff = async (a) => {
       { k: "trust", t: "With you", l: true, f: (r) => esc(r.trust || "New") },
       { k: "act", t: "", f: (r) => `<button class="st-btn small glass" data-act="ppraise" data-id="${r.coach}">Raise</button> <button class="st-btn small glass" data-act="ppfire" data-junior="1" data-id="${r.coach}" data-name="${esc(plainText(r.link))}">Let go</button> ${pmvBtn(r)}`, v: () => 0 },
     ];
-    const jopen = (x.juniorPosts || []).filter((p) => p.open > 0);
+    if (!x.run) jcols.pop();
+    const jopen = x.run ? (x.juniorPosts || []).filter((p) => p.open > 0) : [];
     const jhead = x.level === "nfl" ? "Quality control" : "Graduate assistants and analysts";
     const juniors = (x.juniorPosts || []).length ? `<section class="panel"><h2>${jhead} <small>${x.juniors.length} · year to year${jopen.length ? ` · open: ${jopen.map((p) => `${p.open} ${esc(p.name.toLowerCase())}`).join(", ")} <a class="link" data-act="tab" data-key="pstab" data-t="Hiring">fill ›</a>` : ""}</small></h2>${table("ps-juniors", jcols, x.juniors, { empty: "Nobody in these posts.", tools: false })}</section>` : "";
-    body = `<section class="panel"><h2>Your assistants <small>${x.rows.length}${x.owed ? ` · still owed to coaches you let go: ${esc(x.owed)}` : ""}</small></h2>${table("ps-staff", cols, x.rows, { empty: x.level === "hs" ? "Your high school staff is below." : "No assistants." })}</section>
+    const whose = x.run ? "" : `<p class="muted">Hiring, pay and letting a coach go are ${esc(x.headCoach)}’s calls. Your job covers ${esc(x.controls)}.</p>`;
+    body = `${whose}<section class="panel"><h2>${x.run ? "Your assistants" : "The staff"} <small>${x.rows.length}${x.owed ? ` · still owed to coaches you let go: ${esc(x.owed)}` : ""}</small></h2>${table("ps-staff", cols, x.rows, { empty: x.level === "hs" ? "Your high school staff is below." : "No assistants." })}</section>
       ${juniors}<section class="panel"><h2>Support staff and the rest of the building</h2>${table("ps-support", [{ k: "title", t: "Job", l: true }, { k: "name", t: "Name", l: true, f: (r) => (r.link ? rich(r.link) : esc(r.name)) }, { k: "age", t: "Age" }, { k: "since", t: "Since" }, { k: "subject", t: "Teaches", l: true, f: (r) => esc(r.subject || "") }, { k: "pay", t: "Pay" }], x.support, { tools: false, empty: "Nobody on file." })}</section>`;
   } else if (tab === "Hiring") {
     body = await hrSearch(x);
   } else {
     body = await hrWatch();
   }
-  const act = `${linkTo("people", {}, "Meetings ›")}<button class="st-btn small primary" data-act="tab" data-key="pstab" data-t="Hiring">Find a coach</button>`;
-  return `<div class="pad sl rr">${pageHead({ kicker: `${rich(x.team.link)}${S.status && S.status.today ? ` · ${esc(S.status.today)}` : ""}`, title: "Your staff", actions: act, goto: gotoFor("people_staff", a, x) })}${retention}${tabs("pstab", PS_TABS, tab)}<div class="tabbody">${body}</div></div>`;
+  const act = `${linkTo("people", {}, "Meetings ›")}${x.run ? '<button class="st-btn small primary" data-act="tab" data-key="pstab" data-t="Hiring">Find a coach</button>' : '<button class="st-btn small primary" data-act="ppbossmeet">Ask your head coach for a word</button>'}`;
+  return `<div class="pad sl rr">${pageHead({ kicker: `${rich(x.team.link)}${S.status && S.status.today ? ` · ${esc(S.status.today)}` : ""}`, title: "Your staff", actions: act, goto: gotoFor("people_staff", a, x) })}${retention}${tabs("pstab", psTabs, tab)}<div class="tabbody">${body}</div></div>`;
 };
 GOTO.people_staff = () => [["People", "people"], ["Planned moves", "planned"], ["Network", "people", { tab: "Network" }], ["Your profile", "you"]];
 {

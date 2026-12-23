@@ -1401,7 +1401,7 @@ pub(crate) fn post_routine(w: &mut World, d: Date, line: String) {
 
 /// A weekly digest's letter from your recruiting office before its lines
 /// are folded in, stamped 8 AM on its Monday.
-fn digest(w: &World, id: u64, day: Date, open: &str) -> Mail {
+pub(crate) fn digest(w: &World, id: u64, day: Date, open: &str) -> Mail {
     let you = crate::world::folk::scene::your_name(w);
     Mail {
         id,

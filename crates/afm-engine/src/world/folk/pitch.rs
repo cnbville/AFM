@@ -2492,6 +2492,15 @@ fn change_of(w: &World, t: &Talk, ev: Kind, coach: bool) -> Option<String> {
     sheet.get(ev).map(|pt| change_words(ev, pt, coach))
 }
 
+/// What his family's call is about, said to you as the coach: "the talk
+/// about your job", "an offer from Alabama" (the list of who asks for you,
+/// the letters).
+pub fn family_about_words(w: &World, s: &Scene) -> Option<String> {
+    let (ev, _) = reach::family_about(s)?;
+    let t = talk(w, s)?;
+    change_of(w, &t, ev, true).map(|x| super::plain(&x))
+}
+
 /// What his family's call is about, for his own card: the change at the
 /// coach's school, in plain words (talk arguments, fixed along the way 1).
 pub fn family_change(w: &World, s: &Scene) -> Option<String> {

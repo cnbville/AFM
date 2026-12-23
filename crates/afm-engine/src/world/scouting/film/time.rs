@@ -477,8 +477,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
     if long >= 10 && since >= 180 {
         w.scouting.film.word = Some(d);
         if let Some(t) = crate::world::folk::Team::seat(w) {
-            let b = crate::world::folk::boss::boss(w, t);
-            w.folk.mine.nudge(b.key(), 0.02);
+            crate::world::folk::boss::nudge(w, t, 0.02);
         }
         crate::world::folk::post_mine(
             w,
