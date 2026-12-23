@@ -120,6 +120,74 @@ fn a_stronger_office_teaches_more_and_watches_more() {
     assert_eq!(office::sees(&w, &hs), 0.0);
 }
 
+/// What the Compliance screen shows and sets (lane IS1): each backing's
+/// people and strength are what the office comes to, its cost is on the
+/// books, and a team that isn't yours any more goes back to a standard one.
+#[test]
+fn your_backing_costs_what_its_plan_says_and_ends_with_your_seat() {
+    use crate::world::finance::college::{self as fin, ADMIN};
+    let mut w = world("college");
+    let Some(Team::College(mine)) = Team::seat(&w) else { panic!("a college seat") };
+    let who = Who::Prog(mine);
+    let plans = office::plans(&w).expect("a college seat's plans");
+    assert_eq!(plans[1].extra, 0.0, "a standard office is in the budget: {plans:?}");
+    assert!(plans[0].extra <= 0.0 && plans[2].extra > 0.0, "{plans:?}");
+    assert!(plans[0].score < plans[2].score, "{plans:?}");
+    if w.finance.college[mine].now.year == 0 {
+        fin::open_year(&mut w, mine, 2036);
+    }
+    let month = |w: &mut World| {
+        let before = w.finance.college[mine].now.l[ADMIN];
+        fin::month(w, 9);
+        (w.finance.college[mine].now.l[ADMIN] - before) as f64
+    };
+    let plain = month(&mut w);
+    for p in plans {
+        office::back(&mut w, p.backing);
+        assert_eq!(1 + office::of(&w, who).staff.len(), p.people, "{p:?}");
+        assert!((office::score(&w, who) - p.score).abs() < 1e-9, "{p:?}");
+        let paid = month(&mut w) - plain;
+        let want = p.extra / 12.0;
+        assert!((paid - want).abs() < want.abs() * 0.05 + 5.0, "{p:?}: {paid} against {want}");
+    }
+    // You leave: at the office's next year it is a standard one again.
+    assert_eq!(office::backing(&w, who), Backing::Full);
+    w.seat = None;
+    assert_eq!(office::backing(&w, who), Backing::Standard);
+    let ys = people::yardstick(&w);
+    office::yearly(&mut w, &ys);
+    assert_eq!(office::of(&w, who).backing, Backing::Standard);
+    assert_eq!(office::of(&w, who).staff.len() + 1, plans[1].people);
+}
+
+/// The record the screen shows is the one a decision reads: a clean school
+/// has no case in ten years, two of its own small reports make a history,
+/// and a strong office adds its marks and keeps the head coach from
+/// answering for his staff.
+#[test]
+fn a_program_s_record_reads_its_office_and_its_reports() {
+    use crate::world::infractions::case::{self, Factor};
+    let mut w = world("college");
+    let Some(Team::College(mine)) = Team::seat(&w) else { panic!("a college seat") };
+    w.programs[mine].support.compliance.director.rating = 3;
+    w.programs[mine].support.compliance.staff.clear();
+    let weak = case::record(&w, mine);
+    assert_eq!(weak.factors, vec![Factor::NoPrior], "{weak:?}");
+    let o = &mut w.programs[mine].support.compliance;
+    o.director.rating = 18;
+    o.staff.resize(11, o.director.clone());
+    let man = w.programs[mine].position_coaches.iter().flatten().next().copied().unwrap_or(0);
+    for _ in 0..2 {
+        hear(&mut w, RuleId::ImpermissibleContact, Org::Program(mine), Party::Coach(man), false);
+    }
+    let strong = case::record(&w, mine);
+    for f in [Factor::Cooperation, Factor::LevelThreeHistory, Factor::Monitoring, Factor::NoPrior] {
+        assert!(strong.factors.contains(&f), "{strong:?}");
+    }
+    assert_eq!(strong.reports, 2);
+    assert!(strong.answers < weak.answers, "{strong:?} {weak:?}");
+}
+
 /// An act at a place with the office hearing it, from a man inside.
 fn hear(w: &mut World, rule: RuleId, at: Org, by: Party, willful: bool) -> (u32, inf::Lead) {
     let mut a = inf::Act::new(w, rule, at, by);
