@@ -725,3 +725,12 @@ fn cfp_season(w: &World, cs: &crate::world::college::CollegeSeason) -> String {
 pub fn academy_applicant(p: &crate::world::Person) -> bool {
     crate::world::recruiting::academy_applicant(p)
 }
+
+/// The rest of this season's high school games on the stand-in, for a
+/// measure that reads no high school game (`hs_engine_years` holds back the
+/// seasons after it).
+pub fn hs_stand_in(w: &mut crate::world::World) {
+    if let Some(hs) = &mut w.hs_season {
+        hs.on_engine = false;
+    }
+}

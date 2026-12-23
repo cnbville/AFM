@@ -44,6 +44,9 @@ pub enum NewsKind {
     /// A head coach's hot seat: it starts, carries into a new season or
     /// cools (`staff::midseason`).
     CoachSeat,
+    /// A head coach takes over a side's play calling or hands it on
+    /// (`staff::calls`).
+    PlayCalling,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]

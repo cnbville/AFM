@@ -137,6 +137,8 @@ fn an_ai_coach_out_has_a_stand_in() {
     let mut w = seat("college");
     let q = other_fbs(&w, None);
     let (h, o, dc) = (w.programs[q].head_coach.unwrap(), w.programs[q].oc.unwrap(), w.programs[q].dc.unwrap());
+    // A head coach who calls neither side himself.
+    w.coaches[h].calls = Default::default();
     let d = spring(&w, Weekday::Mon);
     w.today = d;
     assert_eq!(you::head_for(&w, Employer::College(q), Some(h)), Some(h));
