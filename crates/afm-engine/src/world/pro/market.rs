@@ -3078,10 +3078,11 @@ pub(crate) fn claims(w: &mut World, d: Date) {
     for (i, _) in list {
         w.people[i].pro.as_mut().unwrap().on_waivers = false;
         let from = w.people[i].pro.as_ref().unwrap().former;
-        let pos = w.people[i].player.position;
         let mut claimed = None;
         // The claim you put in yourself is not your staff's act.
         let mut by_you = false;
+        // Your staff asked you about him: he waits a day on the wire.
+        let mut held = false;
         for &t in &order {
             if Some(t) == from {
                 continue;
@@ -3098,51 +3099,26 @@ pub(crate) fn claims(w: &mut World, d: Date) {
                     continue;
                 }
             }
-            let g = grade(w, t, i);
-            let active: Vec<usize> = w.clubs[t]
-                .roster
-                .iter()
-                .copied()
-                .filter(|&j| {
-                    w.people[j].player.position == pos
-                        && w.people[j].pro.as_ref().is_some_and(|c| c.status == Status::Roster && c.out_weeks == 0)
-                })
-                .collect();
-            let worst = active.iter().copied().min_by(|&a, &b| grade(w, t, a).total_cmp(&grade(w, t, b)));
-            let worst_g = worst.map_or(0.0, |j| grade(w, t, j));
-            let short = active.len() < depth_slots(pos).roster;
-            let upgrade = g >= worst_g + 2.0 || (short && g >= 60.0);
-            // At its limit a club lets its worst player there go only if his
-            // release frees cap room: a claim never costs a club dead money
-            // beyond the release's savings (real: the spot goes to a cheap
-            // deal, and a claim must fit under the cap). Before, the worst
-            // by grade went whatever he was owed: a 2023 test world's
-            // Dolphins let a receiver go five months into a $158M extension
-            // for a claim, $109M of dead money, and cut to 9 players on
-            // opening day still over the cap.
-            let full = w.clubs[t].roster.len() >= limit;
-            let saves =
-                |j: usize| {
-                    w.people[j].pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| {
-                        if k.team == t { k.cut_savings(year, d, super::after_june1(w, d)) } else { 0.0 }
-                    })
-                };
-            let drop = if full {
-                active
-                    .iter()
-                    .copied()
-                    .filter(|&j| saves(j) >= 0.0 && (short || g >= grade(w, t, j) + 2.0))
-                    .min_by(|&a, &b| grade(w, t, a).total_cmp(&grade(w, t, b)))
-            } else {
-                None
-            };
-            let room = !full || drop.is_some();
-            let freed = drop.map_or(0.0, saves);
-            let cost = w.people[i].pro.as_ref().unwrap().contract.as_ref().map_or(0.0, |k| k.cap_hit(year));
-            if upgrade && room && space(w, t, year) + freed > cost {
-                claimed = Some((t, drop));
-                break;
+            let Some(drop) = club_claim(w, t, i, limit, d) else { continue };
+            // Your staff doesn't let a starter or a captain of yours go on
+            // its own: it asks you, and holds its claim a day for your word.
+            if fo::seat_head_club(w, t)
+                && let Some(j) = drop
+                && (starter(w, t, j) || w.clubs[t].captains.contains(&j))
+            {
+                if !w.front_office.roster.asked.contains(&w.people[i].player.id) {
+                    ask_claim(w, t, i, j, d);
+                    held = true;
+                    break;
+                }
+                // You let it lapse: the staff passes on him.
+                continue;
             }
+            claimed = Some((t, drop));
+            break;
+        }
+        if held {
+            continue;
         }
         let Some((t, drop)) = claimed else {
             // He clears waivers: his old team owes what was guaranteed.
@@ -3180,13 +3156,32 @@ pub(crate) fn claims(w: &mut World, d: Date) {
         w.clubs[t].roster.push(i);
         if !by_you {
             let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
-            let why = format!("{}, a {pos} it grades above your worst man at the spot", fo::report::read_words(w, i));
-            fo::report::club(
+            let mut why = format!("{}, a {pos}", fo::report::read_words(w, i));
+            let what = match drop {
+                Some(j) => {
+                    let (gone, gpos) = (w.people[j].name.clone(), w.people[j].player.position.name());
+                    why += &if gpos == pos {
+                        format!(", over {gone}: {}", fo::report::read_words(w, j))
+                    } else {
+                        format!(
+                            " for a thin spot; {gone}, a {gpos} with depth behind him: {}",
+                            fo::report::read_words(w, j)
+                        )
+                    };
+                    format!("Claimed {nm} off waivers and let {gone} go")
+                }
+                None => {
+                    why += ", into an open place on the 53";
+                    format!("Claimed {nm} off waivers")
+                }
+            };
+            fo::report::club_swap(
                 w,
                 t,
                 Duty::Waivers,
                 Some(i),
-                format!("Claimed {nm} off waivers"),
+                drop,
+                what,
                 why,
                 fo::report::Door::to("fo_moves", "Take waivers back, or release him"),
             );
@@ -3200,6 +3195,156 @@ pub(crate) fn claims(w: &mut World, d: Date) {
             crate::world::storylines::decided::How::Claimed,
         );
     }
+}
+
+/// How sure a club must be of a man it only saw on tape and in preseason
+/// before it claims him: his read less this many of its own read's doubt
+/// (`read_doubt`, one standard deviation). Every one of 31 clubs reads a
+/// cut man its own way, so the one that reads him highest has usually
+/// read him high (the winner's curse); real clubs know the club that cut
+/// him saw him every day of camp.
+pub const CLAIM_DOUBT: f64 = 1.0;
+
+/// What a man already on the club is worth over an equal one off the
+/// wire: he knows the playbook, the calls and the special teams jobs
+/// (the practice squad's call-ups give their own man a point, `squad`).
+pub const CLAIM_PLAYBOOK: f64 = 2.0;
+
+/// The least a club takes off the wire for a spot short of healthy men
+/// (the rule's old floor).
+pub const CLAIM_FLOOR: f64 = 60.0;
+
+/// Whether player `j` starts for club `t` at his spot on its depth chart.
+fn starter(w: &World, t: usize, j: usize) -> bool {
+    let pos = w.people[j].player.position;
+    w.clubs[t].depth.get(pos.index()).is_some_and(|l| l.iter().take(depth_slots(pos).starters).any(|&x| x == j))
+}
+
+/// A club staff's claim on player `i` on the wire (every AI club's, and
+/// yours when your staff holds waivers): Some(the man it lets go, if it
+/// must) when it puts one in.
+///
+/// The claim must beat the man it costs, by what the club can be sure of:
+/// its read of the new man less its doubt about him (`CLAIM_DOUBT`)
+/// against the man he would push off the 53, who knows the playbook
+/// (`CLAIM_PLAYBOOK`), and against the best healthy man on its own squad
+/// at the spot, whom it could sign up instead. A spot with too few healthy
+/// men on the 53 takes a man worth `CLAIM_FLOOR`, and the man let go comes
+/// from a spot with men to spare, so the spot is filled once; a club with
+/// no such man doesn't claim. A full 53 counts only the men on it (the
+/// practice squad and injured reserve sit outside it), and the man let go
+/// must free cap room: a claim never costs a club dead money beyond the
+/// release's savings (a 2023 test world's Dolphins let a receiver go five
+/// months into a $158M extension for a claim, $109M of dead money).
+///
+/// Before (the screen gaps read and the front office read, 2026-12-22): a
+/// short spot let its own worst man go whatever he was, so the spot stayed
+/// short and the next claim let the next man go (47 claims and 15 of the
+/// 53 gone at one club on the day after the final cuts, two captains among
+/// them); the practice squad made every club full; and any man 2 points
+/// over a club's worst at the spot was claimed, 443 to 727 on that day
+/// across the league, real 33.
+fn club_claim(w: &World, t: usize, i: usize, limit: usize, d: Date) -> Option<Option<usize>> {
+    let year = w.year;
+    let pos = w.people[i].player.position;
+    let playbook = CLAIM_PLAYBOOK;
+    let sure = grade(w, t, i) - CLAIM_DOUBT * super::read_doubt(w, t, i);
+    let healthy = |j: usize, s: Status| w.people[j].pro.as_ref().is_some_and(|c| c.status == s && c.out_weeks == 0);
+    let at = |p: Position, s: Status| -> Vec<usize> {
+        w.clubs[t].roster.iter().copied().filter(|&j| w.people[j].player.position == p && healthy(j, s)).collect()
+    };
+    let active = at(pos, Status::Roster);
+    let short = active.len() < depth_slots(pos).roster;
+    let on_53 = super::count(w, t, Status::Roster)
+        + if d >= w.dates.league_year.date && d < w.dates.cutdown.date {
+            super::count(w, t, Status::Reserve)
+        } else {
+            0
+        };
+    let full = on_53 >= limit;
+    let saves = |j: usize| {
+        w.people[j]
+            .pro
+            .as_ref()
+            .and_then(|c| c.contract.as_ref())
+            .map_or(0.0, |k| if k.team == t { k.cut_savings(year, d, super::after_june1(w, d)) } else { 0.0 })
+    };
+    let worst =
+        |v: &[usize]| v.iter().copied().min_by(|&a, &b| grade(w, t, a).total_cmp(&grade(w, t, b)).then(a.cmp(&b)));
+    let drop = {
+        // His own squad's best at the spot, whom the club could sign up.
+        let squad = at(pos, Status::PracticeSquad).iter().map(|&j| grade(w, t, j) + playbook).fold(f64::MIN, f64::max);
+        if sure < squad {
+            return None;
+        }
+        if short {
+            if sure < CLAIM_FLOOR {
+                return None;
+            }
+            if full {
+                // The man let go comes from a spot with men to spare.
+                let spare: Vec<usize> = w.clubs[t]
+                    .roster
+                    .iter()
+                    .copied()
+                    .filter(|&j| {
+                        let p = w.people[j].player.position;
+                        p != pos
+                            && healthy(j, Status::Roster)
+                            && saves(j) >= 0.0
+                            && at(p, Status::Roster).len() > depth_slots(p).roster
+                            && sure >= grade(w, t, j) + playbook
+                    })
+                    .collect();
+                Some(worst(&spare)?)
+            } else {
+                None
+            }
+        } else {
+            let j = worst(&active)?;
+            if sure < grade(w, t, j) + playbook {
+                return None;
+            }
+            if full {
+                // The man he beats goes, if his release frees cap room;
+                // else the next worst he beats.
+                let v: Vec<usize> =
+                    active.iter().copied().filter(|&j| saves(j) >= 0.0 && sure >= grade(w, t, j) + playbook).collect();
+                Some(worst(&v)?)
+            } else {
+                None
+            }
+        }
+    };
+    let freed = drop.map_or(0.0, saves);
+    let cost = w.people[i].pro.as_ref().unwrap().contract.as_ref().map_or(0.0, |k| k.cap_hit(year));
+    (space(w, t, year) + freed > cost).then_some(drop)
+}
+
+/// Your staff would claim player `i` off the wire, but the man it would
+/// let go is a starter or a captain of yours (`j`): it asks you first. He
+/// waits a day on the wire for your word, and the ask is on what needs you
+/// until his claim is due; leave it and the staff passes on him.
+fn ask_claim(w: &mut World, t: usize, i: usize, j: usize, d: Date) {
+    let id = w.people[i].player.id;
+    w.front_office.roster.asked.push(id);
+    w.people[i].pro.as_mut().unwrap().on_waivers = true;
+    w.market.waivers = true;
+    fo::roster::waived(&mut w.front_office, id, d);
+    let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
+    let (gone, gpos) = (w.people[j].name.clone(), w.people[j].player.position.name());
+    let role = match (starter(w, t, j), w.clubs[t].captains.contains(&j)) {
+        (true, true) => "a starter and a captain",
+        (true, false) => "a starter",
+        _ => "a captain",
+    };
+    let text = format!(
+        "Your staff wants to claim {pos} {nm} off waivers ({}). Your 53 is full, and the man it would let go is {gpos} {gone}, {role} ({}). It won't let him go without your word: put the claim in yourself on the waiver wire, letting {gone} go, or leave it and the staff passes on {nm}.",
+        fo::report::read_words(w, i),
+        fo::report::read_words(w, j),
+    );
+    let by = fo::roster::claim_due(w, id);
+    fo::tell_due(w, d, text, &[i, j], by, format!("Your staff passes on {nm} and keeps {gone}."));
 }
 
 /// The waiver order: worst record first (last season's draft order until

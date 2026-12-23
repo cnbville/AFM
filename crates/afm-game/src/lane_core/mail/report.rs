@@ -40,10 +40,19 @@ fn keys(d: Duty) -> u16 {
 /// One act as a table row: the duty, what was done (the man linked), why,
 /// and the door.
 fn row(a: &Act) -> Vec<String> {
-    let what = match &a.who {
+    let mut what = match &a.who {
         Some((id, name)) => a.what.replacen(name.as_str(), &links::player(*id, name), 1),
         None => a.what.clone(),
     };
+    // The man let go for it, linked too: who came and who left side by
+    // side (a waiver claim at a full 53).
+    if let Some((id, name)) = &a.gone {
+        let link = links::player(*id, name);
+        what = match what.rfind(name.as_str()) {
+            Some(k) => format!("{}{link}{}", &what[..k], &what[k + name.len()..]),
+            None => what,
+        };
+    }
     let door =
         if a.door.screen.is_empty() { String::new() } else { format!("[[s:{}|{}]]", a.door.screen, a.door.text) };
     let why = afm_engine::text::upper_first(&a.why);
@@ -81,7 +90,7 @@ pub(super) fn morning(pen: &mut Pen, from: Date, to: Date) {
         m.table = std::iter::once(vec!["Duty".into(), "Done".into(), "Why".into(), "Your move".into()])
             .chain(acts.iter().map(|a| row(a)))
             .collect();
-        m.ids = acts.iter().filter_map(|a| a.who.as_ref().map(|x| x.0)).collect();
+        m.ids = acts.iter().flat_map(|a| a.who.iter().chain(a.gone.iter()).map(|x| x.0)).collect();
         m.count = n as u32;
         m.keys = STAFF | acts.iter().fold(0, |k, a| k | keys(a.duty));
         m.loud = 1;

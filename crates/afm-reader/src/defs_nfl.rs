@@ -902,7 +902,7 @@ pub const CHECKS: &[Check] = &[
         years: None,
         detail: None,
         real: Real::None(
-            r#"the real figure we have (25-40 claims a year, from memory) counts only the claims after the final cutdown; the world counts every claim of the year"#,
+            r#"the real figures we have count only the claims after the final cutdown (33 in 2026, Pro Football Network; 24 another year); the world counts every claim of the year (`waiver_check` reads the cutdown's day apart)"#,
         ),
         tol: (0.3, 0.7, 0.0),
         needs: W,
