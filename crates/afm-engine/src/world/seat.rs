@@ -1307,6 +1307,7 @@ impl World {
             Job::Other(f) => Some(Employer::Other(f)),
             Job::Unemployed => None,
         };
+        self.storylines.watch.held = true;
         let id = super::staff::take_seat_with(self, you, employer, role, exit);
         self.seat = Some(match job {
             Job::HighSchool(s) => {
@@ -1363,6 +1364,11 @@ impl World {
             && super::staff::holder(self, e, Role::HeadCoach) == Some(id)
         {
             super::staff::interim::start(self, id);
+        }
+        // The news of it, now that your seat is set: he is out, you are in.
+        self.storylines.watch.held = false;
+        if let Some(e) = employer {
+            super::storylines::decided::staff(self, e);
         }
         let home = employer.and_then(|e| super::front_office::market::state_of(self, e));
         if let Some(c) = self.career.as_mut() {
