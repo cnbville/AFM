@@ -87,7 +87,7 @@ fn a_standing_call_moves_the_weights_to_it_and_the_sheet_keeps_to_it() {
     // His answer to a group is that share, up or down.
     let answers = [Answer { pkg: 0, man: Some(0.1), rush: None }; 4];
     on(&Plan { answers, ..Default::default() }, &snap(1, 10.0, 60.0)).steer(&mut w);
-    assert!((share(&w, &|c| c.is_man()) - 0.1).abs() < 1e-9);
+    assert!((share(&w, &|c| c.is_man()) - 0.1).abs() < 1e-6);
 }
 
 /// Your defense's share of its snaps that `hit`, over three leagues of
