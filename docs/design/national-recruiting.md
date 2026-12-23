@@ -141,6 +141,12 @@ Each stage of the loop has its own national channels:
 - **Real:** regional combines are open to any kid who pays. Their results are public.
 - **In the game:** regional showcases (`times.rs`, `regional`) take any kid whose family can make the trip, not only rated ones, offers or fast track times. Results are public in Find. A staff man at one sees every kid there, sorted by your instruction.
 - **Example:** "Dallas regional: 640 tested. Your man's sheet has a 6-4 safety with a 38-inch vertical and no stars."
+- **Built 2026-12-23** (thread "Add the open combine circuit"; `world/combines.rs`, `world/scouting/combines.rs`; how it works: `docs/reference/how-it-works/recruiting.md`, "Recorded times", and `scouting.md`, "The open combine circuit"). Your staff's side is your college seat only; the AI gets it with NR15.
+  - The circuit: 14 Sundays in the Rivals circuit's 2019 cities and order, open to any kid of the next three classes who can make the trip. Real crowds, read in search results: Dallas 1,530 (24 March 2018), Chicago and Tampa more than 1,200, Miami nearly 1,000, Charlotte more than 700; more than 18,000 kids in 2019 over 14 combines and 12 invitation camps; Nike 14,000 at 17 events in 2009. Free or about $50.
+  - Everyone is measured and tested (forty, split, vertical, broad, shuttle, 3-cone, height, weight, arm, hand, wingspan) and the results are public that night. Find reads them for any kid, stars or not, and can list everyone at a city.
+  - **Different from the design above:** an FBS staff can't send a man. The NCAA barred football staffs from testing events on 1 August 2006 (Proposal 2005-151), and the FBS still is (2025-26 Division I Manual, 13.1.7.4.2.1). So an FBS staffer reads the posted sheet and pulls the film of the ones it puts first. FCS staffs (from 2008), Division II and III, NAIA and junior college staffs send the area's man when the city is a drive away, and he sees every kid there. Before August 2006 every staff may. Both are sorted by your department's instruction.
+  - Measured with `camp_check <world> combines` on the full-size seed 421 world (1 January 2026): MEASURED
+  - Sizes proposed, not confirmed.
 
 ### NR12: track meets and basketball circuits
 
@@ -198,3 +204,4 @@ One lane a fresh thread; lanes with no arrow between them run at once. The waves
 - NR2 built 2026-12-10 (above), under the coordinator's proxy: sizes proposed, not confirmed.
 - NR9 built 2026-12-22 (above), on Cain's go for the engine threads: sizes proposed, not confirmed.
 - NR10 built 2026-12-23 (above), on the coordinator's start: sizes proposed, not confirmed.
+- NR11 built 2026-12-23 (above), on the coordinator's start: sizes proposed, not confirmed.

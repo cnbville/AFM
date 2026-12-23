@@ -2,9 +2,10 @@
 //! sprint a high schooler runs where someone holds a watch or a laser,
 //! stored on the day he runs it with the event, how it was timed and
 //! where. Spring track meets and the state meet (MileSplit and
-//! athletic.net print every result), the colleges' June camps, the
-//! recruiting sites' regional showcases and their national finals, and the
-//! forty his high school lists for him. Stars and offers read his speed
+//! athletic.net print every result), the colleges' June camps, the open
+//! combine circuit (`combines`) and the recruiting sites' national finals,
+//! and the forty his high school lists for him. A combine's whole posted
+//! sheet (size, jumps, shuttle and cone) is kept beside its times (`Mark`). Stars and offers read his speed
 //! and burst from these times (`seen`), never from his hidden future; a kid
 //! nobody timed is judged by how fast he looks on film.
 
@@ -12,6 +13,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::combines::{self, Mark, Stop};
 use super::season::{key_normal, key_uniform};
 use super::{Person, Stage, World};
 use crate::attributes::Attr;
@@ -52,7 +54,8 @@ pub enum At {
     StateMeet,
     /// A college's one-day camp, by program.
     Camp(u16),
-    /// A recruiting site's regional showcase.
+    /// A stop of the open combine circuit (`combines`); before it, a
+    /// recruiting site's regional showcase.
     Regional,
     /// The sites' national showcase finals.
     National,
@@ -80,12 +83,35 @@ pub struct Times {
     /// This spring's track runners (people indexes) and the year.
     #[serde(skip)]
     runners: (i32, Vec<usize>),
+    /// Every posted combine sheet (national recruiting NR11), by player id,
+    /// oldest first.
+    #[serde(default)]
+    pub marks: BTreeMap<u32, Vec<Mark>>,
 }
 
 impl Times {
     /// His times, oldest first.
     pub fn of(&self, id: u32) -> &[Time] {
         self.by_id.get(&id).map_or(&[], |v| v.as_slice())
+    }
+
+    /// His newest posted combine sheet.
+    pub fn mark(&self, id: u32) -> Option<&Mark> {
+        self.marks.get(&id).and_then(|v| v.last())
+    }
+
+    /// His posted sheet from a day's combine.
+    pub fn mark_on(&self, id: u32, d: Date) -> Option<&Mark> {
+        self.marks.get(&id).and_then(|v| v.iter().find(|m| m.date == d))
+    }
+
+    /// His laser time in an event on a day.
+    pub fn laser_on(&self, id: u32, event: Event, d: Date) -> Option<f64> {
+        self.of(id)
+            .iter()
+            .rev()
+            .find(|t| t.event == event && t.timed == Timed::Laser && t.date == d)
+            .map(|t| t.secs as f64)
     }
 }
 
@@ -218,25 +244,11 @@ pub fn track_dates(year: i32) -> (Date, Date, Date) {
     (first, last, Date::nth_weekday(year, 5, Weekday::Sat, 3))
 }
 
-/// The recruiting sites' regional showcases (S6d): eight Sundays from March
-/// to June, each in a football state, open to the rated kids within a long
-/// drive; and their national finals on the fourth Sunday of June (as The
-/// Opening and the Elite Series finals; proposed, not confirmed).
-pub fn showcase_dates(year: i32) -> ([(Date, &'static str); 8], Date) {
-    let sun = |m: u32, n: u32| Date::nth_weekday(year, m, Weekday::Sun, n);
-    (
-        [
-            (sun(3, 1), "TX"),
-            (sun(3, 3), "FL"),
-            (sun(4, 1), "GA"),
-            (sun(4, 3), "CA"),
-            (sun(5, 1), "OH"),
-            (sun(5, 3), "NC"),
-            (sun(6, 1), "LA"),
-            (sun(6, 3), "PA"),
-        ],
-        sun(6, 4),
-    )
+/// The recruiting sites' national showcase finals (S6d): the fourth Sunday
+/// of June, by invitation (as The Opening and the Elite Series finals;
+/// proposed, not confirmed). The open combines are `combines::stops`.
+pub fn finals_day(year: i32) -> Date {
+    Date::nth_weekday(year, 6, Weekday::Sun, 4)
 }
 
 /// The day the high schools send in their players' questionnaires (S6c).
@@ -254,11 +266,10 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if d == state {
         super::clock::timed("track", || state_meet(w, d));
     }
-    let (regionals, finals) = showcase_dates(y);
-    if let Some(&(_, host)) = regionals.iter().find(|r| r.0 == d) {
-        super::clock::timed("showcase", || regional(w, d, host));
+    if let Some(stop) = combines::stop_on(d) {
+        super::clock::timed("combines", || combine_day(w, d, &stop));
     }
-    if d == finals {
+    if d == finals_day(y) {
         super::clock::timed("showcase", || national(w, d));
     }
     if m == 6 {
@@ -270,11 +281,13 @@ pub(crate) fn day(w: &mut World, d: Date) {
     // A kid's times go with him when he leaves high school.
     if (m, dd) == (7, 1) {
         let people = &w.people;
-        w.times.by_id.retain(|&id, _| {
+        let here = |id: u32| {
             people
                 .binary_search_by_key(&id, |p| p.player.id)
                 .is_ok_and(|i| matches!(people[i].stage, Stage::HighSchool | Stage::PrepSchool))
-        });
+        };
+        w.times.by_id.retain(|&id, _| here(id));
+        w.times.marks.retain(|&id, _| here(id));
     }
 }
 
@@ -416,18 +429,24 @@ fn camp_age(p: &Person, y: i32) -> Option<f64> {
     }
 }
 
-/// A laser forty with its split, and your staff's look when he is on your board.
+/// A laser forty with its split; a combine posts his whole sheet too, and a
+/// kid on your board has it in his file that night: seen by a man of yours
+/// where the rule book lets one in (`combines::rule`), else off the sheet.
 fn test(w: &mut World, i: usize, at: At, d: Date, key: u64, mine: &[usize]) {
     run(w, i, Event::Forty, Timed::Laser, at, d, key);
     run(w, i, Event::Split, Timed::Laser, at, d, key ^ 0x5B17);
-    if matches!(at, At::Regional | At::National) && mine.binary_search(&i).is_ok() {
+    if matches!(at, At::Regional | At::National) {
+        let mark = Mark::take(&w.people[i], d, key ^ 0xD411);
         let id = w.people[i].player.id;
-        super::scouting::dept::add(w, id, super::scouting::readers::PERSONNEL, super::scouting::Kind::Showcase, d);
+        w.times.marks.entry(id).or_default().push(mark);
+        if mine.binary_search(&i).is_ok() {
+            super::scouting::dept::add(w, id, super::scouting::readers::PERSONNEL, super::scouting::Kind::Sheet, d);
+        }
     }
 }
 
-/// Your board's recruits, when you hold a college seat (a showcase is open
-/// to every staff, so yours sees the ones it follows).
+/// Your board's recruits, when you hold a college seat (a combine's sheet is
+/// public, so your staff reads the ones it follows).
 fn your_board(w: &World) -> Vec<usize> {
     let Some(super::scouting::readers::Staff::Program(prog)) = super::scouting::readers::seat_staff(w) else {
         return Vec::new();
@@ -437,41 +456,46 @@ fn your_board(w: &World) -> Vec<usize> {
     v
 }
 
-/// A regional showcase (S6d, minor bug 26): rated kids and the ones with
-/// offers or a fast track time, within about 500 miles, whose families can
-/// make the trip.
-fn regional(w: &mut World, d: Date, host: &str) {
-    let Some(hs) = w.states.iter().position(|s| s.code == host) else { return };
-    let key = regional_key(w, d);
+/// An open combine (national recruiting NR11; S6d and minor bug 26 before
+/// it): every kid who pays his way in is tested, and the sheet is posted.
+fn combine_day(w: &mut World, d: Date, stop: &Stop) {
+    let key = combine_key(w, d);
     let mine = your_board(w);
-    // Read on all cores, in person order (world speed lane).
-    use rayon::prelude::*;
-    let goes: Vec<usize> = (0..w.people.len())
-        .into_par_iter()
-        .with_min_len(4096)
-        .filter(|&i| regional_goes(w, &w.people[i], d, hs))
-        .collect();
-    for i in goes {
+    let goes = combine_crowd(w, stop);
+    for &i in &goes {
         test(w, i, At::Regional, d, key ^ 1, &mine);
     }
+    super::scouting::combines::day(w, stop, &goes);
 }
 
-fn regional_key(w: &World, d: Date) -> u64 {
+/// Who comes to a combine stop (people indexes, in order).
+pub(crate) fn combine_crowd(w: &World, stop: &Stop) -> Vec<usize> {
+    // Read on all cores, in person order (world speed lane).
+    use rayon::prelude::*;
+    (0..w.people.len()).into_par_iter().with_min_len(4096).filter(|&i| combine_goes(w, &w.people[i], stop)).collect()
+}
+
+fn combine_key(w: &World, d: Date) -> u64 {
     w.options.seed as u64 ^ 0x5E61_0000 ^ (d.0 as u64) << 20
 }
 
-/// Whether he goes to the regional showcase held on a day in a state (by
-/// index): `regional`'s own rule, so the clock on the choice (DL5) reads
-/// the day before it comes as the world will play it.
-pub(crate) fn regional_goes(w: &World, p: &Person, d: Date, host: usize) -> bool {
-    let y = d.year();
-    let Some(age) = camp_age(p, y) else { return false };
-    if super::geo::miles(host, p.home_state) > 500.0 {
-        return false;
-    }
-    let fast = best_100(w, p.player.id, y).is_some_and(|t| t <= 11.0);
-    let invited = p.stars >= 2 || !p.cal.offers.is_empty() || !p.cal.early_offers.is_empty() || fast;
-    invited && key_uniform(regional_key(w, d), p.player.id as u64) < 0.45 * age * (0.3 + 0.7 * p.bg.money)
+/// How likely a kid is to go to a combine stop (0 for a kicker or a kid too
+/// young or too old, who has his own camps or none).
+pub fn combine_odds(w: &World, p: &Person, stop: &Stop) -> f64 {
+    let y = stop.date.year();
+    let Some(age) = camp_age(p, y) else { return 0.0 };
+    let known = p.stars >= 2
+        || !p.cal.offers.is_empty()
+        || !p.cal.early_offers.is_empty()
+        || best_100(w, p.player.id, y).is_some_and(|t| t <= 11.0);
+    combines::odds(p, age, known, combines::miles(w, p, stop))
+}
+
+/// Whether he goes to a combine stop: the day's own rule, so the clock on
+/// the choice (DL5) reads the day before it comes as the world will play it.
+pub(crate) fn combine_goes(w: &World, p: &Person, stop: &Stop) -> bool {
+    let odds = combine_odds(w, p, stop);
+    odds > 0.0 && key_uniform(combine_key(w, stop.date), p.player.id as u64) < odds
 }
 
 /// The national finals (S6d): the next class's best 150 on the services'

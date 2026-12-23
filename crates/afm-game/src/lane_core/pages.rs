@@ -479,7 +479,10 @@ fn measurables(w: &World, k: usize) -> Vec<Value> {
 /// schooler's school listing until your staff has measured him.
 pub(crate) fn shown_body(w: &World, p: &afm_engine::world::Person, own: bool) -> (f64, f64) {
     let b = body_now(&p.player);
-    if own || !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || crate::reads::hs_tested(w, p.player.id) {
+    if own || !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || crate::reads::hs_tested(w, p.player.id)
+        // An open combine's posted sheet is public (national recruiting NR11).
+        || w.times.mark(p.player.id).is_some()
+    {
         (b.height, b.weight)
     } else {
         afm_engine::world::scouting::file::listed(&p.player)
@@ -509,7 +512,10 @@ pub(crate) fn times_rows(w: &World, p: &afm_engine::world::Person) -> Vec<Value>
             At::Meet => "Track meet".to_string(),
             At::StateMeet => "State meet".to_string(),
             At::Camp(j) => format!("{} camp", w.program_name(j as usize)),
-            At::Regional => "Regional showcase".to_string(),
+            At::Regional => {
+                let s = afm_engine::world::combines::event_name(w, p.player.id, t.date);
+                afm_engine::text::upper_first(s.trim_start_matches("the ").trim_start_matches("a "))
+            }
             At::National => "National showcase finals".to_string(),
             At::School => "School-listed".to_string(),
         };
