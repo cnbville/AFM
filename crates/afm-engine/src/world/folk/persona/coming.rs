@@ -522,6 +522,141 @@ pub fn meeting(w: &World, a: &Approach) -> Option<u32> {
         .filter(|id| w.folk.scenes.iter().any(|s| s.id == *id && !s.done))
 }
 
+/// Where an ask stands with you today, for the list of who asks for you
+/// (screen gaps 12-22, gap 8: every urgent row said "Continue holds for
+/// it" while Continue held for three of nineteen). Read from the book of
+/// who asked (`Memory::asked`) and the meeting it holds, never from the
+/// ask alone: an ask stays urgent in `comes` as long as what he came about
+/// stands (a portal talk until the day he decides), long after you heard
+/// him or your staff took it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wait {
+    /// A meeting that stops you has rung: Continue holds for it.
+    Now(u32),
+    /// A meeting is set for it, at a later hour or day; `stops` when it
+    /// will hold Continue on its hour.
+    Set { scene: u32, date: Date, minute: Option<u16>, stops: bool },
+    /// Urgent, and no meeting yet: your office sets one at its next hour
+    /// (`day`), if a talk can hold it.
+    Pending,
+    /// It waits on you with no meeting: an answer from this list, a call
+    /// back, or a week before he takes it as being left waiting.
+    Waits,
+    /// You've had your word with him on it since he asked; what he came
+    /// about still stands (he hasn't decided). Off the list until he asks
+    /// again (`AGAIN_HEARD`).
+    Heard,
+    /// It went to your staff or waited too long: he was left waiting. Off
+    /// the list until he asks again (`AGAIN_LEFT`).
+    Left,
+}
+
+impl Wait {
+    /// Whether it still waits on you: it belongs on the list.
+    pub fn open(self) -> bool {
+        !matches!(self, Wait::Heard | Wait::Left)
+    }
+}
+
+/// Where an ask stands with you today ([`Wait`]).
+pub fn wait(w: &World, a: &Approach) -> Wait {
+    let book = w.folk.live.persona.asked.iter().find(|b| b.is(a));
+    if let Some(b) = book {
+        if let Some((_, heard)) = b.done {
+            return if heard { Wait::Heard } else { Wait::Left };
+        }
+        if b.scene != 0 {
+            return match w.folk.scenes.iter().find(|s| s.id == b.scene) {
+                Some(s) if s.done => {
+                    if s.handed.is_none() {
+                        Wait::Heard
+                    } else {
+                        Wait::Left
+                    }
+                }
+                Some(s) => set_wait(w, s),
+                None => Wait::Heard,
+            };
+        }
+    }
+    // A meeting with him already open answers it (his family's call that
+    // rang today, a call back you set).
+    if let Some(s) = open_with(w, a).and_then(|id| w.folk.scenes.iter().find(|s| s.id == id)) {
+        return set_wait(w, s);
+    }
+    if a.urgent { Wait::Pending } else { Wait::Waits }
+}
+
+/// An open meeting's wait: rung and stopping you, or set ahead.
+fn set_wait(w: &World, s: &Scene) -> Wait {
+    if s.stops && scene::waiting(w).iter().any(|x| x.id == s.id) {
+        Wait::Now(s.id)
+    } else {
+        Wait::Set { scene: s.id, date: s.date, minute: s.minute, stops: s.stops }
+    }
+}
+
+/// Who still waits on you today: `comes`, less the asks you've heard or
+/// left (they come back when they ask again). The Inbox's list and count.
+pub fn waiting(w: &World) -> Vec<(Approach, Wait)> {
+    comes(w)
+        .into_iter()
+        .map(|a| {
+            let k = wait(w, &a);
+            (a, k)
+        })
+        .filter(|(_, k)| k.open())
+        .collect()
+}
+
+/// Who he is, as your staff knows him, for the list of who asks for you
+/// and its letters (screen gaps 12-22, gap 8: each ask was a name and one
+/// sentence). Your own man: "Junior linebacker, a starter last season" (his
+/// year, his spot, his role). A recruit: "Five-star edge, a senior at
+/// Lincoln High, committed to you" (his public stars, his spot, his year
+/// and school, his word). Public and your own records only, never a hidden
+/// rating.
+pub fn him_words(w: &World, i: usize) -> String {
+    let p = &w.people[i];
+    let spot = claims::words::spot(p.player.position);
+    let year = crate::world::folk::facts::class_words(w, i);
+    match p.stage {
+        crate::world::Stage::HighSchool | crate::world::Stage::PrepSchool => {
+            let stars = reach::star_words(p.stars).map_or_else(|| "Unrated".to_string(), crate::text::upper_first);
+            let mine = Team::seat(w).and_then(|t| match t {
+                Team::College(j) => Some(j),
+                _ => None,
+            });
+            let word = match p.cal.commit {
+                Some(c) if Some(c.0) == mine => ", committed to you".to_string(),
+                Some(c) => format!(", committed to {}", w.program_name(c.0)),
+                None => ", uncommitted".to_string(),
+            };
+            format!("{stars} {spot}, a {year} at {}{word}", w.school_name(p.hs))
+        }
+        _ => {
+            let role = crate::world::folk::facts::role_words(p.last_role);
+            let role = if role == "new" { "new here".to_string() } else { format!("{role} last season") };
+            format!("{} {spot}, {role}", crate::text::upper_first(&year))
+        }
+    }
+}
+
+/// Your staff's read of where he stands, in one line for a letter: on
+/// staying, for your own man who asked to see you about his future
+/// (`stay_seen`), with the reason he gave and what would keep him.
+pub fn stay_words(w: &World, i: usize) -> Option<String> {
+    let st = crate::world::stay_seen::Seer::new(w).read(w, i)?;
+    let mut out = format!("Your staff's read: {} ({}).", crate::text::lower(st.word), crate::text::lower(st.sure));
+    if let Some(t) = st.told {
+        out.push_str(&format!(" He says: {}.", crate::text::lower_first(t)));
+    }
+    if let Some(k) = st.keep.first() {
+        out.push_str(&format!(" What would keep him: {}.", crate::text::lower(k)));
+    }
+    Some(out)
+}
+
 /// You answered his trade request from the screens: the meeting he asked
 /// for, if you hadn't opened it, has nothing left to settle.
 pub(crate) fn trade_answered(w: &mut World, id: u32, words: &str) {

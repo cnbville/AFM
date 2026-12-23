@@ -5189,7 +5189,7 @@ pub fn parent_word(w: &World, i: usize) -> &'static str {
 
 /// A parent call you made from "Asking for you", returning the family's
 /// call about his playing time (`Scene.c`; `coming::call_family`).
-pub(crate) const PARENT_CALL_BACK: i64 = 1;
+pub const PARENT_CALL_BACK: i64 = 1;
 
 fn parent_open(w: &mut World, s: &mut Scene) {
     let id = s.a as u32;
