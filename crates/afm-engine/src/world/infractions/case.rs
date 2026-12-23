@@ -1043,7 +1043,8 @@ struct Verdict {
     class_named: bool,
     factors: Vec<Factor>,
     charges: Vec<R>,
-    hc_charged: bool,
+    /// The head coach charged with head coach responsibility.
+    hc_charged: Option<usize>,
     /// Exemplary cooperation.
     exemplary: bool,
     repeat: bool,
@@ -1056,7 +1057,8 @@ struct Verdict {
 
 /// What the school itself brings to a ruling.
 struct School {
-    /// It has a head coach to answer for his staff.
+    /// It may charge a head coach for his staff: always today, and on a
+    /// review only when the ruling did.
     head: bool,
     /// He showed that he promoted compliance and watched.
     rebutted: bool,
@@ -1077,7 +1079,7 @@ impl School {
     fn today(w: &World, c: u32, j: usize) -> School {
         let office = super::office::score(w, Who::Prog(j));
         School {
-            head: w.programs[j].head_coach.is_some(),
+            head: true,
             rebutted: key_uniform(seed(w, 0x10), c as u64) < rebuts(office),
             weak: office < COOPERATES,
             monitors: office >= MONITORS,
@@ -1113,10 +1115,25 @@ fn verdict(w: &World, c: u32, j: usize, acts: &[u32], school: &School) -> Verdic
         })
         .collect();
     let knew = acts.iter().any(|&k| head_part(w, &w.infractions.acts[k as usize]));
-    let mut hc_charged = false;
-    if process.levels && school.head && (!staff_broke.is_empty() || knew) && (knew || !school.rebutted) {
+    // The head coach charged is the man over the breaks, wherever he is now
+    // (Chip Kelly after Oregon in 2013, Harbaugh after Michigan in 2024),
+    // never whoever holds the job at the hearing: the latest break's head
+    // coach.
+    let hc = staff_broke
+        .iter()
+        .map(|x| x.0)
+        .chain(acts.iter().copied().filter(|&k| head_part(w, &w.infractions.acts[k as usize])))
+        .filter_map(|k| {
+            let a = &w.infractions.acts[k as usize];
+            Some((a.date, k, a.head?))
+        })
+        .max()
+        .map(|x| x.2);
+    let mut hc_charged = None;
+    if process.levels && school.head && hc.is_some() && (!staff_broke.is_empty() || knew) && (knew || !school.rebutted)
+    {
         charges.push(R::HeadCoachResponsibility);
-        hc_charged = true;
+        hc_charged = hc;
     }
     // Failure to monitor: several Level II breaks by the staff and an office
     // weaker than the typical one.
@@ -1407,10 +1424,11 @@ fn penalties(w: &mut World, c: u32, j: usize, found: &Verdict) -> Vec<Penalty> {
         v.push(Penalty::ShowCause { coach: man, years, until, head });
         let_go(w, man, j);
     }
-    // The head coach's suspension, when he was charged and is still there.
-    if hc_charged && let Some(h) = w.programs[j].head_coach {
+    // The charged head coach's suspension: his own, sat wherever he is a
+    // college head coach that season (`Penalty::Suspension`).
+    if let Some(h) = hc_charged {
         let games = (pick(w, c, 0x8, r.suspension) * SEASON_GAMES).round().clamp(1.0, SEASON_GAMES) as u8;
-        v.push(Penalty::Suspension { program: j, season: next_season(w), interim: None, games });
+        v.push(Penalty::Suspension { program: j, season: next_season(w), interim: None, games, coach: Some(h) });
         crate::world::staff::nudge_standing(w, h, -0.5 * games as f64 / 6.0);
     }
     // Wins come off when ineligible men played.
@@ -1625,7 +1643,7 @@ fn letter(w: &mut World, c: u32) {
             && a.head.is_some_and(|h| a.by == Party::Coach(h))
             && w.programs[j].head_coach == a.head
         {
-            v.push(Penalty::Suspension { program: j, season: next_season(w), interim: None, games: 1 });
+            v.push(Penalty::Suspension { program: j, season: next_season(w), interim: None, games: 1, coach: a.head });
         }
     }
     if fine > 0.0 {

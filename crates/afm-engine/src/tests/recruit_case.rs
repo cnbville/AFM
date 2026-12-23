@@ -80,22 +80,59 @@ fn recruits(n: usize) -> (World, usize, Vec<usize>) {
 }
 
 fn recruits_with(n: usize, near: bool) -> (World, usize, Vec<usize>) {
-    recruits_classes(n, near, 1)
+    recruits_classes(n, near, 1, false)
 }
 
 /// The same with `classes` classes of seniors added to the small world
 /// (250 a class) for a test that reads a rate.
-fn recruits_classes(n: usize, near: bool, classes: usize) -> (World, usize, Vec<usize>) {
+fn recruits_classes(n: usize, near: bool, classes: usize, rooms: bool) -> (World, usize, Vec<usize>) {
     let mut w = seat("college");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     for _ in 0..classes {
         w.add_class_aged(17);
     }
     let class = recruiting::next_class(&w);
-    let others: Vec<usize> = (0..w.programs.len())
+    let mut others: Vec<usize> = (0..w.programs.len())
         .filter(|&j| j != mine && matches!(w.programs[j].division, Division::FBS | Division::FCS | Division::D2))
         .collect();
+    // With rooms, 40 FBS schools whose rosters the boys below can fill.
+    if rooms {
+        others.retain(|&j| w.programs[j].division == Division::FBS);
+        others.truncate(40);
+    }
     let kids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(n).collect();
+    // The small world has no college players, so every room at every
+    // school reads wide open (room read lane RR2) and playing time is the
+    // same everywhere: `rooms` puts eight classes of older boys on the
+    // schools' rosters, about 50 a school in three classes, each with the
+    // season he showed.
+    if rooms {
+        let first = w.people.len();
+        for _ in 0..8 {
+            w.add_class_aged(19);
+        }
+        let spare: Vec<usize> = (first..w.people.len()).collect();
+        let schools: Vec<usize> = others.iter().copied().chain([mine]).collect();
+        let year = w.year;
+        for (m, &k) in spare.iter().enumerate() {
+            let j = schools[m % schools.len()];
+            let level = match w.programs[j].division {
+                Division::FBS => crate::player::Level::FBS,
+                Division::FCS => crate::player::Level::FCS,
+                _ => crate::player::Level::SmallCollege,
+            };
+            let play = w.people[k].player.overall();
+            let row = super::spot_room::season(&w, k, level, play);
+            let q = &mut w.people[k];
+            q.stage = Stage::College;
+            q.college = Some(j);
+            q.college_seasons = 1 + (m % 3) as u32;
+            q.class_of = year - 1 - (m % 3) as i32;
+            q.player.history.push(row);
+            q.last_performance = Some(play).into();
+            w.programs[j].roster.push(k);
+        }
+    }
     let today = w.today;
     for (k, &i) in kids.iter().enumerate() {
         w.people[i].class_of = class;
@@ -380,7 +417,7 @@ fn your_best_talk_flips_only_close_races_and_never_down_a_level() {
 #[test]
 fn the_recruit_projection_names_which_way_the_talks_go_three_in_four() {
     use crate::world::folk::handoff::{Lean, lean};
-    let (mut w, mine, kids) = recruits_classes(1500, true, 6);
+    let (mut w, mine, kids) = recruits_classes(1500, true, 6, true);
     let (mut named, mut right, mut close, mut close_yours) = (0, 0, 0, 0);
     for &i in &kids {
         let before = w.people[i].cal.cases.clone();

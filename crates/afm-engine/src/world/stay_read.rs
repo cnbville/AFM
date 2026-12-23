@@ -800,7 +800,11 @@ pub(crate) fn read_all(w: &mut World, label: i32) {
     let today = w.today;
     let wr: &World = w;
     let men: Vec<usize> = readable(wr).collect();
+    // Every starter weighs every school's room (`elsewhere::best`): read
+    // each room's men once while the world stands still.
+    let paid = super::recruiting::PaidScope::open(wr);
     let reads: Vec<(usize, Vec<(&'static str, f64)>)> = men.into_par_iter().map(|i| (i, read(wr, &ctx, i))).collect();
+    drop(paid);
     for (i, parts) in reads {
         apply(&mut w.people[i], today, &parts);
     }

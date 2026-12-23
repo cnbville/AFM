@@ -378,13 +378,20 @@ pub enum Penalty {
     ShowCause { coach: usize, years: u32, until: i32, head: bool },
     /// A head coach out for the first `games` of a season, his interim on
     /// the sideline (filled in on September 1 of that season; `back_on`).
-    /// An older file's are half a season.
+    /// An older file's are half a season. The suspension is the man's, as
+    /// the NCAA writes it ("should he be employed at a member school"):
+    /// `coach` sits where he is a college head coach that season, and a
+    /// man who left the program takes it with him, so the coach hired in
+    /// his place never sits for it (`suspensions`). None from an older
+    /// file: the program's head coach sits, as before.
     Suspension {
         program: usize,
         season: i32,
         interim: Option<usize>,
         #[serde(default = "half_season")]
         games: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        coach: Option<usize>,
     },
     /// A fine: the school or club pays, or the man named.
     Fine { dollars: f64, who: Option<Party> },
@@ -670,19 +677,29 @@ pub fn your_org(w: &World) -> Option<Org> {
 }
 
 /// The head coach suspensions for a season, each with the case, the
-/// penalty's place in it, the program, the interim and the games.
+/// penalty's place in it, the program he sits at, the interim and the
+/// games. A suspended man sits where he is a college head coach today; one
+/// who is no college head coach sits nowhere (`Penalty::Suspension`).
 pub fn suspensions(w: &World, season: i32) -> Vec<(usize, usize, usize, Option<usize>, u8)> {
     let mut v = Vec::new();
     for (k, c) in w.infractions.cases.iter().enumerate() {
         for (n, p) in c.penalties.iter().enumerate() {
-            if let Penalty::Suspension { program, season: s, interim, games } = *p
+            if let Penalty::Suspension { program, season: s, interim, games, coach } = *p
                 && s == season
+                && let Some(at) = coach.map_or(Some(program), |c| head_at(w, c))
             {
-                v.push((k, n, program, interim, games));
+                v.push((k, n, at, interim, games));
             }
         }
     }
     v
+}
+
+/// The college program coach `c` is head coach of today.
+pub(crate) fn head_at(w: &World, c: usize) -> Option<usize> {
+    let j = w.coaches.get(c)?.job.as_ref()?;
+    let super::coach::Employer::College(p) = j.employer else { return None };
+    (j.role == super::coach::Role::HeadCoach && w.programs[p].head_coach == Some(c)).then_some(p)
 }
 
 /// A file from before the one store: what the built pieces kept in their
@@ -842,7 +859,8 @@ pub(crate) fn ensure(w: &mut World) {
         case.opened = None;
         case.ruled = true;
         case.yours = true;
-        case.penalties = vec![Penalty::Suspension { program: j, season, interim, games: half_season() }];
+        let coach = w.career.as_ref().map(|k| k.coach);
+        case.penalties = vec![Penalty::Suspension { program: j, season, interim, games: half_season(), coach }];
         open(w, case, &[id]);
     }
 }

@@ -603,7 +603,13 @@ fn ghost_recorded(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) 
         d.now.l[crate::world::finance::college::OTHER_COSTS] += fine as f32;
     }
     let penalties = vec![
-        Penalty::Suspension { program: j, season: label + 1, interim: None, games: 6 },
+        Penalty::Suspension {
+            program: j,
+            season: label + 1,
+            interim: None,
+            games: 6,
+            coach: w.career.as_ref().map(|k| k.coach),
+        },
         Penalty::Fine { dollars: fine, who: None },
     ];
     let mut case =
