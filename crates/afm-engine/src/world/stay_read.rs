@@ -170,11 +170,11 @@ pub(crate) struct Ctx {
     /// deals (`front_office::college::next_year_pay`), by id. Empty when
     /// the desk doesn't pay a program of yours.
     next_deal: HashMap<u32, f64>,
-    /// What each AI school would offer today to keep a starter of its own,
-    /// by id, for a read made before the window (`starters`): it will make
+    /// What a starter will hold once his school has offered him what keeps
+    /// him, by id, for a read made before the window (`chances`): it makes
     /// that offer the day it opens (`nil_bid::keep_offers`). Empty in the
     /// window's own read, which finds the offers made.
-    keeps: HashMap<u32, f64>,
+    keeps: HashMap<u32, super::nil_bid::Held>,
     /// Level only this division (your staff's read of your own players,
     /// sanity check J1): its level is the same number, worked out without
     /// every other division's reads. None levels them all.
@@ -200,6 +200,11 @@ fn role_key(r: Option<PlayingTime>) -> u8 {
 }
 
 impl Ctx {
+    /// His school's offer to keep him and the deal he holds for next year.
+    fn held(&self, p: &super::Person) -> super::nil_bid::Held {
+        self.keeps.get(&p.player.id).copied().unwrap_or((p.cal.nil_keep, p.cal.nil_deal))
+    }
+
     pub(crate) fn new(w: &World, label: i32) -> Ctx {
         Ctx::build(w, label, None)
     }
@@ -491,7 +496,7 @@ fn weighed(w: &World, ctx: &Ctx, i: usize, parts: &[(&'static str, f64)]) -> Opt
         return None;
     }
     let board = ctx.board.get_or_init(|| elsewhere::Board::new(w, ctx.label));
-    let best = elsewhere::best(w, board, ctx.label, i, money_next(w, ctx, i))?;
+    let best = elsewhere::best(w, board, ctx.label, i, (money_next(w, ctx, i), buyout_next(ctx, p)))?;
     let read: f64 = parts.iter().filter(|x| FELT.contains(&x.0)).map(|x| x.1).product();
     let (mut lean, mut since) = (p.cal.lean, 1.0);
     for e in &p.cal.lean_events {
@@ -525,18 +530,19 @@ pub(crate) fn elsewhere_rows(w: &World, label: i32) -> Vec<crate::debug::Elsewhe
         .collect()
 }
 
-/// Every college starter with a season left after `label` and his chance to
+/// Every college man with a season left after `label` and his chance to
 /// enter its winter window, as that window would draw him from today
-/// (`recruiting::portal_open`): his lean and what waits elsewhere at FBS,
-/// his lean below it. Before fall camp nobody's lean is set yet, so a man is
-/// his role's own rate and what waits elsewhere. For his staff's class plan
-/// (`who_leaves`), which sees it only through its own eye. In roster order.
-pub(crate) fn starters(w: &World, label: i32) -> Vec<(usize, f64)> {
+/// (`recruiting::portal_open`): his lean, with the day's read of it at FBS.
+/// Before fall camp nobody's lean is this season's yet: an FBS starter is his
+/// role's own rate and what waits elsewhere, and there is none to give for
+/// anyone else. For his staff's class plan (`who_leaves`), which sees it only
+/// through its own eye. In roster order.
+pub(crate) fn chances(w: &World, label: i32) -> Vec<(usize, Option<f64>)> {
     let men: Vec<usize> = (0..w.programs.len())
         .flat_map(|j| w.programs[j].roster.iter().map(move |&i| (j, i)))
         .filter(|&(j, i)| {
             let (p, prog) = (&w.people[i], &w.programs[j]);
-            super::who_leaves::starter(p)
+            p.stage == Stage::College
                 && p.college == Some(j)
                 && prog.division != Division::JUCO
                 && !super::ncaa::service_academy(prog)
@@ -548,25 +554,26 @@ pub(crate) fn starters(w: &World, label: i32) -> Vec<(usize, f64)> {
         .map(|x| x.1)
         .collect();
     let fbs = |i: usize| w.people[i].college.is_some_and(|j| w.programs[j].division == Division::FBS);
+    let starts = |i: usize| w.people[i].last_role == Some(PlayingTime::Starter);
     let mut ctx = Ctx::of_division(w, label, Division::FBS);
-    let top: Vec<usize> = men.iter().copied().filter(|&i| fbs(i)).collect();
+    let top: Vec<usize> = men.iter().copied().filter(|&i| fbs(i) && starts(i)).collect();
     ctx.keeps = super::nil_bid::keeps_ahead(w, &top);
     let camp = w.today >= w.dates.fall_camp;
     let era = super::recruiting::era_factor(label, w.changes.rules(label).transfer);
     men.into_par_iter()
         .map(|i| {
             let p = &w.people[i];
-            let chance = match (camp, fbs(i)) {
-                (true, true) => lean_if(w, &ctx, i, &What::NOW) * era,
-                (true, false) => p.cal.lean * era,
-                (false, true) => {
-                    let board = ctx.board.get_or_init(|| elsewhere::Board::new(w, label));
-                    let away = elsewhere::best(w, board, label, i, money_next(w, &ctx, i)).map_or(0.0, |b| b.chance());
-                    base(PlayingTime::Starter) * era + away
-                }
-                (false, false) => base(PlayingTime::Starter) * era,
+            let chance = if camp {
+                Some(if fbs(i) { lean_if(w, &ctx, i, &What::NOW) } else { p.cal.lean } * era)
+            } else if fbs(i) && starts(i) {
+                let board = ctx.board.get_or_init(|| elsewhere::Board::new(w, label));
+                let here = (money_next(w, &ctx, i), buyout_next(&ctx, p));
+                let away = elsewhere::best(w, board, label, i, here).map_or(0.0, |b| b.chance());
+                Some(base(PlayingTime::Starter) * era + away)
+            } else {
+                None
             };
-            (i, chance.clamp(0.0, 1.0))
+            (i, chance.map(|x| x.clamp(0.0, 1.0)))
         })
         .collect()
 }
@@ -586,12 +593,18 @@ const FELT_MAX: f64 = 2.0;
 fn money_next(w: &World, ctx: &Ctx, i: usize) -> f64 {
     let p = &w.people[i];
     let year = super::nil_bid::deal_year(w.today);
+    let (keep, deal) = ctx.held(p);
     let base = match ctx.next_deal.get(&p.player.id) {
         Some(&x) if p.college == ctx.mine => x,
-        _ => p.nil_paid().max(p.cal.nil_deal.filter(|d| d.pays(year)).map_or(0.0, |d| d.amount)),
+        _ => p.nil_paid().max(deal.filter(|d| d.pays(year)).map_or(0.0, |d| d.amount)),
     };
-    let keep = p.cal.nil_keep.map_or(0.0, |k| k.0).max(ctx.keeps.get(&p.player.id).copied().unwrap_or(0.0));
-    base.max(keep).max(p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.amount))
+    base.max(keep.map_or(0.0, |k| k.0)).max(deal.filter(|d| d.contract()).map_or(0.0, |d| d.amount))
+}
+
+/// What leaving would cost him, or the school that takes him, on the deal he
+/// holds for next year (item 12).
+fn buyout_next(ctx: &Ctx, p: &super::Person) -> f64 {
+    ctx.held(p).1.map_or(0.0, |d| d.buyout())
 }
 
 /// The read's own parts, before levelling and the limit.
@@ -703,10 +716,10 @@ fn raw(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'static str, f64)> 
         // His school's keep-him offer is his money now (the new NIL scheme,
         // item 9); a richer school's top bid well past it pulls him out as
         // being underpaid does (proposed, not confirmed: past 1.5 times).
-        let rival = p.cal.nil_keep.map_or(0.0, |k| k.1);
+        let rival = ctx.held(p).0.map_or(0.0, |k| k.1);
         // A multi-year deal is his money now; a school taking him pays its
         // buyout out of what it would give him (item 12).
-        let buyout = p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.buyout());
+        let buyout = buyout_next(ctx, p);
         let money = money_next(w, ctx, i);
         if money < 0.5 * rate || rival - buyout > 1.5 * money.max(1.0) {
             parts.push((UNDERPAID, 1.0 + UNDERPAID_PUSH * m));

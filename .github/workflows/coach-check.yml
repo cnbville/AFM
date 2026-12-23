@@ -18,6 +18,9 @@ on:
       parts:
         description: "The parts to run (probe, run, off)"
         default: "plan planoff"
+      cycles:
+        description: "Winter windows"
+        default: "3"
 permissions:
   contents: write
 jobs:
@@ -54,7 +57,7 @@ jobs:
       - name: Starters who move
         env:
           PARTS: ${{ inputs.parts }}
-          AFM_CYCLES: "3"
+          AFM_CYCLES: ${{ inputs.cycles }}
           AFM_PROFILE: "1"
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")

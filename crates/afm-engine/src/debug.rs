@@ -308,6 +308,19 @@ pub fn portal_reads(w: &World) -> Vec<(usize, f64)> {
     rec::portal_reads(w)
 }
 
+/// Each college man's chance to enter the winter window ahead, as the
+/// portal would draw him today, which no staff holds: (his index, the
+/// chance). Before fall camp, only the FBS starters'.
+pub fn portal_truth(w: &World) -> Vec<(usize, f64)> {
+    crate::world::stay_read::chances(w, w.year).into_iter().filter_map(|(i, x)| Some((i, x?))).collect()
+}
+
+/// His lean times the window's flow, as it stands: what the window drew on
+/// once it has opened.
+pub fn portal_drew(w: &World, i: usize) -> f64 {
+    (w.people[i].cal.lean * rec::era_factor(w.year, w.changes.rules(w.year).transfer)).min(1.0)
+}
+
 /// What waits elsewhere for one FBS starter on the winter window's day.
 pub struct Elsewhere {
     /// His index in `World::people`.

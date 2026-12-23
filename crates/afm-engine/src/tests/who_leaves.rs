@@ -1,4 +1,4 @@
-//! Which starters a staff expects to lose, and what its class plan makes of
+//! Whom a staff expects to lose, and what its class plan makes of
 //! it (Cain's gap, 2026-12-22): a man drawn elsewhere frees part of his
 //! place, a content one keeps his, and no staff ever holds a man's true
 //! chance.
@@ -66,10 +66,10 @@ fn a_class_plan_counts_the_starters_likely_to_leave() {
 #[test]
 fn a_staff_never_holds_a_mans_true_chance() {
     let (mut w, _, men) = room(&[HUNGRY, CONTENT]);
-    let truth: Vec<f64> = stay_read::starters(&w, w.year).into_iter().map(|x| x.1).collect();
+    let truth: Vec<f64> = stay_read::chances(&w, w.year).into_iter().filter_map(|x| x.1).collect();
     assert!(truth[0] > truth[1] + 0.1, "{truth:?}");
     who_leaves::refresh(&mut w);
-    let seen: Vec<f64> = men.iter().map(|&i| w.leaves.of(w.people[i].player.id)).collect();
+    let seen: Vec<f64> = men.iter().map(|&i| w.leaves.read_of(w.people[i].player.id).unwrap()).collect();
     assert!(seen[0] < truth[0] && seen[1] > truth[1], "each read is pulled to the usual man: {truth:?} read {seen:?}");
 }
 
@@ -80,25 +80,45 @@ fn the_read_stops_when_the_window_opens_and_is_saved() {
     w.today = w.dates.portal_open;
     let today = w.today;
     who_leaves::day(&mut w, today);
-    assert_eq!(w.leaves.of(id), 0.0, "the men are deciding now");
+    assert_eq!(w.leaves.read_of(id), None, "the men are deciding now");
     w.today = w.dates.portal_open.add(-8);
     let today = w.today;
     who_leaves::day(&mut w, today);
-    let kept = w.leaves.of(id);
+    let kept = w.leaves.read_of(id).unwrap();
     assert!(kept > 0.0);
     let file = serde_json::to_string(&w.leaves).expect("saved");
     let back: who_leaves::Leaves = serde_json::from_str(&file).expect("read");
-    assert_eq!(back.of(id).to_bits(), kept.to_bits());
+    assert_eq!(back.read_of(id).unwrap().to_bits(), kept.to_bits());
     // His place is his own again once the window is behind him and he stayed.
     w.today = w.dates.portal_open.add(20);
     let c = class_chances(&w, mine);
     assert!(c.iter().any(|x| x.0 == id && x.1 > 0.9), "{c:?}");
 }
 
+/// A backup and a redshirt are read by what each is likely to do, as a
+/// starter is, and until the next fall camp by what their like did last
+/// winter.
 #[test]
-fn a_redshirt_may_leave_as_the_portal_draws_him() {
-    let (w, mine, men) = room(&[(PlayingTime::Redshirt, 10.0, 10.0)]);
-    let id = w.people[men[0]].player.id;
-    let back = class_chances(&w, mine).into_iter().find(|x| x.0 == id).expect("on the roster").1;
-    assert!(back < 0.9 && back > 0.4, "{back}");
+fn every_role_is_read_as_the_portal_draws_it() {
+    let backup = (PlayingTime::Backup, 10.0, 10.0);
+    let (mut w, mine, men) = room(&[backup, backup, (PlayingTime::Redshirt, 10.0, 10.0)]);
+    let back = |w: &World, k: usize| {
+        let id = w.people[men[k]].player.id;
+        class_chances(w, mine).into_iter().find(|x| x.0 == id).expect("on the roster").1
+    };
+    // With no read, his role's own rate: neither is sure to be back.
+    assert_eq!(back(&w, 0), back(&w, 1));
+    assert!(back(&w, 2) < 0.9 && back(&w, 2) > 0.4, "{}", back(&w, 2));
+    // One has every reason to go by October, the other none.
+    w.people[men[0]].cal.lean = 0.2;
+    w.people[men[1]].cal.lean = 0.01;
+    w.people[men[2]].cal.lean = 0.02;
+    who_leaves::refresh(&mut w);
+    assert!(back(&w, 0) < back(&w, 1), "{} against {}", back(&w, 0), back(&w, 1));
+    let left = 2.0 - back(&w, 0) - back(&w, 1);
+    // In the summer nobody has his role yet: both are the usual backup.
+    w.today = w.dates.fall_camp.add(-30);
+    who_leaves::refresh(&mut w);
+    assert_eq!(back(&w, 0), back(&w, 1));
+    assert!((2.0 - 2.0 * back(&w, 0) - left).abs() < 0.12, "{left} then {}", 2.0 - 2.0 * back(&w, 0));
 }

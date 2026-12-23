@@ -2897,29 +2897,28 @@ fn leaving(
 }
 
 /// The staff's read of a man's chance to enter the winter window (`portal`:
-/// the era's flow while the window is still ahead): the yearly entry chance
-/// by role, times the era's flow, as the world's own portal draws it
-/// (`lean_checkpoint`, `portal_open`). A man his staff told he isn't in
-/// the plans enters the window as the world draws him
-/// (`roster_call::told_goes`), whatever his role. A starter, and a standout
-/// below FBS in any role, is as likely to go as his staff reads him
-/// (`who_leaves`): until 2026-12-22 a starter and a redshirt read as
-/// staying, so a class was planned around starters who then left.
+/// the era's flow while the window is still ahead), whatever his role
+/// (`who_leaves`). A man his staff told he isn't in the plans enters the
+/// window as the world draws him (`roster_call::told_goes`). With no read
+/// yet, his role's own yearly rate times the era's flow stands in: until
+/// 2026-12-22 that was the whole read, more than twice what a backup or a
+/// rotation player does and nothing for a starter or a redshirt, so a class
+/// was planned around starters who then left.
 fn transfer_out(p: &Person, portal: Option<f64>, word: Word) -> f64 {
     if word.told {
         return super::folk::roster_call::TOLD_GO;
     }
     let Some(era) = portal else { return 0.0 };
-    let word = if super::who_leaves::off() { Word::default() } else { word };
-    let role = match p.last_role {
+    let old = super::who_leaves::off();
+    if let Some(x) = word.leaves.filter(|_| !old) {
+        return x;
+    }
+    era * match p.last_role {
         Some(PlayingTime::Backup) => PIPELINE.portal_entry.backup,
         Some(PlayingTime::Rotation) => PIPELINE.portal_entry.rotation,
-        Some(PlayingTime::Redshirt) if !p.cal.academic_sit && !super::who_leaves::off() => {
-            REDSHIRT_PORTAL * early_weight(p.stars)
-        }
+        Some(PlayingTime::Redshirt) if !p.cal.academic_sit && !old => REDSHIRT_PORTAL * early_weight(p.stars),
         _ => 0.0,
-    };
-    (role * era).max(word.leaves)
+    }
 }
 
 /// Each college man's chance to enter the winter window ahead as his staff's
@@ -2935,7 +2934,10 @@ pub(crate) fn portal_reads(w: &World) -> Vec<(usize, f64)> {
     for prog in w.programs.iter().filter(|p| p.division != Division::JUCO && !super::ncaa::service_academy(p)) {
         for &i in &prog.roster {
             let p = &w.people[i];
-            if p.stage == Stage::College && !super::college::no_season_left(p, prog.division, sign_year - 1) {
+            if p.stage == Stage::College
+                && p.cal.portal.is_none()
+                && !super::college::no_season_left(p, prog.division, sign_year - 1)
+            {
                 out.push((i, transfer_out(p, Some(era), sent.word(p))));
             }
         }
@@ -2943,15 +2945,13 @@ pub(crate) fn portal_reads(w: &World) -> Vec<(usize, f64)> {
     out
 }
 
-/// What a man's staff knows of his leaving through the portal past his
-/// role's own rate.
+/// What a man's staff knows of his leaving through the portal.
 #[derive(Clone, Copy, Debug, Default)]
 struct Word {
     /// His staff told him he isn't in the plans.
     told: bool,
-    /// Its read of a starter's chance, or a small college standout's
-    /// (`who_leaves`).
-    leaves: f64,
+    /// Its read of his chance (`who_leaves`); None before its first.
+    leaves: Option<f64>,
 }
 
 /// The chances a player is gone before next fall, and before the fall after
@@ -3089,7 +3089,7 @@ pub(crate) struct Sent {
     /// Your planned cuts that land before the class's fall: gone, unless
     /// you take the plan off (`front_office::planned::leaving_before`).
     cut: Vec<u32>,
-    /// The starters it expects to lose to the portal (`who_leaves`).
+    /// Who it expects to lose to the portal (`who_leaves`).
     leaves: super::who_leaves::Leaves,
 }
 
@@ -3104,7 +3104,7 @@ impl Sent {
 
     fn word(&self, p: &Person) -> Word {
         let id = p.player.id;
-        Word { told: self.told.binary_search(&id).is_ok(), leaves: self.leaves.of(id) }
+        Word { told: self.told.binary_search(&id).is_ok(), leaves: self.leaves.read_of(id) }
     }
 
     fn cut(&self, p: &Person) -> bool {
@@ -13944,7 +13944,7 @@ mod tests {
         assert_eq!(next_class(&w), sign);
         let read = RosterRead::today(&w, sign);
         let go = |w: &World, i: usize, told: bool| {
-            let word = Word { told, leaves: w.leaves.of(w.people[i].player.id) };
+            let word = Word { told, leaves: w.leaves.read_of(w.people[i].player.id) };
             gone(&w.people[i], &w.programs[mine], sign, w.draft_bars, read, word).0
         };
         assert_eq!(go(&w, senior, false), 1.0, "his fifth season, just played, is his last");

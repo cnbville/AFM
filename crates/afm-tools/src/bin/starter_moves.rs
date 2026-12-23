@@ -263,6 +263,30 @@ fn plans(w: &mut World, y: i32, mode: &str) {
         seen.push((d, v));
     }
     let label = w.year;
+    // The eve's true chances against what the window drew on, by level and
+    // role: they part only where the read misses something the day changes.
+    let eve: Vec<(u32, f64)> =
+        afm_engine::debug::portal_truth(w).into_iter().map(|(i, x)| (w.people[i].player.id, x)).collect();
+    play_to(w, Date::ymd(y + 1, 1, 3));
+    let at: HashMap<u32, usize> = w.people.iter().enumerate().map(|(i, p)| (p.player.id, i)).collect();
+    let mut drew = [[[0.0f64; 4]; 4]; 4];
+    for (id, x) in &eve {
+        let Some((i, p)) = at.get(id).map(|&i| (i, &w.people[i])) else { continue };
+        let (Some(c), Some(k)) = (p.college, role(p)) else { continue };
+        let s = &mut drew[tier(w, c)][k];
+        s[0] += 1.0;
+        s[1] += x;
+        s[2] += afm_engine::debug::portal_drew(w, i);
+        s[3] += p.cal.portal.is_some() as u8 as f64;
+    }
+    println!("\n== {mode}: the eve's true chance, what the {label} window drew on, and who it took ==");
+    for (t, level) in TIERS.iter().enumerate() {
+        for (k, name) in ROLES.iter().enumerate() {
+            let [n, a, b, c] = drew[t][k];
+            let share = |x: f64| 100.0 * x / n.max(1.0);
+            println!("{level} {name}: {n:.0} men, {:.1}%, {:.1}%, {:.1}%", share(a), share(b), share(c));
+        }
+    }
     play_to(w, Date::ymd(y + 1, 7, 28));
     let in_portal: std::collections::HashSet<u32> =
         w.recruiting_log.portal.iter().filter(|r| r.year == label).map(|r| r.id).collect();
