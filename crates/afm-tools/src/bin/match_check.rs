@@ -1404,6 +1404,9 @@ fn main() {
     // [dropbacks, throws, completions, air yards, throws 20+ in the air,
     // 20+ gains, EPA, separation on 20+ throws].
     let mut cov_more = std::collections::BTreeMap::<&'static str, [f64; 8]>::new();
+    // Go, fade and seam balls by the same coverages: [throws, air yards,
+    // time to throw, completions, breakups, picks].
+    let mut goes = std::collections::BTreeMap::<&'static str, [f64; 6]>::new();
     let mut cov_route = std::collections::BTreeMap::<(String, usize), [f64; 3]>::new();
     let mut by_box = [[0.0f64; 2]; 3];
     let mut pts = Vec::new();
@@ -1600,6 +1603,15 @@ fn main() {
                         e[3] += p.air_yards;
                         e[4] += (p.air_yards >= 20.0) as u8 as f64;
                         e[7] += if p.air_yards >= 20.0 { p.separation } else { 0.0 };
+                        if matches!(&*p.route, "go" | "fade" | "seam") {
+                            let e = goes.entry(k).or_insert([0.0; 6]);
+                            e[0] += 1.0;
+                            e[1] += p.air_yards;
+                            e[2] += p.time_to_throw;
+                            e[3] += p.complete as u8 as f64;
+                            e[4] += (p.pbu.is_some() && !p.interception) as u8 as f64;
+                            e[5] += p.interception as u8 as f64;
+                        }
                     }
                 }
                 let e = cov_pass.entry(cv).or_insert([0.0; 6]);
@@ -2928,6 +2940,32 @@ fn main() {
                 f("gains_20_plus"),
                 e[6] / e[0].max(1.0),
                 f("epa")
+            );
+        }
+        // Real go routes by coverage (`go_balls.json`).
+        let gb: Value = serde_json::from_str(include_str!("../../../../data/real-world/go_balls.json")).unwrap();
+        println!(
+            "  go, fade and seam balls: throws, share of throws, air, time to throw, catch, breakup, pick (real go after each)"
+        );
+        for (k, e) in &goes {
+            let r = &gb[*k];
+            let f = |n: &str| r[n].as_f64().unwrap_or(f64::NAN);
+            let n = e[0].max(1.0);
+            println!(
+                "  {k:<8} {:>6.0}  {:.3} {:.3}  {:4.1} {:4.1}  {:.2} {:.2}  {:.3} {:.3}  {:.3} {:.3}  {:.3} {:.3}",
+                e[0],
+                e[0] / cov_more[k][1].max(1.0),
+                f("share"),
+                e[1] / n,
+                f("air_yards"),
+                e[2] / n,
+                f("median_time"),
+                e[3] / n,
+                f("catch"),
+                e[4] / n,
+                f("breakup"),
+                e[5] / n,
+                f("pick")
             );
         }
     }
