@@ -1603,7 +1603,7 @@ fn main() {
                         e[3] += p.air_yards;
                         e[4] += (p.air_yards >= 20.0) as u8 as f64;
                         e[7] += if p.air_yards >= 20.0 { p.separation } else { 0.0 };
-                        if matches!(&*p.route, "go" | "fade" | "seam") {
+                        if matches!(p.route, "go" | "fade" | "seam") {
                             let e = goes.entry(k).or_insert([0.0; 6]);
                             e[0] += 1.0;
                             e[1] += p.air_yards;
