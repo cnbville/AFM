@@ -591,9 +591,14 @@ pub(crate) fn hear(w: &mut World, n: usize) {
 }
 
 /// What hiding a break is: at a college the NCAA's unethical conduct, at a
-/// high school a false report to its association (lane IF7).
+/// high school a false report to its association (lane IF7), at a club a
+/// false answer to the league (lane IF8).
 pub(super) fn hiding(at: Org) -> R {
-    if matches!(at, Org::School(_)) { R::HsFalseReport } else { R::UnethicalConduct }
+    match at {
+        Org::School(_) => R::HsFalseReport,
+        Org::Club(_) => R::NflFalseAnswer,
+        Org::Program(_) => R::UnethicalConduct,
+    }
 }
 
 /// A head coach sits on an act his office brought him (with no head coach,

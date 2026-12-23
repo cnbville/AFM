@@ -23,11 +23,11 @@ use std::time::Instant;
 use afm_engine::attributes::Attr;
 use afm_engine::game::sim::FoulKind;
 use afm_engine::game::stats::{PlayRecord, PlayType};
-use afm_engine::game::synthetic::synthetic_league;
 use afm_engine::game::{Conditions, GamePlayer, GameResult, GameTeam, Venue, quick_game_in};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
 use afm_engine::tendencies::{Instruction, Orders, Tend};
+use afm_tools::league::test_league;
 use rayon::prelude::*;
 use serde_json::Value;
 
@@ -522,7 +522,7 @@ fn main() {
         println!("centers age 14: [{}]", means.join(", "));
         return;
     }
-    let base = synthetic_league(level, 32, seed);
+    let base = test_league(level, 32, seed);
     let all = Instant::now();
     let keep = |_: &mut GamePlayer| {};
 
@@ -532,7 +532,7 @@ fn main() {
         let mut ps: Vec<P> = Vec::new();
         let mut teams_l: Vec<L> = Vec::new();
         for k in 0..3u32 {
-            let b = synthetic_league(level, 32, seed + 100 * k);
+            let b = test_league(level, 32, seed + 100 * k);
             let teams = b.clone();
             let res = play(&teams, level, games, seed + 100 * k);
             let (p, _) = collect(&teams, &res);

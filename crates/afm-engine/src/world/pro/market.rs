@@ -1435,7 +1435,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         // Terms agreed the first day talks were allowed were talked before
         // them (infractions lane IF2); your own free agency is yours.
         if s >= 0.85 && days == 0 && !fo::yours(w, best.team, Duty::FreeAgency) {
-            crate::world::infractions::acts::fa_agreed(w, i, best.team, best.apy);
+            crate::world::infractions::acts::fa_agreed(w, i, best.team, best.apy, former);
         }
         if s >= 1.0 {
             w.market.year_mut(year).perfect += 1;

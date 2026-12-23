@@ -258,9 +258,9 @@ pub fn fail_chance(effort: f64, stamina: f64, tier: Tier) -> f64 {
 /// chance here is none.
 pub fn found_out(tier: Tier, breaches: usize, hurt: bool) -> f64 {
     let base = match tier {
-        Tier::Pro => 0.3,
+        // On the infractions store since lanes IF7 and IF8: whoever knows tells.
+        Tier::Pro | Tier::High => 0.0,
         Tier::College => 0.2,
-        Tier::High => 0.0,
     };
     clamp(base * (1.0 + 0.25 * breaches.saturating_sub(1) as f64) * if hurt { 1.6 } else { 1.0 }, 0.0, 0.9)
 }

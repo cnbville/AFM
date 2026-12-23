@@ -44,6 +44,13 @@ function pmvNote(p) {
   if (!p) return "";
   return `<div class="pjoin pmv-note"><b>${p.on ? "Planned cut" : "Planned cut, turned off"}</b>: ${esc(p.words)}. ${linkTo("planned", {}, "Planned moves ›")}</div>`;
 }
+// Beside his name in every list of your own players.
+function pmvMark(id) {
+  const p = ((S.status && S.status.planned_cuts) || {})[id];
+  if (!p) return "";
+  const tip = p.on ? `You cut him ${p.words}. He doesn't know.` : `Planned cut, turned off: ${p.words}.`;
+  return ` <span class="tag ${p.on ? "due" : "soft"}" title="${esc(tip)}">${p.on ? "Planned cut" : "Cut plan off"}</span>`;
+}
 // Under a coach's name, so the table keeps its width.
 function pmvTag(p) {
   if (!p) return "";
