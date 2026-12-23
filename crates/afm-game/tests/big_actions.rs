@@ -200,7 +200,14 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     ok(&mut g, "plan_switch", json!({ "id": paid, "on": false }));
     ok(&mut g, "plan_switch", json!({ "id": paid, "on": true }));
     ok(&mut g, "plan_teller", json!({ "id": paid, "myself": true }));
+    // Outside the power conferences an assistant signs a season at a time:
+    // on 1 January his last deal is up and the next is signed in February,
+    // so he has no contract's end to wait for. Sign this season's first.
     let coach = ok(&mut g, "people_staff", json!({}))["rows"][0]["coach"].clone();
+    let w = g.world.as_mut().unwrap();
+    let (year, him) = (w.year, coach.as_u64().unwrap() as usize);
+    let deal = w.folk.staff.deals.iter_mut().find(|d| d.coach == him).expect("his deal");
+    deal.through = deal.through.max(year);
     let c = asked(&mut g, "plan_release", json!({ "coach": coach, "when": "contract" }));
     assert!(c["cost"].as_str().unwrap().contains("nothing"), "{c}");
     ok(&mut g, "plan_release", json!({ "coach": coach, "when": "contract", "confirmed": true }));
