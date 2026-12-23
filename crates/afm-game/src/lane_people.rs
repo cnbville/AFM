@@ -1484,15 +1484,29 @@ fn staff(w: &World) -> Value {
 }
 
 /// Letting him go on a day of its own (summer start, lane SS4).
-fn plan_move(w: &World, c: usize) -> Option<Value> {
-    let t = crate::lane_planned::line(w, planned::Who::Coach(c))?;
-    Some(json!({ "k": "plan_release", "t": t, "coach": c }))
+fn plan_move(w: &World, c: usize) -> Value {
+    let (t, rule) = crate::lane_planned::line(w, planned::Who::Coach(c));
+    json!({ "k": "plan_release", "t": t, "coach": c, "why": rule.err() })
+}
+
+/// Why no staff could hire coach `c` today, if none could.
+fn no_hire(w: &World, c: usize) -> Option<String> {
+    let co = w.coaches.get(c)?;
+    if co.retired {
+        return Some("He has retired from coaching.".into());
+    }
+    if co.age > 70 {
+        return Some("He's past 70 and isn't looking for a new job.".into());
+    }
+    let y = co.show_cause.filter(|&y| y >= w.year)?;
+    Some(format!("He has a show-cause penalty through {y}."))
 }
 
 /// The moves that fit a coach for your seat (minor bug 62): a raise or
 /// letting him go for one of your assistants; an interview or the job for
 /// a coach outside your staff at one of your openings (the offer is
-/// lane 18's dialog).
+/// lane 18's dialog). A move he has that can't be made now stays with its
+/// `why`, as a player's does (`lane_core::moves`).
 pub(crate) fn coach_moves(w: &World, c: usize) -> Vec<Value> {
     let Some(team) = Team::seat(w) else { return Vec::new() };
     if w.career.as_ref().is_some_and(|x| x.coach == c) {
@@ -1503,21 +1517,21 @@ pub(crate) fn coach_moves(w: &World, c: usize) -> Vec<Value> {
             json!({ "k": "raise", "t": "Give him a raise", "coach": c, "role": role_key(r) }),
             json!({ "k": "fire", "t": "Let him go", "coach": c }),
         ];
-        out.extend(plan_move(w, c));
+        out.push(plan_move(w, c));
         return out;
     }
-    let Some(co) = w.coaches.get(c) else { return Vec::new() };
-    if co.retired || co.age > 70 || co.show_cause.is_some_and(|y| y >= w.year) {
+    if w.coaches.get(c).is_none() {
         return Vec::new();
     }
+    let barred = no_hire(w, c);
     let mut out = Vec::new();
     // Your graduate assistant, analyst or quality-control coach (C36): his
     // raise, letting him go, and any full-time opening as his promotion.
     if staffing::my_junior(w, c) {
         out.push(json!({ "k": "raise", "t": "Give him a raise", "coach": c, "junior": true }));
         out.push(json!({ "k": "fire", "t": "Let him go", "coach": c, "junior": true }));
-        out.extend(plan_move(w, c));
-    } else {
+        out.push(plan_move(w, c));
+    } else if barred.is_none() {
         // An open junior post he could take.
         for (p, _, open) in juniors::posts(w) {
             if open > 0 && juniors::fits(w, c, p) {
@@ -1530,7 +1544,19 @@ pub(crate) fn coach_moves(w: &World, c: usize) -> Vec<Value> {
             }
         }
     }
-    for r in staffing::openings(w) {
+    // The jobs you hire for: with none open, or a man nobody could hire,
+    // the two moves stay with the reason.
+    if !matches!(team, Team::College(_) | Team::Nfl(_)) {
+        return out;
+    }
+    let open = staffing::openings(w);
+    let why = barred.or_else(|| open.is_empty().then(|| "You have no coaching job open on your staff.".to_string()));
+    if let Some(why) = why {
+        out.push(json!({ "k": "interview", "t": "Interview him for a job", "coach": c, "why": why }));
+        out.push(json!({ "k": "hire", "t": "Offer him a job", "coach": c, "why": why }));
+        return out;
+    }
+    for r in open {
         let role = upper_first(r.name());
         out.push(
             json!({ "k": "interview", "t": format!("Interview him for {role}"), "coach": c, "role": role_key(r) }),
