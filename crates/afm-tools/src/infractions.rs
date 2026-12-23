@@ -19,11 +19,13 @@
 //! are the college case: cases by stage, path and class, the months to a
 //! decision and the days to a Level III letter, probation and show-cause
 //! years, suspensions, vacated wins, players held out, visit and call
-//! limits, and the Commission's warnings, referrals and rulings. It only
-//! reads: no world plays differently for it.
+//! limits, and the Commission's warnings, referrals and rulings. A world
+//! from before 22 December 2026 also prints what its review lifted when it
+//! was opened (`review_text`). It only reads: no world plays differently for
+//! it.
 
 use afm_engine::calendar::Date;
-use afm_engine::calendar::infractions::{self as book, Body};
+use afm_engine::calendar::infractions::{self as book, Body, Grade};
 use afm_engine::world::World;
 use afm_engine::world::data::Division;
 use afm_engine::world::infractions as inf;
@@ -249,7 +251,7 @@ fn who(p: &inf::Party) -> usize {
     match p {
         inf::Party::You => 0,
         inf::Party::Coach(_) => 1,
-        inf::Party::Aide(..) => 2,
+        inf::Party::Aide(..) | inf::Party::Assistant(_) => 2,
         inf::Party::Player(_) => 3,
         inf::Party::Family(_) => 4,
         inf::Party::Donor(_) => 5,
@@ -1182,6 +1184,76 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         "\nWhy: every rule broken is an act from the people the world keeps (lane IF2), each comes out through the men who know of it or the paper trail, the press, the law and a rival (IF3) and a school's office (IF4), and the NCAA runs each lead it takes up as a case (IF5). Since IF9 a body takes up about one outside lead in five, as the NCAA does; an investigation asks only about the men in it; an act pulled in on the thread needs proof of its own, and what a cover-up hid comes out with it; a player's own benefit or bet that no staff member knew of goes to reinstatement, not a case; a head coach seldom reports a break that landed him a player; and the NCAA's NIL recruiting cases stop at the February 2024 injunction. What is left over real comes mostly from the NIL and portal years' tampering and NIL deals set up by staff."
     );
     s.push_str(&schools_text(m));
+    s
+}
+
+/// What the review of a world's old rulings did (`case::review`): FBS
+/// programs out of each postseason as ruled and as it stands, the year's
+/// Level I and II decisions, and what still runs. Empty for a world that
+/// had nothing to review.
+pub fn review_text(w: &World) -> String {
+    let mut s = String::new();
+    let Some(r) = &w.infractions.reviewed else { return s };
+    let on = r.on.map(|d| d.to_string()).unwrap_or_default();
+    let _ = writeln!(s, "## Old rulings heard again on {on}");
+    let _ = writeln!(
+        s,
+        "- {} rulings heard: {} set aside, {} cut, {} as they were; {} open cases closed",
+        r.heard,
+        r.set_aside,
+        r.cut,
+        r.heard - r.set_aside - r.cut,
+        r.closed
+    );
+    let _ = writeln!(
+        s,
+        "- lifted: {} programs' postseason, {} programs' scholarships, {} coaches' show-cause orders",
+        r.postseason.len(),
+        r.scholarships.len(),
+        r.show_causes
+    );
+    let power = |j: usize| w.programs[j].power_conference(w.year);
+    let _ = writeln!(
+        s,
+        "- season: FBS programs out of the postseason as ruled (power), as it stands (power); FBS and FCS Level I and II decisions as ruled, as they stand"
+    );
+    for y in w.year - 6..=w.year + 3 {
+        let mut out: [Vec<usize>; 2] = [Vec::new(), Vec::new()];
+        let mut decided = [0; 2];
+        for c in &w.infractions.cases {
+            let inf::Org::Program(j) = c.at else { continue };
+            let div = w.programs[j].division;
+            if div == Division::FBS {
+                let given = c.review.as_ref().map_or(&c.penalties, |r| &r.given);
+                for (k, v) in [given, &c.penalties].into_iter().enumerate() {
+                    let hit = v.iter().any(|p| matches!(*p, inf::Penalty::Postseason { years, until } if until - (years as i32) < y && y <= until));
+                    if hit && !out[k].contains(&j) {
+                        out[k].push(j);
+                    }
+                }
+            }
+            if matches!(div, Division::FBS | Division::FCS)
+                && c.forum == inf::Forum::Rules(Body::Ncaa)
+                && c.ruled
+                && c.decided.is_some_and(|d| d.year() == y)
+                && c.steps.as_ref().is_some_and(|s| !matches!(s.grade, Some(Grade::LevelIII | Grade::Secondary)))
+            {
+                decided[0] += 1;
+                decided[1] += !c.set_aside() as usize;
+            }
+        }
+        let p = |v: &Vec<usize>| v.iter().filter(|&&j| power(j)).count();
+        let _ = writeln!(
+            s,
+            "  - {y}: {} ({}), {} ({}); {}, {}",
+            out[0].len(),
+            p(&out[0]),
+            out[1].len(),
+            p(&out[1]),
+            decided[0],
+            decided[1]
+        );
+    }
     s
 }
 

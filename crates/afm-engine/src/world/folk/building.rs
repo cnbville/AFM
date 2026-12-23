@@ -235,7 +235,9 @@ impl Cause {
             Cause::Life(e) if e.good() => Sort::News,
             Cause::Life(_) | Cause::FriendGone => Sort::Personal,
             Cause::Mood(r) => match r {
-                Reason::Benched | Reason::Discipline | Reason::ArrestShame | Reason::ArrestAnger => Sort::Football,
+                Reason::Benched | Reason::JobWon | Reason::Discipline | Reason::ArrestShame | Reason::ArrestAnger => {
+                    Sort::Football
+                }
                 Reason::Praise | Reason::PromiseKept => Sort::News,
                 _ => Sort::Personal,
             },
@@ -249,7 +251,7 @@ impl Cause {
     pub fn good(self) -> bool {
         match self {
             Cause::Life(e) => e.good(),
-            Cause::Mood(r) => matches!(r, Reason::Praise | Reason::PromiseKept),
+            Cause::Mood(r) => matches!(r, Reason::Praise | Reason::PromiseKept | Reason::JobWon),
             Cause::DeansList
             | Cause::Back
             | Cause::FirstStart
@@ -671,7 +673,7 @@ fn facts(w: &World, i: usize, today: Date, mine: &Mine) -> Vec<(Cause, Date)> {
                 | Reason::CoachLeft
                 | Reason::LieSeen
                 | Reason::RecruitLie => by <= -3,
-                Reason::Praise | Reason::PromiseKept => by >= 3,
+                Reason::Praise | Reason::PromiseKept | Reason::JobWon => by >= 3,
                 _ => false,
             };
             if shows && (0..=14).contains(&age(d)) && !v.iter().any(|x| x.0 == Cause::Mood(r)) {
@@ -732,6 +734,10 @@ fn facts(w: &World, i: usize, today: Date, mine: &Mine) -> Vec<(Cause, Date)> {
                 v.push((c, m.on));
             }
         }
+    }
+    // A first start says it all: not the job won as well.
+    if v.iter().any(|x| x.0 == Cause::FirstStart) {
+        v.retain(|x| x.0 != Cause::Mood(Reason::JobWon));
     }
     // His birthday (his date of birth, A1).
     let (_, bm, bd) = p.born.parts();
@@ -833,6 +839,10 @@ fn sign(c: Cause, eye: Eye, name: &str, k: u64) -> String {
             Cause::Mood(Reason::Benched) => pick(&[
                 "has been sulking since he lost the job",
                 "went through practice with his head down after losing his spot",
+            ]),
+            Cause::Mood(Reason::JobWon) => pick(&[
+                "has been first on the field since his snaps went up",
+                "is practicing like a man who means to keep the bigger role",
             ]),
             Cause::Mood(Reason::Discipline) => "thinks he was treated unfairly and is telling people".to_string(),
             Cause::Mood(Reason::ArrestShame) => "has kept his head down since the arrest".to_string(),

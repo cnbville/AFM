@@ -7,6 +7,7 @@ use crate::positions::Position;
 use crate::world::World;
 use crate::world::folk::Team;
 use crate::world::folk::scene::{self, Kind};
+use crate::world::folk::season_mood::could_play;
 use crate::world::nfl_year::{self, NflSeason};
 use crate::world::pro::{self, Status, games};
 use crate::world::rest::{self, OUT, Race, Rest};
@@ -186,6 +187,11 @@ fn a_locked_club_rests_and_the_line_moves() {
                 }
                 assert!(r.men.len() <= rest::regulars(&w, t).0.len());
                 rested += r.men.len();
+                // A man held back has lost no job (`season_mood`).
+                for &(id, _) in &r.men {
+                    let i = crate::world::folk::person(&w, id).unwrap();
+                    assert!(!could_play(&w, Team::Nfl(t), i));
+                }
             }
             let line = s.slots[k][g].line.unwrap()[0] as f64;
             let gap = rest::cost(s, h, d) - rest::cost(s, a, d);

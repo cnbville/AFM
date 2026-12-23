@@ -354,6 +354,15 @@ pub(crate) fn men(w: &World, t: usize) -> Vec<(u32, u16)> {
         .map_or(Vec::new(), |r| r.men.clone())
 }
 
+/// Whether club `t` held man `id` back in its game today, so a short day
+/// says nothing about his place (`season_mood`).
+pub(crate) fn held_back(w: &World, t: usize, id: u32) -> bool {
+    w.nfl_season
+        .as_ref()
+        .and_then(|s| s.stretch.rest.get(t))
+        .is_some_and(|r| r.day == Some(w.today) && r.men.iter().any(|m| m.0 == id))
+}
+
 /// What holding them back costs a club on day `d`, in points on the line.
 pub(crate) fn cost(s: &NflSeason, t: usize, d: Date) -> f64 {
     COST * s.stretch.rest.get(t).filter(|r| r.day == Some(d)).map_or(0.0, |r| r.share as f64)

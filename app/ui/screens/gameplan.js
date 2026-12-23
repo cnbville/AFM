@@ -563,7 +563,9 @@ window.dpWeekTab = async (h, parts) => {
     <div><div class="dp-sec"><b>Player instructions</b><small>for ${esc(x.opp_name)} only</small></div>${orders}</div>
     <div><div class="dp-sec"><b>The quarterback's checks</b><small>at the line, from what he sees</small></div>${checks}</div></div>`;
   const filmOf = (key) => (x.teams.film && x.teams.film[key] ? `<small class="muted">${esc(x.teams.film[key])}</small>` : "");
-  const teams = DP_ST.map(([key, label, opts]) => `<div class="dp-st"><span>${label}</span><span>${stSwitch(`class="small" aria-label="${esc(label)}"`, opts.map((t, v) => [v, t, { off: !!dis }]), x.teams[key], (v) => wk({ teams: { [key]: v } }))}${filmOf(key)}</span></div>`).join("");
+  // The NFL's onside kick is declared first, so no look springs one.
+  const stOpts = (key, opts) => opts.map((t, v) => [v, t, { off: !!dis }]).filter(([v]) => !(key === "onside" && v === 1 && x.level === "nfl" && x.teams[key] !== 1));
+  const teams = DP_ST.map(([key, label, opts]) => `<div class="dp-st"><span>${label}</span><span>${stSwitch(`class="small" aria-label="${esc(label)}"`, stOpts(key, opts), x.teams[key], (v) => wk({ teams: { [key]: v } }))}${filmOf(key)}</span></div>`).join("");
   const keys = x.keys.length ? x.keys.map((k, i) => `<div class="dp-lk"><span>${esc(k.text)}</span><span>${i + 1}</span></div>`).join("") : `<div class="dp-foot">Your staff writes the keys on plan day, ${esc(x.keys_day)}.</div>`;
   const last = x.last_keys ? `<div><div class="dp-sec"><b>Last game's keys · ${esc(x.last_keys.opp)}</b><small>${x.last_keys.met} of ${x.last_keys.of} met</small></div>${x.last_keys.keys.map((k) => `<div class="dp-lk" title="${esc(k.what)}"><span>${esc(k.text)}<br><small class="muted">${esc(k.what)}</small></span><span class="${k.met ? "" : "miss"}">${k.met ? "✓" : "✗"}</span></div>`).join("")}</div>` : "";
   const r = x.week_rules;
