@@ -2124,6 +2124,7 @@ pub(crate) fn game_injuries(
         // Four weeks or more: a hard moment of his bonds with his coaches.
         if days >= 28 {
             crate::world::folk::bonds::injured(w, inj.id);
+            crate::world::folk::season_mood::hurt(w, inj.id, 1 + days);
         }
         if seat == Some(*team) {
             if w.training.hurt.iter().any(|h| h.id == inj.id && h.until >= back) {

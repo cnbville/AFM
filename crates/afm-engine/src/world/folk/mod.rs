@@ -69,6 +69,7 @@ pub mod reach;
 pub mod roster_call;
 pub mod rules;
 pub mod scene;
+pub mod season_mood;
 pub mod seen;
 pub mod staffing;
 pub mod standing;
@@ -461,6 +462,10 @@ pub struct Folk {
     pub discipline: rules::LeagueBook,
     /// Your players' dated mood reasons this season (topic 3), by player id.
     pub moods: Vec<(u32, Vec<MoodNote>)>,
+    /// How each team's season feels to its players, and each man's place in
+    /// it (`season_mood`).
+    #[serde(skip_serializing_if = "season_mood::Seasons::is_empty")]
+    pub season: season_mood::Seasons,
     /// Your hire's coaching-change window (T-B): program, opens, closes.
     pub window: Option<(usize, Date, Date)>,
     /// While the window opens: the portal runs for this program alone.
@@ -674,6 +679,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         }
         hour::EVENING => {
             ensure_base(w);
+            season_mood::month(w, d);
             ties::day(w, d);
             life::day(w, d);
             bonds::day(w, d);
