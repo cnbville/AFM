@@ -298,6 +298,10 @@ pub enum Input {
     Pat {
         two: bool,
         offense: Option<OffCall>,
+        /// Their foul on the touchdown: take it on the try (true) or later
+        /// (false, `TdFoulOffer::later`); None: where your staff would.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on_try: Option<bool>,
     },
     Onside(bool),
     Toss(TossChoice),
@@ -372,6 +376,29 @@ pub struct View {
     pub wind_home: f64,
 }
 
+/// Where a foul on a touchdown goes when it isn't taken on the try.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum TdFoulLater {
+    Kickoff,
+    /// Overtime played in series: the other team's series starts back.
+    Series,
+}
+
+/// Their foul on your touchdown, yours to take on the try or later.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct TdFoulOffer {
+    pub kind: super::sim::FoulKind,
+    pub player: u32,
+    pub yards: f64,
+    pub later: TdFoulLater,
+    /// Where the try is snapped from on it, yards out: for two, and for the
+    /// kick.
+    pub two_from: f64,
+    pub kick_from: f64,
+    /// Your staff would take it on the try.
+    pub staff_try: bool,
+}
+
 /// A decision waiting for you, with what your staff would do and why.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Pending {
@@ -382,6 +409,9 @@ pub struct Pending {
     pub staff_off: Option<OffCall>,
     pub staff_def: Option<DefCall>,
     pub staff_two: bool,
+    /// After your touchdown: their foul on it, when where it goes is yours.
+    #[serde(default)]
+    pub td_foul: Option<TdFoulOffer>,
     pub staff_onside: bool,
     pub staff_toss: Option<TossChoice>,
     pub staff_challenge: bool,
@@ -488,6 +518,8 @@ pub struct StopCtx {
     /// The one word at this stoppage that comes to you is waiting
     /// (dialogue D6, lane J24).
     pub word: bool,
+    /// A foul on your touchdown is yours to take on the try or later.
+    pub td_foul: bool,
 }
 
 impl Control {
@@ -529,11 +561,12 @@ impl Control {
         }
         match ask {
             Ask::Toss | Ask::Halftime => true,
-            // Two-point tries in the second half, onside kicks when you
+            // Two-point tries in the second half (and any touchdown with
+            // a foul to place), onside kicks when you
             // trail late, and every challenge you could throw; all of them
             // on every-snap.
             Ask::Challenge => s.stop == StopMode::EverySnap || s.situations.decisions,
-            Ask::Pat => s.stop == StopMode::EverySnap || (s.situations.decisions && c.quarter >= 3),
+            Ask::Pat => s.stop == StopMode::EverySnap || (s.situations.decisions && (c.quarter >= 3 || c.td_foul)),
             Ask::Onside => s.stop == StopMode::EverySnap || (s.situations.decisions && c.trailing && c.quarter >= 4),
             Ask::Snap | Ask::Defense => {
                 if s.stop == StopMode::EverySnap || self.take_next {

@@ -1785,6 +1785,34 @@ Still off, with their owners (each in `GAPS.md`):
 - **FBS:** holding high and unsportsmanlike conduct low against cfbfastR's play text, and false starts 10-20% high before fourth down.
 - **Pass interference** shares the catch point with SF5: whichever merges second measures it again.
 - **The defense holds only in man coverage**: real holds also come against zone (22% of the defense's holds on dropbacks, with 2023-24's labels, which call 45% of dropbacks man) and on runs (15% of all its holds; nflverse with FTN's labels, 2023-24). They belong with the coverage jobs (SF7).
+## A defensive foul on a touchdown (2026-12-22)
+
+**The cause.** The engine knew two answers to a flag: take it or decline it. On a touchdown the score is worth more than any yards, so the foul was always declined and nothing carried it on. A quarterback hit late on his touchdown throw got nothing for it.
+
+**What changed.** The score stands and the foul goes where each book says: 15-yard personal and unsportsmanlike fouls in the NFL and college, any foul in high school, on the try (half the distance closer) or on the kickoff, as the scoring coach chooses. The NFL has had the choice since 2019 and always marked the kickoff before. After a half's last play it moves the second half's kickoff; in college and high school overtime the other team's series; with nothing left to play it can only go on the try. A celebration foul on a half's last touchdown moves the second half's kickoff now too (it was lost). How it works: `docs/reference/how-it-works/match-engine.md`, "Penalties".
+
+**Measured** on the test leagues (1,500 games each, 500 for 2016) against `data/real-world/td_fouls.json`:
+
+| | carried, share of touchdowns | on the kickoff | try for two | closer kick |
+|---|---|---|---|---|
+| NFL 2026 (9,000 games) | 0.42% (204) | 11% | 46% | 43% |
+| real, 2026 through week 15 | 0.52% (6) | 0 of 6 | 2 of 6 | 4 of 6 |
+| NFL 2025 | 0.35% (31) | 3% | 45% | 52% |
+| real, 2024-25 | | 4% | 54% | 42% |
+| NFL 2021 | 0.40% (33) | 73% | 18% | 9% |
+| real, 2019-23 | 0.82% (2019-25) | 64% | 32% | 4% |
+| NFL 2016 | 0.38% (10) | all | | |
+| FBS | 0.42% (39) | 72% | 21% | 8% |
+| High school | 1.25% (99) | 67% | 32% | 1% |
+
+- The next drive starts 3.9 yards farther back after an NFL foul on the kickoff (24 kicks; real 3.9 on 89), 2.3 in college (28) and 9 in high school (65).
+- From 2026 a touchback on that kick comes out to the 20, so it takes ten yards or more off the next drive, not four (real 20.0 on 3 kicks against 30.1; here 20.3 on 22 against 32.1). The staff counts that (`TD_FOUL_KICKOFF_20`), so a few more NFL coaches take the kickoff than in 2025; real ones haven't yet.
+- High school coaches go for two after 30% of touchdowns, so more of them take the foul on the try.
+
+**What is left.** The scored-on team fouls on a touchdown less than half as often as real. One real foul in six is the beaten side's unsportsmanlike conduct or taunting (14 of 83), which the engine never draws on a score; roughing the passer (30) and late hits (22) on a touchdown are rarer here too.
+
+Sizes proposed, not confirmed.
+
 ## The kicking game: long kicks, blocks, returns and the weather (engine gaps lane EG3, 2026-11-19)
 
 Engine gaps items 11-14 and minor bugs 403 and 408 (`docs/design/engine-gaps.md`; Cain agreed to the audit on 2026-11-17, and the sizes are proposed, not confirmed). Long field goals are made at the real rate and the coach's estimate is the kick's own; a kick's rush plays out against its protection and a blocked kick is a live ball under each level's kick rules; returns break long ones more often; the range reads the weather; and a return's fouls are enforced. How each part works is in `docs/reference/how-it-works/match-engine.md`, "Kicking", with its formulas.

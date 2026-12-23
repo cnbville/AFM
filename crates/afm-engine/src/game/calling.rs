@@ -3475,10 +3475,82 @@ pub fn go_for_two(
     rng.chance(clamp(habit + follow * (says - habit), 0.0, 1.0))
 }
 
+/// Where a scoring team takes a foul that came on its touchdown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TdFoul {
+    /// On the next kickoff (in an overtime played in series, on the other
+    /// team's series), the try played as it would have been.
+    Later,
+    /// On the try, half the distance closer, going for two.
+    Two,
+    /// On the try, half the distance closer, kicking.
+    Kick,
+}
+
+/// Win chance at which one choice is so clearly better than the habit's
+/// that every coach takes it (`td_foul`; proposed, not confirmed).
+const TD_FOUL_CLEAR: f64 = 0.05;
+
+/// The coach's pick for a foul on his touchdown. The real habit
+/// (`data/real-world/td_fouls.json`): of 82 personal fouls on NFL
+/// touchdowns with the choice, coaches took 36 of 56 on the kickoff through
+/// 2023 and 18 on a try for two, and since the 2024 kickoff left little to
+/// gain there 1 of 26, 14 going for two and 11 kicking from closer; FBS
+/// coaches take about nine in ten on the kickoff (75 kicks from the 50 after
+/// one, 2021-25). All 6 of 2026 so far took the try too, though a kick from
+/// the 50 now gains ten yards. High school is read as college (no count). A coach
+/// already going for two takes the shorter try. `worth` is each choice's
+/// win chance (None: not there to take), in `TdFoul`'s order: he moves off
+/// the habit toward the best of them as he does on the two-point try
+/// (`go_for_two`), and all the way when it is plainly better. `u` is a
+/// uniform draw. The split by the coach's own call is proposed, not
+/// confirmed.
+pub fn td_foul(
+    staff: &Staff,
+    level: Level,
+    nfl_kickoff: bool,
+    two: bool,
+    worth: [Option<f64>; 3],
+    u: f64,
+) -> Option<TdFoul> {
+    const PICKS: [TdFoul; 3] = [TdFoul::Later, TdFoul::Two, TdFoul::Kick];
+    let habit = match (two, level) {
+        (true, _) => [0.10, 0.90, 0.0],
+        (_, Level::NFL) if nfl_kickoff => [0.04, 0.50, 0.46],
+        (_, Level::NFL) => [0.71, 0.25, 0.04],
+        _ => [0.88, 0.10, 0.02],
+    };
+    let at = |k: usize| worth[k].unwrap_or(0.0);
+    let best = (0..3).filter(|&k| worth[k].is_some()).max_by(|&a, &b| at(a).total_cmp(&at(b)))?;
+    let mut w: [f64; 3] = std::array::from_fn(|k| if worth[k].is_some() { habit[k] } else { 0.0 });
+    let sum: f64 = w.iter().sum();
+    if sum <= 0.0 {
+        return Some(PICKS[best]);
+    }
+    w.iter_mut().for_each(|x| *x /= sum);
+    let usual: f64 = (0..3).map(|k| w[k] * at(k)).sum();
+    let clear = (at(best) - usual) / TD_FOUL_CLEAR;
+    let follow = follow_share(staff.game_management, staff.bold().aggressiveness)
+        - follow_share(super::rules::coach_norm(level), 10.0);
+    let follow = clamp(follow.max(clear * clear), -1.0, 1.0);
+    for (k, x) in w.iter_mut().enumerate() {
+        let says = if k == best { 1.0 } else { 0.0 };
+        *x = (*x + follow * (says - *x)).max(0.0);
+    }
+    let mut left = u * w.iter().sum::<f64>();
+    for (k, x) in w.iter().enumerate() {
+        left -= x;
+        if left < 0.0 {
+            return Some(PICKS[k]);
+        }
+    }
+    Some(PICKS[best])
+}
+
 /// The real two-point success rate the coaches weigh against the kick:
 /// the NFL's (2021-2025, 47.5%), and in college FBS's (2021-2025, 44.2%,
 /// `college_plays.json`; realism audit item 19).
-fn two_point_make(level: Level) -> f64 {
+pub(crate) fn two_point_make(level: Level) -> f64 {
     if level.is_college() { 0.442 } else { 0.475 }
 }
 

@@ -2,7 +2,7 @@
 //! plays exactly as the one-loop game; your calls and the officials work.
 
 use crate::game::OffScheme;
-use crate::game::live::{self, Ask, Input, LiveGame, Params, Settings, StopMode, TossChoice};
+use crate::game::live::{self, Ask, Input, LiveGame, Params, Settings, Situations, StopMode, TossChoice};
 use crate::game::synthetic::synthetic_team;
 use crate::game::{GameResult, GameSetup, play_game};
 use crate::player::Level;
@@ -99,6 +99,58 @@ fn your_calls_and_choices_change_the_game() {
     let mut again = live.clone();
     again.ctl.settings.stop = StopMode::Off;
     same(&r, &again.run().result);
+}
+
+/// Their foul on your touchdown stops the game for you in any quarter, and
+/// goes where you say: on the try or on the kickoff.
+#[test]
+fn their_foul_on_your_touchdown_is_yours_to_place() {
+    let level = Level::HS;
+    // Only the decisions stop: each answer plays the game again.
+    let situations = Situations {
+        third_down: false,
+        fourth_down: false,
+        red_zone: false,
+        goal_line: false,
+        two_minute: false,
+        decisions: true,
+    };
+    let settings = Settings { stop: StopMode::Situations, situations, ..Settings::default() };
+    let (mut early, mut placed) = (false, 0);
+    for seed in 0..60u64 {
+        let (home, away) = teams(level, 5);
+        let setup = GameSetup::new(&home, &away, level, seed);
+        let mut live = LiveGame::new(home.clone(), away.clone(), Params::of(&setup), 0, settings);
+        let mut step = live.run();
+        while let Some(p) = step.pending.clone() {
+            let Some(f) = p.td_foul else {
+                step = live.answer(Input::Staff);
+                continue;
+            };
+            assert_eq!(p.ask, Ask::Pat);
+            assert!(f.yards > 0.0 && f.two_from < 3.0 && f.kick_from < 3.0);
+            early |= p.view.quarter < 3;
+            let mark = |r: &GameResult| {
+                r.stats.plays.iter().rev().find(|x| x.why.contains("Flag on the touchdown")).map(|x| x.why.clone())
+            };
+            for on_try in [true, false] {
+                let mut other = live.clone();
+                let next = other.answer(Input::Pat { two: false, offense: None, on_try: Some(on_try) });
+                let why = mark(&next.result).expect("the foul is written on the touchdown");
+                if on_try {
+                    assert!(why.contains(", taken on the try"), "{why}");
+                } else {
+                    assert!(!why.contains("on the try"), "{why}");
+                }
+            }
+            placed += 1;
+            step = live.answer(Input::Staff);
+        }
+        if early && placed >= 3 {
+            return;
+        }
+    }
+    panic!("no foul to place in 60 games: {placed}, one before the half: {early}");
 }
 
 #[test]
