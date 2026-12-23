@@ -286,7 +286,7 @@ screens.load = async () => {
 };
 
 async function openSave(path) {
-  if ($("#busy") || !(await leaveCareer())) return;
+  if ($("#busy") || !(await leaveCareer(path))) return;
   showBusy("Loading your save…");
   try {
     S.status = await api("load", { path });
@@ -1493,7 +1493,8 @@ document.addEventListener("click", async (ev) => {
         break;
       }
       case "new": {
-        if (S.status && S.status.you && !(await leaveCareer())) break;
+        // Nothing closes yet: an open career is asked about once, when the
+        // new career's world is opened over it.
         const was = S.keep.setup;
         const same = was && !(S.status && S.status.you) && (was.loaded ? was.loaded === PG.loaded : !PG.loaded);
         if (!same) S.keep.setup = newSetup();
@@ -1514,9 +1515,7 @@ document.addEventListener("click", async (ev) => {
       case "reveal-home": api("reveal", { path: (PG.lib || (await api("library"))).home }).catch((e) => toast(e.message)); break;
       case "update-now": toast("Looking for a newer version…"); checkUpdate(true).then((r) => { if (r === false) toast("The update page can't be reached right now."); else if (r === "paused") toast("Updates are paused: you went back to this version. Other versions, Go back to the latest ends the pause."); else if (r === "pending") toast("The newest version is already installed. Restart to use it."); else if (!updating) toast("AFM is up to date."); }); break;
       case "quit": {
-        if (!(await leaveCareer())) break;
-        const j = await api("job").catch(() => null);
-        if (j && !j.finished && !(await sure(`Quit while ${j.kind === "build" ? "building" : "downloading"} ${j.name}?`, "Quitting stops it, and it starts again from the beginning next time.", "Quit anyway"))) break;
+        if (!(await mayQuit())) break;
         try { await window.__TAURI__.process.exit(0); } catch (e) { toast("Quit with ⌘Q."); }
         break;
       }

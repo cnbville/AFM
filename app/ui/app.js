@@ -1524,32 +1524,13 @@ async function appAct(d, el, ev) {
       // which is the career's own save from then on. A career with no save
       // of its own yet (one from before 2026-12-13, opened from its
       // autosave) names one first.
-      const own = S.status && S.status.save_name;
-      const as = !own || ev.shiftKey || d.as === "1";
+      const as = ev.shiftKey || d.as === "1";
       el.dataset.as = "";
-      let name = null;
-      if (as) {
-        const mine = S.status && S.status.mine ? S.status.mine.name : (S.status && S.status.you) || "career";
-        name = await ask(own ? "Save as a new save" : "Save your career", {
-          value: own || `${S.status && S.status.you ? S.status.you + " - " : ""}${mine} ${S.status ? S.status.season : ""}`.trim(),
-          ok: "Save",
-          note: own
-            ? `Save writes "${own}". A new name keeps this career in a save of that name from now on; "${own}" stays on the Load page. The autosave is kept apart.`
-            : "Save writes this save from now on. The autosave is kept apart.",
-        });
-        if (!name) break;
-      }
-      showBusy(`Saving "${name || own}"… a full world takes about 20 seconds.`);
       try {
-        const r = await api("save", name ? { name } : {});
-        S.savedOn = S.status && S.status.today;
-        if (S.status) S.status.save_name = r.name;
-        hideBusy();
+        const name = await saveCareer(as);
         // Its name as the Load page lists it, not the file's path.
-        toast(`Saved "${r.name}".`);
-        // A failed autosave's word is answered by this save.
-        if (AUTO.state === "failed") api("autosave_status").then(autosaveSee, () => {});
-      } catch (e) { hideBusy(); toast(e.message); }
+        if (name) toast(`Saved "${name}".`);
+      } catch (e) { toast(e.message); }
       break;
     }
     case "menu": go("start"); break;
@@ -1717,12 +1698,110 @@ function sure(title, note, ok = "Go on") {
   f.querySelector("[type=submit]").focus();
   return answer.then((v) => v === true);
 }
-// Before anything that closes the career you have open.
-function leaveCareer() {
-  if (!(S.status && S.status.you)) return Promise.resolve(true);
-  const since = S.savedOn ? (S.savedOn === S.status.today ? "You saved today." : `Your last save was on ${S.savedOn}; the days since then are lost.`) : "You haven't saved this career yet: all of it is lost.";
-  const auto = AUTO.state === "saved" && AUTO.at ? ` Your autosave from ${clockOfTime(AUTO.at)} stays on the Load page.` : "";
-  return sure("Close the career you have open?", `${since}${auto} Save first from the sidebar if you want to keep it.`, "Close it");
+// Save the open career: its own save, or a name you give (`as`, or a career
+// with no save of its own yet). Answers the name written, null if you backed
+// out of naming it, and throws with the reason if it couldn't be written.
+async function saveCareer(as) {
+  const own = S.status && S.status.save_name;
+  let name = null;
+  if (as || !own) {
+    const mine = S.status && S.status.mine ? S.status.mine.name : (S.status && S.status.you) || "career";
+    name = await ask(own ? "Save as a new save" : "Save your career", {
+      value: own || `${S.status && S.status.you ? S.status.you + " - " : ""}${mine} ${S.status ? S.status.season : ""}`.trim(),
+      ok: "Save",
+      note: own
+        ? `Save writes "${own}". A new name keeps this career in a save of that name from now on; "${own}" stays on the Load page. The autosave is kept apart.`
+        : "Save writes this save from now on. The autosave is kept apart.",
+    });
+    if (!name) return null;
+  }
+  showBusy(`Saving "${name || own}"… a full world takes about 20 seconds.`);
+  try {
+    const r = await api("save", name ? { name } : {});
+    S.savedOn = S.status && S.status.today;
+    if (S.status) S.status.save_name = r.name;
+    // A failed autosave's word is answered by this save.
+    if (AUTO.state === "failed") api("autosave_status").then(autosaveSee, () => {});
+    return r.name;
+  } finally { hideBusy(); }
+}
+
+// Before anything that closes the career you have open: one question, and
+// true only when it may close. A save that fails keeps it open and says why.
+// `opening` is the save about to be loaded over it.
+let leaving = false;
+async function leaveCareer(opening = null) {
+  if (!(S.status && S.status.you)) return true;
+  // Already asking (⌘Q over a load's question): that answer comes first.
+  if (leaving) return false;
+  leaving = true;
+  try {
+    let failed = "";
+    for (;;) {
+      // When the files were written, read from disk. A game too busy to say
+      // must not hold up the question, or quitting.
+      const at = await Promise.race([
+        api("career_saves", opening ? { opening } : {}).catch(() => null),
+        new Promise((done) => setTimeout(() => done(null), 4000)),
+      ]);
+      const pick = await closeQuestion(at, failed);
+      if (pick === "drop") return true;
+      if (pick !== "save") return false;
+      try {
+        if (await saveCareer(false)) return true;
+        failed = "";
+      } catch (e) { failed = e.message; }
+    }
+  } finally { leaving = false; }
+}
+// "save", "drop" or null (Cancel).
+async function closeQuestion(at, failed) {
+  const when = (f) => `${savedText(f.modified)}${f.date ? ` (${dateText(f.date)} in the game)` : ""}`;
+  const lines = [];
+  if (!at) lines.push("AFM couldn't check when you last saved.");
+  else {
+    lines.push(at.save ? `Last save: ${when(at.save)}.` : "You haven't saved this career yet.");
+    // Only an autosave newer than your save has anything your save hasn't.
+    if (at.autosave && !(at.save && at.save.modified >= at.autosave.modified)) lines.push(`Last autosave: ${when(at.autosave)}. It stays on the Load page.`);
+  }
+  // Loading your own save: saving first would write over the file you want.
+  const over = !!(at && at.reloading);
+  if (over) lines.push("You are loading your own save, so saving first would write over it.");
+  const said = failed ? `<small class="sub word">Not saved, so your career is still open. ${esc(failed)}</small>` : "";
+  const { f, answer } = dialog(`<b>Close your career?</b>${said}${lines.map((l) => `<small class="sub">${esc(l)}</small>`).join("")}`, over ? "Close without saving" : "Save and close", () => "save");
+  let dropped = false;
+  if (over) f.querySelector("[data-dlg=no]").focus();
+  else {
+    f.querySelector("[type=submit]").insertAdjacentHTML("beforebegin", '<button type="button" class="st-btn glass" data-dlg="drop">Close without saving</button>');
+    f.querySelector("[data-dlg=drop]").addEventListener("click", () => { dropped = true; f.querySelector("[data-dlg=no]").click(); });
+    f.querySelector("[type=submit]").focus();
+  }
+  const a = await answer;
+  if (dropped) return "drop";
+  return a && over ? "drop" : a;
+}
+// Before anything that ends the app: quitting, closing its window, or
+// restarting it for an update. True when it may go.
+async function mayQuit() {
+  // While the game is working it can't save: ask without waiting for it.
+  if (S.busy || $("#busy")) {
+    if (!(S.status && S.status.you)) return true;
+    return sure("AFM is still working. Quit anyway?", "Anything since your last save or autosave is lost.", "Quit anyway");
+  }
+  if (!(await leaveCareer())) return false;
+  const j = await Promise.race([api("job").catch(() => null), new Promise((done) => setTimeout(() => done(null), 4000))]);
+  return !(j && !j.finished) || sure(`Quit while ${j.kind === "build" ? "building" : "downloading"} ${j.name}?`, "Quitting stops it, and it starts again from the beginning next time.", "Quit anyway");
+}
+// The window's close button and ⌘Q (the Mac menu's Quit closes the window,
+// app/src-tauri) come through here before the app ends.
+if (window.__TAURI__ && window.__TAURI__.window) {
+  let asking = false;
+  window.__TAURI__.window.getCurrentWindow().onCloseRequested(async (ev) => {
+    if (asking) { ev.preventDefault(); return; }
+    asking = true;
+    // A fault here must not leave a window that can't be closed.
+    try { if (!(await mayQuit())) ev.preventDefault(); } catch (e) { console.warn("close", e); } finally { asking = false; }
+  });
 }
 
 // ---------- updates ----------
@@ -1800,12 +1879,12 @@ async function updateBusy() {
 // The prompt for the version waiting on disk.
 async function showPending() {
   const { working } = await updateBusy();
-  updateBar(`<b>Version ${esc(pendingVer)} is installed.</b><small>${working ? "Restart once the world you're building or downloading is ready." : "Save your career, then restart to use it."}</small><button class="st-btn small primary" data-act="updrestart">Restart now</button>`);
+  updateBar(`<b>Version ${esc(pendingVer)} is installed.</b><small>${working ? "Restart once the world you're building or downloading is ready." : "Restart to use it."}</small><button class="st-btn small primary" data-act="updrestart">Restart now</button>`);
 }
-document.addEventListener("click", (ev) => {
+document.addEventListener("click", async (ev) => {
   const a = ev.target.closest("[data-act=updrestart],[data-act=updclose]");
   if (!a) return;
-  if (a.dataset.act === "updrestart") window.__TAURI__.process.relaunch();
+  if (a.dataset.act === "updrestart") { if (await mayQuit()) window.__TAURI__.process.relaunch(); }
   else { const b = $("#updatebar"); if (b) b.remove(); }
 });
 setTimeout(checkUpdate, 3000);

@@ -372,6 +372,7 @@ impl Game {
                 Ok(views::status(self.w()?))
             }
             "save" => career_save::save(self, args),
+            "career_saves" => career_save::saves(self, args),
             "rename_save" => setup::rename_save(self, args),
             "delete_save" => setup::delete_save(self, args),
             "delete_world" => setup::delete_world(self, args),
