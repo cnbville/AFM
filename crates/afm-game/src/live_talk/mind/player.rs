@@ -92,7 +92,7 @@ pub fn plays(g: &Game, s: &Scene) -> bool {
 fn yours(w: &World, id: u32) -> bool {
     let Some(i) = folk::person(w, id) else { return false };
     let p = &w.people[i];
-    p.stage == afm_engine::world::Stage::College && w.seat.and_then(|x| x.program).is_some_and(|c| p.college == Some(c))
+    p.stage == afm_engine::world::Stage::College && w.seat_college().is_some_and(|c| p.college == Some(c))
 }
 
 /// The talk's frame: today, what he can decide, the dates he knows, the

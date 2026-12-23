@@ -2121,11 +2121,7 @@ pub fn pro_scouting(w: &World, args: &Value) -> Reply {
 // --- College: recruit and portal scouting (scouting topics 15, 17) -----------------------
 
 pub fn recruit_scouting(w: &World, args: &Value) -> Reply {
-    let prog = w
-        .seat
-        .filter(|s| s.level == CalLevel::College)
-        .and_then(|s| s.program)
-        .ok_or("Only a college staff scouts recruits.")?;
+    let prog = w.seat_college().ok_or("Only a college staff scouts recruits.")?;
     let staff = readers::Staff::Program(prog);
     let what = args.get("list").and_then(Value::as_str).unwrap_or("board");
     let season = w.dates.season;
