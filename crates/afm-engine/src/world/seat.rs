@@ -1993,6 +1993,8 @@ impl World {
         super::developer::after_load(self);
         // A file from before lane RW1 reads each program's room.
         super::room_read::after_load(self);
+        // What a first college season adds to a kid's film (lane RR1).
+        super::spot_room::after_load(self);
         // A file from before lane RW2 reads each program's pipeline and head
         // coach as gaps.
         super::dev_gap::after_load(self);

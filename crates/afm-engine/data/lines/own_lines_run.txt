@@ -2030,7 +2030,7 @@ I'd rather tell you the truth. Nobody in that room has a hold on the job.
 You'd walk into a real competition, and one you can win.
 There's no star ahead of you here. Just the work.
 The job is open, {name}. Come take it.
-No blue chip is sitting on that job. Win the reps and it's yours.
+Nobody is sitting on that job. Win the reps and it's yours.
 Fair fight, clear door. Your {pos} group is wide open.
 Nobody here can say the job is theirs. Come prove it's yours.
 That job isn't spoken for. You'd be right in the mix from day one.
@@ -2085,7 +2085,7 @@ Nobody in that room has locked it down. Earn it.
 You'd be competing, not waiting. I like that.
 This room is wide open. Show me you're the guy.
 No one is handed the job here. That's the point.
-The quarterback room is thin on stars. Come take your shot.
+Nobody has run away with that quarterback room. Come take your shot.
 I won't hand you the job, {name}. But the door is open.
 Show up, work, win it. Nobody's standing in your way.
 It's an honest fight at quarterback, and you can win it.

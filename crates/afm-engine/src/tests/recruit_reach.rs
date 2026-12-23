@@ -467,9 +467,9 @@ fn a_recruits_promise_is_his_once_he_signs_and_judged_on_what_he_sees() {
     let id = w.people[i].player.id;
     fc::add(&mut w, id).unwrap();
     fc::offer(&mut w, id).unwrap();
-    let (pull, belief) = pledge::make(&mut w, i, mine, pledge::Kind::Position, Ear::Decider, 0.5).unwrap();
+    let (pull, belief) = pledge::make(&mut w, i, mine, pledge::Kind::Position, Ear::Decider).unwrap();
     assert!(pull > 0.0 && (0.0..=1.0).contains(&belief));
-    assert!(pledge::make(&mut w, i, mine, pledge::Kind::Start, Ear::Decider, 0.5).is_none(), "one promise a school");
+    assert!(pledge::make(&mut w, i, mine, pledge::Kind::Start, Ear::Decider).is_none(), "one promise a school");
     // He signs with you: the promise is yours, due at the season's end.
     let today = w.today;
     w.people[i].cal.signed = Some(Signed {

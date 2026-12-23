@@ -1,0 +1,79 @@
+/* The Compliance page (infractions lane IS1). Press Box: raised panels,
+   hairlines, monochrome bars; gold only for what is yours now (today's
+   period, a matter waiting for you), amber only for what counts against
+   you. Every class is cmpl- so the
+   app's global names never restyle these. */
+
+.cmpl { --cmpl-amber: #f7a25a; display: grid; gap: 14px; align-content: start; padding-bottom: 48px; font-variant-numeric: tabular-nums; }
+:root[data-theme="light"] .cmpl { --cmpl-amber: #b9611a; }
+.cmpl .cmpl-p { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.cmpl-p.cmpl-now { box-shadow: inset 0 0 0 1px var(--gold); }
+.cmpl-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 14px; align-items: start; }
+.cmpl-ph { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+.cmpl-ph h2 { font-size: 15px; font-weight: 700; }
+.cmpl-ph small, .cmpl-dim { color: var(--fg3); }
+.cmpl-ph small { font-size: 12px; }
+.cmpl-line, p.cmpl-dim { margin: 0; font-size: 12.5px; line-height: 1.45; }
+.cmpl-line { color: var(--fg2); }
+.cmpl-line b { color: var(--fg); }
+
+/* The office: its strength in words, then its people. */
+.cmpl-big { display: flex; align-items: baseline; gap: 10px; }
+.cmpl-big b { font-size: 26px; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; }
+.cmpl-big span { font-size: 13px; color: var(--fg2); }
+.cmpl-men { display: grid; }
+.cmpl-man { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--hair); font-size: 13px; }
+.cmpl-man span { color: var(--fg2); }
+.cmpl-man small { font-size: 12px; color: var(--fg3); }
+
+/* The three ways to back it, the one you run marked. */
+.cmpl-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cmpl-plan { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; color: var(--fg2); }
+.cmpl-plan b { font-size: 13px; color: var(--fg); }
+.cmpl-plan small { font-size: 12px; color: var(--fg3); }
+.cmpl-plan.on { box-shadow: inset 0 0 0 1.5px var(--gold); }
+
+/* What it finds: a thin bar beside the words. */
+.cmpl-share { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.cmpl-bar { display: block; width: 90px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.cmpl-bar u { display: block; height: 100%; border-radius: 3px; background: var(--fg); }
+
+/* Rows and items on the risks. */
+.cmpl-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid var(--hair); font-size: 13.5px; }
+.cmpl-ph + .cmpl-row { border-top: 0; }
+.cmpl-row > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.cmpl-row small { font-size: 12px; line-height: 1.4; color: var(--fg3); }
+.cmpl-until { flex: none; font-size: 12.5px; color: var(--fg2); }
+.cmpl-item { display: grid; gap: 4px; padding: 2px 0 2px 12px; box-shadow: inset 2px 0 0 var(--fill-3); }
+.cmpl-item.bad { box-shadow: inset 2px 0 0 var(--cmpl-amber); }
+.cmpl-item b { font-size: 13.5px; }
+.cmpl-item p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--fg2); }
+.cmpl-item small { font-size: 12px; color: var(--fg3); }
+.cmpl-dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 12px; margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; }
+.cmpl-dl dt { color: var(--fg3); }
+.cmpl-dl dd { margin: 0; color: var(--fg2); }
+
+/* The record: three short lists. */
+.cmpl-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 18px; }
+.cmpl-side h3, .cmpl-grp h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--fg3); }
+.cmpl-side ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; font-size: 13px; line-height: 1.4; }
+.cmpl-side.bad li { color: var(--cmpl-amber); }
+
+/* The calendar's periods and the rule book. */
+.cmpl-today { --st-mark: var(--gold); }
+.cmpl-today .cmpl-per { color: var(--gold); }
+.cmpl-grp { display: grid; }
+.cmpl-rule { border-top: 1px solid var(--hair); }
+.cmpl-rule summary { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 2px 16px; padding: 9px 0; cursor: pointer; list-style: none; font-size: 13.5px; }
+.cmpl-rule summary::-webkit-details-marker { display: none; }
+.cmpl-rule summary small { grid-column: 2; grid-row: 1 / span 2; font-size: 13px; line-height: 1.45; color: var(--fg2); }
+.cmpl-rule summary:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.cmpl-new { grid-column: 1; font-size: 12px; color: var(--fg3); }
+.cmpl-rule .cmpl-dl { padding: 0 0 12px 246px; margin: 0; }
+.cmpl-steps { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 13px; line-height: 1.45; color: var(--fg2); }
+@media (max-width: 820px) {
+  .cmpl-rule summary { grid-template-columns: minmax(0, 1fr); }
+  .cmpl-rule summary small { grid-column: 1; grid-row: auto; }
+  .cmpl-rule .cmpl-dl { padding-left: 0; }
+}
+.cmpl-nowrap { white-space: nowrap; }
