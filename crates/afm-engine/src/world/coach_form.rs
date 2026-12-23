@@ -77,6 +77,7 @@ pub(crate) struct File {
     strain: Option<crate::world::folk::coach_life::Strain>,
     #[serde(default)]
     away: Option<Away>,
+    #[serde(default)]
     calls: super::staff::calls::Calls,
 }
 
