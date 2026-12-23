@@ -1422,6 +1422,9 @@ impl World {
         super::folk::takeover::begin(self);
         // The program's recruiting file stays with it (minor bug 248).
         super::scouting::dept::inherit(self);
+        // An NFL job comes with the club's pro department and its film
+        // (screen gap 10).
+        super::scouting::pro::take_over(self);
         // With the portal open, your staff's portal board is this program's
         // from the first day (lane J11).
         super::scouting::portal_tape::after_load(self);
