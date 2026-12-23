@@ -302,7 +302,7 @@ pub fn money_words(w: &World, team: Team) -> Vec<(String, String)> {
                     "Revenue sharing".into(),
                     format!(
                         "about {} a year paid to players directly (House settlement)",
-                        m(crate::world::ncaa::revenue_cap(w.year).unwrap_or(0.0))
+                        m(crate::world::ncaa::revenue_cap(&w.changes, w.year).unwrap_or(0.0))
                     ),
                 ));
             }

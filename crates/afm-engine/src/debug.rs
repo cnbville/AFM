@@ -695,7 +695,7 @@ pub struct LifeRow {
     pub portal: Option<&'static str>,
 }
 
-/// Every player under contract to no club: high school, prep and college.
+/// Every high school, prep and college player.
 pub fn life_rows(w: &World) -> Vec<LifeRow> {
     use crate::world::Stage;
     w.people
@@ -723,5 +723,14 @@ pub fn life_year(w: &mut World) {
         if w.today.weekday() == Weekday::Thu {
             crate::world::folk::life::players_week(w, w.today);
         }
+    }
+}
+
+/// The rest of this season's high school games on the stand-in, for a
+/// measure that reads no high school game (`hs_engine_years` holds back the
+/// seasons after it).
+pub fn hs_stand_in(w: &mut crate::world::World) {
+    if let Some(hs) = &mut w.hs_season {
+        hs.on_engine = false;
     }
 }
