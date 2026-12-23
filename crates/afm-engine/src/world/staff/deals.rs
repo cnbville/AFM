@@ -219,7 +219,7 @@ pub(crate) fn terms(w: &World, c: usize, e: Employer, role: Role, years: i32) ->
                 Division::D2 | Division::NAIA => HEAD_EXIT[3],
                 Division::D3 | Division::JUCO => 0.0,
             };
-            let offset = crate::world::folk::roll(w, 0x0FF5_E7, (c as u64) << 16 ^ w.year as u64) < HEAD_OFFSET;
+            let offset = crate::world::folk::roll(w, 0xF_F5E7, (c as u64) << 16 ^ w.year as u64) < HEAD_OFFSET;
             (super::buyout_share(w, p), exit * era, offset)
         }
         (Employer::College(_), _) if years < 2 => (1.0, 0.0, true),
