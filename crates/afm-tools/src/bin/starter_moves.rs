@@ -12,6 +12,8 @@
 //! `run` as the game is, `off` without the pull (a before on the same
 //! build), `probe` stops the day before the winter window and writes each
 //! starter's best place elsewhere as he weighs it.
+//! `AFM_QUICK=1` stops after the winter window, and `AFM_MOVES=file.csv`
+//! writes a row for every starter who changed schools.
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
