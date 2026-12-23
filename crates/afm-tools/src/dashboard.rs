@@ -299,6 +299,7 @@ pub fn extras(w: &World, years: u32) -> Value {
             json!([y, prog, w.programs[prog].real_name, avg, ex])
         })
         .collect();
+    // order-ok: a program has one lineup a year.
     lineups.sort_by_key(|v| (v[0].as_i64(), v[1].as_u64()));
     json!({"engine": engine, "champs": champs, "leaders": leaders, "games": log.games.len(), "fbs_games": fbs_games,
         "lineups": lineups})

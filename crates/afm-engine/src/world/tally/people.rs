@@ -179,6 +179,7 @@ pub fn rows(w: &World, season: i32, teams: &[(u64, std::borrow::Cow<'_, TeamSeas
     // By the file's own key (coach, unit, level, team), whole: the file's
     // frames want rising keys, and a coach with a college and an NFL team
     // of one number in a season tied before (the pools' hash order).
+    // order-ok: that whole key is a row's own.
     out.sort_by_key(key);
     out
 }

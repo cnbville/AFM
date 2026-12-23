@@ -120,7 +120,9 @@ fn hs_dynasties(w: &World) {
         .filter(|(k, _)| matches!(k.0, Scope::State(_)) && k.1 == Book::WinStreak)
         .flat_map(|(k, v)| v.iter().map(move |e| (k.0.clone(), e)))
         .collect();
-    hs.sort_by(|a, b| b.1.value.total_cmp(&a.1.value).then_with(|| a.1.name.cmp(&b.1.name)));
+    hs.sort_by(|a, b| {
+        b.1.value.total_cmp(&a.1.value).then_with(|| a.1.name.cmp(&b.1.name)).then_with(|| a.0.cmp(&b.0))
+    });
     println!("=== longest high school winning streaks ===");
     for (sc, e) in hs.iter().take(10) {
         let st = if let Scope::State(s) = sc { afm_engine::world::geo::STATE_CENTERS[*s].0 } else { "" };

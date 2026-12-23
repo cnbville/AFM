@@ -1753,10 +1753,8 @@ pub(crate) fn attach_level_ratings(w: &mut World) {
     let mut start_now = build(false);
     let mut end_now = build(true);
     let mut keys: Vec<LevelGroup> = start_now.keys().chain(end_now.keys()).copied().collect();
-    keys.sort_by_key(|k| match *k {
-        LevelGroup::HS(age) => age,
-        LevelGroup::College => u32::MAX,
-    });
+    // High school by age, then college.
+    keys.sort_unstable();
     keys.dedup();
     let (mut start, mut end): (Scales, Scales) = (HashMap::new(), HashMap::new());
     for key in keys {

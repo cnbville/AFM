@@ -263,7 +263,7 @@ pub(crate) fn settle(w: &mut World) {
         .collect();
     let mut first: std::collections::HashMap<usize, u32> = std::collections::HashMap::new();
     for &(t, pk) in taken.values() {
-        let e = first.entry(t).or_insert(pk);
+        let e = first.entry(t).or_insert(u32::MAX);
         *e = (*e).min(pk);
     }
     // Did the club pass on him with its pick in hand?
