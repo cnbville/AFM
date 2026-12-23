@@ -496,7 +496,9 @@ fn force_sign_takes_a_waiting_yes_past_a_full_class() {
         (book.year, book.waiting) = (year, vec![(id, w.today)]);
         id
     };
-    let has = |g: &Game| moves::player(g.world.as_ref().unwrap(), id).iter().any(|m| m["k"] == "force_sign");
+    let has = |g: &Game| {
+        moves::player(g.world.as_ref().unwrap(), id).iter().any(|m| m["k"] == "force_sign" && m["why"].is_null())
+    };
     assert!(has(&g), "under More");
     let board = ok(&mut g, "recruit_board", json!({}));
     let row = board["rows"].as_array().unwrap().iter().find(|r| r["id"] == json!(id)).expect("on the board").clone();
@@ -504,7 +506,6 @@ fn force_sign_takes_a_waiting_yes_past_a_full_class() {
     assert_eq!(ok(&mut g, "recruit_file", json!({ "id": id }))["force"], json!(true));
     let asks = g.call("recruit_force", &json!({ "id": id })).expect_err("it asks first");
     assert!(asks.contains("confirm") && asks.contains("goes 1 over"), "{asks}");
-    if let Ok(keep) = std::env::var("AFM_KEEP") { ok(&mut g, "save", json!({ "name": "force" })); std::fs::rename(&dir, keep).unwrap(); return; }
     ok(&mut g, "recruit_force", json!({ "id": id, "confirmed": true }));
     let w = g.world.as_ref().unwrap();
     assert!(w.people.iter().any(|p| p.player.id == id && p.cal.commit.is_some()), "he committed today");

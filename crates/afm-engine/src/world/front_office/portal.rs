@@ -390,6 +390,15 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
 /// any staff from the hour he enters, in any period (calls aren't
 /// in-person contact), one a day. Returns the call's scene.
 pub fn call(w: &mut World, id: u32) -> Result<u32, String> {
+    let j = call_rule(w, id)?;
+    let today = w.today;
+    super::college::portal_target(w, id)?;
+    target_mut(w, id).ok_or("No such player.")?.called = Some(today);
+    Ok(dialogue::transfer_talk(w, id, j, today, ON_PHONE))
+}
+
+/// Whether you may call him today (your program), or why not.
+pub fn call_rule(w: &World, id: u32) -> Result<usize, String> {
     let j = program(w).ok_or("You have no college job.")?;
     let i = index_of(w, id).ok_or("No such player.")?;
     if w.people[i].college == Some(j) {
@@ -406,17 +415,16 @@ pub fn call(w: &mut World, id: u32) -> Result<u32, String> {
             "He isn't in the portal: a call now is tampering. Reach out quietly instead.".into()
         });
     }
-    let today = w.today;
-    super::college::portal_target(w, id)?;
-    let t = target_mut(w, id).ok_or("No such player.")?;
-    if t.called == Some(today) {
-        return Err("You've called him today. Give him a day.".into());
+    super::college::no_transfers(w, j)?;
+    if let Some(t) = w.front_office.college.portal.iter().find(|t| t.id == id && !t.settled) {
+        if t.called == Some(w.today) {
+            return Err("You've called him today. Give him a day.".into());
+        }
+        if t.committed.is_some() {
+            return Err("He's told you yes. He signs tonight.".into());
+        }
     }
-    if t.committed.is_some() {
-        return Err("He's told you yes. He signs tonight.".into());
-    }
-    t.called = Some(today);
-    Ok(dialogue::transfer_talk(w, id, j, today, ON_PHONE))
+    Ok(j)
 }
 
 // --- Visits ----------------------------------------------------------------------------------

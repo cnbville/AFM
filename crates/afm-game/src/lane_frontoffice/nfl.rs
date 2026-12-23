@@ -243,7 +243,8 @@ pub(crate) fn prow(w: &World, i: usize) -> Value {
 
 /// What a restructure or a release of your player would do today: the
 /// numbers the cap sheet's Moves dialog shows, for the player page and the
-/// menu (minor bug 62). None when he isn't under contract with you.
+/// menu (minor bug 62). `why` says why he can't be restructured, if he
+/// can't. None when he isn't under contract with you.
 pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
     if !w.seat_head() {
         return None;
@@ -251,9 +252,6 @@ pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
     let t = my_club(w).ok()?;
     let c = w.people[i].pro.as_ref()?;
     let k = c.contract.as_ref().filter(|k| k.team == t && c.team == Some(t))?;
-    if c.status == Status::PracticeSquad {
-        return None;
-    }
     let year = w.year;
     let today = w.today;
     let (dn, _) = k.dead_if_cut(year, today, false);
@@ -263,10 +261,20 @@ pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
     // A deal in its last year has no years to spread a bonus over without
     // void years (2016 on).
     let last = k.last_year() <= year;
+    let why = if c.status == Status::PracticeSquad {
+        Some("He's on the practice squad, paid by the week.")
+    } else if !money::capped(year) {
+        Some("There's no salary cap this year.")
+    } else if k.year(year).is_none_or(|x| x.base <= money::minimum(year, c.credited) + 100_000.0) {
+        Some("His base salary is about the minimum: there's nothing to turn into a bonus.")
+    } else if last && !nfl::void_years_allowed(year) {
+        Some("His deal is in its last year: there are no later years to spread a bonus over.")
+    } else {
+        None
+    };
     Some(json!({
-        "re": money::capped(year)
-            && k.year(year).is_some_and(|x| x.base > money::minimum(year, c.credited) + 100_000.0)
-            && (!last || nfl::void_years_allowed(year)),
+        "re": why.is_none(),
+        "why": why,
         "last": last,
         "voids": nfl::void_years_allowed(year),
         "dead": dn.round(), "saves": k.cut_savings(year, today, false).round(),
