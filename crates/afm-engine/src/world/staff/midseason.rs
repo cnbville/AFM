@@ -538,17 +538,8 @@ pub(super) fn interim_review(w: &mut World, c: usize, t: usize, openings: &mut V
     }
     leave(w, c, "not kept on after his interim spell");
     openings.push(super::Opening { employer: Employer::Nfl(t), role: Role::HeadCoach, prestige: 1.0 });
-    // The new head coach brings his own coordinators (each kept 30% of
-    // the time, as after a firing).
-    for role in [Role::OffensiveCoordinator, Role::DefensiveCoordinator] {
-        if let Some(a) = nfl_slot(&w.nfl[t], role)
-            && key(w, 0x1E7F ^ role.offense().map_or(0, |o| o as u64), t as u64) >= 0.3
-            && !market::spared(w, a, "let go by the new staff")
-        {
-            leave(w, a, "let go by the new staff");
-            openings.push(super::Opening { employer: Employer::Nfl(t), role, prestige: 1.0 });
-        }
-    }
+    // The other coordinator waits for the next head coach
+    // (`nfl_staff_review`).
     if w.recording {
         let text = format!("The {} move on from interim head coach {}.", w.nfl[t].name, w.coaches[c].name);
         let item = story(w, NewsKind::CoachFired, None, Some(t), &[c], text);
