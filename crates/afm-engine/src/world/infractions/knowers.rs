@@ -89,6 +89,7 @@ pub(crate) fn key_of(p: Party) -> u64 {
         Party::Family(id) => (9, id as u64),
         Party::Agent(a) => (10, a as u64),
         Party::Aide(org, aide) => (11, org_key(org) << 4 | aide as u64),
+        Party::Assistant(who) => (12, who),
     };
     tag << 56 | (v & 0x00FF_FFFF_FFFF_FFFF)
 }
@@ -215,7 +216,7 @@ fn head_knew(a: &Act) -> f64 {
     match a.by {
         Party::Gm(_) => 0.5,
         Party::Aide(_, Aide::Analyst) => 0.35,
-        Party::Coach(_) => 0.3,
+        Party::Coach(_) | Party::Assistant(_) => 0.3,
         Party::Donor(_) | Party::Booster(_) | Party::Collective(_) | Party::Family(_) => 0.25,
         Party::Player(_) => 0.05,
         _ => 0.2,
@@ -469,6 +470,14 @@ pub fn tie(w: &World, p: Party, a: &Act, today: Date, cut: &HashSet<u32>) -> Tie
         Party::Aide(..) => {
             let years = when(a).days_to(today) / 365;
             if years < AIDE_YEARS { Tie::Inside } else { Tie::Gone }
+        }
+        // Yours by name: gone once he coaches elsewhere or you do.
+        Party::Assistant(who) => {
+            if w.hs_assistant(who).is_some() && super::your_org(w) == Some(a.at) {
+                Tie::Inside
+            } else {
+                Tie::Gone
+            }
         }
         Party::Booster(j) => {
             if w.programs.get(j).is_some_and(|x| x.era.rogue.is_some()) {
@@ -1068,7 +1077,7 @@ fn teller(a: &Act, p: Party, part: Option<Part>) -> &'static str {
         (Party::Player(_), _) => "a teammate",
         (Party::Coach(c), Some(Part::Rival)) if Some(c) != a.head => "a rival school's coach",
         (Party::Coach(c), _) if Some(c) == a.head => "the head coach",
-        (Party::Coach(_), Some(Part::Did)) => "the coach who did it",
+        (Party::Coach(_) | Party::Assistant(_), Some(Part::Did)) => "the coach who did it",
         (Party::Coach(_), _) => "a coach who knew",
         (Party::Agent(_), _) => "an agent",
         (Party::Gm(_), _) => "the general manager",
