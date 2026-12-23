@@ -4,6 +4,8 @@
 
 **23 December 2026 · Phase 1A completed. Phase 1 remains open.** Before asking how many complete players we can produce, check how much of a player the common trial can actually change. The answer is **40 of 137 key position–skill combinations**. All 14 positions participated. The missing 97 were held fixed by the experiment. This is a limit of our test, not a finding that those skills cannot improve in AFM.
 
+[Continue to the offensive pair tests](offense.md)
+
 **Recommendation for review** — Keep balanced practice as the control. Add verifiable work in the missing skills, especially assignments that combine recognition with technique. Test targeted coaching against the same minutes of ordinary work. Hold off on a global reward increase.
 
 ## What changed in this trial
@@ -89,7 +91,9 @@ No scrimmage-yardage comparison between either concentrated schedule and steady 
 - Specialist periods use AFM field goal and punt routines with a rush. The field goal range is 25–51 yards. Only a released kick earns accuracy work, split between short and long by the game's distance blend. Positive unblocked punts earn placement credit. Every attempted snap, including an error, reaches LS. A holder does not earn punt credit. No penalty replay is simulated for these operations.
 - Checks covered 10,656 session rows and 62,976 job rows including reserves. They verified matched starting ratings and IDs, unchanged bodies and untested attributes, equal scheduled volume by type, and zero growth for zero work. Aggregate tables are in the repository. Local synthetic ledgers, build artifacts and the experimental driver stay outside the game.
 
-## Phase 1B · Proposed next comparison
+## Phase 1B · Offensive findings and remaining comparisons
+
+**[First offensive results](offense.md)** — QB, RB, WR, TE, OT and IOL were each tested in isolation against a new opponent. The study also changed supporting talent and moved receiver practice without adding snaps. It tests a subset of the plan below. The 1A results above retain their original scope. The other eight positions and the combined workload are still open.
 
 **Question for the building team** — For each of the following jobs, what can the engine observe today, what can be reconstructed without another simulation and what is currently unknowable? Use D05, Q03 and R5–R7. Start by rejecting any proxy that changes merely because a teammate is better.
 
