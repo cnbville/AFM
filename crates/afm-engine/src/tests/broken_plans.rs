@@ -49,7 +49,6 @@ fn room() -> (World, usize, usize, u32, u32) {
 fn plan(kind: &str, by: &str) -> PlanRead {
     PlanRead {
         read: PromiseRead { kind: kind.into(), by: by.into(), ..PromiseRead::default() },
-        position: None,
         words: "I see you starting for us".into(),
     }
 }
@@ -239,10 +238,10 @@ fn a_planned_move_is_judged_on_the_spot_you_named() {
     let (mut w, _, _, him, _) = room();
     let mut x = plan("position", "");
     assert_eq!(plans::tell(&mut w, him, Some(&x), "a new spot for you"), None, "no spot named");
-    x.position = Some(Position::S.index() as u8);
+    x.read.position = Some(Position::S.index() as u8);
     let (mut w, _, i, _, _, k) = told(&x);
     let what = plans::about(w.folk.plans[k].what.as_ref().unwrap());
-    assert!(what.contains("play") && what.contains("safety"), "{what}");
+    assert_eq!(what, "a move to safety");
     let (mut moved, ..) = told(&x);
     moved.people[i].player.position = Position::S;
     judge(&mut moved, k);

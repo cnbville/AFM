@@ -1763,6 +1763,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     let mut moved: Vec<(u32, f32)> = std::mem::take(&mut w.training.moved);
     let mut injuries = 0;
     let mut notes: Vec<(u32, &'static str, String)> = Vec::new();
+    let mut respotted: Vec<u32> = Vec::new();
     // Block counts.
     let season = st.frame.season;
     match w.training.counts {
@@ -2033,6 +2034,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                 if !w.training.yours_moved.contains(&id) {
                     w.training.yours_moved.push(id);
                 }
+                respotted.push(id);
                 notes.push((id, "position", format!("is ready to play {} now", pos.name())));
             } else {
                 plan2.moving = Some((to, next));
@@ -2113,6 +2115,9 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     // families and your designs (plays and tactics topic 4).
     install_week(w, &pw);
     notes.extend(holdover_notes(w, &st.roster));
+    for id in respotted {
+        crate::world::folk::talks::moved(w, id);
+    }
     for (id, dept, text) in notes {
         let name = w.people.iter().find(|p| p.player.id == id).map_or(String::new(), |p| p.name.clone());
         w.training.note(d, id, dept, format!("[[p:{id}|{name}]] {text}."));

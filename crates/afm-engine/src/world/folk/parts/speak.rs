@@ -343,6 +343,7 @@ fn clause(w: &World, to: PromiseTo, x: &Part, v: Voice) -> Option<String> {
         },
         Fact::Season => season_term(x.usage.as_ref()?, v)?,
         Fact::Practice => would(s, &format!("practice with the first team {win}")),
+        Fact::Position if x.when == When::By => would(s, &format!("move to {} {win}", spot(x.arg))),
         Fact::Position => would(s, &format!("stay at {} {win}", spot(x.arg))),
         Fact::Roster => would(s, &format!("keep {his} place on the team {win}")),
         Fact::Scholarship => would(s, &format!("keep {his} scholarship {win}")),
@@ -406,7 +407,7 @@ fn clause(w: &World, to: PromiseTo, x: &Part, v: Voice) -> Option<String> {
             match pledge::Kind::of((x.arg >> 8) as u8)? {
                 pledge::Kind::Start => would(s, &format!("start in {his} first season")),
                 pledge::Kind::Role => would(s, &format!("have a real role in {his} first season")),
-                pledge::Kind::Position => would(s, &format!("stay at {}", spot(pos))),
+                pledge::Kind::Position => would(s, &format!("play {}", spot(pos))),
                 pledge::Kind::Early => would(s, "get an early chance to play"),
                 pledge::Kind::NoRedshirt => wouldnt(s, "redshirt"),
                 pledge::Kind::Usage => would(c, &format!("use {him} the way {c} said")),

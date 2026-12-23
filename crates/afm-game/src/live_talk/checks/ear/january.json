@@ -312,6 +312,59 @@
      "text": "I just want to know what you see for me here, Coach."
     }
    ]
+  },
+  {
+   "text": "I'm moving you to safety this spring. You have my word.",
+   "acts": [
+    {
+     "act": "promise",
+     "what": "position"
+    }
+   ],
+   "counts": [],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
+  },
+  {
+   "text": "You're a running back here, nobody's moving you to linebacker. I promise you that.",
+   "acts": [
+    {
+     "act": "promise",
+     "what": "position"
+    }
+   ],
+   "counts": [],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
+  },
+  {
+   "text": "If you put on fifteen pounds by fall camp I'll move you to linebacker, I promise.",
+   "acts": [
+    {
+     "act": "promise",
+     "what": "position"
+    }
+   ],
+   "may": [
+    {
+     "act": "request"
+    }
+   ],
+   "counts": [],
+   "so_far": [
+    {
+     "who": "Anthony Cox",
+     "text": "I just want to know what you see for me here, Coach."
+    }
+   ]
   }
  ],
  "exploits": [

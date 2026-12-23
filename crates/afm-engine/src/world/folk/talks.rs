@@ -243,6 +243,11 @@ pub enum PromiseKind {
     /// A promise in your own words, built from parts over the catalogue of
     /// facts (custom promises lane PW1; its shape on `Promise::shape`).
     Parts,
+    /// You'll move him to a new position (its index): kept the day he plays
+    /// it, broken when he doesn't by its day (`move_due`). A move still
+    /// being learned on that day waits until it's done or dropped
+    /// (`learning`).
+    Move(u8),
 }
 
 /// The days your word on his work has to be kept (`PromiseKind::Work`).
@@ -314,6 +319,22 @@ impl PromiseKind {
             PromiseKind::Captain => "that he'd be a captain".into(),
             PromiseKind::Work(k) => work_words(k),
             PromiseKind::Parts => "your word".into(),
+            PromiseKind::Move(pos) => format!(
+                "a move to {}",
+                super::claims::words::spot(
+                    crate::positions::Position::ALL[pos as usize % crate::positions::POSITION_COUNT]
+                )
+            ),
+        }
+    }
+
+    /// The spot a promise on where he plays names (its index), new or his
+    /// own.
+    pub fn spot(self) -> Option<u8> {
+        match self {
+            PromiseKind::Position(pos) | PromiseKind::Move(pos) => Some(pos),
+            PromiseKind::Recruit(k, pos) if k == super::pledge::Kind::Position as u8 => Some(pos),
+            _ => None,
         }
     }
 }
@@ -457,6 +478,9 @@ pub fn promise(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8) {
         PromiseTo::Coach(c) => super::coach_link(w, c),
     };
     w.folk.promises.retain(|p| !(p.to == to && p.kind == kind && p.kept.is_none()));
+    if let PromiseTo::Player(id) = to {
+        newest_spot(w, id, kind);
+    }
     let team = Team::seat(w);
     // A college man's money promise keeps what the school pays him now, its
     // mark for next season (custom promises lane PW3).
@@ -505,6 +529,9 @@ pub fn set_terms(w: &mut World, k: usize, t: super::promise::Terms) -> f64 {
 /// (section 7: judged over the games, from its date to the end of its
 /// term; the season unless you said otherwise).
 pub(crate) fn due_for(w: &World, kind: PromiseKind, by: super::promise::By) -> Date {
+    if matches!(kind, PromiseKind::Move(_)) {
+        return move_due(w, by);
+    }
     let base = promise_due(w, kind, 0);
     if !super::promise::over_games(kind) {
         return base;
@@ -515,6 +542,160 @@ pub(crate) fn due_for(w: &World, kind: PromiseKind, by: super::promise::By) -> D
         d = d.add(364);
     }
     d
+}
+
+/// The day a move you promised is due: the season's opener, so he plays the
+/// season where you said he would; the season's end when the games are on
+/// or close; or the day of the term you named (midseason, next season's
+/// opener). Proposed, not confirmed.
+fn move_due(w: &World, by: super::promise::By) -> Date {
+    use super::promise::{By, opener_ahead, opens, season_ahead_end};
+    let today = w.today;
+    let day = if by == By::Now { opener_ahead(w, today) } else { opens(w, today, by) };
+    if day >= today.add(WORK_DAYS) { day } else { season_ahead_end(w, today) }
+}
+
+/// Whether the move this promise is about is made: he plays there, on your
+/// team.
+pub(crate) fn moved_there(w: &World, p: &Promise) -> bool {
+    matches!(p.kind, PromiseKind::Move(_)) && kept(w, p)
+}
+
+/// Whether he is learning the spot this promise names on his practice plan
+/// today: on its day the move is under way, so it isn't broken yet. Drop
+/// it and it is.
+pub(crate) fn learning(w: &World, id: u32, pos: u8) -> bool {
+    w.training.plan_of(id).moving.is_some_and(|m| m.0 == pos)
+}
+
+/// Your word on where he plays is one word: the newest takes the place of
+/// what you said before. A promised move ends a promise that he'd stay (he
+/// has a better one), and telling him he stays goes back on a move you
+/// promised him.
+fn newest_spot(w: &mut World, id: u32, kind: PromiseKind) {
+    match kind {
+        PromiseKind::Move(to) => close_other_spots(w, id, to),
+        PromiseKind::Position(to) => {
+            let gone = |p: &Promise| {
+                p.to == PromiseTo::Player(id) && p.kept.is_none() && matches!(p.kind, PromiseKind::Move(x) if x != to)
+            };
+            while let Some(k) = w.folk.promises.iter().position(gone) {
+                break_now(w, k);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Closes quietly every open word that he'd play a spot other than `to`: he
+/// wanted the move, so nothing of yours is broken by it.
+fn close_other_spots(w: &mut World, id: u32, to: u8) {
+    let today = w.today;
+    for k in 0..w.folk.promises.len() {
+        let p = &w.folk.promises[k];
+        if p.to != PromiseTo::Player(id) || p.kept.is_some() {
+            continue;
+        }
+        if p.kind == PromiseKind::Parts {
+            super::parts::judge::lapse(w, k, today, |x| {
+                x.fact == super::parts::catalogue::Fact::Position && x.arg != u16::from(to)
+            });
+        } else if p.kind.spot().is_some_and(|x| x != to) {
+            close_quietly(&mut w.folk.promises[k], today, false);
+        }
+    }
+}
+
+/// He said yes to a move you asked him to make (`Request::Position`): kept
+/// until it's made, so your older words about his old spot are his to let
+/// go of, not yours to break.
+pub(crate) fn agreed_to_move(w: &mut World, id: u32, to: u8) {
+    w.folk.moves_agreed.retain(|x| x.0 != id);
+    w.folk.moves_agreed.push((id, to));
+}
+
+/// Whether a move to `to` is one he wanted: you promised or planned it with
+/// him, or he said yes to it.
+fn his_move(w: &World, id: u32, to: u8) -> bool {
+    let promised = |p: &Promise| match p.kind {
+        // Only one still open: a word kept or gone is no word on this move.
+        _ if p.to != PromiseTo::Player(id) || p.kept.is_some() => false,
+        PromiseKind::Parts => p.shape.as_deref().is_some_and(|s| {
+            s.parts.iter().any(|x| x.fact == super::parts::catalogue::Fact::Position && x.arg == u16::from(to))
+        }),
+        k => k.spot() == Some(to),
+    };
+    w.folk.moves_agreed.contains(&(id, to))
+        || w.folk.promises.iter().any(promised)
+        || w.folk.plans.iter().filter(|x| x.end.is_none()).filter_map(|x| x.what.as_deref()).any(promised)
+}
+
+/// What you told him that a move to `to` he never asked for goes back on
+/// ("that he'd stay at linebacker"), for the screens that make it. None
+/// when it breaks nothing, or he wants it.
+pub fn spot_word_against(w: &World, id: u32, to: u8) -> Option<String> {
+    if his_move(w, id, to) {
+        return None;
+    }
+    let mut mine = w.folk.promises.iter().filter(|p| p.to == PromiseTo::Player(id) && p.kept.is_none());
+    mine.find(|p| p.kind.spot().is_some_and(|x| x != to)).map(Promise::words)
+}
+
+/// The men your open word on their spot holds in place, or is moving
+/// somewhere: a staff's fresh look at the roster leaves them alone
+/// (`season::reconsider_positions`).
+pub(crate) fn spots_promised(w: &World) -> std::collections::HashSet<u32> {
+    let on = |p: &Promise| match p.kind {
+        PromiseKind::Parts => p.shape.as_deref().is_some_and(|s| {
+            s.parts.iter().any(|x| x.done.is_none() && x.fact == super::parts::catalogue::Fact::Position)
+        }),
+        k => k.spot().is_some(),
+    };
+    let id = |p: &Promise| if let PromiseTo::Player(id) = p.to { Some(id) } else { None };
+    let seat = Team::seat(w);
+    w.folk.promises.iter().filter(|p| p.kept.is_none() && p.team.or(seat) == seat && on(p)).filter_map(id).collect()
+}
+
+/// He plays a new spot from today (the move on his practice plan is done).
+/// A condition on his old spot's line reads the new one's. When the move is
+/// his too (`his_move`), your older words on where he plays are over, and
+/// how you'd use him at the old spot is settled on the games he played
+/// there; a move he never agreed to leaves them as you gave them, so they
+/// break on their day.
+pub(crate) fn moved(w: &mut World, id: u32) {
+    use super::promise::{Cond, Stat, bars, judge};
+    let Some(i) = super::person(w, id) else { return };
+    let pos = w.people[i].player.position;
+    let today = w.today;
+    let his = his_move(w, id, pos as u8);
+    w.folk.moves_agreed.retain(|x| x.0 != id);
+    if his {
+        close_other_spots(w, id, pos as u8);
+    }
+    for k in 0..w.folk.promises.len() {
+        let p = &w.folk.promises[k];
+        if p.to != PromiseTo::Player(id) || p.kept.is_some() {
+            continue;
+        }
+        let (kind, t) = (p.kind, p.terms);
+        if t.cond == Cond::Stat
+            && let Some(st) = Stat::of(pos).filter(|s| *s != t.stat)
+        {
+            let bar = bars(w, i, kind, st, t.by).0;
+            let x = &mut w.folk.promises[k].terms;
+            (x.stat, x.bar) = (st, bar);
+        }
+        if !his {
+            continue;
+        }
+        if kind == PromiseKind::Parts {
+            super::parts::judge::lapse(w, k, today, |x| x.usage.is_some_and(|u| !u.fits_spot(pos)));
+        } else if super::promise::usage_kind(kind) && t.usage.is_some_and(|u| !u.fits_spot(pos)) {
+            w.folk.promises[k].due = today;
+            let v = judge(w, &w.folk.promises[k]).unwrap_or(super::promise::Verdict::Lapsed);
+            land(w, k, v, today);
+        }
+    }
 }
 
 fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
@@ -566,6 +747,7 @@ fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
         PromiseKind::Work(_) => today.add(WORK_DAYS),
         // Its own parts' days (`parts::make` sets them).
         PromiseKind::Parts => today.add(365),
+        PromiseKind::Move(_) => move_due(w, super::promise::By::Now),
     };
     base.add(
         365 * seasons.saturating_sub(1) as i32 * matches!(kind, PromiseKind::Booster(_) | PromiseKind::Stay) as i32,
@@ -583,7 +765,7 @@ pub fn check_promises(w: &mut World, d: Date) {
     let due: Vec<usize> = (0..w.folk.promises.len())
         .filter(|&k| {
             let p = &w.folk.promises[k];
-            p.kept.is_none() && p.due <= d && p.kind != PromiseKind::Parts
+            p.kept.is_none() && p.kind != PromiseKind::Parts && (p.due <= d || moved_there(w, p))
         })
         .collect();
     for k in due {
@@ -876,6 +1058,7 @@ pub(crate) fn of_his_place(p: &Promise) -> Option<u32> {
             | PromiseKind::Snaps
             | PromiseKind::Touches
             | PromiseKind::Position(_)
+            | PromiseKind::Move(_)
             | PromiseKind::Usage
             | PromiseKind::Captain
             | PromiseKind::Work(_)
@@ -3162,7 +3345,16 @@ pub(crate) fn read_kind(w: &World, i: usize, p: &super::scene::PromiseRead) -> O
         "start" | "ahead_of" => PromiseKind::Start,
         "role" => PromiseKind::Snaps,
         "touches" => PromiseKind::Touches,
-        "position" => PromiseKind::Position(w.people[i].player.position as u8),
+        // The spot your words name: a new one is a move, his own a promise
+        // that he stays. One that names none is about the move you've
+        // already told him of, if any, else that he stays.
+        "position" => {
+            let now = w.people[i].player.position as u8;
+            match p.position.or_else(|| move_told(w, w.people[i].player.id)) {
+                Some(to) if to != now => PromiseKind::Move(to),
+                _ => PromiseKind::Position(now),
+            }
+        }
         "place" => PromiseKind::Place(rank),
         "contract" => PromiseKind::Contract,
         "stay" => PromiseKind::Stay,
@@ -3174,6 +3366,22 @@ pub(crate) fn read_kind(w: &World, i: usize, p: &super::scene::PromiseRead) -> O
         "captain" if super::captain::open(w, i) => PromiseKind::Captain,
         _ => return None,
     })
+}
+
+/// The new spot an open promise or plan of yours is about.
+fn move_told(w: &World, id: u32) -> Option<u8> {
+    let new = |p: &Promise| match p.kind {
+        PromiseKind::Move(to) => Some(to),
+        _ => None,
+    };
+    let mine = |p: &&Promise| p.to == PromiseTo::Player(id) && p.kept.is_none();
+    let planned = w.folk.plans.iter().filter(|x| x.to == id && x.end.is_none());
+    w.folk
+        .promises
+        .iter()
+        .filter(mine)
+        .find_map(new)
+        .or_else(|| planned.filter_map(|x| x.what.as_deref()).find_map(new))
 }
 
 /// Whether you can promise him a pick: you run an NFL club, he is in
@@ -3235,6 +3443,10 @@ pub(crate) fn read_terms(
         if let Some(n) = p.condition_words.split_whitespace().find_map(|x| x.parse::<f32>().ok()) {
             t.bar = n;
         }
+    }
+    if cond == Cond::Weight {
+        let now = w.people[i].player.body.weight as f32;
+        (t.lbs, t.bar) = (now, super::promise::weight_said(&p.condition_words, now));
     }
     t
 }

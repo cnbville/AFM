@@ -557,7 +557,7 @@ pub fn promise_weighed(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> Stri
 /// hold you to.
 fn taken(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> Option<(String, String)> {
     let x = with(w, s)?;
-    let pos = w.people[x.i].player.position;
+    let pos = pitch::promised_spot(w, x.i, p);
     let yours = |k: pledge::Kind| match k {
         pledge::Kind::Usage if son => "how he'd use him".to_string(),
         pledge::Kind::Usage => "how he'd use you".to_string(),
@@ -1034,7 +1034,7 @@ pub fn real(w: &mut World, him: Them, a: &Agreement) -> Vec<String> {
         match g {
             // A promise of his role in the deal goes on his case as the
             // chips' promise does (recruit negotiation: the read counted it).
-            Give::Role(_) | Give::NoRedshirt => out.extend(role_pledge(w, i, transfer, g)),
+            Give::Role(_) | Give::NoRedshirt | Give::Position(_) => out.extend(role_pledge(w, i, transfer, g)),
             Give::Scholarship(Some(b)) => out.push(say(front_office::college::offer(w, *b))),
             Give::StaffJob(_) => out.push("A job for his coach is set on the hiring screen.".into()),
             Give::EarlyEnrol => out.push("Early enrolment is his to choose when he signs.".into()),
@@ -1061,7 +1061,12 @@ pub fn real(w: &mut World, him: Them, a: &Agreement) -> Vec<String> {
 fn role_pledge(w: &mut World, i: usize, transfer: bool, g: &Give) -> Option<String> {
     let id = w.people[i].player.id;
     let start = matches!(g, Give::Role(0));
+    let spot = if let Give::Position(p) = g { crate::positions::Position::ALL.get(*p as usize).copied() } else { None };
     if transfer {
+        // Nothing on a transfer's file holds a position.
+        if spot.is_some() {
+            return None;
+        }
         front_office::portal::promise(w, id, if start { 0 } else { 1 })?;
         return Some(format!(
             "You promised him {}. It's checked once he's yours.",
@@ -1072,11 +1077,12 @@ fn role_pledge(w: &mut World, i: usize, transfer: bool, g: &Give) -> Option<Stri
     let k = match g {
         Give::Role(0) => pledge::Kind::Start,
         Give::NoRedshirt => pledge::Kind::NoRedshirt,
+        Give::Position(_) => pledge::Kind::Position,
         _ => pledge::Kind::Role,
     };
     let ear = crate::world::folk::pulls::deciding_ear(w, i);
-    pledge::make(w, i, j, k, ear)?;
-    let pos = w.people[i].player.position;
+    let pos = spot.unwrap_or(w.people[i].player.position);
+    pledge::make_at(w, i, j, k, pos, ear)?;
     Some(format!("You promised {}. It's checked once he's yours.", k.words(pos)))
 }
 
@@ -1246,7 +1252,7 @@ pub fn apply(w: &mut World, id: u32, t: &Turn, promises: &[PromiseRead], wants: 
         t.claims.iter().filter(|(_, tr)| *tr == claims::Truth::Later).map(|(f, _)| f.clone()).collect();
     let standing = if promises.is_empty() { standing_promise(&x, &facts) } else { None };
     for p in promises.iter().chain(standing.iter()) {
-        if let Some((what, belief)) = pitch::promise_typed(w, &s, &p.kind, p.usage) {
+        if let Some((what, belief)) = pitch::promise_typed(w, &s, p) {
             let words = if belief >= pledge::BELIEVES {
                 "They believe you. It binds you."
             } else {

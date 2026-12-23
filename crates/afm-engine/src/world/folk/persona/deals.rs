@@ -255,10 +255,12 @@ fn term_meets() -> [(WantKind, f64); 2] {
 }
 
 /// The P1 promise a give stands for, when it is one.
-fn promise_kind(g: &Give) -> Option<PromiseKind> {
+fn promise_kind(w: &World, him: Option<usize>, g: &Give) -> Option<PromiseKind> {
     match *g {
         Give::Role(0) => Some(PromiseKind::Start),
         Give::Role(1) => Some(PromiseKind::Snaps),
+        // A new spot is a move, his own one he keeps.
+        Give::Position(p) if him.is_some_and(|i| w.people[i].player.position as u8 != p) => Some(PromiseKind::Move(p)),
         Give::Position(p) => Some(PromiseKind::Position(p)),
         Give::Stay => Some(PromiseKind::Stay),
         Give::Help(p) => Some(PromiseKind::Help(p)),
@@ -272,7 +274,8 @@ fn belief(w: &World, who: Who, g: &Give) -> f64 {
     if !g.promised() {
         return 1.0;
     }
-    match (who, promise_kind(g)) {
+    let him = if let Who::Own(i) | Who::Pro(i, _) | Who::Recruit(i, _) = who { Some(i) } else { None };
+    match (who, promise_kind(w, him, g)) {
         (Who::Own(i), Some(k)) | (Who::Pro(i, true), Some(k)) => {
             promise::belief_own(w, i, k, &Terms::default(), 0).clamp(0.0, 1.0)
         }
@@ -1027,7 +1030,7 @@ pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
     }
     // A promise he'll play early, when playing time weighs with his camp and
     // none is on his case yet.
-    let promised = offer.gives.iter().any(|g| matches!(g, Give::Role(_) | Give::NoRedshirt))
+    let promised = offer.gives.iter().any(|g| matches!(g, Give::Role(_) | Give::NoRedshirt | Give::Position(_)))
         || (!transfer && crate::world::folk::case::of(p, j).is_some_and(|c| c.promise != 0));
     if care[Group::PlayingTime as usize] > 0.0 && !promised {
         let mut more = offer.clone();
@@ -1382,8 +1385,9 @@ pub fn agree(w: &mut World, deals: &Deals, him: Them, offer: &Offer) -> Agreemen
         _ => None,
     }
     .unwrap_or_else(|| "He".into());
+    let across = if let Them::Player(id) = him { crate::world::folk::person(w, id) } else { None };
     for g in &offer.gives {
-        match (g, promise_kind(g), to) {
+        match (g, promise_kind(w, across, g), to) {
             (_, Some(kind), Some(to)) if matches!(whom, Who::Own(_) | Who::Pro(_, true)) => {
                 talks::promise(w, to, kind, 0);
                 out.promised.push((w.folk.promises.len() - 1) as u32);

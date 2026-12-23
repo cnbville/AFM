@@ -380,6 +380,15 @@ impl Usage {
         self.most && !self.share && self.n <= 0.0
     }
 
+    /// Whether a man at `pos` can still get it: a measure of his spot, lined
+    /// up on his side of the ball (what `read` asks before it takes a term).
+    /// A ceiling or a team's term holds anywhere.
+    pub fn fits_spot(&self, pos: Position) -> bool {
+        let side = self.spot == Spot::Any || on_side(pos) == Some(self.spot.offense());
+        let mut same = MEASURES.iter().filter(|m| m.what == self.what).peekable();
+        self.team() || self.most || side && (same.peek().is_none() || same.any(|m| m.spots.contains(&pos)))
+    }
+
     /// About his team, not him (judged even in a game he sat out).
     pub fn team(&self) -> bool {
         matches!(self.what, What::TeamPunts | What::Wins | What::Postseason | What::Title | What::Rank)

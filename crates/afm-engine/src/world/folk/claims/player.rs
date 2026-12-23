@@ -777,7 +777,7 @@ fn promise_topic(k: talks::PromiseKind) -> &'static str {
         P::Join(_) => 7,
         P::Recruit(..) => 8,
         P::Touches => 9,
-        P::Position(_) => 10,
+        P::Position(_) | P::Move(_) => 10,
         P::Usage => 11,
         P::Draft(_) => 12,
         P::Help(_) => 13,
