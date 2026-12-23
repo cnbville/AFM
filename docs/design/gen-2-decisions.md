@@ -2,7 +2,7 @@
 
 **23 December 2026 · Next up · [24 December build plan and runnable first change](gen-2/build-day.md)**
 
-**Owner priority** — Use the 24-hour window for implementation. Open development of teachable skills is settled. Start with a receiver who can learn past his old ceiling through the existing practice plan. By hour 6, show the coaching tradeoff in a real week. By hour 24, aim for a reviewable, opt-in fresh career with verified save and season behavior. Ten [starter tests](gen-2/first-change/open_learning.rs) passed against AFM's attribute catalogue. The schedule and tuning are proposals. Career integration is pending.
+**Owner priority** — Use the 24-hour window for implementation. Open development of teachable skills is settled. Start with a receiver who can learn past his old ceiling through the existing practice plan. By hour 6, show the coaching tradeoff in a real week. By hour 24, aim for a reviewable, opt-in fresh career with verified save and season behavior. All 16 [starter and calendar tests](gen-2/build-day.md#what-is-ready-to-run) passed with synthetic players. The old ceiling no longer blocked the example receiver. The schedule and tuning are proposals. Career integration is pending.
 
 A coach sees a 16-year-old with an extraordinary physical tool and a serious football weakness. Should he offer a scholarship? What can he do with that player in September? What could he teach over four years, and who loses practice time while he does it? A smaller program that answers well should have a chance. The player can refuse the plan, choose the wrong school, recover late or never make the league.
 
@@ -87,6 +87,7 @@ The first build runs alongside Phase 1. The phases track outstanding questions t
 | 23 Dec 2026 | Q03 · Finding · [Phase 1B defense and specialists](gen-2/defense.md). | Preserve the opportunity to learn from solo work. A pair requirement excluded every nickel corner from his man assignments. The practice swaps moved work among players. The cost and size of any learning benefit remain open. |
 | 23 Dec 2026 | Owner priority · D01, D10 and D11 · Use the next 24-hour window to build. | Stop broad exploration. A further Phase 1 comparison is no prerequisite for a first implementation. |
 | 23 Dec 2026 | Proposal and finding · Q01, Q03 and Q09 · [Build plan and starter](gen-2/build-day.md). | Ten isolated Rust tests passed, including 14 pairs and all 68 attributes. The proposed price could underdevelop players with few recorded tasks. Check the actual weekly gain, missed work, CPU parity and save replay in the engine before making a rollout decision. |
+| 23 Dec 2026 | Q03 and Q09 · Finding · [Scheduled work and replay](gen-2/build-day.md#what-is-ready-to-run). | The same September practice moved route running from 55 to 55.0540 alone or 55.0270 when shared with release. Both former ceilings produced the same gain. One generated player per position gained only in the assigned task. A player plus a weekly marker reloaded without paying twice. Integrate the actual drill evidence and test complete world saves next. |
 
 ### How to add a response
 

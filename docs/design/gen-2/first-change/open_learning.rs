@@ -1,6 +1,7 @@
 //! Candidate for the opt-in Gen 2 path. One batch per player per settlement.
-//! The caller owns attendance, event identity and pricing. A family name alone
-//! is insufficient evidence. No player ceiling or career forecast enters here.
+//! The caller verifies attendance and drills. FocusHistory guards the one
+//! weekly focus payment. Ordinary reps still need their own event identity.
+//! No player ceiling or career forecast enters here.
 
 use crate::attributes::{Attr, AttributeGroup, Attributes, ATTRIBUTE_COUNT, MIN_RATING, RATING_BOUND};
 
@@ -36,6 +37,70 @@ pub enum WorkError {
     BadBudget,
     OverBudget,
     BadRating(Attr),
+    NotMonday,
+    AlreadySettled,
+    OutOfOrder,
+}
+
+/// A single, complete staff focus plan for one player. Use the covered
+/// calendar share before carry, and the original Monday even if delivered
+/// late. Never turn a later settlement date into a new lesson.
+#[derive(Clone, Copy)]
+pub struct FocusWeek<'a> {
+    /// AFM Date.0, in days from 1970-01-01.
+    pub monday: i32,
+    pub covered_share: f64,
+    pub attended_fraction: f64,
+    pub first: Attr,
+    pub second: Option<Attr>,
+    pub verified: &'a [Attr],
+}
+
+/// Persist one marker with the player's ratings in open careers. It follows
+/// the player across transfers and year-end. Do not reset it with Train.
+/// This guards one chronological focus stream, not arbitrary event batches.
+#[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+pub struct FocusHistory(i32);
+
+impl Default for FocusHistory {
+    fn default() -> Self {
+        Self(i32::MIN)
+    }
+}
+
+impl FocusHistory {
+    pub fn preview(
+        &self,
+        current: &Attributes,
+        week: FocusWeek<'_>,
+    ) -> Result<Attributes, WorkError> {
+        // Day zero was Thursday. The first Monday was day four.
+        if week.monday.rem_euclid(7) != 4 {
+            return Err(WorkError::NotMonday);
+        }
+        if week.monday == self.0 {
+            return Err(WorkError::AlreadySettled);
+        }
+        if week.monday < self.0 {
+            return Err(WorkError::OutOfOrder);
+        }
+        let units = focus_budget(week.covered_share, week.attended_fraction)?;
+        Lessons::focus_period(units, week.first, week.second, week.verified)?.project(current)
+    }
+
+    /// Finalize once, after all evidence for the week is in. A missed week
+    /// closes for zero. Validation failures change neither field.
+    pub fn settle(
+        &mut self,
+        current: &mut Attributes,
+        week: FocusWeek<'_>,
+    ) -> Result<(), WorkError> {
+        let next = self.preview(current, week)?;
+        *current = next;
+        self.0 = week.monday;
+        Ok(())
+    }
 }
 
 /// Short-lived. No per-player array needs to be added to the save.
@@ -289,6 +354,51 @@ mod tests {
         assert_eq!(run(0.5, None).get(RouteRunning), split.get(RouteRunning));
         assert!(focus_budget(1.1, 0.5).is_err());
         assert!(focus_budget(0.5, f64::NAN).is_err());
+    }
+
+    fn monday(day: i32) -> FocusWeek<'static> {
+        FocusWeek {
+            monday: day,
+            covered_share: 0.025,
+            attended_fraction: 1.0,
+            first: RouteRunning,
+            second: None,
+            verified: &[RouteRunning],
+        }
+    }
+
+    #[test]
+    fn preview_then_new_batch_same_monday_cannot_pay_again() {
+        let mut history = FocusHistory::default();
+        let mut skills = Attributes::filled(55.0);
+        let preview = history.preview(&skills, monday(4)).unwrap();
+        assert_eq!(skills.get(RouteRunning), 55.0);
+        history.settle(&mut skills, monday(4)).unwrap();
+        assert_eq!(skills, preview);
+        assert!(skills.get(RouteRunning) > 55.0);
+        assert_eq!(history.settle(&mut skills, monday(4)), Err(WorkError::AlreadySettled));
+        assert_eq!(history.settle(&mut skills, monday(-3)), Err(WorkError::OutOfOrder));
+        assert_eq!(skills, preview);
+        history.settle(&mut skills, monday(11)).unwrap();
+        assert!(skills.get(RouteRunning) > preview.get(RouteRunning));
+    }
+
+    #[test]
+    fn missed_weeks_close_but_invalid_records_can_be_corrected() {
+        let mut history = FocusHistory::default();
+        let mut skills = Attributes::filled(55.0);
+        let missed = FocusWeek { attended_fraction: 0.0, ..monday(4) };
+        history.settle(&mut skills, missed).unwrap();
+        assert_eq!(history.settle(&mut skills, monday(4)), Err(WorkError::AlreadySettled));
+        assert_eq!(history.settle(&mut skills, monday(5)), Err(WorkError::NotMonday));
+        let bad = FocusWeek { covered_share: f64::NAN, ..monday(11) };
+        assert_eq!(history.settle(&mut skills, bad), Err(WorkError::BadBudget));
+        assert_eq!(skills, Attributes::filled(55.0));
+        skills.set(RouteRunning, 0.0);
+        assert_eq!(history.settle(&mut skills, monday(11)), Err(WorkError::BadRating(RouteRunning)));
+        skills.set(RouteRunning, 55.0);
+        history.settle(&mut skills, monday(11)).unwrap();
+        assert!(skills.get(RouteRunning) > 55.0);
     }
 
     #[test]

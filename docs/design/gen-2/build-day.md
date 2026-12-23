@@ -18,16 +18,31 @@ From the repository root on the decision-log branch, run
 cargo test --locked --manifest-path docs/design/gen-2/first-change/Cargo.toml
 ```
 
-All **10 tests passed** on 23 December against AFM's real `attributes.rs` at [68252ad5](https://github.com/cnbville/AFM/commit/68252ad559936ad1de7591ae4f00de994468a6d6). The catalogue matched this branch. The small test package is independent of AFM's workspace. Leave its manifest, lockfile and harness here when moving the module. The tests exercise 68 attributes and 14 example pairs. They supply the tasks themselves. They cannot establish that a career records those tasks, pays once, saves correctly or stays balanced.
+**12 standalone tests** cover the pricing and spending rules, 68 attributes, 14 example pairs and a per-player weekly marker. Leave the harness, manifest and lockfile here when moving the module.
 
-| Same receiver, both skills start at 55 | Route running | Release |
+**16 tests including the engine fixture** ran against AFM [68252ad5](https://github.com/cnbville/AFM/commit/68252ad559936ad1de7591ae4f00de994468a6d6) on 23 December. This count includes the same 12 tests plus four [calendar and replay tests](first-change/engine_week.rs). To reproduce in an isolated worktree containing this kit, run
+
+```sh
+mkdir -p crates/afm-engine/tests
+cp docs/design/gen-2/first-change/engine_week.rs crates/afm-engine/tests/gen2_focus_week.rs
+cargo test --locked -p afm-engine --test gen2_focus_week -- --nocapture
+```
+
+The exercise used generated players, AFM's fitted college schedules, role weights, focus minutes and covered calendar shares. Each test supplies the specific drills performed and attendance. A calendar tells us when instruction is possible. It cannot prove which skill a player worked.
+
+| Receiver, both skills start at 55 | Starter example, 1/40 of a year | AFM week of 7 Sep 2026, 1/50 of a year |
 |---|---:|---:|
-| Misses the period | 55.0000 | 55.0000 |
-| Routes only | 55.0675 | 55.0000 |
-| Two priorities, both drilled | 55.0338 | 55.0338 |
-| Two priorities, misses release drill | 55.0338 | 55.0000 |
+| Misses practice | 55.0000 / 55.0000 | 55.0000 / 55.0000 |
+| Routes only | 55.0675 / 55.0000 | 55.0540 / 55.0000 |
+| Routes and release | 55.0338 / 55.0338 | 55.0270 / 55.0270 |
 
-These are underlying ratings from the starter's example with one fortieth of a year available. Use a developer readout for small weekly gains. The rounded player card can stay unchanged. Compare cloned players with old route ceilings of **55 and 85**. They must get the same gain for the same work. This comparison still needs to run in AFM.
+Values show route running / release. Two copies of the same receiver with former route ceilings of **55 and 85** had identical final ratings. The lower ceiling stayed at 55 and the receiver crossed it. A missed second drill in the starter left its share unused. Use a developer readout for small weekly gains. The rounded player card can stay unchanged.
+
+- **Breadth.** One explicit field focus improved only its named skill for each of 14 generated players, including a young receiver, a backup corner and all three specialist positions. This checks the calculation once given evidence. It leaves the user and CPU assignment paths to integrate.
+- **Calendar.** In a 53-Monday college frame, a starter WR had 21 funded weeks and a specialist P had 23. Assuming their assigned drill was confirmed whenever eligible, a 55 in the chosen skill became 57.1768 and 57.2185 respectively. Keep the 2.70084911 price provisional. A full calendar already differs from a full year of attended instruction.
+- **Replay.** A backup CB improved man coverage without press. Named MessagePack round trips of the generated player and the weekly marker before and after instruction matched uninterrupted settlement. Replaying a paid week did not change ratings or calendar coverage. The marker survived a simulated training reset. Full AFMWORLD saves, actual year close, legacy writers and deferred CPU work remain unverified.
+
+**Next integration risk** — Supply real evidence per priority. AFM's current focus calculation starts with the first point's field or film minutes. Check both orders of a field and a film priority, especially when grades remove field work. Make the user's and CPU's choices comparable on the same recorded inputs.
 
 ## The clock
 
@@ -47,7 +62,7 @@ Use [the engine source](../../../crates/afm-engine/src/) at the build SHA. Keep 
 1. In `training/seat.rs::week`, capture the current week's eligible work **before** adding `train.due`. Use the result of the existing `cover` call once. Check role, attendance, restrictions, a matching drill and actual instruction. A checked box alone earns nothing. A pulled player may still do eligible film work. A team absence supplies zero staff minutes. Keep practice and live work separate.
 2. For the first WR demonstration use `b[Family::Technique as usize]` from that call. Price it once via `focus_budget(week_share, attended_fraction)`. Use actual eligible minutes divided by `development::USUAL_FOCUS_MINUTES` (30), capped at one. Use the same calendar basis throughout the year for each player, including the kicking calendar for specialists. Cross-family work shares that one pool. Never sum weekly family shares. The provisional 2.70084911 units apply to **one full neutral year of focused work across the player**. This borrows a scale from the [paired experiment](offense.md). That experiment did not calibrate an annual career rate.
 3. Pass the distinct verified drills and `Focus.attr` / `Focus.second` to `Lessons::focus_period`. Two priorities reserve half each. Unworked time stays spent. An ordinary observed rep instead uses `Lessons::record` once for all distinct tasks. Never give the same minutes to both. Use the residual `remaining()` for the final share when splitting a period. No extra lift, second focus cost, positional blanket or automatic catch-up. If only family totals exist, report the gap. A whole technique period cannot prove a jam.
-4. Calculate the preview with `project`. Consume the batch with `settle` on underlying ratings. Preserve AFM's existing bookkeeping of actual gains and the season row. The batch prevents reuse of one object. **The caller must prevent replaying an event** across deferred settlement, save/load and year close. Prefer synchronous settlement at the verified source. Never reinterpret an old family balance as this week's focus.
+4. Persist one `FocusHistory` per open-career player alongside underlying ratings. Keep it through transfers and training resets. Feed one complete `FocusWeek` with its original Monday. Use `preview` for projections. Stage `cover` on a copy of `Train` and commit it only when `settle` succeeds. A missed session closes at zero. A duplicate reports `AlreadySettled` and an older input reports `OutOfOrder`. Deliver deferred weeks in calendar order. Retain the normal season bookkeeping. Ordinary reps still require separate event identity. Never interpret old family balances as current focus.
 5. Apply the same eligibility test in `training/week.rs::monday` for CPU players and in fast simulation. Require a recorded task on both sides. If the CPU has only family totals, implement one equivalent explicit practice assignment for both sides or stop at the isolated demo. Silent CPU stagnation fails the playable target.
 
 ## Integration checklist
