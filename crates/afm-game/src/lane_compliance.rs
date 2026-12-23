@@ -430,7 +430,7 @@ fn limits(w: &World, j: usize) -> Vec<Value> {
             }
         }
     }
-    if let Some(n) = case::visits_left(w, today)[j] {
+    if let Some(n) = case::visits_left_at(w, j, today) {
         let until = inf::cases_at(w, Org::Program(j))
             .flat_map(|(_, c)| &c.penalties)
             .filter_map(|p| match *p {

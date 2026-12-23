@@ -891,14 +891,10 @@ pub(crate) fn roll_n(w: &World, a: u64, b: u64) -> f64 {
 }
 
 /// Person index by player id (scenes hold ids, which outlive the list's
-/// yearly compaction).
-/// The list grows in id order and its compaction keeps that order, so a
-/// binary search finds nearly everyone; the scan is the safety net.
+/// yearly compaction). None: he has left the world (`World::person_at`,
+/// a few reads either way).
 pub fn person(w: &World, id: u32) -> Option<usize> {
-    if let Ok(i) = w.people.binary_search_by_key(&id, |p| p.player.id) {
-        return Some(i);
-    }
-    w.people.iter().position(|p| p.player.id == id)
+    w.person_at(id)
 }
 
 /// "a" or "an" before a word.
