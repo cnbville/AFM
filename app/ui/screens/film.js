@@ -437,14 +437,14 @@ async function frVisit() {
 function frSatellites(s) {
   if (!s) return "";
   if (!s.away) return frCard("Satellite camps", '<p class="fm-dim">Your conference keeps its coaches to camps in your state or within 50 miles of campus.</p>');
-  const rows = s.planned.map((x) => `<tr><td>${esc(x.when)}</td><td>${esc(x.host)} <span class="fm-dim">${esc(x.area)}</span></td><td class="fm-dim">${esc(x.men)}</td><td>${x.kids != null ? `${numText(x.kids)} ${x.kids === 1 ? "kid" : "kids"}, ${x.flagged} to look at` : x.ahead ? frBtn("frsatdrop", { date: x.date }, "Call off") : ""}</td></tr>`).join("");
+  const rows = s.planned.map((x) => `<tr><td>${esc(x.when)}</td><td>${esc(x.host)} <span class="fm-dim">${esc(x.area)}</span></td><td class="fm-dim">${esc(x.men)}</td><td>${x.kids != null ? `${numText(x.kids)} ${x.kids === 1 ? "kid" : "kids"}, ${x.flagged} to look at` : x.ahead && s.head ? frBtn("frsatdrop", { date: x.date }, "Call off") : ""}</td></tr>`).join("");
   const table = s.planned.length
     ? stTable('class="fm-tbl"', "<tr><th>Day</th><th>Where</th><th>Your men</th><th></th></tr>", rows, { text: true })
     : stEmpty("", "No satellite camps this June.");
-  const add = s.options.length && s.days_left
+  const add = s.head && s.options.length && s.days_left
     ? `<p class="fm-dim">Worth a day away, by your coordinator's map:</p><div class="fm-acts">${s.options.map((o) => frBtn("frsatadd", { area: o.area }, `${esc(o.name)} · ${esc(o.host)}`)).join("")}</div>`
     : "";
-  return frCard("Satellite camps", `<p class="fm-dim">Your men work a camp at another school's campus, where your own camp doesn't reach. Every camper is measured and timed. The rule book gives you ${s.days} camp days in June and July, your own camps included: ${s.days_left} left.</p>${table}${add}`);
+  return frCard("Satellite camps", `<p class="fm-dim">Your men work a camp at another school's campus, where your own camp doesn't reach. Every camper is measured and timed. The rule book gives you ${s.days} camp days in June and July, your own camps included: ${s.days_left} left.</p>${table}${add}${s.head ? "" : '<p class="fm-dim">Where the staff works camps is your head coach\'s call.</p>'}`);
 }
 
 async function frCamp() {
