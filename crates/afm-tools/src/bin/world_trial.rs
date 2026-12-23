@@ -1044,8 +1044,10 @@ fn stat_book(w: &World) {
         .filter(|(k, _)| matches!(k.0, Scope::State(_)) && k.1 == Book::WinStreak)
         .flat_map(|(k, v)| v.iter().map(move |e| (k.0.clone(), e)))
         .collect();
-    // Ties by name: the books are a hash map, read in no set order.
-    hs.sort_by(|a, b| b.1.value.total_cmp(&a.1.value).then_with(|| a.1.name.cmp(&b.1.name)));
+    // Ties by name and state (many share a name): the books are a hash map.
+    hs.sort_by(|a, b| {
+        b.1.value.total_cmp(&a.1.value).then_with(|| a.1.name.cmp(&b.1.name)).then_with(|| a.0.cmp(&b.0))
+    });
     let row: Vec<String> = hs
         .iter()
         .take(5)
@@ -1070,7 +1072,9 @@ fn stat_book(w: &World) {
             if all.is_empty() {
                 continue;
             }
-            all.sort_by(|a, b| b.1.value.total_cmp(&a.1.value).then_with(|| a.1.name.cmp(&b.1.name)));
+            all.sort_by(|a, b| {
+                b.1.value.total_cmp(&a.1.value).then_with(|| a.1.name.cmp(&b.1.name)).then_with(|| a.0.cmp(&b.0))
+            });
             let row: Vec<String> = all
                 .iter()
                 .take(3)
