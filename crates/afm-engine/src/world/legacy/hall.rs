@@ -165,6 +165,10 @@ pub fn hs_record(w: &World, c: &Coach, state: usize) -> HsRecord {
         }
         if role == Role::HeadCoach && here {
             r.head_years += n;
+        }
+        // An assistant's are games he led for a head coach who was out
+        // (`world::led`).
+        if here {
             r.wins += wl.0;
             r.losses += wl.1;
             r.titles += wl.2;

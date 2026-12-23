@@ -341,7 +341,6 @@ pub(super) fn walk_away(w: &mut World, c: usize, why: &'static str) {
             if head && w.nfl_season.as_ref().is_some_and(|s| s.started && !s.booked && s.champion.is_none()) =>
         {
             let record = w.nfl_season.as_ref().map_or((0, 0), |s| (s.wins[t], s.losses[t]));
-            midseason::credit_games(w, c, record);
             leave(w, c, why);
             midseason::name_interim(w, t, record);
         }

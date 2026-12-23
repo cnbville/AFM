@@ -671,60 +671,38 @@ impl World {
     pub fn stint_record(&self, c: usize) -> (u32, u32) {
         use super::coach::{Employer, Role};
         let Some(co) = self.coaches.get(c) else { return (0, 0) };
-        let live = match co.job.filter(|j| j.role == Role::HeadCoach).map(|j| j.employer) {
-            Some(Employer::HighSchool(h)) => {
-                let filed =
-                    self.high_schools.get(h).and_then(|s| s.seasons.last()).is_some_and(|s| s.year == self.year);
-                if filed { (0, 0) } else { self.hs_record(h).unwrap_or((0, 0)) }
-            }
-            // Only this football year's season: after the Super Bowl the
-            // season held is last year's, its bowl games his predecessor's.
-            // Games under another coach on the sideline (an interim, the Jan
-            // 1 start) are his.
-            Some(Employer::College(p)) if self.programs.get(p).and_then(|x| x.sideline).is_some_and(|s| s != c) => {
-                (0, 0)
-            }
-            Some(Employer::College(p)) => self
-                .college
-                .as_ref()
-                .filter(|cs| cs.year == self.year)
-                .and_then(|cs| Some((cs.results.get(p)?, cs.credited.get(p)?)))
-                .map_or((0, 0), |(r, k)| (r.wins.saturating_sub(k.0), r.losses.saturating_sub(k.1))),
-            Some(Employer::Nfl(t)) => match self.nfl_season.as_ref() {
-                Some(s) if !s.booked => {
-                    let (wn, l, _) = self.nfl_record(t);
-                    // Your club taken in season: the games before you came are
-                    // the man you replaced's, the ones since the interim's.
-                    match self.nfl_takeover().filter(|x| x.0 == t) {
-                        Some((_, Some(_), _)) => (0, 0),
-                        Some((_, None, at)) => (wn.saturating_sub(at.0), l.saturating_sub(at.1)),
-                        None => (wn, l),
-                    }
+        // The games of a season under way are the man's who leads them: the
+        // head coach's, or an interim's once he left (`led`).
+        let live = match co.job {
+            Some(j) if !matches!(j.employer, Employer::Other(_)) => {
+                if super::led::chair(self, j.employer) == Some(c) {
+                    let t = super::led::uncredited(self, j.employer);
+                    (t.wins, t.losses)
+                } else {
+                    (0, 0)
                 }
-                _ => (0, 0),
-            },
+            }
             // The other leagues' seasons are booked when they end.
-            Some(Employer::Other(f)) => self
+            Some(super::coach::Job { employer: Employer::Other(f), role: Role::HeadCoach, .. }) => self
                 .others
                 .live
                 .iter()
                 .flat_map(|l| l.table.iter())
                 .find(|r| r.fr as usize == f)
                 .map_or((0, 0), |r| (r.w as u32, r.l as u32)),
-            None => (0, 0),
+            _ => (0, 0),
         };
         (co.wins + live.0, co.losses + live.1)
     }
 
-    /// His whole record as a head coach: every finished head coaching job
-    /// and the one he holds.
+    /// His whole record as a head coach: every finished job and the one he
+    /// holds. An assistant's job has only the games he led for a head coach
+    /// suspended or gone (`led`), and they count.
     pub fn career_record(&self, c: usize) -> (u32, u32) {
         let Some(co) = self.coaches.get(c) else { return (0, 0) };
-        let past = co.history.iter().filter(|s| s.role == super::coach::Role::HeadCoach);
-        let (pw, pl) = past.fold((0, 0), |a, s| (a.0 + s.wins, a.1 + s.losses));
-        let now =
-            if co.job.is_some_and(|j| j.role == super::coach::Role::HeadCoach) { self.stint_record(c) } else { (0, 0) };
-        (pw + now.0, pl + now.1)
+        // The last job's count stays on him until the next; its stint has it.
+        let now = if co.job.is_some() { self.stint_record(c) } else { (0, 0) };
+        co.history.iter().fold(now, |a, s| (a.0 + s.wins, a.1 + s.losses))
     }
 
     /// Sets (or with None clears) a player's plan focus: his first point

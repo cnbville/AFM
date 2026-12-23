@@ -201,21 +201,30 @@ pub(super) fn hs_week(w: &mut World) {
             continue;
         }
         let bad = -t.vs_expectation() + 0.5 * (0.4 - t.win_pct()).max(0.0);
-        if bad < 0.15 {
-            continue;
-        }
-        let sev = (bad / 0.15).min(2.5);
+        // The head coach answers for the games he led (`led`).
+        let own = crate::world::led::own(w, Employer::HighSchool(s), hc);
+        let n = f64::from(own.games().max(1));
+        let his = -own.surplus() / n + 0.5 * (0.4 - own.won() / n).max(0.0);
+        let sev = |bad: f64| (bad / 0.15).min(2.5);
         let stakes = school.prestige.clamp(0.0, 1.0).powi(2);
         // In his third season or later.
         let nth = w.coaches[hc].job.map_or(1, |j| j.season_no(year));
-        if nth >= 3 && hot_seat::ripe(w, hc) && key(w, 0x4511, s as u64) < HS_HEAD * sev * stakes {
+        if his >= 0.15
+            && own.games() >= 4
+            && nth >= 3
+            && hot_seat::ripe(w, hc)
+            && key(w, 0x4511, s as u64) < HS_HEAD * sev(his) * stakes
+        {
             heads.push((s, hc));
+            continue;
+        }
+        if bad < 0.15 {
             continue;
         }
         for (role, a) in [(Role::OffensiveCoordinator, school.oc), (Role::DefensiveCoordinator, school.dc)] {
             let Some(a) = a else { continue };
             let code = role.offense().map_or(0, |o| o as u64);
-            if key(w, 0x4512 ^ code, s as u64) < HS_COORD * sev * stakes {
+            if key(w, 0x4512 ^ code, s as u64) < HS_COORD * sev(bad) * stakes {
                 coords.push((s, role, a));
             }
         }
@@ -264,10 +273,8 @@ pub(super) fn hs_leaves(w: &mut World, s: usize, hc: usize, why: &'static str) -
     let mine = market::is_you(w, hc).then(|| crate::world::legacy::tree::best_assistant(w)).flatten();
     let i = i.or_else(|| crate::world::legacy::tree::assistant_to_coach(w, mine?, "named interim head coach"))?;
     let seen = crate::world::coach::seen_at(crate::world::coach::CoachTier::HighSchool);
-    let coach = &mut w.coaches[hc];
-    coach.wins += t.wins;
-    coach.losses += t.losses;
-    coach.season_reputation(t.vs_expectation(), 0.0, true, seen);
+    let his = crate::world::led::vs_expectation(w, Employer::HighSchool(s), w.year, hc, (&t).into());
+    w.coaches[hc].season_reputation(his, 0.0, true, seen);
     leave(w, hc, why);
     leave(w, i, "named interim head coach");
     hire(w, i, Employer::HighSchool(s), Role::HeadCoach);
@@ -315,20 +322,24 @@ pub struct SeatRead {
 /// season softer.
 fn seat_read(w: &World, s: &NflSeason, t: usize) -> Option<SeatRead> {
     let hc = w.nfl[t].head_coach?;
-    let games = s.wins[t] + s.losses[t] + s.ties[t];
+    // The games he led: a stand-in's aren't his to answer for (`led`).
+    let e = Employer::Nfl(t);
+    let own = crate::world::led::own(w, e, hc);
+    let games = own.games();
     if games == 0 {
         return None;
     }
-    let won = s.wins[t] as f64 + 0.5 * s.ties[t] as f64;
-    let expect = s.expect[t];
+    let won = own.won();
+    let expect = own.expected;
     let nth = w.coaches[hc].job.map_or(1, |j| j.season_no(s.year));
     let hurry = hot_seat::owner_hurry(w, t);
     // A new owner gives a coach he found no more grace than a veteran's
     // (logic lane L1).
     let first = w.coaches[hc].job.map_or(s.year, |j| j.first_season());
     let fresh = crate::world::pro::owners::not_his(w, t, s.year, first);
-    let last = w.nfl[t].win_share.last().copied().unwrap_or(0.5);
     let played = if s.year > 2021 { 17.0 } else { 16.0 };
+    let last = w.nfl[t].win_share.last().copied().unwrap_or(0.5)
+        - crate::world::led::others_share(w, e, s.year - 1, hc, played);
     let bad = hot_seat::read(hot_seat::Season {
         won,
         games: games as f64,
@@ -347,9 +358,9 @@ fn seat_read(w: &World, s: &NflSeason, t: usize) -> Option<SeatRead> {
         team: t,
         coach: hc,
         nth,
-        wins: s.wins[t],
-        losses: s.losses[t],
-        ties: s.ties[t],
+        wins: own.wins,
+        losses: own.losses,
+        ties: own.ties,
         expect,
         last,
         hurry,
@@ -470,34 +481,28 @@ pub(super) fn nfl_week(w: &mut World) {
 /// The owner fires his head coach in season: the better-regarded
 /// coordinator takes the games as interim head coach (never you: your
 /// own chair stays yours).
-fn fire_nfl_head(w: &mut World, t: usize, hc: usize, record: (u32, u32)) {
+pub(crate) fn fire_nfl_head(w: &mut World, t: usize, hc: usize, record: (u32, u32)) {
     let season = w.nfl_season.as_ref().map_or(w.year, |s| s.year);
     let nth = w.coaches[hc].job.map_or(1, |j| j.season_no(season));
-    credit_games(w, hc, record);
+    // The club's games so far, and what the ones he led say of him.
+    let all = w.nfl_season.as_ref().map_or(Default::default(), |s| crate::world::led::nfl_season(s, t));
+    let his = crate::world::led::vs_expectation(w, Employer::Nfl(t), season, hc, all);
+    w.coaches[hc].season_reputation(his, 0.0, true, crate::world::coach::Seen::TOP);
     leave(w, hc, "fired during the season");
     w.coaches[hc].recent.clear();
-    let interim_words = name_interim(w, t, record);
+    let interim_words = name_interim(w, t, (all.wins, all.losses));
     if w.recording {
         let (wins, losses) = record;
         let text = format!(
             "The {} fire head coach {} {} games into his {} season ({wins}-{losses}).{interim_words}",
             w.nfl[t].name,
             w.coaches[hc].name,
-            wins + losses,
+            all.games(),
             super::ordinal(nth.max(1) as u32),
         );
         let item = story(w, NewsKind::CoachFired, None, Some(t), &[hc], text);
         w.news.push(item);
     }
-}
-
-/// An NFL head coach who goes during the season takes its games so far with
-/// him; the interim is credited with his own when the season is booked
-/// (`nfl_year`).
-pub(super) fn credit_games(w: &mut World, hc: usize, record: (u32, u32)) {
-    let co = &mut w.coaches[hc];
-    co.wins += record.0;
-    co.losses += record.1;
 }
 
 /// A club whose head coach is gone in season names its better-regarded

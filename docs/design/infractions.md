@@ -344,6 +344,16 @@ Two era fixes come with IF5: a case decided after July 2025 turns a scholarship 
 - A forfeited pick belongs to nobody, so no trade, offer sheet or supplemental bid can spend it. Before, one could still be traded.
 - Not carried: an owner's or a general manager's suspension, and an AI club's lost OTA days (they are ruled and told, and change nothing on the field).
 
+**A stand-in's games are his (2026-12-23, thread "Credit stand-in coaches with their games"; proposed, not confirmed).** Until now nothing recorded who led a game: a season's whole record went at its end to whoever sat in the head coach's chair, so a suspended coach got his stand-in's wins and losses, and his boss judged him on them. Each game is now credited once, to the man who led it (`world/led.rs`), at the NFL, in college and at high schools, your own suspensions included.
+
+- **The NFL** credits the man who coached: the Saints' 2012 season is [Aaron Kromer's 2-4](https://en.wikipedia.org/wiki/Aaron_Kromer) and Joe Vitt's 5-5, none of it the suspended Sean Payton's.
+- **The NCAA's** statistics policies always credit the interim when its own committee suspends the head coach, which is every suspension in the game; a suspension by the school or its conference is the school's choice ([Michigan in 2023](https://www.cbssports.com/college-football/news/jim-harbaughs-win-loss-record-being-credited-with-michigan-results-during-three-game-big-ten-suspension) gave three games to its acting coaches and three to Harbaugh).
+- **A coach out sick keeps his games**: [Chuck Pagano's 2012 Colts](https://en.wikipedia.org/wiki/Chuck_Pagano), 9-3 under Bruce Arians, and [Jerry Kill's 2013 Minnesota](https://en.wikipedia.org/wiki/Jerry_Kill). The game did this already.
+- **High schools**: no source found, so the same rule.
+- **What the boss does with it** (Claude's pick): the games a man didn't lead count as what his roster should have done in them, so they neither help nor hurt him. The team's own record, its bar and the goals your boss sets stay the team's.
+
+How it works: `docs/reference/how-it-works/staff-and-coaches.md`, "Who led the games".
+
 Measured on one small world (seed 739, 14 years): tampering, practice and betting come out near the real count a year; cap cases came at twice it, so the errors were halved (`NFL_CAP`); the injury report runs a little over and game day under, both inside luck at that size. The table is in `docs/reference/how-it-works/infractions.md`, "The league office".
 
 ## Left out, in `GAPS.md`

@@ -360,6 +360,8 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);
+    // A file from before the store of who led each game, saved in season.
+    crate::world::led::after_load(&mut w);
     // A file from before the House designation was stored keeps its rule.
     crate::world::counts::designations_after_load(&mut w);
     // A file from before the measured fit (lane SF11): each job's norms.
