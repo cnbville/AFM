@@ -487,7 +487,7 @@ pub(crate) fn day(w: &mut World) {
 
 /// Whether a lead's act is still one the body can charge: inside the
 /// four-year limit, unless it was willful or went on.
-fn in_time(a: &Act, today: Date) -> bool {
+pub fn in_time(a: &Act, today: Date) -> bool {
     let last = a.through.or(a.date).map_or(a.year, |d| d.year());
     a.willful || a.goes_on || today.year() - last <= book::process(today).limit_years as i32
 }
@@ -905,6 +905,62 @@ fn priors(w: &World, j: usize, before: u32) -> Vec<(Date, Option<Date>)> {
         .collect()
 }
 
+/// Whether an earlier decision makes a new case a repeat: one in the last
+/// five years, or probation still running.
+fn repeats(prior: &[(Date, Option<Date>)], today: Date) -> bool {
+    prior.iter().any(|(d, p)| d.days_to(today) <= 5 * 365 || p.is_some_and(|p| p >= today))
+}
+
+/// Whether the program has had no Level I, II or major decision in ten years.
+fn clean(prior: &[(Date, Option<Date>)], today: Date) -> bool {
+    !prior.iter().any(|(d, _)| d.days_to(today) <= 10 * 365)
+}
+
+/// An office's strength from which the school's cooperation reads as
+/// exemplary, and from which its watching counts as a working system.
+const COOPERATES: f64 = 0.0;
+const MONITORS: f64 = 0.5;
+/// The Level III reports in four years that make a history of reporting.
+const HISTORY: usize = 2;
+
+/// The chance a head coach who knew nothing shows he promoted compliance
+/// and watched his staff (Bylaw 11.1.1.1), by his office's strength.
+fn rebuts(office: f64) -> f64 {
+    (0.3 + 0.25 * office).clamp(0.05, 0.8)
+}
+
+/// What a school's own record would bring to a case that opened today,
+/// whatever the break (`verdict` reads the same marks).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Record {
+    /// The factors its past and its office already hold.
+    pub factors: Vec<Factor>,
+    /// Its own Level III reports in the last four years.
+    pub reports: usize,
+    /// The chance its head coach answers for a staff member's break he
+    /// knew nothing of.
+    pub answers: f64,
+}
+
+pub fn record(w: &World, j: usize) -> Record {
+    let today = w.today;
+    let office = super::office::score(w, Who::Prog(j));
+    let prior = priors(w, j, u32::MAX);
+    let reports = own_reports(w, Org::Program(j), today);
+    let factors = [
+        (Factor::Repeat, repeats(&prior, today)),
+        (Factor::Cooperation, office >= COOPERATES),
+        (Factor::LevelThreeHistory, reports >= HISTORY),
+        (Factor::Monitoring, office >= MONITORS),
+        (Factor::NoPrior, clean(&prior, today)),
+    ];
+    Record {
+        factors: factors.into_iter().filter(|x| x.1).map(|x| x.0).collect(),
+        reports,
+        answers: 1.0 - rebuts(office),
+    }
+}
+
 /// The school's own Level III reports in the last four years.
 fn own_reports(w: &World, at: Org, today: Date) -> usize {
     w.infractions
@@ -1013,14 +1069,13 @@ impl School {
     /// The school as it stands today.
     fn today(w: &World, c: u32, j: usize) -> School {
         let office = super::office::score(w, Who::Prog(j));
-        let rebut = (0.3 + 0.25 * office).clamp(0.05, 0.8);
         School {
             head: w.programs[j].head_coach.is_some(),
-            rebutted: key_uniform(seed(w, 0x10), c as u64) < rebut,
-            weak: office < 0.0,
-            monitors: office >= 0.5,
+            rebutted: key_uniform(seed(w, 0x10), c as u64) < rebuts(office),
+            weak: office < COOPERATES,
+            monitors: office >= MONITORS,
             self_report: w.infractions.cases[c as usize].channel == Channel::Office,
-            slips: own_reports(w, Org::Program(j), w.today) >= 2,
+            slips: own_reports(w, Org::Program(j), w.today) >= HISTORY,
             let_go: None,
         }
     }
@@ -1079,7 +1134,7 @@ fn verdict(w: &World, c: u32, j: usize, acts: &[u32], school: &School) -> Verdic
     // The factors.
     let prior = priors(w, j, c);
     let mut f = Vec::new();
-    if prior.iter().any(|(d, p)| d.days_to(today) <= 5 * 365 || p.is_some_and(|p| p >= today)) {
+    if repeats(&prior, today) {
         f.push(Factor::Repeat);
     }
     if serious >= 2 {
@@ -1138,7 +1193,7 @@ fn verdict(w: &World, c: u32, j: usize, acts: &[u32], school: &School) -> Verdic
     if school.monitors {
         f.push(Factor::Monitoring);
     }
-    if !prior.iter().any(|(d, _)| d.days_to(today) <= 10 * 365) {
+    if clean(&prior, today) {
         f.push(Factor::NoPrior);
     }
     if acts.iter().all(|&k| !w.infractions.acts[k as usize].willful) {
