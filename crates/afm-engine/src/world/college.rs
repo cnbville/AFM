@@ -1280,6 +1280,16 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             win_chance(cs.results[home].strength, cs.results[away].strength, COLLEGE_SPREAD, adv)
         };
         super::stories::college_game(w, k, r.as_ref().map(|r| &r.stats), pre);
+        // Both rooms feel it, and each man sees where he stands.
+        use super::folk::season_mood;
+        let game = season_mood::Played {
+            teams: [home, away].map(super::folk::Team::College),
+            won: Some(home_won),
+            chance: pre,
+            margin: r.is_some().then(|| played.score[0] as i32 - played.score[1] as i32),
+            big: matches!(kind, GameKind::ConferenceTitle | GameKind::Playoff(_) | GameKind::Title),
+        };
+        season_mood::played(w, &game, r.as_ref().map(season_mood::shares).as_ref());
     }
     follow_chart(w, date, &on_field);
     // The gate, the guarantees and the lines settled (later extras topic 1, C8).

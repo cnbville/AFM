@@ -163,6 +163,10 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
                 PLAYERS | PEOPLE,
             )
         }
+        Kind::Captains => {
+            let (n, t) = ops();
+            (Head::Memo, n, t, s.title.clone(), vec!["We've lost a captain, and the players are asking who steps in. One of the leaders wants to see you after practice: let them vote, or name your man.".into()], PLAYERS | PEOPLE)
+        }
         Kind::Proposal | Kind::StaffLine => {
             let c = s.who.iter().find_map(|x| match x {
                 Who::Coach(c) => Some(*c),

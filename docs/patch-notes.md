@@ -8,6 +8,23 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1176 (23 Dec, shipped): read a player's unit the same on every thread (PR #1361), make AI defenses answer a run that keeps gashing them (PR #1357), ground's calls go to your coordinator until your first winter (PR #1364)
+**TLDR:** 3 changes ship together. Read a player's unit the same on every thread Defenses now adjust when you keep running on them. Pound the ball and a safety walks down into the box, which leaves grass behind him to throw into. Plus 1 more below.
+- Read a player's unit the same on every thread (PR #1361): no summary in the PR
+- Make AI defenses answer a run that keeps gashing them (PR #1357): Defenses now adjust when you keep running on them. Pound the ball and a safety walks down into the box, which leaves grass behind him to throw into.
+- AI coordinators read how often you run, how well your last eight runs went and how well you throw. (PR #1357)
+- A coordinator who adapts fast answers more. One who reads the game poorly overreacts to a single long run. (PR #1357)
+- Hurt them through the air and they take men back out of the box. (PR #1357)
+- Two receivers no longer always meet seven men in the box. (PR #1357)
+- On your own one-high calls, your staff walks the safety down when the run calls for it. The play's why line tells you when he was there. (PR #1357)
+- Ground's calls go to your coordinator until your first winter (PR #1364): Start a career in July and your recruiting coordinator now handles the phone for you until Ground opens on 16 January, so your first season is about coaching your team.
+- One memo every Monday tells you who called, which players they named and what your staff did about it. (PR #1364)
+- The players they named wait on your map for you. None of them go stale before you can work them. (PR #1364)
+- Your coordinator's tour of your ground now comes the day it opens, not in July when it was still locked. (PR #1364)
+- The Staff line in the sidebar shows a count when other schools are after your coaches. (PR #1364)
+- Look at: any live game where one team runs well early, and the why line on its later runs. (PR #1357) start as a head coach in July and read Monday's memo, "What came in for you". (PR #1364)
+- Docs and tooling merged too, no game change: GAPS.md: take out what's built and what waits on the new coach design (PR #1362); GAPS.md: take out three more measures of the old coach system (PR #1365).
+
 ## 0.2.1173 (22 Dec, shipped): size the colleges below the FBS's firing read on real firings (PR #1341), keep money off a family's call about a staff change (PR #1349), give the contested deep ball's room only to a race, not into help over the top (PR #1348), and 10 more
 **TLDR:** 13 changes ship together. Coaches at FCS and smaller colleges now keep their jobs about as long as real ones do, so the lower levels have steadier staffs and fewer firings each winter. A family's call about a staff change now stays on the change instead of drifting to money. Plus 11 more below.
 - Size the colleges below the FBS's firing read on real firings (PR #1341): Coaches at FCS and smaller colleges now keep their jobs about as long as real ones do, so the lower levels have steadier staffs and fewer firings each winter.

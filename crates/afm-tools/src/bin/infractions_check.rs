@@ -37,6 +37,7 @@ fn main() {
                 inf::write_rows(&w, std::path::Path::new(&dir)).expect("the rows");
             }
             let real = inf::real();
+            print!("{}", inf::review_text(&w));
             print!("{}\n{}", inf::world_text(&inf::measure(&w), &real), inf::real_text(&real));
         }
         other => {

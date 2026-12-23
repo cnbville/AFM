@@ -471,7 +471,39 @@ Try 1 was the chair and the coordinator alone: the Division II head coaches stop
 
 Forced out stays where PR 1341 put it (FCS 5.8%, Division II 3.2%, the NAIA 2.6%, Division III 1.3% over the 25 seasons). Division III's head coaches who leave now go to Division II head jobs (86%), the NAIA's too (88%), and junior college head coaches move up to NAIA and Division III head jobs (they never did, since no search read them as a level below).
 
-**What is left.** The FCS: 56% of its head coaches who leave still take FBS coordinator jobs, about 6% a season against real 1-2% (the level's gap in a job's prestige, 0.2, outweighs the chair). Hires from the program's own staff stay at 3-9% against real 21-52%, and Division II now fills 85% of its head jobs with sitting head coaches (real 21%), so the totals are near real below the FCS but the hires come from the wrong places. The world keeps almost no resignations (0.3-0.5% a season, real 2.5-8.3%). Outputs in the project folder at `afm/program-bar/market/`.
+**What is left.** The FCS: 56% of its head coaches who leave still take FBS coordinator jobs, about 6% a season against real 1-2% (the level's gap in a job's prestige, 0.2, outweighs the chair). Hires from the program's own staff stay at 3-9% against real 21-52% (built next, below), and Division II now fills 85% of its head jobs with sitting head coaches (real 21%), so the totals are near real below the FCS but the hires come from the wrong places. The world keeps almost no resignations (0.3-0.5% a season, real 2.5-8.3%). Outputs in the project folder at `afm/program-bar/market/`.
+
+## Promotions from within (2026-12-22/23)
+
+The first step of the coaching jobs list Cain agreed to on 2026-12-22 (thread "Promote more head coaches from within"): teams seldom made one of their own men head coach.
+
+**Real** (`data/real-world/head_coach_promotions.json`, `scripts/head_coach_promotions.py`): 927 new permanent head coaches and why the man before each of them left. The FBS promotes more than the 9% read before, which covered 2021-2025 alone: 14% over 2010-2025. Why the job opened decides most of it: after a firing the FBS promotes 7% and the FCS 3%, after a head coach who left on his own 22% and 29%. About a fifth of the promotions below the FBS were position coaches or associate head coaches. No count exists for junior colleges and high schools.
+
+**Cause**, from a trace of every head search of a seed 739 world on main:
+- The search never read why the job opened. A team that wants to carry on and one that wants a change made the same list.
+- Its own coordinators were on staff, free and wanted the job at 75-90% of college searches, but ranked about 30th of 65: outsiders came at their full reputation, and the work the school had watched counted for 1.5 points.
+- His own position coaches were never on the list.
+- An NFL club let its coordinators go the day it fired the head coach, so at 6 of 10 searches it had none to promote: 0 of 59 searches in ten years. Its promotions were all interims who kept the job.
+- A man offered the head job at home weighed it as a move: his years there and his loyalty counted against it, and he had to clear the cost of uprooting.
+
+**Built** (`staff.rs`, `at_home`, `carry_on`, `last_head`, `nfl_staff_review`, `weigh_offer_at`; how it works in `docs/reference/how-it-works/staff-and-coaches.md`, "Who gets promoted from within?"; sizes proposed, not confirmed). Three sizings on the same seed. The first took too many position coaches. The second grew the wish to carry on as a program's reach shrinks, and the FCS and Division III ran far over real in the first ten seasons. The third has one size.
+
+New head coaches from the own staff, 2016-2025, seed 739 (0.02, 12 years, games on the stand-in):
+
+| Level | Main | Built | Real | Built, after a firing | Real | Built, after he left on his own | Real |
+|---|---|---|---|---|---|---|---|
+| FBS | 5% | 17% | 14% | 9% | 7% | 27% | 22% |
+| FCS | 4% | 19% | 19% | 9% | 3% | 27% | 29% |
+| Division II | 3% | 7% | 28% | 3% | 9% | 8% | 35% |
+| NAIA | 6% | 27% | 51% | 14% | 50% | 32% | 51% |
+| Division III | 8% | 23% | 36% | 12% | 26% | 26% | 38% |
+| Junior colleges | 5% | 20% | - | 4% | - | 30% | - |
+| NFL | 9% | 14% | 17% | 12% | 14% | 29% | 40% |
+| High school | 14% | 40% | - | 15% | - | 47% | - |
+
+Position coaches are 2% of the FBS's promotions and 11-23% below it. How often head coaches change barely moves (the FBS 20.1% a season to 18.4%, real 18.2%; every other level within 1.1 points). One small world: a level's share is about 2 to 4 points of noise, the NFL's more (64 hires). The real NAIA's firing row is 8 hires.
+
+**What is left.** Division II still fills 80% of its head jobs with sitting head coaches (real 21%): the NAIA's and Division III's winners outrank every assistant on its lists, its own men too. The NAIA and Division III promote about half and two thirds as often as real. Outputs in the project folder at `afm/program-bar/promotions/`.
 
 ## Lanes (agreed 2026-12-20)
 

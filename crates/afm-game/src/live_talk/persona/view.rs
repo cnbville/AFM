@@ -290,6 +290,12 @@ fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option
             add(&mut out, "What do you need from me?".into());
             add(&mut out, "I need you to help me lead this room.".into());
         }
+        // A captain about the place that opened (`folk::captain::meet`).
+        (SceneKind::Captains, Them::Player(_)) => {
+            add(&mut out, "Who do the guys look to?".into());
+            add(&mut out, "How is the room taking it?".into());
+            add(&mut out, "What does this team need from its captains?".into());
+        }
         (SceneKind::Reference, _) => {
             let c = w.coaches.get(s.a as usize)?;
             let name = c.name.split_whitespace().next().unwrap_or("him").to_string();

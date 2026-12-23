@@ -424,6 +424,9 @@ fn this_talk(w: &World, s: &Scene, him: Them, kind: Kind, hold: Option<Holdover>
         (SceneKind::StaffMeeting | SceneKind::Proposal, Kind::Staff, _) => {
             "You came in to argue for something you believe in, and you want him to say yes".into()
         }
+        (SceneKind::Captains, Kind::Player, _) => {
+            "You came to him for the room: the team is a captain short. You want to know if the players vote a new one or he names his man".into()
+        }
         (SceneKind::Reference, _, _) => {
             "He's asking you about a coach you know: you tell what you know, as fairly as you would".into()
         }

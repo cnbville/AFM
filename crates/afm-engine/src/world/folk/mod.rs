@@ -69,6 +69,7 @@ pub mod reach;
 pub mod roster_call;
 pub mod rules;
 pub mod scene;
+pub mod season_mood;
 pub mod seen;
 pub mod staffing;
 pub mod standing;
@@ -464,6 +465,10 @@ pub struct Folk {
     pub discipline: rules::LeagueBook,
     /// Your players' dated mood reasons this season (topic 3), by player id.
     pub moods: Vec<(u32, Vec<MoodNote>)>,
+    /// How each team's season feels to its players, and each man's place in
+    /// it (`season_mood`).
+    #[serde(skip_serializing_if = "season_mood::Seasons::is_empty")]
+    pub season: season_mood::Seasons,
     /// Your hire's coaching-change window (T-B): program, opens, closes.
     pub window: Option<(usize, Date, Date)>,
     /// While the window opens: the portal runs for this program alone.
@@ -558,6 +563,9 @@ pub struct Folk {
     /// dismissed today.
     #[serde(default, skip_serializing_if = "leaving::Book::is_empty")]
     pub leaving: leaving::Book,
+    /// Your team's captain places that opened this season (`captain::day`).
+    #[serde(default, skip_serializing_if = "captain::Book::is_empty")]
+    pub captains: captain::Book,
     /// Your standing order for a stay-or-go talk handed on without the
     /// sheet (sanity check J12, `aim`): keep him unless you set another.
     #[serde(default, skip_serializing_if = "aim::Aim::is_keep")]
@@ -649,6 +657,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             rules::day(w, d);
             boss::day(w, d);
             persona::manner::day(w, d);
+            captain::day(w, d);
             if w.seat.is_some() {
                 backers::day(w, d);
                 takeover::day(w, d);
@@ -673,6 +682,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         }
         hour::EVENING => {
             ensure_base(w);
+            season_mood::month(w, d);
             ties::day(w, d);
             life::day(w, d);
             bonds::day(w, d);
