@@ -100,7 +100,7 @@ pub fn topic_of(c: Cause) -> Topic {
         Cause::Grades => Topic::Point(Point::Grades),
         Cause::Hurt => Topic::Point(Point::Hurt),
         Cause::Back => Topic::Point(Point::Back),
-        Cause::FirstStart => Topic::Point(Point::WonJob),
+        Cause::FirstStart | Cause::Mood(Reason::JobWon) => Topic::Point(Point::WonJob),
         Cause::FriendGone => Subject::Friend.into(),
     }
 }
