@@ -6356,11 +6356,14 @@ const HOT_BY: f64 = 2.0;
 const HOT_FROM: f64 = 0.85;
 /// On a back screen the line lets the rush go, so he knows who is coming: he
 /// throws as soon as a free man will be on him within the time his arm needs
-/// plus this many seconds. He had to be set at the bottom of his drop first,
-/// at 2.0 s, and the rush let through arrives at 2.1, so one back screen in
-/// four was a sack in the worlds' FBS games (the college scoring lane, 2026-12-23;
-/// proposed, not confirmed).
-const SCREEN_LEAD: f64 = 0.15;
+/// plus this many seconds, `SCREEN_FEEL` more for every 10 points of Pocket
+/// Presence over the typical starter's. He had to be set at the bottom of his
+/// drop first, at 2.0 s, and the rush let through arrives at 2.1, so 15% of
+/// back screens in a world's FBS games were sacks, twice the rate of every
+/// other dropback (the college scoring lane, 2026-12-23; proposed, not
+/// confirmed).
+const SCREEN_LEAD: f64 = 0.1;
+const SCREEN_FEEL: f64 = 0.06;
 
 // Minor bugs batch 9 (the A/B tests, 2026-11-07; sizes proposed, not
 // confirmed, each fitted so `ab_check` lands in the real band or spread).
@@ -7511,7 +7514,7 @@ fn quarterback(
     // The back screen with a rusher about to be on him: the rush comes
     // free by design, so he knows it is there and gives the ball up.
     let screen_now = ps.concept.drop == Drop::Screen && t >= HOT_FROM && {
-        let need = 0.6 * motion_len(&sim.agents[qb], 0.0) + SCREEN_LEAD;
+        let need = 0.6 * motion_len(&sim.agents[qb], 0.0) + SCREEN_LEAD + SCREEN_FEEL * (feel - ts_feel) / 10.0;
         (0..sim.agents.len()).any(|d| {
             let a = &sim.agents[d];
             if a.side != 1 || !a.up(t) || a.engaged.is_some() || !matches!(a.job, Job::Rush { .. }) {
