@@ -559,7 +559,7 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
     };
     // The college sports law's retention fund comes on top, once signed.
     let fund = crate::world::sports_act::department_fund(w, prog, year, earned);
-    b.l[REV_SHARE] = (data::share_cap(year) * opt + fund) as f32;
+    b.l[REV_SHARE] = (data::share_cap(&w.changes, year) * opt + fund) as f32;
     if (2025..=2034).contains(&year) && matches!(prog.division, Division::FBS | Division::FCS) {
         b.l[HOUSE] = match t {
             0 => 2.5e6,
@@ -744,6 +744,52 @@ pub(crate) fn month(w: &mut World, m: u32) {
     }
 }
 
+/// The lines of a department's books the House settlement counts as
+/// "Pool Revenue": media rights and conference money, the postseason,
+/// tickets, NCAA money, licensing and sponsors, guarantees and the other
+/// sports' gates and rights. Seat donations, gifts, student fees and the
+/// university's support stay out.
+const POOL: [usize; 7] = [CONFERENCE, POSTSEASON, TICKETS, NCAA, LICENSING, GUARANTEES_IN, OTHER_SPORTS];
+
+/// The average Pool Revenue of today's Power 4 schools in money year
+/// `year`'s closed books, None when none has them.
+fn pool_average(w: &World, year: i32) -> Option<f64> {
+    let (mut sum, mut n) = (0.0, 0usize);
+    for (p, d) in w.finance.college.iter().enumerate() {
+        let Some(prog) = w.programs.get(p) else { continue };
+        if prog.division != Division::FBS || !prog.power_four() {
+            continue;
+        }
+        if let Some(b) = d.years.iter().find(|b| b.year == year) {
+            sum += POOL.iter().map(|&k| b.l[k] as f64).sum::<f64>();
+            n += 1;
+        }
+    }
+    (n > 0 && sum > 0.0).then(|| sum / n as f64)
+}
+
+/// Works out the House settlement's reset of the revenue-sharing cap for
+/// every reset season from `from` to `through` not yet kept, from the books
+/// `ncaa::CAP_LAG` money years before it: 22% of the Power 4 schools'
+/// average Pool Revenue, read as the first cap's $20.5M times how far that
+/// average has moved since the books the first cap read (2023-24), so the
+/// world's own media deals and gates set it and the level stays the real
+/// one. A world without those books keeps the settlement's 4%
+/// (`ncaa::formula_cap`). Called on 1 July, when the book a reset reads
+/// closes, and on a file saved before (`after_load`).
+pub(crate) fn cap_resets(w: &mut World, from: i32, through: i32) {
+    use crate::world::ncaa;
+    let Some(base) = pool_average(w, ncaa::CAP_BASE_BOOKS) else { return };
+    for s in from.max(ncaa::HOUSE_START + 1)..=through {
+        if ncaa::cap_reset(s)
+            && !w.changes.revenue_resets.iter().any(|r| r.0 == s)
+            && let Some(now) = pool_average(w, s - ncaa::CAP_LAG)
+        {
+            w.changes.keep_reset(s, ncaa::CAP_FIRST * now / base);
+        }
+    }
+}
+
 /// 1 July: last money year closes, this one opens; the conferences' deals
 /// run on and renew; the ADs decide on facility projects; realignment.
 pub(crate) fn money_year(w: &mut World) {
@@ -754,6 +800,9 @@ pub(crate) fn money_year(w: &mut World) {
     for p in 0..n {
         close_year(w, p);
     }
+    // The book just closed is the one a reset of the revenue-sharing cap
+    // reads, two money years before its season.
+    cap_resets(w, year + 1, year + 1);
     if year >= 2026 {
         if w.finance.deals.is_empty() {
             open_deals(w, year);
