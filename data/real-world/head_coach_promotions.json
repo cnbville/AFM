@@ -1,0 +1,264 @@
+{
+ "source": "Wikipedia season pages' coaching changes and, for the FBS, each coach's infobox, read 2026-12-22",
+ "note": "New permanent head coaches whose job before was on the same team's staff, by why the man before them left.",
+ "levels": {
+  "fbs": {
+   "seasons": "2010-2025",
+   "read_by_hand": 61,
+   "hires": 405,
+   "own_staff": 56,
+   "share": 0.138,
+   "why": {
+    "forced": {
+     "hires": 210,
+     "own_staff": 14,
+     "share": 0.067
+    },
+    "hired elsewhere": {
+     "hires": 125,
+     "own_staff": 27,
+     "share": 0.216
+    },
+    "retired": {
+     "hires": 25,
+     "own_staff": 8,
+     "share": 0.32
+    },
+    "resigned": {
+     "hires": 40,
+     "own_staff": 7,
+     "share": 0.175
+    },
+    "other": {
+     "hires": 5,
+     "own_staff": 0,
+     "share": 0.0
+    }
+   },
+   "names": [
+    "2010 Arkansas State: Hugh Freeze",
+    "2010 San Diego State: Rocky Long",
+    "2010 Stanford: David Shaw",
+    "2010 Tulsa: Bill Blankenship",
+    "2010 Vanderbilt: Robbie Caldwell",
+    "2011 Houston: Tony Levine",
+    "2011 Rutgers: Kyle Flood",
+    "2011 Toledo: Matt Campbell (American football coach)",
+    "2012 Northern Illinois: Rod Carey",
+    "2012 Oregon: Mark Helfrich",
+    "2012 Syracuse: Scott Shafer",
+    "2012 Utah State: Matt Wells (American football coach)",
+    "2015 Illinois: Bill Cubit",
+    "2015 Minnesota: Tracy Claeys",
+    "2015 Missouri: Barry Odom",
+    "2015 Toledo: Jason Candle",
+    "2015 USC: Clay Helton",
+    "2016 Houston: Major Applewhite",
+    "2016 Indiana: Tom Allen (American football)",
+    "2016 LSU: Ed Orgeron",
+    "2017 Georgia Southern: Chad Lunsford",
+    "2017 Oklahoma: Lincoln Riley",
+    "2017 Ole Miss: Matt Luke",
+    "2017 Oregon: Mario Cristobal",
+    "2018 Coastal Carolina: Jamey Chadwell",
+    "2018 Miami: Manny Diaz (American football)",
+    "2018 Ohio State: Ryan Day",
+    "2019 Appalachian State: Shawn Clark",
+    "2019 Memphis: Ryan Silverfield",
+    "2019 San Diego State: Brady Hoke",
+    "2019 Washington: Jimmy Lake",
+    "2021 Louisiana: Michael Desormeaux",
+    "2021 Notre Dame: Marcus Freeman",
+    "2021 Ohio: Tim Albin",
+    "2021 Washington State: Jake Dickert",
+    "2022 Georgia Tech: Brent Key",
+    "2022 Mississippi State: Zach Arnett",
+    "2022 Navy: Brian Newberry (American football)",
+    "2023 Boise State: Spencer Danielson",
+    "2023 Michigan: Sherrone Moore",
+    "2023 New Mexico State: Tony Sanchez (American football)",
+    "2023 Northwestern: David Braun (American football)",
+    "2023 Oregon State: Trent Bray (American football)",
+    "2023 South Alabama: Major Applewhite",
+    "2023 UCLA: DeShaun Foster",
+    "2023 Wyoming: Jay Sawvel",
+    "2024 East Carolina: Blake Harrell",
+    "2024 Kent State: Mark Carney (American football)",
+    "2024 Ohio: Brian Smith (long snapper)",
+    "2025 Northern Illinois: Rob Harley",
+    "2025 Ohio: John Hauser (gridiron football)",
+    "2025 Ole Miss: Pete Golding",
+    "2025 Southern Miss: Blake Anderson (American football)",
+    "2025 Tulane: Will Hall (American football)",
+    "2025 UAB: Alex Mortensen",
+    "2025 Utah: Morgan Scalley"
+   ]
+  },
+  "fcs": {
+   "seasons": "2012, 2013, 2015, 2016, 2017, 2018, 2019, 2021, 2022, 2023, 2024, 2025",
+   "own_job": {
+    "coordinator": 15,
+    "position or associate": 4
+   },
+   "hires": 100,
+   "own_staff": 19,
+   "share": 0.19,
+   "why": {
+    "forced": {
+     "hires": 39,
+     "own_staff": 1,
+     "share": 0.026
+    },
+    "hired elsewhere": {
+     "hires": 33,
+     "own_staff": 13,
+     "share": 0.394
+    },
+    "retired": {
+     "hires": 12,
+     "own_staff": 4,
+     "share": 0.333
+    },
+    "resigned": {
+     "hires": 13,
+     "own_staff": 0,
+     "share": 0.0
+    },
+    "other": {
+     "hires": 3,
+     "own_staff": 1,
+     "share": 0.333
+    }
+   }
+  },
+  "d2": {
+   "seasons": "2022, 2023, 2024, 2025",
+   "own_job": {
+    "coordinator": 27,
+    "position or associate": 4
+   },
+   "hires": 115,
+   "own_staff": 31,
+   "share": 0.27,
+   "why": {
+    "forced": {
+     "hires": 32,
+     "own_staff": 3,
+     "share": 0.094
+    },
+    "hired elsewhere": {
+     "hires": 40,
+     "own_staff": 16,
+     "share": 0.4
+    },
+    "retired": {
+     "hires": 10,
+     "own_staff": 7,
+     "share": 0.7
+    },
+    "resigned": {
+     "hires": 27,
+     "own_staff": 4,
+     "share": 0.148
+    },
+    "other": {
+     "hires": 6,
+     "own_staff": 1,
+     "share": 0.167
+    }
+   }
+  },
+  "d3": {
+   "seasons": "2022, 2023, 2024, 2025",
+   "own_job": {
+    "coordinator": 32,
+    "position or associate": 11
+   },
+   "hires": 125,
+   "own_staff": 43,
+   "share": 0.344,
+   "why": {
+    "forced": {
+     "hires": 23,
+     "own_staff": 6,
+     "share": 0.261
+    },
+    "hired elsewhere": {
+     "hires": 30,
+     "own_staff": 12,
+     "share": 0.4
+    },
+    "retired": {
+     "hires": 21,
+     "own_staff": 10,
+     "share": 0.476
+    },
+    "resigned": {
+     "hires": 44,
+     "own_staff": 14,
+     "share": 0.318
+    },
+    "other": {
+     "hires": 7,
+     "own_staff": 1,
+     "share": 0.143
+    }
+   }
+  },
+  "naia": {
+   "seasons": "2023, 2024, 2025",
+   "own_job": {
+    "coordinator": 20,
+    "position or associate": 5
+   },
+   "hires": 50,
+   "own_staff": 25,
+   "share": 0.5,
+   "why": {
+    "forced": {
+     "hires": 8,
+     "own_staff": 4,
+     "share": 0.5
+    },
+    "hired elsewhere": {
+     "hires": 15,
+     "own_staff": 9,
+     "share": 0.6
+    },
+    "retired": {
+     "hires": 1,
+     "own_staff": 1,
+     "share": 1.0
+    },
+    "resigned": {
+     "hires": 25,
+     "own_staff": 11,
+     "share": 0.44
+    },
+    "other": {
+     "hires": 1,
+     "own_staff": 0,
+     "share": 0.0
+    }
+   }
+  },
+  "nfl": {
+   "seasons": "2007-2025",
+   "hires": 132,
+   "own_staff": 22,
+   "share": 0.167,
+   "why": {
+    "forced": {
+     "hires": 117,
+     "own_staff": 16,
+     "share": 0.137
+    },
+    "left of his own accord": {
+     "hires": 15,
+     "own_staff": 6,
+     "share": 0.4
+    }
+   }
+  }
+ }
+}

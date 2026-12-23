@@ -268,6 +268,12 @@ pub struct PlayRecord {
     /// and the tape shows it from here. Never written.
     #[serde(skip)]
     pub contain: u16,
+    /// The concept families of the calls (`playbook::Family` as a number,
+    /// plus one; 0 not kept): the offense's play and the coverage. Read
+    /// when a practice's reps are counted by family (`training::practice`),
+    /// never written.
+    #[serde(skip)]
+    pub families: [u8; 2],
     /// Each pass rusher's first contact with a blocker, in seconds after
     /// the snap: the get-off the Data section shows.
     #[serde(default)]
@@ -438,6 +444,7 @@ impl PlayRecord {
             rushed: 0,
             in_man: 0,
             contain: 0,
+            families: [0; 2],
             contact: Vec::new(),
             moving: false,
             out_of_pocket: false,
@@ -917,6 +924,8 @@ impl StatLine {
 /// snaps from scrimmage downs.
 pub const KICK_PUNT: &str = "punt";
 pub const KICK_FG: &str = "field goal";
+/// The call on a free kick after a fair catch (`Rules::fair_catch_kick`).
+pub const FAIR_CATCH_KICK: &str = "fair catch kick";
 pub const KICK_TRY: &str = "extra point";
 pub const KICK_BACK_UP: &str = "delay of game to back up the punt";
 /// A punt, field goal or try a flag during it wiped out (item 21): the

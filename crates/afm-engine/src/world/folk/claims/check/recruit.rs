@@ -101,9 +101,10 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
         // Words that shut him out of the place ("you won't start as a
         // freshman", "behind two juniors") are a hard truth about his role,
         // checked on the room at his spot as he can see it: never a promise
-        // of a start (talk arguments item 8).
+        // of a start (talk arguments item 8). With men about his level
+        // ahead of him it is your judgement, which he can't check.
         if shut_out(&v) {
-            return Found::now(truth(crate::world::folk::pitch::place_shut(w, s)));
+            return crate::world::folk::pitch::place(w, s).map_or(Found::UNKNOWN, |x| Found::now(truth(x)));
         }
         // Where he will stand is a promise about what he'll see.
         return Found::now(Truth::Later);
@@ -860,7 +861,7 @@ pub(crate) enum Due {
 /// went elsewhere never sees it.
 pub(crate) fn due(w: &World, to: u32, today: Date) -> Due {
     let Some(i) = person(w, to) else { return Due::Lapse };
-    let Some(j) = w.seat.and_then(|s| s.program) else { return Due::Lapse };
+    let Some(j) = w.seat_college() else { return Due::Lapse };
     let p = &w.people[i];
     match p.stage {
         Stage::College if p.college == Some(j) => Due::Judge,

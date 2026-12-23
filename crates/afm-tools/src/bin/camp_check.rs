@@ -1,12 +1,23 @@
 //! Your June camp by your name (national recruiting lane NR9,
 //! `world/scouting/camp.rs`) measured on a played world: for the programs
-//! named (or a spread of them) and for each level, the kids expected on one
-//! camp Saturday at full size, how many of them are the program's own
-//! board, how many states they come from, how far, and their families'
-//! money, beside real camps: Clemson, 3 June 2025, over 500 from 32
-//! states; Buffalo, 6 June 2026, 559 from 18 states and Canada; Penn State,
-//! June camps of about 300 to 350; Florida A&M, June 2026, nearly 400 from
-//! Florida and its neighbours (read in search results).
+//! named (or a spread of them) and for each level, the June's one-day camps
+//! and the kids expected at each at full size, who they are (stars, the
+//! program's own board, how much of that board comes), how many states they
+//! come from, how far, and their families' money. Real camps (read in
+//! search results, most pages can't be opened from here): Alabama 560 at
+//! its first high school camp of a June (about 2010), Clemson over 500 a
+//! day over several days (June 2025), Penn State over 300 to nearly 350 a
+//! day at three to six camps a June (2022 to 2026), Nebraska over 300 (June
+//! 2025), Ohio State "hundreds" at each of four to nine; one big day a June
+//! at Buffalo (559, 187 of them from Canada, 6 June 2026) and Florida A&M
+//! (nearly 400, 6 June 2026; over 200 in 2024); Western Michigan's limited
+//! to 150; Saint Francis (NAIA) nearly 70. Signees who had camped there:
+//! North Dakota State 182 of 241 over eight classes, South Dakota State 20
+//! of 22 (2019).
+//! Then the satellite camps (lane NR10) each named program's staff would
+//! plan, each with its expected crowd. Real satellite camps: Michigan's at
+//! University School and USF 409 and 426 (June 2016), Atlanta with Georgia
+//! about 200 (2016), Valdosta State's camp with Michigan over 700.
 //! Usage: camp_check <world file | new [scale] [history_years] [seed] [out]> [program ...]
 //! (`new` defaults: 0.05, 3, 709; stand-in games, played on to the second
 //! Saturday of June and written to `out`)
@@ -14,10 +25,10 @@
 use std::collections::BTreeMap;
 
 use afm_engine::world::data::Division;
-use afm_engine::world::scouting::{camp, dept};
+use afm_engine::world::scouting::{camp, dept, satellite};
 use afm_engine::world::{World, WorldOptions, geo};
 
-const NAMED: [&str; 16] = [
+const NAMED: [&str; 17] = [
     "Alabama",
     "Ohio State",
     "Texas",
@@ -25,20 +36,28 @@ const NAMED: [&str; 16] = [
     "Penn State",
     "Florida State",
     "Iowa State",
-    "Purdue",
     "Vanderbilt",
     "Boise State",
     "Toledo",
     "Buffalo",
-    "Akron",
+    "Marshall",
     "North Dakota State",
     "Florida A&M",
+    "Stephen F. Austin",
+    "South Dakota State",
     "Montana",
 ];
 
-/// One camp Saturday's expected crowd at full size.
+/// One camp day's expected crowd at full size.
 struct Crowd {
     all: f64,
+    /// The one-day camps the June's sign-ups need.
+    days: usize,
+    /// The chance a kid on the board comes this June: all of them, the ones
+    /// with the program's offer, and the ones committed to it.
+    comes: (f64, f64, f64),
+    /// The crowd by stars: none, one or two, three, four or five.
+    stars: [f64; 4],
     board: f64,
     states: f64,
     far: f64,
@@ -54,16 +73,31 @@ fn crowd(w: &World, prog: usize) -> Crowd {
     let home = geo::campus(w.programs[prog].state, &w.programs[prog].city);
     let mut by: BTreeMap<usize, f64> = BTreeMap::new();
     let mut schools: BTreeMap<usize, f64> = BTreeMap::new();
-    let mut c = Crowd { all: 0.0, board: 0.0, states: 0.0, far: 0.0, money: 0.0, schools: 0.0 };
-    for (i, chance) in camp::odds(w, prog, w.dates.season) {
+    let odds = camp::odds(w, prog, w.dates.season);
+    let june: f64 = odds.iter().map(|x| x.1 * if watch.contains(&x.0) { board_up } else { 1.0 / scale }).sum();
+    let days = camp::dates_for(june, w.dates.season).len();
+    let offered = |i: usize| {
+        let c = &w.people[i].cal;
+        c.offers.contains(&prog) || c.early_offers.iter().any(|o| o.0 == prog)
+    };
+    let mean = |f: &dyn Fn(usize) -> bool| {
+        let n = watch.iter().filter(|&&i| f(i)).count().max(1) as f64;
+        odds.iter().filter(|x| watch.contains(&x.0) && f(x.0)).map(|x| x.1).sum::<f64>() / n
+    };
+    let committed = |i: usize| w.people[i].cal.commit.is_some_and(|c| c.0 == prog);
+    let comes = (mean(&|_| true), mean(&offered), mean(&committed));
+    let mut c =
+        Crowd { all: 0.0, days, comes, stars: [0.0; 4], board: 0.0, states: 0.0, far: 0.0, money: 0.0, schools: 0.0 };
+    for (i, chance) in odds {
         let p = &w.people[i];
         let mine = watch.contains(&i);
-        // Each kid comes on one of the two Saturdays.
-        let n = 0.5 * chance * if mine { board_up } else { 1.0 / scale };
+        // Each kid comes on one of the days.
+        let n = chance / days as f64 * if mine { board_up } else { 1.0 / scale };
         c.all += n;
         if mine {
             c.board += n;
         }
+        c.stars[[0, 1, 1, 2, 3, 3][p.stars.min(5) as usize]] += n;
         let h = &w.high_schools[p.hs];
         *by.entry(h.state).or_default() += n;
         *schools.entry(p.hs).or_default() += n;
@@ -85,17 +119,86 @@ fn row(name: &str, w: &World, j: usize) {
     let c = crowd(w, j);
     let p = &w.programs[j];
     println!(
-        "{name:<22} {:<4} name {:.2} (prestige {:.2}): {:>5.0} a day, {:>4.0} on the board, {:>4.1} states, {:>3.0}% past 250 miles, money {:.2}, {:.0} schools with 3+",
+        "{name:<22} {:<4} name {:.2} (prestige {:.2}): {:>5.0} a day at {} camps, {:>3.0} on the board ({:.0}% of it comes in June, {:.0}% of the offered, {:.0}% of its commits), stars 0/1-2/3/4+ {:.0}/{:.0}/{:.0}/{:.0}, {:>4.1} states, {:>3.0}% past 250 miles, money {:.2}, {:.0} schools with 3+",
         format!("{:?}", p.division),
         camp::draw(w, p),
         p.prestige,
         c.all,
+        c.days,
         c.board,
+        100.0 * c.comes.0,
+        100.0 * c.comes.1,
+        100.0 * c.comes.2,
+        c.stars[0],
+        c.stars[1],
+        c.stars[2],
+        c.stars[3],
         c.states,
         100.0 * c.far,
         c.money,
         c.schools
     );
+}
+
+/// The satellite camps (lane NR10) the program's staff would plan this
+/// June, best first, each with its expected crowd at full size: the kids,
+/// their states, the share with no offer from anyone, the share from the
+/// host's own state, its board's kids and the stars.
+fn satellites(name: &str, w: &World, prog: usize) {
+    let scale = w.options.scale;
+    let watch: std::collections::HashSet<usize> = dept::watch(w, prog).into_iter().collect();
+    let board_up = (1.0 / scale).min(320.0 / watch.len().max(1) as f64).max(1.0);
+    let cands = satellite::candidates(w, prog);
+    if cands.is_empty() {
+        println!("{name:<22} no area worth a satellite camp");
+        return;
+    }
+    for (area, host, worth) in cands.into_iter().take(satellite::MOST) {
+        let s = satellite::Satellite {
+            program: prog as u32,
+            date: camp::days(w.dates.season)[0],
+            host: host as u32,
+            area,
+            men: satellite::men_for(w, prog, area, satellite::MEN),
+            by_you: false,
+            done: None,
+        };
+        let hs = w.programs[host].state;
+        let (mut all, mut none, mut home, mut board) = (0.0, 0.0, 0.0, 0.0);
+        let mut stars = [0.0; 4];
+        let mut by: BTreeMap<usize, f64> = BTreeMap::new();
+        for (i, chance) in satellite::expected(w, &s) {
+            let p = &w.people[i];
+            let mine = watch.contains(&i);
+            let n = chance * if mine { board_up } else { 1.0 / scale };
+            all += n;
+            if mine {
+                board += n;
+            }
+            if p.cal.offers.is_empty() && p.cal.early_offers.is_empty() {
+                none += n;
+            }
+            let st = w.high_schools[p.hs].state;
+            if st == hs {
+                home += n;
+            }
+            *by.entry(st).or_default() += n;
+            stars[[0, 1, 1, 2, 3, 3][p.stars.min(5) as usize]] += n;
+        }
+        let states: f64 = by.values().map(|n| 1.0 - (-n).exp()).sum();
+        let k = all.max(1e-9);
+        println!(
+            "{name:<22} satellite at {:<24} ({:<20}) worth {worth:.2}: {all:>5.0} kids, {states:>4.1} states, {:.0}% no offer, {:.0}% host's state, {board:.0} on the board, stars 0/1-2/3/4+ {:.0}/{:.0}/{:.0}/{:.0}",
+            w.program_name(host),
+            afm_engine::world::ground::areas::area(area).name,
+            100.0 * none / k,
+            100.0 * home / k,
+            stars[0],
+            stars[1],
+            stars[2],
+            stars[3]
+        );
+    }
 }
 
 fn main() {
@@ -137,14 +240,22 @@ fn main() {
         }
     }
     println!();
+    for n in &named {
+        if let Some(j) = (0..w.programs.len()).find(|&j| w.program_name(j) == *n) {
+            satellites(n, &w, j);
+        }
+    }
+    let t = std::time::Instant::now();
+    let n = camp::odds(&w, 0, w.dates.season).len();
+    println!("\none read of a June's odds, {n} kids: {:.2} s\n", t.elapsed().as_secs_f64());
     for d in [Division::FBS, Division::FCS, Division::D2, Division::NAIA, Division::D3] {
-        let mut v: Vec<(f64, f64, f64)> = (0..w.programs.len())
+        let mut v: Vec<(f64, f64, usize)> = (0..w.programs.len())
             .filter(|&j| w.programs[j].division == d && w.programs[j].plays(w.year))
-            // Every program at the top level, a fifth of the others.
-            .filter(|&j| d == Division::FBS || j % 5 == 0)
+            // One program in five.
+            .filter(|&j| j % 5 == 0)
             .map(|j| {
                 let c = crowd(&w, j);
-                (c.all, c.states, c.far)
+                (c.all, c.states, c.days)
             })
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -153,7 +264,7 @@ fn main() {
             .iter()
             .map(|&q| {
                 let x = at(q);
-                format!("{:.0} from {:.0}", x.0, x.1)
+                format!("{:.0} from {:.0} ({} camps)", x.0, x.1, x.2)
             })
             .collect();
         println!("{d:?} ({} programs), kids a day and states, least to most: {}", v.len(), line.join(" | "));

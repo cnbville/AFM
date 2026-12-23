@@ -39,6 +39,7 @@ pub mod pro;
 pub mod public;
 pub mod reach;
 pub mod readers;
+pub mod satellite;
 pub mod services;
 pub mod signs;
 pub mod social;
@@ -475,6 +476,8 @@ pub(crate) fn after_draft(w: &mut crate::world::World, board: &[(usize, u32)], t
     crate::world::developer::after_draft(w);
     // Each program's room by position, on its coaches' records (lane RW1).
     crate::world::room_read::after_draft(w);
+    // What a first college season showed over the film before it (lane RR1).
+    crate::world::spot_room::refresh(w);
     // The draft side's settling (lane N5e): what each club's word came to,
     // and the men who thought you'd take them.
     crate::world::folk::persona::draft::after_draft(w);

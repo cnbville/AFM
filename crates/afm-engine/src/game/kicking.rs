@@ -913,6 +913,38 @@ pub fn blocked_live(
     }
 }
 
+/// A fair catch kick (`Rules::fair_catch_kick`): a free kick at the posts
+/// from the spot of the catch, `distance` that spot plus ten for the end
+/// zone. No snap, and the other side stands ten yards off, so nobody rushes
+/// it: his leg, his accuracy, the wind and the moment, off a holder's hold.
+#[allow(clippy::too_many_arguments)]
+pub fn fair_catch_kick(
+    kicker: &GamePlayer,
+    holder: &GamePlayer,
+    distance: f64,
+    pressure: f64,
+    form: f64,
+    cond: &Conditions,
+    along: f64,
+    level: Level,
+    rng: &mut Rng,
+) -> FieldGoal {
+    let mut fg = FieldGoal {
+        made: false,
+        blocked: false,
+        block: None,
+        distance,
+        bad_snap: false,
+        why: String::new(),
+        carry: 0.0,
+        fouls: Vec::new(),
+    };
+    let bad_hold = rng.chance(bad_hold_rate(holder));
+    place_kick(&mut fg, kicker, pressure, form, cond, along, level, bad_hold, rng);
+    fg.why = format!("Free kick after the fair catch. {}", fg.why);
+    fg
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FieldGoal {
     pub made: bool,
@@ -954,8 +986,7 @@ pub fn field_goal(
     let snap_skill = snapper.on20(Attr::LongSnapping) + wet_snaps(snapper, cond, level);
     let bad_snap =
         rng.chance(0.004 * (1.0 + (10.0 - snap_skill).max(-5.0) * 0.18) * snap_nerve(snapper, pressure, level));
-    let hold = holder.a(Attr::Catching) * 0.5 + holder.a(Attr::Concentration) * 0.5;
-    let bad_hold = !bad_snap && rng.chance(0.004 * (1.6 - hold / 100.0));
+    let bad_hold = !bad_snap && rng.chance(bad_hold_rate(holder));
     let mut fg = FieldGoal {
         made: false,
         blocked: false,
@@ -991,6 +1022,31 @@ pub fn field_goal(
         fg.block = Some(b);
         return fg;
     }
+    place_kick(&mut fg, kicker, pressure, form, cond, along, level, bad_snap || bad_hold, rng);
+    fg
+}
+
+/// How often the holder doesn't get it down right.
+fn bad_hold_rate(holder: &GamePlayer) -> f64 {
+    let hold = holder.a(Attr::Catching) * 0.5 + holder.a(Attr::Concentration) * 0.5;
+    0.004 * (1.6 - hold / 100.0)
+}
+
+/// The kick itself, once it is away (`fg.distance`): where it goes and
+/// whether it is good. `off`: the snap or the hold was off.
+#[allow(clippy::too_many_arguments)]
+fn place_kick(
+    fg: &mut FieldGoal,
+    kicker: &GamePlayer,
+    pressure: f64,
+    form: f64,
+    cond: &Conditions,
+    along: f64,
+    level: Level,
+    off: bool,
+    rng: &mut Rng,
+) {
+    let distance = fg.distance;
     // Plant foot drift read against the level's typical kicker (a coach's
     // estimate, `fg_accuracy`, reads his own).
     let t = clamp((distance - 30.0) / 20.0, 0.0, 1.0);
@@ -1003,7 +1059,7 @@ pub fn field_goal(
     sd *= 1.18 - 0.018 * kicker.traits.consistency;
     sd *= pressure_factor(kicker, pressure, level);
     sd *= form;
-    if bad_snap || bad_hold {
+    if off {
         sd *= 1.6;
     }
     let angle = sd * rng.normal(0.0, 1.0);
@@ -1027,7 +1083,6 @@ pub fn field_goal(
     } else {
         format!("Wide {} from {:.0}.", if lateral > 0.0 { "left" } else { "right" }, distance)
     };
-    fg
 }
 
 /// A kickoff (topic 7), in the receiving team's frame: it goes toward +x
@@ -1082,9 +1137,13 @@ pub fn kickoff(
     // Against a returner who brings everything out, the plan kicks it to
     // land just inside the goal line and lets him (tendencies topic 4.4).
     let deep = k.kick_deep > 0.0 && rng.chance(0.6 * k.kick_deep);
+    // A touchback as good as the return the landing zone gives, or better
+    // (the 20 on a kick from the 50 from 2026): everyone kicks it deep
+    // (`SHORT_TB`).
+    let short_tb = rules.nfl_kickoff && rules.kickoff_touchback <= SHORT_TB;
     let aim = if deep && from - max < -1.0 {
         -1.0 - rng.range(0.0, 3.0)
-    } else if rules.nfl_kickoff {
+    } else if rules.nfl_kickoff && !short_tb {
         let r = &k.ret[k.ret_on[0]];
         // Read for his weight, as the forty is (A3).
         let danger = 0.5 * (r.a(Attr::Speed) + r.a(Attr::Elusiveness)) - super::sim::size_cost(r.weight, 200.0) - 80.0;
@@ -1094,6 +1153,10 @@ pub fn kickoff(
         } else {
             KO_ZONE_AIM.0 + rng.range(0.0, KO_ZONE_AIM.1 - KO_ZONE_AIM.0)
         }
+    } else if from - max < back_line() - THROUGH {
+        // The leg to put it out of the back with yards to spare (a kick from
+        // the 50 after a foul): nobody returns that one.
+        from - max
     } else if from - max < -2.0 {
         -5.0
     } else {
@@ -1177,7 +1240,11 @@ pub fn kickoff(
     if rules.nfl_kickoff && land_x > 20.0 {
         // Short of the landing zone.
         res.short = true;
-        res.spot = rules.code.short_kick_spot;
+        res.spot = if rules.code.american() {
+            super::fouls::kick_out_spot(rules, rules.kickoff_from, goal())
+        } else {
+            rules.code.short_kick_spot
+        };
         res.duration = hang;
         return res;
     }
@@ -1496,6 +1563,14 @@ const KO_HIT: f64 = 3.6;
 /// at the 3 to the 9 (`match_check nfl`, 2,976 games; kickoff field
 /// position lane, 2026-12-10). Proposed, not confirmed.
 const KO_ZONE_AIM: (f64, f64) = (0.0, 5.0);
+/// A touchback at this line or short of it beats a kick into the landing
+/// zone, whose returns reach about the 27 (2025), for every staff: the 20 a
+/// kick from the 50 gives in the NFL from 2026. Proposed, not confirmed.
+const SHORT_TB: f64 = 25.0;
+/// The yards past the end line a kicker's full leg has to reach before he
+/// kicks it through the end zone, not five yards deep in it. From the 35 no
+/// leg gets there on a still day. Proposed, not confirmed.
+const THROUGH: f64 = 3.0;
 /// The share of his kicks a staff puts in the end zone a point of a
 /// returner's danger over the league's typical returner (his Speed and
 /// Elusiveness read for his weight, less 80): none against a typical one,
@@ -2046,6 +2121,17 @@ fn live_tick(sim: &mut Sim) -> bool {
     true
 }
 
+/// Where the return team's man `n` (of `men`, the returner first) stands in
+/// the NFL's setup zone: `line` of them with a foot on the 35, the men at
+/// the sides of the field, the ones inside behind it, `at` (0 to 5) yards
+/// past the 30 on the way to it.
+pub(crate) fn setup_spot(line: usize, n: usize, men: usize, at: f64) -> f64 {
+    let blockers = men.saturating_sub(1);
+    let off = blockers.saturating_sub(line);
+    let first = 1 + (blockers - off) / 2;
+    if (first..first + off).contains(&n) { 30.0 + 0.8 * at } else { 35.0 }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_return(
     k: &KickTeams,
@@ -2110,6 +2196,7 @@ fn run_return(
         a.read_at = 0.0;
         agents.push(a);
     }
+    let setup = rules.setup_line().filter(|_| kickoff);
     // The first cover man's spot as the ball comes down.
     let front = agents.iter().filter(|a| a.label == "ST").map(|a| a.pos.x).fold(f64::INFINITY, f64::min);
     for (n, &i) in k.ret_on.iter().enumerate() {
@@ -2142,14 +2229,23 @@ fn run_return(
         } else {
             // The wall forms between him and the coverage.
             let lane = 6.0 + ((n - 1) as f64) * (width() - 12.0) / (rules.code.players as f64 - 2.0);
-            // NFL 2025: nine of the return team line up in the setup zone
-            // (their 30 to 35) and may not move until the ball lands.
+            // The NFL since 2024: nine of the return team line up in the
+            // setup zone (their 30 to 35), at least so many of them with a
+            // foot on the 35 (`Rules::setup_line`: seven in 2024, six in
+            // 2025, five from 2026), and may not move until the ball
+            // lands. The men off the line are the ones inside, a second
+            // row that picks up who comes through (proposed, not
+            // confirmed). The XFL's and the UFL's stand anywhere in it.
             // Elsewhere the front line starts ten yards off the ball and drops
             // to set the wall about 25 yards in front of the catch, the middle
             // men 15, the up-back 8 (real return schemes; proposed, not
             // confirmed: they all used to sit 8 to 16 yards in front).
             let x = if kickoff && rules.nfl_kickoff {
-                30.0 + rng.range(0.0, 5.0)
+                let at = rng.range(0.0, 5.0);
+                match setup {
+                    Some(line) => setup_spot(line, n, k.ret_on.len(), at),
+                    None => 30.0 + at,
+                }
             } else if kickoff {
                 let depth = match n {
                     1 => 8.0 + rng.range(0.0, 4.0),

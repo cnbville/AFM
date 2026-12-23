@@ -118,8 +118,8 @@ fn summer_dead(y: &YearDates) -> Option<Date> {
     (0..40).map(|k| Date::ymd(y.season, 6, 3).add(k)).find(|&d| recruiting_period(y, d) == Period::Dead)
 }
 
-/// Your June camps: the second and third Saturdays (built,
-/// `scouting::dept`, `college_day`).
+/// The June camps you run: the second and third Saturdays. The dates your
+/// staff adds are `scouting::camp::dates`.
 pub fn camp_days(season: i32) -> [Date; 2] {
     [Date::nth_weekday(season, 6, Weekday::Sat, 2), Date::nth_weekday(season, 6, Weekday::Sat, 3)]
 }
@@ -187,7 +187,15 @@ pub fn beat(w: &World, monday: Date) -> Beat {
     add(may_list_day(s), "The May list");
     add(y.summer_enrollment, "Your signees arrive");
     for (k, d) in camp_days(y.season).into_iter().enumerate() {
-        add(d, if k == 0 { "Your first camp" } else { "Your second camp" });
+        add(d, if k == 0 { "Your first Saturday camp" } else { "Your second Saturday camp" });
+    }
+    if let Some(prog) = super::seat_program(w) {
+        for d in crate::world::scouting::camp::staff_days(w, prog, y.season) {
+            add(d, "Your staff's camp");
+        }
+        for s in crate::world::scouting::satellite::this_june(w, prog, y.season) {
+            add(s.date, &format!("A satellite camp at {}", w.program_name(s.host as usize)));
+        }
     }
     add(crate::world::hs_year::transfer_day(y.season), "High school transfers and reclasses");
     if let Some(d) = summer_dead(&y) {

@@ -171,6 +171,14 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let said = there::camp_offer(w, id()?)?;
             Ok(with_said(camp_view(w), said))
         }),
+        "camp_satellite_add" => game.wm().and_then(|w| {
+            let said = sc::satellite::add(w, num("area")? as u16)?;
+            Ok(with_said(camp_view(w), said))
+        }),
+        "camp_satellite_drop" => game.wm().and_then(|w| {
+            let said = sc::satellite::drop(w, afm_engine::calendar::Date(num("date")? as i32))?;
+            Ok(with_said(camp_view(w), said))
+        }),
         "camp_close" => game.wm().and_then(|w| {
             let said = there::camp_close(w)?;
             Ok(with_said(camp_view(w), said))
@@ -942,6 +950,52 @@ fn visit_view(w: &World) -> Value {
     })
 }
 
+/// The satellite camps your staff works this June at other schools'
+/// campuses (national recruiting NR10), the areas worth one, and what the
+/// rule book leaves you.
+fn satellites_view(w: &World) -> Value {
+    use sc::satellite;
+    let Some(readers::Staff::Program(prog)) = readers::seat_staff(w) else { return Value::Null };
+    let season = w.dates.season;
+    let area = |a: u16| afm_engine::world::ground::areas::area(a).name.to_string();
+    let planned: Vec<Value> = satellite::this_june(w, prog, season)
+        .into_iter()
+        .map(|s| {
+            json!({
+                "date": s.date.0,
+                "when": afm_engine::calendar::date_words(s.date),
+                "host": w.program_name(s.host as usize),
+                "area": area(s.area),
+                "men": satellite::names(w, &s.men),
+                "yours": s.by_you,
+                "ahead": s.done.is_none() && s.date > w.today,
+                "kids": s.done.map(|d| d.0),
+                "flagged": s.done.map(|d| d.1),
+            })
+        })
+        .collect();
+    let taken: Vec<u16> = satellite::this_june(w, prog, season).iter().map(|s| s.area).collect();
+    let open = w.today.month() <= 6 && w.today.year() == season;
+    let options: Vec<Value> = if open {
+        satellite::candidates(w, prog)
+            .into_iter()
+            .filter(|c| !taken.contains(&c.0))
+            .take(6)
+            .map(|(a, host, _)| json!({ "area": a, "name": area(a), "host": w.program_name(host) }))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let rule = satellite::rule(season, &w.programs[prog].conference);
+    json!({
+        "planned": planned,
+        "options": options,
+        "days_left": satellite::days_left(w, prog, season),
+        "days": rule.days,
+        "away": rule.away,
+    })
+}
+
 /// The most campers the camp screen lists: the kids you work first.
 const CAMP_ROWS: usize = 150;
 
@@ -957,6 +1011,15 @@ fn camp_view(w: &World) -> Value {
         (Some(readers::Staff::Program(p)), Some(c)) => camp::from_words(w, p, &c.campers),
         _ => String::new(),
     };
+    // The camps your staff runs without you, still ahead.
+    let staff_days: Vec<String> = match readers::seat_staff(w) {
+        Some(readers::Staff::Program(p)) => camp::staff_days(w, p, w.dates.season)
+            .into_iter()
+            .filter(|&d| d >= w.today)
+            .map(afm_engine::calendar::date_words)
+            .collect(),
+        _ => Vec::new(),
+    };
     let person = |id: u32| {
         sc::place(w, id).map(|i| {
             let p = &w.people[i];
@@ -966,6 +1029,8 @@ fn camp_view(w: &World) -> Value {
     };
     json!({
         "camp_day": there::camp_day(w),
+        "staff_days": staff_days,
+        "satellites": satellites_view(w),
         "open": c.is_some(),
         "total": c.map_or(0, |c| c.campers.len()),
         "from": from,

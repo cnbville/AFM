@@ -10,7 +10,8 @@
 //!   staff's call), and a player of his own who might leave (the portal
 //!   window's stay meeting). Never your program.
 //! - **What his roster allows**: he reads the room at the recruit's spot
-//!   (who stays, plus the starts and roles he has already promised this
+//!   against him (`spot_room`: the men staying who have shown more than
+//!   the kid has, plus the starts and roles he has already promised this
 //!   cycle at that spot), a transfer's role there, or where his own man
 //!   ranks among the men coming back. He uses a promise at all as readily
 //!   as he sells (`sells`, his recruiting), and then gives the strongest
@@ -72,6 +73,7 @@ use crate::game::talk::normal;
 use crate::player::PlayingTime;
 use crate::world::coach::Role;
 use crate::world::season::key_uniform;
+use crate::world::spot_room::{self, Room};
 use crate::world::{Stage, World};
 
 /// Where an AI promise was made.
@@ -213,13 +215,14 @@ pub const SURE: f64 = 0.7;
 /// careful.
 pub const STRETCH: f64 = 0.5;
 /// How far his read of the room strays: this x `case::read_noise` (0.15
-/// room at recruiting 10, 0.04 at 20, 0.23 at 1).
+/// of the kid's odds there at recruiting 10, 0.04 at 20, 0.23 at 1).
 pub const ROOM_NOISE: f64 = 0.25;
 /// His read of his own men coming back strays this many rating points x
 /// `case::read_noise` / 0.6 (2 at recruiting 10): he sees them every day.
 pub const OWN_NOISE: f64 = 2.0;
-/// What each pending promise at a spot takes from the room he reads: a
-/// start a man, a role half a man, an early chance a quarter.
+/// What each pending promise at a spot adds to the men he reads ahead of
+/// the next kid: a start a man, a role half a man, an early chance a
+/// quarter.
 pub const PENDING: [f32; 5] = [1.0, 0.5, 0.0, 0.25, 0.0];
 /// A burned man believes every later promise this much less (x).
 pub const BURNED: f64 = 0.88;
@@ -344,30 +347,24 @@ fn spot_key(j: usize, pos: u8) -> u32 {
     (j as u32) << 8 | pos as u32
 }
 
-/// The room at his spot as the head coach reads it, 0 crowded to 1 open:
-/// the men staying at the spot and the promises he already made there
-/// this cycle (the fact sheet's room, `claims::program::room`, plus his
-/// own word).
-pub fn room(w: &World, i: usize, j: usize) -> f64 {
+/// The room at his spot as the head coach reads it: the public's
+/// (`spot_room::room`: the men staying, each by his chance of being ahead
+/// of this kid) plus a man for each start he already promised there this
+/// cycle (`PENDING`).
+pub fn room(w: &World, i: usize, j: usize) -> Room {
     let pos = w.people[i].player.position;
-    let staying = w.programs[j]
-        .roster
-        .iter()
-        .filter(|&&k| {
-            k != i
-                && w.people[k].player.position == pos
-                && w.people[k].stage == Stage::College
-                && !super::facts::leaving(w, k)
-        })
-        .count() as f64;
+    let mut r = spot_room::room(w, i, j);
     let b = &w.folk.ai_promises;
-    let pending = if b.pending_season == w.dates.season {
+    let mut pending = if b.pending_season == w.dates.season {
         b.pending.get(&spot_key(j, pos as u8)).copied().unwrap_or(0.0) as f64
     } else {
         0.0
     };
-    let slots = crate::game::roster::starters(pos).max(1) as f64;
-    (1.0 - (staying + pending) / (3.0 * slots)).clamp(0.0, 1.0)
+    while pending > 0.0 {
+        r.men.push(pending.min(1.0));
+        pending -= 1.0;
+    }
+    r
 }
 
 /// The head coach of AI program `j` at a sit-down with recruit `i` (said to
@@ -384,9 +381,9 @@ pub(crate) fn recruit(w: &mut World, i: usize, j: usize, ear: Ear, seed: u64) ->
     }
     let p = &w.people[i];
     let (stars, id, pos) = (p.stars, p.player.id as u64, p.player.position as u8);
-    let truth = room(w, i, j);
+    let truth = room(w, i, j).odds();
     let noise = case::read_noise(w, Some(c));
-    let read = (truth + ROOM_NOISE * noise * normal(seed ^ 0x9A00, id)).clamp(0.0, 1.0);
+    let read = truth.stray(ROOM_NOISE * noise * normal(seed ^ 0x9A00, id));
     let mut reads: Vec<(Sold, f64, usize)> = Vec::new();
     // His position coach staying, read first when his development weighs
     // more with him than his snaps.
@@ -446,7 +443,7 @@ fn his_coach(w: &World, i: usize, j: usize) -> Option<usize> {
 /// His development weighs more with him (and whoever decides with him)
 /// than his snaps.
 fn development_first(w: &World, i: usize) -> bool {
-    let wants = super::persona::wanting::raw(w, super::persona::Them::Player(w.people[i].player.id));
+    let wants = super::persona::wanting::own(w, super::persona::Them::Player(w.people[i].player.id));
     let of = |k: WantKind| wants.iter().filter(|x| x.0 == k).map(|x| x.1).sum::<f32>();
     of(WantKind::Development) > of(WantKind::Role)
 }
@@ -528,7 +525,7 @@ pub(crate) fn read_odds(w: &mut World) {
 fn coach_stays(w: &mut World, i: usize, j: usize, c: usize, k: usize, ear: Ear, truth: f64) {
     let p = &w.people[i];
     let (id, pos) = (p.player.id, p.player.position as u8);
-    let wants = super::persona::wanting::raw(w, super::persona::Them::Player(id));
+    let wants = super::persona::wanting::own(w, super::persona::Them::Player(id));
     let top = wants.iter().map(|x| x.1).fold(0.0f32, f32::max).max(1e-3);
     let dev = wants.iter().filter(|x| x.0 == WantKind::Development).map(|x| x.1).sum::<f32>() / top;
     let b = belief(w, i, c, ear, super::parts::read_likely(w, i, truth), false);

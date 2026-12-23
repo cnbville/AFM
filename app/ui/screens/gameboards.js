@@ -874,7 +874,7 @@ screens.locker = async (a) => {
   return `<div class="pad bd bd-lock">
     <header class="bd-head"><span class="bd-crest">${mark(x.team, 40)}</span><div class="bd-head-copy"><span class="st-label">${esc(x.team.name)} · the locker room · ${esc(x.date)}${after}</span><h1 class="bd-h1">Who's close to whom</h1></div>
       ${chem ? `<div class="bd-headr"><span class="st-label">Chemistry</span>${chem}</div>` : ""}</header>
-    <div class="bd-tabrow">${pageTabs(tabs("bd:lockt", BD_LOCK_TABS, tab, "inline"))}<span class="bd-dim">The room is ${esc(x.mood.words)} · <a class="link" data-go="people" data-tab="Room">People ›</a></span></div>
+    <div class="bd-tabrow">${pageTabs(tabs("bd:lockt", BD_LOCK_TABS, tab, "inline"))}<span class="bd-dim">The room is ${esc(x.mood.words)}${x.mood.why ? ` (${esc(x.mood.why)})` : ""} · <a class="link" data-go="people" data-tab="Room">People ›</a></span></div>
     <div class="bd-cols">
       <section class="bd-panel">${main}</section>
       <aside class="bd-panel bd-side">${bdLockCard(x, sel)}${bdLockNotes(x)}</aside>
