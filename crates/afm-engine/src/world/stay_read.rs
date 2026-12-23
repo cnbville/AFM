@@ -755,6 +755,9 @@ pub(crate) fn apply(p: &mut super::Person, date: Date, parts: &[(&'static str, f
         p.cal.lean *= f;
         p.cal.lean_events.push((date, why, f));
     }
+    // A year's events run to about 60 a man, so a list that doubles its room
+    // kept a third of it empty for every college player in the country.
+    p.cal.lean_events.shrink_to_fit();
 }
 
 /// The parts of the read written last (sanity check J1: your staff's read

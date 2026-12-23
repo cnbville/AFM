@@ -302,7 +302,8 @@ fn ill(s: FamilyStructure) -> f64 {
 /// Homesickness a year for a first-year man an ordinary distance from home
 /// with an ordinary pull to it. About 11% of first-year students are often
 /// homesick (EdSights, fall 2023; 5% to 10% in the Cardiff and Utrecht
-/// studies). The measure is `life_check`.
+/// studies). `life_check` on seed 811: 8.5% of FBS first-years, 4% to 7%
+/// below, 0.8% to 1.8% after the first year.
 const HOMESICK: f64 = 0.17;
 /// The share of it past his first year (proposed, not confirmed).
 const SETTLED: f64 = 0.15;
