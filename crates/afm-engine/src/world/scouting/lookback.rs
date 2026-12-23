@@ -302,8 +302,7 @@ fn outcome_score(w: &World, i: Option<usize>) -> f64 {
 /// September 1: classes three years old get their outcome.
 pub(crate) fn day(w: &mut World, d: Date) {
     let (y, m, day) = d.parts();
-    if w.seat.is_some_and(|s| s.level == crate::calendar::Level::College)
-        && let Some(prog) = w.seat.and_then(|s| s.program)
+    if let Some(prog) = w.seat_college()
         && (d == w.dates.signing_day.add(1) || w.prev_dates.as_ref().is_some_and(|p| d == p.signing_day.add(1)))
     {
         record_class(w, prog);

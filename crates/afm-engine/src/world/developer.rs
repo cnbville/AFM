@@ -235,7 +235,7 @@ fn press(w: &mut World, year: i32) {
             ));
             e_person = a.id.map(|id| (id, a.name.clone()));
         }
-        let mine = w.seat.and_then(|s| s.program) == Some(j);
+        let mine = w.seat_college() == Some(j);
         let loud = if mine { Loudness::Medium } else { Loudness::Small };
         let mut e = Event::new(d, Level::College, Kind::News, loud, text).program(j);
         if let Some((id, name)) = &e_person {
