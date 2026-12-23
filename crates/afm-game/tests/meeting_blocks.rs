@@ -438,3 +438,77 @@ fn a_holiday_passes_other_big_days_and_names_every_return() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Force Sign (Cain 2026-12-23): a recruit who would say yes to a full class
+/// has it in his menu, his file and his board row; it asks first, saying how
+/// far over the class goes, and then he is yours on the spot and nobody is
+/// without a place for him.
+#[test]
+fn force_sign_takes_a_waiting_yes_past_a_full_class() {
+    use afm_engine::world::front_office::{class_places, college as fc};
+    use afm_engine::world::{CommitTiming, Stage, World, counts};
+    use afm_game::lane_core::moves;
+    let (mut g, dir) = college_career("force");
+    let id = {
+        let w = g.world.as_mut().unwrap();
+        fc::ready(w);
+        let j = w.seat.unwrap().program.unwrap();
+        let year = fc::next_class(w);
+        let free = |w: &World| {
+            w.people
+                .iter()
+                .position(|p| {
+                    p.stage == Stage::HighSchool
+                        && p.class_of == year
+                        && p.cal.commit.is_none()
+                        && p.cal.signed.is_none()
+                        && !w.front_office.college.board.iter().any(|t| t.id == p.player.id)
+                })
+                .expect("a recruit of the class signing next")
+        };
+        // Commitments fill the class.
+        while counts::places_left(w, j).open > 0 {
+            let i = free(w);
+            w.people[i].cal.commit = Some((j, w.today, false));
+        }
+        // The first recruit, easy to please and holding only your offer, who
+        // would say yes to it.
+        let mut yes = None;
+        for _ in 0..40 {
+            let him = free(w);
+            let p = &mut w.people[him];
+            p.cal.offers.clear();
+            p.cal.early_offers.clear();
+            p.cal.commit_timing = Some(CommitTiming::Summer(0));
+            (p.player.personality.traits.ego, p.player.personality.traits.ambition) = (1, 1);
+            p.player.personality.traits.loyalty = 20;
+            p.player.personality.love_of_game = 20.0;
+            let id = p.player.id;
+            fc::offer(w, id).unwrap();
+            if fc::force_block(w, id).is_none() {
+                yes = Some(id);
+                break;
+            }
+        }
+        let id = yes.expect("a recruit who would say yes");
+        // As the day's close writes it.
+        let book = &mut w.front_office.college.class_places;
+        (book.year, book.waiting) = (year, vec![(id, w.today)]);
+        id
+    };
+    let has = |g: &Game| moves::player(g.world.as_ref().unwrap(), id).iter().any(|m| m["k"] == "force_sign");
+    assert!(has(&g), "under More");
+    let board = ok(&mut g, "recruit_board", json!({}));
+    let row = board["rows"].as_array().unwrap().iter().find(|r| r["id"] == json!(id)).expect("on the board").clone();
+    assert_eq!((&row["force"], &row["past"]), (&json!(true), &json!("class")), "{row}");
+    assert_eq!(ok(&mut g, "recruit_file", json!({ "id": id }))["force"], json!(true));
+    let asks = g.call("recruit_force", &json!({ "id": id })).expect_err("it asks first");
+    assert!(asks.contains("confirm") && asks.contains("goes 1 over"), "{asks}");
+    if let Ok(keep) = std::env::var("AFM_KEEP") { ok(&mut g, "save", json!({ "name": "force" })); std::fs::rename(&dir, keep).unwrap(); return; }
+    ok(&mut g, "recruit_force", json!({ "id": id, "confirmed": true }));
+    let w = g.world.as_ref().unwrap();
+    assert!(w.people.iter().any(|p| p.player.id == id && p.cal.commit.is_some()), "he committed today");
+    assert!(class_places::over(w).is_empty(), "nobody is without a place for him");
+    assert!(!has(&g), "nothing left to force");
+    let _ = std::fs::remove_dir_all(dir);
+}
