@@ -57,7 +57,13 @@ fn an_ask_to_someone_else_in_the_room_is_his_to_answer_and_do() {
     let reading = Reading { asks_of: vec![(Them::Coach(c), ask.clone())], ..Reading::default() };
     let conv = Conversation {
         parts,
-        said: Said { scene: sid, words: "Coach, stay after practice with him.".into(), reading, promises: Vec::new() },
+        said: Said {
+            scene: sid,
+            words: "Coach, stay after practice with him.".into(),
+            reading,
+            promises: Vec::new(),
+            plans: Vec::new(),
+        },
     };
     let t = conv.turn(&w, &room, &conv.said.reading);
     // Your assistant weighs it; the man across is asked nothing.
@@ -74,7 +80,10 @@ fn an_ask_to_someone_else_in_the_room_is_his_to_answer_and_do() {
     // An ask that costs you waits on your yes, named for him.
     let scout = Request::FindOut(id, crate::world::folk::persona::knows::Topic::Effort);
     let reading = Reading { asks_of: vec![(Them::Coach(c), scout.clone())], ..Reading::default() };
-    let conv = Conversation { parts, said: Said { scene: sid, words: String::new(), reading, promises: Vec::new() } };
+    let conv = Conversation {
+        parts,
+        said: Said { scene: sid, words: String::new(), reading, promises: Vec::new(), plans: Vec::new() },
+    };
     let t = conv.turn(&w, &room, &conv.said.reading);
     assert!(
         t.confirm.iter().any(|x| matches!(x, crate::world::folk::persona::ear::Confirm::RequestOf(d, r) if *d == Them::Coach(c) && *r == scout)),
@@ -84,7 +93,10 @@ fn an_ask_to_someone_else_in_the_room_is_his_to_answer_and_do() {
     // A man who isn't in the room is asked nothing.
     let away = channels::room_for(&w, &s);
     let reading = Reading { asks_of: vec![(Them::Coach(c), ask)], ..Reading::default() };
-    let conv = Conversation { parts, said: Said { scene: sid, words: String::new(), reading, promises: Vec::new() } };
+    let conv = Conversation {
+        parts,
+        said: Said { scene: sid, words: String::new(), reading, promises: Vec::new(), plans: Vec::new() },
+    };
     let t = conv.turn(&w, &away, &conv.said.reading);
     assert!(t.asked_of.is_empty() && t.asked.is_empty());
 }

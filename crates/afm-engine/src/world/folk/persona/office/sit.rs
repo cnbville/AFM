@@ -307,7 +307,7 @@ pub fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     let him = room.present[0].who;
     let conv = Conversation {
         parts: super::parts(),
-        said: Said { scene: id, words: picked.label.clone(), reading, promises: Vec::new() },
+        said: Said { scene: id, words: picked.label.clone(), reading, promises: Vec::new(), plans: Vec::new() },
     };
     let t = conv.turn(w, &room, &conv.said.reading);
     conv.apply(w, &t);

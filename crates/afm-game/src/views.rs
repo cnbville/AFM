@@ -2564,6 +2564,19 @@ fn acting_record(wins: u32, losses: u32) -> String {
     if wins + losses > 0 { format!("{wins}-{losses} (acting)") } else { "-".into() }
 }
 
+/// Which plays a head coach or coordinator calls, in words: "Offense",
+/// "Defense", "Both sides", or that the head coach calls a coordinator's.
+pub(crate) fn calls_line(w: &World, c: usize) -> Option<&'static str> {
+    let role = w.coaches[c].job?.role;
+    Some(match afm_engine::world::staff::calls::calling(w, c)? {
+        [true, true] => "Both sides",
+        [true, false] => "Offense",
+        [false, true] => "Defense",
+        _ if role == Role::HeadCoach => "Neither",
+        _ => "No, the head coach does",
+    })
+}
+
 pub(crate) fn coach_row(w: &World, places: &mut Places, c: usize, role: &str) -> Value {
     let co = &w.coaches[c];
     json!({
@@ -2575,6 +2588,7 @@ pub(crate) fn coach_row(w: &World, places: &mut Places, c: usize, role: &str) ->
         "renown": name_words(co.name_value()),
         "played": played_words(w, c),
         "came_up": came_up(w, c),
+        "calls": calls_line(w, c),
         "record": job_record(w, c),
         "since": co.job.map(|j| j.first_season()),
         "ex_pro": co.ex_pro,
@@ -2724,7 +2738,7 @@ pub fn coach(w: &World, c: usize) -> Result<Value, String> {
         "id": c, "name": co.name, "age": co.age_on(w.today), "reputation": place.words(w),
         "standing_among": place.among(w),
         "renown": name_words(co.name_value()), "played": played_words(w, c),
-        "came_up": came_up(w, c), "ex_pro": co.ex_pro, "job": job, "history": history,
+        "came_up": came_up(w, c), "calls": calls_line(w, c), "ex_pro": co.ex_pro, "job": job, "history": history,
         "mentor": mentor, "titles": co.career_titles,
         "you": w.career.as_ref().is_some_and(|k| k.coach == c),
         "she": afm_engine::world::pronoun::coach(w, c).she,

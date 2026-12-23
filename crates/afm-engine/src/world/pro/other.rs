@@ -1383,6 +1383,9 @@ fn side(w: &World, k: u8, fr: usize, year: i32) -> Option<Side> {
         staff.strictness = a.discipline;
         staff.sportsmanship = w.coaches[h].sportsmanship;
         staff.style = w.coaches[h].style();
+        // As his play callers' nerve is read here (`caller`).
+        let me = caller(w, Some(h), None);
+        staff.head = Some(crate::game::roster::Bold { aggressiveness: me.aggressiveness, nerve: me.nerve });
     }
     staff.year = year;
     let mut t = GameTeam::new(name(fr, year).to_string(), players, staff);

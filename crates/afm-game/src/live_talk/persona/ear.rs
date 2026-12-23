@@ -14,6 +14,7 @@ use afm_engine::world::folk::persona::knows::Topic;
 use afm_engine::world::folk::persona::manner::{self, Manner};
 use afm_engine::world::folk::persona::office::asks::plan_setting;
 use afm_engine::world::folk::persona::terms::{Decision, Offer, Request};
+use afm_engine::world::folk::plans::PlanRead;
 use afm_engine::world::folk::scene::PromiseRead;
 use afm_engine::world::folk::usage;
 use serde_json::{Value, json};
@@ -120,8 +121,8 @@ ACTS (what the line does, in order; one act per thing done)
 - question: he is asked for something he knows, thinks or feels, in any form: a direct question, an invitation to talk about something, an ask to explain himself or make his case. topic is its subject (TOPICS below); about is the tag of the person it's about, empty when it's the listener himself. A remark that wants no answer (a tag like \"huh?\" on a jab) asks nothing: only the hit it makes. An open floor with no subject is Nothing.
 - claim: the coach states a fact the game can check against the world and catch him lying about (CLAIMS below); value is the fact in a few words; about is who it's about. A judgment, an opinion or an accusation about someone (how good he is, how he played, how hard he works, what kind of man he is, what people say of him) is no fact the game can check: no claim, only the hit it makes. A plan, a feeling, an intention or an ask is never a claim. speaks_to is the tag of the \"what he wants\" item (in a room, \"what they want\") on the card the fact is said to answer, when the coach uses it as a reason for that want (a fact about where the school's draft picks come from, said to a kid who wants the league, speaks to that want); the line can name the want before the fact or after it, and a hard fact that stings him still speaks to the want it is given for. Empty when it answers none. One line can state several facts: one claim each.
 - offer: terms the coach puts on the table for the listener (p1) to take (DEALS below). words are the coach's words. What the coach says he'll offer someone else is not an offer to this listener; asked of a boss or a booster to fund it, it's a money request. gives: each thing in it (give is its key; number the amount, years, position number, jersey or round when said; who the tag of the person it's for, a brother's scholarship). A coach's title or the play-calling, offered to a coach, are the gives title and play_calling. Money and incentives are a year, guaranteed and bonus in all, in dollars as said (twelve million is 12000000). In a trade: player is a man who moves either way (who is his tag); pick is the coach's club's pick by round, their_pick the other club's; draft the year the picks are in; if_games, if_starts, if_snaps (a percent) and if_pro_bowl a condition that moves the coach's pick up a round. revenue_share is a college player's share beside his NIL money. help is a starter the coach will add before next season's opener if the player takes less (number the position number when he names one). terms: how the coach will use him, each measure as said (number, per game or share of snaps, most, spot, down, inside the yard line, far, package, look); none when not said. season is true for a term on his whole season that money or a pick rides on (an incentive, an NIL clause, a pick's condition), false for how he'll be used. An offer that asks him to do something in return is one deal: value back, and the ask its own request.
-- promise: the coach commits to something checkable about what the listener will get, said as certain (\"you're my starter\", \"you'll get 20 carries a game\") or with promise words (promise, guarantee, my word); telling a player what he will get (the job, the ball, a role) as settled commits the coach. A plan is never a promise (plan below). A role is a part he will hold on the team (a starting job, a place in the rotation, a package, his snaps); what the scheme asks of the man at his spot, said as what the scheme means for him, belongs to the plan and is no role. what is its kind: start, role, touches, ahead_of, position, place, contract, stay, early_chance, no_redshirt, usage (how he will be used, with its terms), draft (the coach's club will draft him: the round as a number in value, empty for any round), captain (he will be a team captain, said of what is to come; telling a man who already is one that he is, or to lead as one, is no promise), or fact for any other commitment, with fact filled (PROMISE FACTS below). when is by when (next_game, opener, midseason, this_season or next_season; empty when he gives no time): this_season and next_season are the seasons the card's Seasons line names, whatever words the coach uses for them; value is any condition the coach set, in his words; about is the teammate he'd play ahead of. A promise made on something the listener does for the coach in return (stays, commits) is a deal: that ask is a request beside it. The coach staking himself on him with nothing checkable in it is a staked hit, not a promise. fact is null for every act but a promise whose what is fact.
-- plan: the coach tells what he means to do with the team or with the listener's work (the scheme, the listener's training, a job he wants him to take on for the team), as his intention, not as what the listener will get. Players expect a plan but hold the coach only to a promise. words: the plan in a few words. A plan is never also a promise; an ask inside it is a request beside it, and a plan that is one of the game's ACTIONS is a do instead.
+- promise: the coach commits to something checkable about what the listener will get, said as certain (\"you're my starter\", \"you'll get 20 carries a game\") or with promise words (promise, guarantee, my word); telling a player what he will get (the job, the ball, a role) as settled commits the coach. A plan is never a promise (plan below). A role is a part he will hold on the team (a starting job, a place in the rotation, a package, his snaps); what the scheme asks of the man at his spot, said as what the scheme means for him, belongs to the plan and is no role. what is its kind: start, role, touches, ahead_of, position, place, contract, stay, early_chance, no_redshirt, usage (how he will be used, with its terms), draft (the coach's club will draft him: the round as a number in value, empty for any round), captain (he will be a team captain, said of what is to come; telling a man who already is one that he is, or to lead as one, is no promise), or fact for any other commitment, with fact filled (PROMISE FACTS below). when is by when (next_game, opener, midseason, this_season or next_season; empty when he gives no time): this_season and next_season are the seasons the card's Seasons line names, whatever words the coach uses for them; value is any condition the coach set, in his words; about is the teammate he'd play ahead of. A promise made on something the listener does for the coach in return (stays, commits) is a deal: that ask is a request beside it. The coach staking himself on him with nothing checkable in it is a staked hit, not a promise. fact is null for every act but a promise or a plan whose what is fact.
+- plan: the coach tells what he means to do with the team or with the listener's work (the scheme, the listener's training, a job he wants him to take on for the team), as his intention, not as what the listener will get. Players expect a plan but hold the coach only to a promise. words: the plan in a few words. When a promise of the same thing would have a kind, or a fact, what is that kind and the rest is filled as a promise's (for position, value is the new position's short name); else what is empty. A plan is never also a promise; an ask inside it is a request beside it, and a plan that is one of the game's ACTIONS is a do instead.
 - decline: the coach says he won't make the listener a promise about his future (a start, a role, an early chance, playing time), or that he only promises what he can back, however he puts it: saying the one thing he will promise is what every player gets (the best man plays, a man plays once he earns it, a fair look in camp) is a decline of that kind whatever words carry it, never a promise act. what is the promise kind he won't make, empty when he names none. A hard truth about where the listener stands is no decline (the hits carry it); turning down an ask or a counter on the table is answer.
 - commit: the coach commits to a result his boss (or a booster) can hold him to, said to that boss or booster. what is the goal's key (COMMIT KEYS below); value its number as said (8 for eight wins, 3 for a top-3 class), empty when it has none; when is every_year when he says every year, else empty. A commitment with nothing it can be measured by is commit with what none. How he'll get there is no act. A commitment to a player is a promise, never commit.
 - request: the coach asks the listener to do something (REQUESTS below), in any form: an order, a favor, or a question that asks him to do it. what is its name; about is the person it is about (never the man asked to do it, who is of); value is a number or a position when it needs one. words: what he is asked to do, as a short phrase that starts with its verb, in the coach's words. A request is for the man the coach says it to: the listener, or someone else on the card he turns to and speaks to in the room, whose tag is then of (empty for the listener). What the coach says he'll do himself is never a request (a do when it's one of the ACTIONS, a promise when it's one of the promise kinds, else only the hit it makes), and neither is what he tells the listener he'll ask someone else to do later. Asking for information is a question, not a request, unless it's one of the asks below that sends someone to go and get it.
@@ -671,7 +672,7 @@ fn form() -> Value {
     deals.push("none");
     let whats = what_names();
     let what = format!(
-        "the act's own name. request: {}. decision: {}. promise: {}. commit: the goal's key (COMMIT KEYS in the rules; none when nothing can measure it). answer: accept, counter or refuse. invite: visit (the campus, the facility, a game or a practice), dinner or meet (about is who). show: film, numbers, facility or alumni. future: backed (a start or real role next season, with a physical strength of his as the reason in value; also list a promise), no_future (no future here), elsewhere (he'd play more somewhere else and the coach will help), last_choice (if he stays he's the last choice). amend: take_back, later (the new date in when), condition (in value), reason (the real reason it hasn't happened), writing (he'll put it in writing). threat: ultimatum when it's do-this-or-else. decline: the promise kind he won't make, empty when he names none. apology: the item tag it's for, if any. do: the action's key ({}). Every other act: empty.",
+        "the act's own name. request: {}. decision: {}. promise: {}. commit: the goal's key (COMMIT KEYS in the rules; none when nothing can measure it). answer: accept, counter or refuse. invite: visit (the campus, the facility, a game or a practice), dinner or meet (about is who). show: film, numbers, facility or alumni. future: backed (a start or real role next season, with a physical strength of his as the reason in value; also list a promise), no_future (no future here), elsewhere (he'd play more somewhere else and the coach will help), last_choice (if he stays he's the last choice). plan: the promise kind, if one. amend: take_back, later (the new date in when), condition (in value), reason (the real reason it hasn't happened), writing (he'll put it in writing). threat: ultimatum when it's do-this-or-else. decline: the promise kind he won't make, empty when he names none. apology: the item tag it's for, if any. do: the action's key ({}). Every other act: empty.",
         meanings(&REQUEST_MEANINGS),
         meanings(&DECISION_MEANINGS),
         meanings(&PROMISE_MEANINGS),
@@ -700,7 +701,7 @@ fn form() -> Value {
                         "speaks_to": text_field("a claim: the tag of the \"what he wants\" or \"what they want\" item (c1, c2...) the fact is said for: the one it bears on most when it is given to win him or the room over, named or not and wherever in the line, even when it stings; empty when it answers none, and for every other act"),
                         "deal": listed(&deals, format!("an offer's kind; none for every other act. {}", meanings(&DEAL_MEANINGS))),
                         "what": { "type": "string", "enum": whats, "description": what },
-                        "when": listed(&["", "next_game", "opener", "midseason", "this_season", "next_season", "every_year"], "a promise: by when; amend later: the new date; commit: every_year when he says every year; else empty".into()),
+                        "when": listed(&["", "next_game", "opener", "midseason", "this_season", "next_season", "every_year"], "a promise, or a plan with a what: by when; amend later: the new date; commit: every_year when he says every year; else empty".into()),
                         "date": text_field("a deadline: the date as YYYY-MM-DD, worked out from today's date on the card; else empty"),
                         "words": text_field("the act's own words, short; for a request, what he is asked to do as a short phrase that starts with its verb"),
                         "gives": { "type": "array", "items": give_schema() },
@@ -910,10 +911,10 @@ const PLAN_HOLDS: [&str; 1] = ["role"];
 /// rule), so a commitment under these is a plan. Matched as whole words.
 /// Proposed, not confirmed.
 pub const INTENT: [&str; 31] = [
-    "i see you as",
-    "i saw you as",
-    "we see you as",
-    "we saw you as",
+    "i see you",
+    "i saw you",
+    "we see you",
+    "we saw you",
     "see you as",
     "seeing you as",
     "view you as",
@@ -966,6 +967,43 @@ pub const SETTLED: [&str; 17] = [
     "won't",
 ];
 
+/// Of the words of intention, the ones that only hope or weigh. What
+/// follows them is still what you told him, but nothing he can hold you to
+/// (`Tags::plans`): "I hope to start you" is no plan you agreed. Proposed,
+/// not confirmed.
+const HOPED: [&str; 13] = [
+    "whether",
+    "decide",
+    "we'll see",
+    "considering",
+    "thinking about",
+    "hope",
+    "hoping",
+    "hopefully",
+    "potentially",
+    "possibly",
+    "could",
+    "might",
+    "maybe",
+];
+
+/// Words that set a condition on what the line says. Proposed, not
+/// confirmed.
+const CONDITIONAL: [&str; 12] = [
+    "if",
+    "unless",
+    "until",
+    "as long as",
+    "so long as",
+    "provided",
+    "depending",
+    "depends",
+    "once you",
+    "when you",
+    "earn",
+    "assuming",
+];
+
 /// A line in plain lower-case words, spaced at both ends, for whole-word
 /// matching.
 fn spaced(t: &str) -> String {
@@ -990,8 +1028,14 @@ fn has(spaced: &str, list: &[&str]) -> bool {
 /// year and then a starter next year if you progress well"). A promise the
 /// game can't find in the line stays the ear's.
 pub fn intended(promise: &str, line: &str) -> bool {
+    said_under(promise, line, &INTENT)
+}
+
+/// Whether these words of the line are said under one of `list`
+/// (`intended`'s rule).
+fn said_under(promise: &str, line: &str, list: &[&str]) -> bool {
     let own = spaced(promise);
-    if has(&own, &INTENT) {
+    if has(&own, list) {
         return true;
     }
     if has(&own, &SETTLED) {
@@ -1012,7 +1056,7 @@ pub fn intended(promise: &str, line: &str) -> bool {
         .map(spaced)
         .filter(|s| words.iter().any(|x| s.contains(&format!(" {x} "))))
         .collect();
-    !drawn.is_empty() && drawn.iter().all(|s| has(s, &INTENT))
+    !drawn.is_empty() && drawn.iter().all(|s| has(s, list))
 }
 
 /// A plan and a promise heard on one line (talk direction item 15: a plan
@@ -1022,8 +1066,8 @@ pub fn intended(promise: &str, line: &str) -> bool {
 /// line that gives no word (`purpose::word_given`), a role heard beside a
 /// plan is what the plan means for him (`PLAN_HOLDS`), and any promise said
 /// as intention (`intended`) is a plan, with or without a plan beside it:
-/// he keeps it as what you told him and the game holds the coach to
-/// nothing. Before 2026-12-20 the ear alone settled it, and "we'll run a
+/// he keeps it as what you told him, and your own player counts on it
+/// (`Tags::plans`), short of a promise. Before 2026-12-20 the ear alone settled it, and "we'll run a
 /// west-coast system, so he'll get plenty of responsibility" was a promise
 /// of a real role; before 2026-12-21 "I saw you as my second running back
 /// this year and then a starter next year if you progress well" held the
@@ -1061,7 +1105,7 @@ pub fn plan_holds(
         }
     }
     // What the plan holds for him is part of the plan: he expects it, and
-    // it is never judged. A role said beside a plan is already in it.
+    // it is no promise. A role said beside a plan is already in it.
     for m in held.iter().filter(|a| !(planned && role(a))).map(|a| text(&a.words)) {
         if m.trim().is_empty() {
             continue;
@@ -1353,24 +1397,87 @@ impl Tags {
             .filter(|a| promise_name(&a.what))
             .filter(|a| a.about.is_none() || self.who(keys, a.about.as_deref()).is_some())
             .take(MAX_ACTS)
-            .map(|a| PromiseRead {
-                // A promise on one fact (custom promises lane PW2); a fact
-                // promise the ear left without its fact is one it couldn't
-                // name.
-                fact: (a.what == FACT_KIND).then(|| self.fact(a, keys)),
-                kind: a.what.clone(),
-                by: Some(a.when.as_str()).filter(|b| PROMISE_BY.contains(b) && *b != "none").unwrap_or("").to_string(),
-                condition: condition(&a.value).to_string(),
-                condition_words: text(&a.value),
-                against: self.player(keys, a.about.as_deref()),
-                // In a room, who it's made to (group talks, item 3).
-                to: self.who(keys, a.about.as_deref()),
-                claim: None,
-                // A season term is never a promise (it pays or moves a pick).
-                usage: self.terms(a, keys).into_iter().find(|u| !u.season),
-            })
+            .map(|a| self.promise(a, keys))
             .collect()
     }
+
+    fn promise(&self, a: &EarAct, keys: &EarKeys) -> PromiseRead {
+        PromiseRead {
+            // A promise on one fact (custom promises lane PW2); a fact
+            // promise the ear left without its fact is one it couldn't
+            // name.
+            fact: (a.what == FACT_KIND).then(|| self.fact(a, keys)),
+            kind: a.what.clone(),
+            by: Some(a.when.as_str()).filter(|b| PROMISE_BY.contains(b) && *b != "none").unwrap_or("").to_string(),
+            condition: condition(&a.value).to_string(),
+            condition_words: text(&a.value),
+            against: self.player(keys, a.about.as_deref()),
+            // In a room, who it's made to (group talks, item 3).
+            to: self.who(keys, a.about.as_deref()),
+            claim: None,
+            // A season term is never a promise (it pays or moves a pick).
+            usage: self.terms(a, keys).into_iter().find(|u| !u.season),
+        }
+    }
+
+    /// The plans of a line that are about something a promise can be about,
+    /// in a promise's own terms (`folk::plans`: a plan you told your player
+    /// that you break costs you his trust): the plan acts that name their
+    /// kind, and what the ear heard as a promise and the game took for a
+    /// plan (`plan_holds`). With `quoted`, the line is words he took for
+    /// your plan himself (the mind's `coach_plan`), so every commitment in
+    /// it is one. Hopes and maybes are left out. One a kind.
+    pub fn plans(&self, reply: &EarReply, keys: &EarKeys, line: &str, quoted: bool) -> Vec<PlanRead> {
+        use afm_engine::world::folk::persona::ear::ActKind as K;
+        if reply.not_talk {
+            return Vec::new();
+        }
+        let word = afm_engine::world::folk::persona::purpose::word_given(line);
+        let mut out: Vec<PlanRead> = Vec::new();
+        for a in &reply.acts {
+            let plan = match a.act {
+                K::Plan => true,
+                K::Promise => quoted || (!word && intended(&a.words, line)),
+                _ => false,
+            };
+            if !plan
+                || !promise_name(&a.what)
+                || said_under(&a.words, line, &HOPED)
+                || (a.about.is_some() && self.who(keys, a.about.as_deref()).is_none())
+                || out.iter().any(|p| p.read.kind == a.what)
+            {
+                continue;
+            }
+            let mut read = self.promise(a, keys);
+            // The ear often puts the plan's own words in the value ("15
+            // carries a game", "once camp starts"): it is a condition only
+            // when the line sets one.
+            if !has(&spaced(line), &CONDITIONAL) {
+                read.condition.clear();
+                read.condition_words.clear();
+            }
+            let mut to = None;
+            if a.what == "position" {
+                to = position(&a.value);
+                if to.is_some() {
+                    // The value named the spot, not a condition.
+                    read.condition.clear();
+                    read.condition_words.clear();
+                }
+                to = to.or_else(|| position_in(&a.words));
+            }
+            out.push(PlanRead { read, position: to, words: text(&a.words) });
+        }
+        out
+    }
+}
+
+/// The last position named in some words ("move from corner to safety").
+fn position_in(words: &str) -> Option<u8> {
+    let w: Vec<&str> = words.split_whitespace().map(|x| x.trim_matches(|c: char| !c.is_alphanumeric())).collect();
+    (0..w.len())
+        .rev()
+        .find_map(|k| (k > 0).then(|| position(&w[k - 1..=k].join(" "))).flatten().or_else(|| position(w[k])))
 }
 
 impl Tags {
@@ -1557,6 +1664,10 @@ fn condition(words: &str) -> &'static str {
         // Getting better and winning the job is what his staff sees in
         // practice (the bug of 2026-12-12: "if you progress well" was no
         // condition at all).
+        "practice"
+    } else if has(&["spring", "camp", "fall"]) && has(&["good", "great", "strong", "big", "solid", "best"]) {
+        // "If you have a good spring": his work in those weeks, seen in
+        // practice.
         "practice"
     } else if w.chars().any(|c| c.is_ascii_digit()) {
         "stat"
