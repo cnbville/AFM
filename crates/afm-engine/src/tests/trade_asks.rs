@@ -7,6 +7,7 @@ use crate::player::Trait;
 use crate::world::World;
 use crate::world::front_office::{deals, index_of};
 use crate::world::pro::asks::{self, Ask, Reason, Said};
+use crate::world::pro::money::Kind;
 use crate::world::pro::trades::Window;
 use crate::world::pro::{ProCareer, ProSeason, bargain};
 
@@ -253,4 +254,65 @@ fn an_old_file_reads_and_a_new_one_keeps_the_ask() {
     let bytes = rmp_serde::to_vec_named(c).unwrap();
     let back: ProCareer = rmp_serde::from_slice(&bytes).unwrap();
     assert_eq!(back.ask, c.ask);
+}
+
+#[test]
+fn a_man_who_signed_this_year_does_not_ask_and_a_tagged_man_can() {
+    // As in every trade, a deal signed this league year can't be moved, so
+    // asking out of it would lead nowhere; a tag isn't his choice.
+    for (kind, asks_out) in [(Kind::Veteran, false), (Kind::Franchise, true)] {
+        let mut w = world();
+        let t = other(&w);
+        let i = starter(&w, t);
+        let pos = w.people[i].player.position;
+        w.clubs[t].depth[pos.index()].retain(|&j| j != i);
+        w.clubs[t].depth[pos.index()].push(i);
+        let year = w.year;
+        let p = &mut w.people[i];
+        p.mood = -1.0;
+        p.trust = 0.05;
+        p.player.personality.traits.set(Trait::Loyalty, 1.0);
+        let c = p.pro.as_mut().unwrap();
+        c.trust = 0.1;
+        let k = c.contract.as_mut().unwrap();
+        (k.signed, k.kind) = (year, kind);
+        for _ in 0..60 {
+            let d = w.today;
+            asks::week(&mut w, d);
+            w.today = w.today.add(1);
+        }
+        assert_eq!(ask(&w, i).is_some(), asks_out, "{kind:?}");
+    }
+}
+
+#[test]
+fn a_deal_no_club_wants_ends_in_his_release() {
+    let mut w = world();
+    let t = other(&w);
+    let i = starter(&w, t);
+    let (year, day) = (w.year, w.today);
+    w.clubs[t].office.owner.pet = None;
+    // Paid far past any club's price for him, with nothing left guaranteed.
+    let cap = w.rules.salary_cap.unwrap();
+    let k = w.people[i].pro.as_mut().unwrap().contract.as_mut().unwrap();
+    for y in k.years.iter_mut().filter(|y| y.year >= year) {
+        (y.base, y.guaranteed, y.injury, y.proration) = (0.25 * cap, 0.0, 0.0, 0.0);
+    }
+    assert!(k.last_year() >= year);
+    let team = |w: &World| w.people[i].pro.as_ref().unwrap().team;
+    // Every reason to go stays, so he doesn't take it back.
+    w.people[i].mood = -1.0;
+    w.people[i].trust = 0.0;
+    asked(&mut w, i, Reason::Coach);
+    w.people[i].pro.as_mut().unwrap().ask.as_mut().unwrap().said = Said::Seek;
+    assert!(asks::calls(&w, day, t, i).best.is_none(), "no club takes that deal");
+    w.today = day.add(7);
+    asks::week(&mut w, day.add(7));
+    assert_eq!(team(&w), Some(t), "his agent gets his weeks first");
+    w.today = day.add(28);
+    asks::week(&mut w, day.add(28));
+    assert_eq!(team(&w), None, "released");
+    let c = w.people[i].pro.as_ref().unwrap();
+    assert!(!c.wants_out && c.ask.is_none());
+    assert_eq!(w.market.year_mut(year).asks_released, 1);
 }

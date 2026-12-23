@@ -18,6 +18,16 @@ static CLASS: LazyLock<(CohortResult, Summary)> = LazyLock::new(|| {
     (result, s)
 });
 
+/// 31 more classes, for what one class can't show.
+static MORE: LazyLock<Vec<Summary>> = LazyLock::new(|| {
+    (1..32).map(|k| summarize(&simulate_cohort(CohortOptions::new(250_000, format!("reach-{k}").as_str())))).collect()
+});
+
+/// The mean over all 32 classes.
+fn mean_of(read: impl Fn(&Summary) -> f64) -> f64 {
+    (read(s()) + MORE.iter().map(&read).sum::<f64>()) / (MORE.len() + 1) as f64
+}
+
 fn s() -> &'static Summary {
     &CLASS.1
 }
@@ -113,7 +123,12 @@ fn rarely_drafts_d2_players_and_never_before_day_3() {
         assert!(sm.d2_earliest_round.unwrap() >= 4);
     }
     assert!(sm.d2_udfa > sm.d2_drafted);
-    assert!(s().drafted_share_by_stars.from_fcs > 0.01 && s().drafted_share_by_stars.from_fcs < 0.12);
+    // Two to thirteen FCS men a class, so one class can't show the share: over
+    // the 32 it is 3.0% on the old boards and 2.9% on the boards' demand by
+    // position (2026-12-22).
+    let fcs = mean_of(|s| s.drafted_share_by_stars.from_fcs);
+    println!("drafted from the FCS: {:.1}%", 100.0 * fcs);
+    assert!((0.02..0.12).contains(&fcs), "drafted from the FCS: {:.1}%", 100.0 * fcs);
     // Standouts move up through the transfer portal instead.
     assert!(sm.players_moved_up > 100);
     assert!(sm.drafted_after_moving_up > 0);
@@ -134,13 +149,7 @@ fn drafts_imperfectly_without_wild_first_round_reaches() {
     // Sixteen classes still left the mean about 0.5 wide: the speed lane
     // (2026-11-17) read 3.2 on them where main read 2.2, while forty fresh
     // classes gave 1.9 and 2.0. Thirty-two classes halve the noise.
-    let mut n = s().draft.first_rounders_outside_top50 as f64;
-    let seeds: Vec<String> = (1..32).map(|k| format!("reach-{k}")).collect();
-    for seed in &seeds {
-        n += summarize(&simulate_cohort(CohortOptions::new(250_000, seed.as_str()))).draft.first_rounders_outside_top50
-            as f64;
-    }
-    let mean = n / (seeds.len() + 1) as f64;
+    let mean = mean_of(|s| s.draft.first_rounders_outside_top50 as f64);
     println!("first-rounders from outside the top 50: {mean:.1} a class");
     assert!((1.0..=3.0).contains(&mean), "first-rounders from outside the top 50: {mean:.1} a class");
 }
@@ -188,9 +197,12 @@ fn keeps_elite_pros_rare() {
     let o = &s().nfl.season_overall;
     assert!(o.mean > 68.0 && o.mean < 80.0, "{o:?}");
     // A class holds only a handful of 90+ pros, so this share swings between
-    // seeds (0.3% to 2.6% over eight classes, before and after athlete-first;
-    // 0.1% to 1.8% with update 3 lane 1's bodies, 0.4% to 2.2% without).
-    assert!(o.share90plus >= 0.001 && o.share90plus < 0.08, "{o:?}");
+    // seeds: over 32 classes 9 round to none on main and 7 with the draft
+    // boards' demand by position (2026-12-22), with means of 0.4% and 0.5%.
+    // So it is read on all 32, as the reaches are.
+    let elite = mean_of(|s| s.nfl.season_overall.share90plus);
+    println!("pro seasons at 90 or better: {:.2}%", 100.0 * elite);
+    assert!((0.001..0.02).contains(&elite), "pro seasons at 90 or better: {:.2}%", 100.0 * elite);
     let m = s().draft.rookie_overall.median;
     assert!(m > 62.0 && m < 76.0);
 }
