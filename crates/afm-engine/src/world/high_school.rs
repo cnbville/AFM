@@ -469,9 +469,20 @@ pub fn generate_state_schools(
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Chain {
     /// Its name: its prestige when the world began, from the build (its
-    /// tradition, money and pull), plus what its town built since. Its
-    /// prestige swings around it with its players' form.
+    /// tradition, money and pull), plus what its town built since, drifting
+    /// each June toward what its results of the last ten seasons and its
+    /// size and money hold (`drift_name`). Its prestige swings around it
+    /// with its players' form.
     pub start: f64,
+    /// Its name when the world was built, kept for the measures and the
+    /// school's story (`chain_after_load` fills it in an older file).
+    #[serde(default)]
+    pub built: f64,
+    /// What its last ten seasons say against its state's class, in
+    /// standard deviations (`results_read`), as of this June; 0 until it
+    /// has three seasons in the window.
+    #[serde(default)]
+    pub results: f32,
     /// Its old players' form: how far their score has sat above or below
     /// what its prestige predicts in its state, in standard deviations,
     /// smoothed over the years (`state_form`).
@@ -489,8 +500,130 @@ pub struct Chain {
 
 impl Chain {
     pub fn new(prestige: f64) -> Chain {
-        Chain { start: prestige, ..Default::default() }
+        Chain { start: prestige, built: prestige, ..Default::default() }
     }
+}
+
+/// The name's drift (long-run world gap 5, `docs/reference/how-it-works/recruiting.md`,
+/// "A high school's name"). A real program's name is built by winning and
+/// lost by losing: Valdosta's and Massillon's dynasties came with their
+/// coaches and faded after, Reagan (Austin) won three national titles under
+/// one coach and no state title after him, and Corner Canyon, IMG and
+/// Bishop Gorman rose from little in ten to fifteen years on their
+/// coaches, money and results. So each June a school's name moves toward
+/// what its last ten seasons say against the schools of its state and
+/// class (`results_read`) on top of what its size, its town's money and a
+/// private school's draw hold without results (`name_base`). The sizes are
+/// proposed, not confirmed: the last `NAME_SEASONS` seasons, each season
+/// back weighed `NAME_FADE` as much; a season is its win share, a playoff
+/// win `PLAYOFF_WIN` more and a state title `TITLE_WIN` more; the name
+/// aims `NAME_RESULTS` above its base for each standard deviation (at most
+/// `CLIMB_CAP`), and moves `NAME_UP` of the way there a year when it rises
+/// and `NAME_DOWN` when it falls, so a name is built in about eight years
+/// and a tradition outlives its winning by about thirteen.
+pub const NAME_SEASONS: usize = 10;
+pub const NAME_FADE: f64 = 0.8;
+pub const PLAYOFF_WIN: f64 = 0.08;
+pub const TITLE_WIN: f64 = 0.25;
+pub const NAME_RESULTS: f64 = 0.2;
+pub const NAME_UP: f64 = 0.08;
+pub const NAME_DOWN: f64 = 0.05;
+/// The seasons in the window a school needs before its results move its
+/// name (a new school's first two hold its name).
+pub const NAME_MIN_SEASONS: usize = 3;
+
+/// The measure's switch: `AFM_HS_NAMES=off` holds every name where the
+/// build put it, the world before the drift. The game never sets it.
+fn names_drift() -> bool {
+    static ON: std::sync::LazyLock<bool> =
+        std::sync::LazyLock::new(|| std::env::var("AFM_HS_NAMES").map_or(true, |v| v != "off"));
+    *ON
+}
+
+/// What a school's size, its town's money and a private school's draw hold
+/// without results: the build's generated name without its draw (its
+/// tradition), a richer town 0.12 higher at the top of the range than at
+/// the bottom, a private school 0.05 higher (proposed, not confirmed).
+pub fn name_base(h: &HighSchool) -> f64 {
+    clamp(
+        0.15 + 0.3 * (h.enrollment as f64 / 2500.0).min(1.0)
+            + 0.12 * (h.area_money - 0.5)
+            + if h.private { 0.05 } else { 0.0 },
+        0.02,
+        0.75,
+    )
+}
+
+/// A school's results of the seasons before `year`, weighed toward the
+/// last, with the seasons it had in the window; none with fewer than
+/// `NAME_MIN_SEASONS`.
+pub fn results_score(h: &HighSchool, year: i32) -> Option<f64> {
+    let (mut sum, mut weight, mut n) = (0.0, 0.0, 0);
+    for s in h.seasons.iter().rev() {
+        let back = year - 1 - s.year;
+        if back < 0 {
+            continue;
+        }
+        if back >= NAME_SEASONS as i32 {
+            break;
+        }
+        let games = s.wins + s.losses;
+        if games == 0 {
+            continue;
+        }
+        let v = s.wins as f64 / games as f64
+            + PLAYOFF_WIN * s.playoff_wins as f64
+            + if s.state_title { TITLE_WIN } else { 0.0 };
+        let wt = NAME_FADE.powi(back);
+        sum += wt * v;
+        weight += wt;
+        n += 1;
+    }
+    (n >= NAME_MIN_SEASONS && weight > 0.0).then(|| sum / weight)
+}
+
+/// Each school's results read against the schools of its state and class
+/// (`results_score`), in standard deviations, at most `CLIMB_CAP` either
+/// way; a class with fewer than `CLIMB_MIN_SCHOOLS` schools read is read
+/// against the whole state. None for a school without enough seasons, or
+/// where nothing tells the schools apart.
+pub fn results_read(w: &super::World, s: usize, year: i32) -> Vec<Option<f64>> {
+    let schools = &w.states[s].schools;
+    let scores: Vec<Option<f64>> = schools.iter().map(|&h| results_score(&w.high_schools[h], year)).collect();
+    let z = |members: &[usize]| -> Option<(f64, f64)> {
+        let v: Vec<f64> = members.iter().filter_map(|&k| scores[k]).collect();
+        if v.len() < CLIMB_MIN_SCHOOLS {
+            return None;
+        }
+        let m = v.iter().sum::<f64>() / v.len() as f64;
+        let sd = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+        (sd > 1e-9).then_some((m, sd))
+    };
+    let all: Vec<usize> = (0..schools.len()).collect();
+    let state = z(&all);
+    let mut by: std::collections::BTreeMap<u32, Vec<usize>> = std::collections::BTreeMap::new();
+    for (k, &h) in schools.iter().enumerate() {
+        by.entry(w.high_schools[h].classification).or_default().push(k);
+    }
+    let mut out = vec![None; schools.len()];
+    for members in by.values() {
+        let Some((m, sd)) = z(members).or(state) else { continue };
+        for &k in members {
+            out[k] = scores[k].map(|x| ((x - m) / sd).clamp(-CLIMB_CAP, CLIMB_CAP));
+        }
+    }
+    out
+}
+
+/// One June's step of a school's name toward what its results and its
+/// base hold (`NAME_UP`, `NAME_DOWN`).
+pub fn drift_name(h: &mut HighSchool, read: Option<f64>) {
+    let Some(z) = read else { return };
+    h.chain.results = z as f32;
+    let target = clamp(name_base(h) + NAME_RESULTS * z, 0.02, 1.0);
+    let name = h.chain.start;
+    let rate = if target > name { NAME_UP } else { NAME_DOWN };
+    h.chain.start = clamp(name + rate * (target - name), 0.02, 1.0);
 }
 
 /// The chain reaction's sizes (proposed, not confirmed): a school's
@@ -583,13 +716,18 @@ pub(crate) fn climb(w: &mut super::World) {
     for s in 0..w.states.len() {
         let schools = w.states[s].schools.clone();
         let reads = state_form(&schools.iter().map(|&h| (w.high_schools[h].prestige, made[h].0)).collect::<Vec<_>>());
+        let names = if names_drift() { results_read(w, s, year) } else { vec![None; schools.len()] };
         for (k, &h) in schools.iter().enumerate() {
             let school = &mut w.high_schools[h];
             let was = school.prestige;
+            let name = school.chain.start;
+            drift_name(school, names[k]);
             if let Some(z) = reads[k] {
                 let f = school.chain.form as f64;
                 let rate = if z > f { FORM_UP } else { FORM_DOWN };
                 school.chain.form = (f + rate * (z - f)) as f32;
+            }
+            if reads[k].is_some() || school.chain.start != name {
                 school.prestige = clamp(school.chain.start + CLIMB_SWING * school.chain.form as f64, 0.02, 1.0);
             }
             let (v, college, power, nfl) = made[h];
@@ -662,6 +800,10 @@ pub(crate) fn chain_after_load(w: &mut super::World) {
     for h in w.high_schools.iter_mut() {
         if h.chain.start <= 0.0 {
             h.chain.start = h.prestige;
+        }
+        // A file from before the name's drift: its name then is its build's.
+        if h.chain.built <= 0.0 {
+            h.chain.built = h.chain.start;
         }
         // A file from before HS1 drew schools down to 60 students, too
         // small for 11-player football: its next classes come by enrollment

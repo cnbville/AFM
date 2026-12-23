@@ -4,8 +4,8 @@
 use crate::player::PlayingTime;
 use crate::world::data::Division;
 use crate::world::high_school::{
-    self, CLIMB_CAP, CLIMB_MIN_SCHOOLS, CLIMB_SWING, Chain, FORM_DOWN, FORM_UP, alumni_value, climb, state_form,
-    transfer_rule,
+    self, CLIMB_CAP, CLIMB_MIN_SCHOOLS, CLIMB_SWING, Chain, FORM_DOWN, FORM_UP, HsSeason, NAME_UP, alumni_value, climb,
+    name_base, state_form, transfer_rule,
 };
 use crate::world::recruiting::move_in_chance;
 use crate::world::{Stage, World, WorldOptions};
@@ -198,10 +198,61 @@ fn an_older_save_gets_its_starts_and_loads_without_the_chain() {
     w.high_schools[h] = old;
     high_school::chain_after_load(&mut w);
     assert_eq!(w.high_schools[h].chain.start, w.high_schools[h].prestige);
+    assert_eq!(w.high_schools[h].chain.built, w.high_schools[h].prestige);
     let _ = Chain::new(0.5);
     // A state rule saved before move-ins reads as move exempt.
     let mut rule = serde_json::to_value(w.states[0].transfer).unwrap();
     rule.as_object_mut().unwrap().remove("move_exempt");
     let rule: high_school::TransferRule = serde_json::from_value(rule).unwrap();
     assert!(rule.move_exempt);
+}
+
+/// A season of `wins` in 10 games, with its playoff wins and a title.
+fn season(year: i32, wins: u32, playoff_wins: u8, title: bool) -> HsSeason {
+    serde_json::from_value(serde_json::json!({
+        "year": year, "wins": wins + playoff_wins as u32, "losses": 10 - wins + (!title && playoff_wins > 0) as u32,
+        "state_title": title, "coach": null, "points": [0, 0], "playoff_wins": playoff_wins,
+    }))
+    .unwrap()
+}
+
+#[test]
+fn a_winner_builds_its_name_and_a_power_that_stops_winning_loses_its() {
+    let mut w = world();
+    let schools = quiet_state(&mut w);
+    let (low, top) = (schools[0], *schools.last().unwrap());
+    let (low0, top0) = (w.high_schools[low].prestige, w.high_schools[top].prestige);
+    // Two seasons are not enough to move a name.
+    for k in 1..=2 {
+        for &h in &schools {
+            w.high_schools[h].seasons.push(season(w.year - k, 5, 0, false));
+        }
+    }
+    climb(&mut w);
+    assert_eq!((w.high_schools[low].prestige, w.high_schools[top].prestige), (low0, top0));
+    let first = w.year;
+    for _ in 0..20 {
+        w.year += 1;
+        let y = w.year - 1;
+        for &h in &schools {
+            let s = if h == low {
+                season(y, 10, 4, true)
+            } else if h == top {
+                season(y, 1, 0, false)
+            } else {
+                season(y, 5, 0, false)
+            };
+            w.high_schools[h].seasons.push(s);
+        }
+        let name = w.high_schools[low].chain.start;
+        climb(&mut w);
+        // A name moves a step a year, never at once.
+        assert!(w.high_schools[low].chain.start - name <= NAME_UP * (1.0 - name) + 1e-9);
+    }
+    let (l, t) = (&w.high_schools[low], &w.high_schools[top]);
+    assert!(l.prestige > low0 + 0.3, "the winner climbed: {low0} -> {}", l.prestige);
+    assert!(t.prestige < top0 - 0.15, "the old power fell: {top0} -> {}", t.prestige);
+    assert!(t.chain.start < name_base(t) + 0.1, "toward what its size and money hold: {}", t.chain.start);
+    assert_eq!((l.chain.built, t.chain.built), (low0, top0), "the build's names are kept");
+    assert!(high_school::chain_why(l, first).starts_with("climbed"));
 }
