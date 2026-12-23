@@ -96,8 +96,6 @@ pub(crate) const F_WANTS_OUT: u8 = 2;
 pub(crate) const F_SUSPENDED: u8 = 4;
 pub(crate) const F_PORTAL: u8 = 8;
 pub(crate) const F_OPTED: u8 = 16;
-/// An off-field incident this season already queued for the news.
-pub(crate) const F_INCIDENT: u8 = 64;
 /// Franchise or transition tagged this league year.
 pub(crate) const F_TAGGED: u8 = 128;
 

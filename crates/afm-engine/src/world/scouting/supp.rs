@@ -46,8 +46,7 @@ pub fn eligible(w: &World) -> Vec<usize> {
     (0..w.people.len())
         .filter(|&i| {
             let p = &w.people[i];
-            let lost = p.cal.fall_ineligible
-                || p.player.history.last().is_some_and(|s| s.events.has(crate::player::DevelopmentEvent::Dismissed));
+            let lost = p.cal.fall_ineligible || crate::world::folk::rules::is_dismissed(w, p.player.id, w.today);
             p.stage == Stage::College
                 && lost
                 && w.year - p.class_of >= 3

@@ -172,6 +172,7 @@ mod nil_multi;
 mod nil_spent;
 mod no_fire;
 mod offer_days;
+mod offfield;
 mod one_on_ones;
 mod one_store;
 mod one_talk;

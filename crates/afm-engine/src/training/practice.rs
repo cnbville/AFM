@@ -16,6 +16,7 @@ use super::work::Role;
 use crate::game::GameTeam;
 use crate::game::flow::{PracticeSnap, practice_film, practice_snaps};
 use crate::game::playbook::Family;
+use crate::game::scrimmage::Drill;
 use crate::game::sim::Frame;
 use crate::game::stats::{GameStats, PlayRecord, PlayType};
 use crate::player::Level;
@@ -212,10 +213,19 @@ fn plan_snaps(snaps: &[TeamSnaps], cap: usize, seed: u64) -> Vec<UnitSnaps> {
             if k == 0 {
                 continue;
             }
+            // A 7-on-7 runs with no line; a one-on-one period runs its two
+            // stations side by side, a pass rush and a receiver's rep in
+            // turn.
             let list: Vec<PracticeSnap> = (0..k)
-                .map(|_| {
+                .map(|i| {
                     let &(down, togo, yl, half) = rng.pick(table);
-                    PracticeSnap { down, togo, yardline_100: yl, half_left: half, run }
+                    let drill = match kind {
+                        Kind::SevenOnSeven => Drill::Seven,
+                        Kind::OneOnOnes if i % 2 == 0 => Drill::PassRush,
+                        Kind::OneOnOnes => Drill::Routes,
+                        _ => Drill::Team,
+                    };
+                    PracticeSnap { down, togo, yardline_100: yl, half_left: half, run, drill }
                 })
                 .collect();
             let tags = vec![j as u16; list.len()];
@@ -610,14 +620,40 @@ pub fn deal_periods(tags: &[(u8, u16)], day_of: &[u8], from: &[Vec<Share>]) -> V
 
 /// The offense against the defense on these snaps.
 pub fn line_of(plays: &[&PlayRecord]) -> DayLine {
+    // A one-on-one is no down: it counts in its own line (`ones_of`). A
+    // 7-on-7's coverage sack at the horn is no sack.
+    let downs: Vec<&PlayRecord> = plays.iter().copied().filter(|r| !one_on_one(r)).collect();
     DayLine {
-        snaps: plays.len().min(u16::MAX as usize) as u16,
-        won: plays.iter().filter(|r| r.on_schedule()).count() as u16,
-        touchdowns: plays.iter().filter(|r| r.touchdown && !r.turnover).count().min(255) as u8,
-        big: plays.iter().filter(|r| r.yards >= 20.0).count().min(255) as u8,
-        takeaways: plays.iter().filter(|r| r.turnover).count().min(255) as u8,
-        sacks: plays.iter().filter(|r| r.kind == PlayType::Sack).count().min(255) as u8,
+        snaps: downs.len().min(u16::MAX as usize) as u16,
+        won: downs.iter().filter(|r| r.on_schedule()).count() as u16,
+        touchdowns: downs.iter().filter(|r| r.touchdown && !r.turnover).count().min(255) as u8,
+        big: downs.iter().filter(|r| r.yards >= 20.0).count().min(255) as u8,
+        takeaways: downs.iter().filter(|r| r.turnover).count().min(255) as u8,
+        sacks: downs.iter().filter(|r| r.kind == PlayType::Sack && r.drill != Drill::Seven.code()).count().min(255)
+            as u8,
     }
+}
+
+/// A rep of one man against one man (a one-on-one period's two stations).
+fn one_on_one(r: &PlayRecord) -> bool {
+    r.drill == Drill::PassRush.code() || r.drill == Drill::Routes.code()
+}
+
+/// The one-on-ones' own line: pass-rush reps and those the blocker held up
+/// on, then receivers' reps and those he caught. A flag before the snap is
+/// no rep.
+pub fn ones_of(plays: &[&PlayRecord]) -> [u16; 4] {
+    let mut v = [0u16; 4];
+    for r in plays.iter().filter(|r| r.kind != PlayType::NoPlay) {
+        if r.drill == Drill::PassRush.code() {
+            v[0] += 1;
+            v[1] += r.blocks.first().is_some_and(|b| b.3) as u16;
+        } else if r.drill == Drill::Routes.code() {
+            v[2] += 1;
+            v[3] += r.complete as u16;
+        }
+    }
+    v
 }
 
 /// The reps these snaps gave each concept family, in the families' order.
@@ -639,7 +675,8 @@ pub fn family_reps(plays: &[&PlayRecord]) -> Vec<FamilyReps> {
     };
     for r in plays {
         let [Some(o), Some(d)] = r.families.map(|f| f.checked_sub(1)) else { continue };
-        if matches!(r.kind, PlayType::NoPlay | PlayType::Kneel | PlayType::Spike) {
+        // A one-on-one runs no concept.
+        if matches!(r.kind, PlayType::NoPlay | PlayType::Kneel | PlayType::Spike) || one_on_one(r) {
             continue;
         }
         let busts = |side: usize| r.busts.iter().filter(|id| r.on_field[side].contains(id)).count();
@@ -721,6 +758,7 @@ fn period_log(
         battles: fights,
         busts,
         families: family_reps(&plays),
+        ones: ones_of(&plays),
         plays: idx.iter().map(|&k| k as u16).collect(),
     }
 }

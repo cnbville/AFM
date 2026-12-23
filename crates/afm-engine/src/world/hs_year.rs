@@ -1465,15 +1465,13 @@ fn hurt_dressed(w: &World, h: usize, week: usize) -> Vec<usize> {
 }
 
 /// Whether a high schooler may play in week `week` (regular weeks, then
-/// playoff rounds): not sitting a transfer, suspended, out for grades or
-/// hurt in your practices. A player suspended for the season sits, as in
-/// college (his status line says so).
+/// playoff rounds): not sitting a transfer, suspended (by the games he
+/// owes, `folk::offfield`), out for grades or hurt in your practices.
 pub(crate) fn can_play(w: &World, i: usize, week: usize) -> bool {
     let grades = w.hs_season.as_ref().map(|hs| &hs.grade_weeks);
     let p = &w.people[i];
     p.stage == Stage::HighSchool
         && p.last_role != Some(PlayingTime::Redshirt)
-        && !p.cal.trouble
         && !super::folk::rules::sitting(w, p.player.id, w.today)
         && !w.training.hurt_out(p.player.id, w.today)
         && grades.is_none_or(|g| g.get(&i).is_none_or(|m| m >> week & 1 == 0))
@@ -2458,10 +2456,12 @@ pub(crate) fn finish_state(w: &mut World, s: usize, d: Date) {
         }
         if let Some(c) = school.coach {
             let stage = w.high_schools[h].prestige;
+            // The year's trouble in his room.
+            let trouble = super::folk::offfield::incidents(w, &w.high_schools[h].roster);
             let coach = &mut w.coaches[c];
             coach.wins += rest.wins;
             coach.losses += rest.losses;
-            let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
+            let locker = clamp(trouble as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
             let seen = super::coach::seen_at(super::coach::CoachTier::HighSchool);
             coach.season_reputation(his, locker, true, seen);
             let won = t.state_title && title_to == Some(c);
@@ -2538,6 +2538,7 @@ fn keep_reps(w: &mut World, s: usize, filed: &[(usize, HsLine)]) {
     let played: HashSet<usize> = filed.iter().map(|(_, l)| l.school as usize).collect();
     let lines: HashMap<usize, (f64, u32)> =
         filed.iter().map(|(i, l)| (*i, (l.get(HsStat::SnapsOff) + l.get(HsStat::SnapsDef), l.games as u32))).collect();
+    let still_out = super::folk::offfield::still_out(w);
     let mut kept: Vec<(usize, Option<super::Reps>)> = Vec::new();
     for &h in &w.states[s].schools {
         let counted = (engine || seat == Some(h)) && played.contains(&h);
@@ -2547,7 +2548,7 @@ fn keep_reps(w: &mut World, s: usize, filed: &[(usize, HsLine)]) {
                 continue;
             }
             let (n, games) = lines.get(&i).copied().unwrap_or((0.0, 0));
-            let sat = season::sat_season(p.last_role, games, p.cal.trouble, 0);
+            let sat = season::sat_season(p.last_role, games, still_out.contains(&p.player.id), 0);
             let reps = (counted && !sat && !p.player.position.is_specialist()).then(|| super::Reps {
                 year,
                 college: false,
@@ -3295,6 +3296,25 @@ pub fn class_day(school_start: Date, earliest_state_start: Date) -> Date {
 /// ends, on June 15 of the football year.
 pub fn transfer_day(season: i32) -> Date {
     Date::ymd(season, 6, 15)
+}
+
+/// The high schools that played on a day: their regular season's week, or a
+/// playoff round.
+pub(crate) fn played_on(w: &World, d: Date) -> Vec<usize> {
+    let Some(hs) = w.hs_season.as_ref() else { return Vec::new() };
+    let mut v = Vec::new();
+    for g in &hs.groups {
+        for (k, _) in hs.states[g.state].weeks.iter().enumerate().filter(|x| *x.1 == d) {
+            v.extend(g.schedule.get(k).into_iter().flatten().flat_map(|&(a, b)| [a, b]));
+        }
+    }
+    for g in &hs.playoff_games {
+        let round = w.high_schools.get(g.1 as usize).and_then(|s| hs.states.get(s.state)?.rounds.get(g.0 as usize));
+        if round == Some(&d) {
+            v.extend([g.1 as usize, g.2 as usize]);
+        }
+    }
+    v
 }
 
 /// The year's high school dates in a state, for tests and the screens.

@@ -169,7 +169,7 @@ fn usual(level: Level, charge: &str, again: bool) -> String {
 
 /// The share of the season a high school's athletic code holds a player
 /// out for a police matter: a quarter of its games (2 or 3).
-fn code_games(w: &World, team: Team) -> u8 {
+pub(crate) fn code_games(w: &World, team: Team) -> u8 {
     (super::facts::team_games(w, team).len() as u8 / 4).clamp(2, 3)
 }
 
