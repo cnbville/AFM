@@ -28,6 +28,10 @@
 //! staff the rest. A kid comes to one of them; a kid you invited comes to
 //! your next Saturday whatever the draw.
 //!
+//! The same read sizes a satellite camp your staff works at another
+//! school's campus (lane NR10, `satellite`): a `Site` in place of your
+//! campus, with your name and the host's together.
+//!
 //! Your seat only: the other schools' camps are `times::camps`, and AI
 //! staffs get this channel with lane NR15. Every size here is the build's
 //! pick, proposed, not confirmed.
@@ -152,7 +156,7 @@ pub fn draw(w: &World, p: &Program) -> f64 {
 
 /// A school's pull over the miles: half as much at `HALF`, further out the
 /// bigger the name.
-fn near(draw: f64, miles: f64) -> f64 {
+pub(super) fn near(draw: f64, miles: f64) -> f64 {
     let half = HALF.0 + (HALF.1 - HALF.0) * draw;
     1.0 / (1.0 + (miles / half).powi(3))
 }
@@ -212,6 +216,15 @@ impl Hosts {
     }
 }
 
+/// A one-day camp your staff works away from your campus (lane NR10,
+/// `satellite`): where it is, the name it draws by (yours and the host's
+/// together) and the school that holds it.
+pub(super) struct Site {
+    pub campus: (f64, f64),
+    pub draw: f64,
+    pub host: usize,
+}
+
 fn hosts(w: &World, prog: usize) -> Hosts {
     let year = w.year;
     let of: Vec<Option<(f64, (f64, f64))>> = w
@@ -253,16 +266,43 @@ fn hosts(w: &World, prog: usize) -> Hosts {
 pub fn odds(w: &World, prog: usize, season: i32) -> Vec<(usize, f64)> {
     let mut board = dept::watch(w, prog);
     board.sort_unstable();
-    odds_with(w, prog, season, &board)
+    odds_with(w, prog, season, &board, None)
 }
 
-fn odds_with(w: &World, prog: usize, season: i32, board: &[usize]) -> Vec<(usize, f64)> {
+/// Everyone who may come to a satellite camp your staff works (lane NR10),
+/// with his chance of coming that day: the kids near the host, drawn by
+/// your name and the host's together, against every school's camps and
+/// your own Saturdays.
+pub(super) fn odds_at(w: &World, prog: usize, season: i32, site: &Site) -> Vec<(usize, f64)> {
+    let mut board = dept::watch(w, prog);
+    board.sort_unstable();
+    odds_with(w, prog, season, &board, Some(site))
+}
+
+/// How much a school weighs with him by what it has done for him: its
+/// offer, your board, or his commitment somewhere else.
+fn warmth(q: &Person, prog: usize, on_board: bool) -> f64 {
+    let yours = q.cal.offers.contains(&prog) || q.cal.early_offers.iter().any(|o| o.0 == prog);
+    match q.cal.commit {
+        Some((j, _, _)) if j != prog => COMMITTED,
+        Some(_) => OFFERED,
+        None if yours => OFFERED,
+        None if on_board => WANTED,
+        None => 1.0,
+    }
+}
+
+fn odds_with(w: &World, prog: usize, season: i32, board: &[usize], site: Option<&Site>) -> Vec<(usize, f64)> {
     let p = &w.programs[prog];
     let mine = draw(w, p);
     let hosts = hosts(w, prog);
     let campus = geo::campus(p.state, &p.city);
-    // Your camp from each place.
+    // Your camp from each place, and the satellite camp.
     let ours: Vec<Pull> = hosts.places.iter().map(|&a| weigh(mine, geo::miles_between(a, campus))).collect();
+    let away: Vec<Pull> = match site {
+        Some(s) => hosts.places.iter().map(|&a| weigh(s.draw, geo::miles_between(a, s.campus))).collect(),
+        None => Vec::new(),
+    };
     w.people
         .par_iter()
         .enumerate()
@@ -276,14 +316,7 @@ fn odds_with(w: &World, prog: usize, season: i32, board: &[usize]) -> Vec<(usize
             })?;
             let money = q.bg.money.clamp(0.0, 1.0);
             let home = hosts.home(q);
-            let yours = q.cal.offers.contains(&prog) || q.cal.early_offers.iter().any(|o| o.0 == prog);
-            let warm = match q.cal.commit {
-                Some((j, _, _)) if j != prog => COMMITTED,
-                Some(_) => OFFERED,
-                None if yours => OFFERED,
-                None if on_board => WANTED,
-                None => 1.0,
-            };
+            let warm = warmth(q, prog, on_board);
             let mut them = hosts.sum[home];
             let mut asked: Vec<usize> = q.cal.offers.clone();
             asked.extend(q.cal.early_offers.iter().map(|o| o.0));
@@ -295,9 +328,27 @@ fn odds_with(w: &World, prog: usize, season: i32, board: &[usize]) -> Vec<(usize
             // Yours already, he has little to look for anywhere else.
             let others = if q.cal.commit.is_some_and(|c| c.0 == prog) { COMMITTED } else { 1.0 };
             let (us, them) = (ours[home].to(money), them.to(money));
-            let part = |us: f64, them: f64| warm * us / (warm * us + others * them).max(1e-12);
             let rated = standing(q);
-            let share = rated * part(us.0, them.0) + (1.0 - rated) * part(us.1, them.1);
+            let share = match site {
+                None => {
+                    let part = |us: f64, them: f64| warm * us / (warm * us + others * them).max(1e-12);
+                    rated * part(us.0, them.0) + (1.0 - rated) * part(us.1, them.1)
+                }
+                Some(s) => {
+                    // The host's offer or commitment warms him to its camp as
+                    // yours does; your own Saturdays still compete for him.
+                    let here = match q.cal.commit {
+                        Some((j, _, _)) if j == prog || j == s.host => OFFERED,
+                        Some(_) => COMMITTED,
+                        None => warm.max(warmth(q, s.host, false)),
+                    };
+                    let sat = away[home].to(money);
+                    let part = |sat: f64, us: f64, them: f64| {
+                        here * sat / (here * sat + warm * us + others * them).max(1e-12)
+                    };
+                    rated * part(sat.0, us.0, them.0) + (1.0 - rated) * part(sat.1, us.1, them.1)
+                }
+            };
             let chance = (1.0 - (-camps * share).exp()).min(MOST);
             (chance > 1e-6).then_some((i, chance))
         })
@@ -310,13 +361,29 @@ fn odds_with(w: &World, prog: usize, season: i32, board: &[usize]) -> Vec<(usize
 /// scene in the morning (lane G5) sees the same campers the day's looks get
 /// that night.
 pub(crate) fn campers(w: &World, prog: usize, d: Date) -> Vec<usize> {
+    crowd(w, prog, d, None)
+}
+
+/// Who comes to a satellite camp your staff works on its day (lane NR10):
+/// your board first, then the rest, keyed as your own camp's crowd is.
+pub(super) fn campers_at(w: &World, prog: usize, d: Date, site: &Site) -> Vec<usize> {
+    crowd(w, prog, d, Some(site))
+}
+
+fn crowd(w: &World, prog: usize, d: Date, site: Option<&Site>) -> Vec<usize> {
     let season = d.year();
     let board = dept::watch(w, prog);
     let mut sorted = board.clone();
     sorted.sort_unstable();
-    let key = readers::staff_key(Staff::Program(prog)) ^ SALT ^ (season as u64) << 40;
-    let dates = dates(w, prog, season);
-    let yours = days(season).contains(&d);
+    let key = readers::staff_key(Staff::Program(prog))
+        ^ SALT
+        ^ (season as u64) << 40
+        ^ site.map_or(0, |s| 0x5A7E_0000 ^ (s.host as u64) << 20 ^ d.0 as u64);
+    let dates = match site {
+        Some(_) => vec![d],
+        None => dates(w, prog, season),
+    };
+    let yours = site.is_none() && days(season).contains(&d);
     // A kid at another school's camp today can't be at yours too.
     let mut in_state: Vec<Vec<usize>> = vec![Vec::new(); w.states.len()];
     for (j, g) in w.programs.iter().enumerate() {
@@ -324,7 +391,7 @@ pub(crate) fn campers(w: &World, prog: usize, d: Date) -> Vec<usize> {
             in_state[g.state].push(j);
         }
     }
-    let came: Vec<usize> = odds_with(w, prog, season, &sorted)
+    let came: Vec<usize> = odds_with(w, prog, season, &sorted, site)
         .into_iter()
         .filter(|&(i, chance)| {
             let q = &w.people[i];
@@ -358,15 +425,15 @@ pub(crate) fn campers(w: &World, prog: usize, d: Date) -> Vec<usize> {
 }
 
 /// Whether he has been to your camp this June already.
-fn at_yours(w: &World, id: u32, season: i32) -> bool {
+pub(super) fn at_yours(w: &World, id: u32, season: i32) -> bool {
     w.scouting.dept.looks.get(&id).is_some_and(|v| v.iter().any(|l| l.kind == Kind::Camp && l.date.year() == season))
 }
 
 /// A kid your position coach stopped for.
-struct Flag {
-    i: usize,
-    who: u32,
-    read: reach::Read,
+pub(super) struct Flag {
+    pub i: usize,
+    pub who: u32,
+    pub read: reach::Read,
 }
 
 /// Your camp day: every camper measured, timed and looked at by his
@@ -415,7 +482,7 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) {
 
 /// The high school coaches who came along with their walk-ups: an event
 /// with each.
-fn coaches(w: &mut World, prog: usize, walk_ups: &[(usize, u32)], d: Date) {
+pub(super) fn coaches(w: &mut World, prog: usize, walk_ups: &[(usize, u32)], d: Date) {
     if standing::seat_program(w) != Some(prog) {
         return;
     }
@@ -438,6 +505,15 @@ fn coaches(w: &mut World, prog: usize, walk_ups: &[(usize, u32)], d: Date) {
 /// (the best now, or projection), and stop for their best `FLAGS_EACH`. A
 /// day in shorts shows less than a season's film (`reach::REEL`).
 fn watch_walk_ups(w: &mut World, prog: usize, walk_ups: &[(usize, u32)], d: Date) -> Vec<Flag> {
+    // More camps in a June are more of the same sign-ups, not more finds.
+    let camps = dates(w, prog, d.year()).len();
+    let most = (2 * FLAGS / camps).clamp(FLAGS_LEAST, FLAGS);
+    watch_groups(w, prog, walk_ups, d, most)
+}
+
+/// Each walk-up read by the man whose code he carries, the best
+/// `FLAGS_EACH` of each group kept and the best `most` of the day.
+pub(super) fn watch_groups(w: &mut World, prog: usize, walk_ups: &[(usize, u32)], d: Date, most: usize) -> Vec<Flag> {
     leads::classes(w);
     let look = w.scouting.dept.reach_look;
     let level = tips::rank(w.programs[prog].division);
@@ -466,14 +542,12 @@ fn watch_walk_ups(w: &mut World, prog: usize, walk_ups: &[(usize, u32)], d: Date
         out.extend(v);
     }
     out.sort_by(|a, b| order(look, a, b));
-    // More camps in a June are more of the same sign-ups, not more finds.
-    let camps = dates(w, prog, d.year()).len();
-    out.truncate((2 * FLAGS / camps).clamp(FLAGS_LEAST, FLAGS));
+    out.truncate(most);
     out
 }
 
 /// The best first: on projection the projections, then by claim and read.
-fn order(look: Look, a: &Flag, b: &Flag) -> std::cmp::Ordering {
+pub(super) fn order(look: Look, a: &Flag, b: &Flag) -> std::cmp::Ordering {
     let first = |r: &reach::Read| (look == Look::Projection && r.projected) as u8;
     first(&b.read)
         .cmp(&first(&a.read))
@@ -483,7 +557,7 @@ fn order(look: Look, a: &Flag, b: &Flag) -> std::cmp::Ordering {
 }
 
 /// The state he plays high school football in, or lives in.
-fn state_of(w: &World, p: &Person) -> usize {
+pub(super) fn state_of(w: &World, p: &Person) -> usize {
     w.high_schools.get(p.hs).map_or(p.home_state, |h| h.state)
 }
 
@@ -596,63 +670,7 @@ fn letter(w: &mut World, prog: usize, d: Date, kids: &[usize], ours: usize, walk
     }
     let mut body = vec![open];
     let on_leads = leads::seat(w) == Some(prog);
-    let mut found: Vec<u32> = Vec::new();
-    for (k, f) in flags.iter().enumerate() {
-        let i = f.i;
-        let r = readers::reader(w, Staff::Program(prog), f.who, Group::of(w.people[i].player.position) as usize);
-        let man = r.as_ref().map_or_else(|| name.clone(), |r| r.name.clone());
-        let voice = Speaker { key: key ^ f.who as u64, tags: vec!["coach", "college"] };
-        let note = f.read.projected.then(|| {
-            projection::words(w, i, &f.read.why, f.read.raw, &voice, false, key ^ ((d.0 as u64) << 20) ^ k as u64)
-        });
-        let p = &w.people[i];
-        let id = p.player.id;
-        let b = crate::body::body_now(&p.player);
-        let (h, lb) = (crate::body::height_text(b.height.round()), b.weight.round());
-        let t = reach::forty(w, id).filter(|x| x.1).map(|x| x.0);
-        let mut said = match t {
-            Some(t) => format!("Measured {h}, {lb} lb, and ran a {t:.2} on the laser."),
-            None => format!("Measured {h}, {lb} lb."),
-        };
-        said.push(' ');
-        said.push_str(&offers_words(p));
-        if let Some(t) = note {
-            said.push(' ');
-            said.push_str(&t);
-        }
-        said.push_str(&format!(" {}.", tips::CLAIMS[f.read.claim.min(2) as usize]));
-        body.push(format!(
-            "{link} ({pos}, {school}, {state}, {class}), {man}'s group: {said}",
-            link = crate::world::folk::player_link(w, i),
-            pos = p.player.position,
-            school = w.school_name(p.hs),
-            state = w.states[state_of(w, p)].code,
-            class = leads::class_name(w, p.class_of),
-        ));
-        found.push(id);
-        if on_leads {
-            let lead = leads::Lead {
-                kid: id,
-                since: d,
-                how: leads::How::Camp,
-                from: None,
-                tipper: Some(man),
-                man: leads::man_for(w, prog, i),
-                level: 0,
-                said,
-                height: Some(b.height as f32),
-                forty: t,
-                claim: Some(f.read.claim),
-                projected: f.read.projected,
-                news: Vec::new(),
-                word: None,
-                dropped: false,
-                closed: None,
-                again: None,
-            };
-            leads::add(w, lead);
-        }
-    }
+    let found = flag_lines(w, prog, d, flags, (&name, key), leads::How::Camp, &mut body);
     let subject = match found.len() {
         0 => {
             if walked > 0 {
@@ -691,8 +709,82 @@ fn letter(w: &mut World, prog: usize, d: Date, kids: &[usize], ours: usize, walk
     crate::world::storylines::credit::send(w, m);
 }
 
+/// The kids your coaches stopped for, a line each in the letter, and each
+/// a lead (`how`) when you work Ground: who he is, his measured size and
+/// laser forty, his offers and the coach's claim. The ids, in order.
+pub(super) fn flag_lines(
+    w: &mut World,
+    prog: usize,
+    d: Date,
+    flags: &[Flag],
+    (name, key): (&str, u64),
+    how: leads::How,
+    body: &mut Vec<String>,
+) -> Vec<u32> {
+    let name = name.to_string();
+    let on_leads = leads::seat(w) == Some(prog);
+    let mut found: Vec<u32> = Vec::new();
+    for (k, f) in flags.iter().enumerate() {
+        let i = f.i;
+        let r = readers::reader(w, Staff::Program(prog), f.who, Group::of(w.people[i].player.position) as usize);
+        let man = r.as_ref().map_or_else(|| name.clone(), |r| r.name.clone());
+        let voice = Speaker { key: key ^ f.who as u64, tags: vec!["coach", "college"] };
+        let note = f.read.projected.then(|| {
+            projection::words(w, i, &f.read.why, f.read.raw, &voice, false, key ^ ((d.0 as u64) << 20) ^ k as u64)
+        });
+        let p = &w.people[i];
+        let id = p.player.id;
+        let b = crate::body::body_now(&p.player);
+        let (h, lb) = (crate::body::height_text(b.height.round()), b.weight.round());
+        let t = reach::forty(w, id).filter(|x| x.1).map(|x| x.0);
+        let mut said = match t {
+            Some(t) => format!("Measured {h}, {lb} lb, and ran a {t:.2} on the laser."),
+            None => format!("Measured {h}, {lb} lb."),
+        };
+        said.push(' ');
+        said.push_str(&offers_words(p));
+        if let Some(t) = note {
+            said.push(' ');
+            said.push_str(&t);
+        }
+        said.push_str(&format!(" {}.", tips::CLAIMS[f.read.claim.min(2) as usize]));
+        body.push(format!(
+            "{link} ({pos}, {school}, {state}, {class}), {man}'s group: {said}",
+            link = crate::world::folk::player_link(w, i),
+            pos = p.player.position,
+            school = w.school_name(p.hs),
+            state = w.states[state_of(w, p)].code,
+            class = leads::class_name(w, p.class_of),
+        ));
+        found.push(id);
+        if on_leads {
+            let lead = leads::Lead {
+                kid: id,
+                since: d,
+                how,
+                from: None,
+                tipper: Some(man),
+                man: leads::man_for(w, prog, i),
+                level: 0,
+                said,
+                height: Some(b.height as f32),
+                forty: t,
+                claim: Some(f.read.claim),
+                projected: f.read.projected,
+                news: Vec::new(),
+                word: None,
+                dropped: false,
+                closed: None,
+                again: None,
+            };
+            leads::add(w, lead);
+        }
+    }
+    found
+}
+
 /// Who has offered him, in a few words.
-fn offers_words(p: &Person) -> String {
+pub(super) fn offers_words(p: &Person) -> String {
     let n = p.cal.offers.len() + p.cal.early_offers.iter().filter(|o| !p.cal.offers.contains(&o.0)).count();
     match n {
         0 => "No offers.".into(),
