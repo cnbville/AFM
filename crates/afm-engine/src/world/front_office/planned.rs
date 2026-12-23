@@ -161,7 +161,7 @@ fn games(w: &World, team: Team) -> Vec<Date> {
 }
 
 /// The day of the last regular-season game, once the schedule is out.
-fn last_regular(w: &World, team: Team) -> Option<Date> {
+pub(crate) fn last_regular(w: &World, team: Team) -> Option<Date> {
     match team {
         Team::College(j) => {
             let cs = w.college.as_ref().filter(|cs| cs.year == w.dates.season)?;

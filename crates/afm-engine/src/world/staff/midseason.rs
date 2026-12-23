@@ -231,20 +231,35 @@ pub(super) fn hs_week(w: &mut World) {
 /// with no coordinator to hand the team to waits for the season's end.
 /// Returns the interim.
 pub(crate) fn hs_fire(w: &mut World, s: usize, hc: usize) -> Option<usize> {
+    let i = hs_leaves(w, s, hc, "fired during the season")?;
+    w.coaches[hc].recent.clear();
+    Some(i)
+}
+
+/// A high school head coach goes during the season for `why`, his interim
+/// named as above. Your own staff aren't the world's coaches: with you
+/// leaving, your best assistant becomes one and takes the games. None (and
+/// nothing changes) before the first game or after the last.
+pub(super) fn hs_leaves(w: &mut World, s: usize, hc: usize, why: &'static str) -> Option<usize> {
+    let team = crate::world::folk::Team::High(s);
+    let t = w.hs_season.as_ref().and_then(|hs| hs.results.get(s)).cloned().filter(|t| t.games() > 0)?;
+    if crate::world::front_office::planned::season_over(w, team, w.today) {
+        return None;
+    }
     let school = &w.high_schools[s];
     let i = [school.oc, school.dc]
         .into_iter()
         .flatten()
         .filter(|&c| !market::is_you(w, c))
-        .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation))?;
-    let t = w.hs_season.as_ref().and_then(|hs| hs.results.get(s)).cloned()?;
+        .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation));
+    let mine = market::is_you(w, hc).then(|| crate::world::legacy::tree::best_assistant(w)).flatten();
+    let i = i.or_else(|| crate::world::legacy::tree::assistant_to_coach(w, mine?))?;
     let seen = crate::world::coach::seen_at(crate::world::coach::CoachTier::HighSchool);
     let coach = &mut w.coaches[hc];
     coach.wins += t.wins;
     coach.losses += t.losses;
     coach.season_reputation(t.vs_expectation(), 0.0, true, seen);
-    leave(w, hc, "fired during the season");
-    w.coaches[hc].recent.clear();
+    leave(w, hc, why);
     leave(w, i, "named interim head coach");
     hire(w, i, Employer::HighSchool(s), Role::HeadCoach);
     w.high_schools[s].fired_interim = Some(crate::world::program::FiredInterim {
@@ -448,6 +463,7 @@ pub(super) fn nfl_week(w: &mut World) {
 fn fire_nfl_head(w: &mut World, t: usize, hc: usize, record: (u32, u32)) {
     let season = w.nfl_season.as_ref().map_or(w.year, |s| s.year);
     let nth = w.coaches[hc].job.map_or(1, |j| j.season_no(season));
+    credit_games(w, hc, record);
     leave(w, hc, "fired during the season");
     w.coaches[hc].recent.clear();
     let interim_words = name_interim(w, t, record);
@@ -463,6 +479,15 @@ fn fire_nfl_head(w: &mut World, t: usize, hc: usize, record: (u32, u32)) {
         let item = story(w, NewsKind::CoachFired, None, Some(t), &[hc], text);
         w.news.push(item);
     }
+}
+
+/// An NFL head coach who goes during the season takes its games so far with
+/// him; the interim is credited with his own when the season is booked
+/// (`nfl_year`).
+pub(super) fn credit_games(w: &mut World, hc: usize, record: (u32, u32)) {
+    let co = &mut w.coaches[hc];
+    co.wins += record.0;
+    co.losses += record.1;
 }
 
 /// A club whose head coach is gone in season names its better-regarded

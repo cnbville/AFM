@@ -28,6 +28,7 @@ pub(crate) use midseason::hs_fire;
 pub(crate) mod pay;
 pub mod place;
 pub(crate) mod review;
+pub mod roads;
 pub mod side_read;
 
 /// The coaches the hiring searches walk (world speed lane): those not
@@ -404,6 +405,8 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
             super::pro::trades::note_diversity_hire(w, old, (year - from).max(0) as u32);
         }
     }
+    // A year out, a desk on television or your retirement ends with a job.
+    w.coaches[coach].end_road();
     // A new job comes with a new deal: the old one stays with the old job.
     w.folk.staff.deals.retain(|d| d.coach != coach);
     let first = first_season(w, employer, since);
@@ -615,7 +618,7 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
                 // (part B 38, 45).
                 let in_season = w.college.as_ref().is_some_and(|cs| cs.started && !cs.finished);
                 if in_season && w.programs[p].sideline.is_none() {
-                    let stays = matches!(why, "retired" | "stepped away, burned out");
+                    let stays = matches!(why, "retired" | "stepped away, burned out") && !market::is_you(w, coach);
                     w.programs[p].sideline = if stays { Some(coach) } else { interim(w, p) };
                 }
             } else if w.programs[p].sideline == Some(coach) {
@@ -649,6 +652,10 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     super::folk::bonds::coach_left(w, coach, job.employer);
     if market::is_you(w, coach) {
         market::left(w, why);
+    }
+    // A fired head coach of the world's weighs a year off (`roads`).
+    if why.starts_with("fired") && job.role == Role::HeadCoach {
+        roads::after_firing(w, coach, job.employer);
     }
     // His stories there move on today, on how he went (sanity check J3):
     // fired, resigned, left for another job.
@@ -1202,6 +1209,10 @@ fn free_to_move(w: &World, c: usize, o: Opening) -> bool {
         if coach.history.last().is_some_and(|s| s.ended == super::folk::you::STEPPED_AWAY && s.to >= cycle_year(w)) {
             return false;
         }
+        // He is taking the season off, on television or at home (`roads`).
+        if roads::sitting_out(w, c) {
+            return false;
+        }
         // A man let go from an FBS or NFL staff since the last season holds
         // out for a job near his level (minor bug 252): he waits on an
         // analyst post or the next search rather than drop two levels.
@@ -1521,6 +1532,7 @@ fn retirement_news(w: &mut World, c: usize, job: Job, why: &str) {
         "walked away on top" => {
             format!("Head coach {name} walks away on top at {age}, a champion after {seasons} at {at}.")
         }
+        roads::RESIGNED => format!("Head coach {name} resigns at {at} after {seasons}."),
         _ => format!("Head coach {name} retires at {age} after {seasons} at {at}."),
     };
     match job.employer {
@@ -2166,6 +2178,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // (247Sports and CBS Sports audits), most of them promoted at home.
     if let (Employer::College(p), Role::PositionCoach(g)) = (o.employer, o.role)
         && market::me(w).is_none_or(|m| w.coaches[m].job.is_none_or(|j| j.employer != o.employer))
+        && !roads::your_post(w, o.employer, o.role)
         && let Some(c) = ready_at_home(w, p, g, moved)
     {
         moved.insert(c);
@@ -3419,7 +3432,7 @@ fn summer_leave(w: &mut World, p: usize, c: usize, why: &'static str, interim: O
     if why.starts_with("fired") {
         w.coaches[c].recent.clear();
     }
-    if why == SUMMER_RETIRED {
+    if why == SUMMER_RETIRED && !market::is_you(w, c) {
         w.coaches[c].retired = true;
     }
     let name = w.programs[p].name(w.options.names).to_string();
@@ -3466,32 +3479,47 @@ pub(crate) fn hs_in_season(w: &mut World) {
     midseason::hs_week(w);
 }
 
-pub(crate) fn fire_in_season(w: &mut World, p: usize, c: usize) {
-    let year = w.year;
-    let cs = w.college.as_mut().unwrap();
-    let t = cs.results[p].clone();
-    let (cw, cl) = cs.credited[p];
+/// A college head coach who goes before the season is judged takes its games
+/// so far with him: his record, his standing and his name. Returns the
+/// season as he leaves it; None with no game played, or once it is judged.
+fn settle_games(w: &mut World, p: usize, c: usize) -> Option<super::season::TeamResult> {
+    let cs = w.college.as_mut().filter(|cs| cs.started && !cs.finished)?;
+    let t = cs.results.get(p)?.clone();
+    if t.games() == 0 || cs.credited[p] != (0, 0) {
+        return None;
+    }
     cs.credited[p] = (t.wins, t.losses);
-    let coach = &mut w.coaches[c];
-    coach.wins += t.wins.saturating_sub(cw);
-    coach.losses += t.losses.saturating_sub(cl);
     let seen = employer_seen(w, Employer::College(p));
     let coach = &mut w.coaches[c];
+    coach.wins += t.wins;
+    coach.losses += t.losses;
     coach.season_reputation(t.vs_expectation(), 0.0, true, seen);
-    let tenure = year - coach.job.map_or(year, |j| j.since);
-    let buyout = coach.contract.map_or(0.0, |k| k.buyout(year));
-    leave(w, c, "fired during the season");
-    w.coaches[c].recent.clear();
-    // His interim coaches the rest of the season, and the athletic director
-    // decides on him from those games when the search comes due
-    // (`interim::ai_review`).
+    Some(t)
+}
+
+/// The interim of a head coach who left during the season, with the team as
+/// he found it: the athletic director decides on him from his own games when
+/// the search comes due (`interim::ai_review`).
+fn fired_interim(w: &mut World, p: usize, t: &super::season::TeamResult) {
+    let season = w.year;
     w.programs[p].fired_interim = w.programs[p].sideline.map(|i| program::FiredInterim {
         coach: i,
-        season: year,
+        season,
         wins: t.wins,
         losses: t.losses,
         expected: t.expected,
     });
+}
+
+pub(crate) fn fire_in_season(w: &mut World, p: usize, c: usize) {
+    let year = w.year;
+    let Some(t) = settle_games(w, p, c) else { return };
+    let coach = &w.coaches[c];
+    let tenure = year - coach.job.map_or(year, |j| j.since);
+    let buyout = coach.contract.map_or(0.0, |k| k.buyout(year));
+    leave(w, c, "fired during the season");
+    w.coaches[c].recent.clear();
+    fired_interim(w, p, &t);
     let prestige = employer_prestige(w, Employer::College(p));
     schedule_search(w, Opening { employer: Employer::College(p), role: Role::HeadCoach, prestige });
     let name = w.programs[p].name(w.options.names).to_string();
@@ -3962,6 +3990,7 @@ pub(crate) fn age_coaches(w: &mut World) {
             *t *= 0.9;
             *t > 0.02
         });
+        roads::fade(w, c);
         if w.coaches[c].job.is_none() && w.coaches[c].age > 66 && !market::is_you(w, c) {
             w.coaches[c].retired = true;
         }
@@ -4006,12 +4035,14 @@ fn out_of_work(w: &World, role: Role, div: Division, moved: &HashSet<usize>) -> 
         Employer::Nfl(_) => true,
         _ => false,
     };
-    // An analyst between jobs is still a name every search knows.
+    // An analyst between jobs is still a name every search knows, and a man
+    // on television is one for as long as he is on it (Jon Gruden's nine
+    // years, Herm Edwards's nine).
     live_where(w, |c| {
         c.job.is_none()
             && !c.retired
             && c.age < 66
-            && c.history.iter().rev().take_while(|s| s.to >= cy - 3).any(|s| {
+            && c.history.iter().rev().take_while(|s| s.to >= cy - 3 || roads::on_air(w, c.id)).any(|s| {
                 level(s.employer)
                     && match s.role {
                         Role::HeadCoach => {
@@ -5469,56 +5500,21 @@ pub(crate) fn step_away(w: &mut World) {
     step_away_coach(w, me);
 }
 
-/// A coach steps away from his job for his health: you by your own choice
-/// (coach life CL1), an AI coach after his doctor's warning (lane CL7,
-/// `folk::coach_life`). He leaves it the way any coach who walks away
-/// does, and it is filled the way any job is: a college searches, an NFL
-/// club in season names its interim head coach as it does after a firing,
-/// every other job is filled now (a high school's coordinator chair waits
-/// for its head coach, `hs_staff_year`). An AI coach of 60 or more retires
+/// A coach steps away from his job for his health ([`roads::walk_away`]):
+/// you by your own choice (coach life CL1), an AI coach after his doctor's
+/// warning (lane CL7, `folk::coach_life`). An AI coach of 60 or more retires
 /// for good; a younger one sits out the carousels until the next season
 /// (`weigh_offer_at`) and comes back if a job wants him (Urban Meyer, who
 /// stepped away in 2010 and was back in 2012; proposed, not confirmed).
 pub(crate) fn step_away_coach(w: &mut World, c: usize) {
-    let Some(j) = w.coaches[c].job else { return };
-    let you = market::is_you(w, c);
-    let o = Opening { employer: j.employer, role: j.role, prestige: employer_prestige(w, j.employer) };
-    let why = super::folk::you::STEPPED_AWAY;
-    // The news has it as it has any head coach who steps down for his health.
-    retirement_news(w, c, j, why);
-    let in_season = match j.employer {
-        Employer::Nfl(t) if j.role == Role::HeadCoach => {
-            w.nfl_season.as_ref().filter(|s| s.started && s.champion.is_none()).map(|s| (t, (s.wins[t], s.losses[t])))
-        }
-        _ => None,
-    };
-    // He goes: your job is one you passed on; an AI man of 60 or more
-    // retires.
-    let gone = |w: &mut World| {
-        leave(w, c, why);
-        if you {
-            market::passed_on(w, j.employer, j.role);
-        } else if w.coaches[c].age >= STEP_AWAY_RETIRES {
-            w.coaches[c].retired = true;
-        }
-    };
-    if let Some((t, record)) = in_season {
-        gone(w);
-        midseason::name_interim(w, t, record);
-        set_nfl_coaching(w);
+    if w.coaches[c].job.is_none() {
         return;
     }
-    gone(w);
-    match j.employer {
-        Employer::College(p) => {
-            if j.role == Role::HeadCoach {
-                super::recruiting::decommit_after_firing(w, p);
-            }
-            schedule_search(w, o);
-        }
-        _ => fill_now(w, j.employer, j.role, o.prestige),
+    let done = !market::is_you(w, c) && w.coaches[c].age >= STEP_AWAY_RETIRES;
+    roads::walk_away(w, c, super::folk::you::STEPPED_AWAY);
+    if done {
+        w.coaches[c].retired = true;
     }
-    set_nfl_coaching(w);
 }
 
 /// The age from which an AI coach who steps away for his health retires
@@ -5651,6 +5647,7 @@ pub(crate) fn take_junior(w: &mut World, c: usize, e: Employer, post: super::coa
         leave(w, c, "left for another job");
     }
     let year = w.year;
+    w.coaches[c].end_road();
     w.coaches[c].junior = Some(Junior { employer: e, post, group, since: year, until: None });
 }
 
@@ -5748,7 +5745,8 @@ fn junior_year(w: &mut World) {
                     < 0.17 * kept
             }
         };
-        if ends {
+        // Your own post ends when you say so.
+        if ends && !market::is_you(w, c) {
             w.coaches[c].junior.as_mut().unwrap().until = Some(year);
         }
     }
@@ -5788,7 +5786,8 @@ pub(crate) fn analysts_from_the_street(w: &mut World) {
     let mine = market::me(w).and_then(|m| w.coaches[m].job.map(|j| j.employer));
     let mut free: Vec<usize> = live(w)
         .filter(|c| c.job.is_none() && c.junior_now().is_none() && !c.retired && c.age < 62)
-        .filter(|c| !market::is_you(w, c.id))
+        // A man on television, or taking the year off, has said no already.
+        .filter(|c| !market::is_you(w, c.id) && !roads::on_air(w, c.id) && !roads::sitting_out(w, c.id))
         .filter(|c| {
             c.history.last().is_some_and(|s| {
                 s.to >= year - 1

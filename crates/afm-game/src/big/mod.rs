@@ -140,6 +140,9 @@ pub const TABLE: &[Big] = &[
     big("eval_let_go", Kind::Staff, said::eval_let_go),
     big("eval_review_close", Kind::Staff, said::eval_review_close),
     big("market_accept", Kind::Staff, said::market_accept),
+    big("career_resign", Kind::Staff, said::career_resign),
+    big("career_retire", Kind::Staff, said::career_retire),
+    big("career_road", Kind::Staff, said::career_road),
     big("compliance_back", Kind::Staff, said::compliance_back),
     // Plans that land later: filed today, made on a day of their own (the
     // wire's close, a deadline, the cutdown, Tuesday's moves, the
@@ -280,7 +283,7 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
             .map(Act::Sign)
             .into_iter()
             .collect(),
-        "market_accept" => vec![Act::Leave],
+        "market_accept" | "career_resign" | "career_retire" => vec![Act::Leave],
         "people_answer" => {
             let (sid, code) = (num("id").unwrap_or(0) as u32, num("code").unwrap_or(0) as u32);
             w.folk
