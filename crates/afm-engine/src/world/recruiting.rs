@@ -4288,33 +4288,30 @@ impl RosterView {
     }
 
     /// The quarterbacks between a quarterback recruit and the starting job
-    /// at `j` (minor bug 130), in blue-chip seasons: each rival's pedigree
-    /// (`QB_PEDIGREE` by his stars; the starter at least `QB_STARTER`)
+    /// at `j` (minor bug 130), in seasons: each man's chance of being ahead
+    /// of him on what the public sees (`spot_room::ahead`; room read item 6)
     /// times the share of the recruit's first three seasons he will still
-    /// be there (a classmate or this year's freshman all three, a junior
-    /// one, a senior none). One quarterback plays, and a family reads the
-    /// depth chart it can see, not true ratings.
-    fn qb_rivals(&self, j: usize, who: usize, season: i32, people: &[Person]) -> f64 {
-        let room = &self.players[j][Position::QB.index()];
-        // Gone already: declared for the draft, or in the portal.
-        let gone = |q: &Person| q.stage == Stage::Declared || q.cal.portal.is_some();
-        let starter = room
-            .iter()
-            .filter(|e| e.2 != who && people[e.2].college == Some(j) && !gone(&people[e.2]))
-            .max_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|e| e.2);
+    /// be there (`spot_room::seasons_shared`). One quarterback plays, and a
+    /// family reads the depth chart it can see, not true ratings. `reads`:
+    /// every quarterback's public read (`spot_room::quarterbacks`).
+    fn qb_rivals(
+        &self,
+        j: usize,
+        who: usize,
+        season: i32,
+        people: &[Person],
+        reads: &std::collections::HashMap<usize, f64>,
+    ) -> f64 {
+        let Some(&me) = reads.get(&who) else { return 0.0 };
         let mut sum = 0.0;
-        for &(_, _, i) in room {
+        for &(_, _, i) in &self.players[j][Position::QB.index()] {
             let q = &people[i];
-            if i == who || gone(q) {
+            // Gone already: declared for the draft, or in the portal.
+            if i == who || q.stage == Stage::Declared || q.cal.portal.is_some() {
                 continue;
             }
-            let mut pedigree = QB_PEDIGREE[recruiting_stars(q).min(5) as usize];
-            if Some(i) == starter {
-                pedigree = pedigree.max(QB_STARTER);
-            }
-            let left = (5 - super::eligibility::school_year(q, season)).clamp(0, 3) as f64 / 3.0;
-            sum += pedigree * left;
+            let Some(&him) = reads.get(&i) else { continue };
+            sum += super::spot_room::ahead(him, me) * super::spot_room::seasons_shared(q, season);
         }
         sum.min(QB_RIVALS_CAP)
     }
@@ -4332,12 +4329,13 @@ impl RosterView {
         early: f64,
         season: i32,
         people: &[Person],
+        quarterbacks: &std::collections::HashMap<usize, f64>,
     ) -> f64 {
         let fit = self.fit(j, who, pos, wants, me, 2, 2.0, early);
         if pos != Position::QB {
             return fit;
         }
-        fit - QB_PATH * room_weight(wants, early) * self.qb_rivals(j, who, season, people)
+        fit - QB_PATH * room_weight(wants, early) * self.qb_rivals(j, who, season, people, quarterbacks)
     }
 }
 
@@ -4352,11 +4350,9 @@ fn room_weight(wants: &super::background::Wants, early: f64) -> f64 {
 /// quarterbacks without it (a stacking index of 1.24-1.36 at the 10 programs
 /// with the most blue chips, real 0.67; the top five took 21-24% of
 /// blue-chip quarterbacks, real 14%; sportsdataverse cfb_recruits,
-/// 2005-2025). Pedigree by stars (a four-star half a five-star's), the
-/// starter at least half one, at most two rivals' worth, and one knob for
-/// the whole read against the room weight (proposed, not confirmed).
-const QB_PEDIGREE: [f64; 6] = [0.0, 0.0, 0.0, 0.0, 0.5, 1.0];
-const QB_STARTER: f64 = 0.5;
+/// 2005-2025). Each man counts by his chance of being ahead of him (room
+/// read lane RR1), at most two rivals' worth, and one knob for the whole
+/// read against the room weight (proposed, not confirmed).
 const QB_RIVALS_CAP: f64 = 2.0;
 const QB_PATH: f64 = 1.0;
 
@@ -7358,6 +7354,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     dbg_lap("relationships");
 
     let mut view = RosterView::new(programs, &w.people, &std::collections::HashSet::new());
+    // What the public has of every quarterback, for a quarterback's rivals.
+    let quarterbacks = super::spot_room::quarterbacks(w, sign_year);
     // Signed recruits not yet on campus hold their places (an NLI binds):
     // the next recruit at a position sees them in the room. Their places
     // are already out of each plan (`class_plan`: its slots, its places at
@@ -7509,7 +7507,17 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // His room there as it stands today, commitments included (11.2),
                 // weighed more by a better recruit (11.3).
                 let me = overall_of[k] + 6.0;
-                let fit = view.recruit_fit(j, who, seat.pos, &seat.wants, me, seat.early, sign_year, &w.people);
+                let fit = view.recruit_fit(
+                    j,
+                    who,
+                    seat.pos,
+                    &seat.wants,
+                    me,
+                    seat.early,
+                    sign_year,
+                    &w.people,
+                    &quarterbacks,
+                );
                 let base_u = if walk_on { fx.walk_on } else { fx.scholarship };
                 let mut u = base_u + fit;
                 // What the school he holds is worth to him now: a recruit at his
@@ -7528,6 +7536,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                                 seat.early,
                                 sign_year,
                                 &w.people,
+                                &quarterbacks,
                             );
                             held_fit[k] = Some((h.program, v, f));
                             f

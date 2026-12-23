@@ -198,6 +198,8 @@ pub(super) fn andreas(name: &str, fbs: bool) -> (Game, Arc<Fake>, u32, usize, us
         q.class_of = last;
         q.college_seasons = 1;
         q.last_role = Some(PlayingTime::Starter);
+        // Starters who have shown more than an unranked kid's film does.
+        q.last_performance = Some(75.0).into();
         q.player.position = Position::CB;
         w.programs[mine].roster.push(k);
     }
