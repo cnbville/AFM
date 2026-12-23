@@ -58,18 +58,20 @@ pub fn xrush_features(box_count: u8, outside: bool, to_goal: f64, togo: f64) -> 
 /// 4.71), and 2026-12-21 with the separation lane (the run lanes since
 /// had left the old weights 0.2 to 0.4 yards a carry short at every level):
 /// the NFL's 30,990 designed runs went 4.66 yards a carry, the fit 4.65,
-/// the old weights 4.38).
+/// the old weights 4.38), and 2026-12-23 with the college scoring lane
+/// (tackling read against the level: FBS designed runs went 4.65 yards a
+/// carry, the old weights 5.06; the NFL's 4.68 both ways).
 pub const XRUSH: [[f64; XRUSH_TERMS]; 5] = [
     // High school.
-    [5.6100, 0.0574, 0.5833, 0.2259, 2.1140, -3.3271, -0.4830, -0.8374],
+    [5.1595, -0.1448, -0.1402, -0.3937, 2.5399, -2.7596, -0.0968, -0.8783],
     // FBS.
-    [4.8342, 0.5704, 0.1176, -0.4330, 2.1192, -2.6011, -0.6258, -0.3630],
+    [4.4935, 0.5015, 0.0855, -0.2683, 1.8953, -2.4125, -0.6194, -0.7892],
     // FCS.
-    [5.7415, -0.0202, -0.3005, -0.7819, 2.1552, -2.7194, -0.5300, -0.7840],
+    [4.7381, 0.2679, -0.1066, -0.5588, 2.1691, -2.4599, -0.7450, -0.6133],
     // Small colleges.
-    [5.5761, 0.4559, 0.0559, -0.4302, 2.1902, -2.9321, -0.7115, -0.5693],
+    [4.2100, 0.6587, 0.4104, -0.2352, 2.2379, -2.3883, -0.5249, -0.5249],
     // NFL.
-    [4.0595, 0.9164, 0.5545, 0.1651, 1.8886, -2.6515, -0.4747, -0.5325],
+    [4.8790, 0.0892, -0.2607, -0.6832, 1.7831, -2.5633, -0.3544, -0.6683],
 ];
 
 /// Expected yards on a designed run, no more than the field left.
@@ -103,18 +105,20 @@ pub fn xyac_features(air: f64, sep: f64, man: bool, middle: bool) -> [f64; XYAC_
 /// separation became the yards to the defender nearest the receiver, as
 /// Next Gen Stats keeps it (the old weights read 0.12 yards a catch over at
 /// the NFL and 0.02 to 0.18 short in college); the NFL's 25,084 catches went
-/// 4.62 yards after the catch, the fit 4.62, the old weights 4.60).
+/// 4.62 yards after the catch, the fit 4.62, the old weights 4.60), and
+/// 2026-12-23 with the college scoring lane (FBS catches went 5.26 yards
+/// after the catch, the old weights 6.17; the NFL's 4.75 against 4.82).
 pub const XYAC: [[f64; XYAC_TERMS]; 5] = [
     // High school.
-    [0.9139, 1.1340, 0.3848, 0.8252, 1.4922, 1.3013, -0.3089],
+    [-0.1609, 1.2935, 0.0837, 0.6722, 1.5582, 1.2131, -0.1173],
     // FBS.
-    [0.7523, 1.6128, 0.9265, 1.8761, 1.3984, 0.8232, -0.1824],
+    [-0.5317, 2.4037, 0.3509, 1.6999, 1.4264, 0.7667, 0.2347],
     // FCS.
-    [1.1174, 1.8065, 0.6869, 0.7741, 1.3788, 0.8927, -0.1403],
+    [-0.3523, 2.3033, 0.0782, 1.8172, 1.4171, 0.6232, 0.3929],
     // Small colleges.
-    [1.1461, 1.6503, 0.6966, 1.5861, 1.4242, 0.9444, -0.0935],
+    [-0.4242, 2.1954, 0.3667, 1.3273, 1.4512, 0.9529, 0.1939],
     // NFL.
-    [-0.4156, 2.3841, 0.6535, 1.8620, 1.2996, 0.2258, 0.1044],
+    [-0.6065, 2.7395, 0.2016, 2.1595, 1.2848, 0.2103, 0.4081],
 ];
 
 /// Expected yards after the catch, never below zero.
