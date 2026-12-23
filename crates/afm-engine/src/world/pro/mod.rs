@@ -670,6 +670,20 @@ pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
 /// The offseason rule of 51.
 const TOP_51: usize = 51;
 
+/// How many of the 51 places that count in an offseason a club has nobody
+/// under contract for in a league year.
+pub(crate) fn open_places(w: &World, t: usize, year: i32) -> usize {
+    let held = w.clubs[t]
+        .roster
+        .iter()
+        .filter(|&&i| {
+            let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
+            k.is_some_and(|k| k.team == t && k.last_year() >= year)
+        })
+        .count();
+    TOP_51.saturating_sub(held)
+}
+
 /// Whether only a club's 51 biggest cap hits count on a league year's
 /// books today: the offseason, until the first game (real).
 fn only_51_count(w: &World, year: i32) -> bool {

@@ -163,6 +163,9 @@ fn a_college_coach_raises_lets_go_and_hires_graduate_assistants() {
     let moves = ok(&mut g, "moves", json!({ "kind": "coach", "id": ga }));
     let ks: Vec<&str> = moves.as_array().unwrap().iter().filter_map(|m| m["k"].as_str()).collect();
     assert!(ks.contains(&"raise") && ks.contains(&"fire"), "{moves}");
+    // Interview and Offer are always on it: for a job you have open, or
+    // greyed with why there's none for him.
+    assert!(ks.contains(&"interview") && ks.contains(&"hire"), "{moves}");
 
     // A raise lifts his pay above the post's.
     let pay = before[0]["salary"].as_str().unwrap().to_string();
