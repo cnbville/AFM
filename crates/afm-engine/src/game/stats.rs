@@ -924,6 +924,8 @@ impl StatLine {
 /// snaps from scrimmage downs.
 pub const KICK_PUNT: &str = "punt";
 pub const KICK_FG: &str = "field goal";
+/// The call on a free kick after a fair catch (`Rules::fair_catch_kick`).
+pub const FAIR_CATCH_KICK: &str = "fair catch kick";
 pub const KICK_TRY: &str = "extra point";
 pub const KICK_BACK_UP: &str = "delay of game to back up the punt";
 /// A punt, field goal or try a flag during it wiped out (item 21): the

@@ -163,6 +163,11 @@ pub struct Collective {
     /// July's money. Cleared on July 1.
     #[serde(default)]
     pub buyouts: f64,
+    /// The part of `school` only players who finished a season here may be
+    /// paid from: the college sports law's retention fund
+    /// (`sports_act::settle`). Zero without the law.
+    #[serde(default)]
+    pub retention: f64,
 }
 
 impl Collective {
@@ -837,6 +842,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
             drying_years: 0,
             moved: 0.0,
             buyouts: 0.0,
+            retention: 0.0,
         },
         footprint: [0.0; 51],
         pipeline: [0.0; 51],
@@ -1257,6 +1263,8 @@ pub fn update_collective(
     p.collective.school = super::ncaa::revenue_share(p, next, earned);
     // A new money year's room under the cap (item 11).
     p.collective.moved = 0.0;
+    // Set again under the law, where it reaches (`sports_act::settle`).
+    p.collective.retention = 0.0;
     level
 }
 

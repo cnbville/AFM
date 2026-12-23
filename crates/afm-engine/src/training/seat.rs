@@ -17,7 +17,7 @@ use crate::game::sim::InjuryKind;
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
 use crate::world::{Stage, World};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// A player's plan beyond his focus (the focus stays in `seat_focus`).
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -1382,7 +1382,7 @@ fn record_groups(w: &mut World, st: &SeatTeam, roles: &HashMap<usize, Role>, d: 
 
 pub fn roles(w: &World, st: &SeatTeam) -> HashMap<usize, Role> {
     let mut out = HashMap::new();
-    let mut by_pos: HashMap<Position, Vec<usize>> = HashMap::new();
+    let mut by_pos: BTreeMap<Position, Vec<usize>> = BTreeMap::new();
     for &i in &st.roster {
         by_pos.entry(w.people[i].player.position).or_default().push(i);
     }
