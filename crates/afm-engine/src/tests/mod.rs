@@ -113,6 +113,7 @@ mod infractions_acts;
 mod infractions_association;
 mod infractions_case;
 mod infractions_knowers;
+mod infractions_league;
 mod infractions_office;
 mod infractions_review;
 mod infractions_store;
