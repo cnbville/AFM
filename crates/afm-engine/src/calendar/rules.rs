@@ -161,9 +161,6 @@ pub fn real_salary_cap(year: i32) -> Option<Option<f64>> {
     SALARY_CAP.iter().find(|c| c.0 == year).map(|c| if c.1 == 0.0 { None } else { Some(c.1 * 1.0e6) })
 }
 
-/// The last season the Power 4 leagues played title games (December 2026).
-pub const LAST_POWER_TITLE_GAME: i32 = 2026;
-
 /// The Power 4 leagues of the 24-team playoff (2027 on), whose champions
 /// get an automatic place; every other FBS league is the Group of 6.
 pub fn power_four(conf: &str) -> bool {
@@ -306,35 +303,6 @@ pub const BREAKAWAY_FROM: i32 = 2032;
 /// Power 4 school plays at least 10 games against Power 4 schools and
 /// Notre Dame, a Group of 6 school at least 10 against FBS schools.
 pub const QUALIFYING_GAMES: u32 = 10;
-
-/// Conference games and whether a conference holds a title game, by season.
-/// The world uses today's conference line-ups for every year; the counts and
-/// title-game years follow each conference's real history.
-pub fn conference_rules(conf: &str, season: i32) -> (u32, bool) {
-    match conf {
-        // The Power 4 title games end after the 2026 season (the 24-team
-        // playoff, CFP release of 2026-11-09): each league names its
-        // champion by its own tiebreaks (`college::conference_order`).
-        "SEC" => (if season >= 2026 { 9 } else { 8 }, (1992..=LAST_POWER_TITLE_GAME).contains(&season)),
-        "Big Ten" => (if season >= 2016 { 9 } else { 8 }, (2011..=LAST_POWER_TITLE_GAME).contains(&season)),
-        "Big 12" => (
-            if season >= 2011 { 9 } else { 8 },
-            (1996..=2010).contains(&season) || (2017..=LAST_POWER_TITLE_GAME).contains(&season),
-        ),
-        "ACC" => (8, (2005..=LAST_POWER_TITLE_GAME).contains(&season)),
-        // Nine of them from 2006, a round robin while the league had ten
-        // schools; the league rebuilt in 2026 plays seven.
-        "Pac-10" => (if season >= 2006 { 9 } else { 8 }, false),
-        "Pac-12" => (if season <= 2023 { 9 } else { 7 }, season >= 2011),
-        "American" => (8, season >= 2015),
-        "CUSA" => (8, season >= 2005),
-        "MAC" => (8, season >= 1997),
-        "Mountain West" => (8, season >= 2013),
-        "Sun Belt" => (8, season >= 2018),
-        "SWAC" => (8, season >= 1999),
-        _ => (8, false),
-    }
-}
 
 impl RuleBook {
     /// The real rule book of a season before any agreed change.
@@ -798,9 +766,6 @@ mod tests {
         assert_eq!(RuleBook::era(2026).cfp_teams, 12);
         assert_eq!(RuleBook::era(2027).cfp_teams, 24);
         assert_eq!(RuleBook::era(2045).cfp_teams, 24, "24 stays after the CFP's term");
-        assert!(conference_rules("SEC", 2026).1 && !conference_rules("SEC", 2027).1);
-        assert!(!conference_rules("Big Ten", 2027).1 && !conference_rules("ACC", 2030).1);
-        assert!(conference_rules("MAC", 2027).1 && conference_rules("Sun Belt", 2030).1, "the Group of 6 keep theirs");
         assert_eq!(RuleBook::era(2017).transfer, TransferRule::Permission);
         assert_eq!(RuleBook::era(2018).transfer, TransferRule::OpenPortal);
         assert_eq!(RuleBook::era(2026).transfer, TransferRule::January);

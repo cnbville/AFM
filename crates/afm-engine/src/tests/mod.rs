@@ -133,6 +133,7 @@ mod kneels;
 mod lane7;
 mod lane9;
 mod league_rota;
+mod league_rules;
 mod leagues;
 mod leave_it;
 mod leaver;

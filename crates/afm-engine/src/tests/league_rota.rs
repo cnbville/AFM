@@ -10,9 +10,8 @@ use crate::calendar::YearDates;
 use crate::calendar::data::RIVALRIES;
 use crate::world::data::{Division, LEAGUE_FORMS};
 use crate::world::deals;
-use crate::world::league_rota::{
-    Form, Meetings, Pair, army_navy, conference_games, form, pair, remember, season_games,
-};
+use crate::world::league_rota::{Form, Meetings, Pair, army_navy, form, pair, remember, season_games};
+use crate::world::league_rules;
 use crate::world::schedule::{self, GameKind};
 use crate::world::{World, WorldOptions};
 
@@ -34,13 +33,14 @@ fn neutral(w: &World, a: usize, b: usize) -> bool {
 }
 
 /// Forty seasons of a league in one format: each pair's seasons and hosts,
-/// with every season's opponents and home games checked.
+/// with every season's opponents and home games checked. `games`: each
+/// member's count in a season.
 /// `missing`: the yearly games that may give way, when uneven divisions
 /// can't fit them all.
 fn play(
     w: &World,
     members: &[usize],
-    games: u32,
+    games: &dyn Fn(i32) -> Vec<u32>,
     form: &Form,
     missing: usize,
     what: &str,
@@ -48,7 +48,8 @@ fn play(
     let mut met = Meetings::new();
     let mut seen: BTreeMap<Pair, Vec<(i32, usize)>> = BTreeMap::new();
     for season in 2100..2140 {
-        let legs = season_games(w, members, games, form, season, &met, 7);
+        let games = games(season);
+        let legs = season_games(w, members, &games, form, season, &met, 7);
         let mut count: HashMap<usize, (u32, i32)> = HashMap::new();
         let mut pairs = BTreeSet::new();
         for &(h, a) in &legs {
@@ -59,10 +60,11 @@ fn play(
             let c = count.entry(a).or_default();
             (c.0, c.1) = (c.0 + 1, c.1 - site);
         }
-        // Everyone plays the league's games; one plays one fewer when the
-        // count can't come out even.
-        let short: u32 = members.iter().map(|m| games - count.get(m).map_or(0, |c| c.0)).sum();
-        assert_eq!(short, members.len() as u32 * games % 2, "{what} {season}: games short");
+        // Everyone plays its own count.
+        for (m, &want) in members.iter().zip(&games) {
+            let n = count.get(m).map_or(0, |c| c.0);
+            assert_eq!(n, want, "{what} {season}: {} plays {n} of {want}", w.programs[*m].real_name);
+        }
         assert!(count.values().all(|c| c.1.abs() <= 1), "{what} {season}: home and road games");
         let gone = form.yearly.iter().filter(|p| !pairs.contains(p)).count();
         assert!(gone <= missing, "{what} {season}: {gone} yearly games missing");
@@ -98,8 +100,8 @@ fn waits(w: &World, members: &[usize], seen: &BTreeMap<Pair, Vec<(i32, usize)>>)
 /// The longest wait a rotation needs: each member goes round its other
 /// opponents with the games its yearly ones leave, two seasons at a time
 /// when a game is home and away.
-fn needed(members: &[usize], games: u32, form: &Form) -> i32 {
-    let need = |&m: &usize| {
+fn needed(members: &[usize], games: &[u32], form: &Form) -> i32 {
+    let need = |(&m, &games): (&usize, &u32)| {
         let yearly = form.yearly.iter().filter(|p| p.0 == m || p.1 == m).count() as i32;
         let (others, slots) = (members.len() as i32 - 1 - yearly, games as i32 - yearly);
         if others == 0 {
@@ -108,7 +110,19 @@ fn needed(members: &[usize], games: u32, form: &Form) -> i32 {
         let round = (others + slots - 1) / slots;
         if form.single { round } else { 2 * round - 1 }
     };
-    members.iter().map(need).max().unwrap_or(1)
+    members.iter().zip(games).map(need).max().unwrap_or(1)
+}
+
+/// A format's counts in any season: with one member short to come out even,
+/// a different one each season.
+fn turns(games: &[u32], season: i32) -> Vec<u32> {
+    let most = games.iter().copied().max().unwrap_or(0);
+    let mut out = games.to_vec();
+    if games.iter().filter(|&&g| g + 1 == most).count() == 1 {
+        out.fill(most);
+        out[season as usize % games.len()] -= 1;
+    }
+    out
 }
 
 /// A world in 1983, and its real moves up to a season.
@@ -141,9 +155,8 @@ fn every_leagues_rotation_keeps_real_waits() {
             if members.len() < 4 {
                 continue;
             }
-            let division = w.programs[members[0]].division;
-            let games = conference_games(division, league, members.len(), season);
-            let form = form(&w, league, &members, games, season);
+            let games = league_rules::games(&w, league, &members, season);
+            let form = form(&w, league, &members, &games, season);
             let now = (members.clone(), form.yearly.clone(), form.single);
             if last.get(league) == Some(&now) {
                 continue;
@@ -153,9 +166,10 @@ fn every_leagues_rotation_keeps_real_waits() {
             // left for each other, so a few of the smaller one's give way.
             let within = |m: &usize| form.yearly.iter().filter(|p| p.0 == *m || p.1 == *m).count();
             let uneven = members.iter().map(within).max() != members.iter().map(within).min();
-            let what = format!("{league} {season} ({} schools, {games} games)", members.len());
-            let (wait, sites) = waits(&w, &members, &play(&w, &members, games, &form, 3 * uneven as usize, &what));
-            let need = needed(&members, games, &form);
+            let what = format!("{league} {season} ({} schools, {} games)", members.len(), games[0]);
+            let by_year = |y| turns(&games, y);
+            let (wait, sites) = waits(&w, &members, &play(&w, &members, &by_year, &form, 3 * uneven as usize, &what));
+            let need = needed(&members, &games, &form);
             println!("{what}, {} yearly: waits {wait} of {need}, home and away in {sites}", form.yearly.len());
             assert!(wait <= need + if form.single { 1 } else { 2 }, "{what}: a pair waited {wait}, needed {need}");
             sizes.insert(members.len());
@@ -168,10 +182,12 @@ fn every_leagues_rotation_keeps_real_waits() {
         for single in [false, true] {
             let members: Vec<usize> = (0..n).collect();
             let games = (n as u32 - 1).min(if n > 16 { 9 } else { 8 });
-            let form = Form { yearly: BTreeSet::new(), single };
+            let mut games = vec![games; n];
+            games[0] -= games.iter().sum::<u32>() % 2;
+            let form = Form { single, ..Default::default() };
             let what = format!("{n} schools, single {single}");
-            let (wait, _) = waits(&w, &members, &play(&w, &members, games, &form, 0, &what));
-            assert!(wait <= needed(&members, games, &form) + 2, "{what}: a pair waited {wait}");
+            let (wait, _) = waits(&w, &members, &play(&w, &members, &|y| turns(&games, y), &form, 0, &what));
+            assert!(wait <= needed(&members, &games, &form) + 2, "{what}: a pair waited {wait}");
         }
     }
 }
@@ -223,10 +239,7 @@ fn the_world_rotates_its_leagues_season_by_season() {
         for p in w.programs.iter().filter(|p| p.fields_games(c.year)) {
             let n = c.games.iter().filter(|g| g.conference && g.involves(p.id)).count() as u32;
             let want = deals::conference_games(&w, p.id, c.year);
-            assert!(n + 1 >= want, "{} {}: {n} of {want} league games", p.real_name, c.year);
-            if p.division == Division::FBS && p.conference != "ACC" {
-                assert_eq!(n, want, "{} {}", p.real_name, c.year);
-            }
+            assert_eq!(n, want, "{} ({}) {}", p.real_name, p.conference, c.year);
         }
     }
 }
