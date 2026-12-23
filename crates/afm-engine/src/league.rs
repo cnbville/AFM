@@ -73,6 +73,18 @@ pub fn depth_slots(pos: Position) -> DepthSlots {
     DepthSlots { starters, rotation, roster }
 }
 
+/// The chance a man on a 53 in September is on no club's the next September,
+/// by his age against the age men at his position walk away
+/// (`career::retire_age`): about one in five until two years short of it,
+/// then climbing to two in five. Fitted on every opening-week roster of
+/// 2013-2025 (`data/real-world/draft_demand.json`, `leave_by_age`): one curve
+/// serves every position, since a back's falls at 27 where a tackle's does at
+/// 31.
+pub fn leave_chance(pos: Position, age: f64) -> f64 {
+    let past = age - crate::career::retire_age(pos);
+    0.19 + 0.22 / (1.0 + (-(past + 0.7) / 0.8).exp())
+}
+
 /// Practice squad places per team.
 pub const PRACTICE_SQUAD: usize = 16;
 
@@ -151,12 +163,47 @@ impl Team {
         if n > 0 { sum / n as f64 } else { 0.0 }
     }
 
+    /// How many of the club's places at a position it has to fill in a year:
+    /// those that stand empty, and the chance each man holding one is gone
+    /// ([`leave_chance`]).
+    pub fn openings(&self, pos: Position) -> f64 {
+        let places = depth_slots(pos).roster;
+        let held = self.roster_ratings(pos);
+        let empty = places.saturating_sub(held.len()) as f64;
+        empty + held.iter().take(places).map(|&(_, age)| leave_chance(pos, age as f64)).sum::<f64>()
+    }
+
     /// Weakest starter at a position (the spot a team most wants to fill): his rating and age.
     pub fn weakest_starter(&self, pos: Position) -> Option<(f64, u32)> {
         let best = self.roster_ratings(pos);
         let n = best.len().min(depth_slots(pos).starters);
         if n == 0 { None } else { Some(best[n - 1]) }
     }
+}
+
+/// What the league's clubs draft for: each position's share of the places
+/// they have to fill ([`Team::openings`]), kickers, punters and long snappers
+/// left out (a draft takes them on a scale of their own).
+pub fn demand(teams: &[Team]) -> [f64; POSITION_COUNT] {
+    let mut out = Position::ALL
+        .map(|pos| if pos.is_specialist() { 0.0 } else { teams.iter().map(|t| t.openings(pos)).sum::<f64>() });
+    let all: f64 = out.iter().sum();
+    if all > 0.0 {
+        out.iter_mut().for_each(|x| *x /= all);
+    }
+    out
+}
+
+/// The league's middle weakest starter at each position: the line a club
+/// reads its own against. Three men start at guard and center and one at
+/// tight end, so the weakest of them is a lower number at every club, and on
+/// one line for all positions every club would read a hole inside.
+pub fn starter_lines(teams: &[Team]) -> [f64; POSITION_COUNT] {
+    Position::ALL.map(|pos| {
+        let mut v: Vec<f64> = teams.iter().filter_map(|t| t.weakest_starter(pos)).map(|x| x.0).collect();
+        v.sort_by(f64::total_cmp);
+        v.get(v.len() / 2).copied().unwrap_or(crate::career::STARTER_LINE)
+    })
 }
 
 /// Age at which a background veteran at a position typically leaves the game.

@@ -47,6 +47,7 @@ mod places;
 mod polls;
 mod portal;
 mod report;
+mod ruled_out;
 mod selection;
 mod signing;
 mod title_game;
@@ -601,6 +602,11 @@ pub fn after_days(w: &mut World) {
     if start <= today {
         compose(w, me, start, today, &mut mails, &mut reveals);
     }
+    // The letter on the day a man is ruled out (gap 7): who can't play
+    // now, told once each.
+    let ruled = ruled_out::out_now(w, me);
+    mails.extend(ruled_out::letter(w, me, &ruled, &c.desk.ruled_out));
+    let ruled: Vec<u32> = ruled.iter().map(|(k, _)| w.people[*k].player.id).collect();
     let (mails, held): (Vec<Mail>, Vec<Mail>) = mails.into_iter().partition(|m| {
         w.has_come(w.seat_zone().to_eastern(afm_engine::calendar::Moment { date: m.date, minute: m.minute }))
     });
@@ -655,6 +661,7 @@ pub fn after_days(w: &mut World) {
         }
     }
     desk.hired_for = Some(team_code(me));
+    desk.ruled_out = ruled;
     if start <= done || first_time {
         desk.through = Some(done.max(desk.through.unwrap_or(done)));
     }
@@ -1057,7 +1064,11 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
             let mut m = pen.boss_letter(&format!("staff|{my_name}"), d, 16 * 60, "Staff changes".into());
             m.body = vec![format!("{},", pen.dear)];
             m.body.extend(staff_moves);
-            m.body.push("Let me know what you need from the department to fill the gap.".into());
+            // Filling the gap is the head coach's; an assistant hears it from
+            // him.
+            if w.seat_head() {
+                m.body.push("Let me know what you need from the department to fill the gap.".into());
+            }
             m.keys |= STAFF;
             pen.out.push(m);
         }
@@ -1860,7 +1871,7 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
         ];
         m.loud = 2;
         pen.out.push(m);
-        // The boss writes after a third straight loss.
+        // The boss writes to his head coach after a third straight loss.
         let streak = games[..=k]
             .iter()
             .rev()
@@ -1873,7 +1884,7 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
                 g.stats.score[sd] < g.stats.score[1 - sd]
             })
             .count();
-        if streak == 3 {
+        if streak == 3 && w.seat_head() {
             let mut b = pen.boss_letter(
                 &format!("streak|{}", g.date.0),
                 g.date.add(1),

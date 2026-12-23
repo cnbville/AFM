@@ -184,13 +184,38 @@ impl World {
             Cal::HighSchool => (super::hs_year::seat_team(self, seat.program?)?, crate::player::Level::HS),
             Cal::Nfl => (super::pro::games::game_side(self, seat.nfl_team?)?.team, crate::player::Level::NFL),
             Cal::Other => (super::pro::other::seat_side(self, seat.other?)?, crate::player::Level::NFL),
-            _ => {
-                let prog = self.programs.get(seat.program?)?;
-                let mut team = super::season::game_team(self, prog)?;
-                crate::training::seat::sit_hurt(self, &mut team);
-                (team, super::division_level(prog.division))
-            }
+            _ => self.seat_college_team(true)?,
         })
+    }
+
+    /// Your college team today: on a game day's terms (`game`: the men the
+    /// game sits, from `availability::college_game_bar`, are off it, so the
+    /// staff's chart never starts a man the game won't play), else as it
+    /// practises (only the hurt are off: a man out for grades or sitting a
+    /// transfer year still practises).
+    fn seat_college_team(&self, game: bool) -> Option<(crate::game::GameTeam, crate::player::Level)> {
+        let prog = self.programs.get(self.seat?.program?)?;
+        let mut team = super::season::game_team(self, prog)?;
+        if !game {
+            crate::training::seat::sit_hurt(self, &mut team);
+            return Some((team, super::division_level(prog.division)));
+        }
+        // The game's own bars once the season's list is drawn, and in any
+        // season the same flags it is drawn from (`availability::out`).
+        let d = self.today;
+        let barred: std::collections::HashSet<u32> = prog
+            .roster
+            .iter()
+            .filter(|&&i| !super::availability::can_play(self, i))
+            .map(|&i| self.people[i].player.id)
+            .collect();
+        let cs = self.college.as_ref().filter(|c| c.started);
+        team.players.retain(|p| {
+            !barred.contains(&p.id)
+                && !self.training.hurt_out(p.id, d)
+                && cs.is_none_or(|cs| !super::availability::college_game_bar(self, cs, p.id, d))
+        });
+        Some((team, super::division_level(prog.division)))
     }
 
     /// Your team as it practises: at an NFL club its whole healthy roster
@@ -202,7 +227,8 @@ impl World {
             crate::calendar::Level::Nfl => {
                 Some((super::pro::games::practice_side(self, seat.nfl_team?)?.team, crate::player::Level::NFL))
             }
-            _ => self.seat_game_team(),
+            crate::calendar::Level::HighSchool | crate::calendar::Level::Other => self.seat_game_team(),
+            _ => self.seat_college_team(false),
         }
     }
 
@@ -756,6 +782,13 @@ impl World {
 
     pub(crate) fn seat_club(&self, t: usize) -> bool {
         self.seat.is_some_and(|s| s.nfl_team == Some(t) && s.level == crate::calendar::Level::Nfl)
+    }
+
+    /// Whether a college program is yours to run: the head coach's
+    /// decisions. An assistant's program (`seat_program`) is run by its
+    /// head coach, on the same rules as every other program.
+    pub(crate) fn runs_program(&self, prog: usize) -> bool {
+        self.seat_program(prog) && self.your_role().is_none()
     }
 }
 

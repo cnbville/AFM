@@ -11,6 +11,7 @@
 //! school's own money.
 
 use super::data::Division;
+use super::folk::roster_call::{Job, Move, ProgramCalls};
 use super::program::Program;
 use super::{Person, Stage, World};
 use crate::calendar::Date;
@@ -717,12 +718,20 @@ impl Market {
     /// play read at its level. None with no season's play to read or no
     /// bid.
     pub(crate) fn bid(&self, w: &World, i: usize) -> Option<(f64, f64, f64)> {
-        self.bid_read(w, i, true)
+        self.bid_read(w, i, true, None)
     }
 
     /// [`Market::bid`], with `landed` false reading a landed transfer by his
-    /// last role, as December's keep-him offers always have.
-    fn bid_read(&self, w: &World, i: usize, landed: bool) -> Option<(f64, f64, f64)> {
+    /// last role, as December's keep-him offers always have, or by what his
+    /// own staff plans for him next fall (`plan`): the role, and how far
+    /// over its level's starters at his spot it reads him.
+    fn bid_read(
+        &self,
+        w: &World,
+        i: usize,
+        landed: bool,
+        plan: Option<(Option<PlayingTime>, f64)>,
+    ) -> Option<(f64, f64, f64)> {
         let p = &w.people[i];
         // An early or summer enrollee's latest row is still his high
         // school's: no college play to price yet (as `recruiting::nil_read`).
@@ -749,10 +758,13 @@ impl Market {
         // landed in (`nil_role`, cleared at fall camp).
         let (own_role, own_edge) = match p.cal.nil_role.filter(|_| landed) {
             Some((role, edge)) => (role, edge as f64),
-            None => (p.last_role.unwrap_or(PlayingTime::Backup), perf - medians[from as usize][k]),
+            None => {
+                (plan.map_or(p.last_role, |x| x.0).unwrap_or(PlayingTime::Backup), perf - medians[from as usize][k])
+            }
         };
         // Each bid reads him against the starters at its school's level.
-        let read = if own_edge.is_finite() { own_edge } else { 0.0 };
+        let read = plan.map_or(own_edge, |x| x.1);
+        let read = if read.is_finite() { read } else { 0.0 };
         let own = top_bid(
             w.programs[c].collective.budget,
             pos,
@@ -806,6 +818,28 @@ pub fn market_all(w: &World) -> Vec<(usize, f64, f64)> {
         .collect()
 }
 
+/// The middle starter at each division and spot as a staff rates its own
+/// men, the ratings side of `recruiting::nil_medians` (NaN with none).
+fn starters_level(w: &World) -> [[f64; POSITION_COUNT]; super::data::DIVISION_COUNT] {
+    let mut all: Vec<Vec<f64>> = vec![Vec::new(); super::data::DIVISION_COUNT * POSITION_COUNT];
+    for p in &w.people {
+        if p.stage == Stage::College
+            && p.last_role == Some(PlayingTime::Starter)
+            && let Some(c) = p.college
+        {
+            all[w.programs[c].division as usize * POSITION_COUNT + p.player.position.index()].push(p.player.overall());
+        }
+    }
+    let mut out = [[f64::NAN; POSITION_COUNT]; super::data::DIVISION_COUNT];
+    for (at, mut v) in all.into_iter().enumerate() {
+        v.sort_by(|a, b| a.total_cmp(b));
+        if !v.is_empty() {
+            out[at / POSITION_COUNT][at % POSITION_COUNT] = v[v.len() / 2];
+        }
+    }
+    out
+}
+
 /// December's keep-him offers before the January window (item 9): each AI
 /// program prices every player it wants back (one with a season left who
 /// isn't leaving) at the best rival's top bid for him and offers up to its
@@ -825,7 +859,7 @@ pub fn market_all(w: &World) -> Vec<(usize, f64, f64)> {
 /// play read at its level. The offer is his floor on July 1
 /// (`DealKind::Keep`), and his stay read weighs it (`stay_read`).
 /// Your program's money is yours alone (Cain 2026-11-08), so it makes none.
-pub(crate) fn keep_offers(w: &mut World, label: i32) {
+pub(crate) fn keep_offers(w: &mut World, label: i32, calls: &[ProgramCalls]) {
     if !super::ncaa::two_pots(w.today) {
         return;
     }
@@ -837,7 +871,8 @@ pub(crate) fn keep_offers(w: &mut World, label: i32) {
     let lines = super::recruiting::paid_lines(w);
     let share = share_bars(w).into_owned();
     let wr: &World = w;
-    let offers: Vec<(usize, f64, f64, f64)> = (0..wr.people.len())
+    let staff = StaffRead::new(wr, calls);
+    let offers: Vec<(usize, f64, f64, f64, Option<PlayingTime>)> = (0..wr.people.len())
         .into_par_iter()
         .filter_map(|i| {
             let p = &wr.people[i];
@@ -862,12 +897,12 @@ pub(crate) fn keep_offers(w: &mut World, label: i32) {
             if !two_deep && !lines[c].takes(p, &share) {
                 return None;
             }
-            market.bid_read(wr, i, false).map(|(keep, rival, edge)| (i, keep, rival, edge))
+            staff.keep(wr, &market, i).map(|(keep, rival, edge, role)| (i, keep, rival, edge, role))
         })
         .collect();
     let free = super::recruiting::nil_go_free(w);
-    for (i, keep, rival, edge) in offers {
-        let Some((amount, coll, r)) = keep_pays(w, &w.people[i], keep, edge, free, year) else { continue };
+    for (i, keep, rival, edge, role) in offers {
+        let Some((amount, coll, r)) = keep_pays(w, &w.people[i], keep, (role, edge), free, year) else { continue };
         let j = w.people[i].college.expect("a college player");
         count(w, coll, &r);
         w.programs[j].collective.moved += r.moved;
@@ -878,6 +913,45 @@ pub(crate) fn keep_offers(w: &mut World, label: i32) {
             let age = p.row_age();
             p.note(format!("At {age} his school raised his multi-year NIL deal to keep him from the portal."));
         }
+    }
+}
+
+/// What each staff makes of its men when it prices what keeps them: its
+/// calls (`folk::roster_call`) and its own level's middle starters.
+struct StaffRead {
+    levels: [[f64; POSITION_COUNT]; super::data::DIVISION_COUNT],
+    plans: std::collections::HashMap<usize, (Move, Job)>,
+}
+
+impl StaffRead {
+    fn new(w: &World, calls: &[ProgramCalls]) -> StaffRead {
+        StaffRead {
+            levels: starters_level(w),
+            plans: calls.iter().flat_map(|x| x.1.iter().map(|c| (c.i, (c.mv, c.job)))).collect(),
+        }
+    }
+
+    /// What his school would pay to keep player `i`: (the price, the best
+    /// rival's bid, his play over his level's starters, the role his staff
+    /// plans for him). None for a man it is moving on from, or with no bid.
+    fn keep(&self, w: &World, market: &Market, i: usize) -> Option<(f64, f64, f64, Option<PlayingTime>)> {
+        let p = &w.people[i];
+        // His staff is moving on from him: nothing to keep him. It wants
+        // a man over him: he's worth to it what he'd be behind that man.
+        let plan = match self.plans.get(&i) {
+            Some((Move::MoveOn, _)) => return None,
+            Some((Move::Over, Job::Starter)) if p.last_role == Some(PlayingTime::Starter) => {
+                Some(PlayingTime::Rotation)
+            }
+            Some((Move::Over, Job::Depth)) => Some(PlayingTime::Backup),
+            _ => p.last_role,
+        };
+        // The rivals price the season they watched. His own staff sees
+        // him every day, and pays for the player it reads.
+        let k = p.player.position.index();
+        let read = super::folk::roster_call::ai_read(w, i) - self.levels[w.programs[p.college?].division as usize][k];
+        let (keep, rival, edge) = market.bid_read(w, i, false, Some((plan, read)))?;
+        Some((keep, rival, edge, plan))
     }
 }
 
@@ -900,14 +974,15 @@ fn after_offer(p: &Person, year: i32, amount: f64, rival: f64) -> Held {
 }
 
 /// What a keep-him offer of `keep` to `p` comes to at his school for money
-/// year `year` (`keep_offers`): the school's own part, the collective's as
+/// year `year` (`keep_offers`), in the role it plans for him and at his play
+/// over his level's starters: the school's own part, the collective's as
 /// NIL Go clears it and what the school takes over, with the collective's
 /// review. None under a multi-year deal at or past it: nothing to offer.
 fn keep_pays(
     w: &World,
     p: &Person,
     keep: f64,
-    edge: f64,
+    (role, edge): (Option<PlayingTime>, f64),
     free: Option<usize>,
     year: i32,
 ) -> Option<(f64, f64, Review)> {
@@ -918,7 +993,7 @@ fn keep_pays(
     let (today, prog) = (w.today, &w.programs[j]);
     let b = prog.collective.budget;
     let s = if b > 0.0 { (super::ncaa::school_pot(prog, today) / b).clamp(0.0, 1.0) } else { 0.0 };
-    let top = range_top(w, j, p, p.last_role, edge.max(-99.0));
+    let top = range_top(w, j, p, role, edge.max(-99.0));
     let room = super::ncaa::share_room(prog, deal_year(today));
     let coll = keep * (1.0 - s);
     let r = review(today, coll, top, room, free == Some(j));
@@ -928,21 +1003,23 @@ fn keep_pays(
 /// What each of these AI schools' starters will hold once his school has
 /// made its offer to keep him, by id: the offers it will make when the
 /// winter window opens (`keep_offers`), which its staff knows it will make
-/// when it plans its class before then. Nothing is offered or written.
+/// when it plans its class before then, by the calls it would make on its
+/// men today. Nothing is offered or written.
 pub(crate) fn keeps_ahead(w: &World, men: &[usize]) -> std::collections::HashMap<u32, Held> {
     if !super::ncaa::two_pots(w.dates.portal_open) {
         return Default::default();
     }
     let yours = super::front_office::college::paying(w);
     let market = Market::new(w);
+    let staff = StaffRead::new(w, &super::folk::roster_call::fbs_window_calls(w));
     let free = super::recruiting::nil_go_free(w);
     let year = deal_year(w.dates.portal_open);
     men.par_iter()
         .filter_map(|&i| {
             let p = &w.people[i];
             p.college.filter(|&c| Some(c) != yours && w.programs[c].collective.budget > 0.0)?;
-            let (keep, rival, edge) = market.bid_read(w, i, false)?;
-            let amount = keep_pays(w, p, keep, edge, free, year)?.0;
+            let (keep, rival, edge, role) = staff.keep(w, &market, i)?;
+            let amount = keep_pays(w, p, keep, (role, edge), free, year)?.0;
             Some((p.player.id, after_offer(p, year, amount, rival)))
         })
         .collect()

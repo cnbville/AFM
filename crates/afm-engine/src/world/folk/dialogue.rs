@@ -269,6 +269,10 @@ pub(crate) fn staff_campus(
     (both.total() - call.total()) as f64
 }
 
+/// A promise to a transfer of how you'd use him (beside 0, a starting job,
+/// and 1, a real role): it pulls as a real role, believed by its own term.
+pub(crate) const USAGE: u8 = 2;
+
 /// A promise's pull on a transfer (0 a starting job, 1 a real role) with
 /// the role he'd have and how far he believes it: by what playing time
 /// means to him and what it adds to that role. Yours and an AI staff's
@@ -317,16 +321,20 @@ pub(crate) fn promise_pull(
 /// His belief (the promises design, sections 4 and 9; lane P1): the
 /// trail's name and the answers you gave him straight in place of trust,
 /// and for a starting job how close his play is to the starter's he'd
-/// have to beat.
+/// have to beat. For how you'd use him ([`USAGE`]), how likely the term
+/// kept beside his file looks (`usage::likely`), as a recruit reads it
+/// (`pledge::make_usage`): one doubt for what he says, his race and his
+/// decision (room read lane RR3).
 pub(crate) fn transfer_parts(w: &World, i: usize, kind: u8, perf: f64, bar: Option<f64>) -> super::promise::Parts {
-    let k = (kind as usize).min(1);
-    let plausible = match bar {
-        Some(b) if k == 0 => (1.0 - 0.06 * (b - perf).max(0.0)).clamp(0.3, 1.0),
-        _ => 1.0,
-    };
     let j = match super::Team::seat(w) {
         Some(super::Team::College(c)) => c,
         _ => w.people[i].college.unwrap_or(0),
+    };
+    let plausible = match (kind, bar) {
+        (USAGE, _) => super::pledge::usage_on(w, w.people[i].player.id, j)
+            .map_or(super::pledge::USAGE_UNREAD, |u| super::usage::likely(w, i, &u)),
+        (0, Some(b)) => (1.0 - 0.06 * (b - perf).max(0.0)).clamp(0.3, 1.0),
+        _ => 1.0,
     };
     super::promise::parts_out(w, i, j, super::claims::Ear::Himself, plausible)
 }

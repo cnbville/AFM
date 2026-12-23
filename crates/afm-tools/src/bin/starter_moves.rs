@@ -15,6 +15,8 @@
 //! read the class plans instead (`world::who_leaves`; `planoff` with the
 //! starters staying, as before it): what each staff expected to lose on four
 //! days against who entered, and what it signed and has left in August.
+//! `AFM_QUICK=1` stops after the winter window, and `AFM_MOVES=file.csv`
+//! writes a row for every starter who changed schools.
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
@@ -131,6 +133,30 @@ fn report(w: &World, men: &[Man], label: i32) {
             );
         }
     }
+    println!("\n== the starters by their head coach: still there, or gone by the summer ==");
+    let changed = |j: usize| {
+        let p = &w.programs[j];
+        let old = p.seasons.iter().rev().find(|s| s.year == label).and_then(|s| s.coach);
+        old.is_some() && old != p.head_coach
+    };
+    for (t, level) in TIERS.iter().enumerate().take(2) {
+        for gone in [false, true] {
+            let v: Vec<&Man> = men.iter().filter(|m| m.tier == t && m.starter && changed(m.from) == gone).collect();
+            let back = v.iter().filter(|m| !m.last).count();
+            let go: Vec<usize> = v.iter().filter_map(|m| moved(m)).collect();
+            let schools: std::collections::BTreeSet<usize> = v.iter().map(|m| m.from).collect();
+            println!(
+                "{level}, coach {}: {} schools, {} starters, {back} with a season left, at another school {} ({:.1}% of all, {:.1}% of those), {:.0}% of them at the Power 4",
+                if gone { "gone" } else { "still there" },
+                schools.len(),
+                v.len(),
+                go.len(),
+                pct(go.len(), v.len()),
+                pct(go.len(), back),
+                pct(go.iter().filter(|&&j| tier(w, j) == 0).count(), go.len())
+            );
+        }
+    }
     println!("\n== why the starters entered, and how they fared ==");
     for (t, level) in TIERS.iter().enumerate().take(2) {
         let men: HashMap<u32, &Man> = men.iter().filter(|m| m.tier == t && m.starter).map(|m| (m.id, m)).collect();
@@ -146,6 +172,31 @@ fn report(w: &World, men: &[Man], label: i32) {
             }] += 1;
         }
         println!("{}: [landed, went back, no school] {by:?}", level);
+    }
+    if let Ok(path) = std::env::var("AFM_MOVES") {
+        let mut f = std::fs::File::create(path).expect("the file");
+        writeln!(f, "tier,pos,perf,overall,from,to_tier,to,why,role,paid,walk_on").unwrap();
+        let by: HashMap<u32, &Man> = men.iter().filter(|m| m.starter).map(|m| (m.id, m)).collect();
+        for r in w.recruiting_log.portal.iter().filter(|r| r.year == label) {
+            let (Some(m), Some(j)) = (by.get(&r.id), r.to_program) else { continue };
+            let p = &w.people[at[&r.id]];
+            writeln!(
+                f,
+                "{},{},{:.1},{:.1},{},{},{},{},{:?},{:.0},{}",
+                m.tier,
+                p.player.position,
+                m.perf,
+                p.player.overall(),
+                w.program_name(m.from),
+                tier(w, j),
+                w.program_name(j),
+                r.why,
+                p.cal.nil_role.map(|x| x.0),
+                p.cal.nil_deal.map_or(0.0, |d| d.amount),
+                p.walk_on
+            )
+            .unwrap();
+        }
     }
     println!("\n== who goes, of the starters with a season left (entered) ==");
     for (name, f) in [
@@ -206,6 +257,8 @@ fn main() {
     // The season under way in December.
     let year = if w.today.month() >= 2 { w.today.year() } else { w.today.year() - 1 };
     let cycles: i32 = std::env::var("AFM_CYCLES").ok().and_then(|x| x.parse().ok()).unwrap_or(1);
+    // The first cycle's winter window only, for a quick look.
+    let quick = std::env::var("AFM_QUICK").is_ok();
     if mode == "probe" {
         probe(&mut w, year, out.as_deref());
         return;
@@ -220,9 +273,61 @@ fn main() {
         play_to(&mut w, Date::ymd(y, 12, 5));
         let label = w.year;
         let men = regulars(&w);
+        play_to(&mut w, Date::ymd(y + 1, 1, 12));
+        books(&w, "ten days into the winter window");
+        if quick {
+            play_to(&mut w, Date::ymd(y + 1, 2, 5));
+            report(&w, &men, label);
+            break;
+        }
+        play_to(&mut w, Date::ymd(y + 1, 7, 1));
+        books(&w, "the day July's money is split");
         play_to(&mut w, Date::ymd(y + 1, 7, 28));
         println!("\n{mode}: {:?}", w.today);
         report(&w, &men, label);
+    }
+}
+
+/// What each FBS program has promised for the coming money year against the
+/// money it has: keep-him offers, transfers' deals, the class's and
+/// multi-year ones. A school whose promises pass its money is paying men it
+/// can't afford.
+fn books(w: &World, when: &str) {
+    use afm_engine::world::nil_bid::DealKind;
+    println!("\n== the money promised for next season, {when} ({:?}) ==", w.today);
+    let year = afm_engine::world::nil_bid::deal_year(w.today);
+    let mut at = vec![[0.0f64; 5]; w.programs.len()];
+    for p in &w.people {
+        let Some(d) = p.cal.nil_deal.filter(|d| d.pays(year)) else { continue };
+        let Some(j) = p.college.or(p.cal.signed.as_ref().map(|s| s.program)) else { continue };
+        let k = match (d.kind, p.stage == Stage::College) {
+            (_, false) => 3,
+            (DealKind::Signed, _) => 3,
+            (DealKind::Transfer, _) => 2,
+            (DealKind::Keep, _) if p.last_role == Some(PlayingTime::Starter) => 0,
+            (DealKind::Keep, _) => 1,
+        };
+        at[j][k] += d.amount;
+        at[j][4] += d.amount;
+    }
+    for (t, level) in TIERS.iter().enumerate().take(2) {
+        let of: Vec<usize> =
+            (0..w.programs.len()).filter(|&j| tier(w, j) == t && w.programs[j].collective.budget > 0.0).collect();
+        let mid = |k: usize| {
+            let mut v: Vec<f64> = of.iter().map(|&j| at[j][k] / w.programs[j].collective.budget).collect();
+            v.sort_by(f64::total_cmp);
+            if v.is_empty() { [0.0; 3] } else { [v[v.len() / 10], v[v.len() / 2], v[v.len() * 9 / 10]] }
+        };
+        println!("{level}, {} schools, shares of the school's own money (10th, middle, 90th):", of.len());
+        for (k, what) in ["starters' keep-him offers", "other keep-him offers", "transfers", "the class", "all of it"]
+            .iter()
+            .enumerate()
+        {
+            let m = mid(k);
+            println!("  {what}: {:.2} {:.2} {:.2}", m[0], m[1], m[2]);
+        }
+        let over = of.iter().filter(|&&j| at[j][4] > w.programs[j].collective.budget).count();
+        println!("  promised more than they have: {over}");
     }
 }
 
@@ -415,15 +520,19 @@ fn plans(w: &mut World, y: i32, mode: &str) {
 fn probe(w: &mut World, year: i32, out: Option<&str>) {
     play_to(w, Date::ymd(year + 1, 1, 1));
     let rows = afm_engine::debug::elsewhere(w);
+    books(w, "the window's morning");
     let mut f = std::fs::File::create(out.unwrap_or("elsewhere.csv")).expect("the file");
-    writeln!(f, "tier,school,to_tier,to,pos,perf,stars,money,place,hold,chance,felt,greed,ambition,ego,loyalty,settles,want_money,here,keep,rival").unwrap();
+    writeln!(f, "tier,school,to_tier,to,pos,perf,stars,money,place,tie,hold,gone,chance,felt,greed,ambition,ego,loyalty,settles,want_money,here,keep,rival,job,call,over,coach_gone,seasons").unwrap();
+    let calls: HashMap<usize, (bool, String, f64)> =
+        afm_engine::debug::staff_calls(w).into_iter().map(|c| (c.0, (c.1, format!("{:?}", c.2), c.3))).collect();
     for r in rows {
+        let call = calls.get(&r.person).cloned().unwrap_or((false, "none".into(), 0.0));
         let p = &w.people[r.person];
         let c = p.college.unwrap();
         let keep = p.cal.nil_keep.unwrap_or((0.0, 0.0));
         writeln!(
             f,
-            "{},{},{},{},{},{:.1},{},{:.3},{:.3},{:.3},{:.3},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.3},{:.0},{:.0},{:.0}",
+            "{},{},{},{},{},{:.1},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.3},{:.0},{:.0},{:.0},{},{},{:.1},{},{}",
             tier(w, c),
             w.program_name(c),
             tier(w, r.school),
@@ -433,7 +542,9 @@ fn probe(w: &mut World, year: i32, out: Option<&str>) {
             p.stars,
             r.money,
             r.place,
+            r.call,
             r.hold,
+            r.gone,
             r.chance,
             r.felt,
             z(p, Trait::Greed),
@@ -444,7 +555,12 @@ fn probe(w: &mut World, year: i32, out: Option<&str>) {
             p.family().own_wants.money,
             p.nil_paid(),
             keep.0,
-            keep.1
+            keep.1,
+            if call.0 { "starter" } else { "depth" },
+            call.1,
+            call.2,
+            p.cal.lean_events.iter().any(|e| e.1 == "his head coach is gone"),
+            p.college_seasons
         )
         .unwrap();
     }
