@@ -65,11 +65,10 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR2, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR9 (2026-12-22), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR2, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR9 (2026-12-22), NR10 (2026-12-23), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
 | NR11 | The open combine circuit | Not started | Nothing (NR wave 2 built) |
 | NR12 | Track meets and basketball circuits | Not started | Nothing (NR wave 2 built) |
 | NR15 | Every AI staff on the same channels, with one world measure | Not started | NR1-NR12, with DL6 |
@@ -90,12 +89,10 @@ Topics agreed 2026-11-27 (decisions section 35, `docs/design/game-planning.md`).
 
 ## 6. Infractions (IF, IS)
 
-Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941), IF3 (#961), IF4 (#985), IF5 (#1026), IF6 (#1092) and IF7 are built.
+Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941), IF3 (#961), IF4 (#985), IF5 (#1026), IF6 (#1092), IF7 (#1372), IF8 and IF9 (#1307) are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| IF8 | The NFL league office | Not started | IF7 (built) |
-| IF9 | History and the world measure | Not started (cost yes given 2026-12-09, "when due") | IF8 |
 | IS2-IS3 | The screens (IS1, Compliance, built 2026-12-22 for the college seat) | Not started | The lanes they show |
 
 ## 7. Logic and screen lanes L1-L8: entries left
@@ -210,7 +207,6 @@ Agreed with section 9 in the final build (2026-10-21, Cain 20:41 "yes"), trainin
 | Halftime changes | Each coordinator's adjustments with reasons, changes to the plan, a second-half script (the engine side is GP6) | Not started |
 | After the game | The locker-room talk, and the next day's grades by position coaches that feed the depth chart | Not started |
 | The forecast | The forecast shows in the weekly plan and shapes it | Not started |
-| What a practice gives back | Watch a period or read its summary: reps, one-on-one winners, coaches' notes, install progress | Not started |
 
 ## 12a. What recruits weigh besides money (RW1-RW6)
 

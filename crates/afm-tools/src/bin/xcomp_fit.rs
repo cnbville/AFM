@@ -9,8 +9,8 @@
 
 use afm_engine::game::flow::quick_game_in;
 use afm_engine::game::stats::{PlayType, XCOMP_TERMS, expected_completion_at, xcomp_features};
-use afm_engine::game::synthetic::synthetic_league;
 use afm_engine::player::Level;
+use afm_tools::league::test_league;
 use rayon::prelude::*;
 
 const N: usize = XCOMP_TERMS;
@@ -85,7 +85,7 @@ fn main() {
     let seed: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(1);
     let mut table = Vec::new();
     for level in [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL] {
-        let teams = synthetic_league(level, 32, seed);
+        let teams = test_league(level, 32, seed);
         let throws: Vec<Throw> = (0..games)
             .into_par_iter()
             .flat_map_iter(|g| {

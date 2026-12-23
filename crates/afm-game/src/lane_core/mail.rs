@@ -47,6 +47,7 @@ mod places;
 mod polls;
 mod portal;
 mod report;
+mod ruled_out;
 mod selection;
 mod signing;
 mod title_game;
@@ -601,6 +602,11 @@ pub fn after_days(w: &mut World) {
     if start <= today {
         compose(w, me, start, today, &mut mails, &mut reveals);
     }
+    // The letter on the day a man is ruled out (gap 7): who can't play
+    // now, told once each.
+    let ruled = ruled_out::out_now(w, me);
+    mails.extend(ruled_out::letter(w, me, &ruled, &c.desk.ruled_out));
+    let ruled: Vec<u32> = ruled.iter().map(|(k, _)| w.people[*k].player.id).collect();
     let (mails, held): (Vec<Mail>, Vec<Mail>) = mails.into_iter().partition(|m| {
         w.has_come(w.seat_zone().to_eastern(afm_engine::calendar::Moment { date: m.date, minute: m.minute }))
     });
@@ -655,6 +661,7 @@ pub fn after_days(w: &mut World) {
         }
     }
     desk.hired_for = Some(team_code(me));
+    desk.ruled_out = ruled;
     if start <= done || first_time {
         desk.through = Some(done.max(desk.through.unwrap_or(done)));
     }
