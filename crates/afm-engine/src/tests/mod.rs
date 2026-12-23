@@ -13,6 +13,7 @@ mod bond_store;
 mod bonds;
 mod booster_leverage;
 mod boss_build;
+mod broken_plans;
 mod building;
 mod built_promises;
 mod capital;
@@ -343,3 +344,4 @@ pub fn prospects(n: usize, seed: &str, talent_z: f64) -> Vec<Player> {
         .collect()
 }
 mod your_camp;
+mod yours;
