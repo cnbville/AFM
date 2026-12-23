@@ -118,7 +118,7 @@ def fenced(args):
     """args to run inside a systemd scope that leaves FENCE_ROOM_GB to the rest."""
     high = meminfo()["MemTotal"] * 1024 - int(FENCE_ROOM_GB * 2**30)
     scope = [
-        "sudo", "-n", "-E", "systemd-run", "--scope", "--quiet",
+        "sudo", "-n", "systemd-run", "--scope", "--quiet",
         f"--uid={os.getuid()}", f"--gid={os.getgid()}", "-p", f"MemoryHigh={high}", "--",
     ]
     try:
@@ -132,10 +132,13 @@ def fenced(args):
         f"memory fence: past {gb(high // 1024)} GB the command's oldest pages go to swap, "
         f"so {FENCE_ROOM_GB} GB stay for the runner"
     )
-    # sudo puts back its own PATH (secure_path), and rustup finds the
-    # toolchain from HOME.
-    keep = [f"{k}={os.environ[k]}" for k in ("PATH", "HOME") if k in os.environ]
-    return scope + ["/usr/bin/env"] + keep + args
+    # sudo starts the command with its own environment (GitHub's runners
+    # ignore -E: "preserving the entire environment is not supported"), and
+    # cargo reads its own (CARGO_INCREMENTAL, CARGO_HOME, PATH for rustup):
+    # without this a fenced build is another build of the engine than the
+    # next step's (PR 1442's first run). So the command gets this one whole.
+    keep = [f"{k}={v}" for k, v in sorted(os.environ.items())]
+    return scope + ["/usr/bin/env", "-i"] + keep + args
 
 
 def memory_lines(stop):
