@@ -216,8 +216,9 @@ pub(crate) fn chart_at(table: &[(f64, f64)], pick: f64) -> f64 {
 }
 
 /// A pick's value on a GM's chart: this year's picks at their slot (the
-/// order is set once the season ends), later years at mid-round, cut by
-/// his urgency (a contender wants now).
+/// order is set once the season ends), later years at mid-round, and a
+/// pick past the next draft priced later still, by how long its GM can
+/// wait (`rounds_a_draft`).
 pub(crate) fn pick_value(w: &World, t: usize, year: i32, round: u32, orig: usize) -> f64 {
     let teams = super::super::franchise::active_teams_in(w, w.year).len().max(1) as f64;
     let o = &w.clubs[t].office;
@@ -228,15 +229,35 @@ pub(crate) fn pick_value(w: &World, t: usize, year: i32, round: u32, orig: usize
     } else {
         teams / 2.0
     };
-    let pick = (round - 1) as f64 * teams + slot;
-    let v = if o.gm.classic_chart { chart_at(&CLASSIC, pick) } else { chart_at(&SURPLUS, pick) };
-    let urgency: f64 = match o.mode {
-        Mode::Contend => 0.3,
-        Mode::Middle => 0.18,
-        Mode::Rebuild => 0.08,
+    let ahead = (year - w.year - if w.today < w.dates.draft[0].date { 0 } else { 1 }).max(0) as f64;
+    let pick = (round - 1) as f64 * teams + slot + ahead * rounds_a_draft(o) * teams;
+    if o.gm.classic_chart { chart_at(&CLASSIC, pick) } else { chart_at(&SURPLUS, pick) }
+}
+
+/// How many rounds later a GM prices a pick for each draft past the next
+/// (gap read 12-22, gap 3): real clubs price next year's pick about a
+/// round later ("a future second is a third"). On draft night a club took
+/// 0.40 of a mid-round pick's classic-chart points for next year's same
+/// round (the median of 103 pick-for-pick trades, 2010-2025, quartiles
+/// 0.26 to 0.49; nflverse `trades.csv`), and the same slot a round later
+/// is 0.42 on that chart (a mid first 1,000 to 420, a mid second 420 to
+/// 190). A contender wants now (a quarter round more), a rebuilding club
+/// can wait (a quarter round less), and a GM whose owner's trust is fading
+/// may not be there to use it (up to a quarter round more; a secure one a
+/// quarter less): 0.5 to 1.5 rounds, 0.59 to 0.27 of a mid first.
+///
+/// Before, each club kept 70%, 82% or 92% a year by its plan, so a
+/// contender paid with the farthest picks, which cost it least and were
+/// worth nearly full to a rebuilding seller: half the picks paid for
+/// players went two drafts past the next (real 7%). The sizes are
+/// proposed, not confirmed.
+pub(crate) fn rounds_a_draft(o: &super::office::Office) -> f64 {
+    let plan = match o.mode {
+        Mode::Contend => 0.25,
+        Mode::Middle => 0.0,
+        Mode::Rebuild => -0.25,
     };
-    let ahead = (year - w.year - if w.today < w.dates.draft[0].date { 0 } else { 1 }).max(0);
-    v * (1.0 - urgency).powi(ahead)
+    1.0 + plan + 0.5 * clamp(0.5 - o.owner.trust, -0.5, 0.5)
 }
 
 /// What a player is worth to a team in chart points (topic 6 question 2,
@@ -257,7 +278,105 @@ pub(crate) fn pick_value(w: &World, t: usize, year: i32, round: u32, orig: usize
 /// club in the race (half again at even odds, half at none), with no flat
 /// contender's premium; and a club's doctors take their read of his
 /// record off what he is worth to it.
+///
+/// For a man the league hasn't seen play, his draft slot stands in for
+/// most of that (`points`).
 pub(crate) fn player_points(w: &World, t: usize, i: usize) -> f64 {
+    points(w, t, i, true)
+}
+
+/// `player_points` without his own club's belief in a man it drafted: a
+/// club about to cut him at cutdown has given up on him (`depth_trades`).
+pub(crate) fn points_doubted(w: &World, t: usize, i: usize) -> f64 {
+    points(w, t, i, false)
+}
+
+/// What he is worth on the evidence (gap read 12-22, gap 3): what the
+/// league has seen of him in games against what it can only read from
+/// where he was drafted. For a man the league hasn't seen play, his worth
+/// is the worth of his draft slot on the club's own chart, for the share
+/// of his rookie deal still to run: another club can draft a man like him
+/// with that pick, so it pays no more, and a club's own read of him counts
+/// only as he proves it. The share fades as he plays (`unproven`). The club
+/// and GM that drafted him believe in their pick (`BELIEF`), unless it is
+/// about to cut him.
+///
+/// Before, every year of his deal counted at the market's price for his
+/// rating less his small rookie pay, as if the league had watched him play
+/// it, while his own club counted only where he sat on today's chart: a
+/// second-round backup was worth a star's price to a buyer and almost
+/// nothing to the club that drafted him four months before. Of 440 men
+/// traded on three full worlds over two years, 91 had been drafted that
+/// spring, and 24 of the 42 trades that cost a first were for men in their
+/// first two years (real 1.0 a year traded in his first league year and
+/// one first in ten years for a man in his first two, nflverse 2016-2025).
+fn points(w: &World, t: usize, i: usize, belief: bool) -> f64 {
+    let shown = surplus_points(w, t, i);
+    let q = unproven(w, i);
+    let mut pts = if q > 0.0 { q * draft_read(w, t, i, belief) + (1.0 - q) * shown } else { shown };
+    if pts > 0.0 {
+        pts *= 1.0 - super::bargain::health_cut(super::bargain::doctors(w, t, i));
+    }
+    pts
+}
+
+/// Snaps on offense or defense that prove a man (a starter's season is
+/// about 1,000 of a side's 1,050 to 1,100), and special teams snaps for a
+/// kicker, punter or snapper (about 150 a season). Proposed, not confirmed.
+pub const PROOF_SNAPS: f64 = 800.0;
+pub const PROOF_KICKS: f64 = 120.0;
+
+/// How much of a man's worth his draft slot still carries by league years
+/// since he entered: all of it in his first, half in his second, a quarter
+/// in his third, none after (by then three camps and preseasons have shown
+/// what he is). Proposed, not confirmed.
+pub const PRIOR_FADE: [f64; 3] = [1.0, 0.5, 0.25];
+
+/// How much more the club and GM that drafted a man believe in him than
+/// his slot (gap 3): GMs are judged on their picks (`Gm::drafted`), see him
+/// every day in practice and almost never sell one in his first year (1.0
+/// a year traded in his first league year, mostly late picks at cutdown or
+/// men moved again; 5.3 in his second; nflverse 2016-2025). Proposed, not
+/// confirmed.
+pub const BELIEF: f64 = 1.25;
+
+/// The share of his worth the league still reads from his draft slot,
+/// 0-1: by league years since he entered (`PRIOR_FADE`), less the share of
+/// a starter's season he has played (`PROOF_SNAPS`).
+pub(crate) fn unproven(w: &World, i: usize) -> f64 {
+    let Some(c) = w.people[i].pro.as_ref() else { return 0.0 };
+    let entered = c.draft.map_or(c.first_year, |d| d.0);
+    let last = if w.today < w.dates.draft[0].date { w.year - 1 } else { w.year };
+    let Some(&fade) = PRIOR_FADE.get((last - entered).max(0) as usize) else { return 0.0 };
+    let kick = w.people[i].player.position.is_specialist();
+    let snaps: f64 =
+        c.seasons.iter().map(|s| if kick { s.snaps[2] as f64 } else { (s.snaps[0] + s.snaps[1]) as f64 }).sum();
+    let proof = (snaps / if kick { PROOF_KICKS } else { PROOF_SNAPS }).min(1.0);
+    fade * (1.0 - proof)
+}
+
+/// What club `t` reads of a man from where he was drafted: its chart's
+/// points for his slot (an undrafted man just past the last pick), for the
+/// share of his deal still to run, times `BELIEF` at the club and GM that
+/// drafted him, less what a recent off-field case takes off its price.
+fn draft_read(w: &World, t: usize, i: usize, belief: bool) -> f64 {
+    let Some(c) = w.people[i].pro.as_ref() else { return 0.0 };
+    let Some(k) = c.contract.as_ref() else { return 0.0 };
+    let teams = super::super::franchise::active_teams_in(w, w.year).len().max(1) as f64;
+    let entered = c.draft.map_or(c.first_year, |d| d.0);
+    let slot =
+        c.draft.map_or(super::super::franchise::draft_rounds(entered) as f64 * teams + teams / 2.0, |d| d.2 as f64);
+    let o = &w.clubs[t].office;
+    let pts = if o.gm.classic_chart { chart_at(&CLASSIC, slot) } else { chart_at(&SURPLUS, slot) };
+    let to_run = (k.last_year() - w.year) as f64 + 1.0 - paid_share(w, w.today);
+    let share = clamp(to_run / k.real_years().max(1) as f64, 0.0, 1.0);
+    let ours = belief && c.draft.is_some_and(|d| d.3 == t && o.gm.drafted(d.0));
+    pts * share * if ours { BELIEF } else { 1.0 } * (1.0 - super::market::price_cut(w, t, i))
+}
+
+/// His surplus on the evidence of his rating: the club's price for him a
+/// year over his deal's years less his pay.
+fn surplus_points(w: &World, t: usize, i: usize) -> f64 {
     let year = w.year;
     let (_, apy) = worth(w, t, i);
     let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return 0.0 };
@@ -283,9 +402,6 @@ pub(crate) fn player_points(w: &World, t: usize, i: usize) -> f64 {
             _ => 1.0,
         };
         pts += 10_000.0 * surplus * used / money::price_cap(y);
-    }
-    if pts > 0.0 {
-        pts *= 1.0 - super::bargain::health_cut(super::bargain::doctors(w, t, i));
     }
     pts
 }
@@ -562,7 +678,7 @@ fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut Vec<usize>)
                 {
                     continue;
                 }
-                let ask = player_points(w, seller, i).max(0.5);
+                let ask = points_doubted(w, seller, i).max(0.5);
                 let left = left_to_pay(k, year, paid_share(w, d));
                 for &buyer in teams {
                     if buyer == seller || bought.contains(&buyer) || yours(w, buyer, Duty::Trades) {
