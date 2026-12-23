@@ -58,7 +58,8 @@ pub struct Rules {
     /// Feet a receiver must get down in bounds.
     pub feet_inbounds: u8,
     /// Kickoff spot (own yard line), touchback spot for kickoffs, and whether
-    /// the NFL's 2025 kickoff format applies (landing zone, setup lines).
+    /// the NFL's kickoff format since 2024 applies (landing zone, setup
+    /// lines: `setup_line`; a kick from the 50: `touchback_from`).
     pub kickoff_from: f64,
     pub kickoff_touchback: f64,
     pub nfl_kickoff: bool,
@@ -114,6 +115,12 @@ pub struct Rules {
     /// None reads as the level's (`period_end`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub period_end: Option<PeriodEnd>,
+    /// The fair catch kick: after a fair catch the team may take a free
+    /// kick at the posts from the spot of the catch, nobody rushing it. The
+    /// NFL (rule 11-4-3) and the NFHS (rule 5-3-3) always had it, the NCAA
+    /// and Texas from 2026 (rule 2-16-11).
+    #[serde(default)]
+    pub fair_catch_kick: bool,
 }
 
 /// A foul on a period's last timed down and the 10-second runoff (engine
@@ -261,7 +268,9 @@ impl FumbleRule {
 /// The targeting rule (coach fire, item 4): a forcible hit to the head or
 /// neck of a defenseless man, or one led with the crown of the helmet.
 /// College: a 15-yard personal foul from 2008, with an ejection from 2013
-/// (in the second half he also sits the next game's first half). High
+/// (to 2025 one in the second half also sat the next game's first half;
+/// from 2026 a first ejection costs only the game it came in and a second
+/// in a season the next game's first half, `world/folk/rules.rs`). High
 /// school (NFHS): a 15-yard personal foul from 2013, disqualification only
 /// when flagrant. The NFL has no targeting foul: the same hits are
 /// unnecessary roughness, ejected when flagrant.
@@ -312,6 +321,7 @@ impl Rules {
                 year: 0,
                 fumbles: None,
                 period_end: None,
+                fair_catch_kick: true,
             },
             Level::HS => Rules {
                 level,
@@ -344,6 +354,7 @@ impl Rules {
                 year: 0,
                 fumbles: None,
                 period_end: None,
+                fair_catch_kick: true,
             },
             // FBS, FCS, D2 and below play NCAA rules.
             _ => Rules {
@@ -374,6 +385,7 @@ impl Rules {
                 year: 0,
                 fumbles: None,
                 period_end: None,
+                fair_catch_kick: true,
             },
         }
     }
@@ -438,6 +450,8 @@ impl Rules {
                 // minutes from 2023 (NCAA rule changes, April 2024 and 2023).
                 r.two_minute_warning = year >= 2024;
                 r.first_down_stop = if year <= 2022 { FirstDownStop::Always } else { FirstDownStop::LastTwoMinutes };
+                // The fair catch kick from 2026 (NCAA rule changes, 2026).
+                r.fair_catch_kick = year >= 2026;
                 // Targeting a 15-yard foul from 2008, with an ejection from
                 // 2013 (NCAA rule changes, 2008 and 2013).
                 r.targeting = match year {
@@ -481,7 +495,16 @@ impl Rules {
     /// their games take the NCAA's foul, kick and fumble rules (`fouls.rs`,
     /// engine gaps item 4) and its rules at 0:00 (item 22). Both
     /// keep college hash marks, the fields they were laid out for; every
-    /// other state plays the NFHS book. Year 0 reads as today's.
+    /// other state plays the NFHS book. Overtime is the NCAA's of that
+    /// season in both, from the 25 (the NFHS's from the 10 for
+    /// Massachusetts from 2019). Texas takes the NCAA's touchback and fair
+    /// catch on kickoffs in the NCAA's years (its kickoff stays at the 40;
+    /// the years proposed, not confirmed: the UIL's 2024-26 exceptions leave
+    /// both as the NCAA has them), the two-minute timeout from 2025 (the UIL
+    /// kept it out in 2024), the fair catch kick from 2026, and has no
+    /// running clock in a rout in 11-man football (the UIL turned one down in
+    /// 2014). What else Massachusetts changed is not known. Year 0 reads as
+    /// today's.
     pub fn high_school(state: &str, year: i32) -> Rules {
         let mut r = Rules::for_year(Level::HS, year, false);
         if matches!(state, "TX" | "MA") {
@@ -495,11 +518,59 @@ impl Rules {
         if college {
             r.fouls = Some(super::fouls::Fouls::Ncaa);
             r.fumbles = Some(FumbleRule::NCAA);
-            // The NCAA's rules at 0:00 of that season (year 0 reads as
-            // today's).
-            r.period_end = Some(Rules::for_year(Level::FBS, year, false).period_end());
+            // The NCAA's rules at 0:00 and its overtime of that season
+            // (year 0 reads as today's).
+            let ncaa = Rules::for_year(Level::FBS, year, false);
+            r.period_end = Some(ncaa.period_end());
+            r.overtime = ncaa.overtime;
+            r.fair_catch_kick = ncaa.fair_catch_kick;
+            if state == "TX" {
+                r.kickoff_touchback = ncaa.kickoff_touchback;
+                r.fair_catch_touchback = ncaa.fair_catch_touchback;
+                r.two_minute_warning = year == 0 || year >= 2025;
+                r.mercy = None;
+            }
         }
         r
+    }
+
+    /// The NFL's own kickoff since 2024 (not the XFL's and the UFL's, which
+    /// set up the same way under their own books): its season, 0 today's.
+    fn nfl_dynamic(&self) -> Option<i32> {
+        (self.level == Level::NFL && self.nfl_kickoff && self.code.american()).then_some(if self.year == 0 {
+            9999
+        } else {
+            self.year
+        })
+    }
+
+    /// Where a touchback on a kickoff from `from` (the kicking team's yard
+    /// line) puts the ball. In the NFL from 2026 a kick from the 50 or
+    /// beyond (after a 15-yard foul) into the end zone comes out only to the
+    /// 20 (rule 6-1-5); every other kick the book's touchback.
+    pub fn touchback_from(&self, from: f64) -> f64 {
+        match self.nfl_dynamic() {
+            Some(y) if y >= 2026 && from >= 50.0 => 20.0,
+            _ => self.kickoff_touchback,
+        }
+    }
+
+    /// The receiving team's men on its restraining line, its 35, under the
+    /// NFL's kickoff: at least seven in 2024, six in 2025 and five from 2026
+    /// (rule 6-1-3), the rest of the nine anywhere in the setup zone back to
+    /// the 30. None under any other kickoff.
+    pub fn setup_line(&self) -> Option<usize> {
+        self.nfl_dynamic().map(|y| match y {
+            ..=2024 => 7,
+            2025 => 6,
+            _ => 5,
+        })
+    }
+
+    /// Whether an onside kick must be declared, so it never surprises
+    /// anyone (the NFL's kickoff since 2024).
+    pub fn onside_declared(&self) -> bool {
+        self.nfl_dynamic().is_some()
     }
 
     /// Whose foul rules the game is played under: the NFL's (the other

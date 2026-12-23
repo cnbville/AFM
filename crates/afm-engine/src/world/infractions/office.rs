@@ -50,6 +50,8 @@ pub enum Backing {
 }
 
 impl Backing {
+    pub const ALL: [Backing; 3] = [Backing::Lean, Backing::Standard, Backing::Full];
+
     fn mult(self) -> f64 {
         match self {
             Backing::Lean => 0.6,
@@ -185,22 +187,36 @@ fn yours(w: &World) -> Option<Who> {
     }
 }
 
-/// How many people a team's office keeps this year, the director counted:
-/// its level's range by its athletic budget, times the era and its
-/// backing, a keyed half-person either way so teams with the same money
-/// differ (held from year to year). At least the director.
-fn target(w: &World, who: Who, ys: &Yardstick) -> usize {
+/// How much an office is backed today: what you set at your own team, the
+/// standard everywhere else (a team you left goes back to it at its next
+/// year).
+pub fn backing(w: &World, who: Who) -> Backing {
+    if yours(w) == Some(who) { of(w, who).backing } else { Backing::Standard }
+}
+
+/// How many people a team's office keeps this year at a backing, the
+/// director counted: its level's range by its athletic budget, times the
+/// era and the backing, a keyed half-person either way so teams with the
+/// same money differ (held from year to year). At least the director.
+fn target(w: &World, who: Who, ys: &Yardstick, backing: Backing) -> usize {
     let lvl = crate::world::departments::level(w, who);
     let (lo, hi) = range(lvl);
-    let backing = of(w, who).backing.mult();
+    let backing = backing.mult();
     let x = (lo + (hi - lo) * money(w, who, ys)) * era(w.year, lvl) * backing;
     let u = key_uniform(seed(w, 0x51) ^ team_key(who), 0);
     (x + 0.9 * (u - 0.5)).round().clamp(1.0, (hi * backing).ceil().max(1.0)) as usize
 }
 
+/// What a team pays its director, or one of his staff, this year.
+fn pay(w: &World, who: Who, ys: &Yardstick, director: bool) -> f64 {
+    going_rate(crate::world::departments::level(w, who))
+        * people::money_ratio(w, who, Dept::Academic, ys).clamp(0.35, 10.0).powf(0.8)
+        * crate::world::finance::data::coach_index(w.year)
+        * if director { 1.0 } else { STAFF_PAY }
+}
+
 fn hire(w: &World, who: Who, rng: &mut Rng, ys: &Yardstick, director: bool) -> Staffer {
     let year = w.year;
-    let lvl = crate::world::departments::level(w, who);
     let fresh = people::fresh_mean(people::hire_level(w, who), people::era_of(year));
     let eth = crate::world::pro::scouts::staff_ethnicity(rng, year);
     let born = year - if director { rng.int(30, 58) } else { rng.int(23, 50) };
@@ -208,10 +224,7 @@ fn hire(w: &World, who: Who, rng: &mut Rng, ys: &Yardstick, director: bool) -> S
     let name = crate::world::folk::cast::person_name(eth, born, she, rng);
     let centre = if director { fresh } else { fresh - STAFF_BELOW };
     let rating = clamp(rng.normal(centre, 2.8), 1.0, 20.0).round() as u8;
-    let pay = going_rate(lvl)
-        * people::money_ratio(w, who, Dept::Academic, ys).clamp(0.35, 10.0).powf(0.8)
-        * crate::world::finance::data::coach_index(year)
-        * if director { 1.0 } else { STAFF_PAY };
+    let pay = pay(w, who, ys, director);
     Staffer { name, she, rating, since: year, born, pay: pay as f32, coach: None }
 }
 
@@ -223,8 +236,10 @@ fn size(w: &mut World, who: Who, ys: &Yardstick, salt: u64, turnover: bool) {
     let lvl = crate::world::departments::level(w, who);
     let mut rng = Rng::new((seed(w, salt) ^ team_key(who) << 20 ^ (year as u64).wrapping_mul(7919)) as u32);
     let first = of(w, who).director.rating == 0;
-    let want = target(w, who, ys).saturating_sub(1);
+    let backing = backing(w, who);
+    let want = target(w, who, ys, backing).saturating_sub(1);
     let mut o = std::mem::take(of_mut(w, who));
+    o.backing = backing;
     o.time = if lvl == 4 { D3_TIME } else { 1.0 };
     let gone = |rng: &mut Rng, s: &Staffer, leaves: f64| {
         let age = year - s.born;
@@ -304,6 +319,48 @@ pub fn back(w: &mut World, b: Backing) {
     size(w, who, &ys, salt, false);
 }
 
+/// One way to back your office: the people it would keep, the director
+/// counted, what they cost the department a year beside a standard office
+/// (less than nothing for a lean one), and its strength (`score`) under
+/// the director you have.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Plan {
+    pub backing: Backing,
+    pub people: usize,
+    pub extra: f64,
+    pub score: f64,
+}
+
+/// The three ways to back your office, as they stand this year. None
+/// without a college or club seat.
+pub fn plans(w: &World) -> Option<[Plan; 3]> {
+    let who = yours(w)?;
+    let ys = people::yardstick(w);
+    let at = |b| target(w, who, &ys, b);
+    let (standard, each) = (at(Backing::Standard) as f64, pay(w, who, &ys, false));
+    let o = of(w, who);
+    Some(Backing::ALL.map(|b| {
+        let people = at(b);
+        Plan {
+            backing: b,
+            people,
+            extra: (people as f64 - standard) * each,
+            score: strength(o.time as f64 + people as f64 - 1.0, o.director.rating as f64),
+        }
+    }))
+}
+
+/// What your backing adds to your college's books a year beside a standard
+/// office, whose cost the budget's administration line already holds.
+pub(crate) fn extra_cost(w: &World) -> Option<(usize, f64)> {
+    let Some(Who::Prog(j)) = yours(w) else { return None };
+    let b = of(w, Who::Prog(j)).backing;
+    if b == Backing::Standard {
+        return None;
+    }
+    plans(w)?.iter().find(|p| p.backing == b).map(|p| (j, p.extra))
+}
+
 // --- What it does ------------------------------------------------------------
 
 /// The people and director an office of ordinary size and pay has at a
@@ -328,6 +385,10 @@ pub fn score(w: &World, who: Who) -> f64 {
     } else {
         (o.people(), o.director.rating as f64)
     };
+    strength(people, rating)
+}
+
+fn strength(people: f64, rating: f64) -> f64 {
     clamp(0.5 * (people.max(0.25) / REF_PEOPLE).log2() + 0.5 * (rating - REF_DIRECTOR) / 4.0, -2.5, 2.5)
 }
 
@@ -367,10 +428,13 @@ fn base(a: &Act) -> f64 {
     // shows the collective, not the coach who set it up, and a go-between's
     // calls are on no phone it logs. It hears of them only when someone in
     // it tells.
-    if a.go_between {
-        return 0.0;
-    }
-    match a.rule {
+    if a.go_between { 0.0 } else { meant(a.rule) }
+}
+
+/// What a college's office of ordinary strength finds in a year of a rule
+/// broken on purpose.
+fn meant(rule: R) -> f64 {
+    match rule {
         R::IneligiblePlayer => 0.3,
         R::CountableHours | R::StaffLimits => 0.1,
         R::NilInducement => 0.0,
@@ -387,7 +451,18 @@ fn base(a: &Act) -> f64 {
 pub fn sees(w: &World, a: &Act) -> f64 {
     let Some(who) = who_at(w, a.at) else { return 0.0 };
     let b = base(a);
-    if b <= 0.0 { 0.0 } else { (b * (WATCH * score(w, who)).exp()).min(0.95) }
+    if b <= 0.0 { 0.0 } else { watched(score(w, who), b) }
+}
+
+fn watched(score: f64, b: f64) -> f64 {
+    (b * (WATCH * score).exp()).min(0.95)
+}
+
+/// The chance a year a college's office of a strength (`score`) finds a
+/// mistake on its own staff (no rule), or a rule broken on purpose: what
+/// its screen says it watches.
+pub fn finds(score: f64, rule: Option<R>) -> f64 {
+    watched(score, rule.map_or(SLIP, meant))
 }
 
 // --- Reporting ---------------------------------------------------------------
@@ -433,7 +508,9 @@ fn his_part(a: &Act, hc: usize) -> Option<Part> {
 /// The chance a head coach reports it.
 pub fn reports(w: &World, a: &Act, hc: Option<usize>) -> f64 {
     let Some(hc) = hc else { return NO_HEAD };
-    let staff = matches!(a.by, Party::Coach(c) if c != hc) || matches!(a.by, Party::Aide(..)) || a.staff.is_some();
+    let staff = matches!(a.by, Party::Coach(c) if c != hc)
+        || matches!(a.by, Party::Aide(..) | Party::Assistant(_))
+        || a.staff.is_some();
     let p = reports_by_part(his_part(a, hc), staff);
     let m: Makeup = makeup::makeup(w, Them::Coach(hc));
     let hot = if crate::world::staff::hot_seat::on(w, hc) { HOT } else { 1.0 };
@@ -558,7 +635,7 @@ pub fn level_three(a: &Act) -> bool {
 pub fn reinstatement(a: &Act) -> bool {
     let staff = |p: &Party| match *p {
         Party::Coach(c) => Some(c) == a.head || Some(c) == a.staff,
-        Party::Aide(..) | Party::You => true,
+        Party::Aide(..) | Party::Assistant(_) | Party::You => true,
         _ => false,
     };
     matches!(a.by, Party::Player(_))

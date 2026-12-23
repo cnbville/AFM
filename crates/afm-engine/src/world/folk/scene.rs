@@ -125,6 +125,9 @@ pub enum Kind {
     /// coordinator's case for what goes in, and your answers
     /// (`install_meet`); `a` is the install day.
     InstallMeeting,
+    /// Your room is a captain short in season (`captain::day`): a captain
+    /// comes by, and you let the room vote, name your man or play on.
+    Captains,
 }
 
 impl Kind {
@@ -234,6 +237,7 @@ impl Kind {
             Kind::Date => "A date",
             Kind::Capital => "Donors",
             Kind::InstallMeeting => "The install meeting",
+            Kind::Captains => "The captains",
         }
     }
 }
@@ -1300,6 +1304,7 @@ fn log_scene(w: &mut World, s: &Scene) {
         | Kind::Parents
         | Kind::ParentCall
         | Kind::Council
+        | Kind::Captains
         | Kind::PositionRoom => "talk",
         Kind::Holdover | Kind::StaffLine | Kind::Interview | Kind::Firing | Kind::Proposal => "staff",
         Kind::Discipline | Kind::Ritual => "rules",
@@ -1363,6 +1368,7 @@ fn dispatch_open(w: &mut World, s: &mut Scene) {
         Kind::Date => super::dating::open(w, s),
         Kind::Capital => crate::world::capital::scenes::open(w, s),
         Kind::InstallMeeting => super::install_meet::open(w, s),
+        Kind::Captains => super::captain::meet(w, s),
         _ => super::takeover::open(w, s),
     }
 }
@@ -1404,6 +1410,7 @@ fn dispatch_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         Kind::Date => super::dating::answer(w, s, code),
         Kind::Capital => crate::world::capital::scenes::answer(w, s, code),
         Kind::InstallMeeting => super::install_meet::answer(w, s, code, picked),
+        Kind::Captains => super::captain::answer(w, s, code),
         _ => super::takeover::answer(w, s, code, picked),
     }
 }
@@ -1440,6 +1447,7 @@ fn dispatch_hand(w: &mut World, s: &mut Scene) {
         Kind::Date => super::dating::hand(w, s),
         Kind::Capital => crate::world::capital::scenes::hand(w, s),
         Kind::InstallMeeting => super::install_meet::hand(w, s),
+        Kind::Captains => super::captain::hand(w, s),
         _ => super::takeover::hand(w, s),
     }
 }
@@ -1519,9 +1527,13 @@ fn default_hour(w: &World, s: &Scene) -> Option<u16> {
         Kind::BossFirst | Kind::BossMeeting | Kind::Firing | Kind::Interview | Kind::Plan => Some(10 * 60),
         Kind::Booster | Kind::Parents => Some(19 * 60),
         Kind::Recruiting | Kind::ReachOut => Some(20 * 60),
-        Kind::OneOnOne | Kind::Discipline | Kind::StarPower | Kind::Trainer | Kind::StaffReport | Kind::StaffLine => {
-            after_practice()
-        }
+        Kind::OneOnOne
+        | Kind::Discipline
+        | Kind::StarPower
+        | Kind::Trainer
+        | Kind::StaffReport
+        | Kind::StaffLine
+        | Kind::Captains => after_practice(),
         Kind::Press => super::press::press_hour(w, s),
         Kind::PressIntro => Some(12 * 60),
         _ => None,

@@ -6294,7 +6294,7 @@ By the coordinator (first down, three receivers): under 12 Adaptation the seven-
 
 FBS: points 25.40 > 25.73, yards a carry 5.21 > 5.19; the box's slopes +0.013, +0.389 and -0.068. High school: points 23.08 > 22.95, yards a carry 5.96 > 5.95; +0.011, +0.216 and -0.036. No college or high school participation data exists, so both are read beside the NFL's slopes.
 
-**Still different from real.** Real defenses set more of it before kickoff: the box so far today carries on at 0.84 of itself, here 0.10, because a real staff builds its boxes for this opponent during the week. Real defenses also guess run or pass from the look better: seven in the box on 31% of first-down runs and 16% of dropbacks against three receivers, here 21% and 20%. Third and long boxes are too heavy (6.0 men, real 5.5), and so are those against one receiver (8.0, real 7.0).
+**Still different from real.** Real defenses set more of it before kickoff: the box so far today carries on at 0.84 of itself, here 0.10, because a real staff builds its boxes for this opponent during the week. The guess on run or pass from the look was its own lane ("Run or pass before the snap" below). Third and long boxes are too heavy (6.0 men, real 5.5), and so are those against one receiver (8.0, real 7.0).
 
 ## RPO throws at real value (2026-12-22)
 
@@ -6328,6 +6328,42 @@ High school throws are worth +0.184 (800 games). Whole games: NFL points 25.81 >
 - NFL handoffs still lose 0.18 a play. The held line costs them about 0.6 yards on fixed calls, and it is sized on ineligible-downfield flags, now 0.065 a team game (real 0.106).
 - FBS passing and scoring sit further under real: the RPO's free yards hid part of a shortage the dropbacks have.
 - NFL staffs call an RPO on 1.8% of plays (real 5.0%).
+
+Sizes proposed, not confirmed.
+
+## Run or pass before the snap (2026-12-22)
+
+**Real.** nflverse with FTN's charting, 2022-25 regular seasons, 102,000 snaps outside the 10 (`data/real-world/run_guess.json`, `scripts/run_guess.py`). The situation tells a run from a pass fairly well, the look better. Boxes follow the log odds of a run at one slope, 0.53 to 0.65, whether the situation or the look brings it, so real defenses use both the same way. Against three receivers on first down a seventh man is in the box on 40% of snaps under center, 15% in the gun and 8% in the two-minute drill.
+
+**The cause.** The engine's offenses give the look away about as real ones do (first down, three receivers: 70% runs under center, 32% in the gun; real 68% and 28%), but a defense hardly saw it. Its only read (`Memory::belief`) was how often this opponent had run from exactly that personnel, backfield and set on film, against its overall run share: 65 snaps at most spread over 108 looks, pulled back toward "this look says nothing". Nothing told it what everyone in football knows, that under center is a run or a fake and the two-minute drill a pass. And two in five of the calls that walked the safety down were disguised as two-high, which kept him up.
+
+**The fix** (`game/guess.rs`; plays and tactics topic 7; the game-planning design's direction memory and keys, GP1, aren't needed for it and build on it):
+- **The guess** is the situation (the league's own table, moved by the system the opponent is known for), then the look (how a typical caller of that system lines up for runs and fakes against straight drops, with the situation's real play-action rate), then this opponent's own tells from film and today. The last starts from how far real offenses differ from each other. A caller who shows one look for both loses his tells, one who tips his runs gets read harder. It never reads the play called.
+- **The coordinator** acts on it by his Reading and Adaptation (`guess::acts`, sized so coordinators differ as much as real ones): it walks the safety down (`answers::safety_down`, in place of a table by down and distance) and moves the two-high shells by the look (`SHELL_LOOK`).
+- **The players** key on what the look adds to the situation, as before but on the new guess. A fake from a run look holds them longer.
+- **A safety at linebacker depth can't show two deep:** a call that brings him down isn't disguised as two-high.
+- The answers to today's runs and passes (the section above) are turned down to match, since they add to a guess that now moves the box.
+
+**What it does** (`AFM_GASH=file.csv match_check nfl 3000 7`, read by `run_guess.py rows`; main af803e1 > this lane):
+
+| NFL, a man more in the box than the receivers ask for | before > now | real |
+|---|---|---|
+| first down, three receivers: runs | 21.7% > 32.4% | 30.5% |
+| the same, dropbacks | 19.4% > 20.6% | 16.2% |
+| the same, under center | 24.6% > 41.5% | 39.9% |
+| the same, in the gun | 18.6% > 18.9% | 15.0% |
+| the same, two-minute drill | 17.4% > 14.0% | 8.1% |
+| slope on the situation, three receivers | 0.25 > 0.71 | 0.53 |
+| slope on the look, three receivers | 0.12 > 0.63 | 0.59 |
+| first down, two receivers: runs / dropbacks | 59.1% / 57.1% > 66.4% / 61.8% | 64.1% / 50.3% |
+| two-high by look, gun / under center | 47.7% / 41.0% > 48.0% / 36.6% | 46.7% / 34.9% |
+
+The box still answers today's game at about its old size (men in the box a point of run share: 0.65 > 0.68, real 0.55). Whole games barely move (the "now" side also carries PR 1360 from main): NFL points 25.01 > 24.76 (real 22.51), yards a carry 4.94 > 4.88 (4.50), yards an attempt 7.02 > 7.00 (7.05), sacks 1.9 a team game either way. Dropbacks off play action from under center go from 7.7 yards to 7.9. At FBS (1,000 games, before a last small trim of the box) the loaded box on first-down runs against three receivers goes from about 41% to 45% and on dropbacks holds at about 40%, points 24.50 > 24.08; at high schools it holds at 39% on runs and goes from 38% to 36% on dropbacks, points 22.79 > 22.25. No open file has college boxes, so both keep the box about as heavy as it was on their own typical down.
+
+**Still different from real.**
+- The two-minute drill's box is still too heavy: the nickel over the slot stands in the box on 8% to 9% of dropbacks whatever is called, so no guess empties it.
+- Against one receiver the box is loaded on 8 snaps in 10 whatever the look says (real 3 in 10). The defense's men decide it, not the guess.
+- College has a seventh man in the box on 4 dropbacks in 10 against three receivers in the gun. Its front counts the nickel in.
 
 Sizes proposed, not confirmed.
 
@@ -6407,3 +6443,34 @@ NFL points rose 0.5 a team game over three seeds (0.56, 0.58 and 0.38). They wer
 - Against Cover 1 digs and crossers draw 6% of the targets (real 14.5%), deep outs 2% (5.5%) and slants 4% (9%), while the flat and swing draw 32% (23%).
 
 Sizes proposed, not confirmed.
+
+## The 2026 rule books and Texas's overtime (2026-12-22)
+
+**Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.
+
+**What changed on the field in 2026.**
+- **College:** offensive pass interference is 10 yards (15 before). A man's first targeting foul of a season costs him only the game he is in, his second the next game's first half too, a third or later the whole next game. A coach has two challenges and gets a third by winning one (one challenge before). A team that makes a fair catch may kick a free kick through the uprights, as the NFL and high school have always had it.
+- **The NFL:** either team may declare an onside kick at any time (only a trailing one in 2025, and only in the fourth quarter in 2024). The receiving team keeps five men on the setup line, not six (seven in 2024). A touchback on a kick from the 50 comes out to the 20. A kick out of bounds or short of the landing zone is spotted 25 yards from the kick, wherever a foul moved it (it was always the 40).
+- **Texas high schools:** the NCAA's overtime from the 25, its touchback and fair catch on kickoffs, its two-minute timeout from 2025 and its fair catch kick from 2026, and no running clock on a big lead. **Massachusetts through 2018:** the NCAA's overtime.
+
+**How it works.** Each is read off the season's own book (`game/rules.rs`, `Rules::for_year`, `high_school`, `setup_line`, `touchback_from`, `onside_declared`, `fair_catch_kick`; `game/fouls.rs`, `penalty`, `kick_out_spot`; `game/live.rs`, `Replay`; `world/folk/rules.rs`, `carries_half`), so a 2025 game still plays 2025's. The facts by season are in `docs/reference/how-it-works/match-engine.md`.
+- The NFL's third challenge has come after one win since 2024, not two; the engine asked for two in every season.
+- An onside kick that has to be declared surprises nobody, so NFL staffs no longer try one on the look and your plan doesn't offer it.
+- A kicker whose leg reaches past the end line with yards to spare, as from the 50 after a foul, kicks it out of the back (`THROUGH`). He used to aim five yards deep from anywhere.
+- The win chance starts a Texas overtime from the 25 too.
+
+**What it does** (`match_check` at 1,600 games, seed 3; the kick through the end zone came after these runs).
+
+| | before the setup line | 2026 | 2025 | 2024 | real 2025 |
+|---|---|---|---|---|---|
+| NFL points a team game | 24.92 | 24.80 | 24.97 | 24.37 | 22.51 (2021-25) |
+| NFL kickoff return | 27.1 | 27.5 | 27.5 | 27.4 | 25.9 |
+| NFL kickoff touchbacks | 27.7% | 27.6% | 28.2% | 25.5% | 22.0% |
+
+FBS games score 24.73 a team game under 2026's book and 24.64 under 2025's, with 48.2 penalty yards against 49.3. The number of men on the setup line barely moves the return; standing them on it, not spread through the zone, adds 0.4 yards.
+
+**What is left.**
+- A side weighs the fair catch kick only as a half runs out, never in the NFL's timed overtime, and a missed one isn't live for a return in the NFL.
+- Massachusetts's other rules of its own before 2019 aren't in the book.
+
+Proposed, not confirmed: where the men off the setup line stand, 15 seconds as the most time left for a staff's fair catch kick, `THROUGH` and `SHORT_TB` (a touchback at the 25 or worse is taken over a return), and the UIL taking each NCAA change the same season.

@@ -953,6 +953,55 @@ pub fn junior_hire(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// How much you back your compliance office (infractions lane IS1): who
+/// comes or goes today, and what it costs beside a standard one.
+pub fn compliance_back(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::infractions::office::{self, Backing};
+    let to = crate::lane_compliance::backing_of(a)?;
+    let j = afm_engine::world::ground::week::seat_program(w)?;
+    let who = afm_engine::world::people::Who::Prog(j);
+    if office::backing(w, who) == to {
+        return None;
+    }
+    let plan = office::plans(w)?.into_iter().find(|p| p.backing == to)?;
+    let now = 1 + office::of(w, who).staff.len();
+    let n = plan.people;
+    let people = |k: usize| noun(k, "person", "people");
+    let moves = match n.cmp(&now) {
+        std::cmp::Ordering::Greater => format!("The office hires {} today and has {n} in all.", people(n - now)),
+        std::cmp::Ordering::Less => {
+            format!("The office lets {} go today, the least able first, and has {n} in all.", people(now - n))
+        }
+        std::cmp::Ordering::Equal => format!("The office stays at {} this year.", people(n)),
+    };
+    let does = match to {
+        Backing::Lean => " It teaches your staff less, so they make more mistakes, and it finds fewer of them.",
+        Backing::Standard => "",
+        Backing::Full => " It teaches your staff more, so they make fewer mistakes, and it finds more of them first.",
+    };
+    let cost = match plan.extra.round() {
+        x if x > 0.0 => format!("About {} a year more than a standard office.", money(x)),
+        x if x < 0.0 => format!("It saves about {} a year against a standard office.", money(-x)),
+        _ => String::new(),
+    };
+    said(
+        match to {
+            Backing::Lean => "Run a lean compliance office?",
+            Backing::Standard => "Go back to a standard compliance office?",
+            Backing::Full => "Back your compliance office in full?",
+        }
+        .into(),
+        format!("{moves}{does}"),
+        cost,
+        "You can change it any day, but the people who go don't come back.",
+        match to {
+            Backing::Lean => "Make it lean",
+            Backing::Standard => "Make it standard",
+            Backing::Full => "Back it in full",
+        },
+    )
+}
+
 pub fn junior_pick(_: &World, _: &Value) -> Option<Said> {
     said(
         "Let the room's coach bring in his own man?".into(),
@@ -1492,7 +1541,7 @@ pub fn recruit_promise(w: &World, a: &Value) -> Option<Said> {
     // for him (SK67).
     let b = fc::budget(w, j);
     let banked = if afm_engine::world::hunt::is_yours(w, id) { b.hunt } else { 0.0 };
-    if nil.is_some_and(|x| !b.fits(x - s0 - banked)) || coll.is_some_and(|x| !b.fits_coll(x - c0)) {
+    if nil.is_some_and(|x| !b.fits_new(x - s0 - banked)) || coll.is_some_and(|x| !b.fits_coll(x - c0)) {
         return None;
     }
     // He is paid from the summer he arrives: a high school class's own year.
