@@ -1686,15 +1686,15 @@ pub(crate) fn record_lineups(w: &mut World) {
                 _ => {}
             }
         }
-        let call = |c: Option<usize>| {
-            c.or(p.head_coach).map_or(0.0, |c| {
+        let call = |c: Option<usize>, off: bool| {
+            play_caller(w, c, p.head_coach, off).map_or(0.0, |c| {
                 let a = w.coaches[c].ability();
                 0.6 * a.scheme + 0.4 * a.game_management
             })
         };
         w.game_log.extras.insert(
             (w.year, p.id),
-            [rot.0 / rot.1.max(1.0), rot.1, exp.0 / exp.1.max(1.0), kick, call(p.oc), call(p.dc)],
+            [rot.0 / rot.1.max(1.0), rot.1, exp.0 / exp.1.max(1.0), kick, call(p.oc, true), call(p.dc, false)],
         );
     }
 }
@@ -1887,9 +1887,18 @@ pub(crate) fn coach_caller(w: &World, who: Option<usize>, slot: usize) -> Caller
     }
 }
 
+/// A head coach's boldness on his own decisions (`Staff::bold`), as his
+/// play caller's is read: his ambition, and his nerve under pressure.
+pub(crate) fn coach_bold(w: &World, c: usize) -> crate::game::roster::Bold {
+    let ambition = w.coaches[c].personality.ambition;
+    let nerve = clamp(0.04 * (ambition - 10.0) + 0.4 * key_normal(0x4E4E, c as u64), -1.0, 1.0);
+    crate::game::roster::Bold { aggressiveness: ambition, nerve }
+}
+
 /// Who calls a side's plays (plays and tactics topic 6.1): its coordinator,
-/// or the head coach without one; you, as head coach, when you call that
-/// side yourself.
+/// or the head coach without one; the head coach when he calls that side
+/// himself: you as you chose, an AI one as he settled it (`staff::calls`).
+/// As a coordinator you call your own side.
 pub(crate) fn play_caller(w: &World, coordinator: Option<usize>, head: Option<usize>, offense: bool) -> Option<usize> {
     // You out on your doctor's orders call nothing (coach life CL1).
     let here = |c: &usize| !super::folk::you::away(w, *c);
@@ -1897,6 +1906,11 @@ pub(crate) fn play_caller(w: &World, coordinator: Option<usize>, head: Option<us
     let yours = head.and_then(|h| w.coaches[h].yours);
     match yours {
         Some(y) if (if offense { y.calls_offense } else { y.calls_defense }) => head,
+        None if !coordinator.is_some_and(|c| super::front_office::market::is_you(w, c))
+            && head.is_some_and(|h| super::staff::calls::side(w, h) == Some(offense)) =>
+        {
+            head
+        }
         _ => coordinator.or(head),
     }
 }
@@ -2070,6 +2084,7 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             guide: Default::default(),
             motivation: hc.map_or(10.0, |a| a.motivation),
             temper: head.map_or(10.0, |c| w.coaches[c].personality.temper),
+            head: head.map(|c| coach_bold(w, c)),
         },
     );
     // The head coach's guidelines (update 2, G2).

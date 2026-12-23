@@ -99,6 +99,7 @@ mod guess;
 mod haggling;
 mod hand_aim;
 mod handoff;
+mod head_calls;
 mod head_record;
 mod height_frame;
 mod hiring;
