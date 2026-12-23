@@ -3191,7 +3191,9 @@ pub fn fourth_down(staff: &Staff, sit: &Situation, level: Level, fg_make: f64, r
     }
     let gm = staff.game_management;
     // Behind late, a gambler goes for it more and a tight coach less (topic 6.5).
-    let agg = staff.offense.aggressiveness + 4.0 * staff.offense.nerve * sit.pressure();
+    // It is the head coach's call, whoever calls the plays.
+    let bold = staff.bold();
+    let agg = bold.aggressiveness + 4.0 * bold.nerve * sit.pressure();
     // Caution: what a coach needs to see before he goes for it.
     let margin = 0.06 * (11.0 - agg) + 0.03 * (11.0 - gm) + 0.35;
     let noise = rng.normal(0.0, 0.5 * (1.3 - gm / 20.0));
@@ -3297,7 +3299,7 @@ pub fn fourth_ev_read(y: f64, togo: f64, fg_make: f64, college: bool, read: Four
 pub fn go_for_three(staff: &Staff, diff_after_td: i32, quarter: u8, game_left: f64, rng: &mut Rng) -> bool {
     let late = quarter >= 4 && game_left < 900.0;
     let chart = late && matches!(diff_after_td, -3 | -10 | -11 | 4 | 5 | -17);
-    let lean = 0.05 + 0.01 * (staff.offense.aggressiveness - 10.0);
+    let lean = 0.05 + 0.01 * (staff.bold().aggressiveness - 10.0);
     chart && rng.chance(0.7) || !late && rng.chance(lean.max(0.0))
 }
 
@@ -3325,7 +3327,7 @@ pub fn go_for_two(
     let says = if late { chart } else { 2.0 * two_point_make(level) > xp_make + 0.02 };
     // The coach moves off the habit toward the numbers the way he does on
     // fourth downs (`fourth_down`): the level's typical coach keeps it.
-    let follow = follow_share(staff.game_management, staff.offense.aggressiveness)
+    let follow = follow_share(staff.game_management, staff.bold().aggressiveness)
         - follow_share(super::rules::coach_norm(level), 10.0);
     let says = if says { 1.0 } else { 0.0 };
     rng.chance(clamp(habit + follow * (says - habit), 0.0, 1.0))

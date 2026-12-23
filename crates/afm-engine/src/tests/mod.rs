@@ -97,6 +97,7 @@ mod handoff;
 mod head_record;
 mod hiring;
 mod his_word;
+mod head_calls;
 mod hot_seat;
 mod house_designation;
 mod hs_playoffs;

@@ -1614,6 +1614,7 @@ pub(crate) fn squad_team(
             guide: Default::default(),
             motivation: ab.map_or(10.0, |a| a.motivation),
             temper: coach.map_or(10.0, |c| w.coaches[c].personality.temper),
+            head: coach.map(|c| season::coach_bold(w, c)),
         },
     );
     super::guide::apply(w, &mut team, guide, coach, coach);

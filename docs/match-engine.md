@@ -10,7 +10,7 @@ Section 3, built 2026-10-13/14. The design is `docs/design/match-engine.md`; thi
 | `scrimmage.rs` | One snap: alignment, assignments, QB reads, routes, coverage, run fits, the throw and the catch. |
 | `kicking.rs` | Kickoffs, punts, field goals, extra points. Ball flight from leg, wind, cold and altitude; returns are full tracked plays. |
 | `playbook.rs` | Personnel, formations, routes, pass and run concepts, fronts, coverages, pressures. |
-| `calling.rs` | Coordinators call plays from real situational rates (nflverse), bent by scheme, aggressiveness and in-game learning. Fourth downs and the clock are coaching skill. |
+| `calling.rs` | Whoever calls that side (a coordinator, or the head coach who does it himself, `world/staff/calls.rs`) calls plays from real situational rates (nflverse), bent by scheme, aggressiveness and in-game learning. Fourth downs, tries, fakes and onside kicks read the head coach's own nerve (`Staff::bold`). Fourth downs and the clock are coaching skill. |
 | `flow.rs` | The game: downs, clock, scoring, penalties, overtime, substitutions, fatigue, injuries, momentum. Every game replays from its seed. |
 | `rules.rs` | Real rules per level (quarter length, kickoff rules, overtime). Only rules differ by level; the quality of play comes from the players. |
 | `stats.rs` | The play log and every stat computed from it: classic, advanced (EPA, CPOE, pressure and win rates, separation, YAC), grades, and the high school "as reported" view. |

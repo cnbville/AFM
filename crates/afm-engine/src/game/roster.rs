@@ -424,6 +424,17 @@ impl Caller {
     }
 }
 
+/// The head coach's own boldness, for the decisions that are his whoever
+/// calls the plays: fourth downs, tries for two or three, fakes, surprise
+/// onside kicks, the clock before halftime (`Staff::bold`).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Bold {
+    /// 1-20, as `Caller::aggressiveness`.
+    pub aggressiveness: f64,
+    /// -1 to 1, as `Caller::nerve`.
+    pub nerve: f64,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Staff {
     pub offense: Caller,
@@ -486,6 +497,11 @@ pub struct Staff {
     /// `kicking::kick_call`.
     #[serde(default)]
     pub kick_lean: f64,
+    /// The head coach's own boldness; None on a staff with no head coach of
+    /// its own (the test league, a game saved before): the play caller's
+    /// (`bold`).
+    #[serde(default)]
+    pub head: Option<Bold>,
 }
 
 fn ten() -> f64 {
@@ -526,7 +542,14 @@ impl Staff {
             temper: 10.0,
             dime: 0.0,
             kick_lean: 0.0,
+            head: None,
         }
+    }
+
+    /// Whose boldness decides fourth downs, tries, fakes and surprise
+    /// onside kicks: the head coach's, not his play caller's.
+    pub fn bold(&self) -> Bold {
+        self.head.unwrap_or(Bold { aggressiveness: self.offense.aggressiveness, nerve: self.offense.nerve })
     }
 }
 
