@@ -2557,6 +2557,7 @@ impl World {
     /// (HS3: their school is decided by `hs_transfer::family_moves`).
     pub(crate) fn life_events(&mut self) -> Vec<usize> {
         let programs = &self.programs;
+        let today = self.today;
         self.people
             .par_iter_mut()
             .enumerate()
@@ -2567,6 +2568,9 @@ impl World {
                     p.bg.gpa = clamp(p.bg.gpa + p.gpa_trend + p.rng.normal(0.0, 0.05), 0.0, 4.0);
                 }
                 let ev = background::roll_life_event(&mut p.bg, age, p.later.nil_income, &mut p.rng);
+                if ev == Some(background::LifeEvent::JobLoss) {
+                    p.bg.hear_from_home(background::HomeNews::JobLoss, today);
+                }
                 let moved = ev == Some(background::LifeEvent::FamilyMove);
                 if moved {
                     // A family move changes his high school's area for good.

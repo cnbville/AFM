@@ -1,5 +1,7 @@
 # People: how it works today
 
+Life events for every player in the world (`folk/life.rs`, `background::HomeNews`, gap 10) over main f62eaf0 on 2026-12-23, before it merged.
+
 An assistant's powers (`folk::Team::run`, `Team::to_run`; `boss::over_you`; `game::live::Job`) added over main 90cdd8c on 2026-12-23, before it merged.
 
 Promises to recruits, yours and the AI staffs', on the room at his spot read against him (room read lane RR1, `world/spot_room.rs`) over main 98a7518 on 2026-12-22, before it merged.
@@ -671,22 +673,29 @@ Built 2026-11-14 from `afm/talk-facts/proposal.md`, section 15, items 14, 17 and
 
 ## Life off the field
 
-- **Weekly for every rostered pro and your own players** (`world/folk/life.rs`, `players_week`, `chance`), at most one event a week. Yearly rates:
-  - birth 9% at 24+ (3% at 21-23)
-  - wedding 5% at 24+ (offseason only)
-  - parent ill 3%, death 5%
+- **Weekly for every player in the world** (`world/folk/life.rs`, `players_week`, `week_event`; gap 10, 2026-12-23), at most one event a week. Before, only pros and your own players had them; everyone else had one undated line a year in his story (`background::roll_life_event`), and recruiting read a "family crisis" off the words of his last line, however old. One roll a person against the week's chances laid end to end; 49 in 50 people are done at the first compare (`WEEK_CAP`). Yearly rates (`chance`):
+  - birth 9% at 24+ (3% at 21-23, 0.5% at 18-20, 0.3% at 15-17)
+  - wedding 5% at 24+, 1% at 18-23 (offseason only)
+  - parent ill 3%, by who raised him (`ill`: two parents x1.15, one x0.7, grandparents x1.6, foster x0.5)
+  - death 5%: a loss that takes him home. 22% to 30% of college students are within a year of losing a relative or friend (Balk, Walker and Baker 2010). One in five also stays in his story for good (`bg.story`, the old yearly rate).
   - divorce 1.5% at 26+
-  - money trouble 1% (pros)
-  - community work 6% (pros)
-  - homesick 8% (amateurs 19 or under)
+  - money trouble 1% (pros), community work 6% (pros)
+- **Homesick** (`homesick`, `miles_from_home`): only a man who lives away from home, a college player or a boarder at a high school in another state. `HOMESICK` 0.17 a year for a first-year man x how far home is (0.25 to 1.75) x how much home means to him x how well he adapts (Adaptability) x how steady he is; three quarters of it from August to December (`FIRST_TERM`), none in June and July; x0.15 after his first year (`SETTLED`). Real: about 11% of first-year students are often homesick (EdSights, fall 2023), 5% to 10% in the Cardiff and Utrecht studies.
 - **What his story allows** (`can_happen`, minor bug 116): a wedding only while single and a divorce only while married (read from his story: the later of his last wedding and last divorce), one youth camp in a career, and no event twice at one age. A disallowed hit is no event that week.
+- **What weighs on him now** (`Background::news`, `news_on`; `background::HomeNews`): a parent's lost job (the yearly story roll), a death, a homesick spell or a sick parent, one at a time, the one that pulls him home hardest (`hear_from_home`). It lasts a year, homesickness 180 days; the week's pass takes it off (`news_over`). Recruiting and the portal read it ([recruiting.md](recruiting.md)).
+- **What is kept**: everyone's shows in his stability and his news. The dated event (150 days), his mood and his coaches being there for him are kept for pros, college players and the recruits someone follows (`followed`: your own high school's, 3 stars or more a year from signing, your board).
 - **Mood**:
   - birth/wedding/graduation +0.12, community +0.05
   - parent ill -0.18, death -0.25, divorce -0.2, money -0.15, homesick -0.12
   - All x (1 + 0.05 x (10 - stability)), clamped 0.6-1.5.
   - Bad events cost 0.5 stability. A wedding or birth adds 0.4.
-  - A birth in NFL season costs 6 days with 35% odds. A death costs 3 days.
-  - He tells you if his trust is ≥ 0.55.
+  - A birth in season costs 6 days with 35% odds (his level's season). A death costs 3 days (pros, college players and followed recruits).
+- **What you hear** (`private`: a sick parent, a death, homesickness):
+  - Your own player: he tells you if his trust is ≥ 0.55 or his bond says so (`bonds::tells_you`); a birth, a wedding and a death you hear of anyway. Otherwise it stays out of his story, his page and the locker room map until he tells you (`tell`, `known_event`, `in_story`) or the spouses' circle hears.
+  - A recruit on your board or committed to you: the coach who recruits him may hear and writes you a memo (`staff_hears`: 25%, 3 points a point of his Relationships over 10, 30 more once the kid is committed). Asked how things are at home, he or his family can say it (`pitch::home`, `persona/home.rs`, `event_of`), and then you know it.
+  - Everyone else's: never. His team says only "away for a family matter". A transfer who left for his family says so in the portal.
+- **Measure**: `life_check` (rates by level, who leaves to be nearer home and how far they move, how far recruits sign from home); `life_check cost` times the weekly pass on a full-size world.
+- Sizes with no source here are proposed, not confirmed.
 - **Coaches' health**: weekly for AI head coaches and coordinators, on your rules since coach life lane CL7 ("AI coaches' lives", below; `coaches_week` calls `coach_life::health_week`). A serious episode adds 0.6 to the retirement push (`retire_push`). Coaches' families are drawn, not stored (`family`). Your own roll is in "Your own life", below.
 
 ## Your own life (coach life lane CL1)

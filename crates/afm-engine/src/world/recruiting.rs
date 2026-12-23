@@ -94,7 +94,8 @@ pub(crate) fn high_school_transfers(w: &mut World) {
     super::hs_transfer::apply(w, summer);
     // Boarding away from home costs homesick kids (topic 4): one who wants
     // to be near home may go back after a year (proposed, not confirmed: up
-    // to 30% a year for the most homesick).
+    // to 30% a year for the most homesick, and more in a year with bad
+    // news from home or a homesick spell).
     // The boarders found on all cores: each one's own move changes no one
     // else's place on the list (world speed lane).
     let boarders: Vec<usize> = (0..w.people.len())
@@ -110,7 +111,7 @@ pub(crate) fn high_school_transfers(w: &mut World) {
         .collect();
     for i in boarders {
         let p = &w.people[i];
-        let homesick = clamp((p.family.own_wants.close_to_home - 0.12) * 2.5, 0.0, 0.3);
+        let homesick = clamp((p.family.own_wants.close_to_home - 0.12) * 2.5, 0.0, 0.3) + p.bg.news.home_pull();
         if p.home_state == w.high_schools[p.hs].state || !w.rng.chance(homesick) {
             continue;
         }
@@ -3756,7 +3757,7 @@ const CHILDHOOD_LEAN: f64 = 0.18;
 
 /// How much of his stay-home lean and his childhood team a recruit carries
 /// (recruit weights lane RW3, `docs/design/recruit-weights.md`, item 3):
-/// his decider's home want, with a family crisis's pull, against the
+/// his decider's home want, with the pull of any news from home, against the
 /// typical decider's. Both ties are sized for the typical kid, so a kid who
 /// puts home last (about 0.05, a third of typical) carries a third of
 /// either, the family that wants him close (0.25 and up) nearly twice, and
@@ -3927,8 +3928,8 @@ fn utility_fit(
 ) -> f64 {
     let g = |c: GradeCat| prog.grades[c as usize] / 100.0;
     let close = closeness(home_miles(schools, p, prog));
-    let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
-    let close_w = wants.close_to_home + if crisis { 0.15 } else { 0.0 };
+    let news = p.bg.news;
+    let close_w = wants.close_to_home + news.home_pull();
     let prestige = (g(GradeCat::TitleChances)
         + g(GradeCat::StadiumAtmosphere)
         + g(GradeCat::Tradition)
@@ -3938,7 +3939,7 @@ fn utility_fit(
     // have ([`money_feel`]). How much it matters is his family's need,
     // which ambition pulls against.
     let money = money_feel(p, year, nil_offer);
-    let need = clamp(0.25 + 0.75 * (1.0 - p.bg.money) + if crisis { 0.2 } else { 0.0 }, 0.1, 1.2);
+    let need = clamp(0.25 + 0.75 * (1.0 - p.bg.money) + news.need(), 0.1, 1.2);
     let drive = clamp((p.family.ambition - 10.0) / 10.0, -1.0, 1.0);
     let money_w = wants.money * need * (1.0 - 0.35 * drive);
     // What the ambitious kid weighs instead: the best path to the pros.
@@ -8894,6 +8895,8 @@ enum Why {
     /// His coaches told him before the window he isn't in their plans
     /// (staff urgency, `folk::roster_call`).
     Told,
+    /// He wants to be nearer his family (`stay_read::home_share`).
+    Home,
 }
 
 impl Why {
@@ -8911,6 +8914,7 @@ impl Why {
             Why::ProgramDropped => "program dropped",
             Why::Cut => "cut",
             Why::Told => "not in the plans",
+            Why::Home => "closer to home",
         }
     }
     /// How he came to leave, for what might have kept him (J2).
@@ -8921,9 +8925,13 @@ impl Why {
             Why::MoveUp => Gone::LevelUp,
             Why::Dismissed | Why::Cut | Why::Told => Gone::Sent,
             Why::ProgramDropped => Gone::Dropped,
-            Why::PlayingTime | Why::CoachingChange | Why::Steered | Why::Money | Why::Stage | Why::SpringDepth => {
-                Gone::Chose
-            }
+            Why::PlayingTime
+            | Why::CoachingChange
+            | Why::Steered
+            | Why::Money
+            | Why::Stage
+            | Why::SpringDepth
+            | Why::Home => Gone::Chose,
         }
     }
     fn phrase(self) -> &'static str {
@@ -8940,6 +8948,7 @@ impl Why {
             Why::ProgramDropped => "after his school dropped football",
             Why::Cut => "after he was cut",
             Why::Told => "after his coaches told him he isn't in their plans",
+            Why::Home => "to be closer to his family",
         }
     }
     /// The reason as he gives it to you in his talk (sanity check J1).
@@ -8953,6 +8962,7 @@ impl Why {
             Why::Money => "A bigger NIL deal",
             Why::Stage => "He wants a bigger stage",
             Why::Graduate => "He wants his last year somewhere else",
+            Why::Home => "He wants to be closer to his family",
             Why::Dismissed | Why::Cut | Why::ProgramDropped | Why::Told => "His own reasons",
         }
     }
@@ -8969,6 +8979,7 @@ impl Why {
             "program dropped" => Why::ProgramDropped,
             "cut" => Why::Cut,
             "not in the plans" => Why::Told,
+            "closer to home" => Why::Home,
             _ => Why::PlayingTime,
         }
     }
@@ -9150,6 +9161,7 @@ pub(crate) fn intent_reason(w: &World, id: u32) -> Option<&'static str> {
         Why::Stage if w.programs[t.program].power_conference(w.year) => "stage",
         Why::Stage => "up",
         Why::Graduate => "grad",
+        Why::Home => "home",
         Why::Dismissed | Why::Cut | Why::ProgramDropped | Why::Told => "other",
     })
 }
@@ -10135,6 +10147,8 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
                     Why::Steered
                 } else if let Some(why) = drawn(p) {
                     why
+                } else if key_uniform(seed ^ 0x403E, p.player.id as u64) < super::stay_read::home_share(p) {
+                    Why::Home
                 } else if changed {
                     Why::CoachingChange
                 } else {
@@ -10830,10 +10844,10 @@ impl TransferMoney {
     }
 
     fn at(w: &World, p: &Person, more: f64, left: u32) -> TransferMoney {
-        let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
+        let news = p.bg.news;
         TransferMoney {
             more,
-            weight: money_weights(p, &p.family.own_wants, crisis).0,
+            weight: money_weights(p, &p.family.own_wants, news).0,
             left,
             life: lifetime_money(p, w.year),
         }
@@ -11219,15 +11233,15 @@ fn portal_ranked_hosts(w: &World, i: usize, swap: Option<(usize, f64)>) -> (Vec<
 pub(crate) fn transfer_weights(w: &World, i: usize) -> [f64; 6] {
     let p = &w.people[i];
     let wants = p.family.own_wants;
-    let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
-    let (money_w, path_w) = money_weights(p, &wants, crisis);
+    let news = p.bg.news;
+    let (money_w, path_w) = money_weights(p, &wants, news);
     let more = match w.portal_market.as_ref() {
         Some(mk) => transfer_money(w, mk, i),
         None if before_f3() => 1.0,
         None => TRANSFER_MONEY,
     };
     [
-        wants.close_to_home + if crisis { 0.15 } else { 0.0 },
+        wants.close_to_home + news.home_pull(),
         wants.playing_time + path_w,
         money_w * more,
         wants.development + path_w,
@@ -13570,15 +13584,15 @@ fn six_parts(
 ) -> [(f64, f64); 6] {
     let g = |c: GradeCat| prog.grades[c as usize] / 100.0;
     let close = closeness(home_miles(&w.high_schools, p, prog));
-    let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
-    let close_w = wants.close_to_home + if crisis { 0.15 } else { 0.0 };
+    let news = p.bg.news;
+    let close_w = wants.close_to_home + news.home_pull();
     let prestige = (g(GradeCat::TitleChances)
         + g(GradeCat::StadiumAtmosphere)
         + g(GradeCat::Tradition)
         + stage_weight(p) * g(GradeCat::BrandExposure))
         / 4.0;
     let money = money_feel(p, w.year, nil);
-    let (money_w, path_w) = money_weights(p, wants, crisis);
+    let (money_w, path_w) = money_weights(p, wants, news);
     // `appeal` and the portal read him at 0.6 of the way down a board.
     let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * 0.6);
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
@@ -13697,10 +13711,10 @@ pub(crate) fn portal_reasons(w: &World, i: usize) -> Vec<PortalReasons> {
 pub(crate) fn reason_weights(w: &World, i: usize) -> [f64; 6] {
     let p = &w.people[i];
     let wants = p.family.decider_wants;
-    let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
-    let (money_w, path_w) = money_weights(p, &wants, crisis);
+    let news = p.bg.news;
+    let (money_w, path_w) = money_weights(p, &wants, news);
     [
-        home_weight(&w.programs, p, w.year) * (wants.close_to_home + if crisis { 0.15 } else { 0.0 }),
+        home_weight(&w.programs, p, w.year) * (wants.close_to_home + news.home_pull()),
         wants.playing_time + path_w,
         money_w,
         wants.development + path_w,
@@ -13711,8 +13725,8 @@ pub(crate) fn reason_weights(w: &World, i: usize) -> [f64; 6] {
 
 /// Money's weight for him (his family's need, against his drive) and the
 /// path to the pros the ambitious kid weighs instead, as `utility_fit`.
-fn money_weights(p: &Person, wants: &super::background::Wants, crisis: bool) -> (f64, f64) {
-    let need = clamp(0.25 + 0.75 * (1.0 - p.bg.money) + if crisis { 0.2 } else { 0.0 }, 0.1, 1.2);
+fn money_weights(p: &Person, wants: &super::background::Wants, news: super::background::HomeNews) -> (f64, f64) {
+    let need = clamp(0.25 + 0.75 * (1.0 - p.bg.money) + news.need(), 0.1, 1.2);
     let drive = clamp((p.family.ambition - 10.0) / 10.0, -1.0, 1.0);
     (wants.money * need * (1.0 - 0.35 * drive), 0.35 * drive.max(0.0) * wants.money)
 }
@@ -13953,8 +13967,8 @@ fn recruit_top_weight_by(p: &Person, wants: &super::background::Wants, year: i32
     if !super::ncaa::nil_era(year) {
         return 0.0;
     }
-    let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
-    top_money_weight(money_weights(p, wants, crisis).0, 1.0)
+    let news = p.bg.news;
+    top_money_weight(money_weights(p, wants, news).0, 1.0)
 }
 
 /// [`appeal`] for several schools at once, his list's money read once:

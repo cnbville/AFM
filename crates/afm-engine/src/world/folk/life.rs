@@ -2,11 +2,14 @@
 //! medical second opinions and disputes (final build P3) and star player
 //! power (P4).
 //!
-//! Pros' life events run weekly at real rates by age (births, weddings, a
-//! parent's illness, deaths, divorce, money trouble, community work), and
-//! your own players' at every level. A birth in season can cost a game; a
-//! funeral a few days. Each event moves the life part of his mood and his
-//! stability.
+//! Every player's life events run weekly at real rates by age and level
+//! (births, weddings, a parent's illness, deaths, homesickness away from
+//! home; divorce, money trouble and community work for pros). A birth in
+//! season can cost a game; a funeral a few days. Each event moves the life
+//! part of his mood and his stability, and bad news from home pulls him
+//! toward it, on the recruiting trail and in the portal
+//! (`Background::news`). You hear of your own players' when they trust you,
+//! of a recruit's when your man on him does, and of the rest never.
 //!
 //! Coaches' families are drawn from the coach (never stored): a spouse,
 //! children and their ages. Their stress and health run on your own rules
@@ -23,7 +26,8 @@ use super::talks::{self, Reason};
 use super::{Team, coach_link, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
-use crate::world::{Stage, World};
+use crate::world::background::{FamilyStructure, HomeNews};
+use crate::world::{Person, Stage, World, recruiting};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
@@ -160,6 +164,14 @@ pub fn open_event(w: &World, id: u32) -> Option<String> {
         .map(|e| format!("he {}", e.event.words()))
 }
 
+/// His open life event in words, once you know of it: he told you, or your
+/// man on him heard (the screens show no other).
+pub fn known_event(w: &World, id: u32) -> Option<String> {
+    let hard = |e: &&Happening| e.id == id && e.event.mood() < 0.0 && e.date.days_to(w.today) < 90;
+    let e = w.folk.life.events.iter().rev().find(|e| hard(e) && e.told)?;
+    Some(format!("he {}", e.event.words()))
+}
+
 /// He tells you what is going on at home (a one-on-one where he opened up;
 /// talk facts lane L4): the event he raised is known to you from now on.
 /// `ev` is the one he named; none is what weighs on him (`open_event`: his
@@ -174,8 +186,20 @@ pub fn tell(w: &mut World, id: u32, ev: Option<Event>) {
                 None => e.event.mood() < 0.0,
             }
     }) {
-        e.told = true;
+        let new = !std::mem::replace(&mut e.told, true);
+        let (event, date) = (e.event, e.date);
+        if new && private(event) {
+            in_story(w, id, event, date);
+        }
     }
+}
+
+/// Something he kept to himself goes into his story once you know it.
+fn in_story(w: &mut World, id: u32, e: Event, on: Date) {
+    let Some(i) = super::person(w, id) else { return };
+    let p = &mut w.people[i];
+    let age = crate::calendar::born::age_or(p.born, on, p.player.age);
+    p.note(format!("At {age} he {}.", e.words()));
 }
 
 /// The life event a talking point is about.
@@ -199,16 +223,17 @@ pub fn grant_leave(w: &mut World, id: u32) {
     w.folk.out.retain(|x| x.0 != id);
     w.folk.out.push((id, until, "away with his family".into()));
     talks::mood_event(w, id, Reason::LifeEvent, 0.1);
-    if let Some(e) = w.folk.life.events.iter_mut().rev().find(|e| e.id == id) {
-        e.told = true;
-    }
+    tell(w, id, None);
 }
 
-/// Yearly chances (proposed, not confirmed, from US rates by age for young
-/// men, raised for pros' marriage and birth rates): births 9% a year past 24,
-/// weddings 5%, a parent's serious illness 3%, a death in the family 5%,
-/// divorce 1.5% past 26, money lost to an adviser 1% for pros, community
-/// work 6% for pros with a name.
+/// Yearly chances by age (proposed, not confirmed where no source is named).
+/// Births 9% a year past 24 and weddings 5%, raised for pros; US boys of 15
+/// to 17 father about 3 births per 1,000 a year. A parent's serious illness
+/// 3%, by who raised him ([`ill`]). A death that takes him home 5%: 22% to
+/// 30% of college students are within a year of losing a relative or friend
+/// (Balk, Walker and Baker 2010), most of them losses that don't. Divorce
+/// 1.5% past 26, money lost to an adviser 1% for pros, community work 6% for
+/// pros with a name. Homesickness has its own read ([`homesick`]).
 fn chance(e: Event, age: u32, pro: bool) -> f64 {
     let a = age as f64;
     match e {
@@ -217,15 +242,21 @@ fn chance(e: Event, age: u32, pro: bool) -> f64 {
                 0.09
             } else if a >= 21.0 {
                 0.03
-            } else {
+            } else if a >= 18.0 {
                 0.005
+            } else if a >= 15.0 {
+                0.003
+            } else {
+                0.0
             }
         }
         Event::Wedding => {
             if a >= 24.0 {
                 0.05
-            } else {
+            } else if a >= 18.0 {
                 0.01
+            } else {
+                0.0
             }
         }
         Event::ParentIll => 0.03,
@@ -251,15 +282,131 @@ fn chance(e: Event, age: u32, pro: bool) -> f64 {
                 0.0
             }
         }
-        Event::Homesick => {
-            if !pro && a <= 19.0 {
-                0.08
-            } else {
-                0.0
-            }
-        }
-        Event::Graduation => 0.0,
+        Event::Homesick | Event::Graduation => 0.0,
     }
+}
+
+/// How likely a parent of his falls seriously ill against the usual home:
+/// one parent rather than two, grandparents who are older, and the people a
+/// foster kid calls home. Averages about 1 over the world's families.
+/// Proposed, not confirmed.
+fn ill(s: FamilyStructure) -> f64 {
+    match s {
+        FamilyStructure::TwoParents => 1.15,
+        FamilyStructure::SingleParent => 0.7,
+        FamilyStructure::Grandparents => 1.6,
+        FamilyStructure::Foster => 0.5,
+    }
+}
+
+/// Homesickness a year for a first-year man an ordinary distance from home
+/// with an ordinary pull to it. About 11% of first-year students are often
+/// homesick (EdSights, fall 2023; 5% to 10% in the Cardiff and Utrecht
+/// studies). The measure is `life_check`.
+const HOMESICK: f64 = 0.17;
+/// The share of it past his first year (proposed, not confirmed).
+const SETTLED: f64 = 0.15;
+/// The share of a school year's homesickness that comes from August to
+/// December: it falls off over the first semester.
+const FIRST_TERM: f64 = 0.75;
+
+/// Whether he lives away from home: a college player, or a boarder at a
+/// high school in another state. A boy at his own town's school can't be
+/// homesick (before 2026-12-23 your own high school players could).
+/// The miles to his home, None for one who lives at home.
+pub(crate) fn miles_from_home(w: &World, p: &Person) -> Option<f64> {
+    match p.stage {
+        Stage::College => p.college.map(|c| recruiting::home_miles(&w.high_schools, p, &w.programs[c])),
+        Stage::HighSchool => {
+            let h = w.high_schools.get(p.hs)?;
+            (h.state != p.home_state && recruiting::boarding(h)).then(|| crate::world::geo::miles(p.home_state, h.state))
+        }
+        _ => None,
+    }
+}
+
+/// His chance of a homesick spell in the week of `d`: how far home is, how
+/// much home means to him, how well he adapts, how steady he is, and the
+/// time of year. Most of it is his first fall.
+fn homesick(w: &World, p: &Person, d: Date) -> f64 {
+    let (term, weeks) = match d.month() {
+        8..=12 => (FIRST_TERM, 22.0),
+        1..=5 => (1.0 - FIRST_TERM, 21.5),
+        _ => return 0.0,
+    };
+    let Some(miles) = miles_from_home(w, p) else { return 0.0 };
+    // The school year he arrived in: his class's, for one who came straight
+    // from high school.
+    let school_year = d.year() - (d.month() < 8) as i32;
+    let first = match p.stage {
+        Stage::College => p.class_of == school_year,
+        _ => p.school_age() <= 15,
+    };
+    let far = 0.25 + 1.5 * (1.0 - recruiting::closeness(miles));
+    let want = (6.0 * p.family.own_wants.close_to_home).clamp(0.4, 1.8);
+    let adapts = (1.0 - 0.3 * p.player.personality.traits.z(Trait::Adaptability)).clamp(0.4, 1.8);
+    let steady = (1.0 + 0.06 * (10.0 - p.bg.stability)).clamp(0.6, 1.6);
+    HOMESICK * term / weeks * far * want * adapts * steady * if first { 1.0 } else { SETTLED }
+}
+
+/// The most any week's chances come to: a roll over it is no event, so the
+/// rest is worked out for about one person in fifty (a week's pass over
+/// more than a million people).
+const WEEK_CAP: f64 = 0.02;
+
+/// What happens to him this week, if anything: one roll against the week's
+/// chances laid end to end.
+fn week_event(w: &World, i: usize, d: Date, offseason: bool) -> Option<Event> {
+    const ALL: [Event; 8] = [
+        Event::Birth,
+        Event::Wedding,
+        Event::ParentIll,
+        Event::Death,
+        Event::Divorce,
+        Event::MoneyTrouble,
+        Event::Community,
+        Event::Homesick,
+    ];
+    let p = &w.people[i];
+    let pro = p.stage == Stage::Pro && p.pro.as_ref().is_some_and(|c| c.team.is_some());
+    if !pro && !matches!(p.stage, Stage::College | Stage::HighSchool | Stage::PrepSchool) {
+        return None;
+    }
+    let mut u = super::roll(w, 0x11FE ^ (d.0 as u64) << 8, p.player.id as u64);
+    if u >= WEEK_CAP {
+        return None;
+    }
+    for e in ALL {
+        let c = match e {
+            Event::Wedding if !offseason => 0.0,
+            Event::ParentIll => chance(e, p.player.age, pro) * ill(p.family.structure) / 52.0,
+            Event::Homesick => homesick(w, p, d),
+            _ => chance(e, p.player.age, pro) / 52.0,
+        };
+        if u < c {
+            return Some(e);
+        }
+        u -= c;
+    }
+    None
+}
+
+/// The news from home a hard event leaves on him, which pulls him toward it
+/// (recruiting, the portal).
+fn home_news(e: Event) -> Option<HomeNews> {
+    match e {
+        Event::ParentIll => Some(HomeNews::ParentIll),
+        Event::Death => Some(HomeNews::Death),
+        Event::Homesick => Some(HomeNews::Homesick),
+        _ => None,
+    }
+}
+
+/// Whether an event stays in the family: nobody outside hears of it unless
+/// he or his people say so. A birth, a wedding, a divorce, a bad adviser's
+/// lawsuit and a camp back home get around.
+pub(crate) fn private(e: Event) -> bool {
+    matches!(e, Event::ParentIll | Event::Death | Event::Homesick)
 }
 
 /// Whether his story allows the event (minor bug 116: weddings while
@@ -280,86 +427,63 @@ fn can_happen(notes: &[String], e: Event, line: &str) -> bool {
     }
 }
 
-/// Weekly: life happens to every pro, and to your own players at every level.
-fn players_week(w: &mut World, d: Date) {
+/// How long an event is kept (`Lives::events`).
+const KEEP_DAYS: i32 = 150;
+
+/// Weekly: life happens to every player in the world (gap 10, 2026-12-23;
+/// only to the pros and your own players before). Everyone's shows in his
+/// steadiness and in what home means to him (`Background::news`: recruiting
+/// and the portal read it). The dated event, his mood and his coaches being
+/// there for him are kept for pros, college players and the recruits
+/// someone follows ([`followed`]): a million high schoolers' would fill
+/// memory for nothing anyone reads.
+pub(crate) fn players_week(w: &mut World, d: Date) {
     let in_season_nfl = d > w.dates.nfl_kickoff && d <= w.dates.super_bowl;
+    let in_season_college = d >= w.dates.fall_camp && d <= w.dates.bowl_season.1;
     let offseason = !in_season_nfl;
     let seat = Team::seat(w);
     let mut mine: Vec<usize> = seat.map_or(Vec::new(), |t| t.roster(w));
     mine.sort_unstable();
-    let all = [
-        Event::Birth,
-        Event::Wedding,
-        Event::ParentIll,
-        Event::Death,
-        Event::Divorce,
-        Event::MoneyTrouble,
-        Event::Community,
-        Event::Homesick,
-    ];
+    let board = board(w);
     // Keyed rolls: found on all cores, in person order (world speed lane).
     use rayon::prelude::*;
-    let hits: Vec<(usize, Event)> = (0..w.people.len())
+    let hits: Vec<(usize, Option<Event>)> = (0..w.people.len())
         .into_par_iter()
         .with_min_len(4096)
-        .filter_map(|i| {
-            let p = &w.people[i];
-            let pro = p.stage == Stage::Pro && p.pro.as_ref().is_some_and(|c| c.team.is_some());
-            if !pro && mine.binary_search(&i).is_err() {
-                return None;
-            }
-            let id = p.player.id as u64;
-            for (k, &e) in all.iter().enumerate() {
-                if e == Event::Wedding && !offseason {
-                    continue;
-                }
-                let c = chance(e, p.player.age, pro) / 52.0;
-                if c > 0.0 && super::roll(w, 0x11FE ^ (d.0 as u64) << 8 ^ k as u64, id) < c {
-                    return Some((i, e));
-                }
-            }
-            None
+        .filter_map(|i| match week_event(w, i, d, offseason) {
+            Some(e) => Some((i, Some(e))),
+            None => w.people[i].bg.news_over(d).then_some((i, None)),
         })
         .collect();
     let year = w.year;
     for (i, e) in hits {
-        let line = format!("At {} he {}.", w.people[i].player.age, e.words());
-        if !can_happen(&w.people[i].notes, e, &line) {
+        let p = &mut w.people[i];
+        if p.bg.news_over(d) {
+            p.bg.news = HomeNews::None;
+        }
+        let Some(e) = e else { continue };
+        let line = format!("At {} he {}.", p.player.age, e.words());
+        if !can_happen(&p.notes, e, &line) || home_news(e).is_some_and(|n| p.bg.news == n) {
             continue;
         }
-        let id = w.people[i].player.id;
-        let st = w.people[i].bg.stability;
-        let swing = (1.0 + 0.05 * (10.0 - st) as f32).clamp(0.6, 1.5);
-        talks::mood_event(w, id, Reason::LifeEvent, e.mood() * swing);
-        // A death or a sick parent: the hard moment of every bond he has
-        // with a coach working with him.
-        super::bonds::life_event(w, id, e);
-        let tells = super::bonds::tells_you(w, id);
-        let p = &mut w.people[i];
+        let id = p.player.id;
+        let st = p.bg.stability;
         if e.mood() < 0.0 {
             p.bg.stability = (p.bg.stability - 0.5).max(1.0);
         } else if matches!(e, Event::Wedding | Event::Birth) {
             p.bg.stability = (p.bg.stability + 0.4).min(20.0);
         }
-        p.note(line);
-        // A player who trusts you tells you (topic 6), and so does one
-        // whose bond with you is at "Trusts you" or more, whatever his
-        // trust (coach and player bonds, section 7).
-        let told = p.trust >= 0.55 || tells;
-        w.folk.life.events.push(Happening { id, event: e, date: d, told });
-        // Absences: a birth in season can cost a game; a funeral a few days.
-        let away = match e {
-            Event::Birth if in_season_nfl && super::roll(w, 0xB127, id as u64) < 0.35 => Some(6),
-            Event::Death => Some(3),
-            _ => None,
-        };
-        if let Some(days) = away {
-            w.folk.out.push((id, d.add(days), format!("away: he {}", e.words())));
+        if let Some(n) = home_news(e) {
+            p.bg.hear_from_home(n, d);
         }
-        if mine.binary_search(&i).is_ok() && (told || matches!(e, Event::Birth | Event::Wedding | Event::Death)) {
-            let text = format!("{} {}.", w.people[i].name, e.words());
-            super::post_mine(w, d, Loudness::Small, false, "people: life", &text);
-            super::note(w, "talk", player_link(w, i), format!("He {}.", e.words()), None);
+        // One loss in five is one of the people who raised him, and stays
+        // in his story for good (about 1% a year, the old yearly rate).
+        if e == Event::Death && p.stage != Stage::Pro && super::roll(w, 0x11FF ^ d.0 as u64, id as u64) < 0.2 {
+            let p = &mut w.people[i];
+            p.bg.story.push(format!("At {}, a death in the family.", p.player.age));
+        }
+        if !private(e) {
+            w.people[i].note(line.as_str());
         }
         match w.folk.life.years.iter_mut().find(|y| y.0 == year) {
             Some(y) => {
@@ -368,19 +492,109 @@ fn players_week(w: &mut World, d: Date) {
             }
             None => w.folk.life.years.push((year, (e == Event::Birth) as u32, (e == Event::Death) as u32, 0)),
         }
+        if !followed(w, i, &board) {
+            continue;
+        }
+        let swing = (1.0 + 0.05 * (10.0 - st) as f32).clamp(0.6, 1.5);
+        talks::mood_event(w, id, Reason::LifeEvent, e.mood() * swing);
+        // A death or a sick parent: the hard moment of every bond he has
+        // with a coach working with him.
+        super::bonds::life_event(w, id, e);
+        // A player of yours who trusts you tells you (topic 6), and so does
+        // one whose bond with you is at "Trusts you" or more, whatever his
+        // trust (coach and player bonds, section 7); a baby, a wedding and
+        // a funeral you hear of anyway. Nobody else's player tells you.
+        let yours = mine.binary_search(&i).is_ok();
+        let told = yours
+            && (w.people[i].trust >= 0.55
+                || super::bonds::tells_you(w, id)
+                || matches!(e, Event::Birth | Event::Wedding | Event::Death));
+        w.folk.life.events.push(Happening { id, event: e, date: d, told });
+        // Absences: a birth in season can cost a game; a funeral a few days.
+        let playing = if w.people[i].stage == Stage::Pro { in_season_nfl } else { in_season_college };
+        let away = match e {
+            Event::Birth if playing && super::roll(w, 0xB127, id as u64) < 0.35 => Some(6),
+            Event::Death => Some(3),
+            _ => None,
+        };
+        if let Some(days) = away {
+            // Another team says only that it is a family matter.
+            let why = if told || !private(e) { format!("away: he {}", e.words()) } else { FAMILY_MATTER.to_string() };
+            w.folk.out.push((id, d.add(days), why));
+        }
+        if told {
+            if private(e) {
+                w.people[i].note(line);
+            }
+            let text = format!("{} {}.", w.people[i].name, e.words());
+            super::post_mine(w, d, Loudness::Small, false, "people: life", &text);
+            super::note(w, "talk", player_link(w, i), format!("He {}.", e.words()), None);
+        } else if !yours {
+            staff_hears(w, i, e, d, &board);
+        }
     }
     let today = w.today;
     if w.logging() {
-        w.log_dropped("life events", w.folk.life.events.iter().filter(|e| e.date.days_to(today) >= 150));
+        w.log_dropped("life events", w.folk.life.events.iter().filter(|e| e.date.days_to(today) >= KEEP_DAYS));
     }
-    w.folk.life.events.retain(|e| e.date.days_to(today) < 150);
-    if w.folk.life.events.len() > 1500 {
-        let n = w.folk.life.events.len() - 1500;
-        if w.logging() {
-            w.log_dropped("life events", w.folk.life.events[..n].iter());
-        }
-        w.folk.life.events.drain(..n);
+    w.folk.life.events.retain(|e| e.date.days_to(today) < KEEP_DAYS);
+}
+
+/// Why another team's man is away from his team after a loss.
+const FAMILY_MATTER: &str = "away for a family matter";
+
+/// The recruits you are after, when you run a college program: on your
+/// board and not pulled.
+pub(crate) fn board(w: &World) -> std::collections::HashSet<u32> {
+    if crate::world::front_office::program(w).is_none() {
+        return Default::default();
     }
+    w.front_office.college.board.iter().filter(|t| t.pulled.is_none()).map(|t| t.id).collect()
+}
+
+/// Whose dated events are kept: every pro and college player, your own
+/// high school's, the recruits whose high school bonds are kept
+/// (`bonds::hs_kept`) and the ones on your board.
+fn followed(w: &World, i: usize, board: &std::collections::HashSet<u32>) -> bool {
+    let p = &w.people[i];
+    p.stage != Stage::HighSchool || super::bonds::hs_kept(w, i) || board.contains(&p.player.id)
+}
+
+/// Bad news at the home of a recruit you are after reaches you the way it
+/// does a real staff: the coach who recruits him hears it from the family
+/// or his high school coach, by how well he deals with people and how close
+/// you are to signing him. He tells you in a memo. Proposed, not confirmed:
+/// a quarter of the time for an ordinary recruiter, 3 points more a point of
+/// his Relationships, 30 more once the kid is committed to you.
+pub(crate) fn staff_hears(w: &mut World, i: usize, e: Event, d: Date, board: &std::collections::HashSet<u32>) {
+    let Some(j) = crate::world::front_office::program(w) else { return };
+    let p = &w.people[i];
+    let id = p.player.id;
+    let committed = p.cal.commit.is_some_and(|c| c.0 == j);
+    if !private(e) || p.cal.signed.is_some() || !(committed || board.contains(&id)) {
+        return;
+    }
+    let Some(man) = crate::world::scouting::dept::recruiter_for(w, j, i) else { return };
+    let ear = 0.25 + 0.03 * (w.coaches[man].ability().relationships - 10.0) + if committed { 0.3 } else { 0.0 };
+    if super::roll(w, 0x11FD ^ d.0 as u64, id as u64) >= ear.clamp(0.05, 0.9) {
+        return;
+    }
+    if let Some(h) = w.folk.life.events.iter_mut().rev().find(|h| h.id == id && h.event == e) {
+        h.told = true;
+    }
+    let p = &w.people[i];
+    let near = recruiting::closeness(recruiting::home_miles(&w.high_schools, p, &w.programs[j])) >= 0.6;
+    let mut body = vec![format!("{} {}. I heard it from people close to him.", player_link(w, i), e.words())];
+    if e != Event::Homesick {
+        body.push(if near {
+            "Being near home will matter more to him now. We're close by, and that helps us.".into()
+        } else {
+            "Being near home will matter more to him now. We're a long way from his house.".into()
+        });
+    }
+    body.push("I'd call him about him, not about football.".into());
+    let last = p.name.rsplit(' ').next().unwrap_or(&p.name).to_string();
+    crate::world::ground::staff::memo(w, d, 9 * 60, man, format!("News from {last}'s home"), body, 1);
 }
 
 /// Weekly: coaches' health (topic 13): the roll on your rules for every AI

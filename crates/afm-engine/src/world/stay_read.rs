@@ -21,6 +21,9 @@
 //! - trust in his current head coach, his mood today;
 //! - his bonds with his head coach and position coach, and being passed
 //!   over at camp for the coach's guy (coach and player bonds, 2026-11-17);
+//! - bad news from home (a sick parent, a death, homesickness) by how far
+//!   home is: it pushes a man far off and holds one near it (gap 10,
+//!   2026-12-23);
 //! - his NIL pay against the going rate at his level: an underpaid man
 //!   leans out, a well-paid one who wants out may stay for the money.
 //!
@@ -78,10 +81,17 @@ pub(crate) const LIMIT: &str = "the day's read held at its limit";
 /// The college sports law (`sports_act`): his free transfer is used, so
 /// he'd sit his first season anywhere at his level.
 pub(crate) const WOULD_SIT: &str = "would sit out a season after another transfer";
+/// Bad news from home (`Background::news`): what it does to him by how far
+/// from home he is.
+const ILL_FAR: &str = "a sick parent back home";
+const ILL_NEAR: &str = "close to home with a sick parent";
+const LOSS_FAR: &str = "far from his family after a loss";
+const LOSS_NEAR: &str = "near his family after a loss";
+const MISSES_HOME: &str = "homesick";
 pub(crate) const LEVEL: &str = "against every player's read at his level";
 
 /// Every lean event the day's read writes.
-const READS: [&str; 23] = [
+const READS: [&str; 28] = [
     READ_UNDO,
     OLD_ROLE_HALF,
     YOUR_WORD,
@@ -105,6 +115,11 @@ const READS: [&str; 23] = [
     WOULD_SIT,
     MORE_MONEY,
     BIGGER_STAGE,
+    ILL_FAR,
+    ILL_NEAR,
+    LOSS_FAR,
+    LOSS_NEAR,
+    MISSES_HOME,
 ];
 
 /// Whether a lean event belongs to the day's read.
@@ -132,6 +147,42 @@ const UNDERPAID_PUSH: f64 = 0.2;
 /// keep Darian Mensah, January 2026), so it is a cost to leaving, not a
 /// lock (proposed, not confirmed).
 const CONTRACT_HOLD: f64 = 0.2;
+
+/// Bad news from home by the distance to it: the push on a man a long way
+/// off, and what being next door to it takes off that. A sick parent pushes
+/// a far man out by half and holds a near one by 15%; a death by 20% and
+/// 10%; homesickness only pushes. Each scales with how much home means to
+/// him. Proposed, not confirmed (NCAA, May 2022: 27% of the male athletes
+/// who weighed the portal named family or personal reasons).
+const ILL: (f64, f64) = (0.5, 0.65);
+const LOSS: (f64, f64) = (0.2, 0.3);
+const HOMESICK: (f64, f64) = (0.5, 0.5);
+
+/// What the news from home does to his lean here, and in what words: None
+/// when nothing weighs on him, or nothing worth a word.
+pub(crate) fn from_home(w: &World, i: usize) -> Option<(&'static str, f64)> {
+    use super::background::HomeNews;
+    let p = &w.people[i];
+    let ((push, back), far, near) = match p.bg.news {
+        HomeNews::ParentIll => (ILL, ILL_FAR, ILL_NEAR),
+        HomeNews::Death => (LOSS, LOSS_FAR, LOSS_NEAR),
+        HomeNews::Homesick => (HOMESICK, MISSES_HOME, MISSES_HOME),
+        // A lost job weighs on his money, not on where he is.
+        HomeNews::JobLoss | HomeNews::None => return None,
+    };
+    let close = super::recruiting::closeness(super::folk::life::miles_from_home(w, p)?);
+    let want = (6.0 * p.family.own_wants.close_to_home).clamp(0.5, 1.6);
+    let f = 1.0 + want * (push - back * close);
+    ((f - 1.0).abs() > 0.01).then_some((if f > 1.0 { far } else { near }, f))
+}
+
+/// The share of his lean the news from home put there, at his last read: a
+/// man leaves for his family that often when he goes (`Why::Home`).
+pub(crate) fn home_share(p: &super::Person) -> f64 {
+    last_read(p)
+        .find(|e| [ILL_FAR, LOSS_FAR, MISSES_HOME].contains(&e.0))
+        .map_or(0.0, |e| (1.0 - 1.0 / e.1).max(0.0))
+}
 
 /// His place next fall as he guesses it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -658,6 +709,8 @@ fn raw(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'static str, f64)> 
     if (f - 1.0).abs() > 0.01 {
         parts.push((if f < 1.0 { HAPPY } else { UNHAPPY }, f));
     }
+    // 9: what is going on at home, and how far it is.
+    parts.extend(from_home(w, i));
     // 10: NIL against the going rate at his level. A well-paid man stays
     // for the money only if he wants out for other reasons (Cain: "if they
     // have reasons to stay, don't add more NIL on top of it").

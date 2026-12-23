@@ -139,6 +139,7 @@ mod level_rating;
 mod leverage_boss;
 mod leverage_everyone;
 mod life_events;
+mod life_everyone;
 mod line_order;
 mod line_seasons;
 mod lines;

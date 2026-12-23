@@ -350,11 +350,13 @@ pub(crate) fn draws(p: &super::Person) -> Option<&'static str> {
 /// him ([`best`]) or nothing to do with a better offer. The rest (a talk
 /// that went well, a coach who left, a friend in the portal) moves the pull
 /// as it moves his lean.
-pub(crate) const NOT_FELT: [&str; 14] = [
+pub(crate) const NOT_FELT: [&str; 15] = [
     "good enough to start elsewhere",
     "no starting job waiting elsewhere",
     "his competitiveness",
     "content where he is",
+    super::college::FAR_OFF,
+    // The same, as saves from before 2026-12-23 say it.
     "homesick, far from home",
     super::college::FEW_LAND,
     super::college::MANY_LAND,

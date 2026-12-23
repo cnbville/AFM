@@ -776,6 +776,7 @@ fn why_left(c: &Ctx, _j: usize) -> Option<(f32, Point)> {
     let why = match e.why {
         "coaching change" => "coaching_change",
         "steered" => "steered",
+        "closer to home" => "closer_home",
         "move up" => "move_up",
         "dismissed" => "dismissed",
         "money" => "money",
