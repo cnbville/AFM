@@ -16,7 +16,7 @@ use super::playbook::*;
 use super::roster::*;
 use super::roster_fit;
 use super::rules::{FirstDownStop, Overtime, Rules};
-use super::scrimmage::{self, DSlot, KeepSnap, Snap, SnapResult};
+use super::scrimmage::{self, DSlot, Drill, KeepSnap, Snap, SnapResult};
 use super::sideline;
 use super::sim::{ClockRun, Conditions, Crew, Foul, FoulKind, Frame, Injury, InjuryKind, LooseEnd, Mood, Notes};
 use super::stats::*;
@@ -1844,6 +1844,10 @@ struct Game<'a> {
     /// The one word that comes to you at this stoppage, the costliest
     /// (lane J24): its player's id, chosen when the plays are read.
     word_pick: Option<u32>,
+    /// A practice drill's rep and its number at its station (practice
+    /// drills): who works it rotates by the number.
+    drill: Drill,
+    drill_rep: u32,
 }
 
 /// Whether a plan's "if they do this" line (`roster::IFS`) shows in a
@@ -2188,6 +2192,8 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         scanned: 0,
         drive_fouls: Vec::new(),
         word_pick: None,
+        drill: Drill::Team,
+        drill_rep: 0,
     };
     if let Some(c) = g.ctl.as_mut() {
         c.asked = 0;
@@ -7261,6 +7267,83 @@ impl<'a> Game<'a> {
         Some(dcall)
     }
 
+    /// Who works a drill's rep (practice drills), from the men the call put
+    /// on the field. A 7-on-7 is everyone but the two lines. A pass-rush
+    /// one-on-one is one of the line against one of the front, a tackle
+    /// against an edge and the guards and center against the tackles, each
+    /// blocker in turn and each facing the next rusher every time round; a
+    /// receiver's is a wide receiver against a corner (a slot against the
+    /// nickel or a safety) two reps in three, a tight end or a back against
+    /// a linebacker or the strong safety the third.
+    fn drill_lineup(&self, off: &mut Vec<(ORole, usize)>, def: &mut Vec<(DSlot, usize)>) {
+        let k = self.drill_rep as usize;
+        let qb = off.iter().find(|x| x.0 == ORole::QB).copied();
+        // One man of `a` against one of `b`, each in turn.
+        let pair = |a: &[(ORole, usize)], b: &[(DSlot, usize)], k: usize| {
+            let (i, round) = (k % a.len(), k / a.len());
+            (a[i], b[(i + round) % b.len()])
+        };
+        match self.drill {
+            Drill::Team => {}
+            Drill::Seven => {
+                off.retain(|x| !x.0.is_line());
+                def.retain(|x| !x.0.is_line());
+            }
+            Drill::PassRush => {
+                let line: Vec<(ORole, usize)> = off.iter().filter(|x| x.0.is_line()).copied().collect();
+                let front: Vec<(DSlot, usize)> = def.iter().filter(|x| x.0.is_line()).copied().collect();
+                let (Some(qb), false, false) = (qb, line.is_empty(), front.is_empty()) else { return };
+                let b = line[k % line.len()];
+                let tackle = matches!(b.0, ORole::LT | ORole::RT);
+                let mut pool: Vec<(DSlot, usize)> =
+                    front.iter().filter(|x| matches!(x.0, DSlot::LE | DSlot::RE) == tackle).copied().collect();
+                if pool.is_empty() {
+                    pool = front;
+                }
+                let d = pool[(k % line.len() + k / line.len()) % pool.len()];
+                *off = vec![qb, b];
+                *def = vec![d];
+            }
+            Drill::Routes => {
+                let Some(qb) = qb else { return };
+                let wide = |r: ORole| matches!(r, ORole::X | ORole::Z | ORole::Slot | ORole::Slot2 | ORole::Slot3);
+                let slot = |r: ORole| matches!(r, ORole::Slot | ORole::Slot2 | ORole::Slot3);
+                let wrs: Vec<(ORole, usize)> = off.iter().filter(|x| wide(x.0)).copied().collect();
+                let backs: Vec<(ORole, usize)> = off
+                    .iter()
+                    .filter(|x| x.0.is_back() || matches!(x.0, ORole::TE | ORole::TE2 | ORole::TE3))
+                    .copied()
+                    .collect();
+                let dbs: Vec<(DSlot, usize)> = def.iter().filter(|x| x.0.is_db()).copied().collect();
+                let corners: Vec<(DSlot, usize)> =
+                    dbs.iter().filter(|x| matches!(x.0, DSlot::CBL | DSlot::CBR)).copied().collect();
+                let inside: Vec<(DSlot, usize)> =
+                    dbs.iter().filter(|x| !matches!(x.0, DSlot::CBL | DSlot::CBR)).copied().collect();
+                let lbs: Vec<(DSlot, usize)> =
+                    def.iter().filter(|x| x.0.is_lb() || x.0 == DSlot::SS).copied().collect();
+                let backs_turn = k % 3 == 2 && !backs.is_empty() && !lbs.is_empty();
+                let (r, d) = if backs_turn {
+                    pair(&backs, &lbs, k / 3)
+                } else if !wrs.is_empty() && !dbs.is_empty() {
+                    let (r, _) = pair(&wrs, &dbs, k - k / 3);
+                    let pool = if slot(r.0) && !inside.is_empty() {
+                        &inside
+                    } else if !corners.is_empty() {
+                        &corners
+                    } else {
+                        &dbs
+                    };
+                    let (_, d) = pair(&wrs, pool, k - k / 3);
+                    (r, d)
+                } else {
+                    return;
+                };
+                *off = vec![qb, r];
+                *def = vec![d];
+            }
+        }
+    }
+
     fn run_scrimmage_call(&mut self, mut call: OffCall, dcall: Option<DefCall>) -> PlayRecord {
         let o = self.poss;
         let d = 1 - o;
@@ -7281,6 +7364,16 @@ impl<'a> Game<'a> {
             !self.trying && !self.ot && (self.quarter == 2 || self.quarter == 4) && self.half_left() <= LAST_SNAP;
         let mut dcall =
             self.legal_defense(dcall.unwrap_or(DefCall::new(DefPersonnel::Base, Coverage::Cover3, Pressure::Four)));
+        // A drill (practice drills) is a throw from the shotgun with nobody
+        // rushing: no run, no screen with nobody to block for it.
+        if self.drill != Drill::Team {
+            dcall.pressure = Pressure::Four;
+            if !matches!(call.kind, PlayKind::Pass(c) if pass_concept(c).drop != Drop::Screen) {
+                call.kind = PlayKind::Pass(calling::quick_check(sit.togo));
+                call.alt = None;
+            }
+            call.formation.backfield = Backfield::Shotgun;
+        }
         self.sides[d].frozen = self.no_huddle;
         // Who sits by the week's plan this snap (G14, G15).
         let passing = passing_down(&sit);
@@ -7297,6 +7390,7 @@ impl<'a> Game<'a> {
                 let burner = self.speed_package(&call, &mut off);
                 self.deep_man(&call, &mut off, burner);
                 self.keep_lineup(&call, &dcall, &mut off, &mut def);
+                self.drill_lineup(&mut off, &mut def);
                 (off, def)
             }
         };
@@ -7362,7 +7456,8 @@ impl<'a> Game<'a> {
         let numbers = box_n - blockers;
         let noise = line_noise(self.home_crowd(o));
         let mut audible = false;
-        if !sit.hurry() && !last && call.kind != PlayKind::Kneel && fake.is_none() {
+        // A drill is the call it was set up as: no check to a run.
+        if !sit.hurry() && !last && call.kind != PlayKind::Kneel && fake.is_none() && self.drill == Drill::Team {
             let run_called = matches!(call.kind, PlayKind::Run(_));
             let pass_called = matches!(call.kind, PlayKind::Pass(c) if pass_concept(c).depth != PassDepth::Screen);
             // Run into a loaded box, or throw against a light one with two deep.
@@ -7605,6 +7700,7 @@ impl<'a> Game<'a> {
             chart: self.s.keep || self.ctl.is_some(),
             hurry: sit.hurry() && !last,
             clock_run: self.clock_run(),
+            drill: self.drill,
             two_gap: self.sides[d].team.staff.front == Front::ThreeFour,
             tac,
             mood: self.mood(o),
@@ -10439,6 +10535,8 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         scanned: 0,
         drive_fouls: Vec::new(),
         word_pick: None,
+        drill: Drill::Team,
+        drill_rep: 0,
     };
     g.stats.quarters.push([0, 0]);
     g
@@ -10545,6 +10643,9 @@ pub struct PracticeSnap {
     pub yardline_100: f64,
     pub half_left: f64,
     pub run: Option<bool>,
+    /// A team snap, or a drill that is not eleven on eleven (a 7-on-7, a
+    /// one-on-one at either station).
+    pub drill: Drill,
 }
 
 /// Practice snaps on the engine (training topic 8, choice 3): `off`'s
@@ -10583,6 +10684,8 @@ pub fn practice_film(
     let fresh: [Vec<f64>; 2] = [g.sides[0].energy.clone(), g.sides[1].energy.clone()];
     let mut stats = GameStats { level: Some(level), ..Default::default() };
     let mut film = Vec::new();
+    // Each drill's reps so far: who works the next one turns on it.
+    let mut reps = [0u32; 4];
     for (k, s) in snaps.iter().enumerate() {
         for (side, e) in g.sides.iter_mut().zip(fresh.iter()) {
             side.energy.clone_from(e);
@@ -10599,7 +10702,11 @@ pub fn practice_film(
         g.clock = s.half_left.min(900.0);
         g.ball_y = super::geom::mid();
         g.stats.plays.clear();
-        let r = g.snap_play_as(false, s.run);
+        g.drill = s.drill;
+        g.drill_rep = reps[s.drill as usize];
+        reps[s.drill as usize] += 1;
+        let mut r = g.snap_play_as(false, s.run);
+        drill_record(&mut r, s.drill);
         if record {
             let of = g.res.frames.iter().rposition(|f| f.0 == r.n);
             film.push(of.map(|i| g.res.frames.swap_remove(i).1));
@@ -10609,6 +10716,43 @@ pub fn practice_film(
         stats.plays.push(r);
     }
     (stats, film)
+}
+
+/// A drill's rep as the staff keeps it (practice drills): marked as the
+/// drill it was, and a pass-rush one-on-one is the blocker's and the
+/// rusher's alone: the passer is the bag they work to, and the rep is the
+/// rusher's when he got there or beat the block, the blocker's when he
+/// held him up to the whistle.
+fn drill_record(r: &mut PlayRecord, drill: Drill) {
+    r.drill = drill.code();
+    match drill {
+        Drill::Team => {}
+        Drill::Seven => r.call = format!("7-on-7: {}", r.call),
+        Drill::Routes => r.call = format!("One-on-one: {} route", r.route),
+        Drill::PassRush => {
+            r.call = "One-on-one: pass rush".into();
+            if let Some(qb) = r.passer.take() {
+                if let Some(k) = r.on_field[0].iter().position(|&id| id == qb) {
+                    r.on_field[0].remove(k);
+                    if k < r.roles[0].len() {
+                        r.roles[0].remove(k);
+                    }
+                }
+                if r.carrier == Some(qb) {
+                    r.carrier = None;
+                }
+            }
+            // The rusher's rep if he got to the bag, or if he beat the
+            // block as the engine charts it (he won the hand fight, or the
+            // blocker gave up the pressure) before the whistle.
+            if let (Some(&b), Some(&d)) = (r.on_field[0].first(), r.on_field[1].first()) {
+                let block = r.blocks.iter().find(|x| x.0 == b && x.1 == d).copied();
+                let beat = block.is_some_and(|x| !x.3 || x.5);
+                let won = r.sackers.is_empty() && !beat;
+                r.blocks = vec![(b, d, true, won, block.map_or(0.0, |x| x.4), !won)];
+            }
+        }
+    }
 }
 
 /// The line's slots a position's men fill on your Offense board, left to
@@ -10940,9 +11084,12 @@ impl<'a> Game<'a> {
         let pick = pick.or(team.day.room).unwrap_or_else(|| super::talk::coach_pick(team, &cx, seed));
         let ls = super::talk::room_tilted(team, &pick, &cx, tilts);
         for (i, l) in ls.iter().enumerate() {
-            // A flinch outlasts a talk (coach fire, item 5).
+            // A flinch outlasts a talk (coach fire, item 5), and what his
+            // mood and belief are worth is his all game, read before it and
+            // again at halftime with the score (people gap 1).
             let flinch = self.sides[k].pulse[i].flinch;
-            self.sides[k].pulse[i] = super::talk::Pulse::of(l);
+            let st = super::talk::stand(&team.players[i], &cx);
+            self.sides[k].pulse[i] = super::talk::Pulse::standing(l, st);
             self.sides[k].pulse[i].flinch = flinch;
         }
         self.res.talks.rooms.push(super::talk::note(team, &ls, k, half));
