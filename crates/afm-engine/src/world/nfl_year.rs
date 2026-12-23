@@ -2447,12 +2447,16 @@ fn play_day(w: &mut World, d: Date, t: u16) {
     // Each engine game: its teams, their strengths, its line and site.
     let mut played: Vec<Played> = Vec::new();
     let mut shown: Vec<(usize, usize, Slot)> = Vec::new();
+    // Each game as its two rooms take it (`season_mood`).
+    use super::folk::season_mood;
+    let mut felt: Vec<season_mood::Played> = Vec::new();
     let s = w.nfl_season.as_mut().unwrap();
     for (n, (&(k, g), seed)) in todays.iter().zip(seeds).enumerate() {
         let (h, a) = s.weeks[k][g];
         let field = if s.slots[k][g].site.is_some() { 0.0 } else { HOME };
         let key = (h as u64) << 8 ^ a as u64;
         let p = win_prob(s, h, a, field);
+        let chance = p;
         let pe = 1.0 / (1.0 + (-(PER_SD * (s.z[h] - s.z[a]) + field)).exp());
         s.expect[h] += pe;
         s.expect[a] += 1.0 - pe;
@@ -2466,6 +2470,13 @@ fn play_day(w: &mut World, d: Date, t: u16) {
             }
             None => (key_uniform(seed, key), p, key_uniform(seed ^ 0x7E, key) < TIE),
         };
+        felt.push(season_mood::Played {
+            teams: [h, a].map(super::folk::Team::Nfl),
+            won: (!tie).then_some(u < p),
+            chance,
+            margin: outcomes[n].as_ref().map(|(r, _)| r.stats.score[0] - r.stats.score[1]),
+            big: false,
+        });
         let same_div = s.div[h] == s.div[a];
         s.results.push((
             h as u8,
@@ -2496,10 +2507,21 @@ fn play_day(w: &mut World, d: Date, t: u16) {
         s.slots[k][g].played = true;
     }
     let mut it = played.into_iter();
-    for o in outcomes.iter().flatten() {
+    let mut felt = felt.into_iter();
+    for o in outcomes.iter() {
+        let game = felt.next();
+        let Some(o) = o else {
+            if let Some(g) = game {
+                season_mood::played(w, &g, None);
+            }
+            continue;
+        };
         if let Some((teams, z, line, neutral)) = it.next() {
             pro_games::record(w, teams, &o.0, &o.1, z, neutral);
             w.seat_line(Level::Nfl, teams, line, neutral);
+        }
+        if let Some(g) = game {
+            season_mood::played(w, &g, Some(&season_mood::shares(&o.0)));
         }
     }
     w.log.nfl_games += todays.len() as u32;
@@ -2861,6 +2883,15 @@ fn play_round(w: &mut World, round: u32, d: Date) {
     // Each club's season against its bar (lane PB1).
     super::bar::book_nfl(w, year);
     w.log.nfl_games += 1;
+    let felt = super::folk::season_mood::Played {
+        teams: [a, b].map(super::folk::Team::Nfl),
+        won: Some(a_wins),
+        chance: p,
+        margin: score.map(|x| x[0] as i32 - x[1] as i32),
+        big: true,
+    };
+    let shares = game.first().and_then(|g| g.as_ref()).map(|g| super::folk::season_mood::shares(&g.0));
+    super::folk::season_mood::played(w, &felt, shares.as_ref());
     super_bowl_book(w, champ, loser, d);
 }
 
@@ -2933,6 +2964,9 @@ fn play_round_games(w: &mut World, d: Date, t: u16) {
     let mut s = s.clone();
     let mut results = Vec::new();
     let mut left = Vec::new();
+    // Each game as its two rooms take it, and its place in `outcomes`.
+    use super::folk::season_mood;
+    let mut felt: Vec<(season_mood::Played, Option<usize>)> = Vec::new();
     let today: Vec<_> = s.round_games.iter().filter(|g| now(g.4)).copied().collect();
     let fixtures: Vec<Fixture> = today
         .iter()
@@ -2993,6 +3027,14 @@ fn play_round_games(w: &mut World, d: Date, t: u16) {
         };
         let (wn, l) = if hi_wins { (hi, lo) } else { (lo, hi) };
         let score = scores.iter().find(|e| e.0 == hi && e.1 == lo).map(|e| e.2);
+        let game = season_mood::Played {
+            teams: [hi, lo].map(super::folk::Team::Nfl),
+            won: Some(hi_wins),
+            chance: p,
+            margin: score.map(|x| x[0] as i32 - x[1] as i32),
+            big: true,
+        };
+        felt.push((game, today.iter().position(|g| g.2 == hi && g.3 == lo)));
         s.playoffs.push(PlayedRound { round, home: hi, away: lo, at, score, home_won: hi_wins });
         s.out_round[l] = round;
         s.round_next[c].push(wn);
@@ -3009,6 +3051,10 @@ fn play_round_games(w: &mut World, d: Date, t: u16) {
     }
     w.log.nfl_games += results.len() as u32;
     *w.nfl_season.as_mut().unwrap() = s;
+    for (g, o) in felt {
+        let shares = o.and_then(|k| outcomes[k].as_ref()).map(|x| season_mood::shares(&x.0));
+        season_mood::played(w, &g, shares.as_ref());
+    }
     let names = ["", "Wild card", "Divisional round", "Conference title game"];
     for (round, wn, l, at) in results {
         let text = format!("{}: the {} beat the {}.", names[round as usize], w.nfl[wn].name, w.nfl[l].name);

@@ -654,7 +654,7 @@
     const group = new T.Group();
     scene.add(group);
     const seats = v.seats || 20000;
-    const fill = v.fill || 0.8;
+    const fill = v.fill ?? 0.8; // an empty stadium at practice
     const shape = v.shape || "bowl";
     const seatColor = new T.Color(home.colors[0]).lerp(new T.Color("#3a3f47"), 0.55);
     const concrete = new T.MeshLambertMaterial({ color: "#6d6f73" });
@@ -1570,15 +1570,25 @@
       const p = film.play(c.n);
       const board = this.mats.boardMesh;
       if (!board || !p) return;
-      const key = `${p.score[0]}-${p.score[1]}-${p.q}-${p.clock}-${p.down}`;
+      const ix = film.ix;
+      const key = ix.practice ? ix.practice.title : `${p.score[0]}-${p.score[1]}-${p.q}-${p.clock}-${p.down}`;
       if (key === this.boardFor) return;
       this.boardFor = key;
-      const ix = film.ix;
       const tex = canvasTex(512, 160, (g) => {
         g.fillStyle = "#06070a";
         g.fillRect(0, 0, 512, 160);
         g.textBaseline = "middle";
         g.font = '800 34px Archivo, Arial, sans-serif';
+        // At practice nobody keeps score: the board says what is on.
+        if (ix.practice) {
+          g.textAlign = "center";
+          g.fillStyle = "#fff";
+          const [day, what] = ix.practice.title.split(": ");
+          g.fillText((day + " practice").toUpperCase(), 256, 54, 480);
+          g.fillStyle = "#ffd60a";
+          g.fillText(String(what || "").toUpperCase(), 256, 108, 480);
+          return;
+        }
         [1, 0].forEach((s, k) => {
           const t = ix.teams[s];
           g.fillStyle = t.colors[0];

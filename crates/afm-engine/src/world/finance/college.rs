@@ -143,6 +143,11 @@ pub struct Deal {
     pub per_school: f32,
     pub until: i32,
     pub k: f32,
+    /// Priced on the market each school brings by its share of its state
+    /// (`media_value`, 2026-12-23). False in an older file, whose price
+    /// per unit of pull is refit once on load (`reprice_deals`).
+    #[serde(default)]
+    pub by_share: bool,
 }
 
 /// Each FBS conference's deal as it stood in 2026, and when it runs out
@@ -181,14 +186,42 @@ pub fn tier(w: &World, p: usize, year: i32) -> u8 {
     }
 }
 
-/// A school's pull with the networks: its fans, name and wins, and the
-/// size of its home state's market.
+/// A school's pull with the networks: its fans, name and wins, times the
+/// homes it brings. Its home state's TV homes count only by its share of
+/// the state's pull among the Division I schools there (big leagues invite
+/// the right schools, 2026-12-23): Rice brings the part of Texas that
+/// watches Rice, not Texas, and Nebraska all of Nebraska. Before, the whole
+/// state counted for every school in it, so Rice and San Diego State were
+/// worth more to the Big Ten than Oregon or Nebraska.
 pub fn media_value(w: &World, p: usize) -> f64 {
     let prog = &w.programs[p];
+    let own = pull(prog);
+    let state: f64 = w
+        .programs
+        .iter()
+        .filter(|q| {
+            q.id != prog.id
+                && q.state == prog.state
+                && matches!(q.division, Division::FBS | Division::FCS)
+                && q.plays(w.year)
+        })
+        .map(pull)
+        .sum::<f64>()
+        + own;
     let pop = state_people(&w.states[prog.state].code);
-    let market = (pop / 6.0).powf(0.25);
-    (0.55 * prog.fans.powf(1.5) + 0.25 * prog.prestige + 0.2 * prog.tradition) * market
+    let homes = pop * own / state.max(1e-6);
+    own * (homes / HOMES_TYPICAL).powf(0.25)
 }
+
+/// A school's own pull, before its market: fans, name and wins.
+fn pull(prog: &crate::world::program::Program) -> f64 {
+    0.55 * prog.fans.powf(1.5) + 0.25 * prog.prestige + 0.2 * prog.tradition
+}
+
+/// The TV homes, in millions, a typical power school brings (about half of
+/// a 5-million state): the market term is 1 there. Only a scale: deals are
+/// priced on value, so it cancels out of every price.
+const HOMES_TYPICAL: f64 = 2.5;
 
 /// What the networks would pay a year for a school's pull alone, in
 /// dollars: its conference deal's price on pull (the average deal's for an
@@ -206,7 +239,11 @@ pub fn media_worth(w: &World, p: usize, year: i32) -> f64 {
         return k * v * 1.035f64.powi((year - 2026).max(0));
     }
     let m: Vec<usize> = (0..w.programs.len())
-        .filter(|&q| w.programs[q].conference == prog.conference && w.programs[q].division == prog.division)
+        .filter(|&q| {
+            w.programs[q].conference == prog.conference
+                && w.programs[q].division == prog.division
+                && w.programs[q].plays(w.year)
+        })
         .collect();
     let mean = m.iter().map(|&q| media_value(w, q)).sum::<f64>() / m.len().max(1) as f64;
     data::conference_payout(&prog.conference, prog.division, year) * v / mean.max(0.05)
@@ -520,7 +557,9 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
         1 => 0.25 + 0.3 * fans,
         _ => 0.0,
     };
-    b.l[REV_SHARE] = (data::share_cap(year) * opt) as f32;
+    // The college sports law's retention fund comes on top, once signed.
+    let fund = crate::world::sports_act::department_fund(w, prog, year, earned);
+    b.l[REV_SHARE] = (data::share_cap(year) * opt + fund) as f32;
     if (2025..=2034).contains(&year) && matches!(prog.division, Division::FBS | Division::FCS) {
         b.l[HOUSE] = match t {
             0 => 2.5e6,
@@ -751,7 +790,7 @@ pub(crate) fn money_year(w: &mut World) {
     // the conference (Capital lane C2).
     crate::world::capital::rooms::settle(w);
     if year >= 2027 {
-        realign(w, year);
+        super::realign::realign(w, year);
     }
 }
 
@@ -1047,8 +1086,7 @@ pub(crate) fn dated(w: &mut World, d: Date) {
     }
     // Public schools' NCAA financial reports are published each winter.
     if d == Date::ymd(year, 1, 20)
-        && let Some(p) = w.seat.and_then(|s| s.program)
-        && w.seat_program(p)
+        && let Some(p) = w.seat_college()
         && let Some(b) = w.finance.college[p].years.last()
     {
         let rev = Dept::revenue(b);
@@ -1293,26 +1331,34 @@ fn open_projects(w: &mut World, p: usize, year: i32) {
 
 /// The FBS conferences' deals as they stood when the world takes over.
 fn open_deals(w: &mut World, year: i32) {
+    // A league counts only the schools that still play: a dropped
+    // program keeps its last conference (Wichita State's 1985 Missouri
+    // Valley, Pacific's Big West), and before 2026-12-23 those dead
+    // leagues got deals and were refilled from below.
     let mut confs: Vec<String> = w
         .programs
         .iter()
-        .filter(|p| p.division == Division::FBS && !p.conference.contains("Independent"))
+        .filter(|p| p.division == Division::FBS && !p.conference.contains("Independent") && p.plays(year))
         .map(|p| p.conference.clone())
         .collect();
     confs.sort();
     confs.dedup();
     let mut deals = Vec::new();
     for c in confs {
-        let members: Vec<usize> = (0..w.programs.len())
-            .filter(|&p| w.programs[p].conference == c && w.programs[p].division == Division::FBS)
-            .collect();
+        let members = football_members(w, &c, year);
         if members.is_empty() {
             continue;
         }
         let per = data::conference_payout(&c, Division::FBS, year);
         let mean = members.iter().map(|&p| media_value(w, p)).sum::<f64>() / members.len() as f64;
         let until = DEAL_ENDS.iter().find(|d| d.0 == c).map_or(year + 5, |d| d.1);
-        deals.push(Deal { conference: c, per_school: per as f32, until, k: (per / mean.max(0.05)) as f32 });
+        deals.push(Deal {
+            conference: c,
+            per_school: per as f32,
+            until,
+            k: (per / mean.max(0.05)) as f32,
+            by_share: true,
+        });
     }
     w.finance.deals = deals;
 }
@@ -1320,11 +1366,21 @@ fn open_deals(w: &mut World, year: i32) {
 /// The deals run on with their yearly raises; one that runs out is sold
 /// again for what its members are worth now.
 fn run_deals(w: &mut World, year: i32) {
+    // A league with no football team left (and none joining) has nothing
+    // to sell: its deal ends.
+    let dead: Vec<String> = w
+        .finance
+        .deals
+        .iter()
+        .filter(|d| {
+            football_members(w, &d.conference, year).is_empty() && !w.realign.iter().any(|r| r.1 == d.conference)
+        })
+        .map(|d| d.conference.clone())
+        .collect();
+    w.finance.deals.retain(|d| !dead.contains(&d.conference));
     for k in 0..w.finance.deals.len() {
         let c = w.finance.deals[k].conference.clone();
-        let members: Vec<usize> = (0..w.programs.len())
-            .filter(|&p| w.programs[p].conference == c && w.programs[p].division == Division::FBS)
-            .collect();
+        let members = football_members(w, &c, year);
         if members.is_empty() {
             continue;
         }
@@ -1354,117 +1410,50 @@ fn run_deals(w: &mut World, year: i32) {
     }
 }
 
-fn tier_name_power(c: &str) -> bool {
+/// A conference's FBS members that field a team this season.
+pub(crate) fn football_members(w: &World, c: &str, year: i32) -> Vec<usize> {
+    (0..w.programs.len())
+        .filter(|&p| {
+            let x = &w.programs[p];
+            x.conference == c && x.division == Division::FBS && x.plays(year)
+        })
+        .collect()
+}
+
+/// Older files: every deal's price per unit of pull refit on today's
+/// values, so moving to the market by share (`media_value`, 2026-12-23)
+/// leaves what each league is paid today unchanged; a deal of a league
+/// with no team playing ends.
+pub(crate) fn reprice_deals(w: &mut World) {
+    if w.finance.deals.iter().all(|d| d.by_share) {
+        return;
+    }
+    let year = w.year;
+    let dead: Vec<String> = w
+        .finance
+        .deals
+        .iter()
+        .filter(|d| football_members(w, &d.conference, year).is_empty())
+        .map(|d| d.conference.clone())
+        .collect();
+    w.finance.deals.retain(|d| !dead.contains(&d.conference));
+    for k in 0..w.finance.deals.len() {
+        if w.finance.deals[k].by_share {
+            continue;
+        }
+        let members = football_members(w, &w.finance.deals[k].conference, year);
+        let mean = members.iter().map(|&p| media_value(w, p)).sum::<f64>() / members.len() as f64;
+        let d = &mut w.finance.deals[k];
+        d.k = (d.per_school as f64 / (mean.max(0.05) * 1.035f64.powi((year - 2026).max(0)))) as f32;
+        d.by_share = true;
+    }
+}
+
+pub(crate) fn tier_name_power(c: &str) -> bool {
     matches!(c, "SEC" | "Big Ten" | "Big 12" | "ACC")
 }
 
-/// Realignment by media money (after 2026): a conference adds a school
-/// that raises what each member is paid, a school goes where it is paid
-/// more after its exit fee, and a conference that falls under eight
-/// football members fills from below. Moves are announced in the summer
-/// and take effect the next season; the history before 2026 is the real
-/// one. How often and by how much is proposed, not confirmed: the 2010-2024
-/// moves ran about four a year, in waves around new media deals.
-pub(crate) fn realign(w: &mut World, year: i32) {
-    let pending: Vec<usize> = w.realign.iter().map(|r| r.0).collect();
-    let idx = data::college_index(year);
-    let mut moves: Vec<(f64, usize, String)> = Vec::new();
-    let deals = w.finance.deals.clone();
-    let members = |w: &World, c: &str| -> Vec<usize> {
-        (0..w.programs.len())
-            .filter(|&p| {
-                w.programs[p].conference == c
-                    && w.programs[p].division == Division::FBS
-                    && !w.realign.iter().any(|r| r.0 == p)
-            })
-            .collect()
-    };
-    for p in 0..w.programs.len() {
-        let prog = &w.programs[p];
-        if prog.division != Division::FBS || pending.contains(&p) || prog.real_name == "Notre Dame" || !prog.plays(year)
-        {
-            continue;
-        }
-        let own = deals.iter().find(|d| d.conference == prog.conference);
-        let own_pay =
-            own.map_or(data::conference_payout(&prog.conference, Division::FBS, year), |d| d.per_school as f64);
-        let v = media_value(w, p);
-        for d in &deals {
-            if d.conference == prog.conference {
-                continue;
-            }
-            let m = members(w, &d.conference);
-            if m.len() >= 20 || m.is_empty() {
-                continue;
-            }
-            let mean = m.iter().map(|&q| media_value(w, q)).sum::<f64>() / m.len() as f64;
-            // The conference only takes a school that raises its members' pay.
-            if v < mean * 0.97 && m.len() >= 10 {
-                continue;
-            }
-            let new_pay = d.k as f64 * (mean * m.len() as f64 + v) / (m.len() + 1) as f64 * 1.035f64.powi(year - 2026);
-            let exit = own_pay * if tier(w, p, year) == 0 { 2.0 } else { 0.8 };
-            let gain = 0.85 * new_pay - own_pay - exit / 5.0;
-            if gain > 4.0e6 * idx {
-                moves.push((gain / own_pay.max(1.0e6), p, d.conference.clone()));
-            }
-        }
-    }
-    moves.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let mut taken: Vec<usize> = Vec::new();
-    let mut joining: Vec<String> = Vec::new();
-    let mut done = 0;
-    for (score, p, c) in moves {
-        if done >= 3 || taken.contains(&p) || joining.iter().filter(|x| **x == c).count() >= 2 {
-            continue;
-        }
-        let chance = clamp(0.12 + 0.25 * score, 0.0, 0.6);
-        if draw(w, 0x2EA1, p as u64, year) >= chance {
-            continue;
-        }
-        taken.push(p);
-        joining.push(c.clone());
-        announce(w, p, &c, false);
-        done += 1;
-    }
-    // A conference that has fallen under eight football members fills
-    // from below: the best of FCS moves up, or a Group of 5 school moves over.
-    for d in deals {
-        let m = members(w, &d.conference);
-        let incoming = w.realign.iter().filter(|r| r.1 == d.conference).count();
-        if m.len() + incoming >= 8 {
-            continue;
-        }
-        let mut best: Option<(f64, usize)> = None;
-        for p in 0..w.programs.len() {
-            let prog = &w.programs[p];
-            if pending.contains(&p)
-                || w.realign.iter().any(|r| r.0 == p)
-                || !prog.plays(year)
-                || prog.conference == d.conference
-            {
-                continue;
-            }
-            let ok = prog.division == Division::FCS || (prog.division == Division::FBS && tier(w, p, year) == 1);
-            if !ok {
-                continue;
-            }
-            let near = if prog.state == w.programs[m.first().copied().unwrap_or(p)].state { 0.1 } else { 0.0 };
-            let s = media_value(w, p) + near;
-            if best.is_none_or(|b| s > b.0) {
-                best = Some((s, p));
-            }
-        }
-        if let Some((_, p)) = best
-            && draw(w, 0x2EA2, p as u64, year) < 0.6
-        {
-            let up = w.programs[p].division == Division::FCS;
-            announce(w, p, &d.conference, up);
-        }
-    }
-}
-
-fn announce(w: &mut World, p: usize, conf: &str, move_up: bool) {
+pub(crate) fn announce(w: &mut World, p: usize, conf: &str, move_up: bool) {
     let season = w.year;
     let from = w.programs[p].conference.clone();
     let name = w.programs[p].real_name.clone();

@@ -881,7 +881,7 @@ impl Why {
     }
 }
 
-fn role_value(r: PlayingTime) -> f64 {
+pub(crate) fn role_value(r: PlayingTime) -> f64 {
     match r {
         PlayingTime::Starter => 1.0,
         PlayingTime::Rotation => 0.6,
@@ -939,13 +939,77 @@ pub(crate) fn fresh_trust(p: &Person) -> f32 {
     clamp(0.5 + 0.08 * t.z(Trait::Loyalty) + 0.08 * t.z(Trait::Adaptability), 0.2, 0.8) as f32
 }
 
+/// What each part of a mood weighs for him (`read`): his role, winning
+/// (his competitiveness), his coach, money (his greed), home and the room.
+struct Weights {
+    role: f64,
+    win: f64,
+    coach: f64,
+    money: f64,
+    life: f64,
+    room: f64,
+}
+
+impl Weights {
+    fn of(p: &Person) -> Weights {
+        Weights {
+            role: 0.4,
+            win: 0.15 + 0.1 * (p.player.personality.competitiveness - 10.0) / 10.0,
+            coach: 0.15,
+            money: 0.1 + 0.15 * p.player.personality.traits.z(Trait::Greed).max(0.0),
+            life: 0.1,
+            room: 0.12,
+        }
+    }
+    fn sum(&self) -> f64 {
+        self.role + self.win + self.coach + self.money + self.life + self.room
+    }
+}
+
+/// How far his mood swings with what happens: his stability.
+fn swing(p: &Person) -> f64 {
+    clamp(0.75 + 0.04 * (10.0 - p.bg.stability), 0.5, 1.1)
+}
+
+/// A mood read's target is the parts' weighted mean times this, and the
+/// read moves him this share of the way there.
+const TARGET: f64 = 1.6;
+const BLEND: f64 = 0.7;
+
+/// How far a full step (0 to 1) of a part moves his mood at a mood read:
+/// what the season moves between camps (`folk::season_mood`) goes by the
+/// same measure, so a camp read and the season after it agree.
+pub(crate) struct Steps {
+    pub role: f64,
+    pub win: f64,
+    pub room: f64,
+}
+
+pub(crate) fn steps(p: &Person) -> Steps {
+    let x = Weights::of(p);
+    let k = TARGET * BLEND * swing(p) / x.sum();
+    Steps { role: x.role * k, win: x.win * k, room: x.room * k }
+}
+
+/// How strongly he takes his role: his ambition.
+pub(crate) fn role_care(p: &Person) -> f64 {
+    0.8 + 0.4 * p.player.personality.traits.z(Trait::Ambition)
+}
+
+/// A man close to his head coach takes a smaller role better: what a loss
+/// of role keeps of its weight.
+pub(crate) fn role_ease(close: f64) -> f64 {
+    1.0 - 0.3 * close
+}
+
+/// What a role below his due costs his trust in his head coach, a step.
+pub(crate) const ROLE_TRUST: f64 = 0.18;
+
 /// One mood read (topic 3): the parts weighted by what he is, then
 /// blended with where he was (stability sets the swing). Trust in his head
 /// coach moves first: a new coach starts it fresh; fair playing time
 /// builds it, a role below what he thinks he deserves costs it.
 fn read(p: &mut Person, coach: Option<usize>, coach_motivation: f64, parts: Parts) {
-    let t = p.player.personality.traits;
-    let pers = p.player.personality;
     let cid = coach.map_or(u32::MAX, |c| c as u32);
     if p.trust_in != cid {
         p.trust_in = cid;
@@ -953,24 +1017,22 @@ fn read(p: &mut Person, coach: Option<usize>, coach_motivation: f64, parts: Part
     }
     // A man close to his head coach takes a smaller role better.
     let parts =
-        Parts { role: if parts.role < 0.0 { parts.role * (1.0 - 0.3 * parts.close) } else { parts.role }, ..parts };
-    let fair = if parts.role >= 0.0 { 0.06 } else { 0.18 * parts.role };
+        Parts { role: if parts.role < 0.0 { parts.role * role_ease(parts.close) } else { parts.role }, ..parts };
+    let fair = if parts.role >= 0.0 { 0.06 } else { ROLE_TRUST * parts.role };
     let trust = clamp(p.trust as f64 + fair + 0.03 * (coach_motivation - 10.0) / 10.0 + parts.coach_fit, 0.0, 1.0);
     p.trust = trust as f32;
-    let comp = (pers.competitiveness - 10.0) / 10.0;
-    let greed = t.z(Trait::Greed);
+    let x = Weights::of(p);
     let weighted = [
-        (Why::Role, Why::HappyRole, 0.4, parts.role),
-        (Why::Losing, Why::Winning, 0.15 + 0.1 * comp, parts.win),
-        (Why::Coach, Why::Coach, 0.15, (trust - 0.55) * 2.0),
-        (Why::Money, Why::Money, 0.1 + 0.15 * greed.max(0.0), parts.money),
-        (Why::Life, Why::Life, 0.1, parts.life),
-        (Why::Room, Why::Room, 0.12, parts.room),
+        (Why::Role, Why::HappyRole, x.role, parts.role),
+        (Why::Losing, Why::Winning, x.win, parts.win),
+        (Why::Coach, Why::Coach, x.coach, (trust - 0.55) * 2.0),
+        (Why::Money, Why::Money, x.money, parts.money),
+        (Why::Life, Why::Life, x.life, parts.life),
+        (Why::Room, Why::Room, x.room, parts.room),
     ];
-    let wsum: f64 = weighted.iter().map(|x| x.2).sum();
-    let target = weighted.iter().map(|x| x.2 * x.3).sum::<f64>() / wsum * 1.6;
-    let swing = clamp(0.75 + 0.04 * (10.0 - p.bg.stability), 0.5, 1.1);
-    let mood = clamp(0.3 * p.mood as f64 + 0.7 * target * swing, -1.0, 1.0);
+    let target = weighted.iter().map(|x| x.2 * x.3).sum::<f64>() / x.sum() * TARGET;
+    let swing = swing(p);
+    let mood = clamp((1.0 - BLEND) * p.mood as f64 + BLEND * target * swing, -1.0, 1.0);
     p.mood = mood as f32;
     // The reason: the part pulling hardest in the mood's direction.
     let (lo, hi) = weighted.iter().fold(((Why::Settled, 0.0), (Why::Settled, 0.0)), |acc, x| {
@@ -1007,7 +1069,22 @@ fn expected(view: f64, bar: f64) -> f64 {
     }
 }
 
-fn starter_bars(w: &World, roster: &[usize]) -> [f64; crate::positions::POSITION_COUNT] {
+/// How far his place on the chart falls short of what he expects (the
+/// camp read's own terms), 0 when it doesn't: `place` from 0 at his spot,
+/// `bar` the room's last starter (`starter_bars`). The trade requests read
+/// it any week of the year (`pro::asks`).
+pub(crate) fn role_short(p: &Person, place: usize, slots: crate::league::DepthSlots, bar: f64) -> f64 {
+    let got = role_value(if place < slots.starters {
+        PlayingTime::Starter
+    } else if place < slots.starters + slots.rotation {
+        PlayingTime::Rotation
+    } else {
+        PlayingTime::Backup
+    });
+    (expected(self_view(p), bar) - got).max(0.0)
+}
+
+pub(crate) fn starter_bars(w: &World, roster: &[usize]) -> [f64; crate::positions::POSITION_COUNT] {
     let mut by: [Vec<f64>; crate::positions::POSITION_COUNT] = Default::default();
     for &i in roster {
         by[w.people[i].player.position.index()].push(w.people[i].player.overall());
@@ -1062,9 +1139,8 @@ pub(crate) fn college_camp_mood(w: &mut World, roles: &[(usize, PlayingTime)]) {
             let first = super::eligibility::school_year(p, next) <= 1;
             let exp =
                 expected(self_view(p), bars[p.player.position.index()]) - if first && p.stars < 4 { 0.3 } else { 0.0 };
-            let amb = p.player.personality.traits.z(Trait::Ambition);
             let parts = Parts {
-                role: clamp((role_value(role) - exp) * (0.8 + 0.4 * amb), -1.0, 1.0),
+                role: clamp((role_value(role) - exp) * role_care(p), -1.0, 1.0),
                 win,
                 money: 0.0,
                 life: 0.5 * (p.bg.stability - 10.0) / 10.0,
@@ -1075,7 +1151,7 @@ pub(crate) fn college_camp_mood(w: &mut World, roles: &[(usize, PlayingTime)]) {
             };
             read(&mut w.people[i], coach, motivation, parts);
         }
-        settle_room(w, Room::College(k), &roster, &role_of);
+        settle_room(w, Room::College(k), &roster, &role_of, win);
     }
     let mut read_ids: Vec<usize> = role_of.keys().copied().collect();
     read_ids.sort_unstable();
@@ -1135,6 +1211,9 @@ pub(crate) fn hs_camp_mood(w: &mut World, schools: &[usize], roles: &[(usize, Pl
     }
     read_ids.sort_unstable();
     super::folk::talks::reapply(w, &read_ids);
+    for &s in schools {
+        super::folk::season_mood::school_camp(w, s);
+    }
 }
 
 /// A pro's pay a year against what he thinks he is worth: the league's
@@ -1199,6 +1278,23 @@ fn club_trust(p: &mut Person, role: f64, pay: f64) {
     c.trust = clamp(x, 0.0, 1.0);
 }
 
+/// A pro's role by his place on his club's depth chart.
+fn club_role(w: &World, t: usize, i: usize) -> PlayingTime {
+    let p = &w.people[i];
+    if p.pro.as_ref().is_some_and(|c| c.status == Status::PracticeSquad) {
+        return PlayingTime::PracticeSquad;
+    }
+    let slot = w.clubs[t].depth[p.player.position.index()].iter().position(|&j| j == i).unwrap_or(99);
+    let s = crate::league::depth_slots(p.player.position);
+    if slot < s.starters {
+        PlayingTime::Starter
+    } else if slot < s.starters + s.rotation {
+        PlayingTime::Rotation
+    } else {
+        PlayingTime::Backup
+    }
+}
+
 /// NFL camp's mood read (topics 3 and 4): role against his own view, last
 /// season's record, his pay against his market (greed weights it), the
 /// room; then each club's captains and team mood. The year's support
@@ -1234,25 +1330,10 @@ pub(crate) fn pro_mood(w: &mut World) {
             let (close, cold) = bond_parts(w, &roster, coach, i, &mut colds);
             let p = &w.people[i];
             let c = p.pro.as_ref().unwrap();
-            let role = match c.status {
-                Status::PracticeSquad => PlayingTime::PracticeSquad,
-                _ => {
-                    let depth = &w.clubs[t].depth[p.player.position.index()];
-                    let slot = depth.iter().position(|&j| j == i).unwrap_or(99);
-                    let s = crate::league::depth_slots(p.player.position);
-                    if slot < s.starters {
-                        PlayingTime::Starter
-                    } else if slot < s.starters + s.rotation {
-                        PlayingTime::Rotation
-                    } else {
-                        PlayingTime::Backup
-                    }
-                }
-            };
+            let role = club_role(w, t, i);
             roles.insert(i, role);
             let (apy, worth) = pay_and_worth(w, i).unwrap_or((0.0, 0.0));
             let money = if worth <= 0.0 { 0.0 } else { clamp(apy / worth - 1.0, -1.0, 0.5) };
-            let amb = p.player.personality.traits.z(Trait::Ambition);
             // A rookie taken after round 2, or undrafted, knows he is
             // earning his place, as a college freshman under four stars
             // does; and a role at least as big as he thinks he deserves is
@@ -1265,7 +1346,7 @@ pub(crate) fn pro_mood(w: &mut World) {
             let got = role_value(role);
             let lift = if got >= exp { 0.2 } else { 0.0 };
             let parts = Parts {
-                role: clamp((got - exp + lift) * (0.8 + 0.4 * amb), -1.0, 1.0),
+                role: clamp((got - exp + lift) * role_care(p), -1.0, 1.0),
                 win,
                 money,
                 life: 0.5 * (p.bg.stability - 10.0) / 10.0,
@@ -1279,7 +1360,7 @@ pub(crate) fn pro_mood(w: &mut World) {
             club_trust(&mut w.people[i], role, money);
         }
         read_ids.extend_from_slice(&roster);
-        settle_room(w, Room::Club(t), &roster, &roles);
+        settle_room(w, Room::Club(t), &roster, &roles, win);
     }
     read_ids.sort_unstable();
     super::folk::talks::reapply(w, &read_ids);
@@ -1386,6 +1467,40 @@ pub(crate) fn room_read(w: &World, team: super::folk::Team) -> Option<RoomRead> 
     Some(RoomRead { votes: v, strict, n })
 }
 
+/// A man's vote on the day: his score and the room's own noise, one draw a
+/// man a season, so whoever just missed at camp is still the next man when
+/// a place opens (`folk::captain::day`).
+fn ballot(w: &World, room: Room, strict: bool, i: usize, role: Option<PlayingTime>) -> f64 {
+    vote_score(w, room, strict, i, role)
+        + 1.5 * key_normal(w.options.seed as u64 ^ 0xCA97 ^ (w.year as u64) << 20, i as u64)
+}
+
+/// The vote held today for a captain's place that opened in season
+/// (`folk::captain`): every votable man on the roles they play now, best
+/// first. `strict`: the head coach picks. `ballots`: as it comes out, else
+/// as the staff reads the room beforehand (no noise).
+pub(crate) fn room_vote(w: &World, team: super::folk::Team, strict: bool, ballots: bool) -> Vec<usize> {
+    let room = match team {
+        super::folk::Team::College(k) => Room::College(k),
+        super::folk::Team::Nfl(t) => Room::Club(t),
+        _ => return Vec::new(),
+    };
+    let roster = team.roster(w);
+    let mut v: Vec<(usize, f64)> = roster
+        .iter()
+        .filter(|&&i| votable(w, room, roster.len(), i))
+        .map(|&i| {
+            let role = match room {
+                Room::College(_) => w.people[i].last_role,
+                Room::Club(t) => Some(club_role(w, t, i)),
+            };
+            (i, if ballots { ballot(w, room, strict, i, role) } else { vote_score(w, room, strict, i, role) })
+        })
+        .collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.into_iter().map(|x| x.0).collect()
+}
+
 /// The room (topic 4): standing from role, years, star status and the
 /// quarterback spot; captains voted on leadership, standing, play and ego
 /// (ego wins some early votes, Grijalva 2015), or picked by a strict head
@@ -1401,7 +1516,15 @@ pub(crate) fn room_read(w: &World, team: super::folk::Team) -> Option<RoomRead> 
 /// rotation player +1.25 (proposed, not confirmed): seed 1 played on to
 /// fall camp 2026 votes 92% starters, 5% rotation players and 2.7%
 /// backups or redshirts.
-fn settle_room(w: &mut World, room: Room, roster: &[usize], roles: &std::collections::HashMap<usize, PlayingTime>) {
+///
+/// `last`: last season's record as the mood read took it (-1 to 1).
+fn settle_room(
+    w: &mut World,
+    room: Room,
+    roster: &[usize],
+    roles: &std::collections::HashMap<usize, PlayingTime>,
+    last: f64,
+) {
     let (coach, n) = match room {
         Room::College(k) => (w.programs[k].head_coach, CAPTAINS.0),
         Room::Club(t) => (w.nfl[t].head_coach, CAPTAINS.1),
@@ -1411,10 +1534,7 @@ fn settle_room(w: &mut World, room: Room, roster: &[usize], roles: &std::collect
     let mut votes: Vec<(usize, f64)> = roster
         .iter()
         .filter(|&&i| votable(w, room, roster.len(), i))
-        .map(|&i| {
-            let v = vote_score(w, room, strict, i, role(i));
-            (i, v + 1.5 * key_normal(w.options.seed as u64 ^ 0xCA97 ^ (w.year as u64) << 20, i as u64))
-        })
+        .map(|&i| (i, ballot(w, room, strict, i, role(i))))
         .collect();
     votes.sort_by(|a, b| b.1.total_cmp(&a.1));
     let mut captains: Vec<usize> = votes.iter().take(n).map(|x| x.0).collect();
@@ -1427,6 +1547,51 @@ fn settle_room(w: &mut World, room: Room, roster: &[usize], roles: &std::collect
     if super::folk::Team::seat(w) == Some(team) {
         super::folk::captain::name(w, team, &votes, strict, &mut captains);
     }
+    let taken = super::folk::talks::team_mood(w, team);
+    let mood = room_mood(w, room, roster, &captains, &role);
+    match room {
+        Room::College(k) => {
+            w.programs[k].team_mood = mood;
+            w.programs[k].captains = captains;
+        }
+        Room::Club(t) => {
+            w.clubs[t].team_mood = mood;
+            w.clubs[t].captains = captains;
+        }
+    }
+    // The season to come is read against this camp (`folk::season_mood`).
+    super::folk::season_mood::camp(w, team, last, (taken, mood), roster, roles);
+    if super::folk::Team::seat(w) == Some(team) {
+        super::folk::captain::named(w, team);
+    }
+}
+
+/// The room's mood today, from its men's moods, its captains and each
+/// man's role: what `settle_room` sets at camp and the season reads again
+/// after every game (`folk::season_mood`).
+pub(crate) fn room_now(
+    w: &World,
+    team: super::folk::Team,
+    roster: &[usize],
+    role: &dyn Fn(usize) -> Option<PlayingTime>,
+) -> Option<f32> {
+    let (room, captains) = match team {
+        super::folk::Team::College(k) => (Room::College(k), &w.programs[k].captains),
+        super::folk::Team::Nfl(t) => (Room::Club(t), &w.clubs.get(t)?.captains),
+        _ => return None,
+    };
+    Some(room_mood(w, room, roster, captains, role))
+}
+
+/// The men's moods weighted by their standing, a sour room damped by the
+/// captains who hold it, and what the building adds.
+fn room_mood(
+    w: &World,
+    room: Room,
+    roster: &[usize],
+    captains: &[usize],
+    role: &dyn Fn(usize) -> Option<PlayingTime>,
+) -> f32 {
     let standing = |i: usize| room_base(w, room, i) + role_standing(role(i));
     let (mut sum, mut wsum) = (0.0, 0.0);
     for &i in roster {
@@ -1453,20 +1618,7 @@ fn settle_room(w: &mut World, room: Room, roster: &[usize], roles: &std::collect
         Room::College(k) => super::capital::rooms::mood_lift(&w.programs[k]),
         Room::Club(t) => super::capital::nfl::mood_lift(&w.capital, t),
     };
-    let mood = clamp(mood * 1.5 + rooms, -1.0, 1.0) as f32;
-    match room {
-        Room::College(k) => {
-            w.programs[k].team_mood = mood;
-            w.programs[k].captains = captains;
-        }
-        Room::Club(t) => {
-            w.clubs[t].team_mood = mood;
-            w.clubs[t].captains = captains;
-        }
-    }
-    if super::folk::Team::seat(w) == Some(team) {
-        super::folk::captain::named(w, team);
-    }
+    clamp(mood * 1.5 + rooms, -1.0, 1.0) as f32
 }
 
 /// What his mood and his room give development (topics 3 and 4): his own
@@ -1708,6 +1860,12 @@ pub(crate) fn pro_arrests_day(w: &mut World, d: Date) {
         })
         .collect();
     for (i, kind) in new {
+        // A bet on the league's games is an act in the infractions store
+        // (`infractions::acts`, `nfl_year`), found and ruled on there; the
+        // draw stays so every other kind keeps its real share.
+        if kind == Trouble::Gambling {
+            continue;
+        }
         let guilty = matches!(kind, Trouble::Ped | Trouble::Gambling | Trouble::Dui)
             || key_uniform(seed ^ 0x9117, i as u64) < 0.45;
         let weeks =
@@ -1780,10 +1938,42 @@ pub(crate) fn pro_trouble_week(w: &mut World, d: Date) {
 /// guarantee voided where the deal says so, and a team that cuts a
 /// low-value player over a serious case.
 fn rule(w: &mut World, d: Date, case: &Case) {
+    let roll = key_uniform(w.options.seed as u64 ^ 0x2017 ^ d.0 as u64, case.person as u64);
+    given(w, d, case, games_for(case.kind, w.year, case.guilty, roll), roll);
+}
+
+/// The league office opened a case on a pro (`infractions::league`): a bet
+/// on its games comes out through someone who knew, not through a police
+/// blotter. It is on his record, in the news and on his mind like any case.
+pub(crate) fn league_opened(w: &mut World, i: usize, kind: Trouble, d: Date) {
+    let Some(c) = w.people[i].pro.as_mut() else { return };
+    let again = c.case.is_some_and(|pc| pc.recent(d) > 0.0);
+    c.case = Some(PastCase { kind, day: d, games: None, again });
+    let team = c.team;
+    let age = w.people[i].row_age();
+    w.people[i].note(format!("Off-field trouble at {age}: {}.", kind.words()));
+    let year = w.year;
+    w.market.year_mut(year).trouble += 1;
+    super::folk::talk_points::arrest_mood(w, i);
+    if w.recording {
+        let who = pro::describe(w, i);
+        market::post(w, d, team, Some(i), Loudness::Medium, Kind::News, format!("{who}: {}.", kind.words()));
+    }
+}
+
+/// The league office's ruling on a case it opened: his games (none when
+/// nothing could be proven), carried like every suspension.
+pub(crate) fn league_ruled(w: &mut World, i: usize, games: u32) {
+    let d = w.today;
+    let Some(pc) = w.people[i].pro.as_ref().and_then(|c| c.case) else { return };
+    let case = Case { person: i, kind: Trouble::Gambling, ruling: d, guilty: games > 0, opened: pc.day };
+    given(w, d, &case, games, 1.0);
+}
+
+/// A ruling lands: his games, his pay, the news, and what his club does.
+fn given(w: &mut World, d: Date, case: &Case, games: u32, roll: f64) {
     let year = w.year;
     let i = case.person;
-    let roll = key_uniform(w.options.seed as u64 ^ 0x2017 ^ d.0 as u64, i as u64);
-    let games = games_for(case.kind, year, case.guilty, roll);
     let Some(c) = w.people[i].pro.as_mut() else { return };
     c.exempt = 0;
     record_ruling(c, case, d, games);
@@ -1821,6 +2011,10 @@ fn rule(w: &mut World, d: Date, case: &Case) {
         Kind::News,
         format!("{who} is suspended {games} games ({}).", case.kind.words()),
     );
+    // The league's personal conduct policy keeps its own record of it.
+    if matches!(case.kind, Trouble::Assault | Trouble::Domestic | Trouble::Weapons | Trouble::Theft) {
+        super::infractions::league::conduct(w, i, case.kind.words(), case.opened, games);
+    }
     // A team cuts a fringe player over a violent case (post-2014 more often).
     if let Some(t) = team
         && matches!(case.kind, Trouble::Domestic | Trouble::Assault | Trouble::Weapons)

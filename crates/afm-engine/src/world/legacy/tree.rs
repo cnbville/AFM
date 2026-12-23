@@ -154,7 +154,7 @@ fn node(w: &World, c: usize, generation: u8, parent: Option<u32>, mine: Option<E
             let line = if head {
                 format!("HC {place}, {}-{}", co.wins, co.losses)
             } else if mine == Some(j.employer) {
-                format!("Your {}, {}", short_role(j.role), super::seasons_words(w.year - j.since + 1))
+                format!("Your {}, {}", short_role(j.role), super::seasons_words(j.season_no(w.year)))
             } else {
                 format!("{}, {place}", short_role(j.role))
             };

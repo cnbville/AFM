@@ -9,6 +9,7 @@
 //! `Member` lists, each carrying the person's index), so the strength,
 //! need and draft logic read real players.
 
+pub mod asks;
 pub mod bargain;
 pub mod cfl;
 pub mod games;
@@ -177,6 +178,10 @@ pub struct ProCareer {
     pub hold: market::Hold,
     /// Asked for a trade.
     pub wants_out: bool,
+    /// The request itself: why, the club's answer, whether it is out
+    /// (`asks`). Kept a while after he takes it back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ask: Option<asks::Ask>,
     /// A restricted free agent's tender until the offer sheet deadline.
     pub rfa: Option<money::Tender>,
     /// The team he last left (comp picks, waivers, loyalty).
@@ -265,6 +270,7 @@ impl ProCareer {
             trust: 1.0,
             hold: market::Hold::None,
             wants_out: false,
+            ask: None,
             rfa: None,
             former: None,
             expired: false,
@@ -509,10 +515,17 @@ pub(crate) fn grade(w: &World, t: usize, i: usize) -> f64 {
     let p = &w.people[i];
     // A kicker's kicks count with his rating (realism audit item 18).
     let ovr = kicks::seen(w, i);
-    let seasons = p.pro.as_ref().map_or(0, |c| c.seasons.len()) as f64;
-    let skill = w.nfl.get(t).map_or(10.0, |x| x.draft_skill);
-    let sd = crate::career::draft_board_noise(skill) * 0.6 / (1.0 + 0.4 * seasons);
+    let sd = read_doubt(w, t, i);
     ovr + sd * key_normal(w.options.seed as u64 ^ 0x6A0E ^ (t as u64) << 40, p.player.id as u64 ^ (w.year as u64) << 32)
+}
+
+/// How far team `t`'s read of player `i` can be off (one standard
+/// deviation on the rating scale, `grade`'s misread): wider for a GM with a
+/// weaker eye, narrower for every season of pro tape on him.
+pub(crate) fn read_doubt(w: &World, t: usize, i: usize) -> f64 {
+    let seasons = w.people[i].pro.as_ref().map_or(0, |c| c.seasons.len()) as f64;
+    let skill = w.nfl.get(t).map_or(10.0, |x| x.draft_skill);
+    crate::career::draft_board_noise(skill) * 0.6 / (1.0 + 0.4 * seasons)
 }
 
 /// Orders a team's active players at each position by its view of them:
@@ -1377,6 +1390,10 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             } else if d > y.veterans_report && d <= y.super_bowl && d.weekday() == crate::calendar::Weekday::Tue {
                 market::holdouts(w, d, false);
             }
+            // Trade requests: who asks, what his club says (`asks`).
+            if d.weekday() == crate::calendar::Weekday::Tue {
+                super::clock::timed("pro asks", || asks::week(w, d));
+            }
             if d == y.nfl_kickoff {
                 // From the first game every contract counts against the cap.
                 market::cap_moves(w, d, false);
@@ -1438,6 +1455,17 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             if d == y.trade_deadline.date.add(-4) || d == y.trade_deadline.date {
                 trades::trade_window(w, d, trades::Window::Deadline);
                 changed = true;
+            }
+            // The agents of the men allowed to look for a trade call around.
+            if d.weekday() == crate::calendar::Weekday::Tue || d == y.trade_deadline.date {
+                let window = if d >= y.trade_deadline.date.add(-4) {
+                    trades::Window::Deadline
+                } else if d >= y.nfl_kickoff {
+                    trades::Window::Season
+                } else {
+                    trades::Window::Offseason
+                };
+                changed |= asks::shop(w, d, window);
             }
         }
         hour::DEADLINE => {
@@ -1693,7 +1721,7 @@ pub(crate) fn release_with(w: &mut World, i: usize, d: Date, why: &str, june1: b
     c.expired = false;
     c.rfa = None;
     c.hold = market::Hold::None;
-    c.wants_out = false;
+    c.clear_ask();
     c.ideal = None;
     w.clubs[t].roster.retain(|&x| x != i);
     let id = w.people[i].player.id;
@@ -1911,7 +1939,7 @@ fn camp(w: &mut World, d: Date) {
             let p = &w.people[i];
             let Some(t) = p.pro.as_ref().and_then(|c| c.team) else { continue };
             let Some(room) = Room::of(p.player.position) else { continue };
-            if !w.seat_club(t) {
+            if !(w.seat_club(t) && w.controls(p.player.position)) {
                 rooms.entry((t, room)).or_default().push(i);
             } else {
                 // Your club's rooms are yours, but what he brought from his

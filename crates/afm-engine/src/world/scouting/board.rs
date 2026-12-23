@@ -146,9 +146,12 @@ pub fn seat_grades(w: &World) -> HashMap<u32, f64> {
     if raw.is_empty() {
         return HashMap::new();
     }
+    let picks = coming_slots(w).len();
     let align = crate::level_rating::PositionAligner::for_draft(
         &raw,
-        crate::world::recruiting::full_draft(w, coming_slots(w).len()),
+        crate::world::recruiting::full_draft(w, picks),
+        &crate::league::demand(&w.nfl),
+        picks,
     );
     let mut aligned: Vec<(usize, f64)> = pool
         .iter()

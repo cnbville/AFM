@@ -2046,6 +2046,38 @@ Measured with `AFM_GAPS=1 match_check`, seed 1, old and new on the same games (2
 
 Points barely move (NFL 26.42 to 26.45, FBS 25.34 to 25.55, high school 21.19 to 21.30): the leader now runs a play where it knelt too early, and kicks on fourth down where it gave the ball back. What is left: the second quarter's kneels (NFL 0.216 a team game, real 0.176; `kneel_time`, lane EG4's sizes) and FBS's 1.16 a team game, against a real count that writes many kneels as runs (cfbfastR's named kneels 0.43); both in `GAPS.md`.
 
+## Kneeling when not ahead (match rules gap 1, 2026-12-22)
+
+A tied side late, or any side before halftime, could kneel four times and hand the ball over in kicking range. In 3,200 even NFL games 64 tied sides did it in the fourth quarter and 121 sides did before halftime. In 1,424 real NFL games (nflverse 2021-25, `data/real-world/scripts/kneel_half.py`) none of the 519 kneels late in a half gave the ball away.
+
+**The causes** (`game/flow.rs`):
+- `should_kneel` and `last_call` asked a side that wasn't ahead only for the spot and the time. The leader's sum (`kneels_out`) counts the downs left and the other side's timeouts, and they didn't read it.
+- The defense called its timeouts after a kneel at every play's rate. Real defenses stopped the clock after 2 of 264 such second-quarter kneels: the offense only kneels when it works.
+- A tied side started 12 seconds sooner than one before halftime. Real sides don't (28 of 98 knelt, 31 by the second quarter's own habit).
+
+**The fix:**
+- **The same sum for everyone** (`kneels_half`): a side kneels only when that runs the half out. Its last down is a deep ball that takes 6 seconds, as real sides do it. A side that can't kneel it out runs its usual plays and punts on fourth down, as real ones do.
+- **Fourth down with 6 seconds or less, too far for a Hail Mary** (`Last::Heave`): a deep ball. Real sides in their own half there threw 30 times and knelt once, at 0:01.
+- **The defense** keeps its timeout after a kneel when stopping the clock wouldn't get it the ball.
+- **When to start** (`kneel_time`): fitted to 1,258 real first downs. Half kneel with 15 s left at their own 25, about 0.8 s sooner a yard farther back, with a spread of 7.8 s (4 before). Tied is the same.
+- No kneel for a safety from his own goal line.
+
+**What it does** (each team against its own copy, seed 41, 3,200 NFL games and 1,600 at FBS and high school, before > after on the same games):
+
+| | NFL | real NFL | FBS | HS |
+|---|---|---|---|---|
+| kneels that gave the ball away, tied late | 64 > 0 | 0 | 25 > 0 | 26 > 0 |
+| the same before halftime | 121 > 0 | 0 | 72 > 0 | 61 > 0 |
+| second-quarter kneels a team game | 0.229 > 0.157 | 0.166 | 0.298 > 0.181 | 0.254 > 0.145 |
+| games tied with 2:00 left that go to overtime | 20% > 33% | 26% (88 games) | 27% > 29% | 19% > 32% |
+| points a team game | 24.35 > 24.30 | | 24.31 > 24.06 | 19.74 > 19.98 |
+
+`AFM_GAPS=1 match_check` counts them ("4th-down kneels by a side not ahead"); on its own league the second quarter's kneels are 0.154 a team game (real 0.176, 2022-24).
+
+**What is left.** On second and third down with 6 seconds or less a side in its own half kneels 85% of the time (real 22%, 58 snaps): real sides throw there. NFL games with a 3-point lead at 2:00 reach overtime 13% of the time (8% before, real 20%), from fourth downs and late drives, which are their own gaps.
+
+Sizes proposed, not confirmed.
+
 ## The QB's reads and the receivers (scheme-fit lane SF4, items 5, 6 and 25, 2026-11-19)
 
 Design: `docs/design/scheme-fit.md`, items 5, 6 and 25, in Cain's words: Decisions makes a better passer, not just a careful one, keeping the split (Football IQ stays the pre-snap and protection read, Decisions becomes picking the right throw); route running and hands drive a receiver's results ("absolutely, that diversity is pivotal"); and the quarterback feeds his receivers by their receiving. The targets: fewer picks without losing depth, and more points; route running beats zone too; hands decide drops and contested balls at their real size; speed pays deep and after the catch, not in separation; height pays in contested catches and the red zone; who is looked at first reads hands, routes and getting open, each man against his own position's typical starter. Built on lanes SF1 and SF2 and engine gaps items 29 and 30 (main dcdde89), measured again over main 36b6367 (minor bugs 409-412, the play action leftovers, and the recentred 14-year-old habits, which redraw every synthetic roster's flaws), over main 569e61f, which brings engine gaps lane EG2 (ball security: live fumbles, fumbled snaps, strip sacks), over main a7c9bf6, which brings lane EG5 (each level's rule book and the flags), over main 0972bef, which brings lane EG3 (the kicking game), and over main b4c6206, which brings lane EG4 (the end of halves: the Hail Mary, laterals and the clock); every number below is over b4c6206. Merging EG4 in turned up minor bug 423, fixed here after the measuring; the fix moves nothing else (below). It takes SF2's hand-off: the second tight end out-drew the first in 13 personnel. How it works: `docs/reference/how-it-works/match-engine.md` (the first read, the window, the reaction to the throw, the catch point). Every size is Claude's, proposed, not confirmed.
@@ -6395,6 +6427,102 @@ A world's teams throw deep on 16.1% of first and 10 (real 15.9%; 12.0% before) a
 **What is left.**
 - Points are still 3% under real in a world. Its drives are short of real's number (11.0 a team game, real 12.0): its runs succeed too often (5.8 yards a carry, real 5.12), so it punts too little, and it throws too few picks (0.60 a team game, real 0.80).
 - Too many catches 6 to 10 yards downfield (25% of them, real 17%), and long catches gain too little after the catch (5.2 yards past 30, real 7.0).
-- The test league throws and scores less than a world's teams at FBS, so size passing on both.
+- The test league threw and scored less than a world's teams at FBS. Fixed the same day: "The test league is built like a world", below.
 
 Sizes proposed, not confirmed.
+
+## The test league is built like a world (2026-12-22)
+
+**The gap.** The 32 test teams every engine lane is sized on played differently from a career's teams: the NFL test league took 1.8 sacks a team game where two built worlds' clubs took 2.4 to 3.0, and FBS teams ran for 5.2 yards a carry against 5.8 to 6.0. A size that put the test league at real put careers over it.
+
+**The cause.** The test men were not built like a world's. `game::synthetic` takes one elite shape per position and scales it down until the overall is right, so a man had the right overall on the wrong body and skills. A world makes athletes first, lets coaches place them and grows them year by year. World NFL passers start at Speed 47 and Strength 81; the test league's had 65 and 55. Over every watched rating of every starter the mean gap was 6.5 points at the NFL, 7.2 at FBS, 7.0 at FCS and 8.3 in high school. The test staffs were also weaker than a career's (reading and adapting 12 to 14 against 15 to 16) and gave no style, no orders and no coached habits.
+
+**The fix** (`afm_tools::league`, only tools; no career's game changes).
+- Every man comes out of the class sim (`career::watch_cohort`), the model a world runs on: made, placed, coached, recruited and drafted, seen as he goes into a season at the level. The class sim now coaches his habits as a world's staffs do (`career.rs`, `habit_staff`); its ratings don't move.
+- Teams are filled to a world's depth chart (`league_chart.rs`): what the first, second and third man at each position are rated, how many men a team carries, the staff's ratings, schemes and shells, and how long a line has played together. Measured with `league_check table` on worlds 661 and 659 (high school and the small colleges on 661).
+- `AFM_OLD_LEAGUE=1` gives the old league back, to read an older number again.
+
+**What it does** (`match_check`, 1,600 games; test leagues on seeds 1 and 2 averaged, each world on seed 1; main a3e35dc). Of the numbers that sat 3% or more from the worlds' before or after, the new league is nearer on 181 of 245 at the NFL, 197 of 234 at FBS and 237 of 263 in high school. The starters' mean gap is 3.4 points at the NFL and 2.0 at FBS, mostly the luck of 32 teams.
+
+| NFL | Before | Now | Worlds 661 and 659 | Real |
+|---|---|---|---|---|
+| Points a team game | 25.1 | 23.6 | 22.6 and 26.2 | 22.5 |
+| Yards a carry | 4.83 | 4.84 | 5.01 and 5.27 | 4.50 |
+| Completion | 66.3% | 64.1% | 62.4% and 64.6% | 64.5% |
+| Sacks a team game | 1.76 | 2.66 | 2.96 and 2.42 | 2.41 |
+| Sack rate | 5.0% | 7.4% | 8.8% and 7.1% | 6.8% |
+| Pressure rate | 24.0% | 30.3% | 32.2% and 29.2% | 22.2% |
+| Third downs converted | 42.4% | 38.1% | 37.7% and 40.9% | 39.8% |
+| Punts a team game | 3.21 | 3.97 | 4.06 and 3.47 | 3.88 |
+| Fumbles lost | 0.43 | 0.42 | 0.51 and 0.47 | 0.45 |
+| Scrambles | 3.5% | 2.9% | 2.7% and 2.7% | 4.9% |
+
+| FBS | Before | Now | Worlds 661 and 659 | Real |
+|---|---|---|---|---|
+| Points a team game | 24.4 | 26.7 | 26.1 and 28.2 | 27.0 |
+| Yards a carry | 5.21 | 5.64 | 5.81 and 5.95 | 5.12 |
+| Completion | 61.4% | 59.9% | 57.8% and 58.4% | 60.6% |
+| Sacks a team game | 1.86 | 2.45 | 2.53 and 2.48 | 2.00 |
+| Sack rate | 5.7% | 7.7% | 8.1% and 7.8% | - |
+| Pressure rate | 30.2% | 32.2% | 33.7% and 32.5% | - |
+| Third downs converted | 40.9% | 41.3% | 40.2% and 41.7% | 40.3% |
+| Punts a team game | 3.78 | 3.72 | 3.80 and 3.65 | - |
+| Fumbles lost | 0.46 | 0.48 | 0.52 and 0.52 | - |
+| Scrambles | 4.3% | 3.4% | 3.9% and 3.5% | - |
+
+| High school | Before | Now | Worlds 661 and 659 | Real |
+|---|---|---|---|---|
+| Points a team game | 21.7 | 20.1 | 21.0 and 20.6 | - |
+| Yards a carry | 6.02 | 6.45 | 6.44 and 6.45 | - |
+| Completion | 58.2% | 55.6% | 55.4% and 54.8% | - |
+| Sacks a team game | 1.79 | 3.10 | 2.78 and 2.78 | - |
+| Sack rate | 7.9% | 12.8% | 10.8% and 10.9% | - |
+| Pressure rate | 36.4% | 42.7% | 38.0% and 38.7% | - |
+| Third downs converted | 40.6% | 37.6% | 38.3% and 37.8% | - |
+| Punts a team game | 2.97 | 3.29 | 3.29 and 3.36 | - |
+| Fumbles lost | 0.35 | 0.39 | 0.38 and 0.38 | - |
+| Scrambles | 4.2% | 3.3% | 2.8% and 2.9% | - |
+
+**What this says about the engine's sizes.** Sizes set on the old league leave a career with too many sacks and pressures and too many long runs. Measure these again on the new league, and don't trust a test-league number written before this date:
+- The pass rush and protection: the four-man rush, the race up the arc and the hit as he throws (lane D1), inside rushers and blitzers, the passing-down front, throwaways and getting away.
+- The runs: the run block, the second level and the open-field tackle (long runs).
+- Passing sizes read on the test league alone; the ones checked on a world's teams too stand.
+- The coaches' and staffs' tables (`call_values.csv`, `roster_values.csv`, `fit_values.csv`) and the value tables. The value measure still plays the old men (`fit/`), since its typical team is the engine's own.
+- The analysts' models: expected completions (`XCOMP`) sit 3.8 points over high school throws, 1.9 over FBS's and 1.1 over FCS's on men like a world's (NFL 0.1), so a career's CPOE reads low there; expected yards, pass rate and the fourth-down tables were fitted the same way.
+
+**Left.**
+- The engine's own typical men (`synthetic::typical`, `typical_starter`) are still the old shapes. They are part of how a career's games play, so they stay until the sizes move with them (`GAPS.md`).
+- High school passers are sacked on 12.8% of dropbacks here against 10.8% on the worlds' teams, college passers complete 1 to 2 points more, and the NFL league is flagged 0.5 less a team game.
+
+Sizes proposed, not confirmed.
+
+## The 2026 rule books and Texas's overtime (2026-12-22)
+
+**Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.
+
+**What changed on the field in 2026.**
+- **College:** offensive pass interference is 10 yards (15 before). A man's first targeting foul of a season costs him only the game he is in, his second the next game's first half too, a third or later the whole next game. A coach has two challenges and gets a third by winning one (one challenge before). A team that makes a fair catch may kick a free kick through the uprights, as the NFL and high school have always had it.
+- **The NFL:** either team may declare an onside kick at any time (only a trailing one in 2025, and only in the fourth quarter in 2024). The receiving team keeps five men on the setup line, not six (seven in 2024). A touchback on a kick from the 50 comes out to the 20. A kick out of bounds or short of the landing zone is spotted 25 yards from the kick, wherever a foul moved it (it was always the 40).
+- **Texas high schools:** the NCAA's overtime from the 25, its touchback and fair catch on kickoffs, its two-minute timeout from 2025 and its fair catch kick from 2026, and no running clock on a big lead. **Massachusetts through 2018:** the NCAA's overtime.
+
+**How it works.** Each is read off the season's own book (`game/rules.rs`, `Rules::for_year`, `high_school`, `setup_line`, `touchback_from`, `onside_declared`, `fair_catch_kick`; `game/fouls.rs`, `penalty`, `kick_out_spot`; `game/live.rs`, `Replay`; `world/folk/rules.rs`, `carries_half`), so a 2025 game still plays 2025's. The facts by season are in `docs/reference/how-it-works/match-engine.md`.
+- The NFL's third challenge has come after one win since 2024, not two; the engine asked for two in every season.
+- An onside kick that has to be declared surprises nobody, so NFL staffs no longer try one on the look and your plan doesn't offer it.
+- A kicker whose leg reaches past the end line with yards to spare, as from the 50 after a foul, kicks it out of the back (`THROUGH`). He used to aim five yards deep from anywhere.
+- The win chance starts a Texas overtime from the 25 too.
+
+**What it does** (`match_check` at 1,600 games, seed 3; the kick through the end zone came after these runs).
+
+| | before the setup line | 2026 | 2025 | 2024 | real 2025 |
+|---|---|---|---|---|---|
+| NFL points a team game | 24.92 | 24.80 | 24.97 | 24.37 | 22.51 (2021-25) |
+| NFL kickoff return | 27.1 | 27.5 | 27.5 | 27.4 | 25.9 |
+| NFL kickoff touchbacks | 27.7% | 27.6% | 28.2% | 25.5% | 22.0% |
+
+FBS games score 24.73 a team game under 2026's book and 24.64 under 2025's, with 48.2 penalty yards against 49.3. The number of men on the setup line barely moves the return; standing them on it, not spread through the zone, adds 0.4 yards.
+
+**What is left.**
+- A side weighs the fair catch kick only as a half runs out, never in the NFL's timed overtime, and a missed one isn't live for a return in the NFL.
+- Massachusetts's other rules of its own before 2019 aren't in the book.
+
+Proposed, not confirmed: where the men off the setup line stand, 15 seconds as the most time left for a staff's fair catch kick, `THROUGH` and `SHORT_TB` (a touchback at the 25 or worse is taken over a return), and the UIL taking each NCAA change the same season.

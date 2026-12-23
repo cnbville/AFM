@@ -463,7 +463,7 @@ fn rules_base(level: Level) -> f32 {
 /// coach and softer for a loose one, and a loose coach goes easier on a
 /// star (proposed, not confirmed).
 fn ai_week(w: &mut World, d: Date) {
-    let seat = Team::seat(w);
+    let seat = Team::run(w);
     let mut teams: Vec<Team> = Vec::new();
     if rules_season(w, Level::Nfl, d) {
         teams.extend((0..w.clubs.len()).map(Team::Nfl));
@@ -637,7 +637,7 @@ fn stranded(w: &mut World, team: Team, d: Date) {
 
 /// Weekly: your players break your rules, and your staff sees some of them.
 fn your_week(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     let level = team.level();
     if !w.folk.rules.set && w.folk.rules.rules.is_empty() {
         w.folk.rules = Rulebook { council: std::mem::take(&mut w.folk.rules.council), ..standard(level) };
@@ -1110,7 +1110,9 @@ pub(crate) fn carry_out(
     talks::mood_event(w, id, Reason::Discipline, dm);
     // You stood by him with a fair punishment: the bond's hard moment
     // (coach and player bonds, section 6). A dismissal leaves him.
-    if let Some(me) = w.career.as_ref().map(|k| k.coach) {
+    // (An assistant's head coach ruled: the moment is his.)
+    let ruler = w.your_boss().or(w.career.as_ref().map(|k| k.coach));
+    if let Some(me) = ruler {
         if resp == Response::Dismiss {
             super::bonds::left_him(w, id, Some(me), super::bonds::What::Cut);
         } else if gap.abs() <= 1 && room_gap.abs() <= 1 {
@@ -1142,7 +1144,9 @@ pub(crate) fn carry_out(
             }
         }
     }
-    w.folk.mine.hard = (w.folk.mine.hard + 0.04 * (sev - 2) as f32).clamp(-1.0, 1.0);
+    if Team::run(w).is_some() {
+        w.folk.mine.hard = (w.folk.mine.hard + 0.04 * (sev - 2) as f32).clamp(-1.0, 1.0);
+    }
     let reason = match over {
         Over::Rule(kind, _) => crate::text::lower(kind.name()),
         Over::Arrest { charge, .. } => charge.clone(),
@@ -1255,11 +1259,20 @@ pub(crate) fn carry_out(
         }
     }
     w.folk.cases.retain(|v| v.id != id || v.scene != s.id);
+    let yours = Team::run(w).is_some();
     let words = resp.words(level);
     s.outcome.push(format!(
         "{name}: {words}{extra}{}.{}",
-        if staff { ", by your staff's standard" } else { "" },
-        if uneven > 0 { " The room noticed you didn't treat it the way you treated the last one." } else { "" }
+        match (staff, yours) {
+            (false, _) => "",
+            (true, true) => ", by your staff's standard",
+            (true, false) => ", by the program's standard",
+        },
+        match (uneven > 0, yours) {
+            (false, _) => "",
+            (true, true) => " The room noticed you didn't treat it the way you treated the last one.",
+            (true, false) => " The room noticed it wasn't treated the way the last one was.",
+        }
     ));
     let mut pen = scene::pen(w, s, 3);
     let spk = super::voice::Speaker::player(w, i);
@@ -1589,12 +1602,14 @@ pub struct LeagueBook {
     /// rulings read their flags; a week of stand-in games keeps the old
     /// draw.
     pub engine: (bool, bool),
-    /// College players thrown out for targeting in a second half, with the
-    /// day: they sit their next college game's first half (dropped after
-    /// 400 days unserved: he left college football).
+    /// College players who sit their next college game's first half for
+    /// targeting, with the day: to 2025 anyone thrown out in a second half
+    /// (dropped after 400 days unserved: he left college football), from
+    /// 2026 a man's second foul of a season, in either half, and only
+    /// within that season (`carries_half`).
     pub half_out: Vec<(u32, Date)>,
     /// College targeting fouls this season: (year, player, count). From
-    /// 2019 a third sits his next game.
+    /// 2019 a third sits his next game, from 2026 every one after it too.
     pub strikes: Vec<(i32, u32, u8)>,
 }
 
@@ -1610,11 +1625,33 @@ pub struct Flagged {
     pub defenseless: bool,
 }
 
+/// Whether a college targeting ejection also sits the man's next game's
+/// first half (NCAA rule 9-1). To 2025 one in the second half did. From
+/// 2026 the first of a season costs him only the game he is in, his second
+/// the next game's first half whichever half it came in, and a third or
+/// later the whole next game (`league_week`). `before`: his targeting fouls
+/// already this season.
+fn carries_half(year: i32, second_half: bool, before: usize) -> bool {
+    if year >= 2026 { before == 1 } else { second_half }
+}
+
+/// A player's targeting fouls this season before today's: the ones the
+/// Tuesdays counted and the week's still waiting.
+fn fouls_so_far(book: &LeagueBook, year: i32, id: u32) -> usize {
+    let counted = book.strikes.iter().find(|x| x.0 == year && x.1 == id).map_or(0, |x| x.2 as usize);
+    let waiting = book
+        .flagged
+        .iter()
+        .filter(|f| f.id == id && f.level == Level::College && f.kind == crate::game::sim::FoulKind::Targeting)
+        .count();
+    counted + waiting
+}
+
 /// After a game on the engine (coach fire, item 4): who sat a first half
-/// has served it, a college player thrown out for targeting in the second
-/// half sits the next game's first half, and the flagged hits wait for the
-/// league office's Tuesday (`GameStats::hit_flags`). `served`: each side's
-/// first-half sitters.
+/// has served it, a college player thrown out for targeting sits the next
+/// game's first half where the season's rule carries it (`carries_half`),
+/// and the flagged hits wait for the league office's Tuesday
+/// (`GameStats::hit_flags`). `served`: each side's first-half sitters.
 pub(crate) fn game_flags(
     w: &mut World,
     level: Level,
@@ -1623,6 +1660,7 @@ pub(crate) fn game_flags(
     served: [&[u32]; 2],
 ) {
     let today = w.today;
+    let year = w.season_of(today);
     let book = &mut w.folk.discipline;
     for s in served {
         book.half_out.retain(|x| !s.contains(&x.0));
@@ -1633,7 +1671,11 @@ pub(crate) fn game_flags(
         _ => {}
     }
     for &f in flags {
-        if level == Level::College && f.ejected && f.second_half && !book.half_out.iter().any(|x| x.0 == f.id) {
+        if level == Level::College
+            && f.ejected
+            && carries_half(year, f.second_half, fouls_so_far(book, year, f.id))
+            && !book.half_out.iter().any(|x| x.0 == f.id)
+        {
             book.half_out.push((f.id, today));
         }
         // High school has no fines: only a disqualification counts.
@@ -1706,7 +1748,9 @@ fn league_week(w: &mut World, d: Date) {
     // 4): the rulings read them where the week's games ran there.
     let flagged = std::mem::take(&mut w.folk.discipline.flagged);
     let engine = std::mem::take(&mut w.folk.discipline.engine);
-    w.folk.discipline.half_out.retain(|x| x.1.add(400) > d);
+    // From 2026 the first half he owes goes with the season it came in.
+    let new_season = w.football_year_start(year);
+    w.folk.discipline.half_out.retain(|x| x.1.add(400) > d && (year < 2026 || x.1 >= new_season));
     if nfl_season && engine.0 {
         // The league office reviews the week's flagged hits: most are fined
         // on the schedule, doubled for a repeat, and a third hit on a
@@ -1818,9 +1862,9 @@ fn league_week(w: &mut World, d: Date) {
     }
     if cfb_season && engine.1 {
         // Targeting from the games (coach fire, item 4): every ejection on
-        // the record; a second-half one already sits the next game's first
+        // the record; one that carries already sits the next game's first
         // half (`game_flags`). From 2019 a third targeting foul in a season
-        // sits his next game (NCAA rule).
+        // sits his next game, from 2026 every later one too (NCAA rule).
         for f in flagged.iter().filter(|f| f.level == Level::College && f.kind == crate::game::sim::FoulKind::Targeting)
         {
             let n = match w.folk.discipline.strikes.iter_mut().find(|x| x.0 == year && x.1 == f.id) {
@@ -1833,14 +1877,19 @@ fn league_week(w: &mut World, d: Date) {
                     1
                 }
             };
-            let third = year >= 2019 && n == 3;
+            let third = year >= 2019 && n == 3 || year >= 2026 && n > 3;
             if !f.ejected && !third {
                 continue;
             }
             if third {
                 let until = after_games(w, f.team, 1);
                 if mine.contains(&f.id) {
-                    w.folk.out.push((f.id, until, "suspended a game: a third targeting foul this season".into()));
+                    let why = if n == 3 {
+                        "suspended a game: a third targeting foul this season"
+                    } else {
+                        "suspended a game: another targeting foul this season"
+                    };
+                    w.folk.out.push((f.id, until, why.into()));
                 } else {
                     w.folk.ai_out.insert(f.id, until);
                 }
@@ -1849,7 +1898,9 @@ fn league_week(w: &mut World, d: Date) {
                 date: d,
                 id: f.id,
                 level: Level::College,
-                what: if third {
+                what: if n > 3 && third {
+                    "suspended a game for another targeting foul".into()
+                } else if third {
                     "suspended a game for a third targeting foul".into()
                 } else {
                     "ejected for targeting".into()
@@ -1865,8 +1916,7 @@ fn league_week(w: &mut World, d: Date) {
         }
         w.folk.discipline.strikes.retain(|x| x.0 >= year);
     } else if cfb_season {
-        // Targeting: about 0.2 ejections a game. A second-half ejection
-        // carries into the first half of the next game.
+        // Targeting: about 0.2 ejections a game.
         let seat_prog = match seat {
             Some(Team::College(p)) => Some(p),
             _ => None,
@@ -2055,7 +2105,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         super::grades_rule::week(w, d);
     }
     // Rookie rituals at camp (P8).
-    if let Some(team) = Team::seat(w) {
+    if let Some(team) = Team::run(w) {
         let camp = match team.level() {
             Level::Nfl => w.dates.rookies_report.add(3),
             Level::College => w.dates.fall_camp.add(2),

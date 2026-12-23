@@ -25,7 +25,7 @@ pub(crate) fn yours(seat: Option<super::Seat>, e: &Event) -> bool {
         return true;
     }
     let own_team = e.nfl_team.is_some() && e.nfl_team == s.nfl_team;
-    let own_school = s.level == Level::College && e.program.is_some() && e.program == s.program;
+    let own_school = e.program.is_some() && e.program == s.college();
     if own_team || own_school {
         return true;
     }
@@ -121,7 +121,7 @@ pub fn ahead(w: &World, until: Date) -> Vec<BigDay> {
                         g.kind != super::schedule::GameKind::Regular
                             && g.date >= from
                             && g.date <= to
-                            && w.seat.is_some_and(|s| s.program == Some(g.home) || s.program == Some(g.away))
+                            && w.seat_college().is_some_and(|p| p == g.home || p == g.away)
                     })
                 })
         };
@@ -140,7 +140,7 @@ pub fn ahead(w: &World, until: Date) -> Vec<BigDay> {
         put(y.title_game, "The national title game.".into(), plays(y.title_game, y.title_game));
     }
     // Your own team's games with stakes (huge for a side, or for everyone).
-    if let (true, Some(c), Some(me)) = (college, w.college.as_ref(), seat.and_then(|s| s.program)) {
+    if let (true, Some(c), Some(me)) = (college, w.college.as_ref(), seat.and_then(|s| s.college())) {
         for g in c.games.iter().filter(|g| g.played.is_none() && g.date > w.today && g.date <= until) {
             let side = if g.home == me {
                 0

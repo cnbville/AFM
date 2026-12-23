@@ -416,7 +416,8 @@ pub fn due(w: &World, team: Team) -> Vec<(Date, String)> {
     match team.level() {
         Level::College => {
             if let Some((open, close)) = w.folk.window.map(|x| (x.1, x.2)) {
-                v.push((open, "The coaching-change transfer window opens for your players (15 days)".into()));
+                let days = open.days_to(close) + 1;
+                v.push((open, format!("The coaching-change transfer window opens for your players ({days} days)")));
                 v.push((close, "The coaching-change window closes".into()));
             }
             v.push((y.signing_day, "National signing day: the rest of the class signs".into()));

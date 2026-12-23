@@ -29,6 +29,7 @@ use crate::world::folk::claims::{self, Kind as Pk};
 use crate::world::folk::reach;
 use crate::world::folk::scene::{self, Kind, Scene, Who};
 use crate::world::folk::talks::{self, Subject, Topic};
+use crate::world::pro::asks;
 
 /// Why he comes to you.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -71,6 +72,13 @@ pub const DEADLINE_DAYS: i32 = 3;
 /// The mood under which a player who lost his job comes to you.
 pub const SNAPS_MOOD: f32 = -0.15;
 
+/// What reaches an assistant: a man he coaches about his snaps or trouble at
+/// home, and a recruit at a spot he coaches. Contracts, trades, leaving and
+/// a family's complaint go to the head coach.
+fn brought_to_assistant(w: &World, a: &Approach) -> bool {
+    matches!(a.why, Come::Snaps | Come::FamilyCrisis | Come::RivalOffer) && w.may_plan(a.about)
+}
+
 /// Who wants a word today.
 pub fn comes(w: &World) -> Vec<Approach> {
     let mut out = Vec::new();
@@ -92,13 +100,22 @@ pub fn comes(w: &World) -> Vec<Approach> {
                         words: format!("{name} wants to talk about his snaps."),
                     });
                 }
-                Pk::WantsOut if pt.is("trade", "yes") => out.push(Approach {
-                    who: Them::Player(id),
-                    why: Come::TradeRequest,
-                    about: id,
-                    urgent: true,
-                    words: format!("{name} wants to be traded."),
-                }),
+                // Until you answer him, or a while after you told him no.
+                Pk::WantsOut
+                    if pt.is("trade", "yes") && p.pro.as_ref().is_none_or(|c| asks::wants_answer(c, w.today)) =>
+                {
+                    let why = p.pro.as_ref().and_then(|c| c.open_ask()).map(|a| a.why.words());
+                    out.push(Approach {
+                        who: Them::Player(id),
+                        why: Come::TradeRequest,
+                        about: id,
+                        urgent: true,
+                        words: match why {
+                            Some(why) => format!("{name} wants to be traded: {why}."),
+                            None => format!("{name} wants to be traded."),
+                        },
+                    })
+                }
                 Pk::Pay if pt.is("gap", "big") && m.greed >= 12.0 => out.push(Approach {
                     who: Them::Player(id),
                     why: Come::Pay,
@@ -208,6 +225,9 @@ pub fn comes(w: &World) -> Vec<Approach> {
                 });
             }
         }
+    }
+    if Team::run(w).is_none() {
+        out.retain(|a| brought_to_assistant(w, a));
     }
     // One approach a man: the urgent one first.
     out.sort_by_key(|a| !a.urgent);
@@ -510,6 +530,16 @@ pub fn meeting(w: &World, a: &Approach) -> Option<u32> {
         .find(|b| b.is(a) && b.done.is_none() && b.scene != 0)
         .map(|b| b.scene)
         .filter(|id| w.folk.scenes.iter().any(|s| s.id == *id && !s.done))
+}
+
+/// You answered his trade request from the screens: the meeting he asked
+/// for, if you hadn't opened it, has nothing left to settle.
+pub(crate) fn trade_answered(w: &mut World, id: u32, words: &str) {
+    let a = Approach { who: Them::Player(id), why: Come::TradeRequest, about: id, urgent: true, words: String::new() };
+    let Some(sid) = meeting(w, &a) else { return };
+    if w.folk.scenes.iter().any(|s| s.id == sid && !s.opened) {
+        scene::leave(w, sid, |_, s| s.outcome.push(words.to_string()));
+    }
 }
 
 /// Whether a meeting holds someone's ask of you (the cost line of the

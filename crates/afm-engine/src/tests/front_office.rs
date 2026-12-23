@@ -856,3 +856,85 @@ fn the_draft_hears_the_coaches_calls() {
         total
     );
 }
+
+/// Gap 3 (12-22 gap read): a man the league hasn't seen play is worth his
+/// draft slot to another club, more to the club and GM that drafted him,
+/// and his rating only as he proves it in games.
+#[test]
+fn a_fresh_pick_is_worth_his_slot_until_he_plays() {
+    use crate::world::pro::trades;
+    let (mut w, mine) = nfl_world();
+    w.today = w.dates.draft[2].date.add(30);
+    let year = w.year;
+    let teams: Vec<usize> =
+        (0..w.clubs.len()).filter(|&t| t != mine && crate::world::franchise::active_in(&w, t, year)).collect();
+    // A club's man on a deal, made its second-round pick of this spring by
+    // its GM, on a rookie deal with no snaps yet.
+    let (t, i) = teams
+        .iter()
+        .flat_map(|&t| w.clubs[t].roster.iter().map(move |&i| (t, i)))
+        .find(|&(t, i)| {
+            let c = w.people[i].pro.as_ref().unwrap();
+            c.status == Status::Roster
+                && c.contract.as_ref().is_some_and(|k| k.team == t)
+                && !w.people[i].player.position.is_specialist()
+        })
+        .expect("a pro on a deal");
+    w.clubs[t].office.gm.since = year - 3;
+    {
+        let c = w.people[i].pro.as_mut().unwrap();
+        c.draft = Some((year, 2, 40, t));
+        c.first_year = year;
+        c.seasons.clear();
+        c.case = None;
+        let k = c.contract.as_mut().unwrap();
+        k.kind = money::Kind::Rookie;
+    }
+    assert_eq!(trades::unproven(&w, i), 1.0);
+    // Another club on the same chart pays his slot, whatever its own read.
+    let o = *teams.iter().find(|&&o| o != t).unwrap();
+    w.clubs[o].office.gm.classic_chart = w.clubs[t].office.gm.classic_chart;
+    // Each club's doctors read his record their own way.
+    let clean = |w: &World, c: usize| 1.0 - pro::bargain::health_cut(pro::bargain::doctors(w, c, i));
+    let theirs = trades::player_points(&w, o, i) / clean(&w, o);
+    let ours = trades::player_points(&w, t, i) / clean(&w, t);
+    assert!(theirs > 0.0, "{theirs}");
+    // His own club believes in its pick, unless it is about to cut him.
+    assert!((ours / theirs - trades::BELIEF).abs() < 0.01, "{ours} against {theirs}");
+    assert!((trades::points_doubted(&w, t, i) / clean(&w, t) - theirs).abs() < 1.0);
+    // A starter's season of snaps proves him: his worth is his play's.
+    let c = w.people[i].pro.as_mut().unwrap();
+    c.seasons.push(pro::ProSeason { year, snaps: [900, 0, 0], ..Default::default() });
+    assert_eq!(trades::unproven(&w, i), 0.0);
+    // And by his fourth league year the slot says nothing.
+    w.people[i].pro.as_mut().unwrap().seasons.clear();
+    w.people[i].pro.as_mut().unwrap().draft = Some((year - 3, 2, 40, t));
+    assert_eq!(trades::unproven(&w, i), 0.0);
+}
+
+/// Gap 3: next year's pick is priced about a round later (real draft-night
+/// trades 2010-2025: 0.40 of a mid-round pick's classic points), more so
+/// for a contender or a GM losing his owner's trust.
+#[test]
+fn a_pick_next_year_is_priced_about_a_round_later() {
+    use crate::world::pro::office::Mode;
+    use crate::world::pro::trades;
+    let (mut w, mine) = nfl_world();
+    w.today = w.dates.draft[2].date.add(30);
+    let year = w.year;
+    let t = (0..w.clubs.len()).find(|&t| t != mine && crate::world::franchise::active_in(&w, t, year)).unwrap();
+    let o = &mut w.clubs[t].office;
+    o.gm.classic_chart = true;
+    o.mode = Mode::Middle;
+    o.owner.trust = 0.5;
+    let share = |w: &World| trades::pick_value(w, t, year + 2, 1, t) / trades::pick_value(w, t, year + 1, 1, t);
+    let middle = share(&w);
+    assert!((0.38..0.46).contains(&middle), "{middle}");
+    w.clubs[t].office.mode = Mode::Contend;
+    let contend = share(&w);
+    w.clubs[t].office.mode = Mode::Rebuild;
+    let rebuild = share(&w);
+    assert!(contend < middle && middle < rebuild, "{contend} {middle} {rebuild}");
+    w.clubs[t].office.owner.trust = 0.1;
+    assert!(share(&w) < rebuild);
+}

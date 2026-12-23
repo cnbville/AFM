@@ -19,6 +19,7 @@ use super::roster::GameTeam;
 use super::rules::Rules;
 use super::sim::Conditions;
 use crate::player::Level;
+use crate::positions::Position;
 use crate::rng::{Rng, clamp};
 
 // ------------------------------------------------------------ settings
@@ -384,6 +385,9 @@ pub struct Pending {
     pub staff_onside: bool,
     pub staff_toss: Option<TossChoice>,
     pub staff_challenge: bool,
+    /// This snap may be a free kick at the posts after the fair catch.
+    #[serde(default)]
+    pub free_kick: bool,
     /// The play caller's next choices from the same box (send it back).
     pub off_options: Vec<OffCall>,
     pub def_options: Vec<DefCall>,
@@ -426,6 +430,20 @@ pub struct WordOffer {
     pub others: Vec<u32>,
 }
 
+/// What an assistant decides on game day: a coordinator calls his side's
+/// snaps, a position coach has a word with his own men. The toss, 4th
+/// downs, tries, onside kicks, timeouts, challenges and halftime are the
+/// head coach's.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Job {
+    /// Calls the offense's plays.
+    pub offense: bool,
+    /// Calls the defense.
+    pub defense: bool,
+    /// The positions he coaches.
+    pub men: Vec<Position>,
+}
+
 /// The game's link to you. Kept in the save with the game: your settings
 /// and every answer, by the number of the point it answered.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -446,6 +464,9 @@ pub struct Control {
     /// Your week's work, applied at kickoff.
     #[serde(default)]
     pub prep: Prep,
+    /// An assistant's part of the game (None: you are the head coach).
+    #[serde(default)]
+    pub job: Option<Job>,
     /// Set by a run.
     #[serde(skip)]
     pub asked: u32,
@@ -478,11 +499,33 @@ impl Control {
         self.inputs.iter().rev().find(|x| x.0 == a).map(|x| &x.1)
     }
 
+    /// Whether you coach this position: every one for a head coach.
+    pub fn coaches(&self, p: Position) -> bool {
+        self.job.as_ref().is_none_or(|j| j.men.contains(&p))
+    }
+
+    /// Whether the call at this point is your job's: every one for a head
+    /// coach, his side's snaps for a coordinator.
+    pub fn your_call(&self, ask: Ask) -> bool {
+        self.job.as_ref().is_none_or(|j| match ask {
+            Ask::Snap => j.offense,
+            Ask::Defense => j.defense,
+            _ => false,
+        })
+    }
+
     /// Does this point stop for you (only at or past the frontier)?
     pub(crate) fn stops(&self, ask: Ask, c: &StopCtx) -> bool {
         let s = &self.settings;
         if s.stop == StopMode::Off {
             return false;
+        }
+        // Another man's call never waits for you; one of your men waiting
+        // for a word does.
+        if !self.your_call(ask) {
+            return matches!(ask, Ask::Snap | Ask::Defense)
+                && c.word
+                && (s.stop == StopMode::EverySnap || s.situations.decisions);
         }
         match ask {
             Ask::Toss | Ask::Halftime => true,
@@ -604,11 +647,12 @@ pub struct Officiating {
 /// The replay rules of a level and era (topic 6): who may review what.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Replay {
-    /// Challenges a coach starts the game with (NFL 2, college 1, high
-    /// school 0).
+    /// Challenges a coach starts the game with (NFL 2, college 1 to 2025
+    /// and 2 from 2026, high school 0).
     pub challenges: u8,
-    /// A third challenge when the first two both win (NFL, 2004 on).
-    pub third: bool,
+    /// Challenges won that bring a third: both of the first two in the NFL
+    /// from 2004, one from 2024; one in college from 2026. 0: no third.
+    pub third_after: u8,
     /// The booth reviews scoring plays (NFL 2011 on).
     pub booth_scores: bool,
     /// The booth reviews turnovers (NFL 2012 on).
@@ -625,7 +669,7 @@ impl Replay {
     pub fn of(level: Level, year: i32) -> Replay {
         let none = Replay {
             challenges: 0,
-            third: false,
+            third_after: 0,
             booth_scores: false,
             booth_turnovers: false,
             booth_all: false,
@@ -636,7 +680,11 @@ impl Replay {
             // The NFL's replay returned in 1999 with the coach's challenge.
             Level::NFL if year >= 1999 => Replay {
                 challenges: 2,
-                third: year >= 2004,
+                third_after: match year {
+                    ..=2003 => 0,
+                    2004..=2023 => 2,
+                    _ => 1,
+                },
                 booth_scores: year >= 2011,
                 booth_turnovers: year >= 2012,
                 booth_all: false,
@@ -645,11 +693,12 @@ impl Replay {
             },
             Level::NFL => none,
             // NCAA instant replay from 2006 (the Big Ten tried it in 2004):
-            // the booth may stop any play, and each coach has one challenge.
+            // the booth may stop any play, and each coach has one
+            // challenge; two from 2026, a third when he wins one of them.
             Level::HS => none,
             _ if year >= 2006 => Replay {
-                challenges: 1,
-                third: false,
+                challenges: if year >= 2026 { 2 } else { 1 },
+                third_after: if year >= 2026 { 1 } else { 0 },
                 booth_scores: true,
                 booth_turnovers: true,
                 booth_all: true,

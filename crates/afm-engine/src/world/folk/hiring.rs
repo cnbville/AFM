@@ -729,7 +729,7 @@ fn set_pay(w: &mut World, c: usize, pay: f64) {
 /// Makes an offer (C23: any coach, any open job on your staff). Returns
 /// his answer in words.
 pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
+    let team = Team::to_run(w, "Hiring a coach")?;
     // A high school's principal hires on your word, into a teaching job:
     // no deal to argue (coaching careers gap 4).
     if let Team::High(_) = team {
@@ -999,7 +999,7 @@ fn close(w: &mut World, c: usize, text: String) -> String {
 
 /// He's hired: the deal you offered, its promises and clauses.
 fn hire_now(w: &mut World, c: usize, role: Role, t: &Terms) -> Result<String, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
+    let team = Team::to_run(w, "Hiring a coach")?;
     let emp = team.employer();
     let co = w.coaches[c].clone();
     if co.job.is_some() {

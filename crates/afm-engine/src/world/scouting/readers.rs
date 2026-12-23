@@ -176,7 +176,7 @@ fn coach_reader(w: &World, c: usize, job: String, group: usize) -> Reader {
 }
 
 /// The job words for a coach at a program.
-fn college_job(w: &World, prog: usize, c: usize) -> String {
+pub(crate) fn college_job(w: &World, prog: usize, c: usize) -> String {
     let p = &w.programs[prog];
     if p.head_coach == Some(c) {
         "Head coach".into()
