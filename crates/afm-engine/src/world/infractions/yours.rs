@@ -307,12 +307,12 @@ pub fn you_knew(a: &Act) -> bool {
 /// The men a body's rules bind (the NCAA's Bylaw 10.1: staff and players;
 /// the league's, a club's general manager too), whose lie is its own act.
 fn bound(p: Party) -> bool {
-    matches!(p, Party::Coach(_) | Party::Aide(..) | Party::Player(_) | Party::Gm(_))
+    matches!(p, Party::Coach(_) | Party::Aide(..) | Party::Assistant(_) | Party::Player(_) | Party::Gm(_))
 }
 
 /// A staff man, who can refuse to answer.
 fn staff(p: Party) -> bool {
-    matches!(p, Party::Coach(_) | Party::Aide(..))
+    matches!(p, Party::Coach(_) | Party::Aide(..) | Party::Assistant(_))
 }
 
 // --- Words ------------------------------------------------------------------------------
@@ -336,6 +336,7 @@ pub fn party_words(w: &World, p: Party) -> String {
         }
         Party::Contact(_) => "Someone at another school".into(),
         Party::Gm(_) => "The general manager".into(),
+        Party::Assistant(who) => w.hs_assistant(who).map_or_else(|| "A former assistant".into(), |a| a.name.clone()),
         Party::Aide(at, x) => match x {
             Aide::Recruiting => "Someone in the recruiting office",
             Aide::Analyst => "An analyst",

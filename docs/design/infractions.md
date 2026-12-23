@@ -248,6 +248,7 @@ Before 2013 cases were major or secondary. A repeat major case within five years
   - A school's flat chance of a forfeit for an ineligible boy (calendar A39) became a boy found, a letter and the games he played.
   - Your athletic director finds breaks and your principal brings them to you; the association asks for one written answer rather than sworn interviews.
   - An appeal can cut only what is still ahead. Courts stay out (`GAPS.md`).
+  - Your own assistants sit by name (2026-12-22, a follow-up): a few games cost his side its in-game adjustments, a year takes his room's teaching too. Sizes proposed, not confirmed.
 
 ### IN11. The NFL
 - The league office by policy: tampering (C19 moves onto it), the cap and contracts, practice (built), the integrity of the game, injury reports, gambling and conduct.

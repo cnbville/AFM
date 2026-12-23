@@ -251,7 +251,7 @@ fn who(p: &inf::Party) -> usize {
     match p {
         inf::Party::You => 0,
         inf::Party::Coach(_) => 1,
-        inf::Party::Aide(..) => 2,
+        inf::Party::Aide(..) | inf::Party::Assistant(_) => 2,
         inf::Party::Player(_) => 3,
         inf::Party::Family(_) => 4,
         inf::Party::Donor(_) => 5,

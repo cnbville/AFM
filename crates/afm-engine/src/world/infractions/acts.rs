@@ -1200,19 +1200,19 @@ pub(crate) fn hs_moved(w: &mut World, i: usize, from: usize, to: usize, why: HsW
     let staff = if mine == Some(to) { w.career.as_ref().map_or(&[][..], |c| &c.hs_staff[..]) } else { &[] };
     if !staff.is_empty() && key_uniform(s ^ 0x1, k) < base * HS_ASSISTANT {
         let who = &staff[((key_uniform(s ^ 0x4, k) * staff.len() as f64) as usize).min(staff.len() - 1)];
-        let what = format!("your assistant {} talked him into the move", who.name);
+        let by = Party::Assistant(who.key());
         let mut a = new_act(
             w,
             RuleId::UndueInfluence,
             Org::School(to),
-            Party::Aide(Org::School(to), Aide::Assistant),
+            by,
             today.add(-(10 + (key_uniform(s ^ 0x2, k) * 120.0) as i32)),
         );
         a.other = Some(Party::Player(id));
         a.against = Some(Org::School(from));
         a.head = you;
         a.gained = Gain::Moved;
-        a.what.push(what);
+        a.what.push("talked him into the move".into());
         v.push(a);
     }
     if let Some(c) = coach
@@ -1229,7 +1229,7 @@ pub(crate) fn hs_moved(w: &mut World, i: usize, from: usize, to: usize, why: HsW
         a.against = Some(Org::School(from));
         a.head = Some(c);
         a.gained = Gain::Moved;
-        a.what.push("the coach talked him into the move".into());
+        a.what.push("talked him into the move".into());
         v.push(a);
     }
     if family && !out_of_state && why != HsWhy::Follow {
