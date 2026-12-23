@@ -2901,9 +2901,9 @@ fn leaving(
 /// (`who_leaves`). A man his staff told he isn't in the plans enters the
 /// window as the world draws him (`roster_call::told_goes`). With no read
 /// yet, his role's own yearly rate times the era's flow stands in: until
-/// 2026-12-22 that was the whole read, more than twice what a backup or a
-/// rotation player does and nothing for a starter or a redshirt, so a class
-/// was planned around starters who then left.
+/// 2026-12-22 that was the whole read, too much for a backup and nothing for
+/// a starter or a redshirt, so a class was planned around starters who then
+/// left.
 fn transfer_out(p: &Person, portal: Option<f64>, word: Word) -> f64 {
     if word.told {
         return super::folk::roster_call::TOLD_GO;

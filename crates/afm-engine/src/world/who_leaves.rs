@@ -3,9 +3,9 @@
 //! (`recruiting::gone`), and until this his chance through the portal was a
 //! flat rate for his role: nothing for a starter or a redshirt, though
 //! schools lose starters to money and a bigger stage (`elsewhere`) and small
-//! colleges their standouts to the level above, and more than twice what the
-//! portal draws for a backup or a rotation player, whose lean most often
-//! falls well under his role's rate by December. A staff signed for the
+//! colleges their standouts to the level above, and half again what the
+//! portal draws for a backup, most of whom aren't good enough to start
+//! elsewhere and lean out less than the flat rate. A staff signed for the
 //! wrong men.
 //!
 //! What a staff goes by, each Monday until the winter window opens:
