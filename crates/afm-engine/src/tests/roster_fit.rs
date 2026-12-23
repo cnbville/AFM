@@ -158,7 +158,11 @@ fn a_league_reads_its_own_men() {
     let mut teams: Vec<GameTeam> =
         (0..8).map(|k| synthetic_team(&format!("T{k}"), level, 0.0, OffScheme::WestCoast, 40 + k)).collect();
     for t in teams.iter_mut() {
+        // The level's typical starter at back, but 15 points faster.
         for p in t.players.iter_mut().filter(|p| p.position == crate::positions::Position::RB) {
+            for a in Attr::ALL {
+                p.attrs.set(a, crate::game::synthetic::typical_starter(level, p.position, a));
+            }
             p.attrs.set(Attr::Speed, p.attrs.get(Attr::Speed) + 15.0);
         }
     }

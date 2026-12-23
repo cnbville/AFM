@@ -2,12 +2,33 @@
 //! tackles hold the early downs and a third edge comes inside on passing
 //! downs, as real staffs do it, never over your own rotation of the line.
 
+use crate::attributes::Attr;
 use crate::game::roster::GameTeam;
-use crate::game::synthetic::synthetic_league;
+use crate::game::synthetic::{synthetic_league, typical, typical_body};
 use crate::game::{GameSetup, PlayType, play_game};
 use crate::player::Level;
 use crate::positions::Position;
 use crate::world::tally::depth::dslot;
+
+/// The test teams' line moved onto the level's typical men: each rating and
+/// the weight shifted by what these teams' men are off them on average, so
+/// the edges and tackles stand to each other as a real club's do.
+fn typical_line(teams: &mut [GameTeam]) {
+    for pos in [Position::DT, Position::EDGE] {
+        let room = |t: &GameTeam| t.players.iter().filter(|p| p.position == pos).cloned().collect::<Vec<_>>();
+        let men: Vec<_> = teams.iter().flat_map(room).collect();
+        let mean =
+            |f: &dyn Fn(&crate::game::roster::GamePlayer) -> f64| men.iter().map(f).sum::<f64>() / men.len() as f64;
+        let off = Attr::ALL.map(|a| typical(Level::NFL, pos, a) - mean(&|p| p.a(a)));
+        let pounds = typical_body(Level::NFL, pos).1 - mean(&|p| p.weight);
+        for p in teams.iter_mut().flat_map(|t| &mut t.players).filter(|p| p.position == pos) {
+            for a in Attr::ALL {
+                p.attrs.set(a, p.a(a) + off[a.index()]);
+            }
+            p.weight += pounds;
+        }
+    }
+}
 
 /// Snaps of dropbacks with five or six backs, early and on third or fourth
 /// and 7 or more, and how many had three men of the edge room on.
@@ -44,7 +65,8 @@ fn third_edges(teams: &[GameTeam], games: u64) -> [[f64; 2]; 2] {
 
 #[test]
 fn a_third_edge_comes_inside_on_passing_downs() {
-    let teams = synthetic_league(Level::NFL, 8, 3);
+    let mut teams = synthetic_league(Level::NFL, 8, 3);
+    typical_line(&mut teams);
     let [early, long] = third_edges(&teams, 32).map(|x| x[1] / x[0]);
     // Real NFL nickel: 6.9% early, 31.7% on third and 7 or more.
     assert!(early < 0.2, "early downs: {early:.3}");

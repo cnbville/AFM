@@ -6,13 +6,15 @@
 
 use super::legacy::seat;
 use crate::attributes::Attr;
+use crate::player::Level;
 use crate::positions::Position;
 use crate::world::folk::persona::Them;
 use crate::world::folk::persona::talk::own_game;
 use crate::world::{Stage, World};
 
 /// A college world with one tackle on your roster, his communication and
-/// his hands set.
+/// his hands set, everything else the typical starter's at his spot, so what
+/// he names is what the test set.
 fn tackle(communication: f64, strength: f64) -> (World, usize, u32) {
     let mut w = seat("college");
     w.add_class_aged(19);
@@ -25,6 +27,10 @@ fn tackle(communication: f64, strength: f64) -> (World, usize, u32) {
     q.class_of = year - 1;
     q.college_seasons = 2;
     q.player.position = Position::OT;
+    for a in Attr::ALL {
+        let typical = crate::game::synthetic::typical_starter(Level::FBS, Position::OT, a);
+        q.player.attributes.set(a, typical);
+    }
     q.player.attributes.set(Attr::Communication, communication);
     q.player.attributes.set(Attr::Strength, strength);
     // A sharp, even-egoed man reads himself closely: the read is within 4
