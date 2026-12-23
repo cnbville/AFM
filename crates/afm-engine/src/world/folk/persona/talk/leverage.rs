@@ -231,7 +231,7 @@ pub const FREE_BY: f32 = 0.5;
 /// His deal: seasons left and the share owed that make letting him go
 /// cost, and what a deal ending after this season costs him.
 pub const LEFT_MANY: i32 = 2;
-pub const OWED_MUCH: f32 = 0.45;
+pub const OWED_MUCH: f64 = 0.45;
 pub const DEAL_BY: f32 = 0.5;
 /// Players at "In his corner" or closer.
 pub const CLOSE_MANY: usize = 3;
@@ -596,11 +596,11 @@ pub(super) fn free_coaches(w: &World, role: Role, rep: f64, e: Employer) -> usiz
 /// What a break costs: what's left on his deal, the players close to him,
 /// the commits who came through him, a donor who thinks the world of him.
 fn cost(w: &World, c: usize, team: Team, f: &mut Vec<Factor>) {
-    if let Some(d) = w.folk.staff.deal(c) {
+    if let Some(d) = crate::world::staff::deals::of(w, c) {
         let left = d.through - w.year;
         if d.through <= w.year {
             push(f, Part::Clock, -DEAL_BY, "your deal ends after this season, so letting you go costs him nothing");
-        } else if left >= LEFT_MANY && d.buyout >= OWED_MUCH {
+        } else if left >= LEFT_MANY && d.buyout_share >= OWED_MUCH {
             push(
                 f,
                 Part::Cost,
@@ -701,7 +701,7 @@ fn needs(w: &World, c: usize, team: Team, f: &mut Vec<Factor>) {
     {
         push(f, Part::Needs, -NEEDS_BY, "your family's roots are here, and you don't want to move them");
     }
-    if let (Some(d), Some(m)) = (w.folk.staff.deal(c), crate::world::staff::pay::read(w, c)) {
+    if let (Some(d), Some(m)) = (crate::world::staff::deals::of(w, c), crate::world::staff::pay::read(w, c)) {
         if d.salary > m * PAY_OVER {
             push(f, Part::Needs, -NEEDS_BY, "you're paid more here than another school would pay you");
         } else if d.salary < m * PAY_UNDER {

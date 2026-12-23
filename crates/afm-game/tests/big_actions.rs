@@ -243,7 +243,7 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     let coach = ok(&mut g, "people_staff", json!({}))["rows"][0]["coach"].clone();
     let w = g.world.as_mut().unwrap();
     let (year, him) = (w.year, coach.as_u64().unwrap() as usize);
-    let deal = w.folk.staff.deals.iter_mut().find(|d| d.coach == him).expect("his deal");
+    let deal = w.coaches[him].contract.as_mut().expect("his deal");
     deal.through = deal.through.max(year);
     let c = asked(&mut g, "plan_release", json!({ "coach": coach, "when": "contract" }));
     assert!(c["cost"].as_str().unwrap().contains("nothing"), "{c}");

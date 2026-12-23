@@ -508,20 +508,39 @@ impl std::ops::DerefMut for Coach {
     }
 }
 
-/// A college head coach's contract (trial 4 topic 4): the last season it
-/// covers, what it pays a year, and the share of the unpaid rest the
-/// school owes if it fires him.
+/// A coach's deal, head coach or assistant (`staff::deals`, the one pay
+/// store): the last season it covers, what it pays a year in 2024 dollars,
+/// the share of the unpaid rest he is owed if he's fired, the share of it
+/// he owes if he leaves early for another job, and whether a new job's pay
+/// comes off what he is owed.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Contract {
     pub through: i32,
     pub salary: f64,
     pub buyout_share: f64,
+    #[serde(default)]
+    pub exit_share: f64,
+    #[serde(default = "with_offset")]
+    pub offset: bool,
 }
 
 impl Contract {
-    /// What firing him after `season` would cost.
-    pub fn buyout(&self, season: i32) -> f64 {
-        (self.through - season).max(0) as f64 * self.salary * self.buyout_share
+    /// A plain deal: no exit money, with an offset.
+    pub fn new(through: i32, salary: f64, buyout_share: f64) -> Contract {
+        Contract { through, salary, buyout_share, exit_share: 0.0, offset: true }
+    }
+}
+
+/// Deals written before offsets were kept had one (`deals::carry_over`
+/// gives the head coaches' theirs).
+fn with_offset() -> bool {
+    true
+}
+
+impl Coach {
+    /// His deal, if he has one.
+    pub fn deal(&self) -> Option<&Contract> {
+        self.work.as_ref()?.contract.as_ref()
     }
 }
 

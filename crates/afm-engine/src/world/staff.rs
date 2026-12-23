@@ -20,6 +20,7 @@ use crate::rng::{Rng, clamp};
 use super::front_office::{market, school};
 
 pub mod calls;
+pub mod deals;
 pub(crate) mod hot_seat;
 pub mod interim;
 mod midseason;
@@ -411,8 +412,10 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     }
     // A year out, a desk on television or your retirement ends with a job.
     w.coaches[coach].end_road();
-    // A new job comes with a new deal: the old one stays with the old job.
-    w.folk.staff.deals.retain(|d| d.coach != coach);
+    // A new job comes with a new deal: the old one stayed with the old job.
+    if w.coaches[coach].deal().is_some() {
+        w.coaches[coach].contract = None;
+    }
     let first = first_season(w, employer, since);
     w.coaches[coach].job = Some(Job { employer, role, since, first });
     // A decision you left open about him (an interview) is settled: he has a job.
@@ -477,6 +480,8 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     {
         w.coaches[coach].contract = Some(pay::nfl_contract(w, coach, t, since));
     }
+    // What he owed the school he left is paid by his new one.
+    deals::hired(w, coach, employer, role);
     // An assistant hired under a head coach joins his tree.
     let boss = match employer {
         Employer::College(p) => w.programs[p].head_coach,
@@ -551,12 +556,12 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
 pub(crate) fn hire_contract(w: &World, coach: usize, p: usize, since: i32) -> super::coach::Contract {
     let employer = Employer::College(p);
     let pay = salary(w, employer, Role::HeadCoach) * (0.8 + 0.4 * standing_at(w, coach, employer) / 20.0);
-    super::coach::Contract { through: since + contract_years(w, p), salary: pay, buyout_share: buyout_share(w, p) }
+    let years = contract_years(w, p);
+    deals::deal(w, coach, employer, Role::HeadCoach, pay, since + years, years)
 }
 
 /// Ends a coach's current job and records the stint.
 pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
-    let year = w.year;
     // The commits he recruited weigh following him (talk direction item 19).
     if why == "left for another job" {
         super::follow_recruiter::leaving(w, coach);
@@ -574,13 +579,12 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     let to = season_label(w, job.employer);
     // A decision you left open about him (keeping or letting him go) is settled: he is out.
     super::folk::settle_calls(w, coach);
-    // A coach fired with years left: his buyout lands on the books.
-    if why.starts_with("fired")
-        && let Some(k) = w.coaches[coach].contract
-    {
-        super::finance::buyout(w, job.employer, k.buyout(year));
+    // His deal ends with the job: he is owed the rest of it, or owes some of
+    // it himself (`staff::deals`).
+    if let Some(k) = w.coaches[coach].deal().copied() {
+        deals::ended(w, coach, job.employer, job.role, &k, why);
+        w.coaches[coach].contract = None;
     }
-    w.coaches[coach].contract = None;
     let c = &mut w.coaches[coach];
     // Who calls the plays is settled anew in the next job.
     c.calls = Default::default();
@@ -2703,6 +2707,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // He signs for the price the search paid (realism audit item 6).
     if !matches!(o.employer, Employer::HighSchool(_) | Employer::Other(_)) {
         pay::set(w, c, price);
+        deals::offset_told(w, c);
     }
     // The NFL position coaches the search called and passed over stay in
     // their jobs, which the world doesn't keep (minor bug 244).
@@ -2981,10 +2986,16 @@ const FBS_FIRE: f64 = 0.7;
 /// boss's leverage in a talk (leverage lane LV5).
 pub(crate) fn fire_cost(w: &World, p: usize, c: usize, year: i32) -> (f64, f64) {
     let prog = &w.programs[p];
-    let buyout = w.coaches[c].contract.map_or(0.0, |k| k.buyout(year));
+    let buyout = if expired(w, c, year) { 0.0 } else { deals::owed(w, c) };
     let money = super::finance::college::athletic_budget(w, p).unwrap_or_else(|| athletic_budget(prog))
         + prog.collective.boosters();
     (buyout, money)
+}
+
+/// Whether a head coach's deal runs out with this season: letting it go is
+/// no firing, and nothing is owed.
+fn expired(w: &World, c: usize, year: i32) -> bool {
+    deals::of(w, c).is_some_and(|k| k.through <= year)
 }
 
 /// A buyout against a fifth of the money it comes from: past about 0.2 a
@@ -3066,7 +3077,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     };
     let direction = 0.5 * roster_dir + 0.5 * class_dir;
     let (buyout, money) = fire_cost(w, p, c, year);
-    let expired = coach.contract.is_some_and(|k| k.through <= year);
+    let expired = expired(w, c, year);
     // The athletic director's own read error, in season shares.
     let sd = clamp(0.06 - 0.003 * (judgement - 10.0), 0.02, 0.1);
     let error = review::ERROR_HEAT * w.rng.normal(0.0, sd);
@@ -3117,7 +3128,6 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     if super::folk::persona::manner::for_cause(w, c, p) {
         fire = true;
         why = "fired for cause";
-        w.coaches[c].contract = None;
     }
     w.coaches[c].prove_it = None;
     if !fire {
@@ -3380,11 +3390,8 @@ pub(crate) fn in_season_firings(w: &mut World) {
         if !hot_seat::ripe(w, c) {
             continue;
         }
-        let coach = &w.coaches[c];
-        let buyout = coach.contract.map_or(0.0, |k| k.buyout(year));
-        let money = super::finance::college::athletic_budget(w, p).unwrap_or_else(|| athletic_budget(prog))
-            + prog.collective.boosters();
-        let afford = clamp(1.2 - buyout / (0.2 * money).max(1.0), 0.15, 1.0);
+        let (buyout, money) = fire_cost(w, p, c, year);
+        let afford = clamp(1.2 - fire_share(buyout, money), 0.15, 1.0);
         let chance = level * 0.35 * afford * era * (0.6 + 0.8 * prog.prestige) * if tenure == 2 { 0.5 } else { 1.0 };
         fired.push((p, c, chance));
     }
@@ -3531,9 +3538,6 @@ pub(crate) const SUMMER_FAMILY: &str = "stepped away for his family";
 /// books), the news says why and names the interim, and the commits weigh
 /// reopening as after any change.
 fn summer_leave(w: &mut World, p: usize, c: usize, why: &'static str, interim: Option<usize>) {
-    if why != "fired" {
-        w.coaches[c].contract = None;
-    }
     let tenure = w.year - w.coaches[c].job.map_or(w.year, |j| j.since);
     leave(w, c, why);
     if why.starts_with("fired") {
@@ -3622,9 +3626,8 @@ pub(crate) fn fire_in_season(w: &mut World, p: usize, c: usize) {
     let year = w.year;
     let own = super::led::own(w, Employer::College(p), c);
     let Some(t) = settle_games(w, p, c) else { return };
-    let coach = &w.coaches[c];
-    let tenure = year - coach.job.map_or(year, |j| j.since);
-    let buyout = coach.contract.map_or(0.0, |k| k.buyout(year));
+    let tenure = year - w.coaches[c].job.map_or(year, |j| j.since);
+    let buyout = deals::owed(w, c);
     leave(w, c, "fired during the season");
     w.coaches[c].recent.clear();
     fired_interim(w, p, &t);
@@ -3835,7 +3838,13 @@ fn buyout_share(w: &World, p: usize) -> f64 {
         Division::D2 | Division::NAIA => 0.2,
         Division::D3 | Division::JUCO => 0.1,
     };
-    base * clamp((w.year - 1990) as f64 / 25.0, 0.2, 1.0)
+    base * buyout_era(w.year)
+}
+
+/// How far coaches' buyouts had grown by a year: a fifth of today's share
+/// in 1990, all of it by 2015.
+fn buyout_era(year: i32) -> f64 {
+    clamp((year - 1990) as f64 / 25.0, 0.2, 1.0)
 }
 
 /// A program's athletic budget a year, every sport, as its books spend it
@@ -5276,7 +5285,6 @@ fn held_for_you(w: &mut World, e: Employer) {
             continue;
         }
         leave(w, c, if role == Role::HeadCoach { REPLACED_BEFORE_A_GAME } else { LET_GO_FOR_YOU });
-        w.folk.staff.deals.retain(|d| d.coach != c);
     }
 }
 

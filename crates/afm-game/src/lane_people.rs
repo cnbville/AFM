@@ -22,6 +22,7 @@ use afm_engine::world::folk::scene::{Kind, Scene, Who};
 use afm_engine::world::folk::talks::{self, Line, PromiseTo, Subject};
 use afm_engine::world::folk::{self as folk, Team, boss, facts, juniors, network, staffing, ties};
 use afm_engine::world::front_office::planned;
+use afm_engine::world::staff::deals;
 use afm_engine::world::stay_seen::{self, Seer};
 use serde_json::{Value, json};
 
@@ -1475,12 +1476,11 @@ fn cast_page(w: &World, tok: &str) -> Reply {
 /// openings and the support staff.
 fn staff(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
-    let year = w.year;
     let rows: Vec<Value> = facts::assistants(w, team)
         .into_iter()
         .map(|(c, r)| {
             let co = &w.coaches[c];
-            let deal = w.folk.staff.deal(c);
+            let deal = deals::of(w, c);
             json!({
                 "coach": c,
                 "link": folk::coach_link(w, c),
@@ -1490,8 +1490,9 @@ fn staff(w: &World) -> Value {
                 "since": co.job.map(|j| j.first_season()),
                 "salary": deal.map(|d| money(d.salary)),
                 "through": deal.map(|d| d.through),
-                "buyout": deal.map(|d| format!("{:.0}%", d.buyout * 100.0)),
-                "owed": deal.map(|d| money(d.salary * (d.through - year + 1).max(0) as f64 * d.buyout as f64)),
+                "buyout": deal.map(|d| format!("{:.0}%", d.buyout_share * 100.0)),
+                "owed": deal.map(|_| money(staffing::owed(w, c))),
+                "exit": deal.map(|_| money(deals::exit_owed(w, c, r))),
                 "cameUp": co.came_up.name(),
                 "trust": w.folk.mine.trust_of(folk::coach_key(c)).map(trust_words),
                 "leave": folk::life::on_leave(w, c),
@@ -1553,7 +1554,7 @@ fn staff(w: &World) -> Value {
             })
         })
         .collect();
-    let owed: f64 = w.folk.staff.owed.iter().filter(|x| x.0 >= year).map(|x| x.1).sum();
+    let owed = deals::owed_to_staff(w, team.employer());
     json!({
         "team": team_json(w, team),
         "level": level_key(team.level()),

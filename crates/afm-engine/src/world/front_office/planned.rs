@@ -40,6 +40,7 @@ use crate::world::folk::talk_points::Topic;
 use crate::world::folk::talks::Subject;
 use crate::world::folk::{Team, facts, staffing};
 use crate::world::schedule::GameKind;
+use crate::world::staff::deals;
 use crate::world::{Stage, World};
 
 /// Days ahead the first line comes (question 11).
@@ -219,7 +220,7 @@ pub fn day_of(w: &World, p: &Plan) -> Day {
     let known = |date: Option<Date>, sure: bool| Day { date: date.map(|d| d.max(w.today)), sure };
     match (p.when, p.who) {
         (When::On(d), _) => known(Some(d), true),
-        (When::Contract, Who::Coach(c)) => match w.folk.staff.deal(c) {
+        (When::Contract, Who::Coach(c)) => match deals::of(w, c) {
             Some(x) if x.through < w.year => known(Some(w.today), true),
             Some(x) if x.through == w.year => known(Some(w.dates.super_bowl.add(1)), true),
             Some(x) => known(Some(crate::calendar::YearDates::new(x.through + 1).start), true),
@@ -243,7 +244,7 @@ pub fn day_of(w: &World, p: &Plan) -> Day {
 fn due(w: &World, p: &Plan, d: Date) -> bool {
     match (p.when, p.who) {
         (When::On(x), _) => d >= x,
-        (When::Contract, Who::Coach(c)) => match w.folk.staff.deal(c) {
+        (When::Contract, Who::Coach(c)) => match deals::of(w, c) {
             Some(x) => x.through < w.year,
             None => p.season < w.dates.season,
         },
@@ -358,7 +359,7 @@ pub fn preview(w: &World, who: Who, when: When) -> Result<Plan, String> {
                 return Err("He isn't on your staff.".into());
             }
             if when == When::Contract {
-                let deal = w.folk.staff.deal(c).ok_or("He has no contract: his job is year to year.")?;
+                let deal = deals::of(w, c).ok_or("He has no contract: his job is year to year.")?;
                 if deal.through < w.year {
                     return Err("His contract is up already: letting him go today costs nothing.".into());
                 }
@@ -553,14 +554,11 @@ fn cost(w: &World, p: &Plan, c: usize) -> String {
     }
 }
 
-/// What you'll owe him if the plan lands on its day (`staffing::owed_in`):
-/// a deal costs less once a season of it is over.
+/// What you'll owe him if the plan lands on its day (`staffing::owed_on`):
+/// a deal costs less the later in it he goes.
 pub fn owed_then(w: &World, p: &Plan, c: usize) -> f64 {
-    let turned = match day_of(w, p).date {
-        Some(d) if d > w.dates.super_bowl => w.year + 1,
-        _ => w.year,
-    };
-    if p.when == When::Contract { 0.0 } else { staffing::owed_in(w, c, turned) }
+    let day = day_of(w, p).date.unwrap_or(w.today);
+    if p.when == When::Contract { 0.0 } else { staffing::owed_on(w, c, day) }
 }
 
 /// Another school wants a coach you planned to let go: what the plan means

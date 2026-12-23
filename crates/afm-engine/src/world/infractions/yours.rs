@@ -1572,7 +1572,6 @@ fn fire(w: &mut World, c: u32) {
     }
     let name = w.coaches[me].name.clone();
     let school = w.program_name(j).to_string();
-    w.coaches[me].contract = None;
     crate::world::staff::leave(w, me, FIRED);
     let prestige = crate::world::staff::employer_prestige(w, Employer::College(j));
     crate::world::staff::schedule_search(
