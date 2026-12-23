@@ -106,8 +106,13 @@ fn a_later_meeting_counts_at_the_chips_weight_and_some_of_you_wont_be_here_leans
         acts: vec![Act::Threat { ultimatum: true, words: "some of you won't be here".into() }],
         ..Reading::default()
     };
-    let said =
-        Said { scene: sid, words: "Some of you won't be here in the fall.".into(), reading: r, promises: Vec::new() };
+    let said = Said {
+        scene: sid,
+        words: "Some of you won't be here in the fall.".into(),
+        reading: r,
+        promises: Vec::new(),
+        plans: Vec::new(),
+    };
     after_meeting::line(&mut w, sid, &said);
     assert!(store::open(&w, sid).unwrap().loud.purge);
     talk::end(&mut w, sid);

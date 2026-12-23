@@ -327,6 +327,12 @@ pub struct Record {
     /// reads them for its own actions (a scholarship, a project, a move)
     /// and holds each for the coach's confirm. Quoted, or none.
     pub coach_does: Option<String>,
+    /// The coach's own words in his latest line telling this player what he
+    /// means to do with him or for him, as his plan and short of his word,
+    /// or that a plan he told him has changed (Cain 2026-12-22): the ear
+    /// reads them onto the plans he counts on (`folk::plans`). Quoted, or
+    /// none.
+    pub coach_plan: Option<String>,
     pub my_word: Option<String>,
     pub claims: Vec<String>,
     pub standing: Standing,
@@ -507,6 +513,11 @@ pub fn check(frame: &Frame, rec: &Record) -> Checked {
         && !quoted(d, frame.coach_lines.last().map(std::slice::from_ref).unwrap_or_default())
     {
         out.rec.coach_does = None;
+    }
+    if let Some(p) = rec.coach_plan.as_ref()
+        && !quoted(p, frame.coach_lines.last().map(std::slice::from_ref).unwrap_or_default())
+    {
+        out.rec.coach_plan = None;
     }
     for n in unknown_names(&rec.line, frame) {
         out.conflicts.push(Conflict::Name(n));

@@ -1483,6 +1483,11 @@ pub fn holiday_plan(w: &mut World, until: Date, pass: &[Date], each_day: &mut dy
         if w.today != day {
             each_day(w);
         }
+        // News big enough to stop for (`world::yours`), told on the way.
+        let told = super::yours::stops(w, from, w.now());
+        if !told.is_empty() {
+            return Back { day: w.today, why: told };
+        }
         let huge: Vec<String> = w
             .calendar
             .between(from, w.now())
