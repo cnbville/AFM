@@ -708,6 +708,11 @@ pub fn part(
             if arg as usize >= POSITION_COUNT {
                 return Err("No such position.".into());
             }
+            // A new spot is one he plays by the day; his own is one he
+            // keeps every day.
+            if i.is_some_and(|i| w.people[i].player.position as u16 != arg) {
+                p.when = When::By;
+            }
         }
         Fact::Season => {
             let key = season_key(arg).ok_or("No such season line.")?;
@@ -755,8 +760,7 @@ pub fn part(
         }
         _ => {}
     }
-    // A fact in your hands that isn't true yet (a move to a new position,
-    // a walk-on put on scholarship, a recruit who hasn't come): its window
+    // A fact in your hands that isn't true yet (a walk-on put on scholarship, a recruit who hasn't come): its window
     // opens when there's time to make it so.
     if p.when == When::Through && e.control == Control::You && holds(w, c.to, Some(team), &p) == Some(false) {
         p.from = if span == 0 { w.today.add(21).min(p.day) } else { season_window(w, span).0 };

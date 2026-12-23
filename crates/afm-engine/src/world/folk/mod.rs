@@ -458,6 +458,10 @@ pub struct Folk {
     /// don't do costs you his trust.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plans: Vec<plans::Plan>,
+    /// The moves to a new position your players said yes to in a talk, until
+    /// they're made (`talks::agreed_to_move`): his id and the position.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moves_agreed: Vec<(u32, u8)>,
     /// Promises the world couldn't hold you to, by what was promised
     /// (custom promises lane PW2, `parts::heard`): kept with your save so
     /// the facts people promise most can be added later.

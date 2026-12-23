@@ -261,6 +261,9 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
     for (t, k) in hits {
         rooms[t][k] += 1;
     }
+    // A man you gave your word on his spot plays where you said: his move is
+    // yours to make, not your staff's.
+    let word = super::folk::talks::spots_promised(w);
     let r: &World = w;
     let start = &rooms;
     let moves: Vec<(usize, Position)> = r
@@ -268,7 +271,7 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
         .par_iter()
         .enumerate()
         .filter_map(|(i, p)| {
-            if !who[i] || r.training.position_set(p.player.id) {
+            if !who[i] || r.training.position_set(p.player.id) || word.contains(&p.player.id) {
                 return None;
             }
             let (eye, margin) = match p.stage {

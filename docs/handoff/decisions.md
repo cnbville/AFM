@@ -726,6 +726,8 @@ Every size is Claude's: proposed, not confirmed. How it works: `docs/reference/h
 - Cain, on the coordinator's list ("agreed on all"): breaking a plan you agreed with a player costs you his trust. A plan counts as broken when you break it, not when something outside your control stops it, such as his injury.
 - Built 2026-12-22 (`world/folk/plans.rs`; `docs/reference/how-it-works/live-talks.md`, "Plans he counts on"). Claude's picks, proposed, not confirmed: a third of a broken promise's cost (`PLAN_SHARE` 0.35), half of that when you tell him to his face it has changed (`CHANGED_SHARE`), his own trust and mood only, nothing gained when a plan happens, a hope or a maybe never judged, a plan about something you don't decide only remembered.
 
+- 2026-12-23, the first gap from it (thread "Keep the promise when a player switches position"): a promised move is kept by making it and broken by not making it, a promise that he stays the other way round, and his other promises follow him to the new spot (`people.md`, "Your word on where he plays"). Claude's picks, proposed, not confirmed: due by the next opener, or the season's end when it's under three weeks off; a move under way on its day waits; a stay promise breaks only on a move he didn't want.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

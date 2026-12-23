@@ -409,6 +409,7 @@ pub fn met(w: &World, him: Them, k: WantKind) -> bool {
                         | PromiseKind::Touches
                         | PromiseKind::Join(_)
                         | PromiseKind::Position(_)
+                        | PromiseKind::Move(_)
                 ),
                 WantKind::Money => matches!(p.kind, PromiseKind::Contract),
                 WantKind::Security | WantKind::Loyalty => matches!(p.kind, PromiseKind::Stay),
