@@ -413,7 +413,10 @@ fn limits(w: &World, j: usize) -> Vec<Value> {
                         "No one on the staff may call a recruit.",
                     );
                 }
-                Penalty::Suspension { season, games, .. } if season >= w.year => {
+                // The man's own: shown while he is the head coach here.
+                Penalty::Suspension { season, games, coach, .. }
+                    if season >= w.year && coach.is_none_or(|c| w.programs[j].head_coach == Some(c)) =>
+                {
                     add(
                         format!("The head coach sits {}", noun(games as usize, "game", "games")),
                         format!("the {season} season"),
