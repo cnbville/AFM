@@ -1251,6 +1251,53 @@ fn answer_allegations(w: &mut World, s: &mut Scene, code: u32) {
     s.end();
 }
 
+/// How an allegation would fare at a contested hearing, as the school's
+/// counsel reads the record (the Case screen, lane IS2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Firm {
+    /// You told the investigators yourself: it stands.
+    Told,
+    /// A lie or a refusal on the record: it stands.
+    OnRecord,
+    /// A cover-up: it stands or falls with what it hid.
+    WithHidden,
+    /// The proof holds at a hearing.
+    Firm,
+    /// A hearing could drop it.
+    Fair,
+    /// A hearing would likely drop it.
+    Thin,
+}
+
+/// The acts a hearing never weighs again: what you told them yourself, a
+/// lie or refusal on the record, and a cover-up (it falls only with what it
+/// hid).
+fn stands(w: &World, y: &Yours, acts: &[u32], k: u32) -> Option<Firm> {
+    let a = &w.infractions.acts[k as usize];
+    if y.said == Some(Said::Truth) && you_knew(a) {
+        return Some(Firm::Told);
+    }
+    if matches!(a.rule, R::UnethicalConduct | R::FailureToCooperate) && a.covers.is_none_or(|x| !acts.contains(&x)) {
+        return Some(Firm::OnRecord);
+    }
+    a.covers.is_some().then_some(Firm::WithHidden)
+}
+
+/// How firm an act in a case is, read as `reweigh` weighs it: below
+/// `CONTEST_HOLDS` a hearing can drop it, more often the thinner it is.
+pub fn firm(w: &World, c: u32, k: u32) -> Firm {
+    let y = yours(w, c).cloned().unwrap_or_default();
+    let acts = &w.infractions.cases[c as usize].acts;
+    if let Some(f) = stands(w, &y, acts, k) {
+        return f;
+    }
+    match case::sure(w, k) {
+        e if e >= CONTEST_HOLDS => Firm::Firm,
+        e if e >= CONTEST_HOLDS / 2.0 => Firm::Fair,
+        _ => Firm::Thin,
+    }
+}
+
 /// A case you contested, before its decision: the committee weighs the
 /// proof again, and an act investigators were less sure of can fall (a lie
 /// about it with it). What you told them yourself and anything you or your
@@ -1264,14 +1311,7 @@ pub(crate) fn reweigh(w: &mut World, c: u32) -> bool {
     let s = seed(w, 0x30);
     let mut fall: Vec<u32> = Vec::new();
     for &k in &acts {
-        let a = &w.infractions.acts[k as usize];
-        if (y.said == Some(Said::Truth) && you_knew(a))
-            || matches!(a.rule, R::UnethicalConduct | R::FailureToCooperate)
-                && a.covers.is_none_or(|x| !acts.contains(&x))
-        {
-            continue;
-        }
-        if a.covers.is_some() {
+        if stands(w, &y, &acts, k).is_some() {
             continue;
         }
         let e = case::sure(w, k);
