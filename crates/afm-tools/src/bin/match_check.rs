@@ -11228,6 +11228,30 @@ fn injury_counts(
             causes.iter().map(|c| format!("{:>9.3}", grid.get(&(*g, *c)).copied().unwrap_or(0.0) / tg)).collect();
         println!("  {g:<5} {row}");
     }
+    // How long (NFL games missed, 2026-12-23): game injuries a team game
+    // by weeks out, as the world books them before its medical staff. The
+    // four weeks or more are injured reserve from 2022.
+    let mut long = [0.0f64; 5];
+    for r in results {
+        for (_, i) in &r.injuries {
+            let k = match i.weeks {
+                x if x < 1.0 => 0,
+                x if x < 2.0 => 1,
+                x if x < 4.0 => 2,
+                x if x < 8.0 => 3,
+                _ => 4,
+            };
+            long[k] += 1.0;
+        }
+    }
+    println!(
+        "injuries by weeks out a team game: under 1 {:.3}, 1-2 {:.3}, 2-4 {:.3}, 4-8 {:.3}, 8+ {:.3}",
+        long[0] / tg,
+        long[1] / tg,
+        long[2] / tg,
+        long[3] / tg,
+        long[4] / tg
+    );
     println!("injuries by what did it (all / 1+ week a team game):");
     for (c, e) in &by_cause {
         println!("  {c:<9} {:.3} {:.3}", e[0] / tg, e[1] / tg);
