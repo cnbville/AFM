@@ -719,6 +719,17 @@ The question, from the comparison of the game with 20 years of real stats: shoul
 
 Every size is Claude's: proposed, not confirmed. How it works: `docs/reference/how-it-works/recruiting.md`, "What waits for a starter elsewhere".
 
+## 58. Staffs hold January places for transfers by their head coach's habit (thread "Hold January places for transfers", 2026-12-23)
+
+The question, from the gap read on recruiting: may staffs hold some January places back for transfers, depending on the head coach's habits? Cain, 2026-12-23: "yes".
+
+1. It changes how the January room of 2026-12-10 sizes its places: not only the men a staff expects to lose, but the share of its class its head coach means to take from the portal.
+2. No flat quota. The share comes from the real count by level and season, the real program, the head coach's time there and the man himself.
+3. His condition of 2026-12-10 stands (never pass on a high schooler good enough and later sign a worse or equal player), read on the day the transfer would play: next fall, not the kid's average over four years.
+4. Your own board stays yours: it holds nothing unless you leave places open.
+
+What comes from the count and what is Claude's (proposed, not confirmed): `docs/reference/how-it-works/recruiting.md`, "The January room".
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
