@@ -730,6 +730,11 @@ fn set_pay(w: &mut World, c: usize, pay: f64) {
 /// his answer in words.
 pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String, String> {
     let team = Team::seat(w).ok_or("You have no team.")?;
+    // A high school's principal hires on your word, into a teaching job:
+    // no deal to argue (coaching careers gap 4).
+    if let Team::High(_) = team {
+        return crate::world::hs_assistants::hire(w, role, crate::world::hs_assistants::Who::Coach(c));
+    }
     if !super::staffing::openings(w).contains(&role) {
         return Err("That job isn't open on your staff. Let someone go first.".into());
     }

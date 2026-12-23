@@ -891,7 +891,9 @@ pub fn openings(w: &World) -> Vec<Role> {
             }
             v
         }
-        Team::High(_) | Team::Other(_) => Vec::new(),
+        // A high school's: the stipends its principal pays (coaching careers gap 4).
+        Team::High(h) => crate::world::hs_assistants::openings(w, h),
+        Team::Other(_) => Vec::new(),
     }
 }
 

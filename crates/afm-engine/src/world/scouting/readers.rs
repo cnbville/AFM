@@ -281,8 +281,9 @@ pub fn reader(w: &World, staff: Staff, who: u32, group: usize) -> Option<Reader>
         }
         Staff::School(_) => {
             if (HS_ASSISTANT..COACH).contains(&who) {
-                let k = (who - HS_ASSISTANT) as usize;
-                let a = w.career.as_ref()?.hs_staff.get(k)?;
+                // His slot on your staff, kept while men come and go.
+                let k = who - HS_ASSISTANT;
+                let a = crate::world::hs_assistants::by_slot(w, k)?;
                 let job = match a.coordinator {
                     Some(true) => "Offensive coordinator".to_string(),
                     Some(false) => "Defensive coordinator".to_string(),

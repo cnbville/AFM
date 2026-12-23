@@ -421,10 +421,14 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
         j.until = Some(year);
     }
     match employer {
+        // A high school keeps its head coach and coordinators as coaches of
+        // the world; its position coaches are teachers, never a head coach's
+        // seat (`hs_assistants`).
         Employer::HighSchool(s) => match role {
             Role::OffensiveCoordinator => w.high_schools[s].oc = Some(coach),
             Role::DefensiveCoordinator => w.high_schools[s].dc = Some(coach),
-            _ => w.high_schools[s].coach = Some(coach),
+            Role::HeadCoach => w.high_schools[s].coach = Some(coach),
+            Role::PositionCoach(_) => {}
         },
         Employer::College(p) => {
             let prog = &mut w.programs[p];
@@ -530,6 +534,8 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     // The commits he recruited at his old school decide (talk direction
     // item 19).
     super::follow_recruiter::hired(w, coach, employer);
+    // A coordinator at your high school is on your staff list.
+    super::hs_assistants::on_hired(w, coach, employer, role);
 }
 
 /// A college head coach's contract on his hire (trial 4 topic 4), from
@@ -580,6 +586,8 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
                     *slot = None;
                 }
             }
+            // Your coordinator leaves your staff list with the job.
+            super::hs_assistants::on_left(w, coach, job.employer, why);
         }
         Employer::College(p) => {
             let prog = &mut w.programs[p];
@@ -5202,13 +5210,9 @@ pub(crate) fn take_seat_with(
     if let Some(e) = employer {
         hire(w, id, e, role);
     }
-    // Your own high school staff are the people of your seat (C37 keeps
-    // the AI schools' coordinators as coaches): the old ones move on.
-    if let Some(Employer::HighSchool(s)) = employer {
-        for k in [w.high_schools[s].oc, w.high_schools[s].dc].into_iter().flatten() {
-            leave(w, k, "let go by the new staff");
-        }
-    }
+    // The school's coordinators are yours to keep or let go: they stay on
+    // your staff from your first day (coaching careers gap 4,
+    // `hs_assistants::held_over`).
     set_nfl_coaching(w);
     id
 }
@@ -5808,6 +5812,9 @@ pub(crate) fn hs_staff_year(w: &mut World) {
     let year = w.year;
     let seat = w.seat_school();
     let seed = w.options.seed as u64;
+    // Your own staff's spring: who retires or steps away (coaching careers
+    // gap 4); you hire for yourself.
+    super::hs_assistants::year(w);
     for s in 0..w.high_schools.len() {
         if Some(s) == seat {
             continue;
@@ -5852,6 +5859,11 @@ pub(crate) fn hs_staff_year(w: &mut World) {
                 continue;
             }
             let off = role == Role::OffensiveCoordinator;
+            // A school in your state may call one of your men first.
+            if let Some(i) = super::hs_assistants::wanted(w, s, off) {
+                super::hs_assistants::hired_away(w, i, s, off);
+                continue;
+            }
             let pick = free.get(&state).and_then(|list| {
                 list.iter()
                     .enumerate()

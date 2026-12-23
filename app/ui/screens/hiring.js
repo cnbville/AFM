@@ -159,6 +159,31 @@ async function hrSearch(x) {
   return `${juniors}<section class="panel hrg"><h2>${esc(c.roleName)} <small>${numText(c.total)} coaches · ${open ? "any of them can be offered the job" : "the job isn't open: let someone go first, or keep him in mind"} · ${hrHours(c.hours)} left this week</small></h2>${seg}${filters}${table("hr-cand", cols, c.rows, { empty: "Nobody matches these filters.", tools: false })}${pager}</section>`;
 }
 
+// Your high school staff's openings (coaching careers gap 4): you
+// recommend, the principal hires. An outside teacher needs an opening in
+// his subject this year; a teacher in the building or a walk-on doesn't.
+async function hrHsSearch(x) {
+  if (!x.openings.length) {
+    const st = x.stipends;
+    return `<section class="panel hrg"><h2>Your high school staff</h2>${stEmpty("", "Every stipend is taken.", st ? `The school pays ${st.paid} coaching stipends. Let a man go to open one.` : "Let a man go to open a job.")}</section>`;
+  }
+  const k = keep("pshshire", { role: x.openings[0].key });
+  if (!x.openings.some((o) => o.key === k.role)) k.role = x.openings[0].key;
+  const seg = stSwitch('aria-label="Job"', x.openings.map((o) => [o.key, esc(o.name)]), k.role, { act: "hrhsrole" });
+  let c;
+  try { c = await api("people_hs_applicants", { role: k.role }); } catch (e) { return `<section class="panel hrg">${seg}${panelFailed(e)}</section>`; }
+  const cols = [
+    { k: "name", t: "Name", l: true, f: (r) => `<span class="hrg-two">${r.link ? rich(r.link) : esc(r.name)}<small>${r.age}</small></span>`, v: (r) => r.name },
+    { k: "now", t: "Now", l: true, wrap: true },
+    { k: "subject", t: "Teaches", l: true, f: (r) => esc(r.subject || "Doesn't teach"), v: (r) => r.subject || "" },
+    { k: "read", t: "Teaching", tip: "Your read on the hidden 1 to 20 scale", f: (r) => `${r.read[0]}–${r.read[1]}`, v: (r) => r.read[0] + r.read[1] },
+    { k: "stipend", t: "Stipend" },
+    { k: "act", t: "", f: (r) => (r.blocked ? `<span class="sub">${esc(r.blocked)}</span>` : `<button class="st-btn small primary" data-act="hrhshire" data-role="${c.role}" data-who="${r.who}">Recommend</button>`), v: () => 0 },
+  ];
+  const subj = c.subjects.length ? `Teaching openings this year: ${c.subjects.map(esc).join(", ")}.` : "The school has no teaching openings left this year.";
+  return `<section class="panel hrg"><h2>${esc(c.roleName)} <small>you recommend, the principal hires</small></h2>${seg}<p class="small">${subj}</p>${table("hr-hs", cols, c.rows, { empty: "Nobody has applied.", tools: false })}</section>`;
+}
+
 // Coaches to watch (C42).
 const HR_WATCH_LEVELS = [["college", "College"], ["fbs", "FBS"], ["fcs", "FCS"], ["d2", "Division II"], ["d3", "Division III"], ["naia", "NAIA"], ["juco", "Junior college"], ["hs", "High schools"], ["nfl", "NFL"]];
 async function hrWatch() {
@@ -225,6 +250,10 @@ Object.assign(CORE_MORE, {
     });
   },
   hroffer: (el) => hrOffer(Number(el.dataset.id), el.dataset.role),
+  hrhsrole: (el) => { keep("pshshire", {}).role = el.dataset.v; refresh(el); },
+  hrhshire: async (el) => {
+    try { const r = await api("people_hs_hire", { role: el.dataset.role, who: el.dataset.who }); toast(plainText(r.text)); refresh(el); } catch (e) { toast(e.message); }
+  },
   hrfilm: (el) => hrLook(el, "hiring_film"),
   hraround: (el) => hrLook(el, "hiring_around"),
   hrsource: (el) => hrLook(el, "hiring_source", { source: el.dataset.src }),

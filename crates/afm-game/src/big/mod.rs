@@ -135,6 +135,8 @@ pub const TABLE: &[Big] = &[
     big("people_raise", Kind::Contract, said::people_raise),
     big("people_junior_hire", Kind::Staff, said::junior_hire),
     big("people_junior_pick", Kind::Staff, said::junior_pick),
+    big("people_hs_hire", Kind::Staff, said::hs_hire),
+    big("people_hs_let_go", Kind::Staff, said::hs_let_go),
     big("eval_sign", Kind::Staff, said::eval_sign),
     big("eval_hire", Kind::Staff, said::eval_hire),
     big("eval_let_go", Kind::Staff, said::eval_let_go),
