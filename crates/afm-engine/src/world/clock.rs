@@ -508,6 +508,9 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         recruiting::portal_camp(w);
         w.coach_follows.clear();
         recruiting::camp_walk_ons(w);
+        // Head coaches hired since the installs settle who calls the plays.
+        staff::calls::yearly(w, false);
+        staff::calls::yearly(w, true);
         // An AI program over its limit trims to it (staff urgency).
         timed("camp trim", || super::folk::roster_call::camp_trim(w));
         w.folk.over.clear();

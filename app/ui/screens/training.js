@@ -451,7 +451,7 @@ function twSide(x, draft, edit) {
     h = `${pr(`Period · ${esc(meta.weekday)} ${esc(meta.short)}`)}<h2>${esc(twName(x, p))}</h2>
       <div class="tw-lede">${it && it.t != null ? clockText(it.t) : "Evening"} · ${twMin(p)} min${twDetail(x, p) ? ` · ${esc(twDetail(x, p))}` : ""}</div>
       <div class="tw-cells">${twCell("Runs it", whoCell)}${twCell(who && who.teach === false ? "Your read of his work" : "Teaching", who && who.words ? `${esc(who.words)}${who.sure ? ` <small>· ${esc(who.sure.toLowerCase())}</small>` : ""}` : "—")}${twCell("Family", esc(fam || "None"))}${twCell("The rule", esc(twCountedText(x, p, day.game)))}</div>
-      ${over ? `<div class="tw-sec"><span class="tw-k">What it gave back</span><p>${trPeriodLine(over.p.gave.line)}</p>${trWatch(over.r, over.p)}${trGave(over.p.gave)}</div>` : ""}
+      ${over ? `<div class="tw-sec"><span class="tw-k">What it gave back</span><p>${trPeriodLine(over.p.gave)}</p>${trWatch(over.r, over.p)}${trGave(over.p.gave)}</div>` : ""}
       <div class="tw-sec"><span class="tw-k">What it is</span><p>${esc(twIs(p))}</p></div>
       <div class="tw-sec"><span class="tw-k">What it grows</span><p>${esc(trCap(kd.grows || ""))}${famGrows ? `<br><span class="muted">${esc(fam)}: ${esc(famGrows)}</span>` : ""}</p></div>`;
     if (edit && !day.game) h += twEditor(x, p, i, meta.allowed);
@@ -733,9 +733,15 @@ function trPeriodRow(r, p) {
   if (!p.gave) return `<div class="tw-gper"><span class="tw-gper-name">${esc(p.label)}<small>${meta}</small></span><span class="muted">${p.reps ? "No snap charted" : "Drills and teaching, no team snaps"}</span></div>`;
   const g = p.gave;
   const open = !!(TR.gave && TR.gave.has(key));
-  return `<div class="tw-gper ${open ? "open" : ""}"><button class="tw-gper-name" data-act="tr-gave" data-k="${key}" aria-expanded="${open}">${esc(p.label)}<small>${meta}</small></button><span>${trPeriodLine(g.line)}</span>${trWatch(r, p)}</div>${open ? `<div class="tw-gper-in">${trGave(g)}</div>` : ""}`;
+  return `<div class="tw-gper ${open ? "open" : ""}"><button class="tw-gper-name" data-act="tr-gave" data-k="${key}" aria-expanded="${open}">${esc(p.label)}<small>${meta}</small></button><span>${trPeriodLine(g)}</span>${trWatch(r, p)}</div>${open ? `<div class="tw-gper-in">${trGave(g)}</div>` : ""}`;
 }
-const trPeriodLine = (t) => `${trPlural(t.snaps, "snap")} charted · ${esc(t.verdict)} · offense on schedule ${t.pct}%`;
+// A one-on-one period has no downs: its two stations' reps and who won them.
+const trPeriodLine = (g) => {
+  const o = g.ones;
+  if (o) return [o.rush ? `${trPlural(o.rush, "pass-rush rep")}, the line held up on ${o.held}` : "", o.routes ? `${trPlural(o.routes, "receiver's rep", "receivers' reps")}, ${o.caught} caught` : ""].filter(Boolean).join(" · ") || "No reps charted";
+  const t = g.line;
+  return `${trPlural(t.snaps, "snap")} charted · ${esc(t.verdict)} · offense on schedule ${t.pct}%`;
+};
 const trWatch = (r, p) => (p.gave.film ? `<button class="st-btn small glass" data-act="tr-watch" data-d="${r.day}" data-i="${p.at}">Watch</button>` : "");
 // What a period gave back, in full: who won, who missed his job, what was
 // put in and what the coaches say.
@@ -752,7 +758,7 @@ function trGave(g) {
     box("Put in", g.families.map((f) => `<div class="item"><span class="when">${trPlural(f.reps, "rep")}</span><span>${esc(trCap(f.name))} <span class="muted">· ${f.offense ? "offense" : "defense"} won ${f.won}${f.busts ? ` · ${trPlural(f.busts, "missed assignment")}` : ""}</span></span></div>`).join("")),
     box("The coaches", g.notes.map((n) => `<div class="item story"><span>${rich(n)}</span></div>`).join("")),
   ].join("");
-  return `${score ? `<p class="muted">${score}</p>` : ""}<div class="tw-gave">${parts || stEmpty("", "Too few reps to grade anybody.")}</div>${g.full ? `<p class="muted tw-note">Your staff charts this period as eleven-on-eleven pass snaps, so the line's work counts too.</p>` : ""}`;
+  return `${score ? `<p class="muted">${score}</p>` : ""}<div class="tw-gave">${parts || stEmpty("", "Too few reps to grade anybody.")}</div>${g.seven ? `<p class="muted tw-note">No line in a 7-on-7: nobody rushes, and a ball still in his hand at four seconds is a coverage sack.</p>` : g.ones ? `<p class="muted tw-note">Two stations side by side: a blocker against a rusher, who wins by getting to the bag before the whistle, and a receiver against the man covering him.</p>` : ""}`;
 }
 // The practice and its period behind a period of this week's plan, once it
 // is over.

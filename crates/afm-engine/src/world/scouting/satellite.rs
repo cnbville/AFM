@@ -40,6 +40,7 @@ use crate::numbers::num;
 use crate::world::coach::Group;
 use crate::world::data::Division;
 use crate::world::desk::Head;
+use crate::world::folk::Team;
 use crate::world::ground::{areas, leads, staff::beats, staff::pull};
 use crate::world::{World, geo};
 
@@ -306,6 +307,7 @@ pub fn add(w: &mut World, area: u16) -> Result<String, String> {
     let Some(Staff::Program(prog)) = readers::seat_staff(w) else {
         return Err("Satellite camps are a college staff's.".into());
     };
+    Team::to_run(w, "Where the staff works camps")?;
     let season = w.dates.season;
     if !rule_for(w, prog, season).away {
         return Err("Your conference keeps its coaches to camps in your state or within 50 miles.".into());
@@ -355,6 +357,7 @@ pub fn drop(w: &mut World, date: Date) -> Result<String, String> {
     let Some(Staff::Program(prog)) = readers::seat_staff(w) else {
         return Err("Satellite camps are a college staff's.".into());
     };
+    Team::to_run(w, "Where the staff works camps")?;
     let k = w
         .scouting
         .dept

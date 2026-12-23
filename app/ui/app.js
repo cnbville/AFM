@@ -1066,6 +1066,7 @@ screens.staff = async (a) => {
     { k: "age", t: "Age" },
     { k: "reputation", t: "Reputation", l: true },
     { k: "came_up", t: x.rows.some((r) => r.pay) ? "Came up as, or day job" : "Came up as", l: true },
+    ...(x.rows.some((r) => r.calls) ? [{ k: "calls", t: "Calls plays", l: true, f: (r) => esc(r.calls || "") }] : []),
     ...(x.rows.some((r) => r.pay) ? [{ k: "pay", t: "Stipend", f: (r) => (r.pay ? money(r.pay) : "") }] : []),
     { k: "record", t: "Record here", l: true },
     { k: "since", t: "Since" },

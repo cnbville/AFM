@@ -665,7 +665,7 @@ static OFFER_LOG: std::sync::LazyLock<Option<std::sync::Mutex<std::fs::File>>> =
     use std::io::Write;
     let mut f = std::fs::File::create(std::env::var_os("AFM_OFFER_LOG")?).ok()?;
     let head = "kind,year,coach,age,from_level,from_role,from_state,to_level,to_role,to_state,\
-                family,parts,applied,rest,p_with,p_without,roll,said\n";
+                family,parts,applied,rest,p_with,p_without,roll,said,trust\n";
     f.write_all(head.as_bytes()).ok()?;
     Some(std::sync::Mutex::new(f))
 });
@@ -751,9 +751,16 @@ pub(crate) fn note_offer(
         let rest = if applied { pull - family } else { pull };
         (rest, chance(rest + family), chance(rest))
     };
+    // His trust in the head coach it turns on (people gap 7): his own on an
+    // offer, the one he'd follow on a follow.
+    let head = match kind {
+        "follow" => crate::world::staff::holder(w, to, Role::HeadCoach),
+        _ => crate::world::staff::trust::his_head(w, c),
+    };
+    let trust = head.map_or(f64::NAN, |h| crate::world::staff::trust::in_head(w, c, h));
     let code = |e: Employer| place(w, e, w.year).map_or("", |s| &*w.states[s].code);
     let row = format!(
-        "{kind},{},{c},{},{},{},{},{},{},{},{family:.4},{},{},{rest:.4},{with:.4},{without:.4},{:.4},{said}\n",
+        "{kind},{},{c},{},{},{},{},{},{},{},{family:.4},{},{},{rest:.4},{with:.4},{without:.4},{:.4},{said},{trust:.3}\n",
         w.year,
         co.age,
         level_tag(w, job.employer),

@@ -150,6 +150,10 @@ pub struct PeriodLog {
     /// Who missed his assignment, and how often.
     pub busts: Vec<(u32, u8)>,
     pub families: Vec<FamilyReps>,
+    /// A one-on-one period's reps (`practice::ones_of`): pass rushes and
+    /// those the line held up on, receivers' reps and those caught.
+    #[serde(default)]
+    pub ones: [u16; 4],
     /// Which of the week's charted snaps these are (their place in the
     /// order they ran), for its film.
     pub plays: Vec<u16>,
