@@ -76,7 +76,7 @@ const LAST_SEASON: f64 = 0.7;
 
 /// A week's chance of a change in season at the base: the side a spread
 /// under its men, an even record, a man of two minds about it.
-const NFL_WEEK: f64 = 0.1;
+const NFL_WEEK: f64 = 0.03;
 const COLLEGE_WEEK: f64 = 0.05;
 /// The fewest games before anyone moves.
 const GAMES: u32 = 4;
