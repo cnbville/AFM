@@ -25,7 +25,7 @@ It feeds: section 5 (team management: the cap, contracts, rosters), the calendar
 - No split by sport or school is published.
 
 **Law**
-- 35 states have NIL laws (MultiState, 2026-09-29). The Senate passed the Protect College Sports Act 77-22; it now goes to the House.
+- 35 states have NIL laws (MultiState, 2026-09-29). The Protect College Sports Act passed the Senate 77-22 (28 September), the House 218-205 with changes (15 December) and the Senate again 71-27 (19 December). Not signed as of 22 December 2026. What it says and what the game does with it: `docs/design/college-sports-act.md`.
 
 **Eligibility: five seasons in five years (new in 2026)**
 - The NCAA Division I Cabinet adopted **"5-in-5"** on June 23, 2026 (FootballScoop: https://www.footballscoop.com/2026/06/23/ncaa-approves-age-based-5-for-5-eligibility-rule). Players get **five seasons of competition in a five-year window**. The clock starts at enrollment or the 19th birthday, whichever comes first (the NCAA's April 2026 board concept said the academic year after turning 19 or finishing high school: https://www.ncaa.org/media-center-di-board-of-directors-directs-cabinet-to-advance-age-based-eligibility-rules/).

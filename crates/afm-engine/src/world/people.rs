@@ -1199,6 +1199,23 @@ fn club_trust(p: &mut Person, role: f64, pay: f64) {
     c.trust = clamp(x, 0.0, 1.0);
 }
 
+/// A pro's role by his place on his club's depth chart.
+fn club_role(w: &World, t: usize, i: usize) -> PlayingTime {
+    let p = &w.people[i];
+    if p.pro.as_ref().is_some_and(|c| c.status == Status::PracticeSquad) {
+        return PlayingTime::PracticeSquad;
+    }
+    let slot = w.clubs[t].depth[p.player.position.index()].iter().position(|&j| j == i).unwrap_or(99);
+    let s = crate::league::depth_slots(p.player.position);
+    if slot < s.starters {
+        PlayingTime::Starter
+    } else if slot < s.starters + s.rotation {
+        PlayingTime::Rotation
+    } else {
+        PlayingTime::Backup
+    }
+}
+
 /// NFL camp's mood read (topics 3 and 4): role against his own view, last
 /// season's record, his pay against his market (greed weights it), the
 /// room; then each club's captains and team mood. The year's support
@@ -1234,21 +1251,7 @@ pub(crate) fn pro_mood(w: &mut World) {
             let (close, cold) = bond_parts(w, &roster, coach, i, &mut colds);
             let p = &w.people[i];
             let c = p.pro.as_ref().unwrap();
-            let role = match c.status {
-                Status::PracticeSquad => PlayingTime::PracticeSquad,
-                _ => {
-                    let depth = &w.clubs[t].depth[p.player.position.index()];
-                    let slot = depth.iter().position(|&j| j == i).unwrap_or(99);
-                    let s = crate::league::depth_slots(p.player.position);
-                    if slot < s.starters {
-                        PlayingTime::Starter
-                    } else if slot < s.starters + s.rotation {
-                        PlayingTime::Rotation
-                    } else {
-                        PlayingTime::Backup
-                    }
-                }
-            };
+            let role = club_role(w, t, i);
             roles.insert(i, role);
             let (apy, worth) = pay_and_worth(w, i).unwrap_or((0.0, 0.0));
             let money = if worth <= 0.0 { 0.0 } else { clamp(apy / worth - 1.0, -1.0, 0.5) };
@@ -1386,6 +1389,40 @@ pub(crate) fn room_read(w: &World, team: super::folk::Team) -> Option<RoomRead> 
     Some(RoomRead { votes: v, strict, n })
 }
 
+/// A man's vote on the day: his score and the room's own noise, one draw a
+/// man a season, so whoever just missed at camp is still the next man when
+/// a place opens (`folk::captain::day`).
+fn ballot(w: &World, room: Room, strict: bool, i: usize, role: Option<PlayingTime>) -> f64 {
+    vote_score(w, room, strict, i, role)
+        + 1.5 * key_normal(w.options.seed as u64 ^ 0xCA97 ^ (w.year as u64) << 20, i as u64)
+}
+
+/// The vote held today for a captain's place that opened in season
+/// (`folk::captain`): every votable man on the roles they play now, best
+/// first. `strict`: the head coach picks. `ballots`: as it comes out, else
+/// as the staff reads the room beforehand (no noise).
+pub(crate) fn room_vote(w: &World, team: super::folk::Team, strict: bool, ballots: bool) -> Vec<usize> {
+    let room = match team {
+        super::folk::Team::College(k) => Room::College(k),
+        super::folk::Team::Nfl(t) => Room::Club(t),
+        _ => return Vec::new(),
+    };
+    let roster = team.roster(w);
+    let mut v: Vec<(usize, f64)> = roster
+        .iter()
+        .filter(|&&i| votable(w, room, roster.len(), i))
+        .map(|&i| {
+            let role = match room {
+                Room::College(_) => w.people[i].last_role,
+                Room::Club(t) => Some(club_role(w, t, i)),
+            };
+            (i, if ballots { ballot(w, room, strict, i, role) } else { vote_score(w, room, strict, i, role) })
+        })
+        .collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.into_iter().map(|x| x.0).collect()
+}
+
 /// The room (topic 4): standing from role, years, star status and the
 /// quarterback spot; captains voted on leadership, standing, play and ego
 /// (ego wins some early votes, Grijalva 2015), or picked by a strict head
@@ -1411,10 +1448,7 @@ fn settle_room(w: &mut World, room: Room, roster: &[usize], roles: &std::collect
     let mut votes: Vec<(usize, f64)> = roster
         .iter()
         .filter(|&&i| votable(w, room, roster.len(), i))
-        .map(|&i| {
-            let v = vote_score(w, room, strict, i, role(i));
-            (i, v + 1.5 * key_normal(w.options.seed as u64 ^ 0xCA97 ^ (w.year as u64) << 20, i as u64))
-        })
+        .map(|&i| (i, ballot(w, room, strict, i, role(i))))
         .collect();
     votes.sort_by(|a, b| b.1.total_cmp(&a.1));
     let mut captains: Vec<usize> = votes.iter().take(n).map(|x| x.0).collect();
