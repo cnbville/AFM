@@ -566,7 +566,7 @@ screens.needs = async (a) => {
   const head = pageHead({
     kicker: `${esc(x.level)} · roster planning`,
     title: `<span class="sb-crest">${mark(x.team, 40)}</span>Where the Holes Open`,
-    sub: `Each starting spot now and the next two falls: who stays, who leaves, who arrives, each man's read carried forward by how players his age grow. ${esc(x.roster_line)}.`,
+    sub: `Each starting spot now and the next two falls: who stays, who leaves, who arrives, each man's read carried forward by how players his age grow. ${esc(x.roster_line)}.${x.counts ? ` ${linkTo("rostercount", {}, "See who counts ›")}` : ""}`,
     goto: gotoLine([["Depth chart", "depth"], ["Squad", "roster"], ...fills.slice(0, 2)]),
   });
   return `<div class="film sb"><div class="pad sb-pad">${head}

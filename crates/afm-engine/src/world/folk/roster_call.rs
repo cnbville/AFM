@@ -822,16 +822,31 @@ fn act_words(team: Team, mv: Move, senior: bool) -> &'static str {
     }
 }
 
-/// The call in words: what he tells you and why (no number but a date).
-pub fn words(w: &World, c: &Call) -> String {
-    let Some(team) = Team::seat(w).or_else(|| w.people[c.i].college.map(Team::College)) else { return String::new() };
-    let spot = spots(c.spot);
+/// What the staff thinks of him against the level, in a sentence.
+fn verdict(w: &World, team: Team, c: &Call) -> String {
     let level = level_words(w, team, c.job);
-    let senior = c.years <= 1;
     let out_of_years = match team {
         Team::Nfl(_) | Team::Other(_) => "before his deal is up",
         _ => "before he's out of years",
     };
+    match (c.why, c.job) {
+        (Why::InTime, Job::Starter) => format!("He's on track to be {level} before he's done."),
+        (Why::InTime, Job::Depth) => format!("He's on track to be {level}."),
+        (Why::YearAway, _) => "He's a year away, and he has the time.".to_string(),
+        (Why::Thin | Why::OutOfTime, _) => format!("He won't be {level} {out_of_years}."),
+        (Why::Culture, _) => format!("He won't be {level} {out_of_years}, but he holds the room together."),
+        (Why::Room, Job::Starter) => {
+            format!("He won't be {level} {out_of_years}, but he's worth his place as a backup.")
+        }
+        (Why::Room, Job::Depth) => format!("He won't be {level} {out_of_years}, but he takes no place we need."),
+    }
+}
+
+/// The call in words: what he tells you and why (no number but a date).
+pub fn words(w: &World, c: &Call) -> String {
+    let Some(team) = Team::seat(w).or_else(|| w.people[c.i].college.map(Team::College)) else { return String::new() };
+    let spot = spots(c.spot);
+    let senior = c.years <= 1;
     let market = match team {
         Team::College(j) if !crate::world::ncaa::takes_transfers(&w.programs[j]) => {
             "We take no transfers here, so nobody comes in over him.".to_string()
@@ -843,33 +858,11 @@ pub fn words(w: &World, c: &Call) -> String {
         _ => String::new(),
     };
     let clock = clock_words(w, clock(w, team));
-    let mut v: Vec<String> = Vec::new();
+    let mut v: Vec<String> = vec![verdict(w, team, c)];
     match c.why {
-        Why::InTime => v.push(match c.job {
-            Job::Starter => format!("He's on track to be {level} before he's done."),
-            Job::Depth => format!("He's on track to be {level}."),
-        }),
-        Why::YearAway => v.push("He's a year away, and he has the time.".to_string()),
-        Why::Thin => {
-            v.push(format!("He won't be {level} {out_of_years}."));
-            v.push(market);
-        }
-        Why::OutOfTime => {
-            v.push(format!("He won't be {level} {out_of_years}."));
-            if !clock.is_empty() {
-                v.push(clock);
-            }
-            if !market.is_empty() {
-                v.push(market);
-            }
-        }
-        Why::Culture => {
-            v.push(format!("He won't be {level} {out_of_years}, but he holds the room together."));
-        }
-        Why::Room => v.push(match c.job {
-            Job::Starter => format!("He won't be {level} {out_of_years}, but he's worth his place as a backup."),
-            Job::Depth => format!("He won't be {level} {out_of_years}, but he takes no place we need."),
-        }),
+        Why::Thin => v.push(market),
+        Why::OutOfTime => v.extend([clock, market]),
+        _ => {}
     }
     // He can be wrong, and says why: his makeup made the call.
     if c.mv != c.plain {
@@ -1132,15 +1125,16 @@ fn tell(w: &mut World, i: usize, today: Date) {
 }
 
 /// The order a staff cuts in to reach a limit: the men it would move on
-/// from or bring a man in over, the furthest under their bar first; then,
-/// when they aren't enough, the backups it would keep, then the starters,
-/// the same way. Before 2026-12-23 it stopped at the first group, so a trim
+/// from, the furthest under their bar first; then, when they aren't enough,
+/// the men it would bring somebody in over but keep, the backups it would
+/// keep and the starters, each group the same way. Before 2026-12-23 it stopped at the first group, so a trim
 /// could leave a roster over its limit.
 pub(crate) fn cut_order(calls: &[Call]) -> Vec<&Call> {
     let turn = |c: &Call| match (c.mv, c.job) {
-        (Move::MoveOn | Move::Over, _) => 0,
-        (Move::Keep, Job::Depth) => 1,
-        (Move::Keep, Job::Starter) => 2,
+        (Move::MoveOn, _) => 0,
+        (Move::Over, _) => 1,
+        (Move::Keep, Job::Depth) => 2,
+        (Move::Keep, Job::Starter) => 3,
     };
     let mut v: Vec<&Call> = calls.iter().collect();
     v.sort_by(|a, b| turn(a).cmp(&turn(b)).then((a.last - a.bar).total_cmp(&(b.last - b.bar))).then(a.id.cmp(&b.id)));
@@ -1153,17 +1147,21 @@ pub(crate) fn unwanted(order: &[&Call]) -> usize {
     order.iter().take_while(|c| c.mv != Move::Keep).count()
 }
 
-/// Your staff's reason for his place on its list of cuts.
+/// Your staff's reason for his place on its list of cuts: what it thinks of
+/// him, and what it would do with him if the limit left room.
 pub(crate) fn cut_words(w: &World, c: &Call) -> String {
-    match c.mv {
+    let Some(j) = w.people[c.i].college else { return String::new() };
+    let what = match c.mv {
+        Move::MoveOn => "Your staff would move on from him.".to_string(),
+        Move::Over => "Your staff would keep him with a better man in front of him, so others go first.".to_string(),
         Move::Keep => format!(
-            "Your staff would keep him. He is next only because the limit leaves no room, {} of {} in the {} room.",
+            "Your staff would keep him, {} of {} in the {} room, so others go first.",
             c.place.0,
             c.place.1,
             c.spot.name()
         ),
-        _ => words(w, c),
-    }
+    };
+    format!("{} {what}", verdict(w, Team::College(j), c))
 }
 
 // --- The AI's staffs -------------------------------------------------------------

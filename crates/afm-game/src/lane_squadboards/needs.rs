@@ -413,6 +413,8 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
         "falls": falls,
         "notes": [now_note, if matches!(t, TeamRef::College(_)) { "next fall, with commits" } else { "next fall" }, if matches!(t, TeamRef::College(_)) { "two falls out, with commits" } else { "two falls out" }],
         "roster_line": roster_line,
+        // Your own program: the Roster count page takes the line apart.
+        "counts": matches!(t, TeamRef::College(c) if w.seat.is_some_and(|s| s.program == Some(c))),
         "spots": spots,
         "years": years,
         "leaving": leaving,
