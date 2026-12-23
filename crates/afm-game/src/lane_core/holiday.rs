@@ -48,7 +48,10 @@ pub fn preview(w: &World, until: Date) -> Value {
 /// What was on the books when the holiday began.
 pub struct Before {
     from: Moment,
-    open: Vec<(Source, String, String)>,
+    /// Each open decision's source, words and what lapsing it does, and
+    /// whether something was due on it (a day it lapses on that changes
+    /// something): only those are told as lapsed.
+    open: Vec<(Source, String, String, bool)>,
     handed: HashSet<u32>,
 }
 
@@ -56,7 +59,13 @@ impl Before {
     pub fn take(w: &World) -> Before {
         Before {
             from: w.now(),
-            open: decisions::open(w).into_iter().map(|d| (d.source, d.what, d.if_not)).collect(),
+            open: decisions::open(w)
+                .into_iter()
+                .map(|d| {
+                    let due = due(&d);
+                    (d.source, d.what, d.if_not, due)
+                })
+                .collect(),
             handed: w.folk.scenes.iter().filter(|s| s.done && s.handed.is_some()).map(|s| s.id).collect(),
         }
     }
@@ -83,10 +92,12 @@ impl Before {
             });
         }
         let still: HashSet<Source> = decisions::open(w).into_iter().map(|d| d.source).collect();
-        for (source, what, if_not) in &self.open {
+        for (source, what, if_not, due) in &self.open {
             // A meeting is the staff's row above; the rest that closed
-            // without an answer from you lapsed.
-            if matches!(source, Source::Meeting(_)) || still.contains(source) {
+            // without an answer from you lapsed. A letter with nothing due
+            // (last month's postgame notes clearing from the inbox) is no
+            // news (screen gaps of 2026-12-22, gap 6).
+            if matches!(source, Source::Meeting(_)) || still.contains(source) || !due {
                 continue;
             }
             rows.push(Also {
@@ -106,6 +117,12 @@ impl Before {
     pub fn from(&self) -> Moment {
         self.from
     }
+}
+
+/// Whether something was due on a decision: a day it lapses on, and for a
+/// letter, an answer that changes something.
+fn due(d: &decisions::Decision) -> bool {
+    d.by.is_some() && (d.costs || !matches!(d.source, Source::Mail(_)))
 }
 
 /// Every unmet need to name why a holiday came back: with no moment of

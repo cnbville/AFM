@@ -3182,7 +3182,7 @@ fn split_rows(w: &World, j: usize, year: i32, ahead: bool) -> Vec<(u32, f64, f64
     });
     // Sandbox mode's NIL Go switch: nothing held back from your roster.
     let free = rec::nil_go_free(w) == Some(j);
-    let mut room = if two { ncaa::share_room(prog, year) } else { 0.0 };
+    let mut room = if two { ncaa::share_room(prog, year, &w.changes) } else { 0.0 };
     rows.into_iter()
         .map(|row| {
             let id = w.people[row.i].player.id;
@@ -3317,7 +3317,7 @@ fn inherited_deals(w: &World, j: usize) -> Vec<(u32, f64, f64)> {
             return (money, 0.0);
         }
         let top = if free { f64::INFINITY } else { rec::go_top_now(w, j, &w.people[i], &medians) };
-        rec::pots(prog, w.today, money, top, free)
+        rec::pots(prog, &w.changes, w.today, money, top, free)
     };
     // Each row: (id, how it was priced, school, collective, his split in
     // each pot, NIL Go holds some of his split back).
@@ -4783,7 +4783,7 @@ pub const CANT_SIGN: &str = "Can't sign yet";
 /// sign as an academic redshirt. The words name what he needs, from what
 /// his file shows: his core GPA and, through the class of 2020, his test
 /// score on the NCAA's sliding scale (`recruiting::eligibility_gpa`). A
-/// three-star or better a little under the line may still get there by
+/// three-star or better a term's work from the line may still get there by
 /// summer school, as the signing stage lets him. It reads today's
 /// transcript, so it goes the day he qualifies.
 pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
@@ -4819,7 +4819,7 @@ pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
         // The line reads only these two; a man it stops is under one of them.
         (false, None) => return None,
     };
-    if under && test_short.is_none() && gpa >= SUMMER_REACH && recruiting_stars(p) >= 3 {
+    if gpa + rec::TERM_LIFT >= rec::line_to_sign(p.cal.test_score, p.class_of) && recruiting_stars(p) >= 3 {
         s.push_str(" He's close: summer school and retaken courses could still get him there.");
     }
     Some(s)
@@ -4827,9 +4827,6 @@ pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
 
 /// The NCAA's core GPA to sign at all, in Division I and II (`ncaa_tier`).
 const LINE_TO_SIGN: f64 = 2.0;
-/// How far under the line summer school can still lift a three-star or
-/// better at the signing stage (`run_signing_stage`'s 1.85).
-const SUMMER_REACH: f64 = 1.85;
 
 /// The transfer windows around today: this season's winter window, the
 /// spring one after it, last season's spring one, and a coaching change's
