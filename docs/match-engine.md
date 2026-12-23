@@ -2078,6 +2078,43 @@ A tied side late, or any side before halftime, could kneel four times and hand t
 
 Sizes proposed, not confirmed.
 
+## Fourth downs by score, clock and the exact yards (2026-12-23)
+
+**The cause.** The call was mostly a table of real go rates by ten-yard spot, band of yards to go and score, with every quarter in one rate. The real fourth quarter's desperation was averaged into the first, and the last minutes got a small piece of it: a side down two scores went for it in the first quarter as it did in the fourth, and a side down two with a minute left punted the game away. The table read the engine's fractions of a yard by their band, so fourth and 1.3 was a fourth and 2 or 3. Field goal or punt was picked by expected points, which know no clock. And the head coach's boldness moved the rate by a hundredth a point.
+
+**What changed** (the formulas are in `docs/reference/how-it-works/play-calling.md`, "Fourth down, tries, onside kicks and the clock").
+
+- **The habit is the real call at this score and clock** (`game/tables.rs`, `real_fourth_go`; `data/real-world/fourth_go_calls.csv`): one fit of 76,675 real fourth downs (NFL and FBS, 2021-25) by yards to go, thirteen zones of the field, lead and twelve stretches of the game, straight between the distances.
+- **The worth is the win chance** (`game/win_chance.rs`, `fourth_ends`; `game/calling.rs`, `FourthWorth`) after a first down, a stop, a punt and a kick good or missed, with both sides' timeouts. Punt or field goal is the better one, and a side behind with no kick that keeps the game alive goes. The analytics line, your fourth-down chart and the graded choice read the same numbers.
+- **These teams move the call** (`GO_ROOM`) by how far their chance to convert stands above what going needs, against typical sides: the lines, and now the passer, his receivers and the coverage, each sized on the engine's own fourth downs, and their own kicker and punter.
+- **Head coaches differ** (`GO_BOLD`, `GO_SHARP`).
+- **Garbage time** (`garbage_fourth`) moves the call only by how far his read of the game parts from the typical coach's, since the real rows already hold it.
+
+**What it does** (`synthetic_league` seed 41, 3,200 games a level, before > after on the same games; real is nflverse and cfbfastR 2021-25):
+
+| | NFL | real NFL | FBS | real FBS |
+|---|---|---|---|---|
+| down 9-16, first three quarters: go | 27% > 17% | 19% | 32% > 22% | 24% |
+| down 9-16, 5:00 to 2:00: go | 47% > 81% | 77% | 48% > 87% | 85% |
+| down 1-3, last 2:00, inside their 35: kick | 80% > 100% | 99% | 70% > 88% | 89% |
+| down 1-3, last 2:00, farther out: punt | 66% > 12% | 4% | 76% > 4% | 3% |
+| down 4-8, 5:00 to 2:00, midfield: go | 37% > 67% | 77% | 37% > 79% | 83% |
+| own half, 4 to 10 to go, within 16 points: go | 6% > 4% | 2% | 8% > 4% | 3% |
+| own half, 2 and 3 to go: go | 21% > 12% | 8% | 22% > 15% | 11% |
+| their 39 to 41: field goal | 46% > 30% | 16% (24% in 2024-25) | 0% > 0% | 4% |
+| spread between head coaches (log odds) | 0.18 > 0.38 | 0.41 | 0.20 > 0.38 | 0.43 |
+| tries a team game | 1.64 > 1.60 | 1.60 on the same downs | 2.03 > 2.07 | 2.02 |
+| tries that convert | 49% > 53% | 54% | 50% > 53% | |
+| points a team game | 26.0 > 26.0 | 22.5 | 25.3 > 25.4 | |
+
+High school goes 1.61 > 1.70 times a team game: it reads FBS's calls, and its kickers' range sends it for it where a college side kicks. No real count on file. On `match_check nfl 1600 3` points go from 24.28 to 24.38 (real 22.5) and tries from 1.64 to 1.75, against 1.60 for real coaches on the same downs (that league's coaches are bolder than most).
+
+Each team against its own copy (9,600 games a level, seeds 41 to 43): games tied with 2:00 left reach overtime 26% > 24% of the time at the NFL (real 26%) and 32% > 28% at FBS; games within three points 7.6% > 9.7% (real 20%) and 6.2% > 8.4%; at exactly three, 12% > 17% and 10% > 13%.
+
+**What is left.** Games within a field goal at 2:00 still reach overtime half as often as real, with the fourth downs now right: the trailing side's last drive stalls in its own half more than a real one's (it faces 125 fourth downs there for every 130 kicks in range; real NFL sides 33 for 76). A long miss still costs NFL coaches too little at their 39 to 41 against the five-year rate.
+
+Sizes proposed, not confirmed. `tests/fourth_calls.rs` checks the exact distance, the first quarter against the last, the calls down a field goal with the game ending, and the coach's and the teams' pull.
+
 ## The QB's reads and the receivers (scheme-fit lane SF4, items 5, 6 and 25, 2026-11-19)
 
 Design: `docs/design/scheme-fit.md`, items 5, 6 and 25, in Cain's words: Decisions makes a better passer, not just a careful one, keeping the split (Football IQ stays the pre-snap and protection read, Decisions becomes picking the right throw); route running and hands drive a receiver's results ("absolutely, that diversity is pivotal"); and the quarterback feeds his receivers by their receiving. The targets: fewer picks without losing depth, and more points; route running beats zone too; hands decide drops and contested balls at their real size; speed pays deep and after the catch, not in separation; height pays in contested catches and the red zone; who is looked at first reads hands, routes and getting open, each man against his own position's typical starter. Built on lanes SF1 and SF2 and engine gaps items 29 and 30 (main dcdde89), measured again over main 36b6367 (minor bugs 409-412, the play action leftovers, and the recentred 14-year-old habits, which redraw every synthetic roster's flaws), over main 569e61f, which brings engine gaps lane EG2 (ball security: live fumbles, fumbled snaps, strip sacks), over main a7c9bf6, which brings lane EG5 (each level's rule book and the flags), over main 0972bef, which brings lane EG3 (the kicking game), and over main b4c6206, which brings lane EG4 (the end of halves: the Hail Mary, laterals and the clock); every number below is over b4c6206. Merging EG4 in turned up minor bug 423, fixed here after the measuring; the fix moves nothing else (below). It takes SF2's hand-off: the second tight end out-drew the first in 13 personnel. How it works: `docs/reference/how-it-works/match-engine.md` (the first read, the window, the reaction to the throw, the catch point). Every size is Claude's, proposed, not confirmed.

@@ -14,16 +14,13 @@ const EP_CSV: &str = include_str!("../../../../data/real-world/nfl_expected_poin
 const COLLEGE_EP_CSV: &str = include_str!("../../../../data/real-world/college_expected_points.csv");
 const PASS_CSV: &str = include_str!("../../../../data/real-world/nfl_pass_rate.csv");
 const PASS_YARDS_CSV: &str = include_str!("../../../../data/real-world/nfl_pass_rate_yards.csv");
-const GO_CSV: &str = include_str!("../../../../data/real-world/nfl_fourth_go.csv");
 // College calling (trial 4 topic 5): FBS-vs-FBS cfbfastR play-by-play,
 // 2023-24, in the same buckets (`college_situations.py`). College teams pass
 // half their snaps, the NFL 58%; high school uses the college habit too
 // (no real table; proposed, not confirmed).
 const COLLEGE_PASS_CSV: &str = include_str!("../../../../data/real-world/college_pass_rate.csv");
-const COLLEGE_GO_CSV: &str = include_str!("../../../../data/real-world/college_fourth_go.csv");
-/// The NFL's go rates outside the fourth quarter's last 2:30 when down four
-/// or more (`nfl_fourth_go_habit.csv`), where every coach goes anyway.
-const GO_HABIT_CSV: &str = include_str!("../../../../data/real-world/nfl_fourth_go_habit.csv");
+/// Real fourth-down calls, NFL and FBS (`fourth_calls.py`).
+const GO_CALLS_CSV: &str = include_str!("../../../../data/real-world/fourth_go_calls.csv");
 const WP_CSV: &str = include_str!("../../../../data/real-world/nfl_win_prob.csv");
 /// How often real NFL teams go for two (engine gaps item 19), by the time
 /// and the score after the touchdown (`nfl_two_point_habit.csv`,
@@ -313,47 +310,104 @@ pub fn real_play_action_rate(down: u8, togo: f64, yardline_100: f64, score_diff:
     1.0 / (1.0 + (-x).exp())
 }
 
-fn go_table(csv: &str) -> HashMap<(i32, i32, i32), f64> {
-    rows(csv)
-        .map(|r| ((r[0].parse().unwrap(), r[1].parse().unwrap(), r[2].parse().unwrap()), r[3].parse().unwrap()))
-        .collect()
+/// The real coaches' fourth-down fit (`fourth_calls.py`): the log odds of
+/// going by the spot and by the score and the clock, NFL then FBS.
+struct GoCalls {
+    /// By yards to go (`GO_KNOTS`) and zone (`GO_ZONES`).
+    spot: [[f64; 13]; 9],
+    /// By lead (`GO_LEADS`), time (`go_time`), whether the spot is within a
+    /// kick (38 yards) and whether it is long (past five to go).
+    clock: [[[[f64; 2]; 2]; 12]; 10],
+    /// A timeout of its own about 1.5, down one score in the last 5:00.
+    timeout: f64,
 }
 
-static GO: LazyLock<HashMap<(i32, i32, i32), f64>> = LazyLock::new(|| go_table(GO_CSV));
-static COLLEGE_GO: LazyLock<HashMap<(i32, i32, i32), f64>> = LazyLock::new(|| go_table(COLLEGE_GO_CSV));
-static GO_HABIT: LazyLock<HashMap<(i32, i32, i32), f64>> = LazyLock::new(|| go_table(GO_HABIT_CSV));
+/// The exact yards to go each distance step of the fit stands for: a fourth
+/// and 1 in the book is a yard and a half and less, a fourth and 2 one and a
+/// half to two and a half. The rate falls along a bend, so a step sits a
+/// little short of its band's middle; set so each band of the engine's own
+/// fourth downs goes at the fit's rate for it.
+const GO_KNOTS: [f64; 9] = [0.75, 1.85, 2.85, 3.9, 4.95, 6.35, 8.9, 12.5, 19.0];
+const GO_ZONES: [f64; 12] = [4.0, 10.0, 20.0, 27.0, 32.0, 35.0, 38.0, 42.0, 50.0, 60.0, 70.0, 85.0];
+const GO_LEADS: [i32; 9] = [-17, -12, -9, -4, -1, 0, 3, 8, 16];
 
-/// How often real teams go for it on fourth down here (NFL, or college
-/// below the NFL).
-pub fn real_fourth_go_rate(togo: f64, yardline_100: f64, score_diff: i32, college: bool) -> f64 {
-    let table = if college { &*COLLEGE_GO } else { &*GO };
-    let t = togo_bucket(togo);
-    let y = ((yardline_100.clamp(1.0, 99.0) as i32) / 10).min(9) * 10;
-    let s = score_bucket(score_diff);
-    for ss in [s, 0, -1, 7] {
-        if let Some(&r) = table.get(&(t, y, ss)) {
-            return r;
+static GO_CALLS: LazyLock<[GoCalls; 2]> = LazyLock::new(|| {
+    let mut t = [(); 2].map(|_| GoCalls { spot: [[0.0; 13]; 9], clock: [[[[0.0; 2]; 2]; 12]; 10], timeout: 0.0 });
+    for r in rows(GO_CALLS_CSV) {
+        let at = |i: usize| r[i].parse::<usize>().unwrap();
+        let v: f64 = r[6].parse().unwrap();
+        let t = &mut t[(r[0] == "fbs") as usize];
+        match r[1] {
+            "spot" => t.spot[at(2)][at(3)] = v,
+            "clock" => t.clock[at(2)][at(3)][at(4)][at(5)] = v,
+            _ => t.timeout = v,
         }
     }
-    0.1
+    t
+});
+
+/// The fit's time step: the first quarter, the second to 2:00, to 0:40 and
+/// its end, the third, and the fourth to 10:00, 7:00, 5:00, 3:30, 2:00, 1:00
+/// and its end. Overtime reads the fourth quarter by the time it has left.
+fn go_time(quarter: u8, half_left: f64) -> usize {
+    match quarter {
+        0 | 1 => 0,
+        2 => 1 + (half_left <= 120.0) as usize + (half_left <= 40.0) as usize,
+        3 => 4,
+        _ => 5 + [600.0, 420.0, 300.0, 210.0, 120.0, 60.0].iter().filter(|&&s| half_left <= s).count(),
+    }
 }
 
-/// The coaches' habit on fourth down: the real go rate here, in the NFL
-/// leaving out the late tries `calling::fourth_down` makes on its own
-/// (college keeps its whole table: no college play by play on file to cut).
-pub fn real_fourth_go_habit(togo: f64, yardline_100: f64, score_diff: i32, college: bool) -> f64 {
-    if college {
-        return real_fourth_go_rate(togo, yardline_100, score_diff, true);
-    }
-    let t = togo_bucket(togo);
-    let y = ((yardline_100.clamp(1.0, 99.0) as i32) / 10).min(9) * 10;
-    let s = score_bucket(score_diff);
-    for ss in [s, 0, -1, 7] {
-        if let Some(&r) = GO_HABIT.get(&(t, y, ss)) {
-            return r;
-        }
-    }
-    real_fourth_go_rate(togo, yardline_100, score_diff, false)
+/// How often real coaches go for it on this fourth down, as log odds: by the
+/// exact yards to go, the spot, the score, the quarter and its clock, and
+/// late, down one score, their own timeouts (nflverse NFL and cfbfastR FBS
+/// 2021-25, `fourth_go_calls.csv`). Every college and high school level
+/// reads FBS's, the only one with a real clock on file. The old table took
+/// ten-yard spots, bands of yards to go and the score, with every quarter in
+/// one: a side down two scores went for it in the first quarter as real
+/// ones do in the fourth, a side down two with a minute left kicked or
+/// punted as in the first, and fourth and 1.3 read as fourth and 2 or 3.
+pub fn real_fourth_go(
+    togo: f64,
+    yardline_100: f64,
+    lead: i32,
+    quarter: u8,
+    half_left: f64,
+    timeouts: f64,
+    college: bool,
+) -> f64 {
+    let t = &GO_CALLS[college as usize];
+    let y = yardline_100.clamp(1.0, 99.0);
+    let zone = GO_ZONES.iter().filter(|&&e| y > e).count();
+    // The log odds run straight between the steps' distances, and on past
+    // the shortest.
+    let k = GO_KNOTS[1..8].iter().filter(|&&e| togo > e).count();
+    let f = ((togo.max(0.1) - GO_KNOTS[k]) / (GO_KNOTS[k + 1] - GO_KNOTS[k])).min(1.0);
+    let spot = t.spot[k][zone] + f * (t.spot[k + 1][zone] - t.spot[k][zone]);
+    let time = go_time(quarter, half_left);
+    let score = GO_LEADS.iter().filter(|&&e| lead > e).count();
+    let near = (y <= 38.0) as usize;
+    let long = clamp01((togo - GO_KNOTS[4]) / (GO_KNOTS[5] - GO_KNOTS[4]));
+    let c = &t.clock[score][time][near];
+    let own = if time >= 8 && (3..=4).contains(&score) { t.timeout * (timeouts - 1.5) } else { 0.0 };
+    spot + c[0] + long * (c[1] - c[0]) + own
+}
+
+/// `real_fourth_go` as a rate.
+pub fn real_fourth_go_share(
+    togo: f64,
+    yardline_100: f64,
+    lead: i32,
+    quarter: u8,
+    half_left: f64,
+    timeouts: f64,
+    college: bool,
+) -> f64 {
+    1.0 / (1.0 + (-real_fourth_go(togo, yardline_100, lead, quarter, half_left, timeouts, college)).exp())
+}
+
+fn clamp01(x: f64) -> f64 {
+    x.clamp(0.0, 1.0)
 }
 
 static TWO: LazyLock<[HashMap<(i32, i32), f64>; 2]> = LazyLock::new(|| {
