@@ -1045,7 +1045,7 @@ fn career(w: &World) -> Value {
             None if co.history.is_empty() => cal(c.started),
             None => turn(j.since),
         };
-        jobs.push(json!({ "team": views::employer_brief(w, j.employer), "name": views::employer_name(w, j.employer), "role": market::role_title(j.role), "from": from, "to": now, "now": true }));
+        jobs.push(json!({ "team": views::employer_brief(w, j.employer), "name": views::employer_name(w, j.employer), "role": market::title_of(w, c.coach), "from": from, "to": now, "now": true }));
     }
     let first = jobs.iter().filter_map(|j| j["from"].as_f64()).fold(cal(w.today), f64::min).floor();
     // The book: each season's biggest chapter and the hottest of all,

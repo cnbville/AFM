@@ -1,10 +1,12 @@
 # Recruiting: how it works today
 
-What holds a starter while his coaches are there, and keep-him offers by his own staff's calls and eye (`world/elsewhere.rs`, `nil_bid::keep_offers`, `folk/roster_call.rs`, `window_calls`): built over main 998a942 on 2026-12-23, before it merged.
+AI staffs weigh a recruit's and a transfer's injuries and trouble (`world/recruit_risk.rs`, gap 5 of the recruiting read): built over main a3e35dc on 2026-12-22, before it merged.
 
 The college sports law, switched off until it is signed (`world/sports_act.rs`): built over main 90cdd8c on 2026-12-22, before it merged.
 
 What waits for a starter elsewhere, money or a bigger stage by his own makeup (`world/elsewhere.rs`): built over main 417dd99 on 2026-12-22, before it merged.
+
+What holds a starter while his coaches are there, and keep-him offers by his own staff's calls and eye (`world/elsewhere.rs`, `nil_bid::keep_offers`, `folk/roster_call.rs`, `window_calls`): built over main 998a942 on 2026-12-23, before it merged.
 
 Your own camps open to any kid (national recruiting NR9: `scouting/camp.rs`) added over main 98a7518 on 2026-12-22, before it merged.
 
@@ -247,6 +249,19 @@ Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` 
   - Noise SD = 3.5 − 0.15 × (0.6 × position coach eye + 0.4 × HC eye − 10), clamped 1-6. Eye = `Coach::evaluation` (`world/coach.rs`).
   - Grade risk = (2.6 − GPA)/0.6 clamped 0-1; academic support = 0.3 + 0.7 × the academic center's value (`academic_support`; Capital lane C2, [capital.md](capital.md)).
 - Boards are per position, up to 40 × (planned signees + walk-ons + 1) deep. A JUCO takes at most 15 out-of-state recruits (`JUCO_OUT_OF_STATE_OFFERS`).
+
+## Injuries and trouble on a staff's board
+
+Recruiting gap 5 (2026-12-22; every size proposed, not confirmed). Before it an AI staff read film, projection, stars, fit and grades only, so a boy who tore his knee in October kept every offer and his place, and a transfer with a torn knee kept his price. All of it is in `world/recruit_risk.rs`; nothing is stored, and no draw comes from the world's random stream.
+
+- **What is on record** (`record`): the injuries that really happened (his season rows and this year's injury log) and the trouble in his story. Never hidden proneness or character. A fresh torn ACL or back injury weighs 0.6 spreads of film, a torn Achilles or a neck 0.9, another injury of eight weeks or more 0.4; 0.6 of that once he has been back 60 days, 0.2 from an earlier season; two major ones count double. A three-to-eight-week injury 0.15, then 0.05. Trouble: an arrest 1.15 (college: a fight 1.3, theft 1.1, gambling 1.0, a DUI 0.8, drugs 0.7, academic misconduct 0.6, a failed test 0.5, benefits 0.4), a fight at school 0.5, team rules 0.3; 0.55 of it each year later, a quarter more when there is more than one. Failing grades weigh in the board's academic read already.
+- **What a staff has heard** (`worry`, `Mark::heard`): a big injury of a rated recruit nearly always; an arrest 35% of the time for an unrated boy up to 95% for a five-star; a fight at school or a small injury 15% to 25%. A staff in touch (an offer out, his commitment, or his high school coach knows it) hears nearly all of it. In college all but the smallest things are public.
+- **How much it minds** (`stance`): the head coach's own lean (a spread of 0.4 on a log scale, and it goes with him), his discipline and the school's academic name on trouble, less on a hot seat, less down the levels and least at a junior college, a little less with strong doctors; then each staff's own read of each man (0.6).
+- **What it does.** The worry comes off his place on the board. Past the line for his stars (1.45 for a three-star, times 0.85 for fewer, 1.35 and 1.9 for a four- and five-star) a staff offers no more, pulls its open offer (`monday`, each Monday, with a line in his story) and stops holding a commitment's place, so he keeps it only while the class has room. Past 1.8 times that line it ends the commitment: he reopens, counted as a decommit, never a flip, with news from three stars up.
+- **How often, for a three-star:** a first torn ACL costs about one open offer in eight and 2% of commitments; a second about half and one in five; an arrest about a third.
+- **Money** (`bid_share`): every NIL bid, a recruit's and a transfer's, is cut by the worry (about a fifth for a fresh torn knee) and by the games he will miss in the season the money is for (up to 70%). A place in a school's July paid set keeps its floor. For a transfer the line rises with how much better he is than the level's typical starter; a staff that knows him (a bond, his old head coach) isn't put off.
+- **Yours:** your offers and commitments are never pulled for you, and the usual price you see at your school is the market's, read by a typical staff.
+- **Real cases it was set by:** Drue Tranquill kept eight of nine offers after a torn ACL ([Rivals](https://n.rivals.com/news/injury-changes-tranquills-recruiting-outlook)); Northwestern pulled an open offer after Damari Roberson's second and said it would have honored a commitment made before it ([Yahoo](https://ca.sports.yahoo.com/news/northwestern-pulling-offer-injured-wr-shows-cold-world-recruiting-can-171123970.html)); Georgia dropped a recruit over his posts in 2014 ([EdWeek](https://www.edweek.org/leadership/georgia-football-coach-dropped-recruit-due-to-twitter-activity/2014/08)); SI and CBS found two of 25 top programs ran regular background checks in 2010 ([SI](https://vault.si.com/vault/2011/03/07/rap-sheets-recruits-and-repercussions)). No study gives rates, so the sizes are Claude's reading of these cases.
 
 ## Class plans (how many a staff signs)
 

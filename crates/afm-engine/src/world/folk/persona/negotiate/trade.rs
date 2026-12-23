@@ -206,7 +206,7 @@ pub fn moves(w: &World, club: usize, i: usize) -> Vec<Move> {
     if rank >= depth_slots(pos).starters {
         v.push(Move::Backup);
     }
-    if c.wants_out {
+    if c.may_go() {
         v.push(Move::AskedOut);
     }
     if deals::player_points(w, club, i) < 0.0 && age >= 27 {
