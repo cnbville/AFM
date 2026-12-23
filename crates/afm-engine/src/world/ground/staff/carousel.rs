@@ -298,7 +298,7 @@ pub fn keeps_him(w: &World, prog: usize, man: usize) -> Vec<String> {
     if co.home_state == Some(w.programs[prog].state) {
         v.push("he's home here".into());
     }
-    let years = co.job.map_or(0, |j| w.year - j.since);
+    let years = co.job.map_or(0, |j| j.seasons_coached(w.season_shown(crate::calendar::Level::College)));
     if years >= 4 {
         v.push(format!("{years} years on your staff"));
     }
