@@ -20,6 +20,8 @@ Academic sits as rare as real: the university's probation and suspension, and a 
 
 Offers hold no places in the class, only commitments do (`front_office::college::class_room`) built over main 970d959 on 2026-12-21, before it merged.
 
+The planned cut's mark on your player lists added over main 4d28038 on 2026-12-22, before it merged.
+
 A senior comes to campus after his own state's last day of school (`recruiting::enroll`, `hs_year::school_out`) built over main a8326b4 on 2026-12-21, before it merged. Late arrivals read on the Calendar, the tryout's room and the joining lines: built over main 401b50a on 2026-12-21.
 
 Only a tied family calls about a coach who left (`world/folk/reach.rs`, `tied_to_left`) built over main 12b477c on 2026-12-20, before it merged.
@@ -646,6 +648,7 @@ Cain asked for it on 2026-12-19 (a backup quarterback on $2.5M: the money off th
 Built 2026-12-22 over main 98a7518 (`world/front_office/planned.rs`; the screens in `app/ui/screens/planned.js`, the commands in `crates/afm-game/src/lane_planned.rs`). Sizes proposed, not confirmed. A coach's planned release is the same thing: [staff-and-coaches.md](staff-and-coaches.md), "Planned releases".
 
 - Where? A player's move list (right-click) or More on his page: "Plan his cut", then after the season or a date within a year (`FARTHEST`, 366 days). College head coaches only: an NFL club plans its cut to 53 (`fo_plan`), a high school has no cuts. The list is Your team, Planned moves (`planned`).
+- Where is he marked? "Planned cut" (or "Cut plan off") stands beside his name, with the day on hover, on the Squad (every view), the depth chart, Training, the portal desk's list of your players, the NIL desk and the walk-ons list, and his page carries a note. The status sends the plans (`lane_planned::cut_marks`) and `pmvMark` draws the mark.
 - What does it do? It lands on its day at 5 PM through the cut itself (`college::cut`), unless you take it off. It asks once, when you file it, with the day, his aid and place, who tells him and any promise it breaks. Off, it stays on the list and lands nothing; on again it is checked as if filed today; an off plan whose day passes drops.
 - When is "after the season"? The day after your last game (`season_over`): a team under six wins has no bowl to wait for, one with six waits for selection day, one alive in a bracket or booked for a bowl for that game. He then enters the open window the same day (above). A man in his last season, and a season already over, are refused with why.
 - Does he know? No, and his mood, trust and portal lean don't move before the day. Your staff knows: its roster meeting leaves him out (`roster_call::meeting_calls`), and a trim to the limit takes him first (`under_limit::list`).

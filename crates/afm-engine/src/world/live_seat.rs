@@ -209,9 +209,14 @@ impl World {
         {
             return Some(c);
         }
-        // You out on your doctor's orders: your better-regarded coordinator
+        // Suspended by the league (infractions lane IF8), or you out on your
+        // doctor's orders: the better-regarded coordinator
         // has the games (coach life CL1).
-        super::folk::you::head_for(self, super::coach::Employer::Nfl(t), self.nfl[t].head_coach)
+        let (e, head) = (super::coach::Employer::Nfl(t), self.nfl[t].head_coach);
+        if head.is_some_and(|c| self.infractions.held.coach_out(c, self.today)) {
+            return super::folk::you::stand_in(self, e);
+        }
+        super::folk::you::head_for(self, e, head)
     }
 
     /// Your game today as the day will play it, if you have one on the
@@ -226,6 +231,12 @@ impl World {
             return None;
         }
         let (level, t) = self.seat_team()?;
+        // Suspended by the league: your coordinator has it (`nfl_head`).
+        if level == Level::Nfl
+            && self.career.as_ref().is_some_and(|c| self.infractions.held.coach_out(c.coach, self.today))
+        {
+            return None;
+        }
         match level {
             Level::College => super::college::seat_setup(self, t),
             Level::Nfl => {
