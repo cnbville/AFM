@@ -4,6 +4,17 @@ Checked against main at c648c3c on 2026-12-01 (lane A1 of the seed 402 sanity ch
 
 Plans that land later asking when you file them (UI lane L6) checked over main af4d799 on 2026-12-10, before it merged.
 
+The moves menu (below) checked over main 9eeab26 on 2026-12-23, before it merged.
+
+## The moves menu
+
+- Is a player's menu the same on every page? Yes (Cain, 2026-12-23: "the more button should have universal options"). The right-click on his name or his row, the ⋯ at the end of his row, and More on his page and on his hover card all open one menu, `playerMenu` (`app/ui/screens/core.js`), filled by one list from the game (`crates/afm-game/src/lane_core/moves.rs`, `menu`; command `move_menu`): his pages, his moves in the game's order, what the page adds, Copy name. A name that opens his recruit file or his portal file is a player like any other (`PLAYER_PAGES`).
+- Why is a move greyed out? He has it, but its rule says no today; the reason under it is the rule's own (`why`). What a move is offered on is who he is to you: yours, a recruit, a transfer in the portal, another club's, a free agent. The day never takes a move off the list. A move he could never have (a redshirt for a pro) isn't on it.
+- Where do the reasons come from? The same functions that refuse the move: `fc::cut_words`, `keep_rule`, `offer_rule`, `pull_rule`, `portal_offer_rule`, `portal_yes` (`front_office/college.rs`), `portal::call_rule`, `redshirt::read`, `own::stay_or_go_rule`, `reserve::place_words` and `activate_words`, `roster::to_squad_words`, `nfl::talk_open` and `visit_rule`, `deals::window_shut`, `school::squad_takes`, `cap_moves` (`lane_frontoffice/nfl.rs`).
+- What does a page add? Its own extras, after his moves (`MENU_EXTRAS`): the recruiting board's place moves and your own time (`fo-college.js`), Dynamic Links on his page.
+- What about the quick buttons? The hover card's three and the player page's main ones show only moves open today; More has the rest. The move bar for ticked players offers a move only when every one of them is open to it.
+- And coaches? One menu too (`coachMenu`, `lane_people.rs`, `coach_moves`): right-click on his name, or More on his page. With no job open on your staff, or a man nobody can hire (retired, past 70, under a show-cause), Interview and Offer stay with the reason.
+
 ## Quick answers
 
 - What is a big action? A command that makes a move in the world: a cut, a release, a tag or tender, a trade, a signing, a draft pick, a hire, a raise, an offer made or pulled, a visit called off, a walk-on kept or put on scholarship, a redshirt set, a job taken. Every one is a row in one table, `big::TABLE` (`crates/afm-game/src/big/mod.rs`), 70 rows today.
