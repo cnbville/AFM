@@ -28,6 +28,8 @@
 //! - your draft war room (or the CFL's) going live;
 //! - your job lost or changed on the way: a firing comes with no meeting
 //!   and no decision of its own (`front_office::market::left`);
+//! - news big enough to stop for, told on the way (`world::yours`,
+//!   `Weight::Stop`);
 //! - a close man's hard moment where you are (mentoring day lane CD3,
 //!   `docs/design/coach-day.md`): a death, a sick parent or an injury of
 //!   four weeks or more of a man who trusts you or is closer, that someone
@@ -201,6 +203,8 @@ pub fn here(w: &World, start: &Start, from: Moment) -> Vec<String> {
         why.push(job_line(w, start));
     }
     let now = w.now();
+    // News big enough to stop for (`world::yours`), told on the way.
+    why.extend(super::yours::stops(w, from, now));
     let live = w.live_moment_now();
     let first = live.is_none() && first_stop(w);
     if let Some(l) = &live {

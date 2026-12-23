@@ -2408,6 +2408,56 @@ pub(crate) fn eligibility_gpa(gpa: f64, test: Option<u32>, sign_year: i32) -> f6
     }
 }
 
+/// The least core GPA that lets him sign in Division I at all with the test
+/// he has, as [`eligibility_gpa`] reads it: 2.0, and through the class of
+/// 2020 where his score meets the sliding scale, at most the 2.3 from which
+/// a short score still leaves him an academic redshirt.
+pub(crate) fn line_to_sign(test: Option<u32>, sign_year: i32) -> f64 {
+    match test {
+        Some(score) if sign_year <= 2020 => clamp(2.3 + (980.0 - score as f64) / 464.0, 2.0, 2.3),
+        _ => 2.0,
+    }
+}
+
+/// How hard Division I pursues a recruit, 0-1, by how many of its schools
+/// have offered him or hold his word: each is another academic staff that
+/// reads his transcript with his counselor and keeps him on the way to
+/// qualifying (retaken courses, summer school, another test), and each
+/// works the harder the more he is worth to it, so it grows with the square:
+/// 0.03 at one school, 0.22 at three, 0.89 at nine.
+pub(crate) fn pursued(programs: &[Program], p: &Person) -> f64 {
+    let c = &p.cal;
+    let mut v: Vec<usize> =
+        c.offers.iter().copied().chain(c.early_offers.iter().map(|o| o.0)).chain(c.commit.map(|x| x.0)).collect();
+    v.sort_unstable();
+    v.dedup();
+    let n = v
+        .iter()
+        .filter(|&&j| programs.get(j).is_some_and(|g| matches!(g.division, Division::FBS | Division::FCS)))
+        .count();
+    1.0 - (-(n as f64 / PURSUED_SCHOOLS).powi(2)).exp()
+}
+/// The schools behind a recruit at which [`pursued`] reads 0.63.
+const PURSUED_SCHOOLS: f64 = 6.0;
+/// The chance a term's work lands for a recruit everyone pursues.
+const PURSUED_WORK: f64 = 0.8;
+
+/// The most a term of summer school and retaken courses lifts a core GPA.
+pub(crate) const TERM_LIFT: f64 = 0.15;
+
+/// A term's work on a senior short of an academic line: his core GPA after
+/// it, if it moved. `line` is what he needs to sign at all. Within a term's
+/// reach he gets over it, and further off he makes up part of the way; one
+/// who can sign but would sit his first year works at the 2.3.
+pub(crate) fn term_of_work(gpa: f64, line: f64, chance: f64, rng: &mut Rng) -> Option<f64> {
+    let goal = if gpa < line { line } else { 2.3 };
+    let short = goal - gpa;
+    if short <= 0.0 || (gpa >= line && short > TERM_LIFT) || !rng.chance(chance) {
+        return None;
+    }
+    Some(if short <= TERM_LIFT { goal + rng.range(0.0, 0.05) } else { gpa + TERM_LIFT * rng.range(0.5, 1.0) })
+}
+
 /// A school's academic support, 0-1: tutors, summer school, learning
 /// specialists: the academic center (Capital lane C2, CP19).
 fn academic_support(prog: &Program) -> f64 {
@@ -3532,6 +3582,27 @@ fn scholarship_given_up(pos: Position, scholarship_at: &Program) -> f64 {
 
 /// What turning down an FBS scholarship to walk on costs (see above).
 const WALK_ON_GIVE_UP: f64 = 1.4;
+
+/// What a recruit gives up by taking one place, (school, as a walk-on),
+/// over another he has: a scholarship for a walk-on place
+/// ([`scholarship_given_up`]), and a Division I scholarship for a junior
+/// college, the same by the level turned down. A junior college is two
+/// years spent earning what he already holds, so a man who can sign in
+/// Division I goes there when no Division I school has a place for him,
+/// not for a big junior college's name or a home nearby (2026-12-22: some
+/// 5-stars with the grades and 3 to 5 FBS offers took one). Proposed, not
+/// confirmed.
+fn place_given_up(pos: Position, takes: (&Program, bool), over: (&Program, bool)) -> f64 {
+    if over.1 {
+        0.0
+    } else if takes.1 {
+        scholarship_given_up(pos, over.0)
+    } else if takes.0.division == Division::JUCO && matches!(over.0.division, Division::FBS | Division::FCS) {
+        WALK_ON_GIVE_UP * level_value(over.0.division)
+    } else {
+        0.0
+    }
+}
 
 /// What a starter at his position earns at a major program, middle of the
 /// real range (CBS via SI, 2024; `data/real-world/rates.json`). Tight ends
@@ -6429,35 +6500,43 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         }
     });
 
-    // Senior year: borderline students with offers coming get pushed over an
-    // NCAA line by summer school and retaken courses (note 6). Big programs
-    // chase this hardest for blue-chips.
-    for &k in seniors.iter().filter(|_| rating) {
-        let i = pool[k].person;
-        let p = &mut w.people[i];
-        let stars = recruiting_stars(p);
-        if stars < 3 {
-            continue;
-        }
-        let gpa = p.bg.gpa;
-        let line = if (1.85..2.0).contains(&gpa) {
-            2.0
-        } else if (2.15..2.3).contains(&gpa) {
-            2.3
-        } else {
-            continue;
-        };
-        let chance = 0.3
-            + 0.03 * (p.player.personality.work_ethic - 10.0)
-            + if stars >= 4 { 0.15 } else { 0.0 }
-            + 0.15 * p.bg.school_resources;
-        if p.rng.chance(clamp(chance, 0.05, 0.85)) {
-            p.bg.gpa = line + p.rng.range(0.0, 0.05);
-            pool[k].gpa = p.bg.gpa;
+    // Senior year: a student short of an NCAA line gets pushed over it by
+    // summer school and retaken courses (note 6). His own school does what
+    // it can in the fall, once. The staffs that want him work at it every
+    // term, from the end of his junior year to signing day, the
+    // harder the more of them there are, so a man half the country has
+    // offered rarely misses, as real five-stars rarely do (3 of 740
+    // signees, 2009-24), while a boy with two offers often does.
+    let summer_term = services_day && matches!(stage, SignStage::Summer(2 | 3));
+    if rating || summer_term || stage == SignStage::Final {
+        for &k in &seniors {
+            let i = pool[k].person;
+            let p = &w.people[i];
+            let stars = recruiting_stars(p);
+            let gpa = p.bg.gpa;
+            if stars < 3 || gpa >= 2.3 {
+                continue;
+            }
+            let wanted = PURSUED_WORK * pursued(&w.programs, p);
+            let own = if rating {
+                clamp(
+                    0.3 + 0.03 * (p.player.personality.work_ethic - 10.0)
+                        + if stars >= 4 { 0.15 } else { 0.0 }
+                        + 0.15 * p.bg.school_resources,
+                    0.05,
+                    0.85,
+                )
+            } else {
+                0.0
+            };
+            let line = line_to_sign(p.cal.test_score, sign_year);
+            let p = &mut w.people[i];
+            let Some(up) = term_of_work(gpa, line, 1.0 - (1.0 - own) * (1.0 - wanted), &mut p.rng) else { continue };
+            p.bg.gpa = up;
+            pool[k].gpa = up;
             let age = p.row_age();
             p.note(format!(
-                "At {age}, summer school and retaken courses lifted his core GPA from {gpa:.2} to {:.2}.",
-                p.bg.gpa
+                "At {age}, summer school and retaken courses lifted his core GPA from {gpa:.2} to {up:.2}."
             ));
         }
     }
@@ -7320,7 +7399,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let weigh = |j: usize, k: usize, gross: f64| -> f64 {
         let prog = &programs[j];
         let p = &w.people[pool[k].person];
-        cleared(prog, w.today, gross, go_top_recruit(w, j, p), go_free == Some(j)) * term_of(j, k, gross).1
+        cleared(prog, &w.changes, w.today, gross, go_top_recruit(w, j, p), go_free == Some(j)) * term_of(j, k, gross).1
             + super::ncaa::booster_cash(prog, pool[k].person) * rich(j)
     };
     // A school's offer: (what he weighs, the bid itself). A rising program
@@ -7622,16 +7701,60 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     };
     let mut fixed: Vec<Vec<Vec<Fixed>>> = vec![vec![Vec::new(); POSITION_COUNT]; pn];
     let mut read_one_by_one = 0;
+    // The 5-stars left without a Division I scholarship once every staff is
+    // through its board: each staff that has one on it calls him, wherever
+    // he stands there, if it would go over its class for him (`OVER_CLASS`).
+    // A staff with a full class stops at the first man it has no place for,
+    // most often another school's commitment, and never came to the 5-star
+    // below him: on a seed 7 world some 5 of a class's qualified 5-stars
+    // (2014-15) went to a junior college on over 100 FBS boards. Your own
+    // board is yours. Read once a stage, as (staff, (position, rank)).
+    let mut calls: Vec<Vec<(usize, usize)>> = vec![Vec::new(); pn];
+    let mut called: std::collections::HashSet<(usize, usize)> = std::collections::HashSet::new();
+    let mut stranded_read = false;
     let mut active = true;
-    while active {
+    while active || !stranded_read {
+        if !active {
+            stranded_read = true;
+            for (j, by_pos) in boards.iter().enumerate().filter(|&(j, _)| Some(j) != mj) {
+                for (i, board) in by_pos.iter().enumerate() {
+                    for (r, &(k, ..)) in board.iter().enumerate().skip(cursor[j][i]) {
+                        if elite(j, k) && !held[k].is_some_and(|h| !h.walk_on && elite(h.program, k)) {
+                            calls[j].push((i, r));
+                        }
+                    }
+                }
+                // The best on its boards first (popped from the end).
+                calls[j].sort_by(|a, b| b.1.cmp(&a.1).then(b.0.cmp(&a.0)));
+            }
+        }
         active = false;
         for j in 0..pn {
-            while let Some((i, walk_on)) = next_offer(j, &cursor, &taken, &taken_walk_on, &taken_at) {
+            loop {
+                let (i, r, walk_on) = match next_offer(j, &cursor, &taken, &taken_walk_on, &taken_at) {
+                    Some((i, walk_on)) => {
+                        let r = cursor[j][i];
+                        cursor[j][i] += 1;
+                        if called.contains(&(j, boards[j][i][r].0)) {
+                            continue;
+                        }
+                        (i, r, walk_on)
+                    }
+                    None => {
+                        let Some((i, r)) = calls[j].pop() else { break };
+                        if r < cursor[j][i]
+                            || taken[j] >= plans[j].slots + OVER_CLASS
+                            || taken_at[j][i][0] >= plans[j].scholarship[i] + OVER_PLAN
+                        {
+                            continue;
+                        }
+                        called.insert((j, boards[j][i][r].0));
+                        (i, r, false)
+                    }
+                };
                 let board = &boards[j][i];
-                let r = cursor[j][i];
                 let (k, _, special) = board[r];
                 let rank = r as f64 / board.len().max(1) as f64;
-                cursor[j][i] += 1;
                 active = true;
                 if special && special_taken[j] >= programs[j].special_admits {
                     continue;
@@ -7697,9 +7820,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                             f
                         }
                     };
-                    // Against a scholarship here, the walk-on place he holds
-                    // costs him the scholarship he would turn down.
-                    h.base + f - if h.walk_on && !walk_on { scholarship_given_up(seat.pos, prog) } else { 0.0 }
+                    // Against a scholarship here, the walk-on place or the
+                    // junior college he holds costs him the scholarship he
+                    // would turn down.
+                    h.base + f - place_given_up(seat.pos, (&programs[h.program], h.walk_on), (prog, walk_on))
                 });
                 // The money that tops every other offer counts once more (F3):
                 // each of the two against the best money of the other schools
@@ -7760,11 +7884,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                         gross = best.3;
                     }
                 }
-                // A walk-on place set against the scholarship he holds costs him that scholarship.
-                let given_up = match held[k] {
-                    Some(h) if walk_on && !h.walk_on => scholarship_given_up(seat.pos, &programs[h.program]),
-                    _ => 0.0,
-                };
+                // A walk-on place or a junior college set against the
+                // scholarship he holds costs him that scholarship.
+                let given_up = held[k]
+                    .map_or(0.0, |h| place_given_up(seat.pos, (prog, walk_on), (&programs[h.program], h.walk_on)));
                 // His own school came to him with a scholarship (J16): from
                 // here, going elsewhere is his choice, a flip.
                 if !walk_on && w.people[who].cal.commit.is_some_and(|c| c.0 == j) {
@@ -7895,14 +8018,20 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     - if walk_on { walk_on_cost(p, &programs[j], year + 1) } else { 0.0 };
                 options.push((u, j, walk_on, special));
             }
-            // A walk-on place costs him the best scholarship he turns down for it.
-            let scholarship = options.iter().filter(|o| !o.2).max_by(|a, b| a.0.total_cmp(&b.0)).map(|o| o.1);
+            // A walk-on place costs him the best scholarship he turns down
+            // for it, and a junior college the best from Division I.
+            let turned_down = |d1: bool| {
+                options
+                    .iter()
+                    .filter(|o| !o.2 && (!d1 || matches!(programs[o.1].division, Division::FBS | Division::FCS)))
+                    .max_by(|a, b| a.0.total_cmp(&b.0))
+                    .map(|o| o.1)
+            };
+            let over = [turned_down(false), turned_down(true)];
             let mut best: Option<(f64, f64, usize, bool, bool)> = None;
             for &(u, j, walk_on, special) in &options {
-                let given_up = match scholarship {
-                    Some(s) if walk_on => scholarship_given_up(pos, &programs[s]),
-                    _ => 0.0,
-                };
+                let given_up = over[!walk_on as usize]
+                    .map_or(0.0, |s| place_given_up(pos, (&programs[j], walk_on), (&programs[s], false)));
                 if best.is_none_or(|b| u - given_up > b.0) {
                     best = Some((u - given_up, u, j, walk_on, special));
                 }
@@ -8397,7 +8526,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let s = if b > 0.0 { (super::ncaa::school_pot(prog, today) / b).clamp(0.0, 1.0) } else { 0.0 };
                     let coll = held_gross[k] * (1.0 - s);
                     let top = go_top_recruit(w, j, &w.people[i]);
-                    let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today));
+                    let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today), &w.changes);
                     let r = super::nil_bid::review(today, coll, top, room, go_free == Some(j));
                     super::nil_bid::count_in(&mut w.log, coll, &r);
                     w.programs[j].collective.moved += r.moved;
@@ -8856,6 +8985,7 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
                     None if super::ncaa::two_pots(today) => 0.0,
                     None => cleared(
                         &w.programs[j],
+                        &w.changes,
                         today,
                         budget * v / pool.max(1e-9),
                         go_top_now(w, j, &w.people[i], &medians),
@@ -10749,8 +10879,14 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
     // weighs with him as a recruit's does.
     let buyout = p.cal.nil_buyout.max(0.0);
     let weigh = |s: &Suitor, g: f64| -> f64 {
-        cleared(&w.programs[s.0], w.today, (g - buyout).max(0.0), go_top(w, s.0, p, s.3, s.4), go_free == Some(s.0))
-            * portal_term(w, p, s.3, s.4, money.left, g - buyout).1
+        cleared(
+            &w.programs[s.0],
+            &w.changes,
+            w.today,
+            (g - buyout).max(0.0),
+            go_top(w, s.0, p, s.3, s.4),
+            go_free == Some(s.0),
+        ) * portal_term(w, p, s.3, s.4, money.left, g - buyout).1
     };
     // Each AI suitor's top bid and its appeal without the money terms.
     let tops: Vec<Option<f64>> = out.iter().map(|s| s.6).collect();
@@ -11597,7 +11733,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             let s = if b > 0.0 { (super::ncaa::school_pot(prog, today) / b).clamp(0.0, 1.0) } else { 0.0 };
             let coll = (g - buyout).max(0.0) * (1.0 - s);
             let top = go_top(w, j, &w.people[i], role, edge);
-            let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today));
+            let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today), &w.changes);
             let r = super::nil_bid::review(today, coll, top, room, nil_go_free(w) == Some(j));
             super::nil_bid::count(w, coll, &r);
             w.programs[j].collective.moved += r.moved;
@@ -11811,7 +11947,14 @@ pub(crate) fn nil_go(today: Date, deal: f64, top: f64) -> f64 {
 /// collective's, and nothing reviews it.
 /// `free`: sandbox mode's NIL Go switch on your program (`nil_go_free`),
 /// where NIL Go clears the collective's part in full.
-pub(crate) fn pots(prog: &Program, today: Date, money: f64, top: f64, free: bool) -> (f64, f64) {
+pub(crate) fn pots(
+    prog: &Program,
+    rules: &crate::calendar::ChangeState,
+    today: Date,
+    money: f64,
+    top: f64,
+    free: bool,
+) -> (f64, f64) {
     let total = prog.collective.budget;
     let s = if total > 0.0 { (super::ncaa::school_pot(prog, today) / total).clamp(0.0, 1.0) } else { 0.0 };
     let school = money * s;
@@ -11820,15 +11963,22 @@ pub(crate) fn pots(prog: &Program, today: Date, money: f64, top: f64, free: bool
     }
     // What NIL Go denies moves into football's revenue share as far as the
     // room under the cap goes (the new NIL scheme, item 11).
-    let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today));
+    let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today), rules);
     let r = super::nil_bid::review(today, money - school, top, room, false);
     (school + r.moved, r.cleared)
 }
 
 /// The money a player gets from a program's usual offer once NIL Go has
 /// read the collective's part (B18).
-pub(crate) fn cleared(prog: &Program, today: Date, money: f64, top: f64, free: bool) -> f64 {
-    let (s, c) = pots(prog, today, money, top, free);
+pub(crate) fn cleared(
+    prog: &Program,
+    rules: &crate::calendar::ChangeState,
+    today: Date,
+    money: f64,
+    top: f64,
+    free: bool,
+) -> f64 {
+    let (s, c) = pots(prog, rules, today, money, top, free);
     s + c
 }
 
@@ -12727,7 +12877,8 @@ pub(crate) fn portal_nil(
         * super::legacy::college::split_q(w, j, 1)
         * super::sports_act::bid_share(w, j, p)
         * super::recruit_risk::bid_share(w, j, p);
-    let (school, coll) = pots(prog, w.today, gross, super::nil_bid::range_top(w, j, p, Some(role), edge), free);
+    let (school, coll) =
+        pots(prog, &w.changes, w.today, gross, super::nil_bid::range_top(w, j, p, Some(role), edge), free);
     (school, coll, gross)
 }
 
@@ -12909,7 +13060,8 @@ pub(crate) fn nil_payouts(w: &mut World) {
                         Some(x) => (0.0, x),
                         None => {
                             let top = nil_bid::range_top(w, j, &w.people[i], row.role, row.edge);
-                            let room = if two { super::ncaa::share_room(&w.programs[j], year) } else { 0.0 };
+                            let room =
+                                if two { super::ncaa::share_room(&w.programs[j], year, &w.changes) } else { 0.0 };
                             let r = nil_bid::review(today, row.coll, top, room, go_free == Some(j));
                             nil_bid::count(w, row.coll, &r);
                             w.programs[j].collective.moved += r.moved;
@@ -13381,7 +13533,7 @@ pub(crate) fn usual_nil_parts(w: &World, j: usize, i: usize) -> (f64, f64) {
     let (top, floor) = recruit_bid(w, j, i);
     let rival = p.cal.offers.iter().filter(|&&k| k != j).map(|&k| recruit_top(w, k, i)).fold(0.0, f64::max);
     let money = super::nil_bid::price(top, rival).max(floor);
-    pots(prog, w.today, money, go_top_recruit(w, j, p), nil_go_free(w) == Some(j))
+    pots(prog, &w.changes, w.today, money, go_top_recruit(w, j, p), nil_go_free(w) == Some(j))
 }
 
 /// Program `j`'s top bid for recruit `i` (the new NIL scheme, items 6 and
@@ -14505,6 +14657,25 @@ mod tests {
         assert_eq!(service_stars(&specialist, &quotas), vec![4, 3, 3, 2, 2, 0, 0, 0]);
         let floors = [0, 0, 0, 0, 3, 0, 3, 0];
         assert_eq!(service_stars_floored(&specialist, &floors, &quotas), vec![4, 3, 2, 2, 3, 0, 0, 0]);
+    }
+
+    /// A junior college is what a man takes without a Division I
+    /// scholarship: it costs him one he holds, at a Power Four or an FCS
+    /// school, whichever comes first, as a walk-on place does.
+    #[test]
+    fn a_junior_college_costs_him_the_division_one_scholarship() {
+        let w = crate::tests::legacy::seat("scholarship");
+        let at = |d: Division| w.programs.iter().find(|p| p.division == d).expect("a school at each level");
+        let (fbs, fcs, d2, juco) = (at(Division::FBS), at(Division::FCS), at(Division::D2), at(Division::JUCO));
+        let cost = |takes, over| place_given_up(Position::EDGE, takes, over);
+        let (big, small) = (cost((juco, false), (fbs, false)), cost((juco, false), (fcs, false)));
+        assert!(big > small && small > 0.5, "{big} and {small}");
+        assert_eq!(big, cost((fcs, true), (fbs, false)), "the same as walking on");
+        // Nothing the other way round, over a walk-on place, or over a
+        // level a junior college often beats.
+        assert_eq!(cost((fbs, false), (juco, false)), 0.0);
+        assert_eq!(cost((juco, false), (fbs, true)), 0.0);
+        assert_eq!(cost((juco, false), (d2, false)), 0.0);
     }
 
     /// F17: a recruit whose commitment fell through on signing day can walk

@@ -532,7 +532,12 @@ fn box_spec(k: u8, college: bool, two_from: f64) -> (Vec<Situation>, usize) {
         }
         sheet::SHOTS => (vec![s(2, 2.0, 50.0), s(1, 10.0, 45.0)], 4),
         sheet::TWO_POINT => (vec![Situation { trying: true, ..s(1, two_from, two_from) }], 3),
-        _ => (vec![s(1, 10.0, 75.0), s(2, 8.0, 70.0), s(1, 10.0, 55.0)], 15),
+        // The opening script is drawn from the downs it is called on
+        // (`sheet::script_down`), in about the share they come up.
+        _ => {
+            let first = [75.0, 65.0, 55.0, 75.0, 45.0].map(|y| s(1, 10.0, y));
+            (first.into_iter().chain([s(2, 5.0, 70.0)]).collect(), 15)
+        }
     }
 }
 
@@ -1051,12 +1056,19 @@ pub fn draft_with(w: &World, team: &GameTeam, next: &Next, notes: [&[u8]; 2], ro
         Some(book) => crate::game::Rules::for_book(book, w.today.year()),
         None => crate::game::Rules::for_level(level),
     };
+    let film = opp_film(w, next.level, next.opp);
+    let crowd = if next.home { 0.0 } else { crate::game::Conditions::default().crowd };
+    let kill = qb.and_then(|id| team.players.iter().find(|p| p.id == id)).map_or(0.0, |p| {
+        let two = crate::game::roster::two_high_share(&film) as f64;
+        crate::game::flow::kill_share(team, p, staff_checks(&film), two, crowd)
+    });
     let inp = DraftIn {
-        film: opp_film(w, next.level, next.opp),
+        film,
         level,
         two_from: rules.two_point_from,
         qb_run,
         qb_legs,
+        kill,
         seed: key_of(w, next.date, next.opp, round),
         favs: favourites(w, qb).into_iter().map(|x| x.0).collect(),
         tells: tells(w, false),
@@ -1096,6 +1108,9 @@ pub struct DraftIn {
     pub qb_run: f64,
     /// His legs against his league's typical starter (`flow::qb_legs`).
     pub qb_legs: f64,
+    /// The share of throws he will take to a run at the line
+    /// (`OffCtx::kill`).
+    pub kill: f64,
     pub seed: u32,
     pub favs: Vec<usize>,
     pub tells: Vec<Tell>,
@@ -1127,6 +1142,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
         shots: 0.0,
         lean: Default::default(),
         players: inp.players,
+        kill: inp.kill,
         // Your coordinator drafts for your own men (lane SF10).
         fit: {
             let margin = if inp.level == crate::player::Level::HS { 4.0 } else { 99.0 };
