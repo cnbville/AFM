@@ -324,6 +324,12 @@ pub struct PlayRecord {
     /// on the same order as `rushed`.
     #[serde(default, skip_serializing_if = "is_zero_u16")]
     pub chips: u16,
+    /// Why the snap was the defensive coordinator's whatever his head coach
+    /// had promised or asked for (`standing`): the goal line, short yardage
+    /// or protecting a lead. None on most snaps, on kicks and on plays kept
+    /// before.
+    #[serde(default, skip_serializing_if = "super::standing::Excuse::is_none")]
+    pub excuse: super::standing::Excuse,
 }
 
 /// A designed run this long or longer keeps the block that sprang it
@@ -455,6 +461,7 @@ impl PlayRecord {
             sprung: None,
             doubles: 0,
             chips: 0,
+            excuse: super::standing::Excuse::None,
         }
     }
 

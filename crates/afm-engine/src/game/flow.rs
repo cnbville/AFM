@@ -19,6 +19,7 @@ use super::rules::{FirstDownStop, Overtime, Rules};
 use super::scrimmage::{self, DSlot, KeepSnap, Snap, SnapResult};
 use super::sideline;
 use super::sim::{ClockRun, Conditions, Crew, Foul, FoulKind, Frame, Injury, InjuryKind, LooseEnd, Mood, Notes};
+use super::standing::{Excuse, Standing};
 use super::stats::*;
 use super::tables;
 use crate::attributes::Attr;
@@ -57,6 +58,59 @@ pub const SCREENS_LEAN: f64 = 1.0;
 pub const QUICK_LEAN: f64 = 0.6;
 pub const JET_LEAN: f64 = 2.0;
 pub const PROTECT_LEAN: f64 = 1.0;
+
+/// How much more the offense calls deep shots for the man your word promised
+/// them, while he can go (`up`), in the game and on the sheet it drafts.
+pub(crate) fn shots_lean(prep: &super::roster::Prep, up: impl Fn(u32) -> bool) -> f64 {
+    if prep.keep.shots.iter().any(|&id| up(id)) { SHOTS_LEAN } else { 0.0 }
+}
+
+/// The calls' lean for your promises on usage (lane N2), from the men
+/// promised who can go (`up`): nothing for a plan without one. The game's
+/// calls and the sheet they are drafted to read the same one.
+pub(crate) fn plan_lean(prep: &super::roster::Prep, up: impl Fn(u32) -> bool) -> calling::Lean {
+    let k = &prep.keep;
+    let mut l = calling::Lean::default();
+    if k.is_empty() {
+        return l;
+    }
+    let any = |ids: &[u32]| ids.iter().any(|&id| up(id));
+    if k.pass {
+        l.pass = PASS_LEAN;
+    }
+    if k.play_action {
+        l.play_action = PA_LEAN;
+    }
+    l.gun = GUN_LEAN * k.backfield as f64;
+    l.personnel = match k.personnel {
+        21 => Some(Personnel::P21),
+        12 => Some(Personnel::P12),
+        13 => Some(Personnel::P13),
+        22 => Some(Personnel::P22),
+        11 => Some(Personnel::P11),
+        10 => Some(Personnel::P10),
+        _ => None,
+    };
+    l.family = k.family.map(|f| FAMILY_LEAN * f as f64);
+    l.qb_runs = match k.qb_runs {
+        1 => QB_RUNS_LEAN,
+        -1 => -1.0,
+        _ => 0.0,
+    };
+    if any(&k.screens) {
+        l.screens = SCREENS_LEAN;
+    }
+    if any(&k.quick) {
+        l.quick = QUICK_LEAN;
+    }
+    if any(&k.gadget) {
+        l.jet = JET_LEAN;
+    }
+    if k.protect {
+        l.protect = PROTECT_LEAN;
+    }
+    l
+}
 
 /// The quarterback's freedom at the line (plays and tactics 3.3): from a
 /// kill call (two plays in the huddle) up, and full audibles (the staff's
@@ -1254,60 +1308,18 @@ impl<'a> Side<'a> {
     /// How much more the offense calls deep shots for the man your word
     /// promised them (the promises on usage), while he can go.
     fn shots_lean(&self) -> f64 {
-        let ids = &self.team.prep.keep.shots;
-        let up = |id: &u32| {
-            self.team.players.iter().position(|p| p.id == *id).is_some_and(|i| !self.out[i] && !self.benched[i])
-        };
-        if ids.iter().any(up) { SHOTS_LEAN } else { 0.0 }
+        shots_lean(&self.team.prep, |id| self.up(id))
     }
 
     /// The calls' lean for your promises on usage (lane N2), from the men
     /// promised who can go: nothing for a plan without one.
     fn lean(&self) -> calling::Lean {
-        let k = &self.team.prep.keep;
-        let mut l = calling::Lean::default();
-        if k.is_empty() {
-            return l;
-        }
-        let up = |id: &u32| {
-            self.team.players.iter().position(|p| p.id == *id).is_some_and(|i| !self.out[i] && !self.benched[i])
-        };
-        let any = |ids: &[u32]| ids.iter().any(up);
-        if k.pass {
-            l.pass = PASS_LEAN;
-        }
-        if k.play_action {
-            l.play_action = PA_LEAN;
-        }
-        l.gun = GUN_LEAN * k.backfield as f64;
-        l.personnel = match k.personnel {
-            21 => Some(Personnel::P21),
-            12 => Some(Personnel::P12),
-            13 => Some(Personnel::P13),
-            22 => Some(Personnel::P22),
-            11 => Some(Personnel::P11),
-            10 => Some(Personnel::P10),
-            _ => None,
-        };
-        l.family = k.family.map(|f| FAMILY_LEAN * f as f64);
-        l.qb_runs = match k.qb_runs {
-            1 => QB_RUNS_LEAN,
-            -1 => -1.0,
-            _ => 0.0,
-        };
-        if any(&k.screens) {
-            l.screens = SCREENS_LEAN;
-        }
-        if any(&k.quick) {
-            l.quick = QUICK_LEAN;
-        }
-        if any(&k.gadget) {
-            l.jet = JET_LEAN;
-        }
-        if k.protect {
-            l.protect = PROTECT_LEAN;
-        }
-        l
+        plan_lean(&self.team.prep, |id| self.up(id))
+    }
+
+    /// He is on the team and can go.
+    fn up(&self, id: u32) -> bool {
+        self.team.players.iter().position(|p| p.id == id).is_some_and(|i| !self.out[i] && !self.benched[i])
     }
 
     /// How much the offense leans on its burner, while he can go (S10).
@@ -2010,12 +2022,10 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         .collect();
     sides[0].mem.plan = plans[0];
     sides[1].mem.plan = plans[1];
-    // Your answers to their personnel groups this week (update 2, G16).
+    // Your answers to their personnel groups this week (update 2, G16) and
+    // your word on their shells.
     for side in sides.iter_mut() {
-        side.mem.plan.answers = side.team.prep.answers;
-        side.mem.plan.man_floor = side.team.prep.keep.man;
-        let k = &side.team.prep.keep;
-        side.mem.plan.shell_floor = [k.two_high, k.one_high, k.rob];
+        side.mem.plan.stand(&side.team.prep);
     }
     // Moves against the other team's habits (tendencies topic 4.4), from
     // what each staff's film study reads of them. Own stream, so the plans
@@ -7014,6 +7024,7 @@ impl<'a> Game<'a> {
                 two_point,
                 hurry: sit.hurry(),
                 forced: run.is_some(),
+                no_qb_runs: self.sides[o].team.prep.keep.qb_runs < 0,
             };
             let side = &self.sides[o];
             let again = |rng: &mut Rng| calling::call_offense(&staff_o, &side.mem, &sit, &ctx, rng);
@@ -7078,6 +7089,7 @@ impl<'a> Game<'a> {
                 two_point,
                 scripted: self.sides[1 - o].scripted[1],
                 tipped: dctx.tip != 0.0,
+                stand: Standing::on(&self.sides[1 - o].mem.plan, call.formation.personnel, &sit),
             };
             let side = &self.sides[1 - o];
             let formation = call.formation;
@@ -7367,6 +7379,7 @@ impl<'a> Game<'a> {
         r.dpers = 1 + dcall.personnel as u8;
         if fake.is_none() && call.kind != PlayKind::Kneel {
             r.freedom = freedom_level;
+            r.excuse = Excuse::of(&sit);
         }
         let mark = std::mem::take(&mut self.mark);
         r.yours = mark.0 as u8 | (mark.1 as u8) << 1;

@@ -11,6 +11,7 @@ use super::answers;
 use super::guess::{self, Guess};
 use super::playbook::*;
 use super::roster::{Caller, Front, NICKEL_RANGE, NICKEL_SPREAD, NICKEL_TYPICAL, OffScheme, Shell, Staff};
+use super::standing::Standing;
 use super::tables::{self, Clock};
 use crate::player::Level;
 use crate::rng::{Rng, clamp};
@@ -2591,6 +2592,7 @@ pub fn call_defense_memo(
     let short = sit.togo <= 2.0;
     let today = answers::Today::read(mem, c, sit.college);
     let answer = answer_slot(off.personnel).map(|k| mem.plan.answers[k]).unwrap_or_default();
+    let stand = Standing::on(&mem.plan, off.personnel, sit);
     let personnel = if sit.yardline_100 <= 3.0 && wr <= 2 {
         DefPersonnel::GoalLine
     } else if answer.pkg > 0 && !(long && sit.down == 3) {
@@ -2733,41 +2735,13 @@ pub fn call_defense_memo(
         if let Some((want, k)) = staff.guide.man.pull() {
             super::guide::steer_man(&mut w, k * (want - super::guide::habit_man(staff.shell)));
         }
-        // Your answer to this group (G16): the coordinator plays close to it.
-        if let Some(m) = answer.man {
-            let all: f64 = w.iter().map(|x| x.1).sum();
-            let now = w.iter().filter(|x| x.0.is_man()).map(|x| x.1).sum::<f64>() / all.max(1e-9);
-            super::guide::steer_man(&mut w, 0.7 * (m as f64 - now));
-        }
-        // Your word to a corner (the promises on usage): at least so much
-        // man coverage.
-        if mem.plan.man_floor > 0.0 {
-            let all: f64 = w.iter().map(|x| x.1).sum();
-            let now = w.iter().filter(|x| x.0.is_man()).map(|x| x.1).sum::<f64>() / all.max(1e-9);
-            let floor = mem.plan.man_floor as f64 + 0.05;
-            if now < floor {
-                super::guide::steer_man(&mut w, 0.7 * (floor - now));
-            }
-        }
-        // Your word to a corner or a safety (lane N2): at least so much two-
-        // high, single-high or Cover 1 robber.
-        for (k, &f) in mem.plan.shell_floor.iter().enumerate() {
-            if f > 0.0 {
-                let pred: fn(Coverage) -> bool = match k {
-                    0 => |c| c.high() == 2,
-                    1 => |c| c.high() == 1,
-                    _ => |c| c == Coverage::Cover1Robber,
-                };
-                super::guide::steer_floor(&mut w, pred, f as f64 + 0.05);
-            }
-        }
         // A line in your plan (G20): a safety down against their run.
         if mem.plan.box_up {
             for x in w.iter_mut().filter(|x| x.0.high() == 2) {
                 x.1 *= 0.6;
             }
         }
-        w.map(|(cov, x)| {
+        let mut w = w.map(|(cov, x)| {
             let mut x = x;
             if cov == Coverage::Cover0 {
                 x *= 1.0 - ease;
@@ -2778,7 +2752,12 @@ pub fn call_defense_memo(
                 x *= 1.0 + ease;
             }
             (cov, x)
-        })
+        });
+        // The head coach's standing calls last (`standing`): his answer to
+        // this group and his word on a shell or on man hold whatever leaned
+        // the weights above; the shape inside them stays the coordinator's.
+        stand.steer(&mut w);
+        w
     };
     let coverage = match memo {
         None => weigh(rng, &weights()),
@@ -2815,9 +2794,7 @@ pub fn call_defense_memo(
     let back_off = sharp * (quick - 0.3).max(0.0) * 0.5 * restraint;
     blitz += sharp * (0.3 - quick).max(0.0) * 0.5 - back_off;
     // The head coach's pressure rate (update 2, G2).
-    if let Some(r) = answer.rush {
-        blitz += 0.7 * (r as f64 - super::guide::habit_pressure(c.aggressiveness));
-    } else if let Some((want, k)) = staff.guide.pressure.pull() {
+    if let Some((want, k)) = staff.guide.pressure.pull() {
         blitz += k * (want - super::guide::habit_pressure(c.aggressiveness));
     }
     let zone = !coverage.is_man() && coverage != Coverage::Cover0;
@@ -2833,20 +2810,34 @@ pub fn call_defense_memo(
         let gain = ctx.fit.look[col(coverage, false)] - ctx.fit.look[col(coverage, true)];
         clamp(lean_odds(p_blitz, trust(c.creativity) * gain as f64), 0.05, 0.7)
     };
-    let pressure = if coverage == Coverage::Cover0 {
+    let shown = if c.skill > 9.0 { 2.0 } else { 0.5 };
+    let five = [
+        (Pressure::LbBlitz, BLITZ_LB),
+        (Pressure::DbBlitz, BLITZ_DB),
+        (Pressure::DoubleA, 1.0),
+        // A fire zone plays three-deep, three-under behind it.
+        (Pressure::FireZone, if zone && coverage.high() == 1 { 1.0 + 0.1 * c.skill } else { 0.0 }),
+    ];
+    let pressure = if let Some(r) = stand.rush {
+        // The head coach's answer to this group this week (G16): five or
+        // more on that share, a little more on the passing downs and a
+        // little less on the others. The coordinator's simulated pressures
+        // send four, so they come on the rest.
+        let told = lean_odds(clamp(r, 0.01, 0.99), third_lean(sit, &THIRD_RUSH) - THIRD_RUSH_MEAN);
+        let all: f64 = shown + five.iter().map(|x| x.1).sum::<f64>();
+        if coverage == Coverage::Cover0 {
+            cover0_told(rng, told)
+        } else if rng.chance(told) {
+            weigh(rng, &five)
+        } else if rng.chance(p_blitz * shown / all) {
+            Pressure::Simulated
+        } else {
+            Pressure::Four
+        }
+    } else if coverage == Coverage::Cover0 {
         cover0_rush(rng)
     } else if rng.chance(p_blitz) {
-        weigh(
-            rng,
-            &[
-                (Pressure::LbBlitz, BLITZ_LB),
-                (Pressure::DbBlitz, BLITZ_DB),
-                (Pressure::DoubleA, 1.0),
-                (Pressure::Simulated, if c.skill > 9.0 { 2.0 } else { 0.5 }),
-                // A fire zone plays three-deep, three-under behind it.
-                (Pressure::FireZone, if zone && coverage.high() == 1 { 1.0 + 0.1 * c.skill } else { 0.0 }),
-            ],
-        )
+        weigh(rng, &[five[0], five[1], five[2], (Pressure::Simulated, shown), five[3]])
     } else if back_off > 0.0 && zone && rng.chance(back_off * if c.skill > 9.0 { 1.5 } else { 0.6 }) {
         // A backed-off blitz still shows pressure: four rush from where the
         // quarterback doesn't expect them, zone behind (B3).
@@ -2901,6 +2892,10 @@ pub fn call_defense_memo(
 /// 33.3% and 31.2%. Proposed, not confirmed.
 const THIRD_RUSH: [f64; 4] = [-0.25, 0.4, 1.35, 0.27];
 const THIRD_MAN: [f64; 4] = [0.65, 0.85, 0.8, 0.0];
+
+/// `THIRD_RUSH` over a game's normal snaps, so a rush share the head coach
+/// set is the game's share. Proposed, not confirmed.
+const THIRD_RUSH_MEAN: f64 = 0.12;
 
 fn third_lean(sit: &Situation, lean: &[f64; 4]) -> f64 {
     if sit.down < 3 {
@@ -2959,6 +2954,13 @@ const COVER0_FIVE: f64 = 0.30;
 /// Cover 0's rush for one snap (`COVER0_SIX`, `COVER0_FIVE`).
 pub(crate) fn cover0_rush(rng: &mut Rng) -> Pressure {
     cover0_pressure(rng.next())
+}
+
+/// Cover 0's rush when the head coach set the rush himself
+/// (`standing::Standing::rush`): five or more with that chance, on its own
+/// mix, else four.
+fn cover0_told(rng: &mut Rng, five: f64) -> Pressure {
+    if rng.chance(five) { cover0_pressure(rng.next() * (COVER0_SIX + COVER0_FIVE)) } else { Pressure::Four }
 }
 
 /// Cover 0's rush at a point `u` in [0, 1) of its mix: the double-A pair,

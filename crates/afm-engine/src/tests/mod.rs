@@ -259,6 +259,7 @@ mod staff_knows_nil;
 mod staff_report;
 mod stale_games;
 mod standing;
+mod standing_calls;
 mod stay_read;
 mod stay_seen;
 mod stories;

@@ -32,6 +32,7 @@ pub mod scrimmage;
 pub mod sheet;
 pub mod sideline;
 pub mod sim;
+pub mod standing;
 pub mod stats;
 pub mod synthetic;
 pub mod tables;
