@@ -10,7 +10,7 @@ Section 3, built 2026-10-13/14. The design is `docs/design/match-engine.md`; thi
 | `scrimmage.rs` | One snap: alignment, assignments, QB reads, routes, coverage, run fits, the throw and the catch. |
 | `kicking.rs` | Kickoffs, punts, field goals, extra points. Ball flight from leg, wind, cold and altitude; returns are full tracked plays. |
 | `playbook.rs` | Personnel, formations, routes, pass and run concepts, fronts, coverages, pressures. |
-| `calling.rs` | Coordinators call plays from real situational rates (nflverse), bent by scheme, aggressiveness and in-game learning. Fourth downs and the clock are coaching skill. |
+| `calling.rs` | Whoever calls that side (a coordinator, or the head coach who does it himself, `world/staff/calls.rs`) calls plays from real situational rates (nflverse), bent by scheme, aggressiveness and in-game learning. Fourth downs, tries, fakes and onside kicks read the head coach's own nerve (`Staff::bold`). Fourth downs and the clock are coaching skill. |
 | `flow.rs` | The game: downs, clock, scoring, penalties, overtime, substitutions, fatigue, injuries, momentum. Every game replays from its seed. |
 | `rules.rs` | Real rules per level (quarter length, kickoff rules, overtime). Only rules differ by level; the quality of play comes from the players. |
 | `stats.rs` | The play log and every stat computed from it: classic, advanced (EPA, CPOE, pressure and win rates, separation, YAC), grades, and the high school "as reported" view. |
@@ -2329,7 +2329,7 @@ Games missed by position on a small world, seed 271 (new; scale 0.05, three year
 | injuries that cost a game, a player-season | 0.31 | 0.32 | about 0.42 |
 | game injuries costing a week or more, a team game | 0.897 | 0.984 | about 1.10 |
 
-Main's world put the games missed on the backs (3.09 a player-season, 2.3 times real) and almost none on the line. After, every position but the kickers and punters sits at 47-94% of its real count: quarterbacks (47%), tight ends (50%) and the line (58%) farthest under, the interior line and safeties (93%) closest. The world's NFL games run fewer injuries than the test league on both builds (0.984 a team game after, against 1.084). The world's own season rows give 0.37 games missed a player-season on main and 0.39 after: they leave out games on injured reserve, which nflverse's count keeps (minor bug 415).
+Main's world put the games missed on the backs (3.09 a player-season, 2.3 times real) and almost none on the line. After, every position but the kickers and punters sits at 47-94% of its real count: quarterbacks (47%), tight ends (50%) and the line (58%) farthest under, the interior line and safeties (93%) closest. The world's NFL games run fewer injuries than the test league on both builds (0.984 a team game after, against 1.084). The world's own season rows give 0.37 games missed a player-season on main and 0.39 after: they leave out games on injured reserve, which nflverse's count keeps (minor bug 415, fixed 2026-12-23: the rows count reserve, `docs/reference/how-it-works/injuries.md`, "Serious injuries and the reserve list (NFL)").
 
 The world's college and high school games rise more than the test leagues. Week-plus injuries a team game: college 0.963 to 1.103 and high school 0.664 to 0.792, where the FBS test league went 0.956 to 0.957 and the high school one 0.558 to 0.588. Measured on the college games, about 60% of the rise is on grass and 40% the turf's lean:
 
@@ -2352,7 +2352,7 @@ Still off:
 - High school week-plus injuries rose 5% on the default seed (0.558 to 0.588), 7% on four and 10% on four over main 590101e, most of it piles, where more men are around the ball (0.088 a team game, against 0.081 in the NFL).
 - The levels draw together on four seeds (the NFL 1.08 times FBS after, 1.15 on main; FBS 1.68 times high school, 1.74 on main; over main 590101e 1.05 and 1.68; real college games 2.5 times high school's): piles fall least from level to level.
 - In the world, college and high school week-plus injuries rose 15% and 19% (above): turf, and piles that run higher than the test league's.
-- The world's NFL season rows read 0.39 games missed a player-season against nflverse's 1.2, as they leave out games on injured reserve (minor bug 415).
+- The world's NFL season rows read 0.39 games missed a player-season against nflverse's 1.2, as they leave out games on injured reserve (minor bug 415, fixed 2026-12-23).
 - The hit at the catch point almost never hurts anyone (under 0.001 a team game): the engine rarely knocks a ball loose with a hit, and a catch held on to is a tackle.
 - The NFL's game concussions are 0.44 a game (real 0.45 in 2024, 0.59 in 2025).
 - The sideline's sizes (11.7% of injuries back in, after about 12 plays) have no real count on file to check against.
@@ -6576,6 +6576,44 @@ NFL points rose 0.5 a team game over three seeds (0.56, 0.58 and 0.38). They wer
 
 Sizes proposed, not confirmed.
 
+## Second and long (2026-12-22)
+
+**Real.** NFL offenses in close games (within 8, the first three quarters, outside the last two minutes of a half) drop back on 66% of second and 8 to 10 and 82% of second and 11 or more (nflverse 2022-25, scrambles counted as dropbacks). The engine's clubs in two built worlds did on 52% and 56%.
+
+**The causes.**
+- **The check to a run against two high ignored the distance** (`run_scrimmage_call`). A staff turns it on when half the opponent's coverages on film are two-high, so it was on in most weeks. It turned a throw on second and 15 into a run as readily as one on first and ten. It also added runs to a rate that already counts them: the real table counts plays as they were run, checks and all. And its read was backwards: it fired against a one-high look the quarterback had seen through, and not against one that fooled him.
+- **The opening script ignored it too** (`sheet::off_call`). Its 15 plays, two thirds of them drawn for first and ten, were called in order on any first or second down until they ran out.
+- **The real table counted a scramble as a run.** nflverse writes it that way. So the NFL's staffs aimed at 90% on third and 7 to 10 (really 97%), 76% on second and 11 or more (79%) and 44% on first and ten (46%).
+- **The table was read by the engine's fractions of a yard.** Third and 1.3 fell in the row for third and 2 to 3 and second and 10.4 in the row for 11 or more, and one row holds second and 9 (75% dropbacks) with second and 10 (60%).
+
+**The fix.**
+- The check is for downs a run keeps on schedule: first and 10 or less, second and 6 or less (`calling::kill_down`). Real runs on second and 8 or more lose 0.08 to 0.12 points against any box. On those downs his caller sends in enough more throws to cover the ones his quarterback will kill (`flow::kill_share`, `KILL_TAKEN` 0.62, `OffCtx::kill`), so the look decides which snaps are the runs, not how many there are.
+- He reads what he sees: a disguise that fools him looks like two deep with the safety out of the box, one he reads doesn't.
+- The script waits for the downs it was drawn for (`sheet::script_down`: first half, first and 10 or less, second and 4 to 6) and is drawn for those. The defense's script follows the same rule.
+- `nfl_pass_rate.csv` and the NFL half of `late_calls.json` count a scramble as a called pass. Yards to go are read as the scorer writes them (`tables::official`), and each distance on second and third down moves its row's rate (`nfl_pass_rate_yards.csv`). A passing down's marks moved with the table (`PASS_DOWN_FROM`, `PASS_DOWN_FULL`), so the rush pins its ears back on the same downs as before.
+
+**What it does** (four NFL seasons on each world's clubs, close games as above, dropbacks as a share of plays; before is main with the run or pass guess):
+
+| NFL | seed 661 | seed 659 | real |
+|---|---|---|---|
+| first and 8 to 10 | 44% > 48% | 44% > 47% | 45% |
+| second and 1 to 3 | 40% > 32% | 40% > 32% | 31% |
+| second and 4 to 7 | 48% > 52% | 48% > 51% | 54% |
+| second and 8 to 10 | 52% > 64% | 53% > 63% | 66% |
+| second and 11 or more | 55% > 79% | 56% > 78% | 82% |
+| third and 4 to 7 | 87% > 92% | 87% > 92% | 94% |
+| third and 8 to 10 | 89% > 95% | 89% > 95% | 97% |
+| every play | 55% > 59% | 55% > 59% | 60% |
+| a team's true swing in run share from week to week | 6 > 0 points | 4 > 0 | 0 |
+| throws a team game | 30.1 > 32.9 | 30.7 > 33.4 | 33.3 |
+| runs a team game, scrambles in | 28.5 > 26.4 | 28.7 > 26.7 | 26.2 |
+
+The swing went because the check switched on and off with each opponent's film. Offenses score more for it: touchdowns from scrimmage go from 2.35 to 2.52 and from 2.83 to 3.03 a team game, since a throw on second and long is worth more than a run there. On the test league (`match_check nfl 1600 1`) points are 24.7 (24.8 before; real 22.5), throws 32.7 and carries 26.5 a team game (real 33.3 and 26.2). FBS moves only through the script and the check: 24.2 points a team game (24.1 before).
+
+**Left.** NFL points were over real before and a world's clubs now score about one more a game. Sides far behind in the fourth quarter still throw 5 to 8 points too little and sides far ahead 4 points too much. The college table still counts scrambles as runs, since cfbfastR has no scramble flag, and is read by its four distance rows.
+
+Sizes proposed, not confirmed.
+
 ## The 2026 rule books and Texas's overtime (2026-12-22)
 
 **Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.
@@ -6606,3 +6644,46 @@ FBS games score 24.73 a team game under 2026's book and 24.64 under 2025's, with
 - Massachusetts's other rules of its own before 2019 aren't in the book.
 
 Proposed, not confirmed: where the men off the setup line stand, 15 seconds as the most time left for a staff's fair catch kick, `THROUGH` and `SHORT_TB` (a touchback at the 25 or worse is taken over a return), and the UIL taking each NCAA change the same season.
+
+## Morale on the field (people gaps 1 and 6, 2026-12-23)
+
+The cause: `game/talk.rs` put each man's mood into his fire, focus and composure going in (`mind_now`), but the game kept only what a talk changed (`land`: after less before), so mood sat on both sides and cancelled out. The people gap read (`afm/gap-research-people/people-gaps.md` in the project folder) measured it on 6,000 NFL games an arm: a whole team at mood -0.6 lost 0.01 points a game (± 0.15). And every AI team's players took one flat belief in their coach from his relationships rating (`world/season.rs`, `game_mind`), so a hated and a loved AI coach got the same from their men.
+
+What changed (how it works: `docs/reference/how-it-works/match-engine.md`, "His mood and belief, all game"; `people.md`, "His belief in the coach on game day"):
+
+- Before the kickoff and again at halftime each man's mind at his mood and belief is read against the same man at his own baseline (mood 0, belief 0.5), through the same work a talk's change is, and the pulse keeps it all game under the talks (`talk::stand`, `Stand`, `Pulse::standing`, `Pulse::fade`).
+- It is uneven by makeup: a bad mood and a lost belief cost effort by (1 - pride) and focus by (1 - pride / 2), pride from his professionalism and competitiveness (`talk::pride`); effort reads against his own pitch of fire, so a man who comes in past it loses no power. A room down 14 or more at halftime that has stopped playing for its coach folds half again (`QUIT_BEHIND`). A good mood and a strong belief lift a little.
+- Every team's players believe their head coach by their own trust in him, as the camp read and the season keep it; a coach the trust isn't about gets a fresh man's trust (`game_mind`).
+- No flat team bonus: nothing reads the room's average.
+
+What it does (`fire_check mood <level> 6000 733`: team 0 of the test league with every man set to the arm, against the same team at mood 0 and belief 0.5, the same games and seeds; the margin a game less that, ± its standard error over 40 blocks). The first sizes (half of these) moved the NFL's quit room only 0.56 points; doubled, it is under the rest of the field's noise but visible:
+
+| Arm | NFL margin | FBS margin | Starters' power, focus (NFL) |
+|---|---|---|---|
+| mood -0.6 | -0.62 (0.23) | -0.67 (0.22) | -0.67, -0.82 |
+| mood -0.3 | -0.46 (0.24) | -0.17 (0.23) | -0.33, -0.41 |
+| mood -0.15 | -0.20 (0.18) | +0.12 (0.26) | -0.17, -0.21 |
+| mood +0.15 | +0.18 (0.20) | +0.15 (0.22) | +0.06, 0 |
+| mood +0.3 | +0.02 (0.18) | -0.06 (0.21) | +0.12, 0 |
+| mood +0.6 | +0.33 (0.20) | +0.25 (0.23) | +0.24, 0 |
+| belief 0.2 | -0.49 (0.21) | -0.22 (0.23) | -0.33, 0 |
+| belief 0.8 | +0.03 (0.21) | +0.21 (0.24) | +0.09, 0 |
+| lost the room (mood -0.6, belief 0.2) | -0.90 (0.21) | -1.37 (0.21) | -1.03, -0.82 |
+
+Power in rating points of Strength, Lower Body and Pursuit (Motor and the first step with them), focus in trait points of Discipline and Concentration; composure moves 0.29 trait points at ±0.6 either way. By pride, a quit room costs its loosest starters (pride under 0.4) 1.34 power points and its proudest (over 0.6) 0.74 at the NFL; 1.19 and 0.37 in the FBS.
+
+Why this size: a room that has quit on its coach is rare and real football doesn't price it apart from talent; the effect is meant to be noteworthy and never to beat talent (a point a game is about 3% of a win). Every size proposed, not confirmed.
+
+**No spiral** (`mood_check run`, the seed 733 world at scale 0.03 with one past year, built once and played from 1 July on the engine twice, on main 034c040 and with this change; 3 December):
+
+| | Before | After |
+|---|---|---|
+| FBS teams winning a quarter or less / three quarters or more | 28 / 38 | 25 / 32 |
+| Other colleges, the same | 58 / 51 | 46 / 39 |
+| NFL, the same | 6 / 3 | 8 / 4 |
+| FBS mood since August, the losers / the winners | -0.120 / +0.068 | -0.135 / +0.073 |
+| FBS men unhappy, the losers / the winners | 36.6% / 4.9% | 38.5% / 5.1% |
+| "Lost the locker room" stories by 1 March | 5 | 11 |
+| Portal entries; head coaches changed (college, NFL) | 5,592; 191, 8 | 5,379; 152, 4 |
+
+Records grow no more lopsided: a losing team's room averages about -0.13, worth about 0.15 points a game, under a twentieth of a win over a season. One world and one season, so the stories, the portal and the coaching changes are within what another draw of results moves; the losing rooms run a little lower, which may be why more stories opened.

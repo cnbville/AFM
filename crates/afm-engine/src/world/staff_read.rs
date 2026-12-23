@@ -398,7 +398,12 @@ fn coach_facets(w: &World, team: Team, c: usize, role: Role) -> Vec<Facet> {
             "",
             1.2,
         ),
-        None if coord => facet("calling", "Calling".into(), "Game day", None, "You call the plays", 0.0),
+        None if coord => {
+            // You as head coach call his side, or an AI head coach does.
+            let you = w.seat_head();
+            let why = if you { "You call the plays" } else { "The head coach calls the plays" };
+            facet("calling", "Calling".into(), "Game day", None, why, 0.0)
+        }
         None => facet("calling", "Calling".into(), "Game day", None, "Doesn't call plays", 0.0),
     });
     v
@@ -1434,9 +1439,9 @@ pub fn rests_on(w: &World, m: &Member, f: usize) -> String {
         "discipline" | "life" if !players.is_empty() => {
             let trouble = players.iter().filter(|&&i| w.people[i].incident).count();
             if trouble == 0 {
-                format!("No off-field trouble among {} this season", plural(players.len(), "player"))
+                format!("No off-field trouble among {} in the past year", plural(players.len(), "player"))
             } else {
-                format!("{} with off-field trouble this season", plural(trouble, "player"))
+                format!("{} with off-field trouble in the past year", plural(trouble, "player"))
             }
         }
         "network" | "recruiting" if m.coach.is_some() => {

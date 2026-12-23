@@ -554,7 +554,9 @@ fn five_stars_find_division_one_places() {
     // A drafted or undrafted pro still playing is in both lists (his
     // alumni record is written at the draft): count him once.
     let mut counted = std::collections::HashSet::new();
+    let mut all = 0;
     for p in w.people.iter().filter(|p| p.stars == 5) {
+        all += !p.path.is_empty() as u32;
         if let Some(c) = first(&p.path) {
             counted.insert(p.player.id);
             *at_juco.entry((p.class_of, c)).or_default() += 1;
@@ -564,12 +566,17 @@ fn five_stars_find_division_one_places() {
         if a.player.as_ref().is_some_and(|x| counted.contains(&x.id)) {
             continue;
         }
+        all += !a.colleges.is_empty() as u32;
         if let Some(c) = first(&a.colleges) {
             *at_juco.entry((a.class_of, c)).or_default() += 1;
         }
     }
-    eprintln!("5-stars who began at a junior college, by class and school: {at_juco:?}");
+    eprintln!("5-stars who began at a junior college, of {all}, by class and school: {at_juco:?}");
     assert!(at_juco.values().all(|&n| n <= 2), "{at_juco:?}");
+    // Real five-stars nearly always sign in Division I: of about 740 from
+    // 2009 to 2024, 3 missed a roster, all over grades.
+    let n: u32 = at_juco.values().sum();
+    assert!(n * 100 <= all, "{n} of {all} 5-stars began at a junior college: {at_juco:?}");
 }
 
 /// A seed gives the same world on any number of cores (bug check, build

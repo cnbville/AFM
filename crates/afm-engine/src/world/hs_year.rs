@@ -1459,15 +1459,13 @@ fn hurt_dressed(w: &World, h: usize, week: usize) -> Vec<usize> {
 }
 
 /// Whether a high schooler may play in week `week` (regular weeks, then
-/// playoff rounds): not sitting a transfer, suspended, out for grades or
-/// hurt in your practices. A player suspended for the season sits, as in
-/// college (his status line says so).
+/// playoff rounds): not sitting a transfer, suspended (by the games he
+/// owes, `folk::offfield`), out for grades or hurt in your practices.
 pub(crate) fn can_play(w: &World, i: usize, week: usize) -> bool {
     let grades = w.hs_season.as_ref().map(|hs| &hs.grade_weeks);
     let p = &w.people[i];
     p.stage == Stage::HighSchool
         && p.last_role != Some(PlayingTime::Redshirt)
-        && !p.cal.trouble
         && !super::folk::rules::sitting(w, p.player.id, w.today)
         && !w.training.hurt_out(p.player.id, w.today)
         && grades.is_none_or(|g| g.get(&i).is_none_or(|m| m >> week & 1 == 0))
@@ -1559,7 +1557,6 @@ pub(crate) fn squad_team(
     } else {
         Vec::new()
     };
-    let (seat_mind, rel_mind) = (seat, season::coach_relationships(w, w.high_schools[h].coach));
     let players: Vec<GamePlayer> = dressed
         .iter()
         .map(|&i| {
@@ -1573,7 +1570,7 @@ pub(crate) fn squad_team(
             let book = super::playbook::years(w, &w.people[i], season);
             let know = super::playbook::known(book, 0.0, 0.72 + head, 0.04, 0.9);
             let mut g = GamePlayer::from_player(p, know, 0.7 * years);
-            (g.mood, g.belief) = season::game_mind(&w.people[i], seat_mind, rel_mind);
+            (g.mood, g.belief) = season::game_mind(&w.people[i], seat, w.high_schools[h].coach);
             season::bond_mind(w, w.people[i].player.id, w.high_schools[h].coach, &mut g);
             g
         })
@@ -1636,6 +1633,7 @@ pub(crate) fn squad_team(
             guide: Default::default(),
             motivation: ab.map_or(10.0, |a| a.motivation),
             temper: coach.map_or(10.0, |c| w.coaches[c].personality.temper),
+            head: coach.map(|c| season::coach_bold(w, c)),
         },
     );
     // Your assistants a ruling keeps off the sideline: fewer eyes on their
@@ -2442,6 +2440,8 @@ fn finish_state(w: &mut World, s: usize, d: Date) {
                 Some(f) if f.coach == c && f.season == year => super::staff::interim::own_games(&t, f),
                 _ => t.clone(),
             };
+            // The year's trouble in his room.
+            let trouble = super::folk::offfield::incidents(w, &w.high_schools[h].roster);
             let coach = &mut w.coaches[c];
             coach.wins += t.wins;
             coach.losses += t.losses;
@@ -2449,7 +2449,7 @@ fn finish_state(w: &mut World, s: usize, d: Date) {
                 coach.titles += 1;
                 coach.career_titles += 1;
             }
-            let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
+            let locker = clamp(trouble as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
             let seen = super::coach::seen_at(super::coach::CoachTier::HighSchool);
             coach.season_reputation(t.vs_expectation(), locker, true, seen);
             let title = if t.state_title { TitleKind::State } else { TitleKind::None };
@@ -2520,6 +2520,7 @@ fn keep_reps(w: &mut World, s: usize, filed: &[(usize, HsLine)]) {
     let played: HashSet<usize> = filed.iter().map(|(_, l)| l.school as usize).collect();
     let lines: HashMap<usize, (f64, u32)> =
         filed.iter().map(|(i, l)| (*i, (l.get(HsStat::SnapsOff) + l.get(HsStat::SnapsDef), l.games as u32))).collect();
+    let still_out = super::folk::offfield::still_out(w);
     let mut kept: Vec<(usize, Option<super::Reps>)> = Vec::new();
     for &h in &w.states[s].schools {
         let counted = (engine || seat == Some(h)) && played.contains(&h);
@@ -2529,7 +2530,7 @@ fn keep_reps(w: &mut World, s: usize, filed: &[(usize, HsLine)]) {
                 continue;
             }
             let (n, games) = lines.get(&i).copied().unwrap_or((0.0, 0));
-            let sat = season::sat_season(p.last_role, games, p.cal.trouble, 0);
+            let sat = season::sat_season(p.last_role, games, still_out.contains(&p.player.id), 0);
             let reps = (counted && !sat && !p.player.position.is_specialist()).then(|| super::Reps {
                 year,
                 college: false,
@@ -2742,6 +2743,12 @@ fn test_day(w: &mut World, d: Date) {
             Some(s) if s < 1000 => 0.25,
             Some(_) => 0.05,
         };
+        // Through the class of 2020 a score short of the NCAA's sliding scale
+        // keeps him out, so the staffs that want him have him sit again.
+        let short = p.class_of <= 2020
+            && p.cal.test_score.is_some()
+            && super::recruiting::eligibility_gpa(p.bg.gpa, p.cal.test_score, p.class_of) < p.bg.gpa;
+        let chance = if short { chance + (1.0 - chance) * super::recruiting::pursued(&w.programs, p) } else { chance };
         if key_uniform(seed, id) >= chance {
             continue;
         }
@@ -3271,6 +3278,25 @@ pub fn class_day(school_start: Date, earliest_state_start: Date) -> Date {
 /// ends, on June 15 of the football year.
 pub fn transfer_day(season: i32) -> Date {
     Date::ymd(season, 6, 15)
+}
+
+/// The high schools that played on a day: their regular season's week, or a
+/// playoff round.
+pub(crate) fn played_on(w: &World, d: Date) -> Vec<usize> {
+    let Some(hs) = w.hs_season.as_ref() else { return Vec::new() };
+    let mut v = Vec::new();
+    for g in &hs.groups {
+        for (k, _) in hs.states[g.state].weeks.iter().enumerate().filter(|x| *x.1 == d) {
+            v.extend(g.schedule.get(k).into_iter().flatten().flat_map(|&(a, b)| [a, b]));
+        }
+    }
+    for g in &hs.playoff_games {
+        let round = w.high_schools.get(g.1 as usize).and_then(|s| hs.states.get(s.state)?.rounds.get(g.0 as usize));
+        if round == Some(&d) {
+            v.extend([g.1 as usize, g.2 as usize]);
+        }
+    }
+    v
 }
 
 /// The year's high school dates in a state, for tests and the screens.

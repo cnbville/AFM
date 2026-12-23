@@ -210,7 +210,7 @@ fn mirror(w: &mut World) {
 }
 
 /// Opens a case for a college or high school player of yours whose trouble
-/// is a police matter (the season's roll, `amateur_kind`).
+/// is a police matter (the night's roll, `offfield::Kind::police`).
 pub(crate) fn amateur(w: &mut World, i: usize, what: &str, nth: i32) {
     let police =
         what.contains("arrest") || what.contains("DUI") || what.contains("theft") || what.contains("drug case");
@@ -377,8 +377,8 @@ pub(crate) fn opens(w: &mut World) {
     {
         mirror(w);
         // Your college or high school players in trouble with the police
-        // run the courts too: the incidents the season's step rolled on
-        // your roster (`Courts.fresh`), on the night they happen.
+        // run the courts too: tonight's incidents on your roster
+        // (`Courts.fresh`, `offfield::night`).
         let fresh = std::mem::take(&mut w.folk.courts.fresh);
         if !fresh.is_empty()
             && let Some(t) = super::Team::seat(w)

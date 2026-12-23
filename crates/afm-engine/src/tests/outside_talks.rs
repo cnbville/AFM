@@ -154,9 +154,8 @@ fn a_man_already_out_cant_be_suspended_again() {
     let mut w = seat("college");
     let i = with_players(&mut w)[0];
     let team = Team::seat(&w).expect("your team");
-    w.people[i].cal.trouble = true;
-    w.people[i].on_notice = true;
     let id = w.people[i].player.id;
+    crate::world::folk::offfield::sit(&mut w, id, team, 2, "suspended for 2 games for a DUI".into());
     w.folk.courts.open.push(Case {
         id,
         level: Level::College,
