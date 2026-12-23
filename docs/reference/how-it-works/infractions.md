@@ -16,6 +16,8 @@ Lane IF7 (the state associations) checked over main 98a7518 on 2026-12-22, befor
 
 Lane IF8 (the league office) checked over main a3e35dc on 2026-12-22, before it merged.
 
+Lane IS2 (the case page) checked over main 82884d3 on 2026-12-23, before it merged.
+
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`, `data/` or `docs/`.
 
 The ghost transfer fine's football budget without the university's support (logic lane L2) checked over main c1a0af0 on 2026-12-10, before it merged.
@@ -152,6 +154,17 @@ Checked over main 98a7518 on 2026-12-22, before it merged. Code: `crates/afm-gam
 - **What does backing cost?** The people over or under a standard office at the staff's pay (`office::plans`), on your college's administration line each month from the day you set it (`office::extra_cost`, `finance/college.rs`, `month`). A standard office is already inside that line.
 - **How much does it find?** The share of each kind of break an office of its strength finds inside a year, in words (`office::finds`, the same rates `sees` rolls on).
 - **What would count in a new case?** `case::record`: the factors the school's past and its office already hold (a repeat case, no case in ten years, two of its own Level III reports in four years, cooperation, a working system), read with the same marks `decide` uses, and the chance the head coach answers for a staff member's break he knew nothing of.
+
+## The case page (lane IS2)
+
+Checked over main 82884d3 on 2026-12-23, before it merged. Code: `crates/afm-game/src/lane_compliance/case_page.rs` (the command `compliance_case`), the screen `compliance_case` in `app/ui/screens/compliance.js` and `.css`; how firm an allegation is, `world/infractions/yours.rs`, `firm`. Results don't change: it only reads.
+
+- **Where is it?** A page, not a sidebar line: Cases in the search, a chip on Compliance (college) and on the School office (high school), each open or decided case on Compliance's Your risks tab, and a report's "What came of it" on the office tab. With no case named it lists your cases, open ones first.
+- **Which cases?** Every case at your seat's place that you would know of, and a case elsewhere over a break of your own once it is public (`visible`). As head coach (and always at a high school) you know your place's cases from the day they open; as an assistant from the notice of allegations, which is news. A decided case is public, except a Level III letter, which stays the school's own; a closed investigation is not (`public`). The NFL's league office is lane IF8's.
+- **What does it show?** Where the case stands and what comes next, the body that rules, the level, the class and the path; a timeline (the first and last break on the record, how it came out, the opening, your interview, the notice, the decision or closing, an appeal and its hearing, your firing); the allegations, each with its rule and level, when, how it came out and, while a path or an appeal is ahead, how firm it is; the charges beyond the acts; the people (the investigator and your director, or the association and your principal; everyone in the acts by his part; the interviews and what each man said); your choices (your word to the staff, your interview or written answer, the path, holding the boy out, the appeal, your give-back, your interim, your job) and every compliance meeting the case brought you, waiting ones on top; the factors the decision weighed; and each penalty with where it lands and whether it is running, ahead or done.
+- **What does the school see before the notice?** Only what the notice of inquiry names: the kinds of breaks, and any you did or knew of yourself, with your office's own reports. From the notice the school has the record, as a real school's counsel does in the NCAA's secure file: who told, each man's answer and every allegation (`record_open`). A high school has the complaint from the day the association asks for its answer.
+- **How firm is an allegation?** As a contested hearing would weigh it (`yours::firm`, the same reading `reweigh` uses): it stands when you told the investigators yourself or it is a lie or refusal on the record; a cover-up stands or falls with what it hid; otherwise firm at the hearing's bar (`CONTEST_HOLDS`, 0.8), fair from half of it, thin below. It shows only before the decision, never as a number.
+- **Where does each penalty land?** Probation on the program's record (a new case inside it is a repeat); a fine from the football budget, or a high school's game-day money; scholarships off the roster's room; no bowl, playoff or title game, or no bracket at a high school; official visits on the recruiting board; calls stopped, messages still going; a show-cause on college jobs; a suspension on game day with the interim named; vacated wins in the record books; forfeits in the standings; a player's eligibility and the depth chart; a booster cut off from Capital's donors and the collective; the Commission's warning and referral.
 
 ## The college case (lane IF5)
 
