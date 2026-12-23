@@ -110,6 +110,7 @@ mod infractions_association;
 mod infractions_case;
 mod infractions_knowers;
 mod infractions_office;
+mod infractions_review;
 mod infractions_store;
 mod infractions_yours;
 mod install_meet;

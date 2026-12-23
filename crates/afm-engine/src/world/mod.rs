@@ -2008,7 +2008,7 @@ impl World {
             results: crate::results::Book::default(),
             ground: Default::default(),
             capital: Default::default(),
-            infractions: Default::default(),
+            infractions: infractions::Infractions::new(),
             bars: Default::default(),
             kept: Default::default(),
         };

@@ -352,6 +352,9 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     // A file from before the one store for infractions (lane IF1): the
     // built pieces' own lists move into it.
     crate::world::infractions::ensure(&mut w);
+    // A world whose college cases were ruled before the fixes of 22
+    // December 2026: its penalties heard again under today's rules, once.
+    crate::world::infractions::case::review::after_load(&mut w);
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);
