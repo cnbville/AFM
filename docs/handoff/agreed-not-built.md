@@ -232,15 +232,6 @@ Agreed 2026-12-19 (thread "Review Codex's recruit reasons audit", `docs/design/r
 | RR3 | Portal usage promise keeps its doubt, the family-pressure check on real offers, the transfer's reason kept to decision day (items 9-11) | Nothing |
 | RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR2, RR3 |
 
-## 12b. The summer start (SS1-SS5)
-
-Agreed 2026-12-18 (thread "Design the summer-start rebrand", `docs/design/summer-start.md`, decisions section 55).
-
-| Lane | What it does | After |
-|---|---|---|
-| SS4 | Planned moves: player cuts and coach releases, the list, the reminders, places after planned exits, the carousel's read of a planned release, and the planned NIL cut (spec section 9, agreed 2026-12-19) | Nothing |
-| SS5 | The summer test world in the screen tests' cache and its first-morning check | SS1 |
-
 ## 13. Leftovers inside designs marked built
 
 Each was agreed with its design and is written only as a "Not built" note.

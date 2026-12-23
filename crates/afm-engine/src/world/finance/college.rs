@@ -1049,8 +1049,7 @@ pub(crate) fn dated(w: &mut World, d: Date) {
     }
     // Public schools' NCAA financial reports are published each winter.
     if d == Date::ymd(year, 1, 20)
-        && let Some(p) = w.seat.and_then(|s| s.program)
-        && w.seat_program(p)
+        && let Some(p) = w.seat_college()
         && let Some(b) = w.finance.college[p].years.last()
     {
         let rev = Dept::revenue(b);

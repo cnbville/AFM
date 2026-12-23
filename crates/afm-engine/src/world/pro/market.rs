@@ -1648,6 +1648,10 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
             continue;
         }
         let c = w.people[i].pro.as_ref().unwrap();
+        // A man who wants out for anything but money waits for the market.
+        if c.open_ask().is_some_and(|a| a.why != super::asks::Reason::Pay) {
+            continue;
+        }
         if c.tags > 0 && c.contract.as_ref().is_some_and(|k| k.kind == money::Kind::Franchise) && !deadline {
             continue;
         }
@@ -2220,106 +2224,115 @@ pub(crate) fn option_price(w: &World, i: usize) -> f64 {
 /// is his market price, a little less for the security of an early deal.
 /// Near a deadline (camp, week 1) both sides bend a little.
 pub(crate) fn extension_talks(w: &mut World, d: Date, deadline: bool) {
-    let year = w.year;
     let list: Vec<(usize, usize)> = (0..w.people.len())
-        .filter_map(|i| {
-            let p = &w.people[i];
-            let c = p.pro.as_ref()?;
-            let t = c.team?;
-            let k = c.contract.as_ref()?;
-            if !c.held()
-                || k.team != t
-                || matches!(k.kind, money::Kind::Minimum | money::Kind::Future | money::Kind::PracticeSquad)
-            {
-                return None;
-            }
-            // A deal signed this league year is settled (trial 7 finding
-            // 11: the summer's later talks extended a one-year extension
-            // again; trial 9: 538 players signed or re-signed in the spring
-            // and extended by the same team that summer). Only a tag is
-            // there to be replaced.
-            let tagged = matches!(k.kind, money::Kind::Franchise | money::Kind::Transition);
-            if k.signed >= year && !tagged {
-                return None;
-            }
-            let left = k.last_year() - year;
-            if tagged && d > w.dates.tag_long_term_deadline.date {
-                return None;
-            }
-            let rookie = k.kind == money::Kind::Rookie;
-            let seasons = c.seasons.iter().filter(|s| s.games > 0).count();
-            if rookie && (year >= 2011 && seasons < 3) {
-                return None;
-            }
-            let early = w.clubs[t].office.gm.early_extensions;
-            (left == 0 || (left == 1 && (early > 0.55 || rookie && seasons >= 3))).then_some((t, i))
-        })
+        .filter(|&i| extendable(w, i, d, false))
+        .filter_map(|i| w.people[i].pro.as_ref().and_then(|c| c.team).map(|t| (t, i)))
         .collect();
     for (t, i) in list {
         // Your own extensions are yours (lane 10), and a talk of yours (SC6).
         if fo::yours(w, t, Duty::Contracts) || fo::nfl::talking(w, t, i) {
             continue;
         }
-        let (view, walk) = worth(w, t, i);
-        if market_grade(w, w.people[i].player.position, view) < 76.0 {
-            continue;
-        }
-        let mut id = ideal(w, i, d);
-        let k = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap();
-        let left = k.last_year() - year;
-        // The new deal replaces what next year's old deal would count, and
-        // the team keeps next year's room for its draft class and its own
-        // free agents (proposed, not confirmed: 8% of next year's cap).
-        let freed = k.cap_hit(year + 1);
-        let keep = money::price_cap(year + 1) * 0.08;
-        id.apy *= 1.0 - 0.04 * left as f64;
-        let Some(mut o) = make_offer(w, t, i, &id, 40, keep - freed, year + 1) else { continue };
-        // An extension adds at least two years, except for a player past
-        // 32 (trial 9 finding 7: 995 of 4,384 extensions added one year;
-        // real one-year extensions are rare and for older veterans).
-        if w.people[i].player.age <= 32 {
-            o.years = o.years.max(2);
-        }
-        // A tag is replaced only by a long-term deal (trial 9: 31 tags were
-        // "replaced" by a one-year deal); a one-year deal is the tag itself.
-        if o.years < 2
-            && w.people[i]
-                .pro
-                .as_ref()
-                .and_then(|c| c.contract.as_ref())
-                .is_some_and(|k| matches!(k.kind, money::Kind::Franchise | money::Kind::Transition))
-        {
-            continue;
-        }
-        o.apy = o.apy.min(walk);
-        id.best = Some(agent_read(w, i, t, &id, year + 1));
-        let s = score(w, i, &o, &id, Some(t));
-        let bar = if deadline { 0.82 } else { 0.87 };
-        if s < bar {
-            continue;
-        }
-        extend(w, i, &o, d);
-        let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
-        let why = format!("{}, a {pos} the club builds around", fo::report::read_words(w, i));
-        fo::report::club(
-            w,
-            t,
-            Duty::Contracts,
-            Some(i),
-            format!("Extended {nm}, {}", count(o.years, "more year")),
-            why,
-            fo::report::Door::to("fo_expiring", "Take contracts back for the next one"),
-        );
-        let rookie = w.people[i].pro.as_ref().unwrap().deal_from().is_some_and(|y| y >= year - 4);
-        let my = w.market.year_mut(year);
-        if rookie {
-            my.rookie_extensions += 1
-        } else {
-            my.extensions += 1
-        }
-        let c = w.people[i].pro.as_mut().unwrap();
-        c.hold = Hold::None;
+        extend_talk(w, d, deadline, t, i);
     }
+}
+
+/// Whether his club can extend player `i` now. `asked`: he asked out over
+/// his deal (`asks`), so it looks a year further ahead than it would on
+/// its own.
+pub(crate) fn extendable(w: &World, i: usize, d: Date, asked: bool) -> bool {
+    let year = w.year;
+    let Some(c) = w.people[i].pro.as_ref() else { return false };
+    let (Some(t), Some(k)) = (c.team, c.contract.as_ref()) else { return false };
+    if !c.held()
+        || k.team != t
+        || matches!(k.kind, money::Kind::Minimum | money::Kind::Future | money::Kind::PracticeSquad)
+    {
+        return false;
+    }
+    // A deal signed this league year is settled (trial 7 finding
+    // 11: the summer's later talks extended a one-year extension
+    // again; trial 9: 538 players signed or re-signed in the spring
+    // and extended by the same team that summer). Only a tag is
+    // there to be replaced.
+    let tagged = matches!(k.kind, money::Kind::Franchise | money::Kind::Transition);
+    if k.signed >= year && !tagged {
+        return false;
+    }
+    let left = k.last_year() - year;
+    if tagged && d > w.dates.tag_long_term_deadline.date {
+        return false;
+    }
+    let rookie = k.kind == money::Kind::Rookie;
+    let seasons = c.seasons.iter().filter(|s| s.games > 0).count();
+    if rookie && (year >= 2011 && seasons < 3) {
+        return false;
+    }
+    let early = w.clubs[t].office.gm.early_extensions;
+    left == 0 || (left == 1 && (asked || early > 0.55 || rookie && seasons >= 3))
+}
+
+/// One man's extension talk with his club: whether they agree.
+pub(crate) fn extend_talk(w: &mut World, d: Date, deadline: bool, t: usize, i: usize) -> bool {
+    let year = w.year;
+    let (view, walk) = worth(w, t, i);
+    if market_grade(w, w.people[i].player.position, view) < 76.0 {
+        return false;
+    }
+    let mut id = ideal(w, i, d);
+    let k = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap();
+    let left = k.last_year() - year;
+    // The new deal replaces what next year's old deal would count, and
+    // the team keeps next year's room for its draft class and its own
+    // free agents (proposed, not confirmed: 8% of next year's cap).
+    let freed = k.cap_hit(year + 1);
+    let keep = money::price_cap(year + 1) * 0.08;
+    id.apy *= 1.0 - 0.04 * left as f64;
+    let Some(mut o) = make_offer(w, t, i, &id, 40, keep - freed, year + 1) else { return false };
+    // An extension adds at least two years, except for a player past
+    // 32 (trial 9 finding 7: 995 of 4,384 extensions added one year;
+    // real one-year extensions are rare and for older veterans).
+    if w.people[i].player.age <= 32 {
+        o.years = o.years.max(2);
+    }
+    // A tag is replaced only by a long-term deal (trial 9: 31 tags were
+    // "replaced" by a one-year deal); a one-year deal is the tag itself.
+    if o.years < 2
+        && w.people[i]
+            .pro
+            .as_ref()
+            .and_then(|c| c.contract.as_ref())
+            .is_some_and(|k| matches!(k.kind, money::Kind::Franchise | money::Kind::Transition))
+    {
+        return false;
+    }
+    o.apy = o.apy.min(walk);
+    id.best = Some(agent_read(w, i, t, &id, year + 1));
+    let s = score(w, i, &o, &id, Some(t));
+    let bar = if deadline { 0.82 } else { 0.87 };
+    if s < bar {
+        return false;
+    }
+    extend(w, i, &o, d);
+    let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
+    let why = format!("{}, a {pos} the club builds around", fo::report::read_words(w, i));
+    fo::report::club(
+        w,
+        t,
+        Duty::Contracts,
+        Some(i),
+        format!("Extended {nm}, {}", count(o.years, "more year")),
+        why,
+        fo::report::Door::to("fo_expiring", "Take contracts back for the next one"),
+    );
+    let rookie = w.people[i].pro.as_ref().unwrap().deal_from().is_some_and(|y| y >= year - 4);
+    let my = w.market.year_mut(year);
+    if rookie {
+        my.rookie_extensions += 1
+    } else {
+        my.extensions += 1
+    }
+    true
 }
 
 /// An extension: this year's pay stays, the new deal starts next league
@@ -2367,6 +2380,9 @@ pub(crate) fn extend(w: &mut World, i: usize, o: &Offer, d: Date) {
     let apy = o.apy;
     c.contract = Some(new);
     c.paid = true;
+    // Paid: nothing left to hold out or ask out for.
+    c.hold = Hold::None;
+    c.clear_ask();
     let age = p.row_age();
     p.note(if tagged {
         format!(
@@ -2506,9 +2522,7 @@ pub(crate) fn holdouts(w: &mut World, d: Date, report_day: bool) {
             c.sharpness = clamp(c.sharpness - 0.04, 0.5, 1.0);
             // A rebuilding team or a broken relationship: he asks out.
             if (w.clubs[t].office.mode == Mode::Rebuild || c.trust < 0.5) && !c.wants_out {
-                c.wants_out = true;
-                let who = super::describe(w, i);
-                post(w, d, Some(t), Some(i), Loudness::Medium, Kind::News, format!("{who} requests a trade."));
+                super::asks::open(w, i, d, super::asks::Reason::Pay, true);
             }
         }
     }
@@ -3432,6 +3446,21 @@ pub struct MarketYear {
     pub bluffs_called: u32,
     pub agents_fired: u32,
     pub promises_broken: u32,
+    /// Trade requests (`asks`) by reason (his role, the losing, his coach
+    /// or club, his deal, home), those that came out, those whose club let
+    /// his agent look, ended in a new deal, in a trade, and were taken back.
+    #[serde(default)]
+    pub trade_asks: [u32; 5],
+    #[serde(default)]
+    pub asks_public: u32,
+    #[serde(default)]
+    pub asks_allowed: u32,
+    #[serde(default)]
+    pub asks_paid: u32,
+    #[serde(default)]
+    pub asks_traded: u32,
+    #[serde(default)]
+    pub asks_dropped: u32,
     pub trades: u32,
     pub deadline_trades: u32,
     /// Trades from the season's first week through the deadline.

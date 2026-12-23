@@ -25,6 +25,7 @@ use super::voice::Facts;
 use crate::calendar::Level;
 use crate::player::Trait;
 use crate::text::upper_first;
+use crate::world::pro::asks;
 use crate::world::{Stage, World};
 
 /// A point this much on his mind is what he is really worried about.
@@ -383,7 +384,10 @@ pub fn worry_words(p: &Point) -> String {
         K::PromiseOpen => "he's waiting to see if you keep your word".into(),
         K::PromiseBroken => "he hasn't forgotten the promise you broke".into(),
         K::Pay => "he thinks he's underpaid".into(),
-        K::WantsOut => "he wants out".into(),
+        K::WantsOut => match p.check("why") {
+            Some(why) => format!("he wants out over {why}"),
+            None => "he wants out".into(),
+        },
         K::Portal => "he's been thinking about the portal".into(),
         K::Draft => "the draft is on his mind".into(),
         K::NewCoach => "he's still getting used to his new position coach".into(),
@@ -980,12 +984,16 @@ pub fn moves(w: &World, i: usize, p: &Point) -> Vec<Opt> {
         K::WantsOut => {
             add(Move::Straight, Tone::Calm, "You're under contract, and I need you here.".into(), HINT_STRAIGHT);
             add(Move::Ask, Tone::Warm, "What would it take to make this work?".into(), HINT_ASK);
-            add(
-                Move::Promise,
-                Tone::Calm,
-                "I'll get the general manager to sit down with your agent.".into(),
-                "A contract talk, logged; it's kept if a new deal follows.",
-            );
+            // A new deal answers a man who wants out over his deal, not one
+            // who wants to play, to win or to be nearer home (`pro::asks`).
+            if p.check("why").is_none_or(|y| y == asks::Reason::Pay.key()) {
+                add(
+                    Move::Promise,
+                    Tone::Calm,
+                    "I'll get the general manager to sit down with your agent.".into(),
+                    "A contract talk, logged; it's kept if a new deal follows.",
+                );
+            }
             add(Move::Challenge, Tone::Firm, "Play your way to what you want.".into(), HINT_CHALLENGE);
         }
         K::Portal => {
