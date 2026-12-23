@@ -6576,7 +6576,7 @@ Sizes proposed, not confirmed.
 | Sacks a team game | 2.71 | 2.02 | 3.01 | 2.21 | 1.08 |
 | Pressure rate | 37.5% | 35.5% | 41.6% | 38.9% | - |
 
-Mean miss from real, on the worlds' teams: FBS 9.3% to 7.4% (10 numbers), high school 52% to 38% (5), the NFL 13.1% to 14.6% (16). So college and high school move toward real and the NFL gives a little back: its pressures come closer, its sacks go from a little over to a little under, and its points rise. On main two merges earlier the NFL held (13.6% to 13.4%).
+Mean miss from real, on the worlds' teams: FBS 9.3% to 7.4% (10 numbers), high school 52% to 38% (5), the NFL 13.1% to 14.6% (16). So college and high school move toward real and the NFL gives a little back: its pressures come closer, its sacks go from a little over to a little under, and its points rise. On main two merges earlier the NFL held (13.6% to 13.4%). With the next merge in (more passes on second and long, #1400) the picture is the same: FBS 9.5% to 7.7%, high school 50% to 37%, the NFL 13.8% to 15.2%, its points 26.1 to 27.7.
 
 **Why NFL points rise.** Nearly all of it is the sacks: with the passer and the line put back to the old men, sacks go back up by 0.43 and points down by 0.9. The old typical tackle was too skilled and too weak, so a career's linemen read as poor blockers. The extra sacks were hiding runs and passes that already gained too much; no size here was fitted to the wrong man at the NFL, so none was moved.
 

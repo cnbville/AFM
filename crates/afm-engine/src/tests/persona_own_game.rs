@@ -3,6 +3,9 @@
 //! and the voice had him answer "I've been calling the protections since I
 //! got here, that's news to me". The card now carries his own read of his
 //! game, so a hole he can't miss is named as one and a strength as one.
+//! The man here is a guard: a real college guard calls his part of the
+//! protection, where the world's typical tackle has Communication 17
+//! himself, so 8 is no hole beside the men at that spot.
 
 use super::legacy::seat;
 use crate::attributes::Attr;
@@ -12,10 +15,10 @@ use crate::world::folk::persona::Them;
 use crate::world::folk::persona::talk::own_game;
 use crate::world::{Stage, World};
 
-/// A college world with one tackle on your roster, his communication and
+/// A college world with one guard on your roster, his communication and
 /// his hands set, everything else the typical starter's at his spot, so what
 /// he names is what the test set.
-fn tackle(communication: f64, strength: f64) -> (World, usize, u32) {
+fn guard(communication: f64, strength: f64) -> (World, usize, u32) {
     let mut w = seat("college");
     w.add_class_aged(19);
     let p = w.seat.and_then(|s| s.program).unwrap();
@@ -26,9 +29,9 @@ fn tackle(communication: f64, strength: f64) -> (World, usize, u32) {
     q.college = Some(p);
     q.class_of = year - 1;
     q.college_seasons = 2;
-    q.player.position = Position::OT;
+    q.player.position = Position::IOL;
     for a in Attr::ALL {
-        let typical = crate::game::synthetic::typical_starter(Level::FBS, Position::OT, a);
+        let typical = crate::game::synthetic::typical_starter(Level::FBS, Position::IOL, a);
         q.player.attributes.set(a, typical);
     }
     q.player.attributes.set(Attr::Communication, communication);
@@ -43,8 +46,8 @@ fn tackle(communication: f64, strength: f64) -> (World, usize, u32) {
 }
 
 #[test]
-fn a_tackle_with_communication_8_knows_it_is_a_hole() {
-    let (w, i, id) = tackle(8.0, 80.0);
+fn a_guard_with_communication_8_knows_it_is_a_hole() {
+    let (w, i, id) = guard(8.0, 80.0);
     let words = own_game::words(&w, Them::Player(id)).join(" | ");
     let weak = words.split(" | ").find(|l| l.starts_with("where you know you're weaker")).unwrap_or("");
     assert!(weak.contains("communication"), "{words}");
@@ -57,7 +60,7 @@ fn a_tackle_with_communication_8_knows_it_is_a_hole() {
 
 #[test]
 fn a_man_who_calls_the_protections_does_not_list_communication_as_weak() {
-    let (w, _, id) = tackle(90.0, 40.0);
+    let (w, _, id) = guard(90.0, 40.0);
     let words = own_game::words(&w, Them::Player(id)).join(" | ");
     let weak = words.split(" | ").find(|l| l.starts_with("where you know you're weaker")).unwrap_or("");
     assert!(!weak.contains("communication"), "{words}");
@@ -67,7 +70,7 @@ fn a_man_who_calls_the_protections_does_not_list_communication_as_weak() {
 
 #[test]
 fn the_read_is_the_same_every_talk_and_has_no_numbers() {
-    let (w, _, id) = tackle(8.0, 50.0);
+    let (w, _, id) = guard(8.0, 50.0);
     let a = own_game::words(&w, Them::Player(id));
     assert_eq!(a, own_game::words(&w, Them::Player(id)));
     assert!(a.iter().all(|l| !l.chars().any(|c| c.is_ascii_digit())), "{a:?}");
@@ -77,7 +80,7 @@ fn the_read_is_the_same_every_talk_and_has_no_numbers() {
 
 #[test]
 fn a_proud_blurry_man_reads_himself_off_but_never_by_more_than_the_error_allows() {
-    let (mut w, i, _) = tackle(8.0, 60.0);
+    let (mut w, i, _) = guard(8.0, 60.0);
     let sharp = own_game::view(&w, i).into_iter().find(|(a, _)| *a == Attr::Communication).unwrap().1;
     w.people[i].player.attributes.set(Attr::FootballIq, 10.0);
     w.people[i].player.personality.traits.set(crate::player::Trait::Ego, 20.0);
