@@ -59,6 +59,7 @@ pub mod network;
 pub mod parts;
 pub mod persona;
 pub mod pitch;
+pub mod plans;
 pub mod pledge;
 pub mod press;
 pub mod program_family;
@@ -452,6 +453,10 @@ pub struct Folk {
     /// Your people log: everything the meetings, talks and reports told you.
     pub log: Vec<Entry>,
     pub promises: Vec<talks::Promise>,
+    /// The plans you told your players (`plans`): no promise, but one you
+    /// don't do costs you his trust.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<plans::Plan>,
     /// Promises the world couldn't hold you to, by what was promised
     /// (custom promises lane PW2, `parts::heard`): kept with your save so
     /// the facts people promise most can be added later.

@@ -212,6 +212,8 @@ An honest read ("you're third on my chart"), a plan ("I see you in the slot on t
 
 Promises stay on the game's own ledger and catalogue (`world/folk/parts/`, PW1-PW5), judged by the game with or without a key.
 
+**Plans (2026-12-22).** Short of your word, what you tell him you mean to do with him is a plan (`coach_plan`, your exact words): he counts on it, the world judges it by the promises' judges, and one you break costs a third of a broken promise. Built outside the lanes on Cain's yes to "breaking a plan you agreed with a player costs you his trust"; how it works in `docs/reference/how-it-works/live-talks.md`, "Plans he counts on".
+
 ## 8. Decisions that last
 
 Version 2 carried a player's "I'm staying" through the old lean. Codex showed the next day's formula can overrule it (2.6). So:

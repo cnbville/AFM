@@ -219,6 +219,7 @@ fn a_typed_line_lands_its_manner_inside_the_caps_and_is_kept() {
             words: "That was fucking soft. You embarrassed this whole room.".into(),
             reading,
             promises: Vec::new(),
+            plans: Vec::new(),
         },
     };
     let t = conv.turn(&w, &room, &conv.said.reading);
