@@ -108,6 +108,7 @@ fn practice_days_report(g: &mut Game) {
         assert!(d["team"]["snaps"].as_u64().unwrap() > 0, "{d}");
         assert!(d["periods"].as_array().is_some_and(|p| !p.is_empty()), "{d}");
     }
+    a_period_gives_back(g, &x, &days);
     let week = &x["log"][0];
     assert_eq!(week["monday"], x["monday"], "{week}");
     let charted: u64 = week["days"].as_array().unwrap().iter().map(|d| d["team"]["snaps"].as_u64().unwrap()).sum();
@@ -120,4 +121,36 @@ fn practice_days_report(g: &mut Game) {
     }
     let row = row.expect("the stop after a practice says what it gave back");
     assert!(row["x"].as_str().unwrap().starts_with("Practice over:"), "{row}");
+}
+
+/// A period of a practice that is over shows its own summary, its film
+/// plays, and the week's installs count its reps.
+fn a_period_gives_back(g: &mut Game, x: &Value, days: &[Value]) {
+    for d in days {
+        let team = d["team"]["snaps"].as_u64().unwrap() + d["scrimmage"]["snaps"].as_u64().unwrap_or(0);
+        let sum: u64 =
+            d["periods"].as_array().unwrap().iter().filter_map(|p| p["gave"]["line"]["snaps"].as_u64()).sum();
+        assert_eq!(sum, team, "the periods add up to the day: {d}");
+    }
+    let (day, p) = days
+        .iter()
+        .flat_map(|d| d["periods"].as_array().unwrap().iter().map(move |p| (d["day"].clone(), p.clone())))
+        .find(|(_, p)| p["gave"]["film"] == true)
+        .expect("a team period on film");
+    let args = json!({ "day": day, "period": p["at"] });
+    let f = ok(g, "film_practice", args.clone());
+    let plays = f["plays"].as_array().unwrap();
+    assert_eq!(plays.len() as u64, p["gave"]["line"]["snaps"].as_u64().unwrap(), "every charted snap is on film");
+    assert!(f["practice"]["title"].as_str().is_some_and(|t| !t.is_empty()), "{f}");
+    assert!(plays.iter().all(|s| s["unit"].as_str().is_some_and(|u| !u.is_empty())), "each snap names its unit");
+    let mut one = args.clone();
+    one["n"] = json!([plays[0]["n"]]);
+    let clips = ok(g, "film_practice_plays", one);
+    assert_eq!(clips.as_array().unwrap().len(), 1);
+    ok(g, "film_practice_grades", args);
+    // A practice that isn't over has no film.
+    let later = json!({ "day": day.as_i64().unwrap() + 700, "period": 0 });
+    assert!(g.call("film_practice", &later).is_err(), "film of a practice to come");
+    let rows = x["installed"]["rows"].as_array().expect("the week's installs");
+    assert!(rows.iter().any(|r| r["reps"].as_u64().unwrap() > 0), "{rows:?}");
 }

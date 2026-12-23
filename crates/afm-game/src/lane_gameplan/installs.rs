@@ -59,6 +59,30 @@ fn two_deep(pos: Position) -> usize {
     }
 }
 
+/// What your two-deep knows of each concept family now (the families'
+/// order, offense then defense), and the game-ready line for your level.
+pub(crate) fn grasp_by_family(w: &World) -> Option<(f64, Vec<f64>)> {
+    let s = seat(w).ok()?;
+    let mut men = [0usize; 2];
+    let mut fams = vec![0.0; Family::ALL.len()];
+    for (pos, ids) in plans::depth_order(&s.team, s.level) {
+        if pos.is_specialist() {
+            continue;
+        }
+        let side = !systems::offense(pos) as usize;
+        for p in ids.iter().take(two_deep(pos)).filter_map(|id| s.team.players.iter().find(|p| p.id == *id)) {
+            men[side] += 1;
+            for f in Family::ALL.iter().filter(|f| f.offense() == (side == 0)) {
+                fams[*f as usize] += p.know[*f as usize] as f64;
+            }
+        }
+    }
+    for f in Family::ALL {
+        fams[f as usize] /= men[!f.offense() as usize].max(1) as f64;
+    }
+    Some((ready_line(s.level), fams))
+}
+
 /// The practice days left before the game (today's still to come counts
 /// while it is a weekday before the game's eve).
 fn days_left(today: Date, game: Date) -> i32 {

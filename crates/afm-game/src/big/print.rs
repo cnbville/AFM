@@ -126,7 +126,7 @@ pub fn of(w: &World) -> Print {
     // them the first time you open it). A desk left from an old job holds
     // nothing live: it starts over when you next open it.
     let fo = &w.front_office.college;
-    let mine = fo.program.is_some() && fo.program == w.seat.and_then(|s| s.program);
+    let mine = fo.program.is_some() && fo.program == w.seat_college();
     let portal: Vec<_> = fo.portal.iter().filter(|t| mine && t.offered.is_some()).map(|t| (t.id, t.offered)).collect();
     sorted(&portal).hash(&mut offer);
     Print([roster.finish(), staff.finish(), contract.finish(), offer.finish()])

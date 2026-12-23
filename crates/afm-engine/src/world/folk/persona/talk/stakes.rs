@@ -370,7 +370,7 @@ fn recruit_to_you(w: &World, him: Them) -> String {
         Them::Player(id) => folk::person(w, id).map(|i| &w.people[i]),
         _ => None,
     };
-    let ours = w.seat.and_then(|s| s.program);
+    let ours = w.seat_college();
     let signed = p.and_then(|p| p.cal.signed.as_ref().map(|s| s.program));
     let commit = p.and_then(|p| p.cal.commit.map(|c| c.0));
     match (signed, commit) {

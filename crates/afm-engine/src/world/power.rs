@@ -843,41 +843,11 @@ fn college_field(
             (field, byes)
         }
         _ => {
-            let n = match d {
-                Division::FCS => rules.fcs_playoff as usize,
-                Division::D2 => rules.d2_playoff as usize,
-                Division::JUCO => {
-                    if season >= 2021 {
-                        4
-                    } else {
-                        2
-                    }
-                }
-                Division::D3 => match season {
-                    ..=1984 => 8,
-                    1985..=1998 => 16,
-                    1999..=2004 => 28,
-                    _ => 32,
-                },
-                Division::NAIA => match season {
-                    ..=1986 => 8,
-                    1987..=2021 => 16,
-                    _ => 20,
-                },
-                Division::FBS => 0,
-            };
-            let out = |k: usize| d == Division::FCS && matches!(conf(k), "SWAC" | "MEAC" | "Ivy");
-            let mut field: Vec<usize> = Vec::new();
-            if d == Division::FCS {
-                field.extend(pool.iter().copied().filter(|&k| champs.contains(&k) && !out(k)).take(n));
-            }
-            for &k in pool {
-                if field.len() >= n {
-                    break;
-                }
-                if !out(k) && !field.contains(&k) {
-                    field.push(k);
-                }
+            // The national field, then California's community college
+            // bracket beside it (its eight count as playoff teams too).
+            let mut field = super::college::division_field(d, season, pool, |k| champs.contains(&k), |_| false, conf);
+            if d == Division::JUCO {
+                field.extend(super::college::cccaa_field(pool, |_| false, conf));
             }
             (field, Vec::new())
         }

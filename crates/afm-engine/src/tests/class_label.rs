@@ -185,7 +185,7 @@ fn the_camp_chart_holds_back_a_young_man_by_his_class_not_his_seasons_played() {
     assert_eq!(block(&q, 2021), sophomore);
 }
 
-fn row(level: crate::player::Level, role: PlayingTime) -> crate::player::SeasonRecord {
+pub(super) fn row(level: crate::player::Level, role: PlayingTime) -> crate::player::SeasonRecord {
     use crate::player::{DepthLabel, OptF64, OptIdx};
     crate::player::SeasonRecord {
         position: crate::positions::Position::WR,
