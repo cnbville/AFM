@@ -226,6 +226,26 @@ fn a_league_rides_with_the_team() {
     assert_eq!(old.hitter_at(crate::spots::Spot::FS), None);
 }
 
+/// A league's safeties are read about the level's typical safety, and a save
+/// from before he was a world's starter (2026-12-23) holds two numbers about
+/// the old man: they read as none, so nobody on that season's teams is a
+/// hitter or a cover man only because the save is older.
+#[test]
+fn a_league_read_about_the_old_typical_safety_is_no_read() {
+    use crate::spots::Spot;
+    let level = Level::NFL;
+    let teams: Vec<GameTeam> =
+        (0..4).map(|k| synthetic_team(&format!("T{k}"), level, 0.0, OffScheme::WestCoast, 60 + k)).collect();
+    let league = crate::game::league_men(&teams.iter().collect::<Vec<_>>(), level);
+    let mut saved = serde_json::to_value(&league).unwrap();
+    let back: roster_fit::LeagueMen = serde_json::from_value(saved.clone()).unwrap();
+    assert!(back.hitter_at(Spot::FS).is_some() && back.hitter_at(Spot::FS) == league.hitter_at(Spot::FS));
+    assert!(back.hitter_at(Spot::SS).is_some() && back.hitter_at(Spot::SS) == league.hitter_at(Spot::SS));
+    saved["hit"].as_array_mut().unwrap().truncate(2);
+    let old: roster_fit::LeagueMen = serde_json::from_value(saved).unwrap();
+    assert_eq!((old.hitter_at(Spot::FS), old.hitter_at(Spot::SS)), (None, None));
+}
+
 /// The defense's body reads sit about the league's own men too: a league
 /// whose safeties are all 15 points slower and whose linebackers all carry
 /// 20 more pounds reads its safety pairs and its blitz lean about its own

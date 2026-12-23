@@ -6974,10 +6974,8 @@ const BIG_TRUST: f64 = 1.0;
 /// balls and picks, fewer throwaways and scrambles. These come off the big
 /// receiver's and the deep man's trust so the level's throws stay where
 /// they were (`match_check`, NFL and FBS: 20+ yard share, throwaways,
-/// scrambles; proposed, not confirmed). High school takes none off the big
-/// man: there 0.35 cut 0.3 points a team game, sent 0.9 points more of the
-/// throws behind the line and added 0.13 sacks, where none keeps its throws
-/// where they were. FCS and small colleges take college's.
+/// scrambles; proposed, not confirmed). The NFL's; below it passers trust
+/// both more (`big_base`, `deep_base`).
 const BIG_BASE: f64 = 0.35;
 const DEEP_BASE: f64 = 0.1;
 
@@ -6986,8 +6984,37 @@ const DEEP_BASE: f64 = 0.1;
 /// contested ball's room (`help_over`; the two-deep lane, 2026-12-22;
 /// proposed, not confirmed).
 const HELP_OVER: f64 = 3.0;
+
+/// `BIG_BASE` at a level, and `deep_base` `DEEP_BASE`: below the NFL a
+/// passer throws deep with less room (FBS throws 20+ yards 13.7% of the
+/// time, the NFL 11.2%; cfbfastR and nflverse, `data/real-world/
+/// fbs_depth.json`). Until 2026-12-23 that trust came from the level's
+/// typical man being wrong: an FBS receiver read 1.8 inches taller and 18
+/// points faster than the old typical one, worth 0.76 and 0.74 of a window
+/// on every deep ball, and the passer's arm 0.16. With a world's starter as
+/// the typical man those are gone (FBS throws of 20+ yards fell from 13.8%
+/// to 10.8%), so what each level's men were worth over the old man is kept
+/// here (proposed, not confirmed).
 fn big_base(level: crate::player::Level) -> f64 {
-    if level == crate::player::Level::HS { 0.0 } else { BIG_BASE }
+    use crate::player::Level;
+    match level {
+        Level::NFL => BIG_BASE,
+        Level::FBS => -0.4,
+        Level::FCS => -0.65,
+        Level::SmallCollege => -0.75,
+        Level::HS => -0.4,
+    }
+}
+
+fn deep_base(level: crate::player::Level) -> f64 {
+    use crate::player::Level;
+    match level {
+        Level::NFL => DEEP_BASE,
+        Level::FBS => -0.8,
+        Level::FCS => -0.9,
+        Level::SmallCollege => -1.05,
+        Level::HS => -0.3,
+    }
 }
 
 /// Pocket Presence in the sack escape, logit a 10 points over his level's
@@ -7688,7 +7715,7 @@ fn quarterback(
             let deep_typ = 0.4 * wr(Attr::Acceleration) + 0.6 * wr(Attr::Speed);
             DEEP_LEGS * (super::roster::deep_speed(sim.player(r)) - deep_typ) / 10.0
                 + DEEP_ARM * (sim.agents[qb].a(Attr::ArmStrength) - typ(Attr::ArmStrength)) / 10.0
-                - DEEP_BASE
+                - deep_base(sim.level)
         } else {
             0.0
         };

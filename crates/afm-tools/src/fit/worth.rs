@@ -331,8 +331,8 @@ fn play(base: &[Squad], b: &Base, lay: &Layout, level: Level, seed: u32, g: usiz
 
 /// The typical man who would play instead at each watched job: the next
 /// man up on the level's depth charts past the men who hold the position's
-/// watched jobs, from the 64 teams the level's typical men come from
-/// (`synthetic::typical_at`'s league). His ratings, height, weight, arms.
+/// watched jobs, from the teams the level's typical men come from
+/// (`league::typical_league`). His ratings, height, weight, arms.
 pub struct Repl {
     pub attrs: [f64; afm_engine::attributes::ATTRIBUTE_COUNT],
     pub height: f64,
@@ -355,7 +355,7 @@ pub fn repl_depth(role: &str, pos: Position) -> usize {
 }
 
 pub fn replacement(level: Level, lay: &Layout) -> Vec<Repl> {
-    let league = afm_engine::game::synthetic::synthetic_league(level, 64, 0x7E_1CA1);
+    let league = crate::league::typical_league(level);
     let margin = if level == Level::HS { 4.0 } else { 99.0 };
     let charts: Vec<_> = league.iter().map(|t| depth_chart(t, margin)).collect();
     lay.men
@@ -409,13 +409,13 @@ pub fn job_men(pos: Position) -> usize {
 /// How far apart the level's starters are in each rating, height, weight
 /// and arm length, position by position (value model lane VM2,
 /// `docs/value-vs-real.md`): the mean and standard deviation over the men
-/// who hold the value tables' jobs there (`job_men` a team) on the same 64
+/// who hold the value tables' jobs there (`job_men` a team) on the same
 /// teams `replacement` reads. Real charting says how far apart real
 /// starters are in what a skill does; a slope times this spread is the
 /// engine's same number.
 pub fn spreads(level: Level) -> Vec<Spread> {
     use Position as Ps;
-    let league = afm_engine::game::synthetic::synthetic_league(level, 64, 0x7E_1CA1);
+    let league = crate::league::typical_league(level);
     let margin = if level == Level::HS { 4.0 } else { 99.0 };
     let charts: Vec<_> = league.iter().map(|t| depth_chart(t, margin)).collect();
     let mut out = Vec::new();
@@ -449,7 +449,7 @@ pub fn write_spreads(data: &Path) -> Result<(), String> {
     use std::fmt::Write as _;
     let mut s = String::from(
         "# Starters' spread by input (lane VM2, docs/value-vs-real.md): the men who hold the value tables' jobs at \
-         each position on the 64 teams their replacement reads (synthetic_league seed 0x7E1CA1)\n\
+         each position on the 512 teams their replacement reads (league::typical_league)\n\
          level,position,input,unit,mean,sd,men\n",
     );
     for (level, name) in [(Level::FBS, "FBS"), (Level::FCS, "FCS"), (Level::NFL, "NFL"), (Level::HS, "HS")] {
