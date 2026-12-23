@@ -717,7 +717,14 @@ The question, from the comparison of the game with 20 years of real stats: shoul
 3. It holds for every FBS starter; below FBS the standouts' own way up stays. The real rates are in the project's private notes.
 4. If makeup alone couldn't reach the real rate, the thread was to report it, not force it (the coordinator's brief). Measured on two played years: outside the Power 4 it reaches the real rate; at the Power 4 it doubles the rate (3-4% to 7-8% a year) and stays short of real, and it was not pushed further.
 
+The Power 4 part (2026-12-23): Power 4 starters moved half as often as real ones, and the reason first given, that their schools match every offer, didn't hold when tested. Five causes fixed where they start: what holds a starter leaves with the coaches he played for, and a coach who wants him along calls; his school's keep-him offer follows its own staff's calls and its own eye; those calls read next fall's room without the men who are done; a man's last year before January 2 is counted once; and once a keep-him offer is made, last year's one-year pay no longer stands under it. No flat rate and no push for being good alone, by Cain's answer.
+
 Every size is Claude's: proposed, not confirmed. How it works: `docs/reference/how-it-works/recruiting.md`, "What waits for a starter elsewhere".
+
+## 58. A broken plan costs trust (thread "Make broken plans cost a player's trust", 2026-12-22)
+
+- Cain, on the coordinator's list ("agreed on all"): breaking a plan you agreed with a player costs you his trust. A plan counts as broken when you break it, not when something outside your control stops it, such as his injury.
+- Built 2026-12-22 (`world/folk/plans.rs`; `docs/reference/how-it-works/live-talks.md`, "Plans he counts on"). Claude's picks, proposed, not confirmed: a third of a broken promise's cost (`PLAN_SHARE` 0.35), half of that when you tell him to his face it has changed (`CHANGED_SHARE`), his own trust and mood only, nothing gained when a plan happens, a hope or a maybe never judged, a plan about something you don't decide only remembered.
 
 ## Superseded decisions
 

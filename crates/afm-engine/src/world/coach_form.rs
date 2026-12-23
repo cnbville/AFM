@@ -77,6 +77,7 @@ pub(crate) struct File {
     strain: Option<crate::world::folk::coach_life::Strain>,
     #[serde(default)]
     away: Option<Away>,
+    calls: super::staff::calls::Calls,
 }
 
 impl From<File> for Coach {
@@ -102,6 +103,7 @@ impl From<File> for Coach {
                 yours: f.yours,
                 strain: f.strain.unwrap_or_default(),
                 away: f.away,
+                calls: f.calls,
             })
         });
         let mut c = Coach {
@@ -191,6 +193,14 @@ struct View<'a> {
     /// Written only for a coach on a road out of a job (`staff::roads`).
     #[serde(skip_serializing_if = "Option::is_none")]
     away: Option<Away>,
+    /// Written only once a head coach has settled it (`staff::calls`).
+    #[serde(skip_serializing_if = "no_calls")]
+    calls: super::staff::calls::Calls,
+}
+
+/// Nothing settled about calling plays: the file skips it.
+fn no_calls(c: &super::staff::calls::Calls) -> bool {
+    *c == Default::default()
 }
 
 /// No stress kept yet (a coach outside lane CL7's men, or before his
@@ -243,6 +253,7 @@ impl serde::Serialize for Coach {
             junior: &self.junior,
             strain: &w.strain,
             away: w.away,
+            calls: w.calls,
         }
         .serialize(s)
     }

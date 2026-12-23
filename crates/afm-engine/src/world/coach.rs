@@ -449,6 +449,9 @@ pub struct Work {
     /// Out of a job by choice for now: on television, a year out, retired
     /// (yours). None while he works or looks for work.
     pub away: Option<Away>,
+    /// An AI head coach's own play calling in the job he holds: the side he
+    /// calls himself, if any (`staff::calls`).
+    pub calls: super::staff::calls::Calls,
 }
 
 impl Default for Work {
@@ -470,6 +473,7 @@ impl Default for Work {
             yours: None,
             strain: Default::default(),
             away: None,
+            calls: Default::default(),
         }
     }
 }
@@ -716,6 +720,7 @@ pub fn generate_coach_as(
             yours: None,
             strain: Default::default(),
             away: None,
+            calls: Default::default(),
         })),
     }
 }
