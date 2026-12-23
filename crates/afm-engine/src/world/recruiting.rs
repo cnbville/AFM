@@ -1533,9 +1533,21 @@ pub struct DraftRun {
     /// carries on with none.
     #[serde(default)]
     pub called: Vec<super::pro::Called>,
+    /// The league's middle weakest starter at each position when the draft
+    /// opened (`league::starter_lines`), which each club's need reads its
+    /// own against. Empty in a save made mid-draft before this: the one line
+    /// for every position.
+    #[serde(default)]
+    pub lines: Vec<f64>,
 }
 
 impl DraftRun {
+    /// A club's need at a position from its depth chart alone, against the
+    /// league's line there.
+    pub fn need(&self, team: &crate::league::Team, pos: Position) -> f64 {
+        let line = self.lines.get(pos.index()).copied().unwrap_or(crate::career::STARTER_LINE);
+        crate::career::need_at(team, pos, line)
+    }
     pub fn slots(&self) -> usize {
         self.board.len()
     }
@@ -1547,6 +1559,14 @@ impl DraftRun {
 /// Sets the draft up: the class moves to its pro positions, the pool in
 /// public order, the slots with their owners, and every club's board.
 pub(crate) fn draft_begin(w: &mut World) -> DraftRun {
+    let demand = crate::league::demand(&w.nfl);
+    draft_begin_on(w, Some(&demand))
+}
+
+/// [`draft_begin`] with the boards' scale on what the league drafts for, or
+/// with none on each position's own entrants and the one need line for every
+/// position, as boards read before 2026-12-22 (`debug::draft_scales`).
+pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positions::POSITION_COUNT]>) -> DraftRun {
     let draft_year = w.year;
     let seed = w.options.seed as u64;
     // The draft class moves to where the pro scouts project it.
@@ -1601,6 +1621,8 @@ pub(crate) fn draft_begin(w: &mut World) -> DraftRun {
     let align = crate::level_rating::PositionAligner::for_draft(
         &declared_ids.iter().map(|&i| (w.people[i].player.position, grades[&i])).collect::<Vec<_>>(),
         full_draft(w, board.len()),
+        demand.unwrap_or(&[0.0; crate::positions::POSITION_COUNT]),
+        board.len(),
     );
     let mut pool: Vec<(usize, f64)> = declared_ids
         .iter()
@@ -1629,7 +1651,8 @@ pub(crate) fn draft_begin(w: &mut World) -> DraftRun {
     clubs.sort_unstable();
     clubs.dedup();
     let called = clubs.into_iter().flat_map(|t| super::pro::coaches_needs(w, t, Some(&marks))).collect();
-    DraftRun { year: draft_year, board, pool, boards, public_rank, next: 1, hunts, called, ..Default::default() }
+    let lines = demand.map_or(Vec::new(), |_| crate::league::starter_lines(&w.nfl).to_vec());
+    DraftRun { year: draft_year, board, pool, boards, public_rank, next: 1, hunts, called, lines, ..Default::default() }
 }
 
 /// The coaches' part of a club's need at a position at its pick: their
@@ -1704,7 +1727,7 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
     // The club's need there: its front office's own read of the depth
     // chart (`career::need`) and the job its coaches want filled
     // (`called_need`, logic lane L4).
-    let need_here = crate::career::need(&w.nfl[t], pos) + called_need(w, run, t, pos).map_or(0.0, |c| c.need);
+    let need_here = run.need(&w.nfl[t], pos) + called_need(w, run, t, pos).map_or(0.0, |c| c.need);
     // Kickers, punters and long snappers: a team drafts one only when its
     // own is below par or aging, and even then most are found after the
     // draft (fix list 1.11; proposed, not confirmed).
@@ -1875,7 +1898,7 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
         // The coaches' call, where it carried the need (this pick is not
         // on the list yet, so it is the call he answers).
         match called_need(w, run, t, pos) {
-            Some(c) if c.need >= crate::career::need(team, pos) => {
+            Some(c) if c.need >= run.need(team, pos) => {
                 let whose = if c.starter { "starter" } else { "backup" };
                 format!("their coaches wanted a man over {}, their {whose} at {}", w.people[c.i].name, pos.name())
             }
