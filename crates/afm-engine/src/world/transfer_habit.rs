@@ -236,7 +236,7 @@ impl Habits {
                 }
                 let [recruiting, teaching, loyalty, ambition] = z(group(p), c);
                 lean += r.spread[like].coach_sd
-                    * (OWN * key_normal(0x7AB1_7E, c.id as u64)
+                    * (OWN * key_normal(0x007A_B17E, c.id as u64)
                         + RECRUITING * recruiting
                         + TEACHING * teaching
                         + LOYALTY * loyalty
