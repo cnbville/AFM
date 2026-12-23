@@ -24,6 +24,8 @@ pub mod interim;
 mod midseason;
 pub use midseason::SeatRead;
 #[cfg(test)]
+pub(crate) use midseason::fire_nfl_head;
+#[cfg(test)]
 pub(crate) use midseason::hs_fire;
 pub(crate) mod pay;
 pub mod place;
@@ -548,6 +550,13 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     if why == "left for another job" {
         super::follow_recruiter::leaving(w, coach);
     }
+    // The games he led this season are his; one who coaches his team through
+    // its last game has them all when it ends.
+    let stays = matches!(why, "retired" | "stepped away, burned out");
+    let college = w.coaches[coach].job.is_some_and(|j| matches!(j.employer, Employer::College(_)));
+    if !(stays && college) {
+        super::led::leaves(w, coach);
+    }
     let Some(job) = w.coaches[coach].job.take() else { return };
     // A hot seat ends with the job.
     hot_seat::clear(w, coach);
@@ -610,18 +619,21 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
                 } else if w.changes.rules(cycle_year(w)).transfer == crate::calendar::rules::TransferRule::January {
                     late_window_due(w, p);
                 }
+                // A stand-in out his suspension is the interim now.
+                super::infractions::pass_games(w, p, None, None);
                 // His team still has games this season: a coach retiring or
                 // stepping away coaches them, otherwise an interim does
                 // (part B 38, 45).
                 let in_season = w.college.as_ref().is_some_and(|cs| cs.started && !cs.finished);
                 if in_season && w.programs[p].sideline.is_none() {
-                    let stays = matches!(why, "retired" | "stepped away, burned out");
                     w.programs[p].sideline = if stays { Some(coach) } else { interim(w, p) };
                 }
             } else if w.programs[p].sideline == Some(coach) {
                 // The interim himself gone (let go at the takeover, or hired
                 // away): the next best of the staff takes the games.
-                w.programs[p].sideline = interim(w, p);
+                let next = interim(w, p);
+                w.programs[p].sideline = next;
+                super::infractions::pass_games(w, p, Some(coach), next);
             }
         }
         Employer::Nfl(t) => {
@@ -3252,8 +3264,10 @@ pub(crate) fn in_season_firings(w: &mut World) {
         let Some(c) = prog.head_coach else { continue };
         let Some(job) = w.coaches[c].job else { continue };
         let tenure = year - job.since;
-        let t = &cs.results[p];
-        if tenure < 2 || t.games() < 5 || t.win_pct() > 0.3 || t.vs_expectation() > -0.15 {
+        // The games he led: a stand-in's aren't his to answer for (`led`).
+        let t = super::led::own(w, Employer::College(p), c);
+        let games = f64::from(t.games());
+        if tenure < 2 || t.games() < 5 || t.won() / games > 0.3 || t.surplus() / games > -0.15 {
             continue;
         }
         // Only from a seat public a week or more (`hot_seat::ripe`).
@@ -3468,16 +3482,13 @@ pub(crate) fn hs_in_season(w: &mut World) {
 
 pub(crate) fn fire_in_season(w: &mut World, p: usize, c: usize) {
     let year = w.year;
-    let cs = w.college.as_mut().unwrap();
-    let t = cs.results[p].clone();
-    let (cw, cl) = cs.credited[p];
-    cs.credited[p] = (t.wins, t.losses);
+    let t = w.college.as_ref().unwrap().results[p].clone();
+    let e = Employer::College(p);
+    let own = super::led::own(w, e, c);
+    let his = super::led::vs_expectation(w, e, w.college.as_ref().unwrap().year, c, (&t).into());
+    let seen = employer_seen(w, e);
     let coach = &mut w.coaches[c];
-    coach.wins += t.wins.saturating_sub(cw);
-    coach.losses += t.losses.saturating_sub(cl);
-    let seen = employer_seen(w, Employer::College(p));
-    let coach = &mut w.coaches[c];
-    coach.season_reputation(t.vs_expectation(), 0.0, true, seen);
+    coach.season_reputation(his, 0.0, true, seen);
     let tenure = year - coach.job.map_or(year, |j| j.since);
     let buyout = coach.contract.map_or(0.0, |k| k.buyout(year));
     leave(w, c, "fired during the season");
@@ -3516,12 +3527,12 @@ pub(crate) fn fire_in_season(w: &mut World, p: usize, c: usize) {
             t.games(),
             crate::world::pronoun::coach(w, c).his(),
             ordinal(tenure.max(1) as u32),
-            t.wins,
-            t.losses
+            own.wins,
+            own.losses
         ),
     );
     if w.recording {
-        let line = format!("Fired head coach {coach_name} during the season ({}-{}).", t.wins, t.losses);
+        let line = format!("Fired head coach {coach_name} during the season ({}-{}).", own.wins, own.losses);
         w.programs[p].story.push((year, line));
     }
     super::recruiting::decommit_after_firing(w, p);
@@ -3535,65 +3546,6 @@ fn ordinal(n: u32) -> String {
         _ => "th",
     };
     format!("{n}{suffix}")
-}
-
-/// Credits a head coach's games and titles at a program: to the job he
-/// holds there, or to his last stint there when he has left it but coached
-/// through the team's last game (part B 45) or was its interim.
-pub(crate) fn credit_head(w: &mut World, c: usize, p: usize, wins: u32, losses: u32, titles: u32) {
-    let coach = &mut w.coaches[c];
-    coach.career_titles += titles;
-    if coach.job.is_some_and(|j| j.employer == Employer::College(p)) {
-        coach.wins += wins;
-        coach.losses += losses;
-        coach.titles += titles;
-    } else if let Some(s) = coach.history.iter_mut().rev().find(|s| s.employer == Employer::College(p)) {
-        s.wins += wins;
-        s.losses += losses;
-        s.titles += titles;
-    }
-}
-
-/// The games the man you replaced coached this season, when you take his
-/// job before it ends (the Jan 1 start): his in the record book, the day
-/// he leaves; the interim gets the rest when the season ends. A college
-/// whose coach already left (an interim on the sideline) keeps its credit.
-fn credit_before_takeover(w: &mut World, e: Employer, c: usize) {
-    match e {
-        Employer::College(p) => {
-            let (stage, recording) = (w.programs[p].prestige_rel, w.recording);
-            let Some(cs) = w.college.as_mut() else { return };
-            if !cs.started || cs.finished || w.programs[p].sideline.is_some() {
-                return;
-            }
-            let t = &cs.results[p];
-            let (cw, cl) = cs.credited[p];
-            let (dw, dl) = (t.wins.saturating_sub(cw), t.losses.saturating_sub(cl));
-            // A title his team already won (December's conference title
-            // game, a lower division's final) is his too.
-            let title = t.best_title();
-            cs.credited[p] = (t.wins, t.losses);
-            if title != super::coach::TitleKind::None {
-                cs.title_credited.push((p, title));
-            }
-            credit_head(w, c, p, dw, dl, (title != super::coach::TitleKind::None) as u32);
-            if recording && title != super::coach::TitleKind::None {
-                let seen = employer_seen(w, e);
-                w.coaches[c].title_reputation(title, true, stage, seen);
-            }
-        }
-        Employer::Nfl(t) => {
-            let Some(s) = w.nfl_season.as_ref() else { return };
-            if !s.started || s.booked {
-                return;
-            }
-            let (wins, losses) = (s.wins[t], s.losses[t]);
-            let coach = &mut w.coaches[c];
-            coach.wins += wins;
-            coach.losses += losses;
-        }
-        _ => {}
-    }
 }
 
 /// The interim head coach: the staff's best-regarded coordinator, else its
@@ -5229,9 +5181,6 @@ pub(crate) fn take_seat_with(
     if let Some(e) = employer
         && let Some(c) = holder(w, e, role)
     {
-        if role == Role::HeadCoach {
-            credit_before_takeover(w, e, c);
-        }
         // A college head coach who leaves between spring ball and the season
         // goes for a summer exit's reason (summer start, lane SS2): the
         // press and his buyout read it.

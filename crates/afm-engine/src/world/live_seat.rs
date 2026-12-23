@@ -185,20 +185,12 @@ impl World {
     pub(crate) fn nfl_sideline(&self, t: usize) -> Option<usize> {
         match self.nfl_takeover() {
             Some((x, Some(c), _)) if x == t => Some(c),
-            _ => self.nfl[t].head_coach,
+            // Suspended that day: the game is his stand-in's (`led`).
+            _ => match super::led::stand_in(self, super::coach::Employer::Nfl(t)) {
+                Some((_, c)) => c,
+                None => self.nfl[t].head_coach,
+            },
         }
-    }
-
-    /// The coach a club's season row goes to in the books: the coach of
-    /// most of its games, as the record books credit it (minor bug 124's
-    /// rule), so the man you replaced keeps a season he coached most of.
-    pub(crate) fn nfl_book_coach(&self, t: usize) -> Option<usize> {
-        let Some((x, c, at)) = self.nfl_takeover().filter(|x| x.0 == t) else { return self.nfl[t].head_coach };
-        let s = self.nfl_season.as_ref();
-        let games = s.map_or(0, |s| s.wins[x] + s.losses[x] + s.ties[x]);
-        let before = at.0 + at.1 + at.2;
-        let old = self.folk.takeover.as_ref().and_then(|tk| tk.old_coach);
-        if games > 0 && 2 * before >= games { old.or(c) } else { c.or(self.nfl[t].head_coach) }
     }
 
     /// The head coach an NFL club plays under: the interim at yours while

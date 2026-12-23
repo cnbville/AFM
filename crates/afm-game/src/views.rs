@@ -2547,13 +2547,21 @@ pub(crate) fn came_up(w: &World, c: usize) -> String {
 }
 
 /// A coach's record in the job he holds: a head coach's games there (from
-/// the first season of kept records), none for an assistant, whose job has
-/// no record of its own.
+/// the first season of kept records), and for an assistant the ones he led
+/// for a head coach suspended or gone.
 pub(crate) fn job_record(w: &World, c: usize) -> String {
-    let Some(j) = w.coaches[c].job.filter(|j| j.role == Role::HeadCoach) else { return "-".into() };
+    let Some(j) = w.coaches[c].job else { return "-".into() };
     let (wn, l) = w.stint_record(c);
+    if j.role != Role::HeadCoach {
+        return acting_record(wn, l);
+    }
     let kept_from = w.options.start_year - w.options.history_years as i32;
     if j.first_season() < kept_from { format!("{wn}-{l} (since {kept_from})") } else { format!("{wn}-{l}") }
+}
+
+/// An assistant's record: only games he led as acting head coach.
+fn acting_record(wins: u32, losses: u32) -> String {
+    if wins + losses > 0 { format!("{wins}-{losses} (acting)") } else { "-".into() }
 }
 
 pub(crate) fn coach_row(w: &World, places: &mut Places, c: usize, role: &str) -> Value {
@@ -2693,9 +2701,12 @@ pub fn coach(w: &World, c: usize) -> Result<Value, String> {
         .rev()
         .map(|s| {
             let name = employer_name(w, s.employer);
-            // Only a head coach's job has a record, and only its seasons
-            // from the first kept one.
-            let record = if s.role != Role::HeadCoach || s.to < kept_from {
+            // A head coach's job has a record, its seasons from the first
+            // kept one; an assistant's only the games he led as acting head
+            // coach.
+            let record = if s.role != Role::HeadCoach {
+                acting_record(s.wins, s.losses)
+            } else if s.to < kept_from {
                 "-".to_string()
             } else if s.from < kept_from {
                 format!("{}-{} (since {kept_from})", s.wins, s.losses)

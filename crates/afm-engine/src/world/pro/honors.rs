@@ -11,6 +11,7 @@ use super::Status;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::game::stats::StatLine;
 use crate::positions::Position;
+use crate::world::coach::Employer;
 use crate::world::{Stage, World};
 
 /// One record: the value, who holds it and since when.
@@ -451,16 +452,23 @@ fn coach_awards(w: &mut World, d: Date) {
     let active: Vec<usize> = (0..n).filter(|&t| s.active.get(t).copied().unwrap_or(true)).collect();
     let league = active.iter().map(|&t| pf[t] / games(t)).sum::<f64>() / active.len().max(1) as f64;
     let mut picks: Vec<(&str, usize, usize)> = Vec::new();
-    // A club whose head coach left before the season ended (the Jan 1
-    // start) has no coach to vote for.
-    let taken = w.nfl_takeover().map(|x| x.0);
-    if let Some(t) = active
+    // The vote is for a season he led: the club's coach of record must
+    // still have the job (not a man gone in season, or his interim after a
+    // few games), and a stand-in's games count for nothing (`led`).
+    let his = |t: usize| {
+        let row = w.nfl_seasons.iter().rev().find(|x| x.team == t && x.year == s.year)?;
+        row.coach.filter(|&c| w.nfl[t].head_coach == Some(c))
+    };
+    let vote = |t: usize, c: usize| {
+        let off = crate::world::led::others_share(w, Employer::Nfl(t), s.year, c, games(t));
+        beat(t) - off + 0.3 * (share(t) - off)
+    };
+    if let Some((t, c, _)) = active
         .iter()
-        .copied()
-        .filter(|&t| w.nfl[t].head_coach.is_some() && taken != Some(t))
-        .max_by(|&a, &b| (beat(a) + 0.3 * share(a)).total_cmp(&(beat(b) + 0.3 * share(b))))
+        .filter_map(|&t| his(t).map(|c| (t, c, vote(t, c))))
+        .max_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
     {
-        picks.push(("Coach of the Year", w.nfl[t].head_coach.unwrap(), t));
+        picks.push(("Coach of the Year", c, t));
     }
     if year >= 2014 {
         let mut best: Option<(f64, usize, usize)> = None;

@@ -685,6 +685,23 @@ pub fn suspensions(w: &World, season: i32) -> Vec<(usize, usize, usize, Option<u
     v
 }
 
+/// A suspended head coach's games at a college pass on: from a stand-in who
+/// left to the next man, or, with the head coach himself gone (`from` none),
+/// to the interim for good, with nobody left to come back.
+pub(crate) fn pass_games(w: &mut World, p: usize, from: Option<usize>, to: Option<usize>) {
+    let season = w.dates.season;
+    for (k, n, prog, i, games) in suspensions(w, season) {
+        if prog == p
+            && i.is_some()
+            && (from.is_none() || i == from)
+            && w.today < back_on(season, games)
+            && let Penalty::Suspension { interim, .. } = &mut w.infractions.cases[k].penalties[n]
+        {
+            *interim = to;
+        }
+    }
+}
+
 /// A file from before the one store: what the built pieces kept in their
 /// own lists moves here, in the order they kept it, so the world plays on
 /// as it would have.

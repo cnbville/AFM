@@ -1176,6 +1176,8 @@ fn rooms_feel(w: &mut World, games: &[(usize, usize)], playoff: bool) {
 
 /// One Friday of a state's regular season: every classification plays.
 fn play_week(w: &mut World, s: usize, k: usize, d: Date) {
+    // The games a suspended head coach misses are his stand-in's (`led`).
+    let suspended = super::led::kickoff(w, crate::calendar::Level::HighSchool);
     let seed = w.options.seed as u64 ^ (w.year as u64) << 24 ^ (k as u64) << 8 ^ 0x6761;
     // Severe weather can cancel a state's Friday (A38): most are made up the
     // next day; some become no contests.
@@ -1279,6 +1281,7 @@ fn play_week(w: &mut World, s: usize, k: usize, d: Date) {
             super::records::hs_result(w, l, false);
         }
     }
+    super::led::played(w, suspended);
     super::infractions::association::found_ineligible(w, &teams, k);
 }
 
@@ -1303,7 +1306,7 @@ pub(crate) fn forfeit(w: &mut World, h: usize, boy: Option<usize>, from: Date, l
     // names, the first game with it in the results not yet read.
     let sat = |k: usize| boy.is_some_and(|i| hs.grade_weeks.get(&i).is_some_and(|m| m >> k & 1 == 1));
     let mut read: Vec<usize> = Vec::new();
-    let mut back: Vec<usize> = Vec::new();
+    let mut back: Vec<(usize, Date)> = Vec::new();
     for (k, week) in g.schedule.iter().enumerate() {
         let Some(&day) = weeks.get(k) else { break };
         if day >= today {
@@ -1318,13 +1321,13 @@ pub(crate) fn forfeit(w: &mut World, h: usize, boy: Option<usize>, from: Date, l
         };
         read.push(at);
         if hs.played[at].0 == h as u32 && day >= from && !sat(k) {
-            back.push(at);
+            back.push((at, day));
         }
     }
     if last {
         back = back.last().copied().into_iter().collect();
     }
-    for &at in &back {
+    for &(at, _) in &back {
         let o = hs.played[at].1 as usize;
         hs.played[at] = (o as u32, h as u32);
         let d = |x: usize| hs.district.get(x).copied().unwrap_or(super::hs_playoffs::NONE);
@@ -1345,6 +1348,9 @@ pub(crate) fn forfeit(w: &mut World, h: usize, boy: Option<usize>, from: Date, l
         }
     }
     let n = back.len() as u32;
+    for &(_, day) in &back {
+        super::led::forfeited(w, super::coach::Employer::HighSchool(h), w.year, day);
+    }
     w.log.hs_forfeits += n;
     if n > 0 && w.recording {
         // A forfeit ends a winning streak.
@@ -2220,6 +2226,7 @@ fn seed_playoffs(w: &mut World, s: usize) {
 /// A playoff round: the better seed hosts until the final, which is on a
 /// neutral field.
 fn play_round(w: &mut World, s: usize, r: usize, d: Date) {
+    let suspended = super::led::kickoff(w, crate::calendar::Level::HighSchool);
     let seed = w.options.seed as u64 ^ (w.year as u64) << 24 ^ (r as u64) << 12 ^ 0x706F;
     let hs = w.hs_season.as_ref().unwrap();
     let week = hs.states[s].weeks.len() + r;
@@ -2321,6 +2328,7 @@ fn play_round(w: &mut World, s: usize, r: usize, d: Date) {
             super::records::hs_result(w, l, false);
         }
     }
+    super::led::played(w, suspended);
 }
 
 /// The schools that won or shared their district this season: the best
@@ -2350,7 +2358,7 @@ fn district_champions(hs: &HsSeasonState, schools: &[usize]) -> HashSet<usize> {
 
 /// A state's season ends with its finals: the season's book, coaches'
 /// records and reputations, all-state teams (A32) and the final poll.
-fn finish_state(w: &mut World, s: usize, d: Date) {
+pub(crate) fn finish_state(w: &mut World, s: usize, d: Date) {
     let year = w.year;
     {
         let hs = w.hs_season.as_mut().unwrap();
@@ -2403,13 +2411,27 @@ fn finish_state(w: &mut World, s: usize, d: Date) {
         if t.games() == 0 {
             continue;
         }
+        // Under the coach of most of its games; the man in the chair is read
+        // on the ones he led (`led`).
+        let e = super::coach::Employer::HighSchool(h);
+        let coach = super::led::season_coach(w, e, year, (&t).into());
+        let rest = super::led::uncredited(w, e);
+        let head = w.high_schools[h].coach;
+        let his = head.map_or(0.0, |c| super::led::vs_expectation(w, e, year, c, (&t).into()));
+        // A state title is the man's who coached the final.
+        let last = w.hs_season.as_ref().and_then(|hs| hs.states[s].rounds.last().copied());
+        let away = head.zip(last).filter(|&(c, d)| super::led::missed(w, e, year, c, d));
+        let title_to = match away {
+            Some((_, d)) => super::led::stood_in(w, e, year, d),
+            None => head,
+        };
         let school = &mut w.high_schools[h];
         school.seasons.push(HsSeason {
             year,
             wins: t.wins,
             losses: t.losses,
             state_title: t.state_title,
-            coach: school.coach,
+            coach,
             points: [t.totals.points_for.max(0) as u32, t.totals.points_against.max(0) as u32],
             playoff_wins: runs.get(&h).map_or(0, |r| r.0),
             semifinal: runs.get(&h).is_some_and(|r| r.1),
@@ -2435,25 +2457,20 @@ fn finish_state(w: &mut World, s: usize, d: Date) {
         }
         if let Some(c) = school.coach {
             let stage = w.high_schools[h].prestige;
-            // An in-season firing's interim takes only his own games: the
-            // man he replaced was credited with his the day he went
-            // (`staff::midseason::hs_week`).
-            let t = match w.high_schools[h].fired_interim {
-                Some(f) if f.coach == c && f.season == year => super::staff::interim::own_games(&t, f),
-                _ => t.clone(),
-            };
             let coach = &mut w.coaches[c];
-            coach.wins += t.wins;
-            coach.losses += t.losses;
-            if t.state_title {
-                coach.titles += 1;
-                coach.career_titles += 1;
-            }
+            coach.wins += rest.wins;
+            coach.losses += rest.losses;
             let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
             let seen = super::coach::seen_at(super::coach::CoachTier::HighSchool);
-            coach.season_reputation(t.vs_expectation(), locker, true, seen);
-            let title = if t.state_title { TitleKind::State } else { TitleKind::None };
+            coach.season_reputation(his, locker, true, seen);
+            let won = t.state_title && title_to == Some(c);
+            let title = if won { TitleKind::State } else { TitleKind::None };
             coach.title_reputation(title, true, stage, seen);
+        }
+        if t.state_title
+            && let Some(c) = title_to
+        {
+            super::led::credit(w, c, e, 0, 0, 1);
         }
         // His coordinators' names move with the season too, at an
         // assistant's pace (C37).
