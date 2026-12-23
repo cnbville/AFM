@@ -37,12 +37,14 @@ struct Morning {
 fn log_line(l: &afm_engine::world::CalendarLog) -> String {
     let d = l.signed_by_division;
     format!(
-        "{} {} {} {} {} {} {} {} {} {} {} {}",
+        "{} {} {} {} {} {} {} {} {} {} {} {} {} {}",
         l.year,
         l.commits,
         l.decommits,
         l.no_place,
         l.commits_pushed,
+        l.offers_pulled,
+        l.commits_dropped,
         l.flips,
         l.signed_early,
         l.signed_late,
@@ -338,7 +340,7 @@ fn main() {
     eprintln!("built in {:.0} s, {:?}", t.elapsed().as_secs_f64(), w.today);
     println!("== history: recruiting counts by year ==");
     println!(
-        "year commits decommits no_place pushed flips signed_early signed_late fbs_before_feb fbs_feb fcs_before_feb fcs_feb"
+        "year commits decommits no_place pushed offers_pulled commits_dropped flips signed_early signed_late fbs_before_feb fbs_feb fcs_before_feb fcs_feb"
     );
     for l in &w.log_history {
         println!("{}", log_line(l));

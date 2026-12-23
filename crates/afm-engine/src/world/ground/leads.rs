@@ -62,6 +62,9 @@ pub enum How {
     Reached,
     /// He walked up at your camp.
     Camp,
+    /// He walked up at a satellite camp your staff worked at another
+    /// school (national recruiting NR10, `scouting::satellite`).
+    Satellite,
     /// He popped off another kid's tape.
     Tape,
     /// The paper: everyone read it the same day.
@@ -97,6 +100,7 @@ impl How {
             How::Tip => "tip",
             How::Reached => "reached",
             How::Camp => "camp",
+            How::Satellite => "satellite",
             How::Tape => "tape",
             How::Paper => "paper",
             How::Player => "player",
@@ -115,6 +119,7 @@ impl How {
             How::Tip => "a tip with his tape",
             How::Reached => "he reached out to you",
             How::Camp => "walked up at your camp",
+            How::Satellite => "walked up at a satellite camp your staff worked",
             How::Tape => "popped off another kid's tape",
             How::Paper => "the paper",
             How::Player => "one of your players, from back home",

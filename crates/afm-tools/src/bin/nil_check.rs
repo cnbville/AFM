@@ -86,7 +86,7 @@ fn main() {
                 let money: Vec<f64> =
                     (0..w.programs.len()).map(|p| afm_engine::world::staff::program_earned(&w, p)).collect();
                 for (p, prog) in w.programs.iter_mut().enumerate() {
-                    prog.collective.budget = afm_engine::world::ncaa::nil_budget(prog, y, money[p]);
+                    prog.collective.budget = afm_engine::world::ncaa::nil_budget(prog, y, money[p], &w.changes);
                 }
             }
             w.options.engine_from = Some(2100);
@@ -472,6 +472,7 @@ fn payday(w: &World) {
                     &w.programs[j],
                     year,
                     afm_engine::world::staff::program_earned(w, j),
+                    &w.changes,
                 )
             })
             .sum();

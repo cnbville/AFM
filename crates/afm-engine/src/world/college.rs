@@ -125,6 +125,10 @@ pub(crate) struct Bracket {
     pub pending: Vec<usize>,
     pub seed: HashMap<usize, usize>,
     pub champion: Option<usize>,
+    /// California's community college bracket: it crowns a state champion,
+    /// not the division's national one (`cccaa_field`).
+    #[serde(default)]
+    pub state: bool,
 }
 
 /// The standard seed order of a bracket of `n` (a power of two): 1 v n, ...
@@ -152,9 +156,39 @@ impl Bracket {
             pending: Vec::new(),
             seed,
             champion: None,
+            state: false,
+        }
+    }
+
+    /// California's community college bracket from its slots (north 1 v 4
+    /// and 2 v 3, then the south's): each team seeded in its own region,
+    /// every game at the higher seed's field, the north's champion hosting
+    /// the state title as the regional brackets' first named.
+    fn state(division: Division, slots: &[usize], dates: Vec<Vec<Date>>) -> Bracket {
+        let regional = [1, 4, 2, 3];
+        let seed = slots.iter().enumerate().map(|(k, &t)| (t, regional[k % 4])).collect();
+        let last = dates.len().saturating_sub(1);
+        let mut names = vec![Vec::new(); dates.len()];
+        if let Some(n) = names.get_mut(last) {
+            n.push(STATE_TITLE);
+        }
+        Bracket {
+            division,
+            slots: slots.iter().map(|&t| Some(t)).collect(),
+            neutral_from: dates.len(),
+            dates,
+            names,
+            round: 0,
+            pending: Vec::new(),
+            seed,
+            champion: None,
+            state: true,
         }
     }
 }
+
+/// California's community college title game.
+const STATE_TITLE: &str = "CCCAA State Championship";
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct CollegeSeason {
@@ -222,6 +256,12 @@ pub(crate) struct CollegeSeason {
     /// next August's hype reads them once the stat lines are let go.
     #[serde(default)]
     pub heisman_reads: Vec<(u32, f32)>,
+    /// Every league pair's last meeting before this season (`league_rota`):
+    /// with this season's games, what next season's leagues rotate from.
+    /// Empty in a file from before the rotation, which starts from the
+    /// seasons it holds.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub met: super::league_rota::Meetings,
     /// Each program's division and conference this season (update 2, lane
     /// 6): last season's page reads its own year's leagues after realignment.
     #[serde(default)]
@@ -242,7 +282,7 @@ pub(crate) struct CollegeSeason {
 /// its rivalry series and the academy trophy, so the rosters, stat lines
 /// and polls are let go instead of riding through the whole season. The
 /// games stay (about a megabyte): last season's schedule page reads them
-/// (update 2, lane 6).
+/// (update 2, lane 6). So does the league pairs' memory (`met`), under one.
 pub(crate) fn keep_for_next_year(c: &mut CollegeSeason) {
     c.teams = Vec::new();
     c.coaches = Vec::new();
@@ -330,6 +370,7 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         declined: Vec::new(),
         heisman_vote: Vec::new(),
         heisman_reads: Vec::new(),
+        met: super::league_rota::meetings(w, w.year),
         confs: w.programs.iter().map(|p| (p.division, p.conference.clone())).collect(),
         men: Vec::new(),
     }
@@ -842,12 +883,8 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                 // Your players hurt in practice sit too.
                 // And players sitting by a team rule (update 3, F18) or hurt
                 // in a game (A1).
-                t.players.retain(|p| {
-                    !cs.out.contains_key(&p.id)
-                        && !capped.contains(&p.id)
-                        && !w.training.hurt_out(p.id, date)
-                        && !super::folk::rules::sitting(w, p.id, date)
-                });
+                t.players
+                    .retain(|p| !capped.contains(&p.id) && !super::availability::college_game_bar(w, cs, p.id, date));
                 t.week = week(me);
                 t.league = league_of(w, cs, me);
                 // The parts still healing (engine gaps item 17).
@@ -1401,10 +1438,12 @@ fn playoff_round(cs: &CollegeSeason, k: usize) -> Option<&'static str> {
     let b = cs.brackets.iter().find(|b| b.pending.contains(&k))?;
     let left = b.slots.len().trailing_zeros() as usize;
     Some(match left {
+        1 => "final",
         2 => "semifinal",
         3 => "quarterfinal",
         l if l >= b.dates.len() => "first round",
-        _ => "second round",
+        l if l + 1 == b.dates.len() => "second round",
+        _ => "third round",
     })
 }
 
@@ -1426,8 +1465,9 @@ fn result_event(w: &mut World, k: usize) {
     let level = if g.division == Division::FBS { "CFP" } else { g.division.name() };
     let what = match (g.kind, g.name) {
         (GameKind::Playoff(_), name) => match (name, playoff_round(cs, k).unwrap_or("first round")) {
+            (Some(n), "final") => format!(" in the {n}"),
             (Some(n), round) => format!(" in the {n}, {} {round}", crate::text::with_article(level)),
-            (None, round @ ("first round" | "second round")) => format!(" in the {level} {round}"),
+            (None, round @ ("first round" | "second round" | "third round")) => format!(" in the {level} {round}"),
             (None, round) => format!(" in the {level} {round}s"),
         },
         (GameKind::Title, Some(n)) if BOWLS.iter().any(|b| b.name == n) => {
@@ -2190,7 +2230,7 @@ fn ccg_site(conf: &str) -> Option<Site> {
 
 /// The Sunday after a division's last regular-season Saturday: conference
 /// title games are set (FBS, and the SWAC), conference titles without one
-/// are decided, and the FCS, D2 and JUCO playoff fields are picked.
+/// are decided, and every playoff field below the FBS is picked.
 ///
 /// From 2027 the FBS has two such Sundays: the Group of 6 leagues that
 /// keep a title game end their regular season a week early and set it
@@ -2241,7 +2281,7 @@ pub(crate) fn regular_season_end(w: &mut World, division: Division) {
                     .first()
                     .copied()
                     .or_else(|| order[k + 1..].iter().copied().find(|q| !declined.iter().any(|d| d.0 == *q)));
-                if split && !w.seat_program(t) && opp.is_some_and(|o| declines_title_game(w, cs, t, o, field)) {
+                if split && !w.runs_program(t) && opp.is_some_and(|o| declines_title_game(w, cs, t, o, field)) {
                     declined.push((t, name.clone()));
                     continue;
                 }
@@ -2347,88 +2387,146 @@ pub(crate) fn title_game_choice(w: &World, p: usize) -> Option<bool> {
     in_contention.then(|| declines_title_game(w, cs, p, opp, w.rules.cfp_teams as usize))
 }
 
-/// The FCS, D2 and JUCO playoff fields: conference champions first (the
-/// SWAC and MEAC skip the FCS playoffs for the Celebration Bowl), then the
-/// best of the rest.
-fn pick_division_playoff(w: &mut World, division: Division) {
-    let rules = w.rules.clone();
-    let order: Vec<usize> = ranking(w, division).into_iter().map(|x| x.0).collect();
-    let cs = w.college.as_ref().unwrap();
-    let field = match division {
-        Division::FCS => rules.fcs_playoff as usize,
-        Division::D2 => rules.d2_playoff as usize,
-        Division::JUCO => {
-            if cs.year >= 2021 {
-                4
-            } else {
-                2
-            }
+/// A division's national playoff field below the FBS in one season, from
+/// the committee's order (`order`, best first): every league champion with
+/// an automatic place (`calendar::rules::automatic_bid`, holding its
+/// league's bid by `champion`) first, then the best of the rest, seeded in
+/// the committee's order. `banned` teams can't play; leagues that sit out
+/// (`rules::sits_out`) and California's junior colleges, who play for their
+/// own state title (`cccaa_field`), aren't in it. Selection Sunday and the
+/// preseason odds (`power::odds`) both read it.
+pub(crate) fn division_field<'a>(
+    division: Division,
+    season: i32,
+    order: &[usize],
+    champion: impl Fn(usize) -> bool,
+    banned: impl Fn(usize) -> bool,
+    conf: impl Fn(usize) -> &'a str,
+) -> Vec<usize> {
+    use crate::calendar::rules::{automatic_bid, cccaa_region, naia_rank_bar, playoff_teams, sits_out};
+    let n = playoff_teams(division, season);
+    let order: Vec<usize> =
+        order.iter().copied().filter(|&t| !(division == Division::JUCO && cccaa_region(conf(t)).is_some())).collect();
+    let mut members: HashMap<&str, usize> = HashMap::new();
+    for &t in &order {
+        *members.entry(conf(t)).or_default() += 1;
+    }
+    let out = |t: usize| banned(t) || sits_out(division, conf(t), champion(t), season);
+    let bar = if division == Division::NAIA { naia_rank_bar(season) } else { None };
+    let mut field: Vec<usize> = Vec::new();
+    for (k, &t) in order.iter().enumerate() {
+        if field.len() >= n {
+            break;
         }
-        // The real fields (from memory, to verify): Division III 16 teams
-        // from 1985, 28 from 1999, 32 from 2005; the NAIA 16 from 1987
-        // and 20 from 2022.
-        Division::D3 => match cs.year {
-            ..=1984 => 8,
-            1985..=1998 => 16,
-            1999..=2004 => 28,
-            _ => 32,
-        },
-        Division::NAIA => match cs.year {
-            ..=1986 => 8,
-            1987..=2021 => 16,
-            _ => 20,
-        },
-        Division::FBS => return,
-    };
-    let excluded = |t: usize| {
-        cs.banned[t]
-            || (division == Division::FCS && matches!(w.programs[t].conference.as_str(), "SWAC" | "MEAC" | "Ivy"))
-    };
-    let mut seeds: Vec<usize> = Vec::new();
-    if division == Division::FCS {
-        for &t in &order {
-            if cs.results[t].auto_bid && !excluded(t) && seeds.len() < field {
-                seeds.push(t);
-            }
+        if champion(t)
+            && !out(t)
+            && automatic_bid(division, conf(t), members[conf(t)], season)
+            && bar.is_none_or(|b| k < b)
+        {
+            field.push(t);
         }
     }
     for &t in &order {
-        if seeds.len() >= field {
+        if field.len() >= n {
             break;
         }
-        if !excluded(t) && !seeds.contains(&t) {
-            seeds.push(t);
+        if !out(t) && !field.contains(&t) {
+            field.push(t);
         }
     }
-    let pos: HashMap<usize, usize> = order.iter().enumerate().map(|(k, &t)| (t, k)).collect();
-    seeds.sort_by_key(|t| pos[t]);
-    let y = &w.dates;
-    let rounds_needed = seeds.len().next_power_of_two().trailing_zeros() as usize;
-    let all: Vec<Date> = match division {
-        Division::FCS => y.fcs_rounds.clone(),
-        // Division III and the NAIA play their rounds on Division II's weekends.
-        Division::D2 | Division::NAIA | Division::D3 => y.d2_rounds.clone(),
-        _ => vec![y.juco_title.add(-7), y.juco_title],
+    let at: HashMap<usize, usize> = order.iter().enumerate().map(|(k, &t)| (t, k)).collect();
+    field.sort_by_key(|t| at[t]);
+    field
+}
+
+/// California's community college playoffs (`rules::CCCAA_TEAMS`): the four
+/// best of the north's leagues and the four best of the south's in the
+/// committee's order, each region's bracket 1 v 4 and 2 v 3, the regional
+/// winners meeting for the state title. Returns the bracket's slots, north
+/// then south; empty when a region can't fill its four.
+pub(crate) fn cccaa_field<'a>(
+    order: &[usize],
+    banned: impl Fn(usize) -> bool,
+    conf: impl Fn(usize) -> &'a str,
+) -> Vec<usize> {
+    use crate::calendar::rules::{CCCAA_TEAMS, cccaa_region};
+    let per = CCCAA_TEAMS / 2;
+    let region = |north: bool| -> Vec<usize> {
+        order.iter().copied().filter(|&t| !banned(t) && cccaa_region(conf(t)) == Some(north)).take(per).collect()
     };
-    let dates: Vec<Vec<Date>> = all[all.len().saturating_sub(rounds_needed)..].iter().map(|&d| vec![d]).collect();
-    if seeds.len() < 2 {
-        return;
+    let (n, s) = (region(true), region(false));
+    if n.len() < per || s.len() < per {
+        return Vec::new();
     }
-    let neutral_from = dates.len() - 1;
-    let text = format!(
-        "The {} playoff field is set: {} teams, top seed {}.",
-        division.name(),
-        seeds.len(),
-        w.programs[seeds[0]].real_name
-    );
-    let date = w.today;
-    let top = seeds[0];
-    w.calendar.post(
-        Event::new(date, CalLevel::College, Kind::Date, Loudness::Small, text)
-            .school_link(top, &w.programs[top].real_name),
-    );
-    let b = Bracket::new(division, &seeds, dates, neutral_from);
-    w.college.as_mut().unwrap().brackets.push(b);
+    vec![n[0], n[3], n[1], n[2], s[0], s[3], s[1], s[2]]
+}
+
+/// The Saturdays a division's playoff rounds are played on, the last its
+/// title game's day. Division III and the NAIA play on Division II's
+/// weekends; Division III's 40-team field (2024 on) adds a sixth round, the
+/// Stagg Bowl on the first Sunday of January (5 January 2025, 4 January
+/// 2026). Junior colleges: the NJCAA's semifinals a week before its title
+/// game; California's regional semifinals, regional finals and state title
+/// on the three Saturdays from the week before.
+pub(crate) fn division_rounds(y: &crate::calendar::YearDates, division: Division, state: bool) -> Vec<Date> {
+    match division {
+        Division::FCS => y.fcs_rounds.clone(),
+        Division::D2 | Division::NAIA => y.d2_rounds.clone(),
+        Division::D3 => {
+            let mut r = y.d2_rounds.clone();
+            if crate::calendar::rules::playoff_teams(Division::D3, y.season) > 32 {
+                r.push(Date::ymd(y.season + 1, 1, 1).on_or_after(crate::calendar::Weekday::Sun));
+            }
+            r
+        }
+        _ if state => vec![y.juco_title.add(-7), y.juco_title, y.juco_title.add(7)],
+        _ => vec![y.juco_title.add(-7), y.juco_title],
+    }
+}
+
+/// The FCS, Division II, Division III, NAIA and junior college playoff
+/// fields (`division_field`), and California's community college bracket.
+fn pick_division_playoff(w: &mut World, division: Division) {
+    let order: Vec<usize> = ranking(w, division).into_iter().map(|x| x.0).collect();
+    let cs = w.college.as_ref().unwrap();
+    let season = cs.year;
+    let conf = |t: usize| w.programs[t].conference.as_str();
+    let seeds = division_field(division, season, &order, |t| cs.results[t].auto_bid, |t| cs.banned[t], conf);
+    let state = if division == Division::JUCO { cccaa_field(&order, |t| cs.banned[t], conf) } else { Vec::new() };
+    let y = &w.dates;
+    if seeds.len() >= 2 {
+        let rounds_needed = seeds.len().next_power_of_two().trailing_zeros() as usize;
+        let all = division_rounds(y, division, false);
+        let dates: Vec<Vec<Date>> = all[all.len().saturating_sub(rounds_needed)..].iter().map(|&d| vec![d]).collect();
+        let neutral_from = dates.len() - 1;
+        let text = format!(
+            "The {} playoff field is set: {} teams, top seed {}.",
+            division.name(),
+            seeds.len(),
+            w.programs[seeds[0]].real_name
+        );
+        let top = seeds[0];
+        w.calendar.post(
+            Event::new(w.today, CalLevel::College, Kind::Date, Loudness::Small, text)
+                .school_link(top, &w.programs[top].real_name),
+        );
+        let b = Bracket::new(division, &seeds, dates, neutral_from);
+        w.college.as_mut().unwrap().brackets.push(b);
+    }
+    if !state.is_empty() {
+        let dates: Vec<Vec<Date>> = division_rounds(y, division, true).into_iter().map(|d| vec![d]).collect();
+        let text = format!(
+            "California's community college playoffs are set: {} and {} top the north and south brackets for the state title.",
+            w.programs[state[0]].real_name, w.programs[state[4]].real_name
+        );
+        let top = state[0];
+        w.calendar.post(
+            Event::new(w.today, CalLevel::College, Kind::Date, Loudness::Small, text)
+                .school_link(top, &w.programs[top].real_name),
+        );
+        let b = Bracket::state(division, &state, dates);
+        w.college.as_mut().unwrap().brackets.push(b);
+    }
     advance_brackets(w);
 }
 
@@ -2451,6 +2549,7 @@ pub(crate) fn advance_brackets(w: &mut World) {
     let Some(cs) = w.college.as_mut() else { return };
     let mut new_games: Vec<(usize, Game)> = Vec::new();
     let mut crowned: Vec<(Division, usize)> = Vec::new();
+    let mut state_champs: Vec<usize> = Vec::new();
     for (bi, b) in cs.brackets.iter_mut().enumerate() {
         if b.champion.is_some() {
             continue;
@@ -2481,7 +2580,11 @@ pub(crate) fn advance_brackets(w: &mut World) {
         if b.slots.len() == 1 {
             if let Some(c) = b.slots[0] {
                 b.champion = Some(c);
-                crowned.push((b.division, c));
+                if b.state {
+                    state_champs.push(c);
+                } else {
+                    crowned.push((b.division, c));
+                }
             }
             continue;
         }
@@ -2501,10 +2604,15 @@ pub(crate) fn advance_brackets(w: &mut World) {
             let (home, away) =
                 if b.seed.get(&x).unwrap_or(&99) <= b.seed.get(&y).unwrap_or(&99) { (x, y) } else { (y, x) };
             let date = dates[gi % dates.len()];
-            let kind = if final_round { GameKind::Title } else { GameKind::Playoff((date_round + 1) as u8) };
+            // A state bracket's final is a playoff game by name, never the
+            // division's national title game.
+            let national_final = final_round && !b.state;
+            let kind = if national_final { GameKind::Title } else { GameKind::Playoff((date_round + 1) as u8) };
             let mut g = Game::new(date, home, away, b.division, kind);
-            g.kickoff = if final_round { (20, 0) } else { (12 + 4 * (gi as u16 % 3), 0) };
-            if neutral {
+            g.kickoff = if national_final { (20, 0) } else { (12 + 4 * (gi as u16 % 3), 0) };
+            if b.state {
+                g.name = names.get(gi).copied();
+            } else if neutral {
                 g.name = names.get(gi).copied();
                 g.site = Some(neutral_site(g.name, b.division, cs.year));
             }
@@ -2523,6 +2631,12 @@ pub(crate) fn advance_brackets(w: &mut World) {
     for (d, c) in crowned {
         cs.champions[d as usize] = Some(c);
         cs.results[c].national_title = true;
+    }
+    for c in state_champs {
+        let name = w.programs[c].real_name.clone();
+        let text = format!("{name} wins the California community college state title.");
+        w.calendar
+            .post(Event::new(w.today, CalLevel::College, Kind::News, Loudness::Medium, text).school_link(c, &name));
     }
 }
 
@@ -4886,12 +5000,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
     };
     let strip = |t: &GameTeam, me: usize| {
         let mut t = t.clone();
-        t.players.retain(|p| {
-            !cs.out.contains_key(&p.id)
-                && !capped.contains(&p.id)
-                && !w.training.hurt_out(p.id, date)
-                && !super::folk::rules::sitting(w, p.id, date)
-        });
+        t.players.retain(|p| !capped.contains(&p.id) && !super::availability::college_game_bar(w, cs, p.id, date));
         t.week = week(me);
         t.league = league_of(w, cs, me);
         // The parts still healing (engine gaps item 17), as `play_day`.
@@ -5384,5 +5493,69 @@ mod tests {
         for p in [full[0], full[1], d3] {
             assert_eq!(after[p].strength, before[p].strength, "a full team, or no full team in its division");
         }
+    }
+
+    /// Small-college fields by the year's rules (long-run world gap 4): the
+    /// league champions with an automatic place first, the fields' real
+    /// sizes, and California's junior colleges in a bracket of their own.
+    #[test]
+    fn small_college_fields_take_their_champions_by_the_years_rules() {
+        // 60 teams in the committee's order: ten leagues of six, each
+        // league's champion its 6th-best team (k % 10 is the league, so
+        // team 50 + l is league l's champion).
+        let leagues: Vec<String> = (0..10).map(|l| format!("League {l}")).collect();
+        let conf = |t: usize| leagues[t % 10].as_str();
+        let order: Vec<usize> = (0..60).collect();
+        let champ = |t: usize| t >= 50;
+        let none = |_: usize| false;
+        let champs_in = |f: &[usize]| f.iter().filter(|&&t| t >= 50).count();
+        // Division II: earned access to 2024 (28, nobody's place held), then
+        // 32 with every league's champion.
+        let d2 = division_field(Division::D2, 2024, &order, champ, none, conf);
+        assert_eq!((d2.len(), champs_in(&d2)), (28, 0));
+        let d2 = division_field(Division::D2, 2025, &order, champ, none, conf);
+        assert_eq!((d2.len(), champs_in(&d2)), (32, 10));
+        assert!(d2.windows(2).all(|w| w[0] < w[1]), "seeded in the committee's order");
+        // Division III: 32 to 2023, 40 from 2024; a league needs seven teams.
+        assert_eq!(division_field(Division::D3, 2023, &order, champ, none, conf).len(), 32);
+        assert_eq!(champs_in(&division_field(Division::D3, 2024, &order, champ, none, conf)), 0, "six-team leagues");
+        let wide = |t: usize| leagues[t % 8].as_str();
+        let d3 = division_field(Division::D3, 2025, &order, |t| t >= 52, none, wide);
+        assert_eq!((d3.len(), champs_in(&d3)), (40, 8));
+        assert_eq!(champs_in(&division_field(Division::D3, 1998, &order, |t| t >= 52, none, wide)), 0);
+        // NAIA: before 2023 a champion needs the top 20; then every one.
+        assert_eq!(champs_in(&division_field(Division::NAIA, 2022, &order, champ, none, conf)), 0);
+        let naia = division_field(Division::NAIA, 2023, &order, champ, none, conf);
+        assert_eq!((naia.len(), champs_in(&naia)), (20, 10));
+        // A banned champion stays out.
+        let banned = |t: usize| t == 50;
+        assert!(!division_field(Division::D2, 2025, &order, champ, banned, conf).contains(&50));
+        // FCS: the Ivy League from 2025, the SWAC never, the MEAC's champion
+        // from 2015 (its others can still go at-large).
+        let fcs: Vec<&str> = vec!["Ivy", "SWAC", "MEAC", "CAA", "Big Sky", "MVFC"];
+        let fconf = |t: usize| fcs[t % 6];
+        let order36: Vec<usize> = (0..36).collect();
+        let fchamp = |t: usize| t >= 30;
+        let f24 = division_field(Division::FCS, 2024, &order36, fchamp, none, fconf);
+        let f25 = division_field(Division::FCS, 2025, &order36, fchamp, none, fconf);
+        assert!(!f24.contains(&30) && f25.contains(&30), "the Ivy champion from 2025");
+        assert!(f25.iter().all(|&t| t % 6 != 1), "the SWAC sits out");
+        assert!(!f25.contains(&32) && f25.contains(&2), "the MEAC's champion to the Celebration Bowl");
+        assert!(division_field(Division::FCS, 2014, &order36, fchamp, none, fconf).contains(&32));
+        assert_eq!(f25.len(), 24);
+        // Junior colleges: California plays for its own title, four from the
+        // north and four from the south.
+        let jc: Vec<&str> = vec!["NCFC Bay 6", "SCFA American Metro", "MACCC", "KJCCC"];
+        let jconf = |t: usize| jc[t % 4];
+        let order20: Vec<usize> = (0..20).collect();
+        assert_eq!(division_field(Division::JUCO, 2025, &order20, none, none, jconf), vec![2, 3, 6, 7]);
+        assert_eq!(division_field(Division::JUCO, 2020, &order20, none, none, jconf), vec![2, 3]);
+        assert_eq!(cccaa_field(&order20, none, jconf), vec![0, 12, 4, 8, 1, 13, 5, 9]);
+        // The 40-team field plays a sixth round, the Stagg Bowl in January.
+        let y = crate::calendar::YearDates::new(2025);
+        let d3 = division_rounds(&y, Division::D3, false);
+        assert_eq!(d3.len(), 6);
+        assert_eq!(*d3.last().unwrap(), Date::ymd(2026, 1, 4));
+        assert_eq!(division_rounds(&crate::calendar::YearDates::new(2023), Division::D3, false).len(), 5);
     }
 }

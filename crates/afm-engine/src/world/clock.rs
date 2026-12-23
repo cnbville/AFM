@@ -508,6 +508,9 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         recruiting::portal_camp(w);
         w.coach_follows.clear();
         recruiting::camp_walk_ons(w);
+        // Head coaches hired since the installs settle who calls the plays.
+        staff::calls::yearly(w, false);
+        staff::calls::yearly(w, true);
         // An AI program over its limit trims to it (staff urgency).
         timed("camp trim", || super::folk::roster_call::camp_trim(w));
         w.folk.over.clear();
@@ -937,6 +940,8 @@ fn evening(w: &mut World, d: Date, y: &YearDates) {
     if d == y.spring_game {
         hs_year::spring_game(w);
     }
+    // Staffs go over the men they offered: injuries and trouble.
+    timed("recruit risk", || super::recruit_risk::monday(w, d));
     // Offers before a class's first wave (part B 34), week by week.
     timed("early offers", || recruiting::early_offer_week(w, d));
     if let Some(wave) = recruiting_week(y, d) {
@@ -1467,6 +1472,11 @@ pub fn holiday_plan(w: &mut World, until: Date, pass: &[Date], each_day: &mut dy
         run_to(w, d, m);
         if w.today != day {
             each_day(w);
+        }
+        // News big enough to stop for (`world::yours`), told on the way.
+        let told = super::yours::stops(w, from, w.now());
+        if !told.is_empty() {
+            return Back { day: w.today, why: told };
         }
         let huge: Vec<String> = w
             .calendar

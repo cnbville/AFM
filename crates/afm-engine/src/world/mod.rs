@@ -12,6 +12,7 @@
 //! game is decided from the two teams' starters, with home field and luck.
 
 pub mod analytics;
+pub mod availability;
 pub mod background;
 pub mod bar;
 pub mod broadcast;
@@ -64,6 +65,7 @@ pub mod hs_year;
 pub mod hunt;
 pub mod infractions;
 pub mod kept;
+pub(crate) mod league_rota;
 pub mod legacy;
 pub mod live_seat;
 pub mod looks;
@@ -100,6 +102,7 @@ pub mod pro;
 pub mod program;
 pub mod pronoun;
 pub mod records;
+pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
 pub mod road_marks;
 pub mod sandbox;
@@ -131,6 +134,7 @@ pub mod units;
 pub mod voters;
 mod which_season;
 pub mod wlog;
+pub mod yours;
 
 use rayon::prelude::*;
 
@@ -1437,6 +1441,12 @@ pub struct CalendarLog {
     /// (hands-on J16), counted in `decommits` too and never as flips.
     #[serde(default)]
     pub no_place: u32,
+    /// Offers AI staffs pulled over an injury or trouble, and commitments
+    /// they ended for one (`recruit_risk`), the last among the decommits.
+    #[serde(default)]
+    pub offers_pulled: u32,
+    #[serde(default)]
+    pub commits_dropped: u32,
     /// Signees let out of their signing after their head coach left.
     #[serde(default)]
     pub signee_releases: u32,

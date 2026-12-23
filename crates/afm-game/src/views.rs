@@ -749,6 +749,13 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
     {
         return "Sitting out (transfer)".into();
     }
+    // The game's own answer for the rest (a team rule, a grades rule, a
+    // cut, an opt-out, the postseason after a failed fall term).
+    if hurt.is_none()
+        && let Some(o) = person_index(w, p.player.id).and_then(|i| afm_engine::world::availability::out(w, i))
+    {
+        return afm_engine::text::upper_first(&o.why);
+    }
     hurt.unwrap_or_default()
 }
 
@@ -931,6 +938,8 @@ pub fn status(w: &World) -> Value {
         "ground_leads": crate::lane_leads::open_count(w),
         "ground_courted": crate::lane_groundstaff::courted_count(w),
         "compliance": crate::lane_compliance::waiting_count(w),
+        // Your planned cuts, for the mark beside his name in your lists.
+        "planned_cuts": crate::lane_planned::cut_marks(w),
         // The interim coaching your team's last games (the Jan 1 start).
         "interim": interim(w),
     })
@@ -2547,6 +2556,19 @@ pub(crate) fn job_record(w: &World, c: usize) -> String {
     if j.first_season() < kept_from { format!("{wn}-{l} (since {kept_from})") } else { format!("{wn}-{l}") }
 }
 
+/// Which plays a head coach or coordinator calls, in words: "Offense",
+/// "Defense", "Both sides", or that the head coach calls a coordinator's.
+pub(crate) fn calls_line(w: &World, c: usize) -> Option<&'static str> {
+    let role = w.coaches[c].job?.role;
+    Some(match afm_engine::world::staff::calls::calling(w, c)? {
+        [true, true] => "Both sides",
+        [true, false] => "Offense",
+        [false, true] => "Defense",
+        _ if role == Role::HeadCoach => "Neither",
+        _ => "No, the head coach does",
+    })
+}
+
 pub(crate) fn coach_row(w: &World, places: &mut Places, c: usize, role: &str) -> Value {
     let co = &w.coaches[c];
     json!({
@@ -2558,6 +2580,7 @@ pub(crate) fn coach_row(w: &World, places: &mut Places, c: usize, role: &str) ->
         "renown": name_words(co.name_value()),
         "played": played_words(w, c),
         "came_up": came_up(w, c),
+        "calls": calls_line(w, c),
         "record": job_record(w, c),
         "since": co.job.map(|j| j.first_season()),
         "ex_pro": co.ex_pro,
@@ -2704,7 +2727,7 @@ pub fn coach(w: &World, c: usize) -> Result<Value, String> {
         "id": c, "name": co.name, "age": co.age_on(w.today), "reputation": place.words(w),
         "standing_among": place.among(w),
         "renown": name_words(co.name_value()), "played": played_words(w, c),
-        "came_up": came_up(w, c), "ex_pro": co.ex_pro, "job": job, "history": history,
+        "came_up": came_up(w, c), "calls": calls_line(w, c), "ex_pro": co.ex_pro, "job": job, "history": history,
         "mentor": mentor, "titles": co.career_titles,
         "you": w.career.as_ref().is_some_and(|k| k.coach == c),
         "she": afm_engine::world::pronoun::coach(w, c).she,

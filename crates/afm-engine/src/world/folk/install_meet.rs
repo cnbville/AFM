@@ -127,18 +127,20 @@ fn current(w: &World) -> Option<Installed> {
 }
 
 /// Who installs a kind at your seat: the coordinator on its side, else the
-/// head coach; at a high school the head coach calls both.
+/// head coach, or an AI head coach whose system it is
+/// (`staff::calls::installer`); at a high school the head coach calls both.
 fn caller(w: &World, kind: Kind) -> Option<usize> {
     let (level, t) = w.seat_team()?;
     let off = kind == Kind::Offense;
+    let who = |oc, dc, head, by| crate::world::staff::calls::installer(w, if off { oc } else { dc }, head, by, kind);
     match level {
         Level::College => {
             let p = &w.programs[t];
-            if off { p.oc } else { p.dc }.or(p.head_coach)
+            who(p.oc, p.dc, p.head_coach, &p.installed.by)
         }
         Level::Nfl => {
             let tm = w.nfl.get(t)?;
-            if off { tm.oc } else { tm.dc }.or(tm.head_coach)
+            who(tm.oc, tm.dc, tm.head_coach, &w.clubs.get(t)?.installed.by)
         }
         Level::HighSchool => w.high_schools[t].coach,
         _ => None,

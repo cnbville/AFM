@@ -365,6 +365,9 @@ pub fn confirm(w: &mut World, id: u32, him: Them, c: &Confirm) -> Option<Vec<Str
             if !asks::yours(w, c) {
                 return Some(vec!["He isn't on your staff.".into()]);
             }
+            if let Err(e) = Team::to_run(w, "Letting a coach go") {
+                return Some(vec![e]);
+            }
             Some(vec![crate::world::folk::staffing::fire(w, c, "let go by the head coach")])
         }
         Confirm::Decision(_) | Confirm::Action(_) => None,

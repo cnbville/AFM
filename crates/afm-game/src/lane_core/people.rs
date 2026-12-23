@@ -133,9 +133,17 @@ pub fn staff_she(w: &World, t: TeamRef, job: Job) -> bool {
     }
 }
 
+/// Your head coach at a team, when you are his assistant there.
+fn over_you(w: &World, t: TeamRef) -> Option<usize> {
+    w.your_boss().filter(|_| crate::views::mine(w) == Some(t))
+}
+
 /// Your boss's she and her (`boss`): every letter and screen about your
 /// boss reads it.
 pub fn boss_pro(w: &World, t: TeamRef) -> afm_engine::world::pronoun::Pro {
+    if over_you(w, t).is_some() {
+        return afm_engine::world::pronoun::Pro::HE;
+    }
     afm_engine::world::pronoun::Pro::of_she(match t {
         TeamRef::College(_) => staff_she(w, t, Job::AthleticDirector),
         TeamRef::HighSchool(_) => staff_she(w, t, Job::Principal),
@@ -183,8 +191,11 @@ pub fn named(w: &World, key: &str) -> String {
 
 /// Your boss: the athletic director, the general manager, or at a high
 /// school the principal (the campus athletic coordinator runs the sport,
-/// the principal hires and fires).
+/// the principal hires and fires). An assistant's is his head coach.
 pub fn boss(w: &World, t: TeamRef) -> (String, &'static str) {
+    if let Some(hc) = over_you(w, t) {
+        return (w.coaches[hc].name.clone(), "Head coach");
+    }
     match t {
         TeamRef::College(_) => (staff_name(w, t, Job::AthleticDirector), "Director of athletics"),
         // The owner hires and fires an NFL head coach, and you hold the
