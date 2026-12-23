@@ -132,6 +132,17 @@ pub fn window_open(w: &World) -> bool {
     w.today >= w.dates.league_year.date && w.today <= w.dates.trade_deadline.date
 }
 
+/// Why no trade can be made today, if none can.
+pub fn window_shut(w: &World) -> Option<&'static str> {
+    (!window_open(w)).then(|| {
+        if w.today > w.dates.trade_deadline.date {
+            "The trade deadline has passed. Trades open again with the new league year."
+        } else {
+            "Trades open with the new league year."
+        }
+    })
+}
+
 /// The first draft whose picks can still be traded.
 pub(crate) fn first_draft(w: &World) -> i32 {
     if w.today < w.dates.draft[0].date { w.year } else { w.year + 1 }
@@ -234,12 +245,8 @@ pub(crate) fn check(
     p: &Proposal,
     at: &std::collections::HashMap<u32, usize>,
 ) -> Result<(), String> {
-    if !window_open(w) {
-        return Err(if w.today > w.dates.trade_deadline.date {
-            "The trade deadline has passed. Trades open again with the new league year.".into()
-        } else {
-            "Trades open with the new league year.".into()
-        });
+    if let Some(why) = window_shut(w) {
+        return Err(why.into());
     }
     let o = p.other;
     if o == me || !crate::world::franchise::active_in(w, o, w.year) {
