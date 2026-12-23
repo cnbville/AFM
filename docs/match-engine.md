@@ -6531,34 +6531,6 @@ Sizes proposed, not confirmed.
 
 Sizes proposed, not confirmed.
 
-<<<<<<< HEAD
-## Overtime by its real rules (2026-12-22)
-
-**Real.** `data/real-world/overtime_calls.json` (`scripts/overtime_calls.py`, cfbfastR 2018-25 with 253 FBS overtime games, nflverse 2012-25 with 228 NFL ones) has every fourth down in overtime. Down four or more on the last possession, FBS teams went for it on 71 of 73 (the other two are errors in the feed). Down one to three they kick: 26 of 27. No NFL team behind in overtime has punted in 14 seasons. No try is taken once it can't change who wins: high school and college by rule, the NFL since 2018 (rule 4-8-2). A score by the defense ends the game; in high school its takeaway only ends the series, dead at the spot.
-
-**The cause.** The overtime code never asked what a possession needs. College and high school overtime ran on a dummy clock of a billion seconds, so every rule for a side running out of time stayed off. The end of a possession never asked who had scored on it, and the try never asked whether the game was decided. The same dummy clock also told players a college overtime wasn't a close and late moment, and gave a time of possession of 16,666,694 minutes.
-
-**The fix:**
-- **What a possession needs** (`flow.rs`, `overtime_ball`; `calling.rs`, `OvertimeBall`): the first series, any score wins, or behind and must score. Behind, nobody punts and nobody kicks for too few points. A side that can tie or win with a kick chooses as real coaches do (`tables.rs`, `overtime_go_habit`), and a sharp, bold coach moves toward the better win chance (`win_chance.rs`, `overtime_fourth`), as on any fourth down. Your own fourth-down chart and your staff's advice read the same win chances.
-- **Who scored** (`possession_over`, `ot_had`, `ot_last_word`): an interception, fumble or kick taken back counts as that side's possession, so it ends the game by each year's rule. A kick the receiving side loses counts as its chance.
-- **The try** (`try_is_moot`, `last_try`): left out when the touchdown settled it, in overtime and at 0:00 of the fourth quarter (the NFL still kicked it there until 2017). Down two on the last try a team goes for two; level, it takes the surer try.
-- **High school** (`defense_ends_play`): the ball is dead once the defense has it, in overtime and on a try. Texas plays college's rule on both, as it plays its overtime.
-- **Nerves and mood** (`crunch_left`): an overtime without a clock is a late, close game for every man in it.
-- **Playoffs**: a period that runs out goes on into another whoever leads, so a side still answering keeps its possession; three timeouts a side for each two periods.
-
-**What it does** (3,200 even games a level, seed 41, the same games before and after):
-
-| | FBS | high school | NFL | NFL playoffs |
-|---|---|---|---|---|
-| overtime games | 116 | 84 > 83 | 133 > 134 | 127 |
-| a side behind kicked or punted itself out | 22 > 0 | 18 > 0 | 23 > 0 | 27 > 0 |
-| a try with the game won | 44 > 0 | 26 > 0 | 36 > 0 | 58 > 0 |
-| played on after a score by the defense | 0 | 0 | 1 > 0 | 1 > 0 |
-
-Regulation plays the same but for a try at 0:00 that no longer counts and intercepted tries.
-
-Sizes proposed, not confirmed: the longest odds a coach kicks at when he has to score (35%, the old rule's), and that a kick under a coin flip follows the numbers at least half the time.
-=======
 ## The one-on-one deep ball (2026-12-22)
 
 **Real.** NFL passers throw 13% of their targets on go routes against Cover 1. 84% of those were the passer's first read, the ball gone in 2.4 seconds, and 33% were caught (`data/real-world/go_balls.json`, `scripts/go_balls_real.py`: nflverse with participation and FTN charting, 2022-25). The engine threw 6.2%, and the merges of the same day on two-deep shells, RPOs and screens hadn't moved it. `AFM_SHELL=1 match_check` now prints go balls by coverage beside real.
@@ -6603,7 +6575,6 @@ NFL points rose 0.5 a team game over three seeds (0.56, 0.58 and 0.38). They wer
 - Against Cover 1 digs and crossers draw 6% of the targets (real 14.5%), deep outs 2% (5.5%) and slants 4% (9%), while the flat and swing draw 32% (23%).
 
 Sizes proposed, not confirmed.
->>>>>>> origin/main
 
 ## The 2026 rule books and Texas's overtime (2026-12-22)
 
@@ -6635,3 +6606,30 @@ FBS games score 24.73 a team game under 2026's book and 24.64 under 2025's, with
 - Massachusetts's other rules of its own before 2019 aren't in the book.
 
 Proposed, not confirmed: where the men off the setup line stand, 15 seconds as the most time left for a staff's fair catch kick, `THROUGH` and `SHORT_TB` (a touchback at the 25 or worse is taken over a return), and the UIL taking each NCAA change the same season.
+
+## Overtime by its real rules (2026-12-22)
+
+**Real.** `data/real-world/overtime_calls.json` (`scripts/overtime_calls.py`, cfbfastR 2018-25 with 253 FBS overtime games, nflverse 2012-25 with 228 NFL ones) has every fourth down in overtime. Down four or more on the last possession, FBS teams went for it on 71 of 73 (the other two are errors in the feed). Down one to three they kick: 26 of 27. No NFL team behind in overtime has punted in 14 seasons. No try is taken once it can't change who wins: high school and college by rule, the NFL since 2018 (rule 4-8-2). A score by the defense ends the game; in high school its takeaway only ends the series, dead at the spot.
+
+**The cause.** The overtime code never asked what a possession needs. College and high school overtime ran on a dummy clock of a billion seconds, so every rule for a side running out of time stayed off. The end of a possession never asked who had scored on it, and the try never asked whether the game was decided. The same dummy clock also told players a college overtime wasn't a close and late moment, and gave a time of possession of 16,666,694 minutes.
+
+**The fix:**
+- **What a possession needs** (`flow.rs`, `overtime_ball`; `calling.rs`, `OvertimeBall`): the first series, any score wins, or behind and must score. Behind, nobody punts and nobody kicks for too few points. A side that can tie or win with a kick chooses as real coaches do (`tables.rs`, `overtime_go_habit`), and a sharp, bold coach moves toward the better win chance (`win_chance.rs`, `overtime_fourth`), as on any fourth down. Your own fourth-down chart and your staff's advice read the same win chances.
+- **Who scored** (`possession_over`, `ot_had`, `ot_last_word`): an interception, fumble or kick taken back counts as that side's possession, so it ends the game by each year's rule. A kick the receiving side loses counts as its chance.
+- **The try** (`try_is_moot`, `last_try`): left out when the touchdown settled it, in overtime and at 0:00 of the fourth quarter (the NFL still kicked it there until 2017). Down two on the last try a team goes for two; level, it takes the surer try.
+- **High school** (`defense_ends_play`): the ball is dead once the defense has it, in overtime and on a try. Texas plays college's rule on both, as it plays its overtime.
+- **Nerves and mood** (`crunch_left`): an overtime without a clock is a late, close game for every man in it.
+- **Playoffs**: a period that runs out goes on into another whoever leads, so a side still answering keeps its possession; three timeouts a side for each two periods.
+
+**What it does** (3,200 even games a level, seed 41, the same games before and after):
+
+| | FBS | high school | NFL | NFL playoffs |
+|---|---|---|---|---|
+| overtime games | 116 | 84 > 83 | 133 > 134 | 127 |
+| a side behind kicked or punted itself out | 22 > 0 | 18 > 0 | 23 > 0 | 27 > 0 |
+| a try with the game won | 44 > 0 | 26 > 0 | 36 > 0 | 58 > 0 |
+| played on after a score by the defense | 0 | 0 | 1 > 0 | 1 > 0 |
+
+Regulation plays the same but for a try at 0:00 that no longer counts and intercepted tries.
+
+Sizes proposed, not confirmed: the longest odds a coach kicks at when he has to score (35%, the old rule's), and that a kick under a coin flip follows the numbers at least half the time.
