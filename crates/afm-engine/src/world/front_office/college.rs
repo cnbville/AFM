@@ -3168,7 +3168,7 @@ fn split_rows(w: &World, j: usize, year: i32, ahead: bool) -> Vec<(u32, f64, f64
     });
     // Sandbox mode's NIL Go switch: nothing held back from your roster.
     let free = rec::nil_go_free(w) == Some(j);
-    let mut room = if two { ncaa::share_room(prog, year) } else { 0.0 };
+    let mut room = if two { ncaa::share_room(prog, year, &w.changes) } else { 0.0 };
     rows.into_iter()
         .map(|row| {
             let id = w.people[row.i].player.id;
@@ -3303,7 +3303,7 @@ fn inherited_deals(w: &World, j: usize) -> Vec<(u32, f64, f64)> {
             return (money, 0.0);
         }
         let top = if free { f64::INFINITY } else { rec::go_top_now(w, j, &w.people[i], &medians) };
-        rec::pots(prog, w.today, money, top, free)
+        rec::pots(prog, &w.changes, w.today, money, top, free)
     };
     // Each row: (id, how it was priced, school, collective, his split in
     // each pot, NIL Go holds some of his split back).

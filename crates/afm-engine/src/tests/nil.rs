@@ -80,14 +80,14 @@ fn the_school_pays_its_share_and_nil_go_reads_the_collectives() {
     let money = 4.0 * top;
     // Before NIL Go opened (June 11, 2025) it is all the collective's, and
     // nothing reviews it.
-    let (s, c) = rec::pots(prog, Date::ymd(2025, 6, 1), money, top, false);
+    let (s, c) = rec::pots(prog, &w.changes, Date::ymd(2025, 6, 1), money, top, false);
     assert_eq!((s, c), (0.0, money));
     // After, the school's 12 of 20 million is its own; the collective's part
     // is cleared to his top, and what NIL Go denies moves into the school's
     // revenue share as far as its room under the cap goes (the new NIL
     // scheme, item 11).
-    let (s, c) = rec::pots(prog, w.today, money, top, false);
-    let room = ncaa::share_room(prog, crate::world::nil_bid::deal_year(w.today));
+    let (s, c) = rec::pots(prog, &w.changes, w.today, money, top, false);
+    let room = ncaa::share_room(prog, crate::world::nil_bid::deal_year(w.today), &w.changes);
     let moved = (0.4 * money - top).min(room).max(0.0);
     assert!((s - 0.6 * money - moved).abs() < 1.0, "{s}");
     assert!((c - top).abs() < 1.0, "{c} against {top}");

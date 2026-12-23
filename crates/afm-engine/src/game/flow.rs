@@ -64,6 +64,38 @@ pub const PROTECT_LEAN: f64 = 1.0;
 pub const KILL_FREEDOM: f64 = 0.35;
 pub const FULL_FREEDOM: f64 = 0.7;
 
+/// His freedom at the line and the chance he sees and gets a check across:
+/// his coach's trust (a promise of a kill call or full audibles sets him at
+/// least there), then his Play Recognition and Football IQ, less a road
+/// crowd.
+fn at_the_line(team: &GameTeam, qp: &GamePlayer, crowd: f64) -> (f64, f64) {
+    let mut freedom = clamp(0.85 - 0.035 * team.staff.strictness + 0.04 * qp.experience.min(5.0), 0.1, 0.95);
+    if let Some(&(_, lv)) = team.prep.keep.freedom.iter().find(|x| x.0 == qp.id) {
+        freedom = freedom.max(if lv >= 3 { FULL_FREEDOM } else { KILL_FREEDOM });
+    }
+    let iq = 0.5 * qp.a(Attr::PlayRecognition) + 0.5 * qp.a(Attr::FootballIq);
+    (freedom, clamp((iq - 40.0) / 50.0, 0.05, 0.95) * line_noise(crowd))
+}
+
+/// A road crowd drowns out checks at the line: hand signals carry fewer of
+/// them.
+fn line_noise(crowd: f64) -> f64 {
+    1.0 - 0.5 * crowd
+}
+
+/// How much of what he could kill on their two-deep share he does: the rest
+/// has an extra man in the box he counts or no second play in the huddle
+/// (0.63 and 0.60 on two worlds' NFL clubs; proposed, not confirmed).
+const KILL_TAKEN: f64 = 0.62;
+
+/// The share of throws called on a kill down (`calling::kill_down`) his
+/// quarterback will take to a run with the check against two high on
+/// (`CHECKS`' last), from how often this defense plays two deep (`two`).
+pub(crate) fn kill_share(team: &GameTeam, qp: &GamePlayer, checks: u8, two: f64, crowd: f64) -> f64 {
+    let (freedom, sees) = at_the_line(team, qp, crowd);
+    if checks >> 3 & 1 == 0 || freedom < KILL_FREEDOM { 0.0 } else { KILL_TAKEN * two * sees }
+}
+
 /// Who lines up where on a snap: the offense by role, the defense by slot.
 type Lineup = (Vec<(ORole, usize)>, Vec<(DSlot, usize)>);
 
@@ -1965,6 +1997,10 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
             two_from: setup.rules.two_point_from,
             qb_run,
             qb_legs,
+            kill: side.depth.list(Position::QB).iter().copied().find(|&i| !side.out[i]).map_or(0.0, |i| {
+                let crowd = if setup.neutral || k == 0 { 0.0 } else { setup.cond.crowd * side.team.prep.noise };
+                kill_share(side.team, &side.team.players[i], side.checks, two_high_share(&opp.film) as f64, crowd)
+            }),
             seed: ((setup.seed >> 29) as u32) ^ (setup.seed as u32).rotate_left(11) ^ 0x51EE_7000 ^ k as u32,
             favs: Vec::new(),
             tells: crate::world::plans::film_tells(&own.film),
@@ -2513,7 +2549,7 @@ impl<'a> Game<'a> {
         let stops = self.sides[o].timeouts as f64 + warning + chains;
         let gap = if self.rules().level == Level::NFL { 19.0 } else { 13.0 };
         let secs = 6.0 * snaps + gap * (snaps - 1.0 - stops).max(0.0);
-        let bold = clamp(1.0 + 0.1 * (self.sides[o].team.staff.offense.aggressiveness - 10.0), 0.5, 1.5);
+        let bold = clamp(1.0 + 0.1 * (self.sides[o].team.staff.bold().aggressiveness - 10.0), 0.5, 1.5);
         secs <= self.half_left() * bold
     }
 
@@ -2534,7 +2570,7 @@ impl<'a> Game<'a> {
         let yl = goal() - self.x;
         let drive = (self.stats.team[0].drives + self.stats.team[1].drives) as u64;
         let noise = 7.0 * crate::world::season::key_normal(self.s.seed ^ 0x4B4E_EE15, drive * 4 + self.quarter as u64);
-        let agg = self.sides[o].team.staff.offense.aggressiveness;
+        let agg = self.sides[o].team.staff.bold().aggressiveness;
         15.0 + 0.77 * (yl - 75.0) - (agg - 10.0) + noise
     }
 
@@ -2730,7 +2766,7 @@ impl<'a> Game<'a> {
             _ => 0.35,
         };
         let q4 = if self.quarter >= 4 { 0.54 } else { 1.0 };
-        let bold = clamp(self.sides[o].team.staff.offense.aggressiveness / 10.0, 0.3, 2.0);
+        let bold = clamp(self.sides[o].team.staff.bold().aggressiveness / 10.0, 0.3, 2.0);
         read && crate::world::season::key_uniform(self.s.seed ^ 0xFA4E_9007, self.n as u64)
             < base * score * q4 * bold * FAKE_LIFT / LOOK_READ
     }
@@ -2752,7 +2788,7 @@ impl<'a> Game<'a> {
         {
             return false;
         }
-        let bold = clamp(self.sides[o].team.staff.offense.aggressiveness / 10.0, 0.3, 2.0);
+        let bold = clamp(self.sides[o].team.staff.bold().aggressiveness / 10.0, 0.3, 2.0);
         let go = crate::world::season::key_uniform(self.s.seed ^ 0xFA4E_9009, self.n as u64) < FAKE_FG * bold;
         if go {
             self.sides[o].tricks |= 4;
@@ -3410,7 +3446,7 @@ impl<'a> Game<'a> {
             || (late && behind && !read.concede)
             || (!self.ot
                 && read.ease == 0.0
-                && self.rng.chance(0.002 * self.sides[team].team.staff.offense.aggressiveness / 10.0)
+                && self.rng.chance(0.002 * self.sides[team].team.staff.bold().aggressiveness / 10.0)
                 && !declared);
         // Your kickoff: an onside kick is yours to call (topic 6), within
         // the rules (`onside_allowed`).
@@ -7161,6 +7197,10 @@ impl<'a> Game<'a> {
             lean: self.sides[o].lean(),
             players: self.rules().code.players,
             fit: self.off_fit(&sit),
+            kill: qb.map_or(0.0, |i| {
+                let side = &self.sides[o];
+                kill_share(side.team, &side.team.players[i], side.checks, side.mem.two_high(), self.home_crowd(o))
+            }),
         };
         let mut call = calling::call_offense(&staff_o, &self.sides[o].mem, &sit, &ctx, &mut self.rng);
         // Your four-minute plan (update 2, G4): run it out, or keep
@@ -7412,20 +7452,7 @@ impl<'a> Game<'a> {
         // audibles. Trust grows with experience; a strict coach gives less.
         let qb = off.iter().find(|x| x.0 == ORole::QB).map(|x| x.1).unwrap_or(0);
         let qp = &self.sides[o].team.players[qb];
-        let box_n = def
-            .iter()
-            .filter(|(s, _)| s.is_line() || s.is_lb() || *s == DSlot::SS && dcall.coverage.high() < 2)
-            .count() as i32;
-        let blockers =
-            5 + off.iter().filter(|x| matches!(x.0, ORole::TE | ORole::TE2 | ORole::TE3 | ORole::FB)).count() as i32;
-        let numbers = box_n - blockers;
-        let mut freedom =
-            clamp(0.85 - 0.035 * self.sides[o].team.staff.strictness + 0.04 * qp.experience.min(5.0), 0.1, 0.95);
-        // Your word to him (the promises on usage): the plan gives him at
-        // least a kill call, or full audibles.
-        if let Some(&(_, lv)) = self.sides[o].team.prep.keep.freedom.iter().find(|x| x.0 == qp.id) {
-            freedom = freedom.max(if lv >= 3 { FULL_FREEDOM } else { KILL_FREEDOM });
-        }
+        let (freedom, sees) = at_the_line(self.sides[o].team, qp, self.home_crowd(o));
         let freedom_level = if freedom >= FULL_FREEDOM {
             3
         } else if freedom >= KILL_FREEDOM {
@@ -7436,7 +7463,6 @@ impl<'a> Game<'a> {
         let iq = 0.5 * qp.a(Attr::PlayRecognition) + 0.5 * qp.a(Attr::FootballIq);
         // His read of the shell: a disguise fools him unless he out-thinks
         // the secondary (3.5).
-        let shows_two = dcall.coverage.high() == 2 || dcall.disguise;
         let db_iq = def
             .iter()
             .filter(|(s, _)| s.is_db())
@@ -7455,10 +7481,14 @@ impl<'a> Game<'a> {
             / def.iter().filter(|(s, _)| s.is_db()).count().max(1) as f64;
         let fooled =
             dcall.disguise && dcall.coverage.high() < 2 && !self.rng.chance(clamp(0.5 + 0.02 * (iq - db_iq), 0.1, 0.9));
-        // A road crowd drowns out checks at the line: hand signals carry
-        // fewer of them.
-        let noise = 1.0 - 0.5 * self.home_crowd(o);
-        let sees = clamp((iq - 40.0) / 50.0, 0.05, 0.95) * noise;
+        // What he takes the shell for: a disguise that fools him looks like
+        // two deep, with the strong safety out of the box he counts.
+        let sees_two = dcall.coverage.high() == 2 || fooled;
+        let box_n = def.iter().filter(|(s, _)| s.is_line() || s.is_lb() || *s == DSlot::SS && !sees_two).count() as i32;
+        let blockers =
+            5 + off.iter().filter(|x| matches!(x.0, ORole::TE | ORole::TE2 | ORole::TE3 | ORole::FB)).count() as i32;
+        let numbers = box_n - blockers;
+        let noise = line_noise(self.home_crowd(o));
         let mut audible = false;
         if !sit.hurry() && !last && call.kind != PlayKind::Kneel && fake.is_none() {
             let run_called = matches!(call.kind, PlayKind::Run(_));
@@ -7477,7 +7507,7 @@ impl<'a> Game<'a> {
             let keep_run = sit.quarter >= 4 && sit.score_diff > 0 && (sit.half_left <= 300.0 || sit.ease >= 0.5);
             let want = if !on(0) && run_called && numbers >= 2 && sit.togo > 2.0 && !keep_run {
                 Some(true)
-            } else if !on(1) && pass_called && numbers <= -1 && (shows_two && !fooled) && sit.togo <= 6.0 {
+            } else if !on(1) && pass_called && numbers <= -1 && sees_two && sit.togo <= 6.0 {
                 Some(false)
             } else if on(2)
                 && run_called
@@ -7487,7 +7517,7 @@ impl<'a> Game<'a> {
                 && !keep_run
             {
                 Some(true)
-            } else if on(3) && pass_called && sit.down <= 2 && shows_two && !fooled && numbers <= 0 {
+            } else if on(3) && pass_called && calling::kill_down(&sit) && sees_two && numbers <= 0 {
                 Some(false)
             } else {
                 None
@@ -7671,14 +7701,11 @@ impl<'a> Game<'a> {
             },
             qb_legs: qb_legs(&self.sides[o].team.players[qb], self.s.rules.level, self.sides[o].team.league.as_deref()),
             feed_ref: scrimmage::feed_refs(self.sides[o].team.league.as_deref()),
-            pass_down: scrimmage::passing_down(super::tables::real_pass_rate(
-                sit.down,
-                sit.togo,
-                sit.score_diff,
-                sit.quarter,
-                sit.half_left,
-                sit.college,
-            )),
+            pass_down: {
+                let c = sit.college;
+                let rate = tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.quarter, sit.half_left, c);
+                scrimmage::passing_down(rate, c)
+            },
         };
         let snap = Snap {
             teams: [&self.sides[o].team.players, &self.sides[d].team.players],
@@ -9626,6 +9653,7 @@ impl<'a> Game<'a> {
             lean: self.sides[o].lean(),
             players: self.rules().code.players,
             fit: self.off_fit(&self.situation()),
+            kill: 0.0,
         };
         (ctx, qb_threat)
     }

@@ -13,6 +13,7 @@ const EP_CSV: &str = include_str!("../../../../data/real-world/nfl_expected_poin
 // not confirmed).
 const COLLEGE_EP_CSV: &str = include_str!("../../../../data/real-world/college_expected_points.csv");
 const PASS_CSV: &str = include_str!("../../../../data/real-world/nfl_pass_rate.csv");
+const PASS_YARDS_CSV: &str = include_str!("../../../../data/real-world/nfl_pass_rate_yards.csv");
 const GO_CSV: &str = include_str!("../../../../data/real-world/nfl_fourth_go.csv");
 // College calling (trial 4 topic 5): FBS-vs-FBS cfbfastR play-by-play,
 // 2023-24, in the same buckets (`college_situations.py`). College teams pass
@@ -188,6 +189,18 @@ pub enum Clock {
 /// reads the nearest quarter (the late row the fourth's first part), then
 /// all of them together (`normal`).
 pub fn real_pass_rate(down: u8, togo: f64, score_diff: i32, quarter: u8, half_left: f64, college: bool) -> f64 {
+    let togo = official(togo);
+    let rate = cell_pass_rate(down, togo, score_diff, quarter, half_left, college);
+    let yard = (down.clamp(1, 3) as i32, togo as i32);
+    match PASS_YARDS.get(&yard) {
+        Some(&x) if !college && half_left > if quarter >= 4 { 420.0 } else { 120.0 } => {
+            super::calling::lean_odds(rate, x)
+        }
+        _ => rate,
+    }
+}
+
+fn cell_pass_rate(down: u8, togo: f64, score_diff: i32, quarter: u8, half_left: f64, college: bool) -> f64 {
     let table = if college { &*COLLEGE_PASS } else { &*PASS };
     let d = down.clamp(1, 3) as i32;
     let t = togo_bucket(togo);
@@ -224,6 +237,21 @@ pub fn real_pass_rate(down: u8, togo: f64, score_diff: i32, quarter: u8, half_le
     }
     if college { 0.5 } else { 0.58 }
 }
+
+/// Yards to go as the scorer writes them, whole yards and never under one:
+/// the real tables count third and 1.3 as third and one, second and 10.4 as
+/// second and ten.
+fn official(togo: f64) -> f64 {
+    togo.round().max(1.0)
+}
+
+/// How far each distance parts from its bucket's rate on second and third
+/// down, on the log odds: second and 9 is thrown more than the bucket of 7
+/// to 10 says, second and 10 less. Read before the clock takes over (not in
+/// the late or two-minute rows), as it was measured.
+static PASS_YARDS: LazyLock<HashMap<(i32, i32), f64>> = LazyLock::new(|| {
+    rows(PASS_YARDS_CSV).map(|r| ((r[0].parse().unwrap(), r[1].parse().unwrap()), r[2].parse().unwrap())).collect()
+});
 
 /// The play-action model's parts: log odds by (down, togo bucket), by
 /// (score bucket, clock) and by field zone (yards from the end zone: 5, 10,
@@ -279,7 +307,7 @@ pub fn real_play_action_rate(down: u8, togo: f64, yardline_100: f64, score_diff:
     } else {
         99
     };
-    let x = t.down_togo.get(&(d, togo_bucket(togo))).copied().unwrap_or(-1.3)
+    let x = t.down_togo.get(&(d, togo_bucket(official(togo)))).copied().unwrap_or(-1.3)
         + t.score_time.get(&(score_bucket(score_diff), c)).copied().unwrap_or(0.0)
         + t.field.get(&zone).copied().unwrap_or(0.0);
     1.0 / (1.0 + (-x).exp())
