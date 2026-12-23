@@ -3156,7 +3156,7 @@ fn show_pick(
     award: &str,
     positions: &[crate::positions::Position],
 ) -> Option<usize> {
-    let candidates: Vec<(u32, usize, usize, f64, f64, usize)> = cs
+    let mut candidates: Vec<(u32, usize, usize, f64, f64, usize)> = cs
         .lines
         .iter()
         .filter(|(_, l)| w.programs[l.program].division == Division::FBS && l.games >= 6)
@@ -3172,6 +3172,7 @@ fn show_pick(
             Some((id, i, k, award_stats(l, pos), l.grade_sum, l.program))
         })
         .collect();
+    candidates.sort_unstable_by_key(|c| c.0);
     let mut teams: Vec<usize> = candidates.iter().map(|c| c.5).collect();
     teams.sort_unstable();
     teams.dedup();
@@ -3248,7 +3249,7 @@ fn heisman_vote(
     use super::award_vote::{HEISMAN_BIG_WINS, HEISMAN_LOSS, HEISMAN_RANK};
     let cs = w.college.as_ref().unwrap();
     let year = cs.year;
-    let raw: Vec<(u32, usize, crate::positions::Position, f64, usize)> = cs
+    let mut raw: Vec<(u32, usize, crate::positions::Position, f64, usize)> = cs
         .lines
         .iter()
         .filter(|(_, l)| w.programs[l.program].division == Division::FBS && l.games >= 6)
@@ -3259,15 +3260,15 @@ fn heisman_vote(
             Some((id, i, pos, award_stats(l, pos), l.program))
         })
         .collect();
+    raw.sort_unstable_by_key(|c| c.0);
     let mut teams: Vec<usize> = raw.iter().map(|c| c.4).collect();
     teams.sort_unstable();
     teams.dedup();
     let seasons: Vec<_> = raw.iter().map(|c| (c.2, c.3)).collect();
     let read = super::award_vote::heisman_reads(&seasons, teams.len());
-    // The season's reads kept for next August's hype (the lines go).
-    let mut reads: Vec<(u32, f32)> =
-        raw.iter().zip(&read).map(|(c, r)| (c.0, *r as f32)).filter(|x| x.1 >= 0.25).collect();
-    reads.sort_by_key(|x| x.0);
+    // The season's reads kept for next August's hype (the lines go), in
+    // id order as `raw` is.
+    let reads: Vec<(u32, f32)> = raw.iter().zip(&read).map(|(c, r)| (c.0, *r as f32)).filter(|x| x.1 >= 0.25).collect();
     let prev = w.college_prev.as_ref();
     // How much an average voter weighs his team (the ballots below).
     const TEAM_HABIT: f64 = 0.55;
