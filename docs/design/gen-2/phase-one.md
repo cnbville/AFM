@@ -2,7 +2,9 @@
 
 [Decision log](../gen-2-decisions.md) · [Earlier comparisons](development.md) · [On-field definitions](plays.md) · [Path to a job](pathway.md)
 
-**23 December 2026 · Phase 1A completed. Phase 1 remains open.** Before asking how many complete players we can produce, check how much of a player the common trial can actually change. The answer is **40 of 137 key position–skill combinations**. All 14 positions participated. The missing 97 were held fixed by the experiment. This is a limit of our test, not a finding that those skills cannot improve in AFM.
+**Build priority · 23 December 2026** — Phase 1B has reached all 14 positions. The [24-hour build](build-day.md) comes next. Keep Phase 1C for tuning and retention after the first integration.
+
+**Phase 1A completed. Phase 1 remains open.** Before asking how many complete players we can produce, check how much of a player the common trial can actually change. The answer is **40 of 137 key position–skill combinations**. All 14 positions participated. The missing 97 were held fixed by the experiment. This is a limit of our test, not a finding that those skills cannot improve in AFM.
 
 [Offensive pair tests](offense.md) · [Defense, specialists and all-position findings](defense.md)
 
@@ -97,7 +99,7 @@ No scrimmage-yardage comparison between either concentrated schedule and steady 
 
 **[Defense and special teams](defense.md)** — EDGE, DT, LB, CB, S, K, P and LS completed the same seven-plan comparison in a second cohort. Tests included the three LB jobs, the nickel corner, a switch in the coverage mix, a shared specialist calendar and a change of protection. The even split and alternating plans again finished close. The nickel test showed why individual work must remain eligible even without a paired task. Across the two 1B studies, 27 keys and OT footwork were varied. Together with 1A that makes 52 distinct keys tested somewhere, with 15 overlaps.
 
-## Phase 1C · Proposed combined workload
+## Phase 1C · Combined workload after the first build
 
 Use fresh teams and the same minutes to compare ordinary teaching, a targeted correction and poor-fit instruction. First preserve every legitimate solo opportunity, then allocate limited attention when skills coincide. Track which teammate gives up a rep and which skill loses focus. Test the original job, a change of role or teammates and retention after instruction stops. Treat unobserved work as unknown. Do not select a global growth rate from the threshold totals.
 
