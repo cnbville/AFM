@@ -10,7 +10,7 @@ use crate::world::{Stage, World, WorldOptions};
 
 /// A tiny world in the 2025 league year with you as an NFL head coach and
 /// general manager.
-fn nfl_world() -> (World, usize) {
+pub(super) fn nfl_world() -> (World, usize) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
     assert_eq!(w.year, 2025);
     let t = (0..w.clubs.len())

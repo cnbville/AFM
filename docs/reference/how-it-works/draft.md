@@ -1,6 +1,6 @@
 # The NFL draft: how it works today
 
-Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (next update lane 11) on 2026-10-30, L12's league fixes (minor bugs 97, 134) on dd2ece1 on 2026-10-30, and the pick times (minor bug 159) on 2026-10-31. The six-part day (player immersion I1) checked on 2026-11-05, before it merged to main. Early entry (the early entrants lane) checked on 2026-11-14. The CFL's scouts and drafts (SK77) checked over main 24d6db0 on 2026-11-15, before it merged. Live talks lane N5e (a leak told to one GM, your staff's smoke read, the rush's word of you) checked over main 149d810 on 2026-11-15, before it merged. Scheme fit on every board checked over main fe1a33e on 2026-11-15, before it merged. Role grading and the club's own candidates checked over main fe1a33e on 2026-11-15, before it merged. The one franchise chance (realism audit item 4) checked over main bbd4a30 on 2026-11-25, before it merged. The desks' draft grades and the look back three years on (developer's loop lane DL10) built over main 421159c on 2026-12-06, before it merged. The coaches' calls in the draft's needs (logic lane L4) built over main b745c35 on 2026-12-10, before it merged. Academy graduates who serve before they play (`ncaa::active_first`, `reserve_places`, `service_wait`; `recruiting::service_years`, `SERVICE_WAIT_COST`) built over main d2a92f2 on 2026-12-20, before it merged. Pro scouts listing a man against an NFL club's room checked over main 3e376b8 on 2026-12-22, before it merged. The boards' demand by position (the places clubs have to fill) built over main 1e3b6fe on 2026-12-22, before it merged.
+Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (next update lane 11) on 2026-10-30, L12's league fixes (minor bugs 97, 134) on dd2ece1 on 2026-10-30, and the pick times (minor bug 159) on 2026-10-31. The six-part day (player immersion I1) checked on 2026-11-05, before it merged to main. Early entry (the early entrants lane) checked on 2026-11-14. The CFL's scouts and drafts (SK77) checked over main 24d6db0 on 2026-11-15, before it merged. Live talks lane N5e (a leak told to one GM, your staff's smoke read, the rush's word of you) checked over main 149d810 on 2026-11-15, before it merged. Scheme fit on every board checked over main fe1a33e on 2026-11-15, before it merged. Role grading and the club's own candidates checked over main fe1a33e on 2026-11-15, before it merged. The one franchise chance (realism audit item 4) checked over main bbd4a30 on 2026-11-25, before it merged. The desks' draft grades and the look back three years on (developer's loop lane DL10) built over main 421159c on 2026-12-06, before it merged. The coaches' calls in the draft's needs (logic lane L4) built over main b745c35 on 2026-12-10, before it merged. Academy graduates who serve before they play (`ncaa::active_first`, `reserve_places`, `service_wait`; `recruiting::service_years`, `SERVICE_WAIT_COST`) built over main d2a92f2 on 2026-12-20, before it merged. Pro scouts listing a man against an NFL club's room checked over main 3e376b8 on 2026-12-22, before it merged. The boards' demand by position (the places clubs have to fill) built over main 1e3b6fe on 2026-12-22, before it merged. Trades on the clock at the real price (gap 4, `climb.rs`) built over main cbd4dcf on 2026-12-23, before it merged.
 
 ## Quick answers
 
@@ -19,7 +19,8 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 - Do red flags cost picks? -4 per suspension, -8 per dismissal in every grade; character worry costs up to a few more; very bad reads go on the do-not-draft list (`career.rs`, `PIPELINE.red_flag_discount`; `scouts.rs`, `board_from`).
 - Do service academy players go straight to the pros? Only when the rule of their draft year lets them. Otherwise a drafted graduate serves his active duty first while the club holds his rights, and clubs mark him down for the wait. See "Academy graduates" (`world/ncaa.rs`, `active_first`, `reserve_places`; `world/recruiting.rs`, `service_years`).
 - Who declares early? Each underclassman weighs the round he hears against his age, his degree, his family's need, the NIL pay he would give up, his position, a new head coach and his make-up, each a term on the log-odds of going; the mid-December advisory grade redraws it (`world/early_entry.rs`, `lean`; `world/recruiting.rs`, `draft_reads`, `advisory_grades`). See "The December read and declaring".
-- Are there draft-day trades? Yes, priced on each GM's chart (classic Jimmy Johnson or a flatter surplus chart), with a later pick this year or next year's (`world/pro/scouts.rs`, `trade_on_clock`; `world/pro/trades.rs`, `chart`).
+- Are there draft-day trades? Yes, at the price real clubs pay, the classic chart's gap, in as many picks as it takes (`world/pro/climb.rs`, `on_clock`).
+- What does it cost to move from 11 to 1? 1,750 classic points, more than his second (470), his third (210) and next year's first (420) together, so hardly any club can pay it (`climb.rs`, `gap`, `package`).
 - How does the undrafted rush work? Each club calls the best left on its board (grade 50+) with a bonus pool; each player picks the best path to the 53 (`world/pro/scouts.rs`, `rush`).
 - What does a first pick earn? From 2011, four years at about 5.1% of the cap a year (1.5% at the end of round one, 0.4% in round seven); before 2011 up to twice that at the top, with longer deals (`world/pro/money.rs`, `rookie_terms`, `rookie_scale_share`).
 - Are there compensatory picks? From 1994: up to 32 a year at the end of rounds 3-7 for net free agents lost, at most four per club, topped up to 32 with supplemental 7ths; diversity picks from 2021 (`world/pro/trades.rs`, `award_comp_picks`).
@@ -131,12 +132,29 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 
 ## Trades on the clock
 
-`world/pro/scouts.rs`, `trade_on_clock` (AI to AI; never your club unless you act):
+`world/pro/climb.rs` (gap 4 of the 12-22 gap read, 2026-12-23; sizes proposed, not confirmed). `on_clock` is AI to AI, never your club unless you act:
 
-- Seller willing if 3+ of its top 4 values are within 1.5 of its best, or 2+ with a surplus-chart GM, or it is rebuilding.
-- A call happens 55% of the time in round 1, 40% in rounds 2-3, 20% later.
-- Buyer: a club in the next 12 slots whose best value beats what it expects at its own slot; eagerness = gap × (0.6 + 0.5 × impatience + 0.4 × risk) ≥ 3. The most eager wins.
-- Price on the seller's chart: the slot swap plus a later pick of the buyer's worth 90% of the gap, else next year's cheapest covering round (or one dearer if that one is gone or promised). A swap with no extra goes through only if the gap is ≤5% of the seller's slot value.
+- **The market's price** is the classic chart's gap between the two picks that swap (`gap`), whatever chart each GM reads for himself: real buyers paid 1.00 of it at the median in rounds one and two and 0.79 to 0.97 in rounds three to five, at the top as in the middle (nflverse `trades.csv`, 2010-2025). Before, the club on the clock sold on its own chart, and most GMs of 2026 read the surplus chart, where pick 1 is worth 1.6 times pick 11, so pick 43 moved a club from 11 to 1.
+- **Who calls** (`bids`): every club in the next 32 picks (`REACH`), by round (`CALLS` 2.5, 5.0, 2.5, 0.8, 0.7, 0.25, 0.25) x its GM's own appetite for deals (`bargain::style`, 0.15 to 0.85) x 1 / (1 + (places / 9 in round one, 14 after)^2) (`FAR`).
+- **What it would pay**: what the best man on its board is worth to it over whom it expects by waiting (each man still there or not by the public order, `gone_by`), x the chance that man is gone by then. A man is worth the slot he'd go at on its own board, and one who stands clear of the rest more than pick 1. Its GM goes 0.6 to 1 of the way from the chart's price to that, by his trust in his own grades (`believed`, `CONVICTION`, `OVERTRUST`). It pays when that beats the picks by 15% (`EDGE`).
+- **What the seller takes** (`least`): the chart's price, or as much more as covers the man he gives up on the same terms.
+- **A rival on the phone** lifts the price half of the way from the chart's to what the second club would pay (`bid_to`, `BIDDING`).
+- **The picks** (`package`): up to five on top of the swap (`MOST`), each at least 12% of the price, this draft's first, then next year's with them, then the year after's; the set that costs the buyer least. A later draft's pick is priced as the same pick a round later for each draft ahead, 0.5 to 1.5 rounds by how long that club can wait (`trades::rounds_a_draft`; next year's mid first is 0.42 of this year's on the classic chart, real 0.40; it was 0.85). A pick is promised once a night (`DraftRun::promised`).
+- A GM on the surplus chart mixes 0.35 of it into what picks are worth to him (`OWN_CHART`): he sells at the market's price more readily and moves up less often.
+- Measured with `draft_trade_check` on the 2026 drafts of three full worlds (seeds 421, 451 and 651), 24 drafts each, before, after and real (nflverse, 2010-2025; the top five and ten 2006-2025):
+
+  | | before | after | real |
+  |---|---|---|---|
+  | first-round moves a draft | 10.2 | 4.4 | 5.1 |
+  | into the top ten | 2.7 | 2.0 | 1.2 |
+  | into the top five | 1.3 | 1.0 | 0.35, and about 0.4 more before draft night |
+  | price of a top-five pick, of the chart's gap | 0.3 to 0.8 | 1.0 or more | about 1.0 |
+  | price in round two | 1.8 to 2.2 | 1.0 | 1.0 |
+  | picks added in round one | 1.0 | 1.9 | 1.7 |
+  | all trades | 37.8 | 23.8 | about 32 |
+  | round two moves | 7.1 | 3.0 | 6.5 |
+
+  The top five swing with the class: none in seed 421, 1.6 a draft in 651.
 - Charts (`world/pro/trades.rs`, `CLASSIC`, `SURPLUS`): classic pick 1 3,000, pick 32 590, pick 64 270, pick 224 2; surplus pick 1 3,000, pick 32 1,400, pick 64 980, pick 224 200. A new GM uses the classic chart with chance 0.85 - 0.5 × era (era 0 in 1995 to 1 in 2025) (`world/pro/office.rs`, `new_gm`).
 
 ## The live draft (your war room)
@@ -147,8 +165,8 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 - The draft runs three days (the six-part day): round 1 the first night, rounds 2 and 3 the second, 4 to 7 the last day (`world/recruiting.rs`, `night_of`). Each night's picks join their clubs that night, each at its own minute (`draft_night`, `commit_picks`, `pick_stamps`). After a night's last pick your war room waits for the next night while the clock runs on (`LiveDraft.waiting`, `holds`, `open_night`). See [clock.md](clock.md).
 - Pick clock (minutes): 15 in round 1, 10 in round 2 and 5 after until 2007; then 10, 7, 5 for rounds 3-6, 4 in round 7; round 1 is 8 from 2026 (`clock_minutes`). If time runs out the next club in the round jumps in and you pick after it (`timeout`).
 - Your staff's pick: the top of your board order (your moves first, then your director's grades) that the club would take and isn't on your do-not-draft list (`staff_choice`; `world/scouting/board.rs`, `ordered`).
-- Offers while you're on the clock: clubs in the next 12 whose eagerness is 2.5+, each calling with chance 0.55 + 0.1 × min(eagerness, 3), so 80-85% (the code comment says about half), at most three, priced on their chart (`offers`).
-- Trading up: the club above asks 1.05 × the chart gap, free if the gap is ≤3% of its slot (`quote`, `trade_up`).
+- Offers while you're on the clock: the clubs that would pay most to come up, at most three, at the price AI clubs pay each other, with a rival's bid (`offers`, `climb::offers`).
+- Trading up: the club above asks from your next pick what it would take from anyone, and at least what another club on the phone would pay (`quote`, `climb::quote`, `trade_up`).
 - Tiers on your board by rank per team: top-ten grades, round 1, late 1-2, round 2, 2-3, round 3, rounds 4-5, rounds 6-7 (`board.rs`, `tier_of_rank`). "Out on a limb" = 12 places or 35% of your rank from the public (`board.rs`, `limb`).
 
 ## The draft room (update 2, lane 9C)
@@ -161,7 +179,7 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 - Your pick: the best need-fit (top three needs) with a chance of 50%+, else the best man with 50%+.
 - Your needs: the needs map (`lane_squadboards/needs.rs`) per spot, Hole 100, Thin 75, Average 45, Solid 20, Strength 5; 0.6 × now + 0.4 × next fall; the weakest spot at a position decides; the kicker and punter left out (`own_needs`).
 - Cards: your top 40 on a board that keeps the men taken (their grade from your club's board), so the numbers don't move. Flags: V on your top-30 visit list, M your doctors' medical grade 2+ (a major concern; `readers::read`), C your board's character risk 1.0+.
-- Trade calls: values on your GM's chart (`trades::chart`, classic or surplus); a future pick at 85% of the middle of its round. Analytics speaks when 6+ of 10 mocks keep one of your top 15 need-fits there at the caller's pick, else your director.
+- Trade calls: values on your GM's chart (`trades::chart`, classic or surplus); a later draft's pick as the same pick a round later for each draft ahead (`climb::future_points`). Analytics speaks when 6+ of 10 mocks keep one of your top 15 need-fits there at the caller's pick, else your director.
 - Picks so far: amber when a man went 4+ picks before your board had him.
 
 `lane_draftroom/outlook.rs`, `view` (college and high school seats):
@@ -261,11 +279,12 @@ What it does:
 - `world/early_entry.rs`: `BY_ROUND`, `PAST_DRAFT`, `KEEPS` and the sizes in `parts` (age, degree, family need, NIL, the rookie scale, position, a new coach, make-up).
 - `career.rs`: `need`, `PIPELINE.draft_picks` 257, `PIPELINE.udfa_ratio`, `PIPELINE.red_flag_discount` (4, 8), `draft_round`.
 - `world/pro/mod.rs`: the coaches' part of need, `COACHES_STEP` 2.5, `COACHES_NEED` 2.0, `COACHES_DEPTH` 0.5, `COACH_SAY` 1.5 (proposed, not confirmed).
-- `world/pro/scouts.rs`: `DRAFT_GIFT`, the board blend (0.25 floor, /16, 1.5 - overconfidence), do-not-draft lines 2.5 and 1.0, `trade_on_clock` thresholds (1.5 tier, 3.0 eager, 12 slots, call odds), `udfa_pool`, the rush's weights.
+- `world/pro/scouts.rs`: `DRAFT_GIFT`, the board blend (0.25 floor, /16, 1.5 - overconfidence), do-not-draft lines 2.5 and 1.0, `udfa_pool`, the rush's weights.
+- `world/pro/climb.rs`: `REACH`, `MOST`, `SMALL`, `CLOSE`, `BOTHER`, `EDGE`, `BIDDING`, `CALLS`, `FAR`, `OWN_CHART`, `CONVICTION`, `OVERTRUST`.
 - `world/pro/trades.rs`: `CLASSIC`, `SURPLUS`, `award_comp_picks` percentiles. `world/franchise.rs`: `draft_rounds`, `comp_picks`.
 - `world/pro/money.rs`: `rookie_terms`, `rookie_scale_share`, `undrafted_offer`.
 - `world/scouting/predraft.rs`: choice odds, `declines`, leak odds, `leak_pull` 1.5 and cap 2.
-- `world/scouting/live.rs`: `clock_minutes`, offer eagerness 2.5, the 1.05 trade-up ask.
+- `world/scouting/live.rs`: `clock_minutes`.
 - `afm-game/src/lane_draftroom/sim.rs`: `RUNS` 400, `PLAYER_SD` 2.0, `CLUB_SD` 2.2; `room.rs`: `CARDS` 40, `WATCH` 15, `verdict_need`.
 - `world/scouting/pro.rs`: minicamp 12 per club, grade 46, sign odds.
 - `level_rating.rs`: `PositionAligner::for_draft` specialist caps.

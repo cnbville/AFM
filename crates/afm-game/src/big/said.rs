@@ -865,12 +865,8 @@ pub fn draft_accept(w: &World, a: &Value) -> Option<Said> {
     let l = w.scouting.live.as_ref()?;
     let o = l.offers.get(num(a, "offer").unwrap_or(0) as usize)?;
     let mut get = vec![format!("pick {}", o.their_slot + 1)];
-    if let Some(x) = o.slot_extra {
-        get.push(format!("pick {}", x + 1));
-    }
-    if let Some(r) = o.future {
-        get.push(format!("next year's round {r} pick"));
-    }
+    get.extend(o.slots.iter().map(|x| format!("pick {}", x + 1)));
+    get.extend(o.futures.iter().map(|(y, r)| format!("their {y} round {r} pick")));
     said(
         format!("Trade pick {} to the {}?", l.run.next, w.nfl[o.from].name),
         format!("You move down and get {}.", get.join(" and ")),
@@ -884,14 +880,11 @@ pub fn draft_trade_up(w: &World, a: &Value) -> Option<Said> {
     let l = w.scouting.live.as_ref()?;
     let slot = num(a, "slot")? as usize;
     let o = live::quote(w, l, slot);
-    let mut give = vec![format!("pick {}", l.run.next)];
+    // Your next pick, not the one on the clock.
+    let mut give = vec![format!("pick {}", o.as_ref().map_or(l.run.next as usize, |o| o.their_slot + 1))];
     if let Some(o) = o.as_ref() {
-        if let Some(x) = o.slot_extra {
-            give.push(format!("pick {}", x + 1));
-        }
-        if let Some(r) = o.future {
-            give.push(format!("next year's round {r} pick"));
-        }
+        give.extend(o.slots.iter().map(|x| format!("pick {}", x + 1)));
+        give.extend(o.futures.iter().map(|(y, r)| format!("your {y} round {r} pick")));
     }
     said(
         format!("Trade up to pick {}?", slot + 1),
