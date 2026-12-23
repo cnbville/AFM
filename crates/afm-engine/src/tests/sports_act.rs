@@ -186,6 +186,9 @@ fn newcomers_never_take_more_than_the_money_outside_the_fund() {
 #[test]
 fn your_desk_keeps_the_fund_for_the_men_you_had() {
     let (mut w, j, i) = junior();
+    // A February with revenue sharing: the coming July's deals.
+    w.today = Date::ymd(2026, 2, 10);
+    w.people[i].class_of = 2024;
     let c = &mut w.programs[j].collective;
     (c.budget, c.school, c.retention) = (30.0e6, 20.0e6, 0.0);
     let id = w.people[i].player.id;
@@ -204,11 +207,8 @@ fn your_desk_keeps_the_fund_for_the_men_you_had() {
     let b = desk::budget(&w, j);
     assert!((b.for_new - (b.yours - 8.0e6)).abs() < 1.0, "{b:?}");
     // A man who came after the season can't be paid from it.
-    w.today = Date::ymd(w.today.year(), 2, 1).max(w.today);
-    if desk::deals_year(&w) == w.today.year() {
-        w.people[i].cal.nil_role = Some((PlayingTime::Backup, 0.0));
-        let b = desk::budget(&w, j);
-        assert!((b.for_new - (b.yours - 16.0e6)).abs() < 1.0, "{b:?}");
-        assert!(desk::put_deal(&mut w, id, Some(b.yours - 1.0e6), None).unwrap_err().contains("retention fund"));
-    }
+    w.people[i].cal.nil_role = Some((PlayingTime::Backup, 0.0));
+    let b = desk::budget(&w, j);
+    assert!((b.for_new - (b.yours - 16.0e6)).abs() < 1.0, "{b:?}");
+    assert!(desk::put_deal(&mut w, id, Some(b.yours - 1.0e6), None).unwrap_err().contains("retention fund"));
 }
