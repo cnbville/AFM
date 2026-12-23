@@ -5001,11 +5001,7 @@ pub(crate) fn commit_now(w: &mut World, i: usize, j: usize, d: Date, walk_on: bo
     let month = d.month() as usize - 1;
     let p = &w.people[i];
     let prog_name = w.program_name(j).to_string();
-    let flipped = p
-        .cal
-        .commit
-        .filter(|c| c.0 != j)
-        .map(|c| (w.program_name(c.0).to_string(), drawn_by(w, i, c.0, j)));
+    let flipped = p.cal.commit.filter(|c| c.0 != j).map(|c| (w.program_name(c.0).to_string(), drawn_by(w, i, c.0, j)));
     // His senior season: once his state's season has started, the yearly
     // step has aged him, and the note gives that season's age, the age on
     // its row (as the all-state notes do).
@@ -5680,10 +5676,11 @@ fn stickiness(p: &Person, prog: &Program, year: i32, heard: f64) -> f64 {
 /// The lead another school needs over a commitment's hold (`stickiness`)
 /// before he breaks his word in the months he can't sign yet, in utility
 /// points. Until 2026-12-23 a commitment weighed 10 points here, so nobody
-/// ever changed his mind before December, while about one Power 4 commitment
-/// in six is broken in a real cycle, two thirds of them before the signing
-/// weeks (`data/real-world/decommits.json`). Proposed, not confirmed.
-const WORD_BAR: f64 = 0.1;
+/// ever changed his mind before December, while nearly one Power 4 commitment
+/// in five is broken in a real cycle, two thirds of them before the signing
+/// weeks (`data/real-world/decommits.json`). At 0.3 a world breaks 19.5%
+/// (`commit_check`, seed 451). Proposed, not confirmed.
+const WORD_BAR: f64 = 0.3;
 
 /// What his word weighs with him: the bar (`WORD_BAR`) by who he is. Loyal
 /// kids and kids who love the game more than the attention want a clear
@@ -5697,14 +5694,7 @@ pub(crate) fn word_bar(world_seed: u32, p: &Person) -> f64 {
         - 0.04 * f(t.ambition)
         - if p.family.decider == Decider::Handler { 0.4 } else { 0.0 }
         + 0.25 * key_normal(world_seed as u64 ^ 0x30_4D, p.player.id as u64);
-    tmp_knob("AFM_WB", WORD_BAR) * z.clamp(-1.2, 1.2).exp()
-}
-
-// TMP
-fn tmp_knob(k: &str, x: f64) -> f64 {
-    use std::sync::{LazyLock, Mutex};
-    static M: LazyLock<Mutex<std::collections::HashMap<String, f64>>> = LazyLock::new(Default::default);
-    *M.lock().unwrap().entry(k.into()).or_insert_with(|| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(x))
+    WORD_BAR * z.clamp(-1.2, 1.2).exp()
 }
 
 /// Whether he has been on this school's campus or lives close enough to
@@ -8291,11 +8281,6 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // spot for a clearly better one who wants to come (`outgrown`). Yours
     // are your own to settle.
     if summer {
-        if std::env::var("AFM_SWITCH").is_ok() {
-            let un = (0..pool.len()).filter(|&k| unreached[k] && w.people[pool[k].person].cal.commit.is_some_and(|c| !c.2)).count();
-            let all = pool.iter().filter(|r| w.people[r.person].cal.commit.is_some()).count();
-            eprintln!("SW {} committed {all} flips {} unreached {un} outgrown {} new {}", date_text(today), flips.len(), outgrown.len(), decided.len() - flips.len());
-        }
         for k in 0..pool.len() {
             let i = pool[k].person;
             let Some((c, _, walk_on)) = w.people[i].cal.commit else { continue };
@@ -13367,7 +13352,8 @@ impl<'a> PaidScope<'a> {
             let (w, r) = (self.w, &*self.reads);
             let prog = &w.programs[j];
             let sent = Sent::read(w, r.sign_year, r.read, Some(j));
-            let plan = class_plan(prog, &w.people, &[], r.sign_year, w.options.seed as u64, w.draft_bars, r.read, &sent);
+            let plan =
+                class_plan(prog, &w.people, &[], r.sign_year, w.options.seed as u64, w.draft_bars, r.read, &sent);
             let deals = w.nil_book.signed_paid.get(j).copied().unwrap_or(0) as usize;
             PaidLine::read(prog, &w.people, &[], r.sign_year, w.draft_bars, r.read, &plan, deals, &sent, self.share())
         })

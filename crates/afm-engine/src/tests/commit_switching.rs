@@ -29,7 +29,9 @@ fn commit(w: &mut World, skip: usize, j: usize, since: Date) -> usize {
 /// Another school a recruit could leave for.
 fn other(w: &World, mine: usize) -> usize {
     (0..w.programs.len())
-        .find(|&j| j != mine && w.programs[j].division == w.programs[mine].division && w.programs[j].head_coach.is_some())
+        .find(|&j| {
+            j != mine && w.programs[j].division == w.programs[mine].division && w.programs[j].head_coach.is_some()
+        })
         .unwrap()
 }
 

@@ -142,7 +142,14 @@ fn look(w: &World, seen: &mut HashMap<u32, Seen>, rows: &mut Vec<Row>, first: bo
         match (old, now, signed) {
             (Some(o), _, Some(s)) => {
                 let held = o.since.days_to(day);
-                push(if s.program == o.at { "signed" } else { "signed elsewhere" }, Some(o.at), Some(s.program), held, o.walk_on, why(o.notes));
+                push(
+                    if s.program == o.at { "signed" } else { "signed elsewhere" },
+                    Some(o.at),
+                    Some(s.program),
+                    held,
+                    o.walk_on,
+                    why(o.notes),
+                );
                 seen.remove(&id);
             }
             (Some(o), None, None) => {
