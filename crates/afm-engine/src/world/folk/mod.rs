@@ -559,6 +559,9 @@ pub struct Folk {
     /// still owe over it or your rulings (`offfield`).
     #[serde(default, skip_serializing_if = "offfield::Book::is_empty")]
     pub offfield: offfield::Book,
+    /// Your team's captain places that opened this season (`captain::day`).
+    #[serde(default, skip_serializing_if = "captain::Book::is_empty")]
+    pub captains: captain::Book,
     /// Your standing order for a stay-or-go talk handed on without the
     /// sheet (sanity check J12, `aim`): keep him unless you set another.
     #[serde(default, skip_serializing_if = "aim::Aim::is_keep")]
@@ -651,6 +654,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             rules::day(w, d);
             boss::day(w, d);
             persona::manner::day(w, d);
+            captain::day(w, d);
             if w.seat.is_some() {
                 backers::day(w, d);
                 takeover::day(w, d);
