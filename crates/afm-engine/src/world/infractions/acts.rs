@@ -914,6 +914,39 @@ fn go_between(nil: bool) -> f64 {
     if nil { 0.85 } else { 0.3 }
 }
 
+/// The go-between behind each tampering act kept before the store knew one
+/// (worlds from before 22 December 2026), on the draw the act was made with
+/// (`case::review`).
+pub(crate) fn off_the_books(w: &mut World) {
+    let base = w.options.seed as u64 ^ 0x1F2_0000 ^ 0x5A;
+    for a in &mut w.infractions.acts {
+        let (RuleId::Tampering, Party::Coach(_), Some(Party::Player(id)), Gain::Moved) =
+            (a.rule, a.by, a.other, a.gained)
+        else {
+            continue;
+        };
+        if a.go_between {
+            continue;
+        }
+        if !a.there.is_empty() {
+            a.go_between = true;
+            continue;
+        }
+        // The call came one to eight weeks before the day he landed, whose
+        // year keyed its draws (`landed`).
+        let Some(d) = a.date else { continue };
+        let keyed = |year: i32| base ^ ((year as u64) << 24);
+        let landed = |year: i32| d.add(7 + (key_uniform(keyed(year) ^ 0x2, id as u64) * 50.0) as i32);
+        let Some(year) = [a.year, a.year + 1].into_iter().find(|&y| landed(y).year() == y) else { continue };
+        let nil = landed(year) >= day(NIL_FROM);
+        let go = key_uniform(keyed(year) ^ 0x3, id as u64);
+        if go < go_between(nil) {
+            a.go_between = true;
+            a.what = vec!["word through an agent, a trainer or a former teammate before he entered".into()];
+        }
+    }
+}
+
 /// What the era made of tampering: contact without his school's
 /// permission before the portal, a sit-out year until the one-time
 /// transfer, then money (proposed, not confirmed: 0.3, 0.6, 1).
@@ -1111,19 +1144,19 @@ pub(crate) fn hs_moved(w: &mut World, i: usize, from: usize, to: usize, why: HsW
     let staff = if mine == Some(to) { w.career.as_ref().map_or(&[][..], |c| &c.hs_staff[..]) } else { &[] };
     if !staff.is_empty() && key_uniform(s ^ 0x1, k) < base * HS_ASSISTANT {
         let who = &staff[((key_uniform(s ^ 0x4, k) * staff.len() as f64) as usize).min(staff.len() - 1)];
-        let what = format!("your assistant {} talked him into the move", who.name);
+        let by = Party::Assistant(who.key());
         let mut a = new_act(
             w,
             RuleId::UndueInfluence,
             Org::School(to),
-            Party::Aide(Org::School(to), Aide::Assistant),
+            by,
             today.add(-(10 + (key_uniform(s ^ 0x2, k) * 120.0) as i32)),
         );
         a.other = Some(Party::Player(id));
         a.against = Some(Org::School(from));
         a.head = you;
         a.gained = Gain::Moved;
-        a.what.push(what);
+        a.what.push("talked him into the move".into());
         v.push(a);
     }
     if let Some(c) = coach
@@ -1140,7 +1173,7 @@ pub(crate) fn hs_moved(w: &mut World, i: usize, from: usize, to: usize, why: HsW
         a.against = Some(Org::School(from));
         a.head = Some(c);
         a.gained = Gain::Moved;
-        a.what.push("the coach talked him into the move".into());
+        a.what.push("talked him into the move".into());
         v.push(a);
     }
     if family && !out_of_state && why != HsWhy::Follow {

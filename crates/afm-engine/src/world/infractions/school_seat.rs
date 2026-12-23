@@ -104,6 +104,11 @@ fn hold(w: &mut World, id: u32, h: usize, until: Date) {
     crate::world::folk::rules::sit(w, id, until, why, Some(Team::High(h)));
 }
 
+/// An undue influence act's own words with the boy's name in them.
+fn own_words(x: &str, boy: &str) -> String {
+    x.replace("his family", &format!("{boy}'s family")).replace("talked him into", &format!("talked {boy} into"))
+}
+
 /// A high school act as your principal says it, without the full stop.
 pub(crate) fn act_words(w: &World, a: &Act) -> Option<String> {
     let who = yours::party_words(w, a.by);
@@ -114,7 +119,7 @@ pub(crate) fn act_words(w: &World, a: &Act) -> Option<String> {
     };
     let own = a.what.first().map(|x| x.trim_end_matches('.'));
     Some(match (a.rule, own) {
-        (R::UndueInfluence, Some(x)) => format!("{who} {}", x.replace("his family", &format!("{boy}'s family"))),
+        (R::UndueInfluence, Some(x)) => format!("{who} {}", own_words(x, &boy)),
         (R::UndueInfluence, None) => format!("{who} talked {boy} into transferring to play here"),
         (R::ResidencyFraud, _) => format!("{boy}'s family gave an address in the district they don't live at"),
         (R::HsIneligiblePlayer, Some(x)) => format!("{boy} played when he wasn't eligible: {x}"),
@@ -382,7 +387,7 @@ fn part(w: &World, c: u32) -> f32 {
             Party::You if hid => 1.0,
             Party::You if a.willful => 0.8,
             _ if case::head_part(w, a) => 0.5,
-            Party::Coach(_) | Party::Aide(..) if a.willful => 0.2,
+            Party::Coach(_) | Party::Aide(..) | Party::Assistant(_) if a.willful => 0.2,
             _ => 0.05,
         });
     }
@@ -413,6 +418,26 @@ fn ruled(w: &World, s: &Scene) -> Option<(u32, usize)> {
     (open && w.infractions.open.contains(&c)).then_some((c, h))
 }
 
+/// What losing each suspended assistant means for your week and your games.
+fn staff_out_lines(w: &World, c: u32) -> Vec<String> {
+    let mut v = Vec::new();
+    for x in w.infractions.held.staff.iter().filter(|x| x.case == c && x.until > w.today) {
+        let Some(a) = w.hs_assistant(x.who) else { continue };
+        let day = crate::calendar::text::date_words_year(x.until);
+        let room = crate::world::coach::Group::ALL[a.group as usize % crate::world::coach::GROUP_COUNT].name();
+        v.push(if x.barred() {
+            format!(
+                "{} can't coach for you at all until {day}, practice included. Someone else on your staff covers his room ({}).",
+                a.name,
+                crate::text::lower(room)
+            )
+        } else {
+            format!("{} still coaches in practice, but he misses your games until {day}.", a.name)
+        });
+    }
+    v
+}
+
 fn open_ruling(w: &mut World, s: &mut Scene) {
     let c = s.a as u32;
     let Some(x) = w.infractions.cases.get(c as usize) else { return s.end() };
@@ -428,6 +453,9 @@ fn open_ruling(w: &mut World, s: &mut Scene) {
     s.them(&name, format!("Coach, the association's ruling is in. {ruling}"), None);
     if out {
         s.narrate("While you are suspended, your staff coaches the games. The week is still yours.");
+    }
+    for l in staff_out_lines(w, c) {
+        s.narrate(l);
     }
     if ruled(w, s).is_none() {
         s.narrate("The days to appeal have passed.");
