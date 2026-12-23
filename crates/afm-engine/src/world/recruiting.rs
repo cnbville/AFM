@@ -13134,8 +13134,8 @@ pub(crate) struct PaidMemo {
     open: std::sync::Mutex<(usize, Option<std::sync::Arc<PaidReads>>)>,
     /// Tests: every kept read is checked against a fresh one, bit for bit.
     pub(crate) check: bool,
-    /// Tests: the kept reads checked so far (lines, then bids).
-    pub(crate) checked: [std::sync::atomic::AtomicUsize; 2],
+    /// Tests: the kept reads checked so far (lines, bids, then rooms).
+    pub(crate) checked: [std::sync::atomic::AtomicUsize; 3],
 }
 
 /// The reads a [`PaidScope`] keeps: today's class and roster read, and each
@@ -13147,6 +13147,9 @@ struct PaidReads {
     /// The share bars, when the book holds none yet (`nil_bid::share_bars`).
     bars: std::sync::OnceLock<super::nil_bid::ShareBars>,
     kept: Box<[Kept]>,
+    /// Each program's men as the public reads them, by position, the first
+    /// time a room there is asked for (`spot_room::men_in`).
+    men: Box<[std::sync::OnceLock<Box<[Vec<(f64, u8, usize)>]>>]>,
 }
 
 /// One program's line, and its bids by recruit (`recruit_bid`), each
@@ -13178,6 +13181,7 @@ impl<'a> PaidScope<'a> {
                     sent: Sent::read(w, sign_year),
                     bars: std::sync::OnceLock::new(),
                     kept: (0..w.programs.len()).map(|_| Kept::default()).collect(),
+                    men: (0..w.programs.len()).map(|_| std::sync::OnceLock::new()).collect(),
                 });
                 g.1 = Some(r.clone());
                 r
@@ -13238,6 +13242,17 @@ impl PaidMemo {
     pub(crate) fn is_open(&self) -> bool {
         self.open.lock().unwrap_or_else(|e| e.into_inner()).1.is_some()
     }
+}
+
+/// Program `j`'s men as the public reads them (`spot_room::men_in`), read
+/// once while a [`PaidScope`] is open, so a recruit weighing many schools
+/// and the race's daily checks read each room's men once: the world stands
+/// still while one is open, so they are the reads `men_in` would give.
+/// None with no scope open.
+pub(crate) fn kept_men<T>(w: &World, j: usize, f: impl FnOnce(&[Vec<(f64, u8, usize)>]) -> T) -> Option<T> {
+    let reads = w.paid_memo.open.lock().unwrap_or_else(|e| e.into_inner()).1.clone()?;
+    let men = reads.men.get(j)?.get_or_init(|| super::spot_room::men_in(w, j, None));
+    Some(f(men))
 }
 
 impl Drop for PaidScope<'_> {

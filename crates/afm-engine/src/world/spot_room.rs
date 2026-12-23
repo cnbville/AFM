@@ -409,20 +409,59 @@ pub const GRADE_HIGH: f64 = 0.99;
 
 fn room_against(w: &World, i: usize, j: usize, me: f64) -> Room {
     let pos = w.people[i].player.position;
-    let starters = crate::game::roster::starters(pos).max(1);
-    let mut r = Room { starters, playing: playing(pos, starters), ..Room::default() };
-    let arrive = arrival(w, &w.people[i]);
+    // While the world stands still (`recruiting::PaidScope`) the men are
+    // read once a program; otherwise here, the same reads.
+    let fresh = || room_of(w, i, &men_in(w, j, Some(pos))[0], me);
+    let Some(kept) = super::recruiting::kept_men(w, j, |men| room_of(w, i, &men[pos.index()], me)) else {
+        return fresh();
+    };
+    if w.paid_memo.check {
+        assert_eq!(kept, fresh(), "kept room, {j} {i} {:?}", w.today);
+        w.paid_memo.checked[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    kept
+}
+
+/// Program `j`'s men in college as the public reads them, by position (or
+/// only at `only`): each man's read, his seasons left from next season (0
+/// in the portal) and his place in the people, in roster order.
+pub(crate) fn men_in(w: &World, j: usize, only: Option<Position>) -> Box<[Vec<(f64, u8, usize)>]> {
+    use super::eligibility as el;
+    let next = el::next_season(w);
+    let mut v = vec![Vec::new(); if only.is_some() { 1 } else { crate::positions::POSITION_COUNT }];
     for &k in &w.programs[j].roster {
         let q = &w.people[k];
-        if k == i || q.player.position != pos || q.stage != Stage::College {
+        let pos = q.player.position;
+        if q.stage != Stage::College || only.is_some_and(|o| o != pos) {
             continue;
         }
-        let left = left_at(w, q, arrive);
+        let left = if q.cal.portal.is_some() {
+            0
+        } else {
+            el::seasons_left(q, el::division_of(q, &w.programs), next).min(u8::MAX as u32) as u8
+        };
+        v[if only.is_some() { 0 } else { pos.index() }].push((read(w, q), left, k));
+    }
+    v.into_boxed_slice()
+}
+
+/// The room at `i`'s spot from the men there (`men_in`), against `me`.
+fn room_of(w: &World, i: usize, men: &[(f64, u8, usize)], me: f64) -> Room {
+    let pos = w.people[i].player.position;
+    let starters = crate::game::roster::starters(pos).max(1);
+    let mut r = Room { starters, playing: playing(pos, starters), ..Room::default() };
+    let next = super::eligibility::next_season(w);
+    let gone = (arrival(w, &w.people[i]) - next).max(0) as u32;
+    for &(x, now, k) in men {
+        if k == i {
+            continue;
+        }
+        let left = (now as u32).saturating_sub(gone).min(3) as u8;
         if left == 0 {
             r.leaving += 1;
         } else {
             r.staying += 1;
-            r.men.push(ahead(read(w, q), me));
+            r.men.push(ahead(x, me));
             r.left.push(left);
         }
     }
