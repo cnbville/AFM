@@ -17,6 +17,8 @@ const COLLEGE_TITLES_CSV: &str = include_str!("../../../../data/real-world/colle
 const COLLEGE_SEATS_CSV: &str = include_str!("../../../../data/real-world/college_seats.csv");
 const HS_STATES_CSV: &str = include_str!("../../../../data/real-world/hs_states.csv");
 const RIVALRIES_CSV: &str = include_str!("../../../../data/real-world/rivalries.csv");
+const LEAGUE_SCHEDULES_CSV: &str = include_str!("../../../../data/real-world/league_schedules.csv");
+const RIVALRY_HOSTS_CSV: &str = include_str!("../../../../data/real-world/rivalry_hosts.csv");
 const TALENT_CSV: &str = include_str!("../../../../data/real-world/talent_by_state.csv");
 const NFL_TEAMS_CSV: &str = include_str!("../../../../data/real-world/nfl_teams.csv");
 
@@ -303,6 +305,77 @@ impl RivalryPast {
     pub fn played(&self, season: i32) -> bool {
         season >= self.first && !self.pauses.contains(&season) && self.last.is_none_or(|l| season <= l)
     }
+}
+
+/// One part of a college league's real schedule format (`league_schedules.csv`).
+pub(crate) struct LeagueRow {
+    pub league: String,
+    pub first: i32,
+    /// The last season it held; none while it goes on.
+    pub last: Option<i32>,
+    pub kind: LeagueKind,
+    pub schools: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LeagueKind {
+    /// Schools that all play each other every year.
+    Division,
+    /// Two schools that play every year.
+    Annual,
+    /// The members in a stretch whose yearly games are all listed.
+    League,
+    /// The rotating opponents change every year.
+    Single,
+}
+
+impl LeagueRow {
+    pub fn holds(&self, season: i32) -> bool {
+        season >= self.first && self.last.is_none_or(|l| season <= l)
+    }
+}
+
+/// The real leagues' schedule formats, season by season.
+pub(crate) static LEAGUE_FORMS: LazyLock<Vec<LeagueRow>> = LazyLock::new(|| {
+    let t = Table::parse(LEAGUE_SCHEDULES_CSV);
+    let c = |n: &str| t.col(n);
+    let row = |r: &Vec<String>| LeagueRow {
+        league: r[c("league")].clone(),
+        first: r[c("first")].trim().parse().unwrap_or(HISTORY_FIRST),
+        last: r[c("last")].trim().parse().ok(),
+        kind: match r[c("kind")].trim() {
+            "division" => LeagueKind::Division,
+            "annual" => LeagueKind::Annual,
+            "league" => LeagueKind::League,
+            "single" => LeagueKind::Single,
+            k => panic!("league_schedules.csv: unknown kind {k}"),
+        },
+        schools: r[c("schools")].split(';').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+    };
+    t.rows.iter().map(row).collect()
+});
+
+/// From a season on, whether a rivalry's first listed school hosts in even years.
+type HostRows = Vec<(i32, bool)>;
+
+/// Each listed rivalry's real home sites (`rivalry_hosts.csv`).
+static RIVALRY_HOSTS: LazyLock<HashMap<(String, String), HostRows>> = LazyLock::new(|| {
+    let t = Table::parse(RIVALRY_HOSTS_CSV);
+    let (a, b, first, even) = (t.col("a"), t.col("b"), t.col("first"), t.col("even_host"));
+    let mut out: HashMap<(String, String), HostRows> = HashMap::new();
+    for r in &t.rows {
+        let from = r[first].trim().parse().unwrap_or(i32::MIN);
+        out.entry((r[a].clone(), r[b].clone())).or_default().push((from, r[even].trim() == "a"));
+    }
+    out
+});
+
+/// Whether the first listed school of a rivalry hosts it in even years, as
+/// of a season (true where the real sites aren't known).
+pub(crate) fn rivalry_even_host(a: &str, b: &str, season: i32) -> bool {
+    let rows = RIVALRY_HOSTS.get(&(a.to_string(), b.to_string()));
+    let held = rows.into_iter().flatten().filter(|r| r.0 <= season).max_by_key(|r| r.0);
+    held.is_none_or(|r| r.1)
 }
 
 /// Each rivalry's past by its two names (first listed, second listed).
