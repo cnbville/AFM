@@ -1419,6 +1419,11 @@ pub struct CalendarLog {
     /// (`portal_room`), among the decommits.
     #[serde(default)]
     pub commits_pushed: u32,
+    /// Commitments an AI staff dropped before signing day for a clearly
+    /// better recruit at their spot (`portal_room::moves_on`), among the
+    /// decommits.
+    #[serde(default)]
+    pub commits_outgrown: u32,
     /// Commitments ended because the school's class had no place for them
     /// (hands-on J16), counted in `decommits` too and never as flips.
     #[serde(default)]

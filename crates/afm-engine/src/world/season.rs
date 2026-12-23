@@ -424,6 +424,19 @@ pub(crate) fn program_chart(
     prog: &super::program::Program,
     order: &[(Position, Vec<u32>)],
 ) -> Vec<(usize, PlayingTime)> {
+    camp_chart(w, prog, &[], order)
+}
+
+/// `program_chart` with the men who arrive before fall camp in it
+/// (`coming`: signees and transfers not yet on the roster), so a chart read
+/// in spring has the roster the camp will have (the class plan's read of
+/// who leaves in the winter, `recruiting::roles_ahead`).
+pub(crate) fn camp_chart(
+    w: &World,
+    prog: &super::program::Program,
+    coming: &[usize],
+    order: &[(Position, Vec<u32>)],
+) -> Vec<(usize, PlayingTime)> {
     let year = w.year as u64;
     let seed = w.options.seed as u64;
     let people = &w.people;
@@ -431,6 +444,7 @@ pub(crate) fn program_chart(
     let mut entries: Vec<(usize, Position, f64)> = prog
         .roster
         .iter()
+        .chain(coming)
         .map(|&i| {
             let p = &people[i];
             let (class, _) = super::eligibility::college_class(p, next, next, prog.division);
