@@ -406,6 +406,8 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 
   So late in the season the share is at real, and in week 1 it is over real, not under: at the final cuts clubs keep too many undrafted rookies and too few drafted ones. Not traced. Real clubs then climb about 4 points by December as drafted men go on injured reserve and squad men come up; the world's share stays flat.
 
+  Traced and fixed 2026-12-23 (the final cut): every position kept exactly its `depth_slots` count, which adds up to 53, so every club's 53 was the same by position and a thin spot's undrafted rookie beat a deep spot's drafted one; the class model's rookie protection also kept too few late picks. Now each position keeps its fewest, the best of the rest fill the 53 on one scale up to each position's most, a rookie deal buys patience by round (`CUT_PATIENCE`) and squad men go through waivers first. On the seed 661 summer world's 2025 cut, read on the eve of week 1: drafted rookies on 53s 193 to 209, undrafted 89 to 63, picks on squads 36 to 20 (see [nfl.md](../reference/how-it-works/nfl.md), "Why the cut changed"). Sizes proposed, not confirmed. The share by week waits on a world played a year on.
+
   The checks now read the 53 against the 53 (`N4.undrafted`) and practice squads against practice squads (`N4.undrafted_squad`); the average age check had the same fault and reads real 27.2 on 1 January (the worlds 27.4). What is still off beside it: the reserve list holds 4.6 to 5.7 men a club (real 12.7), which is item 15's injuries (read on the stand-in, which makes no NFL game injuries; on the engine since item 15, 7.6 to 9.2 in week 18).
 
 **14. NIL is spread too evenly across a power roster.**
