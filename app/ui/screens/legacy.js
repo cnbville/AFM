@@ -408,7 +408,10 @@ const lgInsert = (html, piece) => {
   return m ? html.slice(0, m.index + m[0].length) + piece + html.slice(m.index + m[0].length) : piece + html;
 };
 function lgWrapStrip(scr) {
-  const base = screens[scr];
+  // A screen that draws tabs (hosts.js) keeps its page behind it: the strip
+  // goes on the page, once, not on the page and again above the tabs.
+  const on = typeof HOST_PAGE !== "undefined" && HOST_PAGE[scr] ? HOST_PAGE : screens;
+  const base = on[scr];
   if (!base || base.lgStrip) return;
   const wrapped = async (a) => {
     const html = await base(a);
@@ -420,7 +423,7 @@ function lgWrapStrip(scr) {
     return rows.length ? lgInsert(html, lgStrip(rows)) : html;
   };
   wrapped.lgStrip = true;
-  screens[scr] = wrapped;
+  on[scr] = wrapped;
 }
 // Home: what needs you (off course, at risk, still to be set), the next
 // verdict and the counts, with the whole board a click away.

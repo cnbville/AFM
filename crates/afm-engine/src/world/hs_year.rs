@@ -1498,7 +1498,7 @@ pub(crate) fn school_install(w: &World, h: usize, yours: bool) -> super::systems
 /// old one's playbook. Before camp, last season's stand.
 pub(crate) fn camp_install(w: &mut World) {
     use super::systems::{Kind, overlap};
-    let Some(h) = w.seat.filter(|s| s.level == crate::calendar::Level::HighSchool).and_then(|s| s.program) else {
+    let Some(h) = w.seat_school() else {
         return;
     };
     let season = w.season_now();

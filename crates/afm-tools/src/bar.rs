@@ -41,6 +41,8 @@ pub const REAL_HEAT: &str = include_str!("../../../data/real-world/coach_heat.js
 /// The real firings below the FBS (`scripts/coach_firings_lower.py`).
 pub const REAL_LOWER: &str = include_str!("../../../data/real-world/coach_firings_lower.json");
 pub const REAL_CHANGES: &str = include_str!("../../../data/real-world/coach_changes_lower.json");
+/// Real head coaches hired from the team's own staff, by why the job opened.
+pub const REAL_PROMOTIONS: &str = include_str!("../../../data/real-world/head_coach_promotions.json");
 
 pub fn real_lower() -> J {
     serde_json::from_str(REAL_LOWER).expect("coach_firings_lower.json parses")
@@ -1542,7 +1544,7 @@ pub fn changes_text(w: &World) -> String {
             let Some(l) = level(e).filter(|_| role == Role::HeadCoach) else { continue };
             // Where a new head coach came from, as Wikipedia's Previous
             // position reads (a season's hire in the window).
-            if from >= first && from <= last {
+            if from >= first && from <= last && !ended.contains("interim") {
                 let prev = i.checked_sub(1).map(|k| jobs[k]);
                 let g = match prev {
                     None => "new to coaching",
@@ -1639,7 +1641,8 @@ pub fn changes_text(w: &World) -> String {
         t,
         "\n### Where each new head coach came from\n\nReal below the FBS from the pages' Previous position \
          (`coach_changes_lower.json`; the FCS's older pages name few), the FBS from `coach_moves.json` (2021-2025: \
-         head coaches 49%, assistants 37%, the same school 9%, the NFL 5%).\n"
+         head coaches 49%, assistants 37%, the same school 9%, the NFL 5%; 14% from the same school over 2010-2025, \
+         `head_coach_promotions.json`).\n"
     );
     for (l, m) in &came {
         let all: u32 = m.values().sum();
@@ -1658,11 +1661,90 @@ pub fn changes_text(w: &World) -> String {
             let _ = writeln!(t, "  - real ({given:.0} named): {}", cells.join(", "));
         }
     }
+    t += &promotions_text(w, first, last, level);
     if !others.is_empty() {
         let mut v: Vec<_> = others.into_iter().collect();
         v.sort_by_key(|x| std::cmp::Reverse(x.1));
         let cells: Vec<String> = v.iter().take(10).map(|(k, n)| format!("{k} ({n})")).collect();
         let _ = writeln!(t, "\nOther endings: {}", cells.join("; "));
+    }
+    t
+}
+
+/// New head coaches from the team's own staff, by why the job opened
+/// (promotions from within): the man before him let go, or gone of his own
+/// accord.
+fn promotions_text(w: &World, first: i32, last: i32, level: impl Fn(Employer) -> Option<&'static str>) -> String {
+    let real: J = serde_json::from_str(REAL_PROMOTIONS).expect("head_coach_promotions.json parses");
+    // Each team's head coaches who left: (season, let go).
+    let mut left: HashMap<Employer, Vec<(i32, bool)>> = HashMap::new();
+    for s in w.coaches.iter().flat_map(|c| &c.history).filter(|s| s.role == Role::HeadCoach) {
+        if let Some(out) = out_of(s.ended).filter(|&o| o != Out::Other) {
+            left.entry(s.employer).or_default().push((s.to, out == Out::Forced));
+        }
+    }
+    // Level -> [let go, his own accord] -> (hires, own staff, of them position coaches).
+    let mut count: BTreeMap<&'static str, [(u32, u32, u32); 2]> = BTreeMap::new();
+    for c in &w.coaches {
+        let mut jobs: Vec<(Employer, Role, i32, &str)> =
+            c.history.iter().map(|s| (s.employer, s.role, s.from, s.ended)).collect();
+        jobs.extend(c.job.iter().map(|j| (j.employer, j.role, j.since, "")));
+        for (i, &(e, role, from, ended)) in jobs.iter().enumerate() {
+            // An interim the school passed over was never its hire.
+            let hired = role == Role::HeadCoach && !ended.contains("interim");
+            let Some(l) = level(e).filter(|_| hired && from >= first && from <= last) else { continue };
+            let before = left.get(&e).and_then(|v| v.iter().filter(|x| x.0 <= from).max_by_key(|x| x.0));
+            let Some(&(_, forced)) = before else { continue };
+            let prev = i.checked_sub(1).map(|k| jobs[k]).filter(|p| p.0 == e);
+            let n = &mut count.entry(l).or_default()[usize::from(!forced)];
+            n.0 += 1;
+            n.1 += u32::from(prev.is_some());
+            n.2 += u32::from(prev.is_some_and(|p| matches!(p.1, Role::PositionCoach(_))));
+        }
+    }
+    let mut t = String::from(
+        "\n### Promoted from the team's own staff, by why the job opened\n\nReal from `head_coach_promotions.json`; no \
+         count exists for the junior colleges and the high schools.\n\n| Level | Let go: hires | Own staff | Real | Left \
+         of his own accord: hires | Own staff | Real | All | Real | Position coaches among them |\n\
+         |---|---|---|---|---|---|---|---|---|---|\n",
+    );
+    let pct = |k: u32, n: u32| if n > 0 { format!("{:.0}%", 100.0 * f64::from(k) / f64::from(n)) } else { "-".into() };
+    for (l, [fired, gone]) in &count {
+        let key = match &l[2..] {
+            "FBS" => "fbs",
+            "FCS" => "fcs",
+            "Division II" => "d2",
+            "NAIA" => "naia",
+            "Division III" => "d3",
+            "NFL" => "nfl",
+            _ => "",
+        };
+        let share = |forced: Option<bool>| {
+            let (mut n, mut k) = (0.0, 0.0);
+            for (why, x) in real["levels"][key]["why"].as_object().into_iter().flatten() {
+                if why == "other" || forced.is_some_and(|f| f != (why == "forced")) {
+                    continue;
+                }
+                n += x["hires"].as_f64().unwrap_or(0.0);
+                k += x["own_staff"].as_f64().unwrap_or(0.0);
+            }
+            if n > 0.0 { format!("{:.0}%", 100.0 * k / n) } else { "-".to_string() }
+        };
+        let (n, own) = (fired.0 + gone.0, fired.1 + gone.1);
+        let _ = writeln!(
+            t,
+            "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+            &l[2..],
+            fired.0,
+            pct(fired.1, fired.0),
+            share(Some(true)),
+            gone.0,
+            pct(gone.1, gone.0),
+            share(Some(false)),
+            pct(own, n),
+            share(None),
+            pct(fired.2 + gone.2, own),
+        );
     }
     t
 }
