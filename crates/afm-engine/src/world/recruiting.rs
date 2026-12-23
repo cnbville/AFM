@@ -13528,7 +13528,7 @@ struct PaidReads {
     kept: Box<[Kept]>,
     /// Each program's men as the public reads them, by position, the first
     /// time a room there is asked for (`spot_room::men_in`).
-    men: Box<[std::sync::OnceLock<Box<[Vec<(f64, u8, usize)>]>>]>,
+    men: Box<[std::sync::OnceLock<super::spot_room::Men>]>,
 }
 
 /// One program's line, and its bids by recruit (`recruit_bid`), each

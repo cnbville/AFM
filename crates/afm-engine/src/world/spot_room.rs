@@ -422,10 +422,14 @@ fn room_against(w: &World, i: usize, j: usize, me: f64) -> Room {
     kept
 }
 
+/// One program's men as [`men_in`] reads them, by position: each man's
+/// read, his seasons left and his place in the people.
+pub(crate) type Men = Box<[Vec<(f64, u8, usize)>]>;
+
 /// Program `j`'s men in college as the public reads them, by position (or
 /// only at `only`): each man's read, his seasons left from next season (0
 /// in the portal) and his place in the people, in roster order.
-pub(crate) fn men_in(w: &World, j: usize, only: Option<Position>) -> Box<[Vec<(f64, u8, usize)>]> {
+pub(crate) fn men_in(w: &World, j: usize, only: Option<Position>) -> Men {
     use super::eligibility as el;
     let next = el::next_season(w);
     let mut v = vec![Vec::new(); if only.is_some() { 1 } else { crate::positions::POSITION_COUNT }];
