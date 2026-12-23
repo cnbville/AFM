@@ -6,7 +6,7 @@ The passing down's marks on the table that counts scrambles as passes (second an
 
 The test league (built like a world) checked over main fa3a169 on 2026-12-23, before it merged.
 
-The typical starter (a world's body and skills; how readily each level's passers throw deep) checked over main 69add7a on 2026-12-23, before it merged.
+The typical starter (a world's body and skills; how readily each level's passers throw deep) checked over main f62eaf0 on 2026-12-23, before it merged.
 
 The 2026 rule books and Texas's overtime (the rule books by season, the kickoff's setup zone and onside rules, challenges, the fair catch kick, targeting's carry-over) checked over main a3e35dc on 2026-12-22, before it merged.
 

@@ -6537,56 +6537,57 @@ Sizes proposed, not confirmed.
 
 **The cause.** `game::synthetic` took him as the mean of 64 teams scaled off one elite shape a position. Now he is the mean of 512 teams built like the test league (the class sim's men on a world's depth charts), kept in `crates/afm-engine/data/typical_men.csv` (`synthetic::Typical`; `league_check typical <file>` writes it, six minutes). Against the starters of worlds 661 and 659 his ratings were off by 5.4 points at the NFL and 7.1 at FBS; now by 1.3 and 1.0. `tests/fit_check.rs` fails once the class sim's high school starters sit more than 3 points off the file. The value tables' next man up, the man past a 53 and the starters' spread come from the same teams now (`fit/worth.rs`, `fit/tables.rs`), so the tables compare men of one kind.
 
-**One size was fitted to the wrong man.** With the right man in, FBS passers stopped throwing deep: 20+ yard throws fell from 13.8% to 10.8% (real 13.7%). Putting one position at a time back to the old man traced it to the receivers. The passer trusts a big, fast receiver in a tighter window downfield (`BIG_TRUST`, `DEEP_LEGS`), and every college receiver read as big and fast beside the old man, worth 0.76 and 0.74 of a window on each deep ball, with 0.16 more for the passer's arm. That was the only thing that made college passers throw deeper than the pros. The trust is now each level's own (`big_base`, `deep_base`), at what its men were worth over the old one. The NFL's don't move.
+**One size was fitted to the wrong man.** With the right man in, FBS passers stopped throwing deep: 20+ yard throws fell from 13.8% to 10.8% (real 13.7%; measured before the one-on-one deep ball merged, and from 15.5% to 12.7% after). Putting one position at a time back to the old man traced it to the receivers. The passer trusts a big, fast receiver in a tighter window downfield (`BIG_TRUST`, `DEEP_LEGS`), and every college receiver read as big and fast beside the old man, worth 0.76 and 0.74 of a window on each deep ball, with 0.16 more for the passer's arm. That was the only thing that made college passers throw deeper than the pros. The trust is now each level's own (`big_base`, `deep_base`), at what its men were worth over the old one. The NFL's don't move.
 
 | `big_base`, `deep_base` | NFL | FBS | FCS | Small colleges | High school |
 |---|---|---|---|---|---|
 | Before | 0.35, 0.1 | 0.35, 0.1 | 0.35, 0.1 | 0.35, 0.1 | 0, 0.1 |
 | Now | 0.35, 0.1 | -0.4, -0.8 | -0.65, -0.9 | -0.75, -1.05 | -0.4, -0.3 |
 
-**What it does** (`match_check`, 1,600 games; worlds 661 and 659 averaged, then the test league's seeds 1 and 2 averaged).
+**What it does** (`match_check`, 1,600 games, over main f62eaf0 with the one-on-one deep ball and the week's box in; worlds 661 and 659 averaged, then the test league's seeds 1 and 2 averaged).
 
 | NFL | Worlds before | Worlds now | Test league before | Test league now | Real |
 |---|---|---|---|---|---|
-| Points a team game | 24.5 | 25.8 | 23.5 | 26.1 | 22.5 |
-| Yards a carry | 5.06 | 5.15 | 4.91 | 5.08 | 4.50 |
-| Runs of 20+ | 2.5% | 2.7% | 2.4% | 2.6% | 2.8% |
-| Completion | 63.7% | 63.7% | 64.8% | 64.4% | 64.5% |
-| Yards an attempt | 7.07 | 7.15 | 7.04 | 7.22 | 7.05 |
-| Sacks a team game | 2.73 | 2.16 | 3.04 | 2.16 | 2.41 |
-| Pressure rate | 31.0% | 27.1% | 33.2% | 28.2% | 22.2% |
+| Points a team game | 25.4 | 26.6 | 24.5 | 25.6 | 22.5 |
+| Yards a carry | 5.09 | 5.18 | 4.93 | 4.95 | 4.50 |
+| Runs of 20+ | 2.4% | 2.8% | 2.6% | 2.5% | 2.8% |
+| Completion | 63.3% | 63.5% | 64.1% | 63.3% | 64.5% |
+| Yards an attempt | 7.21 | 7.32 | 7.16 | 7.10 | 7.05 |
+| Sacks a team game | 2.57 | 2.02 | 2.80 | 2.07 | 2.41 |
+| Pressure rate | 29.3% | 26.0% | 31.7% | 26.9% | 22.2% |
 
 | FBS | Worlds before | Worlds now | Test league before | Test league now | Real |
 |---|---|---|---|---|---|
-| Points a team game | 27.2 | 26.3 | 26.6 | 25.6 | 27.0 |
-| Yards a carry | 5.85 | 5.72 | 5.55 | 5.43 | 5.12 |
-| Long runs (explosive) | 16.6% | 15.9% | 14.9% | 14.4% | 14.5% |
-| Completion | 58.2% | 58.5% | 60.2% | 60.3% | 60.6% |
-| Yards an attempt | 7.36 | 7.13 | 7.54 | 7.34 | 7.29 |
-| Sacks a team game | 2.45 | 2.02 | 2.50 | 2.10 | 2.00 |
-| Pressure rate | 33.2% | 34.0% | 33.3% | 33.7% | - |
+| Points a team game | 27.8 | 26.9 | 27.1 | 26.2 | 27.0 |
+| Yards a carry | 5.84 | 5.76 | 5.63 | 5.42 | 5.12 |
+| Long runs (explosive) | 16.6% | 16.1% | 15.3% | 14.5% | 14.5% |
+| Completion | 58.3% | 58.3% | 59.9% | 59.7% | 60.6% |
+| Yards an attempt | 7.50 | 7.25 | 7.60 | 7.43 | 7.29 |
+| Throws of 20+ yards | 15.5% | 14.4% | 14.2% | 13.3% | 13.7% |
+| Sacks a team game | 2.34 | 1.96 | 2.38 | 2.04 | 2.00 |
+| Pressure rate | 31.8% | 33.0% | 32.1% | 32.8% | - |
 
 | High school | Worlds before | Worlds now | Test league before | Test league now | Real |
 |---|---|---|---|---|---|
-| Points a team game | 20.9 | 21.5 | 20.3 | 20.5 | 26.4 |
-| Yards a carry | 6.48 | 6.37 | 6.43 | 6.32 | - |
-| Completion | 55.0% | 56.1% | 56.0% | 56.7% | 56.3% |
-| Yards an attempt | 6.54 | 6.43 | 6.59 | 6.43 | 7.85 |
-| Sacks a team game | 2.81 | 2.04 | 3.09 | 2.26 | 1.08 |
-| Pressure rate | 38.5% | 35.8% | 42.5% | 39.6% | - |
+| Points a team game | 21.2 | 21.8 | 20.4 | 20.7 | 26.4 |
+| Yards a carry | 6.47 | 6.36 | 6.44 | 6.29 | - |
+| Completion | 54.0% | 55.2% | 55.0% | 56.2% | 56.3% |
+| Yards an attempt | 6.50 | 6.47 | 6.55 | 6.48 | 7.85 |
+| Sacks a team game | 2.71 | 2.02 | 3.01 | 2.21 | 1.08 |
+| Pressure rate | 37.5% | 35.5% | 41.6% | 38.9% | - |
 
-Over 16 of the NFL's numbers the mean miss from real goes from 13.6% to 13.4%, over 10 of FBS's from 9.7% to 7.3%, and over 5 of high school's from 54% to 38% (the worlds' teams).
+Mean miss from real, on the worlds' teams: FBS 9.3% to 7.4% (10 numbers), high school 52% to 38% (5), the NFL 13.1% to 14.6% (16). So college and high school move toward real and the NFL gives a little back: its pressures come closer, its sacks go from a little over to a little under, and its points rise. On main two merges earlier the NFL held (13.6% to 13.4%).
 
 **Why NFL points rise.** Nearly all of it is the sacks: with the passer and the line put back to the old men, sacks go back up by 0.43 and points down by 0.9. The old typical tackle was too skilled and too weak, so a career's linemen read as poor blockers. The extra sacks were hiding runs and passes that already gained too much; no size here was fitted to the wrong man at the NFL, so none was moved.
 
 **Old saves.** A save keeps each league's typical safety read for the season (`LeagueMen::hit`), about the old man. It is read as none now, so the level's typical hitter stands in until the next season's table (`HIT_ABOUT`).
 
 **Measure these again** (nothing below was moved here; most to gain first):
-1. NFL runs: 5.15 yards a carry on the worlds' clubs, real 4.50, and with them points (25.8, real 22.5).
-2. NFL pass rush: a pressure on 27.1% of dropbacks (real 22.2%) that ends in a sack 22% of the time (real 28%).
-3. High school passing: 2.0 sacks a team game (real 1.1) and 6.4 yards an attempt (real 7.85), so 21.5 points (real 26.4).
-4. The play-call table (`call_values.csv`): measured again on today's typical team at 2,000 snaps, a cell sits 1.6 yards off the one in the game on average (they agree at 0.82). Play-action levels, flood and dagger are worth 2 to 3.4 yards less than coordinators believe; the bubble RPO, jet sweep and speed option about 2 more. The roster's lean on each call (`roster_values.csv`) comes from the same team.
-5. FBS interceptions: 0.57 a team game, real 0.80.
+1. NFL runs: 5.18 yards a carry on the worlds' clubs, real 4.50, and with them points (26.6, real 22.5).
+2. NFL pass rush: a pressure on 26.0% of dropbacks (real 22.2%) that ends in a sack 22% of the time (real 28%), so 2.02 sacks (real 2.41).
+3. High school passing: 2.0 sacks a team game (real 1.1) and 6.5 yards an attempt (real 7.85), so 21.8 points (real 26.4).
+4. The play-call table (`call_values.csv`): measured again on today's typical team at 2,000 snaps, a cell sits 1.6 yards off the one in the game on average (they agree at 0.82). Play-action levels, the slot wheel, play-action Texas and flood are worth 2 to 3 yards less than coordinators believe; the bubble RPO, jet sweep and speed option about 2 more. The roster's lean on each call (`roster_values.csv`) comes from the same team.
+5. FBS interceptions: 0.56 a team game, real 0.80.
 6. Scheme fit (`fit_values.csv`): priced on the old typical team, whose ratings were 5 to 7 points off a world's. The value tables measure themselves again at night.
 7. The analysts' models: expected yards a carry sit 0.24 (NFL) to 0.42 (small colleges) under what the engine gains, expected completions 1.1 (NFL) and 1.8 points (FBS) over, high school's now within 0.4; expected yards after the catch 0.6 over at FCS; expected pass rate 3.0 points over at FBS and 1.0 in the NFL. The decision tables weren't read.
 
