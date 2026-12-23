@@ -278,3 +278,109 @@ fn one_sideline_word_comes_to_you_at_a_stoppage() {
 /// did).
 const J24_SEED: u32 = 502;
 const J24_SEEDS: u32 = 40;
+
+/// Your own lineup during a game (game day topics 5 and 8, `game::pull`):
+/// the man you sit is off the field, the one you name plays, and he comes
+/// back when you say so or when his series is over. The answers alone
+/// rebuild the game.
+#[test]
+fn you_change_quarterbacks_and_rest_a_back_during_the_game() {
+    use crate::game::pull::{Change, Span, State, Why};
+    use crate::positions::Position;
+    let level = Level::NFL;
+    let (home, away) = teams(level, 21);
+    let setup = GameSetup::new(&home, &away, level, 21);
+    let settings = Settings { stop: StopMode::EverySnap, ..Settings::default() };
+    let mut live = LiveGame::new(home.clone(), away.clone(), Params::of(&setup), 0, settings);
+    let mut step = live.run();
+    let (mut qbs, mut rb, mut again) = (None, None, false);
+    while let Some(p) = step.pending.clone() {
+        let first = |pos: Position, skip: usize| {
+            p.men.iter().filter(|m| m.pos == pos && m.state == State::Up).nth(skip).map(|m| m.id)
+        };
+        let input = match p.ask {
+            Ask::Snap if qbs.is_none() => {
+                let pair = (first(Position::QB, 0).unwrap(), first(Position::QB, 1).unwrap());
+                qbs = Some(pair);
+                Input::Lineup(Change::Swap { out: pair.0, inn: Some(pair.1), span: Span::Game, why: Why::Struggling })
+            }
+            Ask::Snap if rb.is_none() => {
+                let id = first(Position::RB, 0).unwrap();
+                rb = Some((id, step.result.stats.team[0].drives));
+                Input::Lineup(Change::Swap { out: id, inn: None, span: Span::Series, why: Why::Rest })
+            }
+            Ask::Halftime if !again => {
+                again = true;
+                assert!(p.men.iter().any(|m| Some(m.id) == qbs.map(|q| q.0) && m.state == State::Sat));
+                Input::Lineup(Change::Back { id: qbs.unwrap().0 })
+            }
+            _ => Input::Staff,
+        };
+        step = live.answer(input);
+    }
+    let s = &step.result.stats;
+    let (one, two) = qbs.unwrap();
+    let by = |id: u32, half: bool| {
+        s.plays.iter().filter(|r| r.offense == 0 && r.passer == Some(id) && (r.quarter <= 2) == half).count()
+    };
+    assert_eq!(by(one, true), 0, "the man you sat threw in the first half");
+    assert!(by(two, true) > 5, "the man you put in never played");
+    assert!(by(one, false) > 5, "he never came back");
+    let qb = s.subs.iter().find(|n| n.out == one).expect("your change is on the record");
+    assert!(qb.yours && qb.inn == Some(two) && qb.back.is_some());
+    let (rb, _) = rb.unwrap();
+    let rest = s.subs.iter().find(|n| n.out == rb && n.why == Why::Rest).unwrap();
+    let back = rest.back.expect("he comes back after his series");
+    let on = |r: &&crate::game::stats::PlayRecord| r.offense == 0 && r.on_field[0].contains(&rb);
+    assert!(s.plays.iter().filter(|r| r.n > rest.play && r.n <= back).filter(on).count() == 0);
+    assert!(s.plays.iter().filter(|r| r.n > back).filter(on).count() > 0);
+    let mut again = live.clone();
+    again.ctl.settings.stop = StopMode::Off;
+    same(&step.result, &again.run().result);
+}
+
+/// Your staff's own change waits for you at a stop: leave the snap to the
+/// staff and it's made, keep him in and it isn't. A man who was sat for the
+/// game stays off the field, on every team.
+#[test]
+fn your_staff_asks_before_it_benches_a_man() {
+    use crate::game::pull::{Change, Span};
+    let level = Level::FBS;
+    let (mut asked, mut sat) = (false, 0);
+    for seed in 0..60u64 {
+        let (home, away) = teams(level, 300 + seed as u32);
+        let setup = GameSetup::new(&home, &away, level, 900 + seed);
+        let whole = play_game(&setup);
+        for n in whole.stats.subs.iter().filter(|n| n.span == Span::Game && n.back.is_none() && n.inn.is_some()) {
+            sat += 1;
+            let later = |r: &&crate::game::stats::PlayRecord| r.n > n.play + 1 && r.garbage[n.team as usize] == 0;
+            let side = |r: &crate::game::stats::PlayRecord| (r.offense != n.team as usize) as usize;
+            let on = whole.stats.plays.iter().filter(later).filter(|r| r.on_field[side(r)].contains(&n.out)).count();
+            assert_eq!(on, 0, "{:?} is on the field after he was sat", n);
+        }
+        if asked || !whole.stats.subs.iter().any(|n| n.team == 0) {
+            continue;
+        }
+        let settings = Settings { stop: StopMode::EverySnap, ..Settings::default() };
+        let mut live = LiveGame::new(home.clone(), away.clone(), Params::of(&setup), 0, settings);
+        let mut step = live.run();
+        while let Some(p) = step.pending.clone() {
+            if let Some(o) = p.offers.first().copied() {
+                asked = true;
+                let before = step.result.stats.subs.len();
+                let mut stay = live.clone();
+                let kept = stay.answer(Input::Lineup(Change::Keep { id: o.out }));
+                let open = kept.pending.expect("the same snap asks again");
+                assert!(open.offers.iter().all(|x| x.out != o.out));
+                assert_eq!(kept.result.stats.subs.len(), before);
+                let made = live.answer(Input::Staff);
+                let n = made.result.stats.subs.iter().find(|n| n.out == o.out).expect("your staff made it");
+                assert!(!n.yours && n.inn == o.inn);
+                break;
+            }
+            step = live.answer(Input::Staff);
+        }
+    }
+    assert!(asked, "no staff wanted a change in sixty games");
+    assert!(sat > 0);
+}

@@ -1040,6 +1040,7 @@ fn moods(w: &World, id: u32, out: &mut Vec<String>) {
             (Reason::Discipline, false) => "you felt the coach treated you unfairly over discipline",
             (Reason::Praise, _) => "the coach praised you in public",
             (Reason::Benched, _) => "the coach benched you",
+            (Reason::CameIn, _) => "the coach put you in when it mattered",
             (Reason::TeamTalk, true) => "the coach's team talk got to you",
             (Reason::TeamTalk, false) => "you didn't buy the coach's team talk",
             (Reason::FirstMeeting, true) => "the coach's first team meeting got to you",

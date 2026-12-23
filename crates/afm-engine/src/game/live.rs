@@ -328,6 +328,9 @@ pub enum Input {
     /// unsportsmanlike flag on your sideline, 15 yards from the succeeding
     /// spot; the snap then asks again.
     BenchFlag,
+    /// A change of your lineup (topics 5 and 8, `pull`): sit a man, put one
+    /// back, or turn down your staff's change; the snap asks again.
+    Lineup(super::pull::Change),
 }
 
 /// The kinds of points where you may decide.
@@ -405,6 +408,14 @@ pub struct Pending {
     /// At halftime: the talk you gave, once you gave it (dialogue D5).
     #[serde(default)]
     pub talked: Option<super::talk::Pick>,
+    /// The changes your staff wants to the unit on the field (both at
+    /// halftime): made if you leave the call to it, turned down when you
+    /// call the snap yourself.
+    #[serde(default)]
+    pub offers: Vec<super::pull::Offer>,
+    /// Your men for the lineup picker, by position in the chart's order.
+    #[serde(default)]
+    pub men: Vec<super::pull::Man>,
 }
 
 /// A player waiting for a word (dialogue D6). At most one comes to you at a
@@ -467,6 +478,8 @@ pub struct StopCtx {
     /// The one word at this stoppage that comes to you is waiting
     /// (dialogue D6, lane J24).
     pub word: bool,
+    /// Your staff wants to change the lineup (`pull`).
+    pub pull: bool,
 }
 
 impl Control {
@@ -496,9 +509,9 @@ impl Control {
                 if s.stop == StopMode::EverySnap || self.take_next {
                     return true;
                 }
-                // A player waiting for a word stops it when you take the
-                // decisions (dialogue D6).
-                if c.word && s.situations.decisions {
+                // A player waiting for a word (dialogue D6), or a change your
+                // staff wants, stops it when you take the decisions.
+                if (c.word || c.pull) && s.situations.decisions {
                     return true;
                 }
                 let t = &s.situations;

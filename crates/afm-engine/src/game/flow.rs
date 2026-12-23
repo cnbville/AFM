@@ -13,6 +13,7 @@ use super::live::{
     self, Ask, CloseCall, Control, Input, Officiating, Pending, Replay, Reviewer, StopCtx, Tempo, TossChoice, View,
 };
 use super::playbook::*;
+use super::pull::{self, Change, Offer, Span, Today, Why};
 use super::roster::*;
 use super::roster_fit;
 use super::rules::{FirstDownStop, Overtime, Rules};
@@ -560,7 +561,20 @@ struct Side<'a> {
     mem: Memory,
     /// The head coach's read of a decided game, and who sits because of it.
     coach: garbage::Coach,
+    rest: Vec<bool>,
+    /// Who sits by a change made during this game (`pull`), and everyone
+    /// off the field for either reason.
+    sat: Vec<bool>,
     benched: Vec<bool>,
+    /// The changes in force, in the order they were made, and the chart as
+    /// it stood at kickoff once there has been one.
+    subs: Vec<Sub>,
+    base: Option<Box<Chart>>,
+    /// What his staff has seen of each man today, as it stood when it last
+    /// looked at him, and what he had cost when it last decided on him.
+    today: Vec<Today>,
+    looked: Vec<Today>,
+    settled: Vec<f64>,
     /// Can't substitute this snap (the offense went no-huddle).
     frozen: bool,
     /// Per player, the spots he knows (bits of `Spot`): his listed spots,
@@ -625,6 +639,31 @@ struct Side<'a> {
     /// Each player's small mistakes today with their plays, for the card
     /// that names what a pattern word counts (lane J24).
     slips: Vec<Vec<(super::talk::Slip, u32)>>,
+}
+
+/// A change of the lineup in force (`pull`): who sits, who took his place,
+/// the last of his unit's series he misses (none: the game) and its note on
+/// the game's record.
+#[derive(Clone, Copy)]
+struct Sub {
+    out: usize,
+    inn: Option<usize>,
+    until: Option<u32>,
+    note: usize,
+}
+
+/// The parts of a side's chart a change moves, as they stood at kickoff.
+#[derive(Clone)]
+struct Chart {
+    depth: Depth,
+    rated: [Vec<f64>; crate::positions::POSITION_COUNT],
+    job: Vec<Option<Spot>>,
+    line: Vec<Option<ORole>>,
+}
+
+/// Offense's men by position (a kicker counts with them).
+fn on_offense(pos: Position) -> bool {
+    !matches!(pos, Position::EDGE | Position::DT | Position::LB | Position::CB | Position::S)
 }
 
 /// Blitz rate added per 10 lb of named linebacker and of named corner
@@ -761,7 +800,14 @@ impl<'a> Side<'a> {
             timeouts,
             mem: Memory::default(),
             coach: garbage::Coach::default(),
+            rest: vec![false; n],
+            sat: vec![false; n],
             benched: vec![false; n],
+            subs: Vec::new(),
+            base: None,
+            today: vec![Today::default(); n],
+            looked: vec![Today::default(); n],
+            settled: vec![0.0; n],
             frozen: false,
             familiar,
             job,
@@ -817,6 +863,79 @@ impl<'a> Side<'a> {
         }
     }
 
+    /// The chart with this game's changes on it: the kickoff's, then each
+    /// change in the order it was made. The man coming in takes the other's
+    /// place on the list and his job; the man coming out sits.
+    fn reseat(&mut self) {
+        let base = self.base.get_or_insert_with(|| {
+            Box::new(Chart {
+                depth: self.depth.clone(),
+                rated: self.rated.clone(),
+                job: self.job.clone(),
+                line: self.line.clone(),
+            })
+        });
+        let Chart { depth, rated, job, line } = (**base).clone();
+        (self.depth, self.rated, self.job, self.line) = (depth, rated, job, line);
+        self.sat.fill(false);
+        for k in 0..self.subs.len() {
+            let Sub { out, inn, .. } = self.subs[k];
+            self.sat[out] = true;
+            let Some(inn) = inn else { continue };
+            let pos = self.team.players[out].position;
+            let list = &mut self.depth.at[pos.index()];
+            if let Some(a) = list.iter().position(|&i| i == out) {
+                match list.iter().position(|&i| i == inn) {
+                    Some(b) => list.swap(a, b),
+                    None => list.insert(a, inn),
+                }
+                self.rated[pos.index()] = list.iter().map(|&i| self.team.players[i].overall_at(pos)).collect();
+            }
+            if self.job[out].is_some() {
+                self.job[inn] = self.job[out];
+            }
+            if self.line[out].is_some() {
+                self.line[inn] = self.line[out];
+            }
+        }
+        self.sit();
+    }
+
+    /// Who is off the field: resting in a decided game, or sat.
+    fn sit(&mut self) {
+        for i in 0..self.benched.len() {
+            self.benched[i] = self.rest[i] || self.sat[i];
+        }
+    }
+
+    /// The chart as it stood at kickoff.
+    fn first_chart(&self) -> &Depth {
+        self.base.as_ref().map_or(&self.depth, |b| &b.depth)
+    }
+
+    /// The man who would come in for him: the next on his position's list
+    /// who isn't starting.
+    fn next_up(&self, i: usize) -> Option<usize> {
+        let pos = self.team.players[i].position;
+        let list = self.depth.list(pos);
+        let at = list.iter().position(|&j| j == i)?;
+        let from = crate::league::depth_slots(pos).starters.max(at + 1);
+        list.iter().skip(from).copied().find(|&j| self.can_go(j))
+    }
+
+    /// The man back for punts: the chart's returner, else the next return
+    /// man, receiver or corner who can go.
+    fn punt_man(&self) -> usize {
+        let up = |i: &usize| !self.out[*i] && !self.sat[*i];
+        std::iter::once(&self.depth.punt_returner)
+            .chain(&self.depth.kick_returners)
+            .chain(self.depth.list(Position::WR).iter().rev())
+            .chain(self.depth.list(Position::CB))
+            .copied()
+            .find(up)
+            .unwrap_or(self.depth.punt_returner)
+    }
+
     /// He has played his snap limit (G17): he stays on the sideline.
     fn spent(&self, i: usize) -> bool {
         self.snaps[i] >= self.limit[i]
@@ -849,7 +968,8 @@ impl<'a> Side<'a> {
         let mut used = Vec::new();
         let mut on = Vec::new();
         if receiving {
-            let rets = self.depth.kick_returners.iter().copied().filter(|&i| !self.out[i]).collect::<Vec<_>>();
+            let up = |i: &usize| !self.out[*i] && !self.sat[*i];
+            let rets = self.depth.kick_returners.iter().copied().filter(up).collect::<Vec<_>>();
             on.extend(rets.iter().take(1));
         } else {
             on.push(self.kickoff_kicker());
@@ -1601,7 +1721,7 @@ impl<'a> Side<'a> {
 
     /// The first player on a list who is still in the game.
     fn first_up(&self, list: &[usize]) -> Option<usize> {
-        list.iter().copied().find(|&i| !self.out[i])
+        list.iter().copied().find(|&i| !self.out[i] && !self.sat[i])
     }
 
     /// The best leg left in the game at a kicking job.
@@ -1791,6 +1911,14 @@ struct Game<'a> {
     /// The one word that comes to you at this stoppage, the costliest
     /// (lane J24): its player's id, chosen when the plays are read.
     word_pick: Option<u32>,
+    /// Changing the lineup (`pull`): the plays read into each man's day so
+    /// far, the drive each side's offense and defense was last looked at,
+    /// the changes each staff wants that haven't been made or turned down,
+    /// and how much surer each has to be to change quarterbacks again.
+    seen: usize,
+    looks: [[u32; 2]; 2],
+    offers: [Vec<Offer>; 2],
+    qb_changes: [u8; 2],
 }
 
 /// Whether a plan's "if they do this" line (`roster::IFS`) shows in a
@@ -2108,6 +2236,10 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         scanned: 0,
         drive_fouls: Vec::new(),
         word_pick: None,
+        seen: 0,
+        looks: [[0; 2]; 2],
+        offers: [Vec::new(), Vec::new()],
+        qb_changes: [0; 2],
     };
     if let Some(c) = g.ctl.as_mut() {
         c.asked = 0;
@@ -2460,8 +2592,9 @@ impl<'a> Game<'a> {
             let before = self.sides[t].coach.read;
             let read = self.sides[t].coach.review(z, self.quarter, &habits, &mut self.mind);
             if read.rest_back != before.rest_back || read.step != before.step {
-                let benched = garbage::benched(&self.sides[t].depth, self.sides[t].team.players.len(), &read);
-                self.sides[t].benched = benched;
+                let side = &mut self.sides[t];
+                side.rest = garbage::benched(side.first_chart(), side.team.players.len(), &read);
+                side.sit();
             }
             if read.step != before.step {
                 let side = &self.sides[t];
@@ -2531,11 +2664,11 @@ impl<'a> Game<'a> {
         let side = &self.sides[rec];
         let ps = &side.team.players;
         let (ret, front) = if punt {
-            let mut used = vec![side.depth.punt_returner];
+            let mut used = vec![side.punt_man()];
             let mut front = side.cover_pick(Position::LB, 3, &mut used);
             front.extend(side.cover_pick(Position::DT, 2, &mut used));
             front.extend(side.cover_pick(Position::EDGE, 2, &mut used));
-            (Some(side.depth.punt_returner), front)
+            (Some(side.punt_man()), front)
         } else {
             let on = side.kick_unit(true, self.rules().code.players as usize);
             (on.first().copied(), on.into_iter().skip(1).take(5).collect())
@@ -2941,7 +3074,15 @@ impl<'a> Game<'a> {
             2 => {
                 // Halftime (topic 9): one stop with no clock. Your talk
                 // (dialogue D5) comes first and the stop asks again.
+                // Both staffs look at their lineups first (`pull`): what
+                // yours wants to change waits for you here.
+                self.read_day();
+                for k in 0..2 {
+                    self.look_over(k, true, true);
+                    self.look_over(k, false, true);
+                }
                 let mut again = false;
+                let mut stay = false;
                 let mut talked: Option<super::talk::Pick> = None;
                 loop {
                     match self.ask(Ask::Halftime, again) {
@@ -2957,8 +3098,10 @@ impl<'a> Game<'a> {
                             self.room_talk(k, super::talk::Moment::Halftime { margin }, Some(pick), &tilts);
                             talked = Some(pick);
                         }
+                        Some(Input::Lineup(c)) => self.your_change(self.ctl_team(), c, false),
                         Some(Input::Halftime(pc)) => {
                             self.apply_plan(self.ctl_team(), pc);
+                            stay = true;
                             break;
                         }
                         Some(Input::Talk(_)) | Some(Input::Speech { .. }) => {}
@@ -2971,6 +3114,11 @@ impl<'a> Game<'a> {
                     p.talked = talked;
                     self.hold(p);
                     return;
+                }
+                for k in 0..2 {
+                    let made = !(stay && k == self.ctl_team());
+                    self.settle_offers(k, true, made, false);
+                    self.settle_offers(k, false, made, false);
                 }
                 // Every head coach who hasn't talked does now.
                 for k in 0..2 {
@@ -4519,6 +4667,13 @@ impl<'a> Game<'a> {
         // word on the sideline (dialogue D6).
         self.scan_mistakes();
         self.pick_your_word();
+        // Who sits and who plays (`pull`): men whose series on the bench is
+        // over go back, and both staffs look at their men on a new drive.
+        self.read_day();
+        for k in 0..2 {
+            self.bring_back(k);
+            self.look_over(k, k == self.poss, false);
+        }
         // The fourth-down play in place of an onside kick (X7) is this snap only.
         let must_go = std::mem::take(&mut self.must_go);
         self.mark = (false, false, false, String::new());
@@ -4534,6 +4689,7 @@ impl<'a> Game<'a> {
                     Some(Input::Word { id, pick }) => self.your_word(self.poss, id, pick, 1.0),
                     Some(Input::Said { id, pick, share }) => self.your_word(self.poss, id, pick, share),
                     Some(Input::BenchFlag) => self.bench_flag(self.poss),
+                    Some(Input::Lineup(c)) => self.your_change(self.poss, c, true),
                     Some(Input::Tempo(t)) => {
                         self.tempo = t;
                         let name = match t {
@@ -4551,6 +4707,8 @@ impl<'a> Game<'a> {
                 again = true;
             }
         }
+        let made = !matches!(self.snap_input, Some(Input::Call { .. }));
+        self.settle_offers(self.poss, true, made, true);
         // Your own choice on this snap: it replaces the staff's automatic
         // ones (the kick at the end of a half, the kneel, the spike).
         let (yours_fourth, yours_call) = match &self.snap_input {
@@ -5536,7 +5694,7 @@ impl<'a> Game<'a> {
         // The long snapper is the unit's center and covers down the middle lane.
         kick_on.insert(5.min(kick_on.len()), sn);
         let opp = &self.sides[d];
-        let pr = opp.depth.punt_returner;
+        let pr = opp.punt_man();
         let mut ret_on = vec![pr];
         let mut used2 = vec![pr];
         ret_on.extend(opp.cover_pick(Position::CB, 2, &mut used2));
@@ -6836,6 +6994,7 @@ impl<'a> Game<'a> {
         call.formation.personnel = call.formation.personnel.for_players(self.rules().code.players);
         // Your defense: what they sent on is all you see before you call.
         let dinput = if self.user_is(1 - o) { self.ask_defense() } else { None };
+        self.settle_offers(1 - o, false, !matches!(dinput, Some(Input::Call { .. })), true);
         let qb_watch = qb.map_or(0.0, |i| qb_spy(&self.sides[o].team.players[i]));
         let hitter = self.sides[1 - o].safety_hitter(self.rules().level);
         let heavy = self.sides[1 - o].blitz_lean(self.rules().level);
@@ -6894,6 +7053,7 @@ impl<'a> Game<'a> {
                 Some(Input::Word { id, pick }) => self.your_word(d, id, pick, 1.0),
                 Some(Input::Said { id, pick, share }) => self.your_word(d, id, pick, share),
                 Some(Input::BenchFlag) => self.bench_flag(d),
+                Some(Input::Lineup(c)) => self.your_change(d, c, true),
                 Some(Input::Tempo(_)) => {}
                 other => return other,
             }
@@ -8997,6 +9157,7 @@ impl<'a> Game<'a> {
             goal_to_go: yl <= 10.0 && self.togo >= yl - 0.01,
             trailing: self.ctl_team() < 2 && self.diff(self.ctl_team()) < 0,
             word: self.your_word_due().is_some(),
+            pull: false,
         }
     }
 
@@ -9008,7 +9169,8 @@ impl<'a> Game<'a> {
         if self.paused {
             return None;
         }
-        let sc = self.stop_ctx();
+        let mut sc = self.stop_ctx();
+        sc.pull = !self.offers_at(ask).is_empty();
         let ctl = self.ctl.as_mut()?;
         let a = ctl.asked;
         ctl.asked += 1;
@@ -9089,8 +9251,13 @@ impl<'a> Game<'a> {
             fg_make: None,
             words: Vec::new(),
             talked: None,
+            offers: self.offers_at(ask),
+            men: Vec::new(),
         };
         let k = self.ctl_team();
+        if matches!(ask, Ask::Snap | Ask::Defense | Ask::Halftime) {
+            p.men = self.men(k);
+        }
         // One word comes to you at a stoppage, the costliest (lane J24);
         // the others' position coaches have theirs before the snap.
         if matches!(ask, Ask::Snap | Ask::Defense)
@@ -10061,6 +10228,10 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         scanned: 0,
         drive_fouls: Vec::new(),
         word_pick: None,
+        seen: 0,
+        looks: [[0; 2]; 2],
+        offers: [Vec::new(), Vec::new()],
+        qb_changes: [0; 2],
     };
     g.stats.quarters.push([0, 0]);
     g
@@ -10829,5 +11000,308 @@ impl<'a> Game<'a> {
             Position::K | Position::P | Position::LS => 2,
         };
         self.due.push(super::talk::WordDue { team: t, id, mistake, play, unit });
+    }
+}
+
+/// Changing the lineup during a game (game day topics 5, 8 and 9; what a
+/// staff goes by is in `pull`).
+impl Game<'_> {
+    /// Reads the plays since the last look into each man's day.
+    fn read_day(&mut self) {
+        let from = std::mem::replace(&mut self.seen, self.stats.plays.len());
+        let sides = &mut self.sides;
+        for r in &self.stats.plays[from..] {
+            pull::read(r, &mut |id, f| {
+                for side in sides.iter_mut() {
+                    if let Some(i) = side.team.players.iter().position(|p| p.id == id) {
+                        f(&mut side.today[i]);
+                        return;
+                    }
+                }
+            });
+        }
+    }
+
+    /// How many series side `k`'s offense or defense has had.
+    fn series_of(&self, k: usize, offense: bool) -> u32 {
+        self.stats.team[if offense { k } else { 1 - k }].drives
+    }
+
+    /// The men whose time on the bench is over go back in: their series is
+    /// done, or the man who took the place got hurt.
+    fn bring_back(&mut self, k: usize) {
+        while let Some(at) = self.sides[k].subs.iter().position(|s| {
+            let side = &self.sides[k];
+            let unit = on_offense(side.team.players[s.out].position);
+            s.until.is_some_and(|u| self.series_of(k, unit) > u)
+                || (s.inn.is_some_and(|i| side.out[i]) && !side.out[s.out])
+        }) {
+            self.put_back(k, at);
+        }
+    }
+
+    fn put_back(&mut self, k: usize, at: usize) {
+        let sub = self.sides[k].subs.remove(at);
+        self.stats.subs[sub.note].back = Some(self.n);
+        self.sides[k].reseat();
+        self.log(k, format!("#{} is back in.", self.sides[k].team.players[sub.out].id));
+    }
+
+    /// A staff looks over its offense or its defense, once a drive and at
+    /// halftime, and what it wants to change waits as an offer. A decided
+    /// game has its own rules (`garbage`), and overtime is no time to
+    /// change.
+    fn look_over(&mut self, k: usize, offense: bool, halftime: bool) {
+        let series = self.series_of(k, offense);
+        if !halftime {
+            if self.looks[k][offense as usize] == series {
+                return;
+            }
+            self.looks[k][offense as usize] = series;
+        }
+        if self.ot || self.sides[k].coach.read.step > 0 {
+            return;
+        }
+        let side = &self.sides[k];
+        let st = &side.team.staff;
+        let look = pull::Look {
+            level: self.rules().level,
+            halftime,
+            quarter: self.quarter,
+            margin: self.diff(k),
+            hot_seat: self.s.context[k].hot_seat,
+            gm: st.game_management,
+            strict: st.strictness,
+            seed: self.s.seed.rotate_left(17) ^ k as u64,
+            changes: self.qb_changes[k],
+        };
+        let mut offers: Vec<Offer> = Vec::new();
+        for i in 0..side.team.players.len() {
+            let p = &side.team.players[i];
+            let pos = p.position;
+            // Kickers have their own talks; a man your word keeps on the
+            // field (the promises on usage) stays on it.
+            if on_offense(pos) != offense
+                || pos.is_specialist()
+                || !side.can_go(i)
+                || side.team.prep.keep.on.contains(&p.id)
+            {
+                continue;
+            }
+            let (t, before) = (side.today[i], side.looked[i]);
+            if t == before && !halftime || self.offers[k].iter().any(|o| o.out == p.id) {
+                continue;
+            }
+            let next = side.next_up(i);
+            let gap = next.map_or(0.0, |j| side.rating(i, pos) - side.rating(j, pos));
+            let list = side.depth.list(pos);
+            let rank = list.iter().position(|&j| j == i).unwrap_or(usize::MAX);
+            let slots = crate::league::depth_slots(pos);
+            let mut offer = |span, why, inn: Option<usize>| {
+                let inn = inn.map(|j| side.team.players[j].id);
+                offers.push(Offer { out: p.id, inn, span, why, today: t });
+            };
+            if pos == Position::QB {
+                if rank == 0
+                    && next.is_some()
+                    && t.dropbacks >= pull::QB_LOOK
+                    && pull::qb_score(&t, gap, &look) > pull::qb_need(&look, k) + side.settled[i]
+                {
+                    offer(Span::Game, Why::Struggling, next);
+                }
+                continue;
+            }
+            let starts = rank < slots.starters;
+            if starts && next.is_none() {
+                continue;
+            }
+            let regular = rank < slots.starters + slots.rotation;
+            let inn = next.filter(|_| regular);
+            if t.fumbles > before.fumbles
+                && let Some(span) = pull::fumble(pos, gap, t.fumbles, &look, p.id)
+            {
+                offer(span, Why::Fumble, inn);
+            } else if starts
+                && pull::score(t.harm(pos) - side.settled[i], gap, &look, p.id) > pull::need(pos, &look, p.id)
+            {
+                offer(Span::Game, Why::Struggling, inn);
+            } else if t.personal_fouls > before.personal_fouls && pull::foul(t.personal_fouls, &look, p.id) {
+                offer(Span::Series, Why::Foul, inn);
+            }
+        }
+        let side = &mut self.sides[k];
+        for i in 0..side.team.players.len() {
+            if on_offense(side.team.players[i].position) == offense {
+                side.looked[i] = side.today[i];
+            }
+        }
+        self.offers[k].extend(offers);
+    }
+
+    /// What your staff wants to change, as it waits for you at this stop:
+    /// the unit on the field's, everyone's at halftime.
+    fn offers_at(&self, ask: Ask) -> Vec<Offer> {
+        let k = self.ctl_team();
+        if k > 1 {
+            return Vec::new();
+        }
+        let unit = match ask {
+            Ask::Snap => Some(true),
+            Ask::Defense => Some(false),
+            Ask::Halftime => None,
+            _ => return Vec::new(),
+        };
+        let mine = |o: &&Offer| unit.is_none_or(|u| self.unit(k, o.out) == Some(u));
+        self.offers[k].iter().filter(mine).copied().collect()
+    }
+
+    /// Whether side `k`'s man `id` plays offense; none when he isn't there.
+    fn unit(&self, k: usize, id: u32) -> Option<bool> {
+        self.sides[k].team.players.iter().find(|p| p.id == id).map(|p| on_offense(p.position))
+    }
+
+    /// The changes a staff wants on one unit are made, or turned down: a
+    /// call of your own with an offer still open keeps the man in. While
+    /// the game is on its way to a stop of yours they stay open.
+    fn settle_offers(&mut self, k: usize, offense: bool, made: bool, on_field: bool) {
+        if self.offers[k].is_empty() || self.probe.is_some() && k == self.ctl_team() {
+            return;
+        }
+        let (now, later) =
+            std::mem::take(&mut self.offers[k]).into_iter().partition(|o| self.unit(k, o.out) == Some(offense));
+        self.offers[k] = later;
+        let now: Vec<Offer> = now;
+        for o in now {
+            if made {
+                self.change(k, o.out, o.inn, o.span, o.why, false, on_field);
+            } else {
+                self.turn_down(k, o.out);
+            }
+        }
+    }
+
+    /// He stays in: his staff starts from here when it looks at him again,
+    /// and has to be a good deal surer about its quarterback.
+    fn turn_down(&mut self, k: usize, id: u32) {
+        self.offers[k].retain(|o| o.out != id);
+        let side = &mut self.sides[k];
+        if let Some(i) = side.team.players.iter().position(|p| p.id == id) {
+            let pos = side.team.players[i].position;
+            side.settled[i] = if pos == Position::QB { side.settled[i] + 3.0 } else { side.today[i].harm(pos) };
+        }
+    }
+
+    /// Your change to your lineup at a stop.
+    fn your_change(&mut self, k: usize, c: Change, on_field: bool) {
+        if k > 1 {
+            return;
+        }
+        match c {
+            Change::Keep { id } => self.turn_down(k, id),
+            Change::Back { id } => {
+                self.offers[k].retain(|o| o.out != id);
+                if let Some(at) = self.sat_at(k, id) {
+                    self.put_back(k, at);
+                }
+            }
+            Change::Swap { out, inn, span, why } => {
+                // A man you sat goes back in for the one who took his place.
+                if let Some(at) = inn.and_then(|id| self.sat_at(k, id)) {
+                    let took = self.sides[k].subs[at].inn.map(|i| self.sides[k].team.players[i].id);
+                    self.put_back(k, at);
+                    if took == Some(out) {
+                        return;
+                    }
+                }
+                self.change(k, out, inn, span, why, true, on_field);
+            }
+        }
+    }
+
+    fn sat_at(&self, k: usize, id: u32) -> Option<usize> {
+        let side = &self.sides[k];
+        side.subs.iter().position(|s| side.team.players[s.out].id == id)
+    }
+
+    /// Makes a change: `out` sits, `inn` (or the next man up) plays.
+    #[allow(clippy::too_many_arguments)]
+    fn change(&mut self, k: usize, out: u32, inn: Option<u32>, span: Span, why: Why, yours: bool, on_field: bool) {
+        self.offers[k].retain(|o| o.out != out);
+        let side = &self.sides[k];
+        let at = |id: u32| side.team.players.iter().position(|p| p.id == id);
+        let Some(i) = at(out).filter(|&i| !side.out[i] && !side.sat[i]) else { return };
+        let inn = inn.and_then(at).filter(|&j| j != i && !side.out[j] && !side.sat[j]);
+        let pos = side.team.players[i].position;
+        let offense = on_offense(pos);
+        let first = side.depth.list(pos).first() == Some(&i);
+        let playing = on_field && offense == (self.poss == k);
+        let series = self.series_of(k, offense) + !playing as u32;
+        let note = pull::Note {
+            team: k as u8,
+            out,
+            inn: inn.map(|j| side.team.players[j].id),
+            why,
+            span,
+            play: self.n,
+            quarter: self.quarter,
+            yours,
+            earned: side.today[i].earned(pos) as f32,
+            back: None,
+        };
+        let sub = Sub { out: i, inn, until: (span == Span::Series).then_some(series), note: self.stats.subs.len() };
+        self.stats.subs.push(note);
+        let side = &mut self.sides[k];
+        side.settled[i] = if pos == Position::QB { side.settled[i] } else { side.today[i].harm(pos) };
+        side.subs.push(sub);
+        side.reseat();
+        if pos == Position::QB && first && why == Why::Struggling {
+            self.qb_changes[k] += 1;
+        }
+        let line = match (note.inn, why) {
+            (Some(j), _) if pos == Position::QB => format!("#{j} replaces #{out} at quarterback."),
+            (Some(j), Why::Rest) => format!("#{j} gives #{out} a rest."),
+            (Some(j), Why::Look) => format!("#{j} gets some snaps for #{out}."),
+            (Some(j), Why::Fumble) => format!("#{out} sits after losing the ball. #{j} is in for him."),
+            (Some(j), Why::Foul) => format!("#{out} sits after his personal foul. #{j} is in for him."),
+            (Some(j), Why::Struggling) => format!("#{out} is benched. #{j} is in for him."),
+            (None, Why::Rest | Why::Look) => format!("#{out} gets a rest."),
+            (None, Why::Fumble) => format!("#{out} sits after losing the ball."),
+            (None, Why::Foul) => format!("#{out} sits after his personal foul."),
+            (None, Why::Struggling) => format!("#{out} is benched."),
+        };
+        self.log(k, line);
+    }
+
+    /// Your men for the lineup picker, by position in the chart's order.
+    fn men(&self, k: usize) -> Vec<pull::Man> {
+        let Some(side) = self.sides.get(k) else { return Vec::new() };
+        let mut out = Vec::new();
+        for pos in Position::ALL.into_iter().filter(|p| *p != Position::LS) {
+            for (rank, &i) in side.depth.list(pos).iter().enumerate() {
+                let p = &side.team.players[i];
+                if p.position != pos {
+                    continue;
+                }
+                let state = if side.out[i] {
+                    pull::State::Out
+                } else if side.sat[i] {
+                    pull::State::Sat
+                } else if side.rest[i] {
+                    pull::State::Resting
+                } else {
+                    pull::State::Up
+                };
+                out.push(pull::Man {
+                    id: p.id,
+                    pos,
+                    rank: rank as u8,
+                    starter: rank < crate::league::depth_slots(pos).starters,
+                    energy: side.energy[i] as f32,
+                    state,
+                    today: side.today[i],
+                });
+            }
+        }
+        out
     }
 }
