@@ -1059,7 +1059,11 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
             let mut m = pen.boss_letter(&format!("staff|{my_name}"), d, 16 * 60, "Staff changes".into());
             m.body = vec![format!("{},", pen.dear)];
             m.body.extend(staff_moves);
-            m.body.push("Let me know what you need from the department to fill the gap.".into());
+            // Filling the gap is the head coach's; an assistant hears it from
+            // him.
+            if w.seat_head() {
+                m.body.push("Let me know what you need from the department to fill the gap.".into());
+            }
             m.keys |= STAFF;
             pen.out.push(m);
         }
@@ -1862,7 +1866,7 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
         ];
         m.loud = 2;
         pen.out.push(m);
-        // The boss writes after a third straight loss.
+        // The boss writes to his head coach after a third straight loss.
         let streak = games[..=k]
             .iter()
             .rev()
@@ -1875,7 +1879,7 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
                 g.stats.score[sd] < g.stats.score[1 - sd]
             })
             .count();
-        if streak == 3 {
+        if streak == 3 && w.seat_head() {
             let mut b = pen.boss_letter(
                 &format!("streak|{}", g.date.0),
                 g.date.add(1),

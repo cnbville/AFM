@@ -685,3 +685,94 @@ fn the_service_academies_take_no_transfers() {
     let id = w.people[i].player.id;
     desk::portal_offer(&mut w, id, None, None).expect("an offer from a scholarship school");
 }
+
+/// Room read lane RR3 (Codex A2): how you'd use a transfer pulls on his
+/// race by how likely your term looks to him, the pull he gave it when you
+/// said it. Before, his race read it as a plain promise of a real role with
+/// no doubt in the term, so one he laughed at counted in full.
+#[test]
+fn a_usage_promise_keeps_its_doubt_in_his_race() {
+    use crate::world::folk::usage::{self, Usage};
+    let mut w = seat("scholarship");
+    let mine = w.seat.and_then(|s| s.program).unwrap();
+    w.add_class_aged(20);
+    // A full room at your school, so a role with you is worth a promise.
+    let mut men: Vec<usize> = (0..w.people.len()).filter(|&k| w.people[k].stage == Stage::HighSchool).collect();
+    men.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()).then(a.cmp(&b)));
+    for &k in men.iter().take(men.len() / 3) {
+        let p = &mut w.people[k];
+        (p.stage, p.college, p.class_of) = (Stage::College, Some(mine), w.year - 1);
+        p.path.push(mine);
+        w.programs[mine].roster.push(k);
+    }
+    let mut i = enter(&mut w, mine, true);
+    for _ in 0..40 {
+        if recruiting::portal_place(&w, i, mine).is_some_and(|x| x.0 != PlayingTime::Starter) {
+            break;
+        }
+        i = enter(&mut w, mine, false);
+    }
+    let id = w.people[i].player.id;
+    desk::portal_offer(&mut w, id, None, None).unwrap();
+    w.front_office.college.portal.iter_mut().find(|t| t.id == id).unwrap().committed = None;
+    let worth = |w: &World| recruiting::portal_race(w, i).iter().find(|r| r.0 == mine).expect("your offer is out").1;
+    let bare = worth(&w);
+    // A line he could kick from, and one from far past anyone's range.
+    let mut said = Vec::new();
+    for u in [Usage::fg_line(30), Usage::fg_line(95)] {
+        let likely = usage::likely(&w, i, &u);
+        let (pull, belief, _) = portal::promise_usage(&mut w, id, u).expect("your promise is on his file");
+        let race = worth(&w) - bare;
+        assert!((race - pull).abs() < 1e-9, "his race reads what he heard: {race} against {pull}");
+        said.push((likely, pull, belief));
+    }
+    let (sure, far) = (said[0], said[1]);
+    assert!(sure.0 > 0.99 && far.0 < 0.5, "how likely each looks: {} and {}", sure.0, far.0);
+    assert!(far.2 < 0.75 * sure.2, "he believes the far one less: {} against {}", far.2, sure.2);
+    assert!(sure.1 > 0.0 && far.1 < 0.75 * sure.1, "and it pulls less: {} against {}", far.1, sure.1);
+}
+
+/// Room read lane RR3 (Codex A3): his decision day reads his schools as
+/// your desk read them that morning. Before, his portal entry was cleared
+/// first, so a man who left over a coaching change stopped weighing the
+/// people more the moment he chose.
+#[test]
+fn why_he_left_still_counts_on_his_decision_day() {
+    let (mut w, mine, i) = entrant();
+    let id = w.people[i].player.id;
+    // Coaches he knows are at three other schools, so each of them calls.
+    let old = w.people[i].college;
+    let theirs: Vec<usize> = (0..w.programs.len())
+        .filter(|&j| j != mine && Some(j) != old && w.programs[j].division == Division::FBS)
+        .filter(|&j| crate::world::ncaa::takes_transfers(&w.programs[j]))
+        .take(8)
+        .collect();
+    w.coach_follows.extend(theirs.iter().map(|&j| (id, j, 0.05)));
+    // He weighs little but money, so his people come next: a call reaches
+    // them.
+    w.people[i].family.own_wants = crate::world::background::Wants {
+        money: 1.0,
+        close_to_home: 0.0,
+        playing_time: 0.0,
+        academics: 0.0,
+        development: 0.0,
+        prestige: 0.0,
+    };
+    let today = w.today;
+    let race = |w: &mut World, why: &'static str| {
+        let e = w.people[i].cal.portal.as_mut().unwrap();
+        (e.why, e.decide_by) = (why, today);
+        recruiting::portal_race(w, i)
+    };
+    let plain = race(&mut w, "playing time");
+    let morning = race(&mut w, "coaching change");
+    assert!(!morning.is_empty(), "somebody wants him");
+    assert_ne!(plain, morning, "his reason weighs in his race");
+    w.portal_pending = vec![i];
+    recruiting::DECIDED_ON.with(|v| *v.borrow_mut() = Some(Vec::new()));
+    recruiting::portal_day(&mut w, false);
+    let decided = recruiting::DECIDED_ON.with(|v| v.borrow_mut().take()).unwrap();
+    let his = &decided.iter().find(|d| d.0 == id).expect("he decided today").1;
+    assert_eq!(*his, morning, "the same schools at the same appeal");
+    assert!(w.people[i].cal.portal.is_none_or(|e| e.looking), "his entry is closed");
+}

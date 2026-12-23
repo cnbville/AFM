@@ -69,7 +69,7 @@ pub struct Asks {
 /// keeps no bar (another league, a world with no season yet).
 pub fn asks(w: &World, team: Team, season: i32) -> Option<Asks> {
     let (level, _) = bar::at(w, team)?;
-    let you = w.career.as_ref().filter(|_| Team::seat(w) == Some(team)).map(|c| c.coach);
+    let you = w.career.as_ref().filter(|_| Team::run(w) == Some(team)).map(|c| c.coach);
     let bar = match you {
         Some(c) => bar::standing(w, team, c, season).bar,
         None => bar::book(w, team)?.bar.map(f64::from),

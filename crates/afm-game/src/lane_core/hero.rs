@@ -889,9 +889,17 @@ fn stadium(c: &Ctx) -> Value {
     // What's asked of you, by whom.
     let (boss_name, boss_line) = match Team::seat(w) {
         Some(team) => {
-            let b = boss::boss(w, team);
-            let rep: Vec<String> = b.reputation().iter().take(2).map(|x| afm_engine::text::lower(x)).collect();
-            let trust = boss::trust_words(boss::trust(w, team), b.she);
+            let b = boss::over_you(w, team);
+            let rep: Vec<String> = b
+                .cast
+                .as_ref()
+                .map(|x| x.reputation())
+                .unwrap_or_default()
+                .iter()
+                .take(2)
+                .map(|x| afm_engine::text::lower(x))
+                .collect();
+            let trust = b.words.clone();
             let years = if b.since > 0 { format!(" since {}", b.since) } else { String::new() };
             let rep = if rep.is_empty() { String::new() } else { format!(": {}", rep.join(", ")) };
             (b.name.clone(), format!("{}{years}{rep}. {trust}", afm_engine::text::lower(&b.title)))

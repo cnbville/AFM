@@ -553,6 +553,7 @@ pub fn ask_chance(w: &World, t: usize, r: Room) -> f64 {
 pub fn ask_room(w: &mut World, r: Room) -> Result<(bool, String), String> {
     let t =
         w.seat.and_then(|s| s.nfl_team).filter(|&t| w.seat_club(t)).ok_or("Only an NFL head coach asks the owner.")?;
+    Team::to_run(w, "Asking the owner for a room")?;
     if !ROOMS_NFL.contains(&r) {
         return Err(format!("A club has no {}.", r.words()));
     }

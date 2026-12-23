@@ -324,7 +324,7 @@ pub(crate) fn catches(w: &mut World, d: Date) {
             w.capital.catches[k].called = Some(d);
             continue;
         }
-        if called.is_none() && w.seat_program(p) {
+        if called.is_none() && w.runs_program(p) {
             w.capital.catches[k].called = Some(d);
             let name = w.capital.donor(donor).map_or_else(String::new, |x| x.name.clone());
             let pro = crate::world::pronoun::Pro::of_she(w.capital.donor(donor).is_some_and(|x| x.she));
@@ -348,6 +348,7 @@ pub fn answer_catch(w: &mut World, id: u32, yes: bool) -> Result<String, String>
     if !w.seat_program(w.capital.catches[k].program as usize) {
         return Err("Not your program's donor.".into());
     }
+    Team::to_run(w, "A donor's call about his gift")?;
     Ok(answer(w, k, yes))
 }
 
@@ -368,7 +369,7 @@ fn answer(w: &mut World, k: usize, yes: bool) -> String {
     }
     if yes {
         // A donor's say in a hire sits badly with your AD.
-        if kind == CatchKind::SayInHire && w.seat_program(p) {
+        if kind == CatchKind::SayInHire && w.runs_program(p) {
             let b = crate::world::folk::boss::boss(w, Team::College(p));
             w.folk.mine.nudge(b.key(), -0.02);
         }
