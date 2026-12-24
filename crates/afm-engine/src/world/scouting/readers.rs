@@ -56,7 +56,7 @@ pub fn seat_staff(w: &World) -> Option<Staff> {
 /// (`folk::Team::run`).
 pub fn seat_front_office(w: &World) -> Option<usize> {
     match seat_staff(w)? {
-        Staff::Club(t) => Some(t).filter(|_| w.your_role().is_none()),
+        Staff::Club(t) => w.your_role().is_none().then_some(t),
         _ => None,
     }
 }
