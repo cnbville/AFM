@@ -659,7 +659,7 @@ pub fn next_opponent(w: &World, args: &Value) -> Value {
     } else {
         match next_opp(w, mine) {
             Some(x) => x,
-            None => return json!({ "team": views::team_brief(w, mine), "error": "No game left on your schedule." }),
+            None => return json!({ "team": views::team_brief(w, mine), "error": crate::lane_gameday::no_game(w) }),
         }
     };
     let Some((otier, oteam)) = teams::tier_of(opp).filter(|x| x.0 == tier) else {

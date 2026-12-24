@@ -229,9 +229,13 @@ impl Bracket {
                 .flat_map(|g| [Some(g.home), Some(g.away)])
                 .collect();
         }
-        let by: HashMap<usize, usize> = self.seed.iter().map(|(&t, &s)| (s, t)).collect();
+        let mut by: Vec<(usize, usize)> = self.seed.iter().map(|(&t, &s)| (s, t)).collect();
+        by.sort_unstable();
         let size = self.seed.len().next_power_of_two().max(2);
-        super::college::seed_order(size).into_iter().map(|s| by.get(&s).copied()).collect()
+        super::college::seed_order(size)
+            .into_iter()
+            .map(|s| by.binary_search_by_key(&s, |x| x.0).ok().map(|k| by[k].1))
+            .collect()
     }
 }
 

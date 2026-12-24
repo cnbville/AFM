@@ -647,6 +647,11 @@ fn seasons(w: &World, t: TeamRef, level: CalLevel, i: usize, cur: Option<&Season
         TeamRef::Other(_) => Vec::new(),
     };
     let (this, last) = sp::held_years(w, level);
+    // A college's book holds the regular season until the title game is
+    // played: until then its record comes from its games, bowls and all.
+    if level == CalLevel::College && w.today <= w.dates.title_game {
+        v.retain(|x| Some(x.0) != this);
+    }
     for y in [last, this].into_iter().flatten() {
         if !v.iter().any(|x| x.0 == y) {
             // The season under way: its record so far.

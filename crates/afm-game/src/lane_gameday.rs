@@ -326,6 +326,12 @@ fn now(w: &World) -> Value {
         "kick": w.seat_kickoff(w.today).map(|k| w.clock_of(k)) })
 }
 
+/// Why your team has no next game to show, in the same words on every page
+/// that plans for one: Game day, the game plan, the next opponent.
+pub(crate) fn no_game(w: &World) -> String {
+    w.seat_team().map_or_else(|| "You have no team.".into(), |(level, t)| no_game_why(w, level, t))
+}
+
 /// What Game day says with no game of yours on a schedule (sanity check
 /// O2, with H2's last part): it reads the calendar for the season your
 /// next game belongs to (`World::seat_season_ahead`), when that season
