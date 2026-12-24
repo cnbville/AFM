@@ -1,5 +1,7 @@
 # The clock: how it works today
 
+High school states played side by side on a Friday (2026-12-24, over main 72385ab, before it merged).
+
 What Game day says on a playoff bye, and the next date while you are still in the playoff, over main 2762c18 on 2026-12-24, before it merged. Open meetings never dropped from the list (screen gaps 12-22, gap 3; 2026-12-23, over main 73e52df, before it merged).
 
 College games with a team short of men (2026-12-21, over main 58d2791, before it merged). College and high school trouble overnight (`folk/offfield.rs`) over main 90cdd8c on 2026-12-22, before it merged. High school grades moving up at each state's school year's end (2026-12-21, over main facb0bf, before it merged).
@@ -136,6 +138,8 @@ One answer, read by every screen and every rule that turns a date into a season 
 ## Speed
 
 The world day costs the same in sections as in one go: the steps split one day's work, and none runs twice (`play_through`). What a stop adds is the game's own work at each stop: mail is written at every stop, and its linker looks up every name in the stop's lines among all people and coaches. It keeps a sorted index of each list's name hashes between stops, built again only when the list grows or shrinks or someone is renamed (`crates/afm-game/src/lane_core/links.rs`, `people_named`, `coaches_named`, `forget_names`; `world/mod.rs`, `World::rename`, `names_changed`). Measured on seed 1 on a 4-core thread machine, 13 to 16 quiet days in February 2026, medians: a quiet day's six stops take 0.89 s at a college seat (main's one day 0.76 s), 0.42 s at an NFL seat (0.52 s) and 0.55 s at a high school seat (0.56 s). The same day played whole takes 0.63, 0.43 and 0.44 s (`crates/afm-game/src/bin/seat_season.rs`, the quiet-day line; `AFM_SEAT_CMD=day` plays whole days).
+
+Why is a fall Friday the longest day? High school football: 5,600 to 6,300 games on the match engine in a full-size world (seed 661, 22 and 29 August 2025), about 87% of the day's work, the rest filing them. States whose final whistles blow together are played side by side, 400 games or more at a time, and held until each state files its own (`world/hs_year.rs`, `games_at`, `Played`, `play_bills`, `AT_ONCE`), so no core waits for a state's last game. A game reads only its two schools and its state, so the order changes no result; filing keeps the states' order.
 
 ## Next for you, measured
 

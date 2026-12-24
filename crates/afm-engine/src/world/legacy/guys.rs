@@ -928,6 +928,7 @@ pub(crate) fn answer(w: &mut World, target: u32) {
                     ethnicity,
                     coach: None,
                     slot,
+                    hired: true,
                     led: (0, 0),
                 });
             }
