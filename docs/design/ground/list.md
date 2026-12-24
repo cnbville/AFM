@@ -83,7 +83,7 @@ Scope (Cain 2026-11-15 16:16 UTC): "Let's purposely keep it to NCAA right now, i
 - GR52. What you notice in a scene rolls on your eye, the way film catches do; on your men's visits it rolls on theirs.
 - GR53. A call from you counts with a high school coach by your name (at LSU about twice your assistant's visit, at Georgia State about the same as one), since the FBS head coach stays off the spring road under either rule book.
 - GR54. A second visit to the same coach in one week buys about half of the first.
-- GR55. The 15 scenes in `week.md` are the starting set, with scenes added or cut any time. From 2027 your clinic and open practices go with your practice periods, and the spring game is yours to hold or skip.
+- GR55. The 15 scenes in `week.md` are the starting set, with scenes added or cut any time. From 2027 your clinic and open practices go with your practice periods, and the spring game is yours to hold or skip. The spring game can be skipped from 2026 since 2026-12-24 (`docs/design/spring-game.md`, not built).
 
 ## Round 3, the months week by week (Cain 2026-11-15 18:32 UTC: "yes"; design `months.md`, college)
 
