@@ -1,0 +1,242 @@
+######## ROUND 1 22:58
+
+=== schema
+
+>>> select name, sql from sqlite_master where type='table' and (name like 'bars%' or name in ('high_schools','high_schools__seasons','coaches','coaches__history','coaches__recent','hs_season'))
+name | sql
+high_schools | CREATE TABLE "high_schools"(_row INTEGER PRIMARY KEY, "id", "state", "town", "county", "area", "name", "fictional_name", "real", "private", "enrollment", "classification", "resources", "area_money", "area_safety", "prestige", "national", "coach", "oc", "dc", "roster", "state_titles", "chain__start", "chain__form", "chain__made", "chain__college", "chain__power", "chain__nfl", "trainer__job", "trainer__name", "trainer__she", "trainer__rating", "trainer__born", "trainer__since", "trainer__pay", "trainer__share", "strength__job", "strength__name", "strength__she", "strength__rating", "strength__born", "strength__since", "strength__pay", "strength__share", "fired_interim__coach", "fired_interim__season", "fired_interim__wins", "fired_interim__losses", "fired_interim__expected")
+high_schools__seasons | CREATE TABLE "high_schools__seasons"(_row INTEGER PRIMARY KEY, "_parent" INTEGER, "_i", "year", "wins", "losses", "state_title", "coach", "points", "playoff_wins", "semifinal", "unit__games", "unit__sacks", "unit__sacks_allowed", "unit__takeaways", "unit__turnovers", "unit__yards", "unit__yards_allowed", "sos", "playoffs", "district_title", "title", "pass_share", "reached")
+coaches | CREATE TABLE "coaches"(_row INTEGER PRIMARY KEY, "id", "name", "ethnicity", "age", "born", "ability__teaching", "ability__scheme", "ability__game_management", "ability__motivation", "ability__discipline", "ability__recruiting", "ability__network", "ability__relationships", "learning_ceiling", "reputation", "personality__ambition", "personality__loyalty", "personality__temper", "mentor", "ex_pro", "wins", "losses", "titles", "career_titles", "retired", "came_up", "sportsmanship", "home_state", "decline_from", "decline_rate", "systems__know", "stat_buzz", "freedom_norm", "played__pos", "played__grade", "played__div", "played__college", "played__last", "renown", "fame", "junior__employer__College", "junior__post", "junior__group", "junior__since", "junior__until", "job__employer__Other", "job__role", "job__since", "job__first", "strain__set", "strain__stress", "strain__weeks", "strain__filled", "strain__next", "strain__at__Other", "strain__seen", "strain__before", "recent", "strain__at__College", "show_cause", "job__employer__HighSchool", "strain__at__HighSchool", "job__employer__College", "job__role__PositionCoach", "junior__employer__Nfl", "contract__through", "contract__salary", "contract__buyout_share", "played__former", "job__employer__Nfl", "strain__at__Nfl", "prove_it")
+coaches__history | CREATE TABLE "coaches__history"(_row INTEGER PRIMARY KEY, "_parent" INTEGER, "_i", "employer__College", "role", "from", "to", "wins", "losses", "titles", "ended", "role__PositionCoach", "employer__Other", "employer__HighSchool", "employer__Nfl")
+hs_season | CREATE TABLE "hs_season"(_row INTEGER PRIMARY KEY, "marks", "class_day", "ratings_day", "rated", "on_engine", "district")
+bars__ladder | CREATE TABLE "bars__ladder"(_row INTEGER PRIMARY KEY, "level", "year", "teams", "counts", "level__College", "level__Hs")
+bars__college | CREATE TABLE "bars__college"(_row INTEGER PRIMARY KEY, "bar")
+bars__college__seasons | CREATE TABLE "bars__college__seasons"(_row INTEGER PRIMARY KEY, "_parent" INTEGER, "_i", "year", "mark", "coach", "bank", "bar", "means", "heat")
+bars__nfl | CREATE TABLE "bars__nfl"(_row INTEGER PRIMARY KEY, "bar")
+bars__nfl__seasons | CREATE TABLE "bars__nfl__seasons"(_row INTEGER PRIMARY KEY, "_parent" INTEGER, "_i", "year", "mark", "coach", "bank", "bar", "means", "heat")
+bars__hs | CREATE TABLE "bars__hs"(_row INTEGER PRIMARY KEY, "bar")
+bars__hs__seasons | CREATE TABLE "bars__hs__seasons"(_row INTEGER PRIMARY KEY, "_parent" INTEGER, "_i", "year", "mark", "coach", "bank", "bar", "means", "heat")
+
+=== high school head jobs ended by year and why
+
+>>> select "to" y, ended, count(*) n from coaches__history where role like '%HeadCoach%' and employer__HighSchool is not null and "to">=2012 group by 1,2 order by 1,3 desc
+y | ended | n
+2012 | fired | 816
+2012 | left for another job | 619
+2012 | retired | 377
+2012 | retired for his health | 35
+2012 | stepped away for health reasons | 3
+2012 | hired by a college | 3
+2012 | fired during the season | 3
+2012 | stepped away, burned out | 1
+2013 | fired | 995
+2013 | left for another job | 647
+2013 | retired | 385
+2013 | retired for his health | 44
+2013 | fired during the season | 7
+2013 | stepped away for health reasons | 3
+2013 | hired by a college | 1
+2014 | fired | 1027
+2014 | left for another job | 755
+2014 | retired | 398
+2014 | retired for his health | 37
+2014 | stepped away for health reasons | 9
+2014 | fired during the season | 5
+2015 | fired | 1042
+2015 | left for another job | 690
+2015 | retired | 402
+2015 | retired for his health | 33
+2015 | stepped away for health reasons | 9
+2015 | fired during the season | 8
+2015 | hired by a college | 2
+2016 | fired | 1011
+2016 | left for another job | 723
+2016 | retired | 405
+2016 | retired for his health | 40
+2016 | stepped away for health reasons | 4
+2016 | fired during the season | 2
+2016 | stepped away, burned out | 1
+2017 | fired | 944
+2017 | left for another job | 713
+2017 | retired | 428
+2017 | retired for his health | 27
+2017 | stepped away for health reasons | 5
+2017 | fired during the season | 2
+2017 | stepped away, burned out | 1
+2018 | fired | 1031
+2018 | left for another job | 758
+2018 | retired | 422
+2018 | retired for his health | 40
+2018 | stepped away for health reasons | 7
+2018 | fired during the season | 4
+2018 | hired by a college | 2
+2018 | stepped away, burned out | 1
+2019 | fired | 959
+2019 | left for another job | 747
+2019 | retired | 450
+2019 | retired for his health | 26
+2019 | fired during the season | 8
+2019 | stepped away for health reasons | 2
+2019 | stepped away, burned out | 1
+2019 | hired by a college | 1
+2020 | fired | 1033
+2020 | left for another job | 737
+2020 | retired | 464
+2020 | retired for his health | 33
+2020 | stepped away for health reasons | 4
+2020 | fired during the season | 4
+2021 | fired | 933
+2021 | left for another job | 766
+2021 | retired | 431
+2021 | retired for his health | 42
+2021 | fired during the season | 8
+2021 | stepped away for health reasons | 2
+2022 | fired | 994
+2022 | left for another job | 827
+2022 | retired | 469
+2022 | retired for his health | 33
+2022 | stepped away for health reasons | 10
+2022 | fired during the season | 6
+2022 | hired by a college | 5
+2022 | stepped away, burned out | 1
+2023 | fired | 1005
+2023 | left for another job | 759
+2023 | retired | 422
+2023 | retired for his health | 37
+2023 | stepped away for health reasons | 7
+2023 | fired during the season | 3
+2023 | hired by a college | 1
+2024 | fired | 1005
+2024 | left for another job | 800
+2024 | retired | 397
+2024 | retired for his health | 41
+2024 | fired during the season | 8
+2024 | stepped away for health reasons | 4
+2024 | stepped away, burned out | 3
+2024 | hired by a college | 2
+2025 | fired | 2297
+2025 | left for another job | 911
+2025 | retired | 364
+2025 | retired for his health | 27
+2025 | stepped away for health reasons | 8
+2025 | fired during the season | 7
+2025 | not kept on after his interim spell | 6
+2025 | stepped away, burned out | 1
+2025 | hired by a college | 1
+2026 | fired | 1949
+2026 | left for another job | 855
+2026 | retired | 334
+2026 | retired for his health | 32
+2026 | stepped away for health reasons | 5
+2026 | fired during the season | 4
+2026 | not kept on after his interim spell | 3
+2027 | fired | 1919
+2027 | left for another job | 947
+2027 | retired | 338
+2027 | retired for his health | 31
+2027 | stepped away for health reasons | 5
+2027 | not kept on after his interim spell | 1
+2027 | fired during the season | 1
+2028 | fired | 1983
+2028 | left for another job | 958
+2028 | retired | 344
+2028 | retired for his health | 47
+2028 | fired during the season | 4
+2028 | stepped away for health reasons | 3
+2028 | not kept on after his interim spell | 3
+2028 | hired by a college | 3
+2028 | stepped away, burned out | 2
+2029 | fired | 2055
+2029 | left for another job | 1003
+2029 | retired | 294
+2029 | retired for his health | 30
+2029 | stepped away for health reasons | 5
+2029 | not kept on after his interim spell | 2
+2029 | hired by a college | 2
+2029 | fired during the season | 2
+2030 | fired | 2167
+2030 | left for another job | 997
+2030 | retired | 315
+2030 | retired for his health | 33
+2030 | fired during the season | 8
+2030 | not kept on after his interim spell | 5
+2030 | stepped away for health reasons | 1
+2030 | hired by a college | 1
+2031 | fired | 2068
+2031 | left for another job | 984
+2031 | retired | 331
+2031 | retired for his health | 35
+2031 | stepped away for health reasons | 7
+2031 | fired during the season | 6
+2031 | not kept on after his interim spell | 5
+2031 | hired by a college | 1
+2032 | fired | 2187
+2032 | left for another job | 1052
+2032 | retired | 344
+2032 | retired for his health | 28
+2032 | stepped away for health reasons | 6
+2032 | stepped away, burned out | 1
+2032 | not kept on after his interim spell | 1
+2032 | hired by a college | 1
+2032 | fired during the season | 1
+2033 | fired | 2145
+2033 | left for another job | 1024
+2033 | retired | 352
+2033 | retired for his health | 41
+2033 | stepped away for health reasons | 3
+2033 | not kept on after his interim spell | 3
+2033 | fired during the season | 3
+2033 | stepped away, burned out | 1
+2034 | left for another job | 49
+2034 | stepped away for health reasons | 5
+2034 | hired by a college | 4
+2034 | fired during the season | 2
+
+=== schools
+
+>>> select count(*) from high_schools
+count(*)
+14212
+
+=== a few stints
+
+>>> select * from coaches__history limit 5
+_row | _parent | _i | employer__College | role | from | to | wins | losses | titles | ended | role__PositionCoach | employer__Other | employer__HighSchool | employer__Nfl
+1 | 0 | 0 | 0 | HeadCoach | 1978 | 1996 | 5 | 6 | 0 | not retained when his contract ran out |  |  |  | 
+2 | 0 | 1 | 154 | DefensiveCoordinator | 1996 | 2000 | 0 | 0 | 0 | let go by the head coach |  |  |  | 
+3 | 1 | 0 | 0 | OffensiveCoordinator | 1982 | 1984 | 0 | 0 | 0 | let go by the head coach |  |  |  | 
+4 | 1 | 1 | 557 |  | 1985 | 1986 | 0 | 0 | 0 | left for another job | Receivers |  |  | 
+5 | 1 | 2 | 453 | OffensiveCoordinator | 1986 | 1988 | 0 | 0 | 0 | left for another job |  |  |  | 
+
+=== a few bar rows
+
+>>> select * from bars__hs__seasons where year>=2030 limit 10
+_row | _parent | _i | year | mark | coach | bank | bar | means | heat
+35 | 0 | 34 | 2030 | 4.7108064 | 160818 | 0.5737248 | 4.1370816 | 3.742838 | 0.0
+36 | 0 | 35 | 2031 | 1.7566102 | 160818 | 0.0 | 4.3041983 | 4.031448 | 1.9738634
+37 | 0 | 36 | 2032 | 3.7108064 | 160818 | 0.0 | 3.8183575 | 4.342044 | 0.10755103
+38 | 0 | 37 | 2033 | 1.2117578 | 160818 | 0.0 | 3.851367 | 4.24845 | 2.639609
+39 | 0 | 38 | 2034 | 4.7108064 | 160818 | 1.294861 | 3.4159455 | 3.9788437 | 0.0
+74 | 1 | 34 | 2030 | 1.7566102 | 100383 | 0.48559877 | 2.8650184 | 3.557272 | 0.0
+75 | 1 | 35 | 2031 | 1.7566102 | 220905 | 0.0 | 2.7347302 | 3.568224 | 0.97812015
+76 | 1 | 36 | 2032 | 2.7108064 | 220905 | 0.06878836 | 2.642018 | 3.8542871 | 0.0
+77 | 1 | 37 | 2033 | 4.7108064 | 220905 | 1.9686567 | 2.7880087 | 3.4299536 | 0.0
+78 | 1 | 38 | 2034 | 2.7108064 | 220905 | 0.75670177 | 3.5444105 | 3.4539998 | 0.0
+
+=== ladder
+
+>>> select * from bars__ladder where year=2033 limit 12
+_row | level | year | teams | counts | level__College | level__Hs
+2158 |  | 2033 | 20 | [0,8,0,0,0,0,0,0,8,14,14,14,14,14,10,6,3] |  | 1
+2159 |  | 2033 | 65 | [0,25,0,0,0,0,0,0,13,52,52,52,52,32,16,8,4] |  | 34
+2160 |  | 2033 | 55 | [0,25,0,0,0,0,0,0,15,55,55,55,55,55,28,14,7] |  | 41
+2161 |  | 2033 | 30 | [0,12,0,0,0,0,0,0,8,24,24,24,24,24,12,6,3] |  | 45
+2162 |  | 2033 | 38 | [0,17,0,0,0,0,0,0,18,38,38,38,38,38,20,10,5] |  | 50
+2163 |  | 2033 | 278 | [0,119,0,0,0,0,0,0,62,224,224,224,112,56,28,14,7] |  | 15
+2164 |  | 2033 | 350 | [0,149,0,0,0,0,0,0,91,256,256,256,128,64,32,16,8] |  | 49
+2165 |  | 2033 | 114 | [0,52,0,0,0,0,0,0,34,114,114,114,112,56,28,14,7] |  | 44
+2166 |  | 2033 | 56 | [0,27,0,0,0,0,0,0,17,40,40,40,40,40,24,12,6] |  | 19
+2167 |  | 2033 | 44 | [0,22,0,0,0,0,0,0,12,32,32,32,32,32,16,8,4] |  | 39
+2168 |  | 2033 | 132 | [0,60,0,0,0,0,0,0,47,118,118,118,112,56,28,14,7] |  | 27
+2169 |  | 2033 | 90 | [0,41,0,0,0,0,0,0,21,90,90,90,90,48,24,12,6] |  | 12
+######## END ROUND 1
