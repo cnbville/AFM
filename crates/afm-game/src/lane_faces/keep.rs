@@ -26,7 +26,7 @@ use afm_engine::world::World;
 use serde_json::Value;
 
 use super::{read_json, write_json};
-use crate::career_save::{is_autosave, own_path};
+use crate::career_save::{autosave_of, in_saves, is_autosave, own_of, own_path};
 use crate::{Game, setup};
 
 /// The heads the page drew: drawn again when they are missing.
@@ -45,21 +45,16 @@ fn unsaved(home: &Path) -> PathBuf {
 pub(crate) fn dir(g: &Game) -> PathBuf {
     match &g.save_path {
         None => unsaved(&g.home),
-        Some(p) if is_autosave(p) => folder_for(&own_path(g).unwrap_or_else(|| p.clone())),
+        Some(p) if autosave_here(g, p) => folder_for(&own_path(g).unwrap_or_else(|| p.clone())),
         Some(p) => folder_for(p),
     }
 }
 
-/// The autosave named for a save (`autosave::path_for`).
-fn autosave_of(own: &Path) -> PathBuf {
-    let stem = own.file_stem().unwrap_or_default().to_string_lossy();
-    own.with_file_name(format!("Autosave - {stem}.afmsave"))
-}
-
-/// The save an autosave is named for.
-fn own_of(auto: &Path) -> Option<PathBuf> {
-    let stem = auto.file_stem()?.to_string_lossy().strip_prefix("Autosave - ")?.to_string();
-    Some(auto.with_file_name(format!("{stem}.afmsave")))
+/// Whether a file is an autosave of the saves folder. One opened from
+/// elsewhere is read as any save from elsewhere: its pictures are beside it
+/// until the career has a save here.
+fn autosave_here(g: &Game, p: &Path) -> bool {
+    is_autosave(p) && in_saves(&g.home, p)
 }
 
 /// Which world a career is in: the ids its pictures go by are that world's.
@@ -86,7 +81,7 @@ fn same(a: &Path, b: &Path) -> bool {
 /// pictures an older version left beside an autosave join the career's own.
 pub fn on_open(g: &Game) {
     let _ = std::fs::remove_dir_all(unsaved(&g.home));
-    if let (Some(auto), Some(own)) = (g.save_path.as_deref().filter(|p| is_autosave(p)), own_path(g)) {
+    if let (Some(auto), Some(own)) = (g.save_path.as_deref().filter(|p| autosave_here(g, p)), own_path(g)) {
         adopt(g, auto, &own);
     }
 }
@@ -187,7 +182,7 @@ pub fn drop_staged(s: Staged) {
 pub fn on_autosave(g: &Game, to: &Path) {
     let left = folder_for(to);
     let Some(w) = g.world.as_ref() else { return };
-    let own = own_path(g).filter(|o| g.save_path.as_deref().is_some_and(|p| is_autosave(p) || same(o, p)));
+    let own = own_path(g).filter(|o| g.save_path.as_deref().is_some_and(|p| autosave_here(g, p) || same(o, p)));
     if let Some(own) = own {
         if !left.exists() {
             return;

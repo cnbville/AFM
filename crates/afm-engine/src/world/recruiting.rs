@@ -5094,11 +5094,13 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
         }
         if first {
             let school = w.programs[top].real_name.clone();
-            p.note(format!("At {age} he got his first scholarship offer, from {school}, as a {grade}."));
+            let word = super::ncaa::offer_word(&w.programs[top], w.year + 1);
+            let first_offer = super::front_office::college::FIRST_OFFER;
+            p.note(format!("At {age} {first_offer}, a {word} from {school}, as a {grade}."));
             if (r as f64) < 100.0 * scale {
                 posts.push((
                     top,
-                    format!("{school} offers {grade} {pos} {name}, his first scholarship offer."),
+                    format!("{school} offers {grade} {pos} {name}, his first college offer."),
                     p.player.id,
                     name.clone(),
                 ));
@@ -9216,8 +9218,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let r = super::nil_bid::review(today, coll, top, room, go_free == Some(j));
                     super::nil_bid::count_in(&mut w.log, coll, &r);
                     w.programs[j].collective.moved += r.moved;
-                    // A refused part paid anyway (infractions lane IF2).
-                    super::infractions::acts::refused_paid(w, i, j, coll, &r, super::infractions::Gain::Signed);
+                    // Who still wants the refused part paid (`infractions::refused`).
+                    super::infractions::refused::keep(w, i, j, coll, &r, super::infractions::Gain::Signed, false);
                 }
                 // What his deal and his family did (infractions lane IF2):
                 // an NIL inducement in 2021-25, a family's ask for money.
@@ -12587,8 +12589,11 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             let r = super::nil_bid::review(today, coll, top, room, nil_go_free(w) == Some(j));
             super::nil_bid::count(w, coll, &r);
             w.programs[j].collective.moved += r.moved;
-            // A refused part paid anyway (infractions lane IF2).
-            super::infractions::acts::refused_paid(w, i, j, coll, &r, super::infractions::Gain::Moved);
+            // Who still wants the refused part paid (`infractions::refused`);
+            // your own deals come up on July 1, when they pay.
+            if fo::program(w) != Some(j) {
+                super::infractions::refused::keep(w, i, j, coll, &r, super::infractions::Gain::Moved, false);
+            }
         }
         // Who reached him before he entered, and the collective's deal that
         // landed him in 2021-25 (infractions lane IF2).
@@ -13772,6 +13777,9 @@ pub(crate) fn portal_top(w: &World, j: usize, i: usize) -> f64 {
     go_top(w, j, p, role, edge)
 }
 
+/// What moved a player's lean when July paid him far under his worth.
+pub(crate) const FELL_SHORT: &str = "his NIL deal fell short of his worth";
+
 /// July 1, the new money year (T3, 11.5): each collective (and from 2025
 /// each school's revenue share) pays its roster; big money can backfire.
 pub(crate) fn nil_payouts(w: &mut World) {
@@ -13857,6 +13865,7 @@ pub(crate) fn nil_payouts(w: &mut World) {
                     // Sandbox mode's NIL Go switch: your deals clear in full.
                     let r = nil_bid::review(today, written, top, 0.0, !two || go_free == Some(j));
                     nil_bid::count(w, written, &r);
+                    super::infractions::refused::keep(w, i, j, written, &r, super::infractions::Gain::Paid, true);
                     let cleared = if two { r.cleared } else { 0.0 };
                     if written - cleared > 0.5 {
                         held.0 += 1;
@@ -13873,7 +13882,7 @@ pub(crate) fn nil_payouts(w: &mut World) {
                     p.cal.nil_school = share as f32;
                     if !agreed && fair >= 25_000.0 && money < 0.5 * fair && p.college_seasons < 4 {
                         p.cal.lean = clamp(p.cal.lean * 1.35 + 0.01, 0.0, 0.95);
-                        p.cal.lean_events.push((today, "his NIL deal fell short of his worth", 1.35));
+                        p.cal.lean_events.push((today, FELL_SHORT, 1.35));
                         short.push((p.player.id, money, fair));
                     }
                     v.push((money, i));
@@ -13916,6 +13925,15 @@ pub(crate) fn nil_payouts(w: &mut World) {
                             let r = nil_bid::review(today, row.coll, top, room, go_free == Some(j));
                             nil_bid::count(w, row.coll, &r);
                             w.programs[j].collective.moved += r.moved;
+                            super::infractions::refused::keep(
+                                w,
+                                i,
+                                j,
+                                row.coll,
+                                &r,
+                                super::infractions::Gain::Paid,
+                                true,
+                            );
                             (row.school + r.moved, r.cleared)
                         }
                     };

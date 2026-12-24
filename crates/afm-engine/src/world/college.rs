@@ -80,6 +80,29 @@ pub struct Poll {
     pub firsts: Vec<u16>,
 }
 
+/// A division's ranking below the FBS on one Sunday: its own coaches' poll
+/// and playoff committee in one list, the order its field is picked in
+/// (`ranking`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct DivisionPoll {
+    pub date: Date,
+    pub division: Division,
+    /// Its best 25, best first.
+    pub top: Vec<usize>,
+    /// The playoff field if it were picked that day, its league leaders
+    /// holding their leagues' places; on the day of the pick the field
+    /// itself (California's own playoffs after the national field).
+    pub field: Vec<usize>,
+    /// The teams at the field's edge: the last ones in without a league's
+    /// place, and the first ones out.
+    pub edge: Vec<usize>,
+}
+
+/// How many teams on each side of a small division's playoff line are at its
+/// edge (proposed, not confirmed; the FBS's `still_contending` reads as many
+/// under its own line).
+const FIELD_EDGE: usize = 6;
+
 /// A player's season stat line, kept for the award picks.
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Line {
@@ -216,6 +239,10 @@ pub(crate) struct CollegeSeason {
     #[serde(deserialize_with = "crate::save::leaked")]
     pub out: HashMap<u32, &'static str>,
     pub polls: Vec<Poll>,
+    /// The weekly rankings of the divisions below the FBS, from October to
+    /// each division's playoff pick (`release_division_polls`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub division_polls: Vec<DivisionPoll>,
     pub brackets: Vec<Bracket>,
     /// National champions by division (FBS, FCS, D2, JUCO).
     pub champions: [Option<usize>; DIVISION_COUNT],
@@ -356,6 +383,7 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         lines: HashMap::new(),
         book: HashMap::new(),
         out: HashMap::new(),
+        division_polls: Vec::new(),
         polls: Vec::new(),
         brackets: Vec::new(),
         champions: [None; DIVISION_COUNT],
@@ -1545,8 +1573,13 @@ fn result_event(w: &mut World, k: usize) {
     // a bowl, a coach's job) posts as big at least, so Continue stops on it.
     let loud = if huge { loud.max(Loudness::Big) } else { loud };
     // Below the FBS a game is huge for its two teams, but national news
-    // carries it as big at most (proposed, not confirmed).
-    let loud = if g.division == Division::FBS { loud } else { loud.min(Loudness::Big) };
+    // carries a rivalry or a national title game as big at most and every
+    // other game as its own division's news (proposed, not confirmed).
+    let loud = match g.division {
+        Division::FBS => loud,
+        _ if g.rivalry.is_some() || g.kind == GameKind::Title => loud.min(Loudness::Big),
+        _ => loud.min(Loudness::Medium),
+    };
     // Why it is loud (part B 22).
     let text = if loud >= Loudness::Big && !g.why.is_empty() {
         let label = if loud == Loudness::Huge { "Huge" } else { "Big" };
@@ -1681,6 +1714,97 @@ pub(crate) fn release_poll(w: &mut World, date: Date, kind: PollKind) {
     w.college.as_mut().unwrap().polls.push(Poll { date, kind, top, points, firsts });
 }
 
+/// A small division's ranking today, with the field its committee would
+/// pick: each league's leader by its own tiebreaks holds the league's place
+/// until its champion is known.
+pub(crate) fn division_ranking(w: &World, division: Division) -> Option<DivisionPoll> {
+    let cs = w.college.as_ref()?;
+    let order: Vec<usize> = ranking(w, division).into_iter().map(|x| x.0).collect();
+    let rank: HashMap<usize, usize> = order.iter().copied().zip(1..).collect();
+    let mut leaders: HashSet<usize> = HashSet::new();
+    for (name, members) in &league_rules::leagues(w, division) {
+        match members.iter().copied().find(|&t| cs.results[t].auto_bid) {
+            Some(t) => leaders.insert(t),
+            None => {
+                let race = league_rules::race(w, name, members, cs.year);
+                let table = league_rules::Table::new(cs, name, members, &race, &rank);
+                table.eligible(members).first().is_some_and(|&t| leaders.insert(t))
+            }
+        };
+    }
+    let conf = |t: usize| w.programs[t].conference.as_str();
+    let field = division_field(division, cs.year, &order, |t| leaders.contains(&t), |t| cs.banned[t], conf);
+    Some(division_poll(w, division, &order, field, |t| leaders.contains(&t)))
+}
+
+/// A division's ranking entry from the committee's order and its national
+/// field.
+fn division_poll(
+    w: &World,
+    division: Division,
+    order: &[usize],
+    mut field: Vec<usize>,
+    champion: impl Fn(usize) -> bool,
+) -> DivisionPoll {
+    use crate::calendar::rules::{CCCAA_TEAMS, cccaa_region, sits_out};
+    let cs = w.college.as_ref().unwrap();
+    let conf = |t: usize| w.programs[t].conference.as_str();
+    let state = |t: usize| division == Division::JUCO && cccaa_region(conf(t)).is_some();
+    let mut edge: Vec<usize> = field.iter().rev().copied().filter(|&t| !champion(t)).take(FIELD_EDGE).collect();
+    let out = |&t: &usize| {
+        !field.contains(&t) && !cs.banned[t] && !state(t) && !sits_out(division, conf(t), champion(t), cs.year)
+    };
+    edge.extend(order.iter().copied().filter(out).take(FIELD_EDGE));
+    // California's junior colleges play for their own title: the last team
+    // in and the first one out of each region.
+    if division == Division::JUCO {
+        let per = CCCAA_TEAMS / 2;
+        for north in [true, false] {
+            let region = order.iter().copied().filter(|&t| !cs.banned[t] && cccaa_region(conf(t)) == Some(north));
+            edge.extend(region.skip(per - 1).take(2));
+        }
+        field.extend(cccaa_field(order, |t| cs.banned[t], conf));
+    }
+    DivisionPoll { date: w.today, division, top: order.iter().copied().take(25).collect(), field, edge }
+}
+
+/// The Sunday rankings below the FBS (proposed, not confirmed): from the
+/// first Sunday of October, when the real regional rankings start to matter,
+/// until each division's field is picked, which posts its last one
+/// (`pick_division_playoff`).
+pub(crate) fn release_division_polls(w: &mut World) {
+    let Some(cs) = w.college.as_ref().filter(|cs| cs.started) else { return };
+    if w.today < Date::ymd(cs.year, 10, 1) {
+        return;
+    }
+    for division in Division::ALL.into_iter().filter(|&d| d != Division::FBS) {
+        if w.today > super::schedule::regular_end(division, &w.dates) {
+            continue;
+        }
+        if let Some(poll) = division_ranking(w, division) {
+            post_division_poll(w, poll);
+        }
+    }
+}
+
+fn post_division_poll(w: &mut World, poll: DivisionPoll) {
+    let Some(&first) = poll.top.first() else { return };
+    let named: Vec<String> =
+        poll.top.iter().take(4).enumerate().map(|(k, &t)| format!("{}. {}", k + 1, w.programs[t].real_name)).collect();
+    let text = format!("{} ranking: {}.", poll.division.name(), named.join(", "));
+    let mut e = Event::new(poll.date, CalLevel::College, Kind::Poll, Loudness::Small, text).program(first);
+    for &t in poll.top.iter().take(4) {
+        e = e.school_link(t, &w.programs[t].real_name);
+    }
+    w.calendar.post(e);
+    w.college.as_mut().unwrap().division_polls.push(poll);
+}
+
+/// The latest ranking of a division below the FBS.
+pub(crate) fn division_poll_of(cs: &CollegeSeason, division: Division) -> Option<&DivisionPoll> {
+    cs.division_polls.iter().rev().find(|p| p.division == division)
+}
+
 /// The order selection day reads by era: the committee's ranking (2014
 /// on), the BCS standings (1998-2013) or the AP poll (before), each with
 /// the teams below its top 25 in order of the power rating.
@@ -1717,9 +1841,27 @@ fn ap_ranks(w: &World) -> HashMap<usize, usize> {
     }
 }
 
-/// The latest poll's rank of a team (1-25).
-pub(crate) fn rank_of(cs: &CollegeSeason, t: usize) -> Option<usize> {
-    cs.polls.last().and_then(|p| p.top.iter().position(|&x| x == t)).map(|r| r + 1)
+/// The latest rank of a team (1-25): in the polls for an FBS team, in its
+/// own division's ranking below it.
+pub(crate) fn rank_of(cs: &CollegeSeason, division: Division, t: usize) -> Option<usize> {
+    let top = match division {
+        Division::FBS => cs.polls.last().map(|p| &p.top),
+        d => division_poll_of(cs, d).map(|p| &p.top),
+    };
+    top.and_then(|v| v.iter().position(|&x| x == t)).map(|r| r + 1)
+}
+
+/// Whether a team is in the race for its division's playoff late in the
+/// year: seven games in, an FBS team with two losses at most in the top 15,
+/// a team below it in the field its committee would pick today or at its
+/// edge.
+fn contends(cs: &CollegeSeason, division: Division, t: usize) -> bool {
+    let r = &cs.results[t];
+    r.games() >= 7
+        && match division {
+            Division::FBS => r.losses <= 2 && rank_of(cs, division, t).is_some_and(|x| x <= 15),
+            d => division_poll_of(cs, d).is_some_and(|p| p.field.contains(&t) || p.edge.contains(&t)),
+        }
 }
 
 // --- Stakes (topic 8.1, A40, A41) --------------------------------------------------------
@@ -1807,8 +1949,9 @@ fn stakes_of(w: &World, idx: &[usize]) -> (Vec<StakeUpdate>, Vec<StakeNote>) {
     // standings that fill its title game (its division's where the winners
     // meet), and the regular-season games it has left.
     let mut best: HashMap<usize, u32> = HashMap::new();
-    if idx.iter().any(|&k| cs.games[k].division == Division::FBS) {
-        for (name, members) in league_rules::leagues(w, Division::FBS) {
+    let playing: HashSet<usize> = idx.iter().map(|&k| cs.games[k].division as usize).collect();
+    for division in Division::ALL.into_iter().filter(|&d| playing.contains(&(d as usize))) {
+        for (name, members) in league_rules::leagues(w, division) {
             for g in league_rules::race(w, &name, &members, cs.year).groups {
                 let fewest = g.members.iter().map(|&t| cs.results[t].conf_losses).min().unwrap_or(0);
                 best.extend(g.members.iter().map(|&t| (t, fewest)));
@@ -1823,27 +1966,22 @@ fn stakes_of(w: &World, idx: &[usize]) -> (Vec<StakeUpdate>, Vec<StakeNote>) {
     for &k in idx {
         let g = &cs.games[k];
         let mut tags = g.tags.clone();
-        let ranked = |t: usize| rank_of(cs, t);
-        if g.division == Division::FBS {
-            if let (Some(_), Some(_)) = (ranked(g.home), ranked(g.away))
-                && !tags.contains(&Tag::Ranked)
-            {
-                tags.push(Tag::Ranked);
-            }
-            // A playoff place: a contender late in the year, or any playoff game.
-            let contender = |t: usize| {
-                let r = &cs.results[t];
-                r.games() >= 7 && r.losses <= 2 && ranked(t).is_some_and(|x| x <= 15)
-            };
-            // Once: your game's morning reads the stakes again over the
-            // dawn's, and a second tag made it louder (minor bug 365).
-            if ((g.kind == GameKind::ConferenceTitle && (contender(g.home) || contender(g.away)))
-                || matches!(g.kind, GameKind::Playoff(_) | GameKind::Title)
-                || (g.kind == GameKind::Regular && contender(g.home) && contender(g.away)))
-                && !tags.contains(&Tag::PlayoffSpot)
-            {
-                tags.push(Tag::PlayoffSpot);
-            }
+        let ranked = |t: usize| rank_of(cs, g.division, t);
+        if let (Some(_), Some(_)) = (ranked(g.home), ranked(g.away))
+            && !tags.contains(&Tag::Ranked)
+        {
+            tags.push(Tag::Ranked);
+        }
+        // A playoff place: a contender late in the year, or any playoff game.
+        // Once: your game's morning reads the stakes again over the
+        // dawn's, and a second tag made it louder (minor bug 365).
+        let contender = |t: usize| contends(cs, g.division, t);
+        if ((g.kind == GameKind::ConferenceTitle && (contender(g.home) || contender(g.away)))
+            || matches!(g.kind, GameKind::Playoff(_) | GameKind::Title)
+            || (g.kind == GameKind::Regular && contender(g.home) && contender(g.away)))
+            && !tags.contains(&Tag::PlayoffSpot)
+        {
+            tags.push(Tag::PlayoffSpot);
         }
         for t in [g.home, g.away] {
             if super::staff::hot_seat::program_on(w, t) && cs.results[t].games() >= 6 && !tags.contains(&Tag::HotSeat) {
@@ -1969,41 +2107,54 @@ fn stakes_of(w: &World, idx: &[usize]) -> (Vec<StakeUpdate>, Vec<StakeNote>) {
         // Each side's own stakes (T8.1, proposed, not confirmed): the
         // rivalry-week (or Army-Navy) game against its rival; any other rivalry with one more
         // stake; otherwise two of a ranked meeting, a playoff place, a
-        // conference race between leaders, a sixth win for a bowl in the last
-        // game, a coach on the hot seat late in the year. Postseason games
+        // conference race between leaders, a last game that settles its
+        // season, a coach on the hot seat late in the year. Postseason games
         // are huge for both.
         let rivalry_week = g.rivalry.is_some_and(|r| {
             use crate::calendar::data::RivalrySlot;
             matches!(crate::calendar::data::RIVALRIES[r].slot, RivalrySlot::RivalryWeek | RivalrySlot::ArmyNavy)
         });
-        // Below the FBS only the rivalry-week game is read (the other stakes
-        // are FBS races): Harvard-Yale is huge for both, as The Game is.
-        let mut huge_for = [rivalry_week; 2];
-        if g.division == Division::FBS {
-            for (side, t) in [g.home, g.away].into_iter().enumerate() {
-                let opp = g.opponent(t);
-                let r = &cs.results[t];
-                let leader = |x: usize| best.get(&x).is_some_and(|&b| cs.results[x].conf_losses <= b + 1);
-                let contender = r.games() >= 7 && r.losses <= 2 && ranked(t).is_some_and(|x| x <= 15);
-                let race = g.conference && r.conf_wins + r.conf_losses >= 4 && leader(t) && leader(opp);
-                let bowl = g.kind == GameKind::Regular && r.wins == 5 && left[t] == 1;
-                let job = tags.contains(&Tag::HotSeat) && super::staff::hot_seat::program_on(w, t) && r.games() >= 8;
-                let n = tags.contains(&Tag::Ranked) as u32 + contender as u32 + race as u32 + bowl as u32 + job as u32;
-                let rivalry = tags.contains(&Tag::Rivalry);
-                // Rivalry week alone is not enough (part D 26): it needs one
-                // more real stake; a sixth win for a bowl in the last game
-                // is huge on its own (part B 26).
-                huge_for[side] =
-                    rivalry && n >= 1 || n >= 2 || bowl || g.kind != GameKind::Regular && loud == Loudness::Huge;
-                if huge_for[side] || loud >= Loudness::Big {
-                    for (on, reason) in [
-                        (race, "a conference race between leaders"),
-                        (bowl, "a sixth win for a bowl"),
-                        (contender && !tags.contains(&Tag::PlayoffSpot), "playoff hopes"),
-                    ] {
-                        if on && !why.contains(&reason) {
-                            why.push(reason);
-                        }
+        let fbs = g.division == Division::FBS;
+        // Below the FBS the rivalry-week game is huge on its own: Harvard-
+        // Yale is The Game whatever the standings.
+        let mut huge_for = [rivalry_week && !fbs; 2];
+        for (side, t) in [g.home, g.away].into_iter().enumerate() {
+            let opp = g.opponent(t);
+            let r = &cs.results[t];
+            let leader = |x: usize| best.get(&x).is_some_and(|&b| cs.results[x].conf_losses <= b + 1);
+            let contender = contends(cs, g.division, t);
+            let race = g.conference && r.conf_wins + r.conf_losses >= 4 && leader(t) && leader(opp);
+            // The last game decides what is left: in the FBS a sixth win for
+            // a bowl, below it a team at the edge of the playoff field, or
+            // two leaders of a league that crowns its champion on the table.
+            let last = g.kind == GameKind::Regular && left[t] == 1;
+            let bowl = fbs && last && r.wins == 5;
+            let place =
+                !fbs && last && r.games() >= 7 && division_poll_of(cs, g.division).is_some_and(|p| p.edge.contains(&t));
+            let crown = !fbs && last && left[opp] == 1 && race;
+            let job = tags.contains(&Tag::HotSeat) && super::staff::hot_seat::program_on(w, t) && r.games() >= 8;
+            let n = tags.contains(&Tag::Ranked) as u32 + contender as u32 + race as u32 + bowl as u32 + job as u32;
+            let rivalry = tags.contains(&Tag::Rivalry);
+            // Rivalry week alone is not enough in the FBS (part D 26): it
+            // needs one more real stake; a last game that settles the season
+            // is huge on its own (part B 26).
+            huge_for[side] |= rivalry && n >= 1
+                || n >= 2
+                || bowl
+                || place
+                || crown
+                || g.kind != GameKind::Regular && loud == Loudness::Huge
+                || matches!(g.kind, GameKind::Playoff(_));
+            if huge_for[side] || loud >= Loudness::Big {
+                for (on, reason) in [
+                    (crown, "a conference title in the last game"),
+                    (race && !crown, "a conference race between leaders"),
+                    (bowl, "a sixth win for a bowl"),
+                    (place && !tags.contains(&Tag::PlayoffSpot), "a playoff place in the last game"),
+                    (contender && !place && !tags.contains(&Tag::PlayoffSpot), "playoff hopes"),
+                ] {
+                    if on && !why.contains(&reason) {
+                        why.push(reason);
                     }
                 }
             }
@@ -2356,6 +2507,7 @@ fn pick_division_playoff(w: &mut World, division: Division) {
     let conf = |t: usize| w.programs[t].conference.as_str();
     let seeds = division_field(division, season, &order, |t| cs.results[t].auto_bid, |t| cs.banned[t], conf);
     let state = if division == Division::JUCO { cccaa_field(&order, |t| cs.banned[t], conf) } else { Vec::new() };
+    let last = division_poll(w, division, &order, seeds.clone(), |t| cs.results[t].auto_bid);
     let y = &w.dates;
     if seeds.len() >= 2 {
         let rounds_needed = seeds.len().next_power_of_two().trailing_zeros() as usize;
@@ -2390,6 +2542,7 @@ fn pick_division_playoff(w: &mut World, division: Division) {
         let b = Bracket::state(division, &state, dates);
         w.college.as_mut().unwrap().brackets.push(b);
     }
+    post_division_poll(w, last);
     advance_brackets(w);
 }
 
@@ -2887,7 +3040,6 @@ pub(crate) fn selection_day(w: &mut World) {
     }
     cs.brackets.extend(brackets);
     advance_brackets(w);
-    opt_outs(w);
 }
 
 /// Whether this season is a player's last in college: the season in play
@@ -2909,10 +3061,12 @@ pub(crate) fn no_season_left(p: &super::Person, division: Division, season: i32)
 /// bowls, rarely playoff games, from their draft read, personality and what
 /// is at stake. Only players headed to the draft opt out: a senior in his
 /// last season, or an underclassman whose plan is to declare, who declares
-/// with it. Proposed, not confirmed: the chances below; opt-outs began
-/// around 2016 and became common from 2018.
-fn opt_outs(w: &mut World) {
-    let Some(cs) = w.college.as_ref() else { return };
+/// with it. Selection Day's afternoon runs it, once the bowls are set and
+/// this December's reads are in (from 2027 both come that same Sunday).
+/// Proposed, not confirmed: the chances below; opt-outs began around 2016
+/// and became common from 2018.
+pub(crate) fn opt_outs(w: &mut World) {
+    let Some(cs) = w.college.as_ref().filter(|cs| cs.started) else { return };
     let season = cs.year;
     // A yearly ramp (part D 19): a handful before 2016 (Christian
     // McCaffrey and Leonard Fournette made it news that year), then rising
@@ -4336,6 +4490,19 @@ pub(crate) fn playoff_alive(cs: &CollegeSeason, t: usize) -> bool {
             && g.division == Division::FBS
             && matches!(g.kind, GameKind::Playoff(_) | GameKind::Title)
     }) || cs.brackets.iter().any(|b| b.division == Division::FBS && b.champion.is_none() && b.slots.contains(&Some(t)))
+}
+
+/// Whether a team's coach still has a national title to play for when the
+/// jobs are reviewed: an FBS team as `still_contending` reads it (its field
+/// comes a week later), a team below the FBS alive in its own playoff, which
+/// is picked before the reviews. (`still_contending` alone holds the
+/// portal's entrants, a rule only the FBS playoff has.)
+pub(crate) fn title_ahead(w: &World, t: usize) -> bool {
+    let Some(cs) = w.college.as_ref() else { return false };
+    match w.programs[t].division {
+        Division::FBS => still_contending(cs, t, w.rules.cfp_teams as usize),
+        _ => super::postseason::alive(cs, t).is_some(),
+    }
 }
 
 /// Whether a team may still play for the title (part D 23): alive in the

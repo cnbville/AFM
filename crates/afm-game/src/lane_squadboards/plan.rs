@@ -447,7 +447,6 @@ pub(crate) fn put(w: &World, plan: &mut Plan, args: &Value) -> Result<Option<Str
         c.extend(tail);
         plan.set(fall, p.name(), c);
     }
-    plan.prune(w.year);
     Ok(None)
 }
 
@@ -571,7 +570,6 @@ pub(crate) fn pos_put(w: &World, plan: &mut Plan, args: &Value) -> Result<Option
     }
     if args.get("reset").and_then(Value::as_bool).unwrap_or(false) {
         plan.clear(fall, &[pos.name()]);
-        plan.prune(w.year);
         return Ok(Some(format!("{} in fall {fall} follows your chart again.", pos.name())));
     }
     let t = my_team(w)?;
@@ -591,6 +589,5 @@ pub(crate) fn pos_put(w: &World, plan: &mut Plan, args: &Value) -> Result<Option
         }
     }
     plan.set(fall, pos.name(), ids.into_iter().map(Some).collect());
-    plan.prune(w.year);
     Ok(None)
 }

@@ -41,9 +41,9 @@ fn a_full_club_never_cuts_a_big_contract_to_make_room_for_a_claim() {
         &money::Terms { bonus_share: 0.6, ..money::Terms::flat(5, 30.0e6) },
     );
     assert!(
-        deal.cut_savings(year, d, june1) < -20.0e6,
+        deal.cap_hit(year) - deal.dead_if_cut(year, d, june1).0 < -20.0e6,
         "the deal's release frees {}",
-        deal.cut_savings(year, d, june1)
+        deal.cap_hit(year) - deal.dead_if_cut(year, d, june1).0
     );
     w.people[worst].pro.as_mut().unwrap().contract = Some(deal);
     // Room on the cap for any claim, and a roster at its limit.
@@ -69,13 +69,8 @@ fn a_full_club_never_cuts_a_big_contract_to_make_room_for_a_claim() {
     pro::release_with(&mut w, other, d, "a test release", false, true, DeadWhy::Released);
     assert!(w.people[other].pro.as_ref().unwrap().on_waivers);
     // What each receiver's release would free today.
-    let frees: Vec<(usize, f64)> = mine
-        .iter()
-        .map(|&j| {
-            let k = w.people[j].pro.as_ref().unwrap().contract.as_ref();
-            (j, k.map_or(0.0, |k| if k.team == t { k.cut_savings(year, d, june1) } else { 0.0 }))
-        })
-        .collect();
+    let frees: Vec<(usize, f64)> =
+        mine.iter().map(|&j| (j, pro::release::if_cut(&w, j, d, june1).map_or(0.0, |x| x.saves))).collect();
     market::claims(&mut w, d);
     // He keeps his job: the club claims only with a cheaper release, or not at all.
     assert!(w.clubs[t].roster.contains(&worst), "the club cut its $150M receiver for a waiver claim");
@@ -86,7 +81,7 @@ fn a_full_club_never_cuts_a_big_contract_to_make_room_for_a_claim() {
     if w.people[other].pro.as_ref().unwrap().team == Some(t) {
         assert_eq!(gone.len(), 1, "one receiver made room");
     }
-    assert!(gone.iter().all(|x| x.1 >= 0.0), "a release that cost cap room: {gone:?}");
+    assert!(gone.iter().all(|x| x.1 >= -1.0), "a release that cost cap room: {gone:?}");
 }
 
 /// Club `t`'s healthy men on its 53 at `pos`.

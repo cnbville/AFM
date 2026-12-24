@@ -12,7 +12,7 @@ fn foul(kind: FoulKind, side: usize, at: f64) -> Foul {
 
 /// A pass play from `los` (the offense's frame) that fell incomplete.
 fn incomplete(los: f64) -> Play {
-    Play { los, end: los, goal: 100.0, run: false, complete: false, turnover: false, crossed: true }
+    Play { los, end: los, goal: 100.0, run: false, complete: false, turnover: false, crossed: true, trying: false }
 }
 
 #[test]
@@ -100,7 +100,16 @@ fn fouls_during_a_run_and_grounding() {
     let hs = Rules::for_year(Level::HS, 2024, false);
     // A defensive hold on a run that ended 8 yards past the line: marked
     // from the end of the run, the yards standing.
-    let run = Play { los: 40.0, end: 48.0, goal: 100.0, run: true, complete: false, turnover: false, crossed: false };
+    let run = Play {
+        los: 40.0,
+        end: 48.0,
+        goal: 100.0,
+        run: true,
+        complete: false,
+        turnover: false,
+        crossed: false,
+        trying: false,
+    };
     let m = fouls::defense(&fbs, &foul(FoulKind::DefensiveHolding, 1, 45.0), &run);
     assert!(m.stands && m.spot == 58.0);
     // A hold by the offense 4 yards past the line on that run: from its
@@ -316,6 +325,180 @@ fn fouls_during_kicks_are_ruled_on() {
     }
     let share = flagged as f64 / kicks.max(1) as f64;
     assert!((0.005..0.1).contains(&share), "fouls during a kick, a kick snap: {share:.4} ({flagged} of {kicks})");
+}
+
+/// The fouls on a try from scrimmage (`fouls::try_ruling`): both sides' play
+/// it again, the defense's only when it failed, the offense's only when it
+/// was good, and a loss of down ends it.
+#[test]
+fn fouls_on_a_try_play_it_again() {
+    use fouls::{TryRuling, try_ruling, try_spot};
+    let at = |spot: f64, loss_of_down: bool| fouls::Marked {
+        spot,
+        first_down: false,
+        loss_of_down,
+        safety: false,
+        stands: false,
+        from: 98.0,
+    };
+    let (ours, theirs) = ((0, at(88.0, false)), (1, at(99.0, false)));
+    for good in [true, false] {
+        assert_eq!(try_ruling(&[ours, theirs], good), TryRuling::Again(None));
+        assert_eq!(try_ruling(&[], good), TryRuling::Stands);
+    }
+    assert_eq!(try_ruling(&[(1, at(98.5, false)), theirs], false), TryRuling::Again(Some(1)));
+    assert_eq!(try_ruling(&[theirs], true), TryRuling::Stands);
+    assert_eq!(try_ruling(&[(0, at(93.0, false)), ours], true), TryRuling::Again(Some(1)));
+    assert_eq!(try_ruling(&[ours], false), TryRuling::Stands);
+    assert_eq!(try_ruling(&[(0, at(88.0, true))], true), TryRuling::Off(0));
+    // Half the distance for the defense's; the NFL's kick from the 15.
+    assert_eq!([try_spot(2.0, 5.0, true), try_spot(15.0, 5.0, true), try_spot(2.0, 10.0, false)], [1.0, 10.0, 12.0]);
+    // Pass interference in the end zone on a college try is half the
+    // distance, not the spot at the 2 (the try is snapped from the 3).
+    let f = foul(FoulKind::PassInterference, 1, 101.0);
+    let p = Play { trying: true, ..incomplete(97.0) };
+    assert_eq!(fouls::defense(&Rules::for_level(Level::FBS), &f, &p).spot, 98.5);
+    assert_eq!(
+        fouls::defense(&Rules::for_level(Level::NFL), &f, &Play { trying: true, ..incomplete(98.0) }).spot,
+        99.0
+    );
+}
+
+/// Played at each level: a flag that stops a try or wipes it out has the
+/// same side try again from where its book leaves the ball, a side may
+/// trade a kick for two and back, a good kick stands with the foul on the
+/// kickoff where the book gives it, and no try ends failed on the
+/// defense's foul or good on the offense's.
+#[test]
+fn a_flag_on_a_try_is_enforced() {
+    use crate::game::flow::touchdown_try;
+    use crate::game::stats::{KICK_TRY, KICK_TRY_FLAG, PlayType, try_no_play};
+    for level in [Level::NFL, Level::FBS, Level::HS] {
+        let teams = crate::game::synthetic::synthetic_league(level, 2, 7);
+        // Again after the offense's foul, the defense's and both; a kick
+        // traded for two, two for a kick; a good kick kept with yards.
+        let mut seen = [0; 6];
+        for k in 0..1200u64 {
+            let mut s = crate::game::GameSetup::new(&teams[0], &teams[1], level, 1 + k / 2);
+            s.year = 2026;
+            let two = k % 2 == 0;
+            let book = s.rules.foul_book();
+            let split = s.rules.xp_from != s.rules.two_point_from;
+            let (plays, points, back) = touchdown_try(&s, two, 4.0);
+            let (last, before) = plays.split_last().expect("a try");
+            // Where the next try for two and the next kick are snapped from.
+            let mut at = [s.rules.two_point_from, s.rules.xp_from];
+            let is_kick = |p: &crate::game::PlayRecord| {
+                p.kind == PlayType::ExtraPoint || [KICK_TRY, KICK_TRY_FLAG].contains(&p.call.as_str())
+            };
+            for (i, p) in plays.iter().enumerate() {
+                assert_eq!(p.offense, 0);
+                let kick = is_kick(p);
+                if !kick && at[0].is_finite() {
+                    assert!((p.yardline_100 - at[0]).abs() < 1e-9, "{level:?}: {at:?}, {}: {}", p.yardline_100, p.why);
+                }
+                if i == before.len() {
+                    break;
+                }
+                assert!(try_no_play(p) && !p.touchdown && !p.defense_td, "{}", p.why);
+                assert_eq!(p.score, [6, 0]);
+                match p.penalties.iter().find(|f| f.4) {
+                    None => {
+                        assert!(p.penalties.iter().any(|f| f.1 == 0) && p.penalties.iter().any(|f| f.1 == 1));
+                        seen[2] += 1;
+                    }
+                    Some(f) => {
+                        let yards = fouls::penalty(book, s.rules.year, f.0, f.1, false).yards;
+                        let was = at;
+                        at = at.map(|x| fouls::try_spot(x, yards, f.1 == 1));
+                        if kick {
+                            at[1] = was[1] + if f.1 == 1 { -f.3 } else { f.3 };
+                        } else {
+                            // From scrimmage a book can mark it from where
+                            // the play got to, or from the foul: read where
+                            // the next try is, and check which way it moved.
+                            let next = &plays[i + 1];
+                            at[0] = if is_kick(next) { f64::NAN } else { next.yardline_100 };
+                            let toward = was[0] - at[0];
+                            assert!(
+                                at[0].is_nan() || if f.1 == 1 { toward > 0.0 } else { toward < 0.0 },
+                                "{level:?}: {was:?} to {at:?} {f:?} {}",
+                                p.why
+                            );
+                        }
+                        if !split {
+                            at = [at[kick as usize]; 2];
+                        }
+                        seen[f.1] += 1;
+                    }
+                }
+                if kick != is_kick(&plays[i + 1]) {
+                    seen[3 + !kick as usize] += 1;
+                }
+            }
+            match last.kind {
+                PlayType::ExtraPoint => {
+                    // A blocked one picked up can score two either way.
+                    assert!(last.blocked || points == [last.kick_good as i32, 0], "{points:?} {}", last.why);
+                    let y: f64 = last.penalties.iter().filter(|f| f.4).map(|f| f.3).sum();
+                    assert_eq!(back, y, "{}", last.why);
+                    assert!(y == 0.0 || last.penalties.iter().any(|f| f.4 && f.1 == 1 && fouls::try_carry(book, f.0)));
+                    seen[5] += (y > 0.0) as usize;
+                }
+                PlayType::TwoPoint => {
+                    let good = last.touchdown && !last.turnover;
+                    assert_eq!(points, [2 * good as i32, 2 * last.defense_td as i32], "{}", last.why);
+                    for f in &last.penalties {
+                        let own_return =
+                            last.turnover && matches!(f.0, FoulKind::IllegalBlock | FoulKind::OffensiveHolding);
+                        assert!(
+                            f.0 == FoulKind::UnsportsmanlikeConduct || own_return || f.1 == good as usize,
+                            "{good}: {f:?} {}",
+                            last.why
+                        );
+                    }
+                }
+                _ => panic!("the try never ended: {}", last.why),
+            }
+        }
+        println!("{level:?}: {seen:?}");
+        assert!(seen.iter().enumerate().all(|(k, &n)| n > 0 || k == 2), "{level:?}: {seen:?}");
+    }
+}
+
+/// The coach's next try after a foul on the last (`calling::try_next`): the
+/// real habit while the choices are worth the same, and the plainly better
+/// one whatever the habit.
+#[test]
+fn the_next_try_reads_the_foul_and_the_score() {
+    use crate::game::calling::{TryFoul, TryNext, try_next, two_point_from};
+    let teams = crate::game::synthetic::synthetic_league(Level::NFL, 1, 7);
+    let staff = &teams[0].staff;
+    let share = |foul: TryFoul, worth: [Option<f64>; 3], want: TryNext| {
+        let n = 1000;
+        (0..n)
+            .filter(|&k| try_next(staff, Level::NFL, true, foul, worth, (k as f64 + 0.5) / n as f64) == Some(want))
+            .count() as f64
+            / n as f64
+    };
+    let foul = |two: bool, theirs: bool, good: bool, yards: f64| TryFoul { two, theirs, good, yards };
+    let even = [None, Some(0.5), Some(0.5)];
+    let keep = [Some(0.5), Some(0.5), None];
+    assert!(share(foul(true, true, false, 5.0), even, TryNext::Two) > 0.8);
+    assert!(share(foul(false, false, false, 5.0), even, TryNext::Kick) > 0.6);
+    assert!((0.3..0.8).contains(&share(foul(true, false, false, 10.0), even, TryNext::Two)));
+    assert!(
+        share(foul(false, true, true, 15.0), keep, TryNext::Keep)
+            > share(foul(false, true, true, 5.0), keep, TryNext::Keep)
+    );
+    // Down two at the end, his hold from the 12 or not, he goes for two.
+    assert_eq!(share(foul(true, false, false, 10.0), [None, Some(0.09), Some(0.0)], TryNext::Two), 1.0);
+    assert_eq!(share(foul(false, true, true, 5.0), [Some(0.5), Some(0.58), None], TryNext::Two), 1.0);
+    // The chance falls with the distance, and is the level's own from its
+    // book's spot.
+    let at = |x: f64| two_point_from(Level::NFL, x);
+    assert!(at(1.0) > at(2.0) && at(2.0) > at(7.0) && at(7.0) > at(12.0));
+    assert!((at(2.0) - 0.475).abs() < 1e-9 && (two_point_from(Level::FBS, 3.0) - 0.442).abs() < 1e-9);
 }
 
 /// The scored-on team's foul on a touchdown (`fouls::td_carry`,
