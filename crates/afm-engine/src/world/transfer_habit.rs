@@ -197,6 +197,8 @@ impl Habits {
         if off() {
             return Habits::default();
         }
+        #[cfg(test)]
+        w.paid_memo.habit_reads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // Each level's typical head coach and how far its men part (the
         // levels below FCS together), added up in program order.
         let group = |p: &Program| level(p, season).unwrap_or(LEVELS.len());

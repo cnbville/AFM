@@ -151,6 +151,16 @@ fn a_school_in_your_state_hires_your_best_man_away() {
         x.born = Date::ymd(year - 40, 1, 1);
     }
     w.high_schools[s].resources = 0.2;
+    // A school across the state doesn't move a teacher's house; one a drive
+    // away calls him.
+    w.high_schools[h].town = "Houston".into();
+    w.high_schools[s].town = "El Paso".into();
+    for y in 0..60 {
+        w.year = year + y;
+        assert_eq!(hsa::wanted(&w, s, true), None, "nobody moves across Texas for a stipend");
+    }
+    w.year = year;
+    w.high_schools[s].town = "Katy".into();
     let mut hit = None;
     for _ in 0..60 {
         if let Some(i) = hsa::wanted(&w, s, true) {
