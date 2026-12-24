@@ -435,9 +435,14 @@ pub(crate) fn season(w: &mut World) {
     }
 }
 
+/// How much less a search too far to drive to calls your assistant for a
+/// head job, at its farthest.
+const FAR_HEAD_JOB: f64 = 0.75;
+
 /// A high school's search: whether it hires one of your assistants. A
 /// keyed draw for each, on his résumé: years with you, a coordinator's
-/// job, your record (proposed, not confirmed).
+/// job, your record, and how near his house it is (proposed, not
+/// confirmed): a school across the state calls him a quarter as often.
 pub(crate) fn assistant_pick(w: &World, school: usize) -> Option<usize> {
     let k = w.career.as_ref()?;
     let (me, team) = super::you(w)?;
@@ -447,6 +452,9 @@ pub(crate) fn assistant_pick(w: &World, school: usize) -> Option<usize> {
     }
     let (yw, yl, _) = head_record(&w.coaches[me]);
     let pct = yw as f64 / (yw + yl).max(1) as f64;
+    use crate::world::staff::moves;
+    let miles = moves::school_miles(w, h as usize, school);
+    let near = 1.0 - FAR_HEAD_JOB * moves::uprooted(miles);
     for (i, a) in k.hs_staff.iter().enumerate() {
         let years = w.year - a.since;
         // No school hires a man its association just ruled on.
@@ -455,7 +463,7 @@ pub(crate) fn assistant_pick(w: &World, school: usize) -> Option<usize> {
             continue;
         }
         let coord = if a.coordinator.is_some() { 0.06 } else { 0.0 };
-        let chance = (0.02 + coord + 0.08 * (pct - 0.5).max(0.0) + 0.005 * (a.teaching - 10.0)).clamp(0.0, 0.15);
+        let chance = (0.02 + coord + 0.08 * (pct - 0.5).max(0.0) + 0.005 * (a.teaching - 10.0)).clamp(0.0, 0.15) * near;
         let u = crate::world::season::key_uniform(
             w.options.seed as u64 ^ 0xA551_5747,
             (school as u64) << 16 ^ i as u64 ^ (w.year as u64) << 40,

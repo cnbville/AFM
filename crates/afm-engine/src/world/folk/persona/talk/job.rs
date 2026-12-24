@@ -16,9 +16,10 @@
 use super::super::Them;
 use super::super::wants::WantKind;
 use crate::world::World;
-use crate::world::coach::{Employer, Group, Role};
+use crate::world::coach::{Group, Role};
 use crate::world::folk::scene::Kind as SceneKind;
 use crate::world::folk::{Team, coach_life, facts, hiring, staffing};
+use crate::world::staff::moves;
 
 /// A step this far up the ladder or to a bigger program, in standing
 /// (hiring's: one rung 0.2), reads as one. Proposed, not confirmed.
@@ -151,22 +152,23 @@ pub fn of(w: &World, c: usize) -> Option<Job> {
     } else {
         Pay::Cut
     };
+    // Whether the job moves his house (`staff::moves`): a school across town
+    // moves nobody, one across his state does.
     let there = coach_life::family_state(w, team.employer(), w.year);
     let h = coach_life::household(w, c);
-    let moved = there.is_some() && h.state.is_some() && there != h.state;
+    let moved = there.is_some() && h.state.is_some() && moves::moves_house(w, c, team.employer());
     let moves = moved.then(|| {
-        let from = match co.job {
-            Some(j) => town(w, j.employer),
-            None => None,
-        }
-        .or_else(|| h.state.and_then(|s| w.states.get(s)).map(|s| facts::state_name(&s.code).to_string()))
-        .unwrap_or_default();
+        let from = h
+            .near
+            .and_then(|e| moves::town(w, e, h.since))
+            .or_else(|| h.state.and_then(|s| w.states.get(s)).map(|s| facts::state_name(&s.code).to_string()))
+            .unwrap_or_default();
         let at_home: Vec<i32> = h.kids.iter().filter(|&&b| h.at_home(b, w.year)).map(|&b| w.year - b).collect();
         let teen = at_home.iter().copied().filter(|a| (14..=17).contains(a)).max();
         let away = !h.married && !h.with_him && h.kids.iter().any(|&b| (0..=17).contains(&(w.year - b)));
         Move { from, wife: h.married, kids: at_home.len(), teen, away }
     });
-    let home = (moved && co.home_state.is_some() && co.home_state == there)
+    let home = (moved && co.home_state.is_some() && co.home_state == there && h.state != there)
         .then(|| there.and_then(|s| w.states.get(s)).map(|s| facts::state_name(&s.code).to_string()))
         .flatten();
     let yours = super::super::makeup::kind(w, Them::Coach(c)) == super::super::wants::Kind::Staff;
@@ -189,17 +191,6 @@ pub fn of(w: &World, c: usize) -> Option<Job> {
         players,
         brings,
     })
-}
-
-/// The town a team plays in: a college's city, a high school's town, an
-/// NFL club's city in this era.
-fn town(w: &World, e: Employer) -> Option<String> {
-    match e {
-        Employer::College(p) => w.programs.get(p).map(|x| x.city.clone()).filter(|x| !x.is_empty()),
-        Employer::HighSchool(h) => w.high_schools.get(h).map(|x| x.town.clone()).filter(|x| !x.is_empty()),
-        Employer::Nfl(t) => crate::world::franchise::era_in(w, t, w.year).map(|x| x.city.to_string()),
-        Employer::Other(_) => None,
-    }
 }
 
 /// "four", "three": a small count in words.
