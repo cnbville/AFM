@@ -79,6 +79,59 @@ pub fn seat_list(w: &World, t: usize, list: u8) -> Vec<u32> {
     w.scouting.predraft.lists.iter().filter(|x| x.1 == list).map(|x| x.0).collect()
 }
 
+/// The errand your staff runs for a name on a list: your coach works him
+/// out, your doctors see him again. A visit and an interview are read off
+/// the list itself on their day.
+fn errand(list: u8) -> Option<super::Kind> {
+    match list {
+        LIST_WORKOUT => Some(super::Kind::Workout),
+        LIST_MEDICAL => Some(super::Kind::Medical),
+        _ => None,
+    }
+}
+
+/// Puts a prospect on one of your lists, or takes him off. A private
+/// workout or a recheck goes with the list both ways: your staff has it to
+/// do while he's on, and no longer once he's off.
+pub fn set_list(w: &mut World, id: u32, list: u8, on: bool) {
+    w.scouting.predraft.lists.retain(|x| *x != (id, list));
+    if on {
+        w.scouting.predraft.lists.push((id, list));
+    }
+    let Some(kind) = errand(list) else { return };
+    let d = w.today;
+    let asks = &mut w.scouting.dept.asks;
+    if !on {
+        asks.retain(|a| (a.0, a.1) != (id, kind));
+    } else if !asks.iter().any(|a| (a.0, a.1) == (id, kind)) {
+        asks.push((id, kind, d));
+    }
+}
+
+/// Whether a look your staff has to do is on one of your lists.
+pub(crate) fn listed(w: &World, id: u32, kind: super::Kind) -> bool {
+    w.scouting.predraft.lists.iter().any(|x| x.0 == id && errand(x.1) == Some(kind))
+}
+
+/// A club's top-30 visits: the ones you chose at your club, then its
+/// staff's own (`staff`, in its order) in the places left. A man on your
+/// list who isn't in this draft takes no place.
+pub(crate) fn visits(w: &World, t: usize, staff: impl Iterator<Item = usize>) -> Vec<usize> {
+    let places = list_cap(LIST_VISIT, w.year);
+    // Sandbox mode's contact rules: every visit on your list.
+    let most = if w.sandbox(crate::world::sandbox::Switch::ContactRules) { usize::MAX } else { places };
+    let mut out: Vec<usize> = seat_list(w, t, LIST_VISIT)
+        .into_iter()
+        .filter_map(|id| super::place(w, id))
+        .filter(|&i| w.people[i].stage == Stage::Declared)
+        .take(most)
+        .collect();
+    let left = places.saturating_sub(out.len());
+    let fill: Vec<usize> = staff.filter(|i| !out.contains(i)).take(left).collect();
+    out.extend(fill);
+    out
+}
+
 /// Whether a prospect's camp turns down a club's top-30 visit: a sure
 /// first-rounder with a big ego and a club far from his likely pick
 /// (proposed, not confirmed: about one visit in eight for such players).
