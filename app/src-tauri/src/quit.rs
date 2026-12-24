@@ -60,7 +60,8 @@ mod mac {
             }
             let class = ffi::object_getClass(delegate) as *mut AnyClass;
             let asks: extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject) -> usize = should_terminate;
-            let asks = std::mem::transmute::<extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject) -> usize, Imp>(asks);
+            let asks =
+                std::mem::transmute::<extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject) -> usize, Imp>(asks);
             if !ffi::class_addMethod(class, sel!(applicationShouldTerminate:), asks, c"Q@:@".as_ptr()).as_bool() {
                 eprintln!("AFM: the window library answers applicationShouldTerminate: itself now.");
             }

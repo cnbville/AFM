@@ -13,6 +13,7 @@ use afm_engine::world::folk::coach_look::{self, FACETS, Source};
 use afm_engine::world::folk::hiring::{self, ClauseTerm, Terms};
 use afm_engine::world::folk::staffing::{self, Filter};
 use afm_engine::world::folk::{self as folk, Team, talks};
+use afm_engine::world::hs_assistants as hsa;
 use afm_engine::world::staff::deals;
 use afm_engine::world::units::{self, Pool, Stat};
 use serde_json::{Value, json};
@@ -47,7 +48,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         }),
         "hiring_offer" => coach_arg(w, args).and_then(|c| {
             let r = role_arg(args)?;
-            let text = hiring::offer(w, c, r, terms(args)?)?;
+            let text = hiring::offer(w, c, r, offer_terms(w, args)?)?;
             Ok(json!({ "text": text, "page": page(w, c) }))
         }),
         "hiring_watch" => Ok(watch(w, args)),
@@ -61,6 +62,12 @@ fn coach_arg(w: &World, args: &Value) -> Result<usize, String> {
         return Err("No such coach.".into());
     }
     Ok(c)
+}
+
+/// The terms you offer: none at a high school, whose job pays what the
+/// district says.
+pub(crate) fn offer_terms(w: &World, args: &Value) -> Result<Terms, String> {
+    if hsa::your_school(w).is_some() { Ok(Terms::default()) } else { terms(args) }
 }
 
 /// An offer's terms from `{salary, years, promises: [..], clauses: [{mark, reward}]}`.
@@ -280,12 +287,20 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
                     Role::DefensiveCoordinator => co.came_up.offense(),
                     Role::HeadCoach => false,
                 };
+                // On a high school staff you recommend him and the principal
+                // hires: the stipend, what he'd teach and what stands in the
+                // way before you ask him.
+                let hs = matches!(seat, Some(Team::High(_)))
+                    .then(|| hsa::up_for(w, r, &hsa::Who::Coach(c)))
+                    .flatten()
+                    .map(|a| json!({ "stipend": money(a.stipend as f64), "subject": a.subject, "blocked": a.blocked }));
                 json!({
+                    "hs": hs,
                     "key": role_key(r),
                     "name": upper_first(r.name()),
                     "asks": money(hiring::ask(w, c, r)),
                     "asksValue": hiring::ask(w, c, r),
-                    "exit": Some(deals::exit_owed(w, c, r)).filter(|x| *x >= 1_000.0).map(money),
+                    "exit": Some(deals::exit_owed(w, c, r)).filter(|x| *x >= 1_000.0 && !matches!(seat, Some(Team::High(_)))).map(money),
                     "outside": outside,
                     "read": range(coach_look::read_job_in(w, &x, c, r)),
                 })

@@ -432,10 +432,14 @@ pub(crate) fn trial(w: &World, t: usize) -> Option<u32> {
 pub(crate) fn young_qb(w: &World, t: usize) -> Option<(usize, usize)> {
     let list: Vec<usize> = w.clubs.get(t)?.depth.get(Position::QB.index())?.to_vec();
     let mut ok: Vec<usize> = list.into_iter().filter(|&i| can_dress(w, i)).collect();
-    // The engine starts the best man of the ones who dress, or the one you
-    // put first.
+    // The engine starts the best man of the ones who dress, the one you put
+    // first, or the one who took the job after a benching.
     let order = if yours(w, t) { w.seat_order() } else { Vec::new() };
-    let mine = order.iter().find(|x| x.0 == Position::QB).and_then(|x| x.1.first().copied());
+    let mine = order
+        .iter()
+        .find(|x| x.0 == Position::QB)
+        .and_then(|x| x.1.first().copied())
+        .or_else(|| super::qb_job::holder(w, super::stories::TeamKey::Nfl(t as u16)));
     ok.sort_by(|&a, &b| {
         let p = |i: usize| &w.people[i].player;
         let first = |i: usize| Some(p(i).id) == mine;
@@ -543,6 +547,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
 fn start_young(w: &mut World, t: usize, vet: usize, young: usize, d: Date) {
     let id = w.people[young].player.id;
     w.nfl_season.as_mut().unwrap().stretch.trial[t] = Some(id);
+    super::qb_job::clear(w, super::stories::TeamKey::Nfl(t as u16));
     super::pro::order_depth(w, t);
     super::pro::mirror(w);
     let text = format!(

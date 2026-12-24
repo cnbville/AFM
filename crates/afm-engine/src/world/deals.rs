@@ -186,6 +186,9 @@ const MIX: [[f64; 4]; 2] = [
     [0.216, 0.269, 0.068, 0.447],
 ];
 
+/// The non-conference dates of a Power 4 school that `MIX` shares out.
+const MIX_DATES: f64 = 3.56;
+
 /// The kind of date a game is for a program of tier `me` (0 Power 4, 1
 /// Group of 5) against a tier `opp`, at home or not: its place in `MIX`.
 fn mix_cat(me: u8, opp: u8, home: bool) -> usize {
@@ -246,7 +249,11 @@ fn mix_short(w: &World, p: usize, y: i32, cat: usize) -> f64 {
         return 0.0;
     }
     let dates = (slots(w, p, y) + outside_rivalries(w, p, y)) as f64;
-    let mut want: [f64; 4] = std::array::from_fn(|c| MIX[me as usize][c] * dates);
+    // An independent of that standing (Notre Dame) plays Power 4 schools on
+    // the dates a league would fill for it, not three times the visitors.
+    let own = if me == 0 && independent(&w.programs[p].conference) { dates.min(MIX_DATES) } else { dates };
+    let mut want: [f64; 4] = std::array::from_fn(|c| MIX[me as usize][c] * own);
+    want[1] += dates - own;
     let need = qualifying_need(w, p, y) as f64;
     if want[1] < need {
         let mut more = need - want[1];
@@ -550,6 +557,83 @@ fn book_one(w: &mut World, p: usize, y: i32, h: i32, salt: u32) -> bool {
 /// A one-off a program plays on the road at a Power 4 host that buys it.
 const ROAD: u8 = 3;
 
+/// The share of its games an FBS school plays at home by tier: a Power 4
+/// school 6.7 of 12, a Group of 5 school 5.9 (real 2014-2025,
+/// `data/real-world/schedule_runs.json`). Under the second share an
+/// athletic director signs no more road trips: six home games of 12 at a
+/// Power 4 school (real ones play five about once in a hundred seasons),
+/// five in the Group of 5, less the half game his open dates are unsure by.
+const AT_HOME: [f64; 2] = [0.56, 0.495];
+const HOME_FLOOR: [f64; 2] = [0.455, 0.375];
+
+/// What one more contract does to a program's home games in a season.
+#[derive(Clone, Copy)]
+struct HomeGames {
+    /// Home games over (or under) a normal season's once he travels.
+    travels: f64,
+    /// The same once he hosts.
+    hosts: f64,
+    /// The least he signs a road trip at.
+    floor: f64,
+}
+
+/// The home games a program is headed for in a season, by its league's and
+/// its contracts so far. A date still open counts as his tier fills them:
+/// a Power 4 school buys a home game, a Group of 5 school sells every
+/// other one.
+fn home_games(w: &World, p: usize, y: i32) -> HomeGames {
+    const BOUGHT: [f64; 2] = [0.9, 0.5];
+    let t = super::finance::college::tier(w, p, y).min(1) as usize;
+    let league = conference_games(w, p, y);
+    // An odd league count turns: five at home the season after four.
+    let mut home = league as f64 / 2.0;
+    let known = [w.college.as_ref(), w.college_prev.as_ref()].into_iter().flatten().find(|c| !c.games.is_empty());
+    if let Some(c) = known.filter(|_| league % 2 == 1) {
+        let of = |here: bool| {
+            let mine = |g: &&Game| g.conference && g.site.is_none() && p == if here { g.home } else { g.away };
+            c.games.iter().filter(mine).count() as f64
+        };
+        let odd = (of(true) - of(false)).clamp(-1.0, 1.0);
+        home += 0.5 * if (y - c.year) % 2 == 0 { odd } else { -odd };
+    }
+    home += w.deals.iter().filter(|d| d.year == y && d.home == p && d.site.is_none()).count() as f64;
+    let yours = w.legacy.college.booked.iter().filter(|b| b.year == y && b.kind != 1);
+    home += yours.filter(|b| p == if b.home { b.program } else { b.opp }).count() as f64;
+    let name = |q: usize| w.programs[q].real_name.as_str();
+    for q in outside_rivals(w, p, y) {
+        let on = |r: &&crate::calendar::data::Rivalry| {
+            r.neutral.is_none() && ((r.a == name(p) && r.b == name(q)) || (r.a == name(q) && r.b == name(p)))
+        };
+        if let Some(r) = RIVALRIES.iter().find(on) {
+            home += (super::league_rota::rivalry_host(r.a, r.b, y) == name(p)) as u32 as f64;
+        }
+    }
+    home += BOUGHT[t] * slots(w, p, y).saturating_sub(booked(w, p, y)) as f64;
+    let games = super::schedule::games_target(w.programs[p].division, y) as f64;
+    let over = home - AT_HOME[t] * games;
+    HomeGames { travels: over - BOUGHT[t], hosts: over + 1.0 - BOUGHT[t], floor: (HOME_FLOOR[t] - AT_HOME[t]) * games }
+}
+
+/// Whether the first of two schools hosts a home-and-home's first leg,
+/// each with its home games this season and the next: whichever way leaves
+/// both nearer a normal season, a coin flip between two as good. None when
+/// both ways send one of them on the road under its floor. A season two
+/// home games out counts far more than two that are one out.
+fn first_host(a: [HomeGames; 2], b: [HomeGames; 2], coin: f64) -> Option<bool> {
+    let worth = |host: [HomeGames; 2], guest: [HomeGames; 2]| {
+        let fits = guest[0].travels >= guest[0].floor && host[1].travels >= host[1].floor;
+        let off = [host[0].hosts, host[1].travels, guest[0].travels, guest[1].hosts];
+        fits.then(|| off.iter().map(|x| x.powi(4)).sum::<f64>())
+    };
+    match (worth(a, b), worth(b, a)) {
+        (Some(x), Some(y)) if (x - y).abs() >= 0.5 => Some(x < y),
+        (Some(_), Some(_)) => Some(coin < 0.5),
+        (Some(_), None) => Some(true),
+        (None, Some(_)) => Some(false),
+        (None, None) => None,
+    }
+}
+
 /// The partner and the deal (two legs for a home-and-home). A one-off's
 /// `want`: 2 an FCS visitor, 1 a Group of 5 visitor, `ROAD` a Power 4 host.
 fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> Option<Vec<Deal>> {
@@ -619,10 +703,23 @@ fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> 
         }
         gap > key_uniform(w.options.seed as u64 ^ 0xB00E ^ (y as u64) << 24 ^ (cat as u64) << 8, q as u64)
     };
-    let &(_, q) = cands.iter().find(|c| room(c.1))?;
+    let coin = |q: usize| key_uniform(seed ^ 0xFEE, (q as u64) << 20 ^ p as u64);
+    // Who hosts first (a home-and-home), and whether both can give up a
+    // home game for the date.
+    let ahead = |x: usize| [home_games(w, x, y), home_games(w, x, y + 1)];
+    let mine = matches!(kind, DealKind::HomeAndHome | DealKind::Neutral).then(|| ahead(p));
+    let host = |q: usize| match (kind, mine) {
+        (DealKind::HomeAndHome, Some(me)) => first_host(me, ahead(q), coin(q)),
+        (DealKind::Neutral, Some([me, _])) => {
+            let him = home_games(w, q, y);
+            (me.travels >= me.floor && him.travels >= him.floor).then_some(true)
+        }
+        _ => Some(true),
+    };
+    let (q, first) = cands.iter().filter(|c| room(c.1)).find_map(|c| host(c.1).map(|h| (c.1, h)))?;
     // A contract fixes its sum when it is signed: the going rate that year.
     let signed = w.year;
-    let noise = key_uniform(seed ^ 0xFEE, (q as u64) << 20 ^ p as u64);
+    let noise = coin(q);
     Some(match kind {
         DealKind::OneOff => {
             let (home, away) = if want == ROAD { (q, p) } else { (p, q) };
@@ -634,8 +731,7 @@ fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> 
             vec![neutral(p, q, y, signed, noise)]
         }
         DealKind::HomeAndHome => {
-            // Who hosts first: a coin flip.
-            let (a, b) = if noise < 0.5 { (p, q) } else { (q, p) };
+            let (a, b) = if first { (p, q) } else { (q, p) };
             vec![
                 Deal { year: y, home: a, away: b, kind, leg: 1, signed, fee: 0.0, site: None },
                 Deal { year: y + 1, home: b, away: a, kind, leg: 2, signed, fee: 0.0, site: None },
