@@ -893,7 +893,7 @@ fn ask(w: &mut World, id: u32, what: &str) -> Result<String, String> {
         _ => None,
     };
     if let Some(list) = list
-        && prospect(w, person(w, id)?.1)
+        && public::is_prospect(w, person(w, id)?.0)
     {
         board_list(w, id, list, true)?;
         return Ok(format!(
@@ -1661,13 +1661,6 @@ fn board_pfa(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
         b.pfa.push((id, bonus, guarantee));
     }
     Ok(())
-}
-
-/// A prospect of the coming draft, who can go on your pre-draft lists.
-pub(crate) fn prospect(w: &World, p: &Person) -> bool {
-    p.cal.draft_read.is_some()
-        && (p.stage == Stage::Declared
-            || (p.stage == Stage::College && public::draft_year(w) - p.class_of >= 4 && w.today.parts().1 >= 8))
 }
 
 /// The day your staff fills the places you left open on a list, while it's

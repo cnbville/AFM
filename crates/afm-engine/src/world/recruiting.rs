@@ -634,7 +634,7 @@ pub(crate) fn draft_reads(w: &mut World) {
     let read = |p: &super::Person| {
         p.stage == Stage::College
             && p.college.is_some_and(|c| w.programs[c].division != Division::JUCO)
-            && draft_year - p.class_of >= 3
+            && super::scouting::public::old_enough(p, draft_year)
     };
     // The men they read, by position: pro scouts list a man against them,
     // as a staff weighs its room (`athlete::pro_open`).
@@ -3024,7 +3024,7 @@ fn leaving(
     if seasons >= limit || draft_year > super::eligibility::clock_last(p) {
         return 1.0;
     }
-    let early = if draft_year - p.class_of >= 3 {
+    let early = if super::scouting::public::old_enough(p, draft_year) {
         match draft {
             DraftRead::Settled => 0.0,
             DraftRead::Plan(true) => 0.9,
