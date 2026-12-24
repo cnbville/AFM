@@ -728,6 +728,14 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
     let next_ys = YearDates::new(w.season_of(today) + 1);
     let (back, size) = starters_back(w, t);
     match key {
+        "depth" if w.your_role().is_some() => (
+            format!(
+                "Look over the depth chart; yours to order is {}. {} from last season are on a roster of {size}.",
+                w.your_controls(),
+                upper_first(&noun(back, "starter", "starters"))
+            ),
+            "The head coach reads your order against his own.".into(),
+        ),
         "depth" if w.seat_interim().is_some() => (
             format!(
                 "Look over the chart the last staff left: {} from last season are on a roster of {size}. The interim plays it in the games left; yours starts after them.",
