@@ -1033,6 +1033,7 @@ async function runMove(m, who, at) {
     case "deal": return go("fo_talk", { id });
     case "restructure":
     case "release": return foCapMove(m.k, id, name, m.cap);
+    case "shop": return go("fo_finder", { id });
     case "block": return moveDo("fo_block", { id, on: m.on }, m.on ? "On the block: buyers will call." : "Off the block.");
     // The game asks first on every move in the world, with its cost (lane A1).
     case "ir": return moveDo("ir_place", { id });
@@ -1041,7 +1042,7 @@ async function runMove(m, who, at) {
     // Your answer to his trade request.
     case "trade_yes":
     case "trade_no": return moveDo("fo_trade_ask", { id, yes: m.k === "trade_yes" });
-    case "trade": { Object.assign(foTrade(), { team: m.team, give: [], givePicks: [], get: [id], getPicks: [], cond: null, answer: null, shop: null }); return go("fo_trades", { team: m.team, get: [id] }); }
+    case "trade": { Object.assign(foTrade(), { team: m.team, give: [], givePicks: [], get: [id], getPicks: [], cond: null, answer: null, request: null }); return go("fo_trades", { team: m.team, get: [id] }); }
     case "trade_with": { Object.assign(foTrade(), { team: m.team, get: [], getPicks: [], cond: null, answer: null }); return go("fo_trades", { team: m.team }); }
     case "visit": return moveDo("fo_visit", { id });
     case "predraft": return moveDo("board_list", { id, list: m.list, on: m.on }, m.on ? `Added to ${m.t.replace(/^Add to /, "")}.` : "Taken off the list.");
@@ -1175,7 +1176,7 @@ const PEEK_MOVES = {
   training: ["dev", "talk", "depth"],
   recruit_board: ["force_sign", "offer", "pull", "board", "file"], recruiting: ["force_sign", "offer", "pull", "board", "file"], visits_desk: ["file", "force_sign", "offer", "pull"], recruit_find: ["offer", "pull", "board", "file"],
   portal_desk: ["portal", "pcall", "poffer", "keep", "talk"], portal_file: ["pcall", "poffer"], nil_desk: ["file", "talk"],
-  fo_market: ["deal", "visit", "scout"], fo_expiring: ["deal", "talk"], fo_cap: ["restructure", "release", "deal"], fo_moves: ["release", "to_squad", "ir", "ir_back"], fo_trades: ["trade", "block", "scout"],
+  fo_market: ["deal", "visit", "scout"], fo_expiring: ["deal", "talk"], fo_cap: ["restructure", "release", "deal"], fo_moves: ["release", "to_squad", "ir", "ir_back"], fo_trades: ["trade", "shop", "block", "scout"],
   squads: ["squad", "talk"], colleges_calling: ["call", "recruiting", "talk"],
 };
 function peekMoves(x) {

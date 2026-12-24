@@ -755,10 +755,23 @@ pub fn fo_call(w: &World, a: &Value) -> Option<Said> {
 }
 
 pub fn tf_accept(w: &World, a: &Value) -> Option<Said> {
+    let to = club(w, num(a, "club"));
+    let shop = w.front_office.trades.shop.as_ref();
+    let who = name(w, shop.map(|s| s.player));
+    let bid = shop.and_then(|s| s.bids.iter().find(|b| Some(b.club as u64) == num(a, "club")));
+    let pk = bid.and_then(|b| b.package.as_ref());
+    let get = bid.zip(pk).map_or("their package".into(), |(b, pk)| finder::package_words(w, pk, b.club));
+    let i = shop.and_then(|s| afm_engine::world::front_office::index_of(w, s.player));
+    let cost = i.zip(pk).zip(shop).map_or(String::new(), |((i, pk), s)| {
+        let c = finder::cap_effect(w, i, pk, s.paydown);
+        let net =
+            if c.saved >= 0.0 { format!("{} freed", money(c.saved)) } else { format!("{} more used", money(-c.saved)) };
+        format!("{} in dead money on your cap this year, {net} in all.", money(c.dead))
+    });
     said(
-        format!("Take the {}'s offer?", club(w, num(a, "club"))),
-        "The deal closes: your player goes to them with his contract, and their package comes to you.",
-        "",
+        format!("Take the {} offer for {who}?", pro::possessive(&to)),
+        format!("{who} goes to them with his contract, and you get {get}. It counts once he passes their physical."),
+        cost,
         "A trade can't be taken back.",
         "Take it",
     )
@@ -774,7 +787,7 @@ pub fn tf_revised(w: &World, a: &Value) -> Option<Said> {
     let who = name(w, shop.map(|s| s.player));
     let to = club(w, shop.and_then(|s| s.closing.as_ref()).map(|c| c.club as u64));
     said(
-        format!("Take the {to}'s new terms for {who}?"),
+        format!("Take the {} new terms for {who}?", pro::possessive(&to)),
         format!(
             "The deal closes today on the terms they set after his physical: {who} goes to them with his contract."
         ),

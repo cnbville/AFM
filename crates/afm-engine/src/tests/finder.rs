@@ -100,6 +100,97 @@ fn the_builder_pays_with_what_the_buyer_owns_and_leverage_lowers_the_price() {
 }
 
 #[test]
+fn a_conditional_upgrade_cannot_spend_the_same_first_twice() {
+    let w = world();
+    let me = mine(&w);
+    let buyer = crate::world::franchise::active_teams_in(&w, w.year).into_iter().find(|&t| t != me).unwrap();
+    let i = shoppable(&w)[0];
+    let year = w.year + 1;
+    let point = |round| deals::pick_points(&w, buyer, &deals::Pick { year, round, orig: buyer, comp: false });
+    // Five picks fill the package. The spare value would cover the likely
+    // cost of turning the second into the first already in that package.
+    let budget = (1..=5).map(point).sum::<f64>() + 0.85 * (point(1) - point(2));
+    let limits = bargain::Limits { draft_only: Some(year), cond: true, ..Default::default() };
+    let pk = bargain::build(&w, buyer, me, i, budget, limits).unwrap();
+    assert_eq!(pk.picks.len(), 5);
+    assert!(pk.picks.iter().any(|p| p.round == 1));
+    assert!(pk.picks.iter().any(|p| p.round == 2));
+    assert!(pk.cond.is_none());
+}
+
+#[test]
+fn league_request_collects_one_round_of_replies_at_the_next_local_section() {
+    let mut w = world();
+    let me = mine(&w);
+    let i = shoppable(&w)[0];
+    let id = w.people[i].player.id;
+    let active = crate::world::franchise::active_teams_in(&w, w.year);
+    let stops = w.seat_zone().stops(w.today);
+    w.played = stops[1] + 1;
+    let from = w.now();
+    let due = (w.today, stops[2]);
+    // The selection left from a private call must not limit a public request.
+    finder::start(&mut w, id, true, finder::Ask::Best, vec![me], 0.5, false).unwrap();
+    let s = w.front_office.trades.shop.as_ref().unwrap();
+    assert_eq!(s.replies_at, Some(due));
+    assert_eq!(s.bids.len(), active.len() - 1);
+    for club in active {
+        assert_eq!(s.bids.iter().filter(|b| b.club == club).count(), usize::from(club != me));
+    }
+    let packed = rmp_serde::to_vec_named(s).unwrap();
+    w.front_office.trades.shop = Some(rmp_serde::from_slice(&packed).unwrap());
+    let start = crate::world::for_you::Start::new(&w);
+    w.run_to(due.0, due.1 - 1);
+    assert!(w.front_office.trades.shop.as_ref().unwrap().bids.iter().any(|b| b.state == finder::State::Waiting));
+    w.run_to(due.0, due.1);
+    let s = w.front_office.trades.shop.as_ref().unwrap();
+    assert!(s.replies_at.is_none());
+    assert!(s.bids.iter().all(|b| matches!(b.state, finder::State::Passed(_) | finder::State::Offer)));
+    let count = s.bids.iter().filter(|b| b.state == finder::State::Offer).count();
+    assert!(count > 0);
+    let why = crate::world::for_you::here(&w, &start, from);
+    assert_eq!(why.iter().filter(|s| s.contains("Trade finder")).count(), 1);
+    assert_eq!(w.people[i].pro.as_ref().unwrap().team, Some(me));
+    assert!(s.closing.is_none());
+    let lines = s.log.len();
+    w.run_to(due.0, stops[3]);
+    assert_eq!(w.front_office.trades.shop.as_ref().unwrap().log.len(), lines);
+}
+
+#[test]
+fn late_request_cancel_private_calls_and_deadline_day() {
+    let mut w = world();
+    let me = mine(&w);
+    let id = w.people[shoppable(&w)[0]].player.id;
+    w.played = w.seat_zone().stops(w.today)[5] + 1;
+    let next = w.next_section_stop();
+    assert_eq!(next.0, w.today.add(1));
+    finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.5, false).unwrap();
+    assert_eq!(w.front_office.trades.shop.as_ref().unwrap().replies_at, Some(next));
+    assert!(finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.0, false).is_err());
+    finder::close(&mut w).unwrap();
+    let s = w.front_office.trades.shop.as_ref().unwrap();
+    assert!(s.replies_at.is_none());
+    assert!(s.bids.iter().all(|b| !matches!(b.state, finder::State::Offer | finder::State::Waiting)));
+    let club = s.bids[0].club;
+    finder::start(&mut w, id, false, finder::Ask::Best, vec![club, me, club], 0.0, false).unwrap();
+    let s = w.front_office.trades.shop.as_ref().unwrap();
+    assert_eq!(s.bids.len(), 1);
+    assert_eq!(s.bids[0].club, club);
+    assert!(s.replies_at.is_none());
+    finder::close(&mut w).unwrap();
+    (w.today, w.played) = (w.dates.trade_deadline.date, 0);
+    finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.5, false).unwrap();
+    let s = w.front_office.trades.shop.as_ref().unwrap();
+    assert!(s.replies_at.is_none());
+    assert!(s.bids.iter().all(|b| b.state != finder::State::Waiting));
+    assert!(s.bids.iter().filter(|b| b.state == finder::State::Offer).all(|b| b.until == w.today));
+    finder::close(&mut w).unwrap();
+    w.today = w.today.add(1);
+    assert!(finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.5, false).is_err());
+}
+
+#[test]
 fn a_shop_runs_over_days_and_a_deal_closes_through_the_physical() {
     let mut w = world();
     let t = mine(&w);
@@ -114,15 +205,11 @@ fn a_shop_runs_over_days_and_a_deal_closes_through_the_physical() {
     finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.5, false).unwrap();
     let s = w.front_office.trades.shop.clone().unwrap();
     assert!(!s.bids.is_empty());
-    assert!(s.bids.iter().all(|b| b.state != finder::State::Offer), "no club answers the same day");
+    assert!(s.bids.iter().all(|b| b.state != finder::State::Offer), "no offer before the next section");
     // An open shop is news, and he heard it (TF19).
     assert!(s.leaked || s.open);
-    // Two days on, the answers are in, each offer with its expiry (TF1).
-    for _ in 0..2 {
-        w.today = w.today.add(1);
-        let d = w.today;
-        finder::day(&mut w, d);
-    }
+    let (due, minute) = s.replies_at.unwrap();
+    finder::step(&mut w, due, minute);
     let s = w.front_office.trades.shop.clone().unwrap();
     assert!(s.bids.iter().all(|b| b.state != finder::State::Waiting));
     let offers: Vec<&finder::Bid> = s.bids.iter().filter(|b| b.state == finder::State::Offer).collect();
@@ -234,4 +321,233 @@ fn a_contract_nobody_wants_has_a_price_club_by_club() {
     finder::dump(&mut w, id, club).unwrap();
     assert_eq!(w.people[i].pro.as_ref().unwrap().team, Some(club));
     let _ = pro::space(&w, t, w.year);
+}
+
+/// Your best man out on the market with every answer in, and the club with
+/// the biggest offer.
+fn shopped(w: &mut World) -> (usize, usize) {
+    let i = shoppable(w)[0];
+    w.people[i].player.history.clear();
+    w.people[i].player.injury_proneness = 4.0;
+    w.people[i].player.wear = 0.0;
+    let id = w.people[i].player.id;
+    finder::start(w, id, true, finder::Ask::Best, vec![], 0.0, false).unwrap();
+    let (due, minute) = w.front_office.trades.shop.as_ref().unwrap().replies_at.unwrap();
+    finder::step(w, due, minute);
+    let s = w.front_office.trades.shop.as_ref().unwrap();
+    let best = s.bids.iter().filter(|b| b.state == finder::State::Offer).max_by(|a, b| a.bid.total_cmp(&b.bid));
+    (i, best.expect("an offer").club)
+}
+
+fn bid(w: &World, club: usize) -> finder::Bid {
+    w.front_office.trades.shop.as_ref().unwrap().bids.iter().find(|b| b.club == club).unwrap().clone()
+}
+
+#[test]
+fn a_deal_your_cap_cannot_take_is_refused_at_the_yes_and_the_offer_stands() {
+    let mut w = world();
+    let me = mine(&w);
+    let (i, club) = shopped(&mut w);
+    // A bonus that lands on this year's books, on a club with no room.
+    let year = w.year;
+    let k = w.people[i].pro.as_mut().unwrap().contract.as_mut().unwrap();
+    for y in k.years.iter_mut().filter(|y| y.year >= year) {
+        y.proration = 40.0e6;
+    }
+    let room = pro::cap_room(&w, me, year);
+    w.clubs[me].dead.push(pro::DeadCharge { year, amount: room, player: 0, why: DeadWhy::Released });
+    let why = finder::accept(&mut w, club).unwrap_err();
+    assert!(why.contains("over the cap"), "{why}");
+    assert_eq!(bid(&w, club).state, finder::State::Offer);
+    assert!(w.front_office.trades.shop.as_ref().unwrap().closing.is_none());
+}
+
+#[test]
+fn an_offer_changes_when_its_pick_goes_elsewhere_and_a_closing_that_fails_ends_it() {
+    let mut w = world();
+    let me = mine(&w);
+    let (i, club) = shopped(&mut w);
+    let pick = bid(&w, club).package.unwrap().picks[0];
+    let third = (0..w.nfl.len()).find(|&t| t != me && t != club).unwrap();
+    deals::move_pick(&mut w, &pick, third);
+    let d = w.today.add(1);
+    w.today = d;
+    finder::day(&mut w, d);
+    let now = bid(&w, club);
+    match now.state {
+        finder::State::Offer => assert!(!now.package.unwrap().picks.contains(&pick)),
+        finder::State::Ended(why) => assert!(!why.is_empty()),
+        x => panic!("{x:?}"),
+    }
+    // Another club's deal closes tomorrow; its pick goes before it does.
+    let s = w.front_office.trades.shop.clone().unwrap();
+    let b = s.bids.iter().find(|b| {
+        b.state == finder::State::Offer
+            && b.package.as_ref().is_some_and(|p| !p.picks.is_empty() && !bargain::blockbuster(&w, i, &p.picks))
+    });
+    let b = b.expect("another offer");
+    let (club, pick) = (b.club, b.package.as_ref().unwrap().picks[0]);
+    finder::accept(&mut w, club).unwrap();
+    assert_eq!(bid(&w, club).state, finder::State::Won);
+    let third = (0..w.nfl.len()).find(|&t| t != me && t != club).unwrap();
+    deals::move_pick(&mut w, &pick, third);
+    let d = d.add(1);
+    w.today = d;
+    finder::day(&mut w, d);
+    if w.front_office.trades.shop.as_ref().unwrap().closing.as_ref().unwrap().revised.is_some() {
+        finder::revised(&mut w, true).unwrap();
+    }
+    assert!(matches!(bid(&w, club).state, finder::State::Ended(_)), "{:?}", bid(&w, club).state);
+    let s = w.front_office.trades.shop.as_ref().unwrap();
+    assert!(!s.closed && s.closing.as_ref().unwrap().result.is_some());
+    assert_eq!(w.people[i].pro.as_ref().unwrap().team, Some(me));
+}
+
+#[test]
+fn shopping_a_man_who_asked_out_is_your_yes_to_him() {
+    let mut w = world();
+    let i = shoppable(&w)[0];
+    let id = w.people[i].player.id;
+    let d = w.today;
+    pro::asks::open(&mut w, i, d, pro::asks::Reason::Role, true);
+    let before = w.people[i].pro.as_ref().unwrap().trust;
+    finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.0, false).unwrap();
+    let c = w.people[i].pro.as_ref().unwrap();
+    assert!(c.trust >= before);
+    assert_eq!(c.open_ask().unwrap().said, pro::asks::Said::Seek);
+    // One request at a time, and the menu says whose is open.
+    let other = shoppable(&w)[1];
+    assert!(finder::can_start(&w, other).unwrap_err().contains(&w.people[i].name));
+}
+
+#[test]
+fn a_pay_down_in_season_moves_only_the_pay_still_to_come() {
+    let mut w = world();
+    let me = mine(&w);
+    let year = w.year;
+    w.today = w.dates.nfl_weeks[6].add(1);
+    let share = trades::paid_share(&w, w.today);
+    assert!(share > 0.2 && share < 0.8);
+    let i = shoppable(&w)[0];
+    let k = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap();
+    let (hit, left) = (k.cap_hit(year), trades::left_to_pay(k, year, share));
+    let kept = bargain::kept_now(&w, i);
+    let paid = hit - k.year(year).unwrap().proration - left;
+    let amount = finder::paydown_amount(&w, i, 0.5);
+    let id = w.people[i].player.id;
+    let pk = bargain::Package::default();
+    let c = finder::cap_effect(&w, i, &pk, 0.5);
+    let club = (0..w.nfl.len()).find(|&t| t != me).unwrap();
+    finder::pay_down(&mut w, me, i, 0.5);
+    let d = w.today;
+    deals::move_player(&mut w, i, me, club, d, true);
+    let dead: f64 = w.clubs[me].dead.iter().filter(|x| x.player == id && x.year == year).map(|x| x.amount).sum();
+    assert!((dead - (kept + paid + amount)).abs() < 1.0, "{dead} vs {}", kept + paid + amount);
+    assert!((c.dead - dead).abs() < 1.0, "{} vs {dead}", c.dead);
+    let theirs = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap().cap_hit(year);
+    assert!((theirs - (left - amount)).abs() < 1.0, "{theirs} vs {}", left - amount);
+}
+
+#[test]
+fn a_request_from_an_older_save_still_answers() {
+    let mut w = world();
+    let id = w.people[shoppable(&w)[0]].player.id;
+    finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.0, false).unwrap();
+    // The older file had no batch time: each club carried its own day.
+    let mut v = serde_json::to_value(w.front_office.trades.shop.as_ref().unwrap()).unwrap();
+    v.as_object_mut().unwrap().remove("replies_at").expect("the field");
+    let mut s: finder::Shop = serde_json::from_value(v).unwrap();
+    let d = w.today.add(1);
+    s.bids.iter_mut().for_each(|b| b.due = d);
+    w.front_office.trades.shop = Some(s);
+    w.today = d;
+    finder::day(&mut w, d);
+    let s = w.front_office.trades.shop.as_ref().unwrap();
+    assert!(s.bids.iter().all(|b| b.state != finder::State::Waiting));
+    assert!(s.bids.iter().any(|b| b.state == finder::State::Offer));
+}
+
+#[test]
+fn before_the_season_a_club_buys_on_the_leagues_cap_not_its_reserve() {
+    // Minor bug 87's rule in your trades too: every club sat under the 5%
+    // its staff keeps for signings, so a camp request found no buyer.
+    let mut w = world();
+    let me = mine(&w);
+    let (i, club) = shopped(&mut w);
+    let year = w.year;
+    let owed = trades::left_to_pay(w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap(), year, 0.0);
+    let room = pro::cap_room(&w, club, year);
+    w.clubs[club].dead.push(pro::DeadCharge { year, amount: room - owed - 1.0e6, player: 0, why: DeadWhy::Released });
+    assert!(pro::space(&w, club, year) < owed);
+    let id = w.people[i].player.id;
+    let read = finder::reads(&w, id, finder::Ask::Best, 0.0, false).unwrap().into_iter().find(|r| r.club == club);
+    assert!(read.unwrap().fits);
+    let p = deals::Proposal {
+        other: club,
+        give: deals::Side { players: vec![id], picks: vec![] },
+        get: deals::Side { players: vec![], picks: vec![deals::picks_of(&w, club)[0]] },
+        conditional: None,
+    };
+    let at = [(id, i)].into_iter().collect();
+    deals::check(&w, me, &p, &at).unwrap();
+}
+
+#[test]
+fn your_scouts_and_your_ask_read_each_club_on_its_own_chart() {
+    // You price picks on the flat chart, every buyer on the classic one: a
+    // late second is 270 points to him and 980 to you.
+    let mut w = world();
+    let me = mine(&w);
+    for t in 0..w.clubs.len() {
+        w.clubs[t].office.gm.classic_chart = t != me;
+    }
+    w.today = w.dates.trade_deadline.date;
+    let men = shoppable(&w);
+    // A club that would pay a second isn't lost because its points are fewer.
+    let second = finder::ask_points(&w, me, men[0], finder::Ask::Round(2));
+    let theirs = finder::ask_points(&w, (me + 1) % 32, men[0], finder::Ask::Round(2));
+    assert!(theirs < 0.6 * second);
+    let heard = men.iter().any(|&i| {
+        let id = w.people[i].player.id;
+        finder::reads(&w, id, finder::Ask::Round(2), 0.0, false).unwrap().iter().any(|r| {
+            let pts = trades::player_points(&w, r.club, i);
+            r.pass.is_none() && pts > theirs && pts < 0.6 * second
+        })
+    });
+    assert!(heard);
+    // The read of what he'd fetch is the offer that comes, in your points.
+    let i = men[0];
+    let id = w.people[i].player.id;
+    let reads = finder::reads(&w, id, finder::Ask::Best, 0.0, false).unwrap();
+    let clubs = reads.iter().filter(|r| r.pass.is_none()).map(|r| r.club).collect();
+    finder::start(&mut w, id, false, finder::Ask::Best, clubs, 0.0, false).unwrap();
+    let mut seen = 0;
+    for b in &w.front_office.trades.shop.as_ref().unwrap().bids {
+        let (Some(pk), Some(r)) = (&b.package, reads.iter().find(|r| r.club == b.club)) else { continue };
+        assert!(pk.worth > 0.75 * r.low && pk.worth < 1.25 * r.high, "{} of {}-{}", pk.worth, r.low, r.high);
+        seen += 1;
+    }
+    assert!(seen > 0);
+}
+
+#[test]
+fn trades_shut_at_the_deadlines_own_hour() {
+    let mut w = world();
+    let (day, minute) = deals::deadline(&w);
+    (w.today, w.played) = (day, minute);
+    assert!(deals::window_open(&w), "the last minute before 4 PM Eastern");
+    let id = w.people[shoppable(&w)[0]].player.id;
+    finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.0, false).unwrap();
+    let live = |w: &World| {
+        let s = w.front_office.trades.shop.as_ref().unwrap();
+        s.bids.iter().filter(|b| b.state == finder::State::Offer).count()
+    };
+    assert!(live(&w) > 0);
+    assert_eq!(crate::world::clock::next_step(&w, day, minute), Some(minute));
+    finder::step(&mut w, day, minute);
+    w.played = minute + 1;
+    assert_eq!(live(&w), 0);
+    assert!(w.front_office.trades.shop.as_ref().unwrap().closed);
+    assert!(deals::window_shut(&w).unwrap().contains("has passed"));
+    assert!(finder::can_start(&w, shoppable(&w)[1]).is_err());
 }

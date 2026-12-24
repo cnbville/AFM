@@ -14,7 +14,7 @@
 use afm_engine::world::folk::reach;
 use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::Who;
-use afm_engine::world::front_office::{deals, nfl, portal, redshirt, reserve, roster, school, walk_ons};
+use afm_engine::world::front_office::{deals, finder, nfl, portal, redshirt, reserve, roster, school, walk_ons};
 use afm_engine::world::pro::Status;
 use afm_engine::world::pro::asks::Said;
 use afm_engine::world::scouting::{own as scouting_own, predraft, public};
@@ -158,6 +158,13 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
             out.push(ruled(mv("to_squad", "Send to the practice squad"), roster::to_squad_words(w, id)));
         }
         if head {
+            // Ask every club what it would give for him (the trade finder).
+            let request = w.front_office.trades.shop.as_ref().filter(|s| !s.closed);
+            out.push(if request.is_some_and(|s| s.player == id) {
+                main(mv("shop", "Review trade proposals"))
+            } else {
+                ruled(main(mv("shop", "Request trade proposals")), finder::can_start(w, k))
+            });
             let on = w.front_office.trades.block.contains(&id);
             let mut v = mv("block", if on { "Take off the trading block" } else { "Put on the trading block" });
             v["on"] = json!(!on);

@@ -155,8 +155,14 @@ fn answers(w: &World, start: &Start, from: Moment) -> Vec<String> {
         }
     }
     if let Some(s) = &w.front_office.trades.shop {
-        for b in s.bids.iter().filter(|b| start.bids.contains(&b.club) && !matches!(b.state, State::Waiting)) {
-            why.push(format!("The {} answered on the trade finder.", w.nfl[b.club].name));
+        if s.open && !s.closed && !start.bids.is_empty() && s.bids.iter().all(|b| b.state != State::Waiting) {
+            let offers = s.bids.iter().filter(|b| b.state == State::Offer).count();
+            let name = super::marks::name_of(w, s.player).unwrap_or_else(|| "your player".to_string());
+            why.push(super::front_office::finder::offer_notice(&name, offers));
+        } else {
+            for b in s.bids.iter().filter(|b| start.bids.contains(&b.club) && b.state != State::Waiting) {
+                why.push(format!("The {} answered on the trade finder.", w.nfl[b.club].name));
+            }
         }
     }
     why
