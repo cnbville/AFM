@@ -874,7 +874,8 @@ fn verdict(w: &World, x: &AiPromise) -> promise::Verdict {
         Some(Kind::Position) => f64::from(p.player.position as u8 == x.pos),
         Some(Kind::Early) => f64::from(played >= 1),
         Some(Kind::NoRedshirt) => {
-            f64::from(if w.changes.rules(x.season).four_game_redshirt { played > 4 } else { played >= 1 })
+            let division = w.programs[j].division;
+            f64::from(played > crate::world::eligibility::free_games_of(p, x.season, division))
         }
         // AI staffs never make one (`pledge::Kind::Usage`).
         Some(Kind::Usage) | None => return V::Lapsed,

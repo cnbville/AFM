@@ -279,7 +279,7 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
         v["on"] = json!(!on);
         if let Ok(r) = &r {
             v["games"] = json!(r.games);
-            v["four"] = json!(r.four);
+            v["free"] = json!(r.free);
         }
         out.push(ruled(v, r.and_then(|r| r.can)));
         out.push(worded(mv("cut", "Cut him"), fc::cut_words(w, id)));
