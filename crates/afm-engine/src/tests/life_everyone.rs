@@ -14,11 +14,12 @@ use crate::world::{Stage, World, recruiting, stay_read};
 /// The words nobody outside should read about someone else's player.
 const PRIVATE: [&str; 3] = ["seriously ill", "lost someone close", "is homesick"];
 
-/// A college seat, and a class of freshmen at another school in the
-/// farthest corner from most of them.
+/// A college seat with nobody of your own, and a class of freshmen at
+/// another school in the farthest corner from most of them.
 fn elsewhere() -> (World, usize, Vec<usize>) {
     let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
+    super::rosters::clear(&mut w, mine);
     let c = (0..w.programs.len()).find(|&j| j != mine && w.programs[j].division == Division::FBS).unwrap();
     for _ in 0..4 {
         w.add_class_aged(18);
@@ -58,7 +59,10 @@ fn other_schools_players_live_too_and_you_never_hear() {
     assert!(of(Event::Death) > 0 && of(Event::Homesick) > 0, "{:?}", w.folk.life.events);
     // Homesick at a real size: about one first-year man in ten a year, most
     // of it by Christmas.
-    let share = of(Event::Homesick) as f64 / men.len() as f64;
+    let new: std::collections::HashSet<u32> = men.iter().map(|&i| w.people[i].player.id).collect();
+    let events = w.folk.life.events.iter();
+    let homesick = events.filter(|x| x.event == Event::Homesick && new.contains(&x.id)).count();
+    let share = homesick as f64 / men.len() as f64;
     assert!((0.03..0.2).contains(&share), "{share:.3} homesick in the first fall");
     for h in &w.folk.life.events {
         assert!(!h.told, "{h:?}");

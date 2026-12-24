@@ -81,7 +81,7 @@ Each part names its items, what it is in one or two lines, and where it lives. "
 
 ### F. Scenes (GR32, GR51, GR52, GR55, GR72)
 
-- **The 15 scenes** in `ground/week.md` are the starting set (GR55): the meeting at the map, a school visit, a coach's call, a recruit's call, the night calls, junior day, an unofficial visit, your clinic, open practice, the spring game (hold it or skip it from 2027), an official visit weekend, your camp, the announcement, your state's coaches' convention, and film.
+- **The 15 scenes** in `ground/week.md` are the starting set (GR55): the meeting at the map, a school visit, a coach's call, a recruit's call, the night calls, junior day, an unofficial visit, your clinic, open practice, the spring game (hold it or skip it from 2027), an official visit weekend, your camp, the announcement, your state's coaches' convention, and film. The spring game can be skipped from 2026 since 2026-12-24 (`docs/design/spring-game.md`, not built).
 - **Every scene plays the same way:** the place (its time, the room, who's there); what you notice, rolled on your eye, or your man's on his visits (GR52); the talk, on live talks v3 with a key and chips without one, with talk facts keeping every line true; and what you walk away with (rule 1).
 - **Skipped,** it runs on your man's skill with people and his eye and gives one line (GR32).
 - **A school visit** (GR72, board 3): its stops in order (the sign-in sheet with who came before you, the coach's office, the weight room, the counselor), where the school's kids went, the talk with the coach, the new lead filling its blanks as the stops go, who heard first, and your ground with him.
