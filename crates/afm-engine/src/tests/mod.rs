@@ -254,6 +254,7 @@ mod save;
 mod scan;
 mod scene_list;
 mod schedule;
+mod schedule_runs;
 mod schedule_share;
 mod school_choice;
 mod scoreboard;
