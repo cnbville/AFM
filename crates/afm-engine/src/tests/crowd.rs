@@ -1069,7 +1069,7 @@ fn bond(w: &mut World, id: u32, c: usize, close: f32) {
 fn old_coach_of(w: &mut World, c: usize) -> usize {
     let you = w.career.as_ref().map(|x| x.coach);
     let staff = crowd::your_staff(w, Team::seat(w).unwrap());
-    let o = (0..w.coaches.len()).find(|&o| Some(o) != you && o != c && !staff.contains(&o)).unwrap();
+    let o = (0..w.coaches.len()).find(|&o| Some(o) != you && o != c && !staff.contains(&Them::Coach(o))).unwrap();
     w.folk.takeover =
         Some(crate::world::folk::takeover::Takeover { team: Team::seat(w), old_coach: Some(o), ..Default::default() });
     w.coaches[c].mentor = Some(o);
@@ -1098,7 +1098,7 @@ fn the_position_coach_backs_your_line_by_his_bond_with_each_man() {
     let c = your_coach_in(&mut w, true, 0.6);
     bond(&mut w, ids[0], c, 0.5);
     let (_, room) = receivers_room(&mut w);
-    assert!(crowd::staff(&room).any(|x| x == c), "he's at the board");
+    assert!(crowd::staff(&room).any(|x| x == Them::Coach(c)), "he's at the board");
     let (mine, other) = (Them::Player(ids[0]), Them::Player(ids[1]));
     let at = |on: Them, v: f32| Sized {
         hit: Hit { on, item: Item::Room, how: How::Respected },
@@ -1108,19 +1108,19 @@ fn the_position_coach_backs_your_line_by_his_bond_with_each_man() {
     };
     let k = 1.0 + BACKING * 0.5;
     let mut hits = vec![at(mine, 0.02), at(other, 0.02)];
-    crowd::back(&w, &room, c, Backing::Backs, &mut hits);
+    crowd::back(&w, &room, Them::Coach(c), Backing::Backs, &mut hits);
     assert!((hits[0].trust - 0.02 * k).abs() < 1e-6, "{hits:?}");
     assert_eq!(hits[1].trust, 0.02, "no bond with him, no backing");
     // A line that went badly with the man is softened by his backing.
     let mut hits = vec![at(mine, -0.02)];
-    crowd::back(&w, &room, c, Backing::Backs, &mut hits);
+    crowd::back(&w, &room, Them::Coach(c), Backing::Backs, &mut hits);
     assert!((hits[0].trust + 0.02 * (2.0 - k)).abs() < 1e-6, "{hits:?}");
     // Against you, the other way; cool, nothing.
     let mut hits = vec![at(mine, 0.02)];
-    crowd::back(&w, &room, c, Backing::Against, &mut hits);
+    crowd::back(&w, &room, Them::Coach(c), Backing::Against, &mut hits);
     assert!((hits[0].trust - 0.02 * (2.0 - k)).abs() < 1e-6, "{hits:?}");
     let mut hits = vec![at(mine, 0.02)];
-    crowd::back(&w, &room, c, Backing::Cool, &mut hits);
+    crowd::back(&w, &room, Them::Coach(c), Backing::Cool, &mut hits);
     assert_eq!(hits[0].trust, 0.02);
 }
 
@@ -1137,7 +1137,7 @@ fn the_position_coach_speaks_in_his_room_and_answers_when_asked() {
     let conv = said(sid, "This room is going to carry us this fall.", to_room(&w, &room, How::Respected));
     let t = conv.turn(&w, &room, &conv.said.reading);
     let cr = t.crowd.clone().expect("a room");
-    assert_eq!(cr.staff, Some((c, Backing::Backs)), "{cr:?}");
+    assert_eq!(cr.staff, Some((Them::Coach(c), Backing::Backs)), "{cr:?}");
     assert!(cr.second.is_none(), "two voices a line at most: {cr:?}");
     assert!(matches!(t.speaker, Some((Them::Player(_), _))), "a man of the room answers after him");
     // Asking the room: his players answer, he stays out of it.
@@ -1175,13 +1175,13 @@ fn a_holdover_tied_to_the_old_coach_stays_cool_until_he_comes_round() {
     let (mut w, _) = team(6);
     let c = your_coach_in(&mut w, true, 0.4);
     let o = old_coach_of(&mut w, c);
-    assert!(crowd::tied_to_old(&w, c));
-    assert_eq!(crowd::backing(&w, c), Backing::Cool);
+    assert!(crowd::tied_to_old(&w, Them::Coach(c)));
+    assert_eq!(crowd::backing(&w, Them::Coach(c)), Backing::Cool);
     let (sid, room) = receivers_room(&mut w);
     let conv = said(sid, "This room is going to carry us this fall.", to_room(&w, &room, How::Respected));
     let t = conv.turn(&w, &room, &conv.said.reading);
     let cr = t.crowd.clone().expect("a room");
-    assert_eq!(cr.staff, Some((c, Backing::Cool)));
+    assert_eq!(cr.staff, Some((Them::Coach(c), Backing::Cool)));
     let name = w.coaches[c].name.clone();
     let old = w.coaches[o].name.clone();
     assert!(
@@ -1191,14 +1191,14 @@ fn a_holdover_tied_to_the_old_coach_stays_cool_until_he_comes_round() {
     );
     // Cool, he doesn't speak: the room's man may still have a second.
     w.folk.mine.set_trust(crate::world::folk::coach_key(c), 0.6);
-    assert_eq!(crowd::backing(&w, c), Backing::Backs);
+    assert_eq!(crowd::backing(&w, Them::Coach(c)), Backing::Backs);
     w.folk.mine.set_trust(crate::world::folk::coach_key(c), 0.15);
-    assert_eq!(crowd::backing(&w, c), Backing::Against, "nasty: he says it in front of them");
+    assert_eq!(crowd::backing(&w, Them::Coach(c)), Backing::Against, "nasty: he says it in front of them");
     // A man who never came up under the old coach backs you at any trust
     // over nasty.
     w.coaches[c].mentor = None;
     w.folk.mine.set_trust(crate::world::folk::coach_key(c), 0.3);
-    assert_eq!(crowd::backing(&w, c), Backing::Backs);
+    assert_eq!(crowd::backing(&w, Them::Coach(c)), Backing::Backs);
 }
 
 /// GM5: at a full team meeting your staff stand along the wall. A line
