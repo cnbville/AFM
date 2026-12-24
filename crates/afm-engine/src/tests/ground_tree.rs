@@ -207,6 +207,7 @@ fn no_call_from_a_stranger_a_grudge_or_about_a_kid_you_have() {
         said: String::new(),
         height: None,
         forty: None,
+        clock: None,
         claim: None,
         projected: false,
         news: Vec::new(),

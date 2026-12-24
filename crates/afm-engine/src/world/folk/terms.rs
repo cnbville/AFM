@@ -270,7 +270,7 @@ fn player_value(w: &World, id: u32, u: &Usage, year: i32) -> Option<f64> {
                     c.n += x.n;
                     c.of += x.of;
                 }
-                return if u.share { (c.of > 0.0).then(|| c.n / c.of) } else { Some(c.n) };
+                return if u.share { (c.of > 0.0).then_some(c.n / c.of) } else { Some(c.n) };
             }
             let s = p?;
             let l = &s.stats;

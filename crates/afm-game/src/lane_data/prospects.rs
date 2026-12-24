@@ -297,7 +297,7 @@ pub(super) const MARKER_KEYS: [&str; 18] = [
 /// his stat book line (proposed, not confirmed: the list per spot).
 fn markers(pos: Position, r: &SeasonRecord, d: u8) -> Vec<Value> {
     let g = |s: Stat| r.get(s);
-    let rate = |a: f64, b: f64| (b > 0.0).then(|| a / b);
+    let rate = |a: f64, b: f64| (b > 0.0).then_some(a / b);
     let mut v: Vec<(&str, &str, Option<f64>, &str)> = Vec::new();
     match pos {
         Position::QB => {
@@ -536,7 +536,7 @@ fn college_card(w: &World, k: usize) -> Value {
     });
     let dy = draft_year(w);
     let public = if matches!(p.stage, Stage::College | Stage::Declared) {
-        board::public_ranks(w).get(&id).map(|r| r + 1)
+        board::published_ranks(w).get(&id).map(|r| r + 1)
     } else {
         None
     };
@@ -740,8 +740,8 @@ fn hs_card(w: &World, p: &Person) -> Value {
                 At::StateMeet => "the state meet".to_string(),
                 At::Camp(prog) => format!("{} camp", views::team_name(w, TeamRef::College(prog as usize))),
                 At::Regional => afm_engine::world::combines::event_name(w, p.player.id, t.date),
-                #[allow(unreachable_patterns)]
-                _ => "a national showcase".to_string(),
+                At::National => "a national showcase".to_string(),
+                At::School => "his school's listing".to_string(),
             };
             json!({
                 "event": event, "timed": timed, "secs": format!("{:.2}", t.secs), "date": views::date_text(t.date),
@@ -859,7 +859,8 @@ fn college_list(w: &World, pos: Option<Position>) -> Value {
                 "team": views::team_of(w, p).map(|t| views::team_brief(w, t)),
                 "class": views::class_text(w, p),
                 "age": format!("{:.1}", age_at(p.born, draft_day(dy))),
-                "public": (r != usize::MAX).then_some(r + 1),
+                // A rank only as deep as the public's board is published.
+                "public": (r < board::PUBLISHED).then_some(r + 1),
                 "ours": ours.get(&id),
                 "declared": p.stage == Stage::Declared,
                 "games": career.iter().map(|s| s.games as u32).sum::<u32>(),

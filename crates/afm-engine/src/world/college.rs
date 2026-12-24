@@ -3923,7 +3923,7 @@ fn engine_share(w: &World, snaps: &HashMap<u32, (u32, u32)>, year: i32) -> Vec<O
         .zip(&cs.results)
         .map(|(&e, r)| {
             let all = r.games().max(e);
-            (e > 0 && 2 * e >= all).then(|| all as f64 / e as f64)
+            (e > 0 && 2 * e >= all).then_some(all as f64 / e as f64)
         })
         .collect()
 }

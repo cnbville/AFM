@@ -2576,7 +2576,7 @@ fn keep_reps(w: &mut World, s: usize, filed: &[(usize, HsLine)]) {
             }
             let (n, games) = lines.get(&i).copied().unwrap_or((0.0, 0));
             let sat = season::sat_season(p.last_role, games, still_out.contains(&p.player.id), 0);
-            let reps = (counted && !sat && !p.player.position.is_specialist()).then(|| super::Reps {
+            let reps = (counted && !sat && !p.player.position.is_specialist()).then_some(super::Reps {
                 year,
                 college: false,
                 share: (n / season::HS_STARTER_SNAPS as f64) as f32,
@@ -3354,130 +3354,6 @@ pub fn state_season_dates(code: &str, year: i32) -> (Date, Date, Date) {
     )
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::world::WorldOptions;
-    use std::collections::BTreeSet;
-
-    #[test]
-    fn schedule_strength_reads_the_opponents_not_the_class() {
-        // Minor bug 362: a schedule is rated by its opponents against the
-        // average high school team (MaxPreps, CalPreps), so a small school
-        // that plays strong teams reads harder than a big one that doesn't.
-        let w = World::empty(WorldOptions { scale: 1.0, ..Default::default() });
-        let mut hs = new_season(&w);
-        let classes =
-            |s: usize| w.states[s].schools.iter().map(|&h| w.high_schools[h].classification).collect::<BTreeSet<_>>();
-        let s =
-            (0..w.states.len()).find(|&s| classes(s).len() >= 2 && w.states[s].schools.len() >= 8).expect("a state");
-        let schools = w.states[s].schools.clone();
-        let class = |h: usize| w.high_schools[h].classification;
-        let big = *schools.iter().min_by_key(|&&h| class(h)).unwrap();
-        let small = *schools.iter().max_by_key(|&&h| class(h)).unwrap();
-        assert!(class(big) < class(small), "class 0 is the biggest");
-        let rest: Vec<usize> = schools.iter().copied().filter(|&h| h != big && h != small).collect();
-        let (strong, weak, idle) = ([rest[0], rest[1]], [rest[2], rest[3]], rest[4]);
-        // Every team 40 but two at 60 and two at 20: the average stays 40.
-        for r in hs.results.iter_mut() {
-            r.strength = 40.0;
-            r.wins = 1;
-        }
-        for h in strong {
-            hs.results[h].strength = 60.0;
-        }
-        for h in weak {
-            hs.results[h].strength = 20.0;
-        }
-        let t = |h: usize| h as u32;
-        hs.played =
-            vec![(t(strong[0]), t(small)), (t(small), t(strong[1])), (t(big), t(weak[0])), (t(big), t(weak[1]))];
-        hs.playoff_games = vec![(0, t(small), t(strong[0]), t(small))];
-        let sos = schedule_strength(&hs, &schools);
-        let near = |h: usize, v: f32| (sos[&h] - v).abs() < 1e-4;
-        assert!(near(small, 20.0), "the small school met three 60s: {}", sos[&small]);
-        assert!(near(big, -20.0), "the big school met two 20s: {}", sos[&big]);
-        assert!(near(strong[0], 0.0), "a strong school met an average one twice: {}", sos[&strong[0]]);
-        assert!(!sos.contains_key(&idle), "no games, no schedule");
-        // Only the state's own schools are read.
-        let other = (0..w.high_schools.len()).find(|&h| w.high_schools[h].state != s).unwrap();
-        hs.played.push((t(other), t(small)));
-        assert!(!schedule_strength(&hs, &schools).contains_key(&other));
-    }
-
-    #[test]
-    fn high_school_regular_seasons_have_no_rematches() {
-        let w = World::empty(WorldOptions { scale: 1.0, ..Default::default() });
-        let hs = new_season(&w);
-        let mut games = vec![0u32; w.high_schools.len()];
-        for (s, st) in hs.states.iter().enumerate() {
-            let mut met = BTreeSet::new();
-            for k in 0..st.weeks.len() {
-                let mut busy = BTreeSet::new();
-                for g in hs.groups.iter().filter(|g| g.state == s) {
-                    for &(h, a) in &g.schedule[k] {
-                        assert!(met.insert((h.min(a), h.max(a))), "{} schools meet twice", w.states[s].code);
-                        assert!(busy.insert(h) && busy.insert(a), "a school plays twice in one week");
-                        games[h] += 1;
-                        games[a] += 1;
-                    }
-                }
-            }
-        }
-        // Byes come only from odd counts and the tiny states: under 1% of
-        // school-weeks, and under 10% even in DC (25 schools in 4 classes).
-        let byes = |state: Option<usize>| {
-            let (mut slots, mut played) = (0, 0);
-            for s in w.high_schools.iter().filter(|s| state.is_none_or(|x| s.state == x)) {
-                slots += hs.states[s.state].weeks.len() as u32;
-                played += games[s.id];
-            }
-            1.0 - played as f64 / slots as f64
-        };
-        assert!(byes(None) < 0.01, "bye share {:.3}", byes(None));
-        let dc = w.states.iter().position(|s| s.code == "DC").unwrap();
-        assert!(byes(Some(dc)) < 0.1, "DC bye share {:.3}", byes(Some(dc)));
-        // The same seed gives the same schedule.
-        let again = new_season(&w);
-        assert!(hs.groups.iter().zip(&again.groups).all(|(a, b)| a.schedule == b.schedule));
-        // Part B 40: most games are inside the classification (district
-        // games and nearby non-district games of the same size).
-        let (mut inside, mut all) = (0, 0);
-        for g in &hs.groups {
-            for week in &g.schedule {
-                for &(h, a) in week {
-                    all += 1;
-                    inside += (w.high_schools[h].classification == w.high_schools[a].classification) as u32;
-                }
-            }
-        }
-        assert!(inside as f64 / all as f64 > 0.6, "inside share {inside}/{all}");
-        // Florida plays in its seven classifications.
-        let fl = w.states.iter().position(|s| s.code == "FL").unwrap();
-        assert_eq!(hs.groups.iter().filter(|g| g.state == fl).count(), 7);
-    }
-
-    /// Every live season plays every high school game on the engine, even
-    /// with the history's engine seasons turned off; only the quick-check
-    /// knob holds it back.
-    #[test]
-    fn live_seasons_play_high_school_games_on_the_engine() {
-        let mut w = World::empty(WorldOptions { scale: 0.02, hs_engine_years: None, ..Default::default() });
-        assert!(hs_on_engine(&w, 2026) && hs_on_engine(&w, 2031));
-        assert!(!hs_on_engine(&w, 2025), "history seasons follow hs_engine_years");
-        w.options.hs_engine_years = Some(12);
-        assert!(hs_on_engine(&w, 2014) && !hs_on_engine(&w, 2013));
-        w.options.engine_from = Some(2100);
-        assert!(!hs_on_engine(&w, 2026));
-    }
-
-    #[test]
-    fn january_all_star_games_start_in_their_real_seasons() {
-        assert_eq!(all_star_first_season("All-American Bowl"), 2000);
-        assert_eq!(all_star_first_season("Polynesian Bowl"), 2016);
-    }
-}
-
 /// A school in its classification's standings: (school, wins, losses).
 pub type HsStanding = (usize, u32, u32);
 
@@ -3655,4 +3531,128 @@ pub(crate) fn district_champion(w: &World, h: usize) -> bool {
     let pct = |x: &(u32, u32)| x.0 as f64 / (x.0 + x.1).max(1) as f64;
     let Some(mine) = rec.get(&(h as u32)).map(pct) else { return false };
     rec.values().all(|x| pct(x) <= mine + 1e-9)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::WorldOptions;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn schedule_strength_reads_the_opponents_not_the_class() {
+        // Minor bug 362: a schedule is rated by its opponents against the
+        // average high school team (MaxPreps, CalPreps), so a small school
+        // that plays strong teams reads harder than a big one that doesn't.
+        let w = World::empty(WorldOptions { scale: 1.0, ..Default::default() });
+        let mut hs = new_season(&w);
+        let classes =
+            |s: usize| w.states[s].schools.iter().map(|&h| w.high_schools[h].classification).collect::<BTreeSet<_>>();
+        let s =
+            (0..w.states.len()).find(|&s| classes(s).len() >= 2 && w.states[s].schools.len() >= 8).expect("a state");
+        let schools = w.states[s].schools.clone();
+        let class = |h: usize| w.high_schools[h].classification;
+        let big = *schools.iter().min_by_key(|&&h| class(h)).unwrap();
+        let small = *schools.iter().max_by_key(|&&h| class(h)).unwrap();
+        assert!(class(big) < class(small), "class 0 is the biggest");
+        let rest: Vec<usize> = schools.iter().copied().filter(|&h| h != big && h != small).collect();
+        let (strong, weak, idle) = ([rest[0], rest[1]], [rest[2], rest[3]], rest[4]);
+        // Every team 40 but two at 60 and two at 20: the average stays 40.
+        for r in hs.results.iter_mut() {
+            r.strength = 40.0;
+            r.wins = 1;
+        }
+        for h in strong {
+            hs.results[h].strength = 60.0;
+        }
+        for h in weak {
+            hs.results[h].strength = 20.0;
+        }
+        let t = |h: usize| h as u32;
+        hs.played =
+            vec![(t(strong[0]), t(small)), (t(small), t(strong[1])), (t(big), t(weak[0])), (t(big), t(weak[1]))];
+        hs.playoff_games = vec![(0, t(small), t(strong[0]), t(small))];
+        let sos = schedule_strength(&hs, &schools);
+        let near = |h: usize, v: f32| (sos[&h] - v).abs() < 1e-4;
+        assert!(near(small, 20.0), "the small school met three 60s: {}", sos[&small]);
+        assert!(near(big, -20.0), "the big school met two 20s: {}", sos[&big]);
+        assert!(near(strong[0], 0.0), "a strong school met an average one twice: {}", sos[&strong[0]]);
+        assert!(!sos.contains_key(&idle), "no games, no schedule");
+        // Only the state's own schools are read.
+        let other = (0..w.high_schools.len()).find(|&h| w.high_schools[h].state != s).unwrap();
+        hs.played.push((t(other), t(small)));
+        assert!(!schedule_strength(&hs, &schools).contains_key(&other));
+    }
+
+    #[test]
+    fn high_school_regular_seasons_have_no_rematches() {
+        let w = World::empty(WorldOptions { scale: 1.0, ..Default::default() });
+        let hs = new_season(&w);
+        let mut games = vec![0u32; w.high_schools.len()];
+        for (s, st) in hs.states.iter().enumerate() {
+            let mut met = BTreeSet::new();
+            for k in 0..st.weeks.len() {
+                let mut busy = BTreeSet::new();
+                for g in hs.groups.iter().filter(|g| g.state == s) {
+                    for &(h, a) in &g.schedule[k] {
+                        assert!(met.insert((h.min(a), h.max(a))), "{} schools meet twice", w.states[s].code);
+                        assert!(busy.insert(h) && busy.insert(a), "a school plays twice in one week");
+                        games[h] += 1;
+                        games[a] += 1;
+                    }
+                }
+            }
+        }
+        // Byes come only from odd counts and the tiny states: under 1% of
+        // school-weeks, and under 10% even in DC (25 schools in 4 classes).
+        let byes = |state: Option<usize>| {
+            let (mut slots, mut played) = (0, 0);
+            for s in w.high_schools.iter().filter(|s| state.is_none_or(|x| s.state == x)) {
+                slots += hs.states[s.state].weeks.len() as u32;
+                played += games[s.id];
+            }
+            1.0 - played as f64 / slots as f64
+        };
+        assert!(byes(None) < 0.01, "bye share {:.3}", byes(None));
+        let dc = w.states.iter().position(|s| s.code == "DC").unwrap();
+        assert!(byes(Some(dc)) < 0.1, "DC bye share {:.3}", byes(Some(dc)));
+        // The same seed gives the same schedule.
+        let again = new_season(&w);
+        assert!(hs.groups.iter().zip(&again.groups).all(|(a, b)| a.schedule == b.schedule));
+        // Part B 40: most games are inside the classification (district
+        // games and nearby non-district games of the same size).
+        let (mut inside, mut all) = (0, 0);
+        for g in &hs.groups {
+            for week in &g.schedule {
+                for &(h, a) in week {
+                    all += 1;
+                    inside += (w.high_schools[h].classification == w.high_schools[a].classification) as u32;
+                }
+            }
+        }
+        assert!(inside as f64 / all as f64 > 0.6, "inside share {inside}/{all}");
+        // Florida plays in its seven classifications.
+        let fl = w.states.iter().position(|s| s.code == "FL").unwrap();
+        assert_eq!(hs.groups.iter().filter(|g| g.state == fl).count(), 7);
+    }
+
+    /// Every live season plays every high school game on the engine, even
+    /// with the history's engine seasons turned off; only the quick-check
+    /// knob holds it back.
+    #[test]
+    fn live_seasons_play_high_school_games_on_the_engine() {
+        let mut w = World::empty(WorldOptions { scale: 0.02, hs_engine_years: None, ..Default::default() });
+        assert!(hs_on_engine(&w, 2026) && hs_on_engine(&w, 2031));
+        assert!(!hs_on_engine(&w, 2025), "history seasons follow hs_engine_years");
+        w.options.hs_engine_years = Some(12);
+        assert!(hs_on_engine(&w, 2014) && !hs_on_engine(&w, 2013));
+        w.options.engine_from = Some(2100);
+        assert!(!hs_on_engine(&w, 2026));
+    }
+
+    #[test]
+    fn january_all_star_games_start_in_their_real_seasons() {
+        assert_eq!(all_star_first_season("All-American Bowl"), 2000);
+        assert_eq!(all_star_first_season("Polynesian Bowl"), 2016);
+    }
 }

@@ -18,7 +18,8 @@ const rcTile = (c) => [`${c.n}/${c.of}`, c.over ? `Count for ${c.season} · ${c.
 
 // ---------- the page ----------
 const rcMen = (men) => {
-  const names = men.map((m) => `<span>${playerLink(m.id, m.name)} <small>${esc(m.pos)}</small></span>`);
+  const hold = (m) => (m.hold ? ` <button class="st-btn small glass" data-act="rckeep" data-id="${m.id}" data-on="1" title="He takes a place again and can play in the postseason if he is back for it.">Hold his place</button>` : "");
+  const names = men.map((m) => `<span>${playerLink(m.id, m.name)} <small>${esc(m.pos)}${m.back ? `, back about ${esc(m.back)}` : ""}</small>${hold(m)}</span>`);
   if (names.length <= 6) return names.length ? `<div class="rcn-men">${names.join("")}</div>` : "";
   return `<details class="rcn-more"><summary>Show all ${names.length}</summary><div class="rcn-men">${names.join("")}</div></details>`;
 };

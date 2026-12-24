@@ -148,6 +148,7 @@ fn old_lead(w: &mut World, kid: u32, who: Who, claim: u8, projected: bool, since
             said: String::new(),
             height: None,
             forty: None,
+            clock: None,
             claim: Some(claim),
             projected,
             news: Vec::new(),
