@@ -284,32 +284,29 @@ pub(crate) fn yours_words(p: &Point, spot: &str) -> Option<String> {
 /// him" is the reason a recruit at that spot looks elsewhere. With none,
 /// the line says so.
 pub(crate) fn ahead_line(w: &World, i: usize, j: usize) -> Option<String> {
-    use afm_engine::world::Stage;
     use afm_engine::world::folk::facts;
+    use afm_engine::world::spot_room;
+    // The room as the public reads it against him (room read lane RR2):
+    // the man most likely ahead of him of those still there when he
+    // arrives, never by stars alone.
     let pos = w.people[i].player.position;
+    let me = spot_room::read_for(w, &w.people[i], j);
+    let arrive = spot_room::arrival(w, &w.people[i]);
     let best = w
         .programs
         .get(j)?
         .roster
         .iter()
         .copied()
-        .filter(|&k| {
+        .filter(|&k| k != i && w.people[k].player.position == pos && spot_room::left_at(w, &w.people[k], arrive) > 0)
+        .map(|k| (spot_room::ahead(spot_room::read(w, &w.people[k]), me), k))
+        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+    Some(match best {
+        Some((x, k)) if x > 0.5 => {
             let q = &w.people[k];
-            k != i
-                && q.player.position == pos
-                && q.stage == Stage::College
-                && q.cal.portal.is_none()
-                && !facts::leaving(w, k)
-        })
-        .max_by_key(|&k| {
-            (crate::lane_find::fields::rstars(&w.people[k]), std::cmp::Reverse(w.people[k].college_seasons))
-        })?;
-    let q = &w.people[best];
-    let stars = crate::lane_find::fields::rstars(q);
-    Some(if stars >= 4 {
-        format!("Ahead of him: {}, {}, {stars} stars, still here when he arrives", q.name, facts::class_words(w, best))
-    } else {
-        "No blue-chip at his spot who will still be here when he arrives".to_string()
+            format!("Ahead of him: {}, {}, still here when he arrives", q.name, facts::class_words(w, k))
+        }
+        _ => "Nobody at his spot who will still be here when he arrives has shown more than he has".to_string(),
     })
 }
 
