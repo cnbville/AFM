@@ -46,9 +46,14 @@ fn main() {
                 w.advance_year();
                 println!("season {} played", w.year - 1);
             }
-            nfl_report(&w);
-            college_report(&w);
+            if let Ok(path) = std::env::var("AFM_SAVE") {
+                afm_engine::save::write_world(&w, std::path::Path::new(&path), "finance_check", "now", None)
+                    .expect("write the world");
+            }
         }
+        nfl_report(&w);
+        college_report(&w);
+        drift_report(&w);
         pay_report(&w);
         share_lines(&w);
         spread_report(&w);
@@ -70,6 +75,7 @@ fn main() {
     }
     nfl_report(&w);
     college_report(&w);
+    drift_report(&w);
     hs_report(&w);
     lines_report(&w);
     pay_report(&w);
@@ -637,6 +643,57 @@ fn nfl_report(w: &World) {
 
 /// A school's year: revenue, university support, crowd a game, guarantees in.
 type Row = (f64, f64, f64, f64);
+
+/// Whether money drifts: each closed money year from 2020 on by tier, the
+/// middle school's revenue, costs and what is left, what its university gives
+/// and its coaches cost, and the reserves it has piled up, in millions of
+/// that year's dollars.
+fn drift_report(w: &World) {
+    println!("\n== College money by year: medians in $M (reserves: the middle, the poorest and the richest tenth)");
+    println!("year tier    n  revenue   costs     net  gen'd  univ+fees  coaches  sharing | reserves     p10     p90");
+    let mut rows: std::collections::BTreeMap<(i32, u8), Vec<[f64; 8]>> = Default::default();
+    for (p, d) in w.finance.college.iter().enumerate() {
+        if !matches!(w.programs[p].division, Division::FBS | Division::FCS) {
+            continue;
+        }
+        for (b, s) in d.years.iter().zip(&d.seasons).filter(|(b, _)| b.year >= 2020) {
+            let (income, cost) = (college::Dept::revenue(b), college::Dept::costs(b));
+            let given = (b.l[college::SUPPORT] + b.l[college::STUDENT_FEES]) as f64;
+            rows.entry((b.year, college::tier(w, p, b.year))).or_default().push([
+                income,
+                cost,
+                income - cost,
+                income - given,
+                given,
+                b.l[college::COACHES] as f64,
+                b.l[college::REV_SHARE] as f64,
+                s.reserves as f64,
+            ]);
+        }
+    }
+    for ((y, t), v) in &rows {
+        let at = |k: usize, q: f64| {
+            let mut c: Vec<f64> = v.iter().map(|r| r[k]).collect();
+            c.sort_by(f64::total_cmp);
+            c[(q * (c.len() - 1) as f64) as usize] / 1.0e6
+        };
+        println!(
+            "{y} {:<5} {:>3} {:>8.1} {:>7.1} {:>7.2} {:>6.1} {:>10.1} {:>8.2} {:>8.2} | {:>8.1} {:>7.1} {:>7.1}",
+            ["power", "G5", "FCS"][(*t).min(2) as usize],
+            v.len(),
+            at(0, 0.5),
+            at(1, 0.5),
+            at(2, 0.5),
+            at(3, 0.5),
+            at(4, 0.5),
+            at(5, 0.5),
+            at(6, 0.5),
+            at(7, 0.5),
+            at(7, 0.1),
+            at(7, 0.9),
+        );
+    }
+}
 
 fn college_report(w: &World) {
     println!(
