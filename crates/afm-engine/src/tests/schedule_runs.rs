@@ -11,14 +11,14 @@ use crate::world::finance::college::tier;
 use crate::world::{World, WorldOptions};
 
 /// The first season read, and the last.
-const SPAN: (i32, i32) = (2021, 2026);
+const SPAN: (i32, i32) = (2021, 2028);
 
 /// The longest run of games at one kind of site.
 fn longest(season: &str, site: char) -> usize {
     season.split(|c| c != site).map(str::len).max().unwrap_or(0)
 }
 
-/// Six seasons built one after another as the clock builds them, each
+/// Eight seasons built one after another as the clock builds them, each
 /// February's contracts in between: every team's season read as a string of
 /// home (H), road (A) and neutral (N) games and set against real schedules,
 /// 2014-2025 without 2020 (`data/real-world/schedule_runs.json`): the share
@@ -32,6 +32,9 @@ fn longest(season: &str, site: char) -> usize {
 fn road_and_home_games_come_in_real_runs() {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 42, ..Default::default() });
     let mut seasons: BTreeMap<&str, Vec<(i32, String, String)>> = BTreeMap::new();
+    // By level and season: the teams, the ones playing the weekend before
+    // Labor Day's, their games and the FCS schools they host.
+    let mut early: BTreeMap<(&str, i32), [f64; 4]> = BTreeMap::new();
     while w.year < SPAN.1 {
         w.year += 1;
         w.dates = YearDates::new(w.year);
@@ -71,6 +74,12 @@ fn road_and_home_games_come_in_real_runs() {
                     })
                     .collect();
                 mine.sort_unstable();
+                let e = early.entry((level, y)).or_default();
+                e[0] += 1.0;
+                e[1] += (mine[0].0 <= w.dates.cfb_weeks[0].add(2)) as u32 as f64;
+                e[2] += mine.len() as f64;
+                let fcs = |q: usize| w.programs[q].division == Division::FCS;
+                e[3] += games.iter().filter(|g| g.home == p.id && fcs(g.away)).count() as f64;
                 let days: HashSet<Date> = mine.iter().map(|m| m.0).collect();
                 assert_eq!(days.len(), mine.len(), "{} plays twice in a day in {y}", p.real_name);
                 let season = mine.iter().map(|m| m.1).collect();
@@ -78,6 +87,39 @@ fn road_and_home_games_come_in_real_runs() {
             }
         }
         deals::top_up(&mut w);
+    }
+    for (&(level, y), e) in &early {
+        eprintln!(
+            "{level} {y}: {:.3} of {} open in Week 0, {:.2} games, {:.2} FCS visitors",
+            e[1] / e[0],
+            e[0],
+            e[2] / e[0],
+            e[3] / e[0]
+        );
+    }
+    // Who opens the weekend before Labor Day's: the few real exceptions
+    // through 2026 in the FBS (5.4% of its teams a year 2021-2025, 11.7% in
+    // 2026) and 2025 in the FCS (5.6%), nobody in Divisions II and III;
+    // then everyone's season starts there, Division III's apart. Before,
+    // 12% of every level's teams in every season.
+    let opens = |levels: &[&str], years: std::ops::RangeInclusive<i32>| {
+        let of = early.iter().filter(|(k, _)| levels.contains(&k.0) && years.contains(&k.1));
+        let (teams, opened) = of.fold((0.0, 0.0), |s, (_, e)| (s.0 + e[0], s.1 + e[1]));
+        opened / teams
+    };
+    let fbs = ["Power 4", "Group of 5"];
+    for (levels, years, low, high) in [
+        (&fbs[..], 2021..=2025, 0.05, 0.12),
+        (&fbs[..], 2026..=2026, 0.09, 0.14),
+        (&fbs[..], 2027..=2028, 0.85, 1.0),
+        (&["FCS"][..], 2021..=2025, 0.03, 0.08),
+        (&["FCS"][..], 2026..=2028, 0.85, 1.0),
+        (&["Division II"][..], 2021..=2025, 0.0, 0.0),
+        (&["Division II"][..], 2026..=2028, 0.55, 0.85),
+        (&["Division III"][..], 2021..=2028, 0.0, 0.0),
+    ] {
+        let share = opens(levels, years.clone());
+        assert!((low..=high).contains(&share), "{levels:?} {years:?}: {share:.3} open in Week 0");
     }
     // Each level's share of teams with a run of three road games, four road
     // games and five home games, between bounds around the real ones.

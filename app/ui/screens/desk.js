@@ -130,7 +130,7 @@ screens.prospects = async (a) => {
   return `<div class="pad sl dt dk">${pageHead({ kicker: "Data · prospects", title: "Prospects", sub: hs ? "A high school class in the services' order, with the numbers recruiting analysts keep." : `The ${x.draft} draft's prospects by the public board, with their production markers.`, goto })}${tabs("prtab", PR_TABS, tab)}${bar}<section class="panel dt-panel">${body}</section>
     ${dtSource(hs ? "Rankings as the services publish them; game lines from the box scores schools report." : "Production from the stat book; shares against each team's own numbers that season.")}</div>`;
 };
-GOTO.prospects = () => [["Draft and recruiting", "draftdata"], ["Player analytics", "analytics"]];
+GOTO.prospects = () => [["Draft data", "draftclass"], ["Draft and recruiting", "draftdata"], ["Player analytics", "analytics"]];
 document.addEventListener("change", (ev) => {
   const t = ev.target;
   if (!t.dataset) return;

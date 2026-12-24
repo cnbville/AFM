@@ -367,6 +367,7 @@ fn games_at(w: &World) -> std::collections::HashMap<crate::world::coach::Employe
 fn every_game_of_a_season_is_on_one_coachs_record() {
     use crate::world::coach::Employer;
     use crate::world::infractions::association::Out;
+    use crate::world::infractions::suspension::By;
     use crate::world::infractions::{self as inf, Channel, Forum, Org, Penalty};
     let mut w = fresh();
     let y = w.today.year();
@@ -391,7 +392,16 @@ fn every_game_of_a_season_is_on_one_coachs_record() {
         let forum = Forum::Rules(crate::calendar::infractions::Body::Ncaa);
         let mut c = inf::Case::new(&w, forum, Org::Program(p), Channel::Paper);
         c.ruled = true;
-        c.penalties.push(Penalty::Suspension { program: p, season, interim: None, games: 6, coach: None });
+        c.penalties.push(Penalty::Suspension {
+            program: p,
+            season,
+            interim: None,
+            games: 6,
+            coach: None,
+            from: None,
+            served: 0,
+            by: By::Ruling,
+        });
         w.infractions.cases.push(c);
     }
     // Saved and read again halfway, with men suspended.
@@ -432,14 +442,10 @@ fn every_game_of_a_season_is_on_one_coachs_record() {
     for (h, school) in w.high_schools.iter().enumerate() {
         let Some(s) = school.seasons.iter().rev().find(|s| s.year == y) else { continue };
         let e = Employer::HighSchool(h);
-        // A school with no coordinator has nobody to credit his stand-in's
-        // games to.
-        let staff = w.led.iter().filter(|x| x.at == e && x.season == y && x.coach.is_none());
-        let none = staff.fold((0, 0), |a, x| (a.0 + x.games.wins, a.1 + x.games.losses));
         seen[2] += 1;
         let kept = led(e);
-        if (kept.0 + none.0, kept.1 + none.1) != (s.wins, s.losses) {
-            wrong.push(format!("school {h}: {kept:?} and {none:?} of {}-{}", s.wins, s.losses));
+        if kept != (s.wins, s.losses) {
+            wrong.push(format!("school {h}: {kept:?} of {}-{}", s.wins, s.losses));
         }
     }
     println!("{seen:?} teams, {} entries, {} wrong", w.led.len(), wrong.len());

@@ -636,7 +636,7 @@ fn last_games(w: &World, t: TeamRef) -> Vec<Value> {
                 let (a, b) = if home { (s[0], s[1]) } else { (s[1], s[0]) };
                 Some((
                     g.when.map_or(g.week as i32, |d| d.0),
-                    json!({ "date": g.when.map(views::date_text), "week": g.week, "opp": views::team_brief(w, TeamRef::Nfl(opp)), "home": home, "at": if home { "vs" } else { "at" }, "score": [a, b] }),
+                    json!({ "date": g.when.map(views::date_text), "week": g.week, "opp": views::team_brief(w, TeamRef::Nfl(opp)), "home": home, "at": g.versus(i), "score": [a, b] }),
                 ))
             })
             .collect(),

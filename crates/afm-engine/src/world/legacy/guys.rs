@@ -928,6 +928,7 @@ pub(crate) fn answer(w: &mut World, target: u32) {
                     ethnicity,
                     coach: None,
                     slot,
+                    led: (0, 0),
                 });
             }
             w.legacy.guys[k].back = 1;

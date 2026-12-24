@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1244", date: "24 Dec", title: "Every infractions case in one place and 6 more",
+    notes: [
+      "As a high school head coach you now run a real staff: recommend teachers and coaches to your principal, let men go, and watch good assistants get hired away.",
+      "Your Staff screen lists every assistant with what he teaches, his stipend and your read of him.",
+      "Open jobs show who applied; an outside teacher needs a teaching opening in his subject.",
+      "Letting a man go ends his stipend, not his classroom.",
+      "Each spring some assistants retire, step away, or take a coordinator job at another school in your state.",
+      "Your coordinators are real coaches the whole world can hire.",
+    ],
+  },
+  {
     v: "0.2.1243", date: "24 Dec", title: "Open combines",
     notes: [
       "Fourteen open combines a spring now test any high school player who can make the trip, and every result is public. The unrated kid with rare numbers is finally there for you to find.",
