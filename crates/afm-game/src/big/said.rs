@@ -1230,7 +1230,10 @@ pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
 
 /// What ends with your job the day you give it up, then what it costs you.
 fn leaving(w: &World) -> Option<(String, String)> {
-    use afm_engine::world::staff::roads::{self, Moment as When};
+    use afm_engine::world::staff::{
+        deals,
+        roads::{self, Moment as When},
+    };
     let me = market::me(w)?;
     let job = market::your_job(w)?;
     let head = job.role == Role::HeadCoach;
@@ -1250,11 +1253,15 @@ fn leaving(w: &World) -> Option<(String, String)> {
     let mut cost = Vec::new();
     let pay = folk::hiring::pay_now(w, me);
     if pay > 0.0 {
-        let through = afm_engine::world::staff::deals::of(w, me).map(|k| k.through);
+        let through = deals::of(w, me).map(|k| k.through);
         cost.push(match through.filter(|t| *t >= w.year) {
             Some(t) => format!("You give up {} a year through {t}; nobody owes you the rest.", money(pay)),
             None => format!("You give up {} a year.", money(pay)),
         });
+    }
+    // Leaving first doesn't get him out of his deal.
+    if let Some(x) = deals::leaving(w, me) {
+        cost.push(deals::exit_words(w, &x));
     }
     match roads::moment(w, folk::Team::from_employer(job.employer)) {
         When::Offseason => {}

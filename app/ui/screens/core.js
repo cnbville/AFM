@@ -2819,6 +2819,7 @@ screens.you = async (a) => {
   } else if (tab === "Contract") {
     const c = y.contract;
     body = c ? `<div class="panel"><h2>Your contract</h2><div class="st-tiles"><div><b>${money(c.salary)}</b><small>a year</small></div><div><b>${c.through}</b><small>through</small></div><div><b>${money(c.buyout)}</b><small>what firing you costs now</small></div>${c.exit > 0 ? `<div><b>${money(c.exit)}</b><small>what a new school pays to get you</small></div>` : ""}<div><b>${Math.round((c.buyout_share || 0) * 100)}%</b><small>of what's left is guaranteed</small></div></div><p class="sub">Your boss reads your contract with your results: a big buyout buys patience, a small one doesn't.</p></div>` : stEmpty("", S.status && S.status.seat && S.status.seat.out_of_work ? "No contract while you have no job." : "No written contract: high school coaches work year to year.");
+    if (y.exit) body += `<div class="panel"><h2>The deal you left</h2><p class="sub">${esc(y.exit)}</p></div>`;
     if (typeof leaveJob === "function") body += leaveJob();
   } else if (tab === "Coaching tree") {
     body = `<div class="panel"><h2>Coaches who learned under you</h2>${treeHtml(y.tree, "Nobody has come up under you yet. Assistants who work for you a few years join your tree when they move on.")}</div>`;

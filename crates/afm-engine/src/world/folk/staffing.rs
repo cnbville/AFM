@@ -814,7 +814,7 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
                 potential: super::coach_look::potential_in(w, &x, c).0,
                 hours: look.map_or(0.0, |l| l.film + l.talk),
                 asks: super::hiring::ask(w, c, role),
-                exit: deals::exit_owed(w, c, role),
+                exit: deals::exit_for(w, c, emp, role),
                 blocked,
                 outside,
             }
