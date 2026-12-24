@@ -212,6 +212,8 @@ fn smoke_told_to_one_gm_reaches_only_his_club() {
 #[test]
 fn the_draft_side_talks_open_with_picks_that_do_things() {
     let (mut w, t, id) = club();
+    // The world's own history already holds acts.
+    let before = w.infractions.acts.len();
     // Your security director: what he has, and sending him.
     let s = draft::scene::start(&mut w, Sub::Security, id).unwrap();
     let open = scene::open(&mut w, s).unwrap();
@@ -228,7 +230,7 @@ fn the_draft_side_talks_open_with_picks_that_do_things() {
     assert!(draft::scene::start(&mut w, Sub::Family, id).is_err(), "once a year");
     // A declared man's people may be called; an underclassman's his school
     // hasn't cleared may not, and the call is an act for the league office.
-    assert!(w.infractions.acts.is_empty());
+    assert_eq!(w.infractions.acts.len(), before, "a declared man's people");
     let year = w.year;
     let k = w.people.iter().position(|p| p.stage == Stage::Pro).unwrap();
     let p = &mut w.people[k];
@@ -240,7 +242,8 @@ fn the_draft_side_talks_open_with_picks_that_do_things() {
     let f = draft::scene::start(&mut w, Sub::Family, young).unwrap();
     let open = scene::open(&mut w, f).unwrap();
     assert!(open.lines.iter().any(|l| l.text.contains("hasn't cleared")), "it says so");
-    let a = w.infractions.acts.last().expect("an act");
+    assert_eq!(w.infractions.acts.len(), before + 1, "one act");
+    let a = w.infractions.acts.last().unwrap();
     assert_eq!(a.rule, crate::calendar::infractions::RuleId::NflTampering);
     assert_eq!(a.other, Some(crate::world::infractions::Party::Player(young)));
     // The draft room needs you on the clock.
