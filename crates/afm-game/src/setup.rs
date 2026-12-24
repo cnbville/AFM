@@ -771,7 +771,7 @@ pub fn jobs(w: &World, level: &str) -> Value {
                 format!(
                     "Players report for fall camp {}; the first Saturday of the season is {}.",
                     date_text(d.fall_camp),
-                    date_text(d.cfb_weeks.first().copied().unwrap_or(d.fall_camp.add(25)))
+                    date_text(d.cfb_opener().unwrap_or(d.fall_camp.add(25)))
                 )
             } else if w.today > d.signing_day {
                 format!("National signing day is done. Spring practice opens {}.", date_text(d.spring_practice.0))
