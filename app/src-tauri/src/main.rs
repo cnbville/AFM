@@ -17,6 +17,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use afm_game::host::Host;
 use afm_game::studio::{self, KeyBox, Studio};
 use serde_json::{Value, json};
+use tauri::Manager;
+use tauri::menu::{Menu, MenuItem};
 
 mod keychain;
 
@@ -284,6 +286,22 @@ fn slow_call(home: &Path, cmd: &str, waited: Duration, took: Duration) {
     }
 }
 
+/// The Mac menu's Quit, ⌘Q.
+const QUIT: &str = "quit";
+
+/// Tauri's Mac menu with its Quit item replaced: the system's ends the program
+/// at once, ours closes the window, so the page asks about an open career
+/// first (app.js, `mayQuit`).
+fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let menu = Menu::default(app)?;
+    if let Some(own) = menu.items()?.first().and_then(|m| m.as_submenu()) {
+        // Quit is the last item of the app's own menu.
+        own.remove_at(own.items()?.len().saturating_sub(1))?;
+        own.append(&MenuItem::with_id(app, QUIT, "Quit AFM", true, Some("CmdOrCtrl+Q"))?)?;
+    }
+    Ok(menu)
+}
+
 fn main() {
     // The game's own process: the same program started again, never a window.
     let mut argv = std::env::args().skip(1);
@@ -313,7 +331,27 @@ fn main() {
     // Beside the window, which must not wait for that.
     let first = studio.clone();
     std::thread::spawn(move || locked(&first).wake());
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // Only the Mac has a menu bar.
+    if cfg!(target_os = "macos") {
+        builder = builder.menu(menu);
+    }
+    builder
+        .on_menu_event(|app, ev| {
+            if ev.id() != QUIT {
+                return;
+            }
+            match app.get_webview_window("main") {
+                Some(w) => {
+                    // The question has to be seen.
+                    let _ = w.unminimize();
+                    let _ = w.show();
+                    let _ = w.set_focus();
+                    let _ = w.close();
+                }
+                None => app.exit(0),
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
         // Updates itself from the public downloads page (`plugins.updater` in
         // tauri.conf.json; the screens check at start, app.js `checkUpdate`,

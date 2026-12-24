@@ -121,7 +121,10 @@ pub fn comes(w: &World) -> Vec<Approach> {
                     why: Come::Pay,
                     about: id,
                     urgent: false,
-                    words: format!("{name} wants to talk about his contract."),
+                    words: match pt.get("mate") {
+                        Some(m) => format!("{name} wants to talk about his money: what {m} makes bothers him."),
+                        None => format!("{name} wants to talk about his contract."),
+                    },
                 }),
                 Pk::Portal if pt.is("asked", "yes") => out.push(Approach {
                     who: Them::Player(id),

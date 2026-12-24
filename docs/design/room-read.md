@@ -42,7 +42,7 @@ The Codex review is `Codex review for claw.md` at the repo root (commit fb280cf)
 | Lane | Items | After | Measure |
 |---|---|---|---|
 | RR1 (built) | 1, 2, 3, 4, 6: one public room read at his spot, used by the fact sheet, promises, honesty checks and AI promises | Nothing | Unit tests: the far-better 5-star in a full room reads open and believes a start |
-| RR2 | 5, 7, 8: the decision reads the same room (early race, race page, staff case, signing day, portal ranking), with competitiveness | RR1 | RW4's world run (results change) |
+| RR2 (built) | 5, 7, 8: the decision reads the same room (early race, race page, staff case, signing day, portal ranking), with competitiveness | RR1 | RW4's world run (results change) |
 | RR3 | 9, 10, 11: the three small fixes. Built 2026-12-22 ("RR3 built" below) | Nothing | Tests |
 | RR4 | 12: Codex A4-A8 | RR1-RR3 | Tests |
 
@@ -79,7 +79,28 @@ Cain's case now: a far better five-star in a room with 8 receivers staying has n
 - *AI staffs' playing-time promises to recruits* read about the same: 2,440 made before, 2,571 after, believed at 0.73 when said (0.69 before). The portal's size didn't move.
 - Blue-chip quarterbacks are too few at this scale (2 to 8 a world) to read stacking. RW4's full-size run reads it.
 
-RR2 can start: the early race, the race page, the staff's case, signing day and the portal ranking still read the older two.
+RR2 built on it (below).
+
+## RR2, built 2026-12-23
+
+His choice reads the room he talks about: `spot_room::open`, read by every recruit's and transfer's appeal; how it works in `docs/reference/how-it-works/recruiting.md`, "His choice reads the same room". Items 5, 7 and 8.
+
+- **Item 5.** The school-wide playing-time grade is gone from his choice. The early race (`utility_fit`), the race page (`six_parts`), the staff's case (`case::backing`), the family-pressure check, a college starter's place elsewhere (`place_appeal`) and your staff's read of why he chose (`lane_help::program_reads`) read the room at his spot as he reads it. The grade stays on the school's grades screen.
+- **Item 7.** His competitiveness moves his own read of himself against the room by up to 1.5 points either way (`spot_room::sure`, `felt`).
+- **Item 8.** Signing day and the portal read the public room of every program at once (`RosterView::read_public`), with each commitment joining as he commits. No man's overall is read there any more. The portal used to set the room's hidden overalls against the entrant's play.
+
+**Claude's picks** (proposed, not confirmed):
+
+- **Over his first seasons, not only next fall.** A choice weighs years: each man counts by his chance of being ahead times the share of the recruit's first three seasons he will still be there (a transfer: his own seasons left). A senior ahead is one season in his way. The old signing-day read did this too (men within two seasons of him), and a quarterback's rivals already did.
+- **One number for words and choice.** The fact sheet's room point now has the same size as the choice's term, so a room he calls weak is a room that pulls him less. Its words (clear, open, shut; how many ahead) still read next fall.
+- **On the grade's scale.** In his choice the room sits where the grade sat, on the grades' 55 to 99 (`Room::as_grade`), so the playing-time term keeps its size beside every other term. On the room's own 0 to 1 it would have spread twice as wide as the grade and moved the staff's talk read: the talk projection test (`recruit_case`, "close is close") fell from 37.5% to 26% with it, under its 30% floor.
+- **Sureness is his own read only.** What you could back, the honesty checks, his belief in a promise and AI staffs' promises keep the public read, so a cocky kid doesn't make a promise true.
+- **Who stays.** A man counts when he still has a season the fall the recruit arrives. RR1 read "not out of seasons after the next one", so from 2 January every rising senior read as gone. Fixed in `spot_room::left_at` for every reader.
+- **A transfer reads at the school's level.** A man at another school is read as he'd show at the school he weighs (`read_for`), as its men are.
+- **The two room terms stay.** His appeal's playing-time term (now the room) and signing day's own room term (`Room::worth`: 1 when he starts, 0 when he plays but doesn't start, -1 when he doesn't play) keep their old weights. Both now read the room, so the room counts for more in a choice than the school-wide grade did. RW4's world run sizes it.
+- **The NIL bids keep the staff's own eye.** A school's top bid reads the chance he plays from its own men's ratings: a staff knows its roster. Only the recruit's read changed.
+
+**Not measured yet.** Results change for every recruit. The world measure is RW4's full-size run, with RR4. On the unit tests: a far better five-star reads a full room of weaker men above 0.85, three better men shut an emptier room under 0.6, and the same two better men read clearly more open when they are in their last season.
 
 ## RR3 built (2026-12-22)
 
@@ -91,4 +112,4 @@ RR2 can start: the early race, the race page, the staff's case, signing day and 
 - **Item 11.** `portal_day` closes his portal entry after his schools are ranked, not before, so the 0.8 a coaching-change entrant puts on the people holds on the day he chooses.
 - **Tests.** `a_usage_promise_keeps_its_doubt_in_his_race`, `why_he_left_still_counts_on_his_decision_day`, `a_family_steers_him_only_past_his_own_choice`.
 - **Counted** (seed 733, scale 0.01 and 0.02, stand-in games, both rules on the same signings where a family decides). The old check called 12% of them his family's choice in the classes of 2013-18 and 17% in 2023-24; the new one 0.6% and 1.1%. In 2023-24 his own wants put another real offer 0.06 ahead in 61 of 2,622 signings, against the 436 the old check flagged, so most of the old flags were the money, room and relationships it left out.
-- **What follows.** Far fewer second-year men carry the push to leave (`STEERED_PUSH`), so a few less enter the portal; the size is read in RW4's world run. Families overrule a kid seldom because their wants are drawn close to his (`background.rs`, `generate_family`); how often real families do has no number in the repo.
+- **What follows.** Far fewer second-year men carry the push to leave (`STEERED_PUSH`), so a few less enter the portal; the size is read in RW4's world run. Families overruled a kid seldom because their wants were drawn close to his (`background.rs`, `generate_family`). Fixed 2026-12-23: a family has wishes of its own (`world/family_say.rs`; `docs/reference/how-it-works/recruiting.md`, "Who decides").

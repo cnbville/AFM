@@ -66,6 +66,7 @@ pub mod lane_portalday;
 pub mod lane_portraits;
 pub mod lane_race;
 pub mod lane_ratings;
+mod lane_roster_count;
 pub mod lane_schedule;
 pub mod lane_scouting;
 pub mod lane_signing;
@@ -374,6 +375,7 @@ impl Game {
                 Ok(views::status(self.w()?))
             }
             "save" => career_save::save(self, args),
+            "career_saves" => career_save::saves(self, args),
             "rename_save" => setup::rename_save(self, args),
             "delete_save" => setup::delete_save(self, args),
             "delete_world" => setup::delete_world(self, args),
@@ -607,6 +609,7 @@ impl Game {
                     lane_money::call,
                     lane_people::call,
                     lane_planned::call,
+                    lane_roster_count::call,
                     lane_scouting::call,
                     lane_stories::call,
                     lane_storylines::call,

@@ -424,7 +424,10 @@ fn limits(w: &World, j: usize) -> Vec<Value> {
                         "No one on the staff may call a recruit.",
                     );
                 }
-                Penalty::Suspension { season, games, .. } if season >= w.year => {
+                // The man's own: shown while he is the head coach here.
+                Penalty::Suspension { season, games, coach, .. }
+                    if season >= w.year && coach.is_none_or(|c| w.programs[j].head_coach == Some(c)) =>
+                {
                     add(
                         format!("The head coach sits {}", noun(games as usize, "game", "games")),
                         format!("the {season} season"),
@@ -435,7 +438,7 @@ fn limits(w: &World, j: usize) -> Vec<Value> {
             }
         }
     }
-    if let Some(n) = case::visits_left(w, today)[j] {
+    if let Some(n) = case::visits_left_at(w, j, today) {
         let until = inf::cases_at(w, Org::Program(j))
             .flat_map(|(_, c)| &c.penalties)
             .filter_map(|p| match *p {

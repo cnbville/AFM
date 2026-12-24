@@ -10,7 +10,7 @@ use super::super::ear::{Act, Hit, How, Item, Turn};
 use super::super::knows::Topic;
 use super::super::memory::{Colour, Line, Memory, Saved, Shared, Treated, Treatment};
 use super::super::room::{Present, Room};
-use super::super::terms::{Give, Offer, Request};
+use super::super::terms::{Give, Offer, Request, Weighed};
 use super::super::wants::{Boil, Heat, Patience, WantKind, Willing};
 use super::{Said, channels};
 use crate::calendar::Date;
@@ -140,6 +140,10 @@ pub struct Open {
     /// direction lane TD5, item 10): your next line is heard as the answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked_back: Option<AskedBack>,
+    /// The last offer he'd take in this talk, which waits on your confirm:
+    /// what he names after it comes on top of it, never in its place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<Offer>,
     /// How many lines so far a recruit told you what would get him to
     /// commit (recruit negotiation, item 5): he says more each time.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -262,6 +266,7 @@ impl Open {
             loud: Default::default(),
             felt: None,
             asked_back: None,
+            taken: None,
             path_told: 0,
             led: false,
         }
@@ -498,18 +503,27 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
             o.refused.push(r.clone());
         }
     }
+    if let Some((x, _)) = t.weighed.iter().rev().find(|(_, wd)| matches!(wd, Weighed::Yes | Weighed::Later(_))) {
+        o.taken = Some(x.clone());
+    }
     // His counter stays on the table for your answer; anything else you
     // put to him, or your answer to it, takes it off (talk replies item 3).
     let line = o.lines;
     if let Some(c) = &t.counter {
-        let offer = t.weighed.iter().rev().find(|(_, wd)| matches!(wd, super::super::terms::Weighed::Counter(_)));
+        let offer = t.weighed.iter().rev().find(|(_, wd)| matches!(wd, Weighed::Counter(_)));
         let request = t.asked.iter().rev().find(|(_, wl, _)| matches!(wl, Willing::If(_)));
+        // What he named with no offer on this line comes on top of the one
+        // he'd take.
+        let offer = match (offer, request) {
+            (None, None) => o.taken.clone(),
+            (x, _) => x.map(|x| x.0.clone()),
+        };
         o.counter = Some(OnTable {
             line,
             asks: c.asks.clone(),
             gives: c.gives.clone(),
             terms: c.terms.clone(),
-            offer: offer.map(|x| x.0.clone()),
+            offer,
             request: request.map(|x| x.0.clone()),
         });
     } else if t.answered || !t.weighed.is_empty() {
@@ -657,6 +671,17 @@ pub fn tell(w: &mut World, could: &[super::super::ear::Could], picked: Option<&[
     let m = &mut w.folk.live.persona;
     for x in &told {
         share(m, x.who, today, false, x.key, x.words.clone());
+    }
+    // What weighs on him at home, told by him or his family: you know it.
+    let news: Vec<(u32, crate::world::folk::life::Event)> = told
+        .iter()
+        .filter_map(|x| match x.who {
+            Them::Player(id) | Them::Kin(id, _) => super::super::home::event_of(x.key).map(|e| (id, e)),
+            _ => None,
+        })
+        .collect();
+    for (id, e) in news {
+        crate::world::folk::life::tell(w, id, Some(e));
     }
     told.into_iter().map(|x| x.words.clone()).collect()
 }

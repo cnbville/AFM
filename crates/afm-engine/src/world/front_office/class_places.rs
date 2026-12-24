@@ -170,6 +170,12 @@ pub struct Book {
     /// The day the class went over, while it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub over_since: Option<Date>,
+    /// The men whose yes you took yourself past your staff's plan ("Force
+    /// Sign", `college::take_yes`), and whether each opened a place of his
+    /// own because the class was full. They hold their places like any
+    /// commitment: your staff never tells one there is no place for him.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub forced: Vec<(u32, bool)>,
 }
 
 impl Book {
@@ -406,11 +412,13 @@ pub(crate) fn close_day(w: &mut World, d: Date) {
     let wait = waiting_now(w, j);
     let left = now.raw();
     let over = over_ids(w, &now);
+    let forced = forced(w, now.year);
     let book = &mut w.front_office.college.class_places;
     if book.year != now.year {
         // A new class: its places start their own account.
         *book = Book { year: now.year, ..Default::default() };
     }
+    book.forced.retain(|f| forced.contains(f));
     let went_over = book.set_over(over, d);
     if let Some((was, before)) = &book.last
         && *was < d
@@ -431,9 +439,10 @@ pub(crate) fn close_day(w: &mut World, d: Date) {
 }
 
 impl Book {
-    /// The letter's rule (Claude's pick, Cain's to change): one when the
-    /// class can no longer take every yes you are waiting on, and another
-    /// only when more men wait than the last letter spoke of. Nobody
+    /// The letter's rule (Claude's pick, Cain's to change): one when your
+    /// staff doesn't take every yes you are waiting on, and another only
+    /// when more men wait than the last letter spoke of, or when a full
+    /// class has places again and the men wait on your word. Nobody
     /// waiting clears it, so the next wait writes again. The men waiting
     /// are kept either way, for the needs list. Returns whether it wrote.
     pub fn alert(&mut self, d: Date, wait: Vec<u32>, left: i32) -> bool {
@@ -441,7 +450,10 @@ impl Book {
             self.told = 0;
             return false;
         }
-        if wait.len() as u32 <= self.told {
+        // The class was full in the last letter and now only your staff's
+        // plan stops them: that is your call, so it is worth a letter.
+        let yours = left > 0 && self.alerts.last().is_some_and(|a| a.left <= 0);
+        if wait.len() as u32 <= self.told && !yours {
             return false;
         }
         self.told = wait.len() as u32;
@@ -499,18 +511,55 @@ impl Book {
     }
 }
 
+/// The men whose yes you took past your staff's plan for the class of
+/// `year`, while they are yours: committed, signed or on campus.
+pub(crate) fn forced(w: &World, year: i32) -> Vec<(u32, bool)> {
+    let book = &w.front_office.college.class_places;
+    let Some(j) = super::program(w).filter(|_| book.year == year && !book.forced.is_empty()) else {
+        return Vec::new();
+    };
+    let at = super::indices(w, &book.forced.iter().map(|f| f.0).collect::<Vec<_>>());
+    book.forced
+        .iter()
+        .copied()
+        .filter(|(id, _)| {
+            use college::Standing::{CommittedHere, Enrolled, SignedHere};
+            at.get(id)
+                .is_some_and(|&i| matches!(college::standing(&w.people[i], j), CommittedHere | SignedHere | Enrolled))
+        })
+        .collect()
+}
+
+/// You took `id`'s yes past your staff's plan; `opened` when the class was
+/// full, so he opened a place of his own.
+pub(crate) fn force(w: &mut World, id: u32, opened: bool) {
+    let year = rec::next_class(w);
+    let book = &mut w.front_office.college.class_places;
+    if book.year != year {
+        *book = Book { year, ..Default::default() };
+    }
+    book.forced.retain(|f| f.0 != id);
+    book.forced.push((id, opened));
+    refresh_over(w);
+}
+
 /// The commitments the class has no place for at these parts: as many as
 /// the places are below zero (`Parts::raw`), the last of the scholarship
 /// commitments in your board's order, the order your staff fills the class
 /// in on signing day (commitments first, then your order). A commitment off
-/// your board counts after the board's.
+/// your board counts after the board's. A man you took past the plan
+/// (`forced`) keeps his place, and the place he opened costs no other
+/// commitment his.
 fn over_ids(w: &World, now: &Parts) -> Vec<u32> {
-    let n = (-now.raw()).max(0) as usize;
+    let forced = forced(w, now.year);
+    let opened = forced.iter().filter(|f| f.1).count() as i32;
+    let n = (-now.raw() - opened).max(0) as usize;
     if n == 0 {
         return Vec::new();
     }
     let board = &w.front_office.college.board;
     let mut ids = now.committed.clone();
+    ids.retain(|id| !forced.iter().any(|f| f.0 == *id));
     ids.sort_by_key(|id| board.iter().position(|t| t.id == *id).unwrap_or(usize::MAX));
     let cut = ids.len().saturating_sub(n);
     ids.split_off(cut)
