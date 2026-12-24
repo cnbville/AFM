@@ -451,5 +451,37 @@
   "the integrity of the game": 0.4,
   "the injury report": 0.7,
   "betting": 1.6
+ },
+ "commission": {
+  "read": "2026-12-24",
+  "source": "College Sports Commission NIL Go data reports (31 August and 31 October 2026) and revenue-sharing pages; CBS Sports and AP, 8 and 9 October 2026 (cap evasion investigations); On3 (the Nebraska and Georgia arbitration rulings; Nebraska, Oregon and Kansas letters); Front Office Sports; O'Melveny and Crowell alerts (the arbitration rules). Most were read through search results: the Commission's own site is blocked from the build machines",
+  "nil_go_to_2026_10_31": {
+   "cleared_deals": 56570,
+   "cleared_dollars": 775110000,
+   "not_cleared_deals": 2877,
+   "not_cleared_dollars": 177140000
+  },
+  "cap": {
+   "2025_26": 20500000,
+   "2026_27": 21500000,
+   "schools_at_or_within_5_percent": 68,
+   "schools_penalized_for_going_over": 0,
+   "schools_under_long_investigation_low": 5,
+   "schools_under_long_investigation_high": 10,
+   "about": "Power 4 programs, by October 2026, over pay past the cap dressed as third parties' deals; none finished by December 2026"
+  },
+  "unreported_deals": {
+   "schools_asked": 20,
+   "about": "letters in early 2026 to more than twenty schools (LSU, Nebraska, Oregon and Kansas among those named); most ended with no discipline"
+  },
+  "arbitration": {
+   "days_to_ask": 14,
+   "days_to_rule": 45,
+   "asked": 21,
+   "refused_then": 1153,
+   "rulings": 2,
+   "for_the_athletes": 1,
+   "about": "18 of the 21 were one Nebraska case (May 2026, lost: no valid business purpose); Georgia's athletes won theirs over the range of compensation; none pending on 31 October 2026"
+  }
  }
 }
