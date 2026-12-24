@@ -162,7 +162,10 @@ async function dsAgain() {
 Object.assign(CORE_MORE, {
   // Stop for a man's moment (lane CD2): the talk opens where you are.
   dscheckin: (el) => ppGoScene(api("people_check_in", { id: Number(el.dataset.id) })),
-  dsplanstaff: () => leverSet("plan", "week", "The plan: left to your staff this week."),
+  dsplanstaff: () => {
+    if (S.lastStop) delete S.lastStop.plan;
+    return leverSet("plan", "week", "The plan: left to your staff this week.");
+  },
   stopcard: async () => { try { await dsAgain(); } catch (e) { toast(e.message); } },
 });
 
