@@ -544,7 +544,7 @@ fn ai_staffs_call_and_sit_down_in_one_step_under_the_cap() {
     for &i in &kids {
         let j = w.people[i].cal.offers[0];
         for k in 0..5 {
-            reach::ai_official_talk(&mut w, i, j, d.add(k));
+            reach::sit_downs(&mut w, &[(i, j, reach::SitDown::Official)], d.add(k));
         }
         let c = case::of(&w.people[i], j).unwrap();
         assert!(c.total() <= CASE_TOP + 1e-6);
@@ -552,6 +552,51 @@ fn ai_staffs_call_and_sit_down_in_one_step_under_the_cap() {
     // Before 2023 a junior can't be called in the fall.
     assert!(crate::calendar::contact::call_rule(&w.dates, Date::ymd(2019, 10, 2), 2021, true, &[]).is_err());
     let _ = Tier::Fair;
+}
+
+/// A Friday's official visits end in a sit-down each, and what a school can
+/// back up reads its money against every rival's: read one visit at a time,
+/// each read the schools' rosters again, and a fall Friday crawled (thread
+/// "Speed up fall days with visits", 2026-12-24). The day's sit-downs share
+/// one read, and leave the cases and promises they'd leave one by one.
+#[test]
+fn a_days_sit_downs_read_the_schools_once_and_change_nothing() {
+    let day = || {
+        let (mut w, mine, kids) = class(120);
+        let paid: Vec<usize> = (0..w.programs.len())
+            .filter(|&j| j != mine && w.programs[j].division == Division::FBS && w.programs[j].plays(w.year + 1))
+            .take(6)
+            .collect();
+        for &j in &paid {
+            w.programs[j].collective.budget = 2e6;
+        }
+        let mut talks = Vec::new();
+        for (n, &i) in kids.iter().enumerate() {
+            w.people[i].cal.offers = paid.clone();
+            // A living room and an office on one day, a few at one school.
+            talks.push((i, paid[n % 6], reach::SitDown::Home));
+            talks.push((i, paid[n / 6 % 6], reach::SitDown::Official));
+        }
+        (w, talks)
+    };
+    let opened = |w: &World| w.paid_memo.opened.load(std::sync::atomic::Ordering::Relaxed);
+    let (mut alone, talks) = day();
+    let (mut both, _) = day();
+    let today = both.today;
+    for t in &talks {
+        reach::sit_downs(&mut alone, &[*t], today);
+    }
+    both.paid_memo.check = true;
+    let before = opened(&both);
+    reach::sit_downs(&mut both, &talks, today);
+    assert_eq!(opened(&both), before + 1, "one read of the schools for the whole day");
+    let left = |w: &World| {
+        let cases: Vec<String> = talks.iter().map(|t| format!("{:?}", w.people[t.0].cal.cases)).collect();
+        let b = &w.folk.ai_promises;
+        (cases, format!("{:?} {:?}", b.promises, b.pending))
+    };
+    assert_eq!(left(&alone), left(&both));
+    assert!(!both.folk.ai_promises.pending.is_empty(), "some of them gave their word");
 }
 
 /// A recruit's call about a rival's offer that isn't urgent waits in the

@@ -5604,6 +5604,7 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
 /// or better holding an offer, also proposed, not confirmed.
 pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     use super::Visit;
+    use super::folk::reach::SitDown;
     use crate::calendar::Weekday;
     // Every staff's calls to the recruits it offered (talk facts L6).
     super::folk::reach::ai_calls(w, d);
@@ -5728,7 +5729,7 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
             match v {
                 Visit::Official => {
                     off += 1;
-                    sits.push((i, j));
+                    sits.push((i, j, SitDown::Official));
                     if Some(j) == mine_prog {
                         dinners.push(i);
                     }
@@ -5752,7 +5753,7 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
                     }
                 }
                 Visit::Home => {
-                    homes.push((i, j));
+                    homes.push((i, j, SitDown::Home));
                     drops += 1;
                     if Some(j) == mine_prog {
                         told.push((i, v));
@@ -5787,14 +5788,11 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
             fo::report::program(w, j, fo::Duty::Visits, Some(i), what, why, door);
         }
     }
-    for (i, j) in homes {
-        super::folk::dialogue::ai_home_visit(w, i, j, d);
-    }
-    // The head coach's sit-down at the end of each official visit (talk
-    // facts L6).
-    for (i, j) in sits {
-        super::folk::reach::ai_official_talk(w, i, j, d);
-    }
+    // The head coach's sit-downs: the living rooms, then the end of each
+    // official visit (talk facts L6).
+    let mut talks = homes;
+    talks.extend(sits);
+    super::folk::reach::sit_downs(w, &talks, d);
     for (j, text, id, name) in posts {
         w.calendar.post(
             Event::new(d, CalLevel::Recruiting, Kind::Visit, Loudness::Small, text)

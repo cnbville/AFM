@@ -131,29 +131,6 @@ pub(crate) fn home_talk(p: &crate::world::Person, j: usize) -> f64 {
     super::case::pull(p, j)
 }
 
-/// The AI's head coach in a living room (contact periods): his case in one
-/// step, a sit-down's points read by his own recruiting, folded into the
-/// school's case (each group at its best, under the one cap).
-pub(crate) fn ai_home_visit(w: &mut World, i: usize, j: usize, d: Date) {
-    let hc = w.programs[j].head_coach;
-    let seed = w.options.seed as u64 ^ (d.0 as u64) << 20 ^ (j as u64) << 40 ^ w.people[i].player.id as u64;
-    let back = super::case::backing(w, i, j);
-    let c = super::case::one_step(
-        w,
-        i,
-        j,
-        hc,
-        super::claims::Ear::Decider,
-        back,
-        super::case::SIT_DOWN_EXCHANGES,
-        1.0,
-        seed,
-    );
-    super::case::case_mut(w, i, j).merge(&c);
-    // His word, when his room allows it (promises lane P2).
-    super::ai_promise::recruit(w, i, j, super::claims::Ear::Decider, seed);
-}
-
 /// Your home visit is set: its talk waits on the day.
 pub(crate) fn home_visit_set(w: &mut World, id: u32, j: usize, d: Date) {
     let Some(i) = super::person(w, id) else { return };
