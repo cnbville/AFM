@@ -225,6 +225,10 @@ pub struct Plan {
     /// And on the two-high shells' weight, his plan for the shell.
     #[serde(default)]
     pub high: f64,
+    /// What this team shows more and less of this week (`week`): its
+    /// personnel, gun and motion, its man coverage and its blitzes.
+    #[serde(default)]
+    pub week: super::week::WeekPlan,
 }
 
 /// Your defense's answer to one of their personnel groups (update 2,
@@ -1005,14 +1009,15 @@ pub fn call_offense_memo(
     let mut fake = pass && rng.chance(p_fake);
     let drop = pass && !fake;
     let want = wanted(staff, ctx);
+    let week = &mem.plan.week;
     // The group fits the call (lane SF2, item 1): the fake comes from the
     // run's groups, not the dropback's. 2024 NFL on 1st and 10, screens,
     // RPOs and sneaks left out: 12 personnel on 34% of runs, 37% of play
     // action and 24% of straight dropbacks; 13 on 5.5%, 5.8% and 2.9%
     // (nflverse with FTN charting).
     let personnel =
-        weigh(rng, Groups::of(scheme, short, hurry, drop, tell, ctx, want, pass, trust(c.creativity)).all());
-    let gun = rng.chance(gun_chance(scheme, ctx, drop, tell, hurry));
+        weigh(rng, Groups::of(scheme, short, hurry, drop, tell, ctx, want, pass, trust(c.creativity), week).all());
+    let gun = rng.chance(gun_chance(scheme, ctx, drop, tell, hurry, week.gun));
     // As `backfield_chance` reads it back. A two-back package goes under
     // center on a run or a fake; on a straight drop it lines up in the gun
     // as the draw above says (minor bug 411).
@@ -1058,7 +1063,7 @@ pub fn call_offense_memo(
             why = "breaking our pass tendency from this look";
         }
     }
-    formation.motion = pick_motion(scheme, &formation, pass, year, ctx, rng);
+    formation.motion = pick_motion(scheme, &formation, pass, year, ctx, week.motion, rng);
     let mut call = if pass {
         let concept = pick_concept(staff, mem, sit, &formation, ctx, fake, rng, memo);
         // A designed play runs from the set it was drawn in.
@@ -1177,7 +1182,7 @@ pub(super) fn look_share(scheme: OffScheme, ctx: &OffCtx, f: &Formation, short: 
     let g = Groups::of_table(scheme, short, hurry, drop, TELL_COMMON, ctx, None);
     let group =
         share(g.all().iter().filter(|x| x.0 == f.personnel).map(|x| x.1).sum(), g.all().iter().map(|x| x.1).sum());
-    let gun = gun_chance(scheme, ctx, drop, TELL_COMMON, hurry);
+    let gun = gun_chance(scheme, ctx, drop, TELL_COMMON, hurry, 0.0);
     let back = backfield_chance(scheme, f.personnel, hurry, drop, gun, f.backfield);
     let sets = set_weights(scheme, f.personnel, drop, short, TELLS_YEAR, 1.0);
     let set = share(sets.iter().filter(|x| x.0 == f.set).map(|x| x.1).sum(), sets.iter().map(|x| x.1).sum());
@@ -1223,8 +1228,9 @@ fn wanted(staff: &Staff, ctx: &OffCtx) -> Option<(Personnel, f64)> {
 /// it by his tell. A straight drop is nearly always from the gun whatever
 /// the system (minor bug 411; real NFL 2022-25: 4% under center for drops,
 /// 58% for runs and play action): the system's share of snaps under
-/// center, a tenth of it, led by the caller's tell.
-fn gun_chance(scheme: OffScheme, ctx: &OffCtx, drop: bool, tell: f64, hurry: bool) -> f64 {
+/// center, a tenth of it, led by the caller's tell. The week's plan moves
+/// the runs and fakes on the odds (`WeekPlan::gun`).
+fn gun_chance(scheme: OffScheme, ctx: &OffCtx, drop: bool, tell: f64, hurry: bool, week: f64) -> f64 {
     let lean = match scheme {
         OffScheme::AirRaid | OffScheme::SpreadOption => 0.92,
         OffScheme::WestCoast => 0.6,
@@ -1240,7 +1246,7 @@ fn gun_chance(scheme: OffScheme, ctx: &OffCtx, drop: bool, tell: f64, hurry: boo
             * if hurry { DROP_UC_HURRY } else { 1.0 };
         return 1.0 - clamp(uc, 0.0, 0.6);
     }
-    clamp(lean - tell + if hurry { 0.3 } else { 0.0 }, 0.0, 0.98)
+    lean_odds(clamp(lean - tell + if hurry { 0.3 } else { 0.0 }, 0.0, 0.98), week)
 }
 
 /// The chance of the backfield the call draws (`call_offense_memo`) when
@@ -1295,13 +1301,14 @@ pub fn sheet_fake_chance(
         let total: f64 = items.iter().map(|x| x.1).sum();
         if total > 0.0 { items.iter().filter(|x| x.0 == p).map(|x| x.1).sum::<f64>() / total } else { 0.0 }
     };
+    let week = &mem.plan.week;
     // How likely the line's look and concept are from a drop (`drop`) or a
     // fake.
     let like = |drop: bool| {
         let cr = trust(staff.offense.creativity);
-        let group = share(Groups::of(scheme, short, hurry, drop, tell, ctx, want, true, cr).all(), f.personnel);
-        let back =
-            backfield_chance(scheme, f.personnel, hurry, drop, gun_chance(scheme, ctx, drop, tell, hurry), f.backfield);
+        let group = share(Groups::of(scheme, short, hurry, drop, tell, ctx, want, true, cr, week).all(), f.personnel);
+        let gun = gun_chance(scheme, ctx, drop, tell, hurry, week.gun);
+        let back = backfield_chance(scheme, f.personnel, hurry, drop, gun, f.backfield);
         let empty = if drop { 1.0 / (1.0 - p_fake).max(0.1) } else { 1.0 };
         let sets = set_weights(scheme, f.personnel, drop, short, staff.year, empty);
         let total: f64 = sets.iter().map(|x| x.1).sum();
@@ -1427,6 +1434,10 @@ impl Groups {
     /// the caller's creativity (`cr`): tight ends who block add to 12, 13
     /// and 22 on runs, a third receiver who gets open to 11 and 10 on
     /// throws.
+    ///
+    /// Last, on a down that isn't short yardage or the hurry-up, the week's
+    /// plan (`WeekPlan::heavy`). A system without a two-tight-end set of its
+    /// own puts one in for a week that asks for it.
     #[allow(clippy::too_many_arguments)]
     fn of(
         scheme: OffScheme,
@@ -1438,11 +1449,21 @@ impl Groups {
         want: Option<(Personnel, f64)>,
         pass: bool,
         cr: f64,
+        week: &super::week::WeekPlan,
     ) -> Groups {
         let mut g = Groups::of_table(scheme, short, hurry, drop, tell, ctx, want);
         if cr > 0.0 && ctx.fit != super::roster_fit::OffFit::default() {
             for x in &mut g.items[..g.n] {
                 x.1 *= (cr * ctx.fit.group_of(x.0, pass)).exp();
+            }
+        }
+        if week.heavy != 0.0 && !short && !hurry {
+            for x in &mut g.items[..g.n] {
+                x.1 *= week.group(x.0).exp();
+            }
+            if week.heavy > 0.0 && available(Personnel::P12, ctx) == Personnel::P12 && !g.has(Personnel::P12) {
+                let total: f64 = g.all().iter().map(|x| x.1).sum();
+                g.add(Personnel::P12, PUT_IN_12 * total * week.heavy.exp_m1());
             }
         }
         g
@@ -1537,7 +1558,16 @@ impl Groups {
     fn all(&self) -> &[(Personnel, f64)] {
         &self.items[..self.n]
     }
+
+    fn has(&self, p: Personnel) -> bool {
+        self.all().iter().any(|x| x.0 == p)
+    }
 }
+
+/// Two tight ends in a system that has none (the Air Raid, the spread
+/// option), as a share of its groups for a week leaned to them by e - 1 on
+/// the weight (proposed, not confirmed).
+const PUT_IN_12: f64 = 0.1;
 
 /// The group the roster can field: fewer than two healthy tight ends make
 /// 12, 22 and 13 into 11, fewer than three make 13 into 12, and 21 and 22
@@ -1626,13 +1656,22 @@ fn set_weights(
 
 /// Motion (topic 3.1): about a quarter of snaps before 2015, more than half
 /// by the 2020s (NFL Next Gen Stats); jet motion is about a third of it.
-/// High school teams motion less (proposed, not confirmed).
-fn pick_motion(scheme: OffScheme, f: &Formation, pass: bool, year: i32, ctx: &OffCtx, rng: &mut Rng) -> Motion {
+/// High school teams motion less (proposed, not confirmed). The week's plan
+/// moves it on the odds (`WeekPlan::motion`).
+fn pick_motion(
+    scheme: OffScheme,
+    f: &Formation,
+    pass: bool,
+    year: i32,
+    ctx: &OffCtx,
+    week: f64,
+    rng: &mut Rng,
+) -> Motion {
     if f.set == Set::Empty {
         return Motion::None;
     }
     let rate = (0.22 + 0.33 * era(year, 2014, 9.0)) * if ctx.level == Level::HS { 0.6 } else { 1.0 };
-    if !rng.chance(rate) {
+    if !rng.chance(lean_odds(rate, week)) {
         return Motion::None;
     }
     // A team with a burner runs more jet motion to get him the ball (S10).
@@ -2821,6 +2860,8 @@ pub fn call_defense_memo(
                 w *= (RED_ZONE_MAN * near).exp();
                 // Third and fourth down (lane D3): man to the sticks.
                 w *= third_lean(sit, &THIRD_MAN).exp();
+                // And how much of it he planned for this opponent (`week`).
+                w *= mem.plan.week.man.exp();
             }
             if cov == Coverage::Cover0 {
                 w *= (RED_ZONE_ZERO * near).exp();
@@ -2914,7 +2955,8 @@ pub fn call_defense_memo(
     // what four rushers do (`roster_fit`), by his creativity.
     // Third and fourth down (lane D3): more pressure on third and medium,
     // most on third and 7 to 9, as real coordinators send it.
-    let p_blitz = clamp(lean_odds(clamp(blitz, 0.05, 0.7), third_lean(sit, &THIRD_RUSH)), 0.05, 0.7);
+    let p_blitz =
+        clamp(lean_odds(clamp(blitz, 0.05, 0.7), third_lean(sit, &THIRD_RUSH) + mem.plan.week.rush), 0.05, 0.7);
     let p_blitz = if coverage == Coverage::Cover0 {
         p_blitz
     } else {
@@ -3385,6 +3427,7 @@ pub fn make_plan(
         load: 0.0,
         light: 0.0,
         high: 0.0,
+        week: Default::default(),
     }
 }
 

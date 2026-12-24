@@ -128,10 +128,6 @@ pub(crate) fn on_hired(w: &mut World, c: usize, e: Employer, r: Role) {
     }
     let slot = next_slot(&k.hs_staff);
     let a = linked(w, h, c, off, w.year, slot);
-    let me = w.career.as_ref().map(|k| k.coach);
-    if w.coaches[c].mentor.is_none() {
-        w.coaches[c].mentor = me;
-    }
     if let Some(k) = w.career.as_mut() {
         k.hs_staff.push(a);
     }

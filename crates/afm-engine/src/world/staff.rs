@@ -34,6 +34,7 @@ pub mod place;
 pub(crate) mod review;
 pub mod roads;
 pub mod side_read;
+pub(crate) mod trees;
 pub(crate) mod trust;
 
 /// The coaches the hiring searches walk (world speed lane): those not
@@ -482,19 +483,8 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     }
     // What he owed the school he left is paid by his new one.
     deals::hired(w, coach, employer, role);
-    // An assistant hired under a head coach joins his tree.
-    let boss = match employer {
-        Employer::College(p) => w.programs[p].head_coach,
-        Employer::Nfl(t) => w.nfl[t].head_coach,
-        Employer::Other(f) => super::pro::other::head_coach(w, f),
-        Employer::HighSchool(_) => None,
-    };
-    if role != Role::HeadCoach
-        && let Some(hc) = boss
-        && w.coaches[coach].mentor.is_none()
-    {
-        w.coaches[coach].mentor = Some(hc);
-    }
+    // An assistant hired under a head coach joins his tree, at every level.
+    trees::joins(w, coach, employer, role);
     // His program's late coaching-change window (minor bug 88) opens five
     // days after his hire. Yours too, kept as your players' window once
     // your seat has moved (`takeover::later_window`): a career's first job
@@ -3077,14 +3067,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         (Some(b), Some(s)) => clamp((s.strength - b) / 4.0, -1.0, 1.0),
         _ => 0.0,
     };
-    let avg = |lo: i32, hi: i32| {
-        let v: Vec<f64> = prog.class_scores.iter().filter(|x| x.0 >= lo && x.0 <= hi).map(|x| x.1).collect();
-        if v.is_empty() { None } else { Some(v.iter().sum::<f64>() / v.len() as f64) }
-    };
-    let class_dir = match (avg(job.since + 1, year), avg(job.since - 2, job.since)) {
-        (Some(a), Some(b)) if b > 0.0 => clamp((a - b) / b / 0.25, -1.0, 1.0),
-        _ => 0.0,
-    };
+    let class_dir = super::class_rank::swing(prog, job.since, year).unwrap_or(0.0);
     let direction = 0.5 * roster_dir + 0.5 * class_dir;
     let (buyout, money) = fire_cost(w, p, c, year);
     let expired = expired(w, c, year);

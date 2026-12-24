@@ -398,16 +398,7 @@ fn classes(w: &World, p: usize, job: Job, f: &mut Vec<Factor>) {
     if w.year - job.since > 3 {
         return;
     }
-    let prog = &w.programs[p];
-    let avg = |lo: i32, hi: i32| {
-        let v: Vec<f64> = prog.class_scores.iter().filter(|x| x.0 >= lo && x.0 <= hi).map(|x| x.1).collect();
-        if v.is_empty() { None } else { Some(v.iter().sum::<f64>() / v.len() as f64) }
-    };
-    let (Some(a), Some(b)) = (avg(job.since + 1, w.year), avg(job.since - 2, job.since)) else { return };
-    if b <= 0.0 {
-        return;
-    }
-    let dir = ((a - b) / b / 0.25).clamp(-1.0, 1.0);
+    let Some(dir) = crate::world::class_rank::swing(&w.programs[p], job.since, w.year) else { return };
     if dir >= CLASSES {
         push(f, Part::YourCase, -CLASSES_BY, "his recruiting classes are well ahead of the ones before him");
     } else if dir <= -CLASSES {
