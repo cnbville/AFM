@@ -129,6 +129,7 @@ mod infractions_commission;
 mod infractions_knowers;
 mod infractions_league;
 mod infractions_office;
+mod infractions_refused;
 mod infractions_review;
 mod infractions_store;
 mod infractions_yours;

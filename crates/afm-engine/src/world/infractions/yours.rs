@@ -178,7 +178,7 @@ fn told(part: Part) -> f64 {
 }
 /// At a hearing the committee weighs the proof again: an act investigators
 /// were less sure of than this can fall, the less sure the likelier.
-const CONTEST_HOLDS: f64 = 0.8;
+pub(super) const CONTEST_HOLDS: f64 = 0.8;
 /// The share of NCAA enforcement investigators who are women (proposed).
 const INVESTIGATOR_WOMEN: f64 = 0.5;
 /// Your boss's trust after a finding, by its level, times your part in it;
@@ -1239,10 +1239,13 @@ fn agree(w: &World) -> Path {
 /// The path at your program: the one you picked, else the school agrees to
 /// the facts.
 pub(crate) fn path(w: &World, c: u32) -> Option<Path> {
+    let its = super::commission_seat::its(w, c);
+    // The road a school took before the Commission stands, yours or not.
+    let taken = w.infractions.cases[c as usize].steps.as_ref().and_then(|s| s.path).filter(|_| its);
     if !plays(w, c) {
-        return None;
+        return taken;
     }
-    let agrees = if super::commission_seat::its(w, c) { Path::Accepted } else { agree(w) };
+    let agrees = if its { taken.unwrap_or(Path::Accepted) } else { agree(w) };
     Some(yours(w, c).and_then(|y| y.path).unwrap_or(agrees))
 }
 

@@ -57,6 +57,7 @@ pub mod heard;
 pub mod knowers;
 pub mod league;
 pub mod office;
+pub mod refused;
 pub mod school_seat;
 pub mod yours;
 
@@ -581,6 +582,10 @@ pub struct Infractions {
     /// off the sideline, schools out of the playoffs, boys ineligible
     /// (lanes IF7 and IF8).
     pub held: association::Held,
+    /// The deals NIL Go refused that someone still wants paid, and those
+    /// before the neutral arbiter (`refused`).
+    #[serde(skip_serializing_if = "refused::Store::is_empty")]
+    pub refused: refused::Store,
     /// The rules its college cases were heard under (`case::review::RULES`);
     /// 0 in a file from before the number was kept.
     pub rules: u8,
