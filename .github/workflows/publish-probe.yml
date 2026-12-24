@@ -46,6 +46,12 @@ jobs:
           t="probe-tagged-${{ github.run_id }}"
           git push origin "$OLD:refs/tags/$t" 2>&1 | tail -4
           gh api -i -X POST "repos/$R/releases" -f tag_name="$t" -F draft=true -f name=probe > out.txt 2> err.txt; show; last=$(id); [ -z "$last" ] || made+=("$last")
+          echo "=== the same tag, aimed at the old commit"
+          gh api -i -X POST "repos/$R/releases" -f tag_name="$t" -f target_commitish=$OLD -F draft=true -f name=probe > out.txt 2> err.txt; show
+          sed -n '/^{/,$p' out.txt | jq -r '.target_commitish' ; last=$(id); [ -z "$last" ] || made+=("$last")
+          echo "=== make a tag at the old commit through the API"
+          gh api -i -X POST "repos/$R/git/refs" -f ref="refs/tags/$t-api" -f sha=$OLD > out.txt 2> err.txt; show
+          git push origin ":refs/tags/$t-api" 2>&1 | tail -1
           echo "=== say again that the current latest release is latest (changes nothing)"
           cur=$(gh api "repos/$R/releases/latest" --jq .tag_name); echo "latest is $cur"
           gh release edit "$cur" --repo "$R" --latest; echo "exit $?"
