@@ -205,7 +205,7 @@ pub fn sign_to_squad(w: &mut World, id: u32) -> Result<String, String> {
     if !super::roster_lifted(w, t) && pro::count(w, t, Status::PracticeSquad) >= size {
         return Err(format!("Your squad is full ({size})."));
     }
-    let terms = money::Terms::flat(1, pro::pay::squad_season(w));
+    let terms = money::Terms::flat(1, pro::pay::squad_season(w, t));
     let mut deal = money::build(t, money::Kind::PracticeSquad, year, &terms);
     pro::pay::in_season(w, &mut deal, d);
     let name = pro::possessive(w.nfl[t].name);

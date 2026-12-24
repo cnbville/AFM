@@ -366,6 +366,15 @@ How it works: `docs/reference/how-it-works/staff-and-coaches.md`, "Who led the g
 
 Measured on one small world (seed 739, 14 years): tampering, practice and betting come out near the real count a year; cap cases came at twice it, so the errors were halved (`NFL_CAP`); the injury report runs a little over and game day under, both inside luck at that size. The table is in `docs/reference/how-it-works/infractions.md`, "The league office".
 
+**Suspensions served in games (2026-12-24, thread "Serve coach suspensions on the right games"; proposed, not confirmed).** `world/infractions/suspension.rs`; how it works in `docs/reference/how-it-works/infractions.md`, "Head coach suspensions, game by game". A college suspension was a date, weeks from 1 September, so a late August opener was missed and an open week counted; it is now a count of games. What Claude picked:
+
+- **It waits for him.** A man out of college head coaching owes it for as long as his show-cause order runs, else the probation. Pruitt's and Harbaugh's orders say the first season a school hires him.
+- **A school's own**: three in ten when the notice charges the head coach still there, two thirds of the games expected. Real cases: Michigan three games of Harbaugh's in 2023, credited to the men who coached them ([SI](https://www.si.com/college/2023/11/13/michigan-histrionics-jim-harbaugh-suspension-embarrassing-new-heights)).
+- **A conference's**: only in-person scouting caught during the season, three games, 23 days after the case opens. One real case, so the size is that case.
+- **The Commission's refusal**: the school sits him until he answers, once item 13 passes. No real case yet: the agreement isn't in force.
+- **A high school without a coordinator**: the assistant who led takes the empty chair, or at your school keeps the games on his own record. No source.
+- Not carried: a school that suspends its head coach over his own conduct ([Kyle Flood](https://www.nfl.com/news/rutgers-suspends-head-coach-kyle-flood-for-three-games-0ap3000000531926), 2015; [Urban Meyer](https://www.cbsnews.com/video/ohio-state-suspends-urban-meyer-three-games-for-mishandling-abuse-allegations/), 2018), and a college assistant's suspension.
+
 ## Left out, in `GAPS.md`
 
 - **Courts that stop a case.** The February 2024 injunction is in the era's rule book as history, but new suits, state attorneys general and families going to court against an association's ruling aren't modelled.

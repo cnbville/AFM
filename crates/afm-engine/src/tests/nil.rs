@@ -1119,7 +1119,11 @@ fn the_roster_split_is_what_an_ai_school_pays() {
 }
 
 /// One season's row for a test player.
-fn season_row(level: crate::player::Level, role: crate::player::PlayingTime, play: f64) -> crate::player::SeasonRecord {
+pub(super) fn season_row(
+    level: crate::player::Level,
+    role: crate::player::PlayingTime,
+    play: f64,
+) -> crate::player::SeasonRecord {
     use crate::player::OptF64;
     crate::player::SeasonRecord {
         position: crate::positions::Position::WR,

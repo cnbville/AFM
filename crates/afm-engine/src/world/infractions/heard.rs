@@ -16,6 +16,7 @@
 
 use super::arrive::{self, body_name, open_line, team_of};
 use super::case::Stage;
+use super::suspension::{By, UNTIL_HE_ANSWERS};
 use super::{Forum, Org, Party, Penalty, coach_of, yours};
 use crate::calendar::Date;
 use crate::calendar::infractions::Body;
@@ -228,6 +229,50 @@ pub(super) fn arbitrated(w: &mut World, j: usize, won: &str, lost: &str) {
     tell(w, format!("refused:{day}:ruled"), at, Weight::Letter, text, &note, l);
 }
 
+/// Your school or your conference sat the head coach before any ruling:
+/// you, or the man you work for.
+pub(super) fn sat_down(w: &mut World, c: u32, coach: usize, games: u8, by: By, now: bool) {
+    if !here(w, c) {
+        return;
+    }
+    let at = w.infractions.cases[c as usize].at;
+    let what = yours::case_words(w, c);
+    let you = your_coach(w) == Some(coach);
+    let man = if you { "You".to_string() } else { w.coaches[coach].name.clone() };
+    let sit = if you { "sit" } else { "sits" };
+    let when = match (now, games) {
+        (true, 1) => "the next game".to_string(),
+        (true, n) => format!("the next {}", counted(n as u32, "game")),
+        (false, 1) => "the season's first game".to_string(),
+        (false, n) => format!("the season's first {}", counted(n as u32, "game")),
+    };
+    let (text, why) = if games == UNTIL_HE_ANSWERS {
+        (
+            format!("{man} {sit} until the Commission has its answers"),
+            "The participation agreement leaves the school no choice: whoever won't cooperate is out until he does."
+                .to_string(),
+        )
+    } else if by == By::Conference {
+        (
+            format!("The conference suspends {} for {when}", if you { "you" } else { &man }),
+            format!(
+                "The commissioner has seen the NCAA's record on {what} and won't wait for its ruling. The games stay on the head coach's record."
+            ),
+        )
+    } else {
+        (
+            format!("{man} {sit} out {when}: the school's own call"),
+            format!(
+                "The notice charges the head coach over {what}. We act first, and the NCAA counts these games toward its own."
+            ),
+        )
+    };
+    let l = letter(From::Boss, "Off the sideline", vec![format!("{text}."), why.clone()]);
+    let weight = if you { Weight::Stop } else { Weight::Letter };
+    let day = w.today;
+    tell(w, format!("case:{c}:sat:{day:?}"), at, weight, text, &why, l);
+}
+
 // --- It is ruled -----------------------------------------------------------------------------------
 
 /// A body ruled on a case where you work: your boss's letter with each
@@ -245,7 +290,9 @@ pub(super) fn ruled(w: &mut World, c: u32) {
     let lines = penalty_lines(w, c);
     let me = your_coach(w);
     let sits = x.penalties.iter().any(|p| match *p {
-        Penalty::Suspension { coach, .. } => coach.is_none_or(|h| Some(h) == me) && head_here(w, at, me),
+        Penalty::Suspension { coach, by: By::Ruling, .. } => {
+            coach.is_none_or(|h| Some(h) == me) && head_here(w, at, me)
+        }
         Penalty::CoachOut { coach, .. } => coach_of(w, coach) == me,
         _ => false,
     });
@@ -363,13 +410,21 @@ pub fn penalty_lines(w: &World, c: u32) -> Vec<String> {
                 let who = if Some(coach) == me { "you".to_string() } else { w.coaches[coach].name.clone() };
                 format!("{a} {years}-year show-cause order for {who}: no college job through {until}.")
             }
-            Penalty::Suspension { games, season, coach, .. } => {
+            Penalty::Suspension { games, season, coach, by, .. } => {
                 let g = counted(games as u32, "game");
                 let man = coach.or_else(|| team_of(x.at).head_coach(w));
-                match man {
-                    Some(h) if Some(h) == me => format!("You sit out {g} of the {season} season."),
-                    Some(h) => format!("{} sits out {g} of the {season} season.", w.coaches[h].name),
-                    None => format!("The head coach sits out {g} of the {season} season."),
+                let (who, sit) = match man {
+                    Some(h) if Some(h) == me => ("You".to_string(), "sit"),
+                    Some(h) => (w.coaches[h].name.clone(), "sits"),
+                    None => ("The head coach".to_string(), "sits"),
+                };
+                match by {
+                    By::Ruling => format!("{who} {sit} out {g} of the {season} season."),
+                    By::School => format!(
+                        "The school's own {g} for {} in {season} count.",
+                        if sit == "sit" { "you" } else { &who }
+                    ),
+                    By::Conference => continue,
                 }
             }
             Penalty::Vacated { season, wins } => {
