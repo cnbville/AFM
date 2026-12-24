@@ -323,7 +323,8 @@ pub fn running(shared: &Shared) -> bool {
 }
 
 /// The Jan 1 start (Cain 2026-11-08: "why would that be a question?"): a
-/// library world stopped the morning after the Super Bowl plays on, once,
+/// library world stopped the morning after the Super Bowl, or a summer world
+/// when you pick a pro job in it (`setup::pro_start`), plays on, once,
 /// through its season to the morning of Jan 1, and stays in the library as
 /// its own world (`name-jan2027`): that season becomes its history's last
 /// and the next one a career's first. Its tallies are linked from the first
@@ -357,8 +358,11 @@ pub fn play_on(shared: &Shared, worlds: &Path, src: &Path) -> Result<String, Str
 fn play_on_file(shared: &Shared, worlds: &Path, src: &Path, name: &str, t: Instant) -> Result<PathBuf, String> {
     let to = worlds.join(format!("{name}.afmworld"));
     let mut w = files::read_world(src).map_err(|e| format!("Could not open {}: {e}", src.display()))?;
-    if w.history_left() > 0 || w.options.stop_jan1 || w.year != w.options.start_year {
-        return Err("Only a built world standing after signing day plays on to 1 January.".into());
+    // A world on its own 1 January is still in the season before its first
+    // one (`World::jan1`); one after signing day or in the summer stands in
+    // its first season, the one this plays.
+    if w.history_left() > 0 || w.year != w.options.start_year {
+        return Err("Only a built world standing after signing day or in the summer plays on to 1 January.".into());
     }
     // The season it plays becomes the history's last, stopped on Jan 1: a
     // career's first season is the next one (the card's years and the

@@ -215,10 +215,7 @@ pub(crate) fn tryouts(w: &mut World) {
             let mut juco: Vec<(usize, f64)> = (0..w.people.len())
                 .filter(|&i| {
                     let x = &w.people[i];
-                    x.stage == Stage::College
-                        && free(x)
-                        && x.college_seasons >= 1
-                        && x.college.is_some_and(|c| w.programs[c].division == Division::JUCO)
+                    free(x) && x.college_seasons >= 1 && crate::world::eligibility::juco_player(x, &w.programs)
                 })
                 .map(|i| (i, w.people[i].player.overall() + if w.people[i].home_state == state { 3.0 } else { 0.0 }))
                 .collect();
