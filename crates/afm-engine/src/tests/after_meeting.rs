@@ -18,12 +18,13 @@ use crate::world::folk::scene::{self, Kind, Scene};
 use crate::world::folk::{Team, case, claims, person};
 use crate::world::{PortalEntry, Stage, World};
 
-/// Your college program with `n` more players on it, half at receiver and
+/// Your college program with only `n` players on it, half at receiver and
 /// half at linebacker, the first of each a captain, everyone calm, each
 /// leaning a little toward the portal.
 fn team(n: usize) -> (World, Vec<u32>) {
     let mut w = seat("college");
     let p = w.seat.and_then(|s| s.program).unwrap();
+    super::rosters::clear(&mut w, p);
     w.add_class_aged(19);
     let year = w.year;
     let v: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(n).collect();

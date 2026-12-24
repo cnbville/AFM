@@ -204,7 +204,8 @@ fn your_staff_reads_the_whole_sheet_and_finds_a_few() {
     if !found.is_empty() {
         assert_eq!(mail.len(), 1);
         assert!(mail[0].1[0].contains("The rules keep our coaches out"), "{}", mail[0].1[0]);
-        assert_eq!(mail[0].2, found.iter().map(|l| l.kid).collect::<Vec<_>>());
+        // The letter names his best find first; the leads stand in id order.
+        assert_eq!(mail[0].2.iter().collect::<BTreeSet<_>>(), found.iter().map(|l| &l.kid).collect::<BTreeSet<_>>());
     }
 }
 
