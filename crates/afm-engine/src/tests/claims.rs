@@ -274,6 +274,7 @@ fn game_on(w: &mut World, p: usize, day: i32, snaps: &[(u32, u32)]) {
         whistle: None,
         mine: None,
         hurt: Vec::new(),
+        rested: Vec::new(),
     });
 }
 
@@ -653,6 +654,7 @@ fn a_game_is_named_for_a_week_and_never_after() {
         whistle: None,
         mine: None,
         hurt: Vec::new(),
+        rested: Vec::new(),
     });
     let s = claims::team(&w, team);
     well_formed(&s);

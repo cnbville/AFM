@@ -45,6 +45,8 @@ rows = list(csv.DictReader(open(os.path.join(OUT, "league_schedules.csv"))))
 yearly = collections.defaultdict(set)  # league, season: pairs that play every year
 listed, single = set(), set()
 for r in rows:
+    if r["kind"] in ("title", "site", "tiebreak"):
+        continue
     schools = [x for x in r["schools"].split("; ") if x]
     for y in range(int(r["first"]), int(r["last"] or 2026) + 1):
         k = (r["league"], y)
@@ -61,6 +63,39 @@ for (lg, y), pairs in sorted(yearly.items()):
     if miss:
         print("not met:", lg, y, "; ".join("-".join(sorted(p)) for p in miss[:8]), len(miss))
 print("yearly pairs not met in the real season:", bad, "of", sum(len(p) for p in yearly.values()))
+
+# The title games: each real one between the teams its league's rule sends.
+rule = lambda kind, lg, y: [r for r in rows if r["kind"] == kind and r["league"] == lg and int(r["first"]) <= y <= int(r["last"] or 2026)]
+last = collections.defaultdict(list)
+for g in s.itertuples():
+    if g.home_conference == g.away_conference:
+        last[LEAGUES.get(g.home_conference, g.home_conference), g.season].append((str(g.start_date)[:10], g))
+finals = {}
+for k, v in last.items():
+    # The files before 2022 don't name it: the one league game on the season's last date.
+    end = max(d for d, _ in v)
+    named = [g for _, g in v if "hampionship" in str(g.notes)] or [g for d, g in v if d == end and d[5:] >= "12-01"]
+    if len(named) == 1:
+        finals[k] = {(nm(g.home_team), nm(g.away_team), bool(g.neutral_site)) for g in named}
+right = 0
+for lg in sorted({r["league"] for r in rows if r["kind"] == "title"}):
+    for y in range(2001, 2027):
+        real, title = finals.get((lg, y)), rule("title", lg, y)
+        if y == 2020 or not real and not title:
+            continue
+        if not real or not title:
+            if y >= 2022:
+                print("title game:", lg, y, "real" if real else "listed", "only", real or "")
+            continue
+        for a, b, neutral in real:
+            side = [next((d["name"] for d in rule("division", lg, y) if t in d["schools"].split("; ")), None) for t in (a, b)]
+            ok = title[0]["name"] != "divisions" or None not in side and side[0] != side[1]
+            # The files mark a neutral site from 2008.
+            ok = ok and (y < 2008 or neutral == bool(rule("site", lg, y)))
+            right += ok
+            if not ok:
+                print("title game:", lg, y, a, b, side, "neutral" if neutral else "campus")
+print("real title games as the rules say:", right, "of", sum(len(v) for (lg, y), v in finals.items() if y != 2020 and rule("title", lg, y)))
 
 src = open(RIV).read()
 riv = re.findall(r'r!\("([^"]+)", "([^"]+)", "[^\n]*?(?:, "(\w\w)", "[^"]+")?\),\n', src)

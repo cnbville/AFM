@@ -418,7 +418,7 @@ fn sightings(r: &Reader, m: &Man) -> Vec<Seen> {
             let line = g.stats.players[side].get(&m.id);
             // A game he wasn't with you for, or missed hurt, says nothing.
             let hurt = crate::world::folk::seen::hurt_in(w, g, m.id);
-            if line.is_none() && (hurt || since.is_none_or(|d| d > g.date)) {
+            if g.rested.contains(&m.id) || line.is_none() && (hurt || since.is_none_or(|d| d > g.date)) {
                 continue;
             }
             let most = g.stats.players[side].values().map(snaps).max().unwrap_or(0);

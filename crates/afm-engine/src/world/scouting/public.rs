@@ -165,9 +165,9 @@ pub fn draft_year(w: &World) -> i32 {
     if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 }
 }
 
-/// A desk's read of a draft prospect on the aligned draft scale: the
-/// public grade plus its lasting lean and the week's noise, tilted by its
-/// bias by a little.
+/// A desk's grade of a draft prospect on its board: where the public's read
+/// puts him, his position priced as the clubs price it (`draft_scale`),
+/// moved by how the desk sees him ([`desk_eye`]).
 pub fn desk_grade(w: &World, desk: &Desk, i: usize, week: i32) -> Option<f64> {
     w.people[i].cal.draft_read?;
     desk_grade_with(w, desk, i, week, &super::footage::footage(w, i))
@@ -177,13 +177,19 @@ pub fn desk_grade(w: &World, desk: &Desk, i: usize, week: i32) -> Option<f64> {
 /// is read on the calling thread: its units' cache is the thread's own
 /// (world speed lane).
 pub(super) fn desk_grade_with(w: &World, desk: &Desk, i: usize, week: i32, f: &super::footage::Footage) -> Option<f64> {
+    w.people[i].cal.draft_read.map(|r| r.score + desk_eye(w, desk, i, week, f))
+}
+
+/// How far a desk's read of a prospect is from the public's, in grade
+/// points: its lasting lean on him and the week's noise, tilted by its bias
+/// by a little.
+fn desk_eye(w: &World, desk: &Desk, i: usize, week: i32, f: &super::footage::Footage) -> f64 {
     let p = &w.people[i];
-    let r = p.cal.draft_read?;
     let id = p.player.id as u64;
     let sd = 1.4 - 0.04 * desk.skill as f64;
     let lean = key_normal(desk.key ^ 0x1EA4, id);
     let noise = key_normal(desk.key ^ 0x0153 ^ (week as u64) << 30, id);
-    let mut g = r.score + 3.5 * sd * (0.8 * lean + 0.35 * noise);
+    let mut g = 3.5 * sd * (0.8 * lean + 0.35 * noise);
     // Prestige is kept on 0-1 (F3: it was read against 60, so the lean
     // never fired).
     let big = p
@@ -207,7 +213,7 @@ pub(super) fn desk_grade_with(w: &World, desk: &Desk, i: usize, week: i32, f: &s
     let spring = matches!(w.today.parts().1, 2..=4);
     g += super::footage::scout_tilt(f, desk.skill as f64, spring, false)
         - super::footage::scout_tilt(f, 12.0, false, false);
-    Some(g)
+    g
 }
 
 /// The prospects of the coming draft the public ranks: declared players,
@@ -263,8 +269,11 @@ fn big_board_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Foota
     v.into_iter().map(|x| x.1).collect()
 }
 
-/// A desk's mock: each pick in order goes to the best player on its board
-/// weighed by the club's need as the desk reads it.
+/// A desk's mock: each pick in order goes to the man worth most to the club
+/// that holds it (`draft_scale::worth`), as anyone could work it out: the
+/// desk's own grade, what his position is worth at the pick, the club's need
+/// off its depth chart and the class's one franchise quarterback. It never
+/// reads a club's board, its coaches' calls or whom it hunts.
 pub fn mock(w: &World, desk: &Desk, pool: &[usize], week: i32, picks: usize) -> Vec<u32> {
     // While the season runs, the standings so far: never last April's order.
     if super::super::nfl_year::mock_order(w).unwrap_or_default().is_empty() {
@@ -275,31 +284,55 @@ pub fn mock(w: &World, desk: &Desk, pool: &[usize], week: i32, picks: usize) -> 
 
 /// `mock` from the tapes, its grades on all cores (world speed lane).
 fn mock_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Footage)], week: i32, picks: usize) -> Vec<u32> {
+    use crate::positions::Position;
+    use crate::world::draft_scale::{DraftScale, franchise_chance, pro_spot, worth};
     use rayon::prelude::*;
     let order = super::super::nfl_year::mock_order(w).unwrap_or_default();
     if order.is_empty() {
         return Vec::new();
     }
-    let mut cands: Vec<(f64, usize)> =
-        tapes.par_iter().filter_map(|(i, f)| desk_grade_with(w, desk, *i, week, f).map(|g| (g, *i))).collect();
-    cands.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let slots = super::board::slots_from(w, order);
+    let class: Vec<(Position, f64)> = tapes
+        .iter()
+        .filter_map(|(i, _)| w.people[*i].cal.draft_read.map(|r| (pro_spot(&w.people[*i]), r.grade)))
+        .collect();
+    let scale = DraftScale::of(w, &class, slots.len());
+    // His place on the desk's board, his grade on the scale, his position.
+    let mut cands: Vec<(f64, f64, Position, usize)> = tapes
+        .par_iter()
+        .filter_map(|(i, f)| {
+            let p = &w.people[*i];
+            let pos = pro_spot(p);
+            let g = scale.grade(pos, p.cal.draft_read?.grade) + desk_eye(w, desk, *i, week, f);
+            Some((scale.score(pos, g), g, pos, *i))
+        })
+        .collect();
+    cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)));
     cands.truncate(picks * 3);
+    let lines = crate::league::starter_lines(&w.nfl);
+    let mut first_qb = true;
     let mut out = Vec::new();
-    for k in 0..picks {
-        let t = order[k % order.len()];
-        let Some((idx, _)) = cands
-            .iter()
-            .enumerate()
-            .map(|(j, &(g, i))| {
-                let need =
-                    if t < w.nfl.len() { crate::career::need(&w.nfl[t], w.people[i].player.position) } else { 0.0 };
-                (j, g + 0.8 * need)
-            })
-            .max_by(|a, b| a.1.total_cmp(&b.1))
+    for (k, &(t, round)) in slots.iter().take(picks).enumerate() {
+        let need = |pos: Position| w.nfl.get(t).map_or(0.0, |c| crate::career::need_at(c, pos, lines[pos.index()]));
+        // The two best quarterbacks left, until the first is mocked.
+        let mut qbs: Vec<f64> =
+            if first_qb { cands.iter().filter(|c| c.2 == Position::QB).map(|c| c.1).collect() } else { Vec::new() };
+        qbs.sort_by(|a, b| b.total_cmp(a));
+        let value = |&(_, g, pos, _): &(f64, f64, Position, usize)| {
+            let n = need(pos);
+            let chance = match qbs[..] {
+                [best, next, ..] if pos == Position::QB && g == best => franchise_chance(best, next, round, n),
+                _ => 0.0,
+            };
+            worth(pos, g, round, k as u32 + 1, n, 1.0).total + chance
+        };
+        let Some((idx, _)) =
+            cands.iter().enumerate().map(|(j, c)| (j, value(c))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
         else {
             break;
         };
-        let (_, i) = cands.remove(idx);
+        let (_, _, pos, i) = cands.remove(idx);
+        first_qb &= pos != Position::QB;
         out.push(w.people[i].player.id);
     }
     out

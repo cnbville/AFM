@@ -65,6 +65,7 @@ fn games(g: &mut Game, him: u32, n: i32, line: &StatLine) {
             whistle: None,
             mine: Some(0),
             hurt: Vec::new(),
+            rested: Vec::new(),
         });
     }
     // You coached them: in the job since the offseason before their season.
