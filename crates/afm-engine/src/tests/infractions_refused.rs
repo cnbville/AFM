@@ -16,7 +16,10 @@ use crate::world::ncaa::RogueBooster;
 use crate::world::nil_bid::{DealKind, NilDeal, Review};
 use crate::world::{Stage as Life, World};
 
-const JULY: Date = Date::ymd(2026, 7, 1);
+/// July 1, 2026: the money year pays.
+fn july() -> Date {
+    Date::ymd(2026, 7, 1)
+}
 
 /// Your college, its donors drawn, with `n` of the world's last pros on the
 /// rosters of yours and of another power school's.
@@ -27,11 +30,11 @@ fn world(n: usize) -> (World, usize, usize) {
     let d = w.today;
     crate::world::capital::day(&mut w, d);
     case::day(&mut w);
-    w.today = JULY;
+    w.today = july();
     let Some(Team::College(mine)) = Team::seat(&w) else { panic!("a college seat") };
-    let other = who_would(&w).iter().find(|x| x.program != mine && x.chance > 0.0).expect("a school at the cap").program;
-    let men: Vec<usize> =
-        (0..w.people.len()).rev().filter(|&i| w.people[i].stage == Life::Pro).take(2 * n).collect();
+    let other =
+        who_would(&w).iter().find(|x| x.program != mine && x.chance > 0.0).expect("a school at the cap").program;
+    let men: Vec<usize> = (0..w.people.len()).rev().filter(|&i| w.people[i].stage == Life::Pro).take(2 * n).collect();
     for (k, i) in men.into_iter().enumerate() {
         let j = if k < n { mine } else { other };
         let p = &mut w.people[i];
@@ -72,8 +75,7 @@ fn a_staff_that_goes_around_the_cap_pays_what_nil_go_refused() {
     let (mut w, _, j) = world(12);
     let men = w.programs[j].roster.clone();
     for (n, &i) in men.iter().enumerate() {
-        w.people[i].cal.nil_deal =
-            Some(NilDeal { year: 2027, amount: 200_000.0, kind: DealKind::Keep, through: 0 });
+        w.people[i].cal.nil_deal = Some(NilDeal { year: 2027, amount: 200_000.0, kind: DealKind::Keep, through: 0 });
         refuse(&mut w, i, j, 150_000.0 + n as f64, 100_000.0, false);
     }
     let waiting = w.infractions.refused.clone();
@@ -127,10 +129,13 @@ fn who_goes_around_the_cap_reads_the_coach_his_seat_and_what_it_cost_last_time()
     let heads: Vec<usize> = w.programs.iter().filter_map(|p| p.head_coach).take(60).collect();
     for h in heads {
         w.programs[j].head_coach = Some(h);
-        by.push((inf::acts::lean(&crate::world::folk::persona::makeup::makeup(
-            &w,
-            crate::world::folk::persona::Them::Coach(h),
-        )), chance(&w)));
+        by.push((
+            inf::acts::lean(&crate::world::folk::persona::makeup::makeup(
+                &w,
+                crate::world::folk::persona::Them::Coach(h),
+            )),
+            chance(&w),
+        ));
     }
     by.sort_by(|a, b| a.0.total_cmp(&b.0));
     assert!(by[59].1 > 2.0 * by[0].1, "an honest man {:.3}, a crooked one {:.3}", by[0].1, by[59].1);
@@ -138,7 +143,7 @@ fn who_goes_around_the_cap_reads_the_coach_his_seat_and_what_it_cost_last_time()
     let before = chance(&w);
     let mut x = inf::Case::new(&w, Forum::Rules(Body::Commission), Org::Program(j), Channel::Paper);
     x.ruled = true;
-    x.decided = Some(JULY.add(-100));
+    x.decided = Some(july().add(-100));
     w.infractions.cases.push(x);
     assert!(chance(&w) < 0.3 * before, "just ruled on, it keeps its head down");
     // A service academy pays nobody, so it has no cap to go around.
@@ -165,35 +170,43 @@ fn a_donor_pays_behind_your_back_and_only_what_he_has() {
     refused::day(&mut w);
     let v = acts(&w, RuleId::UnclearedDeal, mine);
     assert_eq!(v.len(), 2, "8,000 twice is all he has");
-    assert!(v.iter().all(|a| a.by == Party::Donor(id) && a.dollars == 8_000.0 && a.head == w.programs[mine].head_coach));
+    assert!(
+        v.iter().all(|a| a.by == Party::Donor(id) && a.dollars == 8_000.0 && a.head == w.programs[mine].head_coach)
+    );
     assert!(!v.iter().any(|a| a.knew.iter().any(|k| k.who == Party::You)), "nobody told you");
     assert!(acts(&w, RuleId::CapEvasion, mine).is_empty(), "nothing goes around the cap for you");
+}
+
+/// July 1 leaves 30,000 refused to each of `men`, and your director brings
+/// you the list; the store starts from `base`.
+fn brought(w: &mut World, base: &inf::Infractions, mine: usize, men: &[usize]) -> u32 {
+    w.infractions = base.clone();
+    w.today = july();
+    for &i in men {
+        w.people[i].nil_income = 60_000.0;
+        refuse(w, i, mine, 90_000.0, 60_000.0, true);
+    }
+    refused::day(w);
+    let its = |s: &&scene::Scene| s.kind == Kind::Compliance && s.b == REFUSED && !s.done;
+    let sid = w.folk.scenes.iter().find(its).map(|s| s.id).expect("your director brings you the refused deals");
+    let s = scene::open(w, sid).unwrap();
+    let codes: Vec<(u32, bool)> = s.picks.iter().map(|p| (p.code, p.kind == PickKind::Final)).collect();
+    assert_eq!(codes, vec![(941, false), (942, true), (943, true)]);
+    assert!(s.picks[2].hint.contains("evading the cap"), "{}", s.picks[2].hint);
+    sid
 }
 
 #[test]
 fn your_refused_deals_are_your_call() {
     let (mut w, mine, _) = world(3);
     let men: Vec<usize> = w.programs[mine].roster.iter().rev().take(3).copied().collect();
-    let ids: Vec<u32> = men.iter().map(|&i| w.people[i].player.id).collect();
-    for &i in &men {
-        w.people[i].nil_income = 60_000.0;
-        refuse(&mut w, i, mine, 90_000.0, 60_000.0, true);
-    }
-    refused::day(&mut w);
-    let meeting = |w: &World| {
-        w.folk.scenes.iter().find(|s| s.kind == Kind::Compliance && s.b == REFUSED && !s.done).map(|s| s.id)
-    };
-    let sid = meeting(&w).expect("your director brings you the refused deals");
-    let s = scene::open(&mut w, sid).unwrap();
-    let codes: Vec<(u32, bool)> = s.picks.iter().map(|p| (p.code, p.kind == PickKind::Final)).collect();
-    assert_eq!(codes, vec![(941, false), (942, true), (943, true)]);
-    assert!(s.picks[2].hint.contains("evading the cap"), "{}", s.picks[2].hint);
-    let base = w.clone();
+    let (base, from) = (w.infractions.clone(), w.options.seed);
     // Left alone, nothing breaks a rule.
+    let sid = brought(&mut w, &base, mine, &men);
     scene::answer(&mut w, sid, 941).unwrap();
     assert!(w.infractions.refused.yours.is_empty() && acts(&w, RuleId::CapEvasion, mine).is_empty());
     // The marketing partner: your own act on every man, and they are paid.
-    let mut w = base.clone();
+    let sid = brought(&mut w, &base, mine, &men);
     scene::answer(&mut w, sid, 943).unwrap();
     let v = acts(&w, RuleId::CapEvasion, mine);
     assert_eq!(v.len(), 3);
@@ -202,20 +215,20 @@ fn your_refused_deals_are_your_call() {
     // The arbiter: 45 days, then each deal stands or doesn't.
     let (mut won, mut lost) = (0, 0);
     for k in 0..12 {
-        let mut w = base.clone();
+        let sid = brought(&mut w, &base, mine, &men);
         scene::answer(&mut w, sid, 942).unwrap();
         assert_eq!(w.infractions.refused.appeals.len(), 3);
-        assert!(w.infractions.refused.appeals.iter().all(|a| a.backed && a.due == JULY.add(45)));
-        w.options.seed = w.options.seed.wrapping_add(k);
-        w.today = JULY.add(44);
+        assert!(w.infractions.refused.appeals.iter().all(|a| a.backed && a.due == july().add(45)));
+        w.options.seed = from.wrapping_add(k);
+        w.today = july().add(44);
         refused::day(&mut w);
         assert_eq!(w.infractions.refused.appeals.len(), 3, "not yet");
-        w.today = JULY.add(45);
+        w.today = july().add(45);
         refused::day(&mut w);
         assert!(w.infractions.refused.appeals.is_empty());
-        for (&i, &id) in men.iter().zip(&ids) {
+        for &i in &men {
             let paid = w.people[i].nil_income;
-            assert!(paid == 60_000.0 || paid == 90_000.0, "{id} got {paid}");
+            assert!(paid == 60_000.0 || paid == 90_000.0, "{} got {paid}", w.people[i].name);
             if paid > 60_000.0 { won += 1 } else { lost += 1 }
         }
         assert!(acts(&w, RuleId::CapEvasion, mine).is_empty() && acts(&w, RuleId::UnclearedDeal, mine).is_empty());
@@ -223,7 +236,7 @@ fn your_refused_deals_are_your_call() {
     assert!(won > 5 && lost > 5, "{won} stood, {lost} fell");
     // The nearer his range, the likelier it stands.
     let deal = |asked: f64| Refused {
-        player: ids[0],
+        player: w.people[men[0]].player.id,
         program: mine,
         asked,
         cleared: 60_000.0,
@@ -263,10 +276,15 @@ fn a_school_takes_a_thin_finding_to_the_arbiter_and_never_a_warning() {
         let s = x.steps.as_ref().unwrap();
         (s.path, s.stage, x.penalties.clone(), s.notice.map(|d| d.days_to(s.next)))
     };
-    let (mut cleared, mut stood, base) = (0, 0, w.clone());
+    let (mut cleared, mut stood) = (0, 0);
+    let (base, from) = (w.infractions.clone(), w.options.seed);
+    let fresh = |w: &mut World, k: u32| {
+        w.infractions = base.clone();
+        w.today = july();
+        w.options.seed = from.wrapping_add(k);
+    };
     for k in 0..60 {
-        w = base.clone();
-        w.options.seed = w.options.seed.wrapping_add(k);
+        fresh(&mut w, k);
         let (path, stage, penalties, days) = run(&mut w, RuleId::CapEvasion);
         if path == Some(Path::Arbiter) {
             assert_eq!(days, Some(45));
@@ -278,8 +296,7 @@ fn a_school_takes_a_thin_finding_to_the_arbiter_and_never_a_warning() {
                 }
             }
         }
-        w = base.clone();
-        w.options.seed = w.options.seed.wrapping_add(k);
+        fresh(&mut w, k);
         let (path, ..) = run(&mut w, RuleId::UnclearedDeal);
         assert_ne!(path, Some(Path::Arbiter), "a warning letter costs nothing to fight over");
     }

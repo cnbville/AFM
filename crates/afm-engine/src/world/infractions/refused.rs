@@ -208,9 +208,7 @@ pub(crate) fn day(w: &mut World) {
         return;
     }
     ruled(w, &due);
-    new.sort_by(|a, b| {
-        a.program.cmp(&b.program).then(b.unpaid.total_cmp(&a.unpaid)).then(a.player.cmp(&b.player))
-    });
+    new.sort_by(|a, b| a.program.cmp(&b.program).then(b.unpaid.total_cmp(&a.unpaid)).then(a.player.cmp(&b.player)));
     let mut desk = Desk::read(w);
     for men in new.chunk_by(|a, b| a.program == b.program) {
         let j = men[0].program;
@@ -288,10 +286,7 @@ fn hides_chance(w: &World, d: &Desk, j: usize) -> Option<(usize, f64)> {
     let rivals = d.hid.keys().filter(|&&k| k != j && w.programs[k].conference == prog.conference).count();
     let push = (1.0 + RIVAL_PUSH * rivals as f64).min(PUSH_MOST);
     let caught = if d.caught.contains(&j) { CAUGHT } else { 1.0 };
-    Some((
-        c,
-        HIDES * coach_lean(w, c) * acts::hot(w, Some(c)) * push * caught * office::teach(w, Dept::Prog(j)),
-    ))
+    Some((c, HIDES * coach_lean(w, c) * acts::hot(w, Some(c)) * push * caught * office::teach(w, Dept::Prog(j))))
 }
 
 /// How many more men a year a school goes around the cap for; none when

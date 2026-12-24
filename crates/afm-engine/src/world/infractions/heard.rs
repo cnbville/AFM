@@ -17,8 +17,8 @@
 use super::arrive::{self, body_name, open_line, team_of};
 use super::case::Stage;
 use super::{Forum, Org, Party, Penalty, coach_of, yours};
-use crate::calendar::infractions::Body;
 use crate::calendar::Date;
+use crate::calendar::infractions::Body;
 use crate::calendar::text::{date_words, date_words_year};
 use crate::world::World;
 use crate::world::folk::claims::words::{counted, list};
@@ -217,7 +217,9 @@ pub(super) fn arbitrated(w: &mut World, j: usize, won: &str, lost: &str) {
         v.push(format!("The arbiter let the deal stand for {won}. The collective pays what NIL Go had refused."));
     }
     if !lost.is_empty() {
-        v.push(format!("The arbiter agreed with NIL Go on {lost}. What it cleared is what gets paid, and that's final."));
+        v.push(format!(
+            "The arbiter agreed with NIL Go on {lost}. What it cleared is what gets paid, and that's final."
+        ));
     }
     let text = "The neutral arbiter ruled on deals NIL Go had refused".to_string();
     let note = v.join(" ");
