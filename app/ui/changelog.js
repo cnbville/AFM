@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1243", date: "24 Dec", title: "Open combines",
+    notes: [
+      "Fourteen open combines a spring now test any high school player who can make the trip, and every result is public. The unrated kid with rare numbers is finally there for you to find.",
+      "Combines run on Sundays from February to June in 14 cities, from Las Vegas and Dallas to Atlanta and Chicago.",
+      "Every player is measured and timed: forty, jumps, shuttle, cone, height, weight and arms.",
+      "The numbers show in Find recruits the same night, even for players with no stars and no file.",
+      "Your staff reads every result sheet and brings you the players who stood out, in one letter a stop.",
+      "Coaches below the FBS can send a man to the combine when it is a drive away, as the real rules allow.",
+    ],
+  },
+  {
     v: "0.2.1242", date: "24 Dec", title: "Show the injury in surgery decisions and the trainer's report and 6 more",
     notes: [
       "NFL clubs now shape their own 53 at the final cuts, so rosters differ by club and drafted rookies stick like they do in real life.",

@@ -56,7 +56,7 @@ jobs:
           CHECK: "1"
         run: bash .github/scripts/mac-patches.sh
       - if: steps.check.outputs.todo == '1'
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@1.100.1
       - if: steps.check.outputs.todo == '1'
         uses: Swatinem/rust-cache@v2
         with:

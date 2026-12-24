@@ -323,6 +323,7 @@ mod usage;
 mod usage_terms;
 mod views;
 mod waivers;
+mod week_plan;
 mod weight_frame;
 mod wet_sheet;
 mod what_he_does;
