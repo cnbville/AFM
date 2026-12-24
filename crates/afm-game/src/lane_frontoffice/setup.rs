@@ -449,7 +449,14 @@ fn roads_json(w: &World) -> Value {
         "tv": roads::desk_for(w, me).map(roads::desk_words),
         "back": date_text(roads::back_on(w)),
         "posts": posts,
+        "exit": exit_line(w, me),
     })
+}
+
+/// What the college deal you left still costs a new team, in a sentence.
+pub(crate) fn exit_line(w: &World, me: usize) -> Option<String> {
+    use afm_engine::world::staff::deals;
+    deals::standing_exit(w, me).map(|x| deals::exit_words(w, x))
 }
 
 /// Your family in brief, for Profile and the job market: your status, your

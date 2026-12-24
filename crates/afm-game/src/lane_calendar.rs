@@ -41,7 +41,9 @@ use afm_engine::training::plan::{Gear, Week};
 use afm_engine::training::rules::{Block, Frame, Tier};
 use afm_engine::training::seat as ts;
 use afm_engine::training::week::Frames;
+use afm_engine::world::data::Division;
 use afm_engine::world::postseason::Stage as Billed;
+use afm_engine::world::schedule::field_day;
 use afm_engine::world::season_page::{self as sp, Held, PageGame};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -64,7 +66,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     }
 }
 
-fn parse_day(s: &str) -> Option<Date> {
+pub(crate) fn parse_day(s: &str) -> Option<Date> {
     let mut it = s.split('-').map(|x| x.parse::<i32>().ok());
     let (y, m, d) = (it.next()??, it.next()??, it.next().flatten().unwrap_or(1));
     ((1900..=2200).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d))
@@ -902,6 +904,9 @@ fn phases(
             Some(f) => {
                 let b = f.block(d);
                 let (mut n, mut l) = phase_name(b, f.tier);
+                if b == Block::Postseason && !t.plays_bowls(w) {
+                    n = "Playoffs";
+                }
                 let y = ys.get(s).clone();
                 if f.tier == Tier::Pro && b == Block::Winter {
                     if d >= y.combine_start && d <= y.combine_end {
@@ -1382,7 +1387,7 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
     let mut dates: Vec<Dated> = Vec::new();
     for y in [ys.get(s).clone(), ys.get(s + 1).clone()] {
         match (lv, t) {
-            (Lv::College, TeamRef::College(_)) => {
+            (Lv::College, TeamRef::College(p)) => {
                 if let Some(e) = y.early_signing {
                     dates.push((e, "Early signing period".into(), "Letters out at 7 AM".into(), class.clone()));
                 }
@@ -1398,8 +1403,12 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
                     format!("Open to {}", day_text(y.portal_close)),
                     None,
                 ));
-                dates.push((y.selection_day, "Playoff selection day".into(), "The committee's field".into(), None));
-                dates.push((y.conference_championships, "Conference title games".into(), String::new(), None));
+                let division = w.programs[p].division;
+                let field = field_day(division, &y);
+                dates.push((field, "Playoff selection day".into(), "The committee's field".into(), None));
+                if division == Division::FBS {
+                    dates.push((y.conference_championships, "Conference title games".into(), String::new(), None));
+                }
                 dates.push((y.spring_practice.0, "Spring practice opens".into(), String::new(), None));
                 dates.push((y.fall_camp, "Fall camp opens".into(), String::new(), None));
             }

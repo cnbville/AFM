@@ -53,7 +53,7 @@ use std::{io::Read, io::Write, os::unix::net::UnixStream};
 
 use serde_json::{Value, json};
 
-use crate::{Game, Reply, depth_plan, lane_faces, notebook, setup, tallies, world_log};
+use crate::{Game, Reply, lane_faces, papers, setup, tallies, world_log};
 
 /// How long a career plays between autosaves.
 pub const EVERY: Duration = Duration::from_secs(600);
@@ -170,6 +170,10 @@ fn is_idle_call(cmd: &str) -> bool {
                 | "update_pin_get"
                 | "versions_check"
                 | "versions_backup"
+                // They close the career; the next one's clock starts again.
+                | "open_world"
+                | "load"
+                | "play_on"
         )
 }
 
@@ -249,6 +253,11 @@ impl Autosave {
         t.elapsed()
     }
 
+    /// Whether something was done that no whole save holds yet.
+    pub fn owed(&self) -> bool {
+        self.activity != self.saved_at || matches!(self.phase(), Phase::Saving { .. } | Phase::Failed { .. })
+    }
+
     /// The answer the screens read.
     pub fn status(&self) -> Value {
         let ago = |t: Instant| t.elapsed().as_secs();
@@ -322,14 +331,12 @@ pub fn tick(g: &mut Game) -> Reply {
 #[cfg(unix)]
 fn start(g: &mut Game, path: &Path) -> Result<(), String> {
     // What goes beside the save is taken at the same moment as the world.
-    let from = g.save_path.clone();
     if let Some(w) = g.world.as_mut() {
         world_log::on_save(w, path);
         tallies::on_save(w, path);
     }
     lane_faces::on_autosave(g, path);
-    notebook::on_autosave(&g.home, from.as_deref(), path);
-    depth_plan::on_autosave(&g.home, from.as_deref(), path);
+    papers::on_autosave(g, path);
 
     let w = g.world.as_ref().ok_or("No world is loaded.")?;
     fork_writer(&g.autosave.shared, path, || crate::files::write_world(w, path))

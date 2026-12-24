@@ -2068,6 +2068,7 @@ fn due_checks(w: &mut World, d: Date) {
         .filter_map(|s| s.due.map(|x| (s.id, s.kind, x)))
         .filter(|x| x.2 <= d)
         .collect();
+    let window = crate::world::scouting::public::Window::of(w);
     for (id, kind, when) in due {
         let Some(s) = w.storylines.get(id).cloned() else { continue };
         let late = when.days_to(d);
@@ -2155,7 +2156,8 @@ fn due_checks(w: &mut World, d: Date) {
                 let away = s.lead_player().is_some_and(|id| w.folk.out.iter().any(|x| x.0 == id && x.1 >= d));
                 Some(if away { "stepped_away" } else { "played" })
             }
-            K::DeclareDecision => {
+            // A playoff team's man still has his own day.
+            K::DeclareDecision if li.is_none_or(|i| !window.undecided(w, i)) => {
                 Some(if li.is_some_and(|i| w.people[i].stage == Stage::Declared) { "declared" } else { "returned" })
             }
             K::HsTransfer => Some(if li.is_some_and(|i| w.people[i].sit_out > 0.0) { "sits" } else { "eligible" }),
@@ -2313,7 +2315,11 @@ fn top_pick(w: &mut World, y: &crate::calendar::YearDates) {
     let mut v: Vec<(u32, u32)> = tally.into_iter().map(|(id, n)| (n, id)).collect();
     v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     let (a, b) = (v[0].1, v[1].1);
-    let (Some(ia), Some(_)) = (pi(w, a), pi(w, b)) else { return };
+    let (Some(ia), Some(ib)) = (pi(w, a), pi(w, b)) else { return };
+    // Both have to be in the draft: a playoff team's man may still go back.
+    if [ia, ib].iter().any(|&i| w.people[i].stage != Stage::Declared) {
+        return;
+    }
     let mut s = Spot::new(K::TopPickDebate, subj(0x70B1, year as u64))
         .lead(Who::Player(a))
         .rival(Who::Player(b))
@@ -2418,12 +2424,14 @@ fn small_schools(w: &mut World, y: &crate::calendar::YearDates) {
 /// Draft stock: the week's big risers and fallers on the consensus board.
 fn stock(w: &mut World, y: &crate::calendar::YearDates) {
     let weekly = &w.scouting.public.weekly;
-    let Some((date, now)) = weekly.last().cloned() else { return };
+    let Some(date) = weekly.last().map(|x| x.0) else { return };
     if w.storylines.watch.board == Some(date) || weekly.len() < 2 {
         return;
     }
-    let before = weekly[weekly.len() - 2].1.clone();
+    let before = crate::world::scouting::public::board_before(w, &weekly[weekly.len() - 2], date);
+    let now = crate::world::scouting::public::consensus(w);
     w.storylines.watch.board = Some(date);
+    let (Some(before), Some(now)) = (before, now) else { return };
     let mut opens: Vec<(K, usize)> = Vec::new();
     for (r, id) in now.iter().enumerate() {
         let was = before.iter().position(|x| x == id).unwrap_or(60);

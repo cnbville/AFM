@@ -27,7 +27,7 @@
 use super::super::Them;
 use super::super::makeup;
 use super::super::wants::Kind;
-use crate::calendar::{Date, YearDates};
+use crate::calendar::Date;
 use crate::text::upper_first;
 use crate::world::eligibility as el;
 use crate::world::folk::{self as folk, Team, facts};
@@ -116,8 +116,8 @@ pub fn road(w: &World, i: usize) -> Road {
             let dy = public::draft_year(w);
             if seasons_after(w, i) == 0 {
                 if season_done(w, i) { Road::DraftBound } else { Road::LastSeason }
-            } else if p.class_of + 3 <= dy {
-                if w.today > YearDates::new(dy - 1).declare_deadline { Road::Returning } else { Road::Deciding }
+            } else if public::old_enough(p, dy) {
+                if public::Window::of(w).undecided(w, i) { Road::Deciding } else { Road::Returning }
             } else {
                 Road::College
             }
@@ -288,7 +288,7 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
                     if v == Voice::You { "you have" } else { "he has" }
                 )),
                 Road::Deciding => {
-                    let deadline = YearDates::new(dy - 1).declare_deadline;
+                    let deadline = public::Window::of(w).decides_by(w, i);
                     out.push(format!(
                         "{} {} of college eligibility left after this one, and {} eligible for the {dy} NFL draft: {} can declare by {} or come back",
                         v.have(),

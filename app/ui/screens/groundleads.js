@@ -403,7 +403,7 @@ function glWordBox(x) {
   const acts = w.options.map((o, i) => {
     if (o.key === "offer") {
       const sure = GL.ask === "offer";
-      return `<button class="gl-act go${sure ? " sure" : ""}" data-act="gloffer" data-id="${k.id}"><b>${sure ? `Yes, offer ${esc(glLast(k.name))} a scholarship` : "Offer him now"}</b><small>${esc(o.risk)}${sure ? " It goes out today. Pulling it back is on the recruiting desk." : ""}</small></button>`;
+      return `<button class="gl-act go${sure ? " sure" : ""}" data-act="gloffer" data-id="${k.id}"><b>${sure ? `Yes, offer ${esc(glLast(k.name))} a ${esc(o.word)}` : "Offer him now"}</b><small>${esc(o.risk)}${sure ? " It goes out today. Pulling it back is on the recruiting desk." : ""}</small></button>`;
     }
     if (o.key === "fill") return `<button class="gl-act" data-act="glfill" data-id="${k.id}" data-blank="${esc(o.blank)}"><b>${esc(o.label)}</b><small>${esc(o.risk)}</small></button>`;
     return `<div class="gl-act wait"><b>${esc(o.label)}</b><small>${esc(o.risk)}</small></div>`;
