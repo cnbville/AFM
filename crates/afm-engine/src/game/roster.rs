@@ -923,6 +923,11 @@ impl Prep {
 pub const INSTALL: f64 = 0.75;
 
 impl GameTeam {
+    /// Whether this player is one of the team's quarterbacks.
+    pub fn plays_quarterback(&self, id: u32) -> bool {
+        self.players.iter().any(|p| p.id == id && p.position == Position::QB)
+    }
+
     /// A team with no film, a settled line, nothing new and a normal week.
     pub fn new(name: String, players: Vec<GamePlayer>, staff: Staff) -> GameTeam {
         GameTeam {

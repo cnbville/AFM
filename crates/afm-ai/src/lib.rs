@@ -10,11 +10,15 @@
 //! - `Client` (here): a model plus the spend book. Every call checks the
 //!   cap first and adds its cost after, whatever the reply was.
 //!
+//! - `portraits`: OpenAI portraits of your own team: the picture service
+//!   and its fake, their own spend book, the library and the worker.
+//!
 //! No `Game` or `World` type lives in this crate, so the World Reader can
 //! use the same client later.
 
 pub mod client;
 pub mod fake;
+pub mod portraits;
 pub mod schema;
 pub mod spend;
 

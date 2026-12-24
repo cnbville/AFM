@@ -2173,7 +2173,7 @@ fn concept_share(
     let own = |keep: &dyn Fn(usize) -> bool| {
         let total: f64 = w.iter().filter(|x| x.1 > 0.0 && keep(x.0)).map(|x| x.1).sum();
         let mine: f64 = w.iter().filter(|x| x.0 == concept && x.1 > 0.0 && keep(x.0)).map(|x| x.1).sum();
-        (total > 0.0).then(|| mine / total)
+        (total > 0.0).then_some(mine / total)
     };
     // As the draw: among the concepts the group can run, else among all.
     own(&fits).or_else(|| own(&|_| true)).unwrap_or(0.0)

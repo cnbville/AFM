@@ -600,11 +600,9 @@ pub(crate) fn signing(w: &mut World, year: i32, classes: &[(usize, Vec<(u32, u8)
 }
 
 /// A class's score the way the services score one: its best men count
-/// most, each further one less (`recruiting::class_rankings_news`).
+/// most, each further one less (`class_rank::weighed`).
 fn class_score(men: &[Signee]) -> f64 {
-    let mut v: Vec<f64> = men.iter().map(|s| s.worth as f64).collect();
-    v.sort_by(|a, b| b.total_cmp(a));
-    v.iter().enumerate().map(|(n, r)| r * (-((n as f64).powi(2)) / 200.0).exp()).sum()
+    crate::world::class_rank::weighed(men.iter().map(|s| s.worth as f64).collect())
 }
 
 /// Four years on: the services re-rank a recruiting class by what it became.

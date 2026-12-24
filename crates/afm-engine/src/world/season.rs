@@ -2050,6 +2050,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
     // His division's own typical men this season (realism audit, the run
     // lean), once the season has worked them out.
     team.league = w.college.as_ref().and_then(|c| super::college::league_of(w, c, prog.id));
+    // The man who took the quarterback's job after a benching.
+    super::qb_job::apply(w, super::stories::TeamKey::College(prog.id as u32), &mut team);
     Some(team)
 }
 

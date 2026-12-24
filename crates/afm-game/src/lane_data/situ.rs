@@ -845,13 +845,13 @@ pub fn decisions(w: &World, args: &Value) -> Value {
     m.insert(
         "median".into(),
         json!({
-            "go_rate": med(&|s| (s.said_go > 0).then(|| 100.0 * s.went_said_go as f64 / s.said_go as f64)),
-            "agreed": med(&|s| (s.weighed > 0).then(|| 100.0 * s.agreed as f64 / s.weighed as f64)),
-            "lost_game": med(&|s| (s.games > 0).then(|| 100.0 * s.lost as f64 / s.games as f64)),
+            "go_rate": med(&|s| (s.said_go > 0).then_some(100.0 * s.went_said_go as f64 / s.said_go as f64)),
+            "agreed": med(&|s| (s.weighed > 0).then_some(100.0 * s.agreed as f64 / s.weighed as f64)),
+            "lost_game": med(&|s| (s.games > 0).then_some(100.0 * s.lost as f64 / s.games as f64)),
             "lost": med(&|s| (s.weighed > 0).then_some(s.lost as f64)),
-            "timeouts": med(&|s| (s.games > 0).then(|| s.timeouts as f64 / s.games as f64)),
+            "timeouts": med(&|s| (s.games > 0).then_some(s.timeouts as f64 / s.games as f64)),
             "challenges": med(&|s| (s.games > 0).then_some(s.challenges as f64)),
-            "won": med(&|s| (s.challenges > 0).then(|| 100.0 * s.won as f64 / s.challenges as f64)),
+            "won": med(&|s| (s.challenges > 0).then_some(100.0 * s.won as f64 / s.challenges as f64)),
         }),
     );
     m.insert("coaches".into(), json!(coaches.into_iter().map(|c| c.2).collect::<Vec<_>>()));

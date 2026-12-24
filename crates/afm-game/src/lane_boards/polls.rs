@@ -104,7 +104,8 @@ fn rank_in(p: &PollWeek, t: usize) -> usize {
     p.top.iter().position(|&x| x == t).map_or(0, |k| k + 1)
 }
 
-fn col_label(w: &World, p: &PollWeek) -> String {
+/// `weeks` the football Saturdays of the season the board shows.
+fn col_label(weeks: &[Date], p: &PollWeek) -> String {
     if p.kind.starts_with("preseason") {
         "PRE".into()
     } else if p.kind.starts_with("final") {
@@ -112,7 +113,7 @@ fn col_label(w: &World, p: &PollWeek) -> String {
     } else if p.key == "cfp" || p.key == "bcs" {
         afm_engine::calendar::short_text(p.date).to_uppercase()
     } else {
-        format!("WK {}", w.dates.cfb_weeks.iter().filter(|&&d| d < p.date).count())
+        format!("WK {}", weeks.iter().filter(|&&d| d < p.date).count())
     }
 }
 
@@ -244,7 +245,8 @@ fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
             "next": next_college(w, j, None),
         }));
     };
-    let cols: Vec<String> = cols_polls.iter().map(|p| col_label(w, p)).collect();
+    let dates = w.season_dates(year);
+    let cols: Vec<String> = cols_polls.iter().map(|p| col_label(&dates.cfb_weeks, p)).collect();
     // The teams drawn: the latest list, the ones that fell out of the two
     // before, the conference's ranked teams, and you.
     let mut set: Vec<usize> = last.top.clone();
@@ -498,6 +500,7 @@ fn next_college(w: &World, j: usize, poll: Option<&PollWeek>) -> Vec<Value> {
                 0 if rec.wins > rec.losses => "a win over a winning team keeps you in view",
                 0 => "a win keeps you in view",
                 r if Some(r) == best && (me == 0 || r < me) => "the biggest chance",
+                _ if f.neutral => "a ranked win at a neutral site",
                 _ if home => "a ranked win at home",
                 _ => "a ranked win on the road",
             };

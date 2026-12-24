@@ -3009,7 +3009,7 @@ pub(crate) fn planned_places(w: &World) -> Vec<(usize, usize, Option<f64>)> {
     let read = |p: &ClassPlan| {
         let kept: usize = p.jan.iter().sum();
         let bar: f64 = p.jan.iter().zip(p.jan_bar).map(|(&n, b)| n as f64 * b).sum();
-        (p.slots, kept, (kept > 0).then(|| bar / kept as f64))
+        (p.slots, kept, (kept > 0).then_some(bar / kept as f64))
     };
     plans.iter().map(read).collect()
 }
@@ -5158,75 +5158,39 @@ pub(crate) fn release_signee(w: &mut World, i: usize, school: &str) {
     p.note(format!("At {age} he was let out of his signing with {school} after its head coach left."));
 }
 
-/// The services' class rankings on a signing day (part B 32): each class
-/// scored the way the composite services do, its best signees counting
-/// most (a recruit's points fall off down the class), the top three named.
+/// The services' class rankings on a signing day (part B 32), scored as
+/// every page scores a class (`class_rank`), the top three named.
 pub(crate) fn class_rankings_news(w: &mut World, sign_year: i32, label: &str) {
-    let mut by_prog: std::collections::HashMap<usize, Vec<f64>> = std::collections::HashMap::new();
-    // Each class's men, kept for the services' look back four years on
-    // (lane DL10).
-    let mut men: std::collections::HashMap<usize, Vec<(u32, u8)>> = std::collections::HashMap::new();
-    for p in w.people.iter() {
-        // Signed, or already on campus as a January enrollee.
-        let (program, walk_on) = match (p.cal.signed, p.college) {
-            (Some(sg), _) => (sg.program, sg.walk_on),
-            (None, Some(c)) if p.stage == Stage::College && p.path.len() == 1 && p.college_seasons == 0 => (c, false),
-            _ => continue,
-        };
-        if p.class_of != sign_year || walk_on || p.player.position.is_specialist() {
-            continue;
-        }
-        // A star's rough composite rating on a 100 scale.
-        let rating = match p.stars {
-            5 => 99.0,
-            4 => 92.0,
-            3 => 85.0,
-            2 => 78.0,
-            _ => 70.0,
-        };
-        by_prog.entry(program).or_default().push(rating);
-        men.entry(program).or_default().push((p.player.id, p.stars));
-    }
-    let mut scores: Vec<(f64, usize, [u32; 3])> = by_prog
-        .into_iter()
-        .map(|(j, mut v)| {
-            v.sort_by(|a, b| b.total_cmp(a));
-            let score: f64 =
-                v.iter().enumerate().map(|(n, r)| r * (-((n as f64).powi(2)) / (2.0 * 10.0f64.powi(2))).exp()).sum();
-            let at = |r: f64| v.iter().filter(|&&x| x == r).count() as u32;
-            (score, j, [at(99.0), at(92.0), v.len() as u32])
-        })
-        .collect();
-    scores.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    use super::class_rank;
+    let men = class_rank::men(w, sign_year);
+    let mut scores = class_rank::scored(&men);
     // Each program keeps its class score: an athletic director reads a
-    // coach's direction from it (trial 4 topic 4). February's replaces December's.
-    for &(score, j, _) in &scores {
-        let list = &mut w.programs[j].class_scores;
-        match list.last_mut() {
-            Some(last) if last.0 == sign_year => last.1 = score,
-            _ => list.push((sign_year, score)),
-        }
-    }
+    // coach's direction from it (trial 4 topic 4).
+    class_rank::keep(w, sign_year, &scores);
     // The services rank FBS classes; junior colleges and the lower
     // divisions have rankings of their own, which nobody headlines (trial 7
     // finding 13).
     scores.retain(|s| w.programs[s.1].division == Division::FBS);
-    let kept: Vec<(usize, Vec<(u32, u8)>)> =
-        scores.iter().map(|s| (s.1, men.remove(&s.1).unwrap_or_default())).collect();
+    // Each class's signees, kept for the services' look back four years on
+    // (lane DL10).
+    let signees =
+        |j: usize| -> Vec<(u32, u8)> { men[&j].iter().filter(|m| m.signed).map(|m| (m.id, m.stars)).collect() };
+    let kept: Vec<(usize, Vec<(u32, u8)>)> = scores.iter().map(|s| (s.1, signees(s.1))).collect();
     super::scouting::grades::signing(w, sign_year, &kept);
     if scores.len() < 3 {
         return;
     }
-    let names: Vec<String> = scores
+    let names: Vec<String> = kept
         .iter()
         .take(3)
-        .map(|(_, j, c)| {
+        .map(|(j, c)| {
+            let at = |k: u8| c.iter().filter(|m| m.1 == k).count() as u32;
             format!(
                 "{} ({}, {}, {})",
                 w.programs[*j].real_name,
-                count(c[2], "signee"),
-                count(c[0], "five-star"),
-                count(c[1], "four-star")
+                count(c.len() as u32, "signee"),
+                count(at(5), "five-star"),
+                count(at(4), "four-star")
             )
         })
         .collect();
@@ -5234,7 +5198,7 @@ pub(crate) fn class_rankings_news(w: &mut World, sign_year: i32, label: &str) {
         format!("{label}: the services' top recruiting classes are 1. {}, 2. {}, 3. {}.", names[0], names[1], names[2]);
     let d = w.today;
     let mut e = Event::new(d, CalLevel::Recruiting, Kind::Signing, Loudness::Big, text).program(scores[0].1);
-    for &(_, j, _) in scores.iter().take(3) {
+    for &(_, j) in scores.iter().take(3) {
         e = e.school_link(j, &w.programs[j].real_name);
     }
     w.calendar.post(e);
@@ -10525,7 +10489,7 @@ pub(crate) fn landing_read(w: &World, label: i32) -> [Option<f64>; DIVISION_COUN
     }
     let odds = |d: Division| {
         let [n, l] = by[d as usize];
-        (n >= LANDING_MIN && l > 0).then(|| l as f64 / n as f64)
+        (n >= LANDING_MIN && l > 0).then_some(l as f64 / n as f64)
     };
     let mut out = [None; DIVISION_COUNT];
     if let Some(top) = odds(Division::FBS) {

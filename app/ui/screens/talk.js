@@ -33,7 +33,7 @@ GOTO.talk = () => [["Game day", "gameday"], ["Depth chart", "depth"], ["Squad", 
 // ---------- the parts ----------
 function tkTop(x) {
   const half = x.moment === "halftime";
-  const at = x.home ? "vs" : "at";
+  const at = x.home || x.neutral ? "vs" : "at";
   const rec = x.records || ["", ""];
   const c = x.clock;
   const clock = half

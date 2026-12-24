@@ -205,9 +205,9 @@ pub fn sign_to_squad(w: &mut World, id: u32) -> Result<String, String> {
     if !super::roster_lifted(w, t) && pro::count(w, t, Status::PracticeSquad) >= size {
         return Err(format!("Your squad is full ({size})."));
     }
-    let weeks_left = ((w.dates.super_bowl.0 - d.0) as f64 / 7.0).clamp(1.0, w.rules.nfl_games as f64 + 1.0);
-    let pay = money::practice_squad_week(year) * weeks_left;
-    let deal = money::build(t, money::Kind::PracticeSquad, year, &money::Terms::flat(1, pay));
+    let terms = money::Terms::flat(1, pro::pay::squad_season(w));
+    let mut deal = money::build(t, money::Kind::PracticeSquad, year, &terms);
+    pro::pay::in_season(w, &mut deal, d);
     let name = pro::possessive(w.nfl[t].name);
     let p = &mut w.people[i];
     let c = p.pro.as_mut().unwrap();
@@ -317,10 +317,15 @@ pub fn sign_up(w: &mut World, id: u32) -> Result<String, String> {
         return Err(format!("Your roster is at {limit}: release someone first."));
     }
     let apy = money::minimum(year, c.credited);
-    if money::cap_books(year) && !super::cap_lifted(w, t) && pro::cap_room(w, t, year) < apy {
+    if money::cap_books(year)
+        && !super::cap_lifted(w, t)
+        && pro::cap_room(w, t, year) < apy * pro::pay::share_left(w, w.today)
+    {
         return Err("No cap room for the minimum.".into());
     }
-    let deal = money::build(t, money::Kind::Veteran, year, &money::Terms::flat(2, apy));
+    let mut deal = money::build(t, money::Kind::Veteran, year, &money::Terms::flat(2, apy));
+    pro::pay::in_season(w, &mut deal, w.today);
+    pro::pay::replaced(w, i, w.today);
     let p = &mut w.people[i];
     let c = p.pro.as_mut().unwrap();
     c.status = Status::Roster;

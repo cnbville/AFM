@@ -523,6 +523,7 @@ fn dead_words(d: pro::DeadWhy) -> &'static str {
         PaidDown => "Traded (salary paid down)",
         Voided => "Void years",
         Incentives => "Incentives settled",
+        PaidEarlier => "Paid on his earlier deal",
     }
 }
 
@@ -769,7 +770,9 @@ fn preview(w: &World, args: &Value) -> Reply {
         .and_then(|c| c.contract.as_ref())
         .is_some_and(|k| matches!(k.kind, money::Kind::Franchise | money::Kind::Transition));
     let start = if ext && !tagged { w.year + 1 } else { w.year };
-    let k = money::build(t, money::Kind::Veteran, start, &p.terms(start, w.people[i].player.age));
+    let mut k = money::build(t, money::Kind::Veteran, start, &p.terms(start, w.people[i].player.age));
+    // Signed in season, year one pays only the weeks to come.
+    pro::pay::in_season(w, &mut k, w.today);
     // Your room after the deal: the years it replaces of his current deal
     // come off the books, the new cap numbers go on.
     let old = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).filter(|o| o.team == t);
