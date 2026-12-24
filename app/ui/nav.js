@@ -151,6 +151,7 @@ const NAV_SCREENS = [
   { go: "teamlead", label: "Team leaderboards", icon: "teamlead", sec: "data", out: true },
   { go: "trends", label: "Trends", icon: "trends", sec: "data", out: true },
   { go: "dcompare", label: "Compare", icon: "dcompare", sec: "data", out: true },
+  { go: "draftclass", label: "Draft data", icon: "statfind", sec: "data", out: true, also: ["Draft leaders", "Eligible players", "Declared players"] },
   { go: "statfind", label: "Stat finder", icon: "statfind", sec: "data", out: true },
   { go: "history", label: "History", icon: "history", sec: "data", out: true, also: ["Hall of Fame", "Record book", "Champions"] },
   { go: "prospects", label: "Prospects", icon: "prospects", sec: "data", out: true },
