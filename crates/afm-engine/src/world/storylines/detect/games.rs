@@ -72,6 +72,10 @@ pub(crate) fn after(w: &mut World, g: &Played) {
         g.score,
         [g.postseason, g.title, g.conf_title, g.rivalry, g.playoff],
     );
+    // Who was benched during it, and who came in (`game::pull`).
+    if let Some(s) = g.stats {
+        crate::world::folk::pulled::after_game(w, g.teams, s);
+    }
     if !w.recording || !(on(w, g.teams[0]) || on(w, g.teams[1])) {
         return;
     }

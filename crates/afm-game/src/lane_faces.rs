@@ -34,7 +34,7 @@ use crate::views::{TeamRef, team_colors, team_name};
 use crate::{Game, Reply};
 
 /// Bumped when the drawn heads change, so saved pictures are drawn again.
-pub const RENDER_VERSION: u32 = 1;
+pub const RENDER_VERSION: u32 = 2;
 /// Your photos: at most this many bytes each (a 4:5 crop, about 1 MB).
 const MAX_PHOTO: usize = 6 << 20;
 
@@ -552,6 +552,47 @@ pub fn prompt(w: &World, p: &Person, f: &Face) -> String {
     s
 }
 
+/// The words that go with his drawn head when a picture service turns it into
+/// a photo (the portrait trial, `docs/design/portraits.md`): who he is, with
+/// his heritage first, what must stay as drawn, and only the marks a
+/// headshot shows.
+pub fn portrait_prompt(w: &World, p: &Person, f: &Face) -> String {
+    let team = f.photo.as_ref().and_then(|ph| team_ref(ph.team)).or_else(|| current_team(w, p));
+    let kit = match team.map(|t| team_colors(w, t)) {
+        Some([c1, c2]) => format!("a plain {} football jersey with {} trim", colour_name(&c1), colour_name(&c2)),
+        None => "a plain grey training shirt".to_string(),
+    };
+    let expression = f.photo.as_ref().map(|ph| ph.expression.phrase()).unwrap_or("a slight smile");
+    portrait_words(&heritage_words(&p.name, f), f, &kit, expression)
+}
+
+fn portrait_words(heritage: &str, f: &Face, kit: &str, expression: &str) -> String {
+    let (a, g) = (&f.appearance, &f.genes);
+    let mut s = format!(
+        "Turn this drawn head into a real studio headshot photograph of the same man, an invented {}-year-old {heritage} football player, {:.0} lb with a {} build. ",
+        a.age,
+        a.weight,
+        a.build.word()
+    );
+    s.push_str(&format!(
+        "He is {heritage}, with {}, {} and {}: keep his skin tone, hair colour and features true to that. ",
+        skin_words(g.darkness),
+        g.eye.phrase(),
+        a.hair_words(g)
+    ));
+    s.push_str(&format!("{}. ", upper_first(&a.beard_words(g))));
+    let marks: Vec<String> = a.marks_words(g).into_iter().filter(|m| !m.contains("arm")).collect();
+    if !marks.is_empty() {
+        s.push_str(&format!("{}. ", upper_first(&marks.join(", "))));
+    }
+    s.push_str("Keep his face shape, eyes, nose, mouth, ears, hairline and haircut, and the size and place of his head in the frame, with all of his hair inside it. ");
+    s.push_str("Draw real skin with pores, a natural hairline and a beard that grows out of the skin, with no hard or painted edges. ");
+    s.push_str(&format!(
+        "He wears {kit} over shoulder pads, no logos, no numbers, no text. Facing the camera, {expression}. Plain dark grey backdrop, soft key light from the left."
+    ));
+    s
+}
+
 // --- Faces for the screens ------------------------------------------------------------------------
 
 /// A drawn picture's key: the team photo's, and the jersey's logo when it
@@ -716,7 +757,7 @@ fn prompt_cmd(g: &mut Game, args: &Value) -> Reply {
     let w = g.world.as_ref().ok_or("No world is loaded.")?;
     let p = find(w, id)?;
     let f = w.face_of(p, None);
-    Ok(json!({ "prompt": prompt(w, p, &f) }))
+    Ok(json!({ "prompt": prompt(w, p, &f), "portrait": portrait_prompt(w, p, &f) }))
 }
 
 /// A drawn head the page rendered, saved for next time (F14).
@@ -733,6 +774,10 @@ fn drawn_store(g: &mut Game, args: &Value) -> Reply {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
     std::fs::write(&p, bytes).map_err(|e| format!("Could not keep the drawn head: {e}"))?;
+    // the same headshot as an older renderer drew it is never shown again
+    for v in 1..RENDER_VERSION {
+        std::fs::remove_file(p.with_file_name(format!("{id}-{key}-v{v}.webp"))).ok();
+    }
     Ok(json!({ "saved": true }))
 }
 
@@ -998,6 +1043,9 @@ fn export_prompts(g: &mut Game, args: &Value) -> Reply {
 
 #[cfg(test)]
 mod tests {
+    use afm_engine::player::Level;
+    use afm_engine::world::looks::{Grooming, Looks, SeasonCtx, appearance, genes};
+
     use super::*;
 
     #[test]
@@ -1017,6 +1065,29 @@ mod tests {
         assert_eq!(colour_name("#FFFFFF"), "white");
         assert_eq!(initials_of("Mark De La Cruz Jr."), "MD");
         assert_eq!(norm("Jalen_Smith - Alabama (2027)"), "jalen smith alabama 2027");
+    }
+
+    #[test]
+    fn a_portrait_prompt_says_his_heritage_and_only_what_a_headshot_shows() {
+        let mut seen = 0;
+        for id in 0..400u32 {
+            let looks = Looks::new(2026, id);
+            let genes = genes(looks, Ethnicity::White);
+            let ctx = |y| SeasonCtx {
+                level: Some(if y < 2020 { Level::HS } else { Level::FBS }),
+                grooming: Grooming::Free,
+                position: Some(Position::LB),
+            };
+            let appearance = appearance(2026, looks, &genes, 2002, 2026, ctx, |_| (74.0, 235.0), false);
+            let f = Face { looks, genes, appearance, photo: None, photos: Vec::new() };
+            let s =
+                portrait_words("White American", &f, "a plain red football jersey with white trim", "a slight smile");
+            assert_eq!(s.matches("White American").count(), 2, "{s}");
+            assert!(!s.contains("forearm") && !s.contains("sleeve"), "{s}");
+            assert!(s.contains(&f.appearance.hair_words(&f.genes)) && s.contains(f.genes.eye.phrase()));
+            seen += f.appearance.neck_ink as u32;
+        }
+        assert!(seen > 0, "no neck ink among them");
     }
 
     #[test]

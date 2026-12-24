@@ -210,6 +210,29 @@ pub fn reference_in(level: Level, league: Option<&LeagueMen>, slot: Slot, f: u8)
     }
 }
 
+/// The typical starting passer's rating in `a` a quarterback is read about:
+/// his own league's this season when the world gave his team one, else his
+/// level's. Every read a passer makes (the blitz he knows is coming, his
+/// feel for a man he can't see, his reads of the field, his placement, his
+/// poise) sits about him. Read about the test league's, a world's passers
+/// were all slow to see the rush: seed 661's FBS starters read 5 to 10
+/// points under them on the mental ratings, so a five-man rush sacked them
+/// on 12.7% of dropbacks (real NFL 8.1%) and a six-man rush on 19.7% (9.0%).
+pub fn typical_passer(level: Level, league: Option<&LeagueMen>, a: Attr) -> f64 {
+    match league.and_then(|l| l.get(Slot::Qb, a.index() as u8)) {
+        Some(v) => v,
+        None => super::synthetic::typical_starter(level, Position::QB, a),
+    }
+}
+
+/// The typical passer on a roster, backups with him: the level's, moved by
+/// how far his league's starter is from the level's (a league's table keeps
+/// its starters alone).
+pub fn typical_passers(level: Level, league: Option<&LeagueMen>, a: Attr) -> f64 {
+    use super::synthetic::{typical, typical_starter};
+    typical(level, Position::QB, a) + typical_passer(level, league, a) - typical_starter(level, Position::QB, a)
+}
+
 /// One slot's row in `LeagueMen`: his ratings in `Attr::ALL` order, then
 /// his weight.
 const ROW: usize = crate::attributes::ATTRIBUTE_COUNT + 1;

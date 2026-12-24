@@ -34,6 +34,7 @@ use crate::world::data::Division;
 use crate::world::folk::Team;
 use crate::world::folk::claims::words::counted;
 use crate::world::people::Who;
+use crate::world::scan::Row;
 use crate::world::season::key_uniform;
 use crate::world::{Stage as Life, World};
 
@@ -1061,7 +1062,8 @@ struct Verdict {
     class_named: bool,
     factors: Vec<Factor>,
     charges: Vec<R>,
-    hc_charged: bool,
+    /// The head coach charged with head coach responsibility.
+    hc_charged: Option<usize>,
     /// Exemplary cooperation.
     exemplary: bool,
     repeat: bool,
@@ -1074,7 +1076,8 @@ struct Verdict {
 
 /// What the school itself brings to a ruling.
 struct School {
-    /// It has a head coach to answer for his staff.
+    /// It may charge a head coach for his staff: always today, and on a
+    /// review only when the ruling did.
     head: bool,
     /// He showed that he promoted compliance and watched.
     rebutted: bool,
@@ -1095,7 +1098,7 @@ impl School {
     fn today(w: &World, c: u32, j: usize) -> School {
         let office = super::office::score(w, Who::Prog(j));
         School {
-            head: w.programs[j].head_coach.is_some(),
+            head: true,
             rebutted: key_uniform(seed(w, 0x10), c as u64) < rebuts(office),
             weak: office < COOPERATES,
             monitors: office >= MONITORS,
@@ -1131,10 +1134,25 @@ fn verdict(w: &World, c: u32, j: usize, acts: &[u32], school: &School) -> Verdic
         })
         .collect();
     let knew = acts.iter().any(|&k| head_part(w, &w.infractions.acts[k as usize]));
-    let mut hc_charged = false;
-    if process.levels && school.head && (!staff_broke.is_empty() || knew) && (knew || !school.rebutted) {
+    // The head coach charged is the man over the breaks, wherever he is now
+    // (Chip Kelly after Oregon in 2013, Harbaugh after Michigan in 2024),
+    // never whoever holds the job at the hearing: the latest break's head
+    // coach.
+    let hc = staff_broke
+        .iter()
+        .map(|x| x.0)
+        .chain(acts.iter().copied().filter(|&k| head_part(w, &w.infractions.acts[k as usize])))
+        .filter_map(|k| {
+            let a = &w.infractions.acts[k as usize];
+            Some((a.date, k, a.head?))
+        })
+        .max()
+        .map(|x| x.2);
+    let mut hc_charged = None;
+    if process.levels && school.head && hc.is_some() && (!staff_broke.is_empty() || knew) && (knew || !school.rebutted)
+    {
         charges.push(R::HeadCoachResponsibility);
-        hc_charged = true;
+        hc_charged = hc;
     }
     // Failure to monitor: several Level II breaks by the staff and an office
     // weaker than the typical one.
@@ -1390,7 +1408,7 @@ fn penalties(w: &mut World, c: u32, j: usize, found: &Verdict) -> Vec<Penalty> {
     // without recruiting calls.
     let cut = pick(w, c, 0x5, r.visits);
     if cut >= 0.01 {
-        let hosted = officials_since(w, j, today.add(-365));
+        let hosted = officials_since(w, &[(j, today.add(-365))])[0];
         let cap = ((1.0 - cut) * hosted as f64).floor() as u32;
         v.push(Penalty::Visits { cut: cut as f32, cap, from: today, until: today.add(365) });
     }
@@ -1425,12 +1443,9 @@ fn penalties(w: &mut World, c: u32, j: usize, found: &Verdict) -> Vec<Penalty> {
         v.push(Penalty::ShowCause { coach: man, years, until, head });
         let_go(w, man, j);
     }
-    // The head coach's suspension, when he was charged and is still there: a
-    // man who took the job since doesn't sit for the staff before him.
-    if hc_charged
-        && let Some(h) = w.programs[j].head_coach
-        && levels.iter().any(|&(k, wt)| wt != Weight::Minor && was_head(w, h, &w.infractions.acts[k as usize]))
-    {
+    // The charged head coach's suspension: his own, sat wherever he is a
+    // college head coach that season (`Penalty::Suspension`).
+    if let Some(h) = hc_charged {
         let games = (pick(w, c, 0x8, r.suspension) * SEASON_GAMES).round().clamp(1.0, SEASON_GAMES) as u8;
         v.push(Penalty::Suspension { program: j, season: next_season(w), interim: None, games, coach: Some(h) });
         crate::world::staff::nudge_standing(w, h, -0.5 * games as f64 / 6.0);
@@ -1473,15 +1488,6 @@ fn penalties(w: &mut World, c: u32, j: usize, found: &Verdict) -> Vec<Penalty> {
 }
 
 use crate::world::finance::college as fin;
-
-/// Whether a program's head coach already was when an act happened: the
-/// head coach it names, or with none on record, by the season he came.
-fn was_head(w: &World, h: usize, a: &Act) -> bool {
-    match a.head {
-        Some(x) => x == h,
-        None => w.coaches[h].job.is_none_or(|j| j.first_season() <= a.year),
-    }
-}
 
 /// The men a case's acts name who are still at the program sit out and
 /// repay.
@@ -1553,13 +1559,27 @@ pub(crate) fn sit_through(w: &World, games: u8) -> Date {
     }
 }
 
-/// Official visitors a program hosted since a day.
-fn officials_since(w: &World, j: usize, from: Date) -> u32 {
-    let mut n = 0;
-    for p in &w.people {
+/// Official visitors each program in `since` hosted since its own day: one
+/// walk of everyone however many programs are asked about, and none when
+/// nobody is.
+fn officials_since(w: &World, since: &[(usize, Date)]) -> Vec<u32> {
+    let mut n = vec![0; since.len()];
+    if since.is_empty() {
+        return n;
+    }
+    // Which programs are asked about, so a visit anywhere else costs one look.
+    let mut asked = vec![false; w.programs.len()];
+    for &(j, _) in since {
+        if let Some(a) = asked.get_mut(j) {
+            *a = true;
+        }
+    }
+    for (_, p) in w.people_where(|r| r.has(Row::VISITS)) {
         for v in &p.cal.visits {
-            if v.0 == j && v.1 >= from && v.2 == crate::world::Visit::Official {
-                n += 1;
+            if v.2 == crate::world::Visit::Official && asked.get(v.0) == Some(&true) {
+                for (k, _) in since.iter().enumerate().filter(|(_, s)| s.0 == v.0 && v.1 >= s.1) {
+                    n[k] += 1;
+                }
             }
         }
     }
@@ -1967,24 +1987,67 @@ pub fn no_calls(w: &World, d: Date) -> Vec<bool> {
     v
 }
 
-/// The official visitors a program may still host today under a case's
+/// The official visitors each program may still host today under a case's
 /// cut: its cap less those hosted since the cut began.
 pub fn visits_left(w: &World, d: Date) -> Vec<Option<u32>> {
     let mut v: Vec<Option<u32>> = vec![None; w.programs.len()];
+    let (since, caps) = cuts(w, d, |j| j < w.programs.len());
+    for ((&(j, _), cap), n) in since.iter().zip(caps).zip(officials_since(w, &since)) {
+        let left = cap.saturating_sub(n);
+        v[j] = Some(v[j].map_or(left, |x| x.min(left)));
+    }
+    v
+}
+
+thread_local! {
+    /// The last count for one program, kept while nobody on the people list
+    /// changes (`People::stamp`): a recruit's file asks about every Friday
+    /// ahead of him, and the visitors hosted are the same for each.
+    static HOSTED: std::cell::RefCell<Option<Hosted>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The people list's stamp, the program with the day its cut began (one a
+/// cut), and the visitors hosted since.
+type Hosted = ((u64, u64), Vec<(usize, Date)>, Vec<u32>);
+
+/// `visits_left` for one program: other programs' cuts are never counted.
+pub fn visits_left_at(w: &World, j: usize, d: Date) -> Option<u32> {
+    let (since, caps) = cuts(w, d, |k| k == j);
+    if since.is_empty() {
+        return None;
+    }
+    let stamp = w.people.stamp();
+    let hosted = HOSTED.with(|h| {
+        let mut h = h.borrow_mut();
+        match &*h {
+            Some((at, asked, n)) if *at == stamp && *asked == since => n.clone(),
+            _ => {
+                let n = officials_since(w, &since);
+                *h = Some((stamp, since, n.clone()));
+                n
+            }
+        }
+    });
+    caps.iter().zip(hosted).map(|(cap, n)| cap.saturating_sub(n)).min()
+}
+
+/// The visit cuts in force on `d` at the programs `at` takes: (program, the
+/// day it began) and its cap, a row a cut.
+fn cuts(w: &World, d: Date, at: impl Fn(usize) -> bool) -> (Vec<(usize, Date)>, Vec<u32>) {
+    let mut rows = (Vec::new(), Vec::new());
     for case in limited(w) {
         let Org::Program(j) = case.at else { continue };
-        for p in &case.penalties {
+        for p in case.penalties.iter().filter(|_| at(j)) {
             if let Penalty::Visits { cap, from, until, .. } = *p
                 && from <= d
                 && d < until
-                && j < v.len()
             {
-                let left = cap.saturating_sub(officials_since(w, j, from));
-                v[j] = Some(v[j].map_or(left, |x| x.min(left)));
+                rows.0.push((j, from));
+                rows.1.push(cap);
             }
         }
     }
-    v
+    rows
 }
 
 /// The cases with recruiting limits: decided ones whose penalties hold a

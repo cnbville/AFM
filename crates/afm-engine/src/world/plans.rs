@@ -1134,6 +1134,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
     mem.study(film, !college);
     let te = team.players.iter().filter(|p| p.position == crate::positions::Position::TE).count();
     let fb = team.players.iter().filter(|p| p.position == crate::positions::Position::RB).count() >= 2;
+    let on = |id: u32| team.players.iter().any(|p| p.id == id);
     let ctx = OffCtx {
         has_fb: fb,
         te_count: te.min(3),
@@ -1143,8 +1144,9 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
         plan: team.plan().0,
         designs: [None; 8],
         burner: 0.0,
-        shots: 0.0,
-        lean: Default::default(),
+        // Your word goes into your coordinator's sheet too.
+        shots: crate::game::flow::shots_lean(&team.prep, on),
+        lean: crate::game::flow::plan_lean(&team.prep, on),
         players: inp.players,
         kill: inp.kill,
         // Your coordinator drafts for your own men (lane SF10).
@@ -1327,6 +1329,9 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
     }
     let mut dmem = Memory::default();
     dmem.study(film, !college);
+    // The head coach's standing calls go into his sheet (`game::standing`):
+    // drafted without them, the sheet put its own calls in their place.
+    dmem.plan.stand(&team.prep);
     let looks = [
         (Formation::plain(Personnel::P11, Backfield::Shotgun, 1.0), 6.0),
         (Formation::plain(Personnel::P12, Backfield::UnderCenter, 1.0), 2.5),
@@ -1451,12 +1456,18 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
         .map(|e| {
             let mut e = e.clone();
             e.marks |= WET;
-            e.why = "in the weather they'll run it: eight in the box".into();
+            let keep = &team.prep.keep;
             if let Play::Def(c, p) = e.play
                 && c.high() == 2
             {
-                e.play = Play::Def(Coverage::Cover3, p);
+                if keep.two_high > 0.0 {
+                    e.why = "two deep in any weather: your word stands".into();
+                    return e;
+                }
+                let man = keep.man > 0.0 && c.is_man();
+                e.play = Play::Def(if man { Coverage::Cover1 } else { Coverage::Cover3 }, p);
             }
+            e.why = "in the weather they'll run it: eight in the box".into();
             e
         })
         .collect();
@@ -2119,6 +2130,13 @@ pub(crate) fn prepare(w: &World, team: &mut GameTeam) {
     // Stick to the card (G1, the program's guideline).
     let own = guide::habit_stick(team.staff.offense.creativity);
     let stick = g.stick.pull().map_or(own, |(t, k)| guide::expected(own, t, k));
+    // The week's answers to their groups (G16) and your promises on how
+    // you'd use a man, the plan settings that keep them in every game your
+    // team plays: before the sheets, which are drafted to them.
+    let wk = w.plans.week.clone();
+    let this = next.is_some_and(|n| wk.game == Some(n.date));
+    team.prep.answers = if this { wk.answers } else { Default::default() };
+    team.prep.keep = super::folk::usage::keep(w);
     // The drafted sheets for this game (stored, or as the coordinators
     // would draft them now: the same draft, keyed by the game).
     let drafted = match (next, w.plans.draft.as_ref()) {
@@ -2160,20 +2178,14 @@ pub(crate) fn prepare(w: &World, team: &mut GameTeam) {
     // Depth and rotation (G15): the season's.
     prep.backups = w.plans.depth.iter().map(|(b, v)| (*b as u8, v.clone())).collect();
     prep.rotation = w.plans.rotation.clone();
-    // The week against this opponent (G16-G20).
-    let wk = w.plans.week.clone();
-    let this = next.is_some_and(|n| wk.game == Some(n.date));
+    // The week against this opponent (G17-G20).
     let film = next.map(|n| opp_film(w, n.level, n.opp)).unwrap_or_default();
-    prep.answers = if this { wk.answers } else { Default::default() };
     prep.limits = if this { wk.limits.clone() } else { Vec::new() };
     prep.teams = if this { wk.teams } else { Teams::default() };
     prep.checks = wk.checks.filter(|_| this).unwrap_or_else(|| staff_checks(&film));
     prep.ifs = wk.ifs.clone().filter(|_| this).unwrap_or_else(|| staff_ifs(&film));
     prep.planned = true;
     prep.base_only = if this { wk.base_only.clone() } else { Vec::new() };
-    // Your promises on how you'd use a man (the promises on usage): the
-    // plan settings that keep them, in every game your team plays.
-    prep.keep = super::folk::usage::keep(w);
     // Instructions for this opponent (G19): take back last time's, give
     // this week's.
     let old = std::mem::take(&mut prep.orders);

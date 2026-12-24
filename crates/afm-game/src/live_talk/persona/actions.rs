@@ -359,8 +359,11 @@ fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, a
                 return Err(format!("He already plays {}.", to.name()));
             }
             let k = Position::ALL.iter().position(|x| *x == to).unwrap_or(0) as u8;
+            // A move he never agreed to can go back on your own word.
+            let word_on = talks::spot_word_against(w, id, k)
+                .map_or_else(String::new, |x| format!(" You promised him {x}: this goes back on it."));
             Ok(act(
-                format!("Move {name} to {} in practice? He learns it over the weeks.", to.name()),
+                format!("Move {name} to {} in practice? He learns it over the weeks.{word_on}", to.name()),
                 one("practice_plan", json!({ "id": id, "moving": to.name() })),
                 word(3 + k),
             ))

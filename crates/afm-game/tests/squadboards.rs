@@ -11,6 +11,7 @@ mod common;
 use afm_engine::attributes::ATTRIBUTE_COUNT;
 use afm_engine::world::counts;
 use afm_engine::world::folk::Team;
+use afm_engine::world::under_limit;
 use afm_game::Game;
 use serde_json::{Value, json};
 
@@ -261,7 +262,8 @@ fn portal_on_the_needs_map(g: &mut Game) {
     let man = |v: &Value| v["men"].as_array().unwrap().iter().find(|m| m["id"] == json!(id)).unwrap().clone();
     let counted = |v: &Value| v["roster_line"].as_str().unwrap().split(' ').next().unwrap().parse::<u32>().unwrap();
     // The engine's own count of the seat's roster and of next fall's places,
-    // and the roster line they make in their own words.
+    // and the roster line: the roster and the one count against the limit,
+    // which is next fall's in the winter.
     let engine = |g: &Game| {
         let w = g.world.as_ref().unwrap();
         let (_, j) = w.seat_team().expect("a college seat");
@@ -269,7 +271,12 @@ fn portal_on_the_needs_map(g: &mut Game) {
     };
     let line = |g: &Game| {
         let (on, next) = engine(g);
-        json!(format!("{} · {}", on.words(), next.words()))
+        let w = g.world.as_ref().unwrap();
+        let (_, j) = w.seat_team().expect("a college seat");
+        let head = under_limit::headline(w, j);
+        assert_eq!(head, next, "in the winter the count against the limit is next fall's");
+        let rule = under_limit::limit(w, j, head.season).rule;
+        json!(format!("{} · {}", on.words(), under_limit::standing(&head, rule)))
     };
     let (on_before, next_before) = engine(g);
     assert_eq!(on_before.portal, 0, "nobody in the portal on the books");
