@@ -82,6 +82,10 @@ pub enum How {
     /// staff flagged him off the sheet's tape (national recruiting lane
     /// NR6, `circuit.rs`).
     Sheet,
+    /// Off an open combine: your staff found him on the results sheet and
+    /// pulled his film, or a man of yours stopped for him there (national
+    /// recruiting NR11, `scouting::combines`).
+    Combine,
 }
 
 impl How {
@@ -107,6 +111,7 @@ impl How {
             How::Seen => "seen",
             How::Tree => "tree",
             How::Sheet => "sheet",
+            How::Combine => "combine",
         }
     }
 
@@ -126,6 +131,7 @@ impl How {
             How::Seen => "you saw him yourself",
             How::Tree => "a call from your coaching tree",
             How::Sheet => "a 7v7 or trainer's sheet",
+            How::Combine => "tested at an open combine",
         }
     }
 }
@@ -336,9 +342,12 @@ impl Blank {
         match self {
             // His school measures him in its winter testing after the
             // season and again in the spring, and a coach at his school then
-            // gets its numbers; your camp and a showcase measure him too.
-            Blank::Size => matches!(l.kind, Kind::Camp | Kind::Showcase) || (tested && l.kind == Kind::Practice),
-            Blank::Speed => matches!(l.kind, Kind::Camp | Kind::Showcase),
+            // gets its numbers; your camp, a showcase and a trainer's sheet
+            // measure him too.
+            Blank::Size => {
+                matches!(l.kind, Kind::Camp | Kind::Showcase | Kind::Sheet) || (tested && l.kind == Kind::Practice)
+            }
+            Blank::Speed => matches!(l.kind, Kind::Camp | Kind::Showcase | Kind::Sheet),
             Blank::Tape => {
                 matches!(l.kind, Kind::HsFilm | Kind::Film | Kind::SideFilm | Kind::CollegeFilm | Kind::PortalFilm)
             }
@@ -912,7 +921,7 @@ pub(crate) fn on_look(w: &mut World, id: u32, code: u32, kind: Kind, d: Date) {
         Kind::Practice | Kind::Game | Kind::Call if w.people[i].stage == Stage::HighSchool => {
             coach_list(w, prog, man, hs, d)
         }
-        Kind::Camp | Kind::Showcase => {
+        Kind::Camp | Kind::Showcase | Kind::Sheet => {
             let p = &w.people[i];
             let yours = p.cal.offers.contains(&prog);
             if kind == Kind::Camp && lead(w, id).is_none() && p.stars <= 2 && !yours {
@@ -990,7 +999,7 @@ fn walk_up(kid: u32, d: Date, how: How, man: Option<u32>, said: String) -> Lead 
     }
 }
 
-/// He was measured and timed (your camp, a showcase): the teller's word on
+/// He was measured and timed (a camp, a combine): the teller's word on
 /// his size and speed settles if it was off (an inch, a tenth of a second).
 fn measured(w: &mut World, i: usize, d: Date) {
     let id = w.people[i].player.id;
@@ -1016,10 +1025,20 @@ fn measured(w: &mut World, i: usize, d: Date) {
     let name = p.name.clone();
     let Some(who) = settle(w, id, false) else { return };
     let teller = people::name(w, who);
+    // Where he was measured: another school's camp your staff worked and a
+    // combine's sheet aren't your camp.
+    use crate::world::times::At;
+    let at = match w.times.of(id).iter().rev().find(|t| t.date == d).map(|t| t.at) {
+        Some(At::Regional | At::National) => crate::world::combines::event_name(w, id, d),
+        Some(At::Camp(j)) if standing::seat_program(w) != Some(j as usize) => {
+            format!("{}'s camp", w.program_name(j as usize))
+        }
+        _ => "your camp".to_string(),
+    };
     let what = if short {
-        format!("{} at your camp, not the {} {teller} said", height_text(b.height.round()), height_text(said_h.round()))
+        format!("{} at {at}, not the {} {teller} said", height_text(b.height.round()), height_text(said_h.round()))
     } else {
-        format!("a {ran:.2} at your camp, not the {:.2} {teller} said", said_f.unwrap_or(0.0))
+        format!("a {ran:.2} at {at}, not the {:.2} {teller} said", said_f.unwrap_or(0.0))
     };
     let body = vec![format!("{name} measured {what}."), format!("{teller}'s word with you: {}.", record_words(w, who))];
     standing::post_memo(w, who, d, format!("{name} was oversold"), body, 1);

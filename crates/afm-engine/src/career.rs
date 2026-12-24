@@ -847,17 +847,21 @@ pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortRes
         let eligible: Vec<usize> =
             active_list.iter().copied().filter(|&i| year >= 2 || seasons_played[i].unwrap_or(0) >= 4).collect();
         let grades: Vec<DraftScore> = eligible.iter().map(|&i| draft_score(&records[i], &mut rng)).collect();
-        let mut board: Vec<f64> = grades
+        // Where each would go: on the draft's own scale and position values
+        // (`run_draft`), with the men already in it.
+        let spot = |i: usize| records[i].player.position;
+        let seen: Vec<(Position, f64)> = eligible
             .iter()
-            .map(|g| g.score)
-            .chain(entrants.iter().map(|&i| records[i].draft_grade.unwrap_or(0.0)))
+            .zip(&grades)
+            .map(|(&i, g)| (spot(i), g.score))
+            .chain(entrants.iter().map(|&i| (spot(i), records[i].draft_grade.unwrap_or(0.0))))
             .collect();
-        board.sort_by(|a, b| b.total_cmp(a));
+        let projected = projected_picks(&seen, eligible.len(), &teams, draft_slots);
         let order = draft_order(&teams, &mut rng);
         for (e, &i) in eligible.iter().enumerate() {
             let g = grades[e];
             let exhausted = seasons_played[i].unwrap_or(0) >= 4 || year == 4;
-            let projected_pick = board.iter().position(|&s| s <= g.score).map_or(0, |p| p + 1) as u32;
+            let projected_pick = projected[e];
             let declare = exhausted
                 || decide_to_declare(
                     &mut records[i],
@@ -1403,6 +1407,44 @@ pub(crate) fn draft_order(teams: &[Team], rng: &mut Rng) -> Vec<usize> {
 /// The weakest starter a club is content with, at any position.
 pub const STARTER_LINE: f64 = 78.0;
 
+/// How much of a position's value a club pays in a round: all of it in the
+/// first two, less as the picks get cheap.
+pub(crate) fn round_weight(round: u32) -> f64 {
+    match round {
+        1 | 2 => 1.0,
+        3 | 4 => 0.6,
+        _ => 0.3,
+    }
+}
+
+/// The pick each of the first `n` men `seen` (his position and raw grade)
+/// projects to among them all, from 1: his grade on the draft's scale
+/// (`PositionAligner::by_demand`) and his position's value in the round it
+/// reaches. Specialists stand on their own raw grade: a kicker never leaves
+/// early.
+fn projected_picks(seen: &[(Position, f64)], n: usize, teams: &[Team], draft_slots: u32) -> Vec<u32> {
+    let field: Vec<(Position, f64)> = seen.iter().copied().filter(|s| !s.0.is_specialist()).collect();
+    let align = PositionAligner::by_demand(&field, &crate::league::demand(teams), draft_slots as usize);
+    let aligned: Vec<f64> = seen.iter().map(|&(pos, x)| align.align(pos, x)).collect();
+    let ranked = |v: &[f64]| {
+        let mut b = v.to_vec();
+        b.sort_by(|a, b| b.total_cmp(a));
+        b
+    };
+    let place = |board: &[f64], x: f64| board.partition_point(|&v| v > x) as u32 + 1;
+    let board = ranked(&aligned);
+    let worth: Vec<f64> = seen
+        .iter()
+        .zip(&aligned)
+        .map(|(&(pos, _), &g)| {
+            let round = draft_round(place(&board, g).min(draft_slots), draft_slots);
+            g + position_value(pos) * round_weight(round)
+        })
+        .collect();
+    let board = ranked(&worth);
+    worth[..n].iter().map(|&x| place(&board, x)).collect()
+}
+
 /// How much a team needs a position, in grade points.
 pub fn need(team: &Team, pos: Position) -> f64 {
     need_at(team, pos, STARTER_LINE)
@@ -1525,13 +1567,7 @@ fn run_draft(
         let mut best_index: Option<usize> = None;
         let mut best_value = f64::NEG_INFINITY;
         let mut best_parts = (0.0, 0.0, 0.0);
-        let rf = if round <= 2 {
-            1.0
-        } else if round <= 4 {
-            0.6
-        } else {
-            0.3
-        };
+        let rf = round_weight(round);
         for (idx, &i) in pool.iter().enumerate().take(60) {
             let r = &records[i];
             if r.college == Some(CollegeLevel::SmallCollege) && round < PIPELINE.small_college_earliest_round {

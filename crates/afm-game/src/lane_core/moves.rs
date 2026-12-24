@@ -1,17 +1,23 @@
-//! The moves that fit a player, a coach or a team for your seat (minor
-//! bugs 62-64): one list, by your seat and by who he is to you, shared by
-//! the right-click menu, the player page's hero, the hover card and the
-//! rows' ⋯ button. Each move is `{k, t, main?, ...}`: `k` names what the
-//! screens do with it, `t` is its words, `main` puts it among the hero's
-//! buttons, and the rest is what the move needs (an argument, a confirm
-//! line, the numbers a dialog shows).
+//! The moves for a player, a coach or a team for your seat (minor bugs
+//! 62-64): one list, by your seat and by who he is to you, shared by every
+//! menu on every page (the right-click menu, the player page's More, the
+//! hover card and the rows' ⋯ button). Each move is `{k, t, main?, why?,
+//! ...}`: `k` names what the screens do with it, `t` is its words, `main`
+//! puts it among the hero's buttons, and the rest is what the move needs
+//! (an argument, a confirm line, the numbers a dialog shows).
+//!
+//! What a kind of player has (yours, a recruit, a transfer, another club's)
+//! never changes with the day: a move he has that can't be made now stays
+//! on the list with `why`, in the words of the rule that makes the move, so
+//! it never drops out of a menu without a word (Cain, 2026-12-23).
 
+use afm_engine::world::folk::reach;
 use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::Who;
-use afm_engine::world::front_office::{Duty, Owner, nfl, redshirt, reserve, school, walk_ons};
+use afm_engine::world::front_office::{deals, nfl, portal, redshirt, reserve, roster, school, walk_ons};
 use afm_engine::world::pro::Status;
 use afm_engine::world::pro::asks::Said;
-use afm_engine::world::scouting::{predraft, public};
+use afm_engine::world::scouting::{own as scouting_own, predraft, public};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -26,7 +32,30 @@ fn main(mut v: Value) -> Value {
     v
 }
 
-/// Every move that fits player `id` for your seat, the main ones first.
+/// The move, with why it can't be made now when its rule says no.
+fn ruled<T, E: Into<String>>(mut v: Value, rule: Result<T, E>) -> Value {
+    if let Err(why) = rule {
+        v["why"] = json!(why.into());
+    }
+    v
+}
+
+/// The move with the words its question shows, or why it can't be made.
+fn worded(mut v: Value, words: Result<String, String>) -> Value {
+    match words {
+        Ok(t) => v["words"] = json!(t),
+        Err(why) => v["why"] = json!(why),
+    }
+    v
+}
+
+/// Player `id`'s menu: his name and his moves.
+pub fn menu(w: &World, id: u32) -> Value {
+    let name = views::person_index(w, id).map(|k| w.people[k].name.clone());
+    json!({ "id": id, "name": name, "moves": player(w, id) })
+}
+
+/// Every move player `id` has for your seat.
 pub fn player(w: &World, id: u32) -> Vec<Value> {
     let Some(k) = views::person_index(w, id) else { return Vec::new() };
     let p = &w.people[k];
@@ -51,25 +80,33 @@ pub fn player(w: &World, id: u32) -> Vec<Value> {
     }
     // Your staff's looks: the file, and a new look where the rules allow.
     if p.stage != Stage::Done && afm_engine::world::scouting::readers::seat_staff(w).is_some() {
+        let film = afm_engine::world::scouting::own::film_cost(w, id).map(|_| ());
         let kinds = crate::lane_scouting::ask_kinds(w, p);
-        if !kinds.is_empty() {
-            let mut v = mv("ask", "Ask for a new look");
-            v["kinds"] = json!(kinds);
-            out.push(v);
-        }
+        let mut v = mv("ask", "Ask for a new look");
+        v["kinds"] = json!(kinds);
+        // No look to ask for is no film to look at.
+        out.push(if kinds.is_empty() { ruled(v, film.clone()) } else { v });
         out.push(mv("scout", "Scouting file"));
         // Your own eye on his tape, in the film room (lane 9, bug 82).
-        if afm_engine::world::scouting::own::film_cost(w, id).is_ok() {
-            out.push(mv("film", "Watch his film"));
-        }
+        out.push(ruled(mv("film", "Watch his film"), film));
         // The hunt (next update, lane 11): yours, or one you could name.
         let hunt = afm_engine::world::hunt::yours(w);
         if hunt.is_some_and(|h| h.id == id) {
             out.push(mv("hunt_page", "Your hunt"));
-        } else if afm_engine::world::hunt::can_hunt(w, id).is_ok() {
-            let mut v = mv("hunt", "Make him your hunt");
-            v["busy"] = json!(hunt.map(|h| h.name.clone()));
-            out.push(v);
+        } else {
+            // Who a hunt is for: a schoolboy who isn't yours, or at a club a
+            // college player on his way to the draft.
+            let rule = afm_engine::world::hunt::can_hunt(w, id);
+            let kind = match seat {
+                Some(TeamRef::College(_)) => !own && matches!(p.stage, Stage::HighSchool | Stage::PrepSchool),
+                Some(TeamRef::HighSchool(_)) => !own && p.stage == Stage::HighSchool,
+                _ => false,
+            };
+            if kind || rule.is_ok() {
+                let mut v = mv("hunt", "Make him your hunt");
+                v["busy"] = json!(hunt.map(|h| h.name.clone()));
+                out.push(ruled(v, rule));
+            }
         }
     }
     out.push(if crate::lane_core::desk::is_listed(w, id) {
@@ -85,30 +122,40 @@ pub fn player(w: &World, id: u32) -> Vec<Value> {
 fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
     let p = &w.people[k];
     let id = p.player.id;
-    let talk = nfl::negotiable(w, k);
+    let c = p.pro.as_ref();
+    let talk = nfl::talk_open(w, k);
     let words = match talk {
-        Some(nfl::TalkKind::ReSign) => Some("Re-sign him"),
-        Some(nfl::TalkKind::Extension) => Some("Offer an extension"),
-        Some(nfl::TalkKind::FreeAgent) => Some("Make an offer"),
-        Some(nfl::TalkKind::OfferSheet) => Some("Offer sheet"),
-        None => None,
+        Ok(nfl::TalkKind::ReSign) => Some("Re-sign him"),
+        Ok(nfl::TalkKind::Extension) => Some("Offer an extension"),
+        Ok(nfl::TalkKind::FreeAgent) => Some("Make an offer"),
+        Ok(nfl::TalkKind::OfferSheet) => Some("Offer sheet"),
+        // Your own man always has a deal to talk about, and a man no club
+        // holds an offer to get; another club's has neither.
+        Err(_) if own => Some(if c.and_then(|c| c.contract.as_ref()).is_some_and(|k| k.last_year() < w.year) {
+            "Re-sign him"
+        } else {
+            "Offer an extension"
+        }),
+        Err(_) if p.stage == Stage::Pro && c.is_some_and(|c| c.team.is_none()) => Some("Make an offer"),
+        Err(_) => None,
     };
     if let Some(t) = words {
-        out.push(main(mv("deal", t)));
+        out.push(ruled(main(mv("deal", t)), talk));
     }
-    let c = p.pro.as_ref();
     // The front office's moves are the head coach's (he is the GM).
     let head = w.seat_head();
     if own {
         if let Some(cap) = crate::lane_frontoffice::nfl::cap_moves(w, k).filter(|_| head) {
-            if cap["re"].as_bool() == Some(true) {
-                let mut v = mv("restructure", "Restructure");
-                v["cap"] = cap.clone();
-                out.push(v);
-            }
+            let mut v = mv("restructure", "Restructure");
+            v["cap"] = cap.clone();
+            out.push(ruled(v, cap["why"].as_str().map_or(Ok(()), Err)));
             let mut v = mv("release", "Release him");
             v["cap"] = cap;
             out.push(v);
+        }
+        // From cutdown day on, down to the practice squad (Roster moves).
+        if head && !c.is_some_and(|c| c.status == Status::PracticeSquad) {
+            out.push(ruled(mv("to_squad", "Send to the practice squad"), roster::to_squad_words(w, id)));
         }
         if head {
             let on = w.front_office.trades.block.contains(&id);
@@ -123,55 +170,33 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
                 ("trade_yes", "Let his agent find a trade", Said::Seek),
                 ("trade_no", "Tell him you won't trade him", Said::No),
             ] {
-                if said != Some(is) {
-                    out.push(main(mv(k, t)));
-                }
+                let new = if said == Some(is) { Err("That's your answer to him already.") } else { Ok(()) };
+                out.push(ruled(main(mv(k, t)), new));
             }
         }
-        // Injured reserve: your call, with your medical staff's word (bug 73).
-        if let Ok(words) = reserve::place_words(w, id) {
-            let mut v = mv("ir", "Place on injured reserve");
-            v["words"] = json!(words);
-            out.push(main(v));
+        // Injured reserve: your call, with your medical staff's word (bug
+        // 73). A man on the list has the way back, everyone else the way on.
+        let v = if c.is_some_and(|c| c.status == Status::Reserve) {
+            worded(mv("ir_back", "Bring him back from injured reserve"), reserve::activate_words(w, id))
         } else {
-            match reserve::activate_words(w, id) {
-                Ok(words) => {
-                    let mut v = mv("ir_back", "Bring him back from injured reserve");
-                    v["words"] = json!(words);
-                    out.push(main(v));
-                }
-                // Healed but blocked (a full roster, no returns left): the
-                // move shows with why, so it isn't a silent dead end. A
-                // season-ending list (before the cutdown, or before 2012)
-                // has no move at all.
-                Err(why)
-                    if head
-                        && afm_engine::world::pro::games::ir_returns(w.year) != 0
-                        && c.is_some_and(|c| c.status == Status::Reserve && c.out_weeks == 0 && !c.ir_out) =>
-                {
-                    let mut v = mv("ir_back", "Bring him back from injured reserve");
-                    v["why"] = json!(why);
-                    out.push(v);
-                }
-                Err(_) => {}
-            }
+            worded(mv("ir", "Place on injured reserve"), reserve::place_words(w, id))
+        };
+        if head || v["why"].is_null() {
+            out.push(main(v));
         }
         return;
     }
     // Another club's player: a trade, and a look.
-    if let Some(t) = c.and_then(|c| c.team).filter(|_| p.stage == Stage::Pro && head)
-        && c.is_some_and(|c| matches!(c.status, Status::Roster | Status::Reserve))
-    {
+    if let Some(t) = c.and_then(|c| c.team).filter(|_| p.stage == Stage::Pro && head) {
         let mut v = mv("trade", "Trade for him");
         v["team"] = json!(t);
-        out.push(main(v));
+        let squad = c.is_some_and(|c| !matches!(c.status, Status::Roster | Status::Reserve));
+        let shut = squad.then_some("Only players on a club's roster can be traded.").or_else(|| deals::window_shut(w));
+        out.push(ruled(main(v), shut.map_or(Ok(()), Err)));
     }
     // A free agent you can bring in.
-    if talk == Some(nfl::TalkKind::FreeAgent)
-        && w.today >= w.dates.league_year.date
-        && !afm_engine::world::front_office::nfl::visited_recently(w, id)
-    {
-        out.push(mv("visit", "Bring him in for a visit"));
+    if p.stage == Stage::Pro && (c.is_some_and(|c| c.team.is_none()) || talk == Ok(nfl::TalkKind::FreeAgent)) {
+        out.push(ruled(mv("visit", "Bring him in for a visit"), nfl::visit_rule(w, id)));
     }
     // A prospect of the coming draft: the four pre-draft lists.
     let dy = public::draft_year(w);
@@ -205,113 +230,110 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
     let id = p.player.id;
     if own {
         // Talk about staying (the portal) and stay or go (the draft).
-        if p.cal.portal.is_none() && !w.front_office.college.talks.iter().any(|t| t.id == id) {
-            out.push(mv("keep", "Talk about staying"));
-        }
-        if p.stage == Stage::College && p.cal.draft_read.is_some() {
-            out.push(mv("stay_go", "Stay or go for the draft"));
-        }
+        out.push(ruled(mv("keep", "Talk about staying"), fc::keep_rule(w, id)));
+        out.push(ruled(mv("stay_go", "Stay or go for the draft"), scouting_own::stay_or_go_rule(w, id)));
         // His NIL deal, set here as on the NIL desk (`fc::set_deal`): only
         // where the desk would show his boxes.
-        if nil_deal_open(w, k, j) {
-            out.push(mv("nil_deal", "Change NIL"));
+        if nil_desk_open(w, j) {
+            let paid = if fc::on_payroll(w, p, j) {
+                Ok(())
+            } else {
+                Err("He has no season left after this one, so next July pays him nothing.")
+            };
+            out.push(ruled(mv("nil_deal", "Change NIL"), paid));
         }
-        if let Ok(r) = redshirt::read(w, id)
-            && r.can.is_ok()
-        {
-            let mut v = mv("redshirt", if r.redshirt { "Play him" } else { "Redshirt him" });
-            v["on"] = json!(!r.redshirt);
+        let r = redshirt::read(w, id);
+        // Out of season the mark is last season's: there's nothing to undo.
+        let on = r.as_ref().is_ok_and(|r| r.redshirt && r.can.is_ok());
+        let mut v = mv("redshirt", if on { "Play him" } else { "Redshirt him" });
+        v["on"] = json!(!on);
+        if let Ok(r) = &r {
             v["games"] = json!(r.games);
             v["four"] = json!(r.four);
-            out.push(v);
         }
-        if let Ok(words) = fc::cut_words(w, id) {
-            let mut v = mv("cut", "Cut him");
-            v["words"] = json!(words);
-            out.push(v);
-        }
+        out.push(ruled(v, r.and_then(|r| r.can)));
+        out.push(worded(mv("cut", "Cut him"), fc::cut_words(w, id)));
         // The same cut on a day of its own (summer start, lane SS4).
-        out.extend(crate::lane_planned::line(w, Who::Player(id)).map(|t| mv("plan_cut", t)));
+        let (t, rule) = crate::lane_planned::line(w, Who::Player(id));
+        out.push(ruled(mv("plan_cut", t), rule));
         // A walk-on earns a scholarship (lane B of the Jan 1 start).
-        if let Ok(words) = walk_ons::scholarship_words(w, id) {
-            let mut v = mv("scholarship", "Put him on scholarship");
-            v["words"] = json!(words);
-            out.push(v);
+        if p.walk_on {
+            out.push(worded(mv("scholarship", "Put him on scholarship"), walk_ons::scholarship_words(w, id)));
         }
         return;
     }
-    // A transfer in the portal: an offer, with NIL in its era.
     // A transfer in the portal: his file (your talks, visits, promise and
     // offer, as a recruit's), a call and the offer.
     if p.cal.portal.is_some() && p.stage == Stage::College {
         let t = w.front_office.college.portal.iter().find(|t| t.id == id && !t.settled);
         out.push(main(mv("portal", "His portal file")));
-        if p.cal.portal.is_some_and(|e| e.open(w.today))
-            && t.is_none_or(|t| t.called != Some(w.today) && t.committed.is_none())
-        {
-            out.push(mv("pcall", "Call him"));
-        }
-        if t.is_none_or(|t| t.offered.is_none()) {
-            out.push(mv("poffer", "Offer him a spot"));
-        }
+        out.push(ruled(mv("pcall", "Call him"), portal::call_rule(w, id)));
+        out.push(if t.is_some_and(|t| t.offered.is_some()) {
+            ruled(mv("ppull", "Pull the offer"), fc::portal_yes(w, id))
+        } else {
+            ruled(mv("poffer", "Offer him a spot"), fc::portal_offer_rule(w, id))
+        });
         return;
     }
-    // A recruit.
-    if fc::recruitable(w, k).is_err() {
+    // A recruit: a schoolboy, or a junior college player moving up.
+    let open = fc::recruitable(w, k);
+    if open.is_err() && !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
         return;
     }
     let st = fc::standing(p, j);
-    if matches!(st, Standing::SignedHere | Standing::SignedElsewhere | Standing::Enrolled | Standing::Gone) {
+    if matches!(st, Standing::Enrolled | Standing::Gone) {
         out.push(mv("file", "His recruit file"));
         return;
     }
+    // Signed anywhere, only his file is left to open.
+    let open = open.and(match st {
+        Standing::SignedHere => Err("He has signed with you.".to_string()),
+        Standing::SignedElsewhere => Err("He signed with another school: a signed letter binds him.".to_string()),
+        _ => Ok(()),
+    });
     let board = w.front_office.college.board.iter().find(|t| t.id == id);
     let offered = board.is_some_and(|t| t.offered.is_some() && t.pulled.is_none());
     // Offers and pulls wait on the board's owner: your coordinator's while
-    // he runs it.
-    if w.front_office.owner(Duty::Board) == Owner::You {
-        // The old staff's offer in your fresh start: pulling it costs nothing.
+    // he runs it. The old staff's offer in your fresh start costs nothing to
+    // pull.
+    let offer = if offered {
         let free = board.is_some_and(|t| fc::free_pull(w, t));
-        out.push(main(if free {
-            let mut m = mv("pull", "Pull the old staff's offer");
+        let mut m = mv("pull", if free { "Pull the old staff's offer" } else { "Pull the offer" });
+        if free {
             m["free"] = json!(true);
-            m
-        } else if offered {
-            mv("pull", "Pull the offer")
-        } else {
-            mv("offer", "Offer a scholarship")
-        }));
-    }
-    if board.is_none() {
-        out.push(main(mv("board", "Add to the board")));
-    } else if !offered {
-        out.push(mv("unboard", "Take off the board"));
-    }
+        }
+        ruled(m, fc::pull_rule(w, id))
+    } else {
+        ruled(mv("offer", "Offer a scholarship"), fc::offer_rule(w, id))
+    };
+    out.push(main(offer));
+    out.push(if board.is_none() {
+        main(ruled(mv("board", "Add to the board"), open.clone()))
+    } else {
+        let first = if offered { Err("Pull his offer first.") } else { Ok(()) };
+        ruled(mv("unboard", "Take off the board"), first)
+    });
     // A call or a message, when the era's rules allow it today (talk facts
     // L6, `calendar::contact`).
-    if afm_engine::world::folk::reach::call_rule(w, id).is_ok() {
-        out.push(mv("rcall", "Call him"));
-    }
-    if let Ok(m) = afm_engine::world::folk::reach::message_rule(w, id) {
-        out.push(mv("rmsg", format!("Send him a {}", m.noun())));
-    }
-    out.push(mv("visit_plan", "Plan a visit"));
+    out.push(ruled(mv("rcall", "Call him"), reach::call_rule(w, id)));
+    let medium = reach::message_rule(w, id);
+    let noun = medium.as_ref().map_or("message", |m| m.noun());
+    out.push(ruled(mv("rmsg", format!("Send him a {noun}")), medium));
+    out.push(ruled(mv("visit_plan", "Plan a visit"), open.clone()));
     if afm_engine::world::ncaa::nil_era(w.year) {
-        out.push(mv("nil", "NIL promise"));
+        out.push(ruled(mv("nil", "NIL promise"), open));
     }
     out.push(main(mv("file", "His recruit file")));
 }
 
-/// Whether the NIL desk shows boxes for your player at index `k` of
-/// program `j`: your desk pays the program, NIL is open, it isn't a
-/// service academy and he has a July payday left (`fc::on_payroll`).
-fn nil_deal_open(w: &World, k: usize, j: usize) -> bool {
+/// Whether your desk at program `j` hands out NIL deals: it pays the
+/// program, NIL is open and it isn't a service academy.
+fn nil_desk_open(w: &World, j: usize) -> bool {
     use afm_engine::calendar::Date;
     use afm_engine::world::ncaa;
     fc::paying(w) == Some(j)
         && (ncaa::nil_era(w.today.year()) || w.today >= Date::ymd(ncaa::NIL_START, 6, 1))
         && !ncaa::service_academy(&w.programs[j])
-        && fc::on_payroll(w, &w.people[k], j)
 }
 
 fn school_moves(w: &World, k: usize, h: usize, own: bool, out: &mut Vec<Value>) {
@@ -323,12 +345,18 @@ fn school_moves(w: &World, k: usize, h: usize, own: bool, out: &mut Vec<Value>) 
     let grade = school::grade(w, p);
     let now = school::squads(w).into_iter().find(|x| x.0 == k).map(|x| x.1);
     for to in school::Squad::ALL {
-        let fits = match to {
+        // The teams your school fields; the one he is on stays, greyed.
+        let fielded = match to {
             school::Squad::Varsity => true,
-            school::Squad::Jv => jv && grade < 12,
-            school::Squad::Freshman => fr && grade == 9,
+            school::Squad::Jv => jv,
+            school::Squad::Freshman => fr,
         };
-        if fits && Some(to) != now {
+        if fielded {
+            let rule = if Some(to) == now {
+                Err("He's on that team now.".to_string())
+            } else {
+                school::squad_takes(to, grade)
+            };
             let mut v = mv(
                 "squad",
                 format!(
@@ -337,11 +365,12 @@ fn school_moves(w: &World, k: usize, h: usize, own: bool, out: &mut Vec<Value>) 
                 ),
             );
             v["squad"] = json!(to.key());
-            out.push(v);
+            out.push(ruled(v, rule));
         }
     }
-    if p.stage == Stage::HighSchool && grade >= 10 {
-        out.push(main(mv("call", "Call a college")));
+    if p.stage == Stage::HighSchool {
+        let old = if grade >= 10 { Ok(()) } else { Err("Colleges recruit from the sophomore class up.") };
+        out.push(ruled(main(mv("call", "Call a college")), old));
     }
 }
 
@@ -356,7 +385,7 @@ pub fn team(w: &World, t: TeamRef) -> Vec<Value> {
         (Some(TeamRef::Nfl(me)), TeamRef::Nfl(o)) if me != o && w.seat_head() => {
             let mut v = mv("trade_with", "Trade with them");
             v["team"] = json!(o);
-            vec![v]
+            vec![ruled(v, deals::window_shut(w).map_or(Ok(()), Err))]
         }
         _ => Vec::new(),
     }

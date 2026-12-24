@@ -306,7 +306,7 @@ fn seen(w: &World, team: Team, i: usize) -> Vec<Seen> {
         let Some(side) = super::side_of(g, team) else { continue };
         let line = g.stats.players[side].get(&id);
         let hurt = crate::world::folk::seen::hurt_in(w, g, id);
-        if line.is_none() && (hurt || since.is_some_and(|d| d > g.date)) {
+        if g.rested.contains(&id) || line.is_none() && (hurt || since.is_some_and(|d| d > g.date)) {
             continue;
         }
         let side_snaps = |l: &crate::game::stats::StatLine| if offense { l.snaps_off } else { l.snaps_def };

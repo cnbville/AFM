@@ -950,7 +950,7 @@ fn marks(w: &World, t: TeamRef, lv: Lv, r0: Date, r1: Date, ys: &mut Years) -> V
                 out.push((y.portal_open, "Portal window opens".into()));
                 out.push((y.signing_day, "Signing day".into()));
                 // The sites' national showcase finals (speed update S6d).
-                out.push((afm_engine::world::times::showcase_dates(s).1, "Showcase finals".into()));
+                out.push((afm_engine::world::times::finals_day(s), "Showcase finals".into()));
             }
             Lv::High => {
                 if let TeamRef::HighSchool(h) = t

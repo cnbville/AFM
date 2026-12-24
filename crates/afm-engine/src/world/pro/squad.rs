@@ -38,6 +38,15 @@ fn elevations_used(w: &World, i: usize) -> u32 {
     w.people[i].pro.as_ref().and_then(|c| c.seasons.iter().find(|s| s.year == w.year)).map_or(0, |s| s.elevations)
 }
 
+/// How many squad men a club could elevate for its next game: the game's
+/// limit, or its healthy squad men with elevations left when fewer (none
+/// before 2020).
+pub(crate) fn elevation_cover(w: &World, t: usize) -> usize {
+    let Some((per_game, per_player)) = elevation_limits(w.year) else { return 0 };
+    let up = |&&i: &&usize| healthy(w, i, Status::PracticeSquad) && elevations_used(w, i) < per_player;
+    w.clubs[t].roster.iter().filter(up).take(per_game).count()
+}
+
 /// The spots the coverage and return units are built from.
 const TEAMS_SPOTS: [Position; 7] =
     [Position::LB, Position::S, Position::CB, Position::WR, Position::RB, Position::TE, Position::EDGE];
@@ -514,6 +523,36 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
     changed
 }
 
+/// A man a club cut at the final cutdown for its practice squad who
+/// cleared waivers signs with it (real: clubs sign their squads once the
+/// claims are in), at the season's squad pay, if it still has his place.
+pub(crate) fn sign_cleared(w: &mut World, t: usize, i: usize, d: Date) {
+    let year = w.year;
+    if !super::super::franchise::active_in(w, t, year)
+        || super::count(w, t, Status::PracticeSquad) >= squad_size(w, t)
+        || !squad_room(w, t, i)
+    {
+        return;
+    }
+    let weeks = ((w.dates.super_bowl.0 - d.0) as f64 / 7.0).clamp(1.0, w.rules.nfl_games as f64 + 1.0);
+    let pay = money::practice_squad_week(year) * weeks;
+    let deal = money::build(t, money::Kind::PracticeSquad, year, &money::Terms::flat(1, pay));
+    let name = super::possessive(w.nfl[t].name);
+    let p = &mut w.people[i];
+    let c = p.pro.as_mut().unwrap();
+    c.team = Some(t);
+    c.status = Status::PracticeSquad;
+    c.contract = Some(deal);
+    c.ps_seasons += 1;
+    c.weeks_unsigned = 0;
+    if c.teams.last() != Some(&t) {
+        c.teams.push(t);
+    }
+    let age = p.row_age();
+    p.note(format!("Cleared waivers and signed to the {name} practice squad at {age}."));
+    w.clubs[t].roster.push(i);
+}
+
 /// One of a team's own practice squad signed up to its 53: a minimum deal
 /// through the next season, as most are (proposed, not confirmed).
 fn sign_up(w: &mut World, t: usize, i: usize, pay: f64) {
@@ -584,17 +623,32 @@ fn take(w: &mut World, from: usize, t: usize, i: usize, d: Date, pay: f64) {
     );
 }
 
+/// What an injury settlement would pay a hurt player let go today, and for
+/// how many weeks: a week's pay for each week he is expected to miss, as
+/// many as the season has left. Pay already guaranteed is owed whether he
+/// is hurt or not, so it comes off. None when he is healthy.
+pub(crate) fn settlement(w: &World, i: usize) -> Option<(f64, u32)> {
+    let year = w.year;
+    let c = w.people[i].pro.as_ref()?;
+    let left = w.dates.nfl_weeks.iter().filter(|&&s| s >= w.today).count() as u32;
+    let weeks = c.out_weeks.min(w.rules.nfl_games).min(left);
+    if weeks == 0 {
+        return None;
+    }
+    let y = c.contract.as_ref().and_then(|k| k.year(year));
+    if c.status == Status::PracticeSquad {
+        return Some((money::practice_squad_week(year) * weeks as f64, weeks));
+    }
+    let base = y.map_or(money::minimum(year, 0), |y| y.base);
+    let owed = base * weeks as f64 / w.rules.nfl_games as f64;
+    Some(((owed - y.map_or(0.0, |y| y.guaranteed)).max(0.0), weeks))
+}
+
 /// An injury settlement (real): a player cut while hurt is paid for the
 /// weeks he is expected to miss, and the team owes it on this year's cap.
 pub(crate) fn settle_injury(w: &mut World, t: usize, i: usize) {
     let year = w.year;
-    let Some(c) = w.people[i].pro.as_ref() else { return };
-    if c.out_weeks == 0 {
-        return;
-    }
-    let weeks = (c.out_weeks as f64).min(w.rules.nfl_games as f64);
-    let base = c.contract.as_ref().and_then(|k| k.year(year)).map_or(money::minimum(year, 0), |y| y.base);
-    let owed = base * weeks / w.rules.nfl_games as f64;
+    let Some((owed, weeks)) = settlement(w, i) else { return };
     let id = w.people[i].player.id;
     w.clubs[t].add_dead(year, owed, id, DeadWhy::Settlement);
     let name = w.nfl[t].name;
@@ -603,8 +657,8 @@ pub(crate) fn settle_injury(w: &mut World, t: usize, i: usize) {
     p.note(format!(
         "Released by the {name} at {age} with an injury settlement ({} for about {} {}).",
         crate::numbers::money(owed),
-        weeks as u32,
-        crate::world::folk::noun(weeks as u32, "week")
+        weeks,
+        crate::world::folk::noun(weeks, "week")
     ));
     w.market.year_mut(year).settlements += 1;
 }

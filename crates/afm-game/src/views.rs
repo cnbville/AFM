@@ -727,8 +727,8 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
     if let Some(e) = p.cal.portal {
         return portal_words(e, w.today);
     }
-    if p.cal.trouble {
-        return "Suspended".into();
+    if let Some(s) = afm_engine::world::folk::offfield::status(w, p.player.id) {
+        return s;
     }
     if p.cal.academic_sit {
         return "Academically ineligible".into();
@@ -2496,7 +2496,7 @@ pub fn standings(w: &World, args: &Value) -> Value {
         .filter(|p| p.conference == conf && div.is_none_or(|d| p.division == d))
         .map(|p| p.id)
         .collect();
-    let teams = w.college_conference_table(&ids, false);
+    let tables = w.college_standings(&ids, false);
     let mut confs: Vec<String> = w
         .programs
         .iter()
@@ -2507,11 +2507,28 @@ pub fn standings(w: &World, args: &Value) -> Value {
     confs.dedup();
     json!({
         "conferences": confs,
-        "groups": [{ "name": w.conference_name(&conf), "teams": teams.iter().map(|(p, r)| json!({
-            "team": team_brief(w, TeamRef::College(*p)),
-            "cw": r.conf_wins, "cl": r.conf_losses, "w": r.wins, "l": r.losses, "champ": r.conf_title,
-        })).collect::<Vec<_>>() }],
+        "conference": w.conference_name(&conf),
+        "groups": tables.iter().map(|s| json!({
+            "name": s.name,
+            "note": title_race(s, tables.len()),
+            "teams": s.teams.iter().map(|&p| {
+                let r = w.college_record(p);
+                json!({
+                    "team": team_brief(w, TeamRef::College(p)),
+                    "cw": r.conf_wins, "cl": r.conf_losses, "w": r.wins, "l": r.losses, "champ": r.conf_title,
+                })
+            }).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
     })
+}
+
+/// How a college league's standings fill its title race, in a line.
+pub(crate) fn title_race(s: &afm_engine::world::league_rules::Standing, tables: usize) -> &'static str {
+    match (s.finalists, tables) {
+        (0, _) => "no title game, the best record wins it",
+        (_, 2..) => "first place plays for the title",
+        _ => "the top two play for the title",
+    }
 }
 
 /// A coach's standing in words as your seat reads him, by his place among

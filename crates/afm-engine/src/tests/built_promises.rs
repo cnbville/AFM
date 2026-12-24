@@ -236,6 +236,7 @@ fn game(w: &mut World, level: Level, team: usize, d: Date, lines: &[(u32, u32)])
         whistle: None,
         mine: None,
         hurt: Vec::new(),
+        rested: Vec::new(),
     });
 }
 

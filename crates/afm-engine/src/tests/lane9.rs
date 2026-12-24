@@ -24,6 +24,10 @@ fn nfl_world() -> World {
     }))
     .unwrap();
     w.start_career(&you, Job::Nfl(t), 7);
+    // These tests read film into a blank file: the club's pro film from
+    // before your first day (screen gap 10) taken out.
+    w.scouting.dept.looks.clear();
+    w.scouting.pro.ours.clear();
     w
 }
 

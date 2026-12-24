@@ -58,6 +58,9 @@ const PRICE: f64 = 0.35;
 /// The most of a bid that games he will miss in the money's first season
 /// take off it.
 const MISSED: f64 = 0.7;
+/// How his story words a matter, before his age and what it was
+/// (`folk::offfield::happens`).
+const TROUBLE: &str = "Off-field trouble at ";
 /// Trouble's weight a year later.
 const FADE: f64 = 0.55;
 
@@ -153,6 +156,7 @@ pub(crate) fn record(w: &World, p: &Person) -> Option<Record> {
                 || h.events.has(Ev::Suspended)
                 || h.events.has(Ev::Dismissed)
         })
+        && !p.notes.iter().any(|x| x.starts_with(TROUBLE))
     {
         return None;
     }
@@ -191,18 +195,22 @@ pub(crate) fn record(w: &World, p: &Person) -> Option<Record> {
         } else if h.events.has(Ev::ModerateInjury) && !logged && ago <= 1 {
             out.hurts.push(Mark { weight: 0.05, heard: small, key });
         }
-        if h.events.has(Ev::Suspended) || h.events.has(Ev::Dismissed) {
-            let lead = format!("Off-field trouble at {}: ", h.age);
-            let kind = p
-                .notes
-                .iter()
-                .rev()
-                .find_map(|x| x.strip_prefix(lead.as_str()))
-                .map_or("a team rules violation", |k| k.trim_end_matches('.'));
+        // Every matter in his story counts, whatever his team gave him for
+        // it: an arrest in July may cost no game. Two rows of one age (an
+        // early enrollee's) share one story, read on the later.
+        let lead = format!("{TROUBLE}{}: ", h.age);
+        let told = p.notes.iter().filter_map(|x| x.strip_prefix(lead.as_str()));
+        let mut kinds: Vec<&str> = told.map(|k| k.trim_end_matches('.')).collect();
+        if rows[r + 1..].iter().any(|x| x.age == h.age) {
+            kinds.clear();
+        } else if kinds.is_empty() && (h.events.has(Ev::Suspended) || h.events.has(Ev::Dismissed)) {
+            kinds.push("a team rules violation");
+        }
+        for (k, kind) in kinds.into_iter().enumerate() {
             let (weight, heard) = trouble_weight(kind, stars, college);
             if weight > 0.0 {
                 let weight = weight * FADE.powi(ago);
-                out.trouble.push(Mark { weight, heard, key: key | 1 });
+                out.trouble.push(Mark { weight, heard, key: key | (2 * k as u64 + 1).min(15) });
                 name(weight, Why::Trouble(kind.to_string()), &mut out.why);
             }
         }

@@ -502,6 +502,12 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
         "arm": opt_str(fields::value(ctx, i, "arm"), 2),
         "hand": opt_str(fields::value(ctx, i, "hand"), 2),
         "wing": opt_str(fields::value(ctx, i, "wing"), 2),
+        "tested": fields::tested_at(ctx, i).map(|(k, d)| json!({
+            "at": fields::TESTED[k], "date": short_text(d), "year": d.year(),
+            "line": w.times.mark(id).map(|m| {
+                afm_engine::world::scouting::combines::numbers(m, tests.as_ref().map(|t| t.forty))
+            }),
+        })),
     });
     let more = json!({
         "tests": tests.as_ref().map(fields::tests_json),

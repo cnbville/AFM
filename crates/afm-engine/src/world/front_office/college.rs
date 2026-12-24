@@ -2454,13 +2454,29 @@ pub fn offer(w: &mut World, id: u32) -> Result<String, String> {
     Ok(text + &yes)
 }
 
-/// An offer the chain brought you, signed (SK26): it goes out whoever
-/// holds the board, marked as your staff's with the coach's word.
-pub(crate) fn offer_by_chain(w: &mut World, j: usize, id: u32, why: String) -> Result<String, String> {
-    offer_at(w, j, id, Source::Coordinator, Some(why))
+/// Whether you can offer him today, whoever he is to you, or why not.
+pub fn offer_rule(w: &World, id: u32) -> Result<(), String> {
+    offer_open(w, need(w, Duty::Board)?, id).map(|_| ())
 }
 
-fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -> Result<String, String> {
+/// Whether the offers you have out are yours to pull today: the board is
+/// yours and he hasn't signed.
+pub fn pull_rule(w: &World, id: u32) -> Result<(), String> {
+    let j = need(w, Duty::Board)?;
+    let i = super::index_of(w, id).ok_or("No such player.")?;
+    not_signed_here(w, j, i)
+}
+
+fn not_signed_here(w: &World, j: usize, i: usize) -> Result<(), String> {
+    if w.people[i].cal.signed.is_some_and(|s| s.program == j) {
+        return Err("He signed his letter with you: only a release frees him.".into());
+    }
+    Ok(())
+}
+
+/// Who he is to an offer from program `j`: his place in the world, or why
+/// he can't be offered.
+fn offer_open(w: &World, j: usize, id: u32) -> Result<usize, String> {
     let i = super::index_of(w, id).ok_or("No such player.")?;
     recruitable(w, i)?;
     // A junior college mover has played college football: a transfer.
@@ -2470,16 +2486,23 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     if !crate::world::recruiting::can_admit(&w.programs[j], &w.people[i]) {
         return Err(NO_FILE.into());
     }
-    let p = &w.people[i];
-    if p.cal.signed.is_some_and(|s| s.program != j) {
-        return Err(format!(
-            "He signed with {}: a signed letter binds him.",
-            w.program_name(p.cal.signed.unwrap().program)
-        ));
+    match w.people[i].cal.signed {
+        Some(s) if s.program != j => {
+            Err(format!("He signed with {}: a signed letter binds him.", w.program_name(s.program)))
+        }
+        Some(_) => Err("He has signed with you.".into()),
+        None => Ok(i),
     }
-    if p.cal.signed.is_some() {
-        return Err("He has signed with you.".into());
-    }
+}
+
+/// An offer the chain brought you, signed (SK26): it goes out whoever
+/// holds the board, marked as your staff's with the coach's word.
+pub(crate) fn offer_by_chain(w: &mut World, j: usize, id: u32, why: String) -> Result<String, String> {
+    offer_at(w, j, id, Source::Coordinator, Some(why))
+}
+
+fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -> Result<String, String> {
+    let i = offer_open(w, j, id)?;
     let today = w.today;
     if !w.front_office.college.board.iter().any(|t| t.id == id) {
         add(w, id)?;
@@ -2709,9 +2732,7 @@ fn pulled_words([n, commits, costly, costly_commits, skipped]: [usize; 5]) -> St
 /// whether it was free.
 fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool), String> {
     let i = super::index_of(w, id).ok_or("No such player.")?;
-    if w.people[i].cal.signed.is_some_and(|s| s.program == j) {
-        return Err("He signed his letter with you: only a release frees him.".into());
-    }
+    not_signed_here(w, j, i)?;
     let today = w.today;
     let fresh = fresh_until(w).is_some();
     // A commitment your class has no place for (J16): pulling his offer is
@@ -4020,19 +4041,7 @@ pub(crate) fn portal_target(w: &mut World, id: u32) -> Result<&mut PortalTarget,
 }
 
 pub fn portal_offer(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) -> Result<String, String> {
-    // Your offer stands while your staff works the rest of the portal (SC6).
-    super::program(w).ok_or("You have no college job.")?;
-    let i = super::index_of(w, id).ok_or("No such player.")?;
-    // His word that he will go is not his entry: until his day, held for
-    // his team's playoff run or not, an offer is tampering too.
-    if !w.people[i].cal.portal.is_some_and(|e| e.open(w.today)) {
-        return Err("He isn't in the portal: an offer before he enters is tampering. Reach out quietly instead.".into());
-    }
-    let j = super::program(w).ok_or("You have no college job.")?;
-    no_transfers(w, j)?;
-    if said_yes(w, id) {
-        return Err(SAID_YES.into());
-    }
+    let (i, j) = portal_offer_rule(w, id)?;
     if (nil.is_some() || coll.is_some()) && !ncaa::nil_era(w.today.year()) {
         return Err("NIL deals are allowed from 1 July 2021.".into());
     }
@@ -4099,6 +4108,28 @@ pub const NO_FILE: &str = "He hasn't applied to the academy: no nomination, no m
 /// Why an academy can't work the portal, in its own words.
 pub const NO_TRANSFERS: &str = "The academy takes no transfers: every cadet starts here as a first-year, so a man who has played college football elsewhere would start over. Your roster comes from high school and the prep school.";
 
+/// Whether you can offer a transfer a place today (his place in the world
+/// and your program), or why not.
+pub fn portal_offer_rule(w: &World, id: u32) -> Result<(usize, usize), String> {
+    // Your offer stands while your staff works the rest of the portal (SC6).
+    let j = super::program(w).ok_or("You have no college job.")?;
+    let i = super::index_of(w, id).ok_or("No such player.")?;
+    // His word that he will go is not his entry: until his day, held for
+    // his team's playoff run or not, an offer is tampering too.
+    if !w.people[i].cal.portal.is_some_and(|e| e.open(w.today)) {
+        return Err("He isn't in the portal: an offer before he enters is tampering. Reach out quietly instead.".into());
+    }
+    no_transfers(w, j)?;
+    portal_yes(w, id)?;
+    Ok((i, j))
+}
+
+/// He told you yes, so the offer stands as it is; else you may change or
+/// pull it.
+pub fn portal_yes(w: &World, id: u32) -> Result<(), String> {
+    if said_yes(w, id) { Err(SAID_YES.into()) } else { Ok(()) }
+}
+
 /// He told you yes on the offer as it stands: it holds until he signs tonight.
 const SAID_YES: &str = "He's told you yes on this offer. He signs tonight.";
 
@@ -4107,18 +4138,14 @@ fn said_yes(w: &World, id: u32) -> bool {
 }
 
 pub fn portal_pull(w: &mut World, id: u32) -> Result<String, String> {
-    if said_yes(w, id) {
-        return Err(SAID_YES.into());
-    }
+    portal_yes(w, id)?;
     let t = w.front_office.college.portal.iter_mut().find(|t| t.id == id && !t.settled).ok_or("No offer to pull.")?;
     t.offered = None;
     Ok("Offer pulled.".into())
 }
 
 pub fn portal_forget(w: &mut World, id: u32) -> Result<String, String> {
-    if said_yes(w, id) {
-        return Err(SAID_YES.into());
-    }
+    portal_yes(w, id)?;
     // Forgetting a man with your offer out would pull it without the
     // question a pull asks (big actions, lane A1): as on your board, the
     // offer comes off first.
@@ -4172,10 +4199,9 @@ pub fn portal_contact(w: &mut World, id: u32) -> Result<String, String> {
     Ok(format!("Word reached {name} through a family friend. Nobody else knows."))
 }
 
-/// Sits down with one of your players before the winter window: your
-/// relationships rating sways him the way an AI head coach sways his own
-/// (the same formula, 0.75 to 1.25 on his lean).
-pub fn keep_talk(w: &mut World, id: u32) -> Result<String, String> {
+/// Whether you can sit down with him about staying (his place in the
+/// world), or why not.
+pub fn keep_rule(w: &World, id: u32) -> Result<usize, String> {
     let j = super::program(w).ok_or("You have no college job.")?;
     let i = super::index_of(w, id).ok_or("No such player.")?;
     let p = &w.people[i];
@@ -4188,6 +4214,15 @@ pub fn keep_talk(w: &mut World, id: u32) -> Result<String, String> {
     if w.front_office.college.talks.iter().any(|t| t.id == id) {
         return Err("You've sat down with him this year.".into());
     }
+    Ok(i)
+}
+
+/// Sits down with one of your players before the winter window: your
+/// relationships rating sways him the way an AI head coach sways his own
+/// (the same formula, 0.75 to 1.25 on his lean).
+pub fn keep_talk(w: &mut World, id: u32) -> Result<String, String> {
+    let i = keep_rule(w, id)?;
+    let p = &w.people[i];
     let rel = w.career.as_ref().map_or(10.0, |c| w.coaches[c.coach].ability().relationships);
     let factor = (1.0 - 0.03 * (rel - 10.0)).clamp(0.75, 1.25);
     let first = p.name.split_whitespace().next().unwrap_or("He").to_string();
@@ -4763,7 +4798,7 @@ pub const CANT_SIGN: &str = "Can't sign yet";
 /// sign as an academic redshirt. The words name what he needs, from what
 /// his file shows: his core GPA and, through the class of 2020, his test
 /// score on the NCAA's sliding scale (`recruiting::eligibility_gpa`). A
-/// three-star or better a little under the line may still get there by
+/// three-star or better a term's work from the line may still get there by
 /// summer school, as the signing stage lets him. It reads today's
 /// transcript, so it goes the day he qualifies.
 pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
@@ -4799,7 +4834,7 @@ pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
         // The line reads only these two; a man it stops is under one of them.
         (false, None) => return None,
     };
-    if under && test_short.is_none() && gpa >= SUMMER_REACH && recruiting_stars(p) >= 3 {
+    if gpa + rec::TERM_LIFT >= rec::line_to_sign(p.cal.test_score, p.class_of) && recruiting_stars(p) >= 3 {
         s.push_str(" He's close: summer school and retaken courses could still get him there.");
     }
     Some(s)
@@ -4807,9 +4842,6 @@ pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
 
 /// The NCAA's core GPA to sign at all, in Division I and II (`ncaa_tier`).
 const LINE_TO_SIGN: f64 = 2.0;
-/// How far under the line summer school can still lift a three-star or
-/// better at the signing stage (`run_signing_stage`'s 1.85).
-const SUMMER_REACH: f64 = 1.85;
 
 /// The transfer windows around today: this season's winter window, the
 /// spring one after it, last season's spring one, and a coaching change's
