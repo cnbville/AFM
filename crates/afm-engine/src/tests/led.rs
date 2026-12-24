@@ -251,6 +251,23 @@ fn an_older_file_s_fired_coach_gets_his_games_once() {
     assert_eq!(record(&w, hc), (r0.0, r0.1 + 6), "once");
 }
 
+/// A save made after the next season is drawn up and before its opener,
+/// with an interim still on last season's list, opens: there is no game to
+/// credit yet, and the win chances aren't read (it crashed on loading).
+#[test]
+fn a_save_before_the_opener_with_an_interim_opens() {
+    let mut w = tiny();
+    let (t, hc) = club(&mut w);
+    week(&mut w, t, false);
+    crate::world::staff::fire_nfl_head(&mut w, t, hc, (0, 1));
+    assert!(w.folk.staff.interims.iter().any(|x| x.0 as usize == t), "an interim");
+    let r = record(&w, hc);
+    let s = nfl_year::new_season(&w);
+    assert!(!s.started && s.expect.is_empty());
+    w.nfl_season = Some(s);
+    assert_eq!(record(&reloaded(&w, "summer"), hc), r);
+}
+
 // --- College -------------------------------------------------------------------------------
 
 /// An FBS program with a full staff, its season under way.

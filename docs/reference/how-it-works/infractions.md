@@ -6,7 +6,7 @@ The visit cuts counted in one walk (visit days' speed) checked over main 9488501
 
 Lane IF4 (the compliance office) checked over main c1a0af0 on 2026-12-10, before it merged. A suspension that follows the man (found by room read RR2's full tests) checked over main 297b14e on 2026-12-23, before it merged. A suspended head coach's games on his stand-in's record checked over main 7842e1d on 2026-12-23, before it merged.
 
-Head coach suspensions in games, the school's own and a conference's ("Head coach suspensions, game by game"; `infractions/suspension.rs`) checked over main 714e7ea1 on 2026-12-24, before it merged.
+Head coach suspensions in games, the school's own and a conference's ("Head coach suspensions, game by game"; `infractions/suspension.rs`) checked over main 8b8a408e on 2026-12-24, before it merged.
 
 Your high school assistants by name in an act, and their suspensions, checked over main a3e35dc on 2026-12-22, before it merged.
 
