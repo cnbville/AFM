@@ -66,5 +66,16 @@ Every skill that games test also loses a quarter point a year, the average of th
 
 ## Proposals (proposed, not confirmed)
 
-1. **Give everyday work its share.** Each attended week also teaches every skill his job uses, at the size of Codex's example (2.05 points a year for a full year's work, 4.65 to steer), for every team. An estimate from the same players, not a test: at 80% attendance that is +1.4 overall a year from teaching. A standard year gives a college player +1.9 and a high school player +1.4.
-2. **Let slumps heal.** A slump's points on taught skills come back over the next year, as lost sharpness already does (`training/prep.rs`). The yearly quarter point comes off for skills that games don't teach.
+1. **Give everyday work its share.** Each attended week also teaches every skill his job uses, for every team, starting from Codex's example: 2.05 points a year for a full year's work, 4.65 to steer.
+2. **Give pros a smaller size of it,** set by measuring. Codex's size lifts them too far.
+3. **Let slumps heal.** A slump's points on taught skills come back over the next year, as lost sharpness already does (`training/prep.rs`). The yearly quarter point comes off for skills that games don't teach.
+
+An estimate of the first one, not a test. It adds Codex's sizes to what the open year gave the same men, on the build's own cost curve, at 80% to 95% of the year attended:
+
+| Overall a year from taught skills | Standard | Open, as built | Open with everyday work |
+|---|---|---|---|
+| High school | +1.4 | 0.0 | +1.4 to +1.7 |
+| College | +1.9 | +0.1 | +1.4 to +1.7 |
+| NFL, up to 25 | +0.7 | 0.0 | +1.1 to +1.4 |
+| NFL, 26 to 29 | +0.3 | 0.0 | +1.1 to +1.3 |
+| NFL, 30 and over | -0.4 | -0.4 | +0.7 to +0.9 |
