@@ -248,6 +248,9 @@ pub enum Part {
     Covid,
     /// A walk-on outside a scholarship limit.
     WalkOn,
+    /// Off the books, his place still taken: an injury ended his career after
+    /// the roster was handed in (`career_end`).
+    Held,
     /// To come: signed, not on campus yet.
     Signed,
     /// To come: committed, not signed yet.
@@ -257,7 +260,7 @@ pub enum Part {
 impl Part {
     /// Whether these men are added to the books, not taken from them.
     pub fn comes(self) -> bool {
-        matches!(self, Part::Signed | Part::Committed)
+        matches!(self, Part::Held | Part::Signed | Part::Committed)
     }
 
     /// The line's label.
@@ -273,6 +276,7 @@ impl Part {
             Part::Exempt => "Exempt under the House settlement",
             Part::Covid => "Back for a COVID year",
             Part::WalkOn => "Walk-ons",
+            Part::Held => "Careers ended by injury",
             Part::Signed => "Signed, not on campus yet",
             Part::Committed => "Committed, not signed yet",
         }
@@ -295,6 +299,7 @@ impl Part {
             }
             Part::Covid => "The NCAA left the extra year out of the limit.",
             Part::WalkOn => "Your limit counts scholarships only.",
+            Part::Held => "It came after your roster was handed in. Their places open next season.",
             Part::Signed => "Each one takes a place when he arrives.",
             Part::Committed => "Your staff holds a place for each.",
         }
@@ -535,6 +540,10 @@ pub fn read(w: &World, j: usize) -> Read {
             Some(part) => parts.entry(part).or_default().push(i),
         }
     }
+    let sent = &w.programs[j].submitted;
+    if places.of == PlacesFor::Season && sent.season == places.season && !sent.held.is_empty() {
+        parts.insert(Part::Held, sent.held.iter().filter_map(|&id| w.person_at(id)).collect());
+    }
     if places.of == PlacesFor::NextFall {
         for i in w.kept_signees(j) {
             if counts::signee_place(w, &w.people[i], places.season) == Some(j) {
@@ -654,7 +663,8 @@ fn name_out(w: &mut World, j: usize) -> Vec<usize> {
             cs.out.insert(id, OUT);
         }
     }
-    w.programs[j].submitted = super::program::Submitted { season, exempt: hurt.iter().map(|h| h.1).collect() };
+    w.programs[j].submitted =
+        super::program::Submitted { season, exempt: hurt.iter().map(|h| h.1).collect(), ..Default::default() };
     hurt.into_iter().map(|h| h.2).collect()
 }
 
@@ -697,7 +707,7 @@ pub(crate) fn deadline_day(w: &mut World, d: Date) {
             Some(g) if g == d.add(1) => due.push(j),
             // A save from before rosters were handed in, its season under
             // way: nobody was named, and nobody hurt since frees a place.
-            Some(g) if g <= d => w.programs[j].submitted = super::program::Submitted { season, exempt: Vec::new() },
+            Some(g) if g <= d => w.programs[j].submitted = super::program::Submitted { season, ..Default::default() },
             _ => {}
         }
     }
