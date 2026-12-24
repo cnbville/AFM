@@ -1813,6 +1813,35 @@ Still off, with their owners (each in `GAPS.md`):
 
 Sizes proposed, not confirmed.
 
+## A flag on the try (2026-12-24)
+
+**The cause.** A try for two was one snap that couldn't be played again. Its fouls were weighed as on an ordinary down, and then "no touchdown" was read as a failed try, so a defense that held or jumped offside had stopped it. The extra point was played again, but nobody asked the coach what he wanted from the new spot.
+
+**What changed.** Every try runs until one counts, by each level's book. The defense's foul on a failed try plays it again closer; on a good one the score stands and the yards go on the kickoff where the book gives them. The offense's foul takes a good try off and plays it again farther back; on a failed one it is declined. Fouls by both sides play it again from the same spot. After each flag the coach picks again between two and a kick, from the new spots and the score; yours is your own call. In the NFL each kind of try moves from its own spot, so offside on an extra point leaves two from the 1; in college and high school both are played from where the ball is. The overtime shootout plays flagged snaps again too. How it works: `docs/reference/how-it-works/match-engine.md`, "A foul on the try itself".
+
+**Measured** on the test leagues (1,500 NFL games, 1,000 FBS, 1,000 high school, the same games before and after; `AFM_TRIES=1 match_check`), real from `data/real-world/try_fouls.json`:
+
+| | before | after | real |
+|---|---|---|---|
+| NFL tries for two a team game | 0.319 | 0.324 | 0.244 |
+| good | 39.1% | 40.0% | 47.5% |
+| NFL extra points a team game | 2.62 | 2.62 | 2.25 |
+| good | 95.0% | 94.9% | |
+| FBS tries for two a team game | 0.246 | 0.248 | no count |
+| good | 42.0% | 43.5% | 44.2% |
+| High school tries for two a team game | 1.145 | 1.101 | no count |
+| good | 39.5% | 42.7% | no count |
+| Points a team game, NFL / FBS / high school | 25.69 / 25.17 / 19.92 | 25.73 / 25.18 / 19.90 | |
+
+- NFL tries for two played from the 1 or closer: 0.018 a team game (54), none before; real 0.031.
+- A flag after the snap wiped out 20 of the NFL's 992 plays for two (2.0%) and 20 of its 7,900 or so kicks (0.25%); real 78 of 1,577 snaps (4.9%) and 66 of 15,186 (0.43%), both counting the wiped-out snaps.
+- The coaches switch: 23 NFL extra points turned into tries for two from the 1 after the defense's foul, 34 good ones kept the point with the yards on the kickoff, and 6 of 13 tries for two moved back by the offense's own foul became kicks.
+- High school goes for two a little less often, since 52 of the 92 sides whose own foul moved the try back kicked instead.
+
+**What is left.** NFL tries for two are good 40% of the time against a real 47.5%, before this lane as after it: the offense gets in from the 2 too rarely, which is the goal line's own size, not the flags'. Flags after the snap on a try come about half as often as real, as fouls do on touchdowns. No count of college or high school coaches' choices after a flag exists, so theirs are read as the NFL's before 2024.
+
+Sizes proposed, not confirmed.
+
 ## The kicking game: long kicks, blocks, returns and the weather (engine gaps lane EG3, 2026-11-19)
 
 Engine gaps items 11-14 and minor bugs 403 and 408 (`docs/design/engine-gaps.md`; Cain agreed to the audit on 2026-11-17, and the sizes are proposed, not confirmed). Long field goals are made at the real rate and the coach's estimate is the kick's own; a kick's rush plays out against its protection and a blocked kick is a live ball under each level's kick rules; returns break long ones more often; the range reads the weather; and a return's fouls are enforced. How each part works is in `docs/reference/how-it-works/match-engine.md`, "Kicking", with its formulas.

@@ -68,7 +68,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     }
     if cmd == "sb_plan_pos" || cmd == "sb_plan_pos_put" {
         // The By position tab's plan: the same file as the stadium's.
-        let path = crate::depth_plan::path_for(game);
+        let path = crate::papers::file(game, &crate::depth_plan::KIND);
         let Some(w) = game.world.as_ref() else { return Some(Err("No world is loaded.".into())) };
         let mut plan = crate::depth_plan::read(&path);
         if cmd == "sb_plan_pos" {
@@ -76,6 +76,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         }
         return Some(plan::pos_put(w, &mut plan, args).and_then(|note| {
             crate::depth_plan::write(&path, &plan)?;
+            crate::papers::written(game, &crate::depth_plan::KIND);
             let mut v = plan::pos_view(w, &plan, args)?;
             v["note"] = json!(note);
             Ok(v)
@@ -84,7 +85,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     if cmd == "sb_plan_put" || cmd == "sb_plan_reset" {
         // Your private plan for the falls to come: a file beside the save,
         // never the world (`depth_plan.rs`).
-        let path = crate::depth_plan::path_for(game);
+        let path = crate::papers::file(game, &crate::depth_plan::KIND);
         let Some(w) = game.world.as_ref() else { return Some(Err("No world is loaded.".into())) };
         let mut plan = crate::depth_plan::read(&path);
         let done = if cmd == "sb_plan_put" {
@@ -93,15 +94,15 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             plan::reset(w, &mut plan, args).map(|_| None)
         };
         return Some(done.and_then(|note| {
-            plan.prune(w.year);
             crate::depth_plan::write(&path, &plan)?;
+            crate::papers::written(game, &crate::depth_plan::KIND);
             let mut v = depth::view_planned(w, args, &plan)?;
             v["note"] = json!(note);
             Ok(v)
         }));
     }
     let planned = cmd == "sb_depth" && plan::offset_of(args) > 0;
-    let plan_file = planned.then(|| crate::depth_plan::read(&crate::depth_plan::path_for(game)));
+    let plan_file = planned.then(|| crate::depth_plan::read(&crate::papers::file(game, &crate::depth_plan::KIND)));
     let Some(w) = game.world.as_ref() else { return Some(Err("No world is loaded.".into())) };
     Some(match cmd {
         "sb_depth" => match &plan_file {

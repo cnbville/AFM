@@ -768,9 +768,10 @@ pub(crate) fn book_college(w: &mut World, year: i32) {
                 reached: reached_college(s),
                 judged: record.map(|(wins, losses)| {
                     let his = ProgramSeason { wins, losses, ..s.clone() };
-                    // Wins that would have made a bowl count as one.
+                    // Wins that would have made a bowl count as one, in the
+                    // FBS where wins make one.
                     if wins > s.wins {
-                        super::staff::review::reached_college_so_far(&his)
+                        super::staff::review::reached_college_so_far(&his, d, false)
                     } else {
                         reached_college(&his)
                     }

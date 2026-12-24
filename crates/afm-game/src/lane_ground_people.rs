@@ -522,7 +522,10 @@ fn extras(w: &World, prog: usize, who: Who, c: &card::Card, v: &mut Value) {
     v["talked"] = json!({ "times": talked, "about": about });
     v["last"] = json!(last.map(|d| ago(w.today, d)));
     v["met"] = json!(mem.map(|m| short_text_year(m.met)));
-    v["call"] = json!(crate::lane_groundweek::who_key(who));
+    let call = json!(crate::lane_groundweek::who_key(who));
+    // He's calling you back: his hour, and whether he's on the line now.
+    v["waiting"] = json!(crate::lane_groundweek::waiting_json(w).into_iter().find(|c| c["who"] == call));
+    v["call"] = call;
     v["today"] = json!(short_text_year(w.today));
 }
 
