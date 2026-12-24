@@ -297,7 +297,7 @@ pub(super) const MARKER_KEYS: [&str; 18] = [
 /// his stat book line (proposed, not confirmed: the list per spot).
 fn markers(pos: Position, r: &SeasonRecord, d: u8) -> Vec<Value> {
     let g = |s: Stat| r.get(s);
-    let rate = |a: f64, b: f64| (b > 0.0).then(|| a / b);
+    let rate = |a: f64, b: f64| (b > 0.0).then_some(a / b);
     let mut v: Vec<(&str, &str, Option<f64>, &str)> = Vec::new();
     match pos {
         Position::QB => {

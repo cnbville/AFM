@@ -172,6 +172,9 @@ fn the_first_summer_morning() {
     let coach = before.iter().flatten().next().copied().unwrap();
     ok(&mut g, "plan_cut", json!({ "confirmed": true, "id": man, "when": "season" }));
     ok(&mut g, "plan_release", json!({ "confirmed": true, "coach": coach, "when": "regular" }));
+    // Cut player on his page has the plan, and doesn't offer it twice.
+    let b = ok(&mut g, "profile", json!({ "id": man }))["cut_button"].clone();
+    assert!(b["rows"][1]["why"].is_string() && b["rows"][2]["t"] == "His planned cut", "{b:#}");
     let plans = ok(&mut g, "planned", json!({}));
     assert!(plans.to_string().contains("2025"), "{plans:#}");
     ok(&mut g, "plan_take_off", json!({ "confirmed": true, "id": man }));

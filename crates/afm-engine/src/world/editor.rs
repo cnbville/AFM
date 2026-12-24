@@ -813,7 +813,11 @@ fn change_contract(w: &mut World, i: usize, v: &Value, out: &mut Vec<Change>) {
     terms.bonus_share = bonus;
     terms.base_guarantee = guaranteed;
     terms.no_trade = no_trade;
-    let new = money::build(team, kind, year, &terms);
+    let mut new = money::build(team, kind, year, &terms);
+    // The checks he has had this season stay his.
+    if let Some(old) = &old {
+        new.takes_over(old, year);
+    }
     let (from, to) = (contract_text(old.as_ref()), contract_text(Some(&new)));
     out.push(Change {
         key: "contract".into(),
@@ -875,8 +879,13 @@ pub fn undo(w: &mut World, n: u32) -> Result<String, String> {
                 }
             }
             "contract" => {
-                let old: Option<super::pro::money::Contract> = serde_json::from_value(c.old.clone()).unwrap_or(None);
+                let year = w.year;
+                let mut old: Option<super::pro::money::Contract> =
+                    serde_json::from_value(c.old.clone()).unwrap_or(None);
                 if let Some(pro) = w.people[i].pro.as_mut() {
+                    if let (Some(k), Some(now)) = (old.as_mut(), pro.contract.as_ref()) {
+                        k.takes_over(now, year);
+                    }
                     pro.contract = old;
                 }
             }
