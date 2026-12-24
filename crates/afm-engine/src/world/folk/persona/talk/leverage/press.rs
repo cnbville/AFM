@@ -487,5 +487,10 @@ pub fn tell(w: &World, s: &Scene, c: &Cast) -> Option<String> {
 /// Whether the reporter has the story with or without you: his hand is
 /// strong, so a no-comment doesn't cool it (`moves::press_answer`).
 pub fn has_it_anyway(w: &World, s: &Scene, c: &Cast) -> bool {
-    read(w, Some(s), c.r, c.term).is_some_and(|l| l.hand == Hand::Strong)
+    hand_of(w, s, c) == Hand::Strong
+}
+
+/// The hand a reporter holds with you now (even for one with no read).
+pub fn hand_of(w: &World, s: &Scene, c: &Cast) -> Hand {
+    read(w, Some(s), c.r, c.term).map_or(Hand::Even, |l| l.hand)
 }
