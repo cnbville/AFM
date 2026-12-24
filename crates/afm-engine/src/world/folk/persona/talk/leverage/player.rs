@@ -511,10 +511,9 @@ fn draft(w: &World, i: usize, road: Road, f: &mut Vec<Factor>) {
         _ => -UNDRAFTED_BY,
     };
     let words = if road == Road::Deciding {
-        let dy = crate::world::scouting::public::draft_year(w);
         format!(
             "the scouts' word on you is {word}: you could leave for the NFL, and you have until {} to decide",
-            date_words(YearDates::new(dy - 1).declare_deadline)
+            date_words(crate::world::scouting::public::Window::of(w).decides_by(w, i))
         )
     } else {
         format!("the scouts' word on you is {word}")

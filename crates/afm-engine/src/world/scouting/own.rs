@@ -2512,7 +2512,7 @@ pub fn stay_or_go_rule(w: &World, id: u32) -> Result<usize, String> {
         return Err("This is his last season: he has no year to stay for.".into());
     }
     if p.cal.draft_read.is_none() {
-        let first = p.class_of + 3;
+        let first = super::public::first_draft(p);
         return Err(if super::public::draft_year(w) < first {
             format!("The NFL can't take him before the {first} draft, three years after high school.")
         } else {

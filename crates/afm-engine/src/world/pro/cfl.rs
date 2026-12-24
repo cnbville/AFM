@@ -528,7 +528,7 @@ fn ncaa_eligible(w: &World, p: &crate::world::Person, draft: i32, seed: u32) -> 
             let div = crate::world::eligibility::division_of(p, &w.programs);
             crate::world::eligibility::exhausted_after(p, div, draft - 1)
         }
-        Stage::Declared => p.class_of <= draft - 3,
+        Stage::Declared => crate::world::scouting::public::old_enough(p, draft),
         Stage::Pro => p.pro.as_ref().is_some_and(|c| c.first_year == draft && c.seasons.is_empty()),
         _ => false,
     }
