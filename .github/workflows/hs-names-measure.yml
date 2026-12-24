@@ -1,7 +1,7 @@
 name: High school names measure
 # Scratch for long-run world gap 5 (removed before the PR merges): one
-# published world played on 21 seasons with every game on the engine, names
-# moving and names held, each leg read by chain_check to hs-names-out/.
+# published world played on 21 seasons with games on the stand-in, names
+# moving and names held, read by chain_check every 7 seasons to hs-names-out/.
 on:
   push:
     branches: [claude/project-thread-hiv3pf]
@@ -18,17 +18,15 @@ jobs:
         run: .github/scripts/make-room.sh
       - uses: dtolnay/rust-toolchain@1.100.1
       - run: |
-          cargo build --release -p afm-game --bin afm_future
-          CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release -p afm-tools --bin chain_check
-          mkdir -p tools && cp target/release/afm_future target/release/chain_check tools/
+          CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release -p afm-tools --bin chain_check --bin play_on
+          mkdir -p tools && cp target/release/play_on target/release/chain_check tools/
       - uses: actions/upload-artifact@v4
         with:
           name: names-tools
           path: tools/
           retention-days: 3
-  leg1:
+  play:
     needs: tools
-    if: ${{ !cancelled() && needs.tools.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 358
     strategy:
@@ -48,127 +46,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG=$(head -1 .github/hs-names/run.txt); mkdir -p out; cd out
-          gh release download "$TAG" --repo cnbville/afm-worlds --pattern '*.afmworld*' --pattern '*.afmdata.tar.*'
+          gh release download "$TAG" --repo cnbville/afm-worlds --pattern '*.afmworld*'
           f=$(ls | sed -n 's/\(.*\.afmworld\)\.[0-9]*$/\1/p' | head -1)
           if [ -n "$f" ]; then cat "$f".[0-9][0-9][0-9] > "$f" && rm "$f".[0-9][0-9][0-9]; fi
-          for d in $(ls | sed -n 's/\(.*\.afmdata\)\.tar\.[0-9]*$/\1/p' | sort -u); do
-            for p in "$d".tar.[0-9][0-9][0-9]; do cat "$p" && rm "$p"; done | tar -xf -
-          done
           ls -la; df -h / /mnt
       - name: Play on
         env:
           AFM_HS_NAMES: ${{ matrix.names }}
-          AFM_WORLD_LOG: 'off'
         run: |
           chmod +x tools/*
-          tools/afm_future "$(realpath "$(ls out/*.afmworld | head -1)")" 7 2>&1 | tee play.txt
-          f=$(ls out/*.afmworld | head -1)
-          AFM_SINCE=2025 tools/chain_check "$f" > read.txt 2>&1 || true
-          for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> read.txt; AFM_SINCE=2025 AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 tools/chain_check "$f" >> read.txt 2>&1 || true; done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: half-${{ matrix.names }}-1
-          path: |
-            out/*.afmworld
-            out/*.afmdata/
-          retention-days: 4
-          compression-level: 0
-      - name: Reads to the branch
-        if: always()
-        run: |
-          d="hs-names-out/leg1-${{ matrix.names }}"; mkdir -p "$d"; cp read.txt play.txt "$d/" || true
           git config user.name hs-names; git config user.email hs-names@users.noreply.github.com
-          git add -f hs-names-out; git commit -q -m "High school names measure: leg 1, names ${{ matrix.names }}"
-          for i in 1 2 3 4 5; do git pull -q --rebase --autostash origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 7; done
-  leg2:
-    needs: leg1
-    if: ${{ !cancelled() && needs.leg1.result != 'skipped' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 358
-    strategy:
-      fail-fast: false
-      matrix:
-        names: ['on', 'off']
-    steps:
-      - uses: actions/checkout@v4
-      - name: Make room
-        run: .github/scripts/make-room.sh
-      - uses: actions/download-artifact@v4
-        with:
-          name: names-tools
-          path: tools
-      - uses: actions/download-artifact@v4
-        with:
-          name: half-${{ matrix.names }}-1
-          path: out
-      - name: Play on
-        env:
-          AFM_HS_NAMES: ${{ matrix.names }}
-          AFM_WORLD_LOG: 'off'
-        run: |
-          chmod +x tools/*
-          tools/afm_future "$(realpath "$(ls out/*.afmworld | head -1)")" 7 2>&1 | tee play.txt
-          f=$(ls out/*.afmworld | head -1)
-          AFM_SINCE=2025 tools/chain_check "$f" > read.txt 2>&1 || true
-          for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> read.txt; AFM_SINCE=2025 AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 tools/chain_check "$f" >> read.txt 2>&1 || true; done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: half-${{ matrix.names }}-2
-          path: |
-            out/*.afmworld
-            out/*.afmdata/
-          retention-days: 4
-          compression-level: 0
-      - name: Reads to the branch
-        if: always()
-        run: |
-          d="hs-names-out/leg2-${{ matrix.names }}"; mkdir -p "$d"; cp read.txt play.txt "$d/" || true
-          git config user.name hs-names; git config user.email hs-names@users.noreply.github.com
-          git add -f hs-names-out; git commit -q -m "High school names measure: leg 2, names ${{ matrix.names }}"
-          for i in 1 2 3 4 5; do git pull -q --rebase --autostash origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 7; done
-  leg3:
-    needs: leg2
-    if: ${{ !cancelled() && needs.leg2.result != 'skipped' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 358
-    strategy:
-      fail-fast: false
-      matrix:
-        names: ['on', 'off']
-    steps:
-      - uses: actions/checkout@v4
-      - name: Make room
-        run: .github/scripts/make-room.sh
-      - uses: actions/download-artifact@v4
-        with:
-          name: names-tools
-          path: tools
-      - uses: actions/download-artifact@v4
-        with:
-          name: half-${{ matrix.names }}-2
-          path: out
-      - name: Play on
-        env:
-          AFM_HS_NAMES: ${{ matrix.names }}
-          AFM_WORLD_LOG: 'off'
-        run: |
-          chmod +x tools/*
-          tools/afm_future "$(realpath "$(ls out/*.afmworld | head -1)")" 7 2>&1 | tee play.txt
-          f=$(ls out/*.afmworld | head -1)
-          AFM_SINCE=2025 tools/chain_check "$f" > read.txt 2>&1 || true
-          for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> read.txt; AFM_SINCE=2025 AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 tools/chain_check "$f" >> read.txt 2>&1 || true; done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: half-${{ matrix.names }}-3
-          path: |
-            out/*.afmworld
-            out/*.afmdata/
-          retention-days: 4
-          compression-level: 0
-      - name: Reads to the branch
-        if: always()
-        run: |
-          d="hs-names-out/leg3-${{ matrix.names }}"; mkdir -p "$d"; cp read.txt play.txt "$d/" || true
-          git config user.name hs-names; git config user.email hs-names@users.noreply.github.com
-          git add -f hs-names-out; git commit -q -m "High school names measure: leg 3, names ${{ matrix.names }}"
-          for i in 1 2 3 4 5; do git pull -q --rebase --autostash origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 7; done
+          f=$(realpath "$(ls out/*.afmworld | head -1)")
+          for part in 1 2 3; do
+            d="hs-names-out/part$part-${{ matrix.names }}"; mkdir -p "$d"
+            n="$PWD/out/part$part.afmworld"
+            tools/play_on "$f" 2570 "$n" 2>&1 | tee "$d/play.txt"
+            test -s "$n"
+            rm -rf "$f" "${f%.afmworld}.afmdata"; f="$n"
+            AFM_SINCE=2025 tools/chain_check "$f" > "$d/read.txt" 2>&1 || true
+            for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> "$d/read.txt"; AFM_SINCE=2025 AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 tools/chain_check "$f" >> "$d/read.txt" 2>&1 || true; done
+            git add -f hs-names-out; git commit -q -m "High school names measure: part $part, names ${{ matrix.names }}"
+            for i in 1 2 3 4 5; do git pull -q --rebase --autostash origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 7; done
+          done
