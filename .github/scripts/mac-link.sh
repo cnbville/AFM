@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# The last step of compiling the Mac app, on a Mac: links what mac-compile.sh
+# packed, with the command the compiler wrote.
+#
+#   bash .github/scripts/mac-link.sh <pack.tar.zst> <program to make>
+set -euo pipefail
+pack=$1
+mkdir -p "$(dirname "$2")"
+made=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
+at=$(mktemp -d)
+zstd -q -d -c "$pack" | tar -C "$at" -x
+cd "$at"
+args=()
+while IFS= read -r w; do args+=("$w"); done <args
+cc "${args[@]}" -o "$made"
+# What cargo's release build asks the compiler to do after linking.
+strip -S "$made"
+cd /
+rm -rf "$at"
+file "$made"
+otool -L "$made"

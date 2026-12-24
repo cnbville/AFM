@@ -1,0 +1,98 @@
+name: Mac link trial
+on:
+  push:
+    branches: [claude/project-thread-kqjn36]
+    paths: [".github/workflows/mac-link-trial.yml", ".github/trial/**"]
+permissions:
+  contents: read
+  actions: read
+env:
+  OLD_RUN: "51610642674"
+  OLD_SHA: c51f78c4496e23ee74515067c9e829b5cf543b3b
+  OLD_NUMBER: "1257"
+jobs:
+  compile:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    name: trial compile (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          targets: ${{ matrix.target }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The old build's own folders, so its paths are in both programs.
+      - name: The old build's code, where the Mac had it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PATCH_NOTES_NO_AI: "1"
+        run: |
+          sudo mkdir -p /Users/runner/work/AFM /Users/runner/.cargo
+          sudo chown -R "$(id -u)" /Users
+          git clone -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" /Users/runner/work/AFM/AFM
+          cd /Users/runner/work/AFM/AFM
+          git checkout -q "$OLD_SHA"
+          python3 .github/scripts/patch_notes.py preview --version "$OLD_NUMBER" --sha "$OLD_SHA"
+          git status --short
+      - run: pip install --user --break-system-packages ziglang==0.17.1
+      - name: More swap
+        run: |
+          sudo fallocate -l 20G /swapfile-engine
+          sudo chmod 600 /swapfile-engine
+          sudo mkswap /swapfile-engine
+          sudo swapon /swapfile-engine
+          nproc; free -m
+      - name: Compile
+        env:
+          CARGO_HOME: /Users/runner/.cargo
+          CARGO_INCREMENTAL: "0"
+          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          conf=$(jq -cn --arg v "0.2.$OLD_NUMBER" --arg k "$PUBKEY" '{version: $v, bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $k}}}')
+          bash .github/scripts/mac-compile.sh /Users/runner/work/AFM/AFM/app/src-tauri ${{ matrix.target }} pack-${{ matrix.target }}.tar.zst "$conf"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pack-${{ matrix.target }}
+          path: pack-${{ matrix.target }}.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  link:
+    needs: compile
+    if: ${{ !cancelled() }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pack-*
+          merge-multiple: true
+          path: packs
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.OLD_RUN }}
+          github-token: ${{ github.token }}
+          pattern: afm-app-*
+          path: old
+      - name: Link and compare
+        run: |
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do
+            [ -f packs/pack-$t.tar.zst ] || continue
+            echo "== $t"
+            time bash .github/scripts/mac-link.sh packs/pack-$t.tar.zst new/$t/afm-app
+            ls -l old/afm-app-$t new/$t
+            time python3 .github/trial/compare.py old/afm-app-$t/afm-app new/$t/afm-app || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: new
+          path: new
+          retention-days: 3
