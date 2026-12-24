@@ -271,7 +271,7 @@ fn high(y: &YearDates, hs: Option<&Hs>, out: &mut Vec<Hit>) {
 
 /// The eligibility-day sentence, with the rule of the season just played.
 fn eligibility_text(rules: &RuleBook, season: i32) -> String {
-    let counted = "Each player's season on the roster is counted and his class moves up a year.";
+    let counted = "Each player's season on the roster is counted and his class moves up a year. A team still in its playoff keeps its classes until its last game.";
     if el::five_in_five(season, Division::FBS) {
         let n = number_word(el::seasons_allowed(season, Division::FBS));
         format!("{counted} FBS and FCS: {n} seasons in {n} years, so no redshirt keeps a year.")

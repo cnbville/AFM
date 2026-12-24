@@ -109,6 +109,10 @@ fn board(w: &World) -> Value {
         "day": open.is_some(),
         "window": open.map(|o| o.name),
         "closes": open.map(|o| date_text(o.close)),
+        // The window under way past its opening day.
+        "running": portal_day::open_now(w).map(|(d, o)| json!({
+            "name": o.name, "opened": date_text(d), "closes": date_text(o.close),
+        })),
         "next": next.map(|(d, n)| json!({ "date": date_text(d), "name": n })),
         "clock": w.clock_text(),
         "opens": w.clock_of(afm_engine::calendar::Moment::at(w.today, 10, 0)),

@@ -231,6 +231,50 @@ pub fn next_season(w: &super::World) -> i32 {
     if counted_on(w, w.year).is_some() { w.year + 1 } else { w.year }
 }
 
+/// The seasons a man on a roster can play from `fall` on, `fall` included:
+/// 0 when he is gone by then. Every page that plans a fall to come reads it
+/// here. A season between today and `fall` counts as played, whether or not
+/// January 2 has counted it yet, and each fall's own rules say whether he
+/// plays it (a senior of 2025 gets a fifth year in 2026). A redshirt sitting the season in play under the old rules doesn't
+/// use one on it. Before, a page that read `seasons_left` at the season just
+/// played took it off twice from January 2 to the Super Bowl, so every man
+/// with one season to come read as gone in the portal window.
+pub fn seasons_open(w: &super::World, p: &Person, division: Division, fall: i32) -> u32 {
+    let next = next_season(w);
+    if fall < next {
+        // Played already: it stands beside the ones still to come.
+        return seasons_open(w, p, division, next) + (next - fall) as u32;
+    }
+    let sitting = next == w.year
+        && w.today >= w.dates.fall_camp
+        && !five_in_five(next, division)
+        && !p.cal.count_pending
+        && p.stage == Stage::College;
+    let plays = |f: i32| {
+        let used = p.college_seasons + ((f - next) as u32).saturating_sub(sitting as u32);
+        used < seasons_allowed(f, division)
+    };
+    (fall..=clock_last(p)).take_while(|&f| plays(f)).count() as u32
+}
+
+/// The season in play for a man whose team still has a game of it left
+/// after January 2 counted it (`counted_on`): None once his team is done,
+/// or he is in the portal and out of it. His roster lists his class and his
+/// season left as they were in the fall until then, as a real one does: a
+/// senior in a semifinal is a senior. A career that starts before the count
+/// reads next season's classes everywhere from its first morning (Cain
+/// 2026-12-09), so nothing holds there.
+pub fn season_in_play(w: &super::World, p: &Person) -> Option<i32> {
+    let day = counted_on(w, w.year)?;
+    let cs = w.college.as_ref().filter(|c| c.year == w.year)?;
+    let team = p.college?;
+    let playing = day >= crate::calendar::anchors::eligibility_day(w.year)
+        && matches!(p.stage, Stage::College | Stage::Declared)
+        && !p.cal.portal.is_some_and(|e| e.open(w.today))
+        && super::college::playing_on(cs, team);
+    playing.then_some(w.year)
+}
+
 /// Whether a college player has no season left to play: every season his
 /// division gives him used, or his five-year clock run out, from the next
 /// season he could play on (the engine's own read, `college::no_season_left`,
@@ -374,9 +418,18 @@ pub fn college_class(p: &Person, season: i32, next: i32, division: Division) -> 
 
 /// His class today as his roster lists it (`college_class` for the next
 /// season not yet counted: the season in play until January 2 counts it,
-/// then the one to come).
+/// then the one to come). A team still in its playoff keeps the season's
+/// classes until its last game (`season_in_play`).
 pub fn class_now(w: &super::World, p: &Person) -> (u32, bool) {
     let next = next_season(w);
+    if let Some(season) = season_in_play(w, p) {
+        // The class he had before the count: a year it left uncounted isn't
+        // one of his redshirt years yet.
+        let sat = w.college.as_ref().is_some_and(|c| c.sat.contains(&p.player.id)) as u32;
+        let rs = uncounted_years(p, next).saturating_sub(sat) > 0;
+        let year = school_year(p, season).max(1) as u32;
+        return ((year - 1).saturating_sub(rs as u32).min(4), rs);
+    }
     college_class(p, next, next, division_of(p, &w.programs))
 }
 

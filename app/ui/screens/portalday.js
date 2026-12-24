@@ -38,6 +38,11 @@ screens.portalday = async () => {
   const c = (S.status && S.status.mine && S.status.mine.colors) || ["#1d2330", "#0c0f15"];
   const room = (inner) => `<div class="sg-room st-room pdy-room" style="--accent:${esc(c[0])};--accent-2:${esc(c[1] || c[0])}"><i></i><i></i><i></i><div class="sg-in">${inner}</div></div>`;
   if (x.seat !== "college") return room(`<div class="st-glass sg-now"><div><span class="st-label">Portal opening day</span><h1>No window to open</h1><p>The portal's opening day is for a college head coach.</p></div></div>`);
+  if (!x.day && x.running) {
+    const r = x.running;
+    title("Portal opening day", `The ${r.name} is open`);
+    return room(`<div class="st-glass sg-now"><div><span class="st-label">${esc(x.school)} · the ${esc(r.name)} · closes ${esc(r.closes)}</span><h1>The portal is open</h1><p>The opening day was ${esc(r.opened)}, and this board is that day's. Players can enter until ${esc(r.closes)}. The entrants, your offers and your own men who are thinking about leaving are on the portal desk.</p><div class="sg-go"><button class="st-btn small glass" data-go="portal_desk">Open the portal desk</button></div></div></div>`);
+  }
   if (!x.day) {
     const next = x.next ? `The next window to open is the ${esc(x.next.name)}, on ${esc(x.next.date)}.` : "No window opens in the year ahead. Players move when a coaching change opens one for them, or in the open portal of the older rule books.";
     return room(`<div class="st-glass sg-now"><div><span class="st-label">${esc(x.school)} · transfer portal</span><h1>Not today</h1><p>${next} The board opens at the office hour that day.</p></div></div>`);
