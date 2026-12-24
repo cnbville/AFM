@@ -1,6 +1,6 @@
 # The program's bar and the hot seat
 
-Design, 2026-12-10. Cain agreed to the four questions and the lane order on 2026-12-20 ("agreed"). PB0 (the measure) and PB1 (the bar) built 2026-12-20, PB2 (goodwill, heat and the firing read) 2026-12-21; the rest not built. Every size here is proposed, not confirmed.
+Design, 2026-12-10. Cain agreed to the four questions and the lane order on 2026-12-20 ("agreed"). PB0 (the measure) and PB1 (the bar) built 2026-12-20, PB2 (goodwill, heat and the firing read) 2026-12-21, PB5 (coordinators and position coaches) and PB3 (the goals, the heat's readers and rewards) 2026-12-22; PB4 not built. Every size here is proposed, not confirmed.
 
 ## Where it comes from
 
@@ -321,6 +321,38 @@ FBS seasons from the third on, forced out by heat (world main / PB2 / real): no 
 - **The NFL** came out at 15.5% against main's 18.5% (124 against 148 forced out in 799 seasons; the first try, at a shift of 1.0, gave 21.2%). One small world, so the shift stays at 0.75 for the world measure.
 - **The FCS and the smaller colleges** fire less than before (10.3% against 15.3%, 4.5% against 7.7%), about in proportion to the FBS's own drop after the season (to two thirds), as sized.
 
+## PB3, the goals, the heat's readers and rewards (built 2026-12-22)
+
+How it works: `docs/reference/how-it-works/program-bar.md`, "The boss's goals", "Rewards on the bar" and "Who reads the heat". Picks taken in the lane, every size proposed, not confirmed:
+
+- **One goal he expects, two he hopes for.** The wins he asks for and one milestone near the bar are expected; the good year and the special one never count against you. If a miss of a special year cost trust, every ambitious boss would be an unhappy one.
+- **The wins come from the level's own seasons**: what teams win when they reach that bar, over the last ten years. The old goal took your last three years and added a game.
+- **The build years stay**, with the bar at your arrival as the program's own level (the fit read four-season averages).
+- **What you say in public lifts the bar** you are judged by, in place of a separate push in the review. The program's own bar doesn't move with your words.
+- **Playoff goals wait for the last game.** The reviews come before the title games, so a playoff goal still open is settled the morning after, and the reward talk with it.
+- **Talk about a coach's job isn't his boss's seat.** Heat of a full mark after two seasons starts it. The press, recruits, players, donors and his own staff react; only the boss's seat lets the boss act (PB4 rebuilds that one).
+- **New deals follow the bar** for AI coaches: a .600 record alone no longer earns one where the bar is higher, and a breakthrough is extended whatever is left (Indiana and Curt Cignetti, November 2024: a new eight-year deal in the first season of a six-year one).
+- **Not built:** a goal for players drafted in the first round (the draft is after the review, so nothing could judge it in time).
+
+**Measured** on one small world played twice from the same seed, without the lane and with it (scale 0.02, 30 years, seed 733, games on the stand-in; both `bar_check` reads in the project folder at `afm/program-bar/pb3/`). The lane changes who reads the bar, not the firing read, so firings should stay where PB2 and PB5 put them. They do:
+
+| | Before | With PB3 | Real |
+|---|---|---|---|
+| FBS head coaches forced out a season | 9.3% (3.6% in season, 5.7% after) | 8.9% (3.7%, 5.3%) | 9.4% (4.3%, 5.2%) |
+| FCS | 8.3% | 8.7% | 7.3% |
+| Division II | 5.7% | 4.8% | 4.6% |
+| NFL | 18.0% | 17.1% | - |
+| High school | 1.3% | 1.7% | - |
+| FBS head coaches who left for another job, 2016-25 | 6.5% | 7.0% | 6.3% |
+| FBS coordinator seats that change a season, 2016-25 | 41.5% | 40.2% | about 40% |
+| NFL coordinator seats that change a season, 2006-15 and 2016-25 | 28.1%, 30.7% | 36.1%, 33.7% | 56% in the 2026 cycle |
+| FBS position coach seats that change a season, 2016-25 | 32.5% | 32.5% | about 40% |
+
+- **NFL coordinators** move for other jobs more (9.2% to 14.1% and 9.7% to 12.2% of seats): men on a staff whose head coach is in heat now look around. The change is toward real, on about 640 seats a decade.
+- **Everything else** sits inside one world's noise (an FBS rate carries about 0.7 points of it).
+- **Who is talked about:** after 8.1% of FBS seasons (249 of 3,058) a coach past his first year stays on with a full mark of heat, before the ones a title here protects; the real FBS had 8.3% (166 of 1,992). That is about eleven names a year at 136 programs.
+- **Not measured:** the goals, the reward talks and your public words need your seat, so tests check them (`tests/bar_goals.rs`, `public_bar.rs`), not this world. New deals and the donors' warmth aren't counted by `bar_check`.
+
 ## PB5, coordinators on their own side (built 2026-12-22)
 
 A kept head coach judges each coordinator on his own side of the ball (`world/staff/side_read.rs`; how it works in `docs/reference/how-it-works/staff-and-coaches.md`, the staff review). The old review gave every coordinator past his first season a 42% chance after an ordinary season (`STAFF_TURN` 0.3 × 1.4 for a coordinator) and never under 17% after a good one, because it was sized (minor bug 263) to make all on-field turnover real by firings alone, before the offer bar freed the voluntary moves. Coordinators now leave that review; position coaches keep it.
@@ -513,7 +545,7 @@ Each in its own fresh thread, in this order:
 | PB0 | `bar_check`: the ladder's shares by level and era from a world's results, the bar replayed on real paths (the scripts here) and the world's firing tables beside `coach_firings.json` |
 | PB1 | Built 2026-12-20. The bar: one store per program, club and school; the ladder by level and era from the rule book (the 24-team playoff in 2027, the end of the power title games); moving 40/20; the means drift; replayed through the 30 years of history so 2026 starts with lived bars |
 | PB2 | Built 2026-12-21. Goodwill, heat and the firing read at every level, the roster read both ways and progress in years 1-3; replaces the core of `college_review`, `nfl_firing` and `hs_review` |
-| PB3 | What you see and what it pays: the boss's preseason goals with their reason, the press and stories, donors and recruits reading the heat, rewards on the bar |
+| PB3 | Built 2026-12-22. What you see and what it pays: the boss's preseason goals with their reason, the press and stories, donors and recruits reading the heat, rewards on the bar |
 | PB4 | In season: the hot seat reads the pace against the bar and the bank |
 | PB5 | Coordinators and position coaches judged on their own side (the offer bar lane it waited on merged 2026-12-10). Coordinators built 2026-12-22; position coaches on their own room built 2026-12-22 |
 

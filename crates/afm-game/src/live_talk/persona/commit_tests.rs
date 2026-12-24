@@ -132,7 +132,7 @@ fn the_state_one_you_commit_to_goes_on_his_goals() {
     // The sheet on the table shows it as the bar you put up yourself.
     let sheet = s.docs.iter().find(|d| d.title.ends_with(&format!("goals for {season}"))).expect("the goals sheet");
     assert!(
-        sheet.rows.iter().any(|r| r.cells.get(1).is_some_and(|c| c == "The bar you put up yourself.")),
+        sheet.rows.iter().any(|r| r.cells.get(2).is_some_and(|c| c == "The bar you put up yourself.")),
         "{:?}",
         sheet.rows
     );

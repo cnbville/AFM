@@ -29,12 +29,21 @@
 //! director's (`AthleticDirector::patience`); a high school principal has
 //! none drawn, so he reads at the middle.
 //!
+//! - **People talk about his job** (`talked`) when his last season here left
+//!   him in heat: short of the program's bar past the goodwill he had
+//!   (`bar::Marked::heat`, lane PB3 of `docs/design/program-bar.md`). The
+//!   press, donors, recruits, players and his assistants read that heat
+//!   whether or not his boss has put him on the seat; only the seat itself
+//!   lets the boss act.
+//!
 //! Every size is proposed, not confirmed.
 
-use super::{World, college_news, ordinal, story};
+use super::{World, college_news, ordinal, review, story};
 use crate::rng::clamp;
+use crate::world::bar;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
+use crate::world::folk::Team;
 use crate::world::folk::staffing::{Seat, SeatAt};
 use crate::world::front_office::market;
 use crate::world::led;
@@ -77,15 +86,95 @@ pub fn on(w: &World, c: usize) -> bool {
     seat(w, c).is_some()
 }
 
+/// Heat from which people talk about a head coach's job going into a
+/// season: a whole mark short of the bar with nothing in the bank to cover
+/// it, about from nine wins to six. Of real FBS seasons 2010-25, 18% left
+/// that much heat and 15% kept their coach after it
+/// (`data/real-world/coach_heat.json`, `by_heat`); without the first-year
+/// men and those with a title here to stand on, about one FBS coach in ten,
+/// the ten to fifteen names on a preseason hot seat list.
+pub const TALK_HEAT: f64 = 1.0;
+/// Seasons he has to have coached here before a season of heat reads as his.
+pub const TALK_SEASONS: i32 = 2;
+/// Titles here (`review::legacy`) this fresh keep the talk away.
+pub const TALK_LEGACY: f64 = 0.5;
+/// The talk dies down once this season's win share runs this far over last
+/// season's, from this many games on.
+pub const TALK_BETTER: f64 = 0.1;
+pub const TALK_GAMES: u32 = 4;
+
+/// The heat head coach `c`'s last booked season left him with in his job:
+/// how far short of the program's bar it ended past what his goodwill here
+/// covered, in marks (`bar::judged`). None before a season here is booked.
+pub fn heat(w: &World, c: usize) -> Option<f64> {
+    booked(w, c).and_then(|m| m.heat).map(f64::from)
+}
+
+/// Heat on the firing read's bend, 0-1: past about one mark more adds
+/// little (`review::HEAT_SCALE`).
+pub fn bent(heat: f64) -> f64 {
+    1.0 - (-heat.max(0.0) / review::HEAT_SCALE).exp()
+}
+
+/// Head coach `c`'s last booked season in the job he holds.
+pub fn booked(w: &World, c: usize) -> Option<&bar::Marked> {
+    let job = w.coaches.get(c)?.job.filter(|j| j.role == Role::HeadCoach)?;
+    let last = bar::book(w, Team::from_employer(job.employer))?.seasons.last()?;
+    (last.coach == Some(c as u32) && last.year >= job.first_season()).then_some(last)
+}
+
+/// The record of the season under way at the employer and the win share of
+/// season `after`, when it comes after that one.
+fn pace(w: &World, e: Employer, after: i32) -> Option<(u32, u32, f64)> {
+    match e {
+        Employer::College(p) => {
+            let r = w.college.as_ref().filter(|x| x.started && w.year > after)?.results.get(p)?;
+            let last = w.programs[p].seasons.iter().rev().find(|s| s.year == after)?;
+            Some((r.wins, r.losses, share(last.wins, last.losses)))
+        }
+        Employer::Nfl(t) => {
+            let s = w.nfl_season.as_ref().filter(|s| s.year > after)?;
+            let last = w.nfl_seasons.iter().rev().find(|x| x.team == t && x.year == after)?;
+            Some((*s.wins.get(t)?, *s.losses.get(t)?, share(last.wins, last.losses)))
+        }
+        Employer::HighSchool(h) => {
+            let r = w.hs_season.as_ref().filter(|_| w.year > after)?.results.get(h)?;
+            let last = w.high_schools[h].seasons.iter().rev().find(|x| x.year == after)?;
+            Some((r.wins, r.losses, share(last.wins, last.losses)))
+        }
+        Employer::Other(_) => None,
+    }
+}
+
+/// Whether people talk about head coach `c`'s job: his last season here
+/// left him in heat (`TALK_HEAT`), he has had his time (`TALK_SEASONS`) and
+/// no title here protects him, and this season hasn't quieted it. It is
+/// what the press, recruits, donors, his players and his staff see; his
+/// boss may be fine with him (`on` is the boss's seat).
+pub fn talked(w: &World, c: usize) -> bool {
+    let Some(last) = booked(w, c) else { return false };
+    if heat(w, c).unwrap_or(0.0) < TALK_HEAT {
+        return false;
+    }
+    let Some(job) = w.coaches[c].job else { return false };
+    if job.season_no(last.year) < TALK_SEASONS
+        || review::legacy(w, Team::from_employer(job.employer), c, last.year + 1) >= TALK_LEGACY
+    {
+        return false;
+    }
+    !pace(w, job.employer, last.year)
+        .is_some_and(|(won, lost, last)| won + lost >= TALK_GAMES && share(won, lost) >= last + TALK_BETTER)
+}
+
 /// Whether head coach `c`'s job past this season is in doubt: his seat is
-/// hot, or he is your interim head coach before the athletic director's
-/// call (summer start, question 2; `interim::is_interim`). What a
-/// coach's security reads (a recruit's "your job" and years here, a
-/// player's question about next year, a long promise's doubt, the staff's
-/// win-now lean), where the hot seat's own story and the boss's firings
-/// read `on`.
+/// hot, people talk about his job (`talked`), or he is your interim head
+/// coach before the athletic director's call (summer start, question 2;
+/// `interim::is_interim`). What a coach's security reads (a recruit's "your
+/// job" and years here, a player's question about next year, a long
+/// promise's doubt, the staff's win-now lean, the press's question), where
+/// the boss's firings read `on`.
 pub fn unsure(w: &World, c: usize) -> bool {
-    on(w, c) || super::interim::is_interim(w, c)
+    on(w, c) || super::interim::is_interim(w, c) || talked(w, c)
 }
 
 /// Whether program `p`'s head coach's job past this season is in doubt.
@@ -103,21 +192,23 @@ pub(crate) fn program_on(w: &World, p: usize) -> bool {
     w.programs.get(p).and_then(|x| x.head_coach).is_some_and(|c| on(w, c))
 }
 
-/// How a head coach reads his own seat, 0 (safe) to 1: his last two
-/// seasons against what was expected (1.5 × the last and 0.7 × the one
-/// before, falling to -0.3), and 1 once it has gone hot in public or while
-/// he is an interim playing for the job (`unsure`). What he
-/// weighs an offer by (`staff::weigh_offer`) and what an AI man's week
-/// carries (`folk::coach_life`).
+/// How a head coach reads his own seat, 0 (safe) to 1: 1 once it has gone
+/// hot in public or while he is an interim playing for the job; else his
+/// last season's heat here on the firing read's own bend, less while his
+/// first two seasons and his titles here still protect him, as they do in
+/// the review (`review::Read::chance`). What he weighs an offer by
+/// (`staff::weigh_offer`), what his assistants weigh theirs by, and what an
+/// AI man's week carries (`folk::coach_life`).
 pub(crate) fn feel(w: &World, c: usize) -> f64 {
-    if unsure(w, c) {
+    if on(w, c) || super::interim::is_interim(w, c) {
         return 1.0;
     }
-    let r = &w.coaches[c].recent;
-    let n = r.len();
-    let last = if n >= 1 { r[n - 1] } else { 0.0 };
-    let before = if n >= 2 { r[n - 2] } else { 0.0 };
-    clamp(-(1.5 * last + 0.7 * before) / 0.3, 0.0, 1.0)
+    let (Some(last), Some(job)) = (booked(w, c), w.coaches[c].job) else { return 0.0 };
+    let hot = bent(heat(w, c).unwrap_or(0.0));
+    let next = job.season_no(last.year + 1);
+    let grace = if next <= 2 { review::SEASON_2.exp() } else { 1.0 };
+    let titles = review::legacy(w, Team::from_employer(job.employer), c, last.year + 1);
+    hot * grace * (review::LEGACY * titles).exp()
 }
 
 /// An NFL owner's hurry, 0.6 (patient) to 1.4, from his patience (0-1),

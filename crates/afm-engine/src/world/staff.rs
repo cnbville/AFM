@@ -1299,6 +1299,11 @@ enum Eye {
     Search,
 }
 
+/// What a head coach's seat at its hottest adds to an offer his assistant
+/// weighs (the head coach's own way out weighs 0.03; proposed, not
+/// confirmed).
+const STAFF_SEAT: f64 = 0.025;
+
 /// The parts of the pull of opening `o` at `offer` for man `c` in `job`
 /// (11.13), as `eye` reads them, and where the money's part is among them.
 /// A search sees the job against his own by level, prestige, rung and pay,
@@ -1449,6 +1454,15 @@ fn pull_parts(w: &World, c: usize, o: Opening, job: Job, offer: f64, eye: Eye) -
     if job.role == Role::HeadCoach {
         let heat = hot_seat::feel(w, c);
         parts.push((0.03 * heat, say("a way out before his seat got hot")));
+    }
+    // His head coach's seat (lane PB3): men on a staff whose job is in doubt
+    // look around before the whole building is let go.
+    if his && job.role != Role::HeadCoach {
+        let head = super::folk::Team::from_employer(job.employer).head_coach(w);
+        if let Some(h) = head.filter(|&h| h != c) {
+            let hot = hot_seat::feel(w, h);
+            parts.push((STAFF_SEAT * hot, say("his head coach's job is in doubt")));
+        }
     }
     // His own ambitions (update 2, G5): a homecoming, a revenge shot, a
     // coach who means to retire where he is.
@@ -1634,16 +1648,12 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
     let ws = &w.nfl[t].win_share;
     let n = ws.len();
     let last = if n >= 1 { ws[n - 1] } else { 0.5 };
-    // The public bar you set (`folk::boss::public_bar`), in win shares.
-    let mut push = 0.0;
-    if market::is_you(w, c) {
-        push += 1.6 * super::folk::boss::public_bar(w, tenure);
-    }
+    // What you said in public is on the bar you're judged by (`bar::lift`).
     // A new owner did not hire the coach he found (logic lane L1): in his
     // first two seasons he reads him harder and gives him no grace.
     let first = w.coaches[c].job.map_or(w.year, |j| j.first_season());
     let fresh = super::pro::owners::not_his(w, t, w.year, first);
-    push += super::pro::owners::NOT_HIS * fresh;
+    let push = super::pro::owners::NOT_HIS * fresh;
     // The season against the club's bar (lane PB2, `staff/review.rs`).
     let Some(job) = w.coaches[c].job else { return };
     let mut judged = review::nfl(w, c, t, job, push);
@@ -1677,7 +1687,7 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
         // Kept after a year that nearly cost him the job: he starts the
         // next season on the hot seat, in public.
         hot_seat::carry(w, c, Employer::Nfl(t), p, false);
-        pay::nfl_kept(w, c, last);
+        pay::nfl_kept(w, c, last, judged.over());
         // His coordinators, each on his own side (lane PB5, `side_read`).
         let hot = hot_seat::on(w, c);
         let eye = side_read::eye_spread(w.coaches[c].evaluation());
@@ -3081,14 +3091,10 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     // The athletic director's own read error, in season shares.
     let sd = clamp(0.06 - 0.003 * (judgement - 10.0), 0.02, 0.1);
     let error = review::ERROR_HEAT * w.rng.normal(0.0, sd);
-    // Your own boss's trust in you and last year's goals (section 6), the
-    // public bar you set (the same season reads worse after a promise,
-    // `folk::boss::public_bar`, at the last season's weight) and the
-    // stories around him (S4), in season shares.
-    let mut push = super::folk::boss::review_push(w, c) + super::storylines::effects::review_push(w, c);
-    if market::is_you(w, c) {
-        push += 1.5 * super::folk::boss::public_bar(w, tenure);
-    }
+    // Your own boss's trust in you and last year's goals (section 6) and
+    // the stories around him (S4), in season shares. What you said in
+    // public is on the bar itself (`bar::lift`).
+    let push = super::folk::boss::review_push(w, c) + super::storylines::effects::review_push(w, c);
     // The season against the program's bar (lane PB2): the heat his
     // goodwill bank doesn't cover, what he had, his season in the job, his
     // titles here, the big games and his progress, read as the real
@@ -3256,9 +3262,14 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     // isn't a lame duck, and holds back the early extension a good record
     // would have brought (`kept_term`).
     let Some(k) = w.coaches[c].contract else { return };
-    let good = last > 0.03 || wp_last >= 0.6 || title;
+    // A good year is one over the program's bar (lane PB3): nine wins earn a
+    // new deal where a bowl is a good year and not where the playoff is the
+    // bar. A breakthrough earns it whatever is left on the old one.
+    let over = judged.over();
+    let good = over.map_or(last > 0.03 || wp_last >= 0.6, |x| x >= pay::REWARD_OVER) || title;
+    let leap = over.is_some_and(|x| x >= pay::BREAKTHROUGH);
     let under = read >= review::UNDER_READ;
-    let early = good && !under && (k.through - year <= 2 || pay::underpaid(w, c, k.salary));
+    let early = good && !under && (k.through - year <= 2 || leap || pay::underpaid(w, c, k.salary));
     if early || expired {
         let full = contract_years(w, p);
         let through = if under { year + kept_term(read, full) } else { (year + full).max(k.through) };
@@ -5085,8 +5096,10 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
         let win = if results[i].games() > 0 { results[i].win_pct() } else { 0.5 };
         let before = w.programs[i].collective.boosters();
         let mut rng: Rng = w.rng.fork();
-        let walk = super::folk::boss::booster_push(w, i);
         let athletic = program_earned(w, i);
+        let heat = w.bars.college.get(i).and_then(|b| b.seasons.last()).filter(|m| m.year == year);
+        let heat = heat.and_then(|m| m.heat).map_or(0.0, |h| hot_seat::bent(f64::from(h)));
+        let walk = super::folk::boss::booster_push(w, i) + program::BOOSTER_HEAT * heat;
         let level = program::update_collective(
             &mut w.programs[i],
             win,
