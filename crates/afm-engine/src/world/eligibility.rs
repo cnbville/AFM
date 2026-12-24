@@ -169,11 +169,20 @@ pub fn juco_open(p: &Person) -> bool {
 /// January owes it his fall before a four-year school can sign him: the
 /// NCAA asks a "4-2-4" transfer to graduate from the junior college and a
 /// year to pass since he left his first school (Bylaw 14.5.6). His last
-/// row in `college_staff` is the last fall he spent on a college roster; a
-/// first-year has none before his first.
+/// row in `college_staff` is the last fall he spent on a college roster,
+/// and it has to be at a junior college he has been to since his last
+/// four-year school: one who went up in January and came back down by
+/// summer owes a new fall. A man who never went up owes none.
 pub fn juco_player(p: &Person, programs: &[super::program::Program]) -> bool {
     let juco = |c: usize| programs.get(c).is_some_and(|x| x.division == Division::JUCO);
-    p.stage == Stage::College && p.college.is_some_and(juco) && p.college_staff.last().is_none_or(|s| juco(s.1))
+    if p.stage != Stage::College || !p.college.is_some_and(juco) {
+        return false;
+    }
+    let last = p.college_staff.last().map(|s| s.1);
+    match p.path.iter().rposition(|&c| !juco(c)) {
+        Some(up) => last.is_some_and(|c| p.path[up + 1..].contains(&c)),
+        None => last.is_none_or(juco),
+    }
 }
 
 /// Seasons he has left to play at `division` from `season` on, this one

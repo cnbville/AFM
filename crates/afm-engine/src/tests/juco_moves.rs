@@ -66,8 +66,14 @@ fn a_man_who_comes_down_plays_his_fall_before_he_moves_up() {
     let up = man(&mut w, &[juco, big], &[juco], 1);
     // A first-year who enrolled in June has no fall behind him yet.
     let first = man(&mut w, &[juco], &[], 0);
+    // One went up in January after a junior college fall and came straight
+    // back down, to another junior college: that fall was before he went up.
+    let other =
+        (0..w.programs.len()).find(|&j| j != juco && w.programs[j].division == Division::JUCO).expect("a second one");
+    let bounced = man(&mut w, &[juco, big, other], &[juco], 1);
     let is = |i: usize| eligibility::juco_player(&w.people[i], &w.programs);
     assert_eq!([fresh, own, after, up, first].map(is), [false, true, true, false, true]);
+    assert!(!is(bounced));
     // Every reader says the same: the coaches' calls, the board and the
     // recruit's file.
     let mover = |i: usize| movers::mover(&w, &w.people[i]);
