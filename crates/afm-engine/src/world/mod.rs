@@ -121,6 +121,7 @@ pub mod school_choice;
 pub mod scoreboard;
 pub mod scouting;
 pub(crate) mod season;
+mod season_dates;
 pub mod season_page;
 pub mod seat;
 pub mod seat_names;
