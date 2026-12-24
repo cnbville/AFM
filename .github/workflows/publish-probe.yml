@@ -10,51 +10,42 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 200
+          fetch-depth: 300
           ref: main
       - env:
           GH_TOKEN: ${{ github.token }}
           R: ${{ github.repository }}
           OLD: c51f78c4496e23ee74515067c9e829b5cf543b3b
+          MID: 4b280a3e24494714789bee0d5b1fe6b98327b86a
         run: |
           set +e
-          show() { grep -iE '^HTTP|x-accepted|"message"' out.txt; grep -v '^$' err.txt; }
-          id() { sed -n '/^{/,$p' out.txt | jq -r '.id // empty' 2>/dev/null; }
-          made=()
-          try() { # name, extra fields: a private draft
-            local n=$1; shift
-            echo "=== $n: $*"
-            gh api -i -X POST "repos/$R/releases" -f tag_name="probe-$n-${{ github.run_id }}" -F draft=true -f name=probe "$@" > out.txt 2> err.txt
-            show; last=$(id); [ -z "$last" ] || { made+=("$last"); echo "made draft $last"; }
-          }
-          try b1257 -f target_commitish=$OLD
-          try b1244 -f target_commitish=f38098d7402ee24330183097297139a609a5dc97
-          try b1280 -f target_commitish=4518fb5c3fd30ac13041accf606d26403b76472f
-          try b1287 -f target_commitish=3bcc9864bbdc459184c47b521df7930df6b4ba62
-          try b1295 -f target_commitish=4b280a3e24494714789bee0d5b1fe6b98327b86a
-          try onmain -f target_commitish=main
-          echo "=== edit that draft: aim it at the old commit"
-          gh api -i -X PATCH "repos/$R/releases/$last" -f target_commitish=$OLD > out.txt 2> err.txt; show
-          echo "=== upload to it"
+          HEAD=$(git rev-parse HEAD); echo "main is $HEAD"
           echo hi > probe.txt
-          curl -s -o out.txt -w 'HTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: text/plain' --data-binary @probe.txt "https://uploads.github.com/repos/$R/releases/$last/assets?name=probe.txt"
-          echo "=== push a tag at the old commit with git, then a release on it"
-          t="probe-tagged-${{ github.run_id }}"
-          git push origin "$OLD:refs/tags/$t" 2>&1 | tail -4
-          gh api -i -X POST "repos/$R/releases" -f tag_name="$t" -F draft=true -f name=probe > out.txt 2> err.txt; show; last=$(id); [ -z "$last" ] || made+=("$last")
-          echo "=== the same tag, aimed at the old commit"
-          gh api -i -X POST "repos/$R/releases" -f tag_name="$t" -f target_commitish=$OLD -F draft=true -f name=probe > out.txt 2> err.txt; show
-          sed -n '/^{/,$p' out.txt | jq -r '.target_commitish' ; last=$(id); [ -z "$last" ] || made+=("$last")
-          echo "=== make a tag at the old commit through the API"
-          gh api -i -X POST "repos/$R/git/refs" -f ref="refs/tags/$t-api" -f sha=$OLD > out.txt 2> err.txt; show
-          git push origin ":refs/tags/$t-api" 2>&1 | tail -1
-          echo "=== say again that the current latest release is latest (changes nothing)"
-          cur=$(gh api "repos/$R/releases/latest" --jq .tag_name); echo "latest is $cur"
-          gh release edit "$cur" --repo "$R" --latest; echo "exit $?"
-          for i in "${made[@]}"; do gh api -X DELETE "repos/$R/releases/$i" && echo "draft $i deleted"; done
-          git push origin ":refs/tags/$t" 2>&1 | tail -1
+          one() { # case, round, tag first (sha or -), target (sha or -), extra gh flags
+            local t="probe-$1-$2-${{ github.run_id }}" a=() ; local tagat=$3 target=$4; shift 4
+            [ "$tagat" = - ] || git push -q origin "$tagat:refs/tags/$t" 2>&1
+            [ "$target" = - ] || a+=(--target "$target")
+            e=$(gh release create "$t" probe.txt --repo "$R" --latest=false --title probe --notes probe "${a[@]}" "$@" 2>&1); rc=$?
+            line=$(gh release view "$t" --repo "$R" --json targetCommitish,isDraft --jq '[.targetCommitish,.isDraft]|@tsv' 2>/dev/null)
+            echo "RESULT $t rc=$rc [$line] $([ $rc = 0 ] || echo "$e")"
+            gh release delete "$t" --repo "$R" --yes > /dev/null 2>&1
+            [ "$tagat" = - ] && [ "$*" = --draft ] || git push -q origin ":refs/tags/$t" 2>&1
+          }
+          for r in 1 2 3 4 5; do
+            one A-notag-old $r - $OLD --draft
+            one B-tag-old $r $OLD $OLD --draft
+            one C-tag-notarget $r $OLD - --draft
+            one D-tag-mid $r $MID $MID --draft
+            one E-tag-head $r $HEAD $HEAD --draft
+          done
+          for r in 1 2; do
+            one F-public-notag-old $r - $OLD --prerelease
+            one G-public-tag-old $r $OLD $OLD --prerelease
+            one H-public-tag-notarget $r $OLD - --prerelease
+          done
+          git ls-remote --tags origin 'probe-*'
           exit 0
