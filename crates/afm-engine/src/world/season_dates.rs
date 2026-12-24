@@ -134,7 +134,8 @@ pub(super) const D3: Habits = Habits {
     other_fourth: 0.0,
     other_late: 1.0,
     other_end: 0.7,
-    open_late: [0.0, 5.0],
+    // One team in twenty really opens a week late.
+    open_late: [1.2, 5.0],
     open_early: [0.0, 0.3, 0.1, 0.0],
     open_twice: 3.0,
 };

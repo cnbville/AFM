@@ -52,22 +52,24 @@ fn road_and_home_games_come_in_real_runs() {
         w.college_prev = w.college.take();
         w.college = Some(new_season(&w));
         let y = w.year;
+        let games = &w.college.as_ref().unwrap().games;
+        for p in w.programs.iter().filter(|p| p.fields_games(y)) {
+            let on = |g: &&crate::world::schedule::Game| g.involves(p.id);
+            // Tuesday to Monday belongs to the Saturday between.
+            let week = |d: Date| w.dates.cfb_weeks.iter().rposition(|s| s.add(-4) <= d);
+            let mut weeks: Vec<usize> = games.iter().filter(on).filter_map(|g| week(g.date)).collect();
+            weeks.sort_unstable();
+            let by = p.division.name();
+            let o = opened.entry((by, y)).or_default();
+            let after = weeks[0].saturating_sub(first_week(p.division, y));
+            o[after.min(2)] += 1;
+            o[3] = o[3].max(weeks.windows(2).map(|k| (k[1] - k[0]).saturating_sub(1)).max().unwrap_or(0));
+            if after > (p.division != Division::FBS) as usize {
+                late.push(format!("{} ({by}, {y}): {weeks:?}", p.real_name));
+            }
+        }
         if y >= SPAN.0 {
-            let games = &w.college.as_ref().unwrap().games;
             for p in w.programs.iter().filter(|p| p.fields_games(y)) {
-                let on = |g: &&crate::world::schedule::Game| g.involves(p.id);
-                // Tuesday to Monday belongs to the Saturday between.
-                let week = |d: Date| w.dates.cfb_weeks.iter().rposition(|s| s.add(-4) <= d);
-                let mut weeks: Vec<usize> = games.iter().filter(on).filter_map(|g| week(g.date)).collect();
-                weeks.sort_unstable();
-                let by = p.division.name();
-                let o = opened.entry((by, y)).or_default();
-                let after = weeks[0].saturating_sub(first_week(p.division, y));
-                o[after.min(2)] += 1;
-                o[3] = o[3].max(weeks.windows(2).map(|k| k[1] - k[0] - 1).max().unwrap_or(0));
-                if after > (p.division != Division::FBS) as usize {
-                    late.push(format!("{} ({by}, {y}): {weeks:?}", p.real_name));
-                }
                 let level = match (p.division, tier(&w, p.id, y)) {
                     (_, 0) => "Power 4",
                     (Division::FBS, _) => "Group of 5",
@@ -130,8 +132,13 @@ fn road_and_home_games_come_in_real_runs() {
     for ((by, y), o) in &opened {
         let teams = (o[0] + o[1] + o[2]) as f64;
         let (second, later) = match *by {
-            "FBS" => (0.015, 0.0),
-            _ => (1.0, 0.01),
+            "FBS" => (0.02, 0.0),
+            // Real: 3.5% and 5%.
+            "FCS" => (0.08, 0.01),
+            "D3" => (0.12, 0.01),
+            // Real: one to six in a hundred, and one in two to one in four
+            // with a week to spare (2024 on).
+            _ => (0.55, 0.01),
         };
         assert!(o[1] as f64 <= second * teams, "{by} {y}: {} teams open a week late", o[1]);
         assert!(o[2] as f64 <= later * teams, "{by} {y}: {} teams open later still", o[2]);
