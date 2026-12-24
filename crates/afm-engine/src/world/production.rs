@@ -26,7 +26,7 @@ use std::collections::HashMap;
 /// Draft grade points a spread of production is worth on a board (the size
 /// that sends the country's best seasons into round one as often as real
 /// drafts do, `data/real-world/production_draft.json`).
-pub const DRAFT_POINTS: f64 = 1.6;
+pub const DRAFT_POINTS: f64 = 2.5;
 
 /// How a man with next to no snaps reads, in spreads, and how much of a full
 /// season that prior weighs: the less he has played, the more it counts.
@@ -311,18 +311,20 @@ mod tests {
     fn a_season_adds_up_as_the_award_voters_add_it() {
         use crate::world::college::{Line, award_stats};
         // The same line in the season's box score and in the stat book.
-        let mut box_score = Line::default();
-        box_score.pass_yds = 3400.0;
-        box_score.pass_td = 31;
-        box_score.int_thrown = 7;
-        box_score.rush_yds = 410.0;
-        box_score.rush_td = 5;
-        box_score.rec_yds = 12.0;
-        box_score.tackles = 61;
-        box_score.sacks = 8.5;
-        box_score.tfl = 13.0;
-        box_score.ints = 3;
-        box_score.pbus = 9;
+        let box_score = Line {
+            pass_yds: 3400.0,
+            pass_td: 31,
+            int_thrown: 7,
+            rush_yds: 410.0,
+            rush_td: 5,
+            rec_yds: 12.0,
+            tackles: 61,
+            sacks: 8.5,
+            tfl: 13.0,
+            ints: 3,
+            pbus: 9,
+            ..Default::default()
+        };
         let book = |k: Stat| match k {
             Stat::PassYds => 3400.0,
             Stat::PassTd => 31.0,

@@ -37,6 +37,7 @@ pub mod decisions;
 pub mod desk;
 pub mod dev_gap;
 pub mod developer;
+pub mod draft_case;
 pub mod draft_scale;
 pub(crate) mod early_entry;
 pub mod editor;
@@ -157,6 +158,7 @@ use rayon::prelude::*;
 use crate::career::{Step, first_year_adjustment};
 use crate::player::{Level, Player, PlayingTime, ProspectOptions, generate_prospect};
 use crate::rng::{Rng, clamp};
+use crate::roots;
 use background::{Background, BackgroundSeed, Family, apply_background, generate_background, generate_family};
 use coach::Coach;
 use data::Division;
@@ -461,14 +463,17 @@ pub struct DraftRead {
     pub score: f64,
     pub round: u32,
     /// What the grade is made of, in its own points (Cain, 2026-12-24): his
-    /// film (what he can do now), his production and what he can still
-    /// learn. Nothing in a file from before the parts were kept.
+    /// film (what he can do now), his production, what he can still learn
+    /// and, in an open career, his tests (`outlook::tests`). Nothing in a
+    /// file from before the parts were kept.
     #[serde(default)]
     pub film: f32,
     #[serde(default)]
     pub made: f32,
     #[serde(default)]
     pub room: f32,
+    #[serde(default)]
+    pub tests: f32,
 }
 
 /// When a recruit makes up his mind (T5.2): a commitment wave before the
@@ -2407,22 +2412,41 @@ impl World {
         self.people.par_extend(kids.par_iter().enumerate().map(|(k, &(s, hs, seed))| {
             new_kid(seed_world, &states[s], s, &schools[hs], hs, seed, first_id + k as u32, age, year, None)
         }));
+        self.learn_openly(start);
         // The family weighs football at 14 (HS2): a few leave the school
         // they were drawn to for a stronger football school.
         school_choice::choose(self, start);
         self.draw_home_ties(start);
         self.place_new_class(start);
-        self.learn_openly(start);
     }
 
-    /// The people from `start` on join an open career: from their first day
-    /// they learn without a ceiling and are judged without one.
+    /// The boys from `start` on join an open career: his past sets where he
+    /// starts, and from his first day he learns without a ceiling and is
+    /// judged without one.
     fn learn_openly(&mut self, start: usize) {
         if self.open_development() {
-            for p in &mut self.people[start..] {
-                p.player.learning.get_or_insert_default();
-            }
+            let states = &self.states;
+            self.people[start..].par_iter_mut().for_each(|p| {
+                roots::start(&mut p.player, states[p.home_state].culture, p.family.bloodline, roots::Road::Football);
+            });
         }
+    }
+
+    /// Your career starts with Open development (Cain, 2026-12-24): from
+    /// today every player learns without a ceiling. The ratings he has stay,
+    /// a past is drawn to fit them, and a skill project of the years before
+    /// ends, so it takes none of his coaches' time.
+    pub fn start_open_development(&mut self) {
+        let Some(career) = &mut self.career else { return };
+        career.open_development = true;
+        for p in &mut self.people {
+            crate::progression::end_project(&mut p.player);
+        }
+        let stands = roots::stand(self.people.iter().map(|p| &p.player));
+        let states = &self.states;
+        self.people.par_iter_mut().zip(stands).for_each(|(p, stands)| {
+            roots::recall(&mut p.player, states[p.home_state].culture, p.family.bloodline, stands);
+        });
     }
 
     /// A boy out of another sport who comes out for football at your
@@ -2438,7 +2462,7 @@ impl World {
         class_of: i32,
         key: u64,
         pos: crate::positions::Position,
-        built: &[crate::attributes::Attr],
+        (built, plays): (&[crate::attributes::Attr], Option<crate::training::offseason::Sport>),
         z: f64,
     ) -> usize {
         use crate::attributes::{Attr, Category};
@@ -2463,12 +2487,18 @@ impl World {
         p.name = name.to_string();
         p.ethnicity = ethnicity;
         p.class_of = class_of;
+        let open = self.open_development();
+        if open {
+            // He begins today: his start says what he never learned.
+            let culture = self.states[p.home_state].culture;
+            roots::start(&mut p.player, culture, p.family.bloodline, roots::Road::Other(plays));
+        }
         let a = &mut p.player.attributes;
         for x in Attr::ALL {
             let v = a.get(x);
             if built.contains(&x) {
                 a.set(x, (v + 6.0).min(crate::attributes::RATING_BOUND));
-            } else if !matches!(x.category(), Category::Physical | Category::Mental) {
+            } else if !open && !matches!(x.category(), Category::Physical | Category::Mental) {
                 // Football skills he never learned.
                 a.set(x, (v * 0.8).max(1.0));
             }
@@ -2486,7 +2516,6 @@ impl World {
             self.high_schools[hs].roster.push(start);
         }
         self.draw_home_ties(start);
-        self.learn_openly(start);
         start
     }
 

@@ -1710,7 +1710,7 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
         let camp = block == Block::Camp;
         let hurt = w.training.hurt_on(p.id, day).is_some_and(|h| h.from <= day);
         let worked = if hurt { classroom(&base, &[1.0; FAMILIES], 1.0) } else { base };
-        let days = Days { passed: base, worked, own };
+        let days = Days { passed: base, worked, own, around: Default::default() };
         let games = if block == Block::Season && !hurt { played / blocks[block as usize].max(1) as f64 } else { 0.0 };
         if coaches && amount > 0.0 {
             let restricted = own_week(week, &plan, hurt, false);
@@ -1730,7 +1730,7 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
             let _ = history.settle(&mut attrs[1], lesson);
         }
         for a in &mut attrs {
-            skill_week(p.position, a, rating, &g, age, &days, games);
+            skill_week((p.position, history.past()), a, rating, &g, age, &days, games);
         }
     });
     if year.is_some() && result.len() < years as usize {
@@ -2048,6 +2048,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     let mut craft_minutes: HashMap<usize, (f64, f64)> = HashMap::new();
     let (spots, homes) =
         if open { (super::hours::team_spots(w, &st.roster), super::hours::homes(w, d)) } else { Default::default() };
+    let firm = if open { super::lived::firm(w, crate::world::folk::Team::seat(w)) } else { 1.0 };
     for &i in &st.roster {
         let id = w.people[i].player.id;
         if open && super::instruction::given(&w.people[i].player, d.0) {
@@ -2240,6 +2241,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                     passed: b,
                     worked: if hurt || pulled { super::instruction::classroom(&b, &r, 1.0) } else { s },
                     own: own_hours.map_or(1.0, |h| h.worth()),
+                    around: super::lived::Around::of(spots.get(&i).copied(), firm),
                 };
                 let Ok((receipt, gain)) = super::instruction::land_week(
                     &mut p.player,

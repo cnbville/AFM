@@ -1263,7 +1263,8 @@ pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx)
         Src::Other(_) => 1.0,
     };
     let made = DRAFT_POINTS * numbers * ctx.production.made(p.player.id);
-    let grade = now + q * (pot - now) + made + gift_pts - competition_discount(division) - flags(p) + word;
+    let tests = crate::outlook::tests(&p.player, pos, err[PHYSICAL] / prec[PHYSICAL]);
+    let grade = now + q * (pot - now) + made + tests + gift_pts - competition_discount(division) - flags(p) + word;
     let var = now_var * (1.0 - q) * (1.0 - q) + q * q / pot_prec;
     // The character read: the services' talk only, if nobody asked.
     let risk = if risk_prec > 0.0 {

@@ -20,6 +20,7 @@
 pub mod days;
 pub mod hours;
 pub mod instruction;
+pub mod lived;
 pub mod offseason;
 pub mod plan;
 pub mod practice;
@@ -284,6 +285,7 @@ impl Train {
         GrowthCtx {
             project,
             aptitude: crate::development::aptitude_lean(personality.traits.aptitude),
+            level: self.level(),
             cost_mask: project.map_or(0, |a| crate::progression::cost_mask(self.position(), a)),
             coaching_boost: 0.5 + y.coach as f64 / 250.0,
             physical_boost: 0.5 + if y.pcoach == 0 { y.coach } else { y.pcoach } as f64 / 250.0,
@@ -428,7 +430,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     let mut gave: Vec<(Attr, f64)> = Vec::new();
     let played = p.learning.map(|_| crate::open_learning::EVERYDAY_YEAR * g.learning(p.train.age_now()));
     for a in Attr::ALL {
-        let lesson = played.filter(|_| crate::open_learning::teachable(a) && defers(p.position, a));
+        let lesson = played.filter(|_| crate::open_learning::drilled(a) && defers(p.position, a));
         if lesson.is_none() && !deferred(p, a) {
             continue;
         }
@@ -438,7 +440,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
             continue;
         }
         if let Some(year) = lesson {
-            attrs.set(a, crate::open_learning::everyday(a, attrs.get(a), year * g.snaps(a) * extra, 0.0));
+            attrs.set(a, crate::open_learning::everyday(attrs.get(a), year * g.snaps(a) * extra, 0.0));
             continue;
         }
         let af = growth_age_factor(dev_age, a.profile().growth_window);

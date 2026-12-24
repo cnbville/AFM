@@ -578,7 +578,7 @@ fn exhausted(p: &Person, programs: &[Program], draft_year: i32) -> bool {
 }
 
 /// How many picks the public's projected rounds are cut from.
-fn read_slots(w: &World) -> usize {
+pub(crate) fn read_slots(w: &World) -> usize {
     (PIPELINE.draft_picks * w.options.scale).round().max(1.0) as usize
 }
 
@@ -651,11 +651,13 @@ pub(crate) fn public_read(
         .sum();
     let film = rep.overall + tape_lean - competition_discount(division);
     let room = (0.25 + 0.2 * youth) * (rep.potential - rep.overall);
+    let tests = crate::outlook::tests(seen, seen.position, 0.0);
     super::DraftRead {
-        grade: film + room + made - flags,
+        grade: film + room + made + tests - flags,
         film: film as f32,
         made: made as f32,
         room: room as f32,
+        tests: tests as f32,
         ..Default::default()
     }
 }

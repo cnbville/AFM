@@ -9,11 +9,12 @@ use afm_engine::calendar::date_text;
 use afm_engine::calendar::iso;
 use std::collections::HashMap;
 
+use afm_engine::attributes::Attr;
 use afm_engine::body::body_now;
 use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness};
 use afm_engine::level_rating::Standing;
 use afm_engine::player::Level;
-use afm_engine::positions::Position;
+use afm_engine::positions::{Position, weight};
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::desk::Head;
 use afm_engine::world::records::{Book, RECORD_STATS, STREAKS, Scope};
@@ -805,6 +806,80 @@ fn position_fit(w: &World, k: usize) -> Vec<Value> {
         .collect()
 }
 
+/// Why he stands where he does in the coming draft: the four parts of the
+/// public's grade (`draft_case`).
+fn draft_case(w: &World, k: usize) -> Value {
+    afm_engine::world::draft_case::of(w, k).map_or(Value::Null, |c| {
+        json!({
+            "year": c.year, "pos": c.position.name(), "place": c.place, "class": c.class,
+            "at_spot": c.at_spot, "spot": c.spot, "film": c.film, "made": c.made, "body": c.body,
+            "room": c.room, "on_film": c.on_film,
+        })
+    })
+}
+
+/// Where he comes from (open careers): what he did before high school, the
+/// points each part put him ahead or behind the typical boy at 14, and what
+/// is left of it today.
+fn roots(w: &World, k: usize) -> Value {
+    use afm_engine::training::offseason::Sport;
+    use afm_engine::world::background::Bloodline;
+    use afm_engine::world::legacy::and_list;
+    let p = &w.people[k];
+    let Some(past) = p.player.learning.as_ref().map(|l| l.past()).filter(|x| x.known()) else { return Value::Null };
+    let boy = matches!(p.stage, Stage::HighSchool | Stage::PrepSchool);
+    let mut rows: Vec<Value> = Vec::new();
+    let mut row = |text: String, points: f64| rows.push(json!({ "text": text, "points": points.round() as i32 }));
+    let began = past.began();
+    row(
+        match began {
+            0..=9 => format!("He began tackle football at {began}, earlier than most."),
+            10..=11 => format!("He began tackle football at {began}, about when most do."),
+            12..=13 => format!("He began tackle football at {began}, later than most."),
+            14 => "He first played tackle football in high school.".into(),
+            _ => format!("He took up football at {began}, after another sport."),
+        },
+        past.years(),
+    );
+    if began < 14 {
+        let good = past.coaches();
+        let words = match good {
+            x if x >= 0.5 => "His youth coaches were better than most.",
+            x if x <= -0.5 => "His youth coaches taught him less than most do.",
+            _ => "His youth coaches were about as good as most.",
+        };
+        row(words.into(), good);
+    }
+    match past.father() {
+        Bloodline::NflPlayer => row("His father played in the NFL.".into(), past.family()),
+        Bloodline::CollegePlayer => row("His father played in college.".into(), past.family()),
+        Bloodline::None => {}
+    }
+    if let Some(sport) = past.sport() {
+        let does = match (sport, boy) {
+            (Sport::Wrestling, true) => "He also wrestles".to_string(),
+            (Sport::Wrestling, false) => "He also wrestled in high school".into(),
+            (Sport::Track, true) => "He also runs track".into(),
+            (Sport::Track, false) => "He also ran track in high school".into(),
+            (s, true) => format!("He also plays {}", s.name()),
+            (s, false) => format!("He also played {} in high school", s.name()),
+        };
+        let taught: Vec<String> = Attr::ALL
+            .into_iter()
+            .filter(|&a| afm_engine::roots::shares(sport, a) && weight(p.player.position, a) > 0.0)
+            .map(|a| a.label().to_string())
+            .collect();
+        let gave = if taught.is_empty() { String::new() } else { format!(", which taught him {}", and_list(&taught)) };
+        row(format!("{does}{gave}. It took time from football."), past.split());
+    }
+    json!({
+        "rows": rows,
+        "start": past.at_start().round() as i32,
+        "from": began.max(14),
+        "left": past.left(f64::from(p.age_on(w.today))).round() as i32,
+    })
+}
+
 pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     let mut v = views::player(w, id)?;
     let k = views::person_index(w, id).ok_or("That player is no longer in football.")?;
@@ -855,6 +930,8 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["honors"] = json!(honors);
     v["nfl_awards"] = json!(nfl_awards);
     v["with_you"] = with_you(w, k);
+    v["draft_case"] = draft_case(w, k);
+    v["roots"] = roots(w, k);
     v["recruiting"] = recruiting(w, k);
     v["stage"] = json!(format!("{:?}", p.stage));
     v["listed"] = json!(desk::is_listed(w, id));

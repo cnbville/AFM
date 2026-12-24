@@ -305,18 +305,40 @@ fn grows(a: Attr) -> String {
     )
 }
 
+/// What moves a rating no coach drills in an open career
+/// (`open_learning::lived`).
+pub(crate) fn lives(a: Attr) -> &'static str {
+    match a {
+        Attr::Composure => "Close fourth quarters and playoff snaps build it.",
+        Attr::Toughness => {
+            "Practice in pads, playing hurt and coming back from an injury build it. A second big injury takes some."
+        }
+        Attr::Discipline => "Growing up, firm rules and what happens after a flag build it.",
+        Attr::Motor => "His shape, hard practices and the leaders in his room build it.",
+        Attr::Competitiveness => "A fight for his job, or a younger man passing him, builds it.",
+        Attr::Physicality => "Contact in practice and the weight room build it.",
+        _ => "",
+    }
+}
+
 /// The same for a taught skill in an open career: only work grows it, and
 /// nothing hidden stops it.
 fn grows_open(a: Attr) -> String {
     let pr = a.profile();
+    if open_learning::lived(a) {
+        return format!(
+            "{} No focus moves it. It moves most through 19 and less every year after, until only the biggest moments still count at 30. Age starts to take from it around {:.0}.",
+            lives(a),
+            pr.decline_age
+        );
+    }
     let how = match pr.group {
         AttributeGroup::Mental => "Meetings, film and games teach it",
         _ => "Practice and games teach it",
     };
-    let slow = if open_learning::moves(a) < 1.0 { " It moves slowly: much of it is who he is." } else { "" };
     let injury = if pr.injury_sensitive { " A major injury can take some of it for good." } else { "" };
     format!(
-        "{how}, and his weekly focus goes well past that. Good coaches and his own hours speed it up. He learns fastest through 19 and at half that speed from 30, and what nobody works on fades a little every year.{slow} Age starts to take from it around {:.0}.{injury}",
+        "{how}, and his weekly focus goes well past that. Good coaches and his own hours speed it up. He learns fastest through 19 and at half that speed from 30, and what nobody works on fades a little every year. Age starts to take from it around {:.0}.{injury}",
         pr.decline_age
     )
 }
@@ -536,6 +558,7 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
     // In an open career a season's luck and his results move his body and
     // his form, never a taught skill.
     let taught = w.open_development() && open_learning::teachable(a);
+    let lived = taught && open_learning::lived(a);
     if let Some(h) = row {
         for e in h.events.iter() {
             let s = match e {
@@ -593,7 +616,10 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
         } else if w.staff_focus(id) == Some(a) {
             v.push("His position coach's plan focuses on it".into());
         }
-        if let Some(own) = afm_engine::training::seat::hours_of(w, i).filter(|_| taught) {
+        if lived {
+            let story = afm_engine::training::lived::story(w, i);
+            v.extend(story.into_iter().find(|t| t.skill == a).map(|t| t.words));
+        } else if let Some(own) = afm_engine::training::seat::hours_of(w, i).filter(|_| taught) {
             let (his, most) = (hours::in_words(own.hours()), hours::in_words(own.typical));
             if his != most {
                 v.push(format!("He puts in about {his} hours a week on his own; most at his level do {most}"));
@@ -620,6 +646,7 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
     }
     if let Some(t) = views::team_of(w, p).filter(|&t| views::is_mine(w, t))
         && pr.coachability >= 0.35
+        && !lived
     {
         let tch = crate::lane_training::teacher(w, t, i);
         if let (Some(n), Some(words)) = (tch["name"].as_str(), tch["words"].as_str()) {

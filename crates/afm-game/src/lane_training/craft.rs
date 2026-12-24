@@ -437,6 +437,15 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
     Ok(v)
 }
 
+/// Whether a focus can go on a skill: six of them only move with what he
+/// goes through in an open career.
+pub(crate) fn drillable(w: &World, a: Attr) -> Result<(), String> {
+    if w.open_development() && afm_engine::open_learning::lived(a) {
+        return Err(format!("No drill moves {}. {}", a.label(), crate::lane_help::lives(a)));
+    }
+    Ok(())
+}
+
 /// Sets his points of emphasis from the screen's codes (topic 5): at most
 /// two, each a rating, or a flaw or tool at his spot. Returns the flaw he
 /// turned down, if any.
@@ -451,10 +460,11 @@ pub(super) fn set(w: &mut World, id: u32, codes: &[u8]) -> Result<Option<String>
         {
             return Err("That isn't a skill at his position.".into());
         }
-        if let Point::Rating(a) = pt
-            && !Attr::ALL.contains(&a)
-        {
-            return Err("No such skill.".into());
+        if let Point::Rating(a) = pt {
+            if !Attr::ALL.contains(&a) {
+                return Err("No such skill.".into());
+            }
+            drillable(w, a)?;
         }
         pts.push(pt);
     }

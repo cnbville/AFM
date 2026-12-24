@@ -48,7 +48,7 @@ fn the_fight_for_a_job_brings_hours_and_a_long_line_takes_them() {
     let w = legacy::seat("nfl");
     let i = w.training_team().unwrap().roster[0];
     let hours = |starts, gap, rival| {
-        let spot = Some(Spot { starts, gap, rival });
+        let spot = Some(Spot { starts, gap, rival, ..Default::default() });
         read(&w.people[i], Tier::Pro, w.year, Life { spot, ..Default::default() }).hours()
     };
     let near = Some(0);

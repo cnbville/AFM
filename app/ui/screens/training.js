@@ -910,7 +910,7 @@ playerTab("Development", {
     const fresh = cr.points.some((x) => x.note && x.stage > 0);
     const strip = `<div class="panel dv-strip"><div><span class="st-label">Growth</span><b>${trGrowth(d.growth)}</b></div><div><span class="st-label">This year's growth</span><b>${esc(d.year)}</b></div><div><span class="st-label">Practice</span><b>${esc(trCap(d.grade.words))}${d.grade.value ? ` · ${d.grade.value}` : ""}</b></div><div><span class="st-label">Load</span><b>${esc(trCap(d.load.level))}</b></div><div><span class="st-label">Practice role</span><b>${esc(d.role)}</b></div>${d.own ? `<div><span class="st-label">Own hours</span><b>${d.own.hours.toFixed(1)} a week</b></div>` : ""}</div>`;
     const subs = `<div class="dv-subline">${stTabs('class="sub" aria-label="Development"', DEV_SUBS.map((t) => [t, t + (t === "Progress" && fresh ? '<span class="dv-dot"></span>' : ""), { badge: t === "Focus" ? `${cr.set}/2` : null }]), sub.t, (t) => `data-act="tr-dvsub" data-t="${t}"`)}<span class="muted">${cr.set ? `${trPlural(cr.set, "focus point")} set by you` : cr.points.length ? "His position coach picks his focus" : "No focus yet"}</span></div>`;
-    const body = sub.t === "Progress" ? dvProgress(d) + dvOwn(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
+    const body = sub.t === "Progress" ? dvProgress(d) + dvOwn(d) + dvLived(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
     return `<div class="dv" data-pid="${d.id}">${strip}${subs}${body}</div>`;
   },
 });
@@ -1111,6 +1111,14 @@ function dvOwn(d) {
     <p class="bigline">${o.hours.toFixed(1)} hours a week</p><p class="sub">Most players at your level do about ${o.typical}. ${does}</p>
     ${rows ? `<div class="items">${rows}</div>` : ""}
     <div class="st-actions"><button class="st-btn small glass" data-act="pptalkmenu" data-id="${d.id}">Talk to him</button><button class="st-btn small glass" data-act="tr-dvsub" data-t="Plan">Extra sessions</button></div></div>`;
+}
+// The six no drill moves (open careers): your staff's read of each and what
+// moved it this season.
+function dvLived(d) {
+  if (!d.lived || !d.lived.length) return "";
+  const side = (k) => (k ? ` <span class="tag soft">${k > 0 ? "More" : "Less"} than most</span>` : "");
+  const rows = d.lived.map((s) => `<div class="attr"><span>${esc(s.label)}${side(s.pull)} <small class="muted">${esc(s.text)}</small></span>${range(s.read, "your position coach", { p: d.id, k: s.key })}</div>`).join("");
+  return `<div class="panel warm dv-lived"><h2>What he goes through <small>no drill moves these six, his seasons do</small></h2>${rows}</div>`;
 }
 // What a focus brings year by year (open careers), beside everyday work
 // alone.

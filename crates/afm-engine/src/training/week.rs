@@ -381,6 +381,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
         }
         career.last_instruction = Some(d);
         career.open_sessions.clear();
+        super::lived::training_room(w, d);
     }
     let y = w.dates.clone();
     let frames = Frames::new(w, &y);
@@ -585,7 +586,11 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     };
     // Where each man stands at his spot and what goes on at home move his
     // own hours (open careers).
-    let (spots, homes) = if open { (super::hours::spots(w), super::hours::homes(w, d)) } else { Default::default() };
+    let (spots, homes, firm) = if open {
+        (super::hours::spots(w), super::hours::homes(w, d), super::lived::Firm::read(w))
+    } else {
+        Default::default()
+    };
     let (people, programs, schools) = (&mut w.people, &w.programs, &w.high_schools);
     let training = &w.training;
     let others_hurt = &training.others_hurt;
@@ -788,6 +793,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                         },
                     )
                     .worth(),
+                    around: super::lived::Around::of(spots[i], firm.of(p)),
                 };
                 // Land injury weeks immediately, using the same single physical
                 // pass as the seat. The ordinary CPU balance can still wait.

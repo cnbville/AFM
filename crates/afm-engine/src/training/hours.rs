@@ -22,6 +22,7 @@ use crate::calendar::Date;
 use crate::calendar::text::date_text;
 use crate::player::{Personality, Trait};
 use crate::positions::{POSITION_COUNT, Position};
+use crate::world::folk::Team;
 use crate::world::folk::life::Event;
 use crate::world::people::Why;
 use crate::world::{Person, Stage, World};
@@ -63,18 +64,29 @@ pub fn natural(p: &Personality, tier: Tier) -> f64 {
 
 /// His place at his spot: whether he has a job, and how far (rating points)
 /// the nearest man is on the other side of the line.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Spot {
     pub starts: bool,
     pub gap: f32,
     /// That man, by his place in `World::people`; none where nobody else
     /// plays the spot.
     pub rival: Option<u32>,
+    /// A younger man has the job.
+    pub passed: bool,
+    /// How strong the best voice in his room is beside his own, 0 to 1
+    /// (`VOICE`), and whose it is.
+    pub led: f32,
+    pub leader: Option<u32>,
 }
+
+/// The `Trait::Leadership` a room's best voice speaks with at 0 and at 1.
+/// A man without a job is heard less.
+const VOICE: [f64; 2] = [8.0, 18.0];
+const UNHEARD: f64 = 0.8;
 
 impl Spot {
     /// How close the fight for the job is: 1 for an even one.
-    fn fight(self) -> f64 {
+    pub(super) fn fight(self) -> f64 {
         if self.rival.is_none() { 0.0 } else { (-f64::from(self.gap) / 4.0).exp() }
     }
 }
@@ -284,7 +296,7 @@ pub(crate) fn read(p: &Person, tier: Tier, year: i32, life: Life) -> Own {
 pub fn everyone(w: &World) -> Vec<Option<Own>> {
     let (spots, homes) = (spots(w), homes(w, w.today));
     let one = |(i, p): (usize, &Person)| {
-        let tier = match team(p)?.0 {
+        let tier = match place(team(p)?).0 {
             0 => Tier::High,
             1 => Tier::College,
             _ => Tier::Pro,
@@ -332,13 +344,23 @@ pub fn home_event(w: &World, id: u32, d: Date) -> Option<(Event, bool)> {
     mine.first().map(|h| (h.event, h.told))
 }
 
-/// The team a man plays for: its kind and its place in the world.
-fn team(p: &Person) -> Option<(u32, usize)> {
+/// The team a man plays for.
+pub(super) fn team(p: &Person) -> Option<Team> {
     match p.stage {
-        Stage::HighSchool | Stage::PrepSchool => Some((0, p.hs)),
-        Stage::College => Some((1, p.college?)),
-        Stage::Pro => Some((2, p.pro.as_ref()?.team?)),
+        Stage::HighSchool | Stage::PrepSchool => Some(Team::High(p.hs)),
+        Stage::College => Some(Team::College(p.college?)),
+        Stage::Pro => Some(Team::Nfl(p.pro.as_ref()?.team?)),
         _ => None,
+    }
+}
+
+/// A team's kind (0 a high school, 1 a program, 2 a club) and its place in
+/// the world.
+pub(super) fn place(t: Team) -> (u32, usize) {
+    match t {
+        Team::High(k) => (0, k),
+        Team::College(k) => (1, k),
+        Team::Nfl(k) | Team::Other(k) => (2, k),
     }
 }
 
@@ -348,23 +370,40 @@ type Row = (u64, f64, u32);
 
 fn row(w: &World, i: usize) -> Option<Row> {
     let p = &w.people[i];
-    let (kind, unit) = team(p)?;
+    let (kind, unit) = place(team(p)?);
     let key = (u64::from(kind) << 32 | unit as u64) * POSITION_COUNT as u64 + p.player.position.index() as u64;
     Some((key, p.player.overall(), i as u32))
 }
 
 /// Lines every spot up as its coaches do, by rating, and gives each man his
 /// place in it.
-fn line_up(mut rows: Vec<Row>, mut give: impl FnMut(usize, Spot)) {
+fn line_up(w: &World, mut rows: Vec<Row>, mut give: impl FnMut(usize, Spot)) {
     rows.par_sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+    let man = |m: &Row| &w.people[m.2 as usize].player;
     for men in rows.chunk_by(|a, b| a.0 == b.0) {
         let spot = Position::ALL[(men[0].0 % POSITION_COUNT as u64) as usize];
         let jobs = crate::league::depth_slots(spot).starters;
+        // The two strongest voices in the room: the first one hears the other.
+        let mut voices = [None::<(f64, u32)>; 2];
+        for (k, m) in men.iter().enumerate() {
+            let voice = man(m).personality.traits.get(Trait::Leadership) * if k < jobs { 1.0 } else { UNHEARD };
+            if voices[0].is_none_or(|v| voice > v.0) {
+                voices = [Some((voice, m.2)), voices[0]];
+            } else if voices[1].is_none_or(|v| voice > v.0) {
+                voices[1] = Some((voice, m.2));
+            }
+        }
         for (k, m) in men.iter().enumerate() {
             let starts = k < jobs;
             let other = if starts { men.get(jobs) } else { men.get(jobs - 1) };
             let gap = other.map_or(0.0, |o| (m.1 - o.1).abs()) as f32;
-            give(m.2 as usize, Spot { starts, gap, rival: other.map(|o| o.2) });
+            let passed = !starts && other.is_some_and(|o| man(o).age < man(m).age);
+            let leader = voices.into_iter().flatten().find(|v| v.1 != m.2);
+            let led = leader.map_or(0.5, |v| ((v.0 - VOICE[0]) / (VOICE[1] - VOICE[0])).clamp(0.0, 1.0)) as f32;
+            give(
+                m.2 as usize,
+                Spot { starts, gap, rival: other.map(|o| o.2), passed, led, leader: leader.map(|v| v.1) },
+            );
         }
     }
 }
@@ -373,14 +412,14 @@ fn line_up(mut rows: Vec<Row>, mut give: impl FnMut(usize, Spot)) {
 pub(crate) fn spots(w: &World) -> Vec<Option<Spot>> {
     let rows = (0..w.people.len()).into_par_iter().filter_map(|i| row(w, i)).collect();
     let mut out = vec![None; w.people.len()];
-    line_up(rows, |i, s| out[i] = Some(s));
+    line_up(w, rows, |i, s| out[i] = Some(s));
     out
 }
 
 /// The same for one team's men.
 pub(crate) fn team_spots(w: &World, roster: &[usize]) -> HashMap<usize, Spot> {
     let mut out = HashMap::with_capacity(roster.len());
-    line_up(roster.iter().filter_map(|&i| row(w, i)).collect(), |i, s| {
+    line_up(w, roster.iter().filter_map(|&i| row(w, i)).collect(), |i, s| {
         out.insert(i, s);
     });
     out

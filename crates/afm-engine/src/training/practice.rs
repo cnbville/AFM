@@ -385,7 +385,7 @@ pub fn run(
             // The team against itself: the defense he faces is his own
             // team's (item 5 in practice).
             let w = (PRACTICE_RESULTS * stand) as f32;
-            for (id, m) in crate::results::evidence(level, &stats, [side, side]) {
+            for (id, m) in crate::results::evidence(level, &stats, [side, side], false) {
                 let e = out.results.entry(id).or_default();
                 e.practice = true;
                 e.opp = m.opp;

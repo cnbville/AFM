@@ -341,6 +341,12 @@ pub fn generate_background(seed: BackgroundSeed, rng: &mut Rng) -> (Background, 
     (bg, structure)
 }
 
+/// Who played football before him: one father in 25 in college, one in 200
+/// in the NFL.
+pub(crate) fn bloodline(rng: &mut Rng) -> Bloodline {
+    rng.weighted(&[(Bloodline::None, 0.955), (Bloodline::CollegePlayer, 0.04), (Bloodline::NflPlayer, 0.005)])
+}
+
 pub fn generate_family(bg: &Background, structure_hint: Option<FamilyStructure>, rng: &mut Rng) -> Family {
     let structure = structure_hint.unwrap_or(if bg.home_stability > 0.6 {
         FamilyStructure::TwoParents
@@ -364,8 +370,7 @@ pub fn generate_family(bg: &Background, structure_hint: Option<FamilyStructure>,
         (ParentStyle::SocialMedia, 0.18),
         (ParentStyle::Absent, if structure == FamilyStructure::Foster { 0.5 } else { 0.08 }),
     ]);
-    let bloodline =
-        rng.weighted(&[(Bloodline::None, 0.955), (Bloodline::CollegePlayer, 0.04), (Bloodline::NflPlayer, 0.005)]);
+    let bloodline = bloodline(rng);
     let own_wants = Wants {
         money: rng.range(0.05, 0.3),
         close_to_home: rng.range(0.03, 0.25),

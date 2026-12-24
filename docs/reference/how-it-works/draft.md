@@ -15,6 +15,8 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 - Does a team with a young franchise QB draft another early? Rarely: need is -8 when its best QB is 82+ and 30 or younger, on the depth chart or on the league's read of his tape, numbers and name, or when he made a Pro Bowl in either of his last two seasons, read once when the draft opens (`career::need_planned`, `FRANCHISE_QB`; `recruiting::franchise_qb`, `DraftRun::franchise`; the public mocks the same), and the QB position value is gated by need (`draft_value`, `qb_gate`). Before 2026-12-24 a 27-year-old Pro Bowl starter rated 81 left his club reading a need, and on the seed 651 world the Eagles took a quarterback in round 2 in 32 of 40 drafts (0.82 a draft behind a Pro Bowl starter 31 or younger, real about 0.15: Mills 2021, Hooker 2023, Milroe 2025).
 - Does the combine change a prospect's grade? Not by a flat shift. It adds shared measurements to every club's file, so a club that barely saw him learns a lot (`world/pro/scouts.rs`, `combine`; `world/recruiting.rs`, `combine`).
 - Do freak athletes go early? Yes: +2.0 grade points per full Dynamic Link once he has tested (1.0 on film) (`world/pro/scouts.rs`, `read`, `DRAFT_GIFT`).
+- Does his production count? Yes, in every career: 2.5 grade points a spread over the typical starter at his spot, his last season most (`world/production.rs`, `DRAFT_POINTS`; "Production", below).
+- What is a grade made of? Four things: his film, his production, his tests and body, and what he can still learn. His page shows his place at his position by each ("Where he stands for the draft"; `world/draft_case.rs`).
 - Do small-school players get marked down? Yes: FCS -1, D2/JUCO -5, NAIA -6, D3 -7 grade points, and film reads 1.2× or 1.5× noisier (`world/pro/scouts.rs`, `competition_discount`, `read`).
 - Do red flags cost picks? -4 per suspension, -8 per dismissal in every grade; character worry costs up to a few more; very bad reads go on the do-not-draft list (`career.rs`, `PIPELINE.red_flag_discount`; `scouts.rs`, `board_from`).
 - Do service academy players go straight to the pros? Only when the rule of their draft year lets them. Otherwise a drafted graduate serves his active duty first while the club holds his rights, and clubs mark him down for the wait. See "Academy graduates" (`world/ncaa.rs`, `active_first`, `reserve_places`; `world/recruiting.rs`, `service_years`).
@@ -44,7 +46,8 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 - Who: college players 3+ years out of high school, not at a junior college.
 - Pro position: pro scouts project him at his best NFL position, weighed against an NFL club's room: the men they read that December by position against each position's places on a 53 (`league::depth_slots`), read as one class of 25 with his own place left out (`athlete::pro_open`, `better_position_in`; `recruiting.rs`, `draft_reads`); he moves there on draft morning (`draft_begin`). Before 2026-12-22 they weighed fit alone and listed about 2% of the class's guards at tackle and 1.7% of its defensive tackles on the edge, and almost none the other way (the class sim, `career.rs`, does the same against the men listed so far). Sizes proposed, not confirmed.
 - Read: `scout_player` at accuracy 13 (8 for a small-school player whose stats footprint flagged him) on his projected self (`scouting.rs`, `scout_player`). The code comment calls the flagged read "truer", but a lower accuracy in `scout_player` gives a wider error.
-- Grade = overall + (0.25 + 0.2 × youth) × (potential - overall) - competition discount - red flags; youth = clamp((23 - age)/3, 0, 1).
+- Grade = film + production + room - red flags, and in an open career + his tests (`recruiting.rs`, `public_read`; [open-development.md](open-development.md), "What others see in him"; in a standard career his ceilings already say what his body is). Film = the read of his overall, less the competition discount. Production is the next section. Room = (0.25 + 0.2 × youth) × (what he can become - overall), youth = clamp((23 - age)/3, 0, 1). What he can become is his hidden potential in a standard career and the forecast in an open one ([open-development.md](open-development.md), "What others see in him").
+- The parts are kept beside the grade (`DraftRead::film`, `made`, `room`, `tests`).
 - Score (the public's ranking number) = his grade on the clubs' scale ("What clubs draft for", below) + position value × the round's weight where his grade stands (1.0 to pick 32, 0.6 at 96, 0.3 from 192, in between by grade) (`world/draft_scale.rs`, `DraftScale::score`). Before 2026-12-23 it was the raw grade plus position value, so a position whose raw grades run high was projected and mocked too often whatever the clubs' boards said.
 - Round = where his score ranks against the draft's slots; beyond the slots he is "round 8", projected undrafted (`career.rs`, `draft_round`). December ranks every man who could come out. Once the last early entrant's days to take it back are over the declared class is read again on its own, and again after each later college all-star game (`recruiting.rs`, `class_is_set`; `clock.rs`, `class_set`).
 - Each underclassman draws a first plan from his lean (`world/early_entry.rs`, `lean`), on where he reads on the board as a smooth round: 1 + 7 × (rank - 1) / picks (8 = just past the last pick).
@@ -64,6 +67,28 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 - Announcements: each on his own day between his last game (or the advisory date) and the deadline, sooner with competitiveness; seniors who have used their eligibility enter at the deadline; playoff teams' players after their last game (`declarations`, `Declare::Soft`, `Deadline`).
 - Withdrawals: a declared early entrant (his plan was to go) with advisory round 5+ withdraws 30% of the time, unless he opted out of his bowl (`declarations`, `Declare::Withdraw`). A senior who passed on his extra COVID year can't: before the early entrants lane thousands of them a year "withdrew" in 2021-2024 and went back to school.
 - The COVID year: a senior with only that year left decides at the deadline (`eligibility::covid_return_chance`).
+
+## Production
+
+`world/production.rs` (Cain, 2026-12-24: "a WR with 2-3 elite skills, 50 TDs and MVP must be a first pick"). In standard and open careers alike.
+
+- What it reads: his box score a game in the points the award voters read, plus his play grades where a position has few numbers, lifted or cut 3% a point of schedule (`points`, `Row::of`).
+- Against whom: the typical starter at his spot in his own division that season, in spreads, from -2 to 4.5 (`bars`, `season`).
+- Which seasons: the last one, and the one before it at half, each by how much of a starter's season he was on the field. A man who barely played reads half a spread under the typical starter (`made`, `BEFORE`, `UNPROVEN`, `PRIOR`).
+- Smaller divisions: FCS numbers count half, the ones below a third (`level`).
+- Who reads it: the December read, the public desks and every club's board (`recruiting::draft_reads`; `pro/scouts.rs`, `read_src`). A two-year star reads about 2.3 spreads, 5.9 points.
+- A world whose games keep no box scores has no production to read (`Production::made`).
+- The size comes from three full worlds (seeds 421, 431 and 451) and 20 real drafts of award winners and stat leaders (`data/real-world/production_draft.json`; `production_check`, or the Draft check workflow with `check` on `production`). Shares in round 1 / rounds 2-3 / rounds 4-7 / undrafted:
+
+| Points a spread | Award winners | Stat leaders | Best season at his position |
+| --- | --- | --- | --- |
+| Real | 66 / 21 / 12 / 0 | 20 / 28 / 27 / 24 | about 62 / 24 / 13 / 1 |
+| 0 (before) | 35 / 16 / 24 / 25 | 32 / 14 / 14 / 40 | 36 / 27 / 23 / 14 |
+| 1.6 | 38 / 21 / 28 / 13 | | 48 / 38 / 7 / 7 |
+| 2.5 (used) | 40 / 26 / 24 / 10 | 34 / 19 / 29 / 18 | 53 / 37 / 3 / 7 |
+| 4 | 46 / 25 / 22 / 7 | | 66 / 25 / 2 / 7 |
+
+- The first round stays as good: its men average 79.0 overall at any of these sizes. Past 2.5 the stat leaders, already in round 1 more often than in real drafts, go higher still. Proposed, not confirmed.
 
 ## All-star games, combine and pro days
 

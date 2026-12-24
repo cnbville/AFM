@@ -600,14 +600,16 @@ fn focus_options(pos: Position, open: bool) -> Vec<Value> {
         Attr::ALL.iter().map(|&a| (afm_engine::positions::weight(pos, a), a)).filter(|x| x.0 > 0.0).collect();
     opts.sort_by(|a, b| b.0.total_cmp(&a.0));
     // Keep the familiar shortlist in its original order. In an open career
-    // also offer every remaining relevant teachable skill, plus the same
-    // film rating the coaches use during a player's missed practice.
+    // also offer every other skill his coaches can drill, plus the same
+    // film rating the coaches use during a player's missed practice, and
+    // none of the six no drill moves.
+    use afm_engine::open_learning::{drilled, lived};
     if open && !opts.iter().any(|&(_, a)| a == Attr::PlayRecognition) {
         opts.push((0.0, Attr::PlayRecognition));
     }
     opts.into_iter()
         .enumerate()
-        .filter(|&(rank, (_, a))| rank < 16 || open && afm_engine::open_learning::teachable(a))
+        .filter(|&(rank, (_, a))| if open { drilled(a) || rank < 16 && !lived(a) } else { rank < 16 })
         .map(|(_, (_, a))| json!({ "key": a.key(), "label": a.label(), "code": a.index() }))
         .collect()
 }
@@ -634,7 +636,10 @@ fn open_development_focus_options_cover_each_position() {
         };
         let legacy = focus_options(pos, false);
         let options = focus_options(pos, true);
-        assert!(legacy.len() <= 16 && options.starts_with(&legacy));
+        let on = |o: &Value, a: Attr| o["code"] == json!(a.index());
+        let lived = |o: &&Value| Attr::ALL.into_iter().any(|a| afm_engine::open_learning::lived(a) && on(o, a));
+        assert!(legacy.len() <= 16 && options.iter().zip(legacy.iter().filter(|o| !lived(o))).all(|(a, b)| a == b));
+        assert!(!options.iter().any(|o| lived(&o)));
         let check = |a: Attr| {
             assert_eq!(
                 options.iter().filter(|o| o["code"] == json!(a.index())).count(),
@@ -1295,6 +1300,9 @@ fn set_plan(w: &mut World, args: &Value) -> Result<(), String> {
             Some(k) if !k.is_empty() => Some(Attr::ALL.into_iter().find(|a| a.key() == k).ok_or("No such skill.")?),
             _ => None,
         };
+        if let Some(a) = focus {
+            craft::drillable(w, a)?;
+        }
         if w.open_development() && focus.is_some() && w.points_of(id).get(1).map(|p| p.rating()) == focus {
             return Err("He already has that rating as his second priority.".into());
         }
@@ -1468,6 +1476,9 @@ fn dev(w: &World, id: u32) -> Reply {
         "grade": { "value": tr.grade, "words": grade_words(tr.grade) },
         "growth": moved.map(|m| growth_words(m, eye, lean(reader, id))),
         "own": ts::hours_of(w, i).map(|own| own_json(w, i, &own)),
+        "lived": afm_engine::training::lived::story(w, i).into_iter().map(|t| json!({
+            "key": t.skill.key(), "label": t.skill.label(), "read": read_of(t.skill), "pull": t.pull, "text": t.words,
+        })).collect::<Vec<_>>(),
         "year": offseason::year_words(landed),
         "key": key,
         "habit": habit,

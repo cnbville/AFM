@@ -996,16 +996,10 @@ pub(crate) fn development_choice(w: &World, args: &Value) -> Result<bool, String
 }
 
 pub(crate) fn development_at_start(w: &mut World, open: bool) {
-    if let Some(career) = &mut w.career {
-        career.open_development = open;
-        if open {
-            for person in w.people.iter_mut() {
-                // Retain his existing ratings and body project. A history-era
-                // skill project no longer occupies a coach's training slot.
-                afm_engine::progression::end_project(&mut person.player);
-                person.player.learning.get_or_insert_default();
-            }
-        }
+    if open {
+        w.start_open_development();
+    } else if let Some(career) = &mut w.career {
+        career.open_development = false;
     }
 }
 

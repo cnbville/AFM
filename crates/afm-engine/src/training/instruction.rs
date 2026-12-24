@@ -12,14 +12,17 @@ use super::plan::{Contact, Gear, Kind, Period, Week};
 use super::rules::{Book, check_week};
 use super::work::Role;
 use super::work::{ratio, share, week_load, week_work};
-use super::{FAMILIES, Family, defers, family_of, hours};
+use super::{FAMILIES, Family, defers, family_of, hours, lived};
 use crate::attributes::{Attr, AttributeGroup, Attributes};
 use crate::development::{Focus, GrowthCtx};
 use crate::game::sim::InjuryKind;
-use crate::open_learning::{EVERYDAY_YEAR, FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, everyday, teachable};
+use crate::open_learning::{
+    EVERYDAY_YEAR, FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, teachable,
+};
 use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, StrengthArea};
 use crate::player::Player;
 use crate::positions::Position;
+use crate::roots::Past;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Instruction {
@@ -76,7 +79,7 @@ impl Instruction {
 
     pub(super) fn point(self, skill: Attr) -> FocusPoint {
         use Attr::*;
-        let fraction = if !teachable(skill) {
+        let fraction = if !drilled(skill) {
             0.0
         } else if skill.profile().group == AttributeGroup::Mental {
             self.film
@@ -258,7 +261,7 @@ pub fn staff_drill(p: &Player) -> Attr {
     let mut choice = None;
     for a in Attr::ALL {
         let w = crate::positions::weight(p.position, a);
-        if w < 0.04 || !teachable(a) {
+        if w < 0.04 || !drilled(a) {
             continue;
         }
         let score = 200.0 * w - p.attributes.get(a);
@@ -298,6 +301,8 @@ pub(crate) struct Days {
     pub worked: [f64; FAMILIES],
     /// What his own hours are worth (`hours::worth`).
     pub own: f64,
+    /// What stands around him, for the ratings no drill moves (`lived`).
+    pub around: lived::Around,
 }
 
 /// What a man learns who is hurt or held off the field: the meetings and
@@ -310,17 +315,21 @@ pub(crate) fn classroom(passed: &[f64; FAMILIES], ratios: &[f64; FAMILIES], atte
 }
 
 /// Everyday work teaches every skill his job uses, and the same days take
-/// what time takes from each, worked on or not. `age` is his age now.
+/// what time takes from each, worked on or not. What no drill teaches comes
+/// from what he goes through (`lived`). `age` is his age now.
 fn everyday_work(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
+    let past = p.learning.unwrap_or_default().past();
     for a in Attr::ALL {
-        skill_week(p.position, &mut p.attributes, a, g, age, days, 0.0);
+        skill_week((p.position, past), &mut p.attributes, a, g, age, days, 0.0);
     }
+    lived::week(p, g, age, days);
 }
 
-/// The same days for one skill of a man at `pos`; `games` is what the
-/// snaps he played add, as a part of the year (`training::reps_land`).
+/// The same days for one skill of a man at `pos` with his `past`, a late
+/// starter catching up as he works; `games` is what the snaps he played
+/// add, as a part of the year (`training::reps_land`).
 pub(crate) fn skill_week(
-    pos: Position,
+    (pos, past): (Position, Past),
     ratings: &mut Attributes,
     a: Attr,
     g: &GrowthCtx,
@@ -329,10 +338,10 @@ pub(crate) fn skill_week(
     games: f64,
 ) {
     let f = family_of(a) as usize;
-    if (days.passed[f] > 0.0 || games > 0.0) && teachable(a) && defers(pos, a) {
+    if (days.passed[f] > 0.0 || games > 0.0) && drilled(a) && defers(pos, a) {
         let year = EVERYDAY_YEAR * g.learning(age) * g.snaps(a);
-        let units = year * (days.worked[f] * days.own + games);
-        ratings.set(a, everyday(a, ratings.get(a), units, days.passed[f]));
+        let units = year * (days.worked[f] * days.own + games) + past.catches_up(age) * days.worked[f];
+        ratings.set(a, everyday(ratings.get(a), units, days.passed[f]));
     }
 }
 
@@ -341,13 +350,13 @@ pub(crate) fn skill_week(
 /// drill.
 pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; FAMILIES], plan: Option<Focus>) {
     let own = hours::worth(hours::natural(&p.personality, g.tier()));
-    everyday_work(p, g, age, &Days { passed: *rest, worked: *rest, own });
+    everyday_work(p, g, age, &Days { passed: *rest, worked: *rest, own, around: Default::default() });
     let plan = plan.unwrap_or_else(|| Focus::new(staff_drill(p), FOCUS_MINUTES));
     let share = rest[lesson_family(p) as usize].clamp(0.0, 1.0);
-    for a in plan.attrs().filter(|&a| teachable(a)) {
+    for a in plan.attrs().filter(|&a| drilled(a)) {
         let attended = (plan.minutes_on(a) / FOCUS_MINUTES).clamp(0.0, 1.0);
         let units = crate::open_learning::FOCUS_YEAR * g.learning(age) * own * share * attended;
-        p.attributes.set(a, everyday(a, p.attributes.get(a), units, 0.0));
+        p.attributes.set(a, everyday(p.attributes.get(a), units, 0.0));
     }
 }
 
@@ -427,7 +436,7 @@ pub(crate) fn apply(
     for (i, point) in std::iter::once(first).chain(second).enumerate() {
         // Protected ratings can occupy a real coaching slot. Report its
         // attended time without spending any teachable credit on it.
-        let attendance = if teachable(point.skill) { point.attended_fraction } else { instruction.field };
+        let attendance = if drilled(point.skill) { point.attended_fraction } else { instruction.field };
         let minutes = (reserved * attendance).round() as u8;
         assignments[i] = (Some(point.skill), minutes);
         if point.attended_fraction > 0.0 {

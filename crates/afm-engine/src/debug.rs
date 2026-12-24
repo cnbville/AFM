@@ -525,7 +525,7 @@ pub fn season_line(
             .collect(),
         None => w.stats.year(year).iter().filter(|r| r.division == division).map(|r| (r.id, r.get(stat))).collect(),
     };
-    out.sort_unstable_by_key(|x| x.0);
+    out.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
     out
 }
 

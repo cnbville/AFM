@@ -30,6 +30,7 @@ pub mod positions;
 pub mod progression;
 pub mod results;
 pub mod rng;
+pub mod roots;
 pub mod save;
 pub mod scouting;
 pub mod spots;

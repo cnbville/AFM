@@ -366,11 +366,19 @@ pub struct CohortResult {
 pub struct CohortOptions {
     pub size: usize,
     pub seed: Seed,
+    /// The class of an open career: each boy's past sets his start and no
+    /// skill has a ceiling (`roots`).
+    #[serde(default)]
+    pub open: bool,
 }
 
 impl CohortOptions {
     pub fn new(size: usize, seed: impl Into<Seed>) -> Self {
-        CohortOptions { size, seed: seed.into() }
+        CohortOptions { size, seed: seed.into(), open: false }
+    }
+
+    pub fn open(self) -> Self {
+        CohortOptions { open: true, ..self }
     }
 }
 
@@ -453,7 +461,12 @@ pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortRes
         .enumerate()
         .map(|(i, &seed)| {
             let mut prng = Rng::new(seed);
-            let player = generate_prospect(&mut prng, ProspectOptions { id: Some(i as u32), ..Default::default() });
+            let mut player = generate_prospect(&mut prng, ProspectOptions { id: Some(i as u32), ..Default::default() });
+            if opts.open {
+                // On a stream of his own, so the same boys make both classes.
+                let father = crate::world::background::bloodline(&mut Rng::new(seed ^ 0xB10D));
+                crate::roots::start(&mut player, 0.0, father, crate::roots::Road::Football);
+            }
             let hs_coaching = clamp(prng.normal(8.0, 3.0), 1.0, 20.0);
             (CareerRecord::new(player), prng, hs_coaching)
         })
@@ -2492,7 +2505,8 @@ fn draft_score(r: &CareerRecord, rng: &mut Rng) -> DraftScore {
             }
         })
         .sum();
-    let score = rep.overall + (0.25 + 0.2 * youth) * (rep.potential - rep.overall) - competition - flags;
+    let tests = crate::outlook::tests(&r.player, r.player.position, 0.0);
+    let score = rep.overall + (0.25 + 0.2 * youth) * (rep.potential - rep.overall) + tests - competition - flags;
     DraftScore { score, overall_seen: rep.overall, potential_seen: rep.potential }
 }
 

@@ -35,20 +35,25 @@ fn r1(v: f64) -> f64 {
 /// ceiling, at his position. `at`: the same pair at every position, by its
 /// name ("at:QB" on the screens). `a`: each attribute by key, now, its
 /// ceiling and its limit (null for a skill with no limit). `tend`: each
-/// tendency on the reads' 1-99, by its place.
+/// tendency on the reads' 1-99, by its place. In an open career the
+/// forecast everyone reads stands where the ceilings do, and nothing has a
+/// limit.
 pub fn brief(w: &World, k: usize) -> Value {
     let Some(p) = w.people.get(k) else { return Value::Null };
     let pl = &p.player;
     let Some(t) = w.truth(pl) else { return Value::Null };
     let ceil = t.ceilings();
+    let open = w.open_development();
     let at: Map<String, Value> = Position::ALL
         .iter()
-        .map(|&pos| (pos.name().to_string(), json!([r1(overall_for(pos, &pl.attributes)), r1(t.potential_at(pos))])))
+        .map(|&pos| {
+            (pos.name().to_string(), json!([r1(overall_for(pos, &pl.attributes)), r1(overall_for(pos, &ceil))]))
+        })
         .collect();
     let a: Map<String, Value> = Attr::ALL
         .iter()
         .map(|&x| {
-            let lim = progression::limit(pl, x).map(r1);
+            let lim = progression::limit(pl, x).filter(|_| !open).map(r1);
             (x.key().to_string(), json!([r1(pl.attributes.get(x)), r1(ceil.get(x)), lim]))
         })
         .collect();
@@ -57,7 +62,7 @@ pub fn brief(w: &World, k: usize) -> Value {
     json!({
         "id": pl.id,
         "ovr": r1(pl.overall()),
-        "pot": r1(t.potential()),
+        "pot": r1(overall_for(pl.position, &ceil)),
         "at": at,
         "a": a,
         "tend": tend,
@@ -95,8 +100,11 @@ pub fn full(w: &World, k: usize) -> Value {
     let pl = &p.player;
     let pe = &pl.personality;
     let tr = &pe.traits;
+    // An open career's skills have no knack behind them and no limit.
+    let open = w.open_development();
     let knacks: Vec<Value> = KINDS
         .iter()
+        .filter(|_| !open)
         .map(|&kd| {
             let z = progression::knack(pl, kd);
             json!({ "name": kd.name(), "z": r1(z), "words": knack_words(z) })
@@ -106,6 +114,7 @@ pub fn full(w: &World, k: usize) -> Value {
     // Each skill with a limit: its room over today's ceiling.
     let limits: Vec<Value> = progression::LIMITED
         .iter()
+        .filter(|_| !open)
         .filter_map(|&a| {
             let lim = progression::limit(pl, a)?;
             let c = w.truth(pl)?.ceilings().get(a);
@@ -138,10 +147,11 @@ pub fn full(w: &World, k: usize) -> Value {
         "clicks": pl.prog.clicks,
     });
     v["full"] = json!({
+        "open": open,
         "knacks": knacks,
         "body_knack": { "z": r1(bz), "words": knack_words(bz) },
         "limits": limits,
-        "aptitude": tr.aptitude,
+        "aptitude": (!open).then_some(tr.aptitude),
         "bloom": r1(pl.bloom),
         "bloom_words": bloom_words(pl.bloom),
         "longevity": r1(pl.longevity),

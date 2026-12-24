@@ -3,10 +3,24 @@
 //! No player ceiling or career forecast prices a football lesson.
 
 use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes, MIN_RATING, RATING_BOUND};
+use crate::roots::Past;
 use std::num::NonZeroU16;
 
+/// The ratings with no ceiling of their own in an open career.
 pub fn teachable(a: Attr) -> bool {
     a.profile().group != AttributeGroup::Physical && !matches!(a, Attr::ArmStrength | Attr::KickPower | Attr::PuntPower)
+}
+
+/// The six that no drill moves: what he goes through does (Cain,
+/// 2026-12-24, topic 4; `training::lived`).
+pub fn lived(a: Attr) -> bool {
+    use Attr::*;
+    matches!(a, Composure | Toughness | Discipline | Motor | Competitiveness | Physicality)
+}
+
+/// The skills a coach can drill, and the only ones a focus can go on.
+pub fn drilled(a: Attr) -> bool {
+    teachable(a) && !lived(a)
 }
 
 // What a year teaches (Cain, 2026-12-24, topics 1 and 2). Everyday work
@@ -15,11 +29,13 @@ pub fn teachable(a: Attr) -> bool {
 // nobody works on fades. Two players grow apart by their coaches, their
 // playing time and the hours they put in on their own (`training::hours`),
 // never by dice. All of it is counted in points of work: one buys a rating
-// point up to 60, less above it (`cost`).
+// point up to 70, less above it (`cost`). The sizes come from three national
+// classes of 250,000 beside the standard ones (`open_class`): every age
+// gains what it does there, and as many become stars.
 
 /// One focus's year with every session attended, for a college man of 19
 /// with typical coaches and hours of his own.
-pub const FOCUS_YEAR: f64 = 4.9;
+pub const FOCUS_YEAR: f64 = 4.45;
 /// What practice, meetings and film teach the same man in a year, in every
 /// skill his job uses. The snaps he starts add about a quarter to it.
 pub const EVERYDAY_YEAR: f64 = 4.75;
@@ -33,12 +49,12 @@ const COACHES: f64 = 0.2;
 /// How fast he learns at his age and level, the same for everybody: full
 /// speed through 19, then a little slower every year, half speed from 30. A
 /// high school's practices are shorter than a college's, and the pros have
-/// no spring ball and few practices in pads.
+/// no spring ball and few practices in pads, but nothing else to do.
 pub fn pace(age: u32, high_school: bool, college: bool) -> f64 {
     let level = match (high_school, college) {
         (true, _) => 0.82,
         (_, true) => 1.0,
-        _ => 0.88,
+        _ => 0.95,
     };
     (1.0 - f64::from(age.clamp(19, 30) - 19) / 22.0) * level
 }
@@ -57,16 +73,10 @@ pub(crate) fn teaching(boost: f64, high_school: bool, college: bool) -> f64 {
     1.0 + COACHES * ((boost - typical) / (best - typical)).clamp(-1.25, 1.25)
 }
 
-/// Motor, toughness, competitiveness and physicality are mostly who he is:
-/// they move at 40% of a skill's speed, up and down, as they always have.
-pub fn moves(a: Attr) -> f64 {
-    if matches!(a, Attr::Motor | Attr::Toughness | Attr::Competitiveness | Attr::Physicality) { 0.4 } else { 1.0 }
-}
-
 /// Everyday work on a skill (`units`), and what the same part of the year
 /// (`year_share`) takes from it.
-pub(crate) fn everyday(a: Attr, old: f64, units: f64, year_share: f64) -> f64 {
-    let net = (units - FADE_YEAR * year_share) * moves(a);
+pub(crate) fn everyday(old: f64, units: f64, year_share: f64) -> f64 {
+    let net = units - FADE_YEAR * year_share;
     if net == 0.0 { old } else { reached(cost(old) + net).max(MIN_RATING) }
 }
 
@@ -81,10 +91,11 @@ pub fn focus_budget(week_share: f64, attended_fraction: f64) -> Result<f64, Work
     Ok(FOCUS_YEAR * week_share * attended_fraction)
 }
 
-const KNEE: f64 = 60.0;
-const SCALE: f64 = 32.0;
+const KNEE: f64 = 70.0;
+const SCALE: f64 = 45.0;
 
-/// The work a rating took: a point each up to 60, then more for every one.
+/// The work a rating took: a point each up to 70, then more for every one:
+/// a point and a half at 90.
 fn cost(rating: f64) -> f64 {
     rating.min(KNEE) + SCALE * ((rating - KNEE).max(0.0) / SCALE).exp_m1()
 }
@@ -207,18 +218,20 @@ pub const FOCUS_MINUTES: f64 = 30.0;
 /// the player across transfers and year-end. Do not reset it with Train.
 /// This guards one chronological focus stream, not arbitrary event batches.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "StoredHistory", into = "(i32, u16)")]
+#[serde(from = "StoredHistory", into = "(i32, u16, Past)")]
 pub struct FocusHistory {
     monday: i32,
     /// What his own hours were worth that week (`training::hours::worth`),
     /// in thousandths, which is the pace his forecast runs at (`outlook`).
     /// 1 before any week was read.
     own: NonZeroU16,
+    /// Where he comes from (`roots`).
+    past: Past,
 }
 
 impl Default for FocusHistory {
     fn default() -> Self {
-        Self { monday: i32::MIN, own: NonZeroU16::MIN }
+        Self { monday: i32::MIN, own: NonZeroU16::MIN, past: Past::default() }
     }
 }
 
@@ -227,22 +240,22 @@ impl Default for FocusHistory {
 #[serde(untagged)]
 enum StoredHistory {
     Monday(i32),
-    Both(i32, u16),
+    All(i32, u16, Past),
 }
 
 impl From<StoredHistory> for FocusHistory {
     fn from(stored: StoredHistory) -> Self {
-        let (monday, own) = match stored {
-            StoredHistory::Monday(monday) => (monday, 1),
-            StoredHistory::Both(monday, own) => (monday, own),
+        let (monday, own, past) = match stored {
+            StoredHistory::Monday(monday) => (monday, 1, Past::default()),
+            StoredHistory::All(monday, own, past) => (monday, own, past),
         };
-        Self { monday, own: NonZeroU16::new(own).unwrap_or(NonZeroU16::MIN) }
+        Self { monday, own: NonZeroU16::new(own).unwrap_or(NonZeroU16::MIN), past }
     }
 }
 
-impl From<FocusHistory> for (i32, u16) {
+impl From<FocusHistory> for (i32, u16, Past) {
     fn from(history: FocusHistory) -> Self {
-        (history.monday, history.own.get())
+        (history.monday, history.own.get(), history.past)
     }
 }
 
@@ -254,6 +267,15 @@ impl FocusHistory {
     /// What his own hours were worth when a week was last read.
     pub(crate) fn own(&self) -> Option<f64> {
         (self.own > NonZeroU16::MIN).then(|| f64::from(self.own.get()) / 1000.0)
+    }
+
+    /// Where he comes from.
+    pub fn past(&self) -> Past {
+        self.past
+    }
+
+    pub(crate) fn set_past(&mut self, past: Past) {
+        self.past = past;
     }
 
     pub(crate) fn keep_own(&mut self, worth: f64) {
@@ -311,7 +333,7 @@ impl FocusHistory {
             .chain(week.second)
             .find(|p| p.skill == work.missed_field_skill)
             .ok_or(WorkError::Unavailable)?;
-        if !teachable(source.skill) || source.skill.profile().group != AttributeGroup::Technical {
+        if !drilled(source.skill) || source.skill.profile().group != AttributeGroup::Technical {
             return Err(WorkError::Unavailable);
         }
         let split = week.second.is_some_and(|p| p.skill != week.first.skill);
@@ -331,7 +353,7 @@ impl FocusHistory {
         }
         if work.film_minutes > 0 {
             let film = work.film_skill;
-            if film.profile().group != AttributeGroup::Mental || matches!(film, Attr::Physicality | Attr::Toughness) {
+            if film.profile().group != AttributeGroup::Mental || !drilled(film) {
                 return Err(WorkError::Unavailable);
             }
             if !week.verified.contains(&film) {
@@ -448,14 +470,14 @@ impl Lessons {
         if units == 0.0 {
             return Ok(());
         }
-        if let Some(a) = focus.filter(|a| teachable(*a) && worked.contains(a)) {
+        if let Some(a) = focus.filter(|a| drilled(*a) && worked.contains(a)) {
             self.credits[a.index()] += units;
             return Ok(());
         }
         let mut seen = [false; ATTRIBUTE_COUNT];
         let mut count = 0;
         for &a in worked {
-            if teachable(a) && !seen[a.index()] {
+            if drilled(a) && !seen[a.index()] {
                 seen[a.index()] = true;
                 count += 1;
             }
@@ -491,7 +513,7 @@ impl Lessons {
             if !(0.0..=1.0).contains(&point.attended_fraction) {
                 return Err(WorkError::BadBudget);
             }
-            if verified.contains(&point.skill) && teachable(point.skill) {
+            if verified.contains(&point.skill) && drilled(point.skill) {
                 batch.credits[point.skill.index()] = each * point.attended_fraction;
             }
         }
@@ -514,7 +536,7 @@ impl Lessons {
             if !(MIN_RATING..=RATING_BOUND).contains(&old) {
                 return Err(WorkError::BadRating(a));
             }
-            result.set(a, advance(old, units * moves(a)));
+            result.set(a, advance(old, units));
         }
         Ok(result)
     }
@@ -598,13 +620,12 @@ mod tests {
     #[test]
     fn everyday_work_outpaces_the_fading_at_any_rating() {
         let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} against {b}");
-        let year = |old, units| everyday(RouteRunning, old, units, 1.0) - old;
+        let year = |old, units| everyday(old, units, 1.0) - old;
         // Nobody works on it: it fades, slowest near the top, and never
         // through the floor.
         near(year(55.0, 0.0), -FADE_YEAR);
-        assert!(year(90.0, 0.0) > -FADE_YEAR / 2.0 && year(90.0, 0.0) < 0.0);
-        near(everyday(RouteRunning, MIN_RATING + 1.0, 0.0, 1.0), MIN_RATING);
-        near(everyday(Motor, 55.0, 0.0, 1.0), 55.0 - 0.4 * FADE_YEAR);
+        assert!(year(90.0, 0.0) > 0.7 * -FADE_YEAR && year(90.0, 0.0) < 0.0);
+        near(everyday(MIN_RATING + 1.0, 0.0, 1.0), MIN_RATING);
         // Everyday work lifts a young man's skill, less the higher it is,
         // and never costs a man who does all of it.
         near(year(45.0, EVERYDAY_YEAR), EVERYDAY_YEAR - FADE_YEAR);
@@ -612,7 +633,7 @@ mod tests {
         near(year(90.0, FADE_YEAR), 0.0);
         // The same year in 52 parts comes to the same.
         for old in [45.0, 59.0, 80.0] {
-            let weeks = (0..52).fold(old, |x, _| everyday(RouteRunning, x, EVERYDAY_YEAR / 52.0, 1.0 / 52.0));
+            let weeks = (0..52).fold(old, |x, _| everyday(x, EVERYDAY_YEAR / 52.0, 1.0 / 52.0));
             near(weeks - old, year(old, EVERYDAY_YEAR));
         }
     }
@@ -719,14 +740,14 @@ mod tests {
 
     #[test]
     fn many_small_credits_cross_the_knee_like_one_period() {
-        let mut skills = Attributes::filled(59.0);
+        let mut skills = Attributes::filled(KNEE - 1.0);
         let mut batch = Lessons::new(2.0).unwrap();
         for _ in 0..1024 {
             batch.record(2.0 / 1024.0, &[Catching], None).unwrap();
         }
         batch.settle(&mut skills).unwrap();
-        assert_eq!(skills, lesson(59.0, 2.0, &[Catching], None));
-        assert!((skills.get(Catching) - 60.98469).abs() < 0.00001);
+        assert_eq!(skills, lesson(KNEE - 1.0, 2.0, &[Catching], None));
+        assert!((skills.get(Catching) - 70.98905).abs() < 0.00001);
     }
 
     #[test]

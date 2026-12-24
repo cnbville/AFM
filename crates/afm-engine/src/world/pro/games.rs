@@ -775,7 +775,9 @@ pub(crate) fn record(
     // Growth from results: his plays move his skills, his snaps land.
     if w.options.results.on {
         use crate::world::stories::TeamKey;
-        let ev = crate::results::evidence(crate::player::Level::NFL, &r.stats, [&sides[0].team, &sides[1].team]);
+        let playoff = w.nfl_season.as_ref().is_some_and(|s| s.booked);
+        let ev =
+            crate::results::evidence(crate::player::Level::NFL, &r.stats, [&sides[0].team, &sides[1].team], playoff);
         // order-ok: a man plays for one side.
         let ids: HashMap<u32, (usize, Option<TeamKey>)> = (0..2)
             .flat_map(|s| sides[s].who.iter().map(move |(&id, &(i, _))| (id, (i, Some(TeamKey::Nfl(teams[s] as u16))))))

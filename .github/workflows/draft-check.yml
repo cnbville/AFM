@@ -1,12 +1,15 @@
 name: Draft check (world)
 # The draft on a published full-size world (docs/reference/how-it-works/draft.md),
-# one of two reads:
+# one of three reads:
 # - demand: drafted positions (draft_need_check demand). The world is played on,
 #   games on the stand-in, and each draft morning's draft is made twice, on the
 #   boards' scale before 2026-12-22 and on today's, beside the real drafts.
 # - production: how much college production counts on draft boards
 #   (production_check), beside where real award winners and leaders went.
-# By hand only, about an hour on one runner. Nothing is published: the report
+# - growth: how good players get under a standard career and under Open
+#   development (open_check, docs/reference/how-it-works/open-development.md).
+#   The world is played on once under each rule, a runner each.
+# By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
 on:
   workflow_dispatch:
@@ -17,15 +20,21 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production]
+        options: [demand, production, growth]
         default: demand
       drafts:
-        description: "Drafts to make (demand), or sets of scouts' errors (production)"
+        description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth)"
         default: "4"
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: ${{ fromJSON(inputs.check == 'growth' && '["standard", "open"]' || '["draft"]') }}
+    env:
+      ARM: ${{ matrix.arm }}
     defaults:
       run:
         shell: bash
@@ -37,11 +46,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         env:
-          TOOL: ${{ inputs.check == 'production' && 'production_check' || 'draft_need_check' }}
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game --bin open_check' || inputs.check == 'production' && '--bin production_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-        run: cargo build --release --bin "$TOOL"
+        run: cargo build --release $TOOL
       - name: Download the world
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,6 +69,8 @@ jobs:
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
+          elif [ "$CHECK" = growth ]; then
+            target/release/open_check "$f" "$ARM" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
           else
             target/release/draft_need_check demand "$f" "$DRAFTS" 2>&1 | tee draft-check.txt
           fi
@@ -67,6 +78,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: draft-check
+          name: draft-check-${{ matrix.arm }}
           path: draft-check.*
           retention-days: 30

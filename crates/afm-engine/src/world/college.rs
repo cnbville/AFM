@@ -1032,7 +1032,8 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             .map(|((r, j), &level)| {
                 let r = r.as_ref()?;
                 let (a, b) = j.teams.as_ref()?;
-                Some((level, crate::results::evidence(level, &r.stats, [a, b])))
+                let big = cs.games[j.k].kind != GameKind::Regular;
+                Some((level, crate::results::evidence(level, &r.stats, [a, b], big)))
             })
             .collect()
     } else {

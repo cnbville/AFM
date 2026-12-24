@@ -4,6 +4,7 @@
 use super::*;
 use crate::calendar::{Date, YearDates};
 use crate::development::{SeasonContext, develop_season};
+use crate::open_learning::lived;
 use crate::player::{ProspectOptions, generate_prospect};
 use crate::tendencies::Style;
 use crate::training::plan::neutral;
@@ -97,7 +98,7 @@ fn calendar(role: Role) -> Vec<Scheduled> {
 
 /// A week worked as planned by a man with typical hours of his own.
 fn days(base: [f64; FAMILIES]) -> Days {
-    Days { passed: base, worked: base, own: 1.0 }
+    Days { passed: base, worked: base, own: 1.0, around: Default::default() }
 }
 
 fn step(p: &mut Player, s: &Scheduled, injury: Option<InjuryKind>, choice: u8) -> Receipt {
@@ -305,7 +306,7 @@ fn open_development_away_and_hurt_men_fade() {
         for s in calendar(Role::Starter) {
             let mut train = p.train;
             let base = cover(&mut train, &s.base);
-            let days = Days { passed: base, worked: worked(&base), own: 1.0 };
+            let days = Days { worked: worked(&base), ..days(base) };
             // Nobody holds an individual period for him.
             let none = Instruction::default();
             apply(&mut p, s.day.0, &days, (Attr::RouteRunning, None), none, None).unwrap();
@@ -399,14 +400,15 @@ fn open_development_all_positions_two_points_and_year_close() {
         settle(&mut cpu, None, 44);
         assert_eq!(cpu.attributes.get(field), low.attributes.get(field));
         // The part of the year no Monday reached lands at its close as a
-        // usual one, once: every skill his job uses, and no other.
+        // usual one, once: every skill his job uses and the six he lives,
+        // and no other.
         reps_land(&mut low, 0.0, 0.5, None);
         close_year(&mut low, None);
         let closed = low.attributes;
         close_year(&mut low, None);
         assert_eq!((low.attributes, low.learning), (closed, paid.2));
         for a in Attr::ALL.into_iter().filter(|&a| teachable(a)) {
-            assert_eq!(closed.get(a) > paid.0.get(a), defers(pos, a), "{pos:?} {a:?}");
+            assert_eq!(closed.get(a) > paid.0.get(a), defers(pos, a) || lived(a), "{pos:?} {a:?}");
         }
         println!(
             "POSITION,{pos:?},{role:?},{field:?},{:.7},{:.7}",
@@ -612,7 +614,7 @@ fn open_development_restrictions_and_return() {
     let log = apply(&mut p, s.day.0, &idle, pair, s.intact.restricted(false, true), None).unwrap();
     assert!(log.assignments.iter().all(|a| a.1 == 0));
     for a in Attr::ALL {
-        assert_eq!(p.attributes.get(a) < old.get(a), teachable(a) && defers(p.position, a), "{a:?}");
+        assert_eq!(p.attributes.get(a) < old.get(a), drilled(a) && defers(p.position, a), "{a:?}");
     }
     let next = weeks.iter().find(|n| n.day > s.day && n.intact.field > 0.0).unwrap();
     step(&mut p, next, None, 2);

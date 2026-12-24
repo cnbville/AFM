@@ -60,6 +60,7 @@ use crate::game::{GamePlayer, GameTeam};
 use crate::player::{Level, Player};
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::training::lived;
 
 /// How many skill reads there are.
 pub const READS: usize = 30;
@@ -598,14 +599,23 @@ pub struct Man {
     pub reads: Vec<(Read, f32, f32)>,
     pub snaps: u32,
     pub opp: f32,
+    /// Of those snaps, the ones under pressure: a close fourth quarter or
+    /// overtime, and a playoff or bowl game's every one.
+    pub pressure: u32,
+    /// Flags on him that counted.
+    pub flags: u32,
     /// Practice evidence (item 16): it moves skills but isn't a game (no
     /// snaps land, no game is counted or named).
     pub practice: bool,
 }
 
+/// A fourth quarter this close, in points, is one score away.
+const CLOSE: i32 = 8;
+
 /// Reads a game: every man's evidence. `teams` are the sides as they
-/// played (home, away), their ratings as they stood in the game.
-pub fn evidence(level: Level, stats: &GameStats, teams: [&GameTeam; 2]) -> HashMap<u32, Man> {
+/// played (home, away), their ratings as they stood in the game. `big`: a
+/// playoff or bowl game.
+pub fn evidence(level: Level, stats: &GameStats, teams: [&GameTeam; 2], big: bool) -> HashMap<u32, Man> {
     let z = [strength_z(level, teams[0]), strength_z(level, teams[1])];
     let mut who: HashMap<u32, (usize, &GamePlayer)> = HashMap::new();
     for (side, t) in teams.iter().enumerate() {
@@ -646,6 +656,17 @@ pub fn evidence(level: Level, stats: &GameStats, teams: [&GameTeam; 2]) -> HashM
             let m = out.entry(id).or_default();
             m.snaps = l.snaps_off + l.snaps_def;
             m.opp = z[1 - side] as f32;
+            m.flags = l.penalties;
+            m.pressure = if big { m.snaps } else { 0 };
+        }
+    }
+    let close = |r: &&PlayRecord| r.quarter >= 4 && (r.score[0] - r.score[1]).abs() <= CLOSE;
+    let snap = |r: &&PlayRecord| matches!(r.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble);
+    for r in stats.plays.iter().filter(|_| !big).filter(close).filter(snap) {
+        for id in r.on_field.iter().flatten() {
+            if let Some(m) = out.get_mut(id) {
+                m.pressure += 1;
+            }
         }
     }
     out
@@ -803,6 +824,14 @@ pub struct Ledger {
     pub past: Vec<Past>,
     /// The share of a full starter's season his snaps have landed.
     pub reps: f32,
+    /// What he went through, in an open career (`training::lived`): his
+    /// snaps under pressure, the flags on him and the games he played hurt.
+    #[serde(default)]
+    pub pressure: f32,
+    #[serde(default)]
+    pub flags: u16,
+    #[serde(default)]
+    pub sore: u16,
     pub games: u16,
     /// Overall points the results have moved this season.
     pub total: f32,
@@ -1040,10 +1069,15 @@ pub fn reps(
     if snaps == 0 || p.position.is_specialist() {
         return 0.0;
     }
-    let d = snaps as f64 / season_snaps(level) * opp_weight(opp);
+    let d = snap_share(snaps, level, opp);
     let gained = crate::training::reps_land(p, l.reps as f64, d, focus);
     l.reps += d as f32;
     gained
+}
+
+/// A game's snaps as a share of a starter's season, weighed by the opponent.
+fn snap_share(snaps: u32, level: Level, opp: f64) -> f64 {
+    snaps as f64 / season_snaps(level) * opp_weight(opp)
 }
 
 /// At his checkpoint, before the year closes: a year opened with snaps
@@ -1343,6 +1377,15 @@ pub(crate) fn world_game(
             })
             .collect();
         let peers = |r: Read| cs.iter().find(|x| x.0 == r).map_or(Peers::default(), |x| x.1);
+        // What the game put him through, for the ratings no drill moves.
+        let lived = (q.learning.is_some() && m.snaps > 0 && !m.practice).then(|| lived::Played {
+            share: snap_share(m.snaps, level, m.opp as f64),
+            pressure: f64::from(m.pressure),
+            hurt: lived::plays_hurt(w, id, w.today),
+            flags: m.flags,
+            answer: if m.flags > 0 { lived::answer(w, &w.people[i]) } else { 0 },
+            before: 0.0,
+        });
         let p = &mut w.people[i].player;
         let l = w.results.ledgers.entry(id).or_insert_with(|| Ledger { year, ..Ledger::default() });
         if l.year != year {
@@ -1350,6 +1393,12 @@ pub(crate) fn world_game(
         }
         let moved = apply_in(p, l, &m, level, &mode, &peers);
         reps(p, l, m.snaps, level, m.opp as f64, focus);
+        if let Some(played) = lived {
+            lived::game(p, lived::Played { before: f64::from(l.pressure), ..played });
+            l.pressure += m.pressure as f32;
+            l.flags = l.flags.saturating_add(m.flags as u16);
+            l.sore += u16::from(played.hurt);
+        }
         if let (Some(t), Some((r, d))) = (team, moved.up)
             && d >= BIG_GAME
             && !m.practice

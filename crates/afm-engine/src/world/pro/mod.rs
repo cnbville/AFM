@@ -855,9 +855,6 @@ fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed: u32) -> Pe
         }
     }
     player.original_potential = crate::positions::overall_for(pos, &player.ceilings);
-    if w.open_development() {
-        player.learning = Some(Default::default());
-    }
     let school = &w.high_schools[hs];
     let (mut bg, structure) = super::background::generate_background(
         super::background::BackgroundSeed {
@@ -871,6 +868,9 @@ fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed: u32) -> Pe
     let family = super::background::generate_family(&bg, Some(structure), &mut rng);
     super::background::apply_background(&mut player, &mut bg, &family, &mut rng);
     super::people::sync_new(&mut player, &bg, &family);
+    if w.open_development() {
+        crate::roots::recall(&mut player, w.states[state].culture, family.bloodline, 0.0);
+    }
     let ethnicity = super::ethnicity::player_ethnicity(state, z, Some(pos), &mut rng);
     let year = w.year;
     // His college: an FBS program by its prestige, a few from below; one

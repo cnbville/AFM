@@ -134,7 +134,7 @@ fn main() {
     let seasons: usize = a.get(3).and_then(|s| s.parse().ok()).expect(usage);
     let mut csv = a.get(4).map(|to| std::fs::File::create(to).expect("the csv"));
     if let Some(f) = &mut csv {
-        writeln!(f, "arm,date,level,age,n,overall,p90,skills,body,stayed,up_overall,up_skills,up_body").unwrap();
+        writeln!(f, "arm,date,level,age,n,overall,p90,p99,skills,body,stayed,up_overall,up_skills,up_body").unwrap();
     }
     let mut each = a.get(5).map(|to| std::io::BufWriter::new(std::fs::File::create(to).expect("the men's csv")));
     if let Some(f) = &mut each {
@@ -170,7 +170,7 @@ fn main() {
         let now = read(w);
         println!("== {arm}, {}", w.today);
         println!("(Below: the colleges under FBS)");
-        println!("level age     n  overall   p90 skills  body | stayed  overall skills  body, up on the year");
+        println!("level age     n  overall   p90   p99 skills  body | stayed  overall skills  body, up on the year");
         let mut groups: BTreeMap<(&str, u32), Group> = BTreeMap::new();
         for (id, &(level, age, v)) in &now {
             let was = before.get(id).map(|x| x.2);
@@ -188,17 +188,18 @@ fn main() {
                 |f: fn(&Now) -> f64| stayed.iter().map(|(b, a)| f(b) - f(a)).sum::<f64>() / stayed.len().max(1) as f64;
             let mut top: Vec<f64> = v.iter().map(|x| x.0.overall).collect();
             top.sort_by(f64::total_cmp);
-            let p90 = top[(top.len() - 1) * 9 / 10];
-            let r = [of(|x| x.overall), p90, of(|x| x.skills), of(|x| x.body)];
+            let best = |per_cent: usize| top[(top.len() - 1) * per_cent / 100];
+            let r = [of(|x| x.overall), best(90), best(99), of(|x| x.skills), of(|x| x.body)];
             let u = [up(|x| x.overall), up(|x| x.skills), up(|x| x.body)];
             let who = if *age == 0 { "all".to_string() } else { age.to_string() };
             println!(
-                "{level:<7} {who:>3} {:>5} {:>7.2} {:>5.1} {:>6.2} {:>5.2} | {:>5} {:>+7.2} {:>+6.2} {:>+5.2}",
+                "{level:<7} {who:>3} {:>5} {:>7.2} {:>5.1} {:>5.1} {:>6.2} {:>5.2} | {:>5} {:>+7.2} {:>+6.2} {:>+5.2}",
                 v.len(),
                 r[0],
                 r[1],
                 r[2],
                 r[3],
+                r[4],
                 stayed.len(),
                 u[0],
                 u[1],
@@ -207,13 +208,14 @@ fn main() {
             if let Some(f) = &mut csv {
                 writeln!(
                     f,
-                    "{arm},{},{level},{who},{},{:.3},{:.2},{:.3},{:.3},{},{:.3},{:.3},{:.3}",
+                    "{arm},{},{level},{who},{},{:.3},{:.2},{:.2},{:.3},{:.3},{},{:.3},{:.3},{:.3}",
                     w.today,
                     v.len(),
                     r[0],
                     r[1],
                     r[2],
                     r[3],
+                    r[4],
                     stayed.len(),
                     u[0],
                     u[1],

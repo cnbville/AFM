@@ -5,13 +5,13 @@
 //!
 //! First the world's own past: each season's award winners and statistical
 //! leaders, and where the clubs took them in the end. Then the coming draft:
-//! today's players read again with a spread of production worth 0 to 3
+//! today's players read again with a spread of production worth 0 to 4
 //! grade points, each size with many sets of scouts' errors, and where the
 //! last season's award winners, leaders and best seasons stand on the board.
 //! Nothing in the world changes.
 //! Usage: production_check <world file> [error sets] [out.csv]
 //! (20 sets; the csv has a row for every man on the board). A full-size
-//! world on 1 January reads in about five minutes on 4 cores.
+//! world on 1 January reads in a little over a minute on 4 cores.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 

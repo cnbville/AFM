@@ -1932,7 +1932,8 @@ fn engine_games(
             setup.cond = cond;
             setup.year = world.year;
             setup.neutral = final_game;
-            setup.playoff = week >= world.hs_season.as_ref().unwrap().states[s].weeks.len();
+            let playoff = week >= world.hs_season.as_ref().unwrap().states[s].weeks.len();
+            setup.playoff = playoff;
             // Your school's game keeps its setup for the film; Friday night
             // under the lights (7 pm).
             setup.keep = seat.is_some_and(|x| x == h || x == a);
@@ -1998,7 +1999,7 @@ fn engine_games(
                 super::tally::games::part(facts, &r.stats, false, &|_, _| None)
             });
             let results = results_on.then(|| {
-                let ev = crate::results::evidence(crate::player::Level::HS, &r.stats, [&home, &away]);
+                let ev = crate::results::evidence(crate::player::Level::HS, &r.stats, [&home, &away], playoff);
                 let key = |x: usize| seat.filter(|&s| s == x).map(|s| super::stories::TeamKey::Hs(s as u32));
                 let ids: HashMap<u32, (usize, Option<super::stories::TeamKey>)> = hid
                     .iter()

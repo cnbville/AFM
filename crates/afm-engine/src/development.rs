@@ -413,6 +413,8 @@ pub(crate) struct GrowthCtx {
     pub cost_mask: u128,
     /// His learning aptitude's lean, -1 to 1 (`aptitude_lean`).
     pub aptitude: f64,
+    /// The level the year opened at.
+    pub level: Level,
 }
 
 /// The reads a player learns from teaching and film, which his learning
@@ -532,6 +534,14 @@ impl GrowthCtx {
             (_, true) => Tier::College,
             _ => Tier::Pro,
         }
+    }
+
+    /// The share of a starter's season this year opened on: last season's
+    /// for a man whose games don't land one by one, else none.
+    pub(crate) fn played(&self) -> f64 {
+        let (none, all) = (snaps_growth(0.0), snaps_growth(1.0));
+        let share = (self.snaps_mult / level_growth(self.level) - none) / (all - none);
+        if self.redshirt { 0.0 } else { clamp(share, 0.0, 1.15) }
     }
 
     /// The snaps this year opened on against a rotation man's, as this
@@ -1583,6 +1593,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         project: player.prog.project(),
         cost_mask: player.prog.project().map_or(0, |a| crate::progression::cost_mask(position, a)),
         aptitude: aptitude_lean(personality.traits.aptitude),
+        level: ctx.level,
     };
     // Speed and burst come with the body (S4): what his growing body has
     // reached by the end of the year, he has.
@@ -1737,6 +1748,9 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             if key.profile().group == AttributeGroup::Physical || weight(position, key) > 0.01 {
                 continue;
             }
+            if open && crate::open_learning::lived(key) {
+                continue;
+            }
             let old = player
                 .position_history
                 .iter()
@@ -1745,7 +1759,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
                 .fold(0.0, f64::max);
             if old >= 0.04 {
                 if lesson(key) {
-                    let faded = crate::open_learning::everyday(key, player.attributes.get(key), 0.0, 1.0);
+                    let faded = crate::open_learning::everyday(player.attributes.get(key), 0.0, 1.0);
                     player.attributes.set(key, faded);
                 } else {
                     player.attributes.add(key, -(OLD_SKILL_FADE));

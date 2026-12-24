@@ -7,6 +7,7 @@
 
 use super::rules::{Block, Tier};
 use super::{FAMILIES, Family};
+use crate::attributes::Attributes;
 use crate::calendar::Date;
 use crate::player::{Player, Trait};
 use crate::rng::clamp;
@@ -22,6 +23,8 @@ pub enum Sport {
 }
 
 impl Sport {
+    pub const ALL: [Sport; 4] = [Sport::Basketball, Sport::Wrestling, Sport::Track, Sport::Baseball];
+
     pub fn name(self) -> &'static str {
         ["basketball", "wrestling", "track", "baseball"][self as usize]
     }
@@ -63,17 +66,25 @@ fn hash01(id: u32, salt: u64) -> f64 {
     (z >> 11) as f64 / (1u64 << 53) as f64
 }
 
-/// His other sport, if any: about four in ten high school football
-/// players play one (proposed, not confirmed, from the NFHS's
-/// participation counts and surveys of multi-sport athletes), chosen by
-/// his body: the fastest run track, the tall and quick play basketball,
-/// the strong and heavy wrestle, the rest play baseball.
+/// His other sport, if any: the one his past holds in an open career
+/// (`roots`), else as his body has it today.
 pub fn other_sport(p: &Player) -> Option<Sport> {
+    match p.learning.map(|l| l.past()).filter(|past| past.known()) {
+        Some(past) => past.sport(),
+        None => drawn_sport(p, &p.attributes),
+    }
+}
+
+/// About four in ten high school football players play another sport
+/// (proposed, not confirmed, from the NFHS's participation counts and
+/// surveys of multi-sport athletes), chosen by the body he has at `a`: the
+/// fastest run track, the tall and quick play basketball, the strong and
+/// heavy wrestle, the rest play baseball.
+pub(crate) fn drawn_sport(p: &Player, a: &Attributes) -> Option<Sport> {
     let u = hash01(p.id, 0x5907);
     if u > 0.42 || p.position.is_specialist() && u > 0.2 {
         return None;
     }
-    let a = &p.attributes;
     let speed = a.get(crate::Attr::Speed);
     let agility = a.get(crate::Attr::Agility);
     let strength = a.get(crate::Attr::Strength);

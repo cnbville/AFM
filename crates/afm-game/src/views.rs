@@ -3697,7 +3697,7 @@ pub fn training(w: &World) -> Value {
             let mut opts: Vec<(f64, afm_engine::attributes::Attr)> = afm_engine::attributes::Attr::ALL
                 .iter()
                 .map(|&a| (afm_engine::positions::weight(pos, a), a))
-                .filter(|x| x.0 > 0.0)
+                .filter(|&(x, a)| x > 0.0 && crate::lane_training::craft::drillable(w, a).is_ok())
                 .collect();
             opts.sort_by(|a, b| b.0.total_cmp(&a.0));
             v["focus"] = json!(w.focus_of(p.player.id).map(|a| a.key()));
@@ -3727,6 +3727,9 @@ pub fn set_focus(w: &mut World, args: &Value) -> Result<Value, String> {
     }
     if !w.may_plan(id) {
         return Err(format!("His plan is the head coach's. Your job covers {}.", w.your_controls()));
+    }
+    if let Some(a) = focus {
+        crate::lane_training::craft::drillable(w, a)?;
     }
     w.set_focus(id, focus);
     Ok(json!({ "id": id, "focus": focus.map(|a| a.key()) }))

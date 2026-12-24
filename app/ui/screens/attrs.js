@@ -87,8 +87,11 @@ function attrWeightLine(s, pos) {
 // track mean, shown only with the truth on (progression.md, development.md).
 const ATTR_TRUTH_CEIL = "Ceiling: the most this skill can grow to as things stand. Each year's growth closes part of the gap, and until his mid-20s his coaching and playing time can still move it up or down.";
 const ATTR_TRUTH_LIMIT = "Limit: the most his body and makeup could ever allow, on 17 technique skills. Everyday coaching, a skill project or a breakout raises his ceiling toward it.";
-const ATTR_TRUTH_KEY = `<div class="lgr truth-only"><span title="What he is today"><i class="tn"></i>Now</span><span title="${esc(ATTR_TRUTH_CEIL)}"><i class="tc"></i>Ceiling</span><span title="${esc(ATTR_TRUTH_LIMIT)}"><i class="tl"></i>Limit</span><span class="at-lgk">74→82|88 reads now, ceiling, limit</span></div>`;
-const ATTR_TRUTH_WORDS = `The truth: the number is what he is today. ${ATTR_TRUTH_CEIL} ${ATTR_TRUTH_LIMIT}`;
+// An open career's skills have no ceiling: a forecast stands in its place.
+const ATTR_TRUTH_FORECAST = "Forecast: what this skill should be in his prime, from his age, coaches, hours, snaps and how much he improved lately. Everyone reads it with an error of his own, and work can take him past it.";
+const attrOpen = () => !!(S.status && S.status.open_development);
+const attrTruthKey = () => (attrOpen() ? `<div class="lgr truth-only"><span title="What he is today"><i class="tn"></i>Now</span><span title="${esc(ATTR_TRUTH_FORECAST)}"><i class="tc"></i>Forecast</span><span class="at-lgk">74→82 reads now, forecast</span></div>` : `<div class="lgr truth-only"><span title="What he is today"><i class="tn"></i>Now</span><span title="${esc(ATTR_TRUTH_CEIL)}"><i class="tc"></i>Ceiling</span><span title="${esc(ATTR_TRUTH_LIMIT)}"><i class="tl"></i>Limit</span><span class="at-lgk">74→82|88 reads now, ceiling, limit</span></div>`);
+const attrTruthWords = () => `The truth: the number is what he is today. ${attrOpen() ? ATTR_TRUTH_FORECAST : `${ATTR_TRUTH_CEIL} ${ATTR_TRUTH_LIMIT}`}`;
 
 // One skill's row. `o`: { a: the payload, p: the player, st: page state,
 // other: the second player's skills by key (compare), why: a short reason,
@@ -282,7 +285,7 @@ async function attrTab(p) {
   const cmpBtn = `<button class="tbtn${st.with ? " on" : ""}" data-act="attrwith" data-id="${p.id}">${st.with ? `Compare with ${esc(st.with.name)} ×` : "Compare with…"}</button>`;
   const sw = st.with ? "" : `<button class="at-tgl" role="switch" aria-checked="${st.coach}" data-act="attrcoach" title="Show your ${staffWord}' read beside your own"><span class="sw${st.coach ? " on" : ""}"></span>${p.mine ? "Coaches" : "Scouts"}' read</button>`;
   const grad = [attrRgb(-0.75), attrRgb(-0.4), attrRgb(0)], grad2 = [attrRgb(0), attrRgb(1)];
-  const legend = `<div class="at-lg"><div class="lgr">${st.with ? `<span><i class="p"></i>${esc(p.name.split(" ").slice(-1)[0])}</span><span><i class="m"></i>${esc(st.with.name.split(" ").slice(-1)[0])}</span>` : `<span><i class="p"></i>Your read</span><span><i class="o"></i>Your ${staffWord}' read</span>`}<span><i class="s"></i>Starter mark</span><span><i class="e"></i>Elite mark</span></div>${ATTR_TRUTH_KEY}<div class="lgr"><span>Below a backup${attrLegendGrad(grad[0], grad[2], grad[1])}Starter${attrLegendGrad(grad2[0], grad2[1])}Elite</span></div></div>`;
+  const legend = `<div class="at-lg"><div class="lgr">${st.with ? `<span><i class="p"></i>${esc(p.name.split(" ").slice(-1)[0])}</span><span><i class="m"></i>${esc(st.with.name.split(" ").slice(-1)[0])}</span>` : `<span><i class="p"></i>Your read</span><span><i class="o"></i>Your ${staffWord}' read</span>`}<span><i class="s"></i>Starter mark</span><span><i class="e"></i>Elite mark</span></div>${attrTruthKey()}<div class="lgr"><span>Below a backup${attrLegendGrad(grad[0], grad[2], grad[1])}Starter${attrLegendGrad(grad2[0], grad2[1])}Elite</span></div></div>`;
   const tb = `<div class="at-tb">${seg}${cmpBtn}${sw}${legend}</div>`;
 
   let strip = "";
@@ -318,7 +321,7 @@ async function attrTab(p) {
     }).join("");
   }
   const out = a.skills.length - inPlay.length;
-  const foot = `<div class="at-foot"><span>Filled bars are your own read where you have one, and your ${staffWord}' where you don't; outlined bars are your ${staffWord}'. A narrow bar is a sure read; nobody sees a true number.</span><span class="truth-only">${ATTR_TRUTH_WORDS}</span>${all ? "" : `<span>${out} skills are not part of ${esc(attrArticle(pos))}'s job · <a class="link" data-act="attrview" data-v="all">see all ${a.skills.length}</a></span>`}</div>`;
+  const foot = `<div class="at-foot"><span>Filled bars are your own read where you have one, and your ${staffWord}' where you don't; outlined bars are your ${staffWord}'. A narrow bar is a sure read; nobody sees a true number.</span><span class="truth-only">${attrTruthWords()}</span>${all ? "" : `<span>${out} skills are not part of ${esc(attrArticle(pos))}'s job · <a class="link" data-act="attrview" data-v="all">see all ${a.skills.length}</a></span>`}</div>`;
   if (!a.skills.some(attrRead)) {
     return `<div class="at">${tb}<div class="panel">${stEmpty("", p.mine ? "Your position coach hasn't graded him yet." : "Nobody on your staff has seen his skills yet. Put him on your list and your scouts will keep looking.")}</div></div>`;
   }
