@@ -511,7 +511,7 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         // Head coaches hired since the installs settle who calls the plays.
         staff::calls::yearly(w, false);
         staff::calls::yearly(w, true);
-        // An AI program over its limit trims to it (staff urgency).
+        // An AI program no rule limits trims to the squad it plans for.
         timed("camp trim", || super::folk::roster_call::camp_trim(w));
         w.folk.over.clear();
         // Summer school's grades are in before the season step reads who
@@ -910,8 +910,8 @@ fn deadline(w: &mut World, d: Date, y: &YearDates) {
 fn market(w: &mut World, d: Date, y: &YearDates) {
     // Your planned cuts and releases due today are made.
     super::front_office::planned::land(w, d);
-    // Your roster is at its limit the evening before your first game.
-    super::under_limit::deadline_day(w, d);
+    // Every program under a limit is at it the evening before its first game.
+    timed("roster limit", || super::under_limit::deadline_day(w, d));
     all_star(w, d, y.senior_bowl, "Senior Bowl", Level::College);
     all_star(w, d, y.hbcu_bowl, "HBCU Legacy Bowl", Level::College);
 }

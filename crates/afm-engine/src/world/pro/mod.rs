@@ -22,6 +22,7 @@ pub mod money;
 pub mod office;
 pub mod other;
 pub mod owners;
+pub mod pay;
 pub mod role;
 pub mod roles;
 pub mod scouts;
@@ -133,6 +134,10 @@ pub struct ProCareer {
     pub first_year: i32,
     pub seasons: Vec<ProSeason>,
     pub earnings: f64,
+    /// Pay of a league year before his season has a row (a signing bonus in
+    /// March): it goes on the row when there is one (`pay`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub early: Option<(i32, f64)>,
     pub agent: Option<usize>,
     /// Game sharpness, 0-1 (topic 1.2): drops while he is out of football
     /// and comes back within three games.
@@ -256,6 +261,7 @@ impl ProCareer {
             first_year: year,
             seasons: Vec::new(),
             earnings: 0.0,
+            early: None,
             agent: None,
             sharpness: 1.0,
             weeks_unsigned: 0,
@@ -324,7 +330,8 @@ impl ProCareer {
 
     pub fn season_mut(&mut self, year: i32) -> &mut ProSeason {
         if self.seasons.last().is_none_or(|s| s.year != year) {
-            self.seasons.push(ProSeason { year, team: self.team, field_starts: Some(0), ..Default::default() });
+            let pay = self.early.take_if(|e| e.0 == year).map_or(0.0, |e| e.1);
+            self.seasons.push(ProSeason { year, team: self.team, pay, field_starts: Some(0), ..Default::default() });
         }
         self.seasons.last_mut().unwrap()
     }
@@ -360,8 +367,12 @@ pub struct Club {
     pub ir_used: u32,
     /// Its general manager, owner and fans (topic 7).
     pub office: office::Office,
-    /// Cash paid to players each league year (the spending floor).
+    /// Cash paid to players each league year (the spending floor), as it
+    /// goes out (`pay`).
     pub cash: Vec<(i32, f64)>,
+    /// Guaranteed salary still owed to men it let go.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub owes: Vec<pay::Owed>,
 }
 
 /// Why a team carries dead money.
@@ -391,6 +402,9 @@ pub enum DeadWhy {
     /// Salary a seller turned into a signing bonus and paid itself before
     /// a trade, so the buyer takes less (the trade finder's pay-down, TF12).
     PaidDown,
+    /// The checks a deal had paid before a new one took its place the same
+    /// year (a squad man signed to the 53).
+    PaidEarlier,
 }
 
 /// One dead-money charge, as real cap pages list them: the league year it
@@ -589,6 +603,26 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
 /// with his rating and age, the practice squad below them.
 pub(crate) fn mirror(w: &mut World) {
     for t in 0..w.nfl.len().min(w.clubs.len()) {
+        mirror_club(w, t);
+    }
+}
+
+/// A man signed today goes on his club's depth chart at once, and the
+/// league table's copy of it with him, so the club's next call (the next
+/// free agent, the next street signing, its draft need) sees him, as a real
+/// front office knows whom it has just signed.
+pub(crate) fn seat_signing(w: &mut World, t: usize) {
+    if t < w.clubs.len() {
+        order_depth(w, t);
+        if t < w.nfl.len() {
+            mirror_club(w, t);
+        }
+    }
+}
+
+/// [`mirror`] for one club.
+fn mirror_club(w: &mut World, t: usize) {
+    {
         let mut lists: [Vec<Member>; POSITION_COUNT] = Default::default();
         for pos in Position::ALL {
             let k = pos.index();
@@ -1157,6 +1191,8 @@ pub(crate) fn move_club(w: &mut World, from: usize, to: usize, why: &str) {
     }
     let dead = std::mem::take(&mut w.clubs[from].dead);
     w.clubs[to].dead.extend(dead);
+    let owes = std::mem::take(&mut w.clubs[from].owes);
+    w.clubs[to].owes.extend(owes);
     w.clubs[to].carryover += std::mem::take(&mut w.clubs[from].carryover);
     w.clubs[to].unused = w.clubs[from].unused.take().or(w.clubs[to].unused);
 }
@@ -1316,9 +1352,10 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
             let i = street_or_new(w, pos);
             let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
             let price = money::minimum(year, credited);
-            if money::cap_books(year) && !super::front_office::cap_lifted(w, t) && space(w, t, year) < price {
-                market::clear_room(w, t, d, false, price, false, None);
-                if space(w, t, year) < price && healthy >= dress {
+            let room = price * pay::share_left(w, d);
+            if money::cap_books(year) && !super::front_office::cap_lifted(w, t) && space(w, t, year) < room {
+                market::clear_room(w, t, d, false, room, false, None);
+                if space(w, t, year) < room && healthy >= dress {
                     break;
                 }
             }
@@ -1380,6 +1417,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
     }
     match t {
         hour::OFFICE => {
+            // Payday first: every move of the day reads what is paid.
+            super::clock::timed("pro pay", || pay::day(w, d));
             if w.market.agents.is_empty() {
                 market::staff_agents(w);
             }
@@ -1731,6 +1770,8 @@ pub(crate) fn release_with(w: &mut World, i: usize, d: Date, why: &str, june1: b
     let year = w.year;
     let june1 = june1 || after_june1(w, d);
     let waive = waivers && market::waivable(w, i, d);
+    // What he is owed to today, before anything is read off the deal.
+    pay::settle(w, i, d);
     let id_of = w.people[i].player.id;
     let Some(c) = w.people[i].pro.as_mut() else { return };
     let Some(t) = c.team else { return };
@@ -1748,14 +1789,17 @@ pub(crate) fn release_with(w: &mut World, i: usize, d: Date, why: &str, june1: b
         c.on_waivers = true;
         w.market.waivers = true;
         super::front_office::roster::waived(&mut w.front_office, id_of, d);
-        if let Some(k) = c.contract.as_mut() {
+        // The pay he had stays with this club; the rest goes on the wire.
+        pay::split(w, i, d);
+        if let Some(k) = w.people[i].pro.as_mut().and_then(|c| c.contract.as_mut()) {
             for y in k.years.iter_mut().filter(|y| y.year >= year) {
                 y.proration = 0.0;
             }
         }
-    } else {
-        c.contract = None;
+    } else if let Some(k) = c.contract.take() {
+        pay::owe(w, i, t, &k, d);
     }
+    let Some(c) = w.people[i].pro.as_mut() else { return };
     // A veteran cut before his deal ran out can hold it against the team
     // (section 6 topic 2): it hurts more the longer he was there.
     let years_there = c.seasons.iter().filter(|s| s.team == Some(t)).count() as f64;
@@ -1838,10 +1882,13 @@ pub(crate) fn ask(w: &World, i: usize, year: i32, d: Date) -> (f64, u32) {
 /// full market (topic 5) replaces it.
 fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
     let year = w.year;
-    let limit = roster_limit(w, d);
+    // The places kept for the draft class until the draft (`market::draft_room`).
+    let limit = roster_limit(w, d).saturating_sub(market::draft_room(w, d));
     // Before camp the open market (`market::market_day`) handles players
     // priced above the street.
     let market = d < w.dates.veterans_report;
+    // In season a deal pays only the checks to come.
+    let left = pay::share_left(w, d);
     let mut pool: Vec<usize> = (0..w.people.len())
         .filter(|&i| {
             let p = &w.people[i];
@@ -1852,6 +1899,14 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
         })
         .collect();
     pool.sort_by(|&a, &b| kicks::seen(w, b).total_cmp(&kicks::seen(w, a)));
+    // The men each club has agreed with on the open market who haven't
+    // signed yet: each takes a place on its books and at his spot.
+    let mut coming = vec![0usize; w.clubs.len()];
+    let mut coming_at = vec![[0usize; POSITION_COUNT]; w.clubs.len()];
+    for x in &w.market.pending {
+        coming[x.offer.team] += 1;
+        coming_at[x.offer.team][w.people[x.person].player.position.index()] += 1;
+    }
     let mut changed = false;
     for i in pool {
         let pos = w.people[i].player.position;
@@ -1859,13 +1914,13 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
         let mut best: Option<(usize, f64)> = None;
         for t in 0..w.clubs.len() {
             if !super::franchise::active_in(w, t, year)
-                || w.clubs[t].roster.len() >= limit + if in_season { 20 } else { 0 }
+                || w.clubs[t].roster.len() + coming[t] >= limit + if in_season { 20 } else { 0 }
                 || super::front_office::yours(w, t, super::front_office::Duty::FreeAgency)
                 || super::front_office::nfl::talking(w, t, i)
             {
                 continue;
             }
-            let active = count(w, t, Status::Roster);
+            let active = count(w, t, Status::Roster) + coming[t];
             if active >= limit {
                 continue;
             }
@@ -1876,13 +1931,14 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
                 .filter(|&&j| w.people[j].pro.as_ref().is_some_and(|c| c.out_weeks == 0))
                 .map(|&j| grade(w, t, j))
                 .collect();
+            let bodies = healthy.len() + coming_at[t][pos.index()];
             let need = if in_season {
-                healthy.len() < slots.starters + slots.rotation
+                bodies < slots.starters + slots.rotation
             } else {
-                healthy.len() < slots.roster + slots.roster / 3
+                bodies < slots.roster + slots.roster / 3
                     || healthy.get(slots.starters.saturating_sub(1)).is_some_and(|&x| x < g - 1.0)
             };
-            if !need || space(w, t, year) < price || g < 58.0 {
+            if !need || space(w, t, year) < price * left || g < 58.0 {
                 continue;
             }
             // He goes where he plays most: the starter he would beat, or a
@@ -1907,7 +1963,8 @@ pub(crate) fn sign(w: &mut World, i: usize, t: usize, d: Date, apy: f64, years: 
     let mut terms = money::Terms::flat(years.max(1), apy);
     terms.bonus_share = if apy > money::minimum(year, 4) * 3.0 { 0.3 } else { 0.0 };
     terms.limit_first_year(money::price_cap(year) * money::FIRST_YEAR_MAX);
-    let deal = money::build(t, kind, year, &terms);
+    let mut deal = money::build(t, kind, year, &terms);
+    pay::in_season(w, &mut deal, d);
     let name = w.nfl[t].name;
     let p = &mut w.people[i];
     let c = p.pro.as_mut().unwrap();
@@ -1930,6 +1987,7 @@ pub(crate) fn sign(w: &mut World, i: usize, t: usize, d: Date, apy: f64, years: 
         crate::numbers::money(apy)
     ));
     w.clubs[t].roster.push(i);
+    seat_signing(w, t);
     // The stories there about his position hear it (sanity check J3).
     crate::world::storylines::decided::joined(
         w,
@@ -2897,15 +2955,16 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
             // A practice squad deal replaces his roster contract (real: a
             // weekly salary about a quarter of the rookie minimum's); a
             // bonus already paid stays on the cap.
-            let c = w.people[i].pro.as_ref().unwrap();
-            if c.contract.as_ref().is_some_and(|k| k.kind != money::Kind::PracticeSquad) {
-                let (now, later) = c.contract.as_ref().unwrap().dead_if_cut(year, d, true);
+            pay::settle(w, i, d);
+            let c = w.people[i].pro.as_mut().unwrap();
+            if let Some(old) = c.contract.take_if(|k| k.kind != money::Kind::PracticeSquad) {
+                let (now, later) = old.dead_if_cut(year, d, true);
                 let id = w.people[i].player.id;
                 w.clubs[t].add_dead(year, now.max(0.0), id, DeadWhy::PracticeSquad);
                 w.clubs[t].add_dead(year + 1, later, id, DeadWhy::PracticeSquad);
-                let weeks = w.rules.nfl_games as f64 + 1.0;
-                let pay = money::practice_squad_week(year) * weeks;
-                let deal = money::build(t, money::Kind::PracticeSquad, year, &money::Terms::flat(1, pay));
+                pay::owe(w, i, t, &old, d);
+                let terms = money::Terms::flat(1, pay::squad_season(w));
+                let deal = money::build(t, money::Kind::PracticeSquad, year, &terms);
                 w.people[i].pro.as_mut().unwrap().contract = Some(deal);
             }
             let c = w.people[i].pro.as_mut().unwrap();
@@ -2990,12 +3049,14 @@ pub(crate) fn black_monday(w: &mut World) {
         w.clubs[t].unused = Some((year, space(w, t, year).max(0.0)));
     }
     office::fan_year(w);
+    // The last week's checks and games, then what the season earned him.
+    let today = w.today;
+    pay::day(w, today);
     market::settle_incentives(w);
     let out: Vec<usize> = w
         .nfl_season
         .as_ref()
         .map_or(Vec::new(), |s| (0..s.seed.len()).filter(|&t| s.active[t] && s.seed[t].is_none()).collect());
-    let today = w.today;
     market::futures(w, today, &out);
 }
 
@@ -3196,14 +3257,19 @@ pub(crate) fn retire(w: &mut World, i: usize, d: Date, why: &str) {
     if w.people[i].pro.as_ref().is_some_and(|c| !c.seasons.is_empty()) {
         honors::hall_case(w, i);
     }
+    // What old clubs still owe him is his, and what he earned to today.
+    pay::owed_now(w, i);
+    pay::settle(w, i, d);
     if w.people[i].pro.as_ref().is_some_and(|c| c.team.is_some()) {
         let year = w.year;
         let t = w.people[i].pro.as_ref().unwrap().team.unwrap();
-        // A retiring player under contract leaves his bonus on the cap.
+        // A retiring player under contract leaves his bonus and this year's
+        // checks on the cap; he walks away from the pay to come, guaranteed
+        // or not (real).
         if let Some(k) = w.people[i].pro.as_mut().unwrap().contract.take() {
             let dead = k.dead_if_cut(year, d, d >= w.dates.june_1);
             let id = w.people[i].player.id;
-            w.clubs[t].add_dead(year, dead.0, id, DeadWhy::Retired);
+            w.clubs[t].add_dead(year, dead.0 - k.guaranteed_left(year, d), id, DeadWhy::Retired);
             w.clubs[t].add_dead(year + 1, dead.1, id, DeadWhy::Retired);
         }
         w.clubs[t].roster.retain(|&x| x != i);
@@ -3228,7 +3294,7 @@ pub(crate) fn retire(w: &mut World, i: usize, d: Date, why: &str) {
     }
 }
 
-/// The season's end (the Super Bowl): seasons accrue, pay is booked and
+/// The season's end (the Super Bowl): seasons accrue and
 /// each player decides whether to go on (the class model's retirement,
 /// read on persons).
 fn season_end(w: &mut World, d: Date) {
@@ -3262,21 +3328,14 @@ fn season_end(w: &mut World, d: Date) {
             }
         }
     }
+    // Pay went out week by week (`pay`): only what the last days left.
+    pay::day(w, d);
     for &i in &pros {
         let p = &mut w.people[i];
         let c = p.pro.as_mut().unwrap();
         let held = c.held();
         let squad = c.status == Status::PracticeSquad;
-        let pay = c.contract.as_ref().map_or(0.0, |k| k.year(year).map_or(0.0, |x| x.cash()));
-        if let Some(t) = c.team {
-            match w.clubs[t].cash.last_mut() {
-                Some(x) if x.0 == year => x.1 += pay,
-                _ => w.clubs[t].cash.push((year, pay)),
-            }
-        }
-        let c = w.people[i].pro.as_mut().unwrap();
         let s = c.season_mut(year);
-        s.pay += pay;
         // Real (CBA Article 8): six or more regular-season games on full
         // pay status, active, inactive or on reserve, accrue a season. Before,
         // only games dressed counted, so a backup who dressed for 1-5 games or
@@ -3293,7 +3352,6 @@ fn season_end(w: &mut World, d: Date) {
         // camp: half the games started make him a starter (minor bug 115: an
         // All-Pro who started the year behind someone read as a backup).
         let started = s.starts * 2 >= season_games;
-        c.earnings += pay;
         if accrues {
             c.accrued += 1;
         }

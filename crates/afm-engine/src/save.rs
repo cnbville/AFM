@@ -340,6 +340,8 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     };
     // The game keeps no trial game log.
     w.options.keep_game_log = false;
+    // Coaches' pay from before it was kept in the year's own dollars.
+    crate::world::staff::deals::into_year_money(&mut w);
     // Ground's areas come from the shared table, never the file.
     crate::world::ground::areas::place_schools(&mut w.high_schools);
     // A file from before the contract books (update 2, lane 6): fill them.
@@ -366,6 +368,8 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);
+    // A file from before pay went out week by week.
+    crate::world::pro::pay::after_load(&mut w);
     // A file from before families had wishes of their own.
     crate::world::family_say::after_load(&mut w);
     // A file from before the store of who led each game, saved in season.

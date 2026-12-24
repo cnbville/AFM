@@ -170,6 +170,19 @@ pub fn public_ranks(w: &World) -> HashMap<u32, usize> {
     order.into_iter().enumerate().map(|(k, id)| (id, k)).collect()
 }
 
+/// How deep the public's board goes: the analysts' published big boards
+/// reach about 300 names (the Prospects page shows as many). Past it a man
+/// has no public rank on a screen.
+pub const PUBLISHED: usize = 300;
+
+/// The public's rank of each prospect (`public_ranks`) as far as the
+/// public's board is published (`PUBLISHED`).
+pub fn published_ranks(w: &World) -> HashMap<u32, usize> {
+    let mut r = public_ranks(w);
+    r.retain(|_, k| *k < PUBLISHED);
+    r
+}
+
 /// The coming draft's slots as they stand today: (club, round) by pick,
 /// the way draft morning sets them (last season's order, traded picks to
 /// their owners, comp picks), sized to the world. Before the season ends

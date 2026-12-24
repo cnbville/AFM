@@ -3513,6 +3513,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
     let cs = w.college.as_ref().unwrap();
     let results: Vec<TeamResult> = cs.results.clone();
     let credited = cs.credited.clone();
+    let banned = cs.banned.clone();
     let trouble: Vec<u32> = w.programs.iter().map(|g| super::folk::offfield::incidents(w, &g.roster)).collect();
     for p in 0..w.programs.len() {
         let t = &results[p];
@@ -3546,7 +3547,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
             points: t.points,
             share: None,
             vacated: 0,
-            post: t.post,
+            post: super::program::Post { closed: banned.get(p).copied().unwrap_or(false), ..t.post },
             sides: None,
             rooms: None,
         });
@@ -3698,6 +3699,7 @@ pub(crate) fn finish(w: &mut World) {
     let results = cs.results.clone();
     let credited = cs.credited.clone();
     let title_credited = cs.title_credited.clone();
+    let banned = cs.banned.clone();
     let champions = cs.champions;
     // A losing year or a title, come through together (coach and player
     // bonds, section 6).
@@ -3732,7 +3734,7 @@ pub(crate) fn finish(w: &mut World) {
                 s.strength = t.strength;
                 s.totals = t.totals;
                 s.points = t.points;
-                s.post = t.post;
+                s.post = super::program::Post { closed: banned.get(p).copied().unwrap_or(false), ..t.post };
             }
             if t.conference_title {
                 prog.conference_titles += 1;
@@ -3921,7 +3923,7 @@ fn engine_share(w: &World, snaps: &HashMap<u32, (u32, u32)>, year: i32) -> Vec<O
         .zip(&cs.results)
         .map(|(&e, r)| {
             let all = r.games().max(e);
-            (e > 0 && 2 * e >= all).then(|| all as f64 / e as f64)
+            (e > 0 && 2 * e >= all).then_some(all as f64 / e as f64)
         })
         .collect()
 }
@@ -4334,12 +4336,16 @@ pub(crate) fn playoff_alive(cs: &CollegeSeason, t: usize) -> bool {
 
 /// Whether a team may still play for the title (part D 23): alive in the
 /// playoff, or, before the field is picked, with a conference title game
-/// still to play or ranked close enough to the field to make it.
+/// still to play or ranked close enough to the field to make it. A team whose
+/// postseason a ruling closed has nothing left to play for.
 pub(crate) fn still_contending(cs: &CollegeSeason, t: usize, field: usize) -> bool {
     if playoff_alive(cs, t) {
         return true;
     }
-    if field == 0 || cs.brackets.iter().any(|b| b.division == Division::FBS) {
+    if field == 0
+        || cs.banned.get(t).copied().unwrap_or(false)
+        || cs.brackets.iter().any(|b| b.division == Division::FBS)
+    {
         return false;
     }
     let title_game =

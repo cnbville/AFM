@@ -1122,7 +1122,7 @@ pub fn tape(w: &World, p: &Person) -> Option<f64> {
         sum += keep * e.centred() / e.n as f64;
         reads += 1;
     }
-    (reads > 0).then(|| sum / reads as f64)
+    (reads > 0).then_some(sum / reads as f64)
 }
 
 /// His season as the college market reads it for a price (negotiation
