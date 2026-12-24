@@ -205,7 +205,7 @@ impl View {
 
 /// The chance the man at place `k` of the public order of the men left is
 /// taken in the next `n` picks: even for the last of the first `n`.
-fn gone_by(k: usize, n: usize) -> f64 {
+pub(crate) fn gone_by(k: usize, n: usize) -> f64 {
     let n = n as f64 + 0.5;
     n / (n + k as f64 + 0.5)
 }

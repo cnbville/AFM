@@ -550,7 +550,9 @@ fn ai_staffs_call_and_sit_down_in_one_step_under_the_cap() {
         assert!(c.total() <= CASE_TOP + 1e-6);
     }
     // Before 2023 a junior can't be called in the fall.
-    assert!(crate::calendar::contact::call_rule(&w.dates, Date::ymd(2019, 10, 2), 2021, true, &[]).is_err());
+    assert!(
+        crate::calendar::contact::call_rule(Division::FBS, &w.dates, Date::ymd(2019, 10, 2), 2021, true, &[]).is_err()
+    );
     let _ = Tier::Fair;
 }
 

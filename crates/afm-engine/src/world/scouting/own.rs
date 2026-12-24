@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use super::Kind;
 use super::readers::{self, COACH, Staff};
 use crate::attributes::Attr;
-use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness, Period, Weekday};
+use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness, Weekday};
 use crate::positions::{Position, overall_for};
 use crate::rng::{Rng, clamp};
 use crate::world::pro::scouts::{self, Role, Scout};
@@ -726,16 +726,18 @@ pub fn trip_day(w: &World, id: u32, kind: TripKind) -> Result<Date, String> {
             // Sandbox mode: contact rules lifted, any week's Friday or
             // Thursday; staff time lifted, the evaluation days never run out.
             let lift = w.sandbox(crate::world::sandbox::Switch::ContactRules);
-            let free = w.sandbox(crate::world::sandbox::Switch::StaffTime);
+            // No limit on the days below Division I.
+            let free = w.sandbox(crate::world::sandbox::Switch::StaffTime)
+                || !crate::calendar::counts_road_days(w.programs[pj].division);
             let wanted = if kind == TripKind::Game { Weekday::Fri } else { Weekday::Thu };
             for k in 1..=21 {
                 let d = today.add(k);
                 if d.weekday() != wanted {
                     continue;
                 }
-                let period = crate::calendar::recruiting_period(&w.dates, d);
-                let fall = period == Period::Evaluation && matches!(d.parts().1, 9..=11);
-                let spring = matches!(d.parts().1, 4 | 5) && matches!(period, Period::Contact | Period::Evaluation);
+                let open = w.period(pj, d).off_campus();
+                let fall = open && matches!(d.parts().1, 9..=11);
+                let spring = open && matches!(d.parts().1, 3..=5);
                 // Checked against the count the trip is charged to
                 // (`take_trips`): September to November the fall's days,
                 // the rest of the year the spring's.
@@ -744,9 +746,13 @@ pub fn trip_day(w: &World, id: u32, kind: TripKind) -> Result<Date, String> {
                     return Ok(d);
                 }
                 if spring && (kind == TripKind::Practice || lift) && (free || us < ls) {
-                    // The 2008 rule: head coaches stay home in the spring
-                    // evaluation period.
-                    if !lift && is_head(w) && d.year() >= 2008 {
+                    // The 2008 rule: FBS head coaches stay home in the
+                    // spring evaluation period.
+                    if !lift
+                        && is_head(w)
+                        && d.year() >= 2008
+                        && w.programs[pj].division == crate::world::data::Division::FBS
+                    {
                         return Err(
                             "Since 2008 a head coach can't go out in the spring evaluation period: send an assistant."
                                 .into(),

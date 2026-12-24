@@ -739,7 +739,7 @@ async function fcInvite(x) {
   const when = kind
     ? stMenu(`data-fcsel="v-${k.id}-${kind.key}" aria-label="When"`, kind.days.map((d) => [d.d, d.date + (d.word ? " · " + d.word.replace(/ period$/, "").replace(/^home game against /, "vs ") : "")]))
     : stMenu('disabled aria-label="When"', ["No open date"]);
-  return `<div class="panel"><h2>Invite a recruit <small>only his open dates inside the NCAA calendar, each with your home game or the period</small></h2>
+  return `<div class="panel"><h2>Invite a recruit <small>only his open dates inside the recruiting calendar, each with your home game or the period</small></h2>
     <div class="fc-inv"><label><span class="st-label">Who</span>${who}</label><label><span class="st-label">Kind</span>${kinds}</label><label><span class="st-label">When</span>${when}</label>${kind ? `<button class="st-btn small primary" data-fc="visit" data-id="${k.id}" data-kind="${kind.key}">Invite</button>` : ""}</div></div>`;
 }
 screens.visits_desk = async () => {
@@ -772,15 +772,17 @@ screens.visits_desk = async () => {
     { k: "interest", t: "His interest now", l: true, div: true },
   ], x.past, { empty: "No visits yet this year." });
   const legend = [["contact", "Contact"], ["evaluation", "Evaluation"], ["quiet", "Quiet"], ["dead", "Dead"]];
-  const cal = `<div class="fc-ncaa">${x.weeks.map((w) => `<div class="fc-week"><small>${esc(w.start)}</small><div>${w.days.map((d) => `<i class="fc-p-${d.period.split(" ")[0]}${d.past ? " past" : ""}${d.today ? " today" : ""}" title="${esc(d.wd)} ${d.day}: ${esc(d.period)}">${d.day}</i>`).join("")}</div></div>`).join("")}</div>
+  // Division III, the NAIA and the junior colleges have no calendar.
+  const periods = x.weeks.length > 0;
+  const cal = !periods ? stEmpty("", "Your level has no recruiting calendar.", "Visits, calls and home visits are open all year.") : `<div class="fc-ncaa">${x.weeks.map((w) => `<div class="fc-week"><small>${esc(w.start)}</small><div>${w.days.map((d) => `<i class="fc-p-${d.period.split(" ")[0]}${d.past ? " past" : ""}${d.today ? " today" : ""}" title="${esc(d.wd)} ${d.day}: ${esc(d.period)}">${d.day}</i>`).join("")}</div></div>`).join("")}</div>
     <div class="fc-legend">${legend.map(([k, t]) => `<span><i class="fc-p-${k}"></i>${t}</span>`).join("")}</div>`;
   const homes = x.homes.length
     ? x.homes.map((h) => `<div class="item"><span class="when">${esc(h.date)}</span><span><span class="teamcell">${mark(h.opp, 20)}<span>vs ${teamLink(h.opp)}</span></span>${h.officials ? ` <small class="sub">· ${fcPlural(h.officials, "official visit")} set</small>` : ' <small class="sub">· no officials yet</small>'}</span></div>`).join("")
     : stEmpty("", "No home games left this season.");
-  const rules = `<dl class="kv fc-rules"><dt>Official visits</dt><dd>Paid by you, 48 hours on campus. ${x.official_cap ? "Five per recruit and one per school" : "One per school, with no limit on how many a recruit takes (since 1 July 2023)"}; seniors from 1 September${x.junior_officials ? ", juniors 1 April to 30 June" : ""}. Never in a dead period.</dd>
-    <dt>Unofficial visits</dt><dd>Paid by the family, any number, outside dead periods.</dd>
-    <dt>Home visits</dt><dd>The head coach in his family's living room: seniors only, in a contact period, once a cycle.</dd>
-    <dt>Drop-ins</dt><dd>Watching him practise at his school in an evaluation period: no talking off campus.</dd></dl>`;
+  const rules = `<dl class="kv fc-rules"><dt>Official visits</dt><dd>Paid by you, 48 hours on campus. ${x.official_cap ? "Five per recruit and one per school" : "One per school, with no limit on how many a recruit takes (since 1 July 2023)"}; seniors from 1 September${x.junior_officials ? ", juniors 1 April to 30 June" : ""}.${periods ? " Never in a dead period." : ""}</dd>
+    <dt>Unofficial visits</dt><dd>Paid by the family, any number${periods ? ", outside dead periods" : ", any day"}.</dd>
+    <dt>Home visits</dt><dd>The head coach in his family's living room: seniors only${periods ? ", in a contact period" : ""}, once a cycle.</dd>
+    <dt>Drop-ins</dt><dd>Watching him practise at his school${periods ? " in an evaluation or contact period; no talking off campus in an evaluation period" : ", in his season"}.</dd></dl>`;
   const set = x.ahead.filter((v) => v.key === "official").length;
   const panel = `<h2>This cycle <small>Class of ${x.class}</small></h2>${fcTiles([[String(x.ahead.length), "Visits set"], [String(set), "Officials set"], [String(x.officials), "Officials taken"], [String(x.taken), "Visits taken"]])}`;
   return `<div class="film">${fcHero({ label: `${teamLink(x.team)} · Recruiting`, title: "Visits", line: `${esc(fcCap(x.calendar.period))} · ${esc(x.calendar.rule)}`, panel })}
@@ -789,7 +791,7 @@ screens.visits_desk = async () => {
     <div class="fc-bar"><div class="st-label">${x.ahead.length ? `Coming up · ${fcPlural(x.ahead.length, "visit")}` : "Coming up"}</div>${fcGoto([["recruit_board", "Recruiting board"], ["calendar", "Calendar"], ["schedule", "Schedule"], ["recruit_find", "Find recruits"]])}</div>
     ${yours ? "" : fcDuty(x.duties, "visits")}
     ${ahead}
-    <div class="grid2"><div class="panel"><h2>The NCAA calendar <small>the next sixteen weeks, day by day</small></h2>${cal}${rules}</div>
+    <div class="grid2"><div class="panel"><h2>The recruiting calendar <small>the next sixteen weeks, day by day</small></h2>${cal}${rules}</div>
       <div class="panel"><h2>Home weekends <small>your home games: the best day for an official</small></h2><div class="items">${homes}</div></div></div>
     <div class="st-label">Answers and visits this year</div>
     ${past}

@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use super::readers::{self, COACH, PERSONNEL, Staff};
 use super::{Kind, SeatLook};
-use crate::calendar::{Date, Period, Weekday};
+use crate::calendar::{Date, Weekday};
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
 
@@ -189,8 +189,8 @@ pub struct Followed {
 /// spring (Bylaw 13.17; 56 in the fall of 2021), then from August 1, 2023
 /// (Proposal 2023-14) 33 fall days and 140 recruiting-person days from
 /// April 15. The service academies get 54 and 216, then 42 and 180. FCS
-/// shares the FBS numbers; Division II and below use them too (proposed,
-/// not confirmed).
+/// shares the FBS numbers; no division below counts its days
+/// (`calendar::counts_road_days`).
 pub fn eval_limits(season: i32, academy: bool) -> (u16, u16) {
     match (season, academy) {
         (2023.., false) => (33, 140),
@@ -207,7 +207,7 @@ pub fn eval_limits(season: i32, academy: bool) -> (u16, u16) {
 /// July 1, 2023 (Proposal 2022-28; the date proposed, not confirmed). From
 /// June 25, 2024 any staff member may coach, but the recruiters stay at 11
 /// and 13, and the service academies get four more (the date proposed, not
-/// confirmed). None below Division I here.
+/// confirmed). None below Division I: no limit there.
 pub fn off_campus_recruiters(prog: &crate::world::program::Program, d: Date) -> Option<u32> {
     use crate::world::data::Division;
     let base = match prog.division {
@@ -842,11 +842,10 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
         w.scouting.dept.eval_days = (season, 0, 0);
         w.scouting.dept.days_log.clear();
     }
-    let period = crate::calendar::recruiting_period(&w.dates, d);
     let wd = d.weekday();
     // Mondays: the board is refreshed and the personnel staff study film,
-    // a slice of the board each week; calls go out on Tuesdays in contact
-    // and evaluation periods.
+    // a slice of the board each week; calls go out on Tuesdays, in every
+    // recruiting period (a dead one only bars meeting in person).
     if wd == Weekday::Mon || wd == Weekday::Tue || wd == Weekday::Fri || wd == Weekday::Sat || wd == Weekday::Thu {
         let board = watch(w, prog);
         let staff = readers::personnel(w, prog);
@@ -874,7 +873,7 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
             // staffers sort their film.
             super::reach::monday(w, prog, d);
         }
-        if wd == Weekday::Tue && matches!(period, Period::Contact | Period::Evaluation | Period::Quiet) {
+        if wd == Weekday::Tue {
             // The area recruiter calls his kids' coaches, teachers and counselor.
             let slice = (board.len() / 6).max(1);
             let k = (d.0 / 7) as usize % 6;

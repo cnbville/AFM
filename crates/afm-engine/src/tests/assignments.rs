@@ -238,7 +238,7 @@ fn fall_weeks(w: &World) -> Vec<Date> {
     let s = w.dates.season;
     let first = (0..91)
         .map(|k| Date::ymd(s, 9, 1).add(k))
-        .find(|&d| crate::calendar::recruiting_period(&w.dates, d) == Period::Evaluation && d.weekday() == Weekday::Mon)
+        .find(|&d| w.your_period(d) == Period::Evaluation && d.weekday() == Weekday::Mon)
         .unwrap();
     (0..14).map(|k| first.add(k)).collect()
 }

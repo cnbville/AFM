@@ -282,7 +282,6 @@ Each was agreed with its design and is written only as a "Not built" note.
 | Coach ratings | His own new design (thread "Design a new coach ratings system") |
 | The AD layer (PR 386) | His answer |
 | Value model step 2 onward | Proposed only; the hands decision waits for it |
-| Bug 404 | His yes |
 | Live talks checks on the real model | His Mac and key |
 | The high school seat's recruiting side (the coach's highlight reel, SK75) | Ground was kept to college (2026-11-15); waits for his high school update |
 
