@@ -16,7 +16,7 @@ use afm_engine::world::folk::claims::Group as PullGroup;
 use afm_engine::world::front_office::college::{self as desk, Source, Standing, VisitKind, VisitState};
 use afm_engine::world::front_office::{Duty, Owner, chain, dollars, places, portal, walk_ons as walk};
 use afm_engine::world::program::NilTrend;
-use afm_engine::world::{Person, Stage, Visit, World, geo, ncaa};
+use afm_engine::world::{Person, Stage, Visit, World, class_rank, geo, ncaa};
 use serde_json::{Value, json};
 
 use crate::views::{self, TeamRef};
@@ -910,7 +910,7 @@ fn class_plan(w: &World, j: usize) -> Value {
             })
         })
         .collect();
-    let (rank, of) = class_rank(w, j, o.sign_year);
+    let public = class_rank::place(w, &class_rank::scores(w, o.sign_year), j);
     // Each body's own rules (minor bug B7): the yearly signee cap only where
     // one exists, the body's name, and how its aid is counted.
     use afm_engine::world::data::Division;
@@ -946,8 +946,8 @@ fn class_plan(w: &World, j: usize) -> Value {
         "aid_why": no_aid,
         "equiv": equiv,
         "aid_max": (div == Division::FCS && !o.whole_roster && aid == "shared").then_some(o.limit),
-        "rank": rank,
-        "rank_of": of,
+        "rank": public.rank,
+        "rank_of": public.of,
         "slots": o.slots,
         "room": o.room,
         "limit": o.limit,
@@ -998,65 +998,6 @@ fn places_ledger(w: &World, j: usize) -> Value {
         "since": since,
         "waiting": waiting,
     })
-}
-
-/// The services' running team ranking of a class: commitments and
-/// signees scored the way the composite services do (a star's rough
-/// rating, the best counting most), among your division's programs.
-fn class_rank(w: &World, j: usize, sign_year: i32) -> (Option<u32>, usize) {
-    let (rank, of, _, _) = class_ranks(w, j, sign_year);
-    (rank, of)
-}
-
-/// The same ranking nationally and in your conference: (national rank,
-/// programs in your division, conference rank, programs in your
-/// conference).
-pub(crate) fn class_ranks(w: &World, j: usize, sign_year: i32) -> (Option<u32>, usize, Option<u32>, usize) {
-    let div = w.programs[j].division;
-    let mut by: HashMap<usize, Vec<f64>> = HashMap::new();
-    let rows = w.people_where(|r| {
-        use afm_engine::world::scan::Row;
-        r.class_of == sign_year && !r.position.is_specialist() && (r.signed != Row::NONE || r.commit != Row::NONE)
-    });
-    for (_, p) in rows {
-        if p.class_of != sign_year || p.player.position.is_specialist() {
-            continue;
-        }
-        let at = match (p.cal.signed, p.cal.commit) {
-            (Some(s), _) if !s.walk_on => s.program,
-            (None, Some(c)) if !c.2 => c.0,
-            _ => continue,
-        };
-        if w.programs[at].division != div {
-            continue;
-        }
-        let r = match p.stars {
-            5 => 99.0,
-            4 => 92.0,
-            3 => 85.0,
-            2 => 78.0,
-            _ => 70.0,
-        };
-        by.entry(at).or_default().push(r);
-    }
-    let mut scores: Vec<(f64, usize)> = by
-        .into_iter()
-        .map(|(x, mut v)| {
-            v.sort_by(|a, b| b.total_cmp(a));
-            (v.iter().enumerate().map(|(n, r)| r * (-((n as f64).powi(2)) / 200.0).exp()).sum(), x)
-        })
-        .collect();
-    scores.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    let of = w.programs.iter().filter(|p| p.division == div).count();
-    let conf = &w.programs[j].conference;
-    let in_conf: Vec<usize> = scores.iter().map(|s| s.1).filter(|&x| w.programs[x].conference == *conf).collect();
-    let conf_of = w.programs.iter().filter(|p| p.conference == *conf && p.plays(w.year)).count();
-    (
-        scores.iter().position(|s| s.1 == j).map(|k| k as u32 + 1),
-        of,
-        in_conf.iter().position(|&x| x == j).map(|k| k as u32 + 1),
-        conf_of,
-    )
 }
 
 fn duties(w: &World, j: usize) -> Value {
@@ -1375,7 +1316,7 @@ fn map(w: &World, j: usize) -> Reply {
         stars_in.iter().filter(|&&s| s == floor).count(),
         stars_in.iter().filter(|&&s| s < floor).count(),
     ];
-    let (rank, of, conf_rank, conf_of) = class_ranks(w, j, year);
+    let public = class_rank::place(w, &class_rank::scores(w, year), j);
     let comp = afm_engine::world::scouting::services::class_ranks(w, year)
         .map(|c| afm_engine::world::scouting::services::composite(w, c))
         .unwrap_or_default();
@@ -1407,7 +1348,7 @@ fn map(w: &World, j: usize) -> Reply {
                 { "k": format!("{floor} star{}", if floor == 1 { "" } else { "s" }), "v": split[1] },
                 { "k": match floor { 0 | 1 => "Unrated".to_string(), 2 => "1 star or none".to_string(), f => format!("{} or fewer", f - 1) }, "v": split[2] },
             ],
-            "rank": rank, "rank_of": of, "conf_rank": conf_rank, "conf_of": conf_of, "average": average,
+            "rank": public.rank, "rank_of": public.of, "conf_rank": public.conf_rank, "conf_of": public.conf_of, "average": average,
             "signing": next.map(|(d, n)| json!({ "date": day_text(d), "name": n })),
         },
     }))
