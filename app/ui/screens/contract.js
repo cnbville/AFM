@@ -105,10 +105,13 @@ function ctrMoves(f, d) {
   let note = "";
   if (r) {
     rows += ctrAmt(`${f.year} dead money if released`, r.now) + (r.next ? ctrAmt(`${f.year + 1} dead money if released`, r.next) : "");
+    // The settlement goes on this year's cap with the dead money.
+    const saved = r.saves - (r.settle || 0);
     if (r.settle) rows += ctrAmt(`Injury settlement (${r.settle_weeks} week${r.settle_weeks === 1 ? "" : "s"})`, r.settle);
-    rows += ctrAmt(`${f.year} cap ${r.saves < 0 ? "cost" : "saved"} if released`, Math.abs(r.saves), true);
+    rows += ctrAmt(`${f.year} cap ${saved < 0 ? "cost" : "saved"} if released`, Math.abs(saved), true);
     if (r.june) rows += ctrAmt("With a post-June 1 designation: saved", r.june.saves) + ctrAmt(`Then on the ${f.year + 1} cap`, r.june.next);
     note += r.split ? "From 1 June every release splits its dead money over two years. " : "";
+    if (r.settle) note += "He's hurt, so a release owes him an injury settlement, on this year's cap too. ";
     if (r.june && r.june_left != null) note += `You have ${r.june_left} of this year's two post-June 1 designations left. `;
     if (r.waivable) note += `He'd go on waivers first: a club that claims him takes his guaranteed pay, leaving ${ctrCash(r.if_claimed)} dead this year. `;
   }
@@ -152,7 +155,7 @@ function ctrContract(p) {
       ctrAmt("Average a year", d.apy) + ctrAmt("Signing and conversion bonuses", d.bonus) + ctrAmt("Guaranteed at signing", d.guaranteed) + injury + opt +
       ctrLine("No-trade clause", d.no_trade ? "Yes" : "No") + (d.offsets ? ctrLine("Offset language", "Yes") : "") +
       ctrLine(`After ${a.after}`, a.kind) + (f.agent ? ctrLine("Agent", f.agent.agency ? `${f.agent.name}, ${f.agent.agency}` : f.agent.name) : ""),
-      `${a.kind === "Unrestricted free agent" ? "Free to sign anywhere" : "His club can keep him"} if he has ${a.accrued} accrued season${a.accrued === 1 ? "" : "s"} by then (an accrued season a year from now on).`)}
+      `He'd have ${a.accrued} accrued season${a.accrued === 1 ? "" : "s"} by then if he earns one a year. Four or more make him free to sign anywhere; with fewer his club can keep him with a tender.`)}
     ${ctrMoves(f, d)}
     </div></div>`;
 }
