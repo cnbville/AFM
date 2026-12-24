@@ -273,6 +273,7 @@ mod room_read;
 mod rooms;
 mod roster_fit;
 mod roster_moves;
+mod rosters;
 mod rule_books;
 mod sandbox;
 mod satellite_camps;

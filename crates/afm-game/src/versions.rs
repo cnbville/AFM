@@ -15,7 +15,9 @@
 //!   write_world`, the autosave), so the old file stays whole under a second
 //!   name: the big saves are hard links (no space, no wait), the small files
 //!   beside them (notebooks, plans) are copied, because those are rewritten
-//!   in place. Nothing in your saves folder is moved or changed.
+//!   in place, and so are your photos and logos (`<save>.faces/`, without the
+//!   heads the game draws itself). Nothing in your saves folder is moved or
+//!   changed.
 //! - The pause (`update-pin.json` in the game folder): while it stands the
 //!   app doesn't update by itself, so a build you went back to stays. The
 //!   Settings button "Go back to the latest" clears it. A build from before
@@ -126,6 +128,11 @@ fn label_safe(s: &str) -> String {
     if t.is_empty() { "backup".into() } else { t.to_string() }
 }
 
+/// A save's faces folder: your photos and logos.
+fn is_pictures(p: &Path) -> bool {
+    p.is_dir() && p.extension().is_some_and(|x| x == "faces")
+}
+
 /// Keeps every file of the saves folder whole in `saves-backup/` before the
 /// app is replaced (see the top of this file for how).
 pub fn backup(g: &Game, args: &Value) -> Result<Value, String> {
@@ -140,7 +147,7 @@ pub fn backup(g: &Game, args: &Value) -> Result<Value, String> {
         dir = root.join(format!("{label}-{stamp}-{n}"));
     }
     let entries: Vec<PathBuf> = std::fs::read_dir(&saves)
-        .map(|r| r.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect())
+        .map(|r| r.flatten().map(|e| e.path()).filter(|p| p.is_file() || is_pictures(p)).collect())
         .unwrap_or_default();
     // Nothing to keep: no folder is made.
     if entries.is_empty() {
@@ -154,7 +161,10 @@ pub fn backup(g: &Game, args: &Value) -> Result<Value, String> {
         let to = dir.join(name);
         let big = from.extension().is_some_and(|x| x == "afmsave");
         let size = from.metadata().map_or(0, |m| m.len());
-        let ok = if big {
+        let ok = if is_pictures(&from) {
+            // Your own files, and an older version may handle them worse.
+            crate::lane_faces::copy_dir(&from, &to, false).map(|_| copied += 1).is_ok()
+        } else if big {
             // Never rewritten in place, so the link keeps the old bytes. Where
             // the disk won't link, the save is copied, whatever its size: a
             // save is what this backup is for.
@@ -230,9 +240,17 @@ mod tests {
         let save = h.join("saves/career.afmsave");
         fake(&save, Some("2026-11-15 21:00 UTC"), b"the 0.2.540 career");
         std::fs::write(h.join("saves/career.afmnotes"), b"my notes").unwrap();
+        // Your photos and logos, without the heads the game draws itself.
+        for f in ["photos/1-1.png", "logos/own.json", "drawn/1-x-v1.webp"] {
+            let p = h.join("saves/career.faces").join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, b"mine").unwrap();
+        }
         let r = backup(&g, &json!({ "label": "before 0.2.492" })).unwrap();
-        assert_eq!((r["linked"].as_u64(), r["copied"].as_u64()), (Some(1), Some(1)), "{r}");
+        assert_eq!((r["linked"].as_u64(), r["copied"].as_u64()), (Some(1), Some(2)), "{r}");
         let folder = PathBuf::from(r["folder"].as_str().unwrap());
+        assert_eq!(std::fs::read(folder.join("career.faces/photos/1-1.png")).unwrap(), b"mine");
+        assert!(folder.join("career.faces/logos/own.json").exists() && !folder.join("career.faces/drawn").exists());
         assert!(folder.starts_with(h.join("saves-backup")) && folder.to_string_lossy().contains("before-0.2.492-"));
         let kept = std::fs::read(folder.join("career.afmsave")).unwrap();
         // The way a save is written: a temporary file renamed over the old one.

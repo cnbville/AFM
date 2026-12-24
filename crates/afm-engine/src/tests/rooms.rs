@@ -76,6 +76,7 @@ fn game(w: &mut World, days_ago: i32, score: [i32; 2]) -> usize {
         marks: Vec::new(),
         gone: Vec::new(),
         spread: None,
+        neutral: false,
         talks: Default::default(),
         whistle: None,
         mine: None,

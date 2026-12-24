@@ -114,7 +114,7 @@ pub(super) fn where_we_stand(pen: &mut Pen, d: Date) {
         m.body.push(format!(
             "{}Next: {}{}{} ({}), {when}.",
             if g.date > d.add(6) { "Open date. " } else { "" },
-            if away { "at " } else { "" },
+            if away && !g.neutral { "at " } else { "" },
             their_rank.unwrap_or_default(),
             links::team(w, TeamRef::College(opp)),
             record(theirs),

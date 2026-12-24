@@ -412,7 +412,8 @@ fn other(w: &World, him: Them, room: &Room) -> Who {
     // say what he gives or whom he means.
     let background = match him {
         Them::Cast(r, _) => folk::backers::his_own(w, &folk::cast::get(w, r)).join("; "),
-        _ => String::new(),
+        // Your high school position coach: what he teaches and coaches.
+        _ => super::super::assistant::of(w, him).map(|a| super::super::assistant::background(w, a)).unwrap_or_default(),
     };
     Who {
         background,

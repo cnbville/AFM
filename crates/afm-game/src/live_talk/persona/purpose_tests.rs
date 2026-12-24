@@ -111,15 +111,11 @@ fn the_purpose_reshapes_the_hits_before_the_room_shares_them() {
     let r = purpose::recast(w, &room, "x", read(Purpose::Console, vec![hit(ROOM, Item::Room, How::Stung)]));
     assert!(r.hits.is_empty(), "{:?}", r.hits);
     // Owning it spares the room and the staff you brought.
-    let staff: Vec<usize> = crowd::staff(&room).collect();
+    let staff: Vec<Them> = crowd::staff(&room).collect();
     let mut hits = vec![hit(ROOM, Item::Room, How::Stung)];
-    hits.extend(staff.iter().map(|&c| hit(Them::Coach(c), Item::Pride, How::Stung)));
+    hits.extend(staff.iter().map(|&c| hit(c, Item::Pride, How::Stung)));
     let r = purpose::recast(w, &room, "It's on the coaches.", read(Purpose::OwnIt, hits));
-    assert!(
-        r.hits.iter().all(|h| matches!(h.on, Them::Coach(c) if crowd::tied_to_old(w, c))),
-        "only the old staff's men are hit: {:?}",
-        r.hits
-    );
+    assert!(r.hits.iter().all(|h| crowd::tied_to_old(w, h.on)), "only the old staff's men are hit: {:?}", r.hits);
     // A joke at his own expense, owning it and an apology go at no
     // listener, whatever aim the ear heard (EP2, item 16).
     use afm_engine::world::folk::persona::manner::{AIM, Manner};
