@@ -86,7 +86,7 @@ fn report(w: &World, colleges: bool) {
         "state | boys %: world survey (by programs) | boys a school: world survey | potential over average | top 2.2% %: world, DI real | top 0.1% %: world, draft real | DI rosters %: world real ratio"
     );
     let mut order: Vec<&afm_engine::world::data::StateRow> = STATES.iter().collect();
-    order.sort_by(|a, b| b.boys.cmp(&a.boys));
+    order.sort_by_key(|a| std::cmp::Reverse(a.boys));
     for r in order {
         let Some(s) = geo::state_index(&r.code) else { continue };
         println!(
