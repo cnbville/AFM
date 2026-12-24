@@ -986,7 +986,10 @@ fn goals(w: &World, him: Them) -> Vec<Known> {
         .goals
         .iter()
         .filter(|g| g.season == season)
-        .map(|g| crate::world::folk::commit::goal_words(w, g.kind, team.level()))
+        .map(|g| {
+            let words = crate::world::folk::commit::goal_words(w, g.kind, team.level());
+            crate::world::folk::bar_goals::said(g.tier, words, "not demanded")
+        })
         .collect();
     if !goals.is_empty() {
         v.push(k(Topic::Goals, None, Source::Himself, 20.0, format!("the goals for {season}: {}", goals.join(", "))));

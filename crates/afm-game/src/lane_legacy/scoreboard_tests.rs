@@ -30,7 +30,7 @@ fn game() -> Game {
     let (year, today) = (w.year, w.today);
     w.folk.goals.clear();
     for kind in [GoalKind::Wins(8), GoalKind::Grades, GoalKind::Clean] {
-        w.folk.goals.push(Goal { kind, season: year, deal: 0, met: None, set_on: today, talk: false });
+        w.folk.goals.push(Goal { kind, season: year, deal: 0, met: None, set_on: today, talk: false, tier: 0 });
     }
     let dir = std::env::temp_dir().join(format!("afm-scoreboard-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
