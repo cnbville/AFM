@@ -1,7 +1,5 @@
 # Live talks: how it works today
 
-Money points on the world's books (`negotiate/points.rs`, `college_season`) over main 40fb4836 on 2026-12-24, before it merged.
-
 What stays on the table after an answer (`folk/scene.rs`, `land`, `Scene.table`) over main 40fb483 on 2026-12-24, before it merged.
 
 A fact argued to your staff, your boss, a booster, an agent, a GM or the press (talk arguments lane WA5: `claims/check/around.rs`, `claims/check/team.rs`, `weigh::one_on_one`, `weigh::money`) over main 582b9ee on 2026-12-24, before it merged.
@@ -9,6 +7,8 @@ A fact argued to your staff, your boss, a booster, an agent, a GM or the press (
 Sit-down choices with their own names and answers in sentences (`office::sit::chips`, `sentences`) over main 2762c18 on 2026-12-24, before it merged.
 
 Your high school position coaches in the staff talk, their rooms and along the wall (`folk/persona/assistant.rs`) over main b4d0847 on 2026-12-24, before it merged.
+
+Money points on the world's books (`negotiate/points.rs`, `college_season`) over main 40fb4836 on 2026-12-24, before it merged.
 
 A promised or planned move to a new position (the ear's `spot_said`, `PromiseRead.position`, `talks::PromiseKind::Move`) over main 3023b77 on 2026-12-23, before it merged.
 

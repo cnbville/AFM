@@ -1199,8 +1199,11 @@ pub fn department(w: &World) -> Value {
         .into_iter()
         .map(|(k, i)| json!({ "key": k, "words": i.words(), "on": d.instructions.contains(&i) }))
         .collect();
-    let academy = matches!(staff, readers::Staff::Program(j) if dept::service_academy(&w.programs[j]));
-    let (fall, spring) = dept::eval_limits(season, academy);
+    // Only Division I counts its days on the road.
+    let (fall, spring) = match staff {
+        readers::Staff::Program(j) => road_days(w, j, season),
+        _ => (0, 0),
+    };
     let days: Vec<Value> = d
         .days_log
         .iter()
@@ -1341,6 +1344,16 @@ fn reach_look(w: &mut World, look: &str) -> Result<(), String> {
     }
     w.scouting.dept.reach_look = if look == "projection" { dept::Look::Projection } else { dept::Look::Now };
     Ok(())
+}
+
+/// Division I's days on the road in a season, fall and spring; none below.
+fn road_days(w: &World, prog: usize, season: i32) -> (u16, u16) {
+    let p = &w.programs[prog];
+    if afm_engine::calendar::counts_road_days(p.division) {
+        dept::eval_limits(season, dept::service_academy(p))
+    } else {
+        (0, 0)
+    }
 }
 
 fn staff_people_name(w: &World, staff: readers::Staff, who: u32) -> String {
@@ -2185,12 +2198,12 @@ pub fn recruit_scouting(w: &World, args: &Value) -> Reply {
     })
     .collect();
     let d = &w.scouting.dept;
-    let (fall, spring) = dept::eval_limits(season, dept::service_academy(&w.programs[prog]));
+    let (fall, spring) = road_days(w, prog, season);
     Ok(json!({
         "list": what,
         "rows": rows,
         "eval": { "fall": [d.eval_days.1, fall], "spring": [d.eval_days.2, spring] },
-        "period": format!("{:?}", afm_engine::calendar::recruiting_period(&w.dates, w.today)),
+        "period": w.your_calendar(w.today).map(|p| format!("{p:?}")),
     }))
 }
 

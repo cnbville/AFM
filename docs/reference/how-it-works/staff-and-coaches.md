@@ -1,7 +1,5 @@
 # Staff and coaches: how it works today
 
-What each real university gives, the Group of 5's income, scholarships and travel by school, and the yearly step in coaches' deals ("The university's support", "Contracts and buyouts") over main 40fb4836 on 2026-12-24, before it merged.
-
 What a move means by the miles (`staff/moves.rs`; local high school hires, the tree in a high school head coach's hires, each state's rule on walk-ons) added over main 10915c1 on 2026-12-24, before it merged.
 
 Who led the games (`world/led.rs`) checked over main 999aef10 on 2026-12-24, before it merged.
@@ -9,6 +7,8 @@ Who led the games (`world/led.rs`) checked over main 999aef10 on 2026-12-24, bef
 Coaches' pay in that year's dollars ("Contracts and buyouts"; `staff::salary`, `deals::into_year_money`) added over main f38098d on 2026-12-24, before it merged.
 
 One pay store for every coach, buyouts paid over time with offsets, and exit money ("Contracts and buyouts"; `staff/deals.rs`) added over main 968ab02 on 2026-12-23, before it merged.
+
+What each real university gives, the Group of 5's income, scholarships and travel by school, and the yearly step in coaches' deals ("The university's support", "Contracts and buyouts") over main 40fb4836 on 2026-12-24, before it merged.
 
 An assistant's trust in his head coach on offers, longer deals and following him (people gap 7: `staff/trust.rs`) added over main d3b3801 on 2026-12-23, before it merged.
 

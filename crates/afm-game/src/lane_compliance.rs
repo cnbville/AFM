@@ -19,7 +19,7 @@
 //! their own (IF7, IF8), so this is a college seat's page.
 
 use afm_engine::calendar::infractions::{self as book, Body, Pending, RuleId as R, Weight};
-use afm_engine::calendar::{Date, Period, YearDates, iso, recruiting_period, short_text_from, short_text_year};
+use afm_engine::calendar::{Date, Period, has_calendar, iso, short_text_from, short_text_year};
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::makeup;
@@ -533,16 +533,13 @@ fn period_words(p: Period) -> (&'static str, &'static str, &'static str) {
 const AHEAD: i32 = 365;
 const BEHIND: i32 = 200;
 
-/// The recruiting calendar from the period running today to a year out.
+/// Your division's recruiting calendar from the period running today to a
+/// year out; empty where it keeps none.
 fn periods(w: &World) -> Vec<Value> {
-    let mut dates: Vec<(i32, YearDates)> = Vec::new();
-    let mut on = |d: Date| {
-        let s = w.season_of(d);
-        if !dates.iter().any(|x| x.0 == s) {
-            dates.push((s, YearDates::new(s)));
-        }
-        recruiting_period(&dates.iter().find(|x| x.0 == s).expect("just added").1, d)
-    };
+    if !has_calendar(w.calendar_division()) {
+        return Vec::new();
+    }
+    let on = |d: Date| w.your_period(d);
     let now = on(w.today);
     let back = (1..=BEHIND).take_while(|&k| on(w.today.add(-k)) == now).count() as i32;
     let mut runs: Vec<(Period, Date, Date)> = vec![(now, w.today.add(-back), w.today)];
