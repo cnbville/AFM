@@ -1200,7 +1200,7 @@ Scheme-fit item 7 (`docs/design/scheme-fit.md`), in Cain's words: a defender in 
 What was wrong on main (4,000 `match_check nfl` games on seed 11, `AFM_RUNDIAG=1`, with a count at the hit):
 
 - **The shed as the runner comes read nobody.** Every run block that wasn't sealed got the same pull off it as the runner came within 2.2 yards (`SHED_RUNNER`, minor bugs 164 and 253), whoever was winning it, so a back met the same men at the same spots behind a good line or a bad one. The line's edge (its five blockers' Run Blocking less the other side's four linemen's Block Shedding) moved the backs' yards before contact 0.030 a carry a point, and on world seed 1's NFL clubs nothing (-0.006).
-- **The tackle from a block was small.** The audit's 34% (first tackles by a man in a block he never shed) reads the play log's block records, which also hold a man put down earlier or picked up by a blocker after his hit (minor bug 404). Counted at the hit, 4.9% of the hits that start the tackle on designed runs came from a man on a block, and 0.6% from one he wasn't winning (the gate let him try from w -0.2, at 0.25 + 0.3 × w).
+- **The tackle from a block was small.** The audit's 34% (first tackles by a man in a block he never shed) reads the play log's block records, which also hold a man put down earlier or picked up by a blocker after his hit (minor bug 404, fixed 2026-12-24). Counted at the hit, 4.9% of the hits that start the tackle on designed runs came from a man on a block, and 0.6% from one he wasn't winning (the gate let him try from w -0.2, at 0.25 + 0.3 × w).
 - **The runner counted a sealed man as 0.15 of a free one** when he picked his lane.
 
 What changed (`game/sim.rs`; every size proposed, not confirmed):
@@ -1264,7 +1264,7 @@ Tried and dropped (NFL test rosters, seed 11):
 - **No floor on the pull** (2 × 0.9 × (0.5 + w)₊, so a man well behind on his block gets none): 5.03 a carry, linemen 33.9% of first tackles (real 43.1%).
 - **An added drift of 0.2 × the edge while the runner is near:** 0.058 a point but 4.58 a carry and 2.54 yards before contact, so the league's run game moves.
 - **e^(edge / 6) and e^(edge / 12):** 0.070 and 0.058 a point, 20.2% and 19.0% of runs for 0 or less; 9 sits between.
-- **A blocker can't pick up a man already in the tackle** (minor bug 404): the play log's count falls from 37.5% to 24.8% and yards a carry rise to 4.47 with the pile and yards after contact, a change outside item 7, so it is left for its own call.
+- **A blocker can't pick up a man already in the tackle** (minor bug 404): the play log's count falls from 37.5% to 24.8% and yards a carry rise to 4.47 with the pile and yards after contact, a change outside item 7, so it is left for its own call. Built 2026-12-24 ("Blockers leave the man in the tackle").
 
 Still off: inside runs 0.3 a carry short and outside runs 0.3 long (world clubs 1.3), linebackers make too few first tackles, and runs of 20+ are half of real (item 9, lane SF9). Short yardage (item 8) is measured again after this lane, as its spec asks: team 0's backs convert 77-78% of designed runs on 3rd and 4th and 2 or less at the NFL (78-80% before) and 81-84% at FBS (82-84% before), against 67% real, and its quarterbacks 89-95% (real 79%), so it stays lane SF9's. Runs of 20+ don't move (NFL 0.9-1.2% of the backs' carries, FBS 1.3-1.8%, real 2.2%).
 
@@ -6931,6 +6931,41 @@ The typical men of every position but quarterback are still the test league's. S
 - Kickoff returns in college and high school are 4 to 5 yards short.
 
 Tried and dropped: the reaction on speed as well as direction (FBS 5.70 a carry), on the near men alone (runs of 20 or more 2.9%), the shallower safety alone (NFL 4.33 a carry, 20 or more 2.2%), more missed tackles in space (5.42 a carry), longer fights with more broken tackles (moves only the 1 to 3 yard runs) and every deep back 2 yards shallower (4.59 at FBS). The trials' patch and every raw read-out are in the project folder at `afm/run-game-after-group/`. The play values and the expected completion, rush and yards-after-catch models are measured again on it. Sizes proposed, not confirmed.
+
+## Blockers leave the man in the tackle (minor bug 404, 2026-12-24)
+
+**The cause.** A blocker looking for a man asked whether the man was on his feet and not in a block. Nobody asked whether he already had the runner. A free tackler is in no block, so the nearest blocker went to him, and the next man coming to the tackle was left alone.
+
+**How often** (`match_check` on world 659's own teams as they stood in October 2025; NFL 2,720 games, FBS and high school 3,000):
+
+| Plays that end in a tackle and had such a block | NFL | FBS | High school |
+|---|---|---|---|
+| Designed runs | 14.6% | 16.4% | 22.7% |
+| Passes, scrambles included | 2.4% | 3.3% | 5.4% |
+| Kicks | 4.6% | 7.4% | 16.0% |
+| On runs, another free defender was within 5 yards | 82% | 78% | 81% |
+
+**The fix.** One test for every blocker, on runs, screens, returns and in pass protection: a man in on the tackle can't be taken (`game/sim.rs`, `blockable`). The blocker takes the next free man instead, or runs on ahead of the ball. `engage` asserts it in the test builds.
+
+**What it is worth** (the same teams and games before and after, over the college long runs lane):
+
+| | NFL before | after | real | FBS before | after | real | High school before | after |
+|---|---|---|---|---|---|---|---|---|
+| Backs' yards a designed run | 4.50 | 4.53 | 4.36 | 5.25 | 5.30 | 5.07 | 5.81 | 5.89 |
+| Runs of 5 or more | 34.7% | 35.2% | 34.9% | 40.2% | 40.9% | 36.6% | 42.2% | 43.4% |
+| 10 or more | 10.7% | 10.8% | 10.4% | 14.2% | 14.2% | 13.1% | 17.9% | 18.1% |
+| 20 or more | 2.6% | 2.6% | 2.3% | 3.6% | 3.7% | 3.8% | 4.6% | 4.6% |
+| Points a team game | 26.4 | 27.0 | 22.5 | 27.9 | 27.7 | 27.0 | 25.4 | 25.3 |
+| Yards after a catch | 4.92 | 4.99 | 5.2 | 5.58 | 5.64 | 5.4 | 7.73 | 7.81 |
+| First tackle on runs by the line | 35.1% | 35.3% | 43.1% | 33.5% | 33.6% | | 35.4% | 35.5% |
+| Tackles a team game | 64.7 | 64.7 | 62.0 | 65.1 | 64.9 | 65.9 | | |
+| First tackler with a block on record he never shed | 32.8% | 21.6% | | 32.0% | 20.1% | | 33.0% | 17.3% |
+
+- The gain is 0.03 to 0.08 yards a run, nearly all of it in the 3 to 9 yard runs. Long runs and who makes the tackle don't move. NFL teams score 0.5 more, on points that were already 4 too many (luck alone moves this many games by about 0.2); the other two levels stay where they were.
+- The line's block record is honest now. A third of the first tacklers had a block on record they never shed, and in a third to a half of those cases the block began after the hit, so a blocker was credited with holding the man who made the tackle.
+- The play values and the fitted models are not measured again: the college pass measures them once, after its last engine piece.
+
+The trial patch and the raw read-outs are in the project folder at `afm/bug-404/`.
 
 ## The 2026 rule books and Texas's overtime (2026-12-22)
 

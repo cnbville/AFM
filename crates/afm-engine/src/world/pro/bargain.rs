@@ -39,8 +39,9 @@ pub fn style(w: &World, t: usize) -> Style {
 }
 
 /// A club's chance of the playoffs as a front office reads it (TF10): the
-/// record so far and its strength for the games left, against the usual
-/// cut line (about 56% of the games for 7 of 16 places). Before the season
+/// record so far and its roster's strength this week, men on injured
+/// reserve out of it, for the games left, against the usual cut line (about
+/// 56% of the games for 7 of 16 places). Before the season
 /// a club goes by its own plan: a contender expects to be in it, a
 /// rebuilding club doesn't.
 pub fn race(w: &World, t: usize) -> f64 {
@@ -49,17 +50,32 @@ pub fn race(w: &World, t: usize) -> f64 {
         Mode::Rebuild => 0.15,
         _ => 0.45,
     };
-    let Some(s) = w.nfl_season.as_ref().filter(|s| s.year == w.year && s.started && t < s.wins.len()) else {
-        return by_mode();
-    };
+    let Some(r) = run(w, t) else { return by_mode() };
+    let left = r.games - r.played;
+    let sd = (left * r.p * (1.0 - r.p)).sqrt() + 0.8;
+    crate::world::power::phi((r.expect - 0.56 * r.games) / sd)
+}
+
+/// A club's season so far as its front office reads it.
+pub(crate) struct Run {
+    /// Games on its schedule and played.
+    pub games: f64,
+    pub played: f64,
+    /// Its chance in each game left, by its roster this week.
+    pub p: f64,
+    /// The wins it should finish with, a tie half a win.
+    pub expect: f64,
+}
+
+/// The season's read for a club, once its season has started.
+pub(crate) fn run(w: &World, t: usize) -> Option<Run> {
+    let s = w.nfl_season.as_ref().filter(|s| s.year == w.year && s.started && t < s.wins.len())?;
     let games = s.weeks.iter().filter(|wk| wk.iter().any(|g| g.0 == t || g.1 == t)).count().max(1) as f64;
-    let played = (s.wins[t] + s.losses[t] + s.ties[t]) as f64;
-    let z = s.z.get(t).copied().unwrap_or(0.0);
+    let played = ((s.wins[t] + s.losses[t] + s.ties[t]) as f64).min(games);
+    let z = s.now.get(t).or(s.z.get(t)).copied().unwrap_or(0.0);
     let p = crate::world::power::phi(0.45 * z);
-    let left = (games - played).max(0.0);
-    let expect = s.wins[t] as f64 + 0.5 * s.ties[t] as f64 + p * left;
-    let sd = (left * p * (1.0 - p)).sqrt() + 0.8;
-    crate::world::power::phi((expect - 0.56 * games) / sd)
+    let expect = s.wins[t] as f64 + 0.5 * s.ties[t] as f64 + p * (games - played);
+    Some(Run { games, played, p, expect })
 }
 
 /// A club's doctors' read of a player's record (TF15), on the medical
@@ -129,10 +145,52 @@ pub fn leverage(w: &World, seller: usize, i: usize) -> (f64, Vec<&'static str>) 
 }
 
 /// The seller's walk-away price as the league reads it: his value to the
-/// seller less what the seller can't hold out for.
+/// seller less what the seller can't hold out for, and the signing bonus it
+/// has just paid him (`sunk_bonus`).
 pub fn reservation(w: &World, seller: usize, i: usize) -> f64 {
     let own = super::trades::player_points(w, seller, i);
-    if own <= 0.0 { own } else { own * (1.0 - leverage(w, seller, i).0) }
+    let own = if own <= 0.0 { own } else { own * (1.0 - leverage(w, seller, i).0) };
+    own + sunk_bonus(w, i)
+}
+
+/// The signing bonus of a deal signed this league year that a club would
+/// keep on its books for seasons he plays elsewhere, in chart points: this
+/// season's share still to come and every later year's. A club that has just
+/// paid it wants it back in the price, so a one-year deal moves easily and a
+/// big new one hardly ever, as in real life. Nothing for a rookie, whose
+/// slot sets his bonus, and nothing once the league year turns: an older
+/// bonus is spent whatever the club does.
+pub fn sunk_bonus(w: &World, i: usize) -> f64 {
+    let year = w.year;
+    let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return 0.0 };
+    if k.signed != year || k.kind == money::Kind::Rookie {
+        return 0.0;
+    }
+    let left = 1.0 - super::trades::paid_share(w, w.today);
+    let share = |y: &money::Year| if y.year == year { left } else { 1.0 };
+    let kept: f64 = k.years.iter().filter(|y| y.year >= year).map(|y| y.proration * share(y)).sum();
+    10_000.0 * kept / money::price_cap(year)
+}
+
+/// Whether a club would trade a man this soon after he came. One it traded
+/// for or claimed this league year stays. One it signed or signed again
+/// stays through the spring, and once the veterans have reported to camp he
+/// can go like anyone: real clubs traded 11.5 men a year on a veteran deal
+/// they had signed that year, nearly all on one-year deals and nearly all
+/// from August to the deadline (nflverse trades and contracts, 2016-2025).
+pub fn settled(w: &World, i: usize) -> bool {
+    let Some(c) = w.people[i].pro.as_ref() else { return false };
+    let Some(k) = c.contract.as_ref() else { return false };
+    let signed_here = k.signed == w.year && k.kind != money::Kind::Rookie;
+    if c.teams.len() > 1 && c.new_team && (!signed_here || traded_since(w, w.people[i].player.id, k.signed)) {
+        return false;
+    }
+    !signed_here || w.today >= w.dates.veterans_report
+}
+
+/// Whether a man was traded in league year `year`.
+fn traded_since(w: &World, id: u32, year: i32) -> bool {
+    w.market.picks.trades.iter().rev().take_while(|t| t.date.year() >= year).any(|t| t.player == id)
 }
 
 /// The share of the gap between the seller's walk-away and his own top a
@@ -208,8 +266,8 @@ pub struct Limits {
 }
 
 /// Whether club `t` can trade player `i` today: on its roster, healthy,
-/// under contract, no no-trade clause, not the owner's pet, not a free
-/// agent it signed this league year.
+/// under contract, no no-trade clause, not the owner's pet, there long
+/// enough (`settled`).
 pub fn movable(w: &World, t: usize, i: usize) -> bool {
     let Some(c) = w.people[i].pro.as_ref() else { return false };
     let Some(k) = c.contract.as_ref() else { return false };
@@ -219,7 +277,7 @@ pub fn movable(w: &World, t: usize, i: usize) -> bool {
         && c.status == super::Status::Roster
         && c.out_weeks == 0
         && w.clubs[t].office.owner.pet != Some(i)
-        && !(k.signed == w.year && k.kind != money::Kind::Rookie)
+        && settled(w, i)
         && k.last_year() >= w.year
 }
 
@@ -255,7 +313,7 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
             if money::capped(year) && super::trades::left_to_pay(k, year, share) > room {
                 continue;
             }
-            let vb = super::trades::player_points(w, buyer, j);
+            let vb = super::trades::player_points(w, buyer, j) + sunk_bonus(w, j);
             if vb < -20.0 || vb > 0.6 * value {
                 continue;
             }

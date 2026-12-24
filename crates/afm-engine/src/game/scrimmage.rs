@@ -2208,7 +2208,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 }
                 Job::PassBlock { target } => {
                     let q = sim.agents[qb].pos;
-                    match target.filter(|&d| sim.agents[d].up(t) && sim.agents[d].engaged.is_none()) {
+                    match target.filter(|&d| sim.blockable(d) && sim.agents[d].engaged.is_none()) {
                         Some(d) => {
                             // He sets between the rusher and the quarterback and
                             // mirrors him (kick slide), matching his speed. He
@@ -2292,7 +2292,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             let mut near = Nearest::default();
                             for d in off_n..sim.agents.len() {
                                 let a = &sim.agents[d];
-                                if a.up(t)
+                                if sim.blockable(d)
                                     && matches!(a.job, Job::Rush { .. })
                                     && a.engaged.is_none()
                                     && sq_lt(a.pos.dist_sq(me), 4.5)
@@ -2317,6 +2317,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                     .iter()
                                     .enumerate()
                                     .filter(|(_, e)| !e.over && e.pass && e.helper.is_none())
+                                    .filter(|(_, e)| sim.blockable(e.defender))
                                     // On the boot the line shows the run
                                     // away from the roll: a lineman with no
                                     // man of his own climbs to the second
@@ -2370,7 +2371,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 Job::RunBlock { target, pull } => {
                     let c = sim.carrier();
                     let combo = sim.agents[i].climb.is_some();
-                    match target.filter(|&d| sim.agents[d].up(t) && (sim.agents[d].engaged.is_none() || combo)) {
+                    match target.filter(|&d| sim.blockable(d) && (sim.agents[d].engaged.is_none() || combo)) {
                         Some(d) => {
                             let dp = sim.agents[d].pos;
                             // Get between him and the ball.
@@ -2443,7 +2444,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                     // was the unblocked end behind him, and the
                                     // center turned round and ran back at him.
                                     let ahead = !(rpo_hold && is_line(sim.agents[i].label)) || a.pos.x > me.x;
-                                    if a.up(t)
+                                    if sim.blockable(d)
                                         && a.engaged.is_none()
                                         && a.pos.x > ballx - 1.0
                                         && ahead
@@ -5850,10 +5851,9 @@ pub(crate) fn escort(sim: &mut Sim, i: usize) {
     // The same tests on the squared distances (`sq_lt`) and the same pick as
     // `min_by` on his distance (`Nearest`): roots only where they decide
     // (world speed lane). Every test is pure, so the order is free.
-    let t = sim.t;
     let mut near = Nearest::default();
     for (d, a) in sim.agents.iter().enumerate() {
-        if a.side == side || !a.up(t) || a.engaged.is_some() {
+        if a.side == side || a.engaged.is_some() || !sim.blockable(d) {
             continue;
         }
         let dp = a.pos;

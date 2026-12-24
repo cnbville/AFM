@@ -2584,8 +2584,8 @@ pub static TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// tackler's block at that moment: free, on a block he isn't winning (w at
 /// 0 or below), and winning it at w up to 0.3, up to 0.6 and past it (read
 /// by `match_check` with `AFM_RUNDIAG`; lane SF3). A play a flag later wipes
-/// out counts too. The play log's blocks can't tell this: a block on record
-/// may have been picked up after the hit.
+/// out counts too. The play log's blocks can't tell this: the man on record
+/// in a block may have been put down in it before he got up for the hit.
 pub static FIRST_TACKLE_BLOCK: [std::sync::atomic::AtomicU64; 5] = [const { std::sync::atomic::AtomicU64::new(0) }; 5];
 
 /// Turns on the tackle debug counts (`FALL_NEAR`, `FIGHT_LEN`); `match_check`
@@ -3229,7 +3229,18 @@ impl<'a> Sim<'a> {
         true
     }
 
+    /// Whether a blocker can still take `d`: on his feet, and not in on the
+    /// tackle already (minor bug 404). A man with his arms round the runner
+    /// is past blocking. Only `engaged` was asked, which a free tackler never
+    /// is, so a blocker went to him on one run in six and left the next man
+    /// coming alone. Whether he is in a block already is the caller's test: a
+    /// double team goes to a man who is.
+    pub fn blockable(&self, d: usize) -> bool {
+        self.agents[d].up(self.t) && !self.fight.contains(&d)
+    }
+
     pub fn engage(&mut self, b: usize, d: usize, pass: bool) {
+        debug_assert!(!self.fight.contains(&d), "a block on a man already making the tackle");
         if self.agents[d].engaged.is_some() {
             // Help on a block already going: a double team.
             let k = self.agents[d].engaged.unwrap();
