@@ -1990,8 +1990,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 // he would have been (`ball_cover`).
                 v.extend([Strength, Traffic, FootballIq, ZoneCoverage]);
             }
-            // A lineman doubled holds his ground (`anchor`).
-            if c.doubled && matches!(pos, Position::EDGE | Position::DT) {
+            // A man doubled holds his ground (`anchor`), a blitzing back or
+            // linebacker as much as a lineman.
+            if c.doubled {
                 v.push(Anchor);
             }
             // A man keeping contain bends off the edge in his get-off and at
