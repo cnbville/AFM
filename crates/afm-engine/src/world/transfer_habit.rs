@@ -34,7 +34,7 @@
 //! fall. A recruit takes the place only if he would be that good next fall.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 
 use super::World;
 use super::coach::{Coach, GROUP_COUNT};
@@ -159,7 +159,8 @@ struct Habit {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Habits {
     of: Vec<Habit>,
-    brings: Brings,
+    /// What the portal brings, by tier and position.
+    brings: Vec<[Option<f64>; POSITION_COUNT]>,
 }
 
 /// The tier a program's newcomers are read in: its division, the power
@@ -174,14 +175,8 @@ fn newcomer(p: &Person, j: usize) -> bool {
     p.stage == Stage::College && p.transfers > 0 && p.college_staff.iter().filter(|s| s.1 == j).count() <= 1
 }
 
-/// What the portal brings, by tier and position.
-pub(crate) type Brings = Arc<Vec<[Option<f64>; POSITION_COUNT]>>;
-
-/// The typical newcomer at each tier's positions, by his play now. The
-/// staffs read it on Mondays with who may leave (`who_leaves::Leaves`): it
-/// walks every roster in the country, and a plan is read for each school
-/// after a recruit on every visit he takes.
-pub(crate) fn brought(w: &World, season: i32) -> Brings {
+/// The typical newcomer at each tier's positions, by his play now.
+fn brought(w: &World, season: i32) -> Vec<[Option<f64>; POSITION_COUNT]> {
     let mut men: Vec<Vec<Vec<f64>>> = vec![vec![Vec::new(); POSITION_COUNT]; DIVISION_COUNT + 1];
     for (j, prog) in w.programs.iter().enumerate() {
         let at = &mut men[tier(prog, season)];
@@ -193,23 +188,23 @@ pub(crate) fn brought(w: &World, season: i32) -> Brings {
         v.sort_by(f64::total_cmp);
         (v.len() >= NEWCOMERS_MIN).then(|| v[v.len() / 2])
     };
-    Arc::new(men.iter_mut().map(|at| std::array::from_fn(|k| middle(&mut at[k]))).collect())
+    men.iter_mut().map(|at| std::array::from_fn(|k| middle(&mut at[k]))).collect()
 }
 
 impl Habits {
-    /// Read today, for the class of fall `season`. `only`: the one program
-    /// the read is for, or every program.
-    pub(crate) fn read(w: &World, season: i32, only: Option<usize>) -> Habits {
+    /// Read today, for the class of fall `season`.
+    pub(crate) fn read(w: &World, season: i32) -> Habits {
         if off() {
             return Habits::default();
         }
+        #[cfg(test)]
+        w.paid_memo.habit_reads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // Each level's typical head coach and how far its men part (the
         // levels below FCS together), added up in program order.
         let group = |p: &Program| level(p, season).unwrap_or(LEVELS.len());
         let head = |p: &Program| p.head_coach.map(|c| &w.coaches[c]);
         let mut sums = [[[0.0f64; 3]; 4]; LEVELS.len() + 1];
-        let mine = only.map(|j| group(&w.programs[j]));
-        for p in w.programs.iter().filter(|&p| mine.is_none_or(|g| g == group(p))) {
+        for p in &w.programs {
             let Some(c) = head(p) else { continue };
             for (s, v) in sums[group(p)].iter_mut().zip(makeup(c)) {
                 *s = [s[0] + 1.0, s[1] + v, s[2] + v * v];
@@ -251,9 +246,7 @@ impl Habits {
             }
             Habit { usual: at.and_then(|l| usual(l, season)), lean }
         };
-        let wanted = |j: usize| only.is_none_or(|x| x == j);
-        let of = w.programs.iter().enumerate().map(|(j, p)| if wanted(j) { read(p) } else { Habit::default() });
-        Habits { of: of.collect(), brings: w.leaves.brings().unwrap_or_else(|| brought(w, season)) }
+        Habits { of: w.programs.iter().map(read).collect(), brings: brought(w, season) }
     }
 
     /// The share of its new men program `j` means to take from the portal;
