@@ -615,11 +615,16 @@
       // Their foul on the touchdown: on the try, or on what comes after it.
       const f = p.td_foul;
       const onTry = f && (LV.onTry == null ? f.staff_try : LV.onTry);
-      const from = (y) => (onTry ? `<small>from the ${y}-yard line</small>` : "");
+      // A flag on the try itself: it is played again, a kick or for two from
+      // the new spot, or the point of a good kick stays.
+      const t = p.try_foul;
+      const from = (y) => (onTry || t ? `<small>from the ${y}-yard line</small>` : "");
       const foul = f ? `<div class="lv-advice">Flag on the touchdown: <b>${esc(f.text)}</b>. ${f.later === "series" ? `Move their overtime series back ${f.yards} yards, or take it on the try, half the distance closer.` : `Take the ${f.yards} yards on the kickoff, or on the try, half the distance closer.`} Your staff would take it on ${f.staff_try ? "the try" : f.later === "series" ? "their series" : "the kickoff"}.</div>
         <div class="lv-row">${stSwitch('aria-label="Where to take the foul"', [[0, f.later === "series" ? "On their series" : "On the kickoff"], [1, "On the try"]], onTry ? 1 : 0, { act: "lv-tdfoul" })}</div>` : "";
-      head = `<div class="lv-ask"><span class="st-label">After the touchdown · ${v.score[mine]}-${v.score[1 - mine]}</span><h2>Kick or go for two?</h2></div>`;
-      body = `${advice}${foul}<div class="lv-choices"><button class="lv-choice ${!p.staff_two ? "staff" : ""}" data-act="lv-pat" data-v="0"><kbd>K</kbd><b>Kick the extra point</b>${from(f && f.kick_from)}${!p.staff_two ? "<small>Your staff's choice</small>" : ""}</button><button class="lv-choice ${p.staff_two ? "staff" : ""} ${two ? "on" : ""}" data-act="lv-pat" data-v="1"><kbd>G</kbd><b>Go for two</b>${from(f && f.two_from)}${p.staff_two ? "<small>Your staff's choice</small>" : ""}</button></div>
+      const kept = t && t.good && (t.carry ? `the ${t.carry.yards} yards go on ${t.carry.on === "series" ? "their overtime series" : "the kickoff"}` : "their foul is declined");
+      const flag = !t ? "" : `<div class="lv-advice">${t.good ? `The kick was good, with a flag on them: <b>${esc(t.text)}</b>. Keep the point and ${kept}, or take it off the board and go for two from closer.` : `Flag on ${t.theirs ? "them" : "you"}: <b>${esc(t.text)}</b>. The try is played again, a kick or for two.`}</div>`;
+      head = `<div class="lv-ask"><span class="st-label">${t ? "Flag on the try" : "After the touchdown"} · ${v.score[mine]}-${v.score[1 - mine]}</span><h2>${t && t.good ? "Keep the point or go for two?" : "Kick or go for two?"}</h2></div>`;
+      body = `${advice}${foul}${flag}<div class="lv-choices"><button class="lv-choice ${!p.staff_two ? "staff" : ""}" data-act="lv-pat" data-v="0"><kbd>K</kbd><b>${t && t.good ? "Keep the point" : "Kick the extra point"}</b>${t && t.good ? "" : from((t || f || {}).kick_from)}${!p.staff_two ? "<small>Your staff's choice</small>" : ""}</button><button class="lv-choice ${p.staff_two ? "staff" : ""} ${two ? "on" : ""}" data-act="lv-pat" data-v="1"><kbd>G</kbd><b>Go for two</b>${from((t || f || {}).two_from)}${p.staff_two ? "<small>Your staff's choice</small>" : ""}</button></div>
         ${two ? `<div class="lv-calls">${p.offense.map((c, i) => callCard(c, i, "off")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any formation and play</small></span></button></div>` : ""}`;
     } else if (p.ask === "defense") {
       head = `<div class="lv-ask"><span class="st-label">${esc(v.q)} ${esc(v.clock)} · your defense</span><h2>${esc(v.dd)} <small>at ${esc(rel(v.spot, false))}</small></h2>${p.their_personnel ? `<div class="lv-pers">They sent on <b>${esc(p.their_personnel)}</b> personnel</div>` : ""}</div>`;

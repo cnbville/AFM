@@ -2,8 +2,8 @@
 //! bar's panel, sorted in categories. "No DBs below 47 man coverage" stays
 //! written down where you can read it while you scout.
 //!
-//! A career's notebook is one small file beside its save, `name.afmnotes`
-//! next to `name.afmsave` (JSON). Before the first save it sits in
+//! A career's notebook is one small file beside its own save,
+//! `name.afmnotes` next to `name.afmsave` (JSON); `papers.rs` keeps it there. Before the first save it sits in
 //! `notebook/unsaved.afmnotes` in the game folder and moves beside the save
 //! when you save. The save itself is untouched, so every old save loads as
 //! it did. A note is written to the file the moment you make it, not only
@@ -12,15 +12,18 @@
 //! These are plain notes. The notes on players, coaches and letters (the
 //! inbox's "Notes", `lane_core/desk.rs`) stay in the save as they were.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::papers::{self, Kind};
 use crate::{Game, Reply};
 
 /// The file beside a save.
-pub const EXT: &str = "afmnotes";
+const EXT: &str = "afmnotes";
+/// How the file follows the career (`papers.rs`).
+pub const KIND: Kind = Kind { ext: EXT, dir: "notebook", join };
 const VERSION: u32 = 1;
 /// Caps, so one stuck key can't fill the file.
 const MAX_NOTES: usize = 2000;
@@ -235,23 +238,6 @@ impl Book {
 
 // --- The file ----------------------------------------------------------------------------------
 
-/// The notebook beside a save.
-pub fn beside(save: &Path) -> PathBuf {
-    save.with_extension(EXT)
-}
-
-fn unsaved(home: &Path) -> PathBuf {
-    home.join("notebook").join(format!("unsaved.{EXT}"))
-}
-
-/// Where this career's notebook is now.
-fn path_for(g: &Game) -> PathBuf {
-    match &g.save_path {
-        Some(p) => beside(p),
-        None => unsaved(&g.home),
-    }
-}
-
 /// The notebook at a path; none there is an empty one. A file that can't be
 /// read is put aside as `.broken` (never overwritten) and the notebook starts
 /// empty.
@@ -284,70 +270,25 @@ fn write(path: &Path, book: &Book) -> Result<(), String> {
     std::fs::rename(&part, path).map_err(|e| format!("Could not write your notebook: {e}"))
 }
 
-fn same_file(a: &Path, b: &Path) -> bool {
-    matches!((a.canonicalize(), b.canonicalize()), (Ok(x), Ok(y)) if x == y)
-}
-
-// --- Following the save --------------------------------------------------------------------------
-
-/// A new world or a loaded save: the notebook of a career never saved goes.
-pub fn on_open(home: &Path) {
-    let _ = std::fs::remove_file(unsaved(home));
-}
-
-/// After a save to `to`: the notebook goes with it. A first save moves the
-/// unsaved one; a "save as" copies the old save's. A save replaced by a
-/// career that has no notes loses the old save's notes with it.
-pub fn on_save(home: &Path, from: Option<&Path>, to: &Path) {
-    let dest = beside(to);
-    let src = match from {
-        None => unsaved(home),
-        Some(f) if f != to => beside(f),
-        _ => return,
-    };
-    if same_file(&src, &dest) {
-        return;
+/// The notes and categories of `from` that `into` lacks join it, as its
+/// newest notes. One that reads differently in each is kept twice: which of
+/// the two you want is yours to say.
+fn join(into: &Path, from: &Path, _newer: bool) -> Result<(), String> {
+    let (mut book, other) = (read(into), read(from));
+    for c in other.categories {
+        if !book.categories.contains(&c) {
+            book.categories.push(c);
+        }
     }
-    if !src.exists() {
-        let _ = std::fs::remove_file(&dest);
-        return;
+    for mut n in other.notes {
+        if !book.notes.iter().any(|m| m.text == n.text && m.made == n.made) {
+            n.id = book.next;
+            book.next += 1;
+            book.notes.push(n);
+        }
     }
-    let _ = std::fs::remove_file(&dest);
-    if from.is_none() && std::fs::rename(&src, &dest).is_ok() {
-        return;
-    }
-    if std::fs::copy(&src, &dest).is_ok() && from.is_none() {
-        let _ = std::fs::remove_file(&src);
-    }
-}
-
-/// An autosave was written to `to`: the file goes beside it as it stands,
-/// a copy (never a move), from the career's own save or, before its first
-/// save, from the unsaved one.
-pub fn on_autosave(home: &Path, from: Option<&Path>, to: &Path) {
-    let dest = beside(to);
-    let src = from.map_or_else(|| unsaved(home), beside);
-    if same_file(&src, &dest) {
-        return;
-    }
-    if src.exists() {
-        let _ = std::fs::copy(&src, &dest);
-    } else {
-        let _ = std::fs::remove_file(&dest);
-    }
-}
-
-/// A save renamed: its notebook too.
-pub fn on_rename(from: &Path, to: &Path) {
-    let (a, b) = (beside(from), beside(to));
-    if a.exists() && a != b {
-        let _ = std::fs::rename(a, b);
-    }
-}
-
-/// A save deleted: its notebook too.
-pub fn on_delete(save: &Path) {
-    let _ = std::fs::remove_file(beside(save));
+    book.tidy();
+    write(into, &book)
 }
 
 // --- Commands ------------------------------------------------------------------------------------
@@ -356,7 +297,7 @@ pub fn call(g: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     let text = |k: &str| args.get(k).and_then(Value::as_str);
     let id = || args.get("id").and_then(Value::as_u64).map(|v| v as u32).ok_or_else(|| "Missing id.".to_string());
     Some(match cmd {
-        "notebook" => Ok(read(&path_for(g)).view()),
+        "notebook" => Ok(read(&papers::file(g, &KIND)).view()),
         "notebook_add" => change(g, |b, today| {
             b.add(text("text").ok_or("Missing text.")?, text("cat").unwrap_or(""), today)?;
             Ok(())
@@ -374,16 +315,18 @@ pub fn call(g: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
 
 /// Reads the notebook, changes it, writes it back and answers with the new one.
 fn change(g: &Game, f: impl FnOnce(&mut Book, &str) -> Result<(), String>) -> Reply {
-    let path = path_for(g);
+    let path = papers::file(g, &KIND);
     let today = g.world.as_ref().map(|w| crate::views::date_text(w.today)).unwrap_or_default();
     let mut book = read(&path);
     f(&mut book, &today)?;
     write(&path, &book)?;
+    papers::written(g, &KIND);
     Ok(book.view())
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     use super::*;
@@ -496,26 +439,13 @@ mod tests {
     }
 
     #[test]
-    fn the_commands_work_before_any_save_and_the_notebook_follows_the_save() {
+    fn the_commands_work_before_any_save() {
         let d = temp();
         let mut g = Game::new(d.clone());
         let r = g.call("notebook_add", &json!({ "text": "No DBs below 47 man coverage", "cat": "Baselines" })).unwrap();
-        assert_eq!(r["total"], 1);
-        assert_eq!(r["categories"][0]["name"], "Baselines");
+        assert_eq!((&r["total"], &r["categories"][0]["name"]), (&json!(1), &json!("Baselines")));
         let id = r["notes"][0]["id"].as_u64().unwrap();
         assert!(d.join("notebook/unsaved.afmnotes").exists(), "an unsaved career keeps it in the game folder");
-
-        // The first save moves it beside the save.
-        let save = d.join("saves").join("first.afmsave");
-        std::fs::write(&save, "save").unwrap();
-        on_save(&d, g.save_path.as_deref(), &save);
-        g.save_path = Some(save.clone());
-        assert!(d.join("saves/first.afmnotes").exists());
-        assert!(!d.join("notebook/unsaved.afmnotes").exists());
-        let r = g.call("notebook", &json!({})).unwrap();
-        assert_eq!(r["notes"][0]["text"], "No DBs below 47 man coverage");
-
-        // Edits go to the file beside the save.
         let r = g
             .call("notebook_edit", &json!({ "id": id, "text": "No DBs below 50 man coverage", "cat": "Scouting" }))
             .unwrap();
@@ -524,97 +454,30 @@ mod tests {
         let r =
             g.call("notebook_category", &json!({ "op": "rename", "name": "Scouting", "to": "Man coverage" })).unwrap();
         assert_eq!(r["categories"][1]["name"], "Man coverage");
-
-        // Saving again to the same save leaves it alone.
-        on_save(&d, g.save_path.as_deref(), &save);
-        assert_eq!(read(&beside(&save)).notes.len(), 1);
-
-        // Save as: a copy, and the first save keeps its own.
-        let second = d.join("saves").join("second.afmsave");
-        on_save(&d, g.save_path.as_deref(), &second);
-        assert!(beside(&second).exists() && beside(&save).exists());
-        g.call("notebook_add", &json!({ "text": "Only in the first" })).unwrap();
-        assert_eq!(read(&beside(&second)).notes.len(), 1, "the copy does not follow");
-
-        // Rename and delete follow the save.
-        let third = d.join("saves").join("third.afmsave");
-        on_rename(&second, &third);
-        assert!(beside(&third).exists() && !beside(&second).exists());
-        on_delete(&third);
-        assert!(!beside(&third).exists());
-
-        // A save replaced by a career with no notes loses the old notes.
-        let mut fresh = Game::new(d.clone());
-        on_open(&d);
-        on_save(&d, fresh.save_path.as_deref(), &save);
-        assert!(!beside(&save).exists());
-        // Opening another career clears the unsaved one.
-        fresh.call("notebook_add", &json!({ "text": "scratch" })).unwrap();
-        on_open(&d);
-        assert_eq!(fresh.call("notebook", &json!({})).unwrap()["total"], 0);
-        let _ = std::fs::remove_dir_all(d);
-    }
-
-    /// Cain, 2026-11-13: the notebook is per career, never shared across careers.
-    #[test]
-    fn each_career_has_its_own_notebook() {
-        let d = temp();
-        let a = d.join("saves").join("a.afmsave");
-        let b = d.join("saves").join("b.afmsave");
-        std::fs::create_dir_all(d.join("saves")).unwrap();
-        std::fs::write(&a, "save").unwrap();
-        std::fs::write(&b, "save").unwrap();
-        let note =
-            |g: &mut Game, text: &str| g.call("notebook_add", &json!({ "text": text, "cat": "Baselines" })).unwrap();
-
-        // Career A is saved with its own note.
-        let mut g = Game::new(d.clone());
-        note(&mut g, "A's note");
-        on_save(&d, g.save_path.as_deref(), &a);
-        g.save_path = Some(a.clone());
-
-        // A new world is a new career: it starts with an empty notebook, and A's file is untouched.
-        on_open(&d);
-        g.save_path = None;
-        let r = g.call("notebook", &json!({})).unwrap();
-        assert_eq!(r["total"], 0, "a new career starts with no notes");
-        assert_eq!(r["categories"].as_array().unwrap().len(), 0, "and none of the old categories");
-        note(&mut g, "B's note");
-        on_save(&d, g.save_path.as_deref(), &b);
-        g.save_path = Some(b.clone());
-        assert_eq!(texts(&read(&beside(&a))), ["A's note"]);
-        assert_eq!(texts(&read(&beside(&b))), ["B's note"]);
-
-        // Loading A shows A's notes only; a note written there stays out of B.
-        on_open(&d);
-        g.save_path = Some(a.clone());
-        assert_eq!(g.call("notebook", &json!({})).unwrap()["notes"][0]["text"], "A's note");
-        note(&mut g, "More for A");
-        assert_eq!(texts(&read(&beside(&b))), ["B's note"], "a note in one career never reaches another");
-
-        // And back to B.
-        on_open(&d);
-        g.save_path = Some(b.clone());
-        let r = g.call("notebook", &json!({})).unwrap();
-        assert_eq!(r["total"], 1);
-        assert_eq!(r["notes"][0]["text"], "B's note");
         let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]
-    fn a_save_over_itself_under_another_spelling_keeps_its_notes() {
+    fn a_second_notebook_joins_without_losing_or_doubling() {
         let d = temp();
-        let save = d.join("s.afmsave");
-        std::fs::write(&save, "save").unwrap();
-        let mut b = Book::default();
-        b.add("keep", "", TODAY).unwrap();
-        write(&beside(&save), &b).unwrap();
-        // The same file named another way is not a "save as".
-        std::fs::create_dir_all(d.join("sub")).unwrap();
-        let other = d.join("sub").join("..").join("s.afmsave");
-        assert_ne!(other, save);
-        on_save(&d, Some(&save), &other);
-        assert_eq!(texts(&read(&beside(&save))), ["keep"]);
+        let (a, b) = (d.join("a.afmnotes"), d.join("b.afmnotes"));
+        let mut one = Book::default();
+        for t in ["both", "reads one way", "only here"] {
+            one.add(t, "Mine", TODAY).unwrap();
+        }
+        let mut two = Book::default();
+        for t in ["both", "reads another way", "only there"] {
+            two.add(t, "Theirs", TODAY).unwrap();
+        }
+        write(&a, &one).unwrap();
+        write(&b, &two).unwrap();
+        join(&a, &b, false).unwrap();
+        let all = read(&a);
+        assert_eq!(texts(&all), ["only there", "reads another way", "only here", "reads one way", "both"]);
+        assert_eq!(all.categories, ["Mine", "Theirs"]);
+        // Again changes nothing.
+        join(&a, &b, true).unwrap();
+        assert_eq!(texts(&read(&a)), texts(&all));
         let _ = std::fs::remove_dir_all(d);
     }
 }

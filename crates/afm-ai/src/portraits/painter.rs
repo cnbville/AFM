@@ -141,17 +141,25 @@ pub struct OpenAi {
     key: PaintKey,
     base: String,
     timeout: Duration,
+    /// Through the environment's proxy: the real test on a thread machine
+    /// only, never the app.
+    proxy: bool,
 }
 
 impl OpenAi {
     pub fn new(key: PaintKey) -> OpenAi {
-        OpenAi { key, base: BASE_URL.into(), timeout: TIMEOUT }
+        OpenAi { key, base: BASE_URL.into(), timeout: TIMEOUT, proxy: false }
     }
 
     /// For tests against a server on this machine.
     #[cfg(test)]
     pub(crate) fn local(key: PaintKey, base: &str, timeout: Duration) -> OpenAi {
-        OpenAi { key, base: base.into(), timeout }
+        OpenAi { key, base: base.into(), timeout, proxy: false }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_proxy_from_env(self) -> OpenAi {
+        OpenAi { proxy: true, ..self }
     }
 
     fn told(&self, text: &str) -> String {
@@ -221,6 +229,7 @@ impl Painter for OpenAi {
             .timeout_connect(CONNECT)
             .redirects(0)
             .max_idle_connections(0)
+            .try_proxy_from_env(self.proxy)
             .build();
         let (kind, body) = form(ask);
         let sent = agent

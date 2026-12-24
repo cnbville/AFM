@@ -591,10 +591,13 @@ const FCS_SHARE: f64 = 0.044;
 /// revenue share this money year (item 11): the room under the cap. A
 /// Power 4 school already shares the whole cap (football's 75% and the
 /// other sports' 25%), so it has none; a Group of 5 or opted-in FCS school
-/// sharing far less has the rest of the cap, less what moved already.
+/// sharing far less has the rest of the cap, less what moved already. A
+/// winter's deal pays from next July, when a Power 4 school shares that
+/// year's whole cap too: read against this year's share, the cap's yearly
+/// growth looked like room.
 pub fn share_room(prog: &Program, year: i32, rules: &crate::calendar::ChangeState) -> f64 {
     let Some(cap) = revenue_cap(rules, year) else { return 0.0 };
-    if !shares_revenue(prog, year) {
+    if !shares_revenue(prog, year) || prog.division == Division::FBS && prog.power_four() {
         return 0.0;
     }
     (cap - prog.collective.school / FOOTBALL_SHARE - prog.collective.moved).max(0.0)
