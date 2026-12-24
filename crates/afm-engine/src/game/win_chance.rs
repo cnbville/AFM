@@ -905,6 +905,10 @@ fn home_before_in(p: &Params, r: &PlayRecord, home_spread: f64, answering: bool)
         // The kicking team is the offense on a kickoff.
         PlayType::Kickoff => kickoff_value(p, &s),
         PlayType::ExtraPoint | PlayType::TwoPoint => try_value(p, &s, r.kind == PlayType::TwoPoint),
+        // A flag stopped the try: it is still to come.
+        PlayType::NoPlay if super::stats::try_no_play(r) => {
+            try_value(p, &s, [super::stats::TWO_TRY, super::stats::TWO_TRY_FLAG].contains(&r.call.as_str()))
+        }
         _ => chance(p, &s),
     };
     if r.offense.min(1) == 0 { off } else { 1.0 - off }
