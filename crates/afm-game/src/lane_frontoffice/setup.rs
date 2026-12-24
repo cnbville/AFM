@@ -579,6 +579,7 @@ pub(crate) fn market_view(w: &World) -> Value {
                     "role": market::role_title(o.role),
                     "role_key": role_key(o.role),
                     "decides": o.decides.map(date_text),
+                    "waits": o.waits,
                     "applied": o.applied,
                     "fits": fits(o.employer, o.role),
                     "pay": afm_engine::world::front_office::market::pay_words(w, o.employer, o.role),
@@ -604,9 +605,17 @@ pub(crate) fn market_view(w: &World) -> Value {
                 "family": o.family,
                 "made": date_text(o.made),
                 "until": date_text(o.until),
+                "starts": market::starts_on(w, o.employer, o.role).map(date_text),
             })
         })
         .collect();
+    let signed = m.signed.as_ref().map(|s| {
+        json!({
+            "team": employer_json(w, s.offer.employer),
+            "role": market::role_title(s.offer.role),
+            "starts": date_text(s.starts),
+        })
+    });
     let applied: Vec<Value> = m
         .applied
         .iter()
@@ -625,6 +634,7 @@ pub(crate) fn market_view(w: &World) -> Value {
         },
         "states": w.states.iter().map(|s| json!({ "code": s.code, "name": market::state_name(&s.code) })).collect::<Vec<_>>(),
         "offers": offers,
+        "signed": signed,
         "openings": open.into_iter().map(|x| x.1).collect::<Vec<_>>(),
         "applied": applied,
         "log": m.log.iter().rev().take(30).map(|(d, t)| json!({ "date": date_text(*d), "text": t })).collect::<Vec<_>>(),

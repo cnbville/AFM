@@ -15,7 +15,7 @@ use afm_engine::world::World;
 use afm_engine::world::big_days;
 use afm_engine::world::decisions::{self, Source};
 use afm_engine::world::desk::Also;
-use afm_engine::world::folk::plain;
+use afm_engine::world::folk::{self, plain};
 use serde_json::{Value, json};
 
 /// The dialog's list: the huge dates after today up to `until`, each with
@@ -78,7 +78,11 @@ impl Before {
         let now = w.now();
         let mut rows = Vec::new();
         for s in w.folk.scenes.iter().filter(|s| s.done && !self.handed.contains(&s.id)) {
-            let Some(who) = s.handed.as_deref().filter(|_| decisions::is_meeting(s)) else { continue };
+            // One that closed with your job was taken by nobody: it is no
+            // work your staff did for you.
+            let Some(who) = s.handed.as_deref().filter(|h| *h != folk::job::LEFT && decisions::is_meeting(s)) else {
+                continue;
+            };
             let came = s.outcome.iter().map(|x| plain(x)).collect::<Vec<_>>().join(" ");
             let note = if came.is_empty() { format!("Taken by {who}.") } else { format!("Taken by {who}. {came}") };
             rows.push(Also {
