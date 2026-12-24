@@ -101,7 +101,11 @@ fn a_transfer_takes_your_call_and_your_promise() {
 fn he_visits_your_campus_and_the_sit_down_waits_for_you() {
     let (mut w, mine, i) = entrant();
     let id = w.people[i].player.id;
+    let days_left = w.people[i].cal.portal;
     desk::portal_offer(&mut w, id, None, None).unwrap();
+    // An offer alone may satisfy him; this one wants to see the campus first.
+    w.people[i].cal.portal = days_left;
+    w.front_office.college.portal.iter_mut().find(|t| t.id == id).unwrap().committed = None;
     let days = portal::visit_dates(&w, id, desk::VisitKind::Official);
     let d = days.first().expect("his campus visit can be set").0;
     match portal::set_visit(&mut w, id, desk::VisitKind::Official, d) {
