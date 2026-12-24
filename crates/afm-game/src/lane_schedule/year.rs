@@ -452,7 +452,7 @@ fn spring_evaluation(division: Division, year: i32) -> Option<(Date, Date)> {
     let days = (0..61).map(|k| Date::ymd(year, 4, 1).add(k));
     let mut open = days.filter(|&d| recruiting_period(division, d) == Period::Evaluation);
     let first = open.next()?;
-    Some((first, open.last().unwrap_or(first)))
+    Some((first, open.next_back().unwrap_or(first)))
 }
 
 /// The rules lane, day by day: the recruiting periods (college and high
