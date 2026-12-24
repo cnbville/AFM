@@ -433,7 +433,7 @@
   },
   "schedule_runs.json": {
    "source": "CFBD schedules via sportsdataverse-data releases (https://github.com/sportsdataverse/sportsdataverse-data/releases) (cfb_schedules)",
-   "years": "2014-2025 (no 2020)",
+   "years": "2014-2025 (no 2020); Week 0 2001-2026",
    "level": "FBS, FCS, D2, D3",
    "status": "computed",
    "holes": "no NAIA or JUCO; earlier files hold too few D2 and D3 games",

@@ -1015,7 +1015,7 @@ fn week_row(
                 format!("{opp} · home")
             };
             let big = match lv {
-                Lv::College => match (&g.name, y.cfb_week(g.date)) {
+                Lv::College => match (&g.name, y.cfb_week_number(g.date)) {
                     (Some(n), _)
                         if g.playoff || n.contains("Championship") || n.contains("Bowl") || n.contains("Playoff") =>
                     {
