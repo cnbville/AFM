@@ -3167,7 +3167,7 @@ pub(crate) struct Sent {
     leaves: super::who_leaves::Leaves,
     /// How much of its class each staff means to take from the portal
     /// (`transfer_habit`).
-    habits: super::transfer_habit::Habits,
+    habits: std::sync::Arc<super::transfer_habit::Habits>,
     /// Until its first such read, each man's role in the season to come
     /// before fall camp (sorted ids), as his staff's depth chart has him
     /// today (`roles_ahead`): the winter window before the class's fall
@@ -3179,6 +3179,21 @@ pub(crate) struct Sent {
 impl Sent {
     /// `only`: the one program the read is for, or every program.
     fn read(w: &World, sign_year: i32, read: RosterRead, only: Option<usize>) -> Sent {
+        let habits = match only {
+            Some(j) => habits_of(w, sign_year, j),
+            None => super::transfer_habit::Habits::read(w, sign_year, None).into(),
+        };
+        Sent::with(w, sign_year, read, only, habits)
+    }
+
+    /// [`Sent::read`] with the habits read already.
+    fn with(
+        w: &World,
+        sign_year: i32,
+        read: RosterRead,
+        only: Option<usize>,
+        habits: std::sync::Arc<super::transfer_habit::Habits>,
+    ) -> Sent {
         let by_role = w.leaves.unread() || super::who_leaves::off();
         let mut ahead: Vec<(u32, PlayingTime)> = Vec::new();
         if by_role && read.played == Played::Ahead {
@@ -3189,7 +3204,7 @@ impl Sent {
             told: super::folk::roster_call::told_ids(w),
             cut: fo::planned::leaving_before(w, sign_year),
             leaves: w.leaves.clone(),
-            habits: super::transfer_habit::Habits::read(w, sign_year),
+            habits,
             ahead,
         }
     }
@@ -12832,13 +12847,14 @@ thread_local! {
 /// world leaves the outer one's value in place.
 pub struct NilKept<'a> {
     owner: bool,
-    /// A screen's hold keeps every program's paid line and bids too
-    /// (`PaidScope`) for the whole screen, not one recruit's read: the
+    /// Every hold keeps every program's paid line and bids too
+    /// (`PaidScope`) for as long as it lives, not one recruit's read: the
     /// recruiting board and Find priced each man's rival offers by reading
     /// every rival's class plan again for each man (Cain's long loading
-    /// screens, 2026-12-21). The same values: the world can't change while
-    /// it is open.
-    _paid: Option<PaidScope<'a>>,
+    /// screens, 2026-12-21), and a recruit's fact sheet
+    /// (`folk::claims::Reader`) read them again for each fact about each
+    /// rival. The same values: the world can't change while it is open.
+    _paid: PaidScope<'a>,
     _world: std::marker::PhantomData<&'a World>,
     // Stays on the thread that made it: the value is that thread's.
     _here: std::marker::PhantomData<*const ()>,
@@ -12870,7 +12886,7 @@ impl<'a> NilKept<'a> {
                 true
             }
         });
-        let _paid = screen.then(|| PaidScope::open(w));
+        let _paid = PaidScope::open(w);
         NilKept { owner, _paid, _world: std::marker::PhantomData, _here: std::marker::PhantomData }
     }
 }
@@ -14142,7 +14158,8 @@ fn pays_fresh(w: &World, j: usize, i: usize) -> Option<f64> {
     }
     let prog = &w.programs[j];
     let read = RosterRead::today(w, sign_year);
-    let sent = Sent::read(w, sign_year, read, Some(j));
+    let habits = super::transfer_habit::Habits::read(w, sign_year, None).into();
+    let sent = Sent::with(w, sign_year, read, Some(j), habits);
     let plan = class_plan(prog, &w.people, &[], sign_year, w.options.seed as u64, w.draft_bars, read, &sent);
     let deals = w.nil_book.signed_paid.get(j).copied().unwrap_or(0) as usize;
     let share = super::nil_bid::share_bars(w);
@@ -14174,6 +14191,10 @@ pub(crate) struct PaidMemo {
     pub(crate) check: bool,
     /// Tests: the kept reads checked so far (lines, bids, then rooms).
     pub(crate) checked: [std::sync::atomic::AtomicUsize; 3],
+    /// Tests: how often this world's staffs' habits were read
+    /// (`transfer_habit::Habits::read`, a walk over a level's rosters).
+    #[cfg(test)]
+    pub(crate) habit_reads: std::sync::atomic::AtomicUsize,
 }
 
 /// The reads a [`PaidScope`] keeps: today's class and roster read, and each
@@ -14187,6 +14208,13 @@ struct PaidReads {
     /// Each program's men as the public reads them, by position, the first
     /// time a room there is asked for (`spot_room::men_in`).
     men: Box<[std::sync::OnceLock<super::spot_room::Men>]>,
+    /// Each class's kids by their place among the kids of their stars, from
+    /// the class before `sign_year` on, the first time a kid of it is read
+    /// ([`kept_places`]).
+    places: [std::sync::OnceLock<super::spot_room::Places>; KEPT_CLASSES],
+    /// The staffs' habits, by the tier they are read for, the first time a
+    /// school of it is asked for ([`habits_of`]).
+    habits: [std::sync::OnceLock<std::sync::Arc<super::transfer_habit::Habits>>; super::transfer_habit::TIERS],
 }
 
 /// One program's line, and its bids by recruit (`recruit_bid`), each
@@ -14218,6 +14246,8 @@ impl<'a> PaidScope<'a> {
                     bars: std::sync::OnceLock::new(),
                     kept: (0..w.programs.len()).map(|_| Kept::default()).collect(),
                     men: (0..w.programs.len()).map(|_| std::sync::OnceLock::new()).collect(),
+                    places: Default::default(),
+                    habits: Default::default(),
                 });
                 g.1 = Some(r.clone());
                 r
@@ -14278,6 +14308,36 @@ impl PaidMemo {
     #[cfg(test)]
     pub(crate) fn is_open(&self) -> bool {
         self.open.lock().unwrap_or_else(|e| e.into_inner()).1.is_some()
+    }
+}
+
+/// The classes a [`PaidScope`] keeps the places of: every one in high school
+/// and the one before.
+const KEPT_CLASSES: usize = 6;
+
+/// Every kid of a class by his place among the kids of his stars
+/// (`spot_room::places_among`), read once while a [`PaidScope`] is open: a
+/// recruit is read against the room of every school on his list, and each
+/// read walked the class's list again. None with no scope open.
+pub(crate) fn kept_places<T>(w: &World, class_of: i32, f: impl FnOnce(&super::spot_room::Places) -> T) -> Option<T> {
+    let reads = w.paid_memo.open.lock().unwrap_or_else(|e| e.into_inner()).1.clone()?;
+    let at = usize::try_from(class_of - reads.sign_year + 1).ok()?;
+    Some(f(reads.places.get(at)?.get_or_init(|| super::spot_room::places_among(w, class_of))))
+}
+
+/// The staffs' habits for a read of program `j`'s class of fall `season`:
+/// its own tier's part, kept while a [`PaidScope`] is open. A tier's part
+/// walks every roster in the tier, and every school on a recruit's list has
+/// its own line: until 2026-12-24 each line walked every college roster in
+/// the country, and a career's day in July took minutes on a full world.
+fn habits_of(w: &World, season: i32, j: usize) -> std::sync::Arc<super::transfer_habit::Habits> {
+    use super::transfer_habit::{Habits, tier};
+    let t = tier(&w.programs[j], season);
+    let read = || Habits::read(w, season, Some(t)).into();
+    let open = w.paid_memo.open.lock().unwrap_or_else(|e| e.into_inner()).1.clone();
+    match open.filter(|r| r.sign_year == season) {
+        Some(r) => r.habits[t].get_or_init(read).clone(),
+        None => read(),
     }
 }
 

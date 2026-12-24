@@ -301,3 +301,69 @@ fn a_sure_kid_shrugs_off_a_close_rival_and_an_unsure_one_fears_him() {
     // The public's room, what you could back, doesn't move with him.
     assert_eq!(spot_room::room(&w, i, mine), room);
 }
+
+/// A class's kids by their place among the kids of their stars: the whole
+/// class read in one walk gives each kid the place he reads alone, with
+/// kids who have left the world, a star that moved since the rating, and a
+/// kid listed twice.
+#[test]
+fn a_classs_places_read_in_one_walk_are_each_kids_own() {
+    let (mut w, _, _, i) = recruit(Position::WR, 4, 60.0);
+    let class = w.people[i].class_of;
+    let kids: Vec<usize> = (0..w.people.len()).filter(|&k| w.people[k].stage == Stage::HighSchool).take(120).collect();
+    assert_eq!(kids.len(), 120);
+    let gone = w.people.last().unwrap().player.id + 50;
+    let mut ids = Vec::new();
+    for (n, &k) in kids.iter().enumerate() {
+        w.people[k].class_of = class;
+        w.people[k].stars = 5 - (n / 30) as u8;
+        ids.push(w.people[k].player.id);
+        if n % 13 == 0 {
+            ids.push(gone + n as u32);
+        }
+    }
+    w.people[kids[40]].stars = 2;
+    w.people[kids[99]].stars = 5;
+    ids.push(ids[7]);
+    w.scouting.rankings.classes.push(crate::world::scouting::services::ClassRanks {
+        class_of: class,
+        date: w.today,
+        ids,
+        prev_date: None,
+        prev: Vec::new(),
+        boards: Vec::new(),
+    });
+    let all = spot_room::places_among(&w, class);
+    assert_eq!(all.len(), 120, "every kid still here once");
+    for &k in &kids {
+        let p = &w.people[k];
+        assert_eq!(all.get(&p.player.id).copied(), spot_room::place_among(&w, p), "kid {k}, {} stars", p.stars);
+    }
+    // A read with them kept is the read without.
+    let alone: Vec<u64> = kids.iter().map(|&k| spot_room::read(&w, &w.people[k]).to_bits()).collect();
+    let _kept = crate::world::recruiting::PaidScope::open(&w);
+    let kept: Vec<u64> = kids.iter().map(|&k| spot_room::read(&w, &w.people[k]).to_bits()).collect();
+    assert_eq!(alone, kept);
+}
+
+/// A recruit's fact sheet reads his other schools' money, and each school's
+/// money its staff's plan for the winter window (`transfer_habit`), which
+/// walks every roster of a level. One sheet reads each level once, however
+/// many schools are on his list and facts on the sheet: until 2026-12-24 it
+/// read the whole country for each school and each fact, and a career's day
+/// in July took minutes on a full world.
+#[test]
+fn a_fact_sheet_reads_each_levels_habits_once() {
+    let (mut w, mine, _, i) = recruit(Position::WR, 3, 60.0);
+    let paid: Vec<usize> = (0..w.programs.len())
+        .filter(|&j| j != mine && w.programs[j].collective.budget > 0.0 && w.programs[j].plays(w.year + 1))
+        .take(40)
+        .collect();
+    assert_eq!(paid.len(), 40, "schools with money");
+    w.people[i].cal.offers = paid;
+    let reads = |w: &World| w.paid_memo.habit_reads.load(std::sync::atomic::Ordering::Relaxed);
+    let before = reads(&w);
+    claims::recruit(&w, i, mine, Ear::Himself);
+    let n = reads(&w) - before;
+    assert!((1..=crate::world::transfer_habit::TIERS).contains(&n), "{n} reads for one sheet");
+}

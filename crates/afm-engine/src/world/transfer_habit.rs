@@ -159,13 +159,17 @@ struct Habit {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Habits {
     of: Vec<Habit>,
-    /// What the portal brings, by tier and position.
-    brings: Vec<[Option<f64>; POSITION_COUNT]>,
+    /// What the portal brings, by tier and position; `None` for a tier the
+    /// read left out.
+    brings: Vec<Option<[Option<f64>; POSITION_COUNT]>>,
 }
+
+/// How many tiers there are: the divisions, and the power conferences.
+pub(crate) const TIERS: usize = DIVISION_COUNT + 1;
 
 /// The tier a program's newcomers are read in: its division, the power
 /// conferences on their own.
-fn tier(prog: &Program, season: i32) -> usize {
+pub(crate) fn tier(prog: &Program, season: i32) -> usize {
     if level(prog, season) == Some(0) { DIVISION_COUNT } else { prog.division as usize }
 }
 
@@ -175,11 +179,16 @@ fn newcomer(p: &Person, j: usize) -> bool {
     p.stage == Stage::College && p.transfers > 0 && p.college_staff.iter().filter(|s| s.1 == j).count() <= 1
 }
 
-/// The typical newcomer at each tier's positions, by his play now.
-fn brought(w: &World, season: i32) -> Vec<[Option<f64>; POSITION_COUNT]> {
-    let mut men: Vec<Vec<Vec<f64>>> = vec![vec![Vec::new(); POSITION_COUNT]; DIVISION_COUNT + 1];
+/// The typical newcomer at each tier's positions, by his play now: `only`
+/// one tier's, or every tier's.
+fn brought(w: &World, season: i32, only: Option<usize>) -> Vec<Option<[Option<f64>; POSITION_COUNT]>> {
+    let mut men: Vec<Vec<Vec<f64>>> = vec![vec![Vec::new(); POSITION_COUNT]; TIERS];
     for (j, prog) in w.programs.iter().enumerate() {
-        let at = &mut men[tier(prog, season)];
+        let t = tier(prog, season);
+        if only.is_some_and(|o| o != t) {
+            continue;
+        }
+        let at = &mut men[t];
         for p in prog.roster.iter().map(|&i| &w.people[i]).filter(|p| newcomer(p, j)) {
             at[p.player.position.index()].push(p.player.overall());
         }
@@ -188,15 +197,25 @@ fn brought(w: &World, season: i32) -> Vec<[Option<f64>; POSITION_COUNT]> {
         v.sort_by(f64::total_cmp);
         (v.len() >= NEWCOMERS_MIN).then(|| v[v.len() / 2])
     };
-    men.iter_mut().map(|at| std::array::from_fn(|k| middle(&mut at[k]))).collect()
+    men.iter_mut()
+        .enumerate()
+        .map(|(t, at)| only.is_none_or(|o| o == t).then(|| std::array::from_fn(|k| middle(&mut at[k]))))
+        .collect()
 }
 
 impl Habits {
-    /// Read today, for the class of fall `season`.
-    pub(crate) fn read(w: &World, season: i32) -> Habits {
+    /// Read today, for the class of fall `season`: every program's habit,
+    /// and what the portal brings `only` one tier ([`tier`]), or every one.
+    ///
+    /// What the portal brings walks every roster of its tiers, so a read for
+    /// one school goes through `recruiting::habits_of`, which keeps it while
+    /// the world stands still.
+    pub(crate) fn read(w: &World, season: i32, only: Option<usize>) -> Habits {
         if off() {
             return Habits::default();
         }
+        #[cfg(test)]
+        w.paid_memo.habit_reads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // Each level's typical head coach and how far its men part (the
         // levels below FCS together), added up in program order.
         let group = |p: &Program| level(p, season).unwrap_or(LEVELS.len());
@@ -244,7 +263,7 @@ impl Habits {
             }
             Habit { usual: at.and_then(|l| usual(l, season)), lean }
         };
-        Habits { of: w.programs.iter().map(read).collect(), brings: brought(w, season) }
+        Habits { of: w.programs.iter().map(read).collect(), brings: brought(w, season, only) }
     }
 
     /// The share of its new men program `j` means to take from the portal;
@@ -259,7 +278,9 @@ impl Habits {
     /// `pos`: the typical one its level's programs took last. `None` where
     /// they took too few to say.
     pub(crate) fn brings(&self, prog: &Program, season: i32, pos: Position) -> Option<f64> {
-        self.brings.get(tier(prog, season)).and_then(|at| at[pos.index()])
+        let at = self.brings.get(tier(prog, season))?;
+        debug_assert!(at.is_some(), "{} asks a read of another tier", prog.real_name);
+        at.as_ref().and_then(|at| at[pos.index()])
     }
 }
 
