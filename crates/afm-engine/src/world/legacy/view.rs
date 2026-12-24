@@ -912,7 +912,11 @@ fn l9(w: &World, p: usize) -> Chase {
         line: format!(
             "{} from donors this year{}.",
             money(budget),
-            if waiting.is_empty() { String::new() } else { format!("; {} want a say", waiting.len()) }
+            match waiting.len() {
+                0 => String::new(),
+                1 => "; 1 wants a say".into(),
+                n => format!("; {n} want a say"),
+            }
         ),
         word: word.into(),
         tone,

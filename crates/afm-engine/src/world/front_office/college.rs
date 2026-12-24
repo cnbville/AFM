@@ -1243,7 +1243,10 @@ pub(crate) fn after_payouts(w: &mut World, roster: Vec<PaidMan>, held: (usize, f
             });
         }
     }
-    w.front_office.college.paid = Some(Payday { at: w.now(), school, coll, players, men });
+    // The office hour it is paid at, as `payday` names it: the step that
+    // pays runs with the clock still on the stop before.
+    let at = crate::calendar::zone::moment(today, crate::world::clock::hour::OFFICE);
+    w.front_office.college.paid = Some(Payday { at, school, coll, players, men });
 }
 
 // --- The desk's day ------------------------------------------------------------------------
