@@ -38,6 +38,7 @@ fn main() {
     // Regular-season Sundays each man was on a club, and where he began.
     let mut on: BTreeMap<u32, u32> = BTreeMap::new();
     while w.year < last {
+        let year = w.year;
         w.advance_day();
         let d = w.today;
         let weeks = w.dates.nfl_weeks.clone();
@@ -57,8 +58,9 @@ fn main() {
                 return;
             }
         }
-        if d == w.dates.super_bowl.add(1) || w.dates.super_bowl < weeks[0] && d == w.dates.start {
-            season(&w, &on);
+        // The league year turns the day after the Super Bowl.
+        if w.year != year {
+            season(&w, year, &on);
             books(&w);
             on.clear();
         }
@@ -111,10 +113,7 @@ fn room(w: &World, week: usize) {
 }
 
 /// The season's pay by weeks on a club, once it is over.
-fn season(w: &World, on: &BTreeMap<u32, u32>) {
-    let Some(year) = w.people.iter().filter_map(|p| p.pro.as_ref()?.seasons.last()).map(|s| s.year).max() else {
-        return;
-    };
+fn season(w: &World, year: i32, on: &BTreeMap<u32, u32>) {
     println!("\n== the {year} season's pay ==");
     println!("weeks on a club   men   paid nothing   middle pay   what the minimum earns in the middle week count");
     let least = money::minimum(year, 0);
@@ -148,7 +147,7 @@ fn season(w: &World, on: &BTreeMap<u32, u32>) {
     let n = w.clubs.iter().filter(|c| c.cash.iter().any(|x| x.0 == year)).count().max(1) as f64;
     let cap = money::price_cap(year);
     println!(
-        "clubs' cash {:.1}% of the cap a club, the men's seasons {:.1}% (fines come off the men's alone)",
+        "clubs' cash {:.1}% of the cap a club, the men's seasons {:.1}% (fines come off the men's alone; men who left the game aren't in them)",
         100.0 * cash / n / cap,
         100.0 * rows / n / cap
     );
