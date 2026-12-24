@@ -41,6 +41,7 @@ use afm_engine::training::plan::{Gear, Week};
 use afm_engine::training::rules::{Block, Frame, Tier};
 use afm_engine::training::seat as ts;
 use afm_engine::training::week::Frames;
+use afm_engine::world::postseason::Stage as Billed;
 use afm_engine::world::season_page::{self as sp, Held, PageGame};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -164,7 +165,10 @@ fn frame_for(w: &World, now: Option<&Frame>, t: TeamRef, season: i32, ys: &mut Y
 /// One of your games on the month.
 struct MyGame {
     date: Date,
-    opp: TeamRef,
+    /// None for a playoff round you wait for: `waits` says who comes out
+    /// of it.
+    opp: Option<TeamRef>,
+    waits: String,
     /// "vs" or "at" (a neutral site reads "vs").
     at: &'static str,
     neutral: bool,
@@ -172,6 +176,8 @@ struct MyGame {
     score: Option<[u32; 2]>,
     name: Option<String>,
     playoff: bool,
+    /// What a college game is in its season.
+    stage: Billed,
     kick: Option<u32>,
     page: Option<usize>,
     tv: String,
@@ -180,6 +186,19 @@ struct MyGame {
 }
 
 impl MyGame {
+    /// The game in a cell: the opponent, or the round you wait for.
+    fn short(&self, w: &World) -> String {
+        match (self.opp, &self.name) {
+            (None, Some(n)) => n.clone(),
+            _ if self.at == "at" => format!("@ {}", self.who(w)),
+            _ => self.who(w),
+        }
+    }
+
+    /// The opponent by name, or who you wait for.
+    fn who(&self, w: &World) -> String {
+        self.opp.map_or_else(|| self.waits.clone(), |o| views::team_name(w, o))
+    }
     fn result(&self) -> Option<&'static str> {
         self.score.map(|[a, b]| match a.cmp(&b) {
             std::cmp::Ordering::Greater => "W",
@@ -192,6 +211,7 @@ impl MyGame {
         match (self.result(), self.score) {
             (Some(r), Some([a, b])) => format!("{r} {a}-{b}"),
             _ if self.neutral => "Neutral".into(),
+            _ if self.opp.is_none() => String::new(),
             _ if self.at == "vs" => "Home".into(),
             _ => "Away".into(),
         }
@@ -214,7 +234,7 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
     let mut push = |mut g: MyGame| {
         if g.date >= from && g.date < to {
             // On your local clock (a high school's kickoff is its town's).
-            if !matches!(g.opp, TeamRef::HighSchool(_)) {
+            if !matches!(g.opp, Some(TeamRef::HighSchool(_))) {
                 g.kick = g
                     .kick
                     .map(|k| w.local(afm_engine::calendar::Moment { date: g.date, minute: k as u16 }).minute as u32);
@@ -228,7 +248,7 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
             g.tv = pg.tv.clone();
             g.name = g.name.or(pg.name.clone());
             g.playoff |= pg.playoff || pg.bowl;
-            g.place = pg.site.as_ref().map(|s| s.0.clone()).or(pg.site_stadium.clone());
+            g.place = g.place.or(pg.site.as_ref().map(|s| s.0.clone())).or(pg.site_stadium.clone());
             g.opp_rec = Some(pg.opp_in);
             if g.score.is_none() {
                 g.score = pg.score;
@@ -238,12 +258,14 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
     };
     let blank = |date: Date, opp: TeamRef, at: &'static str| MyGame {
         date,
-        opp,
+        opp: Some(opp),
+        waits: String::new(),
         at,
         neutral: false,
         score: None,
         name: None,
         playoff: false,
+        stage: Billed::Regular,
         kick: None,
         page: page_of(date),
         tv: String::new(),
@@ -255,12 +277,28 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
             for f in w.college_fixtures(Some(p)).into_iter().filter(|f| !f.cancelled) {
                 let home = f.home == p;
                 let opp = if home { f.away } else { f.home };
-                let mut g = blank(f.date, TeamRef::College(opp), if home || f.neutral { "vs" } else { "at" });
+                let mut g = blank(f.date, TeamRef::College(opp), f.versus(p));
+                g.stage = f.stage;
+                g.place = f.place.as_ref().map(|p| p.text());
                 g.neutral = f.neutral;
                 g.score = f.score.map(|s| if home { s } else { [s[1], s[0]] });
-                g.name = f.name.map(str::to_string);
+                g.name = f.name.clone();
                 g.kick = Some(f.kickoff.0 as u32 * 60 + f.kickoff.1 as u32);
                 push(fill(g, on_page(f.date)));
+            }
+            // The playoff round it waits for: a bye, or a win before the
+            // other game.
+            if let Some(r) = w.playoff_road(p) {
+                let mut g = blank(r.date, t, "vs");
+                g.opp = None;
+                g.waits = r.opponent(w).unwrap_or_else(|| "Opponent to be decided".into());
+                g.neutral = r.place.is_some();
+                g.name = Some(r.name.clone());
+                g.playoff = true;
+                g.stage = Billed::Playoff;
+                g.kick = Some(r.kickoff.0 as u32 * 60 + r.kickoff.1 as u32);
+                g.place = r.place.as_ref().map(|p| p.text());
+                push(g);
             }
         }
         TeamRef::Nfl(c) => {
@@ -512,9 +550,10 @@ fn lines_on(
 ) -> Vec<Line> {
     let mut out: Vec<Line> = Vec::new();
     if let Some(g) = game {
-        let opp = views::team_name(w, g.opp);
-        let short = if g.at == "at" { format!("@ {opp}") } else { opp.clone() };
+        let opp = g.who(w);
+        let short = g.short(w);
         let full_text = match g.score {
+            None if g.opp.is_none() => format!("{short} · {opp}"),
             Some([a, b]) => format!("{} {opp} · {a}-{b}", if g.at == "at" { "at" } else { "vs" }),
             None => format!(
                 "{} {opp}{}",
@@ -1006,27 +1045,20 @@ fn week_row(
     });
     let (big, a) = match game {
         Some(g) => {
-            let opp = views::team_name(w, g.opp);
+            let opp = g.who(w);
             let a = if g.at == "at" {
                 format!("@ {opp}")
-            } else if g.neutral {
-                format!("{opp} · neutral")
+            } else if g.neutral || g.opp.is_none() {
+                g.place.as_ref().map_or_else(|| opp.clone(), |p| format!("{opp} · {p}"))
             } else {
                 format!("{opp} · home")
             };
             let big = match lv {
-                Lv::College => match (&g.name, y.cfb_week_number(g.date)) {
-                    (Some(n), _)
-                        if g.playoff || n.contains("Championship") || n.contains("Bowl") || n.contains("Playoff") =>
-                    {
-                        if n.contains("Championship") && !n.contains("National") {
-                            "Title".to_string()
-                        } else if n.contains("Bowl") {
-                            "Bowl".to_string()
-                        } else {
-                            "Playoff".to_string()
-                        }
-                    }
+                Lv::College => match (g.stage, y.cfb_week_number(g.date)) {
+                    (Billed::ConferenceTitle, _) => "Title".to_string(),
+                    (Billed::Bowl, _) => "Bowl".to_string(),
+                    (Billed::Playoff, _) => "Playoff".to_string(),
+                    (Billed::Title, _) => "Championship".to_string(),
                     (_, Some(k)) => format!("Wk {k}"),
                     _ => "Game week".into(),
                 },
@@ -1322,11 +1354,13 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
     let today = w.today;
     let mut out: Vec<Dated> = Vec::new();
     for g in games.iter().filter(|g| g.date >= today).take(2) {
-        let opp = views::team_name(w, g.opp);
-        let title = if g.at == "at" { format!("@ {opp}") } else { opp.clone() };
+        let opp = g.who(w);
+        let title = g.short(w);
         let mut sub: Vec<String> = Vec::new();
-        if let Some(n) = &g.name {
-            sub.push(n.clone());
+        match &g.name {
+            Some(n) if g.opp.is_some() => sub.push(n.clone()),
+            _ if g.opp.is_none() => sub.push(opp),
+            _ => {}
         }
         if let Some([a, b, c]) = g.opp_rec.filter(|r| r[0] + r[1] + r[2] > 0) {
             sub.push(format!("they are {}", if c > 0 { format!("{a}-{b}-{c}") } else { format!("{a}-{b}") }));

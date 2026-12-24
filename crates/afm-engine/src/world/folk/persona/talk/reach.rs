@@ -206,7 +206,7 @@ pub fn typical_behind(w: &World, p: usize) -> Option<f64> {
         .filter(|&q| w.programs[q].division == d)
         .filter_map(|q| {
             let (n, all) = behind(w, q);
-            (all > 0).then(|| n as f64 / all as f64)
+            (all > 0).then_some(n as f64 / all as f64)
         })
         .collect();
     (!shares.is_empty()).then(|| shares.iter().sum::<f64>() / shares.len() as f64)

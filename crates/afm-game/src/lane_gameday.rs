@@ -210,7 +210,7 @@ pub(crate) fn next_game(w: &World) -> Option<Next> {
             opp: s.teams[if home { 1 } else { 0 }],
             home,
             neutral: s.game.params.neutral,
-            name: None,
+            name: (level == CalLevel::College).then(|| w.college_fixture_on(t, s.date)?.name).flatten(),
             why: Vec::new(),
             kick: None,
             kick_min: None,
@@ -230,7 +230,7 @@ pub(crate) fn next_game(w: &World) -> Option<Next> {
                 opp: if f.home == t { f.away } else { f.home },
                 home: f.home == t,
                 neutral: f.neutral,
-                name: f.name.map(str::to_string),
+                name: f.name,
                 why: f.why.iter().map(|s| s.to_string()).collect(),
                 kick: Some(kick_text(local(f.date, f.kickoff.0 as u32 * 60 + f.kickoff.1 as u32))),
                 kick_min: Some(local(f.date, f.kickoff.0 as u32 * 60 + f.kickoff.1 as u32)),
@@ -326,6 +326,12 @@ fn now(w: &World) -> Value {
         "kick": w.seat_kickoff(w.today).map(|k| w.clock_of(k)) })
 }
 
+/// Why your team has no next game to show, in the same words on every page
+/// that plans for one: Game day, the game plan, the next opponent.
+pub(crate) fn no_game(w: &World) -> String {
+    w.seat_team().map_or_else(|| "You have no team.".into(), |(level, t)| no_game_why(w, level, t))
+}
+
 /// What Game day says with no game of yours on a schedule (sanity check
 /// O2, with H2's last part): it reads the calendar for the season your
 /// next game belongs to (`World::seat_season_ahead`), when that season
@@ -338,12 +344,31 @@ fn no_game_why(w: &World, level: CalLevel, t: usize) -> String {
     let day = views::date_text;
     let coached = w.seat_games().iter().any(|g| g.level == level && g.teams.contains(&t) && w.season_of(g.date) == now);
     let over = if coached { format!("Your {now} season is over. ") } else { String::new() };
+    // In the playoff with the round before still to play: a bye, or a win
+    // before the other game.
+    if level == CalLevel::College
+        && let Some(r) = w.playoff_road(t)
+    {
+        let place = r.ground().map_or_else(String::new, |g| match g.as_str() {
+            "Home" => " at your place".into(),
+            "Away" => " on the road".into(),
+            g => format!(" at {g}"),
+        });
+        let meets = match (r.opponent(w), r.known) {
+            (Some(o), Some(k)) => format!("You meet {o}, who play on {}.", day(k)),
+            (Some(o), None) => format!("You meet {o}."),
+            _ => "Who you meet is settled in the round before.".to_string(),
+        };
+        let bye = if r.bye {
+            format!("You are the No. {} seed with a bye in the first round. ", r.seed)
+        } else {
+            String::new()
+        };
+        return format!("{bye}Your next game is the {}{place} on {}. {meets}", r.name, day(r.date));
+    }
     // College: the regular season played, the bowls and the playoff still
     // to be picked.
-    if level == CalLevel::College
-        && w.today <= w.dates.selection_day
-        && w.college_fixtures(Some(t)).iter().any(|f| f.score.is_some())
-    {
+    if level == CalLevel::College && w.awaiting_pick(t) {
         let regular = if coached { "Your regular season is over. " } else { "" };
         return format!(
             "{regular}Postseason games are set by {}: the conference title games first, then the bowls and the playoff. A game of yours shows here once it is set.",

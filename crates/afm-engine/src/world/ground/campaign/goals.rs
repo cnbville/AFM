@@ -19,7 +19,7 @@
 use crate::positions::Position;
 use crate::world::data::Division;
 use crate::world::ground::{areas, standing};
-use crate::world::{Stage, World};
+use crate::world::{World, class_rank};
 
 /// A goal's group in the list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
@@ -1042,75 +1042,11 @@ pub fn subject_name(w: &World, a: &Aim) -> Option<String> {
 
 // --- Who's in a class --------------------------------------------------------------------------
 
-/// The program a person's class went to: his signing, else his
-/// commitment (no walk-ons), else his first college once enrolled.
-pub(crate) fn went(p: &crate::world::Person) -> Option<usize> {
-    match p.stage {
-        Stage::HighSchool | Stage::PrepSchool => {
-            if let Some(s) = p.cal.signed.as_ref() {
-                return (!s.walk_on).then_some(s.program);
-            }
-            p.cal.commit.filter(|c| !c.2).map(|c| c.0)
-        }
-        _ => p.path.first().copied().or(p.college),
-    }
-}
+pub(crate) use crate::world::class_rank::school_of as went;
 
 /// Your commitments and signees in a class (people indices).
 pub fn class_of(w: &World, prog: usize, class: i32) -> Vec<usize> {
     (0..w.people.len()).filter(|&i| w.people[i].class_of == class && went(&w.people[i]) == Some(prog)).collect()
-}
-
-/// A star's composite rating on the services' 100 scale.
-fn rating(stars: u8) -> f64 {
-    match stars {
-        5 => 99.0,
-        4 => 92.0,
-        3 => 85.0,
-        2 => 78.0,
-        _ => 70.0,
-    }
-}
-
-/// Every program's class score for a class (the 247 shape the world uses,
-/// `recruiting::class_rankings`): each signee's stars on the services'
-/// points, the deeper ones counting less. Best first.
-pub fn class_scores(w: &World, class: i32) -> Vec<(f64, usize)> {
-    let mut by: Vec<Vec<f64>> = vec![Vec::new(); w.programs.len()];
-    for p in w.people.iter().filter(|p| p.class_of == class) {
-        if let Some(j) = went(p)
-            && j < by.len()
-        {
-            by[j].push(rating(p.stars));
-        }
-    }
-    let mut v: Vec<(f64, usize)> = by
-        .into_iter()
-        .enumerate()
-        .filter(|(_, v)| !v.is_empty())
-        .map(|(j, mut v)| {
-            v.sort_by(|a, b| b.total_cmp(a));
-            (v.iter().enumerate().map(|(n, r)| r * (-((n as f64).powi(2)) / 200.0).exp()).sum(), j)
-        })
-        .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    v
-}
-
-/// A program's place among some programs' classes (1 the best), None with
-/// no class.
-fn place(scores: &[(f64, usize)], prog: usize, among: impl Fn(usize) -> bool) -> Option<u32> {
-    let mut r = 0u32;
-    for &(_, j) in scores {
-        if !among(j) {
-            continue;
-        }
-        r += 1;
-        if j == prog {
-            return Some(r);
-        }
-    }
-    None
 }
 
 /// The class's top prospects in a set: stars, then the services' read.
@@ -1323,20 +1259,20 @@ pub fn read(w: &World, prog: usize, a: &Aim, class: i32) -> Read {
     let count = |f: &dyn Fn(&crate::world::Person) -> bool| mine.iter().filter(|&&i| f(&w.people[i])).count();
     match d.id {
         1 | 7 => {
-            let scores = class_scores(w, class);
+            let scores = class_rank::scores(w, class);
             let div = w.programs[prog].division;
-            rank_read(place(&scores, prog, |j| w.programs[j].division == div), n, "nationally")
+            rank_read(class_rank::among(&scores, prog, |j| w.programs[j].division == div), n, "nationally")
         }
         2 => {
-            let scores = class_scores(w, class);
+            let scores = class_rank::scores(w, class);
             let conf = &w.programs[prog].conference;
-            rank_read(place(&scores, prog, |j| &w.programs[j].conference == conf), n, "in the conference")
+            rank_read(class_rank::among(&scores, prog, |j| &w.programs[j].conference == conf), n, "in the conference")
         }
         3 => {
             let Some(r) = (a.of as usize).lt(&w.programs.len()).then_some(a.of as usize).or(rival(w, prog)) else {
                 return Read::of(0.0, "no rival");
             };
-            let scores = class_scores(w, class);
+            let scores = class_rank::scores(w, class);
             let s = |j: usize| scores.iter().find(|x| x.1 == j).map_or(0.0, |x| x.0);
             let (me, him) = (s(prog), s(r));
             let share = if me > him {
@@ -1349,8 +1285,8 @@ pub fn read(w: &World, prog: usize, a: &Aim, class: i32) -> Read {
             Read::of(share, format!("{:.0} to {:.0} for {}", me, him, w.program_name(r)))
         }
         4 => {
-            let scores = class_scores(w, class);
-            let r = place(&scores, prog, |j| {
+            let scores = class_rank::scores(w, class);
+            let r = class_rank::among(&scores, prog, |j| {
                 w.programs[j].state == st && matches!(w.programs[j].division, Division::FBS | Division::FCS)
             });
             rank_read(r, 1, "in the state")
@@ -1579,7 +1515,7 @@ pub fn read(w: &World, prog: usize, a: &Aim, class: i32) -> Read {
         }
         43 => {
             let Some(c) = champion(w, prog) else { return Read::of(0.0, "no champion") };
-            let scores = class_scores(w, class);
+            let scores = class_rank::scores(w, class);
             let s = |j: usize| scores.iter().find(|x| x.1 == j).map_or(0.0, |x| x.0);
             let (me, him) = (s(prog), s(c));
             let share = if me > him {

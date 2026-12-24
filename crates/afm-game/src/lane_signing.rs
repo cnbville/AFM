@@ -20,6 +20,7 @@
 //! (`World::seniors_signing`) and the day's letters (`there::letters`).
 
 use afm_engine::calendar::date_text;
+use afm_engine::world::class_rank;
 use afm_engine::world::counts::{self, InClass};
 use afm_engine::world::folk::reach;
 use afm_engine::world::front_office::college as fc;
@@ -27,7 +28,7 @@ use afm_engine::world::scouting::film::there;
 use afm_engine::world::{Person, Stage, World};
 use serde_json::{Value, json};
 
-use crate::lane_frontoffice::college::{class_ranks, interest};
+use crate::lane_frontoffice::college::interest;
 use crate::views::{self, TeamRef};
 use crate::{Game, Reply};
 
@@ -137,14 +138,14 @@ fn college(w: &World, j: usize, v: &mut Value) {
     by_stars(w, &mut signed);
     by_stars(w, &mut out);
     let today = w.today;
-    let (rank, rank_of, conf_rank, conf_of) = class_ranks(w, j, year);
+    let public = class_rank::place(w, &class_rank::scores(w, year), j);
     v["seat"] = json!("college");
     v["school"] = json!(w.program_name(j));
     v["year"] = json!(year);
     v["class"] = crate::counts::class_json(&class);
     v["left"] = json!(left.words());
     v["walk_ons"] = json!(walk_ons);
-    v["rank"] = json!({ "n": rank, "of": rank_of, "conf": conf_rank, "conf_of": conf_of,
+    v["rank"] = json!({ "n": public.rank, "of": public.of, "conf": public.conf_rank, "conf_of": public.conf_of,
         "conference": w.conference_name(&w.programs[j].conference) });
     // The commitments the class has no place for (J16).
     let over = afm_engine::world::front_office::class_places::over(w);

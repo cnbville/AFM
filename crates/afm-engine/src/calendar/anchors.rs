@@ -244,6 +244,14 @@ pub fn long_fall(season: i32) -> bool {
 pub const STANDARD_START_FBS: i32 = 2027;
 pub const STANDARD_START_FCS_D2: i32 = 2026;
 
+/// The college conference title games' Saturday, the regular season's last
+/// day: a week after rivalry week, and from 2027, with the Power 4 title
+/// games gone, rivalry week's own (Cain 2026-12-10).
+pub fn conference_championships(season: i32) -> Date {
+    let rivalry = thanksgiving(season).add(2);
+    if cfb_postseason(season) == CfbPostseason::TwentyFourTeam { rivalry } else { rivalry.add(7) }
+}
+
 /// Thanksgiving: the fourth Thursday of November.
 pub fn thanksgiving(y: i32) -> Date {
     Date::nth_weekday(y, 11, Weekday::Thu, 4)
@@ -558,7 +566,7 @@ impl YearDates {
         // From 2027 the Power 4 title games are gone: the Group of 6 leagues
         // that keep theirs play them on the regular season's last Saturday
         // (Cain 2026-12-10), so `ccg` is that Saturday.
-        let ccg = if twenty_four { rivalry } else { rivalry.add(7) };
+        let ccg = conference_championships(s);
         // The Saturday after the regular season's last (the old title-game
         // weekend): Army-Navy and the Heisman from 2027, the bowls' first
         // Saturday a week later in every era.

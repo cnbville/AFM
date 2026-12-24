@@ -24,6 +24,7 @@ pub(crate) mod chemistry;
 pub(crate) mod clock;
 pub use clock::{Back, portal_windows_for};
 pub mod big_days;
+pub mod class_rank;
 pub mod coach;
 mod coach_form;
 pub(crate) mod college;
@@ -104,10 +105,12 @@ pub mod playbook;
 pub(crate) mod polls;
 pub mod portal_day;
 pub(crate) mod portal_room;
+pub mod postseason;
 pub mod power;
 pub mod pro;
 pub mod program;
 pub mod pronoun;
+pub mod qb_job;
 pub mod records;
 pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
@@ -1134,6 +1137,11 @@ pub struct World {
     /// reads every program once when it loads.
     #[serde(default)]
     pub(crate) dev_gap_rev: u8,
+    /// The version of the programs' kept class scores
+    /// (`class_rank::CLASS_RANK_REV`): a file saved on the old scale reads 0
+    /// and works them out again when it loads.
+    #[serde(default)]
+    pub(crate) class_rank_rev: u8,
     /// Each job's typical college player read in that job's fit table, in
     /// each coaching system (S3; by job since lane SF11, so a file from
     /// before it reads none here and works them out on load).
@@ -1408,6 +1416,10 @@ pub struct World {
     /// his job in season (`led`).
     #[serde(default)]
     pub led: Vec<led::Led>,
+    /// The quarterbacks who took the job from a man pulled for his play, by
+    /// team (`qb_job`).
+    #[serde(default)]
+    pub qb_jobs: Vec<qb_job::Job>,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -1992,6 +2004,7 @@ impl World {
             first_lift: Default::default(),
             first_lift_rev: spot_room::LIFT_REV,
             dev_gap_rev: dev_gap::DEV_GAP_REV,
+            class_rank_rev: class_rank::CLASS_RANK_REV,
             system_norms: Default::default(),
             recruiting_log: RecruitingLog::default(),
             next_person: 1,
@@ -2079,6 +2092,7 @@ impl World {
             infractions: infractions::Infractions::new(),
             bars: Default::default(),
             led: Vec::new(),
+            qb_jobs: Vec::new(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).
