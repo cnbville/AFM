@@ -1768,6 +1768,10 @@ pub struct HsAssistant {
     /// the screens and your scouting department's readers.
     #[serde(default = "super::hs_assistants::no_slot")]
     pub slot: u32,
+    /// You hired him, or moved him up; false for a man who came with the
+    /// job (the holdover staff in your first meetings).
+    #[serde(default)]
+    pub hired: bool,
 }
 
 impl You {
@@ -1852,6 +1856,7 @@ impl World {
                 ethnicity: Some(eth),
                 coach: None,
                 slot,
+                hired: false,
             });
         }
         staff

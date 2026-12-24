@@ -199,7 +199,7 @@ fn subject_words(s: Subject, one: bool) -> &'static str {
 
 /// A position coach, his room, and the men of his who held back, each with
 /// what he came about.
-type CoachMen = (usize, Pos, Vec<(usize, Subject)>);
+type CoachMen = (Them, Pos, Vec<(usize, Subject)>);
 
 /// The men who held back and didn't come to you go to their position
 /// coach (item 7): each coach's note, one for his men, is in your inbox
@@ -226,7 +226,13 @@ fn coaches(w: &mut World, scene: u32, rest: &[Them]) {
     let you = scene::your_name(w);
     let org = team.name(w);
     for (c, g, men) in by {
-        let id = NOTE_LETTER | (u64::from(scene) << 16) | c as u64;
+        // A coach of the world by his id; your high school position coach by
+        // his slot on your staff, from the top of the letter's room for it.
+        let tag = match c {
+            Them::Coach(c) => c as u64,
+            _ => 0xFFFF - assistant::of(w, c).map_or(0, |a| u64::from(a.slot & 0xFF)),
+        };
+        let id = NOTE_LETTER | (u64::from(scene) << 16) | tag;
         // The subject most of them came about.
         let mut counts: Vec<(Subject, usize)> = Vec::new();
         for &(_, s) in &men {
@@ -250,8 +256,8 @@ fn coaches(w: &mut World, scene: u32, rest: &[Them]) {
                 crate::world::legacy::and_list(&names)
             )
         };
-        let coach = w.coaches[c].name.clone();
-        let role = crate::text::upper_first(g.coach_title());
+        let coach = channels::name(w, c);
+        let role = crate::text::upper_first(&assistant::role_words(w, c).unwrap_or_else(|| g.coach_title().into()));
         let ids: Vec<u32> = men.iter().map(|&(i, _)| w.people[i].player.id).collect();
         let Some(car) = w.career.as_mut() else { return };
         if car.desk.has(id) {

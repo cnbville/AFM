@@ -123,8 +123,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
     // them, or a question to one by name, is his; a line about the man you
     // replaced shows on the faces of the men who came up under him.
     let wall = matches!(room.channel, Channel::Group(Group::Team));
-    for co in crowd::staff(room) {
-        let who = Them::Coach(co);
+    for who in crowd::staff(room) {
         let at = if wall {
             "the coach's staff, along the wall"
         } else {
@@ -134,7 +133,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
         c.people.push(Tagged { tag: tag.clone(), text: format!("{} ({at})", person(w, who)) });
         keys.people.push((tag, who));
         let item = format!("c{}", keys.items.len());
-        c.items.push(Tagged { tag: item.clone(), text: format!("{}'s pride: his work", w.coaches[co].name) });
+        c.items.push(Tagged { tag: item.clone(), text: format!("{}'s pride: his work", channels::name(w, who)) });
         keys.items.push((item, Item::Pride));
     }
     if let Some(o) = crowd::old_coach(w)

@@ -46,8 +46,11 @@ pub fn holdover(w: &World, c: usize) -> Option<Holdover> {
     if t.kept.contains(&c) {
         return Some(Holdover::Kept);
     }
-    // A man you interviewed and hired is yours, not a holdover.
-    if w.folk.staff.interviewed.iter().any(|x| x.0 == c) {
+    // A man you interviewed and hired is yours, not a holdover; so is one
+    // you recommended to your principal.
+    if w.folk.staff.interviewed.iter().any(|x| x.0 == c)
+        || w.career.as_ref().is_some_and(|k| k.hs_staff.iter().any(|a| a.hired && a.coach == Some(c)))
+    {
         return None;
     }
     // The takeover's meetings about him, or about the whole staff.
@@ -58,6 +61,9 @@ pub fn holdover(w: &World, c: usize) -> Option<Holdover> {
         .then_some(Holdover::OnTheLine)
 }
 
+/// How much keeping his job weighs when nothing puts it in question.
+pub const STAFF_JOB: f32 = 0.05;
+
 /// How much keeping his job weighs for a coach on your staff, before the
 /// wants are summed to 1 (`wanting::raw`): a holdover you haven't decided
 /// on thinks of little else. Proposed, not confirmed.
@@ -66,7 +72,7 @@ pub fn job_weight(w: &World, c: usize) -> f32 {
         Some(Holdover::OnTheLine) => 0.6,
         Some(Holdover::Kept) => 0.25,
         None if crate::world::staff::deals::of(w, c).is_some_and(|d| d.through <= w.year) => 0.15,
-        None => 0.05,
+        None => STAFF_JOB,
     }
 }
 
@@ -152,7 +158,10 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
     }
     let hold = match him {
         Them::Coach(c) if kind == Kind::Staff => holdover(w, c),
-        _ => None,
+        // Your high school position coach, held over with the rest.
+        _ => super::super::assistant::of(w, him)
+            .filter(|a| !a.hired && s.kind == SceneKind::Holdover)
+            .map(|_| Holdover::OnTheLine),
     };
     if hold.is_some()
         && let Some(x) = who_is_who(w)
@@ -293,7 +302,7 @@ fn to_you(w: &World, him: Them, kind: Kind) -> Option<String> {
         }
         Kind::Staff => format!(
             "{you}, the man talking with you, is your boss, the {yours}: you work for him, and he decides whether you stay. You talk to him as {} on his staff, not as a player",
-            if matches!(him, Them::Coach(_)) { "a coach" } else { "a member of the support staff" }
+            if matches!(him, Them::Coach(_)) || super::super::assistant::of(w, him).is_some() { "a coach" } else { "a member of the support staff" }
         ),
         // Only the boss who hired him says so (leverage lane LV5).
         Kind::Boss => super::leverage::boss::to_you(w, him),
@@ -401,7 +410,7 @@ pub fn your_role(w: &World) -> String {
 
 /// What rides on this meeting for him, by the meeting and his standing.
 fn this_talk(w: &World, s: &Scene, him: Them, kind: Kind, hold: Option<Holdover>) -> Option<String> {
-    let about_him = matches!(him, Them::Coach(c) if s.a == c as u64 || s.a == u64::MAX);
+    let about_him = s.a == u64::MAX || matches!(him, Them::Coach(c) if s.a == c as u64);
     Some(match (s.kind, kind, hold) {
         (SceneKind::Holdover, Kind::Staff, Some(Holdover::OnTheLine)) if about_him => {
             // How he makes his case is his hand's (`leverage::Leverage::stance`).

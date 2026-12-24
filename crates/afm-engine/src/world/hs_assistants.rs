@@ -87,6 +87,7 @@ pub(crate) fn linked(w: &World, h: usize, c: usize, offense: bool, since: i32, s
         ethnicity: Some(co.ethnicity),
         coach: Some(c),
         slot,
+        hired: false,
     }
 }
 
@@ -127,7 +128,7 @@ pub(crate) fn on_hired(w: &mut World, c: usize, e: Employer, r: Role) {
         return;
     }
     let slot = next_slot(&k.hs_staff);
-    let a = linked(w, h, c, off, w.year, slot);
+    let a = HsAssistant { hired: true, ..linked(w, h, c, off, w.year, slot) };
     let me = w.career.as_ref().map(|k| k.coach);
     if w.coaches[c].mentor.is_none() {
         w.coaches[c].mentor = me;
@@ -335,6 +336,7 @@ pub(crate) fn to_world(w: &mut World, i: usize) -> Option<usize> {
         k.hs_staff.remove(i);
     }
     super::infractions::now_coach(w, a.key(), c);
+    super::folk::persona::assistant::now_coach(w, super::folk::persona::assistant::them(&a), c);
     Some(c)
 }
 
@@ -499,6 +501,7 @@ fn drawn(w: &World, h: usize, r: Role, k: u32) -> (HsAssistant, bool) {
         ethnicity: Some(eth),
         coach: None,
         slot: no_slot(),
+        hired: true,
     };
     (a, inside)
 }
@@ -707,6 +710,7 @@ fn push_linked(
     let mut a = linked(w, h, c, off, since, slot);
     a.subject = subject;
     a.stipend = stipend;
+    a.hired = true;
     if let Some(k) = w.career.as_mut() {
         k.hs_staff.push(a);
     }

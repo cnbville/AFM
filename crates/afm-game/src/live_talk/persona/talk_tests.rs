@@ -984,7 +984,7 @@ fn your_staff_stand_along_the_wall_at_the_team_meeting() {
         let team = afm_engine::world::folk::Team::seat(w);
         let you = w.career.as_ref().map(|x| x.coach);
         let staff = afm_engine::world::folk::persona::crowd::your_staff(w, team.unwrap());
-        let o = (0..w.coaches.len()).find(|&o| Some(o) != you && o != c && !staff.contains(&o)).unwrap();
+        let o = (0..w.coaches.len()).find(|&o| Some(o) != you && o != c && !staff.contains(&Them::Coach(o))).unwrap();
         w.folk.takeover =
             Some(afm_engine::world::folk::takeover::Takeover { team, old_coach: Some(o), ..Default::default() });
         w.coaches[c].mentor = Some(o);
