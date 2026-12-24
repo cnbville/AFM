@@ -118,7 +118,7 @@
   function paint() {
     document.querySelectorAll("[data-pt-card]").forEach((el) => {
       // never under a key being pasted or an open menu
-      if (el.querySelector("[data-pt-key]:focus") || el.querySelector('st-menu [aria-expanded="true"], st-menu[open]')) return;
+      if (el.querySelector("[data-pt-key]:focus") || el.querySelector('st-menu[aria-expanded="true"]')) return;
       el.innerHTML = html();
     });
   }
