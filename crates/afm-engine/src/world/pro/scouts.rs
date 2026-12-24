@@ -1321,7 +1321,7 @@ fn coming_draft(w: &World) -> i32 {
 /// The clubs that scout now: those that pick in the coming draft (a new
 /// club from the spring before its first draft; trial 9 crashed in 1995
 /// when the Panthers and the Jaguars had a draft but no scouts).
-pub(super) fn clubs(w: &World) -> Vec<usize> {
+pub(crate) fn clubs(w: &World) -> Vec<usize> {
     let draft_year = coming_draft(w);
     (0..w.clubs.len()).filter(|&t| super::super::franchise::active_in(w, t, draft_year)).collect()
 }
@@ -2180,15 +2180,7 @@ const MAJOR_COST: f64 = 3.0;
 /// most.
 fn medical_cost(w: &World, t: usize, i: usize, visited: bool) -> (f64, bool) {
     let p = &w.people[i];
-    // Your doctors' recheck counts at your club.
-    let recheck = crate::world::scouting::readers::seat_staff(w)
-        == Some(crate::world::scouting::readers::Staff::Club(t))
-        && w.scouting
-            .dept
-            .looks
-            .get(&p.player.id)
-            .is_some_and(|v| v.iter().any(|l| l.kind == crate::world::scouting::Kind::Medical));
-    let examined = p.cal.combine_invite || visited || recheck;
+    let examined = examined(w, t, i, visited);
     let rating = w.clubs.get(t).map_or(10, |c| c.support.medical.rating);
     let rating = if rating == 0 { 10.0 } else { rating as f64 };
     let sd = if examined { 0.35 } else { 0.8 } * crate::world::scouting::file::sharp(rating);
@@ -2203,6 +2195,35 @@ fn medical_cost(w: &World, t: usize, i: usize, visited: bool) -> (f64, bool) {
     } else {
         (0.0, false)
     }
+}
+
+/// Whether club `t`'s own doctors have examined him: at the combine, on a
+/// top-30 visit, or at your club on your recheck.
+fn examined(w: &World, t: usize, i: usize, visited: bool) -> bool {
+    let p = &w.people[i];
+    let recheck = || {
+        crate::world::scouting::readers::seat_staff(w) == Some(crate::world::scouting::readers::Staff::Club(t))
+            && w.scouting
+                .dept
+                .looks
+                .get(&p.player.id)
+                .is_some_and(|v| v.iter().any(|l| l.kind == crate::world::scouting::Kind::Medical))
+    };
+    p.cal.combine_invite || visited || recheck()
+}
+
+/// What club `t`'s doctors would say of a man they examined, for the news
+/// (`scouting::med_news`): Some(true) when they failed him, Some(false) a
+/// major concern, None when they have neither or never examined him, or the
+/// club has no file on him.
+pub(crate) fn doctors_word(w: &World, t: usize, i: usize) -> Option<bool> {
+    let looks = w.clubs.get(t)?.files.get(&w.people[i].player.id)?;
+    let visited = looks.iter().any(|l| l.kind == LookKind::Visit);
+    if !examined(w, t, i, visited) {
+        return None;
+    }
+    let (cost, failed) = medical_cost(w, t, i, visited);
+    (cost >= MAJOR_COST).then_some(failed)
 }
 
 /// Draft-day news on the player's side: a slide far below where the public

@@ -6,6 +6,8 @@ The doctors' read of a healed injury, only an examined man failing, and why nobo
 
 When bowl opt-outs are decided checked over main f6a05a12 on 2026-12-24, before it merged.
 
+What gets out about prospects' medicals (`scouting/med_news.rs`) built over main abb9980 on 2026-12-24, before it merged.
+
 ## Quick answers
 
 - Who picks whom? Each club takes the player with the best value on its own board: board grade + position value + need - a top-of-draft damp (`world/recruiting.rs`, `draft_value`, `draft_step`).
@@ -22,6 +24,7 @@ When bowl opt-outs are decided checked over main f6a05a12 on 2026-12-24, before 
 - Do small-school players get marked down? Yes: FCS -1, D2/JUCO -5, NAIA -6, D3 -7 grade points, and film reads 1.2× or 1.5× noisier (`world/pro/scouts.rs`, `competition_discount`, `read`).
 - Do red flags cost picks? -4 per suspension, -8 per dismissal in every grade; character worry costs up to a few more; very bad reads go on the do-not-draft list (`career.rs`, `PIPELINE.red_flag_discount`; `scouts.rs`, `board_from`).
 - Do service academy players go straight to the pros? Only when the rule of their draft year lets them. Otherwise a drafted graduate serves his active duty first while the club holds his rights, and clubs mark him down for the wait. See "Academy graduates" (`world/ncaa.rs`, `active_first`, `reserve_places`; `world/recruiting.rs`, `service_years`).
+- Do public boards and mocks hear about medical worries? Yes, from the week after the combine: a club's word that its doctors failed a man or have a major concern may come out on a Wednesday, and boards, mocks and public ranks price it. The clubs' own boards don't read it. See "What gets out about medicals" (`world/scouting/med_news.rs`).
 - Who is in the coming draft's class today? Every declared man, and every college player at a four-year school three years out of high school and out of the portal whose time to declare is still running: until the deadline's 3 PM Eastern step in mid-January, and for a team still playing past it until four days after the title game (`world/scouting/public.rs`, `Window::holds`, `class`). See "The class".
 - Who declares early? Each underclassman weighs the round he hears against his age, his degree, his family's need, the NIL pay he would give up, his position, a new head coach and his make-up, each a term on the log-odds of going; the mid-December advisory grade redraws it (`world/early_entry.rs`, `lean`; `world/recruiting.rs`, `draft_reads`, `advisory_grades`). See "The December read and declaring".
 - Are there draft-day trades? Yes, at the price real clubs pay, the classic chart's gap, in as many picks as it takes (`world/pro/climb.rs`, `on_clock`).
@@ -103,6 +106,18 @@ One answer everything reads (`world/scouting/public.rs`, `Window`, since 2026-12
 - Leaks: Wednesdays in March-April, each club 35% a week; 0.15 + 0.2 × GM overconfidence of them are smokescreens (`leaks`). On draft morning a club picking within 10 places ahead of a leaking club adds up to 1.5 × (1 - GM skill/20, max 0.8) per leak (0.9 × for a fake), capped 2 points (`leak_pull`, `on_boards`).
 - Your war room can plant a leak (`plant`); other clubs read it the same way. A leak you tell one GM on a call is heard by his club only (`Leak.to`, live talks lane N5e). Your staff's read of a leak (real or smoke) is `persona::draft::smoke::read`, from the club's record, its visits, its need and its slot, never the truth (`live-talks.md`, "Live talks v3, lane N5e").
 - In the undrafted rush your club's offer also weighs a man's word of you: 1.0 roster place of path per point of his trust in you over 0.5 (`persona::draft::remember::rush_pull`; proposed, not confirmed). Other clubs are unchanged.
+
+## What gets out about medicals
+
+`world/scouting/med_news.rs` (2026-12-24; every size proposed, not confirmed). Before it, a man every club's doctors had failed kept his public rank until draft night.
+
+- **What can come out**: one club's verdict on one man, a failed physical or a major concern (`pro/scouts.rs`, `doctors_word`, the same verdict its board uses). Only from doctors who examined him (the combine, a top-30 visit) and only over a major or moderate injury on his record. Never a doctor's number, his durability, or how many clubs kept quiet. A man who is only frail, with no injury to talk about, makes no news.
+- **When**: every Wednesday night after the combine ends and before the draft, in Thursday morning's news. For a man projected in rounds 1-2 a club that failed him talks 6% of weeks and one with a major concern 2.5% (`FAILED_OUT`, `MAJOR_OUT`), twice that in the last two weeks, once the April rechecks are in (`RECHECKED`, `RECHECK_DAYS`); rounds 3-4 at 0.6 of it, rounds 5-7 at 0.3, a man read as undrafted never (`asked_about`). Your own club's doctors keep quiet.
+- **What it costs him with the public**: (6 × clubs that failed him + 4.5 × clubs with a major concern) / (clubs out + 4) grade points (`price`; `FAILED_COST`, `MAJOR_COST`, `DOUBT`). One club's word counts a fifth of what it costs him on that club's board, four clubs' half.
+- **Who reads it**: the desks' boards and mocks and the consensus (`public.rs`, `public_score`, `mock_with`), the public rank all spring (`board.rs`, `public_ranks`) and on draft night (`recruiting.rs`, `draft_begin_on`), and your staff's mock in the draft room (`lane_draftroom/sim.rs`). December's read itself never moves, so the clubs' boards, which blend it, are unchanged: each club has its own doctors.
+- **Where you see it**: a news line at the first word, the first failed physical and the fourth club; the public boards' rows, the pre-draft season's Medical worries, his file, and "Medical worry" on your own players' draft outlook.
+- **Real**: in 2026 four or five clubs' doctors were reported to have flagged Jermod McCoy's knee after the combine; a last mock still had him 18th and he went 101st. In 2016 the worries over Jaylon Smith's and Myles Jack's knees were in the news weeks before they fell to round two.
+- **Measured** on the 2026 draft of two full-size worlds (stand-in games), the public's read on draft day without the news and with it. Seed 651: 21 men in the news; of the public's top 50, 3 went undrafted without it and 0 with it, of its top 100, 8 and 5; the men 30 to 32 clubs had failed fell from 31st, 37th and 42nd to 96th, 118th and 123rd and went undrafted. Seed 421: 42 men in the news; the top 100 kept 5 undrafted men, and a man 13 clubs had failed fell from 24th to 52nd (he went 259th). First-rounders named in the desks' mocks moved by two at most. One club's major concern costs a man about 10 places in the public's top 60. Such a man can still go early: his own worried club isn't the one that takes him.
 
 ## A club's board
 
@@ -311,6 +326,7 @@ What it does:
 - `world/pro/trades.rs`: `CLASSIC`, `SURPLUS`, `award_comp_picks` percentiles. `world/franchise.rs`: `draft_rounds`, `comp_picks`.
 - `world/pro/money.rs`: `rookie_terms`, `rookie_scale_share`, `undrafted_offer`.
 - `world/scouting/predraft.rs`: choice odds, `declines`, leak odds, `leak_pull` 1.5 and cap 2.
+- `world/scouting/med_news.rs`: `FAILED_OUT`, `MAJOR_OUT`, `RECHECKED`, `RECHECK_DAYS`, `FAILED_COST`, `MAJOR_COST`, `DOUBT`, `SEVERAL`, `asked_about` (all proposed, not confirmed).
 - `world/scouting/live.rs`: `clock_minutes`.
 - `afm-game/src/lane_draftroom/sim.rs`: `RUNS` 400, `PLAYER_SD` 2.0, `CLUB_SD` 2.2; `room.rs`: `CARDS` 40, `WATCH` 15, `verdict_need`.
 - `world/scouting/pro.rs`: minicamp 12 per club, grade 46, sign odds.
