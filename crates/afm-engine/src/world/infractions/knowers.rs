@@ -161,6 +161,7 @@ fn family_in(rule: R) -> bool {
         R::RecruitInducement
             | R::NilInducement
             | R::UnclearedDeal
+            | R::CapEvasion
             | R::AgentBenefits
             | R::Tampering
             | R::UndueInfluence
@@ -210,6 +211,11 @@ pub fn knowers(a: &Act) -> Vec<(Party, Part)> {
 fn head_knew(a: &Act) -> f64 {
     if a.rule == R::NilInducement {
         return 0.6;
+    }
+    // Pay past the cap runs through his roster money: the staff does it
+    // because he decided to.
+    if a.rule == R::CapEvasion {
+        return 1.0;
     }
     if !a.willful {
         return 0.05;

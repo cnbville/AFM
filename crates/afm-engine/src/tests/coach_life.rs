@@ -15,6 +15,7 @@ use crate::world::coach::{Coach, Employer, Group, Role, Stint};
 use crate::world::data::Division;
 use crate::world::folk::coach_life::{self, Answer, Strain};
 use crate::world::folk::you;
+use crate::world::staff::moves;
 
 /// A spring day of the seat's year, on the weekday given.
 fn spring(w: &World, day: Weekday) -> Date {
@@ -22,8 +23,10 @@ fn spring(w: &World, day: Weekday) -> Date {
 }
 
 /// An FBS program that isn't yours, with a head coach and both
-/// coordinators, in a state other than `not` (if given).
-fn other_fbs(w: &World, not: Option<usize>) -> usize {
+/// coordinators, too far from program `from` (if given) to drive to and in
+/// another state.
+fn other_fbs(w: &World, from: Option<usize>) -> usize {
+    let at = |p: usize| moves::spot(w, Employer::College(p), w.year).expect("a campus has a place");
     let mine = w.seat.and_then(|s| s.program);
     (0..w.programs.len())
         .find(|&p| {
@@ -33,7 +36,7 @@ fn other_fbs(w: &World, not: Option<usize>) -> usize {
                 && g.head_coach.is_some()
                 && g.oc.is_some()
                 && g.dc.is_some()
-                && Some(g.state) != not
+                && from.is_none_or(|q| w.programs[q].state != g.state && moves::miles(at(q), at(p)) >= moves::AWAY)
         })
         .expect("an FBS staff")
 }
@@ -307,7 +310,7 @@ fn his_household_remembers_his_moves() {
     let j = w.coaches[c].job.unwrap();
     let Employer::College(now) = j.employer else { unreachable!() };
     let here = w.programs[now].state;
-    let a = other_fbs(&w, Some(here));
+    let a = other_fbs(&w, Some(now));
     // He came from another state a year ago, after two seasons there.
     w.coaches[c].home_state = Some(w.programs[a].state);
     w.coaches[c].history = vec![Stint {
@@ -327,7 +330,7 @@ fn his_household_remembers_his_moves() {
     let want = 0.62 + 0.12 - 0.2 - if teen_then { 0.15 } else { 0.0 } + 0.06;
     assert!((h.mood - want).abs() < 1e-4, "{} against {want}", h.mood);
     // A move now: the teenager, and (married) a household not settled.
-    let to = Employer::College(other_fbs(&w, Some(here)));
+    let to = Employer::College(other_fbs(&w, Some(now)));
     let pull = coach_life::family_pull(&w, c, to);
     assert!(pull.iter().any(|p| p.0 == -coach_life::TEEN_LAST && p.1.contains("in high school")), "{pull:?}");
     if h.married && h.mood < coach_life::UNSETTLED_MOOD {
@@ -336,7 +339,7 @@ fn his_household_remembers_his_moves() {
     assert!(sum(&pull) < 0.0);
 }
 
-/// His family weighs only on a move: none in the same state, none for
+/// His family weighs only on a move: none for a job he can drive to, none for
 /// another league's club (the family stays home), none out of work; a
 /// wife six years in the state has built a life there.
 #[test]
@@ -344,15 +347,33 @@ fn his_family_weighs_only_on_a_move() {
     let mut w = seat("college");
     let c = with_teen(&w);
     let Employer::College(now) = w.coaches[c].job.unwrap().employer else { unreachable!() };
-    let here = w.programs[now].state;
-    let same = (0..w.programs.len()).find(|&p| p != now && w.programs[p].state == here);
-    if let Some(p) = same {
-        assert!(coach_life::family_pull(&w, c, Employer::College(p)).is_empty(), "same state");
-    }
+    // The miles decide, not the state line: a job across town or across the
+    // river moves nobody, one across Texas moves them all.
+    let p = other_fbs(&w, Some(now));
+    let was =
+        (now, w.programs[now].state, w.programs[now].city.clone(), w.programs[p].state, w.programs[p].city.clone());
+    let put = |w: &mut World, q: usize, code: &str, city: &str| {
+        w.programs[q].state = crate::world::geo::state_index(code).unwrap();
+        w.programs[q].city = city.into();
+    };
+    w.coaches[c].history.clear();
+    let mut pull_at = |a: (&str, &str), b: (&str, &str)| {
+        put(&mut w, now, a.0, a.1);
+        put(&mut w, p, b.0, b.1);
+        sum(&coach_life::family_pull(&w, c, Employer::College(p)))
+    };
+    assert_eq!(pull_at(("TX", "Houston"), ("TX", "Katy")), 0.0, "across town");
+    assert_eq!(pull_at(("MO", "Kansas City"), ("KS", "Overland Park")), 0.0, "across the state line");
+    let far = pull_at(("TX", "Houston"), ("TX", "El Paso"));
+    assert!(far <= -coach_life::TEEN_LAST, "across Texas: {far}");
+    let half = pull_at(("TX", "Dallas"), ("TX", "Hillsboro"));
+    assert!(half < 0.0 && half > far, "a long drive is in between: {half}");
+    (w.programs[now].state, w.programs[now].city) = (was.1, was.2);
+    (w.programs[p].state, w.programs[p].city) = (was.3, was.4);
     assert!(coach_life::family_pull(&w, c, Employer::Other(0)).is_empty(), "another league");
     w.coaches[c].history.clear();
     w.coaches[c].job.as_mut().unwrap().since = w.year - 6;
-    let away = Employer::College(other_fbs(&w, Some(here)));
+    let away = Employer::College(other_fbs(&w, Some(now)));
     let pull = coach_life::family_pull(&w, c, away);
     if coach_life::household(&w, c).married {
         assert!(pull.iter().any(|p| p.0 == -coach_life::ROOTED && p.1.starts_with("his wife has built a life in")));
@@ -366,16 +387,16 @@ fn his_family_weighs_only_on_a_move() {
 fn your_offer_hears_his_family() {
     let w = seat("college");
     let mine = w.seat.and_then(|s| s.program).unwrap();
-    let here = w.programs[mine].state;
     let c = college_men(&w)
         .into_iter()
         .find(|&c| {
             let h = coach_life::household(&w, c);
             let Some(Employer::College(p)) = w.coaches[c].job.map(|j| j.employer) else { return false };
-            w.programs[p].state != here
+            p != mine
+                && moves::uproots(&w, c, Employer::College(mine)) >= 1.0
                 && h.kids.iter().any(|&b| (16..=17).contains(&(w.year - b)) && h.at_home(b, w.year))
         })
-        .expect("a coach in another state with a teenager at home");
+        .expect("a coach too far to drive with a teenager at home");
     let t = crate::world::folk::hiring::Terms { salary: 400_000.0, years: 3, promises: 0, clauses: Vec::new() };
     let g = w.coaches[c].came_up;
     let k = crate::world::folk::hiring::weigh(&w, c, Role::PositionCoach(g), &t, 300_000.0);
@@ -414,7 +435,7 @@ fn the_family_pull_across_the_staffs() {
     let (mut any, mut teen) = (0, 0);
     for &c in &men {
         let Some(Employer::College(p)) = w.coaches[c].job.map(|j| j.employer) else { continue };
-        let to = Employer::College(other_fbs(&w, Some(w.programs[p].state)));
+        let to = Employer::College(other_fbs(&w, Some(p)));
         let pull = coach_life::family_pull(&w, c, to);
         total += sum(&pull);
         any += usize::from(!pull.is_empty());
@@ -437,17 +458,17 @@ fn the_family_pull_across_the_staffs() {
 #[test]
 fn offer_bar_is_a_smooth_fall() {
     use crate::world::staff::{OFFER_BAR, over_bar};
-    assert!((over_bar(OFFER_BAR) - 0.5).abs() < 1e-6);
-    assert!((0.04..0.10).contains(&over_bar(0.0)), "a pull of 0: {}", over_bar(0.0));
-    assert!(over_bar(-0.17) < 1e-6, "the median step down");
-    assert!(over_bar(0.07) > 0.95);
+    assert!((over_bar(OFFER_BAR, OFFER_BAR) - 0.5).abs() < 1e-6);
+    assert!((0.04..0.10).contains(&over_bar(0.0, OFFER_BAR)), "a pull of 0: {}", over_bar(0.0, OFFER_BAR));
+    assert!(over_bar(-0.17, OFFER_BAR) < 1e-6, "the median step down");
+    assert!(over_bar(0.07, OFFER_BAR) > 0.95);
     let mut last = 0.0;
     for k in -200..=200 {
         let x = k as f64 * 0.001;
-        let y = over_bar(x);
+        let y = over_bar(x, OFFER_BAR);
         assert!(y >= last, "it only rises");
         // A family part of 0.008 moves the fall by at most about a sixth.
-        assert!(over_bar(x + 0.008) - y < 0.17, "no cliff at {x}");
+        assert!(over_bar(x + 0.008, OFFER_BAR) - y < 0.17, "no cliff at {x}");
         last = y;
     }
 }

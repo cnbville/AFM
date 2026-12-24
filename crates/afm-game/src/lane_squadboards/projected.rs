@@ -91,12 +91,10 @@ pub(crate) fn targets(w: &World, i: usize) -> Vec<Target> {
     let (_, cm, cd) = w.dates.combine_start.parts();
     let years = |d: Date| (today.days_to(d).max(0) as f64 / 365.25 * 100.0).round() / 100.0;
     let combine_in = |y: i32| Date::ymd(y, cm, cd);
-    // The next combine a man who hasn't declared can still go to: the
-    // coming spring's until the declaration deadline in mid-January, the
-    // spring after from then on.
-    let next_combine = if today < Date::ymd(today.year(), 1, 15) { today.year() } else { today.year() + 1 };
-    let combine = |earliest: i32| {
-        let y = earliest.max(next_combine);
+    // The combine before the first draft a man who hasn't declared can
+    // still be in.
+    let combine = || {
+        let y = afm_engine::world::scouting::public::Window::of(w).next_draft(w, i);
         let when = combine_in(y);
         Target {
             key: "combine",
@@ -122,9 +120,9 @@ pub(crate) fn targets(w: &World, i: usize) -> Vec<Target> {
                     note: format!("his last high school testing day, spring {}", p.class_of),
                 });
             }
-            out.push(combine(p.class_of + 3));
+            out.push(combine());
         }
-        Stage::College => out.push(combine(p.class_of + 3)),
+        Stage::College => out.push(combine()),
         Stage::Declared => {
             // This spring's combine: today once it has been run.
             let this = combine_in(today.year());

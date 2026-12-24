@@ -151,6 +151,9 @@ pub(crate) fn close_day(w: &mut World, d: Date) {
     let ids: Vec<u32> = men.iter().map(|m| m.0).collect();
     let at = super::indices(w, &ids);
     let mut out = Vec::with_capacity(men.len());
+    // Every race is read on the same morning: each school's line and room
+    // once for all of them (`PaidScope`).
+    let paid = crate::world::recruiting::PaidScope::open(w);
     for (id, portal) in men {
         let Some(&i) = at.get(&id) else { continue };
         let Some(race) = live_race(w, j, i, portal) else { continue };
@@ -158,6 +161,7 @@ pub(crate) fn close_day(w: &mut World, d: Date) {
             out.push(p);
         }
     }
+    drop(paid);
     w.front_office.college.places = out;
 }
 

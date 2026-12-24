@@ -947,7 +947,8 @@ fn portal(r: &Reader, m: &Man) -> Option<Point> {
 fn draft(r: &Reader, m: &Man) -> Option<Point> {
     let w = r.w;
     let p = &w.people[m.i];
-    if p.stage != Stage::College || w.year - p.class_of < 3 {
+    let public = crate::world::scouting::public::draft_year(w);
+    if p.stage != Stage::College || !crate::world::scouting::public::old_enough(p, public) {
         return None;
     }
     // hidden: the league's read gives a word for the round, never its

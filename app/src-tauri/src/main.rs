@@ -21,6 +21,7 @@ use tauri::Manager;
 use tauri::menu::{Menu, MenuItem};
 
 mod keychain;
+mod quit;
 
 /// Where the older builds' signed updates are kept: each build's own release
 /// on the AFM repository (`app-<build>`), with a manifest (`downgrade.json`,
@@ -291,7 +292,7 @@ const QUIT: &str = "quit";
 
 /// Tauri's Mac menu with its Quit item replaced: the system's ends the program
 /// at once, ours closes the window, so the page asks about an open career
-/// first (app.js, `mayQuit`).
+/// first (app.js, `mayQuit`). The other ways out are in `quit.rs`.
 fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::default(app)?;
     if let Some(own) = menu.items()?.first().and_then(|m| m.as_submenu()) {
@@ -360,7 +361,18 @@ fn main() {
         .plugin(tauri_plugin_process::init())
         .manage(Engine(Arc::new(Mutex::new(host))))
         .manage(Portraits(studio))
-        .invoke_handler(tauri::generate_handler![call, install_version, install_update])
+        .invoke_handler(tauri::generate_handler![
+            call,
+            install_version,
+            install_update,
+            quit::quit_ready,
+            quit::quit_answer
+        ])
+        .setup(|_app| {
+            #[cfg(target_os = "macos")]
+            quit::watch(_app.handle());
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("AFM could not start");
 }

@@ -129,8 +129,7 @@ pub fn keys(p: &PlayRecord, level: crate::player::Level) -> Vec<String> {
     let mut k = vec![format!("kind|{kind}")];
     let scrimmage = matches!(p.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble);
     let dropback = kind == "pass";
-    let downs =
-        (1..=4).contains(&p.down) && !matches!(p.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint);
+    let downs = (1..=4).contains(&p.down) && !crate::game::stats::downless(p);
     if downs {
         k.push(format!("down|{}|{kind}", p.down));
         k.push(format!("dd|{}|{}|{kind}", p.down, togo(p.togo)));

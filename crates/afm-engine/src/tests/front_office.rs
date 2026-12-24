@@ -531,7 +531,9 @@ fn a_hurt_man_you_release_in_season_is_owed_a_settlement() {
     let year = w.year;
     let c = w.people[i].pro.as_mut().unwrap();
     c.out_weeks = 4;
-    // No pay guaranteed: every week he misses is owed.
+    // No pay guaranteed, and too young for termination pay: every week he
+    // misses is owed.
+    c.credited = 2;
     for y in &mut c.contract.as_mut().unwrap().years {
         (y.guaranteed, y.injury) = (0.0, 0.0);
     }
@@ -544,7 +546,7 @@ fn a_hurt_man_you_release_in_season_is_owed_a_settlement() {
     assert!((owed - base * 4.0 / w.dates.nfl_weeks.len() as f64).abs() < 1.0, "{owed} of {base}");
     assert!(roster::to_squad_words(&w, id).is_err(), "a hurt man went to the squad");
     let dead = w.clubs[t].dead_in(year);
-    let (now, _) = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap().dead_if_cut(year, w.today, true);
+    let now = pro::release::if_cut(&w, i, w.today, true).unwrap().now;
     let text = nfl::release(&mut w, id, false).unwrap();
     assert!(text.contains("settlement"), "{text}");
     assert!((w.clubs[t].dead_in(year) - dead - now - owed).abs() < 1.0, "the books differ from the price shown");
