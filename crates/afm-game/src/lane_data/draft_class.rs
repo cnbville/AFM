@@ -777,7 +777,7 @@ pub fn read(w: &World, args: &Value) -> Value {
     };
     let mut divisions: Vec<&str> =
         rows.iter().map(|r| r.line.division).filter(|s| !s.is_empty()).collect::<HashSet<_>>().into_iter().collect();
-    divisions.sort_by_key(|n| afm_engine::world::data::Division::parse(n).map_or(9, |x| x as usize));
+    divisions.sort_by_key(|n| (afm_engine::world::data::Division::parse(n).map_or(9, |x| x as usize), *n));
     let options = json!({
         "pos": choices(&|r| w.people[r.i].player.position.name().to_string()),
         "division": divisions,
