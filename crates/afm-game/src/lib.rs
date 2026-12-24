@@ -76,12 +76,12 @@ pub mod lane_views;
 pub mod live_talk;
 pub mod memory;
 pub mod notebook;
+#[cfg(test)]
+mod open_development_tests;
 pub mod quick_filter;
 pub mod reads;
 pub mod road;
 pub mod setup;
-#[cfg(test)]
-mod open_development_tests;
 pub mod tallies;
 pub mod truth;
 pub mod versions;

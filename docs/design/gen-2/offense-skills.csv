@@ -1,0 +1,101 @@
+position,skill,profile,phase1a,phase1b,evidence,practice,live,starter_events,reserve_events,action_or_missing_evidence
+QB,Anticipation,key,0,0,proxy,4902,9632,14534,0,QB committed to a throw
+QB,BallHandling,other,0,0,open,,,,,Need actual exchanges and a record of who mishandled the ball
+QB,BallSecurity,other,0,0,open,,,,,Need a strip or hit with ball exposed and evidence of protection
+QB,Communication,other,0,0,open,,,,,Need a call and a teammate response to a changed look
+QB,Composure,key,0,0,open,,,,,Need comparable pressured and clean decisions across time
+QB,Concentration,other,0,0,open,,,,,Need known assignment and graded attention error or recovery
+QB,Decisions,key,0,0,proxy,5431,10732,16163,0,QB evaluated a main read or outlet
+QB,DeepAccuracy,key,1,0,event,2318,4555,6873,0,Targeted throw with aim over 15 yards ahead of release
+QB,Elusiveness,other,0,0,open,,,,,Need a documented QB escape or open-field evasion attempt
+QB,EyeManipulation,key,0,0,open,,,,,Need intended safety movement and an alternative read
+QB,FootballIq,key,0,0,open,,,,,Need a graded decision with assignment and alternatives
+QB,Footwork,key,0,1,event,5868,11592,17460,0,QB throwing motion or documented line block
+QB,MediumAccuracy,key,1,0,event,4157,8203,12360,0,Targeted throw with aim over 5 and under 25 yards ahead of release
+QB,PlayRecognition,key,0,0,proxy,5431,10732,16163,0,QB evaluated a main read or outlet
+QB,PocketPresence,key,0,0,proxy,2259,4516,6775,0,Pass pressure during a possession with a QB clock
+QB,QuickRelease,key,0,1,event,5868,11592,17460,0,Targeted throw reached placement
+QB,ShortAccuracy,key,1,0,event,3550,7037,10587,0,Targeted throw with aim under 15 yards ahead of release
+QB,ThrowOnMove,key,0,0,event,637,1274,1911,0,Targeted throw flagged as moving
+QB,Touch,key,0,0,event,1804,3619,5423,0,Placement used medium touch over an underneath defender
+RB,BallCarrierVision,key,1,1,proxy,7340,14651,21991,0,Designed carrier or completed catch with possession
+RB,BallSecurity,key,0,0,open,,,,,Need a strip or hit with ball exposed and evidence of protection
+RB,BallTracking,other,0,0,event,957,1875,2831,1,Receiver began tracking the flight
+RB,Catching,key,1,0,event,833,1630,2463,0,Hands check reached including unsuccessful attempts
+RB,Competitiveness,other,0,0,open,,,,,Need evidence across meaningful contested reps
+RB,Concentration,other,0,0,open,,,,,Need known assignment and graded attention error or recovery
+RB,Decisions,other,0,0,open,,,,,Need a pass pickup or lane choice graded against alternatives
+RB,Discipline,other,0,0,open,,,,,Need repeated rule decisions and opportunities to avoid a foul
+RB,Elusiveness,key,0,1,proxy,7289,14549,21838,0,Possession with a recorded tackler or a miss against the carrier
+RB,FootballIq,key,0,0,open,,,,,Need a graded decision with assignment and alternatives
+RB,LegDrive,key,0,0,open,,,,,Need post-contact drive or an identified drive assignment
+RB,Motor,other,0,0,open,,,,,Need effort across repeated assignments at matched fatigue
+RB,PassBlocking,key,1,0,event,1399,2807,4206,0,Pass block logged against original defense
+RB,RouteRunning,key,1,0,event,3665,7198,10849,14,Route advanced while QB still able to pass
+RB,Toughness,key,0,0,open,,,,,Need comparable adversity and a measured response
+WR,BallCarrierVision,other,0,0,proxy,2143,4323,6466,0,Designed carrier or completed catch with possession
+WR,BallSecurity,other,0,0,open,,,,,Need a strip or hit with ball exposed and evidence of protection
+WR,BallTracking,key,0,0,event,3498,7007,10505,0,Receiver began tracking the flight
+WR,BlockingInSpace,other,0,0,open,,,,,Need a moving target and approach angle in space
+WR,BodyControl,key,0,0,event,896,1808,2704,0,Hands check beyond 90 percent of catch radius
+WR,Catching,key,1,0,event,2658,5328,7986,0,Hands check reached including unsuccessful attempts
+WR,Competitiveness,other,0,0,open,,,,,Need evidence across meaningful contested reps
+WR,Concentration,key,0,0,open,,,,,Need known assignment and graded attention error or recovery
+WR,ContestedCatch,key,0,0,event,665,1357,2022,0,Hands check with defender inside 1.4 yards
+WR,Discipline,other,0,0,open,,,,,Need repeated rule decisions and opportunities to avoid a foul
+WR,Elusiveness,key,0,0,proxy,2061,4148,6209,0,Possession with a recorded tackler or a miss against the carrier
+WR,FootballIq,key,0,0,open,,,,,Need a graded decision with assignment and alternatives
+WR,Motor,other,0,0,open,,,,,Need effort across repeated assignments at matched fatigue
+WR,Release,key,1,1,event,4090,8173,12263,0,Jam resolved at the line including a loss
+WR,RouteRunning,key,1,1,event,17452,34559,52011,0,Route advanced while QB still able to pass
+WR,RunBlocking,extra,1,0,event,12631,25311,37942,0,Non-pass block logged against original defense
+WR,Toughness,other,0,0,open,,,,,Need comparable adversity and a measured response
+TE,Anchor,other,0,0,open,,,,,Need actual bull rush against this blocker or a coached anchor drill
+TE,BallTracking,key,0,1,event,1413,2710,3653,470,Receiver began tracking the flight
+TE,BlockingInSpace,key,0,0,open,,,,,Need a moving target and approach angle in space
+TE,BodyControl,key,0,0,event,397,781,1032,146,Hands check beyond 90 percent of catch radius
+TE,Catching,key,1,1,event,1008,1967,2630,345,Hands check reached including unsuccessful attempts
+TE,Competitiveness,other,0,0,open,,,,,Need evidence across meaningful contested reps
+TE,Concentration,key,0,0,open,,,,,Need known assignment and graded attention error or recovery
+TE,ContestedCatch,key,0,0,event,286,499,736,49,Hands check with defender inside 1.4 yards
+TE,Discipline,other,0,0,open,,,,,Need repeated rule decisions and opportunities to avoid a foul
+TE,FootballIq,key,0,0,open,,,,,Need a graded decision with assignment and alternatives
+TE,HandUse,key,0,0,event,5340,10850,12381,3809,Non-pass block on a designed run
+TE,LegDrive,other,0,0,open,,,,,Need post-contact drive or an identified drive assignment
+TE,Motor,other,0,0,open,,,,,Need effort across repeated assignments at matched fatigue
+TE,PassBlocking,key,1,0,event,288,593,286,595,Pass block logged against original defense
+TE,Physicality,other,0,0,open,,,,,Need choices about initiating contact at matched leverage
+TE,Release,key,0,0,event,3,9,8,4,Jam resolved at the line including a loss
+TE,RouteRunning,key,1,0,event,7485,15009,18585,3909,Route advanced while QB still able to pass
+TE,RunBlocking,key,1,0,event,5699,11587,13370,3916,Non-pass block logged against original defense
+TE,Toughness,key,0,0,open,,,,,Need comparable adversity and a measured response
+OT,Anchor,key,0,0,open,,,,,Need actual bull rush against this blocker or a coached anchor drill
+OT,BlockingInSpace,key,0,0,open,,,,,Need a moving target and approach angle in space
+OT,Competitiveness,other,0,0,open,,,,,Need evidence across meaningful contested reps
+OT,Concentration,key,0,0,open,,,,,Need known assignment and graded attention error or recovery
+OT,Discipline,key,0,0,open,,,,,Need repeated rule decisions and opportunities to avoid a foul
+OT,FootballIq,key,0,0,open,,,,,Need a graded decision with assignment and alternatives
+OT,Footwork,extra,0,1,event,20012,39922,59934,0,QB throwing motion or documented line block
+OT,HandUse,key,0,0,event,8388,16848,25236,0,Non-pass block on a designed run
+OT,LegDrive,extra,0,0,open,,,,,Need post-contact drive or an identified drive assignment
+OT,Motor,other,0,0,open,,,,,Need effort across repeated assignments at matched fatigue
+OT,PassBlocking,key,1,1,event,11421,22639,34060,0,Pass block logged against original defense
+OT,Physicality,other,0,0,open,,,,,Need choices about initiating contact at matched leverage
+OT,RunBlocking,key,1,0,event,8600,17298,25898,0,Non-pass block logged against original defense
+OT,Toughness,other,0,0,open,,,,,Need comparable adversity and a measured response
+IOL,Anchor,key,0,0,open,,,,,Need actual bull rush against this blocker or a coached anchor drill
+IOL,BlockingInSpace,key,0,0,open,,,,,Need a moving target and approach angle in space
+IOL,Communication,key,0,0,open,,,,,Need a call and a teammate response to a changed look
+IOL,Competitiveness,other,0,0,open,,,,,Need evidence across meaningful contested reps
+IOL,Concentration,key,0,0,open,,,,,Need known assignment and graded attention error or recovery
+IOL,Discipline,key,0,0,open,,,,,Need repeated rule decisions and opportunities to avoid a foul
+IOL,FootballIq,key,0,0,open,,,,,Need a graded decision with assignment and alternatives
+IOL,Footwork,extra,0,0,event,28635,57057,85692,0,QB throwing motion or documented line block
+IOL,HandUse,key,0,1,event,13862,27734,41596,0,Non-pass block on a designed run
+IOL,LegDrive,extra,0,0,open,,,,,Need post-contact drive or an identified drive assignment
+IOL,Motor,other,0,0,open,,,,,Need effort across repeated assignments at matched fatigue
+IOL,PassBlocking,key,1,0,event,14407,28635,43042,0,Pass block logged against original defense
+IOL,Physicality,key,0,0,open,,,,,Need choices about initiating contact at matched leverage
+IOL,RunBlocking,key,1,1,event,14237,28434,42671,0,Non-pass block logged against original defense
+IOL,ShotgunSnap,extra,0,0,open,,,,,Need actual center snap and measured placement at depth
+IOL,Toughness,other,0,0,open,,,,,Need comparable adversity and a measured response

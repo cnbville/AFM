@@ -1453,7 +1453,9 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             if unrelated(position, key, false) {
                 continue;
             }
-            if lesson(key) { continue; }
+            if lesson(key) {
+                continue;
+            }
             why.veteran_learned += learned;
             player.ceilings.add(key, learned);
             player.attributes.add(key, learned * 0.8);
@@ -1573,7 +1575,9 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     for key in Attr::ALL {
         // Instruction already landed on the date of the assigned practice.
         // Never consult a skill's personal ceiling to price a second gain.
-        if lesson(key) { continue; }
+        if lesson(key) {
+            continue;
+        }
         let profile = &ATTRIBUTE_PROFILES[key.index()];
         let age_factor = growth_age_factor(development_age, profile.growth_window);
         settling[key.index()] = age_factor <= 0.01;

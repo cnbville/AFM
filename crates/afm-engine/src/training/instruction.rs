@@ -7,14 +7,14 @@ mod tests;
 
 use super::plan::{Contact, Gear, Kind, Period, Week};
 use super::rules::{Book, check_week};
-use super::work::{ratio, share, week_load, week_work};
-use crate::game::sim::InjuryKind;
-use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, StrengthArea};
 use super::work::Role;
+use super::work::{ratio, share, week_load, week_work};
 use super::{FAMILIES, Family};
 use crate::attributes::{Attr, AttributeGroup};
 use crate::development::Focus;
-use crate::open_learning::{FocusPoint, FocusWeek, FOCUS_MINUTES, WorkError, teachable};
+use crate::game::sim::InjuryKind;
+use crate::open_learning::{FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, teachable};
+use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, StrengthArea};
 use crate::player::Player;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -33,7 +33,9 @@ impl Instruction {
     pub fn from_week(week: &Week, neutral: &Week, role: Role, camp: bool, minutes: (f64, f64)) -> Self {
         let mut a = Self::default();
         for p in week.days.iter().flat_map(|d| &d.periods) {
-            if p.min == 0 || super::work::reps(p.who, role, camp) <= 0.0 { continue; }
+            if p.min == 0 || super::work::reps(p.who, role, camp) <= 0.0 {
+                continue;
+            }
             match p.kind {
                 Kind::Individual | Kind::Young => a.individual = true,
                 Kind::OneOnOnes => a.paired = true,
@@ -44,9 +46,7 @@ impl Instruction {
             }
         }
         let fraction = |mental, n: f64| {
-            if super::seat::staff_works(neutral, mental) {
-                (n / FOCUS_MINUTES).clamp(0.0, 1.0)
-            } else { 0.0 }
+            if super::seat::staff_works(neutral, mental) { (n / FOCUS_MINUTES).clamp(0.0, 1.0) } else { 0.0 }
         };
         a.field = fraction(false, minutes.0);
         a.film = fraction(true, minutes.1);
@@ -54,8 +54,12 @@ impl Instruction {
     }
 
     pub fn restricted(mut self, out: bool, away: bool) -> Self {
-        if away { return Self::default(); }
-        if out { self.field = 0.0; }
+        if away {
+            return Self::default();
+        }
+        if out {
+            self.field = 0.0;
+        }
         self
     }
 
@@ -76,11 +80,24 @@ impl Instruction {
             || self.stations && skill.category() == crate::attributes::Category::KickingAndSnapping
             || self.ball && skill == BallSecurity
             || self.routes && matches!(skill, RouteRunning | Catching | QuickRelease)
-            || self.paired && matches!(skill, ManCoverage | Press | RouteRunning | Release
-                | FinesseRush | PowerRush | PassBlocking | HandUse | BlockShedding)
+            || self.paired
+                && matches!(
+                    skill,
+                    ManCoverage
+                        | Press
+                        | RouteRunning
+                        | Release
+                        | FinesseRush
+                        | PowerRush
+                        | PassBlocking
+                        | HandUse
+                        | BlockShedding
+                )
         {
             self.field
-        } else { 0.0 };
+        } else {
+            0.0
+        };
         FocusPoint { skill, attended_fraction: fraction }
     }
 }
@@ -108,29 +125,51 @@ pub(crate) struct Makeup {
 }
 
 pub(crate) fn recovery_slot(
-    healthy: &Week, restricted: &Week, neutral: &Week, books: &[Book; 7], role: Role, camp: bool,
+    healthy: &Week,
+    restricted: &Week,
+    neutral: &Week,
+    books: &[Book; 7],
+    role: Role,
+    camp: bool,
 ) -> Option<RecoverySlot> {
     let mins = |week, film| super::seat::focus_minutes(week, neutral, week, role, camp, film, None);
     let ordinary = Instruction::from_week(healthy, neutral, role, camp, (mins(healthy, false), mins(restricted, true)));
-    if ordinary.field < 0.5 || ordinary.film <= 0.0 { return None; }
-    let staff_lift = restricted.days.iter().zip(books).any(|(d, b)| b.coaches &&
-        d.periods.iter().any(|p| p.kind == Kind::WeightRoom && p.min > 0 && super::work::reps(p.who, role, camp) > 0.0));
+    if ordinary.field < 0.5 || ordinary.film <= 0.0 {
+        return None;
+    }
+    let staff_lift = restricted.days.iter().zip(books).any(|(d, b)| {
+        b.coaches
+            && d.periods
+                .iter()
+                .any(|p| p.kind == Kind::WeightRoom && p.min > 0 && super::work::reps(p.who, role, camp) > 0.0)
+    });
     let load = |week: &Week| week_load(week, role, camp).0;
     let mut fallback = None;
     for (i, d) in restricted.days.iter().enumerate() {
-        if d.game || d.rest() || !books[i].coaches || !d.periods.iter().any(|p| p.kind == Kind::Recovery) { continue; }
+        if d.game || d.rest() || !books[i].coaches || !d.periods.iter().any(|p| p.kind == Kind::Recovery) {
+            continue;
+        }
         let original = &healthy.days[i];
-        let released = ReleasedPractice::from_day(original.minutes(), d.minutes(), original.field().saturating_sub(d.field()));
-        if released.minutes() < 15 { continue; }
+        let released =
+            ReleasedPractice::from_day(original.minutes(), d.minutes(), original.field().saturating_sub(d.field()));
+        if released.minutes() < 15 {
+            continue;
+        }
         let mut next = restricted.clone();
         next.days[i].periods.push(Period::new(Kind::Film, 15, Gear::None, Contact::Air));
-        if !check_week(books, &next).is_empty() { continue; }
+        if !check_week(books, &next).is_empty() {
+            continue;
+        }
         let film_load = load(&next) - load(restricted);
         let mut slot = RecoverySlot { day_offset: i as i32, ordinary, released, film_load, lift: None };
         fallback.get_or_insert(slot);
-        if !staff_lift || released.minutes() < 30 { continue; }
+        if !staff_lift || released.minutes() < 30 {
+            continue;
+        }
         next.days[i].periods.push(Period::new(Kind::WeightRoom, 15, Gear::None, Contact::Air));
-        if !check_week(books, &next).is_empty() { continue; }
+        if !check_week(books, &next).is_empty() {
+            continue;
+        }
         let reference = week_work(neutral, role, camp, 1.0);
         let strength = |w| ratio(&week_work(w, role, camp, 1.0), &reference)[Family::Strength as usize];
         let delta = strength(&next) - strength(restricted);
@@ -148,33 +187,57 @@ impl RecoverySlot {
         monday.add(self.day_offset) < back
     }
 
-    pub(crate) fn plan(self, p: &Player, kind: Option<InjuryKind>, choice: u8,
-                       assigned: (Attr, Option<Attr>)) -> Option<Makeup> {
+    pub(crate) fn plan(
+        self,
+        p: &Player,
+        kind: Option<InjuryKind>,
+        choice: u8,
+        assigned: (Attr, Option<Attr>),
+    ) -> Option<Makeup> {
         use InjuryKind::*;
         use StrengthArea::*;
-        if !(1..=2).contains(&choice) || matches!(kind, Some(Concussion | Neck)) { return None; }
-        let missed = std::iter::once(assigned.0).chain(assigned.1).find(|&a|
-            a.profile().group == AttributeGroup::Technical && self.ordinary.point(a).attended_fraction >=
-                if assigned.1.is_some() { 1.0 } else { 0.5 })?;
+        if !(1..=2).contains(&choice) || matches!(kind, Some(Concussion | Neck)) {
+            return None;
+        }
+        let missed = std::iter::once(assigned.0).chain(assigned.1).find(|&a| {
+            a.profile().group == AttributeGroup::Technical
+                && self.ordinary.point(a).attended_fraction >= if assigned.1.is_some() { 1.0 } else { 0.5 }
+        })?;
         let injured = match kind? {
-            AnkleSprain | HighAnkleSprain | Hamstring | Knee | Acl | Foot | Groin | Calf | Hip | Quad | Achilles => Some(Lower),
+            AnkleSprain | HighAnkleSprain | Hamstring | Knee | Acl | Foot | Groin | Calf | Hip | Quad | Achilles => {
+                Some(Lower)
+            }
             Shoulder | Hand => Some(Upper),
             _ => None,
         };
         let target = if injured == Some(Upper) { Lower } else { Upper };
         let lift = self.lift.filter(|_| choice == 2 && injured.is_some() && super::deferred(p, target.rating()));
         let (load, ratio_delta) = lift.unwrap_or((self.film_load, 0.0));
-        Some(Makeup { released: self.released, injured, missed, target, load, ratio_delta,
-                      lift: if lift.is_some() { 15 } else { 0 } })
+        Some(Makeup {
+            released: self.released,
+            injured,
+            missed,
+            target,
+            load,
+            ratio_delta,
+            lift: if lift.is_some() { 15 } else { 0 },
+        })
     }
 }
 
 impl Makeup {
     /// Amend only the selected physical rating. Keep the same keyed draw and
     /// the ordinary work already included in the original week's landing.
-    pub(crate) fn additional(self, p: &Player, base: &[f64; FAMILIES], ratios: &[f64; FAMILIES],
-                             attend: f64) -> Option<(Attr, f64)> {
-        if self.lift == 0 { return None; }
+    pub(crate) fn additional(
+        self,
+        p: &Player,
+        base: &[f64; FAMILIES],
+        ratios: &[f64; FAMILIES],
+        attend: f64,
+    ) -> Option<(Attr, f64)> {
+        if self.lift == 0 {
+            return None;
+        }
         let k = Family::Strength as usize;
         let mut revised = *ratios;
         revised[k] += self.ratio_delta;
@@ -191,9 +254,13 @@ pub fn staff_drill(p: &Player) -> Attr {
     let mut choice = None;
     for a in Attr::ALL {
         let w = crate::positions::weight(p.position, a);
-        if w < 0.04 || !teachable(a) { continue; }
+        if w < 0.04 || !teachable(a) {
+            continue;
+        }
         let score = 200.0 * w - p.attributes.get(a);
-        if choice.is_none_or(|(_, best)| score > best) { choice = Some((a, score)); }
+        if choice.is_none_or(|(_, best)| score > best) {
+            choice = Some((a, score));
+        }
     }
     choice.map_or(Attr::PlayRecognition, |(a, _)| a)
 }
@@ -202,7 +269,9 @@ pub fn staff_drill(p: &Player) -> Attr {
 /// Standard careers keep their first-focus rule.
 pub(crate) fn snap_focus(points: &[crate::craft::Point], minutes: f64, open: bool) -> Option<Focus> {
     let first = points.first()?.rating();
-    if !open { return Some(Focus::new(first, minutes)); }
+    if !open {
+        return Some(Focus::new(first, minutes));
+    }
     physical_focus(Some(Focus::two(first, points.get(1).map(|p| p.rating()), minutes)))
 }
 
@@ -232,16 +301,25 @@ pub fn given(p: &Player, monday: i32) -> bool {
 /// balance only once. The caller has already accounted for load and prep.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn land_week(
-    p: &mut Player, monday: i32, staged: super::Train, base: &[f64; FAMILIES],
-    mut shares: [f64; FAMILIES], focus: Option<Focus>, key: u64,
-    assigned: (Attr, Option<Attr>), instruction: Instruction, makeup: Option<Makeup>,
+    p: &mut Player,
+    monday: i32,
+    staged: super::Train,
+    base: &[f64; FAMILIES],
+    mut shares: [f64; FAMILIES],
+    focus: Option<Focus>,
+    key: u64,
+    assigned: (Attr, Option<Attr>),
+    instruction: Instruction,
+    makeup: Option<Makeup>,
     lift: Option<(Attr, f64)>,
 ) -> Result<(Receipt, f64), WorkError> {
     let before = p.overall();
     let old = (p.train, p.attributes, p.ceilings, p.learning);
     p.train = staged;
     p.learning.get_or_insert_default();
-    for (s, due) in shares.iter_mut().zip(p.train.due) { *s += f64::from(due) / 2000.0; }
+    for (s, due) in shares.iter_mut().zip(p.train.due) {
+        *s += f64::from(due) / 2000.0;
+    }
     p.train.due = [0; FAMILIES];
     let done = std::array::from_fn(|f| p.train.landed(Family::ALL[f]) - shares[f]);
     super::land_adjusted(p, &shares, &done, physical_focus(focus), key, lift);
@@ -294,13 +372,18 @@ pub(crate) fn apply(
             replacements[1] = (Some(m.target.rating()), m.lift);
         }
     }
-    let lesson = FocusWeek {
-        monday, covered_share: base[source as usize], first, second, verified: &evidence[..count],
-    };
+    let lesson =
+        FocusWeek { monday, covered_share: base[source as usize], first, second, verified: &evidence[..count] };
     if let Some(m) = makeup {
-        let window = InjuryWindow { injured: m.injured, available: 15 + m.lift, film_capacity: 15, lift_capacity: m.lift };
-        let work = Reassignment { missed_field_skill: m.missed, film_skill: Attr::PlayRecognition,
-                                  film_minutes: 15, lift_area: m.target, lift_minutes: m.lift };
+        let window =
+            InjuryWindow { injured: m.injured, available: 15 + m.lift, film_capacity: 15, lift_capacity: m.lift };
+        let work = Reassignment {
+            missed_field_skill: m.missed,
+            film_skill: Attr::PlayRecognition,
+            film_minutes: 15,
+            lift_area: m.target,
+            lift_minutes: m.lift,
+        };
         let strength = p.attributes.get(m.target.rating());
         history.settle_rescheduled(&mut p.attributes, lesson, window, work, Some(m.released), |_, _| Ok(strength))?;
     } else {

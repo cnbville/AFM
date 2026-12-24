@@ -342,9 +342,7 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     } else {
         read_parts(path, &mut f)?
     };
-    if (version == OPEN_FORMAT_VERSION) != w.open_development()
-        || w.open_development() && w.options.yearly_growth
-    {
+    if (version == OPEN_FORMAT_VERSION) != w.open_development() || w.open_development() && w.options.yearly_growth {
         return Err(std::io::Error::other("World version and player development rule disagree."));
     }
     // The game keeps no trial game log.

@@ -1330,9 +1330,8 @@ pub(crate) fn world_game(
     }
     for (id, i, team, m) in men {
         let q = &w.people[i].player;
-        let focus = crate::training::instruction::snap_focus(
-            &w.points_of(id), q.train.focus_minutes(), w.open_development(),
-        );
+        let focus =
+            crate::training::instruction::snap_focus(&w.points_of(id), q.train.focus_minutes(), w.open_development());
         let cs: Vec<(Read, Peers)> = m
             .reads
             .iter()

@@ -4,6 +4,8 @@ Everything Raichel (GitHub `cnbville`, the owner) has decided, with dates and re
 
 **Coach development** · [Visualization decision log and screen references](design/coach-system-visualization-decisions.md) · [Coach system decisions](design/coach-system-decisions.md)
 
+**Player development** · [Gen 2 decision log, team reviews and Phase 1 tests](design/gen-2-decisions.md) · Built as Open development, a choice at the start of a career. Standard careers keep the existing rules.
+
 ## Goal
 An American football management sim modelled on Football Manager. Priorities: realism, deep stats, dynamic potential, a patient season flow that doesn't rush climaxes, player cards, and high school prospects who develop realistically all the way to the NFL.
 

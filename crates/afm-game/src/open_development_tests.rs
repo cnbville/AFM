@@ -1,8 +1,8 @@
 //! Exercise the same commands as the coaching-style and Development screens.
 //! Only the generated fixture and its disposable copies are ever opened.
 use crate::Game;
-use afm_engine::{Attr, Position};
 use afm_engine::save::{FORMAT_VERSION, OPEN_FORMAT_VERSION, read_world, write_world};
+use afm_engine::{Attr, Position};
 use serde_json::{Value, json};
 use std::io::Read;
 use std::path::Path;
@@ -60,8 +60,13 @@ fn open_development_career_commands_and_saved_week() {
     assert!(g.call("start_career_seat", &args).is_err());
     let w = g.world.as_ref().unwrap();
     let team = w.training_team().unwrap();
-    let i = team.roster.iter().copied().filter(|&i| w.people[i].player.train.pending())
-        .max_by_key(|&i| w.people[i].player.position == Position::EDGE).expect("an active practice year");
+    let i = team
+        .roster
+        .iter()
+        .copied()
+        .filter(|&i| w.people[i].player.train.pending())
+        .max_by_key(|&i| w.people[i].player.position == Position::EDGE)
+        .expect("an active practice year");
     let id = w.people[i].player.id;
     println!("seed 7, {} active roster slots, player {} {:?}", team.roster.len(), id, w.people[i].player.position);
     let points = [Attr::FinesseRush.index(), Attr::PlayRecognition.index()];
@@ -79,9 +84,15 @@ fn open_development_career_commands_and_saved_week() {
     let preview = call(&mut g, "player_dev_project", args_preview.clone());
     assert_eq!(preview, call(&mut g, "player_dev_project", args_preview));
     assert_eq!(snapshot(&g), untouched);
-    let simulate = |minutes| afm_engine::world::craft_work::focus_projection(
-        g.world.as_ref().unwrap(), id, Attr::PlayRecognition, minutes, 2,
-    );
+    let simulate = |minutes| {
+        afm_engine::world::craft_work::focus_projection(
+            g.world.as_ref().unwrap(),
+            id,
+            Attr::PlayRecognition,
+            minutes,
+            2,
+        )
+    };
     let (none, half, full) = (simulate(0.0), simulate(15.0), simulate(30.0));
     assert_eq!(none.len(), 2);
     assert_eq!(none[1].0, none[1].1);
@@ -97,14 +108,25 @@ fn open_development_career_commands_and_saved_week() {
         let w = g.world.as_mut().unwrap();
         for _ in 0..9 {
             w.advance_day();
-            if w.career.as_ref().unwrap().open_sessions.iter().any(|r| r.id == id) { break; }
+            if w.career.as_ref().unwrap().open_sessions.iter().any(|r| r.id == id) {
+                break;
+            }
         }
         let p = &w.people.iter().find(|p| p.player.id == id).unwrap().player;
-        let receipt = w.career.as_ref().unwrap().open_sessions.iter().find(|r| r.id == id)
+        let receipt = w
+            .career
+            .as_ref()
+            .unwrap()
+            .open_sessions
+            .iter()
+            .find(|r| r.id == id)
             .expect("the real Monday tick recorded the player's work");
         assert_eq!(receipt.assignments.map(|x| x.0), [Some(Attr::FinesseRush), Some(Attr::PlayRecognition)]);
-        assert!(w.people.iter().enumerate().any(|(j, other)| !team.roster.contains(&j)
-            && other.player.learning.is_some_and(|history| history != Default::default())), "a CPU player worked");
+        assert!(
+            w.people.iter().enumerate().any(|(j, other)| !team.roster.contains(&j)
+                && other.player.learning.is_some_and(|history| history != Default::default())),
+            "a CPU player worked"
+        );
         (p.attributes, p.train, p.learning, receipt.clone())
     };
     let paid = advance(&mut g);
@@ -123,8 +145,12 @@ fn open_development_career_commands_and_saved_week() {
     for row in plan["instruction"]["work"].as_array().unwrap() {
         assert!(row.as_object().unwrap().keys().all(|k| k == "label" || k == "minutes"));
     }
-    println!("week {:?}, save sizes {} / {}", paid.3, std::fs::metadata(&before).unwrap().len(),
-             std::fs::metadata(&after).unwrap().len());
+    println!(
+        "week {:?}, save sizes {} / {}",
+        paid.3,
+        std::fs::metadata(&before).unwrap().len(),
+        std::fs::metadata(&after).unwrap().len()
+    );
     drop(g);
     let mut standard = Game::new(dir.clone());
     standard.world = Some(read_world(&fresh).unwrap());
@@ -145,7 +171,11 @@ fn open_development_pro_roster_uses_the_same_commands() {
     std::fs::create_dir(&dir).unwrap();
     let mut g = Game::new(dir.clone());
     g.world = Some(World::empty(WorldOptions {
-        seed: 33, scale: 0.001, history_years: 0, start_year: 2038, ..Default::default()
+        seed: 33,
+        scale: 0.001,
+        history_years: 0,
+        start_year: 2038,
+        ..Default::default()
     }));
     let fresh = dir.join("pro.afmworld");
     write_world(g.world.as_ref().unwrap(), &fresh, "pro-test", "", None).unwrap();
@@ -164,13 +194,16 @@ fn open_development_pro_roster_uses_the_same_commands() {
     call(&mut g, "practice_points", json!({"id":id,"points":points}));
     let dev = call(&mut g, "practice_plan", json!({"id":id,"recovery":2}));
     assert_eq!(dev["plan"]["recovery"], 2);
-    assert_eq!(dev["plan"]["second_focus"], json!({
-        "key": Attr::PlayRecognition.key(), "label": Attr::PlayRecognition.label()
-    }));
+    assert_eq!(
+        dev["plan"]["second_focus"],
+        json!({
+            "key": Attr::PlayRecognition.key(), "label": Attr::PlayRecognition.label()
+        })
+    );
     assert_eq!(dev["projects"]["skill"]["options"], json!([]));
     let message = g.call("player_dev_project_start", &json!({"id":id,"what":"finesseRush"})).unwrap_err();
     assert!(message.contains("weekly priority"), "{message}");
-    for bad in [json!([35,35]), json!([35,56,0]), json!(null), json!([256]), json!([-1]), json!(["35"])] {
+    for bad in [json!([35, 35]), json!([35, 56, 0]), json!(null), json!([256]), json!([-1]), json!(["35"])] {
         assert!(g.call("practice_points", &json!({"id":id,"points":bad})).is_err());
     }
     assert!(g.call("player_dev_project", &json!({"id":id,"code":256})).is_err());
@@ -206,18 +239,29 @@ fn open_development_full_year_and_two_returns() {
     use afm_engine::training::seat::Hurt;
     let (mut g, dir, _) = fresh_world("calendar");
     let job = call(&mut g, "jobs", json!({"level":"college"}))["jobs"][0]["ref"].clone();
-    call(&mut g, "start_career_seat", json!({
-        "name":"Test Coach","age":41,"background":"college_assistant","job":job,
-        "start":"head","seed":99,"open_development":true
-    }));
+    call(
+        &mut g,
+        "start_career_seat",
+        json!({
+            "name":"Test Coach","age":41,"background":"college_assistant","job":job,
+            "start":"head","seed":99,"open_development":true
+        }),
+    );
     let w = g.world.as_mut().unwrap();
     let year = w.year;
     let kickoff = w.dates.fall_camp.add(7).on_or_after(Weekday::Mon);
-    while w.today < kickoff { w.advance_day(); }
-    let i = w.training_team().unwrap().roster.into_iter()
+    while w.today < kickoff {
+        w.advance_day();
+    }
+    let i = w
+        .training_team()
+        .unwrap()
+        .roster
+        .into_iter()
         .filter(|&i| w.people[i].player.position == Position::EDGE && w.people[i].player.train.pending())
         .filter(|&i| !w.training.hurt_out(w.people[i].player.id, w.today))
-        .min_by_key(|&i| w.people[i].player.age).expect("a healthy EDGE at camp");
+        .min_by_key(|&i| w.people[i].player.age)
+        .expect("a healthy EDGE at camp");
     let id = w.people[i].player.id;
     let points = [Attr::FinesseRush.index(), Attr::PlayRecognition.index()];
     call(&mut g, "practice_points", json!({"id":id,"points":points}));
@@ -228,14 +272,13 @@ fn open_development_full_year_and_two_returns() {
     let mut returns = [0; 2];
     for week in 0..12 {
         let d = kickoff.add(week * 7);
-        while w.today < d { w.advance_day(); }
+        while w.today < d {
+            w.advance_day();
+        }
         let spell = (week / 6) as usize;
         let hurt = week % 6 < 3;
-        let (kind, target) = if spell == 0 {
-            (InjuryKind::Knee, Attr::Strength)
-        } else {
-            (InjuryKind::Shoulder, Attr::LowerBody)
-        };
+        let (kind, target) =
+            if spell == 0 { (InjuryKind::Knee, Attr::Strength) } else { (InjuryKind::Shoulder, Attr::LowerBody) };
         if week % 6 == 0 {
             w.training.hurt.push(Hurt { id, kind: Some(kind), from: d, until: d.add(21), how: "practice".into() });
         }
@@ -263,7 +306,9 @@ fn open_development_full_year_and_two_returns() {
     w.advance_year();
     assert_eq!(w.year, year + 1);
     let next = w.today.on_or_after(Weekday::Mon);
-    while w.today <= next { w.advance_day(); }
+    while w.today <= next {
+        w.advance_day();
+    }
     let c = w.career.as_ref().unwrap();
     assert!(c.open_development);
     assert_eq!(c.last_instruction, Some(next));

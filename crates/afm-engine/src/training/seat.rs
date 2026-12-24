@@ -931,11 +931,17 @@ impl SeatTraining {
     /// Pro games count down the remaining absence on the contract record.
     /// The matching body area is kept separately on the healing record.
     /// Never reuse a previous injury after clearance, or guess its location.
-    pub(crate) fn pro_restriction(&self, id: u32, d: Date, days: u32, weeks: u32)
-        -> Option<(Date, Option<InjuryKind>)>
-    {
+    pub(crate) fn pro_restriction(
+        &self,
+        id: u32,
+        d: Date,
+        days: u32,
+        weeks: u32,
+    ) -> Option<(Date, Option<InjuryKind>)> {
         let left = if days == 0 { weeks.saturating_mul(7) } else { days };
-        if left == 0 { return None; }
+        if left == 0 {
+            return None;
+        }
         let back = d.add(left.min(36_500) as i32);
         let location = self.healing.get(&id).filter(|h| h.from <= d && d < h.back);
         Some(location.map_or((back, None), |h| (back.min(h.back), Some(h.kind))))
@@ -1557,9 +1563,7 @@ pub fn work_weeks(w: &World, n: u32) -> Vec<(bool, bool)> {
     work_calendar(w, n, |_, _, _, _, _| {})
 }
 
-fn work_calendar(
-    w: &World, n: u32, mut visit: impl FnMut(&Frame, Date, &Week, bool, Block),
-) -> Vec<(bool, bool)> {
+fn work_calendar(w: &World, n: u32, mut visit: impl FnMut(&Frame, Date, &Week, bool, Block)) -> Vec<(bool, bool)> {
     let y = w.dates.clone();
     let frames = Frames::new(w, &y);
     let Some(st) = seat_team(w, &frames) else { return vec![(true, true); n as usize] };
@@ -1605,9 +1609,7 @@ fn work_calendar(
 /// Estimate the value of keeping one priority on the neutral schedule.
 /// Only the calendar and a copy of the player's ledger advance. The
 /// comparison changes no other work and assumes no future injuries.
-pub(crate) fn instruction_projection(
-    w: &World, i: usize, rating: Attr, minutes: f64, years: u32,
-) -> Vec<(f64, f64)> {
+pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes: f64, years: u32) -> Vec<(f64, f64)> {
     use crate::open_learning::{FOCUS_MINUTES, FocusWeek};
     let person = &w.people[i];
     let p = &person.player;
@@ -1623,32 +1625,38 @@ pub(crate) fn instruction_projection(
     let mut blocks = [0; BLOCKS];
     let start = attrs.get(rating);
     let _ = work_calendar(w, years.saturating_mul(54), |frame, day, week, coaches, block| {
-        if result.len() >= years as usize { return; }
+        if result.len() >= years as usize {
+            return;
+        }
         if year != Some(frame.season) {
             if year.is_some() {
                 result.push((start, attrs.get(rating)));
                 clock = Default::default();
             }
-            if result.len() >= years as usize { return; }
+            if result.len() >= years as usize {
+                return;
+            }
             year = Some(frame.season);
             blocks = frame.weeks();
         }
-        if history.already_processed(day.0) { return; }
+        if history.already_processed(day.0) {
+            return;
+        }
         let base = cover(&mut clock, &weekly_base(frame, &blocks, block));
-        if !coaches || amount <= 0.0 { return; }
+        if !coaches || amount <= 0.0 {
+            return;
+        }
         let camp = block == Block::Camp;
         let hurt = w.training.hurt_on(p.id, day).is_some_and(|h| h.from <= day);
         let restricted = own_week(week, &plan, hurt, false);
         let mins = |mental| focus_minutes(&restricted, week, &restricted, role, camp, mental, None);
-        let teaching = super::instruction::Instruction::from_week(
-            &restricted, week, role, camp, (mins(false), mins(true)),
-        ).restricted(hurt, false);
+        let teaching =
+            super::instruction::Instruction::from_week(&restricted, week, role, camp, (mins(false), mins(true)))
+                .restricted(hurt, false);
         let mut first = teaching.point(rating);
         first.attended_fraction *= amount;
-        let lesson = FocusWeek {
-            monday: day.0, covered_share: base[source as usize],
-            first, second: None, verified: &[rating],
-        };
+        let lesson =
+            FocusWeek { monday: day.0, covered_share: base[source as usize], first, second: None, verified: &[rating] };
         let _ = history.settle(&mut attrs, lesson);
     });
     if year.is_some() && result.len() < years as usize {
@@ -1915,15 +1923,21 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     let mut craft_minutes: HashMap<usize, (f64, f64)> = HashMap::new();
     for &i in &st.roster {
         let id = w.people[i].player.id;
-        if open && super::instruction::given(&w.people[i].player, d.0) { continue; }
+        if open && super::instruction::given(&w.people[i].player, d.0) {
+            continue;
+        }
         let role = *roles.get(&i).unwrap_or(&Role::Young);
         let plan = w.training.plan_of(id);
         let restriction = if open {
-            w.training.hurt_on(id, d).filter(|h| h.from <= d).map(|h| (h.until, h.kind))
-                .or_else(|| w.people[i].pro.as_ref().and_then(|c|
-                    w.training.pro_restriction(id, d, c.out_days, c.out_weeks)))
-        } else { None };
-        let hurt = if open { restriction.is_some() } else {
+            w.training.hurt_on(id, d).filter(|h| h.from <= d).map(|h| (h.until, h.kind)).or_else(|| {
+                w.people[i].pro.as_ref().and_then(|c| w.training.pro_restriction(id, d, c.out_days, c.out_weeks))
+            })
+        } else {
+            None
+        };
+        let hurt = if open {
+            restriction.is_some()
+        } else {
             w.training.hurt_on(id, d).is_some()
                 || w.people[i].pro.as_ref().is_some_and(|c| super::prep::out_this_week(c.out_weeks))
         };
@@ -1976,10 +1990,14 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             });
             // A medical or academic status can mask another absence on the
             // staff report. Check those conflicts before allocating any work.
-            let away = own_time || absent || pr.status == super::prep::Status::Away
-                || ((hurt || pulled) && st.tier == Tier::High
+            let away = own_time
+                || absent
+                || pr.status == super::prep::Status::Away
+                || ((hurt || pulled)
+                    && st.tier == Tier::High
                     && super::offseason::sport_ratio(&p.player, pw.block, d).is_some())
-                || ((hurt || pulled) && pw.books.iter().any(|b| b.voluntary)
+                || ((hurt || pulled)
+                    && pw.books.iter().any(|b| b.voluntary)
                     && !super::week::attends(&p.player, super::prep::key(w.options.seed as u64, d)));
             let held = pulled || (hurt && crate::world::folk::grades_rule::sits_practice(w, id));
             let instruction = super::instruction::Instruction::from_week(&mine, &pw.neutral, role, camp, mins)
@@ -1994,7 +2012,9 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                 super::instruction::recovery_slot(&healthy, &mine, &pw.neutral, &pw.books, role, camp)
                     .filter(|slot| restriction.is_some_and(|h| slot.before_return(d, h.0)))
                     .and_then(|slot| slot.plan(&p.player, restriction.and_then(|h| h.1), plan.recovery, pair))
-            } else { None };
+            } else {
+                None
+            };
             (pair, instruction, makeup)
         });
         let focus_of = focus.get(&i).map(|&(a, b)| {
@@ -2088,8 +2108,20 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             let gain = if let Some((pair, instruction, makeup)) = assignment {
                 let lift = makeup.and_then(|m| m.additional(&p.player, &b, &r, 1.0));
                 let Ok((receipt, gain)) = super::instruction::land_week(
-                    &mut p.player, d.0, staged, &b, s, focus_of, seed, pair, instruction, makeup, lift,
-                ) else { continue; };
+                    &mut p.player,
+                    d.0,
+                    staged,
+                    &b,
+                    s,
+                    focus_of,
+                    seed,
+                    pair,
+                    instruction,
+                    makeup,
+                    lift,
+                ) else {
+                    continue;
+                };
                 receipts.push(receipt);
                 gain
             } else {
@@ -3238,9 +3270,11 @@ impl World {
     pub fn staff_focus(&self, id: u32) -> Option<Attr> {
         let p = self.people.iter().find(|p| p.player.id == id)?;
         if self.open_development() {
-            return Some(self.staff_points_of(id).first().map_or_else(
-                || super::instruction::staff_drill(&p.player), |c| c.owner(),
-            ));
+            return Some(
+                self.staff_points_of(id)
+                    .first()
+                    .map_or_else(|| super::instruction::staff_drill(&p.player), |c| c.owner()),
+            );
         }
         let pos = p.player.position;
         let mut best: Option<(Attr, f64)> = None;

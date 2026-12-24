@@ -18,8 +18,8 @@
 //! his season row gets the rating he really ended on.
 
 pub mod days;
-pub mod offseason;
 pub mod instruction;
+pub mod offseason;
 pub mod plan;
 pub mod practice;
 pub mod prep;
@@ -302,7 +302,9 @@ impl Train {
 fn deferred(p: &Player, key: Attr) -> bool {
     // Includes delayed team practice, snap bonuses, projections and year close.
     // A missed assignment is never filled in from a family balance.
-    if p.learning.is_some() && crate::open_learning::teachable(key) { return false; }
+    if p.learning.is_some() && crate::open_learning::teachable(key) {
+        return false;
+    }
     let t = &p.train;
     let pos = t.position();
     defers(pos, key)

@@ -1,0 +1,14 @@
+[package]
+name = "afm-open-learning"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde-big-array = "0.5.1"

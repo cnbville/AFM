@@ -4,6 +4,8 @@ Checked against main at 81c9f0c with update 3 lane 3 on 2026-10-28. The 7-on-7 a
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`. Nearly every size in the training week and in prep is marked in code as Claude's (proposed, not confirmed); `docs/world-model.md`, "Training: the week's frame and prep", lists them.
 
+This page is the standard career. A career started with Open development teaches 56 skills another way: [open-development.md](open-development.md).
+
 ## Quick answers
 
 - Does training decide how much a player grows? No. The yearly step still decides the year's growth rate; training only decides when it lands and moves each family by at most about 15% a week (`training/mod.rs` module notes; `training/work.rs`, `share`, `PLAN_REACH` 0.15). A run of poor prep also slows technique, kicking and mental growth by up to 12% (`training/prep.rs`, `slow`).

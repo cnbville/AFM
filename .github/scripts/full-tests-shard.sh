@@ -24,7 +24,7 @@ cd "$(dirname "$0")/../.."
 # run in units-core.
 GAME_A=(lane_campaign:: lane_capital_)
 GAME_B=(lane_find::)
-GAME_C=(lane_leads:: lane_logos:: lane_training::)
+GAME_C=(lane_leads:: lane_logos:: lane_training:: open_development_tests::)
 
 # afm-game's screen tests (crates/afm-game/tests/*.rs), grouped by the small
 # world each builds (one build is about 13 minutes; tests/common::build_world

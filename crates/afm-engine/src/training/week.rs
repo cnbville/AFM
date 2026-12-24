@@ -217,8 +217,16 @@ pub fn work_out(
 
 #[allow(clippy::too_many_arguments)]
 fn work_out_for(
-    tier: Tier, f: &Frame, monday: Date, style: &Style, games: &[Date], bowl: bool,
-    state: &str, heat: bool, hot: u8, open: bool,
+    tier: Tier,
+    f: &Frame,
+    monday: Date,
+    style: &Style,
+    games: &[Date],
+    bowl: bool,
+    state: &str,
+    heat: bool,
+    hot: u8,
+    open: bool,
 ) -> (TeamWeek, Week) {
     let block = block_of_week(f, monday);
     let bk = books(f, monday, state, heat);
@@ -234,7 +242,13 @@ fn work_out_for(
         team.open = Some(Box::new(Role::ALL.map(|role| {
             let minutes = |film| super::seat::focus_minutes(&wk, &nk, &wk, role, camp, film, None);
             OpenRole {
-                instruction: super::instruction::Instruction::from_week(&wk, &nk, role, camp, (minutes(false), minutes(true))),
+                instruction: super::instruction::Instruction::from_week(
+                    &wk,
+                    &nk,
+                    role,
+                    camp,
+                    (minutes(false), minutes(true)),
+                ),
                 recovery: super::instruction::recovery_slot(&wk, &hurt, &nk, &bk, role, camp),
                 out_ratio: ratio(&week_work(&hurt, role, camp, 1.0), &week_work(&nk, role, camp, 1.0)),
                 out_load: week_load(&hurt, role, camp).0,
@@ -362,7 +376,9 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     }
     let open = w.open_development();
     if let Some(career) = w.career.as_mut().filter(|c| c.open_development) {
-        if career.last_instruction.is_some_and(|paid| paid >= d) { return; }
+        if career.last_instruction.is_some_and(|paid| paid >= d) {
+            return;
+        }
         career.last_instruction = Some(d);
         career.open_sessions.clear();
     }
@@ -609,10 +625,15 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             // A later return cannot release a practice after clearance.
             // Keep the original three-day grace period in standard play.
             let injury = if open {
-                training.other_hurt(p.player.id, d).or_else(|| p.pro.as_ref().and_then(|c|
-                    training.pro_restriction(p.player.id, d, c.out_days, c.out_weeks)))
-            } else { None };
-            let out = if open { injury.is_some() } else {
+                training.other_hurt(p.player.id, d).or_else(|| {
+                    p.pro.as_ref().and_then(|c| training.pro_restriction(p.player.id, d, c.out_days, c.out_weeks))
+                })
+            } else {
+                None
+            };
+            let out = if open {
+                injury.is_some()
+            } else {
                 p.pro.as_ref().is_some_and(|c| super::prep::out_this_week(c.out_weeks))
                     || others_hurt.get(&p.player.id).is_some_and(|x| x.0 > d.add(3))
             };
@@ -646,15 +667,16 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             let restricted = open_role.filter(|_| out && !absent && sport.is_none());
             let assignment = (open && p.player.train.pending()).then(|| {
                 let drill = (super::instruction::staff_drill(&p.player), None);
-                let instruction = open_role.map(|r| r.instruction).unwrap_or_default()
-                    .restricted(out, absent || sport.is_some());
-                let makeup = restricted.and_then(|r| r.recovery)
+                let instruction =
+                    open_role.map(|r| r.instruction).unwrap_or_default().restricted(out, absent || sport.is_some());
+                let makeup = restricted
+                    .and_then(|r| r.recovery)
                     .filter(|slot| injury.is_some_and(|h| slot.before_return(d, h.0)))
                     .and_then(|slot| slot.plan(&p.player, injury.and_then(|h| h.1), 2, drill));
                 (drill, instruction, makeup)
             });
-            let load = restricted.map_or(load, |r| r.out_load)
-                + assignment.and_then(|(_, _, m)| m).map_or(0.0, |m| m.load);
+            let load =
+                restricted.map_or(load, |r| r.out_load) + assignment.and_then(|(_, _, m)| m).map_or(0.0, |m| m.load);
             p.player.train.add_load(load);
             // The week's prep (TR36-TR42): what he really did, a run of it
             // rusting or winning back his reading and technique.
@@ -737,7 +759,17 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 if restricted.is_some() {
                     let lift = makeup.and_then(|m| m.additional(&p.player, &b, &r, attend));
                     let result = super::instruction::land_week(
-                        &mut p.player, d.0, staged, &b, s, None, seed, pair, instruction, makeup, lift,
+                        &mut p.player,
+                        d.0,
+                        staged,
+                        &b,
+                        s,
+                        None,
+                        seed,
+                        pair,
+                        instruction,
+                        makeup,
+                        lift,
                     );
                     debug_assert!(result.is_ok(), "invalid CPU recovery plan: {result:?}");
                     return star.then_some(i);

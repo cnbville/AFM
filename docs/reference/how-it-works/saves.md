@@ -68,6 +68,7 @@ Added 2026-12-13 (Cain: a new career had no save, his first save was named "auto
 
 ## Format 2
 
+- An Open development career is written as format 3: the same parts, a number an older game refuses (`save.rs`, `OPEN_FORMAT_VERSION`). The file's number and the career's rule must agree or it won't load. The World Reader reads both (`crates/afm-reader/src/world_in.rs`). See [open-development.md](open-development.md).
 - Header: `AFMWORLD`, the version as a little-endian u32, a u32 length and that much JSON (seed, history years, start year, commit, written, world date, the career and the game's card) (`save.rs`, `WorldMeta`).
 - Then a u32 count and the table: per part an 8-byte name, the item count, the offset and the length in bytes, each a little-endian u64 (`save.rs`, `ENTRY`, `Part`).
 - The parts: `rest` (the world with the lists below written empty), `alumni`, `news`, `seasons` (the stat book's player seasons, 16 pieces) and `people` (128 pieces, in order). Each is its own zstd stream (`save.rs`, `Kind`, `PEOPLE_PIECES`, `SEASON_PIECES`).

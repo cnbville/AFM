@@ -43,6 +43,7 @@ env:
     --skip lane_campaign::tests::
     --skip lane_training::board_tests::
     --skip lane_training::project_tests::
+    --skip open_development_tests::
     --skip lane_logos::tests::your_own_logo_wins_and_stays_with_the_save
     --skip lane_capital_project::tests::the_project_screen_answers_an_overrun_and_a_donors_call
     --skip lane_capital_pecking::tests::the_pecking_screen_ranks_the_conference_and_shows_only_what_you_know

@@ -605,9 +605,11 @@ fn focus_options(pos: Position, open: bool) -> Vec<Value> {
     if open && !opts.iter().any(|&(_, a)| a == Attr::PlayRecognition) {
         opts.push((0.0, Attr::PlayRecognition));
     }
-    opts.into_iter().enumerate()
+    opts.into_iter()
+        .enumerate()
         .filter(|&(rank, (_, a))| rank < 16 || open && afm_engine::open_learning::teachable(a))
-        .map(|(_, (_, a))| json!({ "key": a.key(), "label": a.label(), "code": a.index() })).collect()
+        .map(|(_, (_, a))| json!({ "key": a.key(), "label": a.label(), "code": a.index() }))
+        .collect()
 }
 
 #[test]
@@ -634,12 +636,19 @@ fn open_development_focus_options_cover_each_position() {
         let options = focus_options(pos, true);
         assert!(legacy.len() <= 16 && options.starts_with(&legacy));
         let check = |a: Attr| {
-            assert_eq!(options.iter().filter(|o| o["code"] == json!(a.index())).count(), 1,
-                "{} needs one {} choice", pos.name(), a.label());
+            assert_eq!(
+                options.iter().filter(|o| o["code"] == json!(a.index())).count(),
+                1,
+                "{} needs one {} choice",
+                pos.name(),
+                a.label()
+            );
         };
         check(field);
         check(PlayRecognition);
-        if pos == Position::WR { check(Release); }
+        if pos == Position::WR {
+            check(Release);
+        }
     }
 }
 
@@ -660,11 +669,16 @@ fn instruction_json(r: &afm_engine::training::instruction::Receipt) -> Value {
             }
         }
     }
-    let work = totals.into_iter().map(|(a, minutes, extra)| {
-        let mut item = json!({"label":a.label(), "minutes":minutes});
-        if extra != 0 { item["reassigned"] = json!(extra); }
-        item
-    }).collect::<Vec<_>>();
+    let work = totals
+        .into_iter()
+        .map(|(a, minutes, extra)| {
+            let mut item = json!({"label":a.label(), "minutes":minutes});
+            if extra != 0 {
+                item["reassigned"] = json!(extra);
+            }
+            item
+        })
+        .collect::<Vec<_>>();
     json!({"date": date_text(Date(r.monday)), "work": work})
 }
 
@@ -677,11 +691,14 @@ fn open_development_work_log_separates_reassigned_minutes() {
         replacements: [(Some(Attr::PlayRecognition), 15), (Some(Attr::Strength), 15)],
     };
     let work = instruction_json(&r);
-    assert_eq!(work["work"], json!([
-        {"label":Attr::FinesseRush.label(), "minutes":0},
-        {"label":Attr::PlayRecognition.label(), "minutes":30, "reassigned":15},
-        {"label":Attr::Strength.label(), "minutes":15, "reassigned":15}
-    ]));
+    assert_eq!(
+        work["work"],
+        json!([
+            {"label":Attr::FinesseRush.label(), "minutes":0},
+            {"label":Attr::PlayRecognition.label(), "minutes":30, "reassigned":15},
+            {"label":Attr::Strength.label(), "minutes":15, "reassigned":15}
+        ])
+    );
     r.replacements = [(None, 0); 2];
     let regular = instruction_json(&r);
     assert_eq!(regular["work"].as_array().unwrap().len(), 2);
@@ -691,21 +708,22 @@ fn open_development_work_log_separates_reassigned_minutes() {
 fn plan_json(w: &World, id: u32, pos: Position, tr: &afm_engine::training::Train) -> Value {
     // The position that opened this training year determines its weekly work.
     let at = if tr.pending() { tr.position() } else { pos };
-    let weekly_strength = [Attr::Strength, Attr::LowerBody].into_iter()
-        .any(|a| afm_engine::training::defers(at, a));
+    let weekly_strength = [Attr::Strength, Attr::LowerBody].into_iter().any(|a| afm_engine::training::defers(at, a));
     let plan = w.training.plan_of(id);
     let points = w.points_of(id);
     let focus = points.first().map(|pt| pt.rating());
     // The roster shortcut replaces just the first point. If it is cleared
     // the second one moves up, so the menu needs its actual name and key.
-    let first_tool = points.first().filter(|_| w.open_development())
-        .and_then(|pt| pt.craft()).map(|tool| tool.name());
+    let first_tool = points.first().filter(|_| w.open_development()).and_then(|pt| pt.craft()).map(|tool| tool.name());
     let second = points.get(1).filter(|_| w.open_development()).map(|pt| {
         let label = pt.craft().map_or_else(|| pt.rating().label(), |tool| tool.name());
         json!({"key": pt.rating().key(), "label": label})
     });
     let staff = w.staff_focus(id);
-    let session = w.career.as_ref().filter(|c| c.open_development)
+    let session = w
+        .career
+        .as_ref()
+        .filter(|c| c.open_development)
         .and_then(|c| c.open_sessions.iter().find(|r| r.id == id))
         .map(instruction_json);
     json!({
@@ -1265,7 +1283,9 @@ fn set_plan(w: &mut World, args: &Value) -> Result<(), String> {
     }
     let mut plan = w.training.plan_of(id);
     if let Some(choice) = args.get("recovery") {
-        if !w.open_development() { return Err("This career uses standard development.".into()); }
+        if !w.open_development() {
+            return Err("This career uses standard development.".into());
+        }
         plan.recovery = choice.as_u64().filter(|&v| v <= 2).ok_or("Unknown injury plan.")? as u8;
     }
     if let Some(f) = args.get("focus") {
@@ -1331,10 +1351,13 @@ fn set_points(w: &mut World, id: u32, args: &Value) -> Result<Option<String>, St
     }
     if w.open_development() {
         let points = args.get("points").and_then(Value::as_array).ok_or("Choose up to two priorities.")?;
-        if points.len() > 2 { return Err("Choose up to two priorities.".into()); }
-        let codes: Vec<u8> = points.iter().map(|v| {
-            v.as_u64().and_then(|n| u8::try_from(n).ok()).ok_or("No such focus.")
-        }).collect::<Result<_, _>>()?;
+        if points.len() > 2 {
+            return Err("Choose up to two priorities.".into());
+        }
+        let codes: Vec<u8> = points
+            .iter()
+            .map(|v| v.as_u64().and_then(|n| u8::try_from(n).ok()).ok_or("No such focus."))
+            .collect::<Result<_, _>>()?;
         if codes.len() == 2 && codes[0] == codes[1] {
             return Err("Choose two different priorities.".into());
         }

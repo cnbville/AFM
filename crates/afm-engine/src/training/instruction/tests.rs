@@ -2,16 +2,16 @@
 //! All comparisons use generated prospects, never a user's save.
 
 use super::*;
-use crate::{Level, PlayingTime, Position, Rng};
 use crate::calendar::{Date, YearDates};
 use crate::development::{SeasonContext, develop_season};
 use crate::player::{ProspectOptions, generate_prospect};
 use crate::tendencies::Style;
-use crate::training::{close_year, cover, projected_overall, reps_land, settle};
 use crate::training::plan::neutral;
 use crate::training::rules::{Block, Frame, Tier, weekly_base};
 use crate::training::seat::{Plan, own_week};
 use crate::training::week::{block_of_week, books, staff_week, work_out};
+use crate::training::{close_year, cover, projected_overall, reps_land, settle};
+use crate::{Level, PlayingTime, Position, Rng};
 
 fn drill(pos: Position) -> Attr {
     use Attr::*;
@@ -35,9 +35,10 @@ fn drill(pos: Position) -> Attr {
 
 fn prospect(pos: Position, index: u32) -> Player {
     let id = (pos.index() as u32 + 1) * 10000 + index;
-    let mut p = generate_prospect(&mut Rng::new(format!("open-player-{id}")), ProspectOptions {
-        id: Some(id), position: Some(pos), age: Some(18), talent_z: Some(1.0),
-    });
+    let mut p = generate_prospect(
+        &mut Rng::new(format!("open-player-{id}")),
+        ProspectOptions { id: Some(id), position: Some(pos), age: Some(18), talent_z: Some(1.0) },
+    );
     p.learning = Some(Default::default());
     let mut ctx = SeasonContext::new(Level::FBS, 10.0, PlayingTime::Starter);
     ctx.defer = true;
@@ -63,29 +64,33 @@ struct Scheduled {
 fn calendar(role: Role) -> Vec<Scheduled> {
     let year = YearDates::new(2026);
     let frame = Frame::college(&year, year.conference_championships, true);
-    (0..16).map(|k| {
-        let day = Date::ymd(2026, 8, 24).add(7 * k);
-        let games: Vec<_> = year.cfb_weeks.iter().copied().filter(|&g| g >= day && g < day.add(7)).collect();
-        let tier = Tier::College;
-        let block = block_of_week(&frame, day);
-        let camp = block == Block::Camp;
-        let (_, actual) = work_out(tier, &frame, day, &Style::default(), &games, false, "", false, 0);
-        let reference = staff_week(tier, &frame, day, &games, false, "", false, &|slot| neutral(tier, slot));
-        let out = own_week(&actual, &Plan::default(), true, false);
-        let book = books(&frame, day, "", false);
-        let instruction = |week| {
-            let minutes = |film| super::super::seat::focus_minutes(week, &reference, week, role, camp, film, None);
-            Instruction::from_week(week, &reference, role, camp, (minutes(false), minutes(true)))
-        };
-        let rates = |week| ratio(&week_work(week, role, camp, 1.0), &week_work(&reference, role, camp, 1.0));
-        Scheduled {
-            day, base: weekly_base(&frame, &frame.weeks(), block),
-            intact: instruction(&actual), hurt: instruction(&out).restricted(true, false),
-            ratios: [rates(&actual), rates(&out)],
-            loads: [&actual, &out].map(|w| week_load(w, role, camp).0),
-            slot: recovery_slot(&actual, &out, &reference, &book, role, camp),
-        }
-    }).collect()
+    (0..16)
+        .map(|k| {
+            let day = Date::ymd(2026, 8, 24).add(7 * k);
+            let games: Vec<_> = year.cfb_weeks.iter().copied().filter(|&g| g >= day && g < day.add(7)).collect();
+            let tier = Tier::College;
+            let block = block_of_week(&frame, day);
+            let camp = block == Block::Camp;
+            let (_, actual) = work_out(tier, &frame, day, &Style::default(), &games, false, "", false, 0);
+            let reference = staff_week(tier, &frame, day, &games, false, "", false, &|slot| neutral(tier, slot));
+            let out = own_week(&actual, &Plan::default(), true, false);
+            let book = books(&frame, day, "", false);
+            let instruction = |week| {
+                let minutes = |film| super::super::seat::focus_minutes(week, &reference, week, role, camp, film, None);
+                Instruction::from_week(week, &reference, role, camp, (minutes(false), minutes(true)))
+            };
+            let rates = |week| ratio(&week_work(week, role, camp, 1.0), &week_work(&reference, role, camp, 1.0));
+            Scheduled {
+                day,
+                base: weekly_base(&frame, &frame.weeks(), block),
+                intact: instruction(&actual),
+                hurt: instruction(&out).restricted(true, false),
+                ratios: [rates(&actual), rates(&out)],
+                loads: [&actual, &out].map(|w| week_load(w, role, camp).0),
+                slot: recovery_slot(&actual, &out, &reference, &book, role, camp),
+            }
+        })
+        .collect()
 }
 
 fn step(p: &mut Player, s: &Scheduled, injury: Option<InjuryKind>, choice: u8) -> Receipt {
@@ -98,8 +103,21 @@ fn step(p: &mut Player, s: &Scheduled, injury: Option<InjuryKind>, choice: u8) -
     let base = cover(&mut staged, &s.base);
     let shares = share(&base, &rates, 1.0);
     let lift = makeup.and_then(|m| m.additional(p, &base, &rates, 1.0));
-    land_week(p, s.day.0, staged, &base, shares, None, s.day.0 as u64, pair,
-              if out { s.hurt } else { s.intact }, makeup, lift).unwrap().0
+    land_week(
+        p,
+        s.day.0,
+        staged,
+        &base,
+        shares,
+        None,
+        s.day.0 as u64,
+        pair,
+        if out { s.hurt } else { s.intact },
+        makeup,
+        lift,
+    )
+    .unwrap()
+    .0
 }
 
 /// Exercise the actual user and opponent Monday code with generated NFL
@@ -113,13 +131,25 @@ fn open_development_nfl_mondays_two_absences_and_replay() {
     let mut w = crate::tests::legacy::seat("nfl");
     w.career.as_mut().unwrap().open_development = true;
     let team = w.training_team().unwrap();
-    let ours = team.roster.iter().copied()
+    let ours = team
+        .roster
+        .iter()
+        .copied()
         .filter(|&i| w.people[i].player.position == Position::EDGE)
-        .min_by_key(|&i| w.people[i].player.age).unwrap();
-    let other = w.people.iter().enumerate()
-        .filter(|(i, p)| !team.roster.contains(i) && p.player.position == Position::EDGE
-            && p.pro.as_ref().is_some_and(|c| c.team.is_some()))
-        .min_by_key(|(_, p)| p.player.age).map(|(i, _)| i).unwrap();
+        .min_by_key(|&i| w.people[i].player.age)
+        .unwrap();
+    let other = w
+        .people
+        .iter()
+        .enumerate()
+        .filter(|(i, p)| {
+            !team.roster.contains(i)
+                && p.player.position == Position::EDGE
+                && p.pro.as_ref().is_some_and(|c| c.team.is_some())
+        })
+        .min_by_key(|(_, p)| p.player.age)
+        .map(|(i, _)| i)
+        .unwrap();
     let id = w.people[ours].player.id;
     let opponent = w.people[other].player.id;
     for person in w.people.iter_mut() {
@@ -145,14 +175,13 @@ fn open_development_nfl_mondays_two_absences_and_replay() {
         w.today = d;
         let spell = (week / 6) as usize;
         let phase = week % 6;
-        let (kind, target) = if spell == 0 {
-            (InjuryKind::Knee, Attr::Strength)
-        } else {
-            (InjuryKind::Shoulder, Attr::LowerBody)
-        };
+        let (kind, target) =
+            if spell == 0 { (InjuryKind::Knee, Attr::Strength) } else { (InjuryKind::Shoulder, Attr::LowerBody) };
         for i in [ours, other] {
             let key = w.people[i].player.id;
-            if phase == 0 { w.training.log_hurt(key, kind, 21, d); }
+            if phase == 0 {
+                w.training.log_hurt(key, kind, 21, d);
+            }
             w.people[i].pro.as_mut().unwrap().out_for((21 - 7 * phase).max(0) as u32);
         }
         monday(&mut w, d);
@@ -192,25 +221,24 @@ fn open_development_nfl_mondays_two_absences_and_replay() {
         counted += 1;
         println!("NFL {week}, {receipt:?}");
     }
-    println!("NFL user {id}, CPU {opponent}, {counted} replays, extra film {film:?}, extra lifting {lift:?}, field after return {field:?}");
+    println!(
+        "NFL user {id}, CPU {opponent}, {counted} replays, extra film {film:?}, extra lifting {lift:?}, field after return {field:?}"
+    );
     assert!(film.iter().all(|&n| n > 0));
     assert!(field.iter().all(|&n| n > 0));
 }
 
 #[test]
 fn open_development_film_cannot_pay_for_a_physical_priority() {
-    use Attr::{ArmStrength, KickPower, PlayRecognition, PuntPower};
     use crate::craft::Point;
+    use Attr::{ArmStrength, KickPower, PlayRecognition, PuntPower};
     let weeks = calendar(Role::Starter);
     let s = weeks.iter().find(|s| s.intact.field == 1.0 && s.intact.film == 1.0 && s.hurt.film == 1.0).unwrap();
     let player = prospect(Position::EDGE, 52);
     let partial = Instruction { field: 0.4, film: 1.0, ..s.intact };
-    for (lesson, field, film) in [
-        (s.intact, 15, 15),
-        (s.hurt, 0, 15),
-        (partial, 6, 15),
-        (s.intact.restricted(false, true), 0, 0),
-    ] {
+    for (lesson, field, film) in
+        [(s.intact, 15, 15), (s.hurt, 0, 15), (partial, 6, 15), (s.intact.restricted(false, true), 0, 0)]
+    {
         for protected in Attr::ALL.into_iter().filter(|&a| !teachable(a)) {
             let run = |first: Attr, second: Attr| {
                 let mut p = player.clone();
@@ -258,8 +286,8 @@ fn open_development_all_positions_two_points_and_year_close() {
             assert!(low.attributes.get(a) > 55.0, "{pos:?} {a:?}: {log:?}");
         }
         let paid = (low.attributes, low.train, low.learning, low.ceilings);
-        let result = land_week(&mut low, s.day.0, paid.1, &s.base, s.base, None, 9,
-                               (field, None), s.intact, None, None);
+        let result =
+            land_week(&mut low, s.day.0, paid.1, &s.base, s.base, None, 9, (field, None), s.intact, None, None);
         assert_eq!(result, Err(WorkError::AlreadySettled));
         assert_eq!(paid, (low.attributes, low.train, low.learning, low.ceilings));
         let mut cpu = prospect(pos, 1);
@@ -275,8 +303,11 @@ fn open_development_all_positions_two_points_and_year_close() {
         for a in Attr::ALL.into_iter().filter(|&a| teachable(a)) {
             assert_eq!(low.attributes.get(a), paid.0.get(a), "{pos:?} {a:?} duplicate");
         }
-        println!("POSITION,{pos:?},{role:?},{field:?},{:.7},{:.7}", low.attributes.get(field),
-                 low.attributes.get(Attr::PlayRecognition));
+        println!(
+            "POSITION,{pos:?},{role:?},{field:?},{:.7},{:.7}",
+            low.attributes.get(field),
+            low.attributes.get(Attr::PlayRecognition)
+        );
     }
 }
 
@@ -285,10 +316,9 @@ fn open_development_results_remain_evidence_without_another_payment() {
     use crate::results::{Ledger, Man, Mode, Read, apply as apply_result};
     // FBS separation can have an inactive fit. Keep that evidence check,
     // and require a live correction on a calibrated NFL pass-rush read.
-    for (pos, level, read) in [
-        (Position::WR, Level::FBS, Read::Separation),
-        (Position::EDGE, Level::NFL, Read::FinesseRush),
-    ] {
+    for (pos, level, read) in
+        [(Position::WR, Level::FBS, Read::Separation), (Position::EDGE, Level::NFL, Read::FinesseRush)]
+    {
         let mut p = prospect(pos, 49);
         let mut legacy = p.clone();
         legacy.learning = None;
@@ -312,8 +342,10 @@ fn open_development_results_remain_evidence_without_another_payment() {
         assert_eq!(ledger.reads[0].applied, 0.0);
         assert_eq!((p.attributes, p.ceilings), before);
         let delta = legacy.attributes.get(read.attr()) - before.0.get(read.attr());
-        println!("result {pos:?} {level:?} {read:?} practice {} total {} legacy {delta:.7} open 0",
-                 ledger.reads[0].np, ledger.reads[0].n);
+        println!(
+            "result {pos:?} {level:?} {read:?} practice {} total {} legacy {delta:.7} open 0",
+            ledger.reads[0].np, ledger.reads[0].n
+        );
         assert_eq!(ledger.reads[0].np, 36.0);
         assert_eq!(ledger.reads[0].n, 72.0);
         if pos == Position::EDGE {
@@ -494,14 +526,28 @@ fn open_development_repeated_spells_by_position() {
                         }
                     }
                     assert_eq!(diff(Attr::PlayRecognition) > 0.0, did_film);
-                    if !did_lift { assert_eq!(diff(target), 0.0); }
-                    outcomes[if diff(target) > 0.0 { 0 } else if diff(target) == 0.0 { 1 } else { 2 }] += 1;
+                    if !did_lift {
+                        assert_eq!(diff(target), 0.0);
+                    }
+                    outcomes[if diff(target) > 0.0 {
+                        0
+                    } else if diff(target) == 0.0 {
+                        1
+                    } else {
+                        2
+                    }] += 1;
                     recognition += diff(Attr::PlayRecognition);
                     strength += diff(target);
                     total += 1;
                 }
-                println!("SPELL,{pos:?},{injury:?},{pattern},{n},{films},{lifts},{:.8},{:.8},{},{},{}",
-                         recognition / f64::from(n), strength / f64::from(n), outcomes[0], outcomes[1], outcomes[2]);
+                println!(
+                    "SPELL,{pos:?},{injury:?},{pattern},{n},{films},{lifts},{:.8},{:.8},{},{},{}",
+                    recognition / f64::from(n),
+                    strength / f64::from(n),
+                    outcomes[0],
+                    outcomes[1],
+                    outcomes[2]
+                );
                 assert!(films > 0, "{pos:?} {pattern}: no replacement in the entire group");
                 if pos == Position::EDGE && pattern == "eight" && injury == InjuryKind::Knee {
                     assert!(lifts > 0 && strength > 0.0);

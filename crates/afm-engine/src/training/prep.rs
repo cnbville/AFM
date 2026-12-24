@@ -507,7 +507,9 @@ pub fn technique(pos: Position) -> [Attr; 2] {
 /// The ledger stores one loss in tenths for each pair. Only book a loss
 /// that both ratings can actually pay, even at the bottom of the scale.
 fn payable_rust(p: &Player, attrs: &[Attr], old: f64, next: f64) -> f64 {
-    if p.learning.is_none() || next <= old { return next; }
+    if p.learning.is_none() || next <= old {
+        return next;
+    }
     attrs.iter().fold(next, |loss, &a| {
         let room = (p.attributes.get(a) - MIN_RATING).max(0.0);
         loss.min(old + (room * 10.0).floor() / 10.0)
