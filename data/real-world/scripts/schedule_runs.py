@@ -19,6 +19,11 @@ Day weekend); `open_week` the share with that week open. The game's dates
 each level's teams (nine games or more) playing on the weekend before Labor
 Day's, the games with an FBS side and the ones between FCS schools then, and
 games a team. `world/schedule.rs` reads its Week 0 games by year from it.
+
+`opens` counts each level's teams (nine games or more) by the week of their
+first game, 2014 on without 2020, as they were played (a cancelled opener
+counts as a late one). The leagues that start late as a league, the Ivy League
+and the NESCAC, are counted apart (`late_leagues`).
 """
 import collections, json, os, sys
 import pandas as pd
@@ -84,7 +89,7 @@ for lv, all_ in sorted(teams.items()):
         "other_week": per(weeks[1]),
         "open_week": per(weeks[2]),
     }
-zero = {}
+zero, starts = {}, {}
 for y in range(2001, 2100):
     if y == 2020 or not os.path.exists(f"{D}/cfb_schedules_{y}.parquet"):
         continue
@@ -95,6 +100,7 @@ for y in range(2001, 2100):
     end = nov + pd.Timedelta(days=(3 - nov.weekday()) % 7 + 21 + 2)
     first = sep + pd.Timedelta(days=(0 - sep.weekday()) % 7 - 2)
     count, early, lv = collections.Counter(), set(), {}
+    start, league = {}, {}
     games = {"FBS": 0, "FCS": 0}
     for r, d in zip(g.itertuples(), day):
         if d > end:
@@ -108,6 +114,9 @@ for y in range(2001, 2100):
         for t, div, conf in ((r.home_id, r.home_division, r.home_conference), (r.away_id, r.away_division, r.away_conference)):
             count[t] += 1
             lv[t] = level(div, conf, y)
+            league[t] = (NAMES.get(div) or ("FBS" if div == "fbs" else None), conf)
+            week = ((d - first).days + 4) // 7 + 1
+            start[t] = min(start.get(t, week), week)
             if opens:
                 early.add(t)
     row = {"games": games, "teams": {}, "games_a_team": {}}
@@ -118,6 +127,14 @@ for y in range(2001, 2100):
             row["teams"][name] = round(sum(t in early for t in mine) / len(mine), 3)
             row["games_a_team"][name] = round(sum(count[t] for t in mine) / len(mine), 2)
     zero[str(y)] = row
+    if y >= 2014:
+        by = collections.defaultdict(collections.Counter)
+        for t in count:
+            name, conf = league[t]
+            if name and count[t] >= 9:
+                by["late_leagues" if conf in ("Ivy", "NESCAC") else name][str(start[t])] += 1
+        starts[str(y)] = {k: dict(sorted(v.items())) for k, v in sorted(by.items()) if sum(v.values()) >= (8 if k == "late_leagues" else 40)}
 out["week_zero"] = zero
+out["opens"] = starts
 json.dump(out, sys.stdout, indent=1)
 print()
