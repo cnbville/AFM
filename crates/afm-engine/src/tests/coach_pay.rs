@@ -158,7 +158,8 @@ fn a_new_school_pays_the_old_one_for_a_coach_who_leaves_early() {
     let paid = owed;
     assert!(near(line(&w, q, college::BUYOUTS), paid), "the new school pays");
     assert!(near(line(&w, p, college::BUYOUTS), -paid), "the old school gets it");
-    assert!(w.finance.exits.is_empty() && w.finance.severance.is_empty());
+    // The man who retired to open the seat may still owe his, had he a deal.
+    assert!(deals::standing_exit(&w, c).is_none() && w.finance.severance.is_empty(), "settled the day he moved");
     // For a head job nobody pays.
     w.coaches[c].contract = Some(deal);
     let before = line(&w, p, college::BUYOUTS);
@@ -167,6 +168,105 @@ fn a_new_school_pays_the_old_one_for_a_coach_who_leaves_early() {
     leave(&mut w, c, "left for another job");
     hire(&mut w, c, Employer::College(p), Role::HeadCoach);
     assert_eq!(line(&w, p, college::BUYOUTS), before);
+}
+
+/// Every way of leaving before the next job, on the same deal: a coach of
+/// `p` with exit terms, out on 1 December.
+fn walked(w: &mut World, p: usize, why: &'static str) -> usize {
+    let y = w.year;
+    w.today = Date::ymd(y, 12, 1);
+    let c = w.programs[p].oc.unwrap();
+    w.coaches[c].contract = Some(Contract { exit_share: 0.2, ..Contract::new(y + 3, 2.0e6, 0.5) });
+    leave(w, c, why);
+    c
+}
+
+/// An empty coordinator's desk at `q`, and the man in it.
+fn takes_oc(w: &mut World, q: usize, c: usize) {
+    if let Some(old) = w.programs[q].oc {
+        leave(w, old, "fired for cause");
+    }
+    hire(w, c, Employer::College(q), Role::OffensiveCoordinator);
+}
+
+#[test]
+fn a_coach_who_resigns_first_still_costs_his_next_team() {
+    let role = Role::OffensiveCoordinator;
+    for why in ["resigned", "retired", "stepped away for health reasons", "stepped away for his family"] {
+        let mut w = tiny();
+        let (p, q) = powers(&w);
+        let y = w.year;
+        let c = walked(&mut w, p, why);
+        let first = deals::exit_now(&w, deals::standing_exit(&w, c).expect(why));
+        assert!(first > 0.0);
+        // Four months on he coaches again: the rest of the deal is shorter.
+        w.today = Date::ymd(y + 1, 4, 1);
+        deals::day(&mut w);
+        let owed = deals::exit_for(&w, c, Employer::College(q), role);
+        assert!(
+            near(owed, 2.0e6 * 0.2 * w.today.days_to(deals::ends(y + 3)) as f64 / 365.25) && owed < first,
+            "{owed}"
+        );
+        assert!(deals::moving_cost(&w, c, Employer::College(q), role) > 0.0, "a search weighs it");
+        takes_oc(&mut w, q, c);
+        assert!(near(line(&w, q, college::BUYOUTS), owed), "his new school pays: {why}");
+        assert!(near(line(&w, p, college::BUYOUTS), -owed), "his old school gets it: {why}");
+        assert!(deals::standing_exit(&w, c).is_none(), "settled once");
+    }
+}
+
+#[test]
+fn the_exit_money_ends_after_a_year_or_with_the_deal() {
+    let mut w = tiny();
+    let (p, q) = powers(&w);
+    let y = w.year;
+    let c = walked(&mut w, p, "resigned");
+    w.today = Date::ymd(y + 1, 11, 30);
+    deals::day(&mut w);
+    assert!(deals::standing_exit(&w, c).is_some(), "the last day of the year");
+    w.today = Date::ymd(y + 1, 12, 1);
+    assert_eq!(deals::exit_for(&w, c, Employer::College(q), Role::OffensiveCoordinator), 0.0);
+    deals::day(&mut w);
+    assert!(w.finance.exits.is_empty());
+    takes_oc(&mut w, q, c);
+    assert_eq!(line(&w, q, college::BUYOUTS), 0.0);
+    // A deal with two months left: over with it.
+    w.today = Date::ymd(y + 1, 12, 1);
+    w.coaches[c].contract = Some(Contract { exit_share: 0.2, ..Contract::new(y + 1, 2.0e6, 0.5) });
+    leave(&mut w, c, "resigned");
+    assert_eq!(deals::standing_exit(&w, c).unwrap().due, deals::ends(y + 1));
+}
+
+#[test]
+fn the_exit_money_waits_through_a_job_that_doesnt_settle_it() {
+    let mut w = tiny();
+    let (p, q) = powers(&w);
+    let c = walked(&mut w, p, "resigned");
+    let role = Role::OffensiveCoordinator;
+    let owed = deals::exit_for(&w, c, Employer::College(q), role);
+    // Nothing for his old school, for a head job, or at a high school.
+    assert_eq!(deals::exit_for(&w, c, Employer::College(p), role), 0.0);
+    assert_eq!(deals::exit_for(&w, c, Employer::College(q), Role::HeadCoach), 0.0);
+    assert_eq!(deals::exit_for(&w, c, Employer::HighSchool(0), role), 0.0);
+    hire(&mut w, c, Employer::HighSchool(0), role);
+    leave(&mut w, c, "resigned");
+    assert!(near(deals::exit_for(&w, c, Employer::College(q), role), owed), "a high school job doesn't clear it");
+    // A man fired owes nothing.
+    let head = w.programs[q].head_coach.unwrap();
+    w.coaches[head].contract = Some(Contract { exit_share: 0.2, ..Contract::new(w.year + 3, 6.0e6, 0.5) });
+    leave(&mut w, head, "fired");
+    assert!(deals::standing_exit(&w, head).is_none());
+    // An older file's entry, which kept only the sum, reads and is over.
+    let mut old = serde_json::to_value(w.finance.exits[0]).unwrap();
+    let o = old.as_object_mut().unwrap();
+    for k in ["yearly", "until", "due"] {
+        o.remove(k);
+    }
+    o.insert("owed".into(), 1.0e6.into());
+    w.finance.exits = vec![serde_json::from_value(old).unwrap()];
+    assert_eq!(deals::exit_for(&w, c, Employer::College(q), role), 0.0);
+    deals::day(&mut w);
+    assert!(w.finance.exits.is_empty());
 }
 
 #[test]
