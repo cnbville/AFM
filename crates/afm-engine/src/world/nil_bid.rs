@@ -1051,12 +1051,16 @@ pub fn ensure(w: &mut World) {
     w.nil_rev = NIL_REV;
 }
 
+/// The money year a program's NIL budget is for on a day: the book on
+/// February's signing day sets the coming one's (`staff::update_programs`).
+pub fn budget_year(d: Date) -> i32 {
+    if d.month() > 2 || (d.month() == 2 && d.day() >= 8) { d.year() } else { d.year() - 1 }
+}
+
 /// `ensure` before version 2: the money year's pots again and the book.
 fn refit(w: &mut World) {
     let d = w.today;
-    // The book on February's signing day set the coming money year's
-    // budgets (`staff::update_programs`).
-    let year = if d.month() > 2 || (d.month() == 2 && d.day() >= 8) { d.year() } else { d.year() - 1 };
+    let year = budget_year(d);
     if super::ncaa::nil_era(year) {
         let athletic: Vec<f64> = (0..w.programs.len()).map(|p| super::staff::program_earned(w, p)).collect();
         for (p, prog) in w.programs.iter_mut().enumerate() {

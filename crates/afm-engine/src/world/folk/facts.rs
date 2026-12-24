@@ -286,12 +286,13 @@ pub fn money_words(w: &World, team: Team) -> Vec<(String, String)> {
             let budget = crate::world::staff::program_budget(w, p);
             v.push(("Athletic budget".into(), format!("about {} a year for every sport", m(budget))));
             if w.year >= 2021 {
+                let gave = crate::world::ncaa::donor_pot(prog, w.today);
                 v.push((
                     "NIL collective".into(),
                     if !crate::world::ncaa::nil_open(prog, w.year) {
                         "none: the players are service members, barred from NIL money".into()
-                    } else if prog.collective.budget > 0.0 {
-                        format!("{} to spend on players this offseason", m(prog.collective.budget))
+                    } else if gave > 0.0 {
+                        format!("{} from donors to spend on players this offseason", m(gave))
                     } else {
                         "next to nothing this offseason".into()
                     },

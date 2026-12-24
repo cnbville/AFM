@@ -931,6 +931,27 @@ function fcAidTiles(sch) {
   const aid = sch.aid === "none" ? ["None", sch.aidWhy ? "Athletic aid" : "Athletic aid (Division III)"] : [`${sch.onAid}${sch.limit ? "/" + sch.limit : ""}`, sch.aid === "equivalency" ? `On aid · ${sch.equiv} equivalencies` : "On scholarship"];
   return [aid, sch.whole ? rcTile(sch.places) : [String(sch.count.n), `On the roster · ${sch.walkOns} walk-ons`]];
 }
+// The last NIL payday (1 July): what went out, who was paid nothing and who
+// took his number badly. Open while it is fresh, one line after that.
+function fcPayday(p) {
+  if (!p) return "";
+  const m = (v) => (v ? money(v) : "Nothing");
+  const cols = [
+    { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${r.gone ? ' <span class="st-pill" title="He is no longer on your roster">Gone since</span>' : ""}` },
+    { k: "pos", t: "Pos", l: true },
+    { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls), f: (r) => clsOf(r) },
+    { k: "money", t: "Paid", f: (r) => m(r.money) },
+    { k: "worth", t: "Roster split", tip: "What the going rate gave a man in his role that day", f: (r) => (r.worth ? `<span class="muted">${money(r.worth)}</span>` : '<span class="muted">-</span>') },
+    { k: "upset", t: "How he took it", l: true, tip: "Under half his roster split, and $25K or more on it: his lean toward the portal grew", v: (r) => (r.upset ? 1 : 0), f: (r) => (r.upset ? '<span class="st-pill fc-bad">Took it badly</span>' : '<span class="muted">Said nothing</span>') },
+  ];
+  const tiles = [
+    ...(p.house ? [[m(p.school), "Revenue share paid"], [m(p.coll), "Collective paid"]] : [[m(p.school + p.coll), "Paid"]]),
+    [String(p.players), "Players paid"], [String(p.none), "On scholarship, paid nothing"], [String(p.upset), "Took it badly"],
+  ];
+  const list = p.men.length ? table("fcpayday", cols, p.men, { sort: "upset", groupBy: null }) : stEmpty("", "Every scholarship player was paid.");
+  const walk = p.walk_ons ? `<p class="sub">${fcPlural(p.walk_ons, "walk-on")} had no deal either.</p>` : "";
+  return `<details class="panel"${p.fresh ? " open" : ""}><summary>Payday, ${esc(p.on)} ${p.year} · ${p.none} on scholarship paid nothing · ${p.upset} took it badly</summary>${fcTiles(tiles)}${list}${walk}</details>`;
+}
 screens.nil_desk = async () => {
   const [x, cap] = await Promise.all([api("nil_desk"), api("board_cap").catch(() => null)]);
   setColors(x.team.colors);
@@ -950,7 +971,8 @@ screens.nil_desk = async () => {
   const pays = (r) => (r.deal || 0) + (two ? r.coll || 0 : 0);
   // A man out of eligibility is off the payroll: no payday comes for him,
   // so no box and no blank (Cain, 2026-12-12).
-  const blanks = x.rows.filter((r) => !r.off && pays(r) <= 0).length;
+  // A walk-on came without money: he is no blank to fill.
+  const blanks = x.rows.filter((r) => !r.off && !r.walk_on && pays(r) <= 0).length;
   const offPill = '<span class="st-pill" title="No eligibility left: no NIL payday comes for him, and his money is free for your recruits">Off the payroll</span>';
   const set = fcSum(x.rows.map((r) => ({ v: pays(r) })), "v");
   const out = (roster, recruits, portal, left, label) => `<div class="item"><span>${label}</span><b>${m(roster)}</b></div>
@@ -972,8 +994,8 @@ screens.nil_desk = async () => {
       <div class="item tot"><span>This year</span><b>${m(b.total)}</b></div></div>
     <div><span class="st-label">Money out · you set it</span>${out(b.roster, b.recruits, b.portal, b.left, "Your roster deals")}</div></div>`;
   const tiles = two
-    ? [[m(b.revenue_share), "Revenue share"], [m(b.left), "Revenue share left"], [m(b.collective), "Collective, from boosters"], [m(b.coll_left), "Collective left"], [String(blanks), "Blank"]]
-    : [[m(b.yours), "Budget"], [m(b.left), "Left"], [String(blanks), "Blank"]];
+    ? [[m(b.revenue_share), "Revenue share"], [m(b.left), "Revenue share left"], [m(b.collective), "Collective, from boosters"], [m(b.coll_left), "Collective left"], [String(blanks), "On scholarship, no deal"]]
+    : [[m(b.yours), "Budget"], [m(b.left), "Left"], [String(blanks), "On scholarship, no deal"]];
   const panel = `<h2>Money year ${x.year}-${String(x.year + 1).slice(2)} <small>paid ${esc(x.pay_day)} · you set every player's money</small></h2>${fcTiles([...tiles, [x.trend, "Boosters"], ...aid])}`;
   const k1 = (v) => (v ? Math.round(v / 1000) : "");
   const box = (r, key, v) => `<label class="fc-moneyin small">$<input type="number" min="0" step="5" value="${k1(v)}" data-was="${k1(v)}" placeholder="none" data-fcin="${key}" data-id="${r.id}">k</label>`;
@@ -990,13 +1012,13 @@ screens.nil_desk = async () => {
   };
   const going = (v) => (v ? `<span class="muted">${money(v)}</span>` : '<span class="muted">-</span>');
   const cols = [
-    { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${pmvMark(r.id)}${r.inherited ? ' <span class="st-pill" title="The old staff\'s deal: it stands until you set your own number">Old staff\'s</span>' : ""}` },
+    { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${pmvMark(r.id)}${r.inherited ? ' <span class="st-pill" title="The old staff\'s deal: it stands until you set your own number">Old staff\'s</span>' : ""}${r.walk_on ? ' <span class="st-pill">Walk-on</span>' : ""}` },
     { k: "pos", t: "Pos", l: true },
     { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls), f: (r) => clsOf(r) },
     { k: "left", t: "Yrs left", tip: "July paydays he has left: seasons after this one. 0 is off the payroll", f: (r) => (r.off ? '<span class="muted">0</span>' : r.left) },
     { k: "role", t: "Role", l: true, v: (r) => r.role || "", f: (r) => esc(r.role || "-") },
     { k: "read", t: "Read", v: (r) => mid(r.read), f: (r) => range(r.read, null, { p: r.id, k: "ovr" }) },
-    { k: "now", t: "Paid last year", div: true, tip: "What his school and collective paid him last 1 July, his own deals apart", f: (r) => (r.now ? money(r.now) : '<span class="muted">-</span>') },
+    { k: "now", t: "Last payday", div: true, tip: "What his school and collective paid him last 1 July, his own deals apart", f: (r) => (r.now ? money(r.now) : '<span class="muted">-</span>') },
     { k: "brand", t: "His own deals", tip: "Brand and ad money he earns himself, apart from yours (a public estimate for the year)", v: (r) => r.brand || 0, f: (r) => (r.brand ? money(r.brand) : '<span class="muted">-</span>') },
     { k: "followers", t: "Followers", tip: "Social media followers, every platform", v: (r) => r.followers || 0, f: (r) => (r.followers ? countShort(r.followers) : '<span class="muted">-</span>') },
     { k: "camera", t: "On camera", l: true, hide: true, tip: "His position coach's word for how he comes across in front of a camera", f: (r) => `<span class="sub">${esc(r.camera || "")}</span>` },
@@ -1051,7 +1073,8 @@ screens.nil_desk = async () => {
     <div class="fc-nilgrid"><div class="panel"><h2>Where the money goes <small>this money year</small></h2>${ledger}</div>
       <div class="panel"><h2>Promised to recruits <small>paid once they enroll</small></h2><div class="items">${promised}</div></div>
       <div class="panel"><h2>Portal offers <small>paid if he comes</small></h2><div class="items">${portal}</div></div>
-      <div class="panel"><h2>The collective by year</h2>${hist}</div></div>
+      <div class="panel"><h2>NIL money by year</h2>${hist}</div></div>
+    ${fcPayday(x.paid)}
     <div class="fc-bar"><div class="st-label">Every player's deal</div>${buttons}</div>
     ${deal}
     ${table("fcnil", cols, x.rows, { sort: "now", groupBy: null, groups })}

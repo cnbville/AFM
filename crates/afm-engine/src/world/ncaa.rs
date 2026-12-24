@@ -644,6 +644,14 @@ pub fn nil_go_reviews(d: Date, deal: f64, year_total: f64) -> bool {
     }
 }
 
+/// The donors' part of a program's NIL money: what its collective has to
+/// spend, without the school's revenue share. The money year's budget holds
+/// both from the February it is set, so this takes the share out before its
+/// first 1 July too.
+pub fn donor_pot(prog: &Program, d: Date) -> f64 {
+    (prog.collective.budget - school_pot(prog, d).max(prog.collective.school)).max(0.0)
+}
+
 /// The school's own revenue share inside a program's NIL money on a day
 /// (B18): nothing before July 1, 2025. An old save without the stored
 /// figure reads the year's share.
