@@ -628,8 +628,8 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
                 } else if w.changes.rules(cycle_year(w)).transfer == crate::calendar::rules::TransferRule::January {
                     late_window_due(w, p);
                 }
-                // A stand-in out his suspension is the interim now.
-                super::infractions::pass_games(w, p, None, None);
+                // A stand-in out his suspension is the interim now: the
+                // suspension is the man's, and left with him.
                 // His team still has games this season: a coach retiring or
                 // stepping away coaches them, otherwise an interim does
                 // (part B 38, 45).
@@ -642,7 +642,7 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
                 // away): the next best of the staff takes the games.
                 let next = interim(w, p);
                 w.programs[p].sideline = next;
-                super::infractions::pass_games(w, p, Some(coach), next);
+                super::infractions::suspension::pass_games(w, p, coach, next);
             }
         }
         Employer::Nfl(t) => {
@@ -5932,7 +5932,7 @@ pub(crate) fn analysts_from_the_street(w: &mut World) {
 
 /// A new high school coordinator (C37) at a school's level, a former
 /// player from the state where the world has one.
-fn new_hs_coordinator(w: &mut World, s: usize, role: Role, age: u32) -> usize {
+pub(crate) fn new_hs_coordinator(w: &mut World, s: usize, role: Role, age: u32) -> usize {
     let state = w.high_schools[s].state;
     let off = role == Role::OffensiveCoordinator;
     let want = Want { state: Some(state), hc: w.high_schools[s].coach, ..Want::default() };
