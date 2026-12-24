@@ -402,6 +402,19 @@ Built 2026-12-23 (coaching career gap 2; `world/staff/deals.rs`). Sizes proposed
 - **The books.** A college's coaches' pay line posts each month what the staff that day earns: head coach, coordinators and position coaches (`deals::payroll`, `finance/college.rs`). Its buyouts line posts each month's severance and exit money both ways. An NFL club's coaches' line is its head coach, its two coordinators and a pool for the rest of the staff (`finance/nfl.rs`, `pool`), with buyouts on the same line. Every sum goes on the books as the deal says it. Each July the budget is set from the staff in place and the buyouts already owed (`scheduled`).
 - **The athletic director's reviews** (after the season and during it) read the same sum the books will pay for a firing against that year's budget and boosters (`staff::fire_cost`, `deals::owed`), and so does your boss's hand in a talk. NFL owners, high schools and the other leagues don't weigh a buyout.
 - **That year's money** (2026-12-24; `deals::into_year_money`). Before, every deal was in 2024 dollars: the books turned it into the year's own, but the athletic director set the 2024 sum against that year's budget (too dear before 2024, too cheap after), and the screens and the news said the 2024 sum. Now the job's line is in the year's dollars, so everything struck off it is. A man on a long deal falls behind the market until he is extended or signs again, as in real life. A file from before moves its deals, what is owed, your juniors' raises, the market's reads, your hiring talks and your college and NFL job offers into its year's dollars once, as it loads (`Finance::year_money`).
+  - Measured with `coach_money_check` on two worlds before and after (seeds 823 and 827, scale 0.02, 30 years of history and 15 seasons on, games on the stand-in). The buyout as the boss reads it is its size against a fifth of his school's money.
+
+    | Head coaches forced out a season (both worlds) | Before | After | Real |
+    |---|---|---|---|
+    | FBS power, 2010-2025 | 9.2% | 10.2% | 9.9% |
+    | FBS Group of 5, 2010-2025 | 10.1% | 10.3% | 8.9% |
+    | FBS power, 2026-2040 | 8.2% | 6.9% | |
+    | FBS Group of 5, 2026-2040 | 12.0% | 13.3% | |
+    | The buyout at a power school, 2020-2024 | 0.54 | 0.44 | |
+    | The buyout at a power school, 2035-2039 | 0.32 | 0.50 | |
+
+  - Why: before, a power school's buyout looked smaller every year after 2024 because the budget grew and the deal didn't, so the athletic director held back less each year. Now it holds at 0.43 to 0.50. In history buyouts were small against the budgets and grew with coaches' pay (0.03 in 1995-1999, 0.13 in 2005-2009, 0.24 in 2010-2014), where the old read had them at 0.3 to 0.5 all along. The history sits at the real rate, so the size of the athletic director's caution stays as it was. FCS and below moved within the noise (their buyouts are small), and the NFL's firings read no buyout.
+  - Seen, not from this: after 2026 power schools fire less than they did in 2010-2025 and Group of 5 schools more, in both worlds and both ways of counting money.
 - **Older worlds and saves** (`carry_over`, once, on the first day): the assistants' old deals move onto the coaches at their pay, years and share, college head coaches get exit terms, and what you owed the staff you had let go is paid over the next twelve months.
 - **The coming college sports law** would cap a buyout at one year's base. `deals::limit` is the one place it goes; today it changes nothing.
 - On screen: Staff, Contracts lists what he is owed if you let him go and what he owes if he leaves; the hiring search and the job openings show a man's buyout beside his ask.
