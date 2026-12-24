@@ -241,7 +241,7 @@ pub(crate) fn next_game(w: &World) -> Option<Next> {
                     date: f.when.unwrap_or(today),
                     opp: if f.home == t { f.away } else { f.home },
                     home: f.home == t,
-                    neutral: false,
+                    neutral: f.neutral,
                     name: Some(format!("Week {}", f.week)),
                     why: Vec::new(),
                     kick: f.minute.map(|m| kick_text(local(f.when.unwrap_or(today), m as u32))),

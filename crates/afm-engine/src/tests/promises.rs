@@ -78,6 +78,7 @@ fn game(w: &mut World, p: usize, d: Date, lines: &[(u32, u32, u32)]) {
         marks: Vec::new(),
         gone: Vec::new(),
         spread: None,
+        neutral: false,
         talks: Default::default(),
         whistle: None,
         mine: None,
