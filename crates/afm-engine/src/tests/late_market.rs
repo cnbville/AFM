@@ -168,19 +168,26 @@ fn a_club_with_far_more_room_than_it_needs_pays_over_its_price() {
 }
 
 #[test]
-fn a_rebuilding_club_prices_a_veterans_one_year_deal_on_this_season_alone() {
+fn a_rebuilding_club_with_money_to_spare_rents_a_veteran_for_a_year() {
     let mut w = world();
     let (i, _) = on_the_street(&mut w, Position::EDGE);
     w.people[i].player.age = 33;
     let year = w.year;
     let t = crate::world::franchise::active_teams_in(&w, year)[0];
     let ideal = market::ideal(&w, i, w.today);
-    w.clubs[t].office.mode = pro::office::Mode::Rebuild;
-    let rebuild = market::bid(&w, t, i, &ideal, year);
-    w.clubs[t].office.mode = pro::office::Mode::Middle;
-    let middle = market::bid(&w, t, i, &ideal, year);
-    assert_eq!(rebuild, middle);
-    // His place in a longer deal still weighs the years ahead.
-    let (view, _) = market::worth(&w, t, i);
-    assert!(rebuild.2 == 1 && rebuild.0 > view, "{rebuild:?} against a read of {view}");
+    let mut bids = |share: f64| {
+        let now = pro::space(&w, t, year) - late::class_money(&w, t, year);
+        w.clubs[t].carryover += share * money::price_cap(year) - now;
+        w.clubs[t].office.mode = pro::office::Mode::Rebuild;
+        let rebuild = market::bid(&w, t, i, &ideal, year);
+        w.clubs[t].office.mode = pro::office::Mode::Middle;
+        (rebuild, market::bid(&w, t, i, &ideal, year))
+    };
+    // With money to spare the two pay the same, on what he is today.
+    let (rich, rich_middle) = bids(0.45);
+    assert_eq!(rich, rich_middle);
+    // Counting its money, the rebuilding club would rather have a younger man.
+    let (tight, tight_middle) = bids(0.05);
+    assert!(rich.2 == 1 && rich.0 > tight.0 && rich.1 > tight.1, "{rich:?} against {tight:?}");
+    assert!(tight.1 <= tight_middle.1);
 }

@@ -556,26 +556,36 @@ fn less_case(w: &World, t: usize, i: usize, apy: f64, rel: f64) -> f64 {
     (apy * (1.0 - cut)).max(money::minimum(w.year, credited))
 }
 
+/// How long a man looks for the deal he wanted: after these days on the
+/// market without one he takes a year (`decay`; proposed, not confirmed).
+const ONE_YEAR_AFTER: i32 = 42;
+
 /// What club `t` would bid for free agent `i` on the open market in league
 /// year `cap_year`: its read of him, the most it pays a year and the years
-/// it offers. A one-year deal (usual for his age and grade, or all he still
-/// asks for) is priced on this season alone: what the club takes off for
-/// the years ahead (the age curve over a deal, a rebuilding club's cut on
-/// men of 28 and older) doesn't apply. So a rebuilding club with a cheap
-/// roster and a cap to spend signs veterans for a year, as real ones do. A
-/// club with money left over pays over its price (`late::flush`).
+/// it offers.
+///
+/// A club that counts its money puts it into men who will still be good in
+/// two years, so it takes something off an older man even for one season
+/// (the age curve over a deal, a rebuilding club's cut on men of 28 and
+/// older). A club with money left over (`late::flush`) has nothing better
+/// to do with it this year: it prices a one-year deal on this season alone
+/// and pays over its price. So a rebuilding club with a cheap roster and a
+/// cap to spend rents veterans, as real ones do. Six weeks in, when a man
+/// only looks for one year (`decay`), every club prices him that way.
 pub(crate) fn bid(w: &World, t: usize, i: usize, ideal: &Ideal, cap_year: i32) -> (f64, f64, u32) {
     let p = &w.people[i].player;
+    let flush = super::late::flush(w, t, cap_year);
     let (view, walk) = worth(w, t, i);
     let years = money::usual_years(p.position, market_grade(w, p.position, view), p.age);
-    let one = years == 1 || ideal.years == 1;
-    let (view, walk) = if one {
+    let years = if ideal.years == 1 { 1 } else { years };
+    let late = w.today > ideal.opened.add(ONE_YEAR_AFTER);
+    let (view, walk) = if years == 1 && (late || flush > 1.0) {
         let (view, apy, rel) = worth_clean(w, t, i, 0.0, true);
         (view, less_case(w, t, i, apy, rel))
     } else {
         (view, walk)
     };
-    (view, walk * super::late::flush(w, t, cap_year), if one { 1 } else { years })
+    (view, walk * flush, years)
 }
 
 /// What a recent off-field case takes off club `t`'s price for him, as a
@@ -1675,7 +1685,7 @@ fn decay(w: &mut World, i: usize, d: Date, best: Option<f64>) {
     let min = money::minimum(year, credited);
     let c = w.people[i].pro.as_mut().unwrap();
     let Some(id) = c.ideal.as_mut() else { return };
-    let weeks = id.opened.days_to(d).max(0) as f64 / 7.0;
+    let late = d > id.opened.add(ONE_YEAR_AFTER);
     // Six weeks in, with no calls, his price falls toward a backup's
     // (minor bug 95: an 85-rated quarterback stayed priced as a starter
     // all spring, no club with a starter ever bid, and he retired unsigned
@@ -1687,12 +1697,12 @@ fn decay(w: &mut World, i: usize, d: Date, best: Option<f64>) {
     id.apy = match best {
         Some(b) => (id.apy * 0.97).max(b * 1.02).min(id.apy),
         // In the last week the market runs every day: the same fall a week.
-        None if weeks > 6.0 => id.apy * if d > w.dates.cutdown.date { 0.95f64.powf(2.0 / 7.0) } else { 0.95 },
+        None if late => id.apy * if d > w.dates.cutdown.date { 0.95f64.powf(2.0 / 7.0) } else { 0.95 },
         None => id.apy * 0.99,
     }
     .max(min);
     id.gtd *= 0.98;
-    if weeks > 6.0 {
+    if late {
         id.start = false;
         // He won't tie himself to a price this far under the spring's: a
         // one-year deal, and the market again in March (real: 61% of
