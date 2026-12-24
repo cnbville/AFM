@@ -281,7 +281,7 @@ fn earlier(fbs: bool, d: Date) -> Period {
             let holidays = if short { thursday } else { Date::ymd(y, 1, 1) };
             if d <= holidays || within(c, c.add(3)) {
                 Period::Dead
-            } else if d == c.add(-1) || within(c.add(4), c.add(5)) || (short && d < c) {
+            } else if d == c.add(-1) || within(c.add(4), c.add(5)) || (short && within(c.add(-3), c)) {
                 Period::Quiet
             } else {
                 Period::Contact
