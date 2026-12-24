@@ -394,13 +394,29 @@ pub fn consensus(w: &World) -> Option<Vec<u32>> {
     s.weekly.last().map(|x| still_in(w, &x.1))
 }
 
-/// A published list without the men who have gone back to school since: a
-/// board compared with a later one is compared among the men on both.
-pub(crate) fn still_in(w: &World, list: &[u32]) -> Vec<u32> {
+/// A published list without the men who have gone back to school since.
+fn still_in(w: &World, list: &[u32]) -> Vec<u32> {
     let window = Window::of(w);
     let back =
         |id: u32| super::place(w, id).is_some_and(|i| w.people[i].stage == Stage::College && !window.holds(w, i));
     list.iter().copied().filter(|&id| !back(id)).collect()
+}
+
+/// The board before the one out on `date`, to read who climbed and who fell
+/// against: only the men still in the class, since nobody rose past a man
+/// who went back to school. None when the analysts read the class between
+/// the two (`recruiting::draft_reads`, the Sunday after the regular season):
+/// that read brings the underclassmen on, and a man who is new to the boards
+/// climbed nothing.
+pub(crate) fn board_before(w: &World, before: &(Date, Vec<u32>), date: Date) -> Option<Vec<u32>> {
+    let season = draft_year(w) - 1;
+    let end = if w.year == season {
+        w.dates.fbs_regular_end
+    } else {
+        crate::calendar::YearDates::new(season).fbs_regular_end
+    };
+    let read = end.add(1);
+    if before.0 < read && date >= read { None } else { Some(still_in(w, &before.1)) }
 }
 
 /// A desk's big board: the top 100 by its read.
@@ -599,8 +615,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
 /// The weekly consensus against last week's: a big riser or faller in the
 /// top 50 makes the news (the media season, topic 10).
 fn risers_and_fallers(w: &mut World, d: Date, top: &[u32]) {
-    let Some((_, last)) = w.scouting.public.weekly.last() else { return };
-    let last = still_in(w, last);
+    let Some(last) = w.scouting.public.weekly.last().and_then(|x| board_before(w, x, d)) else { return };
     let mut moves: Vec<(i32, u32)> = Vec::new();
     for (r, id) in top.iter().enumerate() {
         let before = last.iter().position(|x| x == id).map_or(60, |k| k as i32);

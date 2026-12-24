@@ -2424,15 +2424,14 @@ fn small_schools(w: &mut World, y: &crate::calendar::YearDates) {
 /// Draft stock: the week's big risers and fallers on the consensus board.
 fn stock(w: &mut World, y: &crate::calendar::YearDates) {
     let weekly = &w.scouting.public.weekly;
-    let Some((date, now)) = weekly.last().cloned() else { return };
+    let Some(date) = weekly.last().map(|x| x.0) else { return };
     if w.storylines.watch.board == Some(date) || weekly.len() < 2 {
         return;
     }
-    // Among the men still in the class: one who went back to school didn't
-    // fall, and nobody rose past him.
-    let before = crate::world::scouting::public::still_in(w, &weekly[weekly.len() - 2].1);
-    let now = crate::world::scouting::public::still_in(w, &now);
+    let before = crate::world::scouting::public::board_before(w, &weekly[weekly.len() - 2], date);
+    let now = crate::world::scouting::public::consensus(w);
     w.storylines.watch.board = Some(date);
+    let (Some(before), Some(now)) = (before, now) else { return };
     let mut opens: Vec<(K, usize)> = Vec::new();
     for (r, id) in now.iter().enumerate() {
         let was = before.iter().position(|x| x == id).unwrap_or(60);

@@ -111,6 +111,8 @@ fn the_public_ranks_the_undeclared_until_the_deadline_has_passed() {
     assert_eq!(public::prospects(&w), vec![gone], "after its step");
     assert_eq!(public::consensus(&w), Some(vec![id(&w, gone)]), "off the boards already out");
     assert_eq!(board::published_ranks(&w).get(&id(&w, gone)), Some(&0));
+    let last = w.scouting.public.weekly[0].clone();
+    assert_eq!(public::board_before(&w, &last, deadline.add(5)), Some(vec![id(&w, gone)]), "nobody climbs past them");
     let window = public::Window::of(&w);
     assert!(!window.listed(&w, senior), "he went back to school");
     assert_eq!(window.next_draft(&w, junior), year + 1);
@@ -155,4 +157,17 @@ fn a_playoff_teams_men_hold_until_their_own_day() {
     assert_eq!(public::prospects(&w), vec![playing], "his own day's morning");
     w.today = w.today.add(1);
     assert!(public::prospects(&w).is_empty(), "the day after");
+}
+
+/// December's read puts the underclassmen on the boards: the first board
+/// after it has nobody climbing or falling against the one before.
+#[test]
+fn a_man_new_to_the_boards_climbed_nothing() {
+    let w = world();
+    let read = w.dates.fbs_regular_end.add(1);
+    let (fall, first) = ((read.add(-20), Vec::new()), (read.add(2), Vec::new()));
+    assert!(public::board_before(&w, &fall, read).is_none(), "the same evening");
+    assert!(public::board_before(&w, &fall, read.add(2)).is_none());
+    assert!(public::board_before(&w, &fall, read.add(-1)).is_some(), "both before it");
+    assert!(public::board_before(&w, &first, read.add(9)).is_some(), "both after it");
 }
