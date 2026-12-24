@@ -147,7 +147,7 @@ screens.story = async (a) => {
       const tagc = ["Title", "First win", "Milestone", "Big win"].includes(e.kind) ? "gold" : e.kind === "Hard year" ? "due" : "soft";
       rows += `<div class="so-entry so-kind-${esc(e.kind.toLowerCase().replace(/\s+/g, "-"))}"><span class="when">${esc(e.day)}</span><span class="so-entry-copy"><span class="tag ${tagc}">${esc(e.kind)}</span> ${rich(e.text)}</span>${e.team ? `<span class="so-entry-team">${mark(e.team, 18)}</span>` : "<span></span>"}</div>`;
     }
-    body = `<div class="so-bar">${seg}<span class="muted small">${soPlural(shown.length, "moment")}</span></div><div class="so-timeline">${rows || soEmpty("Nothing here yet. Your story is written as it happens: the first win, the upsets, the trophies, the players you send on.")}</div>`;
+    body = `<div class="so-bar">${seg}<span class="muted small">${soPlural(shown.length, "moment")}</span></div><div class="so-timeline">${rows || (x.entries.length && stFiltered("timeline", "No moments of this kind yet.", [f.v !== "all" && esc((SO_FILTERS.find((z) => z[0] === f.v) || [f.v, f.v])[1])], () => { f.v = "all"; })) || soEmpty("Nothing here yet. Your story is written as it happens: the first win, the upsets, the trophies, the players you send on.")}</div>`;
   } else if (tab === "Seasons") {
     body = table("soseasons", [
       { k: "year", t: "Season" },

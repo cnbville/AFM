@@ -138,6 +138,7 @@ fn every_kind(pos: u8) -> Vec<PromiseKind> {
         | PromiseKind::Recruit(..)
         | PromiseKind::Touches
         | PromiseKind::Position(_)
+        | PromiseKind::Move(_)
         | PromiseKind::Usage
         | PromiseKind::Draft(_)
         | PromiseKind::Help(_)
@@ -186,6 +187,7 @@ fn every_built_kind_is_a_catalogue_fact_and_comes_back_to_its_kind() {
     kinds.extend(Want::ALL.iter().map(|&x| PromiseKind::Booster(x)));
     kinds.push(PromiseKind::Raise);
     kinds.push(PromiseKind::Draft(3));
+    kinds.push(PromiseKind::Move(Position::S as u8));
     for kind in kinds {
         let p = Promise { made: w.today, due: w.today.add(30), ..Promise::blank(PromiseTo::Player(1), kind) };
         let f = built::fact_of(&w, &p).unwrap_or_else(|| panic!("{kind:?} has no fact"));
@@ -265,7 +267,18 @@ fn compare(w: &mut World, what: &str, seen: &mut Seen) -> usize {
         if built::school_pay(w, &p) {
             continue;
         }
-        let old = old_path(w, &p);
+        // The old door read a condition only on a promise judged over his
+        // games: since a promised move (2026-12-23) one judged on its day
+        // releases you too when he missed what it hung on.
+        let on_day = matches!(p.to, PromiseTo::Player(_)) && !promise::over_games(p.kind);
+        let missed = match p.to {
+            PromiseTo::Player(id) => folk::person(w, id).and_then(|i| promise::cond_now(w, i, &p)) == Some(false),
+            _ => false,
+        };
+        let old = match old_path(w, &p) {
+            Verdict::Broken(_) if on_day && missed && !talks::sent_away(w, &p) => Verdict::Released(0.0),
+            x => x,
+        };
         let new = built::verdict(w, &p, today).unwrap();
         assert_eq!(old, new, "{what}: {:?} to {:?} judged differently", p.kind, p.to);
         match new {

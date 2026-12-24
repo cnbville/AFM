@@ -184,22 +184,23 @@ pub(crate) fn takes_a_place(p: &Person, whole_roster: bool, season: i32) -> bool
     if whole_roster {
         // The House settlement's designated student-athletes (real): a
         // walk-on his school would have had to cut to reach the limit
-        // (`designate`) never counts against it at any school while he
-        // pays his own way.
-        !(p.walk_on && p.designated)
+        // (`designate`) never counts against it, at any school, on
+        // scholarship or not (the NCAA's questions and answers, 29 May
+        // 2026, C14 and C42).
+        !p.designated
     } else {
         !p.walk_on || p.player.position.is_specialist()
     }
 }
 
 /// Whether a signee takes a place under the limit of the school he signed
-/// with (`takes_a_place` for a man not yet enrolled): every scholarship
-/// signee; a walk-on under the House limit unless he is one of its
-/// designated walk-ons, and under a scholarship limit only a specialist.
+/// with (`takes_a_place` for a man not yet enrolled): under the House limit
+/// everyone but its designated men; under a scholarship limit every
+/// scholarship signee and, of the walk-ons, only a specialist.
 pub(crate) fn signee_takes_a_place(p: &Person, signed_walk_on: bool, whole_roster: bool) -> bool {
     match (whole_roster, signed_walk_on) {
-        (_, false) => true,
-        (true, true) => !p.designated,
+        (true, _) => !p.designated,
+        (false, false) => true,
         (false, true) => p.player.position.is_specialist(),
     }
 }
@@ -794,6 +795,9 @@ pub struct PlacesLeft {
     pub open: usize,
     /// Open places at each position (index).
     pub at: [usize; POSITION_COUNT],
+    /// At each position (index): scholarship commitments past the plan
+    /// there. They took places in the class other positions were planned.
+    pub past: [usize; POSITION_COUNT],
     /// The men the count leaves out because you planned their cuts.
     pub planned: usize,
 }
@@ -820,9 +824,10 @@ pub fn places_left(w: &World, j: usize) -> PlacesLeft {
 
 /// `places_left` from a class plan and its class, both already read.
 pub fn left_of(o: &ClassOutlook, c: &Class) -> PlacesLeft {
-    let mut at = [0; POSITION_COUNT];
-    for (k, n) in at.iter_mut().enumerate() {
-        *n = o.need[k].saturating_sub(c.aid[k][0]);
+    let (mut at, mut past) = ([0; POSITION_COUNT], [0; POSITION_COUNT]);
+    for k in 0..POSITION_COUNT {
+        at[k] = o.need[k].saturating_sub(c.aid[k][0]);
+        past[k] = c.aid[k][0].saturating_sub(o.need[k]);
     }
-    PlacesLeft { year: o.sign_year, open: o.slots.saturating_sub(c.aid_committed()), at, planned: o.planned }
+    PlacesLeft { year: o.sign_year, open: o.slots.saturating_sub(c.aid_committed()), at, past, planned: o.planned }
 }

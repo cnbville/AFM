@@ -4396,6 +4396,9 @@ pub(crate) fn lean_push(p: &mut super::Person, date: Date, why: &'static str, fa
 pub(crate) const FEW_LAND: &str = "few who leave his level land in Division I";
 pub(crate) const MANY_LAND: &str = "players who leave his level land in Division I";
 
+/// The lean event of a man far from a family that wanted him close.
+pub(crate) const FAR_OFF: &str = "a long way from his family";
+
 /// The lean event a head coach's departure leaves on his players.
 pub(crate) const COACH_GONE: &str = "his head coach is gone";
 
@@ -4567,10 +4570,11 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
                     buried,
                 );
                 lean_push(p, date, if comp >= 1.0 { "his competitiveness" } else { "content where he is" }, comp);
-                // Far from home with a family that wanted him close: homesickness.
+                // Far from home with a family that wanted him close. (A
+                // homesick spell is an event of its own, `folk::life`.)
                 let miles = geo::miles(p.home_state, programs[c].state);
                 if miles > 900.0 && p.family.own_wants.close_to_home > 0.25 {
-                    lean_push(p, date, "homesick, far from home", 1.12);
+                    lean_push(p, date, FAR_OFF, 1.12);
                 }
                 if div != Division::FBS
                     && let Some(k) = land[div as usize]

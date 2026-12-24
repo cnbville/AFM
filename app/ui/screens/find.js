@@ -372,7 +372,10 @@ function frTable(x, st, views) {
   const body = x.rows.map((r) => `<tr class="${picked.has(r.id) ? "on" : ""}"><td class="tick"><input type="checkbox" data-act="fr-tick" data-id="${r.id}" ${picked.has(r.id) ? "checked" : ""} aria-label="Tick ${esc(r.name)}"></td>${cols.map((c) => `<td class="${c.r ? "num" : ""}${c.wrap ? " wrap" : ""}">${c.f(r)}</td>`).join("")}</tr>`).join("");
   const from = x.page * 50 + 1, to = x.page * 50 + x.rows.length;
   const pager = `<div class="fr-more"><span>${x.rows.length ? `${numText(from)}-${numText(to)} of ${esc(x.count_text)}` : "Nobody matches"} · 50 a page</span><span>${x.page > 0 ? '<button class="fr-chipbtn" data-act="fr-page" data-d="-1">Previous 50</button>' : ""}${x.page + 1 < x.pages ? `<button class="fr-chipbtn" data-act="fr-page" data-d="1">Next 50</button>` : ""}</span></div>`;
-  const empty = stEmpty("", `Nobody matches. ${x.unseen && !x.unseen_on ? `${frPlural(x.unseen, "kid")} your staff hasn't seen would: switch "Not seen" to Include, or ` : ""}take a filter off.`);
+  const hint = `Nobody matches. ${x.unseen && !x.unseen_on ? `${frPlural(x.unseen, "kid")} your staff hasn't seen would: switch "Not seen" to Include, or take` : "Take"} a filter off.`;
+  const conf = (x.confs || []).find((c) => String(c.k) === String(st.place));
+  const on = [st.pos !== "ALL" && esc(st.pos), st.place !== "" && st.place != null && esc(conf ? conf.name : STATE_NAMES[st.place] || st.place), st.q && `the search "${esc(st.q)}"`, st.sure !== "any" && { fair: "Fair or narrow reads", narrow: "Narrow reads only" }[st.sure], !x.default && x.filter_words && esc(x.filter_words)];
+  const empty = stFiltered("find", hint, on, () => Object.assign(st, { pos: "ALL", place: "", q: "", sure: "any", filters: null, sort: null, dir: 1, page: 0 })) || stEmpty("", hint);
   // The game pages the rows (50 at a time) and sorts them, and the room picks
   // its columns by view: the table's own search and picker stay off.
   const tickAll = x.rows.length ? `<input type="checkbox" data-act="fr-tickall" ${all ? "checked" : ""} aria-label="Tick every player on this page">` : "";

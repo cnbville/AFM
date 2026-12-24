@@ -416,4 +416,7 @@ document.addEventListener("change", (ev) => {
     hide();
   });
   document.addEventListener("scroll", hide, true);
+  // A page drawn again under a still mouse takes the bar away without a
+  // mouseout: the card goes with it.
+  new MutationObserver(() => { if (on && !on.isConnected) hide(); }).observe(document.documentElement, { childList: true, subtree: true });
 })();
