@@ -261,26 +261,30 @@ pub fn saves(g: &Game, args: &Value) -> Reply {
 /// a name no save has yet.
 pub fn on_load(g: &mut Game, path: &Path) {
     g.ours = None;
-    let was = g.world.as_ref().and_then(|w| w.career.as_ref()).map_or(String::new(), |c| c.save_name.clone());
+    let here = in_saves(&g.home, path);
+    let own = own_path(g);
+    let was = own.as_deref().map(setup::save_name).unwrap_or_default();
     papers::on_load(g, &was, path);
-    if !is_autosave(path)
-        && let Some(own) = own_path(g)
-    {
-        lane_faces::on_load_as(g, &own, path);
-    }
-    if !in_saves(&g.home, path) {
-        let name = if is_autosave(path) { was } else { setup::save_name(path) };
-        if !name.is_empty() {
-            let to = path_of(&g.home, &free_name(&g.home, &name));
-            set_name(g, &to);
+    if here && is_autosave(path) {
+        if let Some(own) = own.filter(|own| comes_before(own, path)) {
+            g.ours = Seen::now(&own);
         }
-    } else if !is_autosave(path) {
+        return;
+    }
+    // Before the career takes its new name: the pictures of the save it was.
+    if let Some(was) = &own {
+        lane_faces::on_load_as(g, was, path);
+    }
+    if here {
         set_name(g, path);
         g.ours = Seen::now(path);
-    } else if let Some(own) = own_path(g)
-        && comes_before(&own, path)
-    {
-        g.ours = Seen::now(&own);
+        return;
+    }
+    let stem = setup::save_name(path);
+    let name = if is_autosave(path) { was } else { stem };
+    if !name.is_empty() {
+        let to = path_of(&g.home, &free_name(&g.home, &name));
+        set_name(g, &to);
     }
 }
 
