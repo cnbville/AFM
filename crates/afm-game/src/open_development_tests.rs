@@ -41,6 +41,15 @@ fn open_development_career_commands_and_saved_week() {
     let job = call(&mut g, "jobs", json!({"level":"college"}))["jobs"][0]["ref"].clone();
     let mut args = json!({"name":"Test Coach","age":41,"background":"college_assistant","job":job,
                           "start":"head","seed":99,"open_development":true});
+    let mut invalid = args.clone();
+    invalid["open_development"] = json!("legacy");
+    for start in ["start_career", "start_career_seat"] {
+        assert!(g.call(start, &invalid).is_err());
+        g.world.as_mut().unwrap().options.yearly_growth = true;
+        assert!(g.call(start, &args).is_err());
+        assert!(g.world.as_ref().unwrap().career.is_none());
+        g.world.as_mut().unwrap().options.yearly_growth = false;
+    }
     let started = call(&mut g, "start_career_seat", args.clone());
     assert_eq!(started["open_development"], true);
     assert!(g.call("start_career_seat", &args).is_err());

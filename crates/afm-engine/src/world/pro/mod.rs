@@ -1951,6 +1951,7 @@ fn camp(w: &mut World, d: Date) {
     let seat_mine: std::collections::HashSet<usize> = w.seat_roster().iter().copied().collect();
     let mut kept_ctx: Vec<(u32, crate::development::SeasonContext)> = Vec::new();
     let defer = !w.options.yearly_growth;
+    let open_development = w.open_development();
     // The clubs' skill projects (the progression update, design item 16):
     // by pro season inside the step, the same room counts; your club's are
     // yours to set. NFL staffs run them as balanced staffs (proposed, not
@@ -2204,6 +2205,9 @@ fn camp(w: &mut World, d: Date) {
             room_time: room_time.get(&i).copied().unwrap_or(1.0),
             ..crate::development::SeasonContext::new(Level::NFL, clamp(coaching, 1.0, 20.0), role)
         };
+        if open_development {
+            p.player.learning.get_or_insert_default();
+        }
         if let Some(l) = &closing {
             crate::results::close(&mut p.player, l);
         }

@@ -1890,13 +1890,19 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         });
         let assignment = open.then(|| {
             let pair = focus.get(&i).copied().unwrap_or_else(|| (super::instruction::staff_drill(&p.player), None));
+            // A medical status takes precedence on the staff report, but
+            // cannot turn a missed voluntary week into attended instruction.
+            let away = own_time || absent || pr.status == super::prep::Status::Away
+                || (hurt && pw.books.iter().any(|b| b.voluntary)
+                    && !super::week::attends(&p.player, super::prep::key(w.options.seed as u64, d)));
             let instruction = super::instruction::Instruction::from_week(&mine, &pw.neutral, role, camp, mins)
-                .restricted(hurt || pulled, absent || own_time);
-            let makeup = if hurt && !absent && !pulled && !own_time && plan.recovery > 0 {
+                .restricted(hurt || pulled, away);
+            let makeup = if hurt && !away && !pulled && plan.recovery > 0 && p.player.train.pending() {
                 let healthy = own_week(&pw.week, &plan, false, false);
-                let injury = w.training.hurt_on(id, d).filter(|h| h.from <= d).and_then(|h| h.kind);
+                let injury = w.training.hurt_on(id, d).filter(|h| h.from <= d);
                 super::instruction::recovery_slot(&healthy, &mine, &pw.neutral, &pw.books, role, camp)
-                    .and_then(|slot| slot.plan(&p.player, injury, plan.recovery, pair))
+                    .filter(|slot| injury.is_some_and(|h| slot.before_return(d, h.until)))
+                    .and_then(|slot| slot.plan(&p.player, injury.and_then(|h| h.kind), plan.recovery, pair))
             } else { None };
             (pair, instruction, makeup)
         });

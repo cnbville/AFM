@@ -641,8 +641,10 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 let drill = (super::instruction::staff_drill(&p.player), None);
                 let instruction = open_role.map(|r| r.instruction).unwrap_or_default()
                     .restricted(out, absent || sport.is_some());
-                let kind = others_hurt.get(&p.player.id).and_then(|h| h.1);
-                let makeup = restricted.and_then(|r| r.recovery).and_then(|slot| slot.plan(&p.player, kind, 2, drill));
+                let injury = others_hurt.get(&p.player.id);
+                let makeup = restricted.and_then(|r| r.recovery)
+                    .filter(|slot| injury.is_some_and(|h| slot.before_return(d, h.0)))
+                    .and_then(|slot| slot.plan(&p.player, injury.and_then(|h| h.1), 2, drill));
                 (drill, instruction, makeup)
             });
             let load = restricted.map_or(load, |r| r.out_load)

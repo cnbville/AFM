@@ -82,6 +82,7 @@ impl Instruction {
 /// This is shared by players with the same practice calendar and role.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct RecoverySlot {
+    day_offset: i32,
     ordinary: Instruction,
     released: ReleasedPractice,
     film_load: f64,
@@ -118,7 +119,7 @@ pub(crate) fn recovery_slot(
         next.days[i].periods.push(Period::new(Kind::Film, 15, Gear::None, Contact::Air));
         if !check_week(books, &next).is_empty() { continue; }
         let film_load = load(&next) - load(restricted);
-        let mut slot = RecoverySlot { ordinary, released, film_load, lift: None };
+        let mut slot = RecoverySlot { day_offset: i as i32, ordinary, released, film_load, lift: None };
         fallback.get_or_insert(slot);
         if !staff_lift || released.minutes() < 30 { continue; }
         next.days[i].periods.push(Period::new(Kind::WeightRoom, 15, Gear::None, Contact::Air));
@@ -135,6 +136,11 @@ pub(crate) fn recovery_slot(
 }
 
 impl RecoverySlot {
+    /// An injury ending earlier in the week cannot free a later practice.
+    pub(crate) fn before_return(self, monday: crate::calendar::Date, back: crate::calendar::Date) -> bool {
+        monday.add(self.day_offset) < back
+    }
+
     pub(crate) fn plan(self, p: &Player, kind: Option<InjuryKind>, choice: u8,
                        assigned: (Attr, Option<Attr>)) -> Option<Makeup> {
         use InjuryKind::*;

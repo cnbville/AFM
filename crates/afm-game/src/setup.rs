@@ -970,13 +970,22 @@ fn profile(args: &Value) -> Profile {
     }
 }
 
-/// Only called by the two guarded new-career flows. An absent flag preserves
-/// the original development model, including on pre-existing library worlds.
-pub(crate) fn development_at_start(w: &mut World, args: &Value) {
+/// Check before taking the job so an unsupported choice leaves the world fresh.
+pub(crate) fn development_choice(w: &World, args: &Value) -> Result<bool, String> {
+    match args.get("open_development") {
+        None | Some(Value::Bool(false)) => Ok(false),
+        Some(Value::Bool(true)) if w.options.yearly_growth => {
+            Err("Open development needs a world with weekly practice. Choose another world or turn it off.".into())
+        }
+        Some(Value::Bool(true)) => Ok(true),
+        _ => Err("Unknown player development option.".into()),
+    }
+}
+
+pub(crate) fn development_at_start(w: &mut World, open: bool) {
     if let Some(career) = &mut w.career {
-        career.open_development = !w.options.yearly_growth
-            && args.get("open_development").and_then(Value::as_bool) == Some(true);
-        if career.open_development {
+        career.open_development = open;
+        if open {
             for person in w.people.iter_mut() {
                 person.player.learning.get_or_insert_default();
             }
@@ -988,6 +997,7 @@ pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     if w.career.is_some() {
         return Err("This world already has a career. Open a library world to start another.".into());
     }
+    let open = development_choice(w, args)?;
     let you = you_from(w, args)?;
     let t = crate::views::TeamRef::from_args(w, args.get("job").unwrap_or(&Value::Null))?;
     let job = match t {
@@ -998,7 +1008,7 @@ pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     };
     let seed = career_seed(args);
     w.start_career(&you, job, seed);
-    development_at_start(w, args);
+    development_at_start(w, open);
     let (own, stops) = crate::lane_frontoffice::setup::own_school_and_stops(w, args);
     road_ties(w, args, own, &stops);
     Ok(())

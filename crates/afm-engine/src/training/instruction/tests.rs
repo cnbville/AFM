@@ -143,12 +143,43 @@ fn open_development_all_positions_two_points_and_year_close() {
 }
 
 #[test]
+fn open_development_results_remain_evidence_without_another_payment() {
+    use crate::results::{Ledger, Man, Mode, Read, apply as apply_result};
+    let mut p = prospect(Position::WR, 49);
+    let mut legacy = p.clone();
+    legacy.learning = None;
+    let before = (p.attributes, p.ceilings);
+    let mut ledger = Ledger::default();
+    let mut previous = Ledger::default();
+    for practice in [true, false] {
+        let man = Man {
+            reads: vec![(Read::Separation, 36.0, 120.0)],
+            snaps: if practice { 0 } else { 60 },
+            practice,
+            ..Default::default()
+        };
+        apply_result(&mut p, &mut ledger, &man, Level::FBS, &Mode::default());
+        apply_result(&mut legacy, &mut previous, &man, Level::FBS, &Mode::default());
+    }
+    assert_eq!(ledger.games, 1);
+    assert_eq!(ledger.reads.len(), 1);
+    assert_eq!(ledger.reads[0].n, previous.reads[0].n);
+    assert_eq!(ledger.reads[0].np, previous.reads[0].np);
+    assert_eq!(ledger.reads[0].applied, 0.0);
+    assert_eq!((p.attributes, p.ceilings), before);
+    assert_ne!(legacy.attributes.get(Attr::RouteRunning), before.0.get(Attr::RouteRunning));
+}
+
+#[test]
 fn open_development_restrictions_and_return() {
     let weeks = calendar(Role::Starter);
     let mut p = prospect(Position::EDGE, 44);
     let s = weeks.iter().find(|s| s.slot.is_some_and(|v| v.lift.is_some())).expect("a legal recovery day");
     let pair = (Attr::FinesseRush, Some(Attr::PlayRecognition));
     let plan = |kind, choice| s.slot.unwrap().plan(&p, kind, choice, pair);
+    let slot = s.slot.unwrap();
+    assert!(!slot.before_return(s.day, s.day.add(slot.day_offset)));
+    assert!(slot.before_return(s.day, s.day.add(slot.day_offset + 1)));
     assert!(plan(None, 2).is_none());
     assert!(plan(Some(InjuryKind::Concussion), 2).is_none());
     assert!(plan(Some(InjuryKind::Knee), 0).is_none());
