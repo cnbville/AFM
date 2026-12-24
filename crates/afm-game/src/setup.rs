@@ -529,6 +529,8 @@ pub fn options(w: &World) -> Value {
         // Data for the screen's age sums (your birth date against the world's day).
         "today_iso": afm_engine::calendar::iso(w.today),
         "year": w.today.year(),
+        // A summer world: the morning a pro job starts, once it has played on.
+        "pro_start": pro_start(w).map(afm_engine::calendar::iso),
         "backgrounds": BACKGROUNDS.iter().map(|b| {
             let (r, floor) = starting(b, None);
             let locked: f64 = r.iter().zip(&floor).filter(|(_, f)| **f > 1.0).map(|(v, _)| v).sum();
@@ -970,10 +972,34 @@ fn profile(args: &Value) -> Profile {
     }
 }
 
+/// The morning a job with a pro club starts in a summer world: the next
+/// 1 January (summer start question 4, Cain 2026-12-18 and 23: "it was only
+/// meant to have NCAA on summer"). The NFL and the other pro leagues hire
+/// their coaches in the winter, so the world plays on to that day first
+/// (`jobs::play_on`) and the career starts from the played-on world. None in
+/// a world that stands on any other day: its jobs start that morning.
+pub fn pro_start(w: &World) -> Option<afm_engine::calendar::Date> {
+    (w.career.is_none() && afm_engine::world::staff::interim::summer(w))
+        .then(|| afm_engine::calendar::Date::ymd(w.today.year() + 1, 1, 1))
+}
+
+/// Whether the job the page picked (its `kind`, a ground zero club's too)
+/// can start on the world's day, or why not.
+pub(crate) fn starts_today(w: &World, job: &Value) -> Result<(), String> {
+    let kind = job.get("kind").and_then(Value::as_str).unwrap_or("");
+    match pro_start(w) {
+        Some(d) if matches!(kind.trim_start_matches("gz_"), "nfl" | "other") => {
+            Err(format!("Pro clubs hire in the winter: play this world on to {} first.", date_text(d)))
+        }
+        _ => Ok(()),
+    }
+}
+
 pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     if w.career.is_some() {
         return Err("This world already has a career. Open a library world to start another.".into());
     }
+    starts_today(w, args.get("job").unwrap_or(&Value::Null))?;
     let you = you_from(w, args)?;
     let t = crate::views::TeamRef::from_args(w, args.get("job").unwrap_or(&Value::Null))?;
     let job = match t {

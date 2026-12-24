@@ -223,3 +223,78 @@ fn the_first_summer_morning() {
     read(&calls, &drawn, "report day, loaded");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A pro job picked in a summer world (summer start question 4): the job
+/// says the day it starts, can't be taken in July, and is taken on 1 January
+/// 2026 in the world played on, with the 2025 season behind it.
+#[test]
+fn a_pro_job_in_a_summer_world_starts_on_new_years_day() {
+    let dir = std::env::temp_dir().join(format!("afm-summer-pro-{}", std::process::id()));
+    let mut g = afm_game::Game::new(dir.clone());
+    common::summer_world(&mut g);
+    assert_eq!(ok(&mut g, "setup", json!({}))["pro_start"], "2026-01-01");
+    let you = json!({ "name": "Sam Hollis", "age": 46, "background": "college_assistant", "seed": 3 });
+    let take = |job: &Value, start: &str| {
+        let mut a = you.clone();
+        a["job"] = job.clone();
+        a["start"] = json!(start);
+        a["role"] = json!("oc");
+        a
+    };
+    let club = ok(&mut g, "jobs", json!({ "level": "nfl" }))["jobs"][0]["ref"].clone();
+    let other = ok(&mut g, "jobs", json!({ "level": "other" }))["jobs"][0]["ref"].clone();
+    let market = ok(&mut g, "gz_jobs", json!({ "level": "nfl" }))["jobs"][0]["ref"].clone();
+    for (cmd, a) in [
+        ("start_career", take(&club, "head")),
+        ("start_career_seat", take(&club, "head")),
+        ("start_career_seat", take(&club, "assistant")),
+        ("start_career_seat", take(&other, "head")),
+        ("start_career_seat", take(&market, "ground")),
+    ] {
+        let e = g.call(cmd, &a).expect_err("no pro job starts in July");
+        assert!(e.contains("Pro clubs hire in the winter"), "{cmd} {a}: {e}");
+    }
+    assert!(g.world.as_ref().unwrap().career.is_none());
+
+    // The world plays on to 1 January beside the game, as its own world.
+    let worlds = dir.join("worlds");
+    std::fs::create_dir_all(&worlds).unwrap();
+    let summer = worlds.join("world-2025-seed31-1y-takeover.afmworld");
+    afm_game::setup::write(g.world.as_ref().unwrap(), &summer).unwrap();
+    let r = ok(&mut g, "play_on", json!({ "path": summer.display().to_string() }));
+    assert_eq!(r["name"], "world-2025-seed31-1y-takeover-jan2026");
+    let done = loop {
+        let j = ok(&mut g, "job", json!({}));
+        if j["finished"] == true {
+            break j;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    };
+    assert!(done["error"].is_null(), "{done}");
+    ok(&mut g, "open_world", json!({ "path": done["path"] }));
+    {
+        let w = g.world.as_ref().unwrap();
+        assert_eq!(w.today, Date::ymd(2026, 1, 1));
+        assert_eq!((w.year, w.options.start_year, w.options.history_years), (2025, 2026, 2));
+        assert_eq!(w.history_left(), 0);
+    }
+    assert!(ok(&mut g, "setup", json!({}))["pro_start"].is_null());
+    let jobs = ok(&mut g, "jobs", json!({ "level": "nfl" }));
+    let file = jobs["jobs"].as_array().unwrap().iter().find(|j| j["ref"] == club).unwrap();
+    let games: u32 = file["record"].as_str().unwrap().split('-').map(|n| n.parse::<u32>().unwrap()).sum();
+    assert!(games >= 15, "the 2025 season is on his record: {file}");
+    let st = ok(&mut g, "start_career_seat", take(&club, "head"));
+    assert_eq!(st["seat"]["role"], "Head coach", "{st}");
+    ok(&mut g, "day", json!({}));
+
+    // Played on once: the 1 January world has no summer left to play from.
+    let e = g.call("play_on", &json!({ "path": done["path"] })).unwrap_err();
+    assert!(e.contains("already stands on 1 January"), "{e}");
+    // The summer world is as it was: a college job there still starts in July.
+    ok(&mut g, "open_world", json!({ "path": summer.display().to_string() }));
+    let college = ok(&mut g, "jobs", json!({ "level": "college" }))["jobs"][0]["ref"].clone();
+    ok(&mut g, "start_career_seat", take(&college, "head"));
+    let w = g.world.as_ref().unwrap();
+    assert_eq!((w.today.year(), w.today.month()), (2025, 7));
+    let _ = std::fs::remove_dir_all(&dir);
+}
