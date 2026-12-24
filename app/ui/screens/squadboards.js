@@ -434,7 +434,7 @@ function sbDepthPage(x, cur) {
     actions: field ? links : "",
     goto: field ? "" : links,
   });
-  const next = x.plan ? `<span><span class="sb-lbl">Fall ${x.plan.fall}</span> <small>Your plan</small></span>` : x.next ? `<span><span class="sb-lbl">Next game</span> ${x.next.home ? "vs" : "at"} ${teamChip(x.next.opp, 18)} <small>${esc(x.next.date || "")}${x.next.in != null ? ` · ${sbPlural(x.next.in, "day")}` : ""}</small></span>` : `<span class="sb-dim">No game ahead this season.</span>`;
+  const next = x.plan ? `<span><span class="sb-lbl">Fall ${x.plan.fall}</span> <small>Your plan</small></span>` : x.next ? `<span><span class="sb-lbl">Next game</span> ${esc(x.next.at)} ${teamChip(x.next.opp, 18)} <small>${esc(x.next.date || "")}${x.next.in != null ? ` · ${sbPlural(x.next.in, "day")}` : ""}</small></span>` : `<span class="sb-dim">No game ahead this season.</span>`;
   const last = x.last_game ? `<span><span class="sb-lbl">Last game</span> ${esc(x.last_game.opp)} <small>${x.last_game.score[0]}-${x.last_game.score[1]} · ${esc(x.last_game.date)}</small></span>` : "";
   const actions = x.yours ? `<button class="st-btn small glass" data-act="sbreset" data-form="${esc(x.form)}"${x.plan ? ` data-plan="${x.plan.offset}"` : ""}>${x.plan ? "Reset this year to my chart" : "Give it back to the staff"}</button>` : "";
   const native = sbField(x.level, LOS, YD, def ? null : LOS - 10 * YD) + plates;

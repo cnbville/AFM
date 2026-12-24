@@ -662,6 +662,11 @@ a.rc-main:hover { background: var(--fill-1); }
 .bk-t b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .bk-t.won { background: var(--fill-1); font-weight: 700; }
 .bk-t .st-mark { --s: 18px; }
+.bk-t.mine { box-shadow: inset 2px 0 0 var(--gold); }
+.bk-seed { min-width: 16px; font-style: normal; font-size: 11px; text-align: right; color: var(--fg3); font-variant-numeric: tabular-nums; }
+.bk-game.bye { background: none; opacity: .75; }
+.bk-game small { padding: 0 6px; line-height: 1.35; }
+.bk-more { margin: 22px 0 10px; }
 
 /* ---------- history ---------- */
 .books { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }

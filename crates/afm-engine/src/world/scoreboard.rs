@@ -822,7 +822,14 @@ fn chase_when(w: &World, code: &str) -> (&'static str, Option<Date>, &'static st
         }
         "L7" => ("Each year", None, "after the season"),
         "L9" => ("Each year", None, "with the donors"),
-        "L10" => ("Selection day", Some(upcoming(w, |y| y.selection_day)), ""),
+        // The day of the season the card reads, past or to come.
+        "L10" => {
+            let season = match w.seat_team() {
+                Some((Level::College, p)) => crate::world::legacy::college::resume_season(w, p),
+                _ => w.year,
+            };
+            ("Selection day", Some(w.season_dates(season).selection_day), "")
+        }
         "L12" => ("The state playoffs", None, "November"),
         "L14" => ("Each year", None, "the feeders' seasons"),
         "L15" => ("When a job opens", None, ""),

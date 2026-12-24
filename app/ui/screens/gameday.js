@@ -1049,10 +1049,10 @@
     const half = (() => { const p = g.snaps.find((x) => x.q === "Q3"); return p ? [p.n] : []; })();
     const sideTeam = (k) => (k === 0 ? g.home : g.away);
     const hero = `<div class="st-room gp-room"><i></i><i></i><i></i><div class="gp-hero">
-      <div class="st-label">${esc(g.date)} · ${esc(g.level)}${g.overtime ? " · overtime" : ""}${g.mine != null ? " · your game" : ""}</div>
+      <div class="st-label">${esc(g.date)} · ${esc(g.level)}${g.overtime ? " · overtime" : ""}${g.mine != null ? " · your game" : ""}</div>${g.name || g.place ? `<div class="gp-named">${[g.name, g.place].filter(Boolean).map(esc).join(" · ")}</div>` : ""}
       <div class="gp-score">
         <a class="gp-team ${won(1) ? "won" : ""}" ${teamGo(g.away)}>${mark(g.away, 60)}<b>${esc(w.name)}</b></a><span class="gp-pts ${won(1) ? "won" : ""}">${w.score}</span>
-        <span class="gp-at">at</span>
+        <span class="gp-at">${g.neutral ? "vs" : "at"}</span>
         <span class="gp-pts ${won(0) ? "won" : ""}">${h.score}</span><a class="gp-team ${won(0) ? "won" : ""}" ${teamGo(g.home)}><b>${esc(h.name)}</b>${mark(g.home, 60)}</a>
       </div>
       ${g.line && (g.line.words || g.line.crowd) ? `<div class="gp-line">${g.line.words ? `<span><span class="st-label">The line</span> ${esc(g.line.words)}${g.line.against ? ` · <b>${esc(g.line.against)}</b>` : ""}</span>` : ""}${g.line.crowd ? `<span><span class="st-label">Crowd</span> ${numText(g.line.crowd)}</span>` : ""}</div>` : ""}

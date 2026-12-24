@@ -246,7 +246,7 @@ function hb8Card(c) {
 // interim: the staff that got it there prepares and calls them, and you run
 // everything else. Home and game day say so.
 function hbInterim(x, big) {
-  const next = x.next ? `${x.next.home ? "vs" : "at"} ${esc((x.next.opp && x.next.opp.name) || "")}${x.next.date ? `, ${esc(x.next.date)}` : ""}${x.next.name ? ` · ${esc(x.next.name)}` : ""}` : "";
+  const next = x.next ? `${esc(x.next.at)} ${esc((x.next.opp && x.next.opp.name) || "")}${x.next.date ? `, ${esc(x.next.date)}` : ""}${x.next.name ? ` · ${esc(x.next.name)}` : ""}` : "";
   const yours = big ? `<ul class="hb8-int-list">${x.yours.map((y) => `<li>${esc(y)}</li>`).join("")}</ul>` : "";
   return `<section class="sl hb8 hb8-int" aria-label="Interim on the sideline">
     <div class="hb8-ch"><div><div class="st-label">Interim on the sideline${next ? ` · next: ${next}` : ""}</div>

@@ -132,7 +132,7 @@ pub(crate) struct Bracket {
 }
 
 /// The standard seed order of a bracket of `n` (a power of two): 1 v n, ...
-fn seed_order(n: usize) -> Vec<usize> {
+pub(super) fn seed_order(n: usize) -> Vec<usize> {
     let mut v = vec![1usize];
     while v.len() < n {
         let m = v.len() * 2;
@@ -292,7 +292,6 @@ pub(crate) fn keep_for_next_year(c: &mut CollegeSeason) {
     c.book = HashMap::new();
     c.out = HashMap::new();
     c.polls = Vec::new();
-    c.brackets = Vec::new();
     c.credited = Vec::new();
     c.awards = Vec::new();
     c.bowl_teams = HashSet::new();
@@ -1439,15 +1438,7 @@ fn rounds_from_final(cs: &CollegeSeason, k: usize) -> u8 {
 /// A playoff game's round, from the rounds left in its bracket.
 fn playoff_round(cs: &CollegeSeason, k: usize) -> Option<&'static str> {
     let b = cs.brackets.iter().find(|b| b.pending.contains(&k))?;
-    let left = b.slots.len().trailing_zeros() as usize;
-    Some(match left {
-        1 => "final",
-        2 => "semifinal",
-        3 => "quarterfinal",
-        l if l >= b.dates.len() => "first round",
-        l if l + 1 == b.dates.len() => "second round",
-        _ => "third round",
-    })
+    Some(super::postseason::round_word(b.slots.len().trailing_zeros() as usize, b.dates.len()))
 }
 
 /// Posts a game's result: loud for marked and big games, a news line otherwise.
@@ -2444,14 +2435,6 @@ pub(crate) fn advance_brackets(w: &mut World) {
             }
             continue;
         }
-        // Rounds the bracket skipped (all byes) don't use a date.
-        let left = b.slots.len().trailing_zeros() as usize;
-        let total = b.dates.len();
-        let date_round = total.saturating_sub(left);
-        let dates = b.dates.get(date_round).cloned().unwrap_or_else(|| vec![w.today.add(7)]);
-        let names = b.names.get(date_round).cloned().unwrap_or_default();
-        let neutral = date_round >= b.neutral_from;
-        let final_round = b.slots.len() == 2;
         let mut gi = 0;
         let chunks: Vec<(Option<usize>, Option<usize>)> = b.slots.chunks(2).map(|c| (c[0], c[1])).collect();
         for (x, y) in chunks {
@@ -2459,23 +2442,16 @@ pub(crate) fn advance_brackets(w: &mut World) {
             // The higher seed hosts until the neutral rounds.
             let (home, away) =
                 if b.seed.get(&x).unwrap_or(&99) <= b.seed.get(&y).unwrap_or(&99) { (x, y) } else { (y, x) };
-            let date = dates[gi % dates.len()];
-            // A state bracket's final is a playoff game by name, never the
-            // division's national title game.
-            let national_final = final_round && !b.state;
-            let kind = if national_final { GameKind::Title } else { GameKind::Playoff((date_round + 1) as u8) };
-            let mut g = Game::new(date, home, away, b.division, kind);
-            g.kickoff = if national_final { (20, 0) } else { (12 + 4 * (gi as u16 % 3), 0) };
-            if b.state {
-                g.name = names.get(gi).copied();
-            } else if neutral {
-                g.name = names.get(gi).copied();
-                g.site = Some(neutral_site(g.name, b.division, cs.year));
-            }
+            // The round's day, name and site, the same the bracket page
+            // shows before the teams are known.
+            let berth = b.berth(b.slots.len(), gi, cs.year);
+            let mut g = Game::new(berth.date.unwrap_or(w.today.add(7)), home, away, b.division, berth.kind);
+            g.kickoff = berth.kickoff;
+            g.name = berth.name;
+            g.site = berth.site;
             new_games.push((bi, g));
             gi += 1;
         }
-        let _ = left;
     }
     for (bi, g) in new_games {
         cs.games.push(g);
@@ -2497,7 +2473,7 @@ pub(crate) fn advance_brackets(w: &mut World) {
 }
 
 /// Where a neutral playoff game is played.
-fn neutral_site(name: Option<&'static str>, division: Division, season: i32) -> Site {
+pub(super) fn neutral_site(name: Option<&'static str>, division: Division, season: i32) -> Site {
     if let Some(n) = name
         && let Some(b) = BOWLS.iter().find(|b| b.name == n)
     {
@@ -4643,7 +4619,8 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
         }
         LeanCheck::Bowls => {
             let Some(cs) = w.college.as_ref() else { return };
-            let bowl = cs.bowl_teams.clone();
+            // A bye team plays on too: its first game is set a round later.
+            let bowl: HashSet<usize> = (0..w.programs.len()).filter(|&t| super::postseason::picked(cs, t)).collect();
             for p in w.people.iter_mut() {
                 if p.stage != Stage::College || p.cal.lean <= 0.0 {
                     continue;

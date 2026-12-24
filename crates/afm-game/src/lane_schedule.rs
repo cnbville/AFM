@@ -762,6 +762,18 @@ fn schedule(w: &World, t: TeamRef, want: Option<i32>) -> Value {
             }
             rows.push(r);
         }
+        if let TeamRef::College(c) = t
+            && Some(p.year) == this
+        {
+            if mine && let Some(choice) = title_choice(w, c) {
+                rows.push(choice);
+            }
+            // The playoff round it waits for, in its place at the end.
+            if let Some(mut road) = views::road(w, t) {
+                road["kind"] = json!("road");
+                rows.push(road);
+            }
+        }
         totals_v = totals(p, level);
         sos_v = p.sos.as_ref().filter(|s| s.of > 0 && s.wins + s.losses + s.ties > 0).map_or(Value::Null, |s| {
             let n = s.wins + s.losses + s.ties;
@@ -838,6 +850,29 @@ fn schedule(w: &World, t: TeamRef, want: Option<i32>) -> Value {
         "can_scout": w.seat_team().is_some_and(|(l, _)| l == level),
         "release": views::date_text(w.dates.schedule_release),
     })
+}
+
+/// Your title game as a choice, under its game (2027 on, a Group of 6 team
+/// in playoff contention): what it means, the staff's read, the day it
+/// closes, and its letter, whose answers the row takes.
+fn title_choice(w: &World, p: usize) -> Option<Value> {
+    use crate::lane_core::mail::act::DECLINE_TITLE;
+    let staff_out = w.title_game_choice(p)?;
+    let by = w.dates.conference_championships.add(-1);
+    let mail = w.career.as_ref().and_then(|c| {
+        c.desk.mails.iter().rev().find(|m| {
+            m.answers.iter().any(|a| a.act == DECLINE_TITLE && a.target as usize == p)
+                && m.date >= w.dates.conference_championships.add(-14)
+        })
+    });
+    Some(json!({
+        "kind": "choice",
+        "by": views::date_text(by),
+        "read": if staff_out { "Your staff would turn it down." } else { "Your staff would play it." },
+        "mail": mail.map(|m| m.id.to_string()),
+        "answers": mail.map_or(Vec::new(), |m| m.answers.iter().map(|a| json!({ "label": a.label, "does": a.does })).collect::<Vec<_>>()),
+        "answered": mail.and_then(|m| m.answered),
+    }))
 }
 
 /// A season the world no longer holds game by game: its line in the book.

@@ -173,7 +173,7 @@ fn postseason(w: &World, team: Team, season: i32) -> Reading {
     match team {
         Team::College(p) => match college_of(w, season) {
             Some(cs) => {
-                let picked = cs.bowl_teams.contains(&p);
+                let picked = crate::world::postseason::picked(cs, p);
                 let banned = cs.banned.get(p).copied().unwrap_or(false);
                 let selection = on_dates(w, season, |y| y.selection_day);
                 if picked || banned || w.today > selection {

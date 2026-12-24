@@ -101,6 +101,7 @@ pub mod playbook;
 pub(crate) mod polls;
 pub mod portal_day;
 pub(crate) mod portal_room;
+pub mod postseason;
 pub mod power;
 pub mod pro;
 pub mod program;
