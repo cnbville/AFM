@@ -839,6 +839,34 @@ pub fn hs_penalties(code: &str) -> HsPenalties {
     HS_PENALTIES.get(code).copied().unwrap_or(HS_PENALTIES_USUAL)
 }
 
+/// Whether a state lets a public high school's team have a coach who isn't
+/// a teacher or another employee of the school (a walk-on).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HsWalkOns {
+    Allowed,
+    /// Only when no certified teacher can take the job (New York).
+    LastResort,
+    /// Never: its coaches are the school's full-time employees (Texas).
+    No,
+}
+
+static HS_WALK_ONS: LazyLock<HashMap<String, HsWalkOns>> = LazyLock::new(|| {
+    let t = Table::parse(HS_STATES_CSV);
+    let (state, col) = (t.col("state"), t.col("walk_on"));
+    let rule = |v: &str| match v {
+        "no" => HsWalkOns::No,
+        "last" => HsWalkOns::LastResort,
+        _ => HsWalkOns::Allowed,
+    };
+    t.rows.iter().map(|r| (r[state].clone(), rule(r[col].trim()))).collect()
+});
+
+/// A state's rule on walk-on coaches at its public high schools
+/// (`hs_states.csv`, `walk_on`).
+pub fn hs_walk_ons(code: &str) -> HsWalkOns {
+    HS_WALK_ONS.get(code).copied().unwrap_or(HsWalkOns::Allowed)
+}
+
 /// The first football season a state's high school players could earn NIL
 /// money (minor bug B19): California first, in 2021; the year each
 /// association or legislature allowed it, from the `hs_nil_from` column
