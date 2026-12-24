@@ -367,6 +367,8 @@ pub fn name_of(w: &World, id: u32, name: &dyn Fn(u32, &str) -> String) -> String
 /// (`class_room`), in your board's order.
 fn waiting_now(w: &World, j: usize) -> Vec<u32> {
     let room = class_room(w, j);
+    // Each school's line and room once for all of them.
+    let _paid = rec::PaidScope::open(w);
     w.front_office
         .college
         .board
