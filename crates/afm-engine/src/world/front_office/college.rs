@@ -5490,6 +5490,8 @@ mod tests {
     fn a_morning_reads_every_school_once_for_the_whole_board() {
         let (mut w, j) = world(true);
         let (_, room, ids) = eager(&mut w, j, rec::OVER_PLAN + 5);
+        // The desk is this program's, as the career's first day sets it.
+        w.front_office.college.program = Some(j);
         for &id in &ids {
             offer(&mut w, id).unwrap();
         }
