@@ -806,6 +806,7 @@ pub(crate) fn set_ad(w: &mut World, prog: usize, set: Vec<motives::Motive>) {
                 met: None,
                 set_on: w.today,
                 talk: true,
+                tier: 0,
             });
         }
     }

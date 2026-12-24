@@ -8,9 +8,11 @@
 use crate::calendar::Date;
 use crate::calendar::infractions::{Body, Grade, RuleId};
 use crate::world::World;
+use crate::world::bar::Rung;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
 use crate::world::folk::Team;
+use crate::world::folk::bar_goals;
 use crate::world::folk::boss::{self, Goal, GoalKind};
 use crate::world::folk::scene::{self, Kind};
 use crate::world::infractions::case::{self, Class, Stage, Steps};
@@ -224,14 +226,14 @@ fn a_closed_postseason_comes_off_what_your_boss_asks() {
     let season = w.dates.season;
     assert!(w.today < w.dates.fall_camp && w.today.year() == season, "before its season");
     w.folk.goals.clear();
-    for kind in [GoalKind::Postseason, GoalKind::Title, GoalKind::Crowds] {
-        w.folk.goals.push(Goal { kind, season, deal: 0, met: None, set_on: w.today, talk: false });
+    for kind in [GoalKind::Postseason, GoalKind::Title, GoalKind::Reach(Rung::Playoffs), GoalKind::Crowds] {
+        w.folk.goals.push(Goal { kind, season, deal: 0, met: None, set_on: w.today, talk: false, tier: 0 });
     }
-    assert!(boss::hold_to_ban(&mut w).is_empty() && w.folk.goals.len() == 3, "no ban, nothing changes");
+    assert!(boss::hold_to_ban(&mut w).is_empty() && w.folk.goals.len() == 4, "no ban, nothing changes");
     assert_eq!(arrive::asked_instead(&w, Team::College(j)), None);
     w.programs[j].era.ban_until = season;
     let off = boss::hold_to_ban(&mut w);
-    assert_eq!(off.len(), 2, "{off:?}");
+    assert_eq!(off.len(), 3, "{off:?}");
     let kinds: Vec<GoalKind> = w.folk.goals.iter().map(|g| g.kind).collect();
     assert_eq!(kinds, vec![GoalKind::Crowds, GoalKind::Clean]);
     assert!(boss::hold_to_ban(&mut w).is_empty(), "once");
@@ -240,6 +242,13 @@ fn a_closed_postseason_comes_off_what_your_boss_asks() {
     let drawn = boss::draft_goals(&w, Team::College(j));
     assert!(drawn.contains(&GoalKind::Clean) && !drawn.contains(&GoalKind::Postseason), "{drawn:?}");
     assert!(!drawn.contains(&GoalKind::Title));
+    // Nor is a good or a special year one he can't have.
+    let above = boss::draft_all(&w, Team::College(j));
+    assert!(
+        above.iter().all(|(g, _)| bar_goals::rung(Team::College(j), *g)
+            .is_none_or(|r| !bar_goals::played_after(Team::College(j), r))),
+        "{above:?}"
+    );
     // The job's file says what still runs.
     let runs = arrive::disclose(&w, Org::Program(j), false);
     assert!(runs.iter().any(|l| l == &format!("No postseason through the {season} season.")), "{runs:?}");

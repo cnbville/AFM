@@ -21,6 +21,7 @@ use super::{
     Hand, Leverage, MARKET_BY, Part, WANTED, push, sum,
 };
 use crate::world::World;
+use crate::world::bar;
 use crate::world::coach::{Job, Role};
 use crate::world::folk::bonds::{self, Step};
 use crate::world::folk::boss::{self, AskKind, Pace};
@@ -259,7 +260,7 @@ fn case(w: &World, you: usize, job: Job, team: Team, b: &Cast, now: &Now, f: &mu
     }
     goals(w, f);
     if now.playing {
-        let bar = w.folk.goals.iter().filter(|g| g.season == w.year).find_map(|g| match g.kind {
+        let bar = w.folk.goals.iter().filter(|g| g.season == w.year && g.tier == 0).find_map(|g| match g.kind {
             boss::GoalKind::Wins(n) => Some(n),
             _ => None,
         });
@@ -302,8 +303,9 @@ fn case(w: &World, you: usize, job: Job, team: Team, b: &Cast, now: &Now, f: &mu
     }
 }
 
-/// His last two finished seasons here against what the job expects: at a
-/// college and a high school the review's read of what the roster should
+/// His last two finished seasons here against what the job expects: the
+/// program's bar (1.5 × the last and 0.7 × the one before). Where none is
+/// booked yet, at a college and a high school the review's read of what the roster should
 /// have won (`Coach::recent`, 1.5 × the last and 0.7 × the one before), at
 /// the NFL the owner's (the record, and half the last season against the
 /// roster), in another league the record. Plus is good for him; the factor
@@ -317,7 +319,15 @@ fn record(w: &World, team: Team, you: usize, here: &[facts::Season]) -> Option<(
     let vs = |i: usize| if i < two.len() && i < n { r[n - 1 - i] } else { 0.0 };
     let share = |s: &facts::Season| s.wins as f64 / (s.wins + s.losses).max(1) as f64;
     let on_record = 1.6 * (share(last) - 0.5) + 0.6 * before.map_or(0.0, |b| share(b) - 0.5);
+    // Against the program's bar where it keeps one (lane PB3), in win
+    // shares (`review::SHARE_HEAT` marks a season).
+    let booked = bar::book(w, team).map_or(&[][..], |b| &b.seasons[..]);
+    let over = |s: &facts::Season| {
+        booked.iter().rev().find(|m| m.year == s.year).and_then(|m| m.over()).map(|x| x / staff::review::SHARE_HEAT)
+    };
+    let on_bar = over(last).map(|x| 1.5 * x + 0.7 * before.and_then(over).unwrap_or(0.0));
     let read = match team {
+        _ if on_bar.is_some() => on_bar.unwrap_or(0.0),
         Team::College(_) | Team::High(_) => 1.5 * vs(0) + 0.7 * vs(1),
         Team::Nfl(_) => on_record + 0.5 * vs(0),
         Team::Other(_) => on_record,
@@ -334,6 +344,7 @@ fn record(w: &World, team: Team, you: usize, here: &[facts::Season]) -> Option<(
         (0.0, "about")
     };
     let bar = match (team, before.is_some()) {
+        _ if on_bar.is_some() => "what this program has lived up to",
         (Team::College(_) | Team::High(_), true) => "what his rosters should win",
         (Team::College(_) | Team::High(_), false) => "what his roster should win",
         _ => "what this job expects",
@@ -363,13 +374,16 @@ fn title(here: &[facts::Season]) -> Option<(f32, String)> {
     best
 }
 
-/// His last judged goals, when they were last season's or this one's.
+/// His last judged goals, when they were last season's or this one's: what
+/// he expected and missed counts against him, a good or a special year
+/// only for him (lane PB3).
 fn goals(w: &World, f: &mut Vec<Factor>) {
     let Some(s) = w.folk.goals.iter().filter(|g| g.met.is_some()).map(|g| g.season).max() else { return };
     if s < w.year - 1 {
         return;
     }
-    let judged = w.folk.goals.iter().filter(|g| g.season == s && g.met.is_some());
+    let counts = |g: &&boss::Goal| g.season == s && (g.met == Some(true) || (g.met == Some(false) && g.tier == 0));
+    let judged = w.folk.goals.iter().filter(counts);
     let (met, missed) = judged.fold((0, 0), |a, g| if g.met == Some(true) { (a.0 + 1, a.1) } else { (a.0, a.1 + 1) });
     if missed > met {
         push(f, Part::YourCase, GOALS_BY, format!("he missed {missed} of his {} goals for {s}", met + missed));

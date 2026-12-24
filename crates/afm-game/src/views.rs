@@ -3292,7 +3292,8 @@ pub(crate) fn possession(s: &afm_engine::game::stats::GameStats) -> [f64; 2] {
     use afm_engine::game::stats::PlayType;
     let mut top = [0.0; 2];
     for (i, r) in s.plays.iter().enumerate() {
-        if r.offense > 1 {
+        // College and high school overtime has no clock to hold the ball on.
+        if r.offense > 1 || r.clock >= crate::lane_boards::flow::UNTIMED {
             continue;
         }
         let end = match s.plays.get(i + 1) {

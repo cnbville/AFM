@@ -456,11 +456,26 @@ fn first_season_end(w: &World, i: usize) -> Date {
 
 /// The world's odds that coach `k` at program `j` is still in his job on
 /// `until` (`catalogue::stay`'s rule from the season's `Odds`, a year at a
-/// time), less when the head coach above him is on the hot seat.
+/// time), less when the head coach above him is on the hot seat or his job is
+/// talked about.
 pub fn coach_odds(w: &World, j: usize, k: usize, until: Date) -> f64 {
     let years = (w.today.days_to(until).max(30) as f64 / 365.0).clamp(0.1, 6.0);
-    let hot = w.programs.get(j).and_then(|p| p.head_coach).is_some_and(|h| crate::world::staff::hot_seat::on(w, h));
-    coach_year(w, k).powf(years) * if hot { 0.8 } else { 1.0 }
+    let head = w.programs.get(j).and_then(|p| p.head_coach);
+    coach_year(w, k).powf(years) * head.map_or(1.0, |h| seat_odds(w, h, 0.8, 0.9))
+}
+
+/// What head coach `h`'s seat takes off the odds: `on` when his boss has put
+/// him on it, `talk` when people only talk about his job after a season
+/// that left him in heat (`hot_seat::talked`).
+fn seat_odds(w: &World, h: usize, on: f64, talk: f64) -> f64 {
+    use crate::world::staff::hot_seat;
+    if hot_seat::on(w, h) {
+        on
+    } else if hot_seat::talked(w, h) {
+        talk
+    } else {
+        1.0
+    }
 }
 
 /// A coach's odds of keeping his job a year, from the season's `Odds`.
@@ -470,7 +485,7 @@ pub fn coach_year(w: &World, k: usize) -> f64 {
     let o = &w.folk.ai_promises.odds;
     let base = o.base.get(&code).copied().map_or(0.8, |x| x as f64);
     let rate = if job.role == Role::HeadCoach {
-        if crate::world::staff::hot_seat::on(w, k) { base * 0.6 } else { base }
+        base * seat_odds(w, k, 0.6, 0.8)
     } else {
         let cuts = o.heats.get(&code).map(Vec::as_slice).unwrap_or(&[]);
         if cuts.is_empty() {
