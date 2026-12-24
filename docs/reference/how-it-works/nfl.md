@@ -8,7 +8,7 @@ The undrafted share by status read over main 9d1872e on 2026-12-22 (no code chan
 
 One reader of a release's cost (`pro::release_cost`), a trade's cost for both clubs (`trades::trade_cost`) and the player's money tabs added over main b56e7af on 2026-12-24, before it merged.
 
-The man who took the quarterback's job after a benching first on the club's depth chart (`pro::order_depth`, `world/qb_job.rs`) added over main a5781b7 on 2026-12-24, before it merged. How it works: [match-engine.md](match-engine.md), "Who starts the week after a benching".
+The man who took the quarterback's job after a benching first on the club's depth chart (`pro::order_depth`, `world/qb_job.rs`) added over main a5781b7 on 2026-12-24, before it merged. How it works: [match-engine.md](match-engine.md), "Who starts the week after a benching" and "Changes between games".
 
 Your roster in season (`roster::cuts_made`, `to_squad`, `bring_back`, `squad::settlement`) added over main 7842e1d on 2026-12-23, before it merged.
 

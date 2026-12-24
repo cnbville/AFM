@@ -1149,7 +1149,7 @@ pub struct World {
     pub(crate) system_norms: systems::SystemNorms,
     /// Recruiting and portal records for trials (dynasty item 11 checks).
     pub recruiting_log: RecruitingLog,
-    next_person: u32,
+    pub(crate) next_person: u32,
     /// Section 4: today on the clock, this football year's real dates (from
     /// the day after one Super Bowl to the next) and last year's (for days
     /// that fall after its Super Bowl, like a 1990s signing day).
@@ -1420,6 +1420,10 @@ pub struct World {
     /// team (`qb_job`).
     #[serde(default)]
     pub qb_jobs: Vec<qb_job::Job>,
+    /// What each team's passers have done lately, for the staff's choice
+    /// between games (`qb_job`).
+    #[serde(default)]
+    pub qb_forms: qb_job::Forms,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -2093,6 +2097,7 @@ impl World {
             bars: Default::default(),
             led: Vec::new(),
             qb_jobs: Vec::new(),
+            qb_forms: Default::default(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).
