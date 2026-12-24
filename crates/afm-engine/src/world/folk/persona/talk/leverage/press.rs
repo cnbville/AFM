@@ -99,6 +99,10 @@ pub const QUIET_BY: f32 = 0.25;
 /// Your seat hot in public: your boss reads every word he writes. Proposed,
 /// not confirmed.
 pub const SEAT_BY: f32 = 1.0;
+/// People talk about your job after a season that left you in heat, and
+/// your boss hasn't put you on the seat (`hot_seat::talked`). Proposed, not
+/// confirmed.
+pub const TALK_BY: f32 = 0.5;
 /// Your record (this season's from `review::MIN_GAMES` games, else yours
 /// in the job, at LV1's marks): winning buys you room to shut him out,
 /// losing needs good press. Proposed, not confirmed.
@@ -372,6 +376,13 @@ fn say(w: &World, team: Team, b: &mut Built) {
     let Some(you) = w.career.as_ref().map(|k| k.coach) else { return };
     if crate::world::staff::hot_seat::on(w, you) {
         b.push(Part::Say, SEAT_BY, "his seat is hot, and his boss reads every word you write", "your seat is hot");
+    } else if crate::world::staff::hot_seat::talked(w, you) {
+        b.push(
+            Part::Say,
+            TALK_BY,
+            "people are asking about his job after last season, and his boss reads what you write",
+            "people talk about your job",
+        );
     }
     let (now_w, now_l) = facts::record_now(w, team);
     let co = &w.coaches[you];
