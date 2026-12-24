@@ -198,6 +198,12 @@ function glLeft(x) {
   return `<div class="gl-col a">${face}${glGrowth(x)}${glRecord(x)}</div>`;
 }
 
+// The forty as his teller gave it, with how it was clocked.
+function glSaid(l) {
+  const how = l.said_clock === "hand" ? " by hand" : l.said_clock === "laser" ? " on the laser" : " in the forty";
+  return `${l.said_forty.toFixed(2)}${how}`;
+}
+
 function glGrowth(x) {
   const g = x.growth, l = x.lead;
   const forties = (g.times || []).filter((t) => t.event === "Forty").sort((a, b) => (a.timed === "Laser" ? -1 : 1) - (b.timed === "Laser" ? -1 : 1));
@@ -215,8 +221,8 @@ function glGrowth(x) {
       ${forty ? `<div><span>The forty</span><span class="tr"><i class="b" style="width:${Math.max(8, Math.min(100, Math.round(100 * (5.6 - forty) / 1.2)))}%"></i></span><b>${forty.toFixed(2)}</b></div>` : ""}</div>
       <small class="gl-dim">${t.weight} pounds and ${esc(t.height)} a year ago, ${m.weight} and ${esc(m.height)} now${forty ? `, ${forty.toFixed(2)} ${f.timed === "Laser" ? "on the laser" : f.timed === "Fat" ? "fully timed" : "by hand"}` : ""}.</small>`;
   } else {
-    const said = l && (l.said_height || l.said_forty) ? `His word: ${[l.said_height, l.said_forty ? l.said_forty.toFixed(2) + " in the forty" : ""].filter(Boolean).join(", ")}. ` : "";
-    body = `<p class="gl-note">${esc(said)}Nobody of yours has measured him yet.${forty ? ` Timed ${forty.toFixed(2)} ${f.timed === "Hand" ? "by hand" : f.timed === "Laser" ? "on the laser" : "fully timed"}.` : ""} Your camp or an open combine does it.</p>`;
+    const said = l && (l.said_height || l.said_forty) ? `His word: ${[l.said_height, l.said_forty ? glSaid(l) : ""].filter(Boolean).join(", ")}. ` : "";
+    body = `<p class="gl-note">${esc(said)}Nobody of yours has measured him yet.${forty && !(l && l.said_forty && l.said_forty.toFixed(2) === forty.toFixed(2)) ? ` Timed ${forty.toFixed(2)} ${f.timed === "Hand" ? "by hand" : f.timed === "Laser" ? "on the laser" : "fully timed"}.` : ""}${(l && l.said_clock === "hand") || (f && f.timed === "Hand") ? " A hand time runs about a quarter of a second faster than a laser." : ""} Your camp or an open combine does it.</p>`;
   }
   const oversold = l && l.word === false ? `<p class="gl-warn">He isn't what he said he was.</p>` : l && l.word === true ? `<p class="gl-ok">He was what he said he was.</p>` : "";
   return `<section class="gl-pb"><div class="gl-lab">He's growing · a year ago to now</div>${body}${oversold}</section>`;

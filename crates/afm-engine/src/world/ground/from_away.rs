@@ -376,7 +376,7 @@ fn tell(w: &mut World, prog: usize, i: usize, j: usize, from: Source, s: &Said, 
     let salt = super::key(&[0x9A5E, id as u64, d.0 as u64]);
     let who = Who::Player(id);
     let kid = w.people[j].player.id;
-    let (h, f) = leads::numbers(w, prog, who, j, salt);
+    let (h, f, clock) = leads::numbers(w, prog, who, j, salt);
     let speaker = Speaker::player(w, i);
     let facts = Facts::new()
         .with("old_school", w.school_name(w.people[i].hs).to_string())
@@ -393,7 +393,7 @@ fn tell(w: &mut World, prog: usize, i: usize, j: usize, from: Source, s: &Said, 
     let p = &w.people[j];
     let spot = crate::world::folk::claims::words::spot(p.player.position);
     let weight = body_now(&p.player).weight.round();
-    let fast = if p.player.position.is_specialist() { String::new() } else { format!(", runs about a {f:.2}") };
+    let fast = if p.player.position.is_specialist() { String::new() } else { format!(", {}", leads::runs(f, clock)) };
     let said = format!(
         "\"{open} {}, a {} {spot}: {}, {weight}{fast}. {why}{}.\"",
         p.name,
@@ -423,6 +423,7 @@ fn tell(w: &mut World, prog: usize, i: usize, j: usize, from: Source, s: &Said, 
             said: said.clone(),
             height: Some(h),
             forty: Some(f),
+            clock: Some(clock),
             claim: Some(s.claim),
             projected: s.projected,
             news: Vec::new(),

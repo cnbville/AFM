@@ -8,8 +8,14 @@
 //! its pipes; with `AFM_FRESH_LOAD=1` the browser server runs the game that
 //! way (the desktop app's path, so the cloud machine measures it). Without it
 //! the game stays in this process, as before.
+//!
+//! Portraits of your own team (`docs/design/portraits.md`): here they are
+//! always made by the pretend service, so a browser session never pays for
+//! one. `afm_play --portraits <game folder>` is their worker, in its own
+//! process.
 
 use afm_game::Game;
+use afm_game::studio::{self, NoBox, Studio};
 
 /// Live talks in the browser build (`afm-ai`). `AFM_AI_FAKE=1` plays every call
 /// on the fake client, which needs no key and spends nothing: this is how the
@@ -50,17 +56,19 @@ enum Engine {
 }
 
 impl Engine {
-    fn call(&mut self, cmd: &str, args: &serde_json::Value) -> String {
+    fn call(&mut self, cmd: &str, args: &serde_json::Value) -> Result<String, String> {
         match self {
-            Engine::Here(g) => match g.call(cmd, args) {
-                Ok(v) => serde_json::json!({ "ok": v }).to_string(),
-                Err(e) => serde_json::json!({ "err": e }).to_string(),
-            },
+            Engine::Here(g) => g.call(cmd, args).map(|v| v.to_string()),
             #[cfg(unix)]
-            Engine::Apart(h) => match h.call(cmd, args) {
-                Ok(text) => format!("{{\"ok\":{text}}}"),
-                Err(e) => serde_json::json!({ "err": e }).to_string(),
-            },
+            Engine::Apart(h) => h.call(cmd, args),
+        }
+    }
+
+    fn reply(&mut self, cmd: &str, args: &serde_json::Value, studio: &mut Studio) -> String {
+        let r = if studio::owns(cmd) { studio.call(cmd, args, |c, a| self.call(c, a)) } else { self.call(cmd, args) };
+        match r {
+            Ok(text) => format!("{{\"ok\":{text}}}"),
+            Err(e) => serde_json::json!({ "err": e }).to_string(),
         }
     }
 }
@@ -82,6 +90,12 @@ fn start_engine(home: std::path::PathBuf) -> Engine {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // SAFETY: the first thing this program does, before any other thread.
+    unsafe { std::env::set_var("AFM_PORTRAITS_FAKE", "1") };
+    if args.get(1).is_some_and(|a| a == "--portraits") {
+        let home = args.get(2).map(std::path::PathBuf::from).unwrap_or_else(afm_game::default_home);
+        studio::work(&home);
+    }
     #[cfg(unix)]
     if args.get(1).is_some_and(|a| a == "--game") {
         serve_game(&args);
@@ -89,6 +103,10 @@ fn main() {
     let port: u16 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(7700);
     let ui = std::path::PathBuf::from(args.get(2).cloned().unwrap_or_else(|| "app/ui".into()));
     let home = args.get(3).map(std::path::PathBuf::from).unwrap_or_else(afm_game::default_home);
+    let exe = std::env::current_exe().expect("this program's own file");
+    let worker = vec!["--portraits".into(), home.clone().into()];
+    let mut studio = Studio::new(exe, worker, &home, Box::new(NoBox));
+    studio.wake();
     let mut game = start_engine(home);
     let server = tiny_http::Server::http(("127.0.0.1", port)).expect("port in use");
     println!("AFM on http://127.0.0.1:{port}");
@@ -99,7 +117,7 @@ fn main() {
             let _ = req.as_reader().read_to_string(&mut body);
             let args: serde_json::Value = serde_json::from_str(&body).unwrap_or(serde_json::Value::Null);
             let t = std::time::Instant::now();
-            let reply = game.call(cmd, &args);
+            let reply = game.reply(cmd, &args, &mut studio);
             eprintln!("{cmd} {:.0} ms", t.elapsed().as_secs_f64() * 1000.0);
             let resp = tiny_http::Response::from_string(reply)
                 .with_header("Content-Type: application/json".parse::<tiny_http::Header>().unwrap());
