@@ -82,7 +82,8 @@ fn run(w: &mut World, from: Date, days: i32) {
 
 /// The first Monday of the spring road.
 fn spring_monday(w: &World) -> Date {
-    let (a, _) = beat::spring_road(&w.dates).expect("a spring road");
+    let prog = w.seat_college().expect("a college seat");
+    let (a, _) = beat::spring_road(w, prog, w.dates.season).expect("a spring road");
     a.on_or_after(Weekday::Mon)
 }
 

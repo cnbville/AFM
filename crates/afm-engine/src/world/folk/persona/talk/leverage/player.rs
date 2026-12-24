@@ -339,7 +339,8 @@ fn case(w: &World, i: usize, team: Team, sheet: &Sheet, f: &mut Vec<Factor>) -> 
     }
     if let Some(pt) = sheet.get(K::Award) {
         let award = pt.get("award").unwrap_or("an award");
-        push(f, Part::Case, AWARD_BY, format!("you won {award} this month"));
+        let got = if award.contains("-team ") { "made" } else { "won" };
+        push(f, Part::Case, AWARD_BY, format!("you {got} {award} this month"));
     }
     starter
 }
@@ -511,10 +512,9 @@ fn draft(w: &World, i: usize, road: Road, f: &mut Vec<Factor>) {
         _ => -UNDRAFTED_BY,
     };
     let words = if road == Road::Deciding {
-        let dy = crate::world::scouting::public::draft_year(w);
         format!(
             "the scouts' word on you is {word}: you could leave for the NFL, and you have until {} to decide",
-            date_words(YearDates::new(dy - 1).declare_deadline)
+            date_words(crate::world::scouting::public::Window::of(w).decides_by(w, i))
         )
     } else {
         format!("the scouts' word on you is {word}")

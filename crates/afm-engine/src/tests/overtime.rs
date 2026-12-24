@@ -2,12 +2,14 @@
 //! a score by the defense ends the game, and no try is taken that can't
 //! change who wins. Short quarters bring most games to overtime.
 
+use crate::attributes::Attr;
 use crate::game::rules::Overtime;
 use crate::game::stats::{PlayRecord, PlayType, kick_no_play};
 use crate::game::synthetic::synthetic_league;
 use crate::game::win_chance::{Params, State, overtime_fourth};
-use crate::game::{GameSetup, Rules, play_game};
+use crate::game::{GameSetup, GameTeam, Rules, play_game};
 use crate::player::Level;
+use crate::positions::Position;
 use rayon::prelude::*;
 
 struct Played {
@@ -17,15 +19,19 @@ struct Played {
 }
 
 /// Games that went to overtime out of `n` with 90-second quarters.
-fn overtimes(mut rules: Rules, year: i32, playoff: bool, n: usize) -> Vec<Played> {
+fn overtimes(rules: Rules, year: i32, playoff: bool, n: usize) -> Vec<Played> {
+    overtimes_of(&synthetic_league(rules.level, 8, 5), rules, year, playoff, n)
+}
+
+/// The same, between `teams`' own sides.
+fn overtimes_of(teams: &[GameTeam], mut rules: Rules, year: i32, playoff: bool, n: usize) -> Vec<Played> {
     let level = rules.level;
-    let teams = synthetic_league(level, 8, 5);
     rules.quarter = 90.0;
     (0..n)
         .into_par_iter()
         .filter_map(|g| {
             // A side against itself: even games.
-            let t = &teams[g % 8];
+            let t = &teams[g % teams.len()];
             let mut s = GameSetup::new(t, t, level, 7_000 + g as u64);
             s.rules = rules;
             s.playoff = playoff;
@@ -124,7 +130,24 @@ fn a_shootout_counts_the_defenses_two() {
     let mut rules = Rules::for_year(Level::FBS, 2025, false);
     // Into the shootout after one series each.
     rules.overtime = Overtime::CollegeEra { two_from: 1, shootout_from: 2 };
-    let games = overtimes(rules, 2025, false, 4_000);
+    // Even teams run back about 1 in 100 turnovers on a try, one in some
+    // 10,000 games like these. So the defenses here have the hands and the
+    // speed to take one all the way, from passers who miss: about 14 of
+    // them in 2,000 games.
+    let mut teams = synthetic_league(Level::FBS, 8, 5);
+    for p in teams.iter_mut().flat_map(|t| &mut t.players) {
+        use Attr::*;
+        if matches!(p.position, Position::EDGE | Position::DT | Position::LB | Position::CB | Position::S) {
+            for a in [Speed, Acceleration, Catching, BallTracking, Anticipation, Elusiveness] {
+                p.attrs.set(a, 99.0);
+            }
+        } else {
+            for a in [Speed, Acceleration, ShortAccuracy, Touch, Decisions, Tackling, Pursuit] {
+                p.attrs.set(a, 25.0);
+            }
+        }
+    }
+    let games = overtimes_of(&teams, rules, 2025, false, 2_000);
     let mut returned = 0;
     for g in &games {
         assert!(g.score[0] != g.score[1], "{:?}: a tie", g.score);

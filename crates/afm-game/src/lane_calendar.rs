@@ -36,12 +36,14 @@ use afm_engine::calendar::iso;
 use std::collections::HashMap;
 
 use afm_engine::calendar::anchors::nfl_regular_weeks;
-use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Period, YearDates, recruiting_period};
+use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Period, YearDates, has_calendar};
 use afm_engine::training::plan::{Gear, Week};
 use afm_engine::training::rules::{Block, Frame, Tier};
 use afm_engine::training::seat as ts;
 use afm_engine::training::week::Frames;
+use afm_engine::world::data::Division;
 use afm_engine::world::postseason::Stage as Billed;
+use afm_engine::world::schedule::field_day;
 use afm_engine::world::season_page::{self as sp, Held, PageGame};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -829,27 +831,29 @@ fn nfl_period(d: Date, ys: &mut Years) -> &'static str {
     "quiet"
 }
 
-/// The recruiting period on a day (the NCAA's calendar).
-fn ncaa_period(d: Date, ys: &mut Years) -> &'static str {
-    let s = season_of(d, ys);
-    match recruiting_period(ys.get(s), d) {
+/// The recruiting period on a day: your division's calendar, FBS's for a
+/// high school's callers, none where the division keeps none.
+fn ncaa_period(d: Date, w: &World) -> Option<&'static str> {
+    Some(match w.your_calendar(d)? {
         Period::Contact => "contact",
         Period::Evaluation => "eval",
         Period::Quiet => "quiet",
         Period::Dead => "dead",
-    }
+    })
 }
 
 fn period_on(d: Date, lv: Lv, ys: &mut Years) -> Option<&'static str> {
     match lv {
-        Lv::College | Lv::High => Some(ncaa_period(d, ys)),
+        Lv::College | Lv::High => ncaa_period(d, ys.w),
         Lv::Nfl => Some(nfl_period(d, ys)),
         Lv::Other => None,
     }
 }
 
-fn period_names(lv: Lv) -> Vec<(&'static str, &'static str)> {
+fn period_names(w: &World, lv: Lv) -> Vec<(&'static str, &'static str)> {
     match lv {
+        // Division III, the NAIA and the junior colleges keep no calendar.
+        Lv::College | Lv::High if !has_calendar(w.calendar_division()) => Vec::new(),
         Lv::Nfl => {
             vec![("contact", "Meet them"), ("eval", "See them work"), ("quiet", "Film only"), ("dead", "Draft week")]
         }
@@ -902,6 +906,9 @@ fn phases(
             Some(f) => {
                 let b = f.block(d);
                 let (mut n, mut l) = phase_name(b, f.tier);
+                if b == Block::Postseason && !t.plays_bowls(w) {
+                    n = "Playoffs";
+                }
                 let y = ys.get(s).clone();
                 if f.tier == Tier::Pro && b == Block::Winter {
                     if d >= y.combine_start && d <= y.combine_end {
@@ -1222,6 +1229,7 @@ fn board(w: &World, args: &Value) -> Value {
             m = next_month(m);
         }
         let lane_b = match lv {
+            Lv::College if period_names(w, lv).is_empty() => "",
             Lv::College => "Recruiting",
             Lv::High => "College coaches",
             Lv::Nfl => "Draft and scouting",
@@ -1290,7 +1298,7 @@ fn board(w: &World, args: &Value) -> Value {
     rows.sort_by_key(|l| (l.minute.unwrap_or(0), l.k));
     let week_now = weeks.get((start.days_to(pick) / 7) as usize).cloned().unwrap_or(json!({}));
     let per = period_on(pick, lv, &mut ys);
-    let per_name = per.and_then(|k| period_names(lv).into_iter().find(|p| p.0 == k)).map(|p| p.1);
+    let per_name = per.and_then(|k| period_names(w, lv).into_iter().find(|p| p.0 == k)).map(|p| p.1);
     let lane_b = match lv {
         Lv::College => "Recruiting",
         Lv::High => "College coaches",
@@ -1341,7 +1349,7 @@ fn board(w: &World, args: &Value) -> Value {
         "days": days,
         "day": day,
         "ahead": ahead,
-        "legend": { "r": if lv == Lv::Nfl { "Scouting" } else { "Recruiting" }, "periods": period_names(lv).into_iter().map(|(k, n)| json!({ "k": k, "n": n })).collect::<Vec<_>>() },
+        "legend": { "r": if lv == Lv::Nfl { "Scouting" } else { "Recruiting" }, "periods": period_names(w, lv).into_iter().map(|(k, n)| json!({ "k": k, "n": n })).collect::<Vec<_>>() },
     })
 }
 
@@ -1382,7 +1390,7 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
     let mut dates: Vec<Dated> = Vec::new();
     for y in [ys.get(s).clone(), ys.get(s + 1).clone()] {
         match (lv, t) {
-            (Lv::College, TeamRef::College(_)) => {
+            (Lv::College, TeamRef::College(p)) => {
                 if let Some(e) = y.early_signing {
                     dates.push((e, "Early signing period".into(), "Letters out at 7 AM".into(), class.clone()));
                 }
@@ -1398,8 +1406,12 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
                     format!("Open to {}", day_text(y.portal_close)),
                     None,
                 ));
-                dates.push((y.selection_day, "Playoff selection day".into(), "The committee's field".into(), None));
-                dates.push((y.conference_championships, "Conference title games".into(), String::new(), None));
+                let division = w.programs[p].division;
+                let field = field_day(division, &y);
+                dates.push((field, "Playoff selection day".into(), "The committee's field".into(), None));
+                if division == Division::FBS {
+                    dates.push((y.conference_championships, "Conference title games".into(), String::new(), None));
+                }
                 dates.push((y.spring_practice.0, "Spring practice opens".into(), String::new(), None));
                 dates.push((y.fall_camp, "Fall camp opens".into(), String::new(), None));
             }

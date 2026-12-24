@@ -6,6 +6,9 @@
 
 mod common;
 
+use afm_engine::game::week::Part;
+use afm_engine::world::plan_back::Kind;
+use afm_engine::world::plans;
 use afm_game::Game;
 use serde_json::{Value, json};
 
@@ -82,6 +85,51 @@ fn row<'a>(id: &'a Value, key: &str) -> &'a Value {
     id["rows"].as_array().unwrap().iter().find(|r| r["key"] == key).unwrap_or_else(|| panic!("no {key} row"))
 }
 
+/// How far your team leans to each of the week's five things on game day.
+fn dressed(g: &Game) -> [i8; 5] {
+    let w = g.world.as_ref().unwrap();
+    let plan = plans::our_team(w).unwrap().prep.week.expect("the week's plan is on the team");
+    Part::ALL.map(|p| plan.level(p))
+}
+
+/// Your coordinators' changes for this opponent: each says why, and each is
+/// yours to take, move or drop for this game. Your last pick stays on.
+fn the_weeks_changes(g: &mut Game, change: &Value) {
+    let rows = change["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 5, "{change}");
+    assert_eq!(change["yours"], false);
+    let staff: Vec<i64> = rows.iter().map(|r| r["staff"].as_i64().unwrap()).collect();
+    for (r, lean) in rows.iter().zip(dressed(g)) {
+        println!("{}: {} ({}) {} {}", r["name"], r["staff"], r["who"], r["why"], r["notes"]);
+        assert!(r["why"].as_str().is_some_and(|t| t.ends_with('.')), "{r}");
+        assert_eq!(r["staff"], json!(lean), "the team plays what the row says: {r}");
+        assert_eq!(r["yours"], Value::Null);
+    }
+    let identity = ok(g, "dp_identity", json!({}))["rows"].clone();
+    let sheet = ok(g, "dp_sheet", json!({ "side": "defense" }))["grid"].clone();
+    for k in 0..5usize {
+        // The other way round, or a change where there is none.
+        let to = if staff[k] > 0 { -1 } else { 2 };
+        let x = ok(g, "dp_week_set", json!({ "show": { "k": k, "to": to } }));
+        assert_eq!(x["change"]["rows"][k]["yours"], json!(to), "{}", x["change"]["rows"][k]);
+        assert_eq!(x["change"]["rows"][k]["staff"], json!(staff[k]), "still told what they had");
+        assert_eq!(dressed(g)[k] as i64, to);
+        // Dropped, then theirs again.
+        ok(g, "dp_week_set", json!({ "show": { "k": k, "to": 0 } }));
+        assert_eq!(dressed(g)[k], 0);
+        let x = ok(g, "dp_week_set", json!({ "show": { "k": k, "to": null } }));
+        assert_eq!(x["change"]["yours"], false, "{}", x["change"]);
+        assert_eq!(dressed(g)[k] as i64, staff[k]);
+    }
+    assert!(g.call("dp_week_set", &json!({ "show": { "k": 9, "to": 1 } })).is_err());
+    // The parts you approved keep their plays, and your identity stands.
+    assert!(change["kept"][1].as_u64().is_some_and(|n| n > 0), "{}", change["kept"]);
+    let blitz = if staff[4] == -2 { -1 } else { -2 };
+    ok(g, "dp_week_set", json!({ "show": { "k": 4, "to": blitz } }));
+    assert_eq!(ok(g, "dp_sheet", json!({ "side": "defense" }))["grid"], sheet);
+    assert_eq!(ok(g, "dp_identity", json!({}))["rows"], identity);
+}
+
 #[test]
 fn the_game_plan_from_the_identity_to_game_day() {
     let t = std::time::Instant::now();
@@ -145,6 +193,22 @@ fn the_game_plan_from_the_identity_to_game_day() {
     // The week: the drafted sheet is never empty, and you approve it.
     to_game_week(&mut g);
     levers_this_week(&mut g);
+    // Your say on the week before you approve: the coordinator draws that
+    // side's open parts up again to it, and every box stays filled.
+    ok(&mut g, "dp_sheet", json!({ "side": "offense" }));
+    let drafted = |g: &Game| g.world.as_ref().unwrap().plans.draft.clone().expect("a drafted sheet");
+    let before = drafted(&g);
+    let first = ok(&mut g, "dp_week", json!({}));
+    let to = if first["change"]["rows"][0]["staff"].as_i64().unwrap() > 0 { -2 } else { 2 };
+    ok(&mut g, "dp_week_set", json!({ "show": { "k": 0, "to": to } }));
+    let after = drafted(&g);
+    assert!(after.every_box_filled());
+    let plays = |list: &[plans::Entry]| list.iter().map(|e| (e.k, e.play)).collect::<Vec<_>>();
+    assert!(plays(&after.off) != plays(&before.off), "the offense is drawn up again to your say");
+    assert!(plays(&after.def) == plays(&before.def), "the defense isn't touched");
+    let back = ok(&mut g, "dp_week_set", json!({ "show": { "all": "staff" } }));
+    assert_eq!(back["change"]["yours"], false, "{}", back["change"]);
+    assert!(plays(&drafted(&g).off) == plays(&before.off), "theirs again, and so is the sheet");
     for side in ["offense", "defense"] {
         let sheet = ok(&mut g, "dp_sheet", json!({ "side": side }));
         assert_eq!(sheet["has"], true, "{sheet}");
@@ -176,6 +240,8 @@ fn the_game_plan_from_the_identity_to_game_day() {
     let week = ok(&mut g, "dp_week", json!({}));
     assert!(week["answers"].as_array().is_some_and(|a| !a.is_empty()), "{week}");
     assert_eq!(week["week_rules"]["fourth"], "conservative");
+    // What your coordinators change this week: yours to take, move or drop.
+    the_weeks_changes(&mut g, &week["change"]);
     for (cmd, args) in [
         ("dp_scout", json!({ "side": "offense" })),
         ("dp_scout", json!({ "side": "defense" })),
@@ -216,6 +282,12 @@ fn the_game_plan_from_the_identity_to_game_day() {
         if hub["date"] != before {
             assert_eq!(hub["rules"]["fourth"], "aggressive", "back on the standing rules: {}", hub["rules"]);
             assert_eq!(hub["rules"]["changed"], false);
+            // Your say was for that game: it comes back with it, and the
+            // next opponent's plan is your coordinators' again.
+            let next = ok(&mut g, "dp_week", json!({}));
+            assert_eq!(next["change"]["yours"], false, "{}", next["change"]);
+            let kept = &g.world.as_ref().unwrap().plans.back.last().expect("the changes are kept").changes;
+            assert!(kept.iter().any(|c| matches!(c.kind, Kind::Show(s) if s.part == Part::Rush)), "{kept:?}");
             break;
         }
     }
