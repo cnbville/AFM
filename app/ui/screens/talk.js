@@ -271,7 +271,7 @@ async function tkSay(pick) {
 // The Handbook's page (lane 8's hbAdd), from docs/reference/how-it-works/people.md, "Game day talks".
 if (typeof hbAdd === "function") {
   hbAdd({
-    id: "talks", group: "Running the team", title: "Game day talks",
+    id: "gametalks", group: "Running the team", title: "Game day talks",
     lede: "Before kickoff and at halftime you talk to the whole room, or hand it to a captain; after a costly mistake you can have a word with the player. Every team's coach does the same, and what it does comes from each player: his temper, composure, ego, years and how much he believes in you.",
     how: [
       ["Pick a move, a tone and a subject", "Tell them straight, challenge, praise, warn and the rest; fiery to calm; the stakes, them, us, the plan, the seniors or one player. Your line comes out in your own voice, and your staff reads how it will land."],
@@ -287,7 +287,7 @@ if (typeof hbAdd === "function") {
     where: [["Game day", "gameday"], ["Team talk", "talk"], ["The live game", "live"]],
     rel: ["people", "gameplan", "tendencies"],
   });
-  hbScreen("talk", "talks", [
+  hbScreen("talk", [
     ["Your talk", "The move, the tone and the subject; one player or a captain.", "Your talk"],
     ["Your staff's read", "Your coordinators' words and the risk they see.", "Your staff's read"],
     ["How the room will take it", "Each unit's composure and focus: the bar after your line, the tick now.", "How the room will take it"],
@@ -472,11 +472,6 @@ if (typeof hbAdd === "function") {
       nfl: "A 13-minute halftime. Combine interviews run 18 minutes from 2020 (15 before); agents talk in their own voice.",
     },
     where: [["Team talk", "talk"], ["Game day", "gameday"], ["People", "people"]],
-    rel: ["people", "recruiting", "gameplan"],
+    rel: ["gametalks", "people", "recruiting"],
   });
-  hbScreen("talk", "talks", [
-    ["The room", "How each unit and the key players will likely take the talk you picked: your staff's read, not a certainty.", "Unit"],
-    ["Your pick", "A move, a tone and a subject; or hand the room to a captain.", ""],
-    ["The clock", "When the team comes in and goes out; at halftime, how long the break is.", ""],
-  ]);
 }

@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use crate::{Game, Reply, depth_plan, lane_faces, memory, notebook, setup, tallies, world_log};
+use crate::{Game, Reply, autosave, depth_plan, lane_faces, memory, notebook, setup, tallies, world_log};
 
 /// A save's file in the saves folder, by name.
 pub fn path_of(home: &Path, name: &str) -> PathBuf {
@@ -132,6 +132,33 @@ fn set_name(g: &mut Game, path: &Path) -> String {
         Some(c) => std::mem::replace(&mut c.save_name, setup::save_name(path)),
         None => String::new(),
     }
+}
+
+/// `career_saves`: when the open career's own save and its autosave were last
+/// written, read from the files, for the question before it closes. A career
+/// opened from a file elsewhere reads that file until it has a save of its
+/// own. `reloading`: the file about to be loaded (`opening`) is the one
+/// "Save and close" would write over.
+pub fn saves(g: &Game, args: &Value) -> Reply {
+    g.w()?;
+    let own = own_path(g);
+    let file = own.clone().filter(|p| p.exists()).or_else(|| g.save_path.clone().filter(|p| !is_autosave(p)));
+    let written = |p: PathBuf| -> Value {
+        let Ok(at) = std::fs::metadata(&p).and_then(|m| m.modified()) else { return Value::Null };
+        let secs = at.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let date = crate::files::read_meta(&p).ok().map_or(Value::Null, |m| m["world_date"].clone());
+        json!({ "modified": secs, "date": date })
+    };
+    let same = |a: &Path, b: &Path| matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b);
+    let reloading = args
+        .get("opening")
+        .and_then(Value::as_str)
+        .is_some_and(|o| own.or_else(|| file.clone()).is_some_and(|p| same(Path::new(o), &p)));
+    Ok(json!({
+        "save": file.map_or(Value::Null, written),
+        "autosave": autosave::path_for(g).map_or(Value::Null, written),
+        "reloading": reloading,
+    }))
 }
 
 /// A save was loaded from `path`: a file of your own is the career's own

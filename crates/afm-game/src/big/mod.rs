@@ -84,6 +84,7 @@ pub const TABLE: &[Big] = &[
     big("recruit_offer", Kind::Offer, said::recruit_offer),
     big("recruit_offer_many", Kind::Offer, said::recruit_offer_many),
     big("camp_offer", Kind::Offer, said::recruit_offer),
+    big("recruit_force", Kind::Offer, said::recruit_force),
     big("recruit_pull", Kind::Offer, said::recruit_pull),
     big("recruit_pull_many", Kind::Offer, said::recruit_pull_many),
     big("recruit_reset", Kind::Offer, said::recruit_reset),
@@ -283,8 +284,8 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
         "tf_accept" | "tf_revised" => {
             w.front_office.trades.shop.as_ref().map(|s| Act::Trade(s.player)).into_iter().collect()
         }
-        "recruit_offer" | "camp_offer" | "portal_offer" | "fo_offer" | "fo_sign_squad" | "draft_pick" | "cfl_pick"
-        | "l7_outside_sign" => id.map(Act::Sign).into_iter().collect(),
+        "recruit_offer" | "recruit_force" | "camp_offer" | "portal_offer" | "fo_offer" | "fo_sign_squad"
+        | "draft_pick" | "cfl_pick" | "l7_outside_sign" => id.map(Act::Sign).into_iter().collect(),
         "chain_sign" => id
             .filter(|i| w.front_office.chain.recs.iter().any(|r| r.id == *i && !r.pull))
             .map(Act::Sign)
