@@ -52,20 +52,6 @@ Added 2026-12-13 (Cain: a new career had no save, his first save was named "auto
 - Renaming the open career's save on the Load page: the career follows it (`career_save.rs`, `on_rename`).
 - Test: `tests/autosave.rs`, `manual_saves_never_write_the_autosave` (a new career's own save, Save, a restart, the autosave loaded and saved by hand, Save as, an autosave's name refused, a second career with the same coach).
 
-## Your photos and logos
-
-Added 2026-12-24 over main 2762c18, before it merged (load an autosave, press Save, and the career's own photos and logos were deleted). The code: `crates/afm-game/src/lane_faces/keep.rs`; tests with real files and commands in `lane_faces/save_tests.rs`.
-
-- Why it broke: the picture folder went by the file you had opened, and an autosave has none. So the photos were gone from the screens once an autosave loaded, the first head the page drew made a nearly empty folder there, and Save then put that folder in the place of the career's own.
-- Which folder is the career's? The one beside its own save, also when it was opened from its autosave (`dir`). A photo set after the autosave was written is still there when that autosave loads: pictures don't go back in time with the world.
-- Does the autosave hold a copy? Only when the career has no save of its own yet, or was opened from a file outside the saves folder (`on_autosave`; without the drawn heads, which the page draws again).
-- Pictures an older version left beside an autosave: they join the career's own folder the next time it opens or autosaves, the newer of two winning (`adopt`, `merge`).
-- Save as copies them. The copy is made in full before the world is written and takes its place after, so a copy or a save that fails changes nothing; a failed copy stops the save and says so (`stage`, `place`, `drop_staged`).
-- Written over another save: an older save of the same world (seed, history years and start year in the header) adds the pictures only it had; another world's pictures go, or they would show on the wrong men (`stage`, `in_world`).
-- One file under two paths (a linked folder, or letter case on a Mac) is one folder and is never cleared to copy onto itself (`same`).
-- Renamed: the folder goes along, and a copy stays while an autosave still carries the old name. An autosave renamed to a save of your own, or a save copied in Finder, gets a copy (`on_rename`, `on_load_as`).
-- Deleted: the folder goes with the save, unless its autosave or the open career still needs it (`on_delete`, `sweep`). A new career never takes the name of a deleted save whose autosave or pictures are still there (`career_save.rs`, `free_name`).
-
 ## Autosave
 
 - Why a fork? A copy of the world is 3 to 4 GB, too much for an 8 GB Mac. The forked child shares every page with the game until one of them changes it, so the child sees the world exactly as it stood at the tick and costs memory only for what the game changes while it writes (`autosave.rs`, module notes).
@@ -104,6 +90,20 @@ Added 2026-12-24 over main 2762c18, before it merged (load an autosave, press Sa
 
 - [README.md](README.md)
 - [tallies.md](tallies.md)
+
+## Your photos and logos
+
+Added 2026-12-24 over main 2762c18, before it merged (load an autosave, press Save, and the career's own photos and logos were deleted). The code: `crates/afm-game/src/lane_faces/keep.rs`; tests with real files and commands in `lane_faces/save_tests.rs`.
+
+- Why it broke: the picture folder went by the file you had opened, and an autosave has none. So the photos were gone from the screens once an autosave loaded, the first head the page drew made a nearly empty folder there, and Save then put that folder in the place of the career's own.
+- Which folder is the career's? The one beside its own save, also when it was opened from its autosave (`dir`). A photo set after the autosave was written is still there when that autosave loads: pictures don't go back in time with the world.
+- Does the autosave hold a copy? Only when the career has no save of its own yet, or was opened from a file outside the saves folder (`on_autosave`; without the drawn heads, which the page draws again).
+- Pictures an older version left beside an autosave: they join the career's own folder the next time it opens or autosaves, the newer of two winning (`adopt`, `merge`).
+- Save as copies them. The copy is made in full before the world is written and takes its place after, so a copy or a save that fails changes nothing; a failed copy stops the save and says so (`stage`, `place`, `drop_staged`).
+- Written over another save: an older save of the same world (seed, history years and start year in the header) adds the pictures only it had; another world's pictures go, or they would show on the wrong men (`stage`, `in_world`).
+- One file under two paths (a linked folder, or letter case on a Mac) is one folder and is never cleared to copy onto itself (`same`).
+- Renamed: the folder goes along, and a copy stays while an autosave still carries the old name. An autosave renamed to a save of your own, or a save copied in Finder, gets a copy (`on_rename`, `on_load_as`).
+- Deleted: the folder goes with the save, unless its autosave or the open career still needs it (`on_delete`, `sweep`). A new career never takes the name of a deleted save whose autosave or pictures are still there (`career_save.rs`, `free_name`).
 
 ## Going back to an older version
 
