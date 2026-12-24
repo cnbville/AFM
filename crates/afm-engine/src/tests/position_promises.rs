@@ -315,19 +315,24 @@ fn his_yes_holds_until_someone_takes_it_back() {
     use crate::world::folk::persona::terms::Decision;
     use crate::world::folk::persona::{Them, talk};
     let (mut w, i, him, _) = room();
-    say(&mut w, him, Some(Position::LB));
-    let x = PlanRead { read: read(Some(Position::LB)), words: "You're my linebacker next year".into() };
-    plans::tell(&mut w, him, Some(&x), &x.words).unwrap();
     let moving = Reading { acts: vec![Act::Decision(Decision::PositionMoved(S))], ..Reading::default() };
-    // Never asked: the warning names your word and your plan.
-    assert_eq!(warn::breaks(&w, Do::Move(him, S)).len(), 1);
-    assert!(talks::spot_plan_against(&w, him, S).is_some());
-    assert_eq!(talk::plans_undone(&w, him, &moving).len(), 1);
-    // He says yes: nothing is gone back on, in the plan or in a talk.
+    let back = mark(&w, i);
+    // A plan you told him: never asked, the move changes it.
+    let x = PlanRead { read: read(Some(Position::LB)), words: "You're my linebacker next year".into() };
     talks::agreed_to_move(&mut w, him, S);
-    assert!(warn::breaks(&w, Do::Move(him, S)).is_empty());
+    plans::tell(&mut w, him, Some(&x), &x.words).unwrap();
+    assert_eq!(talks::move_agreed(&w, him), None, "the newer plan is that he stays");
+    assert!(talks::spot_plan_against(&w, him, S).unwrap().contains("linebacker"));
+    assert_eq!(talk::plans_undone(&w, him, &moving).len(), 1);
+    talks::agreed_to_move(&mut w, him, S);
     assert_eq!(talks::spot_plan_against(&w, him, S), None);
     assert!(talk::plans_undone(&w, him, &moving).is_empty());
+    // A promise that he stays, the same way.
+    back(&mut w);
+    say(&mut w, him, Some(Position::LB));
+    assert_eq!(warn::breaks(&w, Do::Move(him, S)).len(), 1);
+    talks::agreed_to_move(&mut w, him, S);
+    assert!(warn::breaks(&w, Do::Move(him, S)).is_empty());
     let card = || Them::Player(him);
     assert!(talk::between::words(&w, card()).iter().any(|x| x.contains("yes when he asked you to move to safety")));
     // Only to the spot he said yes to.
