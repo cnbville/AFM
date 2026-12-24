@@ -441,15 +441,28 @@ pub(crate) fn kept_by_counter(w: &mut World, c: usize, stay: f64, o: super::Open
     }
 }
 
-/// A kept NFL head coach after the season: a winning year with a year or
-/// less left, or a hot name the market prices well over his pay, gets
-/// three more years at his read; an expiring deal after a poor year that
-/// didn't cost him the job runs two more at the same pay.
-pub(crate) fn nfl_kept(w: &mut World, c: usize, last_share: f64) {
+/// A season this far over the program's bar brings its head coach a new
+/// deal (marks, `bar::Marked::over`; lane PB3): the same step the boss's
+/// goals call a good year (`folk::bar_goals::GOOD_OVER`).
+pub const REWARD_OVER: f64 = crate::world::folk::bar_goals::GOOD_OVER;
+/// A season this far over it, about from six wins to nine or ten, is a
+/// breakthrough: the program extends him whatever is left on his deal,
+/// before someone comes calling (proposed, not confirmed; Indiana gave Curt
+/// Cignetti a new eight-year deal in November 2024, in his first season of
+/// a six-year one).
+pub const BREAKTHROUGH: f64 = 1.0;
+
+/// A kept NFL head coach after the season: a season over the club's bar
+/// (`over`, in marks; its win share where the club has no bar yet) with a
+/// year or less left, a breakthrough, or a hot name the market prices well
+/// over his pay, gets three more years at his read; an expiring deal after
+/// a poor year that didn't cost him the job runs two more at the same pay.
+pub(crate) fn nfl_kept(w: &mut World, c: usize, last_share: f64, over: Option<f64>) {
     let year = w.year;
     let Some(k) = w.coaches[c].contract else { return };
-    let good = last_share >= 0.6 || w.coaches[c].titles > 0;
-    if good && (k.through - year <= 1 || underpaid(w, c, k.salary)) {
+    let good = over.map_or(last_share >= 0.6, |x| x >= REWARD_OVER) || w.coaches[c].titles > 0;
+    let leap = over.is_some_and(|x| x >= BREAKTHROUGH);
+    if good && (k.through - year <= 1 || leap || underpaid(w, c, k.salary)) {
         let salary = renewed(w, c, k.salary, 1.05);
         w.coaches[c].contract = Some(Contract { through: k.through.max(year + 3), salary, ..k });
     } else if k.through < year {

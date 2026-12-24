@@ -18,6 +18,7 @@
 //! patience (`booster_push`). Sizes are Claude's picks (proposed, not
 //! confirmed).
 
+use super::bar_goals;
 use super::cast::{self, Cast, CastRef, Role, Want};
 use super::claims;
 use super::scene::{self, Doc, DocRow, Kind, Pick, Scene, Who};
@@ -25,6 +26,7 @@ use super::voice::{Facts, Speaker};
 use super::{Team, facts};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::world::World;
+use crate::world::bar::{self, Rung};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum GoalKind {
@@ -54,6 +56,34 @@ pub enum GoalKind {
     /// `ground::campaign::goals`): the one or two he holds you to in his
     /// talk after signing day.
     Campaign(crate::world::ground::campaign::goals::Aim),
+    /// A milestone of the level's ladder past the ones above (lane PB3): the
+    /// conference title game, the playoff, a round of it, the title.
+    Reach(Rung),
+    /// Win every game: the next step where the bar sits at the top.
+    Unbeaten,
+}
+
+/// "Reach the playoff quarterfinals", as each level says its milestones.
+fn reach_words(r: Rung, level: Level) -> String {
+    match (r, level) {
+        (Rung::Playoffs, Level::College) => "make the playoff".into(),
+        (Rung::Playoffs, _) => "make the playoffs".into(),
+        (Rung::TitleGame, _) => "play in the conference title game".into(),
+        (Rung::Round(0), Level::Nfl) => "play in the Super Bowl".into(),
+        (Rung::Round(1), Level::Nfl) => "play in the conference title game".into(),
+        (Rung::Round(2), Level::Nfl) => "reach the divisional round".into(),
+        (Rung::Title, Level::Nfl) => "win the Super Bowl".into(),
+        (Rung::Round(0), Level::HighSchool) => "play for a state title".into(),
+        (Rung::Round(1), Level::HighSchool) => "reach the state semifinals".into(),
+        (Rung::Round(2), Level::HighSchool) => "reach the state quarterfinals".into(),
+        (Rung::Title, Level::HighSchool) => "win a state title".into(),
+        (Rung::Round(0), _) => "play for the national title".into(),
+        (Rung::Round(1), _) => "reach the national semifinals".into(),
+        (Rung::Round(2), _) => "reach the national quarterfinals".into(),
+        (Rung::Title, _) => "win the national title".into(),
+        (Rung::Round(_), _) => format!("reach {} in the playoffs", r.words()),
+        _ => format!("reach {}", r.words()),
+    }
 }
 
 impl GoalKind {
@@ -95,6 +125,8 @@ impl GoalKind {
                 let name = crate::text::lower_first(&name);
                 format!("meet the class goal you agreed: {name}")
             }
+            GoalKind::Reach(r) => reach_words(r, level),
+            GoalKind::Unbeaten => "go unbeaten".into(),
         }
     }
 }
@@ -113,6 +145,10 @@ pub struct Goal {
     /// False in a file from before it.
     #[serde(default)]
     pub talk: bool,
+    /// What it is to him (lane PB3): 0 expected, 1 a good year, 2 a special
+    /// one (`bar_goals`). Only an expected goal can count against you.
+    #[serde(default)]
+    pub tier: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -320,7 +356,7 @@ pub const REVIEW_POINT_TRUST: f32 = 0.04;
 /// course for over the whole schedule, against the bar he set (half the
 /// games when he set none). None before a game has been played.
 pub fn pace(w: &World, team: Team) -> Option<Pace> {
-    let bar = w.folk.goals.iter().filter(|g| g.season == w.year).find_map(|g| match g.kind {
+    let bar = w.folk.goals.iter().filter(|g| g.season == w.year && g.tier == 0).find_map(|g| match g.kind {
         GoalKind::Wins(n) => Some(n as f64),
         _ => None,
     });
@@ -356,68 +392,66 @@ fn reply(w: &mut World, s: &Scene, b: &Cast, key: &str, f: &Facts, k: u64, fallb
     scene::bank_line(w, s, k, key, &spk, f, fallback)
 }
 
-/// The goals that fit the team and the boss: his situation read from the
-/// team's last seasons, its level, and his own wants (topic 12).
+/// What your boss expects of a season: the wins and the milestone your
+/// program's bar asks for (`bar_goals`), and his own wants (topic 12).
 pub(crate) fn draft_goals(w: &World, team: Team) -> Vec<GoalKind> {
     let level = team.level();
-    let last = facts::seasons(w, team, 3);
-    let games = last.last().map_or(12, |s| s.wins + s.losses).max(10) as f64;
-    let avg_wp = if last.is_empty() {
-        0.5
-    } else {
-        last.iter().map(|s| s.wins as f64 / (s.wins + s.losses).max(1) as f64).sum::<f64>() / last.len() as f64
-    };
+    let season = goal_season(w, team);
+    let games = goal_games(w, team);
     let b = boss(w, team);
+    let asks = bar_goals::asks(w, team, season);
+    // Wins: what a season at the bar takes at this level, a patient boss a
+    // little under it and an impatient one a little over; in your first
+    // three seasons no more than a team like the one you took over wins by
+    // then (`build_years`).
+    let share = match &asks {
+        Some(a) => a.share,
+        // Another league keeps no bar, and a world with no season yet has
+        // none: a little above the last three years' average.
+        None => {
+            let own = own_share(w, team) + 0.08;
+            build_years(w, team).map_or(own, |g| own.min(g.share))
+        }
+    };
+    let share = (share - 0.01 * (b.patience - 10.0)).clamp(0.1, 0.95);
+    let need = (share * games).round().max(1.0) as u8;
+    // The milestone he expects, or on a team without a bar the postseason a
+    // record like its own reaches.
+    let expected = match &asks {
+        Some(a) => a.reach[0].zip(bar::at(w, team)).map(|(r, (at, _))| bar_goals::goal(at, r, games)),
+        None => (own_share(w, team) > 0.5).then_some(GoalKind::Postseason),
+    };
+    let rebuild = matches!(team, Team::Nfl(t) if w.clubs.get(t).is_some_and(|c| c.office.mode == crate::world::pro::office::Mode::Rebuild));
     let mut v = Vec::new();
-    // Wins: a little above the last three years' average, by his patience;
-    // in your first three seasons no more than a team like the one you took
-    // over wins by then (`build_years`).
-    let mut bar = avg_wp + 0.08 - 0.01 * (b.patience - 10.0);
-    if let Some(g) = build_years(w, team) {
-        bar = bar.min(g.share - 0.01 * (b.patience - 10.0));
+    if rebuild {
+        // An owner who chose the rebuild judges the young men first.
+        v.push(GoalKind::Develop);
+        v.push(GoalKind::Wins(need.min(9)));
+    } else {
+        v.push(GoalKind::Wins(need));
+        v.extend(expected);
     }
-    let bar = bar.clamp(0.25, 0.85);
-    let need = (bar * games).round() as u8;
-    match level {
-        Level::Nfl => {
-            let rebuild = matches!(team, Team::Nfl(t) if w.clubs.get(t).is_some_and(|c| c.office.mode == crate::world::pro::office::Mode::Rebuild));
-            if rebuild {
-                v.push(GoalKind::Develop);
-                v.push(GoalKind::Wins(need.clamp(4, 9)));
-            } else {
-                v.push(GoalKind::Postseason);
-                v.push(GoalKind::Wins(need.clamp(8, 13)));
-            }
-        }
-        Level::College => {
-            v.push(GoalKind::Wins(need.clamp(4, 11)));
-            if avg_wp > 0.5 {
-                v.push(GoalKind::Postseason);
-            }
-            // An independent has no conference title to win.
-            let in_conference = matches!(team, Team::College(p) if !w.programs[p].conference.contains("Independent"));
-            if avg_wp > 0.7 && in_conference {
-                v.push(GoalKind::Title);
-            }
-            // His class goal came in his talk after signing day when he
-            // held you to one there (Ground lane G6).
-            if !crate::world::ground::campaign::ad_set(w, goal_season(w, team)) {
-                v.push(GoalKind::Recruiting(if avg_wp > 0.6 { 3 } else { 6 }));
-            }
-            v.push(GoalKind::Grades);
-        }
-        _ => {
-            v.push(GoalKind::Wins(need.clamp(3, 10)));
-            if avg_wp > 0.55 {
-                v.push(GoalKind::Postseason);
-            }
-            v.push(GoalKind::Grades);
-        }
+    // At the top of the league the rival's game is always asked for.
+    let on_top = !rebuild && matches!(expected, Some(GoalKind::Title | GoalKind::Reach(_)));
+    let rival = facts::rival(w, team).is_some();
+    if on_top && rival {
+        v.push(GoalKind::BeatRival);
+    }
+    // His class goal came in his talk after signing day when he held you to
+    // one there (Ground lane G6).
+    if let Team::College(p) = team
+        && !crate::world::ground::campaign::ad_set(w, season)
+    {
+        v.push(GoalKind::Recruiting(class_goal(w, p)));
+    }
+    if level != Level::Nfl {
+        v.push(GoalKind::Grades);
     }
     if b.honesty >= 12.0 || level == Level::HighSchool {
         v.push(GoalKind::Clean);
     }
-    if facts::rival(w, team).is_some()
+    if rival
+        && !on_top
         && (b.ego >= 12.0
             || cast::all(w, team, Role::Booster)
                 .iter()
@@ -441,6 +475,35 @@ pub(crate) fn draft_goals(w: &World, team: Team) -> Vec<GoalKind> {
     v
 }
 
+/// Every goal of the season with its tier: what he expects, then a good
+/// year and a special one (lane PB3).
+pub(crate) fn draft_all(w: &World, team: Team) -> Vec<(GoalKind, u8)> {
+    let expected = draft_goals(w, team);
+    let above = bar_goals::stretch(w, team, goal_season(w, team), &expected, goal_games(w, team));
+    expected.into_iter().map(|g| (g, bar_goals::EXPECTED)).chain(above).collect()
+}
+
+/// The games a season runs, from the team's last one.
+pub(super) fn goal_games(w: &World, team: Team) -> f64 {
+    facts::seasons(w, team, 1).last().map_or(12, |s| s.wins + s.losses).max(10) as f64
+}
+
+/// The team's own win share over its last three seasons.
+fn own_share(w: &World, team: Team) -> f64 {
+    let last = facts::seasons(w, team, 3);
+    if last.is_empty() {
+        return 0.5;
+    }
+    last.iter().map(|s| s.wins as f64 / (s.wins + s.losses).max(1) as f64).sum::<f64>() / last.len() as f64
+}
+
+/// The class he asks for in the conference: the program's own place there
+/// by its bar, never the last quarter of the league (a boss doesn't ask for
+/// a bottom class); without a bar, the top six.
+fn class_goal(w: &World, p: usize) -> u8 {
+    bar_goals::conference_rank(w, p).map_or(6, |(rank, of)| rank.clamp(2, (of * 3 / 4).max(3)) as u8)
+}
+
 /// Whether a goal can only be met in a postseason a ruling can close: a
 /// bowl or the playoffs, and at a college the conference title, whose game
 /// a banned team is left out of. A high school's district title is won in
@@ -451,6 +514,7 @@ fn needs_postseason(team: Team, g: GoalKind) -> bool {
     match g {
         GoalKind::Postseason => true,
         GoalKind::Title => college,
+        GoalKind::Reach(r) => bar_goals::played_after(team, r),
         GoalKind::Measure(u) => u.what == What::Postseason || (college && u.what == What::Title),
         _ => false,
     }
@@ -474,7 +538,15 @@ pub(crate) fn hold_to_ban(w: &mut World) -> Vec<String> {
     let today = w.today;
     for &(_, season) in &off {
         if !w.folk.goals.iter().any(|g| g.season == season && g.kind == GoalKind::Clean) {
-            w.folk.goals.push(Goal { kind: GoalKind::Clean, season, deal: 0, met: None, set_on: today, talk: false });
+            w.folk.goals.push(Goal {
+                kind: GoalKind::Clean,
+                season,
+                deal: 0,
+                met: None,
+                set_on: today,
+                talk: false,
+                tier: bar_goals::EXPECTED,
+            });
         }
     }
     let mut words: Vec<String> = Vec::new();
@@ -523,8 +595,8 @@ pub(crate) struct Build {
 }
 
 /// Your first three seasons as head coach of `team` when the team you took
-/// over had fallen below its four seasons before (none after, none for a
-/// team with no season before yours or one you took over at its level): a boss judges a new coach on how
+/// over had fallen below its program's bar (none after, none for a team
+/// with no season before yours or one you took over at its level): a boss judges a new coach on how
 /// far he has brought the team he took over, the way real teams climb back,
 /// not on the program's last three years (proposed, not confirmed).
 pub(crate) fn build_years(w: &World, team: Team) -> Option<Build> {
@@ -544,8 +616,17 @@ pub(crate) fn build_years(w: &World, team: Team) -> Option<Build> {
     let before = &all[..all.len() - mine];
     let took = before.last()?.clone();
     let share = |s: &facts::Season| s.wins as f64 / (s.wins + s.losses).max(1) as f64;
+    // The program's own level is the bar it had lived up to when you came
+    // (lane PB3), in the win share a season at that bar takes; the four
+    // seasons before where the team keeps no bar.
     let prior: Vec<f64> = before.iter().rev().skip(1).take(4).map(share).collect();
-    let prior = if prior.is_empty() { share(&took) } else { prior.iter().sum::<f64>() / prior.len() as f64 };
+    let four = if prior.is_empty() { share(&took) } else { prior.iter().sum::<f64>() / prior.len() as f64 };
+    let lived = bar::at(w, team).zip(bar::book(w, team)).and_then(|((at, _), b)| {
+        let came = took.year;
+        let then = b.seasons.iter().find(|m| m.year == came).map_or(b.bar, |m| m.bar);
+        bar::share_at(w, at, f64::from(then?))
+    });
+    let prior = lived.unwrap_or(four);
     // A team you took over at its own level or above is no build: his
     // usual read stands.
     if share(&took) >= prior {
@@ -669,6 +750,7 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             crate::world::ground::campaign::talk::open(w, s, team);
             return;
         }
+        REWARD => reward_open(w, s, team, &b),
         3 => {
             // You asked for the meeting: he gives you the time and waits.
             s.narrate(format!(
@@ -695,11 +777,17 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             f.set("year", season.to_string());
             // A bar you put up in a talk stays, in place of his own of that
             // kind (`asked::hold`).
-            let same = |a: &GoalKind, b: &GoalKind| std::mem::discriminant(a) == std::mem::discriminant(b);
+            // A good or a special year goes once you hold yourself to as much.
             let kept: Vec<GoalKind> =
                 w.folk.goals.iter().filter(|g| g.season == season && g.talk).map(|g| g.kind).collect();
-            let goals: Vec<GoalKind> =
-                draft_goals(w, team).into_iter().filter(|g| !kept.iter().any(|k| same(k, g))).collect();
+            let goals: Vec<(GoalKind, u8)> = draft_all(w, team)
+                .into_iter()
+                .filter(|(g, tier)| {
+                    !kept
+                        .iter()
+                        .any(|k| super::asked::same(k, g) && (*tier == 0 || super::commit::above(*g, *k) != Some(true)))
+                })
+                .collect();
             s.narrate(format!(
                 "{} {}",
                 b.link(),
@@ -730,26 +818,34 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             );
             let mut doc = Doc {
                 title: format!("{}'s goals for {season}", b.first()),
-                note: "Set in this meeting. You can argue them down or take on more.".into(),
-                cols: vec!["Goal".into(), "Why he wants it".into()],
+                note: "Set in this meeting. You can argue them down or take on more. Only the expected ones can count against you; a good or a special year is rewarded.".into(),
+                cols: vec!["Goal".into(), "It would be".into(), "Why he wants it".into()],
                 rows: Vec::new(),
             };
             for g in &kept {
                 doc.rows.push(DocRow {
                     pid: None,
-                    cells: vec![crate::text::upper_first(&g.words(level)), "The bar you put up yourself.".into()],
+                    cells: vec![
+                        crate::text::upper_first(&g.words(level)),
+                        bar_goals::tier_words(0).into(),
+                        "The bar you put up yourself.".into(),
+                    ],
                 });
             }
-            for g in &goals {
+            for (g, tier) in &goals {
                 doc.rows.push(DocRow {
                     pid: None,
-                    cells: vec![crate::text::upper_first(&g.words(level)), why_goal(w, team, *g)],
+                    cells: vec![
+                        crate::text::upper_first(&g.words(level)),
+                        bar_goals::tier_words(*tier).into(),
+                        why_goal(w, team, *g, *tier),
+                    ],
                 });
             }
             s.docs.push(doc);
             w.folk.goals.retain(|g| g.season != season || g.talk);
-            for g in goals {
-                w.folk.goals.push(Goal { kind: g, season, deal: 0, met: None, set_on: w.today, talk: false });
+            for (g, tier) in goals {
+                w.folk.goals.push(Goal { kind: g, season, deal: 0, met: None, set_on: w.today, talk: false, tier });
             }
             let said =
                 |k: usize, plain: &str| mine[k].as_ref().map_or_else(|| plain.to_string(), |x| format!("\"{x}\""));
@@ -798,13 +894,20 @@ fn boss_tell(b: &Cast, t: f32) -> String {
     }
 }
 
-pub(crate) fn why_goal(w: &World, team: Team, g: GoalKind) -> String {
+pub(crate) fn why_goal(w: &World, team: Team, g: GoalKind, tier: u8) -> String {
     // In your boss's own words: "she counts it".
-    crate::world::pronoun::cast(w, boss(w, team).r).say(&why_goal_words(w, team, g))
+    crate::world::pronoun::cast(w, boss(w, team).r).say(&why_goal_words(w, team, g, tier))
 }
 
-fn why_goal_words(w: &World, team: Team, g: GoalKind) -> String {
+fn why_goal_words(w: &World, team: Team, g: GoalKind, tier: u8) -> String {
     let last = facts::seasons(w, team, 1);
+    // A milestone's reason, and a stretch of any kind, is what the program
+    // has done lately (lane PB3).
+    if (tier > 0 || bar_goals::rung(team, g).is_some())
+        && let Some(x) = bar_goals::why(w, team, g, tier)
+    {
+        return x;
+    }
     match g {
         GoalKind::Wins(_) => match build_years(w, team) {
             // A build year: the reason is the team you took over.
@@ -840,6 +943,7 @@ fn why_goal_words(w: &World, team: Team, g: GoalKind) -> String {
         GoalKind::Crowds => "Empty seats are lost money, and he counts it.".into(),
         GoalKind::Measure(_) => "It's the bar you agreed with him.".into(),
         GoalKind::Campaign(_) => "He set it the day after signing day.".into(),
+        GoalKind::Reach(_) | GoalKind::Unbeaten => "This program measures itself in titles.".into(),
     }
 }
 
@@ -847,25 +951,39 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
     let level = team.level();
     let season = s.b as i32;
     let ended = judge(w, team, season);
-    let met = ended.iter().filter(|x| x.1).count() as u32;
-    let total = ended.len() as u32;
+    // Only what he expected counts for or against you.
+    let expected: Vec<(GoalKind, bool)> =
+        ended.iter().filter(|v| v.tier == 0).filter_map(|v| v.met.map(|m| (v.kind, m))).collect();
+    let met = expected.iter().filter(|x| x.1).count() as u32;
+    let total = expected.len() as u32;
     s.docs.push(Doc {
         title: format!("The {season} review"),
         note: "What he set, and how it ended.".into(),
-        cols: vec!["Goal".into(), "How it ended".into()],
+        cols: vec!["Goal".into(), "It would be".into(), "How it ended".into()],
         rows: ended
             .iter()
-            .map(|(k, ok)| DocRow {
+            .map(|v| DocRow {
                 pid: None,
                 cells: vec![
-                    crate::text::upper_first(&k.words(level)),
-                    if *ok { "Met".into() } else { "Missed".into() },
+                    crate::text::upper_first(&v.kind.words(level)),
+                    bar_goals::tier_words(v.tier).into(),
+                    match (v.met, v.tier) {
+                        (Some(true), _) => "Met".into(),
+                        (Some(false), 0) => "Missed".into(),
+                        (Some(false), _) => "Not this year".into(),
+                        (None, _) => "Still being played".into(),
+                    },
                 ],
             })
             .collect(),
     });
     let share = if total == 0 { 0.5 } else { met as f32 / total as f32 };
-    s.narrate(format!("{} has the season in front of {}: {met} of {total} goals met.", b.link(), b.him()));
+    s.narrate(format!(
+        "{} has the season in front of {}: {met} of the {total} things {} expected.",
+        b.link(),
+        b.him(),
+        b.he()
+    ));
     f.set("met", met.to_string());
     let key = if share >= 0.67 {
         "boss.review.good"
@@ -902,8 +1020,8 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
     // How the season ended moved his trust above; the answer adds a little
     // (`REVIEW_OWN_TRUST`, `REVIEW_POINT_TRUST`).
     if met < total {
-        let missed = ended.iter().find(|x| !x.1).map(|x| x.0.words(level));
-        let hit = ended.iter().find(|x| x.1).map(|x| x.0.words(level));
+        let missed = expected.iter().find(|x| !x.1).map(|x| x.0.words(level));
+        let hit = expected.iter().find(|x| x.1).map(|x| x.0.words(level));
         if let Some(m) = missed {
             s.pick(
                 50,
@@ -939,30 +1057,253 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
     add_ask_picks(w, s, team);
 }
 
-/// His verdict on a season: every goal he set read on the day (`goal_met`,
-/// the scoreboard's own reading), kept on the goal, and his trust moved by
-/// the share met. The review meeting runs it, and so does a review you
-/// skipped (`hand`): he judges the season whether or not you come.
-/// A season already judged keeps its verdicts.
-pub fn judge(w: &mut World, team: Team, season: i32) -> Vec<(GoalKind, bool)> {
+/// One goal of a season as he judges it: what it was to him, and whether
+/// it was met (none while the playoffs it asks for are still being played).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Verdict {
+    pub kind: GoalKind,
+    pub tier: u8,
+    pub met: Option<bool>,
+}
+
+/// His trust for a good year and a special one that came true (lane PB3;
+/// proposed, not confirmed). Missing one costs nothing.
+pub const GOOD_TRUST: f32 = 0.04;
+pub const SPECIAL_TRUST: f32 = 0.08;
+/// How far the share of his expected goals met moves his trust: half a
+/// quarter either way from none met to all met.
+const SHARE_TRUST: f32 = 0.25;
+
+fn tier_trust(tier: u8) -> f32 {
+    if tier >= bar_goals::SPECIAL { SPECIAL_TRUST } else { GOOD_TRUST }
+}
+
+/// The share of the goals he expected that were met, of those his season
+/// has settled; half when nothing is.
+fn expected_share(v: &[Verdict]) -> f32 {
+    let done: Vec<bool> = v.iter().filter(|x| x.tier == 0).filter_map(|x| x.met).collect();
+    if done.is_empty() { 0.5 } else { done.iter().filter(|&&m| m).count() as f32 / done.len() as f32 }
+}
+
+/// His verdict on a season: every goal he set read on the day
+/// (`standing::of`, the scoreboard's own reading), kept on the goal, and
+/// his trust moved by the share of the expected ones met and by a good or a
+/// special year that came true. The review meeting runs it, and so does a
+/// review you skipped (`hand`): he judges the season whether or not you
+/// come. A season already judged keeps its verdicts; a playoff goal still
+/// being played for waits for the last game (`settle`).
+pub fn judge(w: &mut World, team: Team, season: i32) -> Vec<Verdict> {
     let goals: Vec<Goal> = w.folk.goals.iter().filter(|g| g.season == season).cloned().collect();
-    let fresh = goals.iter().any(|g| g.met.is_none());
-    let ended: Vec<(GoalKind, bool)> =
-        goals.iter().map(|g| (g.kind, g.met.unwrap_or_else(|| goal_met(w, team, g.kind, season)))).collect();
-    for g in w.folk.goals.iter_mut().filter(|g| g.season == season) {
-        g.met = ended.iter().find(|x| x.0 == g.kind).map(|x| x.1);
+    // The first verdict on a season, or a later one on what was still open.
+    let first = goals.iter().all(|g| g.met.is_none());
+    let before: Vec<Verdict> = goals.iter().map(|g| Verdict { kind: g.kind, tier: g.tier, met: g.met }).collect();
+    let after: Vec<Verdict> = before
+        .iter()
+        .map(|v| {
+            let met = v.met.or_else(|| {
+                let r = super::standing::of(w, team, v.kind, season);
+                // The review is his verdict on everything but a playoff
+                // goal still being played for.
+                (r.decided || !super::standing::outlives_review(v.kind)).then_some(r.pass)
+            });
+            Verdict { met, ..*v }
+        })
+        .collect();
+    for (g, v) in w.folk.goals.iter_mut().filter(|g| g.season == season).zip(&after) {
+        g.met = v.met;
     }
+    let fresh = before.iter().zip(&after).any(|(a, b)| a.met.is_none() && b.met.is_some());
     // The young men's count he judged stays on the board after the review.
-    if goals.iter().any(|g| g.met.is_none() && g.kind == GoalKind::Develop) {
+    if before.iter().any(|v| v.met.is_none() && v.kind == GoalKind::Develop) {
         super::develop::freeze(w, team, season);
     }
     if fresh {
-        let met = ended.iter().filter(|x| x.1).count() as f32;
-        let share = if ended.is_empty() { 0.5 } else { met / ended.len() as f32 };
+        let was = if first { 0.5 } else { expected_share(&before) };
+        let won: f32 = before
+            .iter()
+            .zip(&after)
+            .filter(|(a, b)| a.tier > 0 && a.met.is_none() && b.met == Some(true))
+            .map(|(a, _)| tier_trust(a.tier))
+            .sum();
         let b = boss(w, team);
-        w.folk.mine.nudge(b.key(), 0.25 * (share - 0.5));
+        w.folk.mine.nudge(b.key(), SHARE_TRUST * (expected_share(&after) - was) + won);
     }
-    ended
+    after
+}
+
+/// The scene code of the talk he asks for after a good or a special year.
+pub const REWARD: i64 = 5;
+/// The reward picks' codes: 80 and up by `AskKind::code`, and the final say
+/// on the roster, which only an NFL owner can hand over.
+const REWARD_PICK: u32 = 80;
+const SAY_PICK: u32 = 90;
+
+/// What a season earned from him, in things he'll put behind you (lane
+/// PB3): one for a good year, two for a special one. A good year is one of
+/// his stretch goals met or a mark a rung step over the bar you were judged
+/// by; the title, or his special goal, is a special one.
+pub fn earned(w: &World, team: Team, season: i32) -> u8 {
+    let met = w.folk.goals.iter().filter(|g| g.season == season && g.met == Some(true)).map(|g| g.tier).max();
+    let over = season_over(w, team, season).unwrap_or(0.0);
+    let title = super::standing::reached(w, team, season).0.contains(&Rung::Title);
+    let by_mark = if title && over > 0.0 { 2 } else { u8::from(over >= bar_goals::GOOD_OVER) };
+    met.unwrap_or(0).max(by_mark)
+}
+
+/// How many things he has put behind you for a season already.
+fn given(w: &World, season: i32) -> u8 {
+    if w.folk.mine.rewards.0 == season { w.folk.mine.rewards.1 } else { 0 }
+}
+
+/// How far a season stands over the bar you were judged by, on what it has
+/// reached so far; none without a bar.
+pub fn season_over(w: &World, team: Team, season: i32) -> Option<f64> {
+    let (level, _) = bar::at(w, team)?;
+    let you = w.career.as_ref()?.coach;
+    let bar = bar::standing(w, team, you, season).bar?;
+    let worths = match bar::book(w, team)?.seasons.last() {
+        Some(m) if m.year == season => w.bars.worths(level, season),
+        _ => bar::ahead(w, level, season),
+    };
+    Some(bar::mark(&super::standing::reached(w, team, season).0, &worths) - bar)
+}
+
+/// Each morning after his review: the playoff goals the last game has
+/// settled, and the talk a good or a special year earned you, once for
+/// each thing he owes you.
+fn settle(w: &mut World, team: Team, d: Date) {
+    let Some(season) = w.folk.goals.iter().filter(|g| g.met.is_some()).map(|g| g.season).max() else { return };
+    if super::standing::review_day(w, team, season).is_none_or(|r| !(1..=45).contains(&r.days_to(d))) {
+        return;
+    }
+    if w.folk.goals.iter().any(|g| g.season == season && g.met.is_none()) {
+        judge(w, team, season);
+    }
+    let asked = w.folk.scenes.iter().any(|s| s.kind == Kind::BossMeeting && s.c == REWARD && !s.done);
+    if asked || earned(w, team, season) <= given(w, season) {
+        return;
+    }
+    let mut s = Scene::new(Kind::BossMeeting, d.add(1), "After the season you gave them");
+    s.c = REWARD;
+    s.b = season as u64;
+    s.team = Some(team);
+    s.place = match team.level() {
+        Level::Nfl => "The owner's suite".into(),
+        Level::College => "The athletic director's office".into(),
+        _ => "The principal's office".into(),
+    };
+    scene::add(w, s);
+}
+
+/// A talk he plays by his own choices, not a typed one: what he puts behind
+/// you after a good year is a yes already.
+pub fn by_picks(s: &Scene) -> bool {
+    s.kind == Kind::BossMeeting && s.c == REWARD
+}
+
+fn reward_open(w: &World, s: &mut Scene, team: Team, b: &Cast) {
+    let season = s.b as i32;
+    let level = team.level();
+    let owed = earned(w, team, season).max(1);
+    let best = w
+        .folk
+        .goals
+        .iter()
+        .filter(|g| g.season == season && g.met == Some(true) && g.tier > 0)
+        .max_by_key(|g| g.tier)
+        .map(|g| g.kind.words(level));
+    let did = match best {
+        Some(x) => format!("You were asked for less, and you went out and did it: {x}."),
+        None => "The season went past what anyone here asked of you.".into(),
+    };
+    s.narrate(format!("{} stands up when you walk in. {did}", b.link()));
+    s.them(
+        &b.name,
+        if owed >= 2 {
+            "Nobody here is going to forget this year. I want to put something behind it. What do you need?"
+        } else {
+            "That was more than I asked for. I'd like to put something behind it. What helps you most?"
+        },
+        Some(trust_words(trust(w, team), b.she)),
+    );
+    reward_picks(w, s, team);
+}
+
+fn reward_picks(w: &World, s: &mut Scene, team: Team) {
+    let level = team.level();
+    let you = w.career.as_ref().map(|c| c.coach);
+    let deal = you.is_some_and(|c| w.coaches[c].contract.is_some() && !crate::world::staff::interim::is_interim(w, c));
+    for (k, label, hint) in [
+        (AskKind::Extension, "Two more years and a raise", "Your deal runs two years longer at an eighth more."),
+        (AskKind::StaffMoney, "More money for my staff", "Ten percent more for the staff pool, for good."),
+        (AskKind::Facility, "Build something", "A yes to a project, where nothing is under way."),
+        (AskKind::RecruitingMoney, "Put my staff on the road", "Ten percent more for travel and visits."),
+        (AskKind::NilMoney, "Help me with the collective", "Eight percent more for your players' money."),
+    ] {
+        if !k.at(level) || (k == AskKind::Extension && !deal) || s.a & (1 << k.code()) != 0 {
+            continue;
+        }
+        s.pick(REWARD_PICK + k.code(), format!("\"{label}.\""), "Ask", "warm", hint);
+    }
+    // After a special year an owner may hand his coach the final say.
+    use crate::world::pro::office::Power;
+    if let Team::Nfl(t) = team
+        && earned(w, team, s.b as i32) >= 2
+        && s.a & (1 << (SAY_PICK - REWARD_PICK)) == 0
+        && w.clubs.get(t).is_some_and(|c| c.office.power == Power::Gm)
+    {
+        s.pick(
+            SAY_PICK,
+            "\"Give me the final say on the roster.\"",
+            "Ask",
+            "firm",
+            "Your word settles it when you and the GM disagree on a player.",
+        );
+    }
+}
+
+/// One thing he puts behind you. Returns his words, and whether it was
+/// given (a project can't start while another is under way).
+fn reward_give(w: &mut World, team: Team, season: i32, code: u32) -> (bool, String) {
+    let (gave, words) = if code == SAY_PICK {
+        if let Team::Nfl(t) = team {
+            w.clubs[t].office.power = crate::world::pro::office::Power::Coach;
+        }
+        (true, "It's your roster. When you two don't agree, I'll go with you.")
+    } else {
+        match try_grant(w, team, AskKind::from_code(code - REWARD_PICK)) {
+            Ok(x) => (true, x),
+            Err(x) => (false, x),
+        }
+    };
+    if gave {
+        let r = &mut w.folk.mine.rewards;
+        *r = if r.0 == season { (season, r.1 + 1) } else { (season, 1) };
+    }
+    (gave, words.to_string())
+}
+
+fn reward_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
+    let b = boss(w, team);
+    let season = s.b as i32;
+    let (gave, words) = reward_give(w, team, season, code);
+    s.them(&b.name, words, None);
+    // What he can't do now leaves the table and the rest stays on it; what
+    // he gave isn't offered twice (`s.a` keeps the codes answered).
+    s.a |= 1 << (code - REWARD_PICK);
+    if gave {
+        s.outcome.push(match code {
+            SAY_PICK => "You have the final say on the roster.".into(),
+            _ => format!("He put {} behind your season.", AskKind::from_code(code - REWARD_PICK).words()),
+        });
+    }
+    if given(w, season) < earned(w, team, season) {
+        reward_picks(w, s, team);
+        if !s.picks.is_empty() {
+            return;
+        }
+    }
+    s.end();
 }
 
 /// A program's recruiting class's place in its conference in a season
@@ -1070,13 +1411,29 @@ fn meeting_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     let mut f = super::takeover::base_facts(w, team);
     f.set("boss", b.first().to_string());
     match code {
+        c if s.c == REWARD && c >= REWARD_PICK => {
+            reward_answer(w, s, team, c);
+            return;
+        }
         20 => {
-            for g in w.folk.goals.iter_mut().filter(|g| g.season == season) {
+            for g in w.folk.goals.iter_mut().filter(|g| g.season == season && g.tier == 0) {
                 g.deal = 1;
-                if let GoalKind::Wins(n) = g.kind {
+                if g.tier == 0
+                    && let GoalKind::Wins(n) = g.kind
+                {
                     g.kind = GoalKind::Wins(n + 1);
                 }
             }
+            // A good year in wins that is now no more than expected goes.
+            let needs = w.folk.goals.iter().find_map(|g| match g.kind {
+                GoalKind::Wins(n) if g.season == season && g.tier == 0 => Some(n),
+                _ => None,
+            });
+            w.folk.goals.retain(|g| {
+                g.season != season
+                    || g.tier == 0
+                    || !matches!(g.kind, GoalKind::Wins(n) if needs.is_some_and(|x| n <= x))
+            });
             w.folk.mine.nudge(b.key(), 0.06);
             w.folk.mine.expectation = (w.folk.mine.expectation + 0.15).min(1.0);
             let line = reply(w, s, &b, "boss.goals.reply.higher", &f, 3, "Good. That's the coach I hired.");
@@ -1125,7 +1482,8 @@ fn meeting_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
             // pointing to a goal that was met.
             w.folk.mine.nudge(b.key(), if code == 51 { REVIEW_POINT_TRUST } else { REVIEW_OWN_TRUST });
             let level = team.level();
-            let goals: Vec<Goal> = w.folk.goals.iter().filter(|g| g.season == s.b as i32).cloned().collect();
+            let goals: Vec<Goal> =
+                w.folk.goals.iter().filter(|g| g.season == s.b as i32 && g.tier == 0).cloned().collect();
             let met = goals.iter().filter(|g| g.met == Some(true)).count();
             let share = if goals.is_empty() { 0.5 } else { met as f32 / goals.len() as f32 };
             f.set(
@@ -1406,7 +1764,15 @@ pub fn ask_now(w: &mut World, team: Team, k: AskKind) -> (bool, &'static str) {
 
 /// What a yes does, and the meeting's words for it.
 pub(crate) fn grant(w: &mut World, team: Team, k: AskKind) -> &'static str {
-    match k {
+    match try_grant(w, team, k) {
+        Ok(x) | Err(x) => x,
+    }
+}
+
+/// `grant`, telling a yes that did something from a project that can't
+/// start today.
+fn try_grant(w: &mut World, team: Team, k: AskKind) -> Result<&'static str, &'static str> {
+    Ok(match k {
         AskKind::StaffMoney => {
             w.folk.staff.pool_bonus += STAFF_RAISE;
             match team {
@@ -1422,9 +1788,11 @@ pub(crate) fn grant(w: &mut World, team: Team, k: AskKind) -> &'static str {
                 // lane C3); before that the old lift.
                 if crate::world::capital::live(w) {
                     if crate::world::capital::drive::ask_drive(w, pg).is_ok_and(|d| d.is_some()) {
-                        return "Yes. The development office opens a study this fall, and we set the drive's goal together.";
+                        return Ok(
+                            "Yes. The development office opens a study this fall, and we set the drive's goal together.",
+                        );
                     }
-                    return "Not while a drive or a building is under way.";
+                    return Err("Not while a drive or a building is under way.");
                 }
                 w.programs[pg].facilities = (w.programs[pg].facilities + 0.03).min(1.0);
             }
@@ -1435,17 +1803,17 @@ pub(crate) fn grant(w: &mut World, team: Team, k: AskKind) -> &'static str {
                 match team {
                     Team::High(h) => {
                         return match crate::world::capital::hs::call_for(w, h) {
-                            Ok(_) => {
-                                "Yes. The board will put a stadium bond on the next ballot. Now the town has to vote."
-                            }
-                            Err(_) => "Not now. Raise it with the booster club.",
+                            Ok(_) => Ok(
+                                "Yes. The board will put a stadium bond on the next ballot. Now the town has to vote.",
+                            ),
+                            Err(_) => Err("Not now. Raise it with the booster club."),
                         };
                     }
                     Team::Nfl(t) => {
                         if crate::world::capital::nfl::grant_room(w, t) {
-                            return "Yes. We'll redo the room that needs it most this offseason.";
+                            return Ok("Yes. We'll redo the room that needs it most this offseason.");
                         }
-                        return "Not while a renovation is under way.";
+                        return Err("Not while a renovation is under way.");
                     }
                     _ => {}
                 }
@@ -1476,7 +1844,7 @@ pub(crate) fn grant(w: &mut World, team: Team, k: AskKind) -> &'static str {
             }
             "Done. Two more years, and a raise."
         }
-    }
+    })
 }
 
 /// You ask him for time (the goals meeting's "it's a rebuild"; live talks
@@ -1494,13 +1862,19 @@ pub fn ask_time(w: &mut World, team: Team) -> bool {
 /// A season's goals after you asked for time: marked as asked, and when he
 /// gave it, the wins bar two lower and a title or postseason goal dropped.
 pub(crate) fn settle_time(w: &mut World, season: i32, gave: bool) {
-    for g in w.folk.goals.iter_mut().filter(|g| g.season == season) {
+    for g in w.folk.goals.iter_mut().filter(|g| g.season == season && g.tier == 0) {
         g.deal = -1;
-        if gave && let GoalKind::Wins(n) = g.kind {
+        if gave
+            && g.tier == 0
+            && let GoalKind::Wins(n) = g.kind
+        {
             g.kind = GoalKind::Wins(n.saturating_sub(2).max(2));
         }
     }
-    w.folk.goals.retain(|g| !(g.season == season && gave && matches!(g.kind, GoalKind::Title | GoalKind::Postseason)));
+    // The milestone he expected goes; a good or a special year stays there
+    // for you, since missing one costs nothing.
+    let milestone = |k: GoalKind| matches!(k, GoalKind::Title | GoalKind::Postseason | GoalKind::Reach(_));
+    w.folk.goals.retain(|g| !(g.season == season && gave && g.tier == 0 && milestone(g.kind)));
 }
 
 /// You ask for something in the meeting (topic 12).
@@ -1542,6 +1916,20 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         judge(w, team, s.b as i32);
     }
     let b = boss(w, team);
+    // What he owes you for a good year he puts where he thinks it helps:
+    // your staff's money.
+    if s.c == REWARD {
+        let season = s.b as i32;
+        while given(w, season) < earned(w, team, season) {
+            let (gave, words) = reward_give(w, team, season, REWARD_PICK + AskKind::StaffMoney.code());
+            if !gave {
+                break;
+            }
+            s.outcome.push(format!("{}: \"{words}\"", b.name));
+        }
+        s.handed = Some("nobody: you sent word you couldn't make it".into());
+        return;
+    }
     w.folk.mine.nudge(b.key(), -0.06);
     s.handed = Some("nobody: you sent word you couldn't make it".into());
     s.outcome.push(format!(
@@ -1549,32 +1937,6 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         b.name,
         crate::text::upper_first(b.he())
     ));
-}
-
-/// How far the public bar moves your review, in seasons' shares (a share
-/// of the season's games: 0.06 is about one game of a 17-game NFL year).
-/// Claude's size (proposed, not confirmed).
-pub const PUBLIC_BAR: f64 = 0.06;
-
-/// The public bar you set (`Mine.expectation`, -1 to 1: championships
-/// promised at your introduction or to the team, a higher bar taken on with
-/// the boss, or "it's a process"), as the people who judge you hold it to
-/// the season: the same record reads that much worse, or better, in your
-/// review (`staff::college_review`, `staff::nfl_firing`, and your high
-/// school's season review). A raised bar weighs fully for three seasons,
-/// half in the fourth and fifth, then your record is the bar. A lowered
-/// one buys only the first season, as its hint says. A season that clears
-/// the bar is not hurt: the reviews fire only on a read past their own
-/// line. `tenure`: full seasons in the job. Proposed, not confirmed.
-pub fn public_bar(w: &World, tenure: i32) -> f64 {
-    let e = w.folk.mine.expectation as f64;
-    let fade = match (e > 0.0, tenure) {
-        (true, ..=3) => 1.0,
-        (true, 4 | 5) => 0.5,
-        (false, ..=1) => 1.0,
-        _ => 0.0,
-    };
-    PUBLIC_BAR * e * fade
 }
 
 /// Your review read by the coaching carousel (`staff::college_review`): his
@@ -1586,7 +1948,8 @@ pub fn review_push(w: &World, c: usize) -> f64 {
     }
     let Some(team) = Team::run(w) else { return 0.0 };
     let t = trust(w, team) as f64;
-    let missed = w.folk.goals.iter().filter(|g| g.season == w.year - 1 && g.met == Some(false)).count() as f64;
+    let missed =
+        w.folk.goals.iter().filter(|g| g.season == w.year - 1 && g.tier == 0 && g.met == Some(false)).count() as f64;
     let met = w.folk.goals.iter().filter(|g| g.season == w.year - 1 && g.met == Some(true)).count() as f64;
     (0.1 * (0.5 - t) + 0.015 * (missed - met)).clamp(-0.1, 0.1)
 }
@@ -1642,6 +2005,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     let Some(team) = Team::run(w) else { return };
     // A develop goal takes the young men you start the season with.
     super::develop::day(w, team, d);
+    settle(w, team, d);
     let Some(since) = w.folk.mine.since else { return };
     if since.days_to(d) < 20 {
         return;

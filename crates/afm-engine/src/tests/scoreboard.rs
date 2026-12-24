@@ -20,7 +20,7 @@ fn set_goals(w: &mut World, goals: &[GoalKind], season: i32) {
     w.folk.goals.clear();
     let today = w.today;
     for k in goals {
-        w.folk.goals.push(Goal { kind: *k, season, deal: 0, met: None, set_on: today, talk: false });
+        w.folk.goals.push(Goal { kind: *k, season, deal: 0, met: None, set_on: today, talk: false, tier: 0 });
     }
 }
 
@@ -186,7 +186,7 @@ fn on_the_review_day_each_light_is_the_verdict() {
     for (g, l) in &before {
         let row = doc.rows.iter().find(|r| &r.cells[0] == g).unwrap_or_else(|| panic!("{g} on his sheet"));
         let ended = if *l == Light::Met { "Met" } else { "Missed" };
-        assert_eq!(row.cells[1], ended, "{g}: the board read {l:?}");
+        assert_eq!(row.cells[2], ended, "{g}: the board read {l:?}");
     }
     for g in w.folk.goals.iter().filter(|g| g.season == year) {
         assert_eq!(g.met, Some(standing::of(&w, team, g.kind, year).pass), "{:?}", g.kind);
@@ -216,7 +216,10 @@ fn a_season_is_judged_once_even_when_you_skip_the_review() {
     // A judged season keeps its verdict and moves his trust once.
     w.programs[p].seasons.retain(|s| s.year != year);
     season_row(&mut w, p, year, 10, 2);
-    assert_eq!(boss::judge(&mut w, team, year), vec![(GoalKind::Wins(10), false)]);
+    assert_eq!(
+        boss::judge(&mut w, team, year),
+        vec![boss::Verdict { kind: GoalKind::Wins(10), tier: 0, met: Some(false) }]
+    );
     assert_eq!(trust(&w), t1);
 }
 

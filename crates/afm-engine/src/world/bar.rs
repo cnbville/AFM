@@ -23,8 +23,10 @@
 //!
 //! The bar is replayed through the world's history, so a career's first
 //! season starts with lived bars; a file from before it replays them from
-//! the seasons it keeps on load. Nothing reads the bar to decide anything
-//! yet (lanes PB2-PB5): it changes no result. Sizes proposed, not confirmed.
+//! the seasons it keeps on load. The reviews read it (lane PB2,
+//! `staff::review`), and so do the boss's goals, the press, donors, recruits
+//! and rewards (lane PB3: `folk::bar_goals`, `staff::hot_seat::heat`,
+//! `capital::gifts`). Sizes proposed, not confirmed.
 
 use std::collections::HashMap;
 
@@ -34,6 +36,7 @@ use super::data::Division;
 use super::high_school::HsSeason;
 use super::nfl_year::NflTeamSeason;
 use super::program::ProgramSeason;
+use crate::world::folk::Team;
 
 /// The bar moves this share of the way toward a better mark (proposed, not
 /// confirmed).
@@ -186,6 +189,164 @@ pub struct Marked {
     pub heat: Option<f32>,
     #[serde(default)]
     pub bank: f32,
+    /// What you had said in public put on the bar for this season
+    /// (`lift`; lane PB3): his heat and the review read `bar` + this, the
+    /// program's own bar moves without it. 0 for every AI coach.
+    #[serde(default)]
+    pub lift: f32,
+}
+
+impl Marked {
+    /// How far the season ended over (+) or under (-) the bar its coach was
+    /// judged by; none for the season that set the bar.
+    pub fn over(&self) -> Option<f64> {
+        self.bar.map(|b| f64::from(self.mark) - f64::from(b) - f64::from(self.lift))
+    }
+}
+
+/// A public bar at its top (`Mine.expectation` 1: championships promised)
+/// asks this much more of a season than the program's own bar, in marks,
+/// under half a rung (proposed, not confirmed).
+pub const PUBLIC_LIFT: f64 = 0.4;
+/// A raised public bar holds for this many seasons, a lowered one only for
+/// the first; then your record is the bar.
+pub const PUBLIC_SEASONS: i32 = 3;
+
+/// What you said in public (`Mine.expectation`: championships promised at
+/// your introduction or to the team, a higher bar taken on with the boss,
+/// or "it's a process") puts on your program's bar in season `season_no` of
+/// your job, in marks. It moves the bar you are judged by, never the
+/// program's own (lane PB3).
+pub fn lift(w: &World, coach: usize, season_no: i32) -> f64 {
+    if w.career.as_ref().map(|c| c.coach) != Some(coach) {
+        return 0.0;
+    }
+    let e = f64::from(w.folk.mine.expectation);
+    let holds = if e > 0.0 { PUBLIC_SEASONS } else { 1 };
+    if (1..=holds).contains(&season_no) { PUBLIC_LIFT * e } else { 0.0 }
+}
+
+/// A team's level and its id there; none for another league, which keeps no
+/// bar.
+pub fn at(w: &World, team: Team) -> Option<(Level, usize)> {
+    match team {
+        Team::College(p) => Some((Level::College(w.programs.get(p)?.division), p)),
+        Team::Nfl(t) => Some((Level::Nfl, t)),
+        Team::High(h) => Some((Level::Hs(w.high_schools.get(h)?.state as u16), h)),
+        Team::Other(_) => None,
+    }
+}
+
+/// A team's book.
+pub fn book(w: &World, team: Team) -> Option<&Book> {
+    let (level, id) = at(w, team)?;
+    w.bars.of(level, id)
+}
+
+/// Where coach `coach` stands with `team` before season `year`, the public
+/// bar you set on top of the program's own.
+pub fn standing(w: &World, team: Team, coach: usize, year: i32) -> Standing {
+    let Some(b) = book(w, team) else { return Standing { bar: None, bank: 0.0 } };
+    let mut s = b.standing(coach, year);
+    if b.seasons.last().is_none_or(|m| m.year != year) {
+        s.bar = s.bar.map(|x| x + your_lift(w, Some(coach), year));
+    }
+    s
+}
+
+/// The ladder priced for a season still to come: the level's newest booked
+/// season, with the FBS playoff's rungs on the season's own field when the
+/// rule book has changed it (24 teams from 2027). None of it where the
+/// level has no season yet.
+pub fn ahead(w: &World, level: Level, season: i32) -> [Option<f64>; RUNG_COUNT] {
+    let Some(last) = w.bars.ladder.iter().filter(|r| r.level == level && r.year < season).max_by_key(|r| r.year) else {
+        return [None; RUNG_COUNT];
+    };
+    let mut out = w.bars.worths(level, last.year);
+    if level == Level::College(Division::FBS) && last.teams > 0 {
+        let field = w.changes.rules(season).cfp_teams;
+        if field > 0 && field != last.counts[Rung::Playoffs.index()] {
+            let worth = |n: u32| Some(-(f64::from(n.min(last.teams)) / f64::from(last.teams)).log2());
+            out[Rung::Playoffs.index()] = worth(field);
+            for k in 0..ROUNDS {
+                out[Rung::Round(k).index()] = worth(field.min(2 << k));
+            }
+        }
+    }
+    out
+}
+
+/// A level's team seasons over its last ten years, each as its win share and
+/// its mark.
+fn lived(w: &World, level: Level) -> Vec<(f64, f64)> {
+    let Some(last) = w.bars.ladder.iter().filter(|r| r.level == level).map(|r| r.year).max() else { return Vec::new() };
+    let mut out = Vec::new();
+    let mut add = |b: Option<&Book>, year: i32, wins: u32, losses: u32| {
+        if year <= last - OPEN_SEASONS || wins + losses < MIN_GAMES {
+            return;
+        }
+        if let Some(m) = b.and_then(|b| b.seasons.iter().rev().find(|m| m.year == year)) {
+            out.push((f64::from(wins) / f64::from(wins + losses), f64::from(m.mark)));
+        }
+    };
+    match level {
+        Level::College(d) => {
+            for (id, p) in w.programs.iter().enumerate() {
+                for s in p.seasons.iter().filter(|s| s.division.unwrap_or(p.division) == d) {
+                    add(w.bars.college.get(id), s.year, s.wins + s.vacated, s.losses);
+                }
+            }
+        }
+        Level::Nfl => {
+            for s in &w.nfl_seasons {
+                add(w.bars.nfl.get(s.team), s.year, s.wins, s.losses);
+            }
+        }
+        Level::Hs(st) => {
+            for &h in w.states.get(usize::from(st)).map_or(&[][..], |x| &x.schools) {
+                for s in &w.high_schools[h].seasons {
+                    add(w.bars.hs.get(h), s.year, s.wins + s.vacated, s.losses);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Two seasons' marks, and two seasons' win shares, are alike within about
+/// this much (proposed, not confirmed).
+const MARK_NEAR: f64 = 0.35;
+const SHARE_NEAR: f64 = 0.06;
+
+/// The average of the second number over the pairs whose first is near `x`,
+/// each counted by how near; the nearness widens until ten seasons' worth
+/// stand behind it. None without a season.
+fn near(pairs: impl Iterator<Item = (f64, f64)> + Clone, x: f64, mut width: f64) -> Option<f64> {
+    for last in [false, false, false, true] {
+        let (mut sum, mut weights) = (0.0, 0.0);
+        for (a, b) in pairs.clone() {
+            let k = (-0.5 * ((a - x) / width).powi(2)).exp();
+            sum += k * b;
+            weights += k;
+        }
+        if weights >= 10.0 || (last && weights > 1e-6) {
+            return Some(sum / weights);
+        }
+        width *= 2.0;
+    }
+    None
+}
+
+/// What a team wins in a season that reaches `mark` at its level: the
+/// average win share of the level's seasons near that mark over the last
+/// ten years.
+pub fn share_at(w: &World, level: Level, mark: f64) -> Option<f64> {
+    near(lived(w, level).into_iter().map(|(s, m)| (m, s)), mark, MARK_NEAR)
+}
+
+/// The other way round: the mark a season of that win share reaches.
+pub fn mark_at(w: &World, level: Level, share: f64) -> Option<f64> {
+    near(lived(w, level).into_iter(), share, SHARE_NEAR)
 }
 
 /// The goodwill bank keeps this share of itself a year (lane PB2; proposed,
@@ -217,7 +378,9 @@ impl Book {
     pub fn standing(&self, coach: usize, year: i32) -> Standing {
         let n = self.seasons.len();
         let (bar, before) = match self.seasons.last() {
-            Some(m) if m.year == year => (m.bar.map(f64::from), n.checked_sub(2).map(|i| self.seasons[i])),
+            Some(m) if m.year == year => {
+                (m.bar.map(|b| f64::from(b) + f64::from(m.lift)), n.checked_sub(2).map(|i| self.seasons[i]))
+            }
             _ => (self.bar.map(f64::from), self.seasons.last().copied()),
         };
         let bank = before.filter(|m| m.coach == Some(coach as u32)).map_or(0.0, |m| f64::from(m.bank));
@@ -352,19 +515,28 @@ pub fn drifted(moved: f64, means: Option<f64>) -> f64 {
 
 /// What a college season reached.
 pub fn reached_college(s: &super::program::ProgramSeason) -> Vec<Rung> {
+    college_rungs(s.wins + s.vacated, s.losses, s.post, s.conference_title, s.national_title)
+}
+
+/// What a college record and postseason reach.
+pub fn college_rungs(
+    w: u32,
+    losses: u32,
+    p: super::program::Post,
+    conference_title: bool,
+    national_title: bool,
+) -> Vec<Rung> {
     let mut out = Vec::new();
-    let w = s.wins + s.vacated;
-    let p = s.post;
     for (got, r) in [
         (p.bowl, Rung::Bowl),
-        (w > s.losses, Rung::Winning),
+        (w > losses, Rung::Winning),
         (w >= 9, Rung::Wins9),
         (w >= 10, Rung::Wins10),
         (w >= 11, Rung::Wins11),
         (p.title_game, Rung::TitleGame),
-        (s.conference_title, Rung::ConferenceTitle),
+        (conference_title, Rung::ConferenceTitle),
         (p.playoff.is_some(), Rung::Playoffs),
-        (s.national_title, Rung::Title),
+        (national_title, Rung::Title),
     ] {
         if got {
             out.push(r);
@@ -427,6 +599,8 @@ fn rounds(out: &mut Vec<Rung>, deepest: Option<u8>) {
 struct Row {
     id: usize,
     coach: Option<usize>,
+    /// What you said in public put on it (`lift`).
+    lift: f64,
     reached: Vec<Rung>,
     /// What it reached as its boss judges the coach on it, when another man
     /// led some of its games (`led`).
@@ -462,12 +636,21 @@ fn book_level(w: &mut World, level: Level, which: Which, year: i32, rows: Vec<Ro
         let (heat, bank) = match b.bar {
             Some(bar) => {
                 let his = r.judged.as_ref().map_or(m, |x| mark(x, &worths));
-                let (h, k) = judged(f64::from(bar), bank, his);
+                let (h, k) = judged(f64::from(bar) + r.lift, bank, his);
                 (Some(h as f32), k as f32)
             }
             None => (None, 0.0),
         };
-        b.seasons.push(Marked { year, mark: m as f32, bar: b.bar, means: None, coach, heat, bank });
+        b.seasons.push(Marked {
+            year,
+            mark: m as f32,
+            bar: b.bar,
+            means: None,
+            coach,
+            heat,
+            bank,
+            lift: r.lift as f32,
+        });
     }
     let recent: Vec<Option<f64>> = rows.iter().map(|r| books[r.id].recent(PEER_SEASONS)).collect();
     for (i, r) in rows.iter().enumerate() {
@@ -491,6 +674,11 @@ fn book_level(w: &mut World, level: Level, which: Which, year: i32, rows: Vec<Ro
             m.means = before.and(means).map(|x| x as f32);
         }
     }
+}
+
+/// `lift` for the coach a season is credited to.
+fn your_lift(w: &World, coach: Option<usize>, year: i32) -> f64 {
+    coach.map_or(0.0, |c| lift(w, c, w.coaches.get(c).and_then(|x| x.job).map_or(0, |j| year - j.first_season() + 1)))
 }
 
 /// A key for a group's name.
@@ -528,6 +716,7 @@ pub(crate) fn book_college(w: &mut World, year: i32) {
             rows.push(Row {
                 id,
                 coach,
+                lift: your_lift(w, coach, year),
                 reached: reached_college(s),
                 judged: record.map(|(wins, losses)| {
                     let his = ProgramSeason { wins, losses, ..s.clone() };
@@ -559,6 +748,7 @@ pub(crate) fn book_nfl(w: &mut World, year: i32) {
             Row {
                 id: s.team,
                 coach,
+                lift: your_lift(w, coach, year),
                 reached: reached_nfl(s),
                 judged: record.map(|(wins, losses)| reached_nfl(&NflTeamSeason { wins, losses, ..s.clone() })),
                 games: s.wins + s.losses + s.ties,
@@ -586,6 +776,7 @@ pub(crate) fn book_hs(w: &mut World, state: usize, year: i32) {
                 Row {
                     id: h,
                     coach,
+                    lift: your_lift(w, coach, year),
                     reached: reached_hs(s),
                     judged: record.map(|(wins, losses)| reached_hs(&HsSeason { wins, losses, ..s.clone() })),
                     games: s.wins + s.losses,
