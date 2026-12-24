@@ -208,6 +208,10 @@ pub struct Snap<'a> {
     /// The defense plays a two-gap front (S9).
     pub two_gap: bool,
     pub tac: Tactics,
+    /// The offense's own league's typical men this season, when the world
+    /// gave it them: the passer is read about its typical starter
+    /// (`Sim::typical_passer`).
+    pub league: Option<&'a super::roster_fit::LeagueMen>,
     /// What the game does to habits this snap (offense, defense).
     pub mood: super::sim::Mood,
     /// A fake punt (update 2, G18): the punt team in its punt formation
@@ -802,6 +806,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     }
     let mut sim = Sim {
         teams: s.teams,
+        passer_league: s.league,
         agents,
         // Room for a snap's blocks in one allocation: capacity changes no
         // value or index (world speed lane).
@@ -975,7 +980,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     // points, and never capped (scheme-fit item 3: it sat at 60 between
     // fixed bounds, so nearly every college and pro starter sold it alike;
     // proposed, not confirmed).
-    let typ_hands = super::synthetic::typical_starter(sim.level, Position::QB, Attr::BallHandling);
+    let typ_hands = sim.typical_passer(Attr::BallHandling);
     let sell = (SELL_PER_POINT * (sim.agents[qb].a(Attr::BallHandling) - typ_hands)).exp();
     // Recognition is read against the level, as the offense's timing is
     // (trial 9 finding 2): on the raw scale an average NFL defender read a
@@ -2833,6 +2838,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             continue;
                         }
                         sim.agents[k].job = if sim.agents[k].side == 1 { Job::Escort } else { Job::Pursue };
+                    }
+                    // Where the book ends the down once the defense has the
+                    // ball (`FumbleSnap::defense_ends`), there is no return.
+                    if sim.fumble_rule.defense_ends {
+                        sim.dead = true;
                     }
                 }
             }
@@ -6335,7 +6345,7 @@ fn rpo_plan(sim: &mut Sim, qb: usize, tgt: usize, off_n: usize, roles: &[Option<
 /// How well the quarterback sells the mesh, about his level's typical
 /// starter (Ball Handling).
 fn mesh_sell(sim: &Sim, qb: usize) -> f64 {
-    let typ = super::synthetic::typical_starter(sim.level, Position::QB, Attr::BallHandling);
+    let typ = sim.typical_passer(Attr::BallHandling);
     (SELL_PER_POINT * (sim.agents[qb].a(Attr::BallHandling) - typ)).exp()
 }
 
@@ -6528,6 +6538,16 @@ const HOT_BY: f64 = 2.0;
 /// hands and his feet are under him, the time the bubble takes (its set and
 /// his first look, `READ_START`).
 const HOT_FROM: f64 = 0.85;
+/// On a back screen the line lets the rush go, so he knows who is coming: he
+/// throws as soon as a free man will be on him within the time his arm needs
+/// plus this many seconds, `SCREEN_FEEL` more for every 10 points of Pocket
+/// Presence over the typical starter's. He had to be set at the bottom of his
+/// drop first, at 2.0 s, and the rush let through arrives at 2.1, so 15% of
+/// back screens in a world's FBS games were sacks, twice the rate of every
+/// other dropback (the college scoring lane, 2026-12-23; proposed, not
+/// confirmed).
+const SCREEN_LEAD: f64 = 0.1;
+const SCREEN_FEEL: f64 = 0.06;
 
 // Minor bugs batch 9 (the A/B tests, 2026-11-07; sizes proposed, not
 // confirmed, each fitted so `ab_check` lands in the real band or spread).
@@ -6731,6 +6751,11 @@ const AIM_SHORT: f64 = 0.02;
 /// 60.4% to 59.2%. At 1.25 every level is back within half a point of
 /// where it was.
 const AIM_BASE: f64 = 1.25;
+/// The yards of flight from which a throw carries the whole of the miss
+/// every throw has, however short (`aim_sd`). A flip to a back 6 yards away
+/// carried it all, so it missed as wide as a 7-yard throw at a receiver
+/// (the college scoring lane, 2026-12-23; proposed, not confirmed).
+const AIM_FLIP: f64 = 18.0;
 const AIM_MEDIUM: f64 = 0.025;
 const AIM_DEEP: f64 = 0.014;
 
@@ -6791,15 +6816,19 @@ const BREAKUP_COVER: f64 = 0.012;
 /// picked as often as one thrown to a defender in front of it), so a careful
 /// passer saved few picks. A defender in front of the ball picks it by the
 /// square of how close it comes to him (`FRONT_PICK`), so a ball at his
-/// chest is picked about half the time and one at the end of his reach
+/// chest is picked more often than not and one at the end of his reach
 /// seldom; a ball off target is his to play too (`FREE_PICK`, `catch_point`);
 /// a tipped or broken-up ball is picked less (`TIP_PICK`, `PBU_PICK`). On the
 /// NFL test league (the throw's miss lane, 2026-12-08) picks fell from 2.60%
 /// of targets to 2.34% (real 2.34%), and the throws where one defender had a
 /// 30% chance or more gave 27% of them (7% before). It was 0.27 × closeness,
 /// with `TIP_PICK` 0.065 and `PBU_PICK` 0.06 (0.22, 0.13 and 0.06 before
-/// minor bug 283). Proposed, not confirmed.
-const FRONT_PICK: f64 = 0.4;
+/// minor bug 283). It was 0.4, with `FREE_PICK` 0.3, until the college
+/// scoring lane (2026-12-23): later lanes gave passers better reads and
+/// safer throws and nothing sized the picks again, so they had slid to 1.8%
+/// to 1.9% of throws at every level (real 2.3% in the NFL and 2.6% at FBS).
+/// Proposed, not confirmed.
+const FRONT_PICK: f64 = 0.6;
 /// The receiver fights for a ball a defender is in front of (the receiver
 /// separation lane): the pick keeps the share of `FRONT_PICK` his distance
 /// from the receiver is of `PICK_FIGHT` yards, none with the receiver on
@@ -6819,7 +6848,7 @@ const BREAK_EASE: f64 = 2.2;
 /// and the ball in his eyes (`catch_point`; the throw's miss lane, sized
 /// with `FRONT_PICK` on the league's picks by depth, proposed, not
 /// confirmed).
-const FREE_PICK: f64 = 0.3;
+const FREE_PICK: f64 = 0.48;
 
 /// Seconds a defender who saw the ball thrown needs, once he breaks on it,
 /// to find it over his shoulder as he runs to it (scheme-fit item 15): turn
@@ -7033,9 +7062,10 @@ fn field_read(qa: &Agent) -> f64 {
     READ_DECIDE * qa.a(Attr::Decisions) + (1.0 - READ_DECIDE) * qa.a(Attr::PlayRecognition)
 }
 
-/// The same for his level's typical starting passer.
-fn typical_field_read(level: crate::player::Level) -> f64 {
-    let ts = |a: Attr| super::synthetic::typical_starter(level, Position::QB, a);
+/// The same for the typical starting passer he is read about
+/// (`Sim::typical_passer`).
+fn typical_field_read(sim: &Sim) -> f64 {
+    let ts = |a: Attr| sim.typical_passer(a);
     READ_DECIDE * ts(Attr::Decisions) + (1.0 - READ_DECIDE) * ts(Attr::PlayRecognition)
 }
 
@@ -7441,7 +7471,7 @@ fn pocket_move(
 /// read against his level's typical starter): if they drop he reads nothing
 /// until he is set again or clear of it.
 fn eyes_roll(sim: &mut Sim, ps: &mut Pass, qb: usize) {
-    let ts = super::synthetic::typical_starter(sim.level, Position::QB, Attr::Composure);
+    let ts = sim.typical_passer(Attr::Composure);
     let odds = (EYES_KEEP / (1.0 - EYES_KEEP)).ln() + EYES_POISE * (sim.agents[qb].a(Attr::Composure) - ts) / 10.0;
     let keep = 1.0 / (1.0 + (-odds).exp());
     if !sim.rng.chance(keep) {
@@ -7495,7 +7525,7 @@ fn quarterback(
     let feel = sim.agents[qb].a(Attr::PocketPresence)
         + if ps.pressured_at.is_some() { sim.craft_at(qb, crate::craft::Craft::EyesDown) } else { 0.0 };
     let aw = sim.agents[qb].a(Attr::FootballIq);
-    let ts_feel = super::synthetic::typical_starter(sim.level, Position::QB, Attr::PocketPresence);
+    let ts_feel = sim.typical_passer(Attr::PocketPresence);
     // The rush he reads for his move in the pocket (`pocket_move`): the
     // free men he sees or feels and the men winning their blocks close by.
     let mut rushers = [Rusher::default(); POCKET_MEN];
@@ -7639,11 +7669,11 @@ fn quarterback(
         sim.go_to(qb, spot, 0.3);
     }
     let screen = matches!(ps.concept.drop, Drop::Screen | Drop::Bubble);
-    let lv = sim.level;
+    let (lv, men) = (sim.level, sim.passer_league);
     // His level's typical starter, the man a new within-level slope sits
     // about (minor bug 283).
-    let ts = |a: Attr| super::synthetic::typical_starter(lv, Position::QB, a);
-    let typ = |a: Attr| super::synthetic::typical(lv, Position::QB, a);
+    let ts = |a: Attr| super::roster_fit::typical_passer(lv, men, a);
+    let typ = |a: Attr| super::roster_fit::typical_passers(lv, men, a);
     let poise = sim.agents[qb].a(Attr::Composure);
     let legs = (sim.agents[qb].a(Attr::Speed) - typ(Attr::Speed)) / 10.0;
     // A free man coming at him (the beaten block, the blitzer nobody
@@ -7693,7 +7723,21 @@ fn quarterback(
     // before the snap was on him before his first look: a free linebacker
     // got home on eight or nine of ten such dropbacks.
     let hot_snap = !screen && ps.fake.is_none() && soon_hot < wait && t >= HOT_FROM + eyes;
-    let early = t < ps.set_at + READ_START && !hot_off_fake && !hot_snap;
+    // The back screen with a rusher about to be on him: the rush comes
+    // free by design, so he knows it is there and gives the ball up.
+    let screen_now = ps.concept.drop == Drop::Screen && t >= HOT_FROM && {
+        let need = 0.6 * motion_len(&sim.agents[qb], 0.0) + SCREEN_LEAD + SCREEN_FEEL * (feel - ts_feel) / 10.0;
+        (0..sim.agents.len()).any(|d| {
+            let a = &sim.agents[d];
+            if a.side != 1 || !a.up(t) || a.engaged.is_some() || !matches!(a.job, Job::Rush { .. }) {
+                return false;
+            }
+            let rel = me - a.pos;
+            let dist = rel.len();
+            dist < 8.0 && dist - 1.3 < a.vel.dot(rel.norm()).max(0.0) * need
+        })
+    };
+    let early = t < ps.set_at + READ_START && !hot_off_fake && !hot_snap && !screen_now;
     if (early && ps.commit.is_none()) || ps.reads.is_empty() {
         return None;
     }
@@ -7951,7 +7995,7 @@ fn quarterback(
         }
     }
     if screen {
-        if t < ps.set_at {
+        if t < ps.set_at && !screen_now {
         } else if ps.concept.drop == Drop::Bubble {
             // The bubble: throw it now, to the side with the numbers.
             best = None;
@@ -7970,7 +8014,7 @@ fn quarterback(
             // blockers are out, unless the rush is already on him.
             let r = ps.reads[0];
             let set = matches!(&sim.agents[r].job, Job::Route { pts, next, .. } if *next >= pts.len());
-            if set || t > ps.set_at + 0.6 || pressure > 0.8 {
+            if set || t > ps.set_at + 0.6 || pressure > 0.8 || screen_now {
                 let (_, p, flight) = window(sim, qb, r);
                 best = Some((r, 1.0, p, flight));
             } else {
@@ -8383,7 +8427,7 @@ fn run_on(sim: &Sim, qb: usize) -> bool {
 /// `GIVE_UP_DECIDE` and `GIVE_UP_IQ` a 10 points of his own over that
 /// starter's (minor bug 283).
 fn give_up_chance(sim: &Sim, qb: usize) -> f64 {
-    let ts = |a: Attr| super::synthetic::typical_starter(sim.level, Position::QB, a);
+    let ts = |a: Attr| sim.typical_passer(a);
     let sense = 0.5 * pro(ts(Attr::Decisions)) + 0.5 * pro(ts(Attr::FootballIq));
     let p0 = clamp(GIVE_UP + 0.015 * (sense - 75.0), 0.05, 0.95);
     let lg = (p0 / (1.0 - p0)).ln()
@@ -8476,7 +8520,7 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
     // sitting in his lane or the defender reading his eyes, so the window
     // looks bigger to him than it is; a good one sees it smaller than the
     // typical man would and only throws what is there.
-    let misread = (typical_field_read(sim.level) - field_read(&sim.agents[qb])) / 10.0;
+    let misread = (typical_field_read(sim) - field_read(&sim.agents[qb])) / 10.0;
     for d in 0..sim.agents.len() {
         let a = &sim.agents[d];
         if a.side != 1 || !a.up(sim.t) || matches!(a.job, Job::Rush { .. }) {
@@ -8799,7 +8843,7 @@ fn throw(
         // field about his level's typical starter, `PLACE_READ` yards a 10
         // points, fading out by `PLACE_NEAR` yards; a ball to an open man
         // goes where it always did).
-        let read = (field_read(&sim.agents[qb]) - typical_field_read(sim.level)) / 10.0;
+        let read = (field_read(&sim.agents[qb]) - typical_field_read(sim)) / 10.0;
         let near = clamp(1.0 - sim.agents[d].pos.dist(p) / PLACE_NEAR, 0.0, 1.0);
         target = target + away.scale((0.45 * acc / 100.0 + PLACE_READ * read * near).max(0.0));
     }
@@ -8841,7 +8885,7 @@ fn throw(
             (rel.len() < 4.5 && closing > 2.0 && contact < window).then_some((d, contact))
         })
         .min_by(|a, b| a.1.total_cmp(&b.1));
-    let mut sd = aim_sd(acc, typical_accuracy(sim.level, air), air, dist);
+    let mut sd = aim_sd(acc, typical_accuracy(sim, air), air, dist);
     // Pressure in his face throws him off: completions under pressure ran
     // 53% in the NFL against 49% real, so the effect is about two thirds
     // stronger than it was (proposed, not confirmed).
@@ -8857,7 +8901,7 @@ fn throw(
     // throw he was hit on was completed 73% of the time against 67% for
     // the rest (real four-man rushes from the pocket 47% against 71%,
     // nflverse 2023-25).
-    let typ_poise = super::synthetic::typical_starter(sim.level, Position::QB, Attr::Composure);
+    let typ_poise = sim.typical_passer(Attr::Composure);
     let hit_poise = (HIT_POISE - (poise - typ_poise) / 100.0).max(0.1);
     if late.is_some() {
         sd *= 1.0 + HIT_MISS * hit_poise;
@@ -8865,7 +8909,7 @@ fn throw(
     // On the move his Throw on the Move against his level's typical starter
     // (`MOVE_MISS`, `MOVE_SLOPE`).
     if moving {
-        let typ = super::synthetic::typical_starter(sim.level, Position::QB, Attr::ThrowOnMove);
+        let typ = sim.typical_passer(Attr::ThrowOnMove);
         let d = (sim.agents[qb].a(Attr::ThrowOnMove) - typ) / 10.0;
         sd *= 1.0 + (MOVE_MISS - MOVE_MISS_POINT * typ).max(0.0) * (-MOVE_SLOPE * d).exp();
     }
@@ -9181,7 +9225,7 @@ fn reads_cloud(sim: &mut Sim, off_n: usize, qb: usize, r: usize, los: f64) -> bo
     if !cloud {
         return false;
     }
-    let read = (field_read(&sim.agents[qb]) - typical_field_read(sim.level)) / 10.0;
+    let read = (field_read(&sim.agents[qb]) - typical_field_read(sim)) / 10.0;
     sim.rng.chance(clamp(KNOW_CLOUD + KNOW_CLOUD_READ * read, 0.4, 0.98))
 }
 
@@ -9232,7 +9276,7 @@ fn one_on_one(sim: &mut Sim, ps: &Pass, off_n: usize, qb: usize, los: f64) -> Op
         Some(receiving_edge(sim.level, sim.player(r)) - (sim.agents[d].a(Attr::ManCoverage) - typ))
     };
     let (r, e) = (0..off_n).filter_map(|r| edge(r).map(|e| (r, e))).max_by(|a, b| a.1.total_cmp(&b.1))?;
-    let read = (field_read(&sim.agents[qb]) - typical_field_read(sim.level)) / 10.0;
+    let read = (field_read(&sim.agents[qb]) - typical_field_read(sim)) / 10.0;
     let take = (ONE_ON_ONE + ONE_ON_ONE_EDGE * e) * (1.0 + ONE_ON_ONE_READ * read);
     sim.rng.chance(clamp(take, 0.0, 0.95)).then_some(r)
 }
@@ -9404,11 +9448,11 @@ pub fn pass_accuracy(qb: &Agent, air: f64) -> f64 {
     (1.0 - t1) * qb.a(Attr::ShortAccuracy) + (t1 - t2) * qb.a(Attr::MediumAccuracy) + t2 * qb.a(Attr::DeepAccuracy)
 }
 
-/// The same blend for the level's typical starting passer.
-fn typical_accuracy(level: crate::player::Level, air: f64) -> f64 {
+/// The same blend for the typical starting passer (`Sim::typical_passer`).
+fn typical_accuracy(sim: &Sim, air: f64) -> f64 {
     let t1 = clamp((air - 5.0) / 10.0, 0.0, 1.0);
     let t2 = clamp((air - 15.0) / 10.0, 0.0, 1.0);
-    let ts = |a: Attr| super::synthetic::typical_starter(level, Position::QB, a);
+    let ts = |a: Attr| sim.typical_passer(a);
     (1.0 - t1) * ts(Attr::ShortAccuracy) + (t1 - t2) * ts(Attr::MediumAccuracy) + t2 * ts(Attr::DeepAccuracy)
 }
 
@@ -9428,7 +9472,7 @@ fn aim_sd(acc: f64, typ: f64, air: f64, dist: f64) -> f64 {
     let t2 = clamp((air - 15.0) / 10.0, 0.0, 1.0);
     let k = (1.0 - t1) * AIM_SHORT + (t1 - t2) * AIM_MEDIUM + t2 * AIM_DEEP;
     let skill = (0.005 * (110.0 - pro(typ))).exp() * (-k * (acc - typ)).exp();
-    (0.25 + 0.036 * dist) * AIM_BASE * skill
+    (0.25 * (dist / AIM_FLIP).min(1.0) + 0.036 * dist) * AIM_BASE * skill
 }
 
 /// How much more a ball `down` yards downfield of the passer misses along
@@ -9579,8 +9623,7 @@ fn hot_men(sim: &mut Sim, s: &Snap, off_n: usize, qb: usize, slots: &[Option<DSl
     if s.tac.fooled || (0..off_n).any(|b| sim.agents[b].bust && matches!(sim.agents[b].job, Job::PassBlock { .. })) {
         return 0;
     }
-    let lv = sim.level;
-    let ts = |a: Attr| super::synthetic::typical_starter(lv, Position::QB, a);
+    let ts = |a: Attr| sim.typical_passer(a);
     let q = &sim.agents[qb];
     let read = (1.0 - BLITZ_ID_LOOK) * (q.a(Attr::FootballIq) - ts(Attr::FootballIq))
         + BLITZ_ID_LOOK * (q.a(Attr::PlayRecognition) - ts(Attr::PlayRecognition));
@@ -9596,7 +9639,7 @@ fn hot_men(sim: &mut Sim, s: &Snap, off_n: usize, qb: usize, slots: &[Option<DSl
             0.0
         } else {
             let pos = sim.player(i).position;
-            sim.agents[i].a(Attr::Blitzing) - super::synthetic::typical_starter(lv, pos, Attr::Blitzing)
+            sim.agents[i].a(Attr::Blitzing) - super::synthetic::typical_starter(sim.level, pos, Attr::Blitzing)
         };
         if sim.rng.chance(clamp(KNOW_HOT + KNOW_READ * read / 10.0 - KNOW_LOOK * look / 10.0, 0.4, 0.98)) {
             m |= 1 << i;
@@ -9781,9 +9824,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         + if seen { 0.0 } else { -1.0 }
         + if grabbing { 1.2 } else { 0.0 }
         + ANGLE_ESC * angle
-        + POCKET_ESCAPE
-            * (q.a(Attr::PocketPresence) - super::synthetic::typical(sim.level, Position::QB, Attr::PocketPresence))
-            / 10.0;
+        + POCKET_ESCAPE * (q.a(Attr::PocketPresence) - sim.typical_passers(Attr::PocketPresence)) / 10.0;
     pocket_count(4);
     if sim.rng.chance(1.0 / (1.0 + (-logit).exp())) {
         let (rid, qid) = (r.id, q.id);
@@ -10039,7 +10080,7 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                 // stays home after a handoff, until he sees who has it. A
                 // man who crashed takes the back he crashed on; a man who sat
                 // takes the quarterback who kept.
-                let typ = super::synthetic::typical_starter(sim.level, Position::QB, Attr::BallHandling);
+                let typ = sim.typical_passer(Attr::BallHandling);
                 let sell = (SELL_PER_POINT * (sim.agents[qb].a(Attr::BallHandling) - typ)).exp();
                 let held = sim.read_at > 0.0 && t < sim.read_at + MESH_HOLD * sell;
                 let kept = !mesh && carrier == Some(qb);
@@ -11007,6 +11048,17 @@ const CONTEST_PBU: f64 = 0.02;
 /// 1.24 and 2.18 on one game seed (proposed, not confirmed).
 const CATCH_HANDS: f64 = 0.0016;
 
+/// How hard the ball comes decides how hard it is to hold: up to this pace,
+/// yards a second, the open man's miss grows with the pace to the power
+/// `SOFT_BEND`. A flip to a back comes in at 10, a short throw at 15, a ball
+/// over the middle at 16 to 18. An open man used to miss about one ball in
+/// ten at any depth; real ones miss 4.5% of screens, 6.5% of balls behind
+/// the line, 8.7% to 5 yards and 10% at 5 to 9 (catchable throws nobody
+/// contested, FTN charting with nflverse, NFL 2022-23). The college scoring
+/// lane, 2026-12-23; proposed, not confirmed.
+const SOFT_BALL: f64 = 16.0;
+const SOFT_BEND: f64 = 1.5;
+
 /// A defender's reach to the ball at the catch point, in yards: height, jump
 /// and arms (D1: the arms were left out, so a long corner played like a
 /// short-armed one). Within the level the slope is `D_REACH_HEIGHT` and
@@ -11364,7 +11416,10 @@ fn catch_point(
     // about his level's typical starter at his position, who keeps the old
     // catch (0.00095 a point from none).
     let c_ts = super::synthetic::typical_starter(sim.level, sim.player(r).position, Attr::Catching);
-    let mut p = 1.0 - (0.15 - 0.00095 * c_ts - CATCH_HANDS * (c - c_ts)).max(0.012);
+    // A soft ball is easier to hold (`SOFT_BALL`).
+    let pace = len / flight.max(0.2);
+    let soft = (pace / SOFT_BALL).min(1.0).powf(SOFT_BEND);
+    let mut p = 1.0 - (0.15 - 0.00095 * c_ts - CATCH_HANDS * (c - c_ts)).max(0.012) * soft;
     let reach = dr / radius;
     // Inside his frame it is routine; reaching away from his body or
     // diving costs more the farther it is. (Gentler than it was: 28% of NFL

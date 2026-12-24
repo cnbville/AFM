@@ -70,16 +70,16 @@ pub fn window(w: &World) -> (Date, Date) {
 /// and a bit.
 pub fn squad_room(w: &World, j: usize) -> (usize, usize, bool) {
     let prog = &w.programs[j];
-    // The roster's places this season (`counts::places_used`): the places
-    // used under the House limit, else every man on the squad.
-    let p = crate::world::counts::places_used(w, j, w.dates.season);
-    // The signed seniors whose school year isn't over are not on campus on
-    // the first Monday but hold their places (`coming_late`).
-    let (men, places) = coming_late(w, j);
-    if p.whole {
-        (p.used + places, p.limit, true)
+    // Under the House limit, the count every page leads with, the signees
+    // and commitments still to come in it (`under_limit::headline`).
+    let head = crate::world::under_limit::headline(w, j);
+    if head.whole {
+        (head.used, head.limit, true)
     } else {
-        (p.men + men, (rec::level_roster(prog.division) * SQUAD_OVER).round() as usize, false)
+        // Else every man on the squad, with the signed seniors whose school
+        // year isn't over (`coming_late`).
+        let p = crate::world::counts::places_used(w, j, w.dates.season);
+        (p.men + coming_late(w, j).0, (rec::level_roster(prog.division) * SQUAD_OVER).round() as usize, false)
     }
 }
 
@@ -138,15 +138,14 @@ pub fn scholarship_words(w: &World, id: u32) -> Result<String, String> {
     if !whole && on_aid >= limit {
         return Err(format!("All {limit} of your scholarships are taken."));
     }
-    // A designated walk-on of the House settlement sits outside the limit
-    // only while he pays his own way: on aid he counts against it.
-    if whole && !rec::takes_a_place(p, true, season) {
-        let (n, cap, _) = squad_room(w, j);
-        if n >= cap {
-            return Err(format!("Your roster is at the {cap}-player limit: on aid he would count against it."));
-        }
-    }
-    let left = if whole {
+    // One of the House settlement's designated men stays exempt on
+    // scholarship (`counts::takes_a_place`), so a full roster never stands
+    // in his way.
+    let left = if whole && p.designated {
+        format!(
+            "He is exempt under the House settlement and stays outside your {limit}, on scholarship too, so he takes no place."
+        )
+    } else if whole {
         format!("Under the House limit every one of your {limit} places can carry aid; {on_aid} do now.")
     } else {
         format!("He takes one of your {limit} scholarships: {} left after him.", limit - on_aid - 1)

@@ -25,7 +25,7 @@ use crate::world::folk::persona::office::{self, asks, doctor, refs, sit};
 use crate::world::folk::persona::talk::{Conversation, Said, store};
 use crate::world::folk::persona::terms::Request;
 use crate::world::folk::persona::wants::Willing;
-use crate::world::folk::{Team, scene};
+use crate::world::folk::{Team, scene, talks};
 use crate::world::{Stage, World};
 
 /// A college world with your program and one of your players hurt for
@@ -195,7 +195,15 @@ fn a_yes_holds_you_to_your_bar_and_a_no_is_kept_with_his_reasons() {
     // after this one is the one the boss judges it by.
     let season = w.year + 1;
     let today = w.today;
-    w.folk.goals.push(Goal { kind: GoalKind::Recruiting(6), season, deal: 0, met: None, set_on: today, talk: false });
+    w.folk.goals.push(Goal {
+        kind: GoalKind::Recruiting(6),
+        season,
+        deal: 0,
+        met: None,
+        set_on: today,
+        talk: false,
+        tier: 0,
+    });
     let p = w.seat.and_then(|s| s.program).unwrap();
     let pool = w.programs[p].collective.base;
     let lines = asked::take(&mut w, team, AskKind::NilMoney, &Case { bar: Some(GoalKind::Recruiting(3)) }, false);
@@ -271,7 +279,15 @@ fn time_reads_the_goals_in_force() {
     let season = w.year;
     w.today = w.dates.fall_camp.add(45);
     let today = w.today;
-    w.folk.goals.push(Goal { kind: GoalKind::Wins(9), season, deal: 0, met: None, set_on: today, talk: false });
+    w.folk.goals.push(Goal {
+        kind: GoalKind::Wins(9),
+        season,
+        deal: 0,
+        met: None,
+        set_on: today,
+        talk: false,
+        tier: 0,
+    });
     assert_eq!(boss::goal_season(&w, team), w.year + 1);
     assert_eq!(asked::in_force(&w, team), Some(season));
     let line = asked::settle_time(&mut w, team, &asked::Answer { yes: true, why: Vec::new() }, false);
@@ -396,7 +412,7 @@ fn a_goal_in_your_assistants_deal_is_a_clause_on_the_season() {
     use crate::world::folk::terms::On;
     let mut w = seat("college");
     let c =
-        (0..w.coaches.len()).find(|&c| asks::on_your_staff(&w, c) && w.folk.staff.deals.iter().any(|d| d.coach == c));
+        (0..w.coaches.len()).find(|&c| asks::on_your_staff(&w, c) && crate::world::staff::deals::of(&w, c).is_some());
     let Some(c) = c else { return };
     let wins = crate::world::folk::terms::read(None, "wins", Some(9.0), false).unwrap();
     assert!(wins.season);
@@ -461,4 +477,80 @@ fn asking_the_same_thing_again_wears_his_patience_by_your_relationships() {
     // Half as fast at the top, twice as fast at the bottom.
     assert!((fall(&top) / fall(&mid) - 0.5).abs() < 0.05, "{top:?} {mid:?}");
     assert!((fall(&bottom) / fall(&mid) - 2.0).abs() < 0.1 || bottom.len() < 3, "{bottom:?} {mid:?}");
+}
+
+/// Everyone you can sit down with at your seat.
+fn building(w: &World, team: Team) -> Vec<Them> {
+    let mut v: Vec<Them> = [cast::boss_role(team), CastRole::Trainer, CastRole::Academic, CastRole::Booster]
+        .into_iter()
+        .map(|r| office::cast_them(w, CastRef::new(team, r, 0)))
+        .collect();
+    v.extend(office::rules::director(w, team));
+    v.extend((0..w.coaches.len()).filter(|&c| asks::yours(w, c)).map(Them::Coach));
+    v.retain(|&x| sit::can_sit(w, x));
+    v
+}
+
+/// A word a screen can show: it starts with a capital, and no part of it
+/// is a code or a note ("ask", "rulesquestion", "hurt (weeks: 3)").
+fn reads(x: &str) -> bool {
+    x.chars().next().is_some_and(|c| !c.is_lowercase())
+        && !x.contains("rulesquestion")
+        && !x.contains("(weeks")
+        && !x.contains("..")
+}
+
+#[test]
+fn every_choice_and_answer_in_a_sit_down_is_in_plain_words() {
+    for level in ["college", "nfl", "hs"] {
+        let (w, team) = if level == "college" {
+            let (w, t, _) = hurt();
+            (w, t)
+        } else {
+            let w = seat(level);
+            let t = Team::seat(&w).unwrap();
+            (w, t)
+        };
+        let mut w = w;
+        let all = building(&w, team);
+        assert!(all.len() > 3, "{level}: {}", all.len());
+        for who in all {
+            let sid = sit::start(&mut w, who, None).unwrap();
+            let picks = scene::open(&mut w, sid).unwrap().picks;
+            assert!(picks.len() > 1, "{level} {who:?}: something to say and a way out");
+            // One name a button, each its own.
+            for (k, p) in picks.iter().enumerate() {
+                assert!(reads(&p.mv) && p.mv != "Ask" && p.mv != "End", "{level} {who:?}: {p:?}");
+                assert!(!picks[..k].iter().any(|q| q.mv == p.mv), "{level} {who:?}: {} twice", p.mv);
+            }
+            for p in &picks {
+                if talks::hours_left(&w) <= 0.0 {
+                    break;
+                }
+                let sid = sit::start(&mut w, who, None).unwrap();
+                let open = scene::open(&mut w, sid).unwrap();
+                if !open.picks.iter().any(|q| q.code == p.code) {
+                    continue;
+                }
+                let s = scene::answer(&mut w, sid, p.code).unwrap();
+                eprintln!("[{level}] {}: {}", s.title, p.label);
+                for l in s.lines.iter().skip(open.lines.len()).filter(|l| l.by != 1) {
+                    eprintln!("    {}{}", if l.by == 0 { "" } else { "says: " }, l.text);
+                    assert!(reads(&l.text) && l.text.ends_with(['.', '!', '?', '"']), "{level} {who:?}: {}", l.text);
+                    assert_ne!(l.text, "He doesn't know.", "{level} {who:?}: a chip he has no answer to");
+                }
+                assert!(s.outcome.iter().all(|x| reads(x)), "{:?}", s.outcome);
+            }
+        }
+    }
+}
+
+#[test]
+fn your_athletic_director_goes_through_the_rules_with_you() {
+    let mut w = seat("college");
+    let team = Team::seat(&w).unwrap();
+    let ad = office::cast_them(&w, CastRef::new(team, CastRole::AthleticDirector, 0));
+    assert_eq!(asks::willing(&w, ad, &Request::RulesQuestion), Some(Willing::Yes));
+    let ran = asks::run(&mut w, ad, &Request::RulesQuestion).unwrap();
+    assert!(!ran.report.is_empty() && !ran.done.is_empty());
 }

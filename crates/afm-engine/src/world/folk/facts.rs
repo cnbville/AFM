@@ -583,7 +583,17 @@ pub fn assistants(w: &World, team: Team) -> Vec<(usize, Role)> {
                 }
             }
         }
-        Team::High(_) => {}
+        // A high school's coordinators are coaches of the world; its
+        // position coaches are teachers (`hs_assistants`).
+        Team::High(h) => {
+            let s = &w.high_schools[h];
+            if let Some(c) = s.oc {
+                v.push((c, Role::OffensiveCoordinator));
+            }
+            if let Some(c) = s.dc {
+                v.push((c, Role::DefensiveCoordinator));
+            }
+        }
     }
     let _ = Employer::College(0);
     v

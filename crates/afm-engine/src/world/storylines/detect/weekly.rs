@@ -797,7 +797,8 @@ fn season_looks(w: &mut World, d: Date, teams: &[TeamKey]) {
     chances(w, d);
 }
 
-/// The hot seat (S2): a story for every seat his boss has put him on
+/// The hot seat (S2): a story for every seat his boss has put him on, and
+/// for every job people talk about after a season that left him in heat
 /// (`staff::hot_seat`, the one store); the truth is how near a change is.
 pub(crate) fn seat_look(w: &mut World, t: TeamKey, c: usize) {
     if !on(w, t) {
@@ -808,7 +809,7 @@ pub(crate) fn seat_look(w: &mut World, t: TeamKey, c: usize) {
     let games = wins + losses;
     let ten = tenure(w, c);
     let prove = w.coaches[c].prove_it.is_some();
-    let hot = crate::world::staff::hot_seat::on(w, c);
+    let hot = crate::world::staff::hot_seat::on(w, c) || crate::world::staff::hot_seat::talked(w, c);
     let truth = match t {
         TeamKey::College(p) => {
             let vs = w.college.as_ref().and_then(|cs| cs.results.get(p as usize)).map_or(0.0, |r| r.vs_expectation());
@@ -828,8 +829,10 @@ pub(crate) fn seat_look(w: &mut World, t: TeamKey, c: usize) {
         TeamKey::Hs(_) => Date::ymd(year, 12, 1),
         _ => regular_end(w, t).unwrap_or(w.dates.fbs_regular_end).add(1),
     };
-    let (through, buyout) =
-        w.coaches[c].contract.as_ref().map_or((0, 0), |k| (k.through, (k.buyout(year) / 1e6).round() as i32));
+    let (through, buyout) = w.coaches[c]
+        .contract
+        .as_ref()
+        .map_or((0, 0), |k| (k.through, (crate::world::staff::deals::owed(w, c) / 1e6).round() as i32));
     let s = coach_spot(w, K::HotSeat, c, t).due(due).truth(truth).nums([wins as i32, losses as i32, through, buyout]);
     let Some(id) = tell(w, s) else { return };
     let (public, heat) = w.storylines.get(id).map_or((false, 0.0), |s| (s.public, s.heat));

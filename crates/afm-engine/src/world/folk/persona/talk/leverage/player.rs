@@ -763,7 +763,8 @@ fn needs(w: &World, i: usize, team: Team, road: Road, starter: bool, sheet: &She
         push(f, Part::Needs, -NEEDS_BY, "you're playing close to home, where your family can see you play");
     }
     let ends = p.pro.as_ref().and_then(|c| c.contract.as_ref()).is_some_and(|k| k.last_year() <= w.year);
-    if let Some(pt) = sheet.get(K::Pay)
+    // A teammate's pay is a grievance, not a hand: `standing::words` says it.
+    if let Some(pt) = sheet.get(K::Pay).filter(|pt| !pt.is("gap", "mate"))
         && !ends
     {
         let by = if pt.is("gap", "big") { 2.0 * NEEDS_BY } else { NEEDS_BY };

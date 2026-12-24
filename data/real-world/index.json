@@ -626,17 +626,17 @@
    ],
    "bytes": 5426
   },
-  "nfl_fourth_go_habit.csv": {
-   "source": "nflverse-data releases (https://github.com/nflverse/nflverse-data/releases) (pbp)",
+  "fourth_go_calls.csv": {
+   "source": "nflverse-data releases (https://github.com/nflverse/nflverse-data/releases) (pbp); cfbfastR play-by-play (sportsdataverse)",
    "years": "2021-2025",
-   "level": "NFL",
+   "level": "NFL, FBS",
    "status": "sourced",
-   "script": "scripts/nfl_situations.py",
+   "script": "scripts/fourth_calls.py",
    "areas": [
     "G9",
     "T3"
    ],
-   "bytes": 5371
+   "bytes": 29414
   },
   "town_climate.csv": {
    "source": "NOAA 1991-2020 monthly normals (noaa-normals-pds S3) and kelvins/US-Cities-Database",
@@ -7584,18 +7584,20 @@
    "rows": 306
   },
   {
-   "key": "nfl_fourth_go_habit.csv",
-   "file": "nfl_fourth_go_habit.csv",
+   "key": "fourth_go_calls.csv",
+   "file": "fourth_go_calls.csv",
    "years": "2021-2025",
    "status": "sourced",
    "columns": [
-    "togo",
-    "yardline_100",
-    "score",
-    "rate",
-    "n"
+    "level",
+    "part",
+    "a",
+    "b",
+    "near",
+    "long",
+    "logit"
    ],
-   "rows": 304
+   "rows": 1196
   },
   {
    "key": "town_climate.csv",
@@ -15309,7 +15311,7 @@
    "garbage_time.json",
    "nfl_situations.json",
    "nfl_fourth_go.csv",
-   "nfl_fourth_go_habit.csv",
+   "fourth_go_calls.csv",
    "nfl_history.json",
    "college_plays.json",
    "nfl_history.json:plays_by_season",
@@ -16118,7 +16120,7 @@
    "nfl_win_prob.csv",
    "nfl_pass_rate.csv",
    "nfl_fourth_go.csv",
-   "nfl_fourth_go_habit.csv",
+   "fourth_go_calls.csv",
    "nfl_history.json",
    "college_history.json",
    "college_plays.json",

@@ -16,20 +16,24 @@
 //! school sees the record (who told, what each man said, how firm each
 //! allegation is), as a real school's counsel does in the NCAA's secure
 //! file. A high school sees the complaint from the day the association
-//! asks for its answer. The NFL's league office is its own lane (IF8).
+//! asks for its answer. The College Sports Commission names the deal when
+//! it asks, so the school sees it from the first day; who told, and how
+//! firm it is, come with its finding, and the finding stays between it and
+//! the school until the ruling or the arbiter. The NFL's league office is its own lane (IF8).
 
 use afm_engine::calendar::infractions::{self as book, Body, Grade};
 use afm_engine::calendar::{Date, iso, short_text_from, short_text_year};
 use afm_engine::text::{lower_first, upper_first};
 use afm_engine::world::World;
+use afm_engine::world::folk::claims::words::list as inf_list;
 use afm_engine::world::folk::persona::makeup;
 use afm_engine::world::folk::persona::talk::channels;
-use afm_engine::world::folk::scene::Kind as Meet;
+use afm_engine::world::folk::scene::{Kind as Meet, Scene};
 use afm_engine::world::infractions::case::{self, Stage};
 use afm_engine::world::infractions::office;
 use afm_engine::world::infractions::yours::{self, Firm, Said, Word};
 use afm_engine::world::infractions::{
-    self as inf, Act, Case, Channel, Forum, Org, Part, Party, Penalty, knowers, school_seat,
+    self as inf, Act, Case, Channel, Forum, Org, Part, Party, Penalty, commission_seat, knowers, school_seat,
 };
 use afm_engine::world::people::Who;
 use serde_json::{Value, json};
@@ -92,22 +96,34 @@ fn stage(c: &Case) -> Option<Stage> {
     steps(c).map(|s| s.stage)
 }
 
+/// Whether it is the College Sports Commission's.
+fn commission(c: &Case) -> bool {
+    c.forum == Forum::Rules(Body::Commission)
+}
+
 fn at_school(c: &Case) -> bool {
     matches!(c.at, Org::School(_))
 }
 
-/// A Level III or secondary letter: the school's own business.
+/// A Level III or secondary letter, or the Commission's warning letter: the
+/// school's own business.
 fn letter(c: &Case) -> bool {
     stage(c) == Some(Stage::Letter)
+        || c.penalties.contains(&Penalty::Warning)
         || steps(c).is_some_and(|s| matches!(s.grade, Some(Grade::LevelIII | Grade::Secondary)))
 }
 
 /// Whether the case is out in the open: past the notice of allegations, or
-/// ruled (a letter stays the school's own). A state association's rulings
-/// are public.
-fn public(c: &Case) -> bool {
+/// ruled (a letter stays the school's own). A state association's and
+/// the league office's rulings are public. The world's cases (lane IS3) are
+/// these.
+pub(super) fn public(c: &Case) -> bool {
     match stage(c) {
         None => c.ruled,
+        // The Commission's finding is the school's to answer first; the
+        // arbiter's is out in the open.
+        Some(Stage::Allegations) if commission(c) => false,
+        Some(Stage::Resolution) if commission(c) => steps(c).is_some_and(|s| s.path == Some(case::Path::Arbiter)),
         Some(Stage::Allegations | Stage::Resolution) => true,
         Some(Stage::Decided) => at_school(c) || !letter(c),
         Some(Stage::Investigation | Stage::Letter | Stage::Closed) => false,
@@ -132,15 +148,34 @@ fn visible(w: &World, k: u32, at: Org, head: bool) -> bool {
     has_yours(w, c) && public(c)
 }
 
+/// Whether a case has a page for you: your seat's place has one and you
+/// would know of the case.
+pub(super) fn yours_to_open(w: &World, k: u32) -> bool {
+    seat(w).is_some_and(|(at, head)| visible(w, k, at, head))
+}
+
+/// The case a compliance meeting is about, once you would know of it: the
+/// one it was called for, or the one the break it brought you went into.
+pub(crate) fn of_scene(w: &World, s: &Scene) -> Option<u32> {
+    called_for(w, s).filter(|&k| yours_to_open(w, k))
+}
+
 /// Whether the school sees the record: the allegations, who told and what
 /// each man said. A college from the notice; a high school from the day
-/// the association asks for its answer.
+/// the association asks for its answer; a deal the Commission asks about
+/// from the day it asks.
 fn record_open(c: &Case) -> bool {
     match stage(c) {
         None => true,
-        Some(Stage::Investigation) => at_school(c),
+        Some(Stage::Investigation) => at_school(c) || commission(c),
         Some(_) => true,
     }
+}
+
+/// Whether the school knows who told and can weigh the proof: with the
+/// record, but at the Commission only from its finding.
+fn proof_open(c: &Case) -> bool {
+    record_open(c) && !(commission(c) && stage(c) == Some(Stage::Investigation))
 }
 
 // --- Words ----------------------------------------------------------------------------
@@ -167,15 +202,26 @@ fn stands(w: &World, c: &Case) -> (String, Option<String>) {
     };
     let month = |d: Date| short_text_year(Date::ymd(d.year(), d.month(), 1)).replace(" 1,", "");
     let school = at_school(c);
-    let commission = c.forum == Forum::Rules(Body::Commission);
+    let commission = commission(c);
     match s.stage {
         Stage::Investigation if school => (
             "The association is looking into it".into(),
             Some("It asks for the school's answer and rules in weeks.".into()),
         ),
         Stage::Investigation if commission => {
-            ("The Commission is looking into the deal".into(), Some("It warns, refers or rules in months.".into()))
+            ("The Commission is looking into it".into(), Some("It says what it can prove within months.".into()))
         }
+        Stage::Allegations if commission => (
+            "The Commission's finding is in".into(),
+            Some(format!("The school accepts it or goes to the arbiter by {}.", short_text_from(s.next, w.today))),
+        ),
+        Stage::Resolution if commission => (
+            match s.path {
+                Some(case::Path::Arbiter) => "Before the neutral arbiter".into(),
+                _ => "The school accepted the finding".into(),
+            },
+            Some(format!("The ruling is expected about {}.", short_text_from(s.next, w.today))),
+        ),
         Stage::Investigation => (
             "Under investigation".into(),
             Some("Investigators interview people and ask for records. Most investigations run 4 to 20 months; most end with nothing proven.".into()),
@@ -213,8 +259,13 @@ fn stage_key(c: &Case) -> &'static str {
     }
 }
 
-fn channel_words(w: &World, ch: Channel, teller: Option<Party>, named: bool, school: bool) -> String {
-    let body = if school { "the association" } else { "the NCAA" };
+fn channel_words(w: &World, ch: Channel, teller: Option<Party>, named: bool, c: &Case) -> String {
+    let school = at_school(c);
+    let body = match c.forum {
+        _ if school => "the association",
+        Forum::Rules(Body::Commission) => "the Commission",
+        _ => "the NCAA",
+    };
     let who = |p: Party| if named { party(w, p) } else { "Someone".into() };
     match (ch, teller) {
         (Channel::Office, _) if school => "The athletic office reported it".into(),
@@ -248,8 +299,11 @@ fn said_words(s: Said) -> &'static str {
     }
 }
 
-fn firm_words(f: Firm) -> (&'static str, &'static str) {
+fn firm_words(f: Firm, commission: bool) -> (&'static str, &'static str) {
     match f {
+        Firm::Firm if commission => ("Firm", "The record backs it. The arbiter would keep it."),
+        Firm::Fair if commission => ("Fair", "The arbiter could drop it."),
+        Firm::Thin if commission => ("Thin", "The arbiter would likely drop it."),
         Firm::Told => ("Stands", "You told the investigators yourself."),
         Firm::OnRecord => ("Stands", "It is on the record of the case itself."),
         Firm::WithHidden => ("With what it hid", "It stands or falls with the break it covered."),
@@ -326,7 +380,7 @@ fn page(w: &World, k: u32, at: Org, head: bool, place: String) -> Value {
         "class": s.and_then(|s| s.class).map(|x| x.words()),
         "path": s.and_then(|s| s.path).map(|p| upper_first(p.words())),
         "ruling": (c.ruled && !c.ruling.is_empty()).then(|| c.ruling.clone()),
-        "how": (!c.how.is_empty() && open).then(|| upper_first(&c.how)),
+        "how": (!c.how.is_empty() && proof_open(c)).then(|| upper_first(&c.how)),
         "record": open,
         "timeline": timeline(w, k, c, open),
         "allegations": allegations(w, k, c, open),
@@ -382,7 +436,7 @@ fn timeline(w: &World, k: u32, c: &Case, open: bool) -> Vec<Value> {
         v.push((knowers::when(a), 0, format!("The last: {}", yours::act_words(w, a)), "act"));
     }
     for l in leads_of(w, c).into_iter().filter(|l| open || own_report(l)).take(4) {
-        v.push((l.day, 1, format!("It came out: {}", channel_words(w, l.channel, l.teller, open, school)), "out"));
+        v.push((l.day, 1, format!("It came out: {}", channel_words(w, l.channel, l.teller, proof_open(c), c)), "out"));
     }
     if let Some(d) = c.opened {
         let what = match (c.forum, stage(c)) {
@@ -396,6 +450,9 @@ fn timeline(w: &World, k: u32, c: &Case, open: bool) -> Vec<Value> {
     }
     let y = yours::yours(w, k);
     if let Some(y) = y {
+        if let Some(d) = y.inherited {
+            v.push((d, 3, "You take the job, and the case with it".into(), "you"));
+        }
         if let Some(d) = y.interview {
             let what = match y.said {
                 Some(s) => format!("Your interview with the investigator: {}", lower_first(said_words(s))),
@@ -404,14 +461,21 @@ fn timeline(w: &World, k: u32, c: &Case, open: bool) -> Vec<Value> {
             v.push((d, 3, what, if d > w.today { "ahead" } else { "you" }));
         }
         if let Some(d) = y.sat {
-            v.push((d, 3, "You held the boy out until the ruling".into(), "you"));
+            let who = if school {
+                "You held the boy out until the ruling".into()
+            } else {
+                format!("{} out until it's settled", held(w, k))
+            };
+            v.push((d, 3, who, "you"));
         }
     }
     if let Some(s) = steps(c) {
         if let Some(d) = s.notice {
-            v.push((d, 4, "The notice of allegations".into(), "step"));
+            let what = if commission(c) { "The Commission's finding" } else { "The notice of allegations" };
+            v.push((d, 4, what.into(), "step"));
         }
         match s.stage {
+            Stage::Closed if commission(c) => v.push((s.next, 6, "Closed: nothing could be proven".into(), "step")),
             Stage::Closed => v.push((s.next, 6, "Closed without allegations: nothing could be proven".into(), "step")),
             Stage::Decided if c.ruled => {
                 let what = match s.grade {
@@ -453,10 +517,9 @@ fn timeline(w: &World, k: u32, c: &Case, open: bool) -> Vec<Value> {
 // --- Allegations --------------------------------------------------------------------------
 
 fn allegations(w: &World, k: u32, c: &Case, open: bool) -> Value {
-    let school = at_school(c);
     let decided = c.ruled;
     // Counsel's read matters while a path or an appeal is ahead.
-    let weigh = !decided && open && !matches!(stage(c), Some(Stage::Letter | Stage::Closed));
+    let weigh = !decided && proof_open(c) && !matches!(stage(c), Some(Stage::Letter | Stage::Closed));
     let leads = leads_of(w, c);
     let rows: Vec<Value> = acts_of(w, c)
         .into_iter()
@@ -468,9 +531,9 @@ fn allegations(w: &World, k: u32, c: &Case, open: bool) -> Value {
                 .iter()
                 .find(|l| l.act == n)
                 .filter(|l| open || own_report(l))
-                .map(|l| channel_words(w, l.channel, l.teller, open, school));
+                .map(|l| channel_words(w, l.channel, l.teller, proof_open(c), c));
             let firm = weigh.then(|| {
-                let (word, note) = firm_words(yours::firm(w, k, n));
+                let (word, note) = firm_words(yours::firm(w, k, n), commission(c));
                 json!({ "word": word, "note": note })
             });
             json!({
@@ -506,10 +569,13 @@ fn people(w: &World, k: u32, c: &Case, open: bool) -> Value {
     let mut across: Vec<Value> = Vec::new();
     match c.at {
         Org::Program(j) => {
-            if c.forum == Forum::Rules(Body::Ncaa) && steps(c).is_some() && !letter(c) {
+            // The Commission sends one only when it sits down with you.
+            let sits = commission(c) && yours::yours(w, k).is_some_and(|y| y.interview.is_some());
+            if sits || c.forum == Forum::Rules(Body::Ncaa) && steps(c).is_some() && !letter(c) {
                 let who = yours::investigator(k);
+                let role = if sits { "The Commission's investigator" } else { "NCAA investigator on the case" };
                 if let Some(name) = yours::investigator_name(w, who) {
-                    across.push(json!({ "name": name, "role": "NCAA investigator on the case" }));
+                    across.push(json!({ "name": name, "role": role }));
                 }
             }
             let o = office::of(w, Who::Prog(j));
@@ -621,8 +687,17 @@ fn choices(w: &World, k: u32, c: &Case) -> Vec<Value> {
     if let Some(p) = y.path {
         add("Your path", format!("{}.", upper_first(p.words())));
     }
+    if !y.repaid.is_empty() {
+        let who: Vec<String> = y.repaid.iter().map(|&id| party(w, Party::Player(id))).collect();
+        add("The money", format!("You asked for it back, and {} gave it back.", inf_list(&who)));
+    }
     if let Some(d) = y.sat {
-        add("The boy", format!("You held him out from {} until the ruling.", short_text_from(d, w.today)));
+        let day = short_text_from(d, w.today);
+        if school {
+            add("The boy", format!("You held him out from {day} until the ruling."));
+        } else {
+            add("The player", format!("{} out from {day} until it's settled.", held(w, k)));
+        }
     }
     if steps(c).and_then(|s| s.appeal).is_some() {
         add("The ruling", "You appealed it to the board.".into());
@@ -645,30 +720,58 @@ fn choices(w: &World, k: u32, c: &Case) -> Vec<Value> {
     v
 }
 
+/// "You sit <the man a Commission case is about>".
+fn held(w: &World, k: u32) -> String {
+    let repaid = yours::yours(w, k).map_or(Vec::new(), |y| y.repaid.clone());
+    let mut who: Vec<String> = Vec::new();
+    for &a in &w.infractions.cases[k as usize].acts {
+        if let Some(p @ Party::Player(id)) = w.infractions.acts[a as usize].other
+            && !repaid.contains(&id)
+        {
+            let name = party(w, p);
+            if !who.contains(&name) {
+                who.push(name);
+            }
+        }
+    }
+    format!("You sit {}", if who.is_empty() { "the player".into() } else { inf_list(&who) })
+}
+
+/// The case a compliance meeting was called for. The notice, the interview,
+/// the allegations and the rulings carry its number; a break your director
+/// or your principal brought you is in a case once a body took it up.
+fn called_for(w: &World, s: &Scene) -> Option<u32> {
+    if s.kind != Meet::Compliance {
+        return None;
+    }
+    match s.b {
+        yours::INQUIRY
+        | yours::INTERVIEW
+        | yours::ALLEGATIONS
+        | yours::DECISION
+        | commission_seat::ASK
+        | commission_seat::FINDING
+        | school_seat::ANSWER
+        | school_seat::RULING => u32::try_from(s.a).ok(),
+        _ => w.infractions.acts[brought(w, s)? as usize].case,
+    }
+}
+
+/// The break your director or your principal brought you in a meeting.
+fn brought(w: &World, s: &Scene) -> Option<u32> {
+    let bring = s.kind == Meet::Compliance && matches!(s.b, yours::BRING | school_seat::BRING);
+    bring.then(|| w.infractions.leads.get(s.a as usize).map(|l| l.act)).flatten()
+}
+
 /// The compliance meetings this case brought you: your director bringing
 /// its break, the notice, the interview, the allegations, the decision,
 /// your principal at a high school.
-fn meeting_scenes<'a>(w: &'a World, k: u32, c: &Case) -> Vec<&'a afm_engine::world::folk::scene::Scene> {
-    let moments = [
-        yours::INQUIRY,
-        yours::INTERVIEW,
-        yours::ALLEGATIONS,
-        yours::DECISION,
-        school_seat::ANSWER,
-        school_seat::RULING,
-    ];
-    let brought = [yours::BRING, school_seat::BRING];
-    let mut v: Vec<&afm_engine::world::folk::scene::Scene> = w
-        .folk
-        .scenes
-        .iter()
-        .filter(|s| s.kind == Meet::Compliance)
-        .filter(|s| {
-            (moments.contains(&s.b) && s.a == k as u64)
-                || (brought.contains(&s.b)
-                    && w.infractions.leads.get(s.a as usize).is_some_and(|l| c.acts.contains(&l.act)))
-        })
-        .collect();
+fn meeting_scenes<'a>(w: &'a World, k: u32, c: &Case) -> Vec<&'a Scene> {
+    let its = |s: &&Scene| match brought(w, s) {
+        Some(act) => c.acts.contains(&act),
+        None => called_for(w, s) == Some(k),
+    };
+    let mut v: Vec<&Scene> = w.folk.scenes.iter().filter(its).collect();
     v.sort_by_key(|s| (s.date, s.id));
     v
 }
@@ -757,7 +860,7 @@ fn penalties(w: &World, c: &Case) -> Vec<Value> {
                 )
             }
             Penalty::Scholarships { total, a_season, until } => add(
-                format!("{total} scholarships"),
+                noun(total as usize, "scholarship", "scholarships"),
                 format!("Off the roster's scholarship room: {a_season} a season."),
                 format!("Through the {until} season"),
                 season_state(w, first, until),
@@ -790,14 +893,18 @@ fn penalties(w: &World, c: &Case) -> Vec<Value> {
                 format!("Through {until}"),
                 if until >= w.year { "now" } else { "done" },
             ),
-            Penalty::Suspension { season, interim, games, .. } => {
+            Penalty::Suspension { season, interim, games, coach: man, .. } => {
                 let back = inf::back_on(season, games);
                 let who = match interim {
                     Some(i) => format!("{} coaches the games.", links::coach(i, &w.coaches[i].name)),
                     None => "The interim on the sideline is named by the first of September.".into(),
                 };
                 add(
-                    format!("The head coach out the first {}", noun(games as usize, "game", "games")),
+                    format!(
+                        "{} out the first {}",
+                        man.map_or("The head coach".to_string(), &coach),
+                        noun(games as usize, "game", "games")
+                    ),
                     format!("Game day: {who} Practice and talks in between count too."),
                     format!("The {season} season, back {}", short_text_year(back)),
                     state(w, Some(Date::ymd(season, 9, 1)), Some(back)),
@@ -861,7 +968,11 @@ fn penalties(w: &World, c: &Case) -> Vec<Value> {
             ),
             Penalty::Referral => add(
                 "Sent to NCAA enforcement".into(),
-                "An NCAA case, opened at its allegations.".into(),
+                if commission(c) && c.penalties.iter().any(|p| matches!(p, Penalty::Warning | Penalty::Fine { .. })) {
+                    "An NCAA case over how the Commission's questions were answered.".into()
+                } else {
+                    "An NCAA case, opened at its allegations.".into()
+                },
                 short_text_year(decided),
                 "done",
             ),
@@ -890,8 +1001,8 @@ mod tests {
 
     #[test]
     fn firmness_reads_in_words() {
-        assert_eq!(firm_words(Firm::Firm).0, "Firm");
-        assert_eq!(firm_words(Firm::Thin).0, "Thin");
+        assert_eq!(firm_words(Firm::Firm, false).0, "Firm");
+        assert_eq!(firm_words(Firm::Thin, true).0, "Thin");
         assert_eq!(said_words(Said::Denied), "Denied it");
         assert_eq!(lower_first("Told the truth"), "told the truth");
     }

@@ -20,8 +20,9 @@ use afm_engine::world::folk::persona::{Them, office};
 use afm_engine::world::folk::rules::RuleKind;
 use afm_engine::world::folk::scene::{Kind, Scene, Who};
 use afm_engine::world::folk::talks::{self, Line, PromiseTo, Subject};
-use afm_engine::world::folk::{self as folk, Team, boss, facts, juniors, network, staffing, ties};
+use afm_engine::world::folk::{self as folk, Team, bar_goals, boss, facts, juniors, network, staffing, ties};
 use afm_engine::world::front_office::planned;
+use afm_engine::world::staff::deals;
 use afm_engine::world::stay_seen::{self, Seer};
 use serde_json::{Value, json};
 
@@ -31,7 +32,7 @@ use crate::{Game, Reply};
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 48] = [
+const COMMANDS: [&str; 51] = [
     "people_agenda",
     "people_call_family",
     "people_sitdown",
@@ -64,6 +65,9 @@ const COMMANDS: [&str; 48] = [
     "people_interview",
     "people_offer",
     "people_fire",
+    "people_hs_applicants",
+    "people_hs_hire",
+    "people_hs_let_go",
     "people_raise",
     "people_junior_candidates",
     "people_junior_hire",
@@ -347,6 +351,20 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "people_fire" => {
             num(args, "coach").and_then(|c| staffing::start_firing(w, c as usize).map(|sid| json!({ "scene": sid })))
         }
+        // Your high school staff (coaching careers gap 4): who could take an
+        // open stipend, recommending one to the principal, letting one go.
+        "people_hs_applicants" => role_arg(args).map(|r| hs_applicants(w, r)),
+        "people_hs_hire" => (|| {
+            let r = role_arg(args)?;
+            let who = hs_who(args.get("who").and_then(Value::as_str).ok_or("Missing who.")?)?;
+            let text = afm_engine::world::hs_assistants::hire(w, r, who)?;
+            Ok(json!({ "text": text, "staff": staff(w) }))
+        })(),
+        "people_hs_let_go" => (|| {
+            let slot = num(args, "slot")? as u32;
+            let text = afm_engine::world::hs_assistants::let_go(w, slot)?;
+            Ok(json!({ "text": text, "staff": staff(w) }))
+        })(),
         "people_raise" => (|| {
             let c = num(args, "coach")? as usize;
             let share = args.get("share").and_then(Value::as_f64).unwrap_or(0.1);
@@ -736,6 +754,8 @@ fn scene(w: &mut World, id: u32) -> Reply {
     v["step"] = json!(s.step);
     v["hours"] = json!(talks::hours_left(w));
     v["team"] = s.team.map_or(Value::Null, |t| team_json(w, t));
+    // A compliance meeting's case, once you know of it: the way back to it.
+    v["case"] = json!(crate::lane_compliance::case_page::of_scene(w, &s));
     // The others waiting today, for "next meeting".
     let next = w
         .folk
@@ -819,7 +839,7 @@ fn agenda(w: &World) -> Value {
         .goals
         .iter()
         .filter(|g| Team::run(w).is_some() && g.season >= season - 1)
-        .map(|g| json!({ "season": g.season, "words": upper_first(&g.kind.words(level)), "met": g.met }))
+        .map(|g| json!({ "season": g.season, "words": upper_first(&g.kind.words(level)), "met": g.met, "stretch": g.tier > 0, "tier": bar_goals::tier_words(g.tier) }))
         .collect();
     let (promises, closed) = ledger(w);
     let due: Vec<Value> =
@@ -1104,7 +1124,7 @@ fn player(w: &World, id: u32) -> Reply {
         "trust": trust.map(|t| json!({ "value": t, "words": trust_words(t) })),
         "ties": ties,
         "mentor": ties::mentor_of(w, id).and_then(|m| folk::person(w, m)).map(|j| folk::player_link(w, j)),
-        "life": folk::life::open_event(w, id),
+        "life": folk::life::known_event(w, id),
         "case": w.folk.courts.open_case(id),
         "out": out,
         "line": line,
@@ -1325,6 +1345,8 @@ fn boss_page(w: &World) -> Value {
                 "rows": w.folk.goals.iter().filter(|g| g.season == s).map(|g| json!({
                     "words": upper_first(&g.kind.words(level)),
                     "met": g.met,
+                    "stretch": g.tier > 0,
+                    "tier": bar_goals::tier_words(g.tier),
                     "now": if g.met.is_none() { Some(boss::goal_met(w, team, g.kind, s)) } else { None },
                     "deal": g.deal,
                 })).collect::<Vec<_>>(),
@@ -1458,12 +1480,11 @@ fn cast_page(w: &World, tok: &str) -> Reply {
 /// openings and the support staff.
 fn staff(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
-    let year = w.year;
     let rows: Vec<Value> = facts::assistants(w, team)
         .into_iter()
         .map(|(c, r)| {
             let co = &w.coaches[c];
-            let deal = w.folk.staff.deal(c);
+            let deal = deals::of(w, c);
             json!({
                 "coach": c,
                 "link": folk::coach_link(w, c),
@@ -1473,8 +1494,9 @@ fn staff(w: &World) -> Value {
                 "since": co.job.map(|j| j.first_season()),
                 "salary": deal.map(|d| money(d.salary)),
                 "through": deal.map(|d| d.through),
-                "buyout": deal.map(|d| format!("{:.0}%", d.buyout * 100.0)),
-                "owed": deal.map(|d| money(d.salary * (d.through - year + 1).max(0) as f64 * d.buyout as f64)),
+                "buyout": deal.map(|d| format!("{:.0}%", d.buyout_share * 100.0)),
+                "owed": deal.map(|_| money(staffing::owed(w, c))),
+                "exit": deal.map(|_| money(deals::exit_owed(w, c, r))),
                 "cameUp": co.came_up.name(),
                 "trust": w.folk.mine.trust_of(folk::coach_key(c)).map(trust_words),
                 "leave": folk::life::on_leave(w, c),
@@ -1536,7 +1558,7 @@ fn staff(w: &World) -> Value {
             })
         })
         .collect();
-    let owed: f64 = w.folk.staff.owed.iter().filter(|x| x.0 >= year).map(|x| x.1).sum();
+    let owed = deals::owed_to_staff(w, team.employer());
     json!({
         "team": team_json(w, team),
         "level": level_key(team.level()),
@@ -1549,9 +1571,113 @@ fn staff(w: &World) -> Value {
         "juniors": junior_rows,
         "juniorPosts": junior_posts,
         "support": support,
+        "hs": hs_rows(w),
+        "stipends": afm_engine::world::hs_assistants::your_school(w).map(|h| json!({
+            "paid": afm_engine::world::hs_assistants::stipends(w, h),
+            "used": w.career.as_ref().map_or(0, |k| k.hs_staff.len()),
+        })),
         "owed": if owed > 0.0 { Some(money(owed)) } else { None },
         "pool": w.folk.staff.pool_bonus,
         "hours": talks::hours_left(w),
+    })
+}
+
+/// Your read of a high school coach's teaching on the 1 to 20 scale: two
+/// points either side for a man who works for you, four for one you've
+/// only met, its middle off his true number by a keyed draw (proposed,
+/// not confirmed).
+fn hs_read(w: &World, teaching: f64, wide: f64, key: u64) -> [u8; 2] {
+    // A keyed draw about 0 (four mixed uniforms, about a normal's spread).
+    let mut x = w.options.seed as u64 ^ 0x004A_5EAD ^ key;
+    let mut sum = 0.0;
+    for _ in 0..4 {
+        x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = x;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        sum += ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64;
+    }
+    let off = (sum - 2.0) * 1.7 * wide / 2.0;
+    let mid = teaching + off;
+    let lo = (mid - wide).round().clamp(1.0, 20.0) as u8;
+    let hi = (mid + wide).round().clamp(1.0, 20.0) as u8;
+    [lo, hi.max(lo)]
+}
+
+/// Your high school staff on the Staff screen: every man by his slot, his
+/// job, what he teaches, his stipend and your read of him.
+fn hs_rows(w: &World) -> Vec<Value> {
+    let Some(k) = w.career.as_ref() else { return Vec::new() };
+    k.hs_staff
+        .iter()
+        .map(|a| {
+            let job = match a.coordinator {
+                Some(true) => "Offensive coordinator".to_string(),
+                Some(false) => "Defensive coordinator".to_string(),
+                None => upper_first(Group::ALL[a.group as usize % Group::ALL.len()].coach_title()),
+            };
+            json!({
+                "slot": a.slot,
+                "name": a.name,
+                "link": a.coach.map(|c| folk::coach_link(w, c)),
+                "job": job,
+                "coordinator": a.coordinator.is_some(),
+                "age": a.age_on(w.today),
+                "since": a.since,
+                "subject": a.subject,
+                "stipend": money(a.stipend as f64),
+                "read": hs_read(w, a.teaching, 2.0, a.key()),
+            })
+        })
+        .collect()
+}
+
+/// Who could take a job on your high school staff, and the school's
+/// teaching openings this year.
+fn hs_applicants(w: &World, r: Role) -> Value {
+    use afm_engine::world::hs_assistants::{self as hsa, Who};
+    let Some(h) = hsa::your_school(w) else { return json!({ "none": true }) };
+    let rows: Vec<Value> = hsa::applicants(w, r)
+        .into_iter()
+        .map(|a| {
+            let (who, link) = match a.who {
+                Who::Own(s) => (format!("own:{s}"), None),
+                Who::Coach(c) => (format!("coach:{c}"), Some(folk::coach_link(w, c))),
+                Who::Drawn(k) => (format!("drawn:{k}"), None),
+            };
+            let wide = if matches!(a.who, Who::Own(_)) { 2.0 } else { 4.0 };
+            json!({
+                "who": who,
+                "name": a.name,
+                "link": link,
+                "age": a.age,
+                "now": a.now,
+                "subject": a.subject,
+                "read": hs_read(w, a.teaching, wide, a.name.len() as u64 ^ (a.age as u64) << 8 ^ (w.year as u64) << 16),
+                "blocked": a.blocked,
+                "stipend": money(a.stipend as f64),
+            })
+        })
+        .collect();
+    json!({
+        "role": role_key(r),
+        "roleName": upper_first(r.name()),
+        "open": hsa::openings(w, h).contains(&r),
+        "subjects": hsa::subject_openings(w, h),
+        "rows": rows,
+    })
+}
+
+/// "own:3", "coach:12" or "drawn:1".
+fn hs_who(s: &str) -> Result<afm_engine::world::hs_assistants::Who, String> {
+    use afm_engine::world::hs_assistants::Who;
+    let (k, n) = s.split_once(':').ok_or("Bad who.")?;
+    let n: u64 = n.parse().map_err(|_| "Bad who.".to_string())?;
+    Ok(match k {
+        "own" => Who::Own(n as u32),
+        "coach" => Who::Coach(n as usize),
+        "drawn" => Who::Drawn(n as u32),
+        _ => return Err("Bad who.".into()),
     })
 }
 
@@ -1660,9 +1786,8 @@ fn contacts(w: &World) -> Value {
         .filter_map(|c| {
             let (link, now, coach) = match (c.coach_id(), c.other) {
                 (Some(k), _) if k < w.coaches.len() => {
-                    let co = &w.coaches[k];
                     let now = facts::team_of_coach(w, k).map_or_else(
-                        || if co.retired { "Retired".to_string() } else { "Out of work".to_string() },
+                        || afm_engine::world::staff::roads::words(w, k).unwrap_or_else(|| "Out of work".to_string()),
                         |t| format!("{}, {}", upper_first(&facts::coach_role(w, k)), t.link(w)),
                     );
                     (folk::coach_link(w, k), now, Some(k))

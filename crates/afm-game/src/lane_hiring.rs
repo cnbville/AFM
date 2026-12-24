@@ -13,6 +13,7 @@ use afm_engine::world::folk::coach_look::{self, FACETS, Source};
 use afm_engine::world::folk::hiring::{self, ClauseTerm, Terms};
 use afm_engine::world::folk::staffing::{self, Filter};
 use afm_engine::world::folk::{self as folk, Team, talks};
+use afm_engine::world::staff::deals;
 use afm_engine::world::units::{self, Pool, Stat};
 use serde_json::{Value, json};
 
@@ -137,6 +138,7 @@ pub(crate) fn search(w: &World, r: Role, args: &Value) -> Value {
                 "hours": (c.hours * 2.0).round() / 2.0,
                 "asks": money(c.asks),
                 "asksValue": c.asks,
+                "exit": (c.exit >= 1_000.0).then(|| money(c.exit)),
                 "blocked": c.blocked,
                 "outside": c.outside,
                 "talk": hiring::talk_words(w, c.coach),
@@ -283,6 +285,7 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
                     "name": upper_first(r.name()),
                     "asks": money(hiring::ask(w, c, r)),
                     "asksValue": hiring::ask(w, c, r),
+                    "exit": Some(deals::exit_owed(w, c, r)).filter(|x| *x >= 1_000.0).map(money),
                     "outside": outside,
                     "read": range(coach_look::read_job_in(w, &x, c, r)),
                 })

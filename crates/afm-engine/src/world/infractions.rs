@@ -48,9 +48,12 @@
 //! its list.
 
 pub mod acts;
+pub mod arrive;
 pub mod association;
 pub mod case;
 pub mod club_seat;
+pub mod commission_seat;
+pub mod heard;
 pub mod knowers;
 pub mod league;
 pub mod office;
@@ -378,13 +381,20 @@ pub enum Penalty {
     ShowCause { coach: usize, years: u32, until: i32, head: bool },
     /// A head coach out for the first `games` of a season, his interim on
     /// the sideline (filled in on September 1 of that season; `back_on`).
-    /// An older file's are half a season.
+    /// An older file's are half a season. The suspension is the man's, as
+    /// the NCAA writes it ("should he be employed at a member school"):
+    /// `coach` sits where he is a college head coach that season, and a
+    /// man who left the program takes it with him, so the coach hired in
+    /// his place never sits for it (`suspensions`). None from an older
+    /// file: the program's head coach sits, as before.
     Suspension {
         program: usize,
         season: i32,
         interim: Option<usize>,
         #[serde(default = "half_season")]
         games: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        coach: Option<usize>,
     },
     /// A fine: the school or club pays, or the man named.
     Fine { dollars: f64, who: Option<Party> },
@@ -460,7 +470,8 @@ pub struct Case {
     pub how: String,
     pub ruling: String,
     pub penalties: Vec<Penalty>,
-    /// Against your team, in your seat.
+    /// Against your team, in your seat: from the day it opened, or the day
+    /// you took the job with it open (`arrive`).
     pub yours: bool,
     /// Its steps at the college desks (lane IF5): the stage, the path, the
     /// level and class, the factors and probation. None for the built
@@ -646,7 +657,8 @@ pub fn practice_rule(r: RuleId) -> bool {
 
 /// Your practice cases in every seat you held, in the order they came.
 pub fn your_practice_cases(w: &World) -> impl Iterator<Item = &Case> {
-    w.infractions.cases.iter().filter(|c| c.yours && c.rule(w).is_some_and(practice_rule))
+    let you = |c: &Case| c.acts.first().is_some_and(|&k| w.infractions.acts[k as usize].by == Party::You);
+    w.infractions.cases.iter().filter(move |c| c.yours && c.rule(w).is_some_and(practice_rule) && you(c))
 }
 
 /// The practice rule your level's book uses: the NCAA's countable hours,
@@ -670,19 +682,46 @@ pub fn your_org(w: &World) -> Option<Org> {
 }
 
 /// The head coach suspensions for a season, each with the case, the
-/// penalty's place in it, the program, the interim and the games.
+/// penalty's place in it, the program he sits at, the interim and the
+/// games. A suspended man sits where he is a college head coach today; one
+/// who is no college head coach sits nowhere (`Penalty::Suspension`).
 pub fn suspensions(w: &World, season: i32) -> Vec<(usize, usize, usize, Option<usize>, u8)> {
     let mut v = Vec::new();
     for (k, c) in w.infractions.cases.iter().enumerate() {
         for (n, p) in c.penalties.iter().enumerate() {
-            if let Penalty::Suspension { program, season: s, interim, games } = *p
+            if let Penalty::Suspension { program, season: s, interim, games, coach } = *p
                 && s == season
+                && let Some(at) = coach.map_or(Some(program), |c| head_at(w, c))
             {
-                v.push((k, n, program, interim, games));
+                v.push((k, n, at, interim, games));
             }
         }
     }
     v
+}
+
+/// The college program coach `c` is head coach of today.
+pub(crate) fn head_at(w: &World, c: usize) -> Option<usize> {
+    let j = w.coaches.get(c)?.job.as_ref()?;
+    let super::coach::Employer::College(p) = j.employer else { return None };
+    (j.role == super::coach::Role::HeadCoach && w.programs[p].head_coach == Some(c)).then_some(p)
+}
+
+/// A suspended head coach's games at a college pass on: from a stand-in who
+/// left to the next man, or, with the head coach himself gone (`from` none),
+/// to the interim for good, with nobody left to come back.
+pub(crate) fn pass_games(w: &mut World, p: usize, from: Option<usize>, to: Option<usize>) {
+    let season = w.dates.season;
+    for (k, n, prog, i, games) in suspensions(w, season) {
+        if prog == p
+            && i.is_some()
+            && (from.is_none() || i == from)
+            && w.today < back_on(season, games)
+            && let Penalty::Suspension { interim, .. } = &mut w.infractions.cases[k].penalties[n]
+        {
+            *interim = to;
+        }
+    }
 }
 
 /// A file from before the one store: what the built pieces kept in their
@@ -842,7 +881,8 @@ pub(crate) fn ensure(w: &mut World) {
         case.opened = None;
         case.ruled = true;
         case.yours = true;
-        case.penalties = vec![Penalty::Suspension { program: j, season, interim, games: half_season() }];
+        let coach = w.career.as_ref().map(|k| k.coach);
+        case.penalties = vec![Penalty::Suspension { program: j, season, interim, games: half_season(), coach }];
         open(w, case, &[id]);
     }
 }

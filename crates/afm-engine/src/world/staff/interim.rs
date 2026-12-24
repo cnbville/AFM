@@ -104,7 +104,13 @@ const HS_READ_ERROR: f64 = 0.06;
 /// Whether a head job at `e` taken today is a summer takeover: a college
 /// head coach leaving between the spring game and fall camp (`take_seat_as`).
 pub fn summer_takeover(w: &World, e: Employer) -> bool {
-    matches!(e, Employer::College(_)) && w.today > w.dates.spring_game && w.today < w.dates.fall_camp
+    matches!(e, Employer::College(_)) && summer(w)
+}
+
+/// Whether the world stands in the college summer, after the spring game
+/// and before fall camp: a summer world's mornings.
+pub fn summer(w: &World) -> bool {
+    w.today > w.dates.spring_game && w.today < w.dates.fall_camp
 }
 
 /// How the man you replace left, for the setup page's file and your first
@@ -230,9 +236,11 @@ fn chance(r: Read, base: f64, floor: f64) -> f64 {
 /// The interim's season at `p`: wins over what the roster should have won
 /// a game, and his win share.
 fn season(w: &World, c: usize, p: usize) -> (f64, f64) {
-    let t = w.college.as_ref().and_then(|cs| cs.results.get(p).cloned());
+    use crate::world::led;
+    let e = Employer::College(p);
+    let t = w.college.as_ref().and_then(|cs| Some(led::his(w, e, cs.year, c, cs.results.get(p)?.into())));
     match &t {
-        Some(t) if t.games() > 0 => (t.vs_expectation(), t.wins as f64 / t.games() as f64),
+        Some(t) if t.games() > 0 => (t.surplus() / t.games() as f64, t.won() / t.games() as f64),
         _ => (w.coaches[c].recent.last().copied().unwrap_or(0.0), 0.5),
     }
 }

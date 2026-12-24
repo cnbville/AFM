@@ -247,7 +247,9 @@ fn out_of_work(
     );
     json!({
         "team": Value::Null,
-        "role": "Out of work",
+        "role": coach
+            .and_then(|k| afm_engine::world::staff::roads::words(w, k.id))
+            .unwrap_or_else(|| "Out of work".into()),
         "line": line,
         "record": last.map_or(String::new(), |s| format!("Last coached {}", s.to)),
         "next": next,

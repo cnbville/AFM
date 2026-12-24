@@ -47,6 +47,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let text = market::decline(w, k)?;
             Ok(json!({ "text": text, "market": market_view(w) }))
         }),
+        "career_resign" | "career_retire" | "career_road" => game.wm().and_then(|w| career_move(w, cmd, args)),
         "market_interest" => game.wm().and_then(|w| {
             set_interest(w, args)?;
             Ok(market_view(w))
@@ -176,6 +177,7 @@ fn start(w: &mut World, args: &Value) -> Result<(), String> {
     if w.career.is_some() {
         return Err("This world already has a career. Open a library world to start another.".into());
     }
+    crate::setup::starts_today(w, args.get("job").unwrap_or(&Value::Null))?;
     let you = crate::setup::you_from(w, args)?;
     let kind = args.get("start").and_then(Value::as_str).unwrap_or("head");
     let job = || -> Result<Job, String> {
@@ -368,11 +370,84 @@ pub(crate) fn title_line(w: &World) -> String {
             let title = market::your_title(w).unwrap_or_else(|| market::role_title(j.role));
             format!("{title} since {}", date_text(c.market.job_since.unwrap_or(c.started)))
         }
-        None => match c.market.out_since {
-            Some(d) => format!("Out of coaching since {}", date_text(d)),
-            None => "Out of coaching".into(),
+        None => match afm_engine::world::staff::roads::words(w, c.coach) {
+            // What you do instead, and since when (`staff::roads`).
+            Some(x) => match afm_engine::world::staff::roads::of(w, c.coach) {
+                Some(a) => format!("{x} since {}", date_text(a.since)),
+                None => x,
+            },
+            None => match c.market.out_since {
+                Some(d) => format!("Out of coaching since {}", date_text(d)),
+                None => "Out of coaching".into(),
+            },
         },
     }
+}
+
+/// The market's commands that end your job or say what you do without one
+/// (coaching careers gap 6, `staff::roads`).
+fn career_move(w: &mut World, cmd: &str, args: &Value) -> Result<Value, String> {
+    use afm_engine::world::staff::roads;
+    let text = match cmd {
+        "career_resign" => roads::resign(w)?,
+        "career_retire" => roads::retire(w)?,
+        _ => roads::choose(w, road_choice(args)?)?,
+    };
+    Ok(json!({ "text": text, "status": crate::views::status(w) }))
+}
+
+/// The road a `career_road` command names.
+pub(crate) fn road_choice(args: &Value) -> Result<afm_engine::world::staff::roads::Choice, String> {
+    use afm_engine::world::staff::roads::Choice;
+    match args.get("road").and_then(Value::as_str) {
+        Some("look") => Ok(Choice::Look),
+        Some("tv") => Ok(Choice::Television),
+        Some("year") => Ok(Choice::YearOut),
+        Some("analyst") => {
+            let p = args.get("program").and_then(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()));
+            Ok(Choice::Analyst(p.ok_or("Missing the program.")? as usize))
+        }
+        _ => Err("No such road.".into()),
+    }
+}
+
+/// What you can do without a job, for the job market page: the road you're
+/// on, and each other one with what it is and who'd have you. Null while
+/// you have a job.
+fn roads_json(w: &World) -> Value {
+    use afm_engine::world::coach::Road;
+    use afm_engine::world::staff::roads;
+    let Some(me) = market::me(w).filter(|_| market::your_job(w).is_none()) else { return Value::Null };
+    let road = roads::of(w, me);
+    let on = match road.map(|a| a.road) {
+        Some(Road::Television(_)) => "tv",
+        Some(Road::YearOut) => "year",
+        Some(Road::Retired) => "retired",
+        None if w.coaches[me].junior_now().is_some() => "analyst",
+        None => "look",
+    };
+    let posts: Vec<Value> = roads::analyst_posts(w)
+        .into_iter()
+        .map(|p| {
+            let e = Employer::College(p.program);
+            json!({
+                "team": employer_json(w, e),
+                "line": crate::views::employer_line(w, e),
+                "room": p.group.name(),
+                "pay": p.pay,
+                "why": p.why,
+            })
+        })
+        .collect();
+    json!({
+        "on": on,
+        "now": roads::words(w, me),
+        "since": road.map(|a| date_text(a.since)),
+        "quiet": roads::sitting_out(w, me),
+        "tv": roads::desk_for(w, me).map(roads::desk_words),
+        "back": date_text(roads::back_on(w)),
+        "posts": posts,
+    })
 }
 
 /// Your family in brief, for Profile and the job market: your status, your
@@ -466,6 +541,12 @@ pub(crate) fn market_view(w: &World) -> Value {
     let i = &m.interest;
     // The searches' own test, so the page shows what they'd call you about.
     let fits = |e: Employer, r: Role| market::interest_fits(w, i, e, r);
+    // Its rules cases: a school that wants you tells you what it knows, an
+    // opening only what is public (`infractions::arrive`).
+    let cases = |e: Employer, asked: bool| {
+        use afm_engine::world::infractions::arrive;
+        arrive::org_of(e).map_or(Vec::new(), |at| arrive::disclose(w, at, asked))
+    };
     let prestige = |e: Employer| match e {
         Employer::HighSchool(s) => w.high_schools[s].prestige * 0.35,
         Employer::College(p) => 0.2 + 0.5 * w.programs[p].prestige,
@@ -487,6 +568,7 @@ pub(crate) fn market_view(w: &World) -> Value {
                 json!({
                     "team": employer_json(w, o.employer),
                     "line": line,
+                    "cases": cases(o.employer, false),
                     "role": market::role_title(o.role),
                     "role_key": role_key(o.role),
                     "decides": o.decides.map(date_text),
@@ -507,6 +589,7 @@ pub(crate) fn market_view(w: &World) -> Value {
                 "k": k,
                 "team": employer_json(w, o.employer),
                 "line": crate::views::employer_line(w, o.employer),
+                "cases": cases(o.employer, true),
                 "role": market::role_title(o.role),
                 "pay": o.pay,
                 "years": o.years,
@@ -527,6 +610,7 @@ pub(crate) fn market_view(w: &World) -> Value {
         "title": title_line(w),
         "out_since": m.out_since.map(date_text),
         "teaching_at": m.teaching_at.map(|s| w.school_name(s).to_string()),
+        "roads": roads_json(w),
         "interest": {
             "listening": i.listening, "hs_head": i.hs_head, "college_head": i.college_head,
             "coordinator": i.coordinator, "position": i.position, "nfl": i.nfl, "other": i.other, "college_floor": i.college_floor,

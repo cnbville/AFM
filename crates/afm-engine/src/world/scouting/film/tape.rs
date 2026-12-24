@@ -1933,8 +1933,10 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             // Against man coverage the defender lined up on a receiver or a
             // tight end trails him by his route running (`man_lag`) until
-            // the block.
-            if matches!(pos, Position::WR | Position::TE) && !kick_play && r.coverage_man {
+            // the block; a back's man does the same (`PlayRecord::manned`).
+            let followed =
+                matches!(pos, Position::WR | Position::TE) || (pos == Position::RB && r.manned.contains(&me));
+            if followed && !kick_play && r.coverage_man {
                 v.push(RouteRunning);
             }
             // A jammer on a punt: his press against the gunner

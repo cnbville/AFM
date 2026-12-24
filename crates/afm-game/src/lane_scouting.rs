@@ -1117,8 +1117,8 @@ fn staff_people(w: &World, staff: readers::Staff) -> Vec<(u32, String, String, V
                 ));
             }
             if let Some(car) = &w.career {
-                for (k, a) in car.hs_staff.iter().enumerate() {
-                    v.push((readers::HS_ASSISTANT + k as u32, a.name.clone(), "Assistant coach".into(), json!({})));
+                for a in &car.hs_staff {
+                    v.push((readers::HS_ASSISTANT + a.slot, a.name.clone(), "Assistant coach".into(), json!({})));
                 }
             }
         }
@@ -2148,11 +2148,7 @@ pub fn recruit_scouting(w: &World, args: &Value) -> Reply {
             .people
             .iter()
             .enumerate()
-            .filter(|(_, p)| {
-                p.juco
-                    && p.stage == Stage::College
-                    && p.college.is_some_and(|c| w.programs[c].division == afm_engine::world::data::Division::JUCO)
-            })
+            .filter(|(_, p)| afm_engine::world::eligibility::juco_player(p, &w.programs))
             .map(|(i, _)| i)
             .collect::<Vec<_>>(),
         _ => dept::watch(w, prog),

@@ -121,6 +121,14 @@ screens.people = async (a) => {
 };
 GOTO.people = () => [["Your staff", "people_staff"], ["Squad", "roster"], ["Inbox", "inbox", { key: "Your people" }], ["Calendar", "calendar"], ["Your profile", "you"]];
 
+// How a goal stands: a good or a special year you didn't have is no miss
+// (lane PB3), so it never reads red.
+function ppGoalTag(g, open = "") {
+  if (g.met === true) return '<span class="tag gold">Met</span>';
+  if (g.met === false) return g.stretch ? '<span class="tag soft">Not this year</span>' : '<span class="tag due">Missed</span>';
+  return open ? `<span class="tag soft">${open}</span>` : "";
+}
+
 function ppAgenda(x) {
   const now = x.waiting.filter((s) => s.today || s.late);
   const ahead = x.waiting.filter((s) => !s.today && !s.late);
@@ -130,7 +138,7 @@ function ppAgenda(x) {
   const later = ahead.length ? `<section class="panel"><h2>On the calendar <small>${ahead.length} set</small></h2><div class="pp-cards slim">${ahead.map((s) => ppSceneCard(s)).join("")}</div></section>` : "";
   const recent = x.recent.length ? `<div class="pp-cards slim">${x.recent.map((s) => ppSceneCard(s, { noActs: true })).join("")}</div>` : stEmpty("", "No meetings yet.");
   const goals = x.goals.length
-    ? `<div class="items">${x.goals.map((g) => `<div class="item"><span class="when">${g.season}</span><span>${esc(g.words)} ${g.met === true ? '<span class="tag gold">Met</span>' : g.met === false ? '<span class="tag due">Missed</span>' : ""}</span></div>`).join("")}</div>`
+    ? `<div class="items">${x.goals.map((g) => `<div class="item"><span class="when">${g.season}</span><span>${esc(g.words)} ${ppGoalTag(g)}</span></div>`).join("")}</div>`
     : stEmpty("", "No goals set yet: your boss sets them before the season.");
   // The ledger (sanity check J5): every open promise with where it stands,
   // behind or owed first; the closed ones fold below.
@@ -235,7 +243,7 @@ async function ppBoss() {
   if (b.none) return "";
   if (!b.run) return ppHeadCoach(b);
   const goals = b.goals.length
-    ? b.goals.map((g) => `<h3 class="pp-h3">${g.season}</h3><div class="items">${g.rows.map((r) => `<div class="item"><span class="when">${r.deal > 0 ? "Raised" : r.deal < 0 ? "Asked down" : "As set"}</span><span>${esc(r.words)} ${r.met === true ? '<span class="tag gold">Met</span>' : r.met === false ? '<span class="tag due">Missed</span>' : r.now ? '<span class="tag soft">On track</span>' : '<span class="tag soft">Not yet</span>'}</span></div>`).join("")}</div>`).join("")
+    ? b.goals.map((g) => `<h3 class="pp-h3">${g.season}</h3><div class="items">${g.rows.map((r) => `<div class="item"><span class="when">${r.deal > 0 ? "Raised" : r.deal < 0 ? "Asked down" : "As set"}</span><span>${esc(r.words)} ${ppGoalTag(r, r.now ? "On track" : "Not yet")}${r.stretch ? `<br><span class="small muted">${esc(r.tier)}: a miss costs you nothing</span>` : ""}</span></div>`).join("")}</div>`).join("")
     : stEmpty("", "No goals yet.");
   const asks = b.asks.length ? `<div class="items">${b.asks.map((a) => `<div class="item"><span class="when">${esc(a.date)}</span><span><b>${esc(a.what)}</b> ${a.granted ? '<span class="tag gold">Yes</span>' : '<span class="tag due">No</span>'}<br><span class="muted">${rich(a.words)}</span></span></div>`).join("")}</div>` : stEmpty("", "You haven't asked for anything.");
   const meet = b.meetings.length ? `<div class="pp-cards slim">${b.meetings.map((s) => ppSceneCard(s, { noActs: s.done })).join("")}</div>` : stEmpty("", "No meetings yet.");
@@ -306,7 +314,7 @@ async function ppLog() {
   const k = keep("pplog", { topic: "" });
   const l = await api("people_log", { topic: k.topic });
   const seg = stSwitch('aria-label="Topic"', [["", "Everything"], ...l.topics.map((t) => [t, esc(ppCap(t))])], k.topic || "", { act: "pplogtopic" });
-  const rows = l.rows.length ? `<div class="items">${l.rows.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}${e.angle ? `<br><span class="muted small">${rich(e.angle)}</span>` : ""}${e.check ? `<br><span class="tag key">${esc(e.check)}</span>` : ""}</span></div>`).join("")}</div>` : stEmpty("", "Nothing yet.");
+  const rows = l.rows.length ? `<div class="items">${l.rows.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}${e.angle ? `<br><span class="muted small">${rich(e.angle)}</span>` : ""}${e.check ? `<br><span class="tag key">${esc(e.check)}</span>` : ""}</span></div>`).join("")}</div>` : stFiltered("pplog", "Nothing on this topic yet.", [k.topic && esc(ppCap(k.topic))], () => { k.topic = ""; }) || stEmpty("", "Nothing yet.");
   return `<section class="panel"><h2>Everything said <small>the people log</small></h2>${seg}${rows}</section>`;
 }
 
@@ -369,10 +377,13 @@ screens.people_scene = async (a) => {
   // Who's in the room.
   const side = ppSide(s, lead, pp, cast);
   return `<div class="pp-room" style="--c1:${colors[0]};--c2:${colors[1] || colors[0]}">
-    <header class="pp-roomhead"><div class="st-label">${esc(s.kindName)} · ${esc(s.dateText)}${s.place ? ` · ${esc(s.place)}` : ""}</div><h1>${rich(s.title_rich || s.title)}</h1>${s.team ? `<div class="pp-roomteam">${rich(s.team.link)}</div>` : ""}</header>
+    <header class="pp-roomhead"><div class="st-label">${esc(s.kindName)} · ${esc(s.dateText)}${s.place ? ` · ${esc(s.place)}` : ""}</div><h1>${rich(s.title_rich || s.title)}</h1>${s.team ? `<div class="pp-roomteam">${rich(s.team.link)}</div>` : ""}${ppCase(s)}</header>
     <div class="pp-stage ${s.done ? "done" : ""}">${side}<main class="pp-talk">${lines}${docs}${outcome}</main>${moves}</div></div>`;
 };
 GOTO.people_scene = () => [["People", "people"], ["Inbox", "inbox"], ["Calendar", "calendar"]];
+
+// A compliance meeting's way back to its case, once you know of one.
+const ppCase = (s) => (s.case == null ? "" : `<div class="pp-roomteam">${linkTo("compliance_case", { id: s.case }, "Open the case")}</div>`);
 
 function ppSide(s, lead, pp, cast) {
   const others = (s.who || []).slice(1);
@@ -463,7 +474,8 @@ screens.people_staff = async (a) => {
       { k: "salary", t: "Salary", f: (r) => esc(r.salary || "—") },
       { k: "through", t: "Through" },
       { k: "buyout", t: "Buyout", tip: "The share of the rest of his deal owed if you let him go" },
-      { k: "owed", t: "Owed if fired", f: (r) => esc(r.owed || "—") },
+      { k: "owed", t: "Owed if fired", tip: "Paid by the month until his deal would have ended; the pay of a new job comes off it", f: (r) => esc(r.owed || "—") },
+      { k: "exit", t: "Owes if he leaves", tip: "What your school gets if another one hires him away. Nothing if he leaves to be a head coach", hide: true, f: (r) => esc(r.exit || "—") },
       { k: "trust", t: "With you", l: true, f: (r) => esc(r.trust || "New") },
       { k: "family", t: "At home", l: true, wrap: true, hide: true },
       { k: "act", t: "", f: (r) => `<button class="st-btn small glass" data-act="ppraise" data-id="${r.coach}">Raise</button> <button class="st-btn small glass" data-act="ppfire" data-id="${r.coach}" data-name="${esc(plainText(r.link))}">Let go</button> ${pmvBtn(r)}`, v: () => 0 },
@@ -487,11 +499,26 @@ screens.people_staff = async (a) => {
     const jopen = x.run ? (x.juniorPosts || []).filter((p) => p.open > 0) : [];
     const jhead = x.level === "nfl" ? "Quality control" : "Graduate assistants and analysts";
     const juniors = (x.juniorPosts || []).length ? `<section class="panel"><h2>${jhead} <small>${x.juniors.length} · year to year${jopen.length ? ` · open: ${jopen.map((p) => `${p.open} ${esc(p.name.toLowerCase())}`).join(", ")} <a class="link" data-act="tab" data-key="pstab" data-t="Hiring">fill ›</a>` : ""}</small></h2>${table("ps-juniors", jcols, x.juniors, { empty: "Nobody in these posts.", tools: false })}</section>` : "";
+    // A high school's staff (coaching careers gap 4): teachers who coach
+    // for a stipend, the coordinators coaches of the world.
+    const hsCols = [
+      { k: "name", t: "Coach", l: true, f: (r) => (r.link ? rich(r.link) : esc(r.name)), v: (r) => r.name },
+      { k: "job", t: "Job", l: true },
+      { k: "age", t: "Age" },
+      { k: "since", t: "Since" },
+      { k: "subject", t: "Teaches", l: true, f: (r) => esc(r.subject || "Walk-on coach"), v: (r) => r.subject || "" },
+      { k: "read", t: "Your read", tip: "Your read of his teaching on the hidden 1 to 20 scale, from his work for you", f: (r) => `${r.read[0]}–${r.read[1]}`, v: (r) => r.read[0] + r.read[1] },
+      { k: "stipend", t: "Stipend" },
+      { k: "act", t: "", f: (r) => `<button class="st-btn small glass" data-act="pphsgo" data-slot="${r.slot}">Let go</button>`, v: () => 0 },
+    ];
+    const st = x.stipends;
+    const hsOpen = x.openings.length ? ` · open: ${x.openings.map((o) => esc(o.name.toLowerCase())).join(", ")} <a class="link" data-act="tab" data-key="pstab" data-t="Hiring">fill ›</a>` : "";
+    const hsPanel = x.level === "hs" ? `<section class="panel"><h2>Your high school staff <small>${st ? `${st.used} of ${st.paid} stipends` : x.hs.length}${hsOpen}</small></h2>${table("ps-hs", hsCols, x.hs, { empty: "Nobody on your staff: every stipend is open.", tools: false })}</section>` : "";
     const whose = x.run ? "" : `<p class="muted">Hiring, pay and letting a coach go are ${esc(x.headCoach)}’s calls. Your job covers ${esc(x.controls)}.</p>`;
-    body = `${whose}<section class="panel"><h2>${x.run ? "Your assistants" : "The staff"} <small>${x.rows.length}${x.owed ? ` · still owed to coaches you let go: ${esc(x.owed)}` : ""}</small></h2>${table("ps-staff", cols, x.rows, { empty: x.level === "hs" ? "Your high school staff is below." : "No assistants." })}</section>
+    body = whose + hsPanel + (x.level === "hs" ? "" : `<section class="panel"><h2>${x.run ? "Your assistants" : "The staff"} <small>${x.rows.length}${x.owed ? ` · still owed to coaches you let go: ${esc(x.owed)}` : ""}</small></h2>${table("ps-staff", cols, x.rows, { empty: "No assistants." })}</section>`) + `
       ${juniors}<section class="panel"><h2>Support staff and the rest of the building</h2>${table("ps-support", [{ k: "title", t: "Job", l: true }, { k: "name", t: "Name", l: true, f: (r) => (r.link ? rich(r.link) : esc(r.name)) }, { k: "age", t: "Age" }, { k: "since", t: "Since" }, { k: "subject", t: "Teaches", l: true, f: (r) => esc(r.subject || "") }, { k: "pay", t: "Pay" }], x.support, { tools: false, empty: "Nobody on file." })}</section>`;
   } else if (tab === "Hiring") {
-    body = await hrSearch(x);
+    body = x.level === "hs" ? await hrHsSearch(x) : await hrSearch(x);
   } else {
     body = await hrWatch();
   }
@@ -627,6 +654,9 @@ Object.assign(CORE_MORE, {
   },
   // Calling him in moves nothing: the meeting's answer asks first (lane A1).
   ppfire: (el) => ppGoScene(api("people_fire", { coach: Number(el.dataset.id) })),
+  pphsgo: async (el) => {
+    try { const r = await api("people_hs_let_go", { slot: Number(el.dataset.slot) }); toast(plainText(r.text)); refresh(el); } catch (e) { toast(e.message); }
+  },
   pprole: (el) => { keep("pshire", {}).role = el.dataset.v; keep("hrfilter", { page: 0 }).page = 0; refresh(el); },
   ppinterview: (el) => ppGoScene(api("people_interview", { coach: Number(el.dataset.id), role: el.dataset.role })),
 });
