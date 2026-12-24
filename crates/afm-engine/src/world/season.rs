@@ -232,9 +232,9 @@ pub(crate) fn depth_chart(
 /// Staffs take a fresh look before each season (topic 5.2): a boy who grew,
 /// a new college staff, an athlete signed without a set position.
 pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
-    // Each team's rooms as they stand, high schools after the colleges: a
-    // staff weighs his spot against its room's places, as the head coach
-    // placed his class (`athlete::better_position_in`).
+    // Each team's rooms, high schools after the colleges: a staff weighs
+    // his spot against its room's places, as the head coach placed his class
+    // (`athlete::better_position_in`).
     let schools_from = w.programs.len();
     let team = |p: &super::Person| match p.stage {
         Stage::College => p.college,
@@ -249,65 +249,67 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             counted[t] = true;
         }
     }
-    let mut rooms = vec![[0u32; POSITION_COUNT]; counted.len()];
-    // Everyone on a counted team found on all cores, then counted (world
-    // speed lane: whole counts, so the order they come in never matters).
+    // Everyone on a counted team found on all cores, then put in his room in
+    // the people's own order (world speed lane).
     let hits: Vec<(usize, usize)> = w
         .people
         .par_iter()
+        .enumerate()
         .with_min_len(4096)
-        .filter_map(|p| team(p).filter(|&t| counted[t]).map(|t| (t, p.player.position.index())))
+        .filter_map(|(i, p)| team(p).filter(|&t| counted[t]).map(|t| (t, i)))
         .collect();
-    for (t, k) in hits {
-        rooms[t][k] += 1;
+    let mut rosters: Vec<Vec<usize>> = vec![Vec::new(); counted.len()];
+    for (t, i) in hits {
+        rosters[t].push(i);
     }
     let r: &World = w;
-    let start = &rooms;
-    let moves: Vec<(usize, Position)> = r
-        .people
+    // A staff settles its own room, one move at a time (`settle_room`),
+    // keeping each spot's two-deep: it never empties a room to fill another
+    // (trial 7 finding 12: a team whose quarterbacks were all moved to
+    // defense played one of them at quarterback anyway, listed at
+    // linebacker).
+    let mut made: Vec<(usize, Position)> = rosters
         .par_iter()
         .enumerate()
-        .filter_map(|(i, p)| {
-            if !who[i] || r.training.position_set(p.player.id) {
-                return None;
+        .filter(|(_, roster)| !roster.is_empty())
+        .flat_map_iter(|(t, roster)| {
+            let mut counts = [0u32; POSITION_COUNT];
+            for &i in roster {
+                counts[r.people[i].player.position.index()] += 1;
             }
-            let (eye, margin) = match p.stage {
-                Stage::HighSchool if p.school_age() > 14 => (r.hs_eye(p.hs), 0.03),
-                Stage::College => {
-                    let c = p.college?;
-                    let prog = &r.programs[c];
-                    let skill = prog.head_coach.map_or(10.0, |h| r.coaches[h].ability().head_coach_value());
-                    (Eye::coach(skill).staff(0x434F_0000 ^ c as u32), 0.015)
-                }
-                _ => return None,
+            let college = t < schools_from;
+            let may_move = |i: usize| {
+                let p = &r.people[i];
+                who[i] && !r.training.position_set(p.player.id) && (college || p.school_age() > 14)
             };
-            let room = &start[team(p)?];
-            let mut filled = room.map(f64::from);
-            filled[p.player.position.index()] -= 1.0;
-            let n: f64 = filled.iter().sum();
-            let open = crate::athlete::open_places(&filled, n / ROOM_CLASSES, ROOM_CLASSES);
-            crate::athlete::better_position_in(&p.player, eye, margin, &open).map(|to| (i, to))
+            let men: Vec<usize> = roster.iter().copied().filter(|&i| may_move(i)).collect();
+            let players: Vec<&crate::player::Player> = men.iter().map(|&i| &r.people[i].player).collect();
+            let (eye, margin) = if college {
+                let skill = r.programs[t].head_coach.map_or(10.0, |h| r.coaches[h].ability().head_coach_value());
+                (Eye::coach(skill).staff(0x434F_0000 ^ t as u32), 0.015)
+            } else {
+                (r.hs_eye(t - schools_from), 0.03)
+            };
+            // The roster read as one class: the places a college carries
+            // are not a high school's.
+            let open = |filled: &[f64; POSITION_COUNT]| {
+                let class = filled.iter().sum::<f64>() / ROOM_CLASSES;
+                if college {
+                    crate::athlete::college_open(filled, class, ROOM_CLASSES)
+                } else {
+                    crate::athlete::open_places(filled, class, ROOM_CLASSES)
+                }
+            };
+            crate::athlete::settle_room(&players, &counts, eye, margin, open, two_deep)
+                .into_iter()
+                .map(move |(k, to)| (men[k], to))
         })
         .collect();
-    if moves.is_empty() {
+    if made.is_empty() {
         return;
     }
-    // A staff never empties a room to fill another (trial 7 finding 12: a
-    // team whose quarterbacks were all moved to defense played one of them
-    // at quarterback anyway, listed at linebacker): a player moves only
-    // while his old room keeps its two-deep.
-    let mut made: Vec<(usize, Position)> = Vec::with_capacity(moves.len());
-    for (i, to) in moves {
-        let from = w.people[i].player.position;
-        let Some(t) = team(&w.people[i]) else { continue };
-        let room = &mut rooms[t];
-        if room[from.index()] as usize <= two_deep(from) {
-            continue;
-        }
-        room[from.index()] -= 1;
-        room[to.index()] += 1;
-        made.push((i, to));
-    }
+    // In the people's order, whatever order each staff moved its men in.
+    made.sort_unstable_by_key(|m| m.0);
     if w.logging() {
         for &(i, to) in &made {
             let p = &w.people[i];

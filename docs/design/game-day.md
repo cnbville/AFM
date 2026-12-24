@@ -124,6 +124,8 @@ Cain's 19:33 answer settles questions 2 and 3 (he said so at 20:01: "i already a
 
 ## Topic 5. Between plays (proposed, not confirmed; no question)
 
+Built 2026-12-23 beside topic 8: substitutions during a game (a rest, a benching, snaps for a young player), for you at any stop and for AI staffs (`game/pull.rs`; how it works in `docs/reference/how-it-works/match-engine.md`, "Changing the lineup during a game").
+
 - **Timeouts:** three a half at every level. Icing a kicker is allowed and barely works, as the data says.
 - **Substitutions:** the plan's packages come on by themselves; you can rest a tired player (fatigue is built), sit one who struggles (topic 8) or give a young player snaps. When the offense substitutes, the defense gets time to match (NFL and college); the no-huddle takes that time away.
 - **Tempo:** normal, hurry-up, no-huddle, milking the clock; it moves the game clock, the defense's time to substitute and disguise, and fatigue on both sides.
@@ -147,6 +149,8 @@ Cain's 19:33 answer settles questions 2 and 3 (he said so at 20:01: "i already a
 - **The next man up** from the depth chart: a guard sliding out to tackle, the NFL's emergency third QB (since 2023).
 
 ## Topic 8. The sideline (proposed, not confirmed; no question)
+
+Built 2026-12-23: benching and changing quarterbacks, halftime included (topic 9), with what it leaves on the men (`game/pull.rs`, `world/folk/pulled.rs`).
 
 - **Benching** for a fumble, a bust, effort or a personal foul: the backup plays; mood and grudges follow people topics 2 and 3; the room judges whether you are fair (people topic 8).
 - **Changing quarterbacks:** Nick Saban pulled Jalen Hurts for Tua Tagovailoa at halftime of the 2018 title game. A switch works only if the backup has had reps.

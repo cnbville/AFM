@@ -188,6 +188,10 @@
 .lv-side[open] summary::before { content: "▾ "; }
 .lv-side summary small { color: var(--fg3); font-weight: 500; margin-left: 6px; }
 .lv-side-body { display: grid; gap: 10px; padding-top: 10px; }
+.lv-sit { justify-content: space-between; }
+.lv-sit small, .lv-offer-t small { color: var(--fg3); }
+.lv-offer { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--warm-hair); }
+.lv-offer-t { font-weight: 700; }
 .lv-half-u { display: grid; gap: 4px; padding: 10px 12px; border-radius: 14px; background: var(--fill-1); }
 .lv-half-n b { font-size: 30px; font-stretch: 68%; font-weight: 800; font-variant-numeric: tabular-nums; }
 .lv-half-n small { color: var(--fg3); margin-left: 6px; }
