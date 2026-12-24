@@ -151,7 +151,9 @@ fn his_stance_reads_his_traits_and_the_truth() {
     // A man who didn't do it denies it, whoever he is.
     w.folk.courts.open[0].guilty = false;
     let denies = count(&w, Stance::Denies);
-    assert!(denies > 200, "the innocent deny it: {denies}");
+    // Two times in three for this hothead, who is as ready to be defiant;
+    // 300 draws stray by eight or so.
+    assert!(denies > 170, "the innocent deny it: {denies}");
 
     // What a line may claim: an open case backs nothing, unless his stance
     // makes it true to say.
