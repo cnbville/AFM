@@ -1,8 +1,8 @@
 # Gen 2 player development decision log
 
-**24 December 2026 · Next up · [24 December build plan and runnable first change](gen-2/build-day.md)**
+**24 December 2026 · [Current AFM patch and checks](gen-2/build-day.md#current-afm-patch)**
 
-**Owner priority** — Work together on the module ahead of the noon deadline on 24 December. Use the 24-hour build window for implementation. Open development of teachable skills is settled. Start with a receiver who can learn past his old ceiling through the existing practice plan. By hour 6, show the coaching tradeoff in a real week. By hour 24, aim for a reviewable, opt-in fresh career with verified save and season behavior. The 32 distinct [starter and calendar tests](gen-2/build-day.md#what-is-ready-to-run) passed with generated players. The example receiver crossed his former ceiling. Career integration is pending.
+**Owner priority** — Deliver a usable player development patch by 10:00 Berlin time on 24 December, ahead of the noon build window. Keep research tied to a working change. The new career switch, weekly instruction, injury plan and session history are now in the code on this branch. The engine and game passed a compilation check. The checks below distinguish earlier prototype data from verification of this patch.
 
 **Latest injury test.** [Seven coaching plans](gen-2/first-change/training-time.md) compared 182,784 pairs on 2,176 players. On 512 EDGEs with an eight-week knee restriction, 15 extra minutes of film and 15 extra minutes of lifting raised play recognition by 0.2161 and strength by 0.0213 on average. Nine crossed a whole-number boundary upward on strength and one downward. The plan is a proposed starting choice for a seeded build. Six positions already settle strength at the annual checkpoint.
 
@@ -16,7 +16,7 @@ A coach sees a 16-year-old with an extraordinary physical tool and a serious foo
 
 **Phase 1B offense.** On 96 fresh teams, 236 of 1,056 original starters gained five points in both selected skills when coaching was split equally. Alternating the focus produced 234. This near tie follows from how credit was allocated. A practice rotation moved the third receiver's median jam-and-route opportunities from one to twelve at a measurable cost to the first receiver. See [the six offensive comparisons, depth chart experiment and evidence files](gen-2/offense.md).
 
-**Deferred until the first build** — Across 137 key entries we can identify a task for 62, have only indirect evidence for 14 and still lack a specific observation for 61. The studies varied 52 distinct entries in total across separate trials. The [combined workload comparison](gen-2/phase-one.md) remains useful for tuning and retention. It no longer gates the first implementation. The career engine and existing saves remain unchanged.
+**Deferred until the first build** — Across 137 key entries we can identify a task for 62, have only indirect evidence for 14 and still lack a specific observation for 61. The studies varied 52 distinct entries in total across separate trials. The [combined workload comparison](gen-2/phase-one.md) remains useful for tuning and retention. It no longer gates the first implementation. The implementation is opt-in for new careers. Existing saves stay on their original path.
 
 ## How to use this record
 
@@ -61,7 +61,7 @@ A decision here describes the football direction. Numbers in research tables are
 | 1 · Complete players | Can a real workload develop several skills together while leaving specialists and weaknesses? | Phase 1A covered all positions. Phase 1B tested one pair at every position in two cohorts. The combined workload, missing observations and upper tail remain open. | Whole profiles, different routes to improvement, retention, finite time, new cohorts and football results by job. |
 | 2 · Career choices | Can the same prospect plausibly succeed or fail in different environments? | Earlier pilots exposed biases. A full comparison is pending. | Matched early starter, taught reserve, limited role, late starter, good and poor fit, transfer and stay. Track decisions and opportunity costs. |
 | 3 · Connected world | Can the game discover, teach, recruit and employ these players fairly? | Separate recruiting, film and draft audits have results. Integration is open. | Mature classes from age 14 to retirement, observed information at each date, realistic vacancies, non-draftees, undrafted signings, roster survival and meaningful work. |
-| 4 · Build and transition | Which behavior is worth shipping and how do existing careers survive? | [Opt-in build proposed for 24 December](gen-2/build-day.md). Production rollout remains open. | Owner choices, compatibility plan, implementation review, realism and cost comparisons, rollback and replay checks. |
+| 4 · Build and transition | Which behavior is worth shipping and how do existing careers survive? | [Opt-in career implementation under verification](gen-2/build-day.md#current-afm-patch). Production rollout remains open. | Owner choices, compatibility plan, implementation review, realism and cost comparisons, rollback and replay checks. |
 
 The first build runs alongside Phase 1. The phases track outstanding questions through release. The older numbered scouting studies and 5A–5N were historical experiments. Their numbers do not indicate completion of this roadmap. There is no validated percentage complete.
 
@@ -104,6 +104,7 @@ The first build runs alongside Phase 1. The phases track outstanding questions t
 | 24 Dec 2026 | D12 · Proposal and finding · [Allocation of released practice time](gen-2/first-change/training-time.md). | The tested starter can spend verified space after recovery on longer lifting without expanding film credit. For 512 EDGEs, 45 lifting minutes versus 15 with the same film tripled added load and bought another 0.0126 upper strength points over eight weeks. Start the demo with a 15 + 15 option when it fits. This is provisional. |
 | 24 Dec 2026 | D02, D12 · Finding · [Annual strength settlement](gen-2/first-change/training-time.md#where-the-weekly-calculation-stops). | Of 768 QB, WR, CB, S, K and P players in the neutral-year check, 762 changed upper strength at opening and 765 changed lower strength. Neither rating changed between opening and closing. A weekly alternative must account for the original annual payment. |
 | 24 Dec 2026 | D12, Q09 · Finding · [Reload and recurrence](gen-2/first-change/training-time.md#how-the-comparison-works). | One generated EDGE resumed the rush drill between two four-week absences. Ten reloads matched uninterrupted play. Ten duplicate and four stale payments were rejected. Full career persistence is still pending. |
+| 24 Dec 2026 | D01, D02, D05, D10, D12 · [Implementation checkpoint](gen-2/build-day.md#current-afm-patch). | The owner requested a usable patch by 10:00 Berlin time. A new career can choose attended assignments and reassign missed field work. The proposed 15-minute increments fit the in-game week after treatment. The test target covers two sites and six injury patterns. Results from the earlier prototype remain separate. |
 
 ### Reporting test results
 

@@ -1016,6 +1016,9 @@ pub struct ProjectYear {
 /// (`GrowthCtx`), and his other technique skills pay `PROJECT_COST`.
 pub(crate) fn project_year(p: &mut Player, coaching: f64, level: Level, trouble: bool) -> ProjectYear {
     let Some(a) = p.prog.project() else { return ProjectYear::default() };
+    if p.learning.is_some() && crate::open_learning::teachable(a) {
+        return ProjectYear::default();
+    }
     if !part(PART_PROJECTS) || !works(p, a, level == Level::HS) {
         end_project(p);
         return ProjectYear::default();

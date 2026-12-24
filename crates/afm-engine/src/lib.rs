@@ -23,6 +23,7 @@ pub mod league;
 pub mod level_rating;
 pub mod links;
 pub mod numbers;
+pub mod open_learning;
 pub mod player;
 pub mod positions;
 pub mod progression;

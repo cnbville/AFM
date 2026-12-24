@@ -899,6 +899,7 @@ pub fn status(w: &World) -> Value {
         "save_name": w.career.as_ref().map(|c| c.save_name.clone()).filter(|n| !n.is_empty()),
         // Sandbox mode (Settings, a test switch): the frame's badge.
         "sandbox": w.career.as_ref().is_some_and(|c| c.sandbox.on),
+        "open_development": w.open_development(),
         // The in-game editor is on (Settings): players' pages carry its tab.
         "editor": w.editor_on(),
         // The truth switch is lifted: screens carry the truth beside every

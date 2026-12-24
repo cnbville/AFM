@@ -49,7 +49,10 @@ use crate::world::World;
 
 pub const MAGIC: &[u8; 8] = b"AFMWORLD";
 /// The format this game writes. It reads this one and format 1.
+/// Version 3 uses the same named parts, but requires open learning support.
+/// Continue writing version 2 for library worlds and standard careers.
 pub const FORMAT_VERSION: u32 = 2;
+pub const OPEN_FORMAT_VERSION: u32 = 3;
 /// The time of the commit this engine was built from ("2026-11-15 02:38
 /// UTC", `build.rs`); none in a build without git. Written into every
 /// world file's header as `code`.
@@ -230,7 +233,8 @@ pub fn write_world(
 
     let mut head = Vec::new();
     head.extend_from_slice(MAGIC);
-    head.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+    let format = if w.open_development() { OPEN_FORMAT_VERSION } else { FORMAT_VERSION };
+    head.extend_from_slice(&format.to_le_bytes());
     let json = serde_json::to_vec(&meta).map_err(std::io::Error::other)?;
     head.extend_from_slice(&(json.len() as u32).to_le_bytes());
     head.extend_from_slice(&json);
@@ -317,9 +321,9 @@ fn header(f: &mut impl Read) -> std::io::Result<(WorldMeta, u32)> {
     let mut n = [0u8; 4];
     f.read_exact(&mut n)?;
     let version = u32::from_le_bytes(n);
-    if !(1..=FORMAT_VERSION).contains(&version) {
+    if !(1..=OPEN_FORMAT_VERSION).contains(&version) {
         return Err(std::io::Error::other(format!(
-            "world file format {version}, this game reads up to {FORMAT_VERSION}: update the game"
+            "world file format {version}, this game reads up to {OPEN_FORMAT_VERSION}: update the game"
         )));
     }
     f.read_exact(&mut n)?;
@@ -338,6 +342,11 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     } else {
         read_parts(path, &mut f)?
     };
+    if (version == OPEN_FORMAT_VERSION) != w.open_development()
+        || w.open_development() && w.options.yearly_growth
+    {
+        return Err(std::io::Error::other("World version and player development rule disagree."));
+    }
     // The game keeps no trial game log.
     w.options.keep_game_log = false;
     // Ground's areas come from the shared table, never the file.

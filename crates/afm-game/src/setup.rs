@@ -970,6 +970,20 @@ fn profile(args: &Value) -> Profile {
     }
 }
 
+/// Only called by the two guarded new-career flows. An absent flag preserves
+/// the original development model, including on pre-existing library worlds.
+pub(crate) fn development_at_start(w: &mut World, args: &Value) {
+    if let Some(career) = &mut w.career {
+        career.open_development = !w.options.yearly_growth
+            && args.get("open_development").and_then(Value::as_bool) == Some(true);
+        if career.open_development {
+            for person in w.people.iter_mut() {
+                person.player.learning.get_or_insert_default();
+            }
+        }
+    }
+}
+
 pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     if w.career.is_some() {
         return Err("This world already has a career. Open a library world to start another.".into());
@@ -984,6 +998,7 @@ pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     };
     let seed = career_seed(args);
     w.start_career(&you, job, seed);
+    development_at_start(w, args);
     let (own, stops) = crate::lane_frontoffice::setup::own_school_and_stops(w, args);
     road_ties(w, args, own, &stops);
     Ok(())

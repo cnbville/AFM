@@ -1073,11 +1073,15 @@ function dvPlan(d) {
       ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="moving" ${dis}`, [["", `Stay at ${d.pos}`], ...d.positions.filter((x) => x !== d.pos)], (v) => pl.moving && pl.moving.to === v)}
       <label>Extra work<small>on top of the team's week; it adds load</small></label>
       <div class="tr-checks">${[["film", 1, "Extra film"], ["work", 2, "Extra technique"], ["lift", 4, "Extra lifting"]].map(([k, bit, l]) => `<label class="gd-check"><input type="checkbox" data-act="tr-dev" data-id="${d.id}" data-f="extra" data-bit="${bit}" ${ex[k] ? "checked" : ""} ${dis}> ${l}</label>`).join("")}</div>
+      ${pl.open_development ? `<label>During injury<small>Use missed field time after treatment. Extra lifting needs clearance and a weight room session.</small></label>
+        ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="recovery" ${dis}`, [[0, "Keep the schedule"], [1, "Study more film"], [2, "Film + unaffected strength"]], (v) => pl.recovery === v)}` : ""}
       <label>Rest<small>days a week he sits out practice</small></label>
       ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="rest" ${dis}`, [[0, "Practises every day"], [1, "One rest day"], [2, "Two rest days"], [3, "Three rest days"]], (v) => pl.rest === v)}
     </div>`;
   return `<div class="grid2"><div class="panel warm"><h2>The rest of his plan <small>${d.may_plan ? "yours to set" : "the head coach's"}</small></h2>${plan}</div>
       <div class="sc-col"><div class="panel warm"><h2>Who teaches him</h2><p class="bigline tr-teach">${teacher}</p><div class="kv"><dt>Individual time</dt><dd>${cr.minutes.field} min a week on the field · ${cr.minutes.film} in the film room</dd><dt>Practice</dt><dd>${trDot(d.practice.status)}${esc(trCap(d.practice.status))}${d.practice.why ? ` · ${esc(d.practice.why)}` : ""}</dd><dt>Mood</dt><dd>${esc(d.mood)}</dd>${d.sport ? `<dt>Other sport</dt><dd>${esc(trCap(d.sport.name))}${d.sport.now ? " · in season now" : ""}</dd>` : ""}</div><p class="sub">His focus points share his individual time. The room's periods are set in the week.</p><div class="st-actions"><button class="st-btn small glass" data-go="training">The practice week</button></div></div>
+      ${pl.open_development ? `<div class="panel warm"><h2>Individual work <small>${pl.instruction ? esc(pl.instruction.date) : "Open development"}</small></h2>
+        ${pl.instruction ? `<dl class="kv">${pl.instruction.work.map((w) => `<dt>${esc(w.label)}</dt><dd>${w.minutes} min</dd>`).join("")}</dl>` : stEmpty("", "The staff will log his work after practice.")}</div>` : ""}
       ${habit ? `<div class="panel warm"><h2>The habit</h2>${habit}</div>` : ""}</div></div>`;
 }
 function dvReports(d, p) {
@@ -1805,7 +1809,7 @@ document.addEventListener("change", async (ev) => {
       else if (d.f === "body") args.body = el.value === "" ? null : [Number(el.value), ["strength", "speed", "lean"].indexOf(pl.body ? pl.body.emphasis : "strength")];
       else if (d.f === "body_emph") args.body = [pl.body ? pl.body.target : Math.round(dv.weight), ["strength", "speed", "lean"].indexOf(el.value)];
       else if (d.f === "moving") args.moving = el.value;
-      else if (d.f === "rest") args.rest = Number(el.value);
+      else if (d.f === "rest" || d.f === "recovery") args[d.f] = Number(el.value);
       else if (d.f === "extra") {
         const bits = (pl.extra.film ? 1 : 0) | (pl.extra.work ? 2 : 0) | (pl.extra.lift ? 4 : 0);
         args.extra = el.checked ? bits | Number(d.bit) : bits & ~Number(d.bit);

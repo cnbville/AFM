@@ -605,7 +605,17 @@ fn plan_json(w: &World, id: u32, pos: Position) -> Value {
     let plan = w.training.plan_of(id);
     let focus = w.focus_of(id);
     let staff = w.staff_focus(id);
+    let session = w.career.as_ref().filter(|c| c.open_development)
+        .and_then(|c| c.open_sessions.iter().find(|r| r.id == id)).map(|r| {
+            let work = r.assignments.iter().chain(&r.replacements)
+                .filter_map(|(a, minutes)| a.map(|skill| json!({"label":skill.label(), "minutes": minutes})))
+                .collect::<Vec<_>>();
+            json!({"date": date_text(Date(r.monday)), "work": work})
+        });
     json!({
+        "open_development": w.open_development(),
+        "instruction": session,
+        "recovery": plan.recovery,
         "focus": focus.map(|a| a.key()),
         "focus_label": focus.or(staff).map(|a| a.label()),
         "focus_by": if focus.is_some() { "you" } else { "staff" },
@@ -1155,6 +1165,10 @@ fn set_plan(w: &mut World, args: &Value) -> Result<(), String> {
         return Err(format!("His plan is the head coach's. Your job covers {}.", w.your_controls()));
     }
     let mut plan = w.training.plan_of(id);
+    if let Some(choice) = args.get("recovery") {
+        if !w.open_development() { return Err("This career uses standard development.".into()); }
+        plan.recovery = choice.as_u64().filter(|&v| v <= 2).ok_or("Unknown injury plan.")? as u8;
+    }
     if let Some(f) = args.get("focus") {
         let focus = match f.as_str() {
             Some(k) if !k.is_empty() => Some(Attr::ALL.into_iter().find(|a| a.key() == k).ok_or("No such skill.")?),

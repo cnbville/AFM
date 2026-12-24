@@ -35,6 +35,10 @@ pub struct Plan {
     pub extra: u8,
     /// Practice days a week he sits to rest (a veteran's day off).
     pub rest: u8,
+    /// Reassign missed field work during injury. 0 keeps the schedule,
+    /// 1 requests film and 2 also requests a cleared opposite-area lift.
+    #[serde(default)]
+    pub recovery: u8,
 }
 
 /// A player's last injury as it heals (re-injury, engine gaps item 17):
@@ -1761,6 +1765,8 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     let pw = planned(w, &st, d);
     let roles = roles(w, &st);
     let focus = w.focus_by_person();
+    let open = w.open_development();
+    let mut receipts = Vec::new();
     let seed = seat_seed(w, d);
     let camp = pw.block == Block::Camp;
     let base = weekly_base(&st.frame, &st.weeks, pw.block);
@@ -1834,6 +1840,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     let mut craft_minutes: HashMap<usize, (f64, f64)> = HashMap::new();
     for &i in &st.roster {
         let id = w.people[i].player.id;
+        if open && super::instruction::given(&w.people[i].player, d.0) { continue; }
         let role = *roles.get(&i).unwrap_or(&Role::Young);
         let plan = w.training.plan_of(id);
         let hurt = w.training.hurt_on(id, d).is_some()
@@ -1881,6 +1888,18 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             let m = if family_of(a) == Family::Mental { mins.1 } else { mins.0 };
             crate::development::Focus::two(a, b, m)
         });
+        let assignment = open.then(|| {
+            let pair = focus.get(&i).copied().unwrap_or_else(|| (super::instruction::staff_drill(&p.player), None));
+            let instruction = super::instruction::Instruction::from_week(&mine, &pw.neutral, role, camp, mins)
+                .restricted(hurt || pulled, absent || own_time);
+            let makeup = if hurt && !absent && !pulled && !own_time && plan.recovery > 0 {
+                let healthy = own_week(&pw.week, &plan, false, false);
+                let injury = w.training.hurt_on(id, d).filter(|h| h.from <= d).and_then(|h| h.kind);
+                super::instruction::recovery_slot(&healthy, &mine, &pw.neutral, &pw.books, role, camp)
+                    .and_then(|slot| slot.plan(&p.player, injury, plan.recovery, pair))
+            } else { None };
+            (pair, instruction, makeup)
+        });
         let r = if absent {
             // Not at a voluntary week: his own work, as on his own time.
             [super::offseason::own_effort(&p.player, p.pro.as_ref().is_some_and(|c| c.paid), false); FAMILIES]
@@ -1925,7 +1944,8 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         }
         // Not at a voluntary week, he doesn't take the team week's load
         // (update 3, F10): his own work's, as on his own time.
-        let load = if absent { 150.0 } else { week_load(&mine, role, camp).0 };
+        let load = if absent { 150.0 } else { week_load(&mine, role, camp).0 }
+            + assignment.and_then(|(_, _, makeup)| makeup).map_or(0.0, |m| m.load);
         if absent || pulled {
             absent_ids.push(id);
         }
@@ -1952,17 +1972,28 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             ));
         }
         if p.player.train.pending() {
-            let b = cover(&mut p.player.train, &base);
+            let mut staged = p.player.train;
+            let b = cover(&mut staged, &base);
+            let before = p.player.attributes;
             let mut s = share(&b, &r, 1.0);
             // A run of poor prep slows the season's growth (TR40).
             super::prep::slow(&p.player.train, &mut s);
-            let due = p.player.train.due.map(|v| v as f64 / 2000.0);
-            p.player.train.due = [0; FAMILIES];
-            for f in 0..FAMILIES {
-                s[f] += due[f];
-            }
-            let before = p.player.attributes;
-            let gain = land(&mut p.player, &s, focus_of, seed);
+            let gain = if let Some((pair, instruction, makeup)) = assignment {
+                let lift = makeup.and_then(|m| m.additional(&p.player, &b, &r, 1.0));
+                let Ok((receipt, gain)) = super::instruction::land_week(
+                    &mut p.player, d.0, staged, &b, s, focus_of, seed, pair, instruction, makeup, lift,
+                ) else { continue; };
+                receipts.push(receipt);
+                gain
+            } else {
+                p.player.train = staged;
+                let due = p.player.train.due.map(|v| v as f64 / 2000.0);
+                p.player.train.due = [0; FAMILIES];
+                for f in 0..FAMILIES {
+                    s[f] += due[f];
+                }
+                land(&mut p.player, &s, focus_of, seed)
+            };
             if let Some(m) = moved.iter_mut().find(|m| m.0 == id) {
                 m.1 += gain as f32;
             } else {
@@ -2133,6 +2164,9 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         camp_news(w, &st, d, &log, &roles);
     }
     w.training.moved = moved;
+    if let Some(career) = w.career.as_mut().filter(|c| c.open_development) {
+        career.open_sessions = receipts;
+    }
     w.training.log.push(log);
     if w.training.log.len() > 16 {
         w.training.log.remove(0);
@@ -3096,6 +3130,7 @@ impl World {
     /// player's weakest skill that matters at his position).
     pub fn staff_focus(&self, id: u32) -> Option<Attr> {
         let p = self.people.iter().find(|p| p.player.id == id)?;
+        if self.open_development() { return Some(super::instruction::staff_drill(&p.player)); }
         let pos = p.player.position;
         let mut best: Option<(Attr, f64)> = None;
         for a in Attr::ALL {

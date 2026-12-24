@@ -2,13 +2,49 @@
 
 [Decision log](../gen-2-decisions.md) · [Tested Rust module](first-change/open_learning.rs) · [Offense](offense.md) · [Defense and specialists](defense.md)
 
-**24 December 2026 · 24 hours from kickoff · Proposed implementation for review**
+## Current AFM patch
 
-**Goal for the day** — Start a fresh test career. Choose a receiver already at his old route ceiling. Spend the same practice time on routes alone or split it with release. Advance the week, inspect the difference, save, reload and advance through the season boundary. The receiver can improve beyond his old ceiling. The coach can see what the second priority cost. Repeat for a corner and a specialist.
+**24 December 2026 · Integration candidate.** The owner moved the delivery target to 10:00 Berlin time. The deliverable is a playable career patch. Keep the tests reproducible so that an injury example, a career save and a year boundary can be checked independently. The older tables below describe the prototype on its original revision.
 
-**Start here, building team.** Branch from current `main` in a clean worktree. Bring over only [open_learning.rs](first-change/open_learning.rs) into `crates/afm-engine/src/`, register `mod open_learning;` in `lib.rs` and run the module tests. Wire a default-off, new-career option to the existing weekly focus choice. Demonstrate the receiver by hour 6. Keep existing careers on their original rules. Stop at a reviewable build. Add the build commit, test output and any cuts to [the change record](../gen-2-decisions.md#change-record).
+### Use the feature
 
-No further ceiling study is on the critical path. D01, D02, D05 and D10 set the direction. The owner asked for a build window. The switch, price, boundaries and cutoff below are proposals. This PR carries a working calculation and tests. It does not activate a new rule in AFM.
+1. Start a new career from a weekly-growth world. On **Your coaching style**, turn on **Player development → Open development**. This applies to every team in that career. Standard careers remain the default. Older saves keep their existing rules.
+2. On a player's **Development** tab, choose up to two points under **Focus**. For a receiver, try route running and release. A distinct second priority reserves half of the same individual period. If a player has no manual instructions, the staff assigns a position drill.
+3. For an EDGE try finesse rush and play recognition. Under **The rest of his plan**, choose **During injury → Film + unaffected strength**. The other choices preserve the plan or request extra film only. A healthy week uses the normal plan. Repeated absences reuse the preference and recalculate attendance and permission each week.
+4. Advance past Monday practice and inspect **Individual work**. Minutes describe each assignment. A zero means he did no eligible work on it. The game keeps the staff's usual rating ranges. Small changes can be invisible on a rounded card.
+
+**Injury scheduling.** Try 15 extra minutes of play recognition in a staffed period. Try a further 15 in the weight room on that same day only if enough time remains after treatment. Both must fit the actual schedule. A missed technical assignment must exist. The week must have eligible team film. Lifting also requires a scheduled weight room session for the player's role, an identified opposite area and an active weekly strength path. A leg restriction can make upper-body work eligible and a shoulder or hand restriction can make lower-body work eligible. Unknown location gives no extra strength. The simulation blocks additional work for concussion and neck entries. These are AFM scheduling rules. The 15-minute increments and staff policy are implementation choices under review.
+
+**Scope.** The open rule prices attended individual assignments for 56 skills. Nine physical attributes and arm, kick and punt power still use the body model. A calendar share funds at most one focus pool for that player and Monday, with no backfill at season end. This build suppresses legacy teachable-skill catch-up. It does not infer extra lessons from a box score or a family total. Remaining evaluation includes long-run balance, the pace of broad player development, old upside in personnel decisions and strength timing at positions paid annually. See the [decision log](../gen-2-decisions.md) for what the owner has decided.
+
+### Build and checks
+
+From the repository root with the project's Rust toolchain, Node and the locked dependencies, run the checks separately. The game test generates a small career and uses a disposable home. The browser build below uses a separate game directory. Add a test library world through the game.
+
+```sh
+node --check app/ui/pregame.js
+node --check app/ui/screens/training.js
+node tools/gen2-ui-smoke.mjs
+cargo check --locked -p afm-game --lib --tests
+cargo test --locked -p afm-game --lib open_development -- --nocapture --test-threads=1
+cargo test --locked -p afm-engine --lib open_learning -- --nocapture
+cargo test --locked -p afm-engine --lib open_development -- --nocapture --test-threads=1
+AFM_AI_FAKE=1 cargo run --locked -p afm-game --bin afm_play -- 7714 app/ui "$HOME/AFM-Gen2-Review"
+```
+
+Open [the local game](http://127.0.0.1:7714/) while the server is running. Open careers write AFMWORLD version 3. Older clients should refuse those files. Standard worlds continue to write version 2. Keep the review home separate. To go back to standard development, start a separate career with the switch off.
+
+| Evidence | Status at the first implementation checkpoint |
+|---|---|
+| Rust engine, game and test targets | The first check mixed two revisions and reported three missing fields. A fresh check passed in 4m 43s. |
+| Setup and training screens | Both syntax checks and the [template smoke test](../../../tools/gen2-ui-smoke.mjs) passed. This checks rendered markup and payloads, with no browser interaction. |
+| Career test | [Game commands, save guard, actual Monday and reload](../../../crates/afm-game/src/open_development_tests.rs) added. Execution pending. |
+| Engine test | [All positions, replay and repeated injuries](../../../crates/afm-engine/src/training/instruction/tests.rs) added. Execution pending. Six patterns at each of two injury sites across 1,344 generated players are specified. The design includes 512 EDGEs and 64 at each other position. |
+| Playable build | Pending executable and smoke verification. |
+
+### Original build proposal and prototype evidence
+
+The following records the original plan and the pre-integration evidence. Start with the patch and checks above for the current branch.
 
 ## What is ready to run
 

@@ -220,6 +220,7 @@ fn start(w: &mut World, args: &Value) -> Result<(), String> {
     let known = market::people_you_know(w, &placement);
     let seed = crate::setup::career_seed(args);
     w.start_with(&you, start, seed, known);
+    crate::setup::development_at_start(w, args);
     w.add_resume(&resume);
     // Your past stays with the career (your old teammates and players come
     // from it, C13), and the college you played for with your coach (C11).
