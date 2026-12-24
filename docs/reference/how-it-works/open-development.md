@@ -22,6 +22,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - Does age matter? Full speed through 19, then a little slower every year, half speed from 30, so a pro gains about 1 point a year at 22 and nothing from 28. High schools teach at 82% of a college's pace, the pros at 95% (`open_learning.rs`, `pace`).
 - Do his coaches matter? The best staffs of a level teach 20% more than its typical one, the worst 20% less (`open_learning.rs`, `teaching`).
 - Do his snaps matter? Yes: a starter learns about a quarter more from everyday work than a man who never plays (`development.rs`, `GrowthCtx::snaps`; `training/mod.rs`, `reps_land`).
+- Does his level matter? At a small college (Division II and III, NAIA, junior college) a year leaves him as much less as in a standard career: 28% in the skills games teach most, less in the others (`development.rs`, `level_growth`, `GrowthCtx::snaps`).
 - What are his own hours? The film at night and the work after practice, in hours a week, on his Development tab with the reasons. They replace the work ethic number in what he learns: twice the typical hours teach 41% more, half of them 29% less, about 20% between two typical players (`training/hours.rs`, `worth`).
 - What moves his own hours? His drive, his job, the man pushing him or ahead of him, his home, his mood, his contract, another sport, your talks and the extra sessions in his plan (`training/hours.rs`, `Cause`, `read`; `training/seat.rs`, `own_hours`).
 - Does a slump come back? Yes: what it took from these skills returns over the next year, a little every Monday, whatever he works on (`open_learning.rs`, `Slump`; `player.rs`, `Player.slump`).
@@ -47,7 +48,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - Your talks: a yes to "more work on your own" adds a third (half for a man who owns it, an eighth for one who goes through the motions); a challenge adds or costs up to a third by how he takes it. It wears off over ten weeks and never goes past half more (`world/folk/persona/asks.rs`, `own_work`; `world/folk/talks.rs`, `CHALLENGE_WORK`; `training/seat.rs`, `URGE_DAYS`, `URGE_MOST`). See [live-talks.md](live-talks.md), "His own hours".
 - Extra film and extra technique in his plan count as an hour each, in the weeks he really does them (`training/seat.rs`, `own_hours`, `does_extra`).
 - Every other team's players have them too, by the same causes without talks and extra sessions (`training/week.rs`, `monday`; `training/hours.rs`, `spots`).
-- The Development tab shows the hours, what most do and every reason with its hours; the Players table has them as a column (`training/hours.rs`, `reasons`; `crates/afm-game/src/lane_training.rs`, `own_json`; `app/ui/screens/training.js`, `dvOwn`).
+- The Development tab shows the hours, what most do and every reason with its hours; the Players table has them as a column (`training/hours.rs`, `reasons`; `crates/afm-game/src/lane_training.rs`, `own_json`; `app/ui/screens/training.js`, `dvHisHours`).
 
 ## Hurt players
 

@@ -544,10 +544,15 @@ impl GrowthCtx {
         if self.redshirt { 0.0 } else { clamp(share, 0.0, 1.15) }
     }
 
-    /// The snaps this year opened on against a rotation man's, as this
-    /// skill learns from them.
+    /// An open career: the snaps this year opened on against a rotation
+    /// man's, as this skill learns from them. A small college takes its
+    /// part (`level_growth`) of what a year leaves him, as it does in a
+    /// standard career, not of the teaching before the fading comes off.
     pub(crate) fn snaps(&self, key: Attr) -> f64 {
-        self.snaps_mult.powf(key.profile().experience)
+        use crate::open_learning::{EVERYDAY_YEAR, FADE_YEAR};
+        let (level, e) = (level_growth(self.level), key.profile().experience);
+        let kept = 1.0 - (1.0 - level.powf(e)) * (1.0 - FADE_YEAR / EVERYDAY_YEAR);
+        (self.snaps_mult / level).powf(e) * kept
     }
 }
 

@@ -302,6 +302,42 @@ fn open_development_four_college_years_of_focus() {
 
 /// A man on a mission or in the service learns nothing, and what he learned
 /// fades on the same calendar; a hurt man keeps the meetings.
+/// Cain, 2026-12-24, topic 1: everyday work teaches at today's average pace.
+/// So a small college gives the share of an FBS year that it gives in a
+/// standard career.
+#[test]
+fn open_development_small_college_keeps_its_share_of_a_year() {
+    let share = |open: bool| {
+        let gain = |level: Level| -> f64 {
+            let skills = |p: &Player| -> f64 {
+                Attr::ALL
+                    .into_iter()
+                    .filter(|&a| drilled(a) && crate::positions::weight(p.position, a) > 0.0)
+                    .map(|a| p.attributes.get(a))
+                    .sum()
+            };
+            (0..220)
+                .map(|id| {
+                    let position = Some(Position::ALL[id as usize % 11]);
+                    let who = ProspectOptions { id: Some(id), position, age: Some(18), ..Default::default() };
+                    let mut p = generate_prospect(&mut Rng::new(format!("share-{id}")), who);
+                    p.learning = open.then(Default::default);
+                    let before = skills(&p);
+                    for year in 0..3 {
+                        let ctx = SeasonContext::new(level, 12.0, PlayingTime::Rotation);
+                        develop_season(&mut p, &ctx, &mut Rng::new(format!("share-{id}-{year}")));
+                    }
+                    skills(&p) - before
+                })
+                .sum()
+        };
+        gain(Level::SmallCollege) / gain(Level::FBS)
+    };
+    let (standard, here) = (share(false), share(true));
+    println!("a small college's share of an FBS year: {standard:.2} in a standard career, {here:.2} in an open one");
+    assert!((here - standard).abs() < 0.08, "{standard:.2} in a standard career, {here:.2} in an open one");
+}
+
 #[test]
 fn open_development_away_and_hurt_men_fade() {
     let year = |worked: fn(&[f64; FAMILIES]) -> [f64; FAMILIES]| {
