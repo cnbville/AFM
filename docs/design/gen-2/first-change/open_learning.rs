@@ -83,6 +83,22 @@ impl StrengthArea {
     }
 }
 
+/// A single day's verified time removed from the practice field. This
+/// includes the missed focus slot. Subtract recovery and all other work
+/// first. Do not combine separate days or bank unused time.
+#[derive(Clone, Copy, Debug)]
+pub struct ReleasedPractice(u32);
+
+impl ReleasedPractice {
+    pub fn from_day(planned: u32, restricted: u32, removed_field: u32) -> Self {
+        Self(removed_field.min(planned.saturating_sub(restricted)))
+    }
+
+    pub fn minutes(self) -> u32 {
+        self.0
+    }
+}
+
 /// Supplied by the restricted practice schedule. Counts are additional
 /// minutes after required recovery, ordinary work and staff commitments.
 /// A missing injury location never implies clearance for lifting.
@@ -95,8 +111,8 @@ pub struct InjuryWindow {
 }
 
 /// Only completed, explicitly reassigned work. A missed session on its own
-/// still takes the ordinary zero-credit path. Minutes are in AFM's standard
-/// 30-minute weekly focus allocation, not all the time off the field.
+/// still takes the ordinary zero-credit path. Film always spends the
+/// missed focus allocation. Extra lifting needs verified schedule room.
 #[derive(Clone, Copy)]
 pub struct Reassignment {
     pub missed_field_skill: Attr,
@@ -157,6 +173,21 @@ impl FocusHistory {
         work: Reassignment,
         project_strength: impl FnOnce(StrengthArea, u8) -> Result<f64, WorkError>,
     ) -> Result<(), WorkError> {
+        self.settle_rescheduled(current, week, window, work, None, project_strength)
+    }
+
+    /// The optional day budget includes the missed focus slot. Extra time
+    /// can fund only additional physical work after a full field absence.
+    /// The caller checks schedule rules, clearance and evidence first.
+    pub fn settle_rescheduled(
+        &mut self,
+        current: &mut Attributes,
+        week: FocusWeek<'_>,
+        window: InjuryWindow,
+        work: Reassignment,
+        released: Option<ReleasedPractice>,
+        project_strength: impl FnOnce(StrengthArea, u8) -> Result<f64, WorkError>,
+    ) -> Result<(), WorkError> {
         let mut batch = self.prepare(week)?;
         let source = std::iter::once(week.first).chain(week.second)
             .find(|p| p.skill == work.missed_field_skill)
@@ -168,7 +199,14 @@ impl FocusHistory {
         let reserved = if split { FOCUS_MINUTES / 2.0 } else { FOCUS_MINUTES };
         let lost = reserved * (1.0 - source.attended_fraction);
         let spent = f64::from(work.film_minutes) + f64::from(work.lift_minutes);
-        if spent > lost.min(f64::from(window.available)) + 1e-9 {
+        let limit = match released {
+            Some(day) if source.attended_fraction == 0.0 => f64::from(day.minutes()),
+            Some(day) => lost.min(f64::from(day.minutes())),
+            None => lost,
+        };
+        if f64::from(work.film_minutes) > lost + 1e-9
+            || spent > limit.min(f64::from(window.available)) + 1e-9
+        {
             return Err(WorkError::OverBudget);
         }
         if work.film_minutes > window.film_capacity || work.lift_minutes > window.lift_capacity {
@@ -669,6 +707,80 @@ mod tests {
         assert!(mirror.get(PlayRecognition) < skills.get(PlayRecognition));
         assert_eq!(mirror.get(Strength), 55.0);
         assert_eq!(mirror.get(LowerBody), 55.125);
+    }
+
+    #[test]
+    fn extra_lifting_uses_only_real_time_left_after_recovery() {
+        let (week, window, work) = injured_edge();
+        let mut history = FocusHistory::default();
+        let mut skills = Attributes::filled(55.0);
+        let room = ReleasedPractice::from_day(120, 90, 75);
+        assert_eq!(room.minutes(), 30);
+        assert_eq!(ReleasedPractice::from_day(90, 95, 10).minutes(), 0);
+        assert_eq!(ReleasedPractice::from_day(120, 15, 20).minutes(), 20);
+        let limits = InjuryWindow { available: 30, lift_capacity: 25, ..window };
+        let more = Reassignment { lift_minutes: 25, ..work };
+        let no = |_, _| panic!("unapproved minutes");
+        let err = Err(WorkError::OverBudget);
+        assert_eq!(history.settle_reassigned(&mut skills, week, limits, more, no), err);
+        assert_eq!(history.settle_rescheduled(&mut skills, week, limits, more,
+            Some(ReleasedPractice::from_day(120, 91, 75)), no), err);
+        assert_eq!(history.settle_rescheduled(&mut skills, week,
+            InjuryWindow { available: 29, ..limits }, more, Some(room), no), err);
+        assert_eq!(history.settle_rescheduled(&mut skills, week, limits,
+            Reassignment { lift_minutes: 26, ..work }, Some(room), no), err);
+        assert_eq!(history.settle_rescheduled(&mut skills, week, limits,
+            Reassignment { film_minutes: 16, lift_minutes: 14, ..work }, Some(room), no), err);
+        assert_eq!(history.settle_rescheduled(&mut skills, week,
+            InjuryWindow { lift_capacity: 24, ..limits }, more, Some(room), no),
+            Err(WorkError::Unavailable));
+        assert_eq!(history.settle_rescheduled(&mut skills, week,
+            InjuryWindow { injured: None, ..limits }, more, Some(room), no),
+            Err(WorkError::Unavailable));
+        assert_eq!(history.settle_rescheduled(&mut skills, week, limits,
+            Reassignment { lift_area: StrengthArea::Lower, ..more }, Some(room), no),
+            Err(WorkError::Unavailable));
+        assert_eq!(skills, Attributes::filled(55.0));
+        assert_eq!(history, FocusHistory::default());
+    }
+
+    #[test]
+    fn longer_lifting_cannot_create_a_second_film_or_field_payment() {
+        let (week, window, work) = injured_edge();
+        let mut history = FocusHistory::default();
+        let mut skills = Attributes::filled(55.0);
+        let mut usual = skills;
+        FocusHistory::default().settle_reassigned(&mut usual, week, window, work,
+            |_, _| Ok(55.05)).unwrap();
+        let room = Some(ReleasedPractice::from_day(150, 90, 105));
+        let more = Reassignment { lift_minutes: 55, ..work };
+        let limits = InjuryWindow { available: 60, lift_capacity: 55, ..window };
+        history.settle_rescheduled(&mut skills, week, limits, more, room, |area, mins| {
+            assert_eq!((area, mins), (StrengthArea::Upper, 55));
+            Ok(55.1)
+        }).unwrap();
+        assert_eq!(skills.get(PlayRecognition), usual.get(PlayRecognition));
+        assert_eq!(skills.get(FinesseRush), 55.0);
+        assert!(skills.get(Strength) > usual.get(Strength));
+        let replay = history.settle_rescheduled(&mut skills, week, limits, more, room,
+            |_, _| panic!("replay"));
+        assert_eq!(replay, Err(WorkError::AlreadySettled));
+        assert_eq!(history.settle(&mut skills, week), Err(WorkError::AlreadySettled));
+    }
+
+    #[test]
+    fn partial_attendance_never_opens_the_full_day_allowance() {
+        let (week, window, work) = injured_edge();
+        let room = Some(ReleasedPractice::from_day(180, 90, 100));
+        for fraction in [0.5, 1.0] {
+            let partial = FocusWeek {
+                first: FocusPoint { attended_fraction: fraction, ..week.first }, ..week
+            };
+            let mut skills = Attributes::filled(55.0);
+            let result = FocusHistory::default().settle_rescheduled(&mut skills, partial, window,
+                work, room, |_, _| panic!("partial attendance"));
+            assert_eq!(result, Err(WorkError::OverBudget));
+        }
     }
 
     #[test]
