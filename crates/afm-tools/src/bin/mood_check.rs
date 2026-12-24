@@ -199,7 +199,7 @@ fn minds(w: &World, rooms: &[Room]) -> Vec<u32> {
         let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
         let mut told = Vec::new();
         for r in rooms.iter().filter(|r| r.level == level) {
-            let team = if r.team.0 { Team::Nfl(r.team.1) } else { Team::College(r.team.1) };
+            let team = if r.team.0 == "NFL" { Team::Nfl(r.team.1) } else { Team::College(r.team.1) };
             let heard = mate_pay::room(w, team);
             for &i in &r.men {
                 let p = &w.people[i];
@@ -217,7 +217,7 @@ fn minds(w: &World, rooms: &[Room]) -> Vec<u32> {
                 let q = &w.people[h.mate];
                 let same = q.player.position == p.player.position;
                 *kinds.entry(if same { "his position" } else { "another" }).or_default() += 1;
-                if !r.team.0 {
+                if r.team.0 != "NFL" {
                     out.push(p.player.id);
                 }
                 if told.len() < 4 {
