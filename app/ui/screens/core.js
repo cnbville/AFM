@@ -1164,7 +1164,7 @@ function cutMenu(m, who, at) {
 function cutBtn(p) {
   const m = p.cut_button;
   if (!m) return "";
-  return m.why ? `<button class="st-btn glass cut-shut" disabled><span>${esc(m.t)}<small>${esc(m.why)}</small></span></button>` : moveBtn({ ...m, t: `${m.t} ▾` }, { id: p.id, name: p.name });
+  return m.why ? `<button class="st-btn glass phero-shut" disabled><span>${esc(m.t)}<small>${esc(m.why)}</small></span></button>` : moveBtn({ ...m, t: `${m.t} ▾` }, { id: p.id, name: p.name });
 }
 // A coach's one menu, the same way: right-click on his name, and More on his
 // page.
