@@ -16,6 +16,7 @@ use std::io::Write;
 
 use afm_engine::Attr;
 use afm_engine::open_learning::teachable;
+use afm_engine::world::data::Division;
 use afm_engine::world::{Stage, World};
 use afm_game::Game;
 use serde_json::json;
@@ -31,6 +32,10 @@ struct Now {
     body: f64,
 }
 
+/// A level and age's men: each as he is, and as he was a year before if he
+/// was there.
+type Group = Vec<(Now, Option<Now>)>;
+
 fn read(w: &World) -> BTreeMap<u32, (&'static str, u32, Now)> {
     let mean = |p: &afm_engine::player::Player, taught: bool| {
         let v: Vec<f64> = Attr::ALL.iter().filter(|&&a| teachable(a) == taught).map(|&a| p.attributes.get(a)).collect();
@@ -41,7 +46,8 @@ fn read(w: &World) -> BTreeMap<u32, (&'static str, u32, Now)> {
         .filter_map(|p| {
             let level = match p.stage {
                 Stage::HighSchool => "HS",
-                Stage::College => "College",
+                Stage::College if p.college.is_some_and(|c| w.programs[c].division == Division::FBS) => "FBS",
+                Stage::College => "Below",
                 Stage::Pro if p.pro.as_ref().is_some_and(|c| c.team.is_some()) => "NFL",
                 _ => return None,
             };
@@ -94,8 +100,9 @@ fn main() {
         }
         let now = read(w);
         println!("== {arm}, {}", w.today);
+        println!("(Below: the colleges under FBS)");
         println!("level age     n  overall   p90 skills  body | stayed  overall skills  body, up on the year");
-        let mut groups: BTreeMap<(&str, u32), Vec<(Now, Option<Now>)>> = BTreeMap::new();
+        let mut groups: BTreeMap<(&str, u32), Group> = BTreeMap::new();
         for (id, &(level, age, v)) in &now {
             let was = before.get(id).map(|x| x.2);
             groups.entry((level, age)).or_default().push((v, was));
