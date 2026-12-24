@@ -430,59 +430,137 @@ fn valued(w: &World, prog: usize) -> Vec<usize> {
     ids.into_iter().filter_map(|id| crate::world::scouting::place(w, id)).filter(|&i| ahead(w, prog, i)).collect()
 }
 
-/// Each day for your seat: a memo from your coordinator when a kid you
-/// value has `MEMO_DAYS` or fewer before his laser time or his opener goes
-/// public (once a date; Friday nights in season don't write).
+/// Days a kid's clock stays told (`Ground::clocks`): once his first date
+/// is public every staff has seen him, so a later date of the same season
+/// is no news. Past it a new season's date is told again (build's pick).
+const TOLD_DAYS: i32 = 120;
+
+/// One kid on the week's list: his clock and the date it is about.
+struct Due {
+    i: usize,
+    clock: Clock,
+    e: Event,
+}
+
+/// Your coordinator's weekly list: on Mondays one memo with every kid you
+/// value who has `MEMO_DAYS` or fewer before his laser time or his opener
+/// goes public (Friday nights in season don't write). A kid is told once a
+/// season, or again when a date comes up sooner than the one you were told.
+/// Between Mondays it writes only about the kids whose date comes by the
+/// next Monday's list, too late for it: one memo for them all. An
+/// assistant gets the kids at the spots he coaches.
 pub(crate) fn day(w: &mut World, prog: usize, d: Date) {
-    w.ground.clocks.retain(|x| x.1 >= d);
-    let kids = valued(w, prog);
+    w.ground.clocks.retain(|x| x.1.days_to(d) <= TOLD_DAYS);
+    let mut kids = valued(w, prog);
+    let head = w.seat_head();
+    if !head {
+        kids.retain(|&i| w.may_plan(w.people[i].player.id));
+    }
     if kids.is_empty() {
         return;
     }
     let until = d.add(MEMO_DAYS);
+    let next_list = crate::world::desk::digest_day(d);
+    let list_day = d.weekday() == Weekday::Mon;
     // The finals' list, once, when the finals fall inside the window.
     let finals = times::finals_day(d.year());
     let invited = (finals > d && finals <= until).then(|| times::national_invited(w, d.year()));
-    let mut out: Vec<(u32, Date, String, Vec<String>)> = Vec::new();
+    let mut due: Vec<Due> = Vec::new();
     for i in kids {
         let id = w.people[i].player.id;
         let soon = calendar(w, i, d, until, invited.as_deref());
         let Some(e) = soon.iter().find(|e| e.kind != Kind::Friday && d.days_to(e.public) <= MEMO_DAYS) else {
             continue;
         };
-        if w.ground.clocks.iter().any(|x| x.0 == id && x.1 == e.public) {
+        let told = w.ground.clocks.iter().any(|x| x.0 == id && (x.1 <= e.public || x.1 < d));
+        if told || !(list_day || e.date <= next_list) {
             continue;
         }
-        let c = clock(w, prog, i, until, invited.as_deref());
-        let p = &w.people[i];
-        let days = d.days_to(e.public);
-        let subject = format!(
-            "{}: {} before every staff sees him",
-            p.name,
-            if days == 1 { "1 day".into() } else { format!("{days} days") }
-        );
-        let first = Clock { events: vec![*e], ..c.clone() };
-        let mut body = vec![line(w, &first)];
-        let cl = coach_line(w, &c);
-        if !cl.is_empty() {
-            body.push(cl);
-        }
-        if c.heard > 0 {
-            body.push(format!("{} {} on him already.", c.heard, if c.heard == 1 { "staff is" } else { "staffs are" }));
-        }
-        body.push("Offer before then and he's your find. After it, you're one staff of many.".into());
-        out.push((c.kid, e.public, subject, body));
+        due.push(Due { i, clock: clock(w, prog, i, until, invited.as_deref()), e: *e });
     }
-    for (kid, public, subject, body) in out {
-        let from = super::week::coordinator(w, prog)
-            .map_or_else(|| "Recruiting office".to_string(), |c| w.coaches[c].name.clone());
-        super::week::plan::memo(w, d, 7 * 60 + 40, &from, subject.clone(), body);
-        if let Some(c) = w.career.as_mut()
-            && let Some(m) = c.desk.mails.iter_mut().rev().find(|m| m.date == d && m.subject == subject)
-        {
-            m.ids = vec![kid];
-            m.about = Some((0, kid));
-        }
-        w.ground.clocks.push((kid, public));
+    if due.is_empty() {
+        return;
     }
+    due.sort_by_key(|x| (x.e.public, x.e.date, x.clock.kid));
+    let offer = if head { "Offer before then" } else { "Push for the offer before then" };
+    let (subject, body, table) = match &due[..] {
+        [one] => (one_subject(w, one, d), one_body(w, one, offer), Vec::new()),
+        _ => list(w, &due, d, offer),
+    };
+    let from = super::week::coordinator(w, prog)
+        .map_or_else(|| "Recruiting office".to_string(), |c| w.coaches[c].name.clone());
+    super::week::plan::memo(w, d, 7 * 60 + 40, &from, subject.clone(), body);
+    if let Some(c) = w.career.as_mut()
+        && let Some(m) = c.desk.mails.iter_mut().rev().find(|m| m.date == d && m.subject == subject)
+    {
+        m.ids = due.iter().map(|x| x.clock.kid).collect();
+        if let [one] = &due[..] {
+            m.about = Some((0, one.clock.kid));
+        } else {
+            m.count = due.len() as u32;
+        }
+        m.table = table;
+    }
+    for x in &due {
+        w.ground.clocks.retain(|c| c.0 != x.clock.kid);
+        w.ground.clocks.push((x.clock.kid, x.e.public));
+    }
+}
+
+fn days_words(n: i32) -> String {
+    if n == 1 { "1 day".into() } else { format!("{n} days") }
+}
+
+/// One kid's memo: "Jalen Moss: 7 days before every staff sees him".
+fn one_subject(w: &World, x: &Due, d: Date) -> String {
+    format!("{}: {} before every staff sees him", w.people[x.i].name, days_words(d.days_to(x.e.public)))
+}
+
+fn one_body(w: &World, x: &Due, offer: &str) -> Vec<String> {
+    let first = Clock { events: vec![x.e], ..x.clock.clone() };
+    let mut body = vec![line(w, &first)];
+    let cl = coach_line(w, &x.clock);
+    if !cl.is_empty() {
+        body.push(cl);
+    }
+    let heard = x.clock.heard;
+    if heard > 0 {
+        body.push(format!("{heard} {} on him already.", if heard == 1 { "staff is" } else { "staffs are" }));
+    }
+    body.push(format!("{offer} and he's your find. After it, you're one staff of many."));
+    body
+}
+
+/// Several kids at once: one list, the soonest first.
+fn list(w: &World, due: &[Due], d: Date, offer: &str) -> (String, Vec<String>, Vec<Vec<String>>) {
+    let n = due.len();
+    let subject = format!("{n} recruits you're ahead on: {MEMO_DAYS} days or fewer before every staff sees them");
+    let svc = due[0].clock.services;
+    let body = vec![
+        "Coach, these are the recruits you're ahead on whose next date puts them in front of everyone, the soonest first."
+            .to_string(),
+        format!("{offer} and he's your find. After it, you're one staff of many."),
+        format!("The services' {} update is {}.", svc.1, short_text(svc.0)),
+    ];
+    let mut table: Vec<Vec<String>> = vec![
+        ["Player", "Pos", "What's coming", "Every staff sees him", "Close to his coach", "Staffs on him"]
+            .iter()
+            .map(|x| x.to_string())
+            .collect(),
+    ];
+    for x in due {
+        let close = match x.clock.close.first() {
+            Some(c) => format!("{}, {}", w.program_name(c.prog), level_word(c.level)),
+            None => "Nobody".into(),
+        };
+        table.push(vec![
+            crate::world::folk::player_link(w, x.i),
+            w.people[x.i].player.position.name().into(),
+            format!("{}, {}", crate::text::upper_first(&place(w, &x.e)), short_text(x.e.date)),
+            format!("{} ({})", short_text(x.e.public), days_words(d.days_to(x.e.public))),
+            close,
+            if x.clock.heard == 0 { "None".into() } else { x.clock.heard.to_string() },
+        ]);
+    }
+    (subject, body, table)
 }

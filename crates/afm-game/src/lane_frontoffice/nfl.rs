@@ -494,7 +494,7 @@ fn cap_sheet(w: &World) -> Reply {
     }))
 }
 
-fn kind_words(k: money::Kind) -> &'static str {
+pub(crate) fn kind_words(k: money::Kind) -> &'static str {
     match k {
         money::Kind::Rookie => "Rookie",
         money::Kind::Undrafted => "Undrafted",
@@ -964,7 +964,7 @@ fn trade_desk(w: &World) -> Reply {
     let mine: Vec<Value> = w.clubs[t]
         .roster
         .iter()
-        .filter(|&&i| tradable(w, t, i, Status::Roster) || tradable(w, t, i, Status::Reserve))
+        .filter(|&&i| tradable(w, t, i))
         .map(|&i| {
             let mut v = prow(w, i);
             v["points"] = json!(deals::player_points(w, t, i).round());
@@ -992,12 +992,13 @@ fn trade_desk(w: &World) -> Reply {
     }))
 }
 
-/// A player a club can trade today: his deal runs this league year.
-fn tradable(w: &World, t: usize, i: usize, s: Status) -> bool {
-    w.people[i]
-        .pro
-        .as_ref()
-        .is_some_and(|c| c.status == s && c.contract.as_ref().is_some_and(|k| k.team == t && k.last_year() >= w.year))
+/// A player who belongs on the Trades screen: on the active roster (nobody
+/// trades a man on injured reserve) on a deal that runs this league year. One
+/// hurt on the active roster shows with why he can't go today.
+fn tradable(w: &World, t: usize, i: usize) -> bool {
+    w.people[i].pro.as_ref().is_some_and(|c| {
+        c.status == Status::Roster && c.contract.as_ref().is_some_and(|k| k.team == t && k.last_year() >= w.year)
+    })
 }
 
 pub(crate) fn mode_words(m: afm_engine::world::pro::office::Mode) -> &'static str {
@@ -1018,7 +1019,7 @@ fn trade_team(w: &World, args: &Value) -> Reply {
     let rows: Vec<Value> = w.clubs[o]
         .roster
         .iter()
-        .filter(|&&i| tradable(w, o, i, Status::Roster))
+        .filter(|&&i| tradable(w, o, i))
         .map(|&i| {
             let mut v = prow(w, i);
             v["points"] = json!(deals::player_points(w, me, i).round());
@@ -1026,6 +1027,8 @@ fn trade_team(w: &World, args: &Value) -> Reply {
             v["hit"] = json!(k.map_or(0.0, |k| k.cap_hit(w.year)).round());
             v["through"] = json!(k.map(|k| k.last_year()));
             v["no_trade"] = json!(k.is_some_and(|k| k.no_trade));
+            let hurt = w.people[i].pro.as_ref().is_some_and(|c| c.out_weeks > 0);
+            v["unavailable"] = json!(hurt.then_some("He's hurt, and no club trades for an injured player."));
             v
         })
         .collect();

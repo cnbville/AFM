@@ -45,6 +45,13 @@ pub(crate) struct NflSeason {
     pub div_wins: Vec<u32>,
     /// Strength in standard deviations and staff quality, read at kickoff.
     pub z: Vec<f64>,
+    /// The same read of today's rosters, taken again each Tuesday of the
+    /// season (`read_now`): who has gone to injured reserve, been traded or
+    /// come back. The front offices' playoff odds read it
+    /// (`pro::bargain::race`); the games and the betting lines keep `z`.
+    /// Empty before the first Tuesday and in a save from before.
+    #[serde(default)]
+    pub now: Vec<f64>,
     pub staff: Vec<f64>,
     pub expect: Vec<f64>,
     pub started: bool,
@@ -2321,19 +2328,32 @@ fn win_totals(w: &mut World, d: Date) {
     post(w, d, Kind::News, Loudness::Small, "betting (A45)", text);
 }
 
-/// Each club's strength and staff as the season kicks off.
-pub(crate) fn read_strengths(w: &mut World) {
+/// Each club's roster today in standard deviations from the league's mean.
+fn roster_z(w: &World) -> Vec<f64> {
     let n = w.nfl.len();
-    let active = w.nfl_season.as_ref().unwrap().active.clone();
+    let active = &w.nfl_season.as_ref().unwrap().active;
     let strength: Vec<f64> = w.nfl.iter().map(|t| t.strength()).collect();
     let on: Vec<f64> = (0..n).filter(|&t| active[t]).map(|t| strength[t]).collect();
     let m = on.len().max(1) as f64;
     let mean = on.iter().sum::<f64>() / m;
     let sd = (on.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / m).sqrt().max(0.5);
-    let z: Vec<f64> = (0..n).map(|t| if active[t] { (strength[t] - mean) / sd } else { 0.0 }).collect();
+    (0..n).map(|t| if active[t] { (strength[t] - mean) / sd } else { 0.0 }).collect()
+}
+
+/// Each club's roster read again, each Tuesday of the season.
+pub(crate) fn read_now(w: &mut World) {
+    let now = roster_z(w);
+    w.nfl_season.as_mut().unwrap().now = now;
+}
+
+/// Each club's strength and staff as the season kicks off.
+pub(crate) fn read_strengths(w: &mut World) {
+    let n = w.nfl.len();
+    let z = roster_z(w);
     let staff: Vec<f64> = w.nfl.iter().map(|t| (t.coaching - 13.0) / 2.5).collect();
     let s = w.nfl_season.as_mut().unwrap();
     s.z = z;
+    s.now = Vec::new();
     s.staff = staff;
     s.expect = vec![0.0; n];
 }
