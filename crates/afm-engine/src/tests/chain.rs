@@ -5,7 +5,7 @@ use crate::player::PlayingTime;
 use crate::world::data::Division;
 use crate::world::high_school::{
     self, CLIMB_CAP, CLIMB_MIN_SCHOOLS, CLIMB_SWING, Chain, FORM_DOWN, FORM_UP, HsSeason, NAME_UP, alumni_value, climb,
-    name_base, state_form, transfer_rule,
+    state_form, transfer_rule,
 };
 use crate::world::recruiting::move_in_chance;
 use crate::world::{Stage, World, WorldOptions};
@@ -252,7 +252,10 @@ fn a_winner_builds_its_name_and_a_power_that_stops_winning_loses_its() {
     let (l, t) = (&w.high_schools[low], &w.high_schools[top]);
     assert!(l.prestige > low0 + 0.3, "the winner climbed: {low0} -> {}", l.prestige);
     assert!(t.prestige < top0 - 0.15, "the old power fell: {top0} -> {}", t.prestige);
-    assert!(t.chain.start < name_base(t) + 0.1, "toward what its size and money hold: {}", t.chain.start);
+    assert!(t.chain.start < top0 - 0.3, "toward the last name on its state's ladder: {}", t.chain.start);
+    // The state keeps its ladder of names: the riser took the top one.
+    let top_name = schools.iter().map(|&h| w.high_schools[h].chain.built).fold(0.0, f64::max);
+    assert!(l.chain.start > top_name - 0.2, "the riser heads for the top name: {}", l.chain.start);
     assert_eq!((l.chain.built, t.chain.built), (low0, top0), "the build's names are kept");
     assert!(high_school::chain_why(l, first).starts_with("climbed"));
 }

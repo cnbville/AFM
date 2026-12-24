@@ -516,11 +516,14 @@ impl Chain {
 /// private school's draw hold without results (`name_base`). The sizes are
 /// proposed, not confirmed: the last `NAME_SEASONS` seasons, each season
 /// back weighed `NAME_FADE` as much; a season is its win share, a playoff
-/// win `PLAYOFF_WIN` more and a state title `TITLE_WIN` more; the name
-/// aims `NAME_RESULTS` above its base for each standard deviation (at most
-/// `CLIMB_CAP`), and moves `NAME_UP` of the way there a year when it rises
-/// and `NAME_DOWN` when it falls, so a name is built in about eight years
-/// and a tradition outlives its winning by about thirteen.
+/// win `PLAYOFF_WIN` more and a state title `TITLE_WIN` more; its standing
+/// is its base plus `NAME_RESULTS` for each standard deviation (at most
+/// `CLIMB_CAP`); the name it earns is the build's name at its rank in
+/// standing in its state (`name_targets`), so a state keeps its number of
+/// big names while who holds them changes; and the name moves `NAME_UP` of
+/// the way there a year when it rises and `NAME_DOWN` when it falls, so a
+/// name is built in about eight years and a tradition outlives its winning
+/// by about thirteen.
 pub const NAME_SEASONS: usize = 10;
 pub const NAME_FADE: f64 = 0.8;
 pub const PLAYOFF_WIN: f64 = 0.08;
@@ -615,12 +618,39 @@ pub fn results_read(w: &super::World, s: usize, year: i32) -> Vec<Option<f64>> {
     out
 }
 
-/// One June's step of a school's name toward what its results and its
-/// base hold (`NAME_UP`, `NAME_DOWN`).
-pub fn drift_name(h: &mut HighSchool, read: Option<f64>) {
-    let Some(z) = read else { return };
+/// What each of a state's schools' names aims at this June, with its
+/// results read, in the state's order: its standing is its base plus
+/// `NAME_RESULTS` per deviation of its results (`results_read`), and the
+/// name it earns is the name its rank in standing held when the world was
+/// built, among the schools read. So a state keeps as many big names as it
+/// had (a fixed number of real powers, each state's top five), and who
+/// holds them moves with the winning: a school that climbs past a power
+/// takes its place on the ladder, and the power slides toward the name its
+/// own standing earns. None for a school without three seasons.
+pub fn name_targets(w: &super::World, s: usize, year: i32) -> Vec<Option<(f64, f64)>> {
+    let schools = &w.states[s].schools;
+    let reads = results_read(w, s, year);
+    let mut read: Vec<(usize, f64)> = reads
+        .iter()
+        .enumerate()
+        .filter_map(|(k, z)| z.map(|z| (k, name_base(&w.high_schools[schools[k]]) + NAME_RESULTS * z)))
+        .collect();
+    read.sort_by(|a, b| b.1.total_cmp(&a.1).then(schools[a.0].cmp(&schools[b.0])));
+    let mut ladder: Vec<f64> = read.iter().map(|&(k, _)| w.high_schools[schools[k]].chain.built).collect();
+    ladder.sort_by(|a, b| b.total_cmp(a));
+    let mut out = vec![None; schools.len()];
+    for (rank, &(k, _)) in read.iter().enumerate() {
+        out[k] = reads[k].map(|z| (z, ladder[rank]));
+    }
+    out
+}
+
+/// One June's step of a school's name toward the name it earns
+/// (`name_targets`: its results read and that name), `NAME_UP` of the way
+/// when it rises and `NAME_DOWN` when it falls.
+pub fn drift_name(h: &mut HighSchool, read: Option<(f64, f64)>) {
+    let Some((z, target)) = read else { return };
     h.chain.results = z as f32;
-    let target = clamp(name_base(h) + NAME_RESULTS * z, 0.02, 1.0);
     let name = h.chain.start;
     let rate = if target > name { NAME_UP } else { NAME_DOWN };
     h.chain.start = clamp(name + rate * (target - name), 0.02, 1.0);
@@ -716,7 +746,7 @@ pub(crate) fn climb(w: &mut super::World) {
     for s in 0..w.states.len() {
         let schools = w.states[s].schools.clone();
         let reads = state_form(&schools.iter().map(|&h| (w.high_schools[h].prestige, made[h].0)).collect::<Vec<_>>());
-        let names = if names_drift() { results_read(w, s, year) } else { vec![None; schools.len()] };
+        let names = if names_drift() { name_targets(w, s, year) } else { vec![None; schools.len()] };
         for (k, &h) in schools.iter().enumerate() {
             let school = &mut w.high_schools[h];
             let was = school.prestige;

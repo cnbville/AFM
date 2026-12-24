@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        names: [off, on]
+        names: [on]
     steps:
       - uses: actions/checkout@v4
       - name: Make room
@@ -96,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        names: [off, on]
+        names: [on]
     steps:
       - uses: actions/checkout@v4
       - name: Make room
@@ -159,7 +159,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        names: [off, on]
+        names: [on]
     steps:
       - uses: actions/checkout@v4
       - name: Make room
@@ -222,7 +222,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        names: [off, on]
+        names: [on]
     steps:
       - uses: actions/checkout@v4
       - name: Make room
