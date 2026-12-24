@@ -570,11 +570,16 @@ pub fn revenue_share(prog: &Program, year: i32, earned: f64, rules: &crate::cale
     if !shares_revenue(prog, year) {
         return 0.0;
     }
+    // The sizes below are 2025's dollars. They grow with college money, as
+    // the cap does: held flat, a Group of 5 school's share stood still while
+    // its budget grew by a third in eight years.
+    let index = super::finance::data::college_index;
+    let grown = index(year) / index(HOUSE_START);
     match prog.division {
         Division::FBS if prog.power_four() => FOOTBALL_SHARE * cap,
         Division::FBS if year == HOUSE_START => FOOTBALL_SHARE * 10.0e6 / 3.0,
-        Division::FBS => (G5_SHARE * (earned / G5_AT).powi(3)).clamp(G5_LOW, G5_HIGH),
-        _ => (FCS_SHARE * earned).clamp(0.1e6, 1.0e6),
+        Division::FBS => (G5_SHARE * (earned / G5_AT).powi(3)).clamp(G5_LOW, G5_HIGH) * grown,
+        _ => (FCS_SHARE * earned).clamp(0.1e6, 1.0e6) * grown,
     }
 }
 

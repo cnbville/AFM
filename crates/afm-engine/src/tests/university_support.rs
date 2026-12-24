@@ -111,11 +111,10 @@ fn a_department_that_earns_more_spends_more() {
 fn the_real_schools_costs_and_support_are_on_their_books() {
     let mut w = world();
     let mut unknown = 0;
-    for p in &w.programs {
-        if matches!(p.division, Division::FBS | Division::FCS) {
-            let s = schools::of(&p.real_name).unwrap_or_else(|| panic!("{} has a row", p.real_name));
-            unknown += usize::from(s.spent.is_none());
-        }
+    let known = crate::world::data::COLLEGES.iter().filter(|c| matches!(c.division, Division::FBS | Division::FCS));
+    for c in known {
+        let s = schools::of(&c.name).unwrap_or_else(|| panic!("{} has a row", c.name));
+        unknown += usize::from(s.spent.is_none());
     }
     assert!(unknown <= 10, "{unknown} schools with no real spending");
     let at = |w: &World, name: &str| w.programs.iter().position(|p| p.real_name == name).unwrap();

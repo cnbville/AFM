@@ -123,7 +123,8 @@ fn game(w: &mut World, p: usize, lines: Vec<(u32, StatLine)>) {
     let mut c = w.college.take().unwrap_or_else(|| crate::world::college::new_season(w));
     c.book.clear();
     for (id, line) in lines {
-        c.book.insert(id, crate::world::records::BookLine { program: p, line, games: 12, ..Default::default() });
+        let pos = w.people.iter().find(|q| q.player.id == id).map(|q| q.player.position);
+        c.book.insert(id, crate::world::records::BookLine { program: p, line, pos, games: 12, ..Default::default() });
     }
     w.college = Some(c);
     w.seat_games.clear();

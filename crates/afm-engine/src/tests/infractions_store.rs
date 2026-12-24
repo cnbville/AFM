@@ -284,6 +284,10 @@ fn c15_a_paid_exit_is_an_act_where_its_era_s_rules_make_it_one() {
     // The AI's sales in four winters: only the premium years keep acts, by
     // the buyer's head coach (its collective with the job open).
     let movers: Vec<usize> = kids[deals.len()..].iter().map(|x| x.1).collect();
+    // Every buyer can afford its premium (one with an empty pot buys none).
+    for q in &mut w.programs {
+        q.collective.budget = q.collective.school + 5.0e6;
+    }
     for label in [2017, 2019, 2023] {
         let before = (w.infractions.acts.len(), w.folk.backchannel.sold.len());
         w.today = Date::ymd(label, 12, 4);
@@ -457,7 +461,8 @@ fn acts_nothing_can_reach_are_let_go_and_the_rest_keep_their_numbers() {
     w.infractions = Default::default();
     let j = (0..w.programs.len()).find(|&p| w.programs[p].division == Division::FBS).unwrap();
     let h = w.programs[j].head_coach.unwrap();
-    let gone = w.coaches.iter().position(|c| c.job.is_none()).expect("a coach out of work");
+    let mut idle = (0..w.coaches.len()).filter(|&c| w.coaches[c].job.is_none());
+    let (gone, other) = (idle.next().expect("a coach out of work"), idle.next().expect("a second one"));
     let old = Date::ymd(w.today.year() - 12, 9, 1);
     let mut keep = |by: Party, willful: bool, day: Date| {
         let mut a = inf::Act::new(&w, RuleId::RecruitInducement, Org::Program(j), by);
@@ -469,7 +474,7 @@ fn acts_nothing_can_reach_are_let_go_and_the_rest_keep_their_numbers() {
     let still_there = keep(Party::Coach(h), true, old);
     let yours = keep(Party::You, true, old);
     let named = keep(Party::Coach(gone), true, old);
-    let recent = keep(Party::Coach(gone), true, Date::ymd(old.year() + 10, 9, 1));
+    let recent = keep(Party::Coach(other), true, Date::ymd(old.year() + 10, 9, 1));
     knowers::lead(&mut w, named, Channel::Knower, None);
     let hidden = w.infractions.acts[recent as usize].clone();
     let size = w.infractions.acts.len();

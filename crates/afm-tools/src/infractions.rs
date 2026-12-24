@@ -80,6 +80,8 @@ pub struct Measure {
     /// every case.
     pub acts: usize,
     pub acts_out: usize,
+    /// The acts still held one by one; the rest are counted in `gone`.
+    pub acts_held: usize,
     pub all_cases: usize,
     /// Lane IF2, the acts people choose: by rule, (rule, college, NFL,
     /// high school), in the book's order.
@@ -309,6 +311,7 @@ pub fn measure(w: &World) -> Measure {
         practice_cases: inf::your_practice_cases(w).count(),
         acts: w.infractions.acts.len(),
         acts_out: w.infractions.acts.iter().filter(|a| a.out.is_some()).count(),
+        acts_held: w.infractions.acts.held(),
         all_cases: w.infractions.cases.len(),
         years: years_of(w),
         schools: schools_of(w),
@@ -1112,7 +1115,11 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
     let _ = writeln!(s, "- transfers steered to your high school: {}", m.steered);
     let _ = writeln!(s, "- agents' first words: {} ({} leaked to the league)", m.first_words, m.league_cases);
     let _ = writeln!(s, "- your practice cases: {}", m.practice_cases);
-    let _ = writeln!(s, "- the one store: {} acts ({} came out), {} cases", m.acts, m.acts_out, m.all_cases);
+    let _ = writeln!(
+        s,
+        "- the one store: {} acts ({} came out, {} still held), {} cases",
+        m.acts, m.acts_out, m.acts_held, m.all_cases
+    );
     let _ = writeln!(s, "\n## Acts people chose (lane IF2; hidden until found)");
     let _ = writeln!(
         s,
