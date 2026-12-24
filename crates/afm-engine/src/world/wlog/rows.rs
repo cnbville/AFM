@@ -462,6 +462,7 @@ fn level_of(w: &World, p: &Person) -> Option<crate::player::Level> {
 fn exit_why(p: &Person) -> (&'static str, Option<&str>) {
     const SAID: &[(&str, &str)] = &[
         ("Walked away from football", "walked away"),
+        ("An injury ended his career", "a career-ending injury"),
         ("Retired at", "retired"),
         ("tried out at rookie minicamp", "undrafted, unsigned after a tryout"),
         ("Went undrafted and unsigned", "undrafted and unsigned"),
