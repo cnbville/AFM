@@ -340,6 +340,8 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     };
     // The game keeps no trial game log.
     w.options.keep_game_log = false;
+    // Coaches' pay from before it was kept in the year's own dollars.
+    crate::world::staff::deals::into_year_money(&mut w);
     // Ground's areas come from the shared table, never the file.
     crate::world::ground::areas::place_schools(&mut w.high_schools);
     // A file from before the contract books (update 2, lane 6): fill them.

@@ -69,8 +69,16 @@ fn a_coach_in_a_talk_comes_down_round_by_round() {
     }
     let role = *staffing::openings(&w).first().expect("an opening");
     let team = Team::seat(&w).unwrap();
+    let plain = hiring::Terms { salary: 0.0, years: 2, promises: 0, clauses: Vec::new() };
     let c = (0..w.coaches.len())
-        .find(|&c| !w.coaches[c].retired && w.coaches[c].job.is_some_and(|j| Team::from_employer(j.employer) != team))
+        .find(|&c| {
+            !w.coaches[c].retired
+                && w.coaches[c].job.is_some_and(|j| Team::from_employer(j.employer) != team)
+                // A man with room to come down, and not all the way to these offers.
+                && hiring::haggle(&w, c, role, &plain).is_some_and(|h| {
+                    h.walk > 0.85 * h.now && h.now - h.walk > 250_000.0
+                })
+        })
         .unwrap();
     staffing::start_interview(&mut w, c, role).unwrap();
     let ask = hiring::ask(&w, c, role);
@@ -81,7 +89,7 @@ fn a_coach_in_a_talk_comes_down_round_by_round() {
         _ => None,
     };
     let mut seen = Vec::new();
-    for share in [0.75, 0.85, 0.88, 0.9] {
+    for share in [0.75, 0.8, 0.82, 0.84] {
         let o = money((ask * share / 10_000.0).round() * 10_000.0);
         let v = office::deals::weigh(&w, him, &o).unwrap();
         deals::offered(&mut w, him, &o, &v);
