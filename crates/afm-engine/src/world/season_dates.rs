@@ -44,7 +44,13 @@ pub(super) struct Habits {
     other_fourth: f32,
     other_late: f32,
     other_end: f32,
-    /// An open week in each of the first four weeks, and two together.
+    /// Its first week gone by before it has opened, and each week after
+    /// that one. Outside the Ivy League and the NESCAC, whose leagues start
+    /// late, nine of 5,104 real teams in 2014-2026 opened later than their
+    /// second week (`schedule_runs.json`, `opens`).
+    open_late: [f32; 2],
+    /// An open week in each of the first four weeks once it has opened, and
+    /// two together.
     open_early: [f32; 4],
     open_twice: f32,
 }
@@ -61,6 +67,7 @@ pub(super) const POWER: Habits = Habits {
     other_fourth: 0.5,
     other_late: 2.5,
     other_end: 1.2,
+    open_late: [6.0, 9.0],
     open_early: [3.0, 1.0, 0.5, 0.0],
     open_twice: 6.0,
 };
@@ -76,6 +83,7 @@ pub(super) const GROUP: Habits = Habits {
     other_fourth: 0.0,
     other_late: 2.2,
     other_end: 1.8,
+    open_late: [6.0, 9.0],
     open_early: [3.0, 1.0, 0.5, 0.0],
     open_twice: 5.0,
 };
@@ -91,6 +99,7 @@ pub(super) const FCS: Habits = Habits {
     other_fourth: 0.0,
     other_late: 1.0,
     other_end: 1.2,
+    open_late: [3.0, 7.0],
     open_early: [3.0, 1.0, 0.3, 0.0],
     open_twice: 2.0,
 };
@@ -109,7 +118,8 @@ pub(super) const SMALL: Habits = Habits {
     other_end: 0.3,
     // With a week to spare, one Division II team in two to one in four
     // opens a week late (2024: 51%, 2025: 29%, 2026: 26%).
-    open_early: [-0.2, 0.5, 0.3, 0.0],
+    open_late: [-0.2, 5.0],
+    open_early: [3.0, 0.5, 0.3, 0.0],
     open_twice: 2.0,
 };
 /// Division III.
@@ -124,6 +134,7 @@ pub(super) const D3: Habits = Habits {
     other_fourth: 0.0,
     other_late: 1.0,
     other_end: 0.7,
+    open_late: [0.0, 5.0],
     open_early: [0.0, 0.3, 0.1, 0.0],
     open_twice: 3.0,
 };
@@ -181,12 +192,15 @@ impl Dates<'_> {
             // Its own season's week: 1 is the first it can play.
             let wk = (at + 1).saturating_sub(first);
             let Some(k) = self.at(p, at) else {
-                if wk > 0 && n > 0 || wk == 1 {
+                if n == 0 && wk > 0 {
+                    // It hasn't opened yet: every week of it counts.
+                    points += h.open_late[(wk - 1).min(1)];
+                } else if wk > 0 {
                     points += h.open_early.get(wk - 1).copied().unwrap_or(0.0);
                     if open_before {
                         points += h.open_twice;
                     }
-                    open_before = wk > 1;
+                    open_before = true;
                 }
                 continue;
             };
