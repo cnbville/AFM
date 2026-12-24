@@ -134,11 +134,12 @@ fn a_call_to_his_agent_signs_him_on_your_confirm() {
 /// has only your word for the calls on yours.
 #[test]
 fn an_agent_and_a_gm_check_who_else_is_calling() {
-    use super::weigh_around_tests::{argued, want_tag};
+    use crate::live_talk::persona::talk::weigh_around_tests::{argued, want_tag};
+    use crate::live_talk::persona::talk::{n7_tests, room_of};
     use afm_engine::world::folk::claims::check::around;
     use afm_engine::world::folk::claims::{Stated, Truth};
-    use afm_engine::world::folk::persona::Them;
     use afm_engine::world::folk::persona::negotiate::leverage;
+    use afm_engine::world::folk::persona::{makeup, wants};
     let mut kept = Vec::new();
     for lie in [false, true] {
         let (mut g, f, t, id) = game(if lie { "wa5-agent-lie" } else { "wa5-agent" }, true);
@@ -153,19 +154,27 @@ fn an_agent_and_a_gm_check_who_else_is_calling() {
             if n == 0 { "nobody else has called on him".to_string() } else { format!("{n} other clubs want him") };
         let said = if lie { format!("{} other clubs want him", n + 5) } else { real };
         let want = want_tag(&g, sid);
-        f.push(EAR, Ok(super::tests::ear(vec![argued("interest", &said, &want)], vec![], false)));
+        f.push(
+            EAR,
+            Ok(body(
+                &json!({ "acts": [argued("interest", &said, &want)], "hits": [], "dodged": false, "not_talk": false })
+                    .to_string(),
+                900,
+                60,
+            )),
+        );
         f.push(VOICE, Ok(body(&json!({ "line": "I know who's called.", "colour": "" }).to_string(), 900, 60)));
         let tk = ok(&mut g, "people_say", json!({ "id": sid, "text": "I know what his market is." }))["ticket"]
             .as_u64()
             .unwrap();
         let v = finish(&mut g, tk);
         assert_eq!(v["state"], "done", "{v}");
-        let card = super::n7_tests::last_cards(&f).1;
+        let card = n7_tests::last_cards(&f).1;
         let verdict = if lie { "That isn't so, and you know it" } else { "True, and you know it" };
         assert!(card.contains(verdict), "{card}");
         let w = g.world.as_ref().unwrap();
         let call = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
-        let him = afm_engine::world::folk::persona::talk::across(&super::room_of(w, call)).expect("his agent");
+        let him = afm_engine::world::folk::persona::talk::across(&room_of(w, call)).expect("his agent");
         kept.push(afm_engine::world::folk::persona::talk::trust_of(w, him));
         if lie {
             continue;
@@ -182,8 +191,8 @@ fn an_agent_and_a_gm_check_who_else_is_calling() {
         let gid = ok(&mut g, "talk_gm", json!({ "club": club, "id": his }))["scene"].as_u64().unwrap() as u32;
         let w = g.world.as_ref().unwrap();
         let s = w.folk.scenes.iter().find(|s| s.id == gid).unwrap();
-        let gm = afm_engine::world::folk::persona::talk::across(&super::room_of(w, s)).expect("their GM");
-        assert!(matches!(gm, Them::Gm(..)), "{gm:?}");
+        let gm = afm_engine::world::folk::persona::talk::across(&room_of(w, s)).expect("their GM");
+        assert_eq!(makeup::kind(w, gm), wants::Kind::Gm, "{gm:?}");
         let calls = |about: u32| {
             let i = afm_engine::world::folk::person(w, about).unwrap();
             let n = leverage::buyers(w, club, i).unwrap();

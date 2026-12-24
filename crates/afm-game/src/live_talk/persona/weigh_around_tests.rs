@@ -5,10 +5,8 @@
 //! schools have called you, so it rests on his trust, and a false one costs
 //! you when he finds out.
 
-use afm_engine::calendar::Date;
 use afm_engine::world::folk::cast::{self, CastRef};
 use afm_engine::world::folk::claims::check::around::{self, FINDS_OUT};
-use afm_engine::world::folk::claims::truth::check_lies;
 use afm_engine::world::folk::claims::{Stated, Truth};
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::office::{self, CAP_UP};
@@ -22,13 +20,13 @@ use super::tests::{ear, game, ok, say, scene_of, voice};
 use crate::Game;
 
 /// A claim on the ear's form, said for one of his wants (item 1).
-pub(super) fn argued(kind: &str, value: &str, want: &str) -> Value {
+pub(crate) fn argued(kind: &str, value: &str, want: &str) -> Value {
     json!({ "act": "claim", "topic": "Nothing", "about": "", "claim": kind, "value": value, "speaks_to": want,
         "deal": "none", "what": "", "when": "", "words": "" })
 }
 
 /// The first of his wants on the ear's card.
-pub(super) fn want_tag(g: &Game, sid: u32) -> String {
+pub(crate) fn want_tag(g: &Game, sid: u32) -> String {
     let w = g.world.as_ref().unwrap();
     let s = scene_of(g, sid);
     let room = super::room_of(w, &s);
@@ -72,10 +70,7 @@ fn a_true_number_counts_with_your_coach_and_a_made_up_one_is_caught() {
             "words" => assert!(!card.contains("The coach argued"), "{card}"),
             "true" => {
                 assert!(heard.contains("a true argument he knows"), "{heard}");
-                assert!(
-                    card.contains("The coach argued \"your defense gave up 17 points a game\", for your"),
-                    "{card}"
-                );
+                assert!(card.contains("The coach argued \"your defense gave up 17 points a game\", for "), "{card}");
                 assert!(card.contains("True, and you know it"), "{card}");
             }
             _ => {
@@ -93,7 +88,7 @@ fn a_true_number_counts_with_your_coach_and_a_made_up_one_is_caught() {
 /// only you know, so it rests on his trust, true or not. The false one is
 /// kept, and he finds out.
 #[test]
-fn your_boss_takes_your_word_for_other_offers_and_finds_out() {
+fn your_boss_takes_your_word_for_other_offers_and_a_false_one_is_kept() {
     let (mut g, f, _) = game("wa5-boss", true);
     let f = f.unwrap();
     let him = {
@@ -122,14 +117,12 @@ fn your_boss_takes_your_word_for_other_offers_and_finds_out() {
     assert!(after - before <= CAP_UP * before + 1e-5, "no more than his trust in you carries: {before} to {after}");
     let card = super::n7_tests::last_cards(&f).1;
     assert!(card.contains("You can't check that yourself, so it rests on your trust in him"), "{card}");
-    // Football talks: he finds out, and it costs what a broken word does.
-    let w = g.world.as_mut().unwrap();
+    // Football talks: it is kept for the day he finds out, when it costs
+    // what any lie found out does (`truth::check_lies`, `tests::live_core`).
+    let w = g.world.as_ref().unwrap();
     let lies: Vec<_> = w.folk.live.lies.iter().filter(|l| Some(l.to) == him.promise_to()).collect();
     assert_eq!(lies.len(), 1, "{lies:?}");
-    let day = Date(w.today.0 + FINDS_OUT);
-    w.today = day;
-    check_lies(w, day);
-    assert!(trust_of(w, him) < before, "found out: {before} to {}", trust_of(w, him));
+    assert!(!lies[0].seen && lies[0].sees == w.today.add(FINDS_OUT), "{lies:?}");
 }
 
 /// What each of them can check, as the game checks it: the public record

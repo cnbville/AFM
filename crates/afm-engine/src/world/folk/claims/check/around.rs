@@ -72,7 +72,7 @@ enum Whose {
 fn whose(v: &str) -> Whose {
     let t = recruit::tokens(v);
     let any = |words: &[&str]| t.iter().any(|x| words.contains(&x.as_str()));
-    if any(&["we", "we're", "we've", "our", "us", "my", "i", "i've", "i'm"]) {
+    if any(&["we", "we're", "we've", "our", "ours", "us", "my", "me", "mine", "i", "i've", "i'm"]) {
         Whose::Yours
     } else if any(&["your", "you", "you're", "you've", "yours", "his", "their"]) {
         Whose::His

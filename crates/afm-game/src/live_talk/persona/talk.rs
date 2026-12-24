@@ -1074,7 +1074,7 @@ mod weigh_yours_tests;
 
 #[cfg(test)]
 #[path = "weigh_around_tests.rs"]
-mod weigh_around_tests;
+pub(crate) mod weigh_around_tests;
 
 #[cfg(test)]
 #[path = "wrap_tests.rs"]
