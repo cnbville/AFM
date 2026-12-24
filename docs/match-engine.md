@@ -6994,3 +6994,54 @@ The mechanics with their numbers are in `docs/reference/how-it-works/match-engin
 Real FBS counts read the play text, which leaves out returns of no yards the box scores keep, hence the two numbers for punts returned.
 
 **What is left.** FBS field goals from 45 yards on and extra points are still blocked about twice as often as real. FBS punt returns of 20 to 39 yards are short and NFL punt returns run about two yards long, most of them stopped at 7 to 14 yards. About 3% of college punts are muffed, sized on the NFL's rate.
+
+## Defenses answer a repeated pass (2026-12-24)
+
+**The problem.** An offense could call the same pass that works all game. Slant-flat on two dropbacks in three gained +0.18 EPA a call the first time and +0.15 after the twentieth (NFL test league, 600 games).
+
+**The cause.** A staff kept only how often each pass was called, film and today in one pile, and one sum of what all their passes had gained. What each play did today was never kept. So the calls hardly leaned, and the men on the field read the play's routes the twentieth time as they had the first.
+
+**What real teams do** (nflverse play-by-play with participation, NFL 2022-25, 67,140 targets, `data/real-world/repeat_pass.json`, `scripts/repeat_pass.py`; no open file charts the concept, so the route of the man thrown to stands for it):
+
+- A route that worked today is no gift the next time: +0.027 EPA for each EPA it had gained (0.012 either way), against +0.069 for the rest of today's passing.
+- Offenses hardly go back to it for having worked: +0.016 of its usual share for each EPA (0.012).
+- The calls answer a little. For a point of EPA a dropback, outs and flats bring 9 points more two-high, slants, crosses and hitches 5 points more man, deep routes and screens 3 to 5 points fewer five-man rushes.
+
+**The fix** (`game/repeat.rs`; every size proposed, not confirmed). Each staff logs today's passes one by one. From them its coordinator reads how likely each play is to come again and how much it has hurt. No count sets it off. His Adaptation decides what he takes in during the series; by the next it has been drawn up on the bench. His Reading decides whether he places the play, and how much of one lucky long gain he believes. Then:
+
+- **The calls** lean to the coverage and rush the call table says give this play up least. The head coach's standing calls and the call sheet still hold.
+- **The help** leans to the man who did the damage and to where he has been breaking.
+- **The men** sit on its routes and read them up to 0.6 s sooner, and jump them more. A man who sits on one play is beaten by the others, so he plays the odds: he gives it a twentieth of himself at one pass in five, two thirds at half of them.
+- **The price:** a route that starts the same and breaks another way beats him by as much, and what the call and the help leave is open.
+- **The offense answers back:** its coordinator sees what they sit on, leaves it for a while and calls the plays that start like it.
+
+Your own coordinators do both, tell you when it starts to matter, and a play's why says so.
+
+**Results: one play over and over** (`AFM_SPAM="slant-flat:0.7" AFM_GASH=file.csv match_check <level> 600 7`; main 9179e71 > after; EPA a call, 0.01 to 0.02 either way):
+
+| | NFL | FBS | High school |
+|---|---|---|---|
+| Slant-flat on two dropbacks in three, all calls | +0.153 > +0.075 | +0.167 > +0.103 | +0.221 > +0.185 |
+| its first call | +0.180 > +0.173 | +0.328 > +0.333 | +0.285 > +0.298 |
+| its 16th to 20th | +0.138 > +0.004 | +0.187 > +0.126 | +0.273 > +0.129 |
+| the third of the staffs with the best callers, from the 7th on | +0.137 > +0.019 | +0.082 > +0.032 | +0.249 > +0.150 |
+| the third with the worst | +0.128 > +0.053 | +0.172 > +0.075 | +0.206 > +0.168 |
+| their other passes | +0.008 > +0.062 | -0.043 > -0.006 | +0.005 > -0.004 |
+| On one dropback in three, all calls | +0.167 > +0.131 | +0.168 > +0.173 | +0.234 > +0.230 |
+
+So a play mixed in with the rest stays a good play, and a play leaned on wears out, faster against a good staff. A play that doesn't work wears out too: mesh on two in three -0.13 > -0.18 (an earlier sizing).
+
+**Results: normal games** (`match_check <level> <games> 7`; NFL 3,000 games, FBS 1,500; high school 1,500 and 2,500 more on seed 8, both read together):
+
+| | NFL | real NFL | FBS | High school |
+|---|---|---|---|---|
+| Points a team game | 24.62 > 24.35 | 22.51 | 24.79 > 24.78 | 22.20 > 22.31 |
+| Yards an attempt | 7.24 > 7.21 | 7.05 | 7.13 > 7.15 | 7.15 > 7.14 |
+| Two-high share | 42.5% > 42.6% | 41.6% | 44.6% > 45.1% | 45.1% > 44.7% |
+| Man share | 33.9% > 34.4% | 37.6% | 34.2% > 34.3% | 30.9% > 31.4% |
+| Five or more rushers | 27.0% > 27.2% | 26.5% | 29.7% > 29.5% | 28.2% > 28.1% |
+| The most called pass's share of a team's game | 14.3% > 14.2% | not charted | 18.1% > 18.0% | 18.2% > 18.0% |
+
+No pass's share moves more than 0.3 points at any level. On the real fit, for the NFL: a route's own results today carry over at +0.010 > +0.018 (real +0.027), two-high against outs and flats that hurt +0.007 > +0.049 (+0.094), man against slants, crosses and hitches +0.019 > +0.020 (+0.052), five rushers against deep routes -0.024 > -0.014 (-0.032) and screens -0.026 > -0.026 (-0.047). Two-high against deep routes that hurt was already past real and rose: +0.113 > +0.137 (+0.030). College and high school have no participation data, so both are read beside the NFL.
+
+**What is left.** Real offenses feature some routes for a day: a route's share of today's throws so far carries on at 0.76, here 0.17. The two-high answer to deep balls is four times real, from the older lean on today's deep EPA (`call_defense`, `deep_hurting`).

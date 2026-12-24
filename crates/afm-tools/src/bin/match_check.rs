@@ -667,6 +667,26 @@ fn main() {
     if let Ok(spec) = std::env::var("AFM_FLAT") {
         flatten(&mut teams, &spec);
     }
+    // AFM_SPAM="mesh:1": every team's call sheet holds one pass in every box
+    // and its coordinator sticks to it that often (1 every throw, 0.5 about
+    // half), to see what going back to the same play gains
+    // (`game/repeat.rs`). Several joined by "+" share the sheet.
+    if let Ok(spec) = std::env::var("AFM_SPAM") {
+        use afm_engine::game::playbook::{Backfield, PASS_CONCEPTS, Personnel, PlayKind, Set};
+        let (names, stick) = spec.split_once(':').unwrap_or((&spec, "1"));
+        let plays: Vec<_> = names
+            .split('+')
+            .map(|n| PASS_CONCEPTS.iter().position(|c| c.name == n).expect("AFM_SPAM: a pass concept's name"))
+            .map(|i| (Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(i)))
+            .collect();
+        let stick = stick.parse().expect("AFM_SPAM: a share");
+        for t in teams.iter_mut() {
+            t.prep.sheet =
+                (1..14).filter(|&b| b != afm_engine::game::sheet::SHOTS).map(|b| (b, plays.clone())).collect();
+            t.prep.wet = t.prep.sheet.clone();
+            t.prep.stick = stick;
+        }
+    }
     // AFM_STAR=RB:15 makes each team's best player at a position that many
     // points better at everything, to see how a star shares the load.
     // A position ending in * (CB*:5) moves every player there.
@@ -12080,7 +12100,7 @@ fn doubles_read(
 fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)], sharp: &[f64], path: &str) {
     use std::fmt::Write;
     let mut out = String::from(
-        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer\n",
+        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer,route,target,air\n",
     );
     for (g, r) in results.iter().enumerate() {
         for p in &r.stats.plays {
@@ -12114,7 +12134,7 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
             let pass = |x: bool| if run { String::new() } else { (x as u8).to_string() };
             let _ = writeln!(
                 out,
-                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{}",
+                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{},{},{},{:.1}",
                 ids[o],
                 ids[1 - o],
                 sharp[ids[1 - o]],
@@ -12136,6 +12156,9 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
                 !p.under_center as u8,
                 (p.call.contains("motion") || p.call.starts_with("shift")) as u8,
                 p.passer.unwrap_or(0),
+                p.route,
+                p.target.unwrap_or(0),
+                p.air_yards,
             );
         }
     }

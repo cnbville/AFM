@@ -329,6 +329,9 @@ pub struct Tactics {
     /// D3, `passing_down`), 0-1.
     #[serde(default)]
     pub pass_down: f64,
+    /// The passes the defense was told to expect (`repeat::watch`).
+    #[serde(default)]
+    pub watch: [Option<super::repeat::Watch>; 2],
 }
 
 /// The men a plan keeps a usage promise to on one snap, by player index:
@@ -372,6 +375,7 @@ impl Default for Tactics {
             qb_legs: 0.0,
             feed_ref: None,
             pass_down: 0.0,
+            watch: [None; 2],
         }
     }
 }
@@ -839,6 +843,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         lane: None,
         clock_run: s.clock_run,
         bites: Vec::new(),
+        sooner: [0.0; super::sim::MAX_AGENTS],
         triggers: Vec::new(),
         two_gap: s.two_gap,
         pass_down: s.tac.pass_down,
@@ -4070,6 +4075,7 @@ fn assign_defense(
             }
         }
     }
+    sit_on_play(sim, s, roles, off_n);
     // Bunch and stack (topic 1): stacked receivers pick man defenders off
     // each other, unless the defenders banjo (switch by an in-out rule),
     // which smart ones do. A man trailing a receiver in motion across starts
@@ -10503,7 +10509,11 @@ fn jump_route(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>,
         return None;
     }
     let lean = sim.lean(i, Tend::JumpRoutes);
-    if play_draw(sim, i, 1) > clamp(0.07 * (1.0 + 4.0 * lean), 0.0, 0.9) {
+    // Told to expect a route, he goes for it more, and guesses right when it
+    // is the one he gets (`repeat`).
+    let told = sim.sooner[w];
+    let eager = JUMP_TOLD * told.abs();
+    if play_draw(sim, i, 1) > clamp(0.07 * (1.0 + 4.0 * lean) * (1.0 + eager), 0.0, 0.9) {
         return None;
     }
     let antic = sim.agents[i].a(Attr::Anticipation);
@@ -10520,7 +10530,11 @@ fn jump_route(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>,
     let fooled_by = s.tac.double_moves > 0.0 || sim.fake.is_some() || is_rpo_half(p.concept);
     let peeks = if fooled_by { sim.craft_at(i, crate::craft::Craft::Peeks) } else { 0.0 };
     let antic = antic + stare + bait + peeks;
-    let p_right = clamp(0.35 + 0.012 * (antic - 60.0) + 0.006 * (pr - 60.0) - 0.25 * s.tac.double_moves, 0.1, 0.9);
+    let p_right = clamp(
+        0.35 + 0.012 * (antic - 60.0) + 0.006 * (pr - 60.0) - 0.25 * s.tac.double_moves + JUMP_RIGHT * told,
+        0.1,
+        0.9,
+    );
     let right = play_draw(sim, i, 2) < p_right;
     let id = sim.agents[i].id;
     if sim.notes.tend.jump.is_none() {
@@ -10547,6 +10561,75 @@ fn jump_route(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>,
         *settle = false;
     }
     Some(guess)
+}
+
+/// How much more often a man jumps a route he was told to expect, and how
+/// much more often he is right, a second sooner that he reads it
+/// (`repeat::sooner`; proposed, not confirmed).
+const JUMP_TOLD: f64 = 10.0;
+const JUMP_RIGHT: f64 = 2.0;
+
+/// Seconds sooner (below nothing, later) defender `d` reads receiver `r`'s
+/// route from the plays the staff told him to expect (`repeat`): a man who
+/// knows the game makes more of it, and is fooled by less.
+fn told(sim: &Sim, d: usize, r: usize) -> f64 {
+    let x = sim.sooner[r];
+    if x == 0.0 {
+        return 0.0;
+    }
+    let ts = super::synthetic::typical_starter(sim.level, sim.player(d).position, Attr::PlayRecognition);
+    let knows = clamp((sim.agents[d].a(Attr::PlayRecognition) - ts) / 40.0, -0.6, 0.6);
+    x * if x > 0.0 { 1.0 + knows } else { 1.0 - knows }
+}
+
+/// The plays the defense was told to expect (`repeat::watch`): how much
+/// sooner it reads each receiver's route, and the help that shades to where
+/// the play has hurt it. The deep man nearest the receiver who did it leans
+/// across to him (a bracket you ordered on him already does), and the
+/// underneath man nearest where he would break leans there.
+fn sit_on_play(sim: &mut Sim, s: &Snap, roles: &[Option<ORole>], off_n: usize) {
+    use super::repeat::{HELP_DEEP, HELP_NEAR, HELP_UNDER, sooner};
+    let (PlayKind::Pass(c) | PlayKind::Rpo(_, c)) = s.call.kind else { return };
+    if s.tac.watch.iter().all(|w| w.is_none()) {
+        return;
+    }
+    let f = s.call.formation;
+    let concept = pass_concept(c);
+    for i in 0..off_n {
+        if let Some(r) = roles[i] {
+            sim.sooner[i] = sooner(&s.tac.watch, &f, r, route_in(concept, &f, r));
+        }
+    }
+    for w in s.tac.watch.iter().flatten() {
+        let Some(b) = w.man.and_then(|p| (0..off_n).find(|&k| sim.agents[k].p == p)) else { continue };
+        let Some(role) = roles[b] else { continue };
+        let at = sim.agents[b].pos;
+        let out = if at.y >= s.ball_y { 1.0 } else { -1.0 };
+        let (pts, _) = route_in(&PASS_CONCEPTS[w.concept as usize], &f, role).points(at, s.los, out);
+        let Some(&brk) = pts.first() else { continue };
+        let near = |sim: &Sim, is_deep: bool, to: V2| {
+            (off_n..sim.agents.len())
+                .filter_map(|i| match sim.agents[i].job {
+                    Job::Zone { deep, spot, .. } if deep == is_deep => {
+                        Some((i, (spot.y - to.y).abs() + (spot.x - to.x).abs() * (!is_deep) as u8 as f64))
+                    }
+                    _ => None,
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+        };
+        if s.tac.bracket != w.man
+            && let Some((h, _)) = near(sim, true, at)
+            && let Job::Zone { spot, .. } = &mut sim.agents[h].job
+        {
+            spot.y += HELP_DEEP * w.sure * (at.y - spot.y);
+        }
+        if let Some((h, d)) = near(sim, false, brk)
+            && let Job::Zone { spot, .. } = &mut sim.agents[h].job
+        {
+            let pull = HELP_UNDER * w.sure * (-(d / HELP_NEAR).powi(2)).exp();
+            *spot = *spot + (brk - *spot).scale(pull);
+        }
+    }
 }
 
 /// A route jumper who guessed wrong keeps going for the break he guessed
@@ -10576,7 +10659,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // As it goes he sits on the break sooner.
             let open = clamp((end_line() - sim.agents[target].pos.x - 1.0) / END_LINE_ROOM, 0.0, 1.0);
             let shut = 1.0 - open;
-            let lag = lag - END_LINE_SIT * shut;
+            let lag = lag - END_LINE_SIT * shut - told(sim, i, target);
             // He mirrors where he last saw his man going (topic 2): when the
             // receiver breaks, he is late by his reaction time.
             let now = sim.agents[target].vel.len();
@@ -10682,7 +10765,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 // (`zone_stem`): the deep man reads his route that much less
                 // far ahead, or a beat behind him, where the man was and the
                 // way he was going then, not his break since.
-                let lead_r = if deep { lead - zone_stem(sim, i, r) } else { 0.0 };
+                let lead_r = if deep { lead - zone_stem(sim, i, r) + told(sim, i, r) } else { 0.0 };
                 let (ap, av) = if lead_r < 0.0 && trail.ticks > 0 {
                     let k = ((-lead_r / DT).round() as usize).min(trail.ticks - 1);
                     trail.at(trail.ticks - 1 - k, r)
@@ -10822,7 +10905,11 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 let pr_s = 0.6 * ts(Attr::ZoneCoverage) + 0.4 * ts(Attr::PlayRecognition);
                 // The route runner's stem and break against his read
                 // (`zone_stem`): a better one hides the break longer.
-                let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6);
+                let lag = clamp(
+                    0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r) - told(sim, i, r),
+                    0.05,
+                    0.6,
+                );
                 let n = trail.ticks;
                 let k = ((lag / DT).round() as usize).min(n.saturating_sub(1));
                 let (rp, rv) = if n > 0 { trail.at(n - 1 - k, r) } else { (sim.agents[r].pos, sim.agents[r].vel) };

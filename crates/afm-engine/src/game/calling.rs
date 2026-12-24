@@ -306,6 +306,19 @@ pub struct Memory {
     pub opp_run_log: Vec<f32>,
     #[serde(default)]
     pub opp_pass_epa: f64,
+    /// Their dropbacks today, one by one, and the drive they are on
+    /// (`repeat::expect`).
+    #[serde(default)]
+    pub opp_pass_log: Vec<super::repeat::Seen>,
+    #[serde(default)]
+    pub opp_series: u16,
+    /// What the defense has been sitting on, as this offense's booth sees
+    /// it: how hard, by pass concept (`repeat::notice`).
+    #[serde(default)]
+    pub sat_on: [f32; PASS_CONCEPTS.len()],
+    /// The passes your staff has already told you about (`flow::sat_notes`).
+    #[serde(default)]
+    pub sat_told: Vec<u8>,
     /// The other offense's plays in this game alone, without the prep
     /// snaps in `opp_plays` (update 3, F32-F33).
     #[serde(default)]
@@ -353,6 +366,10 @@ impl Default for Memory {
             opp_quick: 0.0,
             opp_run_log: Vec::new(),
             opp_pass_epa: 0.0,
+            opp_pass_log: Vec::new(),
+            opp_series: 0,
+            sat_on: [0.0; PASS_CONCEPTS.len()],
+            sat_told: Vec::new(),
             opp_game_plays: 0.0,
             opp_concepts: [0.0; PASS_CONCEPTS.len()],
             opp_tell: vec![[0.0; 2]; LOOK_COUNT],
@@ -2354,6 +2371,9 @@ fn concept_weights(
             let faked = fake && takes_fake(&PASS_CONCEPTS[like]);
             let mine = if faked { ctx.fit.fake[like] } else { ctx.fit.pass[like] } as f64;
             w *= (tr * (ev[like] - mean) + cr * mine).exp();
+            // Away from the play the defense has been sitting on, and to
+            // the ones that start like it (`repeat`).
+            w *= super::repeat::answer_back(mem, c, i).exp();
             // Third and fourth down (topic 6.2): a caller who knows the
             // situation calls routes that reach the sticks.
             if sticks {
@@ -2419,6 +2439,15 @@ pub(crate) fn col(cov: Coverage, blitz: bool) -> usize {
 }
 
 const LOOK_COLS: usize = 2 * COVERAGE_COUNT - 1;
+
+/// What a pass concept gains against a linebacker blitz in this coverage
+/// past what it gains against four rushers, less what every concept does.
+fn blitz_value(concept: usize, cov: Coverage) -> f64 {
+    let t = call_values();
+    let more = |k: usize| t[k][col(cov, true)] - t[k][col(cov, false)];
+    let live = live_concepts();
+    more(concept) - live.iter().map(|&k| more(k)).sum::<f64>() / live.len() as f64
+}
 
 struct Values {
     pass: Vec<[f64; LOOK_COLS]>,
@@ -2812,6 +2841,7 @@ pub fn call_defense_memo(
     // Garbage time: the leading defense keeps everything in front of it
     // (two-high, fewer man looks, no Cover 0) instead of hunting stops.
     let ease = sit.def_ease;
+    let coming = super::repeat::expect(mem, c, off.look());
     // The coordinator's family of coverages, then the situation. Worked
     // out in one place so a memo can keep it: it draws nothing and reads
     // only the staff, memory, situation, context, the look, their
@@ -2835,9 +2865,13 @@ pub fn call_defense_memo(
         // looks that lean on him (quarters, and Cover 1 with a blitz), so
         // he calls them more; without them, more zone.
         let cr = trust(c.creativity);
+        // And against the pass they keep going back to today, as far as it
+        // has hurt him (`repeat`).
+        let table = call_values();
         let w = base.map(|(cov, w)| {
             let own = ctx.fit.look[col(cov, false)] as f64;
             let mut w = w * (-tr * (given[cov as usize] - mean) - cr * own).exp();
+            w *= super::repeat::cover_lean(&coming, |k| tr * table[k][col(cov, false)]).exp();
             if cov.high() == 2 {
                 w *= if long {
                     1.5
@@ -2980,7 +3014,10 @@ pub fn call_defense_memo(
         p_blitz
     } else {
         let gain = ctx.fit.look[col(coverage, false)] - ctx.fit.look[col(coverage, true)];
-        clamp(lean_odds(p_blitz, trust(c.creativity) * gain as f64), 0.05, 0.7)
+        // And whether the blitz gets home on the pass they keep going back
+        // to today, or feeds it (`repeat`).
+        let sent = super::repeat::rush_lean(&coming, |k| trust(c.reading) * blitz_value(k, coverage));
+        clamp(lean_odds(p_blitz, trust(c.creativity) * gain as f64 + sent), 0.05, 0.7)
     };
     let shown = if c.skill > 9.0 { 2.0 } else { 0.5 };
     let five = [
