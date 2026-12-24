@@ -279,5 +279,5 @@ fn a_winner_builds_its_name_and_a_power_that_stops_winning_loses_its() {
     assert!(l.prestige > low0 + 0.3, "the winner climbed: {low0} -> {}", l.prestige);
     assert!(t.prestige < top0 - 0.3, "the old power fell: {top0} -> {}", t.prestige);
     assert_eq!((l.chain.built, t.chain.built), (low0, top0), "the build's names are kept");
-    assert!(high_school::chain_why(l, first).starts_with("climbed"));
+    assert!(high_school::chain_why(l, first + 1).starts_with("climbed"));
 }
