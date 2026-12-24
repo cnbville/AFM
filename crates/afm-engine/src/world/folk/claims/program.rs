@@ -106,7 +106,8 @@ impl<'a> Ctx<'a> {
             // A junior college player still looking to move up is a
             // recruit on the board, not a transfer.
             transfer: p.cal.portal.is_some()
-                || (p.stage == Stage::College && !crate::world::front_office::college::is_juco_recruit(p)),
+                || (p.stage == Stage::College
+                    && !crate::world::front_office::college::is_juco_recruit(&r.w.programs, p)),
             ix: Alumni::get(r.w),
         }
     }
@@ -264,9 +265,14 @@ fn unit(x: f64) -> f32 {
 /// classes only: no line hears a read. `way` is what it means for him:
 /// clear (nobody he can see keeps him from starting), shut (as many men
 /// ahead of him as starting places) or open; `depth` picks the words, thin
-/// or crowded only when the heads and the way agree.
+/// or crowded only when the heads and the way agree. The room is as he
+/// reads it himself (`spot_room::felt`) and its size the read his choice of
+/// school weighs (`spot_room::open`, room read lane RR2, there on the
+/// grades' scale), so what he says about your room and how it moves him
+/// are one read.
 fn room(c: &Ctx, j: usize) -> Option<(f32, Point)> {
-    let r = spot_room::room(c.w, c.i, j);
+    let r = spot_room::felt(c.w, c.i, j);
+    let size = r.years(spot_room::horizon(c.w, c.p)).size();
     let way = if r.shut() {
         "shut"
     } else if r.clear() {
@@ -282,7 +288,7 @@ fn room(c: &Ctx, j: usize) -> Option<(f32, Point)> {
         _ => "normal",
     };
     Some((
-        unit(r.size()),
+        unit(size),
         Point::new(Kind::Room)
             .text("spot", words::spot(c.pos))
             .count("staying", r.staying as i64)
@@ -328,19 +334,25 @@ fn qb_rivals(c: &Ctx, j: usize) -> Option<(f32, Point)> {
         return None;
     }
     let w = c.w;
-    let me = spot_room::read(w, c.p);
-    let season = w.dates.season;
+    // The room as he reads it, each man by the share of his first three
+    // seasons he will still be there (`spot_room::left_at`).
+    let me = spot_room::me(w, c.i, j);
+    let arrive = spot_room::arrival(w, c.p);
     let mut load = 0.0;
     let mut rivals: Vec<(f64, usize)> = Vec::new();
     for &k in &w.programs[j].roster {
         let q = &w.people[k];
-        if k == c.i || q.player.position != Position::QB || q.stage != Stage::College || q.cal.portal.is_some() {
+        if k == c.i || q.player.position != Position::QB || q.stage != Stage::College {
             continue;
         }
-        let shared = spot_room::seasons_shared(q, season);
+        let left = spot_room::left_at(w, q, arrive);
+        if left == 0 {
+            continue;
+        }
         let ahead = spot_room::ahead(spot_room::read(w, q), me);
+        let shared = left as f64 / 3.0;
         load += ahead * shared;
-        if shared > 0.0 && ahead >= spot_room::RIVAL {
+        if ahead >= spot_room::RIVAL {
             rivals.push((ahead * shared, k));
         }
     }
@@ -637,7 +649,7 @@ fn tenure(c: &Ctx, j: usize) -> Option<(f32, Point)> {
     let job = w.coaches[hc].job?;
     let years = (w.dates.season - job.first_season() + 1).max(0);
     let interim = crate::world::staff::interim::is_interim(w, hc);
-    let hot = interim || crate::world::staff::hot_seat::on(w, hc);
+    let hot = crate::world::staff::hot_seat::unsure(w, hc);
     let seat = if interim {
         "interim"
     } else if hot {
@@ -776,6 +788,7 @@ fn why_left(c: &Ctx, _j: usize) -> Option<(f32, Point)> {
     let why = match e.why {
         "coaching change" => "coaching_change",
         "steered" => "steered",
+        "closer to home" => "closer_home",
         "move up" => "move_up",
         "dismissed" => "dismissed",
         "money" => "money",

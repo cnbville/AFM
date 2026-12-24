@@ -775,6 +775,7 @@ fn main() {
                 tells: film_tells(&teams[h].film),
                 designs: Vec::new(),
                 players: rules.code.players,
+                plan: Default::default(),
             };
             let card = kickoff_card(&teams[h], &inp);
             boxes += card.sheet.len();
@@ -1510,10 +1511,18 @@ fn main() {
             }
             let o = p.offense.min(1);
             let diff = p.score[o] - p.score[1 - o];
+            let left = p.clock + if p.quarter % 2 == 1 { ko_book.quarter } else { 0.0 };
             *m.entry("fourth_n").or_default() += 1.0;
             *m.entry("fourth_n_go").or_default() += go as u8 as f64;
-            *m.entry("fourth_table").or_default() +=
-                afm_engine::game::tables::real_fourth_go_rate(p.togo, p.yardline_100, diff, level != Level::NFL);
+            *m.entry("fourth_table").or_default() += afm_engine::game::tables::real_fourth_go_share(
+                p.togo,
+                p.yardline_100,
+                diff,
+                p.quarter,
+                left,
+                1.5,
+                level != Level::NFL,
+            );
         }
         // Drives: a new one starts when the offense changes.
         let mut last: Option<usize> = None;
@@ -3123,6 +3132,71 @@ fn main() {
     if std::env::var("AFM_LATE").is_ok() {
         late_calls(&results, level);
     }
+    // AFM_PLAYLOG=<file>: every play's quarter, clock, side, spot, kind
+    // and the score before it, for the drives and quarters read; then its
+    // distance, first down, completion, pick, lost fumble, air yards,
+    // yards after the catch, throwaway, nullified, kick good, touchback,
+    // kick distance and return. `to` also marks a missed or blocked field
+    // goal and a kick turned over: count turnovers on `int` and `fum`.
+    if let Ok(f) = std::env::var("AFM_PLAYLOG") {
+        use std::fmt::Write as _;
+        let mut out = String::from(
+            "game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa,togo,fd,cmp,int,fum,air,yac,thrown_away,nullified,kick_good,touchback,dist,ret,blitz,man,hit,press,ttt,scr,rushers,pa,call,box,bc,dcall,pers,oob,dur,drop,pbu,sep\n",
+        );
+        for (g, r) in results.iter().enumerate() {
+            let (h, a) = pair(g);
+            for pl in &r.stats.plays {
+                let _ = writeln!(
+                    out,
+                    "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.2},{},{},{},{},{},{:.1},{},{},{},{},{},{},{:.1}",
+                    pl.quarter,
+                    pl.clock,
+                    pl.offense,
+                    pl.down,
+                    pl.yardline_100,
+                    pl.kind,
+                    pl.yards,
+                    pl.touchdown as u8,
+                    pl.turnover as u8,
+                    pl.safety as u8,
+                    pl.score[0],
+                    pl.score[1],
+                    pl.togo,
+                    pl.first_down as u8,
+                    pl.complete as u8,
+                    pl.interception as u8,
+                    pl.fumble_lost as u8,
+                    pl.air_yards,
+                    pl.yac,
+                    pl.throw_away as u8,
+                    pl.nullified as u8,
+                    pl.kick_good as u8,
+                    pl.touchback as u8,
+                    pl.kick_distance,
+                    pl.return_yards,
+                    pl.blitz as u8,
+                    pl.coverage_man as u8,
+                    !pl.hits.is_empty() as u8,
+                    pl.pressured as u8,
+                    pl.time_to_throw,
+                    pl.scramble as u8,
+                    pl.rushed.count_ones(),
+                    pl.play_action as u8,
+                    pl.call.replace(',', " "),
+                    pl.box_count,
+                    pl.before_contact,
+                    pl.defense_call.replace(',', " "),
+                    pl.personnel.replace(',', " "),
+                    pl.out_of_bounds as u8,
+                    pl.duration,
+                    pl.drop as u8,
+                    pl.pbu.is_some() as u8,
+                    pl.separation
+                );
+            }
+        }
+        std::fs::write(&f, out).unwrap();
+    }
     // AFM_GASH=file.csv: every scrimmage snap as a row, for how defenses
     // answer a run that is working (`run_answers.py rows file.csv` beside the real
     // slopes in `run_answers.json`).
@@ -3344,61 +3418,6 @@ fn main() {
                     t[0].yards,
                     t[1].yards
                 );
-            }
-            std::fs::write(&f, out).unwrap();
-        }
-        // AFM_PLAYLOG=<file>: every play's quarter, clock, side, spot, kind
-        // and the score before it, for the drives and quarters read; then its
-        // distance, first down, completion, pick, lost fumble, air yards,
-        // yards after the catch, throwaway, nullified, kick good, touchback,
-        // kick distance and return. `to` also marks a missed or blocked field
-        // goal and a kick turned over: count turnovers on `int` and `fum`.
-        if let Ok(f) = std::env::var("AFM_PLAYLOG") {
-            use std::fmt::Write as _;
-            let mut out = String::from(
-                "game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa,togo,fd,cmp,int,fum,air,yac,thrown_away,nullified,kick_good,touchback,dist,ret,blitz,man,hit,press,ttt,scr,rushers,pa\n",
-            );
-            for (g, r) in results.iter().enumerate() {
-                let (h, a) = pair(g);
-                for pl in &r.stats.plays {
-                    let _ = writeln!(
-                        out,
-                        "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.2},{},{},{}",
-                        pl.quarter,
-                        pl.clock,
-                        pl.offense,
-                        pl.down,
-                        pl.yardline_100,
-                        pl.kind,
-                        pl.yards,
-                        pl.touchdown as u8,
-                        pl.turnover as u8,
-                        pl.safety as u8,
-                        pl.score[0],
-                        pl.score[1],
-                        pl.togo,
-                        pl.first_down as u8,
-                        pl.complete as u8,
-                        pl.interception as u8,
-                        pl.fumble_lost as u8,
-                        pl.air_yards,
-                        pl.yac,
-                        pl.throw_away as u8,
-                        pl.nullified as u8,
-                        pl.kick_good as u8,
-                        pl.touchback as u8,
-                        pl.kick_distance,
-                        pl.return_yards,
-                        pl.blitz as u8,
-                        pl.coverage_man as u8,
-                        !pl.hits.is_empty() as u8,
-                        pl.pressured as u8,
-                        pl.time_to_throw,
-                        pl.scramble as u8,
-                        pl.rushed.count_ones(),
-                        pl.play_action as u8
-                    );
-                }
             }
             std::fs::write(&f, out).unwrap();
         }
@@ -12055,7 +12074,9 @@ fn doubles_read(
 /// with the columns the real NFL's rows have.
 fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)], sharp: &[f64], path: &str) {
     use std::fmt::Write;
-    let mut out = String::from("g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call\n");
+    let mut out = String::from(
+        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer\n",
+    );
     for (g, r) in results.iter().enumerate() {
         for p in &r.stats.plays {
             let run = p.kind == PlayType::Run;
@@ -12078,11 +12099,17 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
                 "12" | "21" => 2,
                 _ => 1,
             };
+            let te = match p.personnel.as_str() {
+                "13" => 3,
+                "12" | "22" => 2,
+                "10" => 0,
+                _ => 1,
+            };
             let backs = p.roles[1].iter().filter(|&&s| (8..=13).contains(&s)).count();
             let pass = |x: bool| if run { String::new() } else { (x as u8).to_string() };
             let _ = writeln!(
                 out,
-                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{}",
+                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{}",
                 ids[o],
                 ids[1 - o],
                 sharp[ids[1 - o]],
@@ -12101,6 +12128,9 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
                 pass(p.rushed.count_ones() >= 5),
                 p.defense_call.replace(',', "/"),
                 p.call.replace(',', "/"),
+                !p.under_center as u8,
+                (p.call.contains("motion") || p.call.starts_with("shift")) as u8,
+                p.passer.unwrap_or(0),
             );
         }
     }

@@ -353,6 +353,9 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     crate::world::nil_bid::ensure(&mut w);
     // The college sports law, signed since this file was saved.
     crate::world::sports_act::after_load(&mut w);
+    // A file from before the staffs' read of who leaves: read now, under the
+    // law if it is signed.
+    crate::world::who_leaves::after_load(&mut w);
     // A file from before the one store for infractions (lane IF1): the
     // built pieces' own lists move into it.
     crate::world::infractions::ensure(&mut w);
@@ -365,6 +368,8 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);
+    // A file from before families had wishes of their own.
+    crate::world::family_say::after_load(&mut w);
     // A file from before the store of who led each game, saved in season.
     crate::world::led::after_load(&mut w);
     // A file from before the House designation was stored keeps its rule.

@@ -1394,7 +1394,7 @@ Left open:
 - **Short play-action throws.** 5.7% of play-action throws are behind the line (real 14.8%), and air yards a play-action attempt are 11.8 (real 9.2).
 - **Pressure.** Play action is pressured 0.93 times as often as a straight drop (real 1.19), and its time to throw is 2.82 s (real 3.15).
 - **Straight drops from under center** (minor bug 411, fixed 2026-11-18): the gun draw added the system's gun lean and the caller's tell to a drop, and 21 and 22 personnel went under center whatever the play, 26% of straight drops (real 4%). A straight drop is now under center by a tenth of the system's under-center lean, led by the caller's tell, and a two-back package throws from the gun. NFL test league: straight drops under center 25.8% to 5.9% (a league with more under-center systems than the world's), dropbacks 31.9% to 15.4% (real 14.1%), snaps 44.1% to 33.6% (real 31.9%), runs 61.3% to 60.4% and play action 56.9% to 52.1% (real 58.0% and 58.1%). Screens, called after the look, go from 41.1% to 24.0% (real 18.7%). Straight drops from the gun are quicker and sacked less, which uncovers the pass rush's gap (SF8): sacks 1.64 to 1.43 a team game at the NFL (real 2.41), points 25.5 to 26.1 (test band 20-28), FBS 23.8 to 24.4, high school 18.6 to 18.9.
-- **The two-high floor test** reads 87% two-high under a 0.95 floor (main 91%): the coordinator leans off two-high against an offense that fakes and runs well from run looks.
+- **The two-high floor test** reads 87% two-high under a 0.95 floor (main 91%): the coordinator leans off two-high against an offense that fakes and runs well from run looks. Fixed 2026-12-23 ("Your standing calls on defense").
 - **The scramble drill** (minor bug 409, fixed 2026-11-18): the passer who breaks out of the pocket headed for a spot three yards away, so the spot's distance set his pace (2.2 a yard, 6.7 yd/s) for every passer. He now aims three steps ahead at 0.67 of his top speed, the same 6.7 yd/s for the NFL's typical starter, 6.2 for a 5.2 forty and 7.1 for a 4.5 (`EXTEND_PACE`).
 - **Faked throws count as play action** (minor bug 412, fixed 2026-11-18): `OffCall::family` reads the fake, `Film.faked` keeps how many throws of each concept came off one, and `Film::families` moves them from their concept's family (a faked flood is no longer a flood) to play action, screens excepted; so the film's mix, the ideas that spread from it, a new idea's surprise and how well a man knows his job (busts) see the fake. A new field on the film, empty in older saves.
 
@@ -1785,6 +1785,34 @@ Still off, with their owners (each in `GAPS.md`):
 - **FBS:** holding high and unsportsmanlike conduct low against cfbfastR's play text, and false starts 10-20% high before fourth down.
 - **Pass interference** shares the catch point with SF5: whichever merges second measures it again.
 - **The defense holds only in man coverage**: real holds also come against zone (22% of the defense's holds on dropbacks, with 2023-24's labels, which call 45% of dropbacks man) and on runs (15% of all its holds; nflverse with FTN's labels, 2023-24). They belong with the coverage jobs (SF7).
+## A defensive foul on a touchdown (2026-12-22)
+
+**The cause.** The engine knew two answers to a flag: take it or decline it. On a touchdown the score is worth more than any yards, so the foul was always declined and nothing carried it on. A quarterback hit late on his touchdown throw got nothing for it.
+
+**What changed.** The score stands and the foul goes where each book says: 15-yard personal and unsportsmanlike fouls in the NFL and college, any foul in high school, on the try (half the distance closer) or on the kickoff, as the scoring coach chooses. The NFL has had the choice since 2019 and always marked the kickoff before. After a half's last play it moves the second half's kickoff; in college and high school overtime the other team's series; with nothing left to play it can only go on the try. A celebration foul on a half's last touchdown moves the second half's kickoff now too (it was lost). How it works: `docs/reference/how-it-works/match-engine.md`, "Penalties".
+
+**Measured** on the test leagues (1,500 games each, 500 for 2016) against `data/real-world/td_fouls.json`:
+
+| | carried, share of touchdowns | on the kickoff | try for two | closer kick |
+|---|---|---|---|---|
+| NFL 2026 (9,000 games) | 0.42% (204) | 11% | 46% | 43% |
+| real, 2026 through week 15 | 0.52% (6) | 0 of 6 | 2 of 6 | 4 of 6 |
+| NFL 2025 | 0.35% (31) | 3% | 45% | 52% |
+| real, 2024-25 | | 4% | 54% | 42% |
+| NFL 2021 | 0.40% (33) | 73% | 18% | 9% |
+| real, 2019-23 | 0.82% (2019-25) | 64% | 32% | 4% |
+| NFL 2016 | 0.38% (10) | all | | |
+| FBS | 0.42% (39) | 72% | 21% | 8% |
+| High school | 1.25% (99) | 67% | 32% | 1% |
+
+- The next drive starts 3.9 yards farther back after an NFL foul on the kickoff (24 kicks; real 3.9 on 89), 2.3 in college (28) and 9 in high school (65).
+- From 2026 a touchback on that kick comes out to the 20, so it takes ten yards or more off the next drive, not four (real 20.0 on 3 kicks against 30.1; here 20.3 on 22 against 32.1). The staff counts that (`TD_FOUL_KICKOFF_20`), so a few more NFL coaches take the kickoff than in 2025; real ones haven't yet.
+- High school coaches go for two after 30% of touchdowns, so more of them take the foul on the try.
+
+**What is left.** The scored-on team fouls on a touchdown less than half as often as real. One real foul in six is the beaten side's unsportsmanlike conduct or taunting (14 of 83), which the engine never draws on a score; roughing the passer (30) and late hits (22) on a touchdown are rarer here too.
+
+Sizes proposed, not confirmed.
+
 ## The kicking game: long kicks, blocks, returns and the weather (engine gaps lane EG3, 2026-11-19)
 
 Engine gaps items 11-14 and minor bugs 403 and 408 (`docs/design/engine-gaps.md`; Cain agreed to the audit on 2026-11-17, and the sizes are proposed, not confirmed). Long field goals are made at the real rate and the coach's estimate is the kick's own; a kick's rush plays out against its protection and a blocked kick is a live ball under each level's kick rules; returns break long ones more often; the range reads the weather; and a return's fouls are enforced. How each part works is in `docs/reference/how-it-works/match-engine.md`, "Kicking", with its formulas.
@@ -1952,6 +1980,33 @@ Tried and dropped (NFL, seed 1):
 
 Still off (`GAPS.md`, over lane EG3): a half's last 5 s take one snap where real teams often fit two (a quick throw at the end zone, then the kick), so of the pool's second-quarter snaps the engine kicks 35% (real 51%) and kneels 51% (18%), and the pool is 0.47 snaps a game (real 0.74); spikes are 0.9% of the pool (real 8.5%); untimed downs come one in 100 games (real one in 68), since the Hail Mary's crowd (`crowd_ball`) skips the catch point where lane EG5 reads pass interference (item 27); the fourth quarter's pool throws deep more and kicks less than real teams' (deep shots 9.7% of the pool, real 2.7%; field goals 5.1%, real 11.1%), likely from where its late drives stand when time runs out rather than the call itself (not measured); laterals come a little often at the NFL (29%, real 22%) and in college and high school (41% and 58%, unmeasured against real); and few plays reach the sideline, the rest of S6.2, which this lane left to the receivers' routes (SF4) and long runs (SF9): designed runs end out of bounds 1.2% of the time (real 5.5%).
 
+## Overtime by its real rules (2026-12-22)
+
+**Real.** `data/real-world/overtime_calls.json` (`scripts/overtime_calls.py`, cfbfastR 2018-25 with 253 FBS overtime games, nflverse 2012-25 with 228 NFL ones) has every fourth down in overtime. Down four or more on the last possession, FBS teams went for it on 71 of 73 (the other two are errors in the feed). Down one to three they kick: 26 of 27. No NFL team behind in overtime has punted in 14 seasons. No try is taken once it can't change who wins: high school and college by rule, the NFL since 2018 (rule 4-8-2). A score by the defense ends the game; in high school its takeaway only ends the series, dead at the spot.
+
+**The cause.** The overtime code never asked what a possession needs. College and high school overtime ran on a dummy clock of a billion seconds, so every rule for a side running out of time stayed off. The end of a possession never asked who had scored on it, and the try never asked whether the game was decided. The same dummy clock also told players a college overtime wasn't a close and late moment, and gave a time of possession of 16,666,694 minutes.
+
+**The fix:**
+- **What a possession needs** (`flow.rs`, `overtime_ball`; `calling.rs`, `OvertimeBall`): the first series, any score wins, or behind and must score. Behind, nobody punts and nobody kicks for too few points. A side that can tie or win with a kick chooses as real coaches do (`tables.rs`, `overtime_go_habit`), and a sharp, bold coach moves toward the better win chance (`win_chance.rs`, `overtime_fourth`), as on any fourth down. Your own fourth-down chart and your staff's advice read the same win chances.
+- **Who scored** (`possession_over`, `ot_had`, `ot_last_word`): an interception, fumble or kick taken back counts as that side's possession, so it ends the game by each year's rule. A kick the receiving side loses counts as its chance.
+- **The try** (`try_is_moot`, `last_try`): left out when the touchdown settled it, in overtime and at 0:00 of the fourth quarter (the NFL still kicked it there until 2017). Down two on the last try a team goes for two; level, it takes the surer try.
+- **High school** (`defense_ends_play`): the ball is dead once the defense has it, in overtime and on a try. Texas plays college's rule on both, as it plays its overtime.
+- **Nerves and mood** (`crunch_left`): an overtime without a clock is a late, close game for every man in it.
+- **Playoffs**: a period that runs out goes on into another whoever leads, so a side still answering keeps its possession; three timeouts a side for each two periods.
+
+**What it does** (3,200 even games a level, seed 41, the same games before and after):
+
+| | FBS | high school | NFL | NFL playoffs |
+|---|---|---|---|---|
+| overtime games | 116 | 84 > 83 | 133 > 134 | 127 |
+| a side behind kicked or punted itself out | 22 > 0 | 18 > 0 | 23 > 0 | 27 > 0 |
+| a try with the game won | 44 > 0 | 26 > 0 | 36 > 0 | 58 > 0 |
+| played on after a score by the defense | 0 | 0 | 1 > 0 | 1 > 0 |
+
+Regulation plays the same but for a try at 0:00 that no longer counts and intercepted tries.
+
+Sizes proposed, not confirmed: the longest odds a coach kicks at when he has to score (35%, the old rule's), and that a kick under a coin flip follows the numbers at least half the time.
+
 ## The clock between snaps: timeouts when real teams call them (2026-12-08)
 
 The target: `GAPS.md`, "The clock barely runs between some in-bounds snaps": in 40 engine games 9% of in-bounds runs had the next snap 2-8 s later, where real ones leave 30-40 s outside the hurry-up. Cain agreed to trace and fix it on 2026-12-08. Every size is proposed, not confirmed. Real numbers are nflverse play-by-play, regular seasons 2021-25.
@@ -2077,6 +2132,43 @@ A tied side late, or any side before halftime, could kneel four times and hand t
 **What is left.** On second and third down with 6 seconds or less a side in its own half kneels 85% of the time (real 22%, 58 snaps): real sides throw there. NFL games with a 3-point lead at 2:00 reach overtime 13% of the time (8% before, real 20%), from fourth downs and late drives, which are their own gaps.
 
 Sizes proposed, not confirmed.
+
+## Fourth downs by score, clock and the exact yards (2026-12-23)
+
+**The cause.** The call was mostly a table of real go rates by ten-yard spot, band of yards to go and score, with every quarter in one rate. The real fourth quarter's desperation was averaged into the first, and the last minutes got a small piece of it: a side down two scores went for it in the first quarter as it did in the fourth, and a side down two with a minute left punted the game away. The table read the engine's fractions of a yard by their band, so fourth and 1.3 was a fourth and 2 or 3. Field goal or punt was picked by expected points, which know no clock. And the head coach's boldness moved the rate by a hundredth a point.
+
+**What changed** (the formulas are in `docs/reference/how-it-works/play-calling.md`, "Fourth down, tries, onside kicks and the clock").
+
+- **The habit is the real call at this score and clock** (`game/tables.rs`, `real_fourth_go`; `data/real-world/fourth_go_calls.csv`): one fit of 76,675 real fourth downs (NFL and FBS, 2021-25) by yards to go, thirteen zones of the field, lead and twelve stretches of the game, straight between the distances.
+- **The worth is the win chance** (`game/win_chance.rs`, `fourth_ends`; `game/calling.rs`, `FourthWorth`) after a first down, a stop, a punt and a kick good or missed, with both sides' timeouts. Punt or field goal is the better one, and a side behind with no kick that keeps the game alive goes. The analytics line, your fourth-down chart and the graded choice read the same numbers.
+- **These teams move the call** (`GO_ROOM`) by how far their chance to convert stands above what going needs, against typical sides: the lines, and now the passer, his receivers and the coverage, each sized on the engine's own fourth downs, and their own kicker and punter.
+- **Head coaches differ** (`GO_BOLD`, `GO_SHARP`).
+- **Garbage time** (`garbage_fourth`) moves the call only by how far his read of the game parts from the typical coach's, since the real rows already hold it.
+
+**What it does** (`synthetic_league` seed 41, 3,200 games a level, before > after on the same games; real is nflverse and cfbfastR 2021-25):
+
+| | NFL | real NFL | FBS | real FBS |
+|---|---|---|---|---|
+| down 9-16, first three quarters: go | 27% > 17% | 19% | 32% > 22% | 24% |
+| down 9-16, 5:00 to 2:00: go | 47% > 81% | 77% | 48% > 87% | 85% |
+| down 1-3, last 2:00, inside their 35: kick | 80% > 100% | 99% | 70% > 88% | 89% |
+| down 1-3, last 2:00, farther out: punt | 66% > 12% | 4% | 76% > 4% | 3% |
+| down 4-8, 5:00 to 2:00, midfield: go | 37% > 67% | 77% | 37% > 79% | 83% |
+| own half, 4 to 10 to go, within 16 points: go | 6% > 4% | 2% | 8% > 4% | 3% |
+| own half, 2 and 3 to go: go | 21% > 12% | 8% | 22% > 15% | 11% |
+| their 39 to 41: field goal | 46% > 30% | 16% (24% in 2024-25) | 0% > 0% | 4% |
+| spread between head coaches (log odds) | 0.18 > 0.38 | 0.41 | 0.20 > 0.38 | 0.43 |
+| tries a team game | 1.64 > 1.60 | 1.60 on the same downs | 2.03 > 2.07 | 2.02 |
+| tries that convert | 49% > 53% | 54% | 50% > 53% | |
+| points a team game | 26.0 > 26.0 | 22.5 | 25.3 > 25.4 | |
+
+High school goes 1.61 > 1.70 times a team game: it reads FBS's calls, and its kickers' range sends it for it where a college side kicks. No real count on file. On `match_check nfl 1600 3` points go from 24.28 to 24.38 (real 22.5) and tries from 1.64 to 1.75, against 1.60 for real coaches on the same downs (that league's coaches are bolder than most).
+
+Each team against its own copy (9,600 games a level, seeds 41 to 43): games tied with 2:00 left reach overtime 26% > 24% of the time at the NFL (real 26%) and 32% > 28% at FBS; games within three points 7.6% > 9.7% (real 20%) and 6.2% > 8.4%; at exactly three, 12% > 17% and 10% > 13%.
+
+**What is left.** Games within a field goal at 2:00 still reach overtime half as often as real, with the fourth downs now right: the trailing side's last drive stalls in its own half more than a real one's (it faces 125 fourth downs there for every 130 kicks in range; real NFL sides 33 for 76). A long miss still costs NFL coaches too little at their 39 to 41 against the five-year rate.
+
+Sizes proposed, not confirmed. `tests/fourth_calls.rs` checks the exact distance, the first quarter against the last, the calls down a field goal with the game ending, and the coach's and the teams' pull.
 
 ## The QB's reads and the receivers (scheme-fit lane SF4, items 5, 6 and 25, 2026-11-19)
 
@@ -3812,7 +3904,7 @@ What it doesn't fix (all in `GAPS.md`, each proposed, not confirmed):
 
 - **The tackle leaders are still over real**, by the spread of a team's tackles over its men: the best season a year 208.7 on the NFL clubs (real 183.0) and 202.8 at FBS (159.5).
 - **Piles at and behind the line are short**: two men on 12.6% of the tackled runs for a loss (real 30.9%), with no free helper past 6 yards and too many men in the fight on runs of 20 or more.
-- **The tackle fight reads every level against the pros' mark**, and the college side waits on it.
+- **The tackle fight reads every level against the pros' mark**, and the college side waits on it (built 2026-12-23, "College runs, sacks and picks").
 - **Two men in the fight at the catch**: 22.3% of the tackled catches under 3 yards after the catch are written as an assist each (real 6.0%), and there is no helper there.
 - **The front's pursuit on longer runs**: safeties make twice the real share of the one-man tackles on 6-10 yard runs.
 - **The NFL's book on a sack's tackle for loss**: no real half sack carries one; the engine gives each man half.
@@ -6434,6 +6526,81 @@ FBS (1,500 games): a game's box 0.074 > 0.141, backs 0.048 > 0.124, shells 0.028
 - First down heavy boxes on dropbacks moved further over real: three receivers 21.1% > 24.9% (real 16.2%), two receivers 61.5% > 64.9% (50.3%), runs 32.4% > 32.6% (30.5%) and 66.1% > 68.9% (64.1%). A plan with more base personnel stands a linebacker in the box on passes as on runs; it is the queued lane on the nickel back in the box on passes.
 - The two-high share follows the box a little less than real (-0.44, real -0.57).
 
+## Game plans that change from week to week (2026-12-24)
+
+**Real** (nflverse play-by-play with participation and FTN's charting, 2022-25 regular seasons; `data/real-world/week_plan.json`, `scripts/week_plan.py`). The same read as the box's above, on what a team shows: three or more receivers, two or more tight ends, the gun, motion, man coverage and five-man rushes. Past the situation and both teams' seasons, each share moves 6 to 10 points from game to game. Tight ends come in for receivers and take a little of the gun with them, and man goes with five rushers. Little of it is written on the opponent: 1 to 2 points of share for a typical difference in how he defends the pass, blitzes, plays man or throws.
+
+**The trap in the real numbers.** Motion in every season, and man and the rushers from 2023, are counted by FTN's charters game by game, so both teams of one game move together (0.04 to 0.07 in share). The table takes that part out ("real, own").
+
+**The cause.** A team's system, its caller and its men set these shares, and the week's plan held only who to attack and who to help (and since the lane above the box, the backs and the shells). So a team showed the same thing whoever it played.
+
+**The fix** (`game/week.rs`, `WeekPlan`; `Plan::week`; the kickoff in `game/flow.rs`; sizes proposed, not confirmed). Before the call sheets are drafted, each coordinator reads the opponent's film (his blitzes, his man coverage, how much he throws) and his men (softer against the pass or the run, off the roster table), and then makes his week's own call on five leans: tight ends, the gun, motion, man and the blitz, wider the more creative he is. The leans sit on the log odds, so the down and the clock still rule. The sheets are drafted to the plan. A head coach's guideline shrinks the lean it covers by how firm it is, and your standing calls and answers steer last.
+
+**Results** (`AFM_GASH=file.csv match_check nfl 3000 7`, then `week_plan.py rows file.csv`; main a5781b7 > this lane):
+
+| a team's share from game to game, past both teams | before | after | real, own | real, all |
+|---|---|---|---|---|
+| three or more receivers | 0.013 | 0.071 | 0.095 | 0.095 |
+| two or more tight ends | 0.010 | 0.066 | 0.099 | 0.099 |
+| the gun or the pistol | 0.009 | 0.057 | 0.071 | 0.071 |
+| motion | 0.000 | 0.058 | 0.057 | 0.088 |
+| man coverage | 0.029 | 0.063 | 0.060 | 0.079 |
+| five or more rushers | 0.043 | 0.064 | 0.057 | 0.071 |
+| tight ends and the gun together | | -0.26 | -0.27 | |
+| three receivers and the gun | | +0.26 | +0.35 | |
+| man and five rushers | | +0.40 | +0.54 | |
+| the box, its spread in men | 0.139 | 0.140 | 0.139 | |
+| points a team game | 24.49 | 24.74 | 22.51 | |
+
+The averages hold: rush yards 120.5 > 121.0, net pass yards 227.2 > 228.3, plays 62.7 > 62.9, man 33.0% > 33.2%, five rushers 26.6% > 27.0%, motion 41.9% > 41.9%; three receivers 80.1% > 78.1% and two tight ends 12.7% > 14.8%, a little nearer real. The points are inside the noise of 3,000 games (0.2).
+
+No college or high school participation data exists, so both are read beside the NFL's (1,500 games, seed 7, before > after):
+
+| a team's share from game to game | FBS | high school |
+|---|---|---|
+| three or more receivers | 0.000 > 0.092 | 0.026 > 0.051 |
+| two or more tight ends | 0.016 > 0.090 | 0.006 > 0.053 |
+| the gun or the pistol | 0.011 > 0.076 | 0.015 > 0.048 |
+| motion | 0.006 > 0.067 | 0.000 > 0.042 |
+| man coverage | 0.033 > 0.058 | 0.000 > 0.059 |
+| five or more rushers | 0.060 > 0.072 | 0.052 > 0.062 |
+| points a team game | 25.12 > 25.10 | 22.08 > 22.07 |
+
+High school coordinators are less creative, so they change less.
+
+**Still different from real.**
+- The three-receiver, tight end and gun shares move less in points because the test league's NFL offenses live further from the middle: three receivers on 78% of these snaps (real 60%), two tight ends on 15% (31%). On the log odds, which is how the plan is sized, the spreads are real's (0.41 against 0.40 for receivers, 0.52 against 0.47 for tight ends, 0.32 against 0.32 for the gun), so they come up with the averages. The averages are the coordinators' own systems' (their own lane).
+- Real defenses play 1.2 points less man against an offense that uses more motion. The film keeps no motion, so nobody reads it.
+- Real offenses carry 0.22 to 0.33 of a game's groups and gun into the next game. Each plan here is new.
+
+## Your standing calls on defense (2026-12-23)
+
+**The cause.** A head coach who promised 95% two-high got it on 76% of the pass snaps, with or without the box plan. Two faults, both older than the run lanes of 22 December (it read 81% before them and 87% in November):
+- The promise closed 0.7 of the gap to it on each snap, before the last leans. So every lean off two-high (the look, today's runs, the box plan) came through at a third of its size, and each lane that added one took the promise down a little more. Closing the gap in full gave 87%.
+- The call sheet was drafted without the promise and then put its own coverage in the call's place. Without a sheet the same promise gave 84%. In rain, snow or wind the wet sheet turns every two-high call to Cover 3, so the promise was played on 31%.
+
+The same two faults held every other standing call on defense: single-high, robber and man promises, and the week's man share against a group. The week's five-man rush had two more of its own: it was a push on his habit, not a share, and a fifth of it went to simulated pressures, which send four. On offense the sheet was drafted without your promised leans, and a promise of no designed quarterback runs still ran 0.5%.
+
+**The fix** (`game/standing.rs`; how it works in `docs/reference/how-it-works/play-calling.md`). Standing calls are steered to last and in full, the sheet is drafted to them, and no sheet call that breaks one takes the place of one that keeps it. Snaps that need another call are named on the play log and stay his: the goal line, short yardage and, for all but two-high, protecting a lead. Sizes proposed, not confirmed: 5 points past a promise, at most 99%, and a game decided at `def_ease` 0.5.
+
+**Measured** (NFL test league, ten leagues of 24 games a row, seeds 80 to 89, before the merge with main f08fccb; your defense's pass snaps; the last column leaves out the snaps that stay his):
+
+| You ask for | Before | After | After, his snaps out | Points allowed, before and after | Yards allowed, before and after |
+|---|---|---|---|---|---|
+| nothing | 46.4% two-high | 46.4% | 47.6% | 20.75, 20.75 | 303.0, 303.0 |
+| 95% two-high | 75.7% | 95.4% | 98.5% | 22.40, 22.05 | 314.9, 314.7 |
+| 60% two-high | 58.5% | 65.6% | 67.6% | 22.50, 21.84 | 310.6, 311.8 |
+| 95% two-high in rain | 31.4% | 94.7% | 98% | 20.39 after | 297.1 after |
+| 80% single-high | 69.3% | 74.7% | 85% | 19.45, 21.70 | 291.4, 303.2 |
+| 30% robber | 18.2% | 26.6% | 35% | 21.91, 20.61 | 312.0, 297.1 |
+| 80% man (a promise) | 60.0% | 69.2% | 85% | 20.08, 20.53 | 282.0, 284.2 |
+| 80% man (the week's answer) | 56.1% | 64.2% | 79% | 20.48, 20.46 | 285.0, 279.5 |
+| 10% man | 18.6% | 14.4% | 10% | 22.73, 22.43 | 312.7, 324.2 |
+| five or more on 60% | 37.1% | 46.6% | 59% | 21.78, 20.77 | 303.5, 299.7 |
+| five or more on 5% | 14.4% | 7.4% | 6% | 21.11, 20.70 | 306.0, 301.1 |
+
+A row's points carry a standard error of about 0.7, so a before-and-after change carries about 0.9. The one change past two of them is 80% single-high (+2.3 points allowed, 11.8 yards): about one row in ten does that by luck, and more single-high than before may also cost a little. The defense still pays for what you ask of it: more two-high gives up more yards, more man fewer. Of the pass snaps, 1.7% are at the goal line, 3% short yardage and 17% to 22% protecting a lead (one of the two teams is often far ahead in the test league, and trailing teams throw). A game with no standing call is the same to the snap at the NFL, FBS and high school, dry and in rain, so AI teams' results stand.
+
 ## Screens and deep shots at every level (2026-12-22)
 
 **Real.** FBS teams throw for 7.29 yards an attempt and score 27.0 points a team game, with 10.4% of throws gaining 20 or more. `data/real-world/fbs_depth.json` (`scripts/fbs_depth.py`, cfbfastR 2022-25 and nflverse 2023-25) has how deep they throw by down, distance and field beside the NFL's. `AFM_DEPTH=1 match_check` prints the engine beside it.
@@ -6523,7 +6690,7 @@ Sizes proposed, not confirmed.
 - The runs: the run block, the second level and the open-field tackle (long runs).
 - Passing sizes read on the test league alone; the ones checked on a world's teams too stand.
 - The coaches' and staffs' tables (`call_values.csv`, `roster_values.csv`, `fit_values.csv`) and the value tables. The value measure still plays the old men (`fit/`), since its typical team is the engine's own.
-- The analysts' models: expected completions (`XCOMP`) sit 3.8 points over high school throws, 1.9 over FBS's and 1.1 over FCS's on men like a world's (NFL 0.1), so a career's CPOE reads low there; expected yards, pass rate and the fourth-down tables were fitted the same way.
+- The analysts' models: expected completions (`XCOMP`) sit 3.8 points over high school throws, 1.9 over FBS's and 1.1 over FCS's on men like a world's (NFL 0.1), so a career's CPOE reads low there; expected yards, pass rate and the fourth-down tables were fitted the same way. Expected completions, rush yards and yards after the catch were refitted on the new league with the college scoring lane (below); pass rate and the fourth-down tables are left.
 
 **Left.**
 - The engine's own typical men (`synthetic::typical`, `typical_starter`) are still the old shapes. They are part of how a career's games play, so they stay until the sizes move with them (`GAPS.md`).
@@ -6613,6 +6780,42 @@ The swing went because the check switched on and off with each opponent's film. 
 **Left.** NFL points were over real before and a world's clubs now score about one more a game. Sides far behind in the fourth quarter still throw 5 to 8 points too little and sides far ahead 4 points too much. The college table still counts scrambles as runs, since cfbfastR has no scramble flag, and is read by its four distance rows.
 
 Sizes proposed, not confirmed.
+
+## College runs, sacks and picks (2026-12-23)
+
+**Real.** FBS against FBS, 2023-24 (cfbfastR): 11.8 drives a team game at 2.13 points each, 5.17 yards a carry with 15.3% of runs stopped for nothing, 60.8% completed, 6.0% of dropbacks sacked, 2.6% of throws picked, 42.3% of plays a success. In a built world's games (seed 661) FBS teams scored 26.2 points (27.0 real), but by runs that gained 5.80 a carry, over 8.4% sacks and 1.9% picks.
+
+**The causes and the fixes:**
+- **The tackle fight read every level against the pros' mark.** Tackling counts six times what either of the runner's two skills does, so a typical college tackler was a weak pro and every fight ran long. The tackler's Tackling and the runner's Leg Drive and Elusiveness are read on the pros' scale now, against the level's typical man (`sim.rs`, `pro_gap`); strength and mass stay raw. The NFL doesn't move.
+- **Back screens came too late.** The passer had to reach the bottom of his drop, at 2.0 seconds, and the rush let through on purpose arrives at 2.1, so 15% of back screens were sacks. He throws once he feels a free man will be on him, sooner with more Pocket Presence (`scrimmage.rs`, `SCREEN_LEAD`, `SCREEN_FEEL`): 4.6% now.
+- **A world's passers were read against the test league's.** Seed 661's FBS starters sit 5 to 10 points under them on the mental ratings, so all of them were slow to see a blitz. Every read a passer makes sits about his own league's typical starter now (`roster_fit::typical_passer`), as the calls already did.
+- **A soft ball was as hard to hold as a bullet, and a flip missed as wide as a longer throw.** Real open men miss 4.5% of catchable screens and 10% of balls 5 to 9 yards downfield (FTN charting, NFL 2022-23); the engine's missed about 10% at any depth (`SOFT_BALL`, `SOFT_BEND`, `AIM_FLIP`).
+- **Picks had slid to 1.8% to 1.9% at every level** as later lanes helped the passer: `FREE_PICK` 0.3 to 0.48, `FRONT_PICK` 0.4 to 0.6.
+- `call_values.csv` and the expected completion, rush and yards-after-catch models are measured again, the models on the test league built like a world, so a career's CPOE centres on zero. The old table had the back screen off play action 5 yards too low, so staffs avoided it.
+
+**What it does** (`match_check` seed 5; main 998a942, then the lane over f08fccb, which has the day's other engine lanes in it: "Run or pass before the snap", the kneel fix, the new test league, "The box planned for each opponent", the one-on-one deep ball against Cover 1 and second and long; 2,000 games for the FBS worlds, 1,000 for the rest; the test leagues before are the section above's, on other seeds):
+
+| | points | real | yards a carry | real | sacks | picks a team game | real | completion | yards an attempt |
+|---|---|---|---|---|---|---|---|---|---|
+| FBS, world 661 | 26.2 > 24.4 | 27.0 | 5.80 > 5.19 | 5.17 | 8.4% > 5.8% | 0.60 > 0.81 | 0.80 | 58.2% > 59.5% | 7.24 > 7.10 |
+| FBS, world 451 | 27.7 > 25.6 | 27.0 | 5.79 > 5.20 | 5.17 | 7.3% > 5.4% | 0.62 > 0.83 | 0.80 | 58.8% > 60.0% | 7.38 > 7.19 |
+| FBS, world 659 | 27.9 > 25.7 | 27.0 | 5.91 > 5.31 | 5.17 | 8.0% > 5.7% | 0.56 > 0.83 | 0.80 | 58.1% > 59.5% | 7.50 > 7.29 |
+| FCS, world 661 | 30.5 > 25.6 | 26.5 | 6.61 > 5.60 | 5.10 | 7.9% > 5.4% | 0.59 > 0.87 | 0.83 | 58.4% > 59.6% | 7.46 > 6.92 |
+| High school, world 661 | 21.2 > 20.8 | 25.9 | 6.48 > 5.80 | | 10.7% > 6.4% | 0.45 > 0.63 | | 55.2% > 60.9% | 6.58 > 7.20 |
+| NFL, world 661 | 22.7 > 24.7 | 22.5 | 5.03 > 4.95 | 4.50 | 8.6% > 7.1% | 0.57 > 0.87 | 0.76 | 62.3% > 62.6% | 6.69 > 6.93 |
+| FBS test league | 26.7 > 24.9 | 27.0 | 5.64 > 4.97 | 5.17 | 7.7% > 5.9% | 0.78 | 0.80 | 59.9% > 59.7% | 7.19 |
+| NFL test league | 23.6 > 24.2 | 22.5 | 4.84 > 4.80 | 4.50 | 7.4% > 7.4% | 0.75 | 0.76 | 64.1% > 64.8% | 7.03 |
+
+World 661's FBS teams run 11.2 drives a team game (10.9 before; real 11.8) at 2.10 points (2.32; real 2.13) and succeed on 43.7% of plays (46.5%; real 42.3%).
+
+**Points at FBS fall 1 to 3 under real.** The easy runs stood in for things the engine is short of:
+- Long runs: 6.0% of runs go 15 or more (real 7.2%), 2.8% 20 or more (4.0%), 0.5% 40 or more (1.0%).
+- Kickoff returns average 17 yards in a world's college games (real 20.6), and touchdowns on them are a fifth of real, so drives start deeper.
+- Short yardage: third and 1 or 2 is converted 63% of the time (real 70%) and teams are stopped on fourth down 1.01 times a game (0.79), partly because they go for it more.
+- Pick sixes are half as common as real, and tied games are rare.
+- Passers throw 31 yards or more in the air on 7.2% of throws (real 4.0%) since the one-on-one deep ball, and 11 to 20 on 17.8% (19.4%).
+
+The typical men of every position but quarterback are still the test league's. Sizes proposed, not confirmed.
 
 ## The 2026 rule books and Texas's overtime (2026-12-22)
 

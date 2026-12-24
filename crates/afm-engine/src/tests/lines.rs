@@ -328,11 +328,12 @@ fn asked() -> Vec<String> {
         "money_tight",
         "new_baby",
         "nil_changed",
+        "sick_parent",
         "single_parent",
     ] {
         v.push(format!("recruit.bg.{b}"));
     }
-    for k in ["choice", "coach", "grad", "money", "snaps", "stage", "up"] {
+    for k in ["choice", "coach", "grad", "home", "money", "snaps", "stage", "up"] {
         v.push(format!("transfer.why.{k}"));
     }
     for k in ["starter", "backup"] {

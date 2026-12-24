@@ -20,7 +20,7 @@ use afm_engine::world::folk::persona::{Them, office};
 use afm_engine::world::folk::rules::RuleKind;
 use afm_engine::world::folk::scene::{Kind, Scene, Who};
 use afm_engine::world::folk::talks::{self, Line, PromiseTo, Subject};
-use afm_engine::world::folk::{self as folk, Team, boss, facts, juniors, network, staffing, ties};
+use afm_engine::world::folk::{self as folk, Team, bar_goals, boss, facts, juniors, network, staffing, ties};
 use afm_engine::world::front_office::planned;
 use afm_engine::world::staff::deals;
 use afm_engine::world::stay_seen::{self, Seer};
@@ -839,7 +839,7 @@ fn agenda(w: &World) -> Value {
         .goals
         .iter()
         .filter(|g| Team::run(w).is_some() && g.season >= season - 1)
-        .map(|g| json!({ "season": g.season, "words": upper_first(&g.kind.words(level)), "met": g.met }))
+        .map(|g| json!({ "season": g.season, "words": upper_first(&g.kind.words(level)), "met": g.met, "stretch": g.tier > 0, "tier": bar_goals::tier_words(g.tier) }))
         .collect();
     let (promises, closed) = ledger(w);
     let due: Vec<Value> =
@@ -1124,7 +1124,7 @@ fn player(w: &World, id: u32) -> Reply {
         "trust": trust.map(|t| json!({ "value": t, "words": trust_words(t) })),
         "ties": ties,
         "mentor": ties::mentor_of(w, id).and_then(|m| folk::person(w, m)).map(|j| folk::player_link(w, j)),
-        "life": folk::life::open_event(w, id),
+        "life": folk::life::known_event(w, id),
         "case": w.folk.courts.open_case(id),
         "out": out,
         "line": line,
@@ -1345,6 +1345,8 @@ fn boss_page(w: &World) -> Value {
                 "rows": w.folk.goals.iter().filter(|g| g.season == s).map(|g| json!({
                     "words": upper_first(&g.kind.words(level)),
                     "met": g.met,
+                    "stretch": g.tier > 0,
+                    "tier": bar_goals::tier_words(g.tier),
                     "now": if g.met.is_none() { Some(boss::goal_met(w, team, g.kind, s)) } else { None },
                     "deal": g.deal,
                 })).collect::<Vec<_>>(),

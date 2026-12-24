@@ -99,7 +99,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Make room
         run: .github/scripts/make-room.sh
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         run: cargo build --release --bin fit_check
@@ -117,7 +117,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Make room
         run: .github/scripts/make-room.sh
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool that sees the engine's reads
         run: cargo build --release -p afm-tools --features engine-reads --bin fit_check

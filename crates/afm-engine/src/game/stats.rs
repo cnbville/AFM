@@ -274,6 +274,10 @@ pub struct PlayRecord {
     /// never written.
     #[serde(skip)]
     pub families: [u8; 2],
+    /// Snapped from under center: the engine check's read of a team's looks
+    /// from week to week (`match_check`, `AFM_GASH`), never written.
+    #[serde(skip)]
+    pub under_center: bool,
     /// A practice drill's rep, not a team snap (`scrimmage::Drill::code`):
     /// 0 a team snap, 1 a 7-on-7, 2 a pass-rush one-on-one, 3 a receiver's
     /// one-on-one. Read when a practice is summed up, never written.
@@ -329,6 +333,12 @@ pub struct PlayRecord {
     /// on the same order as `rushed`.
     #[serde(default, skip_serializing_if = "is_zero_u16")]
     pub chips: u16,
+    /// Why the snap was the defensive coordinator's whatever his head coach
+    /// had promised or asked for (`standing`): the goal line, short yardage
+    /// or protecting a lead. None on most snaps, on kicks and on plays kept
+    /// before.
+    #[serde(default, skip_serializing_if = "super::standing::Excuse::is_none")]
+    pub excuse: super::standing::Excuse,
 }
 
 /// A designed run this long or longer keeps the block that sprang it
@@ -450,6 +460,7 @@ impl PlayRecord {
             in_man: 0,
             contain: 0,
             families: [0; 2],
+            under_center: false,
             drill: 0,
             contact: Vec::new(),
             moving: false,
@@ -461,6 +472,7 @@ impl PlayRecord {
             sprung: None,
             doubles: 0,
             chips: 0,
+            excuse: super::standing::Excuse::None,
         }
     }
 
@@ -735,6 +747,43 @@ pub mod facet {
     pub const SPECIAL: usize = 9;
 }
 
+/// The facet a penalty falls under: the job he had on the snap. The
+/// passer's passing, a blocker's blocking, a runner's running, a target's
+/// catching; on defense the rush, coverage or the run. A foul before the
+/// snap goes to blocking or the rush (most are linemen's); proposed, not
+/// confirmed.
+fn foul_facet(r: &PlayRecord, id: u32, team: usize) -> usize {
+    use facet::*;
+    let dropback = matches!(r.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble);
+    let kick = matches!(r.kind, PlayType::Punt | PlayType::Kickoff | PlayType::FieldGoal | PlayType::ExtraPoint)
+        || kick_no_play(r);
+    if kick {
+        SPECIAL
+    } else if team == r.offense {
+        if r.passer == Some(id) {
+            PASS
+        } else if let Some(b) = r.blocks.iter().find(|b| b.0 == id) {
+            if b.2 { PASS_BLOCK } else { RUN_BLOCK }
+        } else if r.carrier == Some(id) && r.kind == PlayType::Run {
+            RUSH
+        } else if dropback && r.target == Some(id) {
+            RECV
+        } else if dropback || r.kind == PlayType::NoPlay {
+            PASS_BLOCK
+        } else {
+            RUN_BLOCK
+        }
+    } else if r.kind == PlayType::NoPlay
+        || dropback && (r.pressures.contains(&id) || r.blocks.iter().any(|b| b.1 == id && b.2))
+    {
+        PASS_RUSH
+    } else if dropback {
+        COVERAGE
+    } else {
+        RUN_DEF
+    }
+}
+
 impl StatLine {
     pub fn add(&mut self, o: &StatLine) {
         macro_rules! add {
@@ -1000,20 +1049,24 @@ pub fn fg_band(d: f64) -> usize {
 /// weights read CPOE -0.2 to +2.0), and 2026-12-22 with the FBS passing lane
 /// (a screen's rushers no longer spoil the throw; the old weights read CPOE
 /// 0.0 to +0.7, and throws behind the line 3 to 5 points under what they
-/// complete).
+/// complete), and 2026-12-23 with the college scoring lane (a soft ball is
+/// easier to hold and a flip misses less; the old weights read CPOE +1.3 to
+/// +4.0) and on the test league built like a world, whose passers complete
+/// less than the old one's (on it the old league's fit read college CPOE
+/// -1.4 to -1.8).
 // Fitted weights: a refit can land one near a named constant.
 #[allow(clippy::approx_constant)]
 pub const XCOMP: [[f64; XCOMP_TERMS]; 5] = [
-    // High school: 21,730 throws, 61.1% complete.
-    [1.0490, -0.0399, -0.1864, -0.6390, -0.9899, -1.5339, -1.8246, -1.4917, -0.7599, -0.3153, -0.0720, -0.3981],
-    // FBS: 33,820 throws, 63.7%.
-    [1.2385, -0.0376, -0.1049, -0.7053, -1.0071, -1.3689, -1.7517, -1.7226, -1.0006, -0.5082, -0.3237, -0.4048],
-    // FCS: 32,393 throws, 62.7%.
-    [1.1398, -0.0217, -0.0568, -0.6009, -0.8998, -1.4717, -1.7973, -1.7490, -0.9374, -0.4486, -0.2323, -0.4327],
-    // Small colleges: 31,617 throws, 63.1%.
-    [1.1444, 0.0149, -0.0376, -0.6686, -1.0237, -1.5101, -1.8142, -2.0920, -0.8989, -0.3990, -0.2141, -0.4114],
-    // NFL: 36,839 throws, 66.9%.
-    [1.5039, -0.2249, -0.2012, -0.6596, -0.9658, -1.0431, -1.4412, -1.7677, -1.4513, -0.8199, -0.5655, -0.3500],
+    // High school: 25,631 throws, 65.4% complete.
+    [1.4866, -0.3260, -0.4316, -1.0604, -1.5657, -2.0288, -2.1756, -2.4959, -0.9139, -0.4155, -0.0404, -0.2503],
+    // FBS: 35,202 throws, 64.1%.
+    [1.4293, -0.2174, -0.2372, -0.8764, -1.2165, -1.4029, -1.6248, -1.8278, -1.1121, -0.5202, -0.3335, -0.5019],
+    // FCS: 35,534 throws, 63.2%.
+    [1.3801, -0.1723, -0.2891, -0.9280, -1.2373, -1.5269, -1.6668, -2.0538, -0.9090, -0.3829, -0.2013, -0.4166],
+    // Small colleges: 34,554 throws, 63.0%.
+    [1.3482, -0.1541, -0.2660, -0.9279, -1.3604, -1.5499, -1.6640, -1.9768, -0.8643, -0.2981, -0.0821, -0.4452],
+    // NFL: 37,585 throws, 68.7%.
+    [1.7361, -0.3796, -0.4139, -0.9606, -1.0576, -1.1326, -1.5030, -1.5797, -1.4956, -0.8254, -0.6347, -0.3921],
 ];
 
 /// How many terms the expected-completion model reads.
@@ -1122,6 +1175,9 @@ pub struct GameStats {
     /// (the receiver bracketed, the corner attacked; 0 none).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fired: Vec<(u8, u8, u32, u32)>,
+    /// The changes made to a lineup during the game (`pull`), both teams.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subs: Vec<super::pull::Note>,
 }
 
 /// A hit the officials flagged in a game (coach fire, item 4): what the
@@ -1162,6 +1218,27 @@ impl GameStats {
         self.players[team].entry(id).or_default()
     }
 
+    /// A foul on a touchdown, booked declined with the play, that the
+    /// scoring team then took on the try or the next kickoff: the play's
+    /// record (the last one with the flag), the man's line and his team's.
+    pub fn take_td_foul(&mut self, kind: FoulKind, team: usize, id: u32, yds: f64, why: &str) {
+        let Some(r) = self.plays.iter_mut().rev().find(|r| r.touchdown || r.defense_td) else { return };
+        let Some(p) = r.penalties.iter_mut().find(|p| p.0 == kind && p.1 == team && p.2 == id && !p.4) else { return };
+        (p.3, p.4) = (yds, true);
+        r.why = format!("{} {why}", r.why);
+        let f = foul_facet(r, id, team);
+        let l = self.line(team, id);
+        l.penalties += 1;
+        l.penalty_yds += yds;
+        l.grade_sum -= 0.8;
+        l.graded += 1;
+        let x = l.facets.get_or_insert_with(Default::default);
+        x[2 * f] -= 0.8;
+        x[2 * f + 1] += 1.0;
+        self.team[team].penalties += 1;
+        self.team[team].penalty_yds += yds;
+    }
+
     /// Book a play into the player lines and team totals. Every number
     /// here comes off the play record.
     pub fn book(&mut self, r: &PlayRecord) {
@@ -1183,41 +1260,8 @@ impl GameStats {
             x[2 * f] += g as f32;
             x[2 * f + 1] += 1.0;
         };
-        let dropback = matches!(r.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble);
         let kick = matches!(r.kind, PlayType::Punt | PlayType::Kickoff | PlayType::FieldGoal | PlayType::ExtraPoint)
             || kick_no_play(r);
-        // A penalty falls under the job he had on the snap: the passer's
-        // passing, a blocker's blocking, a runner's running, a target's
-        // catching; on defense the rush, coverage or the run. A foul before
-        // the snap goes to blocking or the rush (most are linemen's);
-        // proposed, not confirmed.
-        let foul_facet = |id: u32, team: usize| -> usize {
-            if kick {
-                SPECIAL
-            } else if team == o {
-                if r.passer == Some(id) {
-                    PASS
-                } else if let Some(b) = r.blocks.iter().find(|b| b.0 == id) {
-                    if b.2 { PASS_BLOCK } else { RUN_BLOCK }
-                } else if r.carrier == Some(id) && r.kind == PlayType::Run {
-                    RUSH
-                } else if dropback && r.target == Some(id) {
-                    RECV
-                } else if dropback || r.kind == PlayType::NoPlay {
-                    PASS_BLOCK
-                } else {
-                    RUN_BLOCK
-                }
-            } else if r.kind == PlayType::NoPlay
-                || dropback && (r.pressures.contains(&id) || r.blocks.iter().any(|b| b.1 == id && b.2))
-            {
-                PASS_RUSH
-            } else if dropback {
-                COVERAGE
-            } else {
-                RUN_DEF
-            }
-        };
         let scrimmage = matches!(r.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble);
         for &id in &r.on_field[0] {
             let l = self.line(o, id);
@@ -1240,7 +1284,7 @@ impl GameStats {
                 let l = self.line(team, id);
                 l.penalties += 1;
                 l.penalty_yds += yds;
-                let f = foul_facet(id, team);
+                let f = foul_facet(r, id, team);
                 let l = self.line(team, id);
                 grade(l, f, -0.8);
                 self.team[team].penalties += 1;

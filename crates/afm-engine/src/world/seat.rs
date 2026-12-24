@@ -2070,6 +2070,9 @@ impl World {
         // Your high school staff's slots, and coordinators linked to the
         // school's own coaches (coaching careers gap 4).
         super::hs_assistants::after_load(self);
+        // High school assistants on nobody's coaching tree join their head
+        // coach's.
+        super::staff::trees::after_load(self);
         let room = self.people.len() + self.people.len() / 3;
         self.people.shrink_to(room);
         // Each level's teams index its own list: a high school seat's
@@ -2095,6 +2098,8 @@ impl World {
         super::room_read::after_load(self);
         // What a first college season adds to a kid's film (lane RR1).
         super::spot_room::after_load(self);
+        // A portal market from before lane RR2 reads its public rooms.
+        super::recruiting::market_after_load(self);
         // A file from before lane RW2 reads each program's pipeline and head
         // coach as gaps.
         super::dev_gap::after_load(self);

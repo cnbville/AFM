@@ -11,8 +11,8 @@ use crate::player::Level;
 use crate::rng::Rng;
 use crate::training::seat::{SheetKind, SheetPlay};
 use crate::world::plans::{
-    CUT, DraftIn, Entry, Play, WET, YOURS, add_line, draft_sides, dsheet_calls, edit_line, kickoff_card, sheet_calls,
-    twin, wet_script,
+    BOX_MAX, CUT, DraftIn, Entry, Play, WET, YOURS, add_line, draft_sides, dsheet_calls, edit_line, kickoff_card,
+    sheet_calls, twin, wet_script,
 };
 
 fn sit(down: u8, togo: f64, yl: f64) -> Situation {
@@ -54,6 +54,7 @@ fn input() -> DraftIn {
         designs: Vec::new(),
         players: 11,
         kill: 0.0,
+        plan: Default::default(),
     }
 }
 
@@ -139,10 +140,23 @@ fn a_game_in_the_rain_opens_with_your_script() {
     assert_eq!(call.kind.is_run(), kind.is_run(), "your first scripted play: {:?} against {:?}", call.kind, kind);
 }
 
+/// Room for your play in a box your coordinators filled to the card's limit
+/// (a caller who mixes his calls does): their last play there comes off
+/// both versions, as you would cut it.
+fn make_room(off: &mut Vec<Entry>, k: u8) {
+    let count = |off: &[Entry], wet: u8| off.iter().filter(|e| e.k == k && e.marks & WET == wet).count();
+    while let Some(wet) = [0, WET].into_iter().find(|&wet| count(off, wet) >= BOX_MAX) {
+        println!("box {k}: {} dry plays, {} wet", count(off, 0), count(off, WET));
+        let last = off.iter().rposition(|e| e.k == k && e.marks & WET == wet).unwrap();
+        edit_line(off, last, "cut", true).unwrap();
+    }
+}
+
 #[test]
 fn an_addition_and_a_cut_hold_on_both_versions() {
     let (mut off, _) = yours();
     let k = sheet::key(sheet::FIRST, 1);
+    make_room(&mut off, k);
     // Added on the dry version: on the wet one too, with your mark.
     add_line(&mut off, k, 0, qb_power(), true).unwrap();
     let mine: Vec<&Entry> = off.iter().filter(|e| e.k == k && e.play == qb_power()).collect();
@@ -151,6 +165,7 @@ fn an_addition_and_a_cut_hold_on_both_versions() {
     assert!(mine.iter().any(|e| e.marks & WET != 0) && mine.iter().any(|e| e.marks & WET == 0));
     // Kept to one version: on that one only.
     let k2 = sheet::key(sheet::THIRD_SHORT, 2);
+    make_room(&mut off, k2);
     add_line(&mut off, k2, WET, qb_power(), false).unwrap();
     assert_eq!(off.iter().filter(|e| e.k == k2 && e.play == qb_power()).count(), 1);
     // A cut on the dry version is a cut on the wet one.
@@ -185,7 +200,9 @@ fn an_addition_and_a_cut_hold_on_both_versions() {
 #[test]
 fn your_play_on_the_card_was_practised_in_any_weather() {
     let (mut off, mut def) = yours();
-    add_line(&mut off, sheet::key(sheet::FIRST, 1), 0, qb_power(), true).unwrap();
+    let k = sheet::key(sheet::FIRST, 1);
+    make_room(&mut off, k);
+    add_line(&mut off, k, 0, qb_power(), true).unwrap();
     let card = Card {
         sheet: sheet_calls(&off, false, |_| None),
         wet: sheet_calls(&off, true, |_| None),

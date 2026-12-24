@@ -40,8 +40,8 @@ screens.school = async () => {
   const goals = x.goals.length
     ? x.goals.map((g) => {
         const done = g.met != null;
-        const pill = done ? (g.met ? '<span class="st-pill good">Met</span>' : '<span class="st-pill fs-warn">Missed</span>') : g.on_track ? '<span class="st-pill good">On track</span>' : '<span class="st-pill gold">Not yet</span>';
-        const small = [g.by, g.deal, g.prog].filter(Boolean).map(esc).join(" · ");
+        const pill = done ? (g.met ? '<span class="st-pill good">Met</span>' : g.stretch ? '<span class="st-pill gold">Not this year</span>' : '<span class="st-pill fs-warn">Missed</span>') : g.on_track ? '<span class="st-pill good">On track</span>' : '<span class="st-pill gold">Not yet</span>';
+        const small = [g.by, g.stretch ? g.tier : "", g.deal, g.prog].filter(Boolean).map(esc).join(" · ");
         return `<div class="fs-goal"><div><b>${esc(g.text)}</b><small>${small}</small></div>${pill}</div>`;
       }).join("")
     : stEmpty("", "The principal sets the year's goals in the start-of-year meeting, before school starts; the athletic director adds the program's numbers the week it does.");
@@ -306,6 +306,7 @@ screens.market = async () => {
   const fam = x.family;
   const known = (x.known || []).slice(0, 6).map((k) => `<div class="item"><span class="when">${esc(k.close)}</span><span><a class="link" data-go="coach" data-id="${k.id}">${esc(k.name)}</a> <span class="sub">· ${esc(k.now)}</span><br><small class="sub">${esc(k.how)}, ${esc(k.years)}</small></span></div>`).join("");
   const job = x.job;
+  const searched = q ? stFiltered("market", "No open job matches.", [`the search "${esc(f.q)}"`], () => { f.q = ""; }) : null;
   const none = `${f.show === "fits" ? "Nothing open of the kind you want right now." : "Nothing open right now."}<div class="fs-cycle">${x.cycle.map((c) => `<div><b>${esc(c.level)}</b><span>${esc(c.text)}</span></div>`).join("")}</div>`;
   return `<div class="pad">
     <div><div class="st-label">${esc(x.title)}${x.teaching_at ? ` · still teaching at ${esc(x.teaching_at)}` : ""}</div><div class="h1">Job market</div>
@@ -325,7 +326,7 @@ screens.market = async () => {
     </div>
     <div class="panel"><h2>Open jobs <small>${open.length} ${f.show === "all" ? "in all" : "of the kind you want"}${open.length > cap ? `, the first ${cap} by standing` : ""}</small></h2>
       <div class="filters">${stSwitch('aria-label="Show"', [["fits", "What you'd take"], ["all", "Every opening"]], f.show, { fs: "show" })}<input class="fs-q" id="fs-q" value="${esc(f.q)}" placeholder="Find a team or a job"></div>
-      ${rows ? `${stTable("", `<tr><th class="l">Team</th><th class="l">Job</th><th class="l">Pays</th><th class="l">Search</th><th class="l"></th></tr>`, rows)}${open.length > cap ? `<div class="st-actions"><button class="st-btn small glass" data-fs="more">Show ${numText(Math.min(250, open.length - cap))} more</button></div>` : ""}` : stEmpty("", none)}
+      ${rows ? `${stTable("", `<tr><th class="l">Team</th><th class="l">Job</th><th class="l">Pays</th><th class="l">Search</th><th class="l"></th></tr>`, rows)}${open.length > cap ? `<div class="st-actions"><button class="st-btn small glass" data-fs="more">Show ${numText(Math.min(250, open.length - cap))} more</button></div>` : ""}` : searched || stEmpty("", none)}
     </div>
     ${x.applied.length || x.log.length ? `<div class="grid2">
       <div class="panel"><h2>Your market so far</h2><div class="items">${x.log.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${esc(l.text)}</span></div>`).join("") || stEmpty("", "Nothing yet.")}</div></div>

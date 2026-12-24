@@ -56,7 +56,7 @@ pub fn fact_of(w: &World, p: &Promise) -> Option<Fact> {
         PromiseKind::Place(_) => Fact::Place,
         PromiseKind::Join(_) => Fact::Join,
         PromiseKind::Recruit(..) => Fact::Pledge,
-        PromiseKind::Position(_) => Fact::Position,
+        PromiseKind::Position(_) | PromiseKind::Move(_) => Fact::Position,
         PromiseKind::Usage => Fact::Usage,
         PromiseKind::Draft(_) => Fact::Drafted,
         PromiseKind::Help(_) => Fact::Help,
@@ -81,6 +81,8 @@ pub fn kind_of(part: &Part) -> Option<PromiseKind> {
         Fact::Place => PromiseKind::Place(a as u8),
         Fact::Join => PromiseKind::Join(a as u8),
         Fact::Pledge => PromiseKind::Recruit((a >> 8) as u8, (a & 0xFF) as u8),
+        // A new spot is one he plays by its day, his own one he keeps.
+        Fact::Position if part.when == When::By => PromiseKind::Move(a as u8),
         Fact::Position => PromiseKind::Position(a as u8),
         Fact::Usage => PromiseKind::Usage,
         Fact::Drafted => PromiseKind::Draft(part.n.round().clamp(1.0, 7.0) as u8),
@@ -115,7 +117,11 @@ pub fn part(w: &World, p: &Promise) -> Option<Part> {
     let games = promise::over_games(p.kind);
     let base = p.terms.base;
     let arg = match p.kind {
-        PromiseKind::Place(r) | PromiseKind::Join(r) | PromiseKind::Work(r) | PromiseKind::Position(r) => r as u16,
+        PromiseKind::Place(r)
+        | PromiseKind::Join(r)
+        | PromiseKind::Work(r)
+        | PromiseKind::Position(r)
+        | PromiseKind::Move(r) => r as u16,
         PromiseKind::Help(pos) => pos as u16,
         PromiseKind::Recruit(k, pos) => (k as u16) << 8 | pos as u16,
         PromiseKind::Booster(x) => Want::ALL.iter().position(|y| *y == x).unwrap_or(0) as u16,
@@ -135,7 +141,11 @@ pub fn part(w: &World, p: &Promise) -> Option<Part> {
         arg,
         mark: if fact == Fact::Drafted { Mark::AtMost } else { e.marks[0] },
         n,
-        when: if games { When::Games } else { When::On },
+        when: match p.kind {
+            _ if games => When::Games,
+            PromiseKind::Move(_) => When::By,
+            _ => When::On,
+        },
         from: if games { promise::opens(w, p.made, p.terms.by) } else { p.made },
         day: p.due,
         year: if fact == Fact::Drafted { draft_year(w, p.made) } else { 0 },
@@ -260,7 +270,24 @@ pub fn verdict(w: &World, p: &Promise, d: crate::calendar::Date) -> Option<Verdi
     // Read against the team it was made at (the seat, for one from before).
     let mut q = p.clone();
     q.team = team_of(w, p);
-    let done = judge::verdict(w, &q, &part, d.max(part.day)).unwrap_or(Done::Lapsed);
+    let done = match judge::verdict(w, &q, &part, d.max(part.day)) {
+        Some(x) => x,
+        // A move under way: its day waits for it (`judge::verdict`).
+        None if part.when == When::By => return None,
+        None => Done::Lapsed,
+    };
+    let him = if let PromiseTo::Player(id) = p.to { person(w, id) } else { None };
+    if let (Done::Broken(_), Some(i)) = (done, him) {
+        // The spot you gave your word on is the one he is learning.
+        if p.kind.spot().is_some_and(|pos| talks::learning(w, w.people[i].player.id, pos)) {
+            return None;
+        }
+        // His own side of it, as a promise read over his games has it: he
+        // missed what it hung on, so you're released.
+        if p.terms.cond != promise::Cond::None && promise::cond_now(w, i, p) == Some(false) {
+            return Some(Verdict::Released(0.0));
+        }
+    }
     Some(match done {
         Done::Kept => Verdict::Kept,
         Done::Broken(s) => Verdict::Broken(s as f64),

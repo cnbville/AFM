@@ -7,6 +7,7 @@ use afm_engine::tendencies::Style;
 use afm_engine::world::World;
 use afm_engine::world::coach::{GROUP_COUNT, Yours};
 use afm_engine::world::ethnicity::Ethnicity;
+use afm_engine::world::folk::Team;
 use afm_engine::world::infractions::Org;
 use afm_engine::world::seat::{Job, Profile, You};
 use serde_json::{Value, json};
@@ -530,6 +531,8 @@ pub fn options(w: &World) -> Value {
         // Data for the screen's age sums (your birth date against the world's day).
         "today_iso": afm_engine::calendar::iso(w.today),
         "year": w.today.year(),
+        // A summer world: the morning a pro job starts, once it has played on.
+        "pro_start": pro_start(w).map(afm_engine::calendar::iso),
         "backgrounds": BACKGROUNDS.iter().map(|b| {
             let (r, floor) = starting(b, None);
             let locked: f64 = r.iter().zip(&floor).filter(|(_, f)| **f > 1.0).map(|(v, _)| v).sum();
@@ -577,48 +580,32 @@ pub fn towns(w: &World, state: &str) -> Value {
     json!({ "towns": by.into_iter().map(|(t, s)| json!({ "town": t, "schools": s })).collect::<Vec<_>>() })
 }
 
-/// What a boss asks for while a ruling keeps his team out of the postseason
-/// (`infractions::arrive`), else what `usual` says: the job's file, Home and
-/// the welcome letter all ask it here.
-pub(crate) fn asked_of(w: &World, me: TeamRef, usual: impl FnOnce() -> String) -> String {
-    afm_engine::world::infractions::arrive::asked_instead(w, crate::counts::team(me)).unwrap_or_else(usual)
-}
-
-/// What the boss expects from a new head coach, in words, from how big the
-/// job is at its level and how last season went (proposed, not confirmed).
-pub(crate) fn college_expectation(rel: f64) -> &'static str {
-    match rel {
-        r if r > 0.85 => "Win the conference and reach the playoff. Anything less is a down year.",
-        r if r > 0.65 => "Contend for the conference title and reach the playoff within two years.",
-        r if r > 0.45 => "A winning season and a bowl game.",
-        r if r > 0.25 => "Show progress: a bowl game within three years.",
-        _ => "Compete, recruit and build. The board knows it's a long job.",
-    }
-}
-
-pub(crate) fn nfl_expectation(wins: u32, round: u32, patience: f64) -> String {
-    let base = match (wins, round) {
-        (_, r) if r >= 3 => "Win the Super Bowl: the roster is built for now.",
-        (w, _) if w >= 11 => "Win in the playoffs: the roster is built to contend.",
-        (w, _) if w >= 9 => "Make the playoffs.",
-        (w, _) if w >= 6 => "Get back over .500 and push for the playoffs.",
-        _ => "Rebuild through the draft.",
+/// What the boss expects of a head coach at this job, in words, from the
+/// program's bar (lane PB3 of `docs/design/program-bar.md`,
+/// `bar_goals::expectation`), and how patient an NFL owner is with it. The
+/// plain line where the team keeps no bar, and what he asks for instead
+/// while a ruling closes the postseason (`infractions::arrive`). The job's
+/// file, Home and the welcome letter all ask it here.
+pub(crate) fn expectation(w: &World, team: TeamRef) -> Option<String> {
+    let of = match team {
+        TeamRef::College(p) => Team::College(p),
+        TeamRef::HighSchool(h) => Team::High(h),
+        TeamRef::Nfl(t) => Team::Nfl(t),
+        TeamRef::Other(_) => return None,
     };
-    let owner = match patience {
-        p if p < 0.3 => " The owner is impatient.",
-        p if p > 0.7 => " The owner gives a new coach time.",
-        _ => "",
-    };
-    format!("{base}{owner}")
-}
-
-pub(crate) fn hs_expectation(prestige: f64, titles: u32) -> &'static str {
-    match prestige {
-        p if p > 0.8 || titles >= 5 => "Win the state title. The town expects a deep playoff run every year.",
-        p if p > 0.6 => "Make the playoffs and win a round or two.",
-        p if p > 0.4 => "A winning season and a playoff spot.",
-        _ => "Compete in your district and keep kids coming out for the team.",
+    if let Some(instead) = afm_engine::world::infractions::arrive::asked_instead(w, of) {
+        return Some(instead);
     }
+    let mut text = afm_engine::world::folk::bar_goals::expectation(w, of)
+        .unwrap_or_else(|| "Win more than you lose, and build something that lasts.".into());
+    if let TeamRef::Nfl(t) = team {
+        text.push_str(match w.clubs.get(t).map_or(0.5, |c| c.office.owner.patience) {
+            p if p < 0.3 => " The owner is impatient.",
+            p if p > 0.7 => " The owner gives a new coach time.",
+            _ => "",
+        });
+    }
+    Some(text)
 }
 
 /// Every head coaching job at a level, open to pick (section 8, topic 2),
@@ -654,6 +641,10 @@ pub fn jobs(w: &World, level: &str) -> Value {
     let mut v: Vec<(f64, Value)> = match level {
         "nfl" => {
             let cap = afm_engine::world::pro::money::price_cap(w.year);
+            // The next offseason's dates: this football year's draft is past
+            // on 1 January and in the summer.
+            let next = afm_engine::calendar::YearDates::new(w.year + 1);
+            let d = if d.draft[0].date < w.today { &next } else { d };
             let calendar = format!(
                 "The combine opens {}; free agency {}; the draft {}.",
                 date_text(d.combine_start),
@@ -664,28 +655,32 @@ pub fn jobs(w: &World, level: &str) -> Value {
                 .filter(|&t| w.clubs.get(t).is_some())
                 .map(|t| {
                     let club = &w.clubs[t];
-                    let last = w.nfl_seasons.iter().rev().find(|s| s.team == t);
+                    // The season the record is from: on 1 January it isn't
+                    // over, so its wins so far count and nobody has gone out.
+                    let last = w.nfl_seasons.iter().rev().find(|s| s.team == t && s.year == shown);
+                    let (won, lost, tied) = w.nfl_record(t);
+                    let running = last.is_none() && won + lost + tied > 0;
+                    let wins = last.map_or(if running { won } else { 8 }, |s| s.wins);
                     let titles: Vec<i32> = w.nfl_champions.iter().filter(|x| x.1 == t).map(|x| x.0).collect();
                     let room = cap + club.carryover - afm_engine::world::pro::payroll(w, t, w.year);
                     let mut j = base(TeamRef::Nfl(t));
                     j["conference"] = json!(crate::views::nfl_division(w, t).map(|n| &n[..3]));
                     j["division"] = json!(crate::views::nfl_division(w, t));
-                    j["playoffs"] = json!(last.map(|s| crate::views::NFL_ROUNDS[s.round.min(5) as usize]));
+                    j["playoffs"] = json!(match last {
+                        Some(s) => Some(crate::views::NFL_ROUNDS[s.round.min(5) as usize]),
+                        None => running.then_some("Season not over"),
+                    });
                     j["titles"] = json!(titles.len());
                     j["last_title"] = json!(titles.iter().max());
                     j["cap_room"] = json!(room.round());
+                    j["cap_year"] = json!(w.year);
                     j["coach"] = json!(coach(w.nfl[t].head_coach));
                     j["gm"] = json!({ "name": club.office.gm.name, "since": club.office.gm.since });
+                    j["expectation"] = json!(expectation(w, TeamRef::Nfl(t)));
                     j["cases"] = cases(Org::Club(t));
-                    j["expectation"] = json!(nfl_expectation(
-                        last.map_or(8, |s| s.wins),
-                        last.map_or(0, |s| s.round),
-                        club.office.owner.patience
-                    ));
                     j["calendar"] = json!(calendar);
                     j["sub"] = json!(crate::views::nfl_division(w, t).unwrap_or("NFL"));
-                    let wins = last.map_or(0.0, |s| s.wins as f64);
-                    (-(titles.len() as f64) * 0.01 - wins, j)
+                    (-(titles.len() as f64) * 0.01 - wins as f64, j)
                 })
                 .collect()
         }
@@ -762,9 +757,7 @@ pub fn jobs(w: &World, level: &str) -> Value {
                     j["titles"] = json!(s.state_titles);
                     j["private"] = json!(s.private);
                     j["coach"] = json!(coach(s.coach));
-                    j["expectation"] = json!(asked_of(w, TeamRef::HighSchool(s.id), || {
-                        hs_expectation(s.prestige, s.state_titles).to_string()
-                    }));
+                    j["expectation"] = json!(expectation(w, TeamRef::HighSchool(s.id)));
                     j["cases"] = cases(Org::School(s.id));
                     j["calendar"] = json!(calendar);
                     j["sub"] = json!(format!("{}, {} · {}", s.town, code, crate::views::hs_class(w, s.id)));
@@ -821,9 +814,7 @@ pub fn jobs(w: &World, level: &str) -> Value {
                         });
                     }
                     j["ad"] = json!(p.ad.as_ref().map(|a| json!({ "name": a.name, "since": a.since })));
-                    j["expectation"] = json!(asked_of(w, TeamRef::College(p.id), || {
-                        college_expectation(p.prestige_rel).to_string()
-                    }));
+                    j["expectation"] = json!(expectation(w, TeamRef::College(p.id)));
                     j["cases"] = cases(Org::Program(p.id));
                     j["grades"] = json!(grades);
                     j["titles"] = json!(p.titles);
@@ -992,10 +983,34 @@ fn profile(args: &Value) -> Profile {
     }
 }
 
+/// The morning a job with a pro club starts in a summer world: the next
+/// 1 January (summer start question 4, Cain 2026-12-18 and 23: "it was only
+/// meant to have NCAA on summer"). The NFL and the other pro leagues hire
+/// their coaches in the winter, so the world plays on to that day first
+/// (`jobs::play_on`) and the career starts from the played-on world. None in
+/// a world that stands on any other day: its jobs start that morning.
+pub fn pro_start(w: &World) -> Option<afm_engine::calendar::Date> {
+    (w.career.is_none() && afm_engine::world::staff::interim::summer(w))
+        .then(|| afm_engine::calendar::Date::ymd(w.today.year() + 1, 1, 1))
+}
+
+/// Whether the job the page picked (its `kind`, a ground zero club's too)
+/// can start on the world's day, or why not.
+pub(crate) fn starts_today(w: &World, job: &Value) -> Result<(), String> {
+    let kind = job.get("kind").and_then(Value::as_str).unwrap_or("");
+    match pro_start(w) {
+        Some(d) if matches!(kind.trim_start_matches("gz_"), "nfl" | "other") => {
+            Err(format!("Pro clubs hire in the winter: play this world on to {} first.", date_text(d)))
+        }
+        _ => Ok(()),
+    }
+}
+
 pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     if w.career.is_some() {
         return Err("This world already has a career. Open a library world to start another.".into());
     }
+    starts_today(w, args.get("job").unwrap_or(&Value::Null))?;
     let you = you_from(w, args)?;
     let t = crate::views::TeamRef::from_args(w, args.get("job").unwrap_or(&Value::Null))?;
     let job = match t {
