@@ -19,6 +19,7 @@ Object.assign(CRUMBS, { stathist: "Stat history", analytics: "Player analytics",
 const DT_LEVELS = [["college", "College"], ["nfl", "NFL"], ["hs", "High school"]];
 const dtSeg = (act, list, cur) => stSwitch("", list.map(([v, t]) => [v, esc(t)]), cur, { act });
 const dtSel = (k, list, cur, all) => stMenu(`data-act="dsel" data-k="${k}"`, [...(all != null ? [["", all]] : []), ...list], cur ?? "");
+const DT_AWARD_VIEWS = [["year", "By year"], ["award", "By award"], ["teams", "Honor teams"]];
 const dtWho = (r) => (r.linked ? playerLink(r.id, r.name) : esc(r.name));
 const dtEra = (e) => (e == null ? "" : `<span class="dt-era ${e >= 130 ? "hi" : e < 90 ? "lo" : ""}" title="Era: 100 is that season's average for a regular at his position">${e}</span>`);
 const dtSource = (line) => (line ? `<p class="dt-src">${esc(line)}</p>` : "");
@@ -235,11 +236,11 @@ screens.history = async (a) => {
   const tab = tabOf("htab", names, a);
   const key = HIST.find((h) => h[0] === tab)[1];
   const H = keep("history", {});
-  if (key !== "dconf" && key !== "dstate" && !(key === "awards" && H.amode === "award")) {
+  if (key !== "dconf" && key !== "dstate" && !(key === "awards" && (H.amode === "award" || H.amode === "teams"))) {
     const html = await dtCoreHistory(a);
     if (key !== "awards") return html;
-    // The Awards tab's two views.
-    return html.replace('<div class="tabbody"><div class="tbar">', `<div class="tabbody"><div class="tbar">${dtSeg("damode", [["year", "By year"], ["award", "By award"]], "year")}`);
+    // The Awards tab's three views.
+    return html.replace('<div class="tabbody"><div class="tbar">', `<div class="tabbody"><div class="tbar">${dtSeg("damode", DT_AWARD_VIEWS, "year")}`);
   }
   title("History", tab);
   let body = "";
@@ -252,10 +253,13 @@ screens.history = async (a) => {
     const x = await api("champions_more", { tab: "states", state: H.cstate || undefined });
     const rows = x.rows.filter((r) => !H.cclass || r.class === H.cclass);
     body = `<div class="tbar">${dtSel("h:cstate", x.states.map((c) => [c, STATE_NAMES[c] || c]), x.state)}${dtSel("h:cclass", x.classes, H.cclass, "Every class")}</div>${table("dtstate", [{ k: "year", t: "Year" }, { k: "class", t: "Class", l: true }, { k: "team", t: "Champion", l: true, f: (r) => teamChip(r.team, 20), v: (r) => r.team.name }, { k: "record", t: "Record", l: true }, { k: "coach", t: "Coach", l: true, f: coach, v: (r) => (r.coach ? r.coach.name : "") }], rows, { tools: false, empty: "No state champions kept yet." })}`;
+  } else if (H.amode === "teams") {
+    const x = await api("champions_more", { tab: "teams", year: H.tyear || undefined, vote: H.tvote || undefined });
+    body = `<div class="tbar">${dtSeg("damode", DT_AWARD_VIEWS, "teams")}${dtSel("h:tyear", x.years, x.year)}${dtSel("h:tvote", x.votes.map((v) => [v.key, v.name]), x.vote)}</div>${table("dthonor", [{ k: "team_no", t: "Team", l: true, f: (r) => esc(r.side), v: (r) => r.team_no }, { k: "pos", t: "Spot", l: true }, { k: "name", t: "Player", l: true, f: (r) => dtWho(r), v: (r) => r.name }, { k: "team", t: "School", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : ""), v: (r) => (r.team ? r.team.name : "") }], x.rows, { sort: null, tools: false, empty: "No teams named yet. Leagues name theirs in late November and early December, the All-America teams come out in December." })}`;
   } else {
     const x = await api("champions_more", { tab: "award", award: H.aname || undefined, award_level: H.alevel || undefined });
     const pick = stMenu('data-act="dsel" data-k="h:award" aria-label="Award"', x.awards.map((w) => [w.level + "|" + w.name, `${w.level} · ${w.name}`]), x.award_level + "|" + x.award);
-    body = `<div class="tbar">${dtSeg("damode", [["year", "By year"], ["award", "By award"]], "award")}${pick}</div>${table("dtaward", [{ k: "year", t: "Year" }, { k: "name", t: "Winner", l: true, f: (r) => dtWho(r), v: (r) => r.name }, { k: "pos", t: "Pos", l: true, f: (r) => esc(r.pos || "") }, { k: "team", t: "Team", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : ""), v: (r) => (r.team ? r.team.name : "") }], x.rows, { tools: false, empty: "Nobody has won it yet." })}`;
+    body = `<div class="tbar">${dtSeg("damode", DT_AWARD_VIEWS, "award")}${pick}</div>${table("dtaward", [{ k: "year", t: "Year" }, { k: "name", t: "Winner", l: true, f: (r) => dtWho(r), v: (r) => r.name }, { k: "pos", t: "Pos", l: true, f: (r) => esc(r.pos || "") }, { k: "team", t: "Team", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : ""), v: (r) => (r.team ? r.team.name : "") }], x.rows, { tools: false, empty: "Nobody has won it yet." })}`;
   }
   return `<div class="pad">${pageHead({ kicker: "The world's memory", title: "History", goto: gotoLine([["Stat history", "stathist"], ["Leaderboards", "leaders"]]) })}${pageTabs(tabs("htab", names, tab))}<div class="tabbody">${body}</div></div>`;
 };
@@ -545,7 +549,7 @@ function tdPower(x) {
   if (!p) return stEmpty("", "No rating for this team that season.");
   if (p.closing) return tdPanel("Closing power rating", `<p class="bigline"><b>${esc(p.closing.overall)}</b> · ${p.rank[0]} of ${p.rank[1]}</p><ul class="dt-plain"><li><span data-h8="PowerOff" tabindex="0">Offense</span><b>${esc(p.closing.off)}</b></li><li><span data-h8="PowerDef" tabindex="0">Defense</span><b>${esc(p.closing.def)}</b></li></ul>`, "PowerRtg");
   const o = p.odds;
-  const odds = o ? `<ul class="dt-plain"><li><span data-h8="ExpWins" tabindex="0">Expected wins</span><b>${esc(o.wins)}-${esc(o.losses)}</b></li>${x.level === "college" ? `<li><span data-h8="BowlOdds" tabindex="0">Bowl eligible</span><b>${esc(o.bowl)}</b></li>` : ""}${x.level !== "hs" ? `<li><span data-h8="LeagueOdds" tabindex="0">Wins its ${x.level === "nfl" ? "division" : "conference"}</span><b>${esc(o.league)}</b></li><li><span data-h8="PlayoffOdds" tabindex="0">Playoff</span><b>${esc(o.playoff)}</b></li><li><span data-h8="ByeOdds" tabindex="0">First-round bye</span><b>${esc(o.bye)}</b></li>` : `<li><span data-h8="WinningOdds" tabindex="0">Winning record</span><b>${esc(o.winning)}</b></li>`}</ul>` : "";
+  const odds = o ? `<ul class="dt-plain"><li><span data-h8="ExpWins" tabindex="0">Expected wins</span><b>${esc(o.wins)}-${esc(o.losses)}</b></li>${o.bowl ? `<li><span data-h8="BowlOdds" tabindex="0">Bowl eligible</span><b>${esc(o.bowl)}</b></li>` : ""}${x.level !== "hs" ? `<li><span data-h8="LeagueOdds" tabindex="0">Wins its ${x.level === "nfl" ? "division" : "conference"}</span><b>${esc(o.league)}</b></li><li><span data-h8="PlayoffOdds" tabindex="0">Playoff</span><b>${esc(o.playoff)}</b></li><li><span data-h8="ByeOdds" tabindex="0">First-round bye</span><b>${esc(o.bye)}</b></li>` : `<li><span data-h8="WinningOdds" tabindex="0">Winning record</span><b>${esc(o.winning)}</b></li>`}</ul>` : "";
   const now = `<p class="bigline"><b>${esc(p.now.overall)}</b> · ${p.rank[0]} of ${p.rank[1]} · from ${p.games} game${p.games === 1 ? "" : "s"}</p><ul class="dt-plain"><li><span data-h8="PowerOff" tabindex="0">Offense</span><b>${esc(p.now.off)}</b></li><li><span data-h8="PowerDef" tabindex="0">Defense</span><b>${esc(p.now.def)}</b></li>${p.preseason ? `<li><span data-h8="Projection" tabindex="0">Preseason projection</span><b>${esc(p.preseason.overall)}</b></li>` : ""}<li><span>Home field</span><b>${esc(p.home)} points</b></li></ul>`;
   const coming = p.coming.length ? tdTable(["Date", "Opponent", "Margin", "Win chance"], p.coming.map((g) => [esc(g.date), `${g.home ? "" : g.neutral ? "vs " : "at "}${g.opp ? teamA(g.opp) : "?"}`, esc(g.margin), `<b>${esc(g.chance)}</b>`]), ["", "", "", "WinChance"], { pin: 2 }) : stEmpty("", "No games left to play.");
   return `<div class="td-grid">${tdPanel("Power rating", now, "PowerRtg")}${tdPanel("Odds", odds, "ExpWins")}</div>${tdPanel("Coming games", coming, "WinChance")}<p class="muted small">Ratings from scores alone, the schedule and home field taken out; results land within ${esc(p.sigma)} points of the ratings about two times in three.</p>`;
@@ -649,7 +653,7 @@ function tlPower(x) {
     { k: "def", t: "Def", h8: "PowerDef", v: (r) => parseFloat(r.now.def), f: (r) => esc(r.now.def) },
     { k: "pre", t: "Preseason", h8: "Projection", v: (r) => (r.preseason ? r.preseason.v : null), f: (r) => esc(r.preseason ? r.preseason.overall : "") },
     { k: "wins", t: "Exp. wins", h8: "ExpWins", v: pc("wins"), f: (r) => esc(r.odds ? `${r.odds.wins}-${r.odds.losses}` : "") },
-    ...(x.level === "college" ? [odd("bowl", "Bowl", "BowlOdds")] : []),
+    ...(p.rows.some((r) => r.odds && r.odds.bowl) ? [odd("bowl", "Bowl", "BowlOdds")] : []),
     ...(x.level !== "hs" ? [odd("league", x.level === "nfl" ? "Division" : "League", "LeagueOdds"), odd("playoff", "Playoff", "PlayoffOdds"), odd("bye", "Bye", "ByeOdds")] : [odd("winning", "Winning", "WinningOdds")]),
   ];
   return table("tlpower", cols, p.rows.map((r) => ({ ...r, mine: r.team && r.team.mine })), { sort: null, pin: 2 }) + `<p class="muted small">Ratings from scores, the schedule and home field (${esc(p.home)} points); early in a season the preseason projection counts as three games. The odds play the rest of the season out 2,000 times.</p>`;

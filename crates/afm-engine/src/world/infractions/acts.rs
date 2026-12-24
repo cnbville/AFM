@@ -66,7 +66,7 @@ fn careless(m: &Makeup) -> f64 {
     (-1.2 * Makeup::z(m.professionalism)).exp().min(LEAN_CAP)
 }
 
-fn coach_lean(w: &World, c: usize) -> f64 {
+pub(super) fn coach_lean(w: &World, c: usize) -> f64 {
     lean(&makeup::makeup(w, Them::Coach(c)))
 }
 
@@ -75,7 +75,7 @@ fn coach_lean(w: &World, c: usize) -> f64 {
 /// again).
 const HOT: f64 = 1.5;
 
-fn hot(w: &World, coach: Option<usize>) -> f64 {
+pub(super) fn hot(w: &World, coach: Option<usize>) -> f64 {
     match coach {
         Some(c) if crate::world::staff::hot_seat::on(w, c) => HOT,
         _ => 1.0,
@@ -89,7 +89,7 @@ fn hot(w: &World, coach: Option<usize>) -> f64 {
 const RIVAL_PUSH: f64 = 0.3;
 
 /// Programs with a donor who pays, by conference.
-fn conference_payers(w: &World) -> HashMap<String, u32> {
+pub(super) fn conference_payers(w: &World) -> HashMap<String, u32> {
     let mut m: HashMap<String, u32> = HashMap::new();
     for p in &w.programs {
         if p.era.rogue.is_some() {
@@ -99,7 +99,7 @@ fn conference_payers(w: &World) -> HashMap<String, u32> {
     m
 }
 
-fn rivals_push(w: &World, j: usize, payers: &HashMap<String, u32>) -> f64 {
+pub(super) fn rivals_push(w: &World, j: usize, payers: &HashMap<String, u32>) -> f64 {
     let prog = &w.programs[j];
     let mut n = payers.get(&prog.conference).copied().unwrap_or(0);
     if prog.era.rogue.is_some() {
@@ -166,7 +166,7 @@ fn ncaa(d: Division) -> bool {
 }
 
 /// Your program, when you run it: an assistant's staff acts like any other.
-fn your_program(w: &World) -> Option<usize> {
+pub(super) fn your_program(w: &World) -> Option<usize> {
     match Team::run(w) {
         Some(Team::College(j)) => Some(j),
         _ => None,
@@ -231,13 +231,13 @@ const STAFF_TIE: f64 = 0.5;
 
 /// A donor's own lean to pay: low honesty and a meddler's want for a say
 /// push him, and so does his bond with the school.
-fn donor_lean(d: &crate::world::capital::donors::Donor) -> f64 {
+pub(super) fn donor_lean(d: &crate::world::capital::donors::Donor) -> f64 {
     let z = |v: f32| (v as f64 - 10.0) / 10.0;
     ((-3.0 * z(d.honesty) + 2.0 * z(d.meddling)).exp() * (0.5 + d.affinity as f64)).min(LEAN_CAP)
 }
 
 /// What a donor can pay a year, in 2026 dollars.
-fn pot_of(d: &crate::world::capital::donors::Donor, year: i32) -> f64 {
+pub(super) fn pot_of(d: &crate::world::capital::donors::Donor, year: i32) -> f64 {
     (PAYER_SHARE * d.capacity / crate::world::capital::donors::dollars(year)).min(PAYER_POT_MAX)
 }
 
@@ -945,41 +945,6 @@ fn nil_inducement(w: &World, i: usize, j: usize, gross: f64, gained: Gain, k: u6
         a.what.push("a collective's deal tied to his coming".into());
     }
     a
-}
-
-/// A deal NIL Go refused that wasn't moved into the revenue share: the
-/// program's donor who pays covers it outside NIL Go, when his money
-/// reaches.
-pub(crate) fn refused_paid(
-    w: &mut World,
-    i: usize,
-    j: usize,
-    coll: f64,
-    r: &crate::world::nil_bid::Review,
-    gained: Gain,
-) {
-    if !r.denied || your_program(w) == Some(j) {
-        return;
-    }
-    let unpaid = coll - r.cleared - r.moved;
-    if unpaid < 600.0 {
-        return;
-    }
-    let Some((donor, pot)) = w.programs[j].era.rogue.as_ref().and_then(|x| x.donor.map(|d| (d, x.pot))) else {
-        return;
-    };
-    if pot < unpaid {
-        return;
-    }
-    let id = w.people[i].player.id;
-    let mut a = Act::new(w, RuleId::UnclearedDeal, Org::Program(j), Party::Donor(donor));
-    a.other = Some(Party::Player(id));
-    a.there = vec![Party::Collective(j)];
-    a.head = w.programs[j].head_coach;
-    a.dollars = unpaid;
-    a.gained = gained;
-    a.what.push("the part NIL Go refused, paid outside it".into());
-    act(w, a);
 }
 
 /// A transfer reached before he entered is tampering: by the staff that

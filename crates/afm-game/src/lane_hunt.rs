@@ -132,13 +132,14 @@ fn deadline(w: &World, h: &Hunt, k: usize) -> String {
             None => format!("He signs in February {}.", p.class_of),
         },
         Seat::Club => {
-            let dy = sc::public::draft_year(w);
+            let window = sc::public::Window::of(w);
+            let dy = window.year;
             if p.stage == Stage::Declared {
                 format!("The {dy} draft.")
-            } else if dy - p.class_of >= 3 {
+            } else if window.holds(w, k) {
                 format!("Eligible for the {dy} draft, if he declares.")
             } else {
-                format!("Eligible from the {} draft.", p.class_of + 3)
+                format!("Eligible from the {} draft.", window.next_draft(w, k))
             }
         }
         Seat::School => {
@@ -233,6 +234,7 @@ fn bank(w: &World, h: &Hunt) -> Value {
                 "promise": t.and_then(|t| t.nil),
                 "promise_coll": t.and_then(|t| t.nil_coll),
                 "two_pots": afm_engine::world::ncaa::two_pots(w.today),
+                "offer_word": afm_engine::world::front_office::college::offer_word(w, h.team),
                 "nil_era": afm_engine::world::ncaa::nil_open(&w.programs[h.team], w.today.year()),
             })
         }

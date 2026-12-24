@@ -24,14 +24,16 @@
 //!   the room: the rest of the season off, coaching on, or stepping down
 //!   (`staff::step_away_coach`).
 //! - **His household** (`household`): his drawn family, and how his moves
-//!   have treated it, replayed from his stints on your household's rules
+//!   have treated it, replayed from his stints on your household's sizes
 //!   (`market::move_family`: a move costs it 0.2, 0.15 more with a teenager
 //!   at home and 0.15 less going home; each year in one place gives 0.06
-//!   back).
+//!   back). The house moves when a job is past a drive from it, in the same
+//!   state too (`staff::moves`).
 //! - **His family on a move** (`family_pull`): a teenager's last years of
 //!   high school, a wife whose work doesn't move or who has built a life
 //!   where they are, a household still settling in, children who live with
-//!   their mother. Read by every offer he weighs (`staff::weigh_offer`, a
+//!   their mother, each by the miles: nothing for a job he can drive to.
+//!   Read by every offer he weighs (`staff::weigh_offer`, a
 //!   new head coach bringing his staff, your own offers in
 //!   `hiring::weigh`).
 //!
@@ -46,6 +48,7 @@ use crate::rng::Rng;
 use crate::world::World;
 use crate::world::coach::{Coach, Employer, Job, Role};
 use crate::world::data::Division;
+use crate::world::staff::moves;
 
 /// An AI coach's stress (lane CL7), kept on his working part
 /// (`coach::Work::strain`): the reading, the last weeks' readings for the
@@ -108,10 +111,10 @@ pub const COACH_ON: f32 = 0.05;
 /// A few days in the hospital first (as yours: chest pains, home 5 days).
 pub const HOSPITAL_DAYS: i32 = 5;
 
-/// What his family weighs on a move that takes it to another state, in the
-/// prestige points an offer is weighed in (`staff::weigh_offer`): a child
+/// What his family weighs on a move that takes it from its house
+/// (`staff::moves`, all of it from 75 miles), in the prestige points an offer is weighed in (`staff::weigh_offer`): a child
 /// at home who'd be a junior or senior in high school, a sophomore, one
-/// starting high school; a wife who has lived in the state four years or
+/// starting high school; a wife who has lived there four years or
 /// more (`ROOTED_YEARS`); her work that doesn't move (`Work::travels`); a
 /// household not settled since the last move (its mood under
 /// `UNSETTLED_MOOD`); his children living with their mother. Sized
@@ -190,8 +193,10 @@ pub struct Household {
     /// 0-1: how the household feels about where it is (your household's
     /// rules: `FamilyLife::mood`).
     pub mood: f32,
-    /// The state the family lives in, and the year it came there.
+    /// The state the family lives in, the job its house is near, and the
+    /// year it came there.
     pub state: Option<usize>,
+    pub near: Option<Employer>,
     pub since: i32,
     /// The times his work moved the family.
     pub moves: u32,
@@ -238,49 +243,37 @@ pub fn household(w: &World, c: usize) -> Household {
     let with_him = u < FATHER_HOME + FATHER_SHARED;
     // His wife at work (lane CL2: 70% of wives work) and what she does.
     let work = if yp::works(true, &mut r) { Some(yp::work_for(true, &mut r)) } else { None };
-    let mut h = Household { married, kids, with_him, mood: 0.62, state: None, since: w.year, moves: 0, work };
-    // His stints in order and the job he holds: each place the family
-    // lived. Another league's season doesn't move it (`market::family_words`).
-    let stints = co.history.iter().map(|s| (s.employer, s.from)).chain(co.job.map(|j| (j.employer, j.since)));
+    let mut h =
+        Household { married, kids, with_him, mood: 0.62, state: None, near: None, since: w.year, moves: 0, work };
+    // Each house his work moved the family to (`moves::houses`). Another
+    // league's season doesn't move it (`market::family_words`).
     let home = co.home_state;
-    let mut first = true;
-    for (e, from) in stints {
-        if matches!(e, Employer::Other(_)) {
-            continue;
-        }
-        let to = place(w, e, from);
-        if to.is_none() {
-            continue;
-        }
-        if first {
+    moves::houses(w, c, |house| {
+        let (to, from) = (Some(house.spot.state), house.since);
+        if h.state.is_none() {
             // The first place: settled at home, else just moved.
-            first = false;
-            h.state = to;
-            h.since = from;
             h.mood = if home.is_none() || to == home { 0.62 } else { 0.5 };
-            continue;
-        }
-        if to == h.state {
-            continue;
-        }
-        // Years in one place settle a household.
-        let years = from - h.since;
-        if years > 0 {
-            h.mood = (h.mood + 0.06 * years as f32).min(0.95);
-        }
-        // A move costs a household that moves: more with a teenager at
-        // home, less going home.
-        let had = married_in(w, c, from) || h.kids.iter().any(|&b| b <= from && h.at_home(b, from));
-        if had {
-            let teen = h.kids.iter().any(|&b| (14..=17).contains(&(from - b)) && h.at_home(b, from));
-            let going_home = home.is_some() && to == home;
-            h.mood =
-                (h.mood - 0.2 - if teen { 0.15 } else { 0.0 } + if going_home { 0.15 } else { 0.0 }).clamp(0.05, 1.0);
-            h.moves += 1;
+        } else {
+            // Years in one place settle a household.
+            let years = from - h.since;
+            if years > 0 {
+                h.mood = (h.mood + 0.06 * years as f32).min(0.95);
+            }
+            // A move costs a household that moves: more with a teenager at
+            // home, less going home.
+            let had = married_in(w, c, from) || h.kids.iter().any(|&b| b <= from && h.at_home(b, from));
+            if had {
+                let teen = h.kids.iter().any(|&b| (14..=17).contains(&(from - b)) && h.at_home(b, from));
+                let going_home = home.is_some() && to == home && h.state != home;
+                h.mood = (h.mood - 0.2 - if teen { 0.15 } else { 0.0 } + if going_home { 0.15 } else { 0.0 })
+                    .clamp(0.05, 1.0);
+                h.moves += 1;
+            }
         }
         h.state = to;
+        h.near = Some(house.job);
         h.since = from;
-    }
+    });
     let years = w.year - h.since;
     if years > 0 {
         h.mood = (h.mood + 0.06 * years as f32).min(0.95);
@@ -289,9 +282,10 @@ pub fn household(w: &World, c: usize) -> Household {
 }
 
 /// What his family weighs on a job at `to` (lane CL7), in prestige points,
-/// with why in words: nothing when the job doesn't move the family
-/// (the same state, another league's season, or he is out of work and
-/// wants one).
+/// with why in words, by how much of its life the move uproots
+/// (`moves::uproots`): nothing when the job doesn't move the family (he can
+/// drive to it, another league's season, or he is out of work and wants
+/// one).
 pub(crate) fn family_pull(w: &World, c: usize, to: Employer) -> Vec<(f64, String)> {
     if !pull_on() {
         return Vec::new();
@@ -305,11 +299,11 @@ fn family_parts(w: &World, c: usize, to: Employer) -> Vec<(f64, String)> {
     if co.job.is_none() || matches!(to, Employer::Other(_)) {
         return Vec::new();
     }
-    let h = household(w, c);
-    let there = place(w, to, w.year);
-    if there.is_none() || there == h.state {
+    let u = moves::uproots(w, c, to);
+    if u <= 0.0 || place(w, to, w.year).is_none() {
         return Vec::new();
     }
+    let h = household(w, c);
     let year = w.year;
     let mut out = Vec::new();
     // The child at home closest to graduating, if one is in high school or
@@ -327,7 +321,10 @@ fn family_parts(w: &World, c: usize, to: Employer) -> Vec<(f64, String)> {
     }
     if h.married {
         if year - h.since >= ROOTED_YEARS {
-            let place = h.state.and_then(|s| w.states.get(s)).map_or("there", |s| super::facts::state_name(&s.code));
+            // Their town when the job is in the same state, else the state.
+            let state = h.state.and_then(|s| w.states.get(s)).map(|s| super::facts::state_name(&s.code).to_string());
+            let town = h.near.filter(|_| h.state == place(w, to, year)).and_then(|e| moves::town(w, e, h.since));
+            let place = town.or(state).unwrap_or_else(|| "their town".into());
             out.push((-ROOTED, format!("his wife has built a life in {place}")));
         }
         if h.work.is_some_and(|j| !j.travels()) {
@@ -338,6 +335,9 @@ fn family_parts(w: &World, c: usize, to: Employer) -> Vec<(f64, String)> {
         }
     } else if !h.with_him && h.kids.iter().any(|&b| (0..=17).contains(&(year - b))) {
         out.push((-KIDS_AWAY, "a move puts him farther from his children".to_string()));
+    }
+    for part in &mut out {
+        part.0 *= u;
     }
     out
 }

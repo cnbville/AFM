@@ -1,7 +1,11 @@
-//! History's new tabs (items 23-25): every winner of one award, conference
-//! champions by year, and state champions by state and class.
+//! History's new tabs (items 23-25): every winner of one award, the honor
+//! teams by season, conference champions by year, and state champions by
+//! state and class.
 
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
+use afm_engine::world::data::Division;
+use afm_engine::world::honor_teams as ht;
 use afm_engine::world::hs_playoffs;
 use serde_json::{Value, json};
 
@@ -12,6 +16,7 @@ pub fn more(w: &World, args: &Value) -> Value {
     match args.get("tab").and_then(Value::as_str).unwrap_or("conferences") {
         "states" => states(w, args),
         "award" => award(w, args),
+        "teams" => honor_teams(w, args),
         _ => conferences(w, args),
     }
 }
@@ -87,6 +92,91 @@ fn states(w: &World, args: &Value) -> Value {
         "state": code,
         "states": w.states.iter().map(|x| x.code.as_str()).collect::<Vec<_>>(),
         "classes": classes,
+        "rows": rows,
+    })
+}
+
+/// One season's honor teams (final college pass, piece 27): a division's
+/// All-America teams or a league's, first team first. A season from before
+/// the teams were kept shows the first All-America team alone.
+fn honor_teams(w: &World, args: &Value) -> Value {
+    // Every team by season and vote: (division, not the nation's, league).
+    type Vote = (Division, bool, String);
+    struct Row {
+        year: i32,
+        vote: Vote,
+        team: u8,
+        spot: (usize, String),
+        id: u32,
+        name: String,
+        program: Option<usize>,
+    }
+    let mut all: Vec<Row> = Vec::new();
+    for (&id, h) in &w.stats.honors {
+        for n in &h.named {
+            let year = n.year as i32;
+            let league = if n.nation {
+                String::new()
+            } else {
+                ht::league_of(w, n.program as usize, year).unwrap_or("Conference").to_string()
+            };
+            all.push(Row {
+                year,
+                vote: (n.division, !n.nation, league),
+                team: n.team,
+                spot: if n.returner { (99, "Returner".into()) } else { (n.pos.index(), n.pos.name().into()) },
+                id,
+                name: h.name.clone(),
+                program: Some(n.program as usize),
+            });
+        }
+        for &(year, d) in h.all_america.iter().filter(|x| !h.named.iter().any(|n| n.nation && n.year as i32 == x.0)) {
+            let line = w.stats.career(id).iter().rev().find(|r| r.year as i32 == year).map(|r| (r.pos, r.program));
+            let pos = line.map(|l| l.0).or(h.pos);
+            all.push(Row {
+                year,
+                vote: (d, false, String::new()),
+                team: 1,
+                spot: pos.map_or((98, String::new()), |p| (p.index(), p.name().into())),
+                id,
+                name: h.name.clone(),
+                program: line.map(|l| l.1 as usize),
+            });
+        }
+    }
+    let mut years: Vec<i32> = all.iter().map(|r| r.year).collect();
+    years.sort_unstable_by(|a, b| b.cmp(a));
+    years.dedup();
+    let asked = args.get("year").and_then(|y| y.as_i64().or_else(|| y.as_str()?.parse().ok()));
+    let year = asked.map(|y| y as i32).filter(|y| years.contains(y)).or(years.first().copied()).unwrap_or(w.year);
+    all.retain(|r| r.year == year);
+    let mut votes: Vec<Vote> = all.iter().map(|r| r.vote.clone()).collect();
+    votes.sort();
+    votes.dedup();
+    let key = |v: &Vote| format!("{}|{}", v.0.name(), v.2);
+    let picked = args.get("vote").and_then(Value::as_str);
+    let vote = votes.iter().find(|v| Some(key(v).as_str()) == picked).or(votes.first()).cloned();
+    all.retain(|r| Some(&r.vote) == vote.as_ref());
+    all.sort_by(|a, b| (a.team, &a.spot, &a.name, a.id).cmp(&(b.team, &b.spot, &b.name, b.id)));
+    let rows: Vec<Value> = all
+        .iter()
+        .map(|r| {
+            json!({
+                "team_no": r.team, "side": upper_first(&format!("{} team", ht::team_word(r.team))), "pos": r.spot.1,
+                "id": r.id, "name": r.name, "linked": views::person_index(w, r.id).is_some(),
+                "team": r.program.map(|p| views::team_brief(w, TeamRef::College(p))),
+            })
+        })
+        .collect();
+    json!({
+        "tab": "teams",
+        "year": year,
+        "years": years,
+        "vote": vote.as_ref().map(key),
+        "votes": votes.iter().map(|v| {
+            let name = if v.1 { ht::league_team(&v.2) } else { "All-America".into() };
+            json!({ "key": key(v), "name": format!("{} · {name}", v.0.name()) })
+        }).collect::<Vec<_>>(),
         "rows": rows,
     })
 }

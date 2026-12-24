@@ -8,7 +8,7 @@ use crate::calendar::date_text;
 use crate::calendar::{Date, Weekday};
 use crate::world::folk::Team;
 use crate::world::folk::boss::{self, GoalKind};
-use crate::world::folk::scene::Kind;
+use crate::world::folk::scene::{self, Kind};
 use crate::world::ground::campaign::{self, Slot, Spring, goals};
 use crate::world::{Stage, World};
 
@@ -94,9 +94,9 @@ fn a_spring_runs_from_the_ads_talk_to_the_verdict() {
         .position(|x| x.kind == Kind::BossMeeting && x.c == campaign::talk::CODE)
         .expect("his talk is set");
     assert_eq!(w.folk.scenes[k].date, s.talk);
-    let mut sc = w.folk.scenes.remove(k);
+    let id = w.folk.scenes[k].id;
     w.today = s.talk;
-    boss::open(&mut w, &mut sc);
+    let sc = scene::open(&mut w, id).unwrap();
     assert!(!sc.docs.is_empty(), "his motives on the table");
     let codes: Vec<u32> = sc.picks.iter().map(|p| p.code).collect();
     for c in [60, 61, 62, 64] {
@@ -104,12 +104,10 @@ fn a_spring_runs_from_the_ads_talk_to_the_verdict() {
     }
     let before = boss::trust(&w, team);
     // Ask why first (the goal stays on the table), then take each as set.
-    let why = sc.picks.iter().find(|p| p.code == 64).unwrap().clone();
-    boss::answer(&mut w, &mut sc, 64, &why);
+    let mut sc = scene::answer(&mut w, id, 64).unwrap();
     assert!(!sc.done && sc.picks.iter().all(|p| p.code != 64));
     while !sc.done {
-        let take = sc.picks.iter().find(|p| p.code == 60).unwrap().clone();
-        boss::answer(&mut w, &mut sc, 60, &take);
+        sc = scene::answer(&mut w, id, 60).unwrap();
     }
     assert!(boss::trust(&w, team) > before, "agreeing builds a little trust");
     let ad: Vec<_> = w.ground.campaign.goals.iter().filter(|h| h.slot == Slot::Ad).cloned().collect();

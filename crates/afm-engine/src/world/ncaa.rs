@@ -421,6 +421,13 @@ pub fn aid_kept(prog: &Program, season: i32) -> bool {
         || (season >= 2015 && prog.division == Division::FBS && prog.power_conference(season))
 }
 
+/// What a program's offer to a recruit is, by its name: a scholarship where
+/// it gives them, a roster place where it gives none (Division III, the Ivy
+/// League, the service academies: `no_aid_words`).
+pub fn offer_word(prog: &Program, season: i32) -> &'static str {
+    if no_aid_words(prog, season).is_none() { "scholarship" } else { "roster place" }
+}
+
 /// Why a program gives no athletic scholarships in a season, in the staff's
 /// words for the screens, or None where it gives them (`aid`; Division III
 /// gives none at all).
@@ -621,10 +628,13 @@ const FCS_SHARE: f64 = 0.044;
 /// revenue share this money year (item 11): the room under the cap. A
 /// Power 4 school already shares the whole cap (football's 75% and the
 /// other sports' 25%), so it has none; a Group of 5 or opted-in FCS school
-/// sharing far less has the rest of the cap, less what moved already.
+/// sharing far less has the rest of the cap, less what moved already. A
+/// winter's deal pays from next July, when a Power 4 school shares that
+/// year's whole cap too: read against this year's share, the cap's yearly
+/// growth looked like room.
 pub fn share_room(prog: &Program, year: i32, rules: &crate::calendar::ChangeState) -> f64 {
     let Some(cap) = revenue_cap(rules, year) else { return 0.0 };
-    if !shares_revenue(prog, year) {
+    if !shares_revenue(prog, year) || prog.division == Division::FBS && prog.power_four() {
         return 0.0;
     }
     (cap - prog.collective.school / FOOTBALL_SHARE - prog.collective.moved).max(0.0)

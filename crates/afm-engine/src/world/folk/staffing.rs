@@ -841,7 +841,7 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
                 potential: super::coach_look::potential_in(w, &x, c).0,
                 hours: look.map_or(0.0, |l| l.film + l.talk),
                 asks: super::hiring::ask(w, c, role),
-                exit: deals::exit_owed(w, c, role),
+                exit: deals::exit_for(w, c, emp, role),
                 blocked,
                 outside,
             }
@@ -1132,25 +1132,30 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
     if w.folk.staff.interviewed.len() > 60 {
         w.folk.staff.interviewed.remove(0);
     }
-    if s.step >= 2 {
+    interview_goes_on(w, s, code);
+    if asked(s) >= QUESTIONS_EACH {
         s.outcome.push(format!("You interviewed {name}. Your read of him is sharper: his page shows it."));
         s.end();
-    } else {
-        let used = s.lines.iter().filter(|l| l.by == 1).count();
-        let all = [
-            (60, "Ask about his scheme"),
-            (61, "Ask about a difficult player"),
-            (62, "Ask where he recruits"),
-            (63, "Ask what he wants"),
-        ];
-        for (code2, label) in all.iter() {
-            if *code2 != code && s.picks.iter().all(|p| p.code != *code2) && used < 3 {
-                s.pick(*code2, *label, "Ask", "calm", "");
-            }
-        }
-        meet_pick(w, s, c, role);
-        s.pick(69, "Thank him and wrap it up", "End", "calm", "");
     }
+}
+
+/// What you can ask a candidate (`interview_open`), and how many of them an
+/// interview has time for.
+const QUESTIONS: std::ops::RangeInclusive<u32> = 60..=63;
+const QUESTIONS_EACH: usize = 3;
+
+/// How many of the questions you have asked: the ones off the table.
+fn asked(s: &Scene) -> usize {
+    QUESTIONS.count() - s.picks.iter().filter(|p| QUESTIONS.contains(&p.code)).count()
+}
+
+/// The interview after an answer: the questions you haven't asked, the
+/// booster's lunch while you owe him one, and the goodbye.
+fn interview_goes_on(w: &World, s: &mut Scene, used: u32) {
+    s.keep_table(used);
+    s.picks.retain(|p| p.code != 69);
+    meet_pick(w, s, s.a as usize, role_from(s.b));
+    s.pick(69, "Thank him and wrap it up", "End", "calm", "");
 }
 
 /// Gives an assistant a raise (keeps a promise of one).
@@ -1659,7 +1664,7 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, _picked: &Pick) {
         Kind::Interview if code == 68 => {
             let c = s.a as usize;
             super::backers::meet(w, s, c);
-            s.picks.retain(|p| p.code != 68);
+            interview_goes_on(w, s, code);
         }
         Kind::Interview if code == 69 => {
             s.outcome.push(format!("You interviewed {}.", w.coaches[s.a as usize].name));

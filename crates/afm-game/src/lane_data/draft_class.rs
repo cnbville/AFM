@@ -599,7 +599,7 @@ fn work_out(w: &World, who: &[usize], season: i32, year: i32) -> Vec<(u32, Line)
     let could: HashSet<u32> = w
         .people
         .iter()
-        .filter(|p| matches!(p.stage, Stage::College | Stage::Declared) && year - p.class_of >= 3)
+        .filter(|p| matches!(p.stage, Stage::College | Stage::Declared) && public::old_enough(p, year))
         .map(|p| p.player.id)
         .collect();
     let src = deep::src(w, Tier::College, season, since, &format!("draft_class {year}"), &|s| could.contains(&s.id));

@@ -196,11 +196,12 @@ fn college(w: &mut World, d: Date) {
 fn clubs(w: &mut World, d: Date) {
     let dy = sc::public::draft_year(w);
     let seed = seed(w);
+    let window = sc::public::Window::of(w);
     let mut cands: Vec<(usize, f64)> = w
         .people
         .iter()
         .enumerate()
-        .filter(|(_, p)| p.stage == Stage::College && dy - p.class_of >= 3 && p.pro.is_none())
+        .filter(|&(i, _)| window.holds(w, i))
         .filter_map(|(i, p)| p.cal.draft_read.map(|r| (i, r.score)))
         .collect();
     if cands.is_empty() {
