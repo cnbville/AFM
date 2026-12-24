@@ -1,6 +1,6 @@
 # The NFL scouting season
 
-Design round opened 2026-12-24 by Cain's "agreed" to opening it (player visits, agent calls, making the case for a pick). **Everything here is proposed, not confirmed, until Cain answers the four questions in section 12.** Nothing is built.
+Design round opened 2026-12-24 by Cain's "agreed" to opening it (player visits, agent calls, making the case for a pick). **Cain agreed the same day ("agree on all") to the design's four choices (section 12).** Sizes are proposed, not confirmed, until each lane measures them. The screens are drawn before anything is built.
 
 It answers two earlier notes. On 2026-11-15 Cain kept Ground to college because he was "planning on doing a seperate NFL update" (`ground.md`, scope). On 2026-12-24 his Codex work brought a working mock-up of a Detroit scouting season (his own folder; the review is in the project folder at `afm/nfl-draft-data-review/`). Its Draft data screen (PR 1502) and its draft rules (PR 1518) are already on main. This is the rest.
 
@@ -107,7 +107,7 @@ You pick a school, not a player. A day there covers everyone who can be drafted 
 
 ## 9. Goals and the verdict
 
-In February you set two or three goals with your director ("an early-down end", "one Day 3 man off our own ground"). They are judged as section 12's third answer says, with a why on each. As at college the verdict moves your owner's trust and your staff a little and never fires you on its own.
+In February you set two or three goals with your director ("an early-down end", "one Day 3 man off our own ground"). They are judged at the final cuts, with a why on each. As at college the verdict moves your owner's trust and your staff a little and never fires you on its own.
 
 ## 10. Screens
 
@@ -130,12 +130,12 @@ One thread each, in this order. Sizes get set and measured in each lane.
 
 **What this waits on.** AI boards still don't weigh production enough and the public read still leans on hidden potential. That is being fixed with Gen 2 player development, not here. A case may cite production from day one.
 
-## 12. Questions for Cain
+## 12. Cain's four answers (2026-12-24, "agree on all")
 
-1. Does the NFL get its own Ground, laid out like college's (map, weekly meeting, leads, goals), or one Draft page? Pick: its own Ground.
-2. Who makes the pick at a club where the GM has the final say? Today you always do, though your GM tells you on day one that the say is his. Pick: you always pick (Q1, 2026-10-10: GM and head coach in one), and his line on day one is corrected.
-3. When is your scouting season judged? Pick: at the final cuts, with the three-year look-back staying as it is.
-4. Do you argue your case live in the April meeting, or file it and get the notes back? Pick: live, with the one or two men most against it.
+1. **The NFL gets its own Ground,** laid out like college's: map, weekly meeting, leads, goals.
+2. **You always make the pick,** also at a club where the GM has the final say (Q1, 2026-10-10: GM and head coach in one). His line on day one, that the say is his, gets corrected (`folk/takeover.rs`; lane NF7).
+3. **Your scouting season is judged at the final cuts.** The three-year look-back stays as it is.
+4. **You argue your case live in the April meeting,** with the one or two men most against it.
 
 ## 13. Real facts used
 
