@@ -19,6 +19,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use super::award_vote::SpotSeason;
 use super::college::CollegeSeason;
 use super::data::Division;
 use super::pro::honors::{film_weight, stats_value};
@@ -209,6 +210,16 @@ fn impact(nation: bool, team: u8) -> f64 {
     }
 }
 
+/// One man's season before the voters read it.
+struct Season {
+    id: u32,
+    program: usize,
+    spot: SpotSeason,
+    /// His opponents' average strength.
+    faced: f64,
+    returns: f64,
+}
+
 /// One man's season as the voters read it.
 struct Cand {
     id: u32,
@@ -222,8 +233,7 @@ struct Cand {
 /// A division's season, read together: everyone who played half his team's
 /// games or more.
 fn candidates(w: &World, cs: &CollegeSeason, division: Division) -> Vec<Cand> {
-    // Position, stats, film, how much film counts, schedule, returns.
-    let mut raw: Vec<(u32, usize, Position, f64, f64, f64, f64, f64)> = Vec::new();
+    let mut raw: Vec<Season> = Vec::new();
     if cs.on_engine {
         for (&id, b) in &cs.book {
             let Some(pos) = b.pos else { continue };
@@ -237,8 +247,8 @@ fn candidates(w: &World, cs: &CollegeSeason, division: Division) -> Vec<Cand> {
             } else {
                 0.0
             };
-            let faced = b.opp_strength / b.games as f64;
-            raw.push((id, b.program, pos, stats_value(l, pos), l.grade_sum, film_weight(pos), faced, returns));
+            let spot = (pos, stats_value(l, pos), l.grade_sum, film_weight(pos));
+            raw.push(Season { id, program: b.program, spot, faced: b.opp_strength / b.games as f64, returns });
         }
     } else {
         // The stand-in keeps no stat lines: how each starter played in the
@@ -246,21 +256,28 @@ fn candidates(w: &World, cs: &CollegeSeason, division: Division) -> Vec<Cand> {
         for p in &w.people {
             if p.stage == Stage::College
                 && p.last_role == Some(PlayingTime::Starter)
-                && let (Some(c), Some(v)) = (p.college, p.last_performance.get())
-                && w.programs[c].division == division
+                && let (Some(program), Some(v)) = (p.college, p.last_performance.get())
+                && w.programs[program].division == division
             {
-                raw.push((p.player.id, c, p.player.position, v, 0.0, 0.0, 0.0, 0.0));
+                let spot = (p.player.position, v, 0.0, 0.0);
+                raw.push(Season { id: p.player.id, program, spot, faced: 0.0, returns: 0.0 });
             }
         }
     }
-    raw.sort_unstable_by_key(|c| c.0);
-    let teams = raw.iter().map(|c| c.1).collect::<BTreeSet<_>>().len();
-    let seasons: Vec<_> = raw.iter().map(|c| (c.2, c.3, c.4, c.5)).collect();
+    raw.sort_unstable_by_key(|s| s.id);
+    let teams = raw.iter().map(|s| s.program).collect::<BTreeSet<_>>().len();
+    let seasons: Vec<SpotSeason> = raw.iter().map(|s| s.spot).collect();
     let reads = super::award_vote::against_spot(&seasons, teams);
-    let usual = raw.iter().map(|c| c.6).sum::<f64>() / raw.len().max(1) as f64;
+    let usual = raw.iter().map(|s| s.faced).sum::<f64>() / raw.len().max(1) as f64;
     raw.iter()
         .zip(reads)
-        .map(|(c, r)| Cand { id: c.0, program: c.1, pos: c.2, read: r + VOTE_SCHEDULE * (c.6 - usual), returns: c.7 })
+        .map(|(s, r)| Cand {
+            id: s.id,
+            program: s.program,
+            pos: s.spot.0,
+            read: r + VOTE_SCHEDULE * (s.faced - usual),
+            returns: s.returns,
+        })
         .collect()
 }
 
