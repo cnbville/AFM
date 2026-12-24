@@ -304,10 +304,8 @@ fn nfl_seat(w: &World, k: usize, t: usize) -> Option<Line> {
     let today = w.today;
     match p.stage {
         Stage::HighSchool | Stage::PrepSchool | Stage::College => {
-            // Three years out of high school, and declared by January's
-            // deadline (the draft after it otherwise).
-            let next = if today <= w.dates.declare_deadline { w.year + 1 } else { w.year + 2 };
-            let year = next.max(p.class_of + 3);
+            // The first draft he can still be in.
+            let year = afm_engine::world::scouting::public::Window::of(w).next_draft(w, k);
             let y = YearDates::new(year);
             let junior = p.college.is_some_and(|c| w.programs[c].division == Division::JUCO);
             let can = if junior {

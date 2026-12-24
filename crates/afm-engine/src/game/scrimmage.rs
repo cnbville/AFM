@@ -875,6 +875,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         caught: -9.0,
         tend_memo: super::sim::tend_memo(),
         reach_memo: super::sim::reach_memo(),
+        ways: Default::default(),
+        ways_of: None,
     };
     // The CFL's fifth receiver reads as the tight end in a set without one.
     let find = |r: ORole| {
@@ -3387,10 +3389,17 @@ const FORCE_WIDE: f64 = 4.0;
 /// of 10-19 (46.8%), and 11% of the runs that reached 10 went on to 20 (real
 /// 21.8%, nflverse 2024). Sizes measured with `sim.rs`'s `SHUFFLE`,
 /// `SQUARE_UP` and `CARRY_PACE` on the NFL test league (proposed, not
-/// confirmed).
+/// confirmed). The alley was still 9.75 yards deep and came at 0.85 of his
+/// speed once the back was 4.75 past the line, so too many runs reached 8 to
+/// 12 yards and died there on a man waiting for them (college long runs,
+/// 2026-12-24: 10 or more on 12.4% of the backs' runs on a world's NFL clubs
+/// in October, real 10.4%). Now he runs the alley as a real one does: he
+/// fits at 7.75, attacks once the back is 2.75 past the line and comes at
+/// full speed (10 or more 10.5%). The run he misses has fewer men behind it
+/// (`sim.rs`, `REACT`).
 const FIT_LAST: (f64, f64, f64) = (7.0, 13.0, 0.3);
 const FIT_AWAY: (f64, f64, f64) = (6.5, 12.0, 0.4);
-const FIT_ALLEY: (f64, f64, f64) = (4.75, 9.75, 0.85);
+const FIT_ALLEY: (f64, f64, f64) = (2.75, 7.75, 1.0);
 const FIT_DOWNHILL: f64 = 0.1;
 /// A back rolled down into the box comes to his fit at this share.
 const BOX_SHARE: f64 = 0.6;

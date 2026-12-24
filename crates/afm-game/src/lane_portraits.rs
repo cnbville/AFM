@@ -15,9 +15,12 @@
 //!   asks again. Off empties the waiting list;
 //! - `portraits_limit {usd}`: the monthly limit;
 //! - `portraits_due {most}`: the next men whose drawn heads the page should
-//!   draw and send, the best players first;
-//! - `portraits_ask {id, data, again}`: his drawn head, put on the waiting
-//!   list. `again` repeats one that may have been paid for;
+//!   draw and send, the best players first; `{id}` the one man whose request
+//!   may have been paid for, to repeat it;
+//! - `portraits_ask {id, for, data, again}`: his drawn head, put on the
+//!   waiting list. `for` is the picture `portraits_due` named, so a head
+//!   drawn before another save was opened is not taken for somebody else's.
+//!   `again` repeats one that may have been paid for;
 //! - `portraits_go_on`: go on after a stop;
 //! - `portrait {id}`: his portrait for the player page; `portraits {ids}`:
 //!   the small ones for a list.
@@ -27,13 +30,19 @@
 //! portrait due, and going back to an older save finds the older one. One
 //! portrait stands for his headshots with that team for 4 years (`stand_in`).
 //! It shows only while he is on your team.
+//!
+//! An NFL club holds 90 men until the final cuts, so before them only the
+//! men it would keep are due (`Safe`), and a practice squad, which changes
+//! every week, waits until a man makes the 53.
 
 use std::collections::HashSet;
 
-use afm_ai::portraits::{Book, DOLLAR, End, Folder, Job, LIMIT_MOST, PRICE, PicId, RESERVE, SIZE, State, now};
+use afm_ai::portraits::{Book, DOLLAR, End, Folder, Job, LIMIT_MOST, PRICE, PicId, RESERVE, SIZE, State, faking, now};
 use afm_ai::{month_now, spend::usd};
-use afm_engine::numbers::money_full;
+use afm_engine::numbers::{money_full, num};
+use afm_engine::world::front_office::roster::{self, Cut};
 use afm_engine::world::looks::{Looks, Photo, PhotoTeam};
+use afm_engine::world::pro::Status;
 use afm_engine::world::{Person, World, counts};
 use serde_json::{Value, json};
 
@@ -130,6 +139,74 @@ fn wanted(w: &World, i: usize, at: PhotoTeam) -> Option<Photo> {
     w.photos(p).pop().filter(|ph| ph.team == at)
 }
 
+/// Which of your men are sure enough of their place to pay for.
+enum Safe {
+    /// A college roster: every man on it.
+    All,
+    /// An NFL club before the final cuts: the 53 your staff would keep
+    /// today, with your own cut plan over it. It moves as camp goes, so a
+    /// man on the edge can still be paid for and cut.
+    Projected(HashSet<usize>),
+    /// An NFL club from the final cuts on: the 53 and the reserve list, and
+    /// once the regular season is over no man whose deal ends with it.
+    Cuts { over: bool },
+}
+
+impl Safe {
+    fn of(w: &World, at: PhotoTeam) -> Safe {
+        let PhotoTeam::Nfl(t) = at else { return Safe::All };
+        if roster::cuts_made(w) {
+            return Safe::Cuts { over: w.today >= w.dates.black_monday };
+        }
+        let plan = &w.front_office.roster.plan;
+        let of = |i: usize| plan.iter().find(|x| x.0 == w.people[i].player.id).map(|x| x.1);
+        let (rank, staff, _) = roster::staff_cut(w, t);
+        Safe::Projected(
+            rank.into_iter()
+                .map(|x| x.0)
+                .filter(|&i| match of(i) {
+                    Some(c) => c == Cut::Keep,
+                    None => staff.contains(&i),
+                })
+                // A deal that ends before camp is not a place on the 53.
+                .filter(|&i| signed_for(w, i, w.year))
+                .collect(),
+        )
+    }
+
+    fn has(&self, w: &World, i: usize) -> bool {
+        match self {
+            Safe::All => true,
+            Safe::Projected(v) => v.contains(&i),
+            Safe::Cuts { over } => {
+                w.people[i].pro.as_ref().is_some_and(|c| matches!(c.status, Status::Roster | Status::Reserve))
+                    && (!over || signed_for(w, i, w.dates.season + 1))
+            }
+        }
+    }
+
+    /// What the `n` others wait for, for the screen.
+    fn why(&self, n: usize) -> String {
+        if n == 0 {
+            return String::new();
+        }
+        let (one, others) = (n == 1, num(n as i64));
+        let wait = if one { "waits" } else { "wait" };
+        match self {
+            Safe::All => String::new(),
+            Safe::Projected(_) => format!("{others} more {wait} for a new deal or the final cuts."),
+            Safe::Cuts { over: false } => format!("{others} on the practice squad {wait} for a place on the 53."),
+            Safe::Cuts { over: true } => format!("{others} more {wait} for a new deal or a place on the 53."),
+        }
+    }
+}
+
+/// Whether an NFL man's deal runs through this league year.
+fn signed_for(w: &World, i: usize, year: i32) -> bool {
+    let c = w.people[i].pro.as_ref();
+    c.and_then(|c| c.contract.as_ref()).is_some_and(|k| k.last_year() >= year)
+}
+
 /// Your men and the headshot each needs a picture for, the best players
 /// first by your staff's read, so a limit that runs out leaves out the ones
 /// you see least.
@@ -159,12 +236,19 @@ fn shown(w: &World, p: &Person, f: &Folder) -> Option<PicId> {
 /// was cut, traded or left before his turn is not paid for, and another
 /// career's men wait until it is opened again (they are due there still).
 fn tidy(w: &World, f: &Folder) {
+    if f.waiting().is_empty() {
+        return;
+    }
     let wanted: HashSet<PicId> = match team(w) {
-        Ok((t, at)) => views::roster_people(w, t)
-            .into_iter()
-            .filter_map(|i| Some(stand_in(w, &w.people[i], &self::wanted(w, i, at)?)))
-            .flatten()
-            .collect(),
+        Ok((t, at)) => {
+            let safe = Safe::of(w, at);
+            views::roster_people(w, t)
+                .into_iter()
+                .filter(|&i| safe.has(w, i))
+                .filter_map(|i| Some(stand_in(w, &w.people[i], &self::wanted(w, i, at)?)))
+                .flatten()
+                .collect()
+        }
         Err(_) => HashSet::new(),
     };
     f.keep_waiting(|id| wanted.contains(id));
@@ -173,7 +257,11 @@ fn tidy(w: &World, f: &Folder) {
 /// Your men sorted by where their portraits stand.
 #[derive(Default)]
 struct Standing {
+    /// The men who have a portrait or are to get one now.
     men: usize,
+    /// The men who wait for a surer place (`Safe`), and what for.
+    later: usize,
+    why: String,
     have: usize,
     waiting: usize,
     /// Asked for once and maybe paid, with no picture (person indexes).
@@ -211,16 +299,24 @@ fn waiting(f: &Folder) -> HashSet<PicId> {
 
 fn standing(w: &World, t: TeamRef, at: PhotoTeam, f: &Folder, book: &Book) -> Standing {
     let waiting = waiting(f);
+    let safe = Safe::of(w, at);
     let mut s = Standing::default();
     for (i, shot) in men(w, t, at) {
+        let stands = stands(w, &w.people[i], &shot, f, &waiting, book);
+        // One he has already stays his.
+        if !matches!(stands, At::Have) && !safe.has(w, i) {
+            s.later += 1;
+            continue;
+        }
         s.men += 1;
-        match stands(w, &w.people[i], &shot, f, &waiting, book) {
+        match stands {
             At::Have => s.have += 1,
             At::Waiting => s.waiting += 1,
             At::Maybe(_) => s.maybe.push(i),
             At::Due => s.due.push(i),
         }
     }
+    s.why = safe.why(s.later);
     s
 }
 
@@ -255,6 +351,8 @@ fn status(g: &Game) -> Reply {
         "waiting": waiting,
         "worker": state,
         "note": book.as_ref().err(),
+        // The pretend service: nothing is paid (the browser build).
+        "pretend": faking(),
     });
     let Some(w) = g.world.as_ref() else { return Ok(v) };
     v["team"] = match team(w) {
@@ -266,7 +364,10 @@ fn status(g: &Game) -> Reply {
                 "can": true,
                 "name": team_name(w, t),
                 "agreed": set.agreed.contains(&team_key(w, at)),
+                "key": team_key(w, at),
                 "men": s.men,
+                "later": s.later,
+                "later_why": s.why,
                 "have": s.have,
                 "waiting": s.waiting,
                 "due": s.due.len(),
@@ -350,16 +451,19 @@ fn due(g: &Game, args: &Value) -> Reply {
     tidy(w, &f);
     let s = standing(w, t, at, &f, &Book::read(&f.book())?);
     let most = args["most"].as_u64().unwrap_or(6).min(24) as usize;
+    let men: Vec<usize> = match args["id"].as_u64() {
+        Some(id) => s.maybe.iter().copied().filter(|&i| w.people[i].player.id as u64 == id).collect(),
+        None => s.due.iter().copied().take(most).collect(),
+    };
     let colors = team_colors(w, t);
-    let next: Vec<Value> = s
-        .due
-        .iter()
-        .take(most)
-        .map(|&i| {
+    let next: Vec<Value> = men
+        .into_iter()
+        .filter_map(|i| Some((i, wanted(w, i, at)?)))
+        .map(|(i, shot)| {
             let p = &w.people[i];
             // No logo on the jersey, whatever pack is installed: real logos
             // are never sent.
-            json!({ "id": p.player.id, "name": p.name, "spec": spec(w, &w.face_of(p, None), &colors) })
+            json!({ "id": p.player.id, "name": p.name, "for": pic(w, p, &shot).path(), "spec": spec(w, &w.face_of(p, None), &colors) })
         })
         .collect();
     Ok(json!({
@@ -385,6 +489,10 @@ fn ask(g: &Game, args: &Value) -> Reply {
     let shot = wanted(w, i, at)
         .filter(|_| views::roster_people(w, t).contains(&i))
         .ok_or_else(|| format!("{} is not on your team.", p.name))?;
+    let id = pic(w, p, &shot);
+    if args["for"].as_str().is_some_and(|named| named != id.path()) {
+        return Err(format!("That head was not drawn for {} as he is now.", p.name));
+    }
     let book = Book::read(&f.book())?;
     match stands(w, p, &shot, &f, &waiting(&f), &book) {
         At::Have => return Ok(json!({ "state": "have" })),
@@ -395,7 +503,9 @@ fn ask(g: &Game, args: &Value) -> Reply {
         }
         _ => {}
     }
-    let id = pic(w, p, &shot);
+    if !Safe::of(w, at).has(w, i) {
+        return Err(format!("{} waits until his place is surer.", p.name));
+    }
     // The worker sends a second request for a picture only with this.
     let after = book.last_paid(&id.path()).map(|it| it.ask.clone());
     let data = args["data"].as_str().ok_or("Missing his drawn head.")?;
@@ -414,6 +524,38 @@ fn portrait(g: &Game, args: &Value) -> Reply {
     let w = g.w()?;
     let p = &w.people[person(w, args)?];
     Ok(shown(w, p, &f).map_or(Value::Null, |id| json!({ "data": data_url(&f.picture(&id)), "shot": id.shot })))
+}
+
+/// His portrait for the player page's face (`lane_faces::face`): the picture
+/// with its headshot's year, and, while portraits are on for your team, where
+/// the next one stands: "waiting", "maybe" (asked for, and none came), "due",
+/// "later" (he waits for a surer place) or "have".
+pub(crate) fn on_page(g: &Game, w: &World, p: &Person) -> Value {
+    let f = Folder::of(&g.home);
+    let pic = shown(w, p, &f).and_then(|id| {
+        let shot = w.photos(p).into_iter().rev().find(|ph| stand_in(w, p, ph).any(|x| x == id))?;
+        Some(json!({ "data": data_url(&f.picture(&id))?, "year": shot.year, "joined": shot.joined }))
+    });
+    let next = || {
+        let (t, at) = open(w, &f).ok()?;
+        let i = views::roster_people(w, t).into_iter().find(|&i| w.people[i].player.id == p.player.id)?;
+        let shot = wanted(w, i, at)?;
+        let book = Book::read(&f.book()).ok()?;
+        Some(match stands(w, p, &shot, &f, &waiting(&f), &book) {
+            At::Have => json!({ "state": "have" }),
+            _ if !Safe::of(w, at).has(w, i) => json!({ "state": "later" }),
+            At::Waiting => json!({ "state": "waiting" }),
+            At::Maybe(end) => json!({ "state": "maybe", "refused": end == Some(End::Refused) }),
+            At::Due => json!({ "state": "due" }),
+        })
+    };
+    json!({ "pic": pic, "next": next() })
+}
+
+/// A man's list picture, when he shows a portrait (`lane_faces::faces`).
+pub(crate) fn list_picture(g: &Game, w: &World, p: &Person) -> Option<String> {
+    let f = Folder::of(&g.home);
+    shown(w, p, &f).and_then(|id| data_url(&f.small(&id)))
 }
 
 /// The small ones that exist, by id. Only small files are read here.

@@ -3883,6 +3883,10 @@ pub enum TdFoul {
 /// that every coach takes it (`td_foul`; proposed, not confirmed).
 const TD_FOUL_CLEAR: f64 = 0.05;
 
+/// The share of the best choice's win chance under which a choice isn't
+/// weighed at all (`foul_pick`; proposed, not confirmed).
+const FOUL_NO_CHOICE: f64 = 0.25;
+
 /// The coach's pick for a foul on his touchdown. The real habit
 /// (`data/real-world/td_fouls.json`): of 82 personal fouls on NFL
 /// touchdowns with the choice, coaches took 36 of 56 on the kickoff through
@@ -3912,12 +3916,23 @@ pub fn td_foul(
         (_, Level::NFL) => [0.71, 0.25, 0.04],
         _ => [0.88, 0.10, 0.02],
     };
+    foul_pick(staff, level, habit, worth, u).map(|k| PICKS[k])
+}
+
+/// A coach's pick of three after a foul: the real habit (`habit`), moved
+/// toward the best win chance (`worth`, None: not there to take) by how he
+/// follows the numbers, and all the way when it is plainly better
+/// (`TD_FOUL_CLEAR`). `u` is a uniform draw.
+fn foul_pick(staff: &Staff, level: Level, habit: [f64; 3], worth: [Option<f64>; 3], u: f64) -> Option<usize> {
     let at = |k: usize| worth[k].unwrap_or(0.0);
     let best = (0..3).filter(|&k| worth[k].is_some()).max_by(|&a, &b| at(a).total_cmp(&at(b)))?;
-    let mut w: [f64; 3] = std::array::from_fn(|k| if worth[k].is_some() { habit[k] } else { 0.0 });
+    // One worth next to nothing beside the best is no choice at all: nobody
+    // kicks for one down two with no time to score again.
+    let real = |k: usize| worth[k].is_some() && at(k) >= FOUL_NO_CHOICE * at(best);
+    let mut w: [f64; 3] = std::array::from_fn(|k| if real(k) { habit[k] } else { 0.0 });
     let sum: f64 = w.iter().sum();
     if sum <= 0.0 {
-        return Some(PICKS[best]);
+        return Some(best);
     }
     w.iter_mut().for_each(|x| *x /= sum);
     let usual: f64 = (0..3).map(|k| w[k] * at(k)).sum();
@@ -3933,10 +3948,75 @@ pub fn td_foul(
     for (k, x) in w.iter().enumerate() {
         left -= x;
         if left < 0.0 {
-            return Some(PICKS[k]);
+            return Some(k);
         }
     }
-    Some(PICKS[best])
+    Some(best)
+}
+
+/// What a coach does after a foul on his try.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TryNext {
+    /// The point he made stands (their foul on a good kick).
+    Keep,
+    /// Goes for two from the new spot.
+    Two,
+    /// Kicks from the new spot.
+    Kick,
+}
+
+/// The foul on a try, for the habit after it (`try_next`).
+#[derive(Clone, Copy, Debug)]
+pub struct TryFoul {
+    /// The try was for two.
+    pub two: bool,
+    /// The defense's foul.
+    pub theirs: bool,
+    /// The kick was good (the defense's foul on it).
+    pub good: bool,
+    pub yards: f64,
+}
+
+/// The coach's next try after a foul on the last one, where the book lets
+/// him pick again. The real habit (every flagged NFL try of 2015-2026,
+/// `data/real-world/try_fouls.json`): after the defense's foul on a try for
+/// two he goes again from the 1 (61 of 63); after his own side's before the
+/// snap he goes again from the 7 in 19 of 35 or kicks, and after one that
+/// took a good try off, from the 12, in 11 of 24. The defense's foul on a
+/// kick that missed or never went sends him for two 32 times in 57, his own
+/// side's never (122 kicked again). A kick that was good he keeps: 84 of 87
+/// with a 15-yard foul through 2023, 16 of 20 since the 2024 kickoff left
+/// less to gain there, and with a smaller one 94 of 109, then 12 of 17.
+/// College and high school are read as the NFL through 2023 (no count).
+/// `worth` is each choice's win chance in `TryNext`'s order; he moves off
+/// the habit as in `td_foul`. Proposed, not confirmed.
+pub fn try_next(
+    staff: &Staff,
+    level: Level,
+    nfl_kickoff: bool,
+    foul: TryFoul,
+    worth: [Option<f64>; 3],
+    u: f64,
+) -> Option<TryNext> {
+    const PICKS: [TryNext; 3] = [TryNext::Keep, TryNext::Two, TryNext::Kick];
+    let big = foul.yards >= 10.5;
+    let two = match foul {
+        TryFoul { good: true, .. } => {
+            let two = match (nfl_kickoff && level == Level::NFL, big) {
+                (true, true) => 0.20,
+                (true, false) => 0.29,
+                (false, true) => 0.03,
+                (false, false) => 0.14,
+            };
+            return foul_pick(staff, level, [1.0 - two, two, 0.0], worth, u).map(|k| PICKS[k]);
+        }
+        TryFoul { two: true, theirs: true, .. } => 0.97,
+        TryFoul { two: true, .. } if foul.yards > 5.5 => 0.46,
+        TryFoul { two: true, .. } => 0.54,
+        TryFoul { theirs: true, .. } => 0.56,
+        _ => 0.0,
+    };
+    foul_pick(staff, level, [0.0, two, 1.0 - two], worth, u).map(|k| PICKS[k])
 }
 
 /// The real two-point success rate the coaches weigh against the kick:
@@ -3944,6 +4024,32 @@ pub fn td_foul(
 /// `college_plays.json`; realism audit item 19).
 pub(crate) fn two_point_make(level: Level) -> f64 {
     if level.is_college() { 0.442 } else { 0.475 }
+}
+
+/// The same from any spot: the real NFL's touchdowns on third and fourth
+/// and goal by yard line (2015-2025, 0.483 from the 2; `try_fouls.json`,
+/// smoothed), scaled to the level's own try from its book's spot. Real
+/// tries from the 1 are good 57.1% of the time (147), from the 7 36.8%
+/// (19), from the 12 none of 7.
+pub(crate) fn two_point_from(level: Level, from: f64) -> f64 {
+    const BY_YARD: [(f64, f64); 9] = [
+        (0.5, 0.61),
+        (1.0, 0.564),
+        (2.0, 0.483),
+        (3.0, 0.410),
+        (5.0, 0.350),
+        (7.0, 0.300),
+        (10.0, 0.220),
+        (15.0, 0.155),
+        (25.0, 0.060),
+    ];
+    let at = |x: f64| {
+        let k = BY_YARD.iter().position(|p| x <= p.0).unwrap_or(BY_YARD.len() - 1).max(1);
+        let ((x0, y0), (x1, y1)) = (BY_YARD[k - 1], BY_YARD[k]);
+        y0 + (y1 - y0) * clamp((x - x0) / (x1 - x0), 0.0, 1.0)
+    };
+    let book = if level == Level::NFL { 2.0 } else { 3.0 };
+    clamp(two_point_make(level) * at(from) / at(book), 0.0, 0.95)
 }
 
 /// How far a coach trusts the numbers over the real habit, by his game

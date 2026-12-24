@@ -831,8 +831,8 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         // The day's signing date and the services' ranking, for the notice.
         let mut sign_day: Option<signing::Day> = None;
         let mut ranked: Option<String> = None;
-        // The All-America line (it names nobody).
-        let mut all_america: Option<afm_engine::calendar::Moment> = None;
+        // The honor teams' lines (each names its first team alone).
+        let mut honor_teams: Option<afm_engine::calendar::Moment> = None;
         for e in evs {
             let mine = yours(e);
             if college || is_hs {
@@ -844,9 +844,10 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
             }
             if matches!(me, TeamRef::College(_))
                 && e.kind == Kind::Award
-                && e.text.starts_with("All-America teams are named")
+                && (e.text.starts_with("All-America teams are named")
+                    || e.text.starts_with("All-conference teams are named"))
             {
-                all_america = Some(e.when);
+                honor_teams = honor_teams.or(Some(e.when));
                 continue;
             }
             let level_ok = seat.is_none_or(|s| s.cares(e)) || mine;
@@ -1043,8 +1044,8 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         if !awards.is_empty() {
             honors::memos(&mut pen, awards, &roster_ids);
         }
-        if let Some(when) = all_america {
-            honors::all_america(&mut pen, d, when);
+        if let Some(when) = honor_teams {
+            honors::teams(&mut pen, d, when);
         }
         if !practice.is_empty() {
             let spring = matches!(d.month(), 2..=5);
@@ -1294,7 +1295,7 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                         p.class_of,
                         links::team(w, TeamRef::College(j))
                     ),
-                    "A verbal is not a signature: the staff can keep recruiting him, or move the scholarship to the next name on the board."
+                    "A verbal is not a signature: the staff can keep recruiting him, or move his place to the next name on the board."
                         .into(),
                 ];
                 m.why = lane_help::pick_why(w, k, j, Some(pi));
@@ -1389,7 +1390,7 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                         lane_help::left_of(w, k, pi, d).map(|l| l.kept()).unwrap_or_default(),
                     ]);
                 }
-                m.body.push("Other staffs can contact them from today. Their scholarships are ours to fill.".into());
+                m.body.push("Other staffs can contact them from today. Their places are ours to fill.".into());
                 // Every man gets his line, with what might have kept him as
                 // your staff read it the day he decided (J2).
                 m.why = if let [k] = ks[..] {
@@ -1562,6 +1563,7 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                             format!("Director of player personnel, {}", prog.real_name),
                         ),
                     };
+                    let word = afm_engine::world::front_office::college::offer_word(w, j);
                     let mut m = letter(
                         &format!("offer|{id}|{j}"),
                         d,
@@ -1572,15 +1574,16 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                         from_name,
                         role,
                         pen.to.clone(),
-                        format!("Scholarship offer for {}", p.name),
+                        format!("{} offer for {}", afm_engine::text::upper_first(word), p.name),
                     );
                     m.org_team = Some(team_code(TeamRef::College(j)));
                     m.body = vec![
                         format!("{},", pen.dear),
                         format!(
-                            "I wanted you to hear it from us first: {} is offering {} a full scholarship. We love the way he plays and the way your program has brought him along.",
+                            "I wanted you to hear it from us first: {} is offering {} a {}. We love the way he plays and the way your program has brought him along.",
                             links::team(w, TeamRef::College(j)),
-                            links::player(id, &p.name)
+                            links::player(id, &p.name),
+                            if word == "scholarship" { "full scholarship" } else { word }
                         ),
                         "I'd like to set up a time to talk with him and his family. Whatever works around your practice schedule works for us.".into(),
                     ];

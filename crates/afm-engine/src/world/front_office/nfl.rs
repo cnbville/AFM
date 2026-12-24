@@ -1820,8 +1820,8 @@ pub fn release(w: &mut World, id: u32, june1: bool) -> Result<String, String> {
             return Err("You've used both post-June 1 designations this year.".into());
         }
     }
-    let (now, later) =
-        c.contract.as_ref().map_or((0.0, 0.0), |k| k.dead_if_cut(year, today, june1 || pro::after_june1(w, today)));
+    let cut = pro::release::if_cut(w, i, today, june1 || pro::after_june1(w, today)).unwrap_or_default();
+    let (now, later) = (cut.now, cut.later);
     let name = w.people[i].name.clone();
     let settle = settlement_due(w, i);
     if settle.is_some() {
@@ -1844,6 +1844,12 @@ pub fn release(w: &mut World, id: u32, june1: bool) -> Result<String, String> {
     } else {
         format!("Released {name}: {} dead money.", super::dollars(now))
     };
+    if cut.termination >= 1.0 && !w.people[i].pro.as_ref().is_some_and(|c| c.on_waivers) {
+        text += &format!(
+            " {} of it is termination pay: he can claim it after the season.",
+            super::dollars(cut.termination)
+        );
+    }
     if let Some((owed, _)) = settle.filter(|x| x.0 >= 1.0) {
         text += &format!(" His injury settlement adds {}.", super::dollars(owed));
     }

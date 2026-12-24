@@ -16,6 +16,11 @@
 //!   the House settlement set up, where thin proof can fall. Whoever still
 //!   has the money can still give it back.
 //!
+//! And before any of it (`REFUSED`): the deals of yours NIL Go refused on
+//! July 1, when the money is worth a meeting. Let them go, put the school
+//! behind them at the neutral arbiter, or have the school's marketing
+//! partner pay the rest, which evades the cap (`refused`).
+//!
 //! What you did for it counts in the ruling (`eased`): your own report, a
 //! staff that cooperated and money given back. A lie, a refusal or a story
 //! got straight isn't the Commission's to rule on: it goes to the NCAA.
@@ -24,7 +29,7 @@
 
 use super::case::{self, Path, Stage};
 use super::yours::{self, Word};
-use super::{Act, Channel, Forum, Org, Party};
+use super::{Act, Channel, Forum, Org, Party, refused};
 use crate::calendar::Date;
 use crate::calendar::infractions::{self as book, Body, RuleId as R};
 use crate::world::folk::claims::words::list;
@@ -42,14 +47,17 @@ use crate::world::{Stage as Life, World};
 pub const ASK: u64 = 31;
 /// Its finding: accept it or go to the arbiter (`Scene.a`: the case).
 pub const FINDING: u64 = 32;
+/// The deals of yours NIL Go refused (`refused::Store::yours`; `Scene.a`:
+/// the day they came up).
+pub const REFUSED: u64 = 33;
 
 /// Whether a moment is one of the Commission's.
 pub(super) fn mine(b: u64) -> bool {
-    matches!(b, ASK | FINDING)
+    matches!(b, ASK | FINDING | REFUSED)
 }
 
 /// The picks that can't be undone (`yours::FINAL`).
-pub(super) const FINAL: [u32; 4] = [912, 921, 931, 932];
+pub(super) const FINAL: [u32; 6] = [912, 921, 931, 932, 942, 943];
 
 // --- Sizes (proposed, not confirmed) ------------------------------------------------
 
@@ -58,7 +66,7 @@ pub(super) const ANSWER_DAYS: i32 = 14;
 const ACCEPTED_DAYS: i32 = 5;
 /// Days before the arbiter (the House settlement's arbitrations are meant
 /// to be decided within 45 days).
-const ARBITER_DAYS: i32 = 45;
+const ARBITER_DAYS: i32 = refused::ARBITER_DAYS;
 /// Whether a man gives the money back when you ask, on the log-odds scale:
 /// most do, since keeping it costs him games; less the greedier he is and
 /// the less he trusts you.
@@ -206,6 +214,23 @@ pub(super) fn found(w: &mut World, c: u32, day: Date) {
     }
 }
 
+/// NIL Go refused deals of yours: what do you want to do about them.
+pub(super) fn refused(w: &mut World) {
+    let Some(j) = refused::waiting(w).first().map(|x| x.program) else { return };
+    let team = Team::College(j);
+    let mut s = Scene::new(Kind::Compliance, w.today, "The deals NIL Go refused");
+    s.b = REFUSED;
+    s.a = w.today.0 as u64;
+    s.stops = false;
+    s.team = Some(team);
+    s.place = "Your office".into();
+    s.who.push(yours::director_who(w, team));
+    for x in refused::waiting(w).iter().take(5) {
+        s.who.push(Who::Player(x.player));
+    }
+    scene::add(w, s);
+}
+
 /// The case a meeting is about, while its step still waits for you.
 fn live(w: &World, s: &Scene, stage: Stage) -> Option<u32> {
     let c = s.a as u32;
@@ -308,7 +333,11 @@ fn ask_man(w: &World, s: &mut Scene, c: u32, asked: bool) {
             format!("\"{who} {} until it's settled.\"", if one { "sits" } else { "sit" }),
             "Sit him",
             "firm",
-            "The games he misses now count toward whatever the Commission rules. It can take two to six months.",
+            if w.infractions.cases[c as usize].acts.iter().any(|&k| w.infractions.acts[k as usize].rule == R::CapEvasion) {
+                "The games he misses now count toward whatever the Commission rules. A look at the cap can take a year or more."
+            } else {
+                "The games he misses now count toward whatever the Commission rules. It can take two to six months."
+            },
         );
     }
     s.pick(
@@ -527,20 +556,112 @@ fn accept(w: &mut World, s: &mut Scene, c: u32) {
     s.outcome.push("The school accepts the finding.".into());
 }
 
+// --- The deals NIL Go refused ------------------------------------------------------------------
+
+fn open_refused(w: &mut World, s: &mut Scene) {
+    let v = refused::waiting(w);
+    if v.is_empty() {
+        s.narrate("There is nothing left to settle.");
+        return s.end();
+    }
+    let (_, name) = director(w, s);
+    let money = crate::world::front_office::dollars;
+    let sum: f64 = v.iter().map(|x| x.unpaid).sum();
+    s.them(
+        &name,
+        format!(
+            "Coach, NIL Go cleared part of what the collective wrote for {} and refused the rest, {} in all. As it stands {} only what cleared.",
+            refused::names(w, &v),
+            money(sum),
+            if v.len() == 1 { "he gets" } else { "they get" }
+        ),
+        None,
+    );
+    let lines: Vec<String> = v
+        .iter()
+        .take(5)
+        .map(|x| {
+            let who = folk::person(w, x.player).map_or(String::new(), |i| w.people[i].name.clone());
+            format!("{who}: {} written, {} cleared.", money(x.asked), money(x.cleared))
+        })
+        .collect();
+    for l in lines {
+        s.narrate(l);
+    }
+    s.them(&name, "Do we leave it, or do something about it?", None);
+    s.pick(941, "\"We leave it. They get what cleared.\"", "Leave it", "calm", "Nothing more happens from your side.");
+    s.pick(
+        942,
+        "\"We take it to the arbiter.\"",
+        "Go to the arbiter",
+        "firm",
+        "About six weeks, and the arbiter's word is final. The further a deal is past what players like him are paid, the worse the odds. The Commission reads the program's other deals while it answers.",
+    );
+    s.pick(
+        943,
+        "\"It's settled. Our marketing partner is signing them.\"",
+        "Pay it another way",
+        "sly",
+        &format!(
+            "The rest is paid as a deal with the school's marketing partner, and your director isn't told what it is. {}",
+            yours::warning(w, R::CapEvasion, "someone at the collective, each man you do it for and his family")
+        ),
+    );
+}
+
+fn answer_refused(w: &mut World, s: &mut Scene, code: u32) {
+    let v = refused::waiting(w);
+    let who = refused::names(w, &v);
+    match code {
+        942 => {
+            w.infractions.refused.yours.clear();
+            refused::appeal(w, &v, true);
+            s.outcome.push(format!(
+                "The school takes the deals of {who} to the arbiter, who decides by {}.",
+                crate::calendar::text::date_words(w.today.add(ARBITER_DAYS))
+            ));
+        }
+        943 => {
+            w.infractions.refused.yours.clear();
+            for x in &v {
+                refused::hide(w, x, Party::You);
+            }
+            s.outcome.push(format!("The school's marketing partner pays {who} what NIL Go refused."));
+        }
+        _ => {
+            refused::let_go(w);
+            s.outcome.push("The deals stay as NIL Go cleared them.".into());
+        }
+    }
+    s.end();
+}
+
 // --- The scenes ---------------------------------------------------------------------------------------
 
 pub(super) fn open(w: &mut World, s: &mut Scene) {
-    if s.b == ASK { open_ask(w, s) } else { open_finding(w, s) }
+    match s.b {
+        ASK => open_ask(w, s),
+        REFUSED => open_refused(w, s),
+        _ => open_finding(w, s),
+    }
 }
 
 pub(super) fn answer(w: &mut World, s: &mut Scene, code: u32) {
-    if s.b == ASK { answer_ask(w, s, code) } else { answer_finding(w, s, code) }
+    match s.b {
+        ASK => answer_ask(w, s, code),
+        REFUSED => answer_refused(w, s, code),
+        _ => answer_finding(w, s, code),
+    }
 }
 
 /// Not answered in time: the school's lawyers answer and the man plays on;
-/// the school accepts a finding and he serves his games.
+/// the school accepts a finding and he serves his games; a refused deal
+/// stays refused.
 pub(super) fn hand(w: &mut World, s: &mut Scene) {
-    if s.b == ASK {
+    if s.b == REFUSED {
+        refused::let_go(w);
+        s.outcome.push("The deals stay as NIL Go cleared them.".into());
+    } else if s.b == ASK {
         if s.step == 0 {
             s.outcome.push("The school's lawyers answer the Commission.".into());
         }
@@ -560,6 +681,13 @@ pub(super) fn hand_words(b: u64) -> [&'static str; 5] {
             "What your staff is told, and what happens with the player meanwhile.",
             "Your word",
             "What you tell your staff, and whether the player gives it back, sits or plays.",
+        ],
+        REFUSED => [
+            "Leave them refused",
+            "The players get what NIL Go cleared, and no more from the school.",
+            "Whether the school goes to the arbiter over the deals NIL Go refused.",
+            "Your call",
+            "Leave them, take them to the arbiter, or pay them another way.",
         ],
         _ => [
             "Accept the finding",
