@@ -1247,14 +1247,14 @@ fn roll_class(w: &mut World, j: usize) {
     let next = rec::next_class(w);
     let ids: Vec<u32> = w.front_office.college.board.iter().map(|t| t.id).collect();
     let at = indices(w, &ids);
-    let people = &w.people;
+    let (people, programs) = (&w.people, &w.programs);
     w.front_office.college.board.retain(|t| {
         at.get(&t.id).is_some_and(|&i| {
             let p = &people[i];
-            is_juco_recruit(p)
+            is_juco_recruit(programs, p)
                 || (matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && p.class_of >= next)
                 || late_recruit(p)
-                || t.seen != standing(p, j)
+                || t.seen != standing(programs, p, j)
         })
     });
     w.front_office.college.class = next;
@@ -1362,7 +1362,7 @@ pub fn seed(w: &mut World, j: usize) {
     let at = indices(w, &ids);
     for t in w.front_office.college.board.iter_mut() {
         if let Some(&i) = at.get(&t.id) {
-            t.seen = standing(w_people(&w.people, i), j);
+            t.seen = standing(&w.programs, w_people(&w.people, i), j);
         }
     }
 }
@@ -1372,12 +1372,12 @@ fn w_people(people: &[crate::world::Person], i: usize) -> &crate::world::Person 
 }
 
 /// Where a recruit stands with program `j`.
-pub fn standing(p: &crate::world::Person, j: usize) -> Standing {
+pub fn standing(programs: &[crate::world::program::Program], p: &crate::world::Person, j: usize) -> Standing {
     if p.stage == Stage::College || p.stage == Stage::Pro || p.stage == Stage::Declared {
         if p.cal.signed.is_none() && p.college == Some(j) && p.path.len() <= 1 {
             return Standing::Enrolled;
         }
-        if p.cal.signed.is_none() && p.college.is_some_and(|c| c != j) && !is_juco_recruit(p) {
+        if p.cal.signed.is_none() && p.college.is_some_and(|c| c != j) && !is_juco_recruit(programs, p) {
             return Standing::Gone;
         }
     }
@@ -1393,9 +1393,11 @@ pub fn standing(p: &crate::world::Person, j: usize) -> Standing {
     }
 }
 
-/// A junior college player still looking to move up: a recruit.
-pub(crate) fn is_juco_recruit(p: &crate::world::Person) -> bool {
-    p.stage == Stage::College && p.juco && p.cal.signed.is_none()
+/// A junior college player still looking to move up: a recruit. One who
+/// moved up is his school's player, and one who came down from a four-year
+/// school plays his fall there first (`eligibility::juco_player`).
+pub fn is_juco_recruit(programs: &[crate::world::program::Program], p: &crate::world::Person) -> bool {
+    p.cal.signed.is_none() && crate::world::eligibility::juco_player(p, programs)
 }
 
 /// The day's changes on your board, in a few inbox lines.
@@ -1415,7 +1417,7 @@ fn scan_board(w: &mut World, j: usize, d: Date) {
             continue;
         };
         let p = &w.people[i];
-        let now = standing(p, j);
+        let now = standing(&w.programs, p, j);
         if now == t.seen {
             continue;
         }
@@ -1621,7 +1623,7 @@ fn reminders(w: &mut World, j: usize, d: Date) {
             let here = ids
                 .iter()
                 .filter_map(|id| at.get(id))
-                .filter(|&&i| matches!(standing(&w.people[i], j), Standing::CommittedHere))
+                .filter(|&&i| matches!(standing(&w.programs, &w.people[i], j), Standing::CommittedHere))
                 .count();
             let open = ids.len().saturating_sub(here);
             tell(
@@ -1734,7 +1736,7 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
     if d > y.super_bowl {
         return Some("Visits are set within this football year.".into());
     }
-    if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && !is_juco_recruit(p) {
+    if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && !is_juco_recruit(&w.programs, p) {
         return Some("He isn't a recruit.".into());
     }
     if p.cal.signed.is_some() {
@@ -2108,7 +2110,7 @@ fn run_visits(w: &mut World, j: usize, d: Date) {
         let p = &w.people[i];
         let off = if p.cal.signed.is_some() {
             Some("He signed before the day came.".to_string())
-        } else if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && !is_juco_recruit(p) {
+        } else if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && !is_juco_recruit(&w.programs, p) {
             Some("He is no longer a recruit.".to_string())
         } else if !lift && !recruiting_period(&w.dates, d).unofficial_visits() {
             Some("A dead period closed it.".to_string())
@@ -2375,7 +2377,7 @@ pub fn recruitable(w: &World, i: usize) -> Result<(), String> {
     let p = &w.people[i];
     let sign_year = rec::next_class(w);
     let hs = matches!(p.stage, Stage::HighSchool | Stage::PrepSchool);
-    if !(hs || is_juco_recruit(p)) {
+    if !(hs || is_juco_recruit(&w.programs, p)) {
         return Err(format!("{} isn't a high school or junior college recruit.", p.name));
     }
     if hs && p.class_of > sign_year + 2 {
@@ -2412,7 +2414,7 @@ pub fn add(w: &mut World, id: u32) -> Result<String, String> {
         return Err("He's on your board already.".into());
     }
     let today = w.today;
-    let seen = standing(&w.people[i], super::program(w).unwrap());
+    let seen = standing(&w.programs, &w.people[i], super::program(w).unwrap());
     w.front_office.college.board.push(Target {
         id,
         added: today,
@@ -2679,10 +2681,10 @@ pub fn reset_board(w: &mut World, keep_commits: bool) -> Result<String, String> 
 fn drop_signed_elsewhere(w: &mut World, j: usize) {
     let ids: Vec<u32> = w.front_office.college.board.iter().map(|t| t.id).collect();
     let at = indices(w, &ids);
-    let people = &w.people;
+    let (people, programs) = (&w.people, &w.programs);
     w.front_office.college.board.retain(|t| {
         t.by != Source::Inherited
-            || !at.get(&t.id).is_some_and(|&i| matches!(standing(&people[i], j), Standing::SignedElsewhere))
+            || !at.get(&t.id).is_some_and(|&i| matches!(standing(programs, &people[i], j), Standing::SignedElsewhere))
     });
 }
 
@@ -4033,7 +4035,7 @@ pub(crate) fn portal_target(w: &mut World, id: u32) -> Result<&mut PortalTarget,
     if p.college == Some(j) {
         return Err("He plays for you.".into());
     }
-    no_transfers(w, j)?;
+    may_transfer(w, i, j)?;
     let from = p.college.unwrap_or(0);
     let today = w.today;
     let desk = &mut w.front_office.college;
@@ -4124,6 +4126,18 @@ pub(crate) fn no_transfers(w: &World, j: usize) -> Result<(), String> {
     Err(NO_TRANSFERS.into())
 }
 
+/// Whether program `j` could take a man who has played college football:
+/// no academy can (`no_transfers`), and a junior college nobody who has
+/// used its two seasons (`eligibility::juco_open`).
+pub(crate) fn may_transfer(w: &World, i: usize, j: usize) -> Result<(), String> {
+    no_transfers(w, j)?;
+    let p = &w.people[i];
+    if w.programs[j].division == Division::JUCO && !crate::world::eligibility::juco_open(p) {
+        return Err(format!("{} has played his two seasons: no junior college can take him.", p.name));
+    }
+    Ok(())
+}
+
 /// Why an academy can't offer a boy who hasn't applied
 /// (`recruiting::can_admit`), in its own words.
 pub const NO_FILE: &str = "He hasn't applied to the academy: no nomination, no medical exam, no candidate file. The appointment is the academy's, so without a file there is nothing to offer him.";
@@ -4142,7 +4156,7 @@ pub fn portal_offer_rule(w: &World, id: u32) -> Result<(usize, usize), String> {
     if !w.people[i].cal.portal.is_some_and(|e| e.open(w.today)) {
         return Err("He isn't in the portal: an offer before he enters is tampering. Reach out quietly instead.".into());
     }
-    no_transfers(w, j)?;
+    may_transfer(w, i, j)?;
     portal_yes(w, id)?;
     Ok((i, j))
 }
@@ -4185,8 +4199,8 @@ pub fn portal_forget(w: &mut World, id: u32) -> Result<String, String> {
 /// it. It can leak (proposed, not confirmed: one time in eight).
 pub fn portal_contact(w: &mut World, id: u32) -> Result<String, String> {
     let j = super::program(w).ok_or("You have no college job.")?;
-    no_transfers(w, j)?;
     let i = super::index_of(w, id).ok_or("No such player.")?;
+    may_transfer(w, i, j)?;
     if w.people[i].cal.portal.is_some_and(|e| e.open(w.today)) {
         return Err("He's in the portal: you may call him openly.".into());
     }
@@ -4708,7 +4722,7 @@ fn commit_here(w: &mut World, j: usize, id: u32) -> Option<String> {
     let past = no_place(&crate::world::counts::places_left(w, j), p.player.position) == Some(NoPlace::Position);
     rec::commit_now(w, i, j, today, false);
     // The morning scan has heard it from you already.
-    let seen = standing(&w.people[i], j);
+    let seen = standing(&w.programs, &w.people[i], j);
     if let Some(t) = w.front_office.college.board.iter_mut().find(|t| t.id == id) {
         t.seen = seen;
     }
@@ -4796,7 +4810,7 @@ pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
             continue;
         }
         let pos = p.player.position;
-        match standing(p, j) {
+        match standing(&w.programs, p, j) {
             Standing::CommittedHere => {
                 room.insert(id, true);
             }
