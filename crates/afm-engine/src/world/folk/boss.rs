@@ -430,8 +430,66 @@ pub(crate) fn draft_goals(w: &World, team: Team) -> Vec<GoalKind> {
     if matches!(team, Team::College(_) | Team::Nfl(_)) && b.tight >= 13.0 {
         v.push(GoalKind::Crowds);
     }
+    // What a ruling closed isn't his to ask for; a clean program is.
+    if crate::world::infractions::arrive::closed_in(w, team, goal_season(w, team)) {
+        v.retain(|&g| !needs_postseason(team, g));
+        if !v.contains(&GoalKind::Clean) {
+            v.insert(v.len().min(2), GoalKind::Clean);
+        }
+    }
     v.truncate(5);
     v
+}
+
+/// Whether a goal can only be met in a postseason a ruling can close: a
+/// bowl or the playoffs, and at a college the conference title, whose game
+/// a banned team is left out of. A high school's district title is won in
+/// its regular season.
+fn needs_postseason(team: Team, g: GoalKind) -> bool {
+    use super::usage::What;
+    let college = matches!(team, Team::College(_));
+    match g {
+        GoalKind::Postseason => true,
+        GoalKind::Title => college,
+        GoalKind::Measure(u) => u.what == What::Postseason || (college && u.what == What::Title),
+        _ => false,
+    }
+}
+
+/// A ruling closed your team's postseason: what your boss had asked for
+/// there comes off his list, and a clean program goes on it. The goals he
+/// took off, in words. Nothing changes with no ban running.
+pub(crate) fn hold_to_ban(w: &mut World) -> Vec<String> {
+    let Some(team) = Team::run(w) else { return Vec::new() };
+    let level = team.level();
+    let closed = |w: &World, y: i32| crate::world::infractions::arrive::closed_in(w, team, y);
+    let off: Vec<(GoalKind, i32)> = w
+        .folk
+        .goals
+        .iter()
+        .filter(|g| g.met.is_none() && needs_postseason(team, g.kind) && closed(w, g.season))
+        .map(|g| (g.kind, g.season))
+        .collect();
+    w.folk.goals.retain(|g| g.met.is_some() || !off.contains(&(g.kind, g.season)));
+    let today = w.today;
+    for &(_, season) in &off {
+        if !w.folk.goals.iter().any(|g| g.season == season && g.kind == GoalKind::Clean) {
+            w.folk.goals.push(Goal { kind: GoalKind::Clean, season, deal: 0, met: None, set_on: today, talk: false });
+        }
+    }
+    let mut words: Vec<String> = Vec::new();
+    for (k, _) in off {
+        let t = format!("\"{}\"", k.words(level));
+        if !words.contains(&t) {
+            words.push(t);
+        }
+    }
+    if let Team::High(h) = team
+        && closed(w, w.front_office.school.goals_year)
+    {
+        crate::world::front_office::school::no_playoff_goal(w, h);
+    }
+    words
 }
 
 /// What a team wins `k` seasons after one it finished at a win share of
@@ -651,6 +709,11 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
                     _ => "goes through what the school expects of the program.",
                 }
             ));
+            // A rules case you walked into and what the last one still
+            // costs, before anything he asks of you (screen gap 4).
+            for line in crate::world::infractions::arrive::raise(w) {
+                s.them(&b.name, line, None);
+            }
             // His opener and, about half the time, his point; your words
             // answer the last one he says (`boss.a.goals`).
             let open = pen.ask("boss.goals.open", "boss.a.goals", &spk, &f);
