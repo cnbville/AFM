@@ -301,11 +301,12 @@ pub(crate) fn claim_day(w: &mut World) {
 /// The money that weighs one point of rating when a club picks who to let
 /// go for a roster place, as a share of the cap, and the most it weighs. A
 /// veteran on the minimum let go in week 4 (about $1M left in 2026) costs
-/// 3 points, in week 15 half a one, so a club lets the young man go first
-/// unless the veteran is clearly the worse player (sizes proposed, not
-/// confirmed).
-pub const POINT: f64 = 0.001;
-pub const MOST_POINTS: f64 = 4.0;
+/// a point and a half, in week 15 a fifth of one: enough to choose the young
+/// man of two alike, not to keep a veteran who is plainly the worse player
+/// (sizes proposed, not confirmed; at twice this no club let one go in a
+/// season).
+pub const POINT: f64 = 0.002;
+pub const MOST_POINTS: f64 = 3.0;
 
 /// What letting him go on day `d` throws away this season, in points of
 /// rating: the salary owed to him for nothing.
