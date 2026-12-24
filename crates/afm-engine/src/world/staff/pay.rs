@@ -23,7 +23,7 @@
 //!
 //! Every size here is proposed, not confirmed.
 
-use super::{hotness, salary};
+use super::{deals, hotness, salary};
 use crate::world::World;
 use crate::world::coach::{Contract, Employer, Role};
 use crate::world::data::Division;
@@ -76,6 +76,9 @@ const STEP_RAISE: f64 = 1.05;
 /// in 2024, USA Today, and few are paid under a few hundred thousand).
 /// Proposed, not confirmed.
 const BAND_FLOOR: f64 = 0.15;
+
+/// An NFL head coach's deal, in seasons.
+const NFL_YEARS: i32 = 5;
 
 fn rung_of(role: Role) -> u8 {
     match role {
@@ -163,6 +166,15 @@ pub(crate) fn cap(w: &World, e: Employer, role: Role) -> f64 {
         Employer::Nfl(_) => line * NFL_STRETCH,
         _ => line,
     }
+}
+
+/// The most an employer can pay this man a year: what it can pay for the
+/// job, less what getting him out of his deal costs it a year of his new
+/// one (`deals::moving_cost`). A rich school hardly feels a buyout; one
+/// already at its top can't get the man.
+pub(crate) fn reach(w: &World, c: usize, e: Employer, role: Role) -> f64 {
+    let top = cap(w, e, role);
+    (top - deals::moving_cost(w, c, e, role)).max(0.0)
 }
 
 /// Every college and NFL coach's market read on his rung, refreshed before
@@ -269,14 +281,15 @@ fn ensure_nfl_contracts(w: &mut World) {
         if through < year {
             through = year + (crate::world::folk::roll(w, 0x000C_0AC4, c as u64) * 3.0) as i32;
         }
-        w.coaches[c].contract = Some(Contract { through, salary, buyout_share: 1.0 });
+        w.coaches[c].contract = Some(deals::deal(w, c, Employer::Nfl(t), Role::HeadCoach, salary, through, NFL_YEARS));
     }
 }
 
 /// A new NFL head coach's deal: five years, fully owed.
 pub(crate) fn nfl_contract(w: &World, c: usize, t: usize, since: i32) -> Contract {
     let line = salary(w, Employer::Nfl(t), Role::HeadCoach);
-    Contract { through: since + 4, salary: line * (0.8 + 0.4 * w.coaches[c].reputation / 20.0), buyout_share: 1.0 }
+    let salary = line * (0.8 + 0.4 * w.coaches[c].reputation / 20.0);
+    deals::deal(w, c, Employer::Nfl(t), Role::HeadCoach, salary, since + 4, NFL_YEARS)
 }
 
 fn is_promotion(from: Role, to: Role) -> bool {
@@ -291,7 +304,7 @@ fn is_promotion(from: Role, to: Role) -> bool {
 /// A search's first offer to the man at `rank` on its list.
 pub(crate) fn offer(w: &World, c: usize, e: Employer, role: Role, rank: usize) -> f64 {
     let line = salary(w, e, role);
-    let top = cap(w, e, role);
+    let top = reach(w, c, e, role);
     let want = (FIRST_WANT - 0.03 * rank as f64).max(0.85);
     // A man new to the level or the rung is priced as one (`newcomer`).
     let price = newcomer(w, c, e, role, line * want);
@@ -307,7 +320,7 @@ pub(crate) fn offer(w: &World, c: usize, e: Employer, role: Role, rank: usize) -
     if !promotion && group(w, job.employer, job.role) == group(w, e, role) {
         x = x.max(read(w, c).unwrap_or(0.0));
     }
-    x.min(top.max(line))
+    x.min(top)
 }
 
 /// The bidding when his school hears he means to go: it counters up to
@@ -341,7 +354,7 @@ pub(crate) fn auction(w: &World, c: usize, offer: f64, e: Employer, role: Role) 
     if keep <= offer {
         return None;
     }
-    let suitor = (offer * SUITOR_STRETCH).min(cap(w, e, role).max(offer));
+    let suitor = (offer * SUITOR_STRETCH).min(reach(w, c, e, role).max(offer));
     Some(if suitor > keep { (suitor.min(keep * 1.05), keep) } else { (suitor, keep.min(suitor * 1.05)) })
 }
 
@@ -353,24 +366,22 @@ pub(crate) fn keep_top(w: &World, c: usize) -> f64 {
     (now.max(read(w, c).unwrap_or(0.0)) * KEEP_STRETCH).min(cap(w, job.employer, job.role).max(now))
 }
 
-/// Sets a man's pay a year (a head coach's contract, an assistant's deal),
-/// and his deal runs at least through next season.
+/// Sets a man's pay a year; an assistant's deal runs at least through next
+/// season.
 pub(crate) fn set(w: &mut World, c: usize, pay: f64) {
     let year = w.year;
-    if let Some(k) = w.coaches[c].contract.as_mut() {
-        k.salary = pay.round();
+    if deals::of(w, c).is_none() {
+        crate::world::folk::staffing::sign(w, c);
+        if let Some(k) = deals::assistant_mut(w, c) {
+            k.salary = pay.round();
+        }
         return;
     }
-    match w.folk.staff.deals.iter_mut().find(|d| d.coach == c) {
-        Some(d) => {
-            d.salary = pay.round();
-            d.through = d.through.max(year + 1);
-        }
-        None => {
-            crate::world::folk::staffing::sign(w, c);
-            if let Some(d) = w.folk.staff.deals.iter_mut().find(|d| d.coach == c) {
-                d.salary = pay.round();
-            }
+    let head = w.coaches[c].job.is_some_and(|j| j.role == Role::HeadCoach);
+    if let Some(k) = w.coaches[c].contract.as_mut() {
+        k.salary = pay.round();
+        if !head {
+            k.through = k.through.max(year + 1);
         }
     }
 }
@@ -401,9 +412,7 @@ pub(crate) fn kept_by_counter(w: &mut World, c: usize, stay: f64, o: super::Open
     set(w, c, stay);
     let year = w.year;
     if let Some(k) = w.coaches[c].contract.as_mut() {
-        k.through = k.through.max(year + 2);
-    } else if let Some(d) = w.folk.staff.deals.iter_mut().find(|d| d.coach == c) {
-        d.through = d.through.max(year + 1);
+        k.through = k.through.max(year + if job.role == Role::HeadCoach { 2 } else { 1 });
     }
     let big = match job.employer {
         Employer::College(p) => w.programs[p].division == Division::FBS,
@@ -432,15 +441,28 @@ pub(crate) fn kept_by_counter(w: &mut World, c: usize, stay: f64, o: super::Open
     }
 }
 
-/// A kept NFL head coach after the season: a winning year with a year or
-/// less left, or a hot name the market prices well over his pay, gets
-/// three more years at his read; an expiring deal after a poor year that
-/// didn't cost him the job runs two more at the same pay.
-pub(crate) fn nfl_kept(w: &mut World, c: usize, last_share: f64) {
+/// A season this far over the program's bar brings its head coach a new
+/// deal (marks, `bar::Marked::over`; lane PB3): the same step the boss's
+/// goals call a good year (`folk::bar_goals::GOOD_OVER`).
+pub const REWARD_OVER: f64 = crate::world::folk::bar_goals::GOOD_OVER;
+/// A season this far over it, about from six wins to nine or ten, is a
+/// breakthrough: the program extends him whatever is left on his deal,
+/// before someone comes calling (proposed, not confirmed; Indiana gave Curt
+/// Cignetti a new eight-year deal in November 2024, in his first season of
+/// a six-year one).
+pub const BREAKTHROUGH: f64 = 1.0;
+
+/// A kept NFL head coach after the season: a season over the club's bar
+/// (`over`, in marks; its win share where the club has no bar yet) with a
+/// year or less left, a breakthrough, or a hot name the market prices well
+/// over his pay, gets three more years at his read; an expiring deal after
+/// a poor year that didn't cost him the job runs two more at the same pay.
+pub(crate) fn nfl_kept(w: &mut World, c: usize, last_share: f64, over: Option<f64>) {
     let year = w.year;
     let Some(k) = w.coaches[c].contract else { return };
-    let good = last_share >= 0.6 || w.coaches[c].titles > 0;
-    if good && (k.through - year <= 1 || underpaid(w, c, k.salary)) {
+    let good = over.map_or(last_share >= 0.6, |x| x >= REWARD_OVER) || w.coaches[c].titles > 0;
+    let leap = over.is_some_and(|x| x >= BREAKTHROUGH);
+    if good && (k.through - year <= 1 || leap || underpaid(w, c, k.salary)) {
         let salary = renewed(w, c, k.salary, 1.05);
         w.coaches[c].contract = Some(Contract { through: k.through.max(year + 3), salary, ..k });
     } else if k.through < year {

@@ -7,7 +7,7 @@
 //! home and costs no trust, and he respects you as the head coach. A man
 //! whose record is strong keeps his doubts as doubts.
 
-use afm_engine::world::coach::Role;
+use afm_engine::world::coach::{Contract, Role};
 use afm_engine::world::folk::persona::ear::{Hit, How, Item};
 use afm_engine::world::folk::persona::makeup;
 use afm_engine::world::folk::persona::office::{self, asks};
@@ -18,9 +18,9 @@ use afm_engine::world::folk::persona::terms::{DealKind, Give, Offer, Weighed};
 use afm_engine::world::folk::persona::wants::WantKind;
 use afm_engine::world::folk::persona::{Them, wanting};
 use afm_engine::world::folk::scene::{self, Kind, Scene};
-use afm_engine::world::folk::staffing::Deal;
 use afm_engine::world::folk::{Team, facts, takeover};
 use afm_engine::world::program::ProgramSeason;
+use afm_engine::world::staff::deals;
 use afm_engine::world::tally::{self, squads};
 use serde_json::json;
 
@@ -91,8 +91,7 @@ pub(super) fn mcneil(g: &mut Game, last: (u32, u32), against: u32) -> Option<(us
     // His deal ends after this season. Paid well over any coordinator's
     // market, so a cut is his to take.
     let year = w.year;
-    w.folk.staff.deals.retain(|d| d.coach != dc);
-    w.folk.staff.deals.push(Deal { coach: dc, salary: 6_000_000.0, through: year, buyout: 0.25 });
+    w.coaches[dc].contract = Some(Contract::new(year, 6_000_000.0, 0.25));
     // The takeover: the man you replaced is gone, and nobody's kept yet.
     let old = (0..w.coaches.len()).find(|&k| k != me && k != dc && w.coaches[k].job.is_none()).unwrap_or(0);
     let today = w.today;
@@ -153,7 +152,7 @@ fn a_holdover_on_a_losing_record_reads_a_weak_hand() {
 
     // He'd take less to keep his job, down to his floor, and names it when
     // you go under.
-    let pay = w.folk.staff.deal(dc).unwrap().salary;
+    let pay = deals::of(w, dc).unwrap().salary;
     let floor = l.floor(w, pay).expect("a weak hand has a floor");
     assert!(floor >= pay * leverage::FLOOR_WEAK - 1.0 && floor < pay, "{floor} of {pay}");
     let offer = |x: f64| Offer { kind: DealKind::Staff, gives: vec![Give::Money(x)], ..Offer::default() };

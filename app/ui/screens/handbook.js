@@ -15,8 +15,10 @@ const HB8 = { week: null, q: "" };
 const HB8_LEVELS = { hs: "High school", college: "College", nfl: "NFL" };
 const hb8Rel = (id) => { const p = hbPage(id); return p ? `<button class="hb8-chip" data-go="handbook" data-args='${esc(JSON.stringify({ page: id }))}'>${esc(p.title)}</button>` : ""; };
 // A "Player page" link opens one of your players at the named tab (minor
-// bug B53); with no team it leads nowhere and is left out.
-const hb8Where = (w, pid) => {
+// bug B53); with no team it leads nowhere and is left out. So is a screen
+// only some seats have (a fourth entry names their levels).
+const hb8Where = (w, pid, seat) => {
+  if (w[3] && !w[3].includes(seat)) return "";
   if (w[1] === "player" && pid == null) return "";
   const args = w[1] === "player" ? { id: pid, ...(w[2] || {}) } : w[2] || {};
   return `<a class="hb8-where" data-go="${esc(w[1])}" data-args='${esc(JSON.stringify(args))}'><span>${esc(w[0])}</span><i>›</i></a>`;
@@ -72,7 +74,7 @@ screens.handbook = async (a) => {
   const soon = (x.soon || []).length ? `<section class="hb8-sec"><div class="st-label">Coming up</div>${x.soon.map((u) => `<div class="hb8-soon"><b>${esc(u.d)}</b><div><span>${esc(u.t)}</span><small>${esc(u.s)}</small></div></div>`).join("")}</section>` : "";
   const right = `<aside class="hb8-panel hb8-right">
     ${side}
-    <section class="hb8-sec"><div class="st-label">Where you see it</div>${p.where.map((w) => hb8Where(w, x.player)).join("")}</section>
+    <section class="hb8-sec"><div class="st-label">Where you see it</div>${p.where.map((w) => hb8Where(w, x.player, x.head ? x.level : null)).join("")}</section>
     <section class="hb8-sec"><div class="st-label">Related pages</div><div class="hb8-chips">${p.rel.map(hb8Rel).join("")}</div></section>
     ${soon}
     <div class="hb8-qnote"><i class="hb8-qb">?</i><span>The ? in any screen's header opens that screen's page in the side panel, so you never leave the screen.</span></div>
@@ -125,7 +127,9 @@ function hb8Strips(L) {
 async function hb8Panel(a, id) {
   const p = hbPage(id);
   const from = a.from || "";
-  const sc = HB.screens[from] || {};
+  const marked = HB.screens[from];
+  // Marks belong to the screen's own page, not a related one you opened.
+  const sc = { on: navHelp(from) === id ? marked : null };
   const x = await api("l8_page", { page: id, panel: true });
   S.title = `Handbook · ${p.title}`;
   const on = (sc.on || p.how.slice(0, 3)).map((o, i) => `<div class="hb8-on"><i>${i + 1}</i><div><b>${esc(o[0])}</b><p>${esc(o[1])}</p></div></div>`).join("");
@@ -151,8 +155,7 @@ async function hb8Panel(a, id) {
 // The "?" goes beside the first heading of every screen; a screen with no
 // heading gets it at the end of the path.
 function hb8Q() {
-  const r = S.route;
-  if (r.screen === "handbook" || document.querySelector(".view .hb8-q")) return;
+  if (!navHelp(hostShown()) || document.querySelector(".view .hb8-q")) return;
   const btn = `<button class="hb8-q" data-act="hb8q" title="How this screen works" aria-label="How this screen works">?</button>`;
   const h = document.querySelector(".view h1, .view .h1");
   if (h) h.insertAdjacentHTML("beforeend", btn);
@@ -163,10 +166,10 @@ function hb8Pins() {
   document.querySelectorAll(".hb8-pin").forEach((x) => x.remove());
   document.querySelectorAll(".hb8-pinned").forEach((x) => x.classList.remove("hb8-pinned"));
   const b = S.beside;
-  if (!b || b.screen !== "handbook" || b.args.from !== S.route.screen) return;
-  const sc = HB.screens[b.args.from];
-  if (!sc || !sc.on) return;
-  sc.on.forEach((o, i) => {
+  if (!b || b.screen !== "handbook" || b.args.from !== hostShown() || b.args.page !== navHelp(b.args.from)) return;
+  const on = HB.screens[b.args.from];
+  if (!on) return;
+  on.forEach((o, i) => {
     if (!o[2]) return;
     const want = o[2].toLowerCase();
     const el = [...document.querySelectorAll(".view th, .view [role=tab], .view .st-label, .view h2, .view h3")].find((e) => e.textContent.trim().toLowerCase().startsWith(want));
@@ -311,9 +314,8 @@ const hb8Default = () => (prefs.careers ? "hints" : "full");
 // ---------- clicks ----------
 Object.assign(CORE_MORE, {
   hb8q: () => {
-    const scr = S.route.screen;
-    const sc = HB.screens[scr];
-    openBeside("handbook", { page: sc ? sc.page : "calendar", from: scr });
+    const scr = hostShown();
+    openBeside("handbook", { page: navHelp(scr), from: scr });
   },
   hb8full: () => { const b = S.beside; closeBeside(); go("handbook", { page: b && b.args.page }); },
   hb8task: async (el) => {

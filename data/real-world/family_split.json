@@ -1,0 +1,35 @@
+{
+  "about": "How often a college-bound senior and his family disagree on a school, and how much the family's word counts. No count of football signings a family overruled was found. The pages were read as search summaries on 2026-12-23 (the sites are blocked from the build machine), so check a number at its source before you lean on it further.",
+  "in_step_on_whether_a_school_fits": {
+    "usually_or_always": 0.64,
+    "not_usually": 0.36,
+    "n": 600,
+    "who": "college-bound seniors",
+    "source": "Zinch, How Students Really Decide, by way of The Daily Beast, https://www.thedailybeast.com/how-kids-really-choose-a-school"
+  },
+  "parents_influence": {
+    "influenced_the_decision": 0.76,
+    "most_influential": 0.18,
+    "n": 15000,
+    "who": "high school seniors",
+    "source": "Niche, https://www.niche.com/about/enrollment-insights/parents-in-college-admissions/"
+  },
+  "who_holds_sway": {
+    "finding": "students hold more sway than their parents but not full control; parents count most on the schools they don't want",
+    "source": "Huntington-Klein, College Choice as a Collective Decision, Economic Inquiry 56(2), 2018, doi 10.1111/ecin.12470"
+  },
+  "what_parents_weigh_more": {
+    "finding": "parents weigh academics more than their children do; students weigh social life, friends and athletic programs more",
+    "n": 395,
+    "source": "Broekemier and Seshadri, 1999, ERIC EJ603599"
+  },
+  "family_who_played_there": {
+    "finding": "family who played at a school is a significant predictor of a recruit's choice",
+    "source": "Mirabile and Witte, on college football recruits' choices"
+  },
+  "real_cases": [
+    "Alex Collins, Arkansas 2013: his mother would not sign, she wanted Miami",
+    "Ed Williams, 2014: Texas Tech to Tulane on his mother's word",
+    "Landon Collins, Alabama 2012: his mother wanted LSU and said so on television"
+  ]
+}

@@ -46,6 +46,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         | "recruit_priority"
         | "recruit_offer"
         | "recruit_offer_many"
+        | "recruit_force"
         | "recruit_pull"
         | "recruit_pull_many"
         | "recruit_remove_many"
@@ -208,6 +209,7 @@ fn act(game: &mut Game, cmd: &str, args: &Value) -> Reply {
                 (n, Some(e)) => format!("{n} {} out; {} not: {e}", noun(n, "offer"), ids.len() - n),
             }
         }
+        "recruit_force" => desk::take_yes(w, id_arg(args)?)?,
         "recruit_pull" => desk::pull(w, id_arg(args)?)?,
         // The board's ticks, and the fresh start's reset of the old staff's offers.
         "recruit_pull_many" => desk::pull_many(w, &ids_arg(args)?)?,
@@ -949,6 +951,9 @@ fn class_plan(w: &World, j: usize) -> Value {
         "slots": o.slots,
         "room": o.room,
         "limit": o.limit,
+        // Why the limit is what it is, an NCAA penalty named.
+        "limit_why": afm_engine::world::under_limit::limit(w, j, o.sign_year).why,
+        "roster": crate::counts::head_json(w, j),
         "signees": o.signees,
         "whole_roster": o.whole_roster,
         // Signed letters toward a yearly cap: the signees and the men on
@@ -986,6 +991,7 @@ fn places_ledger(w: &World, j: usize) -> Value {
         .collect();
     json!({
         "raw": raw,
+        "left": raw.max(0),
         "over": (-raw).max(0),
         "sum": now.sum().into_iter().map(|(label, n)| json!({ "label": label, "n": n })).collect::<Vec<_>>(),
         "lines": lines,
@@ -1104,11 +1110,13 @@ fn board(w: &World, j: usize) -> Reply {
             list.push((i, t));
         }
     }
-    // A yes needs a place in the class and one at his position, taken by
-    // commitments only; a commitment you hold keeps his (`class_room`, the
-    // rule your staff's daily commitments keep too). Without one, why: the
-    // class is full ("Past the class") or his position is.
+    // Whether your staff takes his yes without you (`class_room`): places
+    // are taken by commitments only, and a commitment you hold keeps his.
+    // If not, why: the class is full ("Past the class") or your staff's plan
+    // at his position is. A man whose yes waits today can be taken.
     let room = desk::class_room(w, j);
+    let waiting: std::collections::HashSet<u32> =
+        afm_engine::world::front_office::class_places::waiting(w).into_iter().map(|x| x.0).collect();
     let left = counts::places_left(w, j);
     let rows: Vec<Value> = list
         .iter()
@@ -1118,6 +1126,7 @@ fn board(w: &World, j: usize) -> Reply {
             let mut v = recruit_row(w, j, i, &ranks, Some(t), Some(k), fits);
             if fits == Some(false) {
                 v["past"] = json!(desk::no_place(&left, w.people[i].player.position).map(|n| n.key()));
+                v["force"] = json!(waiting.contains(&t.id));
             }
             v
         })
@@ -1476,6 +1485,8 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
     let mut v = recruit_row(w, j, i, &ranks, t, w.front_office.college.board.iter().position(|t| t.id == id), None);
     let (_, pot, _) = staff_read(w, p);
     v["pot"] = pot;
+    // He'd say yes today: Force Sign takes it.
+    v["force"] = json!(desk::force_block(w, id).is_none());
     v["schools"] = json!(schools(w, j, i));
     v["visits"] = json!(visits_of(w, j, p));
     v["reader_role"] = json!(reader_role(w, j, p.player.position));
@@ -1822,6 +1833,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
     let counts_json = json!({
         "roster": crate::counts::roster_json(&counts::roster_count(w, Team::College(j))),
         "next": crate::counts::places_json(&counts::places_next(w, j, next)),
+        "head": crate::counts::head_json(w, j),
     });
     // Players elsewhere with whispers about them: a quiet word is possible.
     let mut whispers: Vec<(u8, Value)> = Vec::new();
@@ -2427,6 +2439,7 @@ fn walk_ons(w: &World, j: usize) -> Reply {
             Err(e) => json!({ "none": e }),
         },
         "squad": { "n": squad, "cap": cap, "whole": whole },
+        "count": crate::counts::head_json(w, j),
         "rows": rows.into_iter().map(|r| r.2).collect::<Vec<_>>(),
         "tryout": {
             "from": day_text(from), "to": day_text(to),

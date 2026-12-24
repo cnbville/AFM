@@ -11,6 +11,9 @@
 //! - `compliance_back {backing}` (`lean`, `standard`, `full`): how much you
 //!   back the office. A head coach's choice, asked first (`big`): people
 //!   are hired or let go the same day.
+//! - `compliance_case`: one of your cases on its own page (`case_page.rs`).
+//! - `infractions_world`: every public case in the world, for the Data
+//!   section (`world_cases.rs`).
 //!
 //! A high school's association and the NFL's league office are lanes of
 //! their own (IF7, IF8), so this is a college seat's page.
@@ -31,12 +34,14 @@ use serde_json::{Value, json};
 use crate::lane_core::links;
 use crate::{Game, Reply};
 
-mod case_page;
+pub(crate) mod case_page;
+mod world_cases;
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     Some(match cmd {
         "compliance" => game.w().map(view),
         "compliance_case" => game.w().and_then(|w| case_page::view(w, args)),
+        "infractions_world" => game.w().map(|w| world_cases::view(w, args)),
         "compliance_back" => game.wm().and_then(|w| {
             let b = backing_of(args).ok_or("Lean, standard or full.")?;
             back(w, b)?;
@@ -419,7 +424,10 @@ fn limits(w: &World, j: usize) -> Vec<Value> {
                         "No one on the staff may call a recruit.",
                     );
                 }
-                Penalty::Suspension { season, games, .. } if season >= w.year => {
+                // The man's own: shown while he is the head coach here.
+                Penalty::Suspension { season, games, coach, .. }
+                    if season >= w.year && coach.is_none_or(|c| w.programs[j].head_coach == Some(c)) =>
+                {
                     add(
                         format!("The head coach sits {}", noun(games as usize, "game", "games")),
                         format!("the {season} season"),
@@ -430,7 +438,7 @@ fn limits(w: &World, j: usize) -> Vec<Value> {
             }
         }
     }
-    if let Some(n) = case::visits_left(w, today)[j] {
+    if let Some(n) = case::visits_left_at(w, j, today) {
         let until = inf::cases_at(w, Org::Program(j))
             .flat_map(|(_, c)| &c.penalties)
             .filter_map(|p| match *p {
@@ -852,6 +860,94 @@ mod tests {
         assert_eq!(v["open"][0]["id"], open_id, "{}", v["open"]);
         // A case you would not know of is refused.
         assert!(g.call("compliance_case", &json!({ "id": 99_999 })).is_err());
+        // The world's cases (lane IS3): the program's two and one at another
+        // school, with one still in its investigation and a Level III letter
+        // nowhere on the page.
+        let (rival, mine) = {
+            let w = g.wm().unwrap();
+            let j = week::seat_program(w).unwrap();
+            let r =
+                (0..w.programs.len()).find(|&i| i != j && w.programs[i].division != w.programs[j].division).unwrap();
+            let brief = |w: &World, p| crate::views::team_brief(w, crate::views::TeamRef::College(p));
+            let at = Org::Program(r);
+            let mut a = inf::Act::new(w, R::RecruitInducement, at, Party::Booster(r));
+            a.what = vec!["paid a recruit's family".into()];
+            let a = inf::act(w, a);
+            let c = Case::new(w, inf::Forum::Rules(Body::Ncaa), at, Channel::Press)
+                .ruled(w, vec![Penalty::Postseason { years: 1, until: w.dates.season }]);
+            inf::open(w, c, &[a]);
+            for (stage, what) in [(Stage::Investigation, "still being looked into"), (Stage::Decided, "a letter only")]
+            {
+                let mut a = inf::Act::new(w, R::ImpermissibleContact, at, Party::Booster(r));
+                a.what = vec![what.into()];
+                let a = inf::act(w, a);
+                let mut c = Case::new(w, inf::Forum::Rules(Body::Ncaa), at, Channel::Office);
+                c.steps = Some(Box::new(case::Steps {
+                    stage,
+                    next: w.today.add(30),
+                    notice: None,
+                    path: None,
+                    grade: (stage == Stage::Decided).then_some(book::Grade::LevelIII),
+                    class: None,
+                    factors: Vec::new(),
+                    charges: Vec::new(),
+                    probation: None,
+                    yours: None,
+                    appeal: None,
+                }));
+                let c = if stage == Stage::Decided { c.ruled(w, Vec::new()) } else { c };
+                inf::open(w, c, &[a]);
+            }
+            (brief(w, r), brief(w, j))
+        };
+        let x = ok(&mut g, "infractions_world", json!({ "level": "college", "division": "all" }));
+        assert_eq!(x["total"], 2, "{x}");
+        assert_eq!(x["open"].as_array().unwrap().len(), 1, "{}", x["open"]);
+        assert!(x["open"][0]["how"].is_null() && x["open"][0]["page"] == true && x["open"][0]["mine"] == true, "{x}");
+        let out = x.to_string();
+        assert!(!out.contains("still being looked into") && !out.contains("a letter only"), "private: {out}");
+        let of = |x: &Value, id: u32| x["rows"].as_array().unwrap().iter().find(|r| r["id"] == id).unwrap().clone();
+        let own = of(&x, decided_id);
+        assert!(own["mine"] == true && own["page"] == true && own["on"] == true, "{own}");
+        assert_eq!(own["penalties"].as_array().unwrap().len(), 4, "{own}");
+        assert!(own["penalties"].to_string().contains(&w_name(&g, coach)), "the coach by name: {own}");
+        let other = x["rows"].as_array().unwrap().iter().find(|r| r["id"] != decided_id).unwrap();
+        assert!(other["mine"] == false && other["page"] == false, "{other}");
+        assert!(other["team"] == rival && other["team"] != mine, "{other}");
+        // The years count every case, and each filter narrows them.
+        let n: u64 = x["years"].as_array().unwrap().iter().map(|y| y["n"].as_u64().unwrap()).sum();
+        assert_eq!(n, 2);
+        let of_kind = ok(&mut g, "infractions_world", json!({ "division": "all", "penalty": "postseason" }));
+        assert_eq!(of_kind["total"], 1, "{of_kind}");
+        assert_eq!(of_kind["rows"][0]["mine"], false);
+        let of_rule = ok(
+            &mut g,
+            "infractions_world",
+            json!({ "division": "all", "rule": book::rule(R::RecruitInducement).name }),
+        );
+        assert_eq!(of_rule["total"], 1, "{of_rule}");
+        let none = ok(&mut g, "infractions_world", json!({ "division": "all", "year": 1901 }));
+        assert!(none["total"] == 0 && none["years"].as_array().unwrap().iter().any(|y| y["n"] != 0), "{none}");
+        // Your own division is what the page opens on.
+        let home = ok(&mut g, "infractions_world", json!({}));
+        assert_eq!(home["total"], 1, "{home}");
+        for level in ["nfl", "hs"] {
+            let v = ok(&mut g, "infractions_world", json!({ "level": level }));
+            assert!(v["level"] == level && v["open"].as_array().unwrap().is_empty(), "{v}");
+        }
+
+        // A compliance meeting opens its case, once you know of one.
+        {
+            let w = g.wm().unwrap();
+            let mut s =
+                afm_engine::world::folk::scene::Scene::new(Meet::Compliance, w.today, "The notice of allegations");
+            (s.a, s.b) = (u64::from(open_id), yours::ALLEGATIONS);
+            assert_eq!(case_page::of_scene(w, &s), Some(open_id));
+            s.a = 99_999;
+            assert_eq!(case_page::of_scene(w, &s), None);
+            s.kind = Meet::OneOnOne;
+            assert_eq!(case_page::of_scene(w, &s), None);
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 }

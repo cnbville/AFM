@@ -293,7 +293,9 @@ fn college(w: &World, j: usize) -> Reply {
     let suggested = false;
     let mut to_roster = 0.0;
     let mut blocks: Vec<Value> = Vec::new();
-    // The roster's places this season, and next fall's (`counts`).
+    // The roster today, and the one count every page leads with
+    // (`under_limit::headline`).
+    let head = crate::counts::head_json(w, j);
     let places = counts::places_used(w, j, season);
     let whole = places.whole;
     for &i in &prog.roster {
@@ -385,19 +387,19 @@ fn college(w: &World, j: usize) -> Reply {
             "aidWhy": no_aid,
             "equiv": equiv,
             "onAid": if aid == "none" { 0 } else { places.aid },
-            "counted": places.used,
-            "cap": cap_now,
+            "counted": head["n"],
+            "cap": head["of"],
             "walkOns": places.men - places.aid,
             "roster": places.men,
             // Everyone on the books, as the Squad and Home count it: the
             // line under the hero says "on the roster" with this number.
             "count": crate::counts::roster_of(w, TeamRef::College(j)),
             "whole": whole,
-            // The same places with their words, and next fall's: who
-            // returns to a place and the signees (the room the portal reads).
-            "places": crate::counts::places_json(&places),
-            "next": (limit.is_some() || whole)
+            // The count, and in season next fall's beside it: who returns
+            // to a place and the signees (the room the portal reads).
+            "next": ((limit.is_some() || whole) && head["next"] == json!(false))
                 .then(|| crate::counts::places_json(&counts::places_next(w, j, counts::next_fall(w)))),
+            "places": head,
         },
         "level_name": match prog.division {
             afm_engine::world::data::Division::FBS => "FBS",

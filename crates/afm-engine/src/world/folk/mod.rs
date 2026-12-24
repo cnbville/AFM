@@ -22,6 +22,7 @@ pub mod arrests;
 pub mod asked;
 pub mod backchannel;
 pub mod backers;
+pub mod bar_goals;
 pub mod bonds;
 pub mod boss;
 pub mod building;
@@ -55,6 +56,7 @@ pub mod letters;
 pub mod life;
 pub mod life_events;
 pub mod lists;
+pub mod mate_pay;
 pub mod network;
 pub mod offfield;
 pub mod parts;
@@ -65,6 +67,7 @@ pub mod pledge;
 pub mod press;
 pub mod program_family;
 pub mod promise;
+pub(crate) mod pulled;
 pub mod pulls;
 pub mod reach;
 pub mod roster_call;
@@ -332,6 +335,9 @@ pub struct Mine {
     /// The three names have been split from `straight` (a save from
     /// before lane P1 starts all three at its value).
     pub named: bool,
+    /// The season your boss last put something behind you for, and how many
+    /// things he has for it (`boss::earned`, lane PB3).
+    pub rewards: (i32, u8),
     /// Players you told straight what you could and couldn't promise, and
     /// when: he believes your next promise more (the promises design,
     /// section 5).
@@ -457,6 +463,10 @@ pub struct Folk {
     /// don't do costs you his trust.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plans: Vec<plans::Plan>,
+    /// The moves to a new position your players said yes to in a talk, until
+    /// they're made (`talks::agreed_to_move`): his id and the position.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moves_agreed: Vec<(u32, u8)>,
     /// Promises the world couldn't hold you to, by what was promised
     /// (custom promises lane PW2, `parts::heard`): kept with your save so
     /// the facts people promise most can be added later.
@@ -891,14 +901,10 @@ pub(crate) fn roll_n(w: &World, a: u64, b: u64) -> f64 {
 }
 
 /// Person index by player id (scenes hold ids, which outlive the list's
-/// yearly compaction).
-/// The list grows in id order and its compaction keeps that order, so a
-/// binary search finds nearly everyone; the scan is the safety net.
+/// yearly compaction). None: he has left the world (`World::person_at`,
+/// a few reads either way).
 pub fn person(w: &World, id: u32) -> Option<usize> {
-    if let Ok(i) = w.people.binary_search_by_key(&id, |p| p.player.id) {
-        return Some(i);
-    }
-    w.people.iter().position(|p| p.player.id == id)
+    w.person_at(id)
 }
 
 /// "a" or "an" before a word.

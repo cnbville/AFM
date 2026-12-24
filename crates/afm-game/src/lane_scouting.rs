@@ -1117,8 +1117,8 @@ fn staff_people(w: &World, staff: readers::Staff) -> Vec<(u32, String, String, V
                 ));
             }
             if let Some(car) = &w.career {
-                for (k, a) in car.hs_staff.iter().enumerate() {
-                    v.push((readers::HS_ASSISTANT + k as u32, a.name.clone(), "Assistant coach".into(), json!({})));
+                for a in &car.hs_staff {
+                    v.push((readers::HS_ASSISTANT + a.slot, a.name.clone(), "Assistant coach".into(), json!({})));
                 }
             }
         }

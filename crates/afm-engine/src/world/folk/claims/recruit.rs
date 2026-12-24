@@ -629,8 +629,8 @@ fn schedule(c: &Ctx, prog: usize) -> Option<Point> {
     Some(pt)
 }
 
-/// Your job in the news: the head coach is on the hot seat (as the
-/// grapevine reads his last two seasons).
+/// Your job in the news: the head coach's job is in doubt
+/// (`staff::hot_seat::unsure`: his seat, or the heat his last season left).
 fn your_job(c: &Ctx, prog: usize) -> Option<Point> {
     let w = c.w;
     let k = w.programs[prog].head_coach?;

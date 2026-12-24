@@ -246,6 +246,15 @@ pub fn point_words(pt: &Point) -> String {
         _ if pt.kind.is_life() => "at home",
         _ => pt.kind.key(),
     };
+    if pt.kind == Pk::Pay
+        && let Some(m) = pt.get("mate")
+    {
+        return if pt.is("gap", "mate") {
+            format!("his pay (what {m} makes on the same team bothers him)")
+        } else {
+            format!("his pay (he's underpaid, and what {m} makes on the same team bothers him)")
+        };
+    }
     let mut parts: Vec<String> = Vec::new();
     for (h, v) in pt.values() {
         parts.push(format!("{h}: {v}"));
@@ -977,7 +986,10 @@ fn goals(w: &World, him: Them) -> Vec<Known> {
         .goals
         .iter()
         .filter(|g| g.season == season)
-        .map(|g| crate::world::folk::commit::goal_words(w, g.kind, team.level()))
+        .map(|g| {
+            let words = crate::world::folk::commit::goal_words(w, g.kind, team.level());
+            crate::world::folk::bar_goals::said(g.tier, words, "not demanded")
+        })
         .collect();
     if !goals.is_empty() {
         v.push(k(Topic::Goals, None, Source::Himself, 20.0, format!("the goals for {season}: {}", goals.join(", "))));
