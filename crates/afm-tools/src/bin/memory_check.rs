@@ -98,6 +98,7 @@ fn main() {
     };
     let (len, cap) = w.debug_people_capacity();
     println!("people list: {len} people, room for {cap}");
+    lists(&w);
     for part in ["story", "name", "position history", "college staff", "path", "calendar lists"] {
         weigh(&format!("people: {part}"), &mut w, &|w| w.debug_drop_people_part(part));
     }
@@ -170,4 +171,25 @@ fn year_line(w: &World, secs: f64) {
         per(hs.plays as f64),
         per(hs.yards),
     );
+}
+
+/// The calendar lists by kind: how many entries people hold and how many
+/// they have room for.
+fn lists(w: &World) {
+    let mut n = [(0usize, 0usize); 4];
+    for p in &w.people {
+        let c = &p.cal;
+        let each = [
+            (c.lean_events.len(), c.lean_events.capacity()),
+            (c.offers.len(), c.offers.capacity()),
+            (c.visits.len(), c.visits.capacity()),
+            (c.early_offers.len(), c.early_offers.capacity()),
+        ];
+        for (x, y) in n.iter_mut().zip(each) {
+            *x = (x.0 + y.0, x.1 + y.1);
+        }
+    }
+    for (name, (len, cap)) in ["lean events", "offers", "visits", "early offers"].iter().zip(n) {
+        println!("calendar lists, {name}: {len} kept, room for {cap}");
+    }
 }

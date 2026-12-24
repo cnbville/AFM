@@ -1,6 +1,7 @@
 //! The paid lines read once while the world stands still (speed lane SP5,
 //! `recruiting::PaidScope`): over a played winter, spring and summer every
-//! kept read of a school's July paid line, and every kept bid, equals the
+//! kept read of a school's July paid line, every kept bid and every kept
+//! room at a recruit's spot (`spot_room::men_in`), equals the
 //! same read worked out fresh, bit for bit. Builds a small world, so the
 //! quick check skips it (full tests run it).
 
@@ -59,6 +60,8 @@ fn kept_paid_lines_equal_fresh_reads_over_a_played_spring_and_summer() {
     assert!(w.today >= until, "the clock never reached {}", date_text(until));
     let lines = w.paid_memo.checked[0].load(Ordering::Relaxed);
     let bids = w.paid_memo.checked[1].load(Ordering::Relaxed);
-    // Both the paid lines and the bids were kept and checked many times.
-    assert!(lines > 1000 && bids > 1000, "lines {lines}, bids {bids}");
+    let rooms = w.paid_memo.checked[2].load(Ordering::Relaxed);
+    // The paid lines, the bids and the rooms were kept and checked many
+    // times.
+    assert!(lines > 1000 && bids > 1000 && rooms > 1000, "lines {lines}, bids {bids}, rooms {rooms}");
 }

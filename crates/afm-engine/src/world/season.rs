@@ -262,6 +262,9 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
     for (t, i) in hits {
         rosters[t].push(i);
     }
+    // A man you gave your word on his spot plays where you said: his move is
+    // yours to make, not your staff's.
+    let word = super::folk::talks::spots_promised(w);
     let r: &World = w;
     // A staff settles its own room, one move at a time (`settle_room`),
     // keeping each spot's two-deep: it never empties a room to fill another
@@ -280,7 +283,10 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             let college = t < schools_from;
             let may_move = |i: usize| {
                 let p = &r.people[i];
-                who[i] && !r.training.position_set(p.player.id) && (college || p.school_age() > 14)
+                who[i]
+                    && !r.training.position_set(p.player.id)
+                    && !word.contains(&p.player.id)
+                    && (college || p.school_age() > 14)
             };
             let men: Vec<usize> = roster.iter().copied().filter(|&i| may_move(i)).collect();
             let players: Vec<&crate::player::Player> = men.iter().map(|&i| &r.people[i].player).collect();

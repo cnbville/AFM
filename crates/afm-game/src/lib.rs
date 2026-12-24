@@ -65,6 +65,7 @@ pub mod lane_planned;
 pub mod lane_portalday;
 pub mod lane_race;
 pub mod lane_ratings;
+mod lane_roster_count;
 pub mod lane_schedule;
 pub mod lane_scouting;
 pub mod lane_signing;
@@ -372,6 +373,7 @@ impl Game {
                 Ok(views::status(self.w()?))
             }
             "save" => career_save::save(self, args),
+            "career_saves" => career_save::saves(self, args),
             "rename_save" => setup::rename_save(self, args),
             "delete_save" => setup::delete_save(self, args),
             "delete_world" => setup::delete_world(self, args),
@@ -605,6 +607,7 @@ impl Game {
                     lane_money::call,
                     lane_people::call,
                     lane_planned::call,
+                    lane_roster_count::call,
                     lane_scouting::call,
                     lane_stories::call,
                     lane_storylines::call,
@@ -953,6 +956,81 @@ mod nav_table {
         }
         assert!(bad.is_empty(), "the sidebar's table (app/ui/nav.js) and the screens disagree:\n{}", bad.join("\n"));
         assert!(rows.len() > 100, "nav.js lists every screen: {} rows", rows.len());
+    }
+
+    /// The page ids a row's `help` names: one, or one a seat. None for
+    /// `help: false`; `Err` when the row has no `help`.
+    fn help_ids(line: &str) -> Result<Vec<&str>, ()> {
+        let rest = &line[line.find(" help: ").ok_or(())? + 7..];
+        let value = match rest.as_bytes().first() {
+            Some(b'{') => rest.split('}').next().unwrap_or_default(),
+            Some(b'"') => rest.get(..rest[1..].find('"').ok_or(())? + 2).ok_or(())?,
+            _ if rest.starts_with("false") => "",
+            _ => return Err(()),
+        };
+        Ok(value.split('"').skip(1).step_by(2).collect())
+    }
+
+    /// Every screen's "?" opens the Handbook page its row names. The map
+    /// used to live apart from the table, and a screen it didn't name
+    /// opened the calendar page without a word (about 37 of them).
+    #[test]
+    fn every_screen_opens_a_handbook_page() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let index = std::fs::read_to_string(ui.join("index.html")).unwrap();
+        let nav = std::fs::read_to_string(ui.join("nav.js")).unwrap();
+        let mut pages = Vec::new();
+        let mut marked = Vec::new();
+        let mut related = Vec::new();
+        let mut bad = Vec::new();
+        for src in index.split("<script src=\"").skip(1).filter_map(|s| s.split('"').next()) {
+            let text = std::fs::read_to_string(ui.join(src)).unwrap_or_else(|e| panic!("{src}: {e}"));
+            // A second page or list under one name writes over the first.
+            for part in text.split("hbAdd({").skip(1) {
+                let Some(id) = part.split("id: \"").nth(1).and_then(|s| s.split('"').next()) else { continue };
+                if pages.contains(&id.to_string()) {
+                    bad.push(format!("{src}: a second Handbook page \"{id}\""));
+                }
+                pages.push(id.to_string());
+                if let Some(rel) = part.split("rel: [").nth(1).and_then(|s| s.split(']').next()) {
+                    related.extend(rel.split('"').skip(1).step_by(2).map(|r| (id.to_string(), r.to_string())));
+                }
+            }
+            for part in text.split("hbScreen(\"").skip(1) {
+                let screen = part.split('"').next().unwrap_or_default().to_string();
+                if marked.contains(&screen) {
+                    bad.push(format!("{src}: a second hbScreen(\"{screen}\")"));
+                }
+                marked.push(screen);
+            }
+        }
+        for (from, to) in &related {
+            if !pages.contains(to) {
+                bad.push(format!("page {from}: related page \"{to}\" doesn't exist"));
+            }
+        }
+        let mut rows = 0;
+        for line in block(&nav, "NAV_SCREENS").iter().map(|l| l.trim()) {
+            if !line.starts_with("{ go: \"") {
+                continue;
+            }
+            rows += 1;
+            let key = field(line, "go").unwrap();
+            let Ok(ids) = help_ids(line) else {
+                bad.push(format!("{key}: no `help` on its row: name the Handbook page its \"?\" opens"));
+                continue;
+            };
+            if ids.is_empty() && !line.contains("page: true") && key != "handbook" {
+                bad.push(format!("{key}: a line or a tab always has a Handbook page"));
+            }
+            for id in ids {
+                if !pages.iter().any(|p| p == id) {
+                    bad.push(format!("{key}: no Handbook page \"{id}\" (hbAdd)"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "the Handbook and the screens disagree:\n{}", bad.join("\n"));
+        assert!(rows > 100 && pages.len() > 25, "{rows} rows, {} pages", pages.len());
     }
 
     /// Out of work is a seat of its own (sanity check seed 402, lane N5):

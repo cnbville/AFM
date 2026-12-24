@@ -249,18 +249,21 @@ fn an_older_file_s_fired_coach_gets_his_games_once() {
     assert_eq!(record(&w, hc), (r0.0, r0.1 + 6), "once");
 }
 
-/// A summer file: next season is drawn up, its first game not kicked off, and
-/// last winter's interim is still on the list with the record he took over.
+/// A save made after the next season is drawn up and before its opener,
+/// with an interim still on last season's list, opens: there is no game to
+/// credit yet, and the win chances aren't read (it crashed on loading).
 #[test]
-fn a_file_saved_before_the_first_kickoff_loads() {
+fn a_save_before_the_opener_with_an_interim_opens() {
     let mut w = tiny();
     let (t, hc) = club(&mut w);
-    w.nfl_season = Some(nfl_year::new_season(&w));
-    w.folk.staff.interims.push((t as u32, hc as u32, 2, 9));
-    let r0 = record(&w, hc);
-    let w = reloaded(&w, "summer");
-    assert_eq!(record(&w, hc), r0);
-    assert_eq!(led::on_record(&w, Employer::Nfl(t), w.year), Tally::default());
+    week(&mut w, t, false);
+    crate::world::staff::fire_nfl_head(&mut w, t, hc, (0, 1));
+    assert!(w.folk.staff.interims.iter().any(|x| x.0 as usize == t), "an interim");
+    let r = record(&w, hc);
+    let s = nfl_year::new_season(&w);
+    assert!(!s.started && s.expect.is_empty());
+    w.nfl_season = Some(s);
+    assert_eq!(record(&reloaded(&w, "summer"), hc), r);
 }
 
 // --- College -------------------------------------------------------------------------------

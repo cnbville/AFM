@@ -167,7 +167,7 @@ if (typeof hbAdd === "function") {
     where: [["The hunt", "hunt"], ["Film room", "film"], ["News", "news"]],
     rel: ["scouting", "recruiting", "draft"],
   });
-  hbScreen("hunt", "hunt", [
+  hbScreen("hunt", [
     ["Who knows", "How much the world knows you want him, and from what.", "Who knows"],
     ["His say", "Where you stand with him, in your staff's words.", "His say"],
     ["What you bank", "What you keep for him: money, a place, picks or a pitch.", "What you bank"],

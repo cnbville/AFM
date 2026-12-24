@@ -137,6 +137,7 @@ fn decision_row(w: &World, d: &Decision) -> Value {
         Source::NilPayday => "The NIL desk",
         Source::ClassPlace(_) => "His file",
         Source::ClassOver => "Your board",
+        Source::RosterOver => "The roster count",
     });
     v
 }

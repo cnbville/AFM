@@ -13,6 +13,7 @@ use afm_engine::positions::Position;
 use afm_engine::world::World;
 use afm_engine::world::counts::{self, Class, Places, PlacesLeft, RosterCount};
 use afm_engine::world::folk::Team;
+use afm_engine::world::under_limit;
 use serde_json::{Value, json};
 
 use crate::views::TeamRef;
@@ -63,6 +64,19 @@ pub fn places_json(p: &Places) -> Value {
         "label": p.label(),
         "words": p.words(),
     })
+}
+
+/// A college program's roster count, the one every page leads with
+/// (`under_limit::headline`): its places in the season that matters today,
+/// where they stand against the limit in words, and why the limit is what
+/// it is. The Roster count page takes it apart (`lane_roster_count`).
+pub fn head_json(w: &World, j: usize) -> Value {
+    let p = under_limit::headline(w, j);
+    let l = under_limit::limit(w, j, p.season);
+    let mut v = places_json(&p);
+    v["standing"] = json!(under_limit::standing(&p, l.rule));
+    v["why"] = json!(l.why);
+    v
 }
 
 /// A recruiting class (`counts::class`).
