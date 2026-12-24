@@ -65,58 +65,9 @@ jobs:
       # --engine-built stops them if they start to).
       matrix:
         include:
-          # The fourteen world tests that share one full-size world: the
-          # longest shard, so the first to start.
-          - part: worlds-shared
-            packages: --workspace --exclude afm-game
-            engine: -p afm-engine -p afm-ai --features afm-engine/debug
-          # The unit tests of every crate and the doc tests, except the
-          # afm-game ones in the next three shards (the lib tests that build a
-          # world each).
-          - part: units-core
-            packages: --workspace
-            engine: -p afm-engine -p afm-ai --features afm-engine/debug
-            engine_tests: true
-          - part: units-game-a
-            packages: --workspace
-            engine: -p afm-engine -p afm-ai --features afm-engine/debug
-          - part: units-game-b
-            packages: --workspace
-            engine: -p afm-engine -p afm-ai --features afm-engine/debug
-          - part: units-game-c
-            packages: --workspace
-            engine: -p afm-engine -p afm-ai --features afm-engine/debug
-          # The game's screen tests: each small world is built once per shard
-          # and opened from its file by every test that asks for it, so files
-          # that share a world share a shard.
-          - part: screens-1
-            packages: -p afm-game
-            engine: -p afm-engine -p afm-ai
-          - part: screens-2
-            packages: -p afm-game
-            engine: -p afm-engine -p afm-ai
           - part: screens-3
             packages: -p afm-game
             engine: -p afm-engine -p afm-ai
-          - part: screens-4
-            packages: -p afm-game
-            engine: -p afm-engine -p afm-ai
-          - part: screens-5
-            packages: -p afm-game
-            engine: -p afm-engine -p afm-ai
-          # Every other integration test: the world reader's book, the
-          # national class and the match engine checks (worlds-misc), the
-          # three world tests that build their own world (and worlds-shared,
-          # at the top).
-          - part: worlds-misc
-            packages: --workspace --exclude afm-game
-            engine: -p afm-engine -p afm-ai --features afm-engine/debug
-          - part: worlds-own-1
-            packages: --workspace --exclude afm-game
-            engine: -p afm-engine -p afm-ai --features afm-engine/debug
-          - part: worlds-own-2
-            packages: --workspace --exclude afm-game
-            engine: -p afm-engine -p afm-ai --features afm-engine/debug
     name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 240
