@@ -506,6 +506,21 @@ pub(crate) fn day(w: &mut World) {
     // league office's (lane IF8).
     super::association::day(w);
     super::league::day(w);
+    close_season(w);
+}
+
+/// The season on takes its list of closed postseasons from the programs
+/// (`CollegeSeason::banned`, read by the standings, the bowls and the
+/// brackets) while a ruling can still close it (`next_postseason`), so a ban
+/// ruled in season is served in that season.
+pub(super) fn close_season(w: &mut World) {
+    let from = next_postseason(w);
+    let programs = &w.programs;
+    if let Some(cs) = w.college.as_mut().filter(|cs| cs.year >= from) {
+        for (b, p) in cs.banned.iter_mut().zip(programs) {
+            *b = p.era.banned(cs.year);
+        }
+    }
 }
 
 /// Whether a lead's act is still one the body can charge: inside the

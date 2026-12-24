@@ -3083,14 +3083,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         (Some(b), Some(s)) => clamp((s.strength - b) / 4.0, -1.0, 1.0),
         _ => 0.0,
     };
-    let avg = |lo: i32, hi: i32| {
-        let v: Vec<f64> = prog.class_scores.iter().filter(|x| x.0 >= lo && x.0 <= hi).map(|x| x.1).collect();
-        if v.is_empty() { None } else { Some(v.iter().sum::<f64>() / v.len() as f64) }
-    };
-    let class_dir = match (avg(job.since + 1, year), avg(job.since - 2, job.since)) {
-        (Some(a), Some(b)) if b > 0.0 => clamp((a - b) / b / 0.25, -1.0, 1.0),
-        _ => 0.0,
-    };
+    let class_dir = super::class_rank::swing(prog, job.since, year).unwrap_or(0.0);
     let direction = 0.5 * roster_dir + 0.5 * class_dir;
     let (buyout, money) = fire_cost(w, p, c, year);
     let expired = expired(w, c, year);

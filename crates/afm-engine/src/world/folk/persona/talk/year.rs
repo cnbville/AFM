@@ -136,11 +136,13 @@ pub fn next_game(w: &World, side: Side) -> Option<Date> {
 fn games(w: &World, side: Side) -> Vec<Date> {
     let today = w.today;
     match side {
+        // A playoff round it waits for counts: a bye, or a round just won.
         Side::College(c) => w
             .college_fixtures(Some(c))
             .into_iter()
             .filter(|f| f.score.is_none() && !f.cancelled && f.date >= today)
             .map(|f| f.date)
+            .chain(w.playoff_road(c).map(|r| r.date))
             .collect(),
         Side::Nfl(Some(t)) => {
             let mut v: Vec<Date> = w
@@ -210,6 +212,14 @@ fn now_words(w: &World, side: Side, ys: &Years) -> Option<String> {
             Tier::College => format!("Fall camp for the {s} season: practice every day, where the jobs are won"),
             Tier::High => format!("Preseason practice for the {s} season: where the jobs are won"),
         },
+        (Tier::College, Block::Postseason | Block::Season)
+            if matches!(side, Side::College(c) if w.awaiting_pick(c)) =>
+        {
+            format!(
+                "The {s} regular season is over: the team waits to hear its bowl or playoff place on {}",
+                date_words(ys.y0.selection_day)
+            )
+        }
         (Tier::College, Block::Postseason | Block::Season) => format!(
             "The {s} season is over for the team: it's the offseason, with no practice until winter workouts start on {}",
             date_words(f.winter)

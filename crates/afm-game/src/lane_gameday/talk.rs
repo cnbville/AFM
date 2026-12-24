@@ -668,6 +668,7 @@ pub(super) fn room(w: &World, a: &Value) -> Reply {
     v["opp"] = views::team_brief(w, refs[1 - side]);
     v["opp_index"] = json!(opp);
     v["home"] = json!(side == 0);
+    v["neutral"] = json!(s.params.neutral);
     // Before a team's first game the record is last season's, so it says which.
     let rec = |t| match views::season_record(w, t) {
         (r, n) if n == "this season" => r,
@@ -764,6 +765,7 @@ fn halftime_room(
     v["me"] = views::team_brief(w, refs[mine]);
     v["opp"] = views::team_brief(w, refs[1 - mine]);
     v["home"] = json!(mine == 0);
+    v["neutral"] = json!(l.game.params.neutral);
     v["level"] = json!(level_name(l.level));
     v["break"] = json!(match l.level {
         CalLevel::Nfl => 13,
@@ -854,7 +856,11 @@ pub(crate) fn typed_room(w: &World, moment: &str) -> Result<Typed, String> {
     let setting = format!(
         "Pregame talk in the locker room, {}, {lv}, {} {}",
         views::date_text(w.today),
-        if side == 0 { "at home against" } else { "away at" },
+        match (s.params.neutral, side) {
+            (true, _) => "at a neutral site against",
+            (_, 0) => "at home against",
+            _ => "away at",
+        },
         s.names[1 - side]
     );
     Ok(typed_of(w, team, &cx, &names, false, setting, coach))

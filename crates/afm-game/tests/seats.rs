@@ -45,6 +45,52 @@ fn morning_after(g: &mut Game) {
     panic!("no morning after within ten days");
 }
 
+/// Offers from a coach's own page at a high school: nobody has to have
+/// applied. A man the school can't hire is refused with the reason his page
+/// shows, any other asks you first and then says yes or why not.
+fn call_coaches(g: &mut Game) {
+    // An open coordinator's job, letting yours go if you inherited one.
+    let staff = ok(g, "people_staff", json!({}));
+    if let Some(oc) = find(&staff, "hs", |a| a["job"] == "Offensive coordinator") {
+        ok(g, "people_hs_let_go", json!({ "slot": oc["slot"], "confirmed": true }));
+    }
+    let mut asked = 0;
+    let coaches: Vec<Value> = (0..6)
+        .flat_map(|page| {
+            let x = ok(g, "hiring_search", json!({ "role": "oc", "level": "hs", "page": page }));
+            x["rows"].as_array().unwrap().clone()
+        })
+        .collect();
+    for r in coaches {
+        let c = r["coach"].clone();
+        let page = ok(g, "hiring_coach", json!({ "coach": c }));
+        let Some(job) = find(&page, "openings", |o| o["key"] == "oc") else { continue };
+        let offer = json!({ "coach": c, "role": "oc" });
+        if let Some(why) = job["hs"]["blocked"].as_str() {
+            assert_eq!(g.call("hiring_offer", &offer).unwrap_err(), why);
+            continue;
+        }
+        assert!(job["hs"]["stipend"].is_string(), "{job}");
+        // The one question before a big action, then his answer.
+        let first = g.call("hiring_offer", &offer).unwrap_err();
+        assert!(first.contains("confirm"), "asked first: {first}");
+        asked += 1;
+        match g.call("hiring_offer", &with(offer, json!({ "confirmed": true }))) {
+            Ok(v) => {
+                assert_eq!(v["page"]["yours"], true, "{v}");
+                let staff = ok(g, "people_staff", json!({}));
+                let oc = find(&staff, "hs", |a| a["job"] == "Offensive coordinator").expect("the job is filled");
+                assert!(oc["link"].as_str().unwrap().starts_with(&format!("[[c:{c}|")), "{oc}");
+                println!("asked {asked}: {}", v["text"]);
+                return;
+            }
+            Err(no) => assert!(no.contains(" said no: "), "{no}"),
+        }
+    }
+    println!("asked {asked}: every one said no");
+    assert!(asked > 0, "the page offers someone the school can hire");
+}
+
 #[test]
 fn every_seat_starts_and_the_school_desk_runs() {
     let t = std::time::Instant::now();
@@ -145,6 +191,7 @@ fn every_seat_starts_and_the_school_desk_runs() {
     assert_eq!(office["people"].as_array().unwrap().len(), 4, "{}", office["people"]);
     assert!(!office["goals"].as_array().unwrap().is_empty(), "the first meeting sets goals");
     assert!(office["teaching"]["total"].as_f64().unwrap() > 30_000.0, "{}", office["teaching"]);
+    call_coaches(&mut g);
     let area = ok(&mut g, "school_area", json!({}));
     assert!(!area["feeders"].as_array().unwrap().is_empty());
     // Each desk does its own job (SC7): the principal takes a meeting from

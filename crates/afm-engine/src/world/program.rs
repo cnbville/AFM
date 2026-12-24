@@ -259,6 +259,10 @@ pub struct Post {
     pub bowl: bool,
     pub title_game: bool,
     pub playoff: Option<u8>,
+    /// A ruling closed its postseason that season (`CollegeSeason::banned`):
+    /// no title game, bowl or playoff to reach. False in an older file.
+    #[serde(default)]
+    pub closed: bool,
 }
 
 impl Post {
@@ -438,7 +442,8 @@ pub struct Program {
     pub fired_interim: Option<FiredInterim>,
     /// The season the head coach last changed (fired, retired or left).
     pub hc_changed: i32,
-    /// Recruiting class scores by signing year (0-100 points, top class 100).
+    /// Recruiting class scores by signing year, on the services' points
+    /// (`class_rank::score`: a top class about 330, a typical FBS one 190).
     pub class_scores: Vec<(i32, f64)>,
     pub oc: Option<usize>,
     pub dc: Option<usize>,
