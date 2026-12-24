@@ -7,18 +7,18 @@
 //! Each college term now has its grades, class by class, around his
 //! academic level (`Background::gpa`, which his terms never move), with his
 //! work and his school's academic support; his transcript keeps its own
-//! cumulative GPA from those terms (`gpa`); and the NCAA's
-//! progress-toward-degree rules read the transcript: 6 hours passed in each
-//! fall and spring term to play the next, 18 over the fall and spring, 24
-//! hours a year toward his degree, and a 1.8, 1.9 and 2.0 cumulative GPA
-//! before his second, third and fourth years, the last two fixable in
-//! summer school. How it works:
+//! cumulative GPA from those terms (`gpa`); and his own level's
+//! progress-toward-degree rules read the transcript (`progress`): the hours
+//! he passes in a term, over the fall and spring and in the year, and a
+//! cumulative GPA line, the year's hours and the GPA fixable in summer
+//! school. How it works:
 //! `docs/reference/how-it-works/recruiting.md`, "Academics and
 //! eligibility". Sizes proposed, not confirmed.
 
 use rayon::prelude::*;
 
 use super::data::Division;
+use super::progress::{self, GOOD_STANDING, NINE_BACK, NINE_GAMES, NINE_HOURS, NINE_REPAIR};
 use super::season::{AT_RISK_GPA, key_normal, key_uniform};
 use super::{Person, Stage, World};
 use crate::player::Trait;
@@ -78,6 +78,14 @@ pub struct Term {
     /// (`ruled_out`): a second ruling ends his time at his school.
     #[serde(default)]
     pub sits: u8,
+    /// Games he misses at the start of next season for passing under 9
+    /// hours in the fall term (Division I football, `progress`).
+    #[serde(default)]
+    pub nine: u8,
+    /// He has had all four of those games back once: any other time 27
+    /// hours give him two.
+    #[serde(default)]
+    pub nine_back: bool,
 }
 
 impl Term {
@@ -87,24 +95,21 @@ impl Term {
     }
 }
 
-/// Under 6 hours passed in the spring term: out for the fall (summer school
-/// can't fix it).
+/// Under his level's hours in the spring term (Division I's 6): out for the
+/// fall (summer school can't fix it).
 pub const SHORT_TERM: u8 = 1;
-/// Under 18 hours passed over the fall and spring terms.
+/// Under his level's hours over the fall and spring terms (Division I's 18).
 pub const SHORT_YEAR: u8 = 2;
 /// Under the GPA line for his next year (summer school can fix it).
 pub const SHORT_GPA: u8 = 4;
-/// Behind the degree's pace, 24 hours a year (summer school can fix it).
+/// Behind the hours his level asks with summer school's counted: 24 in the
+/// year, or a year on his whole record (summer school can fix it).
 pub const SHORT_PACE: u8 = 8;
 /// Academically suspended by his university after the spring term
 /// (`suspended`): out of school, so nothing in summer fixes it.
 pub const SHORT_SUSPENDED: u8 = 16;
 /// What summer school can fix.
 const FIXABLE: u8 = SHORT_GPA | SHORT_PACE;
-/// Every four-year school's own academic standing (not the NCAA's): a
-/// cumulative GPA under this puts a student on probation, and a term under
-/// it while on probation, with the cumulative still under it, suspends him.
-const GOOD_STANDING: f64 = 2.0;
 /// A man who leaves his school for grades goes to a junior college to play
 /// on and rebuild his transcript with chance (love of the game / 20) to
 /// this power, about one in two; the rest leave football (proposed, not
@@ -116,14 +121,7 @@ const JUCO_POW: f64 = 1.0;
 const NJCAA_LINE: f64 = 1.75;
 
 /// Hours a class.
-const HOURS: u8 = 3;
-/// Hours to pass in each fall and spring term to play in the next.
-pub const TERM_HOURS: u8 = 6;
-/// Hours to pass over the fall and spring terms.
-const YEAR_HOURS: u8 = 18;
-/// Hours toward the degree a year: 24 before the second year, then 40%,
-/// 60% and 80% of a 120-hour degree before the third, fourth and fifth.
-const PACE_HOURS: u16 = 24;
+pub(super) const HOURS: u8 = 3;
 
 /// Classes a term: football players carry the full-time floor in the
 /// season (12 hours) and a full load in the spring (15); a summer is two
@@ -158,19 +156,7 @@ const SPRING_HOURS: u16 = SPRING_CLASSES as u16 * HOURS as u16;
 /// A summer class's grade over his GPA: smaller classes, courses picked to
 /// get him eligible and the academic staff's full time (proposed, not
 /// confirmed).
-const SUMMER_LIFT: f64 = 0.6;
-
-/// The GPA he needs before his next year, after `years` years in school:
-/// 90%, 95% and 100% of a 2.0 before the second, third and fourth (the
-/// freshman's line is his core average, read in recruiting). Division I's
-/// rule, read at every level for now (`GAPS.md`).
-pub fn line_after(years: i32) -> f64 {
-    match years {
-        ..=1 => 1.8,
-        2 => 1.9,
-        _ => 2.0,
-    }
-}
+pub(super) const SUMMER_LIFT: f64 = 0.6;
 
 /// The academic year in progress or just ended, by its fall's year: the
 /// football year turns after the Super Bowl, so its spring and summer
@@ -252,18 +238,18 @@ fn lost_chance(p: &Person, support: f64, held: bool) -> f64 {
 pub const HELD_LOST: f64 = 0.5;
 
 /// One term's grades, class by class.
-struct Grades {
+pub(super) struct Grades {
     /// The term's GPA as his transcript shows it.
-    gpa: f64,
+    pub(super) gpa: f64,
     took: u8,
-    passed: u8,
+    pub(super) passed: u8,
 }
 
 /// One term's grades: each class lands around the term, the term around his
 /// academic level (`lift` over it in summer); a class under `FAIL_UNDER` is
 /// an F unless the academic staff pulls it up to a D. In a term he stops
 /// going to class he walks away from some classes and the rest fall.
-fn draw(p: &Person, support: f64, classes: u8, lift: f64, seed: u64, held: bool) -> Grades {
+pub(super) fn draw(p: &Person, support: f64, classes: u8, lift: f64, seed: u64, held: bool) -> Grades {
     let id = p.player.id as u64;
     let lost = key_uniform(seed ^ 0x1057, id) < lost_chance(p, support, held);
     let center = p.bg.gpa + lift - if lost { LOST_DROP } else { 0.0 } + TERM_SWING * key_normal(seed ^ 0x5717, id);
@@ -319,6 +305,7 @@ fn post(p: &mut Person, season: i32, kind: TermKind, g: Grades) -> Term {
     }
     if kind == TermKind::Fall {
         t.short = 0;
+        t.nine = 0;
     }
     t.season = season as i16;
     t.kind = kind;
@@ -334,25 +321,26 @@ fn post(p: &mut Person, season: i32, kind: TermKind, g: Grades) -> Term {
 }
 
 /// What leaves him short for next fall on his record after the spring term
-/// (`SHORT_*`; only the summer-fixable ones after summer school). A
-/// graduate student answers only to the term's hours.
-pub(crate) fn verdict(p: &Person, t: &Term, season: i32, had_fall: bool, summer: bool) -> u8 {
+/// by his level's rules (`SHORT_*`; only the summer-fixable ones after
+/// summer school). A graduate student answers only to the term's hours.
+pub(crate) fn verdict(p: &Person, t: &Term, division: Division, season: i32, had_fall: bool, summer: bool) -> u8 {
+    let ask = progress::hours(division, season);
     let mut s = 0;
     if !summer {
-        if t.passed < TERM_HOURS {
+        if t.passed < ask.spring {
             s |= SHORT_TERM;
         }
-        if had_fall && t.year < YEAR_HOURS && !p.cal.graduated {
+        if had_fall && t.year < ask.year && !p.cal.graduated {
             s |= SHORT_YEAR;
         }
     }
     let years = super::eligibility::school_year(p, season);
-    let on_record = years - t.first as i32 + 1;
     if !p.cal.graduated && years >= 1 {
-        if (t.cum as f64) < line_after(years) {
+        if (t.cum as f64) < progress::line_after(division, season, years) {
             s |= SHORT_GPA;
         }
-        if on_record >= 1 && t.total < PACE_HOURS * on_record as u16 {
+        let (has, need) = behind(p, t, division, season);
+        if has < need {
             s |= SHORT_PACE;
         }
     }
@@ -374,27 +362,38 @@ pub(crate) fn suspended(t: &Term) -> bool {
     before < GOOD_STANDING && (t.gpa as f64) < GOOD_STANDING && (t.cum as f64) < GOOD_STANDING
 }
 
-/// The hours toward his degree he needs by next fall.
-fn pace_need(p: &Person, t: &Term, season: i32) -> u16 {
-    let on_record = super::eligibility::school_year(p, season) - t.first as i32 + 1;
-    PACE_HOURS * on_record.max(0) as u16
+/// The hours his level reads with summer school's counted, and the hours it
+/// asks by next fall: his whole record's or the year's, whichever leaves
+/// him shorter.
+fn behind(p: &Person, t: &Term, division: Division, season: i32) -> (u16, u16) {
+    let ask = progress::hours(division, season);
+    let on_record = (super::eligibility::school_year(p, season) - t.first as i32 + 1).max(0) as u16;
+    if on_record == 0 {
+        return (t.total, 0);
+    }
+    let record = (t.total, ask.pace * on_record);
+    let summer = if t.kind == TermKind::Summer { t.passed } else { 0 };
+    let year = ((t.year + summer) as u16, ask.year_all as u16);
+    let short = |x: (u16, u16)| x.1.saturating_sub(x.0);
+    if short(year) > short(record) { year } else { record }
 }
 
 /// The reasons in plain words, for his notes and the report.
-fn reasons(p: &Person, t: &Term, short: u8, season: i32) -> String {
+fn reasons(p: &Person, t: &Term, short: u8, division: Division, season: i32) -> String {
     let mut v: Vec<String> = Vec::new();
     if short & SHORT_TERM != 0 {
         v.push(format!("passed {} of {} hours in the {} term", t.passed, t.took, t.kind.name()));
     }
     if short & SHORT_YEAR != 0 {
-        v.push(format!("{} hours over the fall and spring, under {YEAR_HOURS}", t.year));
+        v.push(format!("{} hours over the fall and spring, under {}", t.year, progress::hours(division, season).year));
     }
     if short & SHORT_GPA != 0 {
-        let line = line_after(super::eligibility::school_year(p, season));
+        let line = progress::line_after(division, season, super::eligibility::school_year(p, season));
         v.push(format!("a {:.2} GPA, under the {line:.1} he needs", t.cum));
     }
     if short & SHORT_PACE != 0 {
-        v.push(format!("{} hours toward his degree, under the {} he needs", t.total, pace_need(p, t, season)));
+        let (has, need) = behind(p, t, division, season);
+        v.push(format!("{has} hours toward his degree, under the {need} he needs"));
     }
     if short & SHORT_SUSPENDED != 0 {
         v.push(format!(
@@ -426,11 +425,13 @@ pub(crate) fn fall_term(w: &mut World) {
     });
 }
 
-/// The week after finals (A23): a player who passed under 6 hours in the
-/// fall term misses his team's bowl or playoff games and spring practice;
-/// the spring term's grades decide the fall. Junior college players are
-/// judged by their own rules. The ids flagged, with whether his team is
-/// still playing.
+/// The week after finals (A23): a player who passed under his level's hours
+/// in the fall term (6 at Division I, `progress`) misses his team's bowl or
+/// playoff games and spring practice; the spring term's grades decide the
+/// fall. At Division I one under 9 hours also owes the first four games of
+/// next season, unless 27 hours by then win them back (`summer`). Junior
+/// college players are judged by their own rules. The ids flagged, with
+/// whether his team is still playing.
 pub(crate) fn fall_check(w: &mut World, playing: &[bool]) -> Vec<(u32, bool)> {
     let season = w.year;
     let programs = &w.programs;
@@ -442,12 +443,27 @@ pub(crate) fn fall_check(w: &mut World, playing: &[bool]) -> Vec<(u32, bool)> {
             if prog.division == Division::JUCO {
                 return None;
             }
-            let t = p.cal.term.filter(|t| t.season == season as i16 && t.kind == TermKind::Fall)?;
-            if t.passed >= TERM_HOURS {
+            let mut t = p.cal.term.filter(|t| t.season == season as i16 && t.kind == TermKind::Fall)?;
+            let ask = progress::hours(prog.division, season);
+            let first = super::eligibility::school_year(p, season) <= 1;
+            let age = p.row_age();
+            let nine = progress::nine_hour_rule(prog.division, season)
+                && t.passed < NINE_HOURS
+                && !super::college::last_season(p, prog.division, season);
+            if nine {
+                t.nine = NINE_GAMES;
+                p.cal.term = Some(t);
+            }
+            if t.passed >= if first { ask.fall_first } else { ask.fall } {
+                if nine {
+                    p.note(format!(
+                        "Passed {} of {} hours in the fall term at {age}: under football's 9-hour rule he misses the first {NINE_GAMES} games of next season unless summer school brings him to {NINE_REPAIR} hours.",
+                        t.passed, t.took
+                    ));
+                }
                 return None;
             }
             p.cal.fall_ineligible = true;
-            let age = p.row_age();
             let still = playing.get(c).copied().unwrap_or(false);
             let what = match (still, !super::college::last_season(p, prog.division, season)) {
                 (true, true) => "for the postseason and spring practice ",
@@ -464,8 +480,8 @@ pub(crate) fn fall_check(w: &mut World, playing: &[bool]) -> Vec<(u32, bool)> {
         .collect()
 }
 
-/// The spring term ends (A23): the spring term's grades, then the NCAA's
-/// progress check for the fall. A player short on the term's or the year's
+/// The spring term ends (A23): the spring term's grades, then his level's
+/// progress check for the fall (`progress`). A player short on the term's or the year's
 /// hours sits the fall; one short only on his GPA or his degree's pace has
 /// summer school to fix it (`summer`). Junior college players are judged by
 /// their own rules. Returns the players out whatever the summer brings.
@@ -481,7 +497,8 @@ pub(crate) fn spring_check(w: &mut World) -> u32 {
             // The spring term's grades replace the fall term's verdict.
             p.cal.fall_ineligible = false;
             let (Stage::College, Some(c)) = (p.stage, p.college) else { return 0 };
-            let juco = programs[c].division == Division::JUCO;
+            let division = programs[c].division;
+            let juco = division == Division::JUCO;
             if !juco {
                 // The old check's roll stays so the rest of his stream does
                 // not move.
@@ -494,7 +511,7 @@ pub(crate) fn spring_check(w: &mut World) -> u32 {
             if juco {
                 return 0;
             }
-            let mut short = verdict(p, &t, season, had_fall, false);
+            let mut short = verdict(p, &t, division, season, had_fall, false);
             if had_fall && !p.cal.graduated && suspended(&t) {
                 short |= SHORT_SUSPENDED;
             }
@@ -505,7 +522,7 @@ pub(crate) fn spring_check(w: &mut World) -> u32 {
             }
             p.cal.spring_ineligible = true;
             let age = p.row_age();
-            let why = reasons(p, &t, short, season);
+            let why = reasons(p, &t, short, division, season);
             if short & !FIXABLE != 0 {
                 p.note(format!("Academically ineligible for the fall at {age} after the spring term: {why}."));
                 1
@@ -522,45 +539,77 @@ pub(crate) fn spring_check(w: &mut World) -> u32 {
 /// Summer school, before fall camp: a player short only on his GPA or his
 /// degree's pace takes two to four classes at his school, as many as the
 /// hours and the GPA he is short need, and is cleared for the fall if they
-/// get him there. Returns the players still short.
+/// get him there. A Division I player who owes next season's first games
+/// for his fall term (`Term::nine`) takes what he needs for 27 hours.
+/// Returns the players still short.
 pub(crate) fn summer(w: &mut World) -> u32 {
     let season = w.year - 1;
     let seed = term_seed(w, season, TermKind::Summer);
     let sup = supports(w);
+    let programs = &w.programs;
     w.people
         .par_iter_mut()
         .map(|p| {
             let (Stage::College, Some(c)) = (p.stage, p.college) else { return 0 };
-            if !p.cal.spring_ineligible {
+            let division = programs[c].division;
+            let short_now = p.cal.spring_ineligible;
+            let owes = p.cal.term.is_some_and(|t| t.nine > 0) && progress::nine_hour_rule(division, season);
+            if !short_now && !owes {
                 return 0;
             }
             let Some(t) = p.cal.term.filter(|t| t.season == season as i16 && t.kind == TermKind::Spring) else {
                 return 0;
             };
-            if t.short == 0 || t.short & !FIXABLE != 0 {
+            if (t.short == 0 && short_now) || t.short & !FIXABLE != 0 {
                 return 0;
             }
             // Enough classes to make up the hours he is behind and to lift
             // his GPA over the line if they go as summer classes go for him,
             // two at least and four at most.
-            let behind = pace_need(p, &t, season).saturating_sub(t.total);
-            let (line, cum) = (line_after(super::eligibility::school_year(p, season)), t.cum as f64);
-            let lift = if cum < line {
+            let (has, need) = behind(p, &t, division, season);
+            let repair = if owes { NINE_REPAIR.saturating_sub(t.year) as u16 } else { 0 };
+            let hours = need.saturating_sub(has).max(repair);
+            let years = super::eligibility::school_year(p, season);
+            let (line, cum) = (progress::line_after(division, season, years), t.cum as f64);
+            let lift = if cum < line && short_now {
                 let hope = (p.bg.gpa + SUMMER_LIFT).min(4.0);
                 let hours = t.tried as f64 * (line - cum) / (hope - line).max(0.01);
                 (hours / HOURS as f64).ceil().min(9.0) as u16
             } else {
                 0
             };
-            let classes = (behind.div_ceil(HOURS as u16).max(lift) as u8).clamp(SUMMER_CLASSES.0, SUMMER_CLASSES.1);
+            let classes = (hours.div_ceil(HOURS as u16).max(lift) as u8).clamp(SUMMER_CLASSES.0, SUMMER_CLASSES.1);
             let support = sup.get(c).map_or(0.5, |s| s[0]);
             let grades = draw(p, support, classes, SUMMER_LIFT, seed, false);
             let mut after = post(p, season, TermKind::Summer, grades);
-            let short = verdict(p, &after, season, false, true);
+            let short = verdict(p, &after, division, season, false, true);
             after.short = short;
-            p.cal.term = Some(after);
             let age = p.row_age();
-            if short == 0 {
+            if owes {
+                let hours = after.year + after.passed;
+                if hours < NINE_REPAIR {
+                    p.note(format!(
+                        "{hours} hours since the fall at {age}, under the {NINE_REPAIR} that win games back: he misses the first {} games of the season.",
+                        after.nine
+                    ));
+                } else if after.nine_back {
+                    after.nine = after.nine.saturating_sub(NINE_BACK);
+                    p.note(format!(
+                        "Summer school brought him to {hours} hours at {age}: he misses the first {} games of the season, not four.",
+                        after.nine
+                    ));
+                } else {
+                    after.nine = 0;
+                    after.nine_back = true;
+                    p.note(format!(
+                        "Summer school brought him to {hours} hours at {age} and gave him the season's first games back, the one time the 9-hour rule allows it."
+                    ));
+                }
+            }
+            p.cal.term = Some(after);
+            if short == 0 && !short_now {
+                0
+            } else if short == 0 {
                 p.cal.spring_ineligible = false;
                 p.note(format!(
                     "Summer school got him eligible for the fall at {age}: passed {} of {} hours (a {:.2} summer).",
@@ -568,7 +617,8 @@ pub(crate) fn summer(w: &mut World) -> u32 {
                 ));
                 0
             } else {
-                let why = reasons(p, &after, short, season);
+                p.cal.spring_ineligible = true;
+                let why = reasons(p, &after, short, division, season);
                 p.note(format!(
                     "Still short after summer school at {age} ({why}): academically ineligible for the fall."
                 ));
@@ -600,17 +650,7 @@ pub(crate) fn ruled_out(w: &mut World) -> (u32, u32) {
                 && p.college.is_some_and(|c| w.programs[c].division != Division::JUCO)
         })
         .collect();
-    let mut room: Vec<isize> = w
-        .programs
-        .iter()
-        .map(|prog| {
-            if prog.division == Division::JUCO && prog.plays(season) {
-                super::ncaa::roster_limits(prog, season).0 as isize - prog.roster.len() as isize
-            } else {
-                0
-            }
-        })
-        .collect();
+    let mut room = juco_room(w, season);
     let (mut juco, mut done) = (0, 0);
     let mut events = Vec::new();
     for i in out {
@@ -627,21 +667,7 @@ pub(crate) fn ruled_out(w: &mut World) -> (u32, u32) {
         let love = (p.player.personality.love_of_game / 20.0).clamp(0.0, 1.0);
         let left = super::eligibility::juco_open(p) && !super::college::no_season_left(p, Division::JUCO, season - 1);
         let go = left && key_uniform(seed, id as u64) < love.powf(JUCO_POW);
-        // The junior college nearest home with room: one in his home state
-        // first, then the one whose region reaches him most.
-        let home = p.home_state;
-        let to = go
-            .then(|| {
-                (0..w.programs.len()).filter(|&j| room[j] > 0).max_by(|&a, &b| {
-                    let key = |j: usize| {
-                        let q = &w.programs[j];
-                        (u8::from(q.state == home), q.footprint.get(home).copied().unwrap_or(0.0))
-                    };
-                    let (ka, kb) = (key(a), key(b));
-                    ka.0.cmp(&kb.0).then(ka.1.total_cmp(&kb.1)).then(b.cmp(&a))
-                })
-            })
-            .flatten();
+        let to = go.then(|| nearest_juco(w, &room, p.home_state)).flatten();
         super::front_office::college::drop_deals(w, id);
         let from = w.program_name(c).to_string();
         let why = if suspended {
@@ -702,6 +728,62 @@ pub(crate) fn ruled_out(w: &mut World) -> (u32, u32) {
     }
     w.rebuild_rosters();
     (juco, done)
+}
+
+/// Each junior college's open places by its roster limit in `season`, and
+/// none at every other program.
+pub(super) fn juco_room(w: &World, season: i32) -> Vec<isize> {
+    w.programs
+        .iter()
+        .map(|prog| {
+            if prog.division == Division::JUCO && prog.plays(season) {
+                super::ncaa::roster_limits(prog, season).0 as isize - prog.roster.len() as isize
+            } else {
+                0
+            }
+        })
+        .collect()
+}
+
+/// The junior college nearest home with room: one in his home state first,
+/// then the one whose region reaches him most.
+pub(super) fn nearest_juco(w: &World, room: &[isize], home: usize) -> Option<usize> {
+    (0..w.programs.len()).filter(|&j| room[j] > 0).max_by(|&a, &b| {
+        let key = |j: usize| {
+            let q = &w.programs[j];
+            (u8::from(q.state == home), q.footprint.get(home).copied().unwrap_or(0.0))
+        };
+        let (ka, kb) = (key(a), key(b));
+        ka.0.cmp(&kb.0).then(ka.1.total_cmp(&kb.1)).then(b.cmp(&a))
+    })
+}
+
+/// The season starts: a Division I player who passed under 9 hours last
+/// fall and didn't win them all back in summer school owes his team's first
+/// games (`Term::nine`), as the NCAA's own rulings are owed
+/// (`folk::offfield`): they go down only when his team plays. A man who
+/// sits the fall for grades misses them anyway, and a man below Division I
+/// owes nothing.
+pub(crate) fn nine_hour_games(w: &mut World) {
+    let mut owe = Vec::new();
+    for p in w.people.iter_mut() {
+        let Some(t) = p.cal.term.filter(|t| t.nine > 0) else { continue };
+        p.cal.term = Some(Term { nine: 0, ..t });
+        let Some(c) = p.college.filter(|_| p.stage == Stage::College && !p.cal.academic_sit) else { continue };
+        if progress::nine_hour_rule(w.programs[c].division, w.year - 1) {
+            owe.push((p.player.id, c, t.nine));
+        }
+    }
+    let from = w.today;
+    for (id, c, n) in owe {
+        let why = if w.seat_program(c) {
+            format!("ruled ineligible for {n} games for passing under {NINE_HOURS} hours last fall")
+        } else {
+            String::new()
+        };
+        super::folk::offfield::add(w, id, super::folk::Team::College(c), 0, n, from, why);
+        w.log.nine_hour_sits += 1;
+    }
 }
 
 /// The men your grades rule holds, sorted (TD13).
@@ -777,6 +859,7 @@ pub fn report_line(w: &World, p: &Person) -> Option<String> {
     match p.stage {
         Stage::College => {
             let t = p.cal.term;
+            let division = super::eligibility::division_of(p, &w.programs);
             if p.cal.fall_ineligible {
                 return Some(match t.filter(|t| t.kind == TermKind::Fall) {
                     Some(t) => {
@@ -787,7 +870,7 @@ pub fn report_line(w: &World, p: &Person) -> Option<String> {
             }
             if p.cal.spring_ineligible {
                 let Some(t) = t else { return Some("academically ineligible for the fall".into()) };
-                let why = reasons(p, &t, t.short, t.season as i32);
+                let why = reasons(p, &t, t.short, division, t.season as i32);
                 return Some(if t.short & !FIXABLE == 0 && t.kind == TermKind::Spring {
                     format!("short for the fall unless summer school fixes it: {why}")
                 } else if why.is_empty() {
@@ -808,8 +891,15 @@ pub fn report_line(w: &World, p: &Person) -> Option<String> {
             let mut v: Vec<String> = Vec::new();
             let years = super::eligibility::school_year(p, season);
             let gpa = gpa(p);
-            if !p.cal.graduated && years >= 1 && gpa < line_after(years) {
-                v.push(format!("a {gpa:.2} GPA, under the {:.1} he needs by next fall", line_after(years)));
+            let line = progress::line_after(division, season, years);
+            if !p.cal.graduated && years >= 1 && gpa < line {
+                v.push(format!("a {gpa:.2} GPA, under the {line:.1} he needs by next fall"));
+            }
+            if let Some(t) = t.filter(|t| t.nine > 0) {
+                v.push(format!(
+                    "under 9 hours in the fall term: he misses next season's first {} games unless he reaches {NINE_REPAIR} hours by the fall",
+                    t.nine
+                ));
             }
             if let Some(t) = t.filter(|t| t.season as i32 >= season - 1) {
                 let failed = t.failed();
@@ -832,7 +922,7 @@ pub fn report_line(w: &World, p: &Person) -> Option<String> {
                 let n = p.cal.hs_grade_out;
                 return Some(format!("missed {n} game{} for grades this season", if n == 1 { "" } else { "s" }));
             }
-            let line = crate::training::seat::eligibility_line(crate::training::rules::Tier::High, 0);
+            let line = crate::training::seat::eligibility_line(crate::training::rules::Tier::High, None, 0, 0);
             (p.bg.gpa < line)
                 .then(|| format!("a {:.2} GPA, under the {line:.1} to play: at risk at the next grade check", p.bg.gpa))
         }

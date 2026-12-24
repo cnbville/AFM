@@ -22,7 +22,7 @@
 //!   you, or with the ones in his last two practice weeks; any game for an
 //!   early chance), a real role, his position and no redshirt at the
 //!   season's end (8 games or 3 starts; the position he was promised; more
-//!   than four games from 2018, else any game). It lapses if he never comes
+//!   games than his division lets a redshirt have, `eligibility::free_games`). It lapses if he never comes
 //!   or leaves on his own.
 //!
 //! AI staffs promise recruits by the same pull and belief, with their head
@@ -34,8 +34,8 @@ use super::case;
 use super::claims::{Ear, Group};
 use crate::calendar::Date;
 use crate::positions::Position;
-use crate::world::World;
 use crate::world::spot_room::{self, Odds};
+use crate::world::{World, eligibility};
 
 /// A promise to a recruit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -291,11 +291,8 @@ pub(crate) fn kept(w: &World, i: usize, k: u8, pos: u8, games: u32, starts: u32)
         Some(Kind::Position) => w.people[i].player.position as u8 == pos,
         Some(Kind::Early) => games >= 1,
         Some(Kind::NoRedshirt) => {
-            if w.changes.rules(w.dates.season).four_game_redshirt {
-                games > 4
-            } else {
-                games >= 1
-            }
+            let p = &w.people[i];
+            games > eligibility::free_games_of(p, w.dates.season, eligibility::division_of(p, &w.programs))
         }
         // Judged over his games (`promise::judge`).
         Some(Kind::Usage) | None => true,

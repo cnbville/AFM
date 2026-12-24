@@ -207,6 +207,9 @@ fn gone_to(w: &World, team: Team, id: u32) -> String {
     let Some(i) = crate::world::folk::person(w, id) else { return "Done with football.".to_string() };
     let p = &w.people[i];
     if p.stage == Stage::Done {
+        if let Some(e) = crate::world::career_end::ended(w, id) {
+            return format!("{}.", crate::text::upper_first(&e.why()));
+        }
         return "Done with football.".to_string();
     }
     match claims::team_of(w, i) {
