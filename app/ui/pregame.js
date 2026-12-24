@@ -1082,7 +1082,7 @@ function stepStyle(st) {
         <span style="font-size:16px;font-weight:700">${esc(pressLabel(p))}</span><span class="pg-note">The media's name for you comes from what you do, not from these settings. This is where your choices point.</span></div></div>
       <div class="pg-panel"><div class="pg-ph"><span>Player development</span></div>
         <div class="pg-pad"><div class="pg-clean"><div><b>Open development</b>
-          <small>Players can learn skills beyond their original limits through practice. Set up to two priorities and choose how to use missed field time during injuries. Applies to every team for this career.</small></div>
+          <small>Every team can coach skills past a player's original limits. Two priorities share practice time equally. Physical limits still apply.${st.openDevelopment ? " This choice lasts for the career. Older versions of AFM cannot open its saves." : ""}</small></div>
           ${stToggle(`data-pg="development" data-k="${st.openDevelopment ? 0 : 1}" aria-label="Open development"`, !!st.openDevelopment, "")}</div></div></div>
       <div class="pg-panel"><div class="pg-ph"><span>Also shaping your team</span></div><div class="pg-kv">
         <span>Your schemes</span><span>Set in your playbook once you have the job. A timing offense or an attacking front pulls habits as much as one of these settings.</span>
