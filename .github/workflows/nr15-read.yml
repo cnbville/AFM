@@ -1,0 +1,23 @@
+name: NR15 read (scratch)
+on:
+  push:
+    branches: ["claude/project-thread-3tuzlj"]
+    paths: [".github/workflows/nr15-read.yml"]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m pip install -q numpy pandas
+          for s in before after; do
+            gh run download 51649882686 -n nr15-$s -D rows-$s
+            gunzip rows-$s/*.gz
+            echo "===== $s"
+            python3 -I tools/national/read.py rows-$s
+          done
