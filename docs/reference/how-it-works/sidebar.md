@@ -32,7 +32,8 @@ Leads' and Your men's counts from the status (sanity check L6) over main a5500a1
 
 ## The table
 
-- A line is `{go, label, icon, sec, seats?, out?, when?, badge?, also?}`. `label`, `icon` and `also` may differ by seat (`{college: "NIL budget", _: "Cap"}`, Home's `{out: "Job market", _: "Home"}`); `label` may be a function (Evaluation's name by seat, `evName`). `out: true` puts the line on out of work's list. Lines show in the table's order inside their section.
+- Every row has `help`, the Handbook page its "?" opens ([help.md](help.md); test `nav_table::every_screen_opens_a_handbook_page`).
+- A line is `{go, help, label, icon, sec, seats?, out?, when?, badge?, also?}`. `label`, `icon` and `also` may differ by seat (`{college: "NIL budget", _: "Cap"}`, Home's `{out: "Job market", _: "Home"}`); `label` may be a function (Evaluation's name by seat, `evName`). `out: true` puts the line on out of work's list. Lines show in the table's order inside their section.
 - A tab is `{go, tab: true}`: a screen only ever drawn under another screen's line (Media under News, Polls under Standings, Legacy and Office under Your career).
 - A page is `{go, page: true}`: opened from a link or a button (a player, a team, a game, a file, a talk). With a `label` and `find: true` the search finds it, at the seats it lists (out of work with `out: true`).
 - The old sidebar remembered the sections you closed between sessions (`prefs.navShut`); the first load drops it, since the sidebar now opens short.

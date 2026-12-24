@@ -173,7 +173,10 @@ async function hrSearch(x) {
     { k: "act", t: "", f: (r) => `<span class="hrg-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${r.coach}" data-role="${c.role}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${r.coach}" data-role="${c.role}" ${open ? "" : 'disabled title="The job isn\'t open on your staff: let someone go first"'}>Offer</button></span>`, v: () => 0 },
   ];
   const pager = c.pages > 1 ? `<div class="hrg-pager"><button class="st-btn small glass" data-act="hrpage" data-v="${c.page - 1}" ${c.page <= 0 ? "disabled" : ""}>Previous</button><span>Page ${c.page + 1} of ${c.pages}</span><button class="st-btn small glass" data-act="hrpage" data-v="${c.page + 1}" ${c.page + 1 >= c.pages ? "disabled" : ""}>Next</button></div>` : "";
-  return `${juniors}<section class="panel hrg"><h2>${esc(c.roleName)} <small>${numText(c.total)} coaches · ${open ? "any of them can be offered the job" : "the job isn't open: let someone go first, or keep him in mind"} · ${hrHours(c.hours)} left this week</small></h2>${seg}${filters}${table("hr-cand", cols, c.rows, { empty: "Nobody matches these filters.", tools: false })}${pager}</section>`;
+  const picked = (key, list) => F[key] && (list.find((o) => String(o[0]) === String(F[key])) || [])[1];
+  const on = [picked("level", HR_LEVELS), picked("job", HR_JOBS), picked("cameUp", HR_GROUPS), F.ageMin && `Age from ${esc(F.ageMin)}`, F.ageMax && `Age to ${esc(F.ageMax)}`, F.repMin && `Reputation from ${esc(F.repMin)}`, F.known && "Known to you", F.free && "Out of work"];
+  const none = stFiltered("hiring", "Nobody matches these filters.", on, () => { for (const key of ["level", "job", "cameUp", "ageMin", "ageMax", "repMin", "known", "free"]) delete F[key]; F.page = 0; });
+  return `${juniors}<section class="panel hrg"><h2>${esc(c.roleName)} <small>${numText(c.total)} coaches · ${open ? "any of them can be offered the job" : "the job isn't open: let someone go first, or keep him in mind"} · ${hrHours(c.hours)} left this week</small></h2>${seg}${filters}${table("hr-cand", cols, c.rows, { empty: "Nobody matches these filters.", none, tools: false })}${pager}</section>`;
 }
 
 // Your high school staff's openings (coaching careers gap 4): you
@@ -216,7 +219,7 @@ async function hrWatch() {
     { k: "rank", t: "Rank", l: true },
     { k: "pool", t: "Among", l: true, hide: true },
     { k: "coaches", t: "In charge", l: true, wrap: true, f: (r) => r.coaches.map((c) => `${rich(c.link)} <small class="muted">${esc(c.role)}</small>`).join(", "), v: (r) => r.coaches.length },
-  ], x.rows, { empty: "No unit stood out, or the season's numbers aren't in yet." });
+  ], x.rows, { empty: "No unit stood out, or the season's numbers aren't in yet.", none: stFiltered("hrwatch", "No unit stood out.", [W.stat && esc(cap(W.stat))], () => { W.stat = ""; }) });
   const rooms = x.rooms.length
     ? table("hr-rooms", [{ k: "link", t: "Coach", l: true, f: (r) => rich(r.link), v: (r) => plainText(r.link) }, { k: "now", t: "Now", l: true }, { k: "group", t: "Room", l: true }, { k: "growth", t: "His players", l: true }], x.rooms, { tools: false })
     : stEmpty("", "No room stands out yet.");

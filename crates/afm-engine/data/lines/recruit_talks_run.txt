@@ -8445,6 +8445,20 @@ It has to be real money, Coach. I run the numbers myself. ~ college greedy
 Back home that money would've changed everything. Now it has. ~ south
 Folks back home taught me to read every page. ~ midwest
 
+@key recruit.bg.sick_parent
+There's somebody sick at home. I'd like to be close enough to help.
+One of my folks is sick, Coach. It's been on my mind a lot.
+Home isn't easy right now. Somebody I love isn't well.
+I think about how fast I could get home. That matters more than it did a year ago.
+I'd rather not go into it. Somebody's sick, and I want to be near.
+We've spent a lot of time at the hospital this year.
+Football's been the easy part of my day lately. Home has been the hard part.
+I'll be honest, a long flight from home scares me right now. ~ himself
+I'm not asking for anything. I just want you to know what we're dealing with. ~ himself
+We've had some bad news about health in this house. {name} carries it well, but he carries it. ~ parent
+He won't say it, so I will. He's worried about home, and he wants to be close. ~ parent
+Somebody in this family is very sick. I'd ask you to be patient with him. ~ parent
+
 @key recruit.bg.single_parent
 It was just the two of us for a long time. ~ himself
 I don't hand out trust easily, Coach.
@@ -17558,6 +17572,20 @@ I got my degree, and I'd like my final season with a group that actually cares a
 Graduated, and I want to rush the passer in a scheme that lets me get after it. ~ rusher
 Honestly, the diploma took care of my future, so now I can chase the best year I can. ~ competitor
 The degree's earned. What I want now is a place that sees me for what I can do. ~ ego
+
+@key transfer.why.home
+My family needs me closer. That's the whole reason, Coach.
+I was a long way from home at the wrong time. I need to be able to drive there.
+Things changed at home, and I couldn't be that far away anymore.
+It wasn't football. I want to be close enough to get home on a Sunday.
+I missed too much from that far away. I want my people in the stands again.
+I didn't leave over snaps. I left because I need to be near my family right now.
+Every time the phone rang at night, I was a plane ride away. I can't do that another year.
+The coaches there were good to me. I just need to be nearer home.
+I'd rather keep the details in the family. I need to be closer, that's all. ~ quiet
+My mind was at home and my body was at practice. That's no way to play. ~ steady
+They'd never ask me to come back. I'm doing it because I want to. ~ loyal
+I talked it over with my position coach, and he told me to go take care of my people. ~ calm
 
 @key transfer.why.money
 What I was getting didn't match what I was putting on the field. That's most of it.

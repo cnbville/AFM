@@ -63,6 +63,13 @@ function hostOf(go, a = {}) {
   return null;
 }
 const hostLabel = (p) => (typeof p.t === "function" ? p.t() : p.t);
+// The screen on show: under a host, the page of the tab you're on.
+function hostShown() {
+  const s = S.route.screen;
+  if (!HOSTS[s]) return s;
+  const k = keep("host:" + s, {});
+  return k.route === S.route && k.on ? k.on : s;
+}
 
 async function hostDraw(key, a) {
   const parts = hostParts(key, a);

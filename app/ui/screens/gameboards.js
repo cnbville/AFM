@@ -656,11 +656,10 @@ function bdCapCollege(x, st) {
       ? { k: "Left", v: bdMoney(b.left), sub: `${bdMoney(b.leftUsual)} with the usual split`, bad: b.left < 0 }
       : { k: "Left", v: bdMoney(b.left), bad: b.left < 0 },
   ]);
-  // Under the House settlement the limit counts the whole roster but its
-  // designated walk-ons.
+  // The one roster count, with its parts a click away (rostercount.js).
   const over = sch.whole && sch.counted > sch.cap;
   const rosterLine = sch.whole
-    ? `<span class="bd-dim${over ? " bad" : ""}">${esc(sch.places.words)}${sch.roster > sch.counted ? ` · ${sch.roster - sch.counted} outside the limit: designated walk-ons or a COVID year` : ""}</span>`
+    ? `<span class="bd-dim${over ? " bad" : ""}">${b.yours ? rcLink(sch.places) : esc(sch.places.standing)}</span>`
     : `<span class="bd-dim">${sch.walkOns} walk-ons · ${esc(sch.count.words)}</span>`;
   // The places once your planned cuts land (summer start, lane SS4).
   const plannedLine = sch.places.after_planned ? `<span class="bd-dim">${linkTo("planned", {}, `${esc(sch.places.after_planned)} ›`)}</span>` : "";

@@ -33,6 +33,7 @@ fn link(w: &World, d: &Decision, v: &mut Value) {
             v["args"] = json!({ "id": id });
         }
         Source::ClassOver => v["go"] = json!("recruit_board"),
+        Source::RosterOver => v["go"] = json!("rostercount"),
     }
 }
 
@@ -47,6 +48,7 @@ pub fn key(s: Source) -> String {
         Source::NilPayday => "nil".into(),
         Source::ClassPlace(id) => format!("place:{id}"),
         Source::ClassOver => "over".into(),
+        Source::RosterOver => "roster".into(),
     }
 }
 
@@ -65,6 +67,7 @@ fn source(k: &str) -> Option<Source> {
         "nil" => Source::NilPayday,
         "place" => Source::ClassPlace(n()? as u32),
         "over" => Source::ClassOver,
+        "roster" => Source::RosterOver,
         _ => return None,
     })
 }

@@ -192,6 +192,11 @@ pub(crate) fn view(w: &World) -> Reply {
         // Everyone on the books counted, with its words (`counts`): the
         // same number as Home, the team page and the portal desk.
         "count": crate::counts::roster_of(w, t),
+        // Your program's count against its limit, the one every page shows.
+        "head": match t {
+            TeamRef::College(j) if w.seat.is_some_and(|s| s.program == Some(j)) => crate::counts::head_json(w, j),
+            _ => Value::Null,
+        },
         // The places under the limit once your planned cuts land.
         "after_planned": match t {
             TeamRef::College(j) => crate::lane_planned::places(w, j),

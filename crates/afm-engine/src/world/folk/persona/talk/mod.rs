@@ -1221,6 +1221,16 @@ impl Resolving for Conversation<'_> {
         // of yours breaks it now; he's told, and he raises it.
         if let Some(i) = yours_across(w, him, s) {
             let against = Against::read(w, i, &acts, &facts);
+            // Asking him to move isn't going back on your word: his no
+            // leaves him where you promised, and his yes is his.
+            if let Some(Request::Position(to)) =
+                t.asked.iter().find(|x| matches!(x.0, Request::Position(_)) && x.1 != Willing::Yes).map(|x| &x.0)
+                && let Some(what) = talks::spot_word_against(w, w.people[i].player.id, *to)
+            {
+                t.say.released.push(format!(
+                    "He reminds you that you promised him {what}: you're asking him to let go of that, and he says so."
+                ));
+            }
             for k in contradicted(w, i, &against) {
                 let what = w.folk.promises[k as usize].words();
                 t.say.released.push(format!(
@@ -2110,6 +2120,12 @@ impl Resolving for Conversation<'_> {
                 }
             }
         }
+        // A move to a new spot he said yes to is his as much as yours.
+        for (r, wl, _) in t.asked.iter().filter(|_| !in_group) {
+            if let (super::terms::Request::Position(to), Willing::Yes, Them::Player(pid)) = (r, wl, him) {
+                talks::agreed_to_move(w, pid, *to);
+            }
+        }
         // An ask put to someone else in the room: his answer, and what he
         // agreed to that costs you nothing runs now (ear audit item 4).
         for (doer, r, wl) in &t.asked_of {
@@ -2626,7 +2642,6 @@ impl Against {
                 .iter()
                 .filter_map(|a| match a {
                     Act::Decision(Decision::PositionMoved(p)) => Some(*p),
-                    Act::Request(Request::Position(p)) => Some(*p),
                     _ => None,
                 })
                 .collect(),
@@ -2641,7 +2656,7 @@ impl Against {
             PromiseKind::Start | PromiseKind::Join(0) | PromiseKind::Place(0) => gone || benched || dropped,
             PromiseKind::Place(_) => gone || dropped,
             PromiseKind::Snaps | PromiseKind::Touches | PromiseKind::Join(_) | PromiseKind::Usage => gone || benched,
-            PromiseKind::Position(pos) => gone || moved.iter().any(|m| *m != pos),
+            PromiseKind::Position(pos) | PromiseKind::Move(pos) => gone || moved.iter().any(|m| *m != pos),
             PromiseKind::Captain => gone,
             _ => false,
         }

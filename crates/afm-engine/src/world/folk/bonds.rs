@@ -544,7 +544,7 @@ pub fn coaches_of(w: &World, i: usize) -> Vec<(usize, Seat)> {
 /// recruited juniors and seniors (3 stars or more): the ones whose high
 /// school coach's pull reaches a college (memory: 986,000 high schoolers
 /// in a full world; proposed, not confirmed).
-fn hs_kept(w: &World, i: usize) -> bool {
+pub(crate) fn hs_kept(w: &World, i: usize) -> bool {
     let p = &w.people[i];
     if super::Team::seat(w) == Some(super::Team::High(p.hs)) {
         return true;

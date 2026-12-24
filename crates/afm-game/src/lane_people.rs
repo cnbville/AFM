@@ -1124,7 +1124,7 @@ fn player(w: &World, id: u32) -> Reply {
         "trust": trust.map(|t| json!({ "value": t, "words": trust_words(t) })),
         "ties": ties,
         "mentor": ties::mentor_of(w, id).and_then(|m| folk::person(w, m)).map(|j| folk::player_link(w, j)),
-        "life": folk::life::open_event(w, id),
+        "life": folk::life::known_event(w, id),
         "case": w.folk.courts.open_case(id),
         "out": out,
         "line": line,

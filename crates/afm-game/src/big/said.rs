@@ -177,6 +177,53 @@ pub fn recruit_offer_many(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// Force Sign: his yes taken today past your staff's plan or a full class
+/// (`fc::take_yes`), with where it puts the class and what has to give.
+pub fn recruit_force(w: &World, a: &Value) -> Option<Said> {
+    let i = folk::person(w, id(a)?)?;
+    // Nothing to ask when he can't be taken: the command says why.
+    if fc::force_block(w, id(a)?).is_some() {
+        return None;
+    }
+    let r = fc::force_read(w, id(a)?)?;
+    let pos = w.people[i].player.position.name();
+    let signs = match fc::next_signing(w) {
+        // Today's letters are the men's who had committed this morning.
+        Some((d, _)) if d <= w.today => " He signs at the next signing period after today's.".to_string(),
+        Some((d, _)) => {
+            format!(" He signs when the next signing period opens, {}.", afm_engine::calendar::date_text(d))
+        }
+        None => String::new(),
+    };
+    let mut cost = if r.over > 0 {
+        let of = if r.whole_roster { "players" } else { "scholarships" };
+        format!(
+            "The class goes {} over your staff's estimate of its places. No other commitment loses his place for him, so {} to leave or be cut before the {} season: the limit is {} {of}.",
+            r.over,
+            noun(r.opened, "man on the roster has", "men on the roster have"),
+            r.season,
+            r.limit,
+        )
+    } else if r.at > r.plan {
+        format!(
+            "He is commitment {} at {pos}, and your staff planned {} there. The class has places, so he takes one it planned for another position.",
+            r.at, r.plan
+        )
+    } else {
+        "The class has a place for him: nothing has to give.".to_string()
+    };
+    if let Some(s) = short(w, id(a)) {
+        cost = format!("{cost} {s}");
+    }
+    said(
+        format!("Force Sign {}?", name(w, id(a))),
+        format!("He commits to you today and holds his place: your staff never tells him there is none.{signs}"),
+        cost,
+        "You can pull his offer later, but a broken commitment costs you with him, his family and his high school coach.",
+        "Force Sign",
+    )
+}
+
 /// Whether an offer you'd pull is the old staff's, free in your fresh start.
 fn free(w: &World, id: u32) -> bool {
     w.front_office.college.board.iter().find(|t| t.id == id).is_some_and(|t| fc::free_pull(w, t))
