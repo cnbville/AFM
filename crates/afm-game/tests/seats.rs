@@ -54,9 +54,14 @@ fn call_coaches(g: &mut Game) {
     if let Some(oc) = find(&staff, "hs", |a| a["job"] == "Offensive coordinator") {
         ok(g, "people_hs_let_go", json!({ "slot": oc["slot"], "confirmed": true }));
     }
-    let rows = ok(g, "hiring_search", json!({ "role": "oc", "level": "hs" }));
     let mut asked = 0;
-    for r in rows["rows"].as_array().unwrap() {
+    let coaches: Vec<Value> = (0..6)
+        .flat_map(|page| {
+            let x = ok(g, "hiring_search", json!({ "role": "oc", "level": "hs", "page": page }));
+            x["rows"].as_array().unwrap().clone()
+        })
+        .collect();
+    for r in coaches {
         let c = r["coach"].clone();
         let page = ok(g, "hiring_coach", json!({ "coach": c }));
         let Some(job) = find(&page, "openings", |o| o["key"] == "oc") else { continue };
@@ -82,6 +87,7 @@ fn call_coaches(g: &mut Game) {
             Err(no) => assert!(no.contains(" said no: "), "{no}"),
         }
     }
+    println!("asked {asked}: every one said no");
     assert!(asked > 0, "the page offers someone the school can hire");
 }
 
