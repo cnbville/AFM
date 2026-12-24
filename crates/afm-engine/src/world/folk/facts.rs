@@ -584,7 +584,8 @@ pub fn assistants(w: &World, team: Team) -> Vec<(usize, Role)> {
             }
         }
         // A high school's coordinators are coaches of the world; its
-        // position coaches are teachers (`hs_assistants`).
+        // position coaches are teachers, except a coach you hired into a
+        // room of yours (`hs_assistants`).
         Team::High(h) => {
             let s = &w.high_schools[h];
             if let Some(c) = s.oc {
@@ -592,6 +593,13 @@ pub fn assistants(w: &World, team: Team) -> Vec<(usize, Role)> {
             }
             if let Some(c) = s.dc {
                 v.push((c, Role::DefensiveCoordinator));
+            }
+            if w.seat_school() == Some(h) {
+                let rooms = w.career.iter().flat_map(|k| &k.hs_staff).filter(|a| a.coordinator.is_none());
+                v.extend(rooms.filter_map(|a| {
+                    let g = crate::world::coach::Group::ALL.get(a.group as usize)?;
+                    Some((a.coach?, Role::PositionCoach(*g)))
+                }));
             }
         }
     }

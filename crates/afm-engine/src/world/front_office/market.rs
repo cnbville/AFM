@@ -775,6 +775,7 @@ pub(crate) fn hired(w: &mut World, e: Employer, r: Role) {
     // out of the self-scout.
     w.plans = Default::default();
     let today = w.today;
+    crate::world::hs_assistants::you_left(w);
     let staff = match (e, r) {
         (Employer::HighSchool(s), Role::HeadCoach) => w.hire_hs_staff(s),
         _ => Vec::new(),
@@ -865,6 +866,7 @@ pub(crate) fn left(w: &mut World, why: &str) {
     w.seat_book.clear();
     w.seat_minutes.clear();
     w.plans = Default::default();
+    crate::world::hs_assistants::you_left(w);
     if let Some(c) = w.career.as_mut() {
         c.role = None;
         c.hs_staff.clear();

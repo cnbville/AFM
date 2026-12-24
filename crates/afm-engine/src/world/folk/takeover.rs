@@ -4169,14 +4169,7 @@ fn tour(w: &mut World, s: &mut Scene, team: Team) {
             .take(12)
             .map(|f| {
                 let opp = if f.home == p { f.away } else { f.home };
-                (
-                    f.date,
-                    format!(
-                        "{} {}",
-                        if f.home == p { "vs" } else { "at" },
-                        crate::world::folk::Team::College(opp).link(w)
-                    ),
-                )
+                (f.date, format!("{} {}", f.versus(p), crate::world::folk::Team::College(opp).link(w)))
             })
             .collect::<Vec<_>>(),
         Team::Nfl(t) => w

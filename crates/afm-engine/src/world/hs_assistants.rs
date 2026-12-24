@@ -17,6 +17,15 @@
 //! assistants as people would add tens of thousands to the world. A
 //! position coach of yours becomes a coach of the world the day he moves
 //! up to a coordinator's job, here or at another school (`to_world`).
+//! A coach of the world you hire into a room is on your list linked, as a
+//! coordinator is.
+//!
+//! Who applies is not who you may hire. Applicants come to you: your own
+//! men, teachers, and coaches out of work nearby. Any other coach you call
+//! yourself, from his page or in an interview, and one rule judges both
+//! (`barred`, `answer`): what the school can do (his classroom, his own
+//! team's season), then what he makes of the job at the pay the district
+//! sets. An applicant is a man out of work nearby who would say yes.
 //!
 //! Every size here is proposed, not confirmed.
 
@@ -37,6 +46,10 @@ pub const HIRED_AWAY: f64 = 0.25;
 /// The same for your own coordinator, when the school is a bigger job.
 pub const HIRED_AWAY_COORD: f64 = 0.15;
 
+/// A coach takes your job when it weighs more than this for him: the middle
+/// of `hiring::weigh`'s daily bar.
+const SAYS_YES: f64 = 0.1;
+
 /// An empty slot (a man from an older save until `after_load`).
 pub(crate) fn no_slot() -> u32 {
     u32::MAX
@@ -55,6 +68,14 @@ fn side_group(w: &World, c: usize, offense: bool) -> u8 {
     }
 }
 
+/// The group he coaches in job `r`: the room, or a coordinator's side.
+fn group_for(w: &World, c: usize, r: Role) -> u8 {
+    match r {
+        Role::PositionCoach(g) => g as u8,
+        _ => side_group(w, c, r == Role::OffensiveCoordinator),
+    }
+}
+
 fn next_slot(list: &[HsAssistant]) -> u32 {
     list.iter().map(|a| a.slot.wrapping_add(1)).filter(|&s| s != 0).max().unwrap_or(0)
 }
@@ -68,26 +89,131 @@ fn stipend(w: &World, h: usize, coordinator: bool, key: u64) -> u32 {
     (2500.0 + 5500.0 * rich + lead + noise).max(1000.0) as u32
 }
 
-/// A coach of the world on your list as your coordinator.
-pub(crate) fn linked(w: &World, h: usize, c: usize, offense: bool, since: i32, slot: u32) -> HsAssistant {
+/// A coach of the world on your list, as your coordinator or a room's
+/// coach.
+pub(crate) fn linked(w: &World, h: usize, c: usize, r: Role, since: i32, slot: u32) -> HsAssistant {
     let co = &w.coaches[c];
-    let group = side_group(w, c, offense);
+    let group = group_for(w, c, r);
     HsAssistant {
         name: co.name.clone(),
         age: co.age_on(w.today),
         born: co.born,
-        coordinator: Some(offense),
+        coordinator: is_coordinator(r).then_some(r == Role::OffensiveCoordinator),
         group,
-        // A public school's coordinators teach there (minor bug 242).
-        subject: (!w.high_schools[h].private || key_uniform(c as u64, 0x5B1) < 0.8)
-            .then(|| subject_of(w, c as u64 ^ 0xC0AC)),
-        stipend: stipend(w, h, true, c as u64),
+        subject: teaches(w, h, c),
+        stipend: stipend(w, h, is_coordinator(r), c as u64),
         teaching: co.teaching(Group::ALL[group as usize]),
         since,
         ethnicity: Some(co.ethnicity),
         coach: Some(c),
         slot,
         hired: false,
+    }
+}
+
+/// What coach `c` of the world would teach at your school. A public
+/// school's coaches teach there (minor bug 242), which takes a certificate:
+/// he has coached at a high school before. A private school needs none, and
+/// one in five of its coaches holds some other job there. None: no class.
+fn teaches(w: &World, h: usize, c: usize) -> Option<String> {
+    let co = &w.coaches[c];
+    let hs = |e: Employer| matches!(e, Employer::HighSchool(_));
+    let can = if w.high_schools[h].private {
+        key_uniform(c as u64, 0x5B1) < 0.8
+    } else {
+        co.job.is_some_and(|j| hs(j.employer)) || co.history.iter().any(|x| hs(x.employer))
+    };
+    can.then(|| subject_of(w, c as u64 ^ 0xC0AC))
+}
+
+/// Whether coach `c` could only be a walk-on at your school: it is public
+/// and he has no certificate, so the stipend is all it can pay him.
+fn walk_on(w: &World, h: usize, c: usize) -> bool {
+    !w.high_schools[h].private && teaches(w, h, c).is_none()
+}
+
+fn is_coordinator(r: Role) -> bool {
+    matches!(r, Role::OffensiveCoordinator | Role::DefensiveCoordinator)
+}
+
+/// What the job pays coach `c` a year, dollars: the district's teaching
+/// salary and stipend for it (`school::coach_pay`), or the stipend alone
+/// for a walk-on. Nobody bargains over it.
+pub(crate) fn set_pay(w: &World, h: usize, c: usize, r: Role) -> f64 {
+    if walk_on(w, h, c) {
+        stipend(w, h, is_coordinator(r), c as u64) as f64
+    } else {
+        super::staff::salary(w, Employer::HighSchool(h), r)
+    }
+}
+
+/// Why coach `c` can't be hired onto your staff today whatever he thinks of
+/// the job, in words you'd know before you call him. None when he can.
+pub fn barred(w: &World, h: usize, c: usize) -> Option<String> {
+    use super::storylines::detect::in_season;
+    let Some(co) = w.coaches.get(c) else { return Some("No such coach.".into()) };
+    let name = &co.name;
+    if super::front_office::market::is_you(w, c) {
+        return Some("That's you.".into());
+    }
+    if co.job.is_some_and(|j| j.employer == Employer::HighSchool(h)) {
+        return Some(format!("{name} is on your staff already."));
+    }
+    if co.retired {
+        return Some(format!("{name} has retired from coaching."));
+    }
+    if co.age_on(w.today) > 70 {
+        return Some(format!("{name} is past 70 and isn't looking for a new job."));
+    }
+    let at = co.job.map(|j| j.employer).or(co.junior_now().map(|j| j.employer));
+    if walk_on(w, h, c) {
+        // A stipend moves nobody: it is for a man who lives here.
+        let near = co
+            .history
+            .last()
+            .and_then(|l| super::staff::state_of(w, l.employer))
+            .is_some_and(|s| s == w.high_schools[h].state);
+        if at.is_some() || !near {
+            return Some(format!(
+                "{name} has never worked at a high school, so he has no teaching certificate. A public school could pay him only the coaching stipend, and he won't {} for that.",
+                if at.is_some() { "leave his job" } else { "move here" }
+            ));
+        }
+    }
+    if let Some(e) = at {
+        let level = super::folk::Team::from_employer(e).level();
+        if in_season(w, level) {
+            return Some(format!(
+                "{name} won't leave {} in the middle of a season. Call him when it's over.",
+                super::front_office::market::employer_name(w, e)
+            ));
+        }
+    }
+    principal(&subject_openings(w, h), teaches(w, h, c).as_deref(), false)
+}
+
+/// What coach `c` says to the job at the pay the district sets, weighed as
+/// any offer of yours is (`hiring::weigh`: the step, the pay against his
+/// own, who calls the plays, your tie, uprooting, his family). His bar is
+/// the middle of the hiring talks' one, so asking again tomorrow gets the
+/// same answer. Err: his no, with what weighs most against it.
+pub(crate) fn answer(w: &World, h: usize, c: usize, r: Role) -> Result<(), String> {
+    use super::folk::hiring;
+    let t = hiring::Terms { salary: set_pay(w, h, c, r), years: 1, ..Default::default() };
+    let k = hiring::weigh(w, c, r, &t, hiring::pay_now(w, c));
+    if k.score > SAYS_YES { Ok(()) } else { Err(format!("{} said no: {}.", w.coaches[c].name, k.against())) }
+}
+
+/// Whether coach `c` can and would take job `r` on your high school staff:
+/// the school first, then the man. The one rule for every way you hire him.
+pub(crate) fn judge(w: &World, c: usize, r: Role) -> Result<(), String> {
+    let h = w.seat_school().ok_or("Only a high school head coach hires this staff.")?;
+    if !openings(w, h).contains(&r) {
+        return Err("That job isn't open on your staff: let someone go first.".into());
+    }
+    match barred(w, h, c) {
+        Some(no) => Err(no),
+        None => answer(w, h, c, r),
     }
 }
 
@@ -101,26 +227,21 @@ fn subject_of(w: &World, key: u64) -> String {
 pub(crate) fn held_over(w: &World, h: usize) -> Vec<HsAssistant> {
     let s = &w.high_schools[h];
     let mut v = Vec::new();
-    for (c, off) in [(s.oc, true), (s.dc, false)] {
+    for (c, r) in [(s.oc, Role::OffensiveCoordinator), (s.dc, Role::DefensiveCoordinator)] {
         if let Some(c) = c {
             let since = w.coaches[c].job.map_or(w.year, |j| j.first_season());
             let slot = v.len() as u32;
-            v.push(linked(w, h, c, off, since, slot));
+            v.push(linked(w, h, c, r, since, slot));
         }
     }
     v
 }
 
-/// The world hired coach `c` (`staff::hire`): a coordinator at your school
+/// The world hired coach `c` (`staff::hire`): an assistant at your school
 /// joins your list, a man of yours hired elsewhere has already left it.
 pub(crate) fn on_hired(w: &mut World, c: usize, e: Employer, r: Role) {
     let Employer::HighSchool(h) = e else { return };
-    let off = match r {
-        Role::OffensiveCoordinator => true,
-        Role::DefensiveCoordinator => false,
-        _ => return,
-    };
-    if w.seat_school() != Some(h) || super::front_office::market::is_you(w, c) {
+    if r == Role::HeadCoach || w.seat_school() != Some(h) || super::front_office::market::is_you(w, c) {
         return;
     }
     let Some(k) = w.career.as_ref() else { return };
@@ -128,14 +249,32 @@ pub(crate) fn on_hired(w: &mut World, c: usize, e: Employer, r: Role) {
         return;
     }
     let slot = next_slot(&k.hs_staff);
-    let a = HsAssistant { hired: true, ..linked(w, h, c, off, w.year, slot) };
+    let a = HsAssistant { hired: true, ..linked(w, h, c, r, w.year, slot) };
     if let Some(k) = w.career.as_mut() {
         k.hs_staff.push(a);
     }
 }
 
-/// Coach `c` left his job at `e` (`staff::leave`): when he was your
-/// coordinator, he leaves your list today and your desk hears why.
+/// You leave the school (`market::hired`, `left`), your list with you. Its
+/// coordinators keep the school's seats; a room's coach the world keeps has
+/// no seat there without you (an AI school's position coaches are drawn), so
+/// his job ends and he is on the market.
+pub(crate) fn you_left(w: &mut World) {
+    let rooms: Vec<(usize, u8, f64)> = w
+        .career
+        .iter()
+        .flat_map(|k| &k.hs_staff)
+        .filter(|a| a.coordinator.is_none())
+        .filter_map(|a| a.coach.map(|c| (c, a.group, a.teaching)))
+        .collect();
+    for (c, g, teaching) in rooms {
+        w.coaches[c].ability.teaching[g as usize % Group::ALL.len()] = teaching;
+        super::staff::leave(w, c, "let go by the new head coach");
+    }
+}
+
+/// Coach `c` left his job at `e` (`staff::leave`): when he was on your
+/// staff, he leaves your list today and your desk hears why.
 pub(crate) fn on_left(w: &mut World, c: usize, e: Employer, why: &str) {
     let Employer::HighSchool(h) = e else { return };
     if w.seat_school() != Some(h) {
@@ -156,7 +295,7 @@ pub(crate) fn on_left(w: &mut World, c: usize, e: Employer, why: &str) {
     left_memo(w, &[(a, what)]);
 }
 
-/// Your coordinator `i` off your list: his teaching for you is his, and
+/// Your coach of the world `i` off your list: his teaching for you is his, and
 /// what he did on your staff goes with him.
 fn unlink(w: &mut World, i: usize) -> Option<HsAssistant> {
     let a = w.career.as_mut()?.hs_staff.remove(i);
@@ -167,7 +306,7 @@ fn unlink(w: &mut World, i: usize) -> Option<HsAssistant> {
     Some(a)
 }
 
-/// Your coordinator `i` leaves his job here for one you or the move's own
+/// Your coach of the world `i` leaves his job here for one you or the move's own
 /// letter tells of: off your list first, so his leaving posts nothing.
 pub(crate) fn release(w: &mut World, i: usize, why: &'static str) -> Option<usize> {
     let c = w.career.as_ref()?.hs_staff.get(i)?.coach?;
@@ -502,8 +641,8 @@ fn drawn(w: &World, h: usize, r: Role, k: u32) -> (HsAssistant, bool) {
     (a, inside)
 }
 
-/// Coaches of the world out of work who would take a high school
-/// coordinator's job in your state (the AI schools' pool,
+/// Coaches of the world out of work who apply for a high school
+/// coordinator's job in your state and would take it (`answer`) (the AI schools' pool,
 /// `staff::hs_staff_year`): last at a high school or a small college; a
 /// public school's man holds a teaching certificate, so he has coached at
 /// a high school before.
@@ -529,6 +668,8 @@ fn free_coaches(w: &World, h: usize, offense: bool) -> Vec<usize> {
         })
         .map(|c| c.id)
         .collect();
+    let r = if offense { Role::OffensiveCoordinator } else { Role::DefensiveCoordinator };
+    v.retain(|&c| answer(w, h, c, r).is_ok());
     v.sort_by(|&a, &b| super::staff::hs_standing(w, b).total_cmp(&super::staff::hs_standing(w, a)).then(a.cmp(&b)));
     v.truncate(6);
     v
@@ -564,25 +705,7 @@ pub fn applicants(w: &World, r: Role) -> Vec<Applicant> {
                 stipend: stipend(w, h, true, a.key()),
             });
         }
-        for c in free_coaches(w, h, off) {
-            let co = &w.coaches[c];
-            let last = co
-                .history
-                .last()
-                .map(|l| super::front_office::market::employer_name(w, l.employer))
-                .unwrap_or_default();
-            let subject = Some(subject_of(w, c as u64 ^ 0xC0AC));
-            v.push(Applicant {
-                who: Who::Coach(c),
-                name: co.name.clone(),
-                age: co.age_on(w.today),
-                now: format!("Out of work, last at {last}"),
-                blocked: principal(&open, subject.as_deref(), false),
-                subject,
-                teaching: co.teaching(Group::ALL[side_group(w, c, off) as usize]),
-                stipend: stipend(w, h, true, c as u64),
-            });
-        }
+        v.extend(free_coaches(w, h, off).into_iter().map(|c| coach_up(w, h, c, r)));
     }
     for i in 0..DRAWN {
         let (a, inside) = drawn(w, h, r, i);
@@ -605,10 +728,41 @@ pub fn applicants(w: &World, r: Role) -> Vec<Applicant> {
     v
 }
 
+/// Coach `c` of the world up for job `r` on your staff, whether he applied
+/// or you called him.
+fn coach_up(w: &World, h: usize, c: usize, r: Role) -> Applicant {
+    let co = &w.coaches[c];
+    let now = match (co.job, co.history.last()) {
+        (None, Some(l)) if co.junior_now().is_none() => {
+            format!("Out of work, last at {}", super::front_office::market::employer_name(w, l.employer))
+        }
+        _ => super::folk::staffing::now_words(w, c),
+    };
+    Applicant {
+        who: Who::Coach(c),
+        name: co.name.clone(),
+        age: co.age_on(w.today),
+        now,
+        blocked: barred(w, h, c),
+        subject: teaches(w, h, c),
+        teaching: co.teaching(Group::ALL[group_for(w, c, r) as usize]),
+        stipend: stipend(w, h, is_coordinator(r), c as u64),
+    }
+}
+
+/// One man up for job `r`: any coach of the world, or an applicant.
+pub fn up_for(w: &World, r: Role, who: &Who) -> Option<Applicant> {
+    match who {
+        Who::Coach(c) if *c < w.coaches.len() => Some(coach_up(w, w.seat_school()?, *c, r)),
+        _ => applicants(w, r).into_iter().find(|a| a.who == *who),
+    }
+}
+
 /// You recommend a man for job `r` and the principal hires him: a
-/// coordinator is a coach of the world from today (`to_world`), a position
-/// coach goes on your list. An outside teacher takes the school's opening
-/// in his subject.
+/// coordinator is a coach of the world from today (`to_world`), a teacher
+/// who takes a room goes on your list. An outside teacher takes the
+/// school's opening in his subject. A coach of the world answers for
+/// himself (`answer`), whoever called whom.
 pub fn hire(w: &mut World, r: Role, who: Who) -> Result<String, String> {
     let h = w.seat_school().ok_or("Only a high school head coach hires this staff.")?;
     if w.career.as_ref().is_none_or(|k| k.role.is_some()) {
@@ -617,9 +771,12 @@ pub fn hire(w: &mut World, r: Role, who: Who) -> Result<String, String> {
     if !openings(w, h).contains(&r) {
         return Err("That job isn't open on your staff: let someone go first.".into());
     }
-    let pick = applicants(w, r).into_iter().find(|a| a.who == who).ok_or("He isn't up for this job.")?;
+    let pick = up_for(w, r, &who).ok_or("He isn't up for this job.")?;
     if let Some(no) = &pick.blocked {
         return Err(no.clone());
+    }
+    if let Who::Coach(c) = who {
+        answer(w, h, c, r)?;
     }
     let side = match r {
         Role::OffensiveCoordinator => Some(true),
@@ -628,31 +785,45 @@ pub fn hire(w: &mut World, r: Role, who: Who) -> Result<String, String> {
     };
     let school = w.school_name(h).to_string();
     let text = match (who, side) {
-        (Who::Own(slot), Some(off)) => {
+        (Who::Own(slot), Some(_)) => {
             let i = w
                 .career
                 .as_ref()
                 .and_then(|k| k.hs_staff.iter().position(|a| a.slot == slot))
                 .ok_or("He isn't on your staff.")?;
             let a = w.career.as_ref().unwrap().hs_staff[i].clone();
-            let c = to_world(w, i).ok_or("He isn't on your staff.")?;
-            push_linked(w, h, c, off, a.since, a.slot, a.subject.clone(), a.stipend.max(pick.stipend));
+            let c = match a.coach {
+                Some(_) => release(w, i, "promoted"),
+                None => to_world(w, i),
+            }
+            .ok_or("He isn't on your staff.")?;
+            push_linked(w, h, c, r, a.since, a.slot, a.subject.clone(), a.stipend.max(pick.stipend));
             super::staff::hire(w, c, Employer::HighSchool(h), r);
             format!("{} moves up to {}. His room is open on your staff.", a.name, r.name())
         }
-        (Who::Coach(c), Some(off)) => {
-            let slot = w.career.as_ref().map_or(0, |k| next_slot(&k.hs_staff));
-            push_linked(w, h, c, off, w.year, slot, pick.subject.clone(), pick.stipend);
-            super::staff::hire(w, c, Employer::HighSchool(h), r);
-            if let Some(sub) = &pick.subject {
-                fill_subject(w, sub);
+        (Who::Coach(c), _) => {
+            use super::folk::{coach_key, network};
+            if w.coaches[c].job.is_some() {
+                super::staff::leave(w, c, "left for another job");
             }
-            format!(
-                "The principal hires {} to teach {} and coach as your {}.",
-                pick.name,
-                pick.subject.as_deref().unwrap_or("nothing"),
-                r.name()
-            )
+            let slot = w.career.as_ref().map_or(0, |k| next_slot(&k.hs_staff));
+            push_linked(w, h, c, r, w.year, slot, pick.subject.clone(), pick.stipend);
+            super::staff::hire(w, c, Employer::HighSchool(h), r);
+            // He came because you asked, as a hire at any level does
+            // (`hiring::hire_now`).
+            let warm = network::warmth(w, c);
+            w.folk.mine.set_trust(coach_key(c), 0.6 + 0.2 * warm);
+            network::touch(w, c, 0.15);
+            match &pick.subject {
+                Some(sub) => {
+                    fill_subject(w, sub);
+                    format!("The principal hires {} to teach {sub} and coach as your {}.", pick.name, r.name())
+                }
+                None if w.high_schools[h].private => {
+                    format!("The school hires {} as your {}.", pick.name, r.name())
+                }
+                None => format!("{} joins as a walk-on coach as your {}.", pick.name, r.name()),
+            }
         }
         (Who::Drawn(k), _) => {
             let (mut a, inside) = drawn(w, h, r, k);
@@ -667,7 +838,7 @@ pub fn hire(w: &mut World, r: Role, who: Who) -> Result<String, String> {
                 (None, _) => format!("{} joins as a walk-on coach", a.name),
             };
             match side {
-                Some(off) => {
+                Some(_) => {
                     let (since, sub, pay) = (a.since, a.subject.clone(), a.stipend);
                     a.coordinator = None;
                     if let Some(kk) = w.career.as_mut() {
@@ -675,7 +846,7 @@ pub fn hire(w: &mut World, r: Role, who: Who) -> Result<String, String> {
                     }
                     let i = w.career.as_ref().map_or(0, |kk| kk.hs_staff.len() - 1);
                     let c = to_world(w, i).ok_or("He couldn't be hired.")?;
-                    push_linked(w, h, c, off, since, slot, sub, pay);
+                    push_linked(w, h, c, r, since, slot, sub, pay);
                     super::staff::hire(w, c, Employer::HighSchool(h), r);
                 }
                 None => {
@@ -697,13 +868,13 @@ fn push_linked(
     w: &mut World,
     h: usize,
     c: usize,
-    off: bool,
+    r: Role,
     since: i32,
     slot: u32,
     subject: Option<String>,
     stipend: u32,
 ) {
-    let mut a = linked(w, h, c, off, since, slot);
+    let mut a = linked(w, h, c, r, since, slot);
     a.subject = subject;
     a.stipend = stipend;
     a.hired = true;
@@ -775,11 +946,12 @@ pub(crate) fn after_load(w: &mut World) {
             super::staff::leave(w, old, "let go by the new head coach");
         }
         let Some(c) = to_world(w, i) else { break };
-        let mut b = linked(w, h, c, off, a.since, a.slot);
+        let mut b = linked(w, h, c, role, a.since, a.slot);
         b.subject = a.subject;
         b.stipend = a.stipend;
         b.teaching = a.teaching;
         b.group = a.group;
+        b.hired = a.hired;
         if let Some(k) = w.career.as_mut() {
             k.hs_staff.insert(i.min(k.hs_staff.len()), b);
         }
