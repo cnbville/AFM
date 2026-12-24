@@ -39,6 +39,7 @@ mod closed_postseason;
 mod coach_fire;
 mod coach_life;
 mod coach_market;
+mod coach_moves;
 mod coach_pay;
 mod coaching_people;
 mod commit_switching;
