@@ -3389,8 +3389,9 @@ fn class_plan(
     // A service academy takes no transfers (`ncaa::takes_transfers`), so it
     // keeps no places for the window: before 2026-12-22 it kept them for its
     // own cadets' portal risk and passed on recruits it read below them.
-    let window = january
-        .filter(|_| read.portal_ahead().is_some() && prog.division != Division::JUCO && super::ncaa::takes_transfers(prog));
+    let window = january.filter(|_| {
+        read.portal_ahead().is_some() && prog.division != Division::JUCO && super::ncaa::takes_transfers(prog)
+    });
     let mut men: Vec<Vec<(f64, f64)>> = vec![Vec::new(); POSITION_COUNT];
     let mut out = [0.0; POSITION_COUNT];
     for &i in &prog.roster {
@@ -14175,7 +14176,8 @@ pub(crate) fn paid_lines(w: &World) -> Vec<PaidLine> {
         .par_iter()
         .enumerate()
         .map(|(j, prog)| {
-            let plan = class_plan(prog, &w.people, &[], sign_year, w.options.seed as u64, w.draft_bars, read, &sent, None);
+            let plan =
+                class_plan(prog, &w.people, &[], sign_year, w.options.seed as u64, w.draft_bars, read, &sent, None);
             let deals = w.nil_book.signed_paid.get(j).copied().unwrap_or(0) as usize;
             PaidLine::read(prog, &w.people, &[], sign_year, w.draft_bars, read, &plan, deals, &sent, &share)
         })

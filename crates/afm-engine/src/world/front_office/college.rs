@@ -4603,8 +4603,7 @@ fn board_bar(w: &mut World, j: usize) {
             let mut room: Option<(HashMap<u32, bool>, crate::world::counts::PlacesLeft)> = None;
             left.iter()
                 .position(|&id| {
-                    race_ready(w, j, id)
-                        && room.get_or_insert_with(|| class_room_with(w, j)).0.get(&id) != Some(&false)
+                    race_ready(w, j, id) && room.get_or_insert_with(|| class_room_with(w, j)).0.get(&id) != Some(&false)
                 })
                 .zip(room.map(|r| r.1))
         };
