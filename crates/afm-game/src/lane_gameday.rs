@@ -1411,6 +1411,7 @@ fn custom_off(a: &Value) -> Result<OffCall, String> {
     let motion = match s("motion") {
         "jet" => Motion::Jet,
         "orbit" => Motion::Orbit,
+        "tail" => Motion::Tail,
         "across" => Motion::Across,
         "shift" => Motion::Shift,
         _ => Motion::None,

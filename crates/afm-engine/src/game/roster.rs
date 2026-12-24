@@ -355,23 +355,33 @@ pub enum OffScheme {
     SpreadOption,
     /// High school wing-T: misdirection runs, little passing.
     WingT,
+    /// The triple option from the flexbone (Army, Navy, Air Force; option
+    /// offense lane OP1): the fullback, the quarterback and the slotbacks
+    /// carry it, with a throw now and then. No world team installs it until
+    /// the option lane's second step.
+    Option,
 }
 
+/// How far the option leans from the pass, on `pass_lean`'s scale (sized on
+/// Army, Navy and Air Force 2014-25, cfbfastR; proposed, not confirmed).
+const OPTION_PASS: f64 = -0.65;
+
 impl OffScheme {
-    pub const ALL: [OffScheme; 6] = [
+    pub const ALL: [OffScheme; 7] = [
         OffScheme::WestCoast,
         OffScheme::AirRaid,
         OffScheme::WideZone,
         OffScheme::PowerGap,
         OffScheme::SpreadOption,
         OffScheme::WingT,
+        OffScheme::Option,
     ];
     pub fn name(self) -> &'static str {
-        ["West Coast", "Air Raid", "wide zone", "power gap", "spread option", "wing-T"][self as usize]
+        ["West Coast", "Air Raid", "wide zone", "power gap", "spread option", "wing-T", "triple option"][self as usize]
     }
     /// How much more (or less) than an average team this system passes.
     pub fn pass_lean(self) -> f64 {
-        [0.02, 0.09, -0.03, -0.06, -0.02, -0.25][self as usize]
+        [0.02, 0.09, -0.03, -0.06, -0.02, -0.25, OPTION_PASS][self as usize]
     }
 }
 

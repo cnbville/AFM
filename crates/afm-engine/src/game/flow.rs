@@ -7072,11 +7072,14 @@ impl<'a> Game<'a> {
             line(Position::OT, &[ORole::LT, ORole::RT], &mut used, &mut off, gl);
         }
         line(Position::IOL, &[ORole::LG, ORole::C, ORole::RG], &mut used, &mut off, gl);
-        let backs: Vec<ORole> = roles.iter().copied().filter(|r| r.is_back() && *r != ORole::FB).collect();
+        // The flexbone (option offense OP1): the fullback and both
+        // slotbacks are backs.
+        let flex = call.formation.personnel == Personnel::Flex;
+        let backs: Vec<ORole> = roles.iter().copied().filter(|&r| r != ORole::FB && back_in(flex, r)).collect();
         // The staff's back for this down (item 11), when no package of
         // yours names the backs and the call is the staff's, not yours.
         let staff_back = if self.mark.0 { None } else { self.situational_back(self.poss, &self.situation()) };
-        let rbs = match staff_back {
+        let mut rbs = match staff_back {
             Some(b) if gl.is_none() && !backs.is_empty() && !used.contains(&b) => {
                 used.push(b);
                 let mut v = vec![b];
@@ -7085,11 +7088,25 @@ impl<'a> Game<'a> {
             }
             _ => o.pick_pref(Position::RB, backs.len(), &mut used, gl),
         };
+        if flex {
+            // Short of backs, a receiver plays slotback; of the men it has,
+            // the one built for the dive is the fullback.
+            if rbs.len() < backs.len() {
+                rbs.extend(o.pick(Position::WR, backs.len() - rbs.len(), &mut used));
+            }
+            if let Some(k) = (0..rbs.len()).max_by(|&a, &b| {
+                dive_back(&o.team.players[rbs[a]]).total_cmp(&dive_back(&o.team.players[rbs[b]])).then(b.cmp(&a))
+            }) {
+                let fb = rbs.remove(k);
+                rbs.insert(0, fb);
+            }
+        }
         add(rbs, &backs, &mut off);
         let wrs: Vec<ORole> = roles
             .iter()
             .copied()
             .filter(|r| matches!(r, ORole::X | ORole::Z | ORole::Slot | ORole::Slot2 | ORole::Slot3))
+            .filter(|&r| !back_in(flex, r))
             .collect();
         add(o.pick(Position::WR, wrs.len(), &mut used), &wrs, &mut off);
         let tes: Vec<ORole> =
@@ -8020,6 +8037,9 @@ impl<'a> Game<'a> {
         let (off, def) = match &fake {
             Some((off, def, _)) => (off.clone(), def.clone()),
             None => {
+                // Whoever made the call, the option and the rocket toss go
+                // off in their own look (`option_look`).
+                calling::option_look(&mut call);
                 let (mut off, mut def) = self.lineup(&call, &dcall);
                 let burner = self.speed_package(&call, &mut off);
                 self.deep_man(&call, &mut off, burner);
@@ -8236,9 +8256,10 @@ impl<'a> Game<'a> {
         // the punt units' jobs are their own. A man new to his job reads
         // later and busts more until he is listed there (L1).
         let mut new_job = vec![0f32; self.sides[d].team.players.len()];
+        let flex = call.formation.personnel == Personnel::Flex;
         if fake.is_none() {
             for &(rl, i) in &off {
-                hurt_edge_o[i] -= self.sides[o].unfamiliar(i, orole_spot(rl));
+                hurt_edge_o[i] -= self.sides[o].unfamiliar(i, spot_in(flex, rl));
             }
             for &(sl, i) in &def {
                 hurt_edge_d[i] -= self.sides[d].unfamiliar(i, dslot_spot(sl));
@@ -8253,7 +8274,7 @@ impl<'a> Game<'a> {
             !same_group(side.team.players[i].position, sp) && !side.depth.list(sp.position()).contains(&i)
         };
         r.emergency = fake.is_none()
-            && (off.iter().any(|&(rl, i)| stranger(&self.sides[o], i, orole_spot(rl)))
+            && (off.iter().any(|&(rl, i)| stranger(&self.sides[o], i, spot_in(flex, rl)))
                 || def.iter().any(|&(sl, i)| stranger(&self.sides[d], i, dslot_spot(sl))));
         let crowd = self.home_crowd(o);
         // What he knows of the coverage before the snap (topic 3): his own
@@ -8303,6 +8324,7 @@ impl<'a> Game<'a> {
                 k
             },
             qb_legs: qb_legs(&self.sides[o].team.players[qb], self.s.rules.level, self.sides[o].team.league.as_deref()),
+            cut: self.sides[o].team.staff.off_scheme == OffScheme::Option,
             feed_ref: scrimmage::feed_refs(self.sides[o].team.league.as_deref()),
             pass_down: {
                 let c = sit.college;
@@ -9881,7 +9903,8 @@ impl<'a> Game<'a> {
             R::Run | R::Scramble => {
                 let c = res.carrier.map(label).unwrap_or_default();
                 let what = if res.result == R::Scramble { "Scramble".to_string() } else { call.describe() };
-                w = format!("{} by {} for {}", what, c, yd(r.yards));
+                let pitched = if res.notes.pitched { " on the pitch" } else { "" };
+                w = format!("{} by {}{} for {}", what, c, pitched, yd(r.yards));
                 if r.yards <= 0.0 {
                     if let Some(t) = r.tacklers.first() {
                         let shed = res.notes.blocks.iter().find(|b| b.1 == *t && !b.3);
@@ -11553,6 +11576,24 @@ const DEEP_ROOM: f64 = 20.0;
 const DEEP_MAN_FULL: f64 = 0.45;
 
 /// The depth-chart spot an offensive role asks for.
+/// Whether this place is a back's: in the flexbone the slotbacks are.
+fn back_in(flex: bool, r: ORole) -> bool {
+    r.is_back() || flex && matches!(r, ORole::Slot | ORole::Slot2)
+}
+
+/// The spot a man plays at this place in this group (the flexbone's
+/// slotbacks play running back).
+fn spot_in(flex: bool, r: ORole) -> Spot {
+    if back_in(flex, r) && r != ORole::FB { Spot::RB } else { orole_spot(r) }
+}
+
+/// How well a back is built for the flexbone's dive: his leg drive, and a
+/// pound of him worth a third of a point (option offense OP1; proposed, not
+/// confirmed).
+fn dive_back(p: &GamePlayer) -> f64 {
+    p.a(Attr::LegDrive) + p.weight / 3.0
+}
+
 fn orole_spot(r: ORole) -> Spot {
     match r {
         ORole::QB => Spot::QB,
