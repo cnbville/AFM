@@ -234,8 +234,10 @@ pub fn tree(w: &World) -> Option<Tree> {
     };
     // Generation one: learned under you or worked on your staff.
     let mut gen1: Vec<Node> = Vec::new();
+    // Your high school staff's coaches of the world are listed with it below.
+    let listed: Vec<usize> = w.career.iter().flat_map(|k| &k.hs_staff).filter_map(|a| a.coach).collect();
     for (c, co) in w.coaches.iter().enumerate() {
-        if c == me {
+        if c == me || listed.contains(&c) {
             continue;
         }
         if co.mentor == Some(me) || (!mine.is_empty() && worked_under(w, co, &mine)) {
@@ -251,7 +253,7 @@ pub fn tree(w: &World) -> Option<Tree> {
                 None => format!("{} coach", Group::ALL[a.group as usize % Group::ALL.len()].name()),
             };
             gen1.push(Node {
-                coach: None,
+                coach: a.coach.map(|c| c as u32),
                 name: a.name.clone(),
                 line: format!("Your {role}, {}", super::seasons_words(w.year - a.since + 1)),
                 generation: 1,

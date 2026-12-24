@@ -2662,9 +2662,14 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
             if is_mine(w, t)
                 && let Some(k) = w.career.as_ref()
             {
-                // Your coordinators are the school's coaches, listed above.
-                for a in k.hs_staff.iter().filter(|a| a.coach.is_none()) {
+                // Your coordinators are the school's coaches, listed above; a
+                // coach you hired into a room has a page of his own too.
+                for a in k.hs_staff.iter().filter(|a| a.coach.is_none() || a.coordinator.is_none()) {
                     let g = Group::ALL[a.group as usize];
+                    if let Some(c) = a.coach {
+                        rows.push(coach_row(w, places, c, &suspended(w, Party::Coach(c), g.coach_title().into())));
+                        continue;
+                    }
                     let role = match a.coordinator {
                         Some(true) => "Offensive coordinator".to_string(),
                         Some(false) => "Defensive coordinator".to_string(),

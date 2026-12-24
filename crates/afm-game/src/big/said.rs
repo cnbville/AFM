@@ -947,6 +947,11 @@ pub fn cfl_offer(_: &World, a: &Value) -> Option<Said> {
 // --- Your staff -------------------------------------------------------------------------------
 
 pub fn staff_offer(w: &World, a: &Value) -> Option<Said> {
+    // A high school's principal hires on your word: the same question as
+    // for a man who applied.
+    if afm_engine::world::hs_assistants::your_school(w).is_some() {
+        return hs_recommend(w, a, afm_engine::world::hs_assistants::Who::Coach(num(a, "coach")? as usize));
+    }
     let c = num(a, "coach");
     let role = crate::lane_people::role_arg(a)
         .map_or("the job".to_string(), |r| format!("the {} job", afm_engine::text::lower(r.name())));
@@ -976,15 +981,20 @@ pub fn people_raise(w: &World, a: &Value) -> Option<Said> {
 
 /// Recommending a man for your high school staff (coaching careers gap 4).
 pub fn hs_hire(w: &World, a: &Value) -> Option<Said> {
+    hs_recommend(w, a, crate::lane_people::hs_who(a.get("who")?.as_str()?).ok()?)
+}
+
+fn hs_recommend(w: &World, a: &Value, who: afm_engine::world::hs_assistants::Who) -> Option<Said> {
     use afm_engine::world::hs_assistants as hsa;
     let role = crate::lane_people::role_arg(a).ok()?;
-    let who = a.get("who")?.as_str()?;
-    let pick = hsa::applicants(w, role).into_iter().find(|x| match x.who {
-        hsa::Who::Own(s) => who == format!("own:{s}"),
-        hsa::Who::Coach(c) => who == format!("coach:{c}"),
-        hsa::Who::Drawn(k) => who == format!("drawn:{k}"),
-    })?;
-    let teach = match (&pick.subject, pick.now.ends_with("here")) {
+    // A job that isn't open, or a man the school can't hire, is refused
+    // with its reason, not asked about first.
+    if !hsa::openings(w, hsa::your_school(w)?).contains(&role) {
+        return None;
+    }
+    let pick = hsa::up_for(w, role, &who).filter(|p| p.blocked.is_none())?;
+    let inside = matches!(who, hsa::Who::Own(_)) || pick.now.ends_with("here");
+    let teach = match (&pick.subject, inside) {
         (Some(s), false) => format!(" The principal hires him to teach {s}, which fills this year's opening in it."),
         _ => String::new(),
     };

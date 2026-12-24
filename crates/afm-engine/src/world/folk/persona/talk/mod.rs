@@ -2753,6 +2753,12 @@ fn his_number(w: &World, him: Them, topic: Topic, act: &Act) -> Option<String> {
     if !asks_money {
         return None;
     }
+    if let Some(folk::Team::High(_)) = folk::Team::seat(w) {
+        return Some(format!(
+            "The district sets the pay, and he knows it: about {} a year for this job.",
+            super::terms::money_words(folk::hiring::ask(w, c, role))
+        ));
+    }
     // One number for the whole talk (`hiring::number`): the one he last
     // named, which he stands by, else where his haggling opens.
     let (ask, named) = folk::hiring::number(w, c, role);
