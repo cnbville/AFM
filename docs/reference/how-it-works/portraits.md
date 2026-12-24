@@ -17,7 +17,7 @@ Paths starting `portraits/` are in `crates/afm-ai/src/portraits/`; the game's si
 - What does one cost? 4.3 cents, measured in the trial of 24 December 2026 (`portraits/mod.rs`, `PRICE`). Each finished one is counted at what the answer says it used (`painter.rs`, `Used::cost`).
 - Can a month go over its limit? A request starts only when the month has room for 5 cents, or for the dearest one so far if that was more (`RESERVE`, `worker.rs`, `step`). $10 to start, up to $100 (`LIMIT`, `LIMIT_MOST`).
 - Is one ever sent twice? Not by itself. One that may have been paid for goes again only when you ask for it again, once per ask (`Job::after`, `worker.rs`, `step`).
-- What is sent to OpenAI? His drawn head and the words `lane_faces.rs`, `portrait_prompt` writes. Never his name, your team's name or a logo.
+- What is sent to OpenAI? His drawn head and the words `lane_faces.rs`, `portrait_prompt` writes. The words name the jersey's colours, the nearest plain name as the eye sees it (`colour_name`, checked on every team colour in `colors.rs`). Never his name, your team's name or a logo.
 - Does a match or the world read a portrait? No.
 
 ## The library
@@ -60,7 +60,7 @@ Paths starting `portraits/` are in `crates/afm-ai/src/portraits/`; the game's si
 - `AFM_PORTRAITS_FAKE_MS` sets the time a picture takes. `AFM_PORTRAITS_FAKE_FAULT` makes every request end one way: `offline`, `busy`, `key`, `money`, `wrong`, `refused` or `unclear`.
 - Tests: `cargo test -p afm-ai portraits`, `cargo test -p afm-game --lib lane_portraits`, `cargo test -p afm-game --test studio` (the real process).
 
-- The one real check: `service_tests.rs`, `real_portrait`, sends one portrait the page asked for and stops. It is ignored, costs about 4.3 cents and refuses a folder with more than one waiting.
+- The one real check: `service_tests.rs`, `real_portrait`, sends one portrait the page asked for and stops. It is ignored, costs about 4.3 cents and refuses a folder with more than one waiting. It ran on 24 December 2026: 22.0 seconds, 4.28 cents.
 
 ## The screens
 

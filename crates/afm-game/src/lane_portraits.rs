@@ -194,7 +194,7 @@ impl Safe {
         let wait = if one { "waits" } else { "wait" };
         match self {
             Safe::All => String::new(),
-            Safe::Projected(_) => format!("{others} more {wait} for the final cuts."),
+            Safe::Projected(_) => format!("{others} more {wait} for a new deal or the final cuts."),
             Safe::Cuts { over: false } => format!("{others} on the practice squad {wait} for a place on the 53."),
             Safe::Cuts { over: true } => format!("{others} more {wait} for a new deal or a place on the 53."),
         }

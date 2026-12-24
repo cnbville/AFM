@@ -429,7 +429,7 @@ fn a_camp_roster_pays_only_for_the_men_who_would_make_it() {
     let due = s["due"].as_u64().unwrap();
     assert!((40..=53).contains(&due), "{s}");
     assert_eq!(due + s["later"].as_u64().unwrap(), 90);
-    assert!(s["later_why"].as_str().unwrap().ends_with("more wait for the final cuts."), "{s}");
+    assert!(s["later_why"].as_str().unwrap().ends_with("more wait for a new deal or the final cuts."), "{s}");
     on(&mut g);
     let w = g.world.as_ref().unwrap();
     let mine = Safe::of(w, PhotoTeam::Nfl(t));

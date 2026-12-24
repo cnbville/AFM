@@ -144,7 +144,7 @@
       const t = st && st.team;
       if (!t || !t.can) return;
       if (t.due && !t.agreed) {
-        const yes = await sure(`Make ${them(t.due)} for ${t.name}?`, `OpenAI charges about ${moneyFull(t.cost, 2)} to your key, ${cents(st.price)} each. It can't be taken back once a portrait is made. ${covers(t)} After these, each new man on your team costs ${cents(st.price)} too, inside the same limit, until you turn portraits off.`, `Make ${them(t.due)}`);
+        const yes = await sure(`Make ${them(t.due)} for your team?`, `OpenAI charges about ${moneyFull(t.cost, 2)} to your key, ${cents(st.price)} each. It can't be taken back once a portrait is made. ${covers(t)} After these, each new man on your team costs ${cents(st.price)} too, inside the same limit, until you turn portraits off.`, `Make ${them(t.due)}`);
         if (!yes) return;
       }
       st = await api("portraits_on", { on: true, men: t.due });
