@@ -1,0 +1,157 @@
+{
+ "source": "nflverse-data releases draft_picks, snap_counts and weekly_rosters; scripts/late_picks.py",
+ "rounds": {
+  "1": {
+   "men": 382,
+   "starts_by_year_2": 0.838,
+   "active_as_rookie": 0.916
+  },
+  "2": {
+   "men": 381,
+   "starts_by_year_2": 0.633,
+   "active_as_rookie": 0.924
+  },
+  "3": {
+   "men": 456,
+   "starts_by_year_2": 0.43,
+   "active_as_rookie": 0.879
+  },
+  "4": {
+   "men": 443,
+   "starts_by_year_2": 0.253,
+   "active_as_rookie": 0.817
+  },
+  "5": {
+   "men": 436,
+   "starts_by_year_2": 0.206,
+   "active_as_rookie": 0.771
+  },
+  "6": {
+   "men": 471,
+   "starts_by_year_2": 0.108,
+   "active_as_rookie": 0.633
+  },
+  "7": {
+   "men": 450,
+   "starts_by_year_2": 0.078,
+   "active_as_rookie": 0.498
+  },
+  "undrafted": {
+   "men": 4280,
+   "starts_by_year_2": 0.026,
+   "active_as_rookie": 0.187
+  }
+ },
+ "backups": {
+  "QB": [
+   0.15,
+   0.03
+  ],
+  "RB": [
+   0.39,
+   0.27,
+   0.16
+  ],
+  "WR": [
+   0.37,
+   0.24,
+   0.14
+  ],
+  "TE": [
+   0.49,
+   0.3
+  ],
+  "OT": [
+   0.32,
+   0.12
+  ],
+  "IOL": [
+   0.37,
+   0.17
+  ],
+  "EDGE": [
+   0.33,
+   0.21,
+   0.1
+  ],
+  "DT": [
+   0.34,
+   0.2,
+   0.09
+  ],
+  "LB": [
+   0.62,
+   0.49,
+   0.39
+  ],
+  "CB": [
+   0.59,
+   0.41,
+   0.27,
+   0.16
+  ],
+  "S": [
+   0.52,
+   0.33
+  ]
+ },
+ "specialists": {
+  "K": {
+   "stayed": 20.83,
+   "veteran": 8.33,
+   "undrafted_rookie": 1.67,
+   "drafted_rookie": 1.58
+  },
+  "P": {
+   "stayed": 22.17,
+   "veteran": 6.67,
+   "drafted_rookie": 1.83,
+   "undrafted_rookie": 1.42
+  },
+  "LS": {
+   "stayed": 24.5,
+   "veteran": 6.17,
+   "drafted_rookie": 0.5,
+   "undrafted_rookie": 1.33
+  }
+ },
+ "picks_by_part": {
+  "1-3": {
+   "DB": 20.73,
+   "DL": 20.0,
+   "K": 0.19,
+   "LB": 12.5,
+   "OL": 17.46,
+   "P": 0.12,
+   "QB": 5.38,
+   "RB": 7.35,
+   "TE": 5.54,
+   "WR": 14.15
+  },
+  "4": {
+   "DB": 7.77,
+   "DL": 6.19,
+   "K": 0.23,
+   "LB": 4.65,
+   "OL": 6.42,
+   "P": 0.35,
+   "QB": 1.38,
+   "RB": 4.35,
+   "TE": 2.35,
+   "WR": 4.58
+  },
+  "5-7": {
+   "DB": 24.58,
+   "DL": 20.27,
+   "K": 1.77,
+   "LB": 14.54,
+   "LS": 0.35,
+   "OL": 20.62,
+   "P": 1.58,
+   "QB": 5.85,
+   "RB": 11.35,
+   "TE": 7.69,
+   "WR": 15.15
+  }
+ }
+}
