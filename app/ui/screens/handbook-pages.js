@@ -6,8 +6,9 @@
  * crates/afm-game/src/lane_handbook.rs.
  *
  * Adding a page (lanes 7, 9, 10 and 11): call hbAdd({...}) from your own
- * screen file with the fields below, point your screens at it with
- * hbScreen(screen, id, on), and add its live example as one arm of `live`
+ * screen file with the fields below, name it as the `help` of your screen's
+ * row in nav.js, say what the screen shows with hbScreen(screen, on) if you
+ * want it marked, and add its live example as one arm of `live`
  * in lane_handbook.rs (it returns the same shape as the others). A page
  * with no live arm still shows; its "From your save" box just stays out.
  *
@@ -24,11 +25,12 @@ function hbAdd(p) {
   if (i >= 0) HB.pages[i] = { ...HB.pages[i], ...p }; else HB.pages.push(p);
   if (p.group && !HB.groups.includes(p.group)) HB.groups.push(p.group);
 }
-// A screen's "?" opens this page; on lists what the screen itself shows:
-// [title, text, pin] where pin is a column or label on the screen that the
-// panel marks with its number (found by its text).
-function hbScreen(screen, id, on) {
-  HB.screens[screen] = { page: id, on: on || null };
+// What a screen itself shows, for the panel its "?" opens (the page is the
+// screen's row in nav.js, `help`): [title, text, pin] where pin is a column
+// or label on the screen that the panel marks with its number (found by its
+// text).
+function hbScreen(screen, on) {
+  HB.screens[screen] = on;
 }
 const hbPage = (id) => HB.pages.find((p) => p.id === id);
 
@@ -295,129 +297,318 @@ hbAdd({
   rel: ["recruiting", "portal", "people"],
 });
 
-// ---------- which page each screen's "?" opens (H11) ----------
-for (const [page, list] of Object.entries({
-  ratings: ["roster", "player", "compare", "squads", "depth"],
-  body: ["faces"],
-  scouting: ["scouting", "scout", "proscout", "myplayers", "finder", "find_insider", "film"],
-  recruiting: ["recruiting", "recruit_board", "recruitboard", "recruit_file", "recruit_find", "recruit_race", "visits_desk", "hsside", "colleges_calling", "find_prospects", "find_offers"],
-  portal: ["portal_desk", "portal_file", "nil_desk"],
-  draft: ["draftboard", "predraft", "warroom", "draftrecord", "draftoutlook"],
-  contracts: ["contracts", "fo_cap", "capboard", "fo_expiring", "fo_market", "fo_talk", "fo_trades", "fo_moves", "fo_office", "money", "money_league", "school", "market", "area"],
-  gameplan: ["plans", "designer", "gameday", "live", "game", "games", "evaluate", "needs"],
-  training: ["training"],
-  people: ["people", "people_scene", "people_cast", "people_staff", "staff", "staff_person", "locker", "media", "office", "you", "coach"],
-  calendar: ["home", "inbox", "calendar", "schedule", "year", "news"],
-  rules: ["compliance", "compliance_case", "infractions"],
-})) for (const s of list) hbScreen(s, page);
+// ---------- Ground, walk-ons and roster moves ----------
+hbAdd({
+  id: "ground", group: "Building the team", title: "Ground",
+  lede: "Ground is a college's work between seasons: the areas recruits come from, the people in them, and what each of them remembers of you. Your staff works it on the days and hours you give.",
+  how: [
+    ["Areas and road days", "The country is split into areas the way staffs split it. On Mondays your coordinator drafts the week: who drives or flies where, which schools they see and which scenes are yours."],
+    ["People remember", "Coaches, counselors, trainers and families each hold one memory of you: Stranger, Known, Trusted or Home. Visits, calls and kids who do well with you build it; a broken word costs it."],
+    ["News, leads and finds", "The people closest to a kid tell the programs they trust first. A lead is a kid with blanks to fill (size, speed, film, grades), and a find is one you saw before the others."],
+    ["The campaign", "After signing day your athletic director and staff set goals for the next class. Each is judged before your first game, and you change them only at a Monday meeting."],
+  ],
+  lv: {
+    college: "Head coaches run the whole board; assistants work their own areas from Your desk.",
+    hs: "No Ground at high school. College coaches work your halls, and your word about your players counts with them.",
+    nfl: "No Ground in the NFL: your scouts cover colleges, and the draft takes its place.",
+  },
+  where: [["The map", "ground", {}, ["college"]], ["Leads", "groundleads", {}, ["college"]], ["Ground report", "groundreport", {}, ["college"]]],
+  rel: ["recruiting", "scouting", "calendar"],
+});
+hbAdd({
+  id: "walkons", group: "Building the team", title: "Walk-ons",
+  lede: "A walk-on joins without athletic aid and pays his own way. College rosters are filled out with them, and some earn a scholarship.",
+  how: [
+    ["How they arrive", "Preferred walk-ons are part of the class plan, local players get walk-on offers in February and on the late signing days, and an open tryout brings students out."],
+    ["Your calls", "Who you keep from the tryout is yours. At fall camp your staff names the walk-ons who started or rotated here, and you decide who goes on scholarship where there is room."],
+    ["The limit", "From 2025 the limit is on the whole roster, 105 at the top level. Walk-ons already there before that, and the 2025 class's promised ones, don't count against it."],
+    ["Why they cost", "A walk-on pays tuition, so money at home matters to him. Where a school gives no athletic aid, as in the Ivy League or at a service academy, nobody is on scholarship."],
+  ],
+  lv: {
+    college: "The tryout and the scholarships are yours as head coach.",
+    hs: "No walk-ons at high school. Some of your seniors will walk on in college.",
+    nfl: "No walk-ons in the NFL. Undrafted rookies and tryout players fill camp.",
+  },
+  where: [["Walk-ons", "walkons_desk", {}, ["college"]], ["Squad", "roster"], ["NIL", "nil_desk", {}, ["college"]]],
+  rel: ["recruiting", "money", "moves"],
+});
+hbAdd({
+  id: "moves", group: "Building the team", title: "Roster moves",
+  lede: "Who stays, who goes and where you'll be thin. Cuts, releases, trades and waivers all cost something: money, roster places or your word.",
+  how: [
+    ["The needs map", "Your roster spot by spot, this season and the next two, each man compared with the starters at your level, so a hole shows before it opens."],
+    ["Planned moves", "A college head coach can plan a cut, and a head coach a staff release, for after the season or a later date. It lands on its day unless you take it off; the list shows the cost and any promise it breaks."],
+    ["Waivers and releases", "An NFL release books the dead money. Young players, and after the trade deadline veterans too, go on waivers, where the clubs with the worst records claim first."],
+    ["Trades", "Each club prices players and picks by its own chart and its need. An unhappy pro can ask for a trade: you pay him, say no or let his agent look."],
+  ],
+  lv: {
+    hs: "No cuts, waivers or trades. Your roster is the players in your school.",
+    college: "A cut player leaves at the next transfer window. At a power-conference school his scholarship stays while he's in school; elsewhere it isn't renewed.",
+    nfl: "Cut to 53 before week 1, then a practice squad, injured reserve and a wire every week. The Front office shows who handles what.",
+  },
+  where: [["Needs map", "needs"], ["Planned moves", "planned"], ["Roster moves", "fo_moves", {}, ["nfl"]], ["Trades", "fo_trades", {}, ["nfl"]]],
+  rel: ["contracts", "walkons", "portal"],
+});
+
+// ---------- money, facilities, the school and the staff ----------
+hbAdd({
+  id: "money", group: "Running the team", title: "Finances",
+  lede: "Where the program's money comes from and where it goes. What you can spend is only part of what the books show.",
+  how: [
+    ["The books by level", "A club's published numbers, an athletic department's report or a high school's district budget, gate and fundraisers."],
+    ["The football budget", "The part you spend as head coach. The owner, the department or the district keeps the rest."],
+    ["Money on people", "Coaches' pay, buyouts and, in college, player money all come out of real budgets. A big action shows its cost before you confirm it."],
+    ["Asking for more", "A college head coach can ask the athletic director for a facility; a high school's booster club funds the next room on its wish list."],
+  ],
+  lv: {
+    hs: "District money, gate receipts, an equipment budget you spend and the fundraisers you run.",
+    college: "Department and football budgets as published. Private schools show only the federal totals.",
+    nfl: "Estimates of the club's money, the gate and its report card. Players' pay sits under the salary cap.",
+  },
+  where: [["Finances", "money"], ["League money", "money_league", {}, ["college", "nfl"]], ["School office", "school", {}, ["hs"]]],
+  rel: ["contracts", "portal", "capital"],
+});
+hbAdd({
+  id: "capital", group: "Running the team", title: "Facilities and donors",
+  lede: "Buildings are made of rooms, and rooms are paid for by people. At a college, donors with their own memory decide whether your next building gets built.",
+  how: [
+    ["Rooms have levels", "Each room is level 1 to 5, read against your conference at a college. A recruit sees it on a visit, the right rooms help growth, and every room ages a little each July."],
+    ["Donors are people", "Your development office reads what each could give, in words and never exactly. They talk to each other, so a broken promise travels, and a gift can be tied to you."],
+    ["The fever", "Titles, a Heisman, a top pick and big wins make donors likelier to give and to give more. It fades within two years."],
+    ["The drive", "A capital campaign for one building: a feasibility study, a quiet phase, a public phase and the close. The building then goes up on its own clock."],
+  ],
+  lv: {
+    hs: "Five rooms and the booster club. Bigger projects go to a district bond vote you can work for in town.",
+    college: "Campus, donors, the drive, the project and the pecking order. Your athletic director takes one renovation ask a year.",
+    nfl: "The club's rooms are on the players' report card. You ask the owner for the one that needs work.",
+  },
+  where: [["Campus", "capitalcampus", {}, ["college"]], ["Donors", "capitaldonors", {}, ["college"]], ["The drive", "capitaldrive", {}, ["college"]], ["Your seat", "capitalseat", {}, ["hs", "nfl"]]],
+  rel: ["money", "recruiting", "development"],
+});
+hbAdd({
+  id: "school", group: "Running the team", title: "Your high school",
+  lede: "A high school coach answers to a principal and an athletic director, lives on a booster club's money and gets players from the schools and youth teams around the school.",
+  how: [
+    ["Your bosses", "The principal sets the year's goals before school starts and the athletic director adds the program's numbers. You can ask for a meeting."],
+    ["The booster club", "It raises money at its events and pays for the next project on its wish list. The ledger shows what came in and went out."],
+    ["Feeders", "Middle schools and youth teams send you freshmen. Lending your playbook, a clinic night, an assistant or equipment ties them to your system."],
+    ["Athletes in the building", "Your staff keeps an eye out for students playing other sports who could play football."],
+  ],
+  lv: {
+    hs: "This is your seat: the school office and the feeders are both yours as head coach.",
+    college: "No school office: your athletic director and boosters take its place.",
+    nfl: "No school office: your owner and general manager take its place.",
+  },
+  where: [["School office", "school", {}, ["hs"]], ["School and feeders", "area", {}, ["hs"]]],
+  rel: ["money", "capital", "staff"],
+});
+hbAdd({
+  id: "staff", group: "Running the team", title: "Staff and coaches",
+  lede: "Coaches teach, call plays, recruit and scout, and each is a person with a record, a style and ambitions. You see their standing in words; their ratings stay hidden.",
+  how: [
+    ["Who does what", "Your head coach and coordinators set the plan and call the plays, position coaches teach their rooms, and support staff run strength, health, academics and analysis."],
+    ["Hiring", "Candidates weigh the job, the money, the place and you before saying yes. A head coaching job comes with an interview."],
+    ["Coaching and players", "A player's growth leans most on his position coach, his coordinator, the head coach and the facilities."],
+    ["Coming and going", "Coaches leave for better jobs, retire or get fired, and a firing can leave money owed on the deal."],
+  ],
+  lv: {
+    hs: "A small staff, often teachers, with one man in several jobs at a small school.",
+    college: "A full staff with coordinators, position coaches, recruiting and support departments.",
+    nfl: "A large staff under the head coach, and a front office with its own scouts beside it.",
+  },
+  where: [["Staff", "people_staff"], ["Coaches, in Data", "coachdata"], ["Your career", "you"]],
+  rel: ["career", "development", "people"],
+});
+
+// ---------- you and the world ----------
+hbAdd({
+  id: "career", group: "You and the world", title: "Your career",
+  lede: "Your record follows you from job to job. It decides who calls, what they offer and how long a boss waits.",
+  how: [
+    ["The job market", "Open jobs, who has called and what you've applied for. A head job means an interview with the people who'd hire you."],
+    ["Job security", "Your boss reads your games against what the program is used to. A hot seat is public before anyone is fired during a season."],
+    ["Leaving", "You can resign or retire. Out of work you can wait, go on television or take an analyst's post, and searches still call."],
+    ["What you leave behind", "Your career's tabs keep your profile, the story, each season's chapters, your legacy and your office."],
+  ],
+  lv: {
+    hs: "Your principal and athletic director judge the season against what the school usually does.",
+    college: "Your athletic director reviews after the regular season; your buyout and what you've built weigh in.",
+    nfl: "The owner can fire you during the season or on the Monday after it ends.",
+  },
+  where: [["Job market", "market"], ["Your career", "you"], ["Legacy", "legacy"]],
+  rel: ["staff", "yourlife", "news"],
+});
+hbAdd({
+  id: "yourlife", group: "You and the world", title: "Your own life",
+  lede: "You are a person too, with stress, energy and a home. Your evenings are one pool: what the job takes, home doesn't get.",
+  how: [
+    ["Three readings", "Stress rises with the job's weight and losses and eases with wins. Energy drains with long weeks. Home follows your household and the nights you give it."],
+    ["Your evenings", "The day's fixed things come first and your work hours take the rest. Your staff can take a late night off you, at the price of hours and film that week."],
+    ["Your people", "A partner, children, parents and old friends, each a person with a life of their own. Weddings, births and losses happen when they happen."],
+    ["Your health", "Stress you carry raises the risk. Out sick means no film, no road and no games: your staff's best man runs the team."],
+  ],
+  lv: {
+    hs: "Home is close and the nights are shorter, but the school day comes first.",
+    college: "Recruiting takes evenings all year.",
+    nfl: "The job weighs the most here, and in season few nights are your own.",
+  },
+  where: [["Your life", "life"], ["Calendar", "calendar"]],
+  rel: ["career", "people", "calendar"],
+});
+hbAdd({
+  id: "news", group: "You and the world", title: "News and stories",
+  lede: "What the world is saying, and the stories that build over weeks around you and others.",
+  how: [
+    ["This week", "Stories you're in, ones you follow and the hottest elsewhere. A story builds, peaks and ends, and what you do moves it."],
+    ["What's known", "A story shows what your staff knows against what the public believes. The two can be far apart."],
+    ["Meetings", "Some story moments stop Continue and ask for your answer."],
+    ["The media", "News is the running record; Media adds the front page, grades, previews and shows."],
+  ],
+  lv: {
+    hs: "Local coverage: your town hears first.",
+    college: "Polls, signing days and the portal make their own news all year.",
+    nfl: "National coverage all year, with the draft and free agency as loud as the season.",
+  },
+  where: [["This week", "storylines"], ["News", "news"], ["Media", "media"]],
+  rel: ["people", "career", "standings"],
+});
+hbAdd({
+  id: "standings", group: "You and the world", title: "Standings and the postseason",
+  lede: "Where you stand and what it takes to play on. Each level and each era has its own way of naming a champion.",
+  how: [
+    ["The table", "Records by conference, division or district. Ties are broken by the league's own published steps."],
+    ["College's field", "Polls only to 1997, the BCS to 2013, then a playoff of four teams, twelve from 2024 and twenty-four from 2027. Bowls take many of the rest."],
+    ["The NFL's seeds", "Division winners and wild cards, ties broken head to head, then by division, common games, conference and strength of schedule."],
+    ["Other leagues", "Every other league in the world keeps its own table, a tab beside yours."],
+  ],
+  lv: {
+    hs: "State rankings, then the state playoffs: one loss ends the season.",
+    college: "Conference title games, Selection Day, the playoff and the bowls.",
+    nfl: "Seven seeds in each conference today, and the playoff picture as it stands.",
+  },
+  where: [["Standings", "standings"], ["Schedule", "schedule"], ["History", "history"]],
+  rel: ["gameplan", "calendar", "news"],
+});
+hbAdd({
+  id: "data", group: "You and the world", title: "Stats and data",
+  lede: "The world keeps its games and seasons, so you can read any team, player or coach. Stats say what happened; your staff's reads say why.",
+  how: [
+    ["Game pages", "Each game's score, team stats and player lines, as much as that level keeps."],
+    ["Your week's numbers", "Your numbers ranks your team against its level, and Next opponent does the same for the team ahead."],
+    ["Leaders and finding", "Leaderboards, Compare, Trends and the Stat finder search players and teams. Hover a stat's name for what it is and which way is better."],
+    ["History", "Record books, champions and the Hall of Fame. An era number reads a mark against what an average starter did in the same games."],
+  ],
+  lv: {
+    hs: "Some high school games keep only a box score, so numbers that need every play are missing.",
+    college: "Full team and player numbers, with bowls and playoffs counted in the record books.",
+    nfl: "Full numbers. The record books count the regular season.",
+  },
+  where: [["Your numbers", "yournum"], ["Leaderboards", "leaders"], ["History", "history"], ["Glossary", "glossary"]],
+  rel: ["ratings", "gameplan", "standings"],
+});
 
 // What the main screens themselves show (the panel's "On this screen").
-hbScreen("roster", "ratings", [
+hbScreen("roster", [
   ["Rating", "Your staff's read of how he plays now at his listed spot, as a range: narrow for your own players.", "Rating"],
   ["Class and age", "High school and college players by class, pros by years in the league.", "Class"],
   ["Mood and status", "How he feels about his place, and whether he's hurt, suspended or ineligible.", "Mood"],
 ]);
-hbScreen("depth", "ratings", [
+hbScreen("depth", [
   ["The order", "Who starts and who's next at each spot. Yours where you set it, else your staff's."],
   ["Reads beside each name", "Your staff's range at that spot, so you can see the gap between a starter and his backup."],
   ["Readiness", "Fresh, sore or hurt: a starter who isn't ready plays worse than his read."],
 ]);
-hbScreen("player", "ratings", [
+hbScreen("player", [
   ["Your staff's read", "A range until your staff knows him well; narrow means sure. Speed is exact once he is timed.", "Ratings"],
   ["The level rating", "\"81 among juniors\" ranks your staff's read of him against every high school junior in the country (\"among FBS players\" in college), on a scale pooled over five seasons. Lists show the same read as a range."],
   ["Since last year", "The change since last season, with the reasons on the Development tab.", "Development"],
 ]);
-hbScreen("training", "training", [
+hbScreen("training", [
   ["The week", "Each day's work by family, and the hours the rules leave you."],
   ["Load", "How hard the week is. Push past the limits and the risk of a practice injury climbs."],
   ["Focus", "A player's own plan: where his growth lands first."],
 ]);
-hbScreen("plans", "gameplan", [
+hbScreen("plans", [
   ["Your system", "The offense and defense you want; your coordinators build the playbook from it."],
   ["How firm", "Firm, a lean or his call: how strongly the coordinators follow your guidelines."],
   ["Instructions", "Ask a player to do something more or less often. He obeys most of the time, not always."],
 ]);
-hbScreen("recruit_board", "recruiting", [
+hbScreen("recruit_board", [
   ["Your grade", "Your staff's grade from film, camps and visits. The board sorts by it; the stars stay for comparison.", "Your grade"],
   ["Interest", "How much he likes you, from contact, visits, playing time and fit. Hover for his top reasons.", "Interest"],
   ["The contact calendar", "Contact, evaluation, quiet and dead periods decide when you can see him and talk to him."],
 ]);
-hbScreen("recruiting", "recruiting", [
+hbScreen("recruiting", [
   ["Your class", "Who has committed, by position, against the scholarships you have."],
   ["Offers", "Who you've offered and where each one stands."],
   ["The calendar", "The period you're in today decides who you can see and talk to."],
 ]);
-hbScreen("portal_desk", "portal", [
+hbScreen("portal_desk", [
   ["Your players in the portal", "Who entered, why your staff thinks he did, and whether he can still be kept."],
   ["Transfers you can chase", "Players in the portal who fit your needs, with your staff's read of each."],
   ["The window", "When players can enter, and how many days are left."],
 ]);
-hbScreen("nil_desk", "portal", [
+hbScreen("nil_desk", [
   ["The budget", "What the collective can spend this year, and what is already promised."],
   ["Deals", "Who gets what. Money can keep a player, but it can also stir the room."],
   ["Brand deals", "Money players earn on their own, from their following."],
 ]);
-hbScreen("contracts", "contracts", [
+hbScreen("contracts", [
   ["Cap hit", "What counts against this year's cap: his salary plus this year's share of his signing bonus.", "Cap hit"],
   ["Through", "The last season of his deal.", "Through"],
   ["Room", "The cap, less every contract already signed for that year."],
 ]);
-hbScreen("fo_cap", "contracts", [
+hbScreen("fo_cap", [
   ["Cap hit", "What counts against this year's cap: his salary plus this year's share of his signing bonus."],
   ["Dead if cut", "What would still count if you cut him in March: every bonus share still to come, plus guaranteed salary."],
   ["Room", "The cap, less every contract already signed for that year."],
 ]);
-hbScreen("draftboard", "draft", [
+hbScreen("draftboard", [
   ["Your board", "Your staff's order of the class, from your scouts, coaches and the combine."],
   ["Grades as ranges", "How sure your staff is: a wide range means few looks or a hard player to read."],
   ["Need", "Where your roster is thin. Clubs draft for need more after the first two rounds."],
 ]);
-hbScreen("scouting", "scouting", [
+hbScreen("scouting", [
   ["Your scouts", "Who reads what, how sharp each one's eye is, and the tastes that tilt his reads."],
   ["Assignments", "Where they go and whom they watch. More eyes on one player narrow the range faster than more looks by one."],
   ["The year", "Fall film, all-star games, the combine and pro days: each adds to your files."],
 ]);
-hbScreen("calendar", "calendar", [
+hbScreen("calendar", [
   ["The year strip", "Your season's phases on one lane and recruiting periods (or the draft year) on the other; the gold line is today."],
   ["Day cells", "Games, things that need you, recruiting or scouting, and the world, at most three a day."],
   ["Ahead", "The next dates that matter, with a countdown."],
 ]);
-hbScreen("home", "calendar", [
-  ["What's next", "Your next game and the next dates that matter."],
-  ["Inbox", "Mail from your staff, your boss and the world. Nothing pops up; it all lands here."],
-  ["Continue", "Plays to your next stop. Next for you, beside it, plays on to the next thing that is yours."],
-]);
-hbScreen("inbox", "calendar", [
+hbScreen("inbox", [
   ["Letters", "Every mail with who sent it and why. Some ask for an answer by a date."],
   ["Keywords", "Filter by job, players, recruiting, the portal, injuries, money and more."],
   ["Kept for 30 days", "Mail clears after 30 days unless you save it."],
 ]);
-hbScreen("people", "people", [
+hbScreen("people", [
   ["Mood", "How each player feels, and the biggest reasons your staff can see."],
   ["Talks", "What you said to whom, and how it landed."],
   ["Ties", "Friends, family and the people around the program."],
 ]);
-hbScreen("gameday", "gameplan", [
+hbScreen("gameday", [
   ["The opponent", "Your staff's scouting: their habits and the matchups they want."],
   ["Your plan", "What you'll run at them, and the habits you go after."],
   ["Kickoff", "Watch it, call it yourself, or let your staff call it."],
 ]);
-hbScreen("schedule", "calendar", [
+hbScreen("schedule", [
   ["Results", "Every game with its score and a link to its page."],
   ["What's next", "The next opponent and how your staff reads them."],
   ["The year", "The whole season's dates, including the ones that aren't games."],
 ]);
-hbScreen("compliance", "rules", [
+hbScreen("compliance", [
   ["The office", "Who watches your program and how much they find. The head coach picks lean, standard or full backing.", "The office"],
   ["Your risks", "Open cases, what earlier ones still hold you to, and breaks you know of that aren't out.", "Your risks"],
   ["The rules", "The recruiting calendar and every college rule in force today.", "The rules"],
 ]);
-hbScreen("compliance_case", "rules", [
+hbScreen("compliance_case", [
   ["Where it stands", "What comes next and who rules. Only what you would really know shows."],
   ["The allegations", "Each rule and when it was broken. While it can still be fought, how firm the charge is.", "The allegations"],
   ["Your choices", "What you did in it, and any meeting still waiting for you.", "Your choices"],
 ]);
-hbScreen("infractions", "rules", [
+hbScreen("infractions", [
   ["Public cases only", "A college case shows once its notice of allegations is out, a state's or the league's once ruled."],
   ["The filters", "Level, school or state, rule and penalty. Press a year to see only its cases.", "By year"],
   ["Penalties", "Each in its body's own words, bright while it runs and dim once it is over."],
