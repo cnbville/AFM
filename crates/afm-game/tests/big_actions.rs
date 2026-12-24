@@ -211,7 +211,17 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     for k in ["cut", "plan_cut"] {
         assert!(why(&after, k).is_some_and(|t| !t.is_empty()), "{k} says why: {after}");
     }
+    // Cut player on his page is the same cut: shut with the portal's reason,
+    // open again once he's back, and not there for a recruit.
+    let button = |g: &mut Game, id: u32| ok(g, "profile", json!({ "id": id }))["cut_button"].clone();
+    let b = button(&mut g, paid);
+    assert_eq!(b["why"].as_str().map(str::to_string), why(&after, "cut"), "{b}");
     enter(&mut g, false);
+    let b = button(&mut g, paid);
+    let rows: Vec<&str> = b["rows"].as_array().unwrap().iter().map(|m| m["k"].as_str().unwrap()).collect();
+    assert_eq!(rows, ["cut", "cut_season", "plan_cut"], "{b}");
+    assert!(b["why"].is_null() && b["rows"][0]["why"].is_null(), "{b}");
+    assert!(button(&mut g, a).is_null(), "no cut for a recruit");
 
     // A cut and a release on a day of their own (summer start, lane SS4):
     // each asks once, when filed, and its switches ask nothing.
@@ -520,6 +530,11 @@ fn an_nfl_release_says_what_it_costs() {
     let r = rows.iter().find(|r| r["waivers"] == true).expect("a man who goes through waivers");
     let c = asked(&mut g, "fo_release", json!({ "id": r["id"] }));
     assert!(c["what"].as_str().unwrap().contains("on waivers today"), "{c}");
+    // Cut player on his page: the release today; no plan ahead in the NFL,
+    // and it says so.
+    let b = ok(&mut g, "profile", json!({ "id": r["id"] }))["cut_button"].clone();
+    assert!(b["why"].is_null() && b["rows"][0]["k"] == "release", "{b}");
+    assert!(b["rows"][1]["why"].as_str().is_some_and(|t| t.contains("on the day")), "{b}");
     assert!(c["cost"].as_str().unwrap().contains("dead money"), "{c}");
     if let Some(r) = rows.iter().find(|r| r["squad"]["ok"] == true) {
         let c = asked(&mut g, "fo_to_squad", json!({ "id": r["id"] }));

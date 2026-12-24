@@ -13,7 +13,7 @@
 
 use afm_engine::world::folk::reach;
 use afm_engine::world::front_office::college::{self as fc, Standing};
-use afm_engine::world::front_office::planned::Who;
+use afm_engine::world::front_office::planned::{self, When, Who};
 use afm_engine::world::front_office::{deals, nfl, portal, redshirt, reserve, roster, school, walk_ons};
 use afm_engine::world::pro::Status;
 use afm_engine::world::pro::asks::Said;
@@ -53,6 +53,33 @@ fn worded(mut v: Value, words: Result<String, String>) -> Value {
 pub fn menu(w: &World, id: u32) -> Value {
     let name = views::person_index(w, id).map(|k| w.people[k].name.clone());
     json!({ "id": id, "name": name, "moves": player(w, id) })
+}
+
+/// The Cut player button on his page: the cut or release on his move list
+/// (`moves`) as what you can do today, the same cut after the season, and
+/// for a college player another day or the plan he has. None when letting
+/// him go isn't your move. It opens the moves the list has, under the same
+/// rules, and `why` shuts the button when nothing in it can be picked.
+pub fn cut_button(w: &World, id: u32, moves: &[Value]) -> Option<Value> {
+    let of = |k: &str| moves.iter().find(|m| m["k"] == k).cloned();
+    let mut today = of("cut").or_else(|| of("release"))?;
+    today["t"] = json!("Today");
+    let who = Who::Player(id);
+    let filed = planned::of(w, who).is_some_and(|p| p.on && p.when == When::Season);
+    let rule =
+        if filed { Err("That's your plan already.".to_string()) } else { planned::preview(w, who, When::Season) };
+    let mut rows = vec![today, ruled(mv("cut_season", "After the season"), rule)];
+    if let Some(mut m) = of("plan_cut") {
+        if planned::of(w, who).is_none() {
+            m["t"] = json!("On another day");
+        }
+        rows.push(m);
+    }
+    let shut = rows.iter().all(|m| !m["why"].is_null());
+    let mut v = mv("cut_player", "Cut player");
+    v["why"] = if shut { rows[0]["why"].clone() } else { Value::Null };
+    v["rows"] = json!(rows);
+    Some(v)
 }
 
 /// Every move player `id` has for your seat.

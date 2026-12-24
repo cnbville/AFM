@@ -338,7 +338,8 @@ pub fn preview(w: &World, who: Who, when: When) -> Result<Plan, String> {
             if matches!(when, When::Regular | When::Contract) {
                 return Err("A player's cut is planned for after the season or on a date.".into());
             }
-            let j = super::program(w).ok_or("Only a college head coach plans cuts here.")?;
+            let j = super::program(w)
+                .ok_or("Only a college cut can be planned ahead: in the NFL you release him on the day.")?;
             // The checks the cut itself makes.
             fc::cut_words(w, id)?;
             let i = super::index_of(w, id).ok_or("No such player.")?;
