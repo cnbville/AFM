@@ -113,7 +113,7 @@ fn a_late_august_opener_counts_and_a_bye_week_does_not() {
     assert_eq!(served(&w, c), vec![(3, 3, By::Ruling)]);
     assert_eq!(w.programs[p].sideline, None);
     assert_eq!(led::uncredited(&w, Employer::College(p)).wins, 1, "the fourth is his");
-    assert_eq!(w.career_record(hc), before);
+    assert_eq!(w.career_record(hc), (before.0 + 1, before.1));
     // Out of games: nothing carries.
     suspension::season_over(&mut w, y);
     assert!(suspension::of_season(&w, y + 1).is_empty());
