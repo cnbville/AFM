@@ -525,7 +525,7 @@ fn between(w: &mut World, t: TeamKey, d: &Day) {
 /// Drafted by this round and in his first three NFL seasons.
 fn high_pick(w: &World, i: usize, round: u32) -> bool {
     let c = w.people[i].pro.as_ref();
-    c.is_some_and(|c| w.year - c.first_year <= 2 && c.draft.is_some_and(|x| x.1 as u32 <= round))
+    c.is_some_and(|c| w.year - c.first_year <= 2 && c.draft.is_some_and(|x| x.1 <= round))
 }
 
 /// Another game is on this team's schedule.
