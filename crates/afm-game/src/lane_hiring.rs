@@ -322,7 +322,7 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
     }
     let clauses: Vec<Value> = (1..=3u8)
         .flat_map(|m| (1..=2u8).map(move |r| ClauseTerm { mark: m, reward: r }))
-        .map(|t| json!({ "mark": t.mark, "reward": t.reward, "words": upper_first(&t.words(nfl)) }))
+        .map(|t| json!({ "mark": t.mark, "reward": t.reward, "words": upper_first(&t.words(nfl, seat.is_some_and(|t| t.plays_bowls(w)))) }))
         .collect();
     let level = staffing::level_of(w, c);
     json!({

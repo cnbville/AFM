@@ -913,6 +913,7 @@ pub(crate) fn keep_offers(w: &mut World, label: i32, calls: &[ProgramCalls]) {
             let age = p.row_age();
             p.note(format!("At {age} his school raised his multi-year NIL deal to keep him from the portal."));
         }
+        super::infractions::refused::keep(w, i, j, coll, &r, super::infractions::Gain::Paid, false);
     }
 }
 

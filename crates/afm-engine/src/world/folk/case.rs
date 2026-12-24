@@ -277,11 +277,15 @@ pub(crate) fn backing(w: &World, i: usize, j: usize) -> [f64; 7] {
     let nil = crate::world::recruiting::offer_money(w, j, i);
     let floor = 0.6 * w.programs[j].grades[GradeCat::Nil as usize] / 100.0;
     let feel = crate::world::recruiting::money_feel(&w.people[i], w.year, nil);
-    backing_with(w, i, j, feel.min(1.0).max(floor))
+    // The room at his spot as he reads it (room read lane RR2), what his
+    // choice weighs, not the school-wide grade.
+    let room = crate::world::spot_room::open(w, i, j);
+    backing_with(w, i, j, room, feel.min(1.0).max(floor))
 }
 
-/// `backing` with the money group's own backing (0-1) given.
-pub(crate) fn backing_with(w: &World, i: usize, j: usize, money: f64) -> [f64; 7] {
+/// `backing` with the playing-time and money groups' own backing (0-1)
+/// given.
+fn backing_with(w: &World, i: usize, j: usize, playing: f64, money: f64) -> [f64; 7] {
     let p = &w.people[i];
     let prog = &w.programs[j];
     let g = |c: GradeCat| prog.grades[c as usize] / 100.0;
@@ -291,9 +295,7 @@ pub(crate) fn backing_with(w: &World, i: usize, j: usize, money: f64) -> [f64; 7
         (0.25 + 0.06 * years.min(8.0) + 0.02 * (w.coaches[c].ability().relationships - 10.0)).clamp(0.1, 1.0)
     });
     [
-        // The room at his spot as he reads it (room read lane RR2), what
-        // his choice weighs, not the school-wide grade.
-        crate::world::spot_room::open(w, i, j),
+        playing,
         money,
         g(GradeCat::Academics),
         near,
@@ -316,12 +318,12 @@ pub(crate) fn role_backing(role: PlayingTime) -> f64 {
 }
 
 /// What a program can back each group up with for a transfer: the role
-/// he'd have there, the money it would pay him, the rest as for a recruit.
+/// he'd have there (so nobody reads the room at his spot: every school that
+/// wants an entrant walked its roster for it, only to replace it), the money
+/// it would pay him, the rest as for a recruit.
 pub(crate) fn transfer_backing(w: &World, i: usize, j: usize, role: PlayingTime, nil: f64) -> [f64; 7] {
     let feel = crate::world::recruiting::money_feel(&w.people[i], w.year, nil);
-    let mut b = backing_with(w, i, j, feel.min(1.0));
-    b[Group::PlayingTime as usize] = role_backing(role);
-    b
+    backing_with(w, i, j, role_backing(role), feel.min(1.0))
 }
 
 /// How far a man's read of what a recruit weighs strays, by his recruiting

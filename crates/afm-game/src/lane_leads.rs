@@ -292,12 +292,14 @@ fn word(w: &World, i: usize, open: &[Blank]) -> Value {
     let pay = finds::pay(p.stars, line, others);
     let offered = p.cal.offers.contains(&prog) || p.cal.early_offers.iter().any(|o| o.0 == prog);
     let mut options = Vec::new();
+    let offer = afm_engine::world::front_office::college::offer_word(w, prog);
     if !offered {
         options.push(json!({
             "key": "offer",
+            "word": offer,
             "label": "Offer now",
             "risk": if low {
-                format!("He becomes your find. A scholarship spent with {} of five blanks open.", open.len())
+                format!("He becomes your find. A {offer} spent with {} of five blanks open.", open.len())
             } else {
                 "The world rates him already: an offer now isn't a find.".to_string()
             },

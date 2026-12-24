@@ -368,7 +368,11 @@ pub(crate) fn raise(w: &mut World) -> Vec<String> {
         v.push(format!("We're still paying for the last ruling. {}", still.join(" ")));
     }
     if closed_through(w, team_of(at)).is_some() {
-        let what = if matches!(at, Org::School(_)) { "the playoffs" } else { "a bowl or a title" };
+        let what = match at {
+            Org::School(_) => "the playoffs",
+            at if team_of(at).plays_bowls(w) => "a bowl or a title",
+            _ => "the playoffs or a title",
+        };
         v.push(format!("So I'm not asking you for {what} while that runs."));
     }
     if v.is_empty() { v } else { vec![v.join(" ")] }

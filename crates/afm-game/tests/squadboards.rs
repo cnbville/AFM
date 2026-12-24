@@ -641,10 +641,10 @@ fn plan_ahead(g: &mut Game, rows: &[Value]) {
     assert!(g.call("sb_depth", &json!({ "tab": "offense", "form": "jumbo", "offset": 1 })).is_err());
 
     // The plan is a file beside the save and goes with it.
-    let file = afm_game::depth_plan::path_for(g);
+    let file = afm_game::papers::file(g, &afm_game::depth_plan::KIND);
     assert!(file.exists(), "written the moment you drop: {}", file.display());
     let saved = ok(g, "save", json!({ "name": "planned" }))["saved"].as_str().unwrap().to_string();
-    let beside = afm_game::depth_plan::beside(std::path::Path::new(&saved));
+    let beside = afm_game::papers::beside(std::path::Path::new(&saved), &afm_game::depth_plan::KIND);
     assert!(beside.exists(), "beside the save: {}", beside.display());
     assert_eq!(ids(&view(g, 1), &slot), planned, "still there after a save");
     assert!(!std::fs::read_to_string(&saved).map(|t| t.contains("afmplan")).unwrap_or(false));
