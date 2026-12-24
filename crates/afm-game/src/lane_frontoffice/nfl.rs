@@ -7,7 +7,7 @@
 
 use afm_engine::positions::Position;
 use afm_engine::world::folk::terms;
-use afm_engine::world::front_office::{self as fo, Duty, Owner, deals, nfl, roster};
+use afm_engine::world::front_office::{self as fo, Duty, Owner, deals, nfl, reserve, roster};
 use afm_engine::world::pro::{self, Status, asks, money};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -93,6 +93,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             game.world.as_mut().map(|w| roster::sign_to_squad(w, id(args)?).map(|t| json!({ "text": t })))
         }
         "fo_sign_up" => game.world.as_mut().map(|w| roster::sign_up(w, id(args)?).map(|t| json!({ "text": t }))),
+        "fo_to_squad" => game.world.as_mut().map(|w| roster::to_squad(w, id(args)?).map(|t| json!({ "text": t }))),
         "fo_wire" => game.world.as_ref().map(wire),
         "fo_claim" => game.world.as_mut().map(|w| {
             let drop = args.get("drop").and_then(Value::as_u64).map(|x| x as u32);
@@ -181,12 +182,7 @@ fn plan(w: &mut World, args: &Value) -> Reply {
     if done.is_empty() {
         return Err(last.unwrap_or_else(|| "Nobody to set.".into()));
     }
-    let cutdown = w.dates.cutdown;
-    let when = if w.now() >= cutdown {
-        "at next year's cutdown".to_string()
-    } else {
-        format!("at {}, cutdown day", crate::big::at(w, cutdown))
-    };
+    let when = format!("at {}, cutdown day", crate::big::at(w, w.dates.cutdown));
     let who = match done.as_slice() {
         [one] => person_name(w, *one),
         many => format!("{} players", many.len()),
@@ -254,9 +250,12 @@ pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
     let k = c.contract.as_ref().filter(|k| k.team == t && c.team == Some(t))?;
     let year = w.year;
     let today = w.today;
-    let (dn, _) = k.dead_if_cut(year, today, false);
-    let (dj, dj2) = k.dead_if_cut(year, today, true);
+    // After June 1 a release splits its dead money over two years by itself,
+    // so today's numbers are the split ones, as `nfl::release` books them.
     let after = pro::after_june1(w, today);
+    let (dn, dn2) = k.dead_if_cut(year, today, after);
+    let (dj, dj2) = k.dead_if_cut(year, today, true);
+    let settle = nfl::settlement_due(w, i);
     let used = w.front_office.nfl.june1.iter().filter(|x| x.1 == year).count();
     // A deal in its last year has no years to spread a bonus over without
     // void years (2016 on).
@@ -277,7 +276,8 @@ pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
         "why": why,
         "last": last,
         "voids": nfl::void_years_allowed(year),
-        "dead": dn.round(), "saves": k.cut_savings(year, today, false).round(),
+        "dead": dn.round(), "next": dn2.round(), "saves": k.cut_savings(year, today, after).round(),
+        "settle": settle.map(|x| x.0.round()), "settle_weeks": settle.map(|x| x.1),
         "dj": dj.round(), "dj2": dj2.round(), "sj": k.cut_savings(year, today, true).round(),
         "june1": if after { 0 } else { 2usize.saturating_sub(used) },
     }))
@@ -411,10 +411,11 @@ fn cap_sheet(w: &World) -> Reply {
                 })
                 .collect::<Vec<_>>()
         );
-        let (dn, _) = k.dead_if_cut(year, today, false);
+        let after = pro::after_june1(w, today);
+        let (dn, _) = k.dead_if_cut(year, today, after);
         let (dj, dj2) = k.dead_if_cut(year, today, true);
         v["cut"] = json!({
-            "dead": dn.round(), "saves": k.cut_savings(year, today, false).round(),
+            "dead": dn.round(), "saves": k.cut_savings(year, today, after).round(),
             "dead_june1": dj.round(), "dead_june1_next": dj2.round(), "saves_june1": k.cut_savings(year, today, true).round(),
         });
         v["kind"] = json!(kind_words(k.kind));
@@ -1087,8 +1088,13 @@ fn answer_json(w: &World, a: &deals::Answer) -> Value {
 
 // --- Cutdown, the practice squad and the wire ----------------------------------------------------
 
+/// The 53 on Roster moves: the cut to plan until the cutdown, then the
+/// in-season roster (`in_season`).
 fn cutdown(w: &World) -> Reply {
     let t = my_club(w)?;
+    if roster::cuts_made(w) {
+        return Ok(in_season(w, t));
+    }
     let (rank, keep53, squad) = roster::staff_cut(w, t);
     let plan = &w.front_office.roster.plan;
     // Players whose deals end before camp are gone by cutdown day.
@@ -1134,6 +1140,66 @@ fn cutdown(w: &World) -> Reply {
         "date": views::date_text(w.dates.cutdown.date), "in": w.today.days_to(w.dates.cutdown.date),
         "owner": if w.front_office.owner(Duty::Cutdown) == Owner::You { "you" } else { "staff" },
     }))
+}
+
+/// Your roster from the final cuts to the end of the season: every man on
+/// the 53 with what each move means today (a release and its cost, the
+/// practice squad, injured reserve), and the men on reserve.
+fn in_season(w: &World, t: usize) -> Value {
+    let words = |r: Result<String, String>| match r {
+        Ok(t) => json!({ "ok": true, "t": t }),
+        Err(t) => json!({ "ok": false, "t": t }),
+    };
+    let men = |s: Status| -> Vec<Value> {
+        let mut rows: Vec<Value> = w.clubs[t]
+            .roster
+            .iter()
+            .filter(|&&i| w.people[i].pro.as_ref().is_some_and(|c| c.status == s))
+            .map(|&i| {
+                let id = w.people[i].player.id;
+                let mut v = prow(w, i);
+                let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
+                v["hit"] = json!(k.map_or(0.0, |k| k.cap_hit(w.year)).round());
+                v["cut"] = cap_moves(w, i).unwrap_or(Value::Null);
+                v["waivers"] = json!(roster::over_waivers(w, i));
+                v["pos_order"] = json!(w.people[i].player.position.index());
+                if s == Status::Roster {
+                    v["squad"] = words(roster::to_squad_words(w, id));
+                    v["ir"] = words(reserve::place_words(w, id));
+                } else {
+                    v["back"] = words(reserve::activate_words(w, id));
+                    v["over"] = json!(w.people[i].pro.as_ref().is_some_and(|c| c.ir_out));
+                    v["pup"] = json!(w.people[i].pro.as_ref().is_some_and(|c| c.pup));
+                }
+                v
+            })
+            .collect();
+        // By position, the biggest cap numbers first.
+        rows.sort_by_key(|v| (v["pos_order"].as_u64(), std::cmp::Reverse(v["hit"].as_f64().unwrap_or(0.0) as i64)));
+        rows
+    };
+    let returns = pro::games::ir_returns_on(w);
+    let coming: Vec<Value> = w
+        .front_office
+        .roster
+        .back
+        .iter()
+        .filter_map(|&id| fo::index_of(w, id))
+        .map(|i| json!({ "id": w.people[i].player.id, "name": w.people[i].name }))
+        .collect();
+    let owner = |d: Duty| if w.front_office.owner(d) == Owner::You { "you" } else { "staff" };
+    json!({
+        "season": true,
+        "team": views::team_brief(w, TeamRef::Nfl(t)),
+        "rows": men(Status::Roster), "reserve": men(Status::Reserve),
+        "limit": roster::roster_limit(w),
+        "squad": roster::count(w, t, Status::PracticeSquad), "squad_limit": pro::squad::squad_size(w, t),
+        "returns": returns, "returns_left": returns.saturating_sub(w.clubs[t].ir_used),
+        "room": pro::cap_room(w, t, w.year).round(),
+        "coming": coming,
+        "deadline": (w.today <= w.dates.trade_deadline.date).then(|| views::date_text(w.dates.trade_deadline.date)),
+        "ir_owner": owner(Duty::InjuredReserve),
+    })
 }
 
 fn practice_squad(w: &World) -> Reply {

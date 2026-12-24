@@ -68,6 +68,7 @@ fn results(w: &mut World, wins: u32, losses: u32) {
             whistle: None,
             mine: None,
             hurt: Vec::new(),
+            rested: Vec::new(),
         });
     }
 }

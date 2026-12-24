@@ -65,6 +65,7 @@ fn film(g: &mut Game, him: u32, grade: f64, snaps: u32) {
             whistle: None,
             mine: Some(0),
             hurt: Vec::new(),
+            rested: Vec::new(),
         });
     }
 }

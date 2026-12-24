@@ -5,10 +5,10 @@
 //!
 //! Nothing here is a fixed sentence or a flat timer. It reads:
 //!
-//! - his next public dates: a regional showcase he goes to, the national
+//! - his next public dates: an open combine he goes to, the national
 //!   finals he's invited to, a college's June camp, his season's first game
 //!   (or Friday's game in season), each from the rule that plays that day
-//!   (`times::regional_goes`, `national_invited`, `camp_host`;
+//!   (`times::combine_goes`, `national_invited`, `camp_host`;
 //!   `hs_year::state_season_dates`), so the date the card names is the date
 //!   the world will play, unless his calendar changes first (an offer moves
 //!   his camps, a star brings an invitation);
@@ -29,7 +29,7 @@ use crate::world::ground::news::{self, What};
 use crate::world::ground::people::{self, Who};
 use crate::world::ground::standing::{self, Level};
 use crate::world::scouting::services;
-use crate::world::{Stage, World, hs_year, times};
+use crate::world::{Stage, World, combines, hs_year, times};
 
 /// The memo comes when a lead you value has this many days or fewer on its
 /// clock (DL5's spec).
@@ -42,8 +42,8 @@ pub const CLOSE_SHOWN: usize = 3;
 /// A public date on his calendar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// A recruiting site's regional showcase, by its host state's index.
-    Regional(usize),
+    /// An open combine, by its place in the circuit (`combines::CITIES`).
+    Combine(usize),
     /// The sites' national finals.
     National,
     /// A college's one-day June camp, by program.
@@ -60,7 +60,7 @@ pub enum Kind {
 impl Kind {
     pub fn key(self) -> &'static str {
         match self {
-            Kind::Regional(_) => "showcase",
+            Kind::Combine(_) => "showcase",
             Kind::National => "finals",
             Kind::Camp(_) => "camp",
             Kind::YourCamp => "your_camp",
@@ -71,7 +71,7 @@ impl Kind {
 
     /// A laser forty, timed where everyone sees it (not his season's film).
     pub fn timed(self) -> bool {
-        matches!(self, Kind::Regional(_) | Kind::National | Kind::Camp(_) | Kind::YourCamp)
+        matches!(self, Kind::Combine(_) | Kind::National | Kind::Camp(_) | Kind::YourCamp)
     }
 
     /// The news a date makes, for its lag to the public.
@@ -79,7 +79,7 @@ impl Kind {
         match self {
             Kind::Camp(j) => What::Laser(0, Some(j as u32)),
             Kind::YourCamp => What::Laser(0, Some(0)),
-            Kind::Regional(_) | Kind::National => What::Laser(0, None),
+            Kind::Combine(_) | Kind::National => What::Laser(0, None),
             Kind::Opener | Kind::Friday => What::BigGame,
         }
     }
@@ -193,7 +193,7 @@ fn clock(w: &World, prog: usize, i: usize, until: Date, invited: Option<&[(usize
     Clock { kid: p.player.id, today: d, events, services, coach, close, you, heard, track }
 }
 
-/// His public dates from tomorrow to `until`, in order: the showcases, the
+/// His public dates from tomorrow to `until`, in order: the combines, the
 /// finals, the June camps and his season's games, each by the rule that
 /// plays it. One camp is named (the first); the later ones read the same.
 fn calendar(w: &World, i: usize, d: Date, until: Date, invited: Option<&[(usize, f64)]>) -> Vec<Event> {
@@ -215,16 +215,12 @@ fn calendar(w: &World, i: usize, d: Date, until: Date, invited: Option<&[(usize,
         .collect();
     let mut owned: Option<Vec<(usize, f64)>> = None;
     for y in d.year()..=until.year() {
-        let (regionals, finals) = times::showcase_dates(y);
-        for (day, host) in regionals {
-            if day <= d || day > until {
-                continue;
-            }
-            let Some(s) = w.states.iter().position(|x| x.code == host) else { continue };
-            if times::regional_goes(w, p, day, s) {
-                v.push(ev(day, Kind::Regional(s), None));
+        for stop in combines::stops(y) {
+            if stop.date > d && stop.date <= until && times::combine_goes(w, p, &stop) {
+                v.push(ev(stop.date, Kind::Combine(stop.index()), None));
             }
         }
+        let finals = times::finals_day(y);
         if finals > d && finals <= until && p.class_of - y == 1 {
             let list = match invited {
                 Some(l) => l,
@@ -326,13 +322,10 @@ fn track(w: &World, i: usize, d: Date) -> Option<Date> {
     None
 }
 
-/// "the Georgia regional showcase", "Auburn's camp".
+/// "the Atlanta open combine", "Auburn's camp".
 pub fn place(w: &World, e: &Event) -> String {
     match e.kind {
-        Kind::Regional(s) => format!(
-            "the {} regional showcase",
-            crate::world::folk::facts::state_name(w.states.get(s).map_or("", |x| x.code.as_str()))
-        ),
+        Kind::Combine(k) => format!("the {} open combine", combines::CITIES[k.min(combines::COUNT - 1)]),
         Kind::National => "the national showcase finals".into(),
         Kind::Camp(j) => format!("{}'s camp", w.program_name(j)),
         Kind::YourCamp => "your camp".into(),
@@ -342,7 +335,7 @@ pub fn place(w: &World, e: &Event) -> String {
 }
 
 /// The clock's line: what is on his calendar and when every staff has it.
-/// "He runs at the Georgia regional showcase on 5 Apr. If he runs what you
+/// "He runs at the Atlanta open combine on 19 Apr. If he runs what you
 /// think, every staff has his time by 7 Apr; the services' spring update is
 /// 12 May."
 pub fn line(w: &World, c: &Clock) -> String {
@@ -353,7 +346,7 @@ pub fn line(w: &World, c: &Clock) -> String {
     let on = short_text(e.date);
     let by = short_text(e.public);
     match e.kind {
-        Kind::Regional(_) | Kind::National => format!(
+        Kind::Combine(_) | Kind::National => format!(
             "He runs at {} on {on}. If he runs what you think, every staff has his time by {by}; {svc}.",
             place(w, e)
         ),
@@ -455,7 +448,7 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) {
     }
     let until = d.add(MEMO_DAYS);
     // The finals' list, once, when the finals fall inside the window.
-    let finals = times::showcase_dates(d.year()).1;
+    let finals = times::finals_day(d.year());
     let invited = (finals > d && finals <= until).then(|| times::national_invited(w, d.year()));
     let mut out: Vec<(u32, Date, String, Vec<String>)> = Vec::new();
     for i in kids {

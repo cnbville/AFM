@@ -1216,10 +1216,10 @@ fn lean_sums(cause: Cause) -> LeanSums {
                 let x = w * c.lean(k) / lean_norm(k);
                 if k.soft_tissue() {
                     s.soft += x;
-                    s.sev_soft += x * severe(k).0;
+                    s.sev_soft += x * severe_share(k);
                 } else {
                     s.hard += x;
-                    s.sev_hard += x * severe(k).0;
+                    s.sev_hard += x * severe_share(k);
                 }
                 if k == InjuryKind::Concussion {
                     s.head += x;
@@ -1253,7 +1253,7 @@ fn mix_sums(mix: &[(InjuryKind, f64); 19]) -> MixSums {
     let sum = |soft_only: bool, sev: bool| -> f64 {
         mix.iter()
             .filter(|e| !soft_only || e.0.soft_tissue())
-            .map(|e| e.1 * if sev { severe(e.0).0 } else { 1.0 })
+            .map(|e| e.1 * if sev { severe_share(e.0) } else { 1.0 })
             .sum()
     };
     MixSums { total: sum(false, false), soft: sum(true, false), sev_total: sum(false, true), sev_soft: sum(true, true) }
@@ -6541,44 +6541,60 @@ pub fn complication(kind: InjuryKind, u: f64) -> f64 {
     1.3 + 1.2 * size * size
 }
 
-/// The serious grade of each kind that a pro club puts straight on injured
-/// reserve (NFL games missed, 2026-12-23): a torn MCL, a meniscus or PCL
-/// repair; an ankle that needs a screw or a TightRope; a hamstring torn off
-/// the bone; a torn labrum, a pectoral, biceps or triceps; a Lisfranc or a
-/// Jones fracture; a nerve or disc in the neck or back; a sports hernia or a
-/// torn adductor; a hand or wrist that needs a plate. Each kind's mild
-/// grades (`injury_weeks`) were sized on the NFL's game-status reports,
-/// which never list a man put on reserve the day after he was hurt: real
-/// 2022-2025, 7.4 of a club's 11 in-season placements a season came
-/// without a report entry (nflverse weekly rosters and injury reports), and
-/// almost half of them stayed there to the season's end. So these come on
-/// top of the mild ones: the share is the serious grade's chance against
-/// the kind's reported injuries, then the serious grade's weeks out, drawn
-/// low-heavy as the rest are. A torn ACL or Achilles, a broken bone, ribs,
-/// a bruise and a concussion have none (their own ranges are the whole of
-/// it; a concussion's long tail is its complication). The NFL only: college
-/// and high school injuries were sized on surveillance that counts every
-/// injury that cost a day, and their week-plus spread reads at real
-/// (`injury_severe_level`). Proposed, not confirmed: every share and range,
-/// set so a world's reserve lists come to real by the week
-/// (`data/real-world/nfl_injured_lists.json`).
-pub const fn severe(k: InjuryKind) -> (f64, f64, f64) {
+/// The serious grades of each kind that a pro club puts straight on injured
+/// reserve (NFL games missed, 2026-12-23): a partial tear or a bad sprain
+/// that heals in six to twelve weeks, and one that needs an operation and
+/// four months or more. Knee: a grade 2 or 3 MCL, a meniscus trim; a
+/// meniscus, PCL or patellar tendon repair. Ankle: a bad sprain; one fixed
+/// with a screw or a TightRope and its ligaments. Shoulder: a sprained AC
+/// joint, a dislocation; a torn labrum or rotator cuff, a pectoral, biceps
+/// or triceps repair. Foot: a stress reaction; a Lisfranc or a Jones
+/// fracture. Hamstring, quad, calf: a partial tear; one torn off the bone.
+/// Neck and back: a nerve; a disc. Groin and hip: a sports hernia; a torn
+/// adductor or hip labrum. Hand and wrist: a plate or a ligament. A broken
+/// bone: a leg or an ankle set by surgery.
+///
+/// Each kind's mild grades (`injury_weeks`) were sized on the NFL's
+/// game-status reports, which never list a man put on reserve the day after
+/// he was hurt: real 2022-2025, 7.4 of a club's 11 in-season placements a
+/// season came without a report entry (nflverse weekly rosters and injury
+/// reports). So these come on top of the mild ones: each grade's chance
+/// against the kind's reported injuries, then its weeks out, drawn
+/// low-heavy as the rest are. The two grades are apart because the real
+/// list is: of the men placed, 40% are back by eight weeks, 46% by ten and
+/// only 52% by fourteen, starters and backups alike, so the men who stay
+/// aren't the ones a club leaves there but the ones who had surgery (one
+/// range of 6 to 32 weeks brought two thirds back). A torn ACL or
+/// Achilles, ribs, a bruise and a concussion have none (their own ranges
+/// are the whole of it; a concussion's long tail is its complication). The
+/// NFL only: college and high school injuries were sized on surveillance
+/// that counts every injury that cost a day, and their week-plus spread
+/// reads at real (`injury_severe_level`). Proposed, not confirmed: every
+/// share and range, set so a world's reserve lists come to real by the week
+/// and by who comes back (`data/real-world/nfl_injured_lists.json`).
+pub const fn severe(k: InjuryKind) -> [(f64, f64, f64); 2] {
     match k {
-        InjuryKind::Knee => (0.42, 8.0, 32.0),
-        InjuryKind::AnkleSprain => (0.12, 6.0, 16.0),
-        InjuryKind::HighAnkleSprain => (0.40, 6.0, 18.0),
-        InjuryKind::Hamstring => (0.16, 6.0, 18.0),
-        InjuryKind::Shoulder => (0.50, 8.0, 32.0),
-        InjuryKind::Foot => (0.40, 8.0, 28.0),
-        InjuryKind::Neck => (0.50, 6.0, 28.0),
-        InjuryKind::Back => (0.20, 6.0, 22.0),
-        InjuryKind::Groin => (0.12, 6.0, 16.0),
-        InjuryKind::Hip => (0.20, 6.0, 18.0),
-        InjuryKind::Quad => (0.20, 6.0, 18.0),
-        InjuryKind::Calf => (0.12, 6.0, 16.0),
-        InjuryKind::Hand => (0.12, 6.0, 14.0),
-        _ => (0.0, 0.0, 0.0),
+        InjuryKind::Knee => [(0.12, 6.0, 12.0), (0.24, 16.0, 36.0)],
+        InjuryKind::AnkleSprain => [(0.05, 6.0, 12.0), (0.05, 14.0, 24.0)],
+        InjuryKind::HighAnkleSprain => [(0.20, 6.0, 12.0), (0.14, 14.0, 24.0)],
+        InjuryKind::Hamstring => [(0.07, 6.0, 12.0), (0.07, 16.0, 28.0)],
+        InjuryKind::Shoulder => [(0.10, 6.0, 12.0), (0.32, 16.0, 32.0)],
+        InjuryKind::Foot => [(0.10, 6.0, 12.0), (0.24, 14.0, 30.0)],
+        InjuryKind::Neck => [(0.10, 6.0, 12.0), (0.32, 16.0, 32.0)],
+        InjuryKind::Back => [(0.07, 6.0, 12.0), (0.10, 14.0, 30.0)],
+        InjuryKind::Groin => [(0.06, 6.0, 12.0), (0.04, 12.0, 20.0)],
+        InjuryKind::Hip | InjuryKind::Quad => [(0.09, 6.0, 12.0), (0.08, 14.0, 28.0)],
+        InjuryKind::Calf => [(0.07, 6.0, 12.0), (0.03, 12.0, 20.0)],
+        InjuryKind::Hand => [(0.08, 6.0, 12.0), (0.02, 12.0, 20.0)],
+        InjuryKind::Fracture => [(0.0, 0.0, 0.0), (0.21, 16.0, 32.0)],
+        _ => [(0.0, 0.0, 0.0); 2],
     }
+}
+
+/// Both serious grades' chance against the kind's reported injuries.
+pub const fn severe_share(k: InjuryKind) -> f64 {
+    let [partial, surgery] = severe(k);
+    partial.0 + surgery.0
 }
 
 /// How much of `severe` a level's games and practices carry: all of it in
@@ -6592,21 +6608,25 @@ pub fn injury_severe_level(level: Level) -> f64 {
 /// of the mild ones. At 0 the mix and the chance are what they were.
 pub fn severe_mix<const N: usize>(mix: &[(InjuryKind, f64); N], sev: f64) -> ([(InjuryKind, f64); N], f64) {
     let total: f64 = mix.iter().map(|e| e.1).sum();
-    let out = mix.map(|(k, wgt)| (k, wgt * (1.0 + sev * severe(k).0)));
+    let out = mix.map(|(k, wgt)| (k, wgt * (1.0 + sev * severe_share(k))));
     let lifted: f64 = out.iter().map(|e| e.1).sum();
     (out, if total > 0.0 { lifted / total } else { 1.0 })
 }
 
 /// Weeks out for an injury of `kind` at a level carrying `sev` of the
-/// serious grades (`severe`): the serious grade's own chance among the
+/// serious grades (`severe`): each serious grade's own chance among the
 /// kind's injuries, then its weeks; otherwise `injury_weeks`. At 0 it draws
 /// exactly as `injury_weeks` does.
 pub fn injury_weeks_in(kind: InjuryKind, sev: f64, rng: &mut Rng) -> f64 {
-    let (share, lo, hi) = severe(kind);
-    let s = sev * share;
-    if s > 0.0 && rng.next() < s / (1.0 + s) {
-        let u = rng.next();
-        return (lo + (hi - lo) * u * u) * complication(kind, u);
+    let share = sev * severe_share(kind);
+    if share > 0.0 {
+        let grades = severe(kind);
+        let r = rng.next() * (1.0 + share);
+        if r < share {
+            let (_, lo, hi) = if r < sev * grades[0].0 { grades[0] } else { grades[1] };
+            let u = rng.next();
+            return (lo + (hi - lo) * u * u) * complication(kind, u);
+        }
     }
     injury_weeks(kind, rng)
 }

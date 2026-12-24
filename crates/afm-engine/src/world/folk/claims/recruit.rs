@@ -395,7 +395,7 @@ fn times(c: &Ctx, prog: usize, out: &mut Vec<Point>) {
         let (place, public) = match t.at {
             At::National => ("the national showcase".to_string(), true),
             At::Camp(j) => (format!("{}'s camp", w.program_name(j as usize)), false),
-            _ => ("a regional showcase".to_string(), true),
+            _ => (crate::world::combines::event_name(w, c.p.player.id, t.date), true),
         };
         out.push(
             Point::new(Kind::CampForty)
