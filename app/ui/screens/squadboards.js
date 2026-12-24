@@ -603,6 +603,8 @@ screens.roster = async (a) => {
   title("Squad", "Overview");
   const rail = keep("sbrail", { g: "ALL" });
   const groups = x.groups.filter((g) => g.count > 0);
+  // A group remembered from before that has nobody now shows everyone.
+  if (!groups.some((g) => g.key === rail.g)) rail.g = "ALL";
   const vseg = stSwitch('aria-label="View"', ["Overview", "General", "Ratings", "Development", "Fitness", "Depth", "Contract", ...(seatKind() === "college" ? ["Draft"] : [])].map((v) => [v, v === "Contract" && seatKind() !== "nfl" ? "Eligibility" : v]), "Overview", { act: "tr-sqview" });
   const railHtml = `<nav class="sb-rail" aria-label="Position groups"><button data-act="sbrail" data-v="ALL" aria-pressed="${rail.g === "ALL"}"><span>All</span><small>${x.rows.length}</small></button>${groups.map((g) => `<button data-act="sbrail" data-v="${g.key}" aria-pressed="${rail.g === g.key}"><span>${esc(g.key)}</span><small>${g.count}</small></button>`).join("")}</nav>`;
   // The quick filter (Cain, 2026-11-04): the bar's rows, in the rail's groups.
