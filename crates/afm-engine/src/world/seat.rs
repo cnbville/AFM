@@ -1768,6 +1768,10 @@ pub struct HsAssistant {
     /// the screens and your scouting department's readers.
     #[serde(default = "super::hs_assistants::no_slot")]
     pub slot: u32,
+    /// Games he won and lost while you were suspended, a teacher on your
+    /// list with no coordinator to stand in (`hs_assistants::led`).
+    #[serde(default)]
+    pub led: (u32, u32),
 }
 
 impl You {
@@ -1852,6 +1856,7 @@ impl World {
                 ethnicity: Some(eth),
                 coach: None,
                 slot,
+                led: (0, 0),
             });
         }
         staff

@@ -21,7 +21,7 @@
 //! Every size here is proposed, not confirmed.
 
 use crate::world::World;
-use crate::world::coach::{Employer, Group, Role};
+use crate::world::coach::{Employer, Group, Role, Stint};
 use crate::world::season::{key_normal, key_uniform};
 use crate::world::seat::HsAssistant;
 
@@ -87,6 +87,7 @@ pub(crate) fn linked(w: &World, h: usize, c: usize, offense: bool, since: i32, s
         ethnicity: Some(co.ethnicity),
         coach: Some(c),
         slot,
+        led: (0, 0),
     }
 }
 
@@ -318,7 +319,8 @@ pub(crate) fn to_world(w: &mut World, i: usize) -> Option<usize> {
         return a.coach;
     }
     let me = w.career.as_ref().map(|k| k.coach);
-    let state = w.seat_school().map_or(0, |h| w.high_schools[h].state);
+    let (school, year) = (w.seat_school(), w.year);
+    let state = school.map_or(0, |h| w.high_schools[h].state);
     let c = super::staff::new_hs_coach(w, state, a.age_on(w.today));
     w.names_changed += 1;
     let co = &mut w.coaches[c];
@@ -331,11 +333,36 @@ pub(crate) fn to_world(w: &mut World, i: usize) -> Option<usize> {
     let g = a.group as usize % Group::ALL.len();
     co.came_up = Group::ALL[g];
     co.ability.teaching[g] = a.teaching;
+    // The games he led for you are on his record.
+    if a.led != (0, 0)
+        && let Some(h) = school
+    {
+        co.history.push(Stint {
+            employer: Employer::HighSchool(h),
+            role: Role::PositionCoach(Group::ALL[g]),
+            from: a.since,
+            to: year,
+            wins: a.led.0,
+            losses: a.led.1,
+            titles: 0,
+            ended: "left for another job",
+        });
+    }
     if let Some(k) = w.career.as_mut() {
         k.hs_staff.remove(i);
     }
     super::infractions::now_coach(w, a.key(), c);
     Some(c)
+}
+
+/// You sat out a game with no coordinator on your staff: the teacher who
+/// has coached there longest led it, and it goes on his record.
+pub(crate) fn led(w: &mut World, wins: u32, losses: u32) {
+    let Some(k) = w.career.as_mut() else { return };
+    if let Some(a) = k.hs_staff.iter_mut().filter(|a| a.coach.is_none()).min_by_key(|a| (a.since, a.slot)) {
+        a.led.0 += wins;
+        a.led.1 += losses;
+    }
 }
 
 /// The stipends your school pays: its staff's size (`hs_staff::staff_size`).
@@ -499,6 +526,7 @@ fn drawn(w: &World, h: usize, r: Role, k: u32) -> (HsAssistant, bool) {
         ethnicity: Some(eth),
         coach: None,
         slot: no_slot(),
+        led: (0, 0),
     };
     (a, inside)
 }

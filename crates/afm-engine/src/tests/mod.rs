@@ -301,6 +301,7 @@ mod strength_split;
 mod summer_takeover;
 mod support_departments;
 mod support_market;
+mod suspensions;
 mod tactics;
 mod talk_adviser;
 mod talk_lead;

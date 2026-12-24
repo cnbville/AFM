@@ -2674,7 +2674,8 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
                         "id": null, "name": a.name, "role": suspended(w, Party::Assistant(a.key()), role), "age": a.age_on(w.today),
                         "reputation": "Local",
                         "came_up": a.subject.as_ref().map_or("Walk-on coach (doesn't teach)".to_string(), |s| format!("Teaches {s}")),
-                        "record": "", "since": a.since, "pay": a.stipend, "you": false,
+                        "record": if a.led == (0, 0) { String::new() } else { format!("{}-{}", a.led.0, a.led.1) },
+                        "since": a.since, "pay": a.stipend, "you": false,
                     }));
                 }
             }

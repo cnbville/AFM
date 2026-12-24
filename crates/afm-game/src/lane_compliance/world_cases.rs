@@ -77,7 +77,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Value {
         .iter()
         .filter(|(_, c)| c.ruled && about(c))
         .filter(|(_, c)| penalty.is_none_or(|k| c.penalties.iter().any(|p| kind(p) == Some(k))))
-        .filter(|(_, c)| !running || c.penalties.iter().any(|p| runs(w, p)))
+        .filter(|(_, c)| !running || c.penalties.iter().any(|p| runs(w, c, p)))
         .map(|&(k, c)| (day_of(c), k, c))
         .collect();
     ruled.sort_by_key(|x| std::cmp::Reverse((x.0, x.1)));
@@ -205,17 +205,17 @@ fn kind(p: &Penalty) -> Option<&'static str> {
 }
 
 /// Whether a penalty still holds someone today, or is still to come.
-fn runs(w: &World, p: &Penalty) -> bool {
+fn runs(w: &World, c: &Case, p: &Penalty) -> bool {
     let (today, season) = (w.today, w.dates.season);
     match *p {
         Penalty::Probation { until }
         | Penalty::Visits { until, .. }
         | Penalty::Calls { until, .. }
         | Penalty::CoachOut { until, .. } => until > today,
-        Penalty::Ineligible { through, .. } => through > today,
+        Penalty::Ineligible { through, .. } => through >= today,
         Penalty::Postseason { until, .. } | Penalty::Scholarships { until, .. } => until >= season,
         Penalty::ShowCause { until, .. } => until >= w.year,
-        Penalty::Suspension { season, games, .. } => inf::back_on(season, games) > today,
+        Penalty::Suspension { .. } => inf::suspension::holds(w, c, p),
         Penalty::Practices { season: s, .. } => s > season,
         Penalty::Pick { year, .. } => Date::ymd(year, 5, 1) > today,
         _ => false,
@@ -274,7 +274,7 @@ fn penalties_of(w: &World, c: &Case) -> Vec<Value> {
             continue;
         }
         if let Some(text) = words(w, c, p) {
-            v.push(json!({ "text": text, "on": runs(w, p) }));
+            v.push(json!({ "text": text, "on": runs(w, c, p) }));
         }
     }
     v
@@ -355,7 +355,7 @@ fn row(w: &World, k: u32, c: &Case, day: Date) -> Value {
         "none": (c.ruled && penalties.is_empty())
             .then_some(if matches!(c.at, Org::Program(_)) { "A public reprimand" } else { "A warning" }),
         "penalties": penalties,
-        "on": c.penalties.iter().any(|p| runs(w, p)),
+        "on": c.penalties.iter().any(|p| runs(w, c, p)),
         "appeal": appeal,
         "aside": c.set_aside(),
         "stands": stands,
