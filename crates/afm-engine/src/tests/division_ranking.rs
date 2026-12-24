@@ -86,6 +86,10 @@ fn every_division_below_the_fbs_is_ranked_from_october() {
             assert!((1..=6).contains(&inside) && p.edge.len() - inside == 6, "{d:?}: {:?}", p.edge);
         }
     }
+    // Your Polls page and Monday memo read your own division's.
+    let d3 = division_poll_of(cs, Division::D3).unwrap().top[0];
+    let weeks = w.own_poll_weeks(d3, false);
+    assert_eq!((weeks.len(), weeks[0].kind, weeks[0].top[0]), (1, "Division III ranking", d3));
     // The last ranking is the field itself, on the day it is picked.
     let last = regular_end(Division::FCS, &w.dates);
     assert_eq!(field_day(Division::FCS, &w.dates), last.add(1));
@@ -157,4 +161,20 @@ fn the_postseason_is_a_bowl_only_in_the_fbs() {
         assert_eq!(goal(of(d)), GoalKind::Reach(Rung::Playoffs), "{d:?}");
         assert!(!of(d).plays_bowls(&w), "{d:?}");
     }
+}
+
+#[test]
+fn a_school_with_no_athletic_aid_offers_a_roster_place() {
+    use crate::world::ncaa::offer_word;
+    let w = played_out();
+    for p in &w.programs {
+        let word = offer_word(p, YEAR);
+        match p.division {
+            Division::D3 => assert_eq!(word, "roster place", "{}", p.real_name),
+            Division::D2 => assert_eq!(word, "scholarship", "{}", p.real_name),
+            _ => {}
+        }
+    }
+    let ivy = w.programs.iter().find(|p| p.conference == "Ivy").unwrap();
+    assert_eq!(offer_word(ivy, YEAR), "roster place");
 }
