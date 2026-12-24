@@ -85,6 +85,8 @@ fn the_interim_answers_his_offer() {
     assert_eq!(news(&w, "job:interim:").unwrap().weight, Weight::Stop);
     let s = scene::open(&mut w, id).unwrap();
     assert_eq!(s.picks.iter().map(|p| p.code).collect::<Vec<_>>(), [95, 96, 97]);
+    let asks: Vec<bool> = s.picks.iter().map(|p| scene::asks_first(&s, p)).collect();
+    assert_eq!(asks, [true, false, true], "a typed yes or no is asked back first");
     let s = scene::answer(&mut w, id, 96).unwrap();
     assert!(!s.done && s.picks.iter().all(|p| p.code != 96), "you ask once");
     let better = moments::offer(&w).unwrap().0;

@@ -47,6 +47,10 @@ pub const FINAL: [(Kind, u32); 29] = [
     (Kind::JobCall, 98),
     // A high school coach's package: hiring him lets your coach go.
     (Kind::ReachOut, 87),
+    // The athletic director's offer to his interim: signed or turned down
+    // (`boss_moments`).
+    (Kind::BossMeeting, 95),
+    (Kind::BossMeeting, 97),
     // Deals outside the rules.
     (Kind::Backchannel, 151),
     (Kind::Backchannel, 152),
