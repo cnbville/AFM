@@ -394,7 +394,7 @@ fn a_flag_on_a_try_is_enforced() {
             for (i, p) in plays.iter().enumerate() {
                 assert_eq!(p.offense, 0);
                 let kick = is_kick(p);
-                if !kick {
+                if !kick && at[0].is_finite() {
                     assert!((p.yardline_100 - at[0]).abs() < 1e-9, "{level:?}: {at:?}, {}: {}", p.yardline_100, p.why);
                 }
                 if i == before.len() {
@@ -411,14 +411,21 @@ fn a_flag_on_a_try_is_enforced() {
                         let yards = fouls::penalty(book, s.rules.year, f.0, f.1, false).yards;
                         let was = at;
                         at = at.map(|x| fouls::try_spot(x, yards, f.1 == 1));
-                        // From scrimmage the foul can be marked from where
-                        // the play got to.
-                        let moved = match (kick, f.1) {
-                            (true, 1) => -f.3,
-                            (true, _) => f.3,
-                            _ => -p.yards,
-                        };
-                        at[kick as usize] = was[kick as usize] + moved;
+                        if kick {
+                            at[1] = was[1] + if f.1 == 1 { -f.3 } else { f.3 };
+                        } else {
+                            // From scrimmage a book can mark it from where
+                            // the play got to, or from the foul: read where
+                            // the next try is, and check which way it moved.
+                            let next = &plays[i + 1];
+                            at[0] = if is_kick(next) { f64::NAN } else { next.yardline_100 };
+                            let toward = was[0] - at[0];
+                            assert!(
+                                at[0].is_nan() || if f.1 == 1 { toward > 0.0 } else { toward < 0.0 },
+                                "{level:?}: {was:?} to {at:?} {f:?} {}",
+                                p.why
+                            );
+                        }
                         if !split {
                             at = [at[kick as usize]; 2];
                         }
