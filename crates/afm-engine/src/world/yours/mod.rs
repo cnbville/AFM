@@ -117,6 +117,8 @@ pub enum Weight {
 pub enum From {
     /// Your boss: the athletic director, the owner or GM, the principal.
     Boss,
+    /// The head coach of the team on the letterhead, about his own staff.
+    Head,
     /// A man on your own staff, by his desk.
     Office(Desk),
     /// The league office (the NCAA through your compliance office, the

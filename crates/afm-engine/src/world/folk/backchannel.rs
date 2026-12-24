@@ -930,6 +930,7 @@ fn hs_offer(w: &mut World) {
             .iter()
             .copied()
             .filter(|&j| matches!(w.programs[j].division, Division::FBS | Division::FCS))
+            .filter(|&j| !crate::world::staff::parted(w, me, Employer::College(j)))
             .map(|j| (crate::world::recruiting::appeal(w, i, j, None), j))
             .max_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, j)) = lead else { continue };

@@ -1107,7 +1107,7 @@ fn employer_title(w: &World, e: Employer) -> String {
 }
 
 /// Whether he has coached in the NFL (or, with `nfl` false, in college).
-fn has_coached(c: &Coach, nfl: bool) -> bool {
+pub(crate) fn has_coached(c: &Coach, nfl: bool) -> bool {
     let at = |e: Employer| if nfl { matches!(e, Employer::Nfl(_)) } else { matches!(e, Employer::College(_)) };
     c.history.iter().any(|s| at(s.employer)) || c.job.is_some_and(|j| at(j.employer))
 }
@@ -2039,7 +2039,7 @@ const NEAR_COORD: usize = 3;
 /// 8.4% from another school in the same state (`coach_moves.json`): on seed
 /// 563's small world 4.4% before, 10.5% at 1.0 and 1.3, 12.8% at 2.0
 /// (`docs/trials/in-state-searches.md`).
-const NEAR_EDGE: f64 = 1.0;
+pub(crate) const NEAR_EDGE: f64 = 1.0;
 
 /// A head search's weight on a man's record as a head coach (head coaching
 /// experience, Cain 2026-12-13): an athletic director or owner hires a man
@@ -2184,6 +2184,12 @@ pub(crate) fn at_home(w: &World, c: usize, e: Employer, carry: f64) -> f64 {
     known + carry - side
 }
 
+/// What one of its own coordinators has on an outsider in a head search
+/// ([`at_home`]).
+pub(crate) fn known_here(w: &World, e: Employer) -> f64 {
+    if matches!(e, Employer::HighSchool(_)) { 0.0 } else { KNOWN_HERE + carry_on(w, e) }
+}
+
 /// How much a head search wants to carry on with its own ([`CARRY_ON`]):
 /// nothing when the last head coach was let go.
 pub(crate) fn carry_on(w: &World, e: Employer) -> f64 {
@@ -2231,10 +2237,30 @@ fn on_his_own(ended: &str) -> bool {
 pub(crate) fn knows_state(w: &World, c: usize, state: usize) -> f64 {
     let co = &w.coaches[c];
     let at = co.job.map(|j| j.employer).or_else(|| co.history.last().map(|s| s.employer));
+    knew_state(w, c, at, state)
+}
+
+/// The same for a man whose last work is at `at` (before the job he has just
+/// taken).
+pub(crate) fn knew_state(w: &World, c: usize, at: Option<Employer>, state: usize) -> f64 {
+    let co = &w.coaches[c];
     let here = if at.and_then(|e| employer_state(w, e)) == Some(state) { 1.0 } else { 0.0 };
     let ties = co.ties_at(|h| w.high_schools[h].state == state);
     let home = if co.home_state == Some(state) { 0.15 } else { 0.0 };
     (0.5 * here + 0.5 * (1.0 - (-ties / 1.5).exp()) + home).min(1.0)
+}
+
+/// Whether an employer and a coach parted this cycle or last: it let him
+/// go, or he walked out on it. Neither calls the other so soon, for any
+/// job there, whatever he has done since. A man who left for another job or
+/// moved up parted with nobody, and one on its staff now is back.
+pub(crate) fn parted(w: &World, c: usize, e: Employer) -> bool {
+    let co = &w.coaches[c];
+    if co.job.is_some_and(|j| j.employer == e) {
+        return false;
+    }
+    let left = |why: &str| ["left for", "hired by", "promoted", "named interim"].iter().any(|x| why.starts_with(x));
+    co.history.iter().rev().find(|s| s.employer == e).is_some_and(|s| s.to >= cycle_year(w) - 1 && !left(s.ended))
 }
 
 /// Whether a staff seat waits for its team's next head coach (Cain
@@ -2317,12 +2343,9 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     let fresh = w.coaches.len();
     let mut candidates = if kept.is_some() { Vec::new() } else { candidate_pool(w, o, moved, buzz) };
     candidates.retain(|&c| Some(c) != passed);
-    // Nobody rehires the man the same employer let go this cycle or last.
-    let cy = cycle_year(w);
-    candidates.retain(|&c| {
-        let co = &w.coaches[c];
-        co.job.is_some() || co.history.last().is_none_or(|s| !(s.employer == o.employer && s.to >= cy - 1))
-    });
+    // Nobody rehires the man he parted with this cycle or last, and nor does
+    // your old school you (`market::candidate`).
+    candidates.retain(|&c| !parted(w, c, o.employer));
     // You are on the list when you put your name in or the job is the kind
     // you let it be known you want; never otherwise (lane 10).
     let me = market::me(w);
