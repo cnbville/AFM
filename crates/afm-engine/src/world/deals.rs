@@ -179,15 +179,72 @@ fn outside_rivals(w: &World, p: usize, season: i32) -> Vec<usize> {
 /// side won 54.9% of FBS games (real 58.5%) because too few were a big
 /// program at home to a smaller one. The sizes are the real ones; the
 /// reading is proposed, not confirmed.
+///
+/// The FCS visitor is one date of its own, not a share of them
+/// (`fcs_visits`): a Power 4 school with nine league games plays one nearly
+/// as often as one with eight, and drops a Power 4 or a Group of 5 game
+/// (real 2021-2026: 0.95 with eight, 0.79 with nine, 0.87 in 2026; until
+/// 2026-12-24 the game cut all four alike, to 0.63). So these are the shares
+/// of the dates left, 2014-2026: at a Power 4 school the same with eight
+/// league games as with nine.
 const MIX: [[f64; 4]; 2] = [
     // A Power 4 school: FCS, Power 4 anywhere, Group of 5 at home, Group of 5 away.
-    [0.233, 0.346, 0.329, 0.093],
+    [0.0, 0.435, 0.45, 0.115],
     // A Group of 5 school: FCS, Power 4 away, Power 4 at home, Group of 5 anywhere.
-    [0.216, 0.269, 0.068, 0.447],
+    [0.0, 0.365, 0.08, 0.555],
 ];
 
 /// The non-conference dates of a Power 4 school that `MIX` shares out.
 const MIX_DATES: f64 = 3.56;
+
+/// The FCS visitors an FBS school wants in a season: real 2014-2026 by its
+/// league games (`data/real-world/scripts/college_schedule_mix.py`). The Big
+/// Ten barred them from 2016 and since July 2017 allows one in a year with
+/// four league games at home; the other nine-game leagues' schools went from
+/// 0.7 to 0.94. Notre Dame has hosted one ever (Tennessee State in 2023).
+pub(crate) fn fcs_visits(w: &World, p: usize, y: i32) -> f64 {
+    let prog = &w.programs[p];
+    if super::finance::college::tier(w, p, y) != 0 {
+        return if y < 2020 { 0.9 } else { 0.97 };
+    }
+    if independent(&prog.conference) {
+        return if y < 2023 { 0.0 } else { 0.1 };
+    }
+    match (conference_games(w, p, y), prog.conference.as_str()) {
+        (..=8, _) => 0.95,
+        (_, "Big Ten") => match y {
+            ..2016 => 0.8,
+            2016..2021 => 0.3,
+            2021..2024 => 0.55,
+            _ => 0.73,
+        },
+        _ => match y {
+            ..2021 => 0.7,
+            2021..2025 => 0.83,
+            _ => 0.94,
+        },
+    }
+}
+
+/// Whether an FBS school hosts an FCS visitor in a season (`fcs_visits`).
+pub(crate) fn hosts_fcs(w: &World, p: usize, y: i32) -> bool {
+    key_uniform(w.options.seed as u64 ^ 0xFC5 ^ (y as u64) << 24, p as u64) < fcs_visits(w, p, y)
+}
+
+/// The date an FBS school keeps open for its FCS visitor until it signs
+/// one, two to six years out: real books fill around it. Without it the
+/// home-and-homes signed a decade ahead took every date a nine-game league
+/// leaves.
+fn fcs_kept(w: &World, p: usize, y: i32) -> u32 {
+    let fcs = |q: usize| w.programs[q].division == Division::FCS;
+    let has = w.deals.iter().any(|d| d.year == y && d.home == p && fcs(d.away))
+        || w.legacy
+            .college
+            .booked
+            .iter()
+            .any(|b| b.year == y && ((b.program == p && fcs(b.opp)) || (b.opp == p && fcs(b.program))));
+    (w.programs[p].division == Division::FBS && !has && hosts_fcs(w, p, y)) as u32
+}
 
 /// The kind of date a game is for a program of tier `me` (0 Power 4, 1
 /// Group of 5) against a tier `opp`, at home or not: its place in `MIX`.
@@ -252,7 +309,9 @@ fn mix_short(w: &World, p: usize, y: i32, cat: usize) -> f64 {
     // An independent of that standing (Notre Dame) plays Power 4 schools on
     // the dates a league would fill for it, not three times the visitors.
     let own = if me == 0 && independent(&w.programs[p].conference) { dates.min(MIX_DATES) } else { dates };
-    let mut want: [f64; 4] = std::array::from_fn(|c| MIX[me as usize][c] * own);
+    let fcs = (hosts_fcs(w, p, y) as u32 as f64).min(own);
+    let mut want: [f64; 4] = std::array::from_fn(|c| MIX[me as usize][c] * (own - fcs));
+    want[0] = fcs;
     want[1] += dates - own;
     let need = qualifying_need(w, p, y) as f64;
     if want[1] < need {
@@ -371,9 +430,10 @@ fn held(w: &World, p: usize, season: i32) -> u32 {
     (yours && season == w.year + 4 && !asked) as u32
 }
 
-/// Whether a program still has an open non-conference date in a season.
+/// Whether a program still has an open non-conference date in a season,
+/// apart from the one it keeps for its FCS visitor.
 pub(crate) fn open(w: &World, p: usize, season: i32) -> bool {
-    booked(w, p, season) + held(w, p, season) < slots(w, p, season)
+    booked(w, p, season) + held(w, p, season) + fcs_kept(w, p, season) < slots(w, p, season)
 }
 
 /// Whether two programs have a contract in a season.
@@ -398,11 +458,14 @@ pub(crate) fn top_up(w: &mut World) {
         let h = y - now;
         let mut order: Vec<usize> =
             w.programs.iter().filter(|p| p.division == Division::FBS && p.fields_games(y)).map(|p| p.id).collect();
-        // Power programs set their schedules first; the rest fill around them.
+        // Power programs set their schedules first; the rest fill around
+        // them. Before them all Notre Dame, with no league to fill its fall.
         let key = |p: usize| key_uniform(w.options.seed as u64 ^ 0xDEA1 ^ (y as u64) << 24, p as u64);
         order.sort_by(|&a, &b| {
+            let alone = |p: usize| !independent(&w.programs[p].conference);
             super::finance::college::tier(w, a, y)
                 .cmp(&super::finance::college::tier(w, b, y))
+                .then(alone(a).cmp(&alone(b)))
                 .then(key(a).total_cmp(&key(b)))
         });
         for p in order {
@@ -417,15 +480,27 @@ pub(crate) fn top_up(w: &mut World) {
     }
 }
 
+/// Whether a program is in its league for this season only, on the real
+/// record (Notre Dame in the ACC in 2020): the books it signed as the
+/// school it is again next year stand.
+fn guest(w: &World, p: usize) -> bool {
+    let at = |y: i32| w.programs[p].real_status(y).map(|s| s.1);
+    let (was, now, next) = (at(w.year - 1), at(w.year), at(w.year + 1));
+    w.year <= super::data::HISTORY_LAST && was.is_some() && was == next && was != now
+}
+
 /// A program whose conference changed since it signed (a move to a league
 /// with more games, or an independent joining one) has fewer open dates:
-/// the newest contracts past them are bought out, both legs of a
-/// home-and-home, as real schools do when they realign.
+/// the contracts past them are bought out, both legs of a home-and-home, as
+/// real schools do when they realign: of the kind he now has most too many
+/// of (`MIX`), the newest first. The SEC's ninth league game in 2026 cost
+/// its schools a Power 4 or a Group of 5 game, not the FCS visitor (0.88 a
+/// school that year).
 fn trim(w: &mut World) {
     let now = w.year;
     for y in now + 1..=now + HORIZON + 1 {
         for p in 0..w.programs.len() {
-            if w.programs[p].division != Division::FBS {
+            if w.programs[p].division != Division::FBS || guest(w, p) {
                 continue;
             }
             // From 2027 a Power 4 school that can't meet the qualifying
@@ -446,8 +521,37 @@ fn trim(w: &mut World) {
                 drop_deal(w, k);
             }
             while booked(w, p, y) > slots(w, p, y) {
+                use super::finance::college::tier;
+                let me = tier(w, p, y).min(1);
+                let kind = |d: &Deal| {
+                    let (q, home) = if d.home == p { (d.away, d.site.is_none()) } else { (d.home, false) };
+                    mix_cat(me, tier(w, q, y), home)
+                };
+                let short: [f64; 4] = std::array::from_fn(|c| mix_short(w, p, y, c));
                 let Some(k) = (0..w.deals.len())
                     .filter(|&k| w.deals[k].year == y && (w.deals[k].home == p || w.deals[k].away == p))
+                    .max_by(|&i, &j| {
+                        let (a, b) = (&w.deals[i], &w.deals[j]);
+                        short[kind(b)].total_cmp(&short[kind(a)]).then((a.signed, i).cmp(&(b.signed, j)))
+                    })
+                else {
+                    break;
+                };
+                drop_deal(w, k);
+            }
+            // Its league went to nine games, or its fifth league home game
+            // to this season, after it signed: past its full season of home
+            // games it buys out the newest Group of 5 visitor and plays
+            // that date away.
+            while home_games(w, p, y).over {
+                let Some(k) = (0..w.deals.len())
+                    .filter(|&k| {
+                        let d = &w.deals[k];
+                        d.year == y
+                            && d.home == p
+                            && d.kind == DealKind::OneOff
+                            && super::finance::college::tier(w, d.away, y) == 1
+                    })
                     .max_by_key(|&k| (w.deals[k].signed, k))
                 else {
                     break;
@@ -529,18 +633,30 @@ fn book_one(w: &mut World, p: usize, y: i32, h: i32, salt: u32) -> bool {
             kinds.push((DealKind::HomeAndHome, 0, 2));
         }
     }
+    // With a full season of home games he buys no more: the date left is
+    // a road game or a neutral site's.
+    if !home_games(w, p, y).room {
+        kinds.retain(|k| k.0 != DealKind::OneOff || k.1 != 1);
+    }
+    // The last date is his FCS visitor's.
+    if !open(w, p, y) {
+        kinds.retain(|k| k.1 == 2);
+    }
     // The kinds whose roll he made first, then any he is still short of,
     // so a date the books want filled is filled.
     let mut short: Vec<(bool, f64, DealKind, u8)> = kinds
         .into_iter()
-        .enumerate()
-        .filter_map(|(k, (kind, want, cat))| {
+        .filter_map(|(kind, want, cat)| {
             // A home-and-home takes a date this season and the next.
             let mut gap = mix_short(w, p, y, cat);
             if kind == DealKind::HomeAndHome {
                 gap = gap.min(mix_short(w, p, y + 1, cat));
             }
-            (gap > 0.0).then_some((gap > roll(0x10 + k as u64), gap, kind, want))
+            let rolled = gap > roll(0x10 + cat as u64 + 8 * (kind == DealKind::Neutral) as u64);
+            // A Power 4 school goes to a Group of 5 one in a season in four:
+            // only when he rolled it, never to fill a date.
+            let rare = (me == 0 && cat == 3) || (me == 1 && cat == 2);
+            (gap > 0.0 && (rolled || !rare)).then_some((rolled, gap, kind, want))
         })
         .collect();
     short.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)));
@@ -566,9 +682,27 @@ const ROAD: u8 = 3;
 const AT_HOME: [f64; 2] = [0.56, 0.495];
 const HOME_FLOOR: [f64; 2] = [0.455, 0.375];
 
+/// The home games an FBS school's season is full at: seven (real 2014-2026,
+/// eight at 3.4% of Power 4 schools and 0.3% of the Group of 5, never nine).
+/// Whoever has five league games at home plays one of the rest away.
+pub(crate) const HOME_FULL: u32 = 7;
+
+/// The most home games a program takes in a season: `HOME_FULL`, and now and
+/// then one more at a Power 4 school (`EIGHTH`).
+pub(crate) fn home_most(w: &World, p: usize, y: i32) -> u32 {
+    const EIGHTH: f64 = 0.05;
+    let power = super::finance::college::tier(w, p, y) == 0;
+    HOME_FULL + (power && key_uniform(w.options.seed as u64 ^ 0x8E1 ^ (y as u64) << 24, p as u64) < EIGHTH) as u32
+}
+
 /// What one more contract does to a program's home games in a season.
 #[derive(Clone, Copy)]
 struct HomeGames {
+    /// Whether he has room for one more home game (`home_most`), his FCS
+    /// visitor's counted in.
+    room: bool,
+    /// Whether he has more home games than that already.
+    over: bool,
     /// Home games over (or under) a normal season's once he travels.
     travels: f64,
     /// The same once he hosts.
@@ -608,20 +742,29 @@ fn home_games(w: &World, p: usize, y: i32) -> HomeGames {
             home += (super::league_rota::rivalry_host(r.a, r.b, y) == name(p)) as u32 as f64;
         }
     }
+    let (sure, most) = (home + fcs_kept(w, p, y) as f64, home_most(w, p, y) as f64);
     home += BOUGHT[t] * slots(w, p, y).saturating_sub(booked(w, p, y)) as f64;
     let games = super::schedule::games_target(w.programs[p].division, y) as f64;
     let over = home - AT_HOME[t] * games;
-    HomeGames { travels: over - BOUGHT[t], hosts: over + 1.0 - BOUGHT[t], floor: (HOME_FLOOR[t] - AT_HOME[t]) * games }
+    HomeGames {
+        room: sure + 0.5 <= most,
+        over: sure > most + 0.5,
+        travels: over - BOUGHT[t],
+        hosts: over + 1.0 - BOUGHT[t],
+        floor: (HOME_FLOOR[t] - AT_HOME[t]) * games,
+    }
 }
 
 /// Whether the first of two schools hosts a home-and-home's first leg,
 /// each with its home games this season and the next: whichever way leaves
 /// both nearer a normal season, a coin flip between two as good. None when
-/// both ways send one of them on the road under its floor. A season two
-/// home games out counts far more than two that are one out.
+/// both ways send one of them on the road under its floor or past the home
+/// games its season is full at. A season two home games out counts far more
+/// than two that are one out.
 fn first_host(a: [HomeGames; 2], b: [HomeGames; 2], coin: f64) -> Option<bool> {
     let worth = |host: [HomeGames; 2], guest: [HomeGames; 2]| {
         let fits = guest[0].travels >= guest[0].floor && host[1].travels >= host[1].floor;
+        let fits = fits && host[0].room && guest[1].room;
         let off = [host[0].hosts, host[1].travels, guest[0].travels, guest[1].hosts];
         fits.then(|| off.iter().map(|x| x.powi(4)).sum::<f64>())
     };
@@ -714,7 +857,8 @@ fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> 
             let him = home_games(w, q, y);
             (me.travels >= me.floor && him.travels >= him.floor).then_some(true)
         }
-        _ => Some(true),
+        // The Power 4 school that buys his road game has its own full season.
+        _ => (want != ROAD || home_games(w, q, y).room).then_some(true),
     };
     let (q, first) = cands.iter().filter(|c| room(c.1)).find_map(|c| host(c.1).map(|h| (c.1, h)))?;
     // A contract fixes its sum when it is signed: the going rate that year.
