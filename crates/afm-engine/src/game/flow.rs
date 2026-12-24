@@ -4371,8 +4371,6 @@ impl<'a> Game<'a> {
                 live::TwoChart::Chart => two = !self.ot && self.quarter >= 4 && live::chart_says_two(diff),
             }
         }
-        // What he calls by the usual rule, or your chart.
-        let called = two;
         // The last try, with nothing after it: down two only two points
         // level it, and level one is as good as two, so the surer try.
         let last = self.last_try(team);
@@ -4396,20 +4394,20 @@ impl<'a> Game<'a> {
             let make = |from: f64| self.make_from(team, from + kick_add(), 0.0);
             (make(self.rules().xp_from), make(kick_half))
         });
+        // A call the rules or your chart make stays, whatever the flags: only
+        // where the foul goes is left to the staff.
+        let chart = self.ctl.as_ref().filter(|c| c.team == team).map(|c| c.prep.two);
+        let only = match chart {
+            _ if forced_two || !kick_allowed || (last && diff == -2) => Some(true),
+            Some(live::TwoChart::Kick | live::TwoChart::Chart) => Some(two),
+            _ if easing => Some(false),
+            _ => None,
+        };
         let mut on_try = false;
         if choice {
             if three {
                 on_try = later.is_none();
             } else {
-                // A call the rules or your chart make stays: only where the
-                // foul goes is left to the staff.
-                let chart = self.ctl.as_ref().filter(|c| c.team == team).map(|c| c.prep.two);
-                let only = match chart {
-                    _ if forced_two || !kick_allowed || (last && diff == -2) => Some(true),
-                    Some(live::TwoChart::Kick | live::TwoChart::Chart) => Some(two),
-                    _ if easing => Some(false),
-                    _ => None,
-                };
                 (on_try, two) = self.place_td_foul(team, later, yards, two, only, kicks);
             }
         }
@@ -4494,14 +4492,6 @@ impl<'a> Game<'a> {
             one_from.map(|f| (1, f)).or(Some((2, self.rules().two_point_from)))
         } else {
             None
-        };
-        // What a call the rules or your chart make holds him to, as above.
-        let chart = self.ctl.as_ref().filter(|c| c.team == team).map(|c| c.prep.two);
-        let only = match chart {
-            _ if forced_two || !kick_allowed || (last && diff == -2) => Some(true),
-            Some(live::TwoChart::Kick | live::TwoChart::Chart) => Some(called),
-            _ if easing => Some(false),
-            _ => None,
         };
         let mut again = Try {
             team,
