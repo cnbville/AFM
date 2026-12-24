@@ -195,14 +195,29 @@ pub fn games_target(d: Division, season: i32) -> u32 {
     }
 }
 
-/// The last regular-season Saturday a division plays, as an index into `cfb_weeks`.
-pub fn last_week(d: Division, y: &YearDates) -> usize {
-    let end = match d {
+/// The Saturday a division's regular season ends. Below the FBS its playoff
+/// field is picked the day after (`clock::afternoon`).
+pub fn regular_end(d: Division, y: &YearDates) -> Date {
+    match d {
         Division::FBS => y.fbs_regular_end,
         Division::FCS => y.fcs_regular_end,
         Division::D2 | Division::NAIA | Division::D3 => y.d2_regular_end,
         Division::JUCO => y.juco_regular_end,
-    };
+    }
+}
+
+/// The day a division picks its playoff field: selection day for the FBS,
+/// below it the Sunday its regular season ends.
+pub fn field_day(d: Division, y: &YearDates) -> Date {
+    match d {
+        Division::FBS => y.selection_day,
+        d => regular_end(d, y).add(1),
+    }
+}
+
+/// The last regular-season Saturday a division plays, as an index into `cfb_weeks`.
+pub fn last_week(d: Division, y: &YearDates) -> usize {
+    let end = regular_end(d, y);
     y.cfb_weeks.iter().rposition(|&w| w <= end).unwrap_or(y.cfb_weeks.len() - 1)
 }
 

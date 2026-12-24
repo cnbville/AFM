@@ -127,6 +127,12 @@ impl Team {
         })
     }
 
+    /// Whether the team plays for bowls: only an FBS school does. Every other
+    /// level's postseason is its own playoffs.
+    pub fn plays_bowls(self, w: &World) -> bool {
+        matches!(self, Team::College(p) if w.programs[p].division == super::data::Division::FBS)
+    }
+
     /// The team you run: yours when you hold its head job. An assistant has
     /// a team (`seat`) but doesn't run it: its staff, its goals, its rules
     /// and its rulings are his head coach's, by the same rules as every

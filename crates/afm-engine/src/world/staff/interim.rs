@@ -247,8 +247,7 @@ fn season(w: &World, c: usize, p: usize) -> (f64, f64) {
 
 /// Whether `p` still plays for the title.
 fn contending(w: &World, p: usize) -> bool {
-    let field = w.rules.cfp_teams as usize;
-    w.college.as_ref().is_some_and(|cs| crate::world::college::still_contending(cs, p, field))
+    crate::world::college::title_ahead(w, p)
 }
 
 /// The roll on the keep chance, keyed on the world's seed (which each

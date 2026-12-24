@@ -5075,11 +5075,13 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
         }
         if first {
             let school = w.programs[top].real_name.clone();
-            p.note(format!("At {age} he got his first scholarship offer, from {school}, as a {grade}."));
+            let word = super::ncaa::offer_word(&w.programs[top], w.year + 1);
+            let first_offer = super::front_office::college::FIRST_OFFER;
+            p.note(format!("At {age} {first_offer}, a {word} from {school}, as a {grade}."));
             if (r as f64) < 100.0 * scale {
                 posts.push((
                     top,
-                    format!("{school} offers {grade} {pos} {name}, his first scholarship offer."),
+                    format!("{school} offers {grade} {pos} {name}, his first college offer."),
                     p.player.id,
                     name.clone(),
                 ));

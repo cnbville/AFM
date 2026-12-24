@@ -25,6 +25,7 @@ use afm_engine::positions::Position;
 use afm_engine::text::upper_first;
 use afm_engine::world::desk::Head;
 use afm_engine::world::help::{Help, Level as HelpLevel, Task, Week};
+use afm_engine::world::schedule::field_day;
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -1277,7 +1278,7 @@ fn moments(w: &World, me: TeamRef) -> Vec<Moment> {
     for s in [w.season_of(today) - 1, w.season_of(today)] {
         let y = YearDates::new(s);
         match me {
-            TeamRef::College(_) => {
+            TeamRef::College(p) => {
                 if let Some(e) = y.early_signing {
                     out.push(Moment {
                         key: "early_signing",
@@ -1313,10 +1314,15 @@ fn moments(w: &World, me: TeamRef) -> Vec<Moment> {
                 });
                 out.push(Moment {
                     key: "postseason",
-                    date: y.selection_day,
+                    date: field_day(w.programs[p].division, &y),
                     page: "gameplan",
                     title: "Selection day".into(),
-                    text: "The playoff field and the bowls are picked today. Every extra game is also extra practice: the rules give bowl teams more time on the field.".into(),
+                    text: if me.plays_bowls(w) {
+                        "The playoff field and the bowls are picked today. Every extra game is also extra practice: the rules give bowl teams more time on the field."
+                    } else {
+                        "Your division's playoff field is picked today: the leagues' places first, then the best of the rest by the ranking. Every extra game is also extra practice."
+                    }
+                    .into(),
                     who: Job::Operations,
                 });
                 out.push(Moment {
@@ -1522,7 +1528,7 @@ fn year_marks(w: &World, t: TeamRef) -> Vec<(Date, Vec<&'static str>, String, St
     for s in [w.season_of(today) - 1, w.season_of(today), w.season_of(today) + 1] {
         let y = YearDates::new(s);
         match t {
-            TeamRef::College(_) => {
+            TeamRef::College(p) => {
                 if let Some(e) = y.early_signing {
                     add(e, &["recruiting", "calendar"], "Early signing", "Three days to sign most of your class");
                 }
@@ -1544,7 +1550,12 @@ fn year_marks(w: &World, t: TeamRef) -> Vec<(Date, Vec<&'static str>, String, St
                 );
                 add(y.spring_game, &["training", "gameplan"], "Spring game", "The end of spring practice");
                 add(y.fall_camp, &["training", "development"], "Fall camp", "Growth lands; the depth chart forms");
-                add(y.selection_day, &["gameplan", "calendar"], "Selection day", "The playoff and bowls are set");
+                let set = if t.plays_bowls(w) {
+                    "The playoff and bowls are set"
+                } else {
+                    "Your division's playoff field is set"
+                };
+                add(field_day(w.programs[p].division, &y), &["gameplan", "calendar"], "Selection day", set);
                 add(
                     y.money_year,
                     &["portal", "contracts"],

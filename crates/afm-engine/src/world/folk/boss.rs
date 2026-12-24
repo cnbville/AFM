@@ -427,7 +427,7 @@ pub(crate) fn draft_goals(w: &World, team: Team) -> Vec<GoalKind> {
     // record like its own reaches.
     let expected = match &asks {
         Some(a) => a.reach[0].zip(bar::at(w, team)).map(|(r, (at, _))| bar_goals::goal(at, r, games)),
-        None => (own_share(w, team) > 0.5).then_some(GoalKind::Postseason),
+        None => (own_share(w, team) > 0.5).then(|| bar_goals::at_level(w, team, GoalKind::Postseason)),
     };
     let rebuild = matches!(team, Team::Nfl(t) if w.clubs.get(t).is_some_and(|c| c.office.mode == crate::world::pro::office::Mode::Rebuild));
     let mut v = Vec::new();

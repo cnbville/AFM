@@ -39,6 +39,11 @@ impl TeamRef {
         }
     }
 
+    /// Whether its season can end in a bowl (`folk::Team::plays_bowls`).
+    pub fn plays_bowls(self, w: &World) -> bool {
+        matches!(self, TeamRef::College(p) if afm_engine::world::folk::Team::College(p).plays_bowls(w))
+    }
+
     pub fn json(self) -> Value {
         match self {
             TeamRef::Nfl(i) => json!({ "kind": "nfl", "id": i }),

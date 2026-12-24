@@ -368,6 +368,9 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);
+    // A file from before its boss's goals followed the level: no bowl goal
+    // below the FBS.
+    crate::world::folk::bar_goals::after_load(&mut w);
     // A file from before pay went out week by week.
     crate::world::pro::pay::after_load(&mut w);
     // A file from before families had wishes of their own.

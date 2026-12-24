@@ -414,7 +414,7 @@ fn knocked_out(cs: &CollegeSeason, t: usize) -> bool {
 }
 
 /// The undecided bracket a team is still in.
-fn alive(cs: &CollegeSeason, t: usize) -> Option<&Bracket> {
+pub(crate) fn alive(cs: &CollegeSeason, t: usize) -> Option<&Bracket> {
     cs.brackets.iter().find(|b| b.champion.is_none() && b.slots.contains(&Some(t))).filter(|_| !knocked_out(cs, t))
 }
 

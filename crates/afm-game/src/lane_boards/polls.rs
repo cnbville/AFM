@@ -1,7 +1,7 @@
 //! V16, the race: where your team stands week by week and why it moved.
 //! College: the AP and Coaches polls (the Harris poll and the BCS
-//! standings in their eras) and the committee's ranking, each week's
-//! ranks, where the voters put a team on their latest ballots, and your
+//! standings in their eras) and the committee's ranking, or below the FBS
+//! your own division's weekly ranking, each week's ranks, where the voters put a team on their latest ballots, and your
 //! conference's standings. The NFL: the playoff picture, every team's
 //! place in its conference week by week by the seeding rule, and your
 //! division. High school: your state's polls, your class and all classes.
@@ -9,9 +9,11 @@
 use afm_engine::calendar::day_text;
 use std::cmp::Ordering;
 
-use afm_engine::calendar::{CfbPostseason, Date};
+use afm_engine::calendar::{CfbPostseason, Date, Weekday};
 use afm_engine::world::World;
 use afm_engine::world::charts::{PollRow, PollWeek, StatePoll};
+use afm_engine::world::data::Division;
+use afm_engine::world::schedule::field_day;
 use serde_json::{Value, json};
 
 use crate::Reply;
@@ -118,12 +120,17 @@ fn col_label(weeks: &[Date], p: &PollWeek) -> String {
 }
 
 fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
-    // Before this season's first poll, last season's (the offseason).
-    let now_weeks = w.poll_weeks(false);
-    let prev = now_weeks.is_empty() && !w.poll_weeks(true).is_empty();
-    let weeks = if prev { w.poll_weeks(true) } else { now_weeks };
-    let year = w.college_year().map_or(w.year, |y| if prev { y - 1 } else { y });
     let prog = &w.programs[j];
+    let fbs = prog.division == Division::FBS;
+    // Your own level's rankings. Before this season's first one, last
+    // season's in the offseason; below the FBS, whose ranking starts in
+    // October, only until this season's games are on.
+    let now_weeks = w.own_poll_weeks(j, false);
+    let open = !fbs && w.college_record(j).wins + w.college_record(j).losses > 0;
+    let last_weeks = if now_weeks.is_empty() && !open { w.own_poll_weeks(j, true) } else { Vec::new() };
+    let prev = !last_weeks.is_empty();
+    let weeks = if prev { last_weeks } else { now_weeks };
+    let year = w.college_year().map_or(w.year, |y| if prev { y - 1 } else { y });
     let conf = prog.conference.clone();
     let conf_name = w.conference_name(&conf);
     let name = |t: usize| views::team_name(w, TeamRef::College(t));
@@ -134,6 +141,7 @@ fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
         ("harris", "Harris poll"),
         ("bcs", "BCS standings"),
         ("cfp", "Playoff ranking"),
+        ("division", weeks.first().map_or("", |p| p.kind)),
     ] {
         if weeks.iter().any(|p| p.key == k) {
             keys.push((k, n));
@@ -182,18 +190,21 @@ fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
             if r > 0 { ord(r) } else { "NR".into() }
         })
     };
-    let mut hero = vec![
-        json!({ "k": "AP", "v": rank_text(latest("ap")) }),
-        json!({ "k": "Coaches", "v": rank_text(latest("coaches")) }),
-    ];
-    if latest("cfp").is_some() {
-        hero.push(json!({ "k": "Committee", "v": rank_text(latest("cfp")) }));
+    let mut hero = Vec::new();
+    if fbs {
+        hero.push(json!({ "k": "AP", "v": rank_text(latest("ap")) }));
+        hero.push(json!({ "k": "Coaches", "v": rank_text(latest("coaches")) }));
+        if latest("cfp").is_some() {
+            hero.push(json!({ "k": "Committee", "v": rank_text(latest("cfp")) }));
+        }
+        let pts = latest("ap").and_then(|p| {
+            let k = p.top.iter().position(|&x| x == j)?;
+            p.points.get(k).copied()
+        });
+        hero.push(json!({ "k": "AP points", "v": pts.map_or("—".to_string(), |x| x.to_string()) }));
+    } else {
+        hero.push(json!({ "k": prog.division.name(), "v": rank_text(latest("division")) }));
     }
-    let pts = latest("ap").and_then(|p| {
-        let k = p.top.iter().position(|&x| x == j)?;
-        p.points.get(k).copied()
-    });
-    hero.push(json!({ "k": "AP points", "v": pts.map_or("—".to_string(), |x| x.to_string()) }));
     hero.push(json!({
         "k": "Record",
         // An independent has no conference record to show.
@@ -211,10 +222,10 @@ fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
     // table where the winners play for the title.
     let own = w.college_standings(&ids, prev).into_iter().find(|s| s.teams.contains(&j));
     let table: Vec<_> = own.iter().flat_map(|s| &s.teams).map(|&t| (t, w.college_record_in(t, prev))).collect();
-    let ap = latest("ap").or(latest("cfp"));
+    let ap = latest("ap").or(latest("cfp")).or(latest("division"));
     let standings = json!({
         "title": format!("{} standings", own.as_ref().map_or(conf_name.as_str(), |s| s.name.as_str())),
-        "cols": ["Conference", "Overall", "AP"],
+        "cols": ["Conference", "Overall", if fbs { "AP" } else { "Rank" }],
         "rows": table.iter().enumerate().map(|(k, (p, r))| json!({
             "place": k + 1,
             "t": views::team_brief(w, TeamRef::College(*p)),
@@ -224,28 +235,32 @@ fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
         })).collect::<Vec<_>>(),
     });
 
-    // The committee's first ranking, in its era.
+    // The committee's first ranking, in its era; below the FBS the day the
+    // division's field is picked.
+    let dates = w.season_dates(year);
+    let first_ranking = || day_text(Date::ymd(year, 10, 1).on_or_after(Weekday::Sun));
     let note = match w.rules.cfb_postseason {
+        _ if !fbs => {
+            let d = field_day(prog.division, &dates);
+            Some(json!({ "t": "Playoff field picked", "d": day_text(d), "done": w.today > d }))
+        }
         CfbPostseason::FourTeam | CfbPostseason::TwelveTeam | CfbPostseason::TwentyFourTeam => {
             let d = w.dates.first_cfp_ranking;
             Some(json!({ "t": "Playoff committee's first ranking", "d": day_text(d), "done": w.today >= d }))
         }
         _ => None,
     };
-    let fbs = prog.division == afm_engine::world::data::Division::FBS;
-    let polls_only_fbs = (!fbs).then_some("The polls rank FBS teams. The world keeps no poll at your level, so your conference's standings are your race.");
 
     let cols_polls: Vec<&PollWeek> = weeks.iter().filter(|p| p.key == tab).collect();
     let Some(last) = cols_polls.last().copied() else {
         return Ok(json!({
             "level": "college",
             "team": views::team_brief(w, TeamRef::College(j)),
-            "head": format!("{year} college football · {}", if weeks.is_empty() { "no polls yet: the preseason polls come out in August" } else if prev { "last season's conference race" } else { "the conference race" }),
-            "tabs": tabs, "tab": tab, "hero": hero, "table": standings, "note": note, "fbsOnly": polls_only_fbs,
+            "head": format!("{year} college football · {}", if weeks.is_empty() && fbs { "no polls yet: the preseason polls come out in August".to_string() } else if weeks.is_empty() { format!("your division's first ranking comes out on {}", first_ranking()) } else if prev { "last season's conference race".into() } else { "the conference race".into() }),
+            "tabs": tabs, "tab": tab, "hero": hero, "table": standings, "note": note,
             "next": next_college(w, j, None),
         }));
     };
-    let dates = w.season_dates(year);
     let cols: Vec<String> = cols_polls.iter().map(|p| col_label(&dates.cfb_weeks, p)).collect();
     // The teams drawn: the latest list, the ones that fell out of the two
     // before, the conference's ranked teams, and you.
@@ -380,7 +395,6 @@ fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
         "next": next_college(w, j, Some(last)),
         "note": note,
         "table": standings,
-        "fbsOnly": polls_only_fbs,
     }))
 }
 
@@ -459,9 +473,9 @@ fn college_why(
         }
     } else {
         match (rp, rc) {
-            (0, _) => "A loss: out of the race for votes for now.".into(),
+            (0, _) => "A loss: out of sight of the top 25 for now.".into(),
             (_, 0) if opp_rank == 0 => "A ranked team that loses to an unranked one almost always drops out.".into(),
-            (_, 0) => "Out of the poll after the loss.".into(),
+            (_, 0) => "Out of the top 25 after the loss.".into(),
             (p, c) if c <= p => "Teams above you lost too.".into(),
             (p, c) if opp_rank > 0 && opp_rank <= 10 && c - p <= 5 => {
                 format!("A loss to No. {opp_rank} costs less than most.")
@@ -492,9 +506,13 @@ fn next_college(w: &World, j: usize, poll: Option<&PollWeek>) -> Vec<Value> {
             let opp = if home { f.away } else { f.home };
             let r = poll.map_or(0, |p| rank_in(p, opp));
             let rec = w.college_record(opp);
-            let fcs = w.programs[opp].division == afm_engine::world::data::Division::FCS;
+            // A team from another division: below yours it can only cost
+            // you, above yours only lift you.
+            let (mine, theirs) = (w.programs[j].division, w.programs[opp].division);
+            let step = theirs as usize as i32 - mine as usize as i32;
             let words = match r {
-                0 if fcs => "FCS: little to gain, a lot to lose",
+                0 if step > 0 => "from a lower division: little to gain, a lot to lose",
+                0 if step < 0 => "from a higher division: a win lifts you a long way",
                 0 if me > 0 && rec.wins > rec.losses => "unranked but winning: a loss costs a lot",
                 0 if me > 0 => "unranked: little to gain, a lot to lose",
                 0 if rec.wins > rec.losses => "a win over a winning team keeps you in view",
