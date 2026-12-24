@@ -4,6 +4,8 @@ Checked against main at b9acd15 with update 3 lanes 5 and 3 on 2026-10-28, your 
 
 The undrafted share by status read over main 9d1872e on 2026-12-22 (no code changed), before it merged.
 
+The man who took the quarterback's job after a benching first on the club's depth chart (`pro::order_depth`, `world/qb_job.rs`) added over main a5781b7 on 2026-12-24, before it merged. How it works: [match-engine.md](match-engine.md), "Who starts the week after a benching".
+
 Your roster in season (`roster::cuts_made`, `to_squad`, `bring_back`, `squad::settlement`) added over main 7842e1d on 2026-12-23, before it merged.
 
 Women among NFL agents (`pro::market::agent_women`, `staff_agents`, on a keyed draw; the agent desk reads her) added over main 2e65343 on 2026-12-11, before it merged. Restructures that leave the next spring its room, cuts before borrowing (`market::next_books_limit`, `casualties`) added over main 90cdd8c on 2026-12-22, before it merged.

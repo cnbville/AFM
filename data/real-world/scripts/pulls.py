@@ -1,7 +1,7 @@
 """Who gets pulled during a game: `data/real-world/pulls.json`.
 
 Usage: pulls.py <folder> > pulls.json
-The folder holds, for the NFL 2021-2025 from nflverse-data's releases,
+The folder holds, for the NFL 2021-2025 (pbp and inj from 2009) from nflverse-data's releases,
 pbp_<year>.parquet, inj_<year>.csv (injuries) and snaps_<year>.csv (snap
 counts), and for FBS 2022-2024 from cfbfastR-data, cfb_<year>.parquet.
 Run it from an empty folder with `python3 -I`; it needs pandas and pyarrow.
@@ -13,6 +13,14 @@ Run it from an empty folder with `python3 -I`; it needs pandas and pyarrow.
   98%; week 18 is left out, when playoff teams rest starters. College has no
   injury report: a man who threw again in his team's next game wasn't hurt,
   a lower bound.
+- Who starts the next game after it (`next_start`): the first passer of his
+  team's next game that season, playoffs included, a third man's starts
+  counted apart. NFL 2009-2025, the old man with five or more dropbacks.
+  FBS: an old man who threw a pass again that season and whose day had been
+  poor (expected points below 0); one hurt for a game or two is still in
+  it, so its share is a little high. By the old man's starts that season
+  before the game; and the weeks after the new man got the job, healthy and
+  not pulled himself, by who starts next.
 - A lead back's first fumble on or after a carry: quarters 1-3 within 16
   points, 45% or more of the backs' carries before it (four or more), four
   or more carries by backs on later drives.
@@ -31,6 +39,7 @@ import pandas as pd
 ROOT = sys.argv[1]
 NFL = range(2021, 2026)
 FBS = range(2022, 2025)
+NEXT = range(2009, 2026)
 
 
 def quarterbacks():
@@ -125,6 +134,85 @@ def college():
     }
 
 
+def shares(rows):
+    """Who started next ("new", "old" or "third") by the old man's starts."""
+    r = pd.DataFrame(rows, columns=["starts", "next"])
+    out = {}
+    for name, x in (("all", r), ("old_man_0_to_2_starts", r[r.starts <= 2]),
+                    ("old_man_3_to_6", r[(r.starts > 2) & (r.starts <= 6)]), ("old_man_7_or_more", r[r.starts > 6])):
+        n = {k: int((x.next == k).sum()) for k in ("new", "old", "third")}
+        out[name] = {**n, "new_of_the_two": round(n["new"] / max(n["new"] + n["old"], 1), 2)}
+    return out
+
+
+def nfl_next():
+    rows, held = [], {"new": 0, "old": 0, "third": 0}
+    for y in NEXT:
+        d = pd.read_parquet(
+            f"{ROOT}/pbp_{y}.parquet",
+            columns=["game_id", "week", "season_type", "posteam", "play_id", "qb_dropback", "passer_player_id",
+                     "passer_player_name", "rusher_player_id", "rusher_player_name", "wp", "desc"]).sort_values("play_id")
+        hurt = {g: " ".join(x.desc[x.desc.str.contains("was injured", na=False)]) for g, x in d.groupby("game_id")}
+        inj = pd.read_csv(f"{ROOT}/inj_{y}.csv", low_memory=False)
+        listed = {(i, w) for i, w in zip(inj.gsis_id, inj.week)}
+        p = d[d.qb_dropback == 1].copy()
+        p["qb"] = p.passer_player_id.fillna(p.rusher_player_id)
+        p["name"] = p.passer_player_name.fillna(p.rusher_player_name)
+        games = {k: x for k, x in p[p.qb.notna()].groupby(["posteam", "week"])}
+        for (t, week), x in games.items():
+            first = x.qb.iloc[0]
+            before = x[x.qb == first]
+            after = x[x.play_id > before.play_id.iloc[-1]]
+            if x.season_type.iloc[0] != "REG" or len(before) < 5 or len(after) == 0:
+                continue
+            new = after.qb.value_counts().index[0]
+            out = any((first, week + k) in listed for k in (1, 2))
+            out = out or f"{before.name.iloc[0]} was injured" in hurt[x.game_id.iloc[0]]
+            if (after.qb == new).sum() < 3 or out or week >= (18 if y >= 2021 else 17) or not 0.02 < after.wp.iloc[0] < 0.98:
+                continue
+            later = sorted(w for (u, w) in games if u == t and w > week)
+            if not later:
+                continue
+            who = lambda w: {new: "new", first: "old"}.get(games[(t, w)].qb.iloc[0], "third")
+            rows.append((sum(games[(t, w)].qb.iloc[0] == first for (u, w) in games if u == t and w < week), who(later[0])))
+            for a, b in zip(later, later[1:]):
+                g = games[(t, a)].qb
+                if g.iloc[0] != new:
+                    break
+                if g.iloc[-1] == new and (new, a + 1) not in listed and (new, b) not in listed:
+                    held[who(b)] += 1
+    return {**shares(rows), "once_he_has_it_healthy_and_not_pulled": held}
+
+
+def fbs_next():
+    rows = []
+    for y in FBS:
+        p = pd.read_parquet(f"{ROOT}/cfb_{y}.parquet",
+                            columns=["game_id", "week", "season_type", "game_play_number", "pos_team", "pass",
+                                     "passer_player_name", "wp_before", "EPA"])
+        p = p[(p["pass"] == 1) & p.passer_player_name.notna() & ~p.passer_player_name.isin(["", "TEAM"])]
+        p = p.sort_values(["game_id", "game_play_number"]).rename(columns={"passer_player_name": "qb"})
+        p["at"] = p.week + 100 * ~p.season_type.isin(["regular", 2])
+        games = {k: x for k, x in p.groupby(["pos_team", "at"])}
+        weeks = {}
+        for t, w in games:
+            weeks.setdefault(t, []).append(w)
+        for (t, week), x in games.items():
+            first = x.qb.iloc[0]
+            before = x[x.qb == first]
+            after = x[x.game_play_number > before.game_play_number.iloc[-1]]
+            if len(weeks[t]) < 8 or len(before) < 5 or len(after) < 3 or before.EPA.sum() >= 0:
+                continue
+            new = after.qb.value_counts().index[0]
+            later = sorted(w for w in weeks[t] if w > week)
+            again = any((games[(t, w)].qb == first).any() for w in later)
+            if (after.qb == new).sum() < 3 or not 0.02 < after.wp_before.iloc[0] < 0.98 or not again:
+                continue
+            starts = sum(games[(t, w)].qb.iloc[0] == first for w in weeks[t] if w < week)
+            rows.append((starts, {new: "new", first: "old"}.get(games[(t, later[0])].qb.iloc[0], "third")))
+    return shares(rows)
+
+
 def backs():
     rows = []
     for y in NFL:
@@ -197,5 +285,7 @@ def starters():
     }
 
 
-print(json.dumps({"nfl_quarterback": quarterbacks(), "fbs_quarterback": college(), "nfl_lead_back_fumbles": backs(),
-                  "nfl_full_time_starters": starters()}, indent=1))
+if __name__ == "__main__":
+    print(json.dumps({"nfl_quarterback": quarterbacks(), "fbs_quarterback": college(),
+                      "next_start": {"nfl": nfl_next(), "fbs": fbs_next()}, "nfl_lead_back_fumbles": backs(),
+                      "nfl_full_time_starters": starters()}, indent=1))

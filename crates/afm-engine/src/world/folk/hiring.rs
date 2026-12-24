@@ -141,7 +141,11 @@ pub fn lowball_line(w: &World, c: usize, asked: f64) -> f64 {
 /// (`persona::haggle::moved`): his ask is the market's, his family's price
 /// is his own. His pace: his ambition slows him (a coach's greed), the
 /// step up your job is for him and his patience in these talks speed him.
+/// None at a high school, whose pay the district sets.
 pub fn haggle(w: &World, c: usize, role: Role, t: &Terms) -> Option<Haggle> {
+    if let Some(Team::High(_)) = Team::seat(w) {
+        return None;
+    }
     let now_pay = talk(w, c).and_then(|k| k.counter.map(|x| x.0)).unwrap_or_else(|| pay_now(w, c)).max(pay_now(w, c));
     let mut bare = t.clone();
     bare.salary = 0.0;
@@ -306,9 +310,13 @@ pub fn pay_now(w: &World, c: usize) -> f64 {
 /// unless it's a step up. A man new to your level or the rung asks from
 /// what he has been paid, as far as he hasn't proven himself for it
 /// (`staff::pay::newcomer`; before, a high school coach asked a proven
-/// SEC coordinator's $1.8M).
+/// SEC coordinator's $1.8M). A high school job pays what the district says
+/// (`hs_assistants::set_pay`): there is nothing to ask for.
 pub fn ask(w: &World, c: usize, role: Role) -> f64 {
     let Some(team) = Team::seat(w) else { return 0.0 };
+    if let Team::High(h) = team {
+        return (crate::world::hs_assistants::set_pay(w, h, c, role) / 1000.0).round() * 1000.0;
+    }
     let co = &w.coaches[c];
     let base = crate::world::staff::salary(w, team.employer(), role);
     let employed = co.job.is_some();
@@ -369,6 +377,17 @@ pub struct Weigh {
     pub step: f64,
     /// Overwhelming: he takes it on the spot (C53).
     pub cant_say_no: bool,
+}
+
+impl Weigh {
+    /// What weighs most against it for him, in words.
+    pub fn against(&self) -> String {
+        self.parts
+            .iter()
+            .filter(|p| p.0 < -0.02 && !p.1.is_empty())
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map_or("it isn't enough to move him".to_string(), |p| p.1.clone())
+    }
 }
 
 /// What a promotion is worth to him (C29, C44): 0.5 for an average man,
@@ -740,10 +759,12 @@ fn set_pay(w: &mut World, c: usize, pay: f64) {
 /// his answer in words.
 pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String, String> {
     let team = Team::to_run(w, "Hiring a coach")?;
-    // A high school's principal hires on your word, into a teaching job:
-    // no deal to argue (coaching careers gap 4).
+    // A high school's principal hires on your word, into a teaching job at
+    // the district's pay: no deal to argue (coaching careers gap 4). The
+    // school and the man himself decide (`hs_assistants::barred`, `answer`).
     if let Team::High(_) = team {
-        return crate::world::hs_assistants::hire(w, role, crate::world::hs_assistants::Who::Coach(c));
+        let text = crate::world::hs_assistants::hire(w, role, crate::world::hs_assistants::Who::Coach(c))?;
+        return Ok(close(w, c, text));
     }
     if !super::staffing::openings(w).contains(&role) {
         return Err("That job isn't open on your staff. Let someone go first.".into());
@@ -850,20 +871,6 @@ pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String
         let tk = talk_mut(w, c, role);
         tk.need = None;
     }
-    // A high school needs a teaching opening.
-    if let Employer::HighSchool(_) = emp {
-        let opening = super::roll(w, 0x7EAC, c as u64 ^ w.year as u64) < 0.55;
-        if !opening {
-            return Ok(close(
-                w,
-                c,
-                format!(
-                    "The principal has no teaching opening in {}'s subject this year. The board won't approve a coaching-only hire.",
-                    co.name
-                ),
-            ));
-        }
-    }
     let mut now = pay_now(w, c);
     let mut wg = weigh(w, c, role, &t, now);
     let mut said = String::new();
@@ -916,12 +923,7 @@ pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String
     }
     if wg.score <= wg.bar {
         let name = co.name.clone();
-        let why = wg
-            .parts
-            .iter()
-            .filter(|p| p.0 < -0.02 && !p.1.is_empty())
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map_or("it isn't enough to move him".to_string(), |p| p.1.clone());
+        let why = wg.against();
         let text = format!("{said}{name} said no for now: {why}.");
         let tk = talk_mut(w, c, role);
         let moved = match (&tk.last, tk.named) {

@@ -542,6 +542,7 @@ pub(crate) fn read_doubt(w: &World, t: usize, i: usize) -> f64 {
 pub(crate) fn order_depth(w: &mut World, t: usize) {
     let mut depth: Vec<Vec<(usize, f64)>> = vec![Vec::new(); POSITION_COUNT];
     let trial = super::rest::trial(w, t);
+    let job = super::qb_job::holder(w, super::stories::TeamKey::Nfl(t as u16));
     for &i in &w.clubs[t].roster {
         let p = &w.people[i];
         let Some(pro) = p.pro.as_ref() else { continue };
@@ -564,6 +565,10 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
         // Out of the race, the young quarterback has the job (`world::rest`).
         if trial == Some(p.player.id) {
             v += 40.0;
+        }
+        // The man who took the job after a benching (`world::qb_job`).
+        if job == Some(p.player.id) {
+            v += 80.0;
         }
         // 3.12 the owner's pet keeps his job.
         if w.clubs[t].office.owner.pet == Some(i) {

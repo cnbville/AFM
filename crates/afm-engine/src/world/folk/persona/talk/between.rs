@@ -280,6 +280,25 @@ fn moment(w: &World, team: Team) -> Option<String> {
     // Its season is over: no game left and one played since the season began.
     let over = |from: Date| left.is_empty() && played(from);
     let following = || YearDates::new(d.season + 1);
+    // A college team whose games are played but whose season isn't: it waits
+    // for its bowl, or for a playoff round that isn't set.
+    let waits = match team {
+        Team::College(p) if left.is_empty() => w
+            .playoff_road(p)
+            .map(|r| format!("The playoff is on: its next game is the {}, {}", r.name, day(r.date)))
+            .or_else(|| {
+                w.awaiting_pick(p).then(|| {
+                    format!(
+                        "The regular season is over and it waits for its bowl or playoff place: selection day is {}",
+                        day(d.selection_day)
+                    )
+                })
+            }),
+        _ => None,
+    };
+    if waits.is_some() {
+        return waits;
+    }
     Some(match team.level() {
         Level::Nfl => match () {
             _ if over(d.nfl_kickoff) => format!("It's the offseason: OTAs start {}", day(following().otas.0)),
