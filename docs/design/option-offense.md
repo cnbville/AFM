@@ -15,7 +15,7 @@ Read from the code on main 40fb4836.
 
 ## 2. What real life looks like
 
-cfbfastR play-by-play, FBS against FBS, seasons 2014, 2019 and 2022-2026 (`tools/research/option/`). Academy figures are the mean of the three schools' seasons 2024-2026 unless noted.
+cfbfastR play-by-play, FBS against FBS, seasons 2014, 2019 and 2022-2026 (`docs/research/option/`). Academy figures are the mean of the three schools' seasons 2024-2026 unless noted.
 
 | | Academies | All FBS |
 |---|---|---|
