@@ -242,9 +242,10 @@ pub fn tree(w: &World) -> Option<Tree> {
             gen1.push(node(w, c, 1, None, job));
         }
     }
-    // Your high school staff now: they are on the tree from their first day.
+    // Your high school position coaches: they are on the tree from their
+    // first day. Your coordinators are coaches of the world, found above.
     if let Some(k) = w.career.as_ref() {
-        for a in &k.hs_staff {
+        for a in k.hs_staff.iter().filter(|a| a.coach.is_none()) {
             let role = match a.coordinator {
                 Some(true) => "OC".to_string(),
                 Some(false) => "DC".to_string(),

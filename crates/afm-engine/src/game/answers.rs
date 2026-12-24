@@ -181,7 +181,7 @@ pub fn shell_lean(today: &Today, plan: &super::calling::Plan) -> f64 {
 /// backs 0.040 and the shells 0.037, and an offense's box 0.0032 men a
 /// point of pass lean.
 pub fn box_plan(pass_lean: f64, gap: f64, c: &Caller, rng: &mut crate::rng::Rng) -> (f64, f64, f64) {
-    let own = PLAN_OWN.0 + PLAN_OWN.1 * c.creativity.clamp(0.0, 20.0);
+    let own = super::week::own(c);
     let read = -PLAN_PASS * pass_lean + PLAN_GAP * gap;
     let light = -PLAN_BACKS * read + rng.normal(0.0, PLAN_LIGHT * own);
     let load = read + rng.normal(0.0, PLAN_BOX * own) + PLAN_WITH * light;
@@ -204,6 +204,3 @@ const PLAN_HIGH: f64 = 0.35;
 /// out of the box (0.9 of one on the test league), and real plans keep
 /// most of it.
 const PLAN_WITH: f64 = 1.1;
-/// How wide his week's call is by his creativity: 0.5 at 0, 1 at 10, 1.5
-/// at 20.
-const PLAN_OWN: (f64, f64) = (0.5, 0.05);

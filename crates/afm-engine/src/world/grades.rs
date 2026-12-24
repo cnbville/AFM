@@ -625,7 +625,7 @@ pub(crate) fn ruled_out(w: &mut World) -> (u32, u32) {
         let p = &w.people[i];
         let id = p.player.id;
         let love = (p.player.personality.love_of_game / 20.0).clamp(0.0, 1.0);
-        let left = !super::college::no_season_left(p, Division::JUCO, season - 1);
+        let left = super::eligibility::juco_open(p) && !super::college::no_season_left(p, Division::JUCO, season - 1);
         let go = left && key_uniform(seed, id as u64) < love.powf(JUCO_POW);
         // The junior college nearest home with room: one in his home state
         // first, then the one whose region reaches him most.

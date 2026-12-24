@@ -54,6 +54,7 @@ fn input() -> DraftIn {
         designs: Vec::new(),
         players: 11,
         kill: 0.0,
+        plan: Default::default(),
     }
 }
 

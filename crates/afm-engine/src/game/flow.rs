@@ -23,6 +23,7 @@ use super::sim::{ClockRun, Conditions, Crew, Foul, FoulKind, Frame, Injury, Inju
 use super::standing::{Excuse, Standing};
 use super::stats::*;
 use super::tables;
+use super::week::WeekPlan;
 use crate::attributes::Attr;
 use crate::player::Level;
 use crate::positions::Position;
@@ -2179,6 +2180,17 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
             side.ifs = staff_ifs(film);
         }
     }
+    // What each team shows more and less of this week (`week`), before the
+    // sheets, which are drafted to it: your coordinators made theirs with
+    // your week. Own stream, so the draws around it stay.
+    let mut week_rng = Rng::new(((setup.seed >> 13) as u32) ^ (setup.seed as u32).rotate_left(19) ^ 0x5BE0_CD19);
+    let weeks = [0, 1].map(|k| {
+        let (me, them) = (&sides[k], &sides[1 - k]);
+        let men = roster_fit::depth_men(them.team, &them.depth);
+        let fit = roster_fit::DefFit::of(&them.team.players, &men, setup.rules.level, them.team.league.as_deref());
+        let made = WeekPlan::make(&me.team.staff, &them.team.film, &fit, nfl, &mut week_rng);
+        me.team.prep.week.unwrap_or_else(|| made.held(&me.team.staff, &plan_lean(&me.team.prep, |_| true)))
+    });
     // The call sheets (update 2, G7-G13): a team whose week gave it none
     // has its coordinators draft one now, from the other team's film and
     // the tells in its own, the same draft as yours. Its own key, so the
@@ -2217,6 +2229,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
             tells: crate::world::plans::film_tells(&own.film),
             designs: Vec::new(),
             players: setup.rules.code.players,
+            plan: weeks[k],
         };
         side.card = crate::world::plans::kickoff_card(side.team, &inp);
     }
@@ -2255,8 +2268,9 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
             )
         })
         .collect();
-    sides[0].mem.plan = plans[0];
-    sides[1].mem.plan = plans[1];
+    for (side, (plan, week)) in sides.iter_mut().zip(plans.into_iter().zip(weeks)) {
+        side.mem.plan = calling::Plan { week, ..plan };
+    }
     // Your answers to their personnel groups this week (update 2, G16) and
     // your word on their shells.
     for side in sides.iter_mut() {
@@ -8162,6 +8176,7 @@ impl<'a> Game<'a> {
         r.off_sheet = mark.2;
         r.staff_call = mark.3;
         r.personnel = call.formation.personnel.name().into();
+        r.under_center = call.formation.backfield == Backfield::UnderCenter;
         r.blitz = dcall.pressure.extra() > 0;
         r.coverage_man = dcall.coverage.is_man();
         // A foul before the snap kills the play; one at the snap is a

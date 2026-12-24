@@ -707,6 +707,11 @@ pub struct Prep {
     /// every AI team, so their games never change.
     #[serde(default, skip_serializing_if = "Keep::is_empty")]
     pub keep: Keep,
+    /// What your coordinators show more and less of this week (`week`), as
+    /// your sheets were drafted to; every other team's make theirs at
+    /// kickoff.
+    #[serde(default)]
+    pub week: Option<super::week::WeekPlan>,
 }
 
 /// The plan settings that keep a usage promise (`world::folk::usage`), by
@@ -894,6 +899,7 @@ impl Default for Prep {
             boost_added: Vec::new(),
             planned: false,
             keep: Keep::default(),
+            week: None,
         }
     }
 }
