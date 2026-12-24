@@ -2009,8 +2009,7 @@ fn engine_games(
             });
             let injuries = std::mem::take(&mut r.injuries);
             let ejected = r.stats.hit_flags().into_iter().filter(|f| f.ejected).collect();
-            let qbs = [(0, &home), (1, &away)]
-                .map(|(side, t)| super::qb_job::day(&r.stats, side, &|id| t.plays_quarterback(id)));
+            let qbs = [(0, &home), (1, &away)].map(|(side, t)| super::qb_job::day(&r.stats, side, &t.quarterbacks()));
             Ok(HsPlayed {
                 results,
                 injuries,

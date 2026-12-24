@@ -4,7 +4,7 @@ Checked against main at b9acd15 with update 3 lanes 5 and 3 on 2026-10-28, your 
 
 The undrafted share by status read over main 9d1872e on 2026-12-22 (no code changed), before it merged.
 
-The man who took the quarterback's job after a benching first on the club's depth chart (`pro::order_depth`, `world/qb_job.rs`) added over main a5781b7 on 2026-12-24, before it merged. How it works: [match-engine.md](match-engine.md), "Who starts the week after a benching".
+The man who took the quarterback's job after a benching first on the club's depth chart (`pro::order_depth`, `world/qb_job.rs`) added over main a5781b7 on 2026-12-24, before it merged. How it works: [match-engine.md](match-engine.md), "Who starts the week after a benching" and "Changes between games".
 
 Your roster in season (`roster::cuts_made`, `to_squad`, `bring_back`, `squad::settlement`) added over main 7842e1d on 2026-12-23, before it merged.
 

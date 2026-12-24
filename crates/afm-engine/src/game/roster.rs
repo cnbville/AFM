@@ -915,9 +915,11 @@ impl Prep {
 pub const INSTALL: f64 = 0.75;
 
 impl GameTeam {
-    /// Whether this player is one of the team's quarterbacks.
-    pub fn plays_quarterback(&self, id: u32) -> bool {
-        self.players.iter().any(|p| p.id == id && p.position == Position::QB)
+    /// Its quarterbacks and how its staff rates them this week, the
+    /// practice week with it (`staff_depth_chart`).
+    pub fn quarterbacks(&self) -> Vec<(u32, f64)> {
+        let qbs = self.players.iter().filter(|p| p.position == Position::QB);
+        qbs.map(|p| (p.id, p.overall_at(Position::QB) + p.impression)).collect()
     }
 
     /// A team with no film, a settled line, nothing new and a normal week.

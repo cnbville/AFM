@@ -227,7 +227,7 @@ Until this lane nothing compared a player with a teammate: college camp read his
 
 - **The man who sat** (struggling, a lost ball or a personal foul; a rest or a look for a teammate costs nobody anything): mood down by (0.05 + 0.01 for each point of ego past 10) x (0.5 + how little he had earned it), all of it for the game, half if he got back in, 0.35 for a series; trust in the head coach down by up to 0.05, only as far as he hadn't earned it (`sting`). "Earned" is what his day shows (`game::pull`, `Today::earned`, 0 to 1). On your team it is the dated reason "benched".
 - **The man who came in for the game**: +0.03 mood and +0.01 trust, "you put him in when it mattered" (`Reason::CameIn`).
-- **The job**: whether the new quarterback starts the next game is his staff's choice: [match-engine.md](match-engine.md), "Who starts the week after a benching".
+- **The job**: whether the new quarterback starts the next game is his staff's choice: [match-engine.md](match-engine.md), "Who starts the week after a benching". A staff can also change quarterbacks between games ("Changes between games" there); what that does to his mood and trust comes from the snaps he loses ("A job won or lost", below).
 - **The room**: when you bench a man for the game and his day shows almost no reason (earned under 0.3), the other men at his position who played trust you 0.02 less.
 
 ## The season (mood from game to game)
