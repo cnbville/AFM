@@ -153,6 +153,73 @@ fn their_foul_on_your_touchdown_is_yours_to_place() {
     panic!("no foul to place in 240 games: {placed}, one before the half: {early}");
 }
 
+/// A flag on your try is yours to answer: on their foul on a good kick the
+/// point stays or comes off for a try for two from closer, and a try that
+/// is played again is a kick or for two as you say.
+#[test]
+fn a_flag_on_your_try_is_yours_to_answer() {
+    use crate::game::stats::{PlayType, try_no_play};
+    let level = Level::NFL;
+    let situations = Situations {
+        third_down: false,
+        fourth_down: false,
+        red_zone: false,
+        goal_line: false,
+        two_minute: false,
+        decisions: true,
+    };
+    let settings = Settings { stop: StopMode::Situations, situations, ..Settings::default() };
+    let (mut kept, mut again) = (0, 0);
+    for seed in 0..400u64 {
+        let (home, away) = teams(level, 5);
+        let setup = GameSetup::new(&home, &away, level, seed);
+        // Your team's games with no such flag needn't be played stop by stop.
+        let quick = play_game(&setup);
+        if !quick
+            .stats
+            .plays
+            .iter()
+            .any(|p| p.offense == 0 && (try_no_play(p) || p.kind == PlayType::ExtraPoint && !p.penalties.is_empty()))
+        {
+            continue;
+        }
+        let mut live = LiveGame::new(home.clone(), away.clone(), Params::of(&setup), 0, settings);
+        let mut step = live.run();
+        while let Some(p) = step.pending.clone() {
+            let Some(f) = p.try_foul else {
+                step = live.answer(Input::Staff);
+                continue;
+            };
+            assert_eq!(p.ask, Ask::Pat);
+            assert!(p.td_foul.is_none() && !p.off_options.is_empty());
+            let n = step.result.stats.plays.len();
+            let next = |two: bool| {
+                let r = live.clone().answer(Input::Pat { two, offense: None, on_try: None });
+                r.result.stats.plays[n..].to_vec()
+            };
+            let (went, not) = (next(true), next(false));
+            if f.good {
+                kept += 1;
+                assert!(f.theirs && !f.two && f.two_from < 2.0);
+                // Taken off, then the two from closer; or the point stands.
+                assert!(try_no_play(&went[0]) && went[0].nullified && !went[0].kick_good, "{}", went[0].why);
+                assert_eq!(went[1].yardline_100, f.two_from);
+                assert!(not[0].kind == PlayType::ExtraPoint && not[0].kick_good && !not[0].nullified);
+            } else {
+                again += 1;
+                assert_eq!(went[0].yardline_100, f.two_from);
+                assert!(went[0].kind == PlayType::TwoPoint || try_no_play(&went[0]));
+                assert!(not[0].kind == PlayType::ExtraPoint || try_no_play(&not[0]));
+            }
+            step = live.answer(Input::Staff);
+        }
+        if kept >= 2 && again >= 2 {
+            return;
+        }
+    }
+    panic!("good kicks with a flag {kept}, tries played again {again}");
+}
+
 #[test]
 fn a_timeout_stops_the_clock_and_the_snap_asks_again() {
     let level = Level::FBS;

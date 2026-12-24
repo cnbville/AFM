@@ -60,6 +60,8 @@
 .ds-around { color: var(--fg3); font-size: 12.5px; }
 .ds-here .st-btn { gap: 6px; white-space: nowrap; }
 .ds-here .st-btn svg { width: 14px; height: 14px; }
+/* a coach calling you back, on the line now */
+.ds-caller { background: color-mix(in oklab, color-mix(in oklab, var(--accent) 70%, #fff) 9%, transparent); box-shadow: inset 3px 0 0 color-mix(in oklab, var(--accent) 55%, #fff), inset 0 0 0 1px var(--hair); }
 .ds-ms { margin: 0; padding: 6px 0 0; list-style: none; display: grid; gap: 1px; border-top: 1px solid var(--hair); }
 .ds-m { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 6px 8px; border-radius: 10px; font-size: 13.5px; line-height: 1.42; }
 .ds-m:hover { background: var(--fill-1); }

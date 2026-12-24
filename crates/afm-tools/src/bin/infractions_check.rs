@@ -38,6 +38,7 @@ fn main() {
             }
             let real = inf::real();
             print!("{}", inf::review_text(&w));
+            print!("{}", inf::commission_text(&w, &real));
             print!("{}\n{}", inf::world_text(&inf::measure(&w), &real), inf::real_text(&real));
         }
         other => {

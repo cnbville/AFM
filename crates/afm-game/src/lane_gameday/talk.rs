@@ -7,7 +7,7 @@
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::game::GameTeam;
 use afm_engine::game::live::{Ask, Input, WordOffer};
-use afm_engine::game::stats::{PlayRecord, PlayType};
+use afm_engine::game::stats::{self, PlayRecord};
 use afm_engine::game::talk::{self, Ctx, Landing, Mind, Moment, Move, Pick, Record, Subject, Tilt, Tone, Unit, Why};
 use afm_engine::player::Trait;
 use afm_engine::world::World;
@@ -1017,7 +1017,7 @@ pub(super) fn words_json(w: &World, offers: &[WordOffer], plays: &[PlayRecord], 
             // pattern's three small ones, each with its time and down.
             let at = |n: u32| {
                 plays.iter().rev().find(|r| r.n == n).map_or(String::new(), |r| {
-                    let dd = if matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint) {
+                    let dd = if stats::downless(r) {
                         String::new()
                     } else {
                         format!(", {}", super::down_text(r.down, r.togo, r.yardline_100))
