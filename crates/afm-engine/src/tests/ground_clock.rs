@@ -172,8 +172,8 @@ fn your_coordinator_writes_one_list_a_week_for_the_kids_you_value() {
         window::day(&mut w, prog, mon.add(k));
     }
     assert_eq!(memos(&w).len(), 1, "once a date");
-    // Two you find midweek wait for the next Monday's list, which is still
-    // in time: one memo for both.
+    // Two you find midweek who run before the next Monday's list are told at
+    // once: one memo for both.
     for k in [late, last] {
         leads::add(&mut w, lead(k, mon.add(3), Some(1)));
     }
@@ -183,7 +183,7 @@ fn your_coordinator_writes_one_list_a_week_for_the_kids_you_value() {
     }
     let m = memos(&w);
     assert_eq!(m.len(), 2, "{:?}", m.iter().map(|m| (&m.subject, m.date)).collect::<Vec<_>>());
-    assert_eq!((m[1].count, m[1].date), (2, mon.add(7)));
+    assert_eq!((m[1].count, m[1].date), (2, mon.add(3)));
     // Once he has been seen, his next dates this season are no news.
     for k in 8..40 {
         w.today = mon.add(k);
@@ -193,7 +193,7 @@ fn your_coordinator_writes_one_list_a_week_for_the_kids_you_value() {
     assert_eq!(of, 1, "told once a season");
 }
 
-/// A kid you find midweek whose time is public by the next Monday can't
+/// A kid you find midweek whose camp comes before the next Monday can't
 /// wait for its list.
 #[test]
 fn a_kid_too_late_for_mondays_list_is_told_at_once() {

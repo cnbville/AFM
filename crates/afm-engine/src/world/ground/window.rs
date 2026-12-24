@@ -453,8 +453,8 @@ struct Due {
 /// value who has `MEMO_DAYS` or fewer before his laser time or his opener
 /// goes public (Friday nights in season don't write). A kid is told once a
 /// season, or again when a date comes up sooner than the one you were told.
-/// Between Mondays it writes only about the kids whose date would be public
-/// by the next Monday's list, too late for it: one memo for them all. An
+/// Between Mondays it writes only about the kids whose date comes by the
+/// next Monday's list, too late for it: one memo for them all. An
 /// assistant gets the kids at the spots he coaches.
 pub(crate) fn day(w: &mut World, prog: usize, d: Date) {
     w.ground.clocks.retain(|x| x.1.days_to(d) <= TOLD_DAYS);
@@ -480,7 +480,7 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) {
             continue;
         };
         let told = w.ground.clocks.iter().any(|x| x.0 == id && (x.1 <= e.public || x.1 < d));
-        if told || !(list_day || e.public <= next_list) {
+        if told || !(list_day || e.date <= next_list) {
             continue;
         }
         due.push(Due { i, clock: clock(w, prog, i, until, invited.as_deref()), e: *e });

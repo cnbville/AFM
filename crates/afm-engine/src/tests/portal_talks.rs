@@ -109,7 +109,7 @@ fn one_man_keeps_his_own_letter() {
 fn men_who_ask_at_night_see_you_from_the_next_day() {
     let (mut w, _, room) = leaning_room(5);
     let today = w.today;
-    let night = crate::calendar::zone::moment(today, 22 * 60 + 30);
+    let night = crate::calendar::zone::moment(today, crate::world::clock::hour::NIGHT);
     w.calendar.now = Some((today, night));
     assert!(crate::world::portal_day::opening(&w, today).is_none(), "no opening day's hours");
     recruiting::portal_open(&mut w, PortalWindow::Winter, today.add(15));

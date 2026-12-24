@@ -9981,7 +9981,8 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
     });
     let asked_at = w.local(super::folk::scene::step_now(w));
     let last_hour = super::portal_day::HOURS[super::portal_day::HOURS.len() - 1];
-    let first = today.add((!hours && asked_at.date >= today && asked_at.minute > last_hour) as i32);
+    let too_late = asked_at.date > today || (asked_at.date == today && asked_at.minute > last_hour);
+    let first = today.add((!hours && too_late) as i32);
     let mut booked_now: Vec<(usize, u32, Date)> = Vec::new();
     for (k, (i, entered_on, decide_in, why, bar)) in list.into_iter().enumerate() {
         let id = w.people[i].player.id;
