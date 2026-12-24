@@ -532,7 +532,7 @@ pub(crate) fn month(w: &mut World, m: u32) {
     // The coaches' line pays the men in the jobs, so a coach hired or let go
     // in the year moves it the next month.
     let year = w.year;
-    let staff: Vec<f64> = (0..w.finance.nfl.len()).map(|t| signed(w, t, year) + pool(w, t, year)).collect();
+    let staff: Vec<f64> = (0..w.finance.nfl.len()).map(|t| signed(w, t) + pool(w, t, year)).collect();
     for (t, c) in w.finance.nfl.iter_mut().enumerate() {
         let mut net = 0.0f32;
         for (k, line) in LINES.iter().enumerate() {
@@ -556,9 +556,9 @@ fn assistant_pool(w: &World, t: usize, year: i32) -> f64 {
 }
 
 /// What the club's signed coaches are paid a year (the head coach and the
-/// two coordinators, `staff::deals::payroll`), that year's dollars.
-fn signed(w: &World, t: usize, year: i32) -> f64 {
-    deals::payroll(w, Employer::Nfl(t)) * data::coach_index(year)
+/// two coordinators, `staff::deals::payroll`).
+fn signed(w: &World, t: usize) -> f64 {
+    deals::payroll(w, Employer::Nfl(t))
 }
 
 /// The rest of the staff, the men the world keeps no deals for: the
@@ -569,14 +569,14 @@ fn pool(w: &World, t: usize, year: i32) -> f64 {
     let usual = crate::world::staff::salary(w, Employer::Nfl(t), Role::OffensiveCoordinator)
         + crate::world::staff::salary(w, Employer::Nfl(t), Role::DefensiveCoordinator);
     let all = assistant_pool(w, t, year);
-    (all * raised - usual * data::coach_index(year)).max(0.4 * all)
+    (all * raised - usual).max(0.4 * all)
 }
 
 /// The coaches' line for a league year: the signed men, the rest of the
 /// staff, and the buyouts the club already owes.
 fn coach_budget(w: &World, t: usize, year: i32) -> f64 {
-    let owed = deals::scheduled(w, Employer::Nfl(t), w.today) * data::coach_index(year);
-    signed(w, t, year) + pool(w, t, year) + owed
+    let owed = deals::scheduled(w, Employer::Nfl(t), w.today);
+    signed(w, t) + pool(w, t, year) + owed
 }
 
 /// This league year's budgets for coaches' pay, set again on today's staffs

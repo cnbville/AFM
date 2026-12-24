@@ -16,7 +16,7 @@ Object.assign(CRUMBS, {
   find_insider: "Insider",
 });
 GOTO.recruit_find = () => [["Recruiting board", "recruit_board"], ["Recruiting map", "recruit_board", { tab: "map" }], ["Recruit board", "recruitboard"], ["Visits", "visits_desk"], ["Department", "scouting"], ["Calendar", "calendar"]];
-GOTO.find_prospects = () => [["Draft board", "draftboard"], ["Pre-draft", "predraft"], ["Department", "scouting"], ["Calendar", "calendar"]];
+GOTO.find_prospects = () => [["Draft data", "draftclass"], ["Draft board", "draftboard"], ["Pre-draft", "predraft"], ["Department", "scouting"], ["Calendar", "calendar"]];
 GOTO.hsside = () => [["Squad", "roster"], ["Recruiting", "recruiting"], ["Schedule", "schedule"], ["Calendar", "calendar"]];
 
 // ---------- small pieces ----------
@@ -48,7 +48,10 @@ function frOffers(r) {
 }
 function frTest(t, k, dp) {
   if (!t || t[k] == null) return frMute("—");
-  return `<span class="fr-num">${esc(t[k])}</span><span class="fr-ver${t.ver ? " v" : ""}" title="${t.ver ? esc(`Measured: ${t.how || "verified"}`) : "His own or his school's numbers: hand-timed, a little fast"}">${t.ver ? "V" : "self"}</span>`;
+  // An unverified forty can still be a laser time, run at another school's camp.
+  const laser = !t.ver && t.laser && (k === "t40" || k === "t10");
+  const why = t.ver ? esc(`Measured: ${t.how || "verified"}`) : laser ? "On the laser at another school's camp" : k === "t40" ? "Timed by hand, by him or his school: about a quarter of a second faster than a laser" : "His own or his school's numbers: hand-timed, a little fast";
+  return `<span class="fr-num">${esc(t[k])}</span><span class="fr-ver${t.ver ? " v" : ""}" title="${why}">${t.ver ? "V" : laser ? "laser" : "self"}</span>`;
 }
 function frVer(v, verified) {
   return v == null ? frMute("—") : `<span class="fr-num">${esc(v)}</span>${verified ? '<span class="fr-ver v" title="Verified">V</span>' : ""}`;

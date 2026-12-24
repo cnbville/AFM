@@ -80,6 +80,21 @@ const BAND_FLOOR: f64 = 0.15;
 /// An NFL head coach's deal, in seasons.
 const NFL_YEARS: i32 = 5;
 
+/// Coaches' pay in a year against 2024's (`finance::data::coach_index`): the
+/// one step from the pay lines, which are written in 2024 dollars, to the
+/// year's own. A deal is struck in the dollars of its year and stays there:
+/// a man on a five-year deal falls behind the market until he is extended.
+pub(crate) fn year_index(year: i32) -> f64 {
+    crate::world::finance::data::coach_index(year)
+}
+
+/// How far coaches' pay has moved over the last `years` seasons, 1 or more:
+/// what keeps a man who signs again after a deal of that length level with
+/// his job's line.
+pub(crate) fn caught_up(w: &World, years: i32) -> f64 {
+    (year_index(w.year) / year_index(w.year - years.max(0))).max(1.0)
+}
+
 fn rung_of(role: Role) -> u8 {
     match role {
         Role::HeadCoach => 0,
@@ -256,7 +271,7 @@ pub(crate) fn heat_place(w: &World, c: usize) -> Option<f64> {
             hotter += 1;
         }
     }
-    (n > 0).then(|| hotter as f64 / n as f64)
+    (n > 0).then_some(hotter as f64 / n as f64)
 }
 
 /// His market read on his rung, if he has one.

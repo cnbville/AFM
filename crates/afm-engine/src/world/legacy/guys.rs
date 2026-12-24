@@ -929,6 +929,7 @@ pub(crate) fn answer(w: &mut World, target: u32) {
                     coach: None,
                     slot,
                     hired: true,
+                    led: (0, 0),
                 });
             }
             w.legacy.guys[k].back = 1;

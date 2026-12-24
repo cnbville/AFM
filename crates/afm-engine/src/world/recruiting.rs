@@ -1546,6 +1546,11 @@ pub struct DraftRun {
     /// for every position.
     #[serde(default)]
     pub lines: Vec<f64>,
+    /// Whether each club had a young franchise quarterback when the draft
+    /// opened (`franchise_qb`). Empty in a save made mid-draft before this:
+    /// read on the night.
+    #[serde(default)]
+    pub franchise: Vec<bool>,
 }
 
 impl DraftRun {
@@ -1553,7 +1558,22 @@ impl DraftRun {
     /// league's line there.
     pub fn need(&self, team: &crate::league::Team, pos: Position) -> f64 {
         let line = self.lines.get(pos.index()).copied().unwrap_or(crate::career::STARTER_LINE);
-        crate::career::need_at(team, pos, line)
+        crate::career::need_planned(team, pos, line, 0)
+    }
+    /// Club `t`'s need at `pos` once it has drafted `planned` men there
+    /// tonight (`career::need_planned`). A club whose quarterback the league
+    /// reads as a young franchise man on his tape and his numbers needs no
+    /// other (`franchise_qb`).
+    pub fn need_planned(&self, w: &World, t: usize, pos: Position, planned: usize) -> f64 {
+        if pos == Position::QB && self.franchise.get(t).copied().unwrap_or_else(|| franchise_qb(w, t)) {
+            return crate::career::FRANCHISE_NEED;
+        }
+        let line = self.lines.get(pos.index()).copied().unwrap_or(crate::career::STARTER_LINE);
+        crate::career::need_planned(&w.nfl[t], pos, line, planned)
+    }
+    /// The men club `t` has drafted at `pos` tonight.
+    pub fn made_at(&self, w: &World, t: usize, pos: Position) -> usize {
+        self.picked.iter().filter(|x| x.2 == t && w.people[x.0].player.position == pos).count()
     }
     pub fn slots(&self) -> usize {
         self.board.len()
@@ -1672,7 +1692,20 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     clubs.dedup();
     let called = clubs.into_iter().flat_map(|t| super::pro::coaches_needs(w, t, Some(&marks))).collect();
     let lines = demand.map_or(Vec::new(), |_| crate::league::starter_lines(&w.nfl).to_vec());
-    DraftRun { year: draft_year, board, pool, boards, public_rank, next: 1, hunts, called, lines, ..Default::default() }
+    let franchise = (0..w.nfl.len()).map(|t| franchise_qb(w, t)).collect();
+    DraftRun {
+        year: draft_year,
+        board,
+        pool,
+        boards,
+        public_rank,
+        next: 1,
+        hunts,
+        called,
+        lines,
+        franchise,
+        ..Default::default()
+    }
 }
 
 /// The coaches' part of a club's need at a position at its pick: their
@@ -1685,6 +1718,28 @@ pub(crate) fn called_need<'a>(w: &World, run: &'a DraftRun, t: usize, pos: Posit
     open.peek()?;
     let made = run.picked.iter().filter(|x| x.2 == t && w.people[x.0].player.position == pos).count();
     open.nth(made)
+}
+
+/// Whether club `t` has a young franchise quarterback as the league reads
+/// him, 30 or younger: 82 or better on his tape, his numbers and his name
+/// (`market::consensus`, the depth chart's mark in `career::need_planned`),
+/// or a Pro Bowl in either of his last two seasons. What he has shown counts
+/// as the club has seen it, not only his rating: real clubs with a Pro Bowl
+/// starter 31 or younger took a quarterback in rounds 1-3 about once in
+/// seven drafts (Mills 2021, Hooker 2023, Milroe 2025).
+pub fn franchise_qb(w: &World, t: usize) -> bool {
+    let year = w.year;
+    w.clubs.get(t).is_some_and(|c| {
+        c.roster.iter().any(|&i| {
+            let p = &w.people[i];
+            let Some(pro) = p.pro.as_ref() else { return false };
+            let honored = pro.seasons.iter().any(|s| s.year >= year - 2 && (s.pro_bowl || s.all_pro > 0));
+            p.player.position == Position::QB
+                && p.player.age <= 30
+                && pro.status == super::pro::Status::Roster
+                && (honored || super::pro::market::consensus(w, i) >= crate::career::FRANCHISE_QB)
+        })
+    })
 }
 
 /// The men a club weighs at its pick, by their places in the pool: the
@@ -1742,7 +1797,10 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
     // The club's need there: its front office's own read of the depth
     // chart (`career::need`) and the job its coaches want filled
     // (`called_need`, logic lane L4).
-    let need_here = run.need(&w.nfl[t], pos) + called_need(w, run, t, pos).map_or(0.0, |c| c.need);
+    // Each man it has drafted there tonight is its plan for a starting job
+    // (`career::need_planned`).
+    let need_here =
+        run.need_planned(w, t, pos, run.made_at(w, t, pos)) + called_need(w, run, t, pos).map_or(0.0, |c| c.need);
     // Kickers, punters and long snappers: a team drafts one only when its
     // own is below par or aging, and even then most are found after the
     // draft (fix list 1.11; proposed, not confirmed).
@@ -1750,7 +1808,7 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
         return None;
     }
     // Nor does a club take two at one specialist position in one draft.
-    if pos.is_specialist() && run.picked.iter().any(|x| x.2 == t && w.people[x.0].player.position == pos) {
+    if pos.is_specialist() && run.made_at(w, t, pos) > 0 {
         return None;
     }
     // The GM's style (trial 4 topic 6.5): some draft for need, some
@@ -1840,12 +1898,24 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
                     best = Some((idx, v, pv, need, g));
                 }
             }
-            best
+            // Nobody on its short list it would take (a thin class, its
+            // do-not-draft list): the best it would take from the rest.
+            best.or_else(|| {
+                run.pool.iter().enumerate().find_map(|(idx, &(i, _))| {
+                    draft_value(w, run, t, i, pick).map(|(v, pv, need, g)| (idx, v, pv, need, g))
+                })
+            })
         }
     };
     let Some((idx, _, pv, need, g)) = found else {
-        run.next = run.board.len() as u32 + 1;
-        return false;
+        // A club with nobody it would take passes; the draft goes on for
+        // the rest (real clubs that let the clock run out lose their turn,
+        // never the league its draft).
+        if choice.is_some() {
+            return false;
+        }
+        run.next += 1;
+        return !run.done();
     };
     // 3.16 an owner who overrules the draft room in round one for a big
     // name or a local hero (proposed, not confirmed: up to 15% of a
@@ -1887,7 +1957,7 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
         // The coaches' call, where it carried the need (this pick is not
         // on the list yet, so it is the call he answers).
         match called_need(w, run, t, pos) {
-            Some(c) if c.need >= run.need(team, pos) => {
+            Some(c) if c.need >= run.need_planned(w, t, pos, run.made_at(w, t, pos)) => {
                 let whose = if c.starter { "starter" } else { "backup" };
                 format!("their coaches wanted a man over {}, their {whose} at {}", w.people[c.i].name, pos.name())
             }
@@ -2045,11 +2115,18 @@ pub(crate) fn draft_end(
     // Those nobody signed: a rookie minicamp tryout or two first (topic 12),
     // then the end of the road for most.
     let unsigned: Vec<usize> = left.iter().copied().filter(|i| !by_offer.contains_key(i)).collect();
-    let tried = super::scouting::pro::minicamp_tryouts(w, &unsigned, &club_boards);
     let mut events: Vec<Event> = Vec::new();
+    for &(i, _) in pool.iter() {
+        if let Some(&o) = by_offer.get(&i) {
+            book_signing(w, i, None, Some(o), 0, &board, draft_year, y.udfa_rush, &mut events);
+        }
+    }
+    // The tryouts come a week later, for the places the rush left: a club
+    // signs a man off them only with room under the offseason limit.
+    let tried = super::scouting::pro::minicamp_tryouts(w, &unsigned, &club_boards);
     for &(i, public) in pool.iter() {
         match by_offer.get(&i) {
-            Some(&o) => book_signing(w, i, None, Some(o), 0, &board, draft_year, y.udfa_rush, &mut events),
+            Some(_) => {}
             None if tried.contains_key(&i) => {}
             None if serving.contains_key(&i) => serve_undrafted(w, i, serving[&i], public, draft_year),
             None => {
@@ -2775,7 +2852,7 @@ pub(crate) fn counted_rosters(w: &World, season: i32) -> Vec<usize> {
             let whole = super::ncaa::whole_roster_limit(prog, season);
             prog.roster
                 .iter()
-                .filter(|&&i| super::counts::returns_to_a_place(&w.people[i], j, prog.division, whole, season))
+                .filter(|&&i| super::counts::returns_to_a_place(w, &w.people[i], j, whole, season))
                 .filter(|&&i| cut.binary_search(&w.people[i].player.id).is_err())
                 .count()
         })
@@ -3009,7 +3086,7 @@ pub(crate) fn planned_places(w: &World) -> Vec<(usize, usize, Option<f64>)> {
     let read = |p: &ClassPlan| {
         let kept: usize = p.jan.iter().sum();
         let bar: f64 = p.jan.iter().zip(p.jan_bar).map(|(&n, b)| n as f64 * b).sum();
-        (p.slots, kept, (kept > 0).then(|| bar / kept as f64))
+        (p.slots, kept, (kept > 0).then_some(bar / kept as f64))
     };
     plans.iter().map(read).collect()
 }
@@ -10489,7 +10566,7 @@ pub(crate) fn landing_read(w: &World, label: i32) -> [Option<f64>; DIVISION_COUN
     }
     let odds = |d: Division| {
         let [n, l] = by[d as usize];
-        (n >= LANDING_MIN && l > 0).then(|| l as f64 / n as f64)
+        (n >= LANDING_MIN && l > 0).then_some(l as f64 / n as f64)
     };
     let mut out = [None; DIVISION_COUNT];
     if let Some(top) = odds(Division::FBS) {
@@ -14967,9 +15044,7 @@ pub(crate) fn class_outlook(w: &World, j: usize) -> ClassOutlook {
             .roster
             .iter()
             .map(|&i| &w.people[i])
-            .filter(|p| {
-                sent.cut(p) && super::counts::returns_to_a_place(p, j, prog.division, plan.whole_roster, sign_year)
-            })
+            .filter(|p| sent.cut(p) && super::counts::returns_to_a_place(w, p, j, plan.whole_roster, sign_year))
             .count(),
     }
 }

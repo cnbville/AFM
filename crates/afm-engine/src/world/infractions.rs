@@ -58,6 +58,7 @@ pub mod knowers;
 pub mod league;
 pub mod office;
 pub mod school_seat;
+pub mod suspension;
 pub mod yours;
 
 use crate::calendar::Date;
@@ -379,14 +380,15 @@ pub enum Penalty {
     /// A show-cause order (`Coach::show_cause`): college jobs shut through
     /// `until`; `head` when he was the head coach.
     ShowCause { coach: usize, years: u32, until: i32, head: bool },
-    /// A head coach out for the first `games` of a season, his interim on
-    /// the sideline (filled in on September 1 of that season; `back_on`).
-    /// An older file's are half a season. The suspension is the man's, as
-    /// the NCAA writes it ("should he be employed at a member school"):
-    /// `coach` sits where he is a college head coach that season, and a
-    /// man who left the program takes it with him, so the coach hired in
-    /// his place never sits for it (`suspensions`). None from an older
-    /// file: the program's head coach sits, as before.
+    /// A head coach out for games (`suspension`): a season's first `games`,
+    /// or the next ones from a day (`from`, sat during it), with a stand-in
+    /// on the sideline from the week of the first. `served` are the ones
+    /// his team has played without him. An older file's are half a season.
+    /// The suspension is the man's, as the NCAA writes it ("should he be
+    /// employed at a member school"): `coach` sits where he is a college
+    /// head coach that season, and a man who left the program takes it with
+    /// him, so the coach hired in his place never sits for it. None from an
+    /// older file: the program's head coach sits, as before.
     Suspension {
         program: usize,
         season: i32,
@@ -395,6 +397,12 @@ pub enum Penalty {
         games: u8,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         coach: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<Date>,
+        #[serde(default = "suspension::not_counted")]
+        served: u8,
+        #[serde(default, skip_serializing_if = "suspension::By::is_ruling")]
+        by: suspension::By,
     },
     /// A fine: the school or club pays, or the man named.
     Fine { dollars: f64, who: Option<Party> },
@@ -442,12 +450,6 @@ pub enum Penalty {
 
 fn half_season() -> u8 {
     6
-}
-
-/// The day a head coach suspended for a season's first `games` is back:
-/// September 1 plus that many weeks (six games: October 12).
-pub fn back_on(season: i32, games: u8) -> Date {
-    Date::ymd(season, 9, 1).add(7 * games as i32 - 1)
 }
 
 /// One case, at any level: the acts in it, how they came out, who judges
@@ -681,49 +683,6 @@ pub fn your_org(w: &World) -> Option<Org> {
     }
 }
 
-/// The head coach suspensions for a season, each with the case, the
-/// penalty's place in it, the program he sits at, the interim and the
-/// games. A suspended man sits where he is a college head coach today; one
-/// who is no college head coach sits nowhere (`Penalty::Suspension`).
-pub fn suspensions(w: &World, season: i32) -> Vec<(usize, usize, usize, Option<usize>, u8)> {
-    let mut v = Vec::new();
-    for (k, c) in w.infractions.cases.iter().enumerate() {
-        for (n, p) in c.penalties.iter().enumerate() {
-            if let Penalty::Suspension { program, season: s, interim, games, coach } = *p
-                && s == season
-                && let Some(at) = coach.map_or(Some(program), |c| head_at(w, c))
-            {
-                v.push((k, n, at, interim, games));
-            }
-        }
-    }
-    v
-}
-
-/// The college program coach `c` is head coach of today.
-pub(crate) fn head_at(w: &World, c: usize) -> Option<usize> {
-    let j = w.coaches.get(c)?.job.as_ref()?;
-    let super::coach::Employer::College(p) = j.employer else { return None };
-    (j.role == super::coach::Role::HeadCoach && w.programs[p].head_coach == Some(c)).then_some(p)
-}
-
-/// A suspended head coach's games at a college pass on: from a stand-in who
-/// left to the next man, or, with the head coach himself gone (`from` none),
-/// to the interim for good, with nobody left to come back.
-pub(crate) fn pass_games(w: &mut World, p: usize, from: Option<usize>, to: Option<usize>) {
-    let season = w.dates.season;
-    for (k, n, prog, i, games) in suspensions(w, season) {
-        if prog == p
-            && i.is_some()
-            && (from.is_none() || i == from)
-            && w.today < back_on(season, games)
-            && let Penalty::Suspension { interim, .. } = &mut w.infractions.cases[k].penalties[n]
-        {
-            *interim = to;
-        }
-    }
-}
-
 /// A file from before the one store: what the built pieces kept in their
 /// own lists moves here, in the order they kept it, so the world plays on
 /// as it would have.
@@ -882,7 +841,16 @@ pub(crate) fn ensure(w: &mut World) {
         case.ruled = true;
         case.yours = true;
         let coach = w.career.as_ref().map(|k| k.coach);
-        case.penalties = vec![Penalty::Suspension { program: j, season, interim, games: half_season(), coach }];
+        case.penalties = vec![Penalty::Suspension {
+            program: j,
+            season,
+            interim,
+            games: half_season(),
+            coach,
+            from: None,
+            served: suspension::not_counted(),
+            by: suspension::By::Ruling,
+        }];
         open(w, case, &[id]);
     }
 }

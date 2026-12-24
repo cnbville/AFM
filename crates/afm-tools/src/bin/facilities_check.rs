@@ -240,8 +240,8 @@ fn seats_table(w: &World) {
     let passed = voted.iter().filter(|b| b.passed).count();
     let new = voted.iter().filter(|b| b.passed && b.package == afm_engine::world::capital::hs::Package::New).count();
     let yes = voted.iter().filter_map(|b| b.yes).map(|y| y as f64).sum::<f64>() / voted.len().max(1) as f64;
-    let opened = cap.bonds.iter().filter(|b| b.opened && b.opens.is_some_and(&recent)).count();
-    let shared = cap.bonds.iter().filter(|b| b.opened && b.schools.len() > 1 && b.opens.is_some_and(&recent)).count();
+    let opened = cap.bonds.iter().filter(|b| b.opened && b.opens.is_some_and(recent)).count();
+    let shared = cap.bonds.iter().filter(|b| b.opened && b.schools.len() > 1 && b.opens.is_some_and(recent)).count();
     let districts = cap.bonds.iter().filter(|b| b.pending()).count();
     println!(
         "BONDS last 12 months: called={called} voted={} passed={passed} (new stadiums {new}) mean_yes={yes:.3} opened={opened} (shared {shared}) pending_now={districts}",

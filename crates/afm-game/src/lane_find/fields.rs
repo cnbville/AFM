@@ -1225,6 +1225,9 @@ pub struct Tests {
     pub bench: Option<f64>,
     pub verified: bool,
     pub kind: Option<Kind>,
+    /// Unverified, but his forty is a laser time on record from another
+    /// school's camp.
+    pub laser: bool,
 }
 
 impl Tests {
@@ -1246,7 +1249,7 @@ pub fn tests_json(t: &Tests) -> Value {
     json!({
         "t40": format!("{:.2}", t.forty), "t10": format!("{:.2}", t.split), "tsh": format!("{:.2}", t.shuttle),
         "t3c": format!("{:.2}", t.cone), "tvj": format!("{:.1}", t.vertical), "tbj": t.broad, "tbp": t.bench,
-        "ver": t.verified, "how": t.kind.map(|k| k.name()),
+        "ver": t.verified, "laser": t.laser, "how": t.kind.map(|k| k.name()),
     })
 }
 
@@ -1278,6 +1281,7 @@ pub fn testing(ctx: &Ctx, i: usize) -> Option<Tests> {
             bench: None,
             verified: true,
             kind,
+            laser: false,
         });
     }
     // Most kids nobody ranks or watches have no numbers out.
@@ -1300,7 +1304,15 @@ pub fn testing(ctx: &Ctx, i: usize) -> Option<Tests> {
         all.iter().rev().find(|t| t.event == ev && t.timed == Timed::Laser).map(|t| t.secs as f64)
     };
     let laser = (kind == Some(Kind::Camp)).then(|| ran(Event::Forty).zip(ran(Event::Split))).flatten();
-    let forty = laser.map_or(r2(c.forty - fast), |t| r2(t.0));
+    // With nothing verified, the forty that is out on him: his laser time
+    // at another school's camp, else the one his school lists by hand.
+    let times = &ctx.w.times;
+    let id = p.player.id;
+    let out = times.forty_out(id).filter(|_| hs && kind.is_none());
+    let far = out.filter(|t| t.timed == Timed::Laser);
+    let laser = laser.or_else(|| far.and_then(|t| Some((t.secs as f64, times.laser_on(id, Event::Split, t.date)?))));
+    let fast40 = if hs && kind.is_none() { afm_engine::world::times::HAND_FAST } else { fast };
+    let forty = laser.map(|t| t.0).or(out.map(|t| t.secs as f64)).map_or(r2(c.forty - fast40), r2);
     let split = laser
         .map(|t| r2(t.1))
         .unwrap_or_else(|| r2(forty * 0.352 + 0.03 * key_normal(0x10A5 ^ year as u64, p.player.id as u64)));
@@ -1314,6 +1326,7 @@ pub fn testing(ctx: &Ctx, i: usize) -> Option<Tests> {
         bench: Some(c.bench.round()),
         verified: kind.is_some(),
         kind,
+        laser: far.is_some(),
     })
 }
 
@@ -1347,8 +1360,8 @@ fn sos(ctx: &Ctx, i: usize) -> Val {
     season.and_then(|s| s.sos).map_or(Val::None, points)
 }
 
-/// His other sport and its public marks (FS8): track times from the
-/// meets, basketball points and wrestling wins from the box scores, about
+/// His other sport and its public marks (FS8): his best 100m and 200m on
+/// record from the meets (`world::times`), hurdles, the shot, basketball points and wrestling wins from the box scores, about
 /// as his athletic tools would give them.
 fn other_sport(ctx: &Ctx, i: usize, k: &str) -> Val {
     use afm_engine::training::offseason::Sport;
@@ -1366,19 +1379,18 @@ fn other_sport(ctx: &Ctx, i: usize, k: &str) -> Val {
             Some(Sport::Track) => 4.0,
         });
     }
+    if matches!(k, "m100" | "m200") {
+        use afm_engine::world::times::Event;
+        let event = if k == "m100" { Event::M100 } else { Event::M200 };
+        let best = ctx.w.times.track_best(p.player.id, event);
+        return best.map_or(Val::None, |t| Val::N((t.secs as f64 * 100.0).round() / 100.0));
+    }
     let id = p.player.id as u64;
     let a = &p.player.attributes;
     let n = |salt: u64| key_normal(0x0750 ^ salt, id);
     let forty = file::tests(&p.player, Kind::Film, ctx.w.year).forty;
     let big = p.player.body.weight >= 250.0;
     match (k, s) {
-        ("m100", Some(Sport::Track)) if !big => {
-            Val::N(((10.62 + (forty - 4.40) * 2.6 + 0.12 * n(1)) * 100.0).round() / 100.0)
-        }
-        ("m200", Some(Sport::Track)) if !big => {
-            let t100 = 10.62 + (forty - 4.40) * 2.6 + 0.12 * n(1);
-            Val::N(((t100 * 2.04 - 0.1 + 0.2 * n(2)) * 100.0).round() / 100.0)
-        }
         ("hurdles", Some(Sport::Track)) if !big && p.player.body.height >= 71.0 => Val::N(
             ((14.3 + (forty - 4.40) * 3.0 - 0.02 * (a.get(Attr::Agility) - 70.0) + 0.25 * n(3)) * 100.0).round()
                 / 100.0,

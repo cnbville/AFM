@@ -383,7 +383,7 @@ fn g(s: &Season) -> f64 {
 }
 
 fn ratio(n: f64, d: f64, min: f64) -> Option<f64> {
-    (d >= min).then(|| n / d)
+    (d >= min).then_some(n / d)
 }
 
 /// The numbers he's judged on, by side and room.

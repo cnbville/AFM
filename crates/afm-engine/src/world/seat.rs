@@ -1793,6 +1793,10 @@ pub struct HsAssistant {
     /// job (the holdover staff in your first meetings).
     #[serde(default)]
     pub hired: bool,
+    /// Games he won and lost while you were suspended, a teacher on your
+    /// list with no coordinator to stand in (`hs_assistants::led`).
+    #[serde(default)]
+    pub led: (u32, u32),
 }
 
 impl You {
@@ -1878,6 +1882,7 @@ impl World {
                 coach: None,
                 slot,
                 hired: false,
+                led: (0, 0),
             });
         }
         staff

@@ -169,7 +169,8 @@ pub fn staff_bonus(w: &World, team: Team) -> f64 {
 pub fn junior_salary(w: &World, c: usize) -> Option<f64> {
     let j = w.coaches.get(c)?.junior_now()?;
     let raised = w.folk.staff.junior_pay.iter().find(|x| x.0 as usize == c && x.1 == j.since).map(|x| x.2);
-    Some(raised.unwrap_or_else(|| crate::world::staff::junior_pay(w, j.employer, j.post)))
+    let post = crate::world::staff::junior_pay(w, j.employer, j.post);
+    Some(raised.map_or(post, |r| r.max(post)))
 }
 
 /// Whether a coach holds a junior post on your staff (a graduate
@@ -1687,9 +1688,10 @@ pub(crate) fn day(w: &mut World, d: Date) {
         w.folk.staff.renewed = w.year;
         let year = w.year;
         // The new pay (realism audit item 6): the world's assistants re-sign
-        // at their market read when it says more than a 3% raise, never
-        // past what their employer can pay; your own staff's deals are
-        // yours to redo and take the 3%.
+        // at their market read when it says more than keeping up with the
+        // job's pay (at least a 3% raise), never past what their employer
+        // can pay; your own staff's deals are yours to redo and only keep
+        // up.
         crate::world::staff::pay::refresh(w);
         let mine = Team::run(w).map(|t| t.employer());
         // A deal that ran out is signed again for its usual length, on the
@@ -1700,8 +1702,11 @@ pub(crate) fn day(w: &mut World, d: Date) {
             let Some(job) = w.coaches[c].job.filter(|j| j.role != Role::HeadCoach) else { continue };
             let Some(k) = w.coaches[c].deal().copied().filter(|k| k.through < year) else { continue };
             let my = Some(job.employer) == mine;
-            let salary = if my { k.salary * 1.03 } else { crate::world::staff::pay::renewed(w, c, k.salary, 1.03) };
             let usual = deals::length(w, c, job.employer, job.role);
+            // The old deal paid one sum all along: the raise makes up what
+            // his job's pay moved meanwhile.
+            let raise = crate::world::staff::pay::caught_up(w, usual).max(1.03);
+            let salary = if my { k.salary * raise } else { crate::world::staff::pay::renewed(w, c, k.salary, raise) };
             let signs = usual <= 1 || crate::world::staff::trust::signs(w, c, salary / k.salary.max(1.0));
             if !signs && my {
                 short.push(c);
