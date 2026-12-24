@@ -3739,6 +3739,10 @@ pub enum TdFoul {
 /// that every coach takes it (`td_foul`; proposed, not confirmed).
 const TD_FOUL_CLEAR: f64 = 0.05;
 
+/// The share of the best choice's win chance under which a choice isn't
+/// weighed at all (`foul_pick`; proposed, not confirmed).
+const FOUL_NO_CHOICE: f64 = 0.25;
+
 /// The coach's pick for a foul on his touchdown. The real habit
 /// (`data/real-world/td_fouls.json`): of 82 personal fouls on NFL
 /// touchdowns with the choice, coaches took 36 of 56 on the kickoff through
@@ -3778,7 +3782,10 @@ pub fn td_foul(
 fn foul_pick(staff: &Staff, level: Level, habit: [f64; 3], worth: [Option<f64>; 3], u: f64) -> Option<usize> {
     let at = |k: usize| worth[k].unwrap_or(0.0);
     let best = (0..3).filter(|&k| worth[k].is_some()).max_by(|&a, &b| at(a).total_cmp(&at(b)))?;
-    let mut w: [f64; 3] = std::array::from_fn(|k| if worth[k].is_some() { habit[k] } else { 0.0 });
+    // One worth next to nothing beside the best is no choice at all: nobody
+    // kicks for one down two with no time to score again.
+    let real = |k: usize| worth[k].is_some() && at(k) >= FOUL_NO_CHOICE * at(best);
+    let mut w: [f64; 3] = std::array::from_fn(|k| if real(k) { habit[k] } else { 0.0 });
     let sum: f64 = w.iter().sum();
     if sum <= 0.0 {
         return Some(best);

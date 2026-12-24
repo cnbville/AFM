@@ -411,7 +411,13 @@ fn a_flag_on_a_try_is_enforced() {
                         let yards = fouls::penalty(book, s.rules.year, f.0, f.1, false).yards;
                         let was = at;
                         at = at.map(|x| fouls::try_spot(x, yards, f.1 == 1));
-                        let moved = if f.1 == 1 { -f.3 } else { f.3 };
+                        // From scrimmage the foul can be marked from where
+                        // the play got to.
+                        let moved = match (kick, f.1) {
+                            (true, 1) => -f.3,
+                            (true, _) => f.3,
+                            _ => -p.yards,
+                        };
                         at[kick as usize] = was[kick as usize] + moved;
                         if !split {
                             at = [at[kick as usize]; 2];

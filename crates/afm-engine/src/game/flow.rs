@@ -3617,7 +3617,6 @@ impl<'a> Game<'a> {
     /// soon as one side can't catch up.
     fn shootout(&mut self, first: usize, rounds: u8, from: f64) {
         let order = [first, 1 - first];
-        let mut made = [0u32; 2];
         let mut taken = [0u32; 2];
         let rounds = rounds as u32;
         for round in 1..=30u32 {
@@ -3648,23 +3647,24 @@ impl<'a> Game<'a> {
                 let good = r.touchdown && !r.turnover;
                 taken[team] += 1;
                 if good {
-                    made[team] += 1;
                     self.add_points(team, 2);
                 }
                 r.why =
                     format!("Overtime shootout, round {round}: {}. {}", if good { "good" } else { "no good" }, r.why);
                 self.stats.plays.push(r);
                 // Decided inside the regulation rounds once one side can't
-                // catch up with the tries it has left.
+                // catch up with the tries it has left. The points decide it:
+                // where the book lets the defense take a try back for two,
+                // those count as well.
                 if round <= rounds {
-                    let left = |t: usize| rounds - taken[t];
-                    if made[0] + left(0) < made[1] || made[1] + left(1) < made[0] {
+                    let most = |t: usize| self.stats.team[t].points + 2 * (rounds - taken[t]) as i32;
+                    if most(0) < self.stats.team[1].points || most(1) < self.stats.team[0].points {
                         self.over = true;
                         return;
                     }
                 }
             }
-            if round >= rounds && made[0] != made[1] {
+            if round >= rounds && self.stats.team[0].points != self.stats.team[1].points {
                 self.over = true;
                 return;
             }
