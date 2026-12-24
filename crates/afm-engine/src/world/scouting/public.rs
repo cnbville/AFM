@@ -310,10 +310,20 @@ fn mock_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Footage)],
     cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)));
     cands.truncate(picks * 3);
     let lines = crate::league::starter_lines(&w.nfl);
+    let franchise: Vec<bool> = (0..w.nfl.len()).map(|t| crate::world::recruiting::franchise_qb(w, t)).collect();
     let mut first_qb = true;
     let mut out = Vec::new();
+    // The men each club is mocked at each position so far: as on the night,
+    // each is its plan for a starting job there (`career::need_planned`).
+    let mut mocked: std::collections::HashMap<(usize, Position), usize> = std::collections::HashMap::new();
     for (k, &(t, round)) in slots.iter().take(picks).enumerate() {
-        let need = |pos: Position| w.nfl.get(t).map_or(0.0, |c| crate::career::need_at(c, pos, lines[pos.index()]));
+        let need = |pos: Position| {
+            let planned = mocked.get(&(t, pos)).copied().unwrap_or(0);
+            if pos == Position::QB && franchise.get(t).copied().unwrap_or(false) {
+                return crate::career::FRANCHISE_NEED;
+            }
+            w.nfl.get(t).map_or(0.0, |c| crate::career::need_planned(c, pos, lines[pos.index()], planned))
+        };
         // The two best quarterbacks left, until the first is mocked.
         let mut qbs: Vec<f64> =
             if first_qb { cands.iter().filter(|c| c.2 == Position::QB).map(|c| c.1).collect() } else { Vec::new() };
@@ -332,6 +342,7 @@ fn mock_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Footage)],
             break;
         };
         let (_, _, pos, i) = cands.remove(idx);
+        *mocked.entry((t, pos)).or_default() += 1;
         first_qb &= pos != Position::QB;
         out.push(w.people[i].player.id);
     }

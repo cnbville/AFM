@@ -690,8 +690,7 @@ fn worth_clean(w: &World, t: usize, i: usize, word: f64) -> (f64, f64, f64) {
     let mut apy = market_price(w, pos, rel, credited, age);
     // Where he would play here.
     let slots = depth_slots(pos);
-    let better =
-        w.clubs[t].depth.get(pos.index()).map_or(0, |d| d.iter().filter(|&&j| j != i && grade(w, t, j) > view).count());
+    let better = ahead(w, t, i, view);
     let need = crate::career::need(&w.nfl[t], pos);
     if better < slots.starters {
         apy *= 1.0 + 0.05 * need.clamp(0.0, 3.0);
@@ -1120,17 +1119,90 @@ pub(crate) fn make_offer(
     let apy = if eager { walk.min(ideal.apy * 1.03) } else { walk.min(ideal.apy * climb) };
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
     let apy = apy.max(money::minimum(year, credited));
-    // Year one's cap hit (the bonus spreads it) has to fit in the year the
-    // new money starts (next year for an extension).
-    if space(w, t, cap_year) - committed < apy * 0.75 {
+    let slots = depth_slots(pos);
+    let better = ahead(w, t, i, view);
+    // A club with its camp's bodies at his spot (the roster's men there and
+    // a third more, as on the street) offers only a man who would start.
+    let bodies = w.clubs[t].depth.get(pos.index()).map_or(0, |d| d.iter().filter(|&&j| j != i).count())
+        + coming(w, t, i).count();
+    if bodies >= slots.roster + slots.roster / 3 && better >= slots.starters {
         return None;
     }
-    let slots = depth_slots(pos);
-    let better =
-        w.clubs[t].depth.get(pos.index()).map_or(0, |d| d.iter().filter(|&&j| j != i && grade(w, t, j) > view).count());
+    // Year one's cap hit (the bonus spreads it) has to fit in the year the
+    // new money starts (next year for an extension). The room a club keeps
+    // for the season (`space`) gives way to a starting job with nobody in
+    // it: a club with no kicker in April signs one inside the cap itself
+    // (`cap_room`).
+    let room = if bodies < slots.starters { super::cap_room(w, t, cap_year) } else { space(w, t, cap_year) };
+    if room - committed < apy * 0.75 {
+        return None;
+    }
     let gtd = ideal.gtd.min(0.25 + 0.5 * o.owner.cash_will);
     let years = money::usual_years(pos, market_grade(w, pos, view), w.people[i].player.age);
-    Some(Offer { team: t, apy, years, gtd, start: ideal.start && better < slots.starters, help: 0.0 })
+    // A starting job is promised only where one is free: a club that has
+    // promised its starting quarterback's job to one man doesn't promise it
+    // to the next one on the market.
+    let start = ideal.start && better < slots.starters && promised_starts(w, t, i) < slots.starters;
+    Some(Offer { team: t, apy, years, gtd, start, help: 0.0 })
+}
+
+/// The places a club keeps open for its draft class and its undrafted
+/// signings while it signs veterans before the draft: a pick a round and
+/// the undrafted men a club signs on average (`PIPELINE.udfa_ratio` a pick).
+/// Real clubs carry about 70 into the draft and fill the 90 with about 8
+/// picks and 15 undrafted men (proposed, not confirmed: the world's own
+/// averages).
+pub(crate) fn draft_room(w: &World, d: Date) -> usize {
+    let y = &w.dates;
+    if d < y.league_year.date || d > y.draft[2].date {
+        return 0;
+    }
+    let rounds = super::super::franchise::draft_rounds(w.year) as f64;
+    (rounds * (1.0 + crate::career::PIPELINE.udfa_ratio)).round() as usize
+}
+
+/// The men club `t` has at man `i`'s position that it grades above `view`:
+/// those on its depth chart and those who have agreed to come and are
+/// weighing it or waiting for the league year (`MarketState::pending`), so
+/// a club sees whom it has just won, as a real front office does.
+fn ahead(w: &World, t: usize, i: usize, view: f64) -> usize {
+    let pos = w.people[i].player.position;
+    let here =
+        w.clubs[t].depth.get(pos.index()).map_or(0, |d| d.iter().filter(|&&j| j != i && grade(w, t, j) > view).count());
+    here + coming(w, t, i).filter(|&j| grade(w, t, j) > view).count()
+}
+
+/// The men at man `i`'s position who have agreed to come to club `t` and
+/// haven't signed yet.
+fn coming(w: &World, t: usize, i: usize) -> impl Iterator<Item = usize> + '_ {
+    let pos = w.people[i].player.position;
+    w.market
+        .pending
+        .iter()
+        .filter(move |p| p.offer.team == t && p.person != i && w.people[p.person].player.position == pos)
+        .map(|p| p.person)
+}
+
+/// The starting jobs at man `i`'s position club `t` has promised this league
+/// year: men on its books with the promise and men coming on one.
+fn promised_starts(w: &World, t: usize, i: usize) -> usize {
+    let year = w.year;
+    let pos = w.people[i].player.position;
+    let held = w.clubs[t]
+        .roster
+        .iter()
+        .filter(|&&j| {
+            j != i
+                && w.people[j].player.position == pos
+                && w.people[j].pro.as_ref().is_some_and(|c| c.promise == Some((t, year)))
+        })
+        .count();
+    held + w
+        .market
+        .pending
+        .iter()
+        .filter(|p| p.offer.team == t && p.offer.start && p.person != i && w.people[p.person].player.position == pos)
+        .count()
 }
 
 /// A deal's terms (topic 4's term board, laid out the way real deals are):
@@ -1240,6 +1312,7 @@ pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: mone
             crate::world::storylines::decided::How::Signed,
         );
     }
+    super::seat_signing(w, t);
     if let Some(f) = former
         && f != t
         && accrued >= money::ufa_seasons(year)
@@ -1341,10 +1414,17 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         (0..w.people.len()).filter(|&i| on_market(w, i, tampering)).map(|i| (i, consensus(w, i))).collect();
     pool.sort_by(|a, b| b.1.total_cmp(&a.1));
     let teams: Vec<usize> = (0..w.clubs.len()).filter(|&t| super::super::franchise::active_in(w, t, year)).collect();
-    let limit = super::roster_limit(w, d);
+    // Until its draft a club keeps places for its picks and its undrafted
+    // class (`DRAFT_ROOM`): real clubs go into the draft with about 70 men.
+    let limit = super::roster_limit(w, d).saturating_sub(draft_room(w, d));
     let mut committed = vec![0.0; w.clubs.len()];
+    // The men each club has agreed with who haven't signed: each takes a
+    // place on its books as surely as the money (a club with room for 20
+    // doesn't agree with 90).
+    let mut coming_in = vec![0usize; w.clubs.len()];
     for p in &w.market.pending {
         committed[p.offer.team] += p.offer.apy;
+        coming_in[p.offer.team] += 1;
     }
     for (i, _) in pool {
         if w.people[i].pro.as_ref().unwrap().ideal.is_none() {
@@ -1355,7 +1435,10 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         let former = w.people[i].pro.as_ref().unwrap().teams.last().copied();
         let mut offers: Vec<(Offer, f64)> = Vec::new();
         for &t in &teams {
-            if w.clubs[t].roster.len() >= limit || fo::yours(w, t, Duty::FreeAgency) || fo::nfl::talking(w, t, i) {
+            if w.clubs[t].roster.len() + coming_in[t] >= limit
+                || fo::yours(w, t, Duty::FreeAgency)
+                || fo::nfl::talking(w, t, i)
+            {
                 continue;
             }
             if let Some(o) = make_offer(w, t, i, &ideal, days, committed[t], year) {
@@ -1399,6 +1482,8 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
             if wins {
                 committed[cur.offer.team] -= cur.offer.apy;
                 committed[best.team] += best.apy;
+                coming_in[cur.offer.team] -= 1;
+                coming_in[best.team] += 1;
                 w.market.pending[k].offer = best;
                 w.market.pending[k].score = s;
                 if best.team != cur.offer.team {
@@ -1459,15 +1544,19 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
                     until: y.league_year.date,
                     verbal: true,
                 });
+                coming_in[best.team] += 1;
+                committed[best.team] += best.apy;
             } else {
+                // Signed now: his money is on the club's books (`space`)
+                // and counts once.
                 sign_offer(w, i, &best, d, money::Kind::Veteran, "the offer met everything he wanted");
                 w.market.year_mut(year).signed_new += 1;
             }
-            committed[best.team] += best.apy;
         } else if s >= 0.85 {
             let until = if tampering { y.league_year.date } else { d.add(7) };
             w.market.pending.push(Pending { person: i, offer: best, score: s, until, verbal: tampering });
             committed[best.team] += best.apy;
+            coming_in[best.team] += 1;
         } else {
             decay(w, i, d, Some(best.apy));
         }
