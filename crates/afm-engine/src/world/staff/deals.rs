@@ -26,9 +26,10 @@
 //! - **Searches.** A school weighs that cost in what it can pay him
 //!   (`pay::offer`, [`moving_cost`]).
 //!
-//! Salaries here are in 2024 dollars, as every coach's pay in the world;
-//! the books turn them into the year's own (`finance::data::coach_index`).
-//! What the screens and the news say of a deal is in the deal's dollars.
+//! A deal is in the dollars of the year it was struck, as every coach's pay
+//! in the world is (`staff::salary`), and pays the same sum each year it
+//! runs. The books, the boss who weighs a buyout, the screens and the news
+//! all read that one number.
 //!
 //! The terms a deal gets are the world's usual ones for the job
 //! ([`terms`]). A deal whose terms were agreed at a table (your own staff's
@@ -41,7 +42,7 @@ use super::{Employer, Role, World};
 use crate::calendar::{Date, Loudness};
 use crate::world::coach::Contract;
 use crate::world::data::Division;
-use crate::world::finance::{college, data, nfl};
+use crate::world::finance::{college, nfl};
 use crate::world::news::NewsKind;
 
 /// What a school or club owes a coach it let go, paid by the month until
@@ -52,7 +53,7 @@ pub struct Severance {
     pub coach: Option<u32>,
     pub payer: Employer,
     pub role: Role,
-    /// Owed a year, 2024 dollars: his salary at the buyout share.
+    /// Owed a year: his salary at the buyout share.
     pub yearly: f64,
     /// The day he was let go.
     pub from: Date,
@@ -69,7 +70,6 @@ pub struct Exit {
     pub coach: u32,
     pub from: Employer,
     pub role: Role,
-    /// 2024 dollars.
     pub owed: f64,
 }
 
@@ -291,9 +291,8 @@ pub(crate) fn hired(w: &mut World, c: usize, e: Employer, role: Role) {
     if !pays_exits(e) || e == x.from || waived(x.role, role) || !w.finance.ready {
         return;
     }
-    let paid = x.owed * data::coach_index(w.year);
-    post(w, e, paid);
-    post(w, x.from, -paid);
+    post(w, e, x.owed);
+    post(w, x.from, -x.owed);
     let yours = crate::world::folk::Team::seat(w).map(|t| t.employer());
     let mine = yours == Some(e) || yours == Some(x.from);
     if !mine && (!w.recording || x.owed < 1.0e6) {
@@ -362,7 +361,7 @@ fn years_until(until: Date, d: Date) -> f64 {
     d.days_to(until).max(0) as f64 / 365.25
 }
 
-/// What a severance costs a year as things stand today, 2024 dollars: less
+/// What a severance costs a year as things stand today: less
 /// what his new job pays, where the deal had an offset.
 pub fn yearly_now(w: &World, s: &Severance) -> f64 {
     let earns = match s.coach.filter(|_| s.offset) {
@@ -372,20 +371,19 @@ pub fn yearly_now(w: &World, s: &Severance) -> f64 {
     (s.yearly - earns).max(0.0)
 }
 
-/// What is still to pay on it as things stand today, 2024 dollars.
+/// What is still to pay on it as things stand today.
 pub fn left(w: &World, s: &Severance) -> f64 {
     yearly_now(w, s) * years_until(s.until, w.today)
 }
 
-/// What an employer still owes the assistants it let go, 2024 dollars.
+/// What an employer still owes the assistants it let go.
 pub fn owed_to_staff(w: &World, e: Employer) -> f64 {
     let sum: f64 =
         w.finance.severance.iter().filter(|s| s.payer == e && s.role != Role::HeadCoach).map(|s| left(w, s)).sum();
     sum.max(0.0)
 }
 
-/// What the coaches on a staff are paid a year today, 2024 dollars: a
-/// college's head coach and ten assistants, an NFL club's head coach and
+/// What the coaches on a staff are paid a year today: a college's head coach and ten assistants, an NFL club's head coach and
 /// two coordinators (the rest of its staff is the pool,
 /// `finance::nfl::pool`).
 pub fn payroll(w: &World, e: Employer) -> f64 {
@@ -404,7 +402,7 @@ pub fn payroll(w: &World, e: Employer) -> f64 {
 }
 
 /// What the buyouts an employer already owes will cost in the year from
-/// `d`, 2024 dollars: its budget for them.
+/// `d`: its budget for them.
 pub(crate) fn scheduled(w: &World, e: Employer, d: Date) -> f64 {
     let sum: f64 = w
         .finance
@@ -443,7 +441,7 @@ pub(crate) fn month(w: &mut World) {
     let today = w.today;
     let list = std::mem::take(&mut w.finance.severance);
     for s in &list {
-        let paid = yearly_now(w, s) / 12.0 * data::coach_index(w.year);
+        let paid = yearly_now(w, s) / 12.0;
         if paid > 0.0 {
             post(w, s.payer, paid);
         }
@@ -455,6 +453,60 @@ pub(crate) fn month(w: &mut World) {
 /// was settled the moment he was hired) leaves nothing behind.
 pub(crate) fn day(w: &mut World) {
     w.finance.exits.clear();
+}
+
+/// A file whose coaches' pay is in 2024 dollars (`Finance::year_money`): the
+/// deals, what is owed on them, your juniors' raises, the market's reads and
+/// the college and NFL jobs offered to you move into this year's dollars,
+/// at which the books already paid them. Runs once, as the file loads.
+pub(crate) fn into_year_money(w: &mut World) {
+    if w.finance.year_money {
+        return;
+    }
+    w.finance.year_money = true;
+    let x = super::pay::year_index(w.year);
+    for co in &mut w.coaches {
+        if co.deal().is_some()
+            && let Some(k) = co.contract.as_mut()
+        {
+            k.salary *= x;
+        }
+    }
+    for s in &mut w.finance.severance {
+        s.yearly *= x;
+    }
+    for e in &mut w.finance.exits {
+        e.owed *= x;
+    }
+    let staff = &mut w.folk.staff;
+    for d in &mut staff.old_deals {
+        d.salary *= x;
+    }
+    for o in &mut staff.old_owed {
+        o.1 *= x;
+    }
+    for j in &mut staff.junior_pay {
+        j.2 *= x;
+    }
+    for m in &mut staff.market {
+        m.1 *= x as f32;
+    }
+    for t in &mut w.folk.hiring.talks {
+        t.ask *= x;
+        t.named = t.named.map(|n| n * x);
+        t.need = t.need.map(|n| n * x);
+        t.counter = t.counter.map(|(pay, rung)| (pay * x, rung));
+        t.haggle = t.haggle.map(|(now, walk)| (now * x, walk * x));
+        for terms in t.last.iter_mut().chain(t.thinking.as_mut().map(|(_, terms)| terms)) {
+            terms.salary *= x;
+        }
+    }
+    if let Some(k) = w.career.as_mut() {
+        // A high school's offer was in its own year's dollars already.
+        for o in k.market.offers.iter_mut().filter(|o| !matches!(o.employer, Employer::HighSchool(_))) {
+            o.pay *= x;
+        }
+    }
 }
 
 /// A world or save from before the one store: the assistants' deals move

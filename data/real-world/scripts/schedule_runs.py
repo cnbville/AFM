@@ -14,8 +14,13 @@ long; `home_games` the share with each number of home games; `league_week`
 and `other_week` the games of each kind a team plays in each week (1 is Labor
 Day weekend); `open_week` the share with that week open. The game's dates
 (`world/season_dates.rs`) are sized on it.
+
+`week_zero` reads every file in DIR from 2001 (2020 left out): the share of
+each level's teams (nine games or more) playing on the weekend before Labor
+Day's, the games with an FBS side and the ones between FCS schools then, and
+games a team. `world/schedule.rs` reads its Week 0 games by year from it.
 """
-import collections, json, sys
+import collections, json, os, sys
 import pandas as pd
 
 D, years = sys.argv[1], [y for y in range(int(sys.argv[2]), int(sys.argv[3]) + 1) if y != 2020]
@@ -79,5 +84,40 @@ for lv, all_ in sorted(teams.items()):
         "other_week": per(weeks[1]),
         "open_week": per(weeks[2]),
     }
+zero = {}
+for y in range(2001, 2100):
+    if y == 2020 or not os.path.exists(f"{D}/cfb_schedules_{y}.parquet"):
+        continue
+    g = pd.read_parquet(f"{D}/cfb_schedules_{y}.parquet")
+    g = g[g.season_type == "regular"]
+    day = (pd.to_datetime(g.start_date, utc=True, format="ISO8601").dt.tz_localize(None) - pd.Timedelta(hours=6)).dt.normalize()
+    nov, sep = pd.Timestamp(y, 11, 1), pd.Timestamp(y, 9, 1)
+    end = nov + pd.Timedelta(days=(3 - nov.weekday()) % 7 + 21 + 2)
+    first = sep + pd.Timedelta(days=(0 - sep.weekday()) % 7 - 2)
+    count, early, lv = collections.Counter(), set(), {}
+    games = {"FBS": 0, "FCS": 0}
+    for r, d in zip(g.itertuples(), day):
+        if d > end:
+            continue
+        opens = (d - first).days + 4 < 0
+        divs = {r.home_division, r.away_division}
+        if opens and "fbs" in divs:
+            games["FBS"] += 1
+        elif opens and divs == {"fcs"}:
+            games["FCS"] += 1
+        for t, div, conf in ((r.home_id, r.home_division, r.home_conference), (r.away_id, r.away_division, r.away_conference)):
+            count[t] += 1
+            lv[t] = level(div, conf, y)
+            if opens:
+                early.add(t)
+    row = {"games": games, "teams": {}, "games_a_team": {}}
+    for name in ("Power 4", "Group of 5", "FCS", "Division II", "Division III"):
+        mine = [t for t in count if lv[t] == name and count[t] >= 9]
+        # The older files hold only some schools below the FBS.
+        if len(mine) >= 40:
+            row["teams"][name] = round(sum(t in early for t in mine) / len(mine), 3)
+            row["games_a_team"][name] = round(sum(count[t] for t in mine) / len(mine), 2)
+    zero[str(y)] = row
+out["week_zero"] = zero
 json.dump(out, sys.stdout, indent=1)
 print()

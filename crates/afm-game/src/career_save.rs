@@ -67,8 +67,9 @@ fn new_name(g: &Game) -> Result<String, String> {
     Ok(free_name(&g.home, &base))
 }
 
-/// `base`, or `base (2)`, `base (3)` … : the first name no save has yet.
-/// Never an autosave's name.
+/// `base`, or `base (2)`, `base (3)` … : the first name no save has yet, nor
+/// a deleted save's autosave or pictures (the new career's would write over
+/// them). Never an autosave's name.
 fn free_name(home: &Path, base: &str) -> String {
     let mut base = setup::file_safe(base);
     if base.is_empty() || is_autosave(Path::new(&base)) {
@@ -76,7 +77,11 @@ fn free_name(home: &Path, base: &str) -> String {
     }
     let mut name = base.clone();
     let mut n = 2;
-    while path_of(home, &name).exists() {
+    let taken = |name: &str| {
+        let p = path_of(home, name);
+        p.exists() || lane_faces::folder_for(&p).exists() || path_of(home, &format!("Autosave - {name}")).exists()
+    };
+    while taken(&name) {
         name = format!("{base} ({n})");
         n += 1;
     }
@@ -110,11 +115,14 @@ pub fn save(g: &mut Game, args: &Value) -> Reply {
             None => g.save_path.clone().filter(|p| !is_autosave(p)).ok_or("Name the save first.")?,
         }
     };
+    g.w()?;
     if !big::confirmed(args)
         && let Some(asks) = taken(g, &path)
     {
         return Err(asks);
     }
+    // Your photos and logos, copied before the career takes the new name.
+    let pictures = lane_faces::stage(g, &path)?;
     // The file records itself as the career's own save, so the autosave
     // made from this career knows it too.
     let was = set_name(g, &path);
@@ -124,12 +132,13 @@ pub fn save(g: &mut Game, args: &Value) -> Reply {
         if let Some(c) = g.world.as_mut().and_then(|w| w.career.as_mut()) {
             c.save_name = was;
         }
+        lane_faces::drop_staged(pictures);
         return Err(e);
     }
     g.autosave.saved_by_hand();
     world_log::on_save(g.wm()?, &path);
     tallies::on_save(g.wm()?, &path);
-    lane_faces::on_save(&g.home, g.save_path.as_deref(), &path);
+    lane_faces::place(pictures);
     notebook::on_save(&g.home, g.save_path.as_deref(), &path);
     depth_plan::on_save(&g.home, g.save_path.as_deref(), &path);
     g.save_path = Some(path.clone());
@@ -229,26 +238,33 @@ pub fn saves(g: &Game, args: &Value) -> Reply {
 /// a name no save has yet.
 pub fn on_load(g: &mut Game, path: &Path) {
     g.ours = None;
-    let stem = setup::save_name(path);
-    if !in_saves(&g.home, path) {
-        let was = g.world.as_ref().and_then(|w| w.career.as_ref()).map_or(String::new(), |c| c.save_name.clone());
-        let name = if is_autosave(path) { was } else { stem };
-        if !name.is_empty() {
-            let to = path_of(&g.home, &free_name(&g.home, &name));
-            set_name(g, &to);
+    let here = in_saves(&g.home, path);
+    let own = own_path(g);
+    if here && is_autosave(path) {
+        if let Some(own) = own.filter(|own| comes_before(own, path)) {
+            g.ours = Seen::now(&own);
         }
-    } else if !is_autosave(path) {
+        return;
+    }
+    // Before the career takes its new name: the pictures of the save it was.
+    if let Some(was) = &own {
+        lane_faces::on_load_as(g, was, path);
+    }
+    if here {
         set_name(g, path);
         g.ours = Seen::now(path);
-    } else if let Some(own) = own_path(g)
-        && comes_before(&own, path)
-    {
-        g.ours = Seen::now(&own);
+        return;
+    }
+    let stem = setup::save_name(path);
+    let name = if is_autosave(path) { own.map_or(String::new(), |o| setup::save_name(&o)) } else { stem };
+    if !name.is_empty() {
+        let to = path_of(&g.home, &free_name(&g.home, &name));
+        set_name(g, &to);
     }
 }
 
 /// Whether a file is in the saves folder itself.
-fn in_saves(home: &Path, path: &Path) -> bool {
+pub(crate) fn in_saves(home: &Path, path: &Path) -> bool {
     let dir = |p: Option<&Path>| p.and_then(|p| p.canonicalize().ok());
     dir(path.parent()).is_some_and(|d| Some(d) == dir(Some(&home.join("saves"))))
 }
@@ -301,6 +317,9 @@ mod tests {
         assert_eq!(free_name(&home, "Cain Smith - Alabama 2026"), "Cain Smith - Alabama 2026 (2)");
         std::fs::write(path_of(&home, "Cain Smith - Alabama 2026 (2)"), b"x").unwrap();
         assert_eq!(free_name(&home, "Cain Smith - Alabama 2026"), "Cain Smith - Alabama 2026 (3)");
+        // A deleted career's autosave keeps its name.
+        std::fs::write(path_of(&home, "Autosave - Dee Ray 2030"), b"x").unwrap();
+        assert_eq!(free_name(&home, "Dee Ray 2030"), "Dee Ray 2030 (2)");
         // A coach called Autosave still gets a save of his own.
         assert_eq!(free_name(&home, "Autosave 2026"), "Career Autosave 2026");
         let _ = std::fs::remove_dir_all(&home);

@@ -5,12 +5,17 @@
 //! departments' money around it (income, the other sports, the
 //! university's support, the reserves), the NFL's coaches' line, and how
 //! many head coaches and coordinators each season were fired or hired away.
+//! Last, firings as the boss weighs them: each year's share of head coaches
+//! forced out by level, and what the athletic director reads of the buyout
+//! (against a fifth of the money it would come from, and the part of his
+//! full chance it leaves him), the history included.
 //! Usage: coach_money_check [scale] [history_years] [seed] [seasons] [out.csv]
 
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::data::Division;
-use afm_engine::world::finance::{college, data, nfl};
+use afm_engine::world::finance::{college, nfl};
 use afm_engine::world::folk::hiring::pay_now;
+use afm_engine::world::staff::{self, deals};
 use afm_engine::world::{World, WorldOptions};
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -41,6 +46,102 @@ fn college_signed(w: &World, p: usize) -> (f64, f64) {
     (head, rest.map(|c| pay_now(w, c)).sum())
 }
 
+/// A season's head jobs at a level: seats, forced out, and over the seats
+/// with a deal still to run, the buyout's share of a fifth of the money and
+/// what it leaves of the boss's chance (`staff::college_review`).
+#[derive(Clone, Copy, Default)]
+struct Weighed {
+    seats: f64,
+    deals: f64,
+    share: f64,
+    left: f64,
+}
+
+const LEVELS: [&str; 5] = ["FBS power", "FBS Group of 5", "FCS", "Division II and below", "NFL"];
+
+fn level(w: &World, p: usize, year: i32) -> usize {
+    match w.programs[p].division {
+        Division::FBS if w.programs[p].power_conference(year) => 0,
+        Division::FBS => 1,
+        Division::FCS => 2,
+        _ => 3,
+    }
+}
+
+/// The season just closed, as each boss reads his head coach's buyout.
+fn weigh(w: &World, year: i32, into: &mut BTreeMap<(usize, i32), Weighed>) {
+    for p in 0..w.programs.len() {
+        if !w.programs[p].plays(year) {
+            continue;
+        }
+        let e = into.entry((level(w, p, year), year)).or_default();
+        e.seats += 1.0;
+        let Some(c) = w.programs[p].head_coach else { continue };
+        if deals::of(w, c).is_none_or(|k| k.through <= year) {
+            continue;
+        }
+        let money = 0.2 * (staff::program_budget(w, p) + w.programs[p].collective.boosters());
+        let share = deals::owed(w, c) / money.max(1.0);
+        e.deals += 1.0;
+        e.share += share;
+        e.left += (1.2 - share).clamp(0.15, 1.0);
+    }
+    into.entry((4, year)).or_default().seats += if year >= 2002 { 32.0 } else { 31.0 };
+}
+
+fn firings(w: &World, weighed: &BTreeMap<(usize, i32), Weighed>) {
+    let mut out: BTreeMap<(usize, i32), f64> = BTreeMap::new();
+    for c in &w.coaches {
+        for s in c.history.iter().filter(|s| s.role == Role::HeadCoach) {
+            let l = match s.employer {
+                Employer::College(p) => level(w, p, s.to),
+                Employer::Nfl(_) => 4,
+                _ => continue,
+            };
+            if s.ended.starts_with("fired") || s.ended.starts_with("not retained") {
+                *out.entry((l, s.to)).or_default() += 1.0;
+            }
+        }
+    }
+    println!("\n== head coaches forced out, and the buyout as the boss reads it ==");
+    println!("  real FBS 2010-2025 (coach_firings.json): power 9.9%, Group of 5 8.9%, all 9.4%");
+    let first = weighed.keys().map(|k| k.1).min().unwrap_or(0);
+    let last = weighed.keys().map(|k| k.1).max().unwrap_or(0);
+    let mut spans: Vec<(i32, i32)> = Vec::new();
+    let mut y = first;
+    while y <= last {
+        let to = (y + 4 - y.rem_euclid(5)).min(last);
+        spans.push((y, to));
+        y = to + 1;
+    }
+    spans.push((2010, 2025));
+    spans.push((2026, last));
+    for (l, name) in LEVELS.iter().enumerate() {
+        println!("  {name}: years | seats a year | forced out | buyout / fifth of the money | chance left");
+        for &(a, b) in spans.iter().filter(|s| s.0 <= s.1) {
+            let mut t = Weighed::default();
+            for (_, x) in weighed.range((l, a)..=(l, b)) {
+                t.seats += x.seats;
+                t.deals += x.deals;
+                t.share += x.share;
+                t.left += x.left;
+            }
+            let n: f64 = out.range((l, a)..=(l, b)).map(|x| x.1).sum();
+            if t.seats == 0.0 {
+                continue;
+            }
+            let d = t.deals.max(1.0);
+            println!(
+                "    {a}-{b} | {:.0} | {n:.0} = {:.1}% | {:.2} | {:.2}",
+                t.seats / f64::from(b - a + 1),
+                100.0 * n / t.seats,
+                t.share / d,
+                t.left / d
+            );
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let scale: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.02);
@@ -49,8 +150,11 @@ fn main() {
     let seasons: i32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(6);
     let mut csv = args.get(5).and_then(|p| std::fs::File::create(p).ok());
     let t0 = std::time::Instant::now();
-    let mut w =
-        World::new(WorldOptions { seed, scale, history_years: years, engine_from: Some(2100), ..Default::default() });
+    let mut weighed = BTreeMap::new();
+    let mut w = World::new_watched(
+        WorldOptions { seed, scale, history_years: years, engine_from: Some(2100), ..Default::default() },
+        |w, _| weigh(w, w.year - 1, &mut weighed),
+    );
     let first = w.year;
     println!(
         "world: scale {scale}, {years} years of history, seed {seed}, built in {:.0} s",
@@ -63,18 +167,21 @@ fn main() {
     while w.year < end {
         if w.today == w.dates.money_year.add(-1) {
             let y = w.year;
-            let idx = data::coach_index(y - 1);
             for p in 0..w.programs.len() {
                 if w.programs[p].plays(y) {
                     let (h, a) = college_signed(&w, p);
                     let e = signed.entry((y - 1, tier(&w, p, y - 1))).or_default();
                     e.0 += 1.0;
-                    e.1 += h * idx;
-                    e.2 += a * idx;
+                    e.1 += h;
+                    e.2 += a;
                 }
             }
         }
+        let y = w.year;
         w.advance_day();
+        if w.year != y {
+            weigh(&w, y, &mut weighed);
+        }
     }
     println!("played {seasons} seasons, {:.0} s in all\n", t0.elapsed().as_secs_f64());
     println!(
@@ -201,4 +308,5 @@ fn main() {
         print!(" {y} {f}/{l}");
     }
     println!();
+    firings(&w, &weighed);
 }

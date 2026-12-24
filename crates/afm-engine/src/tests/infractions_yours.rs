@@ -454,10 +454,19 @@ fn a_suspension_is_the_mans_and_leaves_with_him() {
     let other = (0..w.programs.len()).find(|&p| p != j && w.programs[p].head_coach.is_some()).unwrap();
     let him = w.programs[other].head_coach.unwrap();
     let season = w.year;
-    let at = |w: &World| inf::suspensions(w, season).iter().map(|x| x.2).collect::<Vec<_>>();
+    let at = |w: &World| inf::suspension::of_season(w, season).iter().map(|x| x.at).collect::<Vec<_>>();
     let ruled = |w: &mut World, coach: Option<usize>| {
         let mut c = inf::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), Channel::Office);
-        c.penalties = vec![Penalty::Suspension { program: j, season, interim: None, games: 2, coach }];
+        c.penalties = vec![Penalty::Suspension {
+            program: j,
+            season,
+            interim: None,
+            games: 2,
+            coach,
+            from: None,
+            served: 0,
+            by: inf::suspension::By::Ruling,
+        }];
         w.infractions.cases.push(c);
     };
     // Ruled at your program on the man who coached it before you: he is a

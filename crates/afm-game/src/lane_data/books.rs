@@ -99,7 +99,7 @@ fn entry_json(w: &World, tier: Tier, rank: usize, e: &RecordEntry, b: Book) -> V
         Book::RateSeason(k) | Book::RateCareer(k) => rate_value(k, e.value),
         _ => fmt_num(e.value),
     };
-    let per_game = (e.games > 0 && matches!(b, Book::Season(_) | Book::Career(_))).then(|| e.value / e.games as f64);
+    let per_game = (e.games > 0 && matches!(b, Book::Season(_) | Book::Career(_))).then_some(e.value / e.games as f64);
     json!({
         "rank": rank,
         "value": value,

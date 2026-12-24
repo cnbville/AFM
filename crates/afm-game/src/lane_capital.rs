@@ -289,7 +289,7 @@ fn donors_view(w: &World) -> Reply {
                 })
                 .unwrap_or_default();
             let circle = d.in_circle().and_then(|c| w.capital.circle(c));
-            let side = (met > 0 || b.is_some_and(|b| b.last.is_some())).then(|| match d.nil_lean {
+            let side = (met > 0 || b.is_some_and(|b| b.last.is_some())).then_some(match d.nil_lean {
                 x if x >= 0.4 => "Buildings",
                 x if x <= -0.4 => "NIL only",
                 _ => "Both",

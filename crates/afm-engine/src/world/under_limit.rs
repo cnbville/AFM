@@ -22,17 +22,21 @@
 //! - `deadline_day`: the evening before your first game, the day the real
 //!   limit binds (the NCAA's House settlement questions and answers,
 //!   29 May 2026, C1 and C51: at or under it by the end of the day before
-//!   the first game). A roster still over it is cut by the list.
+//!   the first game). A roster still over it is cut by the list. AI
+//!   programs keep the same day and the same order.
+//! - `name_out`: that evening the men an injury has already ended the
+//!   season of are named, and take no place (C25; `counts::out_for_season`).
 //!
 //! How it works: `docs/reference/how-it-works/counts.md`.
 
 use super::counts::{self, Places, PlacesFor};
 use super::data::Division;
-use super::folk::roster_call;
+use super::folk::roster_call::{self, Call};
 use super::folk::{Team, facts};
 use super::front_office::{self as fo, college as fc, planned};
 use super::infractions::{Org, Penalty};
 use super::{Stage, World, ncaa};
+use crate::calendar::anchors::YearDates;
 use crate::calendar::{Date, Moment, date_text, zone};
 use crate::text::upper_first;
 
@@ -46,6 +50,10 @@ pub const AHEAD: i32 = 7;
 /// The hour your staff makes the cuts on the last day: with the day's other
 /// moves (`clock::market`, 5 PM).
 const HOUR: u16 = super::clock::hour::MARKET;
+
+/// Why a man named as out for the season can't play even once he is healed
+/// (`CollegeSeason::out`).
+pub(crate) const OUT: &str = "named as out for the season, off the roster count";
 
 // --- The count ----------------------------------------------------------------------------
 
@@ -232,6 +240,8 @@ pub enum Part {
     Elsewhere,
     /// His cut is planned.
     Planned,
+    /// Hurt before the first game and out for the regular season.
+    Hurt,
     /// Exempt under the House settlement.
     Exempt,
     /// A senior back for his COVID year.
@@ -259,6 +269,7 @@ impl Part {
             Part::Portal => "In the transfer portal",
             Part::Elsewhere => "Signed with another school",
             Part::Planned => "Cuts you planned",
+            Part::Hurt => "Out for the season",
             Part::Exempt => "Exempt under the House settlement",
             Part::Covid => "Back for a COVID year",
             Part::WalkOn => "Walk-ons",
@@ -276,6 +287,9 @@ impl Part {
             Part::Portal => "They are leaving. One who comes back counts again.",
             Part::Elsewhere => "They play out their time with you and leave.",
             Part::Planned => "They still count today and are gone before that season's camp.",
+            Part::Hurt => {
+                "Hurt before the first game and not due back this regular season, so the House rule leaves them out of the limit. A man your staff names the evening before that game can't play again until next season, the postseason included."
+            }
             Part::Exempt => {
                 "Named when the limit began, so nobody had to be cut for it. They never count, at any school, on scholarship or not."
             }
@@ -306,9 +320,12 @@ fn out(w: &World, i: usize, j: usize, places: &Places, leaving: &[u32]) -> Optio
     let next = places.of == PlacesFor::NextFall;
     let planned = next && leaving.binary_search(&p.player.id).is_ok();
     let counts = if next {
-        counts::returns_to_a_place(p, j, d, places.whole, places.season) && !planned
+        counts::returns_to_a_place(w, p, j, places.whole, places.season) && !planned
     } else {
-        p.stage == Stage::College && p.college == Some(j) && counts::takes_a_place(p, places.whole, places.season)
+        p.stage == Stage::College
+            && p.college == Some(j)
+            && counts::takes_a_place(p, places.whole, places.season)
+            && !counts::out_for_season(w, p, j, places.whole, places.season)
     };
     if counts {
         return None;
@@ -323,6 +340,10 @@ fn out(w: &World, i: usize, j: usize, places: &Places, leaving: &[u32]) -> Optio
         Part::LastSeason
     } else if next && p.cal.declare_plan == Some(true) {
         Part::Draft
+    } else if counts::takes_a_place(p, places.whole, places.season)
+        && counts::out_for_season(w, p, j, places.whole, places.season)
+    {
+        Part::Hurt
     } else if planned {
         Part::Planned
     } else if places.whole && p.designated {
@@ -356,10 +377,18 @@ pub fn is_kept(w: &World, id: u32) -> bool {
     w.front_office.college.keep.contains(&id)
 }
 
-/// Everyone your staff could cut at your program, in the order it would:
-/// your planned cuts, then its own order (`roster_call::cut_order`), the
-/// men you keep at the end.
-fn order(w: &World, j: usize, places: &Places) -> Vec<Row> {
+/// Everyone program `j`'s staff could cut, in the order it would: the cuts
+/// you planned, then its own order from its calls (`roster_call::cut_order`),
+/// the men you keep at the end. `read` is its read of a man it has no call
+/// on, `words` its reason for one it has.
+pub(crate) fn order(
+    w: &World,
+    j: usize,
+    places: &Places,
+    calls: &[Call],
+    read: &dyn Fn(usize) -> f64,
+    words: &dyn Fn(&Call) -> String,
+) -> Vec<Row> {
     let leaving = planned::leaving_before(w, places.season);
     let frees = |i: usize| out(w, i, j, places, &leaving).is_none();
     let on = |i: usize| planned::is_on(w, planned::Who::Player(w.people[i].player.id));
@@ -374,8 +403,7 @@ fn order(w: &World, j: usize, places: &Places) -> Vec<Row> {
         .filter(|&i| frees(i) && on(i))
         .map(|i| Row { planned: true, ..row(i, "You planned his cut.".into()) })
         .collect();
-    let calls = roster_call::seat_calls(w);
-    let ranked = roster_call::cut_order(&calls);
+    let ranked = roster_call::cut_order(calls);
     let (first, keeps) = ranked.split_at(roster_call::unwanted(&ranked));
     // The men with no call: once camp is open the staff's calls look past
     // this season, so a man in his last one has none, and neither has a man
@@ -384,7 +412,6 @@ fn order(w: &World, j: usize, places: &Places) -> Vec<Row> {
     let called: std::collections::HashSet<usize> = calls.iter().map(|c| c.i).collect();
     let mut rest: Vec<usize> = w.programs[j].roster.iter().copied().filter(|i| !called.contains(i)).collect();
     rest.sort_by(|&a, &b| {
-        let read = |i: usize| roster_call::your_read(w, i, None).map_or_else(|| roster_call::ai_read(w, i), |r| r.0);
         (w.people[b].walk_on.cmp(&w.people[a].walk_on))
             .then(read(a).total_cmp(&read(b)))
             .then(w.people[a].player.id.cmp(&w.people[b].player.id))
@@ -396,7 +423,7 @@ fn order(w: &World, j: usize, places: &Places) -> Vec<Row> {
         let role = if fo::walk_ons::in_two_deep(w, i, j) { "He plays for you" } else { "He isn't in the two-deep" };
         row(i, format!("{role}{}.", if last { ", and this is his last season" } else { "" }))
     };
-    let call = |c: &&roster_call::Call| row(c.i, roster_call::cut_words(w, c));
+    let call = |c: &&Call| row(c.i, words(c));
     let staff: Vec<Row> = (first.iter().map(call))
         .chain(spare.into_iter().map(uncalled))
         .chain(keeps.iter().map(call))
@@ -417,7 +444,8 @@ pub fn list(w: &World, j: usize) -> Vec<Row> {
         return Vec::new();
     }
     let over = places.over();
-    let mut v = order(w, j, &places);
+    let read = |i: usize| roster_call::your_read(w, i, None).map_or_else(|| roster_call::ai_read(w, i), |r| r.0);
+    let mut v = order(w, j, &places, &roster_call::seat_calls(w), &read, &|c| roster_call::cut_words(w, c));
     for r in v.iter_mut().take(over) {
         r.go = true;
     }
@@ -438,6 +466,10 @@ pub fn keep(w: &mut World, id: u32, on: bool) -> Result<String, String> {
     if on && planned::is_on(w, planned::Who::Player(id)) {
         return Err("You planned his cut. Take that off first.".into());
     }
+    let hurt = out_until(w, j, i);
+    if hurt.is_some() && handed_in(w, j, focus(w).0) {
+        return Err("Your roster is handed in with him named as out for the season.".into());
+    }
     let roster: std::collections::HashSet<u32> = w.programs[j].roster.iter().map(|&k| w.people[k].player.id).collect();
     let list = &mut w.front_office.college.keep;
     list.retain(|x| *x != id && roster.contains(x));
@@ -445,8 +477,12 @@ pub fn keep(w: &mut World, id: u32, on: bool) -> Result<String, String> {
         list.push(id);
     }
     let name = &w.people[i].name;
-    Ok(if on {
+    Ok(if on && hurt.is_some() {
+        format!("Your staff holds {name}'s place, so he can play in the postseason if he is back for it.")
+    } else if on {
         format!("Your staff keeps {name}. He goes only if nobody else is left to cut.")
+    } else if out_until(w, j, i).is_some() {
+        format!("{name} is out for the season and takes no place again.")
     } else {
         format!("{name} is back in your staff's order.")
     })
@@ -555,28 +591,153 @@ pub fn over(w: &World) -> Option<(usize, Date, Moment)> {
     (n > 0).then_some((n, from, by))
 }
 
-/// 5 PM the day before your first game: a roster still over its limit is
-/// cut to it by your staff's list, since nobody over it may play.
+/// Whether program `j` has handed in its roster for `season`.
+fn handed_in(w: &World, j: usize, season: i32) -> bool {
+    w.programs[j].submitted.season == season
+}
+
+/// The day a man on program `j`'s books who takes no place because he is
+/// out for the season is due back.
+fn out_until(w: &World, j: usize, i: usize) -> Option<Date> {
+    let (season, _) = focus(w);
+    let whole = ncaa::whole_roster_limit(&w.programs[j], season);
+    let p = &w.people[i];
+    if !counts::out_for_season(w, p, j, whole, season) {
+        return None;
+    }
+    w.training.back_on(p.player.id, w.today)
+}
+
+/// Whether you may hold a hurt man's place: your roster isn't handed in and
+/// his doctors have him back before the season's last game, so a place on it
+/// would let him play in the postseason.
+pub fn can_hold(w: &World, j: usize, i: usize) -> bool {
+    let (season, _) = focus(w);
+    !handed_in(w, j, season) && out_until(w, j, i).is_some_and(|back| back <= last_game(w, season))
+}
+
+/// The last day a team can play in `season`: the national title game.
+fn last_game(w: &World, season: i32) -> Date {
+    if season == w.year { w.dates.title_game } else { YearDates::new(season).title_game }
+}
+
+/// Program `j` hands in its roster: under the House limit the men an injury
+/// has ended the season of are named, take no place and can't play again
+/// until the next one (the NCAA's House questions and answers, C25 and
+/// C60). A man who could be back for the postseason is named only when his
+/// place is needed, the latest back first; else he stays on the roster.
+/// Returns the men named.
+fn name_out(w: &mut World, j: usize) -> Vec<usize> {
+    let season = w.year;
+    let places = counts::places_used(w, j, season);
+    let last = last_game(w, season);
+    let mut hurt: Vec<(Date, u32, usize)> = w.programs[j]
+        .roster
+        .iter()
+        .filter_map(|&i| {
+            let p = &w.people[i];
+            let his = p.stage == Stage::College
+                && counts::takes_a_place(p, places.whole, season)
+                && counts::out_for_season(w, p, j, places.whole, season);
+            Some((w.training.back_on(p.player.id, w.today).filter(|_| his)?, p.player.id, i))
+        })
+        .collect();
+    hurt.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let mut used = places.used + hurt.len();
+    hurt.retain(|&(back, ..)| {
+        let named = back > last || used > places.limit;
+        used -= usize::from(named);
+        named
+    });
+    if let Some(cs) = w.college.as_mut() {
+        for &(_, id, _) in &hurt {
+            cs.out.insert(id, OUT);
+        }
+    }
+    w.programs[j].submitted = super::program::Submitted { season, exempt: hurt.iter().map(|h| h.1).collect() };
+    hurt.into_iter().map(|h| h.2).collect()
+}
+
+/// Each program's first game of the season, as `deadline` reads yours.
+fn first_games(w: &World) -> Vec<Option<Date>> {
+    let mut first: Vec<Option<Date>> = vec![None; w.programs.len()];
+    let from = Date::ymd(w.year, 8, 1);
+    let games = w.college.iter().filter(|c| c.year == w.year).flat_map(|c| &c.games);
+    for g in games.filter(|g| g.date >= from && !g.played.is_some_and(|p| p.cancelled)) {
+        for j in [g.home, g.away] {
+            first[j] = Some(first[j].map_or(g.date, |d| d.min(g.date)));
+        }
+    }
+    first
+}
+
+/// 5 PM: every program under a limit whose first game is tomorrow hands in
+/// its roster. The men out for the season are named (`name_out`), and one
+/// still over its limit is cut to it by its staff's list, since nobody over
+/// it may play.
 pub(crate) fn deadline_day(w: &mut World, d: Date) {
-    let Some(j) = fo::program(w) else { return };
     // The schedule is read only in the weeks a season opens.
-    if d < w.dates.fall_camp || d >= w.dates.conference_championships || deadline(w, j, w.year) != Some(d) {
+    if d < w.dates.fall_camp || d >= w.dates.conference_championships {
         return;
     }
+    let season = w.year;
+    let open: Vec<usize> = (0..w.programs.len())
+        .filter(|&j| {
+            let prog = &w.programs[j];
+            !handed_in(w, j, season) && prog.plays(season) && binds(prog, season) != Rule::Squad
+        })
+        .collect();
+    if open.is_empty() {
+        return;
+    }
+    let first = first_games(w);
+    let mut due = Vec::new();
+    for j in open {
+        match first[j] {
+            Some(g) if g == d.add(1) => due.push(j),
+            // A save from before rosters were handed in, its season under
+            // way: nobody was named, and nobody hurt since frees a place.
+            Some(g) if g <= d => w.programs[j].submitted = super::program::Submitted { season, exempt: Vec::new() },
+            _ => {}
+        }
+    }
+    let mine = fo::program(w).filter(|j| due.contains(j));
+    let mut named = Vec::new();
+    for &j in &due {
+        let out = name_out(w, j);
+        if Some(j) == mine {
+            named = out;
+        }
+    }
+    due.retain(|&j| Some(j) != mine);
+    roster_call::ai_trim(w, &due, "to reach the roster limit before the first game");
+    let Some(j) = mine else { return };
     let gone = trim(w);
-    if gone.is_empty() {
-        return;
+    let limit = ncaa::roster_limits(&w.programs[j], season).0;
+    if !named.is_empty() {
+        let (are, take, they) = if named.len() == 1 { ("is", "takes", "He") } else { ("are", "take", "They") };
+        let text = upper_first(&format!(
+            "{} {are} out for the season and {take} no place under your {limit}-man limit. {they} can't play again until next season, the postseason included.",
+            name_list(w, &named)
+        ));
+        fo::tell_about(w, d, text, false, &named);
     }
+    if !gone.is_empty() {
+        let text = upper_first(&format!(
+            "your staff cut {} to reach the {limit}-man limit before your first game. They were the first on its list.",
+            name_list(w, &gone)
+        ));
+        fo::tell_about(w, d, text, false, &gone);
+    }
+}
+
+/// "Al Roe (QB), Bo Day (CB) and Cy Lee (S)".
+fn name_list(w: &World, men: &[usize]) -> String {
     let names: Vec<String> =
-        gone.iter().map(|&i| format!("{} ({})", w.people[i].name, w.people[i].player.position.name())).collect();
-    let names = match names.as_slice() {
+        men.iter().map(|&i| format!("{} ({})", w.people[i].name, w.people[i].player.position.name())).collect();
+    match names.as_slice() {
+        [] => String::new(),
         [a] => a.clone(),
         [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-        [] => return,
-    };
-    let limit = ncaa::roster_limits(&w.programs[j], w.year).0;
-    let text = upper_first(&format!(
-        "your staff cut {names} to reach the {limit}-man limit before your first game. They were the first on its list."
-    ));
-    fo::tell_about(w, d, text, false, &gone);
+    }
 }

@@ -491,6 +491,25 @@ fn posted_results_read_with_no_file(g: &mut Game, j: usize, i: usize) {
     for k in ["t40", "tsh", "ht_v", "arm", "tat"] {
         assert_eq!(fields::value(&ctx, i, k), Val::None, "{k} before he tests anywhere");
     }
+    // The forty his school lists and his meet's 100m are the ones on record.
+    w.people[i].stars = 2;
+    let day = w.today;
+    let by_hand = |event: Event, timed: Timed, secs: f32, at: At| Time { event, timed, secs, date: day, at, lb: 200 };
+    w.times.by_id.insert(
+        id,
+        vec![
+            by_hand(Event::Forty, Timed::Hand, 4.38, At::School),
+            by_hand(Event::M100, Timed::Hand, 10.7, At::Meet),
+            by_hand(Event::M100, Timed::Fat, 11.02, At::Meet),
+        ],
+    );
+    let ctx = Ctx::new(w, Seat::College(j), Staff::Program(j), Sure::Any, false);
+    for (k, want) in [("t40", 4.38), ("m100", 11.02)] {
+        let Val::N(x) = fields::value(&ctx, i, k) else { panic!("no {k}") };
+        assert!((x - want).abs() < 1e-4, "{k} reads {x}");
+    }
+    assert_eq!(fields::value(&ctx, i, "m200"), Val::None);
+    w.people[i].stars = 0;
     let stop = stops(w.dates.season)[6];
     let sheet = Mark::take(&w.people[i], stop.date, 7);
     w.times.marks.insert(id, vec![sheet]);

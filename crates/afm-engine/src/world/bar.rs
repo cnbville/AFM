@@ -21,6 +21,11 @@
 //!   (a state's same classification at high school; the whole league in the
 //!   NFL), each by its marks over its last five seasons.
 //!
+//! A season whose postseason a ruling closed (an NCAA ban, a state
+//! association's) counts as what its record usually reaches (`closed_mark`),
+//! for the coach, his goodwill and the bar alike: nobody could have won the
+//! games it wasn't allowed to play.
+//!
 //! The bar is replayed through the world's history, so a career's first
 //! season starts with lived bars; a file from before it replays them from
 //! the seasons it keeps on load. The reviews read it (lane PB2,
@@ -276,13 +281,14 @@ pub fn ahead(w: &World, level: Level, season: i32) -> [Option<f64>; RUNG_COUNT] 
     out
 }
 
-/// A level's team seasons over its last ten years, each as its win share and
-/// its mark.
-fn lived(w: &World, level: Level) -> Vec<(f64, f64)> {
-    let Some(last) = w.bars.ladder.iter().filter(|r| r.level == level).map(|r| r.year).max() else { return Vec::new() };
+/// A level's team seasons over the last ten years it booked before season
+/// `until`, each as its win share and its mark.
+fn lived(w: &World, level: Level, until: i32) -> Vec<(f64, f64)> {
+    let years = w.bars.ladder.iter().filter(|r| r.level == level && r.year < until).map(|r| r.year);
+    let Some(last) = years.max() else { return Vec::new() };
     let mut out = Vec::new();
     let mut add = |b: Option<&Book>, year: i32, wins: u32, losses: u32| {
-        if year <= last - OPEN_SEASONS || wins + losses < MIN_GAMES {
+        if year <= last - OPEN_SEASONS || year > last || wins + losses < MIN_GAMES {
             return;
         }
         if let Some(m) = b.and_then(|b| b.seasons.iter().rev().find(|m| m.year == year)) {
@@ -341,12 +347,46 @@ fn near(pairs: impl Iterator<Item = (f64, f64)> + Clone, x: f64, mut width: f64)
 /// average win share of the level's seasons near that mark over the last
 /// ten years.
 pub fn share_at(w: &World, level: Level, mark: f64) -> Option<f64> {
-    near(lived(w, level).into_iter().map(|(s, m)| (m, s)), mark, MARK_NEAR)
+    near(lived(w, level, i32::MAX).into_iter().map(|(s, m)| (m, s)), mark, MARK_NEAR)
 }
 
 /// The other way round: the mark a season of that win share reaches.
 pub fn mark_at(w: &World, level: Level, share: f64) -> Option<f64> {
-    near(lived(w, level).into_iter(), share, SHARE_NEAR)
+    near(lived(w, level, i32::MAX).into_iter(), share, SHARE_NEAR)
+}
+
+/// What a season counts as when a ruling closed its postseason: what teams of
+/// its record reached at its level over the ten years before it (`near`), at
+/// an FBS program a bowl once it won enough for one, and never under what it
+/// did reach. So a 10-2 season without a bowl reads as a 10-2 season.
+/// `record` is wins (vacated ones too) and losses.
+pub fn closed_mark(
+    w: &World,
+    level: Level,
+    year: i32,
+    reached: &[Rung],
+    worths: &[Option<f64>; RUNG_COUNT],
+    record: (u32, u32),
+) -> f64 {
+    closed_on(&lived(w, level, year), level, reached, worths, record)
+}
+
+fn closed_on(
+    lived: &[(f64, f64)],
+    level: Level,
+    reached: &[Rung],
+    worths: &[Option<f64>; RUNG_COUNT],
+    (wins, losses): (u32, u32),
+) -> f64 {
+    let mut m = mark(reached, worths);
+    if wins + losses == 0 {
+        return m;
+    }
+    if level == Level::College(Division::FBS) && wins >= crate::world::folk::standing::BOWL_WINS && wins >= losses {
+        m = m.max(worths[Rung::Bowl.index()].unwrap_or(0.0));
+    }
+    let share = f64::from(wins) / f64::from(wins + losses);
+    m.max(near(lived.iter().copied(), share, SHARE_NEAR).unwrap_or(0.0))
 }
 
 /// The goodwill bank keeps this share of itself a year (lane PB2; proposed,
@@ -605,6 +645,9 @@ struct Row {
     /// What it reached as its boss judges the coach on it, when another man
     /// led some of its games (`led`).
     judged: Option<Vec<Rung>>,
+    /// A ruling closed its postseason: its record, and the one its boss
+    /// judges the coach on (`closed_mark`).
+    closed: Option<[(u32, u32); 2]>,
     games: u32,
     group: u64,
     name: f64,
@@ -617,6 +660,7 @@ fn book_level(w: &mut World, level: Level, which: Which, year: i32, rows: Vec<Ro
     if rows.is_empty() {
         return;
     }
+    let usual = if rows.iter().any(|r| r.closed.is_some()) { lived(w, level, year) } else { Vec::new() };
     let counted: Vec<Vec<Rung>> = rows.iter().filter(|r| r.games >= MIN_GAMES).map(|r| r.reached.clone()).collect();
     let bars = &mut w.bars;
     bars.book(level, year, &counted);
@@ -627,7 +671,11 @@ fn book_level(w: &mut World, level: Level, which: Which, year: i32, rows: Vec<Ro
         books.resize(need, Book::default());
     }
     // The marks first, so every peer's season is in before the means.
-    let marks: Vec<f64> = rows.iter().map(|r| mark(&r.reached, &worths)).collect();
+    let read = |reached: &[Rung], closed: Option<(u32, u32)>| match closed {
+        Some(record) => closed_on(&usual, level, reached, &worths, record),
+        None => mark(reached, &worths),
+    };
+    let marks: Vec<f64> = rows.iter().map(|r| read(&r.reached, r.closed.map(|x| x[0]))).collect();
     for (r, &m) in rows.iter().zip(&marks) {
         let b = &mut books[r.id];
         b.unbook(year);
@@ -635,7 +683,7 @@ fn book_level(w: &mut World, level: Level, which: Which, year: i32, rows: Vec<Ro
         let bank = b.seasons.last().filter(|x| coach.is_some() && x.coach == coach).map_or(0.0, |x| f64::from(x.bank));
         let (heat, bank) = match b.bar {
             Some(bar) => {
-                let his = r.judged.as_ref().map_or(m, |x| mark(x, &worths));
+                let his = r.judged.as_ref().map_or(m, |x| read(x, r.closed.map(|x| x[1])));
                 let (h, k) = judged(f64::from(bar) + r.lift, bank, his);
                 (Some(h as f32), k as f32)
             }
@@ -662,7 +710,7 @@ fn book_level(w: &mut World, level: Level, which: Which, year: i32, rows: Vec<Ro
             sum += weight * avg;
             weights += weight;
         }
-        let means = (weights > 1e-9).then(|| sum / weights);
+        let means = (weights > 1e-9).then_some(sum / weights);
         let b = &mut books[r.id];
         let before = b.bar.map(f64::from);
         let after = match before {
@@ -727,6 +775,10 @@ pub(crate) fn book_college(w: &mut World, year: i32) {
                         reached_college(&his)
                     }
                 }),
+                closed: s.post.closed.then(|| {
+                    let (wins, losses) = record.unwrap_or((s.wins, s.losses));
+                    [(s.wins + s.vacated, s.losses), (wins + s.vacated, losses)]
+                }),
                 games: s.wins + s.vacated + s.losses,
                 group: group_key(conf),
                 name: p.tradition,
@@ -751,6 +803,7 @@ pub(crate) fn book_nfl(w: &mut World, year: i32) {
                 lift: your_lift(w, coach, year),
                 reached: reached_nfl(s),
                 judged: record.map(|(wins, losses)| reached_nfl(&NflTeamSeason { wins, losses, ..s.clone() })),
+                closed: None,
                 games: s.wins + s.losses + s.ties,
                 group: 0,
                 name: 0.0,
@@ -779,6 +832,10 @@ pub(crate) fn book_hs(w: &mut World, state: usize, year: i32) {
                     lift: your_lift(w, coach, year),
                     reached: reached_hs(s),
                     judged: record.map(|(wins, losses)| reached_hs(&HsSeason { wins, losses, ..s.clone() })),
+                    closed: s.closed.then(|| {
+                        let (wins, losses) = record.unwrap_or((s.wins, s.losses));
+                        [(s.wins + s.vacated, s.losses), (wins + s.vacated, losses)]
+                    }),
                     games: s.wins + s.losses,
                     group: u64::from(school.classification),
                     name: school.prestige,

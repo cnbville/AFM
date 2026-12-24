@@ -95,7 +95,7 @@ impl Season {
                 w += v[2] as f64;
             }
         }
-        (n > 0.0).then(|| (n, h / n, w / n))
+        (n > 0.0).then_some((n, h / n, w / n))
     }
 }
 
