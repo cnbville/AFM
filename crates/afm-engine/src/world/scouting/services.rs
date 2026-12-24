@@ -75,6 +75,9 @@ pub struct ClassRanks {
     /// [(player id, stars)]); a kid's rank is his place on it.
     #[serde(default)]
     pub boards: Vec<(u8, Vec<(u32, u8)>)>,
+    /// Each kid of `ids`' stars the day it came out, in the same order.
+    #[serde(default)]
+    pub stars: Vec<u8>,
 }
 
 /// An insider's prediction: the school, how sure (percent) and when.
@@ -199,6 +202,12 @@ pub(crate) fn catch_up(w: &mut World) {
             let boards = boards_of(w, c.class_of, &c.ids, c.date);
             w.scouting.rankings.classes[k].boards = boards;
         }
+        // A list from before it kept its stars (2026-12-24) takes today's.
+        let c = &w.scouting.rankings.classes[k];
+        if c.stars.len() != c.ids.len() {
+            let stars = c.ids.iter().map(|&id| at(w, id).map_or(0, |i| w.people[i].stars)).collect();
+            w.scouting.rankings.classes[k].stars = stars;
+        }
     }
     if !w.scouting.rankings.classes.is_empty() {
         return;
@@ -231,21 +240,23 @@ pub(crate) fn record(w: &mut World, class_of: i32, d: Date) {
         .map(|p| (p.stars, p.cal.service_read.get().unwrap_or(0.0), p.player.id))
         .collect();
     list.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
-    let ids: Vec<u32> = list.into_iter().map(|x| x.2).collect();
+    let (stars, ids): (Vec<u8>, Vec<u32>) = list.into_iter().map(|x| (x.0, x.2)).unzip();
     let boards = boards_of(w, class_of, &ids, d);
     let r = &mut w.scouting.rankings;
     match r.classes.iter_mut().find(|c| c.class_of == class_of) {
         Some(c) if c.date == d => {
             c.ids = ids;
+            c.stars = stars;
             c.boards = boards;
         }
         Some(c) => {
             c.prev = std::mem::replace(&mut c.ids, ids);
+            c.stars = stars;
             c.prev_date = Some(c.date);
             c.date = d;
             c.boards = boards;
         }
-        None => r.classes.push(ClassRanks { class_of, date: d, ids, prev_date: None, prev: Vec::new(), boards }),
+        None => r.classes.push(ClassRanks { class_of, date: d, ids, stars, prev_date: None, prev: Vec::new(), boards }),
     }
     // Classes that have signed and gone keep nothing here.
     let oldest = w.year - 1;

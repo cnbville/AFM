@@ -42,6 +42,7 @@ pub mod editor;
 pub mod eligibility;
 pub(crate) mod elsewhere;
 pub mod ethnicity;
+pub(crate) mod extra_year;
 pub mod fame;
 pub mod family_say;
 pub mod finance;

@@ -131,18 +131,20 @@ fn lift(w: &World, stars: f64) -> f64 {
 }
 
 /// Where the services have him: his stars, moved up to half a star by his
-/// place among the kids of his stars in the class's national order.
+/// place among the kids of his stars in the class's national order, as it
+/// came out: the list keeps its stars, because every school's room is read
+/// against him and looking each kid of his stars up again took most of a
+/// signing day.
 fn standing(w: &World, p: &Person) -> f64 {
     let s = recruiting_stars(p);
     let Some(ranks) = super::scouting::services::class_ranks(w, p.class_of).filter(|_| p.stars > 0) else {
         return s as f64;
     };
     let Some(k) = ranks.ids.iter().position(|&id| id == p.player.id) else { return s as f64 };
-    // The order runs by stars, so his group is the stretch around him (a
-    // kid who has left the world breaks no stretch).
-    let same = |id: &&u32| super::scouting::place(w, **id).is_none_or(|i| w.people[i].stars == p.stars);
-    let over = ranks.ids[..k].iter().rev().take_while(same).count() as f64;
-    let under = ranks.ids[k + 1..].iter().take_while(same).count() as f64;
+    // The order runs by stars, so his group is the stretch around him.
+    let same = |x: &&u8| **x == p.stars;
+    let over = ranks.stars.iter().take(k).rev().take_while(same).count() as f64;
+    let under = ranks.stars.iter().skip(k + 1).take_while(same).count() as f64;
     s as f64 + 0.5 - (over + 0.5) / (over + under + 1.0)
 }
 

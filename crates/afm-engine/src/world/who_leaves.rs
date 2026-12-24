@@ -38,6 +38,7 @@ use crate::calendar::{Date, Weekday};
 use crate::player::PlayingTime;
 
 use super::data::Division;
+use super::transfer_habit::{self, Brings};
 use super::{World, recruiting, stay_read, stay_seen};
 
 /// A chance under this isn't worth a line in the store.
@@ -74,24 +75,32 @@ pub(crate) struct Leaves {
     /// The share of each role that leaves each kind of school, over the
     /// window's flow, as the last season with its roles set had it.
     usual: Usual,
+    /// What the portal brings each level (`transfer_habit::brought`), read
+    /// the same mornings.
+    brings: Brings,
 }
 
 type Usual = [[f32; ROLES]; KINDS];
 
 #[derive(serde::Serialize, serde::Deserialize)]
-struct Stored(Option<Date>, Vec<(u32, f32)>, Vec<[f32; ROLES]>);
+struct Stored(
+    Option<Date>,
+    Vec<(u32, f32)>,
+    Vec<[f32; ROLES]>,
+    #[serde(default)] Vec<[Option<f64>; crate::positions::POSITION_COUNT]>,
+);
 
 impl From<Stored> for Leaves {
     fn from(s: Stored) -> Leaves {
         let mut usual = Usual::default();
         usual.iter_mut().zip(s.2).for_each(|(a, b)| *a = b);
-        Leaves { read: s.0, by: Arc::new(s.1), usual }
+        Leaves { read: s.0, by: Arc::new(s.1), usual, brings: Arc::new(s.3) }
     }
 }
 
 impl From<Leaves> for Stored {
     fn from(l: Leaves) -> Stored {
-        Stored(l.read, l.by.to_vec(), l.usual.to_vec())
+        Stored(l.read, l.by.to_vec(), l.usual.to_vec(), l.brings.to_vec())
     }
 }
 
@@ -99,6 +108,12 @@ impl Leaves {
     /// Before the first read.
     pub(crate) fn unread(&self) -> bool {
         self.read.is_none()
+    }
+
+    /// What the portal brings each level, `None` before the first read (and
+    /// in a file from before 2026-12-24).
+    pub(crate) fn brings(&self) -> Option<Brings> {
+        (!self.brings.is_empty()).then(|| self.brings.clone())
     }
 
     /// The staff's read of this man, 0 when he isn't in it; None before the
@@ -122,8 +137,13 @@ pub(crate) fn day(w: &mut World, d: Date) {
 /// A file from before the read has none: made when it loads, so its class
 /// plans have one from the first day.
 pub(crate) fn after_load(w: &mut World) {
-    if w.leaves.read.is_none() && w.today < w.dates.portal_open {
+    if w.today >= w.dates.portal_open {
+        return;
+    }
+    if w.leaves.read.is_none() {
         refresh(w);
+    } else if w.leaves.brings.is_empty() {
+        w.leaves.brings = transfer_habit::brought(w, recruiting::next_class(w));
     }
 }
 
@@ -220,7 +240,8 @@ fn read(w: &World) -> Leaves {
     by.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
     by.dedup_by_key(|x| x.0);
     by.shrink_to_fit();
-    Leaves { read: Some(w.today), by: Arc::new(by), usual }
+    let brings = transfer_habit::brought(w, recruiting::next_class(w));
+    Leaves { read: Some(w.today), by: Arc::new(by), usual, brings }
 }
 
 /// Whether he is on his way to this school for the season to come and could
