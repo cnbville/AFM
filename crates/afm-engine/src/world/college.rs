@@ -892,6 +892,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                     .retain(|p| !capped.contains(&p.id) && !super::availability::college_game_bar(w, cs, p.id, date));
                 t.week = week(me);
                 t.league = league_of(w, cs, me);
+                super::qb_job::apply(w, super::stories::TeamKey::College(me as u32), &mut t);
                 // The parts still healing (engine gaps item 17).
                 w.training.mark_weak(&mut t, date);
                 t
@@ -1322,6 +1323,13 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             win_chance(cs.results[home].strength, cs.results[away].strength, COLLEGE_SPREAD, adv)
         };
         super::stories::college_game(w, k, r.as_ref().map(|r| &r.stats), pre);
+        // Who has the quarterback's job after a benching.
+        if let (Some(r), Some(t)) = (&r, &j.teams) {
+            for (side, (prog, team)) in [(home, &t.0), (away, &t.1)].into_iter().enumerate() {
+                let day = super::qb_job::day(&r.stats, side, &|id| team.plays_quarterback(id));
+                super::qb_job::after_game(w, super::stories::TeamKey::College(prog as u32), &day);
+            }
+        }
         // Both rooms feel it, and each man sees where he stands.
         use super::folk::season_mood;
         let game = season_mood::Played {
@@ -4835,6 +4843,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
         t.players.retain(|p| !capped.contains(&p.id) && !super::availability::college_game_bar(w, cs, p.id, date));
         t.week = week(me);
         t.league = league_of(w, cs, me);
+        super::qb_job::apply(w, super::stories::TeamKey::College(me as u32), &mut t);
         // The parts still healing (engine gaps item 17), as `play_day`.
         w.training.mark_weak(&mut t, date);
         t

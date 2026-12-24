@@ -249,6 +249,20 @@ fn an_older_file_s_fired_coach_gets_his_games_once() {
     assert_eq!(record(&w, hc), (r0.0, r0.1 + 6), "once");
 }
 
+/// A summer file: next season is drawn up, its first game not kicked off, and
+/// last winter's interim is still on the list with the record he took over.
+#[test]
+fn a_file_saved_before_the_first_kickoff_loads() {
+    let mut w = tiny();
+    let (t, hc) = club(&mut w);
+    w.nfl_season = Some(nfl_year::new_season(&w));
+    w.folk.staff.interims.push((t as u32, hc as u32, 2, 9));
+    let r0 = record(&w, hc);
+    let w = reloaded(&w, "summer");
+    assert_eq!(record(&w, hc), r0);
+    assert_eq!(led::on_record(&w, Employer::Nfl(t), w.year), Tally::default());
+}
+
 // --- College -------------------------------------------------------------------------------
 
 /// An FBS program with a full staff, its season under way.

@@ -488,7 +488,8 @@ pub(crate) fn after_load(w: &mut World) {
             found.push((e, gone(e, cs.year), Tally { wins, losses, ties: 0, expected }, true));
         }
     }
-    if let Some(s) = w.nfl_season.as_ref() {
+    // Before its first kickoff a season has no games to share out.
+    if let Some(s) = w.nfl_season.as_ref().filter(|s| s.started) {
         let share = |t: usize, g: Tally| {
             let all = (s.wins[t] + s.losses[t] + s.ties[t]).max(1);
             Tally { expected: s.expect[t] * g.games() as f64 / all as f64, ..g }

@@ -235,6 +235,7 @@ mod protection;
 mod public_bar;
 mod pull_file;
 mod pulls;
+mod qb_job;
 mod quiet_cut;
 mod ratings;
 mod reached_out;

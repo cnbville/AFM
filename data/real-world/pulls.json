@@ -29,6 +29,65 @@
    38
   ]
  },
+ "next_start": {
+  "nfl": {
+   "all": {
+    "new": 55,
+    "old": 19,
+    "third": 8,
+    "new_of_the_two": 0.74
+   },
+   "old_man_0_to_2_starts": {
+    "new": 23,
+    "old": 3,
+    "third": 6,
+    "new_of_the_two": 0.88
+   },
+   "old_man_3_to_6": {
+    "new": 22,
+    "old": 9,
+    "third": 1,
+    "new_of_the_two": 0.71
+   },
+   "old_man_7_or_more": {
+    "new": 10,
+    "old": 7,
+    "third": 1,
+    "new_of_the_two": 0.59
+   },
+   "once_he_has_it_healthy_and_not_pulled": {
+    "new": 140,
+    "old": 2,
+    "third": 6
+   }
+  },
+  "fbs": {
+   "all": {
+    "new": 167,
+    "old": 98,
+    "third": 32,
+    "new_of_the_two": 0.63
+   },
+   "old_man_0_to_2_starts": {
+    "new": 107,
+    "old": 51,
+    "third": 24,
+    "new_of_the_two": 0.68
+   },
+   "old_man_3_to_6": {
+    "new": 47,
+    "old": 31,
+    "third": 8,
+    "new_of_the_two": 0.6
+   },
+   "old_man_7_or_more": {
+    "new": 13,
+    "old": 16,
+    "third": 0,
+    "new_of_the_two": 0.45
+   }
+  }
+ },
  "nfl_lead_back_fumbles": {
   "lost": {
    "fumbles": 105,

@@ -107,6 +107,7 @@ pub mod power;
 pub mod pro;
 pub mod program;
 pub mod pronoun;
+pub mod qb_job;
 pub mod records;
 pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
@@ -1398,6 +1399,10 @@ pub struct World {
     /// his job in season (`led`).
     #[serde(default)]
     pub led: Vec<led::Led>,
+    /// The quarterbacks who took the job from a man pulled for his play, by
+    /// team (`qb_job`).
+    #[serde(default)]
+    pub qb_jobs: Vec<qb_job::Job>,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -2068,6 +2073,7 @@ impl World {
             infractions: infractions::Infractions::new(),
             bars: Default::default(),
             led: Vec::new(),
+            qb_jobs: Vec::new(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).
