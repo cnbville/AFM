@@ -2852,7 +2852,7 @@ pub(crate) fn counted_rosters(w: &World, season: i32) -> Vec<usize> {
             let whole = super::ncaa::whole_roster_limit(prog, season);
             prog.roster
                 .iter()
-                .filter(|&&i| super::counts::returns_to_a_place(&w.people[i], j, prog.division, whole, season))
+                .filter(|&&i| super::counts::returns_to_a_place(w, &w.people[i], j, whole, season))
                 .filter(|&&i| cut.binary_search(&w.people[i].player.id).is_err())
                 .count()
         })
@@ -15044,9 +15044,7 @@ pub(crate) fn class_outlook(w: &World, j: usize) -> ClassOutlook {
             .roster
             .iter()
             .map(|&i| &w.people[i])
-            .filter(|p| {
-                sent.cut(p) && super::counts::returns_to_a_place(p, j, prog.division, plan.whole_roster, sign_year)
-            })
+            .filter(|p| sent.cut(p) && super::counts::returns_to_a_place(w, p, j, plan.whole_roster, sign_year))
             .count(),
     }
 }
