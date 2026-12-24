@@ -439,7 +439,7 @@ window.addEventListener("DOMContentLoaded", () => {
     where: [["Home", "home"], ["History", "history"], ["Squad", "roster"], ["People, the room", "people", { tab: "Room" }]],
     rel: ["calendar", "people", "draft"],
   });
-  hbScreen("home", "home", [
+  hbScreen("home", [
     ["Under the lights", "Your stadium, your captains, the road from here and what's asked of you."],
     ["The program's story", "Your seasons on record and the marks you could be the first to reach."],
     ["The room", "The starters' photo and how the room feels."],
