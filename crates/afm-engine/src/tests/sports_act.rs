@@ -95,6 +95,9 @@ fn a_graduate_a_lost_head_coach_and_a_junior_college_man_never_sit() {
 fn a_man_who_would_sit_mostly_stays() {
     let (mut w, _, i) = junior();
     sign(&mut w);
+    // Something on his mind: a man behind good players with nothing else to
+    // weigh has no parts, and `read` stops there, before the law.
+    w.people[i].mood = -0.5;
     let label = staff::cycle_year(&w);
     let read = |w: &World| -> Vec<(&'static str, f64)> { stay_read::read(w, &stay_read::Ctx::new(w, label), i) };
     let free = read(&w);

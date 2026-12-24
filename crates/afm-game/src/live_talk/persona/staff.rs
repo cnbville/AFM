@@ -25,20 +25,20 @@ use super::{EarKeys, VoiceCard, cards};
 pub const FACTS: usize = 3;
 
 /// One of your coaches answering a line in a room (asked by name).
-pub fn answering(room: &Room, t: &Turn) -> Option<usize> {
+pub fn answering(room: &Room, t: &Turn) -> Option<Them> {
     let (who, seat) = t.speaker?;
-    let Them::Coach(c) = who else { return None };
-    (seat == Seat::YourStaff && crowd::plays(room)).then_some(c)
+    (seat == Seat::YourStaff && crowd::plays(room)).then_some(who)
 }
 
 /// His room's season in a few true lines (the detail of his own he may
 /// add): his season review's heaviest points (`review::review`), else his
 /// unit's year (`claims::rooms::unit`).
-pub fn room_facts(w: &World, c: usize) -> Vec<String> {
-    let m = makeup::makeup(w, Them::Coach(c));
+pub fn room_facts(w: &World, who: Them) -> Vec<String> {
+    let m = makeup::makeup(w, who);
     let mut v: Vec<String> =
-        review::review(w, c, &m).map(|r| r.points.into_iter().take(FACTS).collect()).unwrap_or_default();
+        review::review_of(w, who, &m).map(|r| r.points.into_iter().take(FACTS).collect()).unwrap_or_default();
     if v.is_empty()
+        && let Them::Coach(c) = who
         && let Some(x) = claims::rooms::unit(w, c).and_then(|u| u.year_words())
     {
         v.push(x);
@@ -59,7 +59,7 @@ fn place(room: &Room) -> &'static str {
 /// His card with what he'd never say in front of his players taken off:
 /// his own job, standing, leverage, wants and life away from football. His
 /// room's season goes on his football, true and known to him.
-pub fn trim(w: &World, room: &Room, c: usize, vc: &mut VoiceCard) {
+pub fn trim(w: &World, room: &Room, c: Them, vc: &mut VoiceCard) {
     vc.own_game.clear();
     vc.own_coaching.clear();
     vc.standing.clear();
@@ -104,7 +104,7 @@ pub fn speaking(
     t: &Turn,
     line: &str,
     keys: &EarKeys,
-    c: usize,
+    c: Them,
     b: Backing,
 ) -> (VoiceCard, Turn, String) {
     let released: Vec<String> = match b {
@@ -119,7 +119,7 @@ pub fn speaking(
         Backing::Cool => Vec::new(),
     };
     let t2 = Turn {
-        speaker: Some((Them::Coach(c), Seat::YourStaff)),
+        speaker: Some((c, Seat::YourStaff)),
         crowd: Some(crowd::Turned { own: true, ..crowd::Turned::default() }),
         hits: t.hits.clone(),
         heat: t.heat,
