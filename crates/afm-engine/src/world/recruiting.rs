@@ -417,26 +417,9 @@ pub(crate) fn competition_discount(d: Division) -> f64 {
     }
 }
 
-/// The first-team All-America by position.
-const ALL_AMERICA: [(Position, usize); 13] = [
-    (Position::QB, 1),
-    (Position::RB, 2),
-    (Position::WR, 3),
-    (Position::TE, 1),
-    (Position::OT, 2),
-    (Position::IOL, 3),
-    (Position::EDGE, 2),
-    (Position::DT, 2),
-    (Position::LB, 3),
-    (Position::CB, 2),
-    (Position::S, 2),
-    (Position::K, 1),
-    (Position::P, 1),
-];
-
 /// Credits an impact player to his program's pipelines and to the staff who
 /// coached him: their ties to his high school travel with them (note 4).
-fn credit_impact(w: &mut World, i: usize, c: usize, weight: f64, year: i32) {
+pub(crate) fn credit_impact(w: &mut World, i: usize, c: usize, weight: f64, year: i32) {
     // Pipelines and staff ties grow in the spin-up too (minor bug 131); only
     // the coaches' visible record waits for recorded history.
     let (state, hs) = (w.people[i].home_state, w.people[i].hs);
@@ -459,114 +442,6 @@ fn credit_impact(w: &mut World, i: usize, c: usize, weight: f64, year: i32) {
             w.coaches[coach].units[group as usize].moved_up += share * weight;
         }
     }
-}
-
-/// All-conference teams and national honors, the day the All-America teams
-/// come out (A25). Only impact grows a pipeline: all-conference or better,
-/// any draft pick, an undrafted pro signing (topic 4, note 4).
-pub(crate) fn honors(w: &mut World) {
-    let year = w.year;
-    let mut honors: Vec<(usize, f64, &'static str)> = Vec::new();
-    let mut all_america: Vec<(usize, Division)> = Vec::new();
-    for division in [Division::FBS, Division::FCS, Division::D2, Division::NAIA, Division::D3] {
-        let mut perf: Vec<(f64, usize)> = w
-            .people
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| {
-                p.stage == Stage::College
-                    && p.last_role == Some(PlayingTime::Starter)
-                    && p.college.is_some_and(|c| w.programs[c].division == division)
-            })
-            .filter_map(|(i, p)| p.last_performance.get().map(|v| (v, i)))
-            .collect();
-        perf.sort_by(|a, b| b.0.total_cmp(&a.0));
-        // The first-team All-America by position, as the real teams are
-        // picked (25 a level: a quarterback, two backs, three receivers, a
-        // tight end, five linemen, four up front, three linebackers, four
-        // backs, a kicker and a punter; proposed, not confirmed).
-        let mut first_team: Vec<usize> = Vec::new();
-        for (pos, n) in ALL_AMERICA {
-            first_team.extend(perf.iter().filter(|x| w.people[x.1].player.position == pos).take(n).map(|x| x.1));
-        }
-        for &i in &first_team {
-            honors.push((i, 1.0, "was a first-team All-American"));
-            all_america.push((i, division));
-        }
-        // The second and third teams and honorable mentions: the rest of
-        // the level's best two percent.
-        let leaders = (perf.len() as f64 * 0.02).ceil() as usize;
-        for &(_, i) in perf.iter().take(leaders) {
-            if !first_team.contains(&i) {
-                honors.push((i, 0.75, "was among his level's top performers"));
-            }
-        }
-        // All-conference: about the top tenth of the conference's starters,
-        // judged against the conference, not the nation.
-        let mut by_conf: std::collections::BTreeMap<(Division, &str), Vec<(f64, usize)>> =
-            std::collections::BTreeMap::new();
-        for &(v, i) in &perf {
-            let c = w.people[i].college.unwrap();
-            by_conf.entry((w.programs[c].division, w.programs[c].conference.as_str())).or_default().push((v, i));
-        }
-        for list in by_conf.values() {
-            let n = (list.len() as f64 * 0.1).ceil() as usize;
-            for &(_, i) in list.iter().take(n) {
-                if !honors.iter().any(|h| h.0 == i) {
-                    honors.push((i, 0.5, "was named all-conference"));
-                }
-            }
-        }
-    }
-    // Regular signees who stayed and played grow a pipeline too (fix list
-    // 2.7): high school coaches send players where earlier ones were
-    // treated well. Proposed, not confirmed: a starter counts 0.15 a
-    // season, a rotation player 0.07 (an all-conference season is 0.5).
-    // The spin-up grows them too (minor bug 131).
-    let honored: std::collections::HashSet<usize> = honors.iter().map(|h| h.0).collect();
-    let regulars: Vec<(usize, usize, f64)> = w
-        .people
-        .iter()
-        .enumerate()
-        .filter(|(i, p)| p.stage == Stage::College && p.transfers == 0 && !p.juco && !honored.contains(i))
-        .filter_map(|(i, p)| {
-            let weight = match p.last_role {
-                Some(PlayingTime::Starter) => 0.15,
-                Some(PlayingTime::Rotation) => 0.07,
-                _ => return None,
-            };
-            Some((i, p.college?, weight))
-        })
-        .collect();
-    for (i, c, weight) in regulars {
-        let (state, hs) = (w.people[i].home_state, w.people[i].hs);
-        let area = w.high_schools[hs].area;
-        record_impact(&mut w.programs[c], state, hs, area, weight, year);
-    }
-    let n_all_america = honors.iter().filter(|h| h.1 >= 1.0).count();
-    if w.recording {
-        for &(i, d) in &all_america {
-            super::records::honor(w, i, year, Some(d), None);
-        }
-        for &(i, weight, _) in &honors {
-            if weight == 0.5 {
-                super::records::honor(w, i, year, None, None);
-            }
-        }
-    }
-    for (i, weight, what) in honors {
-        let c = w.people[i].college.unwrap();
-        credit_impact(w, i, c, weight, year);
-        let age = w.people[i].row_age();
-        let school = w.program_name(c).to_string();
-        w.people[i].note(format!("At {age} he {what} at {school}."));
-    }
-    // A world's first season has no rows to judge yet (part D 29): no teams named.
-    if n_all_america == 0 {
-        return;
-    }
-    let text = format!("All-America teams are named: {n_all_america} players honored nationally.");
-    w.calendar.post(Event::new(w.today, CalLevel::College, Kind::Award, Loudness::Medium, text));
 }
 
 /// When a player has used up his college football after the season before

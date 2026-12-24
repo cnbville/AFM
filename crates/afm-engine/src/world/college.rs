@@ -261,6 +261,12 @@ pub(crate) struct CollegeSeason {
     /// Award winners: (award, player id, program).
     #[serde(deserialize_with = "crate::save::leaked")]
     pub awards: Vec<(&'static str, u32, usize)>,
+    /// The position awards' finalists, named in rivalry week.
+    #[serde(default)]
+    pub finalists: Vec<Finalists>,
+    /// The All-America and all-conference teams named so far.
+    #[serde(default)]
+    pub honor_teams: Vec<super::honor_teams::HonorTeams>,
     /// Teams in a bowl or playoff game.
     pub bowl_teams: HashSet<usize>,
     /// Each rivalry's record so far (A28), by index into `RIVALRIES`,
@@ -323,6 +329,8 @@ pub(crate) fn keep_for_next_year(c: &mut CollegeSeason) {
     c.polls = Vec::new();
     c.credited = Vec::new();
     c.awards = Vec::new();
+    c.finalists = Vec::new();
+    c.honor_teams = Vec::new();
     c.bowl_teams = HashSet::new();
     c.rivalry_of = HashMap::new();
     c.men = Vec::new();
@@ -392,6 +400,8 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         credited: vec![(0, 0); np],
         title_credited: Vec::new(),
         awards: Vec::new(),
+        finalists: Vec::new(),
+        honor_teams: Vec::new(),
         bowl_teams: HashSet::new(),
         series,
         rivalry_of,
@@ -1830,7 +1840,7 @@ fn selection_order(w: &World) -> Vec<usize> {
 
 /// The latest AP rank of each ranked team (the Heisman and award voters'
 /// read of team success), or the power order before any poll.
-fn ap_ranks(w: &World) -> HashMap<usize, usize> {
+pub(crate) fn ap_ranks(w: &World) -> HashMap<usize, usize> {
     let poll = w
         .college
         .as_ref()
@@ -3256,22 +3266,63 @@ pub(crate) fn award_film_weight(pos: crate::positions::Position) -> f64 {
     }
 }
 
-/// A position award's winner (A25): the season's stats and film against the
-/// typical starter at his own position (`award_vote::against_spot`), over a
-/// full season (six games or more) in FBS for the team he is still
-/// on. His team's ranking and a former winner's higher bar count as for the
+/// One position award's finalists, by player id, in no order of merit.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Finalists {
+    pub award: String,
+    pub ids: Vec<u32>,
+}
+
+/// The position awards, the positions each is open to and how many
+/// finalists each names (three; the Butkus five).
+const POSITION_AWARDS: [(&str, &[crate::positions::Position], usize); 8] = {
+    use crate::positions::Position::*;
+    [
+        ("Davey O'Brien Award", &[QB], 3),
+        ("Doak Walker Award", &[RB], 3),
+        ("Biletnikoff Award", &[WR], 3),
+        ("John Mackey Award", &[TE], 3),
+        ("Outland Trophy", &[OT, IOL, DT], 3),
+        ("Butkus Award", &[LB], 5),
+        ("Jim Thorpe Award", &[CB, S], 3),
+        ("Lou Groza Award", &[K], 3),
+    ]
+};
+
+/// A position award's candidates, best first (A25): the season's stats and
+/// film against the typical starter at his own position
+/// (`award_vote::against_spot`), over a full season (six games or more) in
+/// FBS for the team he is still on. His team's ranking and a former winner's higher bar count as for the
 /// Heisman: real winners nearly all play for ranked teams, a defender's big
 /// numbers on a weak team do not win it, and back-to-back winners are rare
 /// (the Biletnikoff: Michael Crabtree 2007-08, Justin Blackmon 2010-11; from
 /// memory, to verify). Claude's weights, proposed, not confirmed.
-fn show_pick(
+fn award_field(
     w: &World,
     cs: &CollegeSeason,
     rank: &HashMap<usize, usize>,
     by_id: &HashMap<u32, usize>,
     award: &str,
     positions: &[crate::positions::Position],
-) -> Option<usize> {
+) -> Vec<usize> {
+    if !cs.on_engine {
+        // The stand-in keeps no stats: the season's play from the
+        // development step.
+        let mut field: Vec<(f64, u32, usize)> = w
+            .people
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| {
+                p.stage == Stage::College
+                    && positions.contains(&p.player.position)
+                    && p.last_role == Some(PlayingTime::Starter)
+                    && p.college.is_some_and(|c| w.programs[c].division == Division::FBS)
+            })
+            .map(|(i, p)| (p.last_performance.get().unwrap_or(0.0), p.player.id, i))
+            .collect();
+        field.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        return field.into_iter().map(|x| x.2).collect();
+    }
     let mut candidates: Vec<(u32, usize, usize, f64, f64, usize)> = cs
         .lines
         .iter()
@@ -3296,7 +3347,7 @@ fn show_pick(
         candidates.iter().map(|c| (positions[c.2], c.3, c.4, award_film_weight(positions[c.2]))).collect();
     let reads = super::award_vote::against_spot(&seasons, teams.len());
     let won = format!("Won the {award}");
-    candidates
+    let mut field: Vec<(f64, u32, usize)> = candidates
         .iter()
         .zip(reads)
         .map(|(&(id, i, _, _, _, prog), read)| {
@@ -3306,8 +3357,9 @@ fn show_pick(
             let former = w.people[i].notes.iter().any(|n| n.starts_with(&won));
             (read + team - if former { 1.0 } else { 0.0 }, id, i)
         })
-        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
-        .map(|(_, _, i)| i)
+        .collect();
+    field.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    field.into_iter().map(|x| x.2).collect()
 }
 
 /// One candidate's place in the Heisman vote: points (3 for a first-place
@@ -3510,8 +3562,8 @@ fn heisman_vote(
     (rows, reads)
 }
 
-/// The Heisman finalists, the ceremony, the awards show and All-America
-/// teams on their days (A25). The Heisman is voted (`heisman_vote`); the
+/// The position awards' finalists, the Heisman finalists, the ceremony and
+/// the awards show on their days (A25). The Heisman is voted (`heisman_vote`); the
 /// position awards are read from stats and film (Claude's pick).
 pub(crate) fn awards(w: &mut World, which: &'static str) {
     let Some(cs) = w.college.as_ref() else { return };
@@ -3588,43 +3640,53 @@ pub(crate) fn awards(w: &mut World, which: &'static str) {
             );
             w.college.as_mut().unwrap().awards.push(("Heisman Trophy", win.id, c));
         }
+        "position finalists" => {
+            let mut named: Vec<Finalists> = Vec::new();
+            let mut lines = Vec::new();
+            let mut linked = Vec::new();
+            for (award, positions, n) in POSITION_AWARDS {
+                let mut men = award_field(w, cs, &rank, &by_id, award, positions);
+                men.truncate(n);
+                men.sort_by(|&a, &b| w.people[a].name.cmp(&w.people[b].name).then(a.cmp(&b)));
+                if men.is_empty() {
+                    continue;
+                }
+                let mut names = Vec::new();
+                for &i in &men {
+                    let c = w.people[i].college.unwrap_or(0);
+                    names.push(format!("{} ({})", w.people[i].name, w.program_name(c)));
+                    linked.push((w.people[i].player.id, w.people[i].name.clone(), c));
+                }
+                lines.push(format!("{award}: {}", names.join(", ")));
+                named
+                    .push(Finalists { award: award.into(), ids: men.iter().map(|&i| w.people[i].player.id).collect() });
+            }
+            for f in &named {
+                for id in &f.ids {
+                    let i = by_id[id];
+                    let age = w.people[i].row_age();
+                    w.people[i].note(format!("A finalist for the {} at {age}.", f.award));
+                }
+            }
+            if !lines.is_empty() {
+                let text = format!("Position award finalists: {}.", lines.join("; "));
+                let mut e = Event::new(date, CalLevel::College, Kind::Award, Loudness::Small, text);
+                for (id, name, c) in &linked {
+                    e = e.person(*id, name).school_link(*c, w.program_name(*c));
+                }
+                w.calendar.post(e);
+            }
+            w.college.as_mut().unwrap().finalists = named;
+        }
         "show" => {
-            use crate::positions::Position::*;
-            let list: [(&'static str, &[crate::positions::Position]); 8] = [
-                ("Davey O'Brien Award", &[QB]),
-                ("Doak Walker Award", &[RB]),
-                ("Biletnikoff Award", &[WR]),
-                ("John Mackey Award", &[TE]),
-                ("Outland Trophy", &[OT, IOL, DT]),
-                ("Butkus Award", &[LB]),
-                ("Jim Thorpe Award", &[CB, S]),
-                ("Lou Groza Award", &[K]),
-            ];
+            // The winner comes from the finalists, on the whole season; a
+            // save from before the finalists had a day has none.
             let mut picks = Vec::new();
-            for (award, positions) in list {
-                let best = if cs.on_engine {
-                    show_pick(w, cs, &rank, &by_id, award, positions)
-                } else {
-                    // The stand-in keeps no stats: the season's play from
-                    // the development step.
-                    w.people
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, p)| {
-                            p.stage == Stage::College
-                                && positions.contains(&p.player.position)
-                                && p.last_role == Some(PlayingTime::Starter)
-                                && p.college.is_some_and(|c| w.programs[c].division == Division::FBS)
-                        })
-                        .max_by(|a, b| {
-                            a.1.last_performance
-                                .get()
-                                .unwrap_or(0.0)
-                                .total_cmp(&b.1.last_performance.get().unwrap_or(0.0))
-                        })
-                        .map(|(i, _)| i)
-                };
-                if let Some(i) = best {
+            for (award, positions, _) in POSITION_AWARDS {
+                let field = award_field(w, cs, &rank, &by_id, award, positions);
+                let named = cs.finalists.iter().find(|f| f.award == award);
+                let is_finalist = |i: &&usize| named.is_none_or(|f| f.ids.contains(&w.people[**i].player.id));
+                if let Some(&i) = field.iter().find(is_finalist).or(field.first()) {
                     picks.push((award, i));
                 }
             }
@@ -3847,7 +3909,7 @@ pub(crate) fn finish(w: &mut World) {
         let by_id: HashMap<u32, usize> = w.people.iter().enumerate().map(|(i, p)| (p.player.id, i)).collect();
         for (award, id, _) in awards {
             if let Some(&i) = by_id.get(&id) {
-                super::records::honor(w, i, year, None, Some(award));
+                super::records::honor(w, i, year, award);
             }
         }
         super::records::close_season(w);

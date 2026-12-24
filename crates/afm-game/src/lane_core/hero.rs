@@ -1469,7 +1469,7 @@ fn wall(c: &Ctx) -> (String, String, Vec<Value>, String) {
                 let score = hall.map_or(0.0, |_| 100.0)
                     + 30.0 * hn.awards.len() as f64
                     + 12.0 * hn.all_america.len() as f64
-                    + 2.0 * hn.all_conference as f64
+                    + 2.0 * hn.conference_worth()
                     + 20.0 * pro.len() as f64;
                 if score < 10.0 {
                     continue;
