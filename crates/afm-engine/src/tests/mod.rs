@@ -86,6 +86,7 @@ mod ground;
 mod ground_areas;
 mod ground_away;
 mod ground_campaign;
+mod ground_channels;
 mod ground_circuit;
 mod ground_clock;
 mod ground_eye;

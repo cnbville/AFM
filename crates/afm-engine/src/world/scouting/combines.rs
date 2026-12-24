@@ -12,8 +12,9 @@
 //! film of the ones it puts first and keeps the few whose film holds up.
 //! Either way the finds are leads and come in one letter.
 //!
-//! Your seat only: AI staffs get this channel with lane NR15. Every size
-//! here is the build's pick, proposed, not confirmed.
+//! Your seat's night; every AI staff in Division I reads the kids at the
+//! top of the same sheet when it builds its board (`ground::channels`,
+//! NR15). Every size here is the build's pick, proposed, not confirmed.
 
 use super::camp::{self, Flag};
 use super::dept::{self, Look};

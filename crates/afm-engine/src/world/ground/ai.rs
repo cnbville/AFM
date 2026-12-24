@@ -45,25 +45,14 @@ pub const CALL_GAP: i32 = 90;
 pub const ROAD_SHARE: [f64; 6] = [1.0, 1.0, 0.5, 0.35, 0.35, 0.35];
 /// An area a staff works is worth at least this share of its best one.
 pub const AREA_FLOOR: f64 = 0.1;
-/// A staff sends men only where its name draws at least this much (its
-/// footprint in the state, 0-1): real staffs work their region and the
-/// talent states they can win in, not every state with talent (minor bug
-/// 246's lesson). Proposed, not confirmed.
-pub const REACH_FLOOR: f64 = 0.15;
 /// The tape a kid (and his coach) sends to the schools near him, read by
 /// a staff with this chance times his exposure and how near it is (its
 /// region in his state), by talent class (FBS, FCS, Division II and the
 /// NAIA, Division III and junior colleges). Most small-college rosters are
-/// built from kids who reach out; an FBS staff watches little of it.
-/// Proposed, not confirmed.
+/// built from kids who reach out. FBS and FCS staffs hear from the kids who
+/// pick them instead, wherever they live (`channels`, national recruiting
+/// NR15). Proposed, not confirmed.
 pub const SENT_TAPE: [f64; 4] = [0.3, 0.6, 1.2, 1.6];
-/// A program this big works the country: the richest talent areas at its
-/// level are always on its plan, wherever its name draws (Notre Dame,
-/// Alabama and Ohio State in Texas, Florida and Georgia). Proposed, not
-/// confirmed (the G9 world check, 2026-11-17).
-pub const NATIONAL_PRESTIGE: f64 = 0.8;
-/// How many of the richest areas a national program always works.
-pub const NATIONAL_AREAS: usize = 5;
 /// A second man goes into an area worth this many times the last one
 /// picked (the AI's answer to an area that matters: GR65).
 pub const SECOND_MAN: f64 = 3.0;
@@ -200,6 +189,12 @@ pub struct Ai {
     /// month it was counted for (year × 12 + month).
     pub crowd: Vec<(u32, u16)>,
     pub crowd_month: i32,
+    /// The national schools each staff stops at in the spring, off its map
+    /// (program, school), by program, best first (NR15, `plan`).
+    pub stops: Vec<(u32, u32)>,
+    /// The satellite camps the staffs work this June and the last two
+    /// (`channels`), sorted by host, date and program.
+    pub satellites: Vec<super::channels::Satellite>,
 }
 
 /// A holder as a key's low half.
@@ -294,6 +289,26 @@ fn new_tie(start: f32, d: Date) -> Tie {
     t
 }
 
+/// A high school coach who played for a college man calls him: their tie is
+/// a tree's (`standing::TREE`: he trusts the man who coached him), never
+/// under it again while they are in touch (national recruiting NR15).
+pub(crate) fn old_player(w: &mut World, man: u32, coach: u32, d: Date) {
+    let t = w
+        .ground
+        .ai
+        .ties
+        .0
+        .entry(tie_key(coach, Holder::Coach(man)))
+        .or_insert_with(|| new_tie(standing::TREE, d.add(-1)));
+    if t.points < standing::TREE {
+        let known = new_tie(standing::TREE, d.add(-1));
+        t.points = known.points;
+        t.met = t.met.min(known.met);
+        t.known = Some(t.known.map_or(d.add(-2 * 365), |k| k.min(d.add(-2 * 365))));
+        t.contacts = t.contacts.max(known.contacts);
+    }
+}
+
 /// Whether the program is the AI's to play: it plays this year and isn't
 /// your seat's.
 pub fn ai_program(w: &World, prog: usize) -> bool {
@@ -385,6 +400,27 @@ fn star_counts(w: &World) -> Vec<[u16; 6]> {
     t
 }
 
+/// Each area's recruits by stars, from its schools'.
+fn by_stars(counts: &[[u16; 6]], by_area: &[Vec<usize>]) -> Vec<[f64; 6]> {
+    by_area
+        .iter()
+        .map(|schools| {
+            let mut v = [0.0; 6];
+            for &h in schools {
+                for (x, &n) in v.iter_mut().zip(&counts[h]) {
+                    *x += f64::from(n);
+                }
+            }
+            v
+        })
+        .collect()
+}
+
+/// Each area's recruits of the last four classes, by stars.
+pub(super) fn area_stars(w: &World) -> Vec<[f64; 6]> {
+    by_stars(&star_counts(w), &super::areas::schools_by_area(w))
+}
+
 fn talent(counts: &[u16; 6], class: usize) -> f32 {
     1.0 + counts.iter().zip(TALENT[class].iter()).map(|(&n, &v)| n as f32 * v).sum::<f32>()
 }
@@ -395,104 +431,162 @@ fn men(w: &World, prog: usize) -> Vec<usize> {
     road::men(w, prog)
 }
 
-/// Plans every AI staff's areas for the season: each area is worth the
-/// talent its schools control at the staff's level times where the
-/// program's name draws (its footprint in the state: where it can win
-/// kids, from its region, its national reach and its pipelines); a
-/// program at `NATIONAL_PRESTIGE` also always works the
-/// `NATIONAL_AREAS` richest areas at its level. Each man
-/// takes up to three areas (`staff::beats::PER_MAN`), the one he has the
-/// most ties in first; an area worth `SECOND_MAN` times the last one picked
-/// gets a second man.
+/// Plans every AI staff's areas for the season (national recruiting NR15,
+/// the coordinator's map of NR1 for every staff): an area is worth the
+/// talent its schools sent out in the last four classes at the staff's
+/// level times the program's pull there (`staff::pull::Everyone`: its name
+/// against the school a kid of those stars usually signs with, the miles,
+/// home and its footprint), so a name works the talent it can win wherever
+/// it is and a smaller school the region past its own state. The staff
+/// flies to as many far areas as a week's road money pays for, best first;
+/// its own area is always on the map. Each man takes up to three areas
+/// (`staff::beats::PER_MAN`), the one he has the most ties in first; an
+/// area worth `SECOND_MAN` times the last one picked gets a second man. A
+/// national power school far away and off the map, worth as much alone as
+/// the last area on it, is a spring stop (NR2).
 pub(crate) fn plan(w: &mut World) {
+    use rayon::prelude::*;
     let counts = star_counts(w);
     let by_area = super::areas::schools_by_area(w);
     let n_areas = by_area.len();
-    let mut area_talent: Vec<[f32; 4]> = vec![[0.0; 4]; n_areas];
+    let table = super::areas::table();
+    let stars = by_stars(&counts, &by_area);
     let mut order: Vec<Vec<Vec<u32>>> = vec![vec![Vec::new(); n_areas]; 4];
     for (a, schools) in by_area.iter().enumerate() {
-        for class in 0..4 {
+        for (class, o) in order.iter_mut().enumerate() {
             let mut v: Vec<(f32, u32)> = schools.iter().map(|&h| (talent(&counts[h], class), h as u32)).collect();
-            area_talent[a][class] = v.iter().map(|x| x.0).sum();
             v.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
-            order[class][a] = v.into_iter().map(|x| x.1).collect();
+            o[a] = v.into_iter().map(|x| x.1).collect();
         }
     }
-    let national: Vec<Vec<u16>> = (0..4)
-        .map(|class| {
-            let mut v: Vec<(f32, u16)> = (0..n_areas).map(|a| (area_talent[a][class], a as u16)).collect();
-            v.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
-            v.into_iter().take(NATIONAL_AREAS).map(|x| x.1).collect()
+    let read = super::staff::pull::Everyone::read(w);
+    let powers: Vec<usize> = (0..w.high_schools.len()).filter(|&h| super::power::is_power(w, h)).collect();
+    // Read on all cores, in program order.
+    let wr: &World = w;
+    let planned: Vec<Plan> = (0..wr.programs.len())
+        .into_par_iter()
+        .map(|prog| {
+            if ai_program(wr, prog) {
+                plan_one(wr, prog, &read, &stars, &counts, &by_area, table, &powers)
+            } else {
+                Default::default()
+            }
         })
         .collect();
-    let table = super::areas::table();
-    let mut beats: Vec<Beat> = Vec::new();
-    for prog in 0..w.programs.len() {
-        if !ai_program(w, prog) {
-            continue;
-        }
-        let p = &w.programs[prog];
-        let class = class_of(p.division);
-        let mut val: Vec<(f64, u16)> = (0..n_areas)
-            .map(|a| {
-                let st = table[a].state.min(50);
-                let f = p.footprint[st];
-                let v = if f >= REACH_FLOOR { area_talent[a][class] as f64 * f } else { 0.0 };
-                (v, a as u16)
-            })
-            .filter(|x| x.0 > 0.0)
-            .collect();
-        val.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
-        let top = val.first().map_or(0.0, |x| x.0);
-        val.retain(|x| x.0 >= AREA_FLOOR * top);
-        let ms = men(w, prog);
-        if ms.is_empty() {
-            continue;
-        }
-        let slots = ms.len() * super::staff::beats::PER_MAN;
-        // A national program's richest areas first, then the rest by value.
-        let mut picks: Vec<u16> = if p.prestige >= NATIONAL_PRESTIGE { national[class].clone() } else { Vec::new() };
-        for x in &val {
-            if picks.len() >= slots {
-                break;
-            }
-            if !picks.contains(&x.1) {
-                picks.push(x.1);
-            }
-        }
-        // A second man where an area matters most.
-        let last = val.iter().rev().find(|x| picks.contains(&x.1)).map_or(0.0, |x| x.0);
-        let extra: Vec<u16> = val.iter().take_while(|x| x.0 >= SECOND_MAN * last && last > 0.0).map(|x| x.1).collect();
-        for a in extra {
-            if picks.len() < slots + ms.len() {
-                picks.push(a);
-            }
-        }
-        // Each area to the man with the most ties in it and room left.
-        let mut rows: Vec<Beat> =
-            ms.iter().map(|&m| Beat { prog: prog as u32, man: m as u32, areas: Vec::new() }).collect();
-        for a in picks {
-            let schools = &by_area[a as usize];
-            let mut best: Option<(f64, usize)> = None;
-            for (k, &m) in ms.iter().enumerate() {
-                if rows[k].areas.len() > super::staff::beats::PER_MAN || rows[k].areas.contains(&a) {
-                    continue;
-                }
-                let ties = w.coaches[m].ties_at(|h| schools.binary_search(&h).is_ok());
-                let s = ties - 0.4 * rows[k].areas.len() as f64 - if Some(m) == p.head_coach { 1.0 } else { 0.0 };
-                if best.is_none_or(|b| s > b.0) {
-                    best = Some((s, k));
-                }
-            }
-            if let Some((_, k)) = best {
-                rows[k].areas.push(a);
-            }
-        }
-        beats.extend(rows.into_iter().filter(|r| !r.areas.is_empty()));
+    let mut beats = Vec::new();
+    let mut stops = Vec::new();
+    for (b, s) in planned {
+        beats.extend(b);
+        stops.extend(s);
     }
     w.ground.ai.beats = beats;
+    w.ground.ai.stops = stops;
     w.ground.ai.order = order;
     w.ground.ai.planned = w.dates.season;
+}
+
+/// One staff's areas, and its spring stops (program, school).
+type Plan = (Vec<Beat>, Vec<(u32, u32)>);
+
+/// One staff's areas and spring stops (`plan`).
+#[allow(clippy::too_many_arguments)]
+fn plan_one(
+    w: &World,
+    prog: usize,
+    read: &super::staff::pull::Everyone,
+    stars: &[[f64; 6]],
+    counts: &[[u16; 6]],
+    by_area: &[Vec<usize>],
+    table: &[super::areas::Area],
+    powers: &[usize],
+) -> Plan {
+    let p = &w.programs[prog];
+    let ms = men(w, prog);
+    if ms.is_empty() {
+        return Default::default();
+    }
+    let campus = super::areas::campus(w, prog);
+    let own = super::areas::area_for(p.state, "", campus);
+    let mut val: Vec<(f64, u16)> = (0..table.len())
+        .map(|a| (read.worth(w, prog, &stars[a], table[a].state, table[a].center), a as u16))
+        .filter(|x| x.0 > 0.0)
+        .collect();
+    val.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
+    let top = val.first().map_or(0.0, |x| x.0);
+    let mut flights = road::purse(w, prog, &[]).flights;
+    val.retain(|x| {
+        if x.0 < AREA_FLOOR * top {
+            return false;
+        }
+        if !super::areas::trip(campus, table[x.1 as usize].center).flight() {
+            return true;
+        }
+        let fly = flights > 0;
+        flights = flights.saturating_sub(1);
+        fly
+    });
+    let slots = ms.len() * super::staff::beats::PER_MAN;
+    let mut picks: Vec<u16> = vec![own];
+    for x in &val {
+        if picks.len() >= slots {
+            break;
+        }
+        if !picks.contains(&x.1) {
+            picks.push(x.1);
+        }
+    }
+    let last = val.iter().rev().find(|x| picks.contains(&x.1)).map_or(0.0, |x| x.0);
+    // The national schools off the map worth a spring stop, best first.
+    let mut stops: Vec<(f64, u32)> = powers
+        .iter()
+        .filter_map(|&h| {
+            let s = &w.high_schools[h];
+            let at = super::areas::school_place(w, h);
+            if picks.contains(&s.ground_area) || !super::areas::trip(campus, at).flight() {
+                return None;
+            }
+            let v = read.worth(w, prog, &counts[h].map(f64::from), s.state, at);
+            (last > 0.0 && v >= last).then_some((v, h as u32))
+        })
+        .collect();
+    stops.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
+    // A second man where an area matters most.
+    let extra: Vec<u16> = val.iter().take_while(|x| x.0 >= SECOND_MAN * last && last > 0.0).map(|x| x.1).collect();
+    for a in extra {
+        if picks.len() < slots + ms.len() {
+            picks.push(a);
+        }
+    }
+    // Each area to the man with the most ties in it and room left.
+    let mut rows: Vec<Beat> =
+        ms.iter().map(|&m| Beat { prog: prog as u32, man: m as u32, areas: Vec::new() }).collect();
+    for a in picks {
+        let schools = &by_area[a as usize];
+        let mut best: Option<(f64, usize)> = None;
+        for (k, &m) in ms.iter().enumerate() {
+            if rows[k].areas.len() > super::staff::beats::PER_MAN || rows[k].areas.contains(&a) {
+                continue;
+            }
+            let ties = w.coaches[m].ties_at(|h| schools.binary_search(&h).is_ok());
+            let s = ties - 0.4 * rows[k].areas.len() as f64 - if Some(m) == p.head_coach { 1.0 } else { 0.0 };
+            if best.is_none_or(|b| s > b.0) {
+                best = Some((s, k));
+            }
+        }
+        if let Some((_, k)) = best {
+            rows[k].areas.push(a);
+        }
+    }
+    rows.retain(|r| !r.areas.is_empty());
+    (rows, stops.into_iter().map(|x| (prog as u32, x.1)).collect())
+}
+
+/// A program's spring stops, best first (`Ai::stops`).
+pub fn stops_of(w: &World, prog: usize) -> &[(u32, u32)] {
+    let b = &w.ground.ai.stops;
+    let a = b.partition_point(|x| (x.0 as usize) < prog);
+    let z = b.partition_point(|x| (x.0 as usize) <= prog);
+    &b[a..z]
 }
 
 /// A program's beats.
@@ -576,6 +670,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if (m, day) == (2, 1) || (m, day) == (5, 20) {
         kids(w, d);
     }
+    // The people who find kids away from the road (NR15).
+    super::channels::day(w, d);
 }
 
 /// Whether a man works this day: three of five school days in the spring
@@ -641,6 +737,21 @@ fn road_day(w: &mut World, win: Window, d: Date) {
             }
         }
         if b.areas.is_empty() {
+            continue;
+        }
+        // A national school off the map: a day's flight there in the spring
+        // (NR2), one stop a man.
+        if win == Window::Spring
+            && let Some(&(_, h)) = stops_of(w, prog).get(k)
+            && let Some(Who::Coach(c)) = people::head_coach_of(w, h as usize)
+            && w.ground
+                .ai
+                .ties
+                .0
+                .get(&tie_key(c, Holder::Program(prog as u32)))
+                .is_none_or(|t| t.last.days_to(d) >= super::power::STOP_GAP)
+        {
+            contact(w, prog, man, c, false, d);
             continue;
         }
         let week = d.0.div_euclid(7) as usize;

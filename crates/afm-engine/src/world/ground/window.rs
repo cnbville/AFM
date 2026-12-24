@@ -206,13 +206,7 @@ fn calendar(w: &World, i: usize, d: Date, until: Date, invited: Option<&[(usize,
     };
     let mut v: Vec<Event> = Vec::new();
     let yours = times::camp_yours(w);
-    let in_state: Vec<usize> = w
-        .programs
-        .iter()
-        .enumerate()
-        .filter(|(j, g)| g.state == p.home_state && times::camp_host_ok(g) && Some(*j) != yours)
-        .map(|(j, _)| j)
-        .collect();
+    let june = crate::world::scouting::camp::June::read(w, yours);
     let mut owned: Option<Vec<(usize, f64)>> = None;
     for y in d.year()..=until.year() {
         for stop in combines::stops(y) {
@@ -243,13 +237,12 @@ fn calendar(w: &World, i: usize, d: Date, until: Date, invited: Option<&[(usize,
             v.push(ev(yours_day, Kind::YourCamp, yours));
         }
         // June's camps: the first he goes to.
-        let june = Date::ymd(y, 6, 1);
         for k in 0..30 {
-            let day = june.add(k);
+            let day = Date::ymd(y, 6, 1).add(k);
             if day <= d || day > until {
                 continue;
             }
-            if let Some(h) = times::camp_host(w, p, day, yours, &in_state) {
+            if let Some(h) = times::camp_host(w, p, day, &june) {
                 v.push(ev(day, Kind::Camp(h), Some(h)));
                 break;
             }

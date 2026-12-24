@@ -33,10 +33,10 @@
 //! - The men of your tree who coach at a junior college call too, about
 //!   their program's movers (lane NR3 left them here).
 //!
-//! Your seat only: the AI's staffs already weigh a mover's coach through
-//! his visibility (`recruiting::recruit_visibility`), and the AI on these
-//! channels is lane NR15's. The sizes are the build's picks (proposed, not
-//! confirmed).
+//! Your seat's calls; the AI's staffs hear of a mover from the junior
+//! college coaches whose players they have (`ground::channels`, NR15), and
+//! weigh his coach through his visibility (`recruiting::recruit_visibility`).
+//! The sizes are the build's picks (proposed, not confirmed).
 
 use super::leads::{self, How, Lead, Said};
 use super::people::{self, Holder, Who};

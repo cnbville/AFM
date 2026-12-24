@@ -29,7 +29,7 @@
 
 mod calls;
 mod campus;
-mod coaches;
+pub(crate) mod coaches;
 pub mod eye;
 mod visit;
 
