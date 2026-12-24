@@ -740,7 +740,11 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
         .collect();
     // Board flags.
     let b = &w.scouting.board;
-    let our_rank = b.order.iter().position(|&x| x == id);
+    let our_rank = if matches!(p.stage, Stage::Declared | Stage::College) {
+        board::yours(w).iter().position(|&x| x == id)
+    } else {
+        None
+    };
     let public_rank = if matches!(p.stage, Stage::Declared | Stage::College) {
         board::public_ranks(w).get(&id).copied()
     } else {
@@ -1514,6 +1518,9 @@ pub fn draft_board(w: &World) -> Reply {
     let t = my_club(w)?;
     let grades = board::seat_grades(w);
     let order = board::ordered(w, &grades);
+    // Where your staff has each man, for the ones you moved.
+    let staff: HashMap<u32, usize> =
+        board::staff_order(&grades).into_iter().enumerate().map(|(k, id)| (id, k + 1)).collect();
     let public = board::public_ranks(w);
     let teams = afm_engine::world::franchise::active_teams_in(w, w.year).len().max(1);
     let b = &w.scouting.board;
@@ -1525,7 +1532,7 @@ pub fn draft_board(w: &World) -> Reply {
     let best_mock = &w.scouting.public.best_mock;
     let rows: Vec<Value> = order
         .iter()
-        .take(400)
+        .take(board::DEPTH)
         .enumerate()
         .filter_map(|(k, &id)| {
             let i = sc::place(w, id)?;
@@ -1538,6 +1545,8 @@ pub fn draft_board(w: &World) -> Reply {
             r["grade_words"] = json!(board::round_words(tier));
             r["public"] = json!(pub_rank.map(|x| x + 1));
             r["limb"] = json!(board::limb(k, pub_rank));
+            r["moved"] = json!(b.grade_of(id).is_some());
+            r["staff_rank"] = json!(staff.get(&id));
             r["dnd"] = json!(b.dnd.iter().find(|x| x.0 == id).map(|x| x.1.clone()));
             r["pfa"] = json!(b.pfa.iter().any(|x| x.0 == id));
             r["lists"] = json!(w.scouting.predraft.lists.iter().filter(|x| x.0 == id).map(|x| x.1).collect::<Vec<_>>());
@@ -1594,7 +1603,6 @@ fn board_move(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     if !grades.contains_key(&id) {
         return Err("He isn't on your board.".into());
     }
-    let mut order = board::ordered(w, &grades);
     w.scouting.board.for_year(year);
     if let Some(tier) = args.get("tier").and_then(Value::as_u64) {
         let b = &mut w.scouting.board;
@@ -1602,12 +1610,11 @@ fn board_move(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
         b.tiers.push((id, (tier as u8).clamp(1, 8)));
     }
     if let Some(to) = args.get("to").and_then(Value::as_u64) {
-        order.retain(|&x| x != id);
-        let to = (to as usize).saturating_sub(1).min(order.len());
-        order.insert(to, id);
-        // Your order is kept for the top 400.
-        order.truncate(400);
-        w.scouting.board.order = order;
+        board::place(w, id, (to as usize).saturating_sub(1))?;
+    }
+    // Back to where your staff's reports have him.
+    if args.get("back").and_then(Value::as_bool) == Some(true) {
+        w.scouting.board.set_grade(id, None);
     }
     Ok(())
 }

@@ -505,7 +505,7 @@ screens.draftboard = async () => {
         g = `<tr class="group sc-tierrow ${scTierClass(r.tier)}"><td colspan="9"><b class="st-wide">${esc(n)}</b> <span>${esc(sub)}</span></td></tr>`;
         last = r.tier;
       }
-      const marks = (r.lists || []).map((l) => `<span class="sc-mk" title="${SC_LISTS[l]}">${SC_LIST_SHORT[l]}</span>`).join("") + (r.pfa ? '<span class="sc-mk pfa" title="Priority free agent">PFA</span>' : "");
+      const marks = (r.moved ? `<span class="sc-mk" title="You moved him: your staff has him No. ${r.staff_rank}">You</span>` : "") + (r.lists || []).map((l) => `<span class="sc-mk" title="${SC_LISTS[l]}">${SC_LIST_SHORT[l]}</span>`).join("") + (r.pfa ? '<span class="sc-mk pfa" title="Priority free agent">PFA</span>' : "");
       return `${g}<tr class="${r.taken ? "sc-gone" : ""} ${r.dnd ? "sc-dnd" : ""} ${selRow && selRow.id === r.id ? "sc-on" : ""}" data-sc-sel="${r.id}">
         <td><b class="st-cond sc-rank">${r.rank}</b></td>
         <td class="l">${scName(r.id, r.name)}<small class="sc-sub">${esc(r.pos)} · ${esc(r.school)} · ${esc(r.class)}</small></td>
@@ -556,6 +556,7 @@ async function scBoardSide(r, x) {
     <div class="sc-side-sec"><span class="st-label">Your call</span>
       <div class="sc-row2">${stMenu(`data-act="sc-tier" data-id="${r.id}" aria-label="Tier"`, tiers.map((t, i) => [i + 1, `${t[0]} · ${t[1]}`]), r.tier)}
       <button class="st-btn small glass" data-act="sc-moveto" data-id="${r.id}" data-rank="${r.rank}">Move to…</button></div>
+      ${r.moved ? `<div class="sc-row2"><span class="sc-dim">You put him here. Your staff has him No. ${r.staff_rank}.</span><button class="st-btn small glass" data-act="sc-moveback" data-id="${r.id}">Back to No. ${r.staff_rank}</button></div>` : ""}
       <div class="sc-toggles">${lists}
         ${stToggle(`class="row small" data-act="sc-dnd" data-id="${r.id}" data-on="${r.dnd ? 0 : 1}"`, r.dnd, `Do not draft${r.dnd ? ` <small>${esc(r.dnd)}</small>` : ""}`)}
         ${stToggle(`class="row small" data-act="sc-pfa" data-id="${r.id}" data-on="${r.pfa ? 0 : 1}"`, r.pfa, "Priority free agent if he goes undrafted")}</div>
@@ -887,11 +888,12 @@ document.addEventListener("click", async (ev) => {
       case "sc-pick": S.keep["sc-board"].sel = id; scTabTo("sc-boardtab", "The board"); render(); break;
       case "sc-move": if (await scDo("board_move", { id, to: Number(d.to) })) scRedraw(); break;
       case "sc-moveto": {
-        const v = await ask("Move him on your board", { value: d.rank, ok: "Move", note: "The rank he should have. Everyone below moves down one." });
+        const v = await ask("Move him on your board", { value: d.rank, ok: "Move", note: "The rank he should have. He keeps the grade that goes with it, and new reports still move everyone else." });
         const to = Number(v);
         if (v && to >= 1 && (await scDo("board_move", { id, to }, `Moved to No. ${to}.`))) scRedraw();
         break;
       }
+      case "sc-moveback": if (await scDo("board_move", { id, back: true }, "Back where your staff has him.")) scRedraw(); break;
       case "sc-list": if (await scDo("board_list", { id, list: Number(d.list), on: d.on === "1" }, d.on === "1" ? `Added to ${SC_LISTS[Number(d.list)].toLowerCase()}.` : "Taken off the list.")) scRedraw(); break;
       case "sc-listadd": {
         const sel = document.querySelector(`[data-sc-add="${d.list}"]`);

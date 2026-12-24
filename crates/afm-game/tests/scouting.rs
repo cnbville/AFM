@@ -74,6 +74,13 @@ fn an_nfl_war_room_runs_the_draft() {
     // Move the tenth to the top and put a player on the visit list.
     let board = ok(&mut g, "board_move", json!({ "id": tenth, "to": 1 }));
     assert_eq!(board["rows"][0]["id"].as_u64(), Some(tenth));
+    // Only he moved: the rest stand where the staff has them, and he can
+    // go back.
+    let moved = |b: &Value| b["rows"].as_array().unwrap().iter().filter(|r| r["moved"] == json!(true)).count();
+    assert_eq!((moved(&board), board["rows"][0]["staff_rank"].as_u64()), (1, Some(10)));
+    let back = ok(&mut g, "board_move", json!({ "id": tenth, "back": true }));
+    assert_eq!((moved(&back), back["rows"][9]["id"].as_u64()), (0, Some(tenth)));
+    ok(&mut g, "board_move", json!({ "id": tenth, "to": 1 }));
     ok(&mut g, "board_list", json!({ "id": top, "list": 0, "on": true }));
     ok(&mut g, "follow", json!({ "id": top, "why": "Watch his pro day" }));
     // His file: ranges, looks with who took them, character in words.

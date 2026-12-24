@@ -742,7 +742,7 @@ fn followed(w: &World) -> Vec<usize> {
     if let Some(c) = &w.career {
         ids.extend(c.notes.iter().filter(|(_, l)| !l.is_empty()).map(|x| x.0));
     }
-    ids.extend(w.scouting.board.order.iter().take(300).copied());
+    ids.extend(afm_engine::world::scouting::board::yours(w).into_iter().take(300));
     ids.sort_unstable();
     ids.dedup();
     ids.into_iter().filter_map(|id| views::person_index(w, id)).filter(|&k| w.people[k].stage != Stage::Done).collect()

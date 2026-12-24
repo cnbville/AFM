@@ -1991,14 +1991,12 @@ pub fn settle(w: &mut World, meeting: usize, id: u32, side: u8) -> Result<String
     match staff {
         Staff::Club(_) => {
             let g = super::board::seat_grades(w);
-            let mut order = super::board::ordered(w, &g);
-            if let Some(k) = order.iter().position(|&x| x == id) {
-                order.remove(k);
-                let to = (k as f64 - 3.0 * shift).round().clamp(0.0, order.len() as f64) as usize;
-                order.insert(to, id);
-                let year = super::public::draft_year(w);
-                w.scouting.board.for_year(year);
-                w.scouting.board.order = order;
+            if let Some(k) = super::board::ordered(w, &g).iter().position(|&x| x == id) {
+                let to = (k as f64 - 3.0 * shift).round().max(0.0) as usize;
+                // Between the two is where your staff has him already.
+                if to != k {
+                    super::board::place(w, id, to)?;
+                }
             }
         }
         Staff::Program(_) => {

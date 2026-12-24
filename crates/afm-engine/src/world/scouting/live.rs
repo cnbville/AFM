@@ -348,12 +348,13 @@ fn refused(w: &mut World, l: &mut LiveDraft, i: usize, pk: u32) {
     l.run.swaps.push((buyer, l.team, pk, format!("pick {} for {name}'s rights", s + 1), None));
 }
 
-/// Your staff's pick: the first man left in the order you set on your board
-/// (your word), and past it the man your front office values most at this
-/// pick, as every other club's draft room reads him: its board, his
-/// position's worth and your needs at this pick (`recruiting::draft_value`),
-/// so it drafts a backup quarterback over a starter's job only as a club
-/// would, never by grade alone.
+/// Your staff's pick: the man at the top of what's left on your board when
+/// you moved him up there yourself (your word), otherwise the man your front
+/// office values most at this pick, as every other club's draft room reads
+/// him: its board, with your grade of a man you moved, his position's worth
+/// and your needs at this pick (`recruiting::draft_value`), so it drafts a
+/// backup quarterback over a starter's job only as a club would, never by
+/// grade alone.
 pub fn staff_choice(w: &World, l: &LiveDraft) -> Option<u32> {
     let pick = l.run.next;
     let board = &w.scouting.board;
@@ -362,18 +363,27 @@ pub fn staff_choice(w: &World, l: &LiveDraft) -> Option<u32> {
         if board.is_dnd(id) {
             return None;
         }
-        recruiting::draft_value(w, &l.run, l.team, i, pick).map(|v| (id, v.0))
+        // How far your grade of him is over (or under) your staff's.
+        recruiting::draft_value(w, &l.run, l.team, i, pick).map(|v| {
+            let over = board.grade_of(id).map_or(0.0, |g| g - v.3);
+            (id, v.0 + over, over)
+        })
     };
-    for &id in &board.order {
-        if let Some(&(i, _)) = l.run.pool.iter().find(|x| w.people[x.0].player.id == id)
-            && value(i).is_some()
+    let left: std::collections::HashMap<u32, usize> =
+        l.run.pool.iter().map(|&(i, _)| (w.people[i].player.id, i)).collect();
+    if !board.moved.is_empty() {
+        let top = super::board::ordered(w, &grades(w, l)).into_iter().find_map(|id| value(left[&id]));
+        if let Some((id, _, over)) = top
+            && over > 0.0
         {
             return Some(id);
         }
     }
     recruiting::candidates(&l.run, l.team)
         .into_iter()
-        .filter_map(|k| value(l.run.pool[k].0))
+        .map(|k| l.run.pool[k].0)
+        .chain(board.moved.iter().filter_map(|x| left.get(&x.0).copied()))
+        .filter_map(value)
         .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
         .or_else(|| l.run.pool.iter().find_map(|&(i, _)| value(i)))
         .map(|x| x.0)

@@ -27,10 +27,16 @@ pub struct SeatBoard {
     /// The draft this board is for.
     #[serde(default)]
     pub year: i32,
-    /// Your order (player ids, best first). Players not in it follow in
-    /// your director's order.
-    #[serde(default)]
-    pub order: Vec<u32>,
+    /// The men you moved (player id, your grade of him on the draft's
+    /// scale: the one his place on your board went with the day you moved
+    /// him). Everyone else stands at your staff's grade, so a new report
+    /// moves him and never the men you placed ([`place`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moved: Vec<(u32, f64)>,
+    /// A save from before 2026-12-24 kept the board's top 400 as they stood
+    /// at your last move; read once as the file loads ([`thaw`]).
+    #[serde(default, rename = "order", skip_serializing_if = "Vec::is_empty")]
+    pub(crate) frozen: Vec<u32>,
     /// Tiers you set by hand (player id, tier 1-8).
     #[serde(default)]
     pub tiers: Vec<(u32, u8)>,
@@ -56,6 +62,17 @@ impl SeatBoard {
 
     pub fn tier_of(&self, id: u32) -> Option<u8> {
         self.tiers.iter().find(|x| x.0 == id).map(|x| x.1)
+    }
+
+    /// Your own grade of a man you moved.
+    pub fn grade_of(&self, id: u32) -> Option<f64> {
+        self.moved.iter().find(|x| x.0 == id).map(|x| x.1)
+    }
+
+    /// Sets your grade of a man, or gives him back to your staff's.
+    pub fn set_grade(&mut self, id: u32, grade: Option<f64>) {
+        self.moved.retain(|x| x.0 != id);
+        self.moved.extend(grade.map(|g| (id, g)));
     }
 
     pub fn is_dnd(&self, id: u32) -> bool {
@@ -111,18 +128,137 @@ pub fn limb(ours: usize, public: Option<usize>) -> i8 {
     if d.unsigned_abs() as f64 >= (12.0f64).max((r as f64 * 0.35).round()) { if d > 0 { 1 } else { -1 } } else { 0 }
 }
 
-/// Your board in order: (player id, your club's grade on the aligned scale)
-/// for every prospect the club has a file on or the public ranks, your own
-/// moves first, then the director's order.
-pub fn ordered(w: &World, grades: &HashMap<u32, f64>) -> Vec<u32> {
+/// How deep your board's page goes.
+pub const DEPTH: usize = 400;
+
+/// How far past the men beside him a man placed first or last is graded.
+const CLEAR: f64 = 1.0;
+
+/// Best grade first, the lower id at the same grade.
+fn by_grade(a: &(u32, f64), b: &(u32, f64)) -> std::cmp::Ordering {
+    b.1.total_cmp(&a.1).then(a.0.cmp(&b.0))
+}
+
+/// Your board before a move of yours: every prospect your club has a file
+/// on or the public ranks, in your staff's order.
+pub fn staff_order(grades: &HashMap<u32, f64>) -> Vec<u32> {
+    let mut v: Vec<(u32, f64)> = grades.iter().map(|(&k, &g)| (k, g)).collect();
+    v.sort_unstable_by(by_grade);
+    v.into_iter().map(|x| x.0).collect()
+}
+
+/// Your board with the grade each man stands at: yours for a man you moved
+/// for this draft, your staff's for everyone else.
+fn stacked(w: &World, grades: &HashMap<u32, f64>) -> Vec<(u32, f64)> {
     let b = &w.scouting.board;
-    let mut dir: Vec<(u32, f64)> = grades.iter().map(|(&k, &v)| (k, v)).collect();
-    dir.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    let mut out: Vec<u32> = b.order.iter().copied().filter(|id| grades.contains_key(id)).collect();
-    for (id, _) in dir {
-        if !out.contains(&id) {
-            out.push(id);
+    let mut all = grades.clone();
+    if b.year == super::public::draft_year(w) {
+        for &(id, g) in &b.moved {
+            all.entry(id).and_modify(|x| *x = g);
         }
+    }
+    let mut v: Vec<(u32, f64)> = all.into_iter().collect();
+    v.sort_unstable_by(by_grade);
+    v
+}
+
+/// Your board in order: your staff's grades (`seat_grades`), and the men
+/// you moved at the grade you put them at.
+pub fn ordered(w: &World, grades: &HashMap<u32, f64>) -> Vec<u32> {
+    stacked(w, grades).into_iter().map(|x| x.0).collect()
+}
+
+/// Your board as it stands today, as deep as its page (`DEPTH`); empty
+/// when you don't run an NFL club.
+pub fn yours(w: &World) -> Vec<u32> {
+    let mut v = ordered(w, &seat_grades(w));
+    v.truncate(DEPTH);
+    v
+}
+
+/// You put a man at a place on your board (0 the top). Only he gets a
+/// grade of yours, halfway between the men he now stands between; the rest
+/// stay at your staff's, so the next report still moves them.
+pub fn place(w: &mut World, id: u32, to: usize) -> Result<(), String> {
+    let grades = seat_grades(w);
+    if !grades.contains_key(&id) {
+        return Err("He isn't on your board.".into());
+    }
+    let mut v = stacked(w, &grades);
+    let from = v.iter().position(|x| x.0 == id).unwrap_or(0);
+    v.remove(from);
+    let to = to.min(v.len());
+    // Two men at one grade have no room between them: he goes past both,
+    // the way he was moving.
+    let (mut above, mut below) = (to.checked_sub(1), Some(to).filter(|&k| k < v.len()));
+    while let (Some(a), Some(b)) = (above, below)
+        && v[a].1 <= v[b].1
+    {
+        if to <= from {
+            above = a.checked_sub(1);
+        } else {
+            below = Some(b + 1).filter(|&k| k < v.len());
+        }
+    }
+    let grade = match (above.map(|k| v[k].1), below.map(|k| v[k].1)) {
+        (Some(a), Some(b)) => (a + b) / 2.0,
+        (None, Some(b)) => b + CLEAR,
+        (Some(a), None) => a - CLEAR,
+        (None, None) => grades[&id],
+    };
+    let year = super::public::draft_year(w);
+    w.scouting.board.for_year(year);
+    w.scouting.board.set_grade(id, Some(grade));
+    Ok(())
+}
+
+/// A save from before 2026-12-24 froze the board's top 400 at your last
+/// move and never said which man you moved. The most men who still stand in
+/// your staff's order among themselves go back to your staff's grades; the
+/// rest keep their place as moves of yours, so the board reads the same.
+pub(crate) fn thaw(w: &mut World) {
+    let frozen = std::mem::take(&mut w.scouting.board.frozen);
+    if frozen.is_empty() || w.scouting.board.year != super::public::draft_year(w) {
+        return;
+    }
+    let grades = seat_grades(w);
+    let v: Vec<(u32, f64)> = frozen.iter().filter_map(|id| grades.get(id).map(|&g| (*id, g))).collect();
+    w.scouting.board.moved.extend(out_of_line(&v));
+}
+
+/// The men out of line in a list that should run best grade first, each
+/// with a grade that keeps his place: all but the longest run in order.
+fn out_of_line(v: &[(u32, f64)]) -> Vec<(u32, f64)> {
+    // The longest run in order that ends at each man, and the man before.
+    let mut run: Vec<(usize, Option<usize>)> = Vec::with_capacity(v.len());
+    for k in 0..v.len() {
+        let before = (0..k).filter(|&j| by_grade(&v[j], &v[k]).is_lt()).max_by_key(|&j| (run[j].0, j));
+        run.push((before.map_or(1, |j| run[j].0 + 1), before));
+    }
+    let mut keep = vec![false; v.len()];
+    let mut at = (0..v.len()).max_by_key(|&k| (run[k].0, k));
+    while let Some(k) = at {
+        keep[k] = true;
+        at = run[k].1;
+    }
+    let mut out = Vec::new();
+    let mut k = 0;
+    while k < v.len() {
+        if keep[k] {
+            k += 1;
+            continue;
+        }
+        let end = (k..v.len()).find(|&j| keep[j]).unwrap_or(v.len());
+        let n = (end - k) as f64;
+        let low = v.get(end).map(|x| x.1);
+        let high = k.checked_sub(1).map(|j| v[j].1).or(low.map(|g| g + CLEAR * (n + 1.0)));
+        // A run in order always keeps a man, so one side is there.
+        let high = high.unwrap_or(v[k].1);
+        let low = low.unwrap_or(high - CLEAR * (n + 1.0));
+        for (step, x) in v[k..end].iter().enumerate() {
+            out.push((x.0, high - (high - low) * (step + 1) as f64 / (n + 1.0)));
+        }
+        k = end;
     }
     out
 }
