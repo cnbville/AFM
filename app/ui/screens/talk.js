@@ -102,7 +102,7 @@ function tkChoose(x) {
     ${aiSayBox(x, "talk:" + x.moment, { echo: true, preset: { cmd: "talk_typed", args: {}, limit: 400 }, words: { ph: "Type what you'd say to the room. The picks above still work.", foot: "The picks above still work." } })}
     ${others ? `<div class="tk-sub"><div class="tk-ph"><b>Other tones, roughly</b><span>same move and subject</span></div>${stTable('class="tk-others plain"', "", others, { text: true })}</div>` : ""}
     <div class="tk-actions"><button class="st-btn primary" data-act="tk-say">Say it</button>
-      ${cap && x.pick.move !== "captain" ? `<button class="st-btn glass" data-act="tk-captain" data-id="${cap.id}">Hand it to ${esc(cap.name.split(" ").slice(-1)[0])}</button>` : ""}
+      ${cap && x.pick.move !== "captain" ? `<button class="st-btn glass" data-act="tk-captain" data-id="${cap.id}">Hand it to ${esc(surname(cap.name))}</button>` : ""}
       <button class="st-btn glass" data-act="tk-nothing">Say nothing</button>
       <span class="tk-dim">${half ? `${x.break} minute break` : x.clock ? `About ${x.clock.minutes} minutes in the room` : ""}</span></div></section>`;
   const right = `<div class="tk-col">${tkUnits(x.units, "How the room will take it", "bar: after your line · tick: now")}${tkKey(x.key, "Key players")}</div>`;
@@ -175,10 +175,10 @@ function tkCaptainSaid(x) {
     <h1 class="tk-said">“${esc(x.line)}”</h1></div>`;
   const left = `<div class="tk-col"><section class="tk-panel"><div class="tk-ph"><b>Who the room listens to</b><span>how far each voice carries</span></div><ul class="tk-list">${voices}</ul>
     <p class="tk-note">How far a voice carries comes from leadership, years, how he plays and which side of the ball he is on.</p></section>
-    ${cap ? `<section class="tk-panel"><div class="tk-ph"><b>Why ${esc(cap.name.split(" ").slice(-1)[0])}</b></div><div class="tk-kv"><span>Leadership</span><span>${esc(cap.leadership)}</span><span>Years</span><span>${cap.years}</span></div></section>` : ""}
+    ${cap ? `<section class="tk-panel"><div class="tk-ph"><b>Why ${esc(surname(cap.name))}</b></div><div class="tk-kv"><span>Leadership</span><span>${esc(cap.leadership)}</span><span>Years</span><span>${cap.years}</span></div></section>` : ""}
     <section class="tk-panel"><div class="tk-ph"><b>How often you do this</b></div><p class="tk-dim">${c.handed ? `${c.handed + 1} of your last 5 talks. Do it every week and they start to ask who runs the team.` : "First time lately. The room still sees it as your call."}</p></section></div>`;
   const says = cap && cap.says && cap.says.length ? cap.says.map((l) => `<p>${esc(l)}</p>`).join("") : "<p>He keeps it short.</p>";
-  const mid = `<div class="tk-col"><section class="tk-panel tk-speech"><div class="tk-ph"><b>What ${cap ? esc(cap.name.split(" ").slice(-1)[0]) : "he"} says</b><span>in his own words</span></div><blockquote>${says}</blockquote></section></div>`;
+  const mid = `<div class="tk-col"><section class="tk-panel tk-speech"><div class="tk-ph"><b>What ${cap ? esc(surname(cap.name)) : "he"} says</b><span>in his own words</span></div><blockquote>${says}</blockquote></section></div>`;
   const right = `<div class="tk-col">${tkUnits(x.units, "The room read", "bar: now · tick: before", true)}${tkKey(x.key.slice(0, 3), "Who stood out")}
     <section class="tk-panel">${tkStaff(x)}<div class="tk-actions">${x.moment === "halftime" ? `<button class="st-btn primary" data-go="live">Back out for the second half</button>` : `<button class="st-btn primary" data-act="tk-run">Take them out</button><button class="st-btn glass" data-act="tk-undo">Change it</button>`}</div></section></div>`;
   return `${head}<div class="tk-grid">${left}${mid}${right}</div>`;

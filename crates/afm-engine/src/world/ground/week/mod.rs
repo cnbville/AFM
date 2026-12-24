@@ -289,7 +289,7 @@ pub fn man_words(w: &World, c: u32) -> String {
 /// A man's last name ("Davis").
 pub fn last_name(w: &World, c: u32) -> String {
     let n = w.coaches.get(c as usize).map_or_else(|| "Coach".into(), |x| x.name.clone());
-    n.rsplit(' ').next().unwrap_or(&n).to_string()
+    crate::world::names::surname_of(&n).to_string()
 }
 
 /// Your recruiting coordinator (the best recruiter on your staff).

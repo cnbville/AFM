@@ -620,7 +620,7 @@ fn number_two(w: &World, t: TeamRef) -> (String, String) {
 
 fn you_line(w: &World) -> (String, String) {
     let Some(c) = &w.career else { return ("Coach".into(), "Head coach".into()) };
-    let last = c.you.name.split_whitespace().last().unwrap_or("").to_string();
+    let last = afm_engine::world::names::surname_of(&c.you.name).to_string();
     let role = c.role.map_or("head coach", |r| r.name());
     (format!("Coach {last}"), format!("{}, {role}", c.you.name))
 }
@@ -1861,7 +1861,7 @@ fn live_body(w: &World, t: TeamRef) -> Option<Value> {
         "name": link(w, k), "pos": pos_class(w, k), "line": line, "big": format!("{f:.2}"), "when": "on your staff's read and his listed weight",
         "lines": [format!("{} runs about {f:.2} on your staff's read; at {:.0} lb on the same ratings he'd run about {heavier:.2}.", link(w, k), wt + 15.0)],
         "how": { "k": 1, "s": format!("{}: {} make {f:.2}. At {:.0} lb on the same ratings he'd run about {heavier:.2}.", p.name, line, wt + 15.0) },
-        "short": p.name.split_whitespace().last().unwrap_or(&p.name),
+        "short": afm_engine::world::names::surname_of(&p.name),
         "strips": strips, "note": note,
         "side": { "title": "Fastest on your team", "sub": "forty · your read", "rows": side, "note": "On your staff's read of speed and acceleration at each player's listed weight." },
     }))

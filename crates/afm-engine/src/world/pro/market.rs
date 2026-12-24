@@ -145,7 +145,7 @@ pub(crate) fn staff_agents(w: &mut World) {
         let agency = match size {
             3 => format!("{} Sports Group", AGENCY_WORDS[k % 6]),
             2 => format!("{} Athletes", AGENCY_WORDS[(k * 7) % AGENCY_WORDS.len()]),
-            _ => format!("{} Sports Management", name.rsplit(' ').next().unwrap_or("Independent")),
+            _ => format!("{} Sports Management", crate::world::names::surname_of(&name)),
         };
         let skill = clamp(rng.normal(9.0 + 2.5 * size as f64, 3.0), 1.0, 20.0);
         w.market.agents.push(Agent {

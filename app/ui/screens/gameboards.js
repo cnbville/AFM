@@ -28,12 +28,6 @@ Object.assign(CRUMBS, { capboard: "Where the money goes", locker: "Locker room",
 const bdNum = (v, d = 1) => (v == null || Number.isNaN(Number(v)) ? "—" : Number(v).toFixed(d));
 const bdPct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
 const bdMoney = (v) => (v == null ? "—" : money(v));
-// A surname, past any Jr. or III.
-const bdSur = (n) => {
-  const w = String(n || "").split(" ").filter(Boolean);
-  while (w.length > 1 && /^(jr|sr|ii|iii|iv|v)\.?$/i.test(w[w.length - 1])) w.pop();
-  return w.pop() || "";
-};
 // A switch (Showtime's stSwitch): each choice sets keep(key)[field] and redraws.
 function bdSegs(key, field, list, cur, cls = "", extra = "") {
   return stSwitch(cls ? `class="${cls}"` : "", list, cur, (v) => `data-act="bd-pick" data-k="${esc(key)}" data-f="${esc(field)}" data-v="${esc(v)}"${extra}`);
@@ -182,7 +176,7 @@ window.gamePageTabs["Line battles"] = async (g, a) => {
     }).join("");
     const bad = mk === "rush" ? r.pct < 20 : r.lostPct >= 30;
     return `<div class="bd-grow${i === ri ? " on" : ""}">
-      <span class="bd-gname" data-act="bd-pick" data-k="${bk}" data-f="row" data-v="${i}" data-f2="snap" data-v2="" role="button" tabindex="0"><b>${esc(r.spot || r.pos)}</b> ${esc(bdSur(r.name))}${r.hurt ? ` <em class="bd-hurt" title="${esc(r.hurt)}">hurt</em>` : ""}</span>
+      <span class="bd-gname" data-act="bd-pick" data-k="${bk}" data-f="row" data-v="${i}" data-f2="snap" data-v2="" role="button" tabindex="0"><b>${esc(r.spot || r.pos)}</b> ${esc(surname(r.name))}${r.hurt ? ` <em class="bd-hurt" title="${esc(r.hurt)}">hurt</em>` : ""}</span>
       <span class="bd-gcells" style="--n:${n}">${cells}</span>
       <span class="bd-gwel bd-cond${bad ? " bad" : ""}">${r.won} ${r.even} ${r.lost} <b>${Math.round(r.pct)}%</b></span></div>`;
   }).join("");
@@ -199,7 +193,7 @@ window.gamePageTabs["Line battles"] = async (g, a) => {
   const gx = [0, Math.min(2, fn) / fn, 0.5, 1 - Math.min(2, fn) / fn, 1].map((f) => 3 + f * 94);
   const up = mk !== "pass";
   const chips = (side) => fr.links.map((l, i) => {
-    const name = side === "them" ? (l.bName ? esc(bdSur(l.bName)) : "—") : esc(bdSur(l.aName));
+    const name = side === "them" ? (l.bName ? esc(surname(l.bName)) : "—") : esc(surname(l.aName));
     const pos = side === "them" ? esc(l.bPos || "") : esc(rows[i] ? rows[i].spot || l.aPos : l.aPos);
     return `<span class="bd-chip ${side}${i === ri ? " on" : ""}" data-act="bd-pick" data-k="${bk}" data-f="row" data-v="${i}" data-f2="snap" data-v2="" role="button" tabindex="0">${name}<small>${pos}</small></span>`;
   }).join("");
@@ -231,7 +225,7 @@ window.gamePageTabs["Line battles"] = async (g, a) => {
       <div class="bd-line2"><span class="st-label">${esc(s.q)} ${esc(s.clock)} · ${esc(s.sit)}</span><a class="link" data-act="bd-pick" data-k="${bk}" data-f="snap" data-v="">Close</a></div>
       <span class="bd-ptext">${esc(s.text)}</span>
       ${bdCells(s.facts.map(([k, v]) => ({ k, v })))}
-      <div class="bd-reps">${s.chips.map((c) => `<div class="bd-rep o${c.o}"><span>${playerLink(c.id, bdSur(c.name))} <small>${esc(c.pos)}</small></span><span class="bd-dim">vs ${playerLink(c.vs, bdSur(c.vsName))}</span><b>${esc(c.out)}</b><small>${c.mv ? esc(c.mv) + " · " : ""}${bdNum(c.t)} s${c.double ? " · double team" : ""}</small></div>`).join("") || '<div class="bd-dim">No reps up front on this snap.</div>'}</div>
+      <div class="bd-reps">${s.chips.map((c) => `<div class="bd-rep o${c.o}"><span>${playerLink(c.id, surname(c.name))} <small>${esc(c.pos)}</small></span><span class="bd-dim">vs ${playerLink(c.vs, surname(c.vsName))}</span><b>${esc(c.out)}</b><small>${c.mv ? esc(c.mv) + " · " : ""}${bdNum(c.t)} s${c.double ? " · double team" : ""}</small></div>`).join("") || '<div class="bd-dim">No reps up front on this snap.</div>'}</div>
       <div class="bd-links"><a class="link" data-vwgo="${s.n}">Watch it ›</a><a class="link" data-act="gp-play" data-n="${s.n}">In the play by play ›</a></div></div>`;
   } else if (rows[ri]) {
     const r = rows[ri];
@@ -242,10 +236,10 @@ window.gamePageTabs["Line battles"] = async (g, a) => {
     side = p ? `<div class="bd-card">
       <div class="bd-line2"><span class="st-label">${esc(r.spot || r.pos)} · ${esc(r.cls || "")}</span><span class="bd-dim">${r.won + r.even + r.lost} rep${r.won + r.even + r.lost === 1 ? "" : "s"}</span></div>
       <span class="bd-mtitle">${playerLink(p.a, p.aName)} <span class="bd-dim">vs</span> ${playerLink(p.b, p.bName)} <small class="bd-dim">${esc(p.bPos)}</small></span>
-      ${ps.length > 1 ? stSwitch('class="small" aria-label="Against"', ps.map((q) => [q.b, esc(bdSur(q.bName)), { badge: q.reps }]), p.b, (v) => `data-act="bd-pick" data-k="bd:batp" data-f="${r.id}" data-v="${v}"`) : ""}
+      ${ps.length > 1 ? stSwitch('class="small" aria-label="Against"', ps.map((q) => [q.b, esc(surname(q.bName)), { badge: q.reps }]), p.b, (v) => `data-act="bd-pick" data-k="bd:batp" data-f="${r.id}" data-v="${v}"`) : ""}
       <div class="bd-hero"><b class="bd-cond bd-big">${Math.round(p.pct)}%</b><span class="bd-how"><span>${mk === "rush" ? "rush wins" : "reps won"}, ${p.won} of ${p.reps}</span><span class="bd-dim">${p.even} even · ${p.lost} lost${p.avgThrow != null ? ` · ball out in ${bdNum(p.avgThrow)} s` : ""}</span></span></div>
       <div class="bd-wel"><i class="o0" style="width:${p.pct}%"></i><i class="o1" style="width:${p.evenPct}%"></i><i class="o2" style="width:${p.lostPct}%"></i></div>
-      <div class="bd-two"><div><span class="st-label">${esc(bdSur(p.aName))} · ${esc(p.fromA || "your staff")}</span>${rr(p.ra, "your staff")}</div><div><span class="st-label">${esc(bdSur(p.bName))} · ${esc(p.fromB || "film")}</span>${rr(p.rb, p.fromB || "film")}</div></div>
+      <div class="bd-two"><div><span class="st-label">${esc(surname(p.aName))} · ${esc(p.fromA || "your staff")}</span>${rr(p.ra, "your staff")}</div><div><span class="st-label">${esc(surname(p.bName))} · ${esc(p.fromB || "film")}</span>${rr(p.rb, p.fromB || "film")}</div></div>
       ${p.moves.length ? `<div class="bd-kvs"><span class="st-label">Moves he faced</span>${p.moves.map((q) => `<div class="bd-kv"><span>${esc(q.k)}</span><b class="bd-cond${q.lost ? " bad" : ""}">lost ${q.lost} of ${q.faced}</b></div>`).join("")}</div>` : ""}
       ${p.byOut.length ? `<div class="bd-kvs"><span class="st-label">Yards a run by how his rep went</span>${p.byOut.map((q) => `<div class="bd-kv"><span>${esc(q.k)} · ${q.n}</span><b class="bd-cond">${q.v == null ? "—" : bdNum(q.v) + " yds"}</b></div>`).join("")}</div>` : ""}
       <div class="bd-kvs"><span class="st-label">${mk === "rush" ? "Wins" : "Reps won"} by situation</span>${p.splits.map((q) => `<div class="bd-kv"><span>${esc(q.k)}</span><b class="bd-cond">${q.v == null ? "—" : Math.round(q.v) + "%"}</b></div>`).join("")}</div>
@@ -395,7 +389,7 @@ playerTab("Passing", {
       const dots = r.a.map((t) => `<circle class="bd-mdot${t.int ? " int" : t.ok ? " ok" : ""}" cx="${((53.33 - Math.max(0.5, Math.min(52.8, t.y1))) * MX).toFixed(1)}" cy="${MY(t.air).toFixed(1)}" r="2.1"></circle>`).join("");
       const grid = [0, 10, 20, 30].map((d) => `<line class="bd-yl${d === 0 ? " los" : ""}" x1="0" x2="125" y1="${MY(d).toFixed(1)}" y2="${MY(d).toFixed(1)}"></line>`).join("");
       return `<button class="bd-rc${on ? " on" : ""}" data-act="bd-pick" data-k="${key}" data-f="r" data-v="${on ? "" : r.id}">
-        <span class="bd-line2"><b class="${bdSur(r.name).length > 9 ? "bd-cond" : ""}" title="${esc(r.name)}">${esc(bdSur(r.name))}</b><small class="bd-dim">${esc(r.pos)}</small></span>
+        <span class="bd-line2"><b class="${surname(r.name).length > 9 ? "bd-cond" : ""}" title="${esc(r.name)}">${esc(surname(r.name))}</b><small class="bd-dim">${esc(r.pos)}</small></span>
         <svg viewBox="0 0 125 66" aria-hidden="true">${grid}${dots}</svg>
         <span class="bd-line2 bd-cond"><b>${r.c.length}/${r.a.length}</b><span>${r.a.filter((t) => t.td).length} TD</span></span><span class="bd-cond">${numText(r.y)} ${Math.round(r.y) === 1 ? "yd" : "yds"}</span>
         <small class="bd-cond bd-dim">air ${Math.round(r.air)} · after the catch ${Math.round(r.yac)}</small></button>`;
@@ -416,7 +410,7 @@ playerTab("Passing", {
       ]);
     const splitRows = rsel
       ? ["Deep", "Middle", "Short", "Behind"].map((k, row) => { const q = a.filter((t) => Math.floor(t.z / 3) === row); return [k, q.filter((t) => t.ok).length, q.length]; })
-      : per.map((r) => [bdSur(r.name), r.a.filter((t) => t.z === zs.i && t.ok).length, r.a.filter((t) => t.z === zs.i).length]).filter((q) => q[2]).sort((q1, q2) => q2[2] - q1[2]).slice(0, 4);
+      : per.map((r) => [surname(r.name), r.a.filter((t) => t.z === zs.i && t.ok).length, r.a.filter((t) => t.z === zs.i).length]).filter((q) => q[2]).sort((q1, q2) => q2[2] - q1[2]).slice(0, 4);
     const split = splitRows.map(([k, cc, aa]) => `<div class="bd-sp"><span>${esc(k)}</span><span class="bd-bar"><i style="width:${aa ? (cc / aa) * 100 : 0}%"></i></span><b class="bd-cond">${cc}/${aa}</b></div>`).join("");
     const who = x.staff ? `${coachLink(x.staff.id, x.staff.name)}, ${esc(x.staff.role)}` : "your staff";
     const result = (t) => (t.int ? "Picked off" : t.td ? "Touchdown" : t.ok ? "Caught" : t.drop ? "Dropped" : "Incomplete");
@@ -562,7 +556,7 @@ function bdTreemap(groups, blocks, extra, sel, cap) {
       }
       const p = b.b, on = p.id === sel, left = p.left;
       const room = r.w / K - 18;
-      const name = p.name.length * 6.6 <= room ? p.name : bdSur(p.name).length * 6.6 <= room ? bdSur(p.name) : "";
+      const name = p.name.length * 6.6 <= room ? p.name : surname(p.name).length * 6.6 <= room ? surname(p.name) : "";
       // Name and money with room for both, else the money alone.
       const show = fits(r, 0, 46) && name, sum = !show && fits(r, 48, 26);
       const sub = fits(r, 120, 80) ? `${p.pos} · ${p.through ? "through " + p.through : p.cls || ""}${p.usual ? " · usual split" : ""}` : "";
@@ -708,7 +702,7 @@ function bdCapCollege(x, st) {
 const BD_LOCK_TABS = ["Links", "Groups", "Morale", "Leaders"];
 const BD_LOCK_VIEWS = [["all", "All links"], ["f", "Friends"], ["m", "Mentors"], ["t", "Friction"]];
 const BD_LOCK_KIND = { all: "cfmt", f: "cf", m: "m", t: "t" };
-const bdShortName = (n) => (n.length > 14 ? `${n[0]}. ${bdSur(n)}` : n);
+const bdShortName = (n) => (n.length > 14 ? `${n[0]}. ${surname(n)}` : n);
 const bdLockSub = (n) => `${n.pos} · ${String(n.cls || "").replace("redshirt ", "r-")}${n.cap ? " · captain" : ""}`;
 
 // A steady layout on six columns: the line and kicking on the left, the

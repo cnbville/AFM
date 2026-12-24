@@ -373,7 +373,7 @@ fn bloom(w: &mut World, prog: usize, k: usize, step: u8, words: String, d: Date)
     if step == 1 || f.steps == 0 {
         super::leads::settle(w, f.kid, true);
     }
-    let first = f.name.split_whitespace().last().unwrap_or(&f.name).to_string();
+    let first = crate::world::names::surname_of(&f.name).to_string();
     if let Some(who) = f.teller {
         let said = match (step, who) {
             // Your player who named him (lane NR5): told you so.

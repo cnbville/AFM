@@ -201,6 +201,12 @@ function plain(m) {
 // ---------- small helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// A person's surname, past any Jr. or III: the one read every screen uses.
+const surname = (name) => {
+  const w = String(name || "").split(" ").filter(Boolean);
+  while (w.length > 1 && /^(jr|sr|ii|iii|iv|v)\.?$/i.test(w[w.length - 1])) w.pop();
+  return w.pop() || "";
+};
 // He, she or they for a person the game sends: the one read every screen
 // uses, as the game's own words do (`pronoun::of`). A person's object
 // carries `she` (a woman) or `they` (a family spoken of as one, his

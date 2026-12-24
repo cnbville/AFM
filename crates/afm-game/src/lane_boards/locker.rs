@@ -54,7 +54,7 @@ const MOOD: [&str; 5] = ["Very unhappy", "Unhappy", "Settled", "Happy", "Very ha
 const SAY: [&str; 5] = ["little", "some", "fair", "a lot", "the most"];
 
 fn surname(n: &str) -> &str {
-    n.split(' ').next_back().unwrap_or(n)
+    afm_engine::world::names::surname_of(n)
 }
 
 /// One friction: the starter, the man who wants his place, the position,

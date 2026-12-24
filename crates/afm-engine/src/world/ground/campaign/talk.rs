@@ -25,7 +25,7 @@ pub(crate) fn schedule(w: &mut World, prog: usize, when: Date) {
     if w.folk.scenes.iter().any(|s| s.kind == Kind::BossMeeting && s.c == CODE && s.date == when) {
         return;
     }
-    let mut s = Scene::new(Kind::BossMeeting, when, "The class, and what's next");
+    let mut s = Scene::new(Kind::BossMeeting, when, super::TALK);
     s.c = CODE;
     s.team = Some(Team::College(prog));
     s.stops = true;

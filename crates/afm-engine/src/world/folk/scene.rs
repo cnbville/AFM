@@ -689,6 +689,11 @@ fn add_with(w: &mut World, mut s: Scene, letter: bool) -> u32 {
     w.folk.next_scene += 1;
     s.id = w.folk.next_scene;
     s.team = s.team.or(Team::seat(w));
+    // You are in every scene of yours: nobody across the table from you,
+    // and nobody "also in the room", is you.
+    if let Some(me) = crate::world::stories::seat_coach(w) {
+        s.who.retain(|x| *x != Who::Coach(me));
+    }
     // The step's own moment; dawn's lines are stamped "all day", so a
     // scene made then is born at dawn's minute.
     s.born = Some(match w.calendar.now {

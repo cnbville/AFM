@@ -166,7 +166,7 @@ async function frMap() {
     board: [["c", "Committed"], ["g", "Offered"], ["b", "Leaning away"], ["n", "Not offered yet"]].map(([c, t]) => `<span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="frm-dot ${c}" cx="6" cy="6" r="${FRM_DOT[c][0]}"/></svg>${t}</span>`).join(""),
     all: '<span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle class="frm-metro" cx="7" cy="7" r="5.5"/></svg>Metro areas, sized by prospects</span>',
     rivals: `<span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect class="frm-camp" x="2.5" y="2.5" width="7" height="7" rx="1.5"/></svg>Other ${esc(m.conference)} campuses</span>`,
-    areas: m.staff.map((c, i) => `<span><em class="frm-sw" style="background:${FC_AREA[i % FC_AREA.length]}"></em>${esc(trLast(c.name))} <small class="fr-mute">${c.states.length}</small></span>`).join(""),
+    areas: m.staff.map((c, i) => `<span><em class="frm-sw" style="background:${FC_AREA[i % FC_AREA.length]}"></em>${esc(surname(c.name))} <small class="fr-mute">${c.states.length}</small></span>`).join(""),
   }[k.mode];
   const ramp = k.mode === "areas" ? "" : `<span class="frm-ramp"><b class="fr-num">0</b><i></i><b class="fr-num">${max}</b><span>per state</span></span>`;
   const legend = `<div class="frm-key">${ramp}${keys}<span class="frm-ringkey"><i></i>250 and 500 miles from ${esc(m.campus.city)}</span></div>`;

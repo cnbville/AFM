@@ -411,6 +411,10 @@ fn special(w: &World, prog: usize, man: usize, i: usize, d: Date) -> (bool, Opti
 /// the first time a 4-star or better, or a kid your staff now reads over
 /// your bar whatever his stars (`special`).
 pub(crate) fn night_call(w: &mut World, prog: usize, man: usize, area: u16, lines: &[Visited], k: u16, d: Date) {
+    // Your own day on the road: you were there, and you don't call yourself.
+    if crate::world::stories::seat_coach(w) == Some(man) {
+        return;
+    }
     let a = crate::world::ground::areas::area(area);
     let open = OPENERS[(crate::world::ground::key(&[0x41A7, man as u64]) % OPENERS.len() as u64) as usize]
         .replace("{area}", a.name);
@@ -425,7 +429,7 @@ pub(crate) fn night_call(w: &mut World, prog: usize, man: usize, area: u16, line
         if v.seen.is_empty() {
             parts.push(format!("Sat with the coach at {school}."));
         } else {
-            parts.push(format!("Saw {} at {school}.", names(w, &v.seen)));
+            parts.push(format!("Saw {} at {school}.", told(w, &v.seen)));
         }
         if let Some(c) = v.coach
             && v.after > v.before
@@ -470,6 +474,27 @@ pub(crate) fn night_call(w: &mut World, prog: usize, man: usize, area: u16, line
         heard: false,
         level,
     });
+}
+
+/// How many kids of one school a man names on the phone (proposed, not
+/// confirmed); the rest are in his visit notes.
+const TOLD: usize = 3;
+
+/// The kids he names from one school, the way a man says it at night: the
+/// best known first, then how many more. "Reyes, Banks and Cole, and four
+/// more".
+pub(crate) fn told(w: &World, ids: &[u32]) -> String {
+    if ids.len() <= TOLD + 1 {
+        return names(w, ids);
+    }
+    let mut best: Vec<(u8, usize)> = ids
+        .iter()
+        .enumerate()
+        .map(|(k, &id)| (crate::world::scouting::place(w, id).map_or(0, |i| w.people[i].stars), k))
+        .collect();
+    best.sort_by_key(|x| (std::cmp::Reverse(x.0), x.1));
+    let top: Vec<u32> = best.iter().take(TOLD).map(|x| ids[x.1]).collect();
+    format!("{}, and {} more", names(w, &top), crate::world::folk::count_words(ids.len() - TOLD))
 }
 
 fn up_words(lv: Level) -> &'static str {

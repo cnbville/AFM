@@ -996,17 +996,36 @@ pub(crate) fn road(w: &World, t: TeamRef) -> Option<Value> {
     }))
 }
 
+/// Whether a day ahead is one of your own dates: your team's, or a date
+/// your whole level works to (a window, a deadline, the draft). Another
+/// school's paperwork and the sport's news happen on a day too, but they
+/// ask nothing of you: they stay on the calendar and never count down. A
+/// school coming into or leaving your conference is yours.
+pub(crate) fn your_date(w: &World, e: &afm_engine::calendar::Event) -> bool {
+    use afm_engine::calendar::Kind;
+    use afm_engine::world::{big_days, finance::college::MOVE_RULE};
+    if e.rule == MOVE_RULE
+        && let Some(p) = w.seat.and_then(|s| s.college())
+        && !w.programs[p].conference.is_empty()
+        && e.text.contains(&*w.programs[p].conference)
+    {
+        return true;
+    }
+    let whole_level = e.program.is_none() && e.nfl_team.is_none();
+    let news = matches!(e.kind, Kind::News | Kind::Whisper) && !matches!(e.rule, "Your school" | "Your career");
+    big_days::yours(w.seat, e) && !(whole_level && news)
+}
+
 /// The next dated moments on your calendar (the top bar, and the stop
 /// card's next date): your next game or the playoff round you wait for, the
 /// big ones that matter to you and the days at your level Continue stops on.
 pub(crate) fn next_dates(w: &World, n: usize) -> Vec<Value> {
-    let seat = w.seat;
     let mut v: Vec<(Date, String)> = w
         .calendar
         .events
         .range(w.today..)
         .flat_map(|(d, evs)| evs.iter().map(move |e| (d, e)))
-        .filter(|(_, e)| e.loud >= Loudness::Big && seat.is_none_or(|s| s.cares(e)))
+        .filter(|(_, e)| e.loud >= Loudness::Big && your_date(w, e))
         .take(n)
         .map(|(d, e)| (*d, e.text.clone()))
         .collect();
@@ -2018,7 +2037,6 @@ pub(crate) fn fixed_dates(w: &World, years: &[i32]) -> Vec<(Date, String)> {
 }
 
 pub fn calendar(w: &World) -> Value {
-    let seat = w.seat;
     type Line<'a> = (Date, String, &'a str, bool, Vec<Ref>, Option<usize>, Option<usize>);
     let mut items: Vec<Line> = fixed_dates(w, &[w.year, w.year + 1])
         .into_iter()
@@ -2038,7 +2056,7 @@ pub fn calendar(w: &World) -> Value {
                 *d,
                 e.text.to_string(),
                 e.loud.name(),
-                my_slot(e) || seat.is_some_and(|s| s.cares(e)),
+                my_slot(e) || w.seat.is_some() && your_date(w, e),
                 e.refs.clone(),
                 e.program,
                 e.nfl_team,
@@ -3101,7 +3119,7 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
         "pro": pro,
         "offers": offers,
         "notes": notes,
-        "stories": p.notes.iter().rev().take(20).collect::<Vec<_>>(),
+        "stories": story_lines(p, 20),
         "left": left_lines(w, id),
     });
     // His class in red once he has no college eligibility left (`spent`).
@@ -3110,6 +3128,27 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
     // it is at the macro's recursion limit).
     v["my_stars"] = json!(w.my_stars(id));
     Ok(v)
+}
+
+/// His story's lines for a screen, newest first. The world's own record
+/// can carry his exact rating ("rated 71", and in older worlds "+4.3
+/// overall by the spring game"): no screen ever says it.
+pub fn story_lines(p: &Person, n: usize) -> Vec<String> {
+    p.notes.iter().rev().take(n).map(|s| plain_story(s)).collect()
+}
+
+fn plain_story(s: &str) -> String {
+    if let Some((head, tail)) = s.split_once(": +")
+        && tail.ends_with(" overall by the spring game.")
+    {
+        return format!("{head}.");
+    }
+    if s.starts_with("Released by")
+        && let Some((head, tail)) = s.split_once(": rated ")
+    {
+        return format!("{head}{}", tail.trim_start_matches(|c: char| c.is_ascii_digit()));
+    }
+    s.to_string()
 }
 
 /// Each time he left a program of yours by the portal, newest first: the

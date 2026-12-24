@@ -205,7 +205,7 @@ fn name_for(w: &World, team: TeamKey, fp: [u8; 3], offense: bool) -> String {
     // "Allen Cover 3", "Seattle Cover 3": a city for a pro club.
     let school = crate::world::stories::short_name(w, team);
     let me = super::you(w).map_or(String::new(), |x| w.coaches[x.0].name.clone());
-    let surname = me.split_whitespace().last().unwrap_or("").to_string();
+    let surname = crate::world::names::surname_of(&me).to_string();
     let u = crate::world::season::key_uniform(w.options.seed as u64 ^ 0x5C4E, code(team) ^ fp[0] as u64);
     if u < 0.5 || surname.is_empty() { format!("{school} {side}") } else { format!("{surname}'s {side}") }
 }
