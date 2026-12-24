@@ -3388,7 +3388,7 @@ pub const VESTED_SEASONS: u32 = 4;
 /// the trade deadline; from then to the end of the regular season every
 /// player goes through them. Under four credited seasons always. A
 /// practice squad player never does: let go, he is a free agent at once.
-pub(crate) fn waivable(w: &World, i: usize, d: Date) -> bool {
+pub fn waivable(w: &World, i: usize, d: Date) -> bool {
     if w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::PracticeSquad) {
         return false;
     }
