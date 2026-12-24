@@ -845,7 +845,8 @@ fn stadium(c: &Ctx) -> Value {
         (_, Some(s)) if s.title => format!("{} · {}", s.big(c.lv).3, s.year),
         (Some(p), Some(s)) if p.year == s.year && p.place.is_some() => {
             let (k, _) = p.place.unwrap_or((0, 0));
-            format!("{}, {} · {}", ord(k as usize), p.league_name, p.year)
+            let of = if p.division.is_empty() { String::new() } else { format!(" {}", p.division) };
+            format!("{}, {}{of} · {}", ord(k as usize), p.league_name, p.year)
         }
         (_, Some(s)) => format!("in {}", s.year),
         _ => String::new(),

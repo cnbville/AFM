@@ -38,6 +38,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use super::World;
 use super::data::Division;
+use super::league_rules;
 use super::schedule::GameKind;
 use super::tally::{self, Level};
 use crate::calendar::anchors::CfbPostseason;
@@ -586,7 +587,9 @@ pub struct Odds {
     pub losses: f64,
     /// Six wins or more (bowl eligible; college).
     pub bowl: f64,
-    /// Its conference's or division's best record.
+    /// Its conference's title, by the league's own rules that year (a title
+    /// game's winner, or the best record without one), or the best record in
+    /// its division.
     pub league: f64,
     /// A place in its level's playoff field (the BCS era's title game).
     pub playoff: f64,
@@ -601,13 +604,32 @@ pub struct Odds {
 /// conference or division) and the field's rule.
 #[derive(Clone, Debug)]
 pub enum Field {
-    /// College: each team's division and conference; the era's rules.
-    College { division: HashMap<u32, Division>, conference: HashMap<u32, String> },
+    /// College: each team's division and conference, each league's race for
+    /// its title; the era's rules.
+    College { division: HashMap<u32, Division>, conference: HashMap<u32, String>, races: Vec<TitleRace> },
     /// The NFL: each club's conference (0 AFC, 1 NFC) and division, and the
     /// playoff teams in all.
     Nfl { conf: HashMap<u32, usize>, div: HashMap<u32, usize>, teams: usize },
     /// High school: no field read (the states' own formulas pick it).
     None,
+}
+
+/// A college league's race for its title (`league_rules::race`).
+#[derive(Clone, Debug)]
+pub struct TitleRace {
+    /// Whether a title game decides it, at a neutral site or not.
+    pub game: bool,
+    pub neutral: bool,
+    /// The two divisions whose winners meet, or the whole league.
+    pub groups: Vec<Vec<u32>>,
+}
+
+/// A title race in the odds: its teams by index, and the title game once
+/// it is on the schedule, with its winner once played.
+struct Contest<'a> {
+    race: &'a TitleRace,
+    groups: Vec<Vec<usize>>,
+    set: Option<(usize, usize, Option<bool>)>,
 }
 
 /// The committee's order in a played-out season (proposed, not confirmed):
@@ -667,13 +689,14 @@ pub fn odds(
     let groups: Vec<Option<String>> = ids
         .iter()
         .map(|t| match field {
-            Field::College { conference, division } => {
-                conference.get(t).filter(|c| !c.is_empty()).map(|c| format!("{:?}|{c}", division.get(t)))
-            }
             Field::Nfl { div, .. } => div.get(t).map(|d| d.to_string()),
-            Field::None => None,
+            Field::College { .. } | Field::None => None,
         })
         .collect();
+    let contests: Vec<Contest> = match field {
+        Field::College { races, .. } => races.iter().map(|r| contest(r, &at, games)).collect(),
+        _ => Vec::new(),
+    };
     for _ in 0..SIMS {
         let r: Vec<f64> = (0..n).map(|k| base[k].overall() + rng.normal(0.0, doubt[k])).collect();
         let (mut wins, mut loss, mut lw, mut ll) = (wins0.clone(), loss0.clone(), lw0.clone(), ll0.clone());
@@ -699,7 +722,39 @@ pub fn odds(
                 *e = (k, score);
             }
         }
-        let champs: std::collections::HashSet<usize> = best.values().map(|x| x.0).collect();
+        let mut champs: std::collections::HashSet<usize> = best.values().map(|x| x.0).collect();
+        // Each college league's title: the best record, or its title game
+        // between the teams its rules send there.
+        let mut title_games: Vec<(usize, usize)> = Vec::new();
+        for c in &contests {
+            let score = |k: usize| (lw[k] as f64 + 0.5) / ((lw[k] + ll[k]) as f64 + 1.0) * 1000.0 + r[k] / 100.0;
+            let first = |g: &[usize], not: Option<usize>| {
+                let open = g.iter().copied().filter(|&k| Some(k) != not);
+                open.max_by(|&a, &b| score(a).total_cmp(&score(b)).then(b.cmp(&a)))
+            };
+            let pair = match (&c.groups[..], c.set) {
+                _ if !c.race.game => None,
+                (_, Some((h, a, _))) => Some((h, a)),
+                ([one, two], None) => first(one, None).zip(first(two, None)),
+                (g, None) => {
+                    let a = first(&g[0], None);
+                    a.zip(first(&g[0], a))
+                }
+            };
+            let Some((a, b)) = pair else {
+                champs.extend(first(&c.groups.concat(), None));
+                continue;
+            };
+            // The better seed hosts a game without a neutral site.
+            let (h, a) = if c.set.is_none() && score(b) > score(a) { (b, a) } else { (a, b) };
+            let home_won = c
+                .set
+                .and_then(|s| s.2)
+                .unwrap_or_else(|| rng.normal(r[h] - r[a] + if c.race.neutral { 0.0 } else { fit.home }, sigma) > 0.0);
+            let (won, lost) = if home_won { (h, a) } else { (a, h) };
+            champs.insert(won);
+            title_games.push((won, lost));
+        }
         for k in 0..n {
             let a = &mut acc[k];
             a.wins += wins[k] as f64;
@@ -708,8 +763,13 @@ pub fn odds(
             a.winning += (wins[k] >= loss[k]) as u32 as f64;
             a.league += champs.contains(&k) as u32 as f64;
         }
+        // The committee sees the title games.
+        for (won, lost) in title_games {
+            wins[won] += 1;
+            loss[lost] += 1;
+        }
         match field {
-            Field::College { division, conference } => {
+            Field::College { division, conference, .. } => {
                 for d in Division::ALL {
                     let mut pool: Vec<usize> = (0..n).filter(|&k| division.get(&ids[k]) == Some(&d)).collect();
                     if pool.is_empty() {
@@ -786,6 +846,21 @@ pub fn odds(
         .collect()
 }
 
+/// A league's title race for the odds. Its title game is the first
+/// postseason game between two of its teams (only the playoff can match
+/// them again).
+fn contest<'a>(race: &'a TitleRace, at: &HashMap<u32, usize>, games: &[SGame]) -> Contest<'a> {
+    let groups: Vec<Vec<usize>> =
+        race.groups.iter().map(|g| g.iter().filter_map(|t| at.get(t).copied()).collect()).collect();
+    let inside = |t: u32| race.groups.iter().any(|g| g.contains(&t));
+    let set = games
+        .iter()
+        .filter(|g| race.game && g.post && inside(g.teams[0]) && inside(g.teams[1]))
+        .min_by_key(|g| g.date)
+        .and_then(|g| Some((*at.get(&g.teams[0])?, *at.get(&g.teams[1])?, g.won.map(|w| w == 0))));
+    Contest { race, groups, set }
+}
+
 /// A division's playoff field in one played-out season (the world's own
 /// sizes, `college::pick_division_playoff` and `selection_day`), and the
 /// teams with a first-round bye. `pool` is in the committee's order.
@@ -860,6 +935,20 @@ pub fn field_of(w: &World, level: Level) -> Field {
         Level::College => Field::College {
             division: w.programs.iter().map(|p| (p.id as u32, p.division)).collect(),
             conference: w.programs.iter().map(|p| (p.id as u32, p.conference.clone())).collect(),
+            races: Division::ALL
+                .into_iter()
+                .flat_map(|d| league_rules::leagues(w, d))
+                .map(|(name, members)| {
+                    let season = w.college.as_ref().map_or(w.year, |c| c.year);
+                    let race = league_rules::race(w, &name, &members, season);
+                    let ids = |g: &league_rules::Group| g.members.iter().map(|&t| t as u32).collect();
+                    TitleRace {
+                        game: race.game,
+                        neutral: league_rules::title_site(&name, season).is_some(),
+                        groups: race.groups.iter().map(ids).collect(),
+                    }
+                })
+                .collect(),
         },
         Level::Nfl => match w.nfl_season.as_ref() {
             Some(s) => Field::Nfl {

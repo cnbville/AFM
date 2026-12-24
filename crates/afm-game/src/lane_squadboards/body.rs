@@ -608,7 +608,10 @@ pub(crate) fn known(w: &World, i: usize) -> Known {
                 let place = match t.at {
                     At::Camp(j) => format!("{} camp", w.program_name(j as usize)),
                     At::National => "National showcase finals".to_string(),
-                    _ => "Regional showcase".to_string(),
+                    _ => {
+                        let s = afm_engine::world::combines::event_name(w, id, t.date);
+                        s.trim_start_matches("the ").trim_start_matches("a ").to_string()
+                    }
                 };
                 let s = format!("Laser, {place}, {}", views::date_text(t.date));
                 from = (Src::Laser, Some(t.date));
@@ -626,7 +629,27 @@ pub(crate) fn known(w: &World, i: usize) -> Known {
             }
         }
     }
-    // A camp, showcase or pro day your scouts saw.
+    // An open combine's posted sheet, public that night (national
+    // recruiting NR11).
+    if let Some(m) = w.times.mark(id).filter(|_| matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)) {
+        let s = format!("{}, {}", afm_engine::world::combines::event_name(w, id, m.date), views::date_text(m.date));
+        let s = afm_engine::text::upper_first(s.trim_start_matches("the "));
+        from = (Src::Laser, Some(m.date));
+        for (k, v) in [
+            (0, m.height()),
+            (1, m.weight()),
+            (2, m.arm()),
+            (3, m.hand()),
+            (4, m.wingspan()),
+            (7, m.vertical()),
+            (8, m.broad()),
+            (9, m.cone()),
+            (10, m.shuttle()),
+        ] {
+            set(&mut vals, &mut source, &mut src, from, k, v, &s, true);
+        }
+    }
+    // A camp, combine or pro day your scouts saw.
     let mut looks: Vec<(Kind, afm_engine::calendar::Date)> =
         w.scouting.dept.looks.get(&id).map(|v| v.iter().map(|l| (l.kind, l.date)).collect()).unwrap_or_default();
     looks.retain(|l| matches!(l.0, Kind::Camp | Kind::Showcase | Kind::ProDay | Kind::Combine));
