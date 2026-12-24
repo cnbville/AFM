@@ -17,10 +17,10 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use afm_engine::world::World;
 use afm_engine::world::data::Division;
-use afm_engine::world::marks;
+use afm_engine::world::scouting::services;
 use afm_engine::world::tally::classes::{Pick, Signee};
+use afm_engine::world::{World, class_rank, marks};
 use serde_json::{Value, json};
 
 use super::rank;
@@ -352,22 +352,7 @@ fn board_record(w: &World) -> Value {
 /// A composite rating for a signee: his last ranking's, else his stars'
 /// band middle (older classes counted before the prospects tally).
 fn rating_of(stars: u8, last: Option<f64>) -> f64 {
-    last.unwrap_or(match stars {
-        5 => 0.99,
-        4 => 0.93,
-        3 => 0.85,
-        2 => 0.76,
-        _ => 0.70,
-    })
-}
-
-/// 247Sports' team score: each signee's rating x 100, weighted by his
-/// place in the class (best first) on a bell curve, so depth counts but
-/// the top matters most (proposed, not confirmed: the curve's spread of
-/// 10 places, as 247 describes its Gaussian weighting).
-fn team_score(mut ratings: Vec<f64>) -> f64 {
-    ratings.sort_by(|a, b| b.total_cmp(a));
-    ratings.iter().enumerate().map(|(k, r)| 100.0 * r * (-((k as f64) * (k as f64)) / (2.0 * 10.0 * 10.0)).exp()).sum()
+    last.unwrap_or_else(|| services::star_rating(stars))
 }
 
 fn division_arg(w: &World, args: &Value) -> Division {
@@ -542,12 +527,15 @@ pub fn recruit_data(w: &World, args: &Value) -> Value {
                 e.0 += (s.stars >= 4) as usize;
                 e.1 += 1;
             }
+            // The class as the services ranked it on signing day, the number
+            // every page gives; one they kept no score for on its men.
+            let kept: HashMap<usize, f64> = class_rank::kept(w, year).into_iter().map(|(s, j)| (j, s)).collect();
             let rows: Vec<(f64, u32, Value)> = by
                 .into_iter()
                 .map(|(p, v)| {
                     let rs: Vec<f64> = v.iter().map(|s| rating_of(s.stars, ratings.get(&s.id).copied())).collect();
                     let avg = rs.iter().sum::<f64>() / rs.len().max(1) as f64;
-                    let score = team_score(rs);
+                    let score = kept.get(&(p as usize)).copied().unwrap_or_else(|| class_rank::score(rs));
                     let count = |k: u8| v.iter().filter(|s| s.stars == k).count();
                     let b = blue.get(&p).copied().unwrap_or((0, 0));
                     (

@@ -154,6 +154,12 @@ pub fn weigh(w: &World, him: Them, o: &Offer) -> Option<Weighed> {
             if !staffing::openings(w).contains(&role) {
                 return Some(Weighed::No);
             }
+            // A high school job is the district's to price: the school and
+            // the man say yes or no to it as it is.
+            if let Team::High(_) = team {
+                let ok = crate::world::hs_assistants::judge(w, c, role).is_ok();
+                return Some(if ok { Weighed::Yes } else { Weighed::No });
+            }
             let t = weighed_terms(w, c, role, o);
             let now = hiring::pay_now(w, c);
             if terms(w, c, role, o).salary < LOWBALL * hiring::ask(w, c, role) {
@@ -250,7 +256,8 @@ pub fn case_of(team: Team, o: &Offer) -> Case {
     Case { bar: o.terms.iter().find(|u| u.season).map(|u| GoalKind::Measure(*u)) }
 }
 
-/// Your boss's answer to your extension in words, for the voice.
+/// Your boss's answer to your extension in words, for the voice; a coach's
+/// no to a job on your high school staff, with the reason the game has.
 pub fn why(w: &World, him: Them, o: &Offer) -> Vec<String> {
     let Some(team) = Team::seat(w) else { return Vec::new() };
     if matches!(him, Them::Coach(_)) && staff_deal(o) && w.your_role().is_some() {
@@ -258,6 +265,13 @@ pub fn why(w: &World, him: Them, o: &Offer) -> Vec<String> {
             "Staff jobs and pay are {}'s to settle, not an assistant's, and he knows it.",
             crate::world::folk::head_coach(w)
         )];
+    }
+    if let (Them::Coach(c), Team::High(_)) = (him, team)
+        && staff_deal(o)
+        && !super::asks::yours(w, c)
+        && let Some(role) = role_for(w, c)
+    {
+        return crate::world::hs_assistants::judge(w, c, role).err().into_iter().collect();
     }
     let Some(she) = your_boss_she(w, him) else { return Vec::new() };
     if !extension(o) {
