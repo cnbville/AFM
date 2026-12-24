@@ -2887,7 +2887,6 @@ pub(crate) fn selection_day(w: &mut World) {
     }
     cs.brackets.extend(brackets);
     advance_brackets(w);
-    opt_outs(w);
 }
 
 /// Whether this season is a player's last in college: the season in play
@@ -2909,10 +2908,12 @@ pub(crate) fn no_season_left(p: &super::Person, division: Division, season: i32)
 /// bowls, rarely playoff games, from their draft read, personality and what
 /// is at stake. Only players headed to the draft opt out: a senior in his
 /// last season, or an underclassman whose plan is to declare, who declares
-/// with it. Proposed, not confirmed: the chances below; opt-outs began
-/// around 2016 and became common from 2018.
-fn opt_outs(w: &mut World) {
-    let Some(cs) = w.college.as_ref() else { return };
+/// with it. Selection Day's afternoon runs it, once the bowls are set and
+/// this December's reads are in (from 2027 both come that same Sunday).
+/// Proposed, not confirmed: the chances below; opt-outs began around 2016
+/// and became common from 2018.
+pub(crate) fn opt_outs(w: &mut World) {
+    let Some(cs) = w.college.as_ref().filter(|cs| cs.started) else { return };
     let season = cs.year;
     // A yearly ramp (part D 19): a handful before 2016 (Christian
     // McCaffrey and Leonard Fournette made it news that year), then rising
