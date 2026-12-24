@@ -70,7 +70,8 @@ pub fn drives(s: &GameStats) -> Vec<Drive> {
                 | PlayType::Spike
                 | PlayType::NoPlay
         );
-        if !snap {
+        // A try a flag stopped is still the touchdown's, no new drive.
+        if !snap || super::stats::try_no_play(r) {
             continue;
         }
         if cur.as_ref().is_some_and(|d| d.team != r.offense || (r.quarter == 3 && d.q <= 2)) {
@@ -160,6 +161,7 @@ pub fn clock_possession(s: &GameStats) -> [f64; 2] {
         .plays
         .iter()
         .filter(|r| r.offense < 2 && !matches!(r.kind, PlayType::ExtraPoint | PlayType::TwoPoint))
+        .filter(|r| !super::stats::try_no_play(r))
         .collect();
     for (i, r) in plays.iter().enumerate() {
         let next = plays.get(i + 1);

@@ -25,7 +25,7 @@ use afm_engine::game::playbook::{
     PlayKind, Pressure, RUN_CONCEPTS, Set, Stunt, call_family,
 };
 use afm_engine::game::sim::out_for;
-use afm_engine::game::stats::{GameStats, PlayRecord, PlayType};
+use afm_engine::game::stats::{self, GameStats, PlayRecord, PlayType};
 use afm_engine::game::win_chance;
 use afm_engine::game::{GameResult, GameTeam};
 use afm_engine::world::World;
@@ -1177,6 +1177,23 @@ fn pending_json(
             "kick_from": f.kick_from,
             "staff_try": f.staff_try,
         })),
+        // A flag on your try: what it leaves you.
+        "try_foul": p.try_foul.map(|f| json!({
+            "text": page::with_names(&format!("{} on #{}", f.kind.name(), f.player), names),
+            "theirs": f.theirs,
+            "two": f.two,
+            "good": f.good,
+            "carry": f.carry.map(|(yards, on)| json!({
+                "yards": yards,
+                "on": match on {
+                    live::TdFoulLater::Kickoff => "kickoff",
+                    live::TdFoulLater::Series => "series",
+                },
+            })),
+            "two_from": f.two_from,
+            "kick_from": f.kick_from,
+            "staff_keep": f.staff_keep,
+        })),
         "staff_onside": p.staff_onside,
         "staff_toss": p.staff_toss.map(toss_name),
         "staff_challenge": p.staff_challenge,
@@ -1197,7 +1214,7 @@ fn pending_json(
 /// the game.
 fn play_row(r: &PlayRecord, names: &film::Names, sides: &[String; 2], mine: usize, wp: f64) -> Value {
     let name = |id: u32| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone());
-    let downless = matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint);
+    let downless = stats::downless(r);
     let off = r.offense.min(1);
     let key = r.touchdown
         || r.turnover

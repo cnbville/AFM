@@ -3260,9 +3260,8 @@ pub fn game(w: &World, k: usize) -> Result<Value, String> {
         .plays
         .iter()
         .map(|r| {
-            use afm_engine::game::stats::PlayType;
             // Kicks after a score have no down.
-            let downless = matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint);
+            let downless = afm_engine::game::stats::downless(r);
             json!({
                 "q": r.quarter,
                 "clock": format!("{}:{:02}", (r.clock / 60.0) as u32, (r.clock % 60.0) as u32),
@@ -3443,7 +3442,14 @@ pub(crate) fn play_text(r: &afm_engine::game::stats::PlayRecord, name: &dyn Fn(u
                     )
                 })
                 .collect();
-            format!("Penalty before the snap: {}", fouls.join("; "))
+            // One a flag wiped out was played; the rest never began.
+            let what = match (r.nullified, afm_engine::game::stats::try_no_play(r)) {
+                (true, true) => "Flag on the try",
+                (true, false) => "Flag on the play",
+                (false, true) => "Penalty before the try",
+                _ => "Penalty before the snap",
+            };
+            format!("{what}: {}", fouls.join("; "))
         }
         PlayType::TwoPoint => {
             // The try as the play it was, then whether it counted.
