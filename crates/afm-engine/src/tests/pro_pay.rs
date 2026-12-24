@@ -644,8 +644,8 @@ fn clubs_weigh_what_a_veteran_is_owed() {
     };
     near(c(0, &mut w), 0.0);
     let (early, late) = (c(4, &mut w), c(16, &mut w));
-    assert!(early > 1.0 && early <= release::MOST_POINTS, "{early}");
-    assert!(late > 0.0 && late < 1.0, "{late}");
+    assert!(early > 0.4 && early <= release::MOST_POINTS, "{early}");
+    assert!(late > 0.0 && late < 0.2, "{late}");
     w.people[i].pro.as_mut().unwrap().credited = 2;
     near(c(16, &mut w), 0.0);
     w.people[i].pro.as_mut().unwrap().credited = 6;
