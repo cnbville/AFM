@@ -305,7 +305,8 @@ pub(crate) fn claim_day(w: &mut World) {
 /// alike, and only a big salary keeps a veteran who is plainly the worse
 /// player (sizes proposed, not confirmed; the men at the end of a roster are
 /// a point or two apart, and at a point and a half clubs let one such
-/// veteran go in two seasons, against eight when he cost nothing).
+/// veteran go in two seasons, against eight when he cost nothing and five
+/// at this).
 pub const POINT: f64 = 0.005;
 pub const MOST_POINTS: f64 = 2.0;
 
