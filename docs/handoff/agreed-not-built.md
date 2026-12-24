@@ -218,9 +218,19 @@ Agreed 2026-12-19 (thread "Review Codex's recruit reasons audit", `docs/design/r
 | RR2 | The decision reads the same room: early race, race page, staff case, signing day, portal ranking, with his competitiveness (items 5, 7, 8; measured in RW4's run) | Nothing (RR1 is built) |
 | RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR2 (RR1 and RR3 are built) |
 
-## 12a3. The spring game (SG1-SG4)
+## 12a3. The option offense (OP1-OP3)
 
-Agreed 2026-12-24 ("agree on all"; decisions section 61, `docs/design/spring-game.md`). One fresh thread each.
+Agreed 2026-12-24 (decisions section 61, `docs/design/option-offense.md`).
+
+| Lane | What | After |
+|---|---|---|
+| OP1 | The real triple option, its set, low blocks and the defense's jobs in the engine | Nothing |
+| OP2 | The system in the world: coaches, hiring, recruiting, existing saves | OP1 |
+| OP3 | The screens: identity, calls, who was read | OP2 |
+
+## 12a4. The spring game (SG1-SG4)
+
+Agreed 2026-12-24 ("agree on all"; decisions section 62, `docs/design/spring-game.md`). One fresh thread each.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
