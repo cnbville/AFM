@@ -178,7 +178,8 @@ fn an_older_autosave_asks_before_it_replaces_a_newer_save() {
         write_at(&g, &auto, "2026-12-24 10:09 UTC");
         open(&mut g, &auto);
         let q = asked(&mut g, json!({}));
-        assert!(q["what"].as_str().unwrap().contains("10:12 UTC"), "{q}");
+        let what = q["what"].as_str().unwrap();
+        assert!(what.contains("Pat Mine") && what.contains(" in the game, saved "), "{q}");
         // Its own autosave goes on being written, which changes nothing.
         autosave(&mut g);
         asked(&mut g, json!({}));
