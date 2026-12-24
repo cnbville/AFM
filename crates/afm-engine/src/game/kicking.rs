@@ -2087,6 +2087,8 @@ fn kick_sim<'a>(
         caught: -9.0,
         tend_memo: super::sim::tend_memo(),
         reach_memo: super::sim::reach_memo(),
+        ways: Default::default(),
+        ways_of: None,
     }
 }
 

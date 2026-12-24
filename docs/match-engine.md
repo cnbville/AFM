@@ -6817,6 +6817,48 @@ World 661's FBS teams run 11.2 drives a team game (10.9 before; real 11.8) at 2.
 
 The typical men of every position but quarterback are still the test league's. Sizes proposed, not confirmed.
 
+## College long runs (2026-12-24)
+
+**Real.** Backs' designed runs, FBS against FBS (cfbfastR 2024): 13.1% go 10 yards or more, 6.5% go 15, 3.8% go 20 and 1.0% go 40. The NFL (nflverse 2024): 10.4%, 4.4%, 2.3% and 0.6%. So of the college runs that reach 10 yards half go on to 15, of the NFL's 42% (`data/real-world/run_lengths.json`).
+
+**The cause, in two parts:**
+- **No defender ever took a false step or a bad angle in the open field.** The angle and the shuffle that keeps a man in front of the runner were worked out each tick from the way the runner was heading on that tick, whoever the defender was. The runner's cut beat nobody, a slow reader no more than a quick one, so a college back broke long hardly more often than a pro (2.7% and 2.5% at 20 or more), and of the college runs that reached 10 yards only 35% went on to 15.
+- **The alley safety waited deep.** He held 9.75 yards and came at 0.85 of his speed once the back was 4.75 past the line, so too many runs reached 8 to 12 yards and ended there on a man standing square to them.
+
+**The fix:**
+- A defender goes to where the runner was heading a moment ago, at the speed he has now (`game/sim.rs`, `sees_way`, `keep_way`). The moment is 0.2 s at a 75 in his read (half Play Recognition, half Pursuit) and 0.01 s more for each point under it, from 0.06 to 0.5 (`REACT`, `REACT_READ`). The typical NFL safety reads 85 and goes with the cut after 0.10 s, the typical college starter 61, after 0.34. One rule, so the levels differ by their men. A man who has just got the ball is expected to turn upfield.
+- The alley safety fits at 7.75, attacks once the back is 2.75 past the line and comes at full speed (`game/scrimmage.rs`, `FIT_ALLEY`). The run he misses has fewer men behind it.
+- With the cut seen late, yards after the catch rose 0.6 a catch in college, and the catch's own fault showed: a man hit as he caught it fought and dodged from the first tick like a runner at speed, so a fifth of catches gained nothing after the catch (real NFL a quarter). Hit within half a second of the catch his move is 20 points short and he goes down 2.5 times as readily (`FRESH_CATCH_MOVE`, `FRESH_CATCH_DOWN`).
+
+**What it does** (`match_check` on world 659's own teams as they stood in October 2025; before is main a5781b7, the first with the whole match engine group in it, after is this lane over main 8b8a408; NFL 2,720 and 1,360 games, FBS 6,000 and 3,000, high school the same):
+
+| | NFL before | after | real | FBS before | after | real | High school before | after | real |
+|---|---|---|---|---|---|---|---|---|---|
+| Points a team game | 27.2 | 26.8 | 22.5 | 25.6 | 27.2 | 27.0 | 21.6 | 23.8 | 26.4 |
+| Yards a carry, all | 5.06 | 4.85 | 4.50 | 5.25 | 5.34 | 5.12 | 5.76 | 6.03 | |
+| Backs' yards a designed run | 4.83 | 4.58 | 4.36 | 5.14 | 5.17 | 5.07 | 5.56 | 5.78 | |
+| Runs of 5 or more | 40.2% | 34.7% | 34.9% | 41.6% | 39.3% | 36.6% | 42.3% | 42.1% | |
+| 10 or more | 12.4% | 11.2% | 10.4% | 14.6% | 13.9% | 13.1% | 19.2% | 17.8% | |
+| 15 or more | 4.4% | 4.9% | 4.4% | 5.2% | 6.5% | 6.5% | 7.4% | 8.7% | |
+| 20 or more | 2.5% | 2.8% | 2.3% | 2.7% | 3.6% | 3.8% | 3.2% | 4.5% | |
+| 40 or more | 0.7% | 0.8% | 0.6% | 0.7% | 0.8% | 1.0% | 0.5% | 0.9% | |
+| Yards after a catch | 5.11 | 4.94 | 5.2 | 5.26 | 5.60 | 5.4 | 6.89 | 7.82 | |
+| Catches with nothing after | 20% | 26% | 25% | 21% | 26% | | 16% | 21% | |
+| Yards an attempt | 7.40 | 7.32 | 7.05 | 7.23 | 7.45 | 7.29 | 7.09 | 7.59 | 7.85 |
+| Completion | 65.1% | 65.0% | 64.5% | 59.9% | 60.1% | 60.6% | 60.4% | 60.4% | 56.3% |
+| Sacks | 2.28 | 2.32 | 2.41 | 1.76 | 1.79 | 2.00 | 1.69 | 1.73 | 1.08 |
+| Third downs made | 42.0% | 41.2% | 39.8% | 39.9% | 39.9% | 40.3% | 39.8% | 40.2% | |
+| Kickoff return | 28.5 | 28.5 | 25.9 | 16.7 | 16.8 | 20.6 | 11.5 | 11.5 | 16.8 |
+| Third and fourth and 1 or 2, backs | 67.8% | 66.4% | 66.9% | 67.1% | 66.5% | | 70.8% | 71.0% | |
+
+**Left:**
+- NFL clubs score 4 points too many in October. Their runs outside the tackles gain 6.4 a carry (real 4.7) and those inside 3.8 (4.3), and they throw 246 net yards a game (219).
+- Safeties end 29% of the NFL backs' runs and 25% of the college ones (real NFL 18%), interior linemen 16% and 14% (22%): the front seven comes off its blocks too late for the runs of 3 to 9 yards. A trial that let blocked men leave sooner once the runner was past moved 4 points of them back to the front but took the long runs with it.
+- A kick's cover men still know the returner's cut at once. With the reaction in, punt returns ran to 15 yards (real 9.5) and their touchdowns more than doubled, because each cover man chases the ball and none keeps his lane.
+- Kickoff returns in college and high school are 4 to 5 yards short.
+
+Tried and dropped: the reaction on speed as well as direction (FBS 5.70 a carry), on the near men alone (runs of 20 or more 2.9%), the shallower safety alone (NFL 4.33 a carry, 20 or more 2.2%), more missed tackles in space (5.42 a carry), longer fights with more broken tackles (moves only the 1 to 3 yard runs) and every deep back 2 yards shallower (4.59 at FBS). The trials' patch and every raw read-out are in the project folder at `afm/run-game-after-group/`. The play values and the expected completion, rush and yards-after-catch models are measured again on it. Sizes proposed, not confirmed.
+
 ## The 2026 rule books and Texas's overtime (2026-12-22)
 
 **Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.
