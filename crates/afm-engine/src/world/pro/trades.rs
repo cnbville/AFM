@@ -410,11 +410,12 @@ fn surplus_points(w: &World, t: usize, i: usize) -> f64 {
     for y in year..=k.last_year() {
         let on = (y - year) as u32;
         let decline = super::market::decline(pos, age + on) / now;
-        let cost = k.year(y).map_or(0.0, |x| x.base + x.roster_bonus + x.workout + x.per_game);
-        let mut surplus = apy * decline - cost;
-        if y == year {
-            surplus *= left;
-        }
+        // This year only what is still to come counts, his play and his pay.
+        let surplus = if y == year {
+            apy * decline * left - k.to_come(year)
+        } else {
+            apy * decline - k.year(y).map_or(0.0, |x| x.base + x.roster_bonus + x.workout + x.per_game)
+        };
         let used = match mode {
             _ if surplus <= 0.0 => 1.0,
             Mode::Rebuild if age + on >= 27 => 0.35,
@@ -790,48 +791,25 @@ pub(crate) fn paid_share(w: &World, d: Date) -> f64 {
 /// whole year's base on its cap and in cash.
 pub(crate) fn left_to_pay(k: &money::Contract, year: i32, share: f64) -> f64 {
     k.year(year).filter(|y| !y.void).map_or(0.0, |y| {
+        // What he has been paid is on the deal itself (`pay`); the share is
+        // for one the books haven't reached yet.
+        if k.paid.year == year {
+            return k.to_come(year) + y.ltbe;
+        }
         let bonuses = if share > 0.0 { 0.0 } else { y.roster_bonus + y.workout };
         (y.base + y.per_game) * (1.0 - share) + bonuses + y.ltbe
     })
 }
 
 /// The seller keeps what it has paid a player it trades (minor bug 123):
-/// the weekly checks of this league year so far and, once the season is
-/// on, the roster and workout bonuses paid in the offseason stay on its cap
-/// and in its cash; the bonus money paid out this year is its cash too.
-/// His deal carries only the rest to the buyer.
+/// this league year's checks and bonuses so far stay on its cap and in its
+/// cash. His deal carries only the rest to the buyer, whoever paid the
+/// first part: a second trade in a year splits what the first one left.
 pub(crate) fn keep_paid(w: &mut World, i: usize, seller: usize, d: Date) {
     let year = w.year;
-    let share = paid_share(w, d);
     let id = w.people[i].player.id;
-    let Some(c) = w.people[i].pro.as_mut() else { return };
-    let Some(y) = c.contract.as_mut().and_then(|k| k.years.iter_mut().find(|y| y.year == year && !y.void)) else {
-        return;
-    };
-    let in_season = share > 0.0;
-    let bonuses = if in_season { y.roster_bonus + y.workout } else { 0.0 };
-    let paid = (y.base + y.per_game) * share + bonuses;
-    let cash = paid + y.bonus_paid;
-    y.base *= 1.0 - share;
-    y.per_game *= 1.0 - share;
-    y.guaranteed *= 1.0 - share;
-    y.injury *= 1.0 - share;
-    if in_season {
-        y.roster_bonus = 0.0;
-        y.workout = 0.0;
-    }
-    y.bonus_paid = 0.0;
-    c.earnings += cash;
-    if let Some(s) = c.seasons.last_mut().filter(|s| s.year == year) {
-        s.pay += cash;
-    }
+    let paid = super::pay::split(w, i, d);
     w.clubs[seller].add_dead(year, paid, id, super::DeadWhy::PaidBeforeTrade);
-    if cash > 0.0 {
-        match w.clubs[seller].cash.last_mut() {
-            Some(x) if x.0 == year => x.1 += cash,
-            _ => w.clubs[seller].cash.push((year, cash)),
-        }
-    }
 }
 
 /// The bonus a seller keeps when it trades a player: his proration from

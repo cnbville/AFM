@@ -68,6 +68,10 @@ pub struct HsSeason {
     /// boy (infractions lane IF7): the wins above are without them.
     #[serde(default)]
     pub vacated: u32,
+    /// Its association closed the playoffs to it that season
+    /// (`association::Held::banned`). False in an older file.
+    #[serde(default)]
+    pub closed: bool,
 }
 
 /// A high school season's unit totals (C42), compact: engine games only.
