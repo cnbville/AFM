@@ -100,6 +100,8 @@ fn a_transfer_takes_your_call_and_your_promise() {
 #[test]
 fn he_visits_your_campus_and_the_sit_down_waits_for_you() {
     let (mut w, mine, i) = entrant();
+    // Your desk set up before the offer, as on a job's first morning.
+    desk::ready(&mut w);
     let id = w.people[i].player.id;
     let days_left = w.people[i].cal.portal;
     desk::portal_offer(&mut w, id, None, None).unwrap();
