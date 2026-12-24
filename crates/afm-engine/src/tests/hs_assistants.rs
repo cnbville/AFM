@@ -219,6 +219,10 @@ fn your_position_coach_is_at_the_board_in_his_room() {
     let a = staff(&w).iter().find(|a| a.coach.is_none() && a.group != special).cloned().expect("a position coach");
     let him = assistant::them(&a);
     let g = assistant::group(&a);
+    // A second man in the room teaches less, so the first runs it.
+    for x in w.career.as_mut().unwrap().hs_staff.iter_mut().filter(|x| x.group == a.group) {
+        x.teaching = if x.slot == a.slot { 15.0 } else { 5.0 };
+    }
     // The test's school may have no boys on its roster: three play there.
     let at = crate::positions::Position::ALL.into_iter().find(|&p| Group::of(p) == g).unwrap();
     let mut boys: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage != Stage::Done).collect();
