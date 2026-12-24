@@ -1,14 +1,16 @@
 # The Handbook and help: how it works today
-Checked against main at e581227 (with update 3 lanes 1, 6, 7, 9 and 16) on 2026-11-01.
+The "?" read from the sidebar's table, and 13 new pages, over main 97dc9cf on 2026-12-24, before it merged.
+ Checked against main at e581227 (with update 3 lanes 1, 6, 7, 9 and 16) on 2026-11-01.
  The minor bugs hotfix batch 6 (minor bugs 185-240, the tutorial catalogue's B items) checked over main 1a99583 on 2026-11-03.
  Your first week on Home (sanity check seed 402, H2) checked over main b831498 on 2026-12-03, before it merged.
 The Handbook explains the game's systems in its own pages, with live examples from your save. The Help setting decides how much the game guides you: the guided first week, the first-time notes and the warnings.
 
 ## Quick answers
-- How many Handbook pages are there? 14, listed in `PAGES` (`crates/afm-game/src/lane_handbook.rs`) and written in `app/ui/screens/handbook-pages.js` (`HB.pages`). Later lanes add their own from their screen files with `hbAdd`: Home (`screens/hero.js`, lane 16; Home's "?" opens it), New teams (`groundzero.js`), the hunt (`hunt.js`) and the talks (`talk.js`).
+- How many Handbook pages are there? 32. Most are in `app/ui/screens/handbook-pages.js`; Home (`screens/hero.js`), New teams (`groundzero.js`), The hunt (`hunt.js`) and the two talk pages (`talk.js`) add their own with `hbAdd`. 14 of them have a live example from your save (`PAGES`, `crates/afm-game/src/lane_handbook.rs`), and The hunt too.
 - Which level comes first on a page? Yours: high school, college or the NFL; another league's club reads the NFL first (`lane_handbook.rs`, `order`).
 - Do the live examples show true ratings? No. Every player number is your staff's read, a range (`lane_handbook.rs`, `by_read`, `read_of`, through `reads::overall` and `reads::attributes`). The body page's strips use the level's starters' true forties, but only as an anonymous spread with no names (`lane_handbook.rs`, `field`).
-- What does the "?" in a screen's header do? Opens that screen's page in the side panel (`app/ui/screens/handbook.js`, `hb8Q`; the screen-to-page map is `HB.screens` in `handbook-pages.js`).
+- What does the "?" in a screen's header do? Opens that screen's page in the side panel, under a host the tab you're on (`app/ui/screens/handbook.js`, `hb8Q`; `hosts.js`, `hostShown`). The page is the `help` of the screen's row in `app/ui/nav.js` (one a seat where it differs, such as `capboard`); `hbScreen` only adds what the screen itself shows, marked with numbers.
+- Which screens have no "?"? The rows with `help: false`: the Handbook itself, setup, load, settings, search, logos, faces and the studio. A line or a tab always has a page, and the test `nav_table::every_screen_opens_a_handbook_page` fails on a row with none, on a page that doesn't exist and on two pages under one id. Before 2026-12-24 the map was apart from the table and a screen it didn't name opened the calendar page.
 - What are the Help levels? Full, Hints only, Off; Full is the default (`crates/afm-engine/src/world/help.rs`, `Level`).
 - What does each level do? Full: the guided week, first-time notes and warnings. Hints only: notes and warnings, no guided week. Off: none of the three (`lane_handbook.rs`, `week_mail`, `first_notes`, `warnings_on`). The warnings are lane 6's lineup notes, which check `warnings_on` before writing (`lane_core/mail.rs`, `lineup_mail`).
 - Where is Help set? On setup's last step and in Settings, Help (`handbook.js`, the `setupPage` and `screens.settings` wrappers; command `l8_help_set`).
@@ -29,7 +31,7 @@ The Handbook explains the game's systems in its own pages, with live examples fr
 - Each page has a group, a title, a lede, four "how it works" points, a line per level, where it shows up in the game (screen links) and related pages (`handbook-pages.js`, `HB.pages`).
 - The command `l8_page` returns the live example, your level's order, who on your staff explains it, the page's dates in the next 31 days ("soon") and the pages with a date near ("due"); it marks the page read unless it's the side panel (`lane_handbook.rs`, `page`, `year_marks`).
 - Live examples per page: the best player's read at his spot and two others (ratings); the fastest player's forty read, the same at 15 lb more, and the level's spread (body); your range against the next opponent's best (scouting); potential words (development); the strongest habit (tendencies); a player's links; your class or your offers (recruiting); portal entries (portal); the draft class read (draft); the biggest cap hit and room (contracts); the game plan's choices (gameplan); the training week (training); moods (people); the next dates (calendar) (`lane_handbook.rs`, `live_*`).
-- A later lane adds a page with `hbAdd` and points a screen at it with `hbScreen`; an arm in `live` gives it an example (`handbook-pages.js` header; `lane_handbook.rs`, `live`).
+- A later lane adds a page with `hbAdd`, names it as `help` on its screen's row in `nav.js`; an arm in `live` gives it an example (`handbook-pages.js` header; `lane_handbook.rs`, `live`).
 
 ## The guided week
 - The memos are dated on each task's day at 7:05, from your No. 2, with the task, why now and two links: the screen and its Handbook page. A done task's memo isn't sent (`lane_handbook.rs`, `week_mail`).
