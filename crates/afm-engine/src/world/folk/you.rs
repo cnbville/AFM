@@ -125,7 +125,7 @@ impl Night {
             Night::Freed => "At home: your staff has the night's work",
             Night::Off => "A night off",
             Night::Resting => "Resting at home",
-            Night::Between => "At home, between jobs",
+            Night::Between => "At home, no team to run",
             Night::Office => "Late at the office",
             Night::Road => "On the road",
             Night::Team => "With the team",

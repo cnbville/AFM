@@ -19,6 +19,7 @@
 
 pub mod board;
 pub mod camp;
+pub mod combines;
 pub mod dept;
 pub mod file;
 pub mod film;
@@ -89,7 +90,8 @@ pub enum Kind {
     Game,
     /// Your one-day camp: laser times, a day of coaching him.
     Camp,
-    /// A national showcase or high school all-star game.
+    /// A man of yours at an open combine (where the rule book lets one in,
+    /// `world::combines::rule`), or a national showcase or all-star game.
     Showcase,
     JuniorDay,
     Official,
@@ -126,6 +128,10 @@ pub enum Kind {
     /// commit days after his name goes in. It shows what college film
     /// shows, and its read is in his file that day (`file::Reader::lag`).
     PortalFilm,
+    /// An open combine's or the national finals' posted results, read off
+    /// the sheet (national recruiting NR11): his size and his drills, and
+    /// nothing a man standing there would have seen (`Showcase` is that).
+    Sheet,
 }
 
 /// The looks log's two families of looks at him playing or on tape
@@ -134,7 +140,7 @@ pub const FAMILY_LIVE: &str = "Live and school";
 pub const FAMILY_FILM: &str = "Film and charting";
 
 impl Kind {
-    pub const ALL: [Kind; 34] = [
+    pub const ALL: [Kind; 35] = [
         Kind::School,
         Kind::Film,
         Kind::CrossCheck,
@@ -169,6 +175,7 @@ impl Kind {
         Kind::Numbers,
         Kind::SideFilm,
         Kind::PortalFilm,
+        Kind::Sheet,
     ];
 
     pub fn name(self) -> &'static str {
@@ -191,7 +198,7 @@ impl Kind {
             Kind::Practice => "Practice evaluation",
             Kind::Game => "Game evaluation",
             Kind::Camp => "Your camp",
-            Kind::Showcase => "Showcase",
+            Kind::Showcase => "At a combine",
             Kind::JuniorDay => "Junior day",
             Kind::Official => "Official visit",
             Kind::Unofficial => "Unofficial visit",
@@ -207,6 +214,7 @@ impl Kind {
             Kind::Numbers => "His numbers",
             Kind::SideFilm => "On another man's tape",
             Kind::PortalFilm => "Portal film",
+            Kind::Sheet => "Combine results",
         }
     }
 
@@ -229,6 +237,7 @@ impl Kind {
             | Kind::ProDay
             | Kind::Camp
             | Kind::Showcase
+            | Kind::Sheet
             | Kind::Workout
             | Kind::LocalDay
             | Kind::Tryout => CHIP_CAMP,
@@ -268,6 +277,7 @@ impl Kind {
             | Kind::ProDay
             | Kind::Camp
             | Kind::Showcase
+            | Kind::Sheet
             | Kind::Visit
             | Kind::LocalDay
             | Kind::JuniorDay
@@ -311,7 +321,7 @@ impl Kind {
     /// Measurements everyone shares the moment they're taken (no report to
     /// write).
     pub fn instant(self) -> bool {
-        matches!(self, Kind::Combine | Kind::ProDay | Kind::Showcase)
+        matches!(self, Kind::Combine | Kind::ProDay | Kind::Showcase | Kind::Sheet)
     }
 
     pub fn from_nfl(k: crate::world::pro::scouts::LookKind) -> Kind {
@@ -458,6 +468,8 @@ pub(crate) fn after_load(w: &mut crate::world::World) {
     services::catch_up(w);
     // A save from before minor bug 248 takes over its program's file.
     dept::inherit(w);
+    // A save from before screen gap 10 takes over its club's pro work.
+    pro::take_over(w);
     // A save from before lane J11 draws its staff's portal board.
     portal_tape::after_load(w);
     // A save from before minor bug 333: each class's size for its look-back.

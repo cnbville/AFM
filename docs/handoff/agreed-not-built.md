@@ -65,11 +65,10 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR2, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR9 (2026-12-22), NR10 (2026-12-23), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR2, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR9 (2026-12-22), NR10 and NR11 (2026-12-23), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| NR11 | The open combine circuit | Not started | Nothing (NR wave 2 built) |
 | NR12 | Track meets and basketball circuits | Not started | Nothing (NR wave 2 built) |
 | NR15 | Every AI staff on the same channels, with one world measure | Not started | NR1-NR12, with DL6 |
 
@@ -102,7 +101,7 @@ Agreed 2026-12-08 ("don't ask what real life answers"), one entry per thread; re
 | Lane | Entries not started | Built or in flight |
 |---|---|---|
 | L1 NFL structure | Games missed at a quarter of real; few players re-sign before free agency; good veterans left unsigned at the cutdown | GM tenure and drafts #920, owners #933; champions repeating traced 2026-12-10 (item 11 below) |
-| L2 College structure | FBS champions concentrate over a decade; the Heisman and MVP go to quarterbacks half as often as real; quarterbacks as first picks | Prestige drift PR 935; Group of 5 spending #991 (the FCS with it) |
+| L2 College structure | FBS champions concentrate over a decade; quarterbacks as first picks | Prestige drift PR 935; Group of 5 spending #991 (the FCS with it) |
 | L4 Roster calls | A roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917, spring releases #949, draft #979 |
 | L5 Talks | "I'll show you the film" fails on a call; "he gives you nothing" under a warm reply; no voicemail; a recruit's leverage reaches only his tone; a guarded recruit tells wants in a typed talk; booster lines name people who don't exist; the position coach in his room doesn't speak; the high school holdover room is empty; the old interview never names a candidate's scheme; a candidate takes less than his own number; a man who said he'll enter the portal reads at the base rate | Every question answered #925 |
 | L6 Screens | the 400-row cap; Go to chips ignore your seat; agent desk names are plain; class clashes | #916, #931, plans that land later #959, Go to chips follow your seat #1234, team abbreviations #1242, one number helper #1241 |
@@ -115,7 +114,6 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 
 | Item | What it is | Status |
 |---|---|---|
-| 5 | The Heisman and the MVP go to quarterbacks half as often as real | Not started (also L2) |
 | 11 | NFL champions repeat too often | Traced 2026-12-10 (L1); the kick game's half built 2026-12-10 (the kickoff field position lane: NFL kickoffs at real 2025 field position, the two sides' luck +0.29 to +0.18, real +0.04). Not started: the rest of the link, untraced (`GAPS.md`, "The two sides' luck in an NFL game still moves together") |
 | 15 | NFL games missed read at a quarter of real | Not started (also L1) |
 | 17 | Stars against the draft: unrated recruits are 5.5% of picks (real 25.2%), five-stars spread over too many programs | Not started |

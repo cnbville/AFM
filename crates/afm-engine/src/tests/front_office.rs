@@ -2,6 +2,7 @@
 //! code, the rules hold for you as for the AI, and what you hand to your
 //! staff is decided the AI's way.
 
+use crate::attributes::Attr;
 use crate::world::front_office::{self as fo, Duty, Owner, deals, nfl, roster};
 use crate::world::pro::{self, Status, money};
 use crate::world::seat::{Job, You};
@@ -9,7 +10,7 @@ use crate::world::{Stage, World, WorldOptions};
 
 /// A tiny world in the 2025 league year with you as an NFL head coach and
 /// general manager.
-fn nfl_world() -> (World, usize) {
+pub(super) fn nfl_world() -> (World, usize) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
     assert_eq!(w.year, 2025);
     let t = (0..w.clubs.len())
@@ -391,6 +392,161 @@ fn injured_reserve_is_your_call_on_the_leagues_rules() {
     assert_eq!(w.clubs[t].ir_used, used + 1, "a return was used");
 }
 
+/// Your club ten days after the final cuts, with one place open on its
+/// squad, and a healthy man of its 53 with this many seasons, too poor
+/// a player for another club's.
+fn in_season(seasons: u32) -> (World, usize, usize) {
+    let (mut w, t) = nfl_world();
+    w.today = w.dates.cutdown.date.add(10);
+    assert!(roster::cuts_made(&w));
+    let squad: Vec<usize> = w.clubs[t]
+        .roster
+        .iter()
+        .copied()
+        .filter(|&j| w.people[j].pro.as_ref().unwrap().status == Status::PracticeSquad)
+        .collect();
+    for j in squad {
+        w.people[j].pro.as_mut().unwrap().status = Status::Roster;
+    }
+    let i = *w.clubs[t]
+        .roster
+        .iter()
+        .find(|&&i| {
+            let c = w.people[i].pro.as_ref().unwrap();
+            c.status == Status::Roster
+                && c.out_weeks == 0
+                && c.contract.as_ref().is_some_and(|k| k.team == t)
+                && !w.people[i].player.position.is_specialist()
+        })
+        .unwrap();
+    for a in Attr::ALL {
+        w.people[i].player.attributes.set(a, 45.0);
+    }
+    assert!(pro::market::wanted(&w, i, t).is_none(), "another club has a place for a poor player");
+    let c = w.people[i].pro.as_mut().unwrap();
+    (c.accrued, c.credited) = (seasons, seasons);
+    (w, t, i)
+}
+
+/// Screen gaps read, gap 15: once the final cuts are made there is no cut
+/// to plan; a plan once waited for next year's cutdown.
+#[test]
+fn a_cut_is_planned_only_until_the_cutdown() {
+    let (mut w, _, i) = in_season(1);
+    let id = w.people[i].player.id;
+    assert!(roster::set_plan(&mut w, id, Some(roster::Cut::Release)).is_err());
+    assert!(w.front_office.roster.plan.is_empty());
+    // One a save filed in season goes at the desk's next day.
+    w.front_office.roster.plan.push((id, roster::Cut::Release));
+    let d = w.today;
+    roster::day(&mut w, d);
+    assert!(w.front_office.roster.plan.is_empty(), "the plan waits for next year");
+}
+
+#[test]
+fn a_man_you_send_down_signs_to_your_squad_once_he_clears_waivers() {
+    let (mut w, t, i) = in_season(1);
+    let id = w.people[i].player.id;
+    assert!(roster::over_waivers(&w, i));
+    roster::to_squad(&mut w, id).unwrap();
+    let c = w.people[i].pro.as_ref().unwrap();
+    assert!(c.on_waivers && c.team.is_none(), "he skipped the wire");
+    // Still on the wire the next morning.
+    let d = w.today.add(1);
+    w.today = d;
+    roster::day(&mut w, d);
+    assert_eq!(w.people[i].pro.as_ref().unwrap().team, None);
+    // No club claimed him.
+    w.people[i].pro.as_mut().unwrap().on_waivers = false;
+    let d = d.add(1);
+    w.today = d;
+    roster::day(&mut w, d);
+    let c = w.people[i].pro.as_ref().unwrap();
+    assert_eq!((c.team, c.status), (Some(t), Status::PracticeSquad));
+    assert!(w.front_office.roster.back.is_empty());
+    // Let go from the squad he is free at once, never on the wire again.
+    assert!(!roster::over_waivers(&w, i));
+    nfl::release(&mut w, id, false).unwrap();
+    let c = w.people[i].pro.as_ref().unwrap();
+    assert!(c.team.is_none() && !c.on_waivers);
+}
+
+#[test]
+fn a_man_another_club_claims_does_not_come_back_to_your_squad() {
+    let (mut w, t, i) = in_season(1);
+    let id = w.people[i].player.id;
+    roster::to_squad(&mut w, id).unwrap();
+    let o = if t == 0 { 1 } else { 0 };
+    let c = w.people[i].pro.as_mut().unwrap();
+    (c.on_waivers, c.team, c.status) = (false, Some(o), Status::Roster);
+    let d = w.today.add(2);
+    w.today = d;
+    roster::day(&mut w, d);
+    assert_eq!(w.people[i].pro.as_ref().unwrap().team, Some(o));
+    assert!(w.front_office.roster.back.is_empty(), "you still wait for him");
+}
+
+#[test]
+fn a_veteran_skips_waivers_until_the_trade_deadline() {
+    let (mut w, t, i) = in_season(7);
+    assert!(!roster::over_waivers(&w, i));
+    let id = w.people[i].player.id;
+    roster::to_squad(&mut w, id).unwrap();
+    let c = w.people[i].pro.as_ref().unwrap();
+    assert_eq!((c.team, c.status), (Some(t), Status::PracticeSquad), "he signs the same day");
+    let (mut w, _, i) = in_season(7);
+    w.today = w.dates.trade_deadline.date.add(1);
+    assert!(roster::over_waivers(&w, i));
+}
+
+/// A veteran another club would have on its 53 doesn't take your squad's
+/// place, sent down or off the street.
+#[test]
+fn a_man_wanted_on_another_53_turns_your_squad_down() {
+    let (mut w, t, _) = in_season(1);
+    let men = w.clubs[t].roster.clone();
+    let best = men
+        .into_iter()
+        .filter(|&i| {
+            let c = w.people[i].pro.as_ref().unwrap();
+            c.status == Status::Roster && c.out_weeks == 0 && c.contract.is_some()
+        })
+        .max_by(|&a, &b| pro::grade(&w, t, a).total_cmp(&pro::grade(&w, t, b)))
+        .unwrap();
+    let id = w.people[best].player.id;
+    let c = w.people[best].pro.as_mut().unwrap();
+    (c.accrued, c.credited) = (6, 6);
+    assert!(pro::market::wanted(&w, best, t).is_some(), "no club wants your best man");
+    let no = roster::to_squad_words(&w, id).unwrap_err();
+    assert!(no.contains("on their 53"), "{no}");
+    nfl::release(&mut w, id, false).unwrap();
+    assert!(roster::sign_to_squad(&mut w, id).is_err());
+}
+
+#[test]
+fn a_hurt_man_you_release_in_season_is_owed_a_settlement() {
+    let (mut w, t, i) = in_season(2);
+    let id = w.people[i].player.id;
+    assert!(nfl::settlement_due(&w, i).is_none(), "a healthy man is owed one");
+    let year = w.year;
+    let c = w.people[i].pro.as_mut().unwrap();
+    c.out_weeks = 4;
+    // No pay guaranteed: every week he misses is owed.
+    for y in &mut c.contract.as_mut().unwrap().years {
+        (y.guaranteed, y.injury) = (0.0, 0.0);
+    }
+    let base = c.contract.as_ref().unwrap().year(year).unwrap().base;
+    let (owed, weeks) = nfl::settlement_due(&w, i).unwrap();
+    assert_eq!(weeks, 4);
+    assert!((owed - base * 4.0 / w.rules.nfl_games as f64).abs() < 1.0, "{owed} of {base}");
+    assert!(roster::to_squad_words(&w, id).is_err(), "a hurt man went to the squad");
+    let dead = w.clubs[t].dead_in(year);
+    let (now, _) = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap().dead_if_cut(year, w.today, true);
+    let text = nfl::release(&mut w, id, false).unwrap();
+    assert!(text.contains("settlement"), "{text}");
+    assert!((w.clubs[t].dead_in(year) - dead - now - owed).abs() < 1.0, "the books differ from the price shown");
+}
+
 /// Minor bug 156: the owner's season goals go on the calendar the day
 /// before, so their morning stops Continue, and the end of that day before
 /// doesn't hand them to your staff.
@@ -734,6 +890,48 @@ fn spring_releases_hear_the_coaches() {
         m.cap_cuts,
         m.restructures
     );
+}
+
+#[test]
+fn a_spring_restructure_leaves_next_spring_its_room() {
+    // A club that must find room before the league year pushes money into
+    // next year only as far as next year's books can take it beside what
+    // that spring will need: its own spring room, the season's reserve and
+    // a minimum deal for each place still open. A GM with the Saints' habit
+    // fills the year instead. Without it every club opened each spring
+    // short, and one couldn't get under the cap on opening day.
+    let run = |habit: f64| {
+        let (mut w, you) = nfl_world();
+        let (year, d) = (w.year, w.today);
+        let extra = money::price_cap(year) * 0.25;
+        let (mut pushed, mut over) = (0.0, 0);
+        for t in 0..w.clubs.len() {
+            if t == you || !crate::world::franchise::active_in(&w, t, year) {
+                continue;
+            }
+            w.clubs[t].office.gm.restructures = habit;
+            let limit = pro::market::next_books_limit(&w, t);
+            let cap = money::price_cap(year + 1);
+            if habit >= 1.0 {
+                assert!((limit - cap).abs() < 1.0, "the habit leaves nothing free");
+            } else {
+                assert!(limit <= cap * 0.875 + 1.0, "club {t}: {:.3} of next year's cap", limit / cap);
+            }
+            let before = pro::payroll(&w, t, year + 1);
+            // Only restructures: a cut's June 1 half lands next year too.
+            pro::market::clear_room(&mut w, t, d, true, extra, false, None);
+            let after = pro::payroll(&w, t, year + 1);
+            assert!(after <= limit.max(before) + 1.0, "club {t}: {:.3} of next year's cap", after / cap);
+            pushed += after - before;
+            over += usize::from(after > before + 1.0);
+        }
+        (pushed / money::price_cap(year), over)
+    };
+    let (careful, some) = run(0.0);
+    let (saints, more) = run(1.0);
+    eprintln!("pushed into next year: {careful:.2} caps by {some} careful clubs, {saints:.2} by {more} with the habit");
+    assert!(some > 0, "no careful club borrowed at all");
+    assert!(saints > careful, "the habit pushes no more");
 }
 
 #[test]

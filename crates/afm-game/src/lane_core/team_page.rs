@@ -204,7 +204,12 @@ fn table(w: &World, t: TeamRef) -> Value {
                 let r = w.college_record(x);
                 r.wins + r.losses == 0
             });
-            let teams = w.college_conference_table(&ids, prev);
+            // Its own standings: its division's where the winners play for
+            // the title.
+            let Some(table) = w.college_standings(&ids, prev).into_iter().find(|s| s.teams.contains(&me)) else {
+                return Value::Null;
+            };
+            let teams: Vec<_> = table.teams.iter().map(|&x| (x, w.college_record_in(x, prev))).collect();
             let year = if prev { w.programs[me].seasons.last().map(|s| s.year) } else { None };
             let mut diff: HashMap<usize, i64> = HashMap::new();
             for f in w.college_fixtures_in(None, prev) {
@@ -229,9 +234,10 @@ fn table(w: &World, t: TeamRef) -> Value {
                 })
                 .collect();
             let place = teams.iter().position(|x| x.0 == me).map(|k| k + 1);
-            let champ = teams.first().filter(|x| x.1.conf_title).map(|x| x.0 == me);
+            let decided = ids.iter().any(|&x| w.college_record_in(x, prev).conf_title);
+            let champ = decided.then(|| w.college_record_in(me, prev).conf_title);
             json!({
-                "name": w.conference_name(&p.conference), "rows": rows, "place": place, "conf": true,
+                "name": table.name, "league": w.conference_name(&p.conference), "rows": rows, "place": place, "conf": true,
                 "champ": champ, "year": year,
             })
         }

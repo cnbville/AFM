@@ -12,6 +12,7 @@
 pub mod asks;
 pub mod bargain;
 pub mod cfl;
+pub mod climb;
 pub mod games;
 pub mod honors;
 pub mod kicks;
@@ -228,6 +229,11 @@ pub struct ProCareer {
     /// option, rookie extensions) runs from the draft year plus these.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub served: u8,
+    /// Cut at the final cutdown for this club's practice squad and on the
+    /// wire: he signs with its squad if no club claims him
+    /// (`market::claims`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub squad_for: Option<usize>,
 }
 
 fn is_zero(n: &u8) -> bool {
@@ -285,6 +291,7 @@ impl ProCareer {
             role_from: crate::calendar::Date(0),
             help_owed: None,
             served: 0,
+            squad_for: None,
         }
     }
 
@@ -533,6 +540,7 @@ pub(crate) fn read_doubt(w: &World, t: usize, i: usize) -> f64 {
 /// from a fading veteran to the younger man (as the class model's camp).
 pub(crate) fn order_depth(w: &mut World, t: usize) {
     let mut depth: Vec<Vec<(usize, f64)>> = vec![Vec::new(); POSITION_COUNT];
+    let trial = super::rest::trial(w, t);
     for &i in &w.clubs[t].roster {
         let p = &w.people[i];
         let Some(pro) = p.pro.as_ref() else { continue };
@@ -551,6 +559,10 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
         }
         if pro.out_weeks > 0 || pro.hold == market::Hold::Out {
             v -= 50.0;
+        }
+        // Out of the race, the young quarterback has the job (`world::rest`).
+        if trial == Some(p.player.id) {
+            v += 40.0;
         }
         // 3.12 the owner's pet keeps his job.
         if w.clubs[t].office.owner.pet == Some(i) {
@@ -669,6 +681,20 @@ pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
 
 /// The offseason rule of 51.
 const TOP_51: usize = 51;
+
+/// How many of the 51 places that count in an offseason a club has nobody
+/// under contract for in a league year.
+pub(crate) fn open_places(w: &World, t: usize, year: i32) -> usize {
+    let held = w.clubs[t]
+        .roster
+        .iter()
+        .filter(|&&i| {
+            let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
+            k.is_some_and(|k| k.team == t && k.last_year() >= year)
+        })
+        .count();
+    TOP_51.saturating_sub(held)
+}
 
 /// Whether only a club's 51 biggest cap hits count on a league year's
 /// books today: the offseason, until the first game (real).
@@ -1235,7 +1261,9 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
             let out = |i: usize| w.people[i].pro.as_ref().map_or(0, |c| c.out_weeks);
             let healthy = on.iter().filter(|&&i| out(i) == 0).count();
             if on.len() >= limit {
-                if healthy >= dress || my_ir {
+                // The squad men it can elevate on game day dress too
+                // (2020 on): a full 53 short by two still plays.
+                if healthy + squad::elevation_cover(w, t) >= dress || my_ir {
                     break;
                 }
                 let Some(&i) = on.iter().filter(|&&i| out(i) > 0).max_by_key(|&&i| (out(i), std::cmp::Reverse(i)))
@@ -1246,12 +1274,16 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
                 let c = w.people[i].pro.as_mut().unwrap();
                 c.status = Status::Reserve;
                 c.pup = false;
+                // He sits the list's shortest stay, healed or not (real
+                // rule, as at your club: `reserve::place`).
+                c.hurt_for(7 * games::ir_minimum(year));
                 changed = true;
                 if mine {
                     let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
                     let why = format!(
-                        "out {weeks} more week{}, past the list's minimum, and the roster needs the spot for a healthy {pos}",
-                        if weeks == 1 { "" } else { "s" }
+                        "out {weeks} more week{}, and the roster needs the spot for a healthy {pos}; the list sits him at least {} games",
+                        if weeks == 1 { "" } else { "s" },
+                        games::ir_minimum(year)
                     );
                     super::front_office::report::club(
                         w,
@@ -1728,6 +1760,7 @@ pub(crate) fn release_with(w: &mut World, i: usize, d: Date, why: &str, june1: b
     c.team = None;
     c.weeks_unsigned = 0;
     c.former = Some(t);
+    c.squad_for = None;
     c.expired = false;
     c.rfa = None;
     c.hold = market::Hold::None;
@@ -2508,6 +2541,21 @@ pub(crate) fn coaches_needs(w: &World, t: usize, marks: Option<&LevelMarks>) -> 
     out.into_iter().map(|x| x.0).collect()
 }
 
+/// The patience a rookie deal buys at the cut, by round (undrafted last),
+/// for his first three seasons: the guaranteed money a club would eat and
+/// its own pick it would admit was wrong (real clubs keep picks over the
+/// men who play as well: Keefer 2017 on playing time by draft slot). Sized
+/// on seed 661's 2025 cut to real week 1 53s of 2021-2025 (nflverse
+/// weekly rosters: rounds one to seven on a 53 about 0.95, 0.93, 0.91,
+/// 0.91, 0.84, 0.69 and 0.59, the misses mostly on reserve in the first
+/// three; 207 to 224 drafted rookies a year, undrafted ones 32 to 67).
+/// With the class model's (`PIPELINE.rookie_protection`, 9, 6, 4, 2.5,
+/// 1.5, 1, 0.5) the world kept 0.79, 0.71, 0.63 and 0.39 of rounds four to
+/// seven and sent 34 picks to practice squads (real 10 to 22); with these
+/// 0.84, 0.80, 0.71 and 0.55, 20 picks on squads, 209 drafted rookies and
+/// 63 undrafted ones on 53s in week 1. Proposed, not confirmed.
+pub const CUT_PATIENCE: [f64; 9] = [0.0, 9.0, 7.0, 5.0, 4.5, 3.5, 3.0, 2.5, 0.0];
+
 /// The front office's own ranking for the cut, before its coaches' calls:
 /// its grade, camp, tape and rust, a rookie deal's patience, last year's
 /// starter, youth, a veteran backup's cost, the GM's biases, the owner's
@@ -2538,11 +2586,7 @@ pub(crate) fn desk_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
         let tape = if n > 0.0 { clamp(0.15 * (g / n - 60.0) * (n / 60.0).min(1.0), -3.0, 3.0) } else { 0.0 };
         let seen = grade(w, t, i) + camp + tape - 3.0 * (1.0 - c.sharpness);
         let round = c.draft.map_or(9, |x| x.1);
-        let protection = if seasons + c.ps_seasons < 3 && round <= 8 {
-            crate::career::PIPELINE.rookie_protection[round as usize]
-        } else {
-            0.0
-        };
+        let protection = if seasons + c.ps_seasons < 3 && round <= 8 { CUT_PATIENCE[round as usize] } else { 0.0 };
         let starter = c.seasons.iter().any(|s| s.year == year - 1 && s.team == Some(t) && s.starts_all() >= 8);
         let youth = if pos.is_specialist() { 0.0 } else { 0.3 * (27.0 - p.player.age as f64) };
         let ovr = p.player.overall();
@@ -2583,33 +2627,142 @@ pub(crate) fn desk_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
     keep
 }
 
+/// The fewest men a club keeps at a position at the cut: every starter and
+/// rotation man and one backup behind them (a specialist alone), so a game
+/// day can be dressed. Real 53s in week 1 of 2021-2025 (nflverse weekly
+/// rosters, 160 club-seasons) carry at the tenth percentile 2 quarterbacks,
+/// 3 backs, 5 receivers, 3 tight ends, 3 tackles and 4 interior linemen,
+/// 3 safeties; the front and the corners sit near it (the source's edge and
+/// linebacker labels mix 3-4 and 4-3 outside linebackers). Below the
+/// modern limit the share of it (`depth_slots`' roster times limit over
+/// 53) caps it, the starters and rotation at the least. Before, each
+/// position kept exactly its `depth_slots` roster, which adds up to 53, so
+/// every club carried the same 53 by position: a club kept a weak man at a
+/// thin spot and cut a better one at a deep spot, and a drafted rookie at
+/// a deep spot went for an undrafted one at a thin spot (seed 661, 2025:
+/// cut fourth to sixth-round picks rated 70.3 to 71.1 on average, kept
+/// undrafted rookies 69.7). Proposed, not confirmed.
+pub(crate) fn keep_fewest(pos: Position, limit: usize) -> usize {
+    let s = depth_slots(pos);
+    if pos.is_specialist() {
+        return s.roster;
+    }
+    (s.starters + s.rotation + 1).min(s.roster * limit / 53).max(s.starters + s.rotation)
+}
+
+/// The most men a club keeps at a position at the cut: two past its usual
+/// count (`depth_slots`' roster, the share of the limit), the quarterbacks
+/// and specialists at it. Real week 1 53s of 2021-2025 carry at the
+/// ninetieth percentile 3 quarterbacks, 5 backs, 7 receivers, 4 tight ends,
+/// 6 tackles, 6 interior linemen, 6 defensive tackles, 8 corners and 5
+/// safeties, and 8 receivers or corners at the most; 4 quarterbacks once
+/// in 160. Proposed, not confirmed.
+pub(crate) fn keep_most(pos: Position, limit: usize) -> usize {
+    let usual = depth_slots(pos).roster * limit / 53;
+    if pos == Position::QB || pos.is_specialist() { usual.max(keep_fewest(pos, limit)) } else { usual + 2 }
+}
+
+/// The league on cutdown morning as every club's cut reads it (each club
+/// cuts against the league as it stood that morning, as with the coaches'
+/// marks): each position's typical last man, over the clubs the mean of
+/// each club's read of its man at the position's usual count there
+/// (`depth_slots`' roster). A man's place in the best of the rest is his
+/// score over his position's, so a club weighs a corner and a guard on one
+/// scale: the ratings' levels differ by position, and on raw scores the
+/// best of the rest went to tackles, guards and receivers (seed 661, 2025:
+/// 5.0, 5.5 and 6.8 a club against a real 4.2, 5.1 and 5.9) and corners
+/// went short (4.8 against 6.2).
+pub(crate) struct CutMarks {
+    last: [f64; POSITION_COUNT],
+}
+
+impl CutMarks {
+    pub(crate) fn read(w: &World) -> CutMarks {
+        let year = w.year;
+        let mut sum = [0.0; POSITION_COUNT];
+        let mut clubs = [0u32; POSITION_COUNT];
+        for t in 0..w.clubs.len() {
+            if !super::franchise::active_in(w, t, year) {
+                continue;
+            }
+            let mut by: Vec<Vec<f64>> = vec![Vec::new(); POSITION_COUNT];
+            for &i in &w.clubs[t].roster {
+                let Some(c) = w.people[i].pro.as_ref() else { continue };
+                if c.status == Status::Reserve || c.out_weeks > 0 {
+                    continue;
+                }
+                by[w.people[i].player.position.index()].push(grade(w, t, i));
+            }
+            for pos in Position::ALL {
+                let v = &mut by[pos.index()];
+                v.sort_by(|a, b| b.total_cmp(a));
+                let usual = depth_slots(pos).roster * w.rules.nfl_roster as usize / 53;
+                if let Some(&g) = v.get(usual.max(1) - 1) {
+                    sum[pos.index()] += g;
+                    clubs[pos.index()] += 1;
+                }
+            }
+        }
+        let mut last = [0.0; POSITION_COUNT];
+        for k in 0..POSITION_COUNT {
+            last[k] = if clubs[k] > 0 { sum[k] / clubs[k] as f64 } else { 0.0 };
+        }
+        CutMarks { last }
+    }
+}
+
 /// The staff's cut from its ranking (see `cutdown`): the 53 kept, the
-/// practice squad and the players released.
+/// practice squad and the players released, read against the league as it
+/// stands now.
 pub(crate) fn cut_split(w: &World, t: usize, keep: &[(usize, f64)]) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
+    cut_split_at(w, t, keep, &CutMarks::read(w))
+}
+
+/// `cut_split` against the league as it stood on cutdown morning: each
+/// position's fewest first (`keep_fewest`), then the best of the rest by
+/// each man's score over his position's typical last man (`CutMarks`), up
+/// to each position's most (`keep_most`); then the squad, young players and
+/// the veterans the rules allow, within `SQUAD_REACH` of the line on the
+/// same scale.
+pub(crate) fn cut_split_at(
+    w: &World,
+    t: usize,
+    keep: &[(usize, f64)],
+    marks: &CutMarks,
+) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
     let year = w.year;
     let limit = w.rules.nfl_roster as usize;
     let ps = w.rules.nfl_practice_squad as usize;
-    // Each position's share of the limit first, then the best of the rest.
+    let pos_of = |i: usize| w.people[i].player.position;
+    let over = |&(i, v): &(usize, f64)| (i, v - marks.last[pos_of(i).index()]);
     let mut chosen: Vec<usize> = Vec::new();
+    let mut on = [0usize; crate::positions::POSITION_COUNT];
     for pos in Position::ALL {
-        let s = depth_slots(pos);
-        let quota = (s.starters + s.rotation).max(s.roster * limit / 53);
-        chosen.extend(keep.iter().filter(|x| w.people[x.0].player.position == pos).take(quota).map(|x| x.0));
+        let n = keep_fewest(pos, limit);
+        chosen.extend(keep.iter().filter(|x| pos_of(x.0) == pos).take(n).map(|x| x.0));
+        on[pos.index()] = chosen.iter().filter(|&&i| pos_of(i) == pos).count();
     }
-    for &(i, _) in keep {
+    let mut rest: Vec<(usize, f64)> = keep.iter().map(over).collect();
+    rest.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    for &(i, _) in &rest {
         if chosen.len() >= limit {
             break;
         }
-        if !chosen.contains(&i) {
+        let pos = pos_of(i);
+        if !chosen.contains(&i) && on[pos.index()] < keep_most(pos, limit) {
             chosen.push(i);
+            on[pos.index()] += 1;
         }
     }
-    let cut_line = keep.iter().filter(|x| chosen.contains(&x.0)).map(|x| x.1).fold(f64::MAX, f64::min);
+    let value: std::collections::HashMap<usize, f64> = rest.iter().copied().collect();
+    let (places, most) = squad::veteran_places(year);
+    let young = |i: usize| squad::squad_eligible(w.people[i].pro.as_ref().unwrap(), w.people[i].player.age);
+    let healthy = |i: usize| w.people[i].pro.as_ref().is_some_and(|c| c.out_weeks == 0);
+    let cut_line = chosen.iter().map(|i| value[i]).fold(f64::MAX, f64::min);
     // The practice squad: young players with at most two seasons on a
     // roster, close to the line (the era's size; none before 1989),
     // and from 2014 a few veterans in the places the rules open to
     // them (`squad::veteran_places`).
-    let (places, most) = squad::veteran_places(year);
     // Each position's places first, then any spot but a quarterback's or a
     // specialist's (minor bug 122, `squad::squad_places`).
     let mut squad: Vec<usize> = Vec::new();
@@ -2617,21 +2770,19 @@ pub(crate) fn cut_split(w: &World, t: usize, keep: &[(usize, f64)]) -> (Vec<usiz
     let mut on = [0usize; crate::positions::POSITION_COUNT];
     // One healthy IPP player not kept on the 53 takes his own place (B25);
     // any other goes through the tests below, in an ordinary place.
-    if let Some(&(i, _)) = keep.iter().find(|&&(i, _)| {
-        !chosen.contains(&i) && squad::ipp_place(w, i) && w.people[i].pro.as_ref().is_some_and(|c| c.out_weeks == 0)
-    }) {
+    if let Some(&(i, _)) = keep.iter().find(|&&(i, _)| !chosen.contains(&i) && squad::ipp_place(w, i) && healthy(i)) {
         squad.push(i);
     }
     for strict in [true, false] {
-        for &(i, v) in keep {
+        for &(i, v) in &rest {
             if chosen.contains(&i) || squad.contains(&i) || !squad::cut_room(w, &squad, i) {
                 continue;
             }
             let c = w.people[i].pro.as_ref().unwrap();
-            let pos = w.people[i].player.position;
-            let young = squad::squad_eligible(c, w.people[i].player.age);
+            let pos = pos_of(i);
+            let young = young(i);
             let vet = !young && vets < places && c.accrued <= most;
-            let eligible = (young || vet) && v >= cut_line - 7.0 && c.out_weeks == 0;
+            let eligible = (young || vet) && v >= cut_line - SQUAD_REACH && c.out_weeks == 0;
             if eligible && squad::squad_fits(w, t, pos, on[pos.index()], ps, strict) {
                 squad.push(i);
                 on[pos.index()] += 1;
@@ -2643,20 +2794,28 @@ pub(crate) fn cut_split(w: &World, t: usize, keep: &[(usize, f64)]) -> (Vec<usiz
     (chosen, squad, cut)
 }
 
+/// How far under the cut line (in a man's score over his position's
+/// typical last man) a club still keeps a man for its practice squad (the
+/// 7 points of before, on the new scale).
+pub const SQUAD_REACH: f64 = 7.0;
+
 /// Cutdown day (the class model's camp battle, on people): everyone at a
 /// position is ranked on what the staff sees (its read of him, rust and a
-/// first camp at the level), a rookie deal buys early picks patience
-/// (`PIPELINE.rookie_protection`, for three years), last year's starter
-/// keeps an edge, teams lean young, a veteran backup costs more than a
-/// rookie who plays as well and a man his coaches would release loses
-/// ground (`coaches_word`). Each position keeps its share of the era's
-/// roster limit, the best of the rest fill it; young players close to the
-/// line go to the practice squad and the rest are released.
+/// first camp at the level), a rookie deal buys patience (`CUT_PATIENCE`,
+/// for three years), last year's starter keeps an edge, teams lean young,
+/// a veteran backup costs more than a rookie who plays as well and a man
+/// his coaches would release loses ground (`coaches_word`). Each position
+/// keeps its fewest, the best of the rest fill the 53 up to each one's
+/// most (`cut_split_at`); young players close to the line are cut for the
+/// practice squad and the rest are released. A man the rules send through
+/// waivers goes on the wire before he signs with the squad, so another
+/// club can claim him (`ProCareer::squad_for`).
 pub(crate) fn cutdown(w: &mut World, d: Date) {
     let year = w.year;
     // Every club cuts on the same day, against the league as it stood that
     // morning.
     let marks = LevelMarks::nfl(w);
+    let league = CutMarks::read(w);
     for t in 0..w.clubs.len() {
         if !super::franchise::active_in(w, t, year) {
             continue;
@@ -2664,8 +2823,8 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
         let keep = cut_scores_at(w, t, Some(&marks));
         // Your cut is yours (lane 10): your plan, and the staff's for
         // whatever you left open.
-        let (chosen, squad, cut) =
-            super::front_office::roster::seat_cutdown(w, t, &keep).unwrap_or_else(|| cut_split(w, t, &keep));
+        let (chosen, squad, cut) = super::front_office::roster::seat_cutdown(w, t, &keep, &league)
+            .unwrap_or_else(|| cut_split_at(w, t, &keep, &league));
         if super::front_office::club(w) == Some(t) {
             tell_cutdown(w, d, &chosen, &squad, &cut);
             super::front_office::report::club(
@@ -2713,6 +2872,23 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
             }
         }
         for i in squad {
+            // A man the rules send through waivers goes on the wire first,
+            // and signs with the squad once he clears (`squad_for`,
+            // `market::claims`); a vested veteran and a man in the IPP's
+            // own place sign at once.
+            if market::waivable(w, i, d) && !squad::ipp_place(w, i) {
+                release_with(
+                    w,
+                    i,
+                    d,
+                    "cut at the final cutdown, for the practice squad",
+                    false,
+                    true,
+                    DeadWhy::PracticeSquad,
+                );
+                w.people[i].pro.as_mut().unwrap().squad_for = Some(t);
+                continue;
+            }
             // A practice squad deal replaces his roster contract (real: a
             // weekly salary about a quarter of the rookie minimum's); a
             // bonus already paid stays on the cap.
@@ -2738,12 +2914,17 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
             p.note(format!("Cut from the {name} roster at {age}, he stayed on the practice squad."));
         }
         for i in cut {
-            // Waived/injured and out for the season: unclaimed, he reverts
-            // to the club's injured reserve for the year (real rule; a
-            // club seldom claims a man who can't play this season), with
-            // no return (`games::out_for_season`).
+            // Waived/injured: unclaimed, he reverts to the club's injured
+            // reserve for the year, with no return (real rule; a club
+            // seldom claims a man who can't play now). A settlement is only
+            // for a man soon fit to play elsewhere, who takes his release
+            // and a few weeks' pay for it, so it goes by the list's own
+            // rule (`games::ir_due`). Real week 1 lists of 2022-2025
+            // (nflverse weekly rosters): 5.6 men a club, 2.4 of them with
+            // no NFL season or off a practice squad the year before, and
+            // three in four never back on a 53 that year.
             let out = w.people[i].pro.as_ref().map_or(0, |c| c.out_days.max(c.out_weeks * 7));
-            if out > 0 && games::out_for_season(w, d, out) {
+            if games::ir_due(out, year) {
                 let name = w.nfl[t].name;
                 let p = &mut w.people[i];
                 let age = p.row_age();

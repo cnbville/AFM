@@ -9,8 +9,8 @@
 
 use super::super::recruiting::{self, DraftRun};
 use crate::world::World;
-use crate::world::pro::scouts::{Extra, Offer, Swap};
-use crate::world::season::key_uniform;
+use crate::world::pro::climb::{self, Swap};
+use crate::world::pro::scouts::Offer;
 
 /// One line in the war room's feed.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -23,15 +23,18 @@ pub struct Feed {
     pub text: String,
 }
 
-/// A club's offer for your pick while you're on the clock.
+/// A club's offer for your pick while you're on the clock, or what a club
+/// above you asks for its own.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct TradeOffer {
     pub from: usize,
-    /// The slot you'd get (index into the board).
+    /// The slot that changes hands with the pick (index into the board):
+    /// theirs when they come up, yours when you do.
     pub their_slot: usize,
-    /// A later slot of theirs in this draft, or next year's pick by round.
-    pub slot_extra: Option<usize>,
-    pub future: Option<u32>,
+    /// The buyer's later slots in this draft that come with it, and his
+    /// picks in later drafts (draft year, round).
+    pub slots: Vec<usize>,
+    pub futures: Vec<(i32, u32)>,
     /// Who they want, as your staff guesses it.
     pub after: Option<u32>,
 }
@@ -42,6 +45,9 @@ pub struct LiveDraft {
     pub run: DraftRun,
     pub team: usize,
     pub feed: Vec<Feed>,
+    /// (The offers in a save made mid-draft before 2026-12-23 are dropped:
+    /// the phones ring again.)
+    #[serde(default, rename = "calls")]
     pub offers: Vec<TradeOffer>,
     /// Seconds used on your current pick (the real clock for the era runs
     /// in the room; the game counts what you've used when you act).
@@ -338,7 +344,8 @@ fn refused(w: &mut World, l: &mut LiveDraft, i: usize, pk: u32) {
             l.run.year + 1
         );
     }
-    l.run.swaps.push((buyer, l.team, pk, format!("pick {} for {name}'s rights", s + 1), Some(1)));
+    l.run.futures.push((l.run.swaps.len(), l.run.year + 1, 1));
+    l.run.swaps.push((buyer, l.team, pk, format!("pick {} for {name}'s rights", s + 1), None));
 }
 
 /// Your staff's pick: the top of your board that is still there, unless the
@@ -427,68 +434,23 @@ pub fn auto_pick(w: &mut World) -> Result<(), String> {
     }
 }
 
-/// The offers that ring while you're on the clock: clubs within the next
-/// dozen places whose player is worth clearly more to them than what they
-/// expect at their own pick, each priced on its own chart (a later pick
-/// this year, or next year's), never more than three at once.
+/// The offers that ring while you're on the clock, never more than three at
+/// once: the clubs that would pay most to come up for the man they want
+/// (`climb::offers`, the price AI clubs pay each other).
 fn offers(w: &World, l: &LiveDraft) -> Vec<TradeOffer> {
-    let run = &l.run;
-    let slot = run.next as usize - 1;
-    let pick = run.next;
-    let value = |t: usize, i: usize| recruiting::draft_value(w, run, t, i, pick).map(|x| x.0);
-    // Each club weighs the men it would weigh at its own pick.
-    let top_of = |t: usize, n: usize| -> Vec<(f64, usize)> {
-        let mut v: Vec<(f64, usize)> = recruiting::candidates(run, t)
-            .into_iter()
-            .map(|idx| run.pool[idx].0)
-            .filter_map(|i| value(t, i).map(|x| (x, i)))
-            .collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0));
-        v.truncate(n);
-        v
-    };
-    let teams = crate::world::franchise::active_teams_in(w, run.year).len().max(1);
-    let seed = w.options.seed as u64 ^ (run.year as u64) << 20 ^ 0x5EA7;
-    let mut out = Vec::new();
-    let mut seen = vec![l.team];
-    for k in slot + 1..(slot + 13).min(run.board.len()) {
-        let c = run.board[k].0;
-        if seen.contains(&c) || c >= w.clubs.len() {
-            continue;
-        }
-        seen.push(c);
-        let theirs = top_of(c, k - slot + 1);
-        let (Some(&(want, who)), Some(&(expect, _))) = (theirs.first(), theirs.last()) else { continue };
-        let g = &w.clubs[c].office.gm;
-        let eager = (want - expect) * (0.6 + 0.5 * g.impatience + 0.4 * g.risk);
-        // Not every eager club calls: about half pick up the phone.
-        if eager < 2.5 || key_uniform(seed ^ c as u64, slot as u64) > 0.55 + 0.1 * eager.min(3.0) {
-            continue;
-        }
-        // Priced on the buyer's chart: they pay the gap and a little.
-        let chart = |s: usize| crate::world::pro::trades::chart(g.classic_chart, s as f64 + 1.0);
-        let gap = chart(slot) - chart(k);
-        let later = (k + 1..run.board.len()).filter(|&q| run.board[q].0 == c).find(|&q| chart(q) >= 0.9 * gap);
-        let (slot_extra, future) = match later {
-            Some(q) => (Some(q), None),
-            None => {
-                let covers = |r: u32| {
-                    let mid = ((r - 1) as usize * teams + teams / 2) as f64;
-                    crate::world::pro::trades::chart(g.classic_chart, mid) * 0.85 >= 0.9 * gap
-                };
-                let r = (1..=7u32).rev().find(|&r| covers(r));
-                match r {
-                    Some(r) if w.market.picks.owner_of(run.year + 1, r, c) == c => (None, Some(r)),
-                    _ => continue,
-                }
-            }
-        };
-        out.push(TradeOffer { from: c, their_slot: k, slot_extra, future, after: Some(w.people[who].player.id) });
-        if out.len() >= 3 {
-            break;
-        }
+    climb::offers(w, &l.run, l.run.next as usize - 1)
+        .into_iter()
+        .map(|(s, after)| TradeOffer { after: Some(w.people[after].player.id), ..TradeOffer::of(s.buyer, s) })
+        .collect()
+}
+
+impl TradeOffer {
+    fn of(from: usize, s: Swap) -> TradeOffer {
+        TradeOffer { from, their_slot: s.their_slot, slots: s.slots, futures: s.futures, after: None }
     }
-    out
+    fn swap(&self, buyer: usize, seller: usize) -> Swap {
+        Swap { buyer, seller, their_slot: self.their_slot, slots: self.slots.clone(), futures: self.futures.clone() }
+    }
 }
 
 /// You take an offer: you move down to their slot (and get what they add);
@@ -500,12 +462,7 @@ pub fn accept(w: &mut World, k: usize) -> Result<(), String> {
         return Err("That offer is gone.".into());
     };
     let pick = l.run.next;
-    let sw = Swap {
-        buyer: o.from,
-        seller: l.team,
-        their_slot: o.their_slot,
-        extra: o.slot_extra.map(Extra::Slot).or(o.future.map(Extra::Future)),
-    };
+    let sw = o.swap(o.from, l.team);
     let before = l.run.swaps.len();
     recruiting::apply_swap(&mut l.run, pick, &sw);
     push_feed(w, &mut l, before);
@@ -515,45 +472,14 @@ pub fn accept(w: &mut World, k: usize) -> Result<(), String> {
     Ok(())
 }
 
-/// What a club above you wants to give you its pick (you call it): your
-/// next pick plus what covers the gap on its chart (a later pick of yours
-/// this year, or next year's), or None if you have nothing to cover it.
+/// What a club above you wants to give you its pick (you call it): your next
+/// pick plus what the move is worth to it, and past any club bidding against
+/// you (`climb::quote`), or None if you have nothing to cover it.
 pub fn quote(w: &World, l: &LiveDraft, their_slot: usize) -> Option<TradeOffer> {
-    let run = &l.run;
-    let at = run.next as usize - 1;
-    if their_slot < at || their_slot >= run.board.len() {
+    if their_slot + 1 < l.run.next as usize || their_slot >= l.run.board.len() {
         return None;
     }
-    let seller = run.board[their_slot].0;
-    if seller == l.team || seller >= w.clubs.len() {
-        return None;
-    }
-    let mine = (their_slot + 1..run.board.len()).find(|&q| run.board[q].0 == l.team)?;
-    let g = &w.clubs[seller].office.gm;
-    let chart = |s: usize| crate::world::pro::trades::chart(g.classic_chart, s as f64 + 1.0);
-    // A club asks a little over the chart to move down (about 5%).
-    let gap = 1.05 * (chart(their_slot) - chart(mine));
-    let teams = crate::world::franchise::active_teams_in(w, run.year).len().max(1);
-    let later = (mine + 1..run.board.len()).filter(|&q| run.board[q].0 == l.team).find(|&q| chart(q) >= gap);
-    let (slot_extra, future) = if gap <= 0.03 * chart(their_slot) {
-        (None, None)
-    } else {
-        match later {
-            Some(q) => (Some(q), None),
-            None => {
-                let covers = |r: u32| {
-                    let mid = ((r - 1) as usize * teams + teams / 2) as f64;
-                    crate::world::pro::trades::chart(g.classic_chart, mid) * 0.85 >= gap
-                };
-                let r = (1..=7u32).rev().find(|&r| covers(r))?;
-                if w.market.picks.owner_of(run.year + 1, r, l.team) != l.team {
-                    return None;
-                }
-                (None, Some(r))
-            }
-        }
-    };
-    Some(TradeOffer { from: seller, their_slot: mine, slot_extra, future, after: None })
+    climb::quote(w, &l.run, l.team, their_slot).map(|s| TradeOffer::of(s.seller, s))
 }
 
 /// You trade up to `their_slot` on the quote: your next pick and what was
@@ -565,21 +491,7 @@ pub fn trade_up(w: &mut World, their_slot: usize) -> Result<(), String> {
         return Err("They won't move down for what you have.".into());
     };
     let seller = q.from;
-    let mine = q.their_slot;
-    l.run.board[their_slot].0 = l.team;
-    l.run.board[mine].0 = seller;
-    let mut what = format!("pick {}", mine + 1);
-    let mut future = None;
-    if let Some(s) = q.slot_extra {
-        l.run.board[s].0 = seller;
-        what += &format!(" and pick {}", s + 1);
-    }
-    if let Some(r) = q.future {
-        future = Some(r);
-        what += &format!(" and a {} round {r} pick", l.run.year + 1);
-    }
-    l.run.swaps.push((l.team, seller, their_slot as u32 + 1, what.clone(), future));
-    l.run.traded_up.insert(their_slot as u32 + 1);
+    let what = recruiting::apply_swap(&mut l.run, their_slot as u32 + 1, &q.swap(l.team, seller));
     l.feed.push(Feed {
         pick: their_slot as u32 + 1,
         round: l.run.board[their_slot].1,

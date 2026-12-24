@@ -334,18 +334,21 @@ fn why(p: &mut crate::world::Person, season: f64) {
 }
 
 /// He could have played and didn't: not hurt, not suspended, not left off
-/// by a rule. A game he missed for one of those says nothing.
-fn could_play(w: &World, team: Team, i: usize) -> bool {
+/// by a rule, not held back with nothing left to play for. A game he missed
+/// for one of those says nothing.
+pub(crate) fn could_play(w: &World, team: Team, i: usize) -> bool {
     let p = &w.people[i];
     let id = p.player.id;
     if super::rules::sitting(w, id, w.today) {
         return false;
     }
     match team {
-        Team::Nfl(_) => p
-            .pro
-            .as_ref()
-            .is_some_and(|c| c.status == crate::world::pro::Status::Roster && c.out_weeks == 0 && c.out_days == 0),
+        Team::Nfl(t) => {
+            p.pro
+                .as_ref()
+                .is_some_and(|c| c.status == crate::world::pro::Status::Roster && c.out_weeks == 0 && c.out_days == 0)
+                && !crate::world::rest::held_back(w, t, id)
+        }
         Team::College(_) => {
             p.stage == Stage::College
                 && !w.training.hurt_out(id, w.today)

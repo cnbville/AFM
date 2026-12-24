@@ -469,7 +469,47 @@ fn signs_of_growth_read_with_no_file() {
     let curve = file::listed_year_ago(&w.people[i], today).unwrap();
     assert_eq!(curve.season, ago.season);
     assert!(curve.ht <= ht && curve.ht >= ht - 6.0, "his own curve: {} against {ht} now", curve.ht);
+    posted_results_read_with_no_file(&mut g, j, i);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// An open combine's posted sheet (national recruiting NR11) reads for a
+/// kid with no stars and no file, verified, with the city it is from. Run
+/// on the world of `signs_of_growth_read_with_no_file`: `i` has no file.
+fn posted_results_read_with_no_file(g: &mut Game, j: usize, i: usize) {
+    use afm_engine::world::combines::{CITIES, Mark, stops};
+    use afm_engine::world::times::{At, Event, Time, Timed};
+
+    let w = g.world.as_mut().unwrap();
+    let id = w.people[i].player.id;
+    w.people[i].stars = 0;
+    w.people[i].camp_stars = 0;
+    w.people[i].cal.offers.clear();
+    w.times.by_id.remove(&id);
+    w.times.marks.remove(&id);
+    let ctx = Ctx::new(w, Seat::College(j), Staff::Program(j), Sure::Any, false);
+    for k in ["t40", "tsh", "ht_v", "arm", "tat"] {
+        assert_eq!(fields::value(&ctx, i, k), Val::None, "{k} before he tests anywhere");
+    }
+    let stop = stops(w.dates.season)[6];
+    let sheet = Mark::take(&w.people[i], stop.date, 7);
+    w.times.marks.insert(id, vec![sheet]);
+    let run =
+        |event: Event, secs: f32| Time { event, timed: Timed::Laser, secs, date: stop.date, at: At::Regional, lb: 200 };
+    w.times.by_id.insert(id, vec![run(Event::Forty, 4.62), run(Event::Split, 1.61)]);
+    let ctx = Ctx::new(w, Seat::College(j), Staff::Program(j), Sure::Any, false);
+    let read = |k: &str| match fields::value(&ctx, i, k) {
+        Val::N(x) => x,
+        v => panic!("{k} reads {v:?}"),
+    };
+    assert!((read("t40") - 4.62).abs() < 1e-4 && (read("t10") - 1.61).abs() < 1e-4);
+    let want = [("tsh", sheet.shuttle()), ("t3c", sheet.cone()), ("tvj", sheet.vertical()), ("tbj", sheet.broad())];
+    let body = [("ht_v", sheet.height()), ("wt_v", sheet.weight()), ("arm", sheet.arm()), ("wing", sheet.wingspan())];
+    for (k, x) in want.into_iter().chain(body) {
+        assert_eq!(read(k), x, "{k} as posted");
+    }
+    assert_eq!(fields::value(&ctx, i, "tbp"), Val::None, "nobody benches at one");
+    assert_eq!(fields::TESTED[read("tat") as usize], CITIES[6]);
 }
 
 /// The database sweep: a kid a sweep found joins the search with no file

@@ -1811,6 +1811,8 @@ pub(crate) fn pro_arrests_day(w: &mut World, d: Date) {
     let seed = w.options.seed as u64 ^ 0x7E0B_1E00 ^ (d.0 as u64) << 24;
     // A man you got help for after trouble (talk facts lane L4).
     let helped = super::folk::talk_points::helped_ids(w);
+    let rules: Vec<f64> =
+        (0..w.clubs.len()).map(|t| super::folk::offfield::rules_factor(w, Some(super::folk::Team::Nfl(t)))).collect();
     // Every pro's roll is keyed by the day and the person, so the walk runs
     // on all cores and keeps person order (world speed lane).
     use rayon::prelude::*;
@@ -1826,15 +1828,16 @@ pub(crate) fn pro_arrests_day(w: &mut World, d: Date) {
             let t = &p.player.personality.traits;
             let age = p.player.age as f64;
             let room = c.team.map_or(0.0, |t| w.clubs[t].team_mood as f64);
-            let risk =
-                base * clamp(
+            let risk = base * clamp(
                     1.0 - 0.5 * t.z(Trait::Professionalism) - 0.3 * (p.bg.stability - 10.0) / 10.0
                         + 0.3 * t.z(Trait::Temper),
                     0.25,
                     2.5,
                 ) * clamp(1.0 - 0.04 * (age - 25.0), 0.6, 1.3)
                     * (1.0 - 0.15 * room)
-                    * if helped.contains(&p.player.id) { 1.0 - super::folk::talk_points::HELP_CUT } else { 1.0 };
+                    * if helped.contains(&p.player.id) { 1.0 - super::folk::talk_points::HELP_CUT } else { 1.0 }
+                    // His head coach's team rules (people gap 15).
+                    * c.team.map_or(1.0, |t| rules[t]);
             if key_uniform(seed, i as u64) >= risk {
                 return None;
             }
@@ -2036,35 +2039,6 @@ fn given(w: &mut World, d: Date, case: &Case, games: u32, roll: f64) {
 /// Whether a pro can dress: not suspended and not on the exempt list.
 pub(crate) fn available(c: &pro::ProCareer) -> bool {
     c.suspended == 0 && c.exempt == 0
-}
-
-/// College and high school trouble gets a kind (topic 7): the roll stays
-/// as built, the kind comes from the real mix of his level (proposed, not
-/// confirmed: no national data).
-pub(crate) fn amateur_kind(rng: &mut Rng, college: bool, nil: bool) -> &'static str {
-    let mix: &[(&'static str, f64)] = if college {
-        &[
-            ("an arrest after a fight", 0.24),
-            ("a marijuana or drug case", 0.2),
-            ("a DUI", 0.12),
-            ("academic misconduct", 0.12),
-            ("a theft case", 0.08),
-            ("a failed drug test", 0.08),
-            ("a team rules violation", 0.1),
-            (if nil { "a gambling case" } else { "an NCAA benefits case" }, 0.06),
-        ]
-    } else {
-        &[("a fight at school", 0.35), ("failing grades", 0.3), ("a team rules violation", 0.2), ("an arrest", 0.15)]
-    };
-    let total: f64 = mix.iter().map(|x| x.1).sum();
-    let mut u = rng.next() * total;
-    for &(k, s) in mix {
-        if u < s {
-            return k;
-        }
-        u -= s;
-    }
-    mix[0].0
 }
 
 #[cfg(test)]

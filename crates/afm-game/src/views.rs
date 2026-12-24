@@ -727,8 +727,8 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
     if let Some(e) = p.cal.portal {
         return portal_words(e, w.today);
     }
-    if p.cal.trouble {
-        return "Suspended".into();
+    if let Some(s) = afm_engine::world::folk::offfield::status(w, p.player.id) {
+        return s;
     }
     if p.cal.academic_sit {
         return "Academically ineligible".into();
@@ -2496,7 +2496,7 @@ pub fn standings(w: &World, args: &Value) -> Value {
         .filter(|p| p.conference == conf && div.is_none_or(|d| p.division == d))
         .map(|p| p.id)
         .collect();
-    let teams = w.college_conference_table(&ids, false);
+    let tables = w.college_standings(&ids, false);
     let mut confs: Vec<String> = w
         .programs
         .iter()
@@ -2507,11 +2507,28 @@ pub fn standings(w: &World, args: &Value) -> Value {
     confs.dedup();
     json!({
         "conferences": confs,
-        "groups": [{ "name": w.conference_name(&conf), "teams": teams.iter().map(|(p, r)| json!({
-            "team": team_brief(w, TeamRef::College(*p)),
-            "cw": r.conf_wins, "cl": r.conf_losses, "w": r.wins, "l": r.losses, "champ": r.conf_title,
-        })).collect::<Vec<_>>() }],
+        "conference": w.conference_name(&conf),
+        "groups": tables.iter().map(|s| json!({
+            "name": s.name,
+            "note": title_race(s, tables.len()),
+            "teams": s.teams.iter().map(|&p| {
+                let r = w.college_record(p);
+                json!({
+                    "team": team_brief(w, TeamRef::College(p)),
+                    "cw": r.conf_wins, "cl": r.conf_losses, "w": r.wins, "l": r.losses, "champ": r.conf_title,
+                })
+            }).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
     })
+}
+
+/// How a college league's standings fill its title race, in a line.
+pub(crate) fn title_race(s: &afm_engine::world::league_rules::Standing, tables: usize) -> &'static str {
+    match (s.finalists, tables) {
+        (0, _) => "no title game, the best record wins it",
+        (_, 2..) => "first place plays for the title",
+        _ => "the top two play for the title",
+    }
 }
 
 /// A coach's standing in words as your seat reads him, by his place among
@@ -2547,13 +2564,21 @@ pub(crate) fn came_up(w: &World, c: usize) -> String {
 }
 
 /// A coach's record in the job he holds: a head coach's games there (from
-/// the first season of kept records), none for an assistant, whose job has
-/// no record of its own.
+/// the first season of kept records), and for an assistant the ones he led
+/// for a head coach suspended or gone.
 pub(crate) fn job_record(w: &World, c: usize) -> String {
-    let Some(j) = w.coaches[c].job.filter(|j| j.role == Role::HeadCoach) else { return "-".into() };
+    let Some(j) = w.coaches[c].job else { return "-".into() };
     let (wn, l) = w.stint_record(c);
+    if j.role != Role::HeadCoach {
+        return acting_record(wn, l);
+    }
     let kept_from = w.options.start_year - w.options.history_years as i32;
     if j.first_season() < kept_from { format!("{wn}-{l} (since {kept_from})") } else { format!("{wn}-{l}") }
+}
+
+/// An assistant's record: only games he led as acting head coach.
+fn acting_record(wins: u32, losses: u32) -> String {
+    if wins + losses > 0 { format!("{wins}-{losses} (acting)") } else { "-".into() }
 }
 
 /// Which plays a head coach or coordinator calls, in words: "Offense",
@@ -2637,7 +2662,8 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
             if is_mine(w, t)
                 && let Some(k) = w.career.as_ref()
             {
-                for a in &k.hs_staff {
+                // Your coordinators are the school's coaches, listed above.
+                for a in k.hs_staff.iter().filter(|a| a.coach.is_none()) {
                     let g = Group::ALL[a.group as usize];
                     let role = match a.coordinator {
                         Some(true) => "Offensive coordinator".to_string(),
@@ -2707,9 +2733,12 @@ pub fn coach(w: &World, c: usize) -> Result<Value, String> {
         .rev()
         .map(|s| {
             let name = employer_name(w, s.employer);
-            // Only a head coach's job has a record, and only its seasons
-            // from the first kept one.
-            let record = if s.role != Role::HeadCoach || s.to < kept_from {
+            // A head coach's job has a record, its seasons from the first
+            // kept one; an assistant's only the games he led as acting head
+            // coach.
+            let record = if s.role != Role::HeadCoach {
+                acting_record(s.wins, s.losses)
+            } else if s.to < kept_from {
                 "-".to_string()
             } else if s.from < kept_from {
                 format!("{}-{} (since {kept_from})", s.wins, s.losses)
@@ -2728,6 +2757,8 @@ pub fn coach(w: &World, c: usize) -> Result<Value, String> {
         "standing_among": place.among(w),
         "renown": name_words(co.name_value()), "played": played_words(w, c),
         "came_up": came_up(w, c), "calls": calls_line(w, c), "ex_pro": co.ex_pro, "job": job, "history": history,
+        // What he does without a job ("Retired", "On national television").
+        "now": afm_engine::world::staff::roads::words(w, c),
         "mentor": mentor, "titles": co.career_titles,
         "you": w.career.as_ref().is_some_and(|k| k.coach == c),
         "she": afm_engine::world::pronoun::coach(w, c).she,

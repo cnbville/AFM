@@ -299,6 +299,12 @@ fn a_file_from_before_the_desk_leaves_its_old_leads_alone() {
 fn assistants(w: &mut World) -> u64 {
     let h = mine(w);
     let mut staff = w.hire_hs_staff(h);
+    // The school's own offensive coordinator first, held over (a school
+    // whose seat is empty has its first man run the offense here), a
+    // quarterbacks man.
+    staff.sort_by_key(|a| a.coordinator != Some(true));
+    staff[0].coordinator = Some(true);
+    staff[0].group = 0;
     for (k, a) in staff.iter_mut().enumerate() {
         a.teaching = if k == 0 { 16.0 } else { 9.0 };
     }

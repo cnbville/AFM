@@ -323,7 +323,8 @@ pub fn interest_fits(w: &World, i: &Interest, e: Employer, r: Role) -> bool {
 pub(crate) fn candidate(w: &World, e: Employer, r: Role) -> bool {
     let Some(c) = w.career.as_ref() else { return false };
     let today = w.today;
-    if w.coaches[c.coach].retired {
+    // Retired, or taking a year out (`staff::roads`): no committee calls.
+    if w.coaches[c.coach].retired || crate::world::staff::roads::sitting_out(w, c.coach) {
         return false;
     }
     let job = your_job(w);
@@ -694,6 +695,9 @@ pub fn apply(w: &mut World, e: Employer, r: Role) -> Result<String, String> {
     if your_job(w).is_some_and(|j| j.employer == e && j.role == r) {
         return Err("That's your job.".into());
     }
+    if crate::world::staff::roads::sitting_out(w, c.coach) {
+        return Err("You aren't taking a job now. Start looking again first.".into());
+    }
     if c.market.passed.iter().any(|x| x.0 == e && x.1 == r && x.2.days_to(today) < 60) {
         return Err("You turned that job down. They won't call again this year.".into());
     }
@@ -794,6 +798,9 @@ pub(crate) fn hired(w: &mut World, e: Employer, r: Role) {
     // A college job comes with the program's recruiting file (minor bug 248),
     // and with the portal open, its staff's portal board (lane J11).
     crate::world::scouting::dept::inherit(w);
+    // An NFL job comes with the club's pro department and its film, and
+    // the coaches' read of the men who played for it (screen gap 10).
+    crate::world::scouting::pro::take_over(w);
     crate::world::scouting::portal_tape::after_load(w);
     let name = employer_name(w, e);
     post(w, today, level_of(e), format!("You start as {} at {name}.", r.name()), false);
@@ -864,17 +871,25 @@ pub(crate) fn left(w: &mut World, why: &str) {
         c.market.out_since = Some(today);
     }
     if why != "left for another job" {
-        if !matches!(why, "promoted" | "reassigned") {
-            fired_reveal(w, &name, why);
+        use crate::world::staff::roads;
+        match why {
+            "promoted" | "reassigned" => {}
+            roads::RETIRED => retired_reveal(w, Some(&name)),
+            _ => fired_reveal(w, &name, why),
         }
         log(w, format!("{name}: {why}."));
-        post(
-            w,
-            today,
-            seat.level,
-            format!("You are out at {name} ({why}). Your job market page lists what's open and what you'd take."),
-            true,
-        );
+        let text = match why {
+            roads::RESIGNED => format!(
+                "You resigned at {name}. Your job market page lists what's open and what else you can do until the next job."
+            ),
+            roads::RETIRED => format!("You retired from coaching at {name}. Your job market page has the way back."),
+            _ => format!(
+                "You are out at {name} ({why}). Your job market page lists what's open and what else you can do until the next job."
+            ),
+        };
+        // What you did yourself is news, not a decision that waits.
+        let waits = !matches!(why, roads::RESIGNED | roads::RETIRED);
+        post(w, today, seat.level, text, waits);
     }
     // The job's desk closes with it (sanity check Y1). A move straight to
     // another job, or a promotion, is followed by its hire, which closes it
@@ -889,13 +904,14 @@ pub(crate) fn left(w: &mut World, why: &str) {
 /// the stint is the one the world just closed.
 fn fired_reveal(w: &mut World, name: &str, why: &str) {
     let Some(me) = me(w) else { return };
+    let yours = why == crate::world::staff::roads::RESIGNED;
     let stint = w.coaches[me].history.last().cloned();
     let today = w.today;
     let mut r = crate::world::desk::Reveal {
         date: today,
         kind: "fired".into(),
-        kicker: "It's over".into(),
-        name: format!("You're out at {name}"),
+        kicker: if yours { "Your choice".into() } else { "It's over".into() },
+        name: if yours { format!("You resigned at {name}") } else { format!("You're out at {name}") },
         colors: ["#3a4252".into(), "#3a4252".into()],
         quiet: true,
         at: Some(w.now()),
@@ -903,8 +919,16 @@ fn fired_reveal(w: &mut World, name: &str, why: &str) {
     };
     if let Some(s) = stint {
         let seasons = (s.to - s.from + 1).max(1);
-        r.number = seasons.to_string();
-        r.sub = format!("{} at {name} · {} to {}", if seasons == 1 { "season" } else { "seasons" }, s.from, s.to);
+        // Gone before a game was played there: no season to count.
+        if s.role == Role::HeadCoach && s.from == s.to && s.wins + s.losses == 0 {
+            r.sub = format!("before your first game at {name}");
+        } else {
+            r.number = seasons.to_string();
+            r.sub = match seasons {
+                1 => format!("season at {name} · {}", s.to),
+                _ => format!("seasons at {name} · {} to {}", s.from, s.to),
+            };
+        }
         if s.wins + s.losses > 0 {
             r.facts.push(("Record".into(), format!("{}\u{2013}{}", s.wins, s.losses)));
         }
@@ -915,9 +939,85 @@ fn fired_reveal(w: &mut World, name: &str, why: &str) {
     }
     let said = crate::world::pronoun::to_you(why);
     let said = crate::text::upper_first(&said);
-    r.cards.push(("The reason".into(), vec![format!("{said}.")]));
+    if !yours {
+        r.cards.push(("The reason".into(), vec![format!("{said}.")]));
+    }
     if let Some(c) = w.career.as_mut() {
         c.desk.reveals.push(r);
+    }
+}
+
+/// The quiet reveal for the day you retire: your seasons, your record as a
+/// head coach and your titles, from your own stints.
+pub(crate) fn retired_reveal(w: &mut World, name: Option<&str>) {
+    let Some(me) = me(w) else { return };
+    let co = &w.coaches[me];
+    let heads: Vec<_> = co.history.iter().filter(|s| s.role == Role::HeadCoach).collect();
+    let (won, lost) = heads.iter().fold((0, 0), |a, s| (a.0 + s.wins, a.1 + s.losses));
+    let titles = co.career_titles;
+    let mut r = crate::world::desk::Reveal {
+        date: w.today,
+        kind: "retired".into(),
+        kicker: "Your career".into(),
+        name: "You retired from coaching".into(),
+        colors: ["#3a4252".into(), "#3a4252".into()],
+        quiet: true,
+        at: Some(w.now()),
+        ..Default::default()
+    };
+    if let (Some(a), Some(b)) = (co.history.first(), co.history.last()) {
+        let seasons = (b.to - a.from + 1).max(1);
+        r.number = seasons.to_string();
+        let word = if seasons == 1 { "season" } else { "seasons" };
+        r.sub = format!("{word} · {} to {}{}", a.from, b.to, name.map_or(String::new(), |n| format!(" · last at {n}")));
+    }
+    if won + lost > 0 {
+        r.facts.push(("Record as a head coach".into(), format!("{won}\u{2013}{lost}")));
+    }
+    if titles > 0 {
+        r.facts.push(("Titles".into(), titles.to_string()));
+    }
+    let jobs = co.history.len();
+    if jobs > 0 {
+        r.facts.push(("Jobs".into(), jobs.to_string()));
+    }
+    r.cards.push(("If you miss it".into(), vec!["You can come back any day from the Job market.".into()]));
+    if let Some(c) = w.career.as_mut() {
+        c.desk.reveals.push(r);
+    }
+}
+
+/// A line in your market's log.
+pub(crate) fn note(w: &mut World, text: String) {
+    log(w, text);
+}
+
+/// Word for you while you have no team: your inbox, and it waits for you.
+pub(crate) fn tell(w: &mut World, text: &str) {
+    let (today, level) = (w.today, w.seat.map_or(Level::College, |s| s.level));
+    log(w, text.to_string());
+    post(w, today, level, text.to_string(), true);
+}
+
+/// Someone you worked under knows you from now on.
+pub(crate) fn meet(w: &mut World, coach: usize, how: String, strength: f32) {
+    let year = w.year;
+    let Some(c) = w.career.as_mut() else { return };
+    match c.known.iter_mut().find(|k| k.coach == coach) {
+        Some(k) => {
+            k.to = year;
+            k.strength = k.strength.max(strength);
+        }
+        None => c.known.push(Known { coach, how, from: year, to: year, strength }),
+    }
+}
+
+/// Every offer and application of yours ends: you're taking no job now.
+pub(crate) fn drop_offers(w: &mut World) {
+    let Some(c) = w.career.as_mut() else { return };
+    c.market.applied.clear();
+    for o in std::mem::take(&mut c.market.offers) {
+        pass(w, &o);
     }
 }
 
@@ -1049,6 +1149,7 @@ fn told(w: &mut World, k: u8) -> bool {
 /// The market's day: offers run out; the family's year (a child starts
 /// high school, a senior graduates, a settled household).
 pub(crate) fn day(w: &mut World, d: Date) {
+    crate::world::staff::roads::day(w);
     let Some(c) = w.career.as_ref() else { return };
     // Offers that ran out are turned down.
     let gone: Vec<Offer> = c.market.offers.iter().filter(|o| o.until < d).cloned().collect();

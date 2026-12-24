@@ -5,7 +5,7 @@
 
 use crate::world::coach::{Seen, seen_at};
 use crate::world::data::Division;
-use crate::world::staff::{cycle_year, head_record};
+use crate::world::staff::{self, cycle_year, head_record_by};
 use crate::world::{World, WorldOptions};
 
 fn tiny() -> World {
@@ -42,28 +42,31 @@ fn a_head_search_weighs_a_head_record_by_its_wins_and_level() {
     // A coordinator who has never been a head coach has no head record.
     let oc = w.programs[fbs].oc.unwrap();
     w.coaches[oc].history.clear();
-    assert_eq!(head_record(&w, oc, top, false), 0.0, "never a head coach");
+    assert_eq!(head_record_by(&w, oc, top, None, false), 0.0, "never a head coach");
 
     // A winning FBS head coach is worth points to an FBS search, more than a
     // losing one, and a losing one still has run a program.
     let c = head(&mut w, fbs, 36, 12);
-    let won = head_record(&w, c, top, false);
+    let won = head_record_by(&w, c, top, None, false);
     head(&mut w, fbs, 12, 36);
-    let lost = head_record(&w, c, top, false);
+    let lost = head_record_by(&w, c, top, None, false);
     assert!(won > 2.5, "a winner: {won}");
     assert!(lost < won && lost > 0.0, "a loser {lost} against a winner {won}");
 
     // The same record at FCS reads at the trade's eye for that level.
     head(&mut w, fbs, 36, 12);
     let f = head(&mut w, fcs, 36, 12);
-    let at_fcs = head_record(&w, f, top, false);
+    let at_fcs = head_record_by(&w, f, top, None, false);
     assert!((at_fcs - 0.49 * won).abs() < 1e-9, "FCS {at_fcs} against FBS {won}");
     // An FCS search sees it in full.
     let fcs_eye = seen_at(crate::world::coach::CoachTier::Fcs);
-    assert!((head_record(&w, f, fcs_eye, false) - won).abs() < 1e-9, "an FCS search reads its own level in full");
+    assert!(
+        (head_record_by(&w, f, fcs_eye, None, false) - won).abs() < 1e-9,
+        "an FCS search reads its own level in full"
+    );
 
     // An NFL owner reads only pro head jobs.
-    assert_eq!(head_record(&w, c, top, true), 0.0, "a college record to an NFL owner");
+    assert_eq!(head_record_by(&w, c, top, None, true), 0.0, "a college record to an NFL owner");
 
     // A head job left long ago fades.
     let cy = cycle_year(&w);
@@ -80,6 +83,32 @@ fn a_head_search_weighs_a_head_record_by_its_wins_and_level() {
     };
     co.history.push(stint);
     co.job.as_mut().unwrap().role = crate::world::coach::Role::OffensiveCoordinator;
-    let old = head_record(&w, c, top, false);
+    let old = head_record_by(&w, c, top, None, false);
     assert!(old > 0.0 && old < won, "ten years gone {old} against today {won}");
+}
+
+#[test]
+fn a_division_ii_search_reads_a_record_a_rung_down_at_a_discount() {
+    let mut w = tiny();
+    let d2 = program(&w, Division::D2);
+    let d3 = program(&w, Division::D3);
+    let small = seen_at(crate::world::coach::CoachTier::SmallCollege);
+    let (r2, r3) = (staff::ladder(Division::D2), staff::ladder(Division::D3));
+    // The same record at Division II and at Division III, the trade's one
+    // small-college level.
+    let a = head(&mut w, d2, 36, 12);
+    let b = head(&mut w, d3, 36, 12);
+    let at_d2 = head_record_by(&w, a, small, Some(r2), false);
+    let at_d3 = head_record_by(&w, b, small, Some(r2), false);
+    assert!((head_record_by(&w, a, small, None, false) - at_d2).abs() < 1e-9, "his own rung in full");
+    assert!(at_d3 < at_d2 && at_d3 > 0.4 * at_d2, "a rung down {at_d3} against {at_d2}");
+    // A Division III or NAIA search reads its own rung in full.
+    assert!((head_record_by(&w, b, small, Some(r3), false) - at_d2).abs() < 1e-9);
+    // His name reaches the Division II search at a share; an FCS man's in full.
+    assert!(staff::rung_share(&w, b, small, r2) < 1.0);
+    assert_eq!(staff::rung_share(&w, b, small, r3), 1.0);
+    assert_eq!(staff::rung_share(&w, a, small, r2), 1.0);
+    let fcs = program(&w, Division::FCS);
+    let oc = w.programs[fcs].oc.unwrap();
+    assert_eq!(staff::rung_share(&w, oc, small, r2), 1.0, "a level up is read as the trade reads it");
 }

@@ -93,7 +93,7 @@ fn on_the_rocks() -> (World, usize, usize) {
         carried: false,
         at: SeatAt::College,
     });
-    w.coaches[c].contract = Some(Contract { through: year, salary: 3.0e6, buyout_share: 0.6 });
+    w.coaches[c].contract = Some(Contract::new(year, 3.0e6, 0.6));
     (w, p, c)
 }
 
@@ -124,7 +124,7 @@ fn a_title_an_offer_and_a_buyout_the_budget_cant_carry_give_you_the_better_hand(
     let (mut w, p, c) = college(4, &[(11, 2, 0.25), (12, 1, 0.3)]);
     let (today, year) = (w.today, w.year);
     w.programs[p].seasons.last_mut().unwrap().national_title = true;
-    w.coaches[c].contract = Some(Contract { through: year + 5, salary: 40.0e6, buyout_share: 1.0 });
+    w.coaches[c].contract = Some(Contract::new(year + 5, 40.0e6, 1.0));
     let other = (0..w.programs.len()).find(|&q| q != p).unwrap();
     w.career.as_mut().unwrap().market.offers.push(Offer {
         employer: Employer::College(other),
@@ -234,7 +234,7 @@ fn your_hand_moves_his_yes_and_a_hot_seat_closes_the_extension() {
     let (w, p, c) = college(4, &[(11, 2, 0.25), (12, 1, 0.3)]);
     let mut w = w;
     w.programs[p].seasons.last_mut().unwrap().national_title = true;
-    w.coaches[c].contract = Some(Contract { through: w.year + 5, salary: 40.0e6, buyout_share: 1.0 });
+    w.coaches[c].contract = Some(Contract::new(w.year + 5, 40.0e6, 1.0));
     let l = lev_boss::yours(&w, team).expect("a read");
     if l.hand == Hand::Weak {
         let base = boss::chance(&w, team, k);

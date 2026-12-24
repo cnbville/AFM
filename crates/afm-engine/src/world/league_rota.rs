@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::World;
 use super::college::CollegeSeason;
-use super::data::{Division, LEAGUE_FORMS, LeagueKind, LeagueRow, rivalry_even_host};
+use super::data::{LeagueKind, LeagueRow, league_rows, rivalry_even_host};
 use super::season::key_uniform;
 use crate::calendar::data::{RIVALRIES, RivalrySlot};
 
@@ -81,6 +81,9 @@ pub(crate) struct Form {
     /// Its rotating games change every year, instead of a home game and a
     /// return the year after.
     pub single: bool,
+    /// Its divisions, by name; none without them. Every member of one plays
+    /// the others every year.
+    pub divisions: Vec<(String, Vec<usize>)>,
 }
 
 /// The league's format: the real one's divisions and yearly opponents
@@ -89,9 +92,9 @@ pub(crate) struct Form {
 /// other rivalries inside it to the rotation, as the SEC does with Alabama
 /// and LSU from 2026; a rival who joined it since keeps his. Divisions go
 /// once a member has no game left for the others (the ACC with Notre Dame
-/// in 2020).
-pub(crate) fn form(w: &World, league: &str, members: &[usize], games: u32, season: i32) -> Form {
-    let rows: Vec<&LeagueRow> = LEAGUE_FORMS.iter().filter(|r| r.league == league && r.holds(season)).collect();
+/// in 2020). `games` is each member's count (`league_rules::games`).
+pub(crate) fn form(w: &World, league: &str, members: &[usize], games: &[u32], season: i32) -> Form {
+    let rows: Vec<&LeagueRow> = league_rows(league, season).collect();
     let id: HashMap<&str, usize> = members.iter().map(|&p| (w.programs[p].real_name.as_str(), p)).collect();
     let here = |r: &LeagueRow| -> Vec<usize> { r.schools.iter().filter_map(|s| id.get(s.as_str()).copied()).collect() };
     let mut yearly = BTreeSet::new();
@@ -111,46 +114,41 @@ pub(crate) fn form(w: &World, league: &str, members: &[usize], games: u32, seaso
             yearly.insert(pair(a, b));
         }
     }
-    let divisions: Vec<Vec<usize>> = rows.iter().filter(|r| r.kind == LeagueKind::Division).map(|r| here(r)).collect();
+    let of = |r: &&&LeagueRow| r.kind == LeagueKind::Division;
+    let mut divisions = split(rows.iter().filter(of).map(|r| (r.name.clone(), here(r))).collect(), members);
     let mut inside = yearly.clone();
-    for d in split(divisions, members) {
+    for (_, d) in &divisions {
         for (k, &a) in d.iter().enumerate() {
             inside.extend(d[k + 1..].iter().map(|&b| pair(a, b)));
         }
     }
     // Divisions that leave a member no game for the rest of the league go.
-    let stuck = |&p: &usize| {
+    let stuck = |(&p, &g): (&usize, &u32)| {
         let n = inside.iter().filter(|q| q.0 == p || q.1 == p).count();
-        n >= games as usize && n + 1 < members.len()
+        n >= g as usize && n + 1 < members.len()
     };
-    if !members.iter().any(stuck) {
+    if members.iter().zip(games).any(stuck) {
+        divisions.clear();
+    } else {
         yearly = inside;
     }
-    Form { yearly, single: rows.iter().any(|r| r.kind == LeagueKind::Single) }
-}
-
-/// League games a member plays in a season: each FBS league's own count,
-/// eight below FBS, one fewer than the members in a small league.
-pub(crate) fn conference_games(division: Division, league: &str, members: usize, season: i32) -> u32 {
-    let most = members.saturating_sub(1) as u32;
-    let count = if division == Division::FBS { crate::calendar::rules::conference_rules(league, season).0 } else { 8 };
-    count.min(most)
+    Form { yearly, single: rows.iter().any(|r| r.kind == LeagueKind::Single), divisions }
 }
 
 /// The league's divisions with the members it has now: a school that joined
 /// since goes to the smallest. A league whose divisions are three schools
 /// apart drops them, as the MAC and the Mountain West did.
-fn split(mut divisions: Vec<Vec<usize>>, members: &[usize]) -> Vec<Vec<usize>> {
+fn split(mut divisions: Vec<(String, Vec<usize>)>, members: &[usize]) -> Vec<(String, Vec<usize>)> {
     if divisions.len() < 2 {
         return Vec::new();
     }
-    let placed: BTreeSet<usize> = divisions.iter().flatten().copied().collect();
+    let placed: BTreeSet<usize> = divisions.iter().flat_map(|d| &d.1).copied().collect();
     for &p in members.iter().filter(|p| !placed.contains(p)) {
-        if let Some(d) = divisions.iter_mut().min_by_key(|d| d.len()) {
-            d.push(p);
+        if let Some(d) = divisions.iter_mut().min_by_key(|d| d.1.len()) {
+            d.1.push(p);
         }
     }
-    let size = |d: &Vec<usize>| d.len();
+    let size = |d: &(String, Vec<usize>)| d.1.len();
     let (most, least) = (divisions.iter().map(size).max().unwrap_or(0), divisions.iter().map(size).min().unwrap_or(0));
     if most > least + 2 {
         return Vec::new();
@@ -174,17 +172,16 @@ pub(crate) fn schedule(
     met: &Meetings,
     seed: u64,
 ) -> Vec<(usize, usize)> {
-    let Some(division) = members.first().map(|&p| w.programs[p].division) else { return Vec::new() };
-    let games = conference_games(division, league, members.len(), season);
-    let form = form(w, league, members, games, season);
-    season_games(w, members, games, &form, season, met, seed)
+    let games = super::league_rules::games(w, league, members, season);
+    let form = form(w, league, members, &games, season);
+    season_games(w, members, &games, &form, season, met, seed)
 }
 
 /// `schedule` in a given format.
 pub(crate) fn season_games(
     w: &World,
     members: &[usize],
-    games: u32,
+    games: &[u32],
     form: &Form,
     season: i32,
     met: &Meetings,
@@ -239,12 +236,12 @@ fn worth(p: Pair, season: i32, form: &Form, met: &Meetings) -> i64 {
     if wait == 1 { 4 - (m.run as i64 / 2).min(3) } else { 4i64.pow(wait.min(LONGEST) as u32) }
 }
 
-/// The league's opponents in a season: every member plays `games` (one of
-/// them one fewer when the count can't come out even), and the games played
-/// are worth the most they can be together (`worth`).
+/// The league's opponents in a season: every member plays its own count in
+/// `games`, and the games played are worth the most they can be together
+/// (`worth`).
 pub(crate) fn opponents(
     members: &[usize],
-    games: u32,
+    games: &[u32],
     season: i32,
     form: &Form,
     met: &Meetings,
@@ -268,7 +265,7 @@ pub(crate) fn opponents(
     let mut best: Option<(i64, Vec<Vec<bool>>)> = None;
     // A few starts, each with its own order among equals; the best stands.
     for start in 0..STARTS {
-        let on = draw(&value, games as usize, seed ^ (start.wrapping_mul(0x9E37_79B9)));
+        let on = draw(&value, games, seed ^ (start.wrapping_mul(0x9E37_79B9)));
         let total = (0..n).flat_map(|i| (i + 1..n).map(move |j| (i, j))).filter(|&(i, j)| on[i][j]);
         let total = total.map(|(i, j)| value[i][j].unwrap_or(0)).sum::<i64>();
         if best.as_ref().is_none_or(|b| total > b.0) {
@@ -289,10 +286,10 @@ const STARTS: u64 = 12;
 
 /// One draw: the most valuable games first, then changes of two games (or
 /// one, for a member still short) while they make the whole worth more.
-fn draw(value: &[Vec<Option<i64>>], games: usize, seed: u64) -> Vec<Vec<bool>> {
+fn draw(value: &[Vec<Option<i64>>], games: &[u32], seed: u64) -> Vec<Vec<bool>> {
     let n = value.len();
     let mut on = vec![vec![false; n]; n];
-    let mut count = vec![0usize; n];
+    let mut count = vec![0u32; n];
     let mut order: Vec<(i64, f64, usize, usize)> = Vec::new();
     for i in 0..n {
         for j in i + 1..n {
@@ -303,7 +300,7 @@ fn draw(value: &[Vec<Option<i64>>], games: usize, seed: u64) -> Vec<Vec<bool>> {
     }
     order.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.total_cmp(&y.1)).then((x.2, x.3).cmp(&(y.2, y.3))));
     for &(_, _, i, j) in &order {
-        if count[i] < games && count[j] < games {
+        if count[i] < games[i] && count[j] < games[j] {
             (on[i][j], on[j][i]) = (true, true);
             count[i] += 1;
             count[j] += 1;
@@ -334,10 +331,10 @@ fn draw(value: &[Vec<Option<i64>>], games: usize, seed: u64) -> Vec<Vec<bool>> {
 ///
 /// A round chain worth making can start where every stretch of it already
 /// gains, so one that doesn't yet is dropped at once.
-fn better(value: &[Vec<Option<i64>>], on: &[Vec<bool>], count: &[usize], games: usize) -> Option<Vec<usize>> {
+fn better(value: &[Vec<Option<i64>>], on: &[Vec<bool>], count: &[u32], games: &[u32]) -> Option<Vec<usize>> {
     let n = value.len();
     let out: Vec<Vec<usize>> = (0..n).map(|i| (0..n).filter(|&j| on[i][j]).collect()).collect();
-    let short = |p: usize| count[p] < games;
+    let short = |p: usize| count[p] < games[p];
     for a in 0..n {
         for b in 0..n {
             let Some(ab) = value[a][b].filter(|_| !on[a][b]) else { continue };
@@ -358,7 +355,7 @@ fn better(value: &[Vec<Option<i64>>], on: &[Vec<bool>], count: &[usize], games: 
                         return Some(vec![a, b, c, d, a]);
                     }
                     // Between two short members (or one short by two).
-                    if short(a) && short(d) && (a != d || count[a] + 2 <= games) {
+                    if short(a) && short(d) && (a != d || count[a] + 2 <= games[a]) {
                         return Some(vec![a, b, c, d]);
                     }
                     if d == a || one <= 0 {

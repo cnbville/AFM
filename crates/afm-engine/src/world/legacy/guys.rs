@@ -914,6 +914,7 @@ pub(crate) fn answer(w: &mut World, target: u32) {
                 .map(|f| f.ethnicity)
                 .or_else(|| w.people.iter().find(|p| p.player.id == g.id).map(|p| p.ethnicity));
             if let Some(c) = w.career.as_mut() {
+                let slot = c.hs_staff.iter().map(|a| a.slot.wrapping_add(1)).max().unwrap_or(0);
                 c.hs_staff.push(crate::world::seat::HsAssistant {
                     name: g.name.clone(),
                     age,
@@ -925,6 +926,8 @@ pub(crate) fn answer(w: &mut World, target: u32) {
                     teaching: (8.0 + 6.0 * g.bond.max(0.0) as f64).min(14.0),
                     since: w.year,
                     ethnicity,
+                    coach: None,
+                    slot,
                 });
             }
             w.legacy.guys[k].back = 1;

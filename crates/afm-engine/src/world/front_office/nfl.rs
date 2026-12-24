@@ -247,46 +247,56 @@ pub fn negotiating(w: &World) -> f64 {
 
 /// What talk a player is open to with your club today, if any.
 pub fn negotiable(w: &World, i: usize) -> Option<TalkKind> {
-    let t = super::club(w)?;
+    talk_open(w, i).ok()
+}
+
+/// [`negotiable`], with why there is no talk to have when there isn't: a
+/// move menu shows the move with this under it.
+pub fn talk_open(w: &World, i: usize) -> Result<TalkKind, &'static str> {
+    let t = super::club(w).ok_or("You don't run an NFL club.")?;
     let year = w.year;
     let p = &w.people[i];
     if p.stage != Stage::Pro {
-        return None;
+        return Err("He isn't a pro.");
     }
-    let c = p.pro.as_ref()?;
+    let c = p.pro.as_ref().ok_or("He isn't a pro.")?;
     let league_year = w.dates.league_year.date;
     let opened = w.dates.tampering_open.map_or(league_year, |m| m.date);
     let k = c.contract.as_ref();
-    if c.team == Some(t) && k.is_some_and(|k| k.team == t) {
-        let k = k.unwrap();
+    if c.team == Some(t)
+        && let Some(k) = k.filter(|k| k.team == t)
+    {
         // Before the market: your own expiring player (a restricted one
         // gets a tender, not talks, until the tender is on him).
         if k.last_year() < year && w.today < league_year {
             if year >= 1993 && c.accrued < money::ufa_seasons(year) && c.rfa.is_none() {
-                return None;
+                return Err("He can't leave freely yet: a tender keeps his rights, and talks wait for it.");
             }
-            return Some(TalkKind::ReSign);
+            return Ok(TalkKind::ReSign);
         }
-        if matches!(k.kind, money::Kind::Minimum | money::Kind::Future | money::Kind::PracticeSquad) {
-            return None;
+        match k.kind {
+            money::Kind::Minimum => return Err("He's on a one-year minimum deal: talks open when it runs out."),
+            money::Kind::Future => return Err("He's on a reserve/future deal: there's nothing to extend."),
+            money::Kind::PracticeSquad => return Err("He's on the practice squad: sign him to the 53 first."),
+            _ => {}
         }
         let tagged = matches!(k.kind, money::Kind::Franchise | money::Kind::Transition);
         if tagged && w.today > w.dates.tag_long_term_deadline.date {
-            return None;
+            return Err("He plays this season on the tag: the deadline for a long-term deal has passed.");
         }
         if k.signed >= year && !tagged {
-            return None;
+            return Err("He signed his deal this league year: an extension waits for the next one.");
         }
         let seasons = c.seasons.iter().filter(|s| s.games > 0).count();
         if k.kind == money::Kind::Rookie && year >= 2011 && seasons < 3 {
-            return None;
+            return Err("A rookie deal can't be extended before his third season is played.");
         }
-        return Some(TalkKind::Extension);
+        return Ok(TalkKind::Extension);
     }
     // A free agent off the street (released, unsigned) can sign any day,
     // in the weeks before the league year too (real: reserve/future deals).
     if c.status == Status::FreeAgent && c.team.is_none() && !c.on_waivers && !market::on_market(w, i, false) {
-        return Some(TalkKind::FreeAgent);
+        return Ok(TalkKind::FreeAgent);
     }
     // Free agents: from the negotiating window (another club's expiring
     // UFA) or the open market.
@@ -300,7 +310,7 @@ pub fn negotiable(w: &World, i: usize) -> Option<TalkKind> {
             c.status == Status::FreeAgent && !c.on_waivers && c.team.is_none()
         };
         if on {
-            return Some(TalkKind::FreeAgent);
+            return Ok(TalkKind::FreeAgent);
         }
         // Another club's tendered restricted player: an offer sheet until
         // the RFA deadline.
@@ -310,10 +320,18 @@ pub fn negotiable(w: &World, i: usize) -> Option<TalkKind> {
             && c.team.is_some()
             && k.is_some_and(|k| k.kind == money::Kind::Tender)
         {
-            return Some(TalkKind::OfferSheet);
+            return Ok(TalkKind::OfferSheet);
         }
     }
-    None
+    Err(if c.team == Some(t) {
+        "He has no contract with you to talk about."
+    } else if c.on_waivers {
+        "He's on waivers: claim him on the wire, or wait until he clears."
+    } else if c.team.is_some() {
+        "He's under contract with another club."
+    } else {
+        "The market opens with the new league year."
+    })
 }
 
 /// The player's ideal as the market code builds it (hidden from you).
@@ -1771,6 +1789,15 @@ pub fn restructure(w: &mut World, id: u32, voids: u32) -> Result<String, String>
     Ok(text)
 }
 
+/// The injury settlement your release of player `i` would owe today, and
+/// its weeks: from the day veterans report to the end of the season a hurt
+/// player is let go with one, as at the final cuts (`squad::settle_injury`).
+pub fn settlement_due(w: &World, i: usize) -> Option<(f64, u32)> {
+    (w.today >= w.dates.veterans_report && w.today <= w.dates.super_bowl)
+        .then(|| pro::squad::settlement(w, i))
+        .flatten()
+}
+
 /// Releases a player now. `june1` designates the release post-June 1 (two
 /// a year, real since 2011): his later proration lands next year.
 pub fn release(w: &mut World, id: u32, june1: bool) -> Result<String, String> {
@@ -1794,6 +1821,10 @@ pub fn release(w: &mut World, id: u32, june1: bool) -> Result<String, String> {
     let (now, later) =
         c.contract.as_ref().map_or((0.0, 0.0), |k| k.dead_if_cut(year, today, june1 || pro::after_june1(w, today)));
     let name = w.people[i].name.clone();
+    let settle = settlement_due(w, i);
+    if settle.is_some() {
+        pro::squad::settle_injury(w, t, i);
+    }
     pro::club_lets_go(w, i);
     pro::release_with(w, i, today, "released by your front office", june1, true, DeadWhy::Released);
     // His stories close on it today (sanity check J3).
@@ -1806,11 +1837,14 @@ pub fn release(w: &mut World, id: u32, june1: bool) -> Result<String, String> {
     if june1 {
         w.front_office.nfl.june1.push((id, year));
     }
-    let text = if later > 0.0 {
+    let mut text = if later > 0.0 {
         format!("Released {name}: {} dead money this year, {} next year.", super::dollars(now), super::dollars(later))
     } else {
         format!("Released {name}: {} dead money.", super::dollars(now))
     };
+    if let Some((owed, _)) = settle.filter(|x| x.0 >= 1.0) {
+        text += &format!(" His injury settlement adds {}.", super::dollars(owed));
+    }
     super::note(w, text.clone(), Some(id));
     Ok(text)
 }
@@ -1821,14 +1855,15 @@ pub fn visited_recently(w: &World, id: u32) -> bool {
     w.front_office.nfl.visits.iter().any(|v| v.0 == id && v.1.days_to(w.today) <= 60)
 }
 
-/// Brings a free agent in for a visit (not in the negotiating window: the
-/// rules allow talks, not visits). Your staff gets a medical and both
-/// sides learn what matters: he tells you what he wants most.
-pub fn visit(w: &mut World, id: u32) -> Result<String, String> {
-    let _t = club(w)?;
+/// Whether a free agent can visit today (his place in the world), or why
+/// not.
+pub fn visit_rule(w: &World, id: u32) -> Result<usize, String> {
+    club(w)?;
     let i = person(w, id)?;
-    if negotiable(w, i) != Some(TalkKind::FreeAgent) {
-        return Err("He isn't a free agent you can bring in.".into());
+    match talk_open(w, i) {
+        Ok(TalkKind::FreeAgent) => {}
+        Ok(_) => return Err("He isn't a free agent you can bring in.".into()),
+        Err(why) => return Err(why.into()),
     }
     if w.today < w.dates.league_year.date && !w.sandbox(crate::world::sandbox::Switch::ContactRules) {
         return Err("Visits wait for the new league year; the negotiating window allows talks only.".into());
@@ -1836,6 +1871,14 @@ pub fn visit(w: &mut World, id: u32) -> Result<String, String> {
     if visited_recently(w, id) {
         return Err("He visited already.".into());
     }
+    Ok(i)
+}
+
+/// Brings a free agent in for a visit (not in the negotiating window: the
+/// rules allow talks, not visits). Your staff gets a medical and both
+/// sides learn what matters: he tells you what he wants most.
+pub fn visit(w: &mut World, id: u32) -> Result<String, String> {
+    let i = visit_rule(w, id)?;
     w.front_office.nfl.visits.push((id, w.today));
     let name = w.people[i].name.clone();
     let text = format!("{name} visited your building. {}", wants_words(w, i));

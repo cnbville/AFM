@@ -2750,27 +2750,54 @@ fn trainer(w: &mut World, s: &mut Scene, team: Team) {
         cols: vec!["Player".into(), "Pos".into(), "What".into(), "Back".into()],
         rows: Vec::new(),
     };
+    // Each row reads the training room's own record (`doctor::chart`): what
+    // he has and the day he is due back, or the rehab hold still ahead of
+    // him from last season's injury (`rehab_of`, `rehab_back`, the days
+    // `rehab_holds` keeps). It used to print one fixed sentence a rehab
+    // tier, so a summer report sent men to "spring ball, limited" who were
+    // already practising, and left off a man hurt this summer.
+    let today = w.today;
+    let out = |d: u32| crate::game::sim::out_for(d as i32);
     for &i in &roster {
         let p = &w.people[i];
+        let chart = super::persona::office::doctor::chart(w, i);
         let (what, back) = if let Some(c) = &p.pro {
-            if c.out_weeks == 0 && !c.pup {
+            if !chart.hurt() && !c.pup {
                 continue;
             }
             (
-                if c.pup { "rehab, on the PUP list".to_string() } else { "injured".to_string() },
-                if c.out_weeks > 0 {
-                    format!("about {} {}", c.out_weeks, super::noun(c.out_weeks, "week"))
+                if c.pup {
+                    "rehab, on the PUP list".to_string()
+                } else {
+                    chart.kind.map_or("injured".to_string(), |k| k.name().to_string())
+                },
+                if chart.hurt() {
+                    format!("{}, about {}", out(chart.days), crate::calendar::date_text(today.add(chart.days as i32)))
                 } else {
                     "by camp".into()
                 },
             )
+        } else if let (true, Some(k)) = (chart.hurt(), chart.kind) {
+            (
+                k.name().to_string(),
+                format!("{}, about {}", out(chart.days), crate::calendar::date_text(today.add(chart.days as i32))),
+            )
         } else {
             let Some(tier) = rehab_of(w, i) else { continue };
-            match tier {
-                2 => ("a major injury; surgery still to come".into(), "summer, maybe fall camp".into()),
-                1 => ("rehab from a major injury".into(), "late spring".into()),
-                _ => ("rehab, finishing up".into(), "spring ball, limited".into()),
-            }
+            let Some(on) = rehab_back(w, tier, false).filter(|d| *d > today) else { continue };
+            let when = match tier {
+                2 => "fall camp",
+                1 => "the spring game",
+                _ => "two weeks into spring ball",
+            };
+            (
+                match tier {
+                    2 => "a major injury; surgery still to come".into(),
+                    1 => "rehab from a major injury".into(),
+                    _ => "rehab, finishing up".into(),
+                },
+                format!("{when}, {}", crate::calendar::date_text(on)),
+            )
         };
         doc.rows.push(DocRow {
             pid: Some(p.player.id),
@@ -2779,22 +2806,31 @@ fn trainer(w: &mut World, s: &mut Scene, team: Team) {
     }
     let n = doc.rows.len();
     if n == 0 {
-        s.narrate("Nobody is hurt badly. A clean list in February is rare.".to_string());
+        s.narrate("Nobody is hurt badly. A clean list is rare.".to_string());
     }
     s.docs.push(doc);
+    let spring = today < w.dates.spring_practice.0;
     s.pick(
         70,
-        "Nobody rushes back. Healthy for fall is the only goal.",
-        "Tell it straight",
+        if spring {
+            "Nobody rushes back. Healthy for fall is the only goal."
+        } else {
+            "Nobody rushes back. Healthy for the season is the only goal."
+        },
+        "Nobody rushes back",
         "calm",
-        "The trainers trust you; nobody is pushed.",
+        "Everyone keeps the day on the list. The trainers trust you.",
     );
     s.pick(
         71,
-        "I want my starters back for spring ball if there's any way.",
-        "Challenge",
+        if spring {
+            "I want my starters back for spring ball if there's any way."
+        } else {
+            "I want my starters back for camp if there's any way."
+        },
+        "Push their rehab",
         "firm",
-        "Some come back sooner; the re-injury risk rises, and the trainers notice.",
+        "Some come back sooner, on a part that goes again more easily. The trainers notice.",
     );
 }
 
@@ -2905,8 +2941,10 @@ fn academic(w: &mut World, s: &mut Scene, team: Team) {
             what.push(line);
             behind = true;
         }
-        if p.cal.trouble {
-            what.push("suspended".into());
+        if let Some(line) = super::offfield::handover(w, p.player.id) {
+            what.push(line);
+        } else if let Some(line) = super::offfield::status(w, p.player.id) {
+            what.push(line.to_lowercase());
         } else if p.on_notice {
             what.push("on notice after an earlier incident".into());
         }

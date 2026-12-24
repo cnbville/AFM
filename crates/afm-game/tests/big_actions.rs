@@ -148,7 +148,7 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     let c = asked(&mut g, "nil_clear", json!({}));
     assert!(c["what"].as_str().unwrap().contains("1 Jul"), "{c}");
 
-    // Change NIL on his page (his More menu): the move shows only where the
+    // Change NIL on his page (his More menu): the move is open only where the
     // desk has boxes for him, reads his desk row and sends the desk's nil_set.
     let (paid, off) = {
         let w = g.world.as_ref().unwrap();
@@ -164,7 +164,11 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
         (mine(true).expect("a player on the payroll"), mine(false))
     };
     let has = |g: &mut Game, id: u32| {
-        ok(g, "moves", json!({ "id": id })).as_array().unwrap().iter().any(|m| m["k"] == "nil_deal")
+        ok(g, "moves", json!({ "id": id }))
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m["k"] == "nil_deal" && m["why"].is_null())
     };
     assert!(has(&mut g, paid), "Change NIL for a man on the payroll");
     let row = ok(&mut g, "nil_player", json!({ "id": paid }));
@@ -175,6 +179,39 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
         assert!(g.call("nil_player", &json!({ "id": off })).is_err());
     }
     assert!(!has(&mut g, a), "no Change NIL for a recruit");
+
+    // One menu wherever you look at him (Cain, 2026-12-23): your own player
+    // has the same moves in the same order once he is in the portal; the
+    // ones the portal shuts stay, each with its reason.
+    let keys = |v: &Value| -> Vec<String> {
+        v["moves"].as_array().unwrap().iter().map(|m| m["k"].as_str().unwrap().to_string()).collect()
+    };
+    let why = |v: &Value, k: &str| -> Option<String> {
+        let m = v["moves"].as_array().unwrap().iter().find(|m| m["k"] == k);
+        m.unwrap_or_else(|| panic!("{k} is on his menu: {v}"))["why"].as_str().map(str::to_string)
+    };
+    let before = ok(&mut g, "move_menu", json!({ "id": paid }));
+    assert!(before["name"].as_str().is_some_and(|n| !n.is_empty()), "{before}");
+    assert_eq!(why(&before, "cut"), None, "{before}");
+    let enter = |g: &mut Game, on: bool| {
+        let w = g.world.as_mut().unwrap();
+        let today = w.today;
+        let p = w.people.iter_mut().find(|p| p.player.id == paid).unwrap();
+        p.cal.portal = on.then(|| afm_engine::world::PortalEntry {
+            entered: today,
+            decide_by: today.add(30),
+            why: "Playing time",
+            held: false,
+            looking: false,
+        });
+    };
+    enter(&mut g, true);
+    let after = ok(&mut g, "move_menu", json!({ "id": paid }));
+    assert_eq!(keys(&before), keys(&after));
+    for k in ["cut", "plan_cut"] {
+        assert!(why(&after, k).is_some_and(|t| !t.is_empty()), "{k} says why: {after}");
+    }
+    enter(&mut g, false);
 
     // A cut and a release on a day of their own (summer start, lane SS4):
     // each asks once, when filed, and its switches ask nothing.
@@ -200,7 +237,14 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     ok(&mut g, "plan_switch", json!({ "id": paid, "on": false }));
     ok(&mut g, "plan_switch", json!({ "id": paid, "on": true }));
     ok(&mut g, "plan_teller", json!({ "id": paid, "myself": true }));
+    // Outside the power conferences an assistant signs a season at a time:
+    // on 1 January his last deal is up and the next is signed in February,
+    // so he has no contract's end to wait for. Sign this season's first.
     let coach = ok(&mut g, "people_staff", json!({}))["rows"][0]["coach"].clone();
+    let w = g.world.as_mut().unwrap();
+    let (year, him) = (w.year, coach.as_u64().unwrap() as usize);
+    let deal = w.coaches[him].contract.as_mut().expect("his deal");
+    deal.through = deal.through.max(year);
     let c = asked(&mut g, "plan_release", json!({ "coach": coach, "when": "contract" }));
     assert!(c["cost"].as_str().unwrap().contains("nothing"), "{c}");
     ok(&mut g, "plan_release", json!({ "coach": coach, "when": "contract", "confirmed": true }));
@@ -243,7 +287,56 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     ] {
         let _ = g.call(cmd, &args);
     }
+
+    leaves_and_takes_the_roads(&mut g);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Leaving your job and the roads out of work (coaching careers gap 6):
+/// resigning and retiring ask first with what they cost, and out of work
+/// the market names the road you're on and offers the others.
+fn leaves_and_takes_the_roads(g: &mut Game) {
+    let road = |g: &mut Game| ok(g, "market", json!({}))["roads"].clone();
+    assert!(road(g).is_null(), "no roads while you have a job");
+    let c = asked(g, "career_retire", json!({}));
+    assert!(c["cost"].as_str().is_some_and(|x| x.contains("give up")), "the pay he gives up: {c}");
+    let c = asked(g, "career_resign", json!({}));
+    assert!(c["title"].as_str().unwrap().starts_with("Resign at"), "{c}");
+    assert!(c["what"].as_str().unwrap().contains("ends today"), "{c}");
+    let v = ok(g, "career_resign", json!({ "confirmed": true }));
+    assert_eq!(v["status"]["seat"]["out_of_work"], true, "{}", v["status"]["seat"]);
+    assert_eq!(road(g)["on"], "look");
+
+    // A year out asks, and searches leave you alone until you end it.
+    let c = asked(g, "career_road", json!({ "road": "year" }));
+    assert!(c["what"].as_str().unwrap().contains("No one calls you"), "{c}");
+    ok(g, "career_road", json!({ "road": "year", "confirmed": true }));
+    let r = road(g);
+    assert_eq!((&r["on"], &r["quiet"]), (&json!("year"), &json!(true)), "{r}");
+    ok(g, "career_road", json!({ "road": "look" }));
+    assert_eq!(road(g)["quiet"], false);
+
+    // An analyst post, when a program has one: it asks, it is what the
+    // screens say you do, and leaving it asks.
+    if let Some(p) = road(g)["posts"].as_array().unwrap().first() {
+        let p = p["team"]["ref"]["id"].clone();
+        asked(g, "career_road", json!({ "road": "analyst", "program": p }));
+        ok(g, "career_road", json!({ "road": "analyst", "program": p, "confirmed": true }));
+        let r = road(g);
+        assert_eq!(r["on"], "analyst", "{r}");
+        asked(g, "career_road", json!({ "road": "look" }));
+        ok(g, "career_road", json!({ "road": "look", "confirmed": true }));
+    }
+
+    // Retired: the page says so, and coming back needs no question.
+    let c = asked(g, "career_retire", json!({}));
+    assert_eq!(c["cost"].as_str().unwrap_or(""), "", "nothing to give up without a job: {c}");
+    ok(g, "career_retire", json!({ "confirmed": true }));
+    assert_eq!(road(g)["on"], "retired");
+    let me = g.world.as_ref().unwrap().career.as_ref().unwrap().coach;
+    assert_eq!(ok(g, "coach", json!({ "id": me }))["now"], "Retired");
+    ok(g, "career_road", json!({ "road": "look" }));
+    assert_eq!(road(g)["on"], "look");
 }
 
 /// A recruit who can't sign as things stand (hands-on lane J17): the pill's
@@ -461,5 +554,29 @@ fn an_nfl_release_says_what_it_costs() {
     // A supplemental bid that could never land is refused, not asked.
     let r = g.call("supp_bid", &json!({ "id": fa, "round": 3 }));
     assert!(matches!(&r, Err(e) if e.contains("after 2019")), "{r:?}");
+
+    // From the final cuts on, Roster moves is the 53 day by day (screen gaps
+    // read, gap 15): no cut to plan, and each move asks with today's cost.
+    let w = g.world.as_mut().unwrap();
+    w.today = w.dates.cutdown.date.add(10);
+    let x = ok(&mut g, "fo_cutdown", json!({}));
+    assert_eq!(x["season"], true, "{x}");
+    let no = g.call("fo_plan", &json!({ "id": men[0], "cut": "release" })).unwrap_err();
+    assert!(no.contains("final cuts are made"), "{no}");
+    let rows = x["rows"].as_array().unwrap();
+    assert!(!rows.is_empty());
+    assert!(rows.iter().all(|r| r["cut"]["dead"].is_number() && r["waivers"].is_boolean() && r["ir"]["t"].is_string()));
+    let r = rows.iter().find(|r| r["waivers"] == true).expect("a man who goes through waivers");
+    let c = asked(&mut g, "fo_release", json!({ "id": r["id"] }));
+    assert!(c["what"].as_str().unwrap().contains("on waivers today"), "{c}");
+    assert!(c["cost"].as_str().unwrap().contains("dead money"), "{c}");
+    if let Some(r) = rows.iter().find(|r| r["squad"]["ok"] == true) {
+        let c = asked(&mut g, "fo_to_squad", json!({ "id": r["id"] }));
+        assert!(c["what"].as_str().unwrap().contains("practice squad"), "{c}");
+        // The same move on his menu wherever you look at him.
+        let m = ok(&mut g, "move_menu", json!({ "id": r["id"] }));
+        let m = m["moves"].as_array().unwrap().iter().find(|m| m["k"] == "to_squad").expect("the move on his menu");
+        assert!(m["why"].is_null(), "{m}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }

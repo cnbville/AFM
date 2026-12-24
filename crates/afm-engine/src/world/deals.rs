@@ -117,8 +117,7 @@ fn independent(conf: &str) -> bool {
 }
 
 /// A program's conference games in a season, as the schedule builder plays
-/// them: each FBS conference's own count, eight below FBS, one fewer than
-/// the members when the conference is small.
+/// them: its league's own count that year (`league_rules::games`).
 pub fn conference_games(w: &World, p: usize, season: i32) -> u32 {
     let prog = &w.programs[p];
     if independent(&prog.conference) {
@@ -127,8 +126,9 @@ pub fn conference_games(w: &World, p: usize, season: i32) -> u32 {
     let member = |q: &&super::program::Program| {
         q.division == prog.division && q.conference == prog.conference && q.fields_games(season)
     };
-    let n = w.programs.iter().filter(member).count();
-    super::league_rota::conference_games(prog.division, &prog.conference, n, season)
+    let members: Vec<usize> = w.programs.iter().filter(member).map(|q| q.id).collect();
+    let games = super::league_rules::games(w, &prog.conference, &members, season);
+    members.iter().zip(games).find(|m| *m.0 == p).map_or(0, |m| m.1)
 }
 
 /// Whether two programs' game is a listed rivalry played in its own slot.

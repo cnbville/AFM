@@ -98,7 +98,7 @@ screens.planned = async () => {
   const players = x.level === "college"
     ? `<section class="panel"><h2>Cuts <small>${x.players.length}${x.places ? ` · places ${esc(x.places)}` : ""}</small></h2>${x.players.length ? table("pmv-cuts", cuts, x.players, { tools: false, pin: 1, sort: "lands" }) : stEmpty("", "No cuts planned.", "Right-click a player of yours, or open More on his page, and pick “Plan his cut”.", { label: "Open the squad", screen: "roster" })}</section>`
     : x.level === "nfl"
-      ? `<section class="panel"><h2>Cuts</h2>${stEmpty("small", "Your cuts to 53 are planned on Roster moves.", "", { label: "Open Roster moves", screen: "fo_moves" })}</section>`
+      ? `<section class="panel"><h2>Cuts</h2>${stEmpty("small", "Your cuts to 53 are planned on Roster moves until cutdown day. In season you release a player there on the day.", "", { label: "Open Roster moves", screen: "fo_moves" })}</section>`
       : "";
   const coaches = `<section class="panel"><h2>Coaches you'll let go <small>${x.coaches.length}</small></h2>${x.coaches.length ? table("pmv-coaches", releases, x.coaches, { tools: false, pin: 1, sort: "lands" }) : stEmpty("", "No releases planned.", "On your staff's Contracts tab, press “Plan it” beside a coach.", { label: "Open your staff", screen: "people_staff", args: { tab: "Contracts" } })}</section>`;
   return `<div class="pad pmv">${pageHead({ kicker: "Only you and your staff know", title: "Planned moves", sub: "Each lands on its day at 5 PM unless you take it off. A line reminds you a week ahead and again that morning.", goto: gotoFor("planned", {}, x) })}${players}${coaches}</div>`;

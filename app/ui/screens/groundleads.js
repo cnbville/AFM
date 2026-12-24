@@ -131,7 +131,7 @@ function glGrowth(x) {
       <small class="gl-dim">${t.weight} pounds and ${esc(t.height)} a year ago, ${m.weight} and ${esc(m.height)} now${forty ? `, ${forty.toFixed(2)} ${f.timed === "Laser" ? "on the laser" : f.timed === "Fat" ? "fully timed" : "by hand"}` : ""}.</small>`;
   } else {
     const said = l && (l.said_height || l.said_forty) ? `His word: ${[l.said_height, l.said_forty ? l.said_forty.toFixed(2) + " in the forty" : ""].filter(Boolean).join(", ")}. ` : "";
-    body = `<p class="gl-note">${esc(said)}Nobody of yours has measured him yet.${forty ? ` Timed ${forty.toFixed(2)} ${f.timed === "Hand" ? "by hand" : f.timed === "Laser" ? "on the laser" : "fully timed"}.` : ""} Your camp or a showcase does it.</p>`;
+    body = `<p class="gl-note">${esc(said)}Nobody of yours has measured him yet.${forty ? ` Timed ${forty.toFixed(2)} ${f.timed === "Hand" ? "by hand" : f.timed === "Laser" ? "on the laser" : "fully timed"}.` : ""} Your camp or an open combine does it.</p>`;
   }
   const oversold = l && l.word === false ? `<p class="gl-warn">He isn't what he said he was.</p>` : l && l.word === true ? `<p class="gl-ok">He was what he said he was.</p>` : "";
   return `<section class="gl-pb"><div class="gl-lab">He's growing · a year ago to now</div>${body}${oversold}</section>`;

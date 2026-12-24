@@ -674,7 +674,7 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
         "eligible": if p.cal.fall_ineligible { "Ineligible this fall" } else if p.cal.academic_sit { "Sitting out for grades" } else { "Eligible" },
     });
     // Testing: the combine, a pro day or a camp, when one was in the file.
-    let tests: Vec<Value> = [Kind::Combine, Kind::ProDay, Kind::Camp, Kind::Showcase]
+    let tests: Vec<Value> = [Kind::Combine, Kind::ProDay, Kind::Camp, Kind::Showcase, Kind::Sheet]
         .iter()
         .filter_map(|&k| {
             let l = looks.iter().rev().find(|l| l.kind == k)?;
@@ -682,17 +682,28 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
             // is stored that day (`world::times`): shown as run, never
             // rebuilt from today's ratings (minor bug 23). A look with no
             // stored time keeps its row, with no forty.
-            if matches!(k, Kind::Camp | Kind::Showcase) {
+            // A combine's jumps and drills come off its posted sheet.
+            if matches!(k, Kind::Camp | Kind::Showcase | Kind::Sheet) {
                 use afm_engine::world::times::{At, Event, Timed};
                 let t = w.times.of(id).iter().rev().find(|t| {
                     t.event == Event::Forty
                         && t.timed == Timed::Laser
                         && t.date <= l.date
-                        && matches!((k, t.at), (Kind::Camp, At::Camp(_)) | (Kind::Showcase, At::Regional | At::National))
+                        && matches!((k, t.at), (Kind::Camp, At::Camp(_)) | (Kind::Showcase | Kind::Sheet, At::Regional | At::National))
                 });
+                let m = t.filter(|_| k != Kind::Camp).and_then(|t| w.times.mark_on(id, t.date));
+                let name = match t {
+                    Some(t) if k != Kind::Camp => {
+                        let s = afm_engine::world::combines::event_name(w, id, t.date);
+                        afm_engine::text::upper_first(s.trim_start_matches("the ").trim_start_matches("a "))
+                    }
+                    _ => k.name().to_string(),
+                };
                 return Some(json!({
-                    "where": k.name(), "date": date_text(t.map_or(l.date, |t| t.date)),
-                    "forty": t.map(|t| t.secs as f64), "bench": null, "vertical": null, "broad": null, "cone": null, "shuttle": null,
+                    "where": name, "date": date_text(t.map_or(l.date, |t| t.date)),
+                    "forty": t.map(|t| t.secs as f64), "bench": null,
+                    "vertical": m.map(|m| m.vertical()), "broad": m.map(|m| m.broad()),
+                    "cone": m.map(|m| m.cone()), "shuttle": m.map(|m| m.shuttle()),
                 }));
             }
             let c = file::tests(&p.player, k, l.date.year());
@@ -749,7 +760,9 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
     // Measured is his body now (a boy still growing is smaller than the man
     // he becomes).
     let now = afm_engine::body::body_now(&p.player);
-    let measured = looks.iter().any(|l| matches!(l.kind, Kind::Combine | Kind::ProDay | Kind::Camp | Kind::Showcase));
+    let measured = looks
+        .iter()
+        .any(|l| matches!(l.kind, Kind::Combine | Kind::ProDay | Kind::Camp | Kind::Showcase | Kind::Sheet));
     let film_now = sc::own::film_cost(w, p.player.id)
         .ok()
         .map(|(_, h, what)| json!({ "hours": h, "what": what, "left": sc::own::film_left(w), "week": sc::own::film_budget(w), "blocked": sc::own::film_blocked(w, p.player.id) }));
@@ -1104,8 +1117,8 @@ fn staff_people(w: &World, staff: readers::Staff) -> Vec<(u32, String, String, V
                 ));
             }
             if let Some(car) = &w.career {
-                for (k, a) in car.hs_staff.iter().enumerate() {
-                    v.push((readers::HS_ASSISTANT + k as u32, a.name.clone(), "Assistant coach".into(), json!({})));
+                for a in &car.hs_staff {
+                    v.push((readers::HS_ASSISTANT + a.slot, a.name.clone(), "Assistant coach".into(), json!({})));
                 }
             }
         }
@@ -1682,12 +1695,10 @@ fn board_list(w: &mut World, id: u32, list: u8, on: bool) -> Result<(), String> 
 pub(crate) fn offer_json(w: &World, l: &live::LiveDraft, o: &live::TradeOffer, k: usize) -> Value {
     let slot_text = |s: usize| l.run.board.get(s).map_or(String::new(), |x| format!("pick {} (round {})", s + 1, x.1));
     let mut gets = vec![slot_text(o.their_slot)];
-    if let Some(s) = o.slot_extra {
-        gets.push(slot_text(s));
-    }
-    if let Some(r) = o.future {
-        gets.push(format!("their {} round {r} pick", w.year + 1));
-    }
+    gets.extend(o.slots.iter().map(|&s| slot_text(s)));
+    // Theirs when they come up for your pick, yours when you go up for one.
+    let whose = if o.after.is_some() { "their" } else { "your" };
+    gets.extend(o.futures.iter().map(|(y, r)| format!("{whose} {y} round {r} pick")));
     json!({
         "k": k,
         "from": team_brief(w, TeamRef::Nfl(o.from)),

@@ -13,6 +13,7 @@
 
 pub mod analytics;
 pub mod availability;
+pub mod award_vote;
 pub mod background;
 pub mod bar;
 pub mod broadcast;
@@ -26,6 +27,7 @@ pub mod big_days;
 pub mod coach;
 mod coach_form;
 pub(crate) mod college;
+pub mod combines;
 pub mod counts;
 pub mod craft_work;
 pub mod data;
@@ -34,6 +36,7 @@ pub mod decisions;
 pub mod desk;
 pub mod dev_gap;
 pub mod developer;
+pub mod draft_scale;
 pub(crate) mod early_entry;
 pub mod editor;
 pub mod eligibility;
@@ -58,6 +61,7 @@ pub mod growth;
 pub mod guide;
 pub mod help;
 pub mod high_school;
+pub mod hs_assistants;
 pub mod hs_playoffs;
 pub(crate) mod hs_staff;
 pub(crate) mod hs_transfer;
@@ -66,6 +70,8 @@ pub mod hunt;
 pub mod infractions;
 pub mod kept;
 pub(crate) mod league_rota;
+pub mod league_rules;
+pub mod led;
 pub mod legacy;
 pub mod live_seat;
 pub mod looks;
@@ -104,6 +110,7 @@ pub mod pronoun;
 pub mod records;
 pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
+pub mod rest;
 pub mod road_marks;
 pub mod sandbox;
 pub mod scan;
@@ -350,7 +357,8 @@ pub struct Person {
     pub on_notice: bool,
     /// How his grades move each high school year (hidden), GPA points.
     pub(crate) gpa_trend: f64,
-    /// Off-field incidents this season (for the locker room).
+    /// In trouble off the field in the past year (`folk::offfield`; a pro:
+    /// before he turned pro).
     pub incident: bool,
     pub notes: Vec<String>,
     /// What the dated systems know about him this year (section 4).
@@ -690,7 +698,6 @@ impl PersonCal {
     /// A new season's start: last season's flags go.
     pub fn season_reset(&mut self) {
         self.academic_sit = false;
-        self.trouble = false;
         self.hs_grade_out = 0;
         self.spring_notice = false;
         self.may_graduate = false;
@@ -1387,6 +1394,10 @@ pub struct World {
     /// ladder of milestones (the program's bar, lane PB1, `bar`).
     #[serde(default)]
     pub bars: bar::Bars,
+    /// The games this season and last that a stand-in led, or a man who left
+    /// his job in season (`led`).
+    #[serde(default)]
+    pub led: Vec<led::Led>,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -1437,6 +1448,11 @@ pub struct CalendarLog {
     /// (`portal_room`), among the decommits.
     #[serde(default)]
     pub commits_pushed: u32,
+    /// Commitments an AI staff dropped before signing day for a clearly
+    /// better recruit at their spot (`portal_room::moves_on`), among the
+    /// decommits.
+    #[serde(default)]
+    pub commits_outgrown: u32,
     /// Commitments ended because the school's class had no place for them
     /// (hands-on J16), counted in `decommits` too and never as flips.
     #[serde(default)]
@@ -2051,6 +2067,7 @@ impl World {
             capital: Default::default(),
             infractions: infractions::Infractions::new(),
             bars: Default::default(),
+            led: Vec::new(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).

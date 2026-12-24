@@ -640,10 +640,12 @@ fn road(c: &Ctx) -> Vec<Value> {
 fn expectation(c: &Ctx) -> Option<String> {
     let w = c.w;
     Some(match c.me {
-        TeamRef::College(p) => crate::setup::college_expectation(w.programs[p].prestige_rel).to_string(),
+        TeamRef::College(p) => crate::setup::asked_of(w, c.me, || {
+            crate::setup::college_expectation(w.programs[p].prestige_rel).to_string()
+        }),
         TeamRef::HighSchool(h) => {
             let s = &w.high_schools[h];
-            crate::setup::hs_expectation(s.prestige, s.state_titles).to_string()
+            crate::setup::asked_of(w, c.me, || crate::setup::hs_expectation(s.prestige, s.state_titles).to_string())
         }
         TeamRef::Nfl(t) => {
             let last = c.prev().last();
@@ -843,7 +845,8 @@ fn stadium(c: &Ctx) -> Value {
         (_, Some(s)) if s.title => format!("{} · {}", s.big(c.lv).3, s.year),
         (Some(p), Some(s)) if p.year == s.year && p.place.is_some() => {
             let (k, _) = p.place.unwrap_or((0, 0));
-            format!("{}, {} · {}", ord(k as usize), p.league_name, p.year)
+            let of = if p.division.is_empty() { String::new() } else { format!(" {}", p.division) };
+            format!("{}, {}{of} · {}", ord(k as usize), p.league_name, p.year)
         }
         (_, Some(s)) => format!("in {}", s.year),
         _ => String::new(),

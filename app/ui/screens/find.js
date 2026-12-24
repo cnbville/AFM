@@ -134,6 +134,8 @@ const FR_COLLEGE = {
     { t: "40", k: "t40", r: true, f: (r) => frTest(r.tests, "t40") },
     { t: "Shuttle", k: "tsh", r: true, f: (r) => frTest(r.tests, "tsh") },
     { t: "Vertical", k: "tvj", r: true, f: (r) => frTest(r.tests, "tvj") },
+    { t: "Broad", k: "tbj", r: true, f: (r) => frTest(r.tests, "tbj") },
+    { t: "Open combine", k: "tat", hw: true, tip: "The open combine or national finals his newest posted results are from. Anyone can pay his way into an open combine, and every result is public.", f: (r) => (r.tested ? `<span title="${esc(r.tested.line || "")}">${esc(r.tested.at)}</span><div class="fr-l2">${esc(r.tested.date)} ${r.tested.year}</div>` : frMute("Not tested")) },
     { t: "Frame", k: "room", f: (r) => (r.frame ? `${esc(r.frame.word)}<div class="fr-l2">${r.frame.room > 0 ? `about ${r.frame.room} lb to add` : "carries his weight"}</div>` : frMute("Not seen")) },
     { t: "Other sports", k: "sport", f: (r) => (r.sport ? esc(r.sport) : frMute("None")), wrap: true },
   ] },
