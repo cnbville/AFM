@@ -469,9 +469,20 @@ pub fn generate_state_schools(
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Chain {
     /// Its name: its prestige when the world began, from the build (its
-    /// tradition, money and pull), plus what its town built since. Its
-    /// prestige swings around it with its players' form.
+    /// tradition, money and pull), plus what its town built since. From the
+    /// first played season on it moves each June toward the name its
+    /// standing earns in its state (`earn_names`). Its prestige swings
+    /// around it with its players' form.
     pub start: f64,
+    /// Its name when the world was built, a rung of its state's ladder of
+    /// names (`chain_after_load` fills it in an older file).
+    #[serde(default)]
+    pub built: f64,
+    /// Its standing: its name when the world was built, moved each June by
+    /// what its played seasons say (`stand`). Its rank in its state is the
+    /// name it earns.
+    #[serde(default)]
+    pub standing: f64,
     /// Its old players' form: how far their score has sat above or below
     /// what its prestige predicts in its state, in standard deviations,
     /// smoothed over the years (`state_form`).
@@ -489,7 +500,152 @@ pub struct Chain {
 
 impl Chain {
     pub fn new(prestige: f64) -> Chain {
-        Chain { start: prestige, ..Default::default() }
+        Chain { start: prestige, built: prestige, standing: prestige, ..Default::default() }
+    }
+}
+
+/// How a name moves in a career (long-run world gap 5,
+/// `docs/reference/how-it-works/ground.md`, "Does winning move the name?").
+/// The build's names are today's real standings, so the built history keeps
+/// them and only seasons played from the start year on count.
+///
+/// Real powers hold for a while, not for life. MaxPreps' best program of a
+/// state over 2004-13 was still its best over 2009-19 in 16 of 48 states;
+/// of its national top 25 of 2003-12, 5 finished three or more seasons in
+/// the top 25 in 2014-23; and its best of the 20th century was its best of
+/// the 21st in 5 of 50 (`data/real-world/hs_powers.json`).
+///
+/// Each June a school's standing moves toward what its size, its town's
+/// money and a private school's draw hold without results (`name_base`) plus
+/// `NAME_RESULTS` for each standard deviation of its results against its
+/// state's class (`results_read`): `NAME_UP` of the way a year when it
+/// rises, `NAME_DOWN` when it falls, less while the window holds few played
+/// seasons. The name it earns is its rank's rung on its state's ladder of
+/// names from the build (`earn_names`), and its name closes `NAME_STEP` of
+/// the gap a year. So a state keeps its number of big names, and who holds
+/// them moves with the winning. All sizes are proposed, not confirmed.
+pub const NAME_SEASONS: usize = 10;
+/// Each season back in the window weighs this much of the one after it.
+pub const NAME_FADE: f64 = 0.8;
+/// A playoff win and a state title on top of a season's win share.
+pub const PLAYOFF_WIN: f64 = 0.08;
+pub const TITLE_WIN: f64 = 0.25;
+pub const NAME_RESULTS: f64 = 0.2;
+pub const NAME_UP: f64 = 0.12;
+pub const NAME_DOWN: f64 = 0.08;
+pub const NAME_STEP: f64 = 1.0 / 3.0;
+
+/// The measure's switch: `AFM_HS_NAMES=off` holds every name where the
+/// build put it. The game never sets it.
+fn names_move() -> bool {
+    static ON: std::sync::LazyLock<bool> =
+        std::sync::LazyLock::new(|| std::env::var("AFM_HS_NAMES").map_or(true, |v| v != "off"));
+    *ON
+}
+
+/// What a school's size, its town's money and a private school's draw hold
+/// without results: the build's generated name without its draw (its
+/// tradition), a richer town 0.12 higher at the top of the range than at
+/// the bottom, a private school 0.05 higher (proposed, not confirmed).
+pub fn name_base(h: &HighSchool) -> f64 {
+    clamp(
+        0.15 + 0.3 * (h.enrollment as f64 / 2500.0).min(1.0)
+            + 0.12 * (h.area_money - 0.5)
+            + if h.private { 0.05 } else { 0.0 },
+        0.02,
+        0.75,
+    )
+}
+
+/// A school's results in the played seasons of the window, `first` (the
+/// world's first played season) on and before `year`, weighed toward the
+/// last, and the share of a full window's weight they hold. None before it
+/// has played one.
+pub fn results_score(h: &HighSchool, first: i32, year: i32) -> Option<(f64, f64)> {
+    let from = first.max(year - NAME_SEASONS as i32);
+    let (mut sum, mut weight) = (0.0, 0.0);
+    for s in h.seasons.iter().rev().filter(|s| s.year < year).take_while(|s| s.year >= from) {
+        let games = s.wins + s.losses;
+        if games == 0 {
+            continue;
+        }
+        let v = s.wins as f64 / games as f64
+            + PLAYOFF_WIN * s.playoff_wins as f64
+            + if s.state_title { TITLE_WIN } else { 0.0 };
+        let wt = NAME_FADE.powi(year - 1 - s.year);
+        sum += wt * v;
+        weight += wt;
+    }
+    let full: f64 = (0..NAME_SEASONS as i32).map(|k| NAME_FADE.powi(k)).sum();
+    (weight > 0.0).then(|| (sum / weight, weight / full))
+}
+
+/// Each of a state's schools' results read against the schools of its class
+/// (`results_score`), in standard deviations, at most `CLIMB_CAP` either
+/// way, with the share of the window behind it; a class with fewer than
+/// `CLIMB_MIN_SCHOOLS` schools read is read against the whole state. None
+/// for a school with no played season, or where nothing tells the schools
+/// apart.
+pub fn results_read(w: &super::World, s: usize, year: i32) -> Vec<Option<(f64, f64)>> {
+    let schools = &w.states[s].schools;
+    let first = w.options.start_year;
+    let scores: Vec<Option<(f64, f64)>> =
+        schools.iter().map(|&h| results_score(&w.high_schools[h], first, year)).collect();
+    let spread = |members: &[usize]| -> Option<(f64, f64)> {
+        let v: Vec<f64> = members.iter().filter_map(|&k| scores[k].map(|x| x.0)).collect();
+        if v.len() < CLIMB_MIN_SCHOOLS {
+            return None;
+        }
+        let m = v.iter().sum::<f64>() / v.len() as f64;
+        let sd = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+        (sd > 1e-9).then_some((m, sd))
+    };
+    let all: Vec<usize> = (0..schools.len()).collect();
+    let state = spread(&all);
+    let mut by: std::collections::BTreeMap<u32, Vec<usize>> = std::collections::BTreeMap::new();
+    for (k, &h) in schools.iter().enumerate() {
+        by.entry(w.high_schools[h].classification).or_default().push(k);
+    }
+    let mut out = vec![None; schools.len()];
+    for members in by.values() {
+        let Some((m, sd)) = spread(members).or(state) else { continue };
+        for &k in members {
+            out[k] = scores[k].map(|(x, share)| (((x - m) / sd).clamp(-CLIMB_CAP, CLIMB_CAP), share));
+        }
+    }
+    out
+}
+
+/// One June's step of a school's standing toward what its results (their
+/// deviations and the share of the window behind them) and its base hold.
+pub fn stand(h: &mut HighSchool, read: Option<(f64, f64)>) {
+    let Some((z, share)) = read else { return };
+    let target = name_base(h) + NAME_RESULTS * z;
+    let rate = share * if target > h.chain.standing { NAME_UP } else { NAME_DOWN };
+    h.chain.standing += rate * (target - h.chain.standing);
+}
+
+/// The June step of a state's names, once a season has been played: each
+/// school's standing moves on its results (`stand`), and its name closes
+/// `NAME_STEP` of the gap to the rung its standing's rank earns on the
+/// state's ladder of names from the build.
+pub fn earn_names(w: &mut super::World, s: usize, year: i32) {
+    let reads = results_read(w, s, year);
+    if reads.iter().all(Option::is_none) {
+        return;
+    }
+    let mut order = w.states[s].schools.clone();
+    for (&h, &read) in order.iter().zip(&reads) {
+        stand(&mut w.high_schools[h], read);
+    }
+    let mut ladder: Vec<f64> = order.iter().map(|&h| w.high_schools[h].chain.built).collect();
+    ladder.sort_by(|a, b| b.total_cmp(a));
+    order.sort_by(|&a, &b| {
+        w.high_schools[b].chain.standing.total_cmp(&w.high_schools[a].chain.standing).then(a.cmp(&b))
+    });
+    for (&h, rung) in order.iter().zip(ladder) {
+        let name = &mut w.high_schools[h].chain.start;
+        *name = clamp(*name + NAME_STEP * (rung - *name), 0.02, 1.0);
     }
 }
 
@@ -583,6 +739,9 @@ pub(crate) fn climb(w: &mut super::World) {
     for s in 0..w.states.len() {
         let schools = w.states[s].schools.clone();
         let reads = state_form(&schools.iter().map(|&h| (w.high_schools[h].prestige, made[h].0)).collect::<Vec<_>>());
+        if names_move() {
+            earn_names(w, s, year);
+        }
         for (k, &h) in schools.iter().enumerate() {
             let school = &mut w.high_schools[h];
             let was = school.prestige;
@@ -590,8 +749,8 @@ pub(crate) fn climb(w: &mut super::World) {
                 let f = school.chain.form as f64;
                 let rate = if z > f { FORM_UP } else { FORM_DOWN };
                 school.chain.form = (f + rate * (z - f)) as f32;
-                school.prestige = clamp(school.chain.start + CLIMB_SWING * school.chain.form as f64, 0.02, 1.0);
             }
+            school.prestige = clamp(school.chain.start + CLIMB_SWING * school.chain.form as f64, 0.02, 1.0);
             let (v, college, power, nfl) = made[h];
             school.chain.made = v as f32;
             school.chain.college = college;
@@ -610,15 +769,16 @@ pub(crate) fn climb(w: &mut super::World) {
             let name = w.school_name(h).to_string();
             let code = &w.states[school.state].code;
             let (college, nfl) = (school.chain.college, school.chain.nfl);
-            let text = if up {
-                format!(
-                    "{name} is now one of {code}'s powerhouses: {college} of its old players are in college and {nfl} in the NFL."
-                )
-            } else {
-                format!(
-                    "{name} has slipped out of {code}'s powerhouses: {college} of its old players are in college and {nfl} in the NFL."
-                )
+            let ten = year - NAME_SEASONS as i32;
+            let titles = match school.seasons.iter().filter(|s| s.year >= ten && s.state_title).count() {
+                0 => "no state title".to_string(),
+                1 => "one state title".to_string(),
+                n => format!("{n} state titles"),
             };
+            let did = if up { "is now one of" } else { "has slipped out of" };
+            let text = format!(
+                "{name} {did} {code}'s powerhouses: {titles} in the last ten seasons, {college} of its old players in college and {nfl} in the NFL."
+            );
             let e = crate::calendar::Event::new(
                 d,
                 crate::calendar::Level::HighSchool,
@@ -662,6 +822,11 @@ pub(crate) fn chain_after_load(w: &mut super::World) {
     for h in w.high_schools.iter_mut() {
         if h.chain.start <= 0.0 {
             h.chain.start = h.prestige;
+        }
+        // A file from before names moved: its name is still the build's.
+        if h.chain.built <= 0.0 {
+            h.chain.built = h.chain.start;
+            h.chain.standing = h.chain.start;
         }
         // A file from before HS1 drew schools down to 60 students, too
         // small for 11-player football: its next classes come by enrollment

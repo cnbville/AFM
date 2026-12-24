@@ -1,7 +1,0 @@
-total 3716
-drwxr-xr-x 2 runner runner    4096 Dec 24 16:09 .
-drwxr-xr-x 4 runner runner    4096 Dec 24 16:09 ..
--rw-r--r-- 1 runner runner       0 Dec 24 16:09 log.txt
--rw-r--r-- 1 runner runner  619495 Dec 24 16:09 schools.csv.gz
--rw-r--r-- 1 runner runner 1880036 Dec 24 16:09 seasons.csv.gz
--rw-r--r-- 1 runner runner 1293127 Dec 24 16:09 years.csv.gz

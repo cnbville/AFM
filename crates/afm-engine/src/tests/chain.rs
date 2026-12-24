@@ -4,8 +4,8 @@
 use crate::player::PlayingTime;
 use crate::world::data::Division;
 use crate::world::high_school::{
-    self, CLIMB_CAP, CLIMB_MIN_SCHOOLS, CLIMB_SWING, Chain, FORM_DOWN, FORM_UP, alumni_value, climb, state_form,
-    transfer_rule,
+    self, CLIMB_CAP, CLIMB_MIN_SCHOOLS, CLIMB_SWING, Chain, FORM_DOWN, FORM_UP, HsSeason, NAME_STEP, alumni_value,
+    climb, state_form, transfer_rule,
 };
 use crate::world::recruiting::move_in_chance;
 use crate::world::{Stage, World, WorldOptions};
@@ -198,10 +198,86 @@ fn an_older_save_gets_its_starts_and_loads_without_the_chain() {
     w.high_schools[h] = old;
     high_school::chain_after_load(&mut w);
     assert_eq!(w.high_schools[h].chain.start, w.high_schools[h].prestige);
+    let c = &w.high_schools[h].chain;
+    assert_eq!((c.built, c.standing), (c.start, c.start), "its name is still the build's");
     let _ = Chain::new(0.5);
     // A state rule saved before move-ins reads as move exempt.
     let mut rule = serde_json::to_value(w.states[0].transfer).unwrap();
     rule.as_object_mut().unwrap().remove("move_exempt");
     let rule: high_school::TransferRule = serde_json::from_value(rule).unwrap();
     assert!(rule.move_exempt);
+}
+
+/// A season of `wins` in 10 games, with its playoff wins and a title.
+fn season(year: i32, wins: u32, playoff_wins: u8, title: bool) -> HsSeason {
+    serde_json::from_value(serde_json::json!({
+        "year": year, "wins": wins + playoff_wins as u32, "losses": 10 - wins + (!title && playoff_wins > 0) as u32,
+        "state_title": title, "coach": null, "points": [0, 0], "playoff_wins": playoff_wins,
+    }))
+    .unwrap()
+}
+
+/// Everybody's season `y` in a state: the lowest school wins its title, the
+/// top one wins one game, the rest go 5-5.
+fn play(w: &mut World, schools: &[usize], y: i32) {
+    for &h in schools {
+        let s = if h == schools[0] {
+            season(y, 10, 4, true)
+        } else if h == *schools.last().unwrap() {
+            season(y, 1, 0, false)
+        } else {
+            season(y, 5, 0, false)
+        };
+        w.high_schools[h].seasons.push(s);
+    }
+}
+
+#[test]
+fn the_built_history_keeps_todays_names() {
+    let mut w = world();
+    let schools = quiet_state(&mut w);
+    let names = |w: &World| schools.iter().map(|&h| w.high_schools[h].chain.start).collect::<Vec<_>>();
+    let before = names(&w);
+    let start = w.options.start_year;
+    for y in start - 12..start {
+        play(&mut w, &schools, y);
+    }
+    // The last June of the history and the first of the career: every season
+    // behind them is the history's.
+    for y in [start - 1, start] {
+        w.year = y;
+        climb(&mut w);
+        assert_eq!(names(&w), before);
+    }
+}
+
+#[test]
+fn a_winner_builds_its_name_and_a_power_that_stops_winning_loses_its() {
+    let mut w = world();
+    let schools = quiet_state(&mut w);
+    let (low, top) = (schools[0], *schools.last().unwrap());
+    let (low0, top0) = (w.high_schools[low].prestige, w.high_schools[top].prestige);
+    let big = |w: &World| schools.iter().filter(|&&h| w.high_schools[h].chain.start >= 0.75).count() as i32;
+    let had = big(&w);
+    w.year = w.options.start_year;
+    let first = w.year;
+    for k in 1..=20 {
+        let y = w.year;
+        play(&mut w, &schools, y);
+        w.year = y + 1;
+        let name = w.high_schools[low].chain.start;
+        climb(&mut w);
+        // A name moves a step a year, never at once.
+        assert!(w.high_schools[low].chain.start - name <= NAME_STEP * (1.0 - name) + 1e-9);
+        if k == 2 {
+            let t = &w.high_schools[top].chain;
+            assert!(t.start > top0 - 0.05, "two bad seasons leave a power its name: {}", t.start);
+        }
+        assert!((big(&w) - had).abs() <= 1, "the state keeps its big names: {had}, then {}", big(&w));
+    }
+    let (l, t) = (&w.high_schools[low], &w.high_schools[top]);
+    assert!(l.prestige > low0 + 0.3, "the winner climbed: {low0} -> {}", l.prestige);
+    assert!(t.prestige < top0 - 0.3, "the old power fell: {top0} -> {}", t.prestige);
+    assert_eq!((l.chain.built, t.chain.built), (low0, top0), "the build's names are kept");
+    assert!(high_school::chain_why(l, first).starts_with("climbed"));
 }
