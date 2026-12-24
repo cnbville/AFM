@@ -178,7 +178,7 @@ fn main() {
     };
     println!("NFL career at {}, {}", job["name"].as_str().unwrap_or(""), afm_engine::calendar::date_words(today));
     let next = afm_engine::calendar::YearDates::new(year + 1);
-    let last = a.get(2).and_then(|s| iso(s)).unwrap_or(Date::ymd(year + 1, 6, 1));
+    let last = a.get(2).and_then(|s| iso(s)).unwrap_or(Date::ymd(year + 1, 6, 15));
     probe(&mut g, "the first morning");
     // The days to look in on, each with its minute (0: the morning).
     let mut stops: Vec<(Date, u16, String)> = vec![
@@ -211,22 +211,31 @@ fn main() {
             continue;
         }
         if live {
-            // Your war room: look in, let a few picks go, look again, then
-            // let your staff run it to the rush.
-            if live_seen < 2 {
-                live_seen += 1;
-                probe(&mut g, if live_seen == 1 { "war room, before the first pick" } else { "war room, picks in" });
-                for _ in 0..12 {
-                    let _ = g.call("draft_go", &json!({ "until": "next" }));
-                    let _ = g.call("draft_auto", &json!({}));
+            // Your war room: look in when the first night opens, let your
+            // staff pick (the way `memory_season` drives it), look again
+            // when the night's picks are in and at the rush.
+            let room = g.call("draft_live", &json!({})).unwrap_or(Value::Null);
+            let waiting = room["waiting"] == json!(true);
+            if room["rush"].as_bool() == Some(true) {
+                if live_seen < 3 {
+                    live_seen = 3;
+                    probe(&mut g, "war room, the last pick in");
                 }
+                let _ = g.call("draft_rush", &json!({ "confirmed": true }));
                 continue;
             }
-            let room = g.call("draft_live", &json!({})).unwrap_or(Value::Null);
-            if (room["rush"].as_bool() == Some(true) || g.call("draft_auto", &json!({})).is_err())
-                && g.call("draft_go", &json!({ "until": "round" })).is_err()
-            {
-                let _ = g.call("draft_rush", &json!({}));
+            if !waiting {
+                if live_seen == 0 {
+                    live_seen = 1;
+                    probe(&mut g, "war room, the first night open");
+                }
+                let cmd = if room["on_clock"].as_bool() == Some(true) { "draft_auto" } else { "draft_go" };
+                if g.call(cmd, &json!({ "until": "yours", "confirmed": true })).is_ok() {
+                    continue;
+                }
+            } else if live_seen == 1 {
+                live_seen = 2;
+                probe(&mut g, "war room, the first night's picks in");
             }
         }
         let r = g.call("continue", &json!({ "until": "", "staff": true }));
