@@ -1,0 +1,7 @@
+/* Portraits of your own team (screens/portraits.js): the card reuses the live
+   talks card's rows (ai.css). */
+.pt-card .setrow small { max-width: 62ch; }
+.pt-card .setrow small b.pt-in { display: inline; font-size: inherit; color: var(--fg); }
+.pt-bar { width: 260px; max-width: 100%; margin-top: 8px; }
+.pt-maybe ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.pt-maybe li { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; }

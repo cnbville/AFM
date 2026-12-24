@@ -62,10 +62,10 @@ function hnBank(x, y) {
   const b = y.bank;
   if (x.seat === "college") {
     const nil = b.nil_era
-      ? `<div class="hn-kv"><span>Set aside</span><span><b>${money(b.nil) || "$0"}</b> a year · ${money(b.left)} left in your budget</span><span>Your promise</span><span>${b.promise != null || b.promise_coll != null ? (b.two_pots ? `${money(b.promise || 0)} revenue share · ${money(b.promise_coll || 0)} collective deal` : money(b.promise)) : "None yet: the scholarship alone"}</span></div>
+      ? `<div class="hn-kv"><span>Set aside</span><span><b>${money(b.nil) || "$0"}</b> a year · ${money(b.left)} left in your budget</span><span>Your promise</span><span>${b.promise != null || b.promise_coll != null ? (b.two_pots ? `${money(b.promise || 0)} revenue share · ${money(b.promise_coll || 0)} collective deal` : money(b.promise)) : `None yet: the ${esc(b.offer_word)} alone`}</span></div>
         <div class="hn-row"><input class="hn-in" type="number" min="0" step="25000" value="${Math.round(b.nil)}" aria-label="NIL money set aside a year">${hnBtn("hnnil", {}, "Set aside")}</div>`
-      : stEmpty("", "No NIL money before July 2021: what you have is the scholarship and your time.");
-    const hold = `<label class="hn-check"><input type="checkbox" data-act="hnhold" ${b.hold ? "checked" : ""}> Hold a scholarship at his position: the others there share one fewer until he decides.</label>`;
+      : stEmpty("", `No NIL money before July 2021: what you have is the ${esc(b.offer_word)} and your time.`);
+    const hold = `<label class="hn-check"><input type="checkbox" data-act="hnhold" ${b.hold ? "checked" : ""}> Hold a ${esc(b.offer_word)} at his position: the others there share one fewer until he decides.</label>`;
     return hnPanel("What you bank", "money and a place, kept for him", nil + hold);
   }
   if (x.seat === "nfl") {

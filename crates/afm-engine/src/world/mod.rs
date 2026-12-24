@@ -63,6 +63,7 @@ pub mod growth;
 pub mod guide;
 pub mod help;
 pub mod high_school;
+pub mod honor_teams;
 pub mod hs_assistants;
 pub mod hs_playoffs;
 pub(crate) mod hs_staff;
@@ -98,6 +99,7 @@ pub(crate) fn nfl_year_order(w: &World) -> Option<Vec<usize>> {
 }
 pub mod departments;
 pub mod people;
+pub mod periods;
 mod person_form;
 pub mod plan_back;
 pub mod plans;

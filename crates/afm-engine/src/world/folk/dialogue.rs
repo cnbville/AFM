@@ -369,15 +369,12 @@ fn first_of(n: &str) -> &str {
 // ---------------------------------------------------------------------------
 // D9: a college staff calls the high school coach.
 
-/// Mondays in the recruiting year: now and then a college staff that wants
-/// one of your players calls you about him.
+/// Wednesdays in the recruiting year: now and then a college staff that
+/// wants one of your players calls you about him. A call to his coach is
+/// allowed in any recruiting period.
 pub(crate) fn college_calls(w: &mut World, d: Date) {
     let Some(h) = crate::world::scouting::hs::school(w) else { return };
     if d.weekday() != Weekday::Wed {
-        return;
-    }
-    let period = crate::calendar::recruiting_period(&w.dates, d);
-    if matches!(period, crate::calendar::Period::Dead) {
         return;
     }
     if w.folk.dialogue.called.is_some_and(|c| c.days_to(d) < 13) {

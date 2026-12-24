@@ -96,6 +96,11 @@ impl Personnel {
             "end and 2 receivers",
         ][self as usize]
     }
+    /// The American group a name on the play log stands for.
+    pub fn of_name(name: &str) -> Option<Personnel> {
+        use Personnel::*;
+        [P11, P12, P21, P10, P22, P13].into_iter().find(|p| p.name() == name)
+    }
     /// The American grouping a set reads as on film and in the tables: the
     /// looks a defense keys on are the same (one back and spread sets, a
     /// tight end, two backs).

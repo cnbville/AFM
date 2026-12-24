@@ -352,7 +352,7 @@ pub fn refusal(b: &Big, s: &Said) -> String {
 
 /// The one dialog's words for a command, with what it changes ("roster",
 /// "staff", "contract", "offer", or "time" for a step of the clock).
-fn asked(cmd: &str, kind: &str, s: &Said) -> String {
+pub(crate) fn asked(cmd: &str, kind: &str, s: &Said) -> String {
     json!({ "confirm": {
         "cmd": cmd,
         "kind": kind,

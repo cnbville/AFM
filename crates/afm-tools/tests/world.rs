@@ -4,6 +4,7 @@
 
 use std::sync::LazyLock;
 
+use afm_engine::positions::Position;
 use afm_engine::world::data::Division;
 use afm_engine::world::{World, WorldOptions, charts, ncaa};
 
@@ -159,10 +160,22 @@ fn the_stats_book_keeps_every_division() {
     assert!(recs.iter().any(|r| r.footprint != 0), "no footprints in {last}");
     assert!(b.norms.keys().any(|k| k.0 == last));
     assert!(!b.books.is_empty());
-    // The first-team All-America: 25 a level.
+    // The first-team All-America: 27 a level, the returner with them.
     let fbs =
         b.honors.values().flat_map(|h| h.all_america.iter()).filter(|x| x.0 == last && x.1 == Division::FBS).count();
-    assert_eq!(fbs, 25, "FBS first-team All-Americans in {last}");
+    assert_eq!(fbs, 27, "FBS first-team All-Americans in {last}");
+    // The honor teams: a second team for the junior colleges too, whose men
+    // stay out of the four-year schools' honors, and a league's team has one
+    // quarterback, not its best tenth.
+    let named = || b.honors.values().flat_map(|h| h.named.iter()).filter(|n| n.year as i32 == last);
+    assert_eq!(named().filter(|n| n.nation && n.division == Division::JUCO && n.team == 2).count(), 27);
+    assert!(!b.honors.values().any(|h| h.all_america.iter().any(|x| x.1 == Division::JUCO)));
+    let mut passers: std::collections::BTreeMap<(Division, &str, u8), usize> = Default::default();
+    for n in named().filter(|n| !n.nation && n.pos == Position::QB) {
+        let league = afm_engine::world::honor_teams::league_of(w, n.program as usize, last).unwrap();
+        *passers.entry((n.division, league, n.team)).or_default() += 1;
+    }
+    assert!(passers.len() > 10 && passers.values().all(|&n| n == 1), "{passers:?}");
     // Every season is a career page: his seasons come back in order.
     let r = &recs[0];
     let career = b.career(r.id);

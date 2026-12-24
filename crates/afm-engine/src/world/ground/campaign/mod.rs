@@ -417,8 +417,15 @@ fn first_offseason(w: &mut World, prog: usize, d: Date, s: &Spring) {
     body.push(ground_words(w, prog));
     if !schools.is_empty() && d < s.signing {
         let names: Vec<String> = schools.iter().map(|&h| school_why(w, prog, h)).collect();
+        // The first day before signing day his own calendar lets a coach out.
+        let open = (0..d.days_to(s.signing)).map(|k| d.add(k)).find(|&x| week::road::window(w, prog, x).is_some());
+        let go = match open {
+            Some(x) if x == d => "The road is open, so you can go yourself.".to_string(),
+            Some(x) => format!("Coaches can go out from {}, you too.", crate::calendar::short_text(x)),
+            None => "Coaches can't go out before then, so start on the phone.".to_string(),
+        };
         body.push(format!(
-            "Your job for January: meet your ground before signing day. It's a contact period, so you can go yourself. Three schools: {}.",
+            "Your job for January: meet your ground before signing day. {go} Three schools: {}.",
             names.join("; ")
         ));
         body.push("Say the word and I'll put you on the road. The coach's list is yours when you walk in.".into());
