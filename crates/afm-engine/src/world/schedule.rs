@@ -1,7 +1,8 @@
 //! Section 4: the college schedule (topic 3, A27, A28). Each season's games
 //! sit on their real Saturdays: conference games by each conference's era
 //! rules and rotation (`league_rota.rs`), rivalries in their slot with their trophy, non-conference games
-//! (most FBS teams buy one FCS opponent), senior day and homecoming. The
+//! (most FBS teams buy one FCS opponent), then every date dealt again over
+//! each school's whole season (`season_dates.rs`), senior day and homecoming. The
 //! postseason games are added once the season decides who plays
 //! (`college.rs`).
 //!
@@ -226,6 +227,10 @@ pub fn kickoff(state_code: &str, key: f64, big: bool) -> (u16, u16) {
     }
 }
 
+/// The home games past which a bigger program buys no more late (real Power
+/// 4 schools 2014-2025: 7 at 59% of them, 8 at 4%, never 9).
+const HOME_FULL: u32 = 7;
+
 struct Builder<'a> {
     w: &'a World,
     y: &'a YearDates,
@@ -391,21 +396,26 @@ impl Builder<'_> {
     /// Who hosts a non-conference game: the bigger program, which buys the
     /// game (realism audit item 19: a Power 4 school doesn't go to a Group
     /// of 5 school's stadium without a return game, and the late fill has
-    /// none); else the side with fewer home games so far, a coin flip on a
-    /// tie.
+    /// none), unless it has a full season of home games already; else the
+    /// side with fewer home games against its road games so far, a coin
+    /// flip on a tie.
     fn host_first(&self, a: usize, b: usize) -> bool {
         use super::finance::college::tier;
         let (ta, tb) = (tier(self.w, a, self.season), tier(self.w, b, self.season));
         if ta != tb {
-            return ta < tb;
+            let (big, small) = if ta < tb { (a, b) } else { (b, a) };
+            let full = self.home[big] >= HOME_FULL && self.home[small] < self.home[big];
+            return (big == a) != full;
         }
-        if self.home[a] != self.home[b] {
-            return self.home[a] < self.home[b];
+        let ahead = |p: usize| 2 * self.home[p] as i32 - self.count[p] as i32;
+        if ahead(a) != ahead(b) {
+            return ahead(a) < ahead(b);
         }
         self.key(a as u64 * 7919 + b as u64, self.season as u64) < 0.5
     }
     /// The weeks a game prefers, best first. Conference play fills the fall;
     /// non-conference games come early, a few in November (FBS buy games).
+    /// Only a first date for it: `deal_dates` settles the season's.
     fn week_order(&self, a: usize, b: usize, conf: bool, last: usize) -> Vec<usize> {
         let jitter = |wk: usize| self.key((a * 1009 + b) as u64, wk as u64);
         let mut early: Vec<usize> = (1..=3.min(last)).collect();
@@ -497,6 +507,49 @@ impl Builder<'_> {
         let open = order.into_iter().find(|&wk| self.free(home, wk) && self.free(away, wk));
         if let Some(wk) = open.or_else(|| self.make_room(home, away)).or_else(|| self.swap_weeks(home, away, last)) {
             self.add(home, away, Some(wk), self.y.cfb_weeks[wk], true, true, rivalry);
+        }
+    }
+}
+
+impl Builder<'_> {
+    /// The season's dates, dealt over every school's whole season
+    /// (`season_dates`): one game at a time, each in a week its two sides
+    /// have open, can't see that a team has just played three on the road.
+    /// Rivalries, neutral sites and Week 0 keep their dates.
+    fn deal_dates(&mut self) {
+        use super::finance::college::tier;
+        use super::season_dates::{self as dates, Fixture, Side};
+        let sides: Vec<Side> = (self.w.programs.iter())
+            .map(|p| Side {
+                last: last_week(p.division, self.y)
+                    - (p.division == Division::FBS && early_finish(&p.conference, self.season)) as usize,
+                habits: match (p.division, tier(self.w, p.id, self.season)) {
+                    (_, 0) => &dates::POWER,
+                    (Division::FBS, _) => &dates::GROUP,
+                    (Division::FCS, _) => &dates::FCS,
+                    (Division::D3, _) => &dates::D3,
+                    _ => &dates::SMALL,
+                },
+            })
+            .collect();
+        // Army and Navy's game has a day of its own, outside the weeks.
+        let (mut on, mut list): (Vec<usize>, Vec<Fixture>) = Default::default();
+        for (k, g) in self.games.iter().enumerate() {
+            let Some(week) = self.y.cfb_weeks.iter().position(|&d| d == g.date) else { continue };
+            if g.rivalry.is_some_and(|r| RIVALRIES[r].slot == RivalrySlot::ArmyNavy) {
+                continue;
+            }
+            let neutral = g.site.is_some();
+            let fixed = neutral || g.rivalry.is_some() || week == 0;
+            on.push(k);
+            list.push(Fixture { home: g.home, away: g.away, week, fixed, neutral, league: g.conference });
+        }
+        let was: Vec<usize> = list.iter().map(|f| f.week).collect();
+        dates::deal(&mut list, &sides, self.y.cfb_weeks.len(), self.seed ^ 0xDA7E5);
+        for ((&k, f), was) in on.iter().zip(&list).zip(was) {
+            if f.week != was {
+                self.redate(k, f.week);
+            }
         }
     }
 }
@@ -799,6 +852,8 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
             }
         }
     }
+
+    b.deal_dates();
 
     let mut games = b.games;
     weeknights(&mut games, w, season, y, seed);

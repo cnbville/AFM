@@ -156,13 +156,9 @@ pub fn ask_points(w: &World, me: usize, i: usize, ask: Ask) -> f64 {
 /// to come in base salary.
 pub fn paydown_amount(w: &World, i: usize, share: f64) -> f64 {
     let year = w.year;
-    let left = 1.0 - trades::paid_share(w, w.today);
-    w.people[i]
-        .pro
-        .as_ref()
-        .and_then(|c| c.contract.as_ref())
-        .and_then(|k| k.year(year))
-        .map_or(0.0, |y| share * y.base * left)
+    let weeks = pro::pay::weeks(w, w.today);
+    let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
+    k.map_or(0.0, |k| share * k.check_left(year, weeks.1) * (weeks.1 - weeks.0) as f64)
 }
 
 /// What he is worth to a club on a new deal it would sign him to (TF11):
@@ -178,8 +174,7 @@ fn ext_points(w: &World, t: usize, i: usize, o: &Offer) -> f64 {
     let race = bargain::race(w, t);
     let rebuild = w.clubs[t].office.mode == pro::office::Mode::Rebuild;
     let mut pts = 0.0;
-    let this = k.year(year).map_or(0.0, |x| x.base + x.roster_bonus + x.workout + x.per_game);
-    let s0 = (apy - this) * left;
+    let s0 = apy * left - k.to_come(year);
     pts += 10_000.0 * s0 * if s0 > 0.0 { if rebuild && age >= 27 { 0.35 } else { 0.5 + race } } else { 1.0 }
         / money::price_cap(year);
     for n in 1..=o.years {
@@ -895,15 +890,8 @@ fn pay_down(w: &mut World, me: usize, i: usize, amount: f64) {
     let cut = amount.min(y.base);
     y.base -= cut;
     y.guaranteed = y.guaranteed.min(y.base);
-    c.earnings += cut;
-    if let Some(s) = c.seasons.last_mut().filter(|s| s.year == year) {
-        s.pay += cut;
-    }
     w.clubs[me].add_dead(year, cut, id, DeadWhy::PaidDown);
-    match w.clubs[me].cash.last_mut() {
-        Some(x) if x.0 == year => x.1 += cut,
-        _ => w.clubs[me].cash.push((year, cut)),
-    }
+    pro::pay::book(w, i, me, cut);
 }
 
 fn proposal(me: usize, club: usize, id: u32, pk: &Package) -> Proposal {

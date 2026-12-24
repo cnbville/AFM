@@ -353,6 +353,10 @@ How it works: `docs/reference/how-it-works/program-bar.md`, "The boss's goals", 
 - **Who is talked about:** after 8.1% of FBS seasons (249 of 3,058) a coach past his first year stays on with a full mark of heat, before the ones a title here protects; the real FBS had 8.3% (166 of 1,992). That is about eleven names a year at 136 programs.
 - **Not measured:** the goals, the reward talks and your public words need your seat, so tests check them (`tests/bar_goals.rs`, `public_bar.rs`), not this world. New deals and the donors' warmth aren't counted by `bar_check`.
 
+## A closed postseason (built 2026-12-24)
+
+A season under a postseason ban was marked as one that missed its bowl or playoff. It now counts as what teams of its record reached at its level over the ten years before it, for the coach, his goodwill and the program's bar alike (`bar::closed_mark`; how it works in `docs/reference/how-it-works/program-bar.md`, "A closed postseason"). Real schools judged those seasons on the field: Penn State's 8-4 in 2012 made Bill O'Brien coach of the year in the conference, and Ohio State's 12-0 the same year only helped Urban Meyer. Picks taken in the lane, proposed, not confirmed: the record's average mark in place of taking the postseason's rungs off the bar (which would have made every banned year an easy one), and a bowl's worth for six wins at an FBS program.
+
 ## PB5, coordinators on their own side (built 2026-12-22)
 
 A kept head coach judges each coordinator on his own side of the ball (`world/staff/side_read.rs`; how it works in `docs/reference/how-it-works/staff-and-coaches.md`, the staff review). The old review gave every coordinator past his first season a 42% chance after an ordinary season (`STAFF_TURN` 0.3 × 1.4 for a coordinator) and never under 17% after a good one, because it was sized (minor bug 263) to make all on-field turnover real by firings alone, before the offer bar freed the voluntary moves. Coordinators now leave that review; position coaches keep it.

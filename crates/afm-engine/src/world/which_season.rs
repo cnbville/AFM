@@ -150,7 +150,8 @@ impl World {
         let left = match level {
             Level::College => {
                 self.college.as_ref().is_some_and(|c| c.year == self.year)
-                    && self.college_fixtures(Some(t)).iter().any(|f| f.score.is_none() && !f.cancelled)
+                    && (self.college_fixtures(Some(t)).iter().any(|f| f.score.is_none() && !f.cancelled)
+                        || self.playoff_road(t).is_some())
             }
             Level::Nfl => self.nfl_season.as_ref().is_some_and(|s| {
                 s.year == self.year

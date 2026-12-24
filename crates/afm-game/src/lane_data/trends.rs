@@ -66,7 +66,7 @@ struct Num {
 }
 
 fn ratio(n: f64, d: f64) -> Option<f64> {
-    (d > 0.0).then(|| n / d)
+    (d > 0.0).then_some(n / d)
 }
 
 /// How teams played: (key, label, group, depth, which way is better, the

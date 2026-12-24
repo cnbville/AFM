@@ -584,11 +584,7 @@ fn lift(w: &mut World, touched: &[u32], log: &mut Reviewed) {
     }
     // The season on, when its postseason is still to come, reads who is
     // out from its own list.
-    if let Some(cs) = w.college.as_mut().filter(|cs| cs.year >= postseason) {
-        for (j, b) in cs.banned.iter_mut().enumerate() {
-            *b = w.programs[j].era.banned(cs.year);
-        }
-    }
+    close_season(w);
     for c in coaches {
         let to = orders.get(&c).copied();
         let co = &mut w.coaches[c];

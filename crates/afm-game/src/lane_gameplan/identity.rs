@@ -129,7 +129,7 @@ fn measure(key: &str, g: &afm_engine::world::seat::SeatGame, side: usize, pick: 
     let plays = g.stats.plays.iter().filter(|r| !r.nullified && is_snap(r.kind));
     let ours = |r: &&afm_engine::game::PlayRecord| r.offense == side;
     let theirs = |r: &&afm_engine::game::PlayRecord| r.offense != side;
-    let share = |n: usize, d: usize| (d >= 6).then(|| n as f64 / d as f64);
+    let share = |n: usize, d: usize| (d >= 6).then_some(n as f64 / d as f64);
     match key {
         "front" => {
             let v: Vec<_> = plays.filter(theirs).filter(|r| r.dpers > 0).collect();
@@ -466,7 +466,7 @@ pub(super) fn view(w: &World) -> Reply {
                     }
                 }
             }
-            (d >= 60).then(|| n as f64 / d as f64)
+            (d >= 60).then_some(n as f64 / d as f64)
         };
         let own_p = PERSONNEL
             .iter()
