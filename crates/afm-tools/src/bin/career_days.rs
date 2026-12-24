@@ -41,11 +41,14 @@ fn main() {
     println!("read in {:.0} s, {:?}, {} people", t.elapsed().as_secs_f64(), w.today, w.people.len());
     let t = Instant::now();
     w.start_career_as(&you(), Start::Head(Job::College(j)), 5);
+    w.kept_days_ready();
     println!("career at {college} started in {:.1} s", t.elapsed().as_secs_f64());
     let (mut all, mut worst) = (0.0f64, 0.0f64);
     for _ in 0..days {
         let (day, s) = (w.today, Instant::now());
         w.advance_day();
+        // The game's inbox readies this list after every Continue.
+        w.kept_days_ready();
         let took = s.elapsed().as_secs_f64();
         all += took;
         worst = worst.max(took);

@@ -4592,17 +4592,25 @@ fn board_bar(w: &mut World, j: usize) {
         .filter(|t| t.offered.is_some() && t.pulled.is_none())
         .map(|t| t.id)
         .collect();
-    let mut room: Option<HashMap<u32, bool>> = None;
-    for id in ids {
-        if !race_ready(w, j, id) {
-            continue;
-        }
-        if room.get_or_insert_with(|| class_room(w, j)).get(&id) == Some(&false) {
-            continue;
-        }
-        if commit_here(w, j, id).is_some() {
-            room = None;
-        }
+    let mut left = ids.as_slice();
+    while !left.is_empty() {
+        // Nobody commits between two men who aren't taken, so the world
+        // stands still from one commitment to the next and every school's
+        // line and room is read once for all of them (`PaidScope`), not
+        // again for each man.
+        let next = {
+            let _paid = rec::PaidScope::open(w);
+            let mut room: Option<(HashMap<u32, bool>, crate::world::counts::PlacesLeft)> = None;
+            left.iter()
+                .position(|&id| {
+                    race_ready(w, j, id)
+                        && room.get_or_insert_with(|| class_room_with(w, j)).0.get(&id) != Some(&false)
+                })
+                .zip(room.map(|r| r.1))
+        };
+        let Some((k, places)) = next else { break };
+        commit_with(w, j, left[k], &places);
+        left = &left[k + 1..];
     }
 }
 
@@ -4715,11 +4723,18 @@ pub fn force_read(w: &World, id: u32) -> Option<ForceRead> {
 
 /// His commitment to you, taken: the board's line and the inbox's.
 fn commit_here(w: &mut World, j: usize, id: u32) -> Option<String> {
+    let left = crate::world::counts::places_left(w, j);
+    commit_with(w, j, id, &left)
+}
+
+/// [`commit_here`] with the class's places read already (`counts::places_left`
+/// today, before he commits).
+fn commit_with(w: &mut World, j: usize, id: u32, left: &crate::world::counts::PlacesLeft) -> Option<String> {
     let i = super::index_of(w, id)?;
     let p = &w.people[i];
     let from = p.cal.commit.map(|c| w.program_name(c.0).to_string());
     let today = w.today;
-    let past = no_place(&crate::world::counts::places_left(w, j), p.player.position) == Some(NoPlace::Position);
+    let past = no_place(left, p.player.position) == Some(NoPlace::Position);
     rec::commit_now(w, i, j, today, false);
     // The morning scan has heard it from you already.
     let seen = standing(&w.programs, &w.people[i], j);
@@ -4789,6 +4804,11 @@ pub(crate) fn race_ready(w: &World, j: usize, id: u32) -> bool {
 /// committed elsewhere who would flip needs a place as an open one does.
 /// Recruits of another class, the signed and the gone are not in it.
 pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
+    class_room_with(w, j).0
+}
+
+/// [`class_room`] with the class's places it is read from.
+fn class_room_with(w: &World, j: usize) -> (HashMap<u32, bool>, crate::world::counts::PlacesLeft) {
     let left = crate::world::counts::places_left(w, j);
     let live: Vec<u32> = w
         .front_office
@@ -4826,7 +4846,7 @@ pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
             _ => {}
         }
     }
-    room
+    (room, left)
 }
 
 /// Whether your staff may go past its plan at a position without you, for a
@@ -5462,6 +5482,30 @@ mod tests {
         assert_eq!(super::super::class_places::forced(&w, rec::next_class(&w)), vec![(last, false)]);
         assert_eq!(crate::world::counts::places_left(&w, j).past[pos.index()], rec::OVER_PLAN + 1);
         assert_eq!(take_yes(&mut w, last).unwrap_err(), "He's committed to you already.");
+    }
+
+    /// Every man waiting on your board is read on the same morning, so the
+    /// schools after them are read once for all of them, not again for each
+    /// man: until 2026-12-24 a full board took most of a career's day.
+    #[test]
+    fn a_morning_reads_every_school_once_for_the_whole_board() {
+        let (mut w, j) = world(true);
+        let (_, room, ids) = eager(&mut w, j, rec::OVER_PLAN + 5);
+        for &id in &ids {
+            offer(&mut w, id).unwrap();
+        }
+        let waiting = &ids[room + rec::OVER_PLAN..];
+        assert!(waiting.len() == 5 && waiting.iter().all(|&id| race_ready(&w, j, id) && !here(&w, j, id)));
+        let reads = |w: &World| w.paid_memo.opened.load(std::sync::atomic::Ordering::Relaxed);
+        let before = reads(&w);
+        board_bar(&mut w, j);
+        assert_eq!(reads(&w) - before, 1, "the morning's yeses");
+        assert!(waiting.iter().all(|&id| !here(&w, j, id)), "they wait for your word");
+        let before = reads(&w);
+        let today = w.today;
+        super::super::places::close_day(&mut w, today);
+        assert_eq!(reads(&w) - before, 1, "the day's close on every race");
+        assert_eq!(w.front_office.college.places.iter().filter(|p| waiting.contains(&p.id)).count(), 5);
     }
 
     /// Your staff goes past its plan only for a man above everyone still

@@ -200,7 +200,7 @@ fn at_spot(c: &Ctx, prog: usize, out: &mut Vec<Point>) {
     let (w, today) = (c.w, c.r.today);
     let room = Room::of(c.pos);
     let mut newest: [Option<(Date, usize)>; 2] = [None, None];
-    for (i, day, signed) in c.r.joined(prog) {
+    for &(i, day, signed) in c.r.joined(prog) {
         if i == c.i || Room::of(w.people[i].player.position) != room {
             continue;
         }

@@ -347,23 +347,26 @@ fn a_classs_places_read_in_one_walk_are_each_kids_own() {
 }
 
 /// A recruit's fact sheet reads his other schools' money, and each school's
-/// money its staff's plan for the winter window (`transfer_habit`), which
-/// walks every roster of a level. One sheet reads each level once, however
-/// many schools are on his list and facts on the sheet: until 2026-12-24 it
-/// read the whole country for each school and each fact, and a career's day
-/// in July took minutes on a full world.
+/// money how many places its class has. The places its staff holds for the
+/// winter window (`transfer_habit`) are a signing stage's, read off every
+/// college roster in the country, and no sheet asks for them: until
+/// 2026-12-24 each school on his list read them again, and a career's day in
+/// July took minutes on a full world.
 #[test]
-fn a_fact_sheet_reads_each_levels_habits_once() {
+fn a_fact_sheet_reads_no_staffs_habits() {
     let (mut w, mine, _, i) = recruit(Position::WR, 3, 60.0);
     let paid: Vec<usize> = (0..w.programs.len())
-        .filter(|&j| j != mine && w.programs[j].collective.budget > 0.0 && w.programs[j].plays(w.year + 1))
+        .filter(|&j| j != mine && w.programs[j].division == Division::FBS && w.programs[j].plays(w.year + 1))
         .take(40)
         .collect();
-    assert_eq!(paid.len(), 40, "schools with money");
+    assert_eq!(paid.len(), 40);
+    for &j in &paid {
+        w.programs[j].collective.budget = 2e6;
+    }
     w.people[i].cal.offers = paid;
-    let reads = |w: &World| w.paid_memo.habit_reads.load(std::sync::atomic::Ordering::Relaxed);
-    let before = reads(&w);
+    let count = |n: &std::sync::atomic::AtomicUsize| n.load(std::sync::atomic::Ordering::Relaxed);
+    let before = (count(&w.paid_memo.habit_reads), count(&w.paid_memo.opened));
     claims::recruit(&w, i, mine, Ear::Himself);
-    let n = reads(&w) - before;
-    assert!((1..=crate::world::transfer_habit::TIERS).contains(&n), "{n} reads for one sheet");
+    assert_eq!(count(&w.paid_memo.habit_reads), before.0, "the staffs' habits");
+    assert_eq!(count(&w.paid_memo.opened), before.1 + 1, "every school's line once for the sheet");
 }
