@@ -1,8 +1,10 @@
 //! AI front offices (section 5, topic 7): each team's general manager with
 //! his style and hidden biases, its owner's traits, the fans' mood, and the
-//! yearly call to contend or rebuild. Every trait is hidden (the game shows
+//! call to contend or rebuild, made in March and read again each week of the
+//! season. Every trait is hidden (the game shows
 //! only what a GM does). Spreads are Claude's, proposed, not confirmed.
 
+use crate::calendar::{Date, Kind, Loudness};
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
 use crate::world::World;
@@ -75,7 +77,7 @@ pub struct Owner {
     pub trust: f64,
 }
 
-/// Where a team stands this year (topic 7 question 1).
+/// Where a team stands today (topic 7 question 1).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Mode {
     Contend,
@@ -379,55 +381,169 @@ pub(crate) fn fan_year(w: &mut World) {
     }
 }
 
-/// The yearly call to contend or rebuild (topic 7 question 1): the GM's
-/// read of his roster, the quarterback's age and contract, the cap ahead,
-/// the core's age, owner patience and the fans; a GM on the hot seat (low
-/// trust) chases now. A readable reason is kept.
+/// The yearly call to contend or rebuild (topic 7 question 1), in March: the
+/// GM's read of his roster, the quarterback's age and contract, the cap
+/// ahead, the core's age, owner patience and the fans; a GM on the hot seat
+/// (low trust) chases now. A readable reason is kept. The season then
+/// changes it week by week (`course_week`).
 pub(crate) fn choose_modes(w: &mut World) {
-    let year = w.year;
-    let active: Vec<usize> = (0..w.clubs.len()).filter(|&t| super::super::franchise::active_in(w, t, year)).collect();
-    let strengths: Vec<(usize, f64)> = active.iter().map(|&t| (t, w.nfl[t].strength())).collect();
-    let mean = strengths.iter().map(|x| x.1).sum::<f64>() / strengths.len().max(1) as f64;
-    for &(t, st) in &strengths {
-        let qb = w.clubs[t].depth.get(Position::QB.index()).and_then(|d| d.first()).map(|&i| &w.people[i].player);
-        let qb_good = qb.is_some_and(|p| p.overall() >= 80.0);
-        let qb_young = qb.is_some_and(|p| p.age <= 27);
-        let core_age = {
-            let mut ages = Vec::new();
-            for pos in Position::ALL {
-                for &i in w.clubs[t]
-                    .depth
-                    .get(pos.index())
-                    .map_or(&[][..], |d| d.as_slice())
-                    .iter()
-                    .take(super::depth_slots(pos).starters)
-                {
-                    ages.push(w.people[i].player.age as f64);
-                }
-            }
-            ages.iter().sum::<f64>() / ages.len().max(1) as f64
-        };
-        let space = super::space(w, t, year) / super::money::price_cap(year);
-        let o = &w.clubs[t].office;
-        let hot_seat = o.owner.trust < 0.35;
-        let x = (st - mean) / 1.5 + if qb_good { 0.6 } else { -0.3 } + 0.3 * space - 0.15 * (core_age - 26.5)
-            + if hot_seat { 0.5 } else { 0.0 }
-            + 0.3 * o.fans * (1.0 - o.owner.patience);
-        let (mode, why) = if x > 0.6 {
+    let mean = league_strength(w);
+    for t in super::super::franchise::active_teams_in(w, w.year) {
+        let r = read_course(w, t, mean);
+        let (mode, why) = if r.score > CHASE {
             (
                 Mode::Contend,
-                if qb_good && qb_young { "a young quarterback's window" } else { "a roster built to win now" },
+                if r.qb_good && r.qb_young { "a young quarterback's window" } else { "a roster built to win now" },
             )
-        } else if x < -0.6 && !hot_seat && o.owner.patience > 0.3 {
+        } else if r.score < -CHASE && r.may_rebuild {
             (
                 Mode::Rebuild,
-                if qb_good { "an old core around the quarterback" } else { "no quarterback and a thin roster" },
+                if r.qb_good { "an old core around the quarterback" } else { "no quarterback and a thin roster" },
             )
         } else {
-            (Mode::Middle, if hot_seat { "a GM on the hot seat chasing wins" } else { "a team in between" })
+            (Mode::Middle, if r.hot_seat { "a GM on the hot seat chasing wins" } else { "a team in between" })
         };
         let o = &mut w.clubs[t].office;
         o.mode = mode;
         o.why = why.to_string();
     }
+}
+
+/// How sure a GM must be to call his club a contender or a rebuild, on the
+/// scale of `read_course` (a standard deviation of rosters is about 1).
+const CHASE: f64 = 0.6;
+/// How far back toward the middle a club must come in season before it gives
+/// up a course it has taken, so one Sunday doesn't turn it round and back.
+/// Proposed, not confirmed.
+const COURSE_HOLD: f64 = 0.15;
+/// Games played by which the record speaks for the roster in full: about
+/// the trade deadline (week 9). Proposed, not confirmed.
+const RECORD_GAMES: f64 = 8.0;
+/// What a share of a season's wins is worth on the scale of the roster's
+/// standard deviations: real clubs' win shares are about 0.19 apart
+/// (nflverse games 2011-2025), so 1 / 0.19. Proposed, not confirmed.
+const WIN_SHARE: f64 = 5.2;
+/// The playoff odds under which a season is lost: a GM on the hot seat has
+/// nothing left to chase and an impatient owner nothing left to wait for.
+/// Proposed, not confirmed.
+const LOST: f64 = 0.1;
+
+/// What a GM reads his club's course from.
+struct Course {
+    /// Above `CHASE` a contender, below minus `CHASE` a rebuild.
+    score: f64,
+    qb_good: bool,
+    qb_young: bool,
+    hot_seat: bool,
+    /// Whether the GM's job and his owner leave him room to rebuild.
+    may_rebuild: bool,
+}
+
+/// The league's mean roster today.
+fn league_strength(w: &World) -> f64 {
+    let v: Vec<f64> =
+        super::super::franchise::active_teams_in(w, w.year).into_iter().map(|t| w.nfl[t].strength()).collect();
+    v.iter().sum::<f64>() / v.len().max(1) as f64
+}
+
+/// The GM's read of where his club stands today. In March it is the roster
+/// alone. As the season is played the wins he now expects to finish with
+/// take the roster's place, in full by `RECORD_GAMES`; that count reads the
+/// record and this week's roster for the games left, so men lost to injured
+/// reserve move it too. A franchise quarterback counts whether he plays or is
+/// on injured reserve: a club isn't torn down over his lost season.
+fn read_course(w: &World, t: usize, mean: f64) -> Course {
+    let year = w.year;
+    let run = super::bargain::run(w, t);
+    let told = run.as_ref().map_or(0.0, |r| clamp(r.played / RECORD_GAMES, 0.0, 1.0));
+    let lost = told > 0.0 && super::bargain::race(w, t) < LOST;
+    let qb = w.clubs[t]
+        .roster
+        .iter()
+        .map(|&i| &w.people[i])
+        .filter(|p| p.player.position == Position::QB)
+        .filter(|p| p.pro.as_ref().is_some_and(|c| c.status != super::Status::PracticeSquad))
+        .map(|p| &p.player)
+        .max_by(|a, b| a.overall().total_cmp(&b.overall()).then(b.id.cmp(&a.id)));
+    let qb_good = qb.is_some_and(|p| p.overall() >= 80.0);
+    let qb_young = qb.is_some_and(|p| p.age <= 27);
+    let mut ages = Vec::new();
+    for pos in Position::ALL {
+        let list = w.clubs[t].depth.get(pos.index()).map_or(&[][..], |d| d.as_slice());
+        ages.extend(list.iter().take(super::depth_slots(pos).starters).map(|&i| w.people[i].player.age as f64));
+    }
+    let core_age = ages.iter().sum::<f64>() / ages.len().max(1) as f64;
+    let space = super::space(w, t, year) / super::money::price_cap(year);
+    let roster = (w.nfl[t].strength() - mean) / 1.5;
+    let season = run.map_or(0.0, |r| WIN_SHARE * (r.expect / r.games - 0.5));
+    let o = &w.clubs[t].office;
+    let hot_seat = o.owner.trust < 0.35;
+    let score = (1.0 - told) * roster
+        + told * season
+        // A good record without a franchise quarterback is a good record.
+        + if qb_good { 0.6 } else { -0.3 * (1.0 - told) }
+        + 0.3 * space
+        - 0.15 * (core_age - 26.5)
+        + if hot_seat && !lost { 0.5 } else { 0.0 }
+        + 0.3 * o.fans * (1.0 - o.owner.patience);
+    Course { score, qb_good, qb_young, hot_seat, may_rebuild: lost || !hot_seat && o.owner.patience > 0.3 }
+}
+
+/// Each Tuesday of the season every front office looks at where it stands
+/// again: a contender that keeps losing, or loses its season to injuries,
+/// starts to sell, and a club nobody gave a chance that keeps winning buys.
+/// The course it settles on stands until March (`choose_modes`). Before, the
+/// March call held all season, so a winless club still traded as a contender
+/// at the deadline.
+///
+/// Real sellers of players from the kickoff to the deadline had won 40% of
+/// their games and the buyers 57% (nflverse trades and games 2021-2025).
+pub(crate) fn course_week(w: &mut World, d: Date) {
+    let mean = league_strength(w);
+    let buying = d <= w.dates.trade_deadline.date;
+    for t in super::super::franchise::active_teams_in(w, w.year) {
+        if super::bargain::run(w, t).is_none_or(|r| r.played < 1.0) {
+            continue;
+        }
+        let r = read_course(w, t, mean);
+        let was = w.clubs[t].office.mode;
+        let bar = |m: Mode| if was == m { CHASE - COURSE_HOLD } else { CHASE };
+        let mode = if r.score > bar(Mode::Contend) {
+            Mode::Contend
+        } else if r.score < -bar(Mode::Rebuild) && r.may_rebuild {
+            Mode::Rebuild
+        } else {
+            Mode::Middle
+        };
+        if mode == was {
+            continue;
+        }
+        let rec = record(w, t);
+        let o = &mut w.clubs[t].office;
+        o.mode = mode;
+        o.why = match mode {
+            Mode::Contend => format!("{rec} and buying for a run"),
+            Mode::Middle => format!("{rec} and in between"),
+            Mode::Rebuild => format!("{rec} and playing for next year"),
+        };
+        // What the league's reporters hear, while a trade can still be made.
+        // Your own club's course is yours to say.
+        if !buying || crate::world::front_office::seat_head_club(w, t) {
+            continue;
+        }
+        let name = &w.nfl[t].name;
+        let text = match mode {
+            Mode::Contend => format!("The {name}, now {rec}, are calling around for help before the trade deadline."),
+            Mode::Rebuild => format!("The {name}, now {rec}, are listening to offers for their veterans."),
+            Mode::Middle => continue,
+        };
+        super::market::post(w, d, Some(t), None, Loudness::Small, Kind::News, text);
+    }
+}
+
+/// A club's record this season, as a paper prints it: 3-5, 4-4-1.
+fn record(w: &World, t: usize) -> String {
+    let Some(s) = w.nfl_season.as_ref() else { return String::new() };
+    let tied = if s.ties[t] > 0 { format!("-{}", s.ties[t]) } else { String::new() };
+    format!("{}-{}{tied}", s.wins[t], s.losses[t])
 }

@@ -507,19 +507,14 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
                     continue;
                 }
                 let c = w.people[i].pro.as_ref().unwrap();
-                let k = match c.contract.as_ref() {
-                    Some(k) if !k.no_trade && k.team == seller => k,
-                    _ => continue,
-                };
+                if c.contract.as_ref().is_none_or(|k| k.no_trade || k.team != seller) {
+                    continue;
+                }
                 if w.clubs[seller].office.owner.pet == Some(i)
                     || c.status != Status::Roster
                     || c.out_weeks > 0
-                    || c.teams.len() > 1 && c.new_team
+                    || !super::bargain::settled(w, i)
                 {
-                    continue;
-                }
-                // Draft picks this year can't be traded until they sign; a just-signed free agent rarely.
-                if k.signed == year && k.kind != money::Kind::Rookie {
                     continue;
                 }
                 let gb = super::grade(w, buyer, i);
@@ -720,11 +715,11 @@ fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut Vec<usize>)
                     || w.clubs[seller].office.owner.pet == Some(i)
                     || c.status != Status::Roster
                     || c.out_weeks > 0
-                    || c.teams.len() > 1 && c.new_team
+                    || !super::bargain::settled(w, i)
                 {
                     continue;
                 }
-                let ask = points_doubted(w, seller, i).max(0.5);
+                let ask = (points_doubted(w, seller, i) + super::bargain::sunk_bonus(w, i)).max(0.5);
                 let left = left_to_pay(k, year, paid_share(w, d));
                 for &buyer in teams {
                     if buyer == seller || bought.contains(&buyer) || yours(w, buyer, Duty::Trades) {
