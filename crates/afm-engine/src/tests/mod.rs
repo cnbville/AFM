@@ -35,6 +35,7 @@ mod class_label;
 mod class_places;
 mod class_rank;
 mod climb;
+mod closed_postseason;
 mod coach_fire;
 mod coach_life;
 mod coach_market;
