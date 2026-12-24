@@ -107,7 +107,8 @@ fn main() {
     }
     println!("ENDED {} by month {months:?}, waiting {}", ended.len(), w.training.ends.pending.len());
     println!("doctors {}", ended.iter().filter(|e| e.doctors).count());
-    for e in ended.iter().take(30) {
+    // The latest ones: a man out of football is dropped from the world within the year.
+    for e in ended.iter().rev().take(30) {
         let Some(i) = w.person_at(e.id) else { continue };
         let (p, prog) = (&w.people[i], &w.programs[e.program as usize]);
         let note = p.notes.last().map(|n| format!("{n:?}")).unwrap_or_default();

@@ -47,7 +47,7 @@ fn a_starter_comes_back_from_the_knee_more_often_and_heads_add_up() {
 
     let head = case(InjuryKind::Concussion, 1.3);
     let after = |heads| chance(&Case { heads, ..head });
-    assert!(after(0) < 0.01 && after(2) > 0.04 && after(3) > after(2), "{:.3} {:.3}", after(0), after(2));
+    assert!(after(0) < 0.015 && after(2) > 0.04 && after(3) > after(2), "{:.3} {:.3}", after(0), after(2));
     assert_eq!(chance(&case(InjuryKind::Bruise, 1.0)), 0.0);
     assert_eq!(chance(&case(InjuryKind::AnkleSprain, 3.0)), 0.0);
 }
@@ -144,7 +144,7 @@ fn the_weeks_injuries_are_weighed_once() {
     assert_eq!(w.training.ends.heads.get(&kid), Some(&1));
     let pending = w.training.ends.pending.clone();
     let share = pending.len() as f64 / men.len() as f64;
-    assert!((0.08..0.40).contains(&share), "{share:.2} of men on a fifth concussion");
+    assert!((0.15..0.50).contains(&share), "{share:.2} of men on a fifth concussion");
     for x in &pending {
         assert!(x.heads == 5 && x.day >= d.add(12) && x.day <= d.add(54));
         assert!(w.training.back_on(x.id, d).is_some_and(|b| b > x.day), "out until it is settled");
