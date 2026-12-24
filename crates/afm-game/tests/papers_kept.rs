@@ -177,7 +177,7 @@ fn what_you_deleted_after_an_autosave_stays_deleted() {
 fn a_plan_for_a_fall_that_has_come_stays_in_the_file() {
     in_home("falls", |home| {
         let (mut g, own) = career(home, "Pat Mine");
-        std::fs::write(plan_file(&own), r#"{ "version": 1, "years": { "2030": { "QB": [7] } } }"#).unwrap();
+        std::fs::write(plan_file(&own), r#"{ "version": 1, "years": { "1999": { "QB": [7] } } }"#).unwrap();
         plan(&mut g, "RB");
         assert_eq!(planned(&g), ["QB", "RB"]);
     });
