@@ -69,8 +69,24 @@ fn a_week_of_work_fixes_his_point_and_the_staff_sees_what_he_carries() {
     assert!(it.worked(), "the year's step leaves it alone");
     assert!(!notes.is_empty(), "he says so when it lands");
     // Forty weeks of looks name something (the flaw, or a neighbour by a
-    // weak eye).
-    assert!(!w.seen_of(id).is_empty());
+    // weak eye) on most men: one man's flaw can be worked away before
+    // anyone names it, so twelve tackles with his flaw are watched.
+    let year = w.year;
+    let more: Vec<usize> = (0..w.people.len()).filter(|&k| w.people[k].stage == Stage::HighSchool).take(12).collect();
+    let (crafts, mine) = (tackle().0.people[i].player.craft, w.people[i].college);
+    for &k in &more {
+        let q = &mut w.people[k];
+        (q.stage, q.college, q.class_of, q.college_seasons) = (Stage::College, mine, year - 1, 1);
+        q.player.position = Position::OT;
+        q.player.craft = crafts;
+    }
+    let minutes: HashMap<usize, (f64, f64)> = more.iter().map(|&k| (k, (30.0, 20.0))).collect();
+    for wk in 0..40 {
+        w.today = start.add(7 * wk);
+        crate::world::craft_work::week(&mut w, &more, &minutes);
+    }
+    let named = more.iter().filter(|&&k| !w.seen_of(w.people[k].player.id).is_empty()).count();
+    assert!(named >= 7, "{named} of 12 named");
 }
 
 #[test]
