@@ -239,14 +239,14 @@ fn pro_worth(w: &World, i: usize, from: i32, before: i32) -> f64 {
 const ROUND_POINTS: [f64; 7] = [30.0, 22.0, 16.0, 12.0, 9.0, 7.0, 5.0];
 
 /// What a signee became in college, on the re-rank's points: a point for
-/// every 100 snaps, 4 an All-Conference season, 12 a first-team
-/// All-America season, 8 an award, and his round if he was drafted
-/// (proposed, not confirmed).
+/// every 100 snaps, 4 an All-Conference season (3 on the second team, 2 on
+/// the third), 12 a first-team All-America season, 8 an award, and his
+/// round if he was drafted (proposed, not confirmed).
 fn college_worth(w: &World, i: usize, before: i32) -> f64 {
     let p = &w.people[i];
     let mut v = p.college_snaps as f64 / 100.0;
     if let Some(h) = w.stats.honors.get(&p.player.id) {
-        v += 4.0 * h.all_conference as f64;
+        v += 4.0 * h.conference_worth();
         v += 12.0 * h.all_america.iter().filter(|x| x.0 < before).count() as f64;
         v += 8.0 * h.awards.iter().filter(|x| x.0 < before).count() as f64;
     }

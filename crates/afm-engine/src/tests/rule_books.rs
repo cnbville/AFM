@@ -599,8 +599,10 @@ fn a_foul_on_a_touchdown_is_enforced() {
                 } else if p.why.contains("marked off on the kickoff") {
                     // The other team's foul moves the kick up, the scoring
                     // team's own (a celebration) back, and both can come on
-                    // one touchdown.
-                    let scored = if p.touchdown { p.offense } else { 1 - p.offense };
+                    // one touchdown. A kick brought back is the returning
+                    // team's touchdown, on a play the kicking team ran.
+                    let returned = matches!(p.kind, PlayType::Punt | PlayType::Kickoff) && !p.turnover;
+                    let scored = if p.defense_td || returned { 1 - p.offense } else { p.offense };
                     p.penalties.iter().filter(|f| f.4).map(|f| if f.1 == scored { -f.3 } else { f.3 }).sum()
                 } else {
                     continue;
