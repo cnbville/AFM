@@ -503,6 +503,17 @@ pub(crate) struct Guests {
     pub staffs: Vec<(usize, f64)>,
 }
 
+/// What one more staff at a shared camp is worth to a kid beside the
+/// stronger names there (`rank` from 0): he has one day and one line at his
+/// position's drills, so the second name gets half the look at him the
+/// first does and the tenth a tenth. A field with 90 staffs on it draws a
+/// few times what one with four does, not 20 times: Mercer's mega camp had
+/// about 1,400 kids for more than 90 schools (41NBC). Proposed, not
+/// confirmed.
+fn one_day(rank: usize) -> f64 {
+    1.0 / (rank + 1) as f64
+}
+
 /// Who comes to the day's satellite camps (people index, host), in person
 /// order: the read of `odds_at` with every guest's name in the site's pull,
 /// against every school's own camp. A kid at a camp already today stays
@@ -510,10 +521,16 @@ pub(crate) struct Guests {
 pub(crate) fn guests(w: &World, d: Date, sites: &[Guests]) -> Vec<(usize, usize)> {
     let season = d.year();
     let hosts = hosts(w, usize::MAX);
-    // Each site's pull from each town.
+    // Each site's pull from each town: its staffs by the name they bring,
+    // each worth less to a kid than the one before (`one_day`).
     let draws: Vec<Vec<(usize, f64, f64)>> = sites
         .iter()
-        .map(|s| s.staffs.iter().map(|&(j, there)| (j, draw(w, &w.programs[j]), there)).collect())
+        .map(|s| {
+            let mut v: Vec<(usize, f64, f64)> =
+                s.staffs.iter().map(|&(j, there)| (j, draw(w, &w.programs[j]), there)).collect();
+            v.sort_by(|a, b| (b.1 * b.2).total_cmp(&(a.1 * a.2)).then(a.0.cmp(&b.0)));
+            v.iter().enumerate().map(|(r, &(j, dr, there))| (j, dr, there * one_day(r))).collect()
+        })
         .collect();
     let at: Vec<(f64, f64)> = sites
         .iter()
