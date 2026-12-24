@@ -76,6 +76,8 @@ fn promises(w: &mut World, j: usize, v: &[usize]) -> (usize, usize) {
 fn a_seller_promises_more_than_a_careful_coach_and_his_room_decides_what() {
     let mut w = seat("college");
     let j = ai_fbs(&w);
+    // His own men leave, so the room he reads is the one built here.
+    super::rosters::clear(&mut w, j);
     let v = recruits(&mut w, 200, 4);
     coach(&mut w, j, 18.0, 4.0);
     let (seller, seller_starts) = promises(&mut w, j, &v);

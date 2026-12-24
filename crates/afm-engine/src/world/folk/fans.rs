@@ -282,7 +282,8 @@ pub fn live(
     let away = team_of(level, teams[1]);
     let mood = y.crowd_mood(home, date);
     let signs = y.signs(home, away, mood);
-    let crowd = y.crowd(home, away, plays, None, end, mood);
+    let neutral = w.neutral_game(level, teams, date);
+    let crowd = y.crowd([home, away], plays, None, neutral, end, mood);
     (signs, crowd)
 }
 
@@ -853,7 +854,14 @@ impl<'a> Year<'a> {
                 _ => "mid",
             },
         );
-        f.set("at", if s.side == 0 { "home" } else { "away" });
+        let at = if w.game_neutral(g) {
+            "neutral"
+        } else if s.side == 0 {
+            "home"
+        } else {
+            "away"
+        };
+        f.set("at", at);
         if s.rival {
             f.set("rival", "yes");
         }
@@ -903,7 +911,8 @@ impl<'a> Year<'a> {
         let mood_before = self.crowd_mood(self.team, g.date);
         let crowd_mood = if home == self.team { mood_before } else { Mood::Mixed };
         let signs = self.signs(home, away, crowd_mood);
-        let crowd = self.crowd(home, away, &g.stats.plays, Some(g), Some(g.stats.score), crowd_mood);
+        let neutral = w.game_neutral(g);
+        let crowd = self.crowd([home, away], &g.stats.plays, Some(g), neutral, Some(g.stats.score), crowd_mood);
         let run = self.run(g.date, None);
         let mood_after = Mood::of(self.mood(&run, g.date));
         let town = self.town(k, mood_after);
@@ -1250,10 +1259,10 @@ impl<'a> Year<'a> {
     /// the turnovers and the end.
     fn crowd(
         &mut self,
-        home: Team,
-        away: Team,
+        [home, away]: [Team; 2],
         plays: &[PlayRecord],
         g: Option<&SeatGame>,
+        neutral: bool,
         end: Option<[i32; 2]>,
         mood: Mood,
     ) -> Vec<Cheer> {
@@ -1261,7 +1270,7 @@ impl<'a> Year<'a> {
         let who = self.crowd_voice(home);
         let mut base = Facts::new();
         base.set("team", self.said(home)).set("them", self.said(away)).set("mascot", self.mascot(home));
-        base.set("mood", mood.key()).set("at", "home");
+        base.set("mood", mood.key()).set("at", if neutral { "neutral" } else { "home" });
         if let Some(c) = home.head_coach(w) {
             base.coach(crate::world::pronoun::coach(w, c));
         }

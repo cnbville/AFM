@@ -22,6 +22,7 @@ fn receivers() -> (World, Vec<u32>) {
     let mut w = seat("college");
     w.add_class_aged(19);
     let p = w.seat.and_then(|s| s.program).unwrap();
+    super::rosters::clear(&mut w, p);
     let year = w.year;
     let kids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(8).collect();
     let mut ids = Vec::new();

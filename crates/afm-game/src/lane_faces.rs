@@ -15,9 +15,10 @@
 //! - the drawn heads' switch (on unless you turn it off) and their saved
 //!   pictures.
 //!
-//! Everything lives in the save's own faces folder, `<save>.faces/` beside
-//! `<save>.afmsave`, or `faces/unsaved/` in the game folder before the
-//! first save. Pictures travel to the page as data URLs (the Mac app has
+//! Everything lives in one folder beside the career's own save,
+//! `<save>.faces/` beside `<save>.afmsave`, or `faces/unsaved/` in the game
+//! folder before the first save (`keep.rs`: how it follows the save, and why
+//! an autosave has none). Pictures travel to the page as data URLs (the Mac app has
 //! one `call` command and no file server).
 
 use afm_engine::text::{upper_first, with_article};
@@ -32,6 +33,13 @@ use serde_json::{Value, json};
 
 use crate::views::{TeamRef, team_colors, team_name};
 use crate::{Game, Reply};
+
+mod keep;
+#[cfg(test)]
+mod save_tests;
+
+pub(crate) use keep::{copy_dir, dir, folder_for};
+pub use keep::{drop_staged, on_autosave, on_delete, on_load_as, on_open, on_rename, place, stage};
 
 /// Bumped when the drawn heads change, so saved pictures are drawn again.
 pub const RENDER_VERSION: u32 = 3;
@@ -58,81 +66,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     })
 }
 
-// --- The save's faces folder -------------------------------------------------------------------
-
-/// The faces folder that goes with a save file.
-pub fn folder_for(save: &Path) -> PathBuf {
-    save.with_extension("faces")
-}
-
-fn unsaved(home: &Path) -> PathBuf {
-    home.join("faces").join("unsaved")
-}
-
-pub(crate) fn dir(g: &Game) -> PathBuf {
-    match &g.save_path {
-        Some(p) => folder_for(p),
-        None => unsaved(&g.home),
-    }
-}
-
-/// A new world or a loaded save: the photos of a career never saved go.
-pub fn on_open(g: &Game) {
-    let _ = std::fs::remove_dir_all(unsaved(&g.home));
-}
-
-/// After a save to `to`: the faces go with it. A first save moves the
-/// unsaved folder; a "save as" copies the old save's folder.
-pub fn on_save(home: &Path, from: Option<&Path>, to: &Path) {
-    let dest = folder_for(to);
-    match from {
-        None => {
-            let src = unsaved(home);
-            if src.exists() {
-                let _ = std::fs::remove_dir_all(&dest);
-                if std::fs::rename(&src, &dest).is_err() {
-                    copy_dir(&src, &dest);
-                    let _ = std::fs::remove_dir_all(&src);
-                }
-            }
-        }
-        Some(f) if f != to => {
-            let src = folder_for(f);
-            if src.exists() {
-                let _ = std::fs::remove_dir_all(&dest);
-                copy_dir(&src, &dest);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// A save renamed: its faces folder too.
-pub fn on_rename(from: &Path, to: &Path) {
-    let src = folder_for(from);
-    if src.exists() {
-        let _ = std::fs::rename(src, folder_for(to));
-    }
-}
-
-/// A save deleted: its faces folder too.
-pub fn on_delete(save: &Path) {
-    let _ = std::fs::remove_dir_all(folder_for(save));
-}
-
-fn copy_dir(src: &Path, dest: &Path) {
-    let _ = std::fs::create_dir_all(dest);
-    if let Ok(rd) = std::fs::read_dir(src) {
-        for e in rd.flatten() {
-            let to = dest.join(e.file_name());
-            if e.path().is_dir() {
-                copy_dir(&e.path(), &to);
-            } else {
-                let _ = std::fs::copy(e.path(), to);
-            }
-        }
-    }
-}
+// --- Files ---------------------------------------------------------------------------------------
 
 fn read_json(p: &Path) -> Value {
     std::fs::read(p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null)
