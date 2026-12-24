@@ -150,7 +150,7 @@ fn board_recruits(w: &World, keep: impl Fn(u32) -> bool, most: usize) -> Vec<usi
         .filter_map(|t| w.people.binary_search_by_key(&t.id, |p| p.player.id).ok())
         .filter(|&i| {
             let p = &w.people[i];
-            matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || super::college::is_juco_recruit(p)
+            matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || super::college::is_juco_recruit(&w.programs, p)
         })
         .take(most)
         .collect()

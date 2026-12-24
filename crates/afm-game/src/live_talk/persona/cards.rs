@@ -11,6 +11,7 @@ use afm_engine::world::folk::persona::wants::Boil;
 use afm_engine::world::folk::persona::{Them, crowd, floor, office};
 use afm_engine::world::folk::scene::{Scene, Who};
 use afm_engine::world::folk::{self as folk, Team, claims, ties};
+use afm_engine::world::infractions::yours as rules_case;
 use afm_engine::world::pronoun::{self, Pro};
 
 use super::{EarCard, EarKeys, VoiceCard};
@@ -82,6 +83,11 @@ pub fn person(w: &World, who: Them) -> String {
             None => card::person(w, &Who::Coach(c)),
         },
         Them::Cast(r, _) => card::person(w, &Who::Cast(r.token())),
+        Them::Drawn(afm_engine::world::folk::persona::wants::Kind::Compliance, _)
+            if rules_case::is_investigator(who) =>
+        {
+            format!("{}, an investigator for {}", channels::name(w, who), rules_case::investigator_body(w, who))
+        }
         Them::Drawn(afm_engine::world::folk::persona::wants::Kind::Compliance, _) => {
             format!("{}, director of compliance", channels::name(w, who))
         }

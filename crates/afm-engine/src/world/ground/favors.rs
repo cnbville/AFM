@@ -489,6 +489,10 @@ pub fn place(
                     w.program_name(taker)
                 ));
             }
+            // A junior college plays nobody who has used its two seasons.
+            if w.programs[taker].division == Division::JUCO && !crate::world::eligibility::juco_open(p) {
+                return Err(format!("{name} has played his two seasons: no junior college can take him."));
+            }
             true
         }
         _ => return Err(format!("{name} isn't a kid anyone can place.")),
