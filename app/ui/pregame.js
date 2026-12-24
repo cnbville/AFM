@@ -440,7 +440,7 @@ async function stepWorld(st) {
   const janDay = !janLib ? "1 January" : janLibJan ? (janLib === sel && wc ? wc.starts : jan1Text(janYear)) : jan1Text(janYear);
   const summerYear = summerLib ? worldYear(summerLib) : summerUp ? onlineInfo(summerUp).start : 2025;
   const playOn = kind === "feb9" && start === "jan1" && !twin;
-  const summerNote = kind === "summer" ? `This world stands on ${selDay}: every career from it starts that morning.`
+  const summerNote = kind === "summer" ? `This world stands on ${selDay}: every college and high school career from it starts that morning.`
     : summerLib ? `Takes ${worldTitle(summerLib)} (seed ${summerLib.meta.seed}) from your library.`
     : summerUp ? "Download the summer world in the list above first."
     : "Your library has no summer world yet.";
@@ -490,13 +490,13 @@ async function stepWorld(st) {
         ${start ? `<span>You start</span><span>${esc(startsOn)}</span><span>Your first season</span><span>${esc(firstSeason || "")}</span>` : ""}
         <span>You</span><span class="pg-dim">step 2</span><span>Background</span><span class="pg-dim">step 3</span><span>Job</span><span class="pg-dim">step 6</span></div>
         ${start === "jan1" ? '<p class="pg-note">A college team still in the playoff on 1 January plays its last games under an interim head coach. You run everything else from day one.</p>' : ""}
-        ${start === "summer" && yr ? `<p class="pg-note">Your first winter is 1 January ${yr + 1}, with the ${yr} season behind you.</p>` : ""}</div>
+        ${start === "summer" && yr ? `<p class="pg-note">Your first winter is 1 January ${yr + 1}, with the ${yr} season behind you. An NFL job, or one in the other pro leagues, starts that day: pick it on the Job step and this world plays on to it first.</p>` : ""}</div>
     </aside></div>`;
   return setupPage(st, {
     title: "Choose your world",
     lede: "Each world is a whole football country with its history behind it. Pick the world, then the day you take the job: every career you start from it plays out fresh from that morning.",
     body,
-    sum: esc(st.world === "test" ? "Test world" : sel ? `${worldTitle(sel)} · seed ${sel.meta ? sel.meta.seed : ""} · from ${startsOn}` : "Pick a world"),
+    sum: st.pendingPlay && st.playedFrom ? "Playing on to 1 January for your pro job. What you filled in is kept." : esc(st.world === "test" ? "Test world" : sel ? `${worldTitle(sel)} · seed ${sel.meta ? sel.meta.seed : ""} · from ${startsOn}` : "Pick a world"),
     next: playOn ? "Play on to 1 January, then: You" : "Next: You",
     nextOk: !!st.world && !(job && !job.finished && job.kind === "play"),
   });
@@ -523,10 +523,8 @@ function watchBuild() {
       // The world played on to Jan 1: open it and go on to step 2.
       const st = setupState();
       if (j && j.kind === "play" && !j.error && j.path && st.pendingPlay === j.name) {
-        st.pendingPlay = null;
-        st.world = j.path;
-        if (await openWorldFor(st)) return toStep(st, 2);
-      } else if (j && j.kind === "play" && st.pendingPlay === j.name) st.pendingPlay = null;
+        if (await playedOn(st, j.path)) return;
+      } else if (j && j.kind === "play" && st.pendingPlay === j.name) { st.pendingPlay = null; st.playedFrom = null; }
       render();
     }
   }, 2000);
@@ -1133,9 +1131,9 @@ function jobFilters(st, all) {
     <div class="pg-flt" data-keep="flt">${html}</div></nav>`;
 }
 const JOB_COLS = {
-  college: [["name", "Program"], ["record", "2025", "num"], ["prestige", "Prestige"], ["stadium", "Stadium", "num"], ["nil", "NIL budget", "num"], ["coach", "Head coach now"]],
-  nfl: [["name", "Club"], ["record", "2025", "num"], ["playoffs", "Playoffs"], ["titles", "Super Bowls", "num"], ["cap_room", "Cap room", "num"], ["coach", "Head coach now"]],
-  hs: [["name", "School"], ["record", "2025", "num"], ["prestige", "Prestige"], ["class", "Class"], ["enrollment", "Enrollment", "num"], ["coach", "Head coach now"]],
+  college: [["name", "Program"], ["record", "", "num"], ["prestige", "Prestige"], ["stadium", "Stadium", "num"], ["nil", "NIL budget", "num"], ["coach", "Head coach now"]],
+  nfl: [["name", "Club"], ["record", "", "num"], ["playoffs", "Playoffs"], ["titles", "Super Bowls", "num"], ["cap_room", "Cap room", "num"], ["coach", "Head coach now"]],
+  hs: [["name", "School"], ["record", "", "num"], ["prestige", "Prestige"], ["class", "Class"], ["enrollment", "Enrollment", "num"], ["coach", "Head coach now"]],
   other: [["name", "Club"], ["league", "League"], ["record", "Last season", "num"], ["titles", "Titles", "num"], ["pay", "Head coach pay", "num"], ["coach", "Head coach now"]],
 };
 const winPct = (r) => { const m = String(r || "").match(/^(\d+)-(\d+)/); return m ? Number(m[1]) / Math.max(1, Number(m[1]) + Number(m[2])) : -1; };
@@ -1177,7 +1175,7 @@ function jobFile(st, j) {
       <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>${j.ad ? `${esc(j.ad.name)}, athletic director since ${j.ad.since}` : "The athletic director's job is open"}</span>
       ${j.summer ? `<span>Your job</span><span>Interim head coach for the ${j.summer.season} season. After the regular season the athletic director decides from your season, the room and the donors whether the job is yours.</span>` : ""}`;
   } else if (st.level === "nfl") {
-    kv += `<span>Super Bowls</span><span>${j.titles ? `${j.titles}, the last in ${j.last_title}` : "None yet"}</span><span>Cap room</span><span>${money(j.cap_room)} for ${esc(PG.opts.year)}</span>
+    kv += `<span>Super Bowls</span><span>${j.titles ? `${j.titles}, the last in ${j.last_title}` : "None yet"}</span><span>Cap room</span><span>${money(j.cap_room)} for ${esc(j.cap_year)}</span>
       <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>The owner. In the NFL you are head coach and GM; ${esc(j.gm.name)} has run the personnel side since ${j.gm.since}.</span>`;
   } else if (st.level === "other") {
     kv += `<span>League</span><span>${esc(j.league_name)}</span><span>Titles</span><span>${j.titles ? `${j.titles} ${esc(j.trophy || "")}${j.titles === 1 ? "" : "s"}, the last in ${j.last_title}` : "None yet"}</span>
@@ -1232,10 +1230,10 @@ const FREE_TEXT = {
   hs: ["Principals and boards decide on their coaches after the season, and most openings are posted and filled from January to April, so February is the busy time. You look in your home state first: change that on the Job market screen any day.", "High school jobs pay a teacher's salary plus a stipend; most head coaches teach a subject at the school."],
   other: ["The CFL fires after the Grey Cup in November and hires through the winter; the spring leagues hire in the fall for a season from March. Any seat still empty is filled about three weeks before camp.", "A head coach or coordinator's job in the CFL, arena football or a spring league. NFL and college coaches take them and come back: a good season there puts your name back on NFL lists."],
 };
-function stepFree(st) {
+function stepFree(st, day) {
   const lv = st.freeLevel || "college";
   const [when, rung] = FREE_TEXT[lv];
-  const body = `${modesBar(st)}<div class="pg-body"><div class="pg-col">
+  const body = `${modesBar(st)}${otherDayBar(day)}<div class="pg-body"><div class="pg-col">
       <div class="pg-panel"><div class="pg-ph"><span>Where you want to coach</span><small>the jobs you let it be known you want</small></div>
         <div class="pg-pad">${stSwitch('style="justify-self:start" aria-label="Level"', LEVELS, lv, (k) => `data-pg="free-level" data-k="${k}"`)}
         <p class="pg-note">${esc(when)}</p><p class="pg-note">${esc(rung)}</p></div></div>
@@ -1250,18 +1248,20 @@ function stepFree(st) {
   return body;
 }
 async function stepJob(st) {
+  if (st.mode === "assistant" && st.level === "hs") st.level = "college";
+  if (st.mode === "ground" && st.level === "other") st.level = "college";
+  const day = await otherDay(st);
   if (st.mode === "free") {
     PG.knownHtml = await knownHtml(st, 10);
     return setupPage(st, {
       title: "Your job",
       lede: "Start without a team, the way most careers start between jobs: your name goes on the coaching market, and the searches decide whether to call.",
-      body: stepFree(st),
+      body: stepFree(st, day),
       sum: esc(`No job yet · looking for ${{ nfl: "an NFL job", college: "a college job", hs: "a high school head job", other: "a job in the other leagues" }[st.freeLevel || "college"]}`),
-      next: "Start without a job",
+      next: day ? day.next : "Start without a job",
     });
   }
-  if (st.mode === "ground") return stepGround(st);
-  if (st.mode === "assistant" && st.level === "hs") st.level = "college";
+  if (st.mode === "ground") return stepGround(st, day);
   const lv = st.level;
   const assistant = st.mode === "assistant";
   const data = assistant ? (PG.jobs["a:" + lv] ??= await api("assistant_jobs", { level: lv })) : (PG.jobs[lv] ??= await api("jobs", { level: lv }));
@@ -1285,15 +1285,15 @@ async function stepJob(st) {
   const cols = JOB_COLS[lv];
   const cur = st.job && st.job.kind === lv ? all.find((j) => j.ref.id === st.job.id) : null;
   const what = q ? `${list.length} match "${esc(st.q.trim())}"` : lv === "college" ? `${esc(f.conf || DIV_NAMES[f.div] || f.div)}` : lv === "nfl" ? esc(f.div || f.conf || "The NFL") : lv === "other" ? esc(f.league ? all.find((j) => j.league === f.league).league_name : "The other leagues") : esc(f.state ? `${STATE_NAMES[f.state] || f.state}${f.cls ? " " + f.cls : ""}` : "Every state");
-  const sortedBy = st.sort.k ? (cols.find((c) => c[0] === st.sort.k) || [, ""])[1].toLowerCase() : "prestige";
+  const sortedBy = st.sort.k === "record" ? "record" : st.sort.k ? (cols.find((c) => c[0] === st.sort.k) || [, ""])[1].toLowerCase() : st.level === "nfl" ? "record" : "prestige";
   const kind = assistant ? `staff${list.length === 1 ? "" : "s"}` : `head coaching job${list.length === 1 ? "" : "s"}`;
-  const head = (k, t) => (assistant && k === "coach" ? "Head coach" : t);
+  const head = (k, t) => (assistant && k === "coach" ? "Head coach" : k === "record" && !t ? String(PG.opts.year - 1) : t);
   const table = `<div class="pg-panel pg-jobtable"><div class="pg-ph"><span>${what} <small>· ${list.length} ${kind} · sorted by ${esc(sortedBy)}${list.length > shown.length ? ` · showing the first ${shown.length}: narrow it with the filters or a search` : ""}</small></span></div>
     ${shown.length ? stTable('class="pg-tbl dense" data-key="jobs"', `<tr>${cols.map(([k, t, n]) => `<th class="${n || ""}" data-pg="jsort" data-k="${k}"${st.sort.k === k ? ` aria-sort="${st.sort.desc ? "descending" : "ascending"}"` : ""}>${head(k, t)}</th>`).join("")}</tr>`,
       shown.map((j) => `<tr data-pg="pick-job" data-kind="${j.ref.kind}" data-id="${j.ref.id}" class="${cur && cur.ref.id === j.ref.id ? "on" : ""}">${cols.map(([k]) => jobCell(j, k)).join("")}</tr>`).join(""), { text: true, find: false })
       : stEmpty("", "No job matches.", "Try a team, a town, a state or its code (Texas or TX).")}</div>`;
   const role = assistant && cur ? cur.roles.find((r) => r.key === st.role) : null;
-  const body = `${modesBar(st)}<div class="pg-jobs">${jobFilters(st, all)}${table}${assistant ? assistantFile(st, cur) : jobFile(st, cur)}</div>`;
+  const body = `${modesBar(st)}${otherDayBar(day)}<div class="pg-jobs">${jobFilters(st, all)}${table}${assistant ? assistantFile(st, cur) : jobFile(st, cur)}</div>`;
   return setupPage(st, {
     title: "Your job",
     lede: assistant
@@ -1303,14 +1303,13 @@ async function stepJob(st) {
     sum: assistant
       ? cur ? esc(role ? `${role.title} · ${cur.name}${cur.coach ? " · under " + cur.coach.name : ""}` : `${cur.name} · pick a job on the staff`) : "Pick a staff, then your job on it."
       : cur ? esc(`${cur.name} · ${cur.summer ? "interim head coach" : "head coach"} · ${cur.expectation}`) : "Pick a job to take it.",
-    next: "Take the job", nextOk: assistant ? !!role : !!cur,
+    next: day ? day.next : "Take the job", nextOk: !!day || (assistant ? !!role : !!cur),
   });
 }
 
 // Ground zero (next update, lane 10, SK68): the teams you could build,
 // a filter by level or state, and the file with the year ahead.
-async function stepGround(st) {
-  if (st.level === "other") st.level = "college";
+async function stepGround(st, day) {
   const lv = st.level;
   const data = (PG.jobs["g:" + lv] ??= await api("gz_jobs", { level: lv }));
   const all = data.jobs;
@@ -1352,9 +1351,9 @@ async function stepGround(st) {
   return setupPage(st, {
     title: "Your job",
     lede: "Start at a team that doesn't exist yet. You hire the staff and find the players, and the first game is a year away.",
-    body: `${modesBar(st)}<div class="pg-jobs">${filters}${table}${file}</div>`,
+    body: `${modesBar(st)}${otherDayBar(day)}<div class="pg-jobs">${filters}${table}${file}</div>`,
     sum: cur ? esc(`${cur.name} · ground zero · first game ${cur.first}`) : "Pick a team to build.",
-    next: "Build it", nextOk: !!cur,
+    next: day ? day.next : "Build it", nextOk: !!day || !!cur,
   });
 }
 
@@ -1379,26 +1378,81 @@ async function worldForStart(st) {
     if (j && j.kind === "play" && !j.finished) { toast("The world is still playing on to 1 January."); return false; }
     // It finished while you were away from this step: its world, or a fresh try.
     const done = j && j.kind === "play" && !j.error && j.path && j.name === st.pendingPlay;
-    st.pendingPlay = null;
+    if (done && st.playedFrom) { await playedOn(st, j.path); return false; }
+    st.pendingPlay = null; st.playedFrom = null;
     if (done) { st.world = j.path; return openWorldFor(st); }
   }
+  // The world picked here is the one every job starts in.
+  st.summerFrom = null;
   const wl = (PG.lib && PG.lib.worlds) || [];
   const sel = wl.find((x) => x.path === st.world);
   if (sel && startKind(sel) === "feb9" && startFor(st, sel) === "jan1") {
     const twin = jan1Twin(wl, sel);
     if (twin) st.world = twin.path;
-    else {
-      if ($("#busy") || !(await leaveCareer())) return false;
-      try {
-        const r = await api("play_on", { path: sel.path });
-        st.pendingPlay = r.name; st.loaded = null; PG.loaded = null; S.status = null;
-        toast("Playing the world on to 1 January: about 10 to 15 minutes. Your career goes on from there.");
-        render();
-      } catch (e) { toast(e.message); }
-      return false;
-    }
+    else { await playOn(st, sel.path, null); return false; }
   }
   return openWorldFor(st);
+}
+// Plays a library world on to its next 1 January beside the game; the World
+// step shows how far it is. `from`: the summer world a pro job was picked in,
+// whose steps go on at the job (playedOn).
+async function playOn(st, path, from) {
+  if ($("#busy") || !(await leaveCareer())) return;
+  try {
+    const r = await api("play_on", { path });
+    st.pendingPlay = r.name; st.playedFrom = from; st.loaded = null; PG.loaded = null; S.status = null;
+    toast("Playing the world on to 1 January: about 10 to 15 minutes. Your career goes on from there.");
+    render();
+  } catch (e) { toast(e.message); }
+}
+// The play-on is done: open its world and go on to step 2, or back to the
+// job step when a pro job asked for it.
+async function playedOn(st, path) {
+  const from = st.playedFrom;
+  st.pendingPlay = null; st.playedFrom = null;
+  st.world = path;
+  if (!(await openWorldFor(st))) return false;
+  st.summerFrom = from;
+  toStep(st, from ? 6 : 2);
+  return true;
+}
+// The day the job you are looking at starts (summer start question 4): in a
+// summer world the NFL and the other pro leagues hire in January, so a job
+// there first plays the world on to 1 January; a college or high school job
+// looked at after that goes back to the summer world you picked. None when
+// the job starts in the world that is open.
+async function otherDay(st) {
+  const pro = st.mode !== "free" && ["nfl", "other"].includes(st.level);
+  if (pro && PG.opts.pro_start) {
+    PG.lib ??= await api("library");
+    const twin = jan1Twin(PG.lib.worlds, PG.lib.worlds.find((x) => x.path === st.world));
+    const day = dateText(PG.opts.pro_start), year = PG.opts.year;
+    const who = st.level === "nfl" ? "NFL clubs" : "Clubs in the other pro leagues";
+    return {
+      twin, title: `${st.level === "nfl" ? "NFL" : "Other league"} jobs start on ${day}`,
+      text: `${who} hire their coaches in the winter, so your career starts that day, as the ${year} season ends. ${twin
+        ? "This world has played on to that day already and opens in under a minute."
+        : "This world plays on to that day once, about 10 to 15 minutes, and stays in your library as its own world."} What you filled in is kept, and you see the January records and staffs before you take the job.`,
+      next: twin ? `Open ${day}` : "Play on to 1 January",
+    };
+  }
+  if (!pro && st.summerFrom) {
+    return {
+      back: st.summerFrom, title: st.mode === "free" ? "Your career starts in the summer" : `${st.level === "hs" ? "High school" : "College"} jobs start in the summer`,
+      text: `The world open now is your summer world played on to ${PG.opts.today} for a pro job. Go back to the summer world to take this one; what you filled in is kept. To start it in January instead, pick this world on the World step.`,
+      next: "Back to the summer world",
+    };
+  }
+  return null;
+}
+const otherDayBar = (x) => (x ? `<div class="pg-otherday"><b>${esc(x.title)}</b><p class="pg-note">${esc(x.text)}</p></div>` : "");
+async function goOtherDay(st, x) {
+  const was = st.world;
+  if (!x.back && !x.twin) return playOn(st, was, was);
+  st.world = x.back || x.twin.path;
+  if (!(await openWorldFor(st))) { st.world = was; render(); return; }
+  st.summerFrom = x.back ? null : was;
+  toStep(st, 6);
 }
 async function openWorldFor(st) {
   if (st.world === "test") return true;
@@ -1679,6 +1733,8 @@ document.addEventListener("click", async (ev) => {
       case "stop-add": if (st.stops.length < MAX_STOPS) { st.stops.push(newStop(st)); render(); } break;
       case "stop-del": st.stops.splice(Number(d.i), 1); render(); break;
       case "take": {
+        const day = await otherDay(st);
+        if (day) { await goOtherDay(st, day); break; }
         if (st.mode !== "free" && !st.job) break;
         if (st.mode === "assistant" && !st.role) break;
         const bg = bgRatings(st);

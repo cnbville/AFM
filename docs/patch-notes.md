@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1243 (24 Dec, shipped): open combines (PR #1444)
+**TLDR:** Fourteen open combines a spring now test any high school player who can make the trip, and every result is public. The unrated kid with rare numbers is finally there for you to find.
+- Combines run on Sundays from February to June in 14 cities, from Las Vegas and Dallas to Atlanta and Chicago. (PR #1444)
+- Every player is measured and timed: forty, jumps, shuttle, cone, height, weight and arms. (PR #1444)
+- The numbers show in Find recruits the same night, even for players with no stars and no file. (PR #1444)
+- Your staff reads every result sheet and brings you the players who stood out, in one letter a stop. (PR #1444)
+- Coaches below the FBS can send a man to the combine when it is a drive away, as the real rules allow. (PR #1444)
+- Look at: Find recruits, the Body and testing columns, and the new "Tested at (open combine)" filter. (PR #1444)
+
 ## 0.2.1242 (24 Dec, shipped): make NFL final cuts like real (PR #1438), run your NFL roster in season (PR #1446), fill NFL injured reserve like real (PR #1473), and 4 more
 **TLDR:** 7 changes ship together. NFL clubs now shape their own 53 at the final cuts, so rosters differ by club and drafted rookies stick like they do in real life. Once the final cuts are made, Roster moves becomes your in-season roster. You release a player, send him to the practice squad or put him on injured reserve today, and see what it costs before you confirm. Plus 5 more below.
 - Make NFL final cuts like real (PR #1438): NFL clubs now shape their own 53 at the final cuts, so rosters differ by club and drafted rookies stick like they do in real life.

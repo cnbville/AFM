@@ -424,7 +424,9 @@ fn changes_during_the_game(seed: u64) -> bool {
 
 /// Your staff's own change waits for you at a stop: leave the snap to the
 /// staff and it's made, keep him in and it isn't. A man who was sat for the
-/// game stays off the field, on every team.
+/// game stays off the field, on every team, as long as anyone else at his
+/// position can go: a field goal's wall takes three tight ends, so the last
+/// one left blocks on it, sat or not.
 #[test]
 fn your_staff_asks_before_it_benches_a_man() {
     use crate::game::pull::{Change, Span};
@@ -438,7 +440,24 @@ fn your_staff_asks_before_it_benches_a_man() {
             sat += 1;
             let later = |r: &&crate::game::stats::PlayRecord| r.n > n.play + 1 && r.garbage[n.team as usize] == 0;
             let side = |r: &crate::game::stats::PlayRecord| (r.offense != n.team as usize) as usize;
-            let on = whole.stats.plays.iter().filter(later).filter(|r| r.on_field[side(r)].contains(&n.out)).count();
+            let men = if n.team == 0 { &home.players } else { &away.players };
+            let pos = men.iter().find(|p| p.id == n.out).unwrap().position;
+            let hurt = |id: u32, at: u32| {
+                whole
+                    .stats
+                    .plays
+                    .iter()
+                    .filter(|r| r.n < at)
+                    .flat_map(|r| &r.injuries)
+                    .any(|i| i.id == id && !i.plays_on)
+            };
+            let needed = |r: &crate::game::stats::PlayRecord| {
+                men.iter()
+                    .filter(|p| p.position == pos && p.id != n.out)
+                    .all(|p| r.on_field[side(r)].contains(&p.id) || hurt(p.id, r.n))
+            };
+            let played = |r: &&crate::game::stats::PlayRecord| r.on_field[side(r)].contains(&n.out);
+            let on = whole.stats.plays.iter().filter(later).filter(played).filter(|r| !needed(r)).count();
             assert_eq!(on, 0, "{:?} is on the field after he was sat", n);
         }
         if asked || !whole.stats.subs.iter().any(|n| n.team == 0) {

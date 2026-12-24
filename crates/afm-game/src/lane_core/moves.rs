@@ -287,7 +287,7 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
     if open.is_err() && !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
         return;
     }
-    let st = fc::standing(p, j);
+    let st = fc::standing(&w.programs, p, j);
     if matches!(st, Standing::Enrolled | Standing::Gone) {
         out.push(mv("file", "His recruit file"));
         return;
