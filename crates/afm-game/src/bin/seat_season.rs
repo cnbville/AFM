@@ -1319,7 +1319,8 @@ fn main() {
             if played && !saved_once {
                 saved_once = true;
                 let before = run.call(&mut g, "status", json!({}));
-                if let Some(s) = run.call(&mut g, "save", json!({ "name": format!("seat {seat}") })) {
+                if let Some(s) = run.call(&mut g, "save", json!({ "name": format!("seat {seat}"), "confirmed": true }))
+                {
                     let path = s["saved"].as_str().unwrap_or_default().to_string();
                     run.call(&mut g, "load", json!({ "path": path }));
                     let after = run.call(&mut g, "status", json!({}));
@@ -1347,7 +1348,7 @@ fn main() {
         // Keep each seat's save from the end of the run for a look in the
         // browser: AFM_SEAT_SAVE_END=dir.
         if let Ok(d) = std::env::var("AFM_SEAT_SAVE_END")
-            && let Some(s) = run.call(&mut g, "save", json!({ "name": format!("seat {seat} end") }))
+            && let Some(s) = run.call(&mut g, "save", json!({ "name": format!("seat {seat} end"), "confirmed": true }))
         {
             let to = std::path::Path::new(&d).join(format!("{seat}-end.afmsave"));
             let _ = std::fs::copy(s["saved"].as_str().unwrap_or_default(), to);

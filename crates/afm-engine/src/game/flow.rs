@@ -490,11 +490,38 @@ const TD_FOUL_KICKOFF: f64 = 3.9;
 /// (2,058; nflverse 2026 through week 15).
 const TD_FOUL_KICKOFF_20: f64 = 10.1;
 const TD_FOUL_KICKOFF_HS: f64 = 8.0;
-/// How much more often a two-point try works from half the distance: the
-/// real NFL makes 51.8% from the 1 (112 tries) against 48.4% from the 2
-/// (810), and scores on 56.6% of downs from the 1 against 45.8% from the 2
-/// (nflverse 2019-25). Proposed, not confirmed.
-const TWO_CLOSER: f64 = 1.15;
+/// A flag that sends a try back to be played again (`Game::pat`).
+#[derive(Clone, Copy)]
+struct TryFlag {
+    /// The side that fouled (0 the scoring side, 1 the defense); None: both.
+    side: Option<usize>,
+    kind: FoulKind,
+    player: u32,
+    /// The foul's own yards, before half the distance.
+    yards: f64,
+    /// Where the same try is snapped from next, yards from the goal line.
+    from: f64,
+}
+/// A touchdown's try while it is still to be settled (`Game::one_try`).
+struct Try {
+    team: usize,
+    /// The points a play from scrimmage is for.
+    pts: i32,
+    /// The next try is a play from scrimmage, not a kick.
+    scrimmage: bool,
+    /// Where each is snapped from, yards from the goal line: the play and
+    /// the kick.
+    from: [f64; 2],
+    /// After a flag the coach may switch between them.
+    pick: bool,
+    /// The rules, his chart or the score hold him to the play (true) or the
+    /// kick (false).
+    only: Option<bool>,
+    /// What a foul kept with the score is marked off on.
+    later: Option<live::TdFoulLater>,
+    /// The snaps so far that drew a flag.
+    flags: usize,
+}
 /// Unsportsmanlike conduct after a play's big moment (`after_play_conduct`):
 /// the chance a moment for a man of typical temper and no showman streak
 /// (each book's base times `CONDUCT_ANY`), a showman's ego adding its share
@@ -2003,6 +2030,10 @@ struct Game<'a> {
     td_foul: Option<(FoulKind, u32, f64)>,
     /// That foul, waiting for your choice (`Pending::td_foul`).
     td_offer: Option<live::TdFoulOffer>,
+    /// A flag on the try just snapped that plays it again.
+    try_flag: Option<TryFlag>,
+    /// A flag on your try, waiting for your choice (`Pending::try_foul`).
+    try_offer: Option<live::TryFoulOffer>,
     /// Yards the next overtime series starts back for one.
     series_back: f64,
     /// A try after a touchdown is being played: untimed, and it scores
@@ -2370,6 +2401,8 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         half_back: None,
         td_foul: None,
         td_offer: None,
+        try_flag: None,
+        try_offer: None,
         series_back: 0.0,
         ot: false,
         ot_round: 0,
@@ -3594,16 +3627,26 @@ impl<'a> Game<'a> {
             for &team in &order {
                 self.poss = team;
                 self.drive_start_poss = team;
-                self.x = goal() - from;
-                self.down = 1;
-                self.togo = from;
-                self.ball_y = mid();
-                self.trying = true;
-                let mut r = self.snap_play(true);
-                self.trying = false;
-                if self.paused {
-                    return;
-                }
+                // A flag plays it again from where the foul leaves it, as on
+                // any try; there is no kick to pick instead.
+                let mut at = from;
+                let mut r = loop {
+                    self.x = goal() - at;
+                    self.down = 1;
+                    self.togo = at;
+                    self.ball_y = mid();
+                    self.trying = true;
+                    let mut r = self.snap_play(true);
+                    self.trying = false;
+                    if self.paused {
+                        return;
+                    }
+                    let Some(f) = self.wiped_try(&mut r) else { break r };
+                    at = f.from;
+                    r.why = format!("Overtime shootout, round {round}. {}", r.why);
+                    self.stats.plays.push(r);
+                };
+                self.stats.book_flags(&r);
                 r.kind = PlayType::TwoPoint;
                 let good = r.touchdown && !r.turnover;
                 taken[team] += 1;
@@ -4189,6 +4232,37 @@ impl<'a> Game<'a> {
         kick: Option<(f64, f64)>,
     ) -> (bool, bool) {
         let level = self.s.rules.level;
+        let (p, s) = self.try_state(team, later);
+        let back = self.back_worth(later, yards);
+        let worth = |pts: f64, make: f64, back: f64| super::win_chance::after_try(&p, &s, pts, make, back);
+        let plain = match kick {
+            Some((far, _)) if !two => worth(1.0, far, back),
+            _ => worth(2.0, calling::two_point_make(level), back),
+        };
+        let near = calling::two_point_from(level, fouls::try_spot(self.rules().two_point_from, yards, true));
+        let w = [
+            later.map(|_| plain),
+            (only != Some(false)).then(|| worth(2.0, near, 0.0)),
+            kick.filter(|_| only != Some(true)).map(|(_, near)| worth(1.0, near, 0.0)),
+        ];
+        let u = crate::world::season::key_uniform(self.s.seed ^ 0x7D_F0_01, (self.n as u64) << 8 | 11);
+        let staff = &self.sides[team].team.staff;
+        match calling::td_foul(staff, level, self.rules().nfl_kickoff, two, w, u) {
+            Some(calling::TdFoul::Two) => (true, true),
+            Some(calling::TdFoul::Kick) => (true, false),
+            _ => (false, two),
+        }
+    }
+
+    /// The win chance model and the game as the scoring side's try finds it,
+    /// for weighing a foul's choices (`win_chance::after_try`). `later`:
+    /// where a foul not taken on the try goes.
+    fn try_state(
+        &self,
+        team: usize,
+        later: Option<live::TdFoulLater>,
+    ) -> (super::win_chance::Params, super::win_chance::State) {
+        let level = self.s.rules.level;
         let rules = self.rules();
         let mut p = super::win_chance::Params::for_year(level, self.s.rules.year);
         if level == Level::HS {
@@ -4207,33 +4281,23 @@ impl<'a> Game<'a> {
             spread: 0.0,
             answering: self.ot && !self.ot_kickoffs() && later.is_none(),
         };
-        let back = if series {
-            yards
-        } else if level == Level::HS && rules.kickoff_touchback <= 20.0 {
-            TD_FOUL_KICKOFF_HS
-        } else if rules.touchback_from(rules.kickoff_from + yards) < rules.kickoff_touchback {
-            TD_FOUL_KICKOFF_20
-        } else {
-            TD_FOUL_KICKOFF
+        (p, s)
+    }
+
+    /// The field the other side loses when a foul goes with the score, in
+    /// yards back from its usual start: on its overtime series the foul's
+    /// yards; on the kickoff what 15 are worth there, by their share. 0
+    /// where nothing follows.
+    fn back_worth(&self, later: Option<live::TdFoulLater>, yards: f64) -> f64 {
+        let rules = self.rules();
+        let worth = match later {
+            None => return 0.0,
+            Some(live::TdFoulLater::Series) => return yards,
+            _ if rules.level == Level::HS && rules.kickoff_touchback <= 20.0 => TD_FOUL_KICKOFF_HS,
+            _ if rules.touchback_from(rules.kickoff_from + yards) < rules.kickoff_touchback => TD_FOUL_KICKOFF_20,
+            _ => TD_FOUL_KICKOFF,
         };
-        let worth = |pts: f64, make: f64, back: f64| super::win_chance::after_try(&p, &s, pts, make, back);
-        let make = calling::two_point_make(level);
-        let plain = match kick {
-            Some((far, _)) if !two => worth(1.0, far, back),
-            _ => worth(2.0, make, back),
-        };
-        let w = [
-            later.map(|_| plain),
-            (only != Some(false)).then(|| worth(2.0, make * TWO_CLOSER, 0.0)),
-            kick.filter(|_| only != Some(true)).map(|(_, near)| worth(1.0, near, 0.0)),
-        ];
-        let u = crate::world::season::key_uniform(self.s.seed ^ 0x7D_F0_01, (self.n as u64) << 8 | 11);
-        let staff = &self.sides[team].team.staff;
-        match calling::td_foul(staff, level, self.rules().nfl_kickoff, two, w, u) {
-            Some(calling::TdFoul::Two) => (true, true),
-            Some(calling::TdFoul::Kick) => (true, false),
-            _ => (false, two),
-        }
+        worth * yards / 15.0
     }
 
     fn pat(&mut self, team: usize) {
@@ -4328,20 +4392,20 @@ impl<'a> Game<'a> {
             let make = |from: f64| self.make_from(team, from + kick_add(), 0.0);
             (make(self.rules().xp_from), make(kick_half))
         });
+        // A call the rules or your chart make stays, whatever the flags: only
+        // where the foul goes is left to the staff.
+        let chart = self.ctl.as_ref().filter(|c| c.team == team).map(|c| c.prep.two);
+        let only = match chart {
+            _ if forced_two || !kick_allowed || (last && diff == -2) => Some(true),
+            Some(live::TwoChart::Kick | live::TwoChart::Chart) => Some(two),
+            _ if easing => Some(false),
+            _ => None,
+        };
         let mut on_try = false;
         if choice {
             if three {
                 on_try = later.is_none();
             } else {
-                // A call the rules or your chart make stays: only where the
-                // foul goes is left to the staff.
-                let chart = self.ctl.as_ref().filter(|c| c.team == team).map(|c| c.prep.two);
-                let only = match chart {
-                    _ if forced_two || !kick_allowed || (last && diff == -2) => Some(true),
-                    Some(live::TwoChart::Kick | live::TwoChart::Chart) => Some(two),
-                    _ if easing => Some(false),
-                    _ => None,
-                };
                 (on_try, two) = self.place_td_foul(team, later, yards, two, only, kicks);
             }
         }
@@ -4427,80 +4491,25 @@ impl<'a> Game<'a> {
         } else {
             None
         };
-        if let Some((pts, from)) = play {
-            let from = closer(from);
-            self.x = goal() - from;
-            self.down = 1;
-            self.togo = from;
-            self.trying = true;
-            let res = self.snap_play(true);
-            self.trying = false;
+        let mut again = Try {
+            team,
+            pts: play.map_or(2, |p| p.0),
+            scrimmage: play.is_some(),
+            from: [closer(play.map_or(self.rules().two_point_from, |p| p.1)), closer(self.rules().xp_from)],
+            // The American books let him pick again; the other leagues' play
+            // the same try over.
+            pick: code.american(),
+            only,
+            later,
+            flags: 0,
+        };
+        while self.one_try(&mut again) {
             if self.paused {
                 return;
             }
-            let mut r = res;
-            r.kind = PlayType::TwoPoint;
-            let good = r.touchdown && !r.turnover;
-            if good {
-                self.add_points(team, pts);
-            }
-            let what = match pts {
-                1 => "One-point try",
-                3 => "Three-point try",
-                _ => "Two-point try",
-            };
-            r.why = format!("{what} {}. {}", if good { "good" } else { "failed" }, r.why);
-            self.stats.plays.push(r);
-        } else {
-            let mut dist = closer(self.rules().xp_from) + kick_add();
-            // The fouls at the try's snap (EG5, item 21): before it, the
-            // kicking side's put it 5 yards back, the other side's half the
-            // distance closer, and the try is kicked again; a man offside
-            // as the ball is snapped is a foul of the kick itself, ruled on
-            // with the rush's (`try_flags`). A few flags at most, then the
-            // kick goes off clean.
-            for snap in 0.. {
-                let (k, _, _, wall, rush) = self.fg_units(team);
-                let flag = if snap < TRY_FLAGS { self.kick_snap_foul(KickSnap::Try, &wall, &rush, k) } else { None };
-                let at_snap = match flag {
-                    Some(SnapFlag::Dead(f)) => {
-                        let yds =
-                            fouls::penalty(self.s.rules.foul_book(), self.s.rules.year, f.kind, f.side, false).yards;
-                        let mut r = self.new_record(PlayType::NoPlay);
-                        r.call = KICK_TRY.into();
-                        let y = if f.side == 0 { yds } else { yds.min(0.5 * (dist - kick_add())) };
-                        dist += if f.side == 0 { y } else { -y };
-                        r.penalties.push((f.kind, if f.side == 0 { team } else { 1 - team }, f.player, y, true));
-                        r.yards = if f.side == 0 { -y } else { y };
-                        r.why = format!("{} on #{} before the try's snap.", f.kind.name(), f.player);
-                        self.stats.book(&r);
-                        self.stats.plays.push(r);
-                        continue;
-                    }
-                    Some(SnapFlag::Live(f)) => Some(f),
-                    None => None,
-                };
-                let mut r = self.new_record(PlayType::ExtraPoint);
-                let (fg, mut live) = self.kick(team, dist, 0.1, &mut r);
-                let flags: Vec<Foul> = if snap < TRY_FLAGS {
-                    at_snap.into_iter().chain(fg.fouls.iter().cloned()).collect()
-                } else {
-                    Vec::new()
-                };
-                if let Some(y) = self.try_flags(team, &flags, &fg, live.as_mut(), dist, &mut r) {
-                    dist -= y;
-                    continue;
-                }
-                if let Some(b) = &mut live {
-                    self.blocked_try(team, b, &mut r);
-                }
-                if fg.made {
-                    self.add_points(team, 1);
-                }
-                self.stats.book(&r);
-                self.stats.plays.push(r);
-                break;
-            }
+        }
+        if self.paused {
+            return;
         }
         if self.ot {
             self.possession_over(Some(team));
@@ -4515,6 +4524,301 @@ impl<'a> Game<'a> {
         }
         let from = from - back;
         self.next = Next::Kickoff { team, from, onside: false };
+    }
+
+    /// One snap of a touchdown's try, and what a flag on it does (real, each
+    /// level's book: `fouls::try_ruling`). A flag that stops the try or wipes
+    /// it out plays it again from where the foul leaves it, and the scoring
+    /// side picks again between two and a kick (`next_try`). Returns whether
+    /// there is another try.
+    fn one_try(&mut self, t: &mut Try) -> bool {
+        if t.scrimmage { self.try_play(t) } else { self.try_kick(t) }
+    }
+
+    /// A try from scrimmage: two points, or the other leagues' one or three.
+    fn try_play(&mut self, t: &mut Try) -> bool {
+        let team = t.team;
+        let from = t.from[0];
+        self.x = goal() - from;
+        self.down = 1;
+        self.togo = from;
+        self.trying = true;
+        let mut r = self.snap_play(true);
+        self.trying = false;
+        if self.paused {
+            return false;
+        }
+        if let Some(f) = self.wiped_try(&mut r) {
+            self.stats.plays.push(r);
+            self.next_try(t, &f, false);
+            return true;
+        }
+        r.kind = PlayType::TwoPoint;
+        let good = r.touchdown && !r.turnover;
+        if good {
+            self.add_points(team, t.pts);
+            self.carry_try_foul(team, t.later, &mut r);
+        }
+        let what = match t.pts {
+            1 => "One-point try",
+            3 => "Three-point try",
+            _ => "Two-point try",
+        };
+        r.why = format!("{what} {}. {}", if good { "good" } else { "failed" }, r.why);
+        self.stats.book_flags(&r);
+        self.stats.plays.push(r);
+        false
+    }
+
+    /// The flag that plays the last try from scrimmage again, with its
+    /// record made a no-play; one before the snap was booked as it came.
+    fn wiped_try(&mut self, r: &mut PlayRecord) -> Option<TryFlag> {
+        let f = self.try_flag.take()?;
+        if r.kind != PlayType::NoPlay {
+            self.stats.book_flags(r);
+            r.kind = PlayType::NoPlay;
+            r.call = TWO_TRY_FLAG.into();
+            r.nullified = true;
+            if f.side.is_some() {
+                r.why.push_str(" The try is played again.");
+            }
+        }
+        Some(f)
+    }
+
+    /// The defense's foul on a try that scored, where the book lets it go
+    /// with the points (`fouls::try_carry`): the biggest one, on the kickoff
+    /// or the other side's overtime series. With nothing left to play, or
+    /// under a book that gives none, it stays declined.
+    fn carry_try_foul(&mut self, team: usize, later: Option<live::TdFoulLater>, r: &mut PlayRecord) {
+        let Some(later) = later else { return };
+        let (book, year) = (self.s.rules.foul_book(), self.s.rules.year);
+        let yards = |kind| fouls::penalty(book, year, kind, 1, false).yards;
+        let Some(k) = (0..r.penalties.len())
+            .filter(|&k| {
+                let p = &r.penalties[k];
+                p.1 == 1 - team && !p.4 && fouls::try_carry(book, p.0) && yards(p.0) > 0.0
+            })
+            .max_by(|&a, &b| yards(r.penalties[a].0).total_cmp(&yards(r.penalties[b].0)))
+        else {
+            return;
+        };
+        let (kind, _, id, ..) = r.penalties[k];
+        let y = yards(kind);
+        (r.penalties[k].3, r.penalties[k].4) = (y, true);
+        let to = match later {
+            live::TdFoulLater::Kickoff => {
+                self.kick_back -= y;
+                "marked off on the kickoff".to_string()
+            }
+            live::TdFoulLater::Series => {
+                self.series_back += y;
+                format!("the other team's series starts {y:.0} yards farther back")
+            }
+        };
+        self.edge_hit(1 - team, id, -1.0);
+        r.why = format!("{} {} on #{id}, {to}.", r.why, kind.name());
+    }
+
+    /// The extra point. The fouls at its snap (EG5, item 21): before it, the
+    /// kicking side's put it 5 yards back, the other side's half the
+    /// distance closer; a man offside as the ball is snapped is a foul of
+    /// the kick itself, ruled on with the rush's. After a few flags the kick
+    /// goes off clean.
+    fn try_kick(&mut self, t: &mut Try) -> bool {
+        let team = t.team;
+        let d = 1 - team;
+        let (book, year) = (self.s.rules.foul_book(), self.s.rules.year);
+        let dist = t.from[1] + kick_add();
+        let (k, _, _, wall, rush) = self.fg_units(team);
+        let flagged = t.flags < TRY_FLAGS;
+        let flag = if flagged { self.kick_snap_foul(KickSnap::Try, &wall, &rush, k) } else { None };
+        let at_snap = match flag {
+            Some(SnapFlag::Dead(f)) => {
+                let yards = fouls::penalty(book, year, f.kind, f.side, false).yards;
+                let next = fouls::try_spot(t.from[1], yards, f.side == 1);
+                let y = (next - t.from[1]).abs();
+                let mut r = self.new_record(PlayType::NoPlay);
+                r.call = KICK_TRY.into();
+                r.penalties.push((f.kind, if f.side == 0 { team } else { d }, f.player, y, true));
+                r.yards = t.from[1] - next;
+                r.why = format!("{} on #{} before the try's snap.", f.kind.name(), f.player);
+                self.stats.book(&r);
+                self.stats.plays.push(r);
+                let f = TryFlag { side: Some(f.side), kind: f.kind, player: f.player, yards, from: next };
+                self.next_try(t, &f, false);
+                return true;
+            }
+            Some(SnapFlag::Live(f)) => Some(f),
+            None => None,
+        };
+        let mut r = self.new_record(PlayType::ExtraPoint);
+        let (fg, mut live) = self.kick(team, dist, 0.1, &mut r);
+        let flags: Vec<Foul> =
+            if flagged { at_snap.into_iter().chain(fg.fouls.iter().cloned()).collect() } else { Vec::new() };
+        // Only the defense's are drawn on a kick: its biggest is the one
+        // that can play the try again.
+        let yards = |f: &Foul| fouls::penalty(book, year, f.kind, 1, false).yards;
+        let worst = flags.iter().max_by(|a, b| yards(a).total_cmp(&yards(b))).map(|f| TryFlag {
+            side: Some(1),
+            kind: f.kind,
+            player: f.player,
+            yards: yards(f),
+            from: fouls::try_spot(t.from[1], yards(f), true),
+        });
+        let ran_in = live.as_ref().is_some_and(|b| matches!(b.end, LooseEnd::Touchdown(0)));
+        if let Some(f) = worst.filter(|_| !ran_in) {
+            // A good kick stands unless he takes it off to go for two.
+            let was = (t.scrimmage, t.from);
+            let off = !fg.made || self.next_try(t, &f, true);
+            if self.paused {
+                return false;
+            }
+            if off {
+                if let Some(b) = live.as_mut() {
+                    self.blocked_notes(team, b, &mut r);
+                }
+                for g in flags.iter().filter(|g| (g.kind, g.player) != (f.kind, f.player)) {
+                    r.penalties.push((g.kind, d, g.player, 0.0, false));
+                }
+                let y = was.1[1] - f.from;
+                r.penalties.push((f.kind, d, f.player, y, true));
+                self.edge_hit(d, f.player, -1.0);
+                r.kind = PlayType::NoPlay;
+                r.call = KICK_TRY_FLAG.into();
+                r.nullified = true;
+                r.kick_distance = 0.0;
+                r.kick_good = false;
+                r.blocked = false;
+                r.recovered = None;
+                r.return_yards = 0.0;
+                r.tacklers.clear();
+                r.missed_tackles.clear();
+                r.yards = y;
+                let flag = format!("Flag on the try: {} on #{}, {y:.0} yards", f.kind.name(), f.player);
+                r.why = match (fg.made, r.why.is_empty()) {
+                    (true, _) => format!("{flag}. The good kick comes off to go for two."),
+                    (_, true) => format!("{flag}, and the try is played again."),
+                    _ => format!("{} {flag}, and the try is played again.", r.why),
+                };
+                self.stats.book(&r);
+                self.stats.plays.push(r);
+                if !fg.made {
+                    self.next_try(t, &f, false);
+                }
+                return true;
+            }
+        }
+        if let Some(b) = &mut live {
+            self.blocked_try(team, b, &mut r);
+        }
+        if fg.made {
+            self.add_points(team, 1);
+        }
+        r.penalties.extend(flags.iter().map(|f| (f.kind, d, f.player, 0.0, false)));
+        if fg.made || ran_in {
+            self.carry_try_foul(team, t.later, &mut r);
+        }
+        self.stats.book(&r);
+        self.stats.plays.push(r);
+        false
+    }
+
+    /// What the scoring side does after a flag on its try, from where the
+    /// foul leaves each kind: go for two or kick, or with a good kick
+    /// (`good`) keep the point. The coach's pick reads the spots and the
+    /// score (`calling::try_next`) on a keyed draw, so no other play moves;
+    /// yours stops the game for you. Returns whether there is another try.
+    fn next_try(&mut self, t: &mut Try, f: &TryFlag, good: bool) -> bool {
+        let team = t.team;
+        let was_two = t.scrimmage;
+        let mut from = t.from;
+        if let Some(side) = f.side {
+            from = from.map(|x| fouls::try_spot(x, f.yards, side == 1));
+            from[!was_two as usize] = f.from;
+            // One spot for both (college, high school, the NFL to 2014):
+            // the ball is where the foul left it, whatever comes next.
+            if self.rules().xp_from == self.rules().two_point_from && t.pick {
+                from = [f.from; 2];
+            }
+        }
+        t.flags += 1;
+        // Fouls by both sides play the same try again; the other leagues
+        // always do.
+        if !t.pick {
+            t.from = from;
+            return !good;
+        }
+        let level = self.s.rules.level;
+        let theirs = f.side == Some(1);
+        let carry =
+            t.later.filter(|_| good && fouls::try_carry(self.s.rules.foul_book(), f.kind)).map(|l| (f.yards, l));
+        let mut next = if f.side.is_none() {
+            if was_two { calling::TryNext::Two } else { calling::TryNext::Kick }
+        } else {
+            let (p, s) = self.try_state(team, t.later);
+            let worth = |pts: f64, make: f64, back: f64| super::win_chance::after_try(&p, &s, pts, make, back);
+            let back = carry.map_or(0.0, |c| self.back_worth(Some(c.1), c.0));
+            let kick = self.make_from(team, from[1] + kick_add(), 0.0);
+            let w = [
+                (good && t.only != Some(true)).then(|| worth(1.0, 1.0, back)),
+                (t.only != Some(false)).then(|| worth(2.0, calling::two_point_from(level, from[0]), 0.0)),
+                (!good && t.only != Some(true)).then(|| worth(1.0, kick, 0.0)),
+            ];
+            let u = crate::world::season::key_uniform(self.s.seed ^ 0x7D_F0_02, (self.n as u64) << 8 | t.flags as u64);
+            let foul = calling::TryFoul { two: was_two, theirs, good, yards: f.yards };
+            calling::try_next(&self.sides[team].team.staff, level, self.rules().nfl_kickoff, foul, w, u)
+                .unwrap_or(calling::TryNext::Two)
+        };
+        self.snap_input = None;
+        self.mark = (false, false, false, String::new());
+        self.td_offer = None;
+        if self.user_is(team) {
+            self.try_offer = Some(live::TryFoulOffer {
+                kind: f.kind,
+                player: f.player,
+                theirs,
+                two: was_two,
+                good,
+                carry,
+                two_from: from[0],
+                kick_from: from[1],
+                staff_keep: next == calling::TryNext::Keep,
+            });
+            match self.ask(Ask::Pat, false) {
+                Some(Input::Pat { two, offense, on_try }) => {
+                    let two = two || t.only == Some(true) && !good;
+                    next = match (two, good) {
+                        (true, _) => calling::TryNext::Two,
+                        (_, true) => calling::TryNext::Keep,
+                        _ => calling::TryNext::Kick,
+                    };
+                    self.snap_input = Some(Input::Pat { two, offense, on_try });
+                }
+                Some(_) => {}
+                None if self.probe == Some(Ask::Pat) => {
+                    // The plays for two from the new spot.
+                    self.x = goal() - from[0];
+                    self.down = 1;
+                    self.togo = from[0];
+                    self.trying = true;
+                    let mut p = self.pending(Ask::Pat);
+                    p.staff_two = next == calling::TryNext::Two;
+                    p.off_options = self.go_options();
+                    self.trying = false;
+                    self.hold(p);
+                    return false;
+                }
+                None => {}
+            }
+            self.try_offer = None;
+        }
+        if next == calling::TryNext::Keep {
+            return false;
+        }
+        t.scrimmage = next == calling::TryNext::Two;
+        t.from = from;
+        true
     }
 
     /// The field goal and try units: the kicker, the long snapper, the
@@ -5212,82 +5516,6 @@ impl<'a> Game<'a> {
         r.fire = kr.notes.fire.clone();
         self.hot_tags(r, o, d);
         self.fire_after(r, o, d, accepted);
-    }
-
-    /// The flags on a try (item 21), the scoring team's pick (only the
-    /// defense's are drawn on a try): a try that scored keeps its point and
-    /// marks the biggest foul off on the next kickoff where the book allows
-    /// it (`fouls::try_carry`), else declines; one that didn't takes the
-    /// biggest foul and kicks again, half the distance to the goal at most.
-    /// Writes the play: booked as a no-play when the try is kicked again,
-    /// with the yards the next one moves up.
-    fn try_flags(
-        &mut self,
-        team: usize,
-        flags: &[Foul],
-        fg: &kicking::FieldGoal,
-        live: Option<&mut kicking::LiveBlock>,
-        dist: f64,
-        r: &mut PlayRecord,
-    ) -> Option<f64> {
-        let d = 1 - team;
-        let book = self.s.rules.foul_book();
-        let year = self.s.rules.year;
-        let yards = |f: &Foul| fouls::penalty(book, year, f.kind, 1, false).yards;
-        let scored = fg.made || live.as_ref().is_some_and(|b| matches!(b.end, LooseEnd::Touchdown(0)));
-        let pick = |ok: &dyn Fn(&Foul) -> bool| {
-            flags
-                .iter()
-                .enumerate()
-                .filter(|(_, f)| ok(f))
-                .max_by(|a, b| yards(a.1).total_cmp(&yards(b.1)))
-                .map(|x| x.0)
-        };
-        if scored {
-            let carry = pick(&|f| fouls::try_carry(book, f.kind));
-            for (k, f) in flags.iter().enumerate() {
-                if carry == Some(k) {
-                    let y = yards(f);
-                    self.kick_back -= y;
-                    r.penalties.push((f.kind, d, f.player, y, true));
-                    self.edge_hit(d, f.player, -1.0);
-                    r.why = format!("{} {} on #{}, marked off on the kickoff.", r.why, f.kind.name(), f.player);
-                } else {
-                    r.penalties.push((f.kind, d, f.player, 0.0, false));
-                }
-            }
-            return None;
-        }
-        let k = pick(&|_| true)?;
-        let f = &flags[k];
-        let y = yards(f).min(0.5 * (dist - kick_add()));
-        if let Some(b) = live {
-            self.blocked_notes(team, b, r);
-        }
-        for (j, g) in flags.iter().enumerate() {
-            if j != k {
-                r.penalties.push((g.kind, d, g.player, 0.0, false));
-            }
-        }
-        r.penalties.push((f.kind, d, f.player, y, true));
-        self.edge_hit(d, f.player, -1.0);
-        r.kind = PlayType::NoPlay;
-        r.call = KICK_TRY_FLAG.into();
-        r.nullified = true;
-        r.kick_distance = 0.0;
-        r.kick_good = false;
-        r.blocked = false;
-        r.recovered = None;
-        r.return_yards = 0.0;
-        r.tacklers.clear();
-        r.missed_tackles.clear();
-        r.yards = y;
-        let flag =
-            format!("Flag on the try: {} on #{}, {y:.0} yards, and the try is kicked again.", f.kind.name(), f.player);
-        r.why = if r.why.is_empty() { flag } else { format!("{} {flag}", r.why) };
-        self.stats.book(r);
-        self.stats.plays.push(r.clone());
-        Some(y)
     }
 
     // ------------------------------------------------------------ scrimmage
@@ -8472,7 +8700,17 @@ impl<'a> Game<'a> {
         let yds = fouls::penalty(self.s.rules.foul_book(), self.s.rules.year, f.kind, f.side, false).yards;
         r.kind = PlayType::NoPlay;
         let team = if f.side == 0 { o } else { 1 - o };
-        if f.side == 0 {
+        if self.trying {
+            // Before a try's snap: the try is still to come, from where the
+            // foul leaves it (`pat`).
+            let from = goal() - self.x;
+            let next = fouls::try_spot(from, yds, f.side == 1);
+            self.try_flag =
+                Some(TryFlag { side: Some(f.side), kind: f.kind, player: f.player, yards: yds, from: next });
+            r.call = TWO_TRY.into();
+            r.yards = from - next;
+            r.penalties.push((f.kind, team, f.player, r.yards.abs(), true));
+        } else if f.side == 0 {
             let y = yds.min(self.x / 2.0);
             self.x -= y;
             self.togo += y;
@@ -8491,10 +8729,14 @@ impl<'a> Game<'a> {
             }
         }
         r.why = format!("{} on #{} before the snap.", f.kind.name(), f.player);
-        if self.running {
+        if self.running && !self.trying {
             self.runoff(team);
         }
-        r.epa = ep_at(self.below_nfl(), self.down, self.togo, goal() - self.x) - r.ep_before;
+        r.epa = if self.trying {
+            0.0
+        } else {
+            ep_at(self.below_nfl(), self.down, self.togo, goal() - self.x) - r.ep_before
+        };
         // Jumped the count hot (coach fire, item 8).
         if matches!(f.kind, FoulKind::Offside | FoulKind::NeutralZone)
             && let Some(i) = self.sides[team].team.players.iter().position(|p| p.id == f.player)
@@ -9046,13 +9288,15 @@ impl<'a> Game<'a> {
         let rules = self.s.rules;
         let play = fouls::Play {
             los,
-            end: res.spot,
+            // The NFL marks every foul on a try from the previous spot.
+            end: if self.trying && rules.foul_book() == fouls::Fouls::Nfl { los } else { res.spot },
             goal: goal(),
             run: matches!(res.result, R::Run | R::Scramble),
             complete: res.result == R::Complete,
             turnover,
             // Whether the ball crossed the line is the ball's, not its man's.
             crossed: matches!(res.result, R::Complete | R::Incomplete | R::Interception) && res.ball_air > 0.0,
+            trying: self.trying,
         };
         let (down, downs, line_to_gain) = (self.down, self.rules().downs(), los + self.togo);
         // A safety to the offense: two points, then the other team's ball
@@ -9108,6 +9352,11 @@ impl<'a> Game<'a> {
             })
             .collect();
         let team_of = |side: usize| if side == 0 { o } else { d };
+        // A try has no down to value: the book says what its fouls do.
+        let on_try = self.trying.then(|| {
+            let fouled: Vec<(usize, fouls::Marked)> = marked.iter().map(|x| (x.0.side, x.1)).collect();
+            fouls::try_ruling(&fouled, scored_td && !turnover)
+        });
         let offsetting = marked.iter().any(|x| x.0.side == 0) && marked.iter().any(|x| x.0.side == 1);
         if offsetting {
             // Both teams fouled: the down is played again from the line.
@@ -9119,6 +9368,38 @@ impl<'a> Game<'a> {
             defense_td = false;
             for (f, ..) in &marked {
                 r.penalties.push((f.kind, team_of(f.side), f.player, 0.0, false));
+            }
+            if on_try.is_some()
+                && let Some((f, ..)) = marked.first()
+            {
+                let from = goal() - los;
+                self.try_flag = Some(TryFlag { side: None, kind: f.kind, player: f.player, yards: 0.0, from });
+            }
+        } else if let Some(ruling) = on_try.filter(|_| !marked.is_empty()) {
+            let (taken, again) = match ruling {
+                fouls::TryRuling::Stands => (None, false),
+                fouls::TryRuling::Off(k) => (Some(k), false),
+                fouls::TryRuling::Again(k) => (k, true),
+            };
+            for (k, (f, m, ..)) in marked.iter().enumerate() {
+                let take = taken == Some(k);
+                let yds = if take { (m.spot - m.from).abs() } else { 0.0 };
+                r.penalties.push((f.kind, team_of(f.side), f.player, yds, take));
+                if !take {
+                    continue;
+                }
+                scored_td = false;
+                turnover = false;
+                defense_td = false;
+                safety = false;
+                new_x = m.spot;
+                replay = true;
+                if again {
+                    let yards = fouls::penalty(rules.foul_book(), rules.year, f.kind, f.side, play.crossed).yards;
+                    let from = goal() - m.spot;
+                    self.try_flag = Some(TryFlag { side: Some(f.side), kind: f.kind, player: f.player, yards, from });
+                }
+                self.edge_hit(team_of(f.side), f.player, -1.0);
             }
         } else if !marked.is_empty() {
             // One team fouled: the other takes the better of the play and the
@@ -9171,8 +9452,10 @@ impl<'a> Game<'a> {
             let yds = fouls::penalty(rules.foul_book(), rules.year, f.kind, 0, false).yards;
             let end = if defense_td { 0.0 } else { new_x };
             let spot = f.at.max(end).min(goal() - 1.0);
-            let pen_x = spot + yds.min((goal() - spot) / 2.0);
-            r.penalties.push((f.kind, d, f.player, pen_x - spot, true));
+            // On a try its two points come off and nothing is marked: the
+            // try is over.
+            let pen_x = if self.trying { spot } else { spot + yds.min((goal() - spot) / 2.0) };
+            r.penalties.push((f.kind, d, f.player, pen_x - spot, !self.trying));
             new_x = pen_x;
             defense_td = false;
             self.edge_hit(d, f.player, -1.0);
@@ -9289,6 +9572,7 @@ impl<'a> Game<'a> {
         // foul stopped a clock that would have run on.
         let fouled: Vec<usize> = r.penalties.iter().filter(|p| p.4).map(|p| p.1).collect();
         if ends.is_none()
+            && !self.trying
             && !play_stops
             && !res.out_of_bounds
             && !turnover
@@ -9332,7 +9616,7 @@ impl<'a> Game<'a> {
                         _ => 0.008,
                     };
                     if u(3) < base * showman {
-                        self.kick_back = 15.0;
+                        self.kick_back += 15.0;
                         r.penalties.push((FoulKind::UnsportsmanlikeConduct, o, id, 15.0, true));
                     }
                 }
@@ -9377,7 +9661,8 @@ impl<'a> Game<'a> {
         // Why (topic 1): the chain that decided it.
         r.why = self.why(&r, &res, label, &call, &dcall, accepted_pen || r.penalties.iter().any(|p| p.4));
         if offsetting {
-            r.why.push_str(" Offsetting fouls: the down is played again.");
+            let what = if self.trying { "try" } else { "down" };
+            r.why.push_str(&format!(" Offsetting fouls: the {what} is played again."));
         } else if foul_safety {
             r.why.push_str(" The foul was in his own end zone: a safety.");
         }
@@ -10145,7 +10430,7 @@ impl<'a> Game<'a> {
             goal_to_go: yl <= 10.0 && self.togo >= yl - 0.01,
             trailing: self.ctl_team() < 2 && self.diff(self.ctl_team()) < 0,
             word: self.your_word_due().is_some(),
-            td_foul: self.td_offer.is_some(),
+            td_foul: self.td_offer.is_some() || self.try_offer.is_some_and(|f| f.theirs || f.two),
             pull: false,
         }
     }
@@ -10253,6 +10538,7 @@ impl<'a> Game<'a> {
             staff_def: None,
             staff_two: false,
             td_foul: self.td_offer.filter(|_| ask == Ask::Pat),
+            try_foul: self.try_offer.filter(|_| ask == Ask::Pat),
             staff_onside: false,
             staff_toss: None,
             staff_challenge: false,
@@ -11242,6 +11528,32 @@ pub(crate) fn one_kickoff(setup: &GameSetup, from: f64) -> PlayRecord {
     g.stats.plays.pop().expect("a kickoff")
 }
 
+/// Tests only: the home side's try after a touchdown in the second quarter,
+/// for two or a kick, under a crew that throws `flags` times the usual
+/// fouls at the snap and in the blocks: the plays, the points it was worth
+/// and the yards marked off on the kickoff.
+#[cfg(test)]
+pub(crate) fn touchdown_try(setup: &GameSetup, two: bool, flags: f64) -> (Vec<PlayRecord>, [i32; 2], f64) {
+    let mut g = bare_game(setup, setup.home, setup.away, 98.0, setup.seed);
+    g.crew = Crew { holding: flags, pass_interference: flags, pre_snap: flags, personal: flags };
+    g.quarter = 2;
+    g.clock = 600.0;
+    g.stats.quarters = vec![[0, 0]; 2];
+    g.stats.team[0].points = 6;
+    let mut t = Try {
+        team: 0,
+        pts: 2,
+        scrimmage: two,
+        from: [g.rules().two_point_from, g.rules().xp_from],
+        pick: true,
+        only: None,
+        later: g.td_foul_later(0),
+        flags: 0,
+    };
+    while g.one_try(&mut t) {}
+    (g.stats.plays.clone(), [g.stats.team[0].points - 6, g.stats.team[1].points], -g.kick_back)
+}
+
 /// A bare game at one spot, for the trace tools.
 fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los: f64, seed: u64) -> Game<'a> {
     let mut g = Game {
@@ -11276,6 +11588,8 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         half_back: None,
         td_foul: None,
         td_offer: None,
+        try_flag: None,
+        try_offer: None,
         series_back: 0.0,
         ot: false,
         ot_round: 0,

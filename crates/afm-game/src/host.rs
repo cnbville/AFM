@@ -205,10 +205,12 @@ fn dispatch(g: &mut Game, cmd: &str, args: &Value) -> Result<Value, String> {
         }
         // After the app followed the Keychain (`ai_key_set`, `ai_key_clear`).
         "host_key_status" => Ok(key_status(g, args)),
-        // Would a fresh process help before this command?
+        // Would a fresh process help before this command? This one, and the
+        // career in it, stays when the file to open won't read: the command
+        // then runs here and says so.
         "host_fresh" => {
             let cmd = args["cmd"].as_str().unwrap_or("");
-            Ok(json!(wants_fresh(g, cmd, &args["args"])))
+            Ok(json!(wants_fresh(g, cmd, &args["args"]) && g.keep_unless_readable(cmd, &args["args"]).is_ok()))
         }
         // The host replaces this game: an autosave still writing is ended,
         // then the process goes, freeing nothing piece by piece.
