@@ -33,6 +33,7 @@
 mod selection;
 mod watch;
 
+pub use selection::news as selection_news;
 pub use watch::watch;
 
 use super::World;

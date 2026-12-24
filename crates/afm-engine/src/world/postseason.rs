@@ -526,18 +526,23 @@ impl World {
 
     /// Whether a team's regular season is over and it waits to be picked for
     /// a bowl or the playoff: an FBS team with the wins for a bowl, or a
-    /// champion on its way to the Celebration Bowl, until selection day.
+    /// champion on its way to the Celebration Bowl, until the picks are made
+    /// on selection day (that afternoon a team left out is done).
     pub fn awaiting_pick(&self, t: usize) -> bool {
         let Some(cs) = self.college.as_ref() else { return false };
         let y = &self.dates;
-        if self.today <= y.selection_day && !picked(cs, t) && celebration(self, cs, t) {
+        // The smaller divisions' fields are set weeks before the bowls.
+        let made = cs.brackets.iter().any(|b| b.division == Division::FBS)
+            || cs.games.iter().any(|g| g.division == Division::FBS && matches!(g.kind, GameKind::Bowl(_)));
+        if made || self.today > y.selection_day {
+            return false;
+        }
+        if celebration(self, cs, t) {
             return true;
         }
         self.programs[t].division == Division::FBS
             && cs.started
             && self.today >= y.fbs_regular_end
-            && self.today <= y.selection_day
-            && !picked(cs, t)
             && !cs.banned.get(t).copied().unwrap_or(false)
             && cs.results.get(t).is_some_and(|r| r.wins >= super::folk::standing::BOWL_WINS)
     }

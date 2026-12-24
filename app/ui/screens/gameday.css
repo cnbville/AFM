@@ -239,6 +239,7 @@ st-table.lv-totals { --st-table-pad: 5px 10px; --st-table-head-pad: 5px 10px; }
 .gp-room { padding-bottom: 40px; }
 .gp-hero { padding: 26px 30px 24px; display: grid; gap: 12px; }
 .gp-hero > * { animation: st-rise .55s var(--ease) both; }
+.gp-named { margin-top: -6px; font-size: 14px; font-weight: 600; color: var(--fg2); }
 .gp-score { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
 .gp-team { display: flex; align-items: center; gap: 14px; cursor: pointer; text-decoration: none; opacity: .72; }
 .gp-team.won { opacity: 1; }

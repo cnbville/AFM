@@ -3053,14 +3053,14 @@ function bracketHtml(b) {
     const s = g.score;
     return [{ team: g.away, score: s ? s[1] : null, won: s && s[1] > s[0] }, { team: g.home, score: s ? s[0] : null, won: s && s[0] > s[1] }];
   };
-  const game = (g) => {
+  const game = (g, round) => {
     const sides = g.sides || pair(g);
     if (g.bye) return `<div class="bk-game bye">${side(sides.find((x) => x.team || x.text !== "Bye"))}<small class="muted">Bye to the next round</small></div>`;
-    const facts = [g.name, g.date, g.where].filter(Boolean).map(esc).join(" · ");
+    const facts = [g.name === round ? "" : g.name, g.date, g.where].filter(Boolean).map(esc).join(" · ");
     const page = g.page != null ? `<a class="link" data-go="game" data-index="${g.page}">game page</a>` : "";
     return `<div class="bk-game">${sides.map(side).join("")}${facts || page ? `<small class="muted">${[facts, page].filter(Boolean).join(" · ")}</small>` : ""}</div>`;
   };
-  const rounds = b.rounds.map((r) => `<div class="bk-round"><div class="st-label">${esc(r.name)}</div>${r.games.map(game).join("") || stEmpty('class="bk-game"', "Not played yet")}</div>`).join("");
+  const rounds = b.rounds.map((r) => `<div class="bk-round"><div class="st-label">${esc(r.name)}</div>${r.games.map((g) => game(g, r.name)).join("") || stEmpty('class="bk-game"', "Not played yet")}</div>`).join("");
   const more = (b.more || []).map((m) => `<h2 class="bk-more">${esc(m.title)}</h2>${bracketHtml(m)}`).join("");
   return `<div class="bracket">${rounds}</div>${more}`;
 }

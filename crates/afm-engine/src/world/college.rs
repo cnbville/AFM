@@ -282,7 +282,9 @@ pub(crate) struct CollegeSeason {
 /// its rivalry series and the academy trophy, so the rosters, stat lines
 /// and polls are let go instead of riding through the whole season. The
 /// games stay (about a megabyte): last season's schedule page reads them
-/// (update 2, lane 6). So does the league pairs' memory (`met`), under one.
+/// (update 2, lane 6). So does the league pairs' memory (`met`), under one,
+/// and the playoff brackets (a few hundred numbers), which the bracket page
+/// and each game's name read (`postseason`).
 pub(crate) fn keep_for_next_year(c: &mut CollegeSeason) {
     c.teams = Vec::new();
     c.coaches = Vec::new();
@@ -2473,7 +2475,7 @@ pub(crate) fn advance_brackets(w: &mut World) {
 }
 
 /// Where a neutral playoff game is played.
-pub(super) fn neutral_site(name: Option<&'static str>, division: Division, season: i32) -> Site {
+pub(crate) fn neutral_site(name: Option<&'static str>, division: Division, season: i32) -> Site {
     if let Some(n) = name
         && let Some(b) = BOWLS.iter().find(|b| b.name == n)
     {
