@@ -786,6 +786,18 @@ fn position_fit(w: &World, k: usize) -> Vec<Value> {
         .collect()
 }
 
+/// How his football ended, for the head of his page: the last line of his
+/// story, and why nobody drafted him when that is said just before it.
+/// None while he plays.
+fn ended(p: &afm_engine::world::Person) -> Option<String> {
+    if p.stage != Stage::Done {
+        return None;
+    }
+    let last = p.notes.last()?.to_string();
+    let why = p.notes.iter().rev().nth(1).filter(|n| n.starts_with("Nobody drafted him."));
+    Some(why.map_or(last.clone(), |n| format!("{n} {last}")))
+}
+
 pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     let mut v = views::player(w, id)?;
     let k = views::person_index(w, id).ok_or("That player is no longer in football.")?;
@@ -849,6 +861,7 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     // Every move that fits him for your seat (minor bugs 62-63).
     v["moves"] = json!(super::moves::player(w, id));
     v["career_story"] = json!(stories);
+    v["ended"] = json!(ended(p));
     // What you changed on him by hand in the editor, for the note at the
     // top of his page (`editor::touched`).
     v["edited"] = afm_engine::world::editor::touched(w, id);

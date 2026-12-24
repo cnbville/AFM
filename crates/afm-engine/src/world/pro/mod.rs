@@ -22,6 +22,7 @@ pub mod money;
 pub mod office;
 pub mod other;
 pub mod owners;
+pub(crate) mod passed_over;
 pub mod role;
 pub mod roles;
 pub mod scouts;
