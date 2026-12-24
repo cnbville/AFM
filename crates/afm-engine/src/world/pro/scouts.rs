@@ -1321,7 +1321,7 @@ fn coming_draft(w: &World) -> i32 {
 /// The clubs that scout now: those that pick in the coming draft (a new
 /// club from the spring before its first draft; trial 9 crashed in 1995
 /// when the Panthers and the Jaguars had a draft but no scouts).
-fn clubs(w: &World) -> Vec<usize> {
+pub(super) fn clubs(w: &World) -> Vec<usize> {
     let draft_year = coming_draft(w);
     (0..w.clubs.len()).filter(|&t| super::super::franchise::active_in(w, t, draft_year)).collect()
 }
@@ -1950,6 +1950,15 @@ pub struct Board {
     /// The job it graded each filed prospect for in its scheme (`roles`).
     #[serde(default)]
     pub role: HashMap<usize, super::roles::Job>,
+    /// The men its doctors failed on their physical, and the ones it took
+    /// off for their character: why they went unpicked (`passed_over`).
+    #[serde(default)]
+    pub failed: HashSet<usize>,
+    /// The men its doctors have a major concern on, failed or not.
+    #[serde(default)]
+    pub worried: HashSet<usize>,
+    #[serde(default)]
+    pub character: HashSet<usize>,
 }
 
 /// Each club's board from its own files (topic 9): its read of each
@@ -2029,6 +2038,7 @@ fn board_from(
                 let mut off: Option<&str> = None;
                 if x.risk >= 2.5 || (flags(p) >= crate::career::PIPELINE.red_flag_discount.dismissed && x.risk >= 1.0) {
                     off = Some("his character");
+                    b.character.insert(i);
                 }
                 if !mins.is_empty() && crate::world::scouting::own::under(w, i, &mins).is_some() {
                     b.dnd.insert(i);
@@ -2036,8 +2046,12 @@ fn board_from(
                 // F23: his injury history as the club's doctors read it.
                 let (cost, fail) = medical_cost(w, t, i, x.visited);
                 g -= cost;
+                if cost >= MAJOR_COST {
+                    b.worried.insert(i);
+                }
                 if fail {
                     off = Some("our doctors fail him");
+                    b.failed.insert(i);
                 }
                 if let Some(why) = off {
                     if ask_first {
@@ -2157,6 +2171,9 @@ fn numbers_lean(w: &World, i: usize) -> f64 {
     0.8 * production + 0.6 * youth + 0.5 * speed
 }
 
+/// The least a major medical concern costs, in grade points.
+const MAJOR_COST: f64 = 3.0;
+
 /// F23: what a club's doctors make of a prospect's body and his injury
 /// record, in grade points, and whether he fails their physical. Every
 /// club's doctors examine the combine's invitees (the combine's medicals)
@@ -2164,7 +2181,9 @@ fn numbers_lean(w: &World, i: usize) -> f64 {
 /// loosely. The club's medical staff sizes the misread, as on your file
 /// (`file::medical_read`). Proposed, not confirmed: a minor concern costs
 /// about a point and a half, a major one three to six (a round or two),
-/// a failed physical takes him off the board.
+/// a failed physical takes him off the board. Only doctors who examined
+/// him can fail him: one read from the records costs the six points at
+/// most.
 fn medical_cost(w: &World, t: usize, i: usize, visited: bool) -> (f64, bool) {
     let p = &w.people[i];
     // Your doctors' recheck counts at your club.
@@ -2182,9 +2201,9 @@ fn medical_cost(w: &World, t: usize, i: usize, visited: bool) -> (f64, bool) {
     let concern = crate::world::scouting::file::medical_truth(p)
         + sd * key_normal(0x3ED2 ^ (t as u64) << 32 ^ w.year as u64, p.player.id as u64);
     if concern >= 2.4 {
-        (6.0, true)
+        (6.0, examined)
     } else if concern >= 1.4 {
-        (3.0 + 3.0 * (concern - 1.4), false)
+        (MAJOR_COST + 3.0 * (concern - 1.4), false)
     } else if concern >= 0.6 {
         (1.0 + 0.6 * (concern - 0.6), false)
     } else {
@@ -2193,14 +2212,18 @@ fn medical_cost(w: &World, t: usize, i: usize, visited: bool) -> (f64, bool) {
 }
 
 /// Draft-day news on the player's side: a slide far below where the public
-/// had him (topic 11) is written on his page.
-pub(crate) fn note_slide(w: &mut World, i: usize, public_rank: usize, pick: u32) {
+/// had him (topic 11) is written on his page, with why when it shows.
+pub(crate) fn note_slide(w: &mut World, boards: &[Board], i: usize, public_rank: usize, pick: u32) {
     if public_rank < 32 && pick as usize > public_rank + 40 {
-        let p = &mut w.people[i];
-        p.note(format!(
+        let mut said = format!(
             "Slid on draft night: the public boards had him {} overall and he went with pick {pick}.",
             public_rank + 1
-        ));
+        );
+        // The ranks are said already: only the doctors and his character.
+        if let Some(why) = super::passed_over::why(w, boards, i, usize::MAX) {
+            said = format!("{said} {why}");
+        }
+        w.people[i].note(said);
     }
 }
 

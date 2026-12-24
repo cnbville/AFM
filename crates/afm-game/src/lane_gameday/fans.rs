@@ -33,7 +33,7 @@ pub(crate) fn feed(w: &World) -> Value {
             std::cmp::Ordering::Less => "loss",
             std::cmp::Ordering::Equal => "tie",
         };
-        let at = if side == 0 { "against" } else { "at" };
+        let at = if side == 0 || w.game_neutral(g) { "against" } else { "at" };
         json!({
             "index": k,
             "label": format!("After the {us}-{them} {word} {at} {}", g.names[1 - side]),
