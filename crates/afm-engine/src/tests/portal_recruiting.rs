@@ -124,9 +124,22 @@ fn he_visits_your_campus_and_the_sit_down_waits_for_you() {
     }
 }
 
+/// Plays entrant `i` down until no other school calls him: worse than the
+/// depth of every school that would (`recruiting::DepthBars`).
+fn unwanted(w: &mut World, mine: usize, i: usize) {
+    for play in (0..=75).rev() {
+        w.people[i].last_performance = Some(play as f64).into();
+        if recruiting::portal_race(w, i).iter().all(|r| r.0 == mine) {
+            return;
+        }
+    }
+    panic!("a school still calls him: {:?}", recruiting::portal_race(w, i));
+}
+
 #[test]
 fn an_offer_he_cant_refuse_decides_him_now() {
     let (mut w, mine, i) = entrant();
+    unwanted(&mut w, mine, i);
     let id = w.people[i].player.id;
     let today = w.today;
     let left = desk::budget(&w, mine).left.max(0.0);
@@ -191,6 +204,7 @@ fn a_recruit_your_offer_satisfies_commits_before_his_wave() {
 #[test]
 fn a_yes_holds_his_place_on_your_roster() {
     let (mut w, mine, a) = entrant();
+    unwanted(&mut w, mine, a);
     let b = enter(&mut w, mine, false);
     // One place left on your roster.
     let season = w.portal_market.as_ref().unwrap().season;
@@ -242,6 +256,7 @@ fn a_playoff_teams_entrant_takes_your_call_once_his_team_is_out() {
     // and your offer's early yes all read that flag as "still playing", so he
     // couldn't be called, visited or say yes until his decision day.
     let (mut w, mine, i) = entrant();
+    unwanted(&mut w, mine, i);
     let id = w.people[i].player.id;
     let today = w.today;
     w.people[i].cal.portal.as_mut().unwrap().held = true;
@@ -567,6 +582,7 @@ fn a_transfer_nobody_else_wants_weighs_your_money_against_waiting() {
         let i = enter(&mut w, mine, false);
         w.people[i].stars = 1;
         w.people[i].camp_stars = 1;
+        unwanted(&mut w, mine, i);
         let id = w.people[i].player.id;
         if desk::portal_offer(&mut w, id, None, None).is_err() {
             continue;
