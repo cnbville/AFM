@@ -24,6 +24,7 @@ pub mod moves;
 pub mod needs;
 pub mod pages;
 pub mod people;
+mod player_money;
 pub mod sky;
 pub mod tables;
 pub mod team_page;

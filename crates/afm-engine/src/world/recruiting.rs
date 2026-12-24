@@ -16,7 +16,7 @@ use super::program::{GradeCat, Program, record_impact};
 use super::season::{key_normal, key_uniform};
 use super::{Alumnus, CommitTiming, Person, Stage, World, division_level, geo};
 use crate::athlete::college_roster;
-use crate::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Moment};
+use crate::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Moment, Period};
 use crate::career::{PIPELINE, Step};
 use crate::player::{Level, PlayingTime};
 use crate::positions::{POSITION_COUNT, Position};
@@ -5294,14 +5294,17 @@ struct VisitDay<'a> {
     junior_officials: bool,
     fall: bool,
     official_day: bool,
-    /// The official weekends left in the juniors' spring window, today's
-    /// included (0 outside it).
-    junior_weekends: u32,
+    /// The official weekends left in the juniors' spring window on each
+    /// division's calendar, today's included (0 outside it).
+    junior_weekends: [u32; DIVISION_COUNT],
     game_day: bool,
     drop_day: bool,
-    junior_day: bool,
+    /// The class today's junior day is for, and the divisions holding one.
+    junior_day: Option<(i32, [bool; DIVISION_COUNT])>,
     home_day: bool,
     fall_officials: bool,
+    /// Each program's recruiting period today, by its own calendar.
+    periods: &'a [Period],
     seed: u64,
     vj: Option<usize>,
     planned: Option<&'a (usize, std::collections::HashSet<u32>)>,
@@ -5332,6 +5335,7 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
         junior_day,
         home_day,
         fall_officials,
+        periods,
         seed,
         vj,
         planned,
@@ -5346,15 +5350,11 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
     {
         return None;
     }
-    if junior_day {
-        // Junior days are for the class signing next (in the spring of
-        // the football year, the juniors).
-        if p.class_of != sign_year {
-            return None;
-        }
+    if let Some((_, holds)) = junior_day.filter(|x| x.0 == p.class_of) {
         let id = p.player.id as u64;
         let pick = p.cal.early_offers.iter().map(|o| o.0).find(|&j| {
             Some(j) != vj
+                && holds[w.programs[j].division as usize]
                 && geo::miles(p.home_state, w.programs[j].state) <= 500.0
                 && !p.cal.visits.iter().any(|v| v.0 == j)
                 && key_uniform(seed ^ 4 ^ j as u64, id) < 0.3
@@ -5400,7 +5400,7 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
         } else {
             let left = OFFICIAL_VISITS.min(offered.len()).saturating_sub(taken);
             let weekends = if d < Date::ymd(season, 9, 1) {
-                junior_weekends
+                offered.iter().map(|&j| junior_weekends[w.programs[j].division as usize]).max().unwrap_or(0)
             } else {
                 super::scouting::services::decision_day(w, i).map_or(1, |e| (d.days_to(e) / 7).max(1) as u32)
             };
@@ -5412,6 +5412,7 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
                 .copied()
                 .filter(|&j| {
                     !yours_set(j)
+                        && periods[j].official_visits()
                         && !p.cal.visits.iter().any(|v| v.0 == j && v.2 == Visit::Official)
                         && (!fall_officials || home_tomorrow.contains(&j))
                 })
@@ -5430,6 +5431,9 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
     }
     if game_day {
         for &j in p.cal.offers.iter().filter(|&&j| home_today.contains(&j) && Some(j) != vj) {
+            if !periods[j].unofficial_visits() {
+                continue;
+            }
             if geo::miles(p.home_state, w.programs[j].state) <= 250.0 && key_uniform(seed ^ 2 ^ j as u64, id) < 0.25 {
                 new.push((j, Visit::Unofficial));
                 break;
@@ -5437,7 +5441,7 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
         }
     }
     if drop_day && senior {
-        for &j in p.cal.offers.iter().filter(|&&j| Some(j) != vj) {
+        for &j in p.cal.offers.iter().filter(|&&j| Some(j) != vj && periods[j].off_campus()) {
             let committed = p.cal.commit.is_some_and(|c| c.0 == j);
             let near = geo::miles(p.home_state, w.programs[j].state) <= 250.0;
             if (near || committed) && key_uniform(seed ^ 3 ^ j as u64, id) < if committed { 0.4 } else { 0.2 } {
@@ -5446,7 +5450,7 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
         }
     }
     if home_day && p.class_of == sign_year {
-        for &j in p.cal.offers.iter().filter(|&&j| Some(j) != vj) {
+        for &j in p.cal.offers.iter().filter(|&&j| Some(j) != vj && periods[j] == Period::Contact) {
             if p.cal.visits.iter().any(|v| v.0 == j && v.2 == Visit::Home) {
                 continue;
             }
@@ -5467,13 +5471,13 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
     (!official.is_empty() || !new.is_empty()).then_some((official, new))
 }
 
-/// The day's recruiting actions (T5.3, T5.4), only where the NCAA period
-/// allows them: official visits on Fridays outside dead periods, for the
+/// The day's recruiting actions (T5.3, T5.4), each only where the school's
+/// own recruiting calendar allows it (`World::period`): official visits on Fridays outside dead periods, for the
 /// class signing next once it may take them (`official_visit_allowed`); in
 /// the fall they go to a program at home that weekend, the way fall
 /// officials are built around home games. Game-day unofficial visits to
 /// nearby programs that offered, and staff drop-ins at high school games in
-/// evaluation weeks, most of all for their own commitments. Proposed, not
+/// the fall's evaluation weeks (contact ones too), most of all for their own commitments. Proposed, not
 /// confirmed: a weekend official visit chance of 12% for a recruit with
 /// offers left to see, 25% for a nearby home game, 20% a week for a drop-in
 /// (40% for a commitment). Head coaches' home visits in the winter contact
@@ -5484,21 +5488,33 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     use crate::calendar::Weekday;
     // Every staff's calls to the recruits it offered (talk facts L6).
     super::folk::reach::ai_calls(w, d);
-    let y = &w.dates;
-    let period = crate::calendar::recruiting_period(y, d);
     let wd = d.weekday();
+    // Nothing happens on a school day or a Sunday outside the winter's home
+    // visits.
+    let winter = matches!(d.month(), 11 | 12 | 1) && wd != Weekday::Sun;
+    if !winter && !matches!(wd, Weekday::Fri | Weekday::Sat) {
+        return;
+    }
+    let y = &w.dates;
+    // Each program's period today (final college pass, piece 3).
+    let periods: Vec<Period> = (0..w.programs.len()).map(|j| w.period(j, d)).collect();
+    let open = |f: fn(Period) -> bool| periods.iter().any(|&p| f(p));
     let fall = (9..=11).contains(&d.month());
-    let official_day = wd == Weekday::Fri && period.official_visits();
-    let game_day = wd == Weekday::Sat && period.unofficial_visits() && fall;
-    let drop_day = wd == Weekday::Fri && period == crate::calendar::Period::Evaluation;
-    // Junior days (part B 34): Saturdays in February and March, juniors
-    // visit the schools that offered them early.
-    let junior_day = wd == Weekday::Sat && d >= y.junior_days.0 && d <= y.junior_days.1;
+    let official_day = wd == Weekday::Fri && open(Period::official_visits);
+    // August's first home games open a campus too.
+    let game_day = wd == Weekday::Sat && (fall || d.month() == 8) && open(Period::unofficial_visits);
+    let drop_day = wd == Weekday::Fri && fall && open(Period::off_campus);
+    // Junior days (part B 34): Saturdays from January to March, juniors
+    // visit the schools that offered them early. January's come before the
+    // football year turns, so its juniors are the class after the one
+    // signing next.
+    let holds = Division::ALL.map(|div| crate::calendar::junior_day(div, d));
+    let junior_day = holds.contains(&true).then(|| (d.year() + 1, holds));
     // Head coaches sit in seniors' living rooms in the winter contact
     // periods (lane 14, D7): their commits and the near prospects they
     // offered, one visit a school.
-    let home_day = period == crate::calendar::Period::Contact && wd != Weekday::Sun && matches!(d.month(), 11 | 12 | 1);
-    if !(official_day || game_day || drop_day || junior_day || home_day) {
+    let home_day = winter && periods.contains(&Period::Contact);
+    if !(official_day || game_day || drop_day || junior_day.is_some() || home_day) {
         return;
     }
     let season = y.season;
@@ -5519,13 +5535,16 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     // The juniors' spring window's official weekends left, today's included.
     let junior_weekends = if official_day && junior_officials && d < Date::ymd(season, 9, 1) {
         let end = Date::ymd(season, 6, 30);
-        (0..)
-            .map(|k| d.add(7 * k))
-            .take_while(|&f| f <= end)
-            .filter(|&f| crate::calendar::recruiting_period(y, f).official_visits())
-            .count() as u32
+        let left = |div: Division| {
+            (0..)
+                .map(|k| d.add(7 * k))
+                .take_while(|&f| f <= end)
+                .filter(|&f| crate::calendar::recruiting_period(div, f).official_visits())
+                .count() as u32
+        };
+        Division::ALL.map(left)
     } else {
-        0
+        [0; DIVISION_COUNT]
     };
     // Your program's visits are the ones you set (lane 10): nobody comes on his own.
     let vj = fo::college::visits_program(w);
@@ -5568,6 +5587,7 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
         junior_day,
         home_day,
         fall_officials,
+        periods: &periods,
         seed,
         vj,
         planned: planned.as_ref(),
@@ -9902,6 +9922,9 @@ fn talks_first(w: &World) -> Option<usize> {
 /// best first; one already on your calendar counts. Each decides the day
 /// after his talk at the earliest. Proposed, not confirmed: six a day on a
 /// window's opening day (its six hours), [`ASKS_A_DAY_AFTER`] a day after.
+/// Asked after the day's last hour for talks (the night your playoff run
+/// ends), the first talks are the next day's. One letter tells you of all
+/// of them (`letters::for_leavers`).
 fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
     // On a window's opening day every one of your men asks today, so the six
     // hours go to the men who mean most to the team (a starter before a
@@ -9924,6 +9947,11 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
             Some(MindCall::Stay | MindCall::Go)
         )
     });
+    let asked_at = w.local(super::folk::scene::step_now(w));
+    let last_hour = super::portal_day::HOURS[super::portal_day::HOURS.len() - 1];
+    let too_late = asked_at.date > today || (asked_at.date == today && asked_at.minute > last_hour);
+    let first = today.add((!hours && too_late) as i32);
+    let mut booked_now: Vec<(usize, u32, Date)> = Vec::new();
     for (k, (i, entered_on, decide_in, why, bar)) in list.into_iter().enumerate() {
         let id = w.people[i].player.id;
         let Some(program) = w.people[i].college else { continue };
@@ -9944,15 +9972,16 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
                 } else {
                     k / ASKS_A_DAY_AFTER
                 };
-                let d = today.add(day as i32);
+                let d = first.add(day as i32);
                 let hour = (hours && k < super::portal_day::HOURS.len()).then(|| super::portal_day::HOURS[k]);
-                super::folk::talks::portal_ask(w, i, d, hour);
+                booked_now.push((i, super::folk::talks::portal_ask(w, i, d, hour), d));
                 d
             }
         };
         let enters = entered_on.max(talk.add(1));
         w.portal_intents.push(Intent { id, program, talk, enters, decide_in, why, bar, entered: entered_on });
     }
+    super::folk::letters::for_leavers(w, &booked_now);
 }
 
 /// A man of yours whose own mind decided to go in a talk (lane MT2): he
@@ -10047,13 +10076,16 @@ pub(crate) fn intents_day(w: &mut World) {
             if let Some(cs) = w.college.as_mut() {
                 cs.out.insert(t.id, "entered the transfer portal");
             }
-            super::folk::post_mine(
+            // Linked, so your desk's letters know the man by it.
+            super::folk::post_mine_about(
                 w,
                 today,
                 Loudness::Small,
                 false,
                 "people: portal",
                 &format!("{link} entered the transfer portal."),
+                None,
+                Some(t.id),
             );
         } else {
             w.people[i].cal.lean_events.push((today, STAYED, 1.0));
@@ -11881,15 +11913,16 @@ fn plays_far_down(w: &World, label: i32, i: usize) -> bool {
 }
 
 /// The days his finalists host him on campus (portal recruiting): up to
-/// three, spread over the days of his window that allow a visit, one
+/// three, spread over the days of his window that allow a visit on his
+/// favorite's calendar (program `j`), one
 /// every other such day at most. Real transfers take two to four visits of
 /// 24 to 48 hours in the days after they enter, none in a dead period.
 /// Proposed, not confirmed.
-fn visit_days(w: &World, e: &super::PortalEntry) -> Vec<Date> {
+fn visit_days(w: &World, e: &super::PortalEntry, j: usize) -> Vec<Date> {
     let mut open = Vec::new();
     let mut d = e.entered.add(1);
     while d <= e.decide_by {
-        if crate::calendar::recruiting_period(&w.dates, d).unofficial_visits() {
+        if w.transfer_period(j, d).unofficial_visits() {
             open.push(d);
         }
         d = d.add(1);
@@ -11913,15 +11946,19 @@ fn finalist_visits(
     skip: Option<usize>,
     yours: Option<(usize, super::folk::case::Case)>,
 ) -> Vec<(usize, Date)> {
-    let days = visit_days(w, e);
     let mut order: Vec<usize> = (0..ranked.len()).filter(|&k| Some(ranked[k].0) != skip).collect();
     order.sort_by(|&a, &b| ranked[b].1.total_cmp(&ranked[a].1).then(ranked[a].0.cmp(&ranked[b].0)));
+    let days = order.first().map_or_else(Vec::new, |&k| visit_days(w, e, ranked[k].0));
     let mut hosts = Vec::new();
     for (n, &k) in order.iter().take(days.len()).enumerate() {
         if days[n] > upto {
             break;
         }
         let (j, _, nil, role, ..) = ranked[k];
+        // Closed at this school that day: another division's calendar.
+        if !w.transfer_period(j, days[n]).unofficial_visits() {
+            continue;
+        }
         ranked[k].1 += finalist_lift(w, i, j, e, role, nil, yours);
         hosts.push((j, days[n]));
     }

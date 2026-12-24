@@ -1,7 +1,7 @@
 //! The clock on the choice (developer's loop lane DL5,
 //! `world/ground/window.rs`): the dates a kid's clock names are the dates
 //! the world plays, for kids found on Ground or not, and your coordinator
-//! writes once when one you value has ten days or fewer.
+//! writes once a week, one list, when ones you value have ten days or fewer.
 
 use crate::calendar::Date;
 use crate::world::combines::{self, Stop};
@@ -126,36 +126,104 @@ fn the_clock_names_the_showcase_the_world_plays() {
 }
 
 #[test]
-fn your_coordinator_writes_once_when_a_valued_kid_has_ten_days() {
-    let (mut w, prog, kids, _, stop) = ready();
-    let d = w.today;
+fn your_coordinator_writes_one_list_a_week_for_the_kids_you_value() {
+    let (mut w, prog, kids, day, stop) = ready();
+    // The combine is on a Sunday and public two days on, so the Monday six
+    // days before it is the list's day.
+    let mon = day.add(-6).on_or_after(crate::calendar::Weekday::Mon);
     let goes: Vec<u32> = kids
         .iter()
         .copied()
         .filter(|&k| times::combine_goes(&w, &w.people[scouting::place(&w, k).unwrap()], &stop))
         .collect();
-    let (valued, plain) = (goes[0], goes[1]);
+    assert!(goes.len() > 5, "{}", goes.len());
+    let (valued, plain, late, last) = (goes[..3].to_vec(), goes[3], goes[4], goes[5]);
+    let memos = |w: &World| -> Vec<crate::world::desk::Mail> {
+        let mails = &w.career.as_ref().unwrap().desk.mails;
+        mails.iter().filter(|m| m.subject.contains("before every staff sees")).cloned().collect()
+    };
+    let public = day.add(2);
     // A lead you were told can play for you is valued; a lead with no claim
     // you never worked isn't.
-    leads::add(&mut w, lead(valued, d, Some(1)));
-    leads::add(&mut w, lead(plain, d, None));
-    let memos = |w: &World| -> Vec<(String, Vec<u32>)> {
-        let mails = &w.career.as_ref().unwrap().desk.mails;
-        mails
-            .iter()
-            .filter(|m| m.subject.contains("before every staff sees him"))
-            .map(|m| (m.subject.clone(), m.ids.clone()))
-            .collect()
-    };
-    window::day(&mut w, prog, d);
+    for &k in &valued {
+        leads::add(&mut w, lead(k, mon, Some(1)));
+    }
+    leads::add(&mut w, lead(plain, mon, None));
+    // Days that can wait for Monday's list do.
+    w.today = mon.add(-1);
+    assert!(public > mon);
+    window::day(&mut w, prog, mon.add(-1));
+    assert!(memos(&w).is_empty(), "Monday's list is in time");
+    w.today = mon;
+    window::day(&mut w, prog, mon);
     let m = memos(&w);
-    println!("{m:?}");
-    assert_eq!(m.len(), 1, "one memo, for the valued kid");
-    assert_eq!(m[0].1, vec![valued], "it opens his page");
-    assert!(m[0].0.contains("7 days"), "{}", m[0].0);
-    // Not again for the same date.
-    w.today = d.add(1);
-    window::day(&mut w, prog, d.add(1));
+    assert_eq!(m.len(), 1, "one memo for the three");
+    println!("{}\n{:#?}\n{:#?}", m[0].subject, m[0].body, m[0].table);
+    let mut ids = m[0].ids.clone();
+    ids.sort_unstable();
+    let mut want = valued.clone();
+    want.sort_unstable();
+    assert_eq!((ids, m[0].count), (want, 3));
+    assert_eq!(m[0].table.len(), 4, "a header and a row a kid");
+    assert!(m[0].table.iter().all(|r| r.len() == m[0].table[0].len()));
+    assert!(m[0].table[1][3].contains(&format!("({} days)", mon.days_to(public))), "{:?}", m[0].table[1]);
+    // Not again for the same date, the day after or on the days that follow.
+    for k in 1..4 {
+        w.today = mon.add(k);
+        window::day(&mut w, prog, mon.add(k));
+    }
     assert_eq!(memos(&w).len(), 1, "once a date");
-    let _ = plain;
+    // Two you find midweek who run before the next Monday's list are told at
+    // once: one memo for both.
+    for k in [late, last] {
+        leads::add(&mut w, lead(k, mon.add(3), Some(1)));
+    }
+    for k in 3..8 {
+        w.today = mon.add(k);
+        window::day(&mut w, prog, mon.add(k));
+    }
+    let m = memos(&w);
+    assert_eq!(m.len(), 2, "{:?}", m.iter().map(|m| (&m.subject, m.date)).collect::<Vec<_>>());
+    assert_eq!((m[1].count, m[1].date), (2, mon.add(3)));
+    // Once he has been seen, his next dates this season are no news.
+    for k in 8..40 {
+        w.today = mon.add(k);
+        window::day(&mut w, prog, mon.add(k));
+    }
+    let of = memos(&w).iter().filter(|m| m.ids.iter().any(|i| valued.contains(i))).count();
+    assert_eq!(of, 1, "told once a season");
+}
+
+/// A kid you find midweek whose camp comes before the next Monday can't
+/// wait for its list.
+#[test]
+fn a_kid_too_late_for_mondays_list_is_told_at_once() {
+    let (mut w, prog, kids, ..) = ready();
+    let camp = Date::nth_weekday(w.today.year(), 6, crate::calendar::Weekday::Sat, 2);
+    let wed = camp.add(-3);
+    w.today = wed;
+    leads::add(&mut w, lead(kids[0], wed, Some(1)));
+    w.scouting.dept.asks.push((kids[0], scouting::Kind::Camp, wed));
+    window::day(&mut w, prog, wed);
+    let mails = &w.career.as_ref().unwrap().desk.mails;
+    let m = mails.iter().find(|m| m.subject.contains("before every staff sees him")).expect("his memo, on Wednesday");
+    assert_eq!((m.ids.clone(), m.date), (vec![kids[0]], wed));
+}
+
+#[test]
+fn one_kid_alone_keeps_his_own_words() {
+    let (mut w, prog, kids, day, stop) = ready();
+    let mon = day.add(-6).on_or_after(crate::calendar::Weekday::Mon);
+    let k = kids
+        .iter()
+        .copied()
+        .find(|&k| times::combine_goes(&w, &w.people[scouting::place(&w, k).unwrap()], &stop))
+        .unwrap();
+    leads::add(&mut w, lead(k, mon, Some(1)));
+    w.today = mon;
+    window::day(&mut w, prog, mon);
+    let mails = &w.career.as_ref().unwrap().desk.mails;
+    let m = mails.iter().find(|m| m.subject.contains("before every staff sees him")).expect("his memo");
+    assert_eq!((m.ids.clone(), m.about, m.table.len()), (vec![k], Some((0, k)), 0));
+    assert!(m.subject.contains(&format!("{} days", mon.days_to(day.add(2)))), "{}", m.subject);
 }
