@@ -151,11 +151,13 @@ fn season(w: &World, year: i32, on: &BTreeMap<u32, u32>) {
         100.0 * cash / n / cap,
         100.0 * rows / n / cap
     );
-    let mut dead: BTreeMap<String, f64> = BTreeMap::new();
+    let mut dead: BTreeMap<String, (f64, usize)> = BTreeMap::new();
     for d in w.clubs.iter().flat_map(|c| &c.dead).filter(|d| d.year == year) {
-        *dead.entry(format!("{:?}", d.why)).or_insert(0.0) += d.amount;
+        let e = dead.entry(format!("{:?}", d.why)).or_default();
+        *e = (e.0 + d.amount, e.1 + 1);
     }
-    let words: Vec<String> = dead.iter().map(|(k, v)| format!("{k} {:.2}%", 100.0 * v / n / cap)).collect();
+    let words: Vec<String> =
+        dead.iter().map(|(k, v)| format!("{k} {:.2}% ({} men)", 100.0 * v.0 / n / cap, v.1)).collect();
     println!("dead money a club, of the cap: {}", words.join(", "));
     if let Some(y) = w.market.years.iter().find(|y| y.year == year) {
         println!(

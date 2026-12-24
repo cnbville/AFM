@@ -13,7 +13,7 @@
 //! club its cap back, and one signed in December cost a whole year.
 
 use super::money::{Contract, vest_day};
-use super::{DeadWhy, ProCareer};
+use super::{DeadWhy, ProCareer, release};
 use crate::calendar::Date;
 use crate::world::World;
 
@@ -43,6 +43,11 @@ pub struct Paid {
     /// a traded man's): the year and its whole pay, which the deal's price a
     /// year is still read from.
     pub part: Option<(i32, f64)>,
+    /// A deal signed once the season had begun: the first part of its
+    /// salary that termination pay covers (`release::late_cover`), less
+    /// what earlier clubs paid of it. None for a deal from before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub late: Option<f64>,
 }
 
 impl Paid {
@@ -130,6 +135,7 @@ impl Contract {
             of: p.of,
             before: dressed.min(u8::MAX as u32) as u8,
             part: p.part,
+            late: p.late.map(|x| (x - p.base).max(0.0)),
             ..Paid::default()
         };
         took
@@ -185,12 +191,14 @@ pub fn in_season(w: &World, deal: &mut Contract, d: Date) {
     y.guaranteed *= share;
     y.injury *= share;
     (y.roster_bonus, y.workout, y.per_game) = (0.0, 0.0, 0.0);
+    let late = Some(y.base * release::late_cover(year).0);
     deal.paid = Paid {
         year,
         checks: gone as u8,
         begun: gone as u8,
         of: all as u8,
         part: Some((year, whole)),
+        late,
         ..Paid::default()
     };
 }
@@ -225,7 +233,7 @@ pub(crate) fn book(w: &mut World, i: usize, t: usize, amount: f64) {
     club_cash(w, t, amount);
 }
 
-fn club_cash(w: &mut World, t: usize, amount: f64) {
+pub(crate) fn club_cash(w: &mut World, t: usize, amount: f64) {
     let year = w.year;
     let Some(club) = w.clubs.get_mut(t) else { return };
     match club.cash.iter_mut().rev().find(|x| x.0 == year) {
@@ -366,6 +374,22 @@ pub(crate) fn settle(w: &mut World, i: usize, d: Date) {
         k.paid = p;
     }
     book(w, i, t, due);
+    offset(w, i, due);
+}
+
+/// A club has paid him `due`: where an older deal's guarantee has offset
+/// language, that much comes off what the club that let him go still owes
+/// him this year (real: the two clubs together pay the guarantee once).
+fn offset(w: &mut World, i: usize, due: f64) {
+    if due <= 0.0 {
+        return;
+    }
+    let (year, id) = (w.year, w.people[i].player.id);
+    for club in w.clubs.iter_mut() {
+        for o in club.owes.iter_mut().filter(|o| o.player == id && o.year == year && o.offsets) {
+            o.credit += due;
+        }
+    }
 }
 
 /// Games on a suspension without pay, the league's or his club's: he is paid
@@ -379,14 +403,24 @@ pub(crate) fn sit_unpaid(w: &mut World, i: usize, games: u32, d: Date) {
 }
 
 /// A club still owes this to a man it let go: his guaranteed salary, paid
-/// on the days it would have been.
+/// on the days it would have been, or his termination pay (`release`).
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Owed {
     pub player: u32,
     pub year: i32,
     pub amount: f64,
-    /// The season's checks it is settled for.
+    /// The season's checks it is settled for (termination pay: the checks
+    /// gone by when he was let go).
     pub checks: u8,
+    /// His deal had offset language: pay from his next club comes off it.
+    #[serde(default)]
+    pub offsets: bool,
+    /// Pay from his next club not yet taken off.
+    #[serde(default)]
+    pub credit: f64,
+    /// Termination pay, not guaranteed salary.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub term: Option<release::Term>,
 }
 
 /// The morning's payroll: every man under contract, then the men let go
@@ -398,22 +432,42 @@ pub(crate) fn day(w: &mut World, d: Date) {
         for i in w.clubs[t].roster.clone() {
             settle(w, i, d);
         }
-        if gone == 0 || w.clubs[t].owes.is_empty() {
+    }
+    if gone == 0 {
+        return;
+    }
+    release::signed_back(w);
+    for t in 0..w.clubs.len() {
+        if w.clubs[t].owes.is_empty() {
             continue;
         }
         let mut due: Vec<(u32, f64)> = Vec::new();
+        let mut off: Vec<(u32, f64)> = Vec::new();
         w.clubs[t].owes.retain_mut(|o| {
+            // Termination pay waits for his claim (`release::claim_day`).
+            if o.term.is_some() {
+                return o.year >= year;
+            }
             if o.year == year && (o.checks as usize) < gone {
                 let part = o.amount * (gone - o.checks as usize) as f64 / (all - o.checks as usize) as f64;
                 o.amount -= part;
                 o.checks = gone as u8;
-                due.push((o.player, part));
+                // What his next club paid him comes off it.
+                let cut = part.min(o.credit);
+                o.credit -= cut;
+                if cut > 0.0 {
+                    off.push((o.player, cut));
+                }
+                due.push((o.player, part - cut));
             }
             // A past season's is paid up; a later one's waits.
             o.year > year || o.year == year && gone < all
         });
         for (id, part) in due {
             pay_owed(w, t, id, part);
+        }
+        for (id, cut) in off {
+            w.clubs[t].credit_offset(year, cut, id);
         }
     }
 }
@@ -435,13 +489,20 @@ pub(crate) fn owed_now(w: &mut World, i: usize) {
             continue;
         }
         let mut sum = 0.0;
+        let mut term = None;
         w.clubs[t].owes.retain(|o| {
             if o.player == id {
-                sum += o.amount;
+                match o.term {
+                    Some(x) => term = Some((o.amount, x.week)),
+                    None => sum += o.amount,
+                }
             }
             o.player != id
         });
         book(w, i, t, sum);
+        if let Some((amount, week)) = term {
+            release::claimed(w, i, t, amount, week);
+        }
     }
 }
 
@@ -461,7 +522,15 @@ pub(crate) fn owe(w: &mut World, i: usize, t: usize, k: &Contract, d: Date) {
             now += amount;
         } else {
             let checks = if y == year { checks } else { 0 };
-            w.clubs[t].owes.push(Owed { player: id, year: y, amount, checks });
+            w.clubs[t].owes.push(Owed {
+                player: id,
+                year: y,
+                amount,
+                checks,
+                offsets: k.offsets,
+                credit: 0.0,
+                term: None,
+            });
         }
     }
     book(w, i, t, now);
@@ -613,6 +682,7 @@ fn under_way(w: &mut World, trades: &std::collections::HashMap<u32, Vec<(Date, i
                 y.injury *= share;
                 (y.roster_bonus, y.workout, y.per_game) = (0.0, 0.0, 0.0);
                 (p.checks, p.begun, p.part) = (at as u8, at as u8, Some((year, whole)));
+                p.late = Some(y.base * release::late_cover(year).0);
             }
             k.paid = p;
         }
