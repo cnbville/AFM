@@ -94,7 +94,7 @@ fn goes(w: &World, prog: usize, stop: &Stop) -> Option<u32> {
     if !combines::may_attend(w, prog, d) || areas::trip(areas::campus(w, prog), stop.place()).flight() {
         return None;
     }
-    if road::window(w, d).and_then(|win| road::left(w, prog, win)) == Some(0) {
+    if road::window(w, prog, d).and_then(|win| road::left(w, prog, win)) == Some(0) {
         return None;
     }
     super::satellite::men_for(w, prog, area(stop), 3)
@@ -110,7 +110,7 @@ fn area(stop: &Stop) -> u16 {
 /// His day out counts as any other on the road (one evaluation day in the
 /// spring's window).
 fn out(w: &mut World, prog: usize, man: usize, stop: &Stop) {
-    let spring = road::window(w, stop.date) == Some(Window::Spring);
+    let spring = road::window(w, prog, stop.date) == Some(Window::Spring);
     if spring && road::pool(w, prog, Window::Spring).is_some() {
         let season = w.dates.season;
         if w.scouting.dept.eval_days.0 != season {

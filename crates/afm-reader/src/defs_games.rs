@@ -3851,7 +3851,7 @@ pub const PANELS: &[Panel] = &[
         area: "G22",
         title: r#"College awards by year"#,
         kind: "table",
-        note: r#"Every award winner (Heisman, O'Brien, Walker, Biletnikoff, Mackey, Outland, Butkus, Thorpe, Groza) with his position, his book season that year and the number of All-America and all-conference picks in his career. Awards are picked from the development step's season performance, so the line shows whether they match the stats."#,
+        note: r#"Every award winner (Heisman, O'Brien, Walker, Biletnikoff, Mackey, Outland, Butkus, Thorpe, Groza) with his position, his book season that year and the number of All-America and all-conference picks in his career. Awards are picked on the season's stat line and film (the stand-in's years on the development step's performance), so the line should match."#,
         sql: r#"WITH aw AS (SELECT a._0 AS year, a._1 AS award, h._key AS id, h.name, h.pos FROM stats__honors__awards a JOIN stats__honors h ON h._row = a._parent)
      SELECT aw.year, aw.award, aw.name, aw.id, aw.pos, COALESCE(p.real_name, p.fictional_name) AS program, s.games,
             CASE WHEN aw.pos = 'QB' THEN COALESCE(json_extract(s.s, '$[' || (SELECT _row FROM engine_stats WHERE key = 'PassYds') || ']'), 0) || ' pass yds, ' || COALESCE(json_extract(s.s, '$[' || (SELECT _row FROM engine_stats WHERE key = 'PassTd') || ']'), 0) || ' TD' WHEN aw.pos = 'RB' THEN COALESCE(json_extract(s.s, '$[' || (SELECT _row FROM engine_stats WHERE key = 'RushYds') || ']'), 0) || ' rush yds, ' || COALESCE(json_extract(s.s, '$[' || (SELECT _row FROM engine_stats WHERE key = 'RushTd') || ']'), 0) || ' TD'
@@ -3872,7 +3872,7 @@ pub const PANELS: &[Panel] = &[
         area: "G22",
         title: r#"All-Americans and their stats"#,
         kind: "table",
-        note: r#"Each first-team All-American by year and division with his position and his book season. All-America teams take 25 a division (QB, 2 RB, 3 WR, TE, 5 OL, 4 DL, 3 LB, 4 DB, K, P)."#,
+        note: r#"Each first-team All-American by year and division with his position and his book season. A first team is 27 men (QB, 2 RB, 3 WR, TE, 5 OL, 4 DL, 3 LB, 5 DB, K, P, a returner), 25 without the fifth back and the returner in seasons from an older version. Every honor team a man made, second and third teams, leagues and junior colleges too, is in stats__honors__named."#,
         sql: r#"SELECT x._0 AS year, x._1 AS division, h.pos, h.name, h._key AS id, COALESCE(p.real_name, p.fictional_name) AS program, s.games,
             COALESCE(json_extract(s.s, '$[' || (SELECT _row FROM engine_stats WHERE key = 'SnapsOff') || ']'), 0) + COALESCE(json_extract(s.s, '$[' || (SELECT _row FROM engine_stats WHERE key = 'SnapsDef') || ']'), 0) AS snaps, ROUND(1.0 * COALESCE(json_extract(s.s, '$[' || (SELECT _row FROM engine_stats WHERE key = 'GradeSum') || ']'), 0) / NULLIF(COALESCE(json_extract(s.s, '$[' || (SELECT _row FROM engine_stats WHERE key = 'Graded') || ']'), 0), 0), 3) AS "grade a play"
        FROM stats__honors__all_america x JOIN stats__honors h ON h._row = x._parent LEFT JOIN stats__seasons s ON s.id = h._key AND s.year = x._0
