@@ -158,7 +158,11 @@ fn a_league_reads_its_own_men() {
     let mut teams: Vec<GameTeam> =
         (0..8).map(|k| synthetic_team(&format!("T{k}"), level, 0.0, OffScheme::WestCoast, 40 + k)).collect();
     for t in teams.iter_mut() {
+        // The level's typical starter at back, but 15 points faster.
         for p in t.players.iter_mut().filter(|p| p.position == crate::positions::Position::RB) {
+            for a in Attr::ALL {
+                p.attrs.set(a, crate::game::synthetic::typical_starter(level, p.position, a));
+            }
             p.attrs.set(Attr::Speed, p.attrs.get(Attr::Speed) + 15.0);
         }
     }
@@ -224,6 +228,26 @@ fn a_league_rides_with_the_team() {
     assert_eq!(r, roster_fit::reference(level, Slot::Qb, 0));
     assert_eq!(old.weight_at(crate::positions::Position::LB), None);
     assert_eq!(old.hitter_at(crate::spots::Spot::FS), None);
+}
+
+/// A league's safeties are read about the level's typical safety, and a save
+/// from before he was a world's starter (2026-12-23) holds two numbers about
+/// the old man: they read as none, so nobody on that season's teams is a
+/// hitter or a cover man only because the save is older.
+#[test]
+fn a_league_read_about_the_old_typical_safety_is_no_read() {
+    use crate::spots::Spot;
+    let level = Level::NFL;
+    let teams: Vec<GameTeam> =
+        (0..4).map(|k| synthetic_team(&format!("T{k}"), level, 0.0, OffScheme::WestCoast, 60 + k)).collect();
+    let league = crate::game::league_men(&teams.iter().collect::<Vec<_>>(), level);
+    let mut saved = serde_json::to_value(&league).unwrap();
+    let back: roster_fit::LeagueMen = serde_json::from_value(saved.clone()).unwrap();
+    assert!(back.hitter_at(Spot::FS).is_some() && back.hitter_at(Spot::FS) == league.hitter_at(Spot::FS));
+    assert!(back.hitter_at(Spot::SS).is_some() && back.hitter_at(Spot::SS) == league.hitter_at(Spot::SS));
+    saved["hit"].as_array_mut().unwrap().truncate(2);
+    let old: roster_fit::LeagueMen = serde_json::from_value(saved).unwrap();
+    assert_eq!((old.hitter_at(Spot::FS), old.hitter_at(Spot::SS)), (None, None));
 }
 
 /// The defense's body reads sit about the league's own men too: a league

@@ -13,10 +13,12 @@
 //! at each position are rated (`Room`), with the men of the class nearest
 //! that rating.
 //!
-//! The engine's own reference men (`synthetic::typical` and the rest) stay
-//! where they were: they are part of how a career's games play.
+//! The engine's own reference men (`synthetic::typical` and the rest) are
+//! measured on this league's kind of teams (`typical_league`) and kept in
+//! `crates/afm-engine/data/typical_men.csv`: a career's games read them, so
+//! the file changes only with an engine lane that measures again.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 
 use afm_engine::Rng;
 use afm_engine::attributes::Attr;
@@ -69,8 +71,12 @@ fn classes(level: Level) -> (usize, usize) {
 }
 
 fn pool(level: Level) -> Pool {
+    pool_of(level, classes(level))
+}
+
+/// The pool out of `n` classes of `size` boys.
+fn pool_of(level: Level, (n, size): (usize, usize)) -> Pool {
     let mut out: Pool = std::array::from_fn(|_| Vec::new());
-    let (n, size) = classes(level);
     for c in 0..n {
         watch_cohort(CohortOptions::new(size, format!("test-league-{c}").as_str()), &mut |l| {
             // High school varsities dress few freshmen; nobody else sits a
@@ -241,7 +247,17 @@ fn pick<'a>(men: &'a [Man], target: f64, taken: &mut Vec<u32>, rng: &mut Rng) ->
 /// A team of the test league with its players as people (`people[i]` is
 /// `team.players[i]`). `quality` moves every man's rating.
 fn team(name: &str, level: Level, quality: f64, scheme: OffScheme, seed: u32) -> (GameTeam, Vec<Player>) {
-    let pool = &*POOLS[slot(level)];
+    team_from(&POOLS[slot(level)], name, level, quality, scheme, seed)
+}
+
+fn team_from(
+    pool: &Pool,
+    name: &str,
+    level: Level,
+    quality: f64,
+    scheme: OffScheme,
+    seed: u32,
+) -> (GameTeam, Vec<Player>) {
     let mut rng = Rng::new(seed);
     let mut raw = Vec::new();
     let mut taken = Vec::new();
@@ -313,8 +329,9 @@ fn settle(t: &mut GameTeam, level: Level, rng: &mut Rng) {
 /// and schemes, each reading its men about this league's typical ones, as a
 /// world's teams do.
 ///
-/// `AFM_OLD_LEAGUE=1` gives the league scaled off the elite shapes instead,
-/// for numbers measured on it before 2026-12-23.
+/// `AFM_OLD_LEAGUE=1` gives the league scaled off the elite shapes instead.
+/// The engine reads those men about a world's typical starter since
+/// 2026-12-23, so it no longer gives a number from before then back.
 pub fn test_league_people(level: Level, n: usize, seed: u32) -> Vec<(GameTeam, Vec<Player>)> {
     if old() {
         return synthetic_league_people(level, n, seed);
@@ -335,6 +352,31 @@ pub fn test_league_people(level: Level, n: usize, seed: u32) -> Vec<(GameTeam, V
     }
     league
 }
+
+/// The teams the engine's typical men are measured on
+/// (`game::synthetic::Typical`, `league_check typical`), and the men up
+/// next behind them for the value tables (`fit::worth`, `fit::tables`): the
+/// test league's own kind, `TYPICAL_TEAMS` of them out of more classes than
+/// the test league draws on. Two classes send a handful of men up to an NFL
+/// starting tackle's rating, so a mean over them is those few men's. Made
+/// once a run: high school in seconds, the NFL in a few minutes.
+pub fn typical_league(level: Level) -> &'static [GameTeam] {
+    static TEAMS: [OnceLock<Vec<GameTeam>>; 5] = [const { OnceLock::new() }; 5];
+    TEAMS[slot(level)].get_or_init(|| {
+        let (n, size) = classes(level);
+        let pool = pool_of(level, (if level == Level::NFL { 24 } else { 3 * n }, size));
+        let mut rng = Rng::new(0x7E_1CA1);
+        (0..TYPICAL_TEAMS)
+            .map(|k| {
+                let q = rng.normal(0.0, chart(level).team);
+                let s = rng.weighted(chart(level).schemes);
+                team_from(&pool, "Typical", level, q, s, 0x7E_1CA1 + k as u32 * 7919).0
+            })
+            .collect()
+    })
+}
+
+pub const TYPICAL_TEAMS: usize = 512;
 
 /// `test_league_people`'s teams alone.
 pub fn test_league(level: Level, n: usize, seed: u32) -> Vec<GameTeam> {

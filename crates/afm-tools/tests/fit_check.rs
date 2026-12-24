@@ -275,17 +275,21 @@ fn the_value_tables_machines_sums_add_up() {
 fn the_starters_spread_reads_the_typical_starters() {
     // Lane VM2: `worth::spreads` reads the men who hold the value tables'
     // jobs on the league and depth charts the engine's typical men come
-    // from, so its means are the typical man's at each of those places.
+    // from, so its means are the typical man's at each of those places. The
+    // men come out of the class sim, so a lane that changes how boys are made
+    // or grow moves them off the file; past 3 points the file is stale
+    // (`league_check typical` measures it again, and the engine with it).
     use afm_engine::game::synthetic::typical_at;
     use afm_tools::fit::worth::{Input, job_men, spreads};
+    use afm_tools::league::TYPICAL_TEAMS;
     let rows = spreads(Level::HS);
     let mut rated = 0;
     for r in &rows {
         let k = job_men(r.pos);
-        assert!(r.sd >= 0.0 && r.men == 64 * k, "{:?} {}: {} men", r.pos, r.input.name(), r.men);
+        assert!(r.sd >= 0.0 && r.men == TYPICAL_TEAMS * k, "{:?} {}: {} men", r.pos, r.input.name(), r.men);
         if let Input::Rating(a) = r.input {
             let t = (0..k).map(|d| typical_at(Level::HS, r.pos, d).0[a.index()]).sum::<f64>() / k as f64;
-            assert!((r.mean - t).abs() < 1e-6, "{:?} {a:?}: {} against {t}", r.pos, r.mean);
+            assert!((r.mean - t).abs() < 3.0, "{:?} {a:?}: {} against {t}", r.pos, r.mean);
             rated += 1;
         }
     }
