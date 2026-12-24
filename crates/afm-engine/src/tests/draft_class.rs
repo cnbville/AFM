@@ -163,8 +163,9 @@ fn a_playoff_teams_men_hold_until_their_own_day() {
 /// after it has nobody climbing or falling against the one before.
 #[test]
 fn a_man_new_to_the_boards_climbed_nothing() {
-    let w = world();
+    let mut w = world();
     let read = w.dates.fbs_regular_end.add(1);
+    w.today = read;
     let (fall, first) = ((read.add(-20), Vec::new()), (read.add(2), Vec::new()));
     assert!(public::board_before(&w, &fall, read).is_none(), "the same evening");
     assert!(public::board_before(&w, &fall, read.add(2)).is_none());
