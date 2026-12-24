@@ -434,8 +434,10 @@ fn drop_marked(t: &mut Turn, gone: &[usize], reached: &mut [Vec<usize>]) {
 ///
 /// Someone on your staff, your boss, an agent can't check everything you
 /// say (`Turn::unseen`): that point counts times his trust in you, and it
-/// never moves him past that share of the most a line can (`CAP_UP`), true
+/// never moves him past that share of the most a line can (`most`), true
 /// or not. The world keeps no mood for them, so the point is trust alone.
+/// And warm words with no fact behind them never do all a line can
+/// (`words_alone`).
 /// `counted` are the facts already weighed on the money (`money`), said to
 /// his agent: they move the number, not his trust. `from` is where the
 /// line's own sized hits start.
@@ -490,7 +492,7 @@ pub fn one_on_one(
                         sz.mood = 0.0;
                     }
                     if verdict == Verdict::Trust {
-                        sz.trust = (sz.trust * trust).min(super::super::office::CAP_UP * trust);
+                        sz.trust = (sz.trust * trust).min(most(him) * trust);
                         sz.mood *= trust;
                     } else if open.times(&h) > 0 {
                         verdict = Verdict::Made;
@@ -520,6 +522,37 @@ pub fn one_on_one(
         t.argued.push(Argued { fact: st.clone(), want: k, verdict, moved: Moved::Nothing, hit, reached: None });
     }
     drop_marked(t, &gone, &mut []);
+    if !yours {
+        words_alone(him, from, t);
+    }
+}
+
+/// The most one line moves the trust of anyone but a player, up: twice what
+/// reads as landed with him (`hits::landed_bars`, half of it).
+fn most(him: Them) -> f32 {
+    2.0 * hits::landed_bars(him).0
+}
+
+/// Warm words on his wants with no fact behind them, held to what they are
+/// worth against a true one (one part in `ARGUED` of the most a line can
+/// do for him). A line's cap is small for these people, and the warm words
+/// on his first want alone reached it, so a true fact had no room to count
+/// for more.
+fn words_alone(him: Them, from: usize, t: &mut Turn) {
+    let bare: Vec<usize> = (from..t.hits.len())
+        .filter(|&j| {
+            let h = &t.hits[j].hit;
+            h.on == him && wording(h.how) && matches!(h.item, Item::Want(_)) && t.hits[j].trust > 0.0
+        })
+        .filter(|&j| !t.argued.iter().any(|a| a.hit == Some(j)))
+        .collect();
+    let sum: f32 = bare.iter().map(|&j| t.hits[j].trust).sum();
+    let hold = most(him) / ARGUED;
+    if sum > hold {
+        for j in bare {
+            t.hits[j].trust *= hold / sum;
+        }
+    }
 }
 
 /// Each argument in a line to a room of your players (lane WA4), before
