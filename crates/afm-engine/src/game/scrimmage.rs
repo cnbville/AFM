@@ -10582,6 +10582,24 @@ fn told(sim: &Sim, d: usize, r: usize) -> f64 {
     x * if x > 0.0 { 1.0 + knows } else { 1.0 - knows }
 }
 
+/// Where a zone defender plays receiver `r`, and the way he takes him to be
+/// going, when he reads him `lead` seconds ahead (below nothing, behind)
+/// and was `told` his route: he reads the break that much sooner, and on
+/// the straight part he stays where he always plays it, as a man defender's
+/// mirror does. Told wrong, he goes on the old way that much longer.
+/// (Reading the straight part sooner too ran a deep man five yards deeper
+/// and opened the curl and the dig in front of him.)
+fn read_told(sim: &Sim, trail: &Trails, r: usize, lead: f64, told: f64) -> (V2, V2) {
+    let at = lead + told;
+    let (p, v) = if at < 0.0 && trail.ticks > 0 {
+        trail.at(trail.ticks - 1 - ((-at / DT).round() as usize).min(trail.ticks - 1), r)
+    } else {
+        let (p, dir) = route_ahead(sim, r, at.max(0.0));
+        (p, dir.scale(sim.agents[r].vel.len()))
+    };
+    (p - v.scale(told), v)
+}
+
 /// The plays the defense was told to expect (`repeat::watch`): how much
 /// sooner it reads each receiver's route, and the help that shades to where
 /// the play has hurt it. The deep man nearest the receiver who did it leans
@@ -10765,8 +10783,11 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 // (`zone_stem`): the deep man reads his route that much less
                 // far ahead, or a beat behind him, where the man was and the
                 // way he was going then, not his break since.
-                let lead_r = if deep { lead - zone_stem(sim, i, r) + told(sim, i, r) } else { 0.0 };
-                let (ap, av) = if lead_r < 0.0 && trail.ticks > 0 {
+                let lead_r = if deep { lead - zone_stem(sim, i, r) } else { 0.0 };
+                let told = if deep { told(sim, i, r) } else { 0.0 };
+                let (ap, av) = if told != 0.0 {
+                    read_told(sim, trail, r, lead_r, told)
+                } else if lead_r < 0.0 && trail.ticks > 0 {
                     let k = ((-lead_r / DT).round() as usize).min(trail.ticks - 1);
                     trail.at(trail.ticks - 1 - k, r)
                 } else if lead_r != 0.0 {
@@ -10905,14 +10926,17 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 let pr_s = 0.6 * ts(Attr::ZoneCoverage) + 0.4 * ts(Attr::PlayRecognition);
                 // The route runner's stem and break against his read
                 // (`zone_stem`): a better one hides the break longer.
-                let lag = clamp(
-                    0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r) - told(sim, i, r),
-                    0.05,
-                    0.6,
-                );
+                let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6);
                 let n = trail.ticks;
                 let k = ((lag / DT).round() as usize).min(n.saturating_sub(1));
-                let (rp, rv) = if n > 0 { trail.at(n - 1 - k, r) } else { (sim.agents[r].pos, sim.agents[r].vel) };
+                let told = told(sim, i, r);
+                let (rp, rv) = if told != 0.0 {
+                    read_told(sim, trail, r, -lag, told)
+                } else if n > 0 {
+                    trail.at(n - 1 - k, r)
+                } else {
+                    (sim.agents[r].pos, sim.agents[r].vel)
+                };
                 let under = rp + (q - rp).norm().scale(1.3);
                 let lim = width / 2.0 + 3.0;
                 let floor = if rp.x > s.los + 3.5 { s.los } else { (spot.x - 3.0).max(s.los + 2.0) };

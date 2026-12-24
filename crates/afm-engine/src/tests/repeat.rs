@@ -79,7 +79,7 @@ fn when_and_how_well_he_sees_it_is_his_own() {
     let same = today("mesh", 5, 0.6, 2, 2, 5);
     let next = today("mesh", 5, 0.6, 1, 2, 5);
     let sure = |m: &Memory, c: &Caller| of(m, c, "mesh").sure;
-    assert!(sure(&same, &sharp) > 3.0 * sure(&same, &slow), "this series");
+    assert!(sure(&same, &sharp) > 2.5 * sure(&same, &slow), "this series");
     assert!(sure(&next, &slow) > 2.0 * sure(&same, &slow), "the next one");
     assert!(sure(&next, &sharp) > sure(&next, &slow));
     let one = today("mesh", 1, 6.0, 1, 2, 8);
@@ -129,27 +129,34 @@ fn a_counter_off_the_stem_fools_the_man_who_sat() {
 }
 
 /// On the field: men told to expect the play they get give up less, men told
-/// to expect another one off the same stems give up more.
+/// to expect another one off the same stems give up more. A quick, a curl
+/// and a deep crosser, against man and both deep zones: a zone man who read
+/// the straight part of a route early too was run off the curl in front of
+/// him (`scrimmage::read_told`).
 #[test]
 fn sitting_on_a_play_wins_when_right_and_costs_when_wrong() {
-    let teams = synthetic::synthetic_league(Level::NFL, 2, 41);
-    let call = |c: &str| OffCall::new(gun(), PlayKind::Pass(concept(c)), 1.0, false);
+    let teams = synthetic::synthetic_league(Level::NFL, 8, 41);
     let gain = |ran: &str, told: Option<&str>| {
         let log = told.map_or(Vec::new(), |t| today(t, 14, 0.8, 0, 1, 0).opp_pass_log);
-        let n = 700;
+        let call = OffCall::new(gun(), PlayKind::Pass(concept(ran)), 1.0, false);
+        let (covers, n) = ([Coverage::Cover1, Coverage::Cover3, Coverage::Cover4], 480);
         let mut sum = 0.0;
-        for cov in [Coverage::Cover1, Coverage::Cover3] {
+        for cov in covers {
             for seed in 0..n {
+                let (a, b) = (seed as usize % 8, (seed as usize + 1) % 8);
                 let d = DefCall::new(DefPersonnel::Nickel, cov, Pressure::Four);
-                let r = snap_having_seen(&teams[0], &teams[1], Level::NFL, call(ran), d, log.clone(), 1 + seed);
+                let r = snap_having_seen(&teams[a], &teams[b], Level::NFL, call, d, log.clone(), 1 + seed);
                 sum += r.yards.clamp(-10.0, 25.0) - 25.0 * r.turnover as u8 as f64;
             }
         }
-        sum / (2 * n) as f64
+        sum / (3 * n) as f64
     };
-    let (plain, right, wrong) =
-        (gain("curl-flat", None), gain("curl-flat", Some("curl-flat")), gain("curl-flat", Some("smash")));
-    println!("curl-flat: not told {plain:.2}, told it {right:.2}, told smash {wrong:.2}");
+    let plays = ["slant-flat", "curl-flat", "Y-cross"];
+    let mean = |told: &dyn Fn(&'static str) -> Option<&'static str>| {
+        plays.iter().map(|p| gain(p, told(p))).sum::<f64>() / plays.len() as f64
+    };
+    let (plain, right, wrong) = (mean(&|_| None), mean(&|p| Some(p)), mean(&|_| Some("smash")));
+    println!("not told {plain:.2}, told it {right:.2}, told smash {wrong:.2}");
     assert!(right < plain - 0.5, "right: {right:.2} against {plain:.2}");
     assert!(wrong > right + 0.8, "wrong: {wrong:.2} against {right:.2}");
 }

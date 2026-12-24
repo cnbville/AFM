@@ -7011,37 +7011,39 @@ Real FBS counts read the play text, which leaves out returns of no yards the box
 
 - **The calls** lean to the coverage and rush the call table says give this play up least. The head coach's standing calls and the call sheet still hold.
 - **The help** leans to the man who did the damage and to where he has been breaking.
-- **The men** sit on its routes and read them up to 0.6 s sooner, and jump them more. A man who sits on one play is beaten by the others, so he plays the odds: he gives it a twentieth of himself at one pass in five, two thirds at half of them.
+- **The men** sit on its routes and read the breaks up to 0.6 s sooner, and jump them more. On the straight part of a route a zone man stays where he always plays it (`scrimmage::read_told`): reading that sooner too ran the deep men five yards deeper, and the curl and the dig in front of them opened. A man who sits on one play is beaten by the others, so he plays the odds: he gives it a twentieth of himself at one pass in five, two thirds at half of them.
 - **The price:** a route that starts the same and breaks another way beats him by as much, and what the call and the help leave is open.
 - **The offense answers back:** its coordinator sees what they sit on, leaves it for a while and calls the plays that start like it.
 
 Your own coordinators do both, tell you when it starts to matter, and a play's why says so.
 
-**Results: one play over and over** (`AFM_SPAM="slant-flat:0.7" AFM_GASH=file.csv match_check <level> 600 7`; main 9179e71 > after; EPA a call, 0.01 to 0.02 either way):
+**Results: one play over and over** (`AFM_SPAM="slant-flat:0.7" AFM_GASH=file.csv match_check <level> 600 7`; the same games with the day's log off > on; EPA a call, 0.01 to 0.02 either way on all calls, 0.02 to 0.04 on a part of them):
 
 | | NFL | FBS | High school |
 |---|---|---|---|
-| Slant-flat on two dropbacks in three, all calls | +0.153 > +0.075 | +0.167 > +0.103 | +0.221 > +0.185 |
-| its first call | +0.180 > +0.173 | +0.328 > +0.333 | +0.285 > +0.298 |
-| its 16th to 20th | +0.138 > +0.004 | +0.187 > +0.126 | +0.273 > +0.129 |
-| the third of the staffs with the best callers, from the 7th on | +0.137 > +0.019 | +0.082 > +0.032 | +0.249 > +0.150 |
-| the third with the worst | +0.128 > +0.053 | +0.172 > +0.075 | +0.206 > +0.168 |
-| their other passes | +0.008 > +0.062 | -0.043 > -0.006 | +0.005 > -0.004 |
-| On one dropback in three, all calls | +0.167 > +0.131 | +0.168 > +0.173 | +0.234 > +0.230 |
+| Slant-flat on two dropbacks in three, all calls | +0.153 > +0.086 | +0.167 > +0.096 | +0.221 > +0.205 |
+| its first call | +0.180 > +0.169 | +0.328 > +0.336 | +0.285 > +0.316 |
+| its 16th to 20th | +0.138 > +0.050 | +0.187 > +0.105 | +0.273 > +0.202 |
+| the third of the staffs with the best defensive callers, from the 7th on | +0.137 > +0.041 | +0.082 > +0.001 | +0.249 > +0.197 |
+| the third with the worst | +0.128 > +0.054 | +0.172 > +0.091 | +0.206 > +0.182 |
+| their other passes | +0.008 > +0.044 | -0.043 > +0.011 | +0.005 > +0.017 |
+| Curl-flat on two in three, all calls | -0.105 > -0.180 | -0.085 > -0.141 | -0.124 > -0.170 |
+| Slant-flat on one dropback in three, all calls | +0.167 > +0.156 | +0.152 > +0.157 | +0.234 > +0.215 |
 
-So a play mixed in with the rest stays a good play, and a play leaned on wears out, faster against a good staff. A play that doesn't work wears out too: mesh on two in three -0.13 > -0.18 (an earlier sizing).
+So a play mixed in with the rest stays a good play, a play leaned on wears out, and what they left open pays the offense back. A better caller stops more of it in the NFL and FBS, though at the size of the noise.
 
-**Results: normal games** (`match_check <level> <games> 7`; NFL 3,000 games, FBS 1,500; high school 1,500 and 2,500 more on seed 8, both read together):
+On the field alone (an NFL test league of 8 teams, 1,200 snaps a play and coverage in Cover 1, 3 and 4, yards a snap less 25 for a turnover, 0.2 to 0.4 either way each): men told the play they get give up 4.6 against 5.5 on curl-flat, 6.5 against 7.5 on slant-flat, 6.8 against 8.3 on Y-cross and 4.8 against 5.0 on dagger; told smash instead they give up 6.6 on curl-flat.
+
+**Results: normal games** (`match_check <level> 3000 7`, log off > on):
 
 | | NFL | real NFL | FBS | High school |
 |---|---|---|---|---|
-| Points a team game | 24.62 > 24.35 | 22.51 | 24.79 > 24.78 | 22.20 > 22.31 |
-| Yards an attempt | 7.24 > 7.21 | 7.05 | 7.13 > 7.15 | 7.15 > 7.14 |
-| Two-high share | 42.5% > 42.6% | 41.6% | 44.6% > 45.1% | 45.1% > 44.7% |
-| Man share | 33.9% > 34.4% | 37.6% | 34.2% > 34.3% | 30.9% > 31.4% |
-| Five or more rushers | 27.0% > 27.2% | 26.5% | 29.7% > 29.5% | 28.2% > 28.1% |
-| The most called pass's share of a team's game | 14.3% > 14.2% | not charted | 18.1% > 18.0% | 18.2% > 18.0% |
+| Points a team game | 24.62 > 24.47 | 22.51 | 24.86 > 24.99 | 22.75 > 22.71 |
+| Yards an attempt | 7.24 > 7.20 | 7.05 | 7.15 > 7.17 | 7.19 > 7.18 |
+| Two-high share | 42.5% > 42.7% | 41.6% | 44.9% > 44.9% | 45.0% > 44.9% |
+| Man share | 33.9% > 34.6% | 37.6% | 34.0% > 34.4% | 31.0% > 31.3% |
+| Five or more rushers | 27.0% > 27.4% | 26.5% | 29.7% > 29.8% | 28.2% > 28.2% |
 
-No pass's share moves more than 0.3 points at any level. On the real fit, for the NFL: a route's own results today carry over at +0.010 > +0.018 (real +0.027), two-high against outs and flats that hurt +0.007 > +0.049 (+0.094), man against slants, crosses and hitches +0.019 > +0.020 (+0.052), five rushers against deep routes -0.024 > -0.014 (-0.032) and screens -0.026 > -0.026 (-0.047). Two-high against deep routes that hurt was already past real and rose: +0.113 > +0.137 (+0.030). College and high school have no participation data, so both are read beside the NFL.
+No pass call's share moves more than 0.1 points at any level. On the real fit, for the NFL: a route's own results today carry over at +0.010 > +0.015 (real +0.027), two-high against outs and flats that hurt +0.007 > +0.029 (+0.094), man against slants, crosses and hitches +0.019 > +0.020 (+0.052), five rushers against deep routes -0.024 > -0.027 (-0.032) and screens -0.026 > -0.039 (-0.047). Two-high against deep routes that hurt was already past real and rose: +0.113 > +0.127 (+0.030). College and high school have no participation data, so both are read beside the NFL. The college long runs (PR 1522) are not in these numbers.
 
-**What is left.** Real offenses feature some routes for a day: a route's share of today's throws so far carries on at 0.76, here 0.17. The two-high answer to deep balls is four times real, from the older lean on today's deep EPA (`call_defense`, `deep_hurting`).
+**What is left.** Real offenses feature some routes for a day: a route's share of today's throws so far carries on at 0.76, here 0.22. The two-high answer to deep balls is four times real, from the older lean on today's deep EPA (`call_defense`, `deep_hurting`). High school defenses take away the least.
