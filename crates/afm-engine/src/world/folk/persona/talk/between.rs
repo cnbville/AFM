@@ -1201,14 +1201,16 @@ fn between(w: &World, him: Them, out: &mut Vec<String>) {
 /// His trust in the coach, in his own terms.
 fn trust(w: &World, him: Them, kind: Kind, new: bool) -> Option<String> {
     if kind == Kind::Boss {
-        let t = Team::seat(w).map_or(0.5, |t| boss::trust(w, t));
+        let (t, fell) = Team::seat(w).map_or((0.5, false), |t| (boss::trust(w, t), boss::fell(w, t)));
         return Some(
             match t {
                 t if t >= 0.75 => "You're firmly behind the coach, and you say so in public",
                 t if t >= 0.6 => "You're pleased with the coach",
                 t if t >= 0.45 => "You're watching how it goes with the coach",
-                t if t >= 0.3 => "You're losing patience with the coach, and the people around you know it",
-                _ => "You want a change",
+                t if t >= 0.3 && fell => "You're losing patience with the coach, and the people around you know it",
+                _ if fell => "You want a change",
+                t if t >= 0.3 => "You aren't sold on the coach yet",
+                _ => "You have real doubts about the coach",
             }
             .into(),
         );

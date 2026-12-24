@@ -126,16 +126,24 @@ pub struct Answer {
     pub far: bool,
 }
 
-/// Whether trades can be made today: from the new league year to the
-/// trade deadline (after it, deals wait for the next league year).
+/// The trade deadline on the world's clock: its day and day minute (4 PM
+/// Eastern).
+pub(crate) fn deadline(w: &World) -> (Date, u16) {
+    crate::calendar::zone::world_day(w.dates.trade_deadline)
+}
+
+/// Whether trades can be made now: from the new league year to the hour of
+/// the trade deadline (after it, deals wait for the next league year).
+/// `played` is the first minute the day hasn't played, so it stands past
+/// the deadline's own minute once that has struck.
 pub fn window_open(w: &World) -> bool {
-    w.today >= w.dates.league_year.date && w.today <= w.dates.trade_deadline.date
+    w.today >= w.dates.league_year.date && (w.today, w.played) <= deadline(w)
 }
 
 /// Why no trade can be made today, if none can.
 pub fn window_shut(w: &World) -> Option<&'static str> {
     (!window_open(w)).then(|| {
-        if w.today > w.dates.trade_deadline.date {
+        if w.today >= w.dates.trade_deadline.date {
             "The trade deadline has passed. Trades open again with the new league year."
         } else {
             "Trades open with the new league year."
@@ -245,6 +253,19 @@ pub(crate) fn check(
     p: &Proposal,
     at: &std::collections::HashMap<u32, usize>,
 ) -> Result<(), String> {
+    check_paid(w, me, p, at, None)
+}
+
+/// The same with a share of one man's base this year paid down by you (the
+/// trade finder's pay-down): the buyer's cap takes the lower salary, yours
+/// keeps the rest.
+pub(crate) fn check_paid(
+    w: &World,
+    me: usize,
+    p: &Proposal,
+    at: &std::collections::HashMap<u32, usize>,
+    paydown: Option<(usize, f64)>,
+) -> Result<(), String> {
     if let Some(why) = window_shut(w) {
         return Err(why.into());
     }
@@ -302,6 +323,13 @@ pub(crate) fn check(
     let year = w.year;
     if money::capped(year) {
         let june1 = pro::after_june1(w, w.today);
+        let share = trades::paid_share(w, w.today);
+        // The seller keeps the pay it has handed out; the buyer takes the
+        // rest (bug 123).
+        let left = |i: usize, k: &money::Contract| {
+            let down = paydown.filter(|x| x.0 == i).map_or(0.0, |x| x.1);
+            trades::left_to_pay(k, year, share) - super::finder::paydown_amount(w, i, down)
+        };
         for (t, out, inn) in [(me, &p.give, &p.get), (o, &p.get, &p.give)] {
             // Sandbox mode's cap switch lifts your side only: the other GM
             // stays under his cap.
@@ -309,21 +337,19 @@ pub(crate) fn check(
                 continue;
             }
             let mut delta = 0.0;
-            // The seller keeps the pay it has handed out; the buyer takes the
-            // rest (bug 123).
-            let share = trades::paid_share(w, w.today);
             for id in &out.players {
                 let k = w.people[at[id]].pro.as_ref().unwrap().contract.as_ref().unwrap();
-                let left = trades::left_to_pay(k, year, share);
-                delta -= left + k.year(year).map_or(0.0, |x| x.proration);
+                delta -= left(at[id], k) + k.year(year).map_or(0.0, |x| x.proration);
                 delta += trades::kept_bonus(k, year, june1).0;
             }
             for id in &inn.players {
                 let k = w.people[at[id]].pro.as_ref().unwrap().contract.as_ref().unwrap();
-                delta += trades::left_to_pay(k, year, share);
+                delta += left(at[id], k);
             }
-            // You answer to the cap; the other GM keeps his season's reserve.
-            let room = if t == me { pro::cap_room(w, t, year) } else { pro::space(w, t, year) };
+            // The league's cap for both, as in the AI's own trades
+            // (`trades::cap_fits`): the reserve a staff holds back in the
+            // spring is for signings (minor bug 87).
+            let room = pro::cap_room(w, t, year);
             if delta > room + 1.0 {
                 return Err(format!(
                     "The {} would be {} over the cap after the deal.",
@@ -648,7 +674,7 @@ pub fn shop(w: &mut World, id: u32) -> Result<Vec<(usize, Vec<Pick>, f64)>, Stri
         }
         let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
         let share = trades::paid_share(w, w.today);
-        if money::capped(year) && k.is_some_and(|k| trades::left_to_pay(k, year, share) > pro::space(w, o, year)) {
+        if money::capped(year) && k.is_some_and(|k| trades::left_to_pay(k, year, share) > pro::cap_room(w, o, year)) {
             continue;
         }
         let theirs = picks_of(w, o);

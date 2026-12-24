@@ -693,7 +693,9 @@ fn effect(k: AskKind) -> &'static str {
         AskKind::Facility => "A facility project breaks ground after the season.",
         AskKind::RecruitingMoney => "The recruiting budget is 10% bigger.",
         AskKind::NilMoney => "The collective puts in 8% more.",
-        AskKind::RosterSpots => "You keep the extra practice-squad players.",
+        AskKind::RosterSpots => {
+            "New practice squad deals pay half again the weekly rate, and about half the men other clubs call stay with you."
+        }
         AskKind::Extension => "Two more years on your contract, and a raise.",
     }
 }
@@ -718,12 +720,14 @@ pub(crate) fn hold(w: &mut World, team: Team, g: GoalKind) {
 /// up no public bar.
 pub(crate) fn hold_goal(w: &mut World, team: Team, g: GoalKind) {
     let season = bar_season(w, team, g);
+    let was = boss::expected(w, season);
     // Your bar takes the place of his own of that kind, and of a good or a
     // special year that asks no more than it.
     w.folk.goals.retain(|x| {
         !(x.season == season && same(&x.kind, &g) && (x.tier == 0 || super::commit::above(x.kind, g) != Some(true)))
     });
     w.folk.goals.push(Goal { kind: g, season, deal: 1, met: None, set_on: w.today, talk: true, tier: 0 });
+    boss::goals_moved(w, season, &was);
 }
 
 /// A yes you confirmed: the money moves (`boss::grant`), your bar goes on
@@ -774,7 +778,13 @@ pub fn settle_time(w: &mut World, team: Team, a: &Answer, she: bool) -> String {
     };
     if a.yes {
         boss::settle_time(w, season, true);
-        return format!("{he} lowered the bar for the season.");
+        let now = boss::moves_said(w, season, team.level());
+        return match now.is_empty() {
+            true => {
+                format!("{he} gave you time, but nothing on {} list could come down.", if she { "her" } else { "his" })
+            }
+            false => format!("{he} lowered the bar for the season: {now}."),
+        };
     }
     if a.why.contains(&Why::TimeAsked) {
         return format!("{he} kept the bar where it was. {}", because(&s, a));

@@ -25,6 +25,7 @@ pub mod backers;
 pub mod bar_goals;
 pub mod bonds;
 pub mod boss;
+pub mod boss_moments;
 pub mod building;
 pub mod captain;
 pub mod case;
@@ -323,6 +324,10 @@ pub struct Mine {
     pub since: Option<Date>,
     /// (person key, trust 0-1). Keys: `cast::CastRef::key` or `coach_key`.
     pub trust: Vec<(u64, f32)>,
+    /// The most each of them has trusted you, by the same key: low trust
+    /// that has fallen under you and low trust you walked in with read
+    /// differently (`fell`). None for one from before it was kept.
+    pub best: Vec<(u64, f32)>,
     /// What you raised (or lowered) the public bar to at your introduction
     /// and since: -1 to 1 (T17).
     pub expectation: f32,
@@ -383,6 +388,12 @@ pub enum Name {
 /// (proposed, not confirmed).
 pub const NAME_FADE: f32 = 0.25;
 
+/// The trust of someone who has no opinion of you yet.
+const MIDDLE: f32 = 0.5;
+/// How far trust drops from its best before it reads as lost (proposed,
+/// not confirmed): one bad month, not one bad day.
+const FELL: f32 = 0.05;
+
 impl Mine {
     /// Your name with one audience, -1 to 1.
     pub fn name(&self, n: Name) -> f32 {
@@ -436,14 +447,34 @@ impl Mine {
     }
     pub fn set_trust(&mut self, key: u64, v: f32) {
         let v = v.clamp(0.0, 1.0);
+        // One you have met before keeps the most he trusted you; one from
+        // before it was kept starts from the middle.
+        let best = match (self.best.iter().find(|x| x.0 == key), self.trust_of(key)) {
+            (Some(b), _) => b.1.max(v),
+            (None, Some(_)) => MIDDLE.max(v),
+            (None, None) => v,
+        };
+        match self.best.iter_mut().find(|x| x.0 == key) {
+            Some(x) => x.1 = best,
+            None => self.best.push((key, best)),
+        }
         match self.trust.iter_mut().find(|x| x.0 == key) {
             Some(x) => x.1 = v,
             None => self.trust.push((key, v)),
         }
     }
     pub fn nudge(&mut self, key: u64, by: f32) {
-        let v = self.trust_of(key).unwrap_or(0.5) + by;
+        if self.trust_of(key).is_none() {
+            self.set_trust(key, MIDDLE);
+        }
+        let v = self.trust_of(key).unwrap_or(MIDDLE) + by;
         self.set_trust(key, v);
+    }
+    /// Whether his trust in you has fallen since you met: low trust that
+    /// was never higher is a doubt he started with, not patience you lost.
+    pub fn fell(&self, key: u64) -> bool {
+        let best = self.best.iter().find(|x| x.0 == key).map_or(MIDDLE, |x| x.1);
+        self.trust_of(key).is_some_and(|t| t <= best - FELL)
     }
 }
 
@@ -498,6 +529,10 @@ pub struct Folk {
     pub rules: rules::Rulebook,
     pub cases: Vec<rules::Violation>,
     pub goals: Vec<boss::Goal>,
+    /// The goals you moved: what he set and what stands now. Empty in a file
+    /// from before it was kept.
+    #[serde(default)]
+    pub goal_moves: Vec<boss::GoalMove>,
     pub asks: Vec<boss::Ask>,
     pub network: network::Network,
     /// Tips from people you know (SK35, C14).

@@ -43,6 +43,7 @@
 
 use super::{Employer, Opening, Role, World, college_news, employer_prestige, hire_contract, leave, salary};
 use crate::rng::clamp;
+use crate::world::folk::boss_moments;
 use crate::world::front_office::market;
 use crate::world::news::NewsKind;
 use crate::world::program::FiredInterim;
@@ -453,18 +454,20 @@ pub(crate) fn ai_review(w: &mut World, o: Opening, moved: &std::collections::Has
 }
 
 /// The athletic director's decision after your interim season (the
-/// carousel's review, the Sunday after rivalry week): the job is yours on a
-/// head coach's contract, or you are let go and his search opens. The
+/// carousel's review, the Sunday after rivalry week): he offers you the job
+/// on a head coach's contract, which you answer the next day
+/// (`folk::boss_moments`), or you are let go and his search opens. The
 /// no-fire override keeps you. Returns true when the review is done.
 pub(crate) fn review(w: &mut World, c: usize, p: usize, openings: &mut Vec<Opening>) -> bool {
     if !is_interim(w, c) {
         return false;
     }
+    // His offer is on the table already.
+    if boss_moments::offer(w).is_some() {
+        return true;
+    }
     let keep = keep_chance(read(w, c, p));
     let roll = roll(w, c);
-    if let Some(k) = w.career.as_mut() {
-        k.interim = None;
-    }
     let name = w.programs[p].name(w.options.names).to_string();
     let coach = w.coaches[c].name.clone();
     let record = w
@@ -475,18 +478,11 @@ pub(crate) fn review(w: &mut World, c: usize, p: usize, openings: &mut Vec<Openi
     if roll < keep || market::spared(w, c, NOT_KEPT) {
         let since = w.coaches[c].job.map_or(w.year, |j| j.since);
         let contract = hire_contract(w, c, p, since);
-        w.coaches[c].contract = Some(contract);
-        let through = contract.through;
-        college_news(
-            w,
-            p,
-            &[c],
-            NewsKind::CoachHired,
-            format!(
-                "{name} removes the interim tag{record}: {coach} is its head coach, signed through the {through} season."
-            ),
-        );
+        boss_moments::offer_job(w, contract, keep, &record);
         return true;
+    }
+    if let Some(k) = w.career.as_mut() {
+        k.interim = None;
     }
     leave(w, c, NOT_KEPT);
     let prestige = employer_prestige(w, Employer::College(p));
@@ -500,6 +496,20 @@ pub(crate) fn review(w: &mut World, c: usize, p: usize, openings: &mut Vec<Openi
     );
     crate::world::recruiting::decommit_after_firing(w, p);
     true
+}
+
+/// The tag comes off, once you signed (`boss_moments::sign`): the news.
+pub(crate) fn tag_off(w: &mut World, c: usize, through: i32) {
+    let Some(Employer::College(p)) = w.coaches[c].job.map(|j| j.employer) else { return };
+    let name = w.programs[p].name(w.options.names).to_string();
+    let coach = w.coaches[c].name.clone();
+    college_news(
+        w,
+        p,
+        &[c],
+        NewsKind::CoachHired,
+        format!("{name} removes the interim tag: {coach} is its head coach, signed through the {through} season."),
+    );
 }
 
 #[cfg(test)]

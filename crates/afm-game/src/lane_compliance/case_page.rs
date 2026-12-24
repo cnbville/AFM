@@ -34,6 +34,7 @@ use afm_engine::world::infractions::office;
 use afm_engine::world::infractions::yours::{self, Firm, Said, Word};
 use afm_engine::world::infractions::{
     self as inf, Act, Case, Channel, Forum, Org, Part, Party, Penalty, commission_seat, knowers, school_seat,
+    suspension,
 };
 use afm_engine::world::people::Who;
 use serde_json::{Value, json};
@@ -707,7 +708,12 @@ fn choices(w: &World, k: u32, c: &Case) -> Vec<Value> {
     }
     for p in &c.penalties {
         if let Penalty::Suspension { interim: Some(i), .. } = *p {
-            add("Your interim", format!("{} coaches your games while you sit.", links::coach(i, &w.coaches[i].name)));
+            let when = if suspension::holds(w, c, p) {
+                "coaches your games while you sit"
+            } else {
+                "coached your games while you sat"
+            };
+            add("Your interim", format!("{} {when}.", links::coach(i, &w.coaches[i].name)));
         }
     }
     if y.fired.is_some() {
@@ -893,21 +899,47 @@ fn penalties(w: &World, c: &Case) -> Vec<Value> {
                 format!("Through {until}"),
                 if until >= w.year { "now" } else { "done" },
             ),
-            Penalty::Suspension { season, interim, games, coach: man, .. } => {
-                let back = inf::back_on(season, games);
+            Penalty::Suspension { season, interim, games, coach: man, from, served, by, .. } => {
+                use suspension::{By, UNTIL_HE_ANSWERS};
+                let Some(span) = suspension::span(w, c, p) else { continue };
                 let who = match interim {
+                    Some(i) if span.over => format!("{} coached the games.", links::coach(i, &w.coaches[i].name)),
                     Some(i) => format!("{} coaches the games.", links::coach(i, &w.coaches[i].name)),
-                    None => "The interim on the sideline is named by the first of September.".into(),
+                    None if span.waits.is_some() => "He sits them wherever he is next a college head coach.".into(),
+                    None => "The interim on the sideline is named the week of the first game he misses.".into(),
                 };
+                let whose = match by {
+                    By::Ruling => "",
+                    By::School if games == UNTIL_HE_ANSWERS => " The Commission's agreement asks it of the school.",
+                    By::School => " The school's own call, and the NCAA counts these games toward its own.",
+                    By::Conference => " The conference's call: the games stay on his record.",
+                };
+                let sat = match (served, games) {
+                    (0, _) => String::new(),
+                    (n, UNTIL_HE_ANSWERS) => format!(" {} so far.", noun(n as usize, "game", "games")),
+                    (n, all) => format!(" {n} of {all} served."),
+                };
+                let what = if games == UNTIL_HE_ANSWERS {
+                    "until he answers".to_string()
+                } else {
+                    format!("{} {}", if from.is_some() { "for" } else { "the first" }, noun(games as usize, "game", "games"))
+                };
+                let when = match (span.waits, span.back) {
+                    (Some(y), _) => format!("Runs through the {y} season"),
+                    (_, Some(d)) => format!("The {season} season, back {}", short_text_year(d)),
+                    _ => format!("The {season} season"),
+                };
+                let mut now = state(w, Some(span.from), span.back);
+                if span.over {
+                    now = "done";
+                } else if now == "done" {
+                    now = "now";
+                }
                 add(
-                    format!(
-                        "{} out the first {}",
-                        man.map_or("The head coach".to_string(), coach),
-                        noun(games as usize, "game", "games")
-                    ),
-                    format!("Game day: {who} Practice and talks in between count too."),
-                    format!("The {season} season, back {}", short_text_year(back)),
-                    state(w, Some(Date::ymd(season, 9, 1)), Some(back)),
+                    format!("{} out {what}", man.map_or("The head coach".to_string(), &coach)),
+                    format!("Game day: {who} Practice and talks in between count too.{whose}{sat}"),
+                    when,
+                    now,
                 )
             }
             Penalty::Vacated { season, wins } => add(

@@ -488,6 +488,13 @@ pub struct Staff {
     /// (`calling::PACKAGE_DIME_OWN`).
     #[serde(default)]
     pub dime: f64,
+    /// The offensive coordinator's own habit with tight ends ("Two tight
+    /// ends like real offenses"): how readily he takes a receiver off for a
+    /// second or third one, in standard deviations about his system's
+    /// typical coordinator (0). Real NFL offenses with the same system
+    /// differ in it far more than the systems do (`groups::HABIT`).
+    #[serde(default)]
+    pub tight: f64,
     /// The head coach's kickoff habit (engine gaps item 19's follow-on): how
     /// readily his staff drops a kickoff short of the goal line with hang
     /// instead of kicking it through the end zone, in standard deviations
@@ -541,6 +548,7 @@ impl Staff {
             motivation: 10.0,
             temper: 10.0,
             dime: 0.0,
+            tight: 0.0,
             kick_lean: 0.0,
             head: None,
         }

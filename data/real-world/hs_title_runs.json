@@ -1,0 +1,155 @@
+{
+ "source": "Wikipedia, List of <state> state high school football champions, read 2026-12-24",
+ "seasons": [
+  1996,
+  2025
+ ],
+ "classes": 51.3,
+ "states": {
+  "Arkansas": {
+   "titles": 165,
+   "titles_a_season": 5.5,
+   "most": [
+    [
+     "Greenwood",
+     12
+    ],
+    [
+     "Pulaski Academy",
+     11
+    ],
+    [
+     "Shiloh Christian",
+     9
+    ]
+   ]
+  },
+  "Louisiana": {
+   "titles": 265,
+   "titles_a_season": 8.8,
+   "most": [
+    [
+     "River Ridge/John Curtis Christian",
+     15
+    ],
+    [
+     "Shreveport/Evangel Christian",
+     12
+    ],
+    [
+     "Baton Rouge/Christian Home Educators Fellowship",
+     8
+    ]
+   ]
+  },
+  "Massachusetts": {
+   "titles": 408,
+   "titles_a_season": 13.6,
+   "most": [
+    [
+     "Everett",
+     12
+    ],
+    [
+     "Longmeadow",
+     11
+    ],
+    [
+     "Northbridge",
+     8
+    ]
+   ]
+  },
+  "Missouri": {
+   "titles": 203,
+   "titles_a_season": 6.8,
+   "most": [
+    [
+     "Webb City",
+     13
+    ],
+    [
+     "Lamar",
+     10
+    ],
+    [
+     "Blair Oaks",
+     7
+    ]
+   ]
+  },
+  "Oklahoma": {
+   "titles": 258,
+   "titles_a_season": 8.6,
+   "most": [
+    [
+     "Carl Albert",
+     18
+    ],
+    [
+     "Jenks",
+     15
+    ],
+    [
+     "Bixby",
+     11
+    ]
+   ]
+  },
+  "Tennessee": {
+   "titles": 240,
+   "titles_a_season": 8.0,
+   "most": [
+    [
+     "Alcoa",
+     20
+    ],
+    [
+     "Maryville",
+     14
+    ],
+    [
+     "Oakland",
+     8
+    ]
+   ]
+  }
+ },
+ "champion_wins_again_after_years": {
+  "1": 0.275,
+  "2": 0.188,
+  "3": 0.171,
+  "5": 0.154,
+  "8": 0.126,
+  "10": 0.126,
+  "12": 0.1,
+  "15": 0.082,
+  "20": 0.08
+ },
+ "schools_per_100_classes_30_seasons": {
+  "10+": 29.2,
+  "15+": 7.8,
+  "20+": 1.9,
+  "25+": 0.0
+ },
+ "schools_per_100_classes_12_seasons": {
+  "1996-2007": {
+   "6+": 17.5,
+   "8+": 11.7,
+   "10+": 1.9,
+   "12+": 0.0
+  },
+  "2002-2013": {
+   "6+": 23.4,
+   "8+": 7.8,
+   "10+": 0.0,
+   "12+": 0.0
+  },
+  "2014-2025": {
+   "6+": 21.4,
+   "8+": 7.8,
+   "10+": 3.9,
+   "12+": 0.0
+  }
+ }
+}
