@@ -4,8 +4,9 @@
 //! coach.
 
 use super::legacy::seat;
+use super::nil::season_row;
 use crate::level_rating::PositionAligner;
-use crate::player::{DevelopmentEvent as Ev, SeasonRecord};
+use crate::player::{DevelopmentEvent as Ev, Level, PlayingTime, SeasonRecord};
 use crate::world::folk::Team;
 use crate::world::pro::scouts;
 use crate::world::recruiting::{self, DraftRun};
@@ -16,15 +17,9 @@ use crate::world::{Stage, World};
 /// A clean, average body with `rows` seasons played.
 fn clean(w: &mut World, i: usize, rows: usize) {
     let p = &mut w.people[i].player;
-    let row: SeasonRecord = p.history.first().cloned().expect("a season on record");
-    p.history = (0..rows)
-        .map(|k| {
-            let mut r = row.clone();
-            r.age = 15 + k as u32;
-            r.events = Default::default();
-            r
-        })
-        .collect();
+    // A tiny world's pros carry no seasons of their own.
+    let row = season_row(Level::FBS, PlayingTime::Starter, 60.0);
+    p.history = (0..rows).map(|k| SeasonRecord { age: 15 + k as u32, ..row.clone() }).collect();
     p.injury_proneness = 10.0;
     p.longevity = 0.0;
     p.wear = 0.0;
@@ -42,7 +37,7 @@ fn hurt(w: &mut World, i: usize, ago: usize, lasting: bool) {
 }
 
 fn man(w: &World) -> usize {
-    w.people.iter().position(|p| p.stage == Stage::Pro && !p.player.history.is_empty()).expect("a pro with a record")
+    w.people.iter().position(|p| p.stage == Stage::Pro).expect("a pro to borrow")
 }
 
 #[test]
@@ -128,10 +123,7 @@ fn an_undrafted_man_has_a_reason_and_his_coach_a_letter() {
     } else {
         c
     };
-    let men: Vec<usize> = (0..w.people.len())
-        .filter(|&i| w.people[i].stage == Stage::Pro && !w.people[i].player.history.is_empty())
-        .take(2)
-        .collect();
+    let men: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::Pro).take(2).collect();
     let (hurt_man, liked) = (men[0], men[1]);
     for &i in &men {
         clean(&mut w, i, 8);
