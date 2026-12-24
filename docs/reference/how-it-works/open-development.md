@@ -13,6 +13,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - Do those skills have a ceiling? No personal one. The only bound is the scale's own, and each point costs more from 60 up (`open_learning.rs`, `advance`, `RATING_BOUND`).
 - What about the body? The 9 physical ratings and the 3 powers keep the body model: ceilings, the weight room, body projects and age (`development.rs`, `develop_season`; `training/instruction.rs`, `physical_focus`).
 - How much time is there? One period of 30 minutes a week a player. Two priorities get 15 minutes each (`open_learning.rs`, `FOCUS_MINUTES`; `training/instruction.rs`, `apply`).
+- Does extra work after practice help? Extra film and extra technique fill a short week up to 30 minutes each; past that they add load and teach nothing. Extra lifting works the body as in a standard career (`training/instruction.rs`, `Instruction::from_week`; `training/seat.rs`, `focus_minutes`).
 - What is a year of it worth? 2.7 points on one skill below 60 with every session attended, less above (`open_learning.rs`, `focus_budget`, `TRIAL_YEAR_UNITS`).
 - What else raises those skills? Nothing. The yearly growth, veteran learning, spring steps, bowl practices, growth from snaps and from results leave them alone (`development.rs`, `lesson`, `extra_practices`, `spring_jump`; `training/mod.rs`, `deferred`; `results/mod.rs`, `apply_in`).
 - Do they still fall? Yes: age, injuries and an old position's skills take the same points as in a standard career (`development.rs`, "Ageing", "Old skills fade").
