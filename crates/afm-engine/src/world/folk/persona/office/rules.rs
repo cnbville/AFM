@@ -73,10 +73,13 @@ pub(super) fn knows_rules(w: &World, him: Them) -> bool {
 pub fn words(w: &World) -> Vec<String> {
     let Some(Team::College(p)) = Team::seat(w) else { return Vec::new() };
     let mut v = Vec::new();
-    let period = crate::calendar::recruiting_period(&w.dates, w.today);
-    v.push(format!("we're in a {} for recruiting", period.name()));
     let year = w.year;
     let prog = &w.programs[p];
+    v.push(if crate::calendar::has_calendar(prog.division) {
+        format!("we're in {} for recruiting", w.period(p, w.today).a_name())
+    } else {
+        "our level has no recruiting calendar: we can meet a recruit any day".into()
+    });
     v.push(if crate::world::ncaa::nil_open(prog, year) {
         "players can be paid for their name, image and likeness, through the collective and their own deals".into()
     } else if crate::world::ncaa::service_academy(prog) && crate::world::ncaa::nil_era(year) {
