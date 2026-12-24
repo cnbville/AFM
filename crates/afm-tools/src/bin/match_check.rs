@@ -18,6 +18,8 @@
 //! double teams on the pass rush as ESPN does, with the plan's star and his
 //! line mates. AFM_AWARDS=17 reads NFL games as seasons and prints who the
 //! voters choose for MVP and the players of the year (audit item 5).
+//! AFM_TRIES=1 counts the tries after touchdowns: how often a side goes for
+//! two, how often it is good by spot, and what follows a flag on one.
 
 extern crate afm_tools;
 use afm_engine::game::stats::PlayType;
@@ -1768,14 +1770,15 @@ fn main() {
         // A kickoff after a safety is a free kick from the 20.
         let mut last_safety = false;
         for p in &s.plays {
-            use afm_engine::game::stats::{KICK_FG_FLAG, KICK_PUNT_FLAG, KICK_TRY_FLAG};
+            use afm_engine::game::stats::{KICK_FG_FLAG, KICK_PUNT_FLAG, try_no_play};
             let free_kick = std::mem::replace(&mut last_safety, p.safety);
-            // A kick a flag wiped out (item 21) is a kick's foul too.
+            // A kick a flag wiped out (item 21) is a kick's foul too, and a
+            // try a flag stopped no scrimmage play.
             let kick = matches!(
                 p.kind,
                 PlayType::Kickoff | PlayType::Punt | PlayType::FieldGoal | PlayType::ExtraPoint | PlayType::TwoPoint
             ) || p.kind == PlayType::NoPlay
-                && [KICK_PUNT_FLAG, KICK_FG_FLAG, KICK_TRY_FLAG].contains(&p.call.as_str());
+                && ([KICK_PUNT_FLAG, KICK_FG_FLAG].contains(&p.call.as_str()) || try_no_play(p));
             for &(kind, _, _, yds, accepted) in &p.penalties {
                 if accepted {
                     // The kinds read against nflverse's on scrimmage plays
@@ -3131,6 +3134,11 @@ fn main() {
     // the kickoff returns, against `college_kicks.json`.
     if std::env::var("AFM_KICKS").is_ok() {
         kick_read(&results, level);
+    }
+    // AFM_TRIES=1: the tries after touchdowns and what a flag on one led to,
+    // against `try_fouls.json`.
+    if std::env::var("AFM_TRIES").is_ok() {
+        try_read(&results, level);
     }
     // AFM_LATE=1: calls by score and clock (late-game calling, realism audit
     // item 11) against `late_calls.json`.
@@ -8064,13 +8072,9 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
             }
             if scrim
                 && (1..=4).contains(&p.down)
-                && ![
-                    afm_engine::game::stats::KICK_TRY,
-                    afm_engine::game::stats::KICK_PUNT_FLAG,
-                    afm_engine::game::stats::KICK_FG_FLAG,
-                    afm_engine::game::stats::KICK_TRY_FLAG,
-                ]
-                .contains(&p.call.as_str())
+                && !afm_engine::game::stats::try_no_play(p)
+                && ![afm_engine::game::stats::KICK_PUNT_FLAG, afm_engine::game::stats::KICK_FG_FLAG]
+                    .contains(&p.call.as_str())
             {
                 let d = &mut by_down[p.down as usize - 1];
                 d[0] += 1.0;
@@ -12289,6 +12293,83 @@ fn depth_read(results: &[afm_engine::game::GameResult], level: Level) {
             v.len() as f64 / (2.0 * results.len() as f64),
             v.iter().filter(|p| p.complete).count() as f64 / v.len().max(1) as f64
         );
+    }
+}
+
+/// AFM_TRIES=1: tries after touchdowns in regulation and overtime's kickoff
+/// periods and series (the shootout's plays are left out): how many for two
+/// and how many good, by spot, the snaps a flag wiped out, and the next try
+/// after each flag, against the real NFL's (`try_fouls.json`; no college or
+/// high school count).
+fn try_read(results: &[afm_engine::game::GameResult], level: Level) {
+    use afm_engine::game::stats::{KICK_TRY, KICK_TRY_FLAG, TWO_TRY, TWO_TRY_FLAG, try_no_play};
+    use std::collections::BTreeMap;
+    let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/try_fouls.json")).unwrap();
+    let nfl = level == Level::NFL;
+    let tg = 2.0 * results.len() as f64;
+    let shot = |p: &afm_engine::game::PlayRecord| p.why.starts_with("Overtime shootout");
+    let (mut two, mut good, mut kicks, mut made) = (0.0, 0.0, 0.0, 0.0);
+    // By the snap's yards from the goal line: tries for two, good ones.
+    let mut spots: BTreeMap<u32, [f64; 2]> = BTreeMap::new();
+    let mut next: BTreeMap<String, u32> = BTreeMap::new();
+    for r in results {
+        let tries: Vec<&afm_engine::game::PlayRecord> = r.stats.plays.iter().filter(|p| !shot(p)).collect();
+        for (i, p) in tries.iter().enumerate() {
+            let is_two = p.kind == PlayType::TwoPoint;
+            if is_two {
+                two += 1.0;
+                let g = (p.touchdown && !p.turnover) as u8 as f64;
+                good += g;
+                let e = spots.entry((p.yardline_100 * 2.0).round() as u32).or_default();
+                e[0] += 1.0;
+                e[1] += g;
+            } else if p.kind == PlayType::ExtraPoint {
+                kicks += 1.0;
+                made += p.kick_good as u8 as f64;
+            }
+            let was = match p.call.as_str() {
+                _ if is_two => "two, played",
+                _ if p.kind == PlayType::ExtraPoint => "kick, played",
+                TWO_TRY if try_no_play(p) => "two, before the snap",
+                TWO_TRY_FLAG if try_no_play(p) => "two, wiped out",
+                KICK_TRY if try_no_play(p) => "kick, before the snap",
+                KICK_TRY_FLAG if try_no_play(p) => "kick, wiped out",
+                _ => continue,
+            };
+            let Some(f) = p.penalties.iter().find(|f| f.4).or(p.penalties.first()) else { continue };
+            let side = match () {
+                () if try_no_play(p) && !p.penalties.iter().any(|f| f.4) => "both sides' fouls",
+                () if f.1 == p.offense => "offense's foul",
+                () => "defense's foul",
+            };
+            let after = match tries.get(i + 1) {
+                _ if !try_no_play(p) && f.4 => "kept, yards marked off",
+                _ if !try_no_play(p) => "stands, foul declined",
+                Some(q) if q.kind == PlayType::TwoPoint || [TWO_TRY, TWO_TRY_FLAG].contains(&q.call.as_str()) => "two",
+                Some(_) => "kick",
+                None => "nothing",
+            };
+            *next.entry(format!("{was}, {side}, then {after}")).or_default() += 1;
+        }
+    }
+    let r = &real["2021_2025_regular_season"];
+    let real = |k: &str| if nfl { format!(" (real {})", r[k]) } else { String::new() };
+    println!("\nTries (AFM_TRIES) {tg} team games");
+    println!(
+        "  for two {:.3} a team game{}, good {:.1}%{}; kicks {:.2}{}, good {:.1}%",
+        two / tg,
+        real("two_point_tries_a_team_game"),
+        100.0 * good / f64::max(two, 1.0),
+        real("good"),
+        kicks / tg,
+        real("extra_points_a_team_game"),
+        100.0 * made / f64::max(kicks, 1.0)
+    );
+    for (y, [n, g]) in &spots {
+        println!("  for two from the {:<4} {n:>6} tries, {:.1}% good", *y as f64 / 2.0, 100.0 * g / n);
+    }
+    for (k, n) in &next {
+        println!("  {n:>6}  {k}");
     }
 }
 

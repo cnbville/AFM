@@ -23,6 +23,10 @@ pub const MAX: usize = 3;
 /// Days the picker waits after "Decide later".
 const LATER_DAYS: i32 = 60;
 
+/// The step past making the playoffs at a college below the FBS, by its
+/// label (`reached` reads it).
+const PLAYOFF_WIN: &str = "Playoff win";
+
 /// What an ambition is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
@@ -588,6 +592,11 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
             let p = p as usize;
             let prog = &w.programs[p];
             let conf = prog.conference.clone();
+            // Below the FBS there are no bowls: the postseason is the
+            // division's own playoffs, and the step past making them is a
+            // win there.
+            let bowls = prog.division == crate::world::data::Division::FBS;
+            let (post, far) = if bowls { ("Bowl", "Playoff") } else { ("Playoffs", PLAYOFF_WIN) };
             let contender = prog.prestige >= 0.8 || hist.iter().rev().take(4).any(|s| s.note.contains("national"));
             let titles_here: Vec<i32> = hist.iter().filter(|s| s.note.contains("champions")).map(|s| s.year).collect();
             if contender {
@@ -624,7 +633,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 if contender { "Build" } else { "Win it all" },
                 format!("Win the {conf}"),
                 why,
-                &["Bowl", "9 wins", "Title game", &format!("{conf} title"), "Playoff"],
+                &[post, "9 wins", "Title game", &format!("{conf} title"), far],
                 [0.1, 0.75, 0.75, 1.0, 1.0],
                 "Never closes.",
                 r(Rating::GameManagement),
@@ -748,7 +757,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     "At a place",
                     format!("Win at {short}"),
                     "Your alma mater. Kirby Smart went home to Georgia and won it all.".into(),
-                    &["Winning year", "Beat the rival", "Bowl", &format!("{conf} title"), "Playoff"],
+                    &["Winning year", "Beat the rival", post, &format!("{conf} title"), far],
                     [0.1, 0.4, 0.4, 0.75, 1.0],
                     "Closes if you leave.",
                     r(Rating::Relationships),
@@ -761,9 +770,9 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 out.push(Offer::new(
                     Kind::Turnaround,
                     "Build",
-                    format!("From {wn}-{l} to a bowl"),
+                    format!("From {wn}-{l} to {}", if bowls { "a bowl" } else { "the playoffs" }),
                     format!("The team you inherit went {wn}-{l}."),
-                    &["Five wins", "Bowl", "Eight wins", "Bowl win", "Ten wins"],
+                    &["Five wins", post, "Eight wins", if bowls { "Bowl win" } else { PLAYOFF_WIN }, "Ten wins"],
                     [0.1, 0.4, 0.75, 0.75, 1.0],
                     "Closes after five seasons.",
                     r(Rating::Motivation),
@@ -1237,6 +1246,13 @@ pub fn reached(w: &World, a: &Ambition) -> [bool; 5] {
     let closed = |s: &Yr| w.legacy.seasons.iter().any(|x| x.year == s.year && x.team == s.team);
     let winning = |s: &Yr| closed(s) && s.wins > s.losses;
     let even = |s: &Yr| closed(s) && s.wins >= s.losses;
+    // A college's last playoff step as its label says it: a place in the
+    // playoff, or a win there below the FBS.
+    let playoff_step = if a.steps.last().is_some_and(|s| s.label == PLAYOFF_WIN) {
+        seasons.iter().any(|s| playoff_wins(s) > 0)
+    } else {
+        any(&|s| s.playoff > 0)
+    };
     let mut r = [false; 5];
     match a.kind {
         Kind::WinItAll => match a.team {
@@ -1294,9 +1310,10 @@ pub fn reached(w: &World, a: &Ambition) -> [bool; 5] {
                 r = [
                     any(&|s| s.post > 0),
                     any(&|s| s.wins >= 9),
-                    any(&|s| s.conf_game),
+                    // Most small leagues crown their champion on the table.
+                    any(&|s| s.conf_game || s.title),
                     any(&|s| s.title),
-                    any(&|s| s.playoff > 0),
+                    playoff_step,
                 ];
             }
         },
@@ -1427,7 +1444,7 @@ pub fn reached(w: &World, a: &Ambition) -> [bool; 5] {
                 any(&|s| if level == Level::College { s.post > 0 } else { s.playoff > 0 }),
                 any(&|s| s.title),
                 match level {
-                    Level::College => any(&|s| s.playoff > 0),
+                    Level::College => playoff_step,
                     _ => any(&|s| s.champion),
                 },
             ];

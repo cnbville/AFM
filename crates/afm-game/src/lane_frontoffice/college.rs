@@ -1343,6 +1343,7 @@ fn map(w: &World, j: usize) -> Reply {
         "class": {
             "commits": class.len(), "slots": class.len() - class_count.aid_committed() + o.slots, "open": left.open,
             "open_words": left.words(),
+            "aid": ncaa::no_aid_words(&w.programs[j], o.sign_year).is_none(),
             "split": [
                 { "k": format!("{top_band}+ stars"), "v": split[0] },
                 { "k": format!("{floor} star{}", if floor == 1 { "" } else { "s" }), "v": split[1] },
@@ -1476,6 +1477,7 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
         views::reader_key(w)
     ));
     v["nil_era"] = json!(ncaa::nil_open(&w.programs[j], w.year));
+    v["offer_word"] = json!(desk::offer_word(w, j));
     v["board_yours"] = json!(w.front_office.owner(Duty::Board) == Owner::You);
     // Whether he can be recruited now: a player page shows your moves only then (minor bug 58).
     v["recruitable"] = json!(desk::recruitable(w, i).is_ok());

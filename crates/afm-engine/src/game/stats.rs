@@ -988,6 +988,23 @@ pub const KICK_BACK_UP: &str = "delay of game to back up the punt";
 pub const KICK_PUNT_FLAG: &str = "punt, no play";
 pub const KICK_FG_FLAG: &str = "field goal, no play";
 pub const KICK_TRY_FLAG: &str = "extra point, no play";
+/// The same for a try from scrimmage: a foul before its snap, and one a
+/// flag during it wiped out.
+pub const TWO_TRY: &str = "two-point try";
+pub const TWO_TRY_FLAG: &str = "two-point try, no play";
+
+/// A try after a touchdown that a flag stopped before its snap or wiped
+/// out: the same side tries again (or keeps to its next choice), so no
+/// down was played and no drive began.
+pub fn try_no_play(r: &PlayRecord) -> bool {
+    r.kind == PlayType::NoPlay && [KICK_TRY, KICK_TRY_FLAG, TWO_TRY, TWO_TRY_FLAG].contains(&r.call.as_str())
+}
+
+/// A play with no down of its own: a kickoff, or a try, played or stopped
+/// by a flag.
+pub fn downless(r: &PlayRecord) -> bool {
+    matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint) || try_no_play(r)
+}
 
 /// A no-play before a punt, field goal or try (EG5), or one a flag during
 /// it wiped out (item 21).
@@ -1227,16 +1244,31 @@ impl GameStats {
         (p.3, p.4) = (yds, true);
         r.why = format!("{} {why}", r.why);
         let f = foul_facet(r, id, team);
+        self.flag(team, id, yds, f);
+    }
+
+    /// An accepted foul on the man's line and his team's.
+    fn flag(&mut self, team: usize, id: u32, yds: f64, facet: usize) {
         let l = self.line(team, id);
         l.penalties += 1;
         l.penalty_yds += yds;
         l.grade_sum -= 0.8;
         l.graded += 1;
         let x = l.facets.get_or_insert_with(Default::default);
-        x[2 * f] -= 0.8;
-        x[2 * f + 1] += 1.0;
+        x[2 * facet] -= 0.8;
+        x[2 * facet + 1] += 1.0;
         self.team[team].penalties += 1;
         self.team[team].penalty_yds += yds;
+    }
+
+    /// Books only a play's accepted fouls: a try from scrimmage, whose
+    /// yards, throws and tackles are nobody's statistics.
+    pub fn book_flags(&mut self, r: &PlayRecord) {
+        for &(_, team, id, yds, accepted) in &r.penalties {
+            if accepted {
+                self.flag(team, id, yds, foul_facet(r, id, team));
+            }
+        }
     }
 
     /// Book a play into the player lines and team totals. Every number
@@ -1279,19 +1311,7 @@ impl GameStats {
                 l.snaps_st += 1;
             }
         }
-        for &(kind, team, id, yds, accepted) in &r.penalties {
-            if accepted {
-                let l = self.line(team, id);
-                l.penalties += 1;
-                l.penalty_yds += yds;
-                let f = foul_facet(r, id, team);
-                let l = self.line(team, id);
-                grade(l, f, -0.8);
-                self.team[team].penalties += 1;
-                self.team[team].penalty_yds += yds;
-                let _ = kind;
-            }
-        }
+        self.book_flags(r);
         for &id in &r.busts {
             self.line(side(id, d), id).busts += 1;
         }

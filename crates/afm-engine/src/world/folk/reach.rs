@@ -394,8 +394,14 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
         if gap || w.folk.scenes.iter().any(|s| s.a == id as u64 && s.kind.is_pitch() && !s.done) {
             continue;
         }
-        let Some((ev, g)) = family_reason(w, i, j) else { continue };
-        let pressing = urgent(w, i, j);
+        let (Some((ev, g)), pressing) = ({
+            // His race is read for both (`PaidScope`).
+            let _paid = crate::world::recruiting::PaidScope::open(w);
+            let reason = family_reason(w, i, j);
+            (reason, reason.is_some() && urgent(w, i, j))
+        }) else {
+            continue;
+        };
         log(w, id, FAMILY);
         let name = w.people[i].name.clone();
         let who = super::dialogue::decider_words(w, i).to_string();

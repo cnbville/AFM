@@ -448,7 +448,7 @@ function fcActions(f) {
   } else if (!closed) {
     if (f.offered && f.no_place && !f.free_pull) b.push(`<button class="st-btn small glass" data-fc="pull" data-id="${f.id}" title="The class has no place for him: tell him and his family yourself, while he has time to find another school">Tell him there's no place</button>`);
     else if (f.offered) b.push(f.free_pull ? `<button class="st-btn small glass" data-fc="pull" data-id="${f.id}" data-free="1" title="Your fresh start is on: a new staff resets the board, and it costs you nothing">Pull the old staff's offer</button>` : `<button class="st-btn small glass" data-fc="pull" data-id="${f.id}">Pull the offer</button>`);
-    else b.push(`<button class="st-btn small primary" data-fc="offer" data-id="${f.id}">Offer a scholarship</button>`);
+    else b.push(`<button class="st-btn small primary" data-fc="offer" data-id="${f.id}">Offer a ${esc(f.offer_word)}</button>`);
     if (f.on_board) {
       b.push(`<button class="st-btn small glass" data-fc="prio" data-id="${f.id}" data-on="${f.priority ? 0 : 1}">${f.priority ? "Leave him to his position coach" : "Give him your own time"}</button>`);
       if (f.place > 1) b.push(`<button class="st-btn small glass" data-fc="move" data-id="${f.id}" data-to="${f.place - 2}" title="Up one place">Up one</button>`);
@@ -474,7 +474,7 @@ function fcActions(f) {
     const box = (label, key, val) => `<label class="fc-moneyin">${two ? `<span class="fc-pot">${label}</span>` : ""}$<input type="number" min="0" step="5" value="${k(val)}" placeholder="none" data-fcin="${key}" data-id="${f.id}">thousand a year</label>`;
     const state = promised
       ? two ? `You promised ${money(f.nil || 0)} of revenue share and a ${money(f.nil_coll || 0)} collective deal a year.` : `You promised ${money(f.nil)} a year.`
-      : "No money promised: your offer is the scholarship alone.";
+      : `No money promised: your offer is the ${esc(f.offer_word)} alone.`;
     const market = two
       ? `The going rate for ${kind} at a school like yours: about ${money(f.usual)} of revenue share and a ${money(f.usual_coll)} collective deal, which NIL Go clears up to his range.`
       : `Schools like yours usually pay ${kind} about ${money(f.usual)}.`;
@@ -586,7 +586,7 @@ function fcPlan(x) {
     : stEmpty("", "No home games left this season.");
   return `<div class="grid2">
     <div style="display:grid;gap:18px">
-      <div class="panel"><h2>Class of ${c.year} by position <small>your staff's plan: how many it would chase at each spot, on scholarship</small></h2>
+      <div class="panel"><h2>Class of ${c.year} by position <small>your staff's plan: how many it would chase at each spot${c.aid === "none" ? "" : ", on scholarship"}</small></h2>
         ${stTable('class="warm"', `<tr><th class="l">Pos</th><th title="Scholarship recruits your staff would chase at the spot; the class itself takes only its places">Chase</th><th title="Committed on scholarship, not signed">Committed</th><th title="Signed on scholarship, on campus early or not">Signed</th><th title="Walk-ons in the class at the spot, outside its scholarship places">Walk-ons</th><th title="Offers out, not yet answered">Offers</th><th title="Places left at the spot, your staff's estimate">Open</th></tr>`, rows)}
         <p class="sub">${esc(limit)} ${esc(c.count.words)}. The class can take ${fcPlural(c.left.n, "more commitment")}${c.left.n ? "" : ": new yeses wait for a place, and your staff takes none before"} (your staff's estimate: it moves as men decide to leave).</p></div>
       ${fcPlaceLedger(c, 12, true)}
