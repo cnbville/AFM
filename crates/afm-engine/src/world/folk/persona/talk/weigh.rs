@@ -32,7 +32,7 @@ use super::hits::{self, PLAYER_BARS, SMALL};
 use super::recruit;
 use super::store::Open;
 use crate::world::World;
-use crate::world::folk::claims::{Group, Truth};
+use crate::world::folk::claims::{Group, Stated, Truth};
 use crate::world::folk::pulls::Ev;
 use crate::world::folk::scene::Scene;
 use crate::world::folk::{self as folk, case, claims, pitch};
@@ -305,11 +305,17 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, so
 }
 
 // ---------------------------------------------------------------------------
-// Your players (lane WA4): a one-on-one, and a room of them. A player knows
+// Your players (lane WA4): a one-on-one, and a room of them, and everyone
+// else one on one (lane WA5, below). A player knows
 // his snaps and the chart, his own season and the team's, so every claim
 // the game checks for him (`claims::check::roster`) is one he can check as
 // you say it: true and he knows it, or a lie he catches. Nothing rests on
 // his trust here, and your private plans are promises, never facts.
+//
+// Everyone else who is no recruit (lane WA5: your staff, your boss, a
+// booster, an agent, a GM, a coach elsewhere, a parent) is weighed by the
+// same read. What he can't check himself rests on his trust in you, and the
+// money points of a contract talk count on the number (`money`).
 //
 // The point is his mood and trust, as any hit on a player is (`hits::size`),
 // held inside the line's caps (`hits::cap`). Every size here is proposed,
@@ -417,27 +423,52 @@ fn drop_marked(t: &mut Turn, gone: &[usize], reached: &mut [Vec<usize>]) {
     }
 }
 
-/// Each argument in a line to your player, one on one (lane WA4), before
-/// the caps: its verdict, and in place of the ear's warm words on that want
-/// one point on it at a true fact's size (`ARGUED` times what the words
-/// alone would count, faded as any repeat in the talk). A lie he knows is
-/// false reassures nothing; what it costs is the claim's (`talk::turn`). A
-/// fact said against a want (the ear heard a sting or a challenge on it) is
-/// a claim beside that challenge, which leverage weighs on his numbers
-/// (`leverage::judge`). `from` is where the line's own sized hits start.
-pub fn player(w: &World, him: Them, acts: &[Act], wants: &[Want], open: &Open, from: usize, t: &mut Turn) {
+/// Each argument in a line to your player (lane WA4) or to anyone else who
+/// is no recruit (lane WA5), one on one, before the caps: its verdict, and
+/// in place of the ear's warm words on that want one point on it at a true
+/// fact's size (`ARGUED` times what the words alone would count, faded as
+/// any repeat in the talk). A lie he knows is false reassures nothing; what
+/// it costs is the claim's (`talk::turn`). A fact said against a want (the
+/// ear heard a sting or a challenge on it) is a claim beside that
+/// challenge, which leverage weighs on his numbers (`leverage::judge`).
+///
+/// Someone on your staff, your boss, an agent can't check everything you
+/// say (`Turn::unseen`): that point counts times his trust in you, and it
+/// never moves him past that share of the most a line can (`CAP_UP`), true
+/// or not. The world keeps no mood for them, so the point is trust alone.
+/// `counted` are the facts already weighed on the money (`money`), said to
+/// his agent: they move the number, not his trust. `from` is where the
+/// line's own sized hits start.
+#[allow(clippy::too_many_arguments)]
+pub fn one_on_one(
+    w: &World,
+    him: Them,
+    acts: &[Act],
+    wants: &[Want],
+    open: &Open,
+    from: usize,
+    counted: &[Stated],
+    t: &mut Turn,
+) {
+    let yours = matches!(him, Them::Player(_));
+    let trust = super::trust_of(w, him).clamp(0.0, 1.0);
     let ear_end = t.hits.len();
     let mut gone: Vec<usize> = Vec::new();
     let mut made: Vec<(u8, usize)> = Vec::new();
     for act in acts {
         let Act::Claim(st) = act else { continue };
         let Some(k) = st.want.filter(|k| wants.get(*k as usize).is_some()) else { continue };
+        if !yours && counted.contains(st) {
+            continue;
+        }
         let on = |h: &Sized| h.hit.on == him && h.hit.item == Item::Want(k);
         if t.hits[from..ear_end].iter().any(|h| on(h) && !wording(h.hit.how) && h.hit.how != How::Staked) {
             continue;
         }
-        let truth = t.claims.iter().find(|(f, _)| f == st).map_or(Truth::Unknown, |c| c.1);
+        let at = t.claims.iter().position(|(f, _)| f == st);
+        let truth = at.map_or(Truth::Unknown, |n| t.claims[n].1);
         let mut verdict = match truth {
+            Truth::True | Truth::False if at.is_some_and(|n| t.unseen.contains(&n)) => Verdict::Trust,
             Truth::True => Verdict::Known,
             Truth::False => Verdict::Caught,
             _ => continue,
@@ -445,7 +476,7 @@ pub fn player(w: &World, him: Them, acts: &[Act], wants: &[Want], open: &Open, f
         let words: Vec<usize> =
             (from..ear_end).filter(|&j| on(&t.hits[j]) && wording(t.hits[j].hit.how) && !gone.contains(&j)).collect();
         let mut hit = None;
-        if verdict == Verdict::Known {
+        if verdict != Verdict::Caught {
             // One line, one point on a want: a second fact for it in the
             // same line adds to the case, not to his mood.
             if let Some(&(_, j)) = made.iter().find(|m| m.0 == k) {
@@ -455,7 +486,13 @@ pub fn player(w: &World, him: Them, acts: &[Act], wants: &[Want], open: &Open, f
                 if let Some(mut sz) = hits::size(w, &h, wants, open) {
                     sz.trust *= ARGUED;
                     sz.mood *= ARGUED;
-                    if open.times(&h) > 0 {
+                    if !yours {
+                        sz.mood = 0.0;
+                    }
+                    if verdict == Verdict::Trust {
+                        sz.trust = (sz.trust * trust).min(super::super::office::CAP_UP * trust);
+                        sz.mood *= trust;
+                    } else if open.times(&h) > 0 {
                         verdict = Verdict::Made;
                     }
                     let j = match words.first() {
@@ -601,11 +638,12 @@ pub fn room(
     reached
 }
 
-/// How far an argument's point moved a man, on a player's landing bars.
-fn moved_by(net: f32) -> Moved {
-    if net > PLAYER_BARS.0 {
+/// How far an argument's point moved a man, on his landing bar (a player's
+/// `PLAYER_BARS`; anyone else moves less in a line, `hits::landed_bars`).
+fn moved_by(net: f32, bar: f32) -> Moved {
+    if net > bar {
         Moved::ALot
-    } else if net > SMALL * PLAYER_BARS.0 {
+    } else if net > SMALL * bar {
         Moved::Some
     } else {
         Moved::Nothing
@@ -613,9 +651,11 @@ fn moved_by(net: f32) -> Moved {
 }
 
 /// After the caps: how far each argument moved him (one on one: its own
-/// point; in a room: the men it reached, on average).
-pub fn settle_yours(t: &mut Turn, reached: &[Vec<usize>]) {
+/// point; in a room: the men it reached, on average). `him` is the man
+/// across.
+pub fn settle_yours(him: Them, t: &mut Turn, reached: &[Vec<usize>]) {
     let room = !reached.is_empty();
+    let bar = if room { PLAYER_BARS.0 } else { hits::landed_bars(him).0 };
     for (n, a) in t.argued.iter_mut().enumerate() {
         let net = if room {
             let r = reached.get(n).map(Vec::as_slice).unwrap_or(&[]);
@@ -627,17 +667,18 @@ pub fn settle_yours(t: &mut Turn, reached: &[Vec<usize>]) {
             let Some(k) = a.hit else { continue };
             t.hits[k].trust + t.hits[k].mood
         };
-        a.moved = moved_by(net);
+        a.moved = moved_by(net, bar);
     }
 }
 
-/// What the line argued and how your player weighs it, in his terms, for
-/// the voice (item 5): each argument's verdict and how far it moved him,
+/// What the line argued and how the man across weighs it (your player, or
+/// anyone else who is no recruit), in his terms, for the voice (item 5): each argument's verdict and how far it moved him,
 /// and the jab beside it, among the hits the ear heard (from `from`: a
 /// lie's own cost is no jab). What is still open for him isn't said: his
 /// own concerns are his asks', in their moment.
-pub fn player_words(w: &World, him: Them, wants: &[Want], from: usize, t: &Turn) -> Vec<String> {
+pub fn one_on_one_words(w: &World, him: Them, wants: &[Want], from: usize, t: &Turn) -> Vec<String> {
     let mut out = Vec::new();
+    let trust = super::trust_of(w, him);
     for a in &t.argued {
         let fact = folk::plain(&a.fact.value);
         let head = format!("The coach argued \"{fact}\", for {}", want_words(wants, a.want, false));
@@ -649,7 +690,12 @@ pub fn player_words(w: &World, him: Them, wants: &[Want], from: usize, t: &Turn)
                     moved_words(a.moved)
                 )
             }
-            _ => format!("{head}. True, and you know it: {}", moved_words(a.moved)),
+            Verdict::Trust => format!(
+                "{head}. You can't check that yourself, so it rests on your trust in him, and {}: {}",
+                trust_words(trust),
+                moved_words(a.moved)
+            ),
+            Verdict::Known => format!("{head}. True, and you know it: {}", moved_words(a.moved)),
         });
     }
     if out.is_empty() {
@@ -704,4 +750,121 @@ pub fn room_words(rw: &[(WantKind, f32)], men: usize, reached: &[Vec<usize>], t:
         });
     }
     out
+}
+
+// ---------------------------------------------------------------------------
+// The money (lane WA5): the true points that move a contract or an NIL
+// number (negotiation arguments lanes NG3 and NG5, `negotiate::points`).
+// They were read in a loop of their own in the turn, beside the weighing,
+// with stock lines for his side's answer; the sizes and what each costs are
+// NG3's, unchanged.
+
+/// Whether money is on the table: a call about a man's deal, or a line or a
+/// talk that has come to it (an offer, his counter, a question on it, a
+/// want of money raised, touched or argued for). A stat said to your pro
+/// about his role is no haggling over his price. Before this every
+/// one-on-one with a man whose deal you could talk was a money talk.
+pub fn on_the_table(s: &Scene, acts: &[Act], wants: &[Want], open: &Open) -> bool {
+    use super::super::knows::Topic;
+    use super::direction::Subject;
+    let money = |k: u8| wants.get(k as usize).is_some_and(|x| matches!(x.kind, WantKind::Money | WantKind::Fee));
+    let topic = |x: Topic| matches!(x, Topic::Nil | Topic::Money | Topic::Market);
+    s.kind == crate::world::folk::scene::Kind::Negotiation
+        || acts.iter().any(|a| match a {
+            Act::Offer(_) => true,
+            Act::Question { topic: x, .. } => topic(*x),
+            Act::Claim(st) => st.want.is_some_and(money),
+            _ => false,
+        })
+        || open.counter.is_some()
+        || open.direction.now == Some(Subject::Money)
+        || open.raised.contains(&WantKind::Money)
+        || open.questions.iter().any(|q| topic(q.0))
+        || open.hits.iter().any(|h| matches!(h.1, Item::Want(k) if money(k)))
+}
+
+/// Each true point about a man's season in a money talk (`i` the man whose
+/// deal it is): what it adds to the pull on his number for an offer in this
+/// line, and his side's verdict on it for the voice. Returns the pull and
+/// the facts it weighed.
+pub fn money(w: &World, i: usize, acts: &[Act], t: &mut Turn) -> (f64, Vec<Stated>) {
+    use super::super::negotiate::points;
+    let id = w.people[i].player.id;
+    let side = points::side(w, i);
+    let skill = points::skill(w, i, side);
+    let number = match side {
+        Them::Agent(_) => "the number you'd take for him",
+        _ => "the number you'd take",
+    };
+    let (mut pull, mut counted) = (0.0f64, Vec::new());
+    for act in acts {
+        let Act::Claim(st) = act else { continue };
+        if st.kind != "stat" || st.about.is_some_and(|a| a != id) {
+            continue;
+        }
+        let Some(rd) = points::read(w, i, st) else { continue };
+        let adds = points::adds(w, i, &rd, skill);
+        pull += adds;
+        if rd.true_ {
+            let head = format!("The coach argued \"{}\", on {number}", folk::plain(&st.value));
+            t.say.weighed.push(if rd.cherry && points::caught(w, i, skill) {
+                format!("{head}. True, but it's one number picked out of a good season, and you know the rest of it: it moves nothing, and you point that out")
+            } else if adds > 0.0 {
+                let much = if adds >= MONEY_A_LOT { "a lot" } else { "some" };
+                match rd.back {
+                    Some(b) => format!("{head}. True, and it brings the number down {much}, but not all of it is on him: {b}"),
+                    None => format!("{head}. True, and it brings the number down {much}"),
+                }
+            } else if rd.bad <= 0.0 {
+                format!("{head}. True, but that's no weak spot next to other men at his position: it takes nothing off the number")
+            } else {
+                format!("{head}. True, but he has made that point to you already: nothing new")
+            });
+            counted.push(st.clone());
+        }
+        t.points.push(rd);
+    }
+    (pull, counted)
+}
+
+/// A point that takes this much of the way from his ask to his market moved
+/// the number a lot (the most one point can is `points::POINT_PULL`). The
+/// words only. Proposed, not confirmed.
+const MONEY_A_LOT: f64 = 0.25;
+
+/// The true points about a high school recruit's film or his place on your
+/// depth chart, which count for the money in this line too (negotiation
+/// item 7): 1 when the line makes one.
+pub fn recruit_money(w: &World, i: usize, j: usize, acts: &[Act], t: &mut Turn) -> f64 {
+    use super::super::negotiate::points;
+    let id = w.people[i].player.id;
+    let mut pull = 0.0;
+    for act in acts {
+        let Act::Claim(st) = act else { continue };
+        if st.about.is_some_and(|a| a != id) {
+            continue;
+        }
+        if let Some((rp, true)) = points::recruit_read(w, i, j, st)
+            && !t.recruit_points.contains(&rp)
+        {
+            t.recruit_points.push(rp);
+            pull = 1.0;
+        }
+    }
+    pull
+}
+
+/// What checking a fact finds where the money's own read answers it: a stat
+/// on his season (`money` the man whose deal it is), a recruit's film
+/// (`recruit`, he and your program). None for any other fact.
+pub fn money_truth(w: &World, money: Option<usize>, recruit: Option<(usize, usize)>, st: &Stated) -> Option<Truth> {
+    use super::super::negotiate::points;
+    let is = |b: bool| if b { Truth::True } else { Truth::False };
+    if let Some(rd) = money.filter(|_| st.kind == "stat").and_then(|i| points::read(w, i, st)) {
+        return Some(is(rd.true_));
+    }
+    recruit
+        .and_then(|(i, j)| points::recruit_read(w, i, j, st))
+        .filter(|(rp, _)| *rp == points::RecruitPoint::Film)
+        .map(|(_, ok)| is(ok))
 }
