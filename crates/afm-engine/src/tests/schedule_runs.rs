@@ -11,7 +11,7 @@ use crate::world::finance::college::tier;
 use crate::world::{World, WorldOptions};
 
 /// The first season read, and the last.
-const SPAN: (i32, i32) = (2014, 2035);
+const SPAN: (i32, i32) = (2021, 2026);
 
 /// The longest run of games at one kind of site.
 fn longest(season: &str, site: char) -> usize {

@@ -72,7 +72,15 @@ Real waits by league: `data/real-world/league_rotation.json`. Not in it yet: the
 - What keeps its date? A listed rivalry, a neutral-site game, a Week 0 game and Army-Navy. A Group of 6 league that finishes a week early (from 2027) still does.
 - How close to real is it? The share of teams with a run at least that long, real 2014-2025 (`data/real-world/schedule_runs.json`) and the game's 2014-2035:
 
-@@TABLE@@
+| Level | 3+ road games in a row, real | game | before | 4+ road, real | game | before | 3+ home games, real | game | 4+ home, real | game |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Power 4 and Notre Dame | 2.5% | 1.2% | 43.8% | 0.0% | 0.0% | 11.9% | 44.4% | 48.9% | 10.6% | 7.8% |
+| Group of 5 | 11.3% | 11.5% | 58.8% | 0.6% | 0.2% | 22.5% | 16.3% | 18.9% | 1.8% | 1.1% |
+| FCS | 20.6% | 20.7% | 62.2% | 3.5% | 2.2% | 23.7% | 18.3% | 15.3% | 3.5% | 1.4% |
+| Division II | 16.0% | 15.1% | 54.0% | 2.3% | 2.2% | 18.4% | 16.0% | 16.4% | 2.2% | 1.7% |
+| Division III | 9.6% | 8.0% | 49.1% | 0.6% | 0.3% | 14.7% | 12.6% | 11.3% | 1.0% | 0.4% |
+
+- How many home games does a Power 4 school play? Real: five 1.8% of seasons, six 36.7%, seven 57.8%, eight 3.4%. The game: five 4.1%, six 32.3%, seven 55.6%, eight 8.0% (before: about 10% with five or fewer, 15.1% with eight).
 
 - Who hosts a home-and-home first? Whichever way leaves both schools nearer a normal number of home games in the two seasons (`deals.rs`, `first_host`, `home_games`), the league's extra home game this year or next counted in; a coin flip between two as good. Before, it was always a coin flip.
 - Does a school sign a road trip that leaves it short of home games? No: a Power 4 school headed for five home games, or a Group of 5 school headed for four, signs a home-and-home or a neutral site only the way round that keeps it home (`HOME_FLOOR`). Your own bookings are yours.
