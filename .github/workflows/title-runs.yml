@@ -1,0 +1,39 @@
+name: Title runs trace
+# Scratch (removed before merge): rows of published worlds' high school seasons.
+on:
+  push:
+    branches: [claude/project-thread-uo2z6o]
+    paths: [.github/title-runs/run.txt]
+permissions:
+  contents: write
+jobs:
+  rows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - run: CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release -p afm-tools --bin title_runs
+      - name: Read each world
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for t in $(cat .github/title-runs/run.txt); do
+            cd out
+            gh release download "$t" --repo cnbville/afm-worlds --pattern '*.afmworld*'
+            ls -la
+            f=$(ls | sed -n 's/\(.*\)\.[0-9][0-9][0-9]*$/\1/p' | sort -u | head -1)
+            if [ -n "$f" ]; then cat "$f".[0-9]* > "$f"; rm "$f".[0-9]*; fi
+            z=$(ls *.zst 2>/dev/null | head -1); if [ -n "$z" ]; then unzstd -T0 --rm "$z"; fi
+            ls -la; cd ..
+            target/release/title_runs rows "$(ls out/*.afmworld | head -1)" "rows/$t" || echo "read failed $t"
+            rm -rf out/*
+          done
+          tar cJf rows.tar.xz rows; ls -la rows.tar.xz
+          mkdir -p title-runs-out; mv rows.tar.xz title-runs-out/
+          git config user.name title-runs; git config user.email title-runs@users.noreply.github.com
+          git add title-runs-out; git commit -q -m "Title rows ${GITHUB_RUN_ID}"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 7; done
