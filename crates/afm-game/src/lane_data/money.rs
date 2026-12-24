@@ -250,7 +250,7 @@ fn pro_college(w: &World, tier: Tier, team: usize, year: i32, rows: &[Row], me: 
         let s = g.rows.iter().find(|s| s.team == r.team)?;
         let money = if level == Level::Nfl { nfl_cash(r) } else { r.val("paid") };
         let share = (s.games as f64 / season_games).min(1.0);
-        (s.wins > 0).then(|| money * share / s.wins as f64)
+        (s.wins > 0).then_some(money * share / s.wins as f64)
     };
     let med_per_win = median(peer_rows.iter().filter_map(|r| per_win(r)).collect());
     let most = gap_best.filter(|b| b.0 > 0).map(|(_, k, m, r)| {

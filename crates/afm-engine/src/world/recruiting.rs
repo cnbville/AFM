@@ -3009,7 +3009,7 @@ pub(crate) fn planned_places(w: &World) -> Vec<(usize, usize, Option<f64>)> {
     let read = |p: &ClassPlan| {
         let kept: usize = p.jan.iter().sum();
         let bar: f64 = p.jan.iter().zip(p.jan_bar).map(|(&n, b)| n as f64 * b).sum();
-        (p.slots, kept, (kept > 0).then(|| bar / kept as f64))
+        (p.slots, kept, (kept > 0).then_some(bar / kept as f64))
     };
     plans.iter().map(read).collect()
 }
@@ -10489,7 +10489,7 @@ pub(crate) fn landing_read(w: &World, label: i32) -> [Option<f64>; DIVISION_COUN
     }
     let odds = |d: Division| {
         let [n, l] = by[d as usize];
-        (n >= LANDING_MIN && l > 0).then(|| l as f64 / n as f64)
+        (n >= LANDING_MIN && l > 0).then_some(l as f64 / n as f64)
     };
     let mut out = [None; DIVISION_COUNT];
     if let Some(top) = odds(Division::FBS) {
