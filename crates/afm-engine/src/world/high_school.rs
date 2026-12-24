@@ -582,7 +582,7 @@ pub fn results_score(h: &HighSchool, year: i32) -> Option<f64> {
         weight += wt;
         n += 1;
     }
-    (n >= NAME_MIN_SEASONS && weight > 0.0).then(|| sum / weight)
+    (n >= NAME_MIN_SEASONS && weight > 0.0).then_some(sum / weight)
 }
 
 /// Each school's results read against the schools of its state and class
