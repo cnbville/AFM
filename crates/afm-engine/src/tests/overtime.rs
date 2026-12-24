@@ -116,6 +116,28 @@ fn overtime_keeps_each_books_rules() {
     assert!(returned > 0, "no score by the defense to tell from");
 }
 
+/// The two-point shootout is decided by the score: a round that leaves a side
+/// ahead ends the game, also when its lead is the two points for a turnover
+/// it ran back.
+#[test]
+fn a_shootout_counts_the_defenses_two() {
+    let mut rules = Rules::for_year(Level::FBS, 2025, false);
+    // Into the shootout after one series each.
+    rules.overtime = Overtime::CollegeEra { two_from: 1, shootout_from: 2 };
+    let games = overtimes(rules, 2025, false, 4_000);
+    let mut returned = 0;
+    for g in &games {
+        assert!(g.score[0] != g.score[1], "{:?}: a tie", g.score);
+        for r in g.plays.iter().filter(|r| r.why.starts_with("Overtime shootout")) {
+            returned += r.defense_td as u32;
+            // Level, or down the two the other side made this round: run
+            // back on the round's first try, it has ended the game.
+            assert!(matches!(lead(r), -2 | 0), "play {}: a try with the game settled, lead {}", r.n, lead(r));
+        }
+    }
+    assert!(returned > 0, "no turnover run back in {} overtimes", games.len());
+}
+
 /// No try after a winning touchdown at 0:00 of the fourth quarter, and one
 /// the NFL still took until 2018.
 #[test]

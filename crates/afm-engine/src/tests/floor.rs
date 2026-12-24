@@ -23,13 +23,14 @@ use crate::world::folk::talks::Reason;
 use crate::world::folk::{Team, facts, person};
 use crate::world::{Stage, World};
 
-/// Your college program with `n` more players on it, half at receiver and
+/// Your college program with only `n` players on it, half at receiver and
 /// half at linebacker, everyone calm and quiet but the first receiver, a
 /// bold captain who trusts you and cares little for himself; the staff you
 /// took over still waiting on your word.
 fn team(n: usize) -> (World, Vec<u32>) {
     let mut w = seat("college");
     let p = w.seat.and_then(|s| s.program).unwrap();
+    super::rosters::clear(&mut w, p);
     w.add_class_aged(19);
     let year = w.year;
     let v: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(n).collect();

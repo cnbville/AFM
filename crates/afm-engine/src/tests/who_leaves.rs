@@ -9,14 +9,14 @@ use crate::positions::Position;
 use crate::world::recruiting::{class_chances, class_outlook};
 use crate::world::{Signed, Stage, World, recruiting, stay_read, who_leaves};
 
-/// Your program with these men and nobody else: (role, greed and ambition,
-/// loyalty), each after one season, in October.
+/// Your program with these men, the only ones in the FBS: (role, greed and
+/// ambition, loyalty), each after one season, in October.
 fn room(men: &[(PlayingTime, f64, f64)]) -> (World, usize, Vec<usize>) {
     let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
     let year = w.year;
-    w.programs[mine].roster.clear();
+    super::rosters::clear_all(&mut w);
     let pool: Vec<usize> =
         (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(men.len()).collect();
     assert_eq!(pool.len(), men.len());
