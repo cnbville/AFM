@@ -1,12 +1,6 @@
--- schema
-select name, sql from sqlite_master where type='table' and (name like 'bars%' or name in ('high_schools','high_schools__seasons','coaches','coaches__history','coaches__recent','hs_season'))
--- high school head jobs ended by year and why
-select "to" y, ended, count(*) n from coaches__history where role like '%HeadCoach%' and employer__HighSchool is not null and "to">=2012 group by 1,2 order by 1,3 desc
--- schools
-select count(*) from high_schools
--- a few stints
-select * from coaches__history limit 5
--- a few bar rows
-select * from bars__hs__seasons where year>=2030 limit 10
--- ladder
-select * from bars__ladder where year=2033 limit 12
+-- state title share and exp check
+select year, count(*) n, round(avg(state_title),4) t, exp(1.0) e from high_schools__seasons where year in (2010,2024,2026,2033) and wins+losses>0 group by 1
+-- marks by year
+select year, count(*) n, round(avg(mark),3) mark, round(avg(bar),3) bar, round(avg(bank),3) bank, round(avg(heat),3) heat, round(avg(heat<0.001),3) none, round(avg(heat>=0.5),3) half from bars__hs__seasons where year in (2015,2020,2024,2025,2026,2027,2028,2029,2030,2031,2032,2033) group by 1
+-- the fit's chance by shift, season in the job and titles here counted, progress left out
+with b as materialized (select a._parent h, a.year y, a.coach c, a.heat heat, s.state_title t from bars__hs__seasons a join high_schools__seasons s on s._parent=a._parent and s.year=a.year where a.year>=2006 and a.coach is not null), f as materialized (select h, c, min(y) y0 from b group by 1,2), r as (select b.y, b.t, b.heat, b.y-f.y0+1 n, min(1.0, coalesce((select sum(q.t*1.0) from b q where q.h=b.h and q.c=b.c and q.y<b.y),0)) leg from b join f on f.h=b.h and f.c=b.c where b.y in (2025,2027,2029,2031,2032,2033)), z as (select y, t, n, heat, leg, -2.976+1.992*(1-exp(-heat/0.4))+(case when n<=1 then -2.728 when n=2 then -1.247 else 0 end)-1.702*leg z from r) select y, count(*) k, round(avg(n<=1),3) s1, round(avg(n=2),3) s2, round(avg(leg),3) leg, round(avg((1-t)/(1+exp(-z-1))),4) p1, round(avg((1-t)/(1+exp(-z-0.5))),4) p05, round(avg((1-t)/(1+exp(-z-0.25))),4) p025, round(avg((1-t)/(1+exp(-z))),4) p0, round(avg((1-t)/(1+exp(-z+0.25))),4) pm025 from z group by 1
