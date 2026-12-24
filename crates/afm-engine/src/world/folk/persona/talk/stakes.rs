@@ -302,7 +302,11 @@ fn to_you(w: &World, him: Them, kind: Kind) -> Option<String> {
         }
         Kind::Staff => format!(
             "{you}, the man talking with you, is your boss, the {yours}: you work for him, and he decides whether you stay. You talk to him as {} on his staff, not as a player",
-            if matches!(him, Them::Coach(_)) || super::super::assistant::of(w, him).is_some() { "a coach" } else { "a member of the support staff" }
+            if matches!(him, Them::Coach(_)) || super::super::assistant::of(w, him).is_some() {
+                "a coach"
+            } else {
+                "a member of the support staff"
+            }
         ),
         // Only the boss who hired him says so (leverage lane LV5).
         Kind::Boss => super::leverage::boss::to_you(w, him),

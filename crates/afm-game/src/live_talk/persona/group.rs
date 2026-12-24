@@ -24,7 +24,7 @@ use afm_engine::world::folk::persona::ear::Item;
 use afm_engine::world::folk::persona::gameday::group::{self, ROOM};
 use afm_engine::world::folk::persona::meetings;
 use afm_engine::world::folk::persona::room::{Channel, Group, Room, Seat};
-use afm_engine::world::folk::persona::talk::{self, Parts};
+use afm_engine::world::folk::persona::talk::{self, Parts, channels};
 use afm_engine::world::folk::scene::Scene;
 use afm_engine::world::folk::{self as folk, claims, talk_points as tp};
 

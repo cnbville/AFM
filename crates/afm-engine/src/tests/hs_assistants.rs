@@ -4,10 +4,18 @@
 //! men retire, step away or are hired away.
 
 use crate::calendar::Date;
-use crate::world::World;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::folk::Team;
+use crate::world::folk::persona::crowd::{self, Backing};
+use crate::world::folk::persona::ear::{Act, Reading};
+use crate::world::folk::persona::gameday::group;
+use crate::world::folk::persona::knows::Topic;
+use crate::world::folk::persona::talk::{channels, stakes};
+use crate::world::folk::persona::wants::Kind as WantKind;
+use crate::world::folk::persona::{assistant, coaching, makeup};
+use crate::world::folk::scene::{self, Kind, Scene};
 use crate::world::hs_assistants::{self as hsa, Who};
+use crate::world::{Stage, World};
 
 fn seat() -> (World, usize) {
     let w = super::legacy::seat("hs");
@@ -159,4 +167,108 @@ fn a_school_in_your_state_hires_your_best_man_away() {
     let c = w.high_schools[s].oc.expect("he takes the job");
     assert_eq!(w.coaches[c].name, a.name);
     assert!(staff(&w).iter().all(|x| x.slot != a.slot));
+}
+
+// Your assistants in the rooms you talk to (`world/folk/persona/assistant.rs`).
+
+/// The meeting with the staff you inherited seats every man who came with
+/// the job, by his own name; a man you hired since isn't one of them.
+#[test]
+fn the_staff_you_inherit_sit_in_their_meeting() {
+    let (mut w, h) = seat();
+    let coaches = w.coaches.len();
+    let mut s = Scene::new(Kind::Holdover, w.today, "The holdover staff");
+    s.a = u64::MAX;
+    s.team = Some(Team::High(h));
+    scene::add(&mut w, s.clone());
+    let held: Vec<_> = staff(&w).iter().filter(|a| a.coach.is_none()).cloned().collect();
+    assert!(!held.is_empty(), "the school has position coaches");
+    let room = group::room(&w, &s).expect("the staff meet");
+    for a in staff(&w) {
+        assert_eq!(room.present.iter().filter(|p| p.who == assistant::them(a)).count(), 1, "{} once", a.name);
+        assert_eq!(channels::name(&w, assistant::them(a)), a.name);
+    }
+    assert_eq!(room.present.len(), staff(&w).len(), "nobody else");
+    // Each is a man of your staff, on what he sees of his own players.
+    let a = &held[0];
+    let him = assistant::them(a);
+    assert_eq!(makeup::kind(&w, him), WantKind::Staff);
+    assert_eq!(assistant::role_words(&w, him).as_deref(), Some(assistant::group(a).coach_title()));
+    let words = stakes::stakes(&w, &s, him, &[]).join(" ");
+    assert!(words.contains("a coach on his staff"), "{words}");
+    // Asked by name, he answers himself.
+    let ask = Reading {
+        acts: vec![Act::Question { topic: Topic::Football, about: Some(him), words: "And your guys?".into() }],
+        ..Reading::default()
+    };
+    assert_eq!(coaching::answerer(&w, &room, &ask), Some(him));
+    // A man you brought in is no holdover, and the world holds no new man.
+    w.career.as_mut().unwrap().hs_staff.iter_mut().find(|x| x.slot == a.slot).unwrap().hired = true;
+    let room = group::room(&w, &s).expect("the rest still meet");
+    assert!(room.present.iter().all(|p| p.who != him));
+    assert_eq!(w.coaches.len(), coaches, "the world stores no assistant");
+}
+
+/// A position room has its own coach at the board, he backs your line as a
+/// college coach does, and the coordinator covers a room with no coach.
+#[test]
+fn your_position_coach_is_at_the_board_in_his_room() {
+    let (mut w, h) = seat();
+    let team = Team::High(h);
+    let special = Group::Specialists as u8;
+    let a = staff(&w).iter().find(|a| a.coach.is_none() && a.group != special).cloned().expect("a position coach");
+    let him = assistant::them(&a);
+    let g = assistant::group(&a);
+    // The test's school may have no boys on its roster: three play there.
+    let at = crate::positions::Position::ALL.into_iter().find(|&p| Group::of(p) == g).unwrap();
+    let mut boys: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage != Stage::Done).collect();
+    boys.sort_by_key(|&i| w.people[i].stage != Stage::HighSchool);
+    boys.truncate(3);
+    for &i in &boys {
+        let p = &mut w.people[i];
+        (p.stage, p.hs, p.player.position) = (Stage::HighSchool, h, at);
+    }
+    w.high_schools[h].roster = boys;
+    let sid = crowd::start_position_room(&mut w, g).unwrap();
+    let s = scene::open(&mut w, sid).expect("it opens");
+    let room = group::room(&w, &s).expect("a room");
+    assert_eq!(crowd::staff(&room).collect::<Vec<_>>(), vec![him], "{} at the board", a.name);
+    assert!(crowd::narration(&s).iter().any(|l| l.contains(&format!("{} is at the board", a.name))));
+    // He backs you, stays the same man to the ear's keys, and turns cold
+    // when it has gone nasty between you.
+    assert_eq!(crowd::backing(&w, him), Backing::Backs);
+    w.folk.mine.set_trust(makeup::key(him), 0.1);
+    assert_eq!(crowd::backing(&w, him), Backing::Against);
+    // Your whole staff stand along the wall at a team meeting.
+    let wall = crowd::your_staff(&w, team);
+    for a in staff(&w) {
+        assert_eq!(wall.iter().filter(|&&x| x == assistant::them(a)).count(), 1, "{}", a.name);
+    }
+    // His room without him: the coordinator on that side covers it.
+    w.career.as_mut().unwrap().hs_staff.retain(|x| x.group != g as u8 || x.coordinator.is_some());
+    let covers = staff(&w).iter().find(|x| x.coordinator == Some(g.offense())).map(assistant::them);
+    assert_eq!(crowd::position_coach(&w, team, g), covers);
+}
+
+/// Your position coach's trust in you goes with him when he moves up to
+/// coordinator and becomes a coach of the world.
+#[test]
+fn his_trust_goes_with_him_when_he_moves_up() {
+    let (mut w, h) = seat();
+    if let Some(a) = staff(&w).iter().find(|a| a.coordinator == Some(true)).cloned() {
+        hsa::let_go(&mut w, a.slot).unwrap();
+    }
+    let own = hsa::applicants(&w, Role::OffensiveCoordinator)
+        .into_iter()
+        .find(|x| matches!(x.who, Who::Own(_)))
+        .expect("an offensive position coach of yours");
+    let Who::Own(slot) = own.who else { unreachable!() };
+    let him = assistant::them(staff(&w).iter().find(|a| a.slot == slot).unwrap());
+    w.folk.mine.set_trust(makeup::key(him), 0.77);
+    hsa::hire(&mut w, Role::OffensiveCoordinator, own.who.clone()).unwrap();
+    let c = w.high_schools[h].oc.expect("the seat is filled");
+    let t = w.folk.mine.trust_of(crate::world::folk::coach_key(c)).expect("his trust in you");
+    assert!((t - 0.77).abs() < 0.01, "{t}");
+    assert_eq!(w.folk.mine.trust_of(makeup::key(him)), None, "one man, one trust");
+    assert!(assistant::of(&w, him).is_none());
 }

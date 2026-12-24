@@ -20,12 +20,13 @@
 //! Every size here is Claude's, proposed, not confirmed.
 
 use super::Them;
+use super::assistant;
 use super::crowd::{self, Overall};
 use super::ear::{Act, How, Item};
 use super::gameday::group::{self, Away};
 use super::makeup;
 use super::manner::Manner;
-use super::talk::{Said, store};
+use super::talk::{Said, channels, store};
 use crate::calendar::Loudness;
 use crate::game::talk::Tone;
 use crate::player::Trait;

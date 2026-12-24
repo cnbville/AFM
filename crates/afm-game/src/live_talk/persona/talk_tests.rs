@@ -966,7 +966,7 @@ fn your_coach_in_his_room_never_hears_he_asked_the_rooms_question() {
         known_you: "The coach is new here. This is your first talk alone with the coach.".into(),
         ..Default::default()
     };
-    super::super::staff::trim(w, &room, c, &mut vc);
+    super::super::staff::trim(w, &room, Them::Coach(c), &mut vc);
     assert_eq!(vc.heard, vec!["He asked you a question".to_string()]);
     assert!(!vc.known_you.contains("talk alone"), "{}", vc.known_you);
     assert!(vc.known_you.contains("You haven't sat down alone with the coach yet"), "{}", vc.known_you);
