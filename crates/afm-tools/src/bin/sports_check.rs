@@ -11,9 +11,11 @@
 //! 2015-2021): 86-88% another sport, track 59-67%, basketball 39-48%,
 //! baseball 8-10%, wrestling 2-3%.
 //! Usage: sports_check <world file> [draw]
+//!        sports_check grow [boys] [seed]
 //!        sports_check new [scale] [history_years] [seed] [out]
 //! (`draw` reads what today's sizes would give the same boys as they are
-//! now; `new` builds a small world, stand-in games, reports on 1 January
+//! now; `grow` takes a class with no world from 14 to 17, a few seconds, the
+//! run the sizes were set on; `new` builds a small world, stand-in games, reports on 1 January
 //! and again on 15 June, after the track season, and writes both as
 //! `out`-jan.afmworld and `out`-jun.afmworld; defaults 0.03, 3, 829)
 
@@ -26,9 +28,13 @@ use afm_engine::world::{Person, Stage, World, WorldOptions};
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let Some(first) = a.first() else {
-        eprintln!("sports_check <world file> [draw] | new [scale] [history_years] [seed] [out]");
+        eprintln!("sports_check <world file> [draw] | grow [boys] [seed] | new [scale] [history_years] [seed] [out]");
         return;
     };
+    if first == "grow" {
+        grow(a.get(1).and_then(|x| x.parse().ok()).unwrap_or(20_000), a.get(2).map_or("sports", |x| x));
+        return;
+    }
     let mut w = if first == "new" {
         let num = |k: usize, d: f64| a.get(k).and_then(|s| s.parse::<f64>().ok()).unwrap_or(d);
         let mut w = World::new(WorldOptions {
@@ -63,6 +69,61 @@ fn main() {
         }
     }
     report(&w);
+}
+
+/// A class with no world grown through high school: each boy's sports at 14,
+/// then his look at a free season each summer.
+fn grow(boys: usize, seed: &str) {
+    use afm_engine::career::{CohortOptions, watch_cohort};
+    use afm_engine::{Level, Position};
+    let mut kept = vec![sports::Sports::default(); boys];
+    // His last high school autumn: spot, overall and sports.
+    let mut last: Vec<(Position, f64, usize)> = Vec::new();
+    let mut by_year = vec![Vec::new(); 4];
+    watch_cohort(CohortOptions::new(boys, seed), &mut |l| {
+        if l.level == Level::HS {
+            let (p, id) = (l.player, l.player.id as usize);
+            kept[id] = sports::look_again(kept[id], p, 829);
+            by_year[l.seasons.min(3) as usize].push(kept[id]);
+            if l.seasons == 3 {
+                last.push((p.position, p.overall(), id));
+            }
+        }
+    });
+    println!(
+        "{:<14}{:>7} | {:>5} {:>5} | {:>5} {:>5} {:>5} {:>5} {:>5}",
+        "% of them", "boys", "any", "two", "bball", "wrstl", "sprnt", "throw", "bsbll"
+    );
+    let line = |name: &str, v: Vec<sports::Sports>| {
+        let share = |f: &dyn Fn(&sports::Sports) -> bool| {
+            100.0 * v.iter().filter(|s| f(s)).count() as f64 / v.len().max(1) as f64
+        };
+        let plays = |x: Sport| share(&|s| s.plays(x));
+        println!(
+            "{name:<14}{:>7} | {:>5.1} {:>5.1} | {:>5.1} {:>5.1} {:>5.1} {:>5.1} {:>5.1}",
+            v.len(),
+            share(&|s| s.all().count() > 0),
+            share(&|s| s.all().count() > 1),
+            plays(Sport::Basketball),
+            plays(Sport::Wrestling),
+            plays(Sport::Track),
+            plays(Sport::Throws),
+            plays(Sport::Baseball),
+        );
+    };
+    for (k, v) in by_year.iter().enumerate() {
+        line(&format!("season {}", k + 1), v.clone());
+    }
+    for pos in Position::ALL {
+        line(pos.name(), last.iter().filter(|x| x.0 == pos).map(|x| kept[x.2]).collect());
+    }
+    // The best of the class: about the share with three stars or more, and
+    // the backs and receivers among them.
+    last.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
+    let top = &last[..boys / 100];
+    line("best 1%", top.iter().map(|x| kept[x.2]).collect());
+    let skill = |p: Position| matches!(p, Position::WR | Position::CB | Position::RB | Position::S);
+    line("  their backs", top.iter().filter(|x| skill(x.0)).map(|x| kept[x.2]).collect());
 }
 
 fn report(w: &World) {

@@ -2405,6 +2405,11 @@ impl World {
         school_choice::choose(self, start);
         self.draw_home_ties(start);
         self.place_new_class(start);
+        // The sports each plays besides football, on the spot his staff gave
+        // him: keyed, so no draw moves.
+        self.people[start..]
+            .par_iter_mut()
+            .for_each(|p| p.sports = crate::training::sports::draw(&p.player, seed_world));
     }
 
     /// A boy out of another sport who comes out for football at your
@@ -2460,6 +2465,7 @@ impl World {
         // His sport's spot, on his card with its spot and its weight (it was
         // written over his position alone: see `athlete::set_position`).
         crate::athlete::set_position(&mut p.player, pos);
+        p.sports = crate::training::sports::draw(&p.player, self.options.seed);
         // He still plays the sport he came from.
         if let Some(x) = sport {
             p.sports = p.sports.with(x);
@@ -2946,8 +2952,6 @@ fn new_kid(
     );
     let fits = if knack { crate::positions::Position::LS } else { player.position };
     let ethnicity = ethnicity::player_ethnicity(s, z, Some(fits), &mut rng);
-    // The sports he plays besides football: keyed, so no draw moves.
-    let sports = crate::training::sports::draw(&player, seed_world);
     // Grades drift through high school: effort pushes them up.
     let gpa_trend =
         rng.normal(0.0, 0.07) + 0.012 * (player.personality.work_ethic - 10.0) + 0.04 * (bg.home_stability - 0.5);
@@ -2974,7 +2978,7 @@ fn new_kid(
         sit_out: 0.0,
         hs_transfers: 0,
         hs_since: 0,
-        sports,
+        sports: Default::default(),
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,

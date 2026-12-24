@@ -174,14 +174,14 @@ pub fn ratio_now(s: Sports, block: Block, d: Date) -> Option<(Sport, [f64; FAMIL
 // --- The decision ------------------------------------------------------------------------
 
 /// How likely he is to play each sport as he is today (sizes proposed, not
-/// confirmed; set with `sports_check` on seed 829's boys). Together they
-/// keep the share of boys with another sport where it was (about 47%) and
+/// confirmed; set on a class grown from 14 to 17, `sports_check grow`). Together they
+/// keep the share of boys with another sport where it was (about half) and
 /// split it as the NFHS's 2024-25 boys do: outdoor track 644,235,
 /// basketball 540,704, baseball 472,598 and wrestling 300,214. The old
 /// listing was cut for grown men's ratings, so 38% of boys played baseball
 /// and one in 300 basketball or wrestled. The better athletes play more:
-/// about 7 in 10 rated recruits, half the backs and receivers among them
-/// at track (Texas's FBS signees of 2022-24, 66.5% and 55%).
+/// about three in four of the best, half the backs and receivers among
+/// them at track (Texas's FBS signees of 2022-24, 66.5% and 55%).
 #[derive(Clone, Copy, Debug)]
 struct Odds {
     basketball: f64,
@@ -191,77 +191,99 @@ struct Odds {
     baseball: f64,
 }
 
+/// The middle high school football player on his 14th, 15th, 16th and 17th
+/// birthdays: his height, and the ratings that grow with him (a class grown
+/// through high school, `sports_check grow`). A boy is read against the
+/// boys his age, so growing up alone gives nobody a sport.
+const HEIGHT: [f64; 4] = [65.7, 67.9, 69.6, 70.5];
+const AGILITY: [f64; 4] = [34.8, 37.9, 40.6, 42.8];
+const STRENGTH: [f64; 4] = [22.0, 24.5, 27.0, 29.6];
+const PACE: [f64; 4] = [32.5, 35.6, 37.9, 39.8];
+const ARM: f64 = 21.5;
+
 fn odds(p: &Player) -> Odds {
     let a = &p.attributes;
-    let height = crate::body::body_now(p).height;
+    let years = clamp(crate::body::age_now(p) - 14.0, 0.0, 3.0);
+    let at = |t: &[f64; 4]| {
+        let k = (years as usize).min(2);
+        t[k] + (t[k + 1] - t[k]) * (years - k as f64)
+    };
     use Position::*;
     let pos = p.position;
-    // A rating's pull around the middle high school football player's.
-    let pull = |x: Attr, mid: f64, per: f64, top: f64| clamp(1.0 + per * (a.get(x) - mid), 0.2, top);
+    // How far a number over the middle boy's pulls, by the point.
+    let pull = |over: f64, per: f64, top: f64| clamp(1.0 + per * over, 0.2, top);
+    let strong = a.get(Attr::Strength) - at(&STRENGTH);
     // Length and feet.
     let basketball = match pos {
-        QB | WR | TE => 0.15,
+        QB | WR | TE => 0.155,
         DT | IOL | K | P | LS => 0.05,
-        _ => 0.11,
-    } * clamp(1.0 + 0.22 * (height - 70.0), 0.1, 2.2)
-        * pull(Attr::Agility, 41.0, 0.02, 1.5);
+        _ => 0.115,
+    } * clamp(1.0 + 0.22 * (crate::body::body_now(p).height - at(&HEIGHT)), 0.1, 2.2)
+        * pull(a.get(Attr::Agility) - at(&AGILITY), 0.022, 1.5);
     let wrestling = match pos {
-        LB | RB | DT | IOL => 0.14,
-        EDGE | OT | S => 0.09,
+        LB | RB | DT | IOL => 0.145,
+        EDGE | OT | S => 0.095,
         TE | CB | QB | WR => 0.05,
         K | P | LS => 0.04,
-    } * pull(Attr::Strength, 28.0, 0.02, 1.5);
+    } * pull(strong, 0.022, 1.5);
     // The faster he is the likelier he runs (S6a).
-    let mix = 0.9 * a.get(Attr::Speed) + 0.1 * a.get(Attr::Acceleration);
+    let pace = 0.9 * a.get(Attr::Speed) + 0.1 * a.get(Attr::Acceleration);
     let sprints = match pos {
-        WR | CB | RB | S => 0.32,
-        QB | TE | LB | EDGE => 0.17,
-        DT | OT | IOL => 0.04,
+        WR | CB | RB | S => 0.34,
+        QB | TE | LB | EDGE => 0.18,
+        DT | OT | IOL => 0.045,
         K | P | LS => 0.08,
-    } * clamp(0.6 + 0.035 * (mix - 38.0), 0.2, 1.8);
+    } * clamp(0.6 + 0.036 * (pace - at(&PACE)), 0.2, 2.0);
     let throws = match pos {
         DT | OT | IOL => 0.19,
-        EDGE | TE | LB => 0.04,
+        EDGE | TE | LB => 0.045,
         _ => 0.0,
-    } * pull(Attr::Strength, 28.0, 0.035, 2.0);
+    } * pull(strong, 0.04, 2.0);
     let baseball = match pos {
-        QB => 0.27,
-        DT | OT | IOL => 0.09,
+        QB => 0.28,
+        DT | OT | IOL => 0.10,
         K | P | LS => 0.15,
-        _ => 0.16,
-    } * pull(Attr::ArmStrength, 21.0, 0.015, 1.6);
+        _ => 0.17,
+    } * pull(a.get(Attr::ArmStrength) - ARM, 0.015, 1.6);
     Odds { basketball, wrestling, sprints, throws, baseball }
 }
 
-/// His own draw for a season, the same his whole high school career: a
+/// His own draw for a sport, the same his whole high school career: a
 /// summer's second look only finds a sport his body has grown into.
-fn luck(seed: u32, p: &Player, salt: u64) -> f64 {
-    key_uniform(seed as u64 ^ 0x5907_0000 ^ salt << 40, p.id as u64)
+fn luck(seed: u32, p: &Player, s: Sport) -> f64 {
+    key_uniform(seed as u64 ^ 0x5907_0000 ^ (s as u64 + 1) << 40, p.id as u64)
+}
+
+/// Of the season's sports he would play, the one that suits him by most.
+/// Each has its own draw, so a boy who grows long comes to basketball, not
+/// to the next sport on a list.
+fn suits<const N: usize>(p: &Player, seed: u32, from: [(Sport, f64); N]) -> Option<Sport> {
+    from.into_iter()
+        .map(|(s, odds)| (s, odds - luck(seed, p, s), odds))
+        .filter(|x| x.1 > 0.0)
+        .max_by(|a, b| (a.1 / a.2).total_cmp(&(b.1 / b.2)))
+        .map(|x| x.0)
 }
 
 fn winter_of(p: &Player, seed: u32) -> Option<Sport> {
-    let (o, u) = (odds(p), luck(seed, p, 1));
-    if u < o.basketball {
-        Some(Sport::Basketball)
-    } else {
-        (u < o.basketball + o.wrestling).then_some(Sport::Wrestling)
-    }
+    let o = odds(p);
+    suits(p, seed, [(Sport::Basketball, o.basketball), (Sport::Wrestling, o.wrestling)])
 }
 
 fn spring_of(p: &Player, seed: u32) -> Option<Sport> {
-    let (o, u) = (odds(p), luck(seed, p, 2));
-    if u < o.sprints {
-        Some(Sport::Track)
-    } else if u < o.sprints + o.throws {
-        Some(Sport::Throws)
-    } else {
-        (u < o.sprints + o.throws + o.baseball).then_some(Sport::Baseball)
-    }
+    let o = odds(p);
+    suits(p, seed, [(Sport::Track, o.sprints), (Sport::Throws, o.throws), (Sport::Baseball, o.baseball)])
 }
 
-/// A new boy's other sports.
+/// A new boy's other sports, once his first staff has placed him.
 pub fn draw(p: &Player, seed: u32) -> Sports {
-    Sports::of(winter_of(p, seed), spring_of(p, seed))
+    look_again(Sports::default(), p, seed)
+}
+
+/// The sports he plays, and one for each season he has free if he has grown
+/// into it.
+pub fn look_again(s: Sports, p: &Player, seed: u32) -> Sports {
+    Sports::of(s.winter().or_else(|| winter_of(p, seed)), s.spring().or_else(|| spring_of(p, seed)))
 }
 
 /// Each summer (after the school year, `times::day`) a high schooler looks
@@ -271,11 +293,7 @@ pub(crate) fn summer(w: &mut World) {
     let seed = w.options.seed;
     w.people.par_iter_mut().with_min_len(4096).for_each(|p| {
         if p.stage == Stage::HighSchool {
-            let (winter, spring) = (p.sports.winter(), p.sports.spring());
-            p.sports = Sports::of(
-                winter.or_else(|| winter_of(&p.player, seed)),
-                spring.or_else(|| spring_of(&p.player, seed)),
-            );
+            p.sports = look_again(p.sports, &p.player, seed);
         }
     });
 }
@@ -321,13 +339,11 @@ pub(crate) fn after_load(w: &mut World) {
                 }
             };
             let winter = listed.filter(|s| s.winter());
+            let kept = Sports::of(winter, spring);
             if p.stage == Stage::HighSchool && last < p.class_of - 3 {
-                return Sports::of(
-                    winter.or_else(|| winter_of(&p.player, seed)),
-                    spring.or_else(|| spring_of(&p.player, seed)),
-                );
+                return look_again(kept, &p.player, seed);
             }
-            Sports::of(winter, spring)
+            kept
         })
         .collect();
     for (p, s) in w.people.iter_mut().zip(decided) {
