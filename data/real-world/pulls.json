@@ -1,0 +1,74 @@
+{
+ "nfl_quarterback": {
+  "team_games": 2718,
+  "two_with_5_dropbacks": 0.0776,
+  "pulled": 23,
+  "pulled_a_team_game": 0.0085,
+  "dropbacks": 18.9,
+  "epa": -5.7,
+  "turnovers": 1.0,
+  "margin": -10.1,
+  "behind": 0.91,
+  "by_quarter": [
+   1,
+   3,
+   13,
+   6
+  ]
+ },
+ "fbs_quarterback": {
+  "team_games": 4648,
+  "two_with_5_passes": 0.1923,
+  "gave_way_live": 0.0846,
+  "gave_way_live_and_threw_next_game": 0.0271,
+  "behind": 0.71,
+  "by_quarter": [
+   6,
+   36,
+   46,
+   38
+  ]
+ },
+ "nfl_lead_back_fumbles": {
+  "lost": {
+   "fumbles": 105,
+   "never_carries_again": 0.076,
+   "no_carry_next_drive": 0.333
+  },
+  "recovered": {
+   "fumbles": 77,
+   "never_carries_again": 0.013,
+   "no_carry_next_drive": 0.182
+  }
+ },
+ "nfl_full_time_starters": {
+  "QB": {
+   "starts": 1000,
+   "cut": 0.004
+  },
+  "WR": {
+   "starts": 458,
+   "cut": 0.0087
+  },
+  "TE": {
+   "starts": 117,
+   "cut": 0.0085
+  },
+  "OL": {
+   "starts": 5503,
+   "cut": 0.0071
+  },
+  "LB": {
+   "starts": 1177,
+   "cut": 0.0093
+  },
+  "CB": {
+   "starts": 1556,
+   "cut": 0.0186
+  },
+  "S": {
+   "starts": 1761,
+   "cut": 0.0119
+  }
+ }
+}

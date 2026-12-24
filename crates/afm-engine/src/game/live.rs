@@ -298,6 +298,10 @@ pub enum Input {
     Pat {
         two: bool,
         offense: Option<OffCall>,
+        /// Their foul on the touchdown: take it on the try (true) or later
+        /// (false, `TdFoulOffer::later`); None: where your staff would.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on_try: Option<bool>,
     },
     Onside(bool),
     Toss(TossChoice),
@@ -329,6 +333,9 @@ pub enum Input {
     /// unsportsmanlike flag on your sideline, 15 yards from the succeeding
     /// spot; the snap then asks again.
     BenchFlag,
+    /// A change of your lineup (topics 5 and 8, `pull`): sit a man, put one
+    /// back, or turn down your staff's change; the snap asks again.
+    Lineup(super::pull::Change),
 }
 
 /// The kinds of points where you may decide.
@@ -372,6 +379,29 @@ pub struct View {
     pub wind_home: f64,
 }
 
+/// Where a foul on a touchdown goes when it isn't taken on the try.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum TdFoulLater {
+    Kickoff,
+    /// Overtime played in series: the other team's series starts back.
+    Series,
+}
+
+/// Their foul on your touchdown, yours to take on the try or later.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct TdFoulOffer {
+    pub kind: super::sim::FoulKind,
+    pub player: u32,
+    pub yards: f64,
+    pub later: TdFoulLater,
+    /// Where the try is snapped from on it, yards out: for two, and for the
+    /// kick.
+    pub two_from: f64,
+    pub kick_from: f64,
+    /// Your staff would take it on the try.
+    pub staff_try: bool,
+}
+
 /// A decision waiting for you, with what your staff would do and why.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Pending {
@@ -382,6 +412,9 @@ pub struct Pending {
     pub staff_off: Option<OffCall>,
     pub staff_def: Option<DefCall>,
     pub staff_two: bool,
+    /// After your touchdown: their foul on it, when where it goes is yours.
+    #[serde(default)]
+    pub td_foul: Option<TdFoulOffer>,
     pub staff_onside: bool,
     pub staff_toss: Option<TossChoice>,
     pub staff_challenge: bool,
@@ -400,6 +433,9 @@ pub struct Pending {
     /// For a 4th down: (go, punt, field goal) win probability, when the
     /// staff has an analyst.
     pub fourth_wp: Option<[f64; 3]>,
+    /// Overtime from a spot: a punt would only end your series.
+    #[serde(default)]
+    pub no_punt: bool,
     /// The kicker's make chance from here.
     pub fg_make: Option<f64>,
     /// Your players waiting for a word after a costly mistake or a third
@@ -409,6 +445,14 @@ pub struct Pending {
     /// At halftime: the talk you gave, once you gave it (dialogue D5).
     #[serde(default)]
     pub talked: Option<super::talk::Pick>,
+    /// The changes your staff wants to the unit on the field (both at
+    /// halftime): made if you leave the call to it, turned down when you
+    /// call the snap yourself.
+    #[serde(default)]
+    pub offers: Vec<super::pull::Offer>,
+    /// Your men for the lineup picker, by position in the chart's order.
+    #[serde(default)]
+    pub men: Vec<super::pull::Man>,
 }
 
 /// A player waiting for a word (dialogue D6). At most one comes to you at a
@@ -474,6 +518,9 @@ pub struct Control {
     pub pending: Option<Pending>,
     #[serde(skip)]
     pub pause_at: Option<u32>,
+    /// Set when a stop turned out not to be yours: play again, past here.
+    #[serde(skip)]
+    pub past: Option<u32>,
 }
 
 /// Where a snap stands, for the stop rule.
@@ -488,6 +535,10 @@ pub struct StopCtx {
     /// The one word at this stoppage that comes to you is waiting
     /// (dialogue D6, lane J24).
     pub word: bool,
+    /// A foul on your touchdown is yours to take on the try or later.
+    pub td_foul: bool,
+    /// Your staff wants to change the lineup (`pull`).
+    pub pull: bool,
 }
 
 impl Control {
@@ -521,27 +572,28 @@ impl Control {
             return false;
         }
         // Another man's call never waits for you; one of your men waiting
-        // for a word does.
+        // for a word, or a change the staff wants among them, does.
         if !self.your_call(ask) {
             return matches!(ask, Ask::Snap | Ask::Defense)
-                && c.word
+                && (c.word || c.pull)
                 && (s.stop == StopMode::EverySnap || s.situations.decisions);
         }
         match ask {
             Ask::Toss | Ask::Halftime => true,
-            // Two-point tries in the second half, onside kicks when you
+            // Two-point tries in the second half (and any touchdown with
+            // a foul to place), onside kicks when you
             // trail late, and every challenge you could throw; all of them
             // on every-snap.
             Ask::Challenge => s.stop == StopMode::EverySnap || s.situations.decisions,
-            Ask::Pat => s.stop == StopMode::EverySnap || (s.situations.decisions && c.quarter >= 3),
+            Ask::Pat => s.stop == StopMode::EverySnap || (s.situations.decisions && (c.quarter >= 3 || c.td_foul)),
             Ask::Onside => s.stop == StopMode::EverySnap || (s.situations.decisions && c.trailing && c.quarter >= 4),
             Ask::Snap | Ask::Defense => {
                 if s.stop == StopMode::EverySnap || self.take_next {
                     return true;
                 }
-                // A player waiting for a word stops it when you take the
-                // decisions (dialogue D6).
-                if c.word && s.situations.decisions {
+                // A player waiting for a word (dialogue D6), or a change your
+                // staff wants, stops it when you take the decisions.
+                if (c.word || c.pull) && s.situations.decisions {
                     return true;
                 }
                 let t = &s.situations;
@@ -867,10 +919,16 @@ impl LiveGame {
     fn run_keep(&mut self, keep: bool) -> Step {
         let mut setup = self.params.setup(&self.home, &self.away);
         setup.keep = keep;
-        let ctl = std::mem::take(&mut self.ctl);
-        let (result, ctl, view) = super::flow::play_game_ctl(&setup, ctl);
-        self.ctl = ctl;
-        Step { result, pending: self.ctl.pending.clone(), view }
+        loop {
+            let ctl = std::mem::take(&mut self.ctl);
+            let (result, ctl, view) = super::flow::play_game_ctl(&setup, ctl);
+            self.ctl = ctl;
+            if let Some(a) = self.ctl.past.take() {
+                self.ctl.frontier = a;
+                continue;
+            }
+            return Step { result, pending: self.ctl.pending.clone(), view };
+        }
     }
 
     /// Answer the waiting decision and play on to the next one.

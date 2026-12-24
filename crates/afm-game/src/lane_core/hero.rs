@@ -638,25 +638,7 @@ fn road(c: &Ctx) -> Vec<Value> {
 }
 
 fn expectation(c: &Ctx) -> Option<String> {
-    let w = c.w;
-    Some(match c.me {
-        TeamRef::College(p) => crate::setup::asked_of(w, c.me, || {
-            crate::setup::college_expectation(w.programs[p].prestige_rel).to_string()
-        }),
-        TeamRef::HighSchool(h) => {
-            let s = &w.high_schools[h];
-            crate::setup::asked_of(w, c.me, || crate::setup::hs_expectation(s.prestige, s.state_titles).to_string())
-        }
-        TeamRef::Nfl(t) => {
-            let last = c.prev().last();
-            crate::setup::nfl_expectation(
-                last.map_or(8, |s| s.w),
-                last.map_or(0, |s| s.round),
-                w.clubs.get(t).map_or(0.5, |x| x.office.owner.patience),
-            )
-        }
-        TeamRef::Other(_) => return None,
-    })
+    crate::setup::expectation(c.w, c.me)
 }
 
 /// The rival line under what's asked of you: the series at college and high

@@ -480,7 +480,7 @@ fn live(
                 Ask::Snap | Ask::Defense => {
                     Input::Call { fourth: p.staff_fourth, offense: p.staff_off, defense: p.staff_def }
                 }
-                Ask::Pat => Input::Pat { two: p.staff_two, offense: p.staff_off },
+                Ask::Pat => Input::Pat { two: p.staff_two, offense: p.staff_off, on_try: None },
                 Ask::Onside => Input::Onside(p.staff_onside),
                 Ask::Toss => p.staff_toss.map_or(Input::Staff, Input::Toss),
                 Ask::Challenge => Input::Challenge(p.staff_challenge),

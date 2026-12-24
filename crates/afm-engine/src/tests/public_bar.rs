@@ -1,39 +1,35 @@
-//! The public bar you set (missed features item 4): `Mine.expectation` is
-//! held against your seasons by the people who review you, for a while.
+//! The public bar you set (missed features item 4): `Mine.expectation` lies
+//! on the bar your seasons are judged by, for a while (`bar::lift`).
 
-use crate::world::folk::boss::{PUBLIC_BAR, public_bar};
-use crate::world::{World, WorldOptions};
-
-fn tiny() -> World {
-    World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() })
-}
+use super::legacy::seat;
+use crate::world::bar::{PUBLIC_LIFT, PUBLIC_SEASONS, lift};
 
 #[test]
-fn a_raised_bar_weighs_three_seasons_then_fades() {
-    let mut w = tiny();
+fn a_raised_bar_holds_three_seasons_then_your_record_is_the_bar() {
+    let mut w = seat("college");
+    let you = w.career.as_ref().unwrap().coach;
     w.folk.mine.expectation = 0.5;
-    let full = PUBLIC_BAR * 0.5;
-    for t in 0..=3 {
-        assert!((public_bar(&w, t) - full).abs() < 1e-6, "season {t}");
+    for t in 1..=PUBLIC_SEASONS {
+        assert!((lift(&w, you, t) - 0.5 * PUBLIC_LIFT).abs() < 1e-6, "season {t}");
     }
-    for t in 4..=5 {
-        assert!((public_bar(&w, t) - 0.5 * full).abs() < 1e-6, "season {t}");
-    }
-    assert_eq!(public_bar(&w, 6), 0.0, "then your record is the bar");
+    assert_eq!(lift(&w, you, PUBLIC_SEASONS + 1), 0.0);
 }
 
 #[test]
 fn a_lowered_bar_buys_only_the_first_season() {
-    let mut w = tiny();
+    let mut w = seat("college");
+    let you = w.career.as_ref().unwrap().coach;
     w.folk.mine.expectation = -0.15;
-    assert!(public_bar(&w, 1) < 0.0, "the first review reads kinder");
-    assert_eq!(public_bar(&w, 2), 0.0);
+    assert!(lift(&w, you, 1) < 0.0, "the first review reads kinder");
+    assert_eq!(lift(&w, you, 2), 0.0);
 }
 
 #[test]
-fn no_words_no_bar() {
-    let w = tiny();
-    for t in 0..8 {
-        assert_eq!(public_bar(&w, t), 0.0);
-    }
+fn nobody_else_carries_your_words() {
+    let mut w = seat("college");
+    let you = w.career.as_ref().unwrap().coach;
+    let other = (0..w.coaches.len()).find(|&c| c != you).unwrap();
+    assert_eq!(lift(&w, you, 1), 0.0, "no words, no bar");
+    w.folk.mine.expectation = 1.0;
+    assert_eq!(lift(&w, other, 1), 0.0);
 }

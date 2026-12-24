@@ -216,7 +216,7 @@ impl Held {
 fn lets_go(w: &World, j: usize, head: usize, kid: usize) -> f64 {
     let pers = &w.coaches[head].personality;
     let unit = |x: f64| ((x - 10.0) / 10.0).clamp(-1.0, 1.0);
-    let hot = super::staff::hot_seat::on(w, head);
+    let hot = super::staff::hot_seat::unsure(w, head);
     let lean = (0.3 * unit(pers.temper) + 0.3 * unit(pers.ambition) + if hot { 0.35 } else { 0.0 }
         - 0.4 * unit(pers.loyalty))
     .clamp(-1.0, 1.0);

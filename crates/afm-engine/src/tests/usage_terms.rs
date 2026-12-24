@@ -291,29 +291,37 @@ fn the_defense_settings_move_their_measures() {
     eprintln!("boundary {b0:.2} -> {b1:.2}; post {p0:.2} -> {p1:.2}");
     assert!(b1 > 0.97, "the boundary corner by the hash: {b0:.2} -> {b1:.2}");
     assert!(p1 > p0 + 0.1, "the post safety: {p0:.2} -> {p1:.2}");
-    // Two-high to his side: the floor holds, pooled over ten leagues of 48
-    // games a side. One league's share under the floor runs 0.65 to 0.86
-    // by league (seeds 80 to 89), so one league sits on any bar by noise:
-    // the coordinator leans off two-high against an offense's fakes and
-    // runs (scheme-fit item 3), and how much reads that league's men. The
-    // ten leagues' mean was about 0.81 on 2026-12-20; the in-game answers
-    // to the run and the guess from the look (2026-12-22/23) lean off two-
-    // high before the floor, and it is 0.76 since, the same with the box
-    // planned for each opponent and without it (2026-12-23). Ten leagues'
-    // mean spreads about 0.024, so the bar sits two of those under it.
-    let (mut h0, mut h1) = (0.0, 0.0);
-    for seed in 80..90 {
+    // Two-high to his side: a 95% promise is played on 95% of his pass
+    // snaps, in the rain too, where the staff's own sheet goes to one deep.
+    // The goal line and short yardage stay the coordinator's: they are
+    // named on the snap, few, and count neither way.
+    for seed in 80..83 {
         let t = synthetic_league(Level::NFL, 4, seed);
-        let base = games(&t[1], &t[0], 48, 7_000);
+        let base = games(&t[1], &t[0], 12, 7_000);
         let cb = regular(&t[1], &base, Position::CB);
         let mut home = t[1].clone();
         home.prep.keep.two_high = 0.95;
-        let kept = games(&home, &t[0], 48, 7_000);
-        let (a, b) = (rate(&base, &two, cb), rate(&kept, &two, cb));
-        eprintln!("two-high, league {seed}: {a:.2} -> {b:.2}");
-        (h0, h1) = (h0 + a / 10.0, h1 + b / 10.0);
+        let kept = games(&home, &t[0], 12, 7_000);
+        let rain: Vec<GameResult> = (0..12)
+            .map(|k| {
+                let mut s = GameSetup::new(&home, &t[0], Level::NFL, 8_000 + k);
+                s.keep = true;
+                s.cond.rain = true;
+                play_game(&s)
+            })
+            .collect();
+        let (a, b, wet) = (rate(&base, &two, cb), rate(&kept, &two, cb), rate(&rain, &two, cb));
+        let throws = |f: &dyn Fn(&PlayRecord) -> bool| {
+            kept.iter()
+                .flat_map(|r| &r.stats.plays)
+                .filter(|p| p.offense == 1 && matches!(p.kind, PlayType::Pass | PlayType::Sack) && f(p))
+                .count() as f64
+        };
+        let excused = throws(&|p| p.excuse.shell()) / throws(&|_| true);
+        eprintln!("two-high, league {seed}: {a:.2} -> {b:.2}, in the rain {wet:.2}, excused {excused:.2}");
+        assert!(b >= 0.95 && wet >= 0.95, "two-high, league {seed}: {a:.2} -> {b:.2}, in the rain {wet:.2}");
+        assert!((0.01..0.12).contains(&excused), "the coordinator's own snaps: {excused:.2}");
     }
-    assert!(h1 > h0 + 0.08 && h1 > 0.71, "two-high: {h0:.2} -> {h1:.2}");
 }
 
 // ---------------------------------------------------------------------------
