@@ -2148,11 +2148,7 @@ pub fn recruit_scouting(w: &World, args: &Value) -> Reply {
             .people
             .iter()
             .enumerate()
-            .filter(|(_, p)| {
-                p.juco
-                    && p.stage == Stage::College
-                    && p.college.is_some_and(|c| w.programs[c].division == afm_engine::world::data::Division::JUCO)
-            })
+            .filter(|(_, p)| afm_engine::world::eligibility::juco_player(p, &w.programs))
             .map(|(i, _)| i)
             .collect::<Vec<_>>(),
         _ => dept::watch(w, prog),

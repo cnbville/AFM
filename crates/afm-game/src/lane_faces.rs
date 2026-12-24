@@ -20,13 +20,13 @@
 //! first save. Pictures travel to the page as data URLs (the Mac app has
 //! one `call` command and no file server).
 
-use afm_engine::text::upper_first;
+use afm_engine::text::{upper_first, with_article};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use afm_engine::positions::Position;
 use afm_engine::world::ethnicity::Ethnicity;
-use afm_engine::world::looks::{Face, PhotoTeam};
+use afm_engine::world::looks::{Beard, Face, PhotoTeam};
 use afm_engine::world::{Person, Stage, World, names};
 use serde_json::{Value, json};
 
@@ -34,7 +34,7 @@ use crate::views::{TeamRef, team_colors, team_name};
 use crate::{Game, Reply};
 
 /// Bumped when the drawn heads change, so saved pictures are drawn again.
-pub const RENDER_VERSION: u32 = 2;
+pub const RENDER_VERSION: u32 = 3;
 /// Your photos: at most this many bytes each (a 4:5 crop, about 1 MB).
 const MAX_PHOTO: usize = 6 << 20;
 
@@ -569,10 +569,10 @@ pub fn portrait_prompt(w: &World, p: &Person, f: &Face) -> String {
 fn portrait_words(heritage: &str, f: &Face, kit: &str, expression: &str) -> String {
     let (a, g) = (&f.appearance, &f.genes);
     let mut s = format!(
-        "Turn this drawn head into a real studio headshot photograph of the same man, an invented {}-year-old {heritage} football player, {:.0} lb with a {} build. ",
+        "Turn this drawn head into a real studio headshot photograph of the same man, an invented {}-year-old {heritage} football player, {:.0} lb with {} build. ",
         a.age,
         a.weight,
-        a.build.word()
+        with_article(a.build.word())
     );
     s.push_str(&format!(
         "He is {heritage}, with {}, {} and {}: keep his skin tone, hair colour and features true to that. ",
@@ -586,7 +586,8 @@ fn portrait_words(heritage: &str, f: &Face, kit: &str, expression: &str) -> Stri
         s.push_str(&format!("{}. ", upper_first(&marks.join(", "))));
     }
     s.push_str("Keep his face shape, eyes, nose, mouth, ears, hairline and haircut, and the size and place of his head in the frame, with all of his hair inside it. ");
-    s.push_str("Draw real skin with pores, a natural hairline and a beard that grows out of the skin, with no hard or painted edges. ");
+    let beard = if a.beard == Beard::Clean { "no beard" } else { "a beard that grows out of the skin" };
+    s.push_str(&format!("Draw real skin with pores, a natural hairline and {beard}, with no hard or painted edges. "));
     s.push_str(&format!(
         "He wears {kit} over shoulder pads, no logos, no numbers, no text. Facing the camera, {expression}. Plain dark grey backdrop, soft key light from the left."
     ));
@@ -1085,6 +1086,8 @@ mod tests {
             assert_eq!(s.matches("White American").count(), 2, "{s}");
             assert!(!s.contains("forearm") && !s.contains("sleeve"), "{s}");
             assert!(s.contains(&f.appearance.hair_words(&f.genes)) && s.contains(f.genes.eye.phrase()));
+            assert_eq!(s.contains("no beard"), f.appearance.beard == Beard::Clean, "{s}");
+            assert!(!s.contains("a athletic"), "{s}");
             seen += f.appearance.neck_ink as u32;
         }
         assert!(seen > 0, "no neck ink among them");

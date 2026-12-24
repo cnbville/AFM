@@ -266,7 +266,7 @@ pub(super) fn recruits(w: &World, a: &Value) -> Reply {
                     json!({
                         "id": p.player.id, "name": p.name, "pos": pos.name(), "class": class_text(w, p),
                         "read": o.json(), "man": m.json(), "zone": z.json(), "tag": tag(mid(m), mid(z)),
-                        "interest": standing_words(desk::standing(p, j)), "board": k + 1,
+                        "interest": standing_words(desk::standing(&w.programs, p, j)), "board": k + 1,
                         "fit": if want_man.is_none() { "No coverage guideline" } else { super::identity::FIT_WORDS[super::identity::fit_level((fitv - 60.0) / 6.0)] },
                     }),
                 ));
