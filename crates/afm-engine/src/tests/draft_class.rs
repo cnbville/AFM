@@ -146,7 +146,7 @@ fn a_playoff_teams_men_hold_until_their_own_day() {
     let away = (0..w.programs.len()).find(|&j| j != home && w.programs[j].division == Division::FBS).unwrap();
     w.today = deadline;
     w.played = crate::world::clock::hour::LATER + 1;
-    let mut season = crate::world::college::new_season(&mut w);
+    let mut season = crate::world::college::new_season(&w);
     season.games = vec![Game::new(w.dates.title_game, home, away, Division::FBS, GameKind::Title)];
     w.college = Some(season);
     assert_eq!(public::prospects(&w), vec![playing], "past the deadline");
