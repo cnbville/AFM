@@ -106,7 +106,7 @@ pub(crate) fn view(w: &World, a: &Value) -> Reply {
                 }
             }
         }
-        (d >= 30).then(|| n as f64 / d as f64)
+        (d >= 30).then_some(n as f64 / d as f64)
     };
     let open = a
         .get("board")

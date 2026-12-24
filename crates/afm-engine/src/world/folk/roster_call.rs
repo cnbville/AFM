@@ -189,7 +189,7 @@ impl Market {
                 .filter_map(|k| x.supply.get(t * POSITION_COUNT + k).map(|s| s[0] as f64))
                 .sum::<f64>();
         }
-        (programs > 0.0 && supply > 0.0).then(|| landed / programs / (supply / self.windows.len() as f64))
+        (programs > 0.0 && supply > 0.0).then_some(landed / programs / (supply / self.windows.len() as f64))
     }
 }
 

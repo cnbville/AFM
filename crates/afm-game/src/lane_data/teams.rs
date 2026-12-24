@@ -76,7 +76,7 @@ pub(super) struct Lv {
 }
 
 fn ratio(n: f64, d: f64) -> Option<f64> {
-    (d > 0.0).then(|| n / d)
+    (d > 0.0).then_some(n / d)
 }
 
 fn bx(s: &Sq, side: usize, k: &str) -> f64 {
