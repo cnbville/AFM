@@ -218,14 +218,14 @@ pub fn room(w: &World, s: &Scene) -> Option<Room> {
         && !present.is_empty()
         && let Some(c) = super::super::crowd::position_coach(w, team, g)
     {
-        present.push(Present { who: Them::Coach(c), seat: Seat::YourStaff, speaks: false });
+        present.push(Present { who: c, seat: Seat::YourStaff, speaks: false });
     }
     // Your staff along the wall at a full team meeting (GM5): their faces
     // are part of the room's read, and any of them answers when asked by
     // name.
     if group == Group::Team && !present.is_empty() {
         for c in super::super::crowd::your_staff(w, team) {
-            present.push(Present { who: Them::Coach(c), seat: Seat::YourStaff, speaks: false });
+            present.push(Present { who: c, seat: Seat::YourStaff, speaks: false });
         }
     }
     (!present.is_empty()).then_some(Room { channel: Channel::Group(group), present })

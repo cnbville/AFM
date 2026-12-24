@@ -554,17 +554,21 @@ pub fn read_note(w: &World, c: usize, topic: Topic) -> Option<String> {
 
 /// The holdover staff in their meeting about the whole room: the position
 /// coaches still on your staff from the last one (at a high school, every
-/// assistant held over).
+/// assistant held over: its coordinators, then the teachers who coach a
+/// room, `assistant`).
 pub fn holdover_room(w: &World) -> Option<Room> {
     use super::room::{Present, Seat};
     let team = Team::seat(w)?;
-    let present: Vec<Present> = facts::assistants(w, team)
+    let coaches = facts::assistants(w, team)
         .into_iter()
         .filter(|(c, role)| {
             (matches!(role, Role::PositionCoach(_)) || matches!(team, Team::High(_)))
                 && super::talk::stakes::holdover(w, *c).is_some()
         })
-        .map(|(c, _)| Present { who: Them::Coach(c), seat: Seat::Listener, speaks: false })
+        .map(|(c, _)| Them::Coach(c));
+    let present: Vec<Present> = coaches
+        .chain(super::assistant::held_over(w, team))
+        .map(|who| Present { who, seat: Seat::Listener, speaks: false })
         .collect();
     (!present.is_empty()).then_some(Room { channel: Channel::Group(RoomGroup::Staff), present })
 }
@@ -588,10 +592,10 @@ pub fn answerer(w: &World, room: &Room, reading: &super::ear::Reading) -> Option
         .collect();
     for a in &reading.acts {
         let super::ear::Act::Question { topic, about, .. } = a else { continue };
-        if let Some(Them::Coach(x)) = about
-            && coaches.contains(x)
+        if let Some(x) = about
+            && room.present.iter().any(|p| p.who == *x)
         {
-            return Some(Them::Coach(*x));
+            return Some(*x);
         }
         let best = |f: &dyn Fn(usize) -> f64| {
             coaches.iter().copied().max_by(|&a, &b| f(a).total_cmp(&f(b)).then(b.cmp(&a))).map(Them::Coach)

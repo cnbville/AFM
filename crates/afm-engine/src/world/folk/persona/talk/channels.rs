@@ -246,6 +246,7 @@ pub fn name(w: &World, who: Them) -> String {
         }
         _ => super::super::office::sit::name(w, who)
             .or_else(|| super::super::meetings::name(w, who))
+            .or_else(|| super::super::assistant::of(w, who).map(|a| a.name.clone()))
             .unwrap_or_else(|| "He".into()),
     }
 }

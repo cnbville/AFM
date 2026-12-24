@@ -12,11 +12,12 @@ use crate::world::infractions::{Case, Channel, Forum, Org, Penalty};
 use crate::world::under_limit::{self, Part, Rule};
 use crate::world::{Signed, Stage, World, counts, decisions, folk};
 
-/// Your program with `n` second-year men, the last three of them walk-ons,
+/// Your program with just `n` second-year men, the last three of them walk-ons,
 /// and a limit the NCAA cut to `limit`.
 fn camp(n: usize, limit: usize) -> (World, usize, Vec<usize>) {
     let mut w = seat("scholarship");
     let j = w.seat.and_then(|s| s.program).unwrap();
+    super::rosters::clear(&mut w, j);
     w.add_class_aged(19);
     let year = w.year;
     let men: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(n).collect();
