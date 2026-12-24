@@ -2,8 +2,6 @@
 
 Exit money still owed after a resignation ("Contracts and buyouts", "Leaving first"; `deals::Exit`, `standing_exit`, `exit_for`) added over main 9371caf on 2026-12-24, before it merged.
 
-Who led the games (`world/led.rs`) checked over main a5781b7 on 2026-12-24.
-
 Who led the games (`world/led.rs`) checked over main 999aef10 on 2026-12-24, before it merged.
 
 Coaches' pay in that year's dollars ("Contracts and buyouts"; `staff::salary`, `deals::into_year_money`) added over main f38098d on 2026-12-24, before it merged.
