@@ -9,7 +9,7 @@
 
 use super::super::Them;
 use super::super::ear::{Act, Confirm, Reading, Resolving};
-use super::super::knows::Topic;
+use super::super::knows::{Answer, Topic};
 use super::super::talk::{self, Conversation, Said, store};
 use super::super::terms::Request;
 use super::super::wants::Kind as WhoKind;
@@ -44,19 +44,27 @@ pub const RULES: u32 = 7360;
 pub const REF: u32 = 7370;
 pub const END: u32 = 7399;
 
+/// The name on the chip that ends a talk.
+const WRAP: &str = "Wrap it up";
+
 /// The most hurt men the doctor's chips list. Proposed, not confirmed.
 pub const MAX_HURT: usize = 4;
 
 /// A reference's questions, in order: his football, the man, his
 /// recruiting, his work, whether he'll stay, the NCAA.
-pub const REF_TOPICS: [(Topic, &str); 6] = [
-    (Topic::Football, "How is he as a football coach?"),
-    (Topic::Character, "What's he like with players?"),
-    (Topic::Pitches, "Can he recruit?"),
-    (Topic::Effort, "Does he get guys to play hard?"),
-    (Topic::Jobs, "Will he stay, or is he looking to move up?"),
-    (Topic::Case, "Any trouble with the NCAA?"),
+/// Each with the name on its chip.
+pub const REF_TOPICS: [(Topic, &str, &str); 6] = [
+    (Topic::Football, "His coaching", "How is he as a football coach?"),
+    (Topic::Character, "With players", "What's he like with players?"),
+    (Topic::Pitches, "Recruiting", "Can he recruit?"),
+    (Topic::Effort, "Effort", "Does he get guys to play hard?"),
+    (Topic::Jobs, "His plans", "Will he stay, or is he looking to move up?"),
+    (Topic::Case, "NCAA trouble", "Any trouble with the NCAA?"),
 ];
+
+/// The names on the plan chips, by the staff meeting's index
+/// (`asks::CHIP_WORDS`).
+const PLAN_NAMES: [&str; 6] = ["More pressure", "More zone", "Run more", "Throw more", "Less blitz", "More man"];
 
 /// Whether you can sit down with him: a coach on your staff, someone in
 /// your building's cast (your boss, the GM, the team doctor, the academic
@@ -185,56 +193,73 @@ fn plan_moves(offense: bool) -> &'static [u8] {
     if offense { &[2, 3] } else { &[0, 4, 1, 5] }
 }
 
-/// Lays the chips on the table for the man across.
+/// Lays the chips on the table for the man across. Each carries the short
+/// name its button shows (`Pick.mv`) and the line you'd say.
 fn chips(w: &World, s: &mut Scene) {
     s.picks.clear();
     let Some(him) = him(w, s) else {
-        s.pick(END, "That's all.", "end", "plain", "");
+        s.pick(END, "That's all.", WRAP, "calm", "");
         return;
     };
     let kind = super::super::makeup::kind(w, him);
     if s.kind == Kind::Reference {
-        for (k, (_, words)) in REF_TOPICS.iter().enumerate() {
-            s.pick(REF + k as u32, *words, "ask", "plain", "");
+        for (k, (_, name, words)) in REF_TOPICS.iter().enumerate() {
+            s.pick(REF + k as u32, *words, name, "calm", "");
         }
-        s.pick(END, "Thanks for your time.", "end", "plain", "");
+        s.pick(END, "Thanks for your time.", WRAP, "calm", "");
         return;
     }
-    let how = match kind {
-        WhoKind::Boss => "Where do I stand with you?",
-        WhoKind::Booster => "How do you feel about where the program is?",
-        WhoKind::Compliance => "Anything I should know?",
-        _ if doctor::is_doctor(w, him) => "How's the training room?",
-        _ => "How's your room?",
+    let (name, how) = match kind {
+        WhoKind::Boss => ("Where you stand", "Where do I stand with you?"),
+        WhoKind::Booster => ("The program", "How do you feel about where the program is?"),
+        WhoKind::Compliance => ("What he found", "Anything I should know?"),
+        _ if matches!(him, Them::Coach(_)) => ("The room", "How's your room?"),
+        _ => ("How it's going", "How are things going?"),
     };
-    s.pick(HOW, how, "ask", "plain", "");
+    // The compliance office has something to tell when it found something
+    // or a case is open; the rules are their own question.
+    if kind != WhoKind::Compliance || !rules::knows(w, him, Topic::Case).is_empty() {
+        s.pick(HOW, how, crate::world::pronoun::of(w, him).say(name).as_ref(), "calm", "");
+    }
     if doctor::is_doctor(w, him) {
         for (k, id) in hurt_men(w, s).into_iter().enumerate() {
             let name = player_name(w, id);
-            s.pick(INJURY + k as u32, format!("Where is {name} at?"), "ask", "plain", "");
-            s.pick(CLEAR + k as u32, format!("I need {name} back. Can you clear him?"), "ask", "firm", "");
-            s.pick(OPINION + k as u32, format!("Get {name} a second opinion."), "ask", "plain", "");
+            s.pick(INJURY + k as u32, format!("Where is {name} at?"), &format!("{name}'s injury"), "calm", "");
+            s.pick(
+                CLEAR + k as u32,
+                format!("I need {name} back. Can you clear him?"),
+                &format!("Clear {name}"),
+                "firm",
+                "",
+            );
+            s.pick(
+                OPINION + k as u32,
+                format!("Get {name} a second opinion."),
+                &format!("Second opinion on {name}"),
+                "calm",
+                "",
+            );
         }
     }
     if let Some(off) = coordinator(w, him).filter(|_| Team::run(w).is_some()) {
         for &m in plan_moves(off) {
-            s.pick(PLAN + u32::from(m), plan_words(m), "ask", "plain", "");
+            s.pick(PLAN + u32::from(m), plan_words(m), PLAN_NAMES[(m as usize).min(5)], "calm", "");
         }
     }
     if kind == WhoKind::Booster {
-        s.pick(FUND, "Could you put more into the collective?", "ask", "plain", "");
+        s.pick(FUND, "Could you put more into the collective?", "Collective money", "calm", "");
     }
     if kind == WhoKind::Boss && Team::run(w).is_some() {
-        s.pick(MONEY, "I need more money for the staff.", "ask", "plain", "");
-        s.pick(TIME, "I need more time to build this.", "ask", "plain", "");
+        s.pick(MONEY, "I need more money for the staff.", "Staff money", "calm", "");
+        s.pick(TIME, "I need more time to build this.", "More time", "calm", "");
         if matches!(Team::seat(w), Some(Team::College(_))) {
-            s.pick(BACKING, "I need you behind me with the boosters.", "ask", "plain", "");
+            s.pick(BACKING, "I need you behind me with the boosters.", "Booster backing", "calm", "");
         }
     }
     if kind == WhoKind::Compliance || matches!(him, Them::Cast(r, _) if r.role == CastRole::AthleticDirector) {
-        s.pick(RULES, "What's allowed right now?", "ask", "plain", "");
+        s.pick(RULES, "What's allowed right now?", "The rules", "calm", "");
     }
-    s.pick(END, "That's all.", "end", "plain", "");
+    s.pick(END, "That's all.", WRAP, "calm", "");
 }
 
 /// The reading a chip stands for: one question or one request.
@@ -245,8 +270,8 @@ fn reading(w: &World, s: &Scene, code: u32, label: &str) -> Option<Reading> {
     let act = match code {
         HOW => match super::super::makeup::kind(w, him) {
             WhoKind::Boss => q(Topic::Goals, None),
-            WhoKind::Booster => q(Topic::Money, None),
-            WhoKind::Compliance => q(Topic::Rules, None),
+            WhoKind::Booster => q(Topic::Football, None),
+            WhoKind::Compliance => q(Topic::Case, None),
             _ => q(Topic::Mood, None),
         },
         x if (INJURY..INJURY + MAX_HURT as u32).contains(&x) => q(Topic::Injury, Some(Them::Player(hurt(x - INJURY)?))),
@@ -259,7 +284,7 @@ fn reading(w: &World, s: &Scene, code: u32, label: &str) -> Option<Reading> {
         MONEY => Act::Request(Request::Money("the staff pool".into())),
         TIME => Act::Request(Request::Time),
         BACKING => Act::Request(Request::Backing),
-        RULES => Act::Request(Request::RulesQuestion),
+        RULES => q(Topic::Rules, None),
         x if (REF..REF + REF_TOPICS.len() as u32).contains(&x) => {
             let c = s.a as usize;
             if c >= w.coaches.len() {
@@ -311,7 +336,14 @@ pub fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     };
     let t = conv.turn(w, &room, &conv.said.reading);
     conv.apply(w, &t);
-    let mut lines: Vec<String> = t.say.released.iter().map(|x| folk::plain(x)).collect();
+    // An ask he weighed (your boss, a booster) is told once, by the line
+    // the game keeps on it below, never again as the voice's reasons.
+    let weighed: Vec<String> = match conv.said.reading.acts.first() {
+        Some(Act::Request(r)) => asks::why(w, him, r),
+        _ => Vec::new(),
+    };
+    let mut lines: Vec<String> =
+        t.say.released.iter().filter(|x| !weighed.contains(x)).map(|x| folk::plain(x)).collect();
     // On the chips he tells as much of his life as he'd tell at once (talk
     // direction lane TD5, `store::tell`).
     lines.extend(store::tell(w, &t.say.could, None, t.say.most).iter().map(|x| folk::plain(x)));
@@ -329,13 +361,38 @@ pub fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     if let Some(x) = w.folk.scenes.iter().find(|x| x.id == id) {
         *s = x.clone();
     }
+    // What he knows is kept as notes for a voice ("we're in a dead period
+    // for recruiting; the school shares revenue"): told here in sentences.
+    // The rules and a man's chart he says himself.
+    let name = talk::channels::name(w, him);
+    let told = matches!(t.told.first().map(|x| x.answer), Some(Answer::Straight | Answer::Partly));
+    let his = told && (code == RULES || (INJURY..INJURY + MAX_HURT as u32).contains(&code));
     for l in lines {
-        s.narrate(l);
+        let l = sentences(&l);
+        if his {
+            s.them(&name, l, None);
+        } else {
+            s.narrate(l);
+        }
     }
     if s.done {
         return;
     }
     chips(w, s);
+}
+
+/// A note as sentences: each part starts with a capital and ends with a
+/// stop.
+fn sentences(note: &str) -> String {
+    note.split("; ")
+        .map(str::trim)
+        .filter(|x| !x.is_empty())
+        .map(|x| {
+            let x = crate::text::upper_first(x);
+            if x.ends_with(['.', '!', '?', '"']) { x } else { format!("{x}.") }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Writes a scene back to the world's list.

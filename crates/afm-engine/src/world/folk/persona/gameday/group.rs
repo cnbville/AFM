@@ -270,8 +270,8 @@ pub fn council_open(w: &mut World, s: &mut Scene) {
         s.who.push(Who::Player(w.people[i].player.id));
     }
     s.narrate(format!("Your office. Around the table: {}.", names.join(", ")));
-    s.pick(600, "How's the room?", "ask", "calm", "They tell you what they see, as far as they will.");
-    s.pick(601, "That's all for today.", "end", "calm", "");
+    s.pick(600, "How's the room?", "Ask the room", "calm", "They tell you what they see, as far as they will.");
+    s.pick(601, "That's all for today.", "Wrap it up", "calm", "");
 }
 
 /// The council meeting's chips: 600 asks how the room is (once), 601
@@ -293,7 +293,7 @@ pub fn council_answer(w: &mut World, s: &mut Scene, code: u32) {
         }
     }
     // Asked once: what's left is to end it.
-    s.pick(601, "That's all for today.", "end", "calm", "");
+    s.pick(601, "That's all for today.", "Wrap it up", "calm", "");
 }
 
 /// What the council tells you of the unhappiest men on the roster (up to

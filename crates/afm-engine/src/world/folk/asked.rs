@@ -606,7 +606,8 @@ pub struct Said<'a> {
 /// with no key shows it as is). Replaces the plain "He'll do it." and "He
 /// won't do that."
 pub fn voice(s: &Said, a: &Answer) -> Vec<String> {
-    let mut out = vec![format!("{} to {}.", if a.yes { "Yes" } else { "No" }, s.what)];
+    // A name can end the sentence itself ("Carol Howell Jr.").
+    let mut out = vec![format!("{} to {}.", if a.yes { "Yes" } else { "No" }, s.what.trim_end_matches('.'))];
     for why in &a.why {
         out.push(match *why {
             Why::NotHere => "That money doesn't exist here.".into(),
