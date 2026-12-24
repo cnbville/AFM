@@ -20,7 +20,7 @@ use super::player::last_name;
 use super::program::{self, Ctx};
 use super::sheet::{self, Point, Ref};
 use super::{team, words};
-use crate::calendar::{Date, Link, Period, Weekday, recruiting_period};
+use crate::calendar::{Date, Link, Period, Weekday};
 use crate::world::coach::{Employer, Group as Room, Role};
 use crate::world::college::PollKind;
 use crate::world::folk::Team;
@@ -670,10 +670,10 @@ fn ahead(c: &Ctx, out: &mut Vec<Point>) {
         if next && soon(y.official_visits_from) {
             out.push(point(Kind::VisitsOpen, y.official_visits_from));
         }
-        if recruiting_period(y, today) == Period::Dead
-            && let Some(d) = (1..=AHEAD).map(|k| today.add(k)).find(|&d| recruiting_period(y, d) != Period::Dead)
+        if w.your_period(today) == Period::Dead
+            && let Some(d) = (1..=AHEAD).map(|k| today.add(k)).find(|&d| w.your_period(d) != Period::Dead)
         {
-            out.push(point(Kind::DeadEnds, d).text("then", recruiting_period(y, d).name()));
+            out.push(point(Kind::DeadEnds, d).text("then", w.your_period(d).name()));
         }
         // One-day camps: the second and third Saturdays of June.
         let year = today.year();

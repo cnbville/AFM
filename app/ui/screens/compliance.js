@@ -137,7 +137,7 @@ function cmplRules(x) {
   const now = x.periods.find((p) => p.now);
   const rows = x.periods.map((p) => `<tr${p.now ? ' class="cmpl-today"' : ""}><td class="l"><b class="cmpl-per ${p.key}">${esc(p.name)}</b></td><td class="l">${rich(p.from)} to ${rich(p.to)}</td><td class="num">${p.days}</td><td class="l wrap">${esc(p.means)}</td></tr>`).join("");
   const today = now ? `${esc(now.name)} period today, ${now.left ? `${cmplN(now.left, "day", "days")} left` : "its last day"}` : "";
-  const cal = stTable('class="plain" data-key="complperiods"', '<tr><th class="l">Period</th><th class="l">When</th><th class="num">Days</th><th class="l">What you may do</th></tr>', rows, { text: true, find: false, cols: false, pin: 1, sort: false });
+  const cal = !x.periods.length ? stEmpty("small", "Your level has no recruiting calendar.", "Coaches may meet recruits and visit their schools on any day.") : stTable('class="plain" data-key="complperiods"', '<tr><th class="l">Period</th><th class="l">When</th><th class="num">Days</th><th class="l">What you may do</th></tr>', rows, { text: true, find: false, cols: false, pin: 1, sort: false });
   const groups = [];
   for (const r of x.rules) {
     const g = groups.find((v) => v.name === r.group) || (groups.push({ name: r.group, rows: [] }), groups[groups.length - 1]);

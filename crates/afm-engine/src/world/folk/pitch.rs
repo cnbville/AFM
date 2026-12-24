@@ -2409,7 +2409,7 @@ fn setting_words(w: &World, t: &Talk, kid: &str, change: Option<&str>) -> Option
     Some(match t.scene {
         Scenes::RecruitCall => format!("{kid} picks up. Your staff has kept his number warm."),
         Scenes::RecruitMessage => {
-            let noun = crate::calendar::contact::Medium::of(w.today).noun();
+            let noun = crate::calendar::contact::Medium::of(w.programs[t.j].division, w.today).noun();
             format!("You write {kid} a {noun}. One thing, said well.")
         }
         // The call names what changed (talk arguments, fixed along the way

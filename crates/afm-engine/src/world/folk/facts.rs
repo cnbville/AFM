@@ -424,7 +424,9 @@ pub fn due(w: &World, team: Team) -> Vec<(Date, String)> {
             v.push((y.spring_semester, "Spring semester classes start: grades and study hall".into()));
             v.push((y.spring_practice.0, "Spring practice opens (15 sessions)".into()));
             v.push((y.spring_game, "The spring game".into()));
-            v.push((y.junior_days.0, "Junior days: juniors on campus".into()));
+            for (first, _) in crate::calendar::junior_spans(w.calendar_division(), y.season) {
+                v.push((first, "Junior days: juniors on campus".into()));
+            }
             v.push((y.portal_open, "The January transfer window opens".into()));
             v.push((y.spring_term_end, "Spring term ends: eligibility is checked".into()));
             v.push((y.official_visits_from, "Official visit season opens".into()));

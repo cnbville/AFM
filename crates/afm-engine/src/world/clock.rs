@@ -15,7 +15,7 @@ use crate::calendar::data::MEDIA_DAYS;
 use crate::calendar::date_text;
 use crate::calendar::rules::TransferRule;
 use crate::calendar::zone;
-use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment, Weekday, YearDates};
+use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment, Weekday, YearDates, junior_spans};
 
 /// Time spent per step, printed each year with AFM_PROFILE set (tooling).
 static PROFILE: std::sync::Mutex<Vec<(&'static str, f64)>> = std::sync::Mutex::new(Vec::new());
@@ -477,7 +477,7 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         super::systems::spring_install(w);
         super::systems::set_spots(w);
     }
-    if d == y.junior_days.0 {
+    if junior_spans(Division::FBS, y.season).iter().any(|x| x.0 == d) {
         post(
             w,
             d,

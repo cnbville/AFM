@@ -1725,7 +1725,8 @@ pub fn home_games(w: &World, j: usize) -> Vec<(Date, usize)> {
     v
 }
 
-/// Why a visit can't happen on a day, in the NCAA's words; None when it can.
+/// Why a visit can't happen on a day, on your division's recruiting
+/// calendar; None when it can.
 pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<String> {
     let Some(j) = super::program(w) else { return Some("You have no college job.".into()) };
     let p = &w.people[i];
@@ -1742,7 +1743,7 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
     if p.cal.signed.is_some() {
         return Some("He has signed: no more visits.".into());
     }
-    let period = recruiting_period(y, d);
+    let period = w.period(j, d);
     // Sandbox mode's contact rules (a test switch): any period, no visit
     // counts. Who may visit when (the class signing next) still holds.
     let lift = w.sandbox(crate::world::sandbox::Switch::ContactRules);
@@ -1836,7 +1837,7 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
         }
         VisitKind::Home => {
             if !lift && period != Period::Contact {
-                return Some(format!("Home visits only in a contact period (this is a {}).", period.name()));
+                return Some(format!("Home visits only in a contact period (this is {}).", period.a_name()));
             }
             if !lift && !senior {
                 return Some("The head coach visits seniors at home.".into());
@@ -1849,11 +1850,16 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
             }
         }
         VisitKind::DropIn => {
-            if !lift && period != Period::Evaluation {
+            if !lift && !period.off_campus() {
                 return Some(format!(
-                    "Coaches watch practice only in an evaluation period (this is a {}).",
-                    period.name()
+                    "Coaches watch practice only in an evaluation or contact period (this is {}).",
+                    period.a_name()
                 ));
+            }
+            // A contact period is for his season too, but he has no Friday
+            // game in the winter's or the spring's.
+            if !lift && period == Period::Contact && !(9..=11).contains(&d.month()) {
+                return Some("Drop-ins are for his season, September to November.".into());
             }
             if d.weekday() != Weekday::Fri {
                 return Some("Your coaches drop in on Fridays, game day at his school.".into());
@@ -1867,6 +1873,12 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
         }
     }
     None
+}
+
+/// What a visit day is called on program `j`'s calendar: its period, or an
+/// open day where the level has none.
+pub fn day_words(w: &World, j: usize, p: Period) -> String {
+    if crate::calendar::has_calendar(w.programs[j].division) { p.name().into() } else { "open day".into() }
 }
 
 /// The days a visit could be set in the coming weeks, each with a word.
@@ -1884,7 +1896,7 @@ pub fn visit_dates(w: &World, id: u32, kind: VisitKind) -> Vec<(Date, String)> {
             let sat = if kind == VisitKind::Official { d.add(1) } else { d };
             let word = match opp(sat) {
                 Some(o) if homes.contains(&sat) => format!("home game against {}", w.program_name(o)),
-                _ => recruiting_period(&w.dates, d).name().to_string(),
+                _ => day_words(w, j, w.period(j, d)),
             };
             v.push((d, word));
         }
@@ -2112,7 +2124,7 @@ fn run_visits(w: &mut World, j: usize, d: Date) {
             Some("He signed before the day came.".to_string())
         } else if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && !is_juco_recruit(&w.programs, p) {
             Some("He is no longer a recruit.".to_string())
-        } else if !lift && !recruiting_period(&w.dates, d).unofficial_visits() {
+        } else if !lift && !w.period(j, d).unofficial_visits() {
             Some("A dead period closed it.".to_string())
         } else if !lift
             && kind == VisitKind::Official
@@ -5059,7 +5071,6 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
     let y = &w.dates;
     let s = y.season;
     let mut v: Vec<(Date, String)> = vec![
-        (y.junior_days.0, "Junior days open: juniors visit campus on Saturdays".into()),
         (Date::ymd(s, 3, 20), "Commitment wave after junior days".into()),
         (Date::ymd(s, 4, 30), "Commitment wave after the spring evaluation period".into()),
         (Date::ymd(s, 6, 15), "Commitment wave after June camps and visits".into()),
@@ -5068,6 +5079,10 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
         (Date::ymd(s, 10, 31), "Commitment wave in the fall".into()),
         (y.signing_day, "National signing day".into()),
     ];
+    let div = w.calendar_division();
+    for (first, _) in crate::calendar::junior_spans(div, s) {
+        v.push((first, "Junior days open: juniors visit campus on Saturdays".into()));
+    }
     if let Some(p) = &w.prev_dates
         && p.signing_day >= w.today
     {
@@ -5085,12 +5100,12 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
     for (open, close, name) in windows(w) {
         v.push((open, format!("{name} opens (to {})", date_text(close))));
     }
-    // The NCAA's periods as they change.
+    // Your division's recruiting periods as they change.
     let mut d = w.today;
-    let mut last = recruiting_period(y, d);
+    let mut last = recruiting_period(div, d);
     while d < y.super_bowl {
         d = d.add(1);
-        let p = recruiting_period(y, d);
+        let p = recruiting_period(div, d);
         if p != last {
             v.push((d, format!("{} begins", upper_first(p.name()))));
             last = p;
@@ -5115,9 +5130,13 @@ pub fn next_signing(w: &World) -> Option<(Date, &'static str)> {
     v.into_iter().filter(|s| s.0 >= w.today).min_by_key(|s| s.0)
 }
 
-/// The NCAA period today, in words, and what it allows.
+/// The recruiting period today on your own calendar, in words, and what it
+/// allows.
 pub fn period_today(w: &World) -> (&'static str, &'static str) {
-    let p = recruiting_period(&w.dates, w.today);
+    if !crate::calendar::has_calendar(w.calendar_division()) {
+        return ("no recruiting calendar", "Your level sets no periods: visits, calls and home visits on any day.");
+    }
+    let p = w.your_period(w.today);
     let rule = match p {
         Period::Contact => "In-person contact on and off campus: home visits, official and unofficial visits.",
         Period::Evaluation => "Coaches may watch practices and games but not talk off campus; visits on campus.",
@@ -5278,7 +5297,7 @@ mod tests {
     /// starts on a Friday and is the class signing next's, one per school.
     #[test]
     fn visits_keep_the_ncaa_calendar() {
-        let (w, _) = world(true);
+        let (w, j) = world(true);
         let class = rec::next_class(&w);
         let senior = recruit(&w, class, 3);
         let soph = recruit(&w, class + 2, 3);
@@ -5286,7 +5305,7 @@ mod tests {
         let mut d = w.today.add(1);
         let (mut dead, mut contact_home, mut open_saturday) = (0, 0, 0);
         while d <= y.super_bowl {
-            let period = recruiting_period(y, d);
+            let period = w.period(j, d);
             if period == Period::Dead {
                 dead += 1;
                 for k in VisitKind::ALL {

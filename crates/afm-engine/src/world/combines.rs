@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use super::data::Division;
 use super::season::key_uniform;
 use super::{Person, World, geo};
-use crate::calendar::{Date, Period, Weekday, recruiting_period};
+use crate::calendar::{Date, Weekday};
 use crate::rng::Rng;
 
 /// One stop of the circuit.
@@ -275,15 +275,9 @@ pub fn rule(division: Division, d: Date) -> bool {
 }
 
 /// Whether your men may be at a combine on a day: the rule book, and a
-/// recruiting period that lets them watch a kid off campus. Division I
-/// keeps the calendar's contact and evaluation periods; below it only a
-/// dead period shuts the road.
+/// recruiting period on your own calendar that lets them watch a kid off
+/// campus (contact or evaluation).
 pub fn may_attend(w: &World, prog: usize, d: Date) -> bool {
     let div = w.programs[prog].division;
-    let period = recruiting_period(&super::ground::week::beat::dates_for(w, d), d);
-    rule(div, d)
-        && match div {
-            Division::FBS | Division::FCS => matches!(period, Period::Contact | Period::Evaluation),
-            _ => period != Period::Dead,
-        }
+    rule(div, d) && w.period(prog, d).off_campus()
 }

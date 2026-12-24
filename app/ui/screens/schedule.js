@@ -369,10 +369,11 @@ function yrRibbon(x, sel) {
   const phases = x.phases.map((p, k) => `<button class="yr-ph${p.cur ? " cur" : ""}${k === sel ? " on" : ""}${p.past ? " past" : ""}" data-act="yrpick" data-k="${k}" style="left:${pc(p.x)};top:${64 + p.lane * 42}px;width:${pc(p.w)}" title="${esc(p.n)} · ${esc(p.d)}" aria-label="${esc(p.n)}"><span class="yr-mk"></span><span class="yr-pl" data-n="${esc(p.n)}" data-s="${esc(p.s)}">${esc(p.n)}</span></button>`).join("");
   const words = Object.fromEntries(x.legend.map(([k, n]) => [k, n]));
   const rules = x.rules.map((r) => `<span class="yr-r yr-p-${r.k}" style="left:${pc(r.x)};width:calc(${pc(r.w)} - 2px)" title="${esc(words[r.k] || "")} · ${esc(r.d)}"></span>`).join("");
-  const legend = x.legend.map(([k, n]) => `<span><i class="yr-r yr-p-${k}"></i>${esc(n)}</span>`).join("");
+  // A level with no recruiting calendar has no rules lane.
+  const legend = x.rules.length ? `<span>${x.level === "nfl" ? "The CBA:" : "Recruiting rules:"}</span>${x.legend.map(([k, n]) => `<span><i class="yr-r yr-p-${k}"></i>${esc(n)}</span>`).join("")}` : "";
   return `<section class="yr-panel">
     <div class="yr-ph-head"><div><b class="yr-pt">The year at a glance</b><span class="sch-dim">click any block for its dates and rules</span></div>
-      <div class="yr-legend"><span>${x.level === "nfl" ? "The CBA:" : "Recruiting rules:"}</span>${legend}</div></div>
+      <div class="yr-legend">${legend}</div></div>
     <div class="yr-rib">${lanes}<div class="yr-track">${months}${games}${phases}${rules}
       <span class="yr-today" style="left:${pc(x.today_x)}"></span><span class="st-label yr-todayl" style="${x.today_x > 0.92 ? `right:calc(${pc(1 - x.today_x)} + 6px)` : `left:calc(${pc(x.today_x)} + 6px)`}">Today</span></div></div>
   </section>`;

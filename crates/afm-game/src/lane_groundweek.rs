@@ -221,7 +221,7 @@ fn week_view(w: &mut World) -> Reply {
     let open: Vec<(u32, road::Window)> = (0..7)
         .filter_map(|k| {
             let d = monday.add(k);
-            road::window(w, d).filter(|win| road::day_kind(*win, d)).map(|win| (k as u32, win))
+            road::window(w, prog, d).filter(|win| road::day_kind(*win, d)).map(|win| (k as u32, win))
         })
         .collect();
     let road_json = match open.first() {
@@ -233,9 +233,9 @@ fn week_view(w: &mut World) -> Reply {
                 "pool": pool.map(|p| p.0),
                 "used": pool.map(|p| p.1),
                 "left": road::left(w, prog, win),
-                "days_ahead": road::open_days_from(w, win, monday.add(k as i32)),
-                "closes": iso(window_ends(w, win, monday.add(k as i32))),
-                "men_at_once": afm_engine::world::scouting::dept::off_campus_recruiters(&w.programs[prog], monday.add(k as i32)),
+                "days_ahead": road::open_days_from(w, prog, win, monday.add(k as i32)),
+                "closes": iso(window_ends(w, prog, win, monday.add(k as i32))),
+                "men_at_once": road::men_at_once(w, prog, monday.add(k as i32)),
             })
         }
         None => Value::Null,
@@ -340,11 +340,11 @@ fn week_view(w: &mut World) -> Reply {
 
 /// The last day of the window's run that holds `from` (the day the road
 /// closes), looking up to 120 days ahead.
-fn window_ends(w: &World, win: road::Window, from: Date) -> Date {
+fn window_ends(w: &World, prog: usize, win: road::Window, from: Date) -> Date {
     let mut last = from;
     for k in 0..120 {
         let d = from.add(k);
-        if road::window(w, d) == Some(win) {
+        if road::window(w, prog, d) == Some(win) {
             last = d;
         } else if k > 3 {
             break;
