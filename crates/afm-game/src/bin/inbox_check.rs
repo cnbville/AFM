@@ -33,6 +33,13 @@ fn kind(m: &afm_engine::world::desk::Mail) -> String {
     if s.ends_with(" calls") {
         s = "... calls".into();
     }
+    // One recruit's days, one player's future, one slipping place: he (or
+    // it) is not the kind.
+    for of in ["before every staff sees", "wants to talk about his future", "plan to leave", "slipping"] {
+        if m.subject.contains(of) {
+            s = format!("... {of}");
+        }
+    }
     if m.subject.contains(" find") {
         s.push_str(" (find)");
     }
