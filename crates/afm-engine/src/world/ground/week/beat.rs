@@ -6,7 +6,7 @@
 //! these rules. From September the season runs and Ground goes on under it.
 
 use crate::calendar::short_text;
-use crate::calendar::{Date, Period, Weekday, YearDates, recruiting_period};
+use crate::calendar::{Date, Period, Weekday, YearDates};
 use crate::world::World;
 use crate::world::scoreboard::Serves;
 
@@ -59,14 +59,12 @@ pub fn may_list_day(year: i32) -> Date {
     memorial_day(year).add(1)
 }
 
-/// The recruiting period on a day, read with the right season's dates.
-fn period_on(w: &World, d: Date) -> Period {
-    recruiting_period(&dates_for(w, d), d)
-}
-
 /// The week's periods in words.
 fn period_words(w: &World, monday: Date) -> String {
-    let ps: Vec<Period> = (0..7).map(|k| period_on(w, monday.add(k))).collect();
+    if !crate::calendar::has_calendar(w.calendar_division()) {
+        return "No recruiting calendar at your level".into();
+    }
+    let ps: Vec<Period> = (0..7).map(|k| w.your_period(monday.add(k))).collect();
     let name = |p: Period| match p {
         Period::Contact => "contact",
         Period::Evaluation => "evaluation",
@@ -100,22 +98,22 @@ fn period_words(w: &World, monday: Date) -> String {
     }
 }
 
-/// The first day of the spring road (the contact or evaluation period in
-/// April) and its last day, for a season.
-pub fn spring_road(y: &YearDates) -> Option<(Date, Date)> {
-    let s = y.season;
-    let open = |d: Date| matches!(recruiting_period(y, d), Period::Contact | Period::Evaluation);
-    let first = (0..61).map(|k| Date::ymd(s, 4, 1).add(k)).find(|&d| open(d))?;
+/// The first and last day of a program's spring road in a season
+/// (`road::window`).
+pub fn spring_road(w: &World, prog: usize, season: i32) -> Option<(Date, Date)> {
+    let open = |d: Date| super::road::window(w, prog, d) == Some(super::road::Window::Spring);
+    let first = (0..92).map(|k| Date::ymd(season, 3, 1).add(k)).find(|&d| open(d))?;
     let mut last = first;
-    while open(last.add(1)) && last.add(1).month() <= 6 {
+    while open(last.add(1)) {
         last = last.add(1);
     }
     Some((first, last))
 }
 
-/// The first day of June's summer dead period.
-fn summer_dead(y: &YearDates) -> Option<Date> {
-    (0..40).map(|k| Date::ymd(y.season, 6, 3).add(k)).find(|&d| recruiting_period(y, d) == Period::Dead)
+/// The first day of a program's summer dead period, in June or July: FBS's
+/// only (the FCS stays quiet to August, nobody below has one).
+pub fn summer_dead(w: &World, prog: usize, season: i32) -> Option<Date> {
+    (0..40).map(|k| Date::ymd(season, 6, 3).add(k)).find(|&d| w.period(prog, d) == Period::Dead)
 }
 
 /// The June camps you run: the second and third Saturdays. The dates your
@@ -176,17 +174,15 @@ pub fn beat(w: &World, monday: Date) -> Beat {
     if let Some(prog) = crate::world::ground::campaign::seat(w) {
         add(crate::world::ground::campaign::verdict_day(w, prog, y.season), "The verdict at the map");
     }
-    let jd = y.junior_days;
-    for k in 0..9 {
-        let sat = jd.0.on_or_after(Weekday::Sat).add(7 * k);
-        if sat <= jd.1 && sat > nsd {
-            add(sat, "Junior day");
-        }
+    let sat = monday.add(5);
+    if crate::calendar::junior_day(w.calendar_division(), sat) {
+        add(sat, "Junior day");
     }
     add(y.combine_start, "The NFL combine");
     add(y.spring_practice.0, "Spring practice opens");
     add(y.official_visits_from, "Official visits open for juniors");
-    let road = spring_road(&y);
+    let prog = super::seat_program(w);
+    let road = prog.and_then(|p| spring_road(w, p, y.season));
     if let Some((a, b)) = road {
         add(a, "The spring road opens");
         add(b, "The road closes");
@@ -200,7 +196,7 @@ pub fn beat(w: &World, monday: Date) -> Beat {
     for (k, d) in camp_days(y.season).into_iter().enumerate() {
         add(d, if k == 0 { "Your first Saturday camp" } else { "Your second Saturday camp" });
     }
-    if let Some(prog) = super::seat_program(w) {
+    if let Some(prog) = prog {
         for d in crate::world::scouting::camp::staff_days(w, prog, y.season) {
             add(d, "Your staff's camp");
         }
@@ -212,7 +208,7 @@ pub fn beat(w: &World, monday: Date) -> Beat {
         }
     }
     add(crate::world::hs_year::transfer_day(y.season), "High school transfers and reclasses");
-    if let Some(d) = summer_dead(&y) {
+    if let Some(d) = prog.and_then(|p| summer_dead(w, p, y.season)) {
         add(d, "The summer dead period opens");
     }
     add(Date::ymd(s, 7, 1), "NIL payday");
@@ -231,7 +227,7 @@ pub fn beat(w: &World, monday: Date) -> Beat {
     let has = |t: &str| on.iter().find(|x| x.1.starts_with(t)).map(|x| x.0);
     let day = |d: Date| d.weekday().name();
     let period = period_words(w, monday);
-    let open = |d: Date| matches!(period_on(w, d), Period::Contact | Period::Evaluation);
+    let open = |d: Date| road.is_some_and(|(a, b)| d >= a && d <= b);
     let (beat, stake, serves): (String, &str, Serves) = if let Some(d) = has("Signing day") {
         (format!("signing day is {}, then your AD's office", day(d)), "The class you start from", Serves::Class)
     } else if has("The February meeting").is_some() {
@@ -317,7 +313,7 @@ pub fn beat(w: &World, monday: Date) -> Beat {
             Serves::Class,
         )
     } else {
-        match period_on(w, monday.add(2)) {
+        match w.your_period(monday.add(2)) {
             Period::Quiet => ("your campus: visits and the phones".into(), "Interest", Serves::Class),
             Period::Dead => ("the phones".into(), "Holding what you have", Serves::Class),
             Period::Evaluation => ("Friday nights and your evaluation days".into(), "Names", Serves::Class),

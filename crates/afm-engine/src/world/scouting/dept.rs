@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use super::readers::{self, COACH, PERSONNEL, Staff};
 use super::{Kind, SeatLook};
-use crate::calendar::{Date, Period, Weekday};
+use crate::calendar::{Date, Weekday};
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
 
@@ -189,8 +189,8 @@ pub struct Followed {
 /// spring (Bylaw 13.17; 56 in the fall of 2021), then from August 1, 2023
 /// (Proposal 2023-14) 33 fall days and 140 recruiting-person days from
 /// April 15. The service academies get 54 and 216, then 42 and 180. FCS
-/// shares the FBS numbers; Division II and below use them too (proposed,
-/// not confirmed).
+/// shares the FBS numbers; no division below counts its days
+/// (`calendar::counts_road_days`).
 pub fn eval_limits(season: i32, academy: bool) -> (u16, u16) {
     match (season, academy) {
         (2023.., false) => (33, 140),
@@ -207,7 +207,7 @@ pub fn eval_limits(season: i32, academy: bool) -> (u16, u16) {
 /// July 1, 2023 (Proposal 2022-28; the date proposed, not confirmed). From
 /// June 25, 2024 any staff member may coach, but the recruiters stay at 11
 /// and 13, and the service academies get four more (the date proposed, not
-/// confirmed). None below Division I here.
+/// confirmed). None below Division I: no limit there.
 pub fn off_campus_recruiters(prog: &crate::world::program::Program, d: Date) -> Option<u32> {
     use crate::world::data::Division;
     let base = match prog.division {
@@ -603,16 +603,17 @@ fn nfl_day(w: &mut World, t: usize, d: Date) {
     // F21 "Small schools too": your area scouts add six film looks a week
     // on the best prospects below the FBS nobody of yours has seen.
     if w.scouting.dept.instructions.contains(&Instruction::SmallSchools) {
-        let draft_year = if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 };
+        let window = super::public::Window::of(w);
         let mut small: Vec<(f64, u32)> = w
             .people
             .iter()
-            .filter(|p| {
-                (p.stage == Stage::Declared || (p.stage == Stage::College && draft_year - p.class_of >= 3))
+            .enumerate()
+            .filter(|&(i, p)| {
+                window.holds(w, i)
                     && p.college.is_some_and(|c| w.programs[c].division != crate::world::data::Division::FBS)
                     && !w.clubs.get(t).is_some_and(|c| c.files.contains_key(&p.player.id))
             })
-            .map(|p| (p.cal.draft_read.map_or(p.last_performance.get().unwrap_or(0.0), |r| r.score), p.player.id))
+            .map(|(_, p)| (p.cal.draft_read.map_or(p.last_performance.get().unwrap_or(0.0), |r| r.score), p.player.id))
             .collect();
         small.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let areas: Vec<usize> = w.clubs.get(t).map_or(Vec::new(), |c| {
@@ -816,15 +817,13 @@ pub(crate) fn league_copy(w: &mut World, fr: usize, id: u32, kind: crate::world:
 
 /// The class's best at a position group by the public's December read.
 fn top_of_group(w: &World, g: u8, n: usize) -> Vec<u32> {
-    let draft_year = if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 };
+    let window = super::public::Window::of(w);
     let mut v: Vec<(f64, u32)> = w
         .people
         .iter()
-        .filter(|p| {
-            (p.stage == Stage::Declared || (p.stage == Stage::College && draft_year - p.class_of >= 4))
-                && crate::world::coach::Group::of(p.player.position) as u8 == g
-        })
-        .filter_map(|p| p.cal.draft_read.map(|r| (r.score, p.player.id)))
+        .enumerate()
+        .filter(|&(i, p)| crate::world::coach::Group::of(p.player.position) as u8 == g && window.listed(w, i))
+        .filter_map(|(_, p)| p.cal.draft_read.map(|r| (r.score, p.player.id)))
         .collect();
     v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.truncate(n);
@@ -838,11 +837,10 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
         w.scouting.dept.eval_days = (season, 0, 0);
         w.scouting.dept.days_log.clear();
     }
-    let period = crate::calendar::recruiting_period(&w.dates, d);
     let wd = d.weekday();
     // Mondays: the board is refreshed and the personnel staff study film,
-    // a slice of the board each week; calls go out on Tuesdays in contact
-    // and evaluation periods.
+    // a slice of the board each week; calls go out on Tuesdays, in every
+    // recruiting period (a dead one only bars meeting in person).
     if wd == Weekday::Mon || wd == Weekday::Tue || wd == Weekday::Fri || wd == Weekday::Sat || wd == Weekday::Thu {
         let board = watch(w, prog);
         let staff = readers::personnel(w, prog);
@@ -870,7 +868,7 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
             // staffers sort their film.
             super::reach::monday(w, prog, d);
         }
-        if wd == Weekday::Tue && matches!(period, Period::Contact | Period::Evaluation | Period::Quiet) {
+        if wd == Weekday::Tue {
             // The area recruiter calls his kids' coaches, teachers and counselor.
             let slice = (board.len() / 6).max(1);
             let k = (d.0 / 7) as usize % 6;

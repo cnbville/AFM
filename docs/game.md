@@ -234,8 +234,9 @@ Every screen was also driven in `afm_play` with Playwright on world seed 7 with 
 - **Visits:**
   - An official starts on a Friday, one per school and five per recruit. Seniors take them from September 1, and from 2018 juniors from April 1 to June 30. In the fall an official is built around a home game. There is no program-wide cap: the old FBS two-year limit isn't modelled, and the AI has none either.
   - Unofficials are on Saturdays outside dead periods, and in the fall on home game days.
+  - The periods are your own division's (`calendar/periods.rs`); Division III, the NAIA and junior colleges have none, so any day is open.
   - A home visit is for seniors in a contact period, once a cycle, never on a Sunday, and only after an offer.
-  - Drop-ins are on Fridays in an evaluation period, for juniors and seniors.
+  - Drop-ins are on Fridays in an evaluation period, or a contact period of his season (September to November), for juniors and seniors.
   - He says yes or no by how your program ranks among his schools, his officials left, his family's money against the miles for an unofficial, and how firm a commitment elsewhere is.
 - **Tampering:** a quiet word before he enters adds 0.05 to your appeal at his decision. That is a quarter of a childhood lean. It also makes him a little more likely to enter. One call in eight becomes news, and the NCAA never punishes it, as it rarely proves one.
 - **Talks to keep a player** sway him by your relationships rating, on the same formula as an AI head coach's sway: 1 - 0.03 x (relationships - 10), between 0.75 and 1.25. One talk per player a year.
@@ -1112,7 +1113,7 @@ Home opens on three big slides before the season's own (`lane_core/hero.rs` buil
 - The rival line: the first rivalry series at college, the stored rival at high school, the division standings by win share at the NFL.
 - The story headline picks, in order: a title streak, defending champions, a drought (no winning record in 3+ years, no ten-win season in 8+ years at college, no playoffs in 4+ years at the NFL), a winning streak.
 - Marks by level. College: a winning season, beat the rival, ten wins, a conference title, a first-round pick (when none for two years), a national title. High school: the title streak or a state title, an unbeaten season, the Nth title, the coach wins record, sending seniors up. NFL: back to the playoffs, a Super Bowl, one win better than the best season, your first draft class. A mark is done by one of your seasons or this one, missed once this season can't reach it.
-- The wall's order. College: Hall of Fame 100, each award 30, each All-America 12, each all-conference 2, each NFL award 20, ten at least. NFL: MVP 40, Super Bowl MVP 35, offensive or defensive player of the year 30, comeback 12, the rest 15. A thin wall fills with the program's highest draft picks.
+- The wall's order. College: Hall of Fame 100, each award 30, each All-America 12, each all-conference 2 (1.5 on a second team, 1 on a third), each NFL award 20, ten at least. NFL: MVP 40, Super Bowl MVP 35, offensive or defensive player of the year 30, comeback 12, the rest 15. A thin wall fills with the program's highest draft picks.
 - People to know: the unhappiest player first, then a captain, the most hurt, more captains.
 - An assistant's career: B names the head coach you join ("You join X, the Nth head coach since 1996"), and C's empty spot shows your job.
 
@@ -1438,7 +1439,7 @@ A sidebar section of its own between Your team and World at every seat, with Sta
 - **Your seat's sources** (item 3). Every Data page ends with a line saying what your numbers come from, and the analytics page tags its numbers charted or box score: the NFL's tracking at every seat, your division's charting at a college seat (FBS and FCS at an NFL seat), box scores at high school.
 - **Stat history** (items 15-22). Careers, single seasons, single games, rate records and each year's leader at every level (a college division or conference, the NFL, a state), each list with games, position, the era column and the game a single-game mark came from (opponent, score, date). The NFL's lists carry the real NFL record on top, marked. Beside them: who is chasing a record now, what fell this season and last (with the old holder), and your team's own record holders. The Team book tab shows any team's own career, season and game marks (item 17).
 - **Player analytics** (items 7 and 8). A position group's qualifiers ranked by percentile on its card, any season at any level, with the minimum on screen; a player's card shows each number with its percentile and the five past seasons closest to his, with where each man is now.
-- **History** (items 23-25). Champions gains Conference champions (by the conference won that season) and State champions (by state and class); Awards shows a year or every winner of one award. The old Record book and NFL records tabs open Stat history.
+- **History** (items 23-25). Champions gains Conference champions (by the conference won that season) and State champions (by state and class); Awards shows a year, every winner of one award, or a season's honor teams: each level's All-America teams and each league's, first team first (`champs.rs`, `honor_teams`). The old Record book and NFL records tabs open Stat history.
 - **Single-game records before L12** (item 16): the world's rebuild fills every level's books from its history.
 
 #### Claude's picks (proposed, not confirmed)

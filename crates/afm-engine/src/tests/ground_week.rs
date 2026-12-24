@@ -56,7 +56,8 @@ fn run(w: &mut World, from: Date, days: i32) {
 
 /// The first Monday of the spring road.
 fn spring_monday(w: &World) -> Date {
-    let (a, _) = beat::spring_road(&w.dates).expect("a spring road");
+    let prog = w.seat_college().expect("a college seat");
+    let (a, _) = beat::spring_road(w, prog, w.dates.season).expect("a spring road");
     a.on_or_after(Weekday::Mon)
 }
 
@@ -344,7 +345,7 @@ fn a_night_call_that_matters_stops_your_evening() {
 #[test]
 fn what_you_host_goes_on_the_ledger_and_tires_you() {
     let (mut w, prog, _) = college();
-    let sat = w.dates.junior_days.0.on_or_after(Weekday::Sat);
+    let sat = crate::calendar::junior_days(w.calendar_division(), w.dates.season).pop().expect("a junior day");
     let ids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(5).collect();
     for &i in &ids {
         w.people[i].cal.visits.push((prog, sat, crate::world::Visit::Unofficial));
