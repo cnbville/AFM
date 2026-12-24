@@ -247,15 +247,13 @@ impl Contract {
     /// guaranteed base is owed. A post-June 1
     /// release (or designation) keeps this year's proration this year and
     /// moves the rest to next year: (this year, next year).
-    pub fn dead_if_cut(&self, y: i32, today: Date, june1: bool) -> (f64, f64) {
+    /// What the deal itself leaves: a release also owes a veteran's
+    /// termination pay, so screens and clubs read `release::if_cut`.
+    pub(crate) fn dead_if_cut(&self, y: i32, today: Date, june1: bool) -> (f64, f64) {
         let now: f64 = self.year(y).map_or(0.0, |x| x.proration);
         let later: f64 = self.years.iter().filter(|x| x.year > y).map(|x| x.proration).sum();
         let owed = self.guaranteed_left(y, today) + self.paid_in(y).pay();
         if june1 { (now + owed, later) } else { (now + later + owed, 0.0) }
-    }
-    /// The cap saved by releasing him in year `y`.
-    pub fn cut_savings(&self, y: i32, today: Date, june1: bool) -> f64 {
-        self.cap_hit(y) - self.dead_if_cut(y, today, june1).0
     }
 }
 

@@ -661,10 +661,11 @@ fn courted(w: &World, i: usize, v: Voice, out: &mut Vec<String>) {
     let early = p.cal.early_offers.iter().find(|x| x.0 == prog).map(|x| x.1);
     let offered = early.is_some() || p.cal.offers.contains(&prog);
     if p.stage == Stage::HighSchool {
+        let word = crate::world::front_office::college::offer_word(w, prog);
         out.push(match (offered, early) {
-            (true, Some(d)) => format!("{school} offered {} a scholarship {}", v.him(), when(w, d)),
-            (true, None) => format!("{school} has offered {} a scholarship", v.him()),
-            _ => format!("{school} hasn't offered {} a scholarship", v.him()),
+            (true, Some(d)) => format!("{school} offered {} a {word} {}", v.him(), when(w, d)),
+            (true, None) => format!("{school} has offered {} a {word}", v.him()),
+            _ => format!("{school} hasn't offered {} a {word}", v.him()),
         });
     }
     let mut visits: Vec<&(usize, Date, Visit)> =

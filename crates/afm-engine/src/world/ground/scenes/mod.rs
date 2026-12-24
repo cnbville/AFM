@@ -477,6 +477,18 @@ pub(crate) fn start(w: &mut World, prog: usize, k: Kind, slot: &Slot) -> Option<
     ok.then(|| fscene::add(w, s))
 }
 
+/// You take a call back while he's on the line (GR14): the contact counts
+/// (`phone::take`), and a head coach's call plays as the talk it is. What
+/// was said, and the scene to open.
+pub fn take_call(w: &mut World, id: u32) -> Result<(String, Option<u32>), String> {
+    let prog = week::seat_program(w).ok_or("Ground's week is for a college seat.")?;
+    let who = w.ground.week.phone.iter().find(|c| c.id == id).map(|c| c.who).ok_or("No such call waiting.")?;
+    let before = super::standing::level(w, prog, who);
+    let said = week::phone::take(w, id)?;
+    let scene = if w.ground.off { None } else { calls::call_back(w, prog, who, before) };
+    Ok((said, scene))
+}
+
 /// A slot the week gave your coordinator: he plays it on his skill and
 /// eye (GR32), and it comes to one line.
 fn staff_plays(w: &mut World, prog: usize, k: Kind, slot: &Slot) -> Option<String> {
@@ -668,6 +680,8 @@ pub struct State {
     /// campus): ground people and player ids.
     pub people: Vec<Who>,
     pub ids: Vec<u32>,
+    /// He called you back and you took it (a coach's call, GR14).
+    pub back: bool,
     /// The talk's topic at a clinic (0 none, 1 your offense, 2 your defense,
     /// 3 recruiting at your place).
     pub topic: u8,

@@ -115,12 +115,14 @@ fn class(w: &mut World, d: Date) {
 
 /// December (the pro scouts' read): the coming draft's best.
 fn draft(w: &mut World, d: Date) {
-    let dy = w.year + 1;
+    let window = sc::public::Window::of(w);
+    let dy = window.year;
     let best = w
         .people
         .iter()
-        .filter(|p| p.stage == Stage::College && dy - p.class_of >= 3 && p.pro.is_none())
-        .filter_map(|p| p.cal.draft_read.map(|r| (r.score, p.player.id)))
+        .enumerate()
+        .filter(|&(i, _)| window.holds(w, i))
+        .filter_map(|(_, p)| p.cal.draft_read.map(|r| (r.score, p.player.id)))
         .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
     let Some((read, id)) = best else { return };
     let Some(i) = sc::place(w, id) else { return };

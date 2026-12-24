@@ -861,7 +861,7 @@ fn path_counter(w: &World, s: &Scene, x: &With, o: &Offer) -> Option<Counter> {
         && let Some(k) = folk::person(w, b)
     {
         c.gives.push(Give::Scholarship(Some(b)));
-        c.asks.push(format!("a scholarship offer for {}", w.people[k].name));
+        c.asks.push(format!("an offer for {}", w.people[k].name));
     }
     // A figure past your budget is his to name, never yours on the table.
     if let Some(m) = path.money.filter(|_| level >= 1 && !path.past_budget) {

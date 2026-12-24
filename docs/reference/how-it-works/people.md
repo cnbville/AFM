@@ -1,7 +1,5 @@
 # People: how it works today
 
-Your old team's stories and your unheld interviews when a job ends or starts (final college pass, high 13 and 14: `storylines::recast`, `front_office/answers.rs`) added over main e80a8bc3 on 2026-12-24, before it merged.
-
 Life events for every player in the world (`folk/life.rs`, `background::HomeNews`, gap 10) over main f62eaf0 on 2026-12-23, before it merged.
 
 Every AI head coach's talks with unhappy players and friends leaving on every roster (people gap 14: `world/folk/talks.rs`, `ai_talks`; `world/folk/ties.rs`, `week`) added over main 70b9711 on 2026-12-23, before it merged.
@@ -113,6 +111,8 @@ Captains' places that open in season (`folk/captain.rs`, `day`; `people::room_vo
 Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked in code as Claude's (proposed, not confirmed).
 
 The boss's goals from the program's bar, their three tiers and the reward talk added over main 98a7518 on 2026-12-22 (lane PB3), before it merged.
+
+Your old team's stories and your unheld interviews when a job ends or starts (final college pass, high 13 and 14: `storylines::recast`, `front_office/answers.rs`) added over main e80a8bc3 on 2026-12-24, before it merged.
 
 ## Quick answers
 
@@ -235,7 +235,7 @@ Until this lane nothing compared a player with a teammate: college camp read his
 
 - **The man who sat** (struggling, a lost ball or a personal foul; a rest or a look for a teammate costs nobody anything): mood down by (0.05 + 0.01 for each point of ego past 10) x (0.5 + how little he had earned it), all of it for the game, half if he got back in, 0.35 for a series; trust in the head coach down by up to 0.05, only as far as he hadn't earned it (`sting`). "Earned" is what his day shows (`game::pull`, `Today::earned`, 0 to 1). On your team it is the dated reason "benched".
 - **The man who came in for the game**: +0.03 mood and +0.01 trust, "you put him in when it mattered" (`Reason::CameIn`).
-- **The job**: whether the new quarterback starts the next game is his staff's choice: [match-engine.md](match-engine.md), "Who starts the week after a benching".
+- **The job**: whether the new quarterback starts the next game is his staff's choice: [match-engine.md](match-engine.md), "Who starts the week after a benching". A staff can also change quarterbacks between games ("Changes between games" there); what that does to his mood and trust comes from the snaps he loses ("A job won or lost", below).
 - **The room**: when you bench a man for the game and his day shows almost no reason (earned under 0.3), the other men at his position who played trust you 0.02 less.
 
 ## The season (mood from game to game)

@@ -305,7 +305,7 @@ fn a_save_written_over_keeps_only_its_own_worlds_pictures() {
     drop(g);
     let mut g = load(&h, &second);
     assert_eq!(photo(&g, 4), None);
-    save(&mut g, json!({ "name": "Third" }));
+    save(&mut g, json!({ "name": "Third", "confirmed": true }));
     assert_eq!((photo(&g, 1), photo(&g, 2)), (Some(11), Some(22)), "the open career's own win");
     assert_eq!((photo(&g, 3), photo(&g, 4)), (Some(33), Some(44)), "the ones only the old save had stay");
     drop(g);
@@ -317,7 +317,8 @@ fn a_save_written_over_keeps_only_its_own_worlds_pictures() {
         if with_pictures {
             set_photo(&other, 9, 99);
         }
-        save(&mut other, json!({ "name": if with_pictures { "Third" } else { "Second" } }));
+        let over = if with_pictures { "Third" } else { "Second" };
+        save(&mut other, json!({ "name": over, "confirmed": true }));
         assert_eq!((photo(&other, 1), photo(&other, 9)), (None, with_pictures.then_some(99)));
     }
     let _ = std::fs::remove_dir_all(&h);
@@ -365,6 +366,39 @@ fn a_save_opened_from_elsewhere_brings_its_pictures() {
     assert_eq!(photo(&g, 1), Some(11));
     save(&mut g, json!({}));
     assert_eq!(photo(&g, 1), Some(11));
+    let _ = (std::fs::remove_dir_all(&away), std::fs::remove_dir_all(&h));
+}
+
+/// The same from an autosave in another folder, under a name another career
+/// here has: its own pictures come along, and the other career's stay.
+#[cfg(unix)]
+#[test]
+fn an_autosave_opened_from_elsewhere_keeps_the_careers_apart() {
+    let (away, h) = (home("away-auto"), home("here-auto"));
+    let (g, mine) = career(&h);
+    set_photo(&g, 1, 11);
+    drop(g);
+    let (mut g, theirs) = career(&away);
+    assert_eq!(theirs.file_name(), mine.file_name());
+    set_photo(&g, 1, 99);
+    let auto = autosave(&mut g);
+    drop(g);
+    // The autosave alone on the way: a copy with its pictures beside it.
+    let sent = away.join("sent").join(auto.file_name().unwrap());
+    std::fs::create_dir_all(sent.parent().unwrap()).unwrap();
+    std::fs::copy(&auto, &sent).unwrap();
+    super::copy_dir(&super::folder_for(&theirs), &super::folder_for(&sent), true).unwrap();
+    // Opened twice, with nothing saved the first time: they are still there.
+    assert_eq!(photo(&load(&h, &sent), 1), Some(99));
+    let mut g = load(&h, &sent);
+    assert_eq!(photo(&g, 1), Some(99));
+    let by_auto = autosave(&mut g);
+    let here = save(&mut g, json!({}));
+    assert_ne!(here, mine);
+    assert_eq!(photo(&g, 1), Some(99));
+    drop(g);
+    assert_eq!(photo(&load(&h, &by_auto), 1), Some(99));
+    assert_eq!(photo(&load(&h, &mine), 1), Some(11));
     let _ = (std::fs::remove_dir_all(&away), std::fs::remove_dir_all(&h));
 }
 

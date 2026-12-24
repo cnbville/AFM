@@ -75,10 +75,23 @@ fn each_coach_banks_his_own_run_and_a_new_coach_starts_empty() {
 
 #[test]
 fn a_season_is_bowl_eligible_at_the_review() {
+    use crate::world::data::Division;
+    let so_far = |s: &ProgramSeason, d, picked| review::reached_college_so_far(s, d, picked);
     let six = season(2025, 6, 6, 1, Post::default());
-    assert!(review::reached_college_so_far(&six).contains(&Rung::Bowl));
+    assert!(so_far(&six, Division::FBS, false).contains(&Rung::Bowl));
     let five = season(2025, 5, 7, 1, Post::default());
-    assert!(!review::reached_college_so_far(&five).contains(&Rung::Bowl));
+    assert!(!so_far(&five, Division::FBS, false).contains(&Rung::Bowl));
+    // Below the FBS no record earns a bowl, however good; only a place in
+    // the division's own playoff counts, picked before the review.
+    let ten = season(2025, 10, 1, 1, Post::default());
+    for d in Division::ALL.into_iter().filter(|&d| d != Division::FBS) {
+        for s in [&six, &ten] {
+            assert!(!so_far(s, d, false).contains(&Rung::Bowl), "{d:?}");
+            assert!(!so_far(s, d, false).contains(&Rung::Playoffs), "{d:?}");
+        }
+        let picked = so_far(&ten, d, true);
+        assert!(picked.contains(&Rung::Playoffs) && picked.contains(&Rung::Bowl), "{d:?}");
+    }
 }
 
 #[test]

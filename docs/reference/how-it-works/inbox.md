@@ -1,5 +1,5 @@
 # The inbox: how it works today
-Mail from past jobs on a list of its own, and letters from a team that isn't yours (final college pass, high 13 and 14: `desk.rs`, `list`, `past`; `mail/yours.rs`, `elsewhere`) over main e80a8bc3 on 2026-12-24, before it merged.
+The award finalists' memo and the honor teams' (`honors.rs`, `teams`) over main bbce4e8 on 2026-12-24, before it merged.
 
 Selection day's word moved from its own letter to big for you (`yours/selection.rs`) over main 2762c18 on 2026-12-24, before it merged.
 
@@ -16,6 +16,8 @@ Routine reports as one digest a desk and week, and the badge that counts what ne
 A holiday's recap also holds lines that are no moment: what your staff took, what ended, other teams' big days (sanity check T3, 2026-12-03, before it merged; `Recap::also`, `lane_core/holiday.rs`).
 
 Paths are relative to `crates/afm-game/src/lane_core/` unless they start with `crates/`, `app/` or `docs/`. "The pen" is `mail.rs`, `Pen`: one writer per stretch of days, with your name, your team and the mails it has made.
+
+Mail from past jobs on a list of its own, and letters from a team that isn't yours (final college pass, high 13 and 14: `desk.rs`, `list`, `past`; `mail/yours.rs`, `elsewhere`) over main e80a8bc3 on 2026-12-24, before it merged.
 
 ## Quick answers
 
@@ -50,7 +52,7 @@ See [recruiting.md](recruiting.md), "The portal in your inbox".
 - **Leads** (Mondays, September to January, `mail.rs`, `leads_mail`): a memo from your head of analytics (else the personnel desk) with up to eight players whose season stands out most, read from the Data section's own percentile tables (`lane_data::analytics::table`, one per position group, your own players and kickers, punters and returners left out). The table is always the game's own numbers; with a usable key the mail asks once, on opening, for the writer to pick and word the "why" (`Mail.leads`: 0 other mail, 1 writer part wanted, 2 written; see live-talks.md, "Lane 4"). With no key it reads whole as it is.
 - **Your Group of 6 title game** (`title_game.rs`, 2027 on): on the Monday of the title games' week, when your team is in its league's title game and the committee ranks it, a memo from your chief of staff with the staff's read; "We play for the title" or "Turn the place down" (the next team in the standings plays, `act::DECLINE_TITLE`, `World::decline_title_game`), by Friday; left unanswered you play (`choice`).
 - **Selection day**: the letter from your athletic director is big for you's now (below, "What is told on selection day?"), written once and told the day your division's field is set.
-- **Honors** (`honors.rs`): the Heisman finalists, the winner, the awards show and the NFL's awards each come as their own memo, stamped a quarter hour after the line came out, with only your players' part of the line (the finalists and the show are split item by item). The All-America line names nobody, so the memo is read from the honors book (`w.stats.honors`) for your first-team men that year (`memos`, `all_america`).
+- **Honors** (`honors.rs`): the Heisman finalists, the winner, the awards show and the NFL's awards each come as their own memo, stamped a quarter hour after the line came out, with only your players' part of the line (the finalists and the show are split item by item). The position awards' finalists in rivalry week come the same way. An All-America or all-conference line names its first team alone, so that memo is read from the honors book (`w.stats.honors`, `Honors::named`): each of your men named that day, with his spot and team (`memos`, `teams`).
 - **Rules cases** (`mail/yours.rs`, written by the engine's `infractions::heard`): each step of a case where you work (what you walked into, an investigation, a notice, a ruling, an appeal, a case that closes) is a letter from your compliance office or your boss; the ruling's carries every penalty with its number and how long it runs (`infractions.md`, "A case open when you take the job"). Before 2026-12-23 the NCAA's ruling had its own letter in `compliance.rs` at 2 PM Eastern, without the numbers.
 - **Practice rules** (`compliance.rs`): a notice from the compliance office (the league office at a club, the state association at a high school) at 1 PM Eastern when your practice week was found out, with how and what it cost, from your practice cases in the one store of infractions (`world/infractions.rs`, `your_practice_cases`; `practice_cases`).
 - **A player asks about his future** (the engine's letter, `world/folk/letters.rs`): files under Portal as well as Players and, being an open meeting that stops the clock, shows as Needs you until the meeting is held.
