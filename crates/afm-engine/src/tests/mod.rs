@@ -220,6 +220,7 @@ mod portal_landings;
 mod portal_recruiting;
 mod portal_talks;
 mod portal_tape;
+mod position_promises;
 mod praise;
 mod press_leverage;
 mod private_talk;

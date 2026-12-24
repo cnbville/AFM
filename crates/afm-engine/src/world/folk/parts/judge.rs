@@ -119,6 +119,9 @@ pub fn verdict(w: &World, p: &Promise, part: &Part, d: Date) -> Option<Done> {
         },
         When::By => match holds() {
             Some(true) => Some(Done::Kept),
+            // A move to a new spot he is learning on that day isn't broken:
+            // it's done when he finishes it, and broken if you drop it.
+            _ if learning(w, p, part) => None,
             None if d >= part.day => Some(Done::Lapsed),
             Some(false) if d >= part.day => Some(Done::Broken(1.0)),
             _ => None,
@@ -130,6 +133,27 @@ pub fn verdict(w: &World, p: &Promise, part: &Part, d: Date) -> Option<Done> {
         }),
         When::Games => (d >= part.day).then(|| games(w, p, part)),
         When::Season => (d >= part.day).then(|| season(w, p, part)),
+    }
+}
+
+/// Whether a part is a move to a spot he is learning on his practice plan.
+fn learning(w: &World, p: &Promise, part: &Part) -> bool {
+    matches!(p.to, PromiseTo::Player(id) if part.fact == Fact::Position && talks::learning(w, id, part.arg as u8))
+}
+
+/// Closes a promise's open parts that match, with nothing kept or broken by
+/// them (something newer took their place), and the promise once no part is
+/// left.
+pub(crate) fn lapse(w: &mut World, k: usize, d: Date, over: impl Fn(&Part) -> bool) {
+    let Some(s) = w.folk.promises[k].shape.as_deref_mut() else { return };
+    let mut any = false;
+    for x in s.parts.iter_mut().filter(|x| x.done.is_none() && over(x)) {
+        x.done = Some(Done::Lapsed);
+        x.on = Some(d);
+        any = true;
+    }
+    if any {
+        close_if_done(w, k, d);
     }
 }
 
@@ -493,6 +517,7 @@ fn part_state(w: &World, p: &Promise, part: &Part) -> State {
         When::Through => State::OnTrack,
         When::By => match catalogue::holds(w, p.to, p.team, part) {
             Some(true) => State::OnTrack,
+            _ if learning(w, p, part) => State::OnTrack,
             _ if w.today.days_to(part.day) <= 30 => State::Behind,
             _ => State::Waiting,
         },
@@ -588,6 +613,7 @@ fn now_words(w: &World, p: &Promise, part: &Part) -> String {
         When::Through => "So far it holds.".into(),
         When::By => match catalogue::holds(w, p.to, p.team, part) {
             Some(true) => "It's so already.".into(),
+            _ if learning(w, p, part) => "He's learning it: the move is on his practice plan.".into(),
             _ => "Not yet.".into(),
         },
         When::On | When::Season => format!("Judged on {}.", date_text(part.day)),
