@@ -841,7 +841,13 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
             let line = next.as_ref().map_or("Your next game sets the week's rhythm.".to_string(), |g| {
                 format!(
                     "Your next game: {} {}, {}.",
-                    if g["home"].as_bool() == Some(true) { "home against" } else { "at" },
+                    if g["neutral"].as_bool() == Some(true) {
+                        "a neutral-site game against"
+                    } else if g["home"].as_bool() == Some(true) {
+                        "home against"
+                    } else {
+                        "at"
+                    },
                     g["opp"]["name"].as_str().unwrap_or("the opponent"),
                     g["date"].as_str().unwrap_or("")
                 )

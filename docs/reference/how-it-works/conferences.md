@@ -1,6 +1,6 @@
 # Conferences: moves and league schedules, how it works today
 
-Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year"); "When the games are played" over main 2762c18 on 2026-12-24 (thread "Balance road and home games").
+Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year"); "When the games are played" over main 2762c18 on 2026-12-24 (thread "Balance road and home games"), its Week 0 and games a season over main d8f77f6 the same day (thread "Stop so many teams opening early"), when teams open over main af2859f4 the same day (thread "Stop college teams opening weeks late"), "Who comes to town" over main 40fb483 the same day (thread "Give college seasons their real length").
 
 Who changes FBS conference after 2026, what the networks pay for a school, and what a league with no team left holds. The history before 2026 is the real one (`college_history.csv`). Every size here is proposed, not confirmed; the targets are the real moves of 2005-2025 (`data/real-world/realign_real.json`, from `data/real-world/scripts/realign_real.py`).
 
@@ -68,9 +68,24 @@ Real waits by league: `data/real-world/league_rotation.json`. Not in it yet: the
 
 - Why don't teams play five road games in a row any more? Before 2026-12-24 each game took a week its two sides had open, drawn at random, so nothing saw a team's run: 44% of Power 4 schools had three or more road games in a row. Now, once a season's opponents and sites are settled, every date is dealt again with each school's whole season in view (`schedule.rs`, `deal_dates`; `season_dates::deal`).
 - How? A game moves to another week and the games in its way move back to the week it left, along a chain, until nobody plays twice. No opponent, site or number of games changes. Each game is tried in another week 40 times (`TRIES`), about half a second a season.
-- What does it read? Per level (`Habits`: `POWER`, `GROUP`, `FCS`, `SMALL`, `D3`): runs of three, four and five road or home games, opening away, the first two and last two games, league games in the first four weeks, other games late, open weeks early and two together. Each is worth points, in natural logs of how much rarer real schedules have it than chance. The NAIA and junior colleges have no real schedules on file and use Division II's.
-- What keeps its date? A listed rivalry, a neutral-site game, a Week 0 game and Army-Navy. A Group of 6 league that finishes a week early (from 2027) still does.
-- How close to real is it? The share of teams with a run at least that long, real 2014-2025 (`data/real-world/schedule_runs.json`) and the game's 2014-2035:
+- What does it read? Per level (`Habits`: `POWER`, `GROUP`, `FCS`, `SMALL`, `D3`): runs of three, four and five road or home games, opening away, the first two and last two games, league games in the first four weeks, other games late, every week gone by before a team has opened (`open_late`), open weeks early after that and two together. Each is worth points, in natural logs of how much rarer real schedules have it than chance. The NAIA and junior colleges have no real schedules on file and use Division II's.
+- What keeps its date? A listed rivalry, a neutral-site game, a Week 0 game played by exception and Army-Navy. A Group of 6 league that finishes a week early (from 2027) still does.
+- Who plays in Week 0, the Saturday before Labor Day weekend? As many games as really were played there that year, and nobody else (`schedule.rs`, `open_early`, `EARLY_GAMES`). It took an exception: a preseason classic, Hawaii and the teams that visit it, a game abroad, a waiver. FBS games: 7 in 2001 and 2002, 2 in 2003 and 2004, none 2005-2015, then 1, 5, 4, 2, 5 (2021), 11, 7, 4, 5 and 8 in 2026. Which ones: a kind of game first by how often each really was one (`EARLY_KINDS`: most often a Power 4 school and a Group of 5 one, then two Group of 5 schools, then an FCS visitor), and since 2016 one with Hawaii every year. Before 2026-12-24 every pair at every level rolled a flat 12%, so 12% of teams opened then in every season, Division III too.
+- When does everyone start there? In the FCS and Division II from 2026, in the FBS from 2027 (`schedule.rs`, `first_week`; `calendar/anchors.rs`, `STANDARD_START_FBS`): the season opens on the 14th Saturday before its end, so there are no exceptions and an FBS team has two open weeks. With Labor Day on September 1 or 2 (2030, 2031), Labor Day weekend already is that Saturday and nobody plays before it (`long_fall`). The Calendar calls the opening Saturday Week 1 from 2027 (`YearDates::cfb_week_number`; the name is expected, not announced). Division III has 11 Saturdays every year, so it starts on Labor Day weekend and in a long fall a week after it (92% of its teams in 2024 and 2025); the NAIA and junior colleges keep the old 12% (no real schedules on file).
+- Can a team open late? Hardly ever in the FBS, and nowhere more than a week late, as in real life: of 1,572 real FBS team seasons in 2014-2026, eight opened after Labor Day weekend (most had an opener cancelled), one of them two weeks after it; outside the Ivy League and the NESCAC, nine of 5,104 teams at any level opened later than their second week (`schedule_runs.json`, `opens`). At first a team that hadn't opened yet paid for its first idle week only, so waiting three weeks cost its dates no more than waiting one: Air Force opened on September 13, 2025, with both its open weeks gone, and played 12 weeks in a row. A week late in the game, 2015-2028, and really: FBS 0.3% (0.5%), FCS 1.7% (3.5%), Division III 7.2% (about 5%), Division II 0.6% in a fall without a week to spare (about 3%) and 21.3% in one with it (26% to 51%). Later than that: none at any NCAA level.
+- Which leagues really start late? The Ivy League on the third Saturday in September and the NESCAC in mid-September, every year. Not in the game yet: their teams open with everyone else, and the Ivy League plays its level's 11 or 12 games, not its real 10.
+- How close to real is Week 0? The share of teams playing then, real (`schedule_runs.json`, `week_zero`) and the game's (one run a span, 2020 left out):
+
+| Level | 2008-2015, real | game | 2016-2019, real | game | 2021-2025, real | game | 2026, real | game | 2027-2029, game |
+|---|---|---|---|---|---|---|---|---|---|
+| Power 4 | 0.0% | 0.0% | 2.4% | 2.7% | 5.5% | 3.9% | 10.4% | 8.8% | 98.5% |
+| Group of 5 | 0.0% | 0.0% | 4.5% | 4.3% | 10.4% | 13.1% | 13.0% | 11.4% | 98.1% |
+| FCS | 0.5% | 0.4% | 3.4% | 4.0% | 5.6% | 5.6% | 88.3% | 97.6% | 98.4% |
+| Division II | | 0.0% | | 0.0% | 0.5% | 0.0% | 73.8% | 78.7% | 78.3% |
+| Division III | | 0.0% | | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+
+- How many games does an FCS school play? 12 from 2026, and in the long falls before (2003, 2008, 2013, 2014, 2019, 2024, 2025), else 11 (`games_target`). Before 2026-12-24 always 11. The FBS plays 12 from 2006, and in 2002 and 2003.
+- How close to real is it? The share of teams with a run at least that long, real 2014-2025 (`data/real-world/schedule_runs.json`) and the game's (2014-2035 as built with the date dealing; with Week 0's rules, 2008-2025 and 2026-2035, three road games in a row: Power 4 1.5% and 1.5%, Group of 5 12.9% and 9.7%, FCS 18.1% and 20.9%, Division II 16.5% and 14.5%, Division III 7.1% and 8.6%; with late openers priced, 2021-2028: 1.9%, 12.1%, 21.0%, 15.8% and 8.0%):
 
 | Level | 3+ road games in a row, real | game | before | 4+ road, real | game | before | 3+ home games, real | game | 4+ home, real | game |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -80,11 +95,28 @@ Real waits by league: `data/real-world/league_rotation.json`. Not in it yet: the
 | Division II | 16.0% | 15.1% | 54.0% | 2.3% | 2.2% | 18.4% | 16.0% | 16.4% | 2.2% | 1.7% |
 | Division III | 9.6% | 8.0% | 49.1% | 0.6% | 0.3% | 14.7% | 12.6% | 11.3% | 1.0% | 0.4% |
 
-- How many home games does a Power 4 school play? Real: five 1.8% of seasons, six 36.7%, seven 57.8%, eight 3.4%. The game: five 4.1%, six 32.3%, seven 55.6%, eight 8.0% (before: about 10% with five or fewer, 15.1% with eight).
+- How many home games does a Power 4 school play? Real: five 1.8% of seasons, six 36.7%, seven 57.8%, eight 3.4%. The game: five 2.5%, six 28.0%, seven 66.4%, eight 2.9% (three worlds, 2014-2033). Before "Who comes to town" below, eight at 7.6%; before the date dealing, 15.1%.
 
 - Who hosts a home-and-home first? Whichever way leaves both schools nearer a normal number of home games in the two seasons (`deals.rs`, `first_host`, `home_games`), the league's extra home game this year or next counted in; a coin flip between two as good. Before, it was always a coin flip.
 - Does a school sign a road trip that leaves it short of home games? No: a Power 4 school headed for five home games, or a Group of 5 school headed for four, signs a home-and-home or a neutral site only the way round that keeps it home (`HOME_FLOOR`). Your own bookings are yours.
-- Does Notre Dame play ten home games? Not since 2026-12-24. As an independent it filled all twelve dates in a Power 4 school's proportions, eight of them visitors it bought. The dates a league would fill are Power 4 home-and-homes now (`deals::mix_short`, `MIX_DATES`), and a program with seven home games buys no more late (`schedule.rs`, `HOME_FULL`).
+- Does Notre Dame play ten home games? Not since 2026-12-24. As an independent it filled all twelve dates in a Power 4 school's proportions, eight of them visitors it bought. The dates a league would fill are Power 4 home-and-homes now (`deals::mix_short`, `MIX_DATES`), and a program with seven home games buys no more late (`deals.rs`, `home_most`).
+
+## Who comes to town (`world/deals.rs`)
+
+- How often does a Power 4 school host an FCS team? Nearly every season, with nine league games as with eight. The visitor is a date of its own: whether he comes is one roll a season (`hosts_fcs`) at the real rate for the school's league and year (`fcs_visits`), and the school keeps a date open for him until it signs him, two to six years out (`fcs_kept`). Before 2026-12-24 he was a fixed share of the dates outside the league, so a ninth league game cut him with everything else, and home-and-homes signed ten years ahead took his date first.
+- What are the real rates? 0.95 with eight league games. With nine: 0.7 through 2020, 0.83 to 2024 and 0.94 since; in the Big Ten, which barred these games from 2016 and since July 2017 allows one in a year with four league home games, 0.3, 0.55 from 2021 and 0.73 from 2024. The Group of 5 0.97. Notre Dame has hosted one ever, in 2023. From `data/real-world/scripts/college_schedule_mix.py`.
+- What does a school drop when its league goes to nine games? The kind of contract it now has most too many of, the newest first (`trim`). It used to be the newest whatever it was, which is the FCS visitor: 0.43 a Power 4 school in 2026 (real 0.88).
+- How many home games are too many? Seven is a full season; one Power 4 season in twenty takes an eighth (`home_most`, `HOME_FULL`). A school that full buys no more home games and hosts no home-and-home leg, and the date left is played away. When its league's fifth home game falls in a season it already sold out, it buys out the newest Group of 5 visitor (`trim`, `HomeGames::over`).
+- Does Notre Dame fill its fall? It signs first and is filled first, since it has no league to fall back on. Its one season in the ACC (2020) no longer wipes its books for the years after (`guest`).
+
+- How close to real is it? Games outside its league a Power 4 school plays in a season, real (`data/real-world/scripts/college_schedule_mix.py`) and the game's (three worlds). From 2027 a Power 4 school plays ten games against its own kind, so it buys fewer Group of 5 games in the game:
+
+| Seasons | FCS visitor, real | game | before | Power 4 opponent, real | game | before | Group of 5 visitor, real | game | before | At a Group of 5 school, real | game | before |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2014-2019 | 0.76 | 0.76 | 0.64 | 1.16 | 1.30 | 1.36 | 1.24 | 1.11 | 1.19 | 0.37 | 0.33 | 0.31 |
+| 2021-2025 | 0.82 | 0.84 | 0.68 | 1.23 | 1.26 | 1.29 | 1.17 | 1.03 | 1.13 | 0.30 | 0.33 | 0.35 |
+| 2026 | 0.87 | 0.78 | 0.43 | 1.26 | 1.07 | 1.18 | 1.03 | 0.89 | 1.04 | 0.15 | 0.34 | 0.42 |
+| 2027-2033 | | 0.86 | 0.60 | | 0.96 | 1.07 | | 0.86 | 1.00 | | 0.33 | 0.33 |
 
 ## A school's worth to the networks
 

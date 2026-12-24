@@ -218,6 +218,40 @@ Agreed 2026-12-19 (thread "Review Codex's recruit reasons audit", `docs/design/r
 | RR2 | The decision reads the same room: early race, race page, staff case, signing day, portal ranking, with his competitiveness (items 5, 7, 8; measured in RW4's run) | Nothing (RR1 is built) |
 | RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR2 (RR1 and RR3 are built) |
 
+## 12a3. The option offense (OP1-OP3)
+
+Agreed 2026-12-24 (decisions section 61, `docs/design/option-offense.md`).
+
+| Lane | What | After |
+|---|---|---|
+| OP1 | The real triple option, its set, low blocks and the defense's jobs in the engine | Nothing |
+| OP2 | The system in the world: coaches, hiring, recruiting, existing saves | OP1 |
+| OP3 | The screens: identity, calls, who was read | OP2 |
+
+## 12a4. The spring game (SG1-SG4)
+
+Agreed 2026-12-24 ("agree on all"; decisions section 62, `docs/design/spring-game.md`). One fresh thread each.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| Two practice periods | From 2027 two spring periods with 21 practices replace the one spring of 15 | Not started | Gen 2 (PR 1483) |
+| SG1 | The teams, the rules and the game itself, with its box score, depth chart and growth | Not started | Two practice periods |
+| SG2 | The day: crowd, recruits, donors, standouts, press, skipping from 2026 | Not started | SG1 |
+| SG3 | Every FBS and FCS program's own date and game | Not started | SG1 |
+| SG4 | The vote on playing another school; the FCS joint practice | Not started | SG3 |
+
+## 12a5. The coordinator's desk (DK1-DK5)
+
+Agreed 2026-12-24 (decisions section 64, `docs/design/coordinator-desk.md`). One fresh thread each.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| DK1 | A coordinator edits his own side's plan and call sheet; the head coach's wishes and last word | Not started | "Hide head coach buttons from assistants" and PR 1540 |
+| DK2 | A head coach who calls your side keeps the calls; the job offer says so | Not started | DK1 |
+| DK3 | Season goals about your side; recruits' announcement calls by side and area | Not started | DK2 |
+| DK4 | The spring's rights: install pitch, battles, who to keep, a name for an open job | Not started | DK3 |
+| DK5 | The desk's screen for college and NFL coordinators and college position coaches | Not started | DK4 |
+
 ## 13. Leftovers inside designs marked built
 
 Each was agreed with its design and is written only as a "Not built" note.

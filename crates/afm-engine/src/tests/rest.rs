@@ -324,6 +324,7 @@ fn a_game_he_was_held_back_from_says_nothing_against_you() {
         marks: Vec::new(),
         gone: Vec::new(),
         spread: None,
+        neutral: false,
         talks: Default::default(),
         whistle: None,
         mine: Some(0),

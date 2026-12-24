@@ -306,7 +306,8 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
                 let Some(d) = f.when else { continue };
                 let home = f.home == c;
                 let opp = if home { f.away } else { f.home };
-                let mut g = blank(d, TeamRef::Nfl(opp), if home { "vs" } else { "at" });
+                let mut g = blank(d, TeamRef::Nfl(opp), f.versus(c));
+                g.neutral = f.neutral;
                 g.score = f.score.map(|s| if home { s } else { [s[1], s[0]] });
                 g.kick = f.minute.map(u32::from);
                 push(fill(g, on_page(d)));
@@ -327,7 +328,9 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
         }
         TeamRef::Other(fr) => {
             for (d, opp, home, score, round) in afm_engine::world::pro::other::season_games(w, fr) {
-                let mut g = blank(d, TeamRef::Other(opp), if home { "vs" } else { "at" });
+                let neutral = w.neutral_game(afm_engine::calendar::Level::Other, [fr, opp], d);
+                let mut g = blank(d, TeamRef::Other(opp), if home || neutral { "vs" } else { "at" });
+                g.neutral = neutral;
                 g.score = score.map(|s| [s[0] as u32, s[1] as u32]);
                 g.playoff = round > 0;
                 push(g);
@@ -1056,7 +1059,7 @@ fn week_row(
                 format!("{opp} · home")
             };
             let big = match lv {
-                Lv::College => match (g.stage, y.cfb_week(g.date)) {
+                Lv::College => match (g.stage, y.cfb_week_number(g.date)) {
                     (Billed::ConferenceTitle, _) => "Title".to_string(),
                     (Billed::Bowl, _) => "Bowl".to_string(),
                     (Billed::Playoff, _) => "Playoff".to_string(),

@@ -208,8 +208,8 @@ pub fn beat(w: &World, monday: Date) -> Beat {
     add(y.fall_camp, "Fall camp opens");
     add(y.ap_preseason_poll, "The AP poll");
     add(y.hs_school_start, "High schools open");
-    if let Some(&w0) = y.cfb_weeks.first() {
-        add(w0, "Week 0");
+    if let Some(d) = y.cfb_opener() {
+        add(d, if y.cfb_week_number(d) == Some(0) { "Week 0" } else { "Week 1" });
     }
     on.sort_by_key(|x| x.0);
     on.dedup();

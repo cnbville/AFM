@@ -61,22 +61,12 @@ fn togo_bucket(t: f64) -> i32 {
     }
 }
 
-fn ep_togo_bucket(t: f64) -> i32 {
-    if t <= 1.0 {
-        1
-    } else if t <= 2.0 {
-        2
-    } else if t <= 3.0 {
-        3
-    } else if t <= 6.0 {
-        6
-    } else if t <= 10.0 {
-        10
-    } else if t <= 15.0 {
-        15
-    } else {
-        20
-    }
+/// The expected points tables' distance buckets, as the files write them.
+const EP_TOGO: [i32; 7] = [1, 2, 3, 6, 10, 15, 20];
+
+/// The distance's place in `EP_TOGO`: the first bucket it fits in.
+fn ep_togo_bucket(t: f64) -> usize {
+    EP_TOGO[..6].iter().position(|&b| t <= b as f64).unwrap_or(6)
 }
 
 fn score_bucket(s: i32) -> i32 {
@@ -91,11 +81,12 @@ fn score_bucket(s: i32) -> i32 {
     }
 }
 
-/// (down, togo bucket, yardline bucket) -> EP, plus a coarse fallback by
-/// (down, yardline bucket).
+/// EP by down, distance bucket and 5-yard row (a win chance reads it a
+/// hundred times), plus a coarse fallback by down and row.
 struct Ep {
-    cells: HashMap<(i32, i32, i32), f64>,
-    by_field: HashMap<(i32, i32), (f64, f64)>,
+    cells: [[[Option<f64>; 20]; 7]; 4],
+    /// The spot's average over distances, or the nearest row's that has one.
+    by_field: [[Option<f64>; 20]; 4],
 }
 
 static EP: LazyLock<Ep> = LazyLock::new(|| ep_table(EP_CSV));
@@ -112,7 +103,17 @@ fn ep_table(csv: &str) -> Ep {
         e.0 += ep * n;
         e.1 += n;
     }
-    Ep { cells, by_field }
+    let mut ep = Ep { cells: [[[None; 20]; 7]; 4], by_field: [[None; 20]; 4] };
+    for (d, down) in (0..4).zip(1..) {
+        for (k, y) in (0..20).zip((0..).step_by(5)) {
+            for (t, togo) in EP_TOGO.into_iter().enumerate() {
+                ep.cells[d][t][k] = cells.get(&(down, togo, y)).copied();
+            }
+            ep.by_field[d][k] =
+                [0, 5, -5, 10, -10, 15, -15].iter().find_map(|dy| by_field.get(&(down, y + dy))).map(|&(s, n)| s / n);
+        }
+    }
+    ep
 }
 
 /// Expected points for the offense before a snap: down, yards to go, and
@@ -125,19 +126,13 @@ pub fn expected_points(down: u8, togo: f64, yardline_100: f64) -> f64 {
 /// one below the NFL.
 pub fn expected_points_in(college: bool, down: u8, togo: f64, yardline_100: f64) -> f64 {
     let ep: &Ep = if college { &COLLEGE_EP } else { &EP };
-    let d = down.clamp(1, 4) as i32;
-    let y = ((yardline_100.clamp(1.0, 99.0) as i32) / 5) * 5;
-    let t = ep_togo_bucket(togo);
-    if let Some(&e) = ep.cells.get(&(d, t, y)) {
+    let d = down.clamp(1, 4) as usize - 1;
+    let y = yardline_100.clamp(1.0, 99.0) as usize / 5;
+    if let Some(e) = ep.cells[d][ep_togo_bucket(togo)][y] {
         return e;
     }
     // Rare cells: average over distances at that spot, else the nearest spot.
-    for dy in [0, 5, -5, 10, -10, 15, -15] {
-        if let Some(&(s, n)) = ep.by_field.get(&(d, y + dy)) {
-            return s / n - 0.08 * (togo - 10.0).max(-9.0) * if d >= 3 { 1.5 } else { 1.0 };
-        }
-    }
-    0.0
+    ep.by_field[d][y].map_or(0.0, |e| e - 0.08 * (togo - 10.0).max(-9.0) * if d >= 2 { 1.5 } else { 1.0 })
 }
 
 type PassTable = HashMap<(i32, i32, i32, u8), (f64, f64)>;

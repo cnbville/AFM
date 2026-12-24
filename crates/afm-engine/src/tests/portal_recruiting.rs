@@ -700,6 +700,7 @@ fn a_usage_promise_keeps_its_doubt_in_his_race() {
     use crate::world::folk::usage::{self, Usage};
     let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
+    super::rosters::clear(&mut w, mine);
     w.add_class_aged(20);
     // A full room at your school, so a role with you is worth a promise.
     let mut men: Vec<usize> = (0..w.people.len()).filter(|&k| w.people[k].stage == Stage::HighSchool).collect();
