@@ -12,6 +12,7 @@ use afm_engine::game::flow::fg_make;
 use afm_engine::game::guide;
 use afm_engine::game::playbook::{Personnel, SET_COUNT};
 use afm_engine::game::roster::{CHECKS, IFS};
+use afm_engine::game::week::Part;
 use afm_engine::positions::Position;
 use afm_engine::world::World;
 use afm_engine::world::plans::{self, ORDERS};
@@ -263,8 +264,7 @@ pub(super) fn view(w: &World) -> Reply {
         json!({ "date": date_text(k.date), "opp": k.opp, "keys": k.keys.iter().map(|(t, met, what)| json!({ "text": t, "met": met, "what": what })).collect::<Vec<_>>(), "met": k.keys.iter().filter(|x| x.1).count(), "of": k.keys.len() })
     });
     let plan_day = plans::plan_day(s.level, next.date);
-    // What your coordinators show more and less of this week.
-    let change = plans::week_plan(w, &s.team, &next);
+    let change = changes_json(w, &s, &next, this);
     let d = w.plans.draft.as_ref().filter(|d| d.game == next.date && d.opp == next.opp);
     let waiting = d.map_or(0, |d| d.status.iter().flatten().filter(|&&x| x == 0).count());
     Ok(json!({
@@ -272,7 +272,7 @@ pub(super) fn view(w: &World) -> Reply {
         "game": date_text(next.date), "opp": team_link(w, s.level, next.opp), "opp_name": plans::team_name(w, s.level, next.opp), "home": next.home,
         "locked": this && wk.locked,
         "film_snaps": (film.off_snaps + film.def_snaps).round(),
-        "change": { "offense": change.lines(true), "defense": change.lines(false) },
+        "change": change,
         "answers": answers,
         "rest": rest_json(w, this),
         "limits": limit_rows, "more_limits": more_limits, "two_deep": two_deep,
@@ -283,6 +283,117 @@ pub(super) fn view(w: &World) -> Reply {
         "rules_changed": matches!(w.gameday.week_rules, Some((dd, _)) if dd == next.date),
         "sheet": { "drafted": d.is_some(), "waiting": waiting },
     }))
+}
+
+/// Snaps this season before a usual share is told (runs for the gun and
+/// throws for man need fewer; proposed, not confirmed).
+const USUAL: usize = 60;
+const USUAL_FEW: usize = 40;
+
+/// The five things as the rows name them, and what each is a share of.
+const SHOWN: [(&str, &str); 5] = [
+    ("Two tight ends or more", "snaps"),
+    ("Runs from the gun", "runs"),
+    ("Motion", "snaps"),
+    ("Man coverage", "throws"),
+    ("Blitzes", "snaps"),
+];
+
+/// What your coordinators show more and less of this week, a row for each
+/// of the five things the plan leans on: the staff's change and why, your
+/// own say on it, your usual share this season and about where the plan
+/// puts it.
+fn changes_json(w: &World, s: &super::Seat, next: &plans::Next, this: bool) -> Value {
+    let m = plans::week_made(w, &s.team, next);
+    let wk = &w.plans.week;
+    let (oc, dc) = plans::callers(w);
+    // Your coordinators by last name; your staff where you call that side.
+    let who = |offense: bool| {
+        let c = if offense { oc } else { dc };
+        c.and_then(|c| w.coaches.get(c))
+            .filter(|c| !c.is_yours())
+            .map_or_else(|| "your staff".to_string(), |c| afm_engine::world::names::surname_of(&c.name).to_string())
+    };
+    let games = plans::own_games(w);
+    let snaps = |offense: bool| {
+        games.iter().flat_map(move |(g, me)| {
+            g.stats.plays.iter().filter(move |r| (r.offense == *me) == offense && plans::scout_counts(r))
+        })
+    };
+    let mut groups: Vec<(Personnel, f64)> = Vec::new();
+    for p in snaps(true).filter_map(|r| Personnel::of_name(&r.personnel)) {
+        match groups.iter_mut().find(|x| x.0 == p) {
+            Some(x) => x.1 += 1.0,
+            None => groups.push((p, 1.0)),
+        }
+    }
+    let keep = &s.team.prep.keep;
+    let answered = |man: bool| this && wk.answers.iter().any(|a| if man { a.man.is_some() } else { a.rush.is_some() });
+    let rows: Vec<Value> = Part::ALL
+        .iter()
+        .enumerate()
+        .map(|(k, &part)| {
+            let on: Vec<bool> = snaps(part.offense()).filter_map(|r| part.showed(r)).collect();
+            let least = if matches!(part, Part::Gun | Part::Man) { USUAL_FEW } else { USUAL };
+            let usual = (on.len() >= least).then(|| on.iter().filter(|x| **x).count() as f64 / on.len() as f64);
+            let (made, staff) = (m.made.level(part), m.staff.level(part));
+            let promised = m.promised[k];
+            let mut notes: Vec<&str> = Vec::new();
+            if promised >= 1.0 {
+                notes.push("Your word to a player sets this.");
+            } else if promised > 0.0 {
+                notes.push("Your word to a player holds most of it back.");
+            } else if made != staff {
+                notes.push("Your identity holds part of it back.");
+            }
+            if part == Part::Man && keep.man > 0.0 {
+                notes.push("Your word to a player on man coverage still holds.");
+            }
+            if part == Part::Man && answered(true) || part == Part::Rush && answered(false) {
+                notes.push("Your answers to their groups below come first.");
+            }
+            json!({
+                "k": k,
+                "side": if part.offense() { "offense" } else { "defense" },
+                "name": SHOWN[k].0,
+                "of": SHOWN[k].1,
+                "staff": staff,
+                "why": if promised >= 1.0 { String::new() } else { m.why.words(part, &m.made, &who(part.offense())) },
+                "who": who(part.offense()),
+                "yours": wk.shows.iter().find(|x| this && x.part == part).map(|x| x.to),
+                "steps": (-2..=2).map(|n| json!({ "to": n, "says": part.says(n) })).collect::<Vec<_>>(),
+                "usual": usual.map(pct),
+                "about": usual.map(|u| pct(part.expected(u, &groups, m.plan.part(part)))),
+                "set": promised >= 1.0,
+                "notes": notes,
+            })
+        })
+        .collect();
+    // The parts of each side's sheet you approved or changed keep their
+    // plays when you change the plan.
+    let kept = |side: usize| {
+        w.plans
+            .draft
+            .as_ref()
+            .filter(|d| d.game == next.date && d.opp == next.opp)
+            .map_or(0, |d| d.status[side].iter().zip(d.edits[side]).filter(|&(&s, e)| s == 1 || e > 0).count())
+    };
+    json!({ "rows": rows, "yours": this && !wk.shows.is_empty(), "kept": [kept(0), kept(1)] })
+}
+
+/// Your say on one of the week's changes (`k`, `to` steps or null for your
+/// coordinator's), or all of them back to the staff's (`all` "staff").
+fn set_show(w: &mut World, x: &Value) -> Result<(), String> {
+    if x.get("all").is_some() {
+        for part in Part::ALL {
+            plans::set_show(w, part, None)?;
+        }
+        return Ok(());
+    }
+    let k = x.get("k").and_then(Value::as_u64).ok_or("Missing change.")? as usize;
+    let part = *Part::ALL.get(k).ok_or("No such change.")?;
+    let to = x.get("to").and_then(Value::as_i64).map(|n| n.clamp(-2, 2) as i8);
+    plans::set_show(w, part, to)
 }
 
 fn pick_share(v: Option<&Value>) -> Option<Option<f32>> {
@@ -352,6 +463,9 @@ pub(super) fn set(w: &mut World, a: &Value) -> Result<(), String> {
     let staff_bits = plans::staff_checks(&film);
     if let Some(x) = a.get("rest") {
         set_rest(w, x)?;
+    }
+    if let Some(x) = a.get("show") {
+        return set_show(w, x);
     }
     let wk = plans::week_mut(w);
     if let Some(x) = a.get("answer") {

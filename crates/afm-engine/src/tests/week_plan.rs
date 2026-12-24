@@ -8,7 +8,7 @@ use crate::game::playbook::{Coverage, Personnel};
 use crate::game::roster::{OffScheme, Staff};
 use crate::game::roster_fit::DefFit;
 use crate::game::synthetic::synthetic_league;
-use crate::game::week::WeekPlan;
+use crate::game::week::{Part, Show, WeekPlan};
 use crate::game::{GameSetup, PlayType, play_game};
 use crate::player::Level;
 use crate::rng::Rng;
@@ -75,17 +75,76 @@ fn the_plan_gives_way_to_what_the_head_coach_asked_for() {
 }
 
 #[test]
-fn the_plan_is_told_biggest_first() {
+fn the_plan_is_told_in_steps() {
     let p = WeekPlan { heavy: -0.9, gun: 0.4, motion: 0.05, man: 0.0, rush: 0.7 };
-    assert_eq!(p.lines(true), ["more three receivers", "more runs and play action from the gun"]);
-    assert_eq!(p.lines(false), ["more blitzes"]);
-    assert!(WeekPlan::default().lines(true).is_empty());
+    assert_eq!(Part::ALL.map(|k| p.level(k)), [-2, 1, 0, 0, 2]);
+    assert_eq!(Part::Heavy.says(-2), "far more three receivers");
+    assert_eq!(Part::Rush.says(1), "more blitzes");
+    assert!(Part::ALL.iter().all(|k| k.says(0) == "as usual"));
+}
+
+#[test]
+fn your_say_takes_the_place_of_the_coordinators() {
+    let made = WeekPlan { heavy: 0.5, gun: 0.6, motion: 0.3, man: -0.3, rush: 0.35 };
+    let show = |part, to| Show { part, his: made.level(part), to };
+    let none = Lean::default();
+    // Drop one, turn one round, leave the rest his.
+    let p = made.with(&[show(Part::Heavy, 0), show(Part::Man, 2)], &none);
+    assert_eq!(Part::ALL.map(|k| p.level(k)), [0, 1, 1, 2, 1]);
+    assert!(p.heavy == 0.0 && p.gun == made.gun && p.rush == made.rush, "{p:?}");
+    // Every step you can pick reads back as that step.
+    for part in Part::ALL {
+        for to in -2..=2 {
+            assert_eq!(made.with(&[show(part, to)], &none).level(part), to, "{part:?} {to}");
+        }
+    }
+    // A promise on the gun stands whatever the week says.
+    let word = Lean { gun: 0.4, ..Lean::default() };
+    assert_eq!(made.with(&[show(Part::Gun, 2)], &word).gun, 0.0);
+}
+
+#[test]
+fn a_reason_is_what_the_plan_was_made_from() {
+    let mut s = staff(10.0);
+    let mut film = Film { def_snaps: 600.0, blitz: 300.0, ..Film::default() };
+    film.cov[Coverage::Cover1 as usize] = 480.0;
+    let none = DefFit::default();
+    let mut rng = Rng::new(5);
+    let (mut read, mut own, mut together) = (0, 0, 0);
+    for _ in 0..400 {
+        let (p, why) = WeekPlan::reasoned(&s, &film, &none, true, &mut rng);
+        let heavy = why.words(Part::Heavy, &p, "Hale");
+        match p.level(Part::Heavy) {
+            0 => assert_eq!(heavy, "Nothing asks for a change."),
+            // A defense that blitzes half the time never asks for fewer
+            // tight ends: that is his own idea.
+            n if n < 0 => assert_eq!(heavy, "Hale's own idea for this week, not off their film."),
+            _ if heavy.contains("They blitz on 50% of snaps") => read += 1,
+            _ => own += 1,
+        }
+        let gun = why.words(Part::Gun, &p, "Hale");
+        if gun.contains("It goes with the tight ends") {
+            together += 1;
+            assert!(p.level(Part::Gun) < 0 && p.level(Part::Heavy) > 0, "{p:?}: {gun}");
+        }
+        for part in Part::ALL {
+            let t = why.words(part, &p, "Hale");
+            assert!(!t.contains("NaN") && t.ends_with('.'), "{t}");
+        }
+    }
+    assert!(read > 60 && own < read && together > 5, "{read} {own} {together}");
+    // No film: nothing is said about it.
+    s.film_study = 0.0;
+    let (p, why) = WeekPlan::reasoned(&s, &Film::default(), &none, true, &mut rng);
+    assert!(Part::ALL.iter().all(|&k| !why.words(k, &p, "Hale").contains('%')));
 }
 
 /// The team's shares of its snaps on early downs: two tight ends or more,
-/// the gun on runs, motion, man and five rushers.
-fn played(week: WeekPlan) -> [f64; 5] {
+/// the gun on runs, motion, man and five rushers. And the snaps by group.
+fn played(week: WeekPlan) -> ([f64; 5], Vec<(Personnel, f64)>) {
     let (mut k, mut of) = ([0.0; 5], [0.0; 5]);
+    let mut groups: Vec<(Personnel, f64)> =
+        ["11", "12", "21", "10", "22", "13"].iter().filter_map(|n| Some((Personnel::of_name(n)?, 0.0))).collect();
     for seed in 90..92 {
         let t = synthetic_league(Level::NFL, 2, seed);
         let mut home = t[1].clone();
@@ -104,6 +163,9 @@ fn played(week: WeekPlan) -> [f64; 5] {
                     of[i] += 1.0;
                 };
                 if p.offense == 0 {
+                    if let Some(g) = groups.iter_mut().find(|g| g.0.name() == p.personnel) {
+                        g.1 += 1.0;
+                    }
                     add(0, ["12", "13", "22"].contains(&p.personnel.as_str()));
                     if p.kind == PlayType::Run {
                         add(1, !p.under_center);
@@ -116,15 +178,22 @@ fn played(week: WeekPlan) -> [f64; 5] {
             }
         }
     }
-    [0, 1, 2, 3, 4].map(|i| k[i] / of[i])
+    ([0, 1, 2, 3, 4].map(|i| k[i] / of[i]), groups)
 }
 
 #[test]
 fn the_team_plays_the_plan() {
     let one = |x: f64| WeekPlan { heavy: x, gun: x, motion: x, man: x, rush: x };
-    let (less, more) = (played(one(-0.6)), played(one(0.6)));
-    for (k, name) in ["two tight ends", "gun runs", "motion", "man", "blitzes"].iter().enumerate() {
-        eprintln!("{name}: {:.3} to {:.3}", less[k], more[k]);
-        assert!(more[k] > less[k] + 0.08, "{name}: {:.3} to {:.3}", less[k], more[k]);
+    let ((less, _), (more, _)) = (played(one(-0.6)), played(one(0.6)));
+    let (usual, groups) = played(one(0.0));
+    for (k, part) in Part::ALL.into_iter().enumerate() {
+        // The share the Game plan screen says a change makes is near what
+        // the team then plays.
+        let says = [-0.6, 0.6].map(|x| part.expected(usual[k], &groups, x));
+        eprintln!("{part:?}: {:.3}, {:.3}, {:.3}; said {says:.3?}", less[k], usual[k], more[k]);
+        assert!(more[k] > less[k] + 0.08, "{part:?}: {:.3} to {:.3}", less[k], more[k]);
+        for (is, said) in [(less[k], says[0]), (more[k], says[1])] {
+            assert!((is - said).abs() < 0.08, "{part:?}: {is:.3}, said {said:.3}");
+        }
     }
 }
