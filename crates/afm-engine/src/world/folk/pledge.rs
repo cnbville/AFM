@@ -34,8 +34,8 @@ use super::case;
 use super::claims::{Ear, Group};
 use crate::calendar::Date;
 use crate::positions::Position;
-use crate::world::{World, eligibility};
 use crate::world::spot_room::{self, Odds};
+use crate::world::{World, eligibility};
 
 /// A promise to a recruit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
