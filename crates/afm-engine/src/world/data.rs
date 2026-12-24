@@ -16,6 +16,7 @@ const COLLEGE_START_RECORDS_CSV: &str = include_str!("../../../../data/real-worl
 const COLLEGE_TITLES_CSV: &str = include_str!("../../../../data/real-world/college_titles.csv");
 const COLLEGE_SEATS_CSV: &str = include_str!("../../../../data/real-world/college_seats.csv");
 const HS_STATES_CSV: &str = include_str!("../../../../data/real-world/hs_states.csv");
+const HS_PARTICIPATION_CSV: &str = include_str!("../../../../data/real-world/hs_participation.csv");
 const RIVALRIES_CSV: &str = include_str!("../../../../data/real-world/rivalries.csv");
 const LEAGUE_SCHEDULES_CSV: &str = include_str!("../../../../data/real-world/league_schedules.csv");
 const LEAGUE_GAMES_CSV: &str = include_str!("../../../../data/real-world/league_games.csv");
@@ -96,6 +97,11 @@ pub struct StateRow {
     pub code: String,
     pub governing_body: String,
     pub programs: u32,
+    /// The state's schools and boys in 11-player football, and its schools
+    /// in 6-, 8- and 9-player football (NFHS survey, 2023-24).
+    pub surveyed: u32,
+    pub boys: u32,
+    pub small_sided: u32,
     pub number_of_classes: u32,
     pub transfer_rule: String,
     /// The state's top 5 programs (name, town) on the ranking date.
@@ -582,6 +588,7 @@ fn college_rows(csv: &str) -> Vec<CollegeRow> {
 pub static STATES: LazyLock<Vec<StateRow>> = LazyLock::new(|| {
     let t = Table::parse(HS_STATES_CSV);
     let talent = Table::parse(TALENT_CSV);
+    let survey = Table::parse(HS_PARTICIPATION_CSV);
     let (code, body, programs, classes, transfer, top5) = (
         t.col("state"),
         t.col("governing_body"),
@@ -596,9 +603,13 @@ pub static STATES: LazyLock<Vec<StateRow>> = LazyLock::new(|| {
         talent.col("avg_nfl_draftees_per_year"),
         talent.col("top_hometowns"),
     );
+    let (scode, schools, boys, small) =
+        (survey.col("state"), survey.col("schools_11"), survey.col("boys_11"), survey.col("small_sided_schools"));
     t.rows
         .iter()
         .map(|r| {
+            let srow = survey.rows.iter().find(|x| x[scode] == r[code]).expect("every state is in the survey");
+            let count = |k: usize| srow[k].parse::<u32>().expect("a count in the survey");
             let trow = talent.rows.iter().find(|x| x[tcode] == r[code]);
             let powerhouses = r[top5]
                 .split(';')
@@ -613,6 +624,9 @@ pub static STATES: LazyLock<Vec<StateRow>> = LazyLock::new(|| {
                 code: r[code].clone(),
                 governing_body: r[body].clone(),
                 programs: r[programs].parse().unwrap_or(100),
+                surveyed: count(schools),
+                boys: count(boys),
+                small_sided: count(small),
                 // The cell's leading number: Florida's reads "7 (plus Independent
                 // League and FIT)". DC's is blank (the source covers the 50
                 // states), so it keeps the default of 4.
