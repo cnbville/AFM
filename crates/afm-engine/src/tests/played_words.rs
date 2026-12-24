@@ -40,7 +40,8 @@ fn you(w: &World) -> usize {
 }
 
 /// A story of `kind` led by `lead` at your team.
-fn story(w: &mut World, kind: K, lead: Who) -> sl::Story {
+fn story(w: &mut World, kind: K, man: usize) -> sl::Story {
+    let lead = Who::Player(w.people[man].player.id);
     let t = sl::team_key(Team::seat(w).unwrap());
     let spot = Spot::new(kind, sl::subj(sl::tcode(t), kind.id() as u64)).team(t).lead(lead).public();
     let id = sl::notice(w, spot).expect("the story opens");
@@ -66,8 +67,11 @@ fn a_surname_is_never_a_suffix() {
 fn a_coordinator_needs_a_reason_for_a_change() {
     let mut w = seat("college");
     let team = Team::seat(&w).unwrap();
-    let (c, _) = facts::assistants(&w, team).into_iter().next().expect("a staff");
-    w.coaches[c].job.as_mut().unwrap().role = Role::DefensiveCoordinator;
+    let c = facts::assistants(&w, team)
+        .into_iter()
+        .find(|x| x.1 == Role::DefensiveCoordinator)
+        .expect("a defensive coordinator")
+        .0;
     let (_, me) = w.seat_team().unwrap();
     let game = |w: &World, score: [i32; 2]| {
         let mut stats = GameStats { score, ..Default::default() };
@@ -112,7 +116,7 @@ fn a_family_loss_is_told_in_its_own_words() {
     let mut w = seat("college");
     let i = men(&mut w, 1)[0];
     w.today = Date::ymd(w.year, 4, 20);
-    let s = story(&mut w, K::FamilyLoss, Who::Player(w.people[i].player.id));
+    let s = story(&mut w, K::FamilyLoss, i);
     let f = tell::fill(&w, &s);
     assert!(f.get("off_season").is_some() && f.get("in_season").is_none());
     for what in [BeatKind::Radio, BeatKind::Leak, BeatKind::Column, BeatKind::Jab] {
@@ -133,7 +137,7 @@ fn a_family_loss_is_told_in_its_own_words() {
         }
     }
     let mut over = s.clone();
-    over.ending = K::FamilyLoss.def().endings.iter().position(|e| e.0 == "played").unwrap() as u8;
+    over.ending = K::FamilyLoss.def().ending("played");
     let end = tell::line(&mut w, &over, BeatKind::Resolve, None, &f).unwrap();
     assert!(!end.contains("midfield") && end.contains("back with the team"), "{end}");
     let (a, b) = {
@@ -144,17 +148,31 @@ fn a_family_loss_is_told_in_its_own_words() {
     assert_eq!(view::next(&w, &s).0, "his return");
 }
 
+/// A line tagged for a level or a time of year is said there, and only
+/// there. (Until 24 December 2026 no tagged line was ever said: a tag fills
+/// empty, and an empty value counted as missing.)
+#[test]
+fn a_tagged_line_is_said_where_it_fits() {
+    use crate::world::stories::lines::{Fill, fill_for_test};
+    let here = Fill::new().set("last", "Hadley").tag("at_college").tag("off_season");
+    let said = |t: &str| fill_for_test(t, &here);
+    assert_eq!(said("{last} is back.{at_college}{off_season}").as_deref(), Some("Hadley is back."));
+    assert_eq!(said("{last} is back.{at_pro}"), None);
+    assert_eq!(said("{last} is back.{in_season}"), None);
+    assert_eq!(fill_for_test("{last} is back.", &Fill::new().set("last", "")), None, "a missing value is no tag");
+}
+
 /// M27: a feud or a grades story is off the field too, and nobody is in
 /// trouble in it: its calls come from any story's lines.
 #[test]
 fn only_a_man_in_trouble_gets_the_trouble_lines() {
     let mut w = seat("college");
     let v = men(&mut w, 2);
-    let s = story(&mut w, K::Academics, Who::Player(w.people[v[0]].player.id));
+    let s = story(&mut w, K::Academics, v[0]);
     let f = tell::fill(&w, &s);
     let line = tell::line(&mut w, &s, BeatKind::Radio, None, &f).expect("any story has a radio line");
     assert!(!line.contains("consequences") && !line.contains("gone"), "{line}");
-    let s = story(&mut w, K::Arrest, Who::Player(w.people[v[1]].player.id));
+    let s = story(&mut w, K::Arrest, v[1]);
     let f = tell::fill(&w, &s);
     let line = tell::line(&mut w, &s, BeatKind::Radio, None, &f).unwrap();
     assert!(line.contains("consequences") || line.contains("gone"), "an arrest keeps them: {line}");
@@ -165,7 +183,7 @@ fn only_a_man_in_trouble_gets_the_trouble_lines() {
 fn a_news_line_carries_a_name() {
     let mut w = seat("college");
     let i = men(&mut w, 1)[0];
-    let s = story(&mut w, K::Academics, Who::Player(w.people[i].player.id));
+    let s = story(&mut w, K::Academics, i);
     let last = surname_of(&w.people[i].name).to_string();
     let bare = tell::on_feed(&w, &s, "Nothing is settled.");
     assert!(bare.contains(&last) && bare.ends_with("Nothing is settled."), "{bare}");
@@ -206,7 +224,7 @@ fn nobody_calls_himself() {
     let mut s = Scene::new(Kind::Story, w.today, "A story");
     s.who = vec![InRoom::Coach(me), InRoom::Coach(other)];
     let id = scene::add(&mut w, s);
-    assert_eq!(scene::get(&w, id).unwrap().who, vec![InRoom::Coach(other)]);
+    assert_eq!(w.folk.scenes.iter().find(|s| s.id == id).unwrap().who, vec![InRoom::Coach(other)]);
     let (prog, d) = (w.seat.and_then(|s| s.program).unwrap(), w.today);
     let before = w.ground.week.log.len();
     phone::night_call(&mut w, prog, me, 0, &[], 0, d);

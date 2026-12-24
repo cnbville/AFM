@@ -1600,8 +1600,8 @@ fn story_slide(c: &Ctx) -> Value {
     // Yours once a season you were hired to coach is on the books, whoever
     // the record credits it to (a man who takes over from an interim in
     // August finds most of its games on the interim's record).
-    let first = c.you.and_then(|y| w.coaches.get(y)).and_then(|x| x.job).map(|j| j.first).filter(|&y| y > 0);
-    let coached = first.is_some_and(|y| c.seasons.last().is_some_and(|s| s.year >= y));
+    let hired = c.you.and_then(|y| w.coaches.get(y)).and_then(|x| x.job).map(|j| j.first).filter(|&y| y > 0);
+    let coached = hired.is_some_and(|y| c.seasons.last().is_some_and(|s| s.year >= y));
     let mine = c.before < c.seasons.len() || c.in_season() || coached;
 
     // Three big numbers.

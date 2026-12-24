@@ -118,14 +118,14 @@ pub(crate) fn fill(w: &World, s: &Story) -> Fill {
     // played (Friday nights in high school, a pro game's own day).
     let level = if s.level == Level::Recruiting { Level::Recruiting } else { s.team.map_or(s.level, |t| t.level()) };
     f = match level {
-        Level::HighSchool => f.set("at_hs", "").set("amateur", ""),
-        Level::College => f.set("at_college", "").set("amateur", "").set("not_hs", ""),
-        Level::Recruiting => f.set("amateur", ""),
-        _ => f.set("at_pro", "").set("not_hs", ""),
+        Level::HighSchool => f.tag("at_hs").tag("amateur"),
+        Level::College => f.tag("at_college").tag("amateur").tag("not_hs"),
+        Level::Recruiting => f.tag("amateur"),
+        _ => f.tag("at_pro").tag("not_hs"),
     };
     // When it is told: a line about a game or a week of practice needs its
     // level's season on ({in_season}).
-    f = if super::detect::in_season(w, level) { f.set("in_season", "") } else { f.set("off_season", "") };
+    f = if super::detect::in_season(w, level) { f.tag("in_season") } else { f.tag("off_season") };
     let usual = match level {
         Level::HighSchool => "Friday",
         Level::Nfl | Level::Other => "Sunday",

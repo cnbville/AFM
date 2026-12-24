@@ -4087,3 +4087,22 @@ mod short_name_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod story_line_tests {
+    use super::plain_story;
+
+    /// The world's record can hold an exact rating; a screen never says it.
+    #[test]
+    fn a_players_story_never_shows_a_rating() {
+        assert_eq!(
+            plain_story("Senior breakout in spring practice: +4.3 overall by the spring game."),
+            "Senior breakout in spring practice."
+        );
+        let released = plain_story("Released by the Dolphins in 2026: rated 71, 5 years in.");
+        assert_eq!(released, "Released by the Dolphins in 2026, 5 years in.");
+        for same in ["Drafted by the Giants: round 2, pick 41.", "Went for +12 yards on third down."] {
+            assert_eq!(plain_story(same), same);
+        }
+    }
+}

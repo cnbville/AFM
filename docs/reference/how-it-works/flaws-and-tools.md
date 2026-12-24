@@ -1,6 +1,6 @@
 # Flaws and tools: how it works today
 
-Checked against main at 700398e on 2026-11-15 (only real weeks count for your plan; individual practice PR 4: the Development tab; PR 3, working on them, at 05f50b1; PR 2, the engine layer, at 1bb7575). Every size on this page is proposed, not confirmed.
+The renamed flaw "Rushes without a plan" and the practice news lines over main f6a05a12 on 2026-12-24, before it merged. Checked against main at 700398e on 2026-11-15 (only real weeks count for your plan; individual practice PR 4: the Development tab; PR 3, working on them, at 05f50b1; PR 2, the engine layer, at 1bb7575). Every size on this page is proposed, not confirmed.
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`.
 
