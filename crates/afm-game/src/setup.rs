@@ -115,7 +115,7 @@ pub fn rename_save(g: &mut Game, args: &Value) -> Result<Value, String> {
 
 /// Whether two paths are one file: on a Mac's disk a rename that only
 /// changes letter case finds the old file under the new name.
-fn same_file(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -219,9 +219,11 @@ pub fn save_name(path: &Path) -> String {
     path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
 }
 
+/// A name as a file can carry it. Brackets stay: the second save of a name is
+/// "Name (2)" (`career_save::free_name`).
 pub fn file_safe(name: &str) -> String {
     name.chars()
-        .map(|c| if c.is_alphanumeric() || c == '-' || c == ' ' { c } else { '_' })
+        .map(|c| if c.is_alphanumeric() || matches!(c, '-' | ' ' | '(' | ')') { c } else { '_' })
         .collect::<String>()
         .trim()
         .to_string()

@@ -1702,7 +1702,8 @@ function sure(title, note, ok = "Go on") {
 }
 // Save the open career: its own save, or a name you give (`as`, or a career
 // with no save of its own yet). Answers the name written, null if you backed
-// out of naming it or of replacing another save, and throws with the reason if it couldn't be written.
+// out of naming it or of replacing another save, and throws with the reason
+// if it couldn't be written.
 async function saveCareer(as) {
   const own = S.status && S.status.save_name;
   let name = null;

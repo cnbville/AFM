@@ -6,7 +6,9 @@
 //! Named fields let an older file load into a newer game: what a newer game
 //! added fills in at load (`World::after_load`).
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use afm_engine::world::World;
 use serde_json::Value;
@@ -15,6 +17,70 @@ pub fn read_world(path: &Path) -> Result<World, String> {
     let mut w = afm_engine::save::read_world(path).map_err(|e| unreadable(path, e))?;
     w.after_load();
     Ok(w)
+}
+
+/// Whether a world file will open, without keeping a second world
+/// (`afm_engine::save::check`); the same words as `read_world` when it won't.
+pub fn check_world(path: &Path) -> Result<(), String> {
+    afm_engine::save::check(path).map_err(|e| unreadable(path, e))
+}
+
+/// A file as it stood on disk at a moment: gone from there, or written since
+/// by anyone, it is another file.
+#[derive(Clone, Debug)]
+pub struct Seen {
+    pub path: PathBuf,
+    size: u64,
+    written: SystemTime,
+}
+
+impl Seen {
+    pub fn now(path: &Path) -> Option<Seen> {
+        let m = std::fs::metadata(path).ok()?;
+        Some(Seen { path: path.to_path_buf(), size: m.len(), written: m.modified().ok()? })
+    }
+
+    /// Whether `path` is still that file, unchanged.
+    pub fn still(&self, path: &Path) -> bool {
+        Seen::now(path).is_some_and(|n| n.size == self.size && n.written == self.written)
+            && (self.path == path || crate::setup::same_file(&self.path, path))
+    }
+}
+
+/// What the game knows of the files it met since it started, so a file is
+/// never read through twice (`Game::keep_unless_readable`): the ones it read
+/// or wrote whole, and one that wouldn't read, with why.
+#[derive(Default)]
+pub struct Known {
+    whole: HashMap<PathBuf, Seen>,
+    broken: Option<(Seen, String)>,
+}
+
+impl Known {
+    /// `path` was read or written whole just now.
+    pub fn read(&mut self, path: &Path) {
+        if let Some(s) = Seen::now(path) {
+            self.whole.insert(path.to_path_buf(), s);
+        }
+    }
+
+    /// Whether `path` opens, read through unless that is known. Why it
+    /// didn't is said once more without reading, then forgotten, so asking
+    /// again reads again (a disk plugged back in).
+    pub fn opens(&mut self, path: &Path) -> Result<(), String> {
+        if self.whole.get(path).is_some_and(|s| s.still(path)) {
+            return Ok(());
+        }
+        if let Some((s, why)) = self.broken.take()
+            && s.path == path
+            && s.still(path)
+        {
+            return Err(why);
+        }
+        check_world(path).inspect(|_| self.read(path)).inspect_err(|e| {
+            self.broken = Seen::now(path).map(|s| (s, e.clone()));
+        })
+    }
 }
 
 /// Why a world file whose header reads fine won't load, in plain words. A

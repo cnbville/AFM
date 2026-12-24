@@ -63,7 +63,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     }
 }
 
-fn parse_day(s: &str) -> Option<Date> {
+pub(crate) fn parse_day(s: &str) -> Option<Date> {
     let mut it = s.split('-').map(|x| x.parse::<i32>().ok());
     let (y, m, d) = (it.next()??, it.next()??, it.next().flatten().unwrap_or(1));
     ((1900..=2200).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d))

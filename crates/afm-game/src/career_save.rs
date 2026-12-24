@@ -16,6 +16,11 @@
 //!   you, your team and the season, never over another file.
 //! - Save writes the career's own file. Save as (a name) makes that the
 //!   career's own file from then on; the old one stays on the Load page.
+//! - Save writes without a question only over the file this career was read
+//!   from or last wrote, as it left it (`Game::ours`). Any other save in the
+//!   way is another career's, or a later day of this one: it asks first
+//!   (`taken`). A save opened from outside the saves folder gets a name no
+//!   save has yet, so neither Save nor its autosave meets another's file.
 //! - "Autosave" names belong to the autosave: a save by hand never takes
 //!   one, and loading one never makes it the career's own file.
 //! - The autosave is per career: `Autosave - <the career's save>`
@@ -24,9 +29,12 @@
 
 use std::path::{Path, PathBuf};
 
+use afm_engine::calendar::text::date_text;
 use serde_json::{Value, json};
 
-use crate::{Game, Reply, autosave, depth_plan, lane_faces, memory, notebook, setup, tallies, world_log};
+use crate::files::{Seen, read_meta};
+use crate::lane_calendar::parse_day;
+use crate::{Game, Reply, autosave, big, depth_plan, lane_faces, memory, notebook, setup, tallies, world_log};
 
 /// A save's file in the saves folder, by name.
 pub fn path_of(home: &Path, name: &str) -> PathBuf {
@@ -102,6 +110,11 @@ pub fn save(g: &mut Game, args: &Value) -> Reply {
             None => g.save_path.clone().filter(|p| !is_autosave(p)).ok_or("Name the save first.")?,
         }
     };
+    if !big::confirmed(args)
+        && let Some(asks) = taken(g, &path)
+    {
+        return Err(asks);
+    }
     // The file records itself as the career's own save, so the autosave
     // made from this career knows it too.
     let was = set_name(g, &path);
@@ -120,10 +133,57 @@ pub fn save(g: &mut Game, args: &Value) -> Reply {
     notebook::on_save(&g.home, g.save_path.as_deref(), &path);
     depth_plan::on_save(&g.home, g.save_path.as_deref(), &path);
     g.save_path = Some(path.clone());
+    g.ours = Seen::now(&path);
+    g.known.read(&path);
     // The write's buffers go back, as after a Continue.
     memory::hand_back();
     // The name as the Load page lists it, for the screen's word.
     Ok(json!({ "saved": path.display().to_string(), "name": setup::save_name(&path) }))
+}
+
+/// The question before a save is written over a file that isn't the one this
+/// career was read from or last wrote (`Game::ours`); none when nothing is
+/// lost.
+fn taken(g: &Game, path: &Path) -> Option<String> {
+    // A career begun from a saved world hasn't written that file.
+    let begun = g.world.as_ref().and_then(|w| w.career.as_ref()).is_some_and(|c| c.save_name.is_empty());
+    if !path.exists() || (!begun && g.ours.as_ref().is_some_and(|s| s.still(path))) {
+        return None;
+    }
+    let meta = read_meta(path).unwrap_or(Value::Null);
+    let who = meta["career"].as_str().unwrap_or_default();
+    let day = meta["world_date"].as_str().and_then(parse_day).map(date_text);
+    let what = match day {
+        Some(day) if !who.is_empty() => {
+            format!("There is a save of that name already: {who}, {day} in the game, saved {}.", written_ago(path))
+        }
+        _ => "There is a save of that name already.".to_string(),
+    };
+    Some(big::asked(
+        "save",
+        "file",
+        &big::Said {
+            title: format!("Replace \"{}\"?", setup::save_name(path)),
+            what,
+            cost: "Saving writes over it, and what is in it now is lost.".into(),
+            back: "It can't be taken back. To keep both, cancel and save under another name (⇧⌘S).".into(),
+            ok: "Replace it".into(),
+            word: Vec::new(),
+        },
+    ))
+}
+
+/// How long ago a file was written: "just now", "3 hours ago".
+fn written_ago(path: &Path) -> String {
+    let secs =
+        path.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map_or(0, |d| d.as_secs());
+    let (n, unit) = match secs {
+        0..60 => return "just now".into(),
+        60..3_600 => (secs / 60, "minute"),
+        3_600..86_400 => (secs / 3_600, "hour"),
+        _ => (secs / 86_400, "day"),
+    };
+    format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
 }
 
 /// The career's own save is `path` from now on; the old name back.
@@ -161,13 +221,45 @@ pub fn saves(g: &Game, args: &Value) -> Reply {
     }))
 }
 
-/// A save was loaded from `path`: a file of your own is the career's own
-/// save from now on (a save renamed on the Load page, or one from before
-/// careers kept the name, included). An autosave keeps the name it carries.
+/// A save was loaded from `path`: a file of your own in the saves folder is
+/// the career's own save from now on (a save renamed on the Load page, or one
+/// from before careers kept the name, included). An autosave keeps the name it
+/// carries, and that save is this career's to write over unless it is another
+/// coach's or was written after the autosave. A file from anywhere else takes
+/// a name no save has yet.
 pub fn on_load(g: &mut Game, path: &Path) {
-    if !is_autosave(path) {
+    g.ours = None;
+    let stem = setup::save_name(path);
+    if !in_saves(&g.home, path) {
+        let was = g.world.as_ref().and_then(|w| w.career.as_ref()).map_or(String::new(), |c| c.save_name.clone());
+        let name = if is_autosave(path) { was } else { stem };
+        if !name.is_empty() {
+            let to = path_of(&g.home, &free_name(&g.home, &name));
+            set_name(g, &to);
+        }
+    } else if !is_autosave(path) {
         set_name(g, path);
+        g.ours = Seen::now(path);
+    } else if let Some(own) = own_path(g)
+        && comes_before(&own, path)
+    {
+        g.ours = Seen::now(&own);
     }
+}
+
+/// Whether a file is in the saves folder itself.
+fn in_saves(home: &Path, path: &Path) -> bool {
+    let dir = |p: Option<&Path>| p.and_then(|p| p.canonicalize().ok());
+    dir(path.parent()).is_some_and(|d| Some(d) == dir(Some(&home.join("saves"))))
+}
+
+/// Whether a save is the same coach's as the autosave and written no later:
+/// everything in it is behind what the autosave holds.
+fn comes_before(own: &Path, auto: &Path) -> bool {
+    let (Ok(a), Ok(b)) = (read_meta(own), read_meta(auto)) else { return false };
+    let coach = |m: &Value| m["career"].as_str().map(|c| c.split(", ").next().unwrap_or(c).to_string());
+    // "YYYY-MM-DD HH:MM UTC" compares as text.
+    coach(&a) == coach(&b) && a["written"].as_str() <= b["written"].as_str()
 }
 
 /// A save renamed on the Load page (every save is in the saves folder, so
@@ -176,6 +268,9 @@ pub fn on_load(g: &mut Game, path: &Path) {
 pub fn on_rename(g: &mut Game, from: &Path, to: &Path) {
     if g.save_path.as_deref().and_then(Path::file_name) == from.file_name() && g.save_path.is_some() {
         g.save_path = Some(g.home.join("saves").join(to.file_name().unwrap_or_default()));
+    }
+    if let Some(s) = g.ours.as_mut().filter(|s| s.path.file_name() == from.file_name()) {
+        s.path = g.home.join("saves").join(to.file_name().unwrap_or_default());
     }
     let own = g.world.as_ref().and_then(|w| w.career.as_ref()).is_some_and(|c| c.save_name == setup::save_name(from));
     if own && !is_autosave(to) {

@@ -167,6 +167,10 @@ fn is_idle_call(cmd: &str) -> bool {
                 | "update_pin_get"
                 | "versions_check"
                 | "versions_backup"
+                // They close the career; the next one's clock starts again.
+                | "open_world"
+                | "load"
+                | "play_on"
         )
 }
 
@@ -244,6 +248,11 @@ impl Autosave {
             std::thread::sleep(Duration::from_millis(25));
         }
         t.elapsed()
+    }
+
+    /// Whether something was done that no whole save holds yet.
+    pub fn owed(&self) -> bool {
+        self.activity != self.saved_at || matches!(self.phase(), Phase::Saving { .. } | Phase::Failed { .. })
     }
 
     /// The answer the screens read.

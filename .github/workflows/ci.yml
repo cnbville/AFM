@@ -176,7 +176,7 @@ jobs:
         run: >-
           python3 .github/scripts/heavy_step.py --engine-built --
           cargo test --workspace --exclude afm-engine --exclude afm-ai --lib
-          --test national_class --test match_engine --test ab_direction --test league --test fit_check --test bar_check --test fresh_load
+          --test national_class --test match_engine --test ab_direction --test league --test fit_check --test bar_check --test fresh_load --test save_kept
           $ENGINE_LEAN -- $SKIPS
       - run: cargo test --workspace --doc $ENGINE_LEAN
   # The engine's own unit tests (and afm-ai's, which build with it), on a
