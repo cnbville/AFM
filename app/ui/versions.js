@@ -125,7 +125,6 @@ async function verInstall(b, now) {
   const newer = chk ? chk.newer : [];
   const named = (kind) => newer.filter((x) => x.kind === kind);
   const lines = [`<p>AFM downloads ${esc(b.version)} (${esc(builtText(b.date))}), installs it and restarts.</p>`];
-  if (S.status && S.status.you) lines.push("<p><b>The career you have open closes.</b> Anything since your last save is lost, so save first if you want it.</p>");
   lines.push("<p>Your saves stay where they are. AFM first keeps a copy of every one in the <b>saves-backup</b> folder of the game folder (it takes no extra room and no time).</p>");
   if (newer.length) {
     const show = newer.slice(0, 4).map((x) => esc(x.name)).join(", ") + (newer.length > 4 ? ` and ${newer.length - 4} more` : "");
@@ -142,11 +141,15 @@ async function verInstall(b, now) {
   f.classList.add("ver-box");
   if ((await answer) !== true) return;
 
+  // The restart closes your career, so it is saved (or not) now, before the
+  // copy of your saves, and nothing more is played while it installs.
+  if (!(await leaveCareer())) return;
+  if (S.status && S.status.you) showBusy(`Installing ${b.version}… AFM restarts when it is done.`);
   // 1. The copy, 2. the pause, 3. the install.
   try {
     const k = await api("versions_backup", { label: `before ${b.version}` });
     if (k.left && k.left.length) toast(`These files could not be copied: ${k.left.join(", ")}.`);
-  } catch (e) { toast(`Your saves could not be copied first, so nothing was changed. ${e.message || e}`); return; }
+  } catch (e) { hideBusy(); toast(`Your saves could not be copied first, so nothing was changed. ${e.message || e}`); return; }
   updating = true;
   updateBar(`<b>Installing ${esc(b.version)}…</b><small id="upmb"></small>`);
   const stop = await T.event.listen("version-progress", (ev) => {
@@ -159,6 +162,7 @@ async function verInstall(b, now) {
   } catch (e) {
     api("update_pin_clear").catch(() => {});
     updating = false;
+    hideBusy();
     updateBar(`<b>${esc(b.version)} didn't install.</b><small>${esc(plain(e && e.message ? e.message : String(e)))}. Nothing was changed.</small><button class="st-btn small glass" data-act="updclose">Close</button>`);
     return;
   } finally {

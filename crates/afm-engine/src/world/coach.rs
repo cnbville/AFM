@@ -271,6 +271,36 @@ pub struct Junior {
     pub until: Option<i32>,
 }
 
+/// How big a television or radio job a coach out of football can get, by his
+/// name (`staff::roads`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Desk {
+    National,
+    Conference,
+    Local,
+}
+
+/// What a coach with no job does instead of looking for one
+/// (`staff::roads`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Road {
+    Television(Desk),
+    /// A year away from football.
+    YearOut,
+    /// Yours only: an AI coach who retires leaves the game's working coaches
+    /// for good (`Coach::retired`), you can come back.
+    Retired,
+}
+
+/// The road a coach out of work is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Away {
+    pub road: Road,
+    pub since: crate::calendar::Date,
+    /// The hiring cycle (`staff::cycle_year`) from which he takes calls again.
+    pub back: i32,
+}
+
 /// One finished job, for the coach's record.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Stint {
@@ -416,6 +446,9 @@ pub struct Work {
     /// life lane CL7); unset for everyone else (yours is your life's,
     /// `you.rs`).
     pub strain: crate::world::folk::coach_life::Strain,
+    /// Out of a job by choice for now: on television, a year out, retired
+    /// (yours). None while he works or looks for work.
+    pub away: Option<Away>,
     /// An AI head coach's own play calling in the job he holds: the side he
     /// calls himself, if any (`staff::calls`).
     pub calls: super::staff::calls::Calls,
@@ -439,6 +472,7 @@ impl Default for Work {
             freedom_norm: 0.0,
             yours: None,
             strain: Default::default(),
+            away: None,
             calls: Default::default(),
         }
     }
@@ -474,20 +508,39 @@ impl std::ops::DerefMut for Coach {
     }
 }
 
-/// A college head coach's contract (trial 4 topic 4): the last season it
-/// covers, what it pays a year, and the share of the unpaid rest the
-/// school owes if it fires him.
+/// A coach's deal, head coach or assistant (`staff::deals`, the one pay
+/// store): the last season it covers, what it pays a year in 2024 dollars,
+/// the share of the unpaid rest he is owed if he's fired, the share of it
+/// he owes if he leaves early for another job, and whether a new job's pay
+/// comes off what he is owed.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Contract {
     pub through: i32,
     pub salary: f64,
     pub buyout_share: f64,
+    #[serde(default)]
+    pub exit_share: f64,
+    #[serde(default = "with_offset")]
+    pub offset: bool,
 }
 
 impl Contract {
-    /// What firing him after `season` would cost.
-    pub fn buyout(&self, season: i32) -> f64 {
-        (self.through - season).max(0) as f64 * self.salary * self.buyout_share
+    /// A plain deal: no exit money, with an offset.
+    pub fn new(through: i32, salary: f64, buyout_share: f64) -> Contract {
+        Contract { through, salary, buyout_share, exit_share: 0.0, offset: true }
+    }
+}
+
+/// Deals written before offsets were kept had one (`deals::carry_over`
+/// gives the head coaches' theirs).
+fn with_offset() -> bool {
+    true
+}
+
+impl Coach {
+    /// His deal, if he has one.
+    pub fn deal(&self) -> Option<&Contract> {
+        self.work.as_ref()?.contract.as_ref()
     }
 }
 
@@ -685,6 +738,7 @@ pub fn generate_coach_as(
             freedom_norm: 0.0,
             yours: None,
             strain: Default::default(),
+            away: None,
             calls: Default::default(),
         })),
     }
@@ -706,6 +760,19 @@ impl Coach {
     /// A retired coach never comes back: his working part goes (memory
     /// diet item 9). Called at the year's cleanup and on load. One who
     /// still holds an off-field post (`junior_now`) keeps it while he does.
+    /// Whether his coaching days are over: an AI coach who retired, or you
+    /// once you do (`Road::Retired`).
+    pub fn done(&self) -> bool {
+        self.retired || self.away.is_some_and(|a| a.road == Road::Retired)
+    }
+
+    /// Ends the road he took out of a job, if he is on one.
+    pub(crate) fn end_road(&mut self) {
+        if !self.retired && self.away.is_some() {
+            self.away = None;
+        }
+    }
+
     pub(crate) fn retire_work(&mut self) {
         if self.retired && self.junior_now().is_none() && !super::stored::kept_whole("coaches") {
             self.work = None;

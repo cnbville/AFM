@@ -20,6 +20,7 @@ use afm_engine::world::ground::finds::{self, Find};
 use afm_engine::world::ground::leads::{self, Blank, Closed, End, Lead};
 use afm_engine::world::ground::news::{self, News};
 use afm_engine::world::ground::people::{self, Who};
+use afm_engine::world::ground::pile;
 use afm_engine::world::ground::standing::{self, Level};
 use afm_engine::world::ground::window;
 use afm_engine::world::scouting::{self as sc, readers, services};
@@ -146,6 +147,7 @@ fn kid(w: &World, i: usize) -> Value {
         "school": w.school_name(p.hs),
         "school_id": p.hs,
         "state": p.home_state,
+        "state_code": w.states.get(p.home_state).map(|s| s.code.clone()),
         "stars": p.stars,
         "offers": p.cal.offers.iter().map(|&j| w.program_name(j)).collect::<Vec<_>>(),
         "staff": reads::overall(w, i).json(),
@@ -169,6 +171,10 @@ fn row(w: &World, l: &Lead) -> Option<Value> {
         "find": w.ground.finds.iter().any(|f| f.kid == l.kid),
         "word": l.word,
         "news": l.news.len(),
+        // Your personnel staff's sort of his reel (`ground::pile`).
+        "sort": pile::words(w, l.kid).0,
+        "sort_words": pile::words(w, l.kid).1,
+        "since_iso": iso(l.since),
     }))
 }
 
@@ -224,7 +230,21 @@ fn list(w: &World) -> Value {
             Some(json!({ "id": l.kid, "name": p.name, "pos": p.player.position.name(), "closed": closed_json(w, c) }))
         })
         .collect();
-    json!({ "leads": rows, "closed": closed, "closed_n": shut.len(), "finder": finds::finder_words(w), "today": iso(w.today) })
+    // Your staff's short list from the pile, each with its reasons, and
+    // where the pile stands.
+    let short: Vec<Value> = pile::short_list(w)
+        .iter()
+        .map(|p| json!({ "id": p.kid, "reasons": pile::reasons(w, p), "projected": p.sort.projected }))
+        .collect();
+    let c = pile::count(w);
+    let pile_json = json!({
+        "open": c.open, "sorted": c.sorted, "cleared": c.cleared, "below": c.below,
+        "waiting": c.waiting, "no_reel": c.no_reel,
+    });
+    json!({
+        "leads": rows, "closed": closed, "closed_n": shut.len(), "finder": finds::finder_words(w), "today": iso(w.today),
+        "short": short, "pile": pile_json,
+    })
 }
 
 fn news_json(w: &World, n: &News) -> Value {
@@ -290,8 +310,10 @@ fn word(w: &World, i: usize, open: &[Blank]) -> Value {
             "risk": clock.as_ref().map_or_else(|| "Another staff may offer first, and he'd be their find.".to_string(), |c| wait_risk(w, i, c)),
         }));
     }
-    if let Some(b) = open.first() {
-        let (what, time) = b.fills();
+    // The first blank your staff can still fill before he leaves school.
+    if let Some(b) = open.iter().find(|b| b.step(w, i).kind.is_some()) {
+        let step = b.step(w, i);
+        let (what, time) = (step.what.as_str(), step.time);
         options.push(json!({
             "key": "fill",
             "blank": b.key(),
@@ -588,7 +610,7 @@ fn card(w: &World, id: u32) -> Result<Value, String> {
         "noticed": noticed(w, id),
         "race": race(w, id, prog_of_you, &blanks, &filler),
         "blanks": blanks.iter().map(|f| {
-            let (what, time) = f.blank.fills();
+            let step = f.blank.step(w, i);
             json!({
                 "key": f.blank.key(),
                 "name": f.blank.name(),
@@ -599,8 +621,10 @@ fn card(w: &World, id: u32) -> Result<Value, String> {
                     "how": look_kind(w, id, d, code),
                 })),
                 "asked": f.asked,
-                "fills": what,
-                "time": time,
+                "fills": step.what,
+                "time": step.time,
+                // Nothing your staff can do for it before he leaves school.
+                "can": step.kind.is_some(),
             })
         }).collect::<Vec<_>>(),
         "news": leads::news_of(w, id).into_iter().map(|n| news_json(w, n)).collect::<Vec<_>>(),

@@ -92,6 +92,7 @@ const NAV_SCREENS = [
     badge: () => (S.status?.ground_winter === "locked" && S.status.ground_courted) || 0 },
   { go: "people", label: "People", icon: "people", sec: "team", also: ["Meetings"] },
   { go: "compliance", label: "Compliance", icon: "compliance", sec: "team", seats: ["college"], badge: () => (S.status && S.status.compliance) || 0, also: ["Rules", "NCAA", "Violations"] },
+  { go: "rostercount", label: "Roster count", icon: "squad", sec: "team", seats: ["college"], also: ["Roster limit", "Scholarship limit", "Cuts"] },
   { go: "planned", label: "Planned moves", icon: "clip", sec: "team", seats: ["college", "nfl", "hs"], when: "head", also: ["Planned cuts", "Planned releases"] },
   { go: "money", label: "Finances", icon: "ledger", sec: "team", seats: ["college", "nfl", "hs"], also: ["Money", "Budget"] },
   // ---------- the office: the desks are the head coach's ----------
@@ -157,6 +158,7 @@ const NAV_SCREENS = [
   { go: "draftdata", label: "Draft and recruiting", icon: "draftdata", sec: "data", out: true },
   { go: "coachdata", label: "Coaches", icon: "coachdata", sec: "data", out: true },
   { go: "moneydata", label: "Money", icon: "moneydata", sec: "data" },
+  { go: "infractions", label: "Infractions", icon: "infractions", sec: "data", out: true, also: ["World's cases", "NCAA cases", "League rulings", "Penalties"] },
   { go: "glossary", label: "Glossary", icon: "glossary", sec: "data", out: true },
   // ---------- the world ----------
   { go: "news", label: "News", icon: "news", sec: "world", out: true },
@@ -185,7 +187,7 @@ const NAV_SCREENS = [
   { go: "settings", page: true, label: "Settings", find: true, out: true, also: ["Preferences"] },
   { go: "finder", page: true, label: "Player finder", find: true, out: true, also: ["Find players"] },
   { go: "year", page: true, label: "The year", find: true, seats: ["college", "nfl", "hs"] },
-  { go: "compliance_case", page: true, label: "Cases", find: true, seats: ["college", "hs"], also: ["NCAA case", "Infractions", "Association ruling"] },
+  { go: "compliance_case", page: true, label: "Cases", find: true, seats: ["college", "hs"], also: ["NCAA case", "Your cases", "Association ruling"] },
   { go: "money_league", page: true, label: "League money", find: true, out: true },
   { go: "logos", page: true, label: "Logos", find: true, out: true },
   { go: "draftrecord", page: true, label: "Draft record", find: true, seats: ["nfl"] },

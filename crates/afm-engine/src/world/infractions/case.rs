@@ -34,6 +34,7 @@ use crate::world::data::Division;
 use crate::world::folk::Team;
 use crate::world::folk::claims::words::counted;
 use crate::world::people::Who;
+use crate::world::scan::Row;
 use crate::world::season::key_uniform;
 use crate::world::{Stage as Life, World};
 
@@ -577,6 +578,7 @@ fn intake(w: &mut World, n: usize) {
     w.infractions.open.push(id);
     // An investigation at your program: your part in it (lane IF6).
     super::yours::opened(w, id);
+    super::heard::opened(w, id);
 }
 
 /// A lead the school reported after the desks had read it (your own
@@ -730,9 +732,10 @@ fn drop_stopped(w: &mut World, c: u32) -> Vec<u32> {
 pub(crate) fn closed(w: &mut World, c: u32) {
     let today = w.today;
     let s = steps_mut(w, c);
-    s.stage = Stage::Closed;
+    let from = std::mem::replace(&mut s.stage, Stage::Closed);
     s.next = today;
     close_out(w, c);
+    super::heard::closed(w, c, from);
 }
 
 // --- The NCAA's steps ------------------------------------------------------------------
@@ -766,6 +769,7 @@ fn investigated(w: &mut World, c: u32) {
     if mine {
         super::yours::noticed(w, c);
     }
+    super::heard::noticed(w, c);
 }
 
 /// The parties settle on a path.
@@ -1029,6 +1033,7 @@ fn decide(w: &mut World, c: u32) {
     decision_news(w, c, j);
     // Your job, your boss, the donors, the sideline (lane IF6).
     super::yours::decided(w, c);
+    super::heard::ruled(w, c);
 }
 
 /// What the committee finds in a case.
@@ -1042,7 +1047,8 @@ struct Verdict {
     class_named: bool,
     factors: Vec<Factor>,
     charges: Vec<R>,
-    hc_charged: bool,
+    /// The head coach charged with head coach responsibility.
+    hc_charged: Option<usize>,
     /// Exemplary cooperation.
     exemplary: bool,
     repeat: bool,
@@ -1055,7 +1061,8 @@ struct Verdict {
 
 /// What the school itself brings to a ruling.
 struct School {
-    /// It has a head coach to answer for his staff.
+    /// It may charge a head coach for his staff: always today, and on a
+    /// review only when the ruling did.
     head: bool,
     /// He showed that he promoted compliance and watched.
     rebutted: bool,
@@ -1076,7 +1083,7 @@ impl School {
     fn today(w: &World, c: u32, j: usize) -> School {
         let office = super::office::score(w, Who::Prog(j));
         School {
-            head: w.programs[j].head_coach.is_some(),
+            head: true,
             rebutted: key_uniform(seed(w, 0x10), c as u64) < rebuts(office),
             weak: office < COOPERATES,
             monitors: office >= MONITORS,
@@ -1112,10 +1119,25 @@ fn verdict(w: &World, c: u32, j: usize, acts: &[u32], school: &School) -> Verdic
         })
         .collect();
     let knew = acts.iter().any(|&k| head_part(w, &w.infractions.acts[k as usize]));
-    let mut hc_charged = false;
-    if process.levels && school.head && (!staff_broke.is_empty() || knew) && (knew || !school.rebutted) {
+    // The head coach charged is the man over the breaks, wherever he is now
+    // (Chip Kelly after Oregon in 2013, Harbaugh after Michigan in 2024),
+    // never whoever holds the job at the hearing: the latest break's head
+    // coach.
+    let hc = staff_broke
+        .iter()
+        .map(|x| x.0)
+        .chain(acts.iter().copied().filter(|&k| head_part(w, &w.infractions.acts[k as usize])))
+        .filter_map(|k| {
+            let a = &w.infractions.acts[k as usize];
+            Some((a.date, k, a.head?))
+        })
+        .max()
+        .map(|x| x.2);
+    let mut hc_charged = None;
+    if process.levels && school.head && hc.is_some() && (!staff_broke.is_empty() || knew) && (knew || !school.rebutted)
+    {
         charges.push(R::HeadCoachResponsibility);
-        hc_charged = true;
+        hc_charged = hc;
     }
     // Failure to monitor: several Level II breaks by the staff and an office
     // weaker than the typical one.
@@ -1270,13 +1292,13 @@ fn pick(w: &World, c: u32, salt: u64, (lo, hi): (f64, f64)) -> f64 {
 
 /// The first season not yet played: this one before its games start,
 /// else the next.
-fn next_season(w: &World) -> i32 {
+pub(super) fn next_season(w: &World) -> i32 {
     let s = w.dates.season;
     if w.today < Date::ymd(s, 8, 25) { s } else { s + 1 }
 }
 
 /// The first postseason still to come.
-fn next_postseason(w: &World) -> i32 {
+pub(super) fn next_postseason(w: &World) -> i32 {
     let s = w.dates.season;
     if w.today < Date::ymd(s, 12, 1) { s } else { s + 1 }
 }
@@ -1371,7 +1393,7 @@ fn penalties(w: &mut World, c: u32, j: usize, found: &Verdict) -> Vec<Penalty> {
     // without recruiting calls.
     let cut = pick(w, c, 0x5, r.visits);
     if cut >= 0.01 {
-        let hosted = officials_since(w, j, today.add(-365));
+        let hosted = officials_since(w, &[(j, today.add(-365))])[0];
         let cap = ((1.0 - cut) * hosted as f64).floor() as u32;
         v.push(Penalty::Visits { cut: cut as f32, cap, from: today, until: today.add(365) });
     }
@@ -1406,10 +1428,11 @@ fn penalties(w: &mut World, c: u32, j: usize, found: &Verdict) -> Vec<Penalty> {
         v.push(Penalty::ShowCause { coach: man, years, until, head });
         let_go(w, man, j);
     }
-    // The head coach's suspension, when he was charged and is still there.
-    if hc_charged && let Some(h) = w.programs[j].head_coach {
+    // The charged head coach's suspension: his own, sat wherever he is a
+    // college head coach that season (`Penalty::Suspension`).
+    if let Some(h) = hc_charged {
         let games = (pick(w, c, 0x8, r.suspension) * SEASON_GAMES).round().clamp(1.0, SEASON_GAMES) as u8;
-        v.push(Penalty::Suspension { program: j, season: next_season(w), interim: None, games });
+        v.push(Penalty::Suspension { program: j, season: next_season(w), interim: None, games, coach: Some(h) });
         crate::world::staff::nudge_standing(w, h, -0.5 * games as f64 / 6.0);
     }
     // Wins come off when ineligible men played.
@@ -1521,13 +1544,27 @@ pub(crate) fn sit_through(w: &World, games: u8) -> Date {
     }
 }
 
-/// Official visitors a program hosted since a day.
-fn officials_since(w: &World, j: usize, from: Date) -> u32 {
-    let mut n = 0;
-    for p in &w.people {
+/// Official visitors each program in `since` hosted since its own day: one
+/// walk of everyone however many programs are asked about, and none when
+/// nobody is.
+fn officials_since(w: &World, since: &[(usize, Date)]) -> Vec<u32> {
+    let mut n = vec![0; since.len()];
+    if since.is_empty() {
+        return n;
+    }
+    // Which programs are asked about, so a visit anywhere else costs one look.
+    let mut asked = vec![false; w.programs.len()];
+    for &(j, _) in since {
+        if let Some(a) = asked.get_mut(j) {
+            *a = true;
+        }
+    }
+    for (_, p) in w.people_where(|r| r.has(Row::VISITS)) {
         for v in &p.cal.visits {
-            if v.0 == j && v.1 >= from && v.2 == crate::world::Visit::Official {
-                n += 1;
+            if v.2 == crate::world::Visit::Official && asked.get(v.0) == Some(&true) {
+                for (k, _) in since.iter().enumerate().filter(|(_, s)| s.0 == v.0 && v.1 >= s.1) {
+                    n[k] += 1;
+                }
             }
         }
     }
@@ -1610,7 +1647,7 @@ fn letter(w: &mut World, c: u32) {
             && a.head.is_some_and(|h| a.by == Party::Coach(h))
             && w.programs[j].head_coach == a.head
         {
-            v.push(Penalty::Suspension { program: j, season: next_season(w), interim: None, games: 1 });
+            v.push(Penalty::Suspension { program: j, season: next_season(w), interim: None, games: 1, coach: a.head });
         }
     }
     if fine > 0.0 {
@@ -1638,6 +1675,7 @@ fn letter(w: &mut World, c: u32) {
     case.penalties = v;
     case.ruling = "A letter from the NCAA's staff and the conference.".into();
     close_out(w, c);
+    super::heard::ruled(w, c);
 }
 
 // --- The Commission's desk --------------------------------------------------------------
@@ -1720,6 +1758,7 @@ fn commission_finds(w: &mut World, c: u32) {
     case.penalties = v;
     case.ruling = ruling;
     close_out(w, c);
+    super::heard::ruled(w, c);
     if refer {
         // The NCAA charges it: its notice comes with the referral's facts.
         let u = key_uniform(seed(w, 0x40), c as u64);
@@ -1733,6 +1772,7 @@ fn commission_finds(w: &mut World, c: u32) {
         w.infractions.open.push(id);
         // At your program the path is yours to pick (lane IF6).
         super::yours::noticed(w, id);
+        super::heard::noticed(w, id);
     }
 }
 
@@ -1754,43 +1794,104 @@ fn ruling(w: &World, c: u32) -> String {
 
 /// Each penalty in a few words.
 pub fn penalty_words(w: &World, case: &super::Case) -> Vec<String> {
-    let mut v = Vec::new();
-    for p in &case.penalties {
-        let t = match p {
-            Penalty::Probation { until } => {
-                let years = case.decided.map_or(0, |d| ((d.days_to(*until) as f64) / 365.25).round() as i32);
-                format!("{} of probation", counted(years as u32, "year"))
-            }
-            Penalty::Fine { dollars, .. } => format!("a {} fine", crate::world::front_office::dollars(*dollars)),
-            Penalty::Scholarships { total, .. } => format!("{total} scholarships"),
-            Penalty::Postseason { years, .. } => {
-                format!("{} without a postseason", counted(*years, "year"))
-            }
-            Penalty::Visits { cut, .. } => format!("official visits down {:.0}%", cut * 100.0),
-            Penalty::Calls { from, until } => {
-                format!("{} without recruiting calls", counted((from.days_to(*until) / 7) as u32, "week"))
-            }
-            Penalty::ShowCause { coach, years, .. } => {
-                format!("a {}-year show-cause order for {}", years, w.coaches[*coach].name)
-            }
-            Penalty::Suspension { games, .. } => {
-                format!("the head coach out {}", counted(*games as u32, "game"))
-            }
-            Penalty::Vacated { season, wins } => {
-                format!("{} vacated from {season}", counted(*wins, "win"))
-            }
-            Penalty::Ineligible { games, .. } => {
-                format!("a player out {}", counted(*games as u32, "game"))
-            }
-            Penalty::Disassociation => "the booster cut off".to_string(),
-            _ => continue,
-        };
-        v.push(t);
-    }
+    let mut v: Vec<String> = case.penalties.iter().filter_map(|p| penalty_word(w, case, p)).collect();
     if v.is_empty() {
         v.push("a public reprimand".into());
     }
     v
+}
+
+/// One penalty in a few words, when it has any.
+fn penalty_word(w: &World, case: &super::Case, p: &Penalty) -> Option<String> {
+    Some(match p {
+        Penalty::Probation { until } => {
+            let years = case.decided.map_or(0, |d| ((d.days_to(*until) as f64) / 365.25).round() as i32);
+            format!("{} of probation", counted(years as u32, "year"))
+        }
+        Penalty::Fine { dollars, .. } => format!("a {} fine", crate::world::front_office::dollars(*dollars)),
+        Penalty::Scholarships { total, .. } => counted(*total, "scholarship"),
+        Penalty::Postseason { years, .. } => {
+            format!("{} without a postseason", counted(*years, "year"))
+        }
+        Penalty::Visits { cut, .. } => format!("official visits down {:.0}%", cut * 100.0),
+        Penalty::Calls { from, until } => {
+            format!("{} without recruiting calls", counted((from.days_to(*until) / 7) as u32, "week"))
+        }
+        Penalty::ShowCause { coach, years, .. } => {
+            format!("a {}-year show-cause order for {}", years, w.coaches[*coach].name)
+        }
+        Penalty::Suspension { games, .. } => {
+            format!("the head coach out {}", counted(*games as u32, "game"))
+        }
+        Penalty::Vacated { season, wins } => {
+            format!("{} vacated from {season}", counted(*wins, "win"))
+        }
+        Penalty::Ineligible { games, .. } => {
+            format!("a player out {}", counted(*games as u32, "game"))
+        }
+        Penalty::Disassociation => "the booster cut off".to_string(),
+        _ => return None,
+    })
+}
+
+/// What a file from before 23 December 2026 kept for a penalty whose count
+/// was lost ("years of probation"), with today's words.
+fn numberless(p: &Penalty, now: String) -> Option<(String, String)> {
+    let one = match p {
+        Penalty::Probation { .. } | Penalty::Postseason { .. } => "year",
+        Penalty::Calls { .. } => "week",
+        Penalty::Suspension { .. } | Penalty::Ineligible { .. } => "game",
+        Penalty::Vacated { .. } => "win",
+        _ => return None,
+    };
+    // The count is the word before the noun: "four years of probation".
+    let at = now.find(&format!(" {one}"))?;
+    let from = now[..at].rfind(' ').map_or(0, |k| k + 1);
+    Some((format!("{}{}", &now[..from], &now[at + 1..]), now))
+}
+
+/// The rulings and stories a file kept without their numbers get them back,
+/// from the penalties themselves: the case, the program's story, the news
+/// and the letters on your desk.
+pub(super) fn renumber(w: &mut World) {
+    for c in 0..w.infractions.cases.len() {
+        let x = &w.infractions.cases[c];
+        let Org::Program(j) = x.at else { continue };
+        if !x.ruled || !x.ruling.contains(": year of probation") && !x.ruling.contains(": years of probation") {
+            continue;
+        }
+        let old = x.ruling.clone();
+        let Some((head, rest)) = old.split_once(": ") else { continue };
+        let mut parts: Vec<String> = rest.trim_end_matches('.').split(", ").map(str::to_string).collect();
+        for p in &x.penalties {
+            let Some((was, now)) = penalty_word(w, x, p).and_then(|now| numberless(p, now)) else { continue };
+            if let Some(part) = parts.iter_mut().find(|t| **t == was) {
+                *part = now;
+            }
+        }
+        let new = format!("{head}: {}.", parts.join(", "));
+        if new == old {
+            continue;
+        }
+        w.infractions.cases[c].ruling = new.clone();
+        for (_, line) in w.programs[j].story.iter_mut().filter(|x| x.1.contains(&old)) {
+            *line = line.replace(&old, &new);
+        }
+        for n in w.news.iter_mut().filter(|n| n.program == Some(j) && n.text.contains(&old)) {
+            n.text = n.text.replace(&old, &new);
+        }
+        for e in w.calendar.events.values_mut().flatten().chain(&mut w.calendar.history) {
+            if e.text.contains(&old) {
+                e.text = e.text.replace(&old, &new);
+            }
+        }
+        let Some(career) = w.career.as_mut() else { continue };
+        for line in career.desk.mails.iter_mut().flat_map(|m| &mut m.body) {
+            if line.contains(&old) {
+                *line = line.replace(&old, &new);
+            }
+        }
+    }
 }
 
 /// A notice of allegations at an FBS program is news.
@@ -1871,24 +1972,67 @@ pub fn no_calls(w: &World, d: Date) -> Vec<bool> {
     v
 }
 
-/// The official visitors a program may still host today under a case's
+/// The official visitors each program may still host today under a case's
 /// cut: its cap less those hosted since the cut began.
 pub fn visits_left(w: &World, d: Date) -> Vec<Option<u32>> {
     let mut v: Vec<Option<u32>> = vec![None; w.programs.len()];
+    let (since, caps) = cuts(w, d, |j| j < w.programs.len());
+    for ((&(j, _), cap), n) in since.iter().zip(caps).zip(officials_since(w, &since)) {
+        let left = cap.saturating_sub(n);
+        v[j] = Some(v[j].map_or(left, |x| x.min(left)));
+    }
+    v
+}
+
+thread_local! {
+    /// The last count for one program, kept while nobody on the people list
+    /// changes (`People::stamp`): a recruit's file asks about every Friday
+    /// ahead of him, and the visitors hosted are the same for each.
+    static HOSTED: std::cell::RefCell<Option<Hosted>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The people list's stamp, the program with the day its cut began (one a
+/// cut), and the visitors hosted since.
+type Hosted = ((u64, u64), Vec<(usize, Date)>, Vec<u32>);
+
+/// `visits_left` for one program: other programs' cuts are never counted.
+pub fn visits_left_at(w: &World, j: usize, d: Date) -> Option<u32> {
+    let (since, caps) = cuts(w, d, |k| k == j);
+    if since.is_empty() {
+        return None;
+    }
+    let stamp = w.people.stamp();
+    let hosted = HOSTED.with(|h| {
+        let mut h = h.borrow_mut();
+        match &*h {
+            Some((at, asked, n)) if *at == stamp && *asked == since => n.clone(),
+            _ => {
+                let n = officials_since(w, &since);
+                *h = Some((stamp, since, n.clone()));
+                n
+            }
+        }
+    });
+    caps.iter().zip(hosted).map(|(cap, n)| cap.saturating_sub(n)).min()
+}
+
+/// The visit cuts in force on `d` at the programs `at` takes: (program, the
+/// day it began) and its cap, a row a cut.
+fn cuts(w: &World, d: Date, at: impl Fn(usize) -> bool) -> (Vec<(usize, Date)>, Vec<u32>) {
+    let mut rows = (Vec::new(), Vec::new());
     for case in limited(w) {
         let Org::Program(j) = case.at else { continue };
-        for p in &case.penalties {
+        for p in case.penalties.iter().filter(|_| at(j)) {
             if let Penalty::Visits { cap, from, until, .. } = *p
                 && from <= d
                 && d < until
-                && j < v.len()
             {
-                let left = cap.saturating_sub(officials_since(w, j, from));
-                v[j] = Some(v[j].map_or(left, |x| x.min(left)));
+                rows.0.push((j, from));
+                rows.1.push(cap);
             }
         }
     }
-    v
+    rows
 }
 
 /// The cases with recruiting limits: decided ones whose penalties hold a

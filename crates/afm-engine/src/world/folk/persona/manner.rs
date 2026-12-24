@@ -1073,7 +1073,6 @@ pub fn day(w: &mut World, d: Date) {
             let pattern = n >= bar + 3 || since >= 2;
             if pattern && !matches!(team, Team::Nfl(_)) {
                 // For cause: the morals clause, no buyout.
-                w.coaches[you].contract = None;
                 crate::world::folk::post_mine(
                     w,
                     d,

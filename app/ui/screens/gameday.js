@@ -585,7 +585,7 @@
       const opts = (pos) => them.filter((x) => pos.includes(x.pos)).map((x) => [x.id, `${x.name} (${x.pos})${x.today ? ` · ${x.today} today` : ""}`]);
       const ours = v.poss === mine;
       const off = mayOff(st), def = mayDef(st);
-      if (!off && !def) return "";
+      if (!off && !def) return lineupPanel(st);
       return `<details class="lv-side"><summary>Sideline <small>timeouts ${v.timeouts[mine]} · tempo ${esc(v.tempo)}${st.job ? "" : " · a word to a coordinator"}</small></summary><div class="lv-side-body">
         <div class="lv-row">${st.job ? "" : `<button class="st-btn small glass" data-act="lv-timeout" ${v.timeouts[mine] ? "" : "disabled"}><kbd>T</kbd> Timeout</button>`}
         ${ours && off ? stSwitch('aria-label="Tempo"', [["normal", "Normal"], ["hurry", "No-huddle"], ["milk", "Milk the clock"]], v.tempo, { act: "lv-tempo" }) : ""}</div>
@@ -595,7 +595,7 @@
           ${def ? `<label>Their QB</label>${stSwitch('aria-label="Their QB"', [[1, "Spy him"], [0, "No spy"]], null, { act: "lv-wordb", k: "spy" })}` : ""}
           ${!st.job ? `<label>Kicking</label>${stSwitch('aria-label="Kicking"', [[1, "Away from the returner"], [0, "Kick deep"]], null, { act: "lv-wordb", k: "kick_away" })}` : ""}
           ${off ? `<label>Their rush</label>${stSwitch('aria-label="Their rush"', [[1, "Draws and screens"], [0, "As usual"]], null, { act: "lv-wordb", k: "draws" })}` : ""}
-        </div></div></details>`;
+        </div></div></details>${lineupPanel(st)}`;
     };
     if (p.ask === "toss") {
       head = `<div class="lv-ask"><span class="st-label">The coin toss</span><h2>${v.overtime ? "Overtime: you won the toss" : "You won the toss"}</h2></div>`;
@@ -612,8 +612,14 @@
       body = `${advice}<div class="lv-choices"><button class="lv-choice ${!p.staff_onside ? "staff" : ""}" data-act="lv-onside" data-v="0"><kbd>1</kbd><b>Kick deep</b>${!p.staff_onside ? "<small>Your staff's choice</small>" : ""}</button><button class="lv-choice ${p.staff_onside ? "staff" : ""}" data-act="lv-onside" data-v="1"><kbd>2</kbd><b>Onside kick</b>${p.staff_onside ? "<small>Your staff's choice</small>" : ""}</button></div>`;
     } else if (p.ask === "pat") {
       const two = LV.two;
+      // Their foul on the touchdown: on the try, or on what comes after it.
+      const f = p.td_foul;
+      const onTry = f && (LV.onTry == null ? f.staff_try : LV.onTry);
+      const from = (y) => (onTry ? `<small>from the ${y}-yard line</small>` : "");
+      const foul = f ? `<div class="lv-advice">Flag on the touchdown: <b>${esc(f.text)}</b>. ${f.later === "series" ? `Move their overtime series back ${f.yards} yards, or take it on the try, half the distance closer.` : `Take the ${f.yards} yards on the kickoff, or on the try, half the distance closer.`} Your staff would take it on ${f.staff_try ? "the try" : f.later === "series" ? "their series" : "the kickoff"}.</div>
+        <div class="lv-row">${stSwitch('aria-label="Where to take the foul"', [[0, f.later === "series" ? "On their series" : "On the kickoff"], [1, "On the try"]], onTry ? 1 : 0, { act: "lv-tdfoul" })}</div>` : "";
       head = `<div class="lv-ask"><span class="st-label">After the touchdown · ${v.score[mine]}-${v.score[1 - mine]}</span><h2>Kick or go for two?</h2></div>`;
-      body = `${advice}<div class="lv-choices"><button class="lv-choice ${!p.staff_two ? "staff" : ""}" data-act="lv-pat" data-v="0"><kbd>K</kbd><b>Kick the extra point</b>${!p.staff_two ? "<small>Your staff's choice</small>" : ""}</button><button class="lv-choice ${p.staff_two ? "staff" : ""} ${two ? "on" : ""}" data-act="lv-pat" data-v="1"><kbd>G</kbd><b>Go for two</b>${p.staff_two ? "<small>Your staff's choice</small>" : ""}</button></div>
+      body = `${advice}${foul}<div class="lv-choices"><button class="lv-choice ${!p.staff_two ? "staff" : ""}" data-act="lv-pat" data-v="0"><kbd>K</kbd><b>Kick the extra point</b>${from(f && f.kick_from)}${!p.staff_two ? "<small>Your staff's choice</small>" : ""}</button><button class="lv-choice ${p.staff_two ? "staff" : ""} ${two ? "on" : ""}" data-act="lv-pat" data-v="1"><kbd>G</kbd><b>Go for two</b>${from(f && f.two_from)}${p.staff_two ? "<small>Your staff's choice</small>" : ""}</button></div>
         ${two ? `<div class="lv-calls">${p.offense.map((c, i) => callCard(c, i, "off")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any formation and play</small></span></button></div>` : ""}`;
     } else if (p.ask === "defense") {
       head = `<div class="lv-ask"><span class="st-label">${esc(v.q)} ${esc(v.clock)} · your defense</span><h2>${esc(v.dd)} <small>at ${esc(rel(v.spot, false))}</small></h2>${p.their_personnel ? `<div class="lv-pers">They sent on <b>${esc(p.their_personnel)}</b> personnel</div>` : ""}</div>`;
@@ -635,7 +641,7 @@
       if (fourth) {
         const w = p.fourth_wp;
         const opt = (k, key, t, extra) => `<button class="lv-choice ${staffF === k ? "staff" : ""} ${choose === k ? "on" : ""}" data-act="lv-fourth" data-v="${k}"><kbd>${key}</kbd><b>${t}</b>${extra}${staffF === k ? "<small>Your staff's call</small>" : ""}</button>`;
-        fourthRow = `<div class="lv-choices">${opt("go", "G", last ? "Let the half end" : free ? "Run a play" : "Go for it", w ? `<span class="lv-wpn">${pct(w[0])}</span>` : "")}${free ? "" : opt("punt", "P", "Punt", w ? `<span class="lv-wpn">${pct(w[1])}</span>` : "")}${p.fg_make != null ? opt("fg", "K", free ? "Free kick after the fair catch" : "Field goal", `<span class="lv-wpn">${w && w[2] ? pct(w[2]) : ""}</span><small>make about ${pct(p.fg_make)}</small>`) : ""}</div>`;
+        fourthRow = `<div class="lv-choices">${opt("go", "G", last ? "Let the half end" : free ? "Run a play" : "Go for it", w ? `<span class="lv-wpn">${pct(w[0])}</span>` : "")}${free || p.no_punt ? "" : opt("punt", "P", "Punt", w ? `<span class="lv-wpn">${pct(w[1])}</span>` : "")}${p.fg_make != null ? opt("fg", "K", free ? "Free kick after the fair catch" : "Field goal", `<span class="lv-wpn">${w && w[2] ? pct(w[2]) : ""}</span><small>make about ${pct(p.fg_make)}</small>`) : ""}</div>`;
       }
       const showCalls = !fourth || choose === "go";
       body = `${advice}${fourthRow}${showCalls && p.offense.length && mayOff(st) ? `<div class="lv-calls">${p.offense.map((c, i) => callCard(c, i, "off")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any formation and play; off the week's sheet it's less practiced</small></span></button></div>` : ""}
@@ -643,10 +649,51 @@
       foot = sideline();
     }
     const word = typeof tkWordCard === "function" ? tkWordCard(st) : "";
-    return `<div class="panel warm lv-decide">${clock}${word}${officialCard(st)}${head}${ruling && p.ask !== "challenge" ? ruling : ""}${body}
+    return `<div class="panel warm lv-decide">${clock}${word}${lineupOffers(st)}${officialCard(st)}${head}${ruling && p.ask !== "challenge" ? ruling : ""}${body}
       <div class="lv-row lv-keys"><button class="st-btn small glass" data-act="lv-staff" title="Your staff's call on this snap"><kbd>↵</kbd> Go with the staff</button>
       <button class="st-btn small glass" data-act="lv-watch" title="Your staff calls the snaps and you watch, stepping in at any one"><kbd>W</kbd> Watch</button>
       <button class="st-btn small glass" data-act="lv-sim" title="Your staff coaches the rest of the game at once"><kbd>E</kbd> Staff to the end</button></div>${foot}</div>`;
+  }
+
+  // The change your staff wants (`lineup.offers`): yours to make or turn
+  // down. Go with the staff and they make it; call the snap and he stays.
+  function lineupOffers(st) {
+    const L = st.lineup;
+    if (!L || !L.offers.length) return "";
+    const half = st.pending.ask === "halftime";
+    return L.offers.map((o) => `<div class="lv-offer"><span class="st-label">Your staff wants a change</span>
+      <div class="lv-offer-t">${playerLink(o.out, o.name)} <small>${esc(o.pos)}${o.today ? " · " + esc(o.today) : ""}</small></div>
+      <div class="sub">${esc(o.text)} ${half ? "Start the second half without an answer and he stays in." : "Go with the staff and they make it. Call the snap yourself and he stays in."}</div>
+      <div class="lv-row"><button class="st-btn small primary" data-act="lv-offer-yes" data-id="${o.out}">Make the change</button><button class="st-btn small glass" data-act="lv-offer-no" data-id="${o.out}">Keep him in</button></div></div>`).join("");
+  }
+
+  // Who comes out, who goes in, for how long and why.
+  const LINE_GROUPS = [["QB"], ["RB", "TE", "WR"], ["OT", "IOL"], ["EDGE", "DT", "LB"], ["CB", "S"], ["K", "P"]];
+  function lineupPanel(st) {
+    const L = st.lineup;
+    if (!L) return "";
+    const ln = LV.line || (LV.line = { span: "game", why: "bench" });
+    const up = L.men.filter((m) => m.up);
+    const row = (m) => [m.id, `${m.name} (${m.pos}) · ${m.wind}${m.today ? " · " + m.today : ""}`];
+    const def = st.pending.ask === "defense";
+    const isDef = (m) => ["EDGE", "DT", "LB", "CB", "S"].includes(m.pos);
+    const starters = up.filter((m) => m.starter);
+    // The unit on the field first.
+    const outs = [...starters.filter((m) => isDef(m) === def), ...starters.filter((m) => isDef(m) !== def)];
+    const out = outs.find((m) => m.id === Number(ln.out));
+    const group = out ? LINE_GROUPS.find((g) => g.includes(out.pos)) || [out.pos] : [];
+    const near = up.filter((m) => out && m.id !== out.id && !m.starter && group.includes(m.pos)).sort((a, b) => (b.pos === out.pos) - (a.pos === out.pos));
+    const inn = near.find((m) => m.id === Number(ln.in));
+    const sitting = L.sitting.map((s) => `<div class="lv-row lv-sit"><span>${playerLink(s.id, s.name)} <small>${esc(s.pos)}${s.for ? " · " + esc(s.for) + " is in for him" : ""} · ${esc(s.long)} · ${esc(s.wind)}</small></span><button class="st-btn small glass" data-act="lv-back" data-id="${s.id}">Put him back in</button></div>`).join("");
+    const note = !out ? "" : ln.why === "bench"
+      ? `<div class="sub">${out.earned ? "The room has seen why." : "He hasn't done much wrong today: he and the men at his position will wonder why."}</div>` : "";
+    return `<details class="lv-side" data-k="line" ${LV.lineOpen ? "open" : ""}><summary>Lineup <small>${L.sitting.length ? L.sitting.length + " sitting · " : ""}bench a man, rest him or bring one in</small></summary><div class="lv-side-body">${sitting}
+      <div class="gd-form small">
+        <label>Comes out</label>${stMenu('data-act="lv-line" data-k="out"', [["", "Pick a starter"], ...outs.map(row)], out ? out.id : "")}
+        ${out ? `<label>Goes in</label>${stMenu('data-act="lv-line" data-k="in"', [["", "The next man up"], ...near.map(row)], inn ? inn.id : "")}
+        <label>For</label>${stSwitch('aria-label="For how long"', [["series", "A series"], ["game", "The rest of the game"]], ln.span, { act: "lv-lineb", k: "span" })}
+        <label>Why</label>${stSwitch('aria-label="Why"', [["bench", "Bench him"], ["rest", "A rest"], ["look", "Snaps for the other man"]], ln.why, { act: "lv-lineb", k: "why" })}` : ""}
+      </div>${note}${out ? `<div class="lv-row"><button class="st-btn small primary" data-act="lv-swap">Make the change</button></div>` : ""}</div></details>`;
   }
 
   // The official (live talks v3, lane N5d): the last flag or close call
@@ -674,6 +721,7 @@
       ${h.fails.length ? `<div><div class="st-label">What doesn't</div>${h.fails.map((x) => `<div class="lv-advice">${esc(upper(x))}</div>`).join("")}</div>` : ""}
       ${adj ? `<div><div class="st-label">Your coordinators' adjustments</div>${adj}</div>` : `<div class="lv-advice">Your coordinators want no change: the plan holds.</div>`}
       ${h.hurt.length ? `<div><div class="st-label">The trainers</div>${h.hurt.map((x) => `<div class="lv-hurt">${esc(x)}</div>`).join("")}</div>` : ""}
+      ${lineupOffers(st)}${lineupPanel(st)}
       ${typeof tkHalfBlock === "function" ? tkHalfBlock(st) : ""}
       <div class="lv-row"><button class="st-btn primary" data-act="lv-half">Start the second half <kbd>↵</kbd></button></div></div>`;
   }
@@ -759,6 +807,8 @@
     if (LV.busy) return;
     LV.busy = true;
     clearTimer();
+    // Where you take their foul on your touchdown goes with the try.
+    if (input.kind === "pat" && LV.onTry != null) input = { ...input, on_try: LV.onTry };
     try {
       LV.seen = (LV.state && LV.state.plays ? LV.state.plays.length : 0);
       const st = await api("live_answer", input);
@@ -766,7 +816,9 @@
       LV.fresh = true;
       LV.fourth = null;
       LV.two = null;
+      LV.onTry = null;
       if (!opts.keepSheet) LV.sheet = null;
+      if (input.kind !== "lineup") LV.line = LV.lineOpen = null;
       LV.busy = false;
       if (S.route.screen === "live") render();
       else go("live");
@@ -852,6 +904,10 @@
       LV.two = true;
       render($(".view").scrollTop);
     },
+    "lv-tdfoul": (d) => {
+      LV.onTry = d.v === "1";
+      render($(".view").scrollTop);
+    },
     "lv-onside": (d) => send({ kind: "onside", onside: d.v === "1" }),
     "lv-toss": (d) => send({ kind: "toss", choice: d.v }),
     "lv-chal": (d) => send({ kind: "challenge", throw: d.v === "1" }),
@@ -867,6 +923,21 @@
     "lv-timeout": () => send({ kind: "timeout" }),
     "lv-tempo": (d) => send({ kind: "tempo", tempo: d.v }),
     "lv-wordb": async (d) => wordSent(await send({ kind: "plan", [d.k]: d.v === "1" }), d.k === "spy" ? (d.v === "1" ? "spy their QB" : "no spy") : d.k === "kick_away" ? (d.v === "1" ? "kick away from the returner" : "kick deep") : d.v === "1" ? "draws and screens" : "their rush as usual"),
+    // Your lineup: your staff's change, a man put back, your own change.
+    "lv-offer-yes": (d) => {
+      const o = LV.state.lineup.offers.find((x) => x.out === Number(d.id));
+      if (o) return send({ kind: "lineup", do: "swap", out: o.out, in: o.in, span: o.span, why: o.why });
+    },
+    "lv-offer-no": (d) => send({ kind: "lineup", do: "keep", id: Number(d.id) }),
+    "lv-back": (d) => send({ kind: "lineup", do: "back", id: Number(d.id) }),
+    "lv-lineb": (d) => { LV.line[d.k] = d.v; LV.lineOpen = true; render($(".view").scrollTop); },
+    "lv-swap": async () => {
+      const ln = { ...LV.line };
+      LV.line = null;
+      LV.lineOpen = true;
+      if (await send({ kind: "lineup", do: "swap", out: Number(ln.out), in: ln.in ? Number(ln.in) : null, span: ln.span, why: ln.why })) toast("The change is made.");
+      else LV.line = ln;
+    },
     // A word on the sideline to a player after his mistake (lane 14, D6).
     "tk-word": (d) => {
       const w = (LV.state.words || []).find((x) => x.id === Number(d.id));
@@ -955,6 +1026,11 @@
         render($(".view").scrollTop);
       }
     }
+    if (d.act === "lv-line") {
+      LV.line = { ...LV.line, [d.k]: ev.target.value, ...(d.k === "out" ? { in: "" } : {}) };
+      LV.lineOpen = true;
+      render($(".view").scrollTop);
+    }
     if (d.act === "lv-word" && ev.target.value) {
       const v = ev.target.value;
       const label = ev.target.options[ev.target.selectedIndex].textContent;
@@ -991,7 +1067,7 @@
       if (k === "f" && ["snap", "defense", "pat"].includes(p.ask) && (p.ask === "defense" ? mayDef(st) : mayOff(st))) return act(() => live["lv-sheet"]());
       if (!st.job && p.ask === "snap" && (p.view.down === 4 || p.staff_fourth || p.free_kick)) {
         const m = { g: "go", p: "punt", k: "fg" }[k];
-        if (m && (m !== "fg" || p.fg_make != null) && !(m === "punt" && p.free_kick)) return act(() => live["lv-fourth"]({ v: m }));
+        if (m && (m !== "fg" || p.fg_make != null) && !(m === "punt" && (p.free_kick || p.no_punt))) return act(() => live["lv-fourth"]({ v: m }));
       }
       if (p.ask === "pat" && (k === "k" || k === "g")) return act(() => live["lv-pat"]({ v: k === "g" ? "1" : "0" }));
       const n = Number(k);
@@ -1184,8 +1260,10 @@
       if (f.only === "yours") list = list.filter((p) => yoursOn(p, g.mine));
       if (f.only === "scoring") list = list.filter((p) => p.td || p.kind === "FieldGoal");
       const seg = (k, opts) => stSwitch("", opts, f[k], { act: "gp-f", k });
+      const on = [f.team !== "all" && esc(f.team === "1" ? g.away.name : g.home.name), { key: "Key plays", scoring: "Scores", yours: "Your calls" }[f.only], f.drive != null && `Drive ${f.drive + 1}`];
+      const none = list.length ? null : stFiltered("gppbp", "No plays match.", on, () => Object.assign(f, { team: "all", only: "all", drive: null }));
       return `<div class="filters">${seg("team", [["all", "Both teams"], ["1", esc(g.away.name)], ["0", esc(g.home.name)]])}${seg("only", [["all", "Every snap"], ["key", "Key plays"], ["scoring", "Scores"], ...(g.mine != null ? [["yours", "Your calls"]] : [])])}${f.drive != null ? `<a class="link" data-act="gp-f" data-k="drive" data-v="">Drive ${f.drive + 1} only · show all ×</a>` : ""}</div>
-        <div class="panel warm">${stTable('class="pbp gp-pbp" data-key="gpplays"', pbpHead(g), playRows(list, g, { quarters: f.drive == null }), { noun: ["play", "plays"] })}</div>`;
+        <div class="panel warm">${stTable('class="pbp gp-pbp" data-key="gpplays"', pbpHead(g), playRows(list, g, { quarters: f.drive == null }), { noun: ["play", "plays"], empty: none || undefined })}</div>`;
     },
     Snaps: (g) => {
       const sn = g.snap_counts;

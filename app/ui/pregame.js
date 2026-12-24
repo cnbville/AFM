@@ -286,7 +286,7 @@ screens.load = async () => {
 };
 
 async function openSave(path) {
-  if ($("#busy") || !(await leaveCareer())) return;
+  if ($("#busy") || !(await leaveCareer(path))) return;
   showBusy("Loading your save…");
   try {
     S.status = await api("load", { path });
@@ -1187,6 +1187,7 @@ function jobFile(st, j) {
     kv += `<span>Class</span><span>${esc(j.class)} · ${numText(j.enrollment)} students${j.private ? " · private" : ""}</span><span>State titles</span><span>${j.titles || "None"}</span>
       <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>The principal and the school board; most high school head coaches also teach.</span>`;
   }
+  if ((j.cases || []).length) kv += `<span>Rules cases</span><span class="pg-cases">${j.cases.map(esc).join("<br>")}</span>`;
   kv += `<span>Expectation</span><span>${esc(j.expectation)}</span><span>The calendar</span><span>${esc(j.calendar)}</span>`;
   const grades = j.grades ? `<div class="pg-grades-h">What recruits see · program grades</div><div class="pg-grades">${j.grades.map(([n, v]) => `<div><span>${esc(n[0].toUpperCase() + n.slice(1))}</span><b>${v}</b></div>`).join("")}</div>` : "";
   // Start with no offers out: the old staff's offers go on day one, so the
@@ -1493,7 +1494,8 @@ document.addEventListener("click", async (ev) => {
         break;
       }
       case "new": {
-        if (S.status && S.status.you && !(await leaveCareer())) break;
+        // Nothing closes yet: an open career is asked about once, when the
+        // new career's world is opened over it.
         const was = S.keep.setup;
         const same = was && !(S.status && S.status.you) && (was.loaded ? was.loaded === PG.loaded : !PG.loaded);
         if (!same) S.keep.setup = newSetup();
@@ -1514,9 +1516,7 @@ document.addEventListener("click", async (ev) => {
       case "reveal-home": api("reveal", { path: (PG.lib || (await api("library"))).home }).catch((e) => toast(e.message)); break;
       case "update-now": toast("Looking for a newer version…"); checkUpdate(true).then((r) => { if (r === false) toast("The update page can't be reached right now."); else if (r === "paused") toast("Updates are paused: you went back to this version. Other versions, Go back to the latest ends the pause."); else if (r === "pending") toast("The newest version is already installed. Restart to use it."); else if (!updating) toast("AFM is up to date."); }); break;
       case "quit": {
-        if (!(await leaveCareer())) break;
-        const j = await api("job").catch(() => null);
-        if (j && !j.finished && !(await sure(`Quit while ${j.kind === "build" ? "building" : "downloading"} ${j.name}?`, "Quitting stops it, and it starts again from the beginning next time.", "Quit anyway"))) break;
+        if (!(await mayQuit())) break;
         try { await window.__TAURI__.process.exit(0); } catch (e) { toast("Quit with ⌘Q."); }
         break;
       }

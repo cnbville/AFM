@@ -239,13 +239,16 @@ fn answer_bring(w: &mut World, s: &mut Scene, code: u32) {
 
 // --- The association asks ----------------------------------------------------------------------
 
-/// The association opened a case at your school: it wants your answer.
+/// The association opened a case at your school, or had one open when you
+/// took it over: it wants your answer.
 pub(super) fn opened(w: &mut World, c: u32) {
-    if !yours::plays(w, c) {
+    let asks = w.infractions.cases[c as usize].steps.as_ref().is_some_and(|s| s.stage == Stage::Investigation);
+    if !asks || !yours::plays(w, c) {
         return;
     }
     let Org::School(h) = w.infractions.cases[c as usize].at else { return };
     let mut s = scene_for(w, h, ANSWER, c as u64, "The state association asks about your program");
+    s.date = yours::sits_on(w, c);
     for (id, _) in case_boys(w, c, h) {
         s.who.push(Who::Player(id));
     }
@@ -270,9 +273,10 @@ fn open_answer(w: &mut World, s: &mut Scene) {
     s.them(
         &name,
         format!(
-            "Coach, the state association wrote to us. It's looking into {}, after {}. It wants the school's answer in writing, and that means yours.",
+            "Coach, the state association wrote to us. It's looking into {}, after {}. {}It wants the school's answer in writing, and that means yours.",
             yours::case_words(w, c),
-            crate::text::lower(&how)
+            crate::text::lower(&how),
+            yours::before_you(w, c)
         ),
         None,
     );
@@ -345,43 +349,16 @@ pub(crate) fn sat_since(w: &World, c: u32) -> Option<Date> {
 
 // --- After it ------------------------------------------------------------------------------------
 
-/// Nothing could be proven at your school.
-pub(super) fn cleared(w: &mut World, c: u32) {
-    if !w.infractions.cases[c as usize].yours {
-        return;
-    }
-    let today = w.today;
-    crate::world::front_office::tell(
-        w,
-        today,
-        "The state association closed its look at your program: nothing could be proven.".into(),
-        false,
-    );
-}
-
-/// A slip's letter at your school, or a ruling that isn't yours to appeal:
-/// told, no more.
-pub(super) fn told(w: &mut World, c: u32) {
-    let x = &w.infractions.cases[c as usize];
-    if !x.yours {
-        return;
-    }
-    let text = format!(
-        "A letter from the state association about {}, after {}. The ruling: {}",
-        yours::case_words(w, c),
-        crate::text::lower(&x.how),
-        x.ruling
-    );
-    let today = w.today;
-    crate::world::front_office::tell(w, today, text, false);
-}
-
 /// How much of a ruling is yours, 0-1: a lie or a cover-up all of it, your
 /// own act most, one you knew of half, your staff's a fifth.
 fn part(w: &World, c: u32) -> f32 {
     let mut p: f32 = 0.0;
     for &k in &w.infractions.cases[c as usize].acts {
         let a = &w.infractions.acts[k as usize];
+        // What the school did before you ran the program isn't yours.
+        if !yours::on_your_watch(w, a) {
+            continue;
+        }
         let hid = matches!(a.rule, R::HsFalseReport | R::UnethicalConduct);
         p = p.max(match a.by {
             Party::You if hid => 1.0,
@@ -399,7 +376,7 @@ fn part(w: &World, c: u32) -> f32 {
 pub(super) fn decided(w: &mut World, c: u32) {
     let Org::School(h) = w.infractions.cases[c as usize].at else { return };
     let mut d = -TRUST * part(w, c);
-    if w.infractions.cases[c as usize].channel == Channel::Office {
+    if w.infractions.cases[c as usize].channel == Channel::Office && yours::any_on_your_watch(w, c) {
         d += TRUST_REPORTED;
     }
     let boss = crate::world::folk::boss::boss(w, Team::High(h)).key();
@@ -488,15 +465,6 @@ fn answer_ruling(w: &mut World, s: &mut Scene, code: u32) {
         s.outcome.push("The school accepts the ruling.".into());
     }
     s.end();
-}
-
-/// The board's answer on your appeal.
-pub(super) fn heard(w: &mut World, c: u32, words: &str) {
-    if !w.infractions.cases[c as usize].yours {
-        return;
-    }
-    let today = w.today;
-    crate::world::front_office::tell(w, today, words.to_string(), true);
 }
 
 // --- The scenes ---------------------------------------------------------------------------------------

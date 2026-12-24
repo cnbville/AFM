@@ -787,7 +787,7 @@ pub fn wants(w: &World, who: Who) -> Vec<&'static str> {
 fn family_wants(w: &World, who: Who) -> Vec<&'static str> {
     let Who::Family(k) = who else { return Vec::new() };
     let Some(i) = folk::person(w, k) else { return vec!["the truth"] };
-    let d = &w.people[i].family.decider_wants;
+    let d = &w.people[i].family.family_wants();
     let mut v = [
         (d.academics, "a degree"),
         (d.playing_time, "playing time"),

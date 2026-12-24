@@ -24,18 +24,23 @@
 //! with none near him is an open room; one quarterback who is better is a
 //! shut one.
 //!
+//! A man counts as staying when he still has a season left the fall the
+//! recruit arrives ([`left_at`]), and each counts over the recruit's first
+//! seasons by the share of them he'll still be there ([`Room::years`]).
+//!
 //! Everything about the room reads this: the fact sheet's `Room` and
 //! `QbRivals`, belief in a promise and whether you could have backed it
 //! (`folk::pledge`), the hard truth about his place (`pitch::place_shut`),
-//! what AI head coaches promise (`folk::ai_promise`) and a quarterback's
-//! rivals on signing day (`recruiting::RosterView`). The rest of his
-//! decision reads it from lane RR2. No rating anywhere: only what shows.
-//! Every size here is proposed, not confirmed.
-
-use std::collections::HashMap;
+//! what AI head coaches promise (`folk::ai_promise`), and from lane RR2
+//! his choice of school ([`open`]): the early race and the race page
+//! (`recruiting::utility_fit`, `six_parts`), the staff's case
+//! (`case::backing`), signing day and the portal (`recruiting::RosterView`,
+//! read once for every program). His own read of a room carries how sure
+//! of himself he is ([`felt`], [`sure`]); what you could back and what a
+//! staff promises read the public's ([`room`]). No rating anywhere: only
+//! what shows. Every size here is proposed, not confirmed.
 
 use super::data::Division;
-use super::folk::facts;
 use super::nil_bid::season_read;
 use super::recruiting::{competition_discount, film_raw, hs_played, recruiting_stars};
 use super::{Person, Stage, World};
@@ -141,17 +146,16 @@ fn standing(w: &World, p: &Person) -> f64 {
     s as f64 + 0.5 - (over + 0.5) / (over + under + 1.0)
 }
 
-/// The last season he showed in college, as the market reads it, at his
-/// school's own level. None for a man yet to play there, though his high
-/// school season may still be the last on his file.
-fn shown(w: &World, p: &Person) -> Option<f64> {
+/// The last season he showed in college, as the market reads it, at the
+/// level of a school in `here`. None for a man yet to play there, though
+/// his high school season may still be the last on his file.
+fn shown_at(w: &World, p: &Person, here: Division) -> Option<f64> {
     let rows = &p.player.history;
     let (level, play) = match rows.last() {
         Some(h) if h.level.is_college() && h.performance.get().is_some() => (h.level, season_read(w, p)?),
         _ => rows.iter().rev().filter(|h| h.level.is_college()).find_map(|h| Some((h.level, h.performance.get()?)))?,
     };
-    let here = w.programs[p.college?].division;
-    // The step from the level he played it at to his school's: the small
+    // The step from the level he played it at to the school's: the small
     // colleges share one level on a man's file.
     let from = match level {
         Level::FBS => Division::FBS,
@@ -180,12 +184,75 @@ fn film(w: &World, p: &Person) -> f64 {
 /// at his school's level: a man in college from what he showed there,
 /// anyone else from his film and his stars.
 pub fn read(w: &World, p: &Person) -> f64 {
+    read_in(w, p, p.college.map(|c| w.programs[c].division))
+}
+
+/// [`read`] at program `j`'s level: a man at another school read as he
+/// would show at `j` (a transfer weighing a school a level up or down is
+/// set against its men at their own level).
+pub fn read_for(w: &World, p: &Person, j: usize) -> f64 {
+    read_in(w, p, Some(w.programs[j].division))
+}
+
+fn read_in(w: &World, p: &Person, here: Option<Division>) -> f64 {
     if p.stage == Stage::College {
         let year = if p.college_seasons <= 1 { FIRST_YEAR } else { MAN_YEAR };
-        return year + shown(w, p).unwrap_or_else(|| film(w, p) + lift(w, recruiting_stars(p) as f64));
+        let shown = here.and_then(|d| shown_at(w, p, d));
+        return year + shown.unwrap_or_else(|| film(w, p) + lift(w, recruiting_stars(p) as f64));
     }
     let years = (p.class_of - w.dates.season - 1).clamp(0, 3) as f64;
     film(w, p) + lift(w, standing(w, p)) + BOY_YEAR * years
+}
+
+/// How sure of himself he is (room read item 7): a competitive kid reads
+/// himself up to [`SURE`] points better against the men in the room, so he
+/// shrugs off a close rival, and an unsure one as far worse, so he fears
+/// him. Only his own read of a room: the room itself, what you could back
+/// and what a staff promises read him as the public does.
+pub fn sure(p: &Person) -> f64 {
+    SURE * ((p.player.personality.competitiveness - 10.5) / 9.5).clamp(-1.0, 1.0)
+}
+
+/// How far the surest and the least sure kid move his own read, in rating
+/// points: an even man ahead of him 40 times in 100 for the surest (half
+/// of [`SHARP`] would be 37). Proposed, not confirmed.
+pub const SURE: f64 = 1.5;
+
+/// The season he would first play at a college: a recruit his class's
+/// fall, a man in college the next season not yet counted.
+pub fn arrival(w: &World, p: &Person) -> i32 {
+    let next = super::eligibility::next_season(w);
+    match p.stage {
+        Stage::HighSchool | Stage::PrepSchool => p.class_of.max(next),
+        _ => next,
+    }
+}
+
+/// The seasons a man in college still has from season `arrival` on, three
+/// at most: his eligibility now, less the seasons he plays before then.
+/// 0 when he will be gone before it (out of seasons, or in the portal).
+pub fn left_at(w: &World, q: &Person, arrival: i32) -> u8 {
+    if q.stage != Stage::College || q.cal.portal.is_some() {
+        return 0;
+    }
+    seasons_from(w, q, arrival)
+}
+
+/// [`left_at`] for a man in college wherever he is headed.
+fn seasons_from(w: &World, q: &Person, arrival: i32) -> u8 {
+    use super::eligibility as el;
+    let next = el::next_season(w);
+    let now = el::seasons_left(q, el::division_of(q, &w.programs), next);
+    now.saturating_sub((arrival - next).max(0) as u32).min(3) as u8
+}
+
+/// The seasons he weighs a room over (`Room::years`): a recruit his first
+/// three, a man in college the seasons he has left, three at most.
+pub fn horizon(w: &World, p: &Person) -> u8 {
+    match p.stage {
+        Stage::College => seasons_from(w, p, arrival(w, p)).clamp(1, 3),
+        _ => 3,
+    }
 }
 
 /// The chance the public has a man who reads `him` ahead of one who reads
@@ -222,6 +289,9 @@ pub struct Room {
     pub playing: usize,
     /// Each staying man's chance of being ahead of him.
     pub men: Vec<f64>,
+    /// And the seasons from his arrival each will still be there, three
+    /// at most (`left_at`).
+    pub left: Vec<u8>,
 }
 
 impl Room {
@@ -252,6 +322,33 @@ impl Room {
     pub fn shut(&self) -> bool {
         self.ahead() >= self.starters
     }
+
+    /// The room over his first `h` seasons (room read lane RR2): each man
+    /// counts by his chance of being ahead times the share of those
+    /// seasons he will still be there, so a senior ahead of him is one
+    /// season in his way, not his whole road. What his choice of school
+    /// weighs (`open`), as a quarterback's rivals always were.
+    pub fn years(&self, h: u8) -> Room {
+        let h = h.max(1);
+        let men = self.men.iter().zip(&self.left).map(|(&x, &l)| x * l.min(h) as f64 / h as f64).collect();
+        Room { men, ..self.clone() }
+    }
+
+    /// The room on the school grades' own scale, 55 to 99 of 100
+    /// (`staff::update_programs`): what it reads as in his choice in the
+    /// playing-time grade's place, so every term his appeal weighs keeps
+    /// its size and only what is read changed. 0.99 with nobody ahead.
+    pub fn as_grade(&self) -> f64 {
+        GRADE_LOW + (GRADE_HIGH - GRADE_LOW) * self.size()
+    }
+
+    /// What the room is worth to him on signing day's own term
+    /// (`recruiting::RosterView::fit`), -1 to 1: 1 when he starts, 0 when
+    /// he plays but doesn't start, -1 when he doesn't play.
+    pub fn worth(&self) -> f64 {
+        let o = self.odds();
+        o.start + o.role - 1.0
+    }
 }
 
 /// The chance that fewer than `n` of the men finish ahead of him.
@@ -277,49 +374,114 @@ fn playing(pos: Position, starters: usize) -> usize {
     }
 }
 
-/// The room at `i`'s spot at college program `j`, read against him.
+/// The room at `i`'s spot at college program `j`, read against him as the
+/// public sees the two.
 pub fn room(w: &World, i: usize, j: usize) -> Room {
+    let me = read_for(w, &w.people[i], j);
+    room_against(w, i, j, me)
+}
+
+/// The room as he reads it himself: [`room`] with his own sureness
+/// ([`sure`]). What he says about it and what his choice weighs.
+pub fn felt(w: &World, i: usize, j: usize) -> Room {
+    room_against(w, i, j, me(w, i, j))
+}
+
+/// Where he reads himself against program `j`'s men: the public's read at
+/// its level and his own sureness.
+pub fn me(w: &World, i: usize, j: usize) -> f64 {
+    let p = &w.people[i];
+    read_for(w, p, j) + sure(p)
+}
+
+/// What the room at `j` is to him in his choice of school (room read item
+/// 5): the room as he reads it ([`felt`]) over the seasons he weighs
+/// ([`horizon`]), as a fact's size on the school grades' scale
+/// ([`Room::as_grade`]). It takes the school-wide playing-time grade's
+/// place in his appeal, on the race page and in the staff's case.
+pub fn open(w: &World, i: usize, j: usize) -> f64 {
+    felt(w, i, j).years(horizon(w, &w.people[i])).as_grade()
+}
+
+/// The school grades' scale (`Room::as_grade`).
+pub const GRADE_LOW: f64 = 0.55;
+pub const GRADE_HIGH: f64 = 0.99;
+
+fn room_against(w: &World, i: usize, j: usize, me: f64) -> Room {
     let pos = w.people[i].player.position;
-    let me = read(w, &w.people[i]);
-    let starters = crate::game::roster::starters(pos).max(1);
-    let mut r = Room { starters, playing: playing(pos, starters), ..Room::default() };
+    // While the world stands still (`recruiting::PaidScope`) the men are
+    // read once a program; otherwise here, the same reads.
+    let fresh = || room_of(w, i, &men_in(w, j, Some(pos))[0], me);
+    let Some(kept) = super::recruiting::kept_men(w, j, |men| room_of(w, i, &men[pos.index()], me)) else {
+        return fresh();
+    };
+    if w.paid_memo.check {
+        assert_eq!(kept, fresh(), "kept room, {j} {i} {:?}", w.today);
+        w.paid_memo.checked[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    kept
+}
+
+/// One program's men as [`men_in`] reads them, by position: each man's
+/// read, his seasons left and his place in the people.
+pub(crate) type Men = Box<[Vec<(f64, u8, usize)>]>;
+
+/// Program `j`'s men in college as the public reads them, by position (or
+/// only at `only`): each man's read, his seasons left from next season (0
+/// in the portal) and his place in the people, in roster order.
+pub(crate) fn men_in(w: &World, j: usize, only: Option<Position>) -> Men {
+    use super::eligibility as el;
+    let next = el::next_season(w);
+    let mut v = vec![Vec::new(); if only.is_some() { 1 } else { crate::positions::POSITION_COUNT }];
     for &k in &w.programs[j].roster {
         let q = &w.people[k];
-        if k == i || q.player.position != pos || q.stage != Stage::College {
+        let pos = q.player.position;
+        if q.stage != Stage::College || only.is_some_and(|o| o != pos) {
             continue;
         }
-        if q.cal.portal.is_some() || facts::leaving(w, k) {
+        let left = if q.cal.portal.is_some() {
+            0
+        } else {
+            el::seasons_left(q, el::division_of(q, &w.programs), next).min(u8::MAX as u32) as u8
+        };
+        v[if only.is_some() { 0 } else { pos.index() }].push((read(w, q), left, k));
+    }
+    v.into_boxed_slice()
+}
+
+/// The room at `i`'s spot from the men there (`men_in`), against `me`.
+fn room_of(w: &World, i: usize, men: &[(f64, u8, usize)], me: f64) -> Room {
+    let pos = w.people[i].player.position;
+    let starters = crate::game::roster::starters(pos).max(1);
+    let mut r = Room { starters, playing: playing(pos, starters), ..Room::default() };
+    let next = super::eligibility::next_season(w);
+    let gone = (arrival(w, &w.people[i]) - next).max(0) as u32;
+    for &(x, now, k) in men {
+        if k == i {
+            continue;
+        }
+        let left = (now as u32).saturating_sub(gone).min(3) as u8;
+        if left == 0 {
             r.leaving += 1;
         } else {
             r.staying += 1;
-            r.men.push(ahead(read(w, q), me));
+            r.men.push(ahead(x, me));
+            r.left.push(left);
         }
     }
     r
 }
 
-/// The share of a quarterback's first three seasons a man in the room will
-/// still be there: a classmate or this year's freshman all three, a junior
-/// one, a senior none.
-pub fn seasons_shared(q: &Person, season: i32) -> f64 {
-    (5 - super::eligibility::school_year(q, season)).clamp(0, 3) as f64 / 3.0
-}
-
-/// The public read (`read`) of every college quarterback and every one
-/// signing by class `sign_year`, for signing day: read once before the
-/// class signs, by his place in the people.
-pub(crate) fn quarterbacks(w: &World, sign_year: i32) -> HashMap<usize, f64> {
-    w.people
-        .iter()
-        .enumerate()
-        .filter(|(_, p)| {
-            p.player.position == Position::QB
-                && match p.stage {
-                    Stage::College => true,
-                    Stage::HighSchool | Stage::PrepSchool => p.class_of <= sign_year,
-                    _ => false,
-                }
-        })
-        .map(|(i, p)| (i, read(w, p)))
-        .collect()
+/// A room from men already read (each man's public read, his seasons from
+/// the arrival and his place in the people; `recruiting::RosterView`),
+/// against `me`, without `who`.
+pub(crate) fn from_men(pos: Position, men: &[(f64, u8, usize)], who: usize, me: f64) -> Room {
+    let starters = crate::game::roster::starters(pos).max(1);
+    let mut r = Room { starters, playing: playing(pos, starters), ..Room::default() };
+    for &(x, left, _) in men.iter().filter(|m| m.2 != who) {
+        r.staying += 1;
+        r.men.push(ahead(x, me));
+        r.left.push(left);
+    }
+    r
 }

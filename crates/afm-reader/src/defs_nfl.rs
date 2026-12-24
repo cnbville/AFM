@@ -2396,9 +2396,9 @@ pub const PANELS: &[Panel] = &[
         area: "N29",
         title: r#"Coaches' pay by level and role"#,
         kind: "table",
-        note: r#"Staff deals by the coach's level and role now: count, median and top salary, and buyouts owed. Real (from memory): NFL coordinators $1-4M, FBS power coordinators $1-2.5M, high school stipends a few thousand."#,
+        note: r#"Every coach's deal by his level and role now: count, median and top salary, and what the full seasons left would cost to buy out. Real (from memory): NFL coordinators $1-4M, FBS power coordinators $1-2.5M, high school stipends a few thousand."#,
         sql: r#"WITH d AS (SELECT CASE WHEN c.job__employer__Nfl IS NOT NULL THEN 'NFL' WHEN c.job__employer__College IS NOT NULL THEN 'College' WHEN c.job__employer__HighSchool IS NOT NULL THEN 'High school' ELSE 'Other' END AS level,
-                    COALESCE(c.job__role, 'Position coach') AS role, s.salary, s.buyout, ROW_NUMBER() OVER (PARTITION BY 1 ORDER BY s.salary) AS rn FROM folk__staff__deals s JOIN coaches c ON c.id = s.coach),
+                    COALESCE(c.job__role, 'Position coach') AS role, c.contract__salary AS salary, c.contract__salary * c.contract__buyout_share * MAX(0, c.contract__through - (SELECT MAX(year) FROM programs__seasons)) AS buyout FROM coaches c WHERE c.contract__salary IS NOT NULL),
        r AS (SELECT d.*, ROW_NUMBER() OVER (PARTITION BY level, role ORDER BY salary) AS k, COUNT(*) OVER (PARTITION BY level, role) AS cnt FROM d)
      SELECT level, role, COUNT(*) AS deals, ROUND(MIN(CASE WHEN k >= cnt / 2.0 THEN salary END) / 1000, 0) AS "median ($K)", ROUND(MAX(salary) / 1000, 0) AS "top ($K)", ROUND(SUM(buyout) / 1e6, 2) AS "buyouts ($M)"
        FROM r GROUP BY level, role ORDER BY level, role"#,

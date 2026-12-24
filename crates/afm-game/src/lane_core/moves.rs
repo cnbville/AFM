@@ -320,6 +320,11 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
     });
     let board = w.front_office.college.board.iter().find(|t| t.id == id);
     let offered = board.is_some_and(|t| t.offered.is_some() && t.pulled.is_none());
+    // He'd say yes today: you take it yourself, past your staff's plan or a
+    // full class (Cain 2026-12-23), whoever runs the board.
+    if offered && matches!(st, Standing::Open | Standing::CommittedElsewhere) {
+        out.push(main(ruled(mv("force_sign", "Force Sign"), fc::force_block(w, id).map_or(Ok(()), Err))));
+    }
     // Offers and pulls wait on the board's owner: your coordinator's while
     // he runs it. The old staff's offer in your fresh start costs nothing to
     // pull.

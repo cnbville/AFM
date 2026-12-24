@@ -380,6 +380,15 @@ impl Usage {
         self.most && !self.share && self.n <= 0.0
     }
 
+    /// Whether a man at `pos` can still get it: a measure of his spot, lined
+    /// up on his side of the ball (what `read` asks before it takes a term).
+    /// A ceiling or a team's term holds anywhere.
+    pub fn fits_spot(&self, pos: Position) -> bool {
+        let side = self.spot == Spot::Any || on_side(pos) == Some(self.spot.offense());
+        let mut same = MEASURES.iter().filter(|m| m.what == self.what).peekable();
+        self.team() || self.most || side && (same.peek().is_none() || same.any(|m| m.spots.contains(&pos)))
+    }
+
     /// About his team, not him (judged even in a game he sat out).
     pub fn team(&self) -> bool {
         matches!(self.what, What::TeamPunts | What::Wins | What::Postseason | What::Title | What::Rank)
@@ -628,7 +637,7 @@ impl Usage {
                             }
                         }
                         What::Man => {
-                            if !off && dropback(r) && on(r, 1) && self.spot_ok(r, id, false) {
+                            if !off && dropback(r) && on(r, 1) && self.spot_ok(r, id, false) && !r.excuse.any() {
                                 add(r.coverage_man, true);
                             }
                         }
@@ -690,7 +699,14 @@ impl Usage {
                             }
                         }
                         What::TwoHigh | What::Post | What::Robber | What::Spy => {
-                            if !off && dropback(r) && on(r, 1) && self.spot_ok(r, id, false) {
+                            // The snaps the coordinator had to call another
+                            // way say nothing (`standing::Excuse`).
+                            let excused = match self.what {
+                                What::TwoHigh => r.excuse.shell(),
+                                What::Spy => false,
+                                _ => r.excuse.any(),
+                            };
+                            if !off && dropback(r) && on(r, 1) && self.spot_ok(r, id, false) && !excused {
                                 let cov = coverage_of(&r.defense_call);
                                 let me = role(r, id, 1);
                                 let hit = match self.what {
@@ -1660,7 +1676,9 @@ pub fn kept_by(u: &Usage) -> &'static str {
         }
         What::Help => "Help him on the game plan: the slide, a double or a chip on his man.",
         What::Rushes => "Rush him on the game plan: he never drops.",
-        What::Man => "More man on the game plan.",
+        What::Man => {
+            "More man on the game plan: at least that much, outside the goal line, short yardage and protecting a lead."
+        }
         What::Throws if u.far >= 15 => "Your calls keep it: the game plan has no setting for his deep throws.",
         What::Throws => "Throw more on the game plan, with play action or the backfield you named.",
         What::Designed => "Designed runs on the game plan: his runs called more often.",
@@ -1672,7 +1690,9 @@ pub fn kept_by(u: &Usage) -> &'static str {
         What::Freedom => "Freedom at the line on the game plan: his kill calls or full audibles.",
         What::RunFamily => "Run family weights on the game plan: that family called more.",
         What::Side => "His side on the game plan: he trades sides with the other corner by the hash.",
-        What::TwoHigh => "Two-high on the game plan: at least that much two deep.",
+        What::TwoHigh => {
+            "Two-high on the game plan: at least that much two deep, outside the goal line and short yardage."
+        }
         What::Post => "Single-high with him deep on the game plan: he plays free safety in it.",
         What::Robber => "Rob with him on the game plan: Cover 1 robber with him the strong safety.",
         What::Returns => "He returns on the game plan: first on kickoffs, the punt returner.",

@@ -500,6 +500,7 @@ pub fn read(w: &World, s: &Scene, v: &Value, keys: &Keys, words: &str) -> Option
             to: None,
             claim: None,
             usage: read_usage(w, s, p),
+            position: None,
             fact: None,
         })
     });

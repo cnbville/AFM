@@ -658,6 +658,17 @@ pub fn tell(w: &mut World, could: &[super::super::ear::Could], picked: Option<&[
     for x in &told {
         share(m, x.who, today, false, x.key, x.words.clone());
     }
+    // What weighs on him at home, told by him or his family: you know it.
+    let news: Vec<(u32, crate::world::folk::life::Event)> = told
+        .iter()
+        .filter_map(|x| match x.who {
+            Them::Player(id) | Them::Kin(id, _) => super::super::home::event_of(x.key).map(|e| (id, e)),
+            _ => None,
+        })
+        .collect();
+    for (id, e) in news {
+        crate::world::folk::life::tell(w, id, Some(e));
+    }
     told.into_iter().map(|x| x.words.clone()).collect()
 }
 
