@@ -1,0 +1,30 @@
+name: Publish probe (temporary)
+on:
+  push:
+    branches: [claude/project-thread-dr75vk]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          try() { # name, target: a private draft, made and deleted
+            echo "=== $1 $2"
+            gh api -i -X POST "repos/$R/releases" -f tag_name="probe-$1-${{ github.run_id }}" -f target_commitish="$2" -F draft=true -f name=probe > out.txt 2> err.txt || true
+            grep -iE '^HTTP|x-accepted|x-ratelimit-(rem|res)|retry-after|x-github-request-id|"message"|"documentation_url"' out.txt || true
+            cat err.txt
+            id=$(sed -n '/^{/,$p' out.txt | jq -r '.id // empty' 2>/dev/null || true)
+            [ -z "$id" ] || gh api -X DELETE "repos/$R/releases/$id" && echo "draft $id cleaned"
+          }
+          try b1257 c51f78c4496e23ee74515067c9e829b5cf543b3b
+          try b1244 f38098d7402ee24330183097297139a609a5dc97
+          try b1280 4518fb5c3fd30ac13041accf606d26403b76472f
+          try b1287 3bcc9864bbdc459184c47b521df7930df6b4ba62
+          try b1295 4b280a3e24494714789bee0d5b1fe6b98327b86a
+          try b1257again c51f78c4496e23ee74515067c9e829b5cf543b3b
+          try nosha main
