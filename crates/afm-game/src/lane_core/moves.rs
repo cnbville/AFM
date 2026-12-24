@@ -231,10 +231,7 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
         out.push(ruled(main(v), shut.map_or(Ok(()), Err)));
     }
     // A free agent you can bring in.
-    if head
-        && p.stage == Stage::Pro
-        && (c.is_some_and(|c| c.team.is_none()) || talk == Ok(nfl::TalkKind::FreeAgent))
-    {
+    if head && p.stage == Stage::Pro && (c.is_some_and(|c| c.team.is_none()) || talk == Ok(nfl::TalkKind::FreeAgent)) {
         out.push(ruled(mv("visit", "Bring him in for a visit"), nfl::visit_rule(w, id)));
     }
     // A prospect of the coming draft: the four pre-draft lists.

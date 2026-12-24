@@ -1962,8 +1962,7 @@ fn hold_meeting(w: &mut World, d: Date, kind: &str) {
     let run = w.your_role().is_none();
     let text = if n > 0 {
         let who = if n == 1 { "one player".to_string() } else { format!("{n} players") };
-        let settle =
-            if run { "Settle them under Evaluation, Meetings." } else { "The head coach settles them." };
+        let settle = if run { "Settle them under Evaluation, Meetings." } else { "The head coach settles them." };
         format!("{kind}: your room splits on {who}. {settle}")
     } else {
         format!("{kind}: your room agrees on the top of the board.")

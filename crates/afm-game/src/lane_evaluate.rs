@@ -23,11 +23,11 @@ use std::collections::HashMap;
 
 use afm_engine::positions::Position;
 use afm_engine::world::eligibility::{division_of, exhausted_after};
+use afm_engine::world::folk::Team;
 use afm_engine::world::pro::scouts::{LookKind, Role, Scout};
 use afm_engine::world::scouting::own::{self, Call, Measure, Service, Topic, TripKind};
 use afm_engine::world::scouting::readers::{self, Staff};
 use afm_engine::world::scouting::{self as sc, footage, lookback};
-use afm_engine::world::folk::Team;
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
