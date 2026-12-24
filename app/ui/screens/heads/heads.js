@@ -464,6 +464,23 @@ eyeMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,UE);
     const CLIPPED = /^(shaved|buzz|waves|crop|crop_fade)$/;
     // a loc or a braid never hangs down the middle of his face: he wears them back for the photo
     const offFace = (G) => cull(G, (o) => { for (let j = 0; j < G.k; j++) { const q = o + j * 3; if (Math.abs(G.pts[q]) < .34 && G.pts[q + 1] < 7.72 && G.pts[q + 2] > .9) return true; } return false; });
+    // a short cut's fringe is cut level over his brows: the baked groom combs it to a point, and a longer cut drew that point
+    // down to his nose. Each strand in front ends where the scissors passed, a little unevenly.
+    const FRINGED = /^(crop|crop_fade|two_block)$/;
+    function fringe(G, ey, Rn) {
+      const line = ey + .47 + .1 * Rn(), w = Rn() * 6, L = G.k * 3, q = new Float32Array(L);
+      for (let c = 0; c < G.n; c++) {
+        const jit = (Rn() - .5) * .22; if (!G.ok[c]) continue;
+        const o = c * L, P = G.pts, cut = Math.min(line + jit + .05 * Math.sin(P[o] * 9 + w), P[o + 1] - .06); if (P[o + 2] < .3) continue;
+        let at = -1; for (let j = 1; j < G.k && at < 0; j++) { const e = o + j * 3; if (P[e + 1] < cut && P[e + 2] > .7) at = j - 1 + (P[e - 2] - cut) / Math.max(1e-4, P[e - 2] - P[e + 1]); }
+        if (at < 0) continue;
+        for (let j = 0; j < G.k; j++) { const t = at * j / (G.k - 1), i = Math.min(G.k - 2, Math.max(0, Math.floor(t))), r = t - i; for (let m = 0; m < 3; m++) q[j * 3 + m] = P[o + i * 3 + m] * (1 - r) + P[o + (i + 1) * 3 + m] * r; }
+        P.set(q, o);
+      }
+      return G;
+    }
+    // hair tied up is pulled back: none of it falls forward onto his forehead
+    const tiedBack = (G) => cull(G, (o) => { for (let j = 1; j < G.k; j++) { const q = o + j * 3; if (G.pts[q + 2] > .7 && G.pts[q + 1] < G.pts[o + 1] - .02) return true; } return false; });
     // camera-facing ribbons; colour per strand (his hair colour, grey hairs at his share, a little variation), darker at the
     // root (the hair around it shades it), the tip tapered
     function ribbons(parts, camPos) {
@@ -695,7 +712,7 @@ eyeMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,UE);
       // a shaved head keeps only a shadow of regrowth
       const keepHair = he.skin && he.skin.shaved ? (x, y, z, r) => r < .3 && hairMask(x, y, z, rec, hl0, soft) > .15 + .7 * r : (x, y, z, r) => hairMask(x, y, z, rec, hl0, soft) > .15 + .7 * r;
       const parts = [];
-      for (const Lr of he.layers || []) { let G = grow(Lr, N, p.hairScale || 1, keepHair, Rn); if (CLIPPED.test(p.hairKey)) G = clipped(G); if (he.ropes) G = offFace(G); parts.push({ ...G, w: Lr.w, ao: Lr.ao, hc, gc, grey, R2: rng(Lr.n + 5), tc }); }
+      for (const Lr of he.layers || []) { let G = grow(Lr, N, p.hairScale || 1, keepHair, Rn); if (CLIPPED.test(p.hairKey)) G = clipped(G); if (FRINGED.test(p.hairKey)) G = fringe(G, ey, rng(((p.tr.seed * 100) | 0) + 23)); if (p.hairKey === "man_bun") G = tiedBack(G); if (he.ropes) G = offFace(G); parts.push({ ...G, w: Lr.w, ao: Lr.ao, hc, gc, grey, R2: rng(Lr.n + 5), tc }); }
       if (p.beardKey && glib[p.beardKey]) {
         const be = glib[p.beardKey], G0 = p.bg || { density: .7, patch: .2, cheek: .4, neck: .3 }, Gb = { cheek: G0.cheek, neck: G0.neck, patch: G0.patch };
         // stubble is hair cut to the skin: each dot shows the skin round it, and the shade between the dots carries the rest
