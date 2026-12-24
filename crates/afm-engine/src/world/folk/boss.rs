@@ -1315,18 +1315,11 @@ fn reward_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
 }
 
 /// A program's recruiting class's place in its conference in a season
-/// (1 the best), from the classes' scores; None when it signed none.
+/// (1 the best), as the services left it on its signing day; None when it
+/// signed none.
 pub fn class_rank(w: &World, p: usize, season: i32) -> Option<u32> {
-    let conf = &w.programs[p].conference;
-    let mut scores: Vec<(usize, f64)> = w
-        .programs
-        .iter()
-        .enumerate()
-        .filter(|(_, q)| &q.conference == conf)
-        .filter_map(|(k, q)| q.class_scores.iter().find(|x| x.0 == season).map(|x| (k, x.1)))
-        .collect();
-    scores.sort_by(|a, b| b.1.total_cmp(&a.1));
-    scores.iter().position(|x| x.0 == p).map(|r| r as u32 + 1)
+    use crate::world::class_rank;
+    class_rank::place(w, &class_rank::kept(w, season), p).conf_rank
 }
 
 /// Whether a goal is met in a season: its reading on the day it is asked
@@ -1985,7 +1978,8 @@ pub fn booster_push(w: &World, p: usize) -> f64 {
 }
 
 /// A season's three meetings with your boss: his goals before it, the
-/// midseason check-in and the review after the last game. Another league
+/// midseason check-in and the review after the last game (a college team's
+/// after its playoff run). Another league
 /// meets on its own season (minor bug B40): goals three weeks before the
 /// opener, the midpoint, and the review after the title game.
 pub fn meeting_days(w: &World, team: Team, season: i32) -> Option<(Date, Date, Date)> {
@@ -1994,6 +1988,12 @@ pub fn meeting_days(w: &World, team: Team, season: i32) -> Option<(Date, Date, D
         let (start, half, end) = crate::world::pro::other::season_span(k, season)?;
         return Some((start.add(-21), half.add(2), end.add(4)));
     }
+    // A college season's review waits for the team's last game: a playoff
+    // run ends weeks after the bowls.
+    let last = match team {
+        Team::College(p) => crate::world::postseason::last_day(w, p, season),
+        _ => None,
+    };
     Some(super::standing::on_dates(w, season, |y| match team.level() {
         Level::Nfl => {
             (y.minicamp.1.add(2), y.nfl_weeks.get(8).copied().unwrap_or(y.nfl_kickoff.add(60)), y.black_monday.add(2))
@@ -2001,7 +2001,7 @@ pub fn meeting_days(w: &World, team: Team, season: i32) -> Option<(Date, Date, D
         Level::College => (
             y.fall_camp.add(-10),
             y.cfb_weeks.get(6).copied().unwrap_or(y.fall_camp.add(70)).add(2),
-            y.bowl_season.1.add(4),
+            last.map_or(y.bowl_season.1, |d| d.max(y.bowl_season.1)).add(4),
         ),
         _ => (y.hs_school_start.add(-12), y.hs_school_start.add(45), y.december_graduation.add(-5)),
     }))

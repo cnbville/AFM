@@ -88,7 +88,7 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
     let s = seat(w)?;
     let defenses = a.get("side").and_then(Value::as_str) == Some("defense");
     let Some(next) = plans::next_game(w) else {
-        return Ok(json!({ "has": false, "level": lvl(s.level), "why": "No game left on your schedule." }));
+        return Ok(json!({ "has": false, "level": lvl(s.level), "why": crate::lane_gameday::no_game(w) }));
     };
     let opp = next.opp;
     let opp_name = plans::team_name(w, s.level, opp);

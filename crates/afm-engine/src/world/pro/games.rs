@@ -372,6 +372,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         crate::training::seat::sit_hurt(w, &mut team);
         crate::training::seat::prepare(w, &mut team);
     }
+    // The man who took the quarterback's job after a benching.
+    crate::world::qb_job::apply(w, crate::world::stories::TeamKey::Nfl(t as u16), &mut team);
     team.film = club.film.clone();
     team.line_chem = 0.25 + 0.15 * back as f64;
     // The strength staff's guard on muscle strains and backs (minor bug 303)
@@ -934,6 +936,11 @@ pub(crate) fn record(
         }
     }
     seat_hurt(w, crate::calendar::Level::Nfl, teams, &r.injuries);
+    // Who has the quarterback's job after a benching.
+    for (side, t) in teams.into_iter().enumerate() {
+        let day = crate::world::qb_job::day(&r.stats, side, &|id| sides[side].team.plays_quarterback(id));
+        crate::world::qb_job::after_game(w, crate::world::stories::TeamKey::Nfl(t as u16), &day);
+    }
     let _ = Stage::Pro;
 }
 

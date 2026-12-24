@@ -413,20 +413,29 @@ pub struct Resume {
     pub season: i32,
 }
 
-pub fn resume(w: &World, p: usize) -> Resume {
+/// The season your résumé reads: the one under way, or the last one until
+/// the new one's first game.
+pub fn resume_season(w: &World, p: usize) -> i32 {
     let me = TeamKey::College(p as u32);
-    // The season under way, or the last one until the new one's first game.
     let has = |y: i32| w.legacy.games.iter().any(|g| g.season == y && g.team == me);
-    let year = if has(w.year) || !has(w.year - 1) { w.year } else { w.year - 1 };
-    let top: Vec<usize> = w
-        .college
-        .as_ref()
-        .and_then(|c| {
-            c.polls.iter().rev().find(|x| {
-                x.kind == crate::world::college::PollKind::Cfp || x.kind == crate::world::college::PollKind::Ap
-            })
-        })
-        .map_or(Vec::new(), |x| x.top.iter().take(25).copied().collect());
+    if has(w.year) || !has(w.year - 1) { w.year } else { w.year - 1 }
+}
+
+/// Every game reads its own season's table and polls: last season's once
+/// the year has turned.
+pub fn resume(w: &World, p: usize) -> Resume {
+    use crate::world::{college::Poll, season_page as sp};
+    let me = TeamKey::College(p as u32);
+    let year = resume_season(w, p);
+    let (cs, polls): (_, &[Poll]) = match w.college.as_ref() {
+        Some(c) if c.year == year => (Some(c), &c.polls),
+        _ => (w.college_prev.as_ref().filter(|c| c.year == year), &w.prev_polls),
+    };
+    // Ranked when you played him, or in the latest ranking since.
+    let ranked = |o: usize, d: Date| {
+        let at = |d: Date| sp::rank_in(sp::poll_at(polls, d, year), o).is_some_and(|k| k <= 25);
+        at(d.add(-1)) || at(w.today)
+    };
     let games: Vec<&super::Played> = w.legacy.games.iter().filter(|g| g.season == year && g.team == me).collect();
     let mut sos = 0.0;
     let mut qw = 0;
@@ -434,13 +443,13 @@ pub fn resume(w: &World, p: usize) -> Resume {
     for g in &games {
         let TeamKey::College(o) = g.opp else { continue };
         let o = o as usize;
-        let r = w.college.as_ref().and_then(|c| c.results.get(o));
+        let r = cs.and_then(|c| c.results.get(o));
         let pct = r.map_or(0.5, |r| r.wins as f64 / (r.wins + r.losses).max(1) as f64);
         sos += pct;
-        if g.won() && top.contains(&o) {
+        if g.won() && ranked(o, g.date) {
             qw += 1;
         }
-        if !g.won() && !top.contains(&o) && pct < 0.5 {
+        if !g.won() && pct < 0.5 && !ranked(o, g.date) {
             bl += 1;
         }
     }

@@ -566,6 +566,11 @@ pub fn game_page(w: &World, k: usize) -> Result<Value, String> {
     let s = &g.stats;
     let refs = [team_ref(g.level, g.teams[0]), team_ref(g.level, g.teams[1])];
     let names = crate::lane_boards::game_names(w, g, &refs);
+    // A title, bowl or playoff game's name and its place.
+    let fixture = w.game_fixture(g);
+    v["name"] = json!(fixture.as_ref().and_then(|f| f.name.clone()));
+    v["place"] = json!(fixture.as_ref().and_then(|f| f.place.as_ref()).map(|p| p.text()));
+    v["neutral"] = json!(fixture.is_some_and(|f| f.neutral));
     let mine = w.seat_team().and_then(|(_, t)| g.teams.iter().position(|&x| x == t));
     let m = Wp::of_game(w, g);
     let sw = swings(s, &m);

@@ -83,7 +83,7 @@ fn order_name(k: usize) -> &'static str {
 pub(super) fn view(w: &World) -> Reply {
     let s = seat(w)?;
     let Some(next) = plans::next_game(w) else {
-        return Ok(json!({ "has": false, "level": lvl(s.level), "why": "No game left on your schedule." }));
+        return Ok(json!({ "has": false, "level": lvl(s.level), "why": crate::lane_gameday::no_game(w) }));
     };
     let film = plans::opp_film(w, s.level, next.opp);
     let wk = &w.plans.week;
