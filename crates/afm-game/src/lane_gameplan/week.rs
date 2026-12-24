@@ -263,6 +263,8 @@ pub(super) fn view(w: &World) -> Reply {
         json!({ "date": date_text(k.date), "opp": k.opp, "keys": k.keys.iter().map(|(t, met, what)| json!({ "text": t, "met": met, "what": what })).collect::<Vec<_>>(), "met": k.keys.iter().filter(|x| x.1).count(), "of": k.keys.len() })
     });
     let plan_day = plans::plan_day(s.level, next.date);
+    // What your coordinators show more and less of this week.
+    let change = plans::week_plan(w, &s.team, &next);
     let d = w.plans.draft.as_ref().filter(|d| d.game == next.date && d.opp == next.opp);
     let waiting = d.map_or(0, |d| d.status.iter().flatten().filter(|&&x| x == 0).count());
     Ok(json!({
@@ -270,6 +272,7 @@ pub(super) fn view(w: &World) -> Reply {
         "game": date_text(next.date), "opp": team_link(w, s.level, next.opp), "opp_name": plans::team_name(w, s.level, next.opp), "home": next.home,
         "locked": this && wk.locked,
         "film_snaps": (film.off_snaps + film.def_snaps).round(),
+        "change": { "offense": change.lines(true), "defense": change.lines(false) },
         "answers": answers,
         "rest": rest_json(w, this),
         "limits": limit_rows, "more_limits": more_limits, "two_deep": two_deep,

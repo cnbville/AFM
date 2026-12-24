@@ -11,7 +11,9 @@
 //! kids' stars and where they signed by the end. And it reads the portal's
 //! records for every cycle the world holds: entrants, landings by level and
 //! the January window's landings, for the real counts in
-//! `docs/research/fbs-classes-and-portal-real.md`.
+//! `docs/research/fbs-classes-and-portal-real.md`. Last, the men who moved
+//! down to a junior college: the falls they had behind them, and any who
+//! signed with a four-year school before a fall there (none should).
 //!
 //! `sign_check [scale] [history_years] [seed]` (defaults 0.05, 3, 401).
 
@@ -222,6 +224,39 @@ fn portal_report(w: &World) {
     }
 }
 
+/// The men who left a four-year school for a junior college: how many falls
+/// each had on a college roster before (a redshirt or a sit counts here, so
+/// a man with one season used may show two), and who signed back up without
+/// a fall at the junior college.
+fn juco_report(w: &World) {
+    let juco = |c: usize| w.programs[c].division == Division::JUCO;
+    let mut falls = [0usize; 6];
+    let (mut back, mut same) = (0usize, 0usize);
+    for p in &w.people {
+        for k in 1..p.path.len() {
+            let (from, c) = (p.path[k - 1], p.path[k]);
+            if juco(from) || !juco(c) {
+                continue;
+            }
+            let there = p.college_staff.iter().position(|s| s.1 == c);
+            let before = there.unwrap_or(p.college_staff.iter().take_while(|s| p.path[..k].contains(&s.1)).count());
+            falls[before.min(5)] += 1;
+            let next = p.path.get(k + 1).copied().or(p.cal.signed.map(|s| s.program));
+            if there.is_none()
+                && let Some(n) = next.filter(|&n| !juco(n))
+            {
+                back += 1;
+                same += (n == from) as usize;
+            }
+        }
+    }
+    println!("\n== four-year men who moved to a junior college (everyone still on the books) ==");
+    println!("by falls on a college roster before: {falls:?} (0 to 5 or more)");
+    println!(
+        "signed with a four-year school before a fall there: {back}, {same} of them with the school they had left"
+    );
+}
+
 fn fbs(w: &World) -> Vec<usize> {
     (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS && w.programs[j].plays(w.year)).collect()
 }
@@ -371,6 +406,7 @@ fn main() {
     println!("{}", log_line(&w.log));
     pushes_report(&w, &pushes);
     portal_report(&w);
+    juco_report(&w);
     let peak = std::fs::read_to_string("/proc/self/status")
         .ok()
         .and_then(|s| {
