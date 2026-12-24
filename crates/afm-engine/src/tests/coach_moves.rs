@@ -101,7 +101,8 @@ fn your_offer_weighs_the_miles() {
     let over = at(("OH", "Cincinnati"), ("KY", "Covington"));
     let license = over.parts.iter().find(|p| p.1.contains("license and pension are in Ohio")).expect("his license");
     assert!(license.0 < -0.02);
-    assert!(over.score < near.score);
+    assert!(!over.parts.iter().any(|p| p.1.contains("move his home")));
+    assert!(!near.parts.iter().any(|p| p.1.contains("license")));
 }
 
 /// A search's offer to a sitting head coach at a school like his own: more
