@@ -685,19 +685,12 @@ fn your_names(w: &World) -> (String, String, String) {
 /// What your boss hired you to do, in his words.
 fn expectation(w: &World, me: TeamRef) -> String {
     match me {
-        TeamRef::College(p) => {
-            crate::setup::asked_of(w, me, || crate::setup::college_expectation(w.programs[p].prestige_rel).to_string())
-        }
-        TeamRef::HighSchool(h) => {
-            let s = &w.high_schools[h];
-            crate::setup::asked_of(w, me, || crate::setup::hs_expectation(s.prestige, s.state_titles).to_string())
-        }
-        TeamRef::Nfl(_) => "Build a roster that wins in January, and do it the right way.".to_string(),
         TeamRef::Other(i) => {
             let k = afm_engine::world::pro::other::league_of(i);
             let title = afm_engine::world::pro::other::format(k, w.year).map_or("title game", |f| f.title);
             format!("Win here, and get us to the {title}. A short season leaves no time to settle in.")
         }
+        _ => crate::setup::expectation(w, me).unwrap_or_default(),
     }
 }
 

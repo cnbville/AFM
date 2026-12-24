@@ -160,6 +160,7 @@ fn the_book_keeps_the_heat_each_coach_left() {
         coach: Some(coach),
         heat,
         bank: 0.0,
+        lift: 0.0,
     };
     let book = Book { bar: Some(2.0), seasons: vec![m(2030, 7, Some(1.0)), m(2031, 9, Some(0.4))] };
     assert_eq!(book.heat_of(7, 2030), Some(1.0));

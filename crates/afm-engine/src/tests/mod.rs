@@ -8,6 +8,7 @@ mod answers;
 mod aptitude;
 mod assignments;
 mod assistants;
+mod bar_goals;
 mod board_fit;
 mod bodies;
 mod bond_store;

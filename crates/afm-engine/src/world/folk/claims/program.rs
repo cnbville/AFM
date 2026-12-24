@@ -648,7 +648,7 @@ fn tenure(c: &Ctx, j: usize) -> Option<(f32, Point)> {
     let job = w.coaches[hc].job?;
     let years = (w.dates.season - job.first_season() + 1).max(0);
     let interim = crate::world::staff::interim::is_interim(w, hc);
-    let hot = interim || crate::world::staff::hot_seat::on(w, hc);
+    let hot = crate::world::staff::hot_seat::unsure(w, hc);
     let seat = if interim {
         "interim"
     } else if hot {
