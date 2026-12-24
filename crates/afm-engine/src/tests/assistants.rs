@@ -184,8 +184,11 @@ fn stops(job: Job, level: Level, seed: u64) -> Vec<(Ask, bool)> {
             let pos = live.home.players.iter().find(|q| q.id == x.id).unwrap().position;
             assert!(job.men.contains(&pos), "{pos:?}");
         }
+        // So are the lineup's men and the changes the staff wants.
+        assert!(p.men.iter().all(|m| job.men.contains(&m.pos)));
+        assert!(p.offers.iter().all(|o| p.men.iter().any(|m| m.id == o.out)));
         assert!(p.staff_fourth.is_none(), "the kick is the head coach's");
-        out.push((p.ask, !p.words.is_empty()));
+        out.push((p.ask, !p.words.is_empty() || !p.offers.is_empty()));
         step = live.answer(Input::Staff);
     }
     // The staff's answers play the same game whoever watches.
