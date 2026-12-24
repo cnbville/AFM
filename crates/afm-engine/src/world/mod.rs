@@ -1164,7 +1164,7 @@ pub struct World {
     pub(crate) system_norms: systems::SystemNorms,
     /// Recruiting and portal records for trials (dynasty item 11 checks).
     pub recruiting_log: RecruitingLog,
-    next_person: u32,
+    pub(crate) next_person: u32,
     /// Section 4: today on the clock, this football year's real dates (from
     /// the day after one Super Bowl to the next) and last year's (for days
     /// that fall after its Super Bowl, like a 1990s signing day).
@@ -2079,7 +2079,7 @@ impl World {
             live: None,
             gameday: Default::default(),
             charts: Default::default(),
-            finance: finance::Finance::default(),
+            finance: finance::Finance { year_money: true, ..Default::default() },
             scouting: Default::default(),
             draft_run: None,
             formers: Default::default(),

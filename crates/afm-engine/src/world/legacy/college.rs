@@ -10,9 +10,10 @@
 //! confirmed.
 
 use super::{ACT_BOOKING, ACT_STRINGS, Bank, key, letter, memo, pay};
-use crate::calendar::{Date, Weekday};
+use crate::calendar::Date;
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Role};
+use crate::world::college::CollegeSeason;
 use crate::world::data::Division;
 use crate::world::desk::{Answer, Head};
 use crate::world::stories::TeamKey;
@@ -34,8 +35,6 @@ pub struct College {
     /// The collective's money each year.
     pub raised: Vec<(i32, f64)>,
     pub booked: Vec<Booking>,
-    /// The committee's rank of you each week this season: (date, rank).
-    pub resume: Vec<(Date, u8)>,
     /// The years your AD said "not this year" to a building.
     pub refused: Vec<i32>,
     /// The invitation, when one came: (year, conference).
@@ -401,9 +400,11 @@ pub fn position_u(w: &World, p: usize) -> (Group, Vec<(usize, u32)>, bool) {
     (g, v, holds)
 }
 
-/// L10: your résumé in the committee's eyes this season.
+/// L10: your résumé in the committee's eyes this season. It is the team's:
+/// every game it played, whoever coached it.
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Resume {
+    /// The committee's ranking each week it was out, 0 for not in its top 25.
     pub ranks: Vec<(Date, u8)>,
     pub sos: f64,
     pub quality_wins: u32,
@@ -413,47 +414,56 @@ pub struct Resume {
     pub season: i32,
 }
 
-/// The season your résumé reads: the one under way, or the last one until
-/// the new one's first game.
+/// The season a team's résumé is read from: the one under way, or the last
+/// one until the new one's first game.
+fn team_season(w: &World, p: usize) -> Option<&CollegeSeason> {
+    [w.college.as_ref(), w.college_prev.as_ref()]
+        .into_iter()
+        .flatten()
+        .find(|c| c.games.iter().any(|g| g.involves(p) && g.played.is_some_and(|x| !x.cancelled)))
+}
+
+/// The year of the season your résumé reads.
 pub fn resume_season(w: &World, p: usize) -> i32 {
-    let me = TeamKey::College(p as u32);
-    let has = |y: i32| w.legacy.games.iter().any(|g| g.season == y && g.team == me);
-    if has(w.year) || !has(w.year - 1) { w.year } else { w.year - 1 }
+    team_season(w, p).map_or(w.year, |c| c.year)
 }
 
 /// Every game reads its own season's table and polls: last season's once
 /// the year has turned.
 pub fn resume(w: &World, p: usize) -> Resume {
-    use crate::world::{college::Poll, season_page as sp};
-    let me = TeamKey::College(p as u32);
+    use crate::world::{college::Poll, college::PollKind, season_page as sp};
     let year = resume_season(w, p);
-    let (cs, polls): (_, &[Poll]) = match w.college.as_ref() {
-        Some(c) if c.year == year => (Some(c), &c.polls),
-        _ => (w.college_prev.as_ref().filter(|c| c.year == year), &w.prev_polls),
+    let cs = team_season(w, p);
+    let polls: &[Poll] = match w.college.as_ref() {
+        Some(c) if c.year == year => &c.polls,
+        _ => &w.prev_polls,
     };
     // Ranked when you played him, or in the latest ranking since.
     let ranked = |o: usize, d: Date| {
         let at = |d: Date| sp::rank_in(sp::poll_at(polls, d, year), o).is_some_and(|k| k <= 25);
         at(d.add(-1)) || at(w.today)
     };
-    let games: Vec<&super::Played> = w.legacy.games.iter().filter(|g| g.season == year && g.team == me).collect();
+    let games =
+        cs.into_iter().flat_map(|c| &c.games).filter(|g| g.involves(p) && g.played.is_some_and(|x| !x.cancelled));
+    let mut n = 0;
     let mut sos = 0.0;
     let mut qw = 0;
     let mut bl = 0;
-    for g in &games {
-        let TeamKey::College(o) = g.opp else { continue };
-        let o = o as usize;
+    for g in games {
+        let o = if g.home == p { g.away } else { g.home };
+        let won = g.home_won().unwrap_or(true) == (g.home == p);
         let r = cs.and_then(|c| c.results.get(o));
         let pct = r.map_or(0.5, |r| r.wins as f64 / (r.wins + r.losses).max(1) as f64);
+        n += 1;
         sos += pct;
-        if g.won() && ranked(o, g.date) {
+        if won && ranked(o, g.date) {
             qw += 1;
         }
-        if !g.won() && pct < 0.5 && !ranked(o, g.date) {
+        if !won && pct < 0.5 && !ranked(o, g.date) {
             bl += 1;
         }
     }
-    let sos = sos / games.len().max(1) as f64;
+    let sos = sos / n.max(1) as f64;
     let booked = w
         .legacy
         .college
@@ -469,8 +479,12 @@ pub fn resume(w: &World, p: usize) -> Resume {
             format!("{} {}, {kind}", b.year, w.program_name(b.opp))
         })
         .collect();
-    let ranks =
-        w.legacy.college.resume.iter().filter(|x| x.0.year() == year || x.0.year() == year + 1).copied().collect();
+    let mut ranks: Vec<(Date, u8)> = polls
+        .iter()
+        .filter(|q| q.kind == PollKind::Cfp && q.date <= w.today)
+        .map(|q| (q.date, sp::rank_in(Some(q), p).unwrap_or(0)))
+        .collect();
+    ranks.sort_by_key(|x| x.0);
     Resume { ranks, sos, quality_wins: qw, bad_losses: bl, booked, season: year }
 }
 
@@ -481,17 +495,6 @@ pub(crate) fn day(w: &mut World, d: Date) {
         return;
     }
     let year = w.year;
-    // The committee's rank, each Wednesday it's out.
-    if d.weekday() == Weekday::Wed
-        && let Some(poll) = w.college.as_ref().and_then(|c| c.polls.last())
-        && poll.kind == crate::world::college::PollKind::Cfp
-        && !w.legacy.college.resume.iter().any(|x| x.0 == poll.date)
-    {
-        let rank = poll.top.iter().position(|&t| t == p).map_or(0, |k| (k + 1) as u8);
-        let date = poll.date;
-        w.legacy.college.resume.push((date, rank));
-        w.legacy.college.resume.retain(|x| x.0.year() >= year - 1);
-    }
     // The day after February signing: the fence.
     if d == w.dates.signing_day.add(1) {
         let f = fence_of(w, p, year + 1);

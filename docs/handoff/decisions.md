@@ -546,7 +546,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Fixed along the way, no question:** every family call says why, "Heard as" shows a recruit's promise, "unranked" is read as his ranking, one name for one speaker.
 - **Elsewhere:** a conditional promise ("if you play well in camp, you'll get a chance") is the custom promises design's.
 - **Proposed, not confirmed:** every size and lanes WA1-WA5.
-- **Built:** WA1 (items 1 to 5 and the four fixes, for a recruit's talks) on 2026-12-09; the choices the build made are in the spec's section 11, proposed, not confirmed. WA2 (items 6 and 7: parents, guardians, the caller on the line and agents speak as themselves; real standing on every card) on 2026-12-10; its choices in the spec's section 13, proposed, not confirmed. WA4 (items 1 to 5 for your players, one on one and in a room of them) on 2026-12-10; its choices in the spec's section 12, proposed, not confirmed. WA3 (item 8: honesty that costs you builds a recruit's trust) on 2026-12-11; its choices in the spec's section 14, proposed, not confirmed. WA5 not built.
+- **Built:** WA1 (items 1 to 5 and the four fixes, for a recruit's talks) on 2026-12-09; the choices the build made are in the spec's section 11, proposed, not confirmed. WA2 (items 6 and 7: parents, guardians, the caller on the line and agents speak as themselves; real standing on every card) on 2026-12-10; its choices in the spec's section 13, proposed, not confirmed. WA4 (items 1 to 5 for your players, one on one and in a room of them) on 2026-12-10; its choices in the spec's section 12, proposed, not confirmed. WA3 (item 8: honesty that costs you builds a recruit's trust) on 2026-12-11; its choices in the spec's section 14, proposed, not confirmed. WA5 (items 1 to 5 for staff, bosses, boosters, agents, GMs and the press) on 2026-12-24; its choices in the spec's section 15, proposed, not confirmed. Every lane is built.
 
 ## 41. Promises in your own words (thread "Design free-form custom promises", 2026-12-05/06)
 
@@ -744,6 +744,13 @@ What comes from the count and what is Claude's (proposed, not confirmed): `docs/
 - Your staff's plan at a position never keeps a ready recruit out of a class with places: it is guidance, and the head coach decides. On its own your staff goes up to two men past it for one above everyone still open on your board, as AI staffs do; the size is proposed, not confirmed.
 - Cain, 2026-12-23: "make it so that i cna press "More -> Force Sign" so i can immedaitely open up a spot irregardless of the other persons "wait"". It takes a ready recruit's yes at once, past the plan or a full class, never a man who isn't ready. The man keeps his place through signing day, nobody else loses his for him, and the roster limit still binds in the season.
 - The rule of 2026-12-01 stands for your staff on its own: no commitment past the class.
+
+## 61. The option offense (thread "Make service academies run the option", 2026-12-24)
+
+- Cain, 2026-12-24: "agree on all", to the design in `docs/design/option-offense.md` and its two questions.
+- Build it as described, in three steps in order: the plays (OP1), coaches and recruiting (OP2), the screens (OP3).
+- The service academies in existing saves switch too, at the next spring install, with the players they have.
+- Sizes are proposed, not confirmed, until measured.
 
 ## Superseded decisions
 

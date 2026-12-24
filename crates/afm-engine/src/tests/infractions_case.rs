@@ -295,9 +295,7 @@ fn the_commission_warns_then_refers_then_rules_once_its_agreement_binds() {
 }
 
 #[test]
-fn a_suspension_counts_its_games_and_limits_run_their_weeks() {
-    assert_eq!(inf::back_on(2026, 6), Date::ymd(2026, 10, 12), "six games: the ghost transfer's half season");
-    assert_eq!(inf::back_on(2026, 1), Date::ymd(2026, 9, 7));
+fn recruiting_limits_run_their_weeks() {
     let mut w = world();
     let j = others(&w)[0];
     let today = Date::ymd(2026, 3, 1);

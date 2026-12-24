@@ -670,6 +670,9 @@ pub(crate) fn season_wear(p: &Player, played: f64) -> f64 {
     per_season * played
 }
 
+/// The wear a major injury leaves on him.
+pub(crate) const MAJOR_WEAR: f64 = 1.5;
+
 /// One installment of a year's growth (section 6b topic 12): `share` of
 /// the year for this attribute, `done` the share already landed. The
 /// proportional part compounds on the gap plus the fixed steps already
@@ -1143,7 +1146,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
                     }
                 }
                 player.injury_proneness = (player.injury_proneness + 1.0).min(20.0);
-                player.wear += 1.5;
+                player.wear += MAJOR_WEAR;
             }
         }
     }

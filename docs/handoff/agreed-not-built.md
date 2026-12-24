@@ -26,11 +26,7 @@ Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
-Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (the weighing for a recruit's talks) merged 2026-12-10 and left the table; so did WA2 (people as themselves, real standing on the cards) on 2026-12-11, and WA3 (honesty that costs you) on 2026-12-11.
-
-| Lane | What it does | Status | After |
-|---|---|---|---|
-| WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
+Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). Every lane is built: WA1 merged 2026-12-10, WA2, WA3 and WA4 on 2026-12-11, WA5 on 2026-12-24.
 
 ## 2d. Talks with a person (TD1-TD15)
 
@@ -221,6 +217,16 @@ Agreed 2026-12-19 (thread "Review Codex's recruit reasons audit", `docs/design/r
 |---|---|---|
 | RR2 | The decision reads the same room: early race, race page, staff case, signing day, portal ranking, with his competitiveness (items 5, 7, 8; measured in RW4's run) | Nothing (RR1 is built) |
 | RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR2 (RR1 and RR3 are built) |
+
+## 12a3. The option offense (OP1-OP3)
+
+Agreed 2026-12-24 (decisions section 61, `docs/design/option-offense.md`).
+
+| Lane | What | After |
+|---|---|---|
+| OP1 | The real triple option, its set, low blocks and the defense's jobs in the engine | Nothing |
+| OP2 | The system in the world: coaches, hiring, recruiting, existing saves | OP1 |
+| OP3 | The screens: identity, calls, who was read | OP2 |
 
 ## 13. Leftovers inside designs marked built
 

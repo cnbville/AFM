@@ -631,6 +631,8 @@ pub(crate) fn class_text(w: &World, p: &Person) -> String {
             let y = p.pro.as_ref().map_or(0, |c| c.accrued);
             if y == 0 { "Rookie".into() } else { format!("{y} yr{}", if y == 1 { "" } else { "s" }) }
         }
+        // A man no club ever had didn't retire: his playing days ended.
+        Stage::Done if p.pro.is_none() => "Done playing".into(),
         Stage::Done => "Retired".into(),
         Stage::Away => match p.roads.away.map(|a| a.kind) {
             Some(
@@ -1533,7 +1535,8 @@ pub(crate) fn next_game(w: &World, t: TeamRef) -> Option<Value> {
                 "week": g.week,
                 "opp": team_brief(w, TeamRef::Nfl(opp)),
                 "home": home,
-                "at": if home { "vs" } else { "at" },
+                "at": g.versus(i),
+                "neutral": g.neutral,
             })
         }),
         TeamRef::HighSchool(i) => w.hs_fixtures(i).into_iter().find(|g| g.date >= w.today).map(|g| {
@@ -1551,12 +1554,14 @@ pub(crate) fn next_game(w: &World, t: TeamRef) -> Option<Value> {
             .into_iter()
             .find(|g| g.3.is_none() && g.0 >= w.today)
             .map(|(d, opp, home, _, _)| {
+                let neutral = w.neutral_game(afm_engine::calendar::Level::Other, [i, opp], d);
                 json!({
                     "date": date_text(d),
                     "in": w.today.days_to(d),
                     "opp": team_brief(w, TeamRef::Other(opp)),
                     "home": home,
-                    "at": if home { "vs" } else { "at" },
+                    "at": if home || neutral { "vs" } else { "at" },
+                    "neutral": neutral,
                 })
             }),
     }
@@ -2084,7 +2089,7 @@ pub(crate) fn schedule_rows(w: &World, t: TeamRef) -> Vec<(Date, String, Vec<Ref
                 let home = f.home == c;
                 let opp = if home { f.away } else { f.home };
                 let name = w.nfl_team_name(opp);
-                let text = format!("{} {name}", if home { "vs" } else { "at" });
+                let text = format!("{} {name}", f.versus(c));
                 let mut refs = Vec::new();
                 afm_engine::calendar::events::add_ref(&mut refs, &text, Link::Club(opp as u32), &name);
                 Some((f.when?, text, refs))
@@ -2110,7 +2115,9 @@ pub(crate) fn schedule_rows(w: &World, t: TeamRef) -> Vec<(Date, String, Vec<Ref
             .filter(|g| g.3.is_none() && g.0 >= w.today)
             .map(|(d, opp, home, _, _)| {
                 let name = afm_engine::world::pro::other::name(opp, w.year);
-                (d, format!("{} the {name}", if home { "vs" } else { "at" }), Vec::new())
+                let vs =
+                    if home || w.neutral_game(afm_engine::calendar::Level::Other, [i, opp], d) { "vs" } else { "at" };
+                (d, format!("{vs} the {name}"), Vec::new())
             })
             .collect(),
     }
@@ -2379,7 +2386,7 @@ pub fn schedule(w: &World, t: TeamRef) -> Value {
                     "date": g.when.map(date_text),
                     "kick": g.minute.zip(g.when).map(|(m, d)| w.clock_of(afm_engine::calendar::Moment { date: d, minute: m })),
                     "opp": team_brief(w, TeamRef::Nfl(opp)),
-                    "at": if home { "vs" } else { "at" },
+                    "at": g.versus(i),
                     "result": result,
                     "line": line_json(g.line, home, score, g.attendance),
                 })
@@ -2399,7 +2406,8 @@ pub fn schedule(w: &World, t: TeamRef) -> Value {
                     let [a, b] = k.stats.score;
                     let (me, them) = if home { (a, b) } else { (b, a) };
                     let res = format!("{} {me}-{them}", if me > them { "W" } else if me < them { "L" } else { "T" });
-                    (k.date, json!({ "date": date_text(k.date), "kick": afm_engine::calendar::clock(19 * 60), "opp": team_brief(w, TeamRef::HighSchool(opp)), "at": if home { "vs" } else { "at" }, "result": res }))
+                    let at = if home || w.game_neutral(k) { "vs" } else { "at" };
+                    (k.date, json!({ "date": date_text(k.date), "kick": afm_engine::calendar::clock(19 * 60), "opp": team_brief(w, TeamRef::HighSchool(opp)), "at": at, "result": res }))
                 })
                 .collect();
             for g in w.hs_fixtures(i).into_iter().filter(|g| g.date >= w.today) {
@@ -2432,11 +2440,12 @@ pub fn schedule(w: &World, t: TeamRef) -> Value {
                             }
                         )
                     });
+                    let neutral = w.neutral_game(afm_engine::calendar::Level::Other, [i, opp], d);
                     json!({
                         "week": if round == 0 { json!(n + 1) } else { Value::Null },
                         "date": date_text(d),
                         "opp": team_brief(w, TeamRef::Other(opp)),
-                        "at": if home { "vs" } else { "at" },
+                        "at": if home || neutral { "vs" } else { "at" },
                         "name": (round > 0).then(|| format!("Playoffs, round {round} (the {title} last)")),
                         "result": result,
                     })
@@ -2716,7 +2725,8 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
                         "id": null, "name": a.name, "role": suspended(w, Party::Assistant(a.key()), role), "age": a.age_on(w.today),
                         "reputation": "Local",
                         "came_up": a.subject.as_ref().map_or("Walk-on coach (doesn't teach)".to_string(), |s| format!("Teaches {s}")),
-                        "record": "", "since": a.since, "pay": a.stipend, "you": false,
+                        "record": if a.led == (0, 0) { String::new() } else { format!("{}-{}", a.led.0, a.led.1) },
+                        "since": a.since, "pay": a.stipend, "you": false,
                     }));
                 }
             }
@@ -3574,7 +3584,7 @@ pub fn search(w: &World, q: &str) -> Value {
         .take(60)
         .map(|&(_, _, _, k)| {
             let p = &w.people[k];
-            json!({ "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "age": p.age_on(w.today), "where": where_now(w, p), "level": if p.stage == Stage::Done { "Retired" } else { level_words(level_of(w, p)) } })
+            json!({ "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "age": p.age_on(w.today), "where": where_now(w, p), "level": if p.stage == Stage::Done { class_text(w, p) } else { level_words(level_of(w, p)).to_string() } })
         })
         .collect();
     let brief = |t: TeamRef| {

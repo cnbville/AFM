@@ -2085,7 +2085,7 @@ pub(crate) fn draft_end(
     commit_picks(w, &mut run);
     let draft_year = run.year;
     let y = w.dates.clone();
-    let DraftRun { board, pool, boards: club_boards, picked, slides, .. } = run;
+    let DraftRun { board, pool, boards: club_boards, public_rank, picked, slides, .. } = run;
     let slots = board.len();
     // What it took to go in rounds 1-2 and 3-4 this year, as overall ratings:
     // staffs read their own underclassmen against it (fix list 1.2).
@@ -2106,7 +2106,7 @@ pub(crate) fn draft_end(
         w.draft_bars = Some((at(2), at(4)));
     }
     for (i, rank, pick) in slides {
-        super::pro::scouts::note_slide(w, i, rank, pick);
+        super::pro::scouts::note_slide(w, &club_boards, i, rank, pick);
     }
     // The undrafted rush (topic 12): each club calls the best left on its
     // own board with its bonus pool; each player picks his path.
@@ -2177,6 +2177,20 @@ pub(crate) fn draft_end(
     // Those nobody signed: a rookie minicamp tryout or two first (topic 12),
     // then the end of the road for most.
     let unsigned: Vec<usize> = left.iter().copied().filter(|i| !by_offer.contains_key(i)).collect();
+    // Why nobody drafted him, where a reason stands out: in his story
+    // before what came next, and in his college coach's letter.
+    let whys: std::collections::HashMap<usize, String> = pool
+        .iter()
+        .filter_map(|&(i, _)| {
+            let rank = public_rank.get(&i).copied().unwrap_or(usize::MAX);
+            super::pro::passed_over::why(w, &club_boards, i, rank).map(|y| (i, y))
+        })
+        .collect();
+    for (i, _) in &pool {
+        if let Some(y) = whys.get(i) {
+            w.people[*i].note(format!("Nobody drafted him. {y}"));
+        }
+    }
     let mut events: Vec<Event> = Vec::new();
     for &(i, _) in pool.iter() {
         if let Some(&o) = by_offer.get(&i) {
@@ -2204,6 +2218,7 @@ pub(crate) fn draft_end(
     let udfa_text = format!("The undrafted free agent rush: {udfa} players sign within hours of the last pick.");
     w.calendar
         .post(Event::new(y.udfa_rush.date, CalLevel::Nfl, Kind::Signing, Loudness::Medium, udfa_text).at(y.udfa_rush));
+    super::pro::passed_over::tell(w, &pool, &whys);
     super::scouting::after_draft(w, &board, &tried);
     super::pro::after_draft(w);
     super::pro::scouts::after_rush(w);

@@ -72,7 +72,8 @@ pub(crate) fn shots_lean(prep: &super::roster::Prep, up: impl Fn(u32) -> bool) -
 /// calls and the sheet they are drafted to read the same one.
 pub(crate) fn plan_lean(prep: &super::roster::Prep, up: impl Fn(u32) -> bool) -> calling::Lean {
     let k = &prep.keep;
-    let mut l = calling::Lean::default();
+    // Your own goal line offense (section 6b) asks for its heavy sets.
+    let mut l = calling::Lean { goal_line: prep.package(3).is_some(), ..Default::default() };
     if k.is_empty() {
         return l;
     }
@@ -4327,7 +4328,7 @@ impl<'a> Game<'a> {
         let kick_half = half(self.rules().xp_from, yards);
         let two_half = half(self.rules().two_point_from, yards);
         let kicks = foul.filter(|_| kick_allowed).map(|_| {
-            let make = |from: f64| self.fg_make_estimate(team, from + kick_add());
+            let make = |from: f64| self.make_from(team, from + kick_add(), 0.0);
             (make(self.rules().xp_from), make(kick_half))
         });
         let mut on_try = false;
@@ -4601,6 +4602,7 @@ impl<'a> Game<'a> {
             holder,
             &line,
             dist,
+            if xp { 0.0 } else { self.ball_y - mid() },
             pressure,
             kicking::season_form(ps[k].id, self.s.year),
             &self.s.cond,
@@ -5838,8 +5840,14 @@ impl<'a> Game<'a> {
     }
 
     fn fg_make_estimate(&self, team: usize, dist: f64) -> f64 {
+        self.make_from(team, dist, self.ball_y - mid())
+    }
+
+    /// The same from `across` yards off the middle (0 on a try, which the
+    /// kicker takes from the middle).
+    fn make_from(&self, team: usize, dist: f64, across: f64) -> f64 {
         let side = &self.sides[team];
-        fg_make_in(&side.team.players[side.fg_kicker()], dist, &self.s.cond, self.wind_along(team))
+        fg_make_in(&side.team.players[side.fg_kicker()], dist, across, &self.s.cond, self.wind_along(team))
     }
 
     fn should_kneel(&self) -> bool {
@@ -6205,6 +6213,7 @@ impl<'a> Game<'a> {
             &ps[k],
             &ps[h],
             dist,
+            self.ball_y - mid(),
             pressure,
             kicking::season_form(ps[k].id, self.s.year),
             &self.s.cond,
@@ -6763,6 +6772,8 @@ impl<'a> Game<'a> {
             format!("Punt of {:.0} yards, fair caught.", kr.distance)
         } else if kr.returned {
             format!("Punt of {:.0} yards, returned {:.0}.", kr.distance, kr.return_yards)
+        } else if kr.out_of_bounds {
+            format!("Punt of {:.0} yards, out of bounds.", kr.distance)
         } else {
             format!("Punt of {:.0} yards, downed.", kr.distance)
         };
@@ -11673,7 +11684,7 @@ enum Take {
 /// day (5 mph across, 60 F), as his staff reckons it: the Plans page's
 /// 4th-down chart (update 2 G4) and the game plan's range.
 pub fn fg_make(p: &GamePlayer, dist: f64) -> f64 {
-    fg_make_in(p, dist, &Conditions::default(), 0.0)
+    fg_make_in(p, dist, 0.0, &Conditions::default(), 0.0)
 }
 
 /// A kicker's chance to make a field goal from a distance in the day's
@@ -11683,11 +11694,11 @@ pub fn fg_make(p: &GamePlayer, dist: f64) -> f64 {
 /// estimate had its own wider spread at short range, a longer leg and no
 /// weather). It leaves out what the staff can't see before the kick: his
 /// nerve on the day, his season's form and a bad snap or hold.
-pub fn fg_make_in(p: &GamePlayer, dist: f64, cond: &Conditions, along: f64) -> f64 {
+pub fn fg_make_in(p: &GamePlayer, dist: f64, across: f64, cond: &Conditions, along: f64) -> f64 {
     let acc = super::kicking::fg_accuracy(p, dist);
     let reach = super::kicking::fg_reach(p, cond, along);
     let sd = super::kicking::fg_spread(dist, acc, reach, cond);
-    let half = (super::geom::field().posts / dist).atan().to_degrees();
+    let half = super::kicking::posts_half(dist, across);
     let z = half / sd;
     let p_line = 1.0 - 2.0 * (1.0 - phi(z));
     let p_range = phi((reach - dist) / 3.0);

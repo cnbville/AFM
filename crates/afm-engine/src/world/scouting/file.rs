@@ -1085,7 +1085,8 @@ fn medical_read(w: &World, i: usize, readers: &[Reader], looks: &[Evidence], rat
     }
     let grade = if !seen_any {
         0
-    } else if concern >= 2.4 {
+    } else if concern >= 2.4 && examined {
+        // Only doctors who had him in front of them can fail him.
         3
     } else if concern >= 1.4 {
         2
@@ -1097,23 +1098,50 @@ fn medical_read(w: &World, i: usize, readers: &[Reader], looks: &[Evidence], rat
     MedicalRead { grade, examined, concern, notes }
 }
 
-/// What a doctor would find: proneness, the injuries on record, his
-/// longevity and the wear already on him, on the medical grades' scale
-/// (0.6 a minor concern, 1.4 major, 2.4 a failed physical). Hidden: every
-/// read of it carries its doctors' misread.
+/// What each injury weighs with a doctor (proposed, not confirmed): a
+/// major one in the season just played, one with a season behind it, one
+/// that never healed right (it took his burst for good), and a moderate
+/// one in the last two seasons or before them.
+const MAJOR_FRESH: f64 = 1.0;
+const MAJOR_HEALED: f64 = 0.5;
+const MAJOR_LASTING: f64 = 1.5;
+const MODERATE_FRESH: f64 = 0.25;
+const MODERATE_OLD: f64 = 0.1;
+
+/// What a doctor would find: proneness, the injuries on record as they
+/// stand today, his longevity and the miles on his body, on the medical
+/// grades' scale (0.6 a minor concern, 1.4 major, 2.4 a failed physical).
+/// Hidden: every read of it carries its doctors' misread.
+///
+/// Doctors examine the joint, not the year it was hurt: a repair with a
+/// season behind it weighs half, one that never healed right weighs for
+/// good. Each injury counts once: the wear a major one left
+/// (`development::MAJOR_WEAR`) is the injury itself, so only the wear of
+/// playing is added. Before, a knee hurt at 15 counted like last fall's
+/// and once more through its wear, and all 32 clubs' doctors failed
+/// about eight men a class, where real clubs' doctors disagree.
 pub fn medical_truth(p: &crate::world::Person) -> f64 {
     use crate::player::DevelopmentEvent as E;
-    let (mut majors, mut moderates) = (0u32, 0u32);
-    for h in &p.player.history {
+    let rows = &p.player.history;
+    let (mut injuries, mut majors) = (0.0, 0u32);
+    for (ago, h) in rows.iter().rev().enumerate() {
         if h.events.has(E::MajorInjury) {
             majors += 1;
+            injuries += if h.events.has(E::LostBurst) {
+                MAJOR_LASTING
+            } else if ago == 0 {
+                MAJOR_FRESH
+            } else {
+                MAJOR_HEALED
+            };
         } else if h.events.has(E::ModerateInjury) {
-            moderates += 1;
+            injuries += if ago < 2 { MODERATE_FRESH } else { MODERATE_OLD };
         }
     }
     let prone = (p.player.injury_proneness - 10.0) / 5.0;
     let long = p.player.longevity / 2.0;
-    0.45 * prone + 0.8 * majors as f64 + 0.25 * moderates as f64 - 0.2 * long + 0.3 * p.player.wear
+    let miles = (p.player.wear - crate::development::MAJOR_WEAR * majors as f64).max(0.0);
+    0.45 * prone + injuries - 0.2 * long + 0.3 * miles
 }
 
 pub fn medical_words(g: u8) -> &'static str {

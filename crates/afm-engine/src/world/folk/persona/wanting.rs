@@ -327,6 +327,14 @@ fn raw_with(w: &World, him: Them, job_at_stake: Option<bool>, yours: bool) -> Ve
                 out.push((WantKind::Career, 0.6 * v.career));
             }
         }
+        // A high school teacher who coaches a room for you: the kids first,
+        // as a high school coach's (above), and his place on the staff.
+        Them::Drawn(..) if super::assistant::of(w, him).is_some() => {
+            out.push((WantKind::Kids, 0.45 + 0.1 * z(m.warmth)));
+            out.push((WantKind::Winning, 0.15));
+            out.push((WantKind::Career, 0.15 + 0.15 * z(m.ambition)));
+            out.push((WantKind::Security, super::talk::stakes::STAFF_JOB));
+        }
         Them::Drawn(..) => {
             out.push((WantKind::Career, 0.4 + 0.2 * z(m.ambition)));
             out.push((WantKind::Name, 0.3 + 0.1 * z(m.ego)));
