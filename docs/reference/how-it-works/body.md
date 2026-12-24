@@ -140,7 +140,7 @@ So weight costs a big man straight-line speed, burst and cutting, with the same 
 
 A high schooler's forty, 10-yard split, 100 m and 200 m are times on record, run at track meets, camps, open combines and his school's own testing (`world/times.rs`; when and where in [recruiting.md](recruiting.md), "Recorded times").
 - Each run starts from his true Speed, Acceleration and real weight: run(a) = 5.56 - 0.0124 × (a × Speed + (1 - a) × Acceleration) + the forty's weight term; forty = run(0.75), split = 0.348 × run(0.25), 100 m = 2.5 × run(0.9) - 0.3, 200 m = 5 × run(0.9) - 0.35 (`base`). Day-to-day spread: forty 0.05 s, split 0.03, 100 m 0.08, 200 m 0.15 (`spread`). The split adds his first-step gift in seconds (`body::knack_split` at his forty), and a reader counts a split as 0.047 s wide (the day and the gift, which a staff can't tell from burst; `read_spread`).
-- Hand timing reads 0.24 s fast (sd 0.10); a school's own listed forty another 0.05-0.15 (`HAND_FAST`, `HAND_SD`, `SCHOOL_FAST`). A meet or school reads the time against his listed weight, a camp against his measured one.
+- Hand timing reads 0.24 s fast (sd 0.08); a school's own listed forty another 0.05-0.15 (`HAND_FAST`, `HAND_SD`, `SCHOOL_FAST`). A meet or school reads the time against his listed weight, a camp against his measured one.
 - A reader turns the times into a speed read by weighted least squares from his film read (sd 6): a hand time counts 0.4, a school forty 0.1. A young kid's read is corrected by his age's share of grown speed (`seen`, `typical_share`).
 
 ## Athletic traits at creation (athlete first)

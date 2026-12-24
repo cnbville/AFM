@@ -646,7 +646,7 @@ fn takeover_fresh(w: &World, team: Team) -> Option<f32> {
         return None;
     }
     let days = t.started?.days_to(w.today);
-    (0..=YOU_DAYS).contains(&days).then(|| 1.0 - 0.5 * days as f32 / YOU_DAYS as f32)
+    (0..=YOU_DAYS).contains(&days).then_some(1.0 - 0.5 * days as f32 / YOU_DAYS as f32)
 }
 
 /// Who stands up to ask, and what (item 1): the man and question with the

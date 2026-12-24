@@ -664,11 +664,7 @@ fn watch(w: &mut World, d: Date) {
             } else {
                 "T"
             };
-            (
-                format!("{} {}, {r} {us}-{them}", if home { "vs" } else { "at" }, w.program_name(opp)),
-                Kind::CollegeFilm,
-                FILM_COLLEGE,
-            )
+            (format!("{} {}, {r} {us}-{them}", f.versus(c), w.program_name(opp)), Kind::CollegeFilm, FILM_COLLEGE)
         }
         _ => return,
     };

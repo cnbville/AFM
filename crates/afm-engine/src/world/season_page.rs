@@ -351,7 +351,7 @@ pub fn site_stadium(town: &str, year: i32) -> Option<&'static str> {
 
 /// The poll a college game's ranks come from at a date: the playoff
 /// committee's once it is out (2014 on), else the AP poll.
-fn poll_at(polls: &[Poll], d: Date, year: i32) -> Option<&Poll> {
+pub(crate) fn poll_at(polls: &[Poll], d: Date, year: i32) -> Option<&Poll> {
     let before = |p: &&Poll| p.date <= d;
     let cfp = polls.iter().filter(|p| p.kind == PollKind::Cfp).filter(before).max_by_key(|p| p.date);
     if year >= 2014 && cfp.is_some() {
@@ -364,7 +364,7 @@ fn poll_at(polls: &[Poll], d: Date, year: i32) -> Option<&Poll> {
         .max_by_key(|p| p.date)
 }
 
-fn rank_in(p: Option<&Poll>, team: usize) -> Option<u8> {
+pub(crate) fn rank_in(p: Option<&Poll>, team: usize) -> Option<u8> {
     p.and_then(|p| p.top.iter().position(|&t| t == team)).map(|k| k as u8 + 1)
 }
 
@@ -442,7 +442,7 @@ fn college_page(w: &World, cs: &CollegeSeason, polls: &[Poll], p: usize) -> Seas
             tags.push("Title game".to_string());
         }
         let riv = g.rivalry.and_then(|r| crate::calendar::data::RIVALRIES.get(r));
-        let name = g.name.map(str::to_string).or_else(|| riv.map(|r| r.name_in(year).to_string()));
+        let name = super::postseason::billing(w, cs, g).0.or_else(|| riv.map(|r| r.name_in(year).to_string()));
         let site =
             g.site.map(|s| (s.town.to_string(), w.states.get(s.state).map_or(String::new(), |x| x.code.clone())));
         let deal = super::deals::find(w, year, g.home, g.away);

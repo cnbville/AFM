@@ -492,13 +492,17 @@ fn ai_week(w: &mut World, d: Date) {
             Response::Fine => {
                 let fine = nfl_fine(year, kind);
                 if let Some(c) = w.people[i].pro.as_mut() {
-                    c.earnings = (c.earnings - fine / 1.0e6).max(0.0);
+                    c.fined(year, fine);
                 }
             }
             Response::BenchGame | Response::Suspend(_) => {
                 let n = if let Response::Suspend(n) = resp { n } else { 1 };
                 if level == Level::Nfl {
                     club_sit(w, i, t, n.min(4) as u32);
+                    // Conduct detrimental to the team: out without pay.
+                    if matches!(resp, Response::Suspend(_)) {
+                        crate::world::pro::pay::sit_unpaid(w, i, n.min(4) as u32, w.today);
+                    }
                     until = Some(after_games(w, t, n.min(4)));
                 } else {
                     // His next games; a rule broken in the spring is
@@ -1168,8 +1172,9 @@ pub(crate) fn carry_out(
         Response::Fine => {
             if let Over::Rule(kind, prior) = over {
                 let fine = nfl_fine(w.year, *kind) * (1.0 + *prior as f64);
+                let year = w.year;
                 if let Some(c) = w.people[i].pro.as_mut() {
-                    c.earnings = (c.earnings - fine / 1.0e6).max(0.0);
+                    c.fined(year, fine);
                 }
                 extra = format!(" ({})", crate::numbers::money_full(fine, 0));
             }
@@ -1198,6 +1203,9 @@ pub(crate) fn carry_out(
                     // Over the four-week cap the player grieves (Article 42).
                     let left = left.min(4);
                     club_sit(w, i, t, left as u32);
+                    if matches!(resp, Response::Suspend(_)) {
+                        crate::world::pro::pay::sit_unpaid(w, i, left as u32, w.today);
+                    }
                     until = Some(after_games(w, t, left));
                     if n > 4 {
                         super::courts::grievance(w, id, n as u32);
@@ -2053,12 +2061,13 @@ fn league_week(w: &mut World, d: Date) {
             counts.3 += 1;
         }
     }
+    let year = w.year;
     for f in entries {
         let Some(i) = super::person(w, f.id) else { continue };
         if f.level == Level::Nfl
             && let Some(c) = w.people[i].pro.as_mut()
         {
-            c.earnings = (c.earnings - f.amount as f64 / 1.0e6).max(0.0);
+            c.fined(year, f.amount as f64);
             c.suspended += f.games as u32;
         }
         if f.level == Level::HighSchool
