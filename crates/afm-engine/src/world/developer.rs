@@ -144,7 +144,7 @@ pub(crate) fn refresh(w: &mut World, year: i32) {
 /// recruits only; a specialist reads none.
 pub(crate) fn pull(p: &Person, prog: &Program) -> f64 {
     let recruit = matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
-        || crate::world::front_office::college::is_juco_recruit(p);
+        || (p.stage == Stage::College && p.juco && p.cal.signed.is_none());
     if !recruit || p.player.position.is_specialist() {
         return 0.0;
     }
