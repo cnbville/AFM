@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import patch_notes as pn  # noqa: E402
@@ -92,6 +93,21 @@ class T(unittest.TestCase):
                 os.chdir(here)
         self.assertEqual([c["pr"] for c in got], [6, 7, 8, 10])
         self.assertEqual(files, "lane7.rs")
+
+    def test_a_pull_request_in_two_groups_counts_once(self):
+        def c(pr):
+            return {"sha": "x", "subject": "s", "pr": pr, "game": True}
+
+        builds = {"a": [c(7), c(8), c(None)], "b": [c(8), c(9), c(9), c(None)]}
+
+        class Prs:
+            def get(self, n, refresh=False):
+                return None
+
+        chain = [(1, "0", "2026-12-23"), (2, "a", "2026-12-23"), (3, "b", "2026-12-24")]
+        with unittest.mock.patch.object(pn, "commits_between", lambda base, sha, pats: builds[sha]):
+            got = pn.build_entries(chain, Prs(), [], set())
+        self.assertEqual([[i["pr"] for i in e["items"]] for e in got], [[9, None], [7, 8, None]])
 
     def test_game_files(self):
         pats = pn.ignore_patterns()

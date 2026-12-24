@@ -236,9 +236,11 @@ fn chance(r: Read, base: f64, floor: f64) -> f64 {
 /// The interim's season at `p`: wins over what the roster should have won
 /// a game, and his win share.
 fn season(w: &World, c: usize, p: usize) -> (f64, f64) {
-    let t = w.college.as_ref().and_then(|cs| cs.results.get(p).cloned());
+    use crate::world::led;
+    let e = Employer::College(p);
+    let t = w.college.as_ref().and_then(|cs| Some(led::his(w, e, cs.year, c, cs.results.get(p)?.into())));
     match &t {
-        Some(t) if t.games() > 0 => (t.vs_expectation(), t.wins as f64 / t.games() as f64),
+        Some(t) if t.games() > 0 => (t.surplus() / t.games() as f64, t.won() / t.games() as f64),
         _ => (w.coaches[c].recent.last().copied().unwrap_or(0.0), 0.5),
     }
 }

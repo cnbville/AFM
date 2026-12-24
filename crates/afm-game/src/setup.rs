@@ -7,6 +7,8 @@ use afm_engine::tendencies::Style;
 use afm_engine::world::World;
 use afm_engine::world::coach::{GROUP_COUNT, Yours};
 use afm_engine::world::ethnicity::Ethnicity;
+use afm_engine::world::folk::Team;
+use afm_engine::world::infractions::Org;
 use afm_engine::world::seat::{Job, Profile, You};
 use serde_json::{Value, json};
 
@@ -578,41 +580,32 @@ pub fn towns(w: &World, state: &str) -> Value {
     json!({ "towns": by.into_iter().map(|(t, s)| json!({ "town": t, "schools": s })).collect::<Vec<_>>() })
 }
 
-/// What the boss expects from a new head coach, in words, from how big the
-/// job is at its level and how last season went (proposed, not confirmed).
-pub(crate) fn college_expectation(rel: f64) -> &'static str {
-    match rel {
-        r if r > 0.85 => "Win the conference and reach the playoff. Anything less is a down year.",
-        r if r > 0.65 => "Contend for the conference title and reach the playoff within two years.",
-        r if r > 0.45 => "A winning season and a bowl game.",
-        r if r > 0.25 => "Show progress: a bowl game within three years.",
-        _ => "Compete, recruit and build. The board knows it's a long job.",
-    }
-}
-
-pub(crate) fn nfl_expectation(wins: u32, round: u32, patience: f64) -> String {
-    let base = match (wins, round) {
-        (_, r) if r >= 3 => "Win the Super Bowl: the roster is built for now.",
-        (w, _) if w >= 11 => "Win in the playoffs: the roster is built to contend.",
-        (w, _) if w >= 9 => "Make the playoffs.",
-        (w, _) if w >= 6 => "Get back over .500 and push for the playoffs.",
-        _ => "Rebuild through the draft.",
+/// What the boss expects of a head coach at this job, in words, from the
+/// program's bar (lane PB3 of `docs/design/program-bar.md`,
+/// `bar_goals::expectation`), and how patient an NFL owner is with it. The
+/// plain line where the team keeps no bar, and what he asks for instead
+/// while a ruling closes the postseason (`infractions::arrive`). The job's
+/// file, Home and the welcome letter all ask it here.
+pub(crate) fn expectation(w: &World, team: TeamRef) -> Option<String> {
+    let of = match team {
+        TeamRef::College(p) => Team::College(p),
+        TeamRef::HighSchool(h) => Team::High(h),
+        TeamRef::Nfl(t) => Team::Nfl(t),
+        TeamRef::Other(_) => return None,
     };
-    let owner = match patience {
-        p if p < 0.3 => " The owner is impatient.",
-        p if p > 0.7 => " The owner gives a new coach time.",
-        _ => "",
-    };
-    format!("{base}{owner}")
-}
-
-pub(crate) fn hs_expectation(prestige: f64, titles: u32) -> &'static str {
-    match prestige {
-        p if p > 0.8 || titles >= 5 => "Win the state title. The town expects a deep playoff run every year.",
-        p if p > 0.6 => "Make the playoffs and win a round or two.",
-        p if p > 0.4 => "A winning season and a playoff spot.",
-        _ => "Compete in your district and keep kids coming out for the team.",
+    if let Some(instead) = afm_engine::world::infractions::arrive::asked_instead(w, of) {
+        return Some(instead);
     }
+    let mut text = afm_engine::world::folk::bar_goals::expectation(w, of)
+        .unwrap_or_else(|| "Win more than you lose, and build something that lasts.".into());
+    if let TeamRef::Nfl(t) = team {
+        text.push_str(match w.clubs.get(t).map_or(0.5, |c| c.office.owner.patience) {
+            p if p < 0.3 => " The owner is impatient.",
+            p if p > 0.7 => " The owner gives a new coach time.",
+            _ => "",
+        });
+    }
+    Some(text)
 }
 
 /// Every head coaching job at a level, open to pick (section 8, topic 2),
@@ -637,6 +630,13 @@ pub fn jobs(w: &World, level: &str) -> Value {
         let (record, note) = season_record(w, t);
         json!({ "ref": t.json(), "name": team_name(w, t), "colors": [c1, c2], "line": team_line(w, t),
                 "record": record, "record_note": note })
+    };
+    // A rules case the place has open, and what still runs from the last: it
+    // tells the man it wants before he signs (`infractions::arrive`).
+    let known = afm_engine::world::infractions::arrive::places(w);
+    let cases = |at: Org| match known.contains(&at) {
+        true => json!(afm_engine::world::infractions::arrive::disclose(w, at, true)),
+        false => json!([]),
     };
     let mut v: Vec<(f64, Value)> = match level {
         "nfl" => {
@@ -676,8 +676,8 @@ pub fn jobs(w: &World, level: &str) -> Value {
                     j["cap_year"] = json!(w.year);
                     j["coach"] = json!(coach(w.nfl[t].head_coach));
                     j["gm"] = json!({ "name": club.office.gm.name, "since": club.office.gm.since });
-                    j["expectation"] =
-                        json!(nfl_expectation(wins, last.map_or(0, |s| s.round), club.office.owner.patience));
+                    j["expectation"] = json!(expectation(w, TeamRef::Nfl(t)));
+                    j["cases"] = cases(Org::Club(t));
                     j["calendar"] = json!(calendar);
                     j["sub"] = json!(crate::views::nfl_division(w, t).unwrap_or("NFL"));
                     (-(titles.len() as f64) * 0.01 - wins as f64, j)
@@ -757,7 +757,8 @@ pub fn jobs(w: &World, level: &str) -> Value {
                     j["titles"] = json!(s.state_titles);
                     j["private"] = json!(s.private);
                     j["coach"] = json!(coach(s.coach));
-                    j["expectation"] = json!(hs_expectation(s.prestige, s.state_titles));
+                    j["expectation"] = json!(expectation(w, TeamRef::HighSchool(s.id)));
+                    j["cases"] = cases(Org::School(s.id));
                     j["calendar"] = json!(calendar);
                     j["sub"] = json!(format!("{}, {} · {}", s.town, code, crate::views::hs_class(w, s.id)));
                     (-s.prestige, j)
@@ -813,7 +814,8 @@ pub fn jobs(w: &World, level: &str) -> Value {
                         });
                     }
                     j["ad"] = json!(p.ad.as_ref().map(|a| json!({ "name": a.name, "since": a.since })));
-                    j["expectation"] = json!(college_expectation(p.prestige_rel));
+                    j["expectation"] = json!(expectation(w, TeamRef::College(p.id)));
+                    j["cases"] = cases(Org::Program(p.id));
                     j["grades"] = json!(grades);
                     j["titles"] = json!(p.titles);
                     j["titles_text"] = json!(college_titles_text(p));

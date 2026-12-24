@@ -161,17 +161,19 @@ impl Took {
 pub const HELD_TRUST: f32 = 0.02;
 pub const DOUBTED_TRUST: f32 = -0.01;
 
-/// The goal he holds now for a goal's season, of the same kind.
+/// The goal he expects of you now for a goal's season, of the same kind.
 fn his_goal(w: &World, team: Team, g: GoalKind) -> Option<GoalKind> {
     let season = asked::bar_season(w, team, g);
-    w.folk.goals.iter().find(|x| x.season == season && asked::same(&x.kind, &g)).map(|x| x.kind).or_else(|| {
-        // Before he sets the season's goals, the ones he would set.
-        if w.folk.goals.iter().any(|x| x.season == season && !x.talk) {
-            None
-        } else {
-            boss::draft_goals(w, team).into_iter().find(|x| asked::same(x, &g))
-        }
-    })
+    w.folk.goals.iter().find(|x| x.season == season && x.tier == 0 && asked::same(&x.kind, &g)).map(|x| x.kind).or_else(
+        || {
+            // Before he sets the season's goals, the ones he would set.
+            if w.folk.goals.iter().any(|x| x.season == season && !x.talk) {
+                None
+            } else {
+                boss::draft_goals(w, team).into_iter().find(|x| asked::same(x, &g))
+            }
+        },
+    )
 }
 
 /// A class goal with a number: whether a higher number asks more (a count:
@@ -181,7 +183,7 @@ fn more_is_higher(a: &goals::Aim) -> bool {
 }
 
 /// Whether yours asks more than his.
-fn above(yours: GoalKind, his: GoalKind) -> Option<bool> {
+pub(super) fn above(yours: GoalKind, his: GoalKind) -> Option<bool> {
     Some(match (yours, his) {
         (GoalKind::Wins(a), GoalKind::Wins(b)) => a > b,
         (GoalKind::Recruiting(a), GoalKind::Recruiting(b)) => a < b,
@@ -411,12 +413,13 @@ pub fn show(w: &mut World, scene: u32) {
             pid: None,
             cells: vec![
                 sheet_words(w, g.kind, level),
+                super::bar_goals::tier_words(g.tier).into(),
                 if g.talk && g.deal == 1 {
                     "The bar you put up yourself.".into()
                 } else if g.talk {
                     "Set in an earlier talk.".into()
                 } else {
-                    boss::why_goal(w, team, g.kind)
+                    boss::why_goal(w, team, g.kind, g.tier)
                 },
             ],
         })

@@ -32,6 +32,7 @@ use crate::calendar::{Date, Loudness};
 use crate::rng::clamp;
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Role};
+use crate::world::staff::deals;
 
 pub const PROMISE_CALLING: u8 = 1;
 pub const PROMISE_TITLE: u8 = 2;
@@ -287,16 +288,13 @@ fn standing(w: &World, e: Employer, rung: f64) -> f64 {
 /// What he makes now.
 pub fn pay_now(w: &World, c: usize) -> f64 {
     let co = &w.coaches[c];
-    if let Some(d) = w.folk.staff.deal(c) {
-        return d.salary;
+    if let Some(k) = deals::of(w, c) {
+        return k.salary;
     }
     match (co.job, co.junior_now()) {
         (Some(j), _) => {
             let base = crate::world::staff::salary(w, j.employer, j.role);
-            match (j.role, co.contract) {
-                (Role::HeadCoach, Some(k)) => k.salary,
-                _ => base * (0.8 + 0.4 * crate::world::staff::standing_at(w, c, j.employer) / 20.0),
-            }
+            base * (0.8 + 0.4 * crate::world::staff::standing_at(w, c, j.employer) / 20.0)
         }
         (None, Some(_)) => super::staffing::junior_salary(w, c).unwrap_or(0.0),
         _ => 0.0,
@@ -729,7 +727,7 @@ fn counter(w: &mut World, c: usize, role: Role, t: &Terms) -> Option<(f64, f32, 
 
 fn set_pay(w: &mut World, c: usize, pay: f64) {
     let year = w.year;
-    match w.folk.staff.deals.iter_mut().find(|d| d.coach == c) {
+    match deals::assistant_mut(w, c) {
         Some(d) => {
             d.salary = pay.round();
             d.through = d.through.max(year + 1);
@@ -742,6 +740,11 @@ fn set_pay(w: &mut World, c: usize, pay: f64) {
 /// his answer in words.
 pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String, String> {
     let team = Team::to_run(w, "Hiring a coach")?;
+    // A high school's principal hires on your word, into a teaching job:
+    // no deal to argue (coaching careers gap 4).
+    if let Team::High(_) = team {
+        return crate::world::hs_assistants::hire(w, role, crate::world::hs_assistants::Who::Coach(c));
+    }
     if !super::staffing::openings(w).contains(&role) {
         return Err("That job isn't open on your staff. Let someone go first.".into());
     }
@@ -1010,16 +1013,7 @@ fn hire_now(w: &mut World, c: usize, role: Role, t: &Terms) -> Result<String, St
     let emp = team.employer();
     let co = w.coaches[c].clone();
     if co.job.is_some() {
-        if let Some(d) = w.folk.staff.deal(c).copied()
-            && d.buyout > 0.0
-            && d.through > w.year
-        {
-            let owed = d.salary * (d.through - w.year) as f64 * d.buyout as f64;
-            match w.folk.staff.owed.iter_mut().find(|x| x.0 == w.year) {
-                Some(x) => x.1 += owed,
-                None => w.folk.staff.owed.push((w.year, owed)),
-            }
-        }
+        // You pay his old school what he owes it (`deals::hired`).
         crate::world::staff::leave(w, c, "left for another job");
     }
     crate::world::staff::hire(w, c, emp, role);
@@ -1027,14 +1021,8 @@ fn hire_now(w: &mut World, c: usize, role: Role, t: &Terms) -> Result<String, St
     // facts lane L8).
     super::backers::hired(w, c, matches!(role, Role::OffensiveCoordinator | Role::DefensiveCoordinator));
     let years = t.years.clamp(1, 5) as i32;
-    w.folk.staff.deals.retain(|d| d.coach != c);
-    let buy = if years >= 2 && matches!(emp, Employer::College(_)) { 0.4 } else { 0.0 };
-    w.folk.staff.deals.push(super::staffing::Deal {
-        coach: c,
-        salary: t.salary.round(),
-        through: w.year + years - 1,
-        buyout: buy,
-    });
+    let deal = deals::deal(w, c, emp, role, t.salary.round(), w.year + years - 1, years);
+    deals::write(w, c, deal);
     let warm = network::warmth(w, c);
     w.folk.mine.set_trust(coach_key(c), 0.6 + 0.2 * warm);
     network::touch(w, c, 0.15);
@@ -1329,7 +1317,7 @@ fn settle_clauses(w: &mut World, d: Date) {
             continue;
         }
         let name = w.coaches[cl.coach].name.clone();
-        if let Some(dl) = w.folk.staff.deals.iter_mut().find(|x| x.coach == cl.coach) {
+        if let Some(dl) = deals::assistant_mut(w, cl.coach) {
             if cl.term.reward == 1 {
                 dl.salary = (dl.salary * 1.15).round();
             } else {

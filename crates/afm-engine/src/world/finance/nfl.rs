@@ -12,7 +12,9 @@ use super::{Book, Line, Owner, Project, ProjectKind, Spread, dollars, draw, draw
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::rng::clamp;
 use crate::world::World;
+use crate::world::coach::{Employer, Role};
 use crate::world::franchise::{self, Roof};
+use crate::world::staff::deals;
 
 pub const NATIONAL: usize = 0;
 pub const TICKETS: usize = 1;
@@ -483,15 +485,7 @@ pub(crate) fn open_year(w: &mut World, t: usize, year: i32) {
     let cap = crate::world::pro::money::price_cap(year);
     b.l[PLAYERS] = (cap * 0.96) as f32;
     b.l[BENEFITS] = (cap * 0.2) as f32;
-    let coach_pay: f64 = [w.nfl[t].head_coach, w.nfl[t].oc, w.nfl[t].dc]
-        .into_iter()
-        .flatten()
-        .filter_map(|c| w.coaches.get(c).and_then(|c| c.contract))
-        .map(|k| k.salary)
-        .sum();
-    // The assistants' pool: your owner's raises for the staff pool come on top.
-    let pooled = 1.0 + crate::world::folk::staffing::staff_bonus(w, crate::world::folk::Team::Nfl(t));
-    b.l[COACHES] = (coach_pay + 22.0e6 * pay * (0.8 + 0.4 * spend) * pooled) as f32;
+    b.l[COACHES] = coach_budget(w, t, year) as f32;
     b.l[SCOUTING] = (9.0e6 * pay * (0.6 + 0.8 * spend)) as f32;
     b.l[MEDICAL] = (10.0e6 * pay * (0.6 + 0.8 * spend)) as f32;
     let (city, _) = city(w, t, year);
@@ -535,10 +529,15 @@ pub(crate) fn open_year(w: &mut World, t: usize, year: i32) {
 
 /// The month's money: every evenly paid line at its share.
 pub(crate) fn month(w: &mut World, m: u32) {
-    for c in w.finance.nfl.iter_mut() {
+    // The coaches' line pays the men in the jobs, so a coach hired or let go
+    // in the year moves it the next month.
+    let year = w.year;
+    let staff: Vec<f64> = (0..w.finance.nfl.len()).map(|t| signed(w, t, year) + pool(w, t, year)).collect();
+    for (t, c) in w.finance.nfl.iter_mut().enumerate() {
         let mut net = 0.0f32;
         for (k, line) in LINES.iter().enumerate() {
-            let v = (c.budget.l[k] as f64 * super::month_share(line.spread, m)) as f32;
+            let paid = if k == COACHES && c.budget.l[k] > 0.0 { staff[t] } else { c.budget.l[k] as f64 };
+            let v = (paid * super::month_share(line.spread, m)) as f32;
             if v == 0.0 {
                 continue;
             }
@@ -550,9 +549,45 @@ pub(crate) fn month(w: &mut World, m: u32) {
 }
 
 /// The assistants' pool inside the coaches' line, before any raise from your
-/// owner (`open_year`).
-fn assistant_pool(w: &World, t: usize) -> f64 {
-    22.0e6 * data::nfl_pay_index(w.year) * (0.8 + 0.4 * spend_level(w, t))
+/// owner: every assistant, the two coordinators at their jobs' usual pay
+/// included.
+fn assistant_pool(w: &World, t: usize, year: i32) -> f64 {
+    22.0e6 * data::nfl_pay_index(year) * (0.8 + 0.4 * spend_level(w, t))
+}
+
+/// What the club's signed coaches are paid a year (the head coach and the
+/// two coordinators, `staff::deals::payroll`), that year's dollars.
+fn signed(w: &World, t: usize, year: i32) -> f64 {
+    deals::payroll(w, Employer::Nfl(t)) * data::coach_index(year)
+}
+
+/// The rest of the staff, the men the world keeps no deals for: the
+/// assistants' pool with your owner's raises on it, less what the two
+/// coordinators usually take of it.
+fn pool(w: &World, t: usize, year: i32) -> f64 {
+    let raised = 1.0 + crate::world::folk::staffing::staff_bonus(w, crate::world::folk::Team::Nfl(t));
+    let usual = crate::world::staff::salary(w, Employer::Nfl(t), Role::OffensiveCoordinator)
+        + crate::world::staff::salary(w, Employer::Nfl(t), Role::DefensiveCoordinator);
+    let all = assistant_pool(w, t, year);
+    (all * raised - usual * data::coach_index(year)).max(0.4 * all)
+}
+
+/// The coaches' line for a league year: the signed men, the rest of the
+/// staff, and the buyouts the club already owes.
+fn coach_budget(w: &World, t: usize, year: i32) -> f64 {
+    let owed = deals::scheduled(w, Employer::Nfl(t), w.today) * data::coach_index(year);
+    signed(w, t, year) + pool(w, t, year) + owed
+}
+
+/// This league year's budgets for coaches' pay, set again on today's staffs
+/// (an older world's books left the coordinators' deals out).
+pub(crate) fn budget_pay(w: &mut World) {
+    for t in 0..w.finance.nfl.len().min(w.nfl.len()) {
+        let year = w.finance.nfl[t].budget.year;
+        if year != 0 && franchise::active_in(w, t, year) {
+            w.finance.nfl[t].budget.l[COACHES] = coach_budget(w, t, year) as f32;
+        }
+    }
 }
 
 /// Your owner says yes to more money for the staff pool (people topic 12):
@@ -560,7 +595,7 @@ fn assistant_pool(w: &World, t: usize) -> f64 {
 /// from today, the months still to come spending it (the next year's budget
 /// carries the raise from `open_year`).
 pub(crate) fn raise_staff(w: &mut World, t: usize, share: f64) {
-    let add = assistant_pool(w, t) * share;
+    let add = assistant_pool(w, t, w.year) * share;
     let Some(c) = w.finance.nfl.get_mut(t) else { return };
     if c.budget.year != 0 {
         c.budget.l[COACHES] += add as f32;
@@ -588,6 +623,9 @@ pub(crate) fn year_start(w: &mut World) {
             c.now.l[PLAYERS] = cash as f32;
         }
         // Lines posted only through the year are trued up to the year's budget.
+        // The coaches' line is what the staff was paid: only a book the
+        // world opened in the middle of its year needs it.
+        let first = c.years.is_empty();
         for k in [
             NATIONAL,
             SPONSORS,
@@ -605,7 +643,9 @@ pub(crate) fn year_start(w: &mut World) {
             BUSINESS,
             DEBT,
         ] {
-            c.now.l[k] = c.now.l[k].max(c.budget.l[k] * 0.98);
+            if k != COACHES || first {
+                c.now.l[k] = c.now.l[k].max(c.budget.l[k] * 0.98);
+            }
         }
         let s = season_numbers(c, last);
         c.seasons.push(s);

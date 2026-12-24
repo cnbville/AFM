@@ -88,6 +88,6 @@ fn the_build_year_goal_names_the_team_you_took_over() {
     let mut w = seat("college");
     let team = Team::seat(&w).unwrap();
     wins(&mut w, &[(8, 5, false), (7, 5, false), (8, 4, false), (2, 10, false)]);
-    let why = boss::why_goal(&w, team, GoalKind::Wins(5));
+    let why = boss::why_goal(&w, team, GoalKind::Wins(5), 0);
     assert!(why.contains("2-10") && why.contains("competitive"), "{why}");
 }

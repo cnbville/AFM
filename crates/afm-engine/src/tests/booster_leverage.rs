@@ -7,6 +7,7 @@
 
 use crate::calendar::infractions::RuleId;
 use crate::world::World;
+use crate::world::bar::Marked;
 use crate::world::capital::donors::Bond;
 use crate::world::capital::pledges::Pledge;
 use crate::world::folk::Team;
@@ -65,6 +66,30 @@ fn coached(w: &mut World, p: usize, you: usize, wins: u32, losses: u32) {
     });
 }
 
+/// The season `coached` wrote left you two marks short of the bar with no
+/// goodwill to cover it (`World::bars`), your second season here.
+fn heated(w: &mut World, p: usize, you: usize, heat: f32) {
+    let year = w.programs[p].seasons.last().unwrap().year;
+    if let Some(j) = &mut w.coaches[you].job {
+        j.since = year - 2;
+        j.first = year - 1;
+    }
+    let n = w.programs.len();
+    if w.bars.college.len() < n {
+        w.bars.college.resize_with(n, Default::default);
+    }
+    w.bars.college[p].seasons.push(Marked {
+        year,
+        mark: 0.0,
+        bar: Some(heat),
+        means: None,
+        coach: Some(you as u32),
+        heat: Some(heat),
+        bank: 0.0,
+        lift: 0.0,
+    });
+}
+
 /// The booster in a slot and his donor's id.
 fn booster(w: &World, p: usize, slot: u8) -> (Cast, u32) {
     let c = cast::all(w, Team::College(p), Role::Booster)
@@ -103,7 +128,7 @@ fn the_biggest_giver_with_a_hot_seat_holds_a_strong_hand() {
     let (mut w, p, you) = college();
     w.programs[p].collective.big_booster = Some(2_000_000.0);
     coached(&mut w, p, you, 3, 9);
-    w.coaches[you].recent = vec![-0.25];
+    heated(&mut w, p, you, 2.0);
     let (c, id) = booster(&w, p, 0);
     plain(&mut w, id, you, 1.0e12);
     w.capital.pledges.push(Pledge {

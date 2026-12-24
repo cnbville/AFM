@@ -1185,6 +1185,7 @@ function jobFile(st, j) {
     kv += `<span>Class</span><span>${esc(j.class)} · ${numText(j.enrollment)} students${j.private ? " · private" : ""}</span><span>State titles</span><span>${j.titles || "None"}</span>
       <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>The principal and the school board; most high school head coaches also teach.</span>`;
   }
+  if ((j.cases || []).length) kv += `<span>Rules cases</span><span class="pg-cases">${j.cases.map(esc).join("<br>")}</span>`;
   kv += `<span>Expectation</span><span>${esc(j.expectation)}</span><span>The calendar</span><span>${esc(j.calendar)}</span>`;
   const grades = j.grades ? `<div class="pg-grades-h">What recruits see · program grades</div><div class="pg-grades">${j.grades.map(([n, v]) => `<div><span>${esc(n[0].toUpperCase() + n.slice(1))}</span><b>${v}</b></div>`).join("")}</div>` : "";
   // Start with no offers out: the old staff's offers go on day one, so the
@@ -1284,7 +1285,7 @@ async function stepJob(st) {
   const cols = JOB_COLS[lv];
   const cur = st.job && st.job.kind === lv ? all.find((j) => j.ref.id === st.job.id) : null;
   const what = q ? `${list.length} match "${esc(st.q.trim())}"` : lv === "college" ? `${esc(f.conf || DIV_NAMES[f.div] || f.div)}` : lv === "nfl" ? esc(f.div || f.conf || "The NFL") : lv === "other" ? esc(f.league ? all.find((j) => j.league === f.league).league_name : "The other leagues") : esc(f.state ? `${STATE_NAMES[f.state] || f.state}${f.cls ? " " + f.cls : ""}` : "Every state");
-  const sortedBy = st.sort.k === "record" ? "last season's record" : st.sort.k ? (cols.find((c) => c[0] === st.sort.k) || [, ""])[1].toLowerCase() : "prestige";
+  const sortedBy = st.sort.k === "record" ? "record" : st.sort.k ? (cols.find((c) => c[0] === st.sort.k) || [, ""])[1].toLowerCase() : st.level === "nfl" ? "record" : "prestige";
   const kind = assistant ? `staff${list.length === 1 ? "" : "s"}` : `head coaching job${list.length === 1 ? "" : "s"}`;
   const head = (k, t) => (assistant && k === "coach" ? "Head coach" : k === "record" && !t ? String(PG.opts.year - 1) : t);
   const table = `<div class="pg-panel pg-jobtable"><div class="pg-ph"><span>${what} <small>· ${list.length} ${kind} · sorted by ${esc(sortedBy)}${list.length > shown.length ? ` · showing the first ${shown.length}: narrow it with the filters or a search` : ""}</small></span></div>

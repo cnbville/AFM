@@ -14,7 +14,7 @@
  *   id      short key ("film")         group   one of HB.groups, or a new one
  *   title   "Film room"                lede    two sentences at most
  *   how     four [title, text] points  lv      {hs, college, nfl}: one line each
- *   where   [[label, screen, args]]    rel     related page ids
+ *   where   [[label, screen, args, levels?]]   rel   related page ids
  */
 "use strict";
 
@@ -277,6 +277,24 @@ hbAdd({
   rel: ["recruiting", "training", "draft"],
 });
 
+hbAdd({
+  id: "rules", group: "Running the team", title: "Rules and infractions",
+  lede: "Each level has its own rules, and breaking them can cost money, scholarships, draft picks, games and jobs. Some breaks come out years later, and some never do.",
+  how: [
+    ["Rules belong to their time", "State associations, the NCAA and the NFL each run their own book, and it changes with the era. From July 2025 the College Sports Commission also rules on the revenue cap and outside deals."],
+    ["People break them", "Coaches, players, boosters and agents act from their makeup and the pressure on them. A choice such as going after another school's player, or hearing an agent's number early, says first which rule it breaks, how it's graded and who would know."],
+    ["Someone knows", "Whoever knows keeps it or tells, by his own reasons and ties. Paper trails, the press, the law and rivals find some anyway. Not every break leads to a case, and not every charge can be proven."],
+    ["A case, and your part", "You answer for what you did or knew: tell the truth or don't, accept a ruling or fight it. A lie or a cover-up that's proven makes it far worse, and your boss thinks less of you."],
+  ],
+  lv: {
+    hs: "Your state association rules with its own penalties: the boy sits, games are forfeited, coaches sit, fines, probation, sometimes no playoffs. Your principal brings you what the school found, and you can appeal.",
+    college: "Your compliance office reports small slips. As head coach you hear the rest: report it, act on the man, handle it inside or sit on it. The NCAA answers with probation, fines, scholarships, bowl bans, recruiting limits, show-cause orders, suspensions and vacated wins.",
+    nfl: "The league office fines clubs, takes draft picks and puts coaches off their sideline. Players' bets and conduct bring suspensions. Your owner sits down with you, and the commissioner hears appeals.",
+  },
+  where: [["Compliance", "compliance", {}, ["college"]], ["Cases", "compliance_case", {}, ["college", "hs"]], ["Infractions, in Data", "infractions"]],
+  rel: ["recruiting", "portal", "people"],
+});
+
 // ---------- which page each screen's "?" opens (H11) ----------
 for (const [page, list] of Object.entries({
   ratings: ["roster", "player", "compare", "squads", "depth"],
@@ -290,6 +308,7 @@ for (const [page, list] of Object.entries({
   training: ["training"],
   people: ["people", "people_scene", "people_cast", "people_staff", "staff", "staff_person", "locker", "media", "office", "you", "coach"],
   calendar: ["home", "inbox", "calendar", "schedule", "year", "news"],
+  rules: ["compliance", "compliance_case", "infractions"],
 })) for (const s of list) hbScreen(s, page);
 
 // What the main screens themselves show (the panel's "On this screen").
@@ -387,4 +406,19 @@ hbScreen("schedule", "calendar", [
   ["Results", "Every game with its score and a link to its page."],
   ["What's next", "The next opponent and how your staff reads them."],
   ["The year", "The whole season's dates, including the ones that aren't games."],
+]);
+hbScreen("compliance", "rules", [
+  ["The office", "Who watches your program and how much they find. The head coach picks lean, standard or full backing.", "The office"],
+  ["Your risks", "Open cases, what earlier ones still hold you to, and breaks you know of that aren't out.", "Your risks"],
+  ["The rules", "The recruiting calendar and every college rule in force today.", "The rules"],
+]);
+hbScreen("compliance_case", "rules", [
+  ["Where it stands", "What comes next and who rules. Only what you would really know shows."],
+  ["The allegations", "Each rule and when it was broken. While it can still be fought, how firm the charge is.", "The allegations"],
+  ["Your choices", "What you did in it, and any meeting still waiting for you.", "Your choices"],
+]);
+hbScreen("infractions", "rules", [
+  ["Public cases only", "A college case shows once its notice of allegations is out, a state's or the league's once ruled."],
+  ["The filters", "Level, school or state, rule and penalty. Press a year to see only its cases.", "By year"],
+  ["Penalties", "Each in its body's own words, bright while it runs and dim once it is over."],
 ]);
