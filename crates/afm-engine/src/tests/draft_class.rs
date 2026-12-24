@@ -1,12 +1,14 @@
 //! The coming draft's class (`scouting::public::class`, Draft data): every
 //! declared man, and a college player at a four-year school three years out
 //! of high school while his time to declare runs, the rule
-//! `recruiting::declarations` acts on.
+//! `recruiting::declarations` acts on; and the public and the clubs' lists
+//! cut from it.
 
 use crate::calendar::Date;
 use crate::world::data::Division;
-use crate::world::scouting::public;
-use crate::world::{Stage, World, WorldOptions};
+use crate::world::schedule::{Game, GameKind};
+use crate::world::scouting::{board, public};
+use crate::world::{DraftRead, PortalEntry, Stage, World, WorldOptions};
 
 fn world() -> World {
     let mut w = World::empty(WorldOptions { scale: 0.002, history_years: 0, start_year: 2037, ..Default::default() });
@@ -60,4 +62,97 @@ fn the_class_is_whoever_can_still_go() {
     assert!(!public::class(&w).contains(&junior), "after its step");
     w.people[small].stage = Stage::Declared;
     assert!(public::class(&w).contains(&small), "a declared man is in it");
+}
+
+/// The analysts' read of a man, his grade `g`.
+fn read(w: &mut World, i: usize, g: f64) {
+    w.people[i].cal.draft_read = Some(DraftRead { grade: g, score: g, round: 1 });
+}
+
+/// Early January: nobody has to have declared yet, so the public still ranks
+/// everyone who can (only the declared were ranked from 1 January on before
+/// 2026-12-24), and a man who didn't go is off every list once his time runs
+/// out, the published boards too.
+#[test]
+fn the_public_ranks_the_undeclared_until_the_deadline_has_passed() {
+    let mut w = world();
+    let deadline = w.dates.declare_deadline;
+    w.today = deadline;
+    w.played = 0;
+    let senior = man(&mut w, Division::FBS, 4, 0);
+    let junior = man(&mut w, Division::FBS, 3, 1);
+    let gone = man(&mut w, Division::FBS, 3, 2);
+    let young = man(&mut w, Division::FBS, 2, 3);
+    let moving = man(&mut w, Division::FBS, 3, 4);
+    for (i, g) in [(junior, 90.0), (senior, 88.0), (gone, 86.0), (young, 84.0), (moving, 82.0)] {
+        read(&mut w, i, g);
+    }
+    w.people[gone].stage = Stage::Declared;
+    let entered = Date::ymd(w.year, 12, 10);
+    w.people[moving].cal.portal =
+        Some(PortalEntry { entered, decide_by: deadline.add(9), why: "", held: false, looking: false });
+    let id = |w: &World, i: usize| w.people[i].player.id;
+    let (year, ids) = (public::draft_year(&w), [junior, senior, gone].map(|i| id(&w, i)));
+    w.scouting.public.year = year;
+    w.scouting.public.weekly.push((deadline.add(-2), ids.to_vec()));
+
+    let mut all = vec![junior, senior, gone];
+    all.sort_unstable();
+    assert_eq!(public::prospects(&w), all, "the deadline's morning");
+    let ranks = board::published_ranks(&w);
+    assert_eq!(ids.map(|x| ranks.get(&x).copied()), [Some(0), Some(1), Some(2)]);
+    // The clubs' lists hold the seniors and the declared.
+    let window = public::Window::of(&w);
+    assert!(window.listed(&w, senior) && window.listed(&w, gone) && !window.listed(&w, junior));
+    assert_eq!(window.next_draft(&w, junior), year);
+    assert_eq!(window.next_draft(&w, young), year + 1);
+
+    w.played = crate::world::clock::hour::LATER + 1;
+    assert_eq!(public::prospects(&w), vec![gone], "after its step");
+    assert_eq!(public::consensus(&w), Some(vec![id(&w, gone)]), "off the boards already out");
+    assert_eq!(board::published_ranks(&w).get(&id(&w, gone)), Some(&0));
+    let window = public::Window::of(&w);
+    assert!(!window.listed(&w, senior), "he went back to school");
+    assert_eq!(window.next_draft(&w, junior), year + 1);
+}
+
+/// The analysts' boards for the next draft open in August.
+#[test]
+fn the_public_board_opens_in_august() {
+    let mut w = world();
+    w.today = Date::ymd(w.year, 7, 31);
+    let senior = man(&mut w, Division::FBS, 4, 0);
+    read(&mut w, senior, 88.0);
+    assert!(public::class(&w).contains(&senior), "he can be in the next draft");
+    assert!(!public::is_prospect(&w, senior));
+    w.today = Date::ymd(w.year, 8, 1);
+    assert!(public::is_prospect(&w, senior));
+}
+
+/// A player whose team plays past the deadline has until four days after the
+/// title game, unless he opted out and is done with his season.
+#[test]
+fn a_playoff_teams_men_hold_until_their_own_day() {
+    let mut w = world();
+    let deadline = w.dates.declare_deadline;
+    let playing = man(&mut w, Division::FBS, 4, 0);
+    let out = man(&mut w, Division::FBS, 4, 1);
+    let done = man(&mut w, Division::FCS, 4, 2);
+    for i in [playing, out, done] {
+        read(&mut w, i, 88.0);
+    }
+    w.people[out].cal.opted_out = true;
+    let home = w.people[playing].college.unwrap();
+    let away = (0..w.programs.len()).find(|&j| j != home && w.programs[j].division == Division::FBS).unwrap();
+    w.today = deadline;
+    w.played = crate::world::clock::hour::LATER + 1;
+    let mut season = crate::world::college::new_season(&mut w);
+    season.games = vec![Game::new(w.dates.title_game, home, away, Division::FBS, GameKind::Title)];
+    w.college = Some(season);
+    assert_eq!(public::prospects(&w), vec![playing], "past the deadline");
+    w.today = w.dates.title_game.add(4);
+    w.played = 0;
+    assert_eq!(public::prospects(&w), vec![playing], "his own day's morning");
+    w.today = w.today.add(1);
+    assert!(public::prospects(&w).is_empty(), "the day after");
 }

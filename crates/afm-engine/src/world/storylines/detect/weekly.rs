@@ -2313,7 +2313,11 @@ fn top_pick(w: &mut World, y: &crate::calendar::YearDates) {
     let mut v: Vec<(u32, u32)> = tally.into_iter().map(|(id, n)| (n, id)).collect();
     v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     let (a, b) = (v[0].1, v[1].1);
-    let (Some(ia), Some(_)) = (pi(w, a), pi(w, b)) else { return };
+    let (Some(ia), Some(ib)) = (pi(w, a), pi(w, b)) else { return };
+    // Both have to be in the draft: a playoff team's man may still go back.
+    if [ia, ib].iter().any(|&i| w.people[i].stage != Stage::Declared) {
+        return;
+    }
     let mut s = Spot::new(K::TopPickDebate, subj(0x70B1, year as u64))
         .lead(Who::Player(a))
         .rival(Who::Player(b))
@@ -2422,7 +2426,10 @@ fn stock(w: &mut World, y: &crate::calendar::YearDates) {
     if w.storylines.watch.board == Some(date) || weekly.len() < 2 {
         return;
     }
-    let before = weekly[weekly.len() - 2].1.clone();
+    // Among the men still in the class: one who went back to school didn't
+    // fall, and nobody rose past him.
+    let before = crate::world::scouting::public::still_in(w, &weekly[weekly.len() - 2].1);
+    let now = crate::world::scouting::public::still_in(w, &now);
     w.storylines.watch.board = Some(date);
     let mut opens: Vec<(K, usize)> = Vec::new();
     for (r, id) in now.iter().enumerate() {

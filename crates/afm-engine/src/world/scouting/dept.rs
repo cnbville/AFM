@@ -602,16 +602,17 @@ fn nfl_day(w: &mut World, t: usize, d: Date) {
     // F21 "Small schools too": your area scouts add six film looks a week
     // on the best prospects below the FBS nobody of yours has seen.
     if w.scouting.dept.instructions.contains(&Instruction::SmallSchools) {
-        let draft_year = if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 };
+        let window = super::public::Window::of(w);
         let mut small: Vec<(f64, u32)> = w
             .people
             .iter()
-            .filter(|p| {
-                (p.stage == Stage::Declared || (p.stage == Stage::College && draft_year - p.class_of >= 3))
+            .enumerate()
+            .filter(|&(i, p)| {
+                window.holds(w, i)
                     && p.college.is_some_and(|c| w.programs[c].division != crate::world::data::Division::FBS)
                     && !w.clubs.get(t).is_some_and(|c| c.files.contains_key(&p.player.id))
             })
-            .map(|p| (p.cal.draft_read.map_or(p.last_performance.get().unwrap_or(0.0), |r| r.score), p.player.id))
+            .map(|(_, p)| (p.cal.draft_read.map_or(p.last_performance.get().unwrap_or(0.0), |r| r.score), p.player.id))
             .collect();
         small.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let areas: Vec<usize> = w.clubs.get(t).map_or(Vec::new(), |c| {
@@ -815,15 +816,13 @@ pub(crate) fn league_copy(w: &mut World, fr: usize, id: u32, kind: crate::world:
 
 /// The class's best at a position group by the public's December read.
 fn top_of_group(w: &World, g: u8, n: usize) -> Vec<u32> {
-    let draft_year = if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 };
+    let window = super::public::Window::of(w);
     let mut v: Vec<(f64, u32)> = w
         .people
         .iter()
-        .filter(|p| {
-            (p.stage == Stage::Declared || (p.stage == Stage::College && draft_year - p.class_of >= 4))
-                && crate::world::coach::Group::of(p.player.position) as u8 == g
-        })
-        .filter_map(|p| p.cal.draft_read.map(|r| (r.score, p.player.id)))
+        .enumerate()
+        .filter(|&(i, p)| crate::world::coach::Group::of(p.player.position) as u8 == g && window.listed(w, i))
+        .filter_map(|(_, p)| p.cal.draft_read.map(|r| (r.score, p.player.id)))
         .collect();
     v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.truncate(n);

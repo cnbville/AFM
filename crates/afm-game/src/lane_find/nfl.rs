@@ -1,14 +1,13 @@
 //! Find prospects: the NFL club's search (FR14 with FS1-FS21).
 //!
 //! The same search as the college staff's, over the coming two drafts: the
-//! prospects of this draft (declared, the seniors, and the juniors your
-//! scouts have files on before the deadline), and next year's eligible
-//! players your scouts have seen or who started last season. It reads your
-//! board and grades, your scouts' files and the public desks: their big
-//! boards and mocks.
+//! class of this draft (`public::Window`: declared, or still able to) with
+//! a read or a file, and next year's eligible players your scouts have seen
+//! or who started last season. It reads your board and grades, your scouts'
+//! files and the public desks: their big boards and mocks.
 
 use afm_engine::calendar::short_text;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use afm_engine::calendar::YearDates;
 use afm_engine::player::PlayingTime;
@@ -167,11 +166,9 @@ pub fn search<'a>(w: &'a World, t: usize, spec: &Spec) -> Found<'a> {
     let dy = public::draft_year(w);
     let class = spec.class.filter(|c| (dy..=dy + 1).contains(c)).unwrap_or(dy);
     let staff_of = Staff::Club(t);
-    let this: HashSet<usize> = public::prospects(w).into_iter().collect();
-    // Juniors are this draft's until its own declaration deadline (15
-    // January of the draft year; `w.dates` is next year's from the Super
-    // Bowl on).
-    let juniors_open = w.today <= YearDates::new(dy - 1).declare_deadline;
+    // Who is in this draft's class today: the declared, and everyone else
+    // until his time to declare runs out.
+    let window = public::Window::of(w);
     // The season before this draft, and whether it has been played (and
     // counted) yet.
     let season = dy - 1;
@@ -187,21 +184,17 @@ pub fn search<'a>(w: &'a World, t: usize, spec: &Spec) -> Found<'a> {
         }
     };
     let known = |p: &afm_engine::world::Person| {
-        p.cal.draft_read.is_some() || started(p) || staff::has_file(w, staff_of, p.player.id)
+        p.cal.draft_read.is_some()
+            || staff::has_file(w, staff_of, p.player.id)
+            || (p.stage == Stage::College && started(p) && last_season(p))
     };
     let mut pool: Vec<usize> = Vec::new();
     for (i, p) in w.people.iter().enumerate() {
         let ok = if class == dy {
-            this.contains(&i)
-                || (p.stage == Stage::College && dy - p.class_of >= 3 && last_season(p) && known(p))
-                || (juniors_open
-                    && p.stage == Stage::College
-                    && dy - p.class_of >= 3
-                    && (p.cal.draft_read.is_some() || staff::has_file(w, staff_of, p.player.id)))
+            window.holds(w, i) && known(p)
         } else {
             p.stage == Stage::College
-                && !this.contains(&i)
-                && class - p.class_of >= 3
+                && public::old_enough(p, class)
                 && !last_season(p)
                 && (started(p) || staff::has_file(w, staff_of, p.player.id))
         };

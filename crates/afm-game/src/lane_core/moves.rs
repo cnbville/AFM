@@ -226,11 +226,7 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
         out.push(ruled(mv("visit", "Bring him in for a visit"), nfl::visit_rule(w, id)));
     }
     // A prospect of the coming draft: the four pre-draft lists.
-    let dy = public::draft_year(w);
-    let prospect = p.cal.draft_read.is_some()
-        && (p.stage == Stage::Declared
-            || (p.stage == Stage::College && dy - p.class_of >= 4 && w.today.parts().1 >= 8));
-    if prospect {
+    if public::is_prospect(w, k) {
         for (n, name) in predraft::LIST_NAMES.iter().enumerate() {
             let on = w.scouting.predraft.lists.iter().any(|x| x.0 == id && x.1 as usize == n);
             let mut v = mv(

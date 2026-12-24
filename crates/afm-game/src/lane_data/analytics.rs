@@ -848,7 +848,7 @@ fn passes(w: &World, tier: Tier, rows: &[Row], f: &Filter, spot: &dyn Fn(u32) ->
             let age = age_in(&b, r.year);
             // Draft eligible next spring: three years out of high school
             // (the NFL's rule). A transfer: more than one school by then.
-            let eligible = r.year + 1 - b.class_of >= 3;
+            let eligible = r.year + 1 - b.class_of >= afm_engine::world::scouting::public::YEARS_OUT;
             let mut schools: Vec<usize> = b.staff.iter().filter(|s| s.0 <= r.year).map(|s| s.1).collect();
             schools.sort_unstable();
             schools.dedup();
