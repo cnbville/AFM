@@ -1409,6 +1409,8 @@ fn side(w: &World, k: u8, fr: usize, year: i32) -> Option<Side> {
     } else {
         t.order = mine;
     }
+    // The man who took the quarterback's job after a benching.
+    crate::world::qb_job::apply(w, crate::world::stories::TeamKey::Other(fr as u16), &mut t);
     // Your club takes your week and your plan, as at every level.
     if yours {
         crate::training::seat::sit_hurt(w, &mut t);
@@ -1848,6 +1850,11 @@ fn play_week(w: &mut World, d: Date, li: usize, f: &Format) {
         if let Some(r) = r {
             let (Some(Some(sh)), Some(Some(sa))) = (sides.get(&h), sides.get(&a)) else { continue };
             record(w, k, [h, a], &r, [&sh.who, &sa.who]);
+            // Who has the quarterback's job after a benching.
+            for (side, (fr, s)) in [(h, sh), (a, sa)].into_iter().enumerate() {
+                let day = crate::world::qb_job::day(&r.stats, side, &|id| s.team.plays_quarterback(id));
+                crate::world::qb_job::after_game(w, crate::world::stories::TeamKey::Other(fr), &day);
+            }
             let teams = [h as usize, a as usize];
             if w.logging() {
                 log_game(w, (k, year, wk, round, neutral, d), teams, &r, [&sh.team, &sa.team]);

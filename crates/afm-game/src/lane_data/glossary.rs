@@ -1959,7 +1959,7 @@ pub const TERMS: &[Term] = &[
     t(
         "ClassScore",
         "Class score",
-        "A recruiting class's points the way the services count them: each signee's composite rating, the best weighed most and each one after weighed a little less, so a big class can't win on numbers alone.",
+        "A recruiting class's points the way the services count them: each signee's composite rating above 70, the best weighed most and each one after weighed a little less, so an unrated signee adds nothing and a big class can't win on numbers alone.",
         "",
         1,
     ),

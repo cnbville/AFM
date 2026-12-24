@@ -36,6 +36,7 @@ use super::front_office::college::ClassOutlook;
 use super::front_office::planned;
 use super::scan::Row;
 use super::{Person, Stage, World, ncaa};
+use crate::calendar::anchors::conference_championships;
 use crate::positions::{POSITION_COUNT, Position};
 
 // --- Rosters ------------------------------------------------------------------------------
@@ -193,6 +194,33 @@ pub(crate) fn takes_a_place(p: &Person, whole_roster: bool, season: i32) -> bool
     }
 }
 
+/// The day a man who takes no place in `season` because he is out for it is
+/// due back; None when his injury leaves him his place. Real (the NCAA's
+/// House questions and answers, 29 May 2026, C25, C26, C32 and C33; Bylaw
+/// 17.2.2.3): under the House limit a man whose season an injury ends
+/// before his school hands in its roster, the evening before its first
+/// game, doesn't count. One hurt later keeps his place. A scholarship limit
+/// has no such rule.
+///
+/// Until the roster is handed in it is read from who is hurt today: not due
+/// back before the regular season is over. After that it is the men the
+/// school named (`Program::submitted`).
+pub(crate) fn out_for_season(w: &World, p: &Person, j: usize, whole: bool, season: i32) -> bool {
+    if !whole {
+        return false;
+    }
+    let id = p.player.id;
+    let handed_in = &w.programs[j].submitted;
+    if handed_in.season == season {
+        return handed_in.exempt.contains(&id);
+    }
+    // You hold his place, so that he can play in the postseason.
+    if super::under_limit::is_kept(w, id) && super::front_office::program(w) == Some(j) {
+        return false;
+    }
+    w.training.back_on(id, w.today).is_some_and(|back| back > conference_championships(season))
+}
+
 /// Whether a signee takes a place under the limit of the school he signed
 /// with (`takes_a_place` for a man not yet enrolled): under the House limit
 /// everyone but its designated men; under a scholarship limit every
@@ -302,12 +330,13 @@ pub(crate) fn designations_after_load(w: &mut World) {
 /// signed with a four-year school and not out of seasons. A senior with no
 /// season left, an entrant and a declarer are leaving, so their places are
 /// open (minor bug 131).
-pub(crate) fn returns_to_a_place(p: &Person, j: usize, division: super::Division, whole: bool, season: i32) -> bool {
+pub(crate) fn returns_to_a_place(w: &World, p: &Person, j: usize, whole: bool, season: i32) -> bool {
     takes_a_place(p, whole, season)
+        && !out_for_season(w, p, j, whole, season)
         && p.cal.portal.is_none()
         && p.cal.declare_plan != Some(true)
         && p.cal.signed.is_none_or(|s| s.program == j)
-        && !super::college::no_season_left(p, division, season - 1)
+        && !super::college::no_season_left(p, w.programs[j].division, season - 1)
 }
 
 /// The school a signee not yet enrolled takes a place at next fall
@@ -319,7 +348,8 @@ pub(crate) fn signee_place(w: &World, p: &Person, season: i32) -> Option<usize> 
         return None;
     }
     let prog = w.programs.get(s.program)?;
-    signee_takes_a_place(p, s.walk_on, ncaa::whole_roster_limit(prog, season)).then_some(s.program)
+    let whole = ncaa::whole_roster_limit(prog, season);
+    (signee_takes_a_place(p, s.walk_on, whole) && !out_for_season(w, p, s.program, whole, season)).then_some(s.program)
 }
 
 /// The school whose place an unsigned commitment holds next fall
@@ -342,7 +372,8 @@ pub(crate) fn commit_place(w: &World, p: &Person, season: i32) -> Option<usize> 
         return None;
     }
     let prog = w.programs.get(j)?;
-    signee_takes_a_place(p, walk_on, ncaa::whole_roster_limit(prog, season)).then_some(j)
+    let whole = ncaa::whole_roster_limit(prog, season);
+    (signee_takes_a_place(p, walk_on, whole) && !out_for_season(w, p, j, whole, season)).then_some(j)
 }
 
 /// Which places a count reads.
@@ -441,8 +472,8 @@ pub fn planned_words(n: usize) -> String {
 
 /// The places program `j`'s roster takes under its limit in `season`: the
 /// college players on its books today who count against it
-/// (`takes_a_place`), and those on aid. The trim to the limit before camp
-/// (`roster_call`), the walk-on desk's room and the NIL desk read it too.
+/// (`takes_a_place`, `out_for_season`), and those on aid. The trim to the
+/// limit (`under_limit`), the walk-on desk's room and the NIL desk read it too.
 pub fn places_used(w: &World, j: usize, season: i32) -> Places {
     let prog = &w.programs[j];
     let whole = ncaa::whole_roster_limit(prog, season);
@@ -454,7 +485,7 @@ pub fn places_used(w: &World, j: usize, season: i32) -> Places {
             continue;
         }
         men += 1;
-        let takes = takes_a_place(p, whole, season);
+        let takes = takes_a_place(p, whole, season) && !out_for_season(w, p, j, whole, season);
         used += usize::from(takes);
         planned += usize::from(takes && cut(p));
         aid += usize::from(!p.walk_on);
@@ -488,7 +519,7 @@ pub fn places_next(w: &World, j: usize, season: i32) -> Places {
         .roster
         .iter()
         .copied()
-        .filter(|&i| returns_to_a_place(&w.people[i], j, prog.division, whole, season))
+        .filter(|&i| returns_to_a_place(w, &w.people[i], j, whole, season))
         .partition(|&i| cut.binary_search(&w.people[i].player.id).is_ok());
     // The men who signed there (`kept_signees`), each asked again, not
     // everyone (speed lane SP4's leftover: 1.8 GB a cap board visit).

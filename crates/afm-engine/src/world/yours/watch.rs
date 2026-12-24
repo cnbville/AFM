@@ -69,6 +69,11 @@ pub fn watch(w: &mut World) {
         for n in compare(w, prev, &now) {
             tell(w, n);
         }
+        if let Team::College(p) = team
+            && let Some(n) = super::selection::news(w, p)
+        {
+            tell(w, n);
+        }
     }
     if let Some(c) = w.career.as_mut() {
         c.yours.seen = Some(now);
@@ -250,7 +255,7 @@ fn compare(w: &World, prev: &Seen, now: &Seen) -> Vec<News> {
             std::cmp::Ordering::Less => "Lost to",
             std::cmp::Ordering::Equal => "Tied",
         };
-        let place = if side == 0 { "at home" } else { "on the road" };
+        let place = w.game_setting(g, side);
         let mut n = News::new(w, format!("game:{k}"), Group::Results, format!("[[g:{k}|{verb} {opp}, {us}-{them}]]"))
             .note(format!("{}, {place}.", record_through(w, team, k)))
             .about(3, k as u32);

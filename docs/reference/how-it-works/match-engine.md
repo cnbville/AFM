@@ -4,7 +4,7 @@ Checked against main at 81c9f0c with update 3 lane 3 on 2026-10-28; drives, the 
 
 The passing down's marks on the table that counts scrambles as passes (second and long) checked over main 90cdd8c on 2026-12-22, before it merged. Ineligible downfield on play action (engine gaps item 24 of 2026-12-08) checked over main 30c8afb on 2026-12-09. The heavy edges lane (Bend read off speed for his size, the arc race at the rep's pace) checked over main 1850b7a on 2026-12-20, before it merged. The travelling corner lined up on his man (a corner's speed in coverage) checked over main 5036657 on 2026-12-20, before it merged. Separation from speed (no extra cushion for a burner, separation measured to the defender nearest the receiver) checked over main 970d959 on 2026-12-21 and over d9509ad, before it merged. No matchup look over a cloud corner (the two-deep read lane) checked over main af803e1 on 2026-12-22, before it merged.
 
-The win chance worked out once (fall Fridays) checked over main ac0a61b on 2026-12-24, before it merged.
+The win chance worked out once (fall Fridays) checked over main 72385ab on 2026-12-24, before it merged.
 
 The test league (built like a world) checked over main fa3a169 on 2026-12-23, before it merged.
 
@@ -72,7 +72,7 @@ The block in space (contact read on the man's path past the blocker, the blocker
 
 The pass rush weight lane (2026-12-20: no weight term in an edge's reach to the passer, an edge's won bull rush walking the tackle back, the tackle's two-gap read 2.7 to 2.2) checked over main 99d6ff6 on 2026-12-20, before it merged.
 
-Changing the lineup during a game (`game/pull.rs`: AI staffs and you) checked over main 73e52dffc on 2026-12-23, before it merged.
+Changing the lineup during a game (`game/pull.rs`: AI staffs and you) checked over main 73e52dffc on 2026-12-23, before it merged. Who starts the week after a benching (`world/qb_job.rs`) added over main a5781b7 on 2026-12-24, before it merged.
 
 Paths are under `crates/afm-engine/src/`. Ratings are 1-99 unless a line says "20" (the 1-20 read against the level, see the quick answers). In a block, w runs from -1 (the blocker has won) to +1 (the defender has shed him). U is a uniform 0-1 draw, N(m, sd) a normal one.
 
@@ -626,8 +626,20 @@ Game day topics 5, 8 and 9 (`game/pull.rs`; the game's side in `game/flow.rs`, "
 - **AI staffs' changes** happen at once. **Yours wait for you**: at a stop the change is an offer (`Pending.offers`) with your men and their day beside it (`Pending.men`). Leave the snap to your staff and it is made; make the call yourself with it still open and he stays in. A stop for a word on the sideline also comes for an offer. An assistant's offers and lineup are the men he coaches (`Control::coaches`); the head coach decides on the others. A game you hand over plays exactly as it would without you.
 - **On the record**: every change is on the game (`GameStats.subs`) with why, the snap, how much he had earned it (`Today::earned`) and when he came back. What it does to him after the game is in [people.md](people.md), "A benching during a game".
 - **Against real** (`pull_check`, `data/real-world/pulls.json`): on the clubs of a built world (seed 661, 4,000 games) an NFL staff changes a healthy quarterback in a live game (its chance to win between 2% and 98%) in 0.95% of team games (real 0.85%), behind 91% of the time (91%), by 8 points on average (10), after 19 dropbacks (19) worth -9.9 expected points (-5.7), and 55% of the changes come from halftime to the end of the third quarter (57%). FBS 4.5% (real between 2.7% and 8.5%; 4% taken) and 21% of team games with two passers of five dropbacks (19%); high school 2.3%, no real count. NFL starters benched for their play: corners 0.96% of their games, safeties 0.57%, tackles 0.54%, receivers and inside linemen 0.34%, linebackers 0.29% (the real upper bounds 1.9%, 1.2%, 0.7%, 0.9%, 0.7% and 0.9%); FBS about twice as often, with no real count. A lead back who loses the ball never carries again in 10% of games (7.6%) and misses the next series in 34% (33%).
+- **The next game**: the staff that pulled its quarterback decides who has the job: see "Who starts the week after a benching" below.
 - Every draw is keyed to the game and the man, so a game nobody is pulled in plays exactly as before.
 - A hurt punt returner no longer keeps returning punts: the next return man, receiver or corner who can go does (`Side::punt_man`).
+
+### Who starts the week after a benching
+
+`world/qb_job.rs`, at every level, sizes proposed, not confirmed. Before it a staff ordered its quarterbacks each week by rating and practice alone, so nothing that happened in the game reached the choice and the man who was pulled always started again.
+
+- **When** (`after_game`): after each game with the play log's detail kept. Only a healthy quarterback pulled for his play whose change stood to the end counts (`day`); two changes in one game run from the starter to the last man in.
+- **The choice** (`chance`): a logistic chance that the new man has the job: 2.3, less 0.7 x the natural log of the old man's starts this season, 0.08 x the new man's expected points in relief (weighed against 20 dropbacks), +0.2 if he has started this season, +0.5 for a win, less 0.06 x the rating points the old man is better by as this head coach reads the gap (a better game manager reads it closer).
+- **What the job is** (`World::qb_jobs`, `holder`): the man with it is first at quarterback in the next game, in practice and on an NFL club's depth chart (`apply`, `pro::order_depth`), whatever the ratings say. It ends when he is pulled himself and the staff goes the other way, when he misses a game hurt, when a beaten club gives its young quarterback the job (`rest::start_young`) and with the season.
+- **Your team**: an order you set at quarterback always stands (`your_order`), and your staff only tells you in the news who it would start. Without one your staff decides as any other does, and you can change it on the depth chart.
+- **Against real** (`pull_check`, `pulls.json`, `next_start`): on the NFL clubs of a built world (seed 661, 4,000 games, the old man starting every game so far) the new man has the job next week 86% of the time behind a man with up to two starts, 72% with three to six and 59% with seven or more (real 88%, 71%, 59%; 74% of real changes in all, since real pulled men have often started only a few). FBS 86%, 75% and 63%, high school 87%, 76% and 69%: real FBS counts 68%, 60% and 45%, a floor, since without injury reports it holds only old men who threw again that season. Once he has it an NFL man starts again in 140 of 148 weeks healthy and not pulled; here in all of them.
+- A world where nobody is pulled plays exactly as before.
 
 ## Momentum
 

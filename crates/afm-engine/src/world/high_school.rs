@@ -68,6 +68,10 @@ pub struct HsSeason {
     /// boy (infractions lane IF7): the wins above are without them.
     #[serde(default)]
     pub vacated: u32,
+    /// Its association closed the playoffs to it that season
+    /// (`association::Held::banned`). False in an older file.
+    #[serde(default)]
+    pub closed: bool,
 }
 
 /// A high school season's unit totals (C42), compact: engine games only.
@@ -161,7 +165,7 @@ impl HighSchool {
 
 /// A pass share from a season's attempts and carries (none without plays).
 pub fn pass_share_of(att: f64, carries: f64) -> Option<f32> {
-    (att + carries > 0.0).then(|| (att / (att + carries)) as f32)
+    (att + carries > 0.0).then_some((att / (att + carries)) as f32)
 }
 
 /// How a state's transfer rule treats a transfer without a family move: the
