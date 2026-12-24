@@ -1191,7 +1191,8 @@ pub(crate) fn terms_for(w: &World, i: usize, o: &Offer, start: i32) -> money::Te
 pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: money::Kind, why: &str) {
     let year = w.year;
     let terms = terms_for(w, i, o, year);
-    let deal = money::build(o.team, kind, year, &terms);
+    let mut deal = money::build(o.team, kind, year, &terms);
+    super::pay::in_season(w, &mut deal, d);
     let t = o.team;
     let name = w.nfl[t].name;
     let apy = deal.apy();
@@ -1201,6 +1202,7 @@ pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: mone
     }
     let (former, accrued) = w.people[i].pro.as_ref().map_or((None, 0), |c| (c.former.filter(|_| c.expired), c.accrued));
     super::settle_ended(w, i);
+    super::pay::replaced(w, i, d);
     let p = &mut w.people[i];
     let c = p.pro.as_mut().unwrap();
     let new = c.teams.last() != Some(&t);
@@ -2360,6 +2362,9 @@ pub(crate) fn extend(w: &mut World, i: usize, o: &Offer, d: Date) {
         });
     let start = if tagged { year } else { year + 1 };
     let terms = terms_for(w, i, o, start);
+    if tagged {
+        super::pay::replaced(w, i, d);
+    }
     let mut new = money::build(o.team, money::Kind::Extension, start, &terms);
     let name = w.nfl[o.team].name;
     let p = &mut w.people[i];
@@ -2387,6 +2392,8 @@ pub(crate) fn extend(w: &mut World, i: usize, o: &Offer, d: Date) {
     years.append(&mut new.years);
     new.years = years;
     new.option = old.option;
+    // This year goes on as it was: what it has paid is paid.
+    new.paid = old.paid;
     let apy = o.apy;
     c.contract = Some(new);
     c.paid = true;
@@ -3103,7 +3110,7 @@ pub(crate) fn futures(w: &mut World, d: Date, teams: &[usize]) {
         for i in squad {
             let keep = grade(w, t, i) >= 58.0 && w.people[i].player.age <= 28;
             if keep {
-                future_deal(w, i, t, year);
+                future_deal(w, i, t, year, d);
                 signed += 1;
             } else {
                 release_with(w, i, d, "his practice squad deal ended", false, false, DeadWhy::Released);
@@ -3125,14 +3132,15 @@ pub(crate) fn futures(w: &mut World, d: Date, teams: &[usize]) {
             if w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent) {
                 let c = w.people[i].pro.as_mut().unwrap();
                 c.team = None;
-                future_deal(w, i, t, year);
+                future_deal(w, i, t, year, d);
             }
         }
     }
-    let _ = d;
 }
 
-fn future_deal(w: &mut World, i: usize, t: usize, year: i32) {
+fn future_deal(w: &mut World, i: usize, t: usize, year: i32, d: Date) {
+    // His squad season is paid: it stays on this year's books.
+    super::pay::replaced(w, i, d);
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
     let deal =
         money::build(t, money::Kind::Future, year + 1, &money::Terms::flat(1, money::minimum(year + 1, credited)));
@@ -3249,6 +3257,7 @@ pub(crate) fn claims(w: &mut World, d: Date) {
             if let (Some(k), Some(f)) = (c.contract.take(), from) {
                 let owed = k.guaranteed_left(year, d);
                 w.clubs[f].add_dead(year, owed, w.people[i].player.id, DeadWhy::Waived);
+                super::pay::owe(w, i, f, &k, d);
             }
             // Cut for the club's practice squad: he signs with it.
             if let Some(f) = w.people[i].pro.as_mut().unwrap().squad_for.take() {
@@ -3383,7 +3392,7 @@ fn club_claim(w: &World, t: usize, i: usize, limit: usize, d: Date) -> Option<Op
 pub(crate) fn wanted(w: &World, i: usize, but: usize) -> Option<usize> {
     let (year, d) = (w.year, w.today);
     let limit = super::roster_limit(w, d);
-    let pay = money::minimum(year, w.people[i].pro.as_ref()?.credited);
+    let pay = money::minimum(year, w.people[i].pro.as_ref()?.credited) * super::pay::share_left(w, d);
     (0..w.clubs.len())
         .filter(|&t| t != but && crate::world::franchise::active_in(w, t, year))
         .filter(|&t| club_takes(w, t, i, limit, d, pay).is_some())
@@ -3518,27 +3527,27 @@ pub(crate) fn waiver_order(w: &World, d: Date) -> Vec<usize> {
 /// next year's cap credit; earned unlikely incentives are charged to it.
 pub(crate) fn settle_incentives(w: &mut World) {
     let year = w.year;
-    let games = if year >= 2021 { 17.0 } else { 16.0 };
     for i in 0..w.people.len() {
         let Some(c) = w.people[i].pro.as_ref() else { continue };
         let Some(t) = c.team else { continue };
         let Some(k) = c.contract.as_ref() else { continue };
         let Some(y) = k.year(year).copied() else { continue };
         let s = c.seasons.iter().find(|s| s.year == year);
-        let played = s.map_or(0, |s| s.games) as f64;
         let starts = s.map_or(0, |s| s.starts);
         let bowl = s.is_some_and(|s| s.pro_bowl);
         let mut charge = 0.0;
+        // Every incentive he earned is paid to him, not only charged.
+        let mut paid = 0.0;
         if y.per_game > 0.0 {
-            charge -= y.per_game * (1.0 - played / games).max(0.0);
+            charge -= (y.per_game - k.paid_in(year).per_game).max(0.0);
         }
         if y.nltbe > 0.0 && (starts >= 12 || bowl) {
             charge += y.nltbe;
+            paid += y.nltbe;
         }
         // Incentives with terms (lane N2): judged on their own term. An
         // earned unlikely one is paid and charged to next year's cap; an
         // unearned likely one comes back as a credit.
-        let mut paid = 0.0;
         let mut earned: Vec<(usize, bool)> = Vec::new();
         let id = w.people[i].player.id;
         for (j, inc) in k.clauses.iter().enumerate().filter(|(_, x)| x.year == year && x.earned.is_none()) {
@@ -3562,10 +3571,8 @@ pub(crate) fn settle_incentives(w: &mut World) {
                     k.clauses[j].earned = Some(met);
                 }
             }
-            if let Some(s) = c.seasons.iter_mut().find(|s| s.year == year) {
-                s.pay += paid;
-            }
         }
+        super::pay::book(w, i, t, paid);
         if charge != 0.0 {
             let player = w.people[i].player.id;
             w.clubs[t].dead.push(DeadCharge { year: year + 1, amount: charge, player, why: DeadWhy::Incentives });
@@ -3593,6 +3600,7 @@ pub(crate) fn cash_floor(w: &mut World, d: Date) {
             continue;
         }
         w.market.year_mut(year).floor_paid += short;
+        super::pay::share_out(w, t, short);
         let name = w.nfl[t].name;
         post(
             w,

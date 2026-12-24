@@ -122,12 +122,13 @@ fn nfl(w: &World, t: usize, args: &Value) -> Reply {
         let (dj, dj2) = k.dead_if_cut(year, today, true);
         // A trade leaves the bonus still to count here (`trades::kept_bonus`):
         // all of it this year, or this year's share now and the rest next
-        // year once June 1 has passed; the salary and its guarantees go
-        // with him.
+        // year once June 1 has passed; the salary to come and its guarantees
+        // go with him, the pay he has had this year stays.
         let share =
             |pick: &dyn Fn(i32) -> bool| k.years.iter().filter(|x| pick(x.year)).map(|x| x.proration).sum::<f64>();
-        let (trade_now, trade_later) =
+        let (kept, trade_later) =
             if split { (share(&|y| y == year), share(&|y| y > year)) } else { (share(&|y| y >= year), 0.0) };
+        let trade_now = kept + k.paid_in(year).pay();
         let mut moves = vec![
             json!({ "k": "Cut now", "saves": k.cut_savings(year, today, split).round(), "now": dead_now.round(), "later": dead_later.round() }),
         ];
