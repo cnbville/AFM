@@ -12,7 +12,7 @@ use crate::world::{Stage, World};
 
 /// The tiny college seat with recruits at the schools of one state (the
 /// one with the most coached schools), as lane G3's tests set it.
-fn college() -> (World, usize, Vec<usize>) {
+pub(super) fn college() -> (World, usize, Vec<usize>) {
     let mut w = super::legacy::seat("college");
     let prog = w.seat.and_then(|s| s.program).unwrap();
     let mut by_state = vec![0usize; 51];
@@ -159,9 +159,13 @@ fn a_clinic_you_hand_on_is_your_coordinators_line() {
     }
 }
 
-#[test]
-fn a_school_visit_goes_stop_by_stop_and_the_road_knows_it() {
+/// A school on your road today, its visit set and not opened; with `open_job`
+/// nobody holds its head job. Returns the meeting and you.
+pub(super) fn school_visit(open_job: bool) -> (World, u32, usize) {
     let (mut w, prog, schools) = college();
+    if open_job {
+        w.high_schools[schools[0]].coach = None;
+    }
     let me = scenes::you(&w).expect("your coach");
     // A Tuesday in the January contact period.
     let d = Date::ymd(2026, 1, 13);
@@ -197,6 +201,36 @@ fn a_school_visit_goes_stop_by_stop_and_the_road_knows_it() {
         donor: None,
     };
     let id = scenes::start(&mut w, prog, Kind::SchoolVisit, &slot).expect("a school on your road");
+    (w, id, me)
+}
+
+/// The spring game on today's date, with recruits in the stands.
+pub(super) fn spring_game(w: &mut World, prog: usize) -> u32 {
+    let d = w.today;
+    let slot = Slot {
+        date: d,
+        minute: 13 * 60,
+        kind: SlotKind::SpringGame,
+        title: "The spring game".into(),
+        reason: String::new(),
+        yours: true,
+        man: None,
+        who: None,
+        school: None,
+        line: None,
+        donor: None,
+    };
+    let kids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(4).collect();
+    for i in kids {
+        w.people[i].cal.visits.push((prog, d, crate::world::Visit::Unofficial));
+    }
+    scenes::start(w, prog, Kind::SpringGame, &slot).expect("the spring game")
+}
+
+#[test]
+fn a_school_visit_goes_stop_by_stop_and_the_road_knows_it() {
+    let (mut w, id, me) = school_visit(false);
+    let d = w.today;
     let s = fscene::open(&mut w, id).unwrap();
     let st = scenes::state(&s);
     let school = st.school.expect("the school") as usize;

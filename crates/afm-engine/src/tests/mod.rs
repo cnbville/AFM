@@ -196,6 +196,7 @@ mod one_on_ones;
 mod one_store;
 mod one_talk;
 mod open_combines;
+mod open_talks;
 mod outside_talks;
 mod overtime;
 mod paid_memo;
