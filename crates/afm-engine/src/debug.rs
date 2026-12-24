@@ -158,6 +158,48 @@ pub fn star_rating(class: i32) -> Option<StarRating> {
     STARS.lock().unwrap().iter().find(|x| x.0 == class).cloned()
 }
 
+/// One signing with two offers or more, read on the offers as they stood that
+/// morning (`family_split`): how far he and his family were apart. Only
+/// reads; off unless a tool turns it on with [`keep_family_reads`].
+#[derive(Clone, Copy, Debug)]
+pub struct FamilyRead {
+    pub year: i32,
+    pub person: u32,
+    pub decider: crate::world::background::Decider,
+    /// How much his family's word counts.
+    pub word: f32,
+    pub offers: usize,
+    /// He and his family put different schools first.
+    pub apart: bool,
+    /// And each would mind the other's by more than a signing's own line.
+    pub split: bool,
+    /// He signed where his family would and he wouldn't.
+    pub steered: bool,
+    /// He signed in his home state.
+    pub in_state: bool,
+}
+
+static FAMILY_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static FAMILY: std::sync::Mutex<Vec<FamilyRead>> = std::sync::Mutex::new(Vec::new());
+
+/// Keep every signing's family read from now on.
+pub fn keep_family_reads(on: bool) {
+    FAMILY_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn family_wanted() -> bool {
+    FAMILY_ON.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn capture_family(rows: Vec<FamilyRead>) {
+    FAMILY.lock().unwrap().extend(rows);
+}
+
+/// The reads kept so far.
+pub fn family_reads() -> Vec<FamilyRead> {
+    FAMILY.lock().unwrap().clone()
+}
+
 /// A world player's hidden reads (the world reader, lane R2): how visible
 /// he is to recruiters, his grades' trend, and the role he left when he
 /// transferred.
@@ -294,6 +336,53 @@ pub fn before_f3(on: bool) {
 /// for a before and after on one build.
 pub fn no_elsewhere(on: bool) {
     crate::world::elsewhere::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The class plans as they were before a staff expected to lose starters
+/// (`world::who_leaves`), for a before and after on one build.
+pub fn starters_stay(on: bool) {
+    crate::world::who_leaves::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The class plans as they were before a head coach's habit held January
+/// places for transfers (`world::transfer_habit`), for a before and after on
+/// one build.
+pub fn no_transfer_habit(on: bool) {
+    crate::world::transfer_habit::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Each program's plan for the next class today: (places, those kept for the
+/// winter window's transfers, the mean level asked of a recruit there).
+pub fn planned_places(w: &World) -> Vec<(usize, usize, Option<f64>)> {
+    rec::planned_places(w)
+}
+
+/// Each college man's chance to enter the winter window ahead as his staff's
+/// class plan counts it today: (his index, the chance).
+pub fn portal_reads(w: &World) -> Vec<(usize, f64)> {
+    rec::portal_reads(w)
+}
+
+/// Each college man's chance to enter the winter window ahead, as the
+/// portal would draw him today, which no staff holds: (his index, the
+/// chance). Before fall camp, only the FBS starters'.
+pub fn portal_truth(w: &World) -> Vec<(usize, f64)> {
+    crate::world::stay_read::chances(w, w.year).into_iter().filter_map(|(i, x)| Some((i, x?))).collect()
+}
+
+/// The places under program `j`'s limit in `season` its men still looking
+/// for a school in the portal take on today's books.
+pub fn places_looking(w: &World, j: usize, season: i32) -> usize {
+    let prog = &w.programs[j];
+    let whole = crate::world::ncaa::whole_roster_limit(prog, season);
+    let men = prog.roster.iter().map(|&i| &w.people[i]);
+    men.filter(|p| p.cal.portal.is_some() && crate::world::counts::takes_a_place(p, whole, season)).count()
+}
+
+/// His lean times the window's flow, as it stands: what the window drew on
+/// once it has opened.
+pub fn portal_drew(w: &World, i: usize) -> f64 {
+    (w.people[i].cal.lean * rec::era_factor(w.year, w.changes.rules(w.year).transfer)).min(1.0)
 }
 
 /// What waits elsewhere for one FBS starter on the winter window's day.
@@ -760,6 +849,53 @@ fn cfp_season(w: &World, cs: &crate::world::college::CollegeSeason) -> String {
 /// (`recruiting::academy_applicant`), for trial tools.
 pub fn academy_applicant(p: &crate::world::Person) -> bool {
     crate::world::recruiting::academy_applicant(p)
+}
+
+/// One player as `life_check` reads him: what weighs on him at home and how
+/// far home is.
+pub struct LifeRow {
+    pub id: u32,
+    pub stage: crate::world::Stage,
+    /// His college and its division.
+    pub college: Option<(usize, crate::world::data::Division)>,
+    pub class_of: i32,
+    pub news: crate::world::background::HomeNews,
+    pub news_on: crate::calendar::Date,
+    /// Miles from home to his college (or his boarding school).
+    pub miles: Option<f64>,
+    /// Why he is in the portal, from the day he enters.
+    pub portal: Option<&'static str>,
+}
+
+/// Every high school, prep and college player.
+pub fn life_rows(w: &World) -> Vec<LifeRow> {
+    use crate::world::Stage;
+    w.people
+        .iter()
+        .filter(|p| matches!(p.stage, Stage::HighSchool | Stage::PrepSchool | Stage::College))
+        .map(|p| LifeRow {
+            id: p.player.id,
+            stage: p.stage,
+            college: p.college.filter(|_| p.stage == Stage::College).map(|c| (c, w.programs[c].division)),
+            class_of: p.class_of,
+            news: p.bg.news,
+            news_on: p.bg.news_on,
+            miles: crate::world::folk::life::miles_from_home(w, p),
+            portal: p.cal.portal.filter(|e| e.entered <= w.today).map(|e| e.why),
+        })
+        .collect()
+}
+
+/// The weekly life pass alone, every Thursday of a year from today
+/// (`life_check cost`): what it costs a full-size world.
+pub fn life_year(w: &mut World) {
+    use crate::calendar::Weekday;
+    for _ in 0..365 {
+        w.today = w.today.add(1);
+        if w.today.weekday() == Weekday::Thu {
+            crate::world::folk::life::players_week(w, w.today);
+        }
+    }
 }
 
 /// A club's cut ranking as its staff sees it (`pro::cut_scores`), best

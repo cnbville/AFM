@@ -77,6 +77,9 @@ pub(super) fn opened(w: &mut World, c: u32) {
     let sits = yours::yours(w, c).and_then(|y| y.interview);
     let next = match at {
         _ if !plays => "The people who run the program answer it.".to_string(),
+        Org::Program(_) if sits.is_none() => {
+            "It asks in writing, through the compliance office. What you tell the staff is yours to say.".to_string()
+        }
         Org::Program(_) => {
             let day =
                 sits.map_or(String::new(), |d| format!(" Its investigator sits down with you on {}.", date_words(d)));
@@ -136,22 +139,30 @@ pub(super) fn noticed(w: &mut World, c: u32) {
     let at = w.infractions.cases[c as usize].at;
     let what = yours::case_words(w, c);
     let plays = yours::plays(w, c);
-    let text = "The NCAA's notice of allegations came in".to_string();
-    let note = if plays {
+    let commission = super::commission_seat::its(w, c);
+    let (title, text, says) = if commission {
+        (
+            "The Commission's finding",
+            "The College Sports Commission's finding came in",
+            format!("The College Sports Commission's finding came in today. It says it can prove {what}."),
+        )
+    } else {
+        (
+            "The notice of allegations",
+            "The NCAA's notice of allegations came in",
+            format!("The NCAA's notice of allegations came in today. It charges the program over {what}."),
+        )
+    };
+    let note = if plays && commission {
+        "Accept it or take it to the neutral arbiter: the pick is yours."
+    } else if plays {
         "Agree to the facts or contest them at a hearing: the path is yours to pick."
     } else {
         "The school answers it."
     };
-    let l = letter(
-        office(at),
-        "The notice of allegations",
-        vec![
-            format!("The NCAA's notice of allegations came in today. It charges the program over {what}."),
-            note.into(),
-        ],
-    );
+    let l = letter(office(at), title, vec![says, note.into()]);
     let weight = if plays { Weight::Stop } else { Weight::Letter };
-    tell(w, format!("case:{c}:notice"), at, weight, text, note, l);
+    tell(w, format!("case:{c}:notice"), at, weight, text.to_string(), note, l);
 }
 
 /// It closed with nothing to rule on, from the step it was at. A slip's

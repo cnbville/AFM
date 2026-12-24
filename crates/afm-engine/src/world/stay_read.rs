@@ -21,6 +21,9 @@
 //! - trust in his current head coach, his mood today;
 //! - his bonds with his head coach and position coach, and being passed
 //!   over at camp for the coach's guy (coach and player bonds, 2026-11-17);
+//! - bad news from home (a sick parent, a death, homesickness) by how far
+//!   home is: it pushes a man far off and holds one near it (gap 10,
+//!   2026-12-23);
 //! - his NIL pay against the going rate at his level: an underpaid man
 //!   leans out, a well-paid one who wants out may stay for the money.
 //!
@@ -78,10 +81,17 @@ pub(crate) const LIMIT: &str = "the day's read held at its limit";
 /// The college sports law (`sports_act`): his free transfer is used, so
 /// he'd sit his first season anywhere at his level.
 pub(crate) const WOULD_SIT: &str = "would sit out a season after another transfer";
+/// Bad news from home (`Background::news`): what it does to him by how far
+/// from home he is.
+const ILL_FAR: &str = "a sick parent back home";
+const ILL_NEAR: &str = "close to home with a sick parent";
+const LOSS_FAR: &str = "far from his family after a loss";
+const LOSS_NEAR: &str = "near his family after a loss";
+const MISSES_HOME: &str = "homesick";
 pub(crate) const LEVEL: &str = "against every player's read at his level";
 
 /// Every lean event the day's read writes.
-const READS: [&str; 23] = [
+const READS: [&str; 28] = [
     READ_UNDO,
     OLD_ROLE_HALF,
     YOUR_WORD,
@@ -105,6 +115,11 @@ const READS: [&str; 23] = [
     WOULD_SIT,
     MORE_MONEY,
     BIGGER_STAGE,
+    ILL_FAR,
+    ILL_NEAR,
+    LOSS_FAR,
+    LOSS_NEAR,
+    MISSES_HOME,
 ];
 
 /// Whether a lean event belongs to the day's read.
@@ -132,6 +147,40 @@ const UNDERPAID_PUSH: f64 = 0.2;
 /// keep Darian Mensah, January 2026), so it is a cost to leaving, not a
 /// lock (proposed, not confirmed).
 const CONTRACT_HOLD: f64 = 0.2;
+
+/// Bad news from home by the distance to it: the push on a man a long way
+/// off, and what being next door to it takes off that. A sick parent pushes
+/// a far man out by half and holds a near one by 15%; a death by 20% and
+/// 10%; homesickness only pushes. Each scales with how much home means to
+/// him. Proposed, not confirmed (NCAA, May 2022: 27% of the male athletes
+/// who weighed the portal named family or personal reasons).
+const ILL: (f64, f64) = (0.5, 0.65);
+const LOSS: (f64, f64) = (0.2, 0.3);
+const HOMESICK: (f64, f64) = (0.5, 0.5);
+
+/// What the news from home does to his lean here, and in what words: None
+/// when nothing weighs on him, or nothing worth a word.
+pub(crate) fn from_home(w: &World, i: usize) -> Option<(&'static str, f64)> {
+    use super::background::HomeNews;
+    let p = &w.people[i];
+    let ((push, back), far, near) = match p.bg.news {
+        HomeNews::ParentIll => (ILL, ILL_FAR, ILL_NEAR),
+        HomeNews::Death => (LOSS, LOSS_FAR, LOSS_NEAR),
+        HomeNews::Homesick => (HOMESICK, MISSES_HOME, MISSES_HOME),
+        // A lost job weighs on his money, not on where he is.
+        HomeNews::JobLoss | HomeNews::None => return None,
+    };
+    let close = super::recruiting::closeness(super::folk::life::miles_from_home(w, p)?);
+    let want = (6.0 * p.family.own_wants.close_to_home).clamp(0.5, 1.6);
+    let f = 1.0 + want * (push - back * close);
+    ((f - 1.0).abs() > 0.01).then_some((if f > 1.0 { far } else { near }, f))
+}
+
+/// The share of his lean the news from home put there, at his last read: a
+/// man leaves for his family that often when he goes (`Why::Home`).
+pub(crate) fn home_share(p: &super::Person) -> f64 {
+    last_read(p).find(|e| [ILL_FAR, LOSS_FAR, MISSES_HOME].contains(&e.0)).map_or(0.0, |e| (1.0 - 1.0 / e.1).max(0.0))
+}
 
 /// His place next fall as he guesses it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -175,6 +224,11 @@ pub(crate) struct Ctx {
     /// deals (`front_office::college::next_year_pay`), by id. Empty when
     /// the desk doesn't pay a program of yours.
     next_deal: HashMap<u32, f64>,
+    /// What a starter will hold once his school has offered him what keeps
+    /// him, by id, for a read made before the window (`chances`): it makes
+    /// that offer the day it opens (`nil_bid::keep_offers`). Empty in the
+    /// window's own read, which finds the offers made.
+    keeps: HashMap<u32, super::nil_bid::Held>,
     /// Level only this division (your staff's read of your own players,
     /// sanity check J1): its level is the same number, worked out without
     /// every other division's reads. None levels them all.
@@ -200,6 +254,11 @@ fn role_key(r: Option<PlayingTime>) -> u8 {
 }
 
 impl Ctx {
+    /// His school's offer to keep him and the deal he holds for next year.
+    fn held(&self, p: &super::Person) -> super::nil_bid::Held {
+        self.keeps.get(&p.player.id).copied().unwrap_or((p.cal.nil_keep, p.cal.nil_deal))
+    }
+
     pub(crate) fn new(w: &World, label: i32) -> Ctx {
         Ctx::build(w, label, None)
     }
@@ -257,6 +316,7 @@ impl Ctx {
             level: HashMap::new(),
             ai,
             next_deal,
+            keeps: HashMap::new(),
             only,
             board: OnceLock::new(),
         };
@@ -497,7 +557,7 @@ fn weighed(w: &World, ctx: &Ctx, i: usize, parts: &[(&'static str, f64)]) -> Opt
         return None;
     }
     let board = ctx.board.get_or_init(|| elsewhere::Board::new(w, ctx.label));
-    let best = elsewhere::best(w, board, ctx.label, i, money_next(w, ctx, i))?;
+    let best = elsewhere::best(w, board, ctx.label, i, (money_next(w, ctx, i), buyout_next(ctx, p)))?;
     let read: f64 = parts.iter().filter(|x| FELT.contains(&x.0)).map(|x| x.1).product();
     let (mut lean, mut since) = (p.cal.lean, 1.0);
     for e in &p.cal.lean_events {
@@ -533,6 +593,54 @@ pub(crate) fn elsewhere_rows(w: &World, label: i32) -> Vec<crate::debug::Elsewhe
         .collect()
 }
 
+/// Every college man with a season left after `label` and his chance to
+/// enter its winter window, as that window would draw him from today
+/// (`recruiting::portal_open`): his lean, with the day's read of it at FBS.
+/// Before fall camp nobody's lean is this season's yet: an FBS starter is his
+/// role's own rate and what waits elsewhere, and there is none to give for
+/// anyone else. For his staff's class plan (`who_leaves`), which sees it only
+/// through its own eye. In roster order.
+pub(crate) fn chances(w: &World, label: i32) -> Vec<(usize, Option<f64>)> {
+    let men: Vec<usize> = (0..w.programs.len())
+        .flat_map(|j| w.programs[j].roster.iter().map(move |&i| (j, i)))
+        .filter(|&(j, i)| {
+            let (p, prog) = (&w.people[i], &w.programs[j]);
+            p.stage == Stage::College
+                && p.college == Some(j)
+                && prog.division != Division::JUCO
+                && !super::ncaa::service_academy(prog)
+                && p.cal.portal.is_none()
+                && p.cut_here().is_none()
+                && p.cal.declare_plan != Some(true)
+                && !super::college::no_season_left(p, prog.division, label)
+        })
+        .map(|x| x.1)
+        .collect();
+    let fbs = |i: usize| w.people[i].college.is_some_and(|j| w.programs[j].division == Division::FBS);
+    let starts = |i: usize| w.people[i].last_role == Some(PlayingTime::Starter);
+    let mut ctx = Ctx::of_division(w, label, Division::FBS);
+    let top: Vec<usize> = men.iter().copied().filter(|&i| fbs(i) && starts(i)).collect();
+    ctx.keeps = super::nil_bid::keeps_ahead(w, &top);
+    let camp = w.today >= w.dates.fall_camp;
+    let era = super::recruiting::era_factor(label, w.changes.rules(label).transfer);
+    men.into_par_iter()
+        .map(|i| {
+            let p = &w.people[i];
+            let chance = if camp {
+                Some(if fbs(i) { lean_if(w, &ctx, i, &What::NOW) } else { p.cal.lean } * era)
+            } else if fbs(i) && starts(i) {
+                let board = ctx.board.get_or_init(|| elsewhere::Board::new(w, label));
+                let here = (money_next(w, &ctx, i), buyout_next(&ctx, p));
+                let away = elsewhere::best(w, board, label, i, here).map_or(0.0, |b| b.chance());
+                Some(base(PlayingTime::Starter) * era + away)
+            } else {
+                None
+            };
+            (i, chance.map(|x| x.clamp(0.0, 1.0)))
+        })
+        .collect()
+}
+
 /// How far his days here move what waits elsewhere (proposed, not
 /// confirmed): never closed, never more than twice.
 const FELT_MIN: f64 = 0.2;
@@ -549,17 +657,23 @@ const FELT_MAX: f64 = 2.0;
 fn money_next(w: &World, ctx: &Ctx, i: usize) -> f64 {
     let p = &w.people[i];
     let year = super::nil_bid::deal_year(w.today);
+    let (keep, deal) = ctx.held(p);
     let base = match ctx.next_deal.get(&p.player.id) {
         Some(&x) if p.college == ctx.mine => x,
         // Once his school has made its offer, last year's one-year money is
         // over: the offer is what it says he is worth.
         _ => {
-            let deal = p.cal.nil_deal.filter(|d| d.pays(year)).map_or(0.0, |d| d.amount);
-            if p.cal.nil_keep.is_some() { deal } else { deal.max(p.nil_paid()) }
+            let next = deal.filter(|d| d.pays(year)).map_or(0.0, |d| d.amount);
+            if keep.is_some() { next } else { next.max(p.nil_paid()) }
         }
     };
-    let keep = p.cal.nil_keep.map_or(0.0, |k| k.0);
-    base.max(keep).max(p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.amount))
+    base.max(keep.map_or(0.0, |k| k.0)).max(deal.filter(|d| d.contract()).map_or(0.0, |d| d.amount))
+}
+
+/// What leaving would cost him, or the school that takes him, on the deal he
+/// holds for next year (item 12).
+fn buyout_next(ctx: &Ctx, p: &super::Person) -> f64 {
+    ctx.held(p).1.map_or(0.0, |d| d.buyout())
 }
 
 /// The read's own parts, before levelling and the limit.
@@ -658,6 +772,8 @@ fn raw(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'static str, f64)> 
     if (f - 1.0).abs() > 0.01 {
         parts.push((if f < 1.0 { HAPPY } else { UNHAPPY }, f));
     }
+    // 9: what is going on at home, and how far it is.
+    parts.extend(from_home(w, i));
     // 10: NIL against the going rate at his level. A well-paid man stays
     // for the money only if he wants out for other reasons (Cain: "if they
     // have reasons to stay, don't add more NIL on top of it").
@@ -671,10 +787,10 @@ fn raw(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'static str, f64)> 
         // His school's keep-him offer is his money now (the new NIL scheme,
         // item 9); a richer school's top bid well past it pulls him out as
         // being underpaid does (proposed, not confirmed: past 1.5 times).
-        let rival = p.cal.nil_keep.map_or(0.0, |k| k.1);
+        let rival = ctx.held(p).0.map_or(0.0, |k| k.1);
         // A multi-year deal is his money now; a school taking him pays its
         // buyout out of what it would give him (item 12).
-        let buyout = p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.buyout());
+        let buyout = buyout_next(ctx, p);
         let money = money_next(w, ctx, i);
         if money < 0.5 * rate || rival - buyout > 1.5 * money.max(1.0) {
             parts.push((UNDERPAID, 1.0 + UNDERPAID_PUSH * m));
@@ -704,6 +820,9 @@ pub(crate) fn apply(p: &mut super::Person, date: Date, parts: &[(&'static str, f
         p.cal.lean *= f;
         p.cal.lean_events.push((date, why, f));
     }
+    // A year's events run to about 60 a man, so a list that doubles its room
+    // kept a third of it empty for every college player in the country.
+    p.cal.lean_events.shrink_to_fit();
 }
 
 /// The parts of the read written last (sanity check J1: your staff's read
@@ -735,7 +854,11 @@ pub(crate) fn read_all(w: &mut World, label: i32) {
     let today = w.today;
     let wr: &World = w;
     let men: Vec<usize> = readable(wr).collect();
+    // Every starter weighs every school's room (`elsewhere::best`): read
+    // each room's men once while the world stands still.
+    let paid = super::recruiting::PaidScope::open(wr);
     let reads: Vec<(usize, Vec<(&'static str, f64)>)> = men.into_par_iter().map(|i| (i, read(wr, &ctx, i))).collect();
+    drop(paid);
     for (i, parts) in reads {
         apply(&mut w.people[i], today, &parts);
     }

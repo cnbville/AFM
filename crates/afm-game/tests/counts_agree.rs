@@ -14,6 +14,7 @@ use afm_engine::world::World;
 use afm_engine::world::counts;
 use afm_engine::world::folk::Team;
 use afm_engine::world::front_office::college as desk;
+use afm_engine::world::under_limit;
 use afm_game::Game;
 use serde_json::{Value, json};
 
@@ -112,6 +113,26 @@ fn agree(g: &mut Game) -> Truth {
     if !s["next"].is_null() {
         assert_eq!(n(&s["next"]["n"]), t.next.used, "{when}: the cap board's places next fall");
     }
+
+    // The roster count against the limit: one number and one sentence on
+    // every page that shows it, and the page behind it adds up to it.
+    let w = g.world.as_ref().unwrap();
+    let head = under_limit::headline(w, j);
+    let words = under_limit::standing(&head, under_limit::limit(w, j, head.season).rule);
+    let count = ok(g, "roster_count", json!({}));
+    for (page, c) in [
+        ("the Squad", &squad["head"]),
+        ("the portal desk", &portal["counts"]["head"]),
+        ("the cap board", &s["places"]),
+        ("the recruiting board", &ok(g, "recruit_board", json!({}))["class"]["roster"]),
+        ("the walk-on desk", &ok(g, "walkons_desk", json!({}))["count"]),
+        ("the Roster count page", &count["count"]),
+    ] {
+        assert_eq!(n(&c["n"]), head.used, "{when}: {page}'s count against the limit");
+        assert_eq!(n(&c["of"]), head.limit, "{when}: {page}'s limit");
+        assert_eq!(c["standing"], json!(words), "{when}: {page}'s words");
+    }
+    println!("{when}: {words}");
 
     // The class signing next: the board, the map, the team page and Home's
     // slide count it with `counts::class`, and its places left with
