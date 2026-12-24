@@ -237,6 +237,19 @@ pub fn class(w: &World) -> Vec<usize> {
     (0..w.people.len()).into_par_iter().with_min_len(4096).filter(|&i| window.holds(w, i)).collect()
 }
 
+/// What a class member's season line reads, as one stamp: the year, the
+/// open season, the stat book's closed seasons, the games booked in the
+/// college season under way and how many of its games are charted (a day's
+/// games are charted from the next day). Draft data keeps each man's line
+/// until it changes, so a new day without games costs nothing.
+pub fn lines_stamp(w: &World) -> (i32, i32, usize, u64) {
+    let games = w.college.as_ref().map_or(0, |c| {
+        let booked: u64 = c.book.values().map(|b| b.games as u64).sum();
+        booked * 100_000 + c.games.iter().filter(|g| g.date < w.today).count() as u64
+    });
+    (w.year, w.tally_open_season(), w.stats.seasons.len(), games)
+}
+
 /// Who can still be in the coming draft today (`class`).
 pub struct Window {
     year: i32,

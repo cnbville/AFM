@@ -9,7 +9,8 @@
 //! The class runs to tens of thousands of men in the fall, so the game
 //! filters, ranks and pages it and the screen gets one page: the boards'
 //! top four each, or 40 rows of the finder. Each man's numbers for a season
-//! are worked out once a clock step and kept (`KEPT`).
+//! are worked out once and kept until a game changes them (`KEPT`,
+//! `public::lines_stamp`).
 //!
 //! `draft_class` takes `season` (a college season; the class stays the
 //! coming draft's), `status` ("", "Declared", "Eligible"), `pos`,
@@ -507,9 +508,9 @@ struct Line {
     vals: Option<Box<[f32]>>,
 }
 
-/// The class's lines for one season, kept for a clock step.
+/// The class's lines for one season, kept until a game changes them.
 struct Kept {
-    key: (usize, i32, u16, i32),
+    key: (usize, i32, (i32, i32, usize, u64)),
     seasons: Vec<i32>,
     season: i32,
     lines: HashMap<u32, Arc<Line>>,
@@ -551,7 +552,7 @@ fn seasons_of(w: &World, year: i32, ids: &HashSet<u32>, now_any: bool) -> Vec<i3
 fn lines_for(w: &World, class: &[usize], year: i32, asked: Option<i32>) -> (Vec<i32>, i32, Vec<Arc<Line>>) {
     let ids: HashSet<u32> = class.iter().map(|&i| w.people[i].player.id).collect();
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
-    let key = (world_key(w), w.today.0, w.played, year);
+    let key = (world_key(w), year, public::lines_stamp(w));
     if kept.as_ref().is_none_or(|k| k.key != key) {
         let now_any = afm_engine::world::marks::season_now(w, Tier::College, None)
             .iter()

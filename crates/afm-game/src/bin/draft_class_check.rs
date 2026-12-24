@@ -182,6 +182,8 @@ fn main() {
     probe(&mut g, "the first morning");
     // The days to look in on, each with its minute (0: the morning).
     let mut stops: Vec<(Date, u16, String)> = vec![
+        (today.add(1), 0, "the next morning (lines kept unless a game came)".into()),
+        (today.add(2), 0, "the morning after".into()),
         (Date::ymd(year, 12, 2), 0, "December".into()),
         (y.declare_deadline, 0, "deadline day, morning".into()),
         (y.declare_deadline.add(1), 0, "the morning after the deadline".into()),
