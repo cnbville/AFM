@@ -60,8 +60,9 @@ const DONOR_LEAST: f64 = 5_000.0;
 const HIDE_LEAST: f64 = 25_000.0;
 /// Whether a staff goes around the cap at all, for an ordinary head coach
 /// under no pressure: one temperament for him at that school, not a new
-/// roll each time.
-const HIDES: f64 = 0.12;
+/// roll each time. Only about one power school in three has a deal of that
+/// size refused in a year, so few of the men who would ever do.
+const HIDES: f64 = 0.3;
 /// Each conference rival who did it in the last year (a staff hears what
 /// its recruits were offered), up to `PUSH_MOST`.
 const RIVAL_PUSH: f64 = 0.15;
