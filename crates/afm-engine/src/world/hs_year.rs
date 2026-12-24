@@ -149,6 +149,19 @@ struct HsAcc {
     s: [i32; HS_STAT_COUNT],
 }
 
+/// How many of his school's games so far a quarterback has been its passer,
+/// by his share of its quarterbacks' passes (a high school season keeps no
+/// starts).
+pub(crate) fn passing_share(w: &World, h: usize, i: usize) -> f64 {
+    let Some(hs) = w.hs_season.as_ref() else { return 0.0 };
+    let line = |j: usize| hs.book.get(&j).filter(|e| e.school == h as u32);
+    let att = |j: usize| line(j).map_or(0, |e| e.s[HsStat::Att as usize]) as f64;
+    let men = w.high_schools[h].roster.iter().filter(|&&j| w.people[j].player.position == Position::QB);
+    let all: f64 = men.map(|&j| att(j)).sum();
+    let r = &hs.results[h];
+    (r.wins + r.losses) as f64 * att(i) / all.max(1.0)
+}
+
 /// The season's lines so far in one state, or every state: (person,
 /// school, position, games, counts), for the Data pages' season in
 /// progress. Only the asked state's lines are copied (memory).
@@ -236,6 +249,8 @@ struct HsPlayed {
     results: Option<(HashMap<u32, crate::results::Man>, HashMap<u32, (usize, Option<super::stories::TeamKey>)>)>,
     /// The men thrown out for a flagrant hit (coach fire, item 4).
     ejected: Vec<crate::game::stats::HitFlag>,
+    /// Each side's quarterbacks, for who has the job after a benching.
+    qbs: [super::qb_job::Day; 2],
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -1656,6 +1671,10 @@ pub(crate) fn squad_team(
         crate::training::seat::sit_hurt(w, &mut team);
         crate::training::seat::prepare(w, &mut team);
     }
+    // The man who took the quarterback's job after a benching.
+    if varsity {
+        super::qb_job::apply(w, super::stories::TeamKey::Hs(h as u32), &mut team);
+    }
     // Line chemistry: upperclassmen up front have played together.
     let line_vets = dressed
         .iter()
@@ -1990,10 +2009,13 @@ fn engine_games(
             });
             let injuries = std::mem::take(&mut r.injuries);
             let ejected = r.stats.hit_flags().into_iter().filter(|f| f.ejected).collect();
+            let qbs = [(0, &home), (1, &away)]
+                .map(|(side, t)| super::qb_job::day(&r.stats, side, &|id| t.plays_quarterback(id)));
             Ok(HsPlayed {
                 results,
                 injuries,
                 ejected,
+                qbs,
                 score: [ha.max(0) as u32, hb.max(0) as u32],
                 team: r.stats.team.clone(),
                 lines,
@@ -2086,6 +2108,10 @@ fn engine_games(
                 &g.ejected,
                 [&[], &[]],
             );
+        }
+        // Who has the quarterback's job after a benching.
+        for (school, qbs) in [h, a].into_iter().zip(&g.qbs) {
+            super::qb_job::after_game(w, super::stories::TeamKey::Hs(school as u32), qbs);
         }
         // The record store's game marks (update 3, lane L20).
         super::marks::hs_game(w, [h, a], g.score, &g.lines, g.neutral);

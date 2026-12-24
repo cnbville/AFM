@@ -1050,6 +1050,9 @@ async function runMove(m, who, at) {
     case "stay_go": return moveMenu(at, "Stay or go: what you tell him", STAY_GO, (v) => moveDo("eval_talk", { id, say: Number(v) }, "Your word is in."));
     case "redshirt": return moveDo("redshirt_set", { id, on: m.on });
     case "cut": return moveDo("college_cut", { id });
+    // Cut player on his page: today, after the season, or his plan.
+    case "cut_player": return cutMenu(m, { id, name }, at);
+    case "cut_season": return moveDo("plan_cut", { id, when: "season" });
     // The same moves on a day of their own (screens/planned.js, lane SS4).
     case "plan_cut": return pmvMenu(at, { id });
     case "plan_release": return pmvMenu(at, { coach: m.coach });
@@ -1127,7 +1130,7 @@ async function depthStep(id, dir) {
 // The moves on a menu, in the order the game gives them.
 function moveItems(moves, who, at) {
   // After the menu's own click has closed it, so a choice it opens stays.
-  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "to_squad", "ir", "ir_back", "cut", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal", "force_sign"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
+  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "to_squad", "ir", "ir_back", "cut", "release", "cut_season", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal", "force_sign"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
 }
 // What a page adds to a player's menu, after his moves: each entry takes his
 // row there (or null) and his id, and gives menu items or null.
@@ -1152,6 +1155,17 @@ async function playerMenu(who, at, row, extra = []) {
   ];
   const r = at.getBoundingClientRect();
   ctxMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + (r.bottom > r.top ? 4 : 0) }, items);
+}
+// What Cut player on his page opens, under its button.
+function cutMenu(m, who, at) {
+  const r = at.getBoundingClientRect();
+  ctxMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + 4 }, moveItems(m.rows, who, at));
+}
+// The button itself, greyed with the reason when he can't be cut at all.
+function cutBtn(p) {
+  const m = p.cut_button;
+  if (!m) return "";
+  return m.why ? `<button class="st-btn glass phero-shut" disabled><span>${esc(m.t)}<small>${esc(m.why)}</small></span></button>` : moveBtn({ ...m, t: `${m.t} ▾` }, { id: p.id, name: p.name });
 }
 // A coach's one menu, the same way: right-click on his name, and More on his
 // page.
@@ -2672,7 +2686,7 @@ function heroMoves(p, listBtn) {
   const moves = (p.moves || []).filter((m) => m.k !== "list_add" && m.k !== "list_remove");
   const main = moves.filter((m) => m.main && !m.why).slice(0, 4);
   const more = moves.length ? `<button class="st-btn glass" data-act="pmore" data-id="${p.id}" data-name="${esc(p.name)}"${p.links && p.links.length ? ' data-links="1"' : ""}>More ▾</button>` : "";
-  return `${main.map((m, k) => moveBtn(m, who, k === 0 ? "st-btn primary" : "st-btn glass")).join("")}${listBtn}${more}`;
+  return `${main.map((m, k) => moveBtn(m, who, k === 0 ? "st-btn primary" : "st-btn glass")).join("")}${listBtn}${cutBtn(p)}${more}`;
 }
 // His path at your place (lane 7, SK64): when he'd play, who's ahead of
 // him the year he arrives, his fit and who teaches him.

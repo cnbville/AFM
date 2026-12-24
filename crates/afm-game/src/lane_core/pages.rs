@@ -848,7 +848,9 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     };
     v["college_cut"] = json!(afm_engine::world::front_office::college::cut_words(w, id).ok());
     // Every move that fits him for your seat (minor bugs 62-63).
-    v["moves"] = json!(super::moves::player(w, id));
+    let moves = super::moves::player(w, id);
+    v["cut_button"] = json!(super::moves::cut_button(w, id, &moves));
+    v["moves"] = json!(moves);
     v["career_story"] = json!(stories);
     // What you changed on him by hand in the editor, for the note at the
     // top of his page (`editor::touched`).
