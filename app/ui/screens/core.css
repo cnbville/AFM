@@ -542,11 +542,11 @@ a.rc-main:hover { background: var(--fill-1); }
 .pjoin { font-size: 13.5px; color: rgba(255,255,255,.72); }
 .pjoin b { color: #fff; font-weight: 600; }
 .pjoin .pj-why, .pjoin .pj-can { color: rgba(255,255,255,.55); }
-/* Your own rating of him (Cain, 2026-12-13): ten stars in half stars on
-   the hero, gold on the team's colours; the number and a quiet clear. */
 /* Cut player when he can't be cut today: greyed, the reason readable. */
 .phero .st-actions .phero-shut { opacity: 1; color: rgba(255,255,255,.5); text-align: left; line-height: 1.2; }
 .phero .st-actions .phero-shut small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: rgba(255,255,255,.75); }
+/* Your own rating of him (Cain, 2026-12-13): ten stars in half stars on
+   the hero, gold on the team's colours; the number and a quiet clear. */
 .phero-rate { display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; padding: 4px 6px 4px 0; border-radius: 8px; outline: none; }
 .phero-rate:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,.55); }
 .phero-rk { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: rgba(255,255,255,.6); }
