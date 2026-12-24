@@ -486,6 +486,37 @@ pub fn draft_nights(w: &mut crate::world::World, seeds: &[u32]) -> Vec<Vec<Night
     out
 }
 
+/// This morning's draft made whole once for each seed, every pick kept
+/// (`draft_rules_check`; trial tooling only): the boards and the needs stay,
+/// who calls whom is drawn again. The world is left as it was, with its
+/// draft set up.
+/// Club `t`'s read of free agent `i` on today's market: (its view of him,
+/// its walk-away price, his ideal's money, its cap space, whether it makes
+/// an offer today).
+pub fn offer_probe(w: &crate::world::World, t: usize, i: usize) -> (f64, f64, f64, f64, bool) {
+    use crate::world::pro::market;
+    let (view, walk) = market::worth(w, t, i);
+    let ideal = w.people[i].pro.as_ref().and_then(|c| c.ideal).unwrap_or_else(|| market::ideal(w, i, w.today));
+    let space = crate::world::pro::space(w, t, w.year);
+    let offer = market::make_offer(w, t, i, &ideal, 30, 0.0, w.year).is_some();
+    (view, walk, ideal.apy, space, offer)
+}
+
+pub fn draft_replays(w: &mut crate::world::World, seeds: &[u32]) -> (usize, Vec<Vec<ArmPick>>) {
+    let own = w.options.seed;
+    let run = crate::world::recruiting::draft_begin(w);
+    let calls = run.called.clone();
+    let mut out = Vec::new();
+    for &s in seeds {
+        w.options.seed = s;
+        out.push(draft_arm(w, run.clone(), &calls));
+    }
+    w.options.seed = own;
+    let slots = run.board.len();
+    w.draft_run = Some(run);
+    (slots, out)
+}
+
 /// A whole draft made from `r` on its own copy of the league's depth charts,
 /// the only part of the world a pick changes before the night's picks go on
 /// the books.

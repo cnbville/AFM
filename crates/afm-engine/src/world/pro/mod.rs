@@ -584,6 +584,26 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
 /// with his rating and age, the practice squad below them.
 pub(crate) fn mirror(w: &mut World) {
     for t in 0..w.nfl.len().min(w.clubs.len()) {
+        mirror_club(w, t);
+    }
+}
+
+/// A man signed today goes on his club's depth chart at once, and the
+/// league table's copy of it with him, so the club's next call (the next
+/// free agent, the next street signing, its draft need) sees him, as a real
+/// front office knows whom it has just signed.
+pub(crate) fn seat_signing(w: &mut World, t: usize) {
+    if t < w.clubs.len() {
+        order_depth(w, t);
+        if t < w.nfl.len() {
+            mirror_club(w, t);
+        }
+    }
+}
+
+/// [`mirror`] for one club.
+fn mirror_club(w: &mut World, t: usize) {
+    {
         let mut lists: [Vec<Member>; POSITION_COUNT] = Default::default();
         for pos in Position::ALL {
             let k = pos.index();
@@ -1833,7 +1853,8 @@ pub(crate) fn ask(w: &World, i: usize, year: i32, d: Date) -> (f64, u32) {
 /// full market (topic 5) replaces it.
 fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
     let year = w.year;
-    let limit = roster_limit(w, d);
+    // The places kept for the draft class until the draft (`market::draft_room`).
+    let limit = roster_limit(w, d).saturating_sub(market::draft_room(w, d));
     // Before camp the open market (`market::market_day`) handles players
     // priced above the street.
     let market = d < w.dates.veterans_report;
@@ -1847,6 +1868,14 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
         })
         .collect();
     pool.sort_by(|&a, &b| kicks::seen(w, b).total_cmp(&kicks::seen(w, a)));
+    // The men each club has agreed with on the open market who haven't
+    // signed yet: each takes a place on its books and at his spot.
+    let mut coming = vec![0usize; w.clubs.len()];
+    let mut coming_at = vec![[0usize; POSITION_COUNT]; w.clubs.len()];
+    for x in &w.market.pending {
+        coming[x.offer.team] += 1;
+        coming_at[x.offer.team][w.people[x.person].player.position.index()] += 1;
+    }
     let mut changed = false;
     for i in pool {
         let pos = w.people[i].player.position;
@@ -1854,13 +1883,13 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
         let mut best: Option<(usize, f64)> = None;
         for t in 0..w.clubs.len() {
             if !super::franchise::active_in(w, t, year)
-                || w.clubs[t].roster.len() >= limit + if in_season { 20 } else { 0 }
+                || w.clubs[t].roster.len() + coming[t] >= limit + if in_season { 20 } else { 0 }
                 || super::front_office::yours(w, t, super::front_office::Duty::FreeAgency)
                 || super::front_office::nfl::talking(w, t, i)
             {
                 continue;
             }
-            let active = count(w, t, Status::Roster);
+            let active = count(w, t, Status::Roster) + coming[t];
             if active >= limit {
                 continue;
             }
@@ -1871,10 +1900,11 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
                 .filter(|&&j| w.people[j].pro.as_ref().is_some_and(|c| c.out_weeks == 0))
                 .map(|&j| grade(w, t, j))
                 .collect();
+            let bodies = healthy.len() + coming_at[t][pos.index()];
             let need = if in_season {
-                healthy.len() < slots.starters + slots.rotation
+                bodies < slots.starters + slots.rotation
             } else {
-                healthy.len() < slots.roster + slots.roster / 3
+                bodies < slots.roster + slots.roster / 3
                     || healthy.get(slots.starters.saturating_sub(1)).is_some_and(|&x| x < g - 1.0)
             };
             if !need || space(w, t, year) < price || g < 58.0 {
@@ -1925,6 +1955,7 @@ pub(crate) fn sign(w: &mut World, i: usize, t: usize, d: Date, apy: f64, years: 
         crate::numbers::money(apy)
     ));
     w.clubs[t].roster.push(i);
+    seat_signing(w, t);
     // The stories there about his position hear it (sanity check J3).
     crate::world::storylines::decided::joined(
         w,
