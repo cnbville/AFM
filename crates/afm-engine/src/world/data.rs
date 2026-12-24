@@ -230,7 +230,7 @@ pub fn start_record(name: &str, season: i32) -> Option<f64> {
         w += wins as f64 + 0.5 * ties as f64;
         g += (wins + losses + ties) as f64;
     }
-    (g > 0.0).then(|| w / g)
+    (g > 0.0).then_some(w / g)
 }
 
 /// Every real national title of the world's programs, by season and the

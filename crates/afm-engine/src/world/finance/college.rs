@@ -794,7 +794,7 @@ fn pool_average(w: &World, year: i32) -> Option<f64> {
             n += 1;
         }
     }
-    (n > 0 && sum > 0.0).then(|| sum / n as f64)
+    (n > 0 && sum > 0.0).then_some(sum / n as f64)
 }
 
 /// Works out the House settlement's reset of the revenue-sharing cap for

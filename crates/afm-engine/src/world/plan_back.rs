@@ -279,10 +279,10 @@ impl Nums {
         n
     }
     fn epa(&self) -> Option<f64> {
-        (self.snaps > 0).then(|| self.epa / self.snaps as f64)
+        (self.snaps > 0).then_some(self.epa / self.snaps as f64)
     }
     fn success(&self) -> Option<f64> {
-        (self.snaps > 0).then(|| 100.0 * self.ok as f64 / self.snaps as f64)
+        (self.snaps > 0).then_some(100.0 * self.ok as f64 / self.snaps as f64)
     }
     /// Good for your team: more than half successful, or EPA above zero.
     fn good(&self) -> bool {

@@ -617,7 +617,7 @@ fn join<const N: usize>(parts: [Option<(f64, f64, f64)>; N]) -> Option<(f64, f64
         wsum += 1.0 / v;
         lean += l / v;
     }
-    (wsum > 0.0).then(|| (s / wsum, 1.0 / wsum, lean / wsum))
+    (wsum > 0.0).then_some((s / wsum, 1.0 / wsum, lean / wsum))
 }
 
 /// The film room's day: the week turns over on Monday (your hours logged,

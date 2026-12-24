@@ -12,11 +12,15 @@ use crate::world::front_office::{college as desk, places, portal};
 use crate::world::{PortalEntry, Stage, World, recruiting};
 
 /// Your FBS program, and a good starter at another FBS program in the
-/// portal, deciding in ten days.
+/// portal, deciding in ten days, on the eve of a day your recruiting
+/// calendar lets a transfer on campus.
 fn entrant() -> (World, usize, usize) {
     let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(20);
+    while !w.transfer_period(mine, w.today.add(1)).unofficial_visits() {
+        w.today = w.today.add(1);
+    }
     let i = enter(&mut w, mine, true);
     (w, mine, i)
 }
@@ -65,17 +69,6 @@ fn enter(w: &mut World, mine: usize, open: bool) -> usize {
     i
 }
 
-/// Moves today, and his ten days with it, to the eve of the first day your
-/// recruiting calendar lets a transfer on campus.
-fn open_campus(w: &mut World, mine: usize, i: usize) {
-    while !w.transfer_period(mine, w.today.add(1)).unofficial_visits() {
-        w.today = w.today.add(1);
-    }
-    let today = w.today;
-    let e = w.people[i].cal.portal.as_mut().unwrap();
-    (e.entered, e.decide_by) = (today, today.add(10));
-}
-
 #[test]
 fn a_transfer_takes_your_call_and_your_promise() {
     let (mut w, _, i) = entrant();
@@ -107,7 +100,6 @@ fn a_transfer_takes_your_call_and_your_promise() {
 #[test]
 fn he_visits_your_campus_and_the_sit_down_waits_for_you() {
     let (mut w, mine, i) = entrant();
-    open_campus(&mut w, mine, i);
     let id = w.people[i].player.id;
     desk::portal_offer(&mut w, id, None, None).unwrap();
     let days = portal::visit_dates(&w, id, desk::VisitKind::Official);
@@ -249,7 +241,6 @@ fn a_playoff_teams_entrant_takes_your_call_once_his_team_is_out() {
     // and your offer's early yes all read that flag as "still playing", so he
     // couldn't be called, visited or say yes until his decision day.
     let (mut w, mine, i) = entrant();
-    open_campus(&mut w, mine, i);
     let id = w.people[i].player.id;
     let today = w.today;
     w.people[i].cal.portal.as_mut().unwrap().held = true;

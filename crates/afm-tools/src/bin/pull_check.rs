@@ -12,6 +12,7 @@ use afm_engine::game::stats::{GameStats, PlayType};
 use afm_engine::game::{GameTeam, quick_game};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_engine::world::qb_job;
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 
@@ -30,11 +31,21 @@ struct Pull {
     epa: f64,
 }
 
+/// The staff's choice for the next game (`world::qb_job`), the week of the
+/// season drawn for the game: the old man has started every game so far and
+/// the new man none.
+struct Next {
+    chance: f64,
+    starts: f64,
+    gap: f64,
+}
+
 /// What one game gives the count.
 #[derive(Default)]
 struct Seen {
     subs: Vec<Pull>,
     two_qbs: usize,
+    next: Vec<Next>,
     /// A lead back's first fumble on a run in a close first three quarters
     /// (45% or more of the backs' first four carries or more, four or more
     /// after it, as the real ones were read), lost or not:
@@ -42,8 +53,21 @@ struct Seen {
     fumbles: Vec<(bool, bool, bool)>,
 }
 
-fn see(teams: [&GameTeam; 2], s: &GameStats) -> Seen {
+fn see(teams: [&GameTeam; 2], s: &GameStats, week: f64) -> Seen {
     let mut out = Seen::default();
+    for (side, t) in teams.into_iter().enumerate() {
+        let d = qb_job::day(s, side, &|id| t.plays_quarterback(id));
+        let Some(c) = d.change else { continue };
+        let ovr = |id| t.players.iter().find(|p| p.id == id).map_or(0.0, |p| p.overall_at(Position::QB));
+        let case = qb_job::Case {
+            starts: [week, 0.0],
+            dropbacks: c.today.dropbacks,
+            epa: c.today.epa as f64,
+            won: d.won,
+            gap: ovr(c.out) - ovr(c.inn),
+        };
+        out.next.push(Next { chance: qb_job::chance(&case), starts: week, gap: case.gap });
+    }
     for n in &s.subs {
         let k = n.team as usize;
         let pos = teams[k].players.iter().find(|p| p.id == n.out).map_or(Position::QB, |p| p.position);
@@ -151,7 +175,9 @@ fn main() {
         .map(|g| {
             let (h, a) = pair(g);
             let r = quick_game(&teams[h], &teams[a], level, seed as u64 * 1_000_003 + g as u64);
-            see([&teams[h], &teams[a]], &r.stats)
+            // Any week of the regular season but the last.
+            let weeks = if level == Level::NFL { 16 } else { 11 };
+            see([&teams[h], &teams[a]], &r.stats, 1.0 + (g * 7 % weeks) as f64)
         })
         .collect();
     let tg = 2.0 * games as f64;
@@ -174,6 +200,21 @@ fn main() {
         qb.iter().map(|s| s.dropbacks as f64).sum::<f64>() / m,
         qb.iter().map(|s| s.epa).sum::<f64>() / m,
         [1u8, 2, 3, 4].map(|q| qb.iter().filter(|s| s.quarter == q).count()),
+    );
+    let next: Vec<&Next> = seen.iter().flat_map(|s| &s.next).collect();
+    let share = |keep: &dyn Fn(&&&Next) -> bool| {
+        let v: Vec<f64> = next.iter().filter(keep).map(|x| x.chance).collect();
+        format!("{:.0}% ({})", 100.0 * v.iter().sum::<f64>() / v.len().max(1) as f64, v.len())
+    };
+    println!(
+        "The new man starts the next game: {} (real NFL 74%, FBS 63% or more); the old man in his first two starts {} (NFL 88%, FBS 68%+), 3 to 6 {} (71%, 60%+), 7 or more {} (59%, 45%+); behind by under 4 rating points {}, 4 to 9 {}, 10 or more {}",
+        share(&|_| true),
+        share(&|x| x.starts <= 2.0),
+        share(&|x| x.starts > 2.0 && x.starts <= 6.0),
+        share(&|x| x.starts > 6.0),
+        share(&|x| x.gap < 4.0),
+        share(&|x| x.gap >= 4.0 && x.gap < 10.0),
+        share(&|x| x.gap >= 10.0),
     );
     println!("\nEveryone else, a team game (and % of a starter's games):");
     for pos in Position::ALL.into_iter().filter(|p| *p != Position::QB) {
