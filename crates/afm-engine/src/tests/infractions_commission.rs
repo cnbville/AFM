@@ -78,7 +78,7 @@ fn asked(w: &mut World, n: usize, by: Option<Party>, channel: Channel) -> (u32, 
             knowers::lead(w, k, channel, None);
             if let Some(s) = w.folk.scenes.iter().rev().find(|s| s.b == yours::BRING && !s.done).map(|s| s.id) {
                 scene::open(w, s);
-                scene::answer(w, s, 601);
+                scene::answer(w, s, 601).unwrap();
             }
         } else {
             knowers::lead(w, k, channel, None);
@@ -116,7 +116,7 @@ fn answered(w: &mut World, c: u32, word: u32, man: u32) -> bool {
     let s = scene::answer(w, sid, man).unwrap();
     if !s.done {
         assert_eq!(codes(&s), vec![922, 923], "he won't give it back: sit him or play him");
-        scene::answer(w, sid, 923);
+        scene::answer(w, sid, 923).unwrap();
     }
     on(w, c)
 }
@@ -126,7 +126,7 @@ fn accept(w: &mut World, c: u32) {
     scene::open(w, sid);
     let s = scene::answer(w, sid, 931).unwrap();
     if !s.done {
-        scene::answer(w, sid, 923);
+        scene::answer(w, sid, 923).unwrap();
     }
     assert!(on(w, c), "an accepted finding is ruled on");
 }
@@ -229,8 +229,8 @@ fn a_coach_s_deal_brings_an_investigator_and_a_lie_goes_to_the_ncaa() {
         assert_eq!(yours::investigator_body(&w, who), "the College Sports Commission");
         let sid = scene_of(&w, ASK, c).unwrap();
         scene::open(&mut w, sid);
-        scene::answer(&mut w, sid, 911);
-        scene::answer(&mut w, sid, 923);
+        scene::answer(&mut w, sid, 911).unwrap();
+        scene::answer(&mut w, sid, 923).unwrap();
         let s = scene::open(&mut w, iv).unwrap();
         assert!(s.title.contains("College Sports Commission"), "{}", s.title);
         scene::answer(&mut w, iv, 622).unwrap();
