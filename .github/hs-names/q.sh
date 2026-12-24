@@ -1,2 +1,4 @@
-sqlite3 "$B" ".tables" | tr -s ' ' '\n' | grep -v '^$' | paste -sd' '
-for t in $(sqlite3 "$B" "select name from sqlite_master where type in ('table','view') and (name like '%school%' or name like '%hs%' or name like '%chain%')"); do echo "== $t"; sqlite3 "$B" "select sql from sqlite_master where name='$t'" | head -c 3000; sqlite3 "$B" "select count(*) from $t"; done
+sqlite3 -csv -header "$B" "select _row,name,state,real,private,enrollment,classification,area_money,prestige,chain__start,chain__form,national from high_schools" | gzip -9 > $D/schools.csv.gz
+sqlite3 -csv -header "$B" "select _parent as h,year,wins,losses,state_title as t,playoff_wins as pw from high_schools__seasons" | gzip -9 > $D/seasons.csv.gz
+sqlite3 -csv -header "$B" "select _parent as h,_0 as year,round(_1,3) as p from high_schools__chain__years where _0>=2010" | gzip -9 > $D/years.csv.gz
+ls -la $D
