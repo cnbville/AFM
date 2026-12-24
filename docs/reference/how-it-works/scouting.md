@@ -1,7 +1,5 @@
 # Scouting: how it works today
 
-Each staff's days out on its own division's recruiting calendar, and day limits only in Division I (`scouting/dept.rs`, `own.rs`, `combines.rs`) built over main b4d0847 on 2026-12-24, before it merged.
-
 Your club's pro department walks in with its last year, grades the street and the coming free agents, and the club's coaches keep their read of the men who left (screen gap 10: `scouting/pro.rs`, `readers.rs`, `former`) added over main 8456671 on 2026-12-23, before it merged.
 
 Satellite camps (national recruiting NR10: `scouting/satellite.rs`) added over main 8b2b5b2 on 2026-12-23, before it merged; adding one or calling one off only for the head coach over main b633286 on 2026-12-23, before it merged.
@@ -9,6 +7,8 @@ Satellite camps (national recruiting NR10: `scouting/satellite.rs`) added over m
 Camp crowds at real (who picks which camp, more dates for a big school: `scouting/camp.rs`) over main 42e2ccd on 2026-12-22, before it merged.
 
 Your June camp by your name (national recruiting NR9: `scouting/camp.rs`) added over main 98a7518 on 2026-12-22, before it merged.
+
+Each staff's days out on its own division's recruiting calendar, and day limits only in Division I (`scouting/dept.rs`, `own.rs`, `combines.rs`) built over main b4d0847 on 2026-12-24, before it merged.
 
 A cover man's block after the catch on the tape: his start, the shed, both rushes and the body (`tape.rs`, `cues_of`, the engine's `engage` and `shed_power`), added over main 38bd9f4 on 2026-12-21. A tackle try already reads the fight he was in without the credit (`PlayRecord::fought`, from the high school passing depth lane), which fixed the cover corner's row that the pocket escape and ball speed lanes tipped together; with the block shown, his lower body shows on 91% of the FBS snaps it changes (`tape_check fbs 16 11`), not about half.
 
