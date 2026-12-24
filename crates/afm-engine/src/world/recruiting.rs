@@ -14,6 +14,7 @@ use super::news::count;
 use super::program::{GradeCat, Program, record_impact};
 use super::season::{key_normal, key_uniform};
 use super::{Alumnus, CommitTiming, Person, Stage, World, division_level, geo};
+use crate::athlete::college_roster;
 use crate::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Moment};
 use crate::career::{PIPELINE, Step};
 use crate::player::{Level, PlayingTime};
@@ -2464,32 +2465,7 @@ fn academic_support(prog: &Program) -> f64 {
     clamp(0.3 + 0.7 * super::capital::rooms::academic(prog), 0.0, 1.0)
 }
 
-/// Real players per FBS roster by position, 2022-24 (fix list topic 1:
-/// ESPN rosters with CFBD recruiting links, about 134 teams a year). A staff
-/// scales them to its own roster limit. The data lists most linemen and
-/// backs only as OL, DL or DB; the teams that list the exact spot carry 48%
-/// tackles among linemen, 52% edges in the front and 46% corners in the
-/// secondary, which splits the groups (proposed, not confirmed).
-fn real_roster(pos: Position) -> f64 {
-    match pos {
-        Position::QB => 5.8,
-        Position::RB => 8.5,
-        Position::WR => 16.2,
-        Position::TE => 7.4,
-        Position::OT => 19.5 * 0.48,
-        Position::IOL => 19.5 * 0.52,
-        Position::EDGE => 17.5 * 0.52,
-        Position::DT => 17.5 * 0.48,
-        Position::LB => 14.6,
-        Position::CB => 22.2 * 0.46,
-        Position::S => 22.2 * 0.54,
-        Position::K => 3.5,
-        Position::P => 2.0,
-        Position::LS => 2.5,
-    }
-}
-
-/// The real FBS roster these counts add up to.
+/// The real FBS roster `athlete::college_roster`'s counts add up to.
 const REAL_ROSTER_TOTAL: f64 = 119.7;
 
 /// A full squad at each level, walk-ons included (part C 7): about 120 in
@@ -3289,14 +3265,17 @@ fn class_plan(
     let mut plan = ClassPlan { whole_roster, ..Default::default() };
     for pos in Position::ALL {
         let k = pos.index();
-        let mut target = real_roster(pos) * scale;
+        let mut target = college_roster(pos) * scale;
         if pos.is_specialist() {
             // Each staff has its own habit: 3.1 kickers a roster means some carry 3, some 4.
             // Under a scholarship limit the walk-ons fill out a real squad's
             // specialists, as at every other position.
             let habit = key_uniform(seed ^ 0x5EC1_A115 ^ k as u64, prog.id as u64);
-            let squad =
-                if whole_roster { target } else { real_roster(pos) * level_roster(prog.division) / REAL_ROSTER_TOTAL };
+            let squad = if whole_roster {
+                target
+            } else {
+                college_roster(pos) * level_roster(prog.division) / REAL_ROSTER_TOTAL
+            };
             let total = (squad + habit).floor();
             let on_scholarship = specialist_scholarships(pos).min(total);
             plan.scholarship[k] = plan_count(on_scholarship, now[k][0], stay[k][0]);
@@ -3323,13 +3302,16 @@ fn class_plan(
             } else {
                 // Preferred walk-ons fill out a real squad for the level
                 // (topic 5.1), on top of the scholarship signees.
-                let squad = real_roster(pos) * level_roster(prog.division) / REAL_ROSTER_TOTAL;
+                let squad = college_roster(pos) * level_roster(prog.division) / REAL_ROSTER_TOTAL;
                 let signed = plan.scholarship[k] as f64;
                 plan.walk_on[k] = plan_count(squad, now[k][0] + now[k][1] + signed, stay[k][0] + stay[k][1] + signed);
             }
         }
-        let depth =
-            if plan.whole_roster { target } else { real_roster(pos) * level_roster(prog.division) / REAL_ROSTER_TOTAL };
+        let depth = if plan.whole_roster {
+            target
+        } else {
+            college_roster(pos) * level_roster(prog.division) / REAL_ROSTER_TOTAL
+        };
         plan.open_at[k] = crate::rng::round_half_up(depth - now[k][0] - now[k][1]).max(0.0) as usize;
     }
     // The January room (Cain 2026-12-10, research item 4 of 2026-12-01): a

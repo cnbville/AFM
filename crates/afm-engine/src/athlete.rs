@@ -1342,9 +1342,39 @@ fn premium(pos: Position) -> f64 {
     }
 }
 
-/// Real shares of high school players by position: what a roster needs.
+/// Real shares of high school players by position: what a high school's
+/// roster needs.
 fn roster_need(pos: Position) -> f64 {
     pos.profile().share
+}
+
+/// Real players per FBS roster by position, 2022-24 (fix list topic 1:
+/// ESPN rosters with CFBD recruiting links, about 134 teams a year). A staff
+/// scales them to its own roster limit, signs its classes to them
+/// (`recruiting::class_plan`) and weighs its room against them on every
+/// look at a man's spot (`college_open`). FCS rosters carry the same shares
+/// within half a point (`scripts/roster_counts.py`, 2022-25). The data lists
+/// most linemen and backs only as OL, DL or DB; the teams that list the
+/// exact spot carry 48% tackles among linemen, 52% edges in the front and
+/// 46% corners in the secondary, which splits the groups (proposed, not
+/// confirmed).
+pub(crate) fn college_roster(pos: Position) -> f64 {
+    match pos {
+        Position::QB => 5.8,
+        Position::RB => 8.5,
+        Position::WR => 16.2,
+        Position::TE => 7.4,
+        Position::OT => 19.5 * 0.48,
+        Position::IOL => 19.5 * 0.52,
+        Position::EDGE => 17.5 * 0.52,
+        Position::DT => 17.5 * 0.48,
+        Position::LB => 14.6,
+        Position::CB => 22.2 * 0.46,
+        Position::S => 22.2 * 0.54,
+        Position::K => 3.5,
+        Position::P => 2.0,
+        Position::LS => 2.5,
+    }
 }
 
 /// What a room's places do to a spot, as a share of a player's fit, for
@@ -1365,6 +1395,15 @@ pub fn open_places(filled: &[f64; POSITION_COUNT], class: f64, classes: f64) -> 
     open_against(filled, class, classes, &Position::ALL.map(roster_need))
 }
 
+/// `open_places` on a college roster, which carries its positions in other
+/// shares than a high school's (`college_roster`): fewer backs, more
+/// linebackers and safeties. Read against the high schools' shares, every
+/// college staff saw places open at back that its own recruiting had no use
+/// for, and filled them with receivers.
+pub fn college_open(filled: &[f64; POSITION_COUNT], class: f64, classes: f64) -> [f64; POSITION_COUNT] {
+    open_against(filled, class, classes, &Position::ALL.map(college_roster))
+}
+
 /// `open_places` against a room's own places by position (`shares` need
 /// not add to one).
 fn open_against(
@@ -1378,11 +1417,11 @@ fn open_against(
     Position::ALL.map(|q| shares[q.index()] / total * class - filled[q.index()] / classes)
 }
 
-/// `open_places` for a pool that stands in for many teams' rooms (a level's
+/// `college_open` for a pool that stands in for many teams' rooms (a level's
 /// signees in the class sim): each spot's share of the pool read as one
 /// class of `class` boys, leaving the man himself out at `here`.
 pub fn pool_open(filled: &[f64; POSITION_COUNT], here: Option<Position>, class: f64) -> [f64; POSITION_COUNT] {
-    pool_against(filled, here, class, &Position::ALL.map(roster_need))
+    pool_against(filled, here, class, &Position::ALL.map(college_roster))
 }
 
 fn pool_against(
@@ -1511,24 +1550,99 @@ pub fn better_position(p: &Player, eye: Eye, margin: f64) -> Option<Position> {
 /// defensive tackles from 7.3% to 5.8% (7.5%), which the draft then took
 /// in the same shares.
 pub fn better_position_in(p: &Player, eye: Eye, margin: f64, open: &[f64; POSITION_COUNT]) -> Option<Position> {
-    // Kickers and snappers are found, not converted: nobody moves a regular there late.
-    if p.position.is_specialist() {
-        return None;
+    SpotLook::of(p, eye)?.move_to(margin, open).map(|(pos, _)| pos)
+}
+
+/// One staff's read of a man at every spot, before the room's places: what
+/// `better_position_in` weighs, kept so a staff settling a whole room
+/// (`settle_room`) reads him once.
+struct SpotLook {
+    here: Position,
+    /// His fit at each spot as a share of his best, with what the spot is
+    /// worth.
+    fit: [f64; POSITION_COUNT],
+    /// The spots he has been moved from.
+    been: [bool; POSITION_COUNT],
+}
+
+impl SpotLook {
+    /// None for kickers and snappers: they are found, not converted.
+    fn of(p: &Player, eye: Eye) -> Option<SpotLook> {
+        if p.position.is_specialist() {
+            return None;
+        }
+        let raw = fits(p, eye);
+        let scale = PLACED.iter().map(|q| raw[q.index()]).fold(1.0, f64::max);
+        let mut been = [false; POSITION_COUNT];
+        for &(_, q) in &p.position_history {
+            been[q.index()] = true;
+        }
+        Some(SpotLook { here: p.position, fit: Position::ALL.map(|q| raw[q.index()] / scale + premium(q)), been })
     }
-    let raw = fits(p, eye);
-    let scale = PLACED.iter().map(|q| raw[q.index()]).fold(1.0, f64::max);
-    // Spots are weighed the way the head coach placed him: fit, what the spot
-    // is worth and the room's open places.
-    let fit = Position::ALL.map(|q| raw[q.index()] / scale + premium(q) + room_pull(open[q.index()]));
-    let now = fit[p.position.index()];
-    let (pos, best) =
-        PLACED.iter().map(|&q| (q, fit[q.index()])).max_by(|a, b| a.1.total_cmp(&b.1)).expect("positions");
-    // Kickers are found, not converted: nobody moves a regular to kicker late.
-    if pos == p.position || pos.is_specialist() || p.position.is_specialist() {
-        return None;
+
+    /// The spot he should move to with `open` places in the room (himself
+    /// left out), and by how much it beats what a move takes.
+    fn move_to(&self, margin: f64, open: &[f64; POSITION_COUNT]) -> Option<(Position, f64)> {
+        // Spots are weighed the way the head coach placed him: fit, what the
+        // spot is worth and the room's open places.
+        let at = |q: Position| self.fit[q.index()] + room_pull(open[q.index()]);
+        let (pos, best) = PLACED.iter().map(|&q| (q, at(q))).max_by(|a, b| a.1.total_cmp(&b.1)).expect("positions");
+        // Nobody moves a regular to kicker late.
+        if pos == self.here || pos.is_specialist() {
+            return None;
+        }
+        // A staff almost never moves a man back where he came from (fix list
+        // 3.9): it takes three times the usual gap (proposed, not confirmed).
+        let over = best - at(self.here) - if self.been[pos.index()] { 3.0 * margin } else { margin };
+        (over > 0.0).then_some((pos, over))
     }
-    // A staff almost never moves a man back where he came from (fix list
-    // 3.9): it takes three times the usual gap (proposed, not confirmed).
-    let back = p.position_history.iter().any(|&(_, q)| q == pos);
-    if best > now + if back { 3.0 * margin } else { margin } { Some(pos) } else { None }
+}
+
+/// A staff settles its whole room on one look: it makes its clearest move,
+/// reads the room again and goes on until no move is worth it. `counts` is
+/// the room as it stands, `men` who may move, `open` the room's places for
+/// a man with the others counted (himself left out) and `keeps` how many
+/// each spot never goes under (its two-deep). Each man moves once at most.
+/// Every man used to read the room as it stood before anyone moved, so one
+/// open place at back drew every receiver who fit it at once, and the rule
+/// against moving a man back held them there.
+pub fn settle_room(
+    men: &[&Player],
+    counts: &[u32; POSITION_COUNT],
+    eye: Eye,
+    margin: f64,
+    open: impl Fn(&[f64; POSITION_COUNT]) -> [f64; POSITION_COUNT],
+    keeps: impl Fn(Position) -> usize,
+) -> Vec<(usize, Position)> {
+    let mut looks: Vec<Option<SpotLook>> = men.iter().map(|p| SpotLook::of(p, eye)).collect();
+    let mut counts = *counts;
+    let mut moves = Vec::new();
+    loop {
+        // The room each man reads is the same for every man at his spot.
+        let mut rooms: [Option<[f64; POSITION_COUNT]>; POSITION_COUNT] = [None; POSITION_COUNT];
+        for q in Position::ALL {
+            let k = q.index();
+            if counts[k] as usize > keeps(q) {
+                let mut filled = counts.map(f64::from);
+                filled[k] -= 1.0;
+                rooms[k] = Some(open(&filled));
+            }
+        }
+        let mut next: Option<(usize, Position, f64)> = None;
+        for (i, look) in looks.iter().enumerate() {
+            let Some(look) = look else { continue };
+            let Some(room) = &rooms[look.here.index()] else { continue };
+            if let Some((to, over)) = look.move_to(margin, room)
+                && next.is_none_or(|(_, _, best)| over > best)
+            {
+                next = Some((i, to, over));
+            }
+        }
+        let Some((i, to, _)) = next else { break };
+        let from = looks[i].take().expect("he was read").here;
+        counts[from.index()] -= 1;
+        counts[to.index()] += 1;
+        moves.push((i, to));
+    }
+    moves
 }

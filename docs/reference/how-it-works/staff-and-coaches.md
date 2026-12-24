@@ -165,7 +165,7 @@ Built 2026-11-17 from `docs/design/support-departments.md` (Cain: "agree on all"
 - Ties: an impact player (all-conference, drafted, signed as a pro) adds 0.2 × weight × room to the HC's, coordinator's and position coach's ties to his high school; ties travel with the coach (`credit_impact`).
 - HC relationships sway rotation players to stay before the winter portal: lean × (1 − 0.03 × (relationships − 10)), 0.75-1.25 (`portal_open`).
 - Your own relationships sets how fast asking a man the same thing again (or a question he dodges) wears his patience in a typed talk: 2× N1's rate at 1, 1× at 10.5, 0.5× at 20 (`world/folk/persona/talk/feel.rs`, `repeat_wear`; proposed, not confirmed). See [live-talks.md](live-talks.md), "What lands".
-- Position changes: a staff's eye from the HC's head_coach_value (`world/season.rs`, `reconsider_positions`; `world/mod.rs`, `hs_eye`).
+- Position changes: a staff's eye from the HC's head_coach_value (`world/season.rs`, `reconsider_positions`; `world/mod.rs`, `hs_eye`). A staff settles its room one move at a time, its clearest move first, and a college weighs it against the shares a college roster carries (see [ratings.md](ratings.md), "Moving later").
 - Your scouting department's reads are their own people and ratings: see [scouting.md](scouting.md).
 
 ### The room
