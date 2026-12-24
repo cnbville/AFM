@@ -775,6 +775,7 @@ fn main() {
                 tells: film_tells(&teams[h].film),
                 designs: Vec::new(),
                 players: rules.code.players,
+                plan: Default::default(),
             };
             let card = kickoff_card(&teams[h], &inp);
             boxes += card.sheet.len();
@@ -12073,7 +12074,9 @@ fn doubles_read(
 /// with the columns the real NFL's rows have.
 fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)], sharp: &[f64], path: &str) {
     use std::fmt::Write;
-    let mut out = String::from("g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call\n");
+    let mut out = String::from(
+        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer\n",
+    );
     for (g, r) in results.iter().enumerate() {
         for p in &r.stats.plays {
             let run = p.kind == PlayType::Run;
@@ -12096,11 +12099,17 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
                 "12" | "21" => 2,
                 _ => 1,
             };
+            let te = match p.personnel.as_str() {
+                "13" => 3,
+                "12" | "22" => 2,
+                "10" => 0,
+                _ => 1,
+            };
             let backs = p.roles[1].iter().filter(|&&s| (8..=13).contains(&s)).count();
             let pass = |x: bool| if run { String::new() } else { (x as u8).to_string() };
             let _ = writeln!(
                 out,
-                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{}",
+                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{}",
                 ids[o],
                 ids[1 - o],
                 sharp[ids[1 - o]],
@@ -12119,6 +12128,9 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
                 pass(p.rushed.count_ones() >= 5),
                 p.defense_call.replace(',', "/"),
                 p.call.replace(',', "/"),
+                !p.under_center as u8,
+                (p.call.contains("motion") || p.call.starts_with("shift")) as u8,
+                p.passer.unwrap_or(0),
             );
         }
     }
