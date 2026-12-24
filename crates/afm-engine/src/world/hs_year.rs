@@ -2423,6 +2423,7 @@ pub(crate) fn finish_state(w: &mut World, s: usize, d: Date) {
             Some((_, d)) => super::led::stood_in(w, e, year, d),
             None => head,
         };
+        let closed = w.infractions.held.banned(h, year);
         let school = &mut w.high_schools[h];
         school.seasons.push(HsSeason {
             year,
@@ -2449,6 +2450,7 @@ pub(crate) fn finish_state(w: &mut World, s: usize, d: Date) {
             reached: runs.get(&h).and_then(|r| r.2),
             district_title: district_champs.contains(&h),
             vacated: 0,
+            closed,
         });
         if t.state_title {
             school.state_titles += 1;

@@ -984,6 +984,12 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
         b.him(),
         b.he()
     ));
+    if crate::world::infractions::arrive::closed_in(w, team, season) {
+        s.narrate(format!(
+            "The postseason was closed to you, so {} judges the season on the games you played.",
+            b.he()
+        ));
+    }
     f.set("met", met.to_string());
     let key = if share >= 0.67 {
         "boss.review.good"
@@ -1165,7 +1171,13 @@ pub fn season_over(w: &World, team: Team, season: i32) -> Option<f64> {
         Some(m) if m.year == season => w.bars.worths(level, season),
         _ => bar::ahead(w, level, season),
     };
-    Some(bar::mark(&super::standing::reached(w, team, season).0, &worths) - bar)
+    let reached = super::standing::reached(w, team, season).0;
+    let mark = if crate::world::infractions::arrive::closed_in(w, team, season) {
+        bar::closed_mark(w, level, season, &reached, &worths, super::standing::record(w, team, season))
+    } else {
+        bar::mark(&reached, &worths)
+    };
+    Some(mark - bar)
 }
 
 /// Each morning after his review: the playoff goals the last game has

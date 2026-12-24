@@ -259,6 +259,10 @@ pub struct Post {
     pub bowl: bool,
     pub title_game: bool,
     pub playoff: Option<u8>,
+    /// A ruling closed its postseason that season (`CollegeSeason::banned`):
+    /// no title game, bowl or playoff to reach. False in an older file.
+    #[serde(default)]
+    pub closed: bool,
 }
 
 impl Post {
