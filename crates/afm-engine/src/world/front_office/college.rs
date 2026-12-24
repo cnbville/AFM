@@ -1060,7 +1060,7 @@ pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], told: &[
                 j,
                 Duty::Board,
                 Some(i),
-                format!("Offered {name} a scholarship"),
+                format!("Offered {name} a {}", offer_word(w, j)),
                 why,
                 super::report::Door::to("recruit_board", "Pull the offer, or turn his fill switch off"),
             );
@@ -2469,6 +2469,15 @@ pub fn set_priority(w: &mut World, id: u32, on: bool) -> Result<String, String> 
     Ok(if on { "He's one of yours: you'll give him your own time." } else { "His position coach leads." }.into())
 }
 
+/// The note of a recruit's first offer, which says whether he had one.
+pub(crate) const FIRST_OFFER: &str = "he got his first college offer";
+
+/// What your offer to a recruit is called: a scholarship, or a roster place
+/// at a school that gives none (`ncaa::offer_word`, the season he arrives).
+pub fn offer_word(w: &World, j: usize) -> &'static str {
+    ncaa::offer_word(&w.programs[j], w.year + 1)
+}
+
 /// A scholarship offer. A recruit off your board goes on it.
 pub fn offer(w: &mut World, id: u32) -> Result<String, String> {
     let j = need(w, Duty::Board)?;
@@ -2542,6 +2551,7 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     t.why = why;
     // He hears it now: the offer is on his list, and an early one is remembered.
     let sign_year = rec::next_class(w);
+    let word = offer_word(w, j);
     w.kept.note_day(today, i);
     let p = &mut w.people[i];
     if !p.cal.offers.contains(&j) {
@@ -2549,9 +2559,8 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     }
     // A pulled offer leaves his lists, so his history says whether he has
     // had a first one already.
-    let first = p.cal.early_offers.is_empty()
-        && p.cal.offers.len() <= 1
-        && !p.notes.iter().any(|n| n.contains("first scholarship offer"));
+    let first =
+        p.cal.early_offers.is_empty() && p.cal.offers.len() <= 1 && !p.notes.iter().any(|n| n.contains(FIRST_OFFER));
     // An offer before his class's first commitment wave (his junior
     // spring) is an early one, as the staffs' dated offers to his class
     // are (their last pass comes at junior days): he remembers who came
@@ -2562,12 +2571,12 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     let school = w.programs[j].name(w.options.names).to_string();
     let age = p.row_age();
     if first {
-        p.note(format!("At {age} he got his first scholarship offer, from {school}."));
+        p.note(format!("At {age} {FIRST_OFFER}, a {word} from {school}."));
     } else {
-        p.note(format!("At {age} {school} offered him a scholarship."));
+        p.note(format!("At {age} {school} offered him a {word}."));
     }
     let (name, pos, stars) = (p.name.clone(), p.player.position, recruiting_stars(p));
-    note(w, format!("Offered {name} ({pos}) a scholarship."), Some(id));
+    note(w, format!("Offered {name} ({pos}) a {word}."), Some(id));
     if stars >= 4 {
         w.calendar.post(
             Event::new(
@@ -2804,13 +2813,13 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
             // A new staff going through the commitments it inherited: the
             // kid and his coach know how a coaching change goes.
             p.note(format!(
-                "At {age} {school}'s new staff pulled the scholarship offer the old staff had made, and his commitment with it."
+                "At {age} {school}'s new staff pulled the offer the old staff had made, and his commitment with it."
             ));
             text = format!(
                 "Pulled the old staff's offer to {name}; his commitment is over. A new staff resets the board: it costs you nothing."
             );
         } else {
-            p.note(format!("At {age} {school} pulled his scholarship offer, and his commitment with it."));
+            p.note(format!("At {age} {school} pulled its offer, and his commitment with it."));
             text = format!(
                 "Pulled the offer to {name}; his commitment is over. His high school's staff won't forget it soon."
             );
@@ -2820,9 +2829,9 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
             t.seen = Standing::Open;
         }
     } else if free {
-        p.note(format!("At {age} {school}'s new staff pulled the scholarship offer the old staff had made."));
+        p.note(format!("At {age} {school}'s new staff pulled the offer the old staff had made."));
     } else {
-        p.note(format!("At {age} {school} pulled its scholarship offer."));
+        p.note(format!("At {age} {school} pulled its offer."));
     }
     if log {
         note(w, text.clone(), Some(id));
@@ -2931,7 +2940,7 @@ pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) 
             )
         }
         Some((x, _)) => format!("Your NIL promise: {} a year. {said}{yes}", dollars(x)),
-        None => format!("No money promised: your offer is the scholarship alone. {said}{yes}"),
+        None => format!("No money promised: your offer is the {} alone. {said}{yes}", offer_word(w, j)),
     })
 }
 
@@ -3830,7 +3839,7 @@ fn promise_reaction(w: &World, i: usize, j: usize, before: Option<(f64, f64)>, a
         (Mood::Pleased, _) => format!("It's more than {who_l} expected from you."),
         (Mood::Fine, Some(b)) => format!("It's in line with {}'s money (about {}).", name(b.0), dollars(b.1)),
         (Mood::Fine, None) => {
-            "No other school has put money on the table for him: your scholarship is what counts.".into()
+            format!("No other school has put money on the table for him: your {} is what counts.", offer_word(w, j))
         }
         (Mood::WantsMore, Some(b)) if b.1 > mine_after => {
             format!("{} offers more, about {}, and {who_l} let you know.", name(b.0), dollars(b.1))
@@ -3870,7 +3879,7 @@ fn promise_reaction(w: &World, i: usize, j: usize, before: Option<(f64, f64)>, a
                 format!("You're still {}.", place_words(r1))
             });
         } else {
-            v.push("Without a scholarship offer from you, it's only a number to him.".into());
+            v.push("Without an offer from you, it's only a number to him.".into());
         }
         v.push(match p.cal.commit {
             Some(c) if c.0 == j && mine_after + 1.0 >= mine_before => {
@@ -4592,17 +4601,24 @@ fn board_bar(w: &mut World, j: usize) {
         .filter(|t| t.offered.is_some() && t.pulled.is_none())
         .map(|t| t.id)
         .collect();
-    let mut room: Option<HashMap<u32, bool>> = None;
-    for id in ids {
-        if !race_ready(w, j, id) {
-            continue;
-        }
-        if room.get_or_insert_with(|| class_room(w, j)).get(&id) == Some(&false) {
-            continue;
-        }
-        if commit_here(w, j, id).is_some() {
-            room = None;
-        }
+    let mut left = ids.as_slice();
+    while !left.is_empty() {
+        // Nobody commits between two men who aren't taken, so the world
+        // stands still from one commitment to the next and every school's
+        // line and room is read once for all of them (`PaidScope`), not
+        // again for each man.
+        let next = {
+            let _paid = rec::PaidScope::open(w);
+            let mut room: Option<(HashMap<u32, bool>, crate::world::counts::PlacesLeft)> = None;
+            left.iter()
+                .position(|&id| {
+                    race_ready(w, j, id) && room.get_or_insert_with(|| class_room_with(w, j)).0.get(&id) != Some(&false)
+                })
+                .zip(room.map(|r| r.1))
+        };
+        let Some((k, places)) = next else { break };
+        commit_with(w, j, left[k], &places);
+        left = &left[k + 1..];
     }
 }
 
@@ -4715,11 +4731,18 @@ pub fn force_read(w: &World, id: u32) -> Option<ForceRead> {
 
 /// His commitment to you, taken: the board's line and the inbox's.
 fn commit_here(w: &mut World, j: usize, id: u32) -> Option<String> {
+    let left = crate::world::counts::places_left(w, j);
+    commit_with(w, j, id, &left)
+}
+
+/// [`commit_here`] with the class's places read already (`counts::places_left`
+/// today, before he commits).
+fn commit_with(w: &mut World, j: usize, id: u32, left: &crate::world::counts::PlacesLeft) -> Option<String> {
     let i = super::index_of(w, id)?;
     let p = &w.people[i];
     let from = p.cal.commit.map(|c| w.program_name(c.0).to_string());
     let today = w.today;
-    let past = no_place(&crate::world::counts::places_left(w, j), p.player.position) == Some(NoPlace::Position);
+    let past = no_place(left, p.player.position) == Some(NoPlace::Position);
     rec::commit_now(w, i, j, today, false);
     // The morning scan has heard it from you already.
     let seen = standing(&w.programs, &w.people[i], j);
@@ -4789,6 +4812,11 @@ pub(crate) fn race_ready(w: &World, j: usize, id: u32) -> bool {
 /// committed elsewhere who would flip needs a place as an open one does.
 /// Recruits of another class, the signed and the gone are not in it.
 pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
+    class_room_with(w, j).0
+}
+
+/// [`class_room`] with the class's places it is read from.
+fn class_room_with(w: &World, j: usize) -> (HashMap<u32, bool>, crate::world::counts::PlacesLeft) {
     let left = crate::world::counts::places_left(w, j);
     let live: Vec<u32> = w
         .front_office
@@ -4826,7 +4854,7 @@ pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
             _ => {}
         }
     }
-    room
+    (room, left)
 }
 
 /// Whether your staff may go past its plan at a position without you, for a
@@ -5462,6 +5490,32 @@ mod tests {
         assert_eq!(super::super::class_places::forced(&w, rec::next_class(&w)), vec![(last, false)]);
         assert_eq!(crate::world::counts::places_left(&w, j).past[pos.index()], rec::OVER_PLAN + 1);
         assert_eq!(take_yes(&mut w, last).unwrap_err(), "He's committed to you already.");
+    }
+
+    /// Every man waiting on your board is read on the same morning, so the
+    /// schools after them are read once for all of them, not again for each
+    /// man: until 2026-12-24 a full board took most of a career's day.
+    #[test]
+    fn a_morning_reads_every_school_once_for_the_whole_board() {
+        let (mut w, j) = world(true);
+        let (_, room, ids) = eager(&mut w, j, rec::OVER_PLAN + 5);
+        // The desk is this program's, as the career's first day sets it.
+        w.front_office.college.program = Some(j);
+        for &id in &ids {
+            offer(&mut w, id).unwrap();
+        }
+        let waiting = &ids[room + rec::OVER_PLAN..];
+        assert!(waiting.len() == 5 && waiting.iter().all(|&id| race_ready(&w, j, id) && !here(&w, j, id)));
+        let reads = |w: &World| w.paid_memo.opened.load(std::sync::atomic::Ordering::Relaxed);
+        let before = reads(&w);
+        board_bar(&mut w, j);
+        assert_eq!(reads(&w) - before, 1, "the morning's yeses");
+        assert!(waiting.iter().all(|&id| !here(&w, j, id)), "they wait for your word");
+        let before = reads(&w);
+        let today = w.today;
+        super::super::places::close_day(&mut w, today);
+        assert_eq!(reads(&w) - before, 1, "the day's close on every race");
+        assert_eq!(w.front_office.college.places.iter().filter(|p| waiting.contains(&p.id)).count(), 5);
     }
 
     /// Your staff goes past its plan only for a man above everyone still

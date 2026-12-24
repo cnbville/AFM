@@ -18,6 +18,7 @@ use super::arrive::{self, body_name, open_line, team_of};
 use super::case::Stage;
 use super::suspension::{By, UNTIL_HE_ANSWERS};
 use super::{Forum, Org, Party, Penalty, coach_of, yours};
+use crate::calendar::Date;
 use crate::calendar::infractions::Body;
 use crate::calendar::text::{date_words, date_words_year};
 use crate::world::World;
@@ -186,6 +187,46 @@ pub(super) fn closed(w: &mut World, c: u32, from: Stage) {
         vec![format!("{text}."), format!("It was about {what}. There is no ruling and no penalty.")],
     );
     tell(w, format!("case:{c}:closed"), at, Weight::Letter, text, "No ruling and no penalty.", l);
+}
+
+// --- A deal NIL Go refused, before the arbiter ----------------------------------------------------
+
+/// Players of yours took refused deals to the arbiter on their own.
+pub(super) fn appealed(w: &mut World, j: usize, who: &str, due: Date) {
+    let at = Org::Program(j);
+    let text = format!("{who} asked a neutral arbiter to overturn NIL Go on his deal");
+    let note = format!("The arbiter decides by {}.", date_words(due));
+    let l = letter(
+        office(at),
+        "A refused deal goes to the arbiter",
+        vec![
+            format!("{text}."),
+            note.clone(),
+            "It's his right and it isn't ours to stop. The Commission reads the program's other deals while it answers."
+                .into(),
+        ],
+    );
+    let day = w.today.0;
+    tell(w, format!("refused:{day}:asked"), at, Weight::Letter, text, &note, l);
+}
+
+/// The arbiter's rulings on deals of yours: whose stand, and whose don't.
+pub(super) fn arbitrated(w: &mut World, j: usize, won: &str, lost: &str) {
+    let at = Org::Program(j);
+    let mut v = Vec::new();
+    if !won.is_empty() {
+        v.push(format!("The arbiter let the deal stand for {won}. The collective pays what NIL Go had refused."));
+    }
+    if !lost.is_empty() {
+        v.push(format!(
+            "The arbiter agreed with NIL Go on {lost}. What it cleared is what gets paid, and that's final."
+        ));
+    }
+    let text = "The neutral arbiter ruled on deals NIL Go had refused".to_string();
+    let note = v.join(" ");
+    let l = letter(office(at), "The arbiter's ruling", v);
+    let day = w.today.0;
+    tell(w, format!("refused:{day}:ruled"), at, Weight::Letter, text, &note, l);
 }
 
 /// Your school or your conference sat the head coach before any ruling:

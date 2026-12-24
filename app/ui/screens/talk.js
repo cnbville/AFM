@@ -281,7 +281,7 @@ if (typeof hbAdd === "function") {
     ],
     lv: {
       hs: "Teenagers swing furthest: a big Friday fires them up, and a hard word can shrink a sophomore. Seniors' night and the crosstown rival raise the stakes.",
-      college: "Stakes come from the game: a rivalry, two ranked teams, a playoff place, a bowl, a coach back at the school that fired him.",
+      college: "Stakes come from the game: a rivalry, two ranked teams, the league race, a playoff place, a bowl in the FBS, a coach back at the school that fired him.",
       nfl: "Veterans have heard every speech: talks reach them less, and a captain's voice often carries further than yours, above all after a loss.",
     },
     where: [["Game day", "gameday"], ["Team talk", "talk"], ["The live game", "live"]],

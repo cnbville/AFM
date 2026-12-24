@@ -364,11 +364,8 @@ fn view(w: &World, args: &Value) -> Reply {
     }
     if flag(args, "move") && ours {
         let (worth, list) = finder::dumps(w, pid)?;
-        let release = k.map(|k| {
-            let june1 = pro::after_june1(w, w.today);
-            let (now, later) = k.dead_if_cut(year, w.today, june1);
-            json!({ "dead": now.round(), "later": later.round(), "saved": (k.cap_hit(year) - now).round() })
-        });
+        let release = pro::release::if_cut(w, i, w.today, pro::after_june1(w, w.today))
+            .map(|x| json!({ "dead": x.now.round(), "later": x.later.round(), "saved": x.saves.round() }));
         out["move"] = json!({
             "worth": worth.round(),
             "options": list.iter().map(|d| json!({

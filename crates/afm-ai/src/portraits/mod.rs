@@ -25,7 +25,7 @@ pub mod worker;
 mod service_tests;
 
 pub use book::{Book, End, Month};
-pub use library::{Folder, Job, PicId, Settings};
+pub use library::{Folder, Job, PicId, Settings, faking};
 pub use painter::{Ask, FakePainter, Fault, OpenAi, PaintKey, Painted, Painter, Used};
 pub use worker::State;
 

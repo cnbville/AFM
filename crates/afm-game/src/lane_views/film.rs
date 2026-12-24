@@ -25,7 +25,7 @@ use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::game::geom::WIDTH;
 use afm_engine::game::pose::{Act, BallMode, NONE, Pose};
 use afm_engine::game::sim::Frame;
-use afm_engine::game::stats::{GameStats, KICK_PUNT_FLAG, PlayRecord, PlayType};
+use afm_engine::game::stats::{self, GameStats, KICK_PUNT_FLAG, PlayRecord, PlayType};
 use afm_engine::game::{GameResult, GameSetup, ReplaySetup};
 use afm_engine::positions::Position;
 use afm_engine::training::practice::{PracticeFilm, line_of, ones_of};
@@ -364,7 +364,7 @@ impl Film {
             .enumerate()
             .map(|(i, r)| {
                 // Kicks after a score have no down.
-                let downless = matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint);
+                let downless = stats::downless(r);
                 let togo = if r.togo >= r.yardline_100 - 0.5 {
                     "Goal".to_string()
                 } else if r.togo < 0.75 {
@@ -1572,13 +1572,8 @@ impl Film {
         let scrim = !matches!(r.kind, PlayType::Kickoff | PlayType::Punt);
         let off_right = (r.offense.min(1) == 0) == (r.quarter % 2 == 1 || r.quarter > 4);
         let to_stadium = |x: f64| if off_right { x + 10.0 } else { 110.0 - x };
-        let los_x = if r.kind == PlayType::ExtraPoint {
-            100.0 - self.setup.rules.xp_from
-        } else if r.kind == PlayType::TwoPoint {
-            100.0 - self.setup.rules.two_point_from
-        } else {
-            100.0 - r.yardline_100
-        };
+        let los_x =
+            if r.kind == PlayType::ExtraPoint { 100.0 - self.setup.rules.xp_from } else { 100.0 - r.yardline_100 };
         let goal_to_go = r.togo >= r.yardline_100 - 0.5;
         let ltg = if matches!(
             r.kind,
@@ -1849,7 +1844,7 @@ fn tags(r: &PlayRecord) -> Value {
         "long"
     };
     let yl = r.yardline_100;
-    let zone = if matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint) {
+    let zone = if stats::downless(r) {
         ""
     } else if yl >= 90.0 {
         "coming out"

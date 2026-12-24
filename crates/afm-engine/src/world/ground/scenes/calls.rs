@@ -97,24 +97,45 @@ const DONE: u32 = 109;
 
 pub(super) fn setup_call(w: &mut World, prog: usize, s: &mut Scene, slot: &Slot) -> bool {
     let Some(who) = slot.who else { return false };
-    let name = people::name(w, who);
-    s.title = format!("Call {name}");
+    s.title = format!("Call {}", people::name(w, who));
     // You call him at his hour, so he picks up (GR12).
     s.minute = Some(people::makeup(w, who).hour.max(slot.minute.min(13 * 60)));
+    let _ = prog;
+    on_the_phone(w, s, who, State::default());
+    true
+}
+
+/// The phone call's room: him on the other end, his school, and what the
+/// scene keeps.
+fn on_the_phone(w: &World, s: &mut Scene, who: Who, st: State) {
+    let name = people::name(w, who);
     s.place = format!("Your office, on the phone with {}", super::last(&name));
     s.a = super::who_code(who);
     if let Who::Coach(c) = who {
         s.who = vec![SWho::Coach(c as usize)];
     }
-    let st = State {
-        who: Some(who),
-        school: people::school(w, who).map(|h| h as u32),
-        people: vec![who],
-        ..State::default()
-    };
-    let _ = prog;
+    let st = State { who: Some(who), school: people::school(w, who).map(|h| h as u32), people: vec![who], ..st };
     put_state(s, &st);
-    true
+}
+
+/// A head coach's call back you just took (GR14, `phone::take`): the talk
+/// you'd have had if he'd picked up. He's on the line, so it plays now and
+/// Continue waits for it; it files no letter. A counselor or a trainer has
+/// no such talk: taking his call is the contact, as when you call him.
+pub(super) fn call_back(w: &mut World, prog: usize, who: Who, before: Level) -> Option<u32> {
+    if !matches!(who, Who::Coach(_)) {
+        return None;
+    }
+    let now = w.local_now();
+    let title = format!("{} calls back", people::name(w, who));
+    let mut s = Scene::new(crate::world::folk::scene::Kind::Ground, now.date, title);
+    s.b = super::Kind::CoachCall.code();
+    s.minute = Some(now.minute);
+    s.stops = true;
+    let mut st = State { back: true, ..State::default() };
+    super::moved(&mut st, who, before, standing::level(w, prog, who));
+    on_the_phone(w, &mut s, who, st);
+    Some(crate::world::folk::scene::add_taken(w, s))
 }
 
 pub(super) fn open_call(w: &mut World, prog: usize, s: &mut Scene) {
@@ -123,6 +144,15 @@ pub(super) fn open_call(w: &mut World, prog: usize, s: &mut Scene) {
         s.end();
         return;
     };
+    if st.back {
+        s.narrate(format!(
+            "{} ({}) is on the line, calling you back.",
+            people::name(w, who),
+            phone::where_words(w, who)
+        ));
+        talk_opens(w, prog, s, &st, who);
+        return;
+    }
     if w.ground.week.calls.iter().any(|p| p.who == who && p.state != 0) {
         s.narrate("You've talked with him already this week.");
         s.outcome = vec![format!("{}: called already this week.", people::name(w, who))];
@@ -140,7 +170,10 @@ pub(super) fn open_call(w: &mut World, prog: usize, s: &mut Scene) {
         }
     };
     let d = w.today;
-    let picked = w.ground.week.log.iter().rev().any(|x| x.kind == DoneKind::Call && x.who == Some(who) && x.date == d);
+    // He picked up, or he was calling you back that very minute.
+    let picked = w.ground.week.log.iter().rev().any(|x| {
+        (x.kind == DoneKind::Call || x.kind == DoneKind::CallBack && x.matters) && x.who == Some(who) && x.date == d
+    });
     if !picked {
         s.narrate(said.clone());
         s.outcome = vec![said];
@@ -148,27 +181,35 @@ pub(super) fn open_call(w: &mut World, prog: usize, s: &mut Scene) {
         return;
     }
     super::moved(&mut st, who, before, standing::level(w, prog, who));
+    s.narrate(format!("You call {} ({}).", people::name(w, who), phone::where_words(w, who)));
+    talk_opens(w, prog, s, &st, who);
+}
+
+/// His first words, his newest news and your picks.
+fn talk_opens(w: &mut World, prog: usize, s: &mut Scene, st: &State, who: Who) {
+    let d = w.today;
     let name = people::name(w, who);
-    s.narrate(format!("You call {name} ({}).", phone::where_words(w, who)));
-    let greet = greet(w, prog, s, who);
+    let greet = greet(w, prog, s, who, st.back);
     s.them(&name, greet, None);
     if let Some(n) = his_news(w, who, d) {
         s.them(&name, n, None);
     }
-    put_state(s, &st);
-    call_picks(w, prog, s, &st);
+    put_state(s, st);
+    call_picks(w, prog, s, st);
 }
 
-fn greet(w: &mut World, prog: usize, s: &Scene, who: Who) -> String {
+fn greet(w: &mut World, prog: usize, s: &Scene, who: Who, back: bool) -> String {
     let mut f = Facts::new();
     f.set("you", crate::world::folk::scene::your_last(w)).set("level", super::level_key(w, prog, who));
+    let key = if back { "ground.call.back" } else { "ground.call.greet" };
     let fallback = match standing::level(w, prog, who) {
+        _ if back => "Coach, I got your message. I've got a few minutes.",
         Level::Stranger => "This is Coach. Who's this? ... Oh. What can I do for you?",
         Level::Known => "Coach, good to hear from you.",
         _ => "I was going to call you this week.",
     };
     match who {
-        Who::Coach(c) => super::coach_says(w, s, 1, "ground.call.greet", c as usize, &f, fallback),
+        Who::Coach(c) => super::coach_says(w, s, 1, key, c as usize, &f, fallback),
         _ => fallback.into(),
     }
 }
@@ -277,6 +318,10 @@ fn end_call(w: &World, prog: usize, s: &mut Scene, st: &State, who: Who) {
 pub(super) fn hand_call(w: &mut World, _prog: usize, s: &mut Scene) {
     let st = state(s);
     let name = st.who.map_or_else(|| "The call".into(), |c| people::name(w, c));
+    if st.back {
+        s.outcome = vec![format!("{name} called back: you took it and passed him to your coordinator.")];
+        return;
+    }
     s.outcome = vec![format!("{name}: left for your coordinator, who calls on Saturday as his own.")];
 }
 

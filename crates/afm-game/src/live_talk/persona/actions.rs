@@ -408,7 +408,7 @@ fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, a
                 "my_players" => format!("Add {name} to your players?"),
                 "board" => format!("Add {name} to your recruiting board?"),
                 "unboard" => format!("Take {name} off your recruiting board?"),
-                "pull_offer" => format!("Pull {name}'s scholarship offer?"),
+                "pull_offer" => format!("Pull your offer to {name}?"),
                 _ => format!("Do it for {name}?"),
             };
             Ok(act(card, vec![(cmd, args)], None))

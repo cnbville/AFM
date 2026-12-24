@@ -1708,7 +1708,8 @@ function sure(title, note, ok = "Go on") {
 }
 // Save the open career: its own save, or a name you give (`as`, or a career
 // with no save of its own yet). Answers the name written, null if you backed
-// out of naming it, and throws with the reason if it couldn't be written.
+// out of naming it or of replacing another save, and throws with the reason
+// if it couldn't be written.
 async function saveCareer(as) {
   const own = S.status && S.status.save_name;
   let name = null;
@@ -1723,14 +1724,17 @@ async function saveCareer(as) {
     });
     if (!name) return null;
   }
-  showBusy(`Saving "${name || own}"… a full world takes about 20 seconds.`);
   try {
-    const r = await api("save", name ? { name } : {});
+    // It asks first when another save is in the way (career_save.rs, `taken`).
+    const r = await api("save", name ? { name } : {}, { busy: `Saving "${name || own}"… a full world takes about 20 seconds.` });
     S.savedOn = S.status && S.status.today;
     if (S.status) S.status.save_name = r.name;
     // A failed autosave's word is answered by this save.
     if (AUTO.state === "failed") api("autosave_status").then(autosaveSee, () => {});
     return r.name;
+  } catch (e) {
+    if (e.message === BIG_NO) return null;
+    throw e;
   } finally { hideBusy(); }
 }
 
@@ -1800,16 +1804,22 @@ async function mayQuit() {
   const j = await Promise.race([api("job").catch(() => null), new Promise((done) => setTimeout(() => done(null), 4000))]);
   return !(j && !j.finished) || sure(`Quit while ${j.kind === "build" ? "building" : "downloading"} ${j.name}?`, "Quitting stops it, and it starts again from the beginning next time.", "Quit anyway");
 }
-// The window's close button and ⌘Q (the Mac menu's Quit closes the window,
-// app/src-tauri) come through here before the app ends.
+// The ways macOS ends the app: the window's close button and ⌘Q (the Mac
+// menu's Quit closes the window, app/src-tauri/src/main.rs), and Quit from the
+// Dock, logging out and shutting down, which wait for `quit_answer`
+// (app/src-tauri/src/quit.rs). One question at a time: a second way out while
+// it is open changes nothing.
+let quitAsking = false;
+async function quitAsked() {
+  if (quitAsking) return false;
+  quitAsking = true;
+  // A fault here must not leave an app that can't be closed.
+  try { return await mayQuit(); } catch (e) { console.warn("close", e); return true; } finally { quitAsking = false; }
+}
 if (window.__TAURI__ && window.__TAURI__.window) {
-  let asking = false;
-  window.__TAURI__.window.getCurrentWindow().onCloseRequested(async (ev) => {
-    if (asking) { ev.preventDefault(); return; }
-    asking = true;
-    // A fault here must not leave a window that can't be closed.
-    try { if (!(await mayQuit())) ev.preventDefault(); } catch (e) { console.warn("close", e); } finally { asking = false; }
-  });
+  window.__TAURI__.window.getCurrentWindow().onCloseRequested(async (ev) => { if (!(await quitAsked())) ev.preventDefault(); });
+  window.__TAURI__.event.listen("quit-asked", async () => window.__TAURI__.core.invoke("quit_answer", { go: await quitAsked() }))
+    .then(() => window.__TAURI__.core.invoke("quit_ready"));
 }
 
 // ---------- updates ----------

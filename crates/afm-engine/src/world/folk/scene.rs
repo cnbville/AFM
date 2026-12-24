@@ -509,6 +509,10 @@ pub struct Scene {
     /// for the one answer it lands on and cleared right after. Never saved.
     #[serde(skip)]
     pub heard: Option<Heard>,
+    /// The picks that were on the table when you answered, set by `land`
+    /// for the one answer it lands and cleared right after. Never saved.
+    #[serde(skip)]
+    pub table: Vec<Pick>,
 }
 
 impl Scene {
@@ -543,7 +547,13 @@ impl Scene {
             held_own: false,
             his_ask: false,
             heard: None,
+            table: Vec::new(),
         }
+    }
+
+    /// Puts what was on the table back, without the pick just used.
+    pub fn keep_table(&mut self, used: u32) {
+        self.picks.extend(self.table.iter().filter(|p| p.code != used).cloned());
     }
 
     /// Moves his lines written from line `from` on to `held`: a man you
@@ -970,6 +980,13 @@ pub fn say(w: &mut World, id: u32, mut heard: Heard, confirmed: bool) -> Result<
 /// Lands an answer, clicked (`heard` none) or typed. The scene is written
 /// back into the world after, and `heard` is cleared first and after, so a
 /// later chip never finds an old one.
+///
+/// What is on the table after: an answer that ends the meeting clears it,
+/// and one that moves the meeting on lays the next picks. One that does
+/// neither (a question of yours, an errand on the side) isn't your answer
+/// to him, so the rest of the table stays as it was, without the pick you
+/// used. The answer reads the table as it was from `Scene.table`: `picks`
+/// is empty for the next ones it lays.
 fn land(w: &mut World, id: u32, code: u32, heard: Option<Heard>) -> Result<Scene, String> {
     let k = w.folk.scenes.iter().position(|s| s.id == id).ok_or("No such meeting.")?;
     let mut s = w.folk.scenes[k].clone();
@@ -1001,12 +1018,16 @@ fn land(w: &mut World, id: u32, code: u32, heard: Option<Heard>) -> Result<Scene
         picked.tone = super::takeover::Tone::from(code % 10).name().to_string();
         picked.code = code;
     }
-    s.picks.clear();
+    s.table = std::mem::take(&mut s.picks);
     let before = s.lines.len();
     let words = heard.as_ref().map(|h| h.words.clone());
     s.heard = heard;
     dispatch_answer(w, &mut s, code, &picked);
     s.heard = None;
+    if !s.done && s.picks.is_empty() {
+        s.keep_table(code);
+    }
+    s.table.clear();
     if let Some(words) = words {
         put_typed(&mut s, before, &picked.label, words, your_name(w));
     }
@@ -1024,9 +1045,8 @@ fn land(w: &mut World, id: u32, code: u32, heard: Option<Heard>) -> Result<Scene
 /// Puts typed words on the line the answer wrote for you. An answer that
 /// ends the meeting without a line of yours gets one, with the chip's
 /// words, just before what it wrote, so the transcript still shows what you
-/// said. A meeting that goes on gets no extra line (scenes count your
-/// lines: an interview offers fewer questions after three), so there the
-/// words ride only on the poll's answer.
+/// said. A meeting that goes on gets no extra line, so there the words
+/// ride only on the poll's answer.
 fn put_typed(s: &mut Scene, before: usize, label: &str, words: String, name: String) {
     let from = before.min(s.lines.len());
     match s.lines[from..].iter_mut().find(|l| l.by == 1) {
@@ -1436,7 +1456,7 @@ fn dispatch_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         | Kind::RecruitMessage
         | Kind::FamilyCall
         | Kind::OfficialTalk => super::dialogue::answer(w, s, code, picked),
-        Kind::DraftTalk => super::persona::draft::scene::answer(w, s, code),
+        Kind::DraftTalk => super::persona::draft::scene::answer(w, s, code, picked),
         Kind::Sitdown | Kind::Reference => super::persona::office::answer(w, s, code, picked),
         Kind::Compliance => crate::world::infractions::yours::answer(w, s, code),
         Kind::Ground => crate::world::ground::scenes::answer(w, s, code),

@@ -370,8 +370,8 @@ fn season_line(w: &mut World) {
             let rank = w
                 .college
                 .as_ref()
-                .and_then(|c| c.polls.last())
-                .and_then(|poll| poll.top.iter().position(|&t| t == p).map(|k| (k + 1) as u8));
+                .and_then(|c| crate::world::college::rank_of(c, w.programs[p].division, p))
+                .map(|k| k as u8);
             (conf, rank, String::new())
         }
         TeamKey::Nfl(t) => {

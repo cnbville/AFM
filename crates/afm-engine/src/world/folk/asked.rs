@@ -30,6 +30,7 @@ use super::cast::{Cast, Want};
 use super::facts;
 use crate::calendar::Level;
 use crate::world::World;
+use crate::world::bar::Rung;
 
 /// The most a bar you put up adds to his yes chance, at full belief.
 /// Proposed, not confirmed.
@@ -122,6 +123,12 @@ impl Case {
         Case::default()
     }
 
+    /// The bar in the words themselves, as your team plays for it: "the
+    /// playoffs" and never a bowl below the FBS.
+    pub fn read_for(w: &World, team: Team, words: &str) -> Case {
+        Case { bar: Case::read(words, team.level()).bar.map(|g| super::bar_goals::at_level(w, team, g)) }
+    }
+
     /// The bar in an ask's words read against your world: the goal the ear
     /// named by its key after `goal:` (the commitment keys,
     /// `commit::keys`: "NIL money, goal:state_one", "goal:wins 9"), else
@@ -132,7 +139,7 @@ impl Case {
         {
             return Case { bar: Some(g) };
         }
-        Case::read(strip_goal(words), team.level())
+        Case::read_for(w, team, strip_goal(words))
     }
 
     /// A key for the day's roll, so the same ask with the same bar gets the
@@ -443,7 +450,9 @@ pub(crate) fn credible(w: &World, team: Team, g: GoalKind) -> (f64, Option<u32>)
             Some(s) => ((1.0 - (m as f64 - s.wins as f64).max(0.0) / 4.0).clamp(0.0, 1.0), Some(s.wins)),
             None => (0.5, None),
         },
-        GoalKind::Postseason => (share.map_or(0.5, |x| (x / 0.55).min(1.0)), last.map(|s| s.wins)),
+        GoalKind::Postseason | GoalKind::Reach(Rung::Playoffs) => {
+            (share.map_or(0.5, |x| (x / 0.55).min(1.0)), last.map(|s| s.wins))
+        }
         GoalKind::Title => {
             let won = last.as_ref().is_some_and(|s| s.note.contains("champion") || s.note.contains("won"));
             (if won { 0.9 } else { share.map_or(0.4, |x| 0.2 + 1.2 * (x - 0.5).max(0.0)) }, last.map(|s| s.wins))

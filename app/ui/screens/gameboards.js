@@ -1019,9 +1019,8 @@ screens.polls = async () => {
     <span class="bd-dim"><a class="link" data-go="standings">Standings ›</a> · <a class="link" data-go="schedule">Schedule ›</a></span></div>`;
   const hero = bdCells(x.hero.map((h) => ({ k: h.k, v: h.v, warn: h.warn })));
   const head = `<header class="bd-head"><span class="bd-crest">${mark(x.team, 40)}</span><div class="bd-head-copy"><span class="st-label">${esc(x.head)}</span><h1 class="bd-h1">${BD_POLL_H1[x.level]}</h1></div>${hero}</header>`;
-  const fbs = x.fbsOnly ? `<div class="bd-note soft">${esc(x.fbsOnly)}</div>` : "";
   if (!x.chart) {
-    return `<div class="pad bd bd-poll">${head}${pollTabs}${fbs}
+    return `<div class="pad bd bd-poll">${head}${pollTabs}
       <div class="bd-cols"><section class="bd-panel">${x.table ? `<div class="bd-ph"><b class="bd-pt">${esc(x.table.title)}</b></div>${bdTable(x.table)}` : bdEmpty("No league table yet.")}</section>
       <aside class="bd-panel bd-side">${bdPollNext(x)}</aside></div></div>`;
   }
@@ -1029,7 +1028,7 @@ screens.polls = async () => {
   if (st.wk == null || st.wk >= (x.moves || []).length) st.wk = Math.max(0, (x.moves || []).length - 1);
   const pick = c.lines.find((l) => l.id === st.sel) || c.lines.find((l) => l.me);
   const hls = bdSegs("bd:poll", "hl", c.hls.map((h, k) => [k, esc(h)]), st.hl ?? 0, "small");
-  return `<div class="pad bd bd-poll">${head}${pollTabs}${fbs}
+  return `<div class="pad bd bd-poll">${head}${pollTabs}
     <div class="bd-cols">
       <section class="bd-panel">
         <div class="bd-ph"><span><b class="bd-pt">${x.level === "nfl" ? "Place by week" : "Rank by week"}</b> <span class="bd-ps">${c.lines.length} teams shown · click a name or a letter</span></span>${hls}</div>

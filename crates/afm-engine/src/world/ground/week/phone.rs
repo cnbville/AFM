@@ -162,6 +162,49 @@ fn matters(w: &World, prog: usize, who: Who) -> bool {
     })
 }
 
+/// Where a coach's call back stands on your clock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Line {
+    /// His hour hasn't come.
+    Ahead,
+    /// He's on the line now: you can take it.
+    On,
+    /// You didn't pick up and he hung up.
+    Gone,
+}
+
+/// Where a call back stands now: he rings at his hour and waits `WAITS`
+/// minutes.
+pub fn line(w: &World, c: &CallBack) -> Line {
+    let at = eastern(w, c.date, c.minute);
+    let now = w.now();
+    if now < at.add_minutes(-1) {
+        Line::Ahead
+    } else if now > at.add_minutes(WAITS) {
+        Line::Gone
+    } else {
+        Line::On
+    }
+}
+
+/// The calls back you're waiting on, the first to ring first.
+pub fn waiting(w: &World) -> Vec<&CallBack> {
+    let mut v: Vec<&CallBack> = w.ground.week.phone.iter().filter(|c| c.state == 0).collect();
+    v.sort_by_key(|c| (c.date, c.minute, c.id));
+    v
+}
+
+/// Whether he calls once more if you miss him (GR14): a man who trusts your
+/// staff does, once.
+pub fn tries_again(w: &World, prog: usize, c: &CallBack) -> bool {
+    c.tries == 0 && standing::level(w, prog, c.who) >= Level::Trusted
+}
+
+/// The day a call back comes, in words: "today" or "Tue 14 Apr".
+pub fn day_words(w: &World, c: &CallBack) -> String {
+    if c.date == w.today { "today".to_string() } else { short_text(c.date) }
+}
+
 /// You call a high school coach (GR53): it counts by your name. In his hour
 /// (or in the evening) he picks up; otherwise you leave a message and he
 /// calls back at his next hour. 15 minutes on your ledger.
@@ -177,6 +220,22 @@ pub fn call(w: &mut World, who: Who) -> Result<String, String> {
     let d = w.today;
     let minute = w.local_now().minute.max(5 * 60);
     let name = people::name(w, who);
+    // You left him a message already: on the line now, this call is his; with
+    // his hour still ahead, a second message changes nothing.
+    if let Some(c) = waiting(w).into_iter().find(|c| c.who == who).cloned() {
+        match line(w, &c) {
+            Line::On => return take(w, c.id),
+            Line::Ahead if !picks_up(w, who, minute) => {
+                return Err(format!(
+                    "You left {name} a message: he calls back {} at {}.",
+                    day_words(w, &c),
+                    clock(c.minute)
+                ));
+            }
+            // You reach him first, or leave a new message after missing him.
+            _ => set_state(w, c.id, 1),
+        }
+    }
     let at = where_words(w, who);
     w.ground.week.book(d, &format!("Call: {name}"), CALL_HOURS, true);
     if let Some(p) = w.ground.week.calls.iter_mut().find(|p| p.who == who && p.state == 0) {
@@ -244,13 +303,10 @@ pub fn take(w: &mut World, id: u32) -> Result<String, String> {
     let me = you(w).ok_or("Start a career first.")?;
     let k = w.ground.week.phone.iter().position(|c| c.id == id && c.state == 0).ok_or("No such call waiting.")?;
     let c = w.ground.week.phone[k].clone();
-    let at = eastern(w, c.date, c.minute);
-    let now = w.now();
-    if now < at.add_minutes(-1) {
-        return Err(format!("He calls at {}.", clock(c.minute)));
-    }
-    if now > at.add_minutes(WAITS) {
-        return Err("He's off the line: the moment passed.".into());
+    match line(w, &c) {
+        Line::Ahead => return Err(format!("He calls at {}.", clock(c.minute))),
+        Line::Gone => return Err("He's off the line: the moment passed.".into()),
+        Line::On => {}
     }
     let name = people::name(w, c.who);
     let place = where_words(w, c.who);
@@ -284,12 +340,10 @@ pub fn take(w: &mut World, id: u32) -> Result<String, String> {
 /// week off (his call, GR58); otherwise a coach who barely knows you
 /// doesn't call again (GR14), and a Trusted one tries once more.
 pub(crate) fn lapse(w: &mut World, prog: usize, d: Date) {
-    let now = w.now();
     let off = super::off_now(w) || super::super::staff_only(w, d);
     let list: Vec<CallBack> = w.ground.week.phone.iter().filter(|c| c.state == 0).cloned().collect();
     for c in list {
-        let at = eastern(w, c.date, c.minute);
-        let gone = c.date < d || now > at.add_minutes(WAITS);
+        let gone = c.date < d || line(w, &c) == Line::Gone;
         let due = c.date <= d;
         let name = people::name(w, c.who);
         let place = where_words(w, c.who);
@@ -317,8 +371,7 @@ pub(crate) fn lapse(w: &mut World, prog: usize, d: Date) {
         if !gone {
             continue;
         }
-        let lv = standing::level(w, prog, c.who);
-        if lv >= Level::Trusted && c.tries == 0 {
+        if tries_again(w, prog, &c) {
             let (day, hour) = next_hour(w, c.who, d.add(-1).max(c.date), c.minute.saturating_add(1));
             if let Some(x) = w.ground.week.phone.iter_mut().find(|x| x.id == c.id) {
                 x.date = day.max(d);

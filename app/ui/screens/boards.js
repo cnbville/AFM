@@ -212,7 +212,7 @@ async function frMap() {
   const bar = `<div class="frm-split">${parts.map((v, i) => (v ? `<i style="width:${((v / tot) * 100).toFixed(1)}%;background:${shades[i]}"></i>` : "")).join("")}</div>`;
   const splitCells = c.split.map((s) => [s.k, s.v]).concat([["Open", c.open]]);
   const classCard = `<div class="frm-card"><div class="fr-ph"><span class="fr-k">Class of ${m.year}</span><span class="fr-mute">${c.signing ? `${esc(c.signing.name.toLowerCase())} ${esc(c.signing.date)}` : ""}</span></div>
-    <div class="frm-hero"><b class="fr-num">${c.commits}</b><div><span>on scholarship in the class, of ${frPlural(c.slots, "place")}</span><span class="fr-mute">${c.open ? esc(c.open_words) : "the class is full"}</span></div></div>
+    <div class="frm-hero"><b class="fr-num">${c.commits}</b><div><span>${c.aid ? "on scholarship " : ""}in the class, of ${frPlural(c.slots, "place")}</span><span class="fr-mute">${c.open ? esc(c.open_words) : "the class is full"}</span></div></div>
     ${bar}<div class="frm-quad">${splitCells.map(([kk, v]) => `<div><span class="fr-mute">${esc(kk)}</span><b class="fr-num">${v}</b></div>`).join("")}</div>
     <div class="frm-tri">
       <div><span class="fr-k">National</span><b class="fr-num">${c.rank ? frmOrd(c.rank) : "—"}</b><span class="fr-mute">${c.rank ? `of ${c.rank_of} ${esc(level)}` : "not ranked yet"}</span></div>

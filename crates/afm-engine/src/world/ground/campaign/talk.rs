@@ -256,8 +256,8 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
                 format!("That's {}'s, and I don't say no to it lightly. {}", m.who, m.why)
             };
             s.them(&b.name, line, None);
-            // Asking is not an answer: the goal stays on the table.
-            s.picks.retain(|p| p.code != 64);
+            // Asking is not an answer: the goal stays on the table with
+            // the other answers to it (`scene::land`).
             return;
         }
         _ => {}
