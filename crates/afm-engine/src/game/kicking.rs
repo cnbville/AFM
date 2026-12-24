@@ -2070,6 +2070,8 @@ pub fn punt(
             let muffed = muff(returner, punter, cond, rng).then_some(false);
             res.muffed = muffed.is_some();
             let catch = v2(end, y1.clamp(2.0, width() - 2.0));
+            // The punt goes in the book to where he got it, its bounce with it.
+            res.distance = from - end;
             run_return(
                 k,
                 catch,
