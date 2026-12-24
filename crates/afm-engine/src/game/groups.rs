@@ -74,17 +74,26 @@ pub fn base_group(scheme: OffScheme, level: Level) -> Personnel {
     book(scheme, level, 11).iter().fold((P11, 0.0), |a, &x| if x.1 > a.1 { x } else { a }).0
 }
 
+/// The heavy groups: high school's short yardage, and the goal line for a
+/// coach who drew up his own goal line offense (`Lean::goal_line`). The
+/// board only plays with one receiver or none on the field, which the real
+/// shares bring out on 13% of goal line snaps; drawing it up asks for it.
+const HEAVY: Book = &[(P12, 3.0), (P22, 2.0), (P13, 1.5), (P21, 1.5)];
+
 /// Short yardage and the goal line: real NFL shares (three receivers stay
 /// on for half of third and fourth and one, the old table never had them).
 /// College reads the NFL's, since no college count exists; high school keeps
 /// the heavy groups it had.
-pub(super) fn short_book(sit: &Situation, level: Level) -> Book {
+pub(super) fn short_book(sit: &Situation, level: Level, board: bool) -> Book {
+    if board && sit.yardline_100 <= 3.0 {
+        return HEAVY;
+    }
     book_short(level, sit.yardline_100 <= 3.0 && sit.down <= 2, sit.togo)
 }
 
 fn book_short(level: Level, goal: bool, togo: f64) -> Book {
     if level == Level::HS {
-        &[(P12, 3.0), (P22, 2.0), (P13, 1.5), (P21, 1.5)]
+        HEAVY
     } else if goal {
         &[(P11, 4.5), (P12, 2.8), (P13, 0.85), (P21, 0.8), (P22, 0.35)]
     } else if togo <= 1.0 {

@@ -72,7 +72,8 @@ pub(crate) fn shots_lean(prep: &super::roster::Prep, up: impl Fn(u32) -> bool) -
 /// calls and the sheet they are drafted to read the same one.
 pub(crate) fn plan_lean(prep: &super::roster::Prep, up: impl Fn(u32) -> bool) -> calling::Lean {
     let k = &prep.keep;
-    let mut l = calling::Lean::default();
+    // Your own goal line offense (section 6b) asks for its heavy sets.
+    let mut l = calling::Lean { goal_line: prep.package(3).is_some(), ..Default::default() };
     if k.is_empty() {
         return l;
     }

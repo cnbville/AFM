@@ -792,6 +792,9 @@ pub struct Lean {
     pub quick: f64,
     pub jet: f64,
     pub protect: f64,
+    /// You drew up a goal line offense: at the 3 or closer the caller
+    /// brings out the heavy sets it plays from (`groups::short_book`).
+    pub goal_line: bool,
 }
 
 /// A run concept's family for the promises on usage (8.4): 0 inside zone
@@ -1011,7 +1014,7 @@ pub fn call_offense_memo(
     let drop = pass && !fake;
     let want = wanted(staff, ctx);
     let week = &mem.plan.week;
-    let spot = Spot::at(sit, ctx.level);
+    let spot = Spot::at(sit, ctx);
     // The group fits the call (lane SF2, item 1): the fake comes from the
     // run's groups, not the dropback's. 2024 NFL on 1st and 10, screens,
     // RPOs and sneaks left out: 12 personnel on 34% of runs, 37% of play
@@ -1306,7 +1309,7 @@ pub fn sheet_fake_chance(
         if total > 0.0 { items.iter().filter(|x| x.0 == p).map(|x| x.1).sum::<f64>() / total } else { 0.0 }
     };
     let week = &mem.plan.week;
-    let spot = Spot::at(sit, ctx.level);
+    let spot = Spot::at(sit, ctx);
     // How likely the line's look and concept are from a drop (`drop`) or a
     // fake.
     let like = |drop: bool| {
@@ -1423,9 +1426,9 @@ struct Spot {
 }
 
 impl Spot {
-    fn at(sit: &Situation, level: Level) -> Spot {
+    fn at(sit: &Situation, ctx: &OffCtx) -> Spot {
         Spot {
-            short: short_call(sit).then(|| groups::short_book(sit, level)),
+            short: short_call(sit).then(|| groups::short_book(sit, ctx.level, ctx.lean.goal_line)),
             hurry: sit.hurry(),
             h: groups::situation(sit),
         }
