@@ -121,6 +121,23 @@ fn road_and_home_games_come_in_real_runs() {
         let share = opens(levels, years.clone());
         assert!((low..=high).contains(&share), "{levels:?} {years:?}: {share:.3} open in Week 0");
     }
+    // A Power 4 school's FCS visitor, one nearly every season with nine
+    // league games as with eight (real 0.84 a school 2021-2026, 0.88 in
+    // 2026; the game cut it to 0.43 that year), and a Group of 5 school's
+    // (real 0.97).
+    let visitors = |level: &str, years: std::ops::RangeInclusive<i32>| {
+        let of = early.iter().filter(|(k, _)| k.0 == level && years.contains(&k.1));
+        let (teams, hosted) = of.fold((0.0, 0.0), |s, (_, e)| (s.0 + e[0], s.1 + e[3]));
+        hosted / teams
+    };
+    for (level, years, low, high) in [
+        ("Power 4", 2021..=2025, 0.75, 0.95),
+        ("Power 4", 2026..=2028, 0.75, 0.95),
+        ("Group of 5", 2021..=2028, 0.85, 1.05),
+    ] {
+        let hosted = visitors(level, years.clone());
+        assert!((low..=high).contains(&hosted), "{level} {years:?}: {hosted:.2} FCS visitors a school");
+    }
     // Each level's share of teams with a run of three road games, four road
     // games and five home games, between bounds around the real ones.
     let bounds = [
@@ -154,7 +171,7 @@ fn road_and_home_games_come_in_real_runs() {
         }
         if level == "Power 4" {
             assert!(share(&|s| homes(s) <= 5) <= 0.06, "too many Power 4 schools with five home games");
-            assert!(share(&|s| homes(s) >= 8) <= 0.12, "too many Power 4 schools with eight home games");
+            assert!(share(&|s| homes(s) >= 8) <= 0.07, "too many Power 4 schools with eight home games");
             assert!(share(&|s| homes(&s[..2]) == 0) <= 0.10, "too many Power 4 schools open with two away");
             assert!(all.iter().all(|s| (4..=8).contains(&homes(&s.2))), "a Power 4 school's home games");
         }

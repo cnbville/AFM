@@ -18,12 +18,21 @@ Power 4 visitors and 2.03 Group of 5 opponents (0.09 neutral). FBS against
 FBS 2014-2025: the home side won 55.4% of conference games by 2.43 and 66.6%
 of non-conference games by 9.54 (a Power 4 host against a Group of 5 school
 87.8% by 22.4), 58.5% by 4.38 in all.
+
+It also prints the same by the league games a school plays, with its home
+games. A Power 4 school (Notre Dame apart) 2021-2026 with eight: 0.95 FCS
+visitors, 1.40 Power 4 opponents, 1.29 Group of 5 visitors, 0.35 other games
+with them; with nine: 0.79, 0.90, 1.04 and 0.26 (0.58, 0.90, 1.09 and 0.43
+in 2014-2019, when the Big Ten barred FCS visitors). Eight home games: 3.4%
+of Power 4 seasons 2014-2025, 3.0% in 2026. The seasons played are read from
+the schedule there, so a season still going counts.
 """
 import collections, sys
 import pandas as pd
 
 D, years = sys.argv[1], [int(y) for y in sys.argv[2:]]
 g = pd.concat([pd.read_parquet(f"{D}/cfb_schedules_{y}.parquet") for y in years])
+everyone = g[g.season_type == "regular"]
 g = g[g.completed & (g.season_type == "regular") & g.home_points.notna()].copy()
 g["m"] = g.home_points - g.away_points
 P4 = {"SEC", "Big Ten", "Big 12", "ACC"}
@@ -64,3 +73,30 @@ row("non-conference", nc)
 for ht in ("P4", "G5"):
     for at in ("P4", "G5"):
         row(f"  {ht} host, {at} visitor", nc[(nc.ht == ht) & (nc["at"] == at)])
+
+# By league games: a title game (the week after Thanksgiving's) left out.
+seasons = collections.defaultdict(list)
+for s, x in everyone.groupby("season"):
+    nov = pd.Timestamp(s, 11, 1)
+    end = nov + pd.Timedelta(days=(3 - nov.weekday()) % 7 + 23)
+    day = pd.to_datetime(x.start_date, utc=True, format="ISO8601").dt.tz_localize(None) - pd.Timedelta(hours=6)
+    x = x[day.dt.normalize() <= end]
+    for h, a, hc, ac, hd, ad, cf, nu in zip(
+        x.home_team, x.away_team, x.home_conference, x.away_conference, x.home_division, x.away_division, x.conference_game, x.neutral_site
+    ):
+        ht, at = tier(hc, hd, h, s), tier(ac, ad, a, s)
+        for me, mt, ot, where in ((h, ht, at, "home"), (a, at, ht, "away")):
+            if mt in ("P4", "G5") and me != "Notre Dame":
+                seasons[s, me, mt].append((ot, "neutral" if nu else where, bool(cf)))
+for t in ("P4", "G5"):
+    groups = collections.defaultdict(list)
+    for (s, me, mt), v in seasons.items():
+        if mt == t and len(v) >= 10:
+            groups[sum(x[2] for x in v)].append(v)
+    for n, v in sorted(groups.items()):
+        if len(v) < 20:
+            continue
+        c = collections.Counter(f"v {o} {w}" for x in v for o, w, cf in x if not cf)
+        homes = collections.Counter(sum(w == "home" for _, w, _ in x) for x in v)
+        print(t, n, "league games,", len(v), "team seasons:", ", ".join(f"{k} {x / len(v):.2f}" for k, x in sorted(c.items())),
+              "; home games", ", ".join(f"{k}: {x / len(v):.3f}" for k, x in sorted(homes.items())))
