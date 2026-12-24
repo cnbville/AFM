@@ -339,3 +339,109 @@ fn a_college_assistant_on_jan1_runs_no_head_coachs_arrival() {
     go_to(&mut w, d0.add(8));
     assert!(w.folk.window.is_none());
 }
+
+/// Every coach's games at each team, in the job he holds and the ones he
+/// left.
+fn games_at(w: &World) -> std::collections::HashMap<crate::world::coach::Employer, (u32, u32)> {
+    let mut m = std::collections::HashMap::new();
+    let mut add = |e, wins: u32, losses: u32| {
+        let r: &mut (u32, u32) = m.entry(e).or_default();
+        r.0 += wins;
+        r.1 += losses;
+    };
+    for c in &w.coaches {
+        if let Some(j) = c.job {
+            add(j.employer, c.wins, c.losses);
+        }
+        for s in &c.history {
+            add(s.employer, s.wins, s.losses);
+        }
+    }
+    m
+}
+
+/// A whole season with head coaches suspended at every level, fired and
+/// hired away (`world::led`): each team's games are on its coaches' records
+/// once, no more and no fewer.
+#[test]
+fn every_game_of_a_season_is_on_one_coachs_record() {
+    use crate::world::coach::Employer;
+    use crate::world::infractions::association::Out;
+    use crate::world::infractions::{self as inf, Channel, Forum, Org, Penalty};
+    let mut w = fresh();
+    let y = w.today.year();
+    // Past this season's last game, before the next one's first.
+    while w.today < Date::ymd(y, 8, 15) {
+        w.advance_day();
+    }
+    let before = games_at(&w);
+    let clubs: Vec<usize> = (0..w.nfl.len()).filter(|&t| w.nfl[t].head_coach.is_some()).step_by(4).collect();
+    let schools: Vec<usize> =
+        (0..w.high_schools.len()).filter(|&h| w.high_schools[h].coach.is_some()).step_by(5).collect();
+    let programs: Vec<usize> =
+        (0..w.programs.len()).filter(|&p| w.programs[p].head_coach.is_some()).step_by(9).collect();
+    let heads = clubs.iter().map(|&t| w.nfl[t].head_coach).chain(schools.iter().map(|&h| w.high_schools[h].coach));
+    let outs: Vec<Out> = heads
+        .flatten()
+        .map(|coach| Out { coach, from: Date::ymd(y, 9, 20), until: Date::ymd(y, 10, 20), games: 4, case: 0 })
+        .collect();
+    w.infractions.held.coaches.extend(outs);
+    let season = w.dates.season;
+    for &p in &programs {
+        let forum = Forum::Rules(crate::calendar::infractions::Body::Ncaa);
+        let mut c = inf::Case::new(&w, forum, Org::Program(p), Channel::Paper);
+        c.ruled = true;
+        c.penalties.push(Penalty::Suspension { program: p, season, interim: None, games: 6, coach: None });
+        w.infractions.cases.push(c);
+    }
+    // Saved and read again halfway, with men suspended.
+    while w.today < Date::ymd(y, 10, 8) {
+        w.advance_day();
+    }
+    assert!(w.led.iter().any(|x| x.out.is_some()));
+    let f = std::env::temp_dir().join(format!("afm-led-season-{}.afmworld", std::process::id()));
+    crate::save::write_world(&w, &f, "test", "", None).unwrap();
+    let mut w = crate::save::read_world(&f).unwrap();
+    std::fs::remove_file(&f).ok();
+    w.after_load();
+    while w.today < Date::ymd(y + 1, 2, 1) {
+        w.advance_day();
+    }
+    let after = games_at(&w);
+    let led = |e: Employer| {
+        let (a, b) = (after.get(&e).copied().unwrap_or_default(), before.get(&e).copied().unwrap_or_default());
+        (a.0 - b.0, a.1 - b.1)
+    };
+    let mut wrong = Vec::new();
+    let mut seen = [0; 3];
+    for (t, club) in w.nfl.iter().enumerate() {
+        let Some(s) = w.nfl_seasons.iter().rev().find(|s| s.team == t && s.year == y) else { continue };
+        seen[0] += 1;
+        if led(Employer::Nfl(t)) != (s.wins, s.losses) {
+            wrong.push(format!("{}: {:?} of {}-{}", club.name, led(Employer::Nfl(t)), s.wins, s.losses));
+        }
+    }
+    for (p, prog) in w.programs.iter().enumerate() {
+        let Some(s) = prog.seasons.iter().rev().find(|s| s.year == y) else { continue };
+        seen[1] += 1;
+        if led(Employer::College(p)) != (s.wins + s.vacated, s.losses) {
+            let kept = led(Employer::College(p));
+            wrong.push(format!("{}: {kept:?} of {}-{}", prog.real_name, s.wins + s.vacated, s.losses));
+        }
+    }
+    for (h, school) in w.high_schools.iter().enumerate() {
+        let Some(s) = school.seasons.iter().rev().find(|s| s.year == y) else { continue };
+        let e = Employer::HighSchool(h);
+        // A school with no coordinator has nobody to credit his stand-in's
+        // games to.
+        let staff = w.led.iter().filter(|x| x.at == e && x.season == y && x.coach.is_none());
+        let none = staff.fold((0, 0), |a, x| (a.0 + x.games.wins, a.1 + x.games.losses));
+        seen[2] += 1;
+        let kept = led(e);
+        if (kept.0 + none.0, kept.1 + none.1) != (s.wins, s.losses) {
+            wrong.push(format!("school {h}: {kept:?} and {none:?} of {}-{}", s.wins, s.losses));
+        }
+    }
+    println!("{seen:?} teams, {} entries, {} wrong", w.led.len(), wrong.len());
+    assert!(wrong.is_empty(), "{} of {seen:?}: {:#?}", wrong.len(), &wrong[..wrong.len().min(40)]);
+}

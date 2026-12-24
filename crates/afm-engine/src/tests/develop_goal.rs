@@ -74,7 +74,15 @@ fn world() -> (World, Team, Vec<usize>, Vec<usize>) {
     }
     let team = Team::seat(&w).expect("your team");
     let (season, today) = (w.year, w.today);
-    w.folk.goals.push(Goal { kind: GoalKind::Develop, season, deal: 0, met: None, set_on: today, talk: false });
+    w.folk.goals.push(Goal {
+        kind: GoalKind::Develop,
+        season,
+        deal: 0,
+        met: None,
+        set_on: today,
+        talk: false,
+        tier: 0,
+    });
     (w, team, men, peers)
 }
 
@@ -140,7 +148,7 @@ fn the_young_men_you_start_with_are_judged_against_their_peers() {
     // board after it reads what he judged.
     w.today = standing::review_day(&w, team, year).expect("a review day");
     let ended = boss::judge(&mut w, team, year);
-    assert_eq!(ended, vec![(GoalKind::Develop, false)]);
+    assert_eq!(ended, vec![boss::Verdict { kind: GoalKind::Develop, tier: 0, met: Some(false) }]);
     for &i in &men {
         grow(&mut w, i, 4.0);
     }

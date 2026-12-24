@@ -1,7 +1,8 @@
 //! Gifts (Capital lane C3; `docs/design/capital.md`, CP9, CP10, CP14).
 //!
 //! A donor asked for the building says yes by his bond with the school,
-//! his warmth toward the coach in the room, the last two seasons and the
+//! his warmth toward the coach in the room, the last two seasons against the
+//! program's own bar (`results`) and the
 //! fever (`fever`), more when the building holds a room he cares about and
 //! less the more he leans to NIL (`Donor::nil_lean`). What he gives is a
 //! share of what he could truly give over a drive (`Donor::capacity`), read
@@ -90,6 +91,53 @@ pub fn wins(w: &World, p: usize) -> f64 {
     if v.is_empty() { 0.5 } else { v.iter().sum::<f64>() / v.len() as f64 }
 }
 
+/// The last two seasons as the donors take them, on the scale of a win share
+/// over or under .500 (`review::SHARE_HEAT` marks a season): each season
+/// against the program's own bar (`bar::Marked::over`, lane PB3), so eight
+/// wins open wallets where a bowl is a good year and close them where the
+/// playoff is the bar. The win share itself for a program without two booked
+/// bars.
+pub fn results(w: &World, p: usize) -> f64 {
+    let booked = w.bars.college.get(p).map_or(&[][..], |b| &b.seasons[..]);
+    let over: Vec<f64> = booked.iter().rev().take(2).filter_map(|m| m.over()).collect();
+    if over.len() < 2 {
+        return wins(w, p) - 0.5;
+    }
+    over.iter().sum::<f64>() / 2.0 / crate::world::staff::review::SHARE_HEAT
+}
+
+/// What a season at full heat takes off, and one a full mark over the bar
+/// adds to, a donor's warmth toward the head coach he knows, each fading as
+/// his warmth nears the end of its scale (lane PB3; proposed, not
+/// confirmed).
+pub const COOLED: f64 = 0.08;
+pub const WARMED: f64 = 0.06;
+
+/// After a season is booked: every donor who has dealt with his school's
+/// head coach takes the season against the program's bar with him. A coach
+/// whose goodwill covers a down year loses nothing (`bar::judged`).
+pub(crate) fn after_season(w: &mut World, year: i32) {
+    let took: Vec<Option<(u32, f64)>> = (0..w.programs.len())
+        .map(|p| {
+            let m = w.bars.college.get(p)?.seasons.last().filter(|m| m.year == year)?;
+            let coach = m.coach?;
+            if w.programs[p].head_coach != Some(coach as usize) {
+                return None;
+            }
+            let heat = crate::world::staff::hot_seat::bent(f64::from(m.heat.unwrap_or(0.0)));
+            let over = m.over().unwrap_or(0.0).clamp(0.0, 1.0);
+            Some((coach, WARMED * over - COOLED * heat)).filter(|x| x.1.abs() > 1e-6)
+        })
+        .collect();
+    for d in w.capital.donors.iter_mut().filter(|d| d.alive()) {
+        let Some((coach, by)) = took.get(d.home as usize).copied().flatten() else { continue };
+        if let Some(b) = d.bonds.iter_mut().find(|b| b.coach == coach) {
+            let room = if by > 0.0 { 1.0 - f64::from(b.warmth) } else { f64::from(b.warmth) };
+            b.warmth = (f64::from(b.warmth) + 2.0 * by * room).clamp(0.0, 1.0) as f32;
+        }
+    }
+}
+
 /// A donor's odds for a building holding `rooms` at program `p`, with
 /// `coach` in the room (None: the office alone).
 pub fn odds(w: &World, p: usize, d: &Donor, rooms: u16, coach: Option<u32>, fever: f64) -> Odds {
@@ -102,13 +150,12 @@ pub fn odds(w: &World, p: usize, d: &Donor, rooms: u16, coach: Option<u32>, feve
 fn odds_fit(w: &World, p: usize, d: &Donor, fit: f64, coach: Option<u32>, fever: f64) -> Odds {
     let a = d.affinity as f64;
     let warm = coach.map_or(STRANGER, |c| d.warmth_to(c)) as f64;
-    let wp = wins(w, p);
+    let season = results(w, p);
     let side = building_side(d);
-    let chance =
-        clamp(BASE_YES + YES_AFFINITY * (a - 0.5) + YES_WARMTH * (warm - 0.5) + YES_WINS * (wp - 0.5), 0.03, 0.9)
-            * (1.0 + FEVER_CHANCE * fever)
-            * (0.6 + 0.4 * fit)
-            * (0.4 + 0.6 * side);
+    let chance = clamp(BASE_YES + YES_AFFINITY * (a - 0.5) + YES_WARMTH * (warm - 0.5) + YES_WINS * season, 0.03, 0.9)
+        * (1.0 + FEVER_CHANCE * fever)
+        * (0.6 + 0.4 * fit)
+        * (0.4 + 0.6 * side);
     let office = super::screen::office(w, p);
     let share = clamp(
         BASE_SHARE

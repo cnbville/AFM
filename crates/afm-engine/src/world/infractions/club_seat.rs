@@ -92,13 +92,16 @@ pub(super) fn act_words(w: &World, a: &Act) -> Option<String> {
 
 // --- The league asks -------------------------------------------------------------------------
 
-/// The league opened an investigation at your club: it wants your answer.
+/// The league opened an investigation at your club, or had one open when you
+/// took it over: it wants your answer.
 pub(super) fn opened(w: &mut World, c: u32) {
-    if !yours::plays(w, c) {
+    let asks = w.infractions.cases[c as usize].steps.as_ref().is_some_and(|s| s.stage == Stage::Investigation);
+    if !asks || !yours::plays(w, c) {
         return;
     }
     let Org::Club(t) = w.infractions.cases[c as usize].at else { return };
-    let s = scene_for(w, t, ANSWER, c, "The league office asks about your club");
+    let mut s = scene_for(w, t, ANSWER, c, "The league office asks about your club");
+    s.date = yours::sits_on(w, c);
     scene::add(w, s);
 }
 
@@ -122,9 +125,10 @@ fn open_answer(w: &mut World, s: &mut Scene) {
     s.them(
         &name,
         format!(
-            "Coach, the league office called me. It's looking into {} at our club, after {}. Its investigators want to sit down with you.",
+            "Coach, the league office called me. It's looking into {} at our club, after {}. {}Its investigators want to sit down with you.",
             yours::case_words(w, c),
-            crate::text::lower_first(&how)
+            crate::text::lower_first(&how),
+            yours::before_you(w, c)
         ),
         None,
     );
@@ -172,38 +176,6 @@ fn answer_answer(w: &mut World, s: &mut Scene, code: u32) {
 
 // --- After it ------------------------------------------------------------------------------------
 
-fn tell(w: &mut World, text: String, loud: bool) {
-    let today = w.today;
-    crate::world::front_office::tell(w, today, text, loud);
-}
-
-/// Nothing could be proven at your club.
-pub(super) fn cleared(w: &mut World, c: u32) {
-    if w.infractions.cases[c as usize].yours {
-        let text = format!(
-            "The league office closed its look at your club over {}: nothing could be proven.",
-            yours::case_words(w, c)
-        );
-        tell(w, text, false);
-    }
-}
-
-/// A ruling that isn't yours to appeal: told, with your owner's trust.
-pub(super) fn told(w: &mut World, c: u32) {
-    let x = &w.infractions.cases[c as usize];
-    if !x.yours {
-        return;
-    }
-    let text = format!(
-        "The league office ruled on your club over {}, after {}. {}",
-        yours::case_words(w, c),
-        crate::text::lower_first(&x.how),
-        x.ruling
-    );
-    trust(w, c);
-    tell(w, text, false);
-}
-
 /// How much of a ruling is yours, 0-1: a lie all of it, your own act most,
 /// one you knew of half, one of your staff's a fifth, the front office's
 /// none.
@@ -211,6 +183,10 @@ fn part(w: &World, c: u32) -> f32 {
     let mut p: f32 = 0.0;
     for &k in &w.infractions.cases[c as usize].acts {
         let a = &w.infractions.acts[k as usize];
+        // What the club did before you ran it isn't yours.
+        if !yours::on_your_watch(w, a) {
+            continue;
+        }
         p = p.max(match a.by {
             Party::You if a.rule == R::NflFalseAnswer => 1.0,
             // A week past the practice rules or a name left off the report
@@ -225,7 +201,8 @@ fn part(w: &World, c: u32) -> f32 {
     p
 }
 
-fn trust(w: &mut World, c: u32) {
+/// The ruling costs you your owner's trust, by your part in it.
+pub(super) fn trust(w: &mut World, c: u32) {
     let Org::Club(t) = w.infractions.cases[c as usize].at else { return };
     let d = -TRUST * part(w, c);
     // The boss's trust is your own; an assistant's boss is the head coach.
@@ -298,13 +275,6 @@ fn answer_ruling(w: &mut World, s: &mut Scene, code: u32) {
         s.outcome.push("The club accepts the ruling.".into());
     }
     s.end();
-}
-
-/// The commissioner's answer on your club's appeal.
-pub(super) fn heard(w: &mut World, c: u32, words: &str) {
-    if w.infractions.cases[c as usize].yours {
-        tell(w, words.to_string(), true);
-    }
 }
 
 // --- The scenes ---------------------------------------------------------------------------------------

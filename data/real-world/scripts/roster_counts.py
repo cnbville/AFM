@@ -4,8 +4,10 @@ Reads ESPN college rosters with CFBD recruiting links (sportsdataverse
 release `espn_cfb_rosters`, files cfb_rosters_YEAR.parquet) and prints, per
 division and year: players per team by position group, the share of each
 group with no recruiting record (a walk-on proxy), kickers, punters and long
-snappers per team with how many teams list none, and the split inside the
-generic OL, DL and DB groups from the teams that list the exact spot.
+snappers per team with how many teams list none, the split inside the
+generic OL, DL and DB groups from the teams that list the exact spot, and
+how many returning players a year later are listed in another position group
+(specialists count as one).
 
 With a cfbfastR play-by-play folder (release `cfbfastR_cfb_pbp`, files
 play_by_play_YEAR.parquet) it also counts two-point tries per team game.
@@ -29,6 +31,21 @@ def no_record(v):
     return v is None or (isinstance(v, float) and v != v) or len(v) == 0
 
 
+def changes(d):
+    """Returning players listed in another group the year after."""
+    d = d[d.grp.notna()].reset_index(drop=True)
+    d = d.assign(g=d.grp.replace({'K': 'ST', 'P': 'ST', 'LS': 'ST'}))
+    d = d.drop_duplicates(['year', 'athlete_id'])[['year', 'athlete_id', 'team_id', 'division', 'g']]
+    for div in ['fbs', 'fcs']:
+        for y in [2022, 2023, 2024]:
+            a, b = d[(d.year == y) & (d.division == div)], d[d.year == y + 1]
+            m = a.merge(b, on=['athlete_id', 'team_id'])
+            moved = m[m.g_x != m.g_y]
+            top = moved.groupby(['g_x', 'g_y']).size().sort_values(ascending=False).head(6)
+            print(f'{div} {y} to {y + 1}: {len(m)} returned, {len(moved) / len(m):.1%} in another group:',
+                  {f'{x} to {z}': int(v) for (x, z), v in top.items()})
+
+
 def rosters(folder):
     inv = {p: g for g, ps in GROUPS.items() for p in ps}
     years = [2022, 2023, 2024, 2025]
@@ -48,6 +65,7 @@ def rosters(folder):
             for spot in ['PK', 'P', 'LS']:
                 c = f[f.position_abbreviation == spot].groupby('team_id').size().reindex(size.index, fill_value=0)
                 print(f'  {spot}: {c.mean():.2f} a team, range {c.min()}-{c.max()}, teams with none {(c == 0).mean():.0%}')
+    changes(d)
     f = d[(d.division == 'fbs') & (d.year <= 2024)]
     for g, (generic, a, b) in SPLITS.items():
         na = nb = n = 0
