@@ -166,3 +166,21 @@ fn a_club_with_far_more_room_than_it_needs_pays_over_its_price() {
     assert!(some > 1.0 && some < most, "{some} against {most}");
     assert!((most - 1.0 - late::OVERPAY).abs() < 1e-9 && next == 1.0);
 }
+
+#[test]
+fn a_rebuilding_club_prices_a_veterans_one_year_deal_on_this_season_alone() {
+    let mut w = world();
+    let (i, _) = on_the_street(&mut w, Position::EDGE);
+    w.people[i].player.age = 33;
+    let year = w.year;
+    let t = crate::world::franchise::active_teams_in(&w, year)[0];
+    let ideal = market::ideal(&w, i, w.today);
+    w.clubs[t].office.mode = pro::office::Mode::Rebuild;
+    let rebuild = market::bid(&w, t, i, &ideal, year);
+    w.clubs[t].office.mode = pro::office::Mode::Middle;
+    let middle = market::bid(&w, t, i, &ideal, year);
+    assert_eq!(rebuild, middle);
+    // His place in a longer deal still weighs the years ahead.
+    let (view, _) = market::worth(&w, t, i);
+    assert!(rebuild.2 == 1 && rebuild.0 > view, "{rebuild:?} against a read of {view}");
+}

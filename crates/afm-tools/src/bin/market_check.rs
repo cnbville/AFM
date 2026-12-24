@@ -45,6 +45,7 @@ fn main() {
     let days: u32 = args[2].parse().expect("days");
     let mut rows = args.get(3).filter(|x| *x != "-").map(|f| std::fs::File::create(f).expect("rows file"));
     println!("stands {:?}, year {}", w.today, w.year);
+    clubs(&w);
     // Each man's club and deal when last looked at.
     let mut was = deals(&w);
     let mut kept = args.get(4);
@@ -222,6 +223,15 @@ fn clubs(w: &World) {
             why[3],
             why[4]
         );
+        let mut hits: Vec<f64> = w.clubs[t]
+            .roster
+            .iter()
+            .filter_map(|&i| w.people[i].pro.as_ref()?.contract.as_ref())
+            .map(|k| k.cap_hit(year) / cap * 100.0)
+            .collect();
+        hits.sort_by(|a, b| b.total_cmp(a));
+        let top: Vec<String> = hits.iter().take(8).map(|x| format!("{x:.1}")).collect();
+        println!("    its largest cap hits, %: {}; all {:.0}%", top.join(" "), hits.iter().sum::<f64>());
     }
 }
 

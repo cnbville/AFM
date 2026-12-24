@@ -1103,7 +1103,7 @@ pub fn market_clubs(w: &crate::world::World, i: usize) -> (f64, f64, Vec<(usize,
     let cuts = pro::late::full_clubs(w, limit);
     let mut why = Vec::new();
     for t in crate::world::franchise::active_teams_in(w, w.year) {
-        let k = if market::worth(w, t, i).1 < ideal.apy * 0.72 {
+        let k = if market::bid(w, t, i, &ideal, w.year).1 < ideal.apy * 0.72 {
             1
         } else if market::make_offer(w, t, i, &ideal, 60, 0.0, w.year).is_some() {
             if pro::late::place_for(w, t, i, 0, limit, &cuts[t]) { 4 } else { 0 }

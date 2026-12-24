@@ -542,13 +542,40 @@ pub(crate) fn worth(w: &World, t: usize, i: usize) -> (f64, f64) {
 /// coach has the final say; 0 for everyone else). The club's spring moves
 /// read it (`clear_room`).
 pub(crate) fn worth_heard(w: &World, t: usize, i: usize, word: f64) -> (f64, f64) {
-    let (view, apy, rel) = worth_clean(w, t, i, word);
+    let (view, apy, rel) = worth_clean(w, t, i, word, false);
+    (view, less_case(w, t, i, apy, rel))
+}
+
+/// A club's price after what a recent off-field case takes off it.
+fn less_case(w: &World, t: usize, i: usize, apy: f64, rel: f64) -> f64 {
     let cut = case_cut(w, t, i, rel);
     if cut <= 0.0 {
-        return (view, apy);
+        return apy;
     }
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
-    (view, (apy * (1.0 - cut)).max(money::minimum(w.year, credited)))
+    (apy * (1.0 - cut)).max(money::minimum(w.year, credited))
+}
+
+/// What club `t` would bid for free agent `i` on the open market in league
+/// year `cap_year`: its read of him, the most it pays a year and the years
+/// it offers. A one-year deal (usual for his age and grade, or all he still
+/// asks for) is priced on this season alone: what the club takes off for
+/// the years ahead (the age curve over a deal, a rebuilding club's cut on
+/// men of 28 and older) doesn't apply. So a rebuilding club with a cheap
+/// roster and a cap to spend signs veterans for a year, as real ones do. A
+/// club with money left over pays over its price (`late::flush`).
+pub(crate) fn bid(w: &World, t: usize, i: usize, ideal: &Ideal, cap_year: i32) -> (f64, f64, u32) {
+    let p = &w.people[i].player;
+    let (view, walk) = worth(w, t, i);
+    let years = money::usual_years(p.position, market_grade(w, p.position, view), p.age);
+    let one = years == 1 || ideal.years == 1;
+    let (view, walk) = if one {
+        let (view, apy, rel) = worth_clean(w, t, i, 0.0, true);
+        (view, less_case(w, t, i, apy, rel))
+    } else {
+        (view, walk)
+    };
+    (view, walk * super::late::flush(w, t, cap_year), if one { 1 } else { years })
 }
 
 /// What a recent off-field case takes off club `t`'s price for him, as a
@@ -558,7 +585,7 @@ pub(crate) fn price_cut(w: &World, t: usize, i: usize) -> f64 {
     if w.people[i].pro.as_ref().and_then(|c| c.case).is_none() {
         return 0.0;
     }
-    case_cut(w, t, i, worth_clean(w, t, i, 0.0).2)
+    case_cut(w, t, i, worth_clean(w, t, i, 0.0, false).2)
 }
 
 /// The most a recent case takes off a club's price (proposed, not
@@ -626,7 +653,7 @@ pub fn case_prices(w: &World) -> (usize, f64, f64) {
             continue;
         }
         n += 1;
-        clean += worth_clean(w, t, i, 0.0).1;
+        clean += worth_clean(w, t, i, 0.0, false).1;
         priced += worth(w, t, i).1;
     }
     let d = n.max(1) as f64;
@@ -635,8 +662,9 @@ pub fn case_prices(w: &World) -> (usize, f64, f64) {
 
 /// The club's read, its price a year before any off-field case, and his
 /// place on the market's grade scale in the club's eyes, with its coaches'
-/// word on him (`worth_heard`).
-fn worth_clean(w: &World, t: usize, i: usize, word: f64) -> (f64, f64, f64) {
+/// word on him (`worth_heard`), for this season alone when `one_year`
+/// (`bid`).
+fn worth_clean(w: &World, t: usize, i: usize, word: f64, one_year: bool) -> (f64, f64, f64) {
     let year = w.year;
     let p = &w.people[i];
     let pos = p.player.position;
@@ -683,7 +711,7 @@ fn worth_clean(w: &World, t: usize, i: usize, word: f64) -> (f64, f64, f64) {
         2.0 * w.clubs[t].office.power.fit_weight() * super::super::systems::fit_to(&fits, pos, &w.clubs[t].installed);
     // The age curve over a deal.
     let end = prime_end(pos);
-    if age >= end {
+    if age >= end && !one_year {
         view -= 1.0 * (age - end + 1) as f64;
     }
     let credited = c.map_or(0, |c| c.credited);
@@ -708,7 +736,7 @@ fn worth_clean(w: &World, t: usize, i: usize, word: f64) -> (f64, f64, f64) {
     }
     apy *= match o.mode {
         Mode::Contend if better < slots.starters => 1.08,
-        Mode::Rebuild if age >= 28 => 0.8,
+        Mode::Rebuild if age >= 28 && !one_year => 0.8,
         Mode::Rebuild if age <= 25 => 1.05,
         _ => 1.0,
     };
@@ -1108,8 +1136,7 @@ pub(crate) fn make_offer(
     cap_year: i32,
 ) -> Option<Offer> {
     let year = w.year;
-    let (view, walk) = worth(w, t, i);
-    let walk = walk * super::late::flush(w, t, cap_year);
+    let (view, walk, years) = bid(w, t, i, ideal, cap_year);
     if walk < ideal.apy * 0.72 {
         return None;
     }
@@ -1150,9 +1177,6 @@ pub(crate) fn make_offer(
         return None;
     }
     let gtd = ideal.gtd.min(0.25 + 0.5 * o.owner.cash_will);
-    let years = money::usual_years(pos, market_grade(w, pos, view), w.people[i].player.age);
-    // A man who has come down to a one-year deal (`decay`) is offered one.
-    let years = if ideal.years == 1 { 1 } else { years };
     // A starting job is promised only where one is free: a club that has
     // promised its starting quarterback's job to one man doesn't promise it
     // to the next one on the market.
@@ -1607,7 +1631,7 @@ fn bid_up(
             let back = if o.team == lead.0.team { lead.0.apy } else { 0.0 };
             let free = space(w, o.team, year) - super::late::class_money(w, o.team, year);
             let room = (free - committed[o.team] + back) / 0.75;
-            (*o, (worth(w, o.team, i).1 * super::late::flush(w, o.team, year)).min(room))
+            (*o, bid(w, o.team, i, ideal, year).1.min(room))
         })
         .collect();
     let mut lead = lead;
