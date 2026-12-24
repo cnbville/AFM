@@ -24,6 +24,7 @@ pub mod deals;
 pub(crate) mod hot_seat;
 pub mod interim;
 mod midseason;
+pub mod moves;
 pub use midseason::SeatRead;
 #[cfg(test)]
 pub(crate) use midseason::fire_nfl_head;
@@ -1127,9 +1128,10 @@ fn level_rank(w: &World, e: Employer) -> Option<u8> {
     }
 }
 
-/// What a move costs to uproot, in the prestige points an offer is weighed
-/// in (11.13): a pull at it is a coin flip whether he takes the move
-/// seriously.
+/// What a move across the country costs to uproot, in the prestige points an
+/// offer is weighed in (11.13): a pull at it is a coin flip whether he takes
+/// the move seriously. A nearer job costs less of it, by the miles
+/// (`moves::cost`).
 pub(crate) const OFFER_BAR: f64 = 0.03;
 
 /// The spread of the parts of a move the world doesn't keep (his wife's
@@ -1140,21 +1142,29 @@ pub(crate) const OFFER_BAR: f64 = 0.03;
 /// 2026-12-10).
 pub(crate) const OFFER_SPREAD: f64 = 0.02;
 
-/// The chance a move whose pull the world reads at `pull` clears the bar
-/// once what the world doesn't keep is added: half at the bar, about 7% a
-/// bar below it (a pull of 0), about 98% two spreads over it, nothing a
-/// clear step down. A real man near indifference leans, he doesn't jump
-/// (the offer bar lane: the cliff at 0.03 turned whole 35-50% chances on
-/// any small part, `docs/trials/cl7-family-moves.md`).
-pub(crate) fn over_bar(pull: f64) -> f64 {
-    super::power::phi((pull - OFFER_BAR) / OFFER_SPREAD)
+/// The chance a move whose pull the world reads at `pull` clears `bar`
+/// ([`OFFER_BAR`] at its distance) once what the world doesn't keep is
+/// added: half at the bar, about 7% a whole bar below it (a pull of 0 from
+/// across the country), about 98% two spreads over it, nothing a clear step
+/// down. A real man near indifference leans, he doesn't jump (the offer bar
+/// lane: the cliff at 0.03 turned whole 35-50% chances on any small part,
+/// `docs/trials/cl7-family-moves.md`).
+pub(crate) fn over_bar(pull: f64, bar: f64) -> f64 {
+    super::power::phi((pull - bar) / OFFER_SPREAD)
 }
+
+/// How likely an average man is to take a move across the country his pull
+/// clears, before what it is worth to him (proposed, not confirmed). A job
+/// nearer his house sits between this and [`STAY_HOME`] by what the move
+/// costs him (`moves::cost`).
+const MOVES_AWAY: f64 = 0.35;
 
 /// A coach weighs an offer (11.13): the job itself, the money, the NFL pull,
 /// the roster he would leave, his age, his roots and his seat. Each part is
 /// noteworthy and none decides alone. The move has to clear what it costs
-/// to uproot ([`OFFER_BAR`]), on a smooth fall for what the world doesn't
-/// keep ([`over_bar`]), then his ambition and loyalty decide.
+/// to uproot ([`OFFER_BAR`]), less for a job he can drive to (`moves`), on a
+/// smooth fall for what the world doesn't keep ([`over_bar`]), then his
+/// ambition and loyalty decide.
 /// Returns why he takes it, in plain words, or None.
 ///
 /// Sizes (proposed, not confirmed), in prestige points: doubling his pay is
@@ -1193,12 +1203,19 @@ pub(crate) fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -
     // A bigger job on his own staff is no move: he uproots nobody, and
     // loyalty speaks for it, not against it (promotions from within).
     let home = job.employer == o.employer;
+    // What the move costs him by the miles from his house: a job across
+    // town leaves his school, one past a drive his house too.
+    let cost = moves::cost(moves::uproots(w, c, o.employer));
     let chance_at = |pull: f64| {
-        let base = if home { STAY_HOME + 0.03 * (loyalty - 10.0) } else { 0.35 - 0.03 * (loyalty - 10.0) };
+        let base = if home {
+            STAY_HOME + 0.03 * (loyalty - 10.0)
+        } else {
+            STAY_HOME - (STAY_HOME - MOVES_AWAY) * cost - 0.03 * (loyalty - 10.0)
+        };
         let chance = clamp(base + 0.04 * (ambition - 10.0) + 1.5 * pull, 0.05, 0.95);
         // Near the bar he leans: what the world doesn't keep can carry a
         // move just under it or sink one just over it (`over_bar`).
-        let chance = if home { chance } else { chance * over_bar(pull) };
+        let chance = if home { chance } else { chance * over_bar(pull, OFFER_BAR * cost) };
         // A college head coach is slower to go than an assistant: most of the
         // 17.6% of FBS programs with a new head coach each season (2000-2025,
         // `college_people.json`) are firings, and the rest leave for a bigger
@@ -1413,25 +1430,27 @@ fn pull_parts(w: &World, c: usize, o: Opening, job: Job, offer: f64, eye: Eye) -
         parts.push((-0.15 * won as f64, String::new()));
     }
     // An older coach and a man long in his job move less (his own roots;
-    // his family's weigh below). A bigger job at home moves nobody.
-    let roots = if o.employer == job.employer { 0.0 } else { 1.0 };
+    // his family's weigh below), by what the move costs him: a job he can
+    // drive to keeps most of them. A bigger job at home moves nobody.
+    let away = if o.employer == job.employer { 0.0 } else { moves::uproots(w, c, o.employer) };
+    let roots = if o.employer == job.employer { 0.0 } else { moves::cost(away) };
     parts.push((roots * -0.003 * (coach.age as f64 - 52.0).max(0.0) - roots * 0.0015 * tenure, String::new()));
-    // His family on a move to another state (coach life lane CL7): a
-    // teenager's last years of high school, a wife who has built a life
+    // His family on a move past a drive from his house (coach life lane
+    // CL7): a teenager's last years of high school, a wife who has built a life
     // here or whose work doesn't move, a household still settling in,
     // children who live with their mother. His own to weigh.
     if his && w.career.as_ref().is_none_or(|k| k.coach != c) {
         parts.extend(super::folk::coach_life::family_pull(w, c, o.employer));
     }
     // Family roots: going home pulls; leaving home costs. Where he is from
-    // is no secret.
+    // is no secret. A job across a state line he can drive to is neither.
     let (here, there) = (employer_state(w, job.employer), employer_state(w, o.employer));
     if let Some(home) = coach.home_state {
         if there == Some(home) && here != Some(home) {
             let why = if his { format!("a chance to go home to {}", w.states[home].code) } else { String::new() };
-            parts.push((0.03, why));
+            parts.push((0.03 * away, why));
         } else if here == Some(home) && there != Some(home) {
-            parts.push((-0.02, String::new()));
+            parts.push((-0.02 * away, String::new()));
         }
     }
     if his {
@@ -1489,9 +1508,9 @@ const STAY_HOME: f64 = 0.75;
 const FIRST_HEAD: f64 = 0.12;
 
 /// A clear step down, as a search reads it (searches that read interest):
-/// a move whose pull sits three spreads under the bar, where under 0.2% of
-/// men take a move seriously (`over_bar`). Proposed, not confirmed.
-pub(crate) const CALL_FLOOR: f64 = OFFER_BAR - 3.0 * OFFER_SPREAD;
+/// a move whose pull sits this far under the bar, three spreads, where under
+/// 0.2% of men take a move seriously (`over_bar`). Proposed, not confirmed.
+const CALL_FLOOR: f64 = 3.0 * OFFER_SPREAD;
 
 /// What a search makes of a name before it calls him (searches that read
 /// interest).
@@ -1504,7 +1523,8 @@ pub(crate) enum Interest {
     /// his seat hot.
     Listens,
     /// A step up for him: he is out of work, or the move clears what it
-    /// costs him to uproot ([`OFFER_BAR`]) as the search reads it.
+    /// costs him to uproot ([`OFFER_BAR`], by the miles) as the search reads
+    /// it.
     StepUp,
 }
 
@@ -1527,9 +1547,11 @@ pub(crate) fn interest(w: &World, c: usize, o: Opening) -> Interest {
     let Some(job) = w.coaches[c].job else { return Interest::StepUp };
     let offer = pay::offer(w, c, o.employer, o.role, 0);
     let read: f64 = pull_parts(w, c, o, job, offer, Eye::Search).0.iter().map(|p| p.0).sum();
-    if read >= OFFER_BAR {
+    // What the move costs him by the miles is no secret either.
+    let bar = OFFER_BAR * moves::cost(moves::uproots(w, c, o.employer));
+    if read >= bar {
         Interest::StepUp
-    } else if read >= CALL_FLOOR || hot_seat::on(w, c) {
+    } else if read >= bar - CALL_FLOOR || hot_seat::on(w, c) {
         Interest::Listens
     } else {
         Interest::No
@@ -2536,6 +2558,13 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
             if let Some(st) = near_state {
                 s += NEAR_EDGE * knows_state(w, c, st);
             }
+            // A high school's pool is its state already, so it weighs a man
+            // who lives near it the same way: the principal and the parents
+            // know his teams, and he knows the town, its youth league and
+            // its middle school (local high school hires).
+            if is_hs {
+                s += NEAR_EDGE * (1.0 - moves::uproots(w, c, o.employer));
+            }
             // The program's own men in a head search: the athletic
             // director and the players have watched their work every day,
             // and they know the roster, the class just signed and the
@@ -2545,7 +2574,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
             }
             // Head coaches hire from their own tree (note 2: how the gap travels).
             if hiring_hc.is_some() && w.coaches[c].mentor == hiring_hc {
-                s += 1.5;
+                s += OWN_TREE;
             }
             // The committee bias falls hardest on head jobs, offensive
             // coordinators and the quarterback and line rooms, least on the
@@ -4647,14 +4676,24 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
         }
         Employer::HighSchool(s) => {
             let state = w.high_schools[s].state;
-            let list: Vec<usize> = w.states[state]
+            let list: Vec<(usize, usize)> = w.states[state]
                 .schools
                 .iter()
                 .filter(|&&h| h != s)
-                .filter_map(|&h| w.high_schools[h].coach)
-                .filter(|c| !moved.contains(c))
+                .filter_map(|&h| w.high_schools[h].coach.map(|c| (h, c)))
+                .filter(|x| !moved.contains(&x.1))
                 .collect();
-            sample(w, &list, 20, &mut pool);
+            // Who hears of the job and puts in for it: half from the schools
+            // a drive away, half from the state (local high school hires).
+            let near = |w: &World, h: usize| moves::school_miles(w, s, h) <= moves::HOUSE_MOVES;
+            let split = |w: &World, list: Vec<(usize, usize)>| -> (Vec<usize>, Vec<usize>) {
+                let all: Vec<usize> = list.iter().map(|x| x.1).collect();
+                let close: Vec<usize> = list.into_iter().filter(|x| near(w, x.0)).map(|x| x.1).collect();
+                (if close.is_empty() { all.clone() } else { close }, all)
+            };
+            let (close, all) = split(w, list);
+            sample(w, &close, 10, &mut pool);
+            sample(w, &all, 10, &mut pool);
             // Coordinators move up (C37): the school's own first, then the
             // state's.
             let own: Vec<usize> = [w.high_schools[s].oc, w.high_schools[s].dc]
@@ -4663,15 +4702,16 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
                 .filter(|c| !moved.contains(c))
                 .collect();
             pool.extend(own);
-            let coords: Vec<usize> = w.states[state]
+            let coords: Vec<(usize, usize)> = w.states[state]
                 .schools
                 .iter()
                 .filter(|&&h| h != s)
-                .flat_map(|&h| [w.high_schools[h].oc, w.high_schools[h].dc])
-                .flatten()
-                .filter(|c| !moved.contains(c))
+                .flat_map(|&h| [w.high_schools[h].oc, w.high_schools[h].dc].into_iter().flatten().map(move |c| (h, c)))
+                .filter(|x| !moved.contains(&x.1))
                 .collect();
-            sample(w, &coords, 8, &mut pool);
+            let (close, all) = split(w, coords);
+            sample(w, &close, 4, &mut pool);
+            sample(w, &all, 4, &mut pool);
             // An ex-pro looking for his first job: knowledge and network, less
             // teaching (1.5). Rare (minor bug 242): about 130 former NFL
             // players were high school head coaches in 2026 of some 14,000
@@ -6027,12 +6067,25 @@ pub fn ensure_lane18(w: &mut World) {
     fill_juniors(w);
 }
 
+/// What a head coach's search adds for a man of his own tree, in the points
+/// a search scores men in (note 2; proposed, not confirmed).
+const OWN_TREE: f64 = 1.5;
+
+/// How often a high school head coach hires the coach out of work he likes
+/// best, rather than a new man from his classrooms, and how often when that
+/// coach learned under him (proposed, not confirmed).
+const CALLS_FREE: f64 = 0.6;
+const CALLS_HIS_OWN: f64 = 0.85;
+
 /// The high school staffs' year (C37), after the carousel: a new head
 /// coach keeps each coordinator half the time; about one coordinator in
 /// twelve moves on; every empty seat is filled by the head coach from the
 /// state's coaches out of work who coached that side at a high school or a
-/// small college, else a new man (proposed, not confirmed: the rates). Your
-/// own school's staff is yours.
+/// small college, else a new man (proposed, not confirmed: the rates). He
+/// calls the men who live a drive away and the men who learned under him
+/// first, as college and NFL head coaches call their own tree
+/// ([`OWN_TREE`]), and the rest of the state when there are none. Your own
+/// school's staff is yours.
 pub(crate) fn hs_staff_year(w: &mut World) {
     let year = w.year;
     let seat = w.seat_school();
@@ -6089,25 +6142,40 @@ pub(crate) fn hs_staff_year(w: &mut World) {
                 super::hs_assistants::hired_away(w, i, s, off);
                 continue;
             }
-            let pick = free.get(&state).and_then(|list| {
+            let hc = w.high_schools[s].coach;
+            let his_man = |w: &World, c: usize| w.coaches[c].mentor.is_some() && w.coaches[c].mentor == hc;
+            let mut list: Vec<usize> = free.get(&state).map_or(Vec::new(), |list| {
                 list.iter()
-                    .enumerate()
-                    .filter(|&(_, &c)| w.coaches[c].job.is_none() && w.coaches[c].came_up.offense() == off)
-                    .filter(|&(_, &c)| {
+                    .copied()
+                    .filter(|&c| w.coaches[c].job.is_none() && w.coaches[c].came_up.offense() == off)
+                    .filter(|&c| {
                         !public || w.coaches[c].history.iter().any(|h| matches!(h.employer, Employer::HighSchool(_)))
                     })
-                    .max_by(|a, b| {
-                        // As a high school head coach sees him.
-                        let k = |c: usize| {
-                            hs_standing(w, c) + 3.0 * super::season::key_normal(seed ^ 0x45F1 ^ s as u64, c as u64)
-                        };
-                        k(*a.1).total_cmp(&k(*b.1))
-                    })
-                    .map(|(i, &c)| (i, c))
+                    .collect()
             });
+            let first: Vec<usize> = list
+                .iter()
+                .copied()
+                .filter(|&c| his_man(w, c) || !moves::moves_house(w, c, Employer::HighSchool(s)))
+                .collect();
+            if !first.is_empty() {
+                list = first;
+            }
+            let pick = list.into_iter().max_by(|&a, &b| {
+                // As a high school head coach sees him.
+                let k = |c: usize| {
+                    hs_standing(w, c)
+                        + 3.0 * super::season::key_normal(seed ^ 0x45F1 ^ s as u64, c as u64)
+                        + if his_man(w, c) { OWN_TREE } else { 0.0 }
+                };
+                k(a).total_cmp(&k(b)).then(b.cmp(&a))
+            });
+            let mine = pick.is_some_and(|c| his_man(w, c));
             match pick {
-                Some((i, c)) if w.rng.chance(0.6) => {
-                    free.get_mut(&state).unwrap().swap_remove(i);
+                Some(c) if w.rng.chance(if mine { CALLS_HIS_OWN } else { CALLS_FREE }) => {
+                    if let Some(l) = free.get_mut(&state) {
+                        l.retain(|&x| x != c);
+                    }
                     hire(w, c, Employer::HighSchool(s), role);
                 }
                 _ => {
