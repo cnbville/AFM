@@ -434,14 +434,14 @@ fn standing(w: &mut World, c: u32, given: &[Penalty], v: Option<&Verdict>) -> Ve
                 (to > from).then_some(Penalty::ShowCause { coach, years: (to - from) as u32, until: to, head })
             }
             // Out for games of a season not begun.
-            Penalty::Suspension { program, season: s, interim, games } if now < Date::ymd(s, 9, 1) => {
+            Penalty::Suspension { program, season: s, interim, games, coach } if now < Date::ymd(s, 9, 1) => {
                 let n = match (v, &new) {
                     (Some(v), Some(r)) if v.hc_charged => {
                         (u(0x8, r.suspension) * SEASON_GAMES).round().clamp(1.0, SEASON_GAMES) as u8
                     }
                     _ => 0,
                 };
-                (n > 0).then_some(Penalty::Suspension { program, season: s, interim, games: n.min(games) })
+                (n > 0).then_some(Penalty::Suspension { program, season: s, interim, games: n.min(games), coach })
             }
             Penalty::Ineligible { player, through, .. } if through >= now => {
                 let held =

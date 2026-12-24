@@ -1383,6 +1383,10 @@ fn set_goals(w: &mut World, h: usize, first: bool) {
         goals.push(Goal { kind: GoalKind::Playoffs, target: 2, by: 2, met: None });
     }
     let year = w.year;
+    // The association closed the playoffs: nobody asks for wins there.
+    if w.infractions.held.banned(h, year) {
+        goals.retain(|g| g.kind != GoalKind::Playoffs);
+    }
     let desk = &mut w.front_office.school;
     desk.goals = goals;
     desk.goals_year = year;
@@ -1401,6 +1405,14 @@ fn set_goals(w: &mut World, h: usize, first: bool) {
 
 fn first_goals(w: &mut World, h: usize) {
     set_goals(w, h, true);
+}
+
+/// The association closed your playoffs this season: the booster club's
+/// playoff goal comes off.
+pub(crate) fn no_playoff_goal(w: &mut World, h: usize) {
+    if w.seat_school() == Some(h) {
+        w.front_office.school.goals.retain(|g| g.kind != GoalKind::Playoffs || g.met.is_some());
+    }
 }
 
 /// The principal's goals for the season on the page: the ones set in the

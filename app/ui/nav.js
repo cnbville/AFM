@@ -157,6 +157,7 @@ const NAV_SCREENS = [
   { go: "draftdata", label: "Draft and recruiting", icon: "draftdata", sec: "data", out: true },
   { go: "coachdata", label: "Coaches", icon: "coachdata", sec: "data", out: true },
   { go: "moneydata", label: "Money", icon: "moneydata", sec: "data" },
+  { go: "infractions", label: "Infractions", icon: "infractions", sec: "data", out: true, also: ["World's cases", "NCAA cases", "League rulings", "Penalties"] },
   { go: "glossary", label: "Glossary", icon: "glossary", sec: "data", out: true },
   // ---------- the world ----------
   { go: "news", label: "News", icon: "news", sec: "world", out: true },
@@ -185,7 +186,7 @@ const NAV_SCREENS = [
   { go: "settings", page: true, label: "Settings", find: true, out: true, also: ["Preferences"] },
   { go: "finder", page: true, label: "Player finder", find: true, out: true, also: ["Find players"] },
   { go: "year", page: true, label: "The year", find: true, seats: ["college", "nfl", "hs"] },
-  { go: "compliance_case", page: true, label: "Cases", find: true, seats: ["college", "hs"], also: ["NCAA case", "Infractions", "Association ruling"] },
+  { go: "compliance_case", page: true, label: "Cases", find: true, seats: ["college", "hs"], also: ["NCAA case", "Your cases", "Association ruling"] },
   { go: "money_league", page: true, label: "League money", find: true, out: true },
   { go: "logos", page: true, label: "Logos", find: true, out: true },
   { go: "draftrecord", page: true, label: "Draft record", find: true, seats: ["nfl"] },
