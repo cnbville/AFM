@@ -60,6 +60,7 @@ fn lead(kid: u32, d: Date, claim: Option<u8>) -> Lead {
         said: String::new(),
         height: None,
         forty: None,
+        clock: None,
         claim,
         projected: false,
         news: Vec::new(),

@@ -740,8 +740,8 @@ fn hs_card(w: &World, p: &Person) -> Value {
                 At::StateMeet => "the state meet".to_string(),
                 At::Camp(prog) => format!("{} camp", views::team_name(w, TeamRef::College(prog as usize))),
                 At::Regional => afm_engine::world::combines::event_name(w, p.player.id, t.date),
-                #[allow(unreachable_patterns)]
-                _ => "a national showcase".to_string(),
+                At::National => "a national showcase".to_string(),
+                At::School => "his school's listing".to_string(),
             };
             json!({
                 "event": event, "timed": timed, "secs": format!("{:.2}", t.secs), "date": views::date_text(t.date),

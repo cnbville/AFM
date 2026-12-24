@@ -331,7 +331,17 @@ fn pick(w: &mut World, prog: usize, who: Who, kids: &[usize], raw_ok: bool, salt
 }
 
 #[allow(clippy::too_many_arguments)]
-fn lead(id: u32, d: Date, how: How, who: Who, man: usize, lv: Level, said: String, nums: (f32, f32), s: &Said) -> Lead {
+fn lead(
+    id: u32,
+    d: Date,
+    how: How,
+    who: Who,
+    man: usize,
+    lv: Level,
+    said: String,
+    nums: (f32, f32, leads::Clock),
+    s: &Said,
+) -> Lead {
     Lead {
         kid: id,
         since: d,
@@ -343,6 +353,7 @@ fn lead(id: u32, d: Date, how: How, who: Who, man: usize, lv: Level, said: Strin
         said,
         height: Some(nums.0),
         forty: Some(nums.1),
+        clock: Some(nums.2),
         claim: Some(s.claim),
         projected: s.projected,
         news: Vec::new(),
