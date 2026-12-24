@@ -3581,14 +3581,16 @@ impl<'a> Game<'a> {
     /// The other leagues' shootout (the XFL of 2020 and 2023, the USFL of
     /// 2022-23, the UFL): the teams take turns at plays from `from` yards,
     /// two points each; after `rounds` rounds the one with more wins, then
-    /// round by round until one makes it and the other doesn't. It ends as
-    /// soon as one side can't catch up.
+    /// round by round until one leads. The score decides, not the tries made:
+    /// in college's the defense's two for a turnover it runs back count as
+    /// they do on any try. It ends as soon as one side can't catch up.
     fn shootout(&mut self, first: usize, rounds: u8, from: f64) {
         let order = [first, 1 - first];
-        let mut made = [0u32; 2];
         let mut taken = [0u32; 2];
         let rounds = rounds as u32;
-        for round in 1..=30u32 {
+        // It goes on until somebody leads (the longest real one: nine
+        // overtimes); the end is only there for two sides that never score.
+        for round in 1..=1000u32 {
             for &team in &order {
                 self.poss = team;
                 self.drive_start_poss = team;
@@ -3606,25 +3608,20 @@ impl<'a> Game<'a> {
                 let good = r.touchdown && !r.turnover;
                 taken[team] += 1;
                 if good {
-                    made[team] += 1;
                     self.add_points(team, 2);
                 }
                 r.why =
                     format!("Overtime shootout, round {round}: {}. {}", if good { "good" } else { "no good" }, r.why);
                 self.stats.plays.push(r);
-                // Decided inside the regulation rounds once one side can't
-                // catch up with the tries it has left.
-                if round <= rounds {
-                    let left = |t: usize| rounds - taken[t];
-                    if made[0] + left(0) < made[1] || made[1] + left(1) < made[0] {
-                        self.over = true;
-                        return;
-                    }
+                // Decided once one side can't catch up with the tries it has
+                // left: in the first `rounds`, then in this one. A defense
+                // that ran the first side's try back has won, as anywhere in
+                // overtime.
+                let left = |t: usize| (rounds.max(round) - taken[t]) as i32;
+                if (0..2).any(|t| self.diff(t) + 2 * left(t) < 0) {
+                    self.over = true;
+                    return;
                 }
-            }
-            if round >= rounds && made[0] != made[1] {
-                self.over = true;
-                return;
             }
         }
         self.over = true;
@@ -4671,8 +4668,12 @@ impl<'a> Game<'a> {
     /// NCAA from 1988 (Texas high schools play its book), the NFL from
     /// 2015, never in other high schools (where the try ends when the
     /// defense has the ball). A game with no year is
-    /// played by today's book.
+    /// played by today's book. In the spring leagues' overtime shootout a
+    /// turnover is a dead ball (the UFL's rule).
     fn defense_scores_try(&self) -> bool {
+        if self.ot && matches!(self.rules().overtime, Overtime::Shootout { .. }) {
+            return false;
+        }
         let since = |from: i32| self.s.year == 0 || self.s.year >= from;
         match self.s.rules.level {
             Level::HS if self.rules().foul_book() == fouls::Fouls::Nfhs => false,
