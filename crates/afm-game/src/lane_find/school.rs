@@ -17,7 +17,7 @@
 use afm_engine::calendar::short_text;
 use std::collections::HashMap;
 
-use afm_engine::calendar::{self as cal, Date, Period, Weekday};
+use afm_engine::calendar::{Date, Period, Weekday};
 use afm_engine::world::coach::Group;
 use afm_engine::world::data::Division;
 use afm_engine::world::front_office::college as desk;
@@ -112,7 +112,7 @@ fn recent(w: &World, prog: usize, p: &afm_engine::world::Person, salt: u64) -> (
     let id = p.player.id;
     let back = (key_uniform(0x7E11 ^ salt ^ prog as u64, id as u64 ^ (w.today.0 / 14) as u64) * 20.0) as i32;
     let d = w.today.add(-back);
-    let period = cal::recruiting_period(&w.dates, d);
+    let period = w.period(prog, d);
     let u = key_uniform(0x7E12 ^ prog as u64, id as u64 ^ d.0 as u64);
     let d1 = matches!(w.programs[prog].division, Division::FBS | Division::FCS);
     if d1 && d < Date::ymd(p.class_of - 2, 9, 1) {
@@ -473,7 +473,7 @@ pub fn calling(w: &World, _args: &Value) -> Reply {
             }))
         })
         .collect();
-    let period = cal::recruiting_period(&w.dates, w.today);
+    let period = w.your_period(w.today);
     let period_word = match period {
         Period::Contact => "a contact period: staffs may visit",
         Period::Evaluation => "an evaluation period: staffs may watch, not talk off campus",

@@ -63,6 +63,7 @@ pub mod growth;
 pub mod guide;
 pub mod help;
 pub mod high_school;
+pub mod honor_teams;
 pub mod hs_assistants;
 pub mod hs_playoffs;
 pub(crate) mod hs_staff;
@@ -98,6 +99,7 @@ pub(crate) fn nfl_year_order(w: &World) -> Option<Vec<usize>> {
 }
 pub mod departments;
 pub mod people;
+pub mod periods;
 mod person_form;
 pub mod plan_back;
 pub mod plans;
@@ -1420,6 +1422,10 @@ pub struct World {
     /// team (`qb_job`).
     #[serde(default)]
     pub qb_jobs: Vec<qb_job::Job>,
+    /// What each team's passers have done lately, for the staff's choice
+    /// between games (`qb_job`).
+    #[serde(default)]
+    pub qb_forms: qb_job::Forms,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -2093,6 +2099,7 @@ impl World {
             bars: Default::default(),
             led: Vec::new(),
             qb_jobs: Vec::new(),
+            qb_forms: Default::default(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).

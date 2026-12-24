@@ -656,7 +656,12 @@ pub(crate) fn settlement(w: &World, i: usize) -> Option<(f64, u32)> {
     // His checks as they stand, less what is guaranteed him anyway.
     let (_, all) = super::pay::weeks(w, w.today);
     let owed = match c.contract.as_ref().filter(|k| k.year(year).is_some()) {
-        Some(k) => k.check_left(year, all) * weeks as f64 - k.guaranteed_in(year, w.today),
+        // Termination pay covers the same weeks (`release`).
+        Some(k) => {
+            k.check_left(year, all) * weeks as f64
+                - k.guaranteed_in(year, w.today)
+                - super::release::termination(w, i, w.today)
+        }
         None => money::minimum(year, 0) * weeks as f64 / all.max(1) as f64,
     };
     Some((owed.max(0.0), weeks))

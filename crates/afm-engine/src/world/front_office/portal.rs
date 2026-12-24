@@ -9,8 +9,8 @@
 
 use super::college::{Plan, PortalTalk, VisitKind, VisitState};
 use super::{index_of, note, program, tell};
+use crate::calendar::Date;
 use crate::calendar::date_text;
-use crate::calendar::{Date, recruiting_period};
 use crate::player::PlayingTime;
 use crate::world::background::Decider;
 use crate::world::folk::dialogue::{self, AT_HOME, ON_CAMPUS, ON_PHONE};
@@ -430,7 +430,8 @@ pub fn call_rule(w: &World, id: u32) -> Result<usize, String> {
 // --- Visits ----------------------------------------------------------------------------------
 
 /// Why a visit can't be set on a day, or None: a campus visit (24 to 48
-/// hours, the school pays) on any day of his window outside a dead period;
+/// hours, the school pays) on any day of his window outside a dead period
+/// on your calendar (`World::transfer_period`);
 /// a home visit in a contact period. One of each while he shops, from
 /// tomorrow to his decision day.
 pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<String> {
@@ -447,7 +448,8 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
     if d > e.decide_by {
         return Some(format!("He decides by {}.", date_text(e.decide_by)));
     }
-    let period = recruiting_period(&w.dates, d);
+    let j = program(w)?;
+    let period = w.transfer_period(j, d);
     if !period.unofficial_visits() {
         return Some("A dead period: no visits.".into());
     }
@@ -461,11 +463,12 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
 pub fn visit_dates(w: &World, id: u32, kind: VisitKind) -> Vec<(Date, String)> {
     let Some(i) = index_of(w, id) else { return Vec::new() };
     let Some(e) = w.people[i].cal.portal else { return Vec::new() };
+    let Some(j) = program(w) else { return Vec::new() };
     let mut v = Vec::new();
     let mut d = w.today.add(1);
     while d <= e.decide_by && v.len() < 30 {
         if visit_rule(w, i, kind, d).is_none() {
-            v.push((d, recruiting_period(&w.dates, d).name().to_string()));
+            v.push((d, super::college::day_words(w, j, w.transfer_period(j, d))));
         }
         d = d.add(1);
     }
@@ -618,7 +621,7 @@ fn run_visits(w: &mut World, j: usize, d: Date) {
         let Some(i) = index_of(w, id) else { continue };
         let off = if !shopping(w, i) {
             Some("He made his choice before the day came.")
-        } else if !recruiting_period(&w.dates, d).unofficial_visits() {
+        } else if !w.transfer_period(j, d).unofficial_visits() {
             Some("A dead period closed it.")
         } else {
             None

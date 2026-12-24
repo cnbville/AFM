@@ -15,7 +15,7 @@ use crate::calendar::data::MEDIA_DAYS;
 use crate::calendar::date_text;
 use crate::calendar::rules::TransferRule;
 use crate::calendar::zone;
-use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment, Weekday, YearDates};
+use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment, Weekday, YearDates, junior_spans};
 
 /// Time spent per step, printed each year with AFM_PROFILE set (tooling).
 static PROFILE: std::sync::Mutex<Vec<(&'static str, f64)>> = std::sync::Mutex::new(Vec::new());
@@ -489,7 +489,7 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         super::systems::spring_install(w);
         super::systems::set_spots(w);
     }
-    if d == y.junior_days.0 {
+    if junior_spans(Division::FBS, y.season).iter().any(|x| x.0 == d) {
         post(
             w,
             d,
@@ -769,9 +769,10 @@ fn noon(w: &mut World, d: Date, y: &YearDates) {
         timed("selection", || college::selection_day(w));
         college::lean_checkpoint(w, college::LeanCheck::Bowls);
     }
-    if d == y.all_america {
-        recruiting::honors(w);
+    if d == y.award_finalists() {
+        college::awards(w, "position finalists");
     }
+    super::honor_teams::day(w, d, y);
     // The January games name their rosters in the senior fall (part B 35).
     for (date, name) in
         [(Date::ymd(w.year, 10, 15), "All-American Bowl"), (Date::ymd(w.year, 11, 1), "Polynesian Bowl")]
@@ -790,14 +791,8 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
     if y.cfb_weeks.len() > 8 && d == y.cfb_weeks[8].add(1) {
         college::lean_checkpoint(w, college::LeanCheck::MidSeason);
     }
-    for (div, end) in [
-        (Division::JUCO, y.juco_regular_end),
-        (Division::D2, y.d2_regular_end),
-        (Division::NAIA, y.d2_regular_end),
-        (Division::D3, y.d2_regular_end),
-        (Division::FCS, y.fcs_regular_end),
-    ] {
-        if d == end.add(1) {
+    for div in [Division::JUCO, Division::D2, Division::NAIA, Division::D3, Division::FCS] {
+        if d == super::schedule::field_day(div, y) {
             college::regular_season_end(w, div);
         }
     }
@@ -827,6 +822,12 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
         }
         timed("draft reads", || recruiting::draft_reads(w));
     }
+    // Who sits out his bowl: his bowl from noon's draw, his grade and his
+    // plan from this December's reads. From 2027 both come this same
+    // Sunday, so the choice waits for the reads.
+    if d == y.selection_day {
+        college::opt_outs(w);
+    }
     // In-season firings (part B 38): the Sundays from late September to mid-November.
     if d.weekday() == Weekday::Sun && (4..=10).any(|k| y.cfb_weeks.get(k).is_some_and(|s| d == s.add(1))) {
         staff::in_season_firings(w);
@@ -854,6 +855,9 @@ fn fbs_regular_end(w: &mut World) {
 
 /// 2:00 PM Sundays: the weekly polls.
 fn sunday_polls(w: &mut World, d: Date, y: &YearDates) {
+    if d.weekday() == Weekday::Sun {
+        college::release_division_polls(w);
+    }
     if d.weekday() == Weekday::Sun && d > y.cfb_weeks[0] && d <= y.selection_day {
         let kind = if d == y.selection_day { None } else { Some(PollKind::Ap) };
         if let Some(k) = kind {
@@ -1549,6 +1553,70 @@ mod tests {
             names: super::super::names::NameMode::Fictional,
             ..Default::default()
         })
+    }
+
+    /// From 2027 the bowls are drawn and the draft reads come on the same
+    /// Sunday: who sits out his bowl goes by this December's grade, never
+    /// last year's (recruiting gap 11).
+    #[test]
+    fn opt_outs_go_by_this_years_grades() {
+        let mut w = small();
+        w.year = 2027;
+        w.rules = w.changes.rules(2027);
+        w.dates = YearDates::new(2027);
+        let y = w.dates.clone();
+        assert_eq!(y.selection_day, y.fbs_regular_end.add(1), "one Sunday for both");
+        w.add_class_aged(17);
+        let fbs: Vec<usize> = w
+            .programs
+            .iter()
+            .filter(|p| p.division == super::Division::FBS && !crate::world::ncaa::service_academy(p))
+            .map(|p| p.id)
+            .collect();
+        // Seniors in their last season, spread over the FBS, the better half
+        // read as undrafted last December and the other half in round 1.
+        let mut men: Vec<usize> =
+            (0..w.people.len()).filter(|&i| w.people[i].stage == super::super::Stage::HighSchool).collect();
+        men.sort_by(|&a, &b| {
+            let o = |i: usize| w.people[i].player.overall();
+            o(b).total_cmp(&o(a)).then(a.cmp(&b))
+        });
+        men.truncate(2 * fbs.len());
+        let half = men.len() / 2;
+        for (k, &i) in men.iter().enumerate() {
+            let p = &mut w.people[i];
+            p.stage = super::super::Stage::College;
+            p.college = Some(fbs[k % fbs.len()]);
+            p.class_of = 2022;
+            p.college_seasons = 9;
+            let round = if k < half { 8 } else { 1 };
+            p.cal.draft_read = Some(super::super::DraftRead { grade: 60.0, score: 0.0, round });
+        }
+        w.rebuild_rosters();
+        let mut cs = college::new_season(&w);
+        cs.games.clear();
+        cs.started = true;
+        for &t in &fbs {
+            let r = &mut cs.results[t];
+            r.conf_wins = 3 + (t * 7919 % 97) as u32 % 6;
+            r.conf_losses = 8 - r.conf_wins;
+            r.wins = r.conf_wins + 3;
+            r.losses = 12 - r.wins;
+        }
+        w.college = Some(cs);
+        w.today = y.selection_day;
+        // A draft with about 64 places in it, so 27 men read in rounds 1-3.
+        w.options.scale = 0.25;
+        noon(&mut w, y.selection_day, &y);
+        assert!(w.people.iter().all(|p| !p.cal.opted_out), "nobody decides before the reads");
+        afternoon(&mut w, y.selection_day, &y);
+        let outs: Vec<&super::super::Person> = w.people.iter().filter(|p| p.cal.opted_out).collect();
+        assert!(!outs.is_empty(), "somebody sits out");
+        for p in &outs {
+            let r = p.cal.draft_read.unwrap();
+            assert!(r.round <= 3, "{} sits out read in round {} this December", p.name, r.round);
+        }
+        assert_eq!(w.log.opt_outs as usize, outs.len());
     }
 
     /// A seat at `level` whose town is in `zone`.

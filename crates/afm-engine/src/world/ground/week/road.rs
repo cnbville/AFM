@@ -5,12 +5,13 @@
 //! days and the fall's evaluation days (`scouting::dept::eval_limits`: 140
 //! and 33 from 2023, 168 and 42 before), up to the off-campus recruiters at
 //! once (`off_campus_recruiters`), the FBS head coach off the spring road
-//! from 2008. January's and December's contact periods have no day limit.
+//! from 2008. January's and December's contact periods have no day limit,
+//! and no division below Division I has one in any window.
 //! If the 2027 model passes (one pool of 300 from January 1 to May 31), it
 //! comes in here; the game's rule book doesn't have it yet.
 
 use super::{Done, DoneKind, Road, seat_program};
-use crate::calendar::{Date, Period, Weekday, recruiting_period};
+use crate::calendar::{Date, Weekday, counts_road_days};
 use crate::world::ground::areas::{self, Trip};
 use crate::world::ground::people::{self, Holder, Who};
 use crate::world::ground::standing::{self, Contact, Level};
@@ -23,9 +24,10 @@ use crate::world::{Stage, World};
 pub enum Window {
     /// The spring contact (or, before 2024, evaluation) period.
     Spring,
-    /// The fall evaluation period, September to November.
+    /// The high school season: the fall evaluation period, or a contact
+    /// period where a division's calendar has one then.
     Fall,
-    /// January's and December's contact periods (no day limit).
+    /// The winter's contact periods, December to February (no day limit).
     Winter,
 }
 
@@ -39,21 +41,35 @@ impl Window {
     }
 }
 
-/// The road window on a day, if the rules let your staff out at all.
-pub fn window(w: &World, d: Date) -> Option<Window> {
-    let y = super::beat::dates_for(w, d);
-    let m = d.month();
-    match recruiting_period(&y, d) {
-        Period::Contact | Period::Evaluation if matches!(m, 4..=6) => Some(Window::Spring),
-        Period::Evaluation if matches!(m, 9..=11) => Some(Window::Fall),
-        Period::Contact => Some(Window::Winter),
+/// The road window on a day for program `prog`: its own calendar lets its
+/// staff out (`World::period`), and the high schools are open. Levels with
+/// no calendar keep the same road: none in the summer or over the holidays
+/// (December 20 to January 2; proposed, not confirmed).
+pub fn window(w: &World, prog: usize, d: Date) -> Option<Window> {
+    if !w.period(prog, d).off_campus() {
+        return None;
+    }
+    let (y, m, day) = d.parts();
+    match m {
+        3..=5 => Some(Window::Spring),
+        8 if d >= crate::calendar::anchors::labor_day(y).add(-14) => Some(Window::Fall),
+        9..=11 => Some(Window::Fall),
+        12 if day < 20 => Some(Window::Winter),
+        1 if day > 2 => Some(Window::Winter),
+        2 => Some(Window::Winter),
         _ => None,
     }
 }
 
+/// The most men the rules let program `prog` have out at once: every man on
+/// the staff where there is no limit (below Division I).
+pub fn men_at_once(w: &World, prog: usize, d: Date) -> usize {
+    dept::off_campus_recruiters(&w.programs[prog], d).map_or_else(|| men(w, prog).len(), |n| n as usize)
+}
+
 /// The days a window holds this season (None: no limit) and the days used.
 pub fn pool(w: &World, prog: usize, win: Window) -> Option<(u16, u16)> {
-    if w.sandbox(crate::world::sandbox::Switch::StaffTime) {
+    if w.sandbox(crate::world::sandbox::Switch::StaffTime) || !counts_road_days(w.programs[prog].division) {
         return None;
     }
     let season = w.dates.season;
@@ -74,18 +90,18 @@ pub fn left(w: &World, prog: usize, win: Window) -> Option<u16> {
 
 /// The open weekdays left in a window from `from` on (school days: Monday
 /// to Friday; the fall's Thursdays and Fridays).
-pub fn open_days_from(w: &World, win: Window, from: Date) -> u32 {
+pub fn open_days_from(w: &World, prog: usize, win: Window, from: Date) -> u32 {
     let mut n = 0;
     let mut d = from;
     for _ in 0..120 {
-        if window(w, d) == Some(win) {
+        if window(w, prog, d) == Some(win) {
             if day_kind(win, d) {
                 n += 1;
             }
         } else if d > from.add(3)
-            && window(w, d).is_none()
-            && window(w, d.add(1)).is_none()
-            && window(w, d.add(2)).is_none()
+            && window(w, prog, d).is_none()
+            && window(w, prog, d.add(1)).is_none()
+            && window(w, prog, d.add(2)).is_none()
         {
             break;
         }
@@ -120,7 +136,7 @@ pub fn may_go(w: &World, prog: usize, man: usize, d: Date) -> Result<(), String>
     if p.head_coach == Some(man)
         && p.division == crate::world::data::Division::FBS
         && w.year >= 2008
-        && window(w, d) == Some(Window::Spring)
+        && window(w, prog, d) == Some(Window::Spring)
     {
         return Err("The rules keep an FBS head coach off the road in the spring (since 2008).".into());
     }
@@ -318,7 +334,7 @@ pub(crate) fn school_need(w: &World, kids: &[usize], wt: &Weights, since: Date) 
 /// recruits on your board there and the coaches who hold them, and calls
 /// in tonight. Returns whether the road ran today.
 pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
-    let Some(win) = window(w, d) else { return false };
+    let Some(win) = window(w, prog, d) else { return false };
     if seat_program(w) != Some(prog) {
         return false;
     }
@@ -335,7 +351,7 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
     if rows.is_empty() {
         return true;
     }
-    let cap = dept::off_campus_recruiters(&w.programs[prog], d).unwrap_or(0) as usize;
+    let cap = men_at_once(w, prog, d);
     let mut left = left(w, prog, win);
     let board = dept::watch(w, prog);
     let by_school = board_by_school(w, &board);
@@ -510,7 +526,7 @@ fn pick_schools(
 pub(crate) fn visit(w: &mut World, prog: usize, man: usize, h: usize, kids: &[usize], d: Date) -> Visited {
     let coach = people::head_coach_of(w, h);
     let before = coach.map_or(Level::Stranger, |c| standing::level(w, prog, c));
-    let fall_game = window(w, d) == Some(Window::Fall) && d.weekday() == Weekday::Fri;
+    let fall_game = window(w, prog, d) == Some(Window::Fall) && d.weekday() == Weekday::Fri;
     let kind = if fall_game { Kind::Game } else { Kind::Practice };
     let mut seen_ids = Vec::new();
     for &i in kids {

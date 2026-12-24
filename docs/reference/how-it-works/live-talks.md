@@ -1,12 +1,12 @@
 # Live talks: how it works today
 
-Your player's yes or no to a new position on the mind (`Record::new_position`, `mind_player::spot_answer`) over main e80a8bc on 2026-12-24, before it merged.
-
 What stays on the table after an answer (`folk/scene.rs`, `land`, `Scene.table`) over main 40fb483 on 2026-12-24, before it merged.
 
 A fact argued to your staff, your boss, a booster, an agent, a GM or the press (talk arguments lane WA5: `claims/check/around.rs`, `claims/check/team.rs`, `weigh::one_on_one`, `weigh::money`) over main 582b9ee on 2026-12-24, before it merged.
 
 Sit-down choices with their own names and answers in sentences (`office::sit::chips`, `sentences`) over main 2762c18 on 2026-12-24, before it merged.
+
+Your player's yes or no to a new position on the mind (`Record::new_position`, `mind_player::spot_answer`) over main e80a8bc on 2026-12-24, before it merged.
 
 Your high school position coaches in the staff talk, their rooms and along the wall (`folk/persona/assistant.rs`) over main b4d0847 on 2026-12-24, before it merged.
 

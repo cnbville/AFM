@@ -447,7 +447,7 @@ PB2 sized the colleges below the FBS to keep their old rates, on a world where m
 
 Try 1 had the FCS at 0.55, Division II at 0.33, the NAIA at 0.2 and Division III at 0.07, on the old door. Try 2 had Division II at 0.25 and Division III at 0.05. "Over PR 1344" is try 2's shares (Division III at 0.06) on main with the expiring deal read through the fit: with the door gone the FCS and Division II fell under real, so their shares went up in proportion (0.85 and 0.42), and the built row is that run. Each is a fresh seed 701 world. One small world's noise is about 0.35 points at the NAIA and 0.7 at the FBS (5.4% and 6.1% after the season on the same FBS code). The `bar_check` level table now splits every division and shows in season and after it beside real. Outputs are in the project folder at `afm/program-bar/lower-levels/`.
 
-**What is left.** The in-season firings below the FBS are 1.0-2.4% a season against real 0.4-1.3% (the FCS about twice real). They are `in_season_firings`' own level sizes (0.4 and 0.2 of the FBS's), lane PB4's.
+**Bowls below the FBS (2026-12-24).** The review these sizes were set with read six wins as a bowl at every level, worth a playoff place below the FBS. It now reads each division's own playoff field, and the in-season sizes (0.4 and 0.2 of the FBS's, about twice real) went to 0.22 and 0.1. Measured on seed 829 before and after, the after-season shares above hold: FCS 6.6% after the season, Division II 4.0%, the NAIA 2.2%, Division III 0.8%; in season 1.4%, 0.7%, 0.7% and 0.8%. The why and the table: `docs/reference/how-it-works/program-bar.md`, "Below the FBS". Proposed, not confirmed.
 
 ## Below the FBS, the coaching market (2026-12-22)
 

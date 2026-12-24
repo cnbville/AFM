@@ -29,7 +29,7 @@ const SMALL: u32 = 4;
 const SMALL_QUALITY: u8 = 82;
 
 /// Whether this run uses the pretend service (`FakePainter::from_env`).
-pub(crate) fn faking() -> bool {
+pub fn faking() -> bool {
     std::env::var("AFM_PORTRAITS_FAKE").is_ok_and(|v| v == "1")
 }
 

@@ -75,5 +75,74 @@ fn the_week_carries_what_the_board_draws() {
             assert!(r["fronts"].as_array().unwrap().iter().any(|f| f["area"]["code"] == code));
         }
     }
+    a_call_back_has_its_button(&mut g);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A coach you left a message with rings at his hour: the day stops, the
+/// stop's card, the week and his page say he's on the line, and taking it
+/// opens the talk.
+fn a_call_back_has_its_button(g: &mut Game) {
+    // His hour is in the school day: the morning's first stop comes before.
+    let first = |g: &mut Game| {
+        for _ in 0..40 {
+            let day = ok(g, "ground_day", json!({}));
+            if day["clock"].as_str().unwrap().contains("5 AM") || day["clock"].as_str().unwrap().contains("5:00 AM") {
+                return;
+            }
+            press(g);
+        }
+        panic!("no morning");
+    };
+    let mut coaches = Vec::new();
+    for school in 0..60 {
+        let x = ok(g, "ground_school_people", json!({ "id": school }));
+        for p in x["people"].as_array().unwrap() {
+            if p["key"]["kind"] == "coach" {
+                coaches.push(format!("coach:{}", p["key"]["id"]));
+            }
+        }
+    }
+    first(g);
+    // The first of them whose call matters enough to stop your day.
+    let who = coaches
+        .into_iter()
+        .find(|who| {
+            let _ = g.call("ground_call", &json!({ "who": who }));
+            let x = ok(g, "ground_week", json!({}));
+            x["waiting"].as_array().unwrap().iter().any(|c| &c["who"] == who)
+        })
+        .expect("a coach whose call matters");
+    let id: u64 = who.split(':').nth(1).unwrap().parse().unwrap();
+    let person = ok(g, "ground_person", json!({ "kind": "coach", "id": id }));
+    assert_eq!(person["waiting"]["on"], false, "his hour is ahead: {}", person["waiting"]);
+    let mut card = Value::Null;
+    for _ in 0..20 {
+        card = press(g)["card"].clone();
+        if !card["caller"].is_null() {
+            break;
+        }
+    }
+    assert_eq!(card["caller"]["who"], json!(who), "the day stops for his call");
+    assert_eq!(ok(g, "stop_here", json!({}))["caller"]["who"], json!(who));
+    let week = ok(g, "ground_week", json!({}));
+    let c = week["waiting"].as_array().unwrap().iter().find(|c| c["who"] == json!(who)).unwrap().clone();
+    assert!(c["on"] == true && c["again"].is_boolean() && c["time"].is_string(), "{c}");
+    let person = ok(g, "ground_person", json!({ "kind": "coach", "id": id }));
+    assert_eq!(person["waiting"]["on"], true);
+    let r = ok(g, "ground_take", json!({ "id": c["id"] }));
+    let s = ok(g, "people_scene", json!({ "id": r["scene"] }));
+    assert_eq!(s["kindName"], "A coach's call");
+    assert!(!s["picks"].as_array().unwrap().is_empty(), "his talk has its picks");
+    assert!(ok(g, "ground_week", json!({}))["waiting"].as_array().unwrap().iter().all(|c| c["who"] != json!(who)));
+}
+
+/// One Continue; a meeting that waits goes to your staff first.
+fn press(g: &mut Game) -> Value {
+    for _ in 0..60 {
+        let r = ok(g, "continue", json!({}));
+        let Some(id) = r["blocked"]["meeting"].as_u64() else { return r };
+        ok(g, "people_hand", json!({ "id": id }));
+    }
+    panic!("Continue stays blocked");
 }
