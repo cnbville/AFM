@@ -459,14 +459,18 @@ pub(crate) fn read_one(w: &World, s: Eye, i: usize, look: Look, level: u8, playe
 /// Monday: the week's kids who reached out, sorted by your staff (`sort`).
 pub(crate) fn monday(w: &mut World, prog: usize, d: Date) {
     let senders = weekly(w, prog, d);
-    sort(w, prog, d, &senders);
+    let left = sort(w, prog, d, &senders);
+    // The time they have left goes to your leads' reels (`ground::pile`).
+    crate::world::ground::pile::monday(w, prog, d, &left);
 }
 
 /// The week's film, skimmed by your free personnel staffers, each up to
 /// what he has time for, in the order it came in; the kids who clear your
 /// level's floor by your instruction, each staffer's best up to his full
 /// tapes, are flagged: a film look in the file, a lead, and one letter.
-pub(crate) fn sort(w: &mut World, prog: usize, d: Date, senders: &[Sender]) {
+/// Gives back each free staffer's place with the reels he still has time
+/// to skim and the full tapes he has left.
+pub(crate) fn sort(w: &mut World, prog: usize, d: Date, senders: &[Sender]) -> Vec<(usize, usize, usize)> {
     leads::classes(w);
     let staff = readers::personnel(w, prog);
     let n = staff.len() as u32;
@@ -549,6 +553,14 @@ pub(crate) fn sort(w: &mut World, prog: usize, d: Date, senders: &[Sender]) {
             .then(a.0.cmp(&b.0))
     });
     picks.truncate(FLAG_MAX);
+    let time: Vec<(usize, usize, usize)> = free
+        .iter()
+        .zip(&left)
+        .map(|(&k, &l)| {
+            let flagged = picks.iter().filter(|x| x.1.who == PERSONNEL + k as u32).count();
+            (k, l, FULL_TAPES.saturating_sub(flagged))
+        })
+        .collect();
     for (_, flag, _) in &picks {
         // His full tape, watched: a film look in your file.
         dept::add(w, flag.kid, flag.who, Kind::HsFilm, d);
@@ -563,6 +575,7 @@ pub(crate) fn sort(w: &mut World, prog: usize, d: Date, senders: &[Sender]) {
         let cut = v.len() - WEEKS;
         v.drain(..cut);
     }
+    time
 }
 
 /// What he says he runs: his newest laser forty at a camp or a showcase,

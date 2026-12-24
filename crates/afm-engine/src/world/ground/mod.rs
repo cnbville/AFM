@@ -55,6 +55,7 @@ pub mod memory;
 pub mod movers;
 pub mod news;
 pub mod people;
+pub mod pile;
 pub mod power;
 pub mod projection;
 pub mod race;
@@ -110,6 +111,9 @@ pub struct Ground {
     pub news: Vec<news::News>,
     /// Your leads, sorted by kid (`leads`). The program's.
     pub leads: Vec<leads::Lead>,
+    /// Your personnel staff's sort of each lead's reel, sorted by kid
+    /// (`pile`). The program's.
+    pub sorts: Vec<pile::Sort>,
     /// Each teller's record with your staff, sorted by who. The program's.
     pub records: Vec<leads::Record>,
     /// When each coach last gave you his list, sorted by who. The program's.
@@ -299,6 +303,7 @@ pub(crate) fn close(w: &mut crate::world::World) {
     g.told.clear();
     g.news.clear();
     g.leads.clear();
+    g.sorts.clear();
     g.records.clear();
     g.lists.clear();
     g.misses.clear();
