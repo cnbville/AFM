@@ -255,8 +255,7 @@ fn a_lie_he_sees_costs_what_a_broken_promise_costs_by_his_belief() {
     assert_eq!(Reason::from_u8(Reason::RecruitLie as u8), Reason::RecruitLie);
 }
 
-/// A sophomore put on your college roster as a backup (a world from
-/// `World::empty` has no college players), by index and id.
+/// A sophomore put on your college roster as a backup, by index and id.
 fn backup(w: &mut World) -> (usize, u32) {
     let p = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
