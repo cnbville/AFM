@@ -114,7 +114,7 @@ pub(crate) fn apply(w: &World, team: &mut GameTeam, unit: Unit) {
 }
 
 /// Whether a player is on your team.
-fn yours(w: &World, p: &Person) -> bool {
+pub(crate) fn yours(w: &World, p: &Person) -> bool {
     let Some(s) = w.seat else { return false };
     match s.level {
         crate::calendar::Level::Nfl => p.pro.as_ref().and_then(|c| c.team).is_some_and(|t| s.nfl_team == Some(t)),

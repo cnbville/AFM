@@ -105,6 +105,8 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - Skill projects end when the career starts, and none can be started: they only raise ceilings. Body projects stay (`progression.rs`; `crates/afm-game/src/setup.rs`, `development_at_start`).
 - Lost sharpness (rust) can be won back past an old ceiling (`training/prep.rs`, `shift`, `payable_rust`).
 - Drafts, recruiting, stars and the portal read the forecast instead of the hidden ceilings ("What others see in him").
+- Nobody on your staff misreads how one of your own men works, since his hours are on his page (`world/scouting/file.rs`, `hints`).
+- The truth switch shows the forecast where a standard career shows ceilings, and the in-game editor gives what coaches teach no ceiling, limit, technique knack or aptitude (`crates/afm-game/src/truth.rs`; `world/editor.rs`, `view`).
 
 ## Where the knobs are
 

@@ -371,6 +371,10 @@ st-table[data-key="trprep"] td.wrap .tw-says { min-width: 150px; }
 .dv-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 0; }
 .dv-strip > div { display: flex; flex-direction: column; gap: 2px; padding: 11px 16px; border-left: 1px solid var(--hair); min-width: 0; }
 .dv-strip > div:first-child { border-left: 0; }
+/* An open career adds his own hours: six in a row. */
+@media (min-width: 1101px) {
+  .dv-strip:has(> :nth-child(6)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 .dv-strip b { font-size: 15px; }
 .dv-subline { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .dv-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 20%, transparent); }

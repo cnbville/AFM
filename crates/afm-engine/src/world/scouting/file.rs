@@ -1313,9 +1313,12 @@ pub fn hints(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> Vec
     let hit = clamp(0.6 + (eye - 13.0) * 0.043, 0.6, 0.9);
     let key = readers[ri].key;
     facts.retain(|f| f.0);
+    // In an open career your own men's hours are on their pages, with what
+    // drives them, so nobody misreads how one of them works.
+    let known = |salt| matches!(salt, 5 | 6) && w.open_development() && crate::world::chemistry::yours(w, p);
     for (_, right, wrong, salt) in facts {
         if crate::world::season::key_uniform(key ^ 0x4171 ^ salt, id) < notice {
-            let correct = crate::world::season::key_uniform(key ^ 0x4172 ^ salt, id) < hit;
+            let correct = crate::world::season::key_uniform(key ^ 0x4172 ^ salt, id) < hit || known(salt);
             out.push(((if correct { right } else { wrong }).to_string(), ri));
         }
     }
