@@ -185,6 +185,7 @@ mod negotiation_floor;
 mod negotiation_pro;
 mod negotiation_recruit;
 mod new_teams;
+mod nfl_course;
 mod nfl_owners;
 mod nil;
 mod nil_multi;
