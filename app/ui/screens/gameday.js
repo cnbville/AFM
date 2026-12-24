@@ -1260,8 +1260,10 @@
       if (f.only === "yours") list = list.filter((p) => yoursOn(p, g.mine));
       if (f.only === "scoring") list = list.filter((p) => p.td || p.kind === "FieldGoal");
       const seg = (k, opts) => stSwitch("", opts, f[k], { act: "gp-f", k });
+      const on = [f.team !== "all" && esc(f.team === "1" ? g.away.name : g.home.name), { key: "Key plays", scoring: "Scores", yours: "Your calls" }[f.only], f.drive != null && `Drive ${f.drive + 1}`];
+      const none = list.length ? null : stFiltered("gppbp", "No plays match.", on, () => Object.assign(f, { team: "all", only: "all", drive: null }));
       return `<div class="filters">${seg("team", [["all", "Both teams"], ["1", esc(g.away.name)], ["0", esc(g.home.name)]])}${seg("only", [["all", "Every snap"], ["key", "Key plays"], ["scoring", "Scores"], ...(g.mine != null ? [["yours", "Your calls"]] : [])])}${f.drive != null ? `<a class="link" data-act="gp-f" data-k="drive" data-v="">Drive ${f.drive + 1} only · show all ×</a>` : ""}</div>
-        <div class="panel warm">${stTable('class="pbp gp-pbp" data-key="gpplays"', pbpHead(g), playRows(list, g, { quarters: f.drive == null }), { noun: ["play", "plays"] })}</div>`;
+        <div class="panel warm">${stTable('class="pbp gp-pbp" data-key="gpplays"', pbpHead(g), playRows(list, g, { quarters: f.drive == null }), { noun: ["play", "plays"], empty: none || undefined })}</div>`;
     },
     Snaps: (g) => {
       const sn = g.snap_counts;

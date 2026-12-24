@@ -600,10 +600,10 @@ fn say(w: &World, i: usize, v: &Voice, f: &mut Vec<Factor>) {
     push(f, Part::Say, 0.0, words);
 }
 
-/// The home want that counts: his family's when it decides for him.
+/// The home want of whoever speaks: his family's, or his own.
 fn home_want(w: &World, i: usize, kin: bool) -> f64 {
     let fam = w.people[i].family();
-    if kin || fam.decider != Decider::Himself { fam.decider_wants.close_to_home } else { fam.own_wants.close_to_home }
+    if kin { fam.family_wants().close_to_home } else { fam.own_wants.close_to_home }
 }
 
 /// His needs: the academic line (he knows his own grades), and home when

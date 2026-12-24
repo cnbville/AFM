@@ -145,7 +145,7 @@ pub fn board(w: &World) -> Reply {
     // Trouble: unhappy, sitting out, or something at home.
     let trouble = |i: usize| {
         let p = &w.people[i];
-        p.mood <= -0.15 || rules::sitting(w, p.player.id, w.today) || life::open_event(w, p.player.id).is_some()
+        p.mood <= -0.15 || rules::sitting(w, p.player.id, w.today) || life::known_event(w, p.player.id).is_some()
     };
 
     // Who the map shows: captains, the friction, the starters in trouble

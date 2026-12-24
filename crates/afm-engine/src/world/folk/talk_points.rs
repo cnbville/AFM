@@ -306,7 +306,10 @@ pub fn idea(p: &Point) -> Option<String> {
         K::SickParent | K::Divorce | K::MoneyLost => home(),
         K::Homesick => "How are you settling in here? Do you miss home?".into(),
         K::PromiseOpen | K::PromiseBroken => return None,
-        K::Pay => "How do you feel about your deal?".into(),
+        K::Pay => match p.get("mate") {
+            Some(m) => format!("I hear {}'s money is bothering you. Talk to me.", first(m)),
+            None => "How do you feel about your deal?".into(),
+        },
         K::WantsOut => "I hear you want out. Talk to me.".into(),
         K::Portal => "Have you been thinking about the portal?".into(),
         K::Draft => "What are you hearing about the draft?".into(),
@@ -383,7 +386,12 @@ pub fn worry_words(p: &Point) -> String {
         K::Back => "he's worried about his body since he came back".into(),
         K::PromiseOpen => "he's waiting to see if you keep your word".into(),
         K::PromiseBroken => "he hasn't forgotten the promise you broke".into(),
-        K::Pay => "he thinks he's underpaid".into(),
+        // A teammate's pay (`mate_pay`): what he heard, by the man's name.
+        K::Pay => match p.get("mate") {
+            Some(m) if p.is("gap", "mate") => format!("he's bothered by what {m} makes"),
+            Some(m) => format!("he thinks he's underpaid, and what {m} makes bothers him"),
+            None => "he thinks he's underpaid".into(),
+        },
         K::WantsOut => match p.check("why") {
             Some(why) => format!("he wants out over {why}"),
             None => "he wants out".into(),
@@ -1661,8 +1669,18 @@ pub fn help(w: &mut World, id: u32) -> bool {
 /// picks the move that lands best; else he misreads him and picks one of
 /// the moves that land worse than the middle one. It lands as yours would.
 /// No promise (an AI coach's word is not logged) and no side effects.
-/// Returns (trust, mood).
-pub fn ai_talk(w: &World, i: usize, rel: f32, seed: u64) -> (f32, f32) {
+/// He hears coach `c` as he would hear you: by his trust in him (a fresh one
+/// for a coach he has just met) and how close they are. Returns (trust,
+/// mood).
+pub fn ai_talk(w: &World, i: usize, c: usize, seed: u64) -> (f32, f32) {
+    let p = &w.people[i];
+    let trust = if p.trust_in == c as u32 { p.trust } else { crate::world::people::fresh_trust(p) };
+    let ear = 0.6 + 0.8 * trust + super::bonds::ear(w, p.player.id, Some(c));
+    ai_talk_by(w, i, w.coaches[c].ability().relationships as f32, ear, seed)
+}
+
+/// `ai_talk` by a coach with these relationships, heard this well.
+pub(crate) fn ai_talk_by(w: &World, i: usize, rel: f32, ear: f32, seed: u64) -> (f32, f32) {
     let sheet = claims::player(w, i);
     let topic = sheet
         .known()
@@ -1684,7 +1702,7 @@ pub fn ai_talk(w: &World, i: usize, rel: f32, seed: u64) -> (f32, f32) {
         .flat_map(|&m| [Tone::Calm, Tone::Warm, Tone::Firm, Tone::Fiery].map(|t| (m, t)))
         .map(|(m, t)| {
             let r = rest(w, i, &sheet, topic, m, false);
-            let (dt, dm) = talks::landing(w, i, m, t, subject, r, seed);
+            let (dt, dm) = talks::landing_on(w, i, m, t, subject, r, ear, seed);
             (dt + dm, m, t, r)
         })
         .collect();
@@ -1702,7 +1720,7 @@ pub fn ai_talk(w: &World, i: usize, rel: f32, seed: u64) -> (f32, f32) {
         low + ((super::roll(w, seed ^ 0xA2_0000, id) * (opts.len() - low) as f64) as usize).min(opts.len() - low - 1)
     };
     let (_, m, t, r) = opts[k];
-    talks::landing(w, i, m, t, subject, r, seed)
+    talks::landing_on(w, i, m, t, subject, r, ear, seed)
 }
 
 /// What an AI coach can say on a subject with no point behind it: the

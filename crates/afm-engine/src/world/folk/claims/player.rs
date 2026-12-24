@@ -781,7 +781,7 @@ fn promise_topic(k: talks::PromiseKind) -> &'static str {
         P::Join(_) => 7,
         P::Recruit(..) => 8,
         P::Touches => 9,
-        P::Position(_) => 10,
+        P::Position(_) | P::Move(_) => 10,
         P::Usage => 11,
         P::Draft(_) => 12,
         P::Help(_) => 13,
@@ -853,8 +853,10 @@ fn promises(r: &Reader, m: &Man) -> Vec<Point> {
 }
 
 /// Paid under what he is worth: a pro who outplayed his deal, or your
-/// college player under the going rate for his spot and role. No amount
-/// is ever a value: the gap is a check.
+/// college player under the going rate for his spot and role; or, on your
+/// team, a man who minds what a teammate makes (`mate`, his name; the gap
+/// is "mate" when his own deal is fair). No amount is ever a value: the
+/// gap is a check.
 fn pay(r: &Reader, m: &Man) -> Option<Point> {
     let w = r.w;
     let p = &w.people[m.i];
@@ -862,22 +864,29 @@ fn pay(r: &Reader, m: &Man) -> Option<Point> {
         Stage::Pro => {
             let (apy, worth) = crate::world::people::pay_and_worth(w, m.i)?;
             let over = worth / apy.max(1.0);
-            if apy <= 0.0 || over < PAY_SMALL {
-                return None;
-            }
-            if over >= PAY_BIG { "big" } else { "small" }
+            if apy <= 0.0 || over < PAY_SMALL { None } else { Some(if over >= PAY_BIG { "big" } else { "small" }) }
         }
         Stage::College if m.mine => {
-            let fair = r.going_rate(m.id)?;
+            let fair = r.going_rate(m.id).unwrap_or(0.0);
             let paid = r.deal(m.id);
             if fair < NIL_FLOOR || paid >= NIL_SMALL * fair {
-                return None;
+                None
+            } else {
+                Some(if paid < NIL_BIG * fair { "big" } else { "small" })
             }
-            if paid < NIL_BIG * fair { "big" } else { "small" }
         }
         _ => return None,
     };
-    Some(Point::new(Kind::Pay).state("gap", gap))
+    let mate = if m.mine { r.mate(m.i) } else { None };
+    if gap.is_none() && mate.is_none() {
+        return None;
+    }
+    let mut pt = Point::new(Kind::Pay).state("gap", gap.unwrap_or("mate"));
+    if let Some(h) = mate {
+        let q = &w.people[h.mate];
+        pt = pt.text("mate", q.name.clone()).refer(Ref::Player(q.player.id));
+    }
+    Some(pt)
 }
 
 /// A pro holding in, holding out, or asking for a trade, with what he
@@ -968,7 +977,7 @@ fn friend_left(r: &Reader, m: &Man) -> Option<Point> {
     }
     let w = r.w;
     let gone = talks::friend_gone(w, m.id)?;
-    let day = w.folk.ties.gone.iter().filter(|g| g.0 == m.id && g.1 == gone).map(|g| g.3).max()?;
+    let day = w.folk.ties.lost(m.id).iter().filter(|g| g.1 == gone).map(|g| g.3).max()?;
     let name = r.name(gone)?;
     Some(Point::new(Kind::FriendLeft).on(day).text("gone", words::first(&name)).refer(Ref::Player(gone)))
 }

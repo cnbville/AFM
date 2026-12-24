@@ -525,6 +525,8 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         timed("college start", || college::start(w));
         college::lean_checkpoint(w, college::LeanCheck::FallCamp);
     }
+    // The starters each staff expects to lose, for its class plan.
+    timed("who leaves", || super::who_leaves::day(w, d));
     if d == y.finals_week.0 {
         college::finals_week(w);
     }
@@ -908,6 +910,8 @@ fn deadline(w: &mut World, d: Date, y: &YearDates) {
 fn market(w: &mut World, d: Date, y: &YearDates) {
     // Your planned cuts and releases due today are made.
     super::front_office::planned::land(w, d);
+    // Your roster is at its limit the evening before your first game.
+    super::under_limit::deadline_day(w, d);
     all_star(w, d, y.senior_bowl, "Senior Bowl", Level::College);
     all_star(w, d, y.hbcu_bowl, "HBCU Legacy Bowl", Level::College);
 }
@@ -1627,7 +1631,8 @@ mod tests {
 
     /// Proof 1: Continue stops six times on a quiet day, at 5:00, 8:00,
     /// 1:00, 4:00, 7:00 and 10:00 local, at all three levels, in an
-    /// Eastern, a Pacific and an Arizona seat.
+    /// Eastern, a Pacific and an Arizona seat; a stop between them is a
+    /// meeting that rings.
     #[test]
     fn continue_stops_at_every_section() {
         let mut w = small();
@@ -1641,6 +1646,7 @@ mod tests {
                 assert!(w.live_moments(d).is_empty(), "{} is not quiet: {:?}", date_text(d), w.live_moments(d));
                 let mut got = Vec::new();
                 loop {
+                    let before = crate::world::decisions::holding(&w);
                     continue_until_needed(&mut w);
                     let now = w.local_now();
                     let day = if now.minute < 5 * 60 { now.date.add(-1) } else { now.date };
@@ -1649,7 +1655,12 @@ mod tests {
                         assert_eq!(now.minute, 5 * 60);
                         break;
                     }
-                    got.push(now.minute / 60);
+                    // A man who asks for a word stops you at his own hour,
+                    // besides the sections (his news from home, on a roll).
+                    let word = crate::world::folk::scene::rings_now(&w, &before);
+                    if !word || [5, 8, 13, 16, 19, 22].map(|h| h * 60).contains(&now.minute) {
+                        got.push(now.minute / 60);
+                    }
                 }
                 assert_eq!(got, [5, 8, 13, 16, 19, 22], "{level:?} in {} on {}", zone.name(), date_text(d));
             }

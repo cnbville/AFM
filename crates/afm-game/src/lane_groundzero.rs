@@ -205,7 +205,7 @@ fn page(w: &World) -> Result<Value, String> {
             let lists_day = if c.first == year { nfl::lists_day(w) } else { w.dates.start.add(365 + 3) };
             let draft_day = if c.first == year { nfl::draft_day(w) } else { w.dates.start.add(365 + 14) };
             let lists_in = !w.expansion.lists.is_empty();
-            let by_id = |id: u32| w.people.iter().position(|p| p.player.id == id);
+            let by_id = |id: u32| w.person_at(id);
             let open: Vec<Value> = if lists_in {
                 w.expansion
                     .lists

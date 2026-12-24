@@ -114,16 +114,17 @@ screens.prospects = async (a) => {
   title("Prospects", hs ? `Class of ${x.class}` : `${x.draft} draft`);
   const pos = dkSel("prsel", "pos", [["", "Every position"], ...DK_POS.map((p) => [p, p])], K.pos || "");
   let bar, body;
+  const none = stFiltered("prospects", "No prospect matches.", [K.pos && esc(K.pos), hs && K.state && esc(K.state)], () => { K.pos = null; K.state = null; });
   if (hs) {
     bar = dkPick(`${dkSel("prsel", "class", x.classes.map((c) => [c, `Class of ${c}`]), x.class)}${pos}<input class="ssel dk-state" data-act="prstate" placeholder="State, e.g. TX" value="${esc(K.state || "")}" maxlength="2">`);
     body = x.rows.length ? dkTable(["Rank", "Player", "Pos", "School", "State", "Stars", "Rating", "Pos rank", "State rank", "Offers", "Committed", "Games"],
       x.rows.map((r) => [r.rank.rank, linkTo("prospect", { id: r.id }, esc(r.name)), esc(r.pos), dkTeam(r.school), esc(r.state || ""), stars(r.rank.stars), esc(r.rank.rating), r.rank.pos_rank, r.rank.state_rank, r.offers, r.commit ? dkTeam(r.commit) : "", r.games]),
-      ["", "", "", "", "", "", "ClassScore", "", "", "", "", "Games"], { pin: 2, noun: ["recruit", "recruits"] }) : stEmpty("", "The services haven't ranked this class yet.");
+      ["", "", "", "", "", "", "ClassScore", "", "", "", "", "Games"], { pin: 2, noun: ["recruit", "recruits"] }) : none || stEmpty("", "The services haven't ranked this class yet.");
   } else {
     bar = dkPick(pos);
     body = x.rows.length ? dkTable(["Public", "Ours", "Player", "Pos", "School", "Class", "Age on draft day", "Games", "Dominator", "Best", "Breakout age"],
       x.rows.map((r) => [r.public ?? "–", r.ours ?? "–", `${linkTo("prospect", { id: r.id }, esc(r.name))}${r.declared ? ' <span class="tag soft">Declared</span>' : ""}`, esc(r.pos), dkTeam(r.team), esc(r.class), esc(r.age), r.games, esc(r.dominator || "–"), esc(r.best || "–"), esc(r.breakout || "–")]),
-      ["PublicRank", "", "", "", "", "", "", "Games", "Dominator", "Dominator", "BreakoutAge"], { pin: 3, noun: ["prospect", "prospects"] }) : stEmpty("", "No draft prospects on the public board yet.");
+      ["PublicRank", "", "", "", "", "", "", "Games", "Dominator", "Dominator", "BreakoutAge"], { pin: 3, noun: ["prospect", "prospects"] }) : none || stEmpty("", "No draft prospects on the public board yet.");
   }
   const goto = gotoLine([["Draft and recruiting", "draftdata"], ["Draft board", "draftboard"], ["Player analytics", "analytics"]]);
   return `<div class="pad sl dt dk">${pageHead({ kicker: "Data · prospects", title: "Prospects", sub: hs ? "A high school class in the services' order, with the numbers recruiting analysts keep." : `The ${x.draft} draft's prospects by the public board, with their production markers.`, goto })}${tabs("prtab", PR_TABS, tab)}${bar}<section class="panel dt-panel">${body}</section>

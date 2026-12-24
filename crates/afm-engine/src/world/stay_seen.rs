@@ -110,17 +110,29 @@ struct Eye {
 /// sharper once he has sat down with you (half of what they missed).
 fn eye(w: &World, i: usize, sat: bool) -> Eye {
     let (q, adviser) = talks::staff_eye(w, i);
-    let open = (talks::openness(w, i) as f64).clamp(0.05, 1.0);
-    let k = q as f64 * (0.5 + 0.5 * open);
+    let k = knows(w, i, q as f64);
     Eye { clarity: if sat { 1.0 - (1.0 - k) / 2.0 } else { k }, adviser }
 }
 
-/// Their misread of his lean, on its log: steady for him through a term,
-/// from the people's own stream (never the world's).
-fn misread(w: &World, id: u32, eye: &Eye) -> f64 {
+/// How clearly a staff with this eye for people reads him: he shows a
+/// guarded coach half of what an open book would.
+pub(crate) fn knows(w: &World, i: usize, eye: f64) -> f64 {
+    eye * (0.5 + 0.5 * (talks::openness(w, i) as f64).clamp(0.05, 1.0))
+}
+
+/// How clearly your staff reads your player `i` today, 0 to 1, for its
+/// class plan (`who_leaves`): the desk's own eye on him.
+pub(crate) fn clarity(w: &World, i: usize) -> f64 {
+    let talk = super::recruiting::intent_of(w, w.people[i].player.id).map(|x| x.0);
+    eye(w, i, sat_down(w, i, talk)).clarity
+}
+
+/// A staff's misread of his lean, on its log: steady for him through a
+/// term, from the people's own stream (never the world's).
+pub(crate) fn misread(w: &World, id: u32, clarity: f64) -> f64 {
     let term = (2..=7).contains(&w.today.month()) as u64;
     let key = 0x57A7_5EE0 ^ ((super::staff::cycle_year(w) as u64) << 8) ^ (term << 4);
-    super::folk::roll_n(w, key, id as u64) * MISREAD * (1.0 - eye.clarity)
+    super::folk::roll_n(w, key, id as u64) * MISREAD * (1.0 - clarity)
 }
 
 /// Whether he has sat down with you about it: his talk is over, or he
@@ -270,7 +282,7 @@ impl Seer {
             Some(ctx) => stay_read::lean_if(w, ctx, i, &What { mood, ..What::NOW }),
             None => p.cal.lean,
         };
-        let off = misread(w, id, &eye);
+        let off = misread(w, id, eye.clarity);
         let (word, tone, rank, at_risk) = match intent {
             Some((_, bar)) => {
                 let x = if lean <= 0.0 {
