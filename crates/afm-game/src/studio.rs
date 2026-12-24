@@ -9,7 +9,8 @@
 //! The key stays in the app and the worker. `portraits_key_set` and
 //! `portraits_key_clear` are answered here and never reach the game, and a
 //! screen gets only the key's last characters. The Keychain is read once,
-//! and only while portraits are on, so nobody else is asked about it.
+//! and only by somebody who has portraits on or has had them on, so nobody
+//! else is asked about it.
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -122,6 +123,12 @@ impl Studio {
             }
             _ => game(cmd, args)?,
         };
+        // Off, somebody who has had portraits on before is still asked for the
+        // key when the portraits' own card is open, so turning them on again
+        // doesn't need it pasted a second time.
+        if args["card"] == true && !self.folder.settings().agreed.is_empty() {
+            self.look();
+        }
         match cmd {
             // The pictures and drawn heads go to the page as they came.
             "portraits_due" => return Ok(text),
@@ -166,21 +173,29 @@ impl Studio {
     /// app calls this once at its start, for portraits still waiting.
     pub fn wake(&mut self) {
         let on = self.folder.settings().on;
-        if on && !self.looked {
-            self.looked = true;
-            match self.keys.get() {
-                Ok(k) => {
-                    self.key = k.and_then(|k| PaintKey::parse(&k).ok());
-                    self.kept = self.key.is_some();
-                    self.tell_key();
-                }
-                Err(e) => self.note = Some(format!("The Keychain would not give up the portraits' key. ({e})")),
-            }
+        if on {
+            self.look();
         }
         if self.alive() {
             self.say(&worker::Word::Look);
         } else if on {
             self.start();
+        }
+    }
+
+    /// Reads the key from the Keychain, once.
+    fn look(&mut self) {
+        if self.looked {
+            return;
+        }
+        self.looked = true;
+        match self.keys.get() {
+            Ok(k) => {
+                self.key = k.and_then(|k| PaintKey::parse(&k).ok());
+                self.kept = self.key.is_some();
+                self.tell_key();
+            }
+            Err(e) => self.note = Some(format!("The Keychain would not give up the portraits' key. ({e})")),
         }
     }
 
