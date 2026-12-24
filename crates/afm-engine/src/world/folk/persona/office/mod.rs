@@ -166,13 +166,14 @@ pub fn key(w: &World, who: Them) -> Option<u64> {
     .filter(|_| plays_with(w, who))
 }
 
-/// Someone this lane plays: on your staff, your boss, a booster, the
-/// compliance office, or a reference you call about a coach.
+/// Someone whose trust in you the world keeps by his own key: on your
+/// staff, your boss, a booster, the compliance office, a reference you call
+/// about a coach, a reporter (the press room moves the same store).
 pub fn plays_with(w: &World, who: Them) -> bool {
     matches!(
         super::makeup::kind(w, who),
         WhoKind::Staff | WhoKind::Boss | WhoKind::Booster | WhoKind::Compliance | WhoKind::OtherCoach
-    ) || matches!(who, Them::Cast(r, _) if r.role == CastRole::AthleticDirector)
+    ) || matches!(who, Them::Cast(r, _) if matches!(r.role, CastRole::AthleticDirector | CastRole::Reporter))
 }
 
 /// His trust in you, 0-1, as the world keeps it.

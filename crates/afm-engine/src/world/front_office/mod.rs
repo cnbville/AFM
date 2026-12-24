@@ -20,6 +20,7 @@ pub mod finder;
 pub mod market;
 pub mod nfl;
 pub mod offer_read;
+pub mod parting;
 pub mod places;
 pub mod planned;
 pub mod portal;

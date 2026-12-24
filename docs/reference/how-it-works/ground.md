@@ -16,6 +16,8 @@ The open combine circuit in the clock, the blanks and the news (national recruit
 
 The kids who reach out as leads (national recruiting NR7: `How::Reached`, `scouting/reach.rs`) added over main ff1a896 on 2026-12-10, before it merged.
 
+Big news about your own job (college pass piece 7: `front_office/parting.rs`, `folk/boss_moments.rs`, `market::morning`) added over main 2762c18 on 2026-12-24, before it merged.
+
 National recruiting lane NR4 (junior college and prep school coaches call about their kids moving up, the staffs they trust with them first: `movers.rs`, `How::Moving`) checked over main 3d16f8c on 2026-12-10, before it merged.
 
 National recruiting lane NR5 (your players from away: a teller for his old school, his old 7v7 team and his family, his standing his bond) checked over main af4d799 on 2026-12-10, before it merged.
@@ -861,7 +863,7 @@ Every size here is the build's pick unless the spec gave it, proposed, not confi
 - **The coach you told:** a high school coach whose kid you pushed and who heard "wait" remembers when the world catches up, and half of it reaches his ties (`desk::told_coach`, `word::spread_to`).
 - **Goals at the February meeting:** his two (commits from your areas, from your last three classes' pace, 1 to 4; and one for your group) and a ground goal you pick (`desk::set_goals`, `pick_goal`).
 - **The August verdict:** each goal met (+1) or short (−1), his word on your spring, and his staff review: a score of 2 or more makes letting you go 0.6 times as likely, 1 makes it 0.8, below zero 1.3, −2 or worse 1.6 (`desk::august`, `review_factor`, read by `staff::staff_review`).
-- **When you're courted:** if he trusts your eye (0.45 or more) or your verdict was good, he counters: assistant head coach, or first in line for the next coordinator job, kept if you stay (`desk::courted`).
+- **When you're courted:** if he trusts your eye (0.45 or more) or your verdict was good, he counters, kept if you stay (`desk::courted`): assistant head coach; if you have the title already, the next coordinator job on your side of the ball, offered to you before any search (`desk::first_call`, for as long as you both are there); for a coordinator with the title, 10% more pay (proposed, not confirmed).
 
 ### The game's commands
 

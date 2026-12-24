@@ -655,10 +655,9 @@ pub fn football_push(prestige: f64, reserves: f64, earned: f64) -> f64 {
 /// the buyouts it already owes.
 fn coach_money(w: &World, p: usize, year: i32) -> (f64, f64) {
     let e = Employer::College(p);
-    let idx = data::coach_index(year);
     let pay = deals::payroll(w, e);
-    let pay = if pay > 0.0 { pay } else { default_pay(w.programs[p].division, tier(w, p, year)) };
-    (pay * idx, deals::scheduled(w, e, w.today) * idx)
+    let usual = || default_pay(w.programs[p].division, tier(w, p, year)) * data::coach_index(year);
+    (if pay > 0.0 { pay } else { usual() }, deals::scheduled(w, e, w.today))
 }
 
 /// This money year's budgets for coaches' pay, set again on today's staffs
@@ -673,6 +672,7 @@ pub(crate) fn budget_pay(w: &mut World) {
     }
 }
 
+/// A staff's usual pay a year, 2024 dollars.
 fn default_pay(d: Division, t: u8) -> f64 {
     match (t, d) {
         (0, _) => 16.0e6,
@@ -749,7 +749,7 @@ pub(crate) fn month(w: &mut World, m: u32) {
     let pay: Vec<f64> = (0..n.min(w.programs.len())).map(|p| deals::payroll(w, Employer::College(p))).collect();
     for (p, d) in w.finance.college.iter_mut().enumerate() {
         let mut net = 0.0f32;
-        let staff = pay.get(p).copied().unwrap_or(0.0) * data::coach_index(d.budget.year);
+        let staff = pay.get(p).copied().unwrap_or(0.0);
         for (k, line) in LINES.iter().enumerate() {
             let year = if k == COACHES && staff > 0.0 { staff } else { d.budget.l[k] as f64 };
             let v = (year * super::month_share(line.spread, m)) as f32;
