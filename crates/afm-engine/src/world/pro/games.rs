@@ -941,7 +941,7 @@ pub(crate) fn record(
     seat_hurt(w, crate::calendar::Level::Nfl, teams, &r.injuries);
     // Who has the quarterback's job after a benching.
     for (side, t) in teams.into_iter().enumerate() {
-        let day = crate::world::qb_job::day(&r.stats, side, &|id| sides[side].team.plays_quarterback(id));
+        let day = crate::world::qb_job::day(&r.stats, side, &sides[side].team.quarterbacks());
         crate::world::qb_job::after_game(w, crate::world::stories::TeamKey::Nfl(t as u16), &day);
     }
     let _ = Stage::Pro;

@@ -1328,7 +1328,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
         // Who has the quarterback's job after a benching.
         if let (Some(r), Some(t)) = (&r, &j.teams) {
             for (side, (prog, team)) in [(home, &t.0), (away, &t.1)].into_iter().enumerate() {
-                let day = super::qb_job::day(&r.stats, side, &|id| team.plays_quarterback(id));
+                let day = super::qb_job::day(&r.stats, side, &team.quarterbacks());
                 super::qb_job::after_game(w, super::stories::TeamKey::College(prog as u32), &day);
             }
         }
