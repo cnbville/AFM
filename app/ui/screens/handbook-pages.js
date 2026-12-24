@@ -427,7 +427,7 @@ hbAdd({
   how: [
     ["The job market", "Open jobs, who has called and what you've applied for. A head job means an interview with the people who'd hire you."],
     ["Job security", "Your boss reads your games against what the program is used to. A hot seat is public before anyone is fired during a season."],
-    ["Leaving", "You can resign or retire. Out of work you can wait, go on television or take an analyst's post, and searches still call."],
+    ["Leaving", "You can resign or retire. Out of work you can wait, go on television or take an analyst's post, and searches still call. Coach at another college or in the NFL within a year and your new team buys out the deal you left."],
     ["What you leave behind", "Your career's tabs keep your profile, the story, each season's chapters, your legacy and your office."],
   ],
   lv: {
@@ -478,12 +478,13 @@ hbAdd({
   how: [
     ["The table", "Records by conference, division or district. Ties are broken by the league's own published steps."],
     ["College's field", "Polls only to 1997, the BCS to 2013, then a playoff of four teams, twelve from 2024 and twenty-four from 2027. Bowls take many of the rest."],
+    ["Below the FBS", "No bowls: each division has its own ranking every Sunday from October and its own playoff field, picked the day after its regular season. League champions get their places first, the ranking fills the rest."],
     ["The NFL's seeds", "Division winners and wild cards, ties broken head to head, then by division, common games, conference and strength of schedule."],
     ["Other leagues", "Every other league in the world keeps its own table, a tab beside yours."],
   ],
   lv: {
     hs: "State rankings, then the state playoffs: one loss ends the season.",
-    college: "Conference title games, Selection Day, the playoff and the bowls.",
+    college: "The FBS plays conference title games, the playoff and the bowls. Every division below it plays its own playoff.",
     nfl: "Seven seeds in each conference today, and the playoff picture as it stands.",
   },
   where: [["Standings", "standings"], ["Schedule", "schedule"], ["History", "history"]],

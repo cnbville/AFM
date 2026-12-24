@@ -81,11 +81,17 @@ fn noun(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
+/// What your college offers a recruit: a scholarship, or a roster place where
+/// the school gives none.
+fn offer_word(w: &World) -> &'static str {
+    w.seat_college().map_or("scholarship", |j| fc::offer_word(w, j))
+}
+
 // --- The college desk ------------------------------------------------------------------------
 
 pub fn recruit_offer(w: &World, a: &Value) -> Option<Said> {
     said(
-        format!("Offer {} a scholarship?", name(w, id(a))),
+        format!("Offer {} a {}?", name(w, id(a)), offer_word(w)),
         "The offer goes out today. He and his family hear it, and so do the schools after him.",
         short(w, id(a)).unwrap_or_default(),
         "You can pull it later, but a pulled offer costs you with him and his high school coach.",
@@ -169,7 +175,7 @@ pub fn recruit_offer_many(w: &World, a: &Value) -> Option<Said> {
         ),
     };
     said(
-        format!("Offer {} a scholarship?", noun(n, "recruit", "recruits")),
+        format!("Offer {} a {}?", noun(n, "recruit", "recruits"), offer_word(w)),
         "Each offer goes out today. The recruits and their families hear it, and so do the schools after them.",
         cost,
         "You can pull them later, but a pulled offer costs you with him and his high school coach.",
@@ -1261,7 +1267,10 @@ pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
 
 /// What ends with your job the day you give it up, then what it costs you.
 fn leaving(w: &World) -> Option<(String, String)> {
-    use afm_engine::world::staff::roads::{self, Moment as When};
+    use afm_engine::world::staff::{
+        deals,
+        roads::{self, Moment as When},
+    };
     let me = market::me(w)?;
     let job = market::your_job(w)?;
     let head = job.role == Role::HeadCoach;
@@ -1281,11 +1290,15 @@ fn leaving(w: &World) -> Option<(String, String)> {
     let mut cost = Vec::new();
     let pay = folk::hiring::pay_now(w, me);
     if pay > 0.0 {
-        let through = afm_engine::world::staff::deals::of(w, me).map(|k| k.through);
+        let through = deals::of(w, me).map(|k| k.through);
         cost.push(match through.filter(|t| *t >= w.year) {
             Some(t) => format!("You give up {} a year through {t}; nobody owes you the rest.", money(pay)),
             None => format!("You give up {} a year.", money(pay)),
         });
+    }
+    // Leaving first doesn't get him out of his deal.
+    if let Some(x) = deals::leaving(w, me) {
+        cost.push(deals::exit_words(w, &x));
     }
     match roads::moment(w, folk::Team::from_employer(job.employer)) {
         When::Offseason => {}
@@ -1816,7 +1829,7 @@ pub fn recruit_promise(w: &World, a: &Value) -> Option<Said> {
         before?;
         return said(
             format!("Take back your money for {who}?"),
-            "He and his family hear it today: your offer is the scholarship alone.",
+            format!("He and his family hear it today: your offer is the {} alone.", offer_word(w)),
             heed,
             "You can promise money again later; he hears every change.",
             "Take it back",

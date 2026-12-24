@@ -31,6 +31,7 @@ use crate::calendar::date_text;
 use crate::calendar::{Date, Loudness};
 use crate::rng::clamp;
 use crate::world::World;
+use crate::world::bar::Rung;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::staff::{deals, moves};
 
@@ -43,18 +44,19 @@ pub const PROMISE_ASSISTANT: u8 = 8;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ClauseTerm {
     /// 1 his side top 25 in points (top 10 in the NFL), 2 the postseason
-    /// (a bowl, the playoffs), 3 a player from his room drafted.
+    /// (a bowl or the playoff, the playoffs below the FBS), 3 a player from his room drafted.
     pub mark: u8,
     /// 1 a 15% raise, 2 a year added.
     pub reward: u8,
 }
 
 impl ClauseTerm {
-    pub fn words(self, nfl: bool) -> String {
+    /// `fbs` for a coach at an FBS school, the only level that plays bowls.
+    pub fn words(self, nfl: bool, fbs: bool) -> String {
         let mark = match self.mark {
             1 if nfl => "his side top 10 in points",
             1 => "his side top 25 in points",
-            2 if nfl => "a playoff berth",
+            2 if !fbs => "a playoff berth",
             2 => "a bowl",
             _ => "a player from his room drafted",
         };
@@ -1338,7 +1340,12 @@ fn settle_clauses(w: &mut World, d: Date) {
                 crate::world::units::rank(w, team, season, stat).is_some_and(|r| r.0 <= if nfl { 10 } else { 25 })
             }
             2 => match team {
-                Team::College(p) => w.programs[p].seasons.iter().any(|s| s.year == season && s.wins >= 7),
+                Team::College(p) => w.programs[p].seasons.iter().any(|s| {
+                    s.year == season && {
+                        let got = crate::world::bar::reached_college(s);
+                        got.contains(&Rung::Bowl) || got.contains(&Rung::Playoffs)
+                    }
+                }),
                 Team::Nfl(t) => {
                     w.nfl_prev.as_ref().is_some_and(|s| s.year == season && s.seed.get(t).is_some_and(|x| x.is_some()))
                 }
@@ -1376,7 +1383,7 @@ fn settle_clauses(w: &mut World, d: Date) {
             }
         }
         w.folk.mine.nudge(coach_key(cl.coach), 0.04);
-        let text = format!("{name} hit his mark: {}.", cl.term.words(nfl));
+        let text = format!("{name} hit his mark: {}.", cl.term.words(nfl, team.plays_bowls(w)));
         super::post_mine(w, d, Loudness::Small, false, "people: staff", &text);
     }
     w.folk.hiring.clauses.retain(|c| c.season >= season - 3);
