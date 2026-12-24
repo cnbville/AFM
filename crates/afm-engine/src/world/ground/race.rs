@@ -654,7 +654,7 @@ fn fact(w: &World, about: usize, kid: usize, topic: Topic) -> bool {
     let p = &w.programs[about];
     let q = &w.people[kid];
     match topic {
-        Topic::Job => p.head_coach.is_some_and(|c| -3.0 * w.coaches[c].recent.last().copied().unwrap_or(0.0) >= 0.34),
+        Topic::Job => p.head_coach.is_some_and(|c| crate::world::staff::hot_seat::unsure(w, c)),
         Topic::Depth => {
             let pos = q.player.position;
             let room: usize = w

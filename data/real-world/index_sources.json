@@ -579,12 +579,12 @@
     "T3"
    ]
   },
-  "nfl_fourth_go_habit.csv": {
-   "source": "nflverse-data releases (https://github.com/nflverse/nflverse-data/releases) (pbp)",
+  "fourth_go_calls.csv": {
+   "source": "nflverse-data releases (https://github.com/nflverse/nflverse-data/releases) (pbp); cfbfastR play-by-play (sportsdataverse)",
    "years": "2021-2025",
-   "level": "NFL",
+   "level": "NFL, FBS",
    "status": "sourced",
-   "script": "scripts/nfl_situations.py",
+   "script": "scripts/fourth_calls.py",
    "areas": [
     "G9",
     "T3"

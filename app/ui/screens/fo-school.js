@@ -40,8 +40,8 @@ screens.school = async () => {
   const goals = x.goals.length
     ? x.goals.map((g) => {
         const done = g.met != null;
-        const pill = done ? (g.met ? '<span class="st-pill good">Met</span>' : '<span class="st-pill fs-warn">Missed</span>') : g.on_track ? '<span class="st-pill good">On track</span>' : '<span class="st-pill gold">Not yet</span>';
-        const small = [g.by, g.deal, g.prog].filter(Boolean).map(esc).join(" · ");
+        const pill = done ? (g.met ? '<span class="st-pill good">Met</span>' : g.stretch ? '<span class="st-pill gold">Not this year</span>' : '<span class="st-pill fs-warn">Missed</span>') : g.on_track ? '<span class="st-pill good">On track</span>' : '<span class="st-pill gold">Not yet</span>';
+        const small = [g.by, g.stretch ? g.tier : "", g.deal, g.prog].filter(Boolean).map(esc).join(" · ");
         return `<div class="fs-goal"><div><b>${esc(g.text)}</b><small>${small}</small></div>${pill}</div>`;
       }).join("")
     : stEmpty("", "The principal sets the year's goals in the start-of-year meeting, before school starts; the athletic director adds the program's numbers the week it does.");
@@ -257,6 +257,31 @@ screens.area = async () => {
 };
 
 // ---------- the job market ----------
+// Leaving a job on your own (coaching careers gap 6): the game asks first,
+// with what it costs that day. On your contract page and the job market.
+function leaveJob() {
+  const s = S.status && S.status.seat;
+  if (!s || s.out_of_work) return "";
+  return `<div class="panel"><h2>Leaving on your own <small>any day; the game shows what it costs before you decide</small></h2><div class="st-actions"><button class="st-btn small glass" data-fs="resign">Resign</button><button class="st-btn small glass" data-fs="retire">Retire from coaching</button></div></div>`;
+}
+// What you do without a job besides waiting for an offer: the road you're
+// on, then the others, each with what it does to your name and your calls.
+function roadsPanel(r) {
+  if (!r) return "";
+  const btn = (road, t, more = "") => `<button class="st-btn small glass" data-fs="road" data-road="${road}"${more}>${esc(t)}</button>`;
+  if (r.on === "retired") {
+    return `<div class="panel warm"><h2>You're retired <small>${r.since ? `since ${esc(r.since)}` : ""}</small></h2><p class="sub">No one calls you about jobs. You can come back any day.</p><div class="st-actions">${btn("look", "Come back to coaching")}</div></div>`;
+  }
+  const row = (on, name, text, act) => `<div class="item"><span class="when">${on ? '<span class="st-pill good">Now</span>' : ""}</span><span><b>${esc(name)}</b><br><small class="sub">${text}</small></span>${act}</div>`;
+  const posts = r.posts.map((p) => `<div class="item"><span class="when">${mark(p.team, 22)}</span><span>${teamLink(p.team)} <span class="sub">· ${esc(p.line)} · ${esc(p.room)} · ${money(p.pay)} a year</span><br><small class="sub">${esc(p.why)}</small></span>${btn("analyst", "Take the post", ` data-program="${p.team.ref.id}"`)}</div>`).join("");
+  return `<div class="fs-row"><div class="panel"><h2>Until the next job <small>what you do while you're out</small></h2><div class="items fs-roads">
+      ${row(r.on === "look", "Wait for the next job", "Searches call you about the jobs you'd take. Your name fades a little each year out of football.", r.on === "look" ? "" : btn("look", "Take calls again"))}
+      ${row(r.on === "tv", r.tv || "Television or radio", r.tv ? (r.tv === "On national television" ? "People see you every week, so your name doesn't fade. Searches still call you." : r.tv === "On a conference network" ? "Fans of the league see you every week, so your name fades half as fast. Searches still call you." : "The local broadcast. Your name still fades, but you stay around the game. Searches still call you.") : "No station calls yet: it takes a name from coaching above high school.", r.on === "tv" || !r.tv ? "" : btn("tv", "Go on the air"))}
+      ${row(r.on === "year", "A year out", `Rest and time at home. No one calls you about jobs until ${esc(r.back)}.`, r.on === "year" ? "" : btn("year", "Take the year"))}
+      ${row(false, "Retire", "Your career ends here, unless you come back.", '<button class="st-btn small glass" data-fs="retire">Retire from coaching</button>')}
+    </div></div>
+    <div class="panel"><h2>Analyst posts <small>off the field, inside a college staff</small></h2>${r.on === "analyst" ? `<p class="sub"><span class="st-pill good">Now</span> ${esc(r.now)}. The head coach sees your work, so his next opening is one you're called about.</p>` : ""}<div class="items fs-roads">${posts || stEmpty("", "No program has a post for you now.", "Head coaches who know you have one more often. New programs ask each fall.")}</div></div></div>`;
+}
 screens.market = async () => {
   const x = await api("market");
   if (!x) return `<div class="pad"><div class="h1">No career yet</div></div>`;
@@ -265,13 +290,13 @@ screens.market = async () => {
   const offers = x.offers.map((o) => `<div class="fs-offer">
       <div class="fs-who">${mark(o.team, 40)}<div><b>${esc(o.role)}, ${teamLink(o.team)}</b><small>${esc(o.line)} · offered ${esc(o.made)} · answer by ${esc(o.until)}</small></div></div>
       <div class="st-tiles"><div><b>${money(o.pay)}</b><small>a year</small></div><div><b>${o.years}</b><small>year${o.years === 1 ? "" : "s"}</small></div></div>
-      <p>${esc(o.why)}</p><p class="sub">${esc(o.family)}</p>
+      <p>${esc(o.why)}</p><p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}
       <div class="st-actions"><button class="st-btn primary" data-fs="accept" data-k="${o.k}">Take the job</button><button class="st-btn glass" data-fs="decline" data-k="${o.k}">Turn it down</button>${screens.jobpick ? linkTo("jobpick", { index: o.k }, "What you'd walk into", "st-btn glass") : ""}</div>
     </div>`).join("");
   const q = f.q.trim().toLowerCase();
   let open = x.openings.filter((o) => (f.show === "all" || o.fits || o.applied) && (!q || `${o.team.name} ${o.line} ${o.role}`.toLowerCase().includes(q)));
   const cap = f.n || 250;
-  const rows = open.slice(0, cap).map((o) => `<tr><td class="l"><span class="teamcell">${mark(o.team, 22)} <span>${teamLink(o.team)}<br><small class="sub">${esc(o.line)}</small></span></span></td><td class="l">${esc(o.role)}</td><td class="l">${esc(o.pay)}</td><td class="l">${o.decides ? `Decides around ${esc(o.decides)}` : "Open now"}</td>
+  const rows = open.slice(0, cap).map((o) => `<tr><td class="l"><span class="teamcell">${mark(o.team, 22)} <span>${teamLink(o.team)}<br><small class="sub">${esc(o.line)}${(o.cases || []).map((x) => ` · ${esc(x)}`).join("")}</small></span></span></td><td class="l">${esc(o.role)}</td><td class="l">${esc(o.pay)}</td><td class="l">${o.decides ? `Decides around ${esc(o.decides)}` : "Open now"}</td>
     <td class="l">${o.applied ? '<span class="st-pill good">Your name is in</span>' : `<button class="st-btn small glass" data-fs="apply" data-kind="${o.team.ref.kind}" data-id="${o.team.ref.id}" data-role="${o.role_key}">Put your name in</button>`}</td></tr>`).join("");
   const chk = (k, t) => `<label class="fs-check"><input type="checkbox" data-fs-int="${k}" ${i[k] ? "checked" : ""}> ${esc(t)}</label>`;
   // The states you'd move to: chips you can take off, and a list to add one.
@@ -284,8 +309,10 @@ screens.market = async () => {
   const none = `${f.show === "fits" ? "Nothing open of the kind you want right now." : "Nothing open right now."}<div class="fs-cycle">${x.cycle.map((c) => `<div><b>${esc(c.level)}</b><span>${esc(c.text)}</span></div>`).join("")}</div>`;
   return `<div class="pad">
     <div><div class="st-label">${esc(x.title)}${x.teaching_at ? ` · still teaching at ${esc(x.teaching_at)}` : ""}</div><div class="h1">Job market</div>
-    <p class="sub">${job ? `You are ${esc(job.role.toLowerCase())} at ${teamLink(job.team)}. ${i.listening ? "You are taking calls about other jobs." : "You aren't taking calls about other jobs: searches pass you by unless you put your name in."}` : "You have no team. Searches call the coaches whose names are in and the ones who let it be known they want that kind of job; teams judge you as they judge every candidate, by your record, your reputation and who knows you."} Your reputation: <b>${esc(x.reputation)}</b>.</p>${gotoFor("market")}</div>
+    <p class="sub">${job ? `You are ${esc(job.role.toLowerCase())} at ${teamLink(job.team)}. ${i.listening ? "You are taking calls about other jobs." : "You aren't taking calls about other jobs: searches pass you by unless you put your name in."}` : x.roads && x.roads.quiet ? "You have no team, and no one calls you about jobs for now." : "You have no team. Searches call the coaches whose names are in and the ones who let it be known they want that kind of job; teams judge you as they judge every candidate, by your record, your reputation and who knows you."} Your reputation: <b>${esc(x.reputation)}</b>.</p>${gotoFor("market")}</div>
+    ${x.roads && x.roads.on === "retired" ? roadsPanel(x.roads) : ""}
     ${offers ? `<div class="panel warm"><h2>Offers <small>the job waits for your answer; turn it down and it goes to the next name</small></h2><div class="fs-offers">${offers}</div></div>` : ""}
+    ${x.roads && x.roads.on !== "retired" ? roadsPanel(x.roads) : ""}
     <div class="fs-row">
       <div class="panel"><h2>What you'd take <small>where your agent puts your name</small></h2>
         ${job ? chk("listening", "Take calls about other jobs while I have one") : ""}
@@ -304,6 +331,7 @@ screens.market = async () => {
       <div class="panel"><h2>Your market so far</h2><div class="items">${x.log.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${esc(l.text)}</span></div>`).join("") || stEmpty("", "Nothing yet.")}</div></div>
       <div class="panel"><h2>Your name is in</h2><div class="items">${x.applied.map((a) => `<div class="item"><span class="when">${esc(a.on)}</span><span>${esc(a.role)}, ${teamLink(a.team)}</span></div>`).join("") || stEmpty("", "Nowhere right now.")}</div></div>
     </div>` : ""}
+    ${job ? leaveJob() : ""}
   </div>`;
 };
 
@@ -354,6 +382,15 @@ document.addEventListener("click", async (ev) => {
           toast(r.text);
           S.back = []; S.fwd = [];
           go("home", {}, false);
+          break;
+        }
+        // Resigning, retiring, and the roads out of work: the game asks
+        // first where something ends that you can't get back.
+        case "resign": case "retire": case "road": {
+          const r = d.fs === "road" ? await api("career_road", { road: d.road, ...(d.program ? { program: Number(d.program) } : {}) }) : await api(d.fs === "resign" ? "career_resign" : "career_retire");
+          S.status = r.status;
+          toast(r.text);
+          if (d.fs !== "road") { S.back = []; S.fwd = []; go("home", {}, false); } else render(top());
           break;
         }
         case "decline": { const r = await api("market_decline", { k: Number(d.k) }); toast(r.text); S.status = await api("status"); render(top()); break; }
