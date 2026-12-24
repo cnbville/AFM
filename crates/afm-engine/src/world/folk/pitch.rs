@@ -1713,6 +1713,7 @@ fn why_left(w: &mut World, s: &mut Scene, t: &Talk) {
         "graduate transfer" => (Some("grad"), None),
         "playing time" | "spring depth chart" => (Some("snaps"), Some(Group::PlayingTime)),
         "steered" => (Some("choice"), None),
+        "closer to home" => (Some("home"), Some(Group::Home)),
         _ => (None, None),
     };
     let role = match p.last_role {
@@ -1789,9 +1790,13 @@ fn home(w: &mut World, s: &mut Scene, t: &Talk) {
     let ever = |phrase: &str| p.bg.story.iter().any(|x| x.contains(phrase));
     use crate::world::background::LifeEvent as L;
     let mut facts: Vec<&str> = Vec::new();
-    if this_year(L::Death.phrase()) {
-        facts.push("death");
-    }
+    use crate::world::background::HomeNews;
+    let asked = match p.bg.news {
+        HomeNews::Death => Some(("death", super::life::Event::Death)),
+        HomeNews::ParentIll => Some(("sick_parent", super::life::Event::ParentIll)),
+        _ => None,
+    };
+    facts.extend(asked.map(|x| x.0));
     if this_year(L::JobLoss.phrase()) {
         facts.push("job_loss");
     }
@@ -1845,6 +1850,10 @@ fn home(w: &mut World, s: &mut Scene, t: &Talk) {
         let fact = facts[(start + k) % n];
         if let Some(x) = say(w, s, 57, &[format!("recruit.bg.{fact}")], &sp, &f) {
             said = Some(x);
+            // He or his people told you: you know it from now on.
+            if let Some((_, e)) = asked.filter(|a| a.0 == fact) {
+                super::life::tell(w, w.people[t.i].player.id, Some(e));
+            }
             break;
         }
     }

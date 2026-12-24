@@ -820,6 +820,53 @@ pub fn academy_applicant(p: &crate::world::Person) -> bool {
     crate::world::recruiting::academy_applicant(p)
 }
 
+/// One player as `life_check` reads him: what weighs on him at home and how
+/// far home is.
+pub struct LifeRow {
+    pub id: u32,
+    pub stage: crate::world::Stage,
+    /// His college and its division.
+    pub college: Option<(usize, crate::world::data::Division)>,
+    pub class_of: i32,
+    pub news: crate::world::background::HomeNews,
+    pub news_on: crate::calendar::Date,
+    /// Miles from home to his college (or his boarding school).
+    pub miles: Option<f64>,
+    /// Why he is in the portal, from the day he enters.
+    pub portal: Option<&'static str>,
+}
+
+/// Every high school, prep and college player.
+pub fn life_rows(w: &World) -> Vec<LifeRow> {
+    use crate::world::Stage;
+    w.people
+        .iter()
+        .filter(|p| matches!(p.stage, Stage::HighSchool | Stage::PrepSchool | Stage::College))
+        .map(|p| LifeRow {
+            id: p.player.id,
+            stage: p.stage,
+            college: p.college.filter(|_| p.stage == Stage::College).map(|c| (c, w.programs[c].division)),
+            class_of: p.class_of,
+            news: p.bg.news,
+            news_on: p.bg.news_on,
+            miles: crate::world::folk::life::miles_from_home(w, p),
+            portal: p.cal.portal.filter(|e| e.entered <= w.today).map(|e| e.why),
+        })
+        .collect()
+}
+
+/// The weekly life pass alone, every Thursday of a year from today
+/// (`life_check cost`): what it costs a full-size world.
+pub fn life_year(w: &mut World) {
+    use crate::calendar::Weekday;
+    for _ in 0..365 {
+        w.today = w.today.add(1);
+        if w.today.weekday() == Weekday::Thu {
+            crate::world::folk::life::players_week(w, w.today);
+        }
+    }
+}
+
 /// A club's cut ranking as its staff sees it (`pro::cut_scores`), best
 /// first: (person, score, the club's read of him), for trial tools.
 pub fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64, f64)> {

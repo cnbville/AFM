@@ -4,6 +4,7 @@
 //! nudges odds and adds texture, and personality decides how much it bites.
 
 use crate::attributes::Attr;
+use crate::calendar::Date;
 use crate::player::Player;
 use crate::rng::{Rng, clamp};
 
@@ -175,8 +176,83 @@ pub struct Background {
     pub yac_tendency: f64,
     /// A coach or mentor who keeps him busy and out of trouble.
     pub mentor: bool,
+    /// What weighs on him at home, and since when: it pulls him toward home
+    /// while it lasts (`HomeNews::days`), then goes (`folk::life`).
+    #[serde(default)]
+    pub news: HomeNews,
+    #[serde(default)]
+    pub news_on: Date,
     /// Life events so far, in plain words, for character reports.
     pub story: Vec<String>,
+}
+
+/// The hard news from home a player carries (gap 10, 2026-12-23). One at a
+/// time, the one that pulls him home the hardest. Before, recruiting read a
+/// "family crisis" off the words of his last story line, whatever its age:
+/// a parent's job lost at 14 still pulled him at 21, and nothing but a job
+/// or a death ever did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum HomeNews {
+    #[default]
+    None,
+    /// A parent lost a job.
+    JobLoss,
+    /// He lost someone close to him.
+    Death,
+    /// He is homesick where he is.
+    Homesick,
+    /// A parent is seriously ill.
+    ParentIll,
+}
+
+impl HomeNews {
+    /// What it adds to how much being near home matters to him (his six
+    /// wants sum to 1). A death and a lost job as before; a sick parent the
+    /// most, since being there is the point. Proposed, not confirmed.
+    pub fn home_pull(self) -> f64 {
+        match self {
+            HomeNews::None => 0.0,
+            HomeNews::JobLoss | HomeNews::Death => 0.15,
+            HomeNews::Homesick => 0.2,
+            HomeNews::ParentIll => 0.3,
+        }
+    }
+
+    /// What it adds to his family's need of money. A death and a lost job
+    /// as before; an illness costs a home as much. Proposed, not confirmed.
+    pub fn need(self) -> f64 {
+        match self {
+            HomeNews::None | HomeNews::Homesick => 0.0,
+            HomeNews::JobLoss | HomeNews::Death | HomeNews::ParentIll => 0.2,
+        }
+    }
+
+    /// How long it weighs: a year, homesickness a school term and a bit (it
+    /// fades over the first semester in the studies). Proposed, not
+    /// confirmed.
+    pub fn days(self) -> i32 {
+        match self {
+            HomeNews::Homesick => 180,
+            _ => 365,
+        }
+    }
+}
+
+impl Background {
+    /// News from home today. What weighs on him already stays when it pulls
+    /// him harder.
+    pub(crate) fn hear_from_home(&mut self, news: HomeNews, today: Date) {
+        if self.news != news && self.news.home_pull() > news.home_pull() && !self.news_over(today) {
+            return;
+        }
+        self.news = news;
+        self.news_on = today;
+    }
+
+    /// What weighed on him has had its time.
+    pub(crate) fn news_over(&self, today: Date) -> bool {
+        self.news != HomeNews::None && self.news_on.days_to(today) >= self.news.days()
+    }
 }
 
 /// Hardship 0-1 from money and safety.
@@ -258,6 +334,8 @@ pub fn generate_background(seed: BackgroundSeed, rng: &mut Rng) -> (Background, 
         grit: 10.0,
         yac_tendency: 10.0,
         mentor: rng.chance(0.12 + 0.1 * (1.0 - money)),
+        news: HomeNews::None,
+        news_on: Date::default(),
         story: Vec::new(),
     };
     (bg, structure)
@@ -551,7 +629,6 @@ pub fn quit_chance(p: &Player, bg: &Background) -> f64 {
 pub enum LifeEvent {
     FamilyMove,
     JobLoss,
-    Death,
     NewBaby,
     MentorStepsIn,
     NilChangesFamilyLife,
@@ -562,7 +639,6 @@ impl LifeEvent {
         match self {
             LifeEvent::FamilyMove => "his family moved",
             LifeEvent::JobLoss => "a parent lost a job",
-            LifeEvent::Death => "a death in the family",
             LifeEvent::NewBaby => "a new baby at home",
             LifeEvent::MentorStepsIn => "a mentor stepped into his life",
             LifeEvent::NilChangesFamilyLife => "NIL money changed his family's life",
@@ -571,7 +647,10 @@ impl LifeEvent {
 }
 
 /// Rolls this year's life event, if any, and applies it. Returns it so the
-/// world can react (a crisis can pull him toward a school near home).
+/// world can react (a lost job can pull him toward a school near home).
+/// Deaths, illness and the rest come week by week at every level
+/// (`folk::life`); the 6.5% a year was theirs too until 2026-12-23, so the
+/// others keep the rates they had.
 pub fn roll_life_event(bg: &mut Background, age: u32, nil_income: f64, rng: &mut Rng) -> Option<LifeEvent> {
     let nil_line = LifeEvent::NilChangesFamilyLife.phrase();
     // It changes a family's life once (trial 1 flag 4).
@@ -581,13 +660,12 @@ pub fn roll_life_event(bg: &mut Background, age: u32, nil_income: f64, rng: &mut
         bg.story.push(format!("At {age}, {}.", LifeEvent::NilChangesFamilyLife.phrase()));
         return Some(LifeEvent::NilChangesFamilyLife);
     }
-    if !rng.chance(0.065) {
+    if !rng.chance(0.0565) {
         return None;
     }
     let ev = rng.weighted(&[
         (LifeEvent::FamilyMove, 0.3),
         (LifeEvent::JobLoss, 0.25 + 0.1 * (1.0 - bg.money)),
-        (LifeEvent::Death, 0.15),
         (LifeEvent::NewBaby, 0.15),
         (LifeEvent::MentorStepsIn, if bg.mentor { 0.0 } else { 0.15 }),
     ]);
@@ -596,10 +674,6 @@ pub fn roll_life_event(bg: &mut Background, age: u32, nil_income: f64, rng: &mut
         LifeEvent::JobLoss => {
             bg.money = clamp(bg.money - rng.range(0.1, 0.25), 0.0, 1.0);
             bg.stability = clamp(bg.stability - rng.range(0.5, 2.0), 1.0, 20.0);
-        }
-        LifeEvent::Death => {
-            bg.stability = clamp(bg.stability - rng.range(1.5, 4.0), 1.0, 20.0);
-            bg.home_stability = clamp(bg.home_stability - 0.1, 0.0, 1.0);
         }
         LifeEvent::NewBaby => bg.money = clamp(bg.money - 0.05, 0.0, 1.0),
         LifeEvent::MentorStepsIn => {
