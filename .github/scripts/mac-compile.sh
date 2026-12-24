@@ -3,10 +3,11 @@
 #
 #   bash .github/scripts/mac-compile.sh <app folder> <chip's target> <out.tar.zst> <tauri settings as JSON>
 #
-# Why not on a Mac: the engine is one crate and compiling it takes about twice
-# the memory of GitHub's Macs (7 GB), so there the compiler mostly waited on
-# the disk: 4 to 4.5 hours in December 2026, 45 minutes in October when the
-# engine was a third of the size. A Linux machine has 16 GB.
+# Why not on a Mac: the engine is one crate, and the build takes 20 to 25 GB of
+# memory at its peak. GitHub's Macs have 7, so there the compiler mostly
+# waited on the disk: 4 to 4.5 hours in December 2026, 45 minutes in October
+# when the engine was under half the size. A Linux machine has 16 GB and takes
+# about an hour.
 #
 # It is the same build: the same compiler version, target, profile and
 # settings, and the compiler writes the same Mac code on any machine. Only
@@ -31,6 +32,8 @@ SDKROOT=$(mktemp -d)
 export SDKROOT
 export "CC_$low=$tools/cc" "AR_$low=$tools/ar" "CARGO_TARGET_${up}_LINKER=$tools/keep-link"
 cd "$app"
+# Its last lines warn that `rust-objcopy` failed: there is no program yet to
+# take debug info out of. mac-link.sh does that too.
 python3 "$heavy" --fence -- npx --yes @tauri-apps/cli@^2 build --target "$target" --no-bundle --config "$conf"
 test -s "$MAC_LINK_DIR/args"
 du -sh "$MAC_LINK_DIR"

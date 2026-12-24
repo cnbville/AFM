@@ -44,12 +44,12 @@ concurrency:
 jobs:
   # Each chip on its own Linux machine at the same time, all but the last step
   # (2026-12-24, .github/scripts/mac-compile.sh). The engine is one big compile
-  # per chip (codegen-units = 1) and takes about twice the memory of GitHub's
-  # Macs (7 GB): there it took 45 minutes in October and 4 to 4.5 hours by
-  # December, most of it waiting on the disk. A Linux machine has 16 GB, and
-  # the build no longer holds four of the five Macs. The compiler writes the
-  # same Mac code on either machine; only linking needs a Mac, and the bundle
-  # job does that.
+  # per chip (codegen-units = 1) and needs 20 to 25 GB of memory at its peak.
+  # GitHub's Macs have 7: there it took 45 minutes in October and 4 to 4.5
+  # hours by December, most of it waiting on the disk. A Linux machine has 16
+  # GB and takes about an hour, and the build no longer holds four of the five
+  # Macs. The compiler writes the same Mac code on either machine; only linking
+  # needs a Mac, and the bundle job does that.
   build:
     strategy:
       matrix:
@@ -74,7 +74,7 @@ jobs:
           node-version: 22
       # The C compiler for the few crates with C in them (mac/cc).
       - run: pip install --user --break-system-packages ziglang==0.17.1
-      # As ci.yml: the engine takes about the whole machine to compile.
+      # As ci.yml: the build needs 20 to 25 GB at its peak.
       - name: More swap
         run: |
           sudo fallocate -l 20G /swapfile-engine

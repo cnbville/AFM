@@ -46,7 +46,7 @@ jobs:
           node-version: 22
       # The C compiler for the few crates with C in them (mac/cc).
       - run: pip install --user --break-system-packages ziglang==0.17.1
-      # As ci.yml: the engine takes about the whole machine to compile.
+      # As ci.yml: the build needs 20 to 25 GB at its peak.
       - name: More swap
         run: |
           sudo fallocate -l 20G /swapfile-engine
