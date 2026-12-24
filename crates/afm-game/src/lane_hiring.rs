@@ -300,7 +300,7 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
                     "name": upper_first(r.name()),
                     "asks": money(hiring::ask(w, c, r)),
                     "asksValue": hiring::ask(w, c, r),
-                    "exit": Some(deals::exit_owed(w, c, r)).filter(|x| *x >= 1_000.0 && !matches!(seat, Some(Team::High(_)))).map(money),
+                    "exit": seat.map(|t| deals::exit_for(w, c, t.employer(), r)).filter(|x| *x >= 1_000.0).map(money),
                     "outside": outside,
                     "read": range(coach_look::read_job_in(w, &x, c, r)),
                 })
