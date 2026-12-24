@@ -1545,7 +1545,7 @@ pub fn draft_board(w: &World) -> Reply {
             r["grade_words"] = json!(board::round_words(tier));
             r["public"] = json!(pub_rank.map(|x| x + 1));
             r["limb"] = json!(board::limb(k, pub_rank));
-            r["moved"] = json!(b.grade_of(id).is_some());
+            r["moved"] = json!(b.place_of(id).is_some());
             r["staff_rank"] = json!(staff.get(&id));
             r["dnd"] = json!(b.dnd.iter().find(|x| x.0 == id).map(|x| x.1.clone()));
             r["pfa"] = json!(b.pfa.iter().any(|x| x.0 == id));
@@ -1610,11 +1610,11 @@ fn board_move(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
         b.tiers.push((id, (tier as u8).clamp(1, 8)));
     }
     if let Some(to) = args.get("to").and_then(Value::as_u64) {
-        board::place(w, id, (to as usize).saturating_sub(1))?;
+        board::place(w, id, Some((to as usize).saturating_sub(1)))?;
     }
     // Back to where your staff's reports have him.
     if args.get("back").and_then(Value::as_bool) == Some(true) {
-        w.scouting.board.set_grade(id, None);
+        board::place(w, id, None)?;
     }
     Ok(())
 }

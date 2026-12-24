@@ -888,7 +888,7 @@ document.addEventListener("click", async (ev) => {
       case "sc-pick": S.keep["sc-board"].sel = id; scTabTo("sc-boardtab", "The board"); render(); break;
       case "sc-move": if (await scDo("board_move", { id, to: Number(d.to) })) scRedraw(); break;
       case "sc-moveto": {
-        const v = await ask("Move him on your board", { value: d.rank, ok: "Move", note: "The rank he should have. He keeps the grade that goes with it, and new reports still move everyone else." });
+        const v = await ask("Move him on your board", { value: d.rank, ok: "Move", note: "The rank he should have. He holds it until you move someone past him; new reports still move everyone else." });
         const to = Number(v);
         if (v && to >= 1 && (await scDo("board_move", { id, to }, `Moved to No. ${to}.`))) scRedraw();
         break;

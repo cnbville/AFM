@@ -48,7 +48,7 @@ fn one_move_moves_one_man_and_new_reports_move_the_rest() {
     let before = order(&w);
     assert!(before.len() > 200, "{} on the board", before.len());
     let him = before[29];
-    board::place(&mut w, him, 9).unwrap();
+    board::place(&mut w, him, Some(9)).unwrap();
     let mut want = before.clone();
     want.remove(29);
     want.insert(9, him);
@@ -62,12 +62,12 @@ fn one_move_moves_one_man_and_new_reports_move_the_rest() {
     let at = |v: &[u32], id: u32| v.iter().position(|&x| x == id).unwrap();
     assert!(at(&now, falls) > 12, "still {}", at(&now, falls));
     assert!(at(&now, climbs) < 30, "still {}", at(&now, climbs));
+    assert_eq!(now[9], him, "he holds the place you gave him");
     // His own new report doesn't undo your word.
-    let place = at(&now, him);
     report(&mut w, him, -10.0);
-    assert!(at(&order(&w), him).abs_diff(place) <= 3, "{} and {place}", at(&order(&w), him));
+    assert_eq!(order(&w)[9], him);
     // Given back, the board is your staff's again.
-    w.scouting.board.set_grade(him, None);
+    board::place(&mut w, him, None).unwrap();
     assert_eq!(order(&w), board::staff_order(&board::seat_grades(&w)));
 }
 
@@ -79,10 +79,10 @@ fn a_man_goes_exactly_where_you_put_him() {
         let mut want = order(&w);
         let id = want.remove(from);
         want.insert(to.min(n - 1), id);
-        board::place(&mut w, id, to).unwrap();
+        board::place(&mut w, id, Some(to)).unwrap();
         assert_eq!(order(&w), want, "from {from} to {to}");
     }
-    assert!(board::place(&mut w, u32::MAX, 0).is_err());
+    assert!(board::place(&mut w, u32::MAX, Some(0)).is_err());
     // Next year's board starts without this year's moves.
     w.scouting.board.year -= 1;
     assert_eq!(order(&w), board::staff_order(&board::seat_grades(&w)));
@@ -157,10 +157,17 @@ fn your_staff_takes_the_man_you_put_on_top() {
             id != staff && recruiting::draft_value(&w, &l.run, l.team, i, l.run.next).is_some()
         })
         .unwrap();
-    board::place(&mut w, him, 0).unwrap();
+    board::place(&mut w, him, Some(0)).unwrap();
     assert_eq!(choice(&w), him, "your word");
     // A man moved down isn't a man you asked for.
-    w.scouting.board.set_grade(him, None);
-    board::place(&mut w, him, 40).unwrap();
+    board::place(&mut w, him, None).unwrap();
+    board::place(&mut w, him, Some(40)).unwrap();
     assert_ne!(choice(&w), him);
+    // As the picks go by, the men left keep the order they had.
+    let had = order(&w);
+    live::auto_pick(&mut w).unwrap();
+    let now = order(&w);
+    assert!(now.len() < had.len(), "someone was taken");
+    let left: Vec<u32> = had.into_iter().filter(|id| now.contains(id)).collect();
+    assert_eq!(now, left);
 }

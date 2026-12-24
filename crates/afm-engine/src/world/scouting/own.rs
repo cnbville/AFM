@@ -1995,7 +1995,7 @@ pub fn settle(w: &mut World, meeting: usize, id: u32, side: u8) -> Result<String
                 let to = (k as f64 - 3.0 * shift).round().max(0.0) as usize;
                 // Between the two is where your staff has him already.
                 if to != k {
-                    super::board::place(w, id, to)?;
+                    super::board::place(w, id, Some(to))?;
                 }
             }
         }
