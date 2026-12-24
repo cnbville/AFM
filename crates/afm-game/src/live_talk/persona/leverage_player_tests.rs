@@ -61,6 +61,7 @@ fn film(g: &mut Game, him: u32, grade: f64, snaps: u32) {
             marks: Vec::new(),
             gone: Vec::new(),
             spread: None,
+            neutral: false,
             talks: Default::default(),
             whistle: None,
             mine: Some(0),

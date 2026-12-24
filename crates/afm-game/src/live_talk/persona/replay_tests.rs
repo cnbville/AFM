@@ -439,7 +439,7 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             fill_room(g.world.as_mut().unwrap(), 44);
             let w = g.world.as_mut().unwrap();
             if let Some(team) = Team::seat(w)
-                && let Some(c) = afm_engine::world::folk::persona::crowd::position_coach(w, team, Pos::DL)
+                && let Some(Them::Coach(c)) = afm_engine::world::folk::persona::crowd::position_coach(w, team, Pos::DL)
             {
                 w.folk.mine.set_trust(afm_engine::world::folk::coach_key(c), 0.6);
             }

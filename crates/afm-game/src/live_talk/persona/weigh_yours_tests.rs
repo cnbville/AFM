@@ -61,6 +61,7 @@ pub(super) fn games(g: &mut Game, him: u32, n: i32, line: &StatLine) {
             marks: Vec::new(),
             gone: Vec::new(),
             spread: None,
+            neutral: false,
             talks: Default::default(),
             whistle: None,
             mine: Some(0),

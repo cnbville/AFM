@@ -91,6 +91,14 @@ pub fn person(w: &World, who: Them) -> String {
         Them::Drawn(afm_engine::world::folk::persona::wants::Kind::Compliance, _) => {
             format!("{}, director of compliance", channels::name(w, who))
         }
+        // Your high school position coach (a teacher kept on your own staff
+        // list).
+        Them::Drawn(afm_engine::world::folk::persona::wants::Kind::Staff, _) => {
+            match afm_engine::world::folk::persona::assistant::role_words(w, who) {
+                Some(job) => format!("{}, {job}", channels::name(w, who)),
+                None => channels::name(w, who),
+            }
+        }
         // Someone the coach is seeing (coach life lane CL3): who she is to
         // him, never a role in football.
         Them::Drawn(afm_engine::world::folk::persona::wants::Kind::Partner, _) => {
