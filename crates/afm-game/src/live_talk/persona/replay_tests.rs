@@ -120,7 +120,7 @@ fn wait(g: &mut Game, ticket: u64) -> Value {
 
 /// A real room for a team talk: `n` more men on your roster, a position
 /// group each in turn, a third of them starting, two captains (one a side).
-fn fill_room(w: &mut afm_engine::world::World, n: usize) {
+pub(super) fn fill_room(w: &mut afm_engine::world::World, n: usize) {
     use afm_engine::player::PlayingTime;
     use afm_engine::positions::Position;
     use afm_engine::world::Stage;

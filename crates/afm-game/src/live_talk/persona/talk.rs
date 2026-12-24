@@ -1089,6 +1089,10 @@ mod goals_tests;
 mod commit_tests;
 
 #[cfg(test)]
+#[path = "argument_tests.rs"]
+mod argument_tests;
+
+#[cfg(test)]
 #[path = "replay_tests.rs"]
 mod replay_tests;
 

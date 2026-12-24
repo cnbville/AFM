@@ -287,13 +287,60 @@ fn place(v: f64, vals: &[f64], high_good: bool) -> Option<f64> {
 /// say where ("in the Big 12"). None with too few peers or games. What a
 /// coordinator knows of his own unit (leverage lane LV1).
 pub fn points_rank(w: &World, team: Team, season: i32, scored: bool) -> Option<(usize, usize, String)> {
-    let (label, rows) = peers(w, team, season)?;
+    rank_by(w, team, season, false, scored, |s: &Season| {
+        Some(f64::from(if scored { s.points_for } else { s.points_against }) / f64::from(s.games.max(1)))
+    })
+}
+
+/// How a team's latest season stands in one line: its record, what it
+/// scored and gave up a game and where each placed it ("South
+/// Carolina, last season: 10-3; scored 31.0 a game, 5th of 16 in the SEC;
+/// gave up 17.2 a game, 2nd of 16 in the SEC"). What anyone in the talk knows of it, so the ear
+/// can tell a good number from a bad one. None with no season on file.
+pub fn standing(w: &World, team: Team) -> Option<String> {
+    let (season, s) = season_of(w, team)?;
+    let (wins, losses) = record_of(w, team, season, &s);
+    let part = |scored: bool| {
+        let all = f64::from(if scored { s.points_for } else { s.points_against });
+        let place = points_rank(w, team, season, scored)
+            .map(|(k, n, label)| format!(", {} of {n} {label}", ordinal(k)))
+            .unwrap_or_default();
+        format!("{:.1} a game{place}", all / f64::from(s.games.max(1)))
+    };
+    // Said as a coach says it: with the year on it the ear wrote the year
+    // into his facts ("ten wins in 2026").
+    let when = if in_season(w, team, season) {
+        "this season so far".into()
+    } else if season == w.today.year() - 1 {
+        "last season".into()
+    } else {
+        format!("the {season} season")
+    };
+    Some(format!("{}, {when}: {wins}-{losses}; scored {}; gave up {}", team.name(w), part(true), part(false)))
+}
+
+/// A team's place that season on any number of its line (1 the best, of
+/// how many, and among whom in words): in its conference or league, or
+/// with `nation` in the whole of it (its college division, its state's
+/// high schools, the NFL). `up`: a bigger number is better. None when the
+/// team or too few others have the number.
+pub fn rank_by(
+    w: &World,
+    team: Team,
+    season: i32,
+    nation: bool,
+    up: bool,
+    val: impl Fn(&Season) -> Option<f64>,
+) -> Option<(usize, usize, String)> {
+    let (label, rows) = if nation { all_of(w, team, season) } else { peers(w, team, season) }?;
     let (level, id) = level_of(team)?;
-    let per = |s: &Season| f64::from(if scored { s.points_for } else { s.points_against }) / f64::from(s.games.max(1));
-    let me = w.tally_squad(level, season, id).filter(|s| s.games >= MIN_GAMES)?;
-    let v = per(&me);
-    let better = rows.iter().filter(|s| if scored { per(s) > v + 1e-9 } else { per(s) < v - 1e-9 }).count();
-    Some((better + 1, rows.len(), label))
+    let me = val(&w.tally_squad(level, season, id).filter(|s| s.games >= MIN_GAMES)?)?;
+    let all: Vec<f64> = rows.iter().filter_map(val).collect();
+    if all.len() < MIN_PEERS {
+        return None;
+    }
+    let better = all.iter().filter(|&&x| if up { x > me + 1e-9 } else { x < me - 1e-9 }).count();
+    Some((better + 1, all.len(), label))
 }
 
 pub fn ordinal(n: usize) -> String {
@@ -305,6 +352,28 @@ pub fn ordinal(n: usize) -> String {
         _ => "th",
     };
     format!("{n}{suffix}")
+}
+
+/// Every team of its college division, its state's high schools, or the
+/// NFL, with a season line that year.
+fn all_of(w: &World, team: Team, season: i32) -> Option<(String, Vec<Season>)> {
+    let (label, ids): (String, Vec<u32>) = match team {
+        Team::College(p) => {
+            let div = |k: usize| {
+                let pr = &w.programs[k];
+                pr.seasons.iter().find(|s| s.year == season).and_then(|s| s.division).unwrap_or(pr.division)
+            };
+            let d = div(p);
+            (format!("in {}", d.name()), (0..w.programs.len()).filter(|&k| div(k) == d).map(|k| k as u32).collect())
+        }
+        Team::High(h) => {
+            let s = &w.states[w.high_schools[h].state];
+            ("in the state".into(), s.schools.iter().map(|&k| k as u32).collect())
+        }
+        Team::Nfl(_) => return peers(w, team, season),
+        Team::Other(_) => return None,
+    };
+    lines_of(w, level_of(team)?.0, &ids, season).map(|r| (label, r))
 }
 
 /// The teams it is ranked against that season, with how to say it ("in
@@ -336,6 +405,11 @@ fn peers(w: &World, team: Team, season: i32) -> Option<(String, Vec<Season>)> {
         Team::Nfl(_) => ("in the league".into(), (0..w.clubs.len() as u32).collect()),
         _ => return None,
     };
+    lines_of(w, level, &ids, season).map(|r| (label, r))
+}
+
+/// Those teams' season lines, none with too few to rank among.
+fn lines_of(w: &World, level: Level, ids: &[u32], season: i32) -> Option<Vec<Season>> {
     let keys: Vec<u64> = ids.iter().map(|&id| squads::key(level, id)).collect();
     let mut rows = Vec::new();
     if season == w.tally_open_season() {
@@ -348,7 +422,7 @@ fn peers(w: &World, team: Team, season: i32) -> Option<(String, Vec<Season>)> {
         });
     }
     rows.retain(|s| s.games >= MIN_GAMES);
-    (rows.len() >= MIN_PEERS).then_some((label, rows))
+    (rows.len() >= MIN_PEERS).then_some(rows)
 }
 
 struct Metric {
