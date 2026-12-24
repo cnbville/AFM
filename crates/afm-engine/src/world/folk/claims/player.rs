@@ -15,6 +15,7 @@ use crate::world::folk::courts::Step;
 use crate::world::folk::rules::Response;
 use crate::world::folk::talks::{PromiseTo, Reason};
 use crate::world::folk::{Team, life, scene, talks};
+use crate::world::honor_teams;
 use crate::world::people::Trouble;
 use crate::world::pro::asks::Said;
 use crate::world::pro::market::Hold;
@@ -685,10 +686,17 @@ fn award(r: &Reader, m: &Man) -> Option<Point> {
         let day = if name.contains("Heisman") { w.dates.heisman } else { w.dates.awards_show };
         return named(name, day);
     }
-    if h.all_america.iter().any(|a| a.0 == season) && w.dates.all_america <= r.today {
-        return Some(Point::new(Kind::Award).on(w.dates.all_america).text("award", "first-team All-America"));
+    // The best team he made this season: any of the nation's, or his
+    // league's first. Honors from before the teams were kept hold only the
+    // nation's first team.
+    let made = h.named.iter().filter(|n| n.year as i32 == season && (n.nation || n.team == 1));
+    if let Some(n) = made.min_by_key(|n| (!n.nation, n.team)) {
+        let day = honor_teams::day_named(w, &w.dates, n)?;
+        return (day <= r.today).then(|| Point::new(Kind::Award).on(day).text("award", honor_teams::words(w, n)));
     }
-    None
+    let &(_, d) = h.all_america.iter().find(|a| a.0 == season)?;
+    let day = honor_teams::nation_day(&w.dates, d);
+    (day <= r.today).then(|| Point::new(Kind::Award).on(day).text("award", "first-team All-America"))
 }
 
 /// Out hurt now.

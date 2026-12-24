@@ -824,8 +824,8 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         // The day's signing date and the services' ranking, for the notice.
         let mut sign_day: Option<signing::Day> = None;
         let mut ranked: Option<String> = None;
-        // The All-America line (it names nobody).
-        let mut all_america: Option<afm_engine::calendar::Moment> = None;
+        // The honor teams' lines (each names its first team alone).
+        let mut honor_teams: Option<afm_engine::calendar::Moment> = None;
         for e in evs {
             let mine = yours(e);
             if college || is_hs {
@@ -837,9 +837,10 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
             }
             if matches!(me, TeamRef::College(_))
                 && e.kind == Kind::Award
-                && e.text.starts_with("All-America teams are named")
+                && (e.text.starts_with("All-America teams are named")
+                    || e.text.starts_with("All-conference teams are named"))
             {
-                all_america = Some(e.when);
+                honor_teams = honor_teams.or(Some(e.when));
                 continue;
             }
             let level_ok = seat.is_none_or(|s| s.cares(e)) || mine;
@@ -1036,8 +1037,8 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         if !awards.is_empty() {
             honors::memos(&mut pen, awards, &roster_ids);
         }
-        if let Some(when) = all_america {
-            honors::all_america(&mut pen, d, when);
+        if let Some(when) = honor_teams {
+            honors::teams(&mut pen, d, when);
         }
         if !practice.is_empty() {
             let spring = matches!(d.month(), 2..=5);

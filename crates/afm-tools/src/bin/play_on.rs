@@ -69,7 +69,14 @@ fn main() {
         if w.today == afm_engine::world::scouting::supp::date(w.year) {
             eprintln!("supplemental entrants this July: {}", afm_engine::world::scouting::supp::eligible(&w).len());
         }
+        let day = w.today;
         w.advance_day();
+        // The awards and the honor teams, as the news names them.
+        for e in w.calendar.events.get(&day).into_iter().flatten() {
+            if e.kind == afm_engine::calendar::Kind::Award && e.level == afm_engine::calendar::Level::College {
+                eprintln!("AWARD {day:?} {}", e.text);
+            }
+        }
         let n = traded(&w) - before;
         if n > 0 {
             *months.entry(format!("{}-{:02}", w.today.year(), w.today.month())).or_default() += n;

@@ -2358,7 +2358,7 @@ function seasonsTable(p) {
     { k: "games", t: "G" },
     { k: "starts", t: "GS", hide: !p.seasons.some((s) => s.starts != null), f: (r) => (r.starts == null ? "" : r.starts) },
     { k: "line", t: "Season", l: true, wrap: true, f: (r) => esc(r.line) },
-    { k: "honors", t: "Honors", l: true, v: (r) => [r.all_america && "All-American", r.pro_bowl && "Pro Bowl", r.all_pro && "All-Pro", ...(r.awards || [])].filter(Boolean).join(", "), f: (r) => [r.all_america && '<span class="tag gold">All-American</span>', r.pro_bowl && '<span class="tag gold">Pro Bowl</span>', r.all_pro && '<span class="tag gold">All-Pro</span>', ...(r.awards || []).map((a) => `<span class="tag gold">${esc(a)}</span>`)].filter(Boolean).join(" ") },
+    { k: "honors", t: "Honors", l: true, v: (r) => [...((r.honor_teams || []).length ? r.honor_teams : [r.all_america && "All-American"]), r.pro_bowl && "Pro Bowl", r.all_pro && "All-Pro", ...(r.awards || [])].filter(Boolean).join(", "), f: (r) => [...((r.honor_teams || []).length ? r.honor_teams.map((h) => `<span class="tag gold">${esc(h)}</span>`) : [r.all_america && '<span class="tag gold">All-American</span>']), r.pro_bowl && '<span class="tag gold">Pro Bowl</span>', r.all_pro && '<span class="tag gold">All-Pro</span>', ...(r.awards || []).map((a) => `<span class="tag gold">${esc(a)}</span>`)].filter(Boolean).join(" ") },
   ], p.seasons, { sort: null, tools: false });
 }
 function measurablesHtml(p) {
@@ -2484,7 +2484,7 @@ const PT = {
   },
   Career: (p) => {
     const hon = p.honors;
-    const honors = [...(hon ? hon.awards.map((a) => `${a.year} ${a.award}`) : []), ...(hon ? hon.all_america.map((a) => `${a.year} All-American (${a.division})`) : []), ...p.nfl_awards.map((a) => `${a.year} ${a.award}`), ...(hon && hon.hall ? [`College Football Hall of Fame, ${hon.hall}`] : [])];
+    const honors = [...(hon ? hon.awards.map((a) => `${a.year} ${a.award}`) : []), ...(hon ? hon.all_america.map((a) => `${a.year} All-American (${a.division})`) : []), ...(hon ? hon.teams.map((a) => `${a.year} ${a.what}`) : []), ...(hon && hon.all_conference ? [`All-conference, ${hon.all_conference} season${hon.all_conference === 1 ? "" : "s"}`] : []), ...p.nfl_awards.map((a) => `${a.year} ${a.award}`), ...(hon && hon.hall ? [`College Football Hall of Fame, ${hon.hall}`] : [])];
     const pos = p.positions_detail && p.positions_detail.length > 1 ? `<div class="panel"><h2>Positions</h2><div class="poshist">${p.positions_detail.map((x) => `<span><b>${esc(x.pos)}</b><small>from age ${x.age}</small></span>`).join('<i>→</i>')}</div></div>` : "";
     return `${honors.length ? `<div class="panel"><h2>Honors</h2><div class="honors">${honors.map((h) => `<span class="tag gold">${esc(h)}</span>`).join("")}</div></div>` : ""}${pos}
       <div class="panel"><h2>Year by year</h2>${table("pcareer", [

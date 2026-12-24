@@ -19,6 +19,7 @@ Object.assign(CRUMBS, { stathist: "Stat history", analytics: "Player analytics",
 const DT_LEVELS = [["college", "College"], ["nfl", "NFL"], ["hs", "High school"]];
 const dtSeg = (act, list, cur) => stSwitch("", list.map(([v, t]) => [v, esc(t)]), cur, { act });
 const dtSel = (k, list, cur, all) => stMenu(`data-act="dsel" data-k="${k}"`, [...(all != null ? [["", all]] : []), ...list], cur ?? "");
+const DT_AWARD_VIEWS = [["year", "By year"], ["award", "By award"], ["teams", "Honor teams"]];
 const dtWho = (r) => (r.linked ? playerLink(r.id, r.name) : esc(r.name));
 const dtEra = (e) => (e == null ? "" : `<span class="dt-era ${e >= 130 ? "hi" : e < 90 ? "lo" : ""}" title="Era: 100 is that season's average for a regular at his position">${e}</span>`);
 const dtSource = (line) => (line ? `<p class="dt-src">${esc(line)}</p>` : "");
@@ -235,11 +236,11 @@ screens.history = async (a) => {
   const tab = tabOf("htab", names, a);
   const key = HIST.find((h) => h[0] === tab)[1];
   const H = keep("history", {});
-  if (key !== "dconf" && key !== "dstate" && !(key === "awards" && H.amode === "award")) {
+  if (key !== "dconf" && key !== "dstate" && !(key === "awards" && (H.amode === "award" || H.amode === "teams"))) {
     const html = await dtCoreHistory(a);
     if (key !== "awards") return html;
-    // The Awards tab's two views.
-    return html.replace('<div class="tabbody"><div class="tbar">', `<div class="tabbody"><div class="tbar">${dtSeg("damode", [["year", "By year"], ["award", "By award"]], "year")}`);
+    // The Awards tab's three views.
+    return html.replace('<div class="tabbody"><div class="tbar">', `<div class="tabbody"><div class="tbar">${dtSeg("damode", DT_AWARD_VIEWS, "year")}`);
   }
   title("History", tab);
   let body = "";
@@ -252,10 +253,13 @@ screens.history = async (a) => {
     const x = await api("champions_more", { tab: "states", state: H.cstate || undefined });
     const rows = x.rows.filter((r) => !H.cclass || r.class === H.cclass);
     body = `<div class="tbar">${dtSel("h:cstate", x.states.map((c) => [c, STATE_NAMES[c] || c]), x.state)}${dtSel("h:cclass", x.classes, H.cclass, "Every class")}</div>${table("dtstate", [{ k: "year", t: "Year" }, { k: "class", t: "Class", l: true }, { k: "team", t: "Champion", l: true, f: (r) => teamChip(r.team, 20), v: (r) => r.team.name }, { k: "record", t: "Record", l: true }, { k: "coach", t: "Coach", l: true, f: coach, v: (r) => (r.coach ? r.coach.name : "") }], rows, { tools: false, empty: "No state champions kept yet." })}`;
+  } else if (H.amode === "teams") {
+    const x = await api("champions_more", { tab: "teams", year: H.tyear || undefined, vote: H.tvote || undefined });
+    body = `<div class="tbar">${dtSeg("damode", DT_AWARD_VIEWS, "teams")}${dtSel("h:tyear", x.years, x.year)}${dtSel("h:tvote", x.votes.map((v) => [v.key, v.name]), x.vote)}</div>${table("dthonor", [{ k: "team_no", t: "Team", l: true, f: (r) => esc(r.side), v: (r) => r.team_no }, { k: "pos", t: "Spot", l: true }, { k: "name", t: "Player", l: true, f: (r) => dtWho(r), v: (r) => r.name }, { k: "team", t: "School", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : ""), v: (r) => (r.team ? r.team.name : "") }], x.rows, { sort: null, tools: false, empty: "No teams named yet. Leagues name theirs in late November and early December, the All-America teams come out in December." })}`;
   } else {
     const x = await api("champions_more", { tab: "award", award: H.aname || undefined, award_level: H.alevel || undefined });
     const pick = stMenu('data-act="dsel" data-k="h:award" aria-label="Award"', x.awards.map((w) => [w.level + "|" + w.name, `${w.level} · ${w.name}`]), x.award_level + "|" + x.award);
-    body = `<div class="tbar">${dtSeg("damode", [["year", "By year"], ["award", "By award"]], "award")}${pick}</div>${table("dtaward", [{ k: "year", t: "Year" }, { k: "name", t: "Winner", l: true, f: (r) => dtWho(r), v: (r) => r.name }, { k: "pos", t: "Pos", l: true, f: (r) => esc(r.pos || "") }, { k: "team", t: "Team", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : ""), v: (r) => (r.team ? r.team.name : "") }], x.rows, { tools: false, empty: "Nobody has won it yet." })}`;
+    body = `<div class="tbar">${dtSeg("damode", DT_AWARD_VIEWS, "award")}${pick}</div>${table("dtaward", [{ k: "year", t: "Year" }, { k: "name", t: "Winner", l: true, f: (r) => dtWho(r), v: (r) => r.name }, { k: "pos", t: "Pos", l: true, f: (r) => esc(r.pos || "") }, { k: "team", t: "Team", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : ""), v: (r) => (r.team ? r.team.name : "") }], x.rows, { tools: false, empty: "Nobody has won it yet." })}`;
   }
   return `<div class="pad">${pageHead({ kicker: "The world's memory", title: "History", goto: gotoLine([["Stat history", "stathist"], ["Leaderboards", "leaders"]]) })}${pageTabs(tabs("htab", names, tab))}<div class="tabbody">${body}</div></div>`;
 };

@@ -22,9 +22,10 @@
 //!   grades, splits, his games, the throw map by zone, route map, run
 //!   paths, pressure map and where he lined up (items 11, 15, 28, minor bug
 //!   44; `deep.rs`);
-//! - `champions_more` (`tab` "conferences", "states" or "award"): conference
-//!   champions by year, state champions by state and class, and every
-//!   winner of one award (items 23-25, `champs.rs`);
+//! - `champions_more` (`tab` "conferences", "states", "award" or "teams"):
+//!   conference champions by year, state champions by state and class,
+//!   every winner of one award (items 23-25), and a season's All-America
+//!   and all-conference teams (`year`, `vote`; `champs.rs`);
 //! - `team_data` (`kind`, `id`, `year`), `team_seasons` (`kind`, `id`,
 //!   `unit`) and `team_leaders` (`level`, `year`, `division`, `state`,
 //!   `stat`, `side`, `view`): a team's Data tab, its stats by season and

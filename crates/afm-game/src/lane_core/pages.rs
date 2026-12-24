@@ -553,6 +553,12 @@ pub(crate) fn times_rows(w: &World, p: &afm_engine::world::Person) -> Vec<Value>
     out
 }
 
+/// The honor teams a player made, by season: (2026, "First-team All-SEC").
+fn honor_teams_of(w: &World, id: u32) -> impl Iterator<Item = (i32, String)> + '_ {
+    let named = w.stats.honors.get(&id).map_or(&[][..], |h| &h.named);
+    named.iter().map(|n| (n.year as i32, afm_engine::text::upper_first(&afm_engine::world::honor_teams::words(w, n))))
+}
+
 /// Every season's stat line he has: high school, college, NFL.
 pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
     let p = &w.people[k];
@@ -600,6 +606,7 @@ pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
                 "team": views::team_brief(w, TeamRef::College(r.program as usize)),
                 "pos": r.pos.name(), "games": r.games, "line": mail::stat_line(r.pos, |s| r.get(s)),
                 "all_america": w.stats.honors.get(&id).is_some_and(|h| h.all_america.iter().any(|a| a.0 == r.year as i32)),
+                "honor_teams": honor_teams_of(w, id).filter(|n| n.0 == r.year as i32).map(|n| n.1).collect::<Vec<_>>(),
             }))
         })
         .collect();
@@ -825,8 +832,10 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     let honors = w.stats.honors.get(&id).map(|h| {
         json!({
             "awards": h.awards.iter().map(|(y, a)| json!({ "year": y, "award": a })).collect::<Vec<_>>(),
-            "all_america": h.all_america.iter().map(|(y, d)| json!({ "year": y, "division": d.name() })).collect::<Vec<_>>(),
-            "all_conference": h.all_conference,
+            // Honors from before the teams were kept, beside the teams.
+            "all_america": h.all_america.iter().filter(|(y, _)| !h.named.iter().any(|n| n.nation && n.year as i32 == *y)).map(|(y, d)| json!({ "year": y, "division": d.name() })).collect::<Vec<_>>(),
+            "all_conference": (h.all_conference as usize).saturating_sub(h.named.iter().filter(|n| !n.nation && n.division != afm_engine::world::data::Division::JUCO).count()),
+            "teams": honor_teams_of(w, id).map(|(y, what)| json!({ "year": y, "what": what })).collect::<Vec<_>>(),
             "hall": h.inducted,
         })
     });
