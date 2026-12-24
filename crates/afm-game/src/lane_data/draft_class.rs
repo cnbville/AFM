@@ -794,7 +794,7 @@ pub fn read(w: &World, args: &Value) -> Value {
                 && (pos.is_empty() || p.player.position.name() == pos)
                 && (division.is_empty() || r.line.division == division)
                 && (conf.is_empty() || r.line.conf == conf)
-                && (q.is_empty() || format!("{} {}", p.name, r.line.school).to_lowercase().contains(&q))
+                && (q.is_empty() || format!("{} {}", p.name, r.line.school).to_lowercase().contains(&q)) // text: a search matches without case
         })
         .collect();
     let mut out = json!({

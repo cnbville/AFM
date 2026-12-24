@@ -9,29 +9,24 @@ use crate::world::scouting::public;
 use crate::world::{Stage, World, WorldOptions};
 
 fn world() -> World {
-    World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() })
+    let mut w = World::empty(WorldOptions { scale: 0.002, history_years: 0, start_year: 2037, ..Default::default() });
+    w.add_class_aged(17);
+    w
 }
 
-/// The first college player at a school of `division` who isn't in the
-/// portal, made `years` out of high school for the coming draft.
+/// The `skip`th high schooler put on a school of `division`'s roster,
+/// `years` out of high school for the coming draft. An empty world has no
+/// college games, so no team has a game past the deadline.
 fn man(w: &mut World, division: Division, years: i32, skip: usize) -> usize {
     let year = public::draft_year(w);
-    let deadline = w.dates.declare_deadline;
-    // A team with a game past the deadline has its own window.
-    let late: Vec<usize> = w
-        .college
-        .as_ref()
-        .map_or(Vec::new(), |c| c.games.iter().filter(|g| g.date >= deadline).flat_map(|g| [g.home, g.away]).collect());
-    let i = (0..w.people.len())
-        .filter(|&i| {
-            let p = &w.people[i];
-            p.stage == Stage::College
-                && p.cal.portal.is_none()
-                && p.college.is_some_and(|c| w.programs[c].division == division && !late.contains(&c))
-        })
-        .nth(skip)
-        .expect("a college player");
-    w.people[i].class_of = year - years;
+    let j = w.programs.iter().position(|p| p.division == division).expect("a school of that division");
+    let i = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).nth(skip).expect("a high schooler");
+    let p = &mut w.people[i];
+    p.stage = Stage::College;
+    p.college = Some(j);
+    p.path = vec![j];
+    p.class_of = year - years;
+    p.college_seasons = years.max(1) as _;
     i
 }
 
@@ -42,9 +37,9 @@ fn the_class_is_whoever_can_still_go() {
     w.played = 0;
     let junior = man(&mut w, Division::FBS, 3, 0);
     let sophomore = man(&mut w, Division::FBS, 2, 1);
-    let small = man(&mut w, Division::D2, 4, 0);
-    let juco = man(&mut w, Division::JUCO, 3, 0);
-    let kicker = man(&mut w, Division::FCS, 4, 0);
+    let small = man(&mut w, Division::D2, 4, 2);
+    let juco = man(&mut w, Division::JUCO, 3, 3);
+    let kicker = man(&mut w, Division::FCS, 4, 4);
     crate::athlete::set_position(&mut w.people[kicker].player, crate::positions::Position::K);
     let class = public::class(&w);
     let has = |i: usize| class.contains(&i);
