@@ -1294,6 +1294,12 @@ pub(super) fn wheres(w: &World, st: &SeatTeam, pw: &PlannedWeek) -> Value {
     // Study hall (TR14): under the level's eligibility line, or in his
     // first semester, the same players study hall works on (update 3, F12).
     use afm_engine::training::seat::{eligibility_line, study_flag};
+    let season = afm_engine::world::grades::academic_season(w);
+    let division = match crate::views::mine(w) {
+        Some(crate::views::TeamRef::College(j)) => Some(w.programs[j].division),
+        _ => None,
+    };
+    let college_line = |year: i32| eligibility_line(Tier::College, division, season, year);
     let mut study: Vec<(f64, Value)> = if st.tier == Tier::Pro {
         Vec::new()
     } else {
@@ -1304,9 +1310,9 @@ pub(super) fn wheres(w: &World, st: &SeatTeam, pw: &PlannedWeek) -> Value {
                 let gpa = file::gpa(p);
                 let year = afm_engine::world::grades::year_now(w, p);
                 let first = afm_engine::world::grades::first_term(w, p);
-                let line = eligibility_line(st.tier, year);
+                let line = eligibility_line(st.tier, division, season, year);
                 let low = gpa < line;
-                study_flag(st.tier, gpa, year, first).then(|| {
+                study_flag(st.tier, division, season, gpa, year, first).then(|| {
                     (
                         gpa,
                         json!({
@@ -1328,8 +1334,14 @@ pub(super) fn wheres(w: &World, st: &SeatTeam, pw: &PlannedWeek) -> Value {
         "study": study.into_iter().map(|s| s.1).take(10).collect::<Vec<_>>(),
         "flagged": flagged,
         "line": match st.tier {
-            Tier::High => format!("under a {:.1} GPA", eligibility_line(Tier::High, 0)),
-            _ => "under the NCAA line by year in school (2.3 as a freshman, then 1.8, 1.9, 2.0), or first semester".to_string(),
+            Tier::High => format!("under a {:.1} GPA", eligibility_line(Tier::High, None, season, 0)),
+            _ => format!(
+                "under your level's line by year in school ({:.1} as a freshman, then {:.1}, {:.1}, {:.1}), or first semester",
+                college_line(1),
+                college_line(2),
+                college_line(3),
+                college_line(4)
+            ),
         },
         "tier": match st.tier { Tier::High => "hs", Tier::College => "college", Tier::Pro => "nfl" },
     })

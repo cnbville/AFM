@@ -542,10 +542,9 @@ pub struct SeasonRecord {
 pub const RECORD_STATS: [(&str, f64); 4] =
     [("passing yards", 2500.0), ("rushing yards", 1000.0), ("receiving yards", 900.0), ("sacks", 8.0)];
 
-/// Admissions bars of academically strict programs (proposed, not confirmed:
+/// Admissions bars of academically strict Division I programs (proposed, not confirmed:
 /// schools don't publish football admission floors; these follow their
-/// reputations). Every other school sits at the NCAA floor, or a little above
-/// it for AAU research universities.
+/// reputations). Every other one sits at the NCAA floor.
 const STRICT_ADMISSIONS: [(&str, f64); 26] = [
     ("Stanford", 3.6),
     ("Northwestern", 3.5),
@@ -575,17 +574,138 @@ const STRICT_ADMISSIONS: [(&str, f64); 26] = [
     ("Georgetown", 3.3),
 ];
 
-fn admissions(row: &CollegeRow) -> (f64, u32) {
-    if row.conference == "Ivy" {
-        return (3.5, 2);
+/// Division III's own bars above `D3_BAR`, by the schools' standing: the
+/// NCAA sets no academic line there, so each school's admissions office
+/// does, and the most selective ones hold athletes close to it (proposed,
+/// not confirmed, like the list above).
+const D3_ADMISSIONS: [(&str, f64); 64] = [
+    ("MIT", 3.7),
+    ("Chicago", 3.6),
+    ("Johns Hopkins", 3.6),
+    ("WashU", 3.6),
+    ("Carnegie Mellon", 3.6),
+    ("Pomona-Pitzer", 3.6),
+    ("Claremont-Mudd-Scripps", 3.5),
+    ("Amherst", 3.4),
+    ("Bates", 3.4),
+    ("Bowdoin", 3.4),
+    ("Colby", 3.4),
+    ("Hamilton", 3.4),
+    ("Middlebury", 3.4),
+    ("Trinity (CT)", 3.4),
+    ("Tufts", 3.4),
+    ("Wesleyan (CT)", 3.4),
+    ("Williams", 3.4),
+    ("Case Western Reserve", 3.4),
+    ("Rochester", 3.4),
+    ("Rose-Hulman", 3.4),
+    ("Washington and Lee", 3.4),
+    ("RPI", 3.3),
+    ("WPI", 3.3),
+    ("Macalester", 3.3),
+    ("Grinnell", 3.3),
+    ("Carleton", 3.2),
+    ("Oberlin", 3.2),
+    ("Kenyon", 3.2),
+    ("Denison", 3.2),
+    ("Trinity (TX)", 3.2),
+    ("Chapman", 3.2),
+    ("Coast Guard", 3.2),
+    ("St. Olaf", 3.1),
+    ("Rhodes", 3.1),
+    ("Centre", 3.1),
+    ("Sewanee", 3.1),
+    ("Wheaton (IL)", 3.1),
+    ("TCNJ", 3.1),
+    ("Merchant Marine", 3.1),
+    ("Franklin & Marshall", 3.0),
+    ("Dickinson", 3.0),
+    ("Gettysburg", 3.0),
+    ("Muhlenberg", 3.0),
+    ("Union (NY)", 3.0),
+    ("Hobart", 3.0),
+    ("DePauw", 3.0),
+    ("Wabash", 3.0),
+    ("Southwestern (TX)", 3.0),
+    ("Lawrence", 3.0),
+    ("Kalamazoo", 3.0),
+    ("Illinois Wesleyan", 3.0),
+    ("Wooster", 3.0),
+    ("St. Lawrence", 3.0),
+    ("Grove City", 3.0),
+    ("Puget Sound", 2.9),
+    ("Willamette", 2.9),
+    ("Gustavus Adolphus", 2.9),
+    ("Ithaca", 2.9),
+    ("Catholic", 2.9),
+    ("Saint John's (MN)", 2.8),
+    ("Hampden-Sydney", 2.8),
+    ("Randolph-Macon", 2.8),
+    ("Christopher Newport", 2.8),
+    ("Wisconsin-La Crosse", 2.8),
+];
+
+/// What an ordinary Division III school asks: these colleges take most who
+/// apply, and few below a C+ average. Proposed, not confirmed.
+const D3_BAR: f64 = 2.5;
+
+/// What an NAIA school asks, its association's own floor. Proposed, not
+/// confirmed.
+const NAIA_BAR: f64 = 2.0;
+
+/// The core GPA no school with a bar of its own bends below, a C average:
+/// under it a boy needs a prep year or a junior college first.
+const LEAST_ADMITTED: f64 = 2.0;
+
+/// A school's own admissions bar, a core GPA, and the exceptions a class.
+/// Division II and the rest of Division I sit at the NCAA's line, and the
+/// junior colleges take anyone.
+fn admissions(division: Division, conference: &str, name: &str) -> (f64, u32) {
+    let of = |list: &[(&str, f64)]| list.iter().find(|(n, _)| *n == name).map(|x| x.1);
+    match division {
+        Division::D3 => (of(&D3_ADMISSIONS).unwrap_or(D3_BAR), 3),
+        Division::NAIA => (NAIA_BAR, 0),
+        _ if conference == "Ivy" => (3.5, 2),
+        _ => of(&STRICT_ADMISSIONS).map_or((0.0, 0), |bar| (bar, 3)),
     }
-    if let Some(&(_, bar)) = STRICT_ADMISSIONS.iter().find(|(n, _)| *n == row.name) {
-        return (bar, 3);
+}
+
+/// How a school's admissions office answers a transcript.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Admit {
+    /// He clears the bar.
+    Clean,
+    /// Under it, one of the class's exceptions (`Program::special_admits`).
+    Special,
+    /// Under it, and no exception reaches him.
+    No,
+}
+
+/// A file from before Division III and the NAIA had admissions bars gets
+/// them, and the strict ones their national reach.
+pub(crate) fn admissions_after_load(w: &mut super::World) {
+    let (overflow, year) = (w.overflow, w.year);
+    for p in w.programs.iter_mut() {
+        if p.admissions_bar <= 0.0 && matches!(p.division, Division::D3 | Division::NAIA) {
+            (p.admissions_bar, p.special_admits) = admissions(p.division, &p.conference, &p.real_name);
+            rebuild_footprint(p, &overflow, year);
+        }
     }
-    (0.0, 0)
 }
 
 impl Program {
+    /// Whether the school itself takes a boy with this core GPA, on top of
+    /// the NCAA's own line (`recruiting::ncaa_tier`).
+    pub fn admits(&self, gpa: f64) -> Admit {
+        if gpa >= self.admissions_bar {
+            Admit::Clean
+        } else if self.special_admits > 0 && gpa >= LEAST_ADMITTED {
+            Admit::Special
+        } else {
+            Admit::No
+        }
+    }
+
     /// Whether the program fields a team in `year`: a program that had not
     /// started football yet, or had dropped or suspended it, does not.
     pub fn plays(&self, year: i32) -> bool {
@@ -885,8 +1005,8 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         titles_before: before,
         conference_titles: 0,
         draft_picks: Vec::new(),
-        admissions_bar: admissions(row).0,
-        special_admits: admissions(row).1,
+        admissions_bar: admissions(row.division, &row.conference, &row.name).0,
+        special_admits: admissions(row.division, &row.conference, &row.name).1,
         era: Default::default(),
         installed: Default::default(),
         film: Default::default(),

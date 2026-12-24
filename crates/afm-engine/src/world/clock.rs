@@ -535,6 +535,7 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         w.log.grades_to_juco += juco;
         w.log.grades_left += done;
         timed("college start", || college::start(w));
+        super::grades::nine_hour_games(w);
         college::lean_checkpoint(w, college::LeanCheck::FallCamp);
     }
     // The starters each staff expects to lose, for its class plan.

@@ -1125,6 +1125,10 @@ fn week_row(
 /// every football year the span touches, from its own dates and rule book.
 fn roster_notes(w: &World, me: Option<TeamRef>, lv: Lv, from: Date, to: Date, ys: &mut Years) -> Vec<notes::Hit> {
     let mut out = Vec::new();
+    let division = match me {
+        Some(TeamRef::College(j)) => w.programs.get(j).map(|p| p.division),
+        _ => None,
+    };
     for yr in (from.year() - 1)..=to.year() {
         let y = ys.get(yr).clone();
         let hs = match me {
@@ -1149,7 +1153,7 @@ fn roster_notes(w: &World, me: Option<TeamRef>, lv: Lv, from: Date, to: Date, ys
         let counted = afm_engine::world::eligibility::counted_on(w, yr)
             .filter(|&d| d < afm_engine::calendar::anchors::eligibility_day(yr));
         out.extend(
-            notes::all(&y, &w.changes.rules(yr), lv, hs.as_ref())
+            notes::all(&y, &w.changes.rules(yr), lv, division, hs.as_ref())
                 .into_iter()
                 .map(|mut h| {
                     if let Some(d) = counted

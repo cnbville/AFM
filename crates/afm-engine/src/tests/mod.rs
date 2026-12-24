@@ -55,6 +55,7 @@ mod develop_goal;
 mod developer;
 mod development;
 mod discipline;
+mod division_rules;
 mod draft_class;
 mod draft_demand;
 mod draft_grades;

@@ -44,6 +44,7 @@ use std::collections::HashMap;
 use super::{Duty, Owner, dollars, indices, key, note, tell};
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Period, Weekday, recruiting_period};
 use crate::positions::Position;
+use crate::world::program::Admit;
 use crate::world::recruiting::{self as rec, recruiting_stars};
 use crate::world::{Stage, Visit, World, counts, data::Division, geo, ncaa};
 
@@ -2586,7 +2587,15 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     let warn = if rec::ncaa_tier(w.programs[j].division, gpa) == rec::Eligibility::NonQualifier {
         " His transcript is under the academic line today: he can't sign unless it comes up."
     } else {
-        ""
+        match w.programs[j].admits(w.people[i].bg.gpa) {
+            Admit::Clean => "",
+            Admit::Special => {
+                " His transcript is under your school's own bar: he'd be one of the class's few exceptions."
+            }
+            Admit::No => {
+                " Your admissions office won't take his transcript as it stands: he can't sign unless it comes up."
+            }
+        }
     };
     Ok(format!("Offer out to {name}.{warn}"))
 }
@@ -4941,10 +4950,14 @@ pub fn weighed_offer(w: &World, j: usize, id: u32) -> f64 {
 }
 
 /// Whether his transcript meets your division's academic line today (the
-/// NCAA's, or the NAIA's own; none in Division III or at junior colleges).
+/// NCAA's, or the NAIA's own; none in Division III or at junior colleges)
+/// and your school's own (`Program::admits`).
 pub fn qualifies(w: &World, j: usize, i: usize) -> &'static str {
     let p = &w.people[i];
     let gpa = rec::eligibility_gpa(p.bg.gpa, p.cal.test_score, p.class_of);
+    if w.programs[j].admits(p.bg.gpa) == Admit::No {
+        return "Not admitted yet";
+    }
     match rec::ncaa_tier(w.programs[j].division, gpa) {
         rec::Eligibility::Qualifier => "Qualifier",
         rec::Eligibility::AcademicRedshirt => "Academic redshirt",
@@ -4964,15 +4977,30 @@ pub const CANT_SIGN: &str = "Can't sign yet";
 /// his file shows: his core GPA and, through the class of 2020, his test
 /// score on the NCAA's sliding scale (`recruiting::eligibility_gpa`). A
 /// three-star or better a term's work from the line may still get there by
-/// summer school, as the signing stage lets him. It reads today's
-/// transcript, so it goes the day he qualifies.
+/// summer school, as the signing stage lets him. A school with admissions
+/// of its own (`Program::admits`) has the same word for a man under them.
+/// It reads today's transcript, so it goes the day he qualifies.
 pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
     let p = &w.people[i];
     let div = w.programs[j].division;
     let gpa = p.bg.gpa;
     let elig = rec::eligibility_gpa(gpa, p.cal.test_score, p.class_of);
+    let bar = w.programs[j].admissions_bar;
     if rec::ncaa_tier(div, elig) != rec::Eligibility::NonQualifier {
-        return None;
+        let shown = (gpa * 100.0).round() / 100.0;
+        return (w.programs[j].admits(gpa) == Admit::No).then(|| {
+            // The school's exceptions stop at a C average.
+            let line = if w.programs[j].special_admits > 0 { LINE_TO_SIGN } else { bar };
+            let bends = if line < bar {
+                format!(" asks {bar:.2} and makes no exception under {line:.2}")
+            } else {
+                format!(" asks {bar:.2}")
+            };
+            format!(
+                "Your staff: his core GPA is {shown:.2}, and your admissions office{bends}. As things stand he can't sign with you: he needs {:.2} more first.",
+                (line - shown).max(0.01)
+            )
+        });
     }
     let level = if div == Division::D2 { "Division II" } else { "Division I" };
     // The GPA as his file shows it, to two places.
@@ -5005,7 +5033,8 @@ pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
     Some(s)
 }
 
-/// The NCAA's core GPA to sign at all, in Division I and II (`ncaa_tier`).
+/// The NCAA's core GPA to sign at all, in Division I and II (`ncaa_tier`),
+/// and the least a school's own admissions take (`Program::admits`).
 const LINE_TO_SIGN: f64 = 2.0;
 
 /// The transfer windows around today: this season's winter window, the
@@ -5351,8 +5380,8 @@ mod tests {
 
     /// A recruit under the NCAA's line to sign carries your staff's word,
     /// naming what he needs (hands-on lane J17); an academic redshirt, a
-    /// qualifier and a Division III school's man carry none, and the word
-    /// goes the day his grades clear the line.
+    /// qualifier carry none, a man a school's own admissions refuse has its
+    /// word, and it goes the day his grades clear the line.
     #[test]
     fn a_recruit_who_cant_sign_says_what_he_needs() {
         let (mut w, j) = world(true);
@@ -5389,11 +5418,15 @@ mod tests {
         assert!(why.contains("900 SAT") && why.contains("1080") && why.contains("2.30"), "{why}");
         set(&mut w, 2.10, Some(1100), 2019, 3);
         assert_eq!(short_of_line(&w, j, i), None);
-        // Division III has no initial-eligibility line.
+        // Division III has no initial-eligibility line, but its schools
+        // have admissions of their own.
         set(&mut w, 1.50, None, class, 3);
-        let d3 = w.programs.iter().position(|p| p.division == Division::D3).unwrap();
-        assert_eq!(short_of_line(&w, d3, i), None);
+        let d3 = w.programs.iter().position(|p| p.division == Division::D3 && p.admissions_bar == 2.5).unwrap();
+        let why = short_of_line(&w, d3, i).expect("no school takes him");
+        assert!(why.contains("asks 2.50") && why.contains("0.50 more") && !why.contains("NCAA"), "{why}");
         assert!(short_of_line(&w, j, i).is_some());
+        set(&mut w, 2.40, None, class, 3);
+        assert_eq!(short_of_line(&w, d3, i), None, "an exception can still reach him");
     }
 
     /// `n` recruits of the class at one position, each holding only an offer
