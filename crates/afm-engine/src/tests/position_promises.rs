@@ -305,3 +305,54 @@ fn a_move_survives_a_save_and_old_saves_still_read() {
     assert!(old.moves_agreed.is_empty());
     assert_eq!(old.promises[k].terms.lbs, 0.0);
 }
+
+/// His yes stands until he takes it back or you tell him he stays, and
+/// while it stands, making the move goes back on nothing you told him.
+#[test]
+fn his_yes_holds_until_someone_takes_it_back() {
+    use crate::world::folk::parts::warn::{self, Act as Do};
+    use crate::world::folk::persona::ear::{Act, Reading};
+    use crate::world::folk::persona::terms::Decision;
+    use crate::world::folk::persona::{Them, talk};
+    let (mut w, i, him, _) = room();
+    say(&mut w, him, Some(Position::LB));
+    let x = PlanRead { read: read(Some(Position::LB)), words: "You're my linebacker next year".into() };
+    plans::tell(&mut w, him, Some(&x), &x.words).unwrap();
+    let moving = Reading { acts: vec![Act::Decision(Decision::PositionMoved(S))], ..Reading::default() };
+    // Never asked: the warning names your word and your plan.
+    assert_eq!(warn::breaks(&w, Do::Move(him, S)).len(), 1);
+    assert!(talks::spot_plan_against(&w, him, S).is_some());
+    assert_eq!(talk::plans_undone(&w, him, &moving).len(), 1);
+    // He says yes: nothing is gone back on, in the plan or in a talk.
+    talks::agreed_to_move(&mut w, him, S);
+    assert!(warn::breaks(&w, Do::Move(him, S)).is_empty());
+    assert_eq!(talks::spot_plan_against(&w, him, S), None);
+    assert!(talk::plans_undone(&w, him, &moving).is_empty());
+    let card = || Them::Player(him);
+    assert!(talk::between::words(&w, card()).iter().any(|x| x.contains("yes when he asked you to move to safety")));
+    // Only to the spot he said yes to.
+    assert_eq!(warn::breaks(&w, Do::Move(him, Position::CB as u8)).len(), 1);
+    // He takes it back.
+    assert!(talks::refused_move(&mut w, him, S) && !talks::refused_move(&mut w, him, S));
+    assert_eq!(warn::breaks(&w, Do::Move(him, S)).len(), 1);
+    // Your newer word that he stays asks for his yes again.
+    talks::agreed_to_move(&mut w, him, S);
+    say(&mut w, him, Some(Position::LB));
+    assert_eq!(talks::move_agreed(&w, him), None);
+    assert!(talks::spot_word_against(&w, him, S).is_some());
+    assert_eq!(w.people[i].player.position, Position::LB);
+}
+
+#[test]
+fn a_stay_promised_on_a_card_warns_too() {
+    use crate::world::folk::parts::warn::{self, Act as Do};
+    let (mut w, _, him, _) = room();
+    talks::agreed_to_move(&mut w, him, S);
+    let c = Ctx { to: PromiseTo::Player(him), family: false };
+    let d = Draft { fact: Fact::Position.code(), arg: u16::from(LB), ..Draft::default() };
+    parts::make(&mut w, &c, &d).unwrap();
+    assert_eq!(talks::move_agreed(&w, him), None, "your newest word is that he stays");
+    let said = talks::spot_word_against(&w, him, S).unwrap();
+    assert!(said.contains("linebacker"), "{said}");
+    assert!(warn::breaks(&w, Do::Move(him, S))[0].contains("linebacker"));
+}

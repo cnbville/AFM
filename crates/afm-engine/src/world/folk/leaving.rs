@@ -610,6 +610,7 @@ fn yours(w: &mut World, id: u32) {
     f.mine.unseen.retain(|x| x.0 != id);
     f.rules.council.retain(|&x| x != id);
     f.told.remove(&id);
+    f.moves_agreed.retain(|x| x.0 != id);
     f.live.persona.ready.retain(|r| r.player != id);
     if let Some(t) = f.takeover.as_mut() {
         t.risks.retain(|x| x.0 != id);

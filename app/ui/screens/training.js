@@ -1810,7 +1810,8 @@ document.addEventListener("change", async (ev) => {
         const bits = (pl.extra.film ? 1 : 0) | (pl.extra.work ? 2 : 0) | (pl.extra.lift ? 4 : 0);
         args.extra = el.checked ? bits | Number(d.bit) : bits & ~Number(d.bit);
       }
-      if (await trDo("practice_plan", args, "Plan saved.")) trRedraw();
+      // A No to a move that breaks your word puts the menu back.
+      if ((await trDo("practice_plan", args, "Plan saved.")) || d.f === "moving") trRedraw();
       break;
     }
     case "tr-lean": await trDo("plans_set", { lean: Number(el.value) / 100 }, "The lean is set."); trRedraw(); break;
