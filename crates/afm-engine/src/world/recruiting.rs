@@ -11367,9 +11367,10 @@ struct DepthBars {
 }
 
 impl DepthBars {
-    /// From each level's depth by play.
+    /// From each level's depth by play. Where a level has nobody at a spot
+    /// there is no depth to compare him with, and no staff calls him on it.
     fn new(mut depth: Vec<[Vec<f64>; POSITION_COUNT]>, climb: f64) -> DepthBars {
-        let at = |v: &[f64], q: usize| v.get(v.len() * q / 4).map_or(f32::NEG_INFINITY, |&x| x as f32);
+        let at = |v: &[f64], q: usize| v.get(v.len() * q / 4).map_or(99.0, |&x| x as f32);
         let by = depth
             .iter_mut()
             .map(|spots| {

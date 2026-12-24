@@ -389,6 +389,7 @@ fn an_academys_class_plan_counts_the_cadets_who_resign() {
         q.college_seasons = 0;
         q.redshirt_used = false;
         q.last_role = Some(crate::player::PlayingTime::Redshirt);
+        crate::world::eligibility::mark_cadet(&mut w.people[i], &w.programs);
         w.programs[mine].roster.push(i);
     }
     let back: std::collections::HashMap<u32, f64> =
