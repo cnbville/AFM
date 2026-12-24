@@ -453,3 +453,9 @@ Items 1 to 5 for everyone who is no player and no recruit: your staff, your boss
 11. **A reporter's trust** in a talk now reads the store the press room moves (`office::plays_with`).
 12. **Donors and your college players on the talk mind** are weighed by their own minds, as before. AI staffs are untouched. No AI call was added.
 
+
+**On the real model** (2026-12-24, `real_staff_and_boss_weigh_a_point` in `weigh_around_tests.rs`, a coordinator whose defense gave up 17 a game on a 10-3 team, and his athletic director):
+- "Your defense gives up 9 points a game": the reader hands over the number, the game catches it, and he says "Coach, that's not the number. We gave up 17 a game".
+- "We went 10-3 last year", to either: a true argument he knows.
+- "Two other schools have called me this week", to the boss: the reader drops the "me", so the first run read it as nobody's. Interest said to your boss with nobody named is now about you.
+- The reader doesn't always tie a fact to a want. An untied fact is still checked, and a lie still costs, but it makes no point.

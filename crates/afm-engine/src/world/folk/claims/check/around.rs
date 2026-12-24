@@ -231,7 +231,9 @@ fn interest(w: &World, s: &Scene, him: Them, kind: Kind, st: &Stated, v: &str) -
                 None => Found::UNKNOWN,
             }
         }
-        (Kind::Boss, _) if st.about.is_none() && mine => {
+        // Said to your boss with nobody named, it is about you, whether the
+        // reader kept the "me" or not ("two other schools have called").
+        (Kind::Boss, _) if st.about.is_none() && whose(v) != Whose::His => {
             let Some(real) = after_you(w) else { return Found::UNKNOWN };
             Found { truth: recruit::truth(m.holds(real)), knows: false }
         }

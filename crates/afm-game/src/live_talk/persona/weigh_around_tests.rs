@@ -105,6 +105,9 @@ fn your_boss_takes_your_word_for_other_offers_and_a_false_one_is_kept() {
         let s = scene_of(&g, sid);
         let found = around::read(w, &s, him, &stated("interest", "two other schools have called me"));
         assert_eq!((found.truth, found.knows), (Truth::False, false));
+        // As the real reader keeps it, with no "me" left in it.
+        let bare = around::read(w, &s, him, &stated("interest", "two other schools have called this week"));
+        assert_eq!(bare, found);
     }
     let want = want_tag(&g, sid);
     f.push(EAR, Ok(ear(vec![argued("interest", "two other schools have called me", &want)], vec![], false)));
@@ -156,4 +159,90 @@ fn what_he_can_check_is_where_he_stands() {
     let o = |v: &str| around::read(w, &s, Them::Coach(c), &stated("stat", v)).truth;
     assert_eq!(o("our offense scored 22 points a game"), Truth::True);
     assert_eq!(o("the offense scored 61 points a game"), Truth::Unknown);
+}
+
+/// The same on the real model: a true and a false number argued to your
+/// defensive coordinator, a true record to him, and your word to your boss
+/// that other schools have called. Run with
+/// `AFM_AI_KEY="$AFM_LINEBANK_KEY" AFM_AI_PROXY=1 cargo test -p afm-game --lib real_staff_and_boss_weigh_a_point -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn real_staff_and_boss_weigh_a_point() {
+    use afm_ai::{Failure, Key, Model, Real, Reply, Request};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+    /// The real model, with the claims its ear read printed.
+    struct Shown(Real);
+    impl Model for Shown {
+        fn call(&self, req: &Request) -> Result<Reply, Failure> {
+            if req.label == EAR && std::env::var("AFM_REPLAY_CARD").is_ok() {
+                println!("{}", req.user);
+            }
+            let r = self.0.call(req);
+            if let (true, Ok(x)) = (req.label == EAR, &r) {
+                let read: Value = serde_json::from_str(&x.text).unwrap_or_default();
+                for a in read["acts"].as_array().into_iter().flatten() {
+                    println!(
+                        "  ear: {} {} {:?} about {} for {}",
+                        a["act"], a["claim"], a["value"], a["about"], a["speaks_to"]
+                    );
+                }
+            }
+            r
+        }
+    }
+    let raw = std::env::var("AFM_AI_KEY").unwrap_or_default();
+    if raw.trim().is_empty() {
+        println!("skipped: AFM_AI_KEY is empty");
+        return;
+    }
+    let real = Real::new(Key::parse(&raw).expect("an Anthropic key")).with_timeout(Duration::from_secs(90));
+    let proxy = std::env::var("AFM_AI_PROXY").is_ok_and(|v| v == "1");
+    let real = Arc::new(Shown(if proxy { real.with_proxy_from_env() } else { real }));
+    let lines = [
+        ("dc", "Your defense gives up 17 points a game. You've earned your place here, and I want you to stay."),
+        ("dc", "Your defense gives up 9 points a game. You've earned your place here, and I want you to stay."),
+        ("dc", "This team went 10-3 last year with you running the defense. You can win here with me."),
+        (
+            "boss",
+            "Two other schools have called me this week. I want to win here, but I need to know you're behind me.",
+        ),
+        ("boss", "We went 10-3 last year. Give me your backing and we'll win more than that."),
+    ];
+    for (n, (who, line)) in lines.into_iter().enumerate() {
+        let (mut g, _, _) = game(&format!("real-wa5-{n}"), false);
+        let (dc, _) = mcneil(&mut g, (10, 3), 216).expect("a defensive coordinator");
+        let him = if who == "dc" {
+            Them::Coach(dc)
+        } else {
+            let w = g.world.as_ref().unwrap();
+            let team = Team::seat(w).unwrap();
+            office::cast_them(w, CastRef::new(team, cast::boss_role(team), 0))
+        };
+        let at = match him {
+            Them::Cast(r, _) => json!({ "cast": r.token() }),
+            _ => json!({ "coach": dc }),
+        };
+        g.ai.use_real_for_tests(real.clone());
+        let sid = ok(&mut g, "people_sitdown", at)["id"].as_u64().unwrap() as u32;
+        ok(&mut g, "people_scene", json!({ "id": sid }));
+        let before = trust_of(g.world.as_ref().unwrap(), him);
+        let t = ok(&mut g, "people_say", json!({ "id": sid, "text": line }))["ticket"].as_u64().unwrap();
+        let start = Instant::now();
+        let v = loop {
+            let v = ok(&mut g, "ai_poll", json!({ "ticket": t }));
+            if v["state"] != "wait" || start.elapsed() > Duration::from_secs(120) {
+                break v;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        let said = scene_of(&g, sid).lines.last().map(|x| x.text.clone()).unwrap_or_default();
+        let after = trust_of(g.world.as_ref().unwrap(), him);
+        println!(
+            "\n[{who}] COACH: {line}\nHIM:   {said}\nheard: {} ({}) trust {:+.4}",
+            v["heard"],
+            v["state"],
+            after - before
+        );
+    }
 }
