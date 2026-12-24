@@ -270,6 +270,11 @@ pub struct LeagueMen {
     /// the level's: the safeties' shell lean sits about them.
     #[serde(default)]
     hit: Vec<f32>,
+    /// The mean ratings of the teams' long snappers (`Attr::ALL` order), the
+    /// best snapper each lists: a kick's wall reads its snapper about them.
+    /// Empty in a table from before it kept them.
+    #[serde(default)]
+    snapper: Vec<f32>,
 }
 
 /// A league's typical men being summed, team by team in the league's order,
@@ -282,6 +287,7 @@ pub struct LeagueSum {
     n: [u32; SLOTS],
     body: Vec<(f64, u32)>,
     hit: [(f64, u32); 2],
+    snapper: (Vec<f64>, u32),
     teams: u32,
 }
 
@@ -302,6 +308,17 @@ impl LeagueSum {
             }
             row[ROW - 1] += p.weight;
             self.n[s as usize] += 1;
+        }
+        let snapper = players
+            .iter()
+            .filter(|p| p.position == Position::LS)
+            .max_by(|a, b| a.a(Attr::LongSnapping).total_cmp(&b.a(Attr::LongSnapping)).then(b.id.cmp(&a.id)));
+        if let Some(p) = snapper {
+            self.snapper.0.resize(ROW - 1, 0.0);
+            for a in Attr::ALL {
+                self.snapper.0[a.index()] += p.a(a);
+            }
+            self.snapper.1 += 1;
         }
         for p in players {
             let b = &mut self.body[p.position.index()];
@@ -357,7 +374,8 @@ impl LeagueSum {
                 (v, m) => (v / m as f64) as f32,
             })
             .collect();
-        LeagueMen { men, cols: ROW as u16, teams: self.teams, weight, hit }
+        let snapper = self.snapper.0.iter().map(|v| (v / self.snapper.1 as f64) as f32).collect();
+        LeagueMen { men, cols: ROW as u16, teams: self.teams, weight, hit, snapper }
     }
 }
 
@@ -379,6 +397,15 @@ impl LeagueMen {
             2 => Some(self.hit[if spot == crate::spots::Spot::FS { 0 } else { 1 }] as f64),
             _ => None,
         }
+    }
+
+    /// The typical long snapper's rating (None for a table from before it
+    /// kept him, or a league with none).
+    pub fn snapper_at(&self, a: Attr) -> Option<f64> {
+        if self.cols as usize != ROW {
+            return None;
+        }
+        self.snapper.get(a.index()).map(|&v| v as f64)
     }
 
     /// The typical man's number in a feature at a slot (None for a table

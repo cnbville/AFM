@@ -258,7 +258,16 @@ pub fn dashboard(w: &World) -> Value {
     let boss_mail = w.career.as_ref().and_then(|c| {
         c.desk.mails.iter().rev().find(|m| m.from == boss_name && matches!(m.head, Head::School | Head::Club))
     });
+    // Your job when it isn't settled: the interim's tag, or his offer.
+    let interim = w.career.as_ref().filter(|k| afm_engine::world::staff::interim::is_interim(w, k.coach)).map(|_| {
+        if afm_engine::world::folk::boss_moments::offer(w).is_some() {
+            "Interim head coach. The offer to take the tag off waits for your answer."
+        } else {
+            "Interim head coach. The athletic director decides on the job after the regular season."
+        }
+    });
     let boss = json!({
+        "job": interim,
         "name": boss_name,
         "role": boss_role,
         "subject": boss_mail.map(|m| m.subject.clone()),
@@ -805,6 +814,18 @@ fn position_fit(w: &World, k: usize) -> Vec<Value> {
         .collect()
 }
 
+/// How his football ended, for the head of his page: the last line of his
+/// story, and why nobody drafted him when that is said just before it.
+/// None while he plays.
+fn ended(p: &afm_engine::world::Person) -> Option<String> {
+    if p.stage != Stage::Done {
+        return None;
+    }
+    let last = p.notes.last()?.to_string();
+    let why = p.notes.iter().rev().nth(1).filter(|n| n.starts_with("Nobody drafted him."));
+    Some(why.map_or(last.clone(), |n| format!("{n} {last}")))
+}
+
 pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     let mut v = views::player(w, id)?;
     let k = views::person_index(w, id).ok_or("That player is no longer in football.")?;
@@ -870,6 +891,7 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["cut_button"] = json!(super::moves::cut_button(w, id, &moves));
     v["moves"] = json!(moves);
     v["career_story"] = json!(stories);
+    v["ended"] = json!(ended(p));
     // What you changed on him by hand in the editor, for the note at the
     // top of his page (`editor::touched`).
     v["edited"] = afm_engine::world::editor::touched(w, id);

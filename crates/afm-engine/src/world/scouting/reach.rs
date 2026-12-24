@@ -581,11 +581,7 @@ pub(crate) fn sort(w: &mut World, prog: usize, d: Date, senders: &[Sender]) -> V
 /// What he says he runs: his newest laser forty at a camp or a showcase,
 /// else his newest forty by hand.
 pub(crate) fn forty(w: &World, id: u32) -> Option<(f32, bool)> {
-    use crate::world::times::{Event, Timed};
-    let t = w.times.of(id);
-    let laser = t.iter().rev().find(|x| x.event == Event::Forty && x.timed == Timed::Laser);
-    let hand = t.iter().rev().find(|x| x.event == Event::Forty && x.timed == Timed::Hand);
-    laser.map(|x| (x.secs, true)).or(hand.map(|x| (x.secs, false)))
+    w.times.forty_out(id).map(|t| (t.secs, t.timed == crate::world::times::Timed::Laser))
 }
 
 /// A number as words, for the bank ("three").
@@ -729,6 +725,7 @@ fn letter(w: &mut World, prog: usize, d: Date, staff: &[Personnel], week: &Week,
                 height: Some(h as f32),
                 // His laser time is his word; a hand time settles at camp.
                 forty: forty(w, f.kid).filter(|x| x.1).map(|x| x.0),
+                clock: Some(leads::Clock::Laser),
                 claim: Some(f.claim),
                 projected: f.projected,
                 news: Vec::new(),

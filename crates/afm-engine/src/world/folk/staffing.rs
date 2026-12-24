@@ -86,6 +86,29 @@ impl Seat {
     }
 }
 
+/// What your owner's yes to practice-squad money pays over the weekly rate,
+/// as clubs pay the squad men others would sign (proposed, not confirmed).
+pub const SQUAD_RAISE: f32 = 0.5;
+
+/// The share over the weekly rate club `t` pays its squad: your owner's yes.
+fn squad_share(w: &World, t: usize) -> f64 {
+    let yours = super::Team::seat(w) == Some(super::Team::Nfl(t));
+    if yours { w.folk.staff.squad_bonus.max(0.0) as f64 } else { 0.0 }
+}
+
+/// A week's practice squad pay at club `t`.
+pub(crate) fn squad_week(w: &World, t: usize) -> f64 {
+    crate::world::pro::money::practice_squad_week(w.year) * (1.0 + squad_share(w, t))
+}
+
+/// Whether a squad man of club `t` stays on a day another club would sign
+/// him: paid well over the rate, half of them would rather stay with the
+/// staff that knows them (proposed, not confirmed).
+pub(crate) fn squad_stays(w: &World, t: usize, i: usize, d: Date) -> bool {
+    let share = squad_share(w, t);
+    share > 0.0 && crate::world::season::key_uniform(w.options.seed as u64 ^ 0x5AD_57A7 ^ d.0 as u64, i as u64) < share
+}
+
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Staffs {
@@ -102,6 +125,10 @@ pub struct Staffs {
     /// and visits (people topic 12), as a share above the usual: 0.1 a yes.
     /// Read by [`recruit_bonus`]; a new job starts at none.
     pub recruit_bonus: f32,
+    /// Your owner's practice-squad money: the share he lets your club pay its
+    /// squad over the league's weekly rate ([`squad_week`]). A new job starts
+    /// at none.
+    pub squad_bonus: f32,
     /// Drawn jobs whose holder changed (job key, term).
     pub terms: Vec<(u64, u16)>,
     /// Interviews you've held (coach, day, his interview read 1-20).
@@ -169,7 +196,8 @@ pub fn staff_bonus(w: &World, team: Team) -> f64 {
 pub fn junior_salary(w: &World, c: usize) -> Option<f64> {
     let j = w.coaches.get(c)?.junior_now()?;
     let raised = w.folk.staff.junior_pay.iter().find(|x| x.0 as usize == c && x.1 == j.since).map(|x| x.2);
-    Some(raised.unwrap_or_else(|| crate::world::staff::junior_pay(w, j.employer, j.post)))
+    let post = crate::world::staff::junior_pay(w, j.employer, j.post);
+    Some(raised.map_or(post, |r| r.max(post)))
 }
 
 /// Whether a coach holds a junior post on your staff (a graduate
@@ -1687,9 +1715,10 @@ pub(crate) fn day(w: &mut World, d: Date) {
         w.folk.staff.renewed = w.year;
         let year = w.year;
         // The new pay (realism audit item 6): the world's assistants re-sign
-        // at their market read when it says more than a 3% raise, never
-        // past what their employer can pay; your own staff's deals are
-        // yours to redo and take the 3%.
+        // at their market read when it says more than keeping up with the
+        // job's pay (at least a 3% raise), never past what their employer
+        // can pay; your own staff's deals are yours to redo and only keep
+        // up.
         crate::world::staff::pay::refresh(w);
         let mine = Team::run(w).map(|t| t.employer());
         // A deal that ran out is signed again for its usual length, on the
@@ -1700,8 +1729,11 @@ pub(crate) fn day(w: &mut World, d: Date) {
             let Some(job) = w.coaches[c].job.filter(|j| j.role != Role::HeadCoach) else { continue };
             let Some(k) = w.coaches[c].deal().copied().filter(|k| k.through < year) else { continue };
             let my = Some(job.employer) == mine;
-            let salary = if my { k.salary * 1.03 } else { crate::world::staff::pay::renewed(w, c, k.salary, 1.03) };
             let usual = deals::length(w, c, job.employer, job.role);
+            // The old deal paid one sum all along: the raise makes up what
+            // his job's pay moved meanwhile.
+            let raise = crate::world::staff::pay::caught_up(w, usual).max(1.03);
+            let salary = if my { k.salary * raise } else { crate::world::staff::pay::renewed(w, c, k.salary, raise) };
             let signs = usual <= 1 || crate::world::staff::trust::signs(w, c, salary / k.salary.max(1.0));
             if !signs && my {
                 short.push(c);

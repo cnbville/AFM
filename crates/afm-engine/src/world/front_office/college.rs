@@ -45,7 +45,7 @@ use super::{Duty, Owner, dollars, indices, key, note, tell};
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Period, Weekday, recruiting_period};
 use crate::positions::Position;
 use crate::world::recruiting::{self as rec, recruiting_stars};
-use crate::world::{Stage, Visit, World, data::Division, geo, ncaa};
+use crate::world::{Stage, Visit, World, counts, data::Division, geo, ncaa};
 
 /// Who put a recruit on your board or made his offer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -4341,7 +4341,7 @@ pub fn cut_costs(w: &World, p: &crate::world::Person, j: usize) -> String {
     let season = w.dates.season;
     let limit = ncaa::roster_limits(prog, season).0;
     let whole = ncaa::whole_roster_limit(prog, season);
-    let counts = rec::takes_a_place(p, whole, season);
+    let frees = rec::takes_a_place(p, whole, season) && !counts::out_for_season(w, p, j, whole, season);
     let none = ncaa::no_aid_words(prog, season);
     let aid = if ncaa::aid(prog, season) == ncaa::Aid::Academy {
         "The academy still pays his way: he stays at the academy, on the team or off it.".to_string()
@@ -4355,7 +4355,7 @@ pub fn cut_costs(w: &World, p: &crate::world::Person, j: usize) -> String {
     } else {
         "You won't renew his scholarship: it ends with this school year.".to_string()
     };
-    let place = if !counts {
+    let place = if !frees {
         String::new()
     } else if whole {
         format!(" He no longer counts against your {limit}.")

@@ -310,6 +310,7 @@ fn letter(w: &mut World, prog: usize, stop: &Stop, tested: usize, ours: usize, w
                 said,
                 height: Some(m.height() as f32),
                 forty: forty.map(|t| t as f32),
+                clock: Some(leads::Clock::Laser),
                 claim: Some(f.read.claim),
                 projected: f.read.projected,
                 news: Vec::new(),

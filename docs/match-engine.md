@@ -2946,7 +2946,7 @@ Item 9, traced and stopped. Each variant on the same 4,000 NFL games (seed 11; m
 - **The fit moved, the wall moved with it.** The deep fit at 12 yards: 10+ 15.4%, 20+ 1.07% (the runs reach 10 and stop there). Attacking at 7: 11.9% and 1.29%. A one-high safety as the last man and two-high safeties split by the run's side: 12.3% and 1.07%. The rotated-down safety his own fit (2.5 and 6.5 yards): 8.72% and 1.30%, at 4.26 yards a carry (main 4.44, real 4.50). The box count out to 9.5 yards: 9.04% and 1.33% at 4.28. The deep back coming down at full speed before the runner is through (0.6 of it today): 10.2% and 2.66%, but 42% of the 20+ runs went 40+ (real 25%) at 4.88 a carry and 130 rushing yards a team game (real 118).
 - **A later read did nothing.** The tackler reading the carrier's cut 0.15 to 0.35 s late, or his spot 0.25 s late: 20+ 1.01% to 1.05%; the late read in the chase too, 1.30%. Head-on tackles missed more (their angle term -0.3 to +0.3): 1.25%.
 - **Only the open field opens it.** A squared-up tackler shuffling at 55% of his top speed: 10+ 9.99%, 20+ 1.88%, 20+ of 10+ 18.8%. At 1.5 times the gap a second: 10.1%, 2.17% and 21.6%. But the same tackle meets receivers after the catch: yards after the catch rose to 5.75 and 5.73 a catch (real 5.20), pass yards 237 to 248 and 247 a team game, rushing yards to 127 and 131 (real 118), points to 28.62 and 29.04, and safeties ended 10% of the 20+ runs (real 40%).
-- **What it needs** (Cain chose this as its own lane on 2026-11-21, lane SF9b, straight after SF10; its sizes proposed, not confirmed; built the same day, "The open-field tackle" below). The open-field tackle as one piece for runs, the catch and returns (the return breakaways are short too, `GAPS.md`): a squared-up tackler gives ground to the carrier's cut by his own and the carrier's ratings rather than a near-perfect shuffle, sized so the backs' tail, yards after the catch and returns land on real together, with the deep safeties' fit read by the coverage and the wide run's stuffs and sideline (below). The burner arms (`fit_check`'s `RB1-pg-fast` and the rest) were not run, since the tail did not move.
+- **What it needs** (Cain chose this as its own lane on 2026-11-21, lane SF9b, straight after SF10; its sizes proposed, not confirmed; built the same day, "The open-field tackle" below). The open-field tackle as one piece for runs, the catch and returns (the return breakaways are short too): a squared-up tackler gives ground to the carrier's cut by his own and the carrier's ratings rather than a near-perfect shuffle, sized so the backs' tail, yards after the catch and returns land on real together, with the deep safeties' fit read by the coverage and the wide run's stuffs and sideline (below). The burner arms (`fit_check`'s `RB1-pg-fast` and the rest) were not run, since the tail did not move.
 
 Also seen on the way (`GAPS.md`): wide runs are 32% of the backs' runs (real end-gap runs 20%) and are stuffed for no gain or a loss 11.6% of the time (real 23.2%), linebackers making 2.4% of those stuffs (27.7%); wide runs of 1-4 yards end out of bounds 0.1% of the time (real 12.8%) and of 5-9 3.7% (19.4%).
 
@@ -4870,7 +4870,7 @@ Two gaps (`GAPS.md`): high school kickoffs went too far (59.5 yards from the 40 
 
 Points a team game: FBS 28.12 to 28.31, the NFL in 2022 26.31 to 27.01 and in 2023 26.42 to 27.02, high school 22.73 to 23.45, FCS 28.67 to 28.32 (1,000 games); the NFL today 29.05 to 29.09 (its kickoff starts nobody before the ball lands, so only the hang's clock moved).
 
-Left (`GAPS.md`): high school returns are still 3 yards short and its drives after a kickoff 4 to 8 yards short, most of it the breakaway (kickoff return touchdowns 0.002 a team game against MaxPreps' 0.042, "Return breakaways still short"); the returner's fair catch call was sized on the old coverage, so under the NFL's 2023 book he now fair-catches a quarter as often as real (0.009 against 0.034) and at FBS 0.079 against 0.128; under the NFL's kickoff since 2024 the returns already run over real (28.7 against 25.9), so the returner's run-up isn't given there.
+Left (`GAPS.md`): high school returns are still 3 yards short and its drives after a kickoff 4 to 8 yards short, most of it the breakaway (kickoff return touchdowns 0.002 a team game against MaxPreps' 0.042; the college kicking lane of 2026-12-24 built it, below); the returner's fair catch call was sized on the old coverage, so under the NFL's 2023 book he now fair-catches a quarter as often as real (0.009 against 0.034) and at FBS 0.079 against 0.128; under the NFL's kickoff since 2024 the returns already run over real (28.7 against 25.9), so the returner's run-up isn't given there.
 
 ## How separation is made at the catch point: the defender's drive to the ball and the receiver's fight for it (engine gaps item 14, 2026-12-09)
 
@@ -5177,7 +5177,7 @@ The ask: under the NFL's kickoff since 2024 a drive after a score started 12.6 y
 
 Under the 2019 kickoff (`AFM_YEAR=2019`) the two sides' luck now reads +0.105 (+0.16 before), each quarter's within 0.03 of real, and a game's luck 12.00. The rest of the link under today's kickoff isn't traced here (the lane's brief); a drive after a kickoff still starts 10.3 yards better than one after a punt (real 7.4): punts come back too little (below) and kickoffs a little too far by the touchbacks' 35.
 
-**What it moved elsewhere.** The cover men's leave reaches punts and every level's returns: NFL punt returns 8.97 to 8.40 yards (real 9.5) and those of 20 or more 0.046 to 0.038 of punts (0.080); FBS kickoff returns 20.6 to 19.3 (from the 3 to the 9 20.5 to 19.2, real 22.3; from the end zone to the 2 24.9 to 22.8, real 23.8) and punt returns 9.84 to 9.21 (9.5); high school kickoff returns 13.9 to 13.4 (MaxPreps 16.8) and punt returns 10.4 to 9.9. These were short of real in their long returns before ("Return breakaways still short" in `GAPS.md`); the leave takes the coverage's blocked men back into the play, so what is left is the long run itself. The NFL's 2018-23 kickoff: from the goal line 27.1 to 25.1 yards (real 2022 25.1), from the 3 to the 9 20.1 to 19.1 (22.2).
+**What it moved elsewhere.** The cover men's leave reaches punts and every level's returns: NFL punt returns 8.97 to 8.40 yards (real 9.5) and those of 20 or more 0.046 to 0.038 of punts (0.080); FBS kickoff returns 20.6 to 19.3 (from the 3 to the 9 20.5 to 19.2, real 22.3; from the end zone to the 2 24.9 to 22.8, real 23.8) and punt returns 9.84 to 9.21 (9.5); high school kickoff returns 13.9 to 13.4 (MaxPreps 16.8) and punt returns 10.4 to 9.9. These were short of real in their long returns before (built since, "College kicking" below); the leave takes the coverage's blocked men back into the play, so what is left is the long run itself. The NFL's 2018-23 kickoff: from the goal line 27.1 to 25.1 yards (real 2022 25.1), from the 3 to the 9 20.1 to 19.1 (22.2).
 
 ## Punt return men who hold up and run with their man (realism audit item 11, the field position leftovers, 2026-12-10)
 
@@ -5207,7 +5207,7 @@ The ask: after the kickoff field position lane a score still gave the other side
 
 The luck correlation's move is inside its noise on 2,976 games; the gap between the two drive starts is 9.1 yards (real 7.4). What is left on punts: no return is stopped at the catch (the bottom tenth of real returns gain nothing, the engine's 3 to 4 yards), and punts land inside the 20 42% of the time (real 39%).
 
-**Kickoffs, traced and stopped.** Kickoff returns are at real on average (26.5 yards) but bunch in the middle (21 to 31 yards from the 25th to the 75th percentile, real 22 to 29) and lack the long ones (40+ 2.2%, real 4.2%). Since the kickoff field position lane a cover man leaves a block in space once the returner is past the line and 3 yards to his side (`update_blocks`, `SPACE_BLOCK_LEAVE`); on a return the line is the catch, so he walks off any block, a sealed one too, the moment the returner steps up, the wall barely counts and the coverage converges before a seam can open. Two tries on the NFL test league, both stopped: the leave read only once the returner is within 5 or 10 yards of the cover man (31.3 and 30.8 yards, 40+ 10.7% and 9.3%), and also when the cover man is winning his block (30.9 to 31.5). Without any leave they go 31.6. So the blocks are the cause: held, a return blocker seals nearly every cover man under the NFL's setup zone, where real cover men get past the blocks and stop the returner about the 29, in front of the return team's own line. The fix is the block in space on kick units, its own lane (`GAPS.md`, "Kickoff return blocks are sealed or worthless"). `match_check nfl` prints both returns' quantiles against real now.
+**Kickoffs, traced and stopped.** Kickoff returns are at real on average (26.5 yards) but bunch in the middle (21 to 31 yards from the 25th to the 75th percentile, real 22 to 29) and lack the long ones (40+ 2.2%, real 4.2%). Since the kickoff field position lane a cover man leaves a block in space once the returner is past the line and 3 yards to his side (`update_blocks`, `SPACE_BLOCK_LEAVE`); on a return the line is the catch, so he walks off any block, a sealed one too, the moment the returner steps up, the wall barely counts and the coverage converges before a seam can open. Two tries on the NFL test league, both stopped: the leave read only once the returner is within 5 or 10 yards of the cover man (31.3 and 30.8 yards, 40+ 10.7% and 9.3%), and also when the cover man is winning his block (30.9 to 31.5). Without any leave they go 31.6. So the blocks are the cause: held, a return blocker seals nearly every cover man under the NFL's setup zone, where real cover men get past the blocks and stop the returner about the 29, in front of the return team's own line. The fix is the block in space on kick units, its own lane (`GAPS.md`, "Kickoff return blocks are a cycle, and a block from behind is never called"). `match_check nfl` prints both returns' quantiles against real now.
 ## The rest of the two sides' link, traced (realism audit item 11, 2026-12-10)
 
 The ask: after the kickoff lane the two sides' luck in an NFL game still moves together, so a game holds too little luck. Trace only, no fix; two attempts. Over main b2cdf22, `match_check nfl 2976 1` reads +0.205 (a game's luck 11.47, one side's 9.09). The real one, read the same way on nflverse's 2018-2025 regular seasons with each season's offense and defense, is +0.054. It is +0.051 in 2024-2025 alone (544 games), so the 2024 kickoff didn't lift the real link: the drive start after a kickoff that is still 2.9 yards too good against a punt's (10.2 yards better, real 7.4) can only be a small part.
@@ -5612,7 +5612,7 @@ The ask: with the contact in space fixed (above), size the return battle again: 
 The real NFL rows are nflverse's 2025 regular season (returns from the catch; accepted fouls a team game: kickoffs' holding 0.232 and blocks in the back 0.031, punts' blocks in the back with blindside blocks 0.053); FBS from `college_plays.json`, high school from `hs_special_teams.json`. The college and high school punt and battle ranges are three arms of build 1.
 
 **What it found.**
-- Under the NFL's setup zone the battle works. Holds and blocks in the back come from where real ones come from (a beaten blocker grabbing, a blocker behind his man throwing it), drives after a kickoff start at real, and punt returns and their blocks in the back are at real. At one size for both kinds kickoff holding runs twice real at today's grab (`RET_GRAB_KICKOFF`) and kickoff blocks in the back a third of real (about 10 times the scrimmage habit would fit them), so both need sizing by kind. The middle still runs a yard long and the top short, as in "Return breakaways still short" (`GAPS.md`).
+- Under the NFL's setup zone the battle works. Holds and blocks in the back come from where real ones come from (a beaten blocker grabbing, a blocker behind his man throwing it), drives after a kickoff start at real, and punt returns and their blocks in the back are at real. At one size for both kinds kickoff holding runs twice real at today's grab (`RET_GRAB_KICKOFF`) and kickoff blocks in the back a third of real (about 10 times the scrimmage habit would fit them), so both need sizing by kind. The middle still runs a yard long and the top short, as it did before.
 - College and high school kickoffs fall: FBS 19.7 to 17.4, high school 13.7 to 12.5. The rule alone, on main's cycle, takes FBS to 18.4 and flags 6.7% of its returns: main's college returns lean on blocks from behind that are illegal and never called. No arm of the battle kept FBS: without its whiffs beaten 17.7, without its leaves beaten 18.6, with nothing beaten 18.9, with the run block's start in place of the fit 18.9 (and NFL returns 29.0).
 - The contact is not the cause now. Under the battle a try to land a return block whiffs 15.4% at the NFL and 13.9% at FBS (main 16.1% and 14.9%), and 59% to 62% of kickoff tries read set. What differs is how many cover men the wall reaches: 10.7 return blocks start an NFL kickoff return under the setup zone, 6.6 an FBS one (main's cycle 42 and 21, mostly the same men again). At both levels they start from the side (the blocker 67 to 69 degrees off the man's line to the ball on average), so the man is ahead and sheds it in about half a second.
 - What is left is the old-style wall (FBS, FCS, high school and the NFL's books before 2024; not tried). Each return man stands at rest at his depth when the ball is caught, at most 2 yards in front of the first cover man (`WALL_FRONT`), takes the cover man in his lane counted from the outside, and sets on that man's line to the ball while the man comes down his lane at full speed (`kicking.rs`, `run_return`, `block_man`). Real front lines drop with the coverage during the hang, turn and fit on their man from in front, and wall him off the return's designed lane (middle, left or right), which the returner runs to. Main's leave-and-grab cycle hides it: the blocker who lost his man lands on him again from behind.
@@ -6890,3 +6890,63 @@ Why this size: a room that has quit on its coach is rare and real football doesn
 | Portal entries; head coaches changed (college, NFL) | 5,592; 191, 8 | 5,379; 152, 4 |
 
 Records grow no more lopsided: a losing team's room averages about -0.13, worth about 0.15 points a game, under a twentieth of a win over a season. One world and one season, so the stories, the portal and the coaching changes are within what another draw of results moves; the losing rooms run a little lower, which may be why more stories opened.
+
+## College kicking (2026-12-24)
+
+Five gaps from the last college pass, one lane: punts came back half the time, extra points and field goals were missed and blocked too often, and kickoffs almost never went the distance. Measured on world 661's own FBS teams in October (1,600 games, `AFM_KICKS=1 match_check fbs` with `AFM_AB_WORLD`) and on the NFL, high school and FCS test leagues, against cfbfastR 2022-25 (`data/real-world/college_kicks.json`), nflverse 2021-25 and MaxPreps' 2026 teams. Every size is proposed, not confirmed.
+
+**What was wrong**
+
+- **Every punt was fielded.** The returner caught every punt that came down outside his 10, however far he had to run, and no punt ever went out of bounds. The coverage was a formula, not men running.
+- **The coverage stood in the wrong places.** The three-man shield ran down the right, the left side was one man deep, and nobody stayed back. The men who had rushed the punter were also blocking for the returner 40 yards away.
+- **Nothing was stopped at the catch.** A returner always signalled with a man within 1.5 yards and hardly ever past 5.
+- **Long field goals came off too low.** The launch fell 0.37 degrees a yard, so tries from 45 yards on were blocked four times as often as real ones. A kick was also read from the middle of the field, wherever the ball lay, and a college leg paid for its accuracy on the pros' slope.
+- **A world's kicks were blocked twice as often as the test league's.** The snapper was read against his level's typical long snapper, not his own league's, and a world's snappers are lighter.
+- **The kickoff wall had no lane.** The return wall stood spread evenly behind men already past it, so there was no seam to run to.
+
+**What it does now**
+
+- The returner stands where this punter's usual punt comes down and fields what he can get under in the ball's hang. The rest bounces, dies, goes out or into the end zone, and he may pick a bouncing one up when the cover men are far enough off.
+- Every cover man is where his own sprint, his jam and his release leave him when the ball comes down. He runs a lane across the whole field, with a safety and the punter behind.
+- Each punt sends part of the return team after the punter, and those men hold nobody up.
+- The fair catch reads the nearest cover man's distance on a curve, with the returner's judgment and risk.
+- A punter's distance, hang, line, shanks and pins follow his Punt Power, Punt Placement and Composure, and below the NFL some staffs roll him out.
+- A place kick rises at a height that falls 0.16 degrees a yard, from the hash the ball lies on, and the snapper is read against his own league's (`LeagueMen::snapper_at`).
+- A kickoff return has a lane, up the middle or 12 yards to a side. Each blocker fits a man from in front on the lane's side, and the returner runs to it for 25 yards.
+
+The mechanics with their numbers are in `docs/reference/how-it-works/match-engine.md`, "Kicking".
+
+**Before and after** (the same games on main without the lane and with it)
+
+| World 661's FBS teams | Before | After | Real |
+|---|---|---|---|
+| Punts returned | 49.8% | 34.4% | about 32% (22% in the play text) |
+| Fair caught | 30.7% | 28.2% | 31.2% |
+| Downed or dead | 12.9% | 23.4% | 24 to 33% |
+| Out of bounds | 0 | 6.4% | 6.8% |
+| Touchbacks | 3.5% | 4.6% | 5.8% |
+| Gross and net yards | 43.6, 36.4 | 43.3, 39.2 | 42.8, 39.6 |
+| Yards a punt return | 13.0 | 9.0 | 8.4 |
+| Punt returns of 20 or more, 40 or more | 15.6%, 4.1% | 6.8%, 2.2% | 11.6%, 2.6% |
+| Extra points made (blocked) | 95.4% (1.1%) | 97.1% (1.2%) | 98.0% (0.5%) |
+| Field goals made (blocked) | 75.1% (5.4%) | 79.1% (2.9%) | 76.0% (2.4%) |
+| Blocked from 45 to 49, from 50 on | 11.2%, 18.0% | 4.8%, 7.6% | 3.4%, 3.1% |
+| Yards a kickoff return | 16.8 | 21.4 | 19.2 (2025: 20.4) |
+| Kickoff returns of 30 or more, 40 or more | 3.6%, 1.1% | 14.2%, 4.0% | 11.9%, 3.9% |
+| Kickoff return touchdowns, 100 returns | 0.14 | 0.65 | 0.54 |
+| Points a team game | 24.7 | 24.9 | 27.0 |
+
+| Other levels | Before | After | Real |
+|---|---|---|---|
+| NFL punts: gross, net | 46.8, 41.4 | 46.5, 40.4 | 47.0, 41.5 |
+| NFL returned, out of bounds | 39.7%, 0 | 38.6%, 7.5% | 40.8%, 10.1% |
+| NFL yards a punt return, 40 or more | 10.8, 2.8% | 11.7, 1.5% | 9.9, 2.0% |
+| NFL extra points and field goals | 94.7%, 85.2% | 94.7%, 85.0% | 95.1%, 85.3% |
+| High school punts: yards, returned | 37.2, 59.0% | 33.1, 39.0% | 32.4, about 38% |
+| High school yards a kickoff return | 11.7 | 17.7 | 16.8 |
+| High school field goals blocked | 12.0% | 4.1% | no count |
+| FCS returned, net yards | 56.1%, 34.8 | 38.5%, 38.2 | no count |
+
+Real FBS counts read the play text, which leaves out returns of no yards the box scores keep, hence the two numbers for punts returned.
+
+**What is left.** FBS field goals from 45 yards on and extra points are still blocked about twice as often as real. FBS punt returns of 20 to 39 yards are short and NFL punt returns run about two yards long, most of them stopped at 7 to 14 yards. About 3% of college punts are muffed, sized on the NFL's rate.

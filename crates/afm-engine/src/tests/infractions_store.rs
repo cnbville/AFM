@@ -216,7 +216,7 @@ fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
     assert!(found.iter().all(|c| c.yours && c.forum == Forum::Rules(Body::Ncaa)));
     // No flat cost to your standing: a case costs what it finds.
     assert_eq!(w.your_coach().unwrap().reputation, rep0);
-    assert_eq!(inf::suspensions(&w, 2027).len(), suspended);
+    assert_eq!(inf::suspension::of_season(&w, 2027).len(), suspended);
 }
 
 /// C15's paid exits: only the premium a collective puts on his NIL deal
@@ -416,7 +416,7 @@ fn an_older_file_moves_into_the_store() {
     let old = inf::booster_cases(&w, j).next().unwrap();
     assert_eq!((old.scholarships(), old.postseason_years(), old.dollars(&w)), (13, 1, 200_000.0));
     assert_eq!(inf::your_practice_cases(&w).count(), 1);
-    assert_eq!(inf::suspensions(&w, w.dates.season).len(), 1);
+    assert_eq!(inf::suspension::of_season(&w, w.dates.season).len(), 1);
     // Both old payments move into the store, hidden.
     let hidden: Vec<f64> =
         inf::hidden(&w, Org::Program(j), RuleId::RecruitInducement).map(|(_, a)| a.dollars).collect();

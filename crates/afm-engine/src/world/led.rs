@@ -21,6 +21,7 @@
 
 use super::World;
 use super::coach::{Employer, Role, TitleKind};
+use super::infractions::suspension;
 use super::season::TeamResult;
 use crate::calendar::{Date, Level};
 
@@ -32,8 +33,8 @@ pub struct Led {
     pub at: Employer,
     pub season: i32,
     pub date: Date,
-    /// None when the staff coached it together (a high school with no
-    /// coordinator on its books).
+    /// None when he is no coach of the world: your own high school's
+    /// teacher (`HsAssistant::led`).
     pub coach: Option<usize>,
     pub out: Option<usize>,
     pub games: Tally,
@@ -158,7 +159,7 @@ pub(crate) fn chair(w: &World, e: Employer) -> Option<usize> {
         Employer::College(p) => {
             let prog = w.programs.get(p)?;
             match prog.sideline {
-                Some(i) if !stands_in(w, p, i) => Some(i),
+                Some(i) if !suspension::stands_in(w, p, i) => Some(i),
                 _ => prog.head_coach,
             }
         }
@@ -169,15 +170,6 @@ pub(crate) fn chair(w: &World, e: Employer) -> Option<usize> {
         Employer::HighSchool(h) => w.high_schools.get(h)?.coach,
         Employer::Other(_) => None,
     }
-}
-
-/// Whether the coach on a college's sideline has its games only while its
-/// head coach is suspended.
-fn stands_in(w: &World, p: usize, i: usize) -> bool {
-    w.programs[p].head_coach.is_some_and(|h| h != i)
-        && super::infractions::suspensions(w, w.dates.season)
-            .iter()
-            .any(|s| s.2 == p && s.3 == Some(i) && w.today < super::infractions::back_on(w.dates.season, s.4))
 }
 
 /// The head coach suspended from a team's games today and the man who has
@@ -216,7 +208,9 @@ pub(crate) struct Out {
 pub(crate) fn kickoff(w: &World, level: Level) -> Vec<Out> {
     let mut teams: Vec<Employer> = match level {
         Level::College => {
-            super::infractions::suspensions(w, w.dates.season).iter().map(|s| Employer::College(s.2)).collect()
+            // A conference's leaves the games on his record (Michigan, 2023).
+            let his = |s: &&suspension::Sits| s.by != suspension::By::Conference;
+            suspension::today(w).iter().filter(his).map(|s| Employer::College(s.at)).collect()
         }
         _ => {
             let held = w.infractions.held.coaches.iter().filter_map(|x| w.coaches.get(x.coach)?.job);
@@ -249,14 +243,37 @@ pub(crate) fn kickoff(w: &World, level: Level) -> Vec<Out> {
 
 /// The day's games are over: each one a stand-in led goes on his record.
 pub(crate) fn played(w: &mut World, out: Vec<Out>) {
-    for o in out {
+    for mut o in out {
         let Some((season, now)) = so_far(w, o.at) else { continue };
         let games = now.less(o.before);
         if games.games() > 0 {
+            if let (None, Employer::HighSchool(h)) = (o.stand_in, o.at) {
+                o.stand_in = assistant(w, h, games);
+            }
             let date = w.today;
             keep(w, Led { at: o.at, season, date, coach: o.stand_in, out: Some(o.head), games });
         }
     }
+}
+
+/// The man who led a high school's games with its head coach out and no
+/// coordinator on its books: the assistant who did steps up into the empty
+/// chair. At your school the chair is yours to fill: the teacher who has
+/// been on your staff longest keeps the games on his own record.
+fn assistant(w: &mut World, h: usize, games: Tally) -> Option<usize> {
+    if w.seat_school() == Some(h) {
+        super::hs_assistants::led(w, games.wins, games.losses);
+        return None;
+    }
+    let school = &w.high_schools[h];
+    let role = match (school.oc, school.dc) {
+        (None, _) => Role::OffensiveCoordinator,
+        (_, None) => Role::DefensiveCoordinator,
+        // Both away on leave.
+        _ => return None,
+    };
+    let age = w.rng.int(24, 60) as u32;
+    Some(super::staff::new_hs_coordinator(w, h, role, age))
 }
 
 /// Puts games on a man's record and on the store.

@@ -27,7 +27,9 @@ use afm_engine::world::folk::scene::Kind as Meet;
 use afm_engine::world::ground::{staff as ground_staff, week};
 use afm_engine::world::infractions::case::{self, Stage};
 use afm_engine::world::infractions::office::{self, Backing, Plan};
-use afm_engine::world::infractions::{self as inf, Case, Channel, Lead, Org, Party, Penalty, Verdict, knowers, yours};
+use afm_engine::world::infractions::{
+    self as inf, Case, Channel, Lead, Org, Party, Penalty, Verdict, knowers, suspension, yours,
+};
 use afm_engine::world::people::{Staffer, Who};
 use serde_json::{Value, json};
 
@@ -431,14 +433,20 @@ fn limits(w: &World, j: usize) -> Vec<Value> {
                     );
                 }
                 // The man's own: shown while he is the head coach here.
-                Penalty::Suspension { season, games, coach, .. }
-                    if season >= w.year && coach.is_none_or(|c| w.programs[j].head_coach == Some(c)) =>
+                Penalty::Suspension { season, games, served, by, coach, .. }
+                    if suspension::holds(w, c, p) && coach.is_none_or(|c| w.programs[j].head_coach == Some(c)) =>
                 {
-                    add(
-                        format!("The head coach sits {}", noun(games as usize, "game", "games")),
-                        format!("the {season} season"),
-                        "The interim runs the sideline.",
-                    );
+                    let what = match games {
+                        suspension::UNTIL_HE_ANSWERS => "The head coach sits until he answers".to_string(),
+                        _ => format!("The head coach sits {}", noun(games as usize, "game", "games")),
+                    };
+                    let whose = match by {
+                        suspension::By::Ruling => "",
+                        suspension::By::School => "The school's own call. ",
+                        suspension::By::Conference => "The conference's call. ",
+                    };
+                    let sat = if served > 0 { format!("{served} served so far. ") } else { String::new() };
+                    add(what, format!("the {season} season"), &format!("{whose}{sat}The interim runs the sideline."));
                 }
                 _ => {}
             }

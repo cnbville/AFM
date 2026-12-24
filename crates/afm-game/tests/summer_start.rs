@@ -95,6 +95,7 @@ fn the_first_summer_morning() {
     assert_eq!(st["seat"]["role"], "Interim head coach", "{}", st["seat"]);
     let me = g.world.as_ref().unwrap().career.as_ref().unwrap().coach;
     for (cmd, args) in [
+        ("dashboard", json!({})),
         ("market", json!({})),
         ("career_page", json!({})),
         ("life_page", json!({})),

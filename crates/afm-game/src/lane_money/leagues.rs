@@ -330,7 +330,7 @@ pub(crate) fn team(w: &World, fr: usize) -> Result<Value, String> {
         "games": games,
         "upcoming": upcoming,
         "record": record,
-        "pay": o::salary(fr, afm_engine::world::coach::Role::HeadCoach, year).round(),
+        "pay": afm_engine::world::staff::other_league_head(fr, year).round(),
     }))
 }
 
