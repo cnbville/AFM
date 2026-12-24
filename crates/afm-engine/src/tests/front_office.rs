@@ -536,9 +536,12 @@ fn a_hurt_man_you_release_in_season_is_owed_a_settlement() {
         (y.guaranteed, y.injury) = (0.0, 0.0);
     }
     let base = c.contract.as_ref().unwrap().year(year).unwrap().base;
+    // The morning's payroll first: a check is one of the season's weeks.
+    let today = w.today;
+    pro::pay::day(&mut w, today);
     let (owed, weeks) = nfl::settlement_due(&w, i).unwrap();
     assert_eq!(weeks, 4);
-    assert!((owed - base * 4.0 / w.rules.nfl_games as f64).abs() < 1.0, "{owed} of {base}");
+    assert!((owed - base * 4.0 / w.dates.nfl_weeks.len() as f64).abs() < 1.0, "{owed} of {base}");
     assert!(roster::to_squad_words(&w, id).is_err(), "a hurt man went to the squad");
     let dead = w.clubs[t].dead_in(year);
     let (now, _) = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap().dead_if_cut(year, w.today, true);

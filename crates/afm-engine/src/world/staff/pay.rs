@@ -256,7 +256,7 @@ pub(crate) fn heat_place(w: &World, c: usize) -> Option<f64> {
             hotter += 1;
         }
     }
-    (n > 0).then(|| hotter as f64 / n as f64)
+    (n > 0).then_some(hotter as f64 / n as f64)
 }
 
 /// His market read on his rung, if he has one.

@@ -1453,20 +1453,53 @@ pub fn need(team: &Team, pos: Position) -> f64 {
 /// [`need`] against another line: the draft reads each position's own
 /// (`league::starter_lines`).
 pub fn need_at(team: &Team, pos: Position, line: f64) -> f64 {
-    let Some((rating, age)) = team.weakest_starter(pos) else {
-        return 0.0;
-    };
+    need_planned(team, pos, line, 0)
+}
+
+/// [`need_at`] once a club has drafted `planned` men at the position in this
+/// draft: each is its plan for a starting job there, an empty one first and
+/// then the weakest starter's, so the need is read against the weakest
+/// starter it still has no plan for. With a plan for every starting job its
+/// need there is only for depth, the least a need reads (a club that took its
+/// quarterback of the future doesn't take another: 12 clubs' drafts in 830
+/// took two, none in rounds 1-3, nflverse 2000-2025).
+pub fn need_planned(team: &Team, pos: Position, line: f64, planned: usize) -> f64 {
+    let held = team.roster_ratings(pos);
+    let starters = depth_slots(pos).starters;
+    // A starting job with nobody in it is the biggest hole a club can have:
+    // the weakest of the men it has is not that job's starter (a club with
+    // one tackle needs the other one; with no quarterback, one).
+    let empty = starters.saturating_sub(held.len());
+    if planned < empty {
+        return NEED_CAP;
+    }
     if pos == Position::QB {
         // A team with a young franchise quarterback doesn't spend a high pick on another.
         if let Some(best) = team.depth[Position::QB.index()].iter().max_by(|a, b| a.rating.total_cmp(&b.rating))
-            && best.rating >= 82.0
+            && best.rating >= FRANCHISE_QB
             && best.age <= 30
         {
-            return -8.0;
+            return FRANCHISE_NEED;
         }
     }
-    clamp((line - rating) / 2.5, -1.5, 3.0) + if age >= 31 { 1.0 } else { 0.0 }
+    let unplanned = starters.min(held.len()).saturating_sub(planned - empty);
+    if unplanned == 0 {
+        return NEED_FLOOR;
+    }
+    let (rating, age) = held[unplanned - 1];
+    clamp((line - rating) / 2.5, NEED_FLOOR, NEED_CAP) + if age >= 31 { 1.0 } else { 0.0 }
 }
+
+/// A young franchise quarterback's mark (82, 30 or younger) and the need a
+/// club with one reads at quarterback.
+pub const FRANCHISE_QB: f64 = 82.0;
+pub const FRANCHISE_NEED: f64 = -8.0;
+
+/// The least a need reads from the depth chart: no starting job to fill.
+pub const NEED_FLOOR: f64 = -1.5;
+
+/// The most a weak starter adds to a club's need at his position.
+pub const NEED_CAP: f64 = 3.0;
 
 /// A class player who signed with a pro team.
 struct Signing {
