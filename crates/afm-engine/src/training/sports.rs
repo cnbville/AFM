@@ -173,7 +173,15 @@ pub fn ratio_now(s: Sports, block: Block, d: Date) -> Option<(Sport, [f64; FAMIL
 
 // --- The decision ------------------------------------------------------------------------
 
-/// How likely he is to play each sport as he is today.
+/// How likely he is to play each sport as he is today (sizes proposed, not
+/// confirmed; set with `sports_check` on seed 829's boys). Together they
+/// keep the share of boys with another sport where it was (about 47%) and
+/// split it as the NFHS's 2024-25 boys do: outdoor track 644,235,
+/// basketball 540,704, baseball 472,598 and wrestling 300,214. The old
+/// listing was cut for grown men's ratings, so 38% of boys played baseball
+/// and one in 300 basketball or wrestled. The better athletes play more:
+/// about 7 in 10 rated recruits, half the backs and receivers among them
+/// at track (Texas's FBS signees of 2022-24, 66.5% and 55%).
 #[derive(Clone, Copy, Debug)]
 struct Odds {
     basketball: f64,
@@ -185,45 +193,43 @@ struct Odds {
 
 fn odds(p: &Player) -> Odds {
     let a = &p.attributes;
-    let body = crate::body::body_now(p);
+    let height = crate::body::body_now(p).height;
     use Position::*;
     let pos = p.position;
-    // A rating's pull around a high schooler's middle.
-    let pull = |x: f64, mid: f64, per: f64| clamp(1.0 + per * (x - mid), 0.2, 1.8);
-    let mix = 0.9 * a.get(Attr::Speed) + 0.1 * a.get(Attr::Acceleration);
-    // Length for his age and feet: the bigger men play less.
-    let long = clamp(1.0 + 0.25 * (body.height - 70.5), 0.1, 3.0) * pull(a.get(Attr::Agility), 55.0, 0.02);
+    // A rating's pull around the middle high school football player's.
+    let pull = |x: Attr, mid: f64, per: f64, top: f64| clamp(1.0 + per * (a.get(x) - mid), 0.2, top);
+    // Length and feet.
     let basketball = match pos {
-        QB | WR | TE => 0.17,
-        CB | S | RB | EDGE | LB => 0.11,
-        OT => 0.06,
-        DT | IOL => 0.02,
-        K | P | LS => 0.05,
-    } * long;
+        QB | WR | TE => 0.15,
+        DT | IOL | K | P | LS => 0.05,
+        _ => 0.11,
+    } * clamp(1.0 + 0.22 * (height - 70.0), 0.1, 2.2)
+        * pull(Attr::Agility, 41.0, 0.02, 1.5);
     let wrestling = match pos {
-        LB | RB | DT | IOL => 0.17,
-        EDGE | OT | S => 0.10,
+        LB | RB | DT | IOL => 0.14,
+        EDGE | OT | S => 0.09,
         TE | CB | QB | WR => 0.05,
         K | P | LS => 0.04,
-    } * pull(a.get(Attr::Strength), 50.0, 0.02);
-    // The faster he is the likelier he runs (S6a; proposed, not confirmed).
+    } * pull(Attr::Strength, 28.0, 0.02, 1.5);
+    // The faster he is the likelier he runs (S6a).
+    let mix = 0.9 * a.get(Attr::Speed) + 0.1 * a.get(Attr::Acceleration);
     let sprints = match pos {
-        WR | CB | RB | S => 0.45,
-        QB | TE | LB | EDGE => 0.18,
+        WR | CB | RB | S => 0.32,
+        QB | TE | LB | EDGE => 0.17,
         DT | OT | IOL => 0.04,
-        K | P | LS => 0.05,
-    } * clamp(0.5 + 0.035 * (mix - 62.0), 0.2, 1.6);
+        K | P | LS => 0.08,
+    } * clamp(0.6 + 0.035 * (mix - 38.0), 0.2, 1.8);
     let throws = match pos {
-        DT | OT | IOL => 0.17,
+        DT | OT | IOL => 0.19,
         EDGE | TE | LB => 0.04,
         _ => 0.0,
-    } * pull(a.get(Attr::Strength), 50.0, 0.02);
+    } * pull(Attr::Strength, 28.0, 0.035, 2.0);
     let baseball = match pos {
-        QB => 0.22,
+        QB => 0.27,
+        DT | OT | IOL => 0.09,
         K | P | LS => 0.15,
-        DT | OT | IOL => 0.08,
-        _ => 0.14,
-    } * pull(a.get(Attr::ArmStrength), 45.0, 0.01);
+        _ => 0.16,
+    } * pull(Attr::ArmStrength, 21.0, 0.015, 1.6);
     Odds { basketball, wrestling, sprints, throws, baseball }
 }
 
@@ -282,14 +288,16 @@ pub(crate) fn summer(w: &mut World) {
 /// (`listed_before`) keeps the rest, beside it: his winter sport, baseball
 /// when he has no meet times, the shot for a big man listed at track. One
 /// listed at track who has been through a high school spring with no meet
-/// time never ran, so he doesn't.
+/// time never ran, so he doesn't. One whose first spring is still ahead has
+/// shown nothing of the seasons he has free, so those are drawn as a new
+/// boy's; the others look at theirs in July (`summer`).
 pub(crate) fn after_load(w: &mut World) {
     if w.people.iter().any(|p| p.sports.decided()) {
         return;
     }
     use crate::world::times::{At, track_dates};
     use rayon::prelude::*;
-    let today = w.today;
+    let (today, seed) = (w.today, w.options.seed);
     let ran = |id: u32| w.times.of(id).iter().any(|t| matches!(t.at, At::Meet | At::StateMeet));
     // The last spring whose meets are over.
     let last = if today > track_dates(today.year()).2 { today.year() } else { today.year() - 1 };
@@ -312,7 +320,14 @@ pub(crate) fn after_load(w: &mut World) {
                     x => x.filter(|s| !s.winter()),
                 }
             };
-            Sports::of(listed.filter(|s| s.winter()), spring)
+            let winter = listed.filter(|s| s.winter());
+            if p.stage == Stage::HighSchool && last < p.class_of - 3 {
+                return Sports::of(
+                    winter.or_else(|| winter_of(&p.player, seed)),
+                    spring.or_else(|| spring_of(&p.player, seed)),
+                );
+            }
+            Sports::of(winter, spring)
         })
         .collect();
     for (p, s) in w.people.iter_mut().zip(decided) {

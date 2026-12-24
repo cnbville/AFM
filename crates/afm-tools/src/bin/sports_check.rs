@@ -56,41 +56,6 @@ fn main() {
     } else {
         afm_engine::save::read_world(Path::new(first)).expect("read the world file")
     };
-    // TMPDUMP
-    if let Ok(f) = std::env::var("AFM_DUMP") {
-        use afm_engine::Attr;
-        let mut o = String::from("id,pos,class,stars,ht,wt,spd,acc,agi,str,arm,jump,ran,college\n");
-        for p in w.people.iter().filter(|p| p.stage == Stage::HighSchool) {
-            let b = afm_engine::body::body_now(&p.player);
-            let g = |x: Attr| p.player.attributes.get(x);
-            let ran: Vec<String> = w
-                .times
-                .of(p.player.id)
-                .iter()
-                .filter(|t| matches!(t.at, At::Meet | At::StateMeet) && t.event == Event::M100)
-                .map(|t| t.date.year().to_string())
-                .collect();
-            o += &format!(
-                "{},{},{},{},{:.1},{:.0},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{},{}\n",
-                p.player.id,
-                p.player.position.name(),
-                p.class_of,
-                p.stars,
-                b.height,
-                b.weight,
-                g(Attr::Speed),
-                g(Attr::Acceleration),
-                g(Attr::Agility),
-                g(Attr::Strength),
-                g(Attr::ArmStrength),
-                g(Attr::Jumping),
-                ran.join(" "),
-                p.cal.offers.len()
-            );
-        }
-        std::fs::write(f, o).unwrap();
-        return;
-    }
     if a.get(1).is_some_and(|x| x == "draw") {
         let seed = w.options.seed;
         for p in w.people.iter_mut().filter(|p| p.stage == Stage::HighSchool) {

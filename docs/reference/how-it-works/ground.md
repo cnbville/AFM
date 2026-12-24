@@ -28,7 +28,7 @@ National recruiting lane NR3 (your coaching tree calls from anywhere, grows and 
 
 National recruiting lane NR2 (the national power schools: the crowd, the spring stop, word to its kids' homes) checked over main 3d16f8c on 2026-12-10, before it merged.
 
-The screens' class names (Ground's own `grd-`, the people pages' `gpe-`, so game day's `gd-` and the game pages' `gp-` no longer style them) checked over main eb67865 on 2026-12-11 (thread "Stop screens sharing style names"), before it merged.
+The screens' class names (Ground's own `grd-`, the people pages' `gpe-`, so game day's `gd-` and the game pages' `gp-` no longer style them) checked over main eb67865 on 2026-12-11 (thread "Stop screens sharing style names"), before it merged. The projection's other sport read from the one decision (`training/sports.rs`) checked over main c291825 on 2026-12-24, before it merged.
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`, `app/`, `data/` or `tools/`. Ground's spec is `docs/design/ground.md`; each lane adds its section here.
 

@@ -36,7 +36,7 @@ Whose choice a signing was read on his real offers, a usage promise's doubt in a
 
 A cadet graduates in four years: a service academy's clock is its own four years in school (`eligibility::clock_last`, `cadet`), built over main 903c302 on 2026-12-22, before it merged.
 
-Commitments that break all year (`word_bar`, `reopen`, `tells_him`, `outgrown`; `Sent::ahead`, the spring class plan on the coming season's roles) built over main 73e52df on 2026-12-23, before it merged.
+Commitments that break all year (`word_bar`, `reopen`, `tells_him`, `outgrown`; `Sent::ahead`, the spring class plan on the coming season's roles) built over main 73e52df on 2026-12-23, before it merged. Spring track's runners read from the one other-sport decision (`training/sports.rs`) checked over main c291825 on 2026-12-24, before it merged.
 
 A cadet's leaving in his first two years counted once: the portal's share comes out of the academy's own total (2026-12-22, over main e105be9, before it merged).
 

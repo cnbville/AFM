@@ -3,6 +3,7 @@
 //! he plays he keeps, an athlete keeps the sport he came from, and a file
 //! from before takes what it had already shown.
 
+use crate::attributes::Attr;
 use crate::calendar::Date;
 use crate::training::sports::{self, Sport, Sports};
 use crate::world::times::{self, At, Event, Time, Timed};
@@ -115,6 +116,13 @@ fn an_old_file_keeps_what_it_had_shown() {
     let kids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).collect();
     for (k, &i) in kids.iter().enumerate() {
         w.people[i].sports = Sports::default();
+        // Every other boy strong enough that the old listing had wrestlers.
+        if k % 2 == 0 {
+            let him = &mut w.people[i].player;
+            him.body.weight = 205.0;
+            him.attributes.set(Attr::Strength, 62.0);
+            him.attributes.set(Attr::Speed, 55.0);
+        }
         if k % 3 == 0 {
             let time =
                 Time { event: Event::M100, timed: Timed::Fat, secs: 11.4, date: day.add(-30), at: At::Meet, lb: 180 };
