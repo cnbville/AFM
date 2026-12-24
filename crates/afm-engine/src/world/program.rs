@@ -353,6 +353,10 @@ pub struct Submitted {
     /// The men (ids) named as out for the season: they take no place under
     /// the limit and can't play again until the next one.
     pub exempt: Vec<u32>,
+    /// The men whose careers an injury ended after it was handed in
+    /// (`career_end`): their places open the next season.
+    #[serde(default)]
+    pub held: Vec<u32>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
