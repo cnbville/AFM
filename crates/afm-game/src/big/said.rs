@@ -1221,7 +1221,13 @@ pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
         if cases.is_empty() { String::new() } else { format!(" You'd take over this too: {}", cases.join(" ")) };
     said(
         format!("Take the {} job at {}?", afm_engine::text::lower(o.role.name()), market::employer_name(w, o.employer)),
-        format!("You leave your job today, and every other offer on the table goes.{cases}"),
+        match market::starts_on(w, o.employer, o.role) {
+            Some(d) => format!(
+                "You finish the school year first and start on {}. Every other offer on the table goes.{cases}",
+                date_text(d)
+            ),
+            None => format!("You leave your job today, and every other offer on the table goes.{cases}"),
+        },
         format!("{} a year for {}.", money(o.pay), noun(o.years as usize, "year", "years")),
         FINAL,
         "Take the job",

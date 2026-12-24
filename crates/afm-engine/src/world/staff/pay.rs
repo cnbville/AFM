@@ -483,4 +483,5 @@ pub(crate) fn nfl_kept(w: &mut World, c: usize, last_share: f64, over: Option<f6
     } else if k.through < year {
         w.coaches[c].contract = Some(Contract { through: year + 2, ..k });
     }
+    crate::world::folk::boss_moments::deal_moved(w, c, k);
 }
