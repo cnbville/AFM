@@ -61,6 +61,9 @@ fn main() {
             _ if t == y.veterans_report.add(14) => "two weeks of camp",
             _ if t == y.cutdown.date => "cutdown day",
             _ if t == y.nfl_kickoff => "opening day",
+            // Every contract counts from the first game, and every club is
+            // under the cap by that night.
+            _ if t == y.nfl_kickoff.add(1) => "the day after",
             _ if y.nfl_weeks.get(8).is_some_and(|&g| t == g) => "week 9",
             _ => "",
         };
@@ -202,14 +205,16 @@ fn clubs(w: &World) {
         .filter(|x| x.0 >= 72.0)
         .map(|x| x.2)
         .collect();
-    for &t in most.iter().take(3) {
+    let least = most.iter().rev().take(2).filter(|&&t| pro::cap_room(w, t, year) < 0.0).map(|&t| (t, "over the cap"));
+    let shown: Vec<(usize, &str)> = most.iter().take(3).map(|&t| (t, "most room")).chain(least).collect();
+    for (t, which) in shown {
         let mut why = [0; 5];
         for x in free.iter().flatten().filter(|x| x.0 == t) {
             why[x.1] += 1;
         }
         let paid = |y: i32| w.clubs[t].cash.iter().filter(|x| x.0 == y).map(|x| x.1).sum::<f64>() / money::price_cap(y);
         println!(
-            "  most room: {} {:.0}% ({:?}, {} men, paid {:.0}%, {:.0}%, {:.0}% of the last three caps): {} no place, {} price, {} no use, {} no room, {} would offer",
+            "  {which}: {} {:.0}% ({:?}, {} men, paid {:.0}%, {:.0}%, {:.0}% of the last three caps): {} no place, {} price, {} no use, {} no room, {} would offer",
             w.nfl[t].name,
             pro::cap_room(w, t, year) / cap * 100.0,
             w.clubs[t].office.mode,

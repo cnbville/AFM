@@ -1167,15 +1167,21 @@ pub(crate) fn make_offer(
     if bodies >= slots.roster + slots.roster / 3 && better >= slots.starters {
         return None;
     }
-    // Year one's cap hit (the bonus spreads it) has to fit in the year the
-    // new money starts (next year for an extension). The room a club keeps
-    // for the season (`space`) gives way to a starting job with nobody in
-    // it: a club with no kicker in April signs one inside the cap itself
-    // (`cap_room`).
+    let gtd = ideal.gtd.min(0.25 + 0.5 * o.owner.cash_will);
+    // A starting job is promised only where one is free: a club that has
+    // promised its starting quarterback's job to one man doesn't promise it
+    // to the next one on the market.
+    let start = ideal.start && better < slots.starters && promised_starts(w, t, i) < slots.starters;
+    let offer = Offer { team: t, apy, years, gtd, start, help: 0.0 };
+    // Year one's cap hit, as the deal would be written (`first_hit`), has to
+    // fit in the year the new money starts (next year for an extension). The
+    // room a club keeps for the season (`space`) gives way to a starting job
+    // with nobody in it: a club with no kicker in April signs one inside the
+    // cap itself (`cap_room`).
     // In the spring the draft class's money stays apart, and in the summer
     // a man who would start is worth a restructure and the part of that
     // reserve kept for injuries (`late`).
-    let bill = committed + apy * 0.75;
+    let bill = committed + first_hit(w, i, &offer, cap_year);
     let fits = if bodies < slots.starters {
         super::cap_room(w, t, cap_year) >= bill
     } else {
@@ -1186,12 +1192,14 @@ pub(crate) fn make_offer(
     {
         return None;
     }
-    let gtd = ideal.gtd.min(0.25 + 0.5 * o.owner.cash_will);
-    // A starting job is promised only where one is free: a club that has
-    // promised its starting quarterback's job to one man doesn't promise it
-    // to the next one on the market.
-    let start = ideal.start && better < slots.starters && promised_starts(w, t, i) < slots.starters;
-    Some(Offer { team: t, apy, years, gtd, start, help: 0.0 })
+    Some(offer)
+}
+
+/// What an offer would count against the cap in its first league year,
+/// `start`, written as the club would write it (`terms_for`): all of a
+/// one-year deal, less of a long one whose bonus is spread over it.
+pub(crate) fn first_hit(w: &World, i: usize, o: &Offer, start: i32) -> f64 {
+    money::build(o.team, money::Kind::Veteran, start, &terms_for(w, i, o, start)).cap_hit(start)
 }
 
 /// The places a club keeps open for its draft class and its undrafted
@@ -1615,8 +1623,8 @@ const SWAY_STEP: f64 = 0.03;
 /// new record deal is set by the clubs bidding and their cap room). The
 /// agent takes the best offer to the other clubs; a club that values him
 /// more tops it by the least money that beats it by `step`, as long as its
-/// own price (`worth`) and its cap room (three quarters of the money free
-/// this year, as for any offer) allow, and the clubs topped can come back.
+/// own price (`worth`) and its cap room (the deal's first-year hit, as for
+/// any offer) allow, and the clubs topped can come back.
 /// It ends when no club will go higher, so the winner pays about what the
 /// runner-up would. Your club's offers are yours and are never raised for
 /// you. Returns the best offer, its score and how many times it was topped.
@@ -1640,7 +1648,10 @@ fn bid_up(
         .map(|(o, _)| {
             let back = if o.team == lead.0.team { lead.0.apy } else { 0.0 };
             let free = space(w, o.team, year) - super::late::class_money(w, o.team, year);
-            let room = (free - committed[o.team] + back) / 0.75;
+            // His first year's share of the price stays about the same as
+            // the price climbs.
+            let share = first_hit(w, i, o, year) / o.apy;
+            let room = (free - committed[o.team] + back) / share;
             (*o, bid(w, o.team, i, ideal, year).1.min(room))
         })
         .collect();

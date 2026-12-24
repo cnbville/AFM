@@ -190,8 +190,7 @@ pub(crate) fn place_for(w: &World, t: usize, i: usize, coming: usize, limit: usi
 pub(crate) fn close(w: &mut World, i: usize, o: &Offer, d: Date, why: &str) {
     let t = o.team;
     if stretches(w, t, w.year) {
-        let year = w.year;
-        let hit = money::build(t, money::Kind::Veteran, year, &market::terms_for(w, i, o, year)).cap_hit(year);
+        let hit = market::first_hit(w, i, o, w.year);
         make_room(w, t, d, hit);
         if held(w, t) >= super::roster_limit(w, d) {
             let keep = super::cut_scores(w, t);
