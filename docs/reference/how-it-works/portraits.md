@@ -1,14 +1,15 @@
 # Portraits of your own team: how it works today
 
-Checked against main at 386f038 on 2026-12-24 (step 3 of the plan, written before it merged).
+Checked against main at 816fcc6 on 2026-12-24 with the screens of step 4 on top (written before it merged).
 
-Photo-like portraits, made once each by OpenAI from a man's drawn head. This is the part under the screens: the library, the worker, the money. The screens are step 4 (`docs/design/portraits.md`), so until then nothing in AFM turns portraits on.
+Photo-like portraits, made once each by OpenAI from a man's drawn head. The library, the worker, the money and the screens (`docs/design/portraits.md`, steps 3 and 4). Off until you switch it on.
 
 Paths starting `portraits/` are in `crates/afm-ai/src/portraits/`; the game's side is `crates/afm-game/src/lane_portraits.rs`, the app's `crates/afm-game/src/studio.rs`.
 
 ## Quick answers
 
 - Who gets one? A man on your college or NFL roster, once you have switched portraits on and said yes to the price for that team. A recruit, a commitment, a man in the portal and a man you cut do not (`lane_portraits.rs`, `wanted`). High school careers and the other leagues keep the drawn heads (`team`).
+- Does an NFL camp pay for men who are cut? Mostly not. Before the final cuts only the men who would make the 53 are due: your own cut plan first (Keep in, Squad and Release out), your staff's ranking of today for the rest, and nobody whose deal ends before camp. From the cuts on, the 53 and the reserve list; the practice squad waits. From Black Monday on, a man whose deal ends with the season waits too (`Safe`). A man on the edge of the 53 can still be paid for and cut.
 - When does he get a new one? With every new team headshot, which is one when he joins and one every 4 years. One portrait stands for any headshot with that team up to 3 years later, so a man who joins in January is not paid for again when the new season starts in February (`stand_in`).
 - Which one shows? His newest with your team, while he is on it. An older one stays until the new one is made. On another team he shows his drawn head (`shown`).
 - Can a save lose one, or buy it twice? No. The library is not in a save, and no save, load, autosave, rename or delete touches it. Test: `lane_portraits/tests.rs`, `no_way_of_saving_loses_a_portrait_or_buys_it_again`.
@@ -51,7 +52,7 @@ Paths starting `portraits/` are in `crates/afm-ai/src/portraits/`; the game's si
 ## The key
 
 - It lives in the Keychain, as its own item beside the live talks key (`app/src-tauri/src/keychain.rs`, `PORTRAITS`), and in the memory of the app and the worker. It never reaches the game's process, a file or a screen, which gets its last four characters (`studio.rs`).
-- The Keychain is read once, and only while portraits are on.
+- The Keychain is read once, and only while portraits are on, or when somebody who has had them on opens the portraits' card (`studio.rs`, `call`).
 
 ## Working on it without paying
 
@@ -59,9 +60,19 @@ Paths starting `portraits/` are in `crates/afm-ai/src/portraits/`; the game's si
 - `AFM_PORTRAITS_FAKE_MS` sets the time a picture takes. `AFM_PORTRAITS_FAKE_FAULT` makes every request end one way: `offline`, `busy`, `key`, `money`, `wrong`, `refused` or `unclear`.
 - Tests: `cargo test -p afm-ai portraits`, `cargo test -p afm-game --lib lane_portraits`, `cargo test -p afm-game --test studio` (the real process).
 
-## For the screens
+- The one real check: `service_tests.rs`, `real_portrait`, sends one portrait the page asked for and stops. It is ignored, costs about 4.3 cents and refuses a folder with more than one waiting.
 
-- The page asks `portraits_due` for the next men, draws each head from its `spec` in the `frame` it gives, and sends it with `portraits_ask {id, data}`. The other commands are listed at the top of `lane_portraits.rs`.
+## The screens
+
+`app/ui/screens/portraits.js` is the card and the feeder, `faces.js` shows the pictures.
+
+- Where is the switch? The card "Portraits of your team", in Settings and at the top of Faces and portraits. It has the price for this team, how many are made, the month's money and its limit, the key, and the men no portrait came for.
+- When is the price shown? Before anything is asked for: on the card and its button, then once more in the question that follows. The yes carries the number you saw, and the game refuses it when the roster has changed (`lane_portraits.rs`, `switch`).
+- Who draws the heads? The page, with the same drawn head (`heads.js`, `framed`) on the grey ground the trial used. The feeder keeps at most 10 waiting and looks every 20 seconds, so a man who leaves is seldom on the list. The page has to be open for new ones to be asked for; the worker makes those already waiting.
+- What if another save is opened while a head is drawn? Each due man carries the name of the picture the head is for, and a head for another picture is turned away (`ask`, `for`).
+- Where does a portrait show? On the player page (click it to see it large) and in every list with a face. Your own photo of him comes first, then the portrait, then the drawn head. A live talk keeps the drawn head, which carries his expression.
+- What does his page say while he has none? That it is on its way, still to come, waiting for a surer place, or that none came, with a link to the card (`lane_portraits.rs`, `on_page`). With portraits off it says nothing.
+- The other commands are listed at the top of `lane_portraits.rs`.
 
 ## Where the knobs are
 

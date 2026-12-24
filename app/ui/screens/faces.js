@@ -1,11 +1,12 @@
 // Lane screens: faces (docs/final-build/plan.md; faces F7-F11, F14, S4, X4).
-// - The player page's portrait in the hero's round face slot: your photo, or
-//   the silhouette with his initials until a drawn face exists; a quiet row
+// - The player page's portrait in the hero's round face slot: your photo, his
+//   made portrait (screens/portraits.js), his drawn head, or the silhouette
+//   with his initials until a drawn face exists; a quiet row
 //   with "Change photo" (a crop box), "Copy AI prompt", "Remove your photo",
 //   the "new team photo" note and his looks.
 // - Small round faces in the squad, depth chart, recruiting, training and
 //   contracts lists.
-// - The "Faces and photos" page: a folder import with a review table and
+// - The "Faces and portraits" page: a folder import with a review table and
 //   undo, "Export AI prompts", one file per player, and the drawn heads switch.
 // - Drawn heads (F14, on unless that switch turns them off): a face with no
 //   photo is drawn in the page from his recipe the first time a screen shows
@@ -15,6 +16,18 @@
   const LISTS = new Set(["roster", "depth", "recruiting", "training", "contracts"]);
   const cache = new Map(); // id -> face for lists
   const waiting = new Set();
+  // A face holds for the day it was read: a man who changed teams overnight
+  // has another jersey, or no portrait, and another career has other men
+  // under the same ids.
+  let readOn = "", readFor = "";
+  function fresh() {
+    const s = S.status || {};
+    const who = `${s.you || ""}|${s.save_name || ""}`, day = `${who}|${s.today || ""}`;
+    if (day === readOn) return;
+    readOn = day;
+    cache.clear();
+    if (who !== readFor) { readFor = who; drawing.clear(); }
+  }
 
   // ---------- pictures ----------
   function silhouette(f, cls) {
@@ -29,6 +42,7 @@
   }
   function dot(f) {
     if (f.photo) return `<img class="fce-dot" src="${f.photo}" alt="">`;
+    if (f.portrait) return `<span class="fce-dot fce-dz fce-made"><img src="${f.portrait}" alt=""></span>`;
     // a drawn head is a head-and-shoulders picture: the dot shows his face
     if (f.drawn) return `<span class="fce-dot fce-dz"><img src="${f.drawn}" alt=""></span>`;
     const [c1, c2] = f.colors || ["#3a3f4b", "#9aa3b2"];
@@ -57,7 +71,8 @@
     headsP ||= (window.THREE ? Promise.resolve() : loadScript("screens/views/three.min.js")).then(() => loadScript("screens/heads/heads.js")).then(() => window.AFMHeads);
     return headsP;
   }
-  const drawing = new Map(); // id -> promise of the drawn picture
+  const drawing = new Map(); // man and headshot -> promise of the drawn picture
+  const headOf = (id, key) => `${id}|${key || ""}`;
   let jobs = []; // heads asked for, newest last: {id, key, spec, done}
   let running = false, timer = 0, lastInput = 0;
   const QUIET = 800; // ms after your last click, key or scroll
@@ -67,11 +82,11 @@
   function drawHead(id, key, spec) {
     if (broken || !spec) return Promise.resolve(null);
     // the promise is kept here too: pump() can drop a face that has no slot
-    // on the page yet, and drawing.get(id) is then empty
-    let p = drawing.get(id);
+    // on the page yet, and drawing.get() is then empty
+    let p = drawing.get(headOf(id, key));
     if (!p) {
       p = new Promise((done) => jobs.push({ id, key, spec, done }));
-      drawing.set(id, p);
+      drawing.set(headOf(id, key), p);
       pump();
     }
     return p;
@@ -96,7 +111,7 @@
     const wait = Math.max(QUIET - (performance.now() - lastInput), apiBusy > 0 || document.hidden ? 250 : 0);
     if (wait > 0) { timer = setTimeout(pump, wait); return; }
     const at = places();
-    for (const j of jobs) if (!at.has(j.id)) { drawing.delete(j.id); j.done(null); }
+    for (const j of jobs) if (!at.has(j.id)) { drawing.delete(headOf(j.id, j.key)); j.done(null); }
     jobs = jobs.filter((j) => at.has(j.id));
     let i = jobs.length - 1;
     while (i >= 0 && at.get(jobs[i].id) !== 2) i--;
@@ -146,17 +161,23 @@
   function fill(box, f) {
     if (!box.isConnected) return;
     const mine = f.mine && f.mine.mode !== "team" ? f.mine : null;
-    const src = (mine && mine.data) || f.drawn;
+    const made = (f.portrait && f.portrait.pic) || null;
+    const src = (mine && mine.data) || (made && made.data) || f.drawn;
     const round = box.closest(".hero").querySelector(".phero-in > .face");
     if (round) {
       if (!round._sil) round._sil = round.innerHTML;
-      round.innerHTML = src ? `<img class="fce-round" src="${src}" alt="${esc(f.name)}">` : round._sil;
+      // a made portrait opens large
+      round.innerHTML = !src ? round._sil : made && !mine
+        ? `<button type="button" class="fce-open" data-fact="open" data-id="${f.id}" aria-label="Show ${esc(f.name)}'s portrait large"><img class="fce-round" src="${src}" alt=""></button>`
+        : `<img class="fce-round" src="${src}" alt="${esc(f.name)}">`;
       round.classList.toggle("fce-pic", !!src);
       round.title = f.heritage_words || "";
     }
     const cap = mine
       ? `Your photo${mine.set ? ` · ${esc(mine.set)}` : ""}`
-      : f.photo && src
+      : made
+        ? `${esc(f.team || "")} portrait · ${made.joined ? "joined " : ""}${made.year}`
+        : f.photo && src
         ? `${esc(f.team || "")} photo · ${f.photo.joined ? "joined" : f.photo.why} ${f.photo.year}`
         : "No picture yet";
     const note = f.mine && f.mine.new_team_photo && f.mine.mode !== "team"
@@ -164,7 +185,8 @@
       : f.mine && f.mine.mode === "team"
         ? `<span class="fp-note"><a data-fact="mine" data-id="${f.id}">Show your photo again</a></span>`
         : "";
-    box.innerHTML = `<span class="fp-cap">${cap}</span>${note}
+    const next = window.AFMPortraits && !mine ? AFMPortraits.line(f) : "";
+    box.innerHTML = `<span class="fp-cap">${cap}</span>${next}${note}
       <button class="fce-link" data-fact="change" data-id="${f.id}">Change photo</button>
       <button class="fce-link" data-fact="prompt" data-id="${f.id}" title="An image prompt from his looks, for your own AI pictures">Copy AI prompt</button>
       ${f.mine ? `<button class="fce-link" data-fact="clear" data-id="${f.id}">Remove your photo</button>` : ""}
@@ -189,6 +211,7 @@
     // table (Cain, 2026-11-02).
     const links = [...view.querySelectorAll(".st-table td a.link.name[data-go=player]:not([data-face-dot])")];
     if (!links.length) return;
+    fresh();
     const need = [];
     for (const a of links) {
       a.dataset.faceDot = "1";
@@ -349,6 +372,23 @@
     };
   }
 
+  // His portrait at its full size, over the page. Escape, the button or a
+  // click beside it closes it.
+  function openLarge(id) {
+    const box = document.querySelector(`.fce-portrait[data-id="${id}"]`);
+    const f = box && box._face, made = f && f.portrait && f.portrait.pic;
+    if (!made) return;
+    const o = document.createElement("div");
+    o.className = "overlay fce-large";
+    o.innerHTML = `<div class="box" role="dialog" aria-label="${esc(f.name)}"><img src="${made.data}" alt="${esc(f.name)}"><div class="ask-actions"><b>${esc(f.name)}</b><button type="button" class="st-btn glass">Close</button></div></div>`;
+    const keys = (ev) => { if (ev.key === "Escape") { ev.preventDefault(); end(); } };
+    const end = () => { o.remove(); document.removeEventListener("keydown", keys, true); };
+    o.addEventListener("click", (ev) => { if (ev.target === o || ev.target.closest("button")) end(); });
+    document.addEventListener("keydown", keys, true);
+    document.body.appendChild(o);
+    o.querySelector("button").focus();
+  }
+
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall back below */ }
     const t = document.createElement("textarea");
@@ -380,6 +420,7 @@
       try {
         if (act === "change") await changePhoto(id);
         else if (act === "prompt") await copyPrompt(id);
+        else if (act === "open") openLarge(id);
         else if (act === "clear") {
           if (!(await sure("Remove your photo?", "Your photo of him is deleted from this save's folder, and his team picture shows again.", "Remove photo"))) return;
           const f = await api("face_photo_clear", { id });
@@ -418,7 +459,7 @@
     });
   });
 
-  // ---------- the Faces and photos page ----------
+  // ---------- the Faces and portraits page ----------
   const IMP = { rows: null };
   const HOW = { id: "By id", name_team: "By name and team", name_year: "By name and year", name: "By name", ambiguous: "Pick one", none: "No match" };
   async function importFolder(dir) {
@@ -485,8 +526,9 @@
     const past = b.batches.length
       ? b.batches.map((x) => `<div class="item"><span class="when">${esc(x.date || "")}</span><span>Import ${x.batch}: ${x.count} photo${x.count === 1 ? "" : "s"}</span><button class="st-btn small glass" data-fact="undo" data-batch="${x.batch}">Undo</button></div>`).join("")
       : stEmpty("", "No imports yet.");
-    return `<div class="film"><div class="pad"><div class="h1">Faces and photos</div>
+    return `<div class="film"><div class="pad"><div class="h1">Faces and portraits</div>
       <p class="sub">Give players your own pictures: one at a time with "Change photo" on his page, or many at once from a folder. Files are matched by name: <b>41234.jpg</b> (his id), <b>Jalen Smith - Alabama.png</b> (name and team), <b>Jalen Smith 2027.jpg</b> (name and class or draft year), or just his name when only one active player has it. Photos are copied into this save's own folder and never leave your computer.</p>
+      ${window.AFMPortraits ? await AFMPortraits.panel() : ""}
       <div class="grid2"><div class="panel"><h2>Import photos</h2><div class="sub">PNG, JPEG, WebP, and HEIC where this computer reads it.</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="st-btn small primary" data-fact="import" data-dir="1">Choose a folder…</button><button class="st-btn small glass" data-fact="import" data-dir="0">Choose pictures…</button></div></div>
       <div class="panel"><h2>Drawn heads <small>${st.drawn ? "On" : "Off"}</small></h2><div class="sub">The game draws each player without a photo itself: his face from his heritage and his own features, his haircut, beard and build this season, in his team's jersey under a studio light. A face is drawn the first time a screen shows it (a moment each) and kept in this save's folder; a new team photo draws him again. Your photos always come first.</div>
@@ -496,7 +538,7 @@
       ${review}
       <div class="panel"><h2>Past imports</h2><div class="items">${past}</div></div></div></div>`;
   };
-  CRUMBS.faces = "Faces and photos";
+  CRUMBS.faces = "Faces and portraits";
   document.addEventListener("change", (ev) => {
     const t = ev.target;
     if (!IMP.rows) return;
@@ -532,7 +574,7 @@
         b.type = "button";
         b.className = "st-btn small glass";
         b.dataset.fact = "faces-page";
-        b.textContent = "Photos and AI prompts";
+        b.textContent = "Faces and portraits";
         filters.appendChild(b);
       }
     }
@@ -545,10 +587,11 @@
   // put(id, src) for each face as it comes, from the cache, the save's
   // folder, or drawn now; a face without one keeps its initials.
   async function pics(ids, put) {
+    fresh();
     const need = [];
     for (const id of ids) {
       const f = cache.get(id);
-      if (f && (f.photo || f.drawn)) put(id, f.photo || f.drawn);
+      if (f && (f.photo || f.portrait || f.drawn)) put(id, f.photo || f.portrait || f.drawn);
       else if (f && f.spec) drawHead(f.id, f.key, f.spec).then((url) => url && put(id, url));
       else if (!f) need.push(id);
     }
@@ -557,7 +600,7 @@
       try { x = await api("faces", { ids: need.slice(k, k + 200) }); } catch (e) { return; }
       for (const f of x.faces) {
         cache.set(f.id, f);
-        if (f.photo || f.drawn) put(f.id, f.photo || f.drawn);
+        if (f.photo || f.portrait || f.drawn) put(f.id, f.photo || f.portrait || f.drawn);
         else if (f.spec) {
           drawHead(f.id, f.key, f.spec).then((url) => {
             if (!url) return;
@@ -577,6 +620,44 @@
     const t = () => (running || apiBusy > 0 || performance.now() - lastInput < QUIET ? setTimeout(t, 120) : go());
     t();
   });
+  // One man's head as the portraits' service gets it (AFMHeads.framed), in
+  // its turn like a talk's. Null when heads can't be drawn here.
+  async function framedHead(spec, frame) {
+    if (broken) return null;
+    try {
+      const H = await heads();
+      await turn();
+      running = true;
+      const t0 = performance.now();
+      try {
+        return await H.framed(spec, frame);
+      } finally {
+        // the page gets as long a rest as the head took, as after a list's
+        await new Promise((go) => setTimeout(go, Math.min(1500, Math.max(60, performance.now() - t0))));
+        running = false;
+        pump();
+      }
+    } catch (e) {
+      broken = true;
+      console.warn("drawn heads off for this session:", e);
+      return null;
+    }
+  }
+
+  // Portraits made since a face was last asked for: the lists on screen and
+  // the open player page take them on where they stand.
+  async function renew() {
+    const ids = [...cache.values()].filter((f) => !f.photo && !f.portrait).map((f) => f.id).slice(-400);
+    const x = ids.length ? await api("portraits", { ids }) : { small: {} };
+    for (const [k, src] of Object.entries(x.small)) {
+      const id = Number(k), g = { ...cache.get(id), portrait: src, spec: null };
+      cache.set(id, g);
+      document.querySelectorAll(`.fce-slot[data-face-id="${id}"]`).forEach((s) => (s.innerHTML = dot(g)));
+    }
+    const box = document.querySelector(".fce-portrait[data-id]");
+    if (box && box._face && box._face.portrait && box._face.portrait.next && box._face.portrait.next.state !== "have") await refresh(Number(box.dataset.id));
+  }
+
   function liveHead(key, spec) {
     if (broken || !spec) return Promise.resolve(null);
     if (!live.has(key)) {
@@ -602,5 +683,5 @@
     return live.get(key);
   }
 
-  window.AFMFaces = { refresh, silhouette, dot, liveHead, pics };
+  window.AFMFaces = { refresh, silhouette, dot, liveHead, pics, framedHead, renew };
 })();

@@ -683,6 +683,7 @@ fn face(g: &mut Game, args: &Value) -> Reply {
         })),
         "photos": photos,
         "mine": mine,
+        "portrait": crate::lane_portraits::on_page(g, w, p),
         "drawn": drawn,
         "drawn_key": drawn_key,
         "drawn_on": drawn_on(g),
@@ -731,8 +732,12 @@ fn faces(g: &mut Game, args: &Value) -> Reply {
                 .and_then(|f| to_data_url(&photos_dir.join(f)));
             let team = current_team(w, p);
             let colors = team.map(|t| team_colors(w, t)).unwrap_or(["#3a3f4b".into(), "#9aa3b2".into()]);
-            let mut v = json!({ "id": id, "initials": initials_of(&p.name), "colors": colors, "photo": mine });
-            if drawn && v["photo"].is_null() {
+            let portrait = if mine.is_none() { crate::lane_portraits::list_picture(g, w, p) } else { None };
+            let mut v = json!({
+                "id": id, "initials": initials_of(&p.name), "colors": colors, "photo": mine, "portrait": portrait,
+            });
+            // A head with a portrait over it is not drawn.
+            if drawn && v["photo"].is_null() && v["portrait"].is_null() {
                 let f = w.face_of(p, None);
                 let logo = team.and_then(|t| crate::lane_logos::jersey(&logos, t));
                 let key = drawn_key(&f.photo.as_ref().map(|ph| ph.key.clone()).unwrap_or_default(), logo.as_ref());

@@ -86,6 +86,7 @@ OWNERS = {
     "screens/editor.css": ["edt", "edt-"],
     "screens/evaluate.css": ["ev", "ev-"],
     "screens/faces.css": ["fce-", "fp-"],
+    "screens/portraits.css": ["pt-"],
     "screens/film.css": ["fm", "fm-"],
     "screens/find.css": ["fr", "fr-", "frm", "frm-", "frr", "frr-"],
     "screens/finder.css": ["p3", "p3-"],
