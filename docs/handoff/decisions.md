@@ -752,6 +752,32 @@ What comes from the count and what is Claude's (proposed, not confirmed): `docs/
 - The service academies in existing saves switch too, at the next spring install, with the players they have.
 - Sizes are proposed, not confirmed, until measured.
 
+## 62. The spring game (thread "Design a real spring game", 2026-12-24)
+
+- Cain, 2026-12-24, 19:12 UTC: "agree on all" to the design in `docs/design/spring-game.md` and its three questions: a real game on the engine with your own split, rules and held-out men, a crowd, recruits and standouts, and every FBS and FCS program on its own date.
+- You can skip it from 2026. This replaces GR55's 2027 for the spring game.
+- An FBS spring game against another school joins the calendar's fixed list as item 16, by a yearly vote from 2028.
+- It is built after Gen 2 (PR 1483) and after the two-period spring practice fix. A snap counts like any scrimmage snap, with no extra growth. Sizes proposed, not confirmed.
+
+## 63. The NFL scouting season (thread "Design the NFL scouting season", 2026-12-24)
+
+Cain, 2026-12-24, to all four: "agree on all". The design is `docs/design/nfl-ground.md`; sizes are proposed, not confirmed.
+
+1. NFL scouting gets its own Ground, laid out like college's: map, weekly meeting, leads, goals.
+2. You always make the pick, also at a club where the GM has the final say (Q1 of 2026-10-10 stands: GM and head coach in one). His line on day one gets corrected.
+3. Your scouting season is judged at the final cuts. The three-year look-back stays.
+4. You argue your case live in the April meeting, with the one or two men most against it.
+5. The screens are Cain's own Detroit mock-ups as they are ("there should already be mock ups"); only what they don't show gets drawn. Each build lane gets its own thread.
+
+## 64. The coordinator's desk (thread "Design the coordinator's desk", 2026-12-24)
+
+Cain, 2026-12-24, 20:01 UTC, to all four: "yes". The design is `docs/design/coordinator-desk.md`; sizes are proposed, not confirmed.
+
+1. A head coach who calls your side himself keeps the calls when you are his coordinator. You build the plan. Until now a coordinator seat always called its side.
+2. NFL coordinators get the desk in the same build, without recruiting.
+3. College position coaches get it too: their room, numbers and goals, no call sheet.
+4. The screen follows the mock-up (https://claude.ai/artifact/KkuyhU4xZ8V4ecacAqzH75).
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
