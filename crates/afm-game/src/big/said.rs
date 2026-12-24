@@ -653,7 +653,8 @@ pub fn fo_restructure(w: &World, a: &Value) -> Option<Said> {
 }
 
 /// What releasing him costs today, in words, as the game books it: dead
-/// money this year and next, what it saves, and a hurt player's settlement.
+/// money this year and next, what it saves, a veteran's termination pay, and
+/// a hurt player's settlement.
 fn release_cost(w: &World, a: &Value, june1: bool) -> String {
     let i = pro_index(w, a);
     let cap = i.and_then(|i| crate::lane_frontoffice::nfl::cap_moves(w, i));
@@ -678,6 +679,17 @@ fn release_cost(w: &World, a: &Value, june1: bool) -> String {
             money(s.abs())
         )
     };
+    if f("termination") >= 1.0 {
+        cost += &format!(
+            " {} of that is termination pay: with four seasons in the league, he's owed it once you let him go in season.",
+            money(f("termination"))
+        );
+    } else if f("locks") >= 1.0 && w.today >= w.dates.cutdown.date {
+        cost += &format!(
+            " On your roster for the first game, he'd be owed {} more of his salary if you let him go later.",
+            money(f("locks"))
+        );
+    }
     if let Some((owed, weeks)) = i.and_then(|i| nfl::settlement_due(w, i)).filter(|x| x.0 >= 1.0) {
         cost += &format!(
             " He's hurt: his injury settlement adds {} for {weeks} week{}.",
