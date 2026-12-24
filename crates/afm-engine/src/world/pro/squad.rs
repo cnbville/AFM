@@ -203,6 +203,8 @@ pub(crate) fn poach(w: &mut World, d: Date) -> bool {
             open.push((t, i));
         }
     }
+    // Your owner's squad money: some of your men say no when a club calls.
+    open.retain(|&(from, i)| !crate::world::folk::staffing::squad_stays(w, from, i, d));
     // The best three street players at each spot, by the league's read;
     // each club then reads them its own way.
     let mut street: Vec<Vec<(f64, usize)>> = vec![Vec::new(); crate::positions::POSITION_COUNT];
@@ -454,15 +456,15 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
     if pool.is_empty() {
         return false;
     }
-    let terms = money::Terms::flat(1, super::pay::squad_season(w));
-    let mut deal = money::build(0, money::Kind::PracticeSquad, year, &terms);
-    super::pay::in_season(w, &mut deal, d);
-    let pay = deal.cap_hit(year);
     let mut changed = false;
     for t in super::super::franchise::active_teams_in(w, year) {
         if crate::world::front_office::yours(w, t, crate::world::front_office::Duty::PracticeSquad) {
             continue;
         }
+        let terms = money::Terms::flat(1, super::pay::squad_season(w, t));
+        let mut deal = money::build(t, money::Kind::PracticeSquad, year, &terms);
+        super::pay::in_season(w, &mut deal, d);
+        let pay = deal.cap_hit(year);
         let mut on = squad_by_position(w, t);
         let size = squad_size(w, t);
         while super::count(w, t, Status::PracticeSquad) < size {
@@ -486,7 +488,7 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
                 break;
             }
             on[w.people[i].player.position.index()] += 1;
-            let deal = money::Contract { team: t, ..deal.clone() };
+            let deal = deal.clone();
             let name = super::possessive(w.nfl[t].name);
             let p = &mut w.people[i];
             let c = p.pro.as_mut().unwrap();
@@ -536,7 +538,7 @@ pub(crate) fn sign_cleared(w: &mut World, t: usize, i: usize, d: Date) {
     {
         return;
     }
-    let terms = money::Terms::flat(1, super::pay::squad_season(w));
+    let terms = money::Terms::flat(1, super::pay::squad_season(w, t));
     let mut deal = money::build(t, money::Kind::PracticeSquad, year, &terms);
     super::pay::in_season(w, &mut deal, d);
     let name = super::possessive(w.nfl[t].name);
@@ -645,7 +647,11 @@ pub(crate) fn settlement(w: &World, i: usize) -> Option<(f64, u32)> {
         return None;
     }
     if c.status == Status::PracticeSquad {
-        return Some((money::practice_squad_week(year) * weeks as f64, weeks));
+        let week = match c.team {
+            Some(t) => crate::world::folk::staffing::squad_week(w, t),
+            None => money::practice_squad_week(year),
+        };
+        return Some((week * weeks as f64, weeks));
     }
     // His checks as they stand, less what is guaranteed him anyway.
     let (_, all) = super::pay::weeks(w, w.today);

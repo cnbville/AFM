@@ -216,7 +216,7 @@ fn pathway(w: &mut World, d: Date) {
             t,
             super::money::Kind::PracticeSquad,
             year,
-            &super::money::Terms::flat(1, super::pay::squad_season(w)),
+            &super::money::Terms::flat(1, super::pay::squad_season(w, t)),
         );
         super::pay::in_season(w, &mut deal, w.today);
         c.contract = Some(deal);
@@ -253,7 +253,7 @@ pub(crate) fn outside_signing(w: &mut World, t: usize, pos: Position, rating: f6
         t,
         super::money::Kind::PracticeSquad,
         year,
-        &super::money::Terms::flat(1, super::pay::squad_season(w)),
+        &super::money::Terms::flat(1, super::pay::squad_season(w, t)),
     );
     super::pay::in_season(w, &mut deal, w.today);
     c.contract = Some(deal);

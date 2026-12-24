@@ -1639,6 +1639,7 @@ pub(crate) fn squad_team(
                 crate::game::roster::nickel_habit(key_normal(0x41C8, c as u64))
             }),
             dime: coach.map_or(0.0, |c| key_normal(0x41C9, c as u64)),
+            tight: coach.map_or(0.0, |c| key_normal(0x41CB, c as u64)),
             // The head coach's kickoff habit, kept for his career.
             kick_lean: coach.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
             year: w.year,

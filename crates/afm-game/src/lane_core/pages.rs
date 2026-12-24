@@ -113,7 +113,14 @@ pub fn dashboard(w: &World) -> Value {
     let mut slides = super::hero::slides(w, me);
     if let Some(g) = views::next_game(w, me) {
         let opp = &g["opp"];
-        let ground = g["where"].as_str().unwrap_or(if g["home"].as_bool().unwrap_or(false) { "Home" } else { "Away" });
+        let side = if g["neutral"].as_bool().unwrap_or(false) {
+            "Neutral site"
+        } else if g["home"].as_bool().unwrap_or(false) {
+            "Home"
+        } else {
+            "Away"
+        };
+        let ground = g["where"].as_str().unwrap_or(side);
         let days = g["in"].as_i64().unwrap_or(0);
         slides.push(json!({
             "kind": "game",
@@ -258,7 +265,16 @@ pub fn dashboard(w: &World) -> Value {
     let boss_mail = w.career.as_ref().and_then(|c| {
         c.desk.mails.iter().rev().find(|m| m.from == boss_name && matches!(m.head, Head::School | Head::Club))
     });
+    // Your job when it isn't settled: the interim's tag, or his offer.
+    let interim = w.career.as_ref().filter(|k| afm_engine::world::staff::interim::is_interim(w, k.coach)).map(|_| {
+        if afm_engine::world::folk::boss_moments::offer(w).is_some() {
+            "Interim head coach. The offer to take the tag off waits for your answer."
+        } else {
+            "Interim head coach. The athletic director decides on the job after the regular season."
+        }
+    });
     let boss = json!({
+        "job": interim,
         "name": boss_name,
         "role": boss_role,
         "subject": boss_mail.map(|m| m.subject.clone()),
@@ -678,8 +694,9 @@ pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
 /// His lines in your kept games (the game logs and splits, S3).
 fn game_logs(w: &World, id: u32) -> (Vec<Value>, Vec<Value>) {
     let mut logs = Vec::new();
-    let (mut home, mut away) = ([0f64; 4], [0f64; 4]);
+    let (mut home, mut away, mut neutral) = ([0f64; 4], [0f64; 4], [0f64; 4]);
     for (k, g) in w.seat_games().iter().enumerate() {
+        let at_neutral = w.game_neutral(g);
         for side in 0..2 {
             let Some(l) = g.stats.players[side].get(&id) else { continue };
             let opp = &g.names[1 - side];
@@ -699,13 +716,19 @@ fn game_logs(w: &World, id: u32) -> (Vec<Value>, Vec<Value>) {
             }
             let yards = l.pass_yds + l.rush_yds + l.rec_yds;
             let tds = (l.pass_td + l.rush_td + l.rec_td) as f64;
-            let split = if side == 0 { &mut home } else { &mut away };
+            let split = if at_neutral {
+                &mut neutral
+            } else if side == 0 {
+                &mut home
+            } else {
+                &mut away
+            };
             split[0] += 1.0;
             split[1] += yards;
             split[2] += tds;
             split[3] += (l.tackles + l.assists) as f64;
             logs.push(json!({
-                "index": k, "date": date_text(g.date), "opp": format!("{} {opp}", if side == 0 { "vs" } else { "at" }),
+                "index": k, "date": date_text(g.date), "opp": format!("{} {opp}", if side == 0 || at_neutral { "vs" } else { "at" }),
                 "result": format!("{} {us}-{them}", if us > them { "W" } else if us < them { "L" } else { "T" }),
                 "line": if parts.is_empty() { "Played".to_string() } else { parts.join(" · ") },
             }));
@@ -713,7 +736,10 @@ fn game_logs(w: &World, id: u32) -> (Vec<Value>, Vec<Value>) {
     }
     logs.reverse();
     let split = |name: &str, s: [f64; 4]| json!({ "name": name, "games": s[0], "yards": if s[0] > 0.0 { s[1] / s[0] } else { 0.0 }, "td": s[2], "tackles": if s[0] > 0.0 { s[3] / s[0] } else { 0.0 } });
-    let splits = if logs.is_empty() { Vec::new() } else { vec![split("Home", home), split("Away", away)] };
+    let mut splits = if logs.is_empty() { Vec::new() } else { vec![split("Home", home), split("Away", away)] };
+    if neutral[0] > 0.0 {
+        splits.push(split("Neutral", neutral));
+    }
     (logs, splits)
 }
 
@@ -805,6 +831,18 @@ fn position_fit(w: &World, k: usize) -> Vec<Value> {
         .collect()
 }
 
+/// How his football ended, for the head of his page: the last line of his
+/// story, and why nobody drafted him when that is said just before it.
+/// None while he plays.
+fn ended(p: &afm_engine::world::Person) -> Option<String> {
+    if p.stage != Stage::Done {
+        return None;
+    }
+    let last = p.notes.last()?.to_string();
+    let why = p.notes.iter().rev().nth(1).filter(|n| n.starts_with("Nobody drafted him."));
+    Some(why.map_or(last.clone(), |n| format!("{n} {last}")))
+}
+
 pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     let mut v = views::player(w, id)?;
     let k = views::person_index(w, id).ok_or("That player is no longer in football.")?;
@@ -870,6 +908,7 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["cut_button"] = json!(super::moves::cut_button(w, id, &moves));
     v["moves"] = json!(moves);
     v["career_story"] = json!(stories);
+    v["ended"] = json!(ended(p));
     // What you changed on him by hand in the editor, for the note at the
     // top of his page (`editor::touched`).
     v["edited"] = afm_engine::world::editor::touched(w, id);
@@ -2039,7 +2078,7 @@ pub fn calendar_month(w: &World, args: &Value) -> Value {
                 let home = f.home == t;
                 let opp = if home { f.away } else { f.home };
                 let score = f.score.map(|s| if home { s } else { [s[1], s[0]] });
-                games.insert(d.0, json!({ "opp": views::team_brief(w, TeamRef::Nfl(opp)), "at": if home { "vs" } else { "at" }, "name": Value::Null, "score": score, "page": page_of(d) }));
+                games.insert(d.0, json!({ "opp": views::team_brief(w, TeamRef::Nfl(opp)), "at": f.versus(t), "name": Value::Null, "score": score, "page": page_of(d) }));
             }
         }
         Some(TeamRef::HighSchool(h)) => {
@@ -2059,7 +2098,9 @@ pub fn calendar_month(w: &World, args: &Value) -> Value {
                     continue;
                 }
                 let score = score.map(|s| [s[0] as u32, s[1] as u32]);
-                games.insert(d.0, json!({ "opp": views::team_brief(w, TeamRef::Other(opp)), "at": if home { "vs" } else { "at" }, "name": (round > 0).then_some("Playoffs"), "score": score, "page": page_of(d) }));
+                let vs =
+                    if home || w.neutral_game(afm_engine::calendar::Level::Other, [fr, opp], d) { "vs" } else { "at" };
+                games.insert(d.0, json!({ "opp": views::team_brief(w, TeamRef::Other(opp)), "at": vs, "name": (round > 0).then_some("Playoffs"), "score": score, "page": page_of(d) }));
             }
         }
         None => {}

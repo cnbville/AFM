@@ -22,6 +22,7 @@ pub mod money;
 pub mod office;
 pub mod other;
 pub mod owners;
+pub(crate) mod passed_over;
 pub mod pay;
 pub mod release;
 pub mod role;
@@ -3006,7 +3007,7 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
                 w.clubs[t].add_dead(year, now.max(0.0), id, DeadWhy::PracticeSquad);
                 w.clubs[t].add_dead(year + 1, later, id, DeadWhy::PracticeSquad);
                 pay::owe(w, i, t, &old, d);
-                let terms = money::Terms::flat(1, pay::squad_season(w));
+                let terms = money::Terms::flat(1, pay::squad_season(w, t));
                 let deal = money::build(t, money::Kind::PracticeSquad, year, &terms);
                 w.people[i].pro.as_mut().unwrap().contract = Some(deal);
             }

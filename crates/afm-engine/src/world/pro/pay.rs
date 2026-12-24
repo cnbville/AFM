@@ -169,10 +169,11 @@ pub fn share_left(w: &World, d: Date) -> f64 {
     if all == 0 { 1.0 } else { 1.0 - gone as f64 / all as f64 }
 }
 
-/// A practice squad deal's pay over a whole season, at the week's rate.
-pub(crate) fn squad_season(w: &World) -> f64 {
+/// A practice squad deal's pay over a whole season at club `t`, at the
+/// week's pay there ([`crate::world::folk::staffing::squad_week`]).
+pub(crate) fn squad_season(w: &World, t: usize) -> f64 {
     let n = w.dates.nfl_weeks.len();
-    super::money::practice_squad_week(w.year) * if n > 0 { n as f64 } else { w.rules.nfl_games as f64 + 1.0 }
+    crate::world::folk::staffing::squad_week(w, t) * if n > 0 { n as f64 } else { w.rules.nfl_games as f64 + 1.0 }
 }
 
 /// A deal signed once the season is on pays only the checks to come (real:

@@ -130,6 +130,17 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
     }
 }
 
+/// A recruit you talk about with someone else (talk arguments lane WA5):
+/// his ranking, his offers, his own season, as he would check them.
+pub(super) fn about(w: &World, i: usize, j: usize, kind: &str, v: &str) -> Option<Truth> {
+    match kind {
+        "ranking" => ranking(w, i, v),
+        "offers" => offers(w, i, w.people[i].player.id, j, v),
+        "stat" => season(w, i, v),
+        _ => None,
+    }
+}
+
 /// Words that shut a recruit out of the place a standing claim names: a
 /// "not" ("won't start"), a man ahead of him, a redshirt, a backup's job,
 /// or a drop down the room (`truth::DEMOTION`). Proposed, not confirmed.
