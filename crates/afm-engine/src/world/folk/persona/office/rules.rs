@@ -63,7 +63,7 @@ pub fn director_she(w: &World, who: Them) -> bool {
 /// Whether he is the compliance director or your athletic director: the
 /// people who know the rules (an NCAA investigator speaks to the case, not
 /// your school's limits).
-fn knows_rules(w: &World, him: Them) -> bool {
+pub(super) fn knows_rules(w: &World, him: Them) -> bool {
     (matches!(him, Them::Drawn(WhoKind::Compliance, _)) && !crate::world::infractions::yours::is_investigator(him))
         || matches!(him, Them::Cast(r, _) if r.role == crate::world::folk::cast::Role::AthleticDirector
             && Some(r.team) == Team::seat(w))

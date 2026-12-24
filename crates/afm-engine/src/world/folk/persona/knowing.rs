@@ -983,7 +983,13 @@ fn goals(w: &World, him: Them) -> Vec<Known> {
         v.push(k(Topic::Goals, None, Source::Himself, 20.0, format!("the goals for {season}: {}", goals.join(", "))));
     }
     let t = crate::world::folk::boss::trust(w, team);
-    v.push(k(Topic::Goals, None, Source::Himself, 20.0, crate::world::folk::boss::trust_short(t).to_string()));
+    v.push(k(
+        Topic::Goals,
+        None,
+        Source::Himself,
+        20.0,
+        crate::world::folk::boss::trust_clause(t, crate::world::pronoun::of(w, him).she),
+    ));
     v
 }
 
@@ -1020,19 +1026,22 @@ fn budget(w: &World, him: Them) -> Vec<Known> {
 /// Your boss on how it's going (`Topic::Football` asked of him: "how do you
 /// think we're doing so far?"): where you stand with him and the season's
 /// record, never the tape he doesn't watch. Before this he had no idea
-/// (the talks audit, 2026-11-16).
+/// (the talks audit, 2026-11-16). A booster sees it the same way, on his
+/// own trust in you.
 fn boss_view(w: &World, him: Them) -> Vec<Known> {
-    if makeup::kind(w, him) != super::wants::Kind::Boss {
-        return Vec::new();
-    }
+    let kind = makeup::kind(w, him);
     let Some(team) = Team::seat(w) else { return Vec::new() };
-    let t = crate::world::folk::boss::trust(w, team);
+    let t = match kind {
+        super::wants::Kind::Boss => crate::world::folk::boss::trust(w, team),
+        super::wants::Kind::Booster => makeup::trust(w, him) as f32,
+        _ => return Vec::new(),
+    };
     let mut v = vec![k(
         Topic::Football,
         None,
         Source::Himself,
         20.0,
-        crate::text::lower(crate::world::folk::boss::trust_short(t)),
+        crate::world::folk::boss::trust_clause(t, crate::world::pronoun::of(w, him).she),
     )];
     let (won, lost) = crate::world::folk::facts::record_now(w, team);
     if won + lost > 0 {
@@ -1285,8 +1294,12 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
         // A player's "job" is his place: what he wants and where he stands.
         Topic::Job if matches!(him, Them::Player(_) | Them::Kin(..)) => return knows(w, him, Topic::Wants, about),
         Topic::Job => return own_job(w, him, about),
-        // Asked how it's going, your boss tells you how he sees the season.
-        Topic::Football if makeup::kind(w, him) == super::wants::Kind::Boss && about.is_none_or(|a| a == him) => {
+        // Asked how it's going, your boss or a booster tells you how he
+        // sees the season.
+        Topic::Football
+            if matches!(makeup::kind(w, him), super::wants::Kind::Boss | super::wants::Kind::Booster)
+                && about.is_none_or(|a| a == him) =>
+        {
             return boss_view(w, him);
         }
         // A coach of yours asked about his unit ("what's the biggest thing

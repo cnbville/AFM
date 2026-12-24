@@ -644,6 +644,11 @@ pub fn willing(w: &World, him: Them, ask: &Request) -> Option<Willing> {
     if let Some((a, ..)) = weighed(w, him, ask) {
         return Some(yes(a.yes));
     }
+    // Your director of compliance and your athletic director both know the
+    // rules and answer for them.
+    if matches!(ask, Request::RulesQuestion) && super::rules::knows_rules(w, him) {
+        return Some(Willing::Yes);
+    }
     if your_boss(w, him).is_some() {
         return None;
     }
@@ -662,14 +667,8 @@ pub fn willing(w: &World, him: Them, ask: &Request) -> Option<Willing> {
             _ => None,
         };
     }
-    // Your director of compliance answers a rules question; the NCAA's
-    // investigator on your case is there to ask, not to advise (lane IF6).
-    if matches!(him, Them::Drawn(WhoKind::Compliance, _)) && !crate::world::infractions::yours::is_investigator(him) {
-        return match ask {
-            Request::RulesQuestion => Some(Willing::Yes),
-            _ => None,
-        };
-    }
+    // The NCAA's investigator on your case is there to ask, not to advise
+    // (lane IF6): `knows_rules` leaves him out.
     None
 }
 
@@ -720,6 +719,15 @@ pub fn run(w: &mut World, him: Them, ask: &Request) -> Option<Ran> {
     {
         let Request::Plan(words) = ask else { return None };
         return plan_run(w, c, words);
+    }
+    if matches!(ask, Request::RulesQuestion) && super::rules::knows_rules(w, him) {
+        ran.report.extend(super::rules::words(w));
+        ran.done.push(if matches!(him, Them::Drawn(..)) {
+            "Compliance walked you through what's allowed today.".into()
+        } else {
+            "Your athletic director walked you through what's allowed today.".into()
+        });
+        return Some(ran);
     }
     if let Some(team) = your_boss(w, him) {
         // He said yes in the talk (`willing`); your confirm makes it real.
@@ -805,12 +813,6 @@ pub fn run(w: &mut World, him: Them, ask: &Request) -> Option<Ran> {
         } else {
             "I'll pull them and let you know every Monday.".into()
         });
-        return Some(ran);
-    }
-    if matches!(him, Them::Drawn(WhoKind::Compliance, _)) && !crate::world::infractions::yours::is_investigator(him) {
-        let Request::RulesQuestion = ask else { return None };
-        ran.report.extend(super::rules::words(w));
-        ran.done.push("Compliance walked you through what's allowed today.".into());
         return Some(ran);
     }
     None

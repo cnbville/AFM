@@ -270,6 +270,14 @@ pub fn trust_short(t: f32) -> &'static str {
     }
 }
 
+/// The same said of anyone who feels it, as a clause: "he is losing
+/// patience".
+pub fn trust_clause(t: f32, she: bool) -> String {
+    let short = crate::text::lower_first(trust_short(t));
+    let he = if she { "she" } else { "he" };
+    if t < 0.3 { format!("{he} {short}") } else { format!("{he} is {short}") }
+}
+
 /// How your boss feels about you, as a sentence on the same scale, with
 /// the boss's own pronoun.
 pub fn trust_words(t: f32, she: bool) -> String {
