@@ -42,7 +42,7 @@ fn league(w: &mut World) -> usize {
                 2 | 3 => 3,
                 _ => 1,
             });
-            let post = Post { bowl: wins >= 6, title_game: r < 20, playoff };
+            let post = Post { bowl: wins >= 6, title_game: r < 20, playoff, closed: false };
             let mut s = season(year, wins, 12 - wins, 900 + k, post);
             s.conference_title = r < 10;
             s.national_title = r == 0;

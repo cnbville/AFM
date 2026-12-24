@@ -611,7 +611,8 @@ pub(crate) fn year_one(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKi
     }
     let start = if kind == TalkKind::Extension { year + 1 } else { year };
     let age = w.people[i].player.age;
-    let deal = money::build(t, money::Kind::Veteran, start, &p.terms(start, age));
+    let mut deal = money::build(t, money::Kind::Veteran, start, &p.terms(start, age));
+    pro::pay::in_season(w, &mut deal, w.today);
     let hit = deal.cap_hit(start);
     // An extension frees the old pay for the years it covers; the old
     // bonus spread stays. Your own expiring player's void years land on
@@ -1669,6 +1670,7 @@ pub fn rescind(w: &mut World, id: u32) -> Result<String, String> {
         return withdraw(w, i, id);
     }
     let name = w.nfl[t].name;
+    pro::pay::replaced(w, i, w.today);
     w.clubs[t].roster.retain(|&x| x != i);
     let p = &mut w.people[i];
     let c = p.pro.as_mut().unwrap();
