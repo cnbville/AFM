@@ -752,7 +752,14 @@ What comes from the count and what is Claude's (proposed, not confirmed): `docs/
 - The service academies in existing saves switch too, at the next spring install, with the players they have.
 - Sizes are proposed, not confirmed, until measured.
 
-## 62. The NFL scouting season (thread "Design the NFL scouting season", 2026-12-24)
+## 62. The spring game (thread "Design a real spring game", 2026-12-24)
+
+- Cain, 2026-12-24, 19:12 UTC: "agree on all" to the design in `docs/design/spring-game.md` and its three questions: a real game on the engine with your own split, rules and held-out men, a crowd, recruits and standouts, and every FBS and FCS program on its own date.
+- You can skip it from 2026. This replaces GR55's 2027 for the spring game.
+- An FBS spring game against another school joins the calendar's fixed list as item 16, by a yearly vote from 2028.
+- It is built after Gen 2 (PR 1483) and after the two-period spring practice fix. A snap counts like any scrimmage snap, with no extra growth. Sizes proposed, not confirmed.
+
+## 63. The NFL scouting season (thread "Design the NFL scouting season", 2026-12-24)
 
 Cain, 2026-12-24, to all four: "agree on all". The design is `docs/design/nfl-ground.md`; sizes are proposed, not confirmed.
 
