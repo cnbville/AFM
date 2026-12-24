@@ -269,7 +269,7 @@ fn started(p: &Person, j: usize) -> Case {
 }
 
 /// What a school can back each group up with for a high school recruit,
-/// 0-1, in `Group` order: its grades, its offer, the miles, and for the
+/// 0-1, in `Group` order: the room at his spot, its offer, its grades, the miles, and for the
 /// people the head coach himself (how long he has been there, how he is
 /// with people). A staff's own read in one step.
 pub(crate) fn backing(w: &World, i: usize, j: usize) -> [f64; 7] {
@@ -291,7 +291,9 @@ pub(crate) fn backing_with(w: &World, i: usize, j: usize, money: f64) -> [f64; 7
         (0.25 + 0.06 * years.min(8.0) + 0.02 * (w.coaches[c].ability().relationships - 10.0)).clamp(0.1, 1.0)
     });
     [
-        g(GradeCat::PlayingTime),
+        // The room at his spot as he reads it (room read lane RR2), what
+        // his choice weighs, not the school-wide grade.
+        crate::world::spot_room::open(w, i, j),
         money,
         g(GradeCat::Academics),
         near,
