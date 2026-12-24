@@ -48,7 +48,6 @@ mod polls;
 mod portal;
 mod report;
 mod ruled_out;
-mod selection;
 mod signing;
 mod title_game;
 mod trail;
@@ -583,8 +582,15 @@ pub fn after_days(w: &mut World) {
         // Out of work nothing of a team's is written, but the desk still
         // keeps its 30 days and files on from today, so the next job's
         // desk starts the day it starts (sanity check Y1).
+        // The letter that ended the last job is the one thing still written.
+        let last = match w.career.as_ref() {
+            Some(c) => yours::parting(w, &|id| c.desk.has(id)),
+            None => Vec::new(),
+        };
         let today = w.today;
         if let Some(c) = w.career.as_mut() {
+            c.desk.mails.extend(last);
+            c.desk.mails.sort_by_key(|m| (m.date, m.minute));
             if let Some(t) = c.desk.through {
                 c.desk.through = Some(t.max(today.add(-1)));
             }
@@ -825,8 +831,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         // The day's signing date and the services' ranking, for the notice.
         let mut sign_day: Option<signing::Day> = None;
         let mut ranked: Option<String> = None;
-        // Selection day's line and the All-America line (it names nobody).
-        let mut selection: Option<&Event> = None;
+        // The All-America line (it names nobody).
         let mut all_america: Option<afm_engine::calendar::Moment> = None;
         for e in evs {
             let mine = yours(e);
@@ -837,14 +842,12 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
                 ranked = Some(link(e));
                 continue;
             }
-            if let TeamRef::College(pi) = me {
-                if selection::is_day(e, w.programs[pi].division) {
-                    selection = Some(e);
-                }
-                if e.kind == Kind::Award && e.text.starts_with("All-America teams are named") {
-                    all_america = Some(e.when);
-                    continue;
-                }
+            if matches!(me, TeamRef::College(_))
+                && e.kind == Kind::Award
+                && e.text.starts_with("All-America teams are named")
+            {
+                all_america = Some(e.when);
+                continue;
             }
             let level_ok = seat.is_none_or(|s| s.cares(e)) || mine;
             let realign = e.kind == Kind::RuleChange
@@ -1042,9 +1045,6 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         }
         if let Some(when) = all_america {
             honors::all_america(&mut pen, d, when);
-        }
-        if let Some(e) = selection {
-            selection::notice(&mut pen, d, e);
         }
         if !practice.is_empty() {
             let spring = matches!(d.month(), 2..=5);
@@ -1766,7 +1766,7 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
             Job::Communications,
             format!("Postgame notes: {} {}, {} {}", g.names[side], us, opp, them),
         );
-        let place = if side == 0 { "at home" } else { "on the road" };
+        let place = w.game_setting(g, side);
         m.body = vec![format!(
             "{}, final {place}: we {verb} {opp}, {us}-{them}. The full box and every snap are on {}.",
             pen.dear,

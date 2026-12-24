@@ -105,6 +105,7 @@ pub mod playbook;
 pub(crate) mod polls;
 pub mod portal_day;
 pub(crate) mod portal_room;
+pub mod postseason;
 pub mod power;
 pub mod pro;
 pub mod program;
@@ -2067,7 +2068,7 @@ impl World {
             live: None,
             gameday: Default::default(),
             charts: Default::default(),
-            finance: finance::Finance::default(),
+            finance: finance::Finance { year_money: true, ..Default::default() },
             scouting: Default::default(),
             draft_run: None,
             formers: Default::default(),

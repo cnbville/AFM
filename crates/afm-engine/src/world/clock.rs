@@ -356,6 +356,15 @@ fn timed_steps(w: &World, d: Date) -> Vec<u16> {
     v.extend(super::pro::other::final_whistles(w, d));
     v.extend(recruiting::draft_steps(w, d));
     v.extend(crate::training::days::practice_steps(w, d));
+    if let Some((due, minute)) = w.front_office.trades.shop.as_ref().and_then(|s| s.replies_at)
+        && due == d
+    {
+        v.push(minute);
+    }
+    // Your offers lapse at the trade deadline's own minute.
+    if w.front_office.trades.shop.is_some() && super::front_office::deals::deadline(w).0 == d {
+        v.push(super::front_office::deals::deadline(w).1);
+    }
     // Cutdown at its anchor's minute (`pro::step`).
     if d == w.dates.cutdown.date {
         v.push(zone::world_day(w.dates.cutdown).1);
@@ -426,6 +435,7 @@ fn run_step(w: &mut World, t: u16) {
     super::portal_day::step(w, d, t);
     // The NFL and the people keep their own hours.
     timed("nfl", || nfl_year::step(w, d, t));
+    super::front_office::finder::step(w, d, t);
     timed("people", || super::folk::step(w, d, t));
     // News written in this step comes out at its moment.
     for n in w.news.iter_mut().rev() {
@@ -455,6 +465,8 @@ fn end_day(w: &mut World) {
 fn dawn(w: &mut World, d: Date, y: &YearDates) {
     // The world log's snapshots of the key dates, before anything acts.
     super::wlog::day(w, d);
+    // Your job market is right before you're up: offers that ran out are gone.
+    super::front_office::market::morning(w, d);
     // A war room left open (a day passed without finishing the draft): the
     // staff finish it on the board.
     if super::scouting::live::holds(w) {
@@ -511,7 +523,7 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         // Head coaches hired since the installs settle who calls the plays.
         staff::calls::yearly(w, false);
         staff::calls::yearly(w, true);
-        // An AI program over its limit trims to it (staff urgency).
+        // An AI program no rule limits trims to the squad it plans for.
         timed("camp trim", || super::folk::roster_call::camp_trim(w));
         w.folk.over.clear();
         // Summer school's grades are in before the season step reads who
@@ -910,8 +922,8 @@ fn deadline(w: &mut World, d: Date, y: &YearDates) {
 fn market(w: &mut World, d: Date, y: &YearDates) {
     // Your planned cuts and releases due today are made.
     super::front_office::planned::land(w, d);
-    // Your roster is at its limit the evening before your first game.
-    super::under_limit::deadline_day(w, d);
+    // Every program under a limit is at it the evening before its first game.
+    timed("roster limit", || super::under_limit::deadline_day(w, d));
     all_star(w, d, y.senior_bowl, "Senior Bowl", Level::College);
     all_star(w, d, y.hbcu_bowl, "HBCU Legacy Bowl", Level::College);
 }

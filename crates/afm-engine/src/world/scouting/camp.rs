@@ -774,6 +774,7 @@ pub(super) fn flag_lines(
                 said,
                 height: Some(b.height as f32),
                 forty: t,
+                clock: Some(leads::Clock::Laser),
                 claim: Some(f.read.claim),
                 projected: f.read.projected,
                 news: Vec::new(),

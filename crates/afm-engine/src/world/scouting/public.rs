@@ -216,6 +216,82 @@ fn desk_eye(w: &World, desk: &Desk, i: usize, week: i32, f: &super::footage::Foo
     g
 }
 
+/// The coming draft's class (the Data section's Draft data): everyone a
+/// club could take in it today, by the game's own rules for who declares
+/// (`recruiting::declarations`). During your live draft, the men still on
+/// its board. Otherwise every declared player, and every college player at
+/// a four-year school three years out of high school and out of the portal
+/// while his window to declare is open: the regular deadline (its 3 PM
+/// Eastern step), and after it, until four days past the title game, a
+/// player whose team still had a game to play and who didn't opt out. In
+/// person order. The public's ranked list (`prospects`) is its own pool:
+/// the declared and, from August, the seniors the analysts have a read on.
+pub fn class(w: &World) -> Vec<usize> {
+    use rayon::prelude::*;
+    if let Some(live) = &w.scouting.live {
+        let mut v: Vec<usize> = live.run.pool.iter().map(|&(i, _)| i).collect();
+        v.sort_unstable();
+        return v;
+    }
+    let window = Window::of(w);
+    (0..w.people.len()).into_par_iter().with_min_len(4096).filter(|&i| window.holds(w, i)).collect()
+}
+
+/// What a class member's season line reads, as one stamp: the year, the
+/// open season, the stat book's closed seasons, the games booked in the
+/// college season under way and how many of its games are charted (a day's
+/// games are charted from the next day). Draft data keeps each man's line
+/// until it changes, so a new day without games costs nothing.
+pub fn lines_stamp(w: &World) -> (i32, i32, usize, u64) {
+    let games = w.college.as_ref().map_or(0, |c| {
+        let booked: u64 = c.book.values().map(|b| b.games as u64).sum();
+        booked * 100_000 + c.games.iter().filter(|g| g.date < w.today).count() as u64
+    });
+    (w.year, w.tally_open_season(), w.stats.seasons.len(), games)
+}
+
+/// Who can still be in the coming draft today (`class`).
+pub struct Window {
+    year: i32,
+    regular: bool,
+    late: std::collections::HashSet<usize>,
+}
+
+impl Window {
+    pub fn of(w: &World) -> Window {
+        let year = draft_year(w);
+        // The coming draft's windows are the season before it's: after the
+        // new football year opens they are last season's.
+        let dates = if w.year == year - 1 { w.dates.clone() } else { crate::calendar::YearDates::new(year - 1) };
+        let open = |day: Date| w.today < day || (w.today == day && w.played <= crate::world::clock::hour::LATER);
+        let regular = open(dates.declare_deadline);
+        let late_open = !regular && dates.title_game.add(4) > dates.declare_deadline && open(dates.title_game.add(4));
+        let late = if late_open && w.year == year - 1 {
+            w.college.as_ref().map_or_else(Default::default, |c| {
+                c.games.iter().filter(|g| g.date >= dates.declare_deadline).flat_map(|g| [g.home, g.away]).collect()
+            })
+        } else {
+            Default::default()
+        };
+        Window { year, regular, late }
+    }
+
+    /// Whether he is in the coming draft's class today.
+    pub fn holds(&self, w: &World, i: usize) -> bool {
+        let p = &w.people[i];
+        match p.stage {
+            Stage::Declared => true,
+            Stage::College => p.college.is_some_and(|c| {
+                w.programs[c].division != crate::world::data::Division::JUCO
+                    && self.year - p.class_of >= 3
+                    && p.cal.portal.is_none()
+                    && (self.regular || (self.late.contains(&c) && !p.cal.opted_out))
+            }),
+            _ => false,
+        }
+    }
+}
+
 /// The prospects of the coming draft the public ranks: declared players,
 /// and before January the seniors with a read.
 pub fn prospects(w: &World) -> Vec<usize> {
@@ -310,10 +386,20 @@ fn mock_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Footage)],
     cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)));
     cands.truncate(picks * 3);
     let lines = crate::league::starter_lines(&w.nfl);
+    let franchise: Vec<bool> = (0..w.nfl.len()).map(|t| crate::world::recruiting::franchise_qb(w, t)).collect();
     let mut first_qb = true;
     let mut out = Vec::new();
+    // The men each club is mocked at each position so far: as on the night,
+    // each is its plan for a starting job there (`career::need_planned`).
+    let mut mocked: std::collections::HashMap<(usize, Position), usize> = std::collections::HashMap::new();
     for (k, &(t, round)) in slots.iter().take(picks).enumerate() {
-        let need = |pos: Position| w.nfl.get(t).map_or(0.0, |c| crate::career::need_at(c, pos, lines[pos.index()]));
+        let need = |pos: Position| {
+            let planned = mocked.get(&(t, pos)).copied().unwrap_or(0);
+            if pos == Position::QB && franchise.get(t).copied().unwrap_or(false) {
+                return crate::career::FRANCHISE_NEED;
+            }
+            w.nfl.get(t).map_or(0.0, |c| crate::career::need_planned(c, pos, lines[pos.index()], planned))
+        };
         // The two best quarterbacks left, until the first is mocked.
         let mut qbs: Vec<f64> =
             if first_qb { cands.iter().filter(|c| c.2 == Position::QB).map(|c| c.1).collect() } else { Vec::new() };
@@ -332,6 +418,7 @@ fn mock_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Footage)],
             break;
         };
         let (_, _, pos, i) = cands.remove(idx);
+        *mocked.entry((t, pos)).or_default() += 1;
         first_qb &= pos != Position::QB;
         out.push(w.people[i].player.id);
     }

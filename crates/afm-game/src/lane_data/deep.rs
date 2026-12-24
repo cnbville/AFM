@@ -224,7 +224,7 @@ impl Ctx {
     }
 
     fn rate(&self, r: OppRate) -> Option<f64> {
-        let q = |n: f64, d: f64| (d > 0.0).then(|| n / d);
+        let q = |n: f64, d: f64| (d > 0.0).then_some(n / d);
         match r {
             OppRate::PassEpa => q(self.pass_epa, self.db),
             OppRate::PassSucc => q(self.pass_succ, self.db),
@@ -376,7 +376,7 @@ impl Sched {
             sw += wgt;
             sv += wgt * v;
         }
-        (sw > 0.0).then(|| sv / sw)
+        (sw > 0.0).then_some(sv / sw)
     }
 }
 

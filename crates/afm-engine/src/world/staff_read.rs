@@ -563,7 +563,7 @@ fn support_pay(w: &World, team: Team, job: Job) -> f64 {
         Job::GradAssistant => 25_000.0,
         _ => 120_000.0,
     };
-    (base * rich / 1000.0).round() * 1000.0
+    (base * rich * super::finance::data::coach_index(w.year) / 1000.0).round() * 1000.0
 }
 
 /// The support departments' people for a team (support departments):

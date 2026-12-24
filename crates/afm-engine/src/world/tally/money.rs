@@ -116,7 +116,14 @@ pub fn rows_at(w: &World, season: i32, only: Option<Level>) -> Vec<(u64, Row)> {
             });
         }
         pay.sort_by_key(|x| x.id);
-        let cash = club.cash.iter().find(|c| c.0 == season).map_or(0.0, |c| c.1);
+        // What it has paid, and in the season itself what its deals still will.
+        let to_come: f64 = if season == w.year {
+            let deals = club.roster.iter().filter_map(|&i| w.people[i].pro.as_ref()?.contract.as_ref());
+            deals.filter(|k| k.team == t).map(|k| k.to_come(season) + k.bonus_to_come(season)).sum()
+        } else {
+            0.0
+        };
+        let cash = to_come + club.cash.iter().filter(|c| c.0 == season).map(|c| c.1).sum::<f64>();
         let vals = vec![
             crate::world::pro::money::price_cap(season) as f32,
             club.carryover as f32,

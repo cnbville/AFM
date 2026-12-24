@@ -48,6 +48,14 @@ pub fn check(w: &World, s: &Scene, stated: &Stated) -> Truth {
     if him.is_none() && !room_of_yours(s) {
         return Truth::Unknown;
     }
+    of_team(w, team, him, stated)
+}
+
+/// A fact about a team's record or one of its men, as someone who knows
+/// that team can check it: your player and a room of them (`him` the man
+/// you talk to, whom a fact that names nobody is about), and everyone
+/// else who follows it (`around`, lane WA5).
+pub(super) fn of_team(w: &World, team: Team, him: Option<u32>, stated: &Stated) -> Truth {
     let v = stated.value.to_lowercase();
     // The spot a program fact is about: the one the words name, else the
     // position of the man you are talking to.
@@ -56,13 +64,22 @@ pub fn check(w: &World, s: &Scene, stated: &Stated) -> Truth {
         his.filter(|&p| spot_named(&v, p)).or_else(|| named_spot(&v)).or(his)
     };
     match stated.kind.as_str() {
-        "record" => return record(w, team, spot(), &v).unwrap_or(Truth::Unknown),
+        "record" => {
+            return super::team::numbers(w, team, None, &v)
+                .or_else(|| super::team::class(w, team, &v))
+                .or_else(|| record(w, team, spot(), &v))
+                .unwrap_or(Truth::Unknown);
+        }
         "young_players" => {
             let except = him.and_then(|id| person(w, id));
             return match (team, spot()) {
                 (Team::College(j), Some(pos)) => young_at(w, j, pos, except, &v).unwrap_or(Truth::Unknown),
                 _ => Truth::Unknown,
             };
+        }
+        // The team's own season line ("our defense gave up 21 a game").
+        "stat" if stated.about.is_none() && team_words(&v) => {
+            return super::team::numbers(w, team, None, &v).unwrap_or(Truth::Unknown);
         }
         _ => {}
     }
@@ -87,7 +104,7 @@ pub fn check(w: &World, s: &Scene, stated: &Stated) -> Truth {
             _ => Truth::Unknown,
         },
         // A team's number said with no man named is no man's line.
-        "stat" if stated.about.is_some() || !team_words(&v) => stat(w, team, about, &v).unwrap_or(Truth::Unknown),
+        "stat" => stat(w, team, about, &v).unwrap_or(Truth::Unknown),
         _ => Truth::Unknown,
     }
 }
@@ -104,7 +121,7 @@ fn named_spot(v: &str) -> Option<Position> {
 }
 
 /// The words speak of the team ("we", "our", "the team").
-fn team_words(v: &str) -> bool {
+pub(super) fn team_words(v: &str) -> bool {
     tokens(v).iter().any(|x| matches!(x.as_str(), "we" | "we're" | "our" | "us" | "team" | "offense" | "defense"))
 }
 
@@ -205,7 +222,7 @@ pub(super) fn each_part(v: &str, mut one: impl FnMut(&str) -> Option<Truth>) -> 
 /// A man's season or his last game, said: each part with a stat in it
 /// against his line. False when any part is; true when one is and none is
 /// false. Unknown when the world kept no line of what the words name.
-fn stat(w: &World, team: Team, id: u32, v: &str) -> Option<Truth> {
+pub(super) fn stat(w: &World, team: Team, id: u32, v: &str) -> Option<Truth> {
     let i = person(w, id)?;
     let pos = w.people[i].player.position;
     let last = ["last game", "last week", "last time", "saturday", "friday", "sunday", "thursday", "monday night"];
@@ -584,7 +601,7 @@ pub(super) fn split_record(v: &str) -> bool {
     has(v, &SPLITS)
 }
 
-fn record(w: &World, team: Team, spot: Option<Position>, v: &str) -> Option<Truth> {
+pub(super) fn record(w: &World, team: Team, spot: Option<Position>, v: &str) -> Option<Truth> {
     let rows = facts::seasons(w, team, usize::MAX);
     let said = Said::of(w, v);
     let now = facts::record_now(w, team);
@@ -653,7 +670,7 @@ fn said(claim: bool, so: bool) -> Truth {
     if claim == so { Truth::True } else { Truth::False }
 }
 
-fn has(v: &str, words: &[&str]) -> bool {
+pub(super) fn has(v: &str, words: &[&str]) -> bool {
     words.iter().any(|x| v.contains(x))
 }
 

@@ -189,6 +189,71 @@ fn a_true_point_moves_his_bar_toward_his_market_never_below_and_he_counters_prov
     }
 }
 
+/// Talk arguments lane WA5 moved NG3's points into the weighing with the
+/// same results: on the same lines the pull on his number, the points kept
+/// and what each costs are what NG3's own loop gave (written out here as it
+/// stood in the turn), for a true point, a false one, one made before and a
+/// cherry-pick.
+#[test]
+fn the_points_on_the_money_weigh_as_they_did_before_the_weighing() {
+    use crate::world::folk::persona::ear::{Act, Turn};
+    use crate::world::folk::persona::talk::weigh;
+    let old = |w: &World, i: usize, acts: &[Act]| {
+        let id = w.people[i].player.id;
+        let skill = points::skill(w, i, points::side(w, i));
+        let (mut argued, mut kept) = (0.0f64, Vec::new());
+        for act in acts {
+            let Act::Claim(st) = act else { continue };
+            if st.kind != "stat" || st.about.is_some_and(|a| a != id) {
+                continue;
+            }
+            let Some(rd) = points::read(w, i, st) else { continue };
+            argued += points::adds(w, i, &rd, skill);
+            kept.push(rd);
+        }
+        (argued, kept)
+    };
+    let (mut w, i, used) = drops_world();
+    let id = w.people[i].player.id;
+    let mate = w.people[used[1]].player.id;
+    let him = Them::Player(id);
+    let say = |kind: &str, about: Option<u32>, v: &str| {
+        Act::Claim(Stated { want: None, kind: kind.into(), about, value: v.into() })
+    };
+    let lines = [
+        vec![say("stat", Some(id), "6 drops")],
+        vec![say("stat", None, "6 drops"), say("stat", Some(id), "15 drops")],
+        vec![say("stat", Some(mate), "6 drops"), say("record", None, "9-3")],
+        vec![],
+    ];
+    let mut moved = 0;
+    for round in 0..3 {
+        // The second time round he has heard the first point; the third, his
+        // season is a good one with the drops picked out of it.
+        if round == 1 {
+            let rd =
+                points::read(&w, i, &Stated { kind: "stat".into(), value: "6 drops".into(), ..Default::default() });
+            points::land(&mut w, i, him, &rd.unwrap(), 0.5);
+        } else if round == 2 {
+            w = drops_world().0;
+            for l in w.seat_games.iter_mut().filter_map(|g| g.stats.players[0].get_mut(&id)) {
+                (l.graded, l.grade_sum) = (80, 0.2 * 80.0);
+            }
+        }
+        for acts in &lines {
+            let mut t = Turn::default();
+            let (pull, counted) = weigh::money(&w, i, acts, &mut t);
+            let (argued, kept) = old(&w, i, acts);
+            assert_eq!(pull, argued, "round {round}: {acts:?}");
+            assert_eq!(t.points, kept, "round {round}: {acts:?}");
+            assert_eq!(counted.len(), kept.iter().filter(|r| r.true_).count());
+            assert_eq!(t.say.weighed.len(), counted.len(), "each true point has its verdict: {:?}", t.say.weighed);
+            moved += usize::from(pull > 0.0);
+        }
+    }
+    assert!(moved >= 2, "the first round's points move his number");
+}
+
 #[test]
 fn a_cherry_pick_is_caught_or_counts_half() {
     let (mut w, i, _) = drops_world();

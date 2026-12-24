@@ -343,11 +343,8 @@ impl World {
                     .into_iter()
                     .find(|f| f.date == d && f.score.is_none() && !f.cancelled)?;
                 let opp = if f.home == p { f.away } else { f.home };
-                Some(format!(
-                    "Game day: {} {}",
-                    if f.home == p || f.neutral { "vs" } else { "at" },
-                    self.program_name(opp)
-                ))
+                let name = f.name.as_ref().map_or(String::new(), |n| format!(", {n}"));
+                Some(format!("Game day: {} {}{name}", f.versus(p), self.program_name(opp)))
             }),
             Level::Nfl => s.nfl_team.and_then(|t| {
                 let f = self.nfl_fixtures(Some(t)).into_iter().find(|f| f.when == Some(d) && !f.played)?;
@@ -373,15 +370,29 @@ impl World {
         let mut lines: Vec<String> = game.into_iter().collect();
         // A dated meeting waiting for you (people, takeover item 1).
         lines.extend(super::folk::scene::due(self, d));
-        let frame = crate::training::seat::seat_frame(self, &self.dates);
+        let frame = self.stop_frame();
         lines.extend(self.your_days_on(d, frame.as_ref()).into_iter().map(|x| x.1));
         (!lines.is_empty()).then(|| lines.join(" · "))
+    }
+
+    /// Your team's training frame as Continue's stops read it: winter
+    /// conditioning opens on the Monday after your last game, never while
+    /// your team still plays for a title (`postseason::last_day`).
+    fn stop_frame(&self) -> Option<crate::training::rules::Frame> {
+        let mut f = crate::training::seat::seat_frame(self, &self.dates)?;
+        if let Some((crate::calendar::Level::College, p)) = self.seat_team()
+            && let Some(last) = super::postseason::last_day(self, p, self.dates.season)
+            && last >= f.winter
+        {
+            f.winter = last.add(1).on_or_after(crate::calendar::Weekday::Mon);
+        }
+        Some(f)
     }
 
     /// The days at your level you act on from `from` to `to`, by date, with
     /// a short name each (the Continue bar's "next").
     pub fn your_days(&self, from: Date, to: Date) -> Vec<(Date, String)> {
-        let frame = crate::training::seat::seat_frame(self, &self.dates);
+        let frame = self.stop_frame();
         let mut v = Vec::new();
         let mut d = from;
         while d <= to {
@@ -796,9 +807,14 @@ pub struct Fixture {
     pub kickoff: (u16, u16),
     pub home: usize,
     pub away: usize,
-    pub name: Option<&'static str>,
+    /// A title, bowl or playoff game's name (`postseason::billing`):
+    /// "SEC Championship Game", "Sugar Bowl (CFP semifinal)".
+    pub name: Option<String>,
+    pub stage: super::postseason::Stage,
     pub conference: bool,
     pub neutral: bool,
+    /// Where a neutral game is played.
+    pub place: Option<super::postseason::Place>,
     pub why: Vec<&'static str>,
     /// Home and away points, once played.
     pub score: Option<[u32; 2]>,
@@ -872,24 +888,29 @@ impl World {
         cs.games
             .iter()
             .filter(|g| prog.is_none_or(|p| g.home == p || g.away == p))
-            .map(|g| Fixture {
-                date: g.date,
-                kickoff: g.kickoff,
-                home: g.home,
-                away: g.away,
-                name: g.name,
-                conference: g.conference,
-                neutral: g.site.is_some(),
-                why: g.why.clone(),
-                score: g.played.filter(|p| !p.cancelled).map(|p| p.score),
-                cancelled: g.played.is_some_and(|p| p.cancelled),
-                // The week's lines are out from the Sunday before.
-                line: g.line.or_else(|| {
-                    (g.played.is_none() && g.date >= self.today && g.date <= self.today.add(6))
-                        .then(|| super::finance::lines::college(self, g.home, g.away, g.site.is_some()))
-                        .flatten()
-                }),
-                attendance: g.attendance,
+            .map(|g| {
+                let (name, stage) = super::postseason::billing(self, cs, g);
+                Fixture {
+                    date: g.date,
+                    kickoff: g.kickoff,
+                    home: g.home,
+                    away: g.away,
+                    name,
+                    stage,
+                    conference: g.conference,
+                    neutral: g.site.is_some(),
+                    place: super::postseason::place(self, cs, g),
+                    why: g.why.clone(),
+                    score: g.played.filter(|p| !p.cancelled).map(|p| p.score),
+                    cancelled: g.played.is_some_and(|p| p.cancelled),
+                    // The week's lines are out from the Sunday before.
+                    line: g.line.or_else(|| {
+                        (g.played.is_none() && g.date >= self.today && g.date <= self.today.add(6))
+                            .then(|| super::finance::lines::college(self, g.home, g.away, g.site.is_some()))
+                            .flatten()
+                    }),
+                    attendance: g.attendance,
+                }
             })
             .collect()
     }
@@ -1356,6 +1377,7 @@ impl World {
             dismissed: Vec::new(),
             ground_revealed: !matches!(start, Start::Head(Job::College(_))) || today.month() != 7,
             interim: None,
+            tag: None,
             yours: Default::default(),
         });
         // A college head job taken in the summer is an interim's (summer
@@ -1603,6 +1625,10 @@ pub struct Career {
     /// regular season (`staff::interim`).
     #[serde(default)]
     pub interim: Option<(u32, i32)>,
+    /// The athletic director's offer to take the interim tag off, until you
+    /// answer it, and how sure he was of you (`folk::boss_moments`).
+    #[serde(default)]
+    pub tag: Option<(super::coach::Contract, f64)>,
     /// Big for you (`world::yours`): the news the game told you, for the
     /// recap, your letters and the stops, and what the watcher saw last.
     #[serde(default)]
@@ -1768,6 +1794,10 @@ pub struct HsAssistant {
     /// the screens and your scouting department's readers.
     #[serde(default = "super::hs_assistants::no_slot")]
     pub slot: u32,
+    /// Games he won and lost while you were suspended, a teacher on your
+    /// list with no coordinator to stand in (`hs_assistants::led`).
+    #[serde(default)]
+    pub led: (u32, u32),
 }
 
 impl You {
@@ -1852,6 +1882,7 @@ impl World {
                 ethnicity: Some(eth),
                 coach: None,
                 slot,
+                led: (0, 0),
             });
         }
         staff
