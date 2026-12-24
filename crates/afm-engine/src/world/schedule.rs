@@ -281,10 +281,6 @@ pub fn kickoff(state_code: &str, key: f64, big: bool) -> (u16, u16) {
 /// The most games an FCS school plays, one that sells a trip included.
 const MOST_GAMES: u32 = 12;
 
-/// The home games past which a bigger program buys no more late (real Power
-/// 4 schools 2014-2025: 7 at 59% of them, 8 at 4%, never 9).
-const HOME_FULL: u32 = 7;
-
 struct Builder<'a> {
     w: &'a World,
     y: &'a YearDates,
@@ -465,7 +461,8 @@ impl Builder<'_> {
         let (ta, tb) = (tier(self.w, a, self.season), tier(self.w, b, self.season));
         if ta != tb {
             let (big, small) = if ta < tb { (a, b) } else { (b, a) };
-            let full = self.home[big] >= HOME_FULL && self.home[small] < self.home[big];
+            let full = self.home[big] >= super::deals::home_most(self.w, big, self.season)
+                && self.home[small] < self.home[big];
             return (big == a) != full;
         }
         let ahead = |p: usize| 2 * self.home[p] as i32 - self.count[p] as i32;
@@ -909,7 +906,8 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
             // never pushes one past 12 games (one FBS opponent each, rarely two).
             let mut bought = vec![0u32; np];
             for &i in &members {
-                if b.count[i] >= target || b.key(i as u64 ^ 0xFC5, season as u64) >= 0.85 {
+                let wants = super::deals::hosts_fcs(w, i, season);
+                if b.count[i] >= target || !wants || b.home[i] >= super::deals::home_most(w, i, season) {
                     continue;
                 }
                 // Already hosting an FCS school under contract.
@@ -940,7 +938,13 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
         // --- Non-conference games, then a last fill ---------------------------------------
         for pass in 0..2 {
             let mut order: Vec<usize> = members.iter().copied().filter(|&i| b.count[i] < target).collect();
-            order.sort_by(|&x, &y| b.key(x as u64 ^ pass, 11).total_cmp(&b.key(y as u64 ^ pass, 11)));
+            // An independent has the most dates to fill and picks first,
+            // while the others still have theirs.
+            let alone = |p: usize| !independent(&w.programs[p].conference);
+            order.sort_by(|&x, &y| {
+                let key = |p: usize| b.key(p as u64 ^ pass, 11);
+                alone(x).cmp(&alone(y)).then(key(x).total_cmp(&key(y)))
+            });
             for i in order {
                 while b.count[i] < target {
                     let mut cands: Vec<(f64, usize)> = members

@@ -3,7 +3,8 @@
 //! football: how often a healthy quarterback gives way in a live game, what
 //! his day looked like, who else loses his place, and what a back's lost
 //! fumble costs him in carries. The real numbers and how they were read are
-//! in `data/real-world/pulls.json`.
+//! in `data/real-world/pulls.json`. Then whole seasons, week by week, for
+//! what a staff does between games (`world::qb_job`, `weekly_chance`).
 //! Usage: pull_check <nfl|fbs|hs> [games] [seed] [world file]
 //! (the test league without a world file).
 
@@ -12,9 +13,10 @@ use afm_engine::game::stats::{GameStats, PlayType};
 use afm_engine::game::{GameTeam, quick_game};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
-use afm_engine::world::qb_job;
+use afm_engine::world::qb_job::{self, Form, Week};
+use afm_engine::world::stories::TeamKey;
 use rayon::prelude::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// A change, as the real ones were read.
 struct Pull {
@@ -46,6 +48,8 @@ struct Seen {
     subs: Vec<Pull>,
     two_qbs: usize,
     next: Vec<Next>,
+    /// The quarterbacks' dropbacks and their expected points.
+    passes: (f64, f64),
     /// A lead back's first fumble on a run in a close first three quarters
     /// (45% or more of the backs' first four carries or more, four or more
     /// after it, as the real ones were read), lost or not:
@@ -56,7 +60,11 @@ struct Seen {
 fn see(teams: [&GameTeam; 2], s: &GameStats, week: f64) -> Seen {
     let mut out = Seen::default();
     for (side, t) in teams.into_iter().enumerate() {
-        let d = qb_job::day(s, side, &|id| t.plays_quarterback(id));
+        let d = qb_job::day(s, side, &t.quarterbacks());
+        for (_, x) in &d.played {
+            out.passes.0 += x.dropbacks as f64;
+            out.passes.1 += x.epa as f64;
+        }
         let Some(c) = d.change else { continue };
         let ovr = |id| t.players.iter().find(|p| p.id == id).map_or(0.0, |p| p.overall_at(Position::QB));
         let case = qb_job::Case {
@@ -138,6 +146,217 @@ fn see(teams: [&GameTeam; 2], s: &GameStats, week: f64) -> Seen {
     out
 }
 
+/// A quarterback's season with his team.
+#[derive(Clone, Copy)]
+struct Man {
+    form: Form,
+    starts: f64,
+    /// Weeks he is still out hurt.
+    out: u32,
+}
+
+/// One team's season: its quarterbacks, the man with the job, and whose it
+/// is again once he is healthy.
+#[derive(Clone, Default)]
+struct Season {
+    men: HashMap<u32, Man>,
+    job: Option<(u32, Option<u32>)>,
+}
+
+/// A week a healthy starter finished the game.
+struct Between {
+    week: Week,
+    chance: f64,
+    changed: bool,
+    /// He was filling in for a hurt man.
+    fill: bool,
+}
+
+/// The weeks of a season: the schedule's games in order, each team once a
+/// week (the NFL's clubs meet a new one every week).
+fn rounds(n: usize, sched: &[(usize, usize)], games: usize) -> Vec<Vec<(usize, usize)>> {
+    if sched.is_empty() {
+        let circle = |k: usize, i: usize| if i == 0 { 0 } else { 1 + (i - 1 + k) % (n - 1) };
+        return (0..17).map(|k| (0..n / 2).map(|i| (circle(k, i), circle(k, n - 1 - i))).collect()).collect();
+    }
+    let mut v: Vec<Vec<(usize, usize)>> = Vec::new();
+    let mut free = vec![0usize; n];
+    for &(h, a) in sched.iter().take(games) {
+        let k = free[h].max(free[a]);
+        if v.len() <= k {
+            v.resize(k + 1, Vec::new());
+        }
+        v[k].push((h, a));
+        free[h] = k + 1;
+        free[a] = k + 1;
+    }
+    v
+}
+
+/// Plays one season as a world does: hurt quarterbacks sit out their weeks,
+/// a man pulled for his play may lose the job (`chance`), and a healthy
+/// starter is looked at after every game (`weekly_chance`).
+fn season(
+    teams: &[GameTeam],
+    weeks: &[Vec<(usize, usize)>],
+    level: Level,
+    seed: u64,
+    usual: f64,
+    picks: &HashMap<u32, (u32, i32)>,
+) -> Vec<Between> {
+    let mut at = vec![Season::default(); teams.len()];
+    let mut out = Vec::new();
+    for (k, week) in weeks.iter().enumerate() {
+        let dress = |t: usize| {
+            let mut team = teams[t].clone();
+            let up = |id: u32| at[t].men.get(&id).is_none_or(|m| m.out == 0);
+            team.players.retain(|p| p.position != Position::QB || up(p.id));
+            if let Some((id, until)) = at[t].job
+                && up(id)
+                && !until.is_some_and(up)
+            {
+                team.order = vec![(Position::QB, vec![id])];
+            }
+            team
+        };
+        let played: Vec<_> = week
+            .par_iter()
+            .enumerate()
+            .map(|(g, &(h, a))| {
+                let (th, ta) = (dress(h), dress(a));
+                let r = quick_game(&th, &ta, level, seed << 20 ^ (k as u64) << 12 ^ g as u64);
+                let days = [(0, &th), (1, &ta)].map(|(s, t)| qb_job::day(&r.stats, s, &t.quarterbacks()));
+                (days, r.injuries)
+            })
+            .collect();
+        for (&(h, a), (days, injuries)) in week.iter().zip(&played) {
+            for (side, t) in [h, a].into_iter().enumerate() {
+                let d = &days[side];
+                let last = k + 1 == weeks.len();
+                let qbs = teams[t].quarterbacks();
+                let s = &mut at[t];
+                for m in s.men.values_mut() {
+                    m.out = m.out.saturating_sub(1);
+                }
+                for &(id, _) in &qbs {
+                    let today = d.played.iter().find(|x| x.0 == id).map(|x| &x.1);
+                    if !s.men.contains_key(&id) && today.is_none() {
+                        continue;
+                    }
+                    let team = TeamKey::Nfl(t as u16);
+                    let form = Form { team, dropbacks: 0.0, epa: 0.0, games: 0 };
+                    s.men.entry(id).or_insert(Man { form, starts: 0.0, out: 0 }).form.add(today);
+                }
+                let Some(&(id, _)) = d.played.iter().find(|x| qbs.iter().any(|q| q.0 == x.0)) else { continue };
+                s.men.get_mut(&id).unwrap().starts += 1.0;
+                for i in injuries.iter().map(|x| &x.1).filter(|i| i.side == side && !i.plays_on && i.back.is_none()) {
+                    if let Some(m) = s.men.get_mut(&i.id) {
+                        m.out = i.weeks.ceil().max(1.0) as u32;
+                    }
+                }
+                let key = seed << 32 ^ (k as u64) << 16 ^ t as u64;
+                let gm = teams[t].staff.game_management;
+                let rated = |id: u32| qbs.iter().find(|x| x.0 == id).map_or(0.0, |x| x.1);
+                let starts = |id: u32| s.men.get(&id).map_or(0.0, |m| m.starts);
+                let up = |id: u32| s.men.get(&id).is_none_or(|m| m.out == 0);
+                let read = |id: u32, man: u32| qb_job::seen_gap(rated(id) - rated(man), gm, key, man as u64);
+                let waiting = qbs.iter().map(|x| x.0).find(|&x| x != id && !up(x) && rated(x) > rated(id));
+                if let Some(c) = d.change {
+                    let case = qb_job::Case {
+                        starts: [starts(c.out), starts(c.inn)],
+                        dropbacks: c.today.dropbacks,
+                        epa: c.today.epa as f64,
+                        won: d.won,
+                        gap: read(c.out, c.inn),
+                    };
+                    if qb_job::falls(key, 0, qb_job::chance(&case)) {
+                        s.job = Some((c.inn, waiting));
+                    }
+                    continue;
+                }
+                if last || !up(id) {
+                    continue;
+                }
+                let high = |id: u32, round: u32| picks.get(&id).is_some_and(|p| p.0 <= round && p.1 <= 2);
+                let base = Week {
+                    nfl: level == Level::NFL,
+                    form: s.men[&id].form.over(usual),
+                    lost: !d.won,
+                    games: (k + 1) as f64,
+                    starts: starts(id),
+                    gap: 0.0,
+                    first_rounder: high(id, 1),
+                    young: false,
+                };
+                let best = d
+                    .room
+                    .iter()
+                    .map(|x| x.0)
+                    .filter(|&x| x != id && up(x))
+                    .map(|x| {
+                        let week = Week { gap: read(id, x), young: high(x, 2) && starts(x) < 4.0, ..base };
+                        (qb_job::weekly_chance(&week), x, week)
+                    })
+                    .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+                let Some((chance, man, week)) = best else { continue };
+                let changed = qb_job::falls(key, 1, chance);
+                if changed {
+                    s.job = Some((man, waiting));
+                }
+                out.push(Between { week, chance, changed, fill: waiting.is_some() });
+            }
+        }
+    }
+    out
+}
+
+/// The seasons beside the real weeks (`pulls.json`, `between_games`).
+fn between(v: &[Between], teams: usize) {
+    let share = |keep: &dyn Fn(&&Between) -> bool| {
+        let x: Vec<_> = v.iter().filter(keep).collect();
+        let n = x.len().max(1) as f64;
+        format!(
+            "{:.1}% ({:.1}% expected, {} weeks)",
+            100.0 * x.iter().filter(|b| b.changed).count() as f64 / n,
+            100.0 * x.iter().map(|b| b.chance).sum::<f64>() / n,
+            x.len()
+        )
+    };
+    println!(
+        "\nBetween games, over {teams} team seasons: a healthy starter who finished loses the job for the next one"
+    );
+    println!("  in {} of the weeks (real NFL 1.5%, FBS about 2% to 3.5%)", share(&|_| true));
+    let form = |lo: f64, hi: f64| share(&|b| b.week.form >= lo && b.week.form < hi);
+    // The engine's passers swing 1.45 times as far as real ones.
+    println!(
+        "  by his recent form a dropback against a usual passer: under -0.29 {}, to -0.145 {}, to 0 {}, over 0 {} (real NFL under -0.20 30%, to -0.10 4.4%, to 0 1.8%, over 0 0.2%)",
+        form(-9.0, -0.29),
+        form(-0.29, -0.145),
+        form(-0.145, 0.0),
+        form(0.0, 9.0),
+    );
+    println!("  after a loss {}, a win {} (real NFL 3.0%, 0.2%)", share(&|b| b.week.lost), share(&|b| !b.week.lost));
+    println!("  filling in for a hurt man {}, else {} (real NFL 4.3%, 1.1%)", share(&|b| b.fill), share(&|b| !b.fill));
+    println!(
+        "  a first-round pick in his first three seasons {}, else {} (real NFL 0.6%, 1.7%); a high pick waiting {}, else {} (4.6%, 1.2%)",
+        share(&|b| b.week.first_rounder),
+        share(&|b| !b.week.first_rounder),
+        share(&|b| b.week.young),
+        share(&|b| !b.week.young),
+    );
+    println!(
+        "  in games 1 to 8 {}, later {} (real NFL 1.0%, 2.1%)",
+        share(&|b| b.week.games <= 8.0),
+        share(&|b| b.week.games > 8.0),
+    );
+    println!(
+        "  behind by under 4 rating points {}, 4 to 10 {}, 10 or more {}",
+        share(&|b| b.week.gap < 4.0),
+        share(&|b| b.week.gap >= 4.0 && b.week.gap < 10.0),
+        share(&|b| b.week.gap >= 10.0),
+    );
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let level = match args.get(1).map(|s| s.as_str()) {
@@ -147,9 +366,19 @@ fn main() {
     };
     let games: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(4000);
     let seed: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(1);
+    // Each man's draft round and his seasons since, in a world's NFL.
+    let mut picks: HashMap<u32, (u32, i32)> = HashMap::new();
     let (teams, sched): (Vec<GameTeam>, Vec<(usize, usize)>) = match args.get(4) {
         Some(w) if level == Level::NFL => {
-            (afm_tools::ab::world_nfl(w).into_iter().map(|s| s.team).collect(), Vec::new())
+            let w = afm_engine::save::read_world(std::path::Path::new(w)).expect("read the world file");
+            for p in &w.people {
+                if let Some(c) = p.pro.as_ref()
+                    && let Some(d) = c.draft
+                {
+                    picks.insert(p.player.id, (d.1, w.year - c.first_year));
+                }
+            }
+            (afm_tools::ab::nfl_squads(&w).into_iter().map(|s| s.team).collect(), Vec::new())
         }
         Some(w) if level == Level::HS => {
             let (t, _, g) = afm_tools::ab::world_hs(w);
@@ -216,6 +445,34 @@ fn main() {
         share(&|x| x.gap >= 4.0 && x.gap < 10.0),
         share(&|x| x.gap >= 10.0),
     );
+    let (n_drop, epa) = seen.iter().fold((0.0, 0.0), |x, s| (x.0 + s.passes.0, x.1 + s.passes.1));
+    let usual = epa / f64::max(n_drop, 1.0);
+    println!("A dropback is worth {usual:.3} expected points here");
+    let weeks = rounds(n, &sched, games);
+    let per: usize = weeks.iter().map(|w| w.len()).sum();
+    let seasons = (games / per.max(1)).max(1);
+    let all: Vec<Between> =
+        (0..seasons).flat_map(|s| season(&teams, &weeks, level, seed as u64 * 977 + s as u64, usual, &picks)).collect();
+    if let Ok(path) = std::env::var("AFM_QB_WEEKS") {
+        let mut f = String::from("form,lost,games,starts,gap,first,young,fill,changed\n");
+        for b in &all {
+            let w = &b.week;
+            f += &format!(
+                "{:.4},{},{},{},{:.2},{},{},{},{}\n",
+                w.form,
+                w.lost as u8,
+                w.games,
+                w.starts,
+                w.gap,
+                w.first_rounder as u8,
+                w.young as u8,
+                b.fill as u8,
+                b.changed as u8
+            );
+        }
+        std::fs::write(path, f).expect("write the weeks");
+    }
+    between(&all, seasons * weeks.iter().flatten().flat_map(|g| [g.0, g.1]).collect::<HashSet<_>>().len());
     println!("\nEveryone else, a team game (and % of a starter's games):");
     for pos in Position::ALL.into_iter().filter(|p| *p != Position::QB) {
         let at: Vec<_> = subs.iter().filter(|s| s.pos == pos).collect();
