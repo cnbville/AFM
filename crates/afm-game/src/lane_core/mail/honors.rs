@@ -1,16 +1,17 @@
 //! Honors as messages (the inbox lane, rows 55, 56 and 134 of the event
-//! table): the Heisman finalists, the winner, the awards show, the NFL's
-//! awards and the All-America teams, told as they concern your own players
-//! and stamped at the hour they came out. Nothing here raises a world event:
-//! the finalists, the winner, the show and the NFL's awards are calendar
-//! lines (`Kind::Award`, and `Kind::News` at the NFL's level); the All-America
-//! line names nobody, so its men are read from the honors book
-//! (`w.stats.honors`).
+//! table): the awards' finalists, the Heisman winner, the awards show, the
+//! NFL's awards and the All-America and all-conference teams, told as they
+//! concern your own players and stamped at the hour they came out. Nothing
+//! here raises a world event: the finalists, the winner, the show and the
+//! NFL's awards are calendar lines (`Kind::Award`, and `Kind::News` at the
+//! NFL's level); an honor team's line names its first team alone, so your
+//! men are read from the honors book (`w.stats.honors`).
 
 use std::collections::HashSet;
 
-use afm_engine::calendar::{Date, Moment};
-use afm_engine::world::World;
+use afm_engine::calendar::{Date, Moment, YearDates};
+use afm_engine::text::upper_first;
+use afm_engine::world::{World, honor_teams};
 
 use super::super::links;
 use super::super::people::Job;
@@ -29,6 +30,8 @@ pub(super) struct Line {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Group {
     Finalists,
+    /// The position awards' finalists, a few men an award.
+    Field,
     Winner,
     Show,
     Nfl,
@@ -40,6 +43,8 @@ impl Group {
         let plain = links::strip(text);
         if plain.starts_with("Heisman finalists") {
             Group::Finalists
+        } else if plain.starts_with("Position award finalists:") {
+            Group::Field
         } else if plain.contains("wins the Heisman") {
             Group::Winner
         } else if plain.starts_with("College football awards:") {
@@ -57,6 +62,7 @@ impl Group {
     fn tag(self) -> &'static str {
         match self {
             Group::Finalists => "finalists",
+            Group::Field => "field",
             Group::Winner => "heisman",
             Group::Show => "show",
             Group::Nfl => "nfl",
@@ -138,7 +144,7 @@ pub(super) fn memos(pen: &mut Pen, lines: Vec<Line>, roster: &HashSet<u32>) {
         for l in &ls {
             let theirs = |s: &str| ids_in(s).into_iter().any(|i| roster.contains(&i));
             match group {
-                Group::Finalists | Group::Show => {
+                Group::Finalists | Group::Field | Group::Show => {
                     let body = l.text.find(": ").map_or(l.text.as_str(), |i| &l.text[i + 2..]);
                     let sep = if group == Group::Finalists { ", " } else { "; " };
                     for item in split_items(body, sep) {
@@ -170,6 +176,12 @@ pub(super) fn memos(pen: &mut Pen, lines: Vec<Line>, roster: &HashSet<u32>) {
         let subject = match group {
             Group::Finalists if ours.len() == 1 => format!("Honors: {who} is a Heisman finalist"),
             Group::Finalists => format!("Honors: {} of ours are Heisman finalists", ours.len()),
+            // "Doak Walker Award: A (State), B (Tech), C (A&M)".
+            Group::Field if ids.len() == 1 && ours.len() == 1 => {
+                let award = links::strip(&ours[0]).split(": ").next().unwrap_or_default().to_string();
+                format!("Honors: {} is a finalist for the {award}", first_name(w, ids[0]))
+            }
+            Group::Field => format!("Honors: {} of ours are award finalists", ids.len()),
             Group::Show if ours.len() == 1 => format!("Honors: {}", strip_dot(&links::strip(&ours[0]))),
             Group::Show => format!("Honors: {} of ours at the awards show", ours.len()),
             Group::Winner => {
@@ -201,6 +213,7 @@ pub(super) fn memos(pen: &mut Pen, lines: Vec<Line>, roster: &HashSet<u32>) {
                     m.body.push(format!("The rest of the field: {}.", rest.join(", ")));
                 }
             }
+            Group::Field => m.body.extend(ours.iter().map(|s| format!("The finalists for the {s}."))),
             Group::Show => {
                 m.body.extend(ours.iter().map(|s| format!("{s}.")));
                 if !rest.is_empty() {
@@ -229,53 +242,72 @@ pub(super) fn memos(pen: &mut Pen, lines: Vec<Line>, roster: &HashSet<u32>) {
     }
 }
 
-/// The All-America teams are out (`when`: the booked moment of the line, a
-/// noon Eastern step): your first-team men, read from the honors book. The
-/// line itself names nobody.
-pub(super) fn all_america(pen: &mut Pen, d: Date, when: Moment) {
+/// Honor teams are out (`when`: the booked moment of the first line, a noon
+/// Eastern step): the All-America or all-conference teams your men made,
+/// read from the honors book.
+pub(super) fn teams(pen: &mut Pen, d: Date, when: Moment) {
     let w = pen.w;
     let TeamRef::College(pi) = pen.me else { return };
-    let roster: HashSet<u32> = views::roster_people(w, pen.me).iter().map(|&k| w.people[k].player.id).collect();
-    let mut rows: Vec<(String, u32, String, String)> = Vec::new();
+    let season = YearDates::new(d.year());
+    // (the nation's, which team, his name, id, spot, the honor).
+    let mut rows: Vec<(bool, u8, String, u32, String, String)> = Vec::new();
     for (&id, h) in &w.stats.honors {
-        let Some(&(year, division)) = h.all_america.last() else { continue };
-        if year != d.year() {
-            continue;
-        }
         let Some(k) = views::person_index(w, id) else { continue };
-        let p = &w.people[k];
-        // A man who has already declared is not on the roster list but
-        // still played for the school this year.
-        if !roster.contains(&id) && p.college != Some(pi) {
-            continue;
+        // The team he was named for: a man who has already declared is
+        // not on the roster list but still played for the school this year.
+        for n in h.named.iter().filter(|n| n.year as i32 == d.year() && n.program as usize == pi) {
+            if honor_teams::day_named(w, &season, n) != Some(d) {
+                continue;
+            }
+            let spot = if n.returner { "Returner" } else { n.pos.name() };
+            let what = upper_first(&honor_teams::words(w, n));
+            rows.push((!n.nation, n.team, w.people[k].name.clone(), id, spot.into(), what));
         }
-        rows.push((p.name.clone(), id, p.player.position.name().to_string(), division.name().to_string()));
+        // A season from before the teams were kept holds the first
+        // All-America team alone.
+        let old = h.all_america.last().filter(|x| x.0 == d.year() && !h.named.iter().any(|n| n.year as i32 == x.0));
+        if let Some(&(_, division)) = old
+            && w.people[k].college == Some(pi)
+        {
+            let what = format!("First-team All-American ({})", division.name());
+            let pos = w.people[k].player.position.name().to_string();
+            rows.push((false, 1, w.people[k].name.clone(), id, pos, what));
+        }
     }
     if rows.is_empty() {
         return;
     }
     rows.sort();
+    let nation = !rows[0].0;
+    let out = if nation {
+        "All-America".to_string()
+    } else {
+        w.programs.get(pi).map_or_else(|| "All-conference".into(), |p| honor_teams::league_team(&p.conference))
+    };
     let at = if when.timed() { w.local(when.add_minutes(60)) } else { Moment { date: d, minute: 17 * 60 } };
     let subject = match rows.as_slice() {
-        [one] => format!("All-America: {}", one.0),
-        many => format!("All-America: {} of our players", many.len()),
+        [one] => format!("{out}: {}", one.2),
+        many => format!("{out}: {} of our players", many.len()),
     };
+    let tag = if nation { "america" } else { "conference" };
     let mut m = pen.memo(
-        &format!("awards|america|{}", views::team_name(w, pen.me)),
+        &format!("awards|{tag}|{}", views::team_name(w, pen.me)),
         at.date,
         at.minute,
         Job::Communications,
         subject,
     );
-    m.body = vec![format!("{}, the All-America teams are out. First team from our roster:", pen.dear)];
-    m.table = vec![vec!["Player".into(), "Pos".into(), "Level".into()]];
-    for (name, id, pos, division) in &rows {
-        m.table.push(vec![links::player(*id, name), pos.clone(), division.clone()]);
+    m.body = vec![format!("{}, the {out} teams are out. From our roster:", pen.dear)];
+    m.table = vec![vec!["Player".into(), "Spot".into(), "Team".into()]];
+    for (_, _, name, id, spot, what) in &rows {
+        m.table.push(vec![links::player(*id, name), spot.clone(), what.clone()]);
     }
-    m.ids = rows.iter().map(|r| r.1).collect();
+    m.ids = rows.iter().map(|r| r.3).collect();
+    m.ids.sort_unstable();
+    m.ids.dedup();
     m.count = rows.len() as u32;
     m.keys = PLAYERS | MEDIA;
-    m.loud = 2;
+    m.loud = if nation { 2 } else { 1 };
     m.answers = vec![
         answer(
             "Recognize them in front of the team",
@@ -303,6 +335,7 @@ mod tests {
     #[test]
     fn a_line_belongs_to_the_group_its_words_name() {
         assert_eq!(Group::of("Heisman finalists: A (QB, S)"), Group::Finalists);
+        assert_eq!(Group::of("Position award finalists: Doak Walker Award: A (S), B (T)."), Group::Field);
         assert_eq!(Group::of("A of S wins the Heisman Trophy with 900 points."), Group::Winner);
         assert_eq!(Group::of("College football awards: Doak Walker Award A (S)."), Group::Show);
         assert_eq!(Group::of("Pat Moe is the NFL's MVP."), Group::Nfl);

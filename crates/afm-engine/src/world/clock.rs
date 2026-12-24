@@ -769,9 +769,10 @@ fn noon(w: &mut World, d: Date, y: &YearDates) {
         timed("selection", || college::selection_day(w));
         college::lean_checkpoint(w, college::LeanCheck::Bowls);
     }
-    if d == y.all_america {
-        recruiting::honors(w);
+    if d == y.award_finalists() {
+        college::awards(w, "position finalists");
     }
+    super::honor_teams::day(w, d, y);
     // The January games name their rosters in the senior fall (part B 35).
     for (date, name) in
         [(Date::ymd(w.year, 10, 15), "All-American Bowl"), (Date::ymd(w.year, 11, 1), "Polynesian Bowl")]

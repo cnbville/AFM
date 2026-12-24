@@ -339,7 +339,8 @@ fn case(w: &World, i: usize, team: Team, sheet: &Sheet, f: &mut Vec<Factor>) -> 
     }
     if let Some(pt) = sheet.get(K::Award) {
         let award = pt.get("award").unwrap_or("an award");
-        push(f, Part::Case, AWARD_BY, format!("you won {award} this month"));
+        let got = if award.contains("-team ") { "made" } else { "won" };
+        push(f, Part::Case, AWARD_BY, format!("you {got} {award} this month"));
     }
     starter
 }
