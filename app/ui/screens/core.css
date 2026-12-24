@@ -848,3 +848,7 @@ tr.muted td { color: var(--fg3); }
 /* A college player with no eligibility left: his class in red on every
    screen that lists him (`clsOf`, Cain 2026-12-12). */
 .spent { color: var(--live); font-weight: 600; }
+
+/* How he came into the league, in the player hero: opens his Contract tab. */
+.phero .phero-entry { padding: 0; background: none; color: inherit; font: inherit; font-weight: 600; border: 0; cursor: pointer; }
+.phero .phero-entry:hover { text-decoration: underline; }
