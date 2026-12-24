@@ -267,6 +267,7 @@ fn a_job_change_keeps_the_season_you_coached() {
         marks: Vec::new(),
         gone: Vec::new(),
         spread: None,
+        neutral: false,
         talks: Default::default(),
         whistle: None,
         mine: None,

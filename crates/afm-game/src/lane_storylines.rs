@@ -973,7 +973,7 @@ fn chapters(w: &World, season: Option<i32>) -> Value {
                 ties += 1;
                 "T"
             };
-            let opp = format!("{}{}", if k == 0 { "" } else { "at " }, g.names[1 - k]);
+            let opp = format!("{}{}", if k == 0 || w.game_neutral(g) { "" } else { "at " }, g.names[1 - k]);
             slots.push((g.date, r.into(), opp));
         }
     }
