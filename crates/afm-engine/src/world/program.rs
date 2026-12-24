@@ -1198,13 +1198,24 @@ pub fn fade_pipelines(p: &mut Program, year: i32) {
 /// for. Returns the warning level (0 = none).
 /// `earned` is what the school's department earns, today's dollars, off its
 /// books (the revenue share reads it).
+/// `heat` is what the season left the head coach in (`bar::judged`, on the
+/// firing read's 0-1 bend, `hot_seat::bent`): the big booster of a program
+/// that fell short of its own bar is the one who walks away.
 /// `walk` adds to the big booster's chance of leaving (his patience with
 /// your own program, `folk::boss::booster_push`).
 /// What the fever adds to the collective's yearly growth (Capital lane C3,
 /// CP9: the same moments lift NIL money a little; proposed, not confirmed).
 pub const COLLECTIVE_FEVER: f64 = 0.05;
 
-/// The booster base's year: `fever` is the program's fever on the day
+/// What a season of full heat adds to the big booster's chance of walking
+/// away (lane PB3): it takes the place of 0.04 for any season under .400,
+/// at a size that keeps about as many leaving a year (proposed, not
+/// confirmed).
+pub const BOOSTER_HEAT: f64 = 0.06;
+
+/// The booster base's year: `walk` is what the season adds to the big
+/// booster's chance of walking away (his ties to the coach and the heat,
+/// `BOOSTER_HEAT`) and `fever` is the program's fever on the day
 /// (Capital lane C3; 0 before the drives live).
 #[allow(clippy::too_many_arguments)]
 pub fn update_collective(
@@ -1234,7 +1245,7 @@ pub fn update_collective(
     c.base += 0.08 * (target - c.base);
     let mut booster_left = false;
     if let Some(b) = c.big_booster {
-        let leave = (0.025 + if win_pct < 0.4 { 0.04 } else { 0.0 } + walk).max(0.0);
+        let leave = (0.025 + walk).max(0.0);
         if rng.chance(leave) {
             c.big_booster = None;
             booster_left = true;

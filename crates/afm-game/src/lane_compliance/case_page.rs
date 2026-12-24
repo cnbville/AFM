@@ -24,7 +24,7 @@ use afm_engine::text::{lower_first, upper_first};
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::makeup;
 use afm_engine::world::folk::persona::talk::channels;
-use afm_engine::world::folk::scene::Kind as Meet;
+use afm_engine::world::folk::scene::{Kind as Meet, Scene};
 use afm_engine::world::infractions::case::{self, Stage};
 use afm_engine::world::infractions::office;
 use afm_engine::world::infractions::yours::{self, Firm, Said, Word};
@@ -96,16 +96,19 @@ fn at_school(c: &Case) -> bool {
     matches!(c.at, Org::School(_))
 }
 
-/// A Level III or secondary letter: the school's own business.
+/// A Level III or secondary letter, or the Commission's warning letter: the
+/// school's own business.
 fn letter(c: &Case) -> bool {
     stage(c) == Some(Stage::Letter)
+        || c.penalties.contains(&Penalty::Warning)
         || steps(c).is_some_and(|s| matches!(s.grade, Some(Grade::LevelIII | Grade::Secondary)))
 }
 
 /// Whether the case is out in the open: past the notice of allegations, or
-/// ruled (a letter stays the school's own). A state association's rulings
-/// are public.
-fn public(c: &Case) -> bool {
+/// ruled (a letter stays the school's own). A state association's and
+/// the league office's rulings are public. The world's cases (lane IS3) are
+/// these.
+pub(super) fn public(c: &Case) -> bool {
     match stage(c) {
         None => c.ruled,
         Some(Stage::Allegations | Stage::Resolution) => true,
@@ -130,6 +133,18 @@ fn visible(w: &World, k: u32, at: Org, head: bool) -> bool {
         return head || public(c);
     }
     has_yours(w, c) && public(c)
+}
+
+/// Whether a case has a page for you: your seat's place has one and you
+/// would know of the case.
+pub(super) fn yours_to_open(w: &World, k: u32) -> bool {
+    seat(w).is_some_and(|(at, head)| visible(w, k, at, head))
+}
+
+/// The case a compliance meeting is about, once you would know of it: the
+/// one it was called for, or the one the break it brought you went into.
+pub(crate) fn of_scene(w: &World, s: &Scene) -> Option<u32> {
+    called_for(w, s).filter(|&k| yours_to_open(w, k))
 }
 
 /// Whether the school sees the record: the allegations, who told and what
@@ -396,6 +411,9 @@ fn timeline(w: &World, k: u32, c: &Case, open: bool) -> Vec<Value> {
     }
     let y = yours::yours(w, k);
     if let Some(y) = y {
+        if let Some(d) = y.inherited {
+            v.push((d, 3, "You take the job, and the case with it".into(), "you"));
+        }
         if let Some(d) = y.interview {
             let what = match y.said {
                 Some(s) => format!("Your interview with the investigator: {}", lower_first(said_words(s))),
@@ -645,30 +663,39 @@ fn choices(w: &World, k: u32, c: &Case) -> Vec<Value> {
     v
 }
 
+/// The case a compliance meeting was called for. The notice, the interview,
+/// the allegations and the rulings carry its number; a break your director
+/// or your principal brought you is in a case once a body took it up.
+fn called_for(w: &World, s: &Scene) -> Option<u32> {
+    if s.kind != Meet::Compliance {
+        return None;
+    }
+    match s.b {
+        yours::INQUIRY
+        | yours::INTERVIEW
+        | yours::ALLEGATIONS
+        | yours::DECISION
+        | school_seat::ANSWER
+        | school_seat::RULING => u32::try_from(s.a).ok(),
+        _ => w.infractions.acts[brought(w, s)? as usize].case,
+    }
+}
+
+/// The break your director or your principal brought you in a meeting.
+fn brought(w: &World, s: &Scene) -> Option<u32> {
+    let bring = s.kind == Meet::Compliance && matches!(s.b, yours::BRING | school_seat::BRING);
+    bring.then(|| w.infractions.leads.get(s.a as usize).map(|l| l.act)).flatten()
+}
+
 /// The compliance meetings this case brought you: your director bringing
 /// its break, the notice, the interview, the allegations, the decision,
 /// your principal at a high school.
-fn meeting_scenes<'a>(w: &'a World, k: u32, c: &Case) -> Vec<&'a afm_engine::world::folk::scene::Scene> {
-    let moments = [
-        yours::INQUIRY,
-        yours::INTERVIEW,
-        yours::ALLEGATIONS,
-        yours::DECISION,
-        school_seat::ANSWER,
-        school_seat::RULING,
-    ];
-    let brought = [yours::BRING, school_seat::BRING];
-    let mut v: Vec<&afm_engine::world::folk::scene::Scene> = w
-        .folk
-        .scenes
-        .iter()
-        .filter(|s| s.kind == Meet::Compliance)
-        .filter(|s| {
-            (moments.contains(&s.b) && s.a == k as u64)
-                || (brought.contains(&s.b)
-                    && w.infractions.leads.get(s.a as usize).is_some_and(|l| c.acts.contains(&l.act)))
-        })
-        .collect();
+fn meeting_scenes<'a>(w: &'a World, k: u32, c: &Case) -> Vec<&'a Scene> {
+    let its = |s: &&Scene| match brought(w, s) {
+        Some(act) => c.acts.contains(&act),
+        None => called_for(w, s) == Some(k),
+    };
+    let mut v: Vec<&Scene> = w.folk.scenes.iter().filter(its).collect();
     v.sort_by_key(|s| (s.date, s.id));
     v
 }
@@ -757,7 +784,7 @@ fn penalties(w: &World, c: &Case) -> Vec<Value> {
                 )
             }
             Penalty::Scholarships { total, a_season, until } => add(
-                format!("{total} scholarships"),
+                noun(total as usize, "scholarship", "scholarships"),
                 format!("Off the roster's scholarship room: {a_season} a season."),
                 format!("Through the {until} season"),
                 season_state(w, first, until),
@@ -790,14 +817,18 @@ fn penalties(w: &World, c: &Case) -> Vec<Value> {
                 format!("Through {until}"),
                 if until >= w.year { "now" } else { "done" },
             ),
-            Penalty::Suspension { season, interim, games, .. } => {
+            Penalty::Suspension { season, interim, games, coach: man, .. } => {
                 let back = inf::back_on(season, games);
                 let who = match interim {
                     Some(i) => format!("{} coaches the games.", links::coach(i, &w.coaches[i].name)),
                     None => "The interim on the sideline is named by the first of September.".into(),
                 };
                 add(
-                    format!("The head coach out the first {}", noun(games as usize, "game", "games")),
+                    format!(
+                        "{} out the first {}",
+                        man.map_or("The head coach".to_string(), &coach),
+                        noun(games as usize, "game", "games")
+                    ),
                     format!("Game day: {who} Practice and talks in between count too."),
                     format!("The {season} season, back {}", short_text_year(back)),
                     state(w, Some(Date::ymd(season, 9, 1)), Some(back)),

@@ -51,7 +51,7 @@ pub(super) fn letters(pen: &mut Pen, filed: &dyn Fn(u64) -> bool) {
             }
             b
         } else {
-            l.body
+            std::iter::once(format!("{},", pen.dear)).chain(l.body).collect()
         };
         m.about = n.about;
         m.ids = super::ids_in(&m.body.join(" "));

@@ -17,6 +17,7 @@ use afm_engine::positions::Position;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::desk::Head;
 use afm_engine::world::records::{Book, RECORD_STATS, STREAKS, Scope};
+use afm_engine::world::staff::deals;
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -1055,7 +1056,7 @@ pub fn find(w: &World, q: &str) -> Value {
         .take(8)
         .map(|(i, c)| {
             let job = views::coach(w, i).ok().and_then(|v| v["job"].as_object().map(|j| format!("{} {}", j.get("name").and_then(Value::as_str).unwrap_or(""), j.get("role").and_then(Value::as_str).unwrap_or(""))));
-            json!({ "kind": "coach", "id": i, "name": c.name, "sub": job.unwrap_or_else(|| if c.retired { "Retired".into() } else { "Out of coaching".into() }) })
+            json!({ "kind": "coach", "id": i, "name": c.name, "sub": job.or_else(|| afm_engine::world::staff::roads::words(w, i)).unwrap_or_else(|| "Out of coaching".into()) })
         })
         .collect();
     if !coaches.is_empty() {
@@ -1766,17 +1767,10 @@ pub fn coach_page(w: &World, c: usize) -> Result<Value, String> {
     developed.truncate(60);
     v["tree"] = json!(tree);
     v["developed"] = json!(developed);
-    // Your own assistant's deal is the staff office's (update 2, Q5); the
-    // world's contract book covers everyone else.
-    let deal = w.folk.staff.deal(c).map(|d| {
-        let owed = d.salary * (d.through - w.year + 1).max(0) as f64 * d.buyout as f64;
-        json!({ "through": d.through, "salary": d.salary.round(), "buyout": owed.round() })
-    });
-    v["contract"] = json!(deal.or_else(|| {
-        co.contract
-            .as_ref()
-            .map(|k| json!({ "through": k.through, "salary": k.salary.round(), "buyout": k.buyout(w.year).round() }))
-    }));
+    v["contract"] = json!(
+        deals::of(w, c)
+            .map(|k| json!({ "through": k.through, "salary": k.salary.round(), "buyout": deals::owed(w, c).round() }))
+    );
     // Your read of him (update 2, Q2) comes with having him on your staff.
     v["your_staff"] = json!(afm_engine::world::staff_read::of_coach(w, c).is_some());
     // His closest players today (coach and player bonds), as your staff
@@ -1858,7 +1852,7 @@ pub fn career_page(w: &World) -> Value {
     let Some(c) = &w.career else { return Value::Null };
     let mut v = views::you(w);
     let co = &w.coaches[c.coach];
-    v["contract"] = json!(co.contract.as_ref().map(|k| json!({ "through": k.through, "salary": k.salary.round(), "buyout": k.buyout(w.year).round(), "buyout_share": k.buyout_share })));
+    v["contract"] = json!(co.contract.as_ref().map(|k| json!({ "through": k.through, "salary": k.salary.round(), "buyout": deals::owed(w, c.coach).round(), "exit": deals::exit_owed(w, c.coach, Role::HeadCoach).round(), "buyout_share": k.buyout_share })));
     v["mentor"] =
         json!(co.mentor.and_then(|m| w.coaches.get(m)).map(
             |m| json!({ "id": m.id, "name": m.name, "job": views::coach(w, m.id).ok().map(|x| x["job"].clone()) })

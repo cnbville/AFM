@@ -22,6 +22,7 @@ pub mod arrests;
 pub mod asked;
 pub mod backchannel;
 pub mod backers;
+pub mod bar_goals;
 pub mod bonds;
 pub mod boss;
 pub mod building;
@@ -332,6 +333,9 @@ pub struct Mine {
     /// The three names have been split from `straight` (a save from
     /// before lane P1 starts all three at its value).
     pub named: bool,
+    /// The season your boss last put something behind you for, and how many
+    /// things he has for it (`boss::earned`, lane PB3).
+    pub rewards: (i32, u8),
     /// Players you told straight what you could and couldn't promise, and
     /// when: he believes your next promise more (the promises design,
     /// section 5).

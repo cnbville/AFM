@@ -860,6 +860,13 @@ fn out_of_work(w: &World) -> Option<String> {
     if won + lost > 0 {
         parts.push(format!("Your record as a head coach: {won}-{lost}."));
     }
+    // On a road that takes no calls, no job is open to him.
+    if let Some(now) = afm_engine::world::staff::roads::words(w, c.coach) {
+        parts.push(format!("Now: {}.", afm_engine::text::lower_first(&now)));
+    }
+    if afm_engine::world::staff::roads::sitting_out(w, c.coach) {
+        return Some(parts.join(" "));
+    }
     let offers = c.market.offers.len();
     let fits =
         market::openings(w).iter().filter(|o| market::interest_fits(w, &c.market.interest, o.employer, o.role)).count();
@@ -1116,7 +1123,11 @@ fn career(w: &World) -> Value {
             j.first_season(),
             date_text(w.today)
         ),
-        None => format!("Out of coaching · {}", date_text(w.today)),
+        None => format!(
+            "{} · {}",
+            afm_engine::world::staff::roads::words(w, co.id).unwrap_or_else(|| "Out of coaching".into()),
+            date_text(w.today)
+        ),
     };
     let mut v = json!({
         "ctx": ctx,

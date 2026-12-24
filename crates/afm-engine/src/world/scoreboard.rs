@@ -20,6 +20,7 @@
 
 use crate::calendar::{Date, Level, YearDates, day_text, month_name, month_words};
 use crate::world::World;
+use crate::world::bar::Rung;
 use crate::world::folk::boss::{self, Goal, GoalKind};
 use crate::world::folk::cast::{self, CastRef, Role};
 use crate::world::folk::{Team, facts, standing};
@@ -399,6 +400,10 @@ fn above(w: &World, team: Team, him: &str) -> Option<String> {
 }
 
 fn goal_sub(w: &World, team: Team, g: &Goal) -> String {
+    // A good or a special year says so: missing it costs nothing.
+    if g.tier > 0 {
+        return format!("{} for him, not one he expects", crate::world::folk::bar_goals::tier_words(g.tier));
+    }
     let how = if g.talk {
         "A bar you put up yourself"
     } else {
@@ -427,7 +432,7 @@ fn goal_door(k: GoalKind) -> Door {
     use crate::world::folk::usage::What;
     match k {
         GoalKind::Wins(_) | GoalKind::BeatRival => Door::Schedule,
-        GoalKind::Postseason | GoalKind::Title => Door::Standings,
+        GoalKind::Postseason | GoalKind::Title | GoalKind::Reach(_) | GoalKind::Unbeaten => Door::Standings,
         GoalKind::Recruiting(_) => Door::RecruitBoard,
         GoalKind::Clean => Door::Rules,
         GoalKind::Grades => Door::StudyHall,
@@ -461,7 +466,11 @@ fn judged_by(w: &World, team: Team, k: GoalKind, season: i32) -> (String, Option
         (GoalKind::Postseason | GoalKind::Title, Level::Nfl) if !matches!(team, Team::Other(_)) => {
             ("Black Monday", at(&|y| y.black_monday))
         }
-        (GoalKind::Title, Level::College) => ("The title games", at(&|y| y.conference_championships)),
+        (GoalKind::Title | GoalKind::Reach(Rung::TitleGame), Level::College) => {
+            ("The title games", at(&|y| y.conference_championships))
+        }
+        (GoalKind::Reach(Rung::Playoffs), Level::College) => ("Selection day", at(&|y| y.selection_day)),
+        (GoalKind::Reach(_) | GoalKind::Unbeaten, _) => ("The season's last game", None),
         _ => ("Season review", review),
     };
     (words.into(), day, words.into())

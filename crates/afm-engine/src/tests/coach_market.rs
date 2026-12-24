@@ -54,7 +54,8 @@ fn an_offer_beats_his_pay_and_a_counter_bids_it_up() {
         let q = progs[(k + 1) % progs.len()];
         let now = pay_now(&w, c);
         let offer = pay::offer(&w, c, Employer::College(q), Role::OffensiveCoordinator, 0);
-        let top = pay::cap(&w, Employer::College(q), Role::OffensiveCoordinator);
+        // What the school can pay, less what his way out costs it a year.
+        let top = pay::reach(&w, c, Employer::College(q), Role::OffensiveCoordinator);
         assert!(offer >= (now * 1.15).min(top) - 1.0, "a move across pays: {offer} vs {now}");
         if let Some((last, stay)) = pay::auction(&w, c, offer, Employer::College(q), Role::OffensiveCoordinator) {
             countered += 1;
