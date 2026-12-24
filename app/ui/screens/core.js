@@ -2464,10 +2464,9 @@ function draftCase(p) {
   const c = p.draft_case;
   if (!c) return "";
   const at = (n) => `<b>${TP_ORD(n)}</b>`;
-  const last = p.seasons.filter((s) => s.level !== "High school").pop();
   const rows = [
     { part: "Film", what: "What he can do now, against the level he plays at", place: at(c.film) },
-    c.made != null ? { part: "Production", what: last ? `What he did there. ${last.year}: ${last.line}` : "What he did there", place: at(c.made) } : null,
+    c.made != null ? { part: "Production", what: c.season ? `What he did there. ${c.season.year}: ${c.season.line}` : "What he did there", place: at(c.made) } : null,
     { part: "Tests and body", what: "Size, length, speed and burst nobody can teach him", place: c.body != null ? at(c.body) : '<span class="muted">Nothing that stands out</span>' },
     { part: "Can still learn", what: "How much better the scouts think he gets", place: at(c.room) },
   ].filter(Boolean);

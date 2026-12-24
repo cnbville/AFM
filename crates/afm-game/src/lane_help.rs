@@ -632,7 +632,7 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
         v.push(format!("{} {:.0} lb since then ({wt:.0} lb now)", if dw > 0.0 { "Up" } else { "Down" }, dw.abs()));
     }
     let age = p.age_on(w.today);
-    let fastest = if taught { open_learning::pace(age, false, true) >= 1.0 } else { (age as f64) < pr.growth_window.1 };
+    let fastest = if taught { open_learning::pace(age, Level::FCS) >= 1.0 } else { (age as f64) < pr.growth_window.1 };
     if age as f64 >= pr.decline_age {
         v.push(format!("He is {age}: past about {:.0} this rating fades a little each year", pr.decline_age));
     } else if fastest {

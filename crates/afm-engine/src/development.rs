@@ -517,13 +517,13 @@ impl GrowthCtx {
         if focus_mult > 1.0 { (rate * focus_mult).min(FOCUS_RATE_CAP) } else { rate }
     }
 
-    /// An open career: how fast he learns, against a college man of 19 with
+    /// An open career: how fast he learns, against a college man of 20 with
     /// typical coaches. Only what anyone can see and change: his age and
     /// level, his coaches and his mood. His own hours come on top where the
     /// work lands (`training::hours`).
     pub(crate) fn learning(&self, age: u32) -> f64 {
         use crate::open_learning::{pace, teaching};
-        pace(age, self.hs, self.college) * teaching(self.coaching_boost, self.hs, self.college) * self.morale_mult
+        pace(age, self.level) * teaching(self.coaching_boost, self.level) * self.morale_mult
     }
 
     /// The level he plays at.

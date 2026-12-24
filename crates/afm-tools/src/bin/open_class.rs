@@ -31,6 +31,11 @@ struct Row {
     /// standard class), and how that moved since the year before.
     prime: f64,
     moved: Option<f64>,
+    /// Where he plays: the FBS and the colleges below it are one level here.
+    level: Level,
+    /// What he gained since his last season, if that was at the same spot
+    /// and level.
+    gained: Option<f64>,
     /// He plays another spot than as a high school senior.
     switched: bool,
     /// The age he began at (open careers).
@@ -52,6 +57,7 @@ type Rows = BTreeMap<(usize, u32), Vec<Row>>;
 fn play(opts: CohortOptions) -> (Rows, CohortResult) {
     let mut rows = Rows::new();
     let mut last: HashMap<u32, f64> = HashMap::new();
+    let mut was: HashMap<u32, (Level, Position, f64)> = HashMap::new();
     let mut senior: HashMap<u32, Position> = HashMap::new();
     let result = watch_cohort(opts, &mut |look| {
         let p = look.player;
@@ -64,7 +70,11 @@ fn play(opts: CohortOptions) -> (Rows, CohortResult) {
         if (level, p.age) == (0, 17) {
             senior.insert(p.id, p.position);
         }
+        let now = (look.level, p.position, p.overall());
+        let before = was.insert(p.id, now).filter(|b| (b.0, b.1) == (now.0, now.1));
         rows.entry((level, p.age)).or_default().push(Row {
+            level: look.level,
+            gained: before.map(|b| now.2 - b.2),
             position: p.position,
             overall: p.overall(),
             skills: average(p.position, &p.attributes, drilled),
@@ -196,6 +206,46 @@ fn positions(arms: &[(&str, Rows, CohortResult)]) {
     }
 }
 
+/// Every spot in the two classes, standard then open: what a year adds to
+/// the same men there at each level, how good they are, and what a high
+/// school's boys are expected to become.
+fn spots(arms: &[(&str, Rows, CohortResult)]) {
+    println!(
+        "\nBy spot (standard, open)\nspot  a year adds: HS         FBS   below FBS         NFL | overall: HS    FBS, 21    NFL, 25 | expected of HS boys"
+    );
+    let at = |rows: &Rows, p: Position, of: &dyn Fn(&Row) -> Option<f64>| {
+        mean(&rows.values().flatten().filter(|r| r.position == p).filter_map(of).collect::<Vec<_>>())
+    };
+    let gain = |level: fn(Level) -> bool| move |r: &Row| r.gained.filter(|_| level(r.level));
+    for p in Position::ALL {
+        let cells = |of: &dyn Fn(&Row) -> Option<f64>, digits: usize| {
+            let [a, b] = [0, 1].map(|k| at(&arms[k].1, p, of));
+            if digits == 2 { format!("{a:+5.2} {b:+5.2}") } else { format!("{a:4.1} {b:4.1}") }
+        };
+        let there = |rows: &Rows, key: (usize, u32), level: Level| {
+            let men: Vec<f64> =
+                rows[&key].iter().filter(|r| r.position == p && r.level == level).map(|r| r.overall).collect();
+            mean(&men)
+        };
+        let good = |key, level| {
+            let [a, b] = [0, 1].map(|k| there(&arms[k].1, key, level));
+            format!("{a:4.1} {b:4.1}")
+        };
+        println!(
+            "{:<5} {} {} {} {} | {}  {}  {} | {}",
+            format!("{p:?}"),
+            cells(&gain(|l| l == Level::HS), 2),
+            cells(&gain(|l| l == Level::FBS), 2),
+            cells(&gain(|l| matches!(l, Level::FCS | Level::SmallCollege)), 2),
+            cells(&gain(|l| l == Level::NFL), 2),
+            cells(&|r| (r.level == Level::HS).then_some(r.overall), 1),
+            good((1, 21), Level::FBS),
+            good((2, 25), Level::NFL),
+            cells(&|r| (r.level == Level::HS).then_some(r.prime), 1),
+        );
+    }
+}
+
 /// The men who play another spot than as high school seniors: how many, and
 /// how far their skills and their overall stand from the others' at the spot.
 fn switched(arms: &[(&str, Rows, CohortResult)]) {
@@ -256,6 +306,7 @@ fn main() {
     expected(&arms);
     best(&arms[0].1, &arms[1].1);
     positions(&arms);
+    spots(&arms);
     began(&arms[1].1);
     switched(&arms);
     for (name, _, result) in &arms {

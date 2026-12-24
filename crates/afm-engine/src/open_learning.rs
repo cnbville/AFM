@@ -3,6 +3,8 @@
 //! No player ceiling or career forecast prices a football lesson.
 
 use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes, MIN_RATING, RATING_BOUND};
+use crate::player::Level;
+use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::Past;
 use std::num::NonZeroU16;
 
@@ -33,12 +35,30 @@ pub fn drilled(a: Attr) -> bool {
 // classes of 250,000 beside the standard ones (`open_class`): every age
 // gains what it does there, and as many become stars.
 
-/// One focus's year with every session attended, for a college man of 19
+/// One focus's year with every session attended, for a college man of 20
 /// with typical coaches and hours of his own.
 pub const FOCUS_YEAR: f64 = 4.45;
 /// What practice, meetings and film teach the same man in a year, in every
 /// skill his job uses. The snaps he starts add about a quarter to it.
 pub const EVERYDAY_YEAR: f64 = 4.75;
+/// What a spot's everyday year adds to `EVERYDAY_YEAR`, by
+/// `Position::index`. The staff's weekly period goes on one skill, and one
+/// skill is a tenth of a quarterback's game but a fifth of a tackle's and
+/// most of a long snapper's. On the same everyday work quarterbacks,
+/// linebackers and safeties fell behind and backs, linemen and kickers ran
+/// ahead, so each spot's work is set to where a year adds what it does in a
+/// standard career: two seasons of one world under both rules
+/// (`open_check`) and a class of 250,000 (`open_class`). Proposed, not
+/// confirmed.
+const SPOT_YEAR: [f64; POSITION_COUNT] =
+    [0.40, -0.47, -0.29, 0.11, -0.25, -0.20, 0.13, 0.0, 0.19, 0.10, 0.10, -0.58, -1.44, -2.0];
+
+/// What practice, meetings and film teach in a year at a spot
+/// (`EVERYDAY_YEAR`).
+pub(crate) fn everyday_year(pos: Position) -> f64 {
+    EVERYDAY_YEAR + SPOT_YEAR[pos.index()]
+}
+
 /// What a skill loses in a year when nobody works on it. The last points
 /// took the most work, so they are the slowest to go.
 pub const FADE_YEAR: f64 = 2.5;
@@ -46,29 +66,42 @@ pub const FADE_YEAR: f64 = 2.5;
 /// how much less the worst.
 const COACHES: f64 = 0.2;
 
+/// How fast a college man learns from 19 to 30 on, against one of 20. Read
+/// on the same two seasons as `SPOT_YEAR`: a year at every age adds about
+/// what it does in a standard career. Proposed, not confirmed.
+const PACE: [f64; 12] = [1.06, 1.01, 0.91, 0.83, 0.76, 0.72, 0.67, 0.63, 0.58, 0.55, 0.51, 0.48];
+
 /// How fast he learns at his age and level, the same for everybody: full
-/// speed through 19, then a little slower every year, half speed from 30. A
-/// high school's practices are shorter than a college's, and the pros have
-/// no spring ball and few practices in pads, but nothing else to do.
-pub fn pace(age: u32, high_school: bool, college: bool) -> f64 {
-    let level = match (high_school, college) {
-        (true, _) => 0.82,
-        (_, true) => 1.0,
-        _ => 0.95,
+/// speed through 19, falling fastest from 20 to 23, half of it from 29. A
+/// high school's practices are shorter than a college's, a major college
+/// program has the bigger staff and the summer besides, and the pros have
+/// no spring ball and few practices in pads, but nothing else to do. Read
+/// on a full-size world under both rules, three seasons (seed 421): a year
+/// adds what it does in a standard career at every level.
+pub fn pace(age: u32, level: Level) -> f64 {
+    let level = match level {
+        Level::HS => 0.82,
+        Level::FBS => 1.07,
+        Level::FCS | Level::SmallCollege | Level::NFL => 1.0,
     };
-    (1.0 - f64::from(age.clamp(19, 30) - 19) / 22.0) * level
+    let at = (age.clamp(19, 30) - 19) as usize;
+    PACE[at] * level
 }
 
 /// What his coaches are worth against the typical staff of his level: 1.2
 /// from the best, 0.8 from the worst. `boost` is the standard career's
 /// growth rate for the same coaches (`GrowthCtx::coaching_boost`), which
 /// runs far closer together (sizes read on two worlds' players: the median
-/// and the best 2.5%).
-pub(crate) fn teaching(boost: f64, high_school: bool, college: bool) -> f64 {
-    let (typical, best) = match (high_school, college) {
-        (true, _) => (1.01, 1.137),
-        (_, true) => (1.10, 1.20),
-        _ => (1.16, 1.216),
+/// and the best 2.5% at each level). A Division III staff is measured
+/// against its own kind, not against all of college football, which read
+/// the small colleges' men as poorly coached.
+pub(crate) fn teaching(boost: f64, level: Level) -> f64 {
+    let (typical, best) = match level {
+        Level::HS => (1.01, 1.137),
+        Level::FBS => (1.125, 1.21),
+        Level::FCS => (1.09, 1.175),
+        Level::SmallCollege => (1.07, 1.145),
+        Level::NFL => (1.16, 1.216),
     };
     1.0 + COACHES * ((boost - typical) / (best - typical)).clamp(-1.25, 1.25)
 }
@@ -596,24 +629,28 @@ mod tests {
 
     #[test]
     fn everybody_learns_slower_with_age_and_shorter_practices() {
-        assert_eq!([14, 19, 30, 38].map(|age| pace(age, false, true)), [1.0, 1.0, 0.5, 0.5]);
+        assert_eq!([14, 19, 30, 38].map(|age| pace(age, Level::FCS)), [1.06, 1.06, 0.48, 0.48]);
         for age in 19..30 {
-            assert!(pace(age + 1, false, true) < pace(age, false, true));
+            assert!(pace(age + 1, Level::FBS) < pace(age, Level::FBS));
         }
-        assert!(pace(17, true, false) < pace(17, false, true));
-        assert!(pace(24, false, false) < pace(24, false, true));
+        assert!(pace(17, Level::HS) < pace(17, Level::FCS));
+        assert!(pace(24, Level::NFL) < pace(24, Level::FBS));
     }
 
     #[test]
     fn the_best_coaches_teach_a_fifth_more() {
-        for (hs, college, typical, best) in
-            [(true, false, 1.01, 1.137), (false, true, 1.10, 1.20), (false, false, 1.16, 1.216)]
-        {
-            assert!((teaching(typical, hs, college) - 1.0).abs() < 1e-9);
-            assert!((teaching(best, hs, college) - 1.2).abs() < 1e-9);
-            assert!((teaching(2.0 * typical - best, hs, college) - 0.8).abs() < 1e-9);
+        for (level, typical, best) in [
+            (Level::HS, 1.01, 1.137),
+            (Level::FBS, 1.125, 1.21),
+            (Level::FCS, 1.09, 1.175),
+            (Level::SmallCollege, 1.07, 1.145),
+            (Level::NFL, 1.16, 1.216),
+        ] {
+            assert!((teaching(typical, level) - 1.0).abs() < 1e-9);
+            assert!((teaching(best, level) - 1.2).abs() < 1e-9);
+            assert!((teaching(2.0 * typical - best, level) - 0.8).abs() < 1e-9);
             // Nobody's coaches are worth more than a quarter either way.
-            assert_eq!([0.5, 1.5].map(|b| teaching(b, hs, college)), [0.75, 1.25]);
+            assert_eq!([0.5, 1.5].map(|b| teaching(b, level)), [0.75, 1.25]);
         }
     }
 

@@ -16,7 +16,7 @@
 mod tests;
 
 use crate::attributes::{ATTRIBUTE_COUNT, Attr, Attributes, RATING_BOUND};
-use crate::open_learning::{EVERYDAY_YEAR, FOCUS_YEAR, drilled, everyday, lived, pace};
+use crate::open_learning::{FOCUS_YEAR, drilled, everyday, everyday_year, lived, pace};
 use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position, weight};
 use crate::roots::body;
@@ -38,15 +38,16 @@ const HIS_YEARS: u32 = 3;
 const LATELY: f64 = 0.2;
 
 /// What a year adds to the usual man's overall, by his level and his age as
-/// it began (an open career's class, `open_class`).
+/// it began (a full-size world played on in an open career, `open_check`).
 fn usual_gain(level: Level, age: u32) -> f64 {
     let age = f64::from(age);
-    let new_to_college = (0.3 * (21.0 - age)).clamp(0.0, 0.9);
+    // The first college years teach most.
+    let young = 0.075 * (23.0 - age).clamp(0.0, 5.0).powi(2);
     match level {
-        Level::HS => 1.8,
-        Level::NFL => (0.18 * (28.0 - age)).clamp(-0.2, 1.1),
-        Level::FBS => 2.1 + new_to_college,
-        _ => 1.5 + new_to_college,
+        Level::HS => 2.05,
+        Level::NFL => (0.2 * (28.4 - age)).clamp(-0.6, 1.3),
+        Level::FBS => 2.1 + young,
+        _ => 1.4 + young,
     }
 }
 
@@ -143,11 +144,16 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
     let own = |tier| worth(natural(&p.personality, tier));
     // What moves his hours today, past where his makeup puts them.
     let lately = p.learning.and_then(|l| l.own()).map_or(1.0, |hours| hours / own(now));
-    let at = |tier| pace(age, tier == Tier::High, tier == Tier::College);
+    let level_at = |tier| match tier {
+        Tier::High => Level::HS,
+        Tier::College if g.level.is_college() => g.level,
+        Tier::College => Level::FBS,
+        Tier::Pro => Level::NFL,
+    };
     let past = p.learning.map_or_else(Default::default, |l| l.past());
     let mut a = Ahead { now: 0.0, later: 0.0, his: 0.0, time: 0.0, catches_up: 0.0, settles: 0.0 };
     // His coaches and his snaps, as this year opened on them.
-    let staff = if open { g.learning(age) / (at(now) * g.morale_mult).max(1e-9) } else { 1.0 };
+    let staff = if open { g.learning(age) / (pace(age, g.level) * g.morale_mult).max(1e-9) } else { 1.0 };
     if open {
         a.time = 1.0 - p.train.landed(lesson_family(p));
         a.now = a.time * g.learning(age) * own(now) * lately;
@@ -161,7 +167,8 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
             break;
         }
         let tier = tier_at(now, year);
-        let mut units = pace(year, tier == Tier::High, tier == Tier::College);
+        let level = level_at(tier);
+        let mut units = pace(year, level);
         if k < HIS_YEARS {
             units *= own(tier) * lately * if tier == now { staff } else { 1.0 };
             a.his += 1.0;
@@ -169,12 +176,6 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         a.later += units;
         a.time += 1.0;
         a.catches_up += past.catches_up(year);
-        let level = match tier {
-            Tier::High => Level::HS,
-            Tier::College if g.level.is_college() => g.level,
-            Tier::College => Level::FBS,
-            Tier::Pro => Level::NFL,
-        };
         a.settles += settles(year) * asks(level);
     }
     a
@@ -227,7 +228,7 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
         let slump = p.slump.as_deref().map_or(0.0, |s| s.missing(key));
         let then = if drilled(key) {
             let reps = if a.now > 0.0 { g.snaps(key) } else { 1.0 };
-            let work = EVERYDAY_YEAR * (a.now * reps + a.later);
+            let work = everyday_year(p.position) * (a.now * reps + a.later);
             let period = FOCUS_YEAR * (a.now + a.later) * periods[key.index()];
             everyday(now + slump, work + period + a.catches_up + again, a.time)
         } else if lived(key) {

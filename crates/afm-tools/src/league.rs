@@ -72,7 +72,9 @@ fn pool(level: Level) -> Pool {
     let mut out: Pool = std::array::from_fn(|_| Vec::new());
     let (n, size) = classes(level);
     for c in 0..n {
-        watch_cohort(CohortOptions::new(size, format!("test-league-{c}").as_str()), &mut |l| {
+        let class = CohortOptions::new(size, format!("test-league-{c}").as_str());
+        let class = if env_on("AFM_OPEN_LEAGUE") { class.open() } else { class };
+        watch_cohort(class, &mut |l| {
             // High school varsities dress few freshmen; nobody else sits a
             // whole season out and dresses.
             let plays = match level {
@@ -315,6 +317,8 @@ fn settle(t: &mut GameTeam, level: Level, rng: &mut Rng) {
 ///
 /// `AFM_OLD_LEAGUE=1` gives the league scaled off the elite shapes instead,
 /// for numbers measured on it before 2026-12-23.
+/// `AFM_OPEN_LEAGUE=1` takes the men from a class grown under Open
+/// development, rated the same at every place on the depth chart.
 pub fn test_league_people(level: Level, n: usize, seed: u32) -> Vec<(GameTeam, Vec<Player>)> {
     if old() {
         return synthetic_league_people(level, n, seed);
@@ -363,5 +367,9 @@ static MEN: [LazyLock<Option<Arc<LeagueMen>>>; 5] = [
 ];
 
 fn old() -> bool {
-    std::env::var("AFM_OLD_LEAGUE").is_ok_and(|v| v == "1")
+    env_on("AFM_OLD_LEAGUE")
+}
+
+fn env_on(name: &str) -> bool {
+    std::env::var(name).is_ok_and(|v| v == "1")
 }

@@ -843,10 +843,14 @@ fn position_fit(w: &World, k: usize) -> Vec<Value> {
 /// public's grade (`draft_case`).
 fn draft_case(w: &World, k: usize) -> Value {
     afm_engine::world::draft_case::of(w, k).map_or(Value::Null, |c| {
+        // The season they judge, which may still be waiting for its bowl.
+        let season = afm_engine::world::production::last_line(w, w.people[k].player.id).map(
+            |(year, pos, line)| json!({ "year": year, "line": mail::stat_line(pos, |s| f64::from(line[s as usize])) }),
+        );
         json!({
             "year": c.year, "pos": c.position.name(), "place": c.place, "class": c.class,
             "at_spot": c.at_spot, "spot": c.spot, "film": c.film, "made": c.made, "body": c.body,
-            "room": c.room, "on_film": c.on_film,
+            "room": c.room, "on_film": c.on_film, "season": season,
         })
     })
 }

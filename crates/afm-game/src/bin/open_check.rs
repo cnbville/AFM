@@ -4,8 +4,8 @@
 //! off and once with it on. Every other team is the world's own either way,
 //! and a high school desk is the quickest to play a day on. Every January 1
 //! it prints how good players are by level and age, how far the men who were
-//! there a year before have come, and how good the last draft's picks are, so
-//! the two rules can be read side by side. It counts each level's stars too:
+//! there a year before have come, the same for each position, and how good the
+//! last draft's picks are, so the two rules can be read side by side. It counts each level's stars too:
 //! the men at or above the mark its best 1% reach on the first day, which is
 //! the same day in both arms. The open arm also prints the hours men put in
 //! on their own, what they are worth to what they learn and what moves them
@@ -18,11 +18,12 @@
 //! read. A scale 0.05 world holds about 100 draft picks' worth of talent in
 //! the real 224, so read the draft against the other arm, never against real.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
 use afm_engine::Attr;
 use afm_engine::open_learning::teachable;
+use afm_engine::positions::Position;
 use afm_engine::training::hours::{self, Cause, Own};
 use afm_engine::world::data::Division;
 use afm_engine::world::{Person, Stage, World};
@@ -32,9 +33,11 @@ use serde_json::json;
 #[global_allocator]
 static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-/// One player on January 1: overall, his taught skills' mean and his body's.
+/// One player on January 1: his position, overall, his taught skills' mean
+/// and his body's.
 #[derive(Clone, Copy)]
 struct Now {
+    pos: Position,
     overall: f64,
     skills: f64,
     body: f64,
@@ -47,8 +50,11 @@ type Group = Vec<(Now, Option<Now>)>;
 fn level(w: &World, p: &Person) -> Option<&'static str> {
     Some(match p.stage {
         Stage::HighSchool => "HS",
-        Stage::College if p.college.is_some_and(|c| w.programs[c].division == Division::FBS) => "FBS",
-        Stage::College => "Below",
+        Stage::College => match w.programs[p.college?].division {
+            Division::FBS => "FBS",
+            Division::FCS => "FCS",
+            _ => "Small",
+        },
         Stage::Pro if p.pro.as_ref().is_some_and(|c| c.team.is_some()) => "NFL",
         _ => return None,
     })
@@ -119,10 +125,36 @@ fn read(w: &World) -> Men {
         .filter_map(|p| {
             let level = level(w, p)?;
             let q = &p.player;
-            let now = Now { overall: q.overall(), skills: mean(q, true), body: mean(q, false) };
+            let now = Now { pos: q.position, overall: q.overall(), skills: mean(q, true), body: mean(q, false) };
             Some((q.id, (level, q.age, now)))
         })
         .collect()
+}
+
+/// Each position at each level: its share of the men there, how good they
+/// are, and what the year added to those who played it a year before.
+fn spots(now: &Men, before: &Men) {
+    let levels: BTreeSet<&str> = now.values().map(|x| x.0).collect();
+    println!("by position: its men in a hundred, their overall, a year's gain");
+    println!("      {}", levels.iter().map(|l| format!("{l:<18}")).collect::<Vec<_>>().join(" "));
+    for pos in Position::ALL {
+        let cells: Vec<String> = levels
+            .iter()
+            .map(|l| {
+                let there = now.values().filter(|x| x.0 == *l).count() as f64;
+                let (mut n, mut good, mut stayed, mut up) = (0.0, 0.0, 0.0, 0.0);
+                for (id, (_, _, v)) in now.iter().filter(|(_, x)| x.0 == *l && x.2.pos == pos) {
+                    (n, good) = (n + 1.0, good + v.overall);
+                    if let Some(was) = before.get(id).map(|x| x.2).filter(|was| was.pos == pos) {
+                        (stayed, up) = (stayed + 1.0, up + v.overall - was.overall);
+                    }
+                }
+                let (good, up) = (good / f64::max(n, 1.0), up / f64::max(stayed, 1.0));
+                format!("{:>4.1} {good:>5.1} {up:>+5.2}  ", 100.0 * n / there)
+            })
+            .collect();
+        println!("{:<5} {}", format!("{pos}"), cells.join(" "));
+    }
 }
 
 /// Each draft since the first day, on this January 1: how good its men still
@@ -218,7 +250,7 @@ fn main() {
         }
         let now = read(w);
         println!("== {arm}, {}", w.today);
-        println!("(Below: the colleges under FBS)");
+        println!("(Small: D2, NAIA, D3 and the junior colleges)");
         println!("level age     n  overall   p90   p99 skills  body | stayed  overall skills  body, up on the year");
         let mut groups: BTreeMap<(&str, u32), Group> = BTreeMap::new();
         for (id, &(level, age, v)) in &now {
@@ -281,6 +313,7 @@ fn main() {
             })
             .collect();
         println!("stars: {}", stars.join(", "));
+        spots(&now, &before);
         if let Some(f) = &mut each {
             for p in &w.people {
                 if let Some((level, age, v)) = now.get(&p.player.id) {

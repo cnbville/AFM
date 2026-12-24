@@ -16,11 +16,11 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - Do those skills have a ceiling? No personal one. The only bound is the scale's own, and each point costs more work from 70 up: a quarter more at 80, half more at 90 (`open_learning.rs`, `cost`, `RATING_BOUND`).
 - What about the body? The 9 physical ratings and the 3 powers keep the body model: ceilings, the weight room, body projects and age (`development.rs`, `develop_season`; `training/instruction.rs`, `physical_focus`).
 - What makes a drilled skill grow? Three things, every Monday: everyday work, his focus and the snaps he plays. Then two things set how fast: his coaches and his own hours. No dice (`training/instruction.rs`, `apply`, `skill_week`; `training/mod.rs`, `reps_land`).
-- What does everyday work teach? Practice, meetings and film teach every drilled skill his position uses, 4.75 points of work a year for a typical college man of 19 (`open_learning.rs`, `EVERYDAY_YEAR`).
+- What does everyday work teach? Practice, meetings and film teach every drilled skill his position uses, about 4.75 points of work a year for a typical college man of 20, a little more at quarterback and linebacker, a little less at running back, receiver and offensive line, least for a kicker or a snapper (`open_learning.rs`, `EVERYDAY_YEAR`, `SPOT_YEAR`). The staff's weekly period goes on one skill, a tenth of a quarterback's game and a fifth of a tackle's, so on the same work the spots drifted apart; now a year adds what it does there in a standard career.
 - What does a focus add? One period of 30 minutes a week, 4.45 points of work a year on one skill; two share it. It takes a skill from 45 to about 70 in four college years, two at once each to about 62 (`open_learning.rs`, `FOCUS_YEAR`, `FOCUS_MINUTES`).
 - What fades? Every drilled skill his position uses loses 2.5 points of work a year, worked on or not. A hurt man keeps the meetings and film; a man on a mission or in the service has nothing against it (`open_learning.rs`, `FADE_YEAR`; `training/instruction.rs`, `classroom`; `training/week.rs`, `Stage::Away`).
-- Does age matter? Full speed through 19, then a little slower every year, half speed from 30, so a pro gains about 1 point a year at 22 and nothing from 28. High schools teach at 82% of a college's pace, the pros at 95% (`open_learning.rs`, `pace`).
-- Do his coaches matter? The best staffs of a level teach 20% more than its typical one, the worst 20% less (`open_learning.rs`, `teaching`).
+- Does age matter? Full speed through 19, falling fastest from 20 to 23, half of it from 29 (`open_learning.rs`, `PACE`). High schools teach at 82% of a small college's pace, a major college program at 107% (the bigger staff and the summer), the pros at the same (`pace`).
+- Do his coaches matter? The best staffs of a level teach 20% more than its typical one, the worst 20% less. Each level is its own yardstick: high schools, the FBS, the FCS, the smaller colleges and the NFL (`open_learning.rs`, `teaching`).
 - Do his snaps matter? Yes: a starter learns about a quarter more from everyday work than a man who never plays (`development.rs`, `GrowthCtx::snaps`; `training/mod.rs`, `reps_land`).
 - Does his level matter? At a small college (Division II and III, NAIA, junior college) a year leaves him as much less as in a standard career: 28% in the skills games teach most, less in the others (`development.rs`, `level_growth`, `GrowthCtx::snaps`).
 - What are his own hours? The film at night and the work after practice, in hours a week, on his Development tab with the reasons. They replace the work ethic number in what he learns: twice the typical hours teach 41% more, half of them 29% less, about 20% between two typical players (`training/hours.rs`, `worth`).
@@ -100,6 +100,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - Scouts misread it: the error is widest for the youngest (`scouting.rs`, `scout_player`).
 - In a draft grade his tests have a part of their own, a quarter point for each point his body stands over the usual drafted man's at the spot: nobody can coach speed or size (`tests`, `TESTS`, `TESTED`).
 - A draft grade shows its four parts on his page ([draft.md](draft.md), "The December read and declaring").
+- Where a staff lines him up reads the same forecast at every spot, each against what a boy of his promise usually shows there: a passer's reads are the furthest from done at 14, a runner's legs already show. That keeps the shares of every position at a standard career's (`athlete.rs`, `fits`, `OPEN_FIT`; held by `tests/open_spots.rs`).
 
 ## What it changes elsewhere
 
@@ -111,7 +112,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 
 ## Where the knobs are
 
-- `open_learning.rs`: `EVERYDAY_YEAR` 4.75, `FOCUS_YEAR` 4.45, `FADE_YEAR` 2.5, `COACHES` 0.2, `FOCUS_MINUTES` 30, `KNEE` 70, `SCALE` 45, `pace`, `teaching`.
+- `open_learning.rs`: `EVERYDAY_YEAR` 4.75, `SPOT_YEAR` (-2.0 to +0.4 by position), `FOCUS_YEAR` 4.45, `FADE_YEAR` 2.5, `COACHES` 0.2, `FOCUS_MINUTES` 30, `KNEE` 70, `SCALE` 45, `PACE` (1.06 at 19 to 0.48 at 30), `pace`, `teaching`. `athlete.rs`: `OPEN_FIT`.
 - `roots.rs`: `YEAR` 1, `FADES` 0.179, `BODY` 3.4, `FEEL` 2.8, `GROWN` 1.5, `FAR` 9, `PLAYS_UP` 0.6, `follows`. `outlook.rs`: `usual_gain`, `LATELY` 0.2, `TESTS` 0.25. `training/lived.rs`: `usual_year`, `asks`, `settles`, `HURT_GAME` 0.12, `COMEBACK` 0.6, `BROKEN` 1.5.
 - `training/hours.rs`: `typical`, `natural`, `read`, `takes`, `HOME_DAYS` 90, `MOST` 3, `LEAST` 0.1.
 - `training/seat.rs`: `URGE_DAYS` 70, `URGE_MOST` 0.4. `world/folk/persona/asks.rs`: `own_work`. `world/folk/talks.rs`: `CHALLENGE_WORK` 4, `CHALLENGE_MOST` 0.3.
@@ -123,6 +124,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - `open_learning::tests`, `training::instruction::tests`, `training::hours::tests`, `roots::tests`, `training::lived::tests`, `crates/afm-game/src/open_development_tests.rs`; `tools/gen2-career-smoke.py`, `tools/gen2-injury-report.py`, `tools/gen2-ui-smoke.mjs`.
 - `cargo run --release -p afm-game --bin open_check -- <world file> <standard|open> <seasons> [csv]`: the same world played on under each rule, with how good players are by level and age every January.
 - `cargo run --release --bin open_class -- [size] [seed]`: a class of 250,000 grown both ways side by side: how good they are at every age, how many stand out, the six, the skills by the age a boy began, and the draft.
+- `AFM_OPEN_LEAGUE=1` with `match_check` (or any tool on the test league): the same league with its men taken from an open career's class, as good at every place on the depth chart, to see that their games still look real (`crates/afm-tools/src/league.rs`, `pool`).
 
 ## Related pages
 
