@@ -251,11 +251,12 @@ pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
     let year = w.year;
     let today = w.today;
     // After June 1 a release splits its dead money over two years by itself,
-    // so today's numbers are the split ones, as `nfl::release` books them.
+    // so today's numbers are the split ones. The engine's one reader of a
+    // release's cost, as `nfl::release` books it.
     let after = pro::after_june1(w, today);
-    let (dn, dn2) = k.dead_if_cut(year, today, after);
-    let (dj, dj2) = k.dead_if_cut(year, today, true);
-    let settle = nfl::settlement_due(w, i);
+    let now = pro::release_cost(w, i, today, false)?;
+    let june = pro::release_cost(w, i, today, true)?;
+    let settle = now.settle;
     let used = w.front_office.nfl.june1.iter().filter(|x| x.1 == year).count();
     // A deal in its last year has no years to spread a bonus over without
     // void years (2016 on).
@@ -276,9 +277,9 @@ pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
         "why": why,
         "last": last,
         "voids": nfl::void_years_allowed(year),
-        "dead": dn.round(), "next": dn2.round(), "saves": k.cut_savings(year, today, after).round(),
+        "dead": now.now.round(), "next": now.next.round(), "saves": now.saves.round(),
         "settle": settle.map(|x| x.0.round()), "settle_weeks": settle.map(|x| x.1),
-        "dj": dj.round(), "dj2": dj2.round(), "sj": k.cut_savings(year, today, true).round(),
+        "dj": june.now.round(), "dj2": june.next.round(), "sj": june.saves.round(),
         "june1": if after { 0 } else { 2usize.saturating_sub(used) },
     }))
 }
@@ -288,10 +289,8 @@ pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
 /// since the cut lands then, and today after it. The cut to 53's "Dead if
 /// cut" and the plan's question both read it.
 pub(crate) fn cut_dead(w: &World, i: usize) -> Option<(f64, f64)> {
-    let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
     let d = w.today.max(w.dates.cutdown.date);
-    let june1 = pro::after_june1(w, d);
-    Some((k.dead_if_cut(w.year, d, june1).0, k.cut_savings(w.year, d, june1)))
+    pro::release_cost(w, i, d, false).map(|r| (r.now, r.saves))
 }
 
 // --- The front office home ---------------------------------------------------------------------
@@ -494,7 +493,7 @@ fn cap_sheet(w: &World) -> Reply {
     }))
 }
 
-fn kind_words(k: money::Kind) -> &'static str {
+pub(crate) fn kind_words(k: money::Kind) -> &'static str {
     match k {
         money::Kind::Rookie => "Rookie",
         money::Kind::Undrafted => "Undrafted",

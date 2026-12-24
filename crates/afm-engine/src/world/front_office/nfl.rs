@@ -1820,10 +1820,10 @@ pub fn release(w: &mut World, id: u32, june1: bool) -> Result<String, String> {
             return Err("You've used both post-June 1 designations this year.".into());
         }
     }
-    let (now, later) =
-        c.contract.as_ref().map_or((0.0, 0.0), |k| k.dead_if_cut(year, today, june1 || pro::after_june1(w, today)));
+    let cost = pro::release_cost(w, i, today, june1).unwrap_or_default();
+    let (now, later) = (cost.now, cost.next);
     let name = w.people[i].name.clone();
-    let settle = settlement_due(w, i);
+    let settle = cost.settle;
     if settle.is_some() {
         pro::squad::settle_injury(w, t, i);
     }

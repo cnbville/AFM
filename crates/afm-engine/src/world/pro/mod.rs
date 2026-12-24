@@ -1734,6 +1734,51 @@ pub fn after_june1(w: &World, d: Date) -> bool {
     d >= w.dates.june_1 && d < w.dates.super_bowl
 }
 
+/// What releasing player `i` costs his club on day `d`, as the release
+/// books it: one reader for the release itself (`release_with`), your front
+/// office's release and its Moves dialog, the cut to 53 and the player's
+/// Contract page, so a release never costs more or less than the page said.
+/// `designate` asks for a post-June 1 designation; from 1 June to the Super
+/// Bowl every release splits anyway. None when he has no club or no deal.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ReleaseCost {
+    /// Whether the dead money splits over this league year and the next.
+    pub split: bool,
+    /// Dead money on this league year's cap and on the next one's.
+    pub now: f64,
+    pub next: f64,
+    /// This league year's cap saved: his cap hit less `now`.
+    pub saves: f64,
+    /// Whether he goes on the waiver wire, and the dead money this year if
+    /// a club claims him there (the claiming club takes the guaranteed pay
+    /// still owed this year and on).
+    pub waivable: bool,
+    pub if_claimed: f64,
+    /// The injury settlement a release today owes a hurt man, and its weeks:
+    /// from the day veterans report to the Super Bowl (`squad::settlement`).
+    pub settle: Option<(f64, u32)>,
+}
+
+pub fn release_cost(w: &World, i: usize, d: Date, designate: bool) -> Option<ReleaseCost> {
+    let c = w.people[i].pro.as_ref()?;
+    c.team?;
+    let k = c.contract.as_ref()?;
+    let year = w.year;
+    let split = designate || after_june1(w, d);
+    let (now, next) = k.dead_if_cut(year, d, split);
+    let waivable = market::waivable(w, i, d);
+    let settle = (d == w.today).then(|| super::front_office::nfl::settlement_due(w, i)).flatten();
+    Some(ReleaseCost {
+        split,
+        now,
+        next,
+        saves: k.cap_hit(year) - now,
+        waivable,
+        if_claimed: now - k.guaranteed_left(year, d),
+        settle,
+    })
+}
+
 /// A release with its terms: `june1` splits the dead money (a June 1
 /// release or a post-June 1 designation), `waivers` sends a player who
 /// qualifies to the waiver wire, where a claiming team takes over his
@@ -1755,16 +1800,11 @@ pub(crate) fn release_with(w: &mut World, i: usize, d: Date, why: &str, june1: b
     let id_of = w.people[i].player.id;
     let Some(c) = w.people[i].pro.as_mut() else { return };
     let Some(t) = c.team else { return };
-    let mut dead = (0.0, 0.0);
     // Read before the contract is cleared (update 3, F5): a veteran cut
     // with years left can hold it against the team.
     let expired = c.contract.as_ref().is_none_or(|k| k.last_year() < year);
-    if let Some(k) = c.contract.as_ref() {
-        dead = k.dead_if_cut(year, d, june1);
-        if waive {
-            dead.0 -= k.guaranteed_left(year, d);
-        }
-    }
+    let dead = release_cost(w, i, d, june1).map_or((0.0, 0.0), |r| (if waive { r.if_claimed } else { r.now }, r.next));
+    let Some(c) = w.people[i].pro.as_mut() else { return };
     if waive {
         c.on_waivers = true;
         w.market.waivers = true;

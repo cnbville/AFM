@@ -850,6 +850,9 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["key_mental"] = json!(mental);
     v["fit"] = json!(position_fit(w, k));
     v["seasons"] = json!(seasons(w, k));
+    if let Some(c) = p.pro.as_deref() {
+        v["pro"]["finance"] = super::player_money::profile(w, k, c, p.stage);
+    }
     v["game_logs"] = json!(logs);
     v["splits"] = json!(splits);
     v["honors"] = json!(honors);
