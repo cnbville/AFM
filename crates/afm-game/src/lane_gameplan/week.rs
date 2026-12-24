@@ -317,7 +317,7 @@ fn changes_json(w: &World, s: &super::Seat, next: &plans::Next, this: bool) -> V
     let games = plans::own_games(w);
     let snaps = |offense: bool| {
         games.iter().flat_map(move |(g, me)| {
-            g.stats.plays.iter().filter(move |r| (r.offense as usize == *me) == offense && plans::scout_counts(r))
+            g.stats.plays.iter().filter(move |r| (r.offense == *me) == offense && plans::scout_counts(r))
         })
     };
     let mut groups: Vec<(Personnel, f64)> = Vec::new();
