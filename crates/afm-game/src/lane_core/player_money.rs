@@ -15,11 +15,15 @@ use serde_json::{Value, json};
 use crate::lane_frontoffice::nfl::kind_words;
 use crate::views::{self, TeamRef};
 
-/// Each year of the deal, laid out as the books carry it.
+/// Each year of the deal, laid out as the books carry it, from the year its
+/// new money starts (or this year, if that is later): an extended or traded
+/// deal keeps its old years, and what they paid is on Career earnings.
 fn years(w: &World, k: &money::Contract) -> Vec<Value> {
     let today = w.today;
+    let from = k.new_from.min(w.year);
     k.years
         .iter()
+        .filter(|x| x.year >= from)
         .map(|x| {
             let vested = x.vests.is_some_and(|d| d <= today);
             let clauses: Vec<Value> = k

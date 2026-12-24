@@ -25,6 +25,7 @@
 .ctr-pay i::after { content: ""; display: block; width: var(--share); height: 100%; border-radius: 2px; background: var(--fg2); }
 .ctr .st-table tr.on { --st-mark: var(--gold); }
 .ctr [data-ctr-detail] { display: grid; gap: 14px; min-width: 0; }
+.ctr [data-ctr-detail][hidden] { display: none; }
 .ctr-weeks { display: grid; gap: 8px; color: var(--fg2); font-size: 13px; }
 .ctr-weeks > div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; }
 .ctr-weeks b { color: var(--fg); font-weight: 700; margin-left: 4px; }
