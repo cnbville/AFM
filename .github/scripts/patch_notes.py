@@ -303,6 +303,10 @@ def ai_rewrite(title, body):
 def shipped_releases():
     """Mac builds that published: release app-<n> with the dmg fully uploaded."""
     rels = gh_json(f"repos/{REPO}/releases", pages=True)
+    # A build's commit is its tag's (build-release.sh): the release's own
+    # target_commitish can be main.
+    tags = {r["ref"].rsplit("/", 1)[1]: r["object"]["sha"]
+            for r in gh_json(f"repos/{REPO}/git/matching-refs/tags/app-")}
     out = {}
     for r in rels:
         m = re.match(r"^app-(\d+)$", r.get("tag_name", ""))
@@ -310,8 +314,8 @@ def shipped_releases():
             continue
         if not any(a.get("name") == "AFM_universal.dmg" and a.get("state") == "uploaded" for a in r.get("assets", [])):
             continue
-        sha = r.get("target_commitish", "")
-        if re.fullmatch(r"[0-9a-f]{40}", sha):
+        sha = tags.get(r["tag_name"])
+        if sha:
             out[int(m.group(1))] = {"sha": sha, "date": (r.get("published_at") or r.get("created_at") or "")[:10]}
     return out
 
