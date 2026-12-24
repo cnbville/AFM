@@ -284,7 +284,7 @@ pub(crate) fn thaw(w: &mut World) {
 /// Your club's grade of every prospect in the coming draft (player id to
 /// the aligned grade): the live draft's boards while it runs, otherwise
 /// your club's board built now from its files the way draft morning builds
-/// it (the declared class, plus the seniors in the fall).
+/// it (everyone in the class with a read, `public::prospects`).
 pub fn seat_grades(w: &World) -> HashMap<u32, f64> {
     if let Some(l) = &w.scouting.live {
         return super::live::grades(w, l);

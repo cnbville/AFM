@@ -2070,6 +2070,8 @@ pub fn punt(
             let muffed = muff(returner, punter, cond, rng).then_some(false);
             res.muffed = muffed.is_some();
             let catch = v2(end, y1.clamp(2.0, width() - 2.0));
+            // The punt goes in the book to where he got it, its bounce with it.
+            res.distance = from - end;
             run_return(
                 k,
                 catch,
@@ -2358,6 +2360,8 @@ fn kick_sim<'a>(
         caught: -9.0,
         tend_memo: super::sim::tend_memo(),
         reach_memo: super::sim::reach_memo(),
+        ways: Default::default(),
+        ways_of: None,
     }
 }
 
