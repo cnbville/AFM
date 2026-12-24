@@ -76,14 +76,20 @@ pub(crate) fn subject(w: &World, i: usize) -> &'static str {
     }
 }
 
-/// The file's line on who decides.
-pub(crate) fn decides_words(w: &World, i: usize) -> &'static str {
-    match decider(w, i) {
+/// The file's line on who decides, and where he and his family don't agree
+/// once one of them has told you how it works at his home.
+pub(crate) fn decides_words(w: &World, i: usize) -> String {
+    let who = match decider(w, i) {
         Some(Decider::Himself) => "He decides for himself.",
         Some(Decider::Parent) => "A parent has the final say.",
         Some(Decider::Grandparent) => "His grandparents raised him; they decide with him.",
         Some(Decider::Handler) => "A trainer close to the family steers it.",
         None => "Not known yet: your staff hasn't been in touch.",
+    };
+    let told = w.folk.pulls.decides(w.people[i].player.id).is_some();
+    match told.then(|| afm_engine::world::family_say::file_words(w, i)).flatten() {
+        Some(x) => format!("{who} {x}"),
+        None => who.into(),
     }
 }
 

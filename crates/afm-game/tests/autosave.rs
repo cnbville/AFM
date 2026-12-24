@@ -192,6 +192,26 @@ fn manual_saves_never_write_the_autosave() {
     assert_eq!(world_date(&own), today);
     assert_eq!(world_date(&auto), auto_day, "Save wrote over the autosave");
 
+    // The question before a career closes: both files' times and days, and
+    // whether the file about to be loaded is the one a save would write over.
+    let at = ok(&mut g, "career_saves", json!({ "opening": own.display().to_string() }));
+    assert!(at["save"]["modified"].as_u64().unwrap() >= at["autosave"]["modified"].as_u64().unwrap(), "{at}");
+    assert_eq!(at["save"]["date"], today.as_str(), "{at}");
+    assert_eq!(at["autosave"]["date"], auto_day.as_str(), "{at}");
+    assert_eq!(at["reloading"], true, "{at}");
+    let at = ok(&mut g, "career_saves", json!({ "opening": auto.display().to_string() }));
+    assert_eq!(at["reloading"], false, "{at}");
+
+    // A save that fails says why, and the career and the old file stay.
+    let blocked = own.with_extension("partial");
+    std::fs::create_dir(&blocked).unwrap();
+    ok(&mut g, "day", json!({}));
+    let e = g.call("save", &json!({})).unwrap_err();
+    assert!(e.starts_with(&format!("Could not save \"{name}\"")), "{e}");
+    assert_eq!(ok(&mut g, "status", json!({}))["save_name"], name.as_str());
+    assert_eq!(world_date(&own), today);
+    std::fs::remove_dir(&blocked).unwrap();
+
     // A restart, and the autosave loaded (after an update, say): Save still
     // writes the career's own save.
     ok(&mut g, "day", json!({}));

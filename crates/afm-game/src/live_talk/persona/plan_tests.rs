@@ -325,8 +325,27 @@ fn hopes_and_promises_are_no_plan_he_counts_on() {
     // A move names its spot, in the value or in the words.
     let mut to = said("plan", "position", "move you to safety");
     let p = kinds(vec![to.clone()], "My plan is to move you to safety");
-    assert_eq!(p[0].position, Some(Position::S.index() as u8));
+    assert_eq!(p[0].read.position, Some(Position::S.index() as u8));
     to["value"] = "S".into();
     let p = kinds(vec![to], "My plan is to move you to safety");
-    assert_eq!((p[0].position, p[0].read.condition_words.as_str()), (Some(Position::S.index() as u8), ""));
+    assert_eq!((p[0].read.position, p[0].read.condition_words.as_str()), (Some(Position::S.index() as u8), ""));
+    // As a promise it names the spot too, with the condition after it.
+    let heard = |value: &str, words: &str| {
+        let mut x = said("promise", "position", words);
+        x["value"] = value.into();
+        let v = serde_json::json!({ "acts": [x], "hits": [], "dodged": false, "not_talk": false });
+        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(Position::CB) };
+        let p = tags.promises(&reply(&v).unwrap(), &Default::default()).remove(0);
+        (p.position, p.condition, p.condition_words)
+    };
+    let at = |p: Position| Some(p.index() as u8);
+    assert_eq!(heard("S", "I'll move you to safety"), (at(Position::S), "".into(), "".into()));
+    assert_eq!(heard("CB", "nobody moves you to safety").0, at(Position::CB));
+    assert_eq!(
+        heard("wide receiver, if he keeps his grades up", "you'll play receiver"),
+        (at(Position::WR), "grades".into(), "if he keeps his grades up".into())
+    );
+    assert_eq!(heard("", "you'll play safety for us").0, at(Position::S));
+    assert_eq!(heard("", "I won't move you to safety").0, None, "no new spot");
+    assert_eq!(heard("once you gain ten pounds", "you'll play DT").1, "body");
 }

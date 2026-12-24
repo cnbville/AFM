@@ -490,23 +490,22 @@ fn hears(w: &mut World, d: Date, t: Team, wives: &[usize], wel: f32, name: &str)
     }
     let roster: std::collections::HashMap<u32, usize> =
         t.roster(w).into_iter().map(|i| (w.people[i].player.id, i)).collect();
-    let open: Vec<(usize, u32, Event)> = w
+    let open: Vec<(u32, Event)> = w
         .folk
         .life
         .events
         .iter()
-        .enumerate()
-        .filter(|(_, e)| {
+        .filter(|e| {
             !e.told
                 && e.event != Event::Death
                 && hard(e.event)
                 && e.date.days_to(d) < HEAR_DAYS
                 && roster.contains_key(&e.id)
         })
-        .map(|(k, e)| (k, e.id, e.event))
+        .map(|e| (e.id, e.event))
         .collect();
     let mut heard = 0;
-    for (k, id, ev) in open {
+    for (id, ev) in open {
         if heard >= 2 {
             break;
         }
@@ -514,9 +513,7 @@ fn hears(w: &mut World, d: Date, t: Team, wives: &[usize], wel: f32, name: &str)
             continue;
         }
         heard += 1;
-        if let Some(e) = w.folk.life.events.get_mut(k) {
-            e.told = true;
-        }
+        super::life::tell(w, id, Some(ev));
         let i = roster[&id];
         let from = position_coach(w, t, i).filter(|c| wives.contains(c)).unwrap_or(wives[0]);
         let who = spouse_words(w, from);

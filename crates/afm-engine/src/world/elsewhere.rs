@@ -196,9 +196,9 @@ impl Best {
 }
 
 /// The best place elsewhere for player `i`, an FBS starter with a season
-/// left; `here` is his own school's money for next year. None for anyone
-/// else, or with nowhere he'd start.
-pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, here: f64) -> Option<Best> {
+/// left; `here` is his own school's money for next year and `buyout` what its
+/// deal costs to leave. None for anyone else, or with nowhere he'd start.
+pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, (here, buyout): (f64, f64)) -> Option<Best> {
     let p = &w.people[i];
     let c = p.college?;
     if off()
@@ -245,7 +245,6 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, here: f64) -> Opt
     let fits = super::systems::fits(&p.player, pos, &w.system_norms);
     let place = |j: usize| recruiting::place_appeal(w, &fits, i, j);
     let home = place(c);
-    let buyout = p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.buyout());
     let follows = b.follows.get(&p.player.id);
     let (school, money, stage, call) = open
         .iter()
@@ -351,11 +350,13 @@ pub(crate) fn draws(p: &super::Person) -> Option<&'static str> {
 /// him ([`best`]) or nothing to do with a better offer. The rest (a talk
 /// that went well, a coach who left, a friend in the portal) moves the pull
 /// as it moves his lean.
-pub(crate) const NOT_FELT: [&str; 14] = [
+pub(crate) const NOT_FELT: [&str; 15] = [
     "good enough to start elsewhere",
     "no starting job waiting elsewhere",
     "his competitiveness",
     "content where he is",
+    super::college::FAR_OFF,
+    // The same, as saves from before 2026-12-23 say it.
     "homesick, far from home",
     super::college::FEW_LAND,
     super::college::MANY_LAND,
