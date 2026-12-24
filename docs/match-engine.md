@@ -6569,9 +6569,53 @@ No college or high school participation data exists, so both are read beside the
 High school coordinators are less creative, so they change less.
 
 **Still different from real.**
-- The three-receiver, tight end and gun shares move less in points because the test league's NFL offenses live further from the middle: three receivers on 78% of these snaps (real 60%), two tight ends on 15% (31%). On the log odds, which is how the plan is sized, the spreads are real's (0.41 against 0.40 for receivers, 0.52 against 0.47 for tight ends, 0.32 against 0.32 for the gun), so they come up with the averages. The averages are the coordinators' own systems' (their own lane).
+- The three-receiver, tight end and gun shares move less in points because the test league's NFL offenses live further from the middle: three receivers on 78% of these snaps (real 60%), two tight ends on 15% (31%). On the log odds, which is how the plan is sized, the spreads are real's (0.41 against 0.40 for receivers, 0.52 against 0.47 for tight ends, 0.32 against 0.32 for the gun), so they come up with the averages. The averages came to real the same day (below, "Two tight ends like real offenses").
 - Real defenses play 1.2 points less man against an offense that uses more motion. The film keeps no motion, so nobody reads it.
 - Real offenses carry 0.22 to 0.33 of a game's groups and gun into the next game. Each plan here is new.
+
+## Two tight ends like real offenses (2026-12-24)
+
+**The cause.** Three things, all in how a call picks its group:
+- The Air Raid and the spread option (42% of the test league's NFL sides) had no group with two tight ends at all, and no system had 13 personnel. Real offenses use two tight ends as often in either kind of system: the quarter of team seasons most in the gun has them on 28% of its snaps, the quarter least in it on 29%, and Kingsbury's Air Raid has 12 on 25% to 29%.
+- No group read the down, the distance, the score or the clock. First and ten and third and twelve drew from the same table, and a side up two scores late played as many receivers as one down two.
+- Short yardage never had three receivers on (real NFL: 53% of third and fourth and one), and college systems had too many fullback sets.
+
+**Real** (nflverse play-by-play, participation and FTN charting, 2022-25 regular seasons; `data/real-world/personnel.json`, `scripts/personnel.py`). College has published shares only: 12 on 23% to 24% of FBS snaps in 2024 and 2025, 12 and 13 on 25.2% (CBS Sports), 10 on 5,750 plays against 11's 78,343 (On3), 13, 21 and 22 together 9.6% in 2022 (StatsBomb). No high school count exists, so high school keeps its groups; only the situation's lean reaches it.
+
+**The fix** (`game/groups.rs`; how it works in `docs/reference/how-it-works/play-calling.md`, "Personnel"; sizes proposed, not confirmed). Every NFL and college system has its own 11, 12, 13 and 21. The league's own chance of a throw here leans the groups, one read for the down, distance, score and clock, at the size real NFL offenses show. Short yardage and the hurry-up have the real NFL's groups. Each play caller has a career habit with tight ends (`Staff::tight`).
+
+**Results** (`AFM_GASH=file.csv AFM_GAPS=1 AFM_RUNDIAG=1 match_check nfl 3000 7`, `fbs 1500 7`, `hs 1500 7`; main 9745333 > this lane):
+
+| share of snaps | NFL | real | FBS | published | high school |
+|---|---|---|---|---|---|
+| three or more receivers, normal downs | 78.1% > 61.0% | 61.8% | 57.7% > 63.2% | | 75.8% > 76.6% |
+| two or more tight ends, normal downs | 14.8% > 32.0% | 30.2% | 27.3% > 31.7% | | 15.4% > 14.9% |
+| 11, every snap | 73.8% > 62.8% | 63.4% | 50.0% > 61.5% | about 64% | 53.7% > 53.4% |
+| 12 | 12.0% > 23.8% | 21.4% | 22.5% > 24.7% | 23% to 24% | 13.2% > 12.9% |
+| 13 | 1.0% > 4.7% | 4.0% | 1.1% > 2.7% | about 2% | |
+| 21 | 6.6% > 6.2% | 7.2% | 13.7% > 4.7% | | 8.3% > 8.0% |
+| 10 | 4.4% > 1.0% | 0.5% | 9.3% > 4.1% | about 5% | 22.4% > 23.2% |
+
+NFL by situation, after (real): three receivers and a tight end on first and ten runs 46% (45%), second and long 70% (71%), third and three or more 88% (87%), third and one 57% (53%), up 9 to 16 in the fourth quarter 31% (31%), down 9 to 16 75% (78%).
+
+| a team game | NFL | real | FBS | real | high school |
+|---|---|---|---|---|---|
+| points | 24.74 > 24.63 | 22.51 | 25.10 > 24.81 | 26.97 | 22.07 > 22.31 |
+| yards a carry | 4.72 > 4.61 | 4.50 | 4.98 > 5.01 | 5.12 | 5.76 > 5.74 |
+| rush yards | 121.0 > 118.1 | | 168.7 > 169.7 | | 158.7 > 158.1 |
+| net pass yards | 228.3 > 230.5 | | 203.0 > 198.9 | | 163.6 > 166.2 |
+| yards a dropback, normal downs | 6.13 > 6.21 | 6.20 | | | |
+| tight ends' share of targets | 17.9% > 20.6% | 21.9% | 21.7% > 23.4% | 15.7% | 15.6% > 15.2% |
+| third and fourth and one made | 69.1% > 69.9% | 68.7% | | | |
+
+Why the changes: NFL sides run 0.1 a carry shorter because a heavier group brings a heavier box, as in real football (11 gains 4.74 a carry here, 12 4.35 and 13 4.18; real 4.52, 4.10 and 3.98). Throws from two tight ends gain more than from three receivers (6.60 against 6.06 a dropback; real 6.58 and 6.02), so points hold. The points at every level are inside the noise of the run (0.2 to 0.3).
+
+**The weekly plans hold.** From one game to the next an NFL team's three-receiver share now moves 0.097 (0.071 before, real 0.095) and its two-tight-end share 0.097 (0.066; 0.099): with the averages at real the same plan now has real's size. The gun 0.056, motion 0.059, man 0.060 and five rushers 0.061 stay. FBS 0.106 and 0.106 (0.089 and 0.086), high school 0.057 and 0.053.
+
+**Still different from real.**
+- NFL teams differ from each other less than real ones: 11's share spreads 0.10 (0.19 before, when two systems had no other group; real 0.145), 12's 0.07 (0.09). A career habit doesn't hold what changes a real team from one season to the next.
+- College tight ends draw 23% of targets (real 16%), further over with more of them on the field (`GAPS.md`, "FBS tight ends draw a third more targets than real").
+- Every year of a world's history reads today's groups.
 
 ## Your standing calls on defense (2026-12-23)
 

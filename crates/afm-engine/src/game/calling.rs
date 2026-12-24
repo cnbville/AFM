@@ -8,6 +8,7 @@
 //! the battles it sets up on the field, never through a bonus.
 
 use super::answers;
+use super::groups;
 use super::guess::{self, Guess};
 use super::playbook::*;
 use super::roster::{Caller, Front, NICKEL_RANGE, NICKEL_SPREAD, NICKEL_TYPICAL, OffScheme, Shell, Staff};
@@ -1010,13 +1011,13 @@ pub fn call_offense_memo(
     let drop = pass && !fake;
     let want = wanted(staff, ctx);
     let week = &mem.plan.week;
+    let spot = Spot::at(sit, ctx.level);
     // The group fits the call (lane SF2, item 1): the fake comes from the
     // run's groups, not the dropback's. 2024 NFL on 1st and 10, screens,
     // RPOs and sneaks left out: 12 personnel on 34% of runs, 37% of play
     // action and 24% of straight dropbacks; 13 on 5.5%, 5.8% and 2.9%
     // (nflverse with FTN charting).
-    let personnel =
-        weigh(rng, Groups::of(scheme, short, hurry, drop, tell, ctx, want, pass, trust(c.creativity), week).all());
+    let personnel = weigh(rng, Groups::of(staff, spot, drop, tell, ctx, want, pass, trust(c.creativity), week).all());
     let gun = rng.chance(gun_chance(scheme, ctx, drop, tell, hurry, week.gun));
     // As `backfield_chance` reads it back. A two-back package goes under
     // center on a run or a fake; on a straight drop it lines up in the gun
@@ -1179,7 +1180,10 @@ pub(super) fn expected_pass(sit: &Situation, scheme: OffScheme) -> f64 {
 /// tape says about it (`guess`).
 pub(super) fn look_share(scheme: OffScheme, ctx: &OffCtx, f: &Formation, short: bool, hurry: bool, drop: bool) -> f64 {
     let share = |of: f64, all: f64| if all > 0.0 { of / all } else { 0.0 };
-    let g = Groups::of_table(scheme, short, hurry, drop, TELL_COMMON, ctx, None);
+    // The situation moves his runs' and his drops' groups alike, so it tells
+    // nothing here.
+    let spot = Spot { short: short.then(|| groups::short_book_of(ctx.level)), hurry, h: 1.0 };
+    let g = Groups::of_table(scheme, spot, drop, TELL_COMMON, ctx, None);
     let group =
         share(g.all().iter().filter(|x| x.0 == f.personnel).map(|x| x.1).sum(), g.all().iter().map(|x| x.1).sum());
     let gun = gun_chance(scheme, ctx, drop, TELL_COMMON, hurry, 0.0);
@@ -1302,11 +1306,12 @@ pub fn sheet_fake_chance(
         if total > 0.0 { items.iter().filter(|x| x.0 == p).map(|x| x.1).sum::<f64>() / total } else { 0.0 }
     };
     let week = &mem.plan.week;
+    let spot = Spot::at(sit, ctx.level);
     // How likely the line's look and concept are from a drop (`drop`) or a
     // fake.
     let like = |drop: bool| {
         let cr = trust(staff.offense.creativity);
-        let group = share(Groups::of(scheme, short, hurry, drop, tell, ctx, want, true, cr, week).all(), f.personnel);
+        let group = share(Groups::of(staff, spot, drop, tell, ctx, want, true, cr, week).all(), f.personnel);
         let gun = gun_chance(scheme, ctx, drop, tell, hurry, week.gun);
         let back = backfield_chance(scheme, f.personnel, hurry, drop, gun, f.backfield);
         let empty = if drop { 1.0 / (1.0 - p_fake).max(0.1) } else { 1.0 };
@@ -1408,6 +1413,25 @@ fn call_why(staff: &Staff, mem: &Memory, sit: &Situation, call: &OffCall) -> &'s
     }
 }
 
+/// Where the call is made, as the groups read it: a short-yardage call's own
+/// groups, the hurry-up, and the situation's lean (`groups::situation`).
+#[derive(Clone, Copy)]
+struct Spot {
+    short: Option<&'static [(Personnel, f64)]>,
+    hurry: bool,
+    h: f64,
+}
+
+impl Spot {
+    fn at(sit: &Situation, level: Level) -> Spot {
+        Spot {
+            short: short_call(sit).then(|| groups::short_book(sit, level)),
+            hurry: sit.hurry(),
+            h: groups::situation(sit),
+        }
+    }
+}
+
 /// The groups a call draws its personnel from (lane SF2, item 1), each one
 /// the roster can field (`available`), with its weight: at most eight, on
 /// the stack, since every call works them out.
@@ -1435,14 +1459,14 @@ impl Groups {
     /// and 22 on runs, a third receiver who gets open to 11 and 10 on
     /// throws.
     ///
-    /// Last, on a down that isn't short yardage or the hurry-up, the week's
+    /// The coordinator's own habit with tight ends (`groups::habit`) and,
+    /// last, on a down that isn't short yardage or the hurry-up, the week's
     /// plan (`WeekPlan::heavy`). A system without a two-tight-end set of its
     /// own puts one in for a week that asks for it.
     #[allow(clippy::too_many_arguments)]
     fn of(
-        scheme: OffScheme,
-        short: bool,
-        hurry: bool,
+        staff: &Staff,
+        spot: Spot,
         drop: bool,
         tell: f64,
         ctx: &OffCtx,
@@ -1451,13 +1475,20 @@ impl Groups {
         cr: f64,
         week: &super::week::WeekPlan,
     ) -> Groups {
-        let mut g = Groups::of_table(scheme, short, hurry, drop, tell, ctx, want);
+        let scheme = staff.off_scheme;
+        let mut g = Groups::of_table(scheme, spot, drop, tell, ctx, want);
+        if spot.short.is_none() && !spot.hurry {
+            let own = groups::habit(staff, ctx.level);
+            for x in &mut g.items[..g.n] {
+                x.1 *= (own * groups::blockers(x.0)).exp();
+            }
+        }
         if cr > 0.0 && ctx.fit != super::roster_fit::OffFit::default() {
             for x in &mut g.items[..g.n] {
                 x.1 *= (cr * ctx.fit.group_of(x.0, pass)).exp();
             }
         }
-        if week.heavy != 0.0 && !short && !hurry {
+        if week.heavy != 0.0 && spot.short.is_none() && !spot.hurry {
             for x in &mut g.items[..g.n] {
                 x.1 *= week.group(x.0).exp();
             }
@@ -1473,44 +1504,19 @@ impl Groups {
     #[allow(clippy::too_many_arguments)]
     fn of_table(
         scheme: OffScheme,
-        short: bool,
-        hurry: bool,
+        spot: Spot,
         drop: bool,
         tell: f64,
         ctx: &OffCtx,
         want: Option<(Personnel, f64)>,
     ) -> Groups {
-        let has_fb = ctx.has_fb;
-        let fb = |w: f64| if has_fb { w } else { 0.0 };
-        // The NFL rarely goes to four receivers: 10 personnel is 1.0% of real
-        // dropbacks, against 72% in 11 and 18% in 12 (nflverse participation
-        // 2023-24); college and high school spread teams live in it. NFL
-        // callers weigh it at a tenth and stay in 11 when they hurry (minor bug
-        // 137: 19% of NFL dropbacks came from 10 personnel; proposed, not
-        // confirmed).
-        let nfl = ctx.level == Level::NFL;
-        let p10 = if nfl { 0.1 } else { 1.0 };
-        if hurry {
-            let p11 = if nfl { 0.95 } else { 0.7 };
-            return Groups::new(&[(Personnel::P11, p11), (Personnel::P10, 1.0 - p11)], ctx);
+        if spot.hurry {
+            return Groups::new(groups::hurry_book(ctx.level), ctx);
         }
-        if short {
-            let te3 = if ctx.te_count >= 3 { 1.5 } else { 0.0 };
-            return Groups::new(
-                &[(Personnel::P12, 3.0), (Personnel::P22, fb(2.0)), (Personnel::P13, te3), (Personnel::P21, fb(1.5))],
-                ctx,
-            );
+        if let Some(short) = spot.short {
+            return Groups::new(short, ctx);
         }
-        let table: &[(Personnel, f64)] = match scheme {
-            OffScheme::AirRaid => &[(Personnel::P10, p10 * 4.0), (Personnel::P11, 6.0)],
-            OffScheme::WestCoast => &[(Personnel::P11, 6.0), (Personnel::P12, 2.5), (Personnel::P21, fb(1.5))],
-            OffScheme::WideZone => &[(Personnel::P11, 5.0), (Personnel::P12, 2.5), (Personnel::P21, fb(2.5))],
-            OffScheme::PowerGap => {
-                &[(Personnel::P11, 4.0), (Personnel::P12, 3.5), (Personnel::P21, fb(2.0)), (Personnel::P22, fb(0.8))]
-            }
-            OffScheme::SpreadOption => &[(Personnel::P11, 6.0), (Personnel::P10, p10 * 3.0)],
-            OffScheme::WingT => &[(Personnel::P21, fb(5.0)), (Personnel::P22, fb(2.0)), (Personnel::P12, 3.0)],
-        };
+        let table = groups::book(scheme, ctx.level, ctx.players);
         let mut g = Groups::new(table, ctx);
         if let Some((p, k)) = want {
             let total: f64 = table.iter().map(|x| x.1).sum();
@@ -1525,11 +1531,12 @@ impl Groups {
         // screens, RPOs and sneaks left out): 0.46 for 12, 0.47 for 21,
         // 0.34 for 13 and 0.20 for 22. Over every normal down real teams
         // also line up light to run on passing downs (0.31, 0.22, 0.19 and
-        // 0.09), which the fit doesn't read (minor bug 418).
+        // 0.09), which the situation's own lean holds (`groups::situation`;
+        // minor bug 418).
         if scheme != OffScheme::WingT {
             let h = (1.0 + if drop { -2.0 * tell } else { 2.0 * tell }).max(0.2);
             for x in &mut g.items[..g.n] {
-                x.1 *= x.0.heavy_fit(h);
+                x.1 *= x.0.heavy_fit(h) * groups::here(x.0, spot.h);
             }
         }
         g
@@ -1540,7 +1547,16 @@ impl Groups {
     fn new(table: &[(Personnel, f64)], ctx: &OffCtx) -> Groups {
         let mut g = Groups { items: [(Personnel::P11, 0.0); 8], n: 0 };
         for &(p, w) in table {
-            g.add(available(p, ctx), w);
+            // A group with a fullback or a third tight end the team doesn't
+            // have is left out, not made into another.
+            let fielded = match p {
+                Personnel::P21 | Personnel::P22 => ctx.has_fb,
+                Personnel::P13 => ctx.te_count >= 3,
+                _ => true,
+            };
+            if fielded {
+                g.add(available(p, ctx), w);
+            }
         }
         g
     }
@@ -1564,8 +1580,8 @@ impl Groups {
     }
 }
 
-/// Two tight ends in a system that has none (the Air Raid, the spread
-/// option), as a share of its groups for a week leaned to them by e - 1 on
+/// Two tight ends in a system that has none (high school's Air Raid and
+/// spread option), as a share of its groups for a week leaned to them by e - 1 on
 /// the weight (proposed, not confirmed).
 const PUT_IN_12: f64 = 0.1;
 
