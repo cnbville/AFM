@@ -226,6 +226,23 @@ fn the_draft_side_talks_open_with_picks_that_do_things() {
     scene::open(&mut w, f).unwrap();
     scene::answer(&mut w, f, 801).unwrap();
     assert!(draft::scene::start(&mut w, Sub::Family, id).is_err(), "once a year");
+    // A declared man's people may be called; an underclassman's his school
+    // hasn't cleared may not, and the call is an act for the league office.
+    assert!(w.infractions.acts.is_empty());
+    let year = w.year;
+    let k = w.people.iter().position(|p| p.stage == Stage::Pro).unwrap();
+    let p = &mut w.people[k];
+    p.stage = Stage::College;
+    p.pro = None;
+    p.class_of = year;
+    p.college = Some(0);
+    let young = p.player.id;
+    let f = draft::scene::start(&mut w, Sub::Family, young).unwrap();
+    let open = scene::open(&mut w, f).unwrap();
+    assert!(open.lines.iter().any(|l| l.text.contains("hasn't cleared")), "it says so");
+    let a = w.infractions.acts.last().expect("an act");
+    assert_eq!(a.rule, crate::calendar::infractions::RuleId::NflTampering);
+    assert_eq!(a.other, Some(crate::world::infractions::Party::Player(young)));
     // The draft room needs you on the clock.
     assert!(draft::scene::start(&mut w, Sub::Room, id).is_err());
     // A scout tells you what he has on him from his own look.

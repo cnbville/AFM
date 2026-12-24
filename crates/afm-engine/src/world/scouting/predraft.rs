@@ -138,7 +138,7 @@ pub(crate) fn visits(
     let week = left.div_ceil(weeks_left);
     let mut out: Vec<u32> = waiting.iter().copied().take(week).collect();
     // Your staff leaves a place for every name still waiting on your list.
-    let fill = week.min(left.saturating_sub(waiting.len())).saturating_sub(out.len());
+    let fill = (week - out.len()).min(left.saturating_sub(waiting.len()));
     out.extend(staff.filter(|id| !had.contains(id) && !waiting.contains(id)).take(fill));
     out
 }
