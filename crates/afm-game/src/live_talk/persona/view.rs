@@ -625,13 +625,13 @@ fn room_block(
         let name = channels::name(w, p.who);
         let ini: String = name.split_whitespace().filter_map(|c| c.chars().next()).take(2).collect();
         let mut line: Vec<String> = Vec::new();
-        if let Them::Coach(c) = p.who {
-            line.push(upper_first(&afm_engine::world::folk::facts::coach_role(w, c)));
-            if crowd::tied_to_old(w, c)
-                && let Some(o) = &old_name
-            {
-                line.push(format!("Came up under {o}"));
-            }
+        if let Some(job) = afm_engine::world::folk::persona::assistant::role_words(w, p.who) {
+            line.push(upper_first(&job));
+        }
+        if crowd::tied_to_old(w, p.who)
+            && let Some(o) = &old_name
+        {
+            line.push(format!("Came up under {o}"));
         }
         let seat = if seated { "Along the wall" } else { "" };
         people.push(json!({ "name": name, "link": super::super::links::them(w, p.who), "ini": ini, "tag": "Your staff", "line": line.join(" · "), "seat": seat }));
