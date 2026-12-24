@@ -1288,6 +1288,18 @@
     "G7"
    ]
   },
+  "hs_title_runs.json": {
+   "source": "Wikipedia's lists of state high school football champions for Arkansas, Louisiana, Massachusetts, Missouri, Oklahoma and Tennessee, read 2026-12-24",
+   "years": "1996-2025",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "six states, about 51 classes, so one school (Alcoa) is the whole 20-title mark; states that split or merged classes count by their average; a school that changed its name counts twice",
+   "script": "scripts/hs_title_runs.py",
+   "areas": [
+    "T3",
+    "G7"
+   ]
+  },
   "hs_top_recruits.json": {
    "source": "ESPN 300, class of 2026 (www.espn.com recruiting rankings, read 2026-12-08); MaxPreps' 2026 varsity football team list for the base rate",
    "years": "2026",

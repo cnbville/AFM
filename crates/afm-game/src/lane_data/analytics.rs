@@ -509,7 +509,7 @@ fn adj_vals(
         for (i, r) in rows.iter().enumerate() {
             out[i][k] = match (r.vals[k], faced[i], lvl) {
                 (Some(v), Some(f), Some(l)) => match how {
-                    None => (f > 0.0).then(|| v * l / f),
+                    None => (f > 0.0).then_some(v * l / f),
                     Some(m) => Some(v - m * (f - l)),
                 },
                 _ => None,

@@ -279,7 +279,7 @@ fn a_job_change_keeps_the_season_you_coached() {
     assert_eq!(kept.len(), 1, "the season you coached is kept");
     assert_eq!(kept[0].year, page.year);
     // Fired from the new job before coaching a game there: nothing more.
-    market::left(&mut w, "fired");
+    market::left(&mut w, "fired", None);
     assert!(sp::kept(&w, level, other).is_empty(), "a season you never coached isn't yours");
     assert_eq!(sp::kept(&w, level, p).len(), 1);
 }

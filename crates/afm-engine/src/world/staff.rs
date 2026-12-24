@@ -629,8 +629,8 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
                 } else if w.changes.rules(cycle_year(w)).transfer == crate::calendar::rules::TransferRule::January {
                     late_window_due(w, p);
                 }
-                // A stand-in out his suspension is the interim now.
-                super::infractions::pass_games(w, p, None, None);
+                // A stand-in out his suspension is the interim now: the
+                // suspension is the man's, and left with him.
                 // His team still has games this season: a coach retiring or
                 // stepping away coaches them, otherwise an interim does
                 // (part B 38, 45).
@@ -643,7 +643,7 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
                 // away): the next best of the staff takes the games.
                 let next = interim(w, p);
                 w.programs[p].sideline = next;
-                super::infractions::pass_games(w, p, Some(coach), next);
+                super::infractions::suspension::pass_games(w, p, coach, next);
             }
         }
         Employer::Nfl(t) => {
@@ -670,7 +670,7 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     // The players close to him feel it (coach and player bonds, section 8).
     super::folk::bonds::coach_left(w, coach, job.employer);
     if market::is_you(w, coach) {
-        market::left(w, why);
+        market::left(w, why, Some(job));
     }
     // A fired head coach of the world's weighs a year off (`roads`).
     if why.starts_with("fired") && job.role == Role::HeadCoach {
@@ -905,7 +905,24 @@ fn hs_buzz(w: &World, c: usize) -> bool {
     title && games > 0 && wins as f64 / games as f64 >= 0.9
 }
 
-/// What a job pays a year, in today's dollars (11.13). Claude's reading of
+/// What a job pays a year, in that year's dollars: the line in 2024 dollars
+/// (`line_2024`) and how coaches' pay has moved since (`pay::year_index`).
+/// Everything priced off it (a deal, an offer, a market read, a buyout) is
+/// in the dollars of the year it was struck, as the books are.
+pub(crate) fn salary(w: &World, e: Employer, role: Role) -> f64 {
+    match e {
+        // The teaching salary and the stipend (`school::coach_pay`).
+        Employer::HighSchool(s) => super::front_office::school::coach_pay(w, s, role),
+        _ => line_2024(w, e, role) * pay::year_index(w.year),
+    }
+}
+
+/// What a head coach in another league is paid in a season, for its pages.
+pub fn other_league_head(franchise: usize, year: i32) -> f64 {
+    super::pro::other::salary(franchise, Role::HeadCoach, year) * pay::year_index(year)
+}
+
+/// A job's pay line a year in 2024 dollars (11.13). Claude's reading of
 /// 2024-25 pay (USA Today's college salary database, NFL reporting), proposed,
 /// not confirmed: each level's range runs from its poorest program to its
 /// richest, by what the athletic department earns (realism audit item 9 on
@@ -913,14 +930,13 @@ fn hs_buzz(w: &World, c: usize) -> bool {
 /// coach 2.5 to 4 times real). NFL teams pay by owner, and the NFL paid about
 /// twice what college did in the 1990s, until top college pay caught up by
 /// the mid-2010s.
-pub(crate) fn salary(w: &World, e: Employer, role: Role) -> f64 {
+fn line_2024(w: &World, e: Employer, role: Role) -> f64 {
     let pick = |r: [(f64, f64); 3]| match role {
         Role::HeadCoach => r[0],
         Role::OffensiveCoordinator | Role::DefensiveCoordinator => r[1],
         Role::PositionCoach(_) => r[2],
     };
     let ((lo, hi), x, era) = match e {
-        // The teaching salary and the stipend (`school::coach_pay`).
         Employer::HighSchool(s) => return super::front_office::school::coach_pay(w, s, role),
         Employer::College(p) => {
             let range = match w.programs[p].division {
@@ -1601,6 +1617,9 @@ fn retirement_news(w: &mut World, c: usize, job: Job, why: &str) {
         "walked away on top" => {
             format!("Head coach {name} walks away on top at {age}, a champion after {seasons} at {at}.")
         }
+        roads::DECLINED => {
+            format!("{name} turns down the head coaching job at {at} after a season as the interim.")
+        }
         roads::RESIGNED => format!("Head coach {name} resigns at {at} after {seasons}."),
         _ => format!("Head coach {name} retires at {age} after {seasons} at {at}."),
     };
@@ -2273,6 +2292,15 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // A seat whose head coach is gone waits for the next one, also when its
     // search was under way (Cain 2026-12-09): nobody hires his staff for him.
     if waits_for_head(w, o.employer, o.role) {
+        return;
+    }
+    // Yours from the day your school year ends (`market::Signed`).
+    if market::held(w, o.employer, o.role) {
+        return;
+    }
+    // Your head coach promised you the first call on it.
+    if super::ground::staff::desk::first_call(w, o.employer, o.role) {
+        market::offer(w, o.employer, o.role, o.prestige);
         return;
     }
     let year = w.year;
@@ -3288,6 +3316,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         let salary = if good && !under { pay::renewed(w, c, k.salary, 1.05) } else { k.salary };
         let raise = salary / k.salary.max(1.0);
         w.coaches[c].contract = Some(super::coach::Contract { through, salary, ..k });
+        super::folk::boss_moments::deal_moved(w, c, k);
         if division == Division::FBS && raise > 1.0 {
             let name = w.programs[p].name(w.options.names).to_string();
             let coach_name = w.coaches[c].name.clone();
@@ -3987,11 +4016,19 @@ fn ad_turnover(w: &mut World) {
         if w.rng.chance(chance) {
             let year = w.year;
             let ad = new_ad(w, p, year);
+            // The man who just offered you the job for good sees it through.
+            let yours = super::folk::Team::run(w) == Some(super::folk::Team::College(p));
+            if yours && super::folk::boss_moments::offer(w).is_some() {
+                continue;
+            }
             if w.recording && w.programs[p].division == Division::FBS {
                 let line = format!("Named {} athletic director.", ad.name);
                 w.programs[p].story.push((year, line));
             }
-            w.programs[p].ad = Some(ad);
+            let old = w.programs[p].ad.replace(ad);
+            if let Some(old) = old.filter(|_| yours) {
+                super::folk::boss_moments::new_boss(w, &old.name);
+            }
         }
     }
 }
@@ -5659,14 +5696,14 @@ pub(crate) fn junior_slots(w: &World, e: Employer) -> Vec<(super::coach::Post, u
     }
 }
 
-/// What a junior post pays a year.
+/// What a junior post pays a year, that year's dollars.
 pub fn junior_pay(w: &World, e: Employer, post: super::coach::Post) -> f64 {
     use super::coach::Post;
     let top = match e {
         Employer::College(p) => matches!(w.programs[p].division, Division::FBS),
         _ => true,
     };
-    match post {
+    let line = match post {
         Post::GradAssistant => {
             if top {
                 25_000.0
@@ -5682,7 +5719,8 @@ pub fn junior_pay(w: &World, e: Employer, post: super::coach::Post) -> f64 {
             }
         }
         Post::QualityControl => 100_000.0,
-    }
+    };
+    line * pay::year_index(w.year)
 }
 
 /// A new junior (C36): a young man a level below the job's coaches today,
@@ -5955,7 +5993,7 @@ pub(crate) fn analysts_from_the_street(w: &mut World) {
 
 /// A new high school coordinator (C37) at a school's level, a former
 /// player from the state where the world has one.
-fn new_hs_coordinator(w: &mut World, s: usize, role: Role, age: u32) -> usize {
+pub(crate) fn new_hs_coordinator(w: &mut World, s: usize, role: Role, age: u32) -> usize {
     let state = w.high_schools[s].state;
     let off = role == Role::OffensiveCoordinator;
     let want = Want { state: Some(state), hc: w.high_schools[s].coach, ..Want::default() };

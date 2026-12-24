@@ -717,7 +717,7 @@ pub fn jobs(w: &World, level: &str) -> Value {
                         o::AFL1 | o::AFL2 => "Indoor football",
                         _ => "A spring league",
                     });
-                    j["pay"] = json!(o::salary(f, afm_engine::world::coach::Role::HeadCoach, w.year).round());
+                    j["pay"] = json!(afm_engine::world::staff::other_league_head(f, w.year).round());
                     j["coach"] = json!(coach(o::head_coach(w, f)));
                     j["expectation"] = json!(match last {
                         Some((_, r)) if r.w > r.l + 3 =>

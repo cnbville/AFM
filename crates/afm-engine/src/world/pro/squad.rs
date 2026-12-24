@@ -203,6 +203,8 @@ pub(crate) fn poach(w: &mut World, d: Date) -> bool {
             open.push((t, i));
         }
     }
+    // Your owner's squad money: some of your men say no when a club calls.
+    open.retain(|&(from, i)| !crate::world::folk::staffing::squad_stays(w, from, i, d));
     // The best three street players at each spot, by the league's read;
     // each club then reads them its own way.
     let mut street: Vec<Vec<(f64, usize)>> = vec![Vec::new(); crate::positions::POSITION_COUNT];
@@ -258,7 +260,7 @@ pub(crate) fn poach(w: &mut World, d: Date) -> bool {
                 })
                 .fold(f64::MIN, f64::max);
             let pay = money::minimum(year, 0);
-            if super::space(w, t, year) < pay {
+            if super::space(w, t, year) < pay * super::pay::share_left(w, d) {
                 break;
             }
             let mine = own.map_or(f64::MIN, |x| x.1);
@@ -269,7 +271,7 @@ pub(crate) fn poach(w: &mut World, d: Date) -> bool {
                     w.market.year_mut(year).poached += 1;
                 }
                 _ if own.is_some() && mine >= vet => {
-                    sign_up(w, t, own.unwrap().0, pay);
+                    sign_up(w, t, own.unwrap().0, d, pay);
                     open.retain(|x| x.1 != own.unwrap().0);
                 }
                 // The street is better: the roster fill signs him.
@@ -454,13 +456,15 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
     if pool.is_empty() {
         return false;
     }
-    let weeks_left = ((w.dates.super_bowl.0 - d.0) as f64 / 7.0).clamp(1.0, w.rules.nfl_games as f64 + 1.0);
-    let pay = money::practice_squad_week(year) * weeks_left;
     let mut changed = false;
     for t in super::super::franchise::active_teams_in(w, year) {
         if crate::world::front_office::yours(w, t, crate::world::front_office::Duty::PracticeSquad) {
             continue;
         }
+        let terms = money::Terms::flat(1, super::pay::squad_season(w, t));
+        let mut deal = money::build(t, money::Kind::PracticeSquad, year, &terms);
+        super::pay::in_season(w, &mut deal, d);
+        let pay = deal.cap_hit(year);
         let mut on = squad_by_position(w, t);
         let size = squad_size(w, t);
         while super::count(w, t, Status::PracticeSquad) < size {
@@ -484,7 +488,7 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
                 break;
             }
             on[w.people[i].player.position.index()] += 1;
-            let deal = money::build(t, money::Kind::PracticeSquad, year, &money::Terms::flat(1, pay));
+            let deal = deal.clone();
             let name = super::possessive(w.nfl[t].name);
             let p = &mut w.people[i];
             let c = p.pro.as_mut().unwrap();
@@ -534,9 +538,9 @@ pub(crate) fn sign_cleared(w: &mut World, t: usize, i: usize, d: Date) {
     {
         return;
     }
-    let weeks = ((w.dates.super_bowl.0 - d.0) as f64 / 7.0).clamp(1.0, w.rules.nfl_games as f64 + 1.0);
-    let pay = money::practice_squad_week(year) * weeks;
-    let deal = money::build(t, money::Kind::PracticeSquad, year, &money::Terms::flat(1, pay));
+    let terms = money::Terms::flat(1, super::pay::squad_season(w, t));
+    let mut deal = money::build(t, money::Kind::PracticeSquad, year, &terms);
+    super::pay::in_season(w, &mut deal, d);
     let name = super::possessive(w.nfl[t].name);
     let p = &mut w.people[i];
     let c = p.pro.as_mut().unwrap();
@@ -555,11 +559,13 @@ pub(crate) fn sign_cleared(w: &mut World, t: usize, i: usize, d: Date) {
 
 /// One of a team's own practice squad signed up to its 53: a minimum deal
 /// through the next season, as most are (proposed, not confirmed).
-fn sign_up(w: &mut World, t: usize, i: usize, pay: f64) {
+fn sign_up(w: &mut World, t: usize, i: usize, d: Date, pay: f64) {
     let year = w.year;
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
     let terms = money::Terms::flat(2, money::minimum(year, credited).max(pay));
-    let deal = money::build(t, money::Kind::Veteran, year, &terms);
+    let mut deal = money::build(t, money::Kind::Veteran, year, &terms);
+    super::pay::in_season(w, &mut deal, d);
+    super::pay::replaced(w, i, d);
     let name = w.nfl[t].name;
     let p = &mut w.people[i];
     let c = p.pro.as_mut().unwrap();
@@ -583,12 +589,17 @@ fn sign_up(w: &mut World, t: usize, i: usize, pay: f64) {
 
 fn take(w: &mut World, from: usize, t: usize, i: usize, d: Date, pay: f64) {
     let year = w.year;
+    super::pay::replaced(w, i, d);
     w.clubs[from].roster.retain(|&x| x != i);
-    let mut terms = money::Terms::flat(1, pay);
     // Three weeks' pay is guaranteed (real: the poaching team keeps him on
     // its 53 for three weeks).
-    terms.base_guarantee = 3.0 / 18.0;
-    let deal = money::build(t, money::Kind::Veteran, year, &terms);
+    let terms = money::Terms::flat(1, pay);
+    let mut deal = money::build(t, money::Kind::Veteran, year, &terms);
+    super::pay::in_season(w, &mut deal, d);
+    let left = w.dates.nfl_weeks.iter().filter(|&&s| s >= d).count().max(1) as f64;
+    if let Some(y) = deal.years.first_mut() {
+        y.guaranteed = y.base * (3.0 / left).min(1.0);
+    }
     let (a, b) = (w.nfl[from].name, w.nfl[t].name);
     let p = &mut w.people[i];
     let c = p.pro.as_mut().unwrap();
@@ -635,13 +646,20 @@ pub(crate) fn settlement(w: &World, i: usize) -> Option<(f64, u32)> {
     if weeks == 0 {
         return None;
     }
-    let y = c.contract.as_ref().and_then(|k| k.year(year));
     if c.status == Status::PracticeSquad {
-        return Some((money::practice_squad_week(year) * weeks as f64, weeks));
+        let week = match c.team {
+            Some(t) => crate::world::folk::staffing::squad_week(w, t),
+            None => money::practice_squad_week(year),
+        };
+        return Some((week * weeks as f64, weeks));
     }
-    let base = y.map_or(money::minimum(year, 0), |y| y.base);
-    let owed = base * weeks as f64 / w.rules.nfl_games as f64;
-    Some(((owed - y.map_or(0.0, |y| y.guaranteed)).max(0.0), weeks))
+    // His checks as they stand, less what is guaranteed him anyway.
+    let (_, all) = super::pay::weeks(w, w.today);
+    let owed = match c.contract.as_ref().filter(|k| k.year(year).is_some()) {
+        Some(k) => k.check_left(year, all) * weeks as f64 - k.guaranteed_in(year, w.today),
+        None => money::minimum(year, 0) * weeks as f64 / all.max(1) as f64,
+    };
+    Some((owed.max(0.0), weeks))
 }
 
 /// An injury settlement (real): a player cut while hurt is paid for the
@@ -651,6 +669,7 @@ pub(crate) fn settle_injury(w: &mut World, t: usize, i: usize) {
     let Some((owed, weeks)) = settlement(w, i) else { return };
     let id = w.people[i].player.id;
     w.clubs[t].add_dead(year, owed, id, DeadWhy::Settlement);
+    super::pay::book(w, i, t, owed);
     let name = w.nfl[t].name;
     let p = &mut w.people[i];
     let age = p.row_age();

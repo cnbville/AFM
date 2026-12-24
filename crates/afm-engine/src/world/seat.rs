@@ -1377,6 +1377,7 @@ impl World {
             dismissed: Vec::new(),
             ground_revealed: !matches!(start, Start::Head(Job::College(_))) || today.month() != 7,
             interim: None,
+            tag: None,
             yours: Default::default(),
         });
         // A college head job taken in the summer is an interim's (summer
@@ -1624,6 +1625,10 @@ pub struct Career {
     /// regular season (`staff::interim`).
     #[serde(default)]
     pub interim: Option<(u32, i32)>,
+    /// The athletic director's offer to take the interim tag off, until you
+    /// answer it, and how sure he was of you (`folk::boss_moments`).
+    #[serde(default)]
+    pub tag: Option<(super::coach::Contract, f64)>,
     /// Big for you (`world::yours`): the news the game told you, for the
     /// recap, your letters and the stops, and what the watcher saw last.
     #[serde(default)]
@@ -1789,6 +1794,10 @@ pub struct HsAssistant {
     /// the screens and your scouting department's readers.
     #[serde(default = "super::hs_assistants::no_slot")]
     pub slot: u32,
+    /// Games he won and lost while you were suspended, a teacher on your
+    /// list with no coordinator to stand in (`hs_assistants::led`).
+    #[serde(default)]
+    pub led: (u32, u32),
 }
 
 impl You {
@@ -1876,6 +1885,7 @@ impl World {
                 ethnicity: Some(eth),
                 coach: None,
                 slot,
+                led: (0, 0),
             });
         }
         staff

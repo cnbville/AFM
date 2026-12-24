@@ -984,7 +984,7 @@ pub fn passer_rating(att: f64, cmp: f64, yds: f64, td: f64, int: f64) -> Option<
 /// The NCAA's passing efficiency: (8.4 yards + 330 touchdowns + 100
 /// completions - 200 interceptions) a pass attempt, with no caps.
 pub fn passing_efficiency(att: f64, cmp: f64, yds: f64, td: f64, int: f64) -> Option<f64> {
-    (att > 0.0).then(|| (8.4 * yds + 330.0 * td + 100.0 * cmp - 200.0 * int) / att)
+    (att > 0.0).then_some((8.4 * yds + 330.0 * td + 100.0 * cmp - 200.0 * int) / att)
 }
 
 /// The charted card for a group: what PFF-style charting and the league's
