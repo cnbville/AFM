@@ -142,6 +142,32 @@ fn a_second_visit_in_a_week_buys_half_and_the_head_coachs_call_counts_by_his_nam
     }
 }
 
+/// Several places slipping in one month are one memo, a line a place.
+#[test]
+fn the_months_warnings_are_one_memo() {
+    let (mut w, prog, _, _) = world();
+    clean(&mut w, prog);
+    let ph = Holder::Program(prog as u32);
+    let d0 = Date::ymd(2037, 3, 1);
+    standing::day(&mut w, d0);
+    let mut whos: Vec<Who> = (0..w.high_schools.len()).filter_map(|h| people::head_coach_of(&w, h)).collect();
+    whos.dedup();
+    whos.truncate(4);
+    assert!(whos.len() > 1, "{}", whos.len());
+    for &who in &whos {
+        let m = w.ground.entry(who, ph, || crate::world::ground::Memory::new(who, ph, 0.0, d0));
+        (m.points, m.contacts, m.known_since, m.last) = (25.5, 3, Some(d0.add(-30)), d0);
+        w.ground.set_told(who, Level::Known as u8);
+    }
+    standing::day(&mut w, Date::ymd(2037, 4, 1));
+    let mails = &w.career.as_ref().unwrap().desk.mails;
+    let of: Vec<_> = mails.iter().filter(|m| m.subject.ends_with("slipping")).collect();
+    assert_eq!(of.len(), 1, "{:?}", of.iter().map(|m| &m.subject).collect::<Vec<_>>());
+    println!("{} {:#?}", of[0].subject, of[0].body);
+    assert_eq!(of[0].subject, format!("{} places are slipping", whos.len()));
+    assert_eq!(of[0].body.iter().filter(|b| b.contains("is slipping: ")).count(), whos.len());
+}
+
 #[test]
 fn standing_fades_warns_and_a_pulled_offer_is_held_for_years() {
     let (mut w, prog, _, h) = world();

@@ -66,6 +66,64 @@ fn your_players_ask_to_see_you_and_the_talk_decides_who_goes() {
 }
 
 #[test]
+fn the_men_who_plan_to_leave_are_one_letter() {
+    let (mut w, _, room) = leaning_room(8);
+    let close = w.today.add(15);
+    recruiting::portal_open(&mut w, PortalWindow::Winter, close);
+    let desk = &w.career.as_ref().unwrap().desk;
+    let about: Vec<_> = desk
+        .mails
+        .iter()
+        .filter(|m| m.ids.iter().any(|&id| room.iter().any(|&i| w.people[i].player.id == id)))
+        .collect();
+    assert_eq!(about.len(), 1, "one letter: {:?}", about.iter().map(|m| &m.subject).collect::<Vec<_>>());
+    let m = about[0];
+    println!("{} | {:#?}\n{:#?}", m.subject, m.body, m.table);
+    assert_eq!((m.subject.as_str(), m.count, m.ids.len()), ("8 players plan to leave", 8, 8));
+    let men: Vec<_> = m.table.iter().skip(1).filter(|r| r.len() > 1).collect();
+    assert_eq!(men.len(), 8);
+    for &i in &room {
+        let id = w.people[i].player.id;
+        let row = men.iter().find(|r| r[0].contains(&format!("[[p:{id}|"))).expect("his row");
+        let talk = w.folk.scenes.iter().find(|s| s.a == id as u64 && !s.done).unwrap();
+        assert!(row[2].contains(&format!("id={}|", talk.id)), "his talk opens from his row: {row:?}");
+    }
+    assert!(m.answers.is_empty(), "the talks are the answer");
+}
+
+#[test]
+fn one_man_keeps_his_own_letter() {
+    let (mut w, _, room) = leaning_room(1);
+    let close = w.today.add(15);
+    recruiting::portal_open(&mut w, PortalWindow::Winter, close);
+    let id = w.people[room[0]].player.id;
+    let desk = &w.career.as_ref().unwrap().desk;
+    let of: Vec<_> = desk.mails.iter().filter(|m| m.ids == [id]).collect();
+    assert_eq!(of.len(), 1);
+    assert!(of[0].subject.ends_with("wants to talk about his future"), "{}", of[0].subject);
+}
+
+/// The night your playoff run ends, nobody sits down with you in the locker
+/// room: the talks start the next day, and the letter is stamped that night.
+#[test]
+fn men_who_ask_at_night_see_you_from_the_next_day() {
+    let (mut w, _, room) = leaning_room(5);
+    let today = w.today;
+    let night = crate::calendar::zone::moment(today, 22 * 60 + 30);
+    w.calendar.now = Some((today, night));
+    assert!(crate::world::portal_day::opening(&w, today).is_none(), "no opening day's hours");
+    recruiting::portal_open(&mut w, PortalWindow::Winter, today.add(15));
+    w.calendar.now = None;
+    let days: Vec<_> = w.folk.scenes.iter().filter(|s| crate::world::portal_day::is_asked(s)).map(|s| s.date).collect();
+    assert_eq!(days.len(), room.len());
+    assert_eq!(days.iter().min(), Some(&today.add(1)), "{days:?}");
+    assert_eq!(days.iter().filter(|&&d| d == today.add(1)).count(), 3, "three a day");
+    let at = w.local(night);
+    let m = w.career.as_ref().unwrap().desk.mails.iter().find(|m| m.subject == "5 players plan to leave").unwrap();
+    assert_eq!((m.date, m.minute), (at.date, at.minute), "written that night, not that morning");
+}
+
+#[test]
 fn a_talk_you_hand_to_staff_is_his_position_coachs_word() {
     let (mut w, _, room) = leaning_room(1);
     let close = w.today.add(15);

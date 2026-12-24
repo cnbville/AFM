@@ -5,9 +5,15 @@
 //! - "Portal day": everyone who entered elsewhere that day, as one message:
 //!   the few who fit what the needs map calls thin or a hole, then the
 //!   starters and 4 or 5 stars, and a count for the rest.
+//! - "Portal: N of ours entered last week": your men who asked to see you
+//!   first and went, once a week (you had your talk; a man who goes without
+//!   one is a letter of his own day).
 //! - "Portal targets": the players you chased who decided.
 //! - "Portal landings": where the day's best landed, and where your own
 //!   former players ended up.
+//!
+//! The portal day and the landings come every day while a transfer window
+//! is open; outside one they are one message a week, on Monday (`letter_day`).
 //! - the window's close, with the totals.
 //!
 //! Nothing here raises a world event: every message reads what the world
@@ -16,7 +22,7 @@
 //! lines these messages carry (`covered`).
 
 use afm_engine::calendar::date_text;
-use afm_engine::calendar::{Date, Event, Kind};
+use afm_engine::calendar::{Date, Event, Kind, Weekday};
 use afm_engine::player::PlayingTime;
 use afm_engine::world::{Stage, World};
 
@@ -37,12 +43,41 @@ pub fn covered(e: &Event) -> bool {
         // Anyone's starter or 4-5 star entering, or landing: the portal
         // day's and the landings' messages.
         Kind::Transfer => t.ends_with("enters the transfer portal.") || t.contains(" transfers from "),
-        // Your player entering after he asked to see you first.
-        Kind::Slot => e.rule == "people: portal" && t.ends_with("entered the transfer portal."),
         // Your desk's own lines: your players entering, your targets deciding.
         Kind::News | Kind::Deadline => e.rule == "Your front office" && (own_entry(t) || target_line(t)),
         _ => false,
     }
+}
+
+/// Your player entering after he asked to see you first: his line stays on
+/// the card on its day, and Monday's letter lists the week's
+/// (`own_week`).
+pub(super) fn asked_entry(e: &Event) -> bool {
+    e.kind == Kind::Slot && e.rule == "people: portal" && e.text.ends_with("entered the transfer portal.")
+}
+
+/// The Monday a week's portal letter for day `d` is dated, as the
+/// recruiting digest's.
+fn week_of(d: Date) -> Date {
+    d.add(1).on_or_after(Weekday::Mon)
+}
+
+/// The letter that carries day `d`'s portal news elsewhere, and whether it
+/// is the week's: the day's own while a transfer window is open that day,
+/// else the Monday after's.
+fn letter_day(w: &World, d: Date) -> (Date, bool) {
+    let open = afm_engine::world::front_office::college::windows(w)
+        .iter()
+        .any(|&(a, b, name)| name != "Graduate transfers" && a <= d && d <= b);
+    if open { (d, false) } else { (week_of(d), true) }
+}
+
+/// Whether a letter collects its days until its Monday, so the days it
+/// reads aren't done before (`mail::after_days`).
+pub(super) fn weekly(subject: &str) -> bool {
+    subject.starts_with("Portal week:")
+        || subject.starts_with("Portal landings last week:")
+        || (subject.starts_with("Portal:") && subject.ends_with("last week"))
 }
 
 /// "X entered the transfer portal." or "N of your players entered ...".
@@ -77,8 +112,82 @@ fn school(w: &World, k: usize) -> String {
     w.people[k].college.map_or_else(String::new, |c| links::team(w, TeamRef::College(c)))
 }
 
+/// The men of yours in Monday's letter (`own_week`), each with the day he
+/// entered.
+pub(super) fn asked_ids(w: &World, from: Date, to: Date) -> Vec<(Date, u32)> {
+    let days = w.calendar.events.range(from..=to);
+    days.flat_map(|(&d, evs)| {
+        evs.iter().filter(|e| asked_entry(e)).flat_map(move |e| linked_ids(&e.text).into_iter().map(move |id| (d, id)))
+    })
+    .collect()
+}
+
+/// Your men who asked to see you first and entered, one letter for the
+/// week (`from` to `to`, by the calendar's lines): you had your talk with
+/// each, so it needs nothing from you.
+pub(super) fn own_week(pen: &mut Pen, pi: usize, from: Date, to: Date) {
+    let w = pen.w;
+    let mut weeks: std::collections::BTreeMap<Date, Vec<(Date, usize)>> = Default::default();
+    for (d, id) in asked_ids(w, from, to) {
+        if let Some(k) = views::person_index(w, id) {
+            weeks.entry(week_of(d)).or_default().push((d, k));
+        }
+    }
+    for (day, men) in weeks {
+        let mut m = pen.memo(
+            &format!("portalown|{}", day.0),
+            day,
+            8 * 60 + 5,
+            Job::Personnel,
+            if let [(_, k)] = men[..] {
+                format!("Portal: {} entered last week", w.people[k].name)
+            } else {
+                format!("Portal: {} of ours entered last week", men.len())
+            },
+        );
+        m.body = vec![
+            format!(
+                "{}, these are the men who went into the transfer portal last week after their talks with you.",
+                pen.dear
+            ),
+            "Their scholarships are ours to fill.".into(),
+        ];
+        m.table = vec![vec![
+            "Player".into(),
+            "Pos".into(),
+            "Class".into(),
+            "Entered".into(),
+            "What might have kept him".into(),
+            "Now".into(),
+        ]];
+        for &(d, k) in &men {
+            let p = &w.people[k];
+            let now = match p.college {
+                _ if p.cal.portal.is_some() => "Still looking".to_string(),
+                Some(j) if j == pi => "Back with us".into(),
+                Some(j) if p.stage == Stage::College => format!("At {}", links::team(w, TeamRef::College(j))),
+                _ => "Out of football".into(),
+            };
+            m.table.push(vec![
+                links::player(p.player.id, &p.name),
+                p.player.position.name().into(),
+                views::class_text(w, p),
+                afm_engine::calendar::short_text(d),
+                crate::lane_help::left_of(w, k, pi, d).map(|l| l.kept()).unwrap_or_default(),
+                now,
+            ]);
+        }
+        m.ids = men.iter().map(|&(_, k)| w.people[k].player.id).collect();
+        m.count = men.len() as u32;
+        m.keys = PORTAL | PLAYERS;
+        m.loud = 1;
+        pen.out.push(m);
+    }
+}
+
 /// One day's entrants at other schools, as one message (`days` holds
-/// each entry day with the people who entered on it).
+/// each entry day with the people who entered on it), or one for the week
+/// outside a transfer window (`letter_day`).
 ///
 /// Who fits is your staff's portal board (lane J11,
 /// `scouting::portal_tape`): the entrants at the positions the needs map
@@ -100,7 +209,11 @@ pub(super) fn day_messages(pen: &mut Pen, pi: usize, days: Vec<(Date, Vec<usize>
         Read::NotSeen => None,
     };
     let board = afm_engine::world::scouting::portal_tape::board_on(w, &map, &staff_read);
-    for (d, mut ks) in days {
+    let mut letters: std::collections::BTreeMap<(Date, bool), Vec<usize>> = Default::default();
+    for (d, ks) in days {
+        letters.entry(letter_day(w, d)).or_default().extend(ks);
+    }
+    for ((d, week), mut ks) in letters {
         let n = ks.len();
         ks.sort_by_key(|&k| (std::cmp::Reverse(rank(w, k)), w.people[k].player.id));
         let mut fits: Vec<(usize, Read, String)> = Vec::new();
@@ -120,7 +233,7 @@ pub(super) fn day_messages(pen: &mut Pen, pi: usize, days: Vec<(Date, Vec<usize>
                 };
                 fits.push((e.i, reads::overall(w, e.i), why));
             }
-            watched_line = watched_words(&b.tally(|e| ks.contains(&e.i)));
+            watched_line = watched_words(&b.tally(|e| ks.contains(&e.i)), week);
         }
         let stars: Vec<usize> = ks.iter().copied().filter(|&k| w.people[k].stars >= 4 || starter(w, k)).collect();
         if fits.is_empty() && stars.is_empty() {
@@ -130,14 +243,17 @@ pub(super) fn day_messages(pen: &mut Pen, pi: usize, days: Vec<(Date, Vec<usize>
         fits.truncate(GROUP);
         let fit_ids: Vec<usize> = fits.iter().map(|f| f.0).collect();
         let shown_stars: Vec<usize> = stars.iter().copied().filter(|k| !fit_ids.contains(k)).take(GROUP).collect();
+        let what = if week { "Portal week" } else { "Portal day" };
         let subject = if fit_n > 0 {
-            format!("Portal day: {n} entered, {fit_n} fit what we need")
+            format!("{what}: {n} entered, {fit_n} fit what we need")
         } else {
-            format!("Portal day: {n} entered, {} starters or 4-5 stars", stars.len())
+            format!("{what}: {n} entered, {} starters or 4-5 stars", stars.len())
         };
-        let mut m = pen.memo(&format!("portalday|{}", d.0), d, 19 * 60 + 5, Job::Personnel, subject);
+        let (key, minute, when) =
+            if week { ("portalweek", 8 * 60 + 5, "last week") } else { ("portalday", 19 * 60 + 5, "today") };
+        let mut m = pen.memo(&format!("{key}|{}", d.0), d, minute, Job::Personnel, subject);
         m.body = vec![format!(
-            "{}, {n} {} entered the transfer portal today. Your staff sorted out the ones that matter, with its read of each. Every name opens his page.",
+            "{}, {n} {} entered the transfer portal {when}. Your staff sorted out the ones that matter, with its read of each. Every name opens his page.",
             pen.dear,
             if n == 1 { "player" } else { "players" }
         )];
@@ -226,7 +342,8 @@ pub(super) fn day_messages(pen: &mut Pen, pi: usize, days: Vec<(Date, Vec<usize>
 /// It passed over 1 the public's read puts well below a backup there, and
 /// 2 wait for tomorrow's tape." None when nobody entered at a position of
 /// need.
-fn watched_words(tally: &[afm_engine::world::scouting::portal_tape::Need]) -> Option<String> {
+fn watched_words(tally: &[afm_engine::world::scouting::portal_tape::Need], week: bool) -> Option<String> {
+    let (when, wait) = if week { ("last week", "the next tape") } else { ("today", "tomorrow's tape") };
     let here: Vec<_> = tally.iter().filter(|t| t.entrants > 0).collect();
     let all: usize = here.iter().map(|t| t.entrants).sum();
     if all == 0 {
@@ -249,7 +366,7 @@ fn watched_words(tally: &[afm_engine::world::scouting::portal_tape::Need]) -> Op
         (w, a) => format!("{w} of the {a}"),
     };
     let mut line = format!(
-        "At our needs your staff watched {how_many} who entered today and could play for us: {}.",
+        "At our needs your staff watched {how_many} who entered {when} and could play for us: {}.",
         parts.join(", ")
     );
     match (passed, waiting) {
@@ -258,9 +375,9 @@ fn watched_words(tally: &[afm_engine::world::scouting::portal_tape::Need]) -> Op
             " It passed over {p}: the public's read puts {} well below a backup there.",
             if p == 1 { "him" } else { "them" }
         )),
-        (0, k) => line.push_str(&format!(" {k} {} for tomorrow's tape.", if k == 1 { "waits" } else { "wait" })),
+        (0, k) => line.push_str(&format!(" {k} {} for {wait}.", if k == 1 { "waits" } else { "wait" })),
         (p, k) => line.push_str(&format!(
-            " It passed over {p} the public's read puts well below a backup there, and {k} {} for tomorrow's tape.",
+            " It passed over {p} the public's read puts well below a backup there, and {k} {} for {wait}.",
             if k == 1 { "waits" } else { "wait" }
         )),
     }
@@ -353,14 +470,39 @@ fn lost_message(pen: &mut Pen, d: Date, line: &str, names: &[(u32, String)]) -> 
     true
 }
 
+/// The landings' letters for the stretch (`days`: each day with its lines):
+/// one a day while a transfer window is open, else one a week
+/// (`letter_day`). The word on your own men is read from where they are
+/// now, so one letter tells it: today's, or the last Monday's of the
+/// stretch when it hasn't been filed yet.
+pub(super) fn landings(pen: &mut Pen, pi: usize, from: Date, to: Date, days: Vec<(Date, Vec<String>)>) {
+    let mut letters: std::collections::BTreeMap<(Date, bool), Vec<String>> = Default::default();
+    for (d, lines) in days {
+        letters.entry(letter_day(pen.w, d)).or_default().extend(lines);
+    }
+    let own = match letter_day(pen.w, to) {
+        (_, false) => Some((to, false)),
+        // The Monday on or before today.
+        (next, true) => Some((next.add(-7), true)).filter(|x| x.0 >= from),
+    };
+    if let Some(k) = own {
+        letters.entry(k).or_default();
+    }
+    let mut seen: Vec<u32> = Vec::new();
+    for ((d, week), lines) in letters {
+        landings_message(pen, pi, d, week, own == Some((d, week)), lines, &mut seen);
+    }
+}
+
 /// Where your own former portal players ended up (a landing, a return,
 /// or the end of his football), the first time it can be read; and where
 /// the day's other starters and 4-5 stars landed (`lines`, linked).
-pub(super) fn landings_message(
+fn landings_message(
     pen: &mut Pen,
     pi: usize,
     d: Date,
-    today: Date,
+    week: bool,
+    own: bool,
     mut lines: Vec<String>,
     seen: &mut Vec<u32>,
 ) {
@@ -371,13 +513,20 @@ pub(super) fn landings_message(
     let told = |id: u32| c.desk.landed.iter().any(|&(i, on)| i == id && on < d && d.0 - on.0 <= 250);
     let mut mine: Vec<(usize, String)> = Vec::new();
     // Today's word on your own: they are read from where they are now, so
-    // only the last day of a stretch can tell it. A day written again at a
+    // only the stretch's last letter can tell it (`own`). A day written again at a
     // later stop (its letter was filed before the day was over) keeps the
     // men it already told: the rewrite replaces the letter's body, so
     // leaving them out dropped their line once the day's other landings
     // grew it.
     let left = &w.front_office.college.left;
-    let ids: Vec<u32> = if d == today {
+    let mut msg = pen.memo(
+        &format!("{}|{}", if week { "landweek" } else { "portallandings" }, d.0),
+        d,
+        if week { 8 * 60 + 10 } else { 20 * 60 },
+        Job::Personnel,
+        String::new(),
+    );
+    let ids: Vec<u32> = if own && !(week && c.desk.has(msg.id)) {
         left.clone()
     } else {
         c.desk.landed.iter().filter(|&&(i, on)| on == d && left.contains(&i)).map(|&(i, _)| i).collect()
@@ -412,22 +561,22 @@ pub(super) fn landings_message(
     if mine.is_empty() && lines.is_empty() {
         return;
     }
-    let subject = match (mine.len(), lines.len()) {
-        (0, n) => format!("Portal landings: {n} starters and stars found a school"),
-        (m, 0) => format!("Portal landings: {m} of our former players"),
-        (m, n) => format!("Portal landings: {m} of ours and {n} others"),
+    let what = if week { "Portal landings last week" } else { "Portal landings" };
+    msg.subject = match (mine.len(), lines.len()) {
+        (0, n) => format!("{what}: {n} starters and stars found a school"),
+        (m, 0) => format!("{what}: {m} of our former players"),
+        (m, n) => format!("{what}: {m} of ours and {n} others"),
     };
     // The word on my own men is read from where they are now, so it can only
     // be told at the stop that reads it: stamped at the clock, not the evening,
     // or a stretch that keeps ending before 8 PM would hold it for ever.
-    let stamp = if mine.is_empty() || d != today {
-        20 * 60
-    } else {
+    if !week && own && !mine.is_empty() {
         let now = w.local_now();
-        if now.date == d { now.minute.min(20 * 60) } else { 20 * 60 }
-    };
-    let mut msg = pen.memo(&format!("portallandings|{}", d.0), d, stamp, Job::Personnel, subject);
-    msg.body = vec![format!("{}, the portal's decisions today.", pen.dear)];
+        if now.date == d {
+            msg.minute = now.minute.min(20 * 60);
+        }
+    }
+    msg.body = vec![format!("{}, the portal's decisions {}.", pen.dear, if week { "last week" } else { "today" })];
     if !mine.is_empty() {
         msg.body.push("Our former players:".into());
         msg.body.extend(mine.iter().map(|(_, l)| l.clone()));
@@ -507,8 +656,11 @@ mod tests {
         // Anyone's starter or blue-chip entering or landing.
         assert!(covered(&line(Kind::Transfer, "", "Jalen Okafor (EDGE, Riverbend) enters the transfer portal.")));
         assert!(covered(&line(Kind::Transfer, "", "Jalen Okafor transfers from Riverbend to Harlan Tech.")));
-        // Your own players entering, after a talk or not.
-        assert!(covered(&line(Kind::Slot, "people: portal", "Marcus Webb entered the transfer portal.")));
+        // Your own player entering after his talk stays on the card: Monday's
+        // letter lists the week's.
+        let asked = line(Kind::Slot, "people: portal", "Marcus Webb entered the transfer portal.");
+        assert!(!covered(&asked) && asked_entry(&asked));
+        // One who never asked is a letter of his day.
         assert!(covered(&line(
             Kind::News,
             "Your front office",
@@ -546,20 +698,23 @@ mod tests {
         use afm_engine::positions::Position;
         use afm_engine::world::scouting::portal_tape::Need;
         let need = |pos, entrants, watched, passed| Need { pos, spot: 0, verdict: "Hole", entrants, watched, passed };
-        assert_eq!(watched_words(&[need(Position::OT, 0, 0, 0)]), None, "nobody entered at a need");
+        assert_eq!(watched_words(&[need(Position::OT, 0, 0, 0)], false), None, "nobody entered at a need");
         assert_eq!(
-            watched_words(&[need(Position::OT, 12, 9, 1), need(Position::K, 1, 1, 0), need(Position::CB, 0, 0, 0)])
-                .unwrap(),
+            watched_words(
+                &[need(Position::OT, 12, 9, 1), need(Position::K, 1, 1, 0), need(Position::CB, 0, 0, 0)],
+                false
+            )
+            .unwrap(),
             "At our needs your staff watched 10 of the 13 who entered today and could play for us: offensive \
              tackles 9 of 12, kicker 1 of 1. It passed over 1 the public's read puts well below a backup there, \
              and 2 wait for tomorrow's tape."
         );
         assert_eq!(
-            watched_words(&[need(Position::K, 3, 3, 0)]).unwrap(),
+            watched_words(&[need(Position::K, 3, 3, 0)], false).unwrap(),
             "At our needs your staff watched all 3 who entered today and could play for us: kickers 3 of 3."
         );
         assert_eq!(
-            watched_words(&[need(Position::S, 2, 0, 0)]).unwrap(),
+            watched_words(&[need(Position::S, 2, 0, 0)], false).unwrap(),
             "At our needs your staff watched none of the 2 who entered today and could play for us: safeties 0 of 2. \
              2 wait for tomorrow's tape."
         );

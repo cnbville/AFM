@@ -292,14 +292,145 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));
 }
 
+/// The men who asked to see you about leaving, booked in one go
+/// (`recruiting::ask_first`): one man's letter is a meeting's own; two or
+/// more are one letter with who they are, when you see each, why as your
+/// staff hears it, their read of him and what would keep him, the ones your
+/// staff thinks you can keep first. It waits on nothing: each talk is on
+/// your calendar and on "Asking for you", where the small ones can go to
+/// your position coaches in one press.
+pub(crate) fn for_leavers(w: &mut World, booked: &[(usize, u32, Date)]) {
+    if w.career.is_none() || w.folk.hush {
+        return;
+    }
+    if let [(_, id, _)] = booked {
+        if let Some(s) = w.folk.scenes.iter().find(|s| s.id == *id).cloned() {
+            for_scene(w, &s);
+        }
+        return;
+    }
+    let Some(&(_, first_scene, _)) = booked.first() else { return };
+    let Some(team) = Team::seat(w) else { return };
+    let seer = crate::world::stay_seen::Seer::new(w);
+    // (can be kept, how likely he is to stay, his row)
+    let mut rows: Vec<(bool, u8, Vec<String>)> = Vec::new();
+    for &(i, scene, day) in booked {
+        let st = seer.read(w, i);
+        let lower_list = |v: &[&str]| v.iter().map(|x| crate::text::lower_first(x)).collect::<Vec<_>>().join(", ");
+        let dash = || "\u{2013}".to_string();
+        let why = st.as_ref().map(|s| lower_list(&s.pushes)).filter(|x| !x.is_empty());
+        let read = st.as_ref().map(|s| format!("{} ({})", s.word, crate::text::lower(s.sure)));
+        let keep = st.as_ref().and_then(|s| s.keep.first()).map(|k| k.to_string());
+        rows.push((
+            keep.is_some(),
+            st.as_ref().map_or(0, |s| s.rank),
+            vec![
+                super::player_link(w, i),
+                format!("{}.", super::persona::coming::him_words(w, i)),
+                format!("[[s:people_scene?id={scene}|{}]]", date_text(day)),
+                why.map_or_else(dash, |x| crate::text::upper_first(&x)),
+                read.unwrap_or_else(dash),
+                keep.unwrap_or_else(|| "Nothing of yours, as your staff reads it".into()),
+            ],
+        ));
+    }
+    let n = booked.len();
+    let keepable = rows.iter().filter(|r| r.0).count();
+    // Best first by what they mean to the team, as they were booked, inside
+    // each group and read.
+    rows.sort_by_key(|r| (!r.0, std::cmp::Reverse(r.1)));
+    let mut table: Vec<Vec<String>> = vec![
+        ["Player", "Who he is", "Your talk", "Why, as your staff hears it", "Your staff's read", "What would keep him"]
+            .iter()
+            .map(|x| x.to_string())
+            .collect(),
+    ];
+    for (group, name) in [(true, "You can still change their minds"), (false, "Nothing of yours would keep them")] {
+        let of: Vec<_> = rows.iter().filter(|r| r.0 == group).collect();
+        if !of.is_empty() {
+            table.push(vec![format!("## {name} \u{b7} {}", of.len())]);
+            table.extend(of.into_iter().map(|r| r.2.clone()));
+        }
+    }
+    let (from, role) = match person_of(w, team, Role::Ops) {
+        Some(c) => (c.name.clone(), c.title.clone()),
+        None => ("The football office".to_string(), "Staff".to_string()),
+    };
+    let days: Vec<Date> = booked.iter().map(|x| x.2).collect();
+    let (a, b) = (days.iter().min().copied().unwrap_or(w.today), days.iter().max().copied().unwrap_or(w.today));
+    let when =
+        if a == b { format!("on {}", date_text(a)) } else { format!("from {} to {}", date_text(a), date_text(b)) };
+    let kept = match keepable {
+        0 => "Your staff doesn't see anything of yours that would keep them.".to_string(),
+        k if k == n => "Your staff thinks you can still keep every one of them.".to_string(),
+        k => format!("Your staff thinks you can still keep {k} of them."),
+    };
+    let body = vec![
+        format!("Coach, {n} players plan to leave and asked to see you first. Their talks are on your calendar {when}, and each man decides the day after his."),
+        format!("{kept} The table has who they are, why, and what would keep them."),
+        "You don't have to see them all: [[s:asking|Asking for you]] can send the small ones to your position coaches in one press.".into(),
+    ];
+    let id = crate::world::ground::key(&[0x1EAE, w.today.0 as u64, first_scene as u64]);
+    let at = stamp(w);
+    let to = format!("{}, Head Coach", super::scene::your_name(w));
+    let org = team.name(w);
+    let ids = booked.iter().map(|x| w.people[x.0].player.id).collect();
+    let Some(c) = w.career.as_mut() else { return };
+    if c.desk.has(id) {
+        return;
+    }
+    c.desk.mails.push(Mail {
+        id,
+        date: at.0,
+        minute: at.1,
+        head: Head::Memo,
+        org,
+        org_line: "Department of Athletics".into(),
+        from: from.clone(),
+        role,
+        to,
+        subject: format!("{n} players plan to leave"),
+        body,
+        table,
+        attach: Vec::new(),
+        sign: from,
+        keys: PLAYERS | PORTAL,
+        about: None,
+        answers: Vec::new(),
+        answered: None,
+        answer_by: None,
+        read: false,
+        saved: false,
+        loud: 2,
+        ids,
+        org_team: Some(team_code(team)),
+        why: Vec::new(),
+        count: n as u32,
+        if_not: String::new(),
+        leads: 0,
+        job: None,
+    });
+    c.desk.mails.sort_by_key(|m| (m.date, m.minute));
+}
+
+/// The moment a letter written in this step is filed, on your local clock:
+/// with the morning's post at the earliest, else as it is written (a man who
+/// asks for you at night doesn't write that morning).
+fn stamp(w: &World) -> (Date, u16) {
+    let morning = (w.today, 7 * 60 + 20);
+    let now = w.local(super::scene::step_now(w));
+    morning.max((now.date, now.minute))
+}
+
 /// When a scene's letter is filed, on your local clock: with the morning's
-/// post (7:20 to 8:09 AM, spread by the scene's number), except the postgame
+/// post (7:20 to 8:09 AM, spread by the scene's number), or as the scene is
+/// made when that comes later in the day, except the postgame
 /// press conference's memo, which the communications office sends as the
 /// final whistle blows, a quarter hour before the podium. Written in the
 /// morning it sat on the desk twelve hours before kickoff (sanity check
 /// seed 402); a game that ends after midnight files it on the next day.
 fn filed_at(w: &World, s: &Scene) -> (Date, u16) {
-    let morning = (w.today, 7 * 60 + 20 + (s.id % 50) as u16);
+    let morning = stamp(w).max((w.today, 7 * 60 + 20 + (s.id % 50) as u16));
     if !super::press::postgame(s) {
         return morning;
     }

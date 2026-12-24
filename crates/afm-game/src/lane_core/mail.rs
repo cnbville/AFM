@@ -617,10 +617,12 @@ pub fn after_days(w: &mut World) {
         w.has_come(w.seat_zone().to_eastern(afm_engine::calendar::Moment { date: m.date, minute: m.minute }))
     });
     // A day is done once nothing written from it waits: a letter waits at
-    // most a day past what it answers, the recruiting digest a week.
+    // most a day past what it answers, a weekly one its week.
     let done = held
         .iter()
-        .map(|m| m.date.add(if m.subject.starts_with(DIGEST) { -DIGEST_SPAN } else { -2 }))
+        .map(|m| {
+            m.date.add(if m.subject.starts_with(DIGEST) || portal::weekly(&m.subject) { -DIGEST_SPAN } else { -2 })
+        })
         .min()
         .map_or(last, |d| d.min(last));
     // Your former players a "Portal landings" message told about, so none
@@ -1091,13 +1093,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
     // Where the portal's decisions landed, day by day, and today's word on
     // your own former players.
     if let TeamRef::College(pi) = me {
-        if !land_days.iter().any(|x| x.0 == to) {
-            land_days.push((to, Vec::new()));
-        }
-        let mut seen: Vec<u32> = Vec::new();
-        for (d, lines) in land_days {
-            portal::landings_message(&mut pen, pi, d, to, lines, &mut seen);
-        }
+        portal::landings(&mut pen, pi, from, to, land_days);
         portal::window_close(&mut pen, from, to);
         places::letters(&mut pen, from, to);
         nil::answers(&mut pen, from, to);
@@ -1359,9 +1355,18 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                 m.loud = 2;
                 pen.out.push(m);
             }
+            // A man who asked to see you first had his talk: he is in
+            // Monday's letter (`portal::own_week`). One who went without a
+            // word is a letter of his day.
+            portal::own_week(pen, pi, from, to);
+            let asked = portal::asked_ids(w, from, to);
             let mut days: Vec<_> = portal.into_iter().collect();
             days.sort_by_key(|x| x.0);
-            for (d, ks) in days {
+            for (d, mut ks) in days {
+                ks.retain(|&k| !asked.contains(&(d, w.people[k].player.id)));
+                if ks.is_empty() {
+                    continue;
+                }
                 let mut m = pen.memo(
                     &format!("portal|{}", d.0),
                     d,

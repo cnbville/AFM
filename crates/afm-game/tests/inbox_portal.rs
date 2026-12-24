@@ -35,6 +35,15 @@ fn the_portal_comes_as_messages_with_the_names_matched() {
     let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
     let job = jobs["jobs"][0]["ref"].clone();
     ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
+    // The winter window opens: its days are told one by one (outside one
+    // the week's news comes on Monday).
+    ok(&mut g, "holiday", json!({ "days": 1 }));
+    {
+        let w = g.world.as_ref().unwrap();
+        let open = afm_engine::world::front_office::college::windows(w);
+        let last = w.today.add(5);
+        assert!(open.iter().any(|x| x.0 <= w.today && last <= x.1), "{} in {open:?}", w.today);
+    }
 
     // A day of entrants: thirty players at other schools, eight of them
     // five-star starters, and one of ours.

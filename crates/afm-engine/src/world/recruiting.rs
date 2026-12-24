@@ -9602,6 +9602,9 @@ fn talks_first(w: &World) -> Option<usize> {
 /// best first; one already on your calendar counts. Each decides the day
 /// after his talk at the earliest. Proposed, not confirmed: six a day on a
 /// window's opening day (its six hours), [`ASKS_A_DAY_AFTER`] a day after.
+/// Asked after the day's last hour for talks (the night your playoff run
+/// ends), the first talks are the next day's. One letter tells you of all
+/// of them (`letters::for_leavers`).
 fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
     // On a window's opening day every one of your men asks today, so the six
     // hours go to the men who mean most to the team (a starter before a
@@ -9624,6 +9627,10 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
             Some(MindCall::Stay | MindCall::Go)
         )
     });
+    let asked_at = w.local(super::folk::scene::step_now(w));
+    let last_hour = super::portal_day::HOURS[super::portal_day::HOURS.len() - 1];
+    let first = today.add((!hours && asked_at.date >= today && asked_at.minute > last_hour) as i32);
+    let mut booked_now: Vec<(usize, u32, Date)> = Vec::new();
     for (k, (i, entered_on, decide_in, why, bar)) in list.into_iter().enumerate() {
         let id = w.people[i].player.id;
         let Some(program) = w.people[i].college else { continue };
@@ -9644,15 +9651,16 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
                 } else {
                     k / ASKS_A_DAY_AFTER
                 };
-                let d = today.add(day as i32);
+                let d = first.add(day as i32);
                 let hour = (hours && k < super::portal_day::HOURS.len()).then(|| super::portal_day::HOURS[k]);
-                super::folk::talks::portal_ask(w, i, d, hour);
+                booked_now.push((i, super::folk::talks::portal_ask(w, i, d, hour), d));
                 d
             }
         };
         let enters = entered_on.max(talk.add(1));
         w.portal_intents.push(Intent { id, program, talk, enters, decide_in, why, bar, entered: entered_on });
     }
+    super::folk::letters::for_leavers(w, &booked_now);
 }
 
 /// A man of yours whose own mind decided to go in a talk (lane MT2): he

@@ -681,17 +681,28 @@ pub(crate) fn add_taken(w: &mut World, s: Scene) -> u32 {
     add_with(w, s, false)
 }
 
+/// Adds a meeting one letter tells you of beside others of its kind (the
+/// men who asked to see you about leaving, `letters::for_leavers`): on your
+/// calendar as any meeting, with no letter of its own.
+pub(crate) fn add_listed(w: &mut World, s: Scene) -> u32 {
+    add_with(w, s, false)
+}
+
+/// The moment of the step the clock is playing; dawn's lines are stamped
+/// "all day", so a scene made then is born at dawn's minute.
+pub(crate) fn step_now(w: &World) -> crate::calendar::Moment {
+    match w.calendar.now {
+        Some((_, m)) if m.timed() => m,
+        Some((d, _)) => crate::calendar::zone::moment(d, super::super::clock::hour::DAWN),
+        None => w.now(),
+    }
+}
+
 fn add_with(w: &mut World, mut s: Scene, letter: bool) -> u32 {
     w.folk.next_scene += 1;
     s.id = w.folk.next_scene;
     s.team = s.team.or(Team::seat(w));
-    // The step's own moment; dawn's lines are stamped "all day", so a
-    // scene made then is born at dawn's minute.
-    s.born = Some(match w.calendar.now {
-        Some((_, m)) if m.timed() => m,
-        Some((d, _)) => crate::calendar::zone::moment(d, super::super::clock::hour::DAWN),
-        None => w.now(),
-    });
+    s.born = Some(step_now(w));
     if s.minute.is_none() {
         s.minute = hour_in(&s.place).or_else(|| default_hour(w, &s));
     }
