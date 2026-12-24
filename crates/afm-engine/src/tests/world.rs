@@ -633,12 +633,12 @@ fn all_star_rosters_are_named_after_the_title_games_and_the_withdrawal_day() {
 }
 
 #[test]
-fn a_played_redshirt_season_names_its_form() {
-    // Review fix (F1): every camp redshirt who played draws the year's form,
-    // kept four-game years too, and the row names a slump or a breakout, so
-    // a slump list gives the reason. A lost season drawn at camp rules out
-    // both; a major injury rules out a breakout.
-    use crate::player::{DevelopmentEvent as Ev, Level, PlayingTime as Pt};
+fn a_played_redshirt_season_shows_how_he_played() {
+    // Review fix (F1): every camp redshirt who played has a season on his
+    // row, kept four-game years too, and a year that counts is a backup's.
+    // How he played comes from his games, never from a draw: with no line
+    // in the book he stands at his rating over the year.
+    use crate::player::{Level, PlayingTime as Pt};
     for (season, played) in [(2016, 7), (2019, 3)] {
         let (mut w, c) = college_world(season);
         let mut cs = crate::world::college::new_season(&w);
@@ -656,15 +656,65 @@ fn a_played_redshirt_season_names_its_form() {
         }
         w.college = Some(cs);
         crate::world::college::settle_eligibility(&mut w);
-        let rows: Vec<_> = w.people.iter().map(|p| p.player.history.last().unwrap()).collect();
-        let slumps = rows.iter().filter(|h| h.events.has(Ev::Slump)).count();
-        assert!((3..=40).contains(&slumps), "{season}: {slumps} slumps in {}", rows.len());
-        for h in &rows {
-            let form = h.events.has(Ev::Slump) || h.events.has(Ev::Breakout);
-            assert!(!(form && h.events.has(Ev::LostSeason)), "{season}: form in a lost season");
-            assert!(!(h.events.has(Ev::Breakout) && h.events.has(Ev::MajorInjury)));
+        for p in w.people.iter() {
+            let h = p.player.history.last().unwrap();
+            let year = (h.opened() + p.player.overall()) / 2.0;
+            assert!((h.performance.get().unwrap() - year).abs() < 1e-9, "{season}: {}", p.player.id);
+            assert_eq!(p.last_performance.get(), h.performance.get());
             assert_eq!(h.playing_time, if played > 4 || season < 2018 { Pt::Backup } else { Pt::Redshirt });
         }
+    }
+}
+
+#[test]
+fn a_college_season_reads_as_his_games_went() {
+    // Fall camp drew how everybody would play, and the portal, the climbs
+    // and the NIL market read that number after the season, so a great year
+    // could go unseen (2026-12-24). On the engine it is his own games.
+    use crate::player::{Level, PlayingTime as Pt};
+    use crate::positions::Position;
+    let (mut w, c) = college_world(2025);
+    let ctx = crate::development::SeasonContext::new(Level::FBS, 12.0, Pt::Starter);
+    for p in w.people.iter_mut() {
+        p.stage = crate::world::Stage::College;
+        p.college = Some(c);
+        crate::development::develop_season(&mut p.player, &ctx, &mut p.rng);
+        p.last_role = Some(Pt::Starter);
+        p.last_performance = p.player.history.last().unwrap().performance;
+    }
+    w.programs[c].roster = (0..w.people.len()).collect();
+    let drawn: Vec<f64> = w.people.iter().map(|p| p.last_performance.get().unwrap()).collect();
+    let year = |p: &crate::world::Person| (p.player.history.last().unwrap().opened() + p.player.overall()) / 2.0;
+    // Every receiver has a plain year of 700 yards, a little apart; the
+    // first one has a great one and the second never plays.
+    let ends: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].player.position == Position::WR).collect();
+    assert!(ends.len() > 12, "{}", ends.len());
+    let mut cs = crate::world::college::new_season(&w);
+    cs.started = true;
+    for (k, &i) in ends.iter().enumerate().filter(|x| x.0 != 1) {
+        let mut l =
+            crate::world::records::BookLine { program: c, pos: Some(Position::WR), games: 12, ..Default::default() };
+        l.line.snaps_off = 700;
+        l.line.rec_yds = if k == 0 { 1_700.0 } else { 700.0 + 15.0 * (k % 5) as f64 };
+        l.line.rec_td = if k == 0 { 21 } else { 5 };
+        cs.book.insert(w.people[i].player.id, l);
+    }
+    // On the stand-in the drawn number is what the games are played on.
+    cs.on_engine = false;
+    w.college = Some(cs);
+    assert!(crate::world::production::settle(&mut w, Some(Division::FBS)).is_none());
+    assert!(w.people.iter().zip(&drawn).all(|(p, d)| p.last_performance.get() == Some(*d)));
+    w.college.as_mut().unwrap().on_engine = true;
+    crate::world::production::settle(&mut w, Some(Division::FCS));
+    assert!(w.people.iter().zip(&drawn).all(|(p, d)| p.last_performance.get() == Some(*d)), "another division's day");
+    crate::world::production::settle(&mut w, Some(Division::FBS));
+    let over = |i: usize| w.people[i].last_performance.get().unwrap() - year(&w.people[i]);
+    assert!(over(ends[0]) > 5.0, "a great season: {:+.1}", over(ends[0]));
+    assert!(over(ends[1]).abs() < 1e-9, "never played: {:+.1}", over(ends[1]));
+    assert!(ends[2..].iter().all(|&i| over(i).abs() < 3.0), "a plain season stands near his rating");
+    for (i, p) in w.people.iter().enumerate() {
+        assert_eq!(p.last_performance.get(), p.player.history.last().unwrap().performance.get());
+        assert!(ends.contains(&i) || over(i).abs() < 1e-9, "no numbers, no form");
     }
 }
 

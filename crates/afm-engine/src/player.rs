@@ -592,9 +592,11 @@ pub struct SeasonRecord {
     /// Where he was headed at the end of the year (`Player::outlook`): his true
     /// potential in a standard career. Hidden: see `debug`.
     pub(crate) potential: f64,
-    /// On-field level shown that season: his rating during the season plus form,
-    /// slumps and breakouts. None for a season without games (a redshirt year or
-    /// one lost to suspension or dismissal).
+    /// On-field level shown that season. A season on the match engine: his
+    /// rating over the year, moved by what his games showed
+    /// (`world::production::settle`). Any other: his rating plus form, slumps
+    /// and breakouts, drawn before it. None for a season without games (a
+    /// redshirt year or one lost to suspension or dismissal).
     pub performance: OptF64,
     /// 1-99 for the rating he played the season at, placed against his own
     /// position and then ranked nationally: high schoolers against everyone their
@@ -629,6 +631,14 @@ pub struct SeasonRecord {
     /// results); none in a season without engine games.
     #[serde(default)]
     pub results: OptF64,
+}
+
+impl SeasonRecord {
+    /// The rating he played the season at: an early enrollee's row opens
+    /// with his first college spring step (F2), taken before the season.
+    pub fn opened(&self) -> f64 {
+        self.overall_start + self.spring_open.unwrap_or(0.0)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]

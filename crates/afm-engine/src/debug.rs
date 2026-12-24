@@ -536,6 +536,39 @@ pub fn season_line(
     out
 }
 
+/// How far each college man's last season stands off his rating over that
+/// year, for whoever reads how he played (`Person::last_performance`): his
+/// id, his division, his position, his role and the points, in roster order
+/// (`production_check`; trial tooling only).
+pub fn season_form(
+    w: &crate::world::World,
+) -> Vec<(u32, crate::world::data::Division, crate::positions::Position, crate::player::PlayingTime, f64)> {
+    let mut out = Vec::new();
+    for prog in &w.programs {
+        for p in prog.roster.iter().map(|&i| &w.people[i]).filter(|p| p.stage == crate::world::Stage::College) {
+            let year = crate::world::production::through(&p.player);
+            if let (Some(play), Some(year), Some(role)) = (p.last_performance.get(), year, p.last_role) {
+                out.push((p.player.id, prog.division, p.player.position, role, play - year));
+            }
+        }
+    }
+    out
+}
+
+/// Reads this season again from everybody's own games, as the end of the
+/// season does (`production::settle`), and how many small college men would
+/// then be good enough for a level up (`production_check`; trial tooling
+/// only).
+pub fn settle_season(w: &mut crate::world::World) -> bool {
+    crate::world::production::settle(w, None).is_some()
+}
+
+/// How many small college men play well enough for a level up today
+/// (`recruiting::moves_up_all`; trial tooling only).
+pub fn good_enough_for_more(w: &crate::world::World) -> usize {
+    crate::world::recruiting::moves_up_all(w, w.year).len()
+}
+
 /// This morning's draft made twice (`draft_ab`).
 pub struct DraftAb {
     /// The jobs the clubs' coaches wanted filled on draft morning.

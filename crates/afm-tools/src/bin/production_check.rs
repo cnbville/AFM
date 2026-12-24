@@ -8,14 +8,20 @@
 //! today's players read again with a spread of production worth 0 to 4
 //! grade points, each size with many sets of scouts' errors, and where the
 //! last season's award winners, leaders and best seasons stand on the board.
-//! Nothing in the world changes.
+//! Last, how far a starter's season stands off his rating for everyone who
+//! reads how he played (the portal, the NIL market), as the world holds it
+//! and as his games say (`production::settle`), which is what
+//! `production::FORM` is sized on. The world file is left as it is.
 //! Usage: production_check <world file> [error sets] [out.csv]
 //! (20 sets; the csv has a row for every man on the board). A full-size
 //! world on 1 January reads in a little over a minute on 4 cores.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use afm_engine::debug::{college_awards, december_board, potential, season_line};
+use afm_engine::debug::{
+    college_awards, december_board, good_enough_for_more, potential, season_form, season_line, settle_season,
+};
+use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
 use afm_engine::world::data::Division;
 use afm_engine::world::production::{self, Production};
@@ -155,12 +161,35 @@ fn past(w: &World, awards: &[(i32, &'static str, u32)], last: i32) {
     }
 }
 
+/// How far a season stands off a man's rating, for the starters and for the
+/// rest who play, level by level and spot by spot.
+fn form(w: &World) {
+    let all = season_form(w);
+    let line = |of: &dyn Fn(&(u32, Division, Position, PlayingTime, f64)) -> bool| {
+        let v: Vec<f64> = all.iter().filter(|x| of(x)).map(|x| x.4).collect();
+        let n = v.len().max(1) as f64;
+        let mean = v.iter().sum::<f64>() / n;
+        let sd = (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt();
+        let most = v.iter().copied().fold(f64::MIN, f64::max);
+        format!("{:6} men {mean:+5.2} spread {sd:4.2} most {most:+5.1}", v.len())
+    };
+    let starts = |r: PlayingTime| r == PlayingTime::Starter;
+    for d in [Division::FBS, Division::FCS, Division::D2, Division::D3, Division::NAIA, Division::JUCO] {
+        let (first, rest) = (line(&|x| x.1 == d && starts(x.3)), line(&|x| x.1 == d && !starts(x.3)));
+        println!("{:5} starters {first} | the rest {rest}", format!("{d:?}"));
+    }
+    for pos in Position::ALL {
+        println!("{:5} starters {}", format!("{pos:?}"), line(&|x| x.2 == pos && starts(x.3)));
+    }
+    println!("good enough for a level up: {}", good_enough_for_more(w));
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let file = args.get(1).expect("production_check <world file> [error sets] [out.csv]");
     let sets: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(20);
     let t0 = std::time::Instant::now();
-    let w = afm_engine::save::read_world(std::path::Path::new(file)).expect("read the world");
+    let mut w = afm_engine::save::read_world(std::path::Path::new(file)).expect("read the world");
     let last = production::last_season(&w).expect("a season with numbers");
     let awards = college_awards(&w);
     println!("{file}: {}, last season {last}, {:.0} s", w.today, t0.elapsed().as_secs_f64());
@@ -249,6 +278,14 @@ fn main() {
             s.push('\n');
         }
         std::fs::write(path, s).expect("write the csv");
+    }
+    println!(
+        "\n# How the {last} season reads to the portal and the market: his play against his rating, as the world holds it"
+    );
+    form(&w);
+    if settle_season(&mut w) {
+        println!("\n# The same read from everybody's own games");
+        form(&w);
     }
     println!("\ndone in {:.0} s", t0.elapsed().as_secs_f64());
 }

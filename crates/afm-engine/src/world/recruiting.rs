@@ -4704,7 +4704,8 @@ pub(crate) fn film_raw(p: &Person, played: &[f64]) -> f64 {
         return now;
     }
     // Minor bug 20: the season's row is written before its games, so while
-    // they are played his film is last season's, giving way week by week.
+    // they are played his film is last season's, giving way week by week to
+    // this one's as he plays it (`production::settle_state`).
     let rows = &p.player.history;
     let start = rows.last().map_or(now, |h| h.overall_start);
     let before = rows.len().checked_sub(2).and_then(|k| rows[k].performance.get()).unwrap_or(start);
