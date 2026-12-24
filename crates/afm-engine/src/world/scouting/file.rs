@@ -327,7 +327,9 @@ pub fn sees(kind: Kind, a: Attr) -> Option<f64> {
             _ => None,
         },
         // The numbers' reach depends on his snaps (`footage::numbers_see`).
-        Kind::Medical | Kind::Background | Kind::Social | Kind::Transcript | Kind::Numbers => None,
+        // A posted sheet is only what the scale, the tape and the laser said
+        // (`measures`).
+        Kind::Medical | Kind::Background | Kind::Social | Kind::Transcript | Kind::Numbers | Kind::Sheet => None,
     }
 }
 
@@ -346,11 +348,11 @@ pub fn measures(kind: Kind, a: Attr) -> Option<f64> {
         _ => return None,
     };
     match kind {
-        Kind::Combine | Kind::ProDay | Kind::Camp | Kind::Showcase if a == Attr::LowerBody => None,
+        Kind::Combine | Kind::ProDay | Kind::Camp | Kind::Showcase | Kind::Sheet if a == Attr::LowerBody => None,
         Kind::Combine => Some(base),
         Kind::ProDay => Some(base + 1.0),
         // Camps time the 40, the shuttle and the jumps; few bench.
-        Kind::Camp | Kind::Showcase if a != Attr::Strength => Some(base + 1.5),
+        Kind::Camp | Kind::Showcase | Kind::Sheet if a != Attr::Strength => Some(base + 1.5),
         Kind::LocalDay | Kind::Workout | Kind::Tryout => Some(base + 2.0),
         _ => None,
     }
@@ -420,7 +422,13 @@ fn trait_sees(kind: Kind) -> (&'static [usize], f64) {
         }
         Kind::Transcript => (&[10], 4.0),
         // On another man's tape your eye wasn't on him between the whistles.
-        Kind::Combine | Kind::ProDay | Kind::Medical | Kind::Showcase | Kind::Numbers | Kind::SideFilm => (&[], 9.0),
+        Kind::Combine
+        | Kind::ProDay
+        | Kind::Medical
+        | Kind::Showcase
+        | Kind::Sheet
+        | Kind::Numbers
+        | Kind::SideFilm => (&[], 9.0),
     }
 }
 
@@ -1361,7 +1369,7 @@ pub fn tests(p: &crate::player::Player, kind: Kind, year: i32) -> crate::body::C
         Kind::Combine => 0xC0B1u32,
         Kind::ProDay => 0x9D4A,
         Kind::Camp => 0xCA4F,
-        Kind::Showcase => 0x5A0C,
+        Kind::Showcase | Kind::Sheet => 0x5A0C,
         _ => 0x7E57,
     };
     let mut rng = crate::rng::Rng::new(p.id ^ salt ^ (year as u32).wrapping_mul(2654435761));

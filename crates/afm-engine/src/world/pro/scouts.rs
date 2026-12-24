@@ -2028,7 +2028,7 @@ fn board_from(
         match r.and_then(|r| r.get(&i)) {
             Some(x) => {
                 b.filed += 1;
-                let own = align.align(p.player.position, x.grade);
+                let own = align.align(crate::world::draft_scale::pro_spot(p), x.grade);
                 let v_own = 1.0 / x.var.max(0.25);
                 let v_pub = trust_public / 16.0;
                 let mut g = (v_own * own + v_pub * public) / (v_own + v_pub);
@@ -2211,124 +2211,6 @@ pub(crate) fn note_slide(w: &mut World, i: usize, public_rank: usize, pick: u32)
             public_rank + 1
         ));
     }
-}
-
-// --- Draft-day trades (topic 11) ----------------------------------------------------------
-
-/// A trade on the clock: the club holding `pick` (index `slot`) moves down
-/// to a club picking within the next dozen places whose top player is
-/// worth clearly more to it than what it expects at its own pick (its
-/// tier is about to empty), priced on the seller's chart with a later
-/// pick from this draft or next year's. The seller says yes when its own
-/// tier is deep (it gets a player it likes as much later) or its GM
-/// values picks. `value(team, person)` is a club's value of a prospect at
-/// this pick, or None if it won't take him. Returns the buyer, the swapped
-/// slot and what was added.
-pub struct Swap {
-    pub buyer: usize,
-    pub seller: usize,
-    pub their_slot: usize,
-    pub extra: Option<Extra>,
-}
-
-pub enum Extra {
-    /// A later slot in this draft.
-    Slot(usize),
-    /// Next year's pick in this round.
-    Future(u32),
-}
-
-pub(crate) fn trade_on_clock(
-    w: &World,
-    board: &[(usize, u32)],
-    slot: usize,
-    left: &[usize],
-    value: &dyn Fn(usize, usize) -> Option<f64>,
-    promised: &[(usize, u32)],
-    skip: Option<usize>,
-) -> Option<Swap> {
-    let seller = board[slot].0;
-    if seller >= w.clubs.len() || skip == Some(seller) {
-        return None;
-    }
-    let teams = super::super::franchise::active_teams_in(w, w.year).len().max(1);
-    let top_of = |t: usize, n: usize| -> Vec<f64> {
-        let mut v: Vec<f64> = left.iter().filter_map(|&i| value(t, i)).collect();
-        v.sort_by(|a, b| b.total_cmp(a));
-        v.truncate(n);
-        v
-    };
-    let mine = top_of(seller, 4);
-    let &best = mine.first()?;
-    let tier = mine.iter().filter(|&&v| v >= best - 1.5).count();
-    let sg = &w.clubs[seller].office.gm;
-    let willing =
-        tier >= 3 || (!sg.classic_chart && tier >= 2) || w.clubs[seller].office.mode == super::office::Mode::Rebuild;
-    if !willing {
-        return None;
-    }
-    let seed = w.options.seed as u64 ^ (w.year as u64) << 20 ^ 0xD7AD;
-    // Fewer calls deep into the draft (real: most trades are in the first
-    // three rounds).
-    let round = board[slot].1;
-    let call = match round {
-        1 => 0.55,
-        2 | 3 => 0.4,
-        _ => 0.2,
-    };
-    if key_uniform(seed, slot as u64) > call {
-        return None;
-    }
-    let chart = |t: usize, s: usize| super::trades::chart(w.clubs[t].office.gm.classic_chart, s as f64 + 1.0);
-    let mut best_buyer: Option<(usize, usize, f64)> = None;
-    let mut seen: Vec<usize> = vec![seller];
-    for k in slot + 1..(slot + 13).min(board.len()) {
-        let c = board[k].0;
-        if seen.contains(&c) || c >= w.clubs.len() || skip == Some(c) {
-            continue;
-        }
-        seen.push(c);
-        let theirs = top_of(c, k - slot + 1);
-        let (Some(&want), Some(&expect)) = (theirs.first(), theirs.last()) else { continue };
-        let g = &w.clubs[c].office.gm;
-        let eager = (want - expect) * (0.6 + 0.5 * g.impatience + 0.4 * g.risk);
-        if eager >= 3.0 && best_buyer.is_none_or(|b| eager > b.2) {
-            best_buyer = Some((c, k, eager));
-        }
-    }
-    let (buyer, k, _) = best_buyer?;
-    // The price on the seller's chart.
-    let gap = chart(seller, slot) - chart(seller, k);
-    let later = (k + 1..board.len()).filter(|&q| board[q].0 == buyer).find(|&q| chart(seller, q) >= 0.9 * gap);
-    let extra = match later {
-        Some(q) => Some(Extra::Slot(q)),
-        None => {
-            // The cheapest of next year's picks that covers the gap: the
-            // latest round worth enough, or one round dearer if the buyer
-            // has already dealt that one, never more (trial 9: the search
-            // ran from round 1, so moving up ten places in round 7 cost a
-            // first; the test world then had a first paid to move up
-            // twelve places in round 3, with the rounds between not his to
-            // give). A pick promised earlier in this draft isn't his to
-            // give again.
-            let year = w.year + 1;
-            let covers = |r: u32| {
-                let mid = ((r - 1) as usize * teams + teams / 2) as f64;
-                super::trades::chart(sg.classic_chart, mid) * 0.85 >= 0.9 * gap
-            };
-            (1..=7u32).rev().find(|&r| covers(r)).and_then(|cheapest| {
-                (cheapest.saturating_sub(1).max(1)..=cheapest)
-                    .rev()
-                    .find(|&r| w.market.picks.owner_of(year, r, buyer) == buyer && !promised.contains(&(buyer, r)))
-                    .map(Extra::Future)
-            })
-        }
-    };
-    // A swap worth almost nothing on the chart needs nothing added.
-    if extra.is_none() && gap > 0.05 * chart(seller, slot) {
-        return None;
-    }
-    Some(Swap { buyer, seller, their_slot: k, extra })
 }
 
 // --- The undrafted rush (topic 12) ----------------------------------------------------------

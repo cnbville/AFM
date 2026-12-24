@@ -55,6 +55,10 @@ pub struct SeatGame {
     /// trainers' list. Empty at a school, whose list has them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hurt: Vec<u32>,
+    /// The men you held back because nothing rode on the game (`rest`): it
+    /// says nothing about their place.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rested: Vec<u32>,
 }
 
 /// A drawing on a paused frame of the film: a line, an arrow, a circle or
@@ -135,6 +139,10 @@ impl World {
             whistle: self.calendar.now.map(|(_, m)| m),
             mine: Some(mine as u8),
             hurt: Vec::new(),
+            rested: match level {
+                crate::calendar::Level::Nfl => super::rest::men(self, teams[mine]).into_iter().map(|r| r.0).collect(),
+                _ => Vec::new(),
+            },
         });
         if self.seat_games.len() > KEEP_GAMES {
             let cut = self.seat_games.len() - KEEP_GAMES;
@@ -837,25 +845,6 @@ impl World {
             conf_losses: r.conf_losses,
             conf_title: r.conference_title,
         })
-    }
-
-    /// A conference's table this season, or last (`prev`), as conferences
-    /// publish it: the champion first once the title is decided, then the
-    /// conference winning share (0-0 last), fewer conference losses, the
-    /// overall share and wins.
-    pub fn college_conference_table(&self, teams: &[usize], prev: bool) -> Vec<(usize, Record)> {
-        let mut v: Vec<(usize, Record)> = teams.iter().map(|&t| (t, self.college_record_in(t, prev))).collect();
-        let pct = |w: u32, l: u32| if w + l > 0 { w as f64 / (w + l) as f64 } else { -1.0 };
-        v.sort_by(|(a, x), (b, y)| {
-            y.conf_title
-                .cmp(&x.conf_title)
-                .then(pct(y.conf_wins, y.conf_losses).total_cmp(&pct(x.conf_wins, x.conf_losses)))
-                .then(x.conf_losses.cmp(&y.conf_losses))
-                .then(pct(y.wins, y.losses).total_cmp(&pct(x.wins, x.losses)))
-                .then(y.wins.cmp(&x.wins))
-                .then(a.cmp(b))
-        });
-        v
     }
 
     /// This college season's games for a program (all programs if None).

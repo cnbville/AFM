@@ -4,22 +4,28 @@
 //! writes once when one you value has ten days or fewer.
 
 use crate::calendar::Date;
-use crate::world::World;
+use crate::world::combines::{self, Stop};
 use crate::world::ground::leads::{self, How, Lead};
 use crate::world::ground::window::{self, Kind};
 use crate::world::scouting::{self, readers};
 use crate::world::times;
+use crate::world::{World, geo};
 
-/// The tiny college seat, the day before a spring's Georgia regional, with
-/// twenty two-star juniors from Georgia whose families can make the trip.
-fn ready() -> (World, usize, Vec<u32>, Date, usize) {
+/// The tiny college seat, five days before the open combine nearest a high
+/// school, with twenty two-star juniors there whose families can make the
+/// trip.
+fn ready() -> (World, usize, Vec<u32>, Date, Stop) {
     let (mut w, prog, h, _) = super::ground_leads::world();
     w.front_office.college.board.clear();
     w.ground.leads.clear();
     let y = w.today.year() + 1;
-    let (regionals, _) = times::showcase_dates(y);
-    let (day, code) = regionals.iter().copied().find(|r| r.1 == "GA").unwrap();
-    let ga = w.states.iter().position(|s| s.code == code).unwrap();
+    let school = &w.high_schools[h];
+    let (state, town) = (school.state, geo::place(school.state, &school.town));
+    let stop = combines::stops(y)
+        .into_iter()
+        .min_by(|a, b| geo::miles_between(town, a.place()).total_cmp(&geo::miles_between(town, b.place())))
+        .unwrap();
+    let day = stop.date;
     let picks: Vec<usize> =
         (0..w.people.len()).filter(|&i| w.people[i].college != Some(prog)).skip(3).take(20).collect();
     let mut kids = Vec::new();
@@ -29,7 +35,7 @@ fn ready() -> (World, usize, Vec<u32>, Date, usize) {
         q.college = None;
         q.class_of = y + 1;
         q.hs = h;
-        q.home_state = ga;
+        q.home_state = state;
         q.stars = 2;
         q.bg.money = 1.0;
         q.cal.signed = None;
@@ -39,7 +45,7 @@ fn ready() -> (World, usize, Vec<u32>, Date, usize) {
         kids.push(q.player.id);
     }
     w.today = day.add(-5);
-    (w, prog, kids, day, ga)
+    (w, prog, kids, day, stop)
 }
 
 fn lead(kid: u32, d: Date, claim: Option<u8>) -> Lead {
@@ -66,7 +72,7 @@ fn lead(kid: u32, d: Date, claim: Option<u8>) -> Lead {
 
 #[test]
 fn the_clock_names_the_showcase_the_world_plays() {
-    let (mut w, prog, kids, day, ga) = ready();
+    let (mut w, prog, kids, day, stop) = ready();
     let d = w.today;
     // Kids you know nothing of have no clock: you aren't ahead on them.
     assert!(window::read(&w, kids[0]).is_none());
@@ -78,22 +84,22 @@ fn the_clock_names_the_showcase_the_world_plays() {
     let goes: Vec<u32> = kids
         .iter()
         .copied()
-        .filter(|&k| times::regional_goes(&w, &w.people[scouting::place(&w, k).unwrap()], day, ga))
+        .filter(|&k| times::combine_goes(&w, &w.people[scouting::place(&w, k).unwrap()], &stop))
         .collect();
-    assert!(!goes.is_empty() && goes.len() < kids.len(), "about 45% go: {} of {}", goes.len(), kids.len());
+    assert!(!goes.is_empty() && goes.len() < kids.len(), "some go: {} of {}", goes.len(), kids.len());
     for &k in &kids {
         let c = window::read(&w, k).expect("a clock on a kid you're ahead on");
         let at = c.events.iter().find(|e| e.date == day);
-        assert_eq!(at.is_some(), goes.contains(&k), "the clock names the showcase only for a kid who goes");
+        assert_eq!(at.is_some(), goes.contains(&k), "the clock names the combine only for a kid who goes");
         if let Some(e) = at {
-            assert_eq!(e.kind, Kind::Regional(ga));
-            // A showcase's time is the paper's: everyone two days on (2010 on).
+            assert_eq!(e.kind, Kind::Combine(stop.index()));
+            // A combine's time is the paper's: everyone two days on (2010 on).
             assert_eq!(e.public, day.add(2));
-            assert_eq!(c.next().unwrap().date, day, "the showcase is his first public date");
+            assert_eq!(c.next().unwrap().date, day, "the combine is his first public date");
             assert_eq!(c.days(), Some(7));
             let line = window::line(&w, &c);
             println!("{line}");
-            assert!(line.contains("Georgia regional showcase"), "{line}");
+            assert!(line.contains(&stop.name()), "{line}");
         }
         assert!(c.events.windows(2).all(|p| p[0].public <= p[1].public), "in order");
         assert!(c.services.0 >= c.next().map_or(d, |e| e.public), "the services' update after he's public");
@@ -106,7 +112,7 @@ fn the_clock_names_the_showcase_the_world_plays() {
         .copied()
         .filter(|&k| w.times.of(k).iter().any(|t| t.date == day && t.at == times::At::Regional))
         .collect();
-    assert_eq!(ran, goes, "the showcase's runners are the clock's");
+    assert_eq!(ran, goes, "the combine's runners are the clock's");
     // An offer of yours ends the clock: the choice is made.
     let k = kids[1];
     let i = scouting::place(&w, k).unwrap();
@@ -120,12 +126,12 @@ fn the_clock_names_the_showcase_the_world_plays() {
 
 #[test]
 fn your_coordinator_writes_once_when_a_valued_kid_has_ten_days() {
-    let (mut w, prog, kids, day, ga) = ready();
+    let (mut w, prog, kids, _, stop) = ready();
     let d = w.today;
     let goes: Vec<u32> = kids
         .iter()
         .copied()
-        .filter(|&k| times::regional_goes(&w, &w.people[scouting::place(&w, k).unwrap()], day, ga))
+        .filter(|&k| times::combine_goes(&w, &w.people[scouting::place(&w, k).unwrap()], &stop))
         .collect();
     let (valued, plain) = (goes[0], goes[1]);
     // A lead you were told can play for you is valued; a lead with no claim

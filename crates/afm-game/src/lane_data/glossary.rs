@@ -883,7 +883,7 @@ pub const TERMS: &[Term] = &[
     t(
         "LeagueOdds",
         "Wins its league",
-        "Its chance to finish with the best record in its conference or division.",
+        "Its chance to win its conference by that league's own rules (a title game between its division winners or its top two, or the best record where there is none), or to finish first in its NFL division.",
         "",
         1,
     ),

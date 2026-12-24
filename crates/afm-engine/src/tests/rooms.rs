@@ -80,6 +80,7 @@ fn game(w: &mut World, days_ago: i32, score: [i32; 2]) -> usize {
         whistle: None,
         mine: None,
         hurt: Vec::new(),
+        rested: Vec::new(),
     });
     opp
 }

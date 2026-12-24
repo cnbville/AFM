@@ -250,3 +250,65 @@ Mid-States,1984,,division,Mideast,Defiance; Indiana Wesleyan; Lawrence Tech; Mad
 Mid-States,1984,,division,Midwest,Judson; Marian (IN); Olivet Nazarene; Saint Mary-of-the-Woods; Saint Xavier; St. Francis (IL),https://defianceathletics.com/sports/fball/2026-27/releases/20260506drjz6x
 MACCC,1984,,division,North,Coahoma CC; East Mississippi CC; Holmes CC; Itawamba CC; Mississippi Delta CC; Northeast Mississippi CC; Northwest Mississippi CC,https://en.wikipedia.org/wiki/Mississippi_Association_of_Community_Colleges_Conference
 MACCC,1984,,division,South,Copiah-Lincoln CC; East Central CC (MS); Hinds CC; Jones College; Mississippi Gulf Coast CC; Pearl River CC; Southwest Mississippi CC,https://en.wikipedia.org/wiki/Mississippi_Association_of_Community_Colleges_Conference
+SEC,1992,2023,title,divisions,,https://en.wikipedia.org/wiki/SEC_Championship_Game
+SEC,2024,2026,title,top two,,https://en.wikipedia.org/wiki/SEC_Championship_Game
+SEC,1992,1993,site,Birmingham / AL,,https://en.wikipedia.org/wiki/SEC_Championship_Game
+SEC,1994,2026,site,Atlanta / GA / indoor,,https://en.wikipedia.org/wiki/SEC_Championship_Game
+SEC,2024,,tiebreak,h2h; common; order; opponents; rank,,https://www.secsports.com (conference championship game tie-breaking process 2024); its capped scoring margin reads as the ranking
+Big Ten,2011,2023,title,divisions,,https://en.wikipedia.org/wiki/Big_Ten_Football_Championship_Game
+Big Ten,2024,2026,title,top two,,https://en.wikipedia.org/wiki/Big_Ten_Football_Championship_Game
+Big Ten,2011,2026,site,Indianapolis / IN / indoor,,https://en.wikipedia.org/wiki/Big_Ten_Football_Championship_Game
+Big Ten,2024,,tiebreak,h2h; common; order; opponents; rank,,https://www.cbssports.com/college-football (Big Ten tiebreakers explained 2024)
+Big 12,1996,2010,title,divisions,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,2017,2026,title,top two,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,1996,1996,site,St. Louis / MO / indoor,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,1997,1997,site,San Antonio / TX / indoor,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,1998,1998,site,St. Louis / MO / indoor,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,1999,1999,site,San Antonio / TX / indoor,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,2000,2000,site,Kansas City / MO,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,2001,2001,site,Irving / TX,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,2002,2002,site,Houston / TX / indoor,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,2003,2004,site,Kansas City / MO,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,2005,2005,site,Houston / TX / indoor,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,2006,2006,site,Kansas City / MO,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,2007,2007,site,San Antonio / TX / indoor,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,2008,2008,site,Kansas City / MO,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,2009,2026,site,Arlington / TX / indoor,,https://en.wikipedia.org/wiki/Big_12_Championship_Game
+Big 12,2024,,tiebreak,h2h; common; order; opponents; wins; rank,,https://www.profootballnetwork.com (Big 12 tiebreakers 2024)
+ACC,2005,2019,title,divisions,,https://en.wikipedia.org/wiki/ACC_Championship_Game
+ACC,2020,2020,title,top two,,https://en.wikipedia.org/wiki/ACC_Championship_Game
+ACC,2021,2022,title,divisions,,https://en.wikipedia.org/wiki/ACC_Championship_Game
+ACC,2023,2026,title,top two,,https://en.wikipedia.org/wiki/ACC_Championship_Game
+ACC,2005,2007,site,Jacksonville / FL,,https://en.wikipedia.org/wiki/ACC_Championship_Game
+ACC,2008,2009,site,Tampa / FL,,https://en.wikipedia.org/wiki/ACC_Championship_Game
+ACC,2010,2015,site,Charlotte / NC,,https://en.wikipedia.org/wiki/ACC_Championship_Game
+ACC,2016,2016,site,Orlando / FL,,https://en.wikipedia.org/wiki/ACC_Championship_Game
+ACC,2017,2026,site,Charlotte / NC,,https://en.wikipedia.org/wiki/ACC_Championship_Game
+ACC,2023,2025,tiebreak,h2h; common; order; opponents; rank,,https://theacc.com (tiebreaker policy 2023)
+ACC,2026,,tiebreak,h2h; rank,,AP; 15 July 2026 (the ACC's new tiebreakers after a five-loss team won it in 2025)
+Pac-12,2011,2021,title,divisions,,https://en.wikipedia.org/wiki/Pac-12_Football_Championship_Game
+Pac-12,2022,2023,title,top two,,https://en.wikipedia.org/wiki/Pac-12_Football_Championship_Game
+Pac-12,2026,,title,top two,,https://pac-12.com (2026 schedule release; 9 February 2026; the higher seed hosts)
+Pac-12,2014,2020,site,Santa Clara / CA,,https://en.wikipedia.org/wiki/Pac-12_Football_Championship_Game
+Pac-12,2021,2023,site,Las Vegas / NV / indoor,,https://en.wikipedia.org/wiki/Pac-12_Football_Championship_Game
+Pac-12,2022,2023,tiebreak,h2h; common; order; opponents; rank,,https://pac-12.com (football tiebreakers 2022)
+American,2015,2019,title,divisions,,https://en.wikipedia.org/wiki/American_Conference_Football_Championship_Game
+American,2020,,title,top two,,https://en.wikipedia.org/wiki/American_Conference_Football_Championship_Game
+American,2020,,tiebreak,h2h; rank,,https://theamerican.org (football tiebreakers 2020)
+CUSA,2005,2021,title,divisions,,https://en.wikipedia.org/wiki/Conference_USA_Football_Championship_Game
+CUSA,2022,,title,top two,,https://en.wikipedia.org/wiki/Conference_USA_Football_Championship_Game
+CUSA,2022,,tiebreak,h2h; common; order; rank; opponents,,https://conferenceusa.com (championship game policy; 19 September 2024)
+MAC,1997,2023,title,divisions,,https://en.wikipedia.org/wiki/MAC_Championship_Game
+MAC,2024,,title,top two,,https://en.wikipedia.org/wiki/MAC_Championship_Game
+MAC,2004,,site,Detroit / MI / indoor,,https://en.wikipedia.org/wiki/MAC_Championship_Game
+MAC,2024,,tiebreak,h2h; common; order; opponents; rank,,https://fbschedules.com (MAC tiebreakers 2024)
+Mountain West,2013,2022,title,divisions,,https://en.wikipedia.org/wiki/Mountain_West_Conference_Football_Championship_Game
+Mountain West,2023,,title,top two,,https://en.wikipedia.org/wiki/Mountain_West_Conference_Football_Championship_Game
+Mountain West,2023,,tiebreak,h2h; rank,,https://themw.com (championship game tiebreakers 2023)
+Sun Belt,2018,,title,divisions,,https://en.wikipedia.org/wiki/Sun_Belt_Conference_Football_Championship_Game
+WAC,1996,1998,title,divisions,,https://en.wikipedia.org/wiki/WAC_Championship_Game
+WAC,1996,1998,site,Las Vegas / NV,,https://en.wikipedia.org/wiki/WAC_Championship_Game
+SWAC,1999,,title,divisions,,https://en.wikipedia.org/wiki/SWAC_Football_Championship_Game
+SWAC,1999,2012,site,Birmingham / AL,,https://en.wikipedia.org/wiki/SWAC_Football_Championship_Game
+SWAC,2013,2017,site,Houston / TX / indoor,,https://en.wikipedia.org/wiki/SWAC_Football_Championship_Game
+SWAC,1999,,tiebreak,h2h; common; division; rank,,https://en.wikipedia.org/wiki/SWAC_Football_Championship_Game

@@ -1005,6 +1005,7 @@ async function runMove(m, who, at) {
     // The game asks first on every move in the world, with its cost (lane A1).
     case "ir": return moveDo("ir_place", { id });
     case "ir_back": return moveDo("ir_back", { id });
+    case "to_squad": return moveDo("fo_to_squad", { id });
     // Your answer to his trade request.
     case "trade_yes":
     case "trade_no": return moveDo("fo_trade_ask", { id, yes: m.k === "trade_yes" });
@@ -1092,7 +1093,7 @@ async function depthStep(id, dir) {
 // The moves on a menu, in the order the game gives them.
 function moveItems(moves, who, at) {
   // After the menu's own click has closed it, so a choice it opens stays.
-  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "ir", "ir_back", "cut", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
+  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "to_squad", "ir", "ir_back", "cut", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
 }
 // What a page adds to a player's menu, after his moves: each entry takes his
 // row there (or null) and his id, and gives menu items or null.
@@ -1141,7 +1142,7 @@ const PEEK_MOVES = {
   training: ["dev", "talk", "depth"],
   recruit_board: ["offer", "pull", "board", "file"], recruiting: ["offer", "pull", "board", "file"], visits_desk: ["file", "offer", "pull"], recruit_find: ["offer", "pull", "board", "file"],
   portal_desk: ["portal", "pcall", "poffer", "keep", "talk"], portal_file: ["pcall", "poffer"], nil_desk: ["file", "talk"],
-  fo_market: ["deal", "visit", "scout"], fo_expiring: ["deal", "talk"], fo_cap: ["restructure", "release", "deal"], fo_moves: ["release", "ir", "ir_back"], fo_trades: ["trade", "block", "scout"],
+  fo_market: ["deal", "visit", "scout"], fo_expiring: ["deal", "talk"], fo_cap: ["restructure", "release", "deal"], fo_moves: ["release", "to_squad", "ir", "ir_back"], fo_trades: ["trade", "block", "scout"],
   squads: ["squad", "talk"], colleges_calling: ["call", "recruiting", "talk"],
 };
 function peekMoves(x) {
@@ -2800,7 +2801,7 @@ function tpRing(v) {
 function tpTiles(t) {
   const tiles = [];
   tiles.push([t.record, esc(t.record_note || "this season")]);
-  if (t.table && t.table.place) tiles.push([TP_ORD(t.table.place), esc(t.table.name) + (t.table.champ ? " champions" : "") + (t.table.year ? ` in ${t.table.year}` : "")]);
+  if (t.table && t.table.place) tiles.push([TP_ORD(t.table.place), (t.table.champ ? `${esc(t.table.league || t.table.name)} champions` : esc(t.table.name)) + (t.table.year ? ` in ${t.table.year}` : "")]);
   const b = t.books || {};
   if (t.ref.kind === "nfl") {
     if (b.capped) tiles.push([b.over ? "Over" : `${b.room}%`, b.over ? "over the cap" : "of the cap still free"]);
@@ -3060,12 +3061,12 @@ screens.standings = async (a) => {
   let body = "";
   if (tab === "Regular season") {
     const x = await api("standings", a.conference ? { conference: a.conference } : {});
-    const groups = x.groups.map((g) => `<div class="panel"><h2>${compIn(g.name)}${esc(g.name)}</h2>${table("st:" + g.name, [
+    const groups = x.groups.map((g) => `<div class="panel"><h2>${compIn(x.conference || g.name)}${esc(g.name)}${g.note ? ` <small>${esc(g.note)}</small>` : ""}</h2>${table("st:" + g.name, [
       { k: "team", t: "Team", l: true, f: (t) => teamChip(t.team, 20) + (t.champ ? ' <small class="muted">champions</small>' : ""), v: (t) => t.team.name },
       ...(g.teams[0] && g.teams[0].cw != null ? [{ k: "conf", t: "Conf", f: (t) => `${t.cw}-${t.cl}`, v: (t) => t.cw - t.cl + t.cw / 100 }] : []),
       { k: "all", t: "Overall", f: (t) => `<b>${t.w}-${t.l}${t.t ? "-" + t.t : ""}</b>`, v: (t) => t.w - t.l + t.w / 100 },
     ], g.teams.map((t) => ({ ...t, mine: t.team.mine })), { tools: false })}</div>`).join("");
-    const confs = x.conferences ? stMenu('data-act="conf" aria-label="Conference"', x.conferences, x.groups[0] ? x.groups[0].name : null) : "";
+    const confs = x.conferences ? stMenu('data-act="conf" aria-label="Conference"', x.conferences, x.conference || null) : "";
     body = `${confs ? `<div class="tbar">${confs}</div>` : ""}<div class="${x.groups.length > 1 ? "grid2" : ""}">${groups || stEmpty("", "No standings until the season starts.")}</div>`;
   } else {
     const B = keep("brackets", {});

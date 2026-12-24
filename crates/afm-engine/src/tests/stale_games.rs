@@ -39,6 +39,7 @@ fn after(ago: i32) -> (World, Team) {
         whistle: None,
         mine: None,
         hurt: Vec::new(),
+        rested: Vec::new(),
     });
     (w, team)
 }
@@ -147,6 +148,7 @@ fn nfl_after(ago: i32) -> World {
         whistle: None,
         mine: None,
         hurt: Vec::new(),
+        rested: Vec::new(),
     });
     w
 }

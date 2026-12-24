@@ -373,6 +373,12 @@ pub const REGIONS: [&str; 4] = ["Northeast", "Midwest", "South", "West"];
 pub const SPORTS: [&str; 5] = ["None", "Baseball", "Basketball", "Wrestling", "Track"];
 /// A parent who played (NR13), from his stored bloodline.
 pub const PARENT: [&str; 3] = ["No", "College", "NFL"];
+/// Where a kid's public combine numbers are from (national recruiting NR11):
+/// the open circuit's cities, then the national finals.
+pub static TESTED: std::sync::LazyLock<Vec<&'static str>> = std::sync::LazyLock::new(|| {
+    use afm_engine::world::combines;
+    combines::CITIES.iter().copied().chain(["National finals"]).collect()
+});
 pub const DECIDER: [&str; 4] = ["He decides", "His parents", "His grandparents", "A trainer around him"];
 pub const VS: [&str; 3] = ["You're lower", "Level", "You're higher"];
 pub const FIT: [&str; 3] = ["Poor fit", "Fits", "Good fit"];
@@ -485,6 +491,7 @@ pub fn catalog(seat: Seat, w: &World) -> Vec<Group> {
             Field::new("tbj", "Broad jump (in)", FKind::Num),
             Field::new("tbp", "Bench (225 reps)", FKind::Num),
             Field::new("tver", "Testing verified", FKind::Flag),
+            Field::new("tat", "Tested at (open combine)", FKind::Word).opts(&TESTED),
         ],
     });
     let mut prod = vec![Field::new("games", "Games last season", FKind::Num)];
@@ -795,8 +802,9 @@ pub fn value(ctx: &Ctx, i: usize, k: &str) -> Val {
         "ht" => Val::N(file::listed(&p.player).0),
         "wt" => Val::N(file::listed(&p.player).1),
         "t40" | "t10" | "tsh" | "t3c" | "tvj" | "tbj" | "tbp" => {
-            testing(ctx, i).map_or(Val::None, |t| Val::N(t.get(k)))
+            testing(ctx, i).and_then(|t| t.get(k)).map_or(Val::None, Val::N)
         }
+        "tat" => tested_at(ctx, i).map_or(Val::None, |x| Val::N(x.0 as f64)),
         "tver" => testing(ctx, i).map_or(Val::None, |t| flag(t.verified)),
         "games" => last_games(ctx, i).map_or(Val::None, |g| Val::N(g as f64)),
         "class" => hs_of(ctx, i).map_or(Val::None, |h| Val::N(w.high_schools[h].classification as f64 + 1.0)),
@@ -1150,9 +1158,9 @@ pub fn fit_words(ctx: &Ctx, i: usize) -> Option<String> {
 }
 
 /// Whether a kid's numbers were taken by someone who measures (FR1): your
-/// own camp's lasers, or a services' showcase (the ranked kids whose
-/// families can travel go to one most years). An NFL prospect's are
-/// verified once the combine or his pro day is done.
+/// own camp's lasers, or an open combine's posted sheet, which anyone can
+/// read (national recruiting NR11). An NFL prospect's are verified once the
+/// combine or his pro day is done.
 pub fn verified(ctx: &Ctx, i: usize) -> Option<Kind> {
     let w = ctx.w;
     let p = ctx.p(i);
@@ -1171,16 +1179,27 @@ pub fn verified(ctx: &Ctx, i: usize) -> Option<Kind> {
             if ctx.read(i).is_some_and(|r| r.camp) {
                 return Some(Kind::Camp);
             }
-            let ranked = rstars(p) >= 3 || p.camp_stars > 0;
-            let goes = key_uniform(0x5A0C ^ w.year as u64, p.player.id as u64) < 0.25 + 0.55 * p.family_money();
-            (ranked && goes && matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)).then_some(Kind::Showcase)
+            w.times.mark(p.player.id).map(|_| Kind::Sheet)
         }
     }
 }
 
 fn measured(ctx: &Ctx, i: usize, k: &str) -> Val {
-    if verified(ctx, i).is_none() {
+    let how = verified(ctx, i);
+    if how.is_none() {
         return Val::None;
+    }
+    // A combine's sheet: as he measured that day.
+    if how == Some(Kind::Sheet)
+        && let Some(m) = ctx.w.times.mark(ctx.p(i).player.id)
+    {
+        return Val::N(match k {
+            "ht_v" => m.height(),
+            "wt_v" => m.weight(),
+            "arm" => m.arm(),
+            "hand" => m.hand(),
+            _ => m.wingspan(),
+        });
     }
     let b = afm_engine::body::body_now(&ctx.p(i).player);
     let eighth = |x: f64| (x * 8.0).round() / 8.0;
@@ -1202,22 +1221,23 @@ pub struct Tests {
     pub cone: f64,
     pub vertical: f64,
     pub broad: f64,
-    pub bench: f64,
+    /// None where nobody benched (an open combine).
+    pub bench: Option<f64>,
     pub verified: bool,
     pub kind: Option<Kind>,
 }
 
 impl Tests {
-    fn get(&self, k: &str) -> f64 {
-        match k {
+    fn get(&self, k: &str) -> Option<f64> {
+        Some(match k {
             "t40" => self.forty,
             "t10" => self.split,
             "tsh" => self.shuttle,
             "t3c" => self.cone,
             "tvj" => self.vertical,
             "tbj" => self.broad,
-            _ => self.bench,
-        }
+            _ => return self.bench,
+        })
     }
 }
 
@@ -1230,15 +1250,41 @@ pub fn tests_json(t: &Tests) -> Value {
     })
 }
 
+/// The open combine or finals his newest posted sheet is from: its place in
+/// `TESTED` and the day.
+pub fn tested_at(ctx: &Ctx, i: usize) -> Option<(usize, afm_engine::calendar::Date)> {
+    use afm_engine::world::combines;
+    let m = ctx.w.times.mark(ctx.p(i).player.id)?;
+    Some((combines::stop_on(m.date).map_or(combines::COUNT, |s| s.index()), m.date))
+}
+
 pub fn testing(ctx: &Ctx, i: usize) -> Option<Tests> {
+    use afm_engine::world::times::{Event, Timed};
     let p = ctx.p(i);
     let hs = matches!(p.stage, Stage::HighSchool | Stage::PrepSchool);
+    let kind = verified(ctx, i);
+    // A combine's posted sheet, whoever he is (national recruiting NR11).
+    if kind == Some(Kind::Sheet) {
+        let id = p.player.id;
+        let t = &ctx.w.times;
+        let m = t.mark(id)?;
+        return Some(Tests {
+            forty: t.laser_on(id, Event::Forty, m.date)?,
+            split: t.laser_on(id, Event::Split, m.date)?,
+            shuttle: m.shuttle(),
+            cone: m.cone(),
+            vertical: m.vertical(),
+            broad: m.broad(),
+            bench: None,
+            verified: true,
+            kind,
+        });
+    }
     // Most kids nobody ranks or watches have no numbers out.
     if hs && p.stars == 0 && p.camp_stars == 0 && ctx.read(i).is_none() && p.cal.offers.is_empty() {
         return None;
     }
     let year = ctx.w.year;
-    let kind = verified(ctx, i);
     let c = file::tests(&p.player, kind.unwrap_or(Kind::Film), year);
     let fast = if kind.is_some() {
         0.0
@@ -1248,8 +1294,16 @@ pub fn testing(ctx: &Ctx, i: usize) -> Option<Tests> {
         0.06
     };
     let r2 = |x: f64| (x * 100.0).round() / 100.0;
-    let forty = r2(c.forty - fast);
-    let split = r2(forty * 0.352 + 0.03 * key_normal(0x10A5 ^ year as u64, p.player.id as u64));
+    // At your camp he ran on your lasers, and the time is stored as run.
+    let ran = |ev: Event| {
+        let all = ctx.w.times.of(p.player.id);
+        all.iter().rev().find(|t| t.event == ev && t.timed == Timed::Laser).map(|t| t.secs as f64)
+    };
+    let laser = (kind == Some(Kind::Camp)).then(|| ran(Event::Forty).zip(ran(Event::Split))).flatten();
+    let forty = laser.map_or(r2(c.forty - fast), |t| r2(t.0));
+    let split = laser
+        .map(|t| r2(t.1))
+        .unwrap_or_else(|| r2(forty * 0.352 + 0.03 * key_normal(0x10A5 ^ year as u64, p.player.id as u64)));
     Some(Tests {
         forty,
         split,
@@ -1257,7 +1311,7 @@ pub fn testing(ctx: &Ctx, i: usize) -> Option<Tests> {
         cone: r2(c.cone - fast),
         vertical: ((c.vertical + if kind.is_some() { 0.0 } else { 2.0 }) * 2.0).round() / 2.0,
         broad: c.broad.round(),
-        bench: c.bench.round(),
+        bench: Some(c.bench.round()),
         verified: kind.is_some(),
         kind,
     })

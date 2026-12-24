@@ -157,7 +157,7 @@ pub fn plan_changes(w: &World, game: Date) -> usize {
     let wk = &w.plans.week;
     if wk.game == Some(game) {
         n += usize::from(wk.answers.iter().any(|a| *a != Default::default()));
-        n += usize::from(!wk.limits.is_empty());
+        n += usize::from(!wk.limits.is_empty() || !wk.rest.is_empty());
         n += usize::from(wk.ifs.is_some());
         n += usize::from(!wk.orders.is_empty() || !wk.extra.is_empty() || !wk.base_only.is_empty());
         n += usize::from(wk.checks.is_some());
