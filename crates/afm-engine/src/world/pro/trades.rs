@@ -832,6 +832,31 @@ pub(crate) fn kept_bonus(k: &money::Contract, year: i32, june1: bool) -> (f64, f
     if june1 { (share(&|y| y == year), share(&|y| y > year)) } else { (share(&|y| y >= year), 0.0) }
 }
 
+/// What trading a player on day `d` would leave with each club this league
+/// year, from the same reads the trade books (`execute`, `deals::move_player`):
+/// the buyer takes the pay still to come (`left_to_pay`); the seller keeps
+/// what it has paid him this year and his bonus's proration (`kept_bonus`),
+/// part of it on next year's cap from 1 June. `buyer_next` is next year's
+/// pay and likely incentives, which go with him. No salary paydown.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TradeCost {
+    pub buyer: f64,
+    pub buyer_next: f64,
+    pub seller_now: f64,
+    pub seller_next: f64,
+}
+
+pub fn trade_cost(w: &World, k: &money::Contract, d: Date) -> TradeCost {
+    let year = w.year;
+    let (now, next) = kept_bonus(k, year, super::after_june1(w, d));
+    TradeCost {
+        buyer: left_to_pay(k, year, paid_share(w, d)),
+        buyer_next: k.year(year + 1).filter(|y| !y.void).map_or(0.0, |y| y.pay() + y.ltbe),
+        seller_now: now + k.paid_in(year).pay(),
+        seller_next: next,
+    }
+}
+
 /// Picks offered (year, round, original team) and their cost to the buyer.
 type Package = (Vec<(i32, u32, usize)>, f64);
 

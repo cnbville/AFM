@@ -494,7 +494,7 @@ fn cap_sheet(w: &World) -> Reply {
     }))
 }
 
-fn kind_words(k: money::Kind) -> &'static str {
+pub(crate) fn kind_words(k: money::Kind) -> &'static str {
     match k {
         money::Kind::Rookie => "Rookie",
         money::Kind::Undrafted => "Undrafted",
