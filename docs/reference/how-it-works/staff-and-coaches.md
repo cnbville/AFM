@@ -1,6 +1,6 @@
 # Staff and coaches: how it works today
 
-Who led the games (`world/led.rs`) checked over main 7842e1d on 2026-12-23, before it merged.
+Who led the games (`world/led.rs`) checked over main a5781b7 on 2026-12-24.
 
 One pay store for every coach, buyouts paid over time with offsets, and exit money ("Contracts and buyouts"; `staff/deals.rs`) added over main 968ab02 on 2026-12-23, before it merged.
 
@@ -264,7 +264,7 @@ Built 2026-11-17 from `docs/design/support-departments.md` (Cain: "agree on all"
   - A coach out on his doctor's orders keeps his games, as real record books have it (Pagano 2012).
 - **The season's row** goes to the man who led most of its games (`led::season_coach`; level, the one who left, then the one in the chair), as ESPN and the record books credit it, at every level: a coach fired in November keeps his season (minor bug 124), and a man suspended for most of one doesn't have it.
 - **What his boss judges** (`led::own`, `led::judged`, `led::vs_expectation`): in season, the hot seat and the in-season firings read only the games he led; after it, his reputation, the review and his goodwill read the season with every game another man led counted as his roster should have done in it. A ranked game or a rivalry he missed isn't his (`led::missed`). The team's win goal from your boss, its bar and its row stay on the team's own record. The NFL's Coach of the Year is the coach of record who still has the job, on the same read (`honors::coach_awards`).
-- A win an association takes back comes off the man who led it (`led::forfeited`). A save from before the store, made in season, puts what was already credited on it and gives a fired NFL coach his games (`led::after_load`).
+- A win an association takes back comes off the man who led it (`led::forfeited`). A save from before the store, made in season, puts what was already credited on it and gives a fired NFL coach his games (`led::after_load`). Before the NFL opener there is no game to credit, so the load leaves the clubs alone (the season's win chances are read at kickoff).
 - A coach of color hired from an NFL coordinator job to a head job earns his old team the diversity picks (`hire`).
 
 ## Job security

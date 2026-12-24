@@ -705,13 +705,16 @@ fn desks_of(w: &World) -> Measure {
             _ => 1,
         };
         m.classes[l * 3 + class] += 1;
-        if let Some(p) = s.path {
-            m.paths[match p {
-                Path::Negotiated => 0,
-                Path::Summary => 1,
-                Path::Written => 2,
-                Path::Hearing => 3,
-            }] += 1;
+        let path = s.path.and_then(|p| match p {
+            Path::Negotiated => Some(0),
+            Path::Summary => Some(1),
+            Path::Written => Some(2),
+            Path::Hearing => Some(3),
+            // The Commission's, not the NCAA's.
+            Path::Accepted | Path::Arbiter => None,
+        });
+        if let Some(p) = path {
+            m.paths[p] += 1;
         }
         if let (Some(o), Some(d)) = (c.opened, c.decided) {
             months += o.days_to(d) as f64 / 30.44;

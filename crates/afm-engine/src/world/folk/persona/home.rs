@@ -97,6 +97,21 @@ const FOLKS_WORK: &[&str] = &["work", "job", "living", "do"];
 const GAMES: &[&str] = &["games", "stands", "parents", "folks", "mom", "dad"];
 const MENTOR: &[&str] = &["mentor", "grew"];
 const FEEL: &[&str] = &["miss", "missing", "homesick", "far", "away"];
+/// Something is wrong at home now: his folks by name, or "is everything
+/// okay at home?".
+const HARD: &[&str] =
+    &["mom", "mother", "dad", "father", "parents", "folks", "family", "sick", "ill", "health", "okay", "alright"];
+
+/// The life event a detail of his life is about, so that hearing it from
+/// him (or his family) is knowing it (`life::tell`).
+pub(crate) fn event_of(key: u16) -> Option<life::Event> {
+    match key {
+        20 => Some(life::Event::Homesick),
+        44 | 98 => Some(life::Event::Death),
+        45 | 99 => Some(life::Event::ParentIll),
+        _ => None,
+    }
+}
 
 /// The key a person's drawn details hang on.
 fn rng(w: &World, him: Them, part: u64) -> Rng {
@@ -654,8 +669,9 @@ fn player(w: &World, i: usize, him: Them) -> Vec<Bit> {
     }
     // How he feels about home.
     let away = p.college.and_then(|j| w.programs.get(j)).is_some_and(|pr| pr.state != p.home_state);
+    use crate::world::background::HomeNews;
     let homesick = ev.iter().any(|x| x.event == life::Event::Homesick && x.date.days_to(w.today) < 180);
-    if homesick {
+    if homesick || bg.news == HomeNews::Homesick {
         out.push(bit(20, Feelings, "He misses home more than he lets on".into(), FEEL));
     } else if away {
         out.push(bit(20, Feelings, "He's a long way from home, and some weeks he feels it".into(), FEEL));
@@ -672,7 +688,19 @@ fn player(w: &World, i: usize, him: Them) -> Vec<Bit> {
     if bg.home_stability < 0.35 {
         out.push(bit(25, Feelings, "Home was never simple for him".into(), PARENTS));
     }
-    // His troubles: what happened at home growing up (his story).
+    // What weighs on him now, then what happened at home growing up.
+    match bg.news {
+        HomeNews::Death => out.push(bit(44, Troubles, "He lost someone close to him in the last year".into(), HARD)),
+        HomeNews::ParentIll => {
+            let who = match f.structure {
+                F::Grandparents => "One of the grandparents who raised him",
+                F::Foster => "The person who took him in",
+                _ => "One of his parents",
+            };
+            out.push(bit(45, Troubles, format!("{who} is seriously ill"), HARD));
+        }
+        _ => {}
+    }
     for s in &bg.story {
         let age = s.trim_start_matches("At ").split(',').next().unwrap_or("").trim().to_string();
         if s.contains("a death in the family") {
@@ -770,6 +798,21 @@ fn kin(w: &World, i: usize, k: u8) -> Vec<Bit> {
     }
     if p.bg.money < 0.25 {
         out.push(bit(95, Feelings, format!("You've worked hard so {kid} could play"), WORK));
+    }
+    use crate::world::background::HomeNews;
+    match p.bg.news {
+        HomeNews::Death => {
+            out.push(bit(98, Troubles, "The family lost someone close in the last year".into(), HARD));
+        }
+        HomeNews::ParentIll => {
+            out.push(bit(
+                99,
+                Troubles,
+                "Someone in the house is seriously ill, and it's hard on everyone".into(),
+                HARD,
+            ));
+        }
+        _ => {}
     }
     for s in &p.bg.story {
         let age = s.trim_start_matches("At ").split(',').next().unwrap_or("").trim().to_string();

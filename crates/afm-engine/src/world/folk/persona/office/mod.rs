@@ -226,8 +226,13 @@ pub struct Office;
 
 impl Knows for Office {
     fn knows(&self, w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Known> {
+        // The doctor speaks from his chart, never from the man's own sheet
+        // ("hurt (weeks: 3)" beside his "about 4 weeks").
+        let chart = doctor::knows(w, him, topic, about);
+        if !chart.is_empty() {
+            return chart;
+        }
         let mut v = super::people::People.knows(w, him, topic, about);
-        v.extend(doctor::knows(w, him, topic, about));
         v.extend(refs::knows(w, him, topic, about));
         v.extend(rules::knows(w, him, topic));
         v.extend(room_mood(w, him, topic, about));
