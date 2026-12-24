@@ -507,8 +507,11 @@ fn asks_day(w: &mut World, staff: Staff, d: Date, only: Option<(u32, Kind)>) {
             }
             continue;
         }
-        // Out of the fall, seeing him again is his film.
-        let kind_now = if kind == Kind::School && !matches!(m, 9..=12) { Kind::Film } else { kind };
+        // Out of the fall, seeing him again is his film; so is an
+        // underclassman a scout may not speak to yet.
+        let campus = club.is_none_or(|_| super::public::may_speak(w, i))
+            && if club.is_some() { crate::world::pro::scout_year::campus(d) } else { matches!(m, 9..=12) };
+        let kind_now = if kind == Kind::School && !campus { Kind::Film } else { kind };
         use crate::world::pro::scouts::{HC, LookKind as L};
         // At a club the head coach is read by his club code, so the
         // workout and the board's drill look are one man's.
@@ -548,19 +551,21 @@ fn asks_day(w: &mut World, staff: Staff, d: Date, only: Option<(u32, Kind)>) {
     w.scouting.dept.asks.retain(|a| !done.iter().any(|x| x.0 == a.0 && x.1 == a.1));
 }
 
-/// NFL: your assignments on top of the built year, each Wednesday from
-/// September to April. A scout on a player sees him every second week
-/// (fall school calls, spring film); on a position group he writes film
+/// NFL: your assignments on top of the clubs' year (`pro::scout_year`), each
+/// Wednesday the class is open: June and the end of July on film, the fall
+/// on the road, the spring on film to the draft. A scout on a player sees
+/// him every second week (school calls in the fall, film of an
+/// underclassman he may not speak to yet); on a position group he writes film
 /// reports on its top names, five a week; on a region he makes its school
 /// calls in the fall and studies its prospects' film after
 /// (`pro::scouts::region_week`); on cross-checks he takes three a week from
-/// the top of your board that he hasn't seen himself (minor bug 265). The
-/// days he spends on them are holes in his own region's fall calls
-/// (`pro::scouts::fall`). The director follows your focus.
+/// the top of your board that he hasn't seen himself (minor bug 265). Each
+/// day he spends on them is a call off his own route. The director follows your focus.
 fn nfl_day(w: &mut World, t: usize, d: Date) {
-    let (_, m, _) = d.parts();
-    let season_on = matches!(m, 9..=12 | 1..=4);
-    if !season_on || d.weekday() != Weekday::Wed {
+    use crate::world::pro::scout_year as year;
+    let campus = year::campus(d);
+    let on = campus || year::summer_film(d) || d.month() <= 4;
+    if !on || !year::open(w) || d.weekday() != Weekday::Wed {
         return;
     }
     let assignments = w.scouting.dept.assignments.clone();
@@ -579,7 +584,7 @@ fn nfl_day(w: &mut World, t: usize, d: Date) {
                     && let Some(i) = super::place(w, id)
                     && matches!(w.people[i].stage, Stage::College | Stage::Declared)
                 {
-                    let kind = if m >= 9 {
+                    let kind = if campus && super::public::may_speak(w, i) {
                         crate::world::pro::scouts::LookKind::School
                     } else {
                         crate::world::pro::scouts::LookKind::Film

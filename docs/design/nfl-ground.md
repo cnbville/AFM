@@ -127,7 +127,7 @@ One section in the sidebar, **NFL Ground**, laid out like college Ground: **This
 | The agent | Agent call |
 | Light theme | NFL Ground light, March light |
 
-**Six new ones** fill what those don't show or what Cain's four answers change (canvas "NFL Ground screens": https://claude.ai/artifact/H7WdhJZVN3udpsBDWNNvHb), in the same look, waiting for Cain's word:
+**Six new ones** fill what those don't show or what Cain's four answers change (canvas "NFL Ground screens": https://claude.ai/artifact/H7WdhJZVN3udpsBDWNNvHb), in the same look. Cain approved them on 2026-12-24 ("looks okay"):
 
 1. **A day at a school** (section 5): who you see in six hours, the man you didn't come for, what the school thinks of you.
 2. **The visit book** (section 6): all 30 visits by week, yours in gold, what your staff wants to book.
@@ -142,7 +142,7 @@ One thread each, in this order. Sizes get set and measured in each lane.
 
 | Lane | What | Proof |
 |---|---|---|
-| NF1 | The year on its real days, all 32 clubs, two classes at once | Files on draft morning match look for look; draft position shares, trades and boards don't move |
+| NF1 (built 2026-12-24) | The year on its real days, all 32 clubs, two classes at once | Files on draft morning match look for look; draft position shares, trades and boards don't move |
 | NF2 | Pools, jobs, one man's move on the board | Tests |
 | NF3 | Schools: standing, the day's stops, leads | Reads narrow exactly as the same looks do today |
 | NF4 | Visits and workouts as bookings, your staff filling what you leave | 30 out of town, every club |

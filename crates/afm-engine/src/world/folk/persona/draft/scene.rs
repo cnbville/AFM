@@ -156,7 +156,24 @@ pub fn start(w: &mut World, which: Sub, player: u32) -> Result<u32, String> {
     s.outcome.clear();
     let id = scene::add(w, s);
     super::super::talk::store::begin(w, id, room);
+    if which == Sub::Family {
+        off_limits(w, t, player);
+    }
     Ok(id)
+}
+
+/// A call to the family of an underclassman nobody may speak to yet is an
+/// act for the league office, with his family who took it.
+fn off_limits(w: &mut World, t: usize, player: u32) {
+    use crate::world::infractions::{self, Act, Org, Party};
+    let Some(i) = w.person_at(player).filter(|&i| !crate::world::scouting::public::may_speak(w, i)) else { return };
+    let mut a = Act::new(w, crate::calendar::infractions::RuleId::NflTampering, Org::Club(t), Party::You);
+    a.other = Some(Party::Player(player));
+    a.head = w.career.as_ref().map(|c| c.coach);
+    a.there.push(Party::Family(player));
+    a.against = w.people[i].college.map(Org::Program);
+    a.what.push(infractions::league::UNDERCLASSMAN.into());
+    infractions::act(w, a);
 }
 
 fn room_label(which: Sub) -> &'static str {
@@ -174,7 +191,14 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
     let id = s.a as u32;
     let them = across_name(w, s);
     match which {
-        Sub::Family => s.narrate(format!("{them} picks up. They know why you're calling.")),
+        Sub::Family => {
+            s.narrate(format!("{them} picks up. They know why you're calling."));
+            if crate::world::folk::person(w, id).is_some_and(|i| !crate::world::scouting::public::may_speak(w, i)) {
+                s.narrate(
+                    "He's an underclassman his school hasn't cleared for NFL scouts. The league counts this call against the club.",
+                );
+            }
+        }
         Sub::Security => s.narrate(format!("{them} comes in with a folder.")),
         Sub::Scout(_) | Sub::ProScout(_) => s.narrate(format!("{them} has his notes in front of him.")),
         Sub::Room => s.narrate("You're on the clock. Your scouts are around the table, each with his board."),

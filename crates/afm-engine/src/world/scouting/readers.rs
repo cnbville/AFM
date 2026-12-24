@@ -477,12 +477,15 @@ fn club_reader(w: &World, t: usize, who: u32, group: usize) -> Option<Reader> {
             let s = w.scouting.pro.scouts.get(k)?;
             Some(scout_reader(s, group, "Pro scout"))
         }
-        k if (k as usize) < club.scouts.len() => {
-            let s = &club.scouts[k as usize];
-            let job = match s.role {
-                Role::Director => "Director of college scouting",
-                Role::National => "National scout",
-                Role::Area => "Area scout",
+        k if k < GM as u32 => {
+            let s = club.scout(k as u8)?;
+            let job = match (s.role, k >= scouts::FORMER as u32) {
+                (Role::Director, false) => "Director of college scouting",
+                (Role::National, false) => "National scout",
+                (Role::Area, false) => "Area scout",
+                (Role::Director, true) => "Former director of college scouting",
+                (Role::National, true) => "Former national scout",
+                (Role::Area, true) => "Former area scout",
             };
             Some(scout_reader(s, group, job))
         }

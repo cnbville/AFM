@@ -60,6 +60,10 @@ fn grave(a: &Act) -> f64 {
     a.what.first().and_then(|x| EDGES.iter().find(|e| e.0 == x)).map_or(0.35, |e| e.1)
 }
 
+/// What an act says when a club called an underclassman or his family before
+/// the league let its scouts speak to him (`scouting::public::may_speak`).
+pub(crate) const UNDERCLASSMAN: &str = "a call to an underclassman's family his school hadn't cleared";
+
 /// What an act says when the man was under contract elsewhere.
 pub(crate) const UNDER_CONTRACT: &str = "talks while he was under contract with another club";
 
@@ -345,6 +349,9 @@ fn bad(w: &World, c: u32, t: usize, acts: &[u32], rule: R) -> f64 {
             let most = mine().map(|a| a.dollars).fold(0.0, f64::max);
             0.15 + 0.3 * (most / 10.0e6).min(1.0) + 0.25 * f64::from(mine().any(|a| a.willful))
         }
+        // A college underclassman costs a fine, seldom more (proposed, not
+        // confirmed: the league hasn't published one).
+        R::NflTampering if mine().all(|a| a.what.first().is_some_and(|x| x == UNDERCLASSMAN)) => 0.05,
         // A man under contract is the policy's gravest: Miami in 2022.
         R::NflTampering => 0.3 + 0.3 * f64::from(mine().any(|a| a.what.first().is_some_and(|x| x == UNDER_CONTRACT))),
         _ => 0.25,

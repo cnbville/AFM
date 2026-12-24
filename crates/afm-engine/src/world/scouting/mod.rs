@@ -384,6 +384,10 @@ pub struct Scouting {
     /// leaked, true or planted.
     #[serde(default)]
     pub predraft: predraft::PreDraft,
+    /// The clubs' scouting year: what is planned, day by day, from the
+    /// spring meetings to the top-30 deadline.
+    #[serde(default)]
+    pub nfl_year: crate::world::pro::scout_year::ScoutYear,
     /// Supplemental drafts held (through 2019).
     #[serde(default)]
     pub supplemental: Vec<supp::SuppPick>,
@@ -444,6 +448,11 @@ pub(crate) fn day(w: &mut crate::world::World, d: Date) {
     if w.seat.is_some() {
         crate::world::ground::week::day(w, d);
         dept::day(w, d);
+    }
+    // Every NFL club's scouting year (`docs/design/nfl-ground.md`, NF1),
+    // after your own assignments: a day on them is a day off his route.
+    crate::world::pro::scout_year::day(w, d);
+    if w.seat.is_some() {
         crate::world::ground::day(w, d);
         crate::world::ground::scenes::after_road(w, d);
         crate::world::ground::leads::day(w, d);

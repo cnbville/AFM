@@ -473,7 +473,7 @@ fn college_desk(w: &World, c: usize) -> Value {
         })
         .collect();
     // NFL scouts on your campus this year (SK19): their traffic by player.
-    let since = afm_engine::calendar::Date::ymd(w.year, 8, 1);
+    let since = afm_engine::calendar::Date::ymd(sc::public::draft_year(w) - 1, 8, 1);
     let mut traffic: HashMap<u32, (u32, u32, Vec<u8>)> = HashMap::new();
     for (t, club) in w.clubs.iter().enumerate() {
         for (&id, looks) in &club.files {

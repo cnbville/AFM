@@ -112,22 +112,34 @@ pub(crate) fn listed(w: &World, id: u32, kind: super::Kind) -> bool {
     w.scouting.predraft.lists.iter().any(|x| x.0 == id && errand(x.1) == Some(kind))
 }
 
-/// A club's top-30 visits: the ones you chose at your club, then its
-/// staff's own (`staff`, in its order) in the places left. A man on your
-/// list who isn't in this draft takes no place.
-pub(crate) fn visits(w: &World, t: usize, staff: impl Iterator<Item = usize>) -> Vec<usize> {
+/// Who a club invites in week `k` of the spring's `n`, a few a week toward
+/// its 30 places (`had` is who has taken one already): the names you chose
+/// at your club first, then its staff's own (`staff`, in its order) in the
+/// places your list leaves. A man on your list who isn't in this draft
+/// takes no place.
+pub(crate) fn visits(
+    w: &World,
+    t: usize,
+    had: &[u32],
+    staff: impl Iterator<Item = u32>,
+    (k, n): (usize, usize),
+) -> Vec<u32> {
     let places = list_cap(LIST_VISIT, w.year);
-    // Sandbox mode's contact rules: every visit on your list.
-    let most = if w.sandbox(crate::world::sandbox::Switch::ContactRules) { usize::MAX } else { places };
-    let mut out: Vec<usize> = seat_list(w, t, LIST_VISIT)
+    let weeks_left = n.saturating_sub(k).max(1);
+    let waiting: Vec<u32> = seat_list(w, t, LIST_VISIT)
         .into_iter()
-        .filter_map(|id| super::place(w, id))
-        .filter(|&i| w.people[i].stage == Stage::Declared)
-        .take(most)
+        .filter(|id| !had.contains(id))
+        .filter(|&id| super::place(w, id).is_some_and(|i| w.people[i].stage == Stage::Declared))
         .collect();
-    let left = places.saturating_sub(out.len());
-    let fill: Vec<usize> = staff.filter(|i| !out.contains(i)).take(left).collect();
-    out.extend(fill);
+    // Sandbox mode's contact rules: every visit on your list.
+    let free = w.sandbox(crate::world::sandbox::Switch::ContactRules);
+    let left =
+        if free { waiting.len().max(places.saturating_sub(had.len())) } else { places.saturating_sub(had.len()) };
+    let week = left.div_ceil(weeks_left);
+    let mut out: Vec<u32> = waiting.iter().copied().take(week).collect();
+    // Your staff leaves a place for every name still waiting on your list.
+    let fill = week.min(left.saturating_sub(waiting.len())).saturating_sub(out.len());
+    out.extend(staff.filter(|id| !had.contains(id) && !waiting.contains(id)).take(fill));
     out
 }
 

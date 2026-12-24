@@ -907,6 +907,15 @@ fn ask(w: &mut World, id: u32, what: &str) -> Result<String, String> {
     if matches!(kind, Kind::Film | Kind::ProFilm) {
         return film_today(w, id, kind, &name);
     }
+    // Who a club's scouts may speak to: he goes on film instead.
+    if w.seat.is_some_and(|s| s.level == CalLevel::Nfl)
+        && kind == Kind::School
+        && sc::place(w, id).is_some_and(|i| !public::may_speak(w, i))
+    {
+        return Ok(format!(
+            "Your scouts can't speak to {name} or his people yet: he's an underclassman his school hasn't cleared. They'll study his film."
+        ));
+    }
     Ok(format!("Done: {} for {name} is on your staff's list.", afm_engine::text::lower(kind.name())))
 }
 
@@ -1663,29 +1672,42 @@ fn board_pfa(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// A prospect of the coming draft, who can go on your pre-draft lists.
+/// A prospect of the coming draft, who can go on your board and your
+/// pre-draft lists.
 pub(crate) fn prospect(w: &World, p: &Person) -> bool {
-    p.cal.draft_read.is_some()
-        && (p.stage == Stage::Declared
-            || (p.stage == Stage::College && public::draft_year(w) - p.class_of >= 4 && w.today.parts().1 >= 8))
+    w.person_at(p.player.id).is_some_and(|i| public::on_board(w, i))
 }
 
-/// The day your staff fills the places you left open on a list, while it's
-/// still ahead: the visits' deadline, and the combine for the interviews.
+/// When your staff fills the places you left open on a list, while it's
+/// still ahead: a few visits a week from the first pro day to the deadline,
+/// and the interviews at the combine.
 fn staff_fills(w: &World, list: u8) -> Option<String> {
     let day = match list {
-        predraft::LIST_VISIT => w.dates.top30_deadline,
+        predraft::LIST_VISIT if public::draft_year(w) == w.year && w.today >= w.dates.pro_days.0 => {
+            let day = w.dates.top30_deadline;
+            return (w.today < day).then(|| format!("a few a week until {}", date_text(day)));
+        }
+        predraft::LIST_VISIT => w.dates.pro_days.0,
         predraft::LIST_INTERVIEW => w.dates.combine_start,
         _ => return None,
     };
     // In the fall this year's day has passed and the next draft's is ahead.
     if w.today < day {
-        Some(format!("on {}", date_text(day)))
+        Some(format!("{} {}", if list == predraft::LIST_VISIT { "a few a week from" } else { "on" }, date_text(day)))
     } else if public::draft_year(w) > w.year {
         Some("in the spring".into())
     } else {
         None
     }
+}
+
+/// Whether he has been in on one of your top-30 visits this spring.
+fn came(w: &World, t: usize, id: u32) -> bool {
+    use afm_engine::world::pro::scouts::LookKind;
+    w.clubs
+        .get(t)
+        .and_then(|c| c.files.get(&id))
+        .is_some_and(|f| f.iter().any(|l| l.kind == LookKind::Visit && l.date <= w.today && l.date.year() == w.year))
 }
 
 /// Sandbox mode lifts a pre-draft list's cap: the league's visit and
@@ -1695,13 +1717,30 @@ fn list_lifted(w: &World, list: u8) -> bool {
     w.sandbox(if list <= predraft::LIST_INTERVIEW { Switch::ContactRules } else { Switch::StaffTime })
 }
 
+/// The men your staff has invited who aren't on your own visit list.
+fn staff_visits(w: &World) -> usize {
+    let Ok(t) = my_club(w) else { return 0 };
+    let mine = predraft::seat_list(w, t, predraft::LIST_VISIT);
+    afm_engine::world::pro::scout_year::invited(w, t).iter().filter(|id| !mine.contains(id)).count()
+}
+
+/// The places taken on a pre-draft list by everyone but `id`: your names,
+/// and on the visits the men your staff has invited.
+fn places_taken(w: &World, list: u8, id: u32) -> usize {
+    let on = w.scouting.predraft.lists.iter().filter(|x| x.1 == list && x.0 != id).count();
+    on + if list == predraft::LIST_VISIT { staff_visits(w) } else { 0 }
+}
+
 fn board_list(w: &mut World, id: u32, list: u8, on: bool) -> Result<(), String> {
     my_club(w)?;
     let list = list.min(3);
     let cap = predraft::list_cap(list, w.year);
     let lifted = list_lifted(w, list);
-    let taken = w.scouting.predraft.lists.iter().filter(|x| x.1 == list && x.0 != id).count();
+    let taken = places_taken(w, list, id);
     if on && !lifted && taken >= cap {
+        if list == predraft::LIST_VISIT && staff_visits(w) > 0 {
+            return Err(format!("All {cap} of your visits are used or booked."));
+        }
         return Err(format!(
             "Your {} list is full ({cap}).",
             afm_engine::text::lower(predraft::LIST_NAMES[list as usize])
@@ -2004,11 +2043,12 @@ pub fn predraft_view(w: &World) -> Reply {
                 .filter_map(|x| {
                     let i = sc::place(w, x.0)?;
                     let mut r = row(w, i);
+                    r["came"] = json!(k == predraft::LIST_VISIT && came(w, t, x.0));
                     r["declined"] = json!(k == predraft::LIST_VISIT && predraft::declines(w, i, t));
                     Some(r)
                 })
                 .collect();
-            json!({ "k": k, "name": predraft::LIST_NAMES[k as usize], "cap": predraft::list_cap(k, w.year), "lifted": list_lifted(w, k), "rows": ids, "fills": staff_fills(w, k) })
+            json!({ "k": k, "name": predraft::LIST_NAMES[k as usize], "cap": predraft::list_cap(k, w.year), "lifted": list_lifted(w, k), "rows": ids, "fills": staff_fills(w, k), "staff": if k == predraft::LIST_VISIT { staff_visits(w) } else { 0 } })
         })
         .collect();
     let dates = &w.dates;
