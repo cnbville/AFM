@@ -450,6 +450,10 @@ fn a_brothers_offer_is_on_his_path_before_money() {
     let c = v["confirm"].as_array().and_then(|c| c.first()).cloned().expect("a yes to what he named");
     ok(&mut g, c["cmd"].as_str().unwrap(), c["args"].clone());
     let w = g.world.as_ref().unwrap();
+    // The money he had just said he'd take is in it, never forgotten.
+    let held = recruit::standing_offer(w, &recruit::with(w, &scene_of(&g, sid)).expect("his talk"));
+    let paid = held.gives.iter().find_map(|x| if let Give::Money(m) = x { Some(*m) } else { None });
+    assert!(paid.is_some_and(|m| m >= n.lead), "your yes keeps the {} he'd take: {held:?}", n.lead);
     let k = afm_engine::world::folk::person(w, b).unwrap();
     assert!(w.people[k].cal.offers.contains(&mine), "your confirm offered his brother: {c}");
 }
