@@ -47,6 +47,8 @@
 .ds-yours .st-btn { gap: 6px; white-space: nowrap; }
 .ds-yours .st-btn svg { width: 14px; height: 14px; }
 
+.ds-doors { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+
 /* where you are (mentoring day lane CD3): the place, who is around and the
    moments, each with a check-in; a close man's hard moment that is yours
    carries the accent. On a stop with nothing else of yours it takes the
@@ -69,8 +71,8 @@
 .ds-m .ds-mx { color: var(--fg); }
 .ds-m .ds-mx small { color: var(--fg3); font-size: 12px; white-space: nowrap; }
 .ds-m.yours { box-shadow: inset 3px 0 0 color-mix(in oklab, var(--accent) 55%, #fff); background: color-mix(in oklab, color-mix(in oklab, var(--accent) 70%, #fff) 11%, transparent); }
-.ds-m .ds-go { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg2); white-space: nowrap; }
-.ds-m .ds-go:hover { color: var(--fg); }
+.ds-m .ds-go, .ds-doors .ds-go { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg2); white-space: nowrap; }
+.ds-m .ds-go:hover, .ds-doors .ds-go:hover { color: var(--fg); }
 .ds-mdone { color: var(--fg3); font-size: 12px; white-space: nowrap; }
 .ds-hnext { margin: 0; padding: 0 0 1px; font-size: 13px; line-height: 1.4; color: var(--fg2); }
 

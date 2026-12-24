@@ -9,7 +9,7 @@ use afm_engine::world::folk::Team;
 use afm_engine::world::yours::{self, Desk, From, Group, News};
 
 use super::super::people::Job;
-use super::{INJURIES, JOB, Mail, PLAYERS, PORTAL, Pen, STAFF, fnv};
+use super::{INJURIES, JOB, Mail, PLAYERS, PORTAL, Pen, RECRUITING, STAFF, fnv};
 use crate::views::TeamRef;
 
 /// The letter's id: one a piece of news, whatever its words.
@@ -91,6 +91,7 @@ fn write(pen: &mut Pen, filed: &dyn Fn(u64) -> bool, which: &dyn Fn(&News) -> bo
             Group::Lost | Group::Gained => PLAYERS | PORTAL,
             Group::Job => JOB,
             Group::Staff => STAFF,
+            Group::Missed => RECRUITING | PLAYERS,
         };
         m.loud = if n.weight == yours::Weight::Stop { 3 } else { 2 };
         pen.out.push(m);

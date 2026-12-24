@@ -136,3 +136,62 @@ fn news_told_to_stop_brings_a_holiday_back() {
     assert_eq!(back.why, vec!["The NCAA ruled on your program".to_string()]);
     assert_eq!(back.day, start.add(3));
 }
+
+/// Your own targets: one who picks another school, and a commitment who
+/// flips, are told once, stop Next for you and leave a holiday alone. A
+/// board man you don't work yourself, and one you pulled, are not.
+#[test]
+fn a_target_of_yours_who_picks_another_school_stops_next_for_you() {
+    use crate::world::Stage;
+    use crate::world::front_office::college::{Source, Standing, Target};
+    let mut w = super::legacy::seat("scholarship");
+    w.add_class_aged(17);
+    let mine = w.seat.and_then(|s| s.program).unwrap();
+    let other = (0..w.programs.len()).find(|&p| p != mine).unwrap();
+    let men: Vec<usize> = (0..w.people.len())
+        .filter(|&i| {
+            let c = &w.people[i].cal;
+            w.people[i].stage == Stage::HighSchool && c.commit.is_none() && c.signed.is_none()
+        })
+        .take(4)
+        .collect();
+    let [open, ours, board, pulled] = men[..] else { panic!("four recruits: {}", men.len()) };
+    let day = w.today;
+    w.people[ours].cal.commit = Some((mine, day, false));
+    w.front_office.college.program = Some(mine);
+    w.front_office.college.board.clear();
+    for i in men.iter().copied() {
+        w.front_office.college.board.push(Target {
+            id: w.people[i].player.id,
+            added: day,
+            by: Source::You,
+            offered: Some(day),
+            pulled: None,
+            priority: i != board && i != ours,
+            nil: None,
+            nil_coll: None,
+            years: 0,
+            why: None,
+            seen: Standing::Open,
+        });
+    }
+    yours::watch(&mut w);
+    assert!(news(&w).is_empty(), "the first look tells nothing: {:?}", news(&w));
+
+    let from = w.now().add_minutes(-1);
+    for i in men.iter().copied() {
+        w.people[i].cal.commit = Some((other, day, false));
+    }
+    let id = w.people[pulled].player.id;
+    w.front_office.college.board.iter_mut().filter(|t| t.id == id).for_each(|t| t.pulled = Some(day));
+    yours::watch(&mut w);
+    let told: Vec<News> = news(&w).into_iter().filter(|n| n.group == Group::Missed).collect();
+    let about = |i: usize| told.iter().find(|n| n.about == Some((0, w.people[i].player.id)));
+    assert_eq!(told.len(), 2, "{told:?}");
+    assert!(about(open).is_some_and(|n| n.text.contains(" chose ") && n.gear), "{told:?}");
+    assert!(about(ours).is_some_and(|n| n.text.contains(" flipped from you to ")), "{told:?}");
+    assert_eq!(yours::gear_stops(&w, from, w.now()).len(), 2);
+    assert!(yours::stops(&w, from, w.now()).is_empty(), "a holiday plays on");
+    yours::watch(&mut w);
+    assert_eq!(news(&w).iter().filter(|n| n.group == Group::Missed).count(), 2, "told once");
+}

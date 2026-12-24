@@ -90,6 +90,8 @@
   // ======================================================================
   // The game day screen: the week before your game and its morning.
   // ======================================================================
+  // "12 parts of it go in"
+  const unchecked = (n) => `${n} part${n === 1 ? "" : "s"} of the call sheet ${n === 1 ? "goes" : "go"} in`;
   const TOSS_WORDS = { receive: "Receive", defer: "Defer to the second half", kick: "Kick off", goal: "Take the wind", defense_first: "Defense first", offense_first: "Offense first" };
   const SIT = [["third_down", "3rd down"], ["fourth_down", "4th down"], ["red_zone", "Red zone"], ["goal_line", "Goal line"], ["two_minute", "Two-minute drill"], ["decisions", "Toss, tries, kicks, challenges"]];
 
@@ -114,7 +116,7 @@
     let action = "";
     if (live && !live.over) action = `<button class="st-btn primary" data-go="live">Back to the game · ${esc(live.quarter)} ${esc(live.clock)}</button>`;
     else if (live && live.over) action = `<button class="st-btn primary" data-go="live">The final whistle</button>`;
-    else if (h.can_kick_off) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<button class="st-btn ${h.job ? "primary" : "glass"}" data-act="gd-kick" title="${h.job ? "Kick off now" : "Kick off now; without your talk, your staff reads the room for you"}">Kick off</button><button class="st-btn glass" data-act="gd-delegate" title="Your staff coaches the whole game with your plan and rules; you see the result">Let the staff coach it</button>`;
+    else if (h.can_kick_off) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<button class="st-btn ${h.job ? "primary" : "glass"}" data-act="gd-kick" title="${h.job ? "Kick off now" : "Kick off now; without your talk, your staff reads the room for you"}">Kick off</button><button class="st-btn glass" data-act="gd-delegate" data-unchecked="${h.unchecked || 0}" title="${h.unchecked ? `Your staff coaches the whole game; ${unchecked(h.unchecked)} as they drew ${h.unchecked === 1 ? "it" : "them"}` : "Your staff coaches the whole game with your plan and rules; you see the result"}">Let the staff coach it</button>`;
     else if (h.today && h.kick) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<span class="muted">Game morning: kickoff at ${esc(h.kick)}, and Continue takes you there.</span>`;
     const wx = h.weather;
     const why = [h.name, ...(h.why || [])].filter(Boolean);
@@ -396,7 +398,9 @@
         case "gd-plan": if (d.v) await gdDo("gameday_plan", { [d.k]: d.v === "yes" ? true : d.v === "no" ? false : "staff" }); break;
         case "gd-kick": await kickoff(); break;
         case "gd-delegate": {
-          if (!(await sure("Hand the whole game to your staff?", "They coach it with your plan, your film study and your game rules. You see the result and the game page.", "Hand it over"))) break;
+          const open = Number(d.unchecked || 0);
+          const plan = open ? ` You haven't checked the whole plan: ${unchecked(open)} as your staff drew ${open === 1 ? "it" : "them"}.` : "";
+          if (!(await sure("Hand the whole game to your staff?", `They coach it with your plan, your film study and your game rules.${plan} You see the result and the game page.`, "Hand it over"))) break;
           // Not cont(): at the kickoff stop Continue opens the live game for you to call.
           showBusy("Your staff coaches the game…");
           try {

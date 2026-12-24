@@ -31,6 +31,12 @@ function dsGo(r) {
   return `<a class="ds-go link" data-go="${esc(r.go.screen)}" data-args='${esc(JSON.stringify(r.go.args || {}))}'>${esc(r.go.label)} ›</a>`;
 }
 
+// The week's plan with parts still to check: its door, and your staff's way
+// out of it (the plan lever on Home, one week).
+function dsPlanDoors() {
+  return `<div class="ds-doors"><button class="st-btn small glass" data-go="plans" data-args='{"tab":"Call sheet"}'>Open the call sheet</button><button class="ds-go" data-act="dsplanstaff" title="It goes in as your staff drew it, and nothing stops for it again this week">Leave it to my staff this week</button></div>`;
+}
+
 // What is yours at this stop (lane T2): after Next for you, what stopped
 // it and how far it played; at a stop with nothing of yours, that nothing
 // needs you and the next thing that is yours, with the gear one click away.
@@ -39,8 +45,10 @@ function dsYours(c) {
     const why = c.gear.why || [];
     const rows = why.slice(0, 4).map((w) => `<li>${rich(w)}</li>`).join("");
     const more = why.length > 4 ? `<li class="ds-ymore">And ${why.length - 4} more of yours at this stop.</li>` : "";
-    return `<div class="ds-yours"><div class="ds-yh"><span class="st-label">Next for you · stopped for</span><small>${esc(c.gear.played)}</small></div><ul>${rows}${more}</ul></div>`;
+    return `<div class="ds-yours"><div class="ds-yh"><span class="st-label">Next for you · stopped for</span><small>${esc(c.gear.played)}</small></div><ul>${rows}${more}</ul>${c.plan ? dsPlanDoors() : ""}</div>`;
   }
+  // Continue at the same stop says it too.
+  if (c.plan) return `<div class="ds-yours"><p class="ds-v">${esc(c.plan.text)}</p>${dsPlanDoors()}</div>`;
   // Where you are takes the quiet line's place (`dsHere`).
   if (!c.quiet || c.here) return "";
   const n = c.quiet.next;
@@ -154,6 +162,7 @@ async function dsAgain() {
 Object.assign(CORE_MORE, {
   // Stop for a man's moment (lane CD2): the talk opens where you are.
   dscheckin: (el) => ppGoScene(api("people_check_in", { id: Number(el.dataset.id) })),
+  dsplanstaff: () => leverSet("plan", "week", "The plan: left to your staff this week."),
   stopcard: async () => { try { await dsAgain(); } catch (e) { toast(e.message); } },
 });
 
