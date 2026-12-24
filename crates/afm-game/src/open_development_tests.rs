@@ -64,6 +64,25 @@ fn open_development_career_commands_and_saved_week() {
     let dev = call(&mut g, "practice_plan", json!({"id":id,"recovery":2}));
     assert_eq!(dev["plan"]["recovery"], 2);
     assert!(dev["plan"]["instruction"].is_null());
+    let snapshot = |game: &Game| {
+        let w = game.world.as_ref().unwrap();
+        let p = &w.people[i].player;
+        (p.attributes, p.train, p.learning, w.career.as_ref().unwrap().open_sessions.clone())
+    };
+    let untouched = snapshot(&g);
+    let args_preview = json!({"id":id, "code":Attr::PlayRecognition.index()});
+    let preview = call(&mut g, "player_dev_project", args_preview.clone());
+    assert_eq!(preview, call(&mut g, "player_dev_project", args_preview));
+    assert_eq!(snapshot(&g), untouched);
+    let simulate = |minutes| afm_engine::world::craft_work::focus_projection(
+        g.world.as_ref().unwrap(), id, Attr::PlayRecognition, minutes, 2,
+    );
+    let (none, half, full) = (simulate(0.0), simulate(15.0), simulate(30.0));
+    assert_eq!(none.len(), 2);
+    assert_eq!(none[1].0, none[1].1);
+    assert!(none[1].1 < half[1].1 && half[1].1 < full[1].1, "{none:?} {half:?} {full:?}");
+    assert_eq!(snapshot(&g), untouched);
+    println!("preview at 0, 15, 30 min {none:?} {half:?} {full:?}");
     for bad in [json!(-1), json!(3), json!("2"), Value::Null] {
         assert!(g.call("practice_plan", &json!({"id":id,"recovery":bad})).is_err());
     }

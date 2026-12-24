@@ -50,12 +50,14 @@ d.plan.instruction = {
   date: "7 Sep", work: [
     { label: "Finesse rush", minutes: 0 },
     { label: "Play recognition", minutes: 15 },
+    { label: "Play recognition", minutes: 15 },
     { label: "Strength <test>", minutes: 15 },
   ],
 };
 const receipt = ui.dvPlan(d);
 assert.match(receipt, /Finesse rush<\/dt><dd>0 min/);
-assert.match(receipt, /Play recognition<\/dt><dd>15 min/);
+assert.match(receipt, /Play recognition<\/dt><dd>30 min/);
+assert.equal(receipt.match(/Play recognition/g)?.length, 1);
 assert.match(receipt, /Strength &lt;test&gt;<\/dt><dd>15 min/);
 assert.doesNotMatch(receipt, /<test>/);
 d.may_plan = false;

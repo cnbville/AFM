@@ -321,6 +321,9 @@ pub fn focus_projection(
 ) -> Vec<(f64, f64)> {
     use crate::development::{SeasonContext, develop_season};
     let Some(i) = super::folk::person(w, player) else { return Vec::new() };
+    if w.open_development() && crate::open_learning::teachable(rating) {
+        return crate::training::seat::instruction_projection(w, i, rating, minutes, years);
+    }
     let p = &w.people[i];
     let level = match p.stage {
         super::Stage::HighSchool | super::Stage::PrepSchool => crate::player::Level::HS,

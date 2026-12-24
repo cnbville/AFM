@@ -1056,6 +1056,13 @@ function dvProjection(d, x, on, coach) {
 }
 function dvPlan(d) {
   const pl = d.plan;
+  // Film can include both an ordinary priority and a replacement period.
+  const completed = new Map();
+  if (pl.open_development && pl.instruction) {
+    for (const { label, minutes } of pl.instruction.work) {
+      completed.set(label, (completed.get(label) || 0) + minutes);
+    }
+  }
   const dis = d.may_plan ? "" : 'disabled title="The head coach plans him"';
   const t = d.teacher;
   const cr = d.craft;
@@ -1081,7 +1088,7 @@ function dvPlan(d) {
   return `<div class="grid2"><div class="panel warm"><h2>The rest of his plan <small>${d.may_plan ? "yours to set" : "the head coach's"}</small></h2>${plan}</div>
       <div class="sc-col"><div class="panel warm"><h2>Who teaches him</h2><p class="bigline tr-teach">${teacher}</p><div class="kv"><dt>Individual time</dt><dd>${cr.minutes.field} min a week on the field · ${cr.minutes.film} in the film room</dd><dt>Practice</dt><dd>${trDot(d.practice.status)}${esc(trCap(d.practice.status))}${d.practice.why ? ` · ${esc(d.practice.why)}` : ""}</dd><dt>Mood</dt><dd>${esc(d.mood)}</dd>${d.sport ? `<dt>Other sport</dt><dd>${esc(trCap(d.sport.name))}${d.sport.now ? " · in season now" : ""}</dd>` : ""}</div><p class="sub">His focus points share his individual time. The room's periods are set in the week.</p><div class="st-actions"><button class="st-btn small glass" data-go="training">The practice week</button></div></div>
       ${pl.open_development ? `<div class="panel warm"><h2>Individual work <small>${pl.instruction ? esc(pl.instruction.date) : "Open development"}</small></h2>
-        ${pl.instruction ? `<dl class="kv">${pl.instruction.work.map((w) => `<dt>${esc(w.label)}</dt><dd>${w.minutes} min</dd>`).join("")}</dl>` : stEmpty("", "The staff will log his work after practice.")}</div>` : ""}
+        ${pl.instruction ? `<dl class="kv">${[...completed].map(([label, minutes]) => `<dt>${esc(label)}</dt><dd>${minutes} min</dd>`).join("")}</dl>` : stEmpty("", "The staff will log his work after practice.")}</div>` : ""}
       ${habit ? `<div class="panel warm"><h2>The habit</h2>${habit}</div>` : ""}</div></div>`;
 }
 function dvReports(d, p) {

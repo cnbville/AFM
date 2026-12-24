@@ -1541,6 +1541,12 @@ pub fn staff_works(neutral: &Week, mental: bool) -> bool {
 /// its schedule for this one and the usual games after; a bowl in later
 /// years when this year has one.
 pub fn work_weeks(w: &World, n: u32) -> Vec<(bool, bool)> {
+    work_calendar(w, n, |_, _, _, _, _| {})
+}
+
+fn work_calendar(
+    w: &World, n: u32, mut visit: impl FnMut(&Frame, Date, &Week, bool, Block),
+) -> Vec<(bool, bool)> {
     let y = w.dates.clone();
     let frames = Frames::new(w, &y);
     let Some(st) = seat_team(w, &frames) else { return vec![(true, true); n as usize] };
@@ -1576,10 +1582,66 @@ pub fn work_weeks(w: &World, n: u32) -> Vec<(bool, bool)> {
             super::plan::neutral(st.tier, s)
         });
         let coaches = books(&frame, m, st.state, st.heat).iter().any(|b| b.coaches);
+        visit(&frame, m, &nk, coaches, block);
         out.push((coaches && staff_works(&nk, false), coaches && staff_works(&nk, true)));
         m = m.add(7);
     }
     out
+}
+
+/// Estimate the value of keeping one priority on the neutral schedule.
+/// Only the calendar and a copy of the player's ledger advance. The
+/// comparison changes no other work and assumes no future injuries.
+pub(crate) fn instruction_projection(
+    w: &World, i: usize, rating: Attr, minutes: f64, years: u32,
+) -> Vec<(f64, f64)> {
+    use crate::open_learning::{FOCUS_MINUTES, FocusWeek};
+    let person = &w.people[i];
+    let p = &person.player;
+    let role = Role::of(p.position, person.last_role);
+    let source = if p.position.is_specialist() { Family::Kicking } else { Family::Technique };
+    let plan = w.training.plan_of(p.id);
+    let amount = (minutes / FOCUS_MINUTES).clamp(0.0, 1.0);
+    let mut history = p.learning.unwrap_or_default();
+    let mut attrs = p.attributes;
+    let mut clock = p.train;
+    let mut year = None;
+    let mut result = Vec::new();
+    let mut blocks = [0; BLOCKS];
+    let start = attrs.get(rating);
+    let _ = work_calendar(w, years.saturating_mul(54), |frame, day, week, coaches, block| {
+        if result.len() >= years as usize { return; }
+        if year != Some(frame.season) {
+            if year.is_some() {
+                result.push((start, attrs.get(rating)));
+                clock = Default::default();
+            }
+            if result.len() >= years as usize { return; }
+            year = Some(frame.season);
+            blocks = frame.weeks();
+        }
+        if history.already_processed(day.0) { return; }
+        let base = cover(&mut clock, &weekly_base(frame, &blocks, block));
+        if !coaches || amount <= 0.0 { return; }
+        let camp = block == Block::Camp;
+        let hurt = w.training.hurt_on(p.id, day).is_some_and(|h| h.from <= day);
+        let restricted = own_week(week, &plan, hurt, false);
+        let mins = |mental| focus_minutes(&restricted, week, &restricted, role, camp, mental, None);
+        let teaching = super::instruction::Instruction::from_week(
+            &restricted, week, role, camp, (mins(false), mins(true)),
+        ).restricted(hurt, false);
+        let mut first = teaching.point(rating);
+        first.attended_fraction *= amount;
+        let lesson = FocusWeek {
+            monday: day.0, covered_share: base[source as usize],
+            first, second: None, verified: &[rating],
+        };
+        let _ = history.settle(&mut attrs, lesson);
+    });
+    if year.is_some() && result.len() < years as usize {
+        result.push((start, attrs.get(rating)));
+    }
+    result
 }
 
 /// What a week's non-contact periods do beyond growth and prep (proposed,
@@ -1889,7 +1951,13 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             crate::development::Focus::two(a, b, m)
         });
         let assignment = open.then(|| {
-            let pair = focus.get(&i).copied().unwrap_or_else(|| (super::instruction::staff_drill(&p.player), None));
+            let pair = focus.get(&i).copied().unwrap_or_else(|| {
+                let staff = w.staff_points_of(id);
+                match staff.first() {
+                    Some(c) => (c.owner(), staff.get(1).map(|other| other.owner())),
+                    None => (super::instruction::staff_drill(&p.player), None),
+                }
+            });
             // A medical status takes precedence on the staff report, but
             // cannot turn a missed voluntary week into attended instruction.
             let away = own_time || absent || pr.status == super::prep::Status::Away
@@ -3136,7 +3204,11 @@ impl World {
     /// player's weakest skill that matters at his position).
     pub fn staff_focus(&self, id: u32) -> Option<Attr> {
         let p = self.people.iter().find(|p| p.player.id == id)?;
-        if self.open_development() { return Some(super::instruction::staff_drill(&p.player)); }
+        if self.open_development() {
+            return Some(self.staff_points_of(id).first().map_or_else(
+                || super::instruction::staff_drill(&p.player), |c| c.owner(),
+            ));
+        }
         let pos = p.player.position;
         let mut best: Option<(Attr, f64)> = None;
         for a in Attr::ALL {

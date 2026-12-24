@@ -59,7 +59,7 @@ impl Instruction {
         self
     }
 
-    fn point(self, skill: Attr) -> FocusPoint {
+    pub(super) fn point(self, skill: Attr) -> FocusPoint {
         use Attr::*;
         let fraction = if !teachable(skill) {
             0.0
