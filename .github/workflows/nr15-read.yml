@@ -14,7 +14,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 -m pip install -q numpy pandas
+          sudo python3 -m pip install -q --break-system-packages numpy pandas
           for s in before after; do
             gh run download 51649882686 -n nr15-$s -D rows-$s
             gunzip rows-$s/*.gz
