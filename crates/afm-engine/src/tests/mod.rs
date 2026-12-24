@@ -228,6 +228,7 @@ mod planned;
 mod play_action_leftovers;
 mod playbook_years;
 mod playing_time_grade;
+mod playoff_pay;
 mod polls;
 mod portal_day;
 mod portal_landings;

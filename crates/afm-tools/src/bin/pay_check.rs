@@ -138,6 +138,19 @@ fn room(w: &World, week: usize) {
 /// The season's pay by weeks on a club, once it is over.
 fn season_pay(w: &World, year: i32, on: &BTreeMap<u32, u32>) {
     println!("\n== the {year} season's pay ==");
+    let shares: Vec<f64> = w
+        .people
+        .iter()
+        .filter_map(|p| p.pro.as_ref()?.seasons.iter().rev().find(|s| s.year == year))
+        .map(|s| f64::from(s.postseason))
+        .filter(|x| *x > 0.0)
+        .collect();
+    println!(
+        "playoff money from the league: {} men, ${:.1}M in all, ${:.0}K the most",
+        shares.len(),
+        shares.iter().sum::<f64>() / 1e6,
+        shares.iter().fold(0.0, |a: f64, b| a.max(*b)) / 1e3
+    );
     println!("weeks on a club   men   paid nothing   middle pay   what the minimum earns in the middle week count");
     let least = money::minimum(year, 0);
     for (a, b) in [(1u32, 4u32), (5, 9), (10, 14), (15, 17), (18, 18)] {
