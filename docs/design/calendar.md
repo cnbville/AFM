@@ -255,6 +255,9 @@ Decisions:
    14. An engagement period before each transfer portal window (talks with contactable players become legal in a set window)
    15. The reasonable-person standard in tampering cases (enforcement charges tampering when a reasonable person would infer it)
 
+   **College, added 2026-12-24** (Cain: "agree on all"; the spring game, `docs/design/spring-game.md`; not built)
+   16. FBS schools may play a spring game against another school (a yearly vote from 2028 that may never pass)
+
    Anything not on this list stays fixed. Adding to it needs Raichel's OK.
 
 ---
