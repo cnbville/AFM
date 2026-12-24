@@ -1044,16 +1044,17 @@ fn official(w: &World, him: Them) -> Leverage {
 /// athletic director, and a case at the program.
 fn compliance(w: &World, him: Them) -> Leverage {
     let mut f = Vec::new();
-    // The NCAA's investigator on your case (infractions lane IF6): their
-    // own staff's rules, and the case is theirs to make.
+    // The NCAA's or the Commission's investigator on your case (infractions
+    // lane IF6): their own staff's rules, and the case is theirs to make.
     if crate::world::infractions::yours::is_investigator(him) {
+        let body = crate::world::infractions::yours::investigator_body(w, him);
         push(
             &mut f,
             Part::Say,
             RULES_BY,
-            "you work for the NCAA's enforcement staff: you answer to its rules, not to him",
+            format!("you work for {body}'s enforcement staff: you answer to its rules, not to him"),
         );
-        return build(him, "the NCAA's case at his program".into(), Decides::Rules, false, f, Frame::Rules);
+        return build(him, format!("{body}'s case at his program"), Decides::Rules, false, f, Frame::Rules);
     }
     push(&mut f, Part::Say, RULES_BY, "you answer to the athletic director and the rules, not to him");
     if let Some(org) = crate::world::infractions::your_org(w) {

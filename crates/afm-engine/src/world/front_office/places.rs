@@ -129,7 +129,7 @@ fn live_race(w: &World, j: usize, i: usize, portal: bool) -> Option<Vec<(usize, 
         let shopping = p.stage == Stage::College && p.cal.portal.is_some_and(|e| !e.on_hold() && e.entered <= w.today);
         return shopping.then(|| super::portal::race(w, i));
     }
-    matches!(standing(p, j), Standing::Open | Standing::CommittedHere | Standing::CommittedElsewhere)
+    matches!(standing(&w.programs, p, j), Standing::Open | Standing::CommittedHere | Standing::CommittedElsewhere)
         .then(|| race_at(w, i))
 }
 

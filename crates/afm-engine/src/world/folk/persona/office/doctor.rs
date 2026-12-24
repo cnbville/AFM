@@ -139,7 +139,7 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
             let wk = est.div_ceil(7);
             format!("about {wk} {}", folk::noun(wk, "week"))
         };
-        words.push(format!("{name} has {what}; the doctors have him out {when}"));
+        words.push(format!("{name} has {what}, and the doctors have him out {when}"));
         words.push(rushed_words(w, id, w.today));
     } else if let Some(d) = c.rushed {
         words.push(format!(
