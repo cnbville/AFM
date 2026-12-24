@@ -179,7 +179,7 @@ screens.compliance_case = async (args) => {
   return `<div class="pad cmpl">${pageHead({ kicker: rich(x.at), title: esc(x.into), goto: gotoFor("compliance_case", args, x) })}${now}${head}
     <div class="cmpl-two"><section class="panel cmpl-p">${cmplHead("Timeline")}${cmplTimeline(x.timeline)}</section>
       <section class="panel cmpl-p">${cmplHead("Your choices", "What you did in it, and the meetings it brought you")}${cmplChoices(x)}</section></div>
-    <section class="panel cmpl-p">${cmplHead("The allegations", x.allegations.decided ? "What was found" : x.record ? "What it charges, and how firm each one is as the school's counsel reads the record" : "What it is looking into")}${cmplAlleged(x)}</section>
+    <section class="panel cmpl-p">${cmplHead("The allegations", x.allegations.decided ? "What was found" : x.allegations.rows.some((r) => r.firm) ? "What it charges, and how firm each one is as the school's counsel reads the record" : "What it is looking into")}${cmplAlleged(x)}</section>
     <section class="panel cmpl-p">${cmplHead("The people")}${cmplPeopleCase(x.people)}</section>
     ${x.factors ? `<section class="panel cmpl-p">${cmplHead("What the decision weighed")}<div class="cmpl-three"><div class="cmpl-side"><h3>For the school</h3>${x.factors.for.length ? `<ul>${x.factors.for.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="cmpl-dim">Nothing</p>'}</div><div class="cmpl-side bad"><h3>Against it</h3>${x.factors.against.length ? `<ul>${x.factors.against.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="cmpl-dim">Nothing</p>'}</div></div></section>` : ""}
     <section class="panel cmpl-p">${cmplHead("The penalties", "Each one and where it lands")}${cmplPenalties(x)}</section></div>`;
@@ -223,7 +223,7 @@ function cmplPeopleCase(p) {
   const you = p.you ? `<div class="cmpl-row"><span><b>You</b><small>Your interview${p.you.when ? `, ${esc(p.you.when)}` : ""}</small></span><span class="cmpl-until">${esc(p.you.said)}</span></div>` : "";
   const ivs = p.interviews.length
     ? `<div class="cmpl-grp"><h3>The interviews</h3>${you}${p.interviews.map((m) => `<div class="cmpl-row"><span><b>${rich(m.who)}</b><small>About ${esc(m.about)}: ${esc(m.part)}${m.inside ? ", still with you" : ", gone from the program"}</small></span><span class="cmpl-until${m.true ? "" : " cmpl-bad"}">${esc(m.said)}</span></div>`).join("")}</div>`
-    : you ? `<div class="cmpl-grp"><h3>The interviews</h3>${you}<p class="cmpl-dim">Your men's answers are in the record from the notice of allegations.</p></div>` : "";
+    : you ? `<div class="cmpl-grp"><h3>The interviews</h3>${you}<p class="cmpl-dim">Your men's answers are in the record once the ${x.forum === "The College Sports Commission" ? "finding" : "notice of allegations"} is in.</p></div>` : "";
   return `<div class="cmpl-men">${across}</div>${inv}${ivs}`;
 }
 
