@@ -132,7 +132,7 @@ pub(crate) struct Bracket {
 }
 
 /// The standard seed order of a bracket of `n` (a power of two): 1 v n, ...
-fn seed_order(n: usize) -> Vec<usize> {
+pub(super) fn seed_order(n: usize) -> Vec<usize> {
     let mut v = vec![1usize];
     while v.len() < n {
         let m = v.len() * 2;
@@ -282,7 +282,9 @@ pub(crate) struct CollegeSeason {
 /// its rivalry series and the academy trophy, so the rosters, stat lines
 /// and polls are let go instead of riding through the whole season. The
 /// games stay (about a megabyte): last season's schedule page reads them
-/// (update 2, lane 6). So does the league pairs' memory (`met`), under one.
+/// (update 2, lane 6). So does the league pairs' memory (`met`), under one,
+/// and the playoff brackets (a few hundred numbers), which the bracket page
+/// and each game's name read (`postseason`).
 pub(crate) fn keep_for_next_year(c: &mut CollegeSeason) {
     c.teams = Vec::new();
     c.coaches = Vec::new();
@@ -292,7 +294,6 @@ pub(crate) fn keep_for_next_year(c: &mut CollegeSeason) {
     c.book = HashMap::new();
     c.out = HashMap::new();
     c.polls = Vec::new();
-    c.brackets = Vec::new();
     c.credited = Vec::new();
     c.awards = Vec::new();
     c.bowl_teams = HashSet::new();
@@ -892,6 +893,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                     .retain(|p| !capped.contains(&p.id) && !super::availability::college_game_bar(w, cs, p.id, date));
                 t.week = week(me);
                 t.league = league_of(w, cs, me);
+                super::qb_job::apply(w, super::stories::TeamKey::College(me as u32), &mut t);
                 // The parts still healing (engine gaps item 17).
                 w.training.mark_weak(&mut t, date);
                 t
@@ -1322,6 +1324,13 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             win_chance(cs.results[home].strength, cs.results[away].strength, COLLEGE_SPREAD, adv)
         };
         super::stories::college_game(w, k, r.as_ref().map(|r| &r.stats), pre);
+        // Who has the quarterback's job after a benching.
+        if let (Some(r), Some(t)) = (&r, &j.teams) {
+            for (side, (prog, team)) in [(home, &t.0), (away, &t.1)].into_iter().enumerate() {
+                let day = super::qb_job::day(&r.stats, side, &|id| team.plays_quarterback(id));
+                super::qb_job::after_game(w, super::stories::TeamKey::College(prog as u32), &day);
+            }
+        }
         // Both rooms feel it, and each man sees where he stands.
         use super::folk::season_mood;
         let game = season_mood::Played {
@@ -1355,6 +1364,9 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
         }
     }
     super::led::played(w, out);
+    let cs = w.college.as_ref().unwrap();
+    let teams: Vec<usize> = idx.iter().flat_map(|&k| [cs.games[k].home, cs.games[k].away]).collect();
+    super::infractions::suspension::played(w, &teams);
     advance_brackets(w);
 }
 
@@ -1442,15 +1454,7 @@ fn rounds_from_final(cs: &CollegeSeason, k: usize) -> u8 {
 /// A playoff game's round, from the rounds left in its bracket.
 fn playoff_round(cs: &CollegeSeason, k: usize) -> Option<&'static str> {
     let b = cs.brackets.iter().find(|b| b.pending.contains(&k))?;
-    let left = b.slots.len().trailing_zeros() as usize;
-    Some(match left {
-        1 => "final",
-        2 => "semifinal",
-        3 => "quarterfinal",
-        l if l >= b.dates.len() => "first round",
-        l if l + 1 == b.dates.len() => "second round",
-        _ => "third round",
-    })
+    Some(super::postseason::round_word(b.slots.len().trailing_zeros() as usize, b.dates.len()))
 }
 
 /// Posts a game's result: loud for marked and big games, a news line otherwise.
@@ -2447,14 +2451,6 @@ pub(crate) fn advance_brackets(w: &mut World) {
             }
             continue;
         }
-        // Rounds the bracket skipped (all byes) don't use a date.
-        let left = b.slots.len().trailing_zeros() as usize;
-        let total = b.dates.len();
-        let date_round = total.saturating_sub(left);
-        let dates = b.dates.get(date_round).cloned().unwrap_or_else(|| vec![w.today.add(7)]);
-        let names = b.names.get(date_round).cloned().unwrap_or_default();
-        let neutral = date_round >= b.neutral_from;
-        let final_round = b.slots.len() == 2;
         let mut gi = 0;
         let chunks: Vec<(Option<usize>, Option<usize>)> = b.slots.chunks(2).map(|c| (c[0], c[1])).collect();
         for (x, y) in chunks {
@@ -2462,23 +2458,16 @@ pub(crate) fn advance_brackets(w: &mut World) {
             // The higher seed hosts until the neutral rounds.
             let (home, away) =
                 if b.seed.get(&x).unwrap_or(&99) <= b.seed.get(&y).unwrap_or(&99) { (x, y) } else { (y, x) };
-            let date = dates[gi % dates.len()];
-            // A state bracket's final is a playoff game by name, never the
-            // division's national title game.
-            let national_final = final_round && !b.state;
-            let kind = if national_final { GameKind::Title } else { GameKind::Playoff((date_round + 1) as u8) };
-            let mut g = Game::new(date, home, away, b.division, kind);
-            g.kickoff = if national_final { (20, 0) } else { (12 + 4 * (gi as u16 % 3), 0) };
-            if b.state {
-                g.name = names.get(gi).copied();
-            } else if neutral {
-                g.name = names.get(gi).copied();
-                g.site = Some(neutral_site(g.name, b.division, cs.year));
-            }
+            // The round's day, name and site, the same the bracket page
+            // shows before the teams are known.
+            let berth = b.berth(b.slots.len(), gi, cs.year);
+            let mut g = Game::new(berth.date.unwrap_or(w.today.add(7)), home, away, b.division, berth.kind);
+            g.kickoff = berth.kickoff;
+            g.name = berth.name;
+            g.site = berth.site;
             new_games.push((bi, g));
             gi += 1;
         }
-        let _ = left;
     }
     for (bi, g) in new_games {
         cs.games.push(g);
@@ -2500,7 +2489,7 @@ pub(crate) fn advance_brackets(w: &mut World) {
 }
 
 /// Where a neutral playoff game is played.
-fn neutral_site(name: Option<&'static str>, division: Division, season: i32) -> Site {
+pub(crate) fn neutral_site(name: Option<&'static str>, division: Division, season: i32) -> Site {
     if let Some(n) = name
         && let Some(b) = BOWLS.iter().find(|b| b.name == n)
     {
@@ -3527,6 +3516,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
     let cs = w.college.as_ref().unwrap();
     let results: Vec<TeamResult> = cs.results.clone();
     let credited = cs.credited.clone();
+    let banned = cs.banned.clone();
     let trouble: Vec<u32> = w.programs.iter().map(|g| super::folk::offfield::incidents(w, &g.roster)).collect();
     for p in 0..w.programs.len() {
         let t = &results[p];
@@ -3560,7 +3550,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
             points: t.points,
             share: None,
             vacated: 0,
-            post: t.post,
+            post: super::program::Post { closed: banned.get(p).copied().unwrap_or(false), ..t.post },
             sides: None,
             rooms: None,
         });
@@ -3712,6 +3702,7 @@ pub(crate) fn finish(w: &mut World) {
     let results = cs.results.clone();
     let credited = cs.credited.clone();
     let title_credited = cs.title_credited.clone();
+    let banned = cs.banned.clone();
     let champions = cs.champions;
     // A losing year or a title, come through together (coach and player
     // bonds, section 6).
@@ -3746,7 +3737,7 @@ pub(crate) fn finish(w: &mut World) {
                 s.strength = t.strength;
                 s.totals = t.totals;
                 s.points = t.points;
-                s.post = t.post;
+                s.post = super::program::Post { closed: banned.get(p).copied().unwrap_or(false), ..t.post };
             }
             if t.conference_title {
                 prog.conference_titles += 1;
@@ -3771,6 +3762,7 @@ pub(crate) fn finish(w: &mut World) {
         for prog in w.programs.iter_mut() {
             prog.sideline = None;
         }
+        super::infractions::suspension::season_over(w, year);
         for (d, champ) in champions.iter().enumerate() {
             let Some(c) = *champ else { continue };
             let division = Division::ALL[d];
@@ -3935,7 +3927,7 @@ fn engine_share(w: &World, snaps: &HashMap<u32, (u32, u32)>, year: i32) -> Vec<O
         .zip(&cs.results)
         .map(|(&e, r)| {
             let all = r.games().max(e);
-            (e > 0 && 2 * e >= all).then(|| all as f64 / e as f64)
+            (e > 0 && 2 * e >= all).then_some(all as f64 / e as f64)
         })
         .collect()
 }
@@ -4348,12 +4340,16 @@ pub(crate) fn playoff_alive(cs: &CollegeSeason, t: usize) -> bool {
 
 /// Whether a team may still play for the title (part D 23): alive in the
 /// playoff, or, before the field is picked, with a conference title game
-/// still to play or ranked close enough to the field to make it.
+/// still to play or ranked close enough to the field to make it. A team whose
+/// postseason a ruling closed has nothing left to play for.
 pub(crate) fn still_contending(cs: &CollegeSeason, t: usize, field: usize) -> bool {
     if playoff_alive(cs, t) {
         return true;
     }
-    if field == 0 || cs.brackets.iter().any(|b| b.division == Division::FBS) {
+    if field == 0
+        || cs.banned.get(t).copied().unwrap_or(false)
+        || cs.brackets.iter().any(|b| b.division == Division::FBS)
+    {
         return false;
     }
     let title_game =
@@ -4649,7 +4645,8 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
         }
         LeanCheck::Bowls => {
             let Some(cs) = w.college.as_ref() else { return };
-            let bowl = cs.bowl_teams.clone();
+            // A bye team plays on too: its first game is set a round later.
+            let bowl: HashSet<usize> = (0..w.programs.len()).filter(|&t| super::postseason::picked(cs, t)).collect();
             for p in w.people.iter_mut() {
                 if p.stage != Stage::College || p.cal.lean <= 0.0 {
                     continue;
@@ -4839,6 +4836,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
         t.players.retain(|p| !capped.contains(&p.id) && !super::availability::college_game_bar(w, cs, p.id, date));
         t.week = week(me);
         t.league = league_of(w, cs, me);
+        super::qb_job::apply(w, super::stories::TeamKey::College(me as u32), &mut t);
         // The parts still healing (engine gaps item 17), as `play_day`.
         w.training.mark_weak(&mut t, date);
         t

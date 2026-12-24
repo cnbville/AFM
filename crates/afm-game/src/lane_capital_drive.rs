@@ -385,7 +385,7 @@ fn view(w: &World) -> Reply {
         "waiting": waiting,
         "office": office,
         "handsOn": x.hands_on,
-        "ad": { "name": ad, "says": says, "fine": fine, "trust": boss::trust_short(trust) },
+        "ad": { "name": ad, "says": says, "fine": fine, "trust": boss::trust_short(trust, boss::fell(w, Team::College(p))) },
         "calls": calls,
     })))
 }

@@ -379,6 +379,7 @@ fn game(w: &mut World, p: usize, d: Date, id: u32, rushes: u32, stunts: u32, pun
         marks: Vec::new(),
         gone: Vec::new(),
         spread: None,
+        neutral: false,
         talks: Default::default(),
         whistle: None,
         mine: None,

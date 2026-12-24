@@ -2005,11 +2005,10 @@ fn given(w: &mut World, d: Date, case: &Case, games: u32, roll: f64) {
     if let Some(k) = c.contract.as_mut()
         && let Some(y) = k.years.iter_mut().find(|y| y.year == year && !y.void)
     {
-        let share = games as f64 / 17.0;
-        y.base *= (1.0 - share).max(0.0);
         y.guaranteed = 0.0;
         y.injury = 0.0;
     }
+    pro::pay::sit_unpaid(w, i, games, d);
     let age = w.people[i].row_age();
     w.people[i].note(format!(
         "Suspended {games} game{} by the NFL at {age} for {}.",

@@ -76,7 +76,7 @@ screens.nextopp = async (a) => {
   title("Next opponent", o.name);
   setColors(o.colors);
   const g = x.game;
-  const when = g ? `${g.home ? "vs" : "at"} · ${esc(g.date || "")}${g.in != null ? (g.in === 0 ? " · today" : ` · in ${g.in} day${g.in === 1 ? "" : "s"}`) : ""}${g.week ? ` · week ${g.week}` : ""}` : "";
+  const when = g ? `${esc(g.at)} · ${esc(g.date || "")}${g.in != null ? (g.in === 0 ? " · today" : ` · in ${g.in} day${g.in === 1 ? "" : "s"}`) : ""}${g.week ? ` · week ${g.week}` : ""}` : "";
   const cell = (c) => (c ? `<b>${esc(c.text)}</b> <small class="muted">${c.rank ? dkOrd(c.rank) : ""}</small> ${dkBar(c.pct)}` : "–");
   const side = (s) => tdPanel(s.name, dkTable(["Number", s.heads[0], s.heads[1], ""], s.rows.map((r) => [dkH(r.key, r.label), cell(r.off), cell(r.def), r.edge === "off" ? `<span class="dk-edge up">${esc(s.heads[0])}</span>` : r.edge === "def" ? `<span class="dk-edge down">${esc(s.heads[1])}</span>` : ""])));
   const sides = (x.sides || []).map(side).join("");
@@ -86,7 +86,7 @@ screens.nextopp = async (a) => {
   const best = (x.players || []).length ? `<section class="panel dt-panel"><h2>Their best men by the numbers <small>two a group, by mean percentile</small></h2>
     ${dkTable(["Player", "Group", "Mean", "Best numbers"], x.players.flatMap((gp) => gp.rows.map((r) => [dkWho(r), esc(gp.group), `${dkOrd(r.mean)}`, (r.best || []).map((b) => `${dkH(b.key, b.label || "")} ${esc(String(b.value ?? ""))} <small class="muted">${dkOrd(b.pct)}</small>`).join(" · ")])))}</section>` : "";
   const tend = x.tendencies ? tdTendencies({ tendencies: x.tendencies, depth: x.depth, level: x.level }) : "";
-  const last = (x.last || []).length ? tdPanel("Their last games", dkTable(["Date", "Opponent", "Score"], x.last.map((r) => [esc(r.date || `week ${r.week}`), `${r.home ? "vs" : "at"} ${dkTeam(r.opp)}`, `<b class="${r.score[0] > r.score[1] ? "td-up" : "td-dn"}">${r.score[0] > r.score[1] ? "W" : r.score[0] < r.score[1] ? "L" : "T"} ${r.score[0]}-${r.score[1]}</b>`]), [], { pin: 2 })) : "";
+  const last = (x.last || []).length ? tdPanel("Their last games", dkTable(["Date", "Opponent", "Score"], x.last.map((r) => [esc(r.date || `week ${r.week}`), `${esc(r.at)} ${dkTeam(r.opp)}`, `<b class="${r.score[0] > r.score[1] ? "td-up" : "td-dn"}">${r.score[0] > r.score[1] ? "W" : r.score[0] < r.score[1] ? "L" : "T"} ${r.score[0]}-${r.score[1]}</b>`]), [], { pin: 2 })) : "";
   const goto = gotoLine([["Game day", "gameday"], ["Their team data", "teamdata", o.ref], ["Your numbers", "yournum"], ["Situations", "situations"]]);
   return `<div class="pad sl dt dk">${pageHead({ kicker: `Data · advance scouting${x.group ? " · " + esc(x.group) : ""}`, title: `${mark(o, 30)} ${esc(o.name)}`, sub: `${when}${when ? " · " : ""}their ${x.year} numbers beside yours`, goto })}
     ${x.error ? stEmpty("", esc(x.error)) : ""}${sides}${aiAskBox(x.ask, ["opponent"], "opp:" + o.name, { wrap: "panel", heading: "Their calls, in your words", sub: "the plays your staff has charted of their games", presets: [{ cmd: "ai_ask", args: { kind: "opponent" }, limit: 400 }] })}<div class="dk-grid">${tilt}${team}</div>${best}${tend ? `<h3 class="dt-h3">Their calls</h3>${tend}` : ""}${last}${dtSource(x.source)}</div>`;
@@ -130,7 +130,7 @@ screens.prospects = async (a) => {
   return `<div class="pad sl dt dk">${pageHead({ kicker: "Data · prospects", title: "Prospects", sub: hs ? "A high school class in the services' order, with the numbers recruiting analysts keep." : `The ${x.draft} draft's prospects by the public board, with their production markers.`, goto })}${tabs("prtab", PR_TABS, tab)}${bar}<section class="panel dt-panel">${body}</section>
     ${dtSource(hs ? "Rankings as the services publish them; game lines from the box scores schools report." : "Production from the stat book; shares against each team's own numbers that season.")}</div>`;
 };
-GOTO.prospects = () => [["Draft and recruiting", "draftdata"], ["Player analytics", "analytics"]];
+GOTO.prospects = () => [["Draft data", "draftclass"], ["Draft and recruiting", "draftdata"], ["Player analytics", "analytics"]];
 document.addEventListener("change", (ev) => {
   const t = ev.target;
   if (!t.dataset) return;

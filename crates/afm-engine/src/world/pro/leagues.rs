@@ -212,12 +212,13 @@ fn pathway(w: &mut World, d: Date) {
         let mut c = ProCareer::new(Some(t), Status::PracticeSquad, year);
         c.ipp = true;
         c.ps_seasons = 1;
-        let deal = super::money::build(
+        let mut deal = super::money::build(
             t,
             super::money::Kind::PracticeSquad,
             year,
-            &super::money::Terms::flat(1, super::money::practice_squad_week(year) * (w.rules.nfl_games as f64 + 1.0)),
+            &super::money::Terms::flat(1, super::pay::squad_season(w, t)),
         );
+        super::pay::in_season(w, &mut deal, w.today);
         c.contract = Some(deal);
         p.pro = Some(Box::new(c));
         w.people.push(p);
@@ -248,12 +249,13 @@ pub(crate) fn outside_signing(w: &mut World, t: usize, pos: Position, rating: f6
     let mut c = ProCareer::new(Some(t), Status::PracticeSquad, year);
     c.ipp = year >= 2017 && matches!(pos, Position::OT | Position::EDGE | Position::RB | Position::LB);
     c.ps_seasons = 1;
-    let deal = super::money::build(
+    let mut deal = super::money::build(
         t,
         super::money::Kind::PracticeSquad,
         year,
-        &super::money::Terms::flat(1, super::money::practice_squad_week(year) * (w.rules.nfl_games as f64 + 1.0)),
+        &super::money::Terms::flat(1, super::pay::squad_season(w, t)),
     );
+    super::pay::in_season(w, &mut deal, w.today);
     c.contract = Some(deal);
     p.pro = Some(Box::new(c));
     w.people.push(p);

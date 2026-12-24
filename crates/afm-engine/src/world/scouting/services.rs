@@ -275,6 +275,12 @@ pub fn class_ranks(w: &World, class_of: i32) -> Option<&ClassRanks> {
 /// .9834, 4 from .8900, 3 from .7970.
 const BANDS: [(u8, f64, f64); 4] = [(5, 1.0, 0.9834), (4, 0.9833, 0.89), (3, 0.8899, 0.797), (2, 0.7969, 0.70)];
 
+/// The composite rating of a recruit known only by his stars: the middle of
+/// his band, and the bottom of the scale for an unrated one.
+pub fn star_rating(stars: u8) -> f64 {
+    BANDS.iter().find(|b| b.0 == stars).map_or(0.70, |b| (b.1 + b.2) / 2.0)
+}
+
 /// The stars a rating on the composite scale stands for.
 fn stars_of(rating: f64) -> u8 {
     BANDS.iter().find(|b| rating >= b.2).map_or(2, |b| b.0)

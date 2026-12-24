@@ -431,6 +431,17 @@
     "T3"
    ]
   },
+  "schedule_runs.json": {
+   "source": "CFBD schedules via sportsdataverse-data releases (https://github.com/sportsdataverse/sportsdataverse-data/releases) (cfb_schedules)",
+   "years": "2014-2025 (no 2020); Week 0 2001-2026",
+   "level": "FBS, FCS, D2, D3",
+   "status": "computed",
+   "holes": "no NAIA or JUCO; earlier files hold too few D2 and D3 games",
+   "script": "scripts/schedule_runs.py",
+   "areas": [
+    "C4"
+   ]
+  },
   "schedule_share.json": {
    "source": "CFBD schedules via sportsdataverse-data releases (https://github.com/sportsdataverse/sportsdataverse-data/releases) (cfb_schedules)",
    "years": "2005-2025 (no 2020)",
@@ -1272,6 +1283,18 @@
    "status": "sourced",
    "holes": "no drives (a floor from touchdowns, field goal tries, punts and giveaways); team lines only where a school's own entries hold its score, which leans to bigger programs; punts only where special teams were entered; no enrollment; one season",
    "script": "scripts/hs_games.py",
+   "areas": [
+    "T3",
+    "G7"
+   ]
+  },
+  "hs_title_runs.json": {
+   "source": "Wikipedia's lists of state high school football champions for Arkansas, Louisiana, Massachusetts, Missouri, Oklahoma and Tennessee, read 2026-12-24",
+   "years": "1996-2025",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "six states, about 51 classes, so one school (Alcoa) is the whole 20-title mark; states that split or merged classes count by their average; a school that changed its name counts twice",
+   "script": "scripts/hs_title_runs.py",
    "areas": [
     "T3",
     "G7"

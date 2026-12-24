@@ -212,6 +212,7 @@ pub fn finish_team(
         sportsmanship: clamp(Rng::new(seed ^ 0x5BD1_E995).normal(10.0, 3.5), 1.0, 20.0),
         nickel: super::roster::nickel_habit(Rng::new(seed ^ 0x2545_F491).normal(0.0, 1.0)),
         dime: Rng::new(seed ^ 0x6C8E_9CF5).normal(0.0, 1.0),
+        tight: Rng::new(seed ^ 0x3A97_E1C5).normal(0.0, 1.0),
         kick_lean: Rng::new(seed ^ 0x1F3D_5B79).normal(0.0, 1.0),
         head: None,
         year: 2026,
