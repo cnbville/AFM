@@ -158,7 +158,8 @@ fn a_new_school_pays_the_old_one_for_a_coach_who_leaves_early() {
     let paid = owed;
     assert!(near(line(&w, q, college::BUYOUTS), paid), "the new school pays");
     assert!(near(line(&w, p, college::BUYOUTS), -paid), "the old school gets it");
-    assert!(w.finance.exits.is_empty() && w.finance.severance.is_empty());
+    // The man who retired to open the seat may still owe his, had he a deal.
+    assert!(deals::standing_exit(&w, c).is_none() && w.finance.severance.is_empty(), "settled the day he moved");
     // For a head job nobody pays.
     w.coaches[c].contract = Some(deal);
     let before = line(&w, p, college::BUYOUTS);
