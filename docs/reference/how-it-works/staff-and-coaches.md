@@ -418,6 +418,7 @@ Built 2026-12-23 (coaching career gap 2; `world/staff/deals.rs`). Sizes proposed
     | The buyout at a power school, 2035-2039 | 0.32 | 0.50 | |
 
   - Why: before, a power school's buyout looked smaller every year after 2024 because the budget grew and the deal didn't, so the athletic director held back less each year. Now it holds at 0.43 to 0.50. In history buyouts were small against the budgets and grew with coaches' pay (0.03 in 1995-1999, 0.13 in 2005-2009, 0.24 in 2010-2014), where the old read had them at 0.3 to 0.5 all along. The history sits at the real rate, so the size of the athletic director's caution stays as it was. FCS and below moved within the noise (their buyouts are small), and the NFL's firings read no buyout.
+  - Power staffs cost about 7% to 11% less a year on the books from 2020 on (2024's average 12.7 million before, 11.5 after): a man on a deal signed two years ago is paid that year's price, where before every deal rose with the market each July.
   - Seen, not from this: after 2026 power schools fire less than they did in 2010-2025 and Group of 5 schools more, in both worlds and both ways of counting money.
 - **Older worlds and saves** (`carry_over`, once, on the first day): the assistants' old deals move onto the coaches at their pay, years and share, college head coaches get exit terms, and what you owed the staff you had let go is paid over the next twelve months.
 - **The coming college sports law** would cap a buyout at one year's base. `deals::limit` is the one place it goes; today it changes nothing.
