@@ -92,6 +92,7 @@ hbAdd({
     ["Potential moves", "Every rating has its own ceiling, and ceilings move: work ethic, coaching, coachability and playing time push them, injuries pull them down. Young players' ceilings move most; from about 27 they stop rising."],
     ["Coaching, playing time and mood", "Good teaching speeds growth and poor teaching can cost him. Coachable players take more from both. Players who play grow more than players who sit, and a happy player a little faster."],
     ["Breakouts, slumps and age", "Some years a player jumps and some years he slips. Speed and quickness fade from about 27, strength in the early 30s, reading the game last."],
+    ["With Open development on", "A switch at the start of a career, off unless you turned it on. Technique and reading the game then have no ceiling: they grow from the coaching minutes a player was there for, on the one or two priorities you set, and a week he misses teaches nothing. His body keeps its limits, and age and injuries still take."],
   ],
   lv: {
     hs: "Bodies and ratings change fastest from 14 to 18. Technique and the mental game grow more slowly in high school than in college.",
