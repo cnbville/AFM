@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        side: [before, after]
+        side: [before]
     runs-on: ubuntu-latest
     timeout-minutes: 340
     defaults:
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.side == 'before' && '9179e714' || github.sha }}
+          ref: ${{ matrix.side == 'before' && '9179e7146c39de744cac07fc67afe307c85ba481' || github.sha }}
       - name: Make room
         run: .github/scripts/make-room.sh
       - uses: dtolnay/rust-toolchain@1.100.1
