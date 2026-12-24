@@ -6,7 +6,7 @@
 //! Usage: `cargo run --release --bin open_class -- [size] [seed]`
 //! (250000 and "open-class").
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use afm_engine::attributes::{Attr, AttributeGroup, Attributes};
 use afm_engine::career::{CohortOptions, CohortResult, watch_cohort};
@@ -27,6 +27,10 @@ struct Row {
     skills: f64,
     body: f64,
     six: [f64; 6],
+    /// How good he is taken to be in his prime (the hidden number of a
+    /// standard class), and how that moved since the year before.
+    prime: f64,
+    moved: Option<f64>,
     /// The age he began at (open careers).
     began: Option<u32>,
 }
@@ -45,6 +49,7 @@ type Rows = BTreeMap<(usize, u32), Vec<Row>>;
 
 fn play(opts: CohortOptions) -> (Rows, CohortResult) {
     let mut rows = Rows::new();
+    let mut last: HashMap<u32, f64> = HashMap::new();
     let result = watch_cohort(opts, &mut |look| {
         let p = look.player;
         let level = match look.level {
@@ -52,12 +57,15 @@ fn play(opts: CohortOptions) -> (Rows, CohortResult) {
             Level::NFL => 2,
             _ => 1,
         };
+        let prime = afm_engine::debug::expected(p);
         rows.entry((level, p.age)).or_default().push(Row {
             position: p.position,
             overall: p.overall(),
             skills: average(p.position, &p.attributes, drilled),
             body: average(p.position, &p.attributes, |a| a.profile().group == AttributeGroup::Physical),
             six: SIX.map(|a| p.attributes.get(a)),
+            prime,
+            moved: last.insert(p.id, prime).map(|before| prime - before),
             began: p.learning.map(|l| l.past()).filter(|x| x.known()).map(|x| x.began()),
         });
     });
@@ -133,6 +141,20 @@ fn ages(arms: &[(&str, Rows, CohortResult)]) {
     }
 }
 
+/// What everybody expects of the men of each age, and how that moved in a
+/// year for the same men: a forecast that is right on average stays put.
+fn expected(arms: &[(&str, Rows, CohortResult)]) {
+    println!("\nIn his prime (expected, a year's move for the same men)\nlevel age class    expected  moved");
+    for k in arms[0].1.keys().filter(|k| arms[0].1[k].len() >= 200) {
+        for (name, rows, _) in arms {
+            let Some(rows) = rows.get(k) else { continue };
+            let moved: Vec<f64> = rows.iter().filter_map(|r| r.moved).collect();
+            let moved = if moved.is_empty() { String::new() } else { format!("{:+.2}", mean(&moved)) };
+            println!("{:<7} {:>2} {name:<8} {:8.2} {moved:>6}", LEVELS[k.0], k.1, mean(&column(rows, |r| r.prime)));
+        }
+    }
+}
+
 /// How many of each age are as good as the standard class's best 1 in 100
 /// and 1 in 1,000, over everyone there.
 fn best(standard: &Rows, open: &Rows) {
@@ -201,6 +223,7 @@ fn main() {
     let open = play(CohortOptions::new(size, seed).open());
     let arms = [("standard", standard.0, standard.1), ("open", open.0, open.1)];
     ages(&arms);
+    expected(&arms);
     best(&arms[0].1, &arms[1].1);
     positions(&arms);
     began(&arms[1].1);

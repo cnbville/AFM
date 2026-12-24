@@ -169,6 +169,7 @@ fn the_training_room_on_monday() {
     for (k, &i) in roster.iter().take(4).enumerate() {
         let p = &mut w.people[i].player;
         p.learning.get_or_insert_default();
+        year(p, Level::NFL, PlayingTime::Rotation);
         p.attributes.set(Attr::Toughness, 50.0);
         for row in &mut p.history {
             row.events = Default::default();

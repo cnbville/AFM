@@ -76,10 +76,10 @@ fn what_anyone_can_see_moves_it() {
     let works = of(&|id| {
         let mut p = opened(senior(id), 14.0, PlayingTime::Rotation);
         let usual = worth(natural(&p.personality, Tier::College));
-        p.learning.as_mut().unwrap().keep_own(usual * worth(2.0));
+        p.learning.as_mut().unwrap().keep_own(usual * worth(2f64.ln()));
         ahead_of(&p)
     });
-    assert!((1.05..1.35).contains(&(works / typical)), "{works:.2} of {typical:.2}");
+    assert!((1.1..1.5).contains(&(works / typical)), "{works:.2} of {typical:.2}");
     // The same ratings four years later have less ahead of them.
     let older = of(&|id| {
         let mut p = opened(senior(id), 14.0, PlayingTime::Rotation);
@@ -146,7 +146,8 @@ fn it_holds_steady_through_a_year() {
     let men: Vec<Player> = (0..300).map(senior).collect();
     let read = |men: &[Player]| mean(men.iter().map(|p| p.outlook()));
     let before = read(&men);
-    let mut men: Vec<Player> = men.into_iter().map(|p| opened(p, 14.0, PlayingTime::Rotation)).collect();
+    // The typical freshman sits.
+    let mut men: Vec<Player> = men.into_iter().map(|p| opened(p, 14.0, PlayingTime::Backup)).collect();
     let open = read(&men);
     for p in &mut men {
         close_year(p, None);

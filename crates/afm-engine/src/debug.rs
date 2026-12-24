@@ -27,6 +27,13 @@ pub fn original_potential(p: &Player) -> f64 {
     p.original_potential
 }
 
+/// How good he is taken to be in his prime at his own position, before
+/// anybody misreads it: his ceilings in a standard career, the forecast in
+/// an open one (`outlook`).
+pub fn expected(p: &Player) -> f64 {
+    p.outlook()
+}
+
 /// True potential at the end of a season.
 pub fn season_potential(s: &SeasonRecord) -> f64 {
     s.potential

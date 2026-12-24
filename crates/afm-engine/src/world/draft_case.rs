@@ -101,7 +101,7 @@ mod tests {
             p.cal.draft_read = Some(DraftRead { grade, score: grade, round: 1, film, made, room, tests: 0.0 });
         }
         let star = of(&w, men[0]).unwrap();
-        assert_eq!((star.year, star.position), (2037, Position::WR));
+        assert_eq!((star.year, star.position), (super::super::scouting::public::draft_year(&w), Position::WR));
         assert_eq!((star.place, star.class, star.at_spot, star.spot), (1, 3, 1, 3));
         assert_eq!((star.film, star.made, star.room), (2, Some(1), 2));
         assert_eq!(star.on_film, 2, "his season lifts him over the best film");

@@ -718,7 +718,8 @@ mod tests {
             let after = lesson(55.0, 1.0, &[a], Some(a));
             let expected = match a {
                 _ if protected.contains(&a) => 55.0,
-                Motor | Toughness | Competitiveness | Physicality => 55.4,
+                // Nobody can drill these: he has to go through something.
+                Composure | Toughness | Discipline | Motor | Competitiveness | Physicality => 55.0,
                 _ => 56.0,
             };
             assert!((after.get(a) - expected).abs() < 1e-4, "{a:?}");

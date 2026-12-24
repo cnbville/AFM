@@ -75,7 +75,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 
 | Rating | What moves it | A typical FBS year through 19 |
 | --- | --- | --- |
-| Composure | Snaps in a one-score fourth quarter and in playoffs and bowls, the first ones most | 1.3 points |
+| Composure | Snaps in a one-score fourth quarter and in playoffs and bowls, the first ones most | 1.7 points |
 | Toughness | Practice in pads, games, playing hurt, coming back from four weeks out or more; a second big injury (eight weeks) takes 1.5 | 1.9 |
 | Discipline | Growing up, his head coach's rules, what follows a flag or a broken rule | 3.3 |
 | Motor | Conditioning and hard practices, the strongest voice in his room | 1.9 |

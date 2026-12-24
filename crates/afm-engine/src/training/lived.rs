@@ -37,7 +37,8 @@ pub fn usual_year(a: Attr) -> f64 {
     match a {
         Attr::Discipline => 3.3,
         Attr::Motor | Attr::Toughness | Attr::Physicality => 1.9,
-        Attr::Composure | Attr::Competitiveness => 1.3,
+        Attr::Composure => 1.7,
+        Attr::Competitiveness => 1.3,
         _ => 0.0,
     }
 }
