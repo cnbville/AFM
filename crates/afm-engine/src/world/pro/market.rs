@@ -3564,12 +3564,10 @@ pub(crate) fn settle_incentives(w: &mut World) {
             }
         }
         if !earned.is_empty()
-            && let Some(c) = w.people[i].pro.as_mut()
+            && let Some(k) = w.people[i].pro.as_mut().and_then(|c| c.contract.as_mut())
         {
-            if let Some(k) = c.contract.as_mut() {
-                for (j, met) in earned {
-                    k.clauses[j].earned = Some(met);
-                }
+            for (j, met) in earned {
+                k.clauses[j].earned = Some(met);
             }
         }
         super::pay::book(w, i, t, paid);

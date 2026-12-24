@@ -77,7 +77,7 @@ pub use truth::{Lie, Live, Stated, Truth};
 
 use crate::calendar::Date;
 use crate::player::Trait;
-use crate::world::folk::{Team, facts};
+use crate::world::folk::{Team, facts, mate_pay};
 use crate::world::seat::SeatGame;
 use crate::world::{Stage, World};
 use std::cell::OnceCell;
@@ -102,6 +102,7 @@ pub(crate) struct Reader<'a> {
     games: OnceCell<(Team, Games)>,
     rates: OnceCell<HashMap<u32, f64>>,
     joined: OnceCell<(usize, Joined)>,
+    mates: OnceCell<HashMap<usize, mate_pay::Heard>>,
     // The NIL medians worked out once for the whole sheet (SP7): the
     // going rates and the money points read them many times.
     _kept: crate::world::NilKept<'a>,
@@ -115,6 +116,7 @@ impl<'a> Reader<'a> {
             games: OnceCell::new(),
             rates: OnceCell::new(),
             joined: OnceCell::new(),
+            mates: OnceCell::new(),
             _kept: crate::world::NilKept::new(w),
         }
     }
@@ -157,27 +159,35 @@ impl<'a> Reader<'a> {
             .copied()
     }
 
+    /// The teammate whose pay bothers a man on your team, as he heard it
+    /// (`mate_pay`).
+    pub fn mate(&self, i: usize) -> Option<&mate_pay::Heard> {
+        self.mates.get_or_init(|| Team::seat(self.w).map_or_else(HashMap::new, |t| mate_pay::room(self.w, t))).get(&i)
+    }
+
     /// Who committed to a program or signed with it in the last month:
-    /// (his place in the people, the day, whether he signed). One pass
-    /// over the world, kept for the program asked first.
+    /// (his place in the people, the day, whether he signed), in the
+    /// people list's order, kept for the program asked first. It asks the
+    /// men with a move dated in that month (`World::kept_days`), or
+    /// everyone when that list isn't ready.
     pub fn joined(&self, prog: usize) -> Vec<(usize, Date, bool)> {
-        let scan = |prog: usize| -> Vec<(usize, Date, bool)> {
+        let one = |i: usize| -> Option<(usize, Date, bool)> {
+            let p = &self.w.people[i];
             let fresh = |d: Date| (0..=kinds::NEWS_DAYS).contains(&d.days_to(self.today));
-            self.w
-                .people
-                .iter()
-                .enumerate()
-                .filter_map(|(i, p)| {
-                    if let Some(s) = p.cal.signed.filter(|s| s.program == prog && !s.walk_on) {
-                        return fresh(s.date).then_some((i, s.date, true));
-                    }
-                    let (j, day, walk_on) = p.cal.commit?;
-                    (j == prog && !walk_on && fresh(day)).then_some((i, day, false))
-                })
-                .collect()
+            if let Some(s) = p.cal.signed.filter(|s| s.program == prog && !s.walk_on) {
+                return fresh(s.date).then_some((i, s.date, true));
+            }
+            let (j, day, walk_on) = p.cal.commit?;
+            (j == prog && !walk_on && fresh(day)).then_some((i, day, false))
         };
-        let (p, v) = self.joined.get_or_init(|| (prog, scan(prog)));
-        if *p == prog { v.clone() } else { scan(prog) }
+        let scan = || -> Joined {
+            match self.w.kept_days(self.today.add(-kinds::NEWS_DAYS), self.today) {
+                Some(men) => men.into_iter().filter_map(one).collect(),
+                None => (0..self.w.people.len()).filter_map(one).collect(),
+            }
+        };
+        let (p, v) = self.joined.get_or_init(|| (prog, scan()));
+        if *p == prog { v.clone() } else { scan() }
     }
 
     /// What one of your college players is paid as he knows it: your deals

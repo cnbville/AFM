@@ -1157,7 +1157,7 @@ I'll take that, Coach. You've got my word back.
 You said it, so I'm holding you to it, {coach}.
 That's all I wanted to hear from you today.
 Thank you, {coach}. I'll keep my head down and work.
-You're saying I stay at my spot? Good. I needed that.
+You're saying that's my spot? Good. I needed that.
 I appreciate you being straight with me, {coach}.
 I won't let you down, {coach}. You have my word too.
 Wow, okay. That means a lot coming from you, {coach}.
