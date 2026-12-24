@@ -1409,6 +1409,8 @@ fn side(w: &World, k: u8, fr: usize, year: i32) -> Option<Side> {
     } else {
         t.order = mine;
     }
+    // The man who took the quarterback's job after a benching.
+    crate::world::qb_job::apply(w, crate::world::stories::TeamKey::Other(fr as u16), &mut t);
     // Your club takes your week and your plan, as at every level.
     if yours {
         crate::training::seat::sit_hurt(w, &mut t);
@@ -1848,6 +1850,11 @@ fn play_week(w: &mut World, d: Date, li: usize, f: &Format) {
         if let Some(r) = r {
             let (Some(Some(sh)), Some(Some(sa))) = (sides.get(&h), sides.get(&a)) else { continue };
             record(w, k, [h, a], &r, [&sh.who, &sa.who]);
+            // Who has the quarterback's job after a benching.
+            for (side, (fr, s)) in [(h, sh), (a, sa)].into_iter().enumerate() {
+                let day = crate::world::qb_job::day(&r.stats, side, &|id| s.team.plays_quarterback(id));
+                crate::world::qb_job::after_game(w, crate::world::stories::TeamKey::Other(fr), &day);
+            }
             let teams = [h as usize, a as usize];
             if w.logging() {
                 log_game(w, (k, year, wk, round, neutral, d), teams, &r, [&sh.team, &sa.team]);
@@ -2363,6 +2370,21 @@ pub fn season_games(w: &World, fr: usize) -> Vec<ClubGame> {
         }
     }
     v
+}
+
+/// Whether these franchises' game that day is their league's title game,
+/// which is played at a neutral site.
+pub(crate) fn title_on(w: &World, teams: [usize; 2], date: Date) -> bool {
+    let k = league_of(teams[0]);
+    let Some(f) = format(k, w.year) else { return false };
+    let Some(live) = w.others.live.iter().find(|l| l.league == k && l.year == w.year) else { return false };
+    let ours = |h: u16, a: u16| [h as usize, a as usize] == teams || [a as usize, h as usize] == teams;
+    let day = |week: u32| f.start.add(7 * week as i32) == date;
+    if live.done {
+        return live.games.iter().rfind(|g| g.round > 0).is_some_and(|g| ours(g.home, g.away) && day(g.week.into()));
+    }
+    // Set and waiting on its day.
+    day(live.week.into()) && last_round(&f, live) && next_pairs(live, &f).into_iter().any(|(h, a)| ours(h, a))
 }
 
 /// A franchise's line in its league's table: this year's season while it

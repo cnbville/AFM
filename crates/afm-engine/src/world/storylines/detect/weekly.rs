@@ -2292,36 +2292,11 @@ fn class_race(w: &mut World, y: &crate::calendar::YearDates) {
     tell(w, s);
 }
 
-/// The FBS classes signing next, best first: each commitment's stars on
-/// the services' points, the deeper players counting less (the 247 shape).
+/// The FBS classes signing next, best first, as the services rank them.
 pub(crate) fn class_scores(w: &World) -> Vec<(f64, usize)> {
-    let sign_year = crate::world::recruiting::next_class(w);
-    let mut by: std::collections::BTreeMap<usize, Vec<f64>> = Default::default();
-    for p in &w.people {
-        if p.stage != Stage::HighSchool || p.class_of != sign_year {
-            continue;
-        }
-        let Some((j, _, walk_on)) = p.cal.commit else { continue };
-        if walk_on || w.programs.get(j).is_none_or(|g| g.division != Division::FBS) {
-            continue;
-        }
-        by.entry(j).or_default().push(match p.stars {
-            5 => 99.0,
-            4 => 92.0,
-            3 => 85.0,
-            2 => 78.0,
-            _ => 70.0,
-        });
-    }
-    let mut scores: Vec<(f64, usize)> = by
-        .into_iter()
-        .map(|(j, mut v)| {
-            v.sort_by(|a, b| b.total_cmp(a));
-            (v.iter().enumerate().map(|(n, r)| r * (-((n as f64).powi(2)) / 200.0).exp()).sum(), j)
-        })
-        .collect();
-    scores.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    scores
+    let mut v = crate::world::class_rank::scores(w, crate::world::recruiting::next_class(w));
+    v.retain(|x| w.programs[x.1].division == Division::FBS);
+    v
 }
 
 /// Two desks with different first picks.

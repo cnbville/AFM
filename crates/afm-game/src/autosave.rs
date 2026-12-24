@@ -53,7 +53,7 @@ use std::{io::Read, io::Write, os::unix::net::UnixStream};
 
 use serde_json::{Value, json};
 
-use crate::{Game, Reply, depth_plan, notebook, setup, tallies, world_log};
+use crate::{Game, Reply, depth_plan, lane_faces, notebook, setup, tallies, world_log};
 
 /// How long a career plays between autosaves.
 pub const EVERY: Duration = Duration::from_secs(600);
@@ -155,9 +155,12 @@ pub fn plays_days(cmd: &str) -> bool {
 /// Commands that change nothing and so don't count as play.
 fn is_idle_call(cmd: &str) -> bool {
     cmd.starts_with("autosave_")
+        // Portraits are kept outside the save (`lane_portraits`).
+        || cmd.starts_with("portraits")
         || matches!(
             cmd,
-            "hello"
+            "portrait"
+                | "hello"
                 | "library"
                 | "career_saves"
                 | "job"
@@ -324,6 +327,7 @@ fn start(g: &mut Game, path: &Path) -> Result<(), String> {
         world_log::on_save(w, path);
         tallies::on_save(w, path);
     }
+    lane_faces::on_autosave(g, path);
     notebook::on_autosave(&g.home, from.as_deref(), path);
     depth_plan::on_autosave(&g.home, from.as_deref(), path);
 

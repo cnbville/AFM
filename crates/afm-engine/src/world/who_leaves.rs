@@ -175,7 +175,7 @@ fn read(w: &World) -> Leaves {
                 sums[k][r].1 += 1.0;
             }
         }
-        sums.map(|k| k.map(|(sum, n)| (n > 0.0).then(|| sum / n)))
+        sums.map(|k| k.map(|(sum, n)| (n > 0.0).then_some(sum / n)))
     };
     let mean = shares(&|_, p| p);
     // How many of each role leave: this season's once its roles are set, and

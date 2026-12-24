@@ -7,6 +7,7 @@ use afm_engine::calendar::Level as Cal;
 use afm_engine::game::guide::{self, BaseFront, Firm, Guidelines, Pace, Want};
 use afm_engine::game::playbook::Personnel;
 use afm_engine::game::{OffScheme, PlayType};
+use afm_engine::player::Level as PlayerLevel;
 use afm_engine::world::World;
 use afm_engine::world::folk::coach_key;
 use afm_engine::world::plans;
@@ -129,7 +130,7 @@ fn measure(key: &str, g: &afm_engine::world::seat::SeatGame, side: usize, pick: 
     let plays = g.stats.plays.iter().filter(|r| !r.nullified && is_snap(r.kind));
     let ours = |r: &&afm_engine::game::PlayRecord| r.offense == side;
     let theirs = |r: &&afm_engine::game::PlayRecord| r.offense != side;
-    let share = |n: usize, d: usize| (d >= 6).then(|| n as f64 / d as f64);
+    let share = |n: usize, d: usize| (d >= 6).then_some(n as f64 / d as f64);
     match key {
         "front" => {
             let v: Vec<_> = plays.filter(theirs).filter(|r| r.dpers > 0).collect();
@@ -466,19 +467,21 @@ pub(super) fn view(w: &World) -> Reply {
                     }
                 }
             }
-            (d >= 60).then(|| n as f64 / d as f64)
+            (d >= 60).then_some(n as f64 / d as f64)
         };
         let own_p = PERSONNEL
             .iter()
             .copied()
             .max_by(|a, b| season_share(*a).unwrap_or(0.0).total_cmp(&season_share(*b).unwrap_or(0.0)))
             .filter(|p| season_share(*p).is_some())
-            .unwrap_or(match st.off_scheme {
-                OffScheme::AirRaid => Personnel::P10,
-                OffScheme::PowerGap | OffScheme::WingT => Personnel::P21,
-                OffScheme::WideZone => Personnel::P12,
-                _ => Personnel::P11,
-            });
+            .unwrap_or(afm_engine::game::groups::base_group(
+                st.off_scheme,
+                match s.level {
+                    Cal::Nfl | Cal::Other => PlayerLevel::NFL,
+                    Cal::HighSchool => PlayerLevel::HS,
+                    _ => PlayerLevel::FBS,
+                },
+            ));
         let pick = g.personnel.to.unwrap_or(own_p);
         let own_share = season_share(pick).unwrap_or(if pick == own_p { 0.55 } else { 0.15 });
         let k = g.personnel.pull().map_or(0.0, |x| x.1);

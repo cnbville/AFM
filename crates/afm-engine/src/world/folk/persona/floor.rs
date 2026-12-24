@@ -533,13 +533,13 @@ pub fn shared(w: &World, room: &Room) -> Vec<Shared> {
     // man asks it with that coach in the room (GM5): at the board of a
     // small room it waits for your office; along the wall of a full one it
     // is the room's question about the staff as a whole.
-    let here: Vec<usize> = crowd::staff(room).collect();
+    let here: Vec<Them> = crowd::staff(room).collect();
     let big = crowd::big(room);
     for (c, role) in folk::facts::assistants(w, team) {
         if talk::stakes::holdover(w, c) != Some(Holdover::OnTheLine) {
             continue;
         }
-        let in_room = here.contains(&c);
+        let in_room = here.contains(&Them::Coach(c));
         if in_room && !big {
             continue;
         }
@@ -646,7 +646,7 @@ fn takeover_fresh(w: &World, team: Team) -> Option<f32> {
         return None;
     }
     let days = t.started?.days_to(w.today);
-    (0..=YOU_DAYS).contains(&days).then(|| 1.0 - 0.5 * days as f32 / YOU_DAYS as f32)
+    (0..=YOU_DAYS).contains(&days).then_some(1.0 - 0.5 * days as f32 / YOU_DAYS as f32)
 }
 
 /// Who stands up to ask, and what (item 1): the man and question with the

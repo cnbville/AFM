@@ -369,6 +369,7 @@ fn pay_report(w: &World) {
         "\n== Coach pay by conference (real 2024 head coaches, USA Today, partly from memory: SEC 7.5, Big Ten 6.9, Big 12 5.0, ACC 5.0, American 2.3, Mountain West 1.6, Sun Belt 1.0, Conference USA 0.9, MAC 0.8 millions)"
     );
     let idx = afm_engine::world::finance::data::college_index(w.year);
+    let coaches = afm_engine::world::finance::data::coach_index(w.year);
     let mut rows: std::collections::BTreeMap<String, Vec<[f64; 6]>> = Default::default();
     for (p, prog) in w.programs.iter().enumerate() {
         if !prog.plays(w.year) {
@@ -384,13 +385,13 @@ fn pay_report(w: &World) {
                 continue;
             }
             match j.role {
-                Role::HeadCoach => r[1] = pay_now(w, c),
+                Role::HeadCoach => r[1] = pay_now(w, c) / coaches,
                 Role::OffensiveCoordinator | Role::DefensiveCoordinator => {
-                    r[2] += pay_now(w, c);
+                    r[2] += pay_now(w, c) / coaches;
                     nc += 1.0;
                 }
                 Role::PositionCoach(_) => {
-                    r[3] += pay_now(w, c);
+                    r[3] += pay_now(w, c) / coaches;
                     np += 1.0;
                 }
             }

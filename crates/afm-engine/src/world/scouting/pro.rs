@@ -411,8 +411,11 @@ pub(crate) fn minicamp_tryouts(w: &mut World, unsigned: &[usize], boards: &[Boar
     }
     let year = w.year;
     let teams = crate::world::franchise::active_teams_in(w, year);
+    let limit = w.rules.nfl_offseason as usize;
+    let full =
+        |w: &World, t: usize| w.clubs[t].roster.len() >= limit && !crate::world::front_office::roster_lifted(w, t);
     for &t in &teams {
-        if t >= boards.len() {
+        if t >= boards.len() || full(w, t) {
             continue;
         }
         let mut list: Vec<(f64, usize)> = unsigned
@@ -437,6 +440,9 @@ pub(crate) fn minicamp_tryouts(w: &mut World, unsigned: &[usize], boards: &[Boar
         let ov = w.people[i].player.overall();
         let mut signed = None;
         for &t in &clubs {
+            if full(w, t) {
+                continue;
+            }
             let p = 0.08 + 0.01 * (ov - 50.0).clamp(0.0, 10.0);
             if key_uniform(0x3C17 ^ (t as u64) << 24 ^ year as u64, id as u64) < p {
                 signed = Some(t);

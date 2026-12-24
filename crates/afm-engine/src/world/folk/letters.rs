@@ -117,11 +117,9 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
                 return;
             }
             let b = super::boss::boss(w, team);
-            (
-                if nfl { Head::Club } else { Head::School },
-                b.name.clone(),
-                b.title.clone(),
-                s.title.clone(),
+            let body = if super::boss_moments::ours(s) {
+                super::boss_moments::letter(w, s, &when)
+            } else {
                 vec![format!(
                     "Coach, {} I'd like to sit down{when}. {}",
                     match s.c {
@@ -131,7 +129,14 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
                         _ => "before the season gets away from us",
                     },
                     if s.place.is_empty() { "My office.".to_string() } else { format!("{}.", s.place) }
-                )],
+                )]
+            };
+            (
+                if nfl { Head::Club } else { Head::School },
+                b.name.clone(),
+                b.title.clone(),
+                s.title.clone(),
+                body,
                 JOB,
             )
         }
