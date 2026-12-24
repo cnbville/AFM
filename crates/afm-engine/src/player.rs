@@ -682,6 +682,9 @@ pub struct Player {
     /// each limit's own part. Hidden: staffs see only words.
     #[serde(default)]
     pub prog: crate::progression::Prog,
+    /// Travels with the athlete across transfers and training-year resets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub learning: Option<crate::open_learning::FocusHistory>,
 }
 
 /// Hidden game-day traits on Football Manager's 1-20 scale (section 3). The
@@ -873,6 +876,7 @@ pub fn generate_prospect(rng: &mut Rng, opts: ProspectOptions) -> Player {
         game: GameTraits::for_id(id),
         tend,
         train: Default::default(),
+        learning: None,
         grow: 0.0,
         craft: Default::default(),
         prog: Default::default(),

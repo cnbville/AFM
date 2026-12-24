@@ -102,7 +102,8 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "player_dev_project" => (|| {
             let w = game.wm()?;
             let id = id()?;
-            let code = args.get("code").and_then(Value::as_u64).ok_or("Missing focus.")? as u8;
+            let code = args.get("code").and_then(Value::as_u64).ok_or("Missing focus.")?;
+            let code = u8::try_from(code).map_err(|_| "No such focus.")?;
             let i = person_index(w, id).ok_or("No such player.")?;
             let t = mine(w).ok_or("You have no team.")?;
             if !roster_people(w, t).contains(&i) {
@@ -594,20 +595,128 @@ pub(crate) fn teacher(w: &World, t: TeamRef, i: usize) -> Value {
     })
 }
 
-fn focus_options(pos: Position) -> Vec<Value> {
+fn focus_options(pos: Position, open: bool) -> Vec<Value> {
     let mut opts: Vec<(f64, Attr)> =
         Attr::ALL.iter().map(|&a| (afm_engine::positions::weight(pos, a), a)).filter(|x| x.0 > 0.0).collect();
     opts.sort_by(|a, b| b.0.total_cmp(&a.0));
-    opts.iter().take(16).map(|(_, a)| json!({ "key": a.key(), "label": a.label(), "code": a.index() })).collect()
+    // Keep the familiar shortlist in its original order. In an open career
+    // also offer every remaining relevant teachable skill, plus the same
+    // film rating the coaches use during a player's missed practice.
+    if open && !opts.iter().any(|&(_, a)| a == Attr::PlayRecognition) {
+        opts.push((0.0, Attr::PlayRecognition));
+    }
+    opts.into_iter().enumerate()
+        .filter(|&(rank, (_, a))| rank < 16 || open && afm_engine::open_learning::teachable(a))
+        .map(|(_, (_, a))| json!({ "key": a.key(), "label": a.label(), "code": a.index() })).collect()
 }
 
-fn plan_json(w: &World, id: u32, pos: Position) -> Value {
+#[test]
+fn open_development_focus_options_cover_each_position() {
+    use Attr::*;
+    for pos in Position::ALL {
+        let field = match pos {
+            Position::QB => QuickRelease,
+            Position::RB => BallSecurity,
+            Position::WR => RouteRunning,
+            Position::TE => Catching,
+            Position::OT => PassBlocking,
+            Position::IOL => HandUse,
+            Position::EDGE => FinesseRush,
+            Position::DT => BlockShedding,
+            Position::LB => Tackling,
+            Position::CB => ManCoverage,
+            Position::S => ZoneCoverage,
+            Position::K => LongKickAccuracy,
+            Position::P => PuntPlacement,
+            Position::LS => LongSnapping,
+        };
+        let legacy = focus_options(pos, false);
+        let options = focus_options(pos, true);
+        assert!(legacy.len() <= 16 && options.starts_with(&legacy));
+        let check = |a: Attr| {
+            assert_eq!(options.iter().filter(|o| o["code"] == json!(a.index())).count(), 1,
+                "{} needs one {} choice", pos.name(), a.label());
+        };
+        check(field);
+        check(PlayRecognition);
+        if pos == Position::WR { check(Release); }
+    }
+}
+
+/// A single total per rating. Replacement minutes are part of that total.
+/// The player view exposes time and the date, never raw skill changes.
+fn instruction_json(r: &afm_engine::training::instruction::Receipt) -> Value {
+    let mut totals: Vec<(Attr, u16, u16)> = Vec::new();
+    for (items, replacement) in [(&r.assignments, false), (&r.replacements, true)] {
+        for &(skill, minutes) in items {
+            let Some(a) = skill else { continue };
+            let n = u16::from(minutes);
+            let extra = if replacement { n } else { 0 };
+            if let Some(row) = totals.iter_mut().find(|row| row.0 == a) {
+                row.1 += n;
+                row.2 += extra;
+            } else {
+                totals.push((a, n, extra));
+            }
+        }
+    }
+    let work = totals.into_iter().map(|(a, minutes, extra)| {
+        let mut item = json!({"label":a.label(), "minutes":minutes});
+        if extra != 0 { item["reassigned"] = json!(extra); }
+        item
+    }).collect::<Vec<_>>();
+    json!({"date": date_text(Date(r.monday)), "work": work})
+}
+
+#[test]
+fn open_development_work_log_separates_reassigned_minutes() {
+    let mut r = afm_engine::training::instruction::Receipt {
+        monday: Date::ymd(2026, 9, 7).0,
+        id: 8,
+        assignments: [(Some(Attr::FinesseRush), 0), (Some(Attr::PlayRecognition), 15)],
+        replacements: [(Some(Attr::PlayRecognition), 15), (Some(Attr::Strength), 15)],
+    };
+    let work = instruction_json(&r);
+    assert_eq!(work["work"], json!([
+        {"label":Attr::FinesseRush.label(), "minutes":0},
+        {"label":Attr::PlayRecognition.label(), "minutes":30, "reassigned":15},
+        {"label":Attr::Strength.label(), "minutes":15, "reassigned":15}
+    ]));
+    r.replacements = [(None, 0); 2];
+    let regular = instruction_json(&r);
+    assert_eq!(regular["work"].as_array().unwrap().len(), 2);
+    assert_eq!(regular["work"][1], json!({"label":Attr::PlayRecognition.label(), "minutes":15}));
+}
+
+fn plan_json(w: &World, id: u32, pos: Position, tr: &afm_engine::training::Train) -> Value {
+    // The position that opened this training year determines its weekly work.
+    let at = if tr.pending() { tr.position() } else { pos };
+    let weekly_strength = [Attr::Strength, Attr::LowerBody].into_iter()
+        .any(|a| afm_engine::training::defers(at, a));
     let plan = w.training.plan_of(id);
-    let focus = w.focus_of(id);
+    let points = w.points_of(id);
+    let focus = points.first().map(|pt| pt.rating());
+    // The roster shortcut replaces just the first point. If it is cleared
+    // the second one moves up, so the menu needs its actual name and key.
+    let first_tool = points.first().filter(|_| w.open_development())
+        .and_then(|pt| pt.craft()).map(|tool| tool.name());
+    let second = points.get(1).filter(|_| w.open_development()).map(|pt| {
+        let label = pt.craft().map_or_else(|| pt.rating().label(), |tool| tool.name());
+        json!({"key": pt.rating().key(), "label": label})
+    });
     let staff = w.staff_focus(id);
+    let session = w.career.as_ref().filter(|c| c.open_development)
+        .and_then(|c| c.open_sessions.iter().find(|r| r.id == id))
+        .map(instruction_json);
     json!({
+        "open_development": w.open_development(),
+        "instruction": session,
+        "weekly_strength": weekly_strength,
+        "recovery": plan.recovery,
         "focus": focus.map(|a| a.key()),
-        "focus_label": focus.or(staff).map(|a| a.label()),
+        "focus_tool": first_tool,
+        "second_focus": second,
+        "focus_label": first_tool.or_else(|| focus.or(staff).map(|a| a.label())),
         "focus_by": if focus.is_some() { "you" } else { "staff" },
         "staff_focus": staff.map(|a| a.label()),
         "habit": plan.habit.map(|(k, t)| json!({ "k": k, "label": Tend::ALL[k as usize % Tend::ALL.len()].label(), "target": t })),
@@ -615,7 +724,7 @@ fn plan_json(w: &World, id: u32, pos: Position) -> Value {
         "moving": plan.moving.map(|(to, prog)| json!({ "to": Position::ALL[to as usize % Position::ALL.len()].name(), "progress": prog })),
         "extra": { "film": plan.extra & 1 != 0, "work": plan.extra & 2 != 0, "lift": plan.extra & 4 != 0 },
         "rest": plan.rest,
-        "options": focus_options(pos),
+        "options": focus_options(pos, w.open_development()),
     })
 }
 
@@ -773,7 +882,7 @@ fn practice(w: &World) -> Reply {
             v["practice"] = json!(status);
             v["practice_why"] = json!(why);
             v["growth"] = json!(by_id.get(&id).map(|&m| growth_words(m as f64, eye, lean(reader, id))));
-            v["plan"] = plan_json(w, id, pos);
+            v["plan"] = plan_json(w, id, pos, tr);
             v["may_plan"] = json!(w.may_plan(id));
             v["sport"] =
                 json!((st.tier == Tier::High).then(|| offseason::other_sport(&p.player).map(|s| s.name())).flatten());
@@ -1155,11 +1264,18 @@ fn set_plan(w: &mut World, args: &Value) -> Result<(), String> {
         return Err(format!("His plan is the head coach's. Your job covers {}.", w.your_controls()));
     }
     let mut plan = w.training.plan_of(id);
+    if let Some(choice) = args.get("recovery") {
+        if !w.open_development() { return Err("This career uses standard development.".into()); }
+        plan.recovery = choice.as_u64().filter(|&v| v <= 2).ok_or("Unknown injury plan.")? as u8;
+    }
     if let Some(f) = args.get("focus") {
         let focus = match f.as_str() {
             Some(k) if !k.is_empty() => Some(Attr::ALL.into_iter().find(|a| a.key() == k).ok_or("No such skill.")?),
             _ => None,
         };
+        if w.open_development() && focus.is_some() && w.points_of(id).get(1).map(|p| p.rating()) == focus {
+            return Err("He already has that rating as his second priority.".into());
+        }
         w.set_focus(id, focus);
     }
     if let Some(h) = args.get("habit") {
@@ -1212,6 +1328,17 @@ fn set_points(w: &mut World, id: u32, args: &Value) -> Result<Option<String>, St
     }
     if !w.may_plan(id) {
         return Err(format!("His plan is the head coach's. Your job covers {}.", w.your_controls()));
+    }
+    if w.open_development() {
+        let points = args.get("points").and_then(Value::as_array).ok_or("Choose up to two priorities.")?;
+        if points.len() > 2 { return Err("Choose up to two priorities.".into()); }
+        let codes: Vec<u8> = points.iter().map(|v| {
+            v.as_u64().and_then(|n| u8::try_from(n).ok()).ok_or("No such focus.")
+        }).collect::<Result<_, _>>()?;
+        if codes.len() == 2 && codes[0] == codes[1] {
+            return Err("Choose two different priorities.".into());
+        }
+        return craft::set(w, id, &codes);
     }
     let codes: Vec<u8> = args
         .get("points")
@@ -1295,7 +1422,7 @@ fn dev(w: &World, id: u32) -> Reply {
         "age": p.age_on(w.today),
         "role": role.label(),
         "may_plan": w.may_plan(id),
-        "plan": plan_json(w, id, pos),
+        "plan": plan_json(w, id, pos, tr),
         "teacher": teacher(w, t, i),
         "load": { "level": lvl, "trend": trend, "spike": tr.spike() > 1.45, "acute": tr.load[0], "chronic": tr.load[1] },
         "practice": { "status": status, "why": why },

@@ -17,9 +17,19 @@ use crate::world::{Stage, World};
 use rayon::prelude::*;
 use std::collections::HashMap;
 
+#[derive(Clone, Copy, Debug)]
+struct OpenRole {
+    instruction: super::instruction::Instruction,
+    recovery: Option<super::instruction::RecoverySlot>,
+    out_ratio: [f64; FAMILIES],
+    out_load: f64,
+}
+
 /// What one shape of week gives each role.
 #[derive(Clone, Debug)]
 pub struct TeamWeek {
+    /// Role-specific individual work, before player restrictions.
+    open: Option<Box<[OpenRole; ROLES]>>,
     pub block: Block,
     /// The week's practice ratio against the neutral week, per role.
     pub r: [[f64; FAMILIES]; ROLES],
@@ -202,6 +212,14 @@ pub fn work_out(
     heat: bool,
     hot: u8,
 ) -> (TeamWeek, Week) {
+    work_out_for(tier, f, monday, style, games, bowl, state, heat, hot, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn work_out_for(
+    tier: Tier, f: &Frame, monday: Date, style: &Style, games: &[Date], bowl: bool,
+    state: &str, heat: bool, hot: u8, open: bool,
+) -> (TeamWeek, Week) {
     let block = block_of_week(f, monday);
     let bk = books(f, monday, state, heat);
     let mut wk = staff_week(tier, f, monday, games, bowl, state, heat, &|s| styled(tier, s, style));
@@ -209,7 +227,21 @@ pub fn work_out(
         heat_cut(&mut wk, hot);
     }
     let nk = staff_week(tier, f, monday, games, bowl, state, heat, &|s| neutral(tier, s));
-    (team_week(f, block, &bk, &wk, &nk), wk)
+    let mut team = team_week(f, block, &bk, &wk, &nk);
+    if open && !team.own {
+        let camp = block == Block::Camp;
+        let hurt = super::seat::own_week(&wk, &super::seat::Plan::default(), true, false);
+        team.open = Some(Box::new(Role::ALL.map(|role| {
+            let minutes = |film| super::seat::focus_minutes(&wk, &nk, &wk, role, camp, film, None);
+            OpenRole {
+                instruction: super::instruction::Instruction::from_week(&wk, &nk, role, camp, (minutes(false), minutes(true))),
+                recovery: super::instruction::recovery_slot(&wk, &hurt, &nk, &bk, role, camp),
+                out_ratio: ratio(&week_work(&hurt, role, camp, 1.0), &week_work(&nk, role, camp, 1.0)),
+                out_load: week_load(&hurt, role, camp).0,
+            }
+        })));
+    }
+    (team, wk)
 }
 
 /// The games a staff plans an earlier week of the block around: one a
@@ -294,7 +326,7 @@ pub fn team_week(f: &Frame, block: Block, bk: &[Book; 7], wk: &Week, nk: &Week) 
     let field_days = super::seat::field_days(wk);
     let contact = ((full + 10.0) / (nfull + 10.0)).powf(0.7);
     let limber = super::seat::limber_of(wk, nk);
-    TeamWeek { block, r, load, risk, own, voluntary, battle, prep, practices, contact, limber, field_days }
+    TeamWeek { block, open: None, r, load, risk, own, voluntary, battle, prep, practices, contact, limber, field_days }
 }
 
 /// How hard a player works on his own (topic 9): his professionalism and
@@ -327,6 +359,12 @@ struct Key {
 pub(crate) fn monday(w: &mut World, d: Date) {
     if w.options.yearly_growth {
         return;
+    }
+    let open = w.open_development();
+    if let Some(career) = w.career.as_mut().filter(|c| c.open_development) {
+        if career.last_instruction.is_some_and(|paid| paid >= d) { return; }
+        career.last_instruction = Some(d);
+        career.open_sessions.clear();
     }
     let y = w.dates.clone();
     let frames = Frames::new(w, &y);
@@ -429,13 +467,13 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             let tw = match k.tier {
                 0 => {
                     let (f, _, code, heat) = &frames.states[k.unit as usize];
-                    work_out(Tier::High, f, d, &st, &games, false, code, *heat, hot[k.unit as usize]).0
+                    work_out_for(Tier::High, f, d, &st, &games, false, code, *heat, hot[k.unit as usize], open).0
                 }
                 1 => {
                     let f = &frames.college[k.unit as usize];
-                    work_out(Tier::College, f, d, &st, &games, k.bowl, "", false, 0).0
+                    work_out_for(Tier::College, f, d, &st, &games, k.bowl, "", false, 0, open).0
                 }
-                _ => work_out(Tier::Pro, &frames.pro, d, &st, &games, false, "", false, 0).0,
+                _ => work_out_for(Tier::Pro, &frames.pro, d, &st, &games, false, "", false, 0, open).0,
             };
             (*k, tw)
         })
@@ -529,7 +567,8 @@ pub(crate) fn monday(w: &mut World, d: Date) {
         ww.people.par_iter().map(|p| crate::world::playbook::years(ww, p, ww.year) as f32).collect()
     };
     let (people, programs, schools) = (&mut w.people, &w.programs, &w.high_schools);
-    let others_hurt = &w.training.others_hurt;
+    let training = &w.training;
+    let others_hurt = &training.others_hurt;
     let n_progs = programs.len();
     let _ = n_progs;
     let year = w.year;
@@ -538,7 +577,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
         .par_iter_mut()
         .enumerate()
         .filter_map(|(i, p)| {
-            if skip[i] {
+            if skip[i] || (open && super::instruction::given(&p.player, d.0)) {
                 return None;
             }
             let (frame, weeks, tw, role) = match p.stage {
@@ -566,11 +605,17 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 Stage::Done | Stage::Away | Stage::CflPool => return None,
             };
             let block = block_of_week(frame, d);
-            // A college or high school player hurt in a game or practice
-            // (update 3, A1, F13) is out while he isn't back within three
-            // days of Monday, as on your team.
-            let out = p.pro.as_ref().is_some_and(|c| super::prep::out_this_week(c.out_weeks))
-                || others_hurt.get(&p.player.id).is_some_and(|x| x.0 > d.add(3));
+            // Open careers use the same Monday check as the user roster.
+            // A later return cannot release a practice after clearance.
+            // Keep the original three-day grace period in standard play.
+            let injury = if open {
+                training.other_hurt(p.player.id, d).or_else(|| p.pro.as_ref().and_then(|c|
+                    training.pro_restriction(p.player.id, d, c.out_days, c.out_weeks)))
+            } else { None };
+            let out = if open { injury.is_some() } else {
+                p.pro.as_ref().is_some_and(|c| super::prep::out_this_week(c.out_weeks))
+                    || others_hurt.get(&p.player.id).is_some_and(|x| x.0 > d.add(3))
+            };
             let absent = tw.is_some_and(|tw| !tw.own && tw.voluntary) && !attends(&p.player, pkey);
             // Every team's strength staff tests on its level's testing days
             // (TR5); the records stay with the team for whoever coaches it
@@ -591,13 +636,26 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 Some(tw) if !tw.own && !out && !absent => tw.load[role as usize],
                 _ => 150.0,
             };
-            p.player.train.add_load(load);
             // A high schooler's other sport (topic 10).
             let sport = if matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
                 super::offseason::sport_ratio(&p.player, block, d)
             } else {
                 None
             };
+            let open_role = tw.and_then(|t| t.open.as_deref()).map(|roles| &roles[role as usize]);
+            let restricted = open_role.filter(|_| out && !absent && sport.is_none());
+            let assignment = (open && p.player.train.pending()).then(|| {
+                let drill = (super::instruction::staff_drill(&p.player), None);
+                let instruction = open_role.map(|r| r.instruction).unwrap_or_default()
+                    .restricted(out, absent || sport.is_some());
+                let makeup = restricted.and_then(|r| r.recovery)
+                    .filter(|slot| injury.is_some_and(|h| slot.before_return(d, h.0)))
+                    .and_then(|slot| slot.plan(&p.player, injury.and_then(|h| h.1), 2, drill));
+                (drill, instruction, makeup)
+            });
+            let load = restricted.map_or(load, |r| r.out_load)
+                + assignment.and_then(|(_, _, m)| m).map_or(0.0, |m| m.load);
+            p.player.train.add_load(load);
             // The week's prep (TR36-TR42): what he really did, a run of it
             // rusting or winning back his reading and technique.
             match tw {
@@ -643,7 +701,8 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 return star.then_some(i);
             }
             let base = weekly_base(frame, weeks, block);
-            let b = cover(&mut p.player.train, &base);
+            let mut staged = p.player.train;
+            let b = cover(&mut staged, &base);
             let own = |p: &crate::world::Person| {
                 let c = p.pro.as_ref();
                 let last_year =
@@ -660,7 +719,10 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 }
             }
             // Hurt: rehab keeps a little of the body work, nothing else.
-            let attend = if out {
+            let attend = if let Some(role) = restricted {
+                r = role.out_ratio;
+                1.0
+            } else if out {
                 r = [0.6, 0.4, 0.4, 0.1, 0.0, 0.2, 0.5];
                 0.7
             } else {
@@ -669,6 +731,22 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             let mut s = super::work::share(&b, &r, attend);
             // A run of poor prep slows the season's growth (TR40).
             super::prep::slow(&p.player.train, &mut s);
+            if let Some((pair, instruction, makeup)) = assignment {
+                // Land injury weeks immediately, using the same single physical
+                // pass as the seat. The ordinary CPU balance can still wait.
+                if restricted.is_some() {
+                    let lift = makeup.and_then(|m| m.additional(&p.player, &b, &r, attend));
+                    let result = super::instruction::land_week(
+                        &mut p.player, d.0, staged, &b, s, None, seed, pair, instruction, makeup, lift,
+                    );
+                    debug_assert!(result.is_ok(), "invalid CPU recovery plan: {result:?}");
+                    return star.then_some(i);
+                }
+                if super::instruction::apply(&mut p.player, d.0, &b, pair, instruction, None).is_err() {
+                    return star.then_some(i);
+                }
+            }
+            p.player.train = staged;
             let last = frame.block(d.add(7)) != block;
             if owe(&mut p.player.train, &s) || last {
                 settle(&mut p.player, None, seed);

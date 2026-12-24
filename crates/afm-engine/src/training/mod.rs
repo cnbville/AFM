@@ -19,6 +19,7 @@
 
 pub mod days;
 pub mod offseason;
+pub mod instruction;
 pub mod plan;
 pub mod practice;
 pub mod prep;
@@ -299,6 +300,9 @@ impl Train {
 /// Whether an attribute's growth this year lands through training: his
 /// checkpoint position uses it, it still grows, and it doesn't decline.
 fn deferred(p: &Player, key: Attr) -> bool {
+    // Includes delayed team practice, snap bonuses, projections and year close.
+    // A missed assignment is never filled in from a family balance.
+    if p.learning.is_some() && crate::open_learning::teachable(key) { return false; }
     let t = &p.train;
     let pos = t.position();
     defers(pos, key)
@@ -328,7 +332,20 @@ pub fn land_after(
     focus: Option<Focus>,
     key: u64,
 ) -> f64 {
-    if !p.train.pending() || share.iter().all(|&s| s <= 0.0) {
+    land_adjusted(p, share, done, focus, key, None)
+}
+
+/// The amended lift changes the selected rating's work inside the original
+/// landing. It never advances an entire family or creates a second draw.
+fn land_adjusted(
+    p: &mut Player,
+    share: &[f64; FAMILIES],
+    done: &[f64; FAMILIES],
+    focus: Option<Focus>,
+    key: u64,
+    lift: Option<(Attr, f64)>,
+) -> f64 {
+    if !p.train.pending() || share.iter().all(|&s| s <= 0.0) && lift.is_none() {
         return 0.0;
     }
     let before = p.overall();
@@ -338,7 +355,7 @@ pub fn land_after(
     let (mut attrs, mut ceil) = (p.attributes, p.ceilings);
     let mut extra: Vec<(Attr, f64)> = Vec::new();
     for a in Attr::ALL {
-        let s = share[family_of(a) as usize];
+        let s = share[family_of(a) as usize] + lift.filter(|(target, _)| *target == a).map_or(0.0, |(_, extra)| extra);
         if s <= 0.0 || !deferred(p, a) {
             continue;
         }

@@ -1078,6 +1078,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
     let focus = w.focus_by_person();
     let seat_mine: std::collections::HashSet<usize> = w.seat_roster().iter().copied().collect();
     let defer = !w.options.yearly_growth;
+    let open_development = w.open_development();
     let staff_of = |h: usize, g: Group| seat_staff.and_then(|(s, t)| if s == h { t[g as usize] } else { None });
     // Each division's typical room teaching by group and strength head
     // (minor bug 302), over the programs with players.
@@ -1349,6 +1350,10 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             room_time: room_time[i],
             ..SeasonContext::new(level, clamp(coaching, 1.0, 20.0), role)
         };
+        // New cohorts can reach this checkpoint before their first Monday.
+        if open_development {
+            p.player.learning.get_or_insert_default();
+        }
         // Last season's results name its row (growth from results).
         if let Some(l) = closing.get(&p.player.id) {
             crate::results::close(&mut p.player, l);

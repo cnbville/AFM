@@ -948,8 +948,14 @@ pub fn apply_in(
         if !m.practice || e.n - e.np <= 0.0 {
             e.v = if mode.spread { fit(level, read, p.position).over(e.n as f64, &theirs) as f32 } else { 1.0 };
         }
-        let t = target(level, read, p.position, e.n as f64, e.centred(), own, e.v as f64, mode);
         let a = read.attr();
+        // Keep every observation, game and snap. A statistical read is not a
+        // new attended drill. Its legacy correction would reprice the same
+        // reps and bypass the open career's finite coaching period.
+        if p.learning.is_some() && crate::open_learning::teachable(a) {
+            continue;
+        }
+        let t = target(level, read, p.position, e.n as f64, e.centred(), own, e.v as f64, mode);
         let was = p.attributes.get(a);
         let now = clamp(was + t - e.applied as f64, MIN_RATING, RATING_BOUND);
         let now = crate::athlete::top_up_attr(a, was, now);
@@ -1323,8 +1329,10 @@ pub(crate) fn world_game(
         }
     }
     for (id, i, team, m) in men {
-        let focus = w.focus_of(id);
         let q = &w.people[i].player;
+        let focus = crate::training::instruction::snap_focus(
+            &w.points_of(id), q.train.focus_minutes(), w.open_development(),
+        );
         let cs: Vec<(Read, Peers)> = m
             .reads
             .iter()
@@ -1342,7 +1350,6 @@ pub(crate) fn world_game(
             l.roll(year);
         }
         let moved = apply_in(p, l, &m, level, &mode, &peers);
-        let focus = focus.map(|a| crate::development::Focus::new(a, p.train.focus_minutes()));
         reps(p, l, m.snaps, level, m.opp as f64, focus);
         if let (Some(t), Some((r, d))) = (team, moved.up)
             && d >= BIG_GAME

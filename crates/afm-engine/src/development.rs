@@ -919,6 +919,8 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     let mut games_missed = 0;
     let attrs_before = player.attributes;
     let ceilings_before = player.ceilings;
+    let open = player.learning.is_some();
+    let lesson = |a| open && crate::open_learning::teachable(a);
     let mut why = GrowthWhy {
         age,
         development_age: age - player.bloom,
@@ -1451,6 +1453,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             if unrelated(position, key, false) {
                 continue;
             }
+            if lesson(key) { continue; }
             why.veteran_learned += learned;
             player.ceilings.add(key, learned);
             player.attributes.add(key, learned * 0.8);
@@ -1515,6 +1518,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // The plan's focus (section 6b topic 5, individual practice topic 5b).
     let focus_take = focus_take(personality.coachability);
     let focus = ctx.focus.map(|a| Focus::two(a, ctx.focus2, ctx.focus_minutes));
+    let focus = if open { crate::training::instruction::physical_focus(focus) } else { focus };
     why.coaching_boost = coaching_boost;
     why.physical_boost = physical_boost;
     why.snaps_mult = snaps_mult;
@@ -1567,6 +1571,9 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     let grown_from = player.attributes;
     let mut focus_extra: Vec<(Attr, f64)> = Vec::new();
     for key in Attr::ALL {
+        // Instruction already landed on the date of the assigned practice.
+        // Never consult a skill's personal ceiling to price a second gain.
+        if lesson(key) { continue; }
         let profile = &ATTRIBUTE_PROFILES[key.index()];
         let age_factor = growth_age_factor(development_age, profile.growth_window);
         settling[key.index()] = age_factor <= 0.01;
@@ -1751,7 +1758,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         // The thin top (physical study items 1 and 17): a year's rise past
         // the knee counts for less the nearer he is to the top, as at
         // creation. Strength and the legs keep a fat top.
-        if !matches!(Attr::ALL[i], Attr::Strength | Attr::LowerBody) {
+        if !lesson(Attr::ALL[i]) && !matches!(Attr::ALL[i], Attr::Strength | Attr::LowerBody) {
             ceil = crate::athlete::top_up(ceilings_before.at(i), ceil);
             attr = crate::athlete::top_up(attrs_before.at(i), attr);
         }
@@ -1919,7 +1926,10 @@ pub fn extra_practices(player: &mut Player, practices: u32, coaching: f64, rng: 
             continue;
         }
         let room = (player.ceilings.get(key) - player.attributes.get(key)).max(0.0);
-        player.attributes.add(key, room * rate * rng.range(0.5, 1.5));
+        let step = room * rate * rng.range(0.5, 1.5);
+        if player.learning.is_none() || !crate::open_learning::teachable(key) {
+            player.attributes.add(key, step);
+        }
     }
     player.overall() - before
 }
@@ -1935,7 +1945,10 @@ pub fn spring_jump(player: &mut Player, share: f64, rng: &mut Rng) -> f64 {
             continue;
         }
         let room = (player.ceilings.get(key) - player.attributes.get(key)).max(0.0);
-        player.attributes.add(key, room * clamp(share * rng.range(0.7, 1.3), 0.0, 0.9));
+        let step = room * clamp(share * rng.range(0.7, 1.3), 0.0, 0.9);
+        if player.learning.is_none() || !crate::open_learning::teachable(key) {
+            player.attributes.add(key, step);
+        }
     }
     player.overall() - before
 }
