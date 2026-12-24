@@ -2115,7 +2115,10 @@ fn holdover_room(w: &mut World, s: &mut Scene, team: Team) {
         rows: Vec::new(),
     };
     if let Team::High(_) = team {
-        let staff = w.career.as_ref().map(|c| c.hs_staff.clone()).unwrap_or_default();
+        // The men who came with the job, the same ones the talk seats
+        // (`coaching::holdover_room`).
+        let mut staff = w.career.as_ref().map(|c| c.hs_staff.clone()).unwrap_or_default();
+        staff.retain(|a| !a.hired);
         s.who.push(Who::Group("The holdover staff".into()));
         s.narrate(format!(
             "{} assistants from the last staff, most of them teachers here. They coach for a stipend on top of their teaching contracts; letting one go takes his stipend, not his classroom.",

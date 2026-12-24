@@ -328,7 +328,8 @@ pub fn recast(w: &World, room: &Room, words: &str, mut r: Reading) -> Reading {
                     return true;
                 }
                 match h.on {
-                    Them::Coach(c) => !super::crowd::staff(room).any(|x| x == c) || super::crowd::tied_to_old(w, c),
+                    x if super::crowd::staff(room).any(|y| y == x) => super::crowd::tied_to_old(w, x),
+                    Them::Coach(_) => true,
                     _ => !to_listener(room, h),
                 }
             });

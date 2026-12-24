@@ -88,7 +88,10 @@ fn each_answer_installs_what_it_says_and_ai_staffs_install_as_before() {
     let p = w.seat.and_then(|s| s.program).unwrap();
     let (id, install) = set(&mut w);
     let (off, front, shell) = slots(&w, p);
-    let want_off = other(OFFENSES.len(), off);
+    // An offense that is neither what runs now nor the coordinator's case.
+    w.today = install.add(-MEET_AHEAD);
+    let theirs = install_meet::read(&w, SysKind::Offense).map(|x| x.pick);
+    let want_off = (0..OFFENSES.len()).find(|&i| i != off && Some(i) != theirs).unwrap();
     let want_shell = other(SHELLS.len(), shell);
     let s = hold(&mut w, id, [Some(want_off), None, Some(want_shell)]);
     assert!(s.outcome.iter().any(|o| o.contains(&install_meet::name(SysKind::Offense, want_off))), "{:?}", s.outcome);
