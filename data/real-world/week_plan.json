@@ -1,0 +1,459 @@
+{
+ "source": "nflverse play-by-play, participation and FTN charting, regular seasons 2022-2025",
+ "note": "how each number is made is in scripts/week_plan.py",
+ "2022": {
+  "three_receivers": {
+   "share": 0.602,
+   "week": 0.102,
+   "past": 0.093,
+   "charter": 0.018,
+   "own": 0.092,
+   "games": 542
+  },
+  "two_tight_ends": {
+   "share": 0.293,
+   "week": 0.1,
+   "past": 0.091,
+   "charter": 0.022,
+   "own": 0.088,
+   "games": 542
+  },
+  "gun": {
+   "share": 0.657,
+   "week": 0.077,
+   "past": 0.066,
+   "charter": 0.003,
+   "own": 0.066,
+   "games": 542
+  },
+  "motion": {
+   "share": 0.399,
+   "week": 0.097,
+   "past": 0.094,
+   "charter": 0.065,
+   "own": 0.068,
+   "games": 542
+  },
+  "man": {
+   "share": 0.265,
+   "week": 0.08,
+   "past": 0.07,
+   "charter": 0.04,
+   "own": 0.057,
+   "games": 542
+  },
+  "five_rushers": {
+   "share": 0.288,
+   "week": 0.077,
+   "past": 0.058,
+   "charter": 0.0,
+   "own": 0.058,
+   "games": 542
+  },
+  "corr": {
+   "three_receivers, two_tight_ends": -0.75,
+   "three_receivers, gun": 0.48,
+   "three_receivers, motion": -0.17,
+   "two_tight_ends, gun": -0.27,
+   "two_tight_ends, motion": 0.11,
+   "gun, motion": -0.23,
+   "man, five_rushers": 1.42
+  }
+ },
+ "2023": {
+  "three_receivers": {
+   "share": 0.627,
+   "week": 0.096,
+   "past": 0.085,
+   "charter": 0.0,
+   "own": 0.085,
+   "games": 544
+  },
+  "two_tight_ends": {
+   "share": 0.278,
+   "week": 0.106,
+   "past": 0.095,
+   "charter": 0.0,
+   "own": 0.095,
+   "games": 544
+  },
+  "gun": {
+   "share": 0.707,
+   "week": 0.078,
+   "past": 0.073,
+   "charter": 0.011,
+   "own": 0.072,
+   "games": 544
+  },
+  "motion": {
+   "share": 0.479,
+   "week": 0.085,
+   "past": 0.077,
+   "charter": 0.061,
+   "own": 0.048,
+   "games": 544
+  },
+  "man": {
+   "share": 0.4,
+   "week": 0.107,
+   "past": 0.096,
+   "charter": 0.069,
+   "own": 0.067,
+   "games": 544
+  },
+  "five_rushers": {
+   "share": 0.268,
+   "week": 0.103,
+   "past": 0.095,
+   "charter": 0.072,
+   "own": 0.062,
+   "games": 544
+  },
+  "corr": {
+   "three_receivers, two_tight_ends": -0.79,
+   "three_receivers, gun": 0.24,
+   "three_receivers, motion": 0.09,
+   "two_tight_ends, gun": -0.23,
+   "two_tight_ends, motion": -0.13,
+   "gun, motion": -0.12,
+   "man, five_rushers": 0.09
+  }
+ },
+ "2024": {
+  "three_receivers": {
+   "share": 0.606,
+   "week": 0.103,
+   "past": 0.093,
+   "charter": 0.012,
+   "own": 0.092,
+   "games": 544
+  },
+  "two_tight_ends": {
+   "share": 0.315,
+   "week": 0.105,
+   "past": 0.094,
+   "charter": 0.007,
+   "own": 0.094,
+   "games": 544
+  },
+  "gun": {
+   "share": 0.689,
+   "week": 0.078,
+   "past": 0.068,
+   "charter": 0.018,
+   "own": 0.065,
+   "games": 544
+  },
+  "motion": {
+   "share": 0.527,
+   "week": 0.094,
+   "past": 0.089,
+   "charter": 0.072,
+   "own": 0.052,
+   "games": 544
+  },
+  "man": {
+   "share": 0.476,
+   "week": 0.09,
+   "past": 0.077,
+   "charter": 0.058,
+   "own": 0.051,
+   "games": 544
+  },
+  "five_rushers": {
+   "share": 0.282,
+   "week": 0.075,
+   "past": 0.067,
+   "charter": 0.041,
+   "own": 0.053,
+   "games": 540
+  },
+  "corr": {
+   "three_receivers, two_tight_ends": -0.84,
+   "three_receivers, gun": 0.31,
+   "three_receivers, motion": 0.12,
+   "two_tight_ends, gun": -0.29,
+   "two_tight_ends, motion": -0.15,
+   "gun, motion": 0.02,
+   "man, five_rushers": 0.71
+  }
+ },
+ "2025": {
+  "three_receivers": {
+   "share": 0.556,
+   "week": 0.126,
+   "past": 0.107,
+   "charter": 0.0,
+   "own": 0.107,
+   "games": 544
+  },
+  "two_tight_ends": {
+   "share": 0.339,
+   "week": 0.13,
+   "past": 0.113,
+   "charter": 0.0,
+   "own": 0.113,
+   "games": 544
+  },
+  "gun": {
+   "share": 0.641,
+   "week": 0.082,
+   "past": 0.076,
+   "charter": 0.0,
+   "own": 0.076,
+   "games": 544
+  },
+  "motion": {
+   "share": 0.581,
+   "week": 0.095,
+   "past": 0.089,
+   "charter": 0.069,
+   "own": 0.056,
+   "games": 544
+  },
+  "man": {
+   "share": 0.292,
+   "week": 0.082,
+   "past": 0.07,
+   "charter": 0.024,
+   "own": 0.066,
+   "games": 544
+  },
+  "five_rushers": {
+   "share": 0.277,
+   "week": 0.068,
+   "past": 0.057,
+   "charter": 0.026,
+   "own": 0.05,
+   "games": 543
+  },
+  "corr": {
+   "three_receivers, two_tight_ends": -0.82,
+   "three_receivers, gun": 0.37,
+   "three_receivers, motion": 0.09,
+   "two_tight_ends, gun": -0.3,
+   "two_tight_ends, motion": -0.04,
+   "gun, motion": -0.03,
+   "man, five_rushers": 0.49
+  }
+ },
+ "2022-2025": {
+  "three_receivers": {
+   "share": 0.598,
+   "week": 0.108,
+   "past": 0.095,
+   "charter": 0.0,
+   "own": 0.095,
+   "games": 2174
+  },
+  "two_tight_ends": {
+   "share": 0.306,
+   "week": 0.112,
+   "past": 0.099,
+   "charter": 0.0,
+   "own": 0.099,
+   "games": 2174
+  },
+  "gun": {
+   "share": 0.674,
+   "week": 0.079,
+   "past": 0.071,
+   "charter": 0.005,
+   "own": 0.071,
+   "games": 2174
+  },
+  "motion": {
+   "share": 0.495,
+   "week": 0.093,
+   "past": 0.088,
+   "charter": 0.067,
+   "own": 0.057,
+   "games": 2174
+  },
+  "man": {
+   "share": 0.361,
+   "week": 0.091,
+   "past": 0.079,
+   "charter": 0.051,
+   "own": 0.06,
+   "games": 2174
+  },
+  "five_rushers": {
+   "share": 0.279,
+   "week": 0.082,
+   "past": 0.071,
+   "charter": 0.043,
+   "own": 0.057,
+   "games": 2169
+  },
+  "corr": {
+   "three_receivers, two_tight_ends": -0.8,
+   "three_receivers, gun": 0.35,
+   "three_receivers, motion": 0.03,
+   "two_tight_ends, gun": -0.27,
+   "two_tight_ends, motion": -0.05,
+   "gun, motion": -0.09,
+   "man, five_rushers": 0.54
+  },
+  "follows": {
+   "three_receivers": {
+    "pass_epa": {
+     "share": 0.0127,
+     "error": 0.0027,
+     "one_sd": 0.081
+    },
+    "run_epa": {
+     "share": -0.0014,
+     "error": 0.0027,
+     "one_sd": 0.061
+    },
+    "man": {
+     "share": 0.005,
+     "error": 0.0026,
+     "one_sd": 0.118
+    },
+    "five_rushers": {
+     "share": -0.0138,
+     "error": 0.0026,
+     "one_sd": 0.073
+    }
+   },
+   "two_tight_ends": {
+    "pass_epa": {
+     "share": -0.0133,
+     "error": 0.0028,
+     "one_sd": 0.081
+    },
+    "run_epa": {
+     "share": 0.003,
+     "error": 0.0028,
+     "one_sd": 0.061
+    },
+    "man": {
+     "share": -0.0069,
+     "error": 0.0027,
+     "one_sd": 0.118
+    },
+    "five_rushers": {
+     "share": 0.0113,
+     "error": 0.0027,
+     "one_sd": 0.073
+    }
+   },
+   "gun": {
+    "pass_epa": {
+     "share": 0.0089,
+     "error": 0.0022,
+     "one_sd": 0.081
+    },
+    "run_epa": {
+     "share": -0.0078,
+     "error": 0.0022,
+     "one_sd": 0.061
+    },
+    "man": {
+     "share": -0.0037,
+     "error": 0.0022,
+     "one_sd": 0.118
+    },
+    "five_rushers": {
+     "share": 0.0033,
+     "error": 0.0022,
+     "one_sd": 0.073
+    }
+   },
+   "motion": {
+    "pass_epa": {
+     "share": -0.0031,
+     "error": 0.0026,
+     "one_sd": 0.081
+    },
+    "run_epa": {
+     "share": -0.0026,
+     "error": 0.0026,
+     "one_sd": 0.061
+    },
+    "man": {
+     "share": 0.0075,
+     "error": 0.0026,
+     "one_sd": 0.118
+    },
+    "five_rushers": {
+     "share": -0.0041,
+     "error": 0.0026,
+     "one_sd": 0.073
+    }
+   },
+   "man": {
+    "pass_epa": {
+     "share": 0.0012,
+     "error": 0.0037,
+     "one_sd": 0.11
+    },
+    "run_epa": {
+     "share": -0.0013,
+     "error": 0.0033,
+     "one_sd": 0.058
+    },
+    "passes": {
+     "share": 0.0009,
+     "error": 0.0032,
+     "one_sd": 0.047
+    },
+    "motion": {
+     "share": -0.0117,
+     "error": 0.003,
+     "one_sd": 0.121
+    }
+   },
+   "five_rushers": {
+    "pass_epa": {
+     "share": -0.0016,
+     "error": 0.0035,
+     "one_sd": 0.11
+    },
+    "run_epa": {
+     "share": 0.0002,
+     "error": 0.0031,
+     "one_sd": 0.058
+    },
+    "passes": {
+     "share": -0.018,
+     "error": 0.003,
+     "one_sd": 0.047
+    },
+    "motion": {
+     "share": -0.002,
+     "error": 0.0028,
+     "one_sd": 0.121
+    }
+   }
+  },
+  "carry": {
+   "three_receivers": {
+    "next": 0.22,
+    "rematch": -0.23
+   },
+   "two_tight_ends": {
+    "next": 0.25,
+    "rematch": -0.1
+   },
+   "gun": {
+    "next": 0.33,
+    "rematch": -0.26
+   },
+   "motion": {
+    "next": 0.03,
+    "rematch": -0.17
+   },
+   "man": {
+    "next": 0.07,
+    "rematch": -0.08
+   },
+   "five_rushers": {
+    "next": 0.01,
+    "rematch": 0.03
+   }
+  }
+ }
+}

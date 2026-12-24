@@ -674,8 +674,20 @@ pub fn request_words(r: &Request) -> String {
                 if you { "with the coach deciding who sits" } else { "with academic support deciding who sits" }
             )
         }
+        Request::Steer(_) => "steer a kid your way".into(),
+        Request::TakeOffer => "take your offer to his client".into(),
+        Request::HoldOff => "hold off for now".into(),
+        Request::GiveNumber => "give you his number".into(),
+        Request::HeadsUp(_) => "give you a heads-up first".into(),
+        Request::NotOurDivision(_) => "keep a player out of your division".into(),
+        Request::Scout(_) => "get a look at a player".into(),
+        Request::Target(_) => "go after a recruit".into(),
+        Request::BackOff => "back off".into(),
+        Request::SelfReport => "report it to the NCAA".into(),
+        Request::RulesQuestion => "go through the rules with you".into(),
+        Request::Waiver(_) => "file a waiver for a player".into(),
+        Request::Appeal(_) => "file an appeal for a player".into(),
         Request::Other(s) => s.clone(),
-        other => format!("{other:?}").to_lowercase(),
     }
 }
 

@@ -151,7 +151,7 @@ fn a_recruit_reads_the_same_place_on_the_board_and_in_his_file() {
     let offered = w.front_office.college.board.iter().any(|t| t.id == id && t.offered.is_some() && t.pulled.is_none());
     let live = offered
         && matches!(
-            fc::standing(&w.people[i], mine),
+            fc::standing(&w.programs, &w.people[i], mine),
             fc::Standing::Open | fc::Standing::CommittedHere | fc::Standing::CommittedElsewhere
         );
     assert!(live, "a senior with a dozen offers is still in his race the next morning");
