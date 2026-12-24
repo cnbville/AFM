@@ -438,7 +438,10 @@ fn ai_coaches_talk_the_same_way() {
     eprintln!("AI talk sample: {} players", players.len());
     assert!(players.len() >= 100);
     let mean = |rel: f32| {
-        let v: Vec<(f32, f32)> = players.iter().map(|&i| tp::ai_talk(&w, i, rel, 0xA17A ^ (i as u64) << 8)).collect();
+        let v: Vec<(f32, f32)> = players
+            .iter()
+            .map(|&i| tp::ai_talk_by(&w, i, rel, 0.6 + 0.8 * w.people[i].trust, 0xA17A ^ (i as u64) << 8))
+            .collect();
         let n = v.len() as f32;
         (v.iter().map(|x| x.0).sum::<f32>() / n, v.iter().map(|x| x.1).sum::<f32>() / n)
     };

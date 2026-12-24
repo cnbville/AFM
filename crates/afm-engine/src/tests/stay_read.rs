@@ -436,7 +436,7 @@ fn a_starters_pull_is_read_afresh_and_names_his_reason() {
 /// A starter's best place elsewhere today.
 fn best(w: &World, i: usize) -> elsewhere::Best {
     let b = elsewhere::Board::new(w, w.year);
-    elsewhere::best(w, &b, w.year, i, 0.0).expect("somewhere he'd start")
+    elsewhere::best(w, &b, w.year, i, (0.0, 0.0)).expect("somewhere he'd start")
 }
 
 #[test]

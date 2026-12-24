@@ -18,6 +18,7 @@ It feeds: section 5 (team management: the cap, contracts, rosters), the calendar
 **Rosters and scholarships** (CBS, 2025-06-23: https://www.cbssports.com/college-football/news/ncaa-removes-scholarship-limits-aligns-with-house-settlement-as-roster-sizes-evolve-in-new-college-sports-era/)
 - Football roster cap **105** at opt-in schools. The 85-scholarship limit is gone: any number of the 105 may be on scholarship.
 - Players already on a roster when the rule started are grandfathered ("designated student-athletes"). Their school may go over 105 until their eligibility runs out.
+- The NCAA's questions and answers (29 May 2026: https://ncaaorg.s3.amazonaws.com/governance/d1/legislation/May2026D1Gov_PhaseEightSetQuestionandAnswer.pdf): a team must be at or under the limit by the end of the day before its first game that counts and may be over it until then (C1, C51); it stays within it until the academic year or its season ends, the later of the two (C52); a designated athlete stays exempt on scholarship or revenue share too, and at any school he moves to (C42, C14); a man out for the season before the deadline doesn't count (C25), one hurt later can't be replaced (C26).
 
 **NIL Go so far** (CSC NIL Data Report, data to 2026-07-01: https://assets.tina.io/29b83311-e587-42b1-861e-87ebde9aa253/NIL%20Data%20Report%20-%20July%208,%202026.pdf)
 - Since launch on June 11, 2025: 34,195 deals worth $355.2M and 1,812 deals worth $89.9M (the report doesn't label which total is cleared; the second is "not cleared" **[estimated]**).

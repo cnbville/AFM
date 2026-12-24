@@ -871,9 +871,7 @@ pub(crate) fn keep_offers(w: &mut World, label: i32, calls: &[ProgramCalls]) {
     let lines = super::recruiting::paid_lines(w);
     let share = share_bars(w).into_owned();
     let wr: &World = w;
-    let levels = starters_level(wr);
-    let plans: std::collections::HashMap<usize, (Move, Job)> =
-        calls.iter().flat_map(|x| x.1.iter().map(|c| (c.i, (c.mv, c.job)))).collect();
+    let staff = StaffRead::new(wr, calls);
     let offers: Vec<(usize, f64, f64, f64, Option<PlayingTime>)> = (0..wr.people.len())
         .into_par_iter()
         .filter_map(|i| {
@@ -899,56 +897,132 @@ pub(crate) fn keep_offers(w: &mut World, label: i32, calls: &[ProgramCalls]) {
             if !two_deep && !lines[c].takes(p, &share) {
                 return None;
             }
-            // His staff is moving on from him: nothing to keep him. It wants
-            // a man over him: he's worth to it what he'd be behind that man.
-            let plan = match plans.get(&i) {
-                Some((Move::MoveOn, _)) => return None,
-                Some((Move::Over, Job::Starter)) if p.last_role == Some(PlayingTime::Starter) => {
-                    Some(PlayingTime::Rotation)
-                }
-                Some((Move::Over, Job::Depth)) => Some(PlayingTime::Backup),
-                _ => p.last_role,
-            };
-            // The rivals price the season they watched. His own staff sees
-            // him every day, and pays for the player it reads.
-            let k = p.player.position.index();
-            let read = super::folk::roster_call::ai_read(wr, i) - levels[wr.programs[c].division as usize][k];
-            market.bid_read(wr, i, false, Some((plan, read))).map(|(keep, rival, edge)| (i, keep, rival, edge, plan))
+            staff.keep(wr, &market, i).map(|(keep, rival, edge, role)| (i, keep, rival, edge, role))
         })
         .collect();
     let free = super::recruiting::nil_go_free(w);
     for (i, keep, rival, edge, role) in offers {
-        // Under a multi-year deal at or past what keeps him, nothing to offer.
-        if w.people[i].cal.nil_deal.is_some_and(|d| d.contract() && d.pays(year) && d.amount >= keep) {
-            continue;
-        }
+        let Some((amount, coll, r)) = keep_pays(w, &w.people[i], keep, (role, edge), free, year) else { continue };
         let j = w.people[i].college.expect("a college player");
-        let prog = &w.programs[j];
-        let b = prog.collective.budget;
-        let s = if b > 0.0 { (super::ncaa::school_pot(prog, today) / b).clamp(0.0, 1.0) } else { 0.0 };
-        let top = range_top(w, j, &w.people[i], role, edge.max(-99.0));
-        let room = super::ncaa::share_room(prog, year, &w.changes);
-        let coll = keep * (1.0 - s);
-        let r = review(today, coll, top, room, free == Some(j));
         count(w, coll, &r);
         w.programs[j].collective.moved += r.moved;
-        let amount = keep * s + r.cleared + r.moved;
         let p = &mut w.people[i];
-        // A man under a multi-year deal (item 12) is kept by raising it, as
-        // schools renegotiate: past his deal it pays the raise for the rest
-        // of the term; at or under it he stays on his deal as written.
-        if let Some(d) = p.cal.nil_deal.filter(|d| d.contract() && d.pays(year)) {
-            if amount > d.amount {
-                p.cal.nil_keep = Some((amount, rival));
-                p.cal.nil_deal = Some(NilDeal { amount, ..d });
-                let age = p.row_age();
-                p.note(format!("At {age} his school raised his multi-year NIL deal to keep him from the portal."));
-            }
-            continue;
+        let raised = p.cal.nil_deal.is_some_and(|d| d.contract() && d.pays(year) && amount > d.amount);
+        (p.cal.nil_keep, p.cal.nil_deal) = after_offer(p, year, amount, rival);
+        if raised {
+            let age = p.row_age();
+            p.note(format!("At {age} his school raised his multi-year NIL deal to keep him from the portal."));
         }
-        p.cal.nil_keep = Some((amount, rival));
-        p.cal.nil_deal = Some(NilDeal { year, amount, kind: DealKind::Keep, through: 0 });
     }
+}
+
+/// What each staff makes of its men when it prices what keeps them: its
+/// calls (`folk::roster_call`) and its own level's middle starters.
+struct StaffRead {
+    levels: [[f64; POSITION_COUNT]; super::data::DIVISION_COUNT],
+    plans: std::collections::HashMap<usize, (Move, Job)>,
+}
+
+impl StaffRead {
+    fn new(w: &World, calls: &[ProgramCalls]) -> StaffRead {
+        StaffRead {
+            levels: starters_level(w),
+            plans: calls.iter().flat_map(|x| x.1.iter().map(|c| (c.i, (c.mv, c.job)))).collect(),
+        }
+    }
+
+    /// What his school would pay to keep player `i`: (the price, the best
+    /// rival's bid, his play over his level's starters, the role his staff
+    /// plans for him). None for a man it is moving on from, or with no bid.
+    fn keep(&self, w: &World, market: &Market, i: usize) -> Option<(f64, f64, f64, Option<PlayingTime>)> {
+        let p = &w.people[i];
+        // His staff is moving on from him: nothing to keep him. It wants
+        // a man over him: he's worth to it what he'd be behind that man.
+        let plan = match self.plans.get(&i) {
+            Some((Move::MoveOn, _)) => return None,
+            Some((Move::Over, Job::Starter)) if p.last_role == Some(PlayingTime::Starter) => {
+                Some(PlayingTime::Rotation)
+            }
+            Some((Move::Over, Job::Depth)) => Some(PlayingTime::Backup),
+            _ => p.last_role,
+        };
+        // The rivals price the season they watched. His own staff sees
+        // him every day, and pays for the player it reads.
+        let k = p.player.position.index();
+        let read = super::folk::roster_call::ai_read(w, i) - self.levels[w.programs[p.college?].division as usize][k];
+        let (keep, rival, edge) = market.bid_read(w, i, false, Some((plan, read)))?;
+        Some((keep, rival, edge, plan))
+    }
+}
+
+/// His school's offer to keep him, against the best rival's bid, and the
+/// deal he holds for next year.
+pub(crate) type Held = (Option<(f64, f64)>, Option<NilDeal>);
+
+/// What he holds once his school has offered him `amount` for money year
+/// `year` against a rival's `rival`. A man under a multi-year deal (item 12)
+/// is kept by raising it, as schools renegotiate: past his deal it pays the
+/// raise for the rest of the term, and his buyout grows with it; at or under
+/// it he stays on his deal as written.
+fn after_offer(p: &Person, year: i32, amount: f64, rival: f64) -> Held {
+    let offer = Some((amount, rival));
+    match p.cal.nil_deal.filter(|d| d.contract() && d.pays(year)) {
+        Some(d) if amount > d.amount => (offer, Some(NilDeal { amount, ..d })),
+        Some(_) => (p.cal.nil_keep, p.cal.nil_deal),
+        None => (offer, Some(NilDeal { year, amount, kind: DealKind::Keep, through: 0 })),
+    }
+}
+
+/// What a keep-him offer of `keep` to `p` comes to at his school for money
+/// year `year` (`keep_offers`), in the role it plans for him and at his play
+/// over his level's starters: the school's own part, the collective's as
+/// NIL Go clears it and what the school takes over, with the collective's
+/// review. None under a multi-year deal at or past it: nothing to offer.
+fn keep_pays(
+    w: &World,
+    p: &Person,
+    keep: f64,
+    (role, edge): (Option<PlayingTime>, f64),
+    free: Option<usize>,
+    year: i32,
+) -> Option<(f64, f64, Review)> {
+    if p.cal.nil_deal.is_some_and(|d| d.contract() && d.pays(year) && d.amount >= keep) {
+        return None;
+    }
+    let j = p.college?;
+    let (today, prog) = (w.today, &w.programs[j]);
+    let b = prog.collective.budget;
+    let s = if b > 0.0 { (super::ncaa::school_pot(prog, today) / b).clamp(0.0, 1.0) } else { 0.0 };
+    let top = range_top(w, j, p, role, edge.max(-99.0));
+    let room = super::ncaa::share_room(prog, year, &w.changes);
+    let coll = keep * (1.0 - s);
+    let r = review(today, coll, top, room, free == Some(j));
+    Some((keep * s + r.cleared + r.moved, coll, r))
+}
+
+/// What each of these AI schools' starters will hold once his school has
+/// made its offer to keep him, by id: the offers it will make when the
+/// winter window opens (`keep_offers`), which its staff knows it will make
+/// when it plans its class before then, by the calls it would make on its
+/// men today. Nothing is offered or written.
+pub(crate) fn keeps_ahead(w: &World, men: &[usize]) -> std::collections::HashMap<u32, Held> {
+    if !super::ncaa::two_pots(w.dates.portal_open) {
+        return Default::default();
+    }
+    let yours = super::front_office::college::paying(w);
+    let market = Market::new(w);
+    let staff = StaffRead::new(w, &super::folk::roster_call::fbs_window_calls(w));
+    let free = super::recruiting::nil_go_free(w);
+    let year = deal_year(w.dates.portal_open);
+    men.par_iter()
+        .filter_map(|&i| {
+            let p = &w.people[i];
+            p.college.filter(|&c| Some(c) != yours && w.programs[c].collective.budget > 0.0)?;
+            let (keep, rival, edge, role) = staff.keep(w, &market, i)?;
+            let amount = keep_pays(w, p, keep, (role, edge), free, year)?.0;
+            Some((p.player.id, after_offer(p, year, amount, rival)))
+        })
+        .collect()
 }
 
 /// A world from before the new NIL scheme (`NIL_REV`): this money year's

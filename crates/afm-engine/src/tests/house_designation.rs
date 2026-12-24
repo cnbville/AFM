@@ -84,7 +84,9 @@ fn only_the_excess_is_designated_best_first() {
         .fold(f64::NEG_INFINITY, f64::max);
     assert!(worst_named >= best_left, "named {worst_named:.1}, left {best_left:.1}");
     // The rule: a designated walk-on takes no place under the House limit;
-    // any other walk-on takes one; on aid he takes one too.
+    // any other walk-on takes one; on scholarship he stays exempt (the
+    // NCAA's questions and answers, 29 May 2026, C42), and at a new school
+    // that signs him on scholarship too (C14).
     let season = ncaa::HOUSE_START;
     let d = *named.iter().find(|&&i| w.people[i].stage == Stage::College).expect("a rostered man named");
     let u = *walk_ons.iter().find(|&&i| !w.people[i].designated).unwrap();
@@ -92,7 +94,9 @@ fn only_the_excess_is_designated_best_first() {
     assert!(recruiting::takes_a_place(&w.people[u], true, season));
     assert!(!recruiting::takes_a_place(&w.people[u], false, season), "outside a scholarship limit");
     w.people[d].walk_on = false;
-    assert!(recruiting::takes_a_place(&w.people[d], true, season), "on aid he counts");
+    assert!(!recruiting::takes_a_place(&w.people[d], true, season), "exempt on scholarship too");
+    assert!(recruiting::takes_a_place(&w.people[d], false, season), "a scholarship limit counts him");
+    assert!(!counts::signee_takes_a_place(&w.people[d], false, true));
     w.people[d].walk_on = true;
     // A signee named takes no place at his school; one not named does.
     for &i in &signees {

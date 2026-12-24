@@ -8,6 +8,7 @@ use rayon::prelude::*;
 
 use super::background::Decider;
 use super::data::{DIVISION_COUNT, Division};
+use super::family_say::{Side, View};
 use super::folk::persona::mind_player::Call as MindCall;
 use super::front_office as fo;
 use super::news::count;
@@ -95,7 +96,8 @@ pub(crate) fn high_school_transfers(w: &mut World) {
     super::hs_transfer::apply(w, summer);
     // Boarding away from home costs homesick kids (topic 4): one who wants
     // to be near home may go back after a year (proposed, not confirmed: up
-    // to 30% a year for the most homesick).
+    // to 30% a year for the most homesick, and more in a year with bad
+    // news from home or a homesick spell).
     // The boarders found on all cores: each one's own move changes no one
     // else's place on the list (world speed lane).
     let boarders: Vec<usize> = (0..w.people.len())
@@ -111,7 +113,7 @@ pub(crate) fn high_school_transfers(w: &mut World) {
         .collect();
     for i in boarders {
         let p = &w.people[i];
-        let homesick = clamp((p.family.own_wants.close_to_home - 0.12) * 2.5, 0.0, 0.3);
+        let homesick = clamp((p.family.own_wants.close_to_home - 0.12) * 2.5, 0.0, 0.3) + p.bg.news.home_pull();
         if p.home_state == w.high_schools[p.hs].state || !w.rng.chance(homesick) {
             continue;
         }
@@ -2477,6 +2479,11 @@ fn specialist_scholarships(pos: Position) -> f64 {
     }
 }
 
+/// How far a staff goes past its plan at a position for a clearly better
+/// recruit (fix list 1.3; proposed, not confirmed). Your own staff keeps it
+/// too (`front_office::college::class_room`).
+pub(crate) const OVER_PLAN: usize = 2;
+
 /// A staff's class plan (fix list 1.1, 1.2, 1.6): how many it signs at each
 /// position this year, on scholarship and as walk-ons, and the room it has.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -2511,12 +2518,21 @@ struct ClassPlan {
     /// 2026-12-10): its read of the men there who will enter it
     /// (`transfer_out`), within the position's places in the class. A high
     /// schooler takes one only when the staff reads him at least as good as
-    /// `jan_bar` there (`jan_open`).
+    /// `jan_bar` there (`place_open`). Since 2026-12-23 they are `hold`
+    /// spread over the positions, not only the men it expects to lose.
     #[serde(default)]
     jan: [usize; POSITION_COUNT],
-    /// The least a transfer the staff takes at each position would be: the
-    /// man at the foot of its two-deep there next fall, as it reads who comes
-    /// back (`two_deep_bar`).
+    /// The places of the whole class the staff holds for the winter window's
+    /// transfers: its head coach's habit (`transfer_habit`), less the
+    /// transfers it has signed already. A total, since a class fills its
+    /// `slots` long before every position's places are gone: kept by position
+    /// alone, the other positions' recruits took them all.
+    #[serde(default)]
+    hold: usize,
+    /// What the staff can expect a transfer to be at each position: the
+    /// typical man the portal brought its level there last (`Habits::brings`),
+    /// and at least the foot of its own two-deep next fall, as it reads who
+    /// comes back (`two_deep_bar`).
     #[serde(default)]
     jan_bar: [f64; POSITION_COUNT],
 }
@@ -2543,32 +2559,47 @@ impl ClassPlan {
     }
 
     /// Whether a scholarship place at position `i` is open to a recruit the
-    /// staff reads at `worth` (`jan_worth`), with `taken` of the position's
-    /// places already taken: the places it doesn't keep for the winter
-    /// window are open to anyone it offers, a kept one only to a recruit at
-    /// least as good as the least transfer it would take there (Cain
-    /// 2026-12-10: keeping a place must never make a staff pass on a
-    /// recruit good enough and later sign a worse or equal player).
-    fn place_open(&self, i: usize, taken: usize, worth: f64) -> bool {
+    /// staff reads at `worth` next fall (`first_fall`), with `taken` of the
+    /// position's places and `class` of the class's already taken: the places
+    /// it doesn't hold for the winter window are open to anyone it offers, a
+    /// held one only to a recruit who would play there next fall as well as
+    /// the transfer it can expect there (Cain 2026-12-10: keeping a place must
+    /// never make a staff pass on a recruit good enough and later sign a worse
+    /// or equal player). Specialists hold none.
+    fn place_open(&self, i: usize, taken: usize, class: usize, worth: f64) -> bool {
         let all = self.scholarship[i];
-        taken < all.saturating_sub(self.jan[i]) || (taken < all && worth >= self.jan_bar[i])
+        let free = Position::ALL[i].is_specialist() || class < self.slots.saturating_sub(self.hold);
+        (free && taken < all.saturating_sub(self.jan[i])) || (taken < all && worth >= self.jan_bar[i])
     }
 }
 
 /// How much of the way from his film to the ceiling the staff reads in him a
-/// recruit is on average over his college seasons, as the January room
-/// weighs him against a transfer (`jan_worth`): about 0.3 of what is left
+/// recruit is on average over his college seasons, as a staff grades a
+/// commitment beside a transfer (`jan_worth`): about 0.3 of what is left
 /// closes each year, so his four seasons average 0.56 of the way (proposed,
 /// not confirmed).
 pub(crate) const JAN_ROAD: f64 = 0.56;
 
-/// A recruit as a staff weighs him against a transfer for a place it keeps
-/// for the winter window: what he gives it a season, on average, while he
-/// is there, from his film to the ceiling it reads in him (`JAN_ROAD`). The
-/// transfer is read at what he is now, though most also grow a little, so
-/// a tie goes to the recruit.
+/// What a recruit gives a staff a season, on average, while he is there,
+/// from his film to the ceiling it reads in him (`JAN_ROAD`): how it grades
+/// a commitment against the rest of its class when a transfer wants his
+/// place (`portal_room`).
 pub(crate) fn jan_worth(film: f64, ceiling: f64) -> f64 {
     film + JAN_ROAD * (ceiling - film).max(0.0)
+}
+
+/// How much of the way from his film to that ceiling a recruit is by his
+/// first fall (proposed, not confirmed: the first of the yearly steps of
+/// `JAN_ROAD`).
+const FIRST_FALL_ROAD: f64 = 0.3;
+
+/// A recruit as a staff weighs him for a place it holds for a transfer: what
+/// he would be next fall, the day the transfer would play. Until 2026-12-23
+/// he was read at his average over four seasons (`jan_worth`) against a man
+/// who helps now, and nearly every recruit of a Power 4 class cleared the
+/// foot of its two-deep.
+fn first_fall(film: f64, ceiling: f64) -> f64 {
+    film + FIRST_FALL_ROAD * (ceiling - film).max(0.0)
 }
 
 /// The least a transfer a staff takes at a position would be (the January
@@ -2616,7 +2647,11 @@ pub(crate) fn camp_walk_ons(w: &mut World) {
         let limit = super::ncaa::roster_limits(prog, season).0;
         let college = |i: &usize| w.people[*i].stage == Stage::College;
         let on_aid = prog.roster.iter().filter(|i| college(i) && !w.people[**i].walk_on).count();
-        let free = limit.saturating_sub(on_aid);
+        // Under the House limit any man on the roster may be on scholarship,
+        // and one of its designated men stays exempt on it
+        // (`counts::takes_a_place`), so nothing caps the awards.
+        let whole = super::ncaa::whole_roster_limit(prog, season);
+        let free = if whole { usize::MAX } else { limit.saturating_sub(on_aid) };
         if free == 0 {
             continue;
         }
@@ -2635,20 +2670,11 @@ pub(crate) fn camp_walk_ons(w: &mut World) {
         // one only when no snapper on the roster has it.
         let snap = |i: usize| w.people[i].player.position == Position::LS;
         let mut snapper_on_aid = prog.roster.iter().any(|&i| college(&i) && !w.people[i].walk_on && snap(i));
-        // Under the House limit a designated walk-on takes a place once he
-        // is on aid (`counts::takes_a_place`): a staff gives him one only
-        // into an open place, never one it would have to cut a man for.
-        let whole = super::ncaa::whole_roster_limit(prog, season);
-        let mut open = if whole { super::counts::places_used(w, j, season).open() } else { usize::MAX };
         let mut given = 0;
         let mut earned = Vec::new();
         for &(_, i) in &cands {
             if given == free {
                 break;
-            }
-            let takes = whole && w.people[i].designated;
-            if takes && open == 0 {
-                continue;
             }
             if snap(i) {
                 if snapper_on_aid {
@@ -2656,14 +2682,11 @@ pub(crate) fn camp_walk_ons(w: &mut World) {
                 }
                 snapper_on_aid = true;
             }
-            if takes {
-                open -= 1;
-            }
             earned.push(i);
             given += 1;
         }
         if Some(j) == mine {
-            word = Some((j, earned, if whole { usize::MAX } else { free }));
+            word = Some((j, earned, free));
         } else {
             awards.extend(earned.into_iter().map(|i| (j, i)));
         }
@@ -2898,9 +2921,8 @@ fn leaving(
     limit: u32,
     bars: Option<(f64, f64)>,
     draft: DraftRead,
-    role: Option<PlayingTime>,
     portal: Option<f64>,
-    told: bool,
+    word: Word,
 ) -> f64 {
     if d == Division::JUCO {
         // Junior college players move up or stop after two seasons.
@@ -2926,23 +2948,82 @@ fn leaving(
     } else {
         0.0
     };
-    1.0 - (1.0 - early) * (1.0 - transfer_out(role, portal, told))
+    1.0 - (1.0 - early) * (1.0 - transfer_out(p, portal, word))
 }
 
 /// The staff's read of a man's chance to enter the winter window (`portal`:
-/// the era's flow while the window is still ahead): the yearly entry chance
-/// by role, times the era's flow, as the world's own portal draws it
-/// (`lean_checkpoint`, `portal_open`). A man his staff told he isn't in
-/// the plans enters the window as the world draws him
-/// (`roster_call::told_goes`), whatever his role. `role`: his role in the season
-/// before that window (`Sent::role`).
-fn transfer_out(role: Option<PlayingTime>, portal: Option<f64>, told: bool) -> f64 {
-    match (portal, role) {
-        _ if told => super::folk::roster_call::TOLD_GO,
-        (Some(era), Some(PlayingTime::Backup)) => PIPELINE.portal_entry.backup * era,
-        (Some(era), Some(PlayingTime::Rotation)) => PIPELINE.portal_entry.rotation * era,
+/// the era's flow while the window is still ahead), whatever his role
+/// (`who_leaves`). A man his staff told he isn't in the plans enters the
+/// window as the world draws him (`roster_call::told_goes`). With no read
+/// yet, his role's own yearly rate times the era's flow stands in: until
+/// 2026-12-22 that was the whole read, too much for a backup and nothing for
+/// a starter or a redshirt, so a class was planned around starters who then
+/// left.
+fn transfer_out(p: &Person, portal: Option<f64>, word: Word) -> f64 {
+    if word.told {
+        return super::folk::roster_call::TOLD_GO;
+    }
+    let Some(era) = portal else { return 0.0 };
+    let old = super::who_leaves::off();
+    if let Some(x) = word.leaves.filter(|_| !old) {
+        return x;
+    }
+    era * match word.role {
+        Some(PlayingTime::Backup) => PIPELINE.portal_entry.backup,
+        Some(PlayingTime::Rotation) => PIPELINE.portal_entry.rotation,
+        Some(PlayingTime::Redshirt) if !p.cal.academic_sit && !old => REDSHIRT_PORTAL * early_weight(p.stars),
         _ => 0.0,
     }
+}
+
+/// Each college man's chance to enter the winter window ahead as his staff's
+/// class plan counts it today (`debug`): (his index, the chance). Empty once
+/// the window has opened.
+#[cfg(feature = "debug")]
+pub(crate) fn portal_reads(w: &World) -> Vec<(usize, f64)> {
+    let sign_year = next_class(w);
+    let read = RosterRead::today(w, sign_year);
+    let sent = Sent::read(w, sign_year, read, None);
+    let Some(era) = read.portal_ahead() else { return Vec::new() };
+    let mut out = Vec::new();
+    for prog in w.programs.iter().filter(|p| p.division != Division::JUCO && !super::ncaa::service_academy(p)) {
+        for &i in &prog.roster {
+            let p = &w.people[i];
+            if p.stage == Stage::College
+                && p.cal.portal.is_none()
+                && !super::college::no_season_left(p, prog.division, sign_year - 1)
+            {
+                out.push((i, transfer_out(p, Some(era), sent.word(p))));
+            }
+        }
+    }
+    out
+}
+
+/// Each program's plan for the next class, as a signing stage would take it
+/// today (`debug`): the places in the class, those it keeps for the winter
+/// window's transfers and the mean of what it asks of a recruit there.
+#[cfg(feature = "debug")]
+pub(crate) fn planned_places(w: &World) -> Vec<(usize, usize, Option<f64>)> {
+    let plans = stage_plans(w, next_class(w)).plans;
+    let read = |p: &ClassPlan| {
+        let kept: usize = p.jan.iter().sum();
+        let bar: f64 = p.jan.iter().zip(p.jan_bar).map(|(&n, b)| n as f64 * b).sum();
+        (p.slots, kept, (kept > 0).then(|| bar / kept as f64))
+    };
+    plans.iter().map(read).collect()
+}
+
+/// What a man's staff knows of his leaving through the portal.
+#[derive(Clone, Copy, Debug, Default)]
+struct Word {
+    /// His staff told him he isn't in the plans.
+    told: bool,
+    /// Its read of his chance (`who_leaves`); None before its first.
+    leaves: Option<f64>,
+    /// His role in the season before the window (`Sent::role`), which
+    /// stands in until that read.
+    role: Option<PlayingTime>,
 }
 
 /// The chances a player is gone before next fall, and before the fall after
@@ -2973,12 +3054,13 @@ fn gone(
     read: RosterRead,
     sent: &Sent,
 ) -> (f64, f64) {
-    let (d, role) = (prog.division, sent.role(p));
+    let d = prog.division;
     let academy = super::ncaa::service_academy(prog);
     // The window before the fall of `sign_year` belongs to the season before.
     // A cadet's portal road is inside his academy's total (below).
     let free = |sign: i32| !academy && !super::ncaa::service_owed(prog, p, sign - 1);
-    let told = sent.told(p) && !super::ncaa::service_owed(prog, p, sign_year - 1);
+    let word = sent.word(p);
+    let told = word.told && !super::ncaa::service_owed(prog, p, sign_year - 1);
     let seasons = p.college_seasons + read.pending(p);
     // By February the entrants have left; those still here are staying.
     // (They used to keep a December read's 3% change of mind, about one
@@ -2999,9 +3081,8 @@ fn gone(
         } else {
             p.cal.declare_plan.map_or(DraftRead::Guess, DraftRead::Plan)
         },
-        role,
         read.portal_ahead().filter(|_| free(sign_year)),
-        told,
+        Word { told, ..word },
     );
     let after = leaving(
         p,
@@ -3011,9 +3092,8 @@ fn gone(
         super::eligibility::seasons_allowed(sign_year + 1, d),
         bars,
         if academy { DraftRead::Settled } else { DraftRead::Guess },
-        role,
         free(sign_year + 1).then_some(read.portal_era),
-        false,
+        Word { told: false, ..word },
     );
     let (next, after) = if academy {
         // The fall camps from today's to the class's fall, then the next.
@@ -3073,8 +3153,8 @@ fn expected(
     Some(gone(p, prog, sign_year, bars, read, sent))
 }
 
-/// The men a staff is sending away itself, as its class plan counts them
-/// (sorted ids).
+/// The men a staff is sending away itself and the ones it expects to lose,
+/// as its class plan counts them (sorted ids).
 #[derive(Default)]
 pub(crate) struct Sent {
     /// Told he isn't in the plans: he likely enters the window
@@ -3083,25 +3163,35 @@ pub(crate) struct Sent {
     /// Your planned cuts that land before the class's fall: gone, unless
     /// you take the plan off (`front_office::planned::leaving_before`).
     cut: Vec<u32>,
-    /// Before fall camp, each man's role in the season to come (sorted
-    /// ids), as his staff's depth chart has him today
-    /// (`season::camp_chart`): the winter window before the class's fall
+    /// Who it expects to lose to the portal (`who_leaves`).
+    leaves: super::who_leaves::Leaves,
+    /// How much of its class each staff means to take from the portal
+    /// (`transfer_habit`).
+    habits: super::transfer_habit::Habits,
+    /// Until its first such read, each man's role in the season to come
+    /// before fall camp (sorted ids), as his staff's depth chart has him
+    /// today (`roles_ahead`): the winter window before the class's fall
     /// follows that season, so it is the role his chance of a transfer
-    /// reads. From camp on `last_role` is that season's own. Before
-    /// 2026-12-23 every spring and summer plan read last season's role: a
-    /// freshman or a transfer had none and an old redshirt still read as
-    /// one, so none of them could leave, and on the morning of fall camp
-    /// the FBS classes grew by a third at once (3,403 places to 4,604 on
-    /// seed 451), which let 3,700 recruits commit and 670 switch in one
-    /// week of August.
+    /// reads. From camp on `last_role` is that season's own.
     ahead: Vec<(u32, PlayingTime)>,
 }
 
 impl Sent {
     /// `only`: the one program the read is for, or every program.
     fn read(w: &World, sign_year: i32, read: RosterRead, only: Option<usize>) -> Sent {
-        let ahead = if read.played == Played::Ahead { roles_ahead(w, only) } else { Vec::new() };
-        Sent { told: super::folk::roster_call::told_ids(w), cut: fo::planned::leaving_before(w, sign_year), ahead }
+        let by_role = w.leaves.unread() || super::who_leaves::off();
+        let mut ahead: Vec<(u32, PlayingTime)> = Vec::new();
+        if by_role && read.played == Played::Ahead {
+            ahead.extend(roles_ahead(w, only).into_iter().map(|(i, _, role)| (w.people[i].player.id, role)));
+            ahead.sort_unstable_by_key(|x| x.0);
+        }
+        Sent {
+            told: super::folk::roster_call::told_ids(w),
+            cut: fo::planned::leaving_before(w, sign_year),
+            leaves: w.leaves.clone(),
+            habits: super::transfer_habit::Habits::read(w, sign_year),
+            ahead,
+        }
     }
 
     /// His role in the season before the class's fall, as his staff sees it.
@@ -3112,8 +3202,9 @@ impl Sent {
         }
     }
 
-    fn told(&self, p: &Person) -> bool {
-        self.told.binary_search(&p.player.id).is_ok()
+    fn word(&self, p: &Person) -> Word {
+        let id = p.player.id;
+        Word { told: self.told.binary_search(&id).is_ok(), leaves: self.leaves.read_of(id), role: self.role(p) }
     }
 
     fn cut(&self, p: &Person) -> bool {
@@ -3122,9 +3213,15 @@ impl Sent {
 }
 
 /// Each man's role in the season to come on his school's depth chart today
-/// (`season::camp_chart`), this summer's arrivals in it, by id: `only` one
-/// program's, or every program's.
-fn roles_ahead(w: &World, only: Option<usize>) -> Vec<(u32, PlayingTime)> {
+/// (`season::camp_chart`), this summer's arrivals in it: (his index, that
+/// school, the role), by index. `only` one program's, or every program's.
+///
+/// Before 2026-12-23 every spring and summer plan read last season's role: a
+/// freshman or a transfer had none and an old redshirt still read as one, so
+/// none of them could leave, and on the morning of fall camp the FBS classes
+/// grew by a third at once (3,403 places to 4,604 on seed 451), which let
+/// 3,700 recruits commit and 670 switch in one week of August.
+pub(crate) fn roles_ahead(w: &World, only: Option<usize>) -> Vec<(usize, usize, PlayingTime)> {
     let order = w.seat_order();
     // A junior college man signed at a four-year school is on both rosters:
     // he plays at his new one.
@@ -3134,13 +3231,13 @@ fn roles_ahead(w: &World, only: Option<usize>) -> Vec<(u32, PlayingTime)> {
         super::season::camp_chart(w, &w.programs[j], &coming, &order)
             .into_iter()
             .filter(move |&(i, _)| signed_ahead(&w.people[i]).is_none_or(|s| s.program == j))
-            .map(|(i, role)| (w.people[i].player.id, role))
+            .map(move |(i, role)| (i, j, role))
     };
-    let mut roles: Vec<(u32, PlayingTime)> = match only {
+    let mut roles: Vec<(usize, usize, PlayingTime)> = match only {
         Some(j) => chart(j).collect(),
         None => (0..w.programs.len()).into_par_iter().flat_map_iter(chart).collect(),
     };
-    roles.sort_unstable_by_key(|x| x.0);
+    roles.sort_unstable_by_key(|x| (x.0, x.1));
     roles
 }
 
@@ -3206,7 +3303,7 @@ fn class_plan(
         stay[k][wo] += 1.0 - two;
         if window {
             men[k].push((p.player.overall(), 1.0 - next));
-            let t = transfer_out(sent.role(p), read.portal_ahead(), sent.told(p));
+            let t = transfer_out(p, read.portal_ahead(), sent.word(p));
             out[k] += t.min(next);
         }
         if takes_a_place(p, whole_roster, sign_year) {
@@ -3220,6 +3317,7 @@ fn class_plan(
     // after them, so the matching counts only its own period's signees.
     let mut signed_class = 0;
     let mut signed_places = 0;
+    let mut signed_transfers = 0;
     for &i in signed {
         let p = &people[i];
         let Some(s) = p.cal.signed else { continue };
@@ -3234,7 +3332,7 @@ fn class_plan(
         stay[k][wo] += 1.0 - two;
         if arrives && window {
             men[k].push((p.player.overall(), 1.0 - next));
-            out[k] += transfer_out(sent.role(p), read.portal_ahead(), sent.told(p)).min(next);
+            out[k] += transfer_out(p, read.portal_ahead(), sent.word(p)).min(next);
         }
         if super::counts::signee_takes_a_place(p, s.walk_on, whole_roster) {
             returning += 1.0 - next;
@@ -3243,6 +3341,7 @@ fn class_plan(
         }
         if !s.walk_on && !arrives {
             signed_class += 1;
+            signed_transfers += (p.stage == Stage::College) as usize;
         }
     }
     let mut plan = ClassPlan { whole_roster, ..Default::default() };
@@ -3297,31 +3396,6 @@ fn class_plan(
         };
         plan.open_at[k] = crate::rng::round_half_up(depth - now[k][0] - now[k][1]).max(0.0) as usize;
     }
-    // The January room (Cain 2026-12-10, research item 4 of 2026-12-01): a
-    // staff that will lose men in the winter window keeps their places for
-    // the transfers it takes there, as real staffs plan their class around
-    // the portal, and signs high schoolers into the rest. Its read of who
-    // will enter sizes it, within the position's places in the class; a
-    // recruit it reads at least as good as the least transfer it would take
-    // still gets one (`place_open`). Specialists and junior colleges keep
-    // none. Your own board is yours (`run_signing_stage`).
-    if window {
-        let all: Vec<f64> = men.iter().flatten().filter(|m| m.1 >= 0.5).map(|m| m.0).collect();
-        let typical = if all.is_empty() {
-            0.0
-        } else {
-            let mut v = all;
-            v.sort_by(|a, b| a.total_cmp(b));
-            v[v.len() / 2]
-        };
-        for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
-            let k = pos.index();
-            plan.jan[k] = (crate::rng::round_half_up(out[k]).max(0.0) as usize).min(plan.scholarship[k]);
-            if plan.jan[k] > 0 {
-                plan.jan_bar[k] = two_deep_bar(&mut men[k], crate::league::depth_slots(pos).starters, typical);
-            }
-        }
-    }
     let room = limit.saturating_sub(returning.round() as usize);
     plan.room = room;
     // Under a scholarship limit only the specialists' walk-on places sit
@@ -3353,7 +3427,72 @@ fn class_plan(
     if whole_roster {
         plan.walk_on_room = room - plan.slots;
     }
+    if window {
+        hold_places(&mut plan, prog, sign_year, &mut men, &out, [signed_class, signed_transfers], sent);
+    }
     plan
+}
+
+/// The January room (Cain 2026-12-10, research item 4 of 2026-12-01, and
+/// 2026-12-23): before the winter window a staff holds places in its class
+/// for the transfers it means to take there, as real staffs plan their class
+/// around the portal, and signs high schoolers into the rest. How many is its
+/// head coach's habit (`transfer_habit`): the share of the class's new men on
+/// scholarship, less the transfers signed already. They go first where it
+/// expects to lose men to the window (`out`) and where its two-deep next fall
+/// is short of men it can play (`men`: each man's play and chance of being
+/// back). A recruit who would play there next fall as well as the transfer it
+/// can expect still gets one (`place_open`): the typical man the portal
+/// brought its level there last (`Habits::brings`), and never one who would
+/// miss its two-deep. Specialists and junior colleges hold none. Your own board is yours (`run_signing_stage`).
+fn hold_places(
+    plan: &mut ClassPlan,
+    prog: &Program,
+    sign_year: i32,
+    men: &mut [Vec<(f64, f64)>],
+    out: &[f64; POSITION_COUNT],
+    [signed_class, signed_transfers]: [usize; 2],
+    sent: &Sent,
+) {
+    let mut back: Vec<f64> = men.iter().flatten().filter(|m| m.1 >= 0.5).map(|m| m.0).collect();
+    back.sort_by(|a, b| a.total_cmp(b));
+    let typical = back.get(back.len() / 2).copied().unwrap_or(0.0);
+    let class = (signed_class + plan.slots) as f64;
+    let regular = |k: usize| !Position::ALL[k].is_specialist();
+    // The men it expects to lose, each at a position with a place for his
+    // replacement.
+    let lost: f64 = (0..POSITION_COUNT)
+        .filter(|&k| regular(k))
+        .map(|k| crate::rng::round_half_up(out[k]).clamp(0.0, plan.scholarship[k] as f64))
+        .sum();
+    let Some(share) = sent.habits.share(prog.id, if class > 0.0 { lost / class } else { 0.0 }) else {
+        // As before the habit (trial tooling and hand-built plans): the men
+        // it expects to lose, position by position.
+        for k in (0..POSITION_COUNT).filter(|&k| regular(k)) {
+            plan.jan[k] = (crate::rng::round_half_up(out[k]).max(0.0) as usize).min(plan.scholarship[k]);
+            if plan.jan[k] > 0 {
+                plan.jan_bar[k] =
+                    two_deep_bar(&mut men[k], crate::league::depth_slots(Position::ALL[k]).starters, typical);
+            }
+        }
+        return;
+    };
+    plan.hold =
+        (crate::rng::round_half_up(share * class).max(0.0) as usize).saturating_sub(signed_transfers).min(plan.slots);
+    let mut want = [0.0; POSITION_COUNT];
+    let mut most = [0; POSITION_COUNT];
+    for k in (0..POSITION_COUNT).filter(|&k| regular(k)) {
+        let starters = crate::league::depth_slots(Position::ALL[k]).starters;
+        let ready: f64 = men[k].iter().filter(|m| m.0 >= typical).map(|m| m.1).sum();
+        most[k] = plan.scholarship[k];
+        // A place nobody ready is missing from still counts a little, so
+        // places past the holes in the two-deep go where the class has the
+        // most.
+        want[k] = out[k] + (2.0 * starters as f64 - ready).max(0.0) + 0.1 * plan.scholarship[k] as f64;
+        let foot = two_deep_bar(&mut men[k], starters, typical);
+        plan.jan_bar[k] = sent.habits.brings(prog, sign_year, Position::ALL[k]).map_or(foot, |b| b.max(foot));
+    }
+    plan.jan = super::transfer_habit::spread(plan.hold, &want, &most);
 }
 
 /// What a kicking camp measures (fix list 1.4): leg power, accuracy by
@@ -3683,7 +3822,7 @@ fn level_value(d: Division) -> f64 {
 /// as in 247Sports' 2024 and 2025 classes (Ohio State 5 of 36; Georgia and
 /// Texas 4 of 32), not the 30-36% of long worlds before (proposed, not
 /// confirmed).
-const FEEL_SD: f64 = 0.07;
+pub(crate) const FEEL_SD: f64 = 0.07;
 
 /// How deep down each position board a staff recruits all year (11.18):
 /// three targets per spot in its plan, plus three, the way real staffs
@@ -3853,7 +3992,7 @@ const CHILDHOOD_LEAN: f64 = 0.18;
 
 /// How much of his stay-home lean and his childhood team a recruit carries
 /// (recruit weights lane RW3, `docs/design/recruit-weights.md`, item 3):
-/// his decider's home want, with a family crisis's pull, against the
+/// his decider's home want, with the pull of any news from home, against the
 /// typical decider's. Both ties are sized for the typical kid, so a kid who
 /// puts home last (about 0.05, a third of typical) carries a third of
 /// either, the family that wants him close (0.25 and up) nearly twice, and
@@ -4001,15 +4140,19 @@ fn utility(
     year: i32,
     nil_offer: f64,
     eval_rank: f64,
+    room: f64,
     home: f64,
 ) -> f64 {
     let fits = super::systems::fits(&p.player, p.player.position, norms);
-    utility_fit(&fits, schools, p, wants, prog, year, nil_offer, eval_rank, home)
+    utility_fit(&fits, schools, p, wants, prog, year, nil_offer, eval_rank, room, home)
 }
 
 /// [`utility`] from his fits to every system, read once (`systems::fits`).
-/// `home` is how much home still pulls him ([`home_weight`]; 1 for a
-/// transfer).
+/// `room` is the room at his spot there as he weighs it (`spot_room::open`,
+/// room read lane RR2: in place of the school-wide playing-time grade, which
+/// stays on the school's grades screen), `eval_rank` how high the staff has
+/// him (1 the top of its board). `home` is how much home still pulls him
+/// ([`home_weight`]; 1 for a transfer).
 #[allow(clippy::too_many_arguments)]
 fn utility_fit(
     fits: &[f64; 11],
@@ -4020,12 +4163,13 @@ fn utility_fit(
     year: i32,
     nil_offer: f64,
     eval_rank: f64,
+    room: f64,
     home: f64,
 ) -> f64 {
     let g = |c: GradeCat| prog.grades[c as usize] / 100.0;
     let close = closeness(home_miles(schools, p, prog));
-    let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
-    let close_w = wants.close_to_home + if crisis { 0.15 } else { 0.0 };
+    let news = p.bg.news;
+    let close_w = wants.close_to_home + news.home_pull();
     let prestige = (g(GradeCat::TitleChances)
         + g(GradeCat::StadiumAtmosphere)
         + g(GradeCat::Tradition)
@@ -4035,12 +4179,12 @@ fn utility_fit(
     // have ([`money_feel`]). How much it matters is his family's need,
     // which ambition pulls against.
     let money = money_feel(p, year, nil_offer);
-    let need = clamp(0.25 + 0.75 * (1.0 - p.bg.money) + if crisis { 0.2 } else { 0.0 }, 0.1, 1.2);
+    let need = clamp(0.25 + 0.75 * (1.0 - p.bg.money) + news.need(), 0.1, 1.2);
     let drive = clamp((p.family.ambition - 10.0) / 10.0, -1.0, 1.0);
     let money_w = wants.money * need * (1.0 - 0.35 * drive);
     // What the ambitious kid weighs instead: the best path to the pros.
     let path_w = 0.35 * drive.max(0.0) * wants.money;
-    let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * eval_rank);
+    let playing = room * (0.6 + 0.4 * eval_rank);
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
     // The pro pipeline and the head coach as gaps against the level's
     // typical program (lane RW2), its record with kids rated like him at
@@ -4103,7 +4247,7 @@ fn utility_fit(
         u += ties * CHILDHOOD_LEAN;
     }
     if p.family.older_brother_at == Some(prog.id) {
-        u += if p.family.follows_brother { 0.15 } else { -0.05 };
+        u += brother_pull(&p.family);
     }
     // A system that shows him off (S7): a receiver leans to a passing
     // offense, a back to a running one.
@@ -4115,6 +4259,13 @@ fn utility_fit(
         u += FIVE_STAR_PULL * brand.powi(3) * lv;
     }
     u
+}
+
+/// What his older brother's program is worth to him: the brother he wants to
+/// follow, or a name to get out from under. His family's side of it is
+/// `family_say`.
+pub(crate) fn brother_pull(f: &super::background::Family) -> f64 {
+    if f.follows_brother { 0.15 } else { -0.05 }
 }
 
 /// What the years of service after a service academy cost a recruit who
@@ -4282,10 +4433,22 @@ const BURNER_EVAL: f64 = 1.0;
 /// The room is live (dynasty item 11.2): a recruit who commits, or a
 /// transfer who lands, joins it at once, so the next recruit at his position
 /// sees him. A recruit who flips leaves it again.
-#[derive(serde::Serialize, serde::Deserialize)]
+///
+/// The room he weighs is the public one (room read lane RR2): each man
+/// staying by his public read (`spot_room::read`), never his ratings, read
+/// once for every program ([`RosterView::read_public`]). The overalls stay
+/// for what a staff reads of its own men (the NIL bids' chance he plays)
+/// and the units around him.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct RosterView {
     /// Per program and position: (overall, college seasons played, person) of each player.
     players: Vec<Vec<Vec<(f64, u32, usize)>>>,
+    /// Per program and position: the men who will still be there when he
+    /// arrives, as the public reads them: (read, seasons from his arrival,
+    /// person; `spot_room::from_men`). Empty in a view from before lane
+    /// RR2 until it is read again.
+    #[serde(default)]
+    public: Vec<Vec<Vec<(f64, u8, usize)>>>,
     /// Per program and position: the starters' average overall.
     unit: Vec<[f64; POSITION_COUNT]>,
     /// Per division and position: the typical starters' average.
@@ -4344,28 +4507,67 @@ impl RosterView {
         let norm = sums.map(|d| d.map(|(t, n)| if n > 0.0 { t / n } else { 0.0 }));
         let division = programs.iter().map(|p| p.division as usize).collect();
         let ver = vec![[0; POSITION_COUNT]; programs.len()];
-        RosterView { players, unit, norm, division, ver }
+        RosterView { players, public: Vec::new(), unit, norm, division, ver }
     }
 
-    /// A commitment or a transfer joins program `j`'s room (11.2).
-    fn join(&mut self, j: usize, pos: Position, who: usize, overall: f64, seasons: u32) {
+    /// Every program's public room for men who arrive in season
+    /// `arrival` (`spot_room::left_at`), without the men in `gone`.
+    fn read_public(&mut self, w: &World, gone: &std::collections::HashSet<usize>, arrival: i32) {
+        self.public = w
+            .programs
+            .par_iter()
+            .map(|prog| {
+                let mut r: Vec<Vec<(f64, u8, usize)>> = vec![Vec::new(); POSITION_COUNT];
+                for &k in prog.roster.iter().filter(|k| !gone.contains(k)) {
+                    let q = &w.people[k];
+                    let left = super::spot_room::left_at(w, q, arrival);
+                    if left > 0 {
+                        r[q.player.position.index()].push((super::spot_room::read(w, q), left, k));
+                    }
+                }
+                r
+            })
+            .collect();
+    }
+
+    /// A commitment or a transfer joins program `j`'s room (11.2): `read`
+    /// is what the public has of him, there `left` seasons (a recruit his
+    /// first three).
+    #[allow(clippy::too_many_arguments)]
+    fn join(&mut self, j: usize, pos: Position, who: usize, overall: f64, seasons: u32, read: f64, left: u8) {
         self.players[j][pos.index()].push((overall, seasons, who));
+        if let Some(room) = self.public.get_mut(j) {
+            room[pos.index()].push((read, left, who));
+        }
         self.ver[j][pos.index()] += 1;
     }
 
     /// A recruit who flips leaves his old room (11.2).
     fn leave(&mut self, j: usize, pos: Position, who: usize) {
         self.players[j][pos.index()].retain(|e| e.2 != who);
+        if let Some(room) = self.public.get_mut(j) {
+            room[pos.index()].retain(|e| e.2 != who);
+        }
         self.ver[j][pos.index()] += 1;
     }
 
-    /// How a program's roster suits him, in utility points. `me` is how good
-    /// he expects to be when he wants to start, `within` how many seasons the
-    /// players ahead must have left to still be there, and `their_growth`
-    /// how much they improve meanwhile. Recruits judge themselves two years
-    /// on (about 3 points a year against 1 for older players). `early` is how
-    /// much more than usual he cares about playing early (11.3). `who` is
-    /// himself at `pos`, left out of the room.
+    /// The public room at his spot at `j` against `me` (`spot_room::me`):
+    /// the same read as `spot_room::felt`, with the commitments since.
+    fn room(&self, j: usize, who: usize, pos: Position, me: f64) -> super::spot_room::Room {
+        let men = self.public.get(j).map_or(&[][..], |r| &r[pos.index()][..]);
+        super::spot_room::from_men(pos, men, who, me)
+    }
+
+    /// The room as his choice weighs it (`spot_room::open`), over `h` seasons.
+    fn open(&self, j: usize, who: usize, pos: Position, me: f64, h: u8) -> f64 {
+        self.room(j, who, pos, me).years(h).as_grade()
+    }
+
+    /// How a program's roster suits him, in utility points: his public room
+    /// over the `h` seasons he weighs (`spot_room::Room::worth`), and the
+    /// units around him. `me` is where he reads himself (`spot_room::me`).
+    /// `early` is how much more than usual he cares about playing early
+    /// (11.3). `who` is himself at `pos`, left out of the room.
     #[allow(clippy::too_many_arguments)]
     fn fit(
         &self,
@@ -4374,16 +4576,10 @@ impl RosterView {
         pos: Position,
         wants: &super::background::Wants,
         me: f64,
-        within: u32,
-        their_growth: f64,
+        h: u8,
         early: f64,
     ) -> f64 {
-        let n = crate::game::roster::starters(pos) as f64;
-        let ahead = self.players[j][pos.index()]
-            .iter()
-            .filter(|&&(o, seasons, i)| i != who && seasons <= within && o + their_growth > me)
-            .count() as f64;
-        let room = if ahead < n { 1.0 - 0.5 * ahead / n } else { -((ahead - n + 1.0) / n).min(1.0) };
+        let room = self.room(j, who, pos, me).years(h).worth();
         let d = self.division[j];
         let cast: f64 = linked(pos)
             .iter()
@@ -4395,7 +4591,7 @@ impl RosterView {
     /// The chance a recruit plays in his first two years at `j` (the new NIL
     /// scheme, item 8): the men at his spot who will still be there and be
     /// better than he will be (`me`), against its starting places
-    /// (`nil_bid::play_chance`), read the way [`fit`](Self::fit) reads them.
+    /// (`nil_bid::play_chance`). The school's own read of its men.
     fn play_chance(&self, j: usize, who: usize, pos: Position, me: f64) -> f64 {
         super::nil_bid::play_chance(self.ahead(j, who, pos, me), crate::game::roster::starters(pos))
     }
@@ -4411,34 +4607,20 @@ impl RosterView {
     /// at `j` (minor bug 130), in seasons: each man's chance of being ahead
     /// of him on what the public sees (`spot_room::ahead`; room read item 6)
     /// times the share of the recruit's first three seasons he will still
-    /// be there (`spot_room::seasons_shared`). One quarterback plays, and a
-    /// family reads the depth chart it can see, not true ratings. `reads`:
-    /// every quarterback's public read (`spot_room::quarterbacks`).
-    fn qb_rivals(
-        &self,
-        j: usize,
-        who: usize,
-        season: i32,
-        people: &[Person],
-        reads: &std::collections::HashMap<usize, f64>,
-    ) -> f64 {
-        let Some(&me) = reads.get(&who) else { return 0.0 };
-        let mut sum = 0.0;
-        for &(_, _, i) in &self.players[j][Position::QB.index()] {
-            let q = &people[i];
-            // Gone already: declared for the draft, or in the portal.
-            if i == who || q.stage == Stage::Declared || q.cal.portal.is_some() {
-                continue;
-            }
-            let Some(&him) = reads.get(&i) else { continue };
-            sum += super::spot_room::ahead(him, me) * super::spot_room::seasons_shared(q, season);
-        }
+    /// be there (`spot_room::left_at`). One quarterback plays, and a
+    /// family reads the depth chart it can see, not true ratings.
+    fn qb_rivals(&self, j: usize, who: usize, me: f64) -> f64 {
+        let men = self.public.get(j).map_or(&[][..], |r| &r[Position::QB.index()][..]);
+        let sum: f64 = men
+            .iter()
+            .filter(|m| m.2 != who)
+            .map(|&(him, left, _)| super::spot_room::ahead(him, me) * left as f64 / 3.0)
+            .sum();
         sum.min(QB_RIVALS_CAP)
     }
 
-    /// A recruit's room at `j` (`fit`), and for a quarterback his path to
-    /// the starting job (minor bug 130).
-    #[allow(clippy::too_many_arguments)]
+    /// A recruit's room at `j` (`fit`, over his first three seasons), and
+    /// for a quarterback his path to the starting job (minor bug 130).
     fn recruit_fit(
         &self,
         j: usize,
@@ -4447,15 +4629,12 @@ impl RosterView {
         wants: &super::background::Wants,
         me: f64,
         early: f64,
-        season: i32,
-        people: &[Person],
-        quarterbacks: &std::collections::HashMap<usize, f64>,
     ) -> f64 {
-        let fit = self.fit(j, who, pos, wants, me, 2, 2.0, early);
+        let fit = self.fit(j, who, pos, wants, me, 3, early);
         if pos != Position::QB {
             return fit;
         }
-        fit - QB_PATH * room_weight(wants, early) * self.qb_rivals(j, who, season, people, quarterbacks)
+        fit - QB_PATH * room_weight(wants, early) * self.qb_rivals(j, who, me)
     }
 }
 
@@ -5765,42 +5944,54 @@ struct Stood {
     /// How high he sat on its board, 0-1 (`utility_fit`'s `eval_rank`).
     standing: f64,
     walk_on: bool,
-    /// His ties there: the relationship, his own feel for the school and his
-    /// friends, without the hold of a commitment (his family's word).
+    /// His ties there: the relationship, the feel for the school (his and
+    /// his family's, by their word) and his friends, without the hold of a
+    /// commitment (his family's word).
     ties: f64,
+    /// How much more the school is worth to his family than to him before
+    /// anyone's wants ([`Side::more`]), which `ties` carries by their word.
+    theirs: f64,
 }
 
 /// How far a school must beat the one he signs with, by his own wants, for
 /// his signing to be his family's choice, in appeal points.
 const STEERED_GAP: f64 = 0.06;
 
-/// Whether recruit `i`'s family signs him with program `signed` past a
-/// school he would have picked himself (room read lane RR3). Both read the
-/// same offers: each school's money, room, relationship and standing for
-/// him. Only the wants differ, so a family that wants what he wants never
-/// steers him. A school both would now put first (a room that moved while
-/// offers went out) is nobody's pressure.
-#[allow(clippy::too_many_arguments)]
-fn chosen_for_him(
-    w: &World,
-    view: &RosterView,
+/// Recruit `i`'s offers as they stood when he signed, for whoever reads
+/// them: each school's money, room, relationship and standing for him are
+/// the same for everyone, and only the wants and the family's own feel and
+/// past differ (`family_say`).
+struct Offers<'a> {
+    w: &'a World,
+    view: &'a RosterView,
     i: usize,
-    fits: &[f64; 11],
+    fits: &'a [f64; 11],
     home: f64,
-    field: &TopTwo,
+    field: &'a TopTwo,
     year: i32,
-    signed: usize,
-    offers: &[Stood],
-    quarterbacks: &std::collections::HashMap<usize, f64>,
-) -> bool {
-    let Some(here) = offers.iter().rev().find(|o| o.program == signed) else { return false };
-    let p = &w.people[i];
-    let pos = p.player.position;
-    let me = p.player.overall() + 6.0;
-    let early = early_weight(recruiting_stars(p));
-    // How far `there` beats `here` by these wants.
-    let edge = |there: &Stood, wants: &super::background::Wants| -> f64 {
-        let lead = recruit_top_weight_by(p, wants, year);
+    list: &'a [Stood],
+    /// The room at his spot at a school as he weighs it (`spot_room::open`).
+    room: &'a (dyn Fn(usize) -> f64 + Sync),
+    /// Where he reads himself against the men there (`spot_room::me`).
+    me: &'a (dyn Fn(usize) -> f64 + Sync),
+}
+
+impl Offers<'_> {
+    /// How far `there` beats `here` in these eyes.
+    fn edge(&self, there: &Stood, here: &Stood, v: View) -> f64 {
+        let (w, year) = (self.w, self.year);
+        let p = &w.people[self.i];
+        let pos = p.player.position;
+        let early = early_weight(recruiting_stars(p));
+        let wants = super::family_say::wants(p, v);
+        let lead = recruit_top_weight_by(p, &wants, year);
+        // The family's part of the ties is in by its word: out of his own
+        // read, in full in theirs.
+        let by = match v {
+            View::Both => 0.0,
+            View::His => -(p.family.word as f64),
+            View::Theirs => 1.0 - p.family.word as f64,
+        };
         let worth = |x: &Stood, other: &Stood| -> f64 {
             let prog = &w.programs[x.program];
             let place = if !x.walk_on {
@@ -5810,18 +6001,49 @@ fn chosen_for_him(
             } else {
                 walk_on_cost(p, prog, year + 1) + scholarship_given_up(pos, &w.programs[other.program])
             };
-            utility_fit(fits, &w.high_schools, p, wants, prog, year, x.money, x.standing, home)
-                + x.ties
-                + view.recruit_fit(x.program, i, pos, wants, me, early, year + 1, &w.people, quarterbacks)
-                + top_money(lead, x.money, field.other(x.program).max(other.money))
+            utility_fit(
+                self.fits,
+                &w.high_schools,
+                p,
+                &wants,
+                prog,
+                year,
+                x.money,
+                x.standing,
+                (self.room)(x.program),
+                self.home,
+            ) + x.ties
+                + by * x.theirs
+                + self.view.recruit_fit(x.program, self.i, pos, &wants, (self.me)(x.program), early)
+                + top_money(lead, x.money, self.field.other(x.program).max(other.money))
                 - place
         };
         worth(there, here) - worth(here, there)
-    };
-    offers
-        .iter()
-        .filter(|o| o.program != signed)
-        .any(|o| edge(o, &p.family.own_wants) > STEERED_GAP && edge(o, &p.family.decider_wants) <= 0.0)
+    }
+
+    /// The one these eyes put first.
+    #[cfg(feature = "debug")]
+    fn first(&self, v: View) -> Option<&Stood> {
+        let mut best = self.list.first()?;
+        for o in &self.list[1..] {
+            if o.program != best.program && self.edge(o, best, v) > 0.0 {
+                best = o;
+            }
+        }
+        Some(best)
+    }
+
+    /// Whether his family signs him with program `signed` past a school he
+    /// would have picked himself (room read lane RR3). A family that wants
+    /// what he wants never steers him, and a school both would now put first
+    /// (a room that moved while offers went out) is nobody's pressure.
+    fn chosen_for_him(&self, signed: usize) -> bool {
+        let Some(here) = self.list.iter().rev().find(|o| o.program == signed) else { return false };
+        self.list
+            .iter()
+            .filter(|o| o.program != signed)
+            .any(|o| self.edge(o, here, View::His) > STEERED_GAP && self.edge(o, here, View::Both) <= 0.0)
+    }
 }
 
 /// How hard a committed recruit holds to his school (T5.1), in utility
@@ -6382,12 +6604,12 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let senior = in_class && unsigned;
             let prep = p.stage == Stage::PrepSchool && unsigned && stage == SignStage::Final;
             // A junior college player still in the portal decides there
-            // (minor bug 337), not as a mover.
-            let juco = p.stage == Stage::College
-                && unsigned
+            // (minor bug 337), not as a mover; one who came down from a
+            // four-year school plays his fall there first.
+            let juco = unsigned
                 && p.cal.portal.is_none()
                 && !matches!(stage, SignStage::Summer(_))
-                && p.college.is_some_and(|c| world.programs[c].division == Division::JUCO)
+                && super::eligibility::juco_player(p, &world.programs)
                 && p.college_seasons + p.cal.count_pending as u32 >= 1;
             let candidate = if late_day {
                 // A late day weighs only the recruits still looking (lane B),
@@ -6863,10 +7085,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // sees against the others at the same spot. Kickers, punters and long
     // snappers are ranked on what the camps measure (fix list 1.4).
     type Board = Vec<(usize, f64, bool)>;
-    // Beside each board, the staff's read of each recruit at a position
-    // where it keeps places for the winter window (`jan_worth`), by pool
-    // index: a kept place is his only if he reads at least as good as the
-    // least transfer it would take there (`ClassPlan::place_open`).
+    // Beside each board, the staff's read of what each recruit would be next
+    // fall, where it holds places for the winter window (`first_fall`), by
+    // pool index: a held place is his only if he reads at least as good as
+    // the transfer it can expect there (`ClassPlan::place_open`).
     type Worths = std::collections::HashMap<usize, f64>;
     let (mut boards, jan_worths): (Vec<Vec<Board>>, Vec<Worths>) = programs
         .par_iter()
@@ -7070,8 +7292,15 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // A kept place for the winter window: his own commitment
                 // keeps his, and anyone else is weighed against the
                 // transfer (the January room).
-                if plan.jan[c.pos.index()] > 0 {
-                    let worth = if holds { f64::INFINITY } else { jan_worth(c.film, c.proj + read(2)) };
+                if plan.hold > 0 || plan.jan[c.pos.index()] > 0 {
+                    let ceiling = c.proj + read(2);
+                    let worth = if holds {
+                        f64::INFINITY
+                    } else if super::transfer_habit::off() {
+                        jan_worth(c.film, ceiling)
+                    } else {
+                        first_fall(c.film, ceiling)
+                    };
                     worths.insert(c.k, worth);
                 }
                 seen.push((c.k, eval, special, c.pos));
@@ -7108,6 +7337,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // not qualify can't sign; the school's own bar takes a special admit.
     let mut coordinator: Vec<usize> = Vec::new();
     let mut own_at = [0usize; POSITION_COUNT];
+    // The most your staff signs at each position without you: `OVER_PLAN`
+    // past its plan, however many commitments you took there yourself.
+    let mut own_cap = [0usize; POSITION_COUNT];
     let mut priority: std::collections::HashSet<usize> = std::collections::HashSet::new();
     let mut promise: std::collections::HashMap<usize, f64> = std::collections::HashMap::new();
     if let Some(m) = &mine {
@@ -7119,7 +7351,18 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             pool.iter().enumerate().map(|(k, r)| (r.person, k)).collect();
         let mut mb: Vec<Board> = vec![Vec::new(); POSITION_COUNT];
         let mut order = m.offers.clone();
-        order.sort_by_key(|o| !w.people[o.person].cal.commit.is_some_and(|c| c.0 == j));
+        // Commitments first, the men you took past your staff's plan ahead
+        // of the others.
+        let ours = |o: &fo::college::StageOffer| w.people[o.person].cal.commit.is_some_and(|c| c.0 == j);
+        let forced = |o: &fo::college::StageOffer| m.forced.iter().any(|f| f.0 == w.people[o.person].player.id);
+        order.sort_by_key(|o| (!ours(o), !forced(o)));
+        // A man you took past a full class opened a place of his own: the
+        // class signs that many commitments past its places, and no one
+        // else.
+        let held = order.iter().filter(|o| ours(o)).count();
+        let forced_held = order.iter().filter(|o| ours(o) && forced(o)).count();
+        let opened = m.forced.iter().filter(|f| f.1).count();
+        plans[j].slots = plans[j].slots.max(held.min(plans[j].slots + opened)).max(forced_held);
         for (n, o) in order.iter().enumerate() {
             let Some(&k) = k_of.get(&o.person) else { continue };
             if pool[k].juco_mover
@@ -7144,6 +7387,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         for i in 0..POSITION_COUNT {
             own_at[i] = mb[i].len();
             let need = plans[j].scholarship[i];
+            own_cap[i] = need + OVER_PLAN;
             if m.fill && own_at[i] < need {
                 let theirs: Vec<(usize, f64, bool)> =
                     boards[j][i].iter().copied().filter(|e| !mb[i].iter().any(|x| x.0 == e.0)).collect();
@@ -7167,6 +7411,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     .filter(|e| w.people[pool[e.0].person].cal.commit.is_some_and(|c| c.0 == j && !c.2))
                     .count();
                 plans[j].scholarship[i] = if lift_roster { own_at[i] } else { own_at[i].min(need.max(held)) };
+                if lift_roster {
+                    own_cap[i] = own_at[i];
+                }
             }
         }
         boards[j] = mb;
@@ -7178,6 +7425,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // unless you leave them open (the January room is the AI staffs').
     if let Some(m) = &mine {
         plans[m.program].jan = [0; POSITION_COUNT];
+        plans[m.program].hold = 0;
     }
     let mj = mine.as_ref().map(|m| m.program);
     let fill = mine.as_ref().is_some_and(|m| m.fill);
@@ -7199,7 +7447,6 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         walk_on: bool,
         pos: usize,
     }
-    const OVER_PLAN: usize = 2;
     // A Division I staff always finds a place for a 5-star it wants, over
     // a full class too (proposed, not confirmed: two places). Trial 9: once
     // the classes were full, the 5-stars who waited for February had no
@@ -7274,6 +7521,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         }
     }
     let hunted = |j: usize, k: usize| hunters[k].contains(&j);
+    // The places a staff goes to at a position for talent past its plan.
+    let over_cap = |j: usize, i: usize| {
+        if Some(j) == mj { own_cap[i] } else { plans[j].scholarship[i] + OVER_PLAN }
+    };
     let mut cursor = vec![[0usize; POSITION_COUNT]; pn];
     let mut held: Vec<Option<Held>> = vec![None; pool.len()];
     let mut taken = vec![0usize; pn];
@@ -7286,6 +7537,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let mut stood: Vec<Vec<Stood>> = vec![Vec::new(); pool.len()];
     let guided: Vec<bool> =
         pool.iter().map(|r| !summer && w.people[r.person].family.decider != Decider::Himself).collect();
+    #[cfg(not(feature = "debug"))]
+    let terms = &guided;
+    // The measure reads every signing's (`family_split`).
+    #[cfg(feature = "debug")]
+    let terms = &if !summer && crate::debug::family_wanted() { vec![true; pool.len()] } else { guided.clone() };
     // Whether a committed recruit's own school offered him a scholarship
     // this stage (J16).
     let mut own_offer = vec![false; pool.len()];
@@ -7327,6 +7583,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
      -> Option<(usize, bool)> {
         let plan = &plans[j];
         let head = |i: usize| boards[j][i].get(cursor[j][i]).map(|e| e.1);
+        // The next recruit at a spot as the staff reads him next fall.
+        let worth_of = |i: usize| {
+            boards[j][i].get(cursor[j][i]).and_then(|x| jan_worths[j].get(&x.0)).copied().unwrap_or(f64::INFINITY)
+        };
         let sch_room = taken[j] < plan.slots;
         let mut best: Option<(usize, f64, bool)> = None;
         // The best recruit left at a regular position still open: the bar a full position must clear.
@@ -7339,11 +7599,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let star = boards[j][i].get(cursor[j][i]).is_some_and(|x| elite(j, x.0) || hunted(j, x.0))
                 && taken[j] < plan.slots + OVER_CLASS
                 && taken_at[j][i][0] < plan.scholarship[i] + OVER_PLAN;
-            // A place the staff keeps for the winter window is open only to
+            // A place the staff holds for the winter window is open only to
             // a recruit at least as good as the transfer it would take.
-            let worth =
-                boards[j][i].get(cursor[j][i]).and_then(|x| jan_worths[j].get(&x.0)).copied().unwrap_or(f64::INFINITY);
-            let sch_open = (sch_room && plan.place_open(i, taken_at[j][i][0], worth)) || star;
+            let sch_open = (sch_room && plan.place_open(i, taken_at[j][i][0], taken[j], worth_of(i))) || star;
             // Under the House limit, a walk-on place at a regular position
             // opens only in the final period, once the portal has had its turn.
             let late = final_like || !plan.whole_roster || pos.is_specialist();
@@ -7359,16 +7617,27 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
         }
         // Talent beats need (fix list 1.3).
-        if let Some(bar) = open_bar {
-            let margin = film_sd * (1.0 - 0.75 * programs[j].prestige_rel);
+        // On your board your order is the read, so a man above the best
+        // left at an open spot is the better one, and with nobody left at
+        // one a place still open goes to the next man on it, as your staff's
+        // daily commitments do (`front_office::college::class_room`; Cain
+        // 2026-12-23).
+        let bar = match open_bar {
+            Some(b) if Some(j) == mj => Some(b),
+            Some(b) => Some(b + film_sd * (1.0 - 0.75 * programs[j].prestige_rel)),
+            None if Some(j) == mj && sch_room => Some(f64::NEG_INFINITY),
+            None => None,
+        };
+        if let Some(bar) = bar {
             for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
                 let i = pos.index();
                 let Some(e) = head(i) else { continue };
                 let full = taken_at[j][i][0] >= plan.scholarship[i];
-                if full
-                    && taken_at[j][i][0] < plan.scholarship[i] + OVER_PLAN
-                    && e >= bar + margin
-                    && best.is_none_or(|b| e > b.1)
+                // He takes one of the class's places, so past the ones it
+                // doesn't hold for January he needs what a held one asks.
+                let held_back =
+                    plan.hold > 0 && taken[j] >= plan.slots.saturating_sub(plan.hold) && worth_of(i) < plan.jan_bar[i];
+                if full && !held_back && taken_at[j][i][0] < over_cap(j, i) && e >= bar && best.is_none_or(|b| e > b.1)
                 {
                     best = Some((i, e, false));
                 }
@@ -7396,8 +7665,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // depends on how long it has known him (better-seen kids are found
     // earlier), how much of the head coach's time he got, whether he saw the
     // campus, and the coaches' recruiting and relationship skills.
-    let feel =
-        |j: usize, k: usize| FEEL_SD * key_normal(seed ^ 77 ^ j as u64, w.people[pool[k].person].player.id as u64);
+    // His feel for each school and his family's, each by how much its word
+    // counts, with the family's past there (`family_say`).
+    let sides: Vec<Side> = pool.par_iter().map(|r| Side::of(w, &w.people[r.person])).collect();
+    let feel = |j: usize, k: usize| sides[k].feel(seed, j, programs[j].head_coach, FEEL_SD, View::Both);
+    let theirs = |j: usize, k: usize| sides[k].more(seed, j, programs[j].head_coach, FEEL_SD);
     let chemistry =
         |j: usize, k: usize| 0.03 * key_normal(seed ^ 91 ^ j as u64, w.people[pool[k].person].player.id as u64);
     // His own high school coach on a staff (C17: Gus Malzahn left
@@ -7458,6 +7730,43 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // from its room today, `RosterView::play_chance`), and he is paid what
     // wins him: the best rival's top bid, never past a school's own. No
     // going-rate top and no share of a budget caps it.
+    // The room at every spot as the public sees it, for the men who will
+    // still be there when this class arrives (room read lane RR2), the
+    // recruits already signed in it. Signed recruits not yet on campus hold
+    // their places (an NLI binds): the next recruit at a position sees them
+    // in the room. Their places are already out of each plan (`class_plan`:
+    // its slots, its places at each position and its walk-on room are what
+    // is left after them), so `taken`, `taken_walk_on` and `taken_at` count
+    // this period's signees only. They used to count the earlier ones
+    // again, and in February a Division I staff that had signed in December
+    // sat at 8 to 14 taken against 0 slots (seed 7, the class of 2019). A
+    // signee under the school's own admissions bar used one of its
+    // exceptions for the class. Each recruit's appeal reads this room as
+    // the stage opens (`open_at`); signing day's own room term reads it
+    // live (`RosterView::recruit_fit`).
+    let mut start = RosterView::new(programs, &w.people, &std::collections::HashSet::new());
+    start.read_public(w, &std::collections::HashSet::new(), sign_year);
+    for (who, p) in w.people.iter().enumerate() {
+        if let Some(sg) = signed_ahead(p) {
+            let read = super::spot_room::read(w, p);
+            start.join(sg.program, p.player.position, who, p.player.overall() + 4.0, 0, read, 3);
+        }
+    }
+    // Where each recruit reads himself against the men at a school (its
+    // level matters only for a junior college mover), and the seasons he
+    // weighs its room over.
+    let read_of: Vec<f64> = pool.par_iter().map(|r| super::spot_room::read(w, &w.people[r.person])).collect();
+    let me_hs: Vec<f64> =
+        pool.iter().zip(&read_of).map(|(r, x)| x + super::spot_room::sure(&w.people[r.person])).collect();
+    let horizon: Vec<u8> = pool.iter().map(|r| super::spot_room::horizon(w, &w.people[r.person])).collect();
+    let me_of = |j: usize, k: usize| -> f64 {
+        let who = pool[k].person;
+        if w.people[who].stage == Stage::College { super::spot_room::me(w, who, j) } else { me_hs[k] }
+    };
+    let open_at = |j: usize, k: usize| -> f64 {
+        let who = pool[k].person;
+        start.open(j, who, w.people[who].player.position, me_of(j, k), horizon[k])
+    };
     let room0 = RosterView::new(programs, &w.people, &std::collections::HashSet::new());
     // Next July's paid set as each staff reads it (Cain 2026-11-19): a
     // school offers money only to a recruit its July split would pay; the
@@ -7595,6 +7904,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                             year,
                             m,
                             1.0 - share,
+                            open_at(j, k),
                             home_w[k],
                         );
                         (u + feel(j, k) + top_money(lead, m, field.other(j)), j)
@@ -7718,22 +8028,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         |j: usize, k: usize| relationships[k].iter().find(|e| e.0 == j).map_or_else(|| 0.5 * chemistry(j, k), |e| e.1);
     dbg_lap("relationships");
 
-    let mut view = RosterView::new(programs, &w.people, &std::collections::HashSet::new());
-    // What the public has of every quarterback, for a quarterback's rivals.
-    let quarterbacks = super::spot_room::quarterbacks(w, sign_year);
-    // Signed recruits not yet on campus hold their places (an NLI binds):
-    // the next recruit at a position sees them in the room. Their places
-    // are already out of each plan (`class_plan`: its slots, its places at
-    // each position and its walk-on room are what is left after them), so
-    // `taken`, `taken_walk_on` and `taken_at` count this period's signees
-    // only. They used to count the earlier ones again, and in February a
-    // Division I staff that had signed in December sat at 8 to 14 taken
-    // against 0 slots (seed 7, the class of 2019). A signee under the
-    // school's own admissions bar used one of its exceptions for the class.
-    for (who, p) in w.people.iter().enumerate() {
+    // The room he weighs, live from here: commitments join it as they come.
+    let mut view = start.clone();
+    for p in w.people.iter() {
         if let Some(sg) = signed_ahead(p) {
             let j = sg.program;
-            view.join(j, p.player.position, who, p.player.overall() + 4.0, 0);
             special_taken[j] += u32::from(p.bg.gpa < programs[j].admissions_bar);
         }
     }
@@ -7827,9 +8126,19 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             offer,
             gross,
             // A walk-on is last in line for reps, wherever he sits on the board.
-            scholarship: utility_fit(&pool_fits[k], schools, p, &wants, prog, year, offer, 1.0 - rank, home_w[k])
-                + ties,
-            walk_on: utility_fit(&pool_fits[k], schools, p, &wants, prog, year, 0.0, 0.0, home_w[k])
+            scholarship: utility_fit(
+                &pool_fits[k],
+                schools,
+                p,
+                &wants,
+                prog,
+                year,
+                offer,
+                1.0 - rank,
+                open_at(j, k),
+                home_w[k],
+            ) + ties,
+            walk_on: utility_fit(&pool_fits[k], schools, p, &wants, prog, year, 0.0, 0.0, open_at(j, k), home_w[k])
                 + (ties - walk_on_cost(p, prog, year + 1)),
             ties,
         }
@@ -7919,18 +8228,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 let mut gross = if walk_on { 0.0 } else { fx.gross };
                 // His room there as it stands today, commitments included (11.2),
                 // weighed more by a better recruit (11.3).
-                let me = overall_of[k] + 6.0;
-                let fit = view.recruit_fit(
-                    j,
-                    who,
-                    seat.pos,
-                    &seat.wants,
-                    me,
-                    seat.early,
-                    sign_year,
-                    &w.people,
-                    &quarterbacks,
-                );
+                let fit = view.recruit_fit(j, who, seat.pos, &seat.wants, me_of(j, k), seat.early);
                 let base_u = if walk_on { fx.walk_on } else { fx.scholarship };
                 let mut u = base_u + fit;
                 // What the school he holds is worth to him now: a recruit at his
@@ -7945,11 +8243,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                                 who,
                                 seat.pos,
                                 &seat.wants,
-                                me,
+                                me_of(h.program, k),
                                 seat.early,
-                                sign_year,
-                                &w.people,
-                                &quarterbacks,
                             );
                             held_fit[k] = Some((h.program, v, f));
                             f
@@ -7989,14 +8284,24 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let wants = p.family.decider_wants;
                     let top = bid_top(j, k);
                     let hu0 = hu - held_lead;
+                    let room = open_at(j, k);
                     let at = |g: f64| -> (f64, f64, f64) {
                         let raised = weigh(j, k, g);
                         let (raised_lead, held_then) = leads(raised);
-                        let ru =
-                            utility_fit(&pool_fits[k], schools, p, &wants, prog, year, raised, 1.0 - rank, home_w[k])
-                                + fx.ties
-                                + fit
-                                + raised_lead;
+                        let ru = utility_fit(
+                            &pool_fits[k],
+                            schools,
+                            p,
+                            &wants,
+                            prog,
+                            year,
+                            raised,
+                            1.0 - rank,
+                            room,
+                            home_w[k],
+                        ) + fx.ties
+                            + fit
+                            + raised_lead;
                         (ru, hu0 + held_then, raised)
                     };
                     let (ru, hu_then, raised) = at(top);
@@ -8033,10 +8338,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     continue;
                 }
                 offers[k].push(j);
-                if guided[k] {
+                if terms[k] {
                     let ties = fx.ties - hold(j, k);
                     let standing = if walk_on { 0.0 } else { 1.0 - rank };
-                    stood[k].push(Stood { program: j, money: offer, standing, walk_on, ties });
+                    stood[k].push(Stood { program: j, money: offer, standing, walk_on, ties, theirs: theirs(j, k) });
                 }
                 if held_u.is_some_and(|hu| hu >= u - given_up) {
                     continue;
@@ -8063,7 +8368,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // His commitment is news: the next recruit at his position sees
                 // him in this room (11.2). He counts as a recruit two years on,
                 // the way each recruit judges himself.
-                view.join(j, pos, who, overall + 4.0, 0);
+                view.join(j, pos, who, overall + 4.0, 0, read_of[k], 3);
                 held_offer[k] = offer;
                 held_gross[k] = gross;
                 held_term[k] = Some((j, if walk_on { 1 } else { term_of(j, k, gross).0 }));
@@ -8097,7 +8402,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             .flat_map_iter(|j| {
                 let (boards, cursor, held, pool, seats) = (&boards, &cursor, &held, &pool, &seats);
                 let (taken_at, plans, fields, held_offer) = (&taken_at, &plans, &fields, &held_offer);
-                let (view, overall_of, fixed_at, quarterbacks, w) = (&view, &overall_of, &fixed_at, &quarterbacks, &*w);
+                let (view, me_of, fixed_at, w) = (&view, &me_of, &fixed_at, &*w);
                 Position::ALL.into_iter().filter(|x| !x.is_specialist()).filter_map(move |pos| {
                     let i = pos.index();
                     let ours = |k: usize| w.people[pool[k].person].cal.commit.is_some_and(|c| c.0 == j && !c.2);
@@ -8123,20 +8428,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                         // what he holds, a commitment's hold included.
                         let (fx, seat) = (fixed_at(j, i, r), &seats[k]);
                         let who = pool[k].person;
-                        let me = overall_of[k] + 6.0;
-                        let room = |at: usize| {
-                            view.recruit_fit(
-                                at,
-                                who,
-                                seat.pos,
-                                &seat.wants,
-                                me,
-                                seat.early,
-                                sign_year,
-                                &w.people,
-                                quarterbacks,
-                            )
-                        };
+                        let room =
+                            |at: usize| view.recruit_fit(at, who, seat.pos, &seat.wants, me_of(at, k), seat.early);
                         let here = fx.scholarship
                             + room(j)
                             + top_money(seat.lead, fx.offer, fields[k].other(j).max(held_offer[k]));
@@ -8207,17 +8500,19 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 } else {
                     // A 5-star's two places over the class, over what is left of the plan.
                     let over = if elite(j, k) { OVER_CLASS } else { 0 };
-                    taken[j] < plan.slots + over && taken_at[j][i][0] < plan.scholarship[i] + OVER_PLAN
+                    taken[j] < plan.slots + over && taken_at[j][i][0] < over_cap(j, i)
                 };
                 let walk_on = !scholarship;
                 if walk_on && !plan.late_walk_on(i, [taken[j], taken_walk_on[j]], taken_at[j][i]) {
                     continue;
                 }
                 let standing = if walk_on { 0.0 } else { 1.0 - share };
-                let u = utility_fit(&pool_fits[k], schools, p, &wants, &programs[j], year, 0.0, standing, home_w[k])
-                    + relationship(j, k)
-                    + feel(j, k)
-                    - if walk_on { walk_on_cost(p, &programs[j], year + 1) } else { 0.0 };
+                let room = view.open(j, who, pos, me_of(j, k), horizon[k]);
+                let u =
+                    utility_fit(&pool_fits[k], schools, p, &wants, &programs[j], year, 0.0, standing, room, home_w[k])
+                        + relationship(j, k)
+                        + feel(j, k)
+                        - if walk_on { walk_on_cost(p, &programs[j], year + 1) } else { 0.0 };
                 options.push((u, j, walk_on, special));
             }
             // A walk-on place costs him the best scholarship he turns down
@@ -8241,15 +8536,15 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let Some((_, u, j, walk_on, special)) = best else { continue };
             held[k] = Some(Held { program: j, base: u, special, walk_on, pos: i });
             offers[k].push(j);
-            if guided[k] {
+            if terms[k] {
                 let share = listed[k].iter().find(|x| x.0 == j).map_or(1.0, |x| x.2);
                 let standing = if walk_on { 0.0 } else { 1.0 - share };
                 let ties = relationship(j, k) + feel(j, k);
-                stood[k].push(Stood { program: j, money: 0.0, standing, walk_on, ties });
+                stood[k].push(Stood { program: j, money: 0.0, standing, walk_on, ties, theirs: theirs(j, k) });
             }
             scrambled[k] = true;
             held_term[k] = None;
-            view.join(j, pos, who, p.player.overall() + 4.0, 0);
+            view.join(j, pos, who, p.player.overall() + 4.0, 0, read_of[k], 3);
             if walk_on {
                 taken_walk_on[j] += 1;
             } else {
@@ -8316,7 +8611,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     continue;
                 }
                 let wants = p.family.decider_wants;
-                let u = utility_fit(&pool_fits[k], schools, p, &wants, prog, year, 0.0, 0.0, home_w[k])
+                let room = view.open(j, who, pos, me_of(j, k), horizon[k]);
+                let u = utility_fit(&pool_fits[k], schools, p, &wants, prog, year, 0.0, 0.0, room, home_w[k])
                     + relationship(j, k)
                     + feel(j, k)
                     - walk_on_cost(p, prog, year + 1);
@@ -8342,11 +8638,18 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 }
                 held[k] = Some(Held { program: j, base: u, special: false, walk_on: true, pos: i });
                 offers[k].push(j);
-                if guided[k] {
+                if terms[k] {
                     let ties = relationship(j, k) + feel(j, k);
-                    stood[k].push(Stood { program: j, money: 0.0, standing: 0.0, walk_on: true, ties });
+                    stood[k].push(Stood {
+                        program: j,
+                        money: 0.0,
+                        standing: 0.0,
+                        walk_on: true,
+                        ties,
+                        theirs: theirs(j, k),
+                    });
                 }
-                view.join(j, pos, who, p.player.overall() + 4.0, 0);
+                view.join(j, pos, who, p.player.overall() + 4.0, 0, read_of[k], 3);
                 taken_walk_on[j] += 1;
                 taken_at[j][i][1] += 1;
             }
@@ -8639,11 +8942,65 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         .filter(|x| guided[x.0])
         .filter_map(|&(k, _)| {
             let j = held[k]?.program;
-            let i = pool[k].person;
-            chosen_for_him(w, &view, i, &pool_fits[k], home_w[k], &fields[k], year, j, &stood[k], &quarterbacks)
-                .then_some(k)
+            let who = pool[k].person;
+            // Read again here: the world has moved since `me_of` and `open_at`.
+            let me = |j: usize| {
+                if w.people[who].stage == Stage::College { super::spot_room::me(w, who, j) } else { me_hs[k] }
+            };
+            let room = |j: usize| start.open(j, who, w.people[who].player.position, me(j), horizon[k]);
+            let offers = Offers {
+                w,
+                view: &view,
+                i: who,
+                fits: &pool_fits[k],
+                home: home_w[k],
+                field: &fields[k],
+                year,
+                list: &stood[k],
+                room: &room,
+                me: &me,
+            };
+            offers.chosen_for_him(j).then_some(k)
         })
         .collect();
+    #[cfg(feature = "debug")]
+    if !summer && crate::debug::family_wanted() {
+        let rows = decided.par_iter().filter_map(|&(k, _)| {
+            let j = held[k]?.program;
+            let i = pool[k].person;
+            let p = &w.people[i];
+            let me = |j: usize| if p.stage == Stage::College { super::spot_room::me(w, i, j) } else { me_hs[k] };
+            let room = |j: usize| start.open(j, i, w.people[i].player.position, me(j), horizon[k]);
+            let offers = Offers {
+                w,
+                view: &view,
+                i,
+                fits: &pool_fits[k],
+                home: home_w[k],
+                field: &fields[k],
+                year,
+                list: &stood[k],
+                room: &room,
+                me: &me,
+            };
+            let (his, theirs) = (offers.first(View::His)?, offers.first(View::Theirs)?);
+            let apart = his.program != theirs.program;
+            Some(crate::debug::FamilyRead {
+                year,
+                person: p.player.id,
+                decider: p.family.decider,
+                word: p.family.word,
+                offers: stood[k].len(),
+                apart,
+                split: apart
+                    && offers.edge(his, theirs, View::His) > super::family_say::SPLIT_GAP
+                    && offers.edge(theirs, his, View::Theirs) > super::family_say::SPLIT_GAP,
+                steered: steered_to.contains(&k),
+                in_state: w.programs[j].state == p.home_state,
+            })
+        });
+        crate::debug::capture_family(rows.collect());
+    }
     let month = today.month() as usize - 1;
     // Each program's multi-year money for the coming money years (item
     // 12), read when the first term is signed.
@@ -9287,6 +9644,8 @@ enum Why {
     /// His coaches told him before the window he isn't in their plans
     /// (staff urgency, `folk::roster_call`).
     Told,
+    /// He wants to be nearer his family (`stay_read::home_share`).
+    Home,
 }
 
 impl Why {
@@ -9304,6 +9663,7 @@ impl Why {
             Why::ProgramDropped => "program dropped",
             Why::Cut => "cut",
             Why::Told => "not in the plans",
+            Why::Home => "closer to home",
         }
     }
     /// How he came to leave, for what might have kept him (J2).
@@ -9314,9 +9674,13 @@ impl Why {
             Why::MoveUp => Gone::LevelUp,
             Why::Dismissed | Why::Cut | Why::Told => Gone::Sent,
             Why::ProgramDropped => Gone::Dropped,
-            Why::PlayingTime | Why::CoachingChange | Why::Steered | Why::Money | Why::Stage | Why::SpringDepth => {
-                Gone::Chose
-            }
+            Why::PlayingTime
+            | Why::CoachingChange
+            | Why::Steered
+            | Why::Money
+            | Why::Stage
+            | Why::SpringDepth
+            | Why::Home => Gone::Chose,
         }
     }
     fn phrase(self) -> &'static str {
@@ -9333,6 +9697,7 @@ impl Why {
             Why::ProgramDropped => "after his school dropped football",
             Why::Cut => "after he was cut",
             Why::Told => "after his coaches told him he isn't in their plans",
+            Why::Home => "to be closer to his family",
         }
     }
     /// The reason as he gives it to you in his talk (sanity check J1).
@@ -9346,6 +9711,7 @@ impl Why {
             Why::Money => "A bigger NIL deal",
             Why::Stage => "He wants a bigger stage",
             Why::Graduate => "He wants his last year somewhere else",
+            Why::Home => "He wants to be closer to his family",
             Why::Dismissed | Why::Cut | Why::ProgramDropped | Why::Told => "His own reasons",
         }
     }
@@ -9362,6 +9728,7 @@ impl Why {
             "program dropped" => Why::ProgramDropped,
             "cut" => Why::Cut,
             "not in the plans" => Why::Told,
+            "closer to home" => Why::Home,
             _ => Why::PlayingTime,
         }
     }
@@ -9543,6 +9910,7 @@ pub(crate) fn intent_reason(w: &World, id: u32) -> Option<&'static str> {
         Why::Stage if w.programs[t.program].power_conference(w.year) => "stage",
         Why::Stage => "up",
         Why::Graduate => "grad",
+        Why::Home => "home",
         Why::Dismissed | Why::Cut | Why::ProgramDropped | Why::Told => "other",
     })
 }
@@ -10021,6 +10389,59 @@ pub(crate) fn era_factor(label: i32, rule: crate::calendar::rules::TransferRule)
     }
 }
 
+/// The highest level a standout below FBS plays well enough to start at,
+/// by each level's median starter: an FCS star's is FBS; a Division II
+/// star's FBS straight away (Ali Marpet and Shaquille Leonard went to the
+/// NFL from D2, Jaxon Smith-Njigba's kind of jump rarer) or FCS; an NAIA or
+/// Division III standout's FCS or Division II (Division III to Division I
+/// needs no waiver) (A3).
+fn moves_up(
+    medians: &[[f64; POSITION_COUNT]; DIVISION_COUNT],
+    from: Division,
+    pos: Position,
+    perf: f64,
+) -> Option<Division> {
+    let ups: &[Division] = match from {
+        Division::FCS => &[Division::FBS],
+        Division::D2 => &[Division::FBS, Division::FCS],
+        Division::NAIA | Division::D3 => &[Division::FCS, Division::D2],
+        _ => &[],
+    };
+    ups.iter().copied().find(|&up| {
+        perf - competition_discount(from) + competition_discount(up) >= medians[up as usize][pos.index()] + 1.0
+    })
+}
+
+/// A standout's yearly chance to move up, before the era's flow: more where
+/// his collective has little to hold him with.
+fn move_up_chance(w: &World, prog: &Program, p: &Person, label: i32) -> f64 {
+    let tampered = prog.collective.budget < 2.0e6;
+    // A man who'd sit a season up there under the college sports law goes
+    // less often (`sports_act::sit_hold`).
+    let sit = super::sports_act::sit_hold(w, p, label).unwrap_or(1.0);
+    PIPELINE.transfer_chance * if tampered { 1.6 } else { 1.0 } * sit
+}
+
+/// Every small college man good enough for the level above, with a season
+/// left after `label`, and his chance to enter its winter window for it
+/// (`portal_open`): his play is there for anyone to see, his staff first.
+pub(crate) fn moves_up_all(w: &World, label: i32) -> Vec<(usize, f64)> {
+    let medians = nil_medians(w);
+    let era = era_factor(label, w.changes.rules(label).transfer);
+    (0..w.programs.len())
+        .flat_map(|j| w.programs[j].roster.iter().map(move |&i| (j, i)))
+        .filter(|&(j, i)| {
+            let (p, div) = (&w.people[i], w.programs[j].division);
+            p.stage == Stage::College
+                && p.college == Some(j)
+                && p.cal.portal.is_none()
+                && p.last_performance.get().is_some_and(|x| moves_up(&medians, div, p.player.position, x).is_some())
+                && !super::college::no_season_left(p, div, label)
+        })
+        .map(|(j, i)| (i, move_up_chance(w, &w.programs[j], &w.people[i], label) * era))
+        .collect()
+}
+
 /// The last portal cycles' landings by the level a man left (audit item
 /// 20's FCS lane, agreed by Cain 2026-12-03): for each cycle (its label,
 /// the season just played), by origin division, the entrants who decided
@@ -10284,7 +10705,6 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             }
         }
     }
-    let median = |d: Division, pos: Position| medians[d as usize][pos.index()];
     // A head coach meets the players he wants to keep before the window (T3).
     if which == PortalWindow::Winter {
         let sway: Vec<f64> = w
@@ -10513,26 +10933,9 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         }
         let pos = p.player.position;
         let perf = p.last_performance.get().unwrap_or(0.0);
-        // The levels a standout can move up to, highest first (A3): an FCS
-        // star to FBS; a Division II star straight to FBS (Ali Marpet and
-        // Shaquille Leonard went to the NFL from D2, Jaxon Smith-Njigba's
-        // kind of jump rarer) or to FCS; NAIA and Division III standouts to
-        // FCS or Division II (Division III to Division I needs no waiver).
-        let ups: &[Division] = match div {
-            Division::FCS => &[Division::FBS],
-            Division::D2 => &[Division::FBS, Division::FCS],
-            Division::NAIA | Division::D3 => &[Division::FCS, Division::D2],
-            _ => &[],
-        };
         // Standouts below FBS get noticed; richer programs quietly reach out first (never punished).
-        if let Some(&up) =
-            ups.iter().find(|&&up| perf - competition_discount(div) + competition_discount(up) >= median(up, pos) + 1.0)
-        {
-            let tampered = w.programs[c].collective.budget < 2.0e6;
-            // A man who'd sit a season up there under the college sports law
-            // goes less often (`sports_act::sit_hold`).
-            let sit = super::sports_act::sit_hold(w, p, label).unwrap_or(1.0);
-            let chance = PIPELINE.transfer_chance * if tampered { 1.6 } else { 1.0 } * era * sit;
+        if let Some(up) = moves_up(&medians, div, pos, perf) {
+            let chance = move_up_chance(w, &w.programs[c], p, label) * era;
             if u < chance {
                 entrants.push((i, Why::MoveUp));
                 if up as usize + 1 < div as usize || matches!(div, Division::NAIA | Division::D3) {
@@ -10584,6 +10987,8 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
                     Why::Steered
                 } else if let Some(why) = drawn(p) {
                     why
+                } else if key_uniform(seed ^ 0x403E, p.player.id as u64) < super::stay_read::home_share(p) {
+                    Why::Home
                 } else if changed {
                     Why::CoachingChange
                 } else {
@@ -10705,7 +11110,11 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         w.log.portal_by_division[div as usize] += 1;
         let p = &w.people[i];
         let perf = p.last_performance.get().unwrap_or(p.player.overall());
-        let q = clamp((perf - median(div, p.player.position)) / 10.0 + 0.4 + 0.1 * p.stars as f64, 0.0, 1.0);
+        let q = clamp(
+            (perf - medians[div as usize][p.player.position.index()]) / 10.0 + 0.4 + 0.1 * p.stars as f64,
+            0.0,
+            1.0,
+        );
         let id = p.player.id as u64;
         let entered_on = if matches!(why, Why::Dismissed | Why::Cut) {
             today
@@ -10853,7 +11262,8 @@ fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> Market
             depth[j][pos.index()].sort_by(|a, b| b.total_cmp(a));
         }
     }
-    let view = RosterView::new(&w.programs, &w.people, leaving);
+    let mut view = RosterView::new(&w.programs, &w.people, leaving);
+    view.read_public(w, leaving, super::eligibility::next_season(w));
     let nil_medians = nil_medians(w);
     let nil_pool: Vec<f64> = (0..pn).map(|j| nil_pool(w, j, leaving, &nil_medians)).collect();
     MarketRooms { open, backups_best, depth, view, nil_pool, unproven }
@@ -10880,6 +11290,33 @@ pub(crate) fn refresh_market(w: &mut World) {
         m.nil_pool = rooms.nil_pool;
         m.unproven = rooms.unproven;
         m.keep_filled();
+    }
+}
+
+/// Tests: the room at `j` as signing day's read of every program weighs it
+/// for `i` (`RosterView::open`), to set against `spot_room::open`.
+#[cfg(test)]
+pub(crate) fn signing_room(w: &World, i: usize, j: usize) -> f64 {
+    let none = std::collections::HashSet::new();
+    let mut v = RosterView::new(&w.programs, &w.people, &none);
+    let p = &w.people[i];
+    v.read_public(w, &none, super::spot_room::arrival(w, p));
+    v.open(j, i, p.player.position, super::spot_room::me(w, i, j), super::spot_room::horizon(w, p))
+}
+
+/// A file from before room read lane RR2 holds a portal market whose rooms
+/// have no public read: they are read once as the file loads.
+pub(crate) fn market_after_load(w: &mut World) {
+    let Some(mk) = w.portal_market.as_ref() else { return };
+    if mk.view.public.len() == w.programs.len() {
+        return;
+    }
+    let leaving: std::collections::HashSet<usize> =
+        w.people.iter().enumerate().filter(|(_, p)| p.cal.portal.is_some()).map(|(i, _)| i).collect();
+    let mut view = mk.view.clone();
+    view.read_public(w, &leaving, super::eligibility::next_season(w));
+    if let Some(m) = w.portal_market.as_mut() {
+        m.view = view;
     }
 }
 
@@ -11005,6 +11442,11 @@ fn suitors(
                 return None;
             }
             let d = wr.programs[j].division;
+            // A junior college plays nobody who has used its two seasons
+            // (`eligibility::juco_open`), whoever knows him there.
+            if d == Division::JUCO && !super::eligibility::juco_open(&wr.people[i]) {
+                return None;
+            }
             let bond = bonds.get(&(wr.people[i].player.id, j)).copied().unwrap_or(0.0);
             // Your offer (lane 10): your program has room for him if its
             // roster does, by the same level rules, and he weighs it by
@@ -11033,15 +11475,28 @@ fn suitors(
                 let (role, nil, perf, edge) = place_at(wr, mk, i, from, j, Some((o.nil, o.coll)));
                 // Your term weighs with him as an AI school's does (item 12).
                 let nil = nil * super::nil_bid::term_weight(super::nil_bid::guarantee(p), o.years);
-                let fit =
-                    mk.view.fit(j, i, p.player.position, &p.family.own_wants, perf, 3, 0.0, early_weight(p.stars));
+                // His room there as he reads it (room read lane RR2), over
+                // the seasons he has left.
+                let me = super::spot_room::me(wr, i, j);
+                let h = super::spot_room::horizon(wr, p);
+                let room = mk.view.open(j, i, p.player.position, me, h);
+                let fit = mk.view.fit(j, i, p.player.position, &p.family.own_wants, me, h, early_weight(p.stars));
                 // His bond with your staff (program fortunes item 4): what
                 // your coaches built recruiting him out of high school, and
                 // your staff's calls when you didn't make your own.
                 let (calls, old) = super::fortunes::transfer_bond(wr, i, j);
-                let mut u =
-                    utility(norms, &wr.high_schools, p, &p.family.own_wants, &wr.programs[j], wr.year, nil, 0.6, 1.0)
-                        + fit
+                let mut u = utility(
+                    norms,
+                    &wr.high_schools,
+                    p,
+                    &p.family.own_wants,
+                    &wr.programs[j],
+                    wr.year,
+                    nil,
+                    0.6,
+                    room,
+                    1.0,
+                ) + fit
                         + o.bond
                         + bond
                         + old
@@ -11154,13 +11609,16 @@ fn suitors(
                 if yours == Some(j) { (0.0, None) } else { ((school + coll) * rich(j), Some(gross * rich(j))) };
             // Its staff calls him within hours of his name going in (portal
             // recruiting): his position coach's pitch, as yours makes it.
-            let fit = mk.view.fit(j, i, p.player.position, &p.family.own_wants, perf, 3, 0.0, early_weight(p.stars));
+            let me = super::spot_room::me(wr, i, j);
+            let h = super::spot_room::horizon(wr, p);
+            let room = mk.view.open(j, i, p.player.position, me, h);
+            let fit = mk.view.fit(j, i, p.player.position, &p.family.own_wants, me, h, early_weight(p.stars));
             // His bond with the staff pitching him (program fortunes item
             // 4, Cain 2026-11-24): its calls at each coach's recruiting
             // rate, and what any of them built recruiting him out of high
             // school, so a coach who lost him gets him back more often.
             let (calls, old) = super::fortunes::transfer_bond(wr, i, j);
-            let u = utility(norms, &wr.high_schools, p, &p.family.own_wants, &wr.programs[j], wr.year, nil, 0.6, 1.0)
+            let u = utility(norms, &wr.high_schools, p, &p.family.own_wants, &wr.programs[j], wr.year, nil, 0.6, room, 1.0)
                 + fit
                 + bond
                 + calls
@@ -11187,7 +11645,8 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
     let p = &w.people[i];
     let go_free = nil_go_free(w);
     let terms = |j: usize, role: PlayingTime, nil: f64| -> f64 {
-        utility(norms, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, nil, 0.6, 1.0)
+        // The room's part is the same at any money, so it cancels.
+        utility(norms, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, nil, 0.6, 0.0, 1.0)
             + money.extra(nil)
             + super::folk::dialogue::staff_call(w, i, j, role, nil)
     };
@@ -11285,10 +11744,10 @@ impl TransferMoney {
     }
 
     fn at(w: &World, p: &Person, more: f64, left: u32) -> TransferMoney {
-        let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
+        let news = p.bg.news;
         TransferMoney {
             more,
-            weight: money_weights(p, &p.family.own_wants, crisis).0,
+            weight: money_weights(p, &p.family.own_wants, news).0,
             left,
             life: lifetime_money(p, w.year),
         }
@@ -11343,8 +11802,12 @@ impl Purse {
 
 /// What program `j` is worth to player `p` with the money aside, on his own
 /// wants ([`utility`]).
-pub(crate) fn place_appeal(w: &World, fits: &[f64; 11], p: &Person, j: usize) -> f64 {
-    utility_fit(fits, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, 0.0, 0.6, 1.0)
+/// `i` is his place in the people; his room there is as he reads it
+/// (`spot_room::open`).
+pub(crate) fn place_appeal(w: &World, fits: &[f64; 11], i: usize, j: usize) -> f64 {
+    let p = &w.people[i];
+    let room = super::spot_room::open(w, i, j);
+    utility_fit(fits, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, 0.0, 0.6, room, 1.0)
 }
 
 /// [`TRANSFER_MONEY`] for one entrant: his seasons left, his play read
@@ -11654,7 +12117,8 @@ fn portal_ranked_hosts(w: &World, i: usize, swap: Option<(usize, f64)>) -> (Vec<
     {
         let (was, role) = (r.2, r.3);
         let at = |x: f64| {
-            utility(shop.norms, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, x, 0.6, 1.0)
+            // The room's part is the same at any money, so it cancels.
+            utility(shop.norms, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, x, 0.6, 0.0, 1.0)
                 + money.extra(x)
                 + super::folk::dialogue::staff_call(w, i, j, role, x)
         };
@@ -11674,15 +12138,15 @@ fn portal_ranked_hosts(w: &World, i: usize, swap: Option<(usize, f64)>) -> (Vec<
 pub(crate) fn transfer_weights(w: &World, i: usize) -> [f64; 6] {
     let p = &w.people[i];
     let wants = p.family.own_wants;
-    let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
-    let (money_w, path_w) = money_weights(p, &wants, crisis);
+    let news = p.bg.news;
+    let (money_w, path_w) = money_weights(p, &wants, news);
     let more = match w.portal_market.as_ref() {
         Some(mk) => transfer_money(w, mk, i),
         None if before_f3() => 1.0,
         None => TRANSFER_MONEY,
     };
     [
-        wants.close_to_home + if crisis { 0.15 } else { 0.0 },
+        wants.close_to_home + news.home_pull(),
         wants.playing_time + path_w,
         money_w * more,
         wants.development + path_w,
@@ -11976,7 +12440,8 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         let at = market.depth[j][k].partition_point(|&v| v >= perf);
         market.depth[j][k].insert(at, perf);
         let (overall, seasons) = (w.people[i].player.overall(), w.people[i].college_seasons);
-        market.view.join(j, pos, i, overall, seasons);
+        let (read, left) = (super::spot_room::read_for(w, &w.people[i], j), super::spot_room::horizon(w, &w.people[i]));
+        market.view.join(j, pos, i, overall, seasons, read, left);
         if w.recording {
             w.people[i].transfer_from = w.people[i].last_role;
         }
@@ -12073,7 +12538,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         // read as the family's choice again).
         if why == Why::Steered {
             p.family.decider = Decider::Himself;
-            p.family.decider_wants = p.family.own_wants;
+            p.family.set_word(super::background::GROWN_WORD);
         }
         if to == Division::JUCO {
             p.juco = true;
@@ -13707,8 +14172,8 @@ pub(crate) struct PaidMemo {
     open: std::sync::Mutex<(usize, Option<std::sync::Arc<PaidReads>>)>,
     /// Tests: every kept read is checked against a fresh one, bit for bit.
     pub(crate) check: bool,
-    /// Tests: the kept reads checked so far (lines, then bids).
-    pub(crate) checked: [std::sync::atomic::AtomicUsize; 2],
+    /// Tests: the kept reads checked so far (lines, bids, then rooms).
+    pub(crate) checked: [std::sync::atomic::AtomicUsize; 3],
 }
 
 /// The reads a [`PaidScope`] keeps: today's class and roster read, and each
@@ -13719,6 +14184,9 @@ struct PaidReads {
     /// The share bars, when the book holds none yet (`nil_bid::share_bars`).
     bars: std::sync::OnceLock<super::nil_bid::ShareBars>,
     kept: Box<[Kept]>,
+    /// Each program's men as the public reads them, by position, the first
+    /// time a room there is asked for (`spot_room::men_in`).
+    men: Box<[std::sync::OnceLock<super::spot_room::Men>]>,
 }
 
 /// One program's line, and its bids by recruit (`recruit_bid`), each
@@ -13749,6 +14217,7 @@ impl<'a> PaidScope<'a> {
                     read: RosterRead::today(w, sign_year),
                     bars: std::sync::OnceLock::new(),
                     kept: (0..w.programs.len()).map(|_| Kept::default()).collect(),
+                    men: (0..w.programs.len()).map(|_| std::sync::OnceLock::new()).collect(),
                 });
                 g.1 = Some(r.clone());
                 r
@@ -13810,6 +14279,17 @@ impl PaidMemo {
     pub(crate) fn is_open(&self) -> bool {
         self.open.lock().unwrap_or_else(|e| e.into_inner()).1.is_some()
     }
+}
+
+/// Program `j`'s men as the public reads them (`spot_room::men_in`), read
+/// once while a [`PaidScope`] is open, so a recruit weighing many schools
+/// and the race's daily checks read each room's men once: the world stands
+/// still while one is open, so they are the reads `men_in` would give.
+/// None with no scope open.
+pub(crate) fn kept_men<T>(w: &World, j: usize, f: impl FnOnce(&[Vec<(f64, u8, usize)>]) -> T) -> Option<T> {
+    let reads = w.paid_memo.open.lock().unwrap_or_else(|e| e.into_inner()).1.clone()?;
+    let men = reads.men.get(j)?.get_or_init(|| super::spot_room::men_in(w, j, None));
+    Some(f(men))
 }
 
 impl Drop for PaidScope<'_> {
@@ -13930,7 +14410,7 @@ pub(crate) fn first_wave(class_of: i32) -> Date {
 pub(crate) fn appeal(w: &World, i: usize, j: usize, nil: Option<f64>) -> f64 {
     let _paid = PaidScope::open(w);
     let nil = nil.unwrap_or_else(|| offer_money(w, j, i));
-    appeal_in(w, i, j, nil, &money_field(w, i, None))
+    appeal_in(w, i, j, nil, &money_field(w, i, None), View::Both)
 }
 
 /// What an official visit adds to a school's appeal: the weekend on campus.
@@ -13958,11 +14438,17 @@ pub(crate) fn official_lift(w: &World, i: usize, j: usize) -> f64 {
             + super::folk::program_family::dinner_share(w, id, j))
 }
 
-/// [`appeal`] with the money on his list read already ([`money_field`]).
-fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
+/// The seed his feel for a school is keyed by, his whole recruitment long.
+pub(crate) fn feel_seed(w: &World, p: &Person) -> u64 {
+    w.options.seed as u64 ^ (p.class_of as u64) << 20
+}
+
+/// [`appeal`] with the money on his list read already ([`money_field`]), in
+/// the eyes given: the decision's, his own or his family's.
+fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo, v: View) -> f64 {
     let p = &w.people[i];
     let prog = &w.programs[j];
-    let wants = p.family.decider_wants;
+    let wants = super::family_say::wants(p, v);
     let mut u = utility(
         &w.system_norms,
         &w.high_schools,
@@ -13972,10 +14458,10 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
         w.year,
         nil,
         0.6,
+        super::spot_room::open(w, i, j),
         home_weight(&w.programs, p, w.year),
     );
-    let seed = w.options.seed as u64 ^ (p.class_of as u64) << 20;
-    u += FEEL_SD * key_normal(seed ^ 77 ^ j as u64, p.player.id as u64);
+    u += Side::of(w, p).feel(feel_seed(w, p), j, prog.head_coach, FEEL_SD, v);
     let contact = p.cal.visits.iter().filter(|v| v.0 == j).count().min(5) as f64;
     let official = p.cal.visits.iter().any(|v| v.0 == j && v.2 == super::Visit::Official);
     // The official visit's weekend; your athletic director's raises for
@@ -13992,7 +14478,9 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
     if let Some(k) = p.cal.early_offers.iter().position(|o| o.0 == j) {
         u += if k == 0 { 0.02 } else { 0.01 };
     }
-    if p.cal.commit.is_some_and(|c| c.0 == j) {
+    // The word he gave holds him, and the decision; what his family would
+    // rather have doesn't change with it.
+    if v != View::Theirs && p.cal.commit.is_some_and(|c| c.0 == j) {
         u += stickiness(p, prog, w.year, heard(w, p, j)) + fought(w, p, j);
     }
     // A fence you promised around your state (talk facts lane L8).
@@ -14004,7 +14492,7 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
         + super::legacy::college::u_lean(w, j, p.player.position, p.stars)
         // Your son leans to your program (coach life CL6).
         + super::folk::program_family::son_lean(w, p.player.id, j)
-        + top_money(recruit_top_weight(p, w.year), nil, field.other(j))
+        + top_money(recruit_top_weight_by(p, &wants, w.year), nil, field.other(j))
 }
 
 /// What a school means to a recruit, reason by reason (board 8): six of
@@ -14017,18 +14505,32 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
 /// NIL money carries what a clear top offer counts once more
 /// ([`top_money`]). The seven add up to `appeal` exactly.
 pub(crate) fn reason_parts(w: &World, i: usize, j: usize, nil: Option<f64>) -> [(f64, f64); 7] {
-    let p = &w.people[i];
     let nil = nil.unwrap_or_else(|| offer_money(w, j, i));
-    let mut six = six_parts(w, p, &w.programs[j], &p.family.decider_wants, nil, home_weight(&w.programs, p, w.year));
+    reasons_in(w, i, j, nil, View::Both)
+}
+
+fn reasons_in(w: &World, i: usize, j: usize, nil: f64, v: View) -> [(f64, f64); 7] {
+    let _paid = PaidScope::open(w);
+    let p = &w.people[i];
+    let wants = super::family_say::wants(p, v);
+    let field = money_field(w, i, None);
+    let room = super::spot_room::open(w, i, j);
+    let mut six = six_parts(w, p, &w.programs[j], &wants, nil, room, home_weight(&w.programs, p, w.year));
     // The money that tops his list counts once more (F3), under money.
-    six[2].0 += top_money(recruit_top_weight(p, w.year), nil, money_field(w, i, None).other(j));
-    let rest = appeal(w, i, j, Some(nil)) - six.iter().map(|x| x.0).sum::<f64>();
+    six[2].0 += top_money(recruit_top_weight_by(p, &wants, w.year), nil, field.other(j));
+    let rest = appeal_in(w, i, j, nil, &field, v) - six.iter().map(|x| x.0).sum::<f64>();
     [six[0], six[1], six[2], six[3], six[4], six[5], (rest, clamp(0.5 + rest / 0.4, 0.0, 1.0))]
+}
+
+/// [`reason_parts`]' seven, in appeal points, in the eyes given.
+pub(crate) fn parts_by(w: &World, i: usize, j: usize, v: View) -> [f64; 7] {
+    reasons_in(w, i, j, offer_money(w, j, i), v).map(|x| x.0)
 }
 
 /// Six of [`utility_fit`]'s terms for one program, as `wants` weigh them
 /// (close to home, playing time, money, development, winning and the name,
-/// academics), each (appeal points, the program's score 0 to 1). `home` is
+/// academics), each (appeal points, the program's score 0 to 1). `room` is
+/// the room at his spot there as he weighs it (`spot_room::open`), `home`
 /// how much home still pulls him (1 for a transfer).
 fn six_parts(
     w: &World,
@@ -14036,21 +14538,22 @@ fn six_parts(
     prog: &Program,
     wants: &super::background::Wants,
     nil: f64,
+    room: f64,
     home: f64,
 ) -> [(f64, f64); 6] {
     let g = |c: GradeCat| prog.grades[c as usize] / 100.0;
     let close = closeness(home_miles(&w.high_schools, p, prog));
-    let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
-    let close_w = wants.close_to_home + if crisis { 0.15 } else { 0.0 };
+    let news = p.bg.news;
+    let close_w = wants.close_to_home + news.home_pull();
     let prestige = (g(GradeCat::TitleChances)
         + g(GradeCat::StadiumAtmosphere)
         + g(GradeCat::Tradition)
         + stage_weight(p) * g(GradeCat::BrandExposure))
         / 4.0;
     let money = money_feel(p, w.year, nil);
-    let (money_w, path_w) = money_weights(p, wants, crisis);
+    let (money_w, path_w) = money_weights(p, wants, news);
     // `appeal` and the portal read him at 0.6 of the way down a board.
-    let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * 0.6);
+    let playing = room * (0.6 + 0.4 * 0.6);
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
     let development = super::dev_gap::development(p, prog);
     // The service years after an academy, under development: the road
@@ -14132,7 +14635,8 @@ pub(crate) fn portal_reasons(w: &World, i: usize) -> Vec<PortalReasons> {
     ranked
         .iter()
         .map(|&(j, total, nil, role, _, fit, _)| {
-            let mut six = six_parts(w, p, &w.programs[j], &p.family.own_wants, nil, 1.0);
+            let room = super::spot_room::open(w, i, j);
+            let mut six = six_parts(w, p, &w.programs[j], &p.family.own_wants, nil, room, 1.0);
             six[1].0 += fit;
             six[2].0 += money.extra(nil) + top_money(top_w, nil, field.other(j));
             let rest = total - six.iter().map(|x| x.0).sum::<f64>();
@@ -14167,10 +14671,10 @@ pub(crate) fn portal_reasons(w: &World, i: usize) -> Vec<PortalReasons> {
 pub(crate) fn reason_weights(w: &World, i: usize) -> [f64; 6] {
     let p = &w.people[i];
     let wants = p.family.decider_wants;
-    let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
-    let (money_w, path_w) = money_weights(p, &wants, crisis);
+    let news = p.bg.news;
+    let (money_w, path_w) = money_weights(p, &wants, news);
     [
-        home_weight(&w.programs, p, w.year) * (wants.close_to_home + if crisis { 0.15 } else { 0.0 }),
+        home_weight(&w.programs, p, w.year) * (wants.close_to_home + news.home_pull()),
         wants.playing_time + path_w,
         money_w,
         wants.development + path_w,
@@ -14181,8 +14685,8 @@ pub(crate) fn reason_weights(w: &World, i: usize) -> [f64; 6] {
 
 /// Money's weight for him (his family's need, against his drive) and the
 /// path to the pros the ambitious kid weighs instead, as `utility_fit`.
-fn money_weights(p: &Person, wants: &super::background::Wants, crisis: bool) -> (f64, f64) {
-    let need = clamp(0.25 + 0.75 * (1.0 - p.bg.money) + if crisis { 0.2 } else { 0.0 }, 0.1, 1.2);
+fn money_weights(p: &Person, wants: &super::background::Wants, news: super::background::HomeNews) -> (f64, f64) {
+    let need = clamp(0.25 + 0.75 * (1.0 - p.bg.money) + news.need(), 0.1, 1.2);
     let drive = clamp((p.family.ambition - 10.0) / 10.0, -1.0, 1.0);
     (wants.money * need * (1.0 - 0.35 * drive), 0.35 * drive.max(0.0) * wants.money)
 }
@@ -14423,8 +14927,8 @@ fn recruit_top_weight_by(p: &Person, wants: &super::background::Wants, year: i32
     if !super::ncaa::nil_era(year) {
         return 0.0;
     }
-    let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
-    top_money_weight(money_weights(p, wants, crisis).0, 1.0)
+    let news = p.bg.news;
+    top_money_weight(money_weights(p, wants, news).0, 1.0)
 }
 
 /// [`appeal`] for several schools at once, his list's money read once:
@@ -14440,9 +14944,17 @@ pub(crate) fn appeals(w: &World, i: usize, schools: &[usize], with: Option<(usiz
                 Some((x, money)) if x == j => money,
                 _ => offer_money(w, j, i),
             };
-            appeal_in(w, i, j, nil, &field)
+            appeal_in(w, i, j, nil, &field, View::Both)
         })
         .collect()
+}
+
+/// [`appeals`] in the eyes given: what he alone, or his family alone, makes
+/// of each school.
+pub(crate) fn appeals_by(w: &World, i: usize, schools: &[usize], v: View) -> Vec<f64> {
+    let _paid = PaidScope::open(w);
+    let field = money_field(w, i, None);
+    schools.iter().map(|&j| appeal_in(w, i, j, offer_money(w, j, i), &field, v)).collect()
 }
 
 /// How hard a recruit holds to the school he committed to, in appeal points.
@@ -14575,7 +15087,11 @@ mod tests {
         let read = RosterRead::today(&w, sign);
         let go = |w: &World, i: usize, told: bool| {
             let p = &w.people[i];
-            let sent = Sent { told: if told { vec![p.player.id] } else { Vec::new() }, ..Sent::default() };
+            let sent = Sent {
+                told: if told { vec![p.player.id] } else { Vec::new() },
+                leaves: w.leaves.clone(),
+                ..Sent::default()
+            };
             gone(p, &w.programs[mine], sign, w.draft_bars, read, &sent).0
         };
         assert_eq!(go(&w, senior, false), 1.0, "his fifth season, just played, is his last");
@@ -14677,7 +15193,7 @@ mod tests {
         };
         let p = plan(&w, read);
         let k = Position::WR.index();
-        let each = transfer_out(w.people[wr[0]].last_role, read.portal_ahead(), false);
+        let each = transfer_out(&w.people[wr[0]], read.portal_ahead(), Sent::default().word(&w.people[wr[0]]));
         let expect = (crate::rng::round_half_up(6.0 * each) as usize).min(p.scholarship[k]);
         assert!(expect >= 2, "six backups in the window: {each} each");
         assert_eq!(p.jan[k], expect, "the staff's read of who enters keeps their places");
@@ -14690,15 +15206,61 @@ mod tests {
         // recruit at least as good as the transfer.
         let open = p.scholarship[k] - p.jan[k];
         let bar = p.jan_bar[k];
-        assert!(p.place_open(k, open.saturating_sub(1), f64::NEG_INFINITY) || open == 0);
-        assert!(!p.place_open(k, open, bar - 0.1), "a lesser recruit waits for January");
-        assert!(p.place_open(k, open, bar), "a tie goes to the recruit");
-        assert!(!p.place_open(k, p.scholarship[k], f64::INFINITY), "the position is full");
+        assert!(p.place_open(k, open.saturating_sub(1), 0, f64::NEG_INFINITY) || open == 0);
+        assert!(!p.place_open(k, open, 0, bar - 0.1), "a lesser recruit waits for January");
+        assert!(p.place_open(k, open, 0, bar), "a tie goes to the recruit");
+        assert!(!p.place_open(k, p.scholarship[k], 0, f64::INFINITY), "the position is full");
+        assert!(first_fall(50.0, 70.0) > 50.0 && first_fall(50.0, 70.0) < jan_worth(50.0, 70.0));
         assert!(jan_worth(50.0, 70.0) > 50.0 && jan_worth(50.0, 70.0) < 70.0);
         assert_eq!(jan_worth(60.0, 55.0), 60.0, "a ceiling read below his film is his film");
         // The window behind: nothing kept.
         let after = plan(&w, RosterRead::settled(&w, sign));
         assert_eq!(after.jan, [0; POSITION_COUNT]);
+
+        // The head coach's habit (Cain 2026-12-23): the staff holds that
+        // share of the whole class for the window, fewer once it has signed
+        // some, and once the rest is full no position is open to a recruit
+        // who wouldn't play next fall.
+        let planned = |w: &World, signed: &[usize], read: RosterRead| {
+            let sent = Sent::read(w, sign, read, Some(mine));
+            let p = class_plan(
+                &w.programs[mine],
+                &w.people,
+                signed,
+                sign,
+                w.options.seed as u64,
+                w.draft_bars,
+                read,
+                &sent,
+            );
+            (p, sent.habits)
+        };
+        let (h, habits) = planned(&w, &[], read);
+        let lost = (0..POSITION_COUNT).map(|k| p.jan[k]).sum::<usize>() as f64 / h.slots as f64;
+        let share = habits.share(w.programs[mine].id, lost).unwrap();
+        assert_eq!(h.hold, crate::rng::round_half_up(share * h.slots as f64) as usize);
+        assert!(h.hold > 0 && h.hold < h.slots, "{} of {}", h.hold, h.slots);
+        assert_eq!(h.jan.iter().sum::<usize>(), h.hold, "every held place is kept somewhere");
+        for pos in Position::ALL {
+            let i = pos.index();
+            assert!(h.jan[i] <= h.scholarship[i]);
+            if pos.is_specialist() {
+                assert_eq!(h.jan[i], 0);
+            } else if h.scholarship[i] > 0 {
+                let full = h.slots - h.hold;
+                assert!(!h.place_open(i, 0, full, h.jan_bar[i] - 0.1), "{pos:?} waits for January");
+                assert!(h.place_open(i, 0, full, h.jan_bar[i]), "{pos:?} takes a man who plays next fall");
+            }
+        }
+        assert_eq!(planned(&w, &[], RosterRead::settled(&w, sign)).0.hold, 0, "the window behind: nothing held");
+        // A head coach in his first season there takes more transfers than
+        // the same man in his tenth.
+        let c = w.programs[mine].head_coach.expect("a head coach");
+        let mut by_time = |first: i32| {
+            w.coaches[c].job.as_mut().unwrap().first = first;
+            planned(&w, &[], read).0.hold
+        };
+        assert!(by_time(sign) > by_time(sign - 9), "a new head coach turns over the roster");
     }
 
     /// Minor bug 372: a playoff team's player of yours who means to enter the
@@ -14818,17 +15380,38 @@ mod tests {
             prestige: 0.35,
         };
         let family = super::super::background::Wants { money: 0.7, prestige: 0.05, development: 0.05, ..own };
-        let view = RosterView::new(&w.programs, &w.people, &std::collections::HashSet::new());
+        let mut view = RosterView::new(&w.programs, &w.people, &std::collections::HashSet::new());
+        view.read_public(&w, &std::collections::HashSet::new(), year + 1);
         let fits = super::super::systems::fits(&w.people[i].player, w.people[i].player.position, &w.system_norms);
-        let reads = super::super::spot_room::quarterbacks(&w, year + 1);
         let mut fbs: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].power_conference(year)).collect();
         fbs.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
         let big = fbs[0];
-        let at = |program: usize, money: f64| Stood { program, money, standing: 0.9, walk_on: false, ties: 0.1 };
+        let at = |program: usize, money: f64| Stood {
+            program,
+            money,
+            standing: 0.9,
+            walk_on: false,
+            ties: 0.1,
+            theirs: 0.0,
+        };
         let read = |w: &World, signed: usize, offers: &[Stood]| {
             let mut field = TopTwo::new();
             offers.iter().for_each(|o| field.add(o.program, o.money));
-            chosen_for_him(w, &view, i, &fits, 1.0, &field, year, signed, offers, &reads)
+            let room = |j: usize| super::super::spot_room::open(w, i, j);
+            let me = |j: usize| super::super::spot_room::me(w, i, j);
+            let offers = Offers {
+                w,
+                view: &view,
+                i,
+                fits: &fits,
+                home: 1.0,
+                field: &field,
+                year,
+                list: offers,
+                room: &room,
+                me: &me,
+            };
+            offers.chosen_for_him(signed)
         };
         // The bigger name, whose staff he is close to, against each smaller
         // one that pays more, by a little or by far.
@@ -14883,7 +15466,7 @@ mod tests {
         let ties = |w: &mut World, want: f64| {
             let wants = super::super::background::Wants { close_to_home: want, ..base };
             let u = |w: &World| {
-                utility_fit(&fits, &w.high_schools, &w.people[i], &wants, &w.programs[j], w.year, 0.0, 0.5, 1.0)
+                utility_fit(&fits, &w.high_schools, &w.people[i], &wants, &w.programs[j], w.year, 0.0, 0.5, 0.5, 1.0)
             };
             w.people[i].stay_home = 0.3;
             w.people[i].childhood_team = Some(u16::try_from(j).unwrap());
