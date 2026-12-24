@@ -790,14 +790,8 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
     if y.cfb_weeks.len() > 8 && d == y.cfb_weeks[8].add(1) {
         college::lean_checkpoint(w, college::LeanCheck::MidSeason);
     }
-    for (div, end) in [
-        (Division::JUCO, y.juco_regular_end),
-        (Division::D2, y.d2_regular_end),
-        (Division::NAIA, y.d2_regular_end),
-        (Division::D3, y.d2_regular_end),
-        (Division::FCS, y.fcs_regular_end),
-    ] {
-        if d == end.add(1) {
+    for div in [Division::JUCO, Division::D2, Division::NAIA, Division::D3, Division::FCS] {
+        if d == super::schedule::field_day(div, y) {
             college::regular_season_end(w, div);
         }
     }
@@ -854,6 +848,9 @@ fn fbs_regular_end(w: &mut World) {
 
 /// 2:00 PM Sundays: the weekly polls.
 fn sunday_polls(w: &mut World, d: Date, y: &YearDates) {
+    if d.weekday() == Weekday::Sun {
+        college::release_division_polls(w);
+    }
     if d.weekday() == Weekday::Sun && d > y.cfb_weeks[0] && d <= y.selection_day {
         let kind = if d == y.selection_day { None } else { Some(PollKind::Ap) };
         if let Some(k) = kind {

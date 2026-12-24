@@ -421,6 +421,13 @@ pub fn aid_kept(prog: &Program, season: i32) -> bool {
         || (season >= 2015 && prog.division == Division::FBS && prog.power_conference(season))
 }
 
+/// What a program's offer to a recruit is, by its name: a scholarship where
+/// it gives them, a roster place where it gives none (Division III, the Ivy
+/// League, the service academies: `no_aid_words`).
+pub fn offer_word(prog: &Program, season: i32) -> &'static str {
+    if no_aid_words(prog, season).is_none() { "scholarship" } else { "roster place" }
+}
+
 /// Why a program gives no athletic scholarships in a season, in the staff's
 /// words for the screens, or None where it gives them (`aid`; Division III
 /// gives none at all).

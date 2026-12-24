@@ -3102,8 +3102,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     }
     let year = w.year;
     let tenure = year - job.since;
-    let field = w.rules.cfp_teams as usize;
-    let contending = w.college.as_ref().is_some_and(|cs| super::college::still_contending(cs, p, field));
+    let contending = super::college::title_ahead(w, p);
     let prog = &w.programs[p];
     let division = prog.division;
     let (judgement, ad_since) = prog.ad.as_ref().map_or((10.0, i32::MIN), |a| (a.judgement, a.since));
@@ -3422,13 +3421,8 @@ pub(crate) fn in_season_firings(w: &mut World) {
         }
         // Every level fires in season now (realism audit item 8), the
         // smaller ones far less: less money riding on the season, and a
-        // buyout no smaller for it (proposed, not confirmed: FCS 0.4 and
-        // the levels below 0.2 of the FBS's chance).
-        let level = match prog.division {
-            Division::FBS => FBS_FIRE,
-            Division::FCS => FBS_FIRE * 0.4,
-            _ => FBS_FIRE * 0.2,
-        };
+        // buyout no smaller for it.
+        let level = FBS_FIRE * review::in_season_share(prog.division);
         let Some(c) = prog.head_coach else { continue };
         let Some(job) = w.coaches[c].job else { continue };
         let tenure = year - job.since;

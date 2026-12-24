@@ -339,7 +339,8 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
         }
         ruled(m, fc::pull_rule(w, id))
     } else {
-        ruled(mv("offer", "Offer a scholarship"), fc::offer_rule(w, id))
+        let offer = format!("Offer a {}", fc::offer_word(w, j));
+        ruled(mv("offer", offer), fc::offer_rule(w, id))
     };
     out.push(main(offer));
     out.push(if board.is_none() {

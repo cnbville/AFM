@@ -66,6 +66,7 @@ fn short(name: &str) -> &str {
         "Summer program" | "Summer workouts" => "Summer",
         "Training camp" | "Fall camp" | "Preseason practice" => "Camp",
         "Bowl practice and December" => "Bowls",
+        "Playoffs and December" => "Playoffs",
         "Offseason program, phase 1" => "Phase 1",
         "Offseason program, phase 2" => "Phase 2",
         "OTAs and minicamp" => "OTAs",
@@ -152,7 +153,15 @@ fn block_facts(tier: Tier, b: Block, season: i32, state: &str, heat: bool, days:
 }
 
 /// Your training blocks over the year, the season split at its playoffs.
-fn football(frame: &Frame, y: &YearDates, page: Option<&SeasonPage>, state: &str, heat: bool) -> Vec<Phase> {
+/// `bowls`: your level plays bowls, not only its own playoffs.
+fn football(
+    frame: &Frame,
+    y: &YearDates,
+    page: Option<&SeasonPage>,
+    state: &str,
+    heat: bool,
+    bowls: bool,
+) -> Vec<Phase> {
     let mut segs: Vec<(Block, Date, Date)> = Vec::new();
     let mut d = frame.start;
     while d <= frame.end {
@@ -241,7 +250,11 @@ fn football(frame: &Frame, y: &YearDates, page: Option<&SeasonPage>, state: &str
             if let Some(r) = post_rec.as_ref() {
                 kv.insert(0, ("Record".into(), r.clone()));
             }
-            kv.push(("Bowl season".into(), span_text(y.bowl_season.0, y.bowl_season.1)));
+            if bowls {
+                kv.push(("Bowl season".into(), span_text(y.bowl_season.0, y.bowl_season.1)));
+            } else {
+                name = "Playoffs and December".into();
+            }
         }
         let mut s = Phase::new(0, a, z, &name);
         s.kv = kv;
@@ -572,7 +585,7 @@ pub(super) fn year(w: &World) -> Reply {
     });
 
     // The bars.
-    let mut phases = football(&frame, y, page.as_ref(), st.state, st.heat);
+    let mut phases = football(&frame, y, page.as_ref(), st.state, st.heat, t.plays_bowls(w));
     phases.extend(dates_lanes(w, level, team, y, page.as_ref()));
     phases.retain(|p| p.b >= start && p.a <= end);
     let today = w.today;
@@ -826,7 +839,7 @@ mod tests {
             Frame::high(&y, Date::ymd(2026, 8, 28), Date::ymd(2026, 12, 19), true),
         ];
         for frame in frames {
-            let bars = football(&frame, &y, None, "TX", false);
+            let bars = football(&frame, &y, None, "TX", false, true);
             assert_eq!(bars.first().map(|b| b.a), Some(frame.start));
             assert_eq!(bars.last().map(|b| b.b), Some(frame.end));
             for w in bars.windows(2) {
