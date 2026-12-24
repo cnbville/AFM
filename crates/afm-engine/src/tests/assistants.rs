@@ -146,6 +146,7 @@ fn a_save_from_before_drops_the_head_coachs_meetings_and_goals() {
         met: None,
         set_on: today,
         talk: false,
+        tier: 0,
     }];
     folk::after_load(&mut w);
     assert_eq!(w.folk.scenes.iter().map(|s| s.kind).collect::<Vec<_>>(), [Kind::OneOnOne]);

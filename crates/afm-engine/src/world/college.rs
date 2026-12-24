@@ -3791,6 +3791,7 @@ pub(crate) fn finish(w: &mut World) {
         }
         // Each program's season against its bar (lane PB1).
         super::bar::book_college(w, year);
+        super::capital::gifts::after_season(w, year);
     }
     if let Some(c) = champions[0] {
         let text = format!("{} wins the national title.", w.programs[c].real_name);
