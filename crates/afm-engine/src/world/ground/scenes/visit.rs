@@ -133,6 +133,8 @@ pub(super) fn open(w: &mut World, prog: usize, s: &mut Scene) {
             people::name(w, c),
             super::level_words(w, prog, c)
         ));
+    } else {
+        s.narrate("The head job is open: nobody's in the coach's office.");
     }
     stops(w, s, &st);
 }
@@ -141,11 +143,14 @@ pub(super) fn open(w: &mut World, prog: usize, s: &mut Scene) {
 fn stops(w: &World, s: &mut Scene, st: &State) {
     s.picks.clear();
     let done = |k: &str| st.stops.iter().any(|x| x.0 == k);
-    let coach = st.who.map(|c| super::last(&people::name(w, c))).unwrap_or_else(|| "the coach".into());
-    if !done(OFFICE.1) && st.minutes >= OFFICE.2 {
+    // Nobody to sit down with while the head job is open.
+    if let Some(c) = st.who
+        && !done(OFFICE.1)
+        && st.minutes >= OFFICE.2
+    {
         s.pick(
             OFFICE.0,
-            format!("Sit down with Coach {coach} in his office"),
+            format!("Sit down with Coach {} in his office", super::last(&people::name(w, c))),
             "Talk",
             "",
             "His list, his ties, the talk",
@@ -222,10 +227,7 @@ pub(super) fn answer(w: &mut World, prog: usize, s: &mut Scene, code: u32) {
 }
 
 fn office_open(w: &mut World, prog: usize, s: &mut Scene, st: &State) {
-    let Some(coach) = st.who else {
-        s.narrate("The head job is open: nobody's in the office.");
-        return;
-    };
+    let Some(coach) = st.who else { return };
     let name = people::name(w, coach);
     let mut f = Facts::new();
     f.set("name", super::last(&name)).set("you", crate::world::folk::scene::your_last(w));
