@@ -29,7 +29,11 @@
 use std::collections::HashMap;
 
 use super::World;
+use super::coach::Employer;
 use super::data::Division;
+use super::high_school::HsSeason;
+use super::nfl_year::NflTeamSeason;
+use super::program::ProgramSeason;
 
 /// The bar moves this share of the way toward a better mark (proposed, not
 /// confirmed).
@@ -424,6 +428,9 @@ struct Row {
     id: usize,
     coach: Option<usize>,
     reached: Vec<Rung>,
+    /// What it reached as its boss judges the coach on it, when another man
+    /// led some of its games (`led`).
+    judged: Option<Vec<Rung>>,
     games: u32,
     group: u64,
     name: f64,
@@ -454,7 +461,8 @@ fn book_level(w: &mut World, level: Level, which: Which, year: i32, rows: Vec<Ro
         let bank = b.seasons.last().filter(|x| coach.is_some() && x.coach == coach).map_or(0.0, |x| f64::from(x.bank));
         let (heat, bank) = match b.bar {
             Some(bar) => {
-                let (h, k) = judged(f64::from(bar), bank, m);
+                let his = r.judged.as_ref().map_or(m, |x| mark(x, &worths));
+                let (h, k) = judged(f64::from(bar), bank, his);
                 (Some(h as f32), k as f32)
             }
             None => (None, 0.0),
@@ -490,6 +498,22 @@ fn group_key(name: &str) -> u64 {
     name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
 }
 
+/// The coach whose goodwill a season's row moves, and his record as his boss
+/// judges it when another man led some of the games (`led`): a head coach
+/// suspended for most of a season keeps his own bank.
+fn his_season(
+    w: &World,
+    e: Employer,
+    year: i32,
+    row: Option<usize>,
+    wins: u32,
+    losses: u32,
+) -> (Option<usize>, Option<(u32, u32)>) {
+    let coach = super::led::judged_coach(w, e, year, row);
+    let his = coach.map(|c| super::led::judged(w, e, year, c, wins, losses));
+    (coach, his.filter(|x| *x != (wins, losses)))
+}
+
 /// Every college division's season `year`, as each program's row keeps it.
 pub(crate) fn book_college(w: &mut World, year: i32) {
     for d in Division::ALL {
@@ -500,10 +524,20 @@ pub(crate) fn book_college(w: &mut World, year: i32) {
                 continue;
             }
             let conf = s.conference.as_deref().unwrap_or(&p.conference);
+            let (coach, record) = his_season(w, Employer::College(id), year, s.coach, s.wins, s.losses);
             rows.push(Row {
                 id,
-                coach: s.coach,
+                coach,
                 reached: reached_college(s),
+                judged: record.map(|(wins, losses)| {
+                    let his = ProgramSeason { wins, losses, ..s.clone() };
+                    // Wins that would have made a bowl count as one.
+                    if wins > s.wins {
+                        super::staff::review::reached_college_so_far(&his)
+                    } else {
+                        reached_college(&his)
+                    }
+                }),
                 games: s.wins + s.vacated + s.losses,
                 group: group_key(conf),
                 name: p.tradition,
@@ -520,14 +554,18 @@ pub(crate) fn book_nfl(w: &mut World, year: i32) {
         .nfl_seasons
         .iter()
         .filter(|s| s.year == year && s.wins + s.losses + s.ties > 0)
-        .map(|s| Row {
-            id: s.team,
-            coach: s.coach,
-            reached: reached_nfl(s),
-            games: s.wins + s.losses + s.ties,
-            group: 0,
-            name: 0.0,
-            money: 0.0,
+        .map(|s| {
+            let (coach, record) = his_season(w, Employer::Nfl(s.team), year, s.coach, s.wins, s.losses);
+            Row {
+                id: s.team,
+                coach,
+                reached: reached_nfl(s),
+                judged: record.map(|(wins, losses)| reached_nfl(&NflTeamSeason { wins, losses, ..s.clone() })),
+                games: s.wins + s.losses + s.ties,
+                group: 0,
+                name: 0.0,
+                money: 0.0,
+            }
         })
         .collect();
     book_level(w, Level::Nfl, Which::Nfl, year, rows, 1.0);
@@ -543,14 +581,18 @@ pub(crate) fn book_hs(w: &mut World, state: usize, year: i32) {
         .filter_map(|&h| {
             let school = &w.high_schools[h];
             let s = school.seasons.iter().rev().find(|s| s.year == year)?;
-            (s.wins + s.losses > 0).then(|| Row {
-                id: h,
-                coach: s.coach,
-                reached: reached_hs(s),
-                games: s.wins + s.losses,
-                group: u64::from(school.classification),
-                name: school.prestige,
-                money: school.resources,
+            (s.wins + s.losses > 0).then(|| {
+                let (coach, record) = his_season(w, Employer::HighSchool(h), year, s.coach, s.wins, s.losses);
+                Row {
+                    id: h,
+                    coach,
+                    reached: reached_hs(s),
+                    judged: record.map(|(wins, losses)| reached_hs(&HsSeason { wins, losses, ..s.clone() })),
+                    games: s.wins + s.losses,
+                    group: u64::from(school.classification),
+                    name: school.prestige,
+                    money: school.resources,
+                }
             })
         })
         .collect();

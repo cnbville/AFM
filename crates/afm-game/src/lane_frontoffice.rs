@@ -9,6 +9,8 @@ use serde_json::{Value, json};
 
 use crate::{Game, Reply};
 
+#[cfg(test)]
+mod cases_tests;
 pub mod college;
 pub mod finder;
 pub mod nfl;
