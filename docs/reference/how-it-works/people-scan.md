@@ -1,6 +1,6 @@
 # The people's scan table: how it works today
 
-Built over main 401b50a on 2026-12-21 (Cain's long loading screens), before it merged.
+Built over main 401b50a on 2026-12-21 (Cain's long loading screens), before it merged. The walks inside a day played checked over main 9488501 on 2026-12-23.
 
 ## Quick answers
 
@@ -24,7 +24,7 @@ A screen's NIL hold (`recruiting::NilKept::screen`: the college desks, the cap b
 
 - Walks that read a program's roster man by man (each program's class plan and paid line, `class_plan`, `PaidLine::read`, `ahead_of_recruit`) still read those men: the recruiting board prices each board recruit's rival offers from every rival's roster.
 - Find still reads each man its pool lets through (his ratings, file and film).
-- Walks inside the world's own steps (a day played) do not read it.
+- Walks inside the world's own steps (a day played) do not read it. Those keep to one walk a step, not one a school or a player: the visit cuts (`infractions/case.rs`, `officials_since`) and who joined your class in the last month, for each recruit's fact sheet (`folk/claims/mod.rs`, `Reader::joined`, off the kept days, `World::kept_days`).
 
 ## Where the knobs are
 

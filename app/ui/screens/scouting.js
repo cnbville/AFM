@@ -495,6 +495,7 @@ screens.draftboard = async () => {
   let main = "";
   const groups = ["All", ...x.groups];
   const filt = `<div class="filters">${scSeg("sc-board", "group", groups.map((g) => [g, g === "All" ? "Every position" : g, g === "All" ? null : x.rows.filter((r) => r.group === g).length]))}${stToggle(`data-act="sc-seg" data-k="sc-board" data-f="hideTaken" data-v="${!k.hideTaken}"`, k.hideTaken, "Hide players taken")}</div>`;
+  const boardNone = stFiltered("sc-board", "Nobody on your board matches.", [k.group !== "All" && esc(k.group), k.hideTaken && "Hide players taken"], () => { k.group = "All"; k.hideTaken = false; });
   if (tab.t === "Vertical") {
     let last = null;
     const body = rows.map((r) => {
@@ -515,7 +516,7 @@ screens.draftboard = async () => {
         <td class="l">${r.taken ? '<span class="muted">Taken</span>' : r.choices && r.choices.length ? `<small class="muted">${esc(r.choices.join(", "))}</small>` : ""}</td>
         <td class="sc-move-c"><button class="sc-mini" data-act="sc-move" data-id="${r.id}" data-to="${Math.max(1, r.rank - 1)}" title="Move up one" ${r.rank === 1 ? "disabled" : ""}>▲</button><button class="sc-mini" data-act="sc-move" data-id="${r.id}" data-to="${r.rank + 1}" title="Move down one">▼</button></td></tr>`;
     }).join("");
-    main = `${filt}${stTable('class="warm sc-boardtbl"', `<tr><th>#</th><th class="l">Player</th><th class="l div">Your grade</th><th class="div" title="The public's consensus rank; LIMB: far from yours">Public</th><th title="The best mock's pick">Mock</th><th class="l" title="V visit · I interview · W workout · M medical recheck">Lists</th><th class="l">Status</th><th>Move</th></tr>`, `${body || `<tr><td class="l" colspan="9">${scEmpty("Nobody at this position on your board.")}</td></tr>`}`, { pin: 2 })}`;
+    main = `${filt}${stTable('class="warm sc-boardtbl"', `<tr><th>#</th><th class="l">Player</th><th class="l div">Your grade</th><th class="div" title="The public's consensus rank; LIMB: far from yours">Public</th><th title="The best mock's pick">Mock</th><th class="l" title="V visit · I interview · W workout · M medical recheck">Lists</th><th class="l">Status</th><th>Move</th></tr>`, `${body || `<tr><td class="l" colspan="9">${boardNone || scEmpty("Nobody on your board yet.")}</td></tr>`}`, { pin: 2 })}`;
   } else if (tab.t === "Horizontal") {
     const cols = x.groups.map((g) => {
       const list = x.rows.filter((r) => r.group === g && !(k.hideTaken && r.taken)).slice(0, 30);
@@ -824,7 +825,7 @@ async function scRecruitList(tab, board) {
   ];
   return `<div class="filters"><div class="field"><label>Position</label>${stMenu('data-act="sc-rbf" data-f="pos"', [["All", "Every position"], ...poss], k.pos)}</div>${k.list === "board" && classes.length > 1 ? `<div class="field"><label>Class</label>${stMenu('data-act="sc-rbf" data-f="cls"', [["All", "Every class"], ...classes], k.cls)}</div>` : ""}<span class="sub">${k.list === "board" ? "The players your staff watches, with its read on each. Ask for a look from his file." : k.list === "portal" ? "Players in the transfer portal from other programs. Your offers and their money are on the Transfer portal desk." : "Junior college players who could come to you."}</span></div>
     <div class="panel warm">${facts}</div>
-    ${table("sc-rbt-" + k.list, cols, rows, { empty: k.list === "portal" ? "Nobody in the portal right now. It opens after the season and in the spring." : "Nobody on this list yet." })}`;
+    ${table("sc-rbt-" + k.list, cols, rows, { none: x.rows.length ? stFiltered("sc-rb", "Nobody on this list matches.", [k.pos !== "All" && esc(k.pos), k.cls !== "All" && `Class of ${esc(k.cls)}`], () => { k.pos = "All"; k.cls = "All"; }) : null, empty: k.list === "portal" ? "Nobody in the portal right now. It opens after the season and in the spring." : "Nobody on this list yet." })}`;
 }
 // The old Recruit board's key opens its list on the Recruiting board.
 screens.recruitboard = (a) => {

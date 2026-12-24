@@ -126,6 +126,7 @@ OWNERS = {
     "screens/pulls.css": ["pl", "pl-"],
     "screens/quickfilter.css": ["qf", "qf-"],
     "screens/ratings.css": ["rr", "rr-"],
+    "screens/rostercount.css": ["rcn", "rcn-"],
     "screens/schedule.css": ["k-", "sch", "sch-", "yr", "yr-"],
     "screens/scouting.css": ["sc-"],
     "screens/signingday.css": ["sg-"],

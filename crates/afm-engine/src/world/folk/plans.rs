@@ -80,16 +80,15 @@ pub struct Plan {
 }
 
 /// A plan as the ear heard it: what it is about in a promise's own terms,
-/// the position it names, and your words.
+/// and your words.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlanRead {
     pub read: PromiseRead,
-    pub position: Option<u8>,
     pub words: String,
 }
 
-/// What a plan is about, in plain words. A position is where he'd play, new
-/// or old: a promise on it only ever means he stays there.
+/// What a plan is about, in plain words. A position is where he'd play (new
+/// or old, in a plan from before a move had its own kind).
 pub fn about(p: &Promise) -> String {
     match p.kind {
         PromiseKind::Position(pos) => {
@@ -198,12 +197,12 @@ fn read(w: &World, i: usize, plan: &PlanRead, words: &str) -> Option<Promise> {
             }
             _ => r,
         };
-        let kind = match talks::read_kind(w, i, r)? {
-            // A plan can name a new position; the promise's reader only
-            // knows the one he plays.
-            PromiseKind::Position(_) => PromiseKind::Position(plan.position?),
-            k => k,
-        };
+        // A plan on where he plays has to name the spot: with none, there is
+        // nothing to hold you to.
+        if r.kind == "position" && r.position.is_none() {
+            return None;
+        }
+        let kind = talks::read_kind(w, i, r)?;
         let mut t = talks::read_terms(w, i, kind, r);
         t.base = promise::base_now(w, i, kind);
         if t.cond != promise::Cond::None {
@@ -282,7 +281,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
 /// What an open plan comes to today, or None while it can't be told.
 fn verdict(w: &World, p: &Promise, d: Date) -> Option<Verdict> {
     if p.kind != PromiseKind::Parts {
-        if p.due > d {
+        if p.due > d && !talks::moved_there(w, p) {
             return None;
         }
         let v = built::verdict(w, p, d)?;

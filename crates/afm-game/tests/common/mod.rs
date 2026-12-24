@@ -176,6 +176,7 @@ pub fn screens(g: &mut afm_game::Game) -> Vec<(&'static str, Value)> {
         ("sb_roster", json!({})),
         ("sb_depth", json!({})),
         ("sb_needs", json!({})),
+        ("roster_count", json!({})),
         ("practice", json!({})),
         ("schedule", json!({})),
         ("games", json!({})),

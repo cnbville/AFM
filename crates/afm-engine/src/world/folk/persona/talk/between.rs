@@ -767,7 +767,7 @@ fn promise_words(p: &Promise, v: Voice) -> String {
         PromiseKind::Recruit(k, at) => match pledge::Kind::of(k) {
             Some(pledge::Kind::Start) => format!("a start in {} first season", v.his()),
             Some(pledge::Kind::Role) => format!("a real role in {} first season", v.his()),
-            Some(pledge::Kind::Position) => format!("that {} stay at {}", v.hed(), spot(at)),
+            Some(pledge::Kind::Position) => format!("that {} play {}", v.hed(), spot(at)),
             Some(pledge::Kind::Early) => "an early chance to play".into(),
             Some(pledge::Kind::NoRedshirt) => "no redshirt year".into(),
             Some(pledge::Kind::Usage) | None => {
@@ -775,6 +775,7 @@ fn promise_words(p: &Promise, v: Voice) -> String {
             }
         },
         PromiseKind::Position(at) => format!("that {} stay at {}", v.hed(), spot(at)),
+        PromiseKind::Move(at) => format!("a move to {}", spot(at)),
         PromiseKind::Usage => p.terms.usage.map_or_else(|| "how he'd use you".into(), |u| you_words(&u.words(), v)),
         PromiseKind::Draft(r) if r >= 7 => format!("that his club would draft {}", v.him()),
         PromiseKind::Draft(1) => format!("that his club would take {} in the first round", v.him()),
@@ -1180,14 +1181,16 @@ fn between(w: &World, him: Them, out: &mut Vec<String>) {
 /// His trust in the coach, in his own terms.
 fn trust(w: &World, him: Them, kind: Kind, new: bool) -> Option<String> {
     if kind == Kind::Boss {
-        let t = Team::seat(w).map_or(0.5, |t| boss::trust(w, t));
+        let (t, fell) = Team::seat(w).map_or((0.5, false), |t| (boss::trust(w, t), boss::fell(w, t)));
         return Some(
             match t {
                 t if t >= 0.75 => "You're firmly behind the coach, and you say so in public",
                 t if t >= 0.6 => "You're pleased with the coach",
                 t if t >= 0.45 => "You're watching how it goes with the coach",
-                t if t >= 0.3 => "You're losing patience with the coach, and the people around you know it",
-                _ => "You want a change",
+                t if t >= 0.3 && fell => "You're losing patience with the coach, and the people around you know it",
+                _ if fell => "You want a change",
+                t if t >= 0.3 => "You aren't sold on the coach yet",
+                _ => "You have real doubts about the coach",
             }
             .into(),
         );
