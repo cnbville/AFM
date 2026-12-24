@@ -554,7 +554,7 @@ window.dpWeekTab = async (h, parts) => {
   const changeRow = (c) => {
     const says = (n) => c.steps.find((s) => s.to === n).says;
     const his = dpCap(c.who === "your staff" ? "staff" : c.who);
-    const opts = [["staff", `${his}: ${says(c.staff)}`], ...c.steps.filter((s) => s.to !== c.staff).map((s) => [s.to, s.to === 0 ? "Drop it: as usual" : dpCap(s.says)])];
+    const opts = [["staff", `${his}: ${says(c.staff)}`], ...c.steps.filter((s) => s.to !== c.staff).map((s) => [s.to, s.to === 0 ? `${c.yours === 0 ? "Dropped" : "Drop it"}: as usual` : dpCap(s.says)])];
     const yours = c.yours != null;
     const pick = c.set ? "" : `<span class="ctl">${stMenu(`class="dp-wsel" data-dpch="dpshow" data-k="${c.k}" aria-label="${esc(c.name)}"${dis}`, opts, yours ? c.yours : "staff")}${yours ? "<small>your call</small>" : ""}</span>`;
     const say = [c.why, ...c.notes].filter(Boolean).join(" ");
