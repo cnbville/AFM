@@ -36,7 +36,7 @@ if (typeof hbAdd === "function") {
     where: [["Ground zero", "groundzero"], ["Staff", "staff"], ["News", "news"]],
     rel: ["draft", "recruiting", "people"],
   });
-  hbScreen("groundzero", "newteams", [
+  hbScreen("groundzero", [
     ["The steps", "The year to the first game, with the days that matter.", ""],
     ["The open players", "The other clubs' lists, your staff's grade and your queue for the expansion draft.", "Club"],
     ["The squad", "Who is on the build year's squad, signed and on the way, and committed for next year.", "The squad"],
