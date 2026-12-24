@@ -194,7 +194,15 @@ pub fn fg_accuracy(kicker: &GamePlayer, distance: f64) -> f64 {
 /// kick rolls about it (3 yards either way at one standard deviation), and
 /// his staff reads his range from it (engine gaps item 14).
 pub fn fg_reach(kicker: &GamePlayer, cond: &Conditions, along: f64) -> f64 {
-    leg(kicker, Attr::KickPower, 40.0, 0.3, cond, along)
+    leg(kicker, Attr::KickPower, PLACE_REACH.0, PLACE_REACH.1, cond, along)
+}
+
+/// A place kick's reach: yards without a leg, and a point of Kick Power.
+const PLACE_REACH: (f64, f64) = (40.0, 0.3);
+
+/// The reach of a leg of this Kick Power on a plain day.
+pub fn plain_reach(power: f64) -> f64 {
+    PLACE_REACH.0 + PLACE_REACH.1 * power
 }
 
 /// A place kick's miss spread in degrees before the snap (engine gaps

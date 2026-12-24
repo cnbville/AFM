@@ -7065,3 +7065,40 @@ The mechanics with their numbers are in `docs/reference/how-it-works/match-engin
 Real FBS counts read the play text, which leaves out returns of no yards the box scores keep, hence the two numbers for punts returned.
 
 **What is left.** FBS field goals from 45 yards on and extra points are still blocked about twice as often as real. FBS punt returns of 20 to 39 yards are short and NFL punt returns run about two yards long, most of them stopped at 7 to 14 yards. About 3% of college punts are muffed, sized on the NFL's rate.
+
+## Playing for the winning kick (2026-12-24)
+
+Too few close games reached overtime (piece 39 of the last college pass). Measured first on main bccf344f, after the fourth-down, overtime and two-point lanes: 9,600 NFL games and 6,400 FBS games of teams against their own copies, against nflverse 2016-25 and cfbfastR 2018-25. Every size is proposed, not confirmed.
+
+**What was left.** The trailing side's stall was mostly gone. NFL 3-point games at 2:00 reached overtime 15.9% of the time (real 17.5%) and tied ones 26.0% (real 26.0%). What was wrong is how those games ended.
+
+**The cause.** Late in a one-score game neither the call nor the clock read what a field goal does or where the ball is. The pass rate tables hold the down, the distance, the score and the clock, so a tied side called the same on its own 30 and on their 15.
+
+- In range with one to two minutes left, tied or down one or two, real NFL sides run on 79% of first downs. Ours ran on 32% and hurried.
+- So a tied drive that began with one to two minutes left ended in a touchdown 23% of the time (real 3%), with time left to answer it.
+- Real defenses in front by a point stop the clock on them. Ours never did: the timeout table had no row for a defense that leads.
+
+**What it does now**
+
+- The offense's pass rate in the last five minutes, tied or down one score, leans by the need, the time and the spot (`tables::last_drive_pass`). His kicker's own range moves the spot (`Game::kick_reach`). The defense guesses from the same rate.
+- Once a field goal wins and the ball is in range the side plays for the kick (`Game::plays_for_kick`): runs, the carrier in bounds, the clock down to 0:03, a timeout, the kick. Some staffs kneel to center the ball (`last_drive_kneel`).
+- A defense tied or ahead by up to three stops the clock when the offense is in range (`last_drive_timeout`).
+
+The fits are in `data/real-world/last_drive.csv`, the numbers in `docs/reference/how-it-works/play-calling.md`.
+
+| | Before | After | Real |
+|---|---|---|---|
+| NFL 3-point games at 2:00 that reach overtime | 15.9% | 15.8% | 17.5% |
+| NFL tied games at 2:00 | 26.0% | 28.5% | 26.0% |
+| FBS 3-point games at 2:00 | 11.5% | 13.3% | 13.4% |
+| FBS tied games at 2:00 | 29.7% | 33.9% | 36.0% |
+| High school 3-point games at 2:00 | 9.7% | 13.1% | no count |
+| Tied NFL drives begun at 2:00 to 1:00: touchdown | 22.6% | 4.4% | 3.1% |
+| The same: field goal made | 19.7% | 40.9% | 28.9% |
+| Down one or two, the same: touchdown | 14.4% | 9.8% | 2.8% |
+| Tied or down one or two in range, 2:00 to 1:00: runs on first down | 32% | 63% | 79% |
+| Tied field goals kicked with 0:06 or less | 34% | 65% | 52% |
+| NFL points a team game | 25.7 | 25.8 | 22.5 |
+| FBS points a team game | 24.8 | 24.7 | 27.0 |
+
+**What is left.** A tied NFL side that starts with one to two minutes left still gets into range too often: inside the 40 on 52% of drives (real 34%), so it kicks more (41% made, real 29%) and punts less (32%, real 51%). Its drives also start about five yards farther up the field than real ones.
