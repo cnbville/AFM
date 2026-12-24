@@ -340,8 +340,8 @@ fn tree(w: &World, cs: &CollegeSeason, b: &Bracket) -> Tree {
         let name = match round_word(left, total) {
             "final" if b.state => "State championship".to_string(),
             "final" => "National championship".to_string(),
-            r @ ("semifinal" | "quarterfinal") => format!("{}{}s", r[..1].to_uppercase(), &r[1..]),
-            r => format!("{}{}", r[..1].to_uppercase(), &r[1..]),
+            r @ ("semifinal" | "quarterfinal") => format!("{}s", crate::text::upper_first(r)),
+            r => crate::text::upper_first(r),
         };
         rounds.push(Round { name, ties });
         now = next;
