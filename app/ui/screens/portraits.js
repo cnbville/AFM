@@ -114,7 +114,9 @@
     return head + lede + teamRow() + maybeRow() + keyRow() + monthRow();
   }
   async function panel() {
+    msg = "";
     await probe(true);
+    setTimeout(feed); // no wait for the next look with the card open
     return `<div class="panel ai-card pt-card" data-pt-card>${html()}</div>`;
   }
   function paint() {
