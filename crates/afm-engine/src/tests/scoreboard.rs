@@ -64,6 +64,7 @@ fn results(w: &mut World, wins: u32, losses: u32) {
             marks: Vec::new(),
             gone: Vec::new(),
             spread: None,
+            neutral: false,
             talks: Default::default(),
             whistle: None,
             mine: None,

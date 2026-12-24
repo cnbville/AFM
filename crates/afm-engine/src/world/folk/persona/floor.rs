@@ -533,13 +533,13 @@ pub fn shared(w: &World, room: &Room) -> Vec<Shared> {
     // man asks it with that coach in the room (GM5): at the board of a
     // small room it waits for your office; along the wall of a full one it
     // is the room's question about the staff as a whole.
-    let here: Vec<usize> = crowd::staff(room).collect();
+    let here: Vec<Them> = crowd::staff(room).collect();
     let big = crowd::big(room);
     for (c, role) in folk::facts::assistants(w, team) {
         if talk::stakes::holdover(w, c) != Some(Holdover::OnTheLine) {
             continue;
         }
-        let in_room = here.contains(&c);
+        let in_room = here.contains(&Them::Coach(c));
         if in_room && !big {
             continue;
         }
