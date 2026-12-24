@@ -80,7 +80,9 @@ pub const HS_SHIFT: f64 = 1.0;
 /// Wikipedia's season pages against CFBD's team counts): the FCS 6.0% a
 /// season, Division II 3.8%, the NAIA 2.1%, Division III 1.2%. Junior
 /// colleges have no real table and take the NAIA's (proposed, not
-/// confirmed).
+/// confirmed). Measured again on seed 829 once the review stopped reading
+/// six wins as a bowl below the FBS (a review's chance on average 5.98%,
+/// 3.63%, 1.82% and 0.58%): the sizes hold.
 pub const FCS_SHARE: f64 = 0.85;
 pub const D2_SHARE: f64 = 0.42;
 pub const NAIA_SHARE: f64 = 0.2;

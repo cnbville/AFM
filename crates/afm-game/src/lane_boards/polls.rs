@@ -435,11 +435,11 @@ fn college_why(
     let road = if g.home { "" } else { " Road wins count." };
     if g.won() {
         match (rp, rc) {
-            (0, 0) => "A win, but not enough votes to be ranked yet.".into(),
+            (0, 0) => "A win, but not enough to be ranked yet.".into(),
             (0, _) if opp_rank > 0 => {
-                format!("In the poll: a win over a ranked team counts for more than the score.{made_room}")
+                format!("In the top 25: a win over a ranked team counts for more than the score.{made_room}")
             }
-            (0, _) => format!("In the poll after the win.{made_room}"),
+            (0, _) => format!("In the top 25 after the win.{made_room}"),
             (_, 0) => {
                 if passed.is_empty() {
                     "Won, but voters dropped you out: others passed you with bigger wins.".into()
