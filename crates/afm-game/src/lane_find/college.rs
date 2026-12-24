@@ -12,7 +12,6 @@
 use afm_engine::calendar::short_text;
 use std::collections::HashSet;
 
-use afm_engine::world::data::Division;
 use afm_engine::world::front_office::college as desk;
 use afm_engine::world::scan::Row;
 use afm_engine::world::scouting::readers::Staff;
@@ -108,13 +107,7 @@ pub fn search<'a>(w: &'a World, j: usize, spec: &Spec) -> Found<'a> {
     });
     for (i, p) in rows {
         let ok = match spec.level.as_str() {
-            "juco" => {
-                p.stage == Stage::College
-                    && p.juco
-                    && p.cal.signed.is_none()
-                    && p.college_seasons >= 1
-                    && p.college.is_some_and(|c| w.programs[c].division == Division::JUCO)
-            }
+            "juco" => p.college_seasons >= 1 && desk::is_juco_recruit(&w.programs, p),
             "portal" => p.stage == Stage::College && p.cal.portal.is_some() && p.college != Some(j),
             // Still unsigned after February's signing day (lane B): seniors,
             // prep school and junior college players who can sign on a late
