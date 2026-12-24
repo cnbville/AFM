@@ -234,8 +234,11 @@ pub fn tree(w: &World) -> Option<Tree> {
     };
     // Generation one: learned under you or worked on your staff.
     let mut gen1: Vec<Node> = Vec::new();
-    // Your high school staff's coaches of the world are listed with it below.
-    let listed: Vec<usize> = w.career.iter().flat_map(|k| &k.hs_staff).filter_map(|a| a.coach).collect();
+    // A coach of the world in one of your high school's rooms is listed with
+    // them below: the world keeps no such job.
+    let room = |a: &&crate::world::seat::HsAssistant| a.coordinator.is_none();
+    let listed: Vec<usize> =
+        w.career.iter().flat_map(|k| k.hs_staff.iter().filter(room)).filter_map(|a| a.coach).collect();
     for (c, co) in w.coaches.iter().enumerate() {
         if c == me || listed.contains(&c) {
             continue;
@@ -244,9 +247,10 @@ pub fn tree(w: &World) -> Option<Tree> {
             gen1.push(node(w, c, 1, None, job));
         }
     }
-    // Your high school staff now: they are on the tree from their first day.
+    // Your high school position coaches: they are on the tree from their
+    // first day. Your coordinators are coaches of the world, found above.
     if let Some(k) = w.career.as_ref() {
-        for a in &k.hs_staff {
+        for a in k.hs_staff.iter().filter(|a| a.coach.is_none() || a.coordinator.is_none()) {
             let role = match a.coordinator {
                 Some(true) => "OC".to_string(),
                 Some(false) => "DC".to_string(),
