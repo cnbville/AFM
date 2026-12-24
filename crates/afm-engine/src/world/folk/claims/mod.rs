@@ -77,7 +77,7 @@ pub use truth::{Lie, Live, Stated, Truth};
 
 use crate::calendar::Date;
 use crate::player::Trait;
-use crate::world::folk::{Team, facts};
+use crate::world::folk::{Team, facts, mate_pay};
 use crate::world::seat::SeatGame;
 use crate::world::{Stage, World};
 use std::cell::OnceCell;
@@ -102,6 +102,7 @@ pub(crate) struct Reader<'a> {
     games: OnceCell<(Team, Games)>,
     rates: OnceCell<HashMap<u32, f64>>,
     joined: OnceCell<(usize, Joined)>,
+    mates: OnceCell<HashMap<usize, mate_pay::Heard>>,
     // The NIL medians worked out once for the whole sheet (SP7): the
     // going rates and the money points read them many times.
     _kept: crate::world::NilKept<'a>,
@@ -115,6 +116,7 @@ impl<'a> Reader<'a> {
             games: OnceCell::new(),
             rates: OnceCell::new(),
             joined: OnceCell::new(),
+            mates: OnceCell::new(),
             _kept: crate::world::NilKept::new(w),
         }
     }
@@ -155,6 +157,12 @@ impl<'a> Reader<'a> {
             })
             .get(&id)
             .copied()
+    }
+
+    /// The teammate whose pay bothers a man on your team, as he heard it
+    /// (`mate_pay`).
+    pub fn mate(&self, i: usize) -> Option<&mate_pay::Heard> {
+        self.mates.get_or_init(|| Team::seat(self.w).map_or_else(HashMap::new, |t| mate_pay::room(self.w, t))).get(&i)
     }
 
     /// Who committed to a program or signed with it in the last month:

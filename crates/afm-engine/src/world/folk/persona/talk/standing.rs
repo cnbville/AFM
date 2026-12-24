@@ -397,6 +397,7 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
             None => out.extend(last_role(w, i, v)),
         }
     }
+    out.extend(mate_pay(w, i, v));
     // His record (Cain's Jalen Brooks talk, 2026-12-16): the trouble on his
     // own story, past and present, which he knows and the coach can see. A
     // card without it left the voice to guess, and asked about a season he
@@ -414,6 +415,35 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
         out.push(format!("{} hurt right now, out about {} week{}", v.are(), weeks, if weeks == 1 { "" } else { "s" }));
     }
     out
+}
+
+/// What he has heard a teammate on your team makes, when it bothers him
+/// (`folk::mate_pay`): the man, who he is on the team and the number as it
+/// reached him, never the books.
+fn mate_pay(w: &World, i: usize, v: Voice) -> Option<String> {
+    let team = folk::Team::seat(w).filter(|&t| folk::claims::team_of(w, i) == Some(t))?;
+    let h = *folk::mate_pay::room(w, team).get(&i)?;
+    let q = &w.people[h.mate];
+    let makes = crate::world::folk::persona::terms::money_words(h.makes);
+    let you = v == Voice::You;
+    let heard = if q.stage == Stage::Pro {
+        format!("{} makes about {makes} a year on the same team, and everyone can look it up", q.name)
+    } else {
+        format!(
+            "{} heard that {}, {} {}, {}, makes about {makes} a year here: word in the locker room, not a number {} seen",
+            v.subj_cap(),
+            q.name,
+            folk::a_an(&folk::facts::class_words(w, h.mate)),
+            folk::facts::class_words(w, h.mate),
+            folk::facts::role_words(q.last_role),
+            if you { "you've" } else { "he's" },
+        )
+    };
+    Some(if you {
+        format!("{heard}. It bothers you: next to him you think you've earned more than you're paid")
+    } else {
+        format!("{heard}. It bothers him: next to that man he thinks he's earned more than he's paid")
+    })
 }
 
 /// How a college player pays for school, as he knows it: on an athletic

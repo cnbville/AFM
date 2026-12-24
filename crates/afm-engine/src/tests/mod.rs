@@ -167,6 +167,7 @@ mod live_rooms;
 mod loose_ball;
 mod manner;
 mod marks;
+mod mate_pay;
 mod matters_here;
 mod mind;
 mod mind_donor;
