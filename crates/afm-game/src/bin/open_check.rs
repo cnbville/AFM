@@ -1,19 +1,22 @@
 //! Open development measured over whole seasons (Gen 2 player development,
-//! `docs/design/gen-2-decisions.md`): one world file, a college head coach's
-//! career started on it and played on, once with the career switch off and
-//! once with it on. Every January 1 it prints how good players are by level
-//! and age, how far the men who were there a year before have come, and how
-//! good the last draft's picks are, so the two rules can be read side by side.
-//! It counts each level's stars too: the men at or above the mark its best 1%
-//! reach on the first day, which is the same day in both arms. The open arm
-//! also prints the hours men put in on their own, what they are worth to what
-//! they learn and what moves them (`training::hours`).
+//! `docs/design/gen-2-decisions.md`): one world file, a high school head
+//! coach's career started on it and played on, once with the career switch
+//! off and once with it on. Every other team is the world's own either way,
+//! and a high school desk is the quickest to play a day on. Every January 1
+//! it prints how good players are by level and age, how far the men who were
+//! there a year before have come, and how good the last draft's picks are, so
+//! the two rules can be read side by side. It counts each level's stars too:
+//! the men at or above the mark its best 1% reach on the first day, which is
+//! the same day in both arms. The open arm also prints the hours men put in
+//! on their own, what they are worth to what they learn and what moves them
+//! (`training::hours`).
 //!
 //! `open_check <world file> <standard|open> <seasons> [csv] [men.csv]`: one
 //! arm; run both, side by side, on the same file. `men.csv` gets every man of
-//! every January 1. Games are on the stand-in. The world file is only read. A scale 0.05 world holds about 100 draft picks'
-//! worth of talent in the real 224, so read the draft against the other arm,
-//! never against real.
+//! every January 1, with the stars he was signed on and where he was drafted
+//! (0 and 0 if he wasn't). Games are on the stand-in. The world file is only
+//! read. A scale 0.05 world holds about 100 draft picks' worth of talent in
+//! the real 224, so read the draft against the other arm, never against real.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -122,6 +125,47 @@ fn read(w: &World) -> Men {
         .collect()
 }
 
+/// Each draft since the first day, on this January 1: how good its men still
+/// in the league are by where they went, and how well the order of the picks
+/// told the better ones.
+fn drafts(w: &World, since: i32) {
+    let mut by: BTreeMap<i32, Vec<(f64, f64)>> = BTreeMap::new();
+    for p in &w.people {
+        let Some(c) = &p.pro else { continue };
+        let Some(d) = c.draft.filter(|d| d.0 >= since && c.team.is_some()) else { continue };
+        by.entry(d.0).or_default().push((f64::from(d.2), p.player.overall()));
+    }
+    for (year, v) in by {
+        let part = |lo: f64, hi: f64| {
+            let of: Vec<f64> = v.iter().filter(|x| x.0 >= lo && x.0 <= hi).map(|x| x.1).collect();
+            let n = of.len().max(1) as f64;
+            let starters = of.iter().filter(|&&o| o >= STARTER).count() as f64;
+            format!(
+                "{} at {:.1} ({:.0}% {STARTER} or better)",
+                of.len(),
+                of.iter().sum::<f64>() / n,
+                100.0 * starters / n
+            )
+        };
+        let n = v.len() as f64;
+        let mean = |f: &dyn Fn(&(f64, f64)) -> f64| v.iter().map(f).sum::<f64>() / n;
+        let (x, y) = (mean(&|a| -a.0.ln()), mean(&|a| a.1));
+        let with = mean(&|a| (-a.0.ln() - x) * (a.1 - y));
+        let sd = |f: &dyn Fn(&(f64, f64)) -> f64| mean(f).sqrt();
+        let told = with / (sd(&|a| (-a.0.ln() - x).powi(2)) * sd(&|a| (a.1 - y).powi(2)));
+        println!(
+            "draft {year}: first round {}, rounds 2 and 3 {}, later {}; the order told {told:.2}",
+            part(1.0, 32.0),
+            part(33.0, 100.0),
+            part(101.0, 999.0)
+        );
+    }
+}
+
+/// The overall a pro who starts has (`career::NFL_LEVELS`), a little under
+/// it so a young man counts.
+const STARTER: f64 = 72.0;
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv]";
@@ -138,31 +182,36 @@ fn main() {
     }
     let mut each = a.get(5).map(|to| std::io::BufWriter::new(std::fs::File::create(to).expect("the men's csv")));
     if let Some(f) = &mut each {
-        writeln!(f, "date,id,level,age,pos,overall,skills,body").unwrap();
+        writeln!(f, "date,id,level,age,pos,overall,skills,body,stars,drafted,pick").unwrap();
     }
     let arm = if open { "open" } else { "standard" };
     let dir = std::env::temp_dir().join(format!("afm-open-check-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a folder");
     let mut g = Game::new(dir.clone());
     g.world = Some(afm_engine::save::read_world(world).unwrap_or_else(|e| panic!("{e}")));
-    let job = g.call("jobs", &json!({"level": "college"})).expect("jobs")["jobs"][0]["ref"].clone();
+    let job = g.call("jobs", &json!({"level": "hs"})).expect("jobs")["jobs"][0]["ref"].clone();
     g.call(
         "start_career_seat",
-        &json!({"name": "Test Coach", "age": 41, "background": "college_assistant", "job": job,
+        &json!({"name": "Test Coach", "age": 41, "background": "hs_coach", "job": job,
                 "start": "head", "seed": 99, "open_development": open}),
     )
     .expect("start");
     let w = g.world.as_mut().unwrap();
     assert_eq!(w.open_development(), open);
     w.options.engine_from = Some(2100);
+    let year0 = w.today.year();
     let mut before = read(w);
     let marks = star_marks(&before);
     let mut left = seasons;
+    let start = std::time::Instant::now();
     let mut first = true;
     while left > 0 {
         let year = w.today.year();
         if !first {
             w.advance_day();
+            if w.today.day() == 1 {
+                eprintln!("{} after {:.0} s", w.today, start.elapsed().as_secs_f64());
+            }
         }
         if !first && w.today.year() == year {
             continue;
@@ -236,31 +285,18 @@ fn main() {
             for p in &w.people {
                 if let Some((level, age, v)) = now.get(&p.player.id) {
                     let (id, pos) = (p.player.id, p.player.position);
-                    writeln!(f, "{},{id},{level},{age},{pos},{:.2},{:.2},{:.2}", w.today, v.overall, v.skills, v.body)
-                        .unwrap();
+                    let (drafted, _, pick, _) = p.pro.as_ref().and_then(|c| c.draft).unwrap_or_default();
+                    writeln!(
+                        f,
+                        "{},{id},{level},{age},{pos},{:.2},{:.2},{:.2},{},{drafted},{pick}",
+                        w.today, v.overall, v.skills, v.body, p.stars
+                    )
+                    .unwrap();
                 }
             }
             f.flush().unwrap();
         }
-        // The last draft's picks on this January 1, by where they went.
-        let mut picks: Vec<(u32, f64)> = w
-            .people
-            .iter()
-            .filter_map(|p| {
-                let d = p.pro.as_ref()?.draft?;
-                (d.0 == w.today.year() - 1).then(|| (d.2, p.player.overall()))
-            })
-            .collect();
-        picks.sort_by_key(|p| p.0);
-        if !picks.is_empty() {
-            let mean = |v: &[(u32, f64)]| v.iter().map(|p| p.1).sum::<f64>() / v.len().max(1) as f64;
-            println!(
-                "last draft: {} picks still pros, first 32 {:.2}, all {:.2}",
-                picks.len(),
-                mean(&picks[..picks.len().min(32)]),
-                mean(&picks)
-            );
-        }
+        drafts(w, year0);
         if open {
             own_hours(w);
         }

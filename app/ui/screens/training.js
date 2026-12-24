@@ -910,7 +910,7 @@ playerTab("Development", {
     const fresh = cr.points.some((x) => x.note && x.stage > 0);
     const strip = `<div class="panel dv-strip"><div><span class="st-label">Growth</span><b>${trGrowth(d.growth)}</b></div><div><span class="st-label">This year's growth</span><b>${esc(d.year)}</b></div><div><span class="st-label">Practice</span><b>${esc(trCap(d.grade.words))}${d.grade.value ? ` · ${d.grade.value}` : ""}</b></div><div><span class="st-label">Load</span><b>${esc(trCap(d.load.level))}</b></div><div><span class="st-label">Practice role</span><b>${esc(d.role)}</b></div>${d.own ? `<div><span class="st-label">Own hours</span><b>${d.own.hours.toFixed(1)} a week</b></div>` : ""}</div>`;
     const subs = `<div class="dv-subline">${stTabs('class="sub" aria-label="Development"', DEV_SUBS.map((t) => [t, t + (t === "Progress" && fresh ? '<span class="dv-dot"></span>' : ""), { badge: t === "Focus" ? `${cr.set}/2` : null }]), sub.t, (t) => `data-act="tr-dvsub" data-t="${t}"`)}<span class="muted">${cr.set ? `${trPlural(cr.set, "focus point")} set by you` : cr.points.length ? "His position coach picks his focus" : "No focus yet"}</span></div>`;
-    const body = sub.t === "Progress" ? dvProgress(d) + dvOwn(d) + dvLived(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
+    const body = sub.t === "Progress" ? dvProgress(d) + dvHisHours(d) + dvLived(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
     return `<div class="dv" data-pid="${d.id}">${strip}${subs}${body}</div>`;
   },
 });
@@ -1100,7 +1100,7 @@ function dvProjection(d, x, on, coach) {
 }
 // His own hours (open careers): the film at night and the work after
 // practice, what they do for him and what moves them.
-function dvOwn(d) {
+function dvHisHours(d) {
   const o = d.own;
   if (!o) return "";
   const rows = o.why.map((r) => `<div class="item"><span class="when ${r.h < 0 ? "amber" : ""}">${r.h < 0 ? "−" : "+"}${Math.abs(r.h).toFixed(1)} h</span><span>${esc(r.text)}</span></div>`).join("");

@@ -31,6 +31,8 @@ struct Row {
     /// standard class), and how that moved since the year before.
     prime: f64,
     moved: Option<f64>,
+    /// He plays another spot than as a high school senior.
+    switched: bool,
     /// The age he began at (open careers).
     began: Option<u32>,
 }
@@ -50,6 +52,7 @@ type Rows = BTreeMap<(usize, u32), Vec<Row>>;
 fn play(opts: CohortOptions) -> (Rows, CohortResult) {
     let mut rows = Rows::new();
     let mut last: HashMap<u32, f64> = HashMap::new();
+    let mut senior: HashMap<u32, Position> = HashMap::new();
     let result = watch_cohort(opts, &mut |look| {
         let p = look.player;
         let level = match look.level {
@@ -58,6 +61,9 @@ fn play(opts: CohortOptions) -> (Rows, CohortResult) {
             _ => 1,
         };
         let prime = afm_engine::debug::expected(p);
+        if (level, p.age) == (0, 17) {
+            senior.insert(p.id, p.position);
+        }
         rows.entry((level, p.age)).or_default().push(Row {
             position: p.position,
             overall: p.overall(),
@@ -66,6 +72,7 @@ fn play(opts: CohortOptions) -> (Rows, CohortResult) {
             six: SIX.map(|a| p.attributes.get(a)),
             prime,
             moved: last.insert(p.id, prime).map(|before| prime - before),
+            switched: senior.get(&p.id).is_some_and(|&spot| spot != p.position),
             began: p.learning.map(|l| l.past()).filter(|x| x.known()).map(|x| x.began()),
         });
     });
@@ -189,6 +196,29 @@ fn positions(arms: &[(&str, Rows, CohortResult)]) {
     }
 }
 
+/// The men who play another spot than as high school seniors: how many, and
+/// how far their skills and their overall stand from the others' at the spot.
+fn switched(arms: &[(&str, Rows, CohortResult)]) {
+    println!("\nNew spot since high school (percent; skills and overall against the others there)\nlevel age class");
+    for k in [(1, 18), (1, 19), (1, 20), (1, 21), (2, 24)] {
+        for (name, rows, _) in arms {
+            let Some(rows) = rows.get(&k) else { continue };
+            let (skills, overall) = (at_his_spot(rows, |r| r.skills), at_his_spot(rows, |r| r.overall));
+            let of = |xs: &[f64], new: bool| {
+                mean(&rows.iter().zip(xs).filter(|(r, _)| r.switched == new).map(|(_, &x)| x).collect::<Vec<_>>())
+            };
+            println!(
+                "{:<7} {:>2} {name:<8} {:5.1} {:+6.2} {:+6.2}",
+                LEVELS[k.0],
+                k.1,
+                100.0 * rows.iter().filter(|r| r.switched).count() as f64 / rows.len() as f64,
+                of(&skills, true) - of(&skills, false),
+                of(&overall, true) - of(&overall, false),
+            );
+        }
+    }
+}
+
 /// The open class by the age each began, wherever he still plays.
 fn began(rows: &Rows) {
     println!("\nOpen: skills by the age he began (share of the freshmen)\nage     5-7  8-9  10-11  12-13  14");
@@ -227,6 +257,7 @@ fn main() {
     best(&arms[0].1, &arms[1].1);
     positions(&arms);
     began(&arms[1].1);
+    switched(&arms);
     for (name, _, result) in &arms {
         let s = summarize(result);
         println!(

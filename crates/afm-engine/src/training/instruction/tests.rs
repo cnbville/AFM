@@ -238,7 +238,8 @@ fn open_development_nfl_mondays_two_absences_and_replay() {
 }
 
 /// A college receiver on your roster with a typical man's makeup, his skill
-/// at `rating`, on the first day of a football year.
+/// at `rating`, on the first day of a football year. The room is his own: a
+/// man rated 45 behind a full one works fewer hours (`hours::Cause::Buried`).
 fn receiver(rating: f64) -> (crate::world::World, usize) {
     use crate::player::Trait;
     use crate::world::Stage;
@@ -262,6 +263,7 @@ fn receiver(rating: f64) -> (crate::world::World, usize) {
     q.mood = 0.0;
     let p = &mut q.player;
     p.personality.work_ethic = 10.0;
+    p.personality.coachability = 10.0;
     p.personality.traits.set(Trait::Professionalism, 10.0);
     p.learning = Some(Default::default());
     // The typical college staff teaches at 14 (`open_learning::teaching`).
@@ -269,7 +271,10 @@ fn receiver(rating: f64) -> (crate::world::World, usize) {
     ctx.defer = true;
     develop_season(p, &ctx, &mut Rng::new("four-years"));
     p.attributes.set(Attr::RouteRunning, rating);
-    w.programs[school].roster.push(i);
+    let people = &w.people;
+    let roster = &mut w.programs[school].roster;
+    roster.retain(|&k| people[k].player.position != Position::WR);
+    roster.push(i);
     (w, i)
 }
 
