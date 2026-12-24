@@ -9,10 +9,11 @@ use crate::player::PlayingTime;
 use crate::world::front_office::college as desk;
 use crate::world::{Stage, World};
 
-/// Two of your players: one with seasons left, one about to be out.
+/// Your only two players: one with seasons left, one about to be out.
 fn two_men() -> (World, usize, usize) {
     let mut w = seat("scholarship");
     let j = w.seat.and_then(|s| s.program).unwrap();
+    super::rosters::clear(&mut w, j);
     w.add_class_aged(19);
     let year = w.year;
     let fresh: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(2).collect();
