@@ -1364,6 +1364,9 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
         }
     }
     super::led::played(w, out);
+    let cs = w.college.as_ref().unwrap();
+    let teams: Vec<usize> = idx.iter().flat_map(|&k| [cs.games[k].home, cs.games[k].away]).collect();
+    super::infractions::suspension::played(w, &teams);
     advance_brackets(w);
 }
 
@@ -3759,6 +3762,7 @@ pub(crate) fn finish(w: &mut World) {
         for prog in w.programs.iter_mut() {
             prog.sideline = None;
         }
+        super::infractions::suspension::season_over(w, year);
         for (d, champ) in champions.iter().enumerate() {
             let Some(c) = *champ else { continue };
             let division = Division::ALL[d];
@@ -3923,7 +3927,7 @@ fn engine_share(w: &World, snaps: &HashMap<u32, (u32, u32)>, year: i32) -> Vec<O
         .zip(&cs.results)
         .map(|(&e, r)| {
             let all = r.games().max(e);
-            (e > 0 && 2 * e >= all).then(|| all as f64 / e as f64)
+            (e > 0 && 2 * e >= all).then_some(all as f64 / e as f64)
         })
         .collect()
 }

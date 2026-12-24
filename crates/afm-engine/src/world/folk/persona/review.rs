@@ -28,6 +28,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::Them;
 use super::makeup::Makeup;
 use crate::positions::Position;
 use crate::world::World;
@@ -192,11 +193,25 @@ pub fn reach(m: &Makeup) -> usize {
 /// coach, a special teams coach) or no season on file.
 pub fn review(w: &World, c: usize, m: &Makeup) -> Option<Review> {
     let job = w.coaches.get(c)?.job?;
-    let of = Of::from_role(job.role)?;
-    let team = Team::from_employer(job.employer);
+    read(w, Team::from_employer(job.employer), job.role, job.first_season(), m)
+}
+
+/// The review of anyone on a staff: a coach of the world's, or your high
+/// school position coach's of his room (`assistant`).
+pub fn review_of(w: &World, him: Them, m: &Makeup) -> Option<Review> {
+    if let Them::Coach(c) = him {
+        return review(w, c, m);
+    }
+    let (team, role, since) = super::assistant::job(w, him)?;
+    read(w, team, role, since, m)
+}
+
+/// The review of a job on a team's staff held since a season.
+fn read(w: &World, team: Team, role: Role, since: i32, m: &Makeup) -> Option<Review> {
+    let of = Of::from_role(role)?;
     let (season, mine) = season_of(w, team)?;
     let (wins, losses) = record_of(w, team, season, &mine);
-    let coached = job.first_season() <= season;
+    let coached = since <= season;
     let under_way = in_season(w, team, season);
     let peers = peers(w, team, season);
     let mut pts: Vec<(f64, String)> = Vec::new();
@@ -368,7 +383,7 @@ fn g(s: &Season) -> f64 {
 }
 
 fn ratio(n: f64, d: f64, min: f64) -> Option<f64> {
-    (d >= min).then(|| n / d)
+    (d >= min).then_some(n / d)
 }
 
 /// The numbers he's judged on, by side and room.

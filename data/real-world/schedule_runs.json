@@ -395,5 +395,425 @@
     "13": 0.03
    }
   }
+ },
+ "week_zero": {
+  "2001": {
+   "games": {
+    "FBS": 7,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.129,
+    "Group of 5": 0.125
+   },
+   "games_a_team": {
+    "Power 4": 10.65,
+    "Group of 5": 10.9
+   }
+  },
+  "2002": {
+   "games": {
+    "FBS": 7,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.161,
+    "Group of 5": 0.082
+   },
+   "games_a_team": {
+    "Power 4": 12.11,
+    "Group of 5": 11.94
+   }
+  },
+  "2003": {
+   "games": {
+    "FBS": 2,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.032,
+    "Group of 5": 0.02,
+    "FCS": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 11.98,
+    "Group of 5": 11.98,
+    "FCS": 11.24
+   }
+  },
+  "2004": {
+   "games": {
+    "FBS": 2,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.032,
+    "Group of 5": 0.019,
+    "FCS": 0.031
+   },
+   "games_a_team": {
+    "Power 4": 11.03,
+    "Group of 5": 11.04,
+    "FCS": 11.13
+   }
+  },
+  "2005": {
+   "games": {
+    "FBS": 0,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.0,
+    "FCS": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 11.02,
+    "Group of 5": 11.24,
+    "FCS": 10.73
+   }
+  },
+  "2006": {
+   "games": {
+    "FBS": 0,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.0,
+    "FCS": 0.01
+   },
+   "games_a_team": {
+    "Power 4": 11.89,
+    "Group of 5": 11.78,
+    "FCS": 11.0
+   }
+  },
+  "2007": {
+   "games": {
+    "FBS": 0,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.0,
+    "FCS": 0.008
+   },
+   "games_a_team": {
+    "Power 4": 11.82,
+    "Group of 5": 11.88,
+    "FCS": 10.82
+   }
+  },
+  "2008": {
+   "games": {
+    "FBS": 0,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.0,
+    "FCS": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 11.92,
+    "Group of 5": 11.94,
+    "FCS": 11.45
+   }
+  },
+  "2009": {
+   "games": {
+    "FBS": 0,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.0,
+    "FCS": 0.009
+   },
+   "games_a_team": {
+    "Power 4": 11.78,
+    "Group of 5": 11.87,
+    "FCS": 10.81
+   }
+  },
+  "2010": {
+   "games": {
+    "FBS": 0,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.0,
+    "FCS": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 11.78,
+    "Group of 5": 11.85,
+    "FCS": 10.57
+   }
+  },
+  "2011": {
+   "games": {
+    "FBS": 0,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.0,
+    "FCS": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 11.85,
+    "Group of 5": 11.7,
+    "FCS": 10.94
+   }
+  },
+  "2012": {
+   "games": {
+    "FBS": 0,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.0,
+    "FCS": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 11.81,
+    "Group of 5": 11.88,
+    "FCS": 10.57
+   }
+  },
+  "2013": {
+   "games": {
+    "FBS": 0,
+    "FCS": 0
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.0,
+    "FCS": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 11.97,
+    "Group of 5": 11.84,
+    "FCS": 11.52
+   }
+  },
+  "2014": {
+   "games": {
+    "FBS": 0,
+    "FCS": 1
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.0,
+    "FCS": 0.016
+   },
+   "games_a_team": {
+    "Power 4": 11.92,
+    "Group of 5": 11.91,
+    "FCS": 11.54
+   }
+  },
+  "2015": {
+   "games": {
+    "FBS": 0,
+    "FCS": 1
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.0,
+    "FCS": 0.016
+   },
+   "games_a_team": {
+    "Power 4": 11.97,
+    "Group of 5": 11.87,
+    "FCS": 10.85
+   }
+  },
+  "2016": {
+   "games": {
+    "FBS": 1,
+    "FCS": 1
+   },
+   "teams": {
+    "Power 4": 0.016,
+    "Group of 5": 0.017,
+    "FCS": 0.016
+   },
+   "games_a_team": {
+    "Power 4": 11.91,
+    "Group of 5": 11.9,
+    "FCS": 10.98
+   }
+  },
+  "2017": {
+   "games": {
+    "FBS": 5,
+    "FCS": 3
+   },
+   "teams": {
+    "Power 4": 0.031,
+    "Group of 5": 0.081,
+    "FCS": 0.056
+   },
+   "games_a_team": {
+    "Power 4": 12.08,
+    "Group of 5": 11.92,
+    "FCS": 11.05
+   }
+  },
+  "2018": {
+   "games": {
+    "FBS": 4,
+    "FCS": 1
+   },
+   "teams": {
+    "Power 4": 0.0,
+    "Group of 5": 0.067,
+    "FCS": 0.032
+   },
+   "games_a_team": {
+    "Power 4": 12.02,
+    "Group of 5": 12.05,
+    "FCS": 10.86
+   }
+  },
+  "2019": {
+   "games": {
+    "FBS": 2,
+    "FCS": 2
+   },
+   "teams": {
+    "Power 4": 0.047,
+    "Group of 5": 0.017,
+    "FCS": 0.032
+   },
+   "games_a_team": {
+    "Power 4": 12.0,
+    "Group of 5": 12.03,
+    "FCS": 11.74
+   }
+  },
+  "2021": {
+   "games": {
+    "FBS": 5,
+    "FCS": 2
+   },
+   "teams": {
+    "Power 4": 0.047,
+    "Group of 5": 0.068,
+    "FCS": 0.039,
+    "Division II": 0.013
+   },
+   "games_a_team": {
+    "Power 4": 12.0,
+    "Group of 5": 12.0,
+    "FCS": 10.95,
+    "Division II": 10.72
+   }
+  },
+  "2022": {
+   "games": {
+    "FBS": 11,
+    "FCS": 3
+   },
+   "teams": {
+    "Power 4": 0.095,
+    "Group of 5": 0.167,
+    "FCS": 0.077,
+    "Division II": 0.006,
+    "Division III": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 12.0,
+    "Group of 5": 12.0,
+    "FCS": 11.02,
+    "Division II": 10.9,
+    "Division III": 10.03
+   }
+  },
+  "2023": {
+   "games": {
+    "FBS": 7,
+    "FCS": 3
+   },
+   "teams": {
+    "Power 4": 0.029,
+    "Group of 5": 0.164,
+    "FCS": 0.047,
+    "Division II": 0.0,
+    "Division III": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 12.0,
+    "Group of 5": 12.02,
+    "FCS": 10.91,
+    "Division II": 10.67,
+    "Division III": 9.84
+   }
+  },
+  "2024": {
+   "games": {
+    "FBS": 4,
+    "FCS": 3
+   },
+   "teams": {
+    "Power 4": 0.045,
+    "Group of 5": 0.047,
+    "FCS": 0.062,
+    "Division II": 0.006,
+    "Division III": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 12.0,
+    "Group of 5": 11.98,
+    "FCS": 11.85,
+    "Division II": 10.98,
+    "Division III": 10.11
+   }
+  },
+  "2025": {
+   "games": {
+    "FBS": 5,
+    "FCS": 3
+   },
+   "teams": {
+    "Power 4": 0.06,
+    "Group of 5": 0.075,
+    "FCS": 0.054,
+    "Division II": 0.0,
+    "Division III": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 12.0,
+    "Group of 5": 11.97,
+    "FCS": 11.91,
+    "Division II": 10.88,
+    "Division III": 10.12
+   }
+  },
+  "2026": {
+   "games": {
+    "FBS": 8,
+    "FCS": 45
+   },
+   "teams": {
+    "Power 4": 0.104,
+    "Group of 5": 0.13,
+    "FCS": 0.883,
+    "Division II": 0.738,
+    "Division III": 0.0
+   },
+   "games_a_team": {
+    "Power 4": 12.0,
+    "Group of 5": 11.99,
+    "FCS": 11.83,
+    "Division II": 11.09,
+    "Division III": 10.2
+   }
+  }
  }
 }

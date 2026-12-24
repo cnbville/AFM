@@ -69,7 +69,7 @@ pub(crate) fn open(w: &mut World, s: &mut Scene, team: Team) {
     s.them(
         &b.name,
         if pleased { "Good class. People noticed." } else { "We'll talk about that class another day." },
-        Some(boss::trust_words(boss::trust(w, team), b.she)),
+        Some(boss::trust_words(boss::trust(w, team), boss::fell(w, team), b.she)),
     );
     let mut doc = Doc {
         title: format!("What {} wants from the class of {class}", b.first()),

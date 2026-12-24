@@ -710,7 +710,7 @@ fn book_level(w: &mut World, level: Level, which: Which, year: i32, rows: Vec<Ro
             sum += weight * avg;
             weights += weight;
         }
-        let means = (weights > 1e-9).then(|| sum / weights);
+        let means = (weights > 1e-9).then_some(sum / weights);
         let b = &mut books[r.id];
         let before = b.bar.map(f64::from);
         let after = match before {

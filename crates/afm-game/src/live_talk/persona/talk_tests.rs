@@ -966,7 +966,7 @@ fn your_coach_in_his_room_never_hears_he_asked_the_rooms_question() {
         known_you: "The coach is new here. This is your first talk alone with the coach.".into(),
         ..Default::default()
     };
-    super::super::staff::trim(w, &room, c, &mut vc);
+    super::super::staff::trim(w, &room, Them::Coach(c), &mut vc);
     assert_eq!(vc.heard, vec!["He asked you a question".to_string()]);
     assert!(!vc.known_you.contains("talk alone"), "{}", vc.known_you);
     assert!(vc.known_you.contains("You haven't sat down alone with the coach yet"), "{}", vc.known_you);
@@ -984,7 +984,7 @@ fn your_staff_stand_along_the_wall_at_the_team_meeting() {
         let team = afm_engine::world::folk::Team::seat(w);
         let you = w.career.as_ref().map(|x| x.coach);
         let staff = afm_engine::world::folk::persona::crowd::your_staff(w, team.unwrap());
-        let o = (0..w.coaches.len()).find(|&o| Some(o) != you && o != c && !staff.contains(&o)).unwrap();
+        let o = (0..w.coaches.len()).find(|&o| Some(o) != you && o != c && !staff.contains(&Them::Coach(o))).unwrap();
         w.folk.takeover =
             Some(afm_engine::world::folk::takeover::Takeover { team, old_coach: Some(o), ..Default::default() });
         w.coaches[c].mentor = Some(o);

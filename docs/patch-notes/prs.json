@@ -5118,6 +5118,21 @@
   "title": "Tell you what is big for you in one place: your games, record and losses in the holiday recap",
   "tldr": "Come back from a holiday and the recap now tells you what happened to your own team: every game with your record, who got hurt, who left and joined, and changes to your staff and your job."
  },
+ "1426": {
+  "auto": false,
+  "bullets": [
+   "Your Staff screen lists every assistant with what he teaches, his stipend and your read of him.",
+   "Open jobs show who applied; an outside teacher needs a teaching opening in his subject.",
+   "Letting a man go ends his stipend, not his classroom.",
+   "Each spring some assistants retire, step away, or take a coordinator job at another school in your state.",
+   "Your coordinators are real coaches the whole world can hire."
+  ],
+  "h": "7cf707f6e27f",
+  "look": "Your staff, then the Hiring tab, at a high school job.",
+  "players": true,
+  "title": "Hire, let go and lose your high school assistants",
+  "tldr": "As a high school head coach you now run a real staff: recommend teachers and coaches to your principal, let men go, and watch good assistants get hired away."
+ },
  "1427": {
   "auto": false,
   "bullets": [
@@ -5230,6 +5245,19 @@
   "title": "Bring NFL games missed to real",
   "tldr": "Injuries in the NFL now last as long as they really do, so injured reserve fills up through the season and depth matters more."
  },
+ "1436": {
+  "auto": false,
+  "bullets": [
+   "Division II schools hire assistants from bigger programs and promote their own staff far more often.",
+   "Division III and NAIA winners no longer fill most Division II head jobs.",
+   "An FCS or FBS assistant can now land a head job a level down."
+  ],
+  "h": "a2975147d850",
+  "look": "the head coach changes at Division II schools after a season.",
+  "players": true,
+  "title": "Hire Division II head coaches from the right places",
+  "tldr": "Small colleges now hire their head coaches the way real ones do, so the coaching ladder below the FCS looks real."
+ },
  "1437": {
   "auto": false,
   "bullets": [
@@ -5271,6 +5299,21 @@
   "players": true,
   "title": "Run 7-on-7 and one-on-ones as the drills they are",
   "tldr": "Practice drills now run like real ones: 7-on-7 is skill players only with nobody rushing, and one-on-ones put one man against one man."
+ },
+ "1441": {
+  "auto": false,
+  "bullets": [
+   "Resign or retire from your contract page or the job market. The game shows what it costs that day before you decide.",
+   "Out of work, a big enough name gets you a television desk that keeps you in people's minds.",
+   "Colleges offer you analyst posts, and the head coach there gets to know you for his next opening.",
+   "Take a year out and no one calls, or retire and come back whenever you want.",
+   "Fired head coaches around the country now take time off or go on the air too, as real ones do."
+  ],
+  "h": "431483815dd4",
+  "look": "the Job market, or the Contract tab of Your career.",
+  "players": true,
+  "title": "Walk away on your own terms",
+  "tldr": "You can now resign or retire whenever you like, and life without a job has real choices. Go on television, join a staff as an analyst, take a year out, or wait for the right call."
  },
  "1442": {
   "auto": false,
@@ -5339,6 +5382,21 @@
   "title": "Run your NFL roster in season",
   "tldr": "Once the final cuts are made, Roster moves becomes your in-season roster. You release a player, send him to the practice squad or put him on injured reserve today, and see what it costs before you confirm."
  },
+ "1447": {
+  "auto": false,
+  "bullets": [
+   "A suspended head coach, you included, no longer takes the wins or losses of the games he misses.",
+   "His stand-in gets them, shown as \"acting\" on his coach page.",
+   "Athletic directors, owners and principals judge a coach only on the games he led.",
+   "An NFL coach fired during the season keeps his own record, and his interim starts from zero.",
+   "A coach out sick still keeps his team's games, as in real life."
+  ],
+  "h": "1f2e7bb76def",
+  "look": "a coach's page after a suspension or a firing during the season.",
+  "players": true,
+  "title": "Credit each game to the coach who led it",
+  "tldr": "Wins and losses now go to the coach who was really on the sideline. When a head coach is suspended or leaves during the season, his stand-in earns his own record, and nobody is judged on games he didn't coach."
+ },
  "1448": {
   "auto": false,
   "bullets": [
@@ -5365,6 +5423,20 @@
   "players": true,
   "title": "One menu for a player on every page",
   "tldr": "A player's menu is now the same wherever you open it, so every move you have on him is one click away on every page."
+ },
+ "1450": {
+  "auto": false,
+  "bullets": [
+   "Your assistants' salaries now count in your coaches' pay, at a college and in the NFL.",
+   "Fire a coach and you pay him month by month until his deal would have ended. If he finds a new job, it can come off your bill.",
+   "Hire a coach away from another college and you pay his school to get him out of his deal. Lose one and the money comes to you.",
+   "Other schools think about that cost too, so a long deal helps you keep a man."
+  ],
+  "h": "b12dc5a82b4d",
+  "look": "Staff, Contracts, and the buyout beside each coach's ask in the hiring search.",
+  "players": true,
+  "title": "Make coaches' pay and buyouts real money",
+  "tldr": "Coaches' contracts are now real money. Your whole staff's pay is on your books, and hiring or firing a coach costs what it costs in real life."
  },
  "1454": {
   "auto": false,
@@ -5405,6 +5477,21 @@
   "title": "Projections and mock drafts value positions like the clubs' boards",
   "tldr": "Mock drafts and projected rounds now value positions the way NFL clubs do. Use them to judge where your prospect or your draft target will really go."
  },
+ "1458": {
+  "auto": false,
+  "bullets": [
+   "The job file and every offer tell you about an open rules case and what the last ruling still costs.",
+   "Your boss raises it at your first meeting, and you get the interviews, the notice and the choice to agree or fight.",
+   "If the NCAA closes the postseason, your boss stops asking for a bowl or a title until it is over.",
+   "The ruling comes as a letter with every penalty in numbers, and big steps stop the clock.",
+   "It works the same for a state association at a high school and the league office in the NFL."
+  ],
+  "h": "1b32a82d0421",
+  "look": "a job with \"Rules cases\" in its file when you pick where to start.",
+  "players": true,
+  "title": "The case you walk into",
+  "tldr": "Take over a program in trouble and the trouble is now yours to handle. You hear about it before you sign, and you get a real say in how it ends."
+ },
  "1464": {
   "auto": false,
   "bullets": [
@@ -5419,6 +5506,21 @@
   "players": true,
   "title": "Every league by its own rules",
   "tldr": "Each college league now plays by its real rules of the year, from the number of league games to who plays for the title. Follow your own division race on the standings page."
+ },
+ "1466": {
+  "auto": false,
+  "bullets": [
+   "A new Infractions page in the Data section, open from every job and between jobs.",
+   "Filter by year, level, division or state, the rule broken and the penalty, or show only penalties still running.",
+   "College cases show up once the notice of allegations is out, on their own tab.",
+   "Your own cases are marked and open their full page.",
+   "A compliance meeting now has a link straight to its case."
+  ],
+  "h": "15468071acbf",
+  "look": "Data, then Infractions.",
+  "players": true,
+  "title": "Every infractions case in one place",
+  "tldr": "You can now look up every infractions case in the world, from NCAA decisions to NFL and state rulings. See who paid what price, and what still hangs over a rival."
  },
  "1470": {
   "auto": false,

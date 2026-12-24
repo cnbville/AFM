@@ -366,7 +366,7 @@ pub fn player_trend(w: &World, args: &Value) -> Value {
         .map(|(age, e)| {
             json!({
                 "age": age, "n": e.0,
-                "v": e.1.iter().map(|&(s, n)| (n >= CURVE_MIN).then(|| s / n as f64)).collect::<Vec<_>>(),
+                "v": e.1.iter().map(|&(s, n)| (n >= CURVE_MIN).then_some(s / n as f64)).collect::<Vec<_>>(),
                 "text": e.1.iter().zip(&f.card).map(|(&(s, n), cm)| (n >= CURVE_MIN).then(|| ay::fmt_cell(*cm, s / n as f64))).collect::<Vec<_>>(),
             })
         })

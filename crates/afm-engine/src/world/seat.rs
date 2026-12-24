@@ -39,6 +39,10 @@ pub struct SeatGame {
     /// one. None for a home game with no line (and games kept before).
     #[serde(default)]
     pub spread: Option<f32>,
+    /// Neither side was at home. Read it with `World::game_neutral`, which
+    /// covers a game kept before this was.
+    #[serde(default)]
+    pub neutral: bool,
     /// The game's talks (dialogue D4-D6).
     #[serde(default)]
     pub talks: crate::game::talk::Record,
@@ -135,6 +139,7 @@ impl World {
             marks: Vec::new(),
             gone: Vec::new(),
             spread: None,
+            neutral: false,
             talks: talks.clone(),
             whistle: self.calendar.now.map(|(_, m)| m),
             mine: Some(mine as u8),
@@ -167,9 +172,11 @@ impl World {
             && g.level == level
             && g.teams == teams
             && g.date == today
-            && g.spread.is_none()
         {
-            g.spread = line.map(|l| -l[0]).or(neutral.then_some(0.0));
+            g.neutral = neutral;
+            if g.spread.is_none() {
+                g.spread = line.map(|l| -l[0]).or(neutral.then_some(0.0));
+            }
         }
     }
 
@@ -349,7 +356,7 @@ impl World {
             Level::Nfl => s.nfl_team.and_then(|t| {
                 let f = self.nfl_fixtures(Some(t)).into_iter().find(|f| f.when == Some(d) && !f.played)?;
                 let opp = if f.home == t { f.away } else { f.home };
-                Some(format!("Game day: {} the {}", if f.home == t { "vs" } else { "at" }, self.nfl_team_name(opp)))
+                Some(format!("Game day: {} the {}", f.versus(t), self.nfl_team_name(opp)))
             }),
             Level::HighSchool => s.program.and_then(|h| {
                 let f = self.hs_fixtures(h).into_iter().find(|f| f.date == d)?;
@@ -360,7 +367,8 @@ impl World {
                 let (_, h, a) = super::pro::other::seat_fixtures(self).into_iter().find(|f| f.0 == d)?;
                 let opp = if h == fr { a } else { h };
                 let name = super::pro::other::name(opp, d.year());
-                Some(format!("Game day: {} the {name}", if h == fr { "vs" } else { "at" }))
+                let vs = if h == fr || self.neutral_game(Level::Other, [h, a], d) { "vs" } else { "at" };
+                Some(format!("Game day: {vs} the {name}"))
             }),
             _ => None,
         };
@@ -800,7 +808,8 @@ pub struct Record {
     pub conf_title: bool,
 }
 
-/// A college game on this season's schedule, for the screens.
+/// A college game on this season's schedule, for the screens (and an NFL
+/// neutral-site game's name and place, `World::fixture_of`).
 #[derive(Clone, Debug)]
 pub struct Fixture {
     pub date: Date,
@@ -833,6 +842,8 @@ pub struct NflFixture {
     pub week: usize,
     pub home: usize,
     pub away: usize,
+    /// Played abroad: neither side is at home.
+    pub neutral: bool,
     pub when: Option<Date>,
     /// Kickoff, minutes after midnight Eastern.
     pub minute: Option<u16>,
@@ -843,6 +854,13 @@ pub struct NflFixture {
     pub line: Option<[f32; 2]>,
     /// The crowd, once played (later extras topic 1).
     pub attendance: u32,
+}
+
+impl NflFixture {
+    /// "vs" or "at", as this club says it: a neutral game is "vs" for both.
+    pub fn versus(&self, club: usize) -> &'static str {
+        if self.neutral || self.home == club { "vs" } else { "at" }
+    }
 }
 
 impl World {
@@ -971,6 +989,7 @@ impl World {
                     week: k + 1,
                     home: h,
                     away: a,
+                    neutral: slot.is_some_and(|x| x.site.is_some()),
                     when: slot.map(|x| x.at.date),
                     minute: slot.map(|x| x.at.minute),
                     played: slot.is_some_and(|x| x.played),
@@ -1377,6 +1396,7 @@ impl World {
             dismissed: Vec::new(),
             ground_revealed: !matches!(start, Start::Head(Job::College(_))) || today.month() != 7,
             interim: None,
+            tag: None,
             yours: Default::default(),
         });
         // A college head job taken in the summer is an interim's (summer
@@ -1624,6 +1644,10 @@ pub struct Career {
     /// regular season (`staff::interim`).
     #[serde(default)]
     pub interim: Option<(u32, i32)>,
+    /// The athletic director's offer to take the interim tag off, until you
+    /// answer it, and how sure he was of you (`folk::boss_moments`).
+    #[serde(default)]
+    pub tag: Option<(super::coach::Contract, f64)>,
     /// Big for you (`world::yours`): the news the game told you, for the
     /// recap, your letters and the stops, and what the watcher saw last.
     #[serde(default)]
@@ -1789,6 +1813,14 @@ pub struct HsAssistant {
     /// the screens and your scouting department's readers.
     #[serde(default = "super::hs_assistants::no_slot")]
     pub slot: u32,
+    /// You hired him, or moved him up; false for a man who came with the
+    /// job (the holdover staff in your first meetings).
+    #[serde(default)]
+    pub hired: bool,
+    /// Games he won and lost while you were suspended, a teacher on your
+    /// list with no coordinator to stand in (`hs_assistants::led`).
+    #[serde(default)]
+    pub led: (u32, u32),
 }
 
 impl You {
@@ -1873,6 +1905,8 @@ impl World {
                 ethnicity: Some(eth),
                 coach: None,
                 slot,
+                hired: false,
+                led: (0, 0),
             });
         }
         staff
