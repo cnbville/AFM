@@ -300,7 +300,13 @@ fn open_cases(w: &World, j: usize, head: bool) -> Vec<Value> {
     inf::cases_at(w, Org::Program(j))
         .filter_map(|(k, c)| {
             let s = c.steps.as_ref()?;
+            // The Commission's finding stays private until the ruling or the
+            // arbiter.
+            let commission = c.forum == inf::Forum::Rules(book::Body::Commission);
             let stands = match s.stage {
+                Stage::Allegations if commission && !head => return None,
+                Stage::Allegations if commission => "Its finding is in. The school answers it.".to_string(),
+                Stage::Resolution if commission && !head && !case_page::public(c) => return None,
                 Stage::Investigation if head => "They are interviewing people and asking for records.".to_string(),
                 Stage::Allegations => "The notice of allegations is out. The school settles on its path.".to_string(),
                 Stage::Resolution => match s.path {

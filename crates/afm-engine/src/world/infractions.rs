@@ -52,6 +52,7 @@ pub mod arrive;
 pub mod association;
 pub mod case;
 pub mod club_seat;
+pub mod commission_seat;
 pub mod heard;
 pub mod knowers;
 pub mod league;

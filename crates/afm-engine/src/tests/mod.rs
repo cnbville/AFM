@@ -121,6 +121,7 @@ mod infractions_acts;
 mod infractions_arrive;
 mod infractions_association;
 mod infractions_case;
+mod infractions_commission;
 mod infractions_knowers;
 mod infractions_league;
 mod infractions_office;

@@ -161,7 +161,10 @@ pub(crate) fn after_load(w: &mut World) {
 /// the press or a court brought it out.
 fn public(w: &World, c: u32) -> bool {
     let x = &w.infractions.cases[c as usize];
-    x.steps.as_ref().is_some_and(|s| s.stage != Stage::Investigation)
+    // The Commission's finding stays between it and the school until the
+    // ruling or the arbiter.
+    let private = |s: Stage| s == Stage::Investigation || s == Stage::Allegations && super::commission_seat::its(w, c);
+    x.steps.as_ref().is_some_and(|s| !private(s.stage))
         || x.acts.iter().any(|&k| {
             matches!(w.infractions.acts[k as usize].out, Some(Channel::Press | Channel::Law | Channel::Paper))
         })
@@ -174,7 +177,18 @@ pub(super) fn open_line(w: &World, c: u32) -> String {
     let since = x.opened.map_or(String::new(), |d| format!(" since {}", month_words(d)));
     let body = body_name(x);
     let Some(s) = x.steps.as_ref() else { return String::new() };
+    let commission = super::commission_seat::its(w, c);
     match s.stage {
+        Stage::Allegations if commission => {
+            format!("{body} says it can prove {what}. The school still has to accept it or go to the arbiter.")
+        }
+        Stage::Resolution if commission => {
+            let how = match s.path {
+                Some(Path::Arbiter) => "The school took it to a neutral arbiter",
+                _ => "The school accepted it",
+            };
+            format!("{body} says it can prove {what}. {how}, and the ruling is still to come.")
+        }
         Stage::Allegations => {
             let day = s.notice.map_or(String::new(), |d| format!(" on {}", date_words_year(d)));
             format!("{body}'s notice of allegations came{day}, over {what}. The school still has to answer it.")
