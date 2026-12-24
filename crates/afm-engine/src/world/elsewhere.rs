@@ -243,7 +243,7 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, here: f64) -> Opt
     let left = super::eligibility::seasons_after(p, Division::FBS, label);
     let purse = Purse::new(w, i, left, med.is_finite().then_some(edge));
     let fits = super::systems::fits(&p.player, pos, &w.system_norms);
-    let place = |j: usize| recruiting::place_appeal(w, &fits, p, j);
+    let place = |j: usize| recruiting::place_appeal(w, &fits, i, j);
     let home = place(c);
     let buyout = p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.buyout());
     let follows = b.follows.get(&p.player.id);
