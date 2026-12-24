@@ -1774,8 +1774,11 @@ fn redraw(
     let merge = |old_list: &[Entry], fresh_list: Vec<Entry>, s: usize| -> Vec<Entry> {
         let mut v: Vec<Entry> =
             old_list.iter().filter(|e| !redo(part_of(e.k), s) || e.marks & YOURS != 0).cloned().collect();
+        // A play that stayed isn't added again; one the coordinator scripts
+        // twice stays twice.
+        let kept = v.len();
         for e in fresh_list.into_iter().filter(|e| redo(part_of(e.k), s)) {
-            let dup = v.iter().any(|x| x.k == e.k && x.play == e.play && (x.marks & WET) == (e.marks & WET));
+            let dup = v[..kept].iter().any(|x| x.k == e.k && x.play == e.play && (x.marks & WET) == (e.marks & WET));
             if !dup {
                 v.push(e);
             }

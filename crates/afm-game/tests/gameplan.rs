@@ -195,12 +195,20 @@ fn the_game_plan_from_the_identity_to_game_day() {
     levers_this_week(&mut g);
     // Your say on the week before you approve: the coordinator draws that
     // side's open parts up again to it, and every box stays filled.
+    ok(&mut g, "dp_sheet", json!({ "side": "offense" }));
+    let drafted = |g: &Game| g.world.as_ref().unwrap().plans.draft.clone().expect("a drafted sheet");
+    let before = drafted(&g);
     let first = ok(&mut g, "dp_week", json!({}));
     let to = if first["change"]["rows"][0]["staff"].as_i64().unwrap() > 0 { -2 } else { 2 };
     ok(&mut g, "dp_week_set", json!({ "show": { "k": 0, "to": to } }));
-    assert!(g.world.as_ref().unwrap().plans.draft.as_ref().is_some_and(|d| d.every_box_filled()));
+    let after = drafted(&g);
+    assert!(after.every_box_filled());
+    let plays = |list: &[plans::Entry]| list.iter().map(|e| (e.k, e.play)).collect::<Vec<_>>();
+    assert!(plays(&after.off) != plays(&before.off), "the offense is drawn up again to your say");
+    assert!(plays(&after.def) == plays(&before.def), "the defense isn't touched");
     let back = ok(&mut g, "dp_week_set", json!({ "show": { "all": "staff" } }));
     assert_eq!(back["change"]["yours"], false, "{}", back["change"]);
+    assert!(plays(&drafted(&g).off) == plays(&before.off), "theirs again, and so is the sheet");
     for side in ["offense", "defense"] {
         let sheet = ok(&mut g, "dp_sheet", json!({ "side": side }));
         assert_eq!(sheet["has"], true, "{sheet}");
