@@ -440,7 +440,7 @@ async function stepWorld(st) {
   const janDay = !janLib ? "1 January" : janLibJan ? (janLib === sel && wc ? wc.starts : jan1Text(janYear)) : jan1Text(janYear);
   const summerYear = summerLib ? worldYear(summerLib) : summerUp ? onlineInfo(summerUp).start : 2025;
   const playOn = kind === "feb9" && start === "jan1" && !twin;
-  const summerNote = kind === "summer" ? `This world stands on ${selDay}: every career from it starts that morning.`
+  const summerNote = kind === "summer" ? `This world stands on ${selDay}: every college and high school career from it starts that morning.`
     : summerLib ? `Takes ${worldTitle(summerLib)} (seed ${summerLib.meta.seed}) from your library.`
     : summerUp ? "Download the summer world in the list above first."
     : "Your library has no summer world yet.";
@@ -1175,7 +1175,7 @@ function jobFile(st, j) {
       <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>${j.ad ? `${esc(j.ad.name)}, athletic director since ${j.ad.since}` : "The athletic director's job is open"}</span>
       ${j.summer ? `<span>Your job</span><span>Interim head coach for the ${j.summer.season} season. After the regular season the athletic director decides from your season, the room and the donors whether the job is yours.</span>` : ""}`;
   } else if (st.level === "nfl") {
-    kv += `<span>Super Bowls</span><span>${j.titles ? `${j.titles}, the last in ${j.last_title}` : "None yet"}</span><span>Cap room</span><span>${money(j.cap_room)} for ${esc(PG.opts.year)}</span>
+    kv += `<span>Super Bowls</span><span>${j.titles ? `${j.titles}, the last in ${j.last_title}` : "None yet"}</span><span>Cap room</span><span>${money(j.cap_room)} for ${esc(j.cap_year)}</span>
       <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>The owner. In the NFL you are head coach and GM; ${esc(j.gm.name)} has run the personnel side since ${j.gm.since}.</span>`;
   } else if (st.level === "other") {
     kv += `<span>League</span><span>${esc(j.league_name)}</span><span>Titles</span><span>${j.titles ? `${j.titles} ${esc(j.trophy || "")}${j.titles === 1 ? "" : "s"}, the last in ${j.last_title}` : "None yet"}</span>
@@ -1429,7 +1429,7 @@ async function otherDay(st) {
     const who = st.level === "nfl" ? "NFL clubs" : "Clubs in the other pro leagues";
     return {
       twin, title: `${st.level === "nfl" ? "NFL" : "Other league"} jobs start on ${day}`,
-      text: `${who} hire their coaches in the winter, so your career starts with the ${year} season played. ${twin
+      text: `${who} hire their coaches in the winter, so your career starts that day, as the ${year} season ends. ${twin
         ? "This world has played on to that day already and opens in under a minute."
         : "This world plays on to that day once, about 10 to 15 minutes, and stays in your library as its own world."} What you filled in is kept, and you see the January records and staffs before you take the job.`,
       next: twin ? `Open ${day}` : "Play on to 1 January",

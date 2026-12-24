@@ -58,6 +58,7 @@
 .pg-ph .pg-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .pg-pad { padding: 16px; display: grid; gap: 12px; }
 .pg-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--pg-fg3); }
+.pg-kv + .pg-note { padding: 0 16px 14px; }
 .pg-kv { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 9px 12px; padding: 14px 16px; font-size: 13px; line-height: 1.45; }
 .pg-kv > span:nth-child(odd) { color: var(--pg-fg3); }
 .pg-kv .pg-dim { color: var(--pg-fg4); }

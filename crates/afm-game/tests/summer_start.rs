@@ -283,6 +283,8 @@ fn a_pro_job_in_a_summer_world_starts_on_new_years_day() {
     let file = jobs["jobs"].as_array().unwrap().iter().find(|j| j["ref"] == club).unwrap();
     let games: u32 = file["record"].as_str().unwrap().split('-').map(|n| n.parse::<u32>().unwrap()).sum();
     assert!(games >= 15, "the 2025 season is on his record: {file}");
+    assert_eq!(file["playoffs"], "Season not over", "{file}");
+    assert!(file["calendar"].as_str().unwrap().matches("2026").count() == 3, "the offseason ahead: {file}");
     let st = ok(&mut g, "start_career_seat", take(&club, "head"));
     assert_eq!(st["seat"]["role"], "Head coach", "{st}");
     ok(&mut g, "day", json!({}));
