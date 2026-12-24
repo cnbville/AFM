@@ -296,7 +296,13 @@ pub(crate) fn college(w: &World, c: usize, p: usize, job: Job, push: f64, error:
     let e = Employer::College(p);
     let (wins, losses) = led::judged(w, e, year, c, s.wins, s.losses);
     let s = &ProgramSeason { wins, losses, ..s.clone() };
-    let mark = bar::mark(&reached_college_so_far(s), &worths);
+    let reached = reached_college_so_far(s);
+    // A postseason a ruling closed isn't his to answer for.
+    let mark = if s.post.closed {
+        bar::closed_mark(w, level, year, &reached, &worths, (s.wins + s.vacated, s.losses))
+    } else {
+        bar::mark(&reached, &worths)
+    };
     let standing = bar::standing(w, Team::College(p), c, year);
     let (heat, covered) = heat_of(standing, mark);
     let mut r = Read { mark, bar: standing.bar, bank: standing.bank, heat, covered, season_no, ..Read::default() };
@@ -428,7 +434,13 @@ pub(crate) fn hs(w: &World, c: usize, h: usize, job: Job, push: f64) -> Read {
         Some(m) => f64::from(m.mark),
         None => {
             let state = w.states.iter().position(|st| st.schools.contains(&h)).unwrap_or(0) as u16;
-            bar::mark(&bar::reached_hs(s), &worths_before(w, Level::Hs(state), year + 1))
+            let (level, reached) = (Level::Hs(state), bar::reached_hs(s));
+            let worths = worths_before(w, level, year + 1);
+            if s.closed {
+                bar::closed_mark(w, level, year, &reached, &worths, (s.wins + s.vacated, s.losses))
+            } else {
+                bar::mark(&reached, &worths)
+            }
         }
     };
     let standing = bar::standing(w, Team::High(h), c, year);

@@ -42,6 +42,7 @@ These pages describe what the code does on `main`, not what the design docs plan
 | [editor.md](editor.md) | The in-game editor: type over any number on any player (skills, ceilings, limits, hidden traits, personality, tendencies, body, position, contract, NIL) for your own tests, logged with Undo |
 | [sandbox.md](sandbox.md) | Sandbox mode: the test switch that lifts your own limits (film, your week, staff, NIL, money, recruiting rules, rosters, the cap, practice, no-fire) and the jump to a date |
 | [logos.md](logos.md) | Logo packs you install: matching pictures to teams, eras, your own logo per save, where logos show, the jerseys |
+| [portraits.md](portraits.md) | OpenAI portraits of your own team: who gets one, the library outside the saves, the worker, the monthly limit, what a failure costs, the key, working on it without paying |
 | [help.md](help.md) | The Handbook's pages and live examples, the "?" on each screen, the guided first week, first-time notes, the Help setting |
 | [value-tables.md](value-tables.md) | The value tables: what each input and job is worth in points a game, where they are, how they are measured, and the nightly run that measures them again when the engine changes |
 | [world-log.md](world-log.md) | The world log beside each world and save: what it keeps, every why, snapshots, sizes, how to read it |

@@ -95,6 +95,25 @@ impl Times {
         self.by_id.get(&id).map_or(&[], |v| v.as_slice())
     }
 
+    /// The forty that is out on him: his newest laser time, else his newest
+    /// by hand (his school's listing). What he, his coach and the people
+    /// around him quote.
+    pub fn forty_out(&self, id: u32) -> Option<&Time> {
+        let forties = || self.of(id).iter().rev().filter(|t| t.event == Event::Forty);
+        forties().find(|t| t.timed == Timed::Laser).or_else(|| forties().find(|t| t.timed == Timed::Hand))
+    }
+
+    /// His best time on the track at a sprint: fully timed, else by hand.
+    pub fn track_best(&self, id: u32, event: Event) -> Option<&Time> {
+        let best = |hand: bool| {
+            self.of(id)
+                .iter()
+                .filter(|t| t.event == event && (t.timed == Timed::Hand) == hand)
+                .min_by(|a, b| a.secs.total_cmp(&b.secs))
+        };
+        best(false).or_else(|| best(true))
+    }
+
     /// His newest posted combine sheet.
     pub fn mark(&self, id: u32) -> Option<&Mark> {
         self.marks.get(&id).and_then(|v| v.last())
@@ -162,12 +181,23 @@ fn read_spread(event: Event) -> f64 {
 }
 
 /// How fast a hand time runs (Mann et al., JSCR 2015: hand 4.90 against
-/// electronic 5.12 on 81 Division I players), and the extra spread.
-const HAND_FAST: f64 = 0.24;
-const HAND_SD: f64 = 0.10;
+/// electronic 5.12 on 81 Division I players, 0.22 fast with experienced
+/// timers and 0.26 with new ones), and the extra spread (0.07 and 0.08 there;
+/// a high school's watch is the new timer's).
+pub const HAND_FAST: f64 = 0.24;
+const HAND_SD: f64 = 0.08;
 /// A high school's own listed forty runs faster still: a coach rounds his
 /// players down (proposed, not confirmed: another 0.05 to 0.15 seconds).
 const SCHOOL_FAST: (f64, f64) = (0.05, 0.10);
+
+/// How much faster a time reads than a laser would have it, on average.
+pub(crate) fn head_start(timed: Timed, at: At) -> f64 {
+    match (timed, at) {
+        (Timed::Hand, At::School) => HAND_FAST + SCHOOL_FAST.0 + 0.5 * SCHOOL_FAST.1,
+        (Timed::Hand, _) => HAND_FAST,
+        _ => 0.0,
+    }
+}
 
 /// His age on a day, in years with the part since his birthday.
 fn age_at(p: &Person, d: Date) -> f64 {
@@ -735,10 +765,11 @@ pub fn seen(w: &World, p: &Person) -> Seen {
     let mut timed = false;
     for t in w.times.of(p.player.id) {
         let (mix, per) = shape(t.event);
-        let (off, sd, wt) = match (t.timed, t.at) {
-            (Timed::Hand, At::School) => (HAND_FAST + SCHOOL_FAST.0 + 0.5 * SCHOOL_FAST.1, 0.15, SCHOOL_WEIGHT),
-            (Timed::Hand, _) => (HAND_FAST, (read_spread(t.event).powi(2) + HAND_SD * HAND_SD).sqrt(), HAND_WEIGHT),
-            _ => (0.0, read_spread(t.event), 1.0),
+        let off = head_start(t.timed, t.at);
+        let (sd, wt) = match (t.timed, t.at) {
+            (Timed::Hand, At::School) => (0.15, SCHOOL_WEIGHT),
+            (Timed::Hand, _) => ((read_spread(t.event).powi(2) + HAND_SD * HAND_SD).sqrt(), HAND_WEIGHT),
+            _ => (read_spread(t.event), 1.0),
         };
         timed |= t.timed != Timed::Hand;
         // The time back to the mix of speed and burst it measures.

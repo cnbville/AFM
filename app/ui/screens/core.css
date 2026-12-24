@@ -542,6 +542,9 @@ a.rc-main:hover { background: var(--fill-1); }
 .pjoin { font-size: 13.5px; color: rgba(255,255,255,.72); }
 .pjoin b { color: #fff; font-weight: 600; }
 .pjoin .pj-why, .pjoin .pj-can { color: rgba(255,255,255,.55); }
+/* Cut player when he can't be cut today: greyed, the reason readable. */
+.phero .st-actions .phero-shut { opacity: 1; color: rgba(255,255,255,.5); text-align: left; line-height: 1.2; }
+.phero .st-actions .phero-shut small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: rgba(255,255,255,.75); }
 /* Your own rating of him (Cain, 2026-12-13): ten stars in half stars on
    the hero, gold on the team's colours; the number and a quiet clear. */
 .phero-rate { display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; padding: 4px 6px 4px 0; border-radius: 8px; outline: none; }
@@ -655,7 +658,7 @@ a.rc-main:hover { background: var(--fill-1); }
 
 /* ---------- brackets ---------- */
 .bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 22px; overflow-x: auto; padding-bottom: 8px; }
-.bk-round { display: grid; gap: 10px; align-content: space-around; }
+.bk-round { max-width: 460px; display: grid; gap: 10px; align-content: space-around; }
 .bk-game { display: grid; gap: 2px; padding: 8px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hair); position: relative; }
 .bk-game::after { content: ""; position: absolute; right: -22px; top: 50%; width: 22px; border-top: 1px solid var(--hair); }
 .bk-round:last-child .bk-game::after { display: none; }
@@ -663,6 +666,11 @@ a.rc-main:hover { background: var(--fill-1); }
 .bk-t b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .bk-t.won { background: var(--fill-1); font-weight: 700; }
 .bk-t .st-mark { --s: 18px; }
+.bk-t.mine { box-shadow: inset 2px 0 0 var(--gold); }
+.bk-seed { min-width: 16px; font-style: normal; font-size: 11px; text-align: right; color: var(--fg3); font-variant-numeric: tabular-nums; }
+.bk-game.bye { background: none; opacity: .75; }
+.bk-game small { padding: 0 6px; line-height: 1.35; }
+.bk-more { margin: 22px 0 10px; }
 
 /* ---------- history ---------- */
 .books { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }

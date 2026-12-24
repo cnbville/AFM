@@ -193,7 +193,7 @@ function gvLead(s, g, newKids, card, open) {
   const tabs = newKids.length > 1 ? stTabs('class="sub" aria-label="New faces"', newKids.map((x) => [x.id, esc(x.name)]), k.id, (id) => `data-act="gvkid" data-s="${s.id}" data-id="${id}"`) : "";
   const pub = k.stars > 0 ? `${k.stars}-star` : "Not rated";
   const offers = k.offers.length ? `${k.offers.length} offer${k.offers.length === 1 ? "" : "s"}` : "No offers";
-  const said = l && (l.said_height || l.claim) ? [l.said_height, l.said_forty ? `${l.said_forty} forty` : ""].filter(Boolean).join(", ") || gvCap(l.claim) : "Nothing yet";
+  const said = l && (l.said_height || l.claim) ? [l.said_height, l.said_forty ? `${l.said_forty.toFixed(2)} forty${l.said_clock === "hand" ? " by hand" : l.said_clock === "laser" ? " on the laser" : ""}` : ""].filter(Boolean).join(", ") || gvCap(l.claim) : "Nothing yet";
   const filled = card.blanks.filter((b) => b.filled).length;
   const next = (b) => (b.key === "live" && (open(2) || open(4)) && !b.filled) || (b.key === "character" && false);
   const blanks = card.blanks.map((b, i) => `<div class="gv-blank${b.filled ? " done" : ""}${next(b) ? " now" : ""}"><span class="n">${b.filled ? "✓" : i + 1}</span><div><b>${esc(b.name)}</b><small>${b.filled ? `Filled ${esc(b.filled.date)}, ${esc(b.filled.by)}` : esc(b.fills)}</small></div><span class="d">${b.filled ? "" : esc(b.time)}</span></div>`).join("");

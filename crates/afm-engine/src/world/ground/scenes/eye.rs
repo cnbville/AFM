@@ -335,7 +335,7 @@ pub(crate) fn z(w: &mut World, i: usize, s: Seen) -> Option<f64> {
     if let Some(a) = s.attr() {
         let v = w.people[i].player.attributes.get(a);
         let &(m, sd) = marks(w).by.get(&(class_of, pos as u8, a.index() as u8))?;
-        return (sd > 0.5).then(|| (v - m as f64) / sd as f64);
+        return (sd > 0.5).then_some((v - m as f64) / sd as f64);
     }
     let p = &w.people[i].player;
     let trait_z = |v: f64| (v - 10.0) / 3.5;

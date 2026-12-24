@@ -89,8 +89,7 @@ pub fn season_done(w: &World, i: usize) -> bool {
     if w.college.is_none() {
         return true;
     }
-    let left = w.college_fixtures(Some(prog)).iter().any(|f| f.score.is_none() && !f.cancelled && f.date >= w.today);
-    !left && w.today >= w.dates.selection_day
+    !w.college_season_open(prog) && w.today >= w.dates.selection_day
 }
 
 /// College seasons he has after the one being played (or just played).

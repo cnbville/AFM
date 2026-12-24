@@ -531,6 +531,8 @@ pub fn options(w: &World) -> Value {
         // Data for the screen's age sums (your birth date against the world's day).
         "today_iso": afm_engine::calendar::iso(w.today),
         "year": w.today.year(),
+        // A summer world: the morning a pro job starts, once it has played on.
+        "pro_start": pro_start(w).map(afm_engine::calendar::iso),
         "backgrounds": BACKGROUNDS.iter().map(|b| {
             let (r, floor) = starting(b, None);
             let locked: f64 = r.iter().zip(&floor).filter(|(_, f)| **f > 1.0).map(|(v, _)| v).sum();
@@ -639,6 +641,10 @@ pub fn jobs(w: &World, level: &str) -> Value {
     let mut v: Vec<(f64, Value)> = match level {
         "nfl" => {
             let cap = afm_engine::world::pro::money::price_cap(w.year);
+            // The next offseason's dates: this football year's draft is past
+            // on 1 January and in the summer.
+            let next = afm_engine::calendar::YearDates::new(w.year + 1);
+            let d = if d.draft[0].date < w.today { &next } else { d };
             let calendar = format!(
                 "The combine opens {}; free agency {}; the draft {}.",
                 date_text(d.combine_start),
@@ -649,24 +655,32 @@ pub fn jobs(w: &World, level: &str) -> Value {
                 .filter(|&t| w.clubs.get(t).is_some())
                 .map(|t| {
                     let club = &w.clubs[t];
-                    let last = w.nfl_seasons.iter().rev().find(|s| s.team == t);
+                    // The season the record is from: on 1 January it isn't
+                    // over, so its wins so far count and nobody has gone out.
+                    let last = w.nfl_seasons.iter().rev().find(|s| s.team == t && s.year == shown);
+                    let (won, lost, tied) = w.nfl_record(t);
+                    let running = last.is_none() && won + lost + tied > 0;
+                    let wins = last.map_or(if running { won } else { 8 }, |s| s.wins);
                     let titles: Vec<i32> = w.nfl_champions.iter().filter(|x| x.1 == t).map(|x| x.0).collect();
                     let room = cap + club.carryover - afm_engine::world::pro::payroll(w, t, w.year);
                     let mut j = base(TeamRef::Nfl(t));
                     j["conference"] = json!(crate::views::nfl_division(w, t).map(|n| &n[..3]));
                     j["division"] = json!(crate::views::nfl_division(w, t));
-                    j["playoffs"] = json!(last.map(|s| crate::views::NFL_ROUNDS[s.round.min(5) as usize]));
+                    j["playoffs"] = json!(match last {
+                        Some(s) => Some(crate::views::NFL_ROUNDS[s.round.min(5) as usize]),
+                        None => running.then_some("Season not over"),
+                    });
                     j["titles"] = json!(titles.len());
                     j["last_title"] = json!(titles.iter().max());
                     j["cap_room"] = json!(room.round());
+                    j["cap_year"] = json!(w.year);
                     j["coach"] = json!(coach(w.nfl[t].head_coach));
                     j["gm"] = json!({ "name": club.office.gm.name, "since": club.office.gm.since });
                     j["expectation"] = json!(expectation(w, TeamRef::Nfl(t)));
                     j["cases"] = cases(Org::Club(t));
                     j["calendar"] = json!(calendar);
                     j["sub"] = json!(crate::views::nfl_division(w, t).unwrap_or("NFL"));
-                    let wins = last.map_or(0.0, |s| s.wins as f64);
-                    (-(titles.len() as f64) * 0.01 - wins, j)
+                    (-(titles.len() as f64) * 0.01 - wins as f64, j)
                 })
                 .collect()
         }
@@ -995,10 +1009,34 @@ pub(crate) fn development_at_start(w: &mut World, open: bool) {
     }
 }
 
+/// The morning a job with a pro club starts in a summer world: the next
+/// 1 January (summer start question 4, Cain 2026-12-18 and 23: "it was only
+/// meant to have NCAA on summer"). The NFL and the other pro leagues hire
+/// their coaches in the winter, so the world plays on to that day first
+/// (`jobs::play_on`) and the career starts from the played-on world. None in
+/// a world that stands on any other day: its jobs start that morning.
+pub fn pro_start(w: &World) -> Option<afm_engine::calendar::Date> {
+    (w.career.is_none() && afm_engine::world::staff::interim::summer(w))
+        .then(|| afm_engine::calendar::Date::ymd(w.today.year() + 1, 1, 1))
+}
+
+/// Whether the job the page picked (its `kind`, a ground zero club's too)
+/// can start on the world's day, or why not.
+pub(crate) fn starts_today(w: &World, job: &Value) -> Result<(), String> {
+    let kind = job.get("kind").and_then(Value::as_str).unwrap_or("");
+    match pro_start(w) {
+        Some(d) if matches!(kind.trim_start_matches("gz_"), "nfl" | "other") => {
+            Err(format!("Pro clubs hire in the winter: play this world on to {} first.", date_text(d)))
+        }
+        _ => Ok(()),
+    }
+}
+
 pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     if w.career.is_some() {
         return Err("This world already has a career. Open a library world to start another.".into());
     }
+    starts_today(w, args.get("job").unwrap_or(&Value::Null))?;
     let open = development_choice(w, args)?;
     let you = you_from(w, args)?;
     let t = crate::views::TeamRef::from_args(w, args.get("job").unwrap_or(&Value::Null))?;

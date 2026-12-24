@@ -1,6 +1,6 @@
 # Conferences: moves and league schedules, how it works today
 
-Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year").
+Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year"); "When the games are played" over main 2762c18 on 2026-12-24 (thread "Balance road and home games").
 
 Who changes FBS conference after 2026, what the networks pay for a school, and what a league with no team left holds. The history before 2026 is the real one (`college_history.csv`). Every size here is proposed, not confirmed; the targets are the real moves of 2005-2025 (`data/real-world/realign_real.json`, from `data/real-world/scripts/realign_real.py`).
 
@@ -63,6 +63,28 @@ Over 40 seasons of one format (`tests/league_rota.rs`, 146 real leagues since 19
 In a league whose opponents change every year, nine games in ten go to the other school and the tenth stays, to keep home and road games even; the real leagues plan their sites years ahead and do a little better.
 
 Real waits by league: `data/real-world/league_rotation.json`. Not in it yet: the published opponents of 2026 and after.
+
+## When the games are played (`world/season_dates.rs`)
+
+- Why don't teams play five road games in a row any more? Before 2026-12-24 each game took a week its two sides had open, drawn at random, so nothing saw a team's run: 44% of Power 4 schools had three or more road games in a row. Now, once a season's opponents and sites are settled, every date is dealt again with each school's whole season in view (`schedule.rs`, `deal_dates`; `season_dates::deal`).
+- How? A game moves to another week and the games in its way move back to the week it left, along a chain, until nobody plays twice. No opponent, site or number of games changes. Each game is tried in another week 40 times (`TRIES`), about half a second a season.
+- What does it read? Per level (`Habits`: `POWER`, `GROUP`, `FCS`, `SMALL`, `D3`): runs of three, four and five road or home games, opening away, the first two and last two games, league games in the first four weeks, other games late, open weeks early and two together. Each is worth points, in natural logs of how much rarer real schedules have it than chance. The NAIA and junior colleges have no real schedules on file and use Division II's.
+- What keeps its date? A listed rivalry, a neutral-site game, a Week 0 game and Army-Navy. A Group of 6 league that finishes a week early (from 2027) still does.
+- How close to real is it? The share of teams with a run at least that long, real 2014-2025 (`data/real-world/schedule_runs.json`) and the game's 2014-2035:
+
+| Level | 3+ road games in a row, real | game | before | 4+ road, real | game | before | 3+ home games, real | game | 4+ home, real | game |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Power 4 and Notre Dame | 2.5% | 1.2% | 43.8% | 0.0% | 0.0% | 11.9% | 44.4% | 48.9% | 10.6% | 7.8% |
+| Group of 5 | 11.3% | 11.5% | 58.8% | 0.6% | 0.2% | 22.5% | 16.3% | 18.9% | 1.8% | 1.1% |
+| FCS | 20.6% | 20.7% | 62.2% | 3.5% | 2.2% | 23.7% | 18.3% | 15.3% | 3.5% | 1.4% |
+| Division II | 16.0% | 15.1% | 54.0% | 2.3% | 2.2% | 18.4% | 16.0% | 16.4% | 2.2% | 1.7% |
+| Division III | 9.6% | 8.0% | 49.1% | 0.6% | 0.3% | 14.7% | 12.6% | 11.3% | 1.0% | 0.4% |
+
+- How many home games does a Power 4 school play? Real: five 1.8% of seasons, six 36.7%, seven 57.8%, eight 3.4%. The game: five 4.1%, six 32.3%, seven 55.6%, eight 8.0% (before: about 10% with five or fewer, 15.1% with eight).
+
+- Who hosts a home-and-home first? Whichever way leaves both schools nearer a normal number of home games in the two seasons (`deals.rs`, `first_host`, `home_games`), the league's extra home game this year or next counted in; a coin flip between two as good. Before, it was always a coin flip.
+- Does a school sign a road trip that leaves it short of home games? No: a Power 4 school headed for five home games, or a Group of 5 school headed for four, signs a home-and-home or a neutral site only the way round that keeps it home (`HOME_FLOOR`). Your own bookings are yours.
+- Does Notre Dame play ten home games? Not since 2026-12-24. As an independent it filled all twelve dates in a Power 4 school's proportions, eight of them visitors it bought. The dates a league would fill are Power 4 home-and-homes now (`deals::mix_short`, `MIX_DATES`), and a program with seven home games buys no more late (`schedule.rs`, `HOME_FULL`).
 
 ## A school's worth to the networks
 

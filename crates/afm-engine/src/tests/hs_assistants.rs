@@ -160,3 +160,225 @@ fn a_school_in_your_state_hires_your_best_man_away() {
     assert_eq!(w.coaches[c].name, a.name);
     assert!(staff(&w).iter().all(|x| x.slot != a.slot));
 }
+
+/// Opens a coordinator's seat of yours, if it isn't open.
+fn open_seat(w: &mut World, off: bool) -> Role {
+    if let Some(a) = staff(w).iter().find(|a| a.coordinator == Some(off)).cloned() {
+        hsa::let_go(w, a.slot).unwrap();
+    }
+    if off { Role::OffensiveCoordinator } else { Role::DefensiveCoordinator }
+}
+
+/// The spring, when no team plays and the school's openings stand.
+fn spring(w: &mut World) {
+    w.today = Date::ymd(w.year, 3, 2);
+}
+
+fn offer(w: &mut World, c: usize, r: Role) -> Result<String, String> {
+    crate::world::folk::hiring::offer(w, c, r, Default::default())
+}
+
+/// A coordinator let go at another high school who takes the room: for a
+/// man in a job it is a step down, out of work it is a job.
+fn takes_room(w: &mut World, room: Role) -> usize {
+    let ocs: Vec<usize> = w.high_schools.iter().filter_map(|s| s.oc).collect();
+    for c in ocs {
+        assert!(hsa::judge(w, c, room).is_err(), "no coordinator leaves his seat for a room");
+        crate::world::staff::leave(w, c, "fired");
+        if hsa::judge(w, c, room).is_ok() {
+            return c;
+        }
+    }
+    panic!("nobody out of work takes the room");
+}
+
+#[test]
+fn a_coach_you_call_needs_no_application() {
+    let (mut w, h) = seat();
+    spring(&mut w);
+    let r = open_seat(&mut w, true);
+    let applied: Vec<Who> = hsa::applicants(&w, r).into_iter().map(|a| a.who).collect();
+    // Coaches in a job who never applied, and would come.
+    let free: Vec<usize> = (0..w.coaches.len())
+        .filter(|&c| w.coaches[c].job.is_some() && !applied.contains(&Who::Coach(c)))
+        .filter(|&c| hsa::judge(&w, c, r).is_ok())
+        .collect();
+    let c = *free.first().expect("some coach in a job takes a call");
+    let from = w.coaches[c].job.unwrap().employer;
+    let text = offer(&mut w, c, r).unwrap();
+    assert!(text.contains(&w.coaches[c].name), "{text}");
+    assert_eq!(w.high_schools[h].oc, Some(c));
+    assert_eq!(w.coaches[c].job.unwrap().employer, Employer::HighSchool(h));
+    assert_eq!(w.coaches[c].history.last().unwrap().employer, from, "he left his old job for yours");
+    assert_eq!(staff(&w).iter().filter(|a| a.coach == Some(c)).count(), 1);
+    assert!(!crate::world::folk::hiring::talking(&w, c));
+    // The seat is his now: the next call is refused for that.
+    let no = offer(&mut w, free[1], r).unwrap_err();
+    assert!(no.contains("isn't open"), "{no}");
+}
+
+#[test]
+fn every_refusal_gives_its_reason() {
+    let (mut w, h) = seat();
+    spring(&mut w);
+    let r = open_seat(&mut w, false);
+    let open = hsa::subject_openings(&w, h);
+    let mut said = std::collections::BTreeMap::<String, usize>::new();
+    for c in 0..w.coaches.len() {
+        let name = w.coaches[c].name.clone();
+        let subject = hsa::up_for(&w, r, &Who::Coach(c)).unwrap().subject;
+        match hsa::judge(&w, c, r) {
+            Ok(()) => {
+                assert!(subject.is_none_or(|s| open.contains(&s)), "{name} has a classroom");
+                *said.entry("yes".into()).or_default() += 1;
+            }
+            Err(no) => {
+                assert!(!no.contains("up for this job"), "{no}");
+                *said.entry(no.replace(&name, "He")).or_default() += 1;
+            }
+        }
+    }
+    // An NFL coordinator doesn't come down to a high school's.
+    let nfl = w.nfl.iter().find_map(|t| t.oc).expect("an NFL coordinator");
+    assert!(hsa::judge(&w, nfl, r).is_err());
+    let no = offer(&mut w, nfl, r).unwrap_err();
+    assert!(no.contains(&w.coaches[nfl].name), "{no}");
+    assert!(w.coaches[nfl].job.is_some(), "a no changes nothing");
+    let old = (0..w.coaches.len()).find(|&c| w.coaches[c].retired);
+    if let Some(c) = old {
+        assert!(offer(&mut w, c, r).unwrap_err().contains("retired"));
+    }
+    assert!(said.len() > 5, "different men, different reasons: {said:?}");
+}
+
+#[test]
+fn nobody_who_applied_turns_you_down() {
+    let (mut w, _) = seat();
+    spring(&mut w);
+    for off in [true, false] {
+        let r = open_seat(&mut w, off);
+        for a in hsa::applicants(&w, r) {
+            if let Who::Coach(c) = a.who {
+                assert_eq!(hsa::judge(&w, c, r).err(), a.blocked, "{}", a.name);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_coach_you_call_can_take_a_room_and_move_up() {
+    let (mut w, h) = seat();
+    spring(&mut w);
+    let a = staff(&w).iter().find(|a| a.coach.is_none()).cloned().expect("a position coach");
+    hsa::let_go(&mut w, a.slot).unwrap();
+    let g = Group::ALL[a.group as usize];
+    let room = Role::PositionCoach(g);
+    let c = takes_room(&mut w, room);
+    offer(&mut w, c, room).unwrap();
+    assert!(!hsa::openings(&w, h).contains(&room));
+    let mine = crate::world::folk::facts::assistants(&w, Team::High(h));
+    assert!(mine.contains(&(c, room)), "he is on your staff to every reader");
+    let t = crate::world::legacy::tree::tree(&w).unwrap();
+    assert_eq!(t.gen1.iter().filter(|n| n.name == w.coaches[c].name).count(), 1, "on your tree once");
+    // He moves up to the open coordinator's seat, once on your list.
+    let r = open_seat(&mut w, g.offense());
+    let slot = staff(&w).iter().find(|a| a.coach == Some(c)).unwrap().slot;
+    hsa::hire(&mut w, r, Who::Own(slot)).unwrap();
+    assert_eq!(w.coaches[c].job.map(|j| j.role), Some(r));
+    assert_eq!(staff(&w).iter().filter(|a| a.coach == Some(c)).count(), 1);
+}
+
+#[test]
+fn a_room_coach_is_on_the_market_when_you_leave() {
+    let (mut w, _) = seat();
+    spring(&mut w);
+    let a = staff(&w).iter().find(|a| a.coach.is_none()).cloned().expect("a position coach");
+    hsa::let_go(&mut w, a.slot).unwrap();
+    let room = Role::PositionCoach(Group::ALL[a.group as usize]);
+    let c = takes_room(&mut w, room);
+    offer(&mut w, c, room).unwrap();
+    let me = w.career.as_ref().unwrap().coach;
+    crate::world::staff::leave(&mut w, me, "resigned");
+    assert!(w.coaches[c].job.is_none(), "no job is left at a school that keeps no such seat");
+    assert!(staff(&w).is_empty());
+}
+
+/// Another school with a head coach and an offensive coordinator.
+fn other_school(w: &World, h: usize) -> usize {
+    (0..w.high_schools.len())
+        .find(|&s| s != h && w.high_schools[s].coach.is_some() && w.high_schools[s].oc.is_some())
+        .expect("a school the game runs")
+}
+
+#[test]
+fn a_game_run_schools_coordinators_join_their_head_coachs_tree() {
+    let (mut w, h) = seat();
+    let s = other_school(&w, h);
+    // Every coordinator in the world is on somebody's tree.
+    for x in w.high_schools.iter().filter(|x| x.id != h) {
+        for c in [x.oc, x.dc].into_iter().flatten() {
+            assert!(w.coaches[c].mentor.is_some_and(|m| m != c), "{} is on a tree", w.coaches[c].name);
+        }
+    }
+    // A new hire joins the man who hired him, and the world grows by him alone.
+    let (head, old) = (w.high_schools[s].coach.unwrap(), w.high_schools[s].oc.unwrap());
+    crate::world::staff::leave(&mut w, old, "stepped away");
+    let n = w.coaches.len();
+    let state = w.high_schools[s].state;
+    let c = crate::world::staff::new_hs_coach(&mut w, state, 30);
+    crate::world::staff::hire(&mut w, c, Employer::HighSchool(s), Role::OffensiveCoordinator);
+    assert_eq!(w.coaches[c].mentor, Some(head));
+    assert_eq!(w.coaches.len(), n + 1);
+    // A second high school job leaves him on it.
+    crate::world::staff::leave(&mut w, c, "left for another job");
+    let t = (0..w.high_schools.len()).find(|&t| t != s && t != h && w.high_schools[t].coach.is_some()).unwrap();
+    if let Some(o) = w.high_schools[t].oc {
+        crate::world::staff::leave(&mut w, o, "stepped away");
+    }
+    crate::world::staff::hire(&mut w, c, Employer::HighSchool(t), Role::OffensiveCoordinator);
+    assert_eq!(w.coaches[c].mentor, Some(head), "the first head coach he learned under");
+    // The first college head coach he works for takes him onto his tree.
+    let p = (0..w.programs.len()).find(|&p| w.programs[p].head_coach.is_some()).unwrap();
+    let boss = w.programs[p].head_coach;
+    crate::world::staff::leave(&mut w, c, "left for another job");
+    crate::world::staff::hire(&mut w, c, Employer::College(p), Role::PositionCoach(Group::QB));
+    assert_eq!(w.coaches[c].mentor, boss);
+}
+
+#[test]
+fn your_man_stays_on_your_tree_when_he_climbs() {
+    let (mut w, h) = seat();
+    let me = w.career.as_ref().unwrap().coach;
+    let state = w.high_schools[h].state;
+    let c = crate::world::staff::new_hs_coach(&mut w, state, 30);
+    if let Some(o) = w.high_schools[h].oc {
+        crate::world::staff::leave(&mut w, o, "stepped away");
+    }
+    crate::world::staff::hire(&mut w, c, Employer::HighSchool(h), Role::OffensiveCoordinator);
+    assert_eq!(w.coaches[c].mentor, Some(me));
+    // On your tree once, not once as a coach and once as a name.
+    let t = crate::world::legacy::tree::tree(&w).unwrap();
+    assert_eq!(t.gen1.iter().filter(|n| n.name == w.coaches[c].name).count(), 1);
+    crate::world::staff::leave(&mut w, c, "left for another job");
+    let p = (0..w.programs.len()).find(|&p| w.programs[p].head_coach.is_some()).unwrap();
+    crate::world::staff::hire(&mut w, c, Employer::College(p), Role::PositionCoach(Group::QB));
+    assert_eq!(w.coaches[c].mentor, Some(me));
+}
+
+#[test]
+fn an_older_files_assistants_join_the_tree_on_load() {
+    let (mut w, h) = seat();
+    let s = other_school(&w, h);
+    let (head, oc) = (w.high_schools[s].coach.unwrap(), w.high_schools[s].oc.unwrap());
+    // His head coach in his first season there, from the school's rows.
+    w.coaches[oc].mentor = None;
+    w.coaches[oc].history.clear();
+    let first = w.high_schools[s].seasons.iter().find(|r| r.year >= w.coaches[oc].job.unwrap().since);
+    let want = first.map_or(Some(head), |r| r.coach);
+    let n = w.coaches.len();
+    w.after_load();
+    assert_eq!(w.coaches[oc].mentor, want);
+    assert_eq!(w.coaches.len(), n, "nobody new is stored");
+    // A man with no assistant's job behind him joins nobody's.
+    assert!(w.coaches[head].mentor != Some(head));
+}
