@@ -1033,8 +1033,9 @@ pub(crate) fn note_writer(w: &World, pos: Position) -> Option<(String, String)> 
 // ---------- H6: why a recruit chose, why a mood fell ----------
 
 /// What a recruit's decider reads in a program, 0-1 per want: closeness,
-/// the name, the path to the field, academics, development and money.
-fn program_reads(w: &World, home: usize, prog: usize) -> [f64; 6] {
+/// the name, the path to the field (the room at his spot as he weighs it,
+/// `spot_room::open`), academics, development and money.
+fn program_reads(w: &World, i: usize, home: usize, prog: usize) -> [f64; 6] {
     let pr = &w.programs[prog];
     let g = |c: GradeCat| pr.grades[c as usize] / 100.0;
     let miles = afm_engine::world::geo::miles(home, pr.state);
@@ -1045,7 +1046,7 @@ fn program_reads(w: &World, home: usize, prog: usize) -> [f64; 6] {
             + g(GradeCat::Tradition)
             + g(GradeCat::BrandExposure))
             / 4.0,
-        g(GradeCat::PlayingTime),
+        afm_engine::world::spot_room::open(w, i, prog),
         g(GradeCat::Academics),
         afm_engine::world::dev_gap::base(pr),
         g(GradeCat::Nil),
@@ -1064,8 +1065,8 @@ pub(crate) fn pick_why(w: &World, i: usize, chosen: usize, versus: Option<usize>
     let f = afm_engine::world::front_office::college::family_read(w, i);
     let wants = [f.close_to_home, f.prestige, f.playing_time, f.academics, f.development, f.money];
     let total: f64 = wants.iter().sum::<f64>().max(1e-9);
-    let a = program_reads(w, p.home_state, chosen);
-    let b = versus.map(|v| program_reads(w, p.home_state, v));
+    let a = program_reads(w, i, p.home_state, chosen);
+    let b = versus.map(|v| program_reads(w, i, p.home_state, v));
     let name = w.program_name(chosen).to_string();
     let miles = |prog: usize| afm_engine::world::geo::miles(p.home_state, w.programs[prog].state);
     let mut scored: Vec<(f64, String)> = (0..6)

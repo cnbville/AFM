@@ -18,6 +18,8 @@ Your own camps open to any kid (national recruiting NR9: `scouting/camp.rs`) add
 
 Five-stars who are wanted get to the grade line, and a full staff calls the one left without a place (`term_of_work`, `calls`, `place_given_up`) built over main 9d1872e on 2026-12-22, before it merged.
 
+His choice reads the room at his spot (room read lane RR2: `spot_room::open`, `felt`, `left_at`; `recruiting::RosterView`) built over main 297b14e on 2026-12-23, before it merged.
+
 The room at his spot, read against him (room read lane RR1, `world/spot_room.rs`; a quarterback's rivals on signing day too) over main 98a7518 on 2026-12-22, before it merged.
 
 Whose choice a signing was read on his real offers, a usage promise's doubt in a transfer's race, and why he left kept to his decision day (room read lane RR3: `recruiting.rs`, `chosen_for_him`, `portal_day`; `folk/dialogue.rs`, `transfer_parts`) built over main 9cdf7a6 on 2026-12-22, before it merged.
@@ -736,7 +738,7 @@ Built 2026-11-14 from the talk facts design (`afm/talk-facts/proposal.md` in the
 - **Promises to recruits** (`world/folk/pledge.rs`): see [people.md](people.md), "Calls, messages, his family's calls and promises to recruits". A promise's pull is kept on his case with your school (`Case.pledge`) and adds beside the case and its cap (`Case::pull`), as a transfer's does. AI head coaches promise too, at their sit-downs, by their recruiting, relationships and the room at his spot against him (`world/folk/ai_promise.rs`, lane P2; see [people.md](people.md), "AI staffs' promises").
 - **What it proves** (`tests/recruit_reach.rs`, on the seat test world): a call is three exchanges at half and one a day, and counts as a contact; a message is one exchange at a quarter; a family calls about a commitment at his spot and opens on it; a call far from his decision is a memo that doesn't stop Continue and goes to your staff a week on, after which they don't call about it again, while one with his decision today and the race inside his bar stops Continue; a sophomore's family waits for June 15 after his sophomore year; a commitment at his spot dated before you took the job is talked through, one on your first day is news; the Inbox's rival offer follows the same class limit and urgency; the official visit ends with your case and a promise; a promise is logged once when he signs and judged (kept, broken when he is moved, lapsed when he never came); AI staffs' calls and sit-downs build cases under the cap. No world was built: the world's own checks run in Full tests, and the lane is on the world rebuild's list.
 
-## The room at his spot, read against him (room read lane RR1)
+## The room at his spot, read against him (room read lanes RR1 and RR2)
 
 Built 2026-12-22 (Cain agreed to the design on 2026-12-19). The design is `docs/design/room-read.md`; the code `world/spot_room.rs`. Every size is proposed, not confirmed.
 
@@ -755,7 +757,14 @@ Built 2026-12-22 (Cain agreed to the design on 2026-12-19). The design is `docs/
   - the hard truth about his place (`pitch::place_shut`: shut);
   - what AI head coaches promise (`folk/ai_promise.rs`, `room`: the same room plus a man for each start they already promised at the spot);
   - a quarterback's rivals on signing day (`RosterView::qb_rivals`).
-- **Not on it yet** (lane RR2): the early race, the race page, the staff's case and signing day's room at his position still read the older reads.
+- **Who stays** (lane RR2): a man counts when he still has a season left the fall the recruit arrives (`left_at`: his eligibility now less the seasons he plays before then), a recruit's class's fall or, for a man in college, the next season not yet counted (`arrival`). Before, he counted when he wasn't out of seasons after the next one, so from 2 January a rising senior read as gone.
+- **His choice reads the same room** (room read lane RR2, items 5, 7 and 8):
+  - *Over his first seasons* (`Room::years`): each man counts by his chance of being ahead times the share of the seasons the recruit weighs that he'll still be there, three for a recruit and his own seasons left for a transfer (`horizon`). A senior ahead of him is one season in his way.
+  - *How sure he is* (`sure`, `felt`): his competitiveness moves his own read by up to 1.5 points either way (`SURE`; 1 to 20, 10.5 none), so an even man is ahead of the surest kid 40 times in 100 and of the least sure 60. Only his own read: the room you could back, belief in a promise and AI staffs' promises read the public room (`room`).
+  - *What it gives* (`open`): the room as he reads it over his seasons, as a fact's size put on the school grades' own scale, 55 to 99 of 100 (`Room::as_grade`), so the term keeps the size the grade had in his appeal and only what it reads changed. It is the playing-time term in every recruit's and transfer's appeal (`recruiting::utility_fit`: `room` × (0.6 + 0.4 × his place on the staff's board)), so the early race, the race page's playing-time part (`six_parts`), the staff's case (`case::backing`), the family-pressure check, a college starter weighing a place elsewhere (`place_appeal`) and your staff's read of why he chose (`lane_help::program_reads`) read it. The school-wide playing-time grade stays only on the school's grades screen. The fact sheet's room point reads the same size (on its own 0 to 1 scale), so what he says and how it moves him are one read.
+  - *Signing day and the portal* (`RosterView`): the public room of every program read once (`read_public`, `from_men`), each commitment joining it as he commits with his public read; its own room term is the room over his seasons as `Room::worth` (1 when he starts, 0 when he plays but doesn't, -1 when he doesn't play) and a quarterback's rivals the same men by their share of his seasons. Before, both read the men's hidden overalls against his own plus 6, and the portal set those overalls against his play. The NIL bids' chance he plays stays the school's read of its own men.
+  - *A man at another school* is read at the level of the school he weighs (`read_for`), so a transfer's play is set against its men at their own level.
+  - Your staff's "Ahead of him" line on his file names the man most likely ahead of him of those still there when he arrives (`lane_frontoffice/pulls.rs`, `ahead_line`), not the room's best stars.
 
 ## Your athletic director's recruiting money (missed feature 5, 2026-11-14)
 
