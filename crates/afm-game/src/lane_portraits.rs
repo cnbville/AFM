@@ -32,6 +32,7 @@ use std::collections::HashSet;
 
 use afm_ai::portraits::{Book, DOLLAR, End, Folder, Job, LIMIT_MOST, PRICE, PicId, RESERVE, SIZE, State, now};
 use afm_ai::{month_now, spend::usd};
+use afm_engine::numbers::money_full;
 use afm_engine::world::looks::{Looks, Photo, PhotoTeam};
 use afm_engine::world::{Person, World, counts};
 use serde_json::{Value, json};
@@ -297,9 +298,9 @@ fn switch(g: &Game, args: &Value) -> Reply {
         if !set.agreed.contains(&key) {
             if args["men"].as_u64() != Some(n as u64) {
                 return Err(format!(
-                    "That is {n} portraits for {}, about ${:.2}. Say yes to that number first.",
+                    "That is {n} portraits for {}, about {}. Say yes to that number first.",
                     team_name(w, t),
-                    usd(n as u64 * PRICE)
+                    money_full(usd(n as u64 * PRICE), 2)
                 ));
             }
             set.agreed.push(key);
@@ -314,10 +315,10 @@ fn switch(g: &Game, args: &Value) -> Reply {
 }
 
 fn limit(g: &Game, args: &Value) -> Reply {
-    let usd = args["usd"].as_f64().filter(|v| v.is_finite() && *v >= 0.0).ok_or("Give the limit in dollars.")?;
-    let nano = (usd * 100.0).round() as u64 * (DOLLAR / 100);
+    let asked = args["usd"].as_f64().filter(|v| v.is_finite() && *v >= 0.0).ok_or("Give the limit in dollars.")?;
+    let nano = (asked * 100.0).round() as u64 * (DOLLAR / 100);
     if nano > LIMIT_MOST {
-        return Err(format!("The limit can be at most ${} a month.", LIMIT_MOST / DOLLAR));
+        return Err(format!("The limit can be at most {} a month.", money_full(usd(LIMIT_MOST), 0)));
     }
     let f = Folder::of(&g.home);
     f.set(&afm_ai::portraits::Settings { limit: nano, ..f.settings() })?;
