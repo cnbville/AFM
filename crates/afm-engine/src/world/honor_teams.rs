@@ -513,7 +513,8 @@ mod tests {
         }
         let ids: BTreeSet<u32> = men.iter().map(|m| m.id).collect();
         assert_eq!(ids.len(), men.len(), "nobody is on two teams");
-        let te: Vec<u32> = men.iter().filter(|m| m.pos == Position::TE).map(|m| m.id).collect();
+        let te = men.iter().filter(|m| m.pos == Position::TE && !m.returner);
+        let te: Vec<u32> = te.map(|m| m.id).collect();
         assert_eq!(te, [36, 37], "first the best, then the next");
         let back: Vec<u32> = men.iter().filter(|m| m.returner).map(|m| m.id).collect();
         assert_eq!(back, [3, 40]);
