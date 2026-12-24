@@ -274,6 +274,10 @@ pub struct PlayRecord {
     /// never written.
     #[serde(skip)]
     pub families: [u8; 2],
+    /// Snapped from under center: the engine check's read of a team's looks
+    /// from week to week (`match_check`, `AFM_GASH`), never written.
+    #[serde(skip)]
+    pub under_center: bool,
     /// A practice drill's rep, not a team snap (`scrimmage::Drill::code`):
     /// 0 a team snap, 1 a 7-on-7, 2 a pass-rush one-on-one, 3 a receiver's
     /// one-on-one. Read when a practice is summed up, never written.
@@ -456,6 +460,7 @@ impl PlayRecord {
             in_man: 0,
             contain: 0,
             families: [0; 2],
+            under_center: false,
             drill: 0,
             contact: Vec::new(),
             moving: false,

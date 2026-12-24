@@ -105,7 +105,13 @@ const HS_READ_ERROR: f64 = 0.06;
 /// Whether a head job at `e` taken today is a summer takeover: a college
 /// head coach leaving between the spring game and fall camp (`take_seat_as`).
 pub fn summer_takeover(w: &World, e: Employer) -> bool {
-    matches!(e, Employer::College(_)) && w.today > w.dates.spring_game && w.today < w.dates.fall_camp
+    matches!(e, Employer::College(_)) && summer(w)
+}
+
+/// Whether the world stands in the college summer, after the spring game
+/// and before fall camp: a summer world's mornings.
+pub fn summer(w: &World) -> bool {
+    w.today > w.dates.spring_game && w.today < w.dates.fall_camp
 }
 
 /// How the man you replace left, for the setup page's file and your first

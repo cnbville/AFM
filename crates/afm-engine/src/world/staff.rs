@@ -34,6 +34,7 @@ pub mod place;
 pub(crate) mod review;
 pub mod roads;
 pub mod side_read;
+pub(crate) mod trees;
 pub(crate) mod trust;
 
 /// The coaches the hiring searches walk (world speed lane): those not
@@ -482,19 +483,8 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     }
     // What he owed the school he left is paid by his new one.
     deals::hired(w, coach, employer, role);
-    // An assistant hired under a head coach joins his tree.
-    let boss = match employer {
-        Employer::College(p) => w.programs[p].head_coach,
-        Employer::Nfl(t) => w.nfl[t].head_coach,
-        Employer::Other(f) => super::pro::other::head_coach(w, f),
-        Employer::HighSchool(_) => None,
-    };
-    if role != Role::HeadCoach
-        && let Some(hc) = boss
-        && w.coaches[coach].mentor.is_none()
-    {
-        w.coaches[coach].mentor = Some(hc);
-    }
+    // An assistant hired under a head coach joins his tree, at every level.
+    trees::joins(w, coach, employer, role);
     // His program's late coaching-change window (minor bug 88) opens five
     // days after his hire. Yours too, kept as your players' window once
     // your seat has moved (`takeover::later_window`): a career's first job
