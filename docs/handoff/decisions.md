@@ -769,6 +769,15 @@ Cain, 2026-12-24, to all four: "agree on all". The design is `docs/design/nfl-gr
 4. You argue your case live in the April meeting, with the one or two men most against it.
 5. The screens are Cain's own Detroit mock-ups as they are ("there should already be mock ups"); only what they don't show gets drawn. Each build lane gets its own thread.
 
+## 64. The coordinator's desk (thread "Design the coordinator's desk", 2026-12-24)
+
+Cain, 2026-12-24, 20:01 UTC, to all four: "yes". The design is `docs/design/coordinator-desk.md`; sizes are proposed, not confirmed.
+
+1. A head coach who calls your side himself keeps the calls when you are his coordinator. You build the plan. Until now a coordinator seat always called its side.
+2. NFL coordinators get the desk in the same build, without recruiting.
+3. College position coaches get it too: their room, numbers and goals, no call sheet.
+4. The screen follows the mock-up (https://claude.ai/artifact/KkuyhU4xZ8V4ecacAqzH75).
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
