@@ -106,6 +106,7 @@ fn only_doctors_who_examined_him_fail_him() {
     assert!(!read.failed.contains(&i) && !read.dnd.contains(&i), "read from the records only");
     w.people[i].cal.combine_invite = true;
     let seen = board(&w);
+    assert!(read.worried.contains(&i) && seen.worried.contains(&i));
     assert!(seen.failed.contains(&i) && seen.dnd.contains(&i), "failed at the combine");
 }
 

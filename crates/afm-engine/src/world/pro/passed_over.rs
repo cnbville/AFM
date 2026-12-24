@@ -46,10 +46,18 @@ fn injuries(p: &Person) -> String {
     let mut ages: Vec<String> =
         p.player.history.iter().filter(|h| h.events.has(E::MajorInjury)).map(|h| h.age.to_string()).collect();
     ages.dedup();
-    match ages.len() {
-        0 => "the injuries on his record".into(),
-        1 => format!("the major injury he had at {}", ages[0]),
-        _ => format!("the major injuries he had at {}", crate::world::legacy::and_list(&ages)),
+    let lasting = p.player.history.iter().any(|h| h.events.has(E::MajorInjury) && h.events.has(E::LostBurst));
+    match (ages.len(), lasting) {
+        (0, _) => "the injuries on his record".into(),
+        (1, false) => format!("the major injury he had at {}", ages[0]),
+        (1, true) => format!("the major injury he had at {}, which never healed right", ages[0]),
+        (_, false) => format!("the major injuries he had at {}", crate::world::legacy::and_list(&ages)),
+        (_, true) => {
+            format!(
+                "the major injuries he had at {}, not all of them healed right",
+                crate::world::legacy::and_list(&ages)
+            )
+        }
     }
 }
 
@@ -66,6 +74,14 @@ pub(crate) fn why(w: &World, boards: &[Board], i: usize, rank: usize) -> Option<
     let mut said = Vec::new();
     if let Some(n) = how_many(failed, teams.len()) {
         said.push(format!("Doctors at {n} failed him on his physical, over {}.", injuries(p)));
+    } else {
+        // Short of failing him, they still cost him places on the boards.
+        let worried = teams.iter().filter(|&&t| boards[t].worried.contains(&i)).count();
+        if worried as f64 >= MOST * teams.len() as f64
+            && let Some(n) = how_many(worried, teams.len())
+        {
+            said.push(format!("Doctors at {n} marked him down over {}.", injuries(p)));
+        }
     }
     if let Some(n) = how_many(character, teams.len()) {
         said.push(format!("The scouts at {n} took him off the board over his character."));

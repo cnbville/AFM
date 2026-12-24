@@ -204,11 +204,11 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 
 ## Why nobody drafted him
 
-- Each board keeps the men its doctors failed and the ones it took off for their character (`scouts.rs`, `Board.failed`, `Board.character`).
-- After the last pick a reason is read off all 32 boards (`world/pro/passed_over.rs`, `why`): doctors at a quarter of the clubs or more ("a number of clubs", "most clubs" from half, "every club"), with his major injuries by age; the scouts at as many clubs over his character; or, for a man in the public's top 200 with neither, grades that sat lower than the public's. It never says a doctor's number.
+- Each board keeps the men its doctors failed, the ones they have a major concern on and the ones it took off for their character (`scouts.rs`, `Board.failed`, `worried`, `character`).
+- After the last pick a reason is read off all 32 boards (`world/pro/passed_over.rs`, `why`): doctors at a quarter of the clubs or more ("a number of clubs", "most clubs" from half, "every club"), with his major injuries by age and whether one never healed right; doctors at half the clubs or more who marked him down over them without failing him; the scouts at as many clubs over his character; or, for a man in the public's top 200 with neither, grades that sat lower than the public's. It never says a doctor's number.
 - It goes in his story ("Nobody drafted him. ...") before what came next, on a first-rounder's slide line too (`note_slide`), and at the head of his page once his football is over (`crates/afm-game/src/lane_core/pages.rs`, `ended`).
 - The head coach of his college gets one letter after the undrafted rush, "Our players nobody drafted": who signed where, whose football is over and why (`passed_over::tell`, through `yours::tell`).
-- Real: the Ravens' general manager says 10 to 15 players a year fail their physical or have other red flags on their board. Before, one injury counted up to three times and never healed: about 25 failed at each club and eight men a class at all 32.
+- Real: the Ravens' general manager says 10 to 15 players a year fail their physical or have other red flags on their board. Before, one injury counted up to three times and never healed: about 25 of the public's top 350 failed at each club and eight men at all 32. The same 2026 draft replayed with the fix (seed 651, stand-in games): 3.8 a club, 9.4 with character, and two men failed by all 32, one after three major injuries and one whose injury never healed right.
 
 ## Rookie contracts
 

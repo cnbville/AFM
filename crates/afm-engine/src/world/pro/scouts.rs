@@ -1963,6 +1963,9 @@ pub struct Board {
     /// off for their character: why they went unpicked (`passed_over`).
     #[serde(default)]
     pub failed: HashSet<usize>,
+    /// The men its doctors have a major concern on, failed or not.
+    #[serde(default)]
+    pub worried: HashSet<usize>,
     #[serde(default)]
     pub character: HashSet<usize>,
 }
@@ -2052,6 +2055,9 @@ fn board_from(
                 // F23: his injury history as the club's doctors read it.
                 let (cost, fail) = medical_cost(w, t, i, x.visited);
                 g -= cost;
+                if cost >= MAJOR_COST {
+                    b.worried.insert(i);
+                }
                 if fail {
                     off = Some("our doctors fail him");
                     b.failed.insert(i);
@@ -2174,6 +2180,9 @@ fn numbers_lean(w: &World, i: usize) -> f64 {
     0.8 * production + 0.6 * youth + 0.5 * speed
 }
 
+/// The least a major medical concern costs, in grade points.
+const MAJOR_COST: f64 = 3.0;
+
 /// F23: what a club's doctors make of a prospect's body and his injury
 /// record, in grade points, and whether he fails their physical. Every
 /// club's doctors examine the combine's invitees (the combine's medicals)
@@ -2203,7 +2212,7 @@ fn medical_cost(w: &World, t: usize, i: usize, visited: bool) -> (f64, bool) {
     if concern >= 2.4 {
         (6.0, examined)
     } else if concern >= 1.4 {
-        (3.0 + 3.0 * (concern - 1.4), false)
+        (MAJOR_COST + 3.0 * (concern - 1.4), false)
     } else if concern >= 0.6 {
         (1.0 + 0.6 * (concern - 0.6), false)
     } else {
