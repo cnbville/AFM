@@ -759,6 +759,16 @@ What comes from the count and what is Claude's (proposed, not confirmed): `docs/
 - An FBS spring game against another school joins the calendar's fixed list as item 16, by a yearly vote from 2028.
 - It is built after Gen 2 (PR 1483) and after the two-period spring practice fix. A snap counts like any scrimmage snap, with no extra growth. Sizes proposed, not confirmed.
 
+## 63. The NFL scouting season (thread "Design the NFL scouting season", 2026-12-24)
+
+Cain, 2026-12-24, to all four: "agree on all". The design is `docs/design/nfl-ground.md`; sizes are proposed, not confirmed.
+
+1. NFL scouting gets its own Ground, laid out like college's: map, weekly meeting, leads, goals.
+2. You always make the pick, also at a club where the GM has the final say (Q1 of 2026-10-10 stands: GM and head coach in one). His line on day one gets corrected.
+3. Your scouting season is judged at the final cuts. The three-year look-back stays.
+4. You argue your case live in the April meeting, with the one or two men most against it.
+5. The screens are Cain's own Detroit mock-ups as they are ("there should already be mock ups"); only what they don't show gets drawn. Each build lane gets its own thread.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
