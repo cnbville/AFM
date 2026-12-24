@@ -246,6 +246,15 @@ pub fn point_words(pt: &Point) -> String {
         _ if pt.kind.is_life() => "at home",
         _ => pt.kind.key(),
     };
+    if pt.kind == Pk::Pay
+        && let Some(m) = pt.get("mate")
+    {
+        return if pt.is("gap", "mate") {
+            format!("his pay (what {m} makes on the same team bothers him)")
+        } else {
+            format!("his pay (he's underpaid, and what {m} makes on the same team bothers him)")
+        };
+    }
     let mut parts: Vec<String> = Vec::new();
     for (h, v) in pt.values() {
         parts.push(format!("{h}: {v}"));

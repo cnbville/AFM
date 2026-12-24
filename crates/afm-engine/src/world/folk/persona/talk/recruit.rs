@@ -557,7 +557,7 @@ pub fn promise_weighed(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> Stri
 /// hold you to.
 fn taken(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> Option<(String, String)> {
     let x = with(w, s)?;
-    let pos = w.people[x.i].player.position;
+    let pos = pitch::promised_spot(w, x.i, p);
     let yours = |k: pledge::Kind| match k {
         pledge::Kind::Usage if son => "how he'd use him".to_string(),
         pledge::Kind::Usage => "how he'd use you".to_string(),
@@ -681,7 +681,7 @@ pub fn willing(w: &World, s: &Scene, r: &Request) -> Option<(Willing, String)> {
         } else {
             // What would get him there, said plainly (items 5 and 8), in
             // place of "he wants to see his other schools through".
-            (Willing::No, path_words(w, s, &x, &standing_offer(w, &x), true).join(" "))
+            (Willing::No, path_words(w, s, &x, &held_offer(w, s, &x), true).join(" "))
         }),
         Request::ShutDown if !committed_here(w, &x) => {
             Some((Willing::No, "He hasn't committed to you: there's nothing to shut down for you.".into()))
@@ -718,6 +718,15 @@ pub fn standing_offer(w: &World, x: &With) -> Offer {
         front_office::college::money_from(w, x.j, x.i)
     };
     Offer { gives: money.filter(|m| *m > 0.0).map(Give::Money).into_iter().collect(), ..Offer::default() }
+}
+
+/// The offer he answers from in this talk: the last one he'd take, still
+/// waiting on your confirm, else the one he holds. Before, a talk that went
+/// on past "I'd take that" forgot it: what he named next was read on the old
+/// offer, and your yes to it put his ask on the table without the money he
+/// had just taken, so he answered with a new ask.
+fn held_offer(w: &World, s: &Scene, x: &With) -> Offer {
+    super::store::open(w, s.id).and_then(|o| o.taken.clone()).unwrap_or_else(|| standing_offer(w, x))
 }
 
 /// Where your offer stands with him today, as your staff reads it (recruit
@@ -911,7 +920,8 @@ pub fn committed_to_you(w: &World, him: Them) -> bool {
 }
 
 /// A yes that waits for a place in your class, in your staff's words: the
-/// class full of commitments, or his position (`college::no_place_for`).
+/// class is full of commitments (`college::no_place_for`). A plan full at
+/// his position never stops one you asked for (`college::commit_ready`).
 fn waits_words(w: &World, j: usize, id: u32, act: &str) -> String {
     let why = front_office::index_of(w, id).and_then(|i| {
         let pos = w.people[i].player.position;
@@ -930,7 +940,8 @@ pub fn commit_on_offer(w: &mut World, him: Them) -> Option<String> {
     } else {
         let j = front_office::program(w)?;
         if !front_office::college::commit_ready(w, j, id) {
-            return front_office::college::race_ready(w, j, id).then(|| waits_words(w, j, id, "commit"));
+            return front_office::college::race_ready(w, j, id)
+                .then(|| format!("{} {}", waits_words(w, j, id, "commit"), front_office::college::FORCE_HINT));
         }
         front_office::college::board_check(w, j, id)
     }
@@ -1034,7 +1045,7 @@ pub fn real(w: &mut World, him: Them, a: &Agreement) -> Vec<String> {
         match g {
             // A promise of his role in the deal goes on his case as the
             // chips' promise does (recruit negotiation: the read counted it).
-            Give::Role(_) | Give::NoRedshirt => out.extend(role_pledge(w, i, transfer, g)),
+            Give::Role(_) | Give::NoRedshirt | Give::Position(_) => out.extend(role_pledge(w, i, transfer, g)),
             Give::Scholarship(Some(b)) => out.push(say(front_office::college::offer(w, *b))),
             Give::StaffJob(_) => out.push("A job for his coach is set on the hiring screen.".into()),
             Give::EarlyEnrol => out.push("Early enrolment is his to choose when he signs.".into()),
@@ -1061,7 +1072,12 @@ pub fn real(w: &mut World, him: Them, a: &Agreement) -> Vec<String> {
 fn role_pledge(w: &mut World, i: usize, transfer: bool, g: &Give) -> Option<String> {
     let id = w.people[i].player.id;
     let start = matches!(g, Give::Role(0));
+    let spot = if let Give::Position(p) = g { crate::positions::Position::ALL.get(*p as usize).copied() } else { None };
     if transfer {
+        // Nothing on a transfer's file holds a position.
+        if spot.is_some() {
+            return None;
+        }
         front_office::portal::promise(w, id, if start { 0 } else { 1 })?;
         return Some(format!(
             "You promised him {}. It's checked once he's yours.",
@@ -1072,11 +1088,12 @@ fn role_pledge(w: &mut World, i: usize, transfer: bool, g: &Give) -> Option<Stri
     let k = match g {
         Give::Role(0) => pledge::Kind::Start,
         Give::NoRedshirt => pledge::Kind::NoRedshirt,
+        Give::Position(_) => pledge::Kind::Position,
         _ => pledge::Kind::Role,
     };
     let ear = crate::world::folk::pulls::deciding_ear(w, i);
-    pledge::make(w, i, j, k, ear)?;
-    let pos = w.people[i].player.position;
+    let pos = spot.unwrap_or(w.people[i].player.position);
+    pledge::make_at(w, i, j, k, pos, ear)?;
     Some(format!("You promised {}. It's checked once he's yours.", k.words(pos)))
 }
 
@@ -1113,12 +1130,12 @@ pub fn turn(w: &World, s: &Scene, reading: &Reading, t: &mut Turn) {
             .iter()
             .any(|a| matches!(a, Act::Question { words, .. } if words.to_lowercase().contains("commit")));
     if asks_path {
-        t.say.released.extend(path_words(w, s, &x, &standing_offer(w, &x), false));
+        t.say.released.extend(path_words(w, s, &x, &held_offer(w, s, &x), false));
         t.path_told = true;
     }
     // What he names goes on the table, so a yes to it is an offer of it.
     if t.counter.is_none() && (asked || asks_path) {
-        t.counter = path_counter(w, s, &x, &standing_offer(w, &x));
+        t.counter = path_counter(w, s, &x, &held_offer(w, s, &x));
     }
     if let Some(o) = took
         && let Some(path) = deals::commit_path(w, him, &o)
@@ -1144,7 +1161,7 @@ pub fn turn(w: &World, s: &Scene, reading: &Reading, t: &mut Turn) {
             t.notes.extend(budget_note(w, s, &x, &o));
         }
     } else if asked || asks_path {
-        t.notes.extend(budget_note(w, s, &x, &standing_offer(w, &x)));
+        t.notes.extend(budget_note(w, s, &x, &held_offer(w, s, &x)));
     }
     t.path_told |= asked;
     for act in &reading.acts {
@@ -1246,7 +1263,7 @@ pub fn apply(w: &mut World, id: u32, t: &Turn, promises: &[PromiseRead], wants: 
         t.claims.iter().filter(|(_, tr)| *tr == claims::Truth::Later).map(|(f, _)| f.clone()).collect();
     let standing = if promises.is_empty() { standing_promise(&x, &facts) } else { None };
     for p in promises.iter().chain(standing.iter()) {
-        if let Some((what, belief)) = pitch::promise_typed(w, &s, &p.kind, p.usage) {
+        if let Some((what, belief)) = pitch::promise_typed(w, &s, p) {
             let words = if belief >= pledge::BELIEVES {
                 "They believe you. It binds you."
             } else {

@@ -314,7 +314,7 @@ async function ppLog() {
   const k = keep("pplog", { topic: "" });
   const l = await api("people_log", { topic: k.topic });
   const seg = stSwitch('aria-label="Topic"', [["", "Everything"], ...l.topics.map((t) => [t, esc(ppCap(t))])], k.topic || "", { act: "pplogtopic" });
-  const rows = l.rows.length ? `<div class="items">${l.rows.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}${e.angle ? `<br><span class="muted small">${rich(e.angle)}</span>` : ""}${e.check ? `<br><span class="tag key">${esc(e.check)}</span>` : ""}</span></div>`).join("")}</div>` : stEmpty("", "Nothing yet.");
+  const rows = l.rows.length ? `<div class="items">${l.rows.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}${e.angle ? `<br><span class="muted small">${rich(e.angle)}</span>` : ""}${e.check ? `<br><span class="tag key">${esc(e.check)}</span>` : ""}</span></div>`).join("")}</div>` : stFiltered("pplog", "Nothing on this topic yet.", [k.topic && esc(ppCap(k.topic))], () => { k.topic = ""; }) || stEmpty("", "Nothing yet.");
   return `<section class="panel"><h2>Everything said <small>the people log</small></h2>${seg}${rows}</section>`;
 }
 
