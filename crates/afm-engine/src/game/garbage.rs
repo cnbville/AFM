@@ -87,9 +87,6 @@ pub struct Habits {
     pub concede: f64,
     /// How often a beaten coach plays it out with his starters.
     pub play_out: f64,
-    /// Ahead with his backups in, how often he goes for it on 4th down
-    /// rather than kick a field goal (a good sport more often).
-    pub fg_go: f64,
 }
 
 pub fn habits(level: Level) -> Habits {
@@ -102,7 +99,6 @@ pub fn habits(level: Level) -> Habits {
             ease: (1.2, 2.4),
             concede: 3.0,
             play_out: 0.35,
-            fg_go: 0.6,
         },
         // The NFL keeps starters longer and rarely pulls the lines; a
         // beaten pro team keeps playing (real NFL, down 28+ after three
@@ -114,7 +110,6 @@ pub fn habits(level: Level) -> Habits {
             ease: (1.4, 2.8),
             concede: 5.2,
             play_out: 0.6,
-            fg_go: 0.25,
         },
         _ => Habits {
             first_quarter: 3,
@@ -123,7 +118,6 @@ pub fn habits(level: Level) -> Habits {
             ease: (1.2, 2.4),
             concede: 3.4,
             play_out: 0.45,
-            fg_go: 0.55,
         },
     }
 }

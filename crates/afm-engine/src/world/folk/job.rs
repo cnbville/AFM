@@ -116,11 +116,10 @@ fn hand_over(w: &mut World, now: Option<Team>, cut: Option<Date>) {
     f.asks.retain(|a| !before(a.date));
     f.cases.retain(|v| !before(v.date));
     if live {
-        // His yes to more staff or recruiting money was for that job, and
-        // its books keep the dead money for the staff you let go there.
+        // His yes to more staff or recruiting money was for that job. The
+        // buyouts of the staff you let go there stay on its books.
         f.staff.recruit_bonus = 0.0;
         f.staff.pool_bonus = 0.0;
-        f.staff.owed.clear();
         // Its room heard those tones.
         f.mine_tones.clear();
     }

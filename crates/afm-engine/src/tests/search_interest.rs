@@ -108,6 +108,29 @@ fn a_head_search_looks_at_the_schools_own_position_coaches() {
     let oc = w.programs[p].oc.expect("a coordinator");
     assert!(staff::at_home(&w, oc, e, 0.0) > staff::at_home(&w, own[0], e, 0.0), "he has run a side");
     assert_eq!(staff::at_home(&w, oc, other, 3.0), 0.0, "an outsider at any other school");
+    assert!(staff::at_home(&w, own[0], other, 3.0) < 0.0, "a man who has only run a room, wherever he works");
+}
+
+#[test]
+fn a_head_search_calls_the_assistants_a_level_up() {
+    let mut w = tiny();
+    let p = by_prestige(&w, Division::D2)[0];
+    let e = Employer::College(p);
+    let year = w.year;
+    for c in 0..w.coaches.len() {
+        if let Some(j) = w.coaches[c].job.as_mut() {
+            j.since = year - 3;
+        }
+    }
+    let job = Opening { employer: e, role: Role::HeadCoach, prestige: employer_prestige(&w, e) };
+    let pool = candidate_pool(&mut w, job, &HashSet::new(), &[]);
+    let at = |c: usize, d: Division| {
+        w.coaches[c].job.is_some_and(|j| {
+            j.role != Role::HeadCoach && matches!(j.employer, Employer::College(q) if w.programs[q].division == d)
+        })
+    };
+    assert!(pool.iter().any(|&c| at(c, Division::FCS)), "an FCS assistant is on a Division II head list");
+    assert!(!pool.iter().any(|&c| at(c, Division::FBS)), "two levels up he isn't");
 }
 
 #[test]

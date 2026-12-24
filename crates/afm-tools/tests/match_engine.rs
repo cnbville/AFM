@@ -121,23 +121,21 @@ fn nfl_games_look_like_the_nfl() {
 #[test]
 fn fbs_games_look_like_fbs() {
     let t = play(Level::FBS, 160, 5);
-    // About 26.5 here, 26 to 28 on two built worlds' FBS teams (2026-12-22).
+    // About 25 here, 24 to 26 on three built worlds' FBS teams (2026-12-23,
+    // docs/match-engine.md, "College runs, sacks and picks").
     within("points per team game", t.points / t.team_games, 18.0, 36.0, 27.0);
     // Known gap: a few points under the real 60.6%.
     within("completion %", t.cmp / t.att, 0.52, 0.67, 0.606);
-    // Lower edge from -2.5 with the new test league (2026-12-22): the
-    // expected completions were fitted on the old one's men, who completed
-    // 1.5 points more, so men like a world's sit about 2 points under them
-    // (-1.9 on 600 games, `xcomp_fit`). Back to -2.5 once `XCOMP` is refitted.
-    within("CPOE, points", 100.0 * (t.cmp - t.x_cmp) / t.att, -4.0, 2.5, 0.0);
+    // Fitted on this league's own throws, as at the NFL above.
+    within("CPOE, points", 100.0 * (t.cmp - t.x_cmp) / t.att, -2.5, 2.5, 0.0);
     // Upper edge raised from 8.6 with the throw's miss lane (2026-12-08):
     // long balls are completed at the real rate by depth, so these rosters
     // throw about 8.4-8.6 yards an attempt, as the NFL test rosters' 8.2-8.6,
     // on throws deeper than real with few throwaways (GAPS.md, "NFL and FBS
     // passing run over real").
     within("yards per attempt", t.pass_yds / t.att, 6.2, 8.8, 7.29);
-    // About 5.6 here, 5.8 to 6.0 on two built worlds' FBS teams
-    // (2026-12-22): over real.
+    // About 5.0 here, 5.2 to 5.3 on three built worlds' FBS teams
+    // (2026-12-23).
     within("yards per carry", t.rush_yds / t.carries.max(1.0), 3.3, 6.2, 5.12);
     // About 0.41 here, as on two built worlds' FBS teams (2026-12-22).
     within("third down conversion", t.third_conv / t.third, 0.29, 0.47, 0.403);

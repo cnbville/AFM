@@ -51,6 +51,11 @@ pub const WAIT_TTL: Duration = Duration::from_secs(900);
 /// know, your job interview, the interview rooms...: `meetings`) when
 /// someone is across.
 pub fn plays(g: &Game, s: &Scene) -> bool {
+    // The reward talk after a season over the bar is a choice between what
+    // he puts on the table, so it plays by its picks (lane PB3).
+    if afm_engine::world::folk::boss::by_picks(s) {
+        return false;
+    }
     if meetings::plays(s.kind) {
         return g.ai.persona_talks && g.world.as_ref().is_some_and(|w| meetings::has_room(w, s));
     }

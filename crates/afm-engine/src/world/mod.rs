@@ -61,6 +61,7 @@ pub mod growth;
 pub mod guide;
 pub mod help;
 pub mod high_school;
+pub mod hs_assistants;
 pub mod hs_playoffs;
 pub(crate) mod hs_staff;
 pub(crate) mod hs_transfer;
@@ -70,6 +71,7 @@ pub mod infractions;
 pub mod kept;
 pub(crate) mod league_rota;
 pub mod league_rules;
+pub mod led;
 pub mod legacy;
 pub mod live_seat;
 pub mod looks;
@@ -1392,6 +1394,10 @@ pub struct World {
     /// ladder of milestones (the program's bar, lane PB1, `bar`).
     #[serde(default)]
     pub bars: bar::Bars,
+    /// The games this season and last that a stand-in led, or a man who left
+    /// his job in season (`led`).
+    #[serde(default)]
+    pub led: Vec<led::Led>,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -2061,6 +2067,7 @@ impl World {
             capital: Default::default(),
             infractions: infractions::Infractions::new(),
             bars: Default::default(),
+            led: Vec::new(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).
