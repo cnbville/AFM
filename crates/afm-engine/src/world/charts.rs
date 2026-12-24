@@ -433,9 +433,11 @@ pub fn pair_chemistry(w: &World, a: usize, b: usize) -> Option<f32> {
 
 /// Whether a college player (a person index) takes a place under his
 /// program's limit this season: the House settlement's designated walk-ons
-/// and a COVID senior's extra year don't.
+/// and a COVID senior's extra year don't, nor a man out for the season.
 pub fn takes_a_place(w: &World, i: usize, whole_roster: bool, season: i32) -> bool {
-    super::recruiting::takes_a_place(&w.people[i], whole_roster, season)
+    let p = &w.people[i];
+    super::recruiting::takes_a_place(p, whole_roster, season)
+        && !p.college.is_some_and(|j| super::counts::out_for_season(w, p, j, whole_roster, season))
 }
 
 /// The order of the coming draft's rounds (clubs by pick, before trades
