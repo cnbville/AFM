@@ -549,6 +549,8 @@ function stToggle(attrs, on, html) {
 // two slots are left out when there is nothing true to say in them.
 function stEmpty(attrs, what, when, go) {
   let way = "";
+  // A desk that is the head coach's is no way on for an assistant (nav.js).
+  if (go && typeof go === "object" && go.screen != null && typeof navShut === "function" && navShut(go.screen)) go = null;
   if (go && typeof go === "object") {
     const a = Object.entries(go.data || {}).map(([k, v]) => ` data-${k}="${stMenuEsc(v)}"`).join("");
     way = go.screen != null

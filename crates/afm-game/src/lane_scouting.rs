@@ -11,6 +11,7 @@ use afm_engine::attributes::{Attr, Category};
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::positions::Position;
 use afm_engine::world::coach::Group;
+use afm_engine::world::folk::Team;
 use afm_engine::world::sandbox::Switch;
 use afm_engine::world::scouting::{
     self as sc, Kind, board, dept, file, hs, lines, live, lookback, predraft, public, readers, social,
@@ -208,6 +209,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "supp_bid" => (|| {
             let pid = id()?;
             let w = game.wm()?;
+            Team::to_run(w, "A bid in the supplemental draft")?;
             let round = num("round").unwrap_or(0) as u32;
             // A bid lands on the draft's day (`sc::supp::day`): none after
             // 2019, and none once this year's has been held.
@@ -1324,6 +1326,7 @@ fn reach_look(w: &mut World, look: &str) -> Result<(), String> {
     if !matches!(readers::seat_staff(w), Some(readers::Staff::Program(_))) {
         return Err("Only a college staff sorts the kids who reach out.".into());
     }
+    Team::to_run(w, "What the staff looks for")?;
     w.scouting.dept.reach_look = if look == "projection" { dept::Look::Projection } else { dept::Look::Now };
     Ok(())
 }
@@ -1393,6 +1396,7 @@ fn assign_targets(w: &World, staff: readers::Staff) -> Vec<Value> {
 }
 
 fn assign(w: &mut World, args: &Value) -> Result<(), String> {
+    Team::to_run(w, "Where the staff works")?;
     let who = args.get("who").and_then(Value::as_u64).ok_or("Missing who.")? as u32;
     let key = args.get("target").and_then(Value::as_str).unwrap_or("");
     // What a state or a group assignment looks for at a college (NR14).
@@ -1422,6 +1426,7 @@ fn assign(w: &mut World, args: &Value) -> Result<(), String> {
 }
 
 fn instruct(w: &mut World, args: &Value) -> Result<(), String> {
+    Team::to_run(w, "What the staff looks for")?;
     let key = args.get("key").and_then(Value::as_str).ok_or("Missing key.")?;
     let on = args.get("on").and_then(Value::as_bool).unwrap_or(true);
     let (_, i) = instruction_choices().into_iter().find(|x| x.0 == key).ok_or("Unknown instruction.")?;
@@ -1589,6 +1594,7 @@ fn undrafted_pool(w: &World) -> f64 {
 
 fn board_move(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let year = public::draft_year(w);
     let grades = board::seat_grades(w);
     if !grades.contains_key(&id) {
@@ -1614,6 +1620,7 @@ fn board_move(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
 
 fn board_dnd(w: &mut World, id: u32, on: bool, why: &str) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let year = public::draft_year(w);
     w.scouting.board.for_year(year);
     let b = &mut w.scouting.board;
@@ -1628,6 +1635,7 @@ fn board_dnd(w: &mut World, id: u32, on: bool, why: &str) -> Result<(), String> 
 
 fn board_pfa(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let year = public::draft_year(w);
     w.scouting.board.for_year(year);
     let on = args.get("on").and_then(Value::as_bool).unwrap_or(true);
@@ -1657,6 +1665,7 @@ fn list_lifted(w: &World, list: u8) -> bool {
 
 fn board_list(w: &mut World, id: u32, list: u8, on: bool) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let list = list.min(3);
     let cap = predraft::list_cap(list, w.year);
     let lifted = list_lifted(w, list);

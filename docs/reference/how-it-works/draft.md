@@ -4,6 +4,8 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 
 The doctors' read of a healed injury, only an examined man failing, and why nobody drafted him (`medical_truth`, `passed_over.rs`) built over main 2762c18 on 2026-12-24, before it merged.
 
+No war room for an assistant over main 93cfc8cc on 2026-12-24, before it merged.
+
 ## Quick answers
 
 - Who picks whom? Each club takes the player with the best value on its own board: board grade + position value + need - a top-of-draft damp (`world/recruiting.rs`, `draft_value`, `draft_step`).
@@ -165,7 +167,7 @@ The doctors' read of a healed injury, only an examined man failing, and why nobo
 
 `world/scouting/live.rs`:
 
-- Opens on draft day when your seat is at an NFL club that holds a pick; AI picks run to your turn (`start`, `advance`).
+- Opens on draft day when you run an NFL club that holds a pick (an assistant's club drafts on its own, `readers::seat_front_office`); AI picks run to your turn (`start`, `advance`).
 - The draft runs three days (the six-part day): round 1 the first night, rounds 2 and 3 the second, 4 to 7 the last day (`world/recruiting.rs`, `night_of`). Each night's picks join their clubs that night, each at its own minute (`draft_night`, `commit_picks`, `pick_stamps`). After a night's last pick your war room waits for the next night while the clock runs on (`LiveDraft.waiting`, `holds`, `open_night`). See [clock.md](clock.md).
 - Pick clock (minutes): 15 in round 1, 10 in round 2 and 5 after until 2007; then 10, 7, 5 for rounds 3-6, 4 in round 7; round 1 is 8 from 2026 (`clock_minutes`). If time runs out the next club in the round jumps in and you pick after it (`timeout`).
 - Your staff's pick: the top of your board order (your moves first, then your director's grades) that the club would take and isn't on your do-not-draft list (`staff_choice`; `world/scouting/board.rs`, `ordered`).

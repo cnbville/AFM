@@ -1,5 +1,7 @@
 # Scouting: how it works today
 
+The department, the board and the pre-draft calls only for the head coach (`readers::seat_front_office`, `Team::to_run`; people.md, "An assistant's powers") over main 93cfc8cc on 2026-12-24, before it merged.
+
 The doctors' read of a healed injury and only an examined man failing (`file.rs`, `medical_truth`, `medical_read`) added over main 2762c18 on 2026-12-24, before it merged.
 
 Your club's pro department walks in with its last year, grades the street and the coming free agents, and the club's coaches keep their read of the men who left (screen gap 10: `scouting/pro.rs`, `readers.rs`, `former`) added over main 8456671 on 2026-12-23, before it merged.

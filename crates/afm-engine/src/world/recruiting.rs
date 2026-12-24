@@ -797,7 +797,8 @@ pub(crate) fn advisory_grades(w: &mut World) {
             }
         }
         for (c, mut ks) in by_school {
-            if Some(c) == seat_prog {
+            // (An assistant's program sends its head coach's names.)
+            if Some(c) == seat_prog && w.runs_program(c) {
                 for k in ks {
                     sent[k] = mine.contains(&w.people[asking[k]].player.id);
                 }
@@ -7132,6 +7133,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let seat_prog = super::scouting::readers::seat_staff(w)
         .and_then(|s| if let super::scouting::readers::Staff::Program(p) = s { Some(p) } else { None });
     let own_mins = w.scouting.own.minimums.clone();
+    let runs = seat_prog.is_some_and(|p| w.runs_program(p));
     // Each staff's class plan per position (fix list 1.1, 1.2, 1.6), on
     // the board's read of the roster (J15).
     let StagePlans { read, sent, signed_by, mut plans } = stage_plans(w, sign_year);
@@ -7156,7 +7158,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let hc_eye = prog.head_coach.map(|c| (coaches[c].evaluation(), coaches[c].id as u64));
             // SK17: the head coach's own hard lines on a listed height or
             // weight (yours, if this is your program).
-            let mins: Vec<super::scouting::own::Minimum> = if seat_prog == Some(prog.id) {
+            let mins: Vec<super::scouting::own::Minimum> = if seat_prog == Some(prog.id) && runs {
                 own_mins.clone()
             } else {
                 prog.head_coach

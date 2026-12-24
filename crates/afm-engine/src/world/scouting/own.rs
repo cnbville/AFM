@@ -20,6 +20,7 @@ use crate::attributes::Attr;
 use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness, Period, Weekday};
 use crate::positions::{Position, overall_for};
 use crate::rng::{Rng, clamp};
+use crate::world::folk::Team;
 use crate::world::pro::scouts::{self, Role, Scout};
 use crate::world::season::{key_normal, key_uniform};
 use crate::world::{Stage, World};
@@ -142,7 +143,7 @@ pub struct Review {
 /// Right after the draft, when scouting contracts end: the review opens
 /// with every scout's look-backs in front of you (SK11).
 pub(crate) fn open_review(w: &mut World) {
-    let Some(t) = w.seat.and_then(|s| s.nfl_team) else { return };
+    let Some(t) = readers::seat_front_office(w) else { return };
     let year = w.year;
     if w.scouting.own.review.as_ref().is_some_and(|r| r.year == year) {
         return;
@@ -168,6 +169,7 @@ pub(crate) fn open_review(w: &mut World) {
 /// Your call on one scout in the review.
 pub fn review_call(w: &mut World, place: u8, call: Call) -> Result<String, String> {
     let t = w.seat.and_then(|s| s.nfl_team).ok_or("Only an NFL club holds a May review.")?;
+    Team::to_run(w, "The scouts' May review")?;
     let r = w.scouting.own.review.as_ref().ok_or("The May review opens after the draft.")?;
     let s = w.clubs[t].scouts.get(place as usize).ok_or("No such scout.")?;
     if call == Call::Promote && s.role == Role::Director {
@@ -199,6 +201,7 @@ pub fn market(w: &World) -> &[Scout] {
 /// a new post (SK7).
 pub fn sign(w: &mut World, k: usize, place: Option<u8>) -> Result<String, String> {
     let t = w.seat.and_then(|s| s.nfl_team).ok_or("Only an NFL club hires scouts.")?;
+    Team::to_run(w, "Signing a scout")?;
     let r = w.scouting.own.review.as_ref().ok_or("Scouts sign after the draft, in the May review.")?;
     if k >= w.scouting.market.len() {
         return Err("He has signed elsewhere.".into());
@@ -506,6 +509,7 @@ pub fn hire_personnel(w: &mut World, key: u64) -> Result<String, String> {
     let Some(Staff::Program(prog)) = readers::seat_staff(w) else {
         return Err("Only a college hires personnel staff.".into());
     };
+    Team::to_run(w, "Hiring for the personnel staff")?;
     let h = personnel_market(w).into_iter().find(|h| h.key == key).ok_or("He has taken another job.")?;
     take_personnel(w, prog);
     let cap = readers::keyed_personnel(w, prog).len().max(1) + 1;
@@ -529,6 +533,7 @@ pub fn let_go_personnel(w: &mut World, post: usize) -> Result<String, String> {
     let Some(Staff::Program(prog)) = readers::seat_staff(w) else {
         return Err("Only a college has personnel staff.".into());
     };
+    Team::to_run(w, "Letting a personnel man go")?;
     take_personnel(w, prog);
     let slot = w.scouting.own.personnel.get_mut(post).ok_or("No such post.")?;
     let h = slot.take().ok_or("That post is empty.")?;
@@ -779,6 +784,9 @@ fn is_head(w: &World) -> bool {
 pub fn go(w: &mut World, id: u32, kind: TripKind, send: Option<u32>) -> Result<String, String> {
     let d = trip_day(w, id, kind)?;
     let you = me(w).ok_or("Start a career first.")?;
+    if send.is_some_and(|s| s != you) {
+        Team::to_run(w, "Sending a man out")?;
+    }
     if w.scouting.own.trips.iter().any(|t| t.date == d && t.sent.is_none() && send.is_none() && !t.done) {
         return Err("You already have a trip that day.".into());
     }
@@ -1950,19 +1958,24 @@ fn hold_meeting(w: &mut World, d: Date, kind: &str) {
     if w.scouting.own.meetings.len() > 12 {
         w.scouting.own.meetings.remove(0);
     }
+    // The board is the head coach's to settle: an assistant hears of it.
+    let run = w.your_role().is_none();
     let text = if n > 0 {
         let who = if n == 1 { "one player".to_string() } else { format!("{n} players") };
-        format!("{kind}: your room splits on {who}. Settle them under Evaluation, Meetings.")
+        let settle =
+            if run { "Settle them under Evaluation, Meetings." } else { "The head coach settles them." };
+        format!("{kind}: your room splits on {who}. {settle}")
     } else {
         format!("{kind}: your room agrees on the top of the board.")
     };
     let ev = Event::new(d, Level::Nfl, CalKind::DraftChoice, Loudness::Small, text).rule("Board meeting");
     let ev = match staff {
-        Staff::Club(t) => ev.team(t).decision(),
-        Staff::Program(p) => Event { level: Level::Recruiting, ..ev }.program(p).decision(),
+        Staff::Club(t) => ev.team(t),
+        Staff::Program(p) => Event { level: Level::Recruiting, ..ev }.program(p),
         _ => ev,
     };
-    w.calendar.post(ev);
+    let mine = run && matches!(staff, Staff::Club(_) | Staff::Program(_));
+    w.calendar.post(if mine { ev.decision() } else { ev });
 }
 
 /// You settle a disagreement (SK16): with the high man, the low man, or
@@ -1973,6 +1986,7 @@ pub fn settle(w: &mut World, meeting: usize, id: u32, side: u8) -> Result<String
         return Err("Side with the high man, the low man, or settle between.".into());
     }
     let staff = readers::seat_staff(w).ok_or("Start a career first.")?;
+    Team::to_run(w, "Settling the board")?;
     let m = w.scouting.own.meetings.get_mut(meeting).ok_or("No such meeting.")?;
     let it = m.items.iter_mut().find(|x| x.id == id).ok_or("He wasn't discussed.")?;
     if it.settled != 0 {
@@ -2140,6 +2154,7 @@ pub fn set_minimum(
     readers::seat_staff(w)
         .filter(|s| !matches!(s, Staff::School(_)))
         .ok_or("Minimums are for an NFL or college staff.")?;
+    Team::to_run(w, "A hard minimum")?;
     let mins = &mut w.scouting.own.minimums;
     mins.retain(|m| !(m.pos == pos && m.measure == measure));
     let Some(v) = value else {
@@ -2274,6 +2289,7 @@ pub fn service_grade(w: &World, s: Service, i: usize) -> Option<f64> {
 /// You choose a service; it takes effect after this draft (SK18).
 pub fn set_service(w: &mut World, s: Service) -> Result<String, String> {
     w.seat.and_then(|x| x.nfl_team).ok_or("Only NFL clubs belong to the services.")?;
+    Team::to_run(w, "The club's scouting service")?;
     w.scouting.own.service_next = Some(s);
     Ok(format!("From after the draft: {}.", s.words()))
 }
@@ -2375,6 +2391,7 @@ pub fn set_openness(w: &mut World, level: u8) -> Result<String, String> {
     let Some(Staff::Program(_)) = readers::seat_staff(w) else {
         return Err("Only a college opens its practices to NFL scouts.".into());
     };
+    Team::to_run(w, "Who watches practice")?;
     let level = level.min(2);
     w.scouting.own.openness = level;
     Ok([
@@ -2388,8 +2405,7 @@ pub fn set_openness(w: &mut World, level: u8) -> Result<String, String> {
 /// How open your practices are moves what a school call sees (SK19):
 /// closed practice hides more, an open film room shows more.
 pub fn openness_factor(w: &World, prog: Option<usize>) -> f64 {
-    let mine = readers::seat_staff(w).and_then(|s| if let Staff::Program(p) = s { Some(p) } else { None });
-    if prog.is_none() || prog != mine {
+    if !prog.is_some_and(|p| w.runs_program(p)) {
         return 1.0;
     }
     match w.scouting.own.openness {
@@ -2447,6 +2463,7 @@ pub fn request_advisory(w: &mut World, id: u32, on: bool) -> Result<String, Stri
     let Some(Staff::Program(prog)) = readers::seat_staff(w) else {
         return Err("Only a college coach sends names to the committee.".into());
     };
+    Team::to_run(w, "Which names go to the committee")?;
     let i = super::place(w, id).ok_or("No such player.")?;
     let p = &w.people[i];
     if p.college != Some(prog) || p.stage != Stage::College {

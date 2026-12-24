@@ -51,6 +51,16 @@ pub fn seat_staff(w: &World) -> Option<Staff> {
     }
 }
 
+/// The NFL club whose department, board and draft are yours to run: none
+/// for an assistant, whose club scouts and drafts like any other
+/// (`folk::Team::run`).
+pub fn seat_front_office(w: &World) -> Option<usize> {
+    match seat_staff(w)? {
+        Staff::Club(t) => Some(t).filter(|_| w.your_role().is_none()),
+        _ => None,
+    }
+}
+
 /// Your own coach's index, if you have a career.
 pub fn you(w: &World) -> Option<usize> {
     w.career.as_ref().map(|c| c.coach)

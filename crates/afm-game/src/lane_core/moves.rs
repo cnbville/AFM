@@ -150,12 +150,16 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
     let p = &w.people[k];
     let id = p.player.id;
     let c = p.pro.as_ref();
+    // The front office's moves are the head coach's (he is the GM).
+    let head = w.seat_head();
     let talk = nfl::talk_open(w, k);
     let words = match talk {
         Ok(nfl::TalkKind::ReSign) => Some("Re-sign him"),
         Ok(nfl::TalkKind::Extension) => Some("Offer an extension"),
         Ok(nfl::TalkKind::FreeAgent) => Some("Make an offer"),
         Ok(nfl::TalkKind::OfferSheet) => Some("Offer sheet"),
+        // Deals are the front office's: an assistant has none to make.
+        Err(_) if !head => None,
         // Your own man always has a deal to talk about, and a man no club
         // holds an offer to get; another club's has neither.
         Err(_) if own => Some(if c.and_then(|c| c.contract.as_ref()).is_some_and(|k| k.last_year() < w.year) {
@@ -169,8 +173,6 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
     if let Some(t) = words {
         out.push(ruled(main(mv("deal", t)), talk));
     }
-    // The front office's moves are the head coach's (he is the GM).
-    let head = w.seat_head();
     if own {
         if let Some(cap) = crate::lane_frontoffice::nfl::cap_moves(w, k).filter(|_| head) {
             let mut v = mv("restructure", "Restructure");
@@ -215,7 +217,7 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
         } else {
             worded(mv("ir", "Place on injured reserve"), reserve::place_words(w, id))
         };
-        if head || v["why"].is_null() {
+        if head {
             out.push(main(v));
         }
         return;
@@ -229,7 +231,10 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
         out.push(ruled(main(v), shut.map_or(Ok(()), Err)));
     }
     // A free agent you can bring in.
-    if p.stage == Stage::Pro && (c.is_some_and(|c| c.team.is_none()) || talk == Ok(nfl::TalkKind::FreeAgent)) {
+    if head
+        && p.stage == Stage::Pro
+        && (c.is_some_and(|c| c.team.is_none()) || talk == Ok(nfl::TalkKind::FreeAgent))
+    {
         out.push(ruled(mv("visit", "Bring him in for a visit"), nfl::visit_rule(w, id)));
     }
     // A prospect of the coming draft: the four pre-draft lists.
@@ -237,7 +242,7 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
     let prospect = p.cal.draft_read.is_some()
         && (p.stage == Stage::Declared
             || (p.stage == Stage::College && dy - p.class_of >= 4 && w.today.parts().1 >= 8));
-    if prospect {
+    if prospect && head {
         for (n, name) in predraft::LIST_NAMES.iter().enumerate() {
             let on = w.scouting.predraft.lists.iter().any(|x| x.0 == id && x.1 as usize == n);
             let mut v = mv(

@@ -64,7 +64,7 @@ fn hold(w: &mut World, d: Date) {
         return;
     }
     let teams = crate::world::franchise::active_teams_in(w, year + 1);
-    let seat = w.seat.and_then(|s| s.nfl_team);
+    let seat = super::readers::seat_front_office(w);
     for i in cands {
         let p = &w.people[i];
         let id = p.player.id;
