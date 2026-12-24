@@ -1669,7 +1669,14 @@ impl Appearance {
             Beard::Full => "a full beard",
             Beard::FullLong => "a long full beard",
         };
-        if patchy { format!("a patchy {}", s.trim_start_matches("a ")) } else { s.to_string() }
+        let s = if patchy { format!("a patchy {}", s.trim_start_matches("a ")) } else { s.to_string() };
+        // the head draws grey hairs in his beard at his share of grey, so the words say them too
+        match self.grey {
+            _ if self.beard == Beard::Clean => s,
+            g if g >= 0.6 => format!("{s} gone grey"),
+            g if g >= 0.1 => format!("{s} flecked with grey"),
+            _ => s,
+        }
     }
 
     /// Marks, ink and small features, each in a few words.

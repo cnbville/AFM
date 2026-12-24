@@ -415,7 +415,7 @@ pub fn call_rule(w: &World, id: u32) -> Result<usize, String> {
             "He isn't in the portal: a call now is tampering. Reach out quietly instead.".into()
         });
     }
-    super::college::no_transfers(w, j)?;
+    super::college::may_transfer(w, i, j)?;
     if let Some(t) = w.front_office.college.portal.iter().find(|t| t.id == id && !t.settled) {
         if t.called == Some(w.today) {
             return Err("You've called him today. Give him a day.".into());

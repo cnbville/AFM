@@ -336,8 +336,8 @@ pub(crate) fn commit_place(w: &World, p: &Person, season: i32) -> Option<usize> 
         return None;
     }
     let (j, _, walk_on) = p.cal.commit?;
-    let recruit =
-        matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || super::front_office::college::is_juco_recruit(p);
+    let recruit = matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
+        || super::front_office::college::is_juco_recruit(&w.programs, p);
     if !recruit || p.college == Some(j) || arrives(w, p) != season {
         return None;
     }
@@ -577,7 +577,7 @@ pub fn in_class(w: &World, p: &Person, j: usize, year: i32) -> Option<(InClass, 
     }
     if let Some(c) = p.cal.commit.filter(|c| c.0 == j) {
         let recruit = matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
-            || super::front_office::college::is_juco_recruit(p);
+            || super::front_office::college::is_juco_recruit(&w.programs, p);
         if recruit && arrives(w, p) == year {
             return Some((InClass::Committed, c.2));
         }
@@ -590,11 +590,11 @@ pub fn in_class(w: &World, p: &Person, j: usize, year: i32) -> Option<(InClass, 
 /// anywhere (a man committed elsewhere can still flip). `board` holds your
 /// own offers out: your board is where they stand, since a signing stage
 /// rewrites a recruit's list of offers.
-fn offer_out(p: &Person, j: usize, board: &HashSet<u32>) -> bool {
+fn offer_out(w: &World, p: &Person, j: usize, board: &HashSet<u32>) -> bool {
     let holds =
         p.cal.offers.contains(&j) || p.cal.early_offers.iter().any(|o| o.0 == j) || board.contains(&p.player.id);
-    let recruit =
-        matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || super::front_office::college::is_juco_recruit(p);
+    let recruit = matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
+        || super::front_office::college::is_juco_recruit(&w.programs, p);
     holds && recruit && p.cal.signed.is_none() && p.cal.commit.is_none_or(|c| c.0 != j)
 }
 
@@ -738,7 +738,7 @@ pub fn class(w: &World, j: usize, year: i32) -> Class {
             let row = if walk_on { &mut c.walk_on[k] } else { &mut c.aid[k] };
             row[at.index()] += 1;
             c.early += usize::from(at == InClass::Signed && p.cal.signed.is_some_and(|s| s.early_enrollee));
-        } else if offer_out(p, j, &board) && arrives(w, p) == year {
+        } else if offer_out(w, p, j, &board) && arrives(w, p) == year {
             c.offers[k] += 1;
         }
     }
@@ -777,7 +777,7 @@ pub fn offers_out(w: &World, j: usize, year: i32) -> Vec<usize> {
     let board = board_offers(w, j);
     let next = next_fall(w);
     w.people_where(|r| offer_row(r, j, &board, year, next))
-        .filter(|(_, p)| offer_out(p, j, &board) && arrives(w, p) == year)
+        .filter(|(_, p)| offer_out(w, p, j, &board) && arrives(w, p) == year)
         .map(|(i, _)| i)
         .collect()
 }

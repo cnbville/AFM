@@ -414,7 +414,11 @@ fn a_foul_on_a_touchdown_is_enforced() {
                 let moved = if !flag {
                     0.0
                 } else if p.why.contains("marked off on the kickoff") {
-                    p.penalties.iter().filter(|f| f.4).map(|f| f.3).fold(0.0, f64::max)
+                    // The other team's foul moves the kick up, the scoring
+                    // team's own (a celebration) back, and both can come on
+                    // one touchdown.
+                    let scored = if p.touchdown { p.offense } else { 1 - p.offense };
+                    p.penalties.iter().filter(|f| f.4).map(|f| if f.1 == scored { -f.3 } else { f.3 }).sum()
                 } else {
                     continue;
                 };
@@ -433,7 +437,7 @@ fn a_foul_on_a_touchdown_is_enforced() {
     let kicks: Vec<(f64, f64)> = played.into_iter().flat_map(|x| x.1).collect();
     let mean = |v: Vec<f64>| v.iter().sum::<f64>() / v.len().max(1) as f64;
     let usual = mean(kicks.iter().filter(|k| k.1 == 0.0).map(|k| k.0).collect());
-    let moved: Vec<(f64, f64)> = kicks.into_iter().filter(|k| k.1 > 0.0).collect();
+    let moved: Vec<(f64, f64)> = kicks.into_iter().filter(|k| k.1 != 0.0).collect();
     assert!(tries > 0 && moved.len() > 2, "tries {tries}, kickoffs {}", moved.len());
     for (from, yards) in &moved {
         assert!((usual - from - yards).abs() < 2.0, "{yards} yards up: {from} against {usual}");
