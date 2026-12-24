@@ -79,7 +79,7 @@ impl Kind {
         match self {
             Kind::Start => "a start in his first season".into(),
             Kind::Role => "a real role in his first season".into(),
-            Kind::Position => format!("that he'd stay at {}", super::claims::words::spot(pos)),
+            Kind::Position => format!("that he'd play {}", super::claims::words::spot(pos)),
             Kind::Early => "an early chance to play".into(),
             Kind::NoRedshirt => "no redshirt year".into(),
             Kind::Usage => "how you'd use him".into(),
@@ -105,7 +105,7 @@ impl Kind {
         match self {
             Kind::Start => "Checked after his fourth game with you: a start, or work with the ones.",
             Kind::Role => "Checked at the end of his first season: 8 games or 3 starts.",
-            Kind::Position => "Checked at the end of his first season: still at his position.",
+            Kind::Position => "Checked at the end of his first season: he plays the position you named.",
             Kind::Early => "Checked after his fourth game with you: he has played.",
             Kind::NoRedshirt => "Checked at the end of his first season: he played past a redshirt.",
             Kind::Usage => "Checked game by game in his first season, from the play log.",
@@ -166,6 +166,13 @@ pub fn parts(w: &World, k: Kind, i: usize, j: usize, ear: Ear) -> super::promise
 /// the listener, what it adds and how far they believe it. Returns (the
 /// pull, the belief), or None when a promise is already on his case.
 pub fn make(w: &mut World, i: usize, j: usize, k: Kind, ear: Ear) -> Option<(f64, f64)> {
+    let pos = w.people[i].player.position;
+    make_at(w, i, j, k, pos, ear)
+}
+
+/// `make` with the position your words named: a promise on where he plays
+/// is about that one, whatever he plays today.
+pub fn make_at(w: &mut World, i: usize, j: usize, k: Kind, pos: Position, ear: Ear) -> Option<(f64, f64)> {
     let p = &w.people[i];
     if case::of(p, j).is_some_and(|c| c.promise != 0) {
         return None;
@@ -173,12 +180,11 @@ pub fn make(w: &mut World, i: usize, j: usize, k: Kind, ear: Ear) -> Option<(f64
     let care = super::claims::group_cares(p, ear)[Group::PlayingTime as usize] as f64;
     let b = belief(w, k, i, j, ear);
     let pull = PULL[k as usize] * care * ADDS[k as usize] * b;
-    let pos = p.player.position as u8;
     let today = w.today;
     let c = case::case_mut(w, i, j);
     c.promise = k as u8 + 1;
     c.pledge = pull as f32;
-    c.pos = pos;
+    c.pos = pos as u8;
     c.promised = today;
     c.belief = b as f32;
     Some((pull, b))
@@ -214,6 +220,15 @@ pub fn make_usage(w: &mut World, i: usize, j: usize, u: super::usage::Usage, ear
 /// The term of a usage promise on his case with school `j`.
 pub fn usage_on(w: &World, id: u32, j: usize) -> Option<super::usage::Usage> {
     w.folk.usage_pledges.iter().find(|x| x.0 == id && x.1 == j).map(|x| x.2)
+}
+
+/// The position the promise on his case with school `j` was made on.
+pub fn spot_on(w: &World, i: usize, j: usize) -> Position {
+    let p = &w.people[i];
+    case::of(p, j)
+        .filter(|c| c.promise != 0)
+        .and_then(|c| Position::ALL.get(c.pos as usize).copied())
+        .unwrap_or(p.player.position)
 }
 
 /// The promise on his case with school `j`, if any.

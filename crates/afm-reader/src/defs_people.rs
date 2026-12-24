@@ -1008,10 +1008,10 @@ pub const RULES: &[Rule] = &[
         title: r#"No FBS roster over the cap"#,
         checked: r#"SELECT COUNT(*) FROM programs WHERE division = 'FBS'"#,
         failures: r#"SELECT 'program', COALESCE(p.real_name, p.fictional_name), NULL, n || ' players count against the limit, ' || json_array_length(p.roster) || ' on the roster' FROM (
-         SELECT p.*, (SELECT COUNT(*) FROM json_each(p.roster) j JOIN people x ON x._row = j.value WHERE NOT (x.walk_on = 1 AND COALESCE(x.designated, 0) = 1)) AS n FROM programs p WHERE p.division = 'FBS') p
+         SELECT p.*, (SELECT COUNT(*) FROM json_each(p.roster) j JOIN people x ON x._row = j.value WHERE COALESCE(x.designated, 0) = 0) AS n FROM programs p WHERE p.division = 'FBS') p
          WHERE n > 105"#,
         needs: W,
-        why: r#"The House settlement's limit (from 2025) is 105 in all. Its designated student-athletes never count against it at any school while they pay their own way (`counts::takes_a_place`): the walk-ons on a 2024-25 roster or in the 2025 class that a school would have had to cut, as many as its 2024-25 roster ran over 105, the best first (`counts::designate`, the stored `designated`). So a roster can carry them above 105 until they leave."#,
+        why: r#"The House settlement's limit (from 2025) is 105 in all. Its designated student-athletes never count against it, at any school, on scholarship or not (`counts::takes_a_place`): the walk-ons on a 2024-25 roster or in the 2025 class that a school would have had to cut, as many as its 2024-25 roster ran over 105, the best first (`counts::designate`, the stored `designated`). So a roster can carry them above 105 until they leave."#,
     },
 ];
 

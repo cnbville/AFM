@@ -682,7 +682,7 @@ fn facts(w: &World, i: usize, today: Date, mine: &Mine) -> Vec<(Cause, Date)> {
         }
     }
     // A close friend gone from the roster (ties::Ties::gone, four weeks).
-    if let Some(g) = w.folk.ties.gone.iter().filter(|g| g.0 == id && g.2 >= 40).max_by_key(|g| g.3)
+    if let Some(g) = w.folk.ties.lost(id).iter().filter(|g| g.2 >= 40).max_by_key(|g| g.3)
         && (0..=28).contains(&age(g.3))
     {
         v.push((Cause::FriendGone, g.3));

@@ -4,6 +4,7 @@
 //! nudges odds and adds texture, and personality decides how much it bites.
 
 use crate::attributes::Attr;
+use crate::calendar::Date;
 use crate::player::Player;
 use crate::rng::{Rng, clamp};
 
@@ -79,6 +80,18 @@ impl Wants {
         self.prestige /= s;
         self
     }
+
+    /// Each want run through `f` with the same want of `other`.
+    fn with(&self, other: &Wants, f: impl Fn(f64, f64) -> f64) -> Wants {
+        Wants {
+            money: f(self.money, other.money),
+            close_to_home: f(self.close_to_home, other.close_to_home),
+            playing_time: f(self.playing_time, other.playing_time),
+            academics: f(self.academics, other.academics),
+            development: f(self.development, other.development),
+            prestige: f(self.prestige, other.prestige),
+        }
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -87,7 +100,9 @@ pub struct Family {
     pub decider: Decider,
     pub parent_style: ParentStyle,
     pub bloodline: Bloodline,
-    /// The decider's priorities, which can differ from the kid's own.
+    /// What the decision weighs: his own priorities and his family's, by
+    /// how much their word counts (`word`). What his family wants itself is
+    /// `family_wants`.
     pub decider_wants: Wants,
     /// His ambition, 1-20 (hidden): an ambitious kid weighs the best path to
     /// the NFL over money (note 13).
@@ -98,6 +113,44 @@ pub struct Family {
     pub older_brother_at: Option<usize>,
     /// Does he want to follow that brother, or make his own name elsewhere?
     pub follows_brother: bool,
+    /// How much his family's word (or the handler's, when one decides)
+    /// counts in his decision, 0 to 1. 0 in a file from before families had
+    /// wishes of their own: they want what he decides on.
+    #[serde(default)]
+    pub word: f32,
+    /// The program a parent played for or went to school at, which the
+    /// family still pulls for (`world::family_say`).
+    #[serde(default)]
+    pub past: Option<u16>,
+}
+
+impl Family {
+    /// What his family wants for him, whatever he wants himself: read back
+    /// out of what the decision weighs, so it takes no room of its own.
+    pub fn family_wants(&self) -> Wants {
+        if self.word <= 0.0 {
+            return self.decider_wants;
+        }
+        let k = self.word as f64;
+        self.own_wants.with(&self.decider_wants, |own, both| (own + (both - own) / k).max(0.0))
+    }
+
+    /// Sets how much his family's word counts; what each side wants stays.
+    pub fn set_word(&mut self, word: f64) {
+        let theirs = self.family_wants();
+        self.settle(&theirs, word);
+    }
+
+    fn settle(&mut self, theirs: &Wants, word: f64) {
+        self.word = word as f32;
+        let k = self.word as f64;
+        self.decider_wants = self.own_wants.with(theirs, |own, fam| own + k * (fam - own));
+    }
+
+    /// Whether his family has wishes of its own.
+    pub fn has_say(&self) -> bool {
+        self.word > 0.0
+    }
 }
 
 /// The six parts of a hidden background (1.1-1.6), plus mental health.
@@ -123,8 +176,83 @@ pub struct Background {
     pub yac_tendency: f64,
     /// A coach or mentor who keeps him busy and out of trouble.
     pub mentor: bool,
+    /// What weighs on him at home, and since when: it pulls him toward home
+    /// while it lasts (`HomeNews::days`), then goes (`folk::life`).
+    #[serde(default)]
+    pub news: HomeNews,
+    #[serde(default)]
+    pub news_on: Date,
     /// Life events so far, in plain words, for character reports.
     pub story: Vec<String>,
+}
+
+/// The hard news from home a player carries (gap 10, 2026-12-23). One at a
+/// time, the one that pulls him home the hardest. Before, recruiting read a
+/// "family crisis" off the words of his last story line, whatever its age:
+/// a parent's job lost at 14 still pulled him at 21, and nothing but a job
+/// or a death ever did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum HomeNews {
+    #[default]
+    None,
+    /// A parent lost a job.
+    JobLoss,
+    /// He lost someone close to him.
+    Death,
+    /// He is homesick where he is.
+    Homesick,
+    /// A parent is seriously ill.
+    ParentIll,
+}
+
+impl HomeNews {
+    /// What it adds to how much being near home matters to him (his six
+    /// wants sum to 1). A death and a lost job as before; a sick parent the
+    /// most, since being there is the point. Proposed, not confirmed.
+    pub fn home_pull(self) -> f64 {
+        match self {
+            HomeNews::None => 0.0,
+            HomeNews::JobLoss | HomeNews::Death => 0.15,
+            HomeNews::Homesick => 0.2,
+            HomeNews::ParentIll => 0.3,
+        }
+    }
+
+    /// What it adds to his family's need of money. A death and a lost job
+    /// as before; an illness costs a home as much. Proposed, not confirmed.
+    pub fn need(self) -> f64 {
+        match self {
+            HomeNews::None | HomeNews::Homesick => 0.0,
+            HomeNews::JobLoss | HomeNews::Death | HomeNews::ParentIll => 0.2,
+        }
+    }
+
+    /// How long it weighs: a year, homesickness a school term and a bit (it
+    /// fades over the first semester in the studies). Proposed, not
+    /// confirmed.
+    pub fn days(self) -> i32 {
+        match self {
+            HomeNews::Homesick => 180,
+            _ => 365,
+        }
+    }
+}
+
+impl Background {
+    /// News from home today. What weighs on him already stays when it pulls
+    /// him harder.
+    pub(crate) fn hear_from_home(&mut self, news: HomeNews, today: Date) {
+        if self.news != news && self.news.home_pull() > news.home_pull() && !self.news_over(today) {
+            return;
+        }
+        self.news = news;
+        self.news_on = today;
+    }
+
+    /// What weighed on him has had its time.
+    pub(crate) fn news_over(&self, today: Date) -> bool {
+        self.news != HomeNews::None && self.news_on.days_to(today) >= self.news.days()
+    }
 }
 
 /// Hardship 0-1 from money and safety.
@@ -206,6 +334,8 @@ pub fn generate_background(seed: BackgroundSeed, rng: &mut Rng) -> (Background, 
         grit: 10.0,
         yac_tendency: 10.0,
         mentor: rng.chance(0.12 + 0.1 * (1.0 - money)),
+        news: HomeNews::None,
+        news_on: Date::default(),
         story: Vec::new(),
     };
     (bg, structure)
@@ -245,37 +375,148 @@ pub fn generate_family(bg: &Background, structure_hint: Option<FamilyStructure>,
         prestige: rng.range(0.1, 0.35),
     }
     .normalized();
-    // A decider other than the kid has his own agenda: money for a struggling
-    // household or a handler, closeness for a protective parent, school for grandparents.
-    let decider_wants = match decider {
-        Decider::Himself => own_wants,
-        Decider::Parent => Wants {
-            money: own_wants.money + 0.25 * (1.0 - bg.money) * rng.next(),
-            close_to_home: own_wants.close_to_home + 0.2 * rng.next(),
-            academics: own_wants.academics + 0.1 * rng.next(),
-            ..own_wants
-        }
-        .normalized(),
-        Decider::Grandparent => Wants {
-            close_to_home: own_wants.close_to_home + 0.25 * rng.next(),
-            academics: own_wants.academics + 0.15 * rng.next(),
-            ..own_wants
-        }
-        .normalized(),
-        Decider::Handler => Wants { money: own_wants.money + 0.45 * rng.next(), ..own_wants }.normalized(),
-    };
+    let wishes = rng.next_u32();
     let ambition = clamp(rng.normal(10.0, 3.5), 1.0, 20.0);
-    Family {
+    let mut family = Family {
         ambition,
         structure,
         decider,
         parent_style,
         bloodline,
-        decider_wants,
+        decider_wants: own_wants,
         own_wants,
         older_brother_at: None,
         follows_brother: rng.chance(0.55),
+        word: 0.0,
+        past: None,
+    };
+    if wishes_on() {
+        own_wishes(bg, &mut family, wishes);
+    } else {
+        close_wishes(bg, &mut family, wishes);
     }
+    family
+}
+
+/// The share of a family's wishes that are its son's too: they live in one
+/// house and talk. The rest is drawn from who they are. Sized with
+/// `family_split` so that families put another of his offers first about as
+/// often as real ones do (36% of college-bound seniors weren't usually in
+/// step with their parents on whether a school fit, Zinch, 600 seniors).
+const SHARED: f64 = 0.1;
+/// How much further a family's first concern stands out from the rest than
+/// its circumstances alone would put it: most families have one or two things
+/// they judge every school by. Proposed, not confirmed.
+const CONCERN: f64 = 1.5;
+/// How much a family's word counts, by who decides: himself, a parent or
+/// grandparent, a handler. Over every boy it averages under a half: students
+/// hold more sway than their parents but not full control (Huntington-Klein,
+/// Economic Inquiry 2018), and 76% of seniors say their parents influenced
+/// them, 18% that they counted most (Niche). Proposed, not confirmed.
+const WORD: [f64; 3] = [0.18, 0.62, 0.5];
+/// A parent who isn't around his football says less. Proposed, not confirmed.
+const WORD_ABSENT: f64 = 0.15;
+
+/// What a family wants for its son, from who they are and what they live
+/// with, and how much their word counts. Each want is its own draw: a
+/// household short of money weighs the money, a boy raised by one parent or
+/// his grandparents is wanted closer, a steady home holds on to him, one with
+/// money (and schooling) weighs the degree, a father who played the road to
+/// the league, a loud one his snaps, one who posts about him the name. Next
+/// to their sons, parents care more for school and less for a team's name
+/// (Broekemier and Seshadri 1999, 395 seniors and their parents). A handler
+/// wants the money, then his client in the league. Sizes proposed, not
+/// confirmed; on average a deciding family adds what it did before (money,
+/// home and school) to its son's wants.
+pub(crate) fn own_wishes(bg: &Background, f: &mut Family, seed: u32) {
+    let mut r = Rng::new(seed);
+    let poor = 1.0 - bg.money;
+    let when = |yes: bool, x: f64| if yes { x } else { 0.0 };
+    let one = f.structure == FamilyStructure::SingleParent;
+    let grand = f.structure == FamilyStructure::Grandparents || f.decider == Decider::Grandparent;
+    let absent = f.parent_style == ParentStyle::Absent;
+    let handler = f.decider == Decider::Handler;
+    let drawn = if handler {
+        Wants {
+            money: r.range(0.3, 0.7),
+            close_to_home: r.range(0.0, 0.06),
+            playing_time: r.range(0.05, 0.2),
+            academics: r.range(0.0, 0.04),
+            development: r.range(0.1, 0.3),
+            prestige: r.range(0.05, 0.2),
+        }
+    } else {
+        Wants {
+            money: r.range(0.02, 0.14) + poor * r.range(0.0, 0.38),
+            close_to_home: 0.36 * r.next().powf(1.2) + 0.08 * bg.home_stability + when(one, 0.03) + when(grand, 0.06)
+                - when(absent, 0.08),
+            playing_time: r.range(0.02, 0.25) + when(f.parent_style == ParentStyle::LoudAtGames, 0.08),
+            academics: r.range(0.0, 0.23) + 0.08 * bg.money + when(grand, 0.03),
+            development: r.range(0.02, 0.25)
+                + match f.bloodline {
+                    Bloodline::None => 0.0,
+                    Bloodline::CollegePlayer => 0.05,
+                    Bloodline::NflPlayer => 0.12,
+                },
+            prestige: r.range(0.0, 0.26) + when(f.parent_style == ParentStyle::SocialMedia, 0.08),
+        }
+    };
+    let drawn = drawn.with(&drawn, |x, _| x.max(0.0).powf(CONCERN)).normalized();
+    let theirs = f.own_wants.with(&drawn, |own, fam| SHARED * own + (1.0 - SHARED) * fam);
+    let at = match f.decider {
+        Decider::Himself => 0,
+        Decider::Parent | Decider::Grandparent => 1,
+        Decider::Handler => 2,
+    };
+    let word = WORD[at] * r.range(0.7, 1.3) + if handler { 0.0 } else { 0.2 * (bg.home_stability - 0.6) }
+        - when(absent && !handler, WORD_ABSENT);
+    f.settle(&theirs, clamp(word, 0.05, 0.95));
+}
+
+/// What his family's word counts once he has left a school it chose and
+/// decides for himself. Proposed, not confirmed.
+pub(crate) const GROWN_WORD: f64 = 0.05;
+
+/// The boy's side of how much his family's word counts: one who takes
+/// coaching and holds on to his own people listens, a proud one goes his own
+/// way. Proposed, not confirmed: a spread of about 0.05.
+pub(crate) fn listens(f: &mut Family, p: &crate::player::Personality) {
+    if !f.has_say() {
+        return;
+    }
+    let by = 0.008 * (p.coachability - 10.0) + 0.008 * (p.traits.loyalty as f64 - 10.0)
+        - 0.008 * (p.traits.ego as f64 - 10.0);
+    f.set_word(clamp(f.word as f64 + by, 0.05, 0.95));
+}
+
+/// The measure's switch (`family_split`): `AFM_FAMILY_WISHES=off` draws a
+/// family's wishes close to its son's, as they were until 23 December 2026.
+pub(crate) fn wishes_on() -> bool {
+    static ON: std::sync::LazyLock<bool> =
+        std::sync::LazyLock::new(|| std::env::var("AFM_FAMILY_WISHES").map_or(true, |v| v != "off"));
+    *ON
+}
+
+fn close_wishes(bg: &Background, f: &mut Family, seed: u32) {
+    let mut r = Rng::new(seed);
+    let own = f.own_wants;
+    f.decider_wants = match f.decider {
+        Decider::Himself => own,
+        Decider::Parent => Wants {
+            money: own.money + 0.25 * (1.0 - bg.money) * r.next(),
+            close_to_home: own.close_to_home + 0.2 * r.next(),
+            academics: own.academics + 0.1 * r.next(),
+            ..own
+        }
+        .normalized(),
+        Decider::Grandparent => Wants {
+            close_to_home: own.close_to_home + 0.25 * r.next(),
+            academics: own.academics + 0.15 * r.next(),
+            ..own
+        }
+        .normalized(),
+        Decider::Handler => Wants { money: own.money + 0.45 * r.next(), ..own }.normalized(),
+    };
 }
 
 /// Applies the background's small, lasting marks to a new 14-year-old.
@@ -388,7 +629,6 @@ pub fn quit_chance(p: &Player, bg: &Background) -> f64 {
 pub enum LifeEvent {
     FamilyMove,
     JobLoss,
-    Death,
     NewBaby,
     MentorStepsIn,
     NilChangesFamilyLife,
@@ -399,7 +639,6 @@ impl LifeEvent {
         match self {
             LifeEvent::FamilyMove => "his family moved",
             LifeEvent::JobLoss => "a parent lost a job",
-            LifeEvent::Death => "a death in the family",
             LifeEvent::NewBaby => "a new baby at home",
             LifeEvent::MentorStepsIn => "a mentor stepped into his life",
             LifeEvent::NilChangesFamilyLife => "NIL money changed his family's life",
@@ -408,7 +647,10 @@ impl LifeEvent {
 }
 
 /// Rolls this year's life event, if any, and applies it. Returns it so the
-/// world can react (a crisis can pull him toward a school near home).
+/// world can react (a lost job can pull him toward a school near home).
+/// Deaths, illness and the rest come week by week at every level
+/// (`folk::life`); the 6.5% a year was theirs too until 2026-12-23, so the
+/// others keep the rates they had.
 pub fn roll_life_event(bg: &mut Background, age: u32, nil_income: f64, rng: &mut Rng) -> Option<LifeEvent> {
     let nil_line = LifeEvent::NilChangesFamilyLife.phrase();
     // It changes a family's life once (trial 1 flag 4).
@@ -418,13 +660,12 @@ pub fn roll_life_event(bg: &mut Background, age: u32, nil_income: f64, rng: &mut
         bg.story.push(format!("At {age}, {}.", LifeEvent::NilChangesFamilyLife.phrase()));
         return Some(LifeEvent::NilChangesFamilyLife);
     }
-    if !rng.chance(0.065) {
+    if !rng.chance(0.0565) {
         return None;
     }
     let ev = rng.weighted(&[
         (LifeEvent::FamilyMove, 0.3),
         (LifeEvent::JobLoss, 0.25 + 0.1 * (1.0 - bg.money)),
-        (LifeEvent::Death, 0.15),
         (LifeEvent::NewBaby, 0.15),
         (LifeEvent::MentorStepsIn, if bg.mentor { 0.0 } else { 0.15 }),
     ]);
@@ -433,10 +674,6 @@ pub fn roll_life_event(bg: &mut Background, age: u32, nil_income: f64, rng: &mut
         LifeEvent::JobLoss => {
             bg.money = clamp(bg.money - rng.range(0.1, 0.25), 0.0, 1.0);
             bg.stability = clamp(bg.stability - rng.range(0.5, 2.0), 1.0, 20.0);
-        }
-        LifeEvent::Death => {
-            bg.stability = clamp(bg.stability - rng.range(1.5, 4.0), 1.0, 20.0);
-            bg.home_stability = clamp(bg.home_stability - 0.1, 0.0, 1.0);
         }
         LifeEvent::NewBaby => bg.money = clamp(bg.money - 0.05, 0.0, 1.0),
         LifeEvent::MentorStepsIn => {

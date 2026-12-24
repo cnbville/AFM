@@ -1384,6 +1384,10 @@ impl YourPart {
 fn your_part(w: &World, c: u32) -> YourPart {
     let x = &w.infractions.cases[c as usize];
     let Some(st) = x.steps.as_ref() else { return YourPart::default() };
+    // Only breaks under you are yours to answer for: a case ruled after you
+    // took the job on your predecessor's staff charges him (`case::decide`).
+    let me = w.career.as_ref().map(|k| k.coach);
+    let under_you = |k: u32| me.is_some() && w.infractions.acts[k as usize].head == me;
     let mut p = YourPart {
         level_one: matches!(st.grade, Some(Grade::LevelI | Grade::Major)),
         // His staff's breaks, when he was their head coach.
@@ -1399,7 +1403,7 @@ fn your_part(w: &World, c: u32) -> YourPart {
                 p.own = true;
             }
         }
-        if case::head_part(w, a) {
+        if under_you(k) && case::head_part(w, a) {
             p.knew = true;
         }
     }
