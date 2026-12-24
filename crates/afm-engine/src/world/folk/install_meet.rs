@@ -150,7 +150,7 @@ fn caller(w: &World, kind: Kind) -> Option<usize> {
 /// Your staff's read of one kind: what its caller would put in, what runs
 /// now, each system's read worth for these men in points a game, and how
 /// far off the read can be.
-fn read(w: &World, kind: Kind) -> Option<systems::Weighed> {
+pub(crate) fn read(w: &World, kind: Kind) -> Option<systems::Weighed> {
     let (level, t) = w.seat_team()?;
     let c = caller(w, kind)?;
     let inst = current(w)?;

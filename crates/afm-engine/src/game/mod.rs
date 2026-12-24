@@ -16,6 +16,7 @@ pub mod flow;
 pub mod fouls;
 pub mod garbage;
 pub mod geom;
+pub mod groups;
 pub mod guess;
 pub mod guide;
 pub mod kicking;
