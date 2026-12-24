@@ -109,13 +109,6 @@ pub(super) fn open(w: &mut World, prog: usize, s: &mut Scene, k: Kind) {
                 "The spring game. {n} recruits in the stands on unofficial visits, {} high school coaches in the suite, and an hour between warmups and kickoff.",
                 coaches.len()
             ));
-            s.pick(
-                SUITE,
-                "Spend the hour in the coaches' suite",
-                "Work the room",
-                "warm",
-                "Standing with the coaches who came",
-            );
         }
         _ => {}
     }
@@ -141,11 +134,20 @@ pub(super) fn open(w: &mut World, prog: usize, s: &mut Scene, k: Kind) {
 }
 
 fn picks(w: &World, prog: usize, s: &mut Scene, k: Kind, st: &State) {
-    s.picks.retain(|p| p.code == SUITE && !st.stops.iter().any(|x| x.0 == "suite"));
+    s.picks.clear();
     // Choosing a tour's rooms (CP20): only the rooms until it's set.
     if let Some(id) = st.at.strip_prefix("tour").and_then(|v| v.parse::<u32>().ok()) {
         tour_picks(w, prog, s, st, id);
         return;
+    }
+    if k == Kind::SpringGame && !st.stops.iter().any(|x| x.0 == "suite") {
+        s.pick(
+            SUITE,
+            "Spend the hour in the coaches' suite",
+            "Work the room",
+            "warm",
+            "Standing with the coaches who came",
+        );
     }
     let sat = st.stops.iter().filter(|x| x.0.starts_with("sit")).count();
     if sat < FAMILIES {
