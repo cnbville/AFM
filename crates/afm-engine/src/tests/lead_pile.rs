@@ -50,6 +50,7 @@ fn lead(kid: u32, since: Date, how: How) -> Lead {
         said: "He can play.".into(),
         height: None,
         forty: None,
+        clock: None,
         claim: Some(1),
         projected: false,
         news: Vec::new(),

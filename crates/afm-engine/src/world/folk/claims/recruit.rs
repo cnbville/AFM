@@ -616,7 +616,16 @@ fn schedule(c: &Ctx, prog: usize) -> Option<Point> {
         pt = pt
             .text("opener", w.program_name(opp))
             .text("opener_day", words::date_words(f.date))
-            .state("opener_at", if f.home == prog { "home" } else { "away" })
+            .state(
+                "opener_at",
+                if f.neutral {
+                    "neutral"
+                } else if f.home == prog {
+                    "home"
+                } else {
+                    "away"
+                },
+            )
             .refer(Ref::Team(Team::College(opp)));
     }
     if let Some((f, m)) = near {

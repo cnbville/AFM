@@ -22,6 +22,7 @@ pub mod money;
 pub mod office;
 pub mod other;
 pub mod owners;
+pub(crate) mod passed_over;
 pub mod pay;
 pub mod role;
 pub mod roles;
@@ -817,7 +818,7 @@ pub fn season_reserve(w: &World, year: i32) -> f64 {
 /// A generated veteran for the league at the start of history: a full
 /// person (name, family, high school and college) with a player at the
 /// rating and age the slot calls for.
-fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed: u32) -> Person {
+pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed: u32) -> Person {
     let mut rng = Rng::new(seed);
     let id = w.next_person;
     w.next_person += 1;
@@ -2963,7 +2964,7 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
                 w.clubs[t].add_dead(year, now.max(0.0), id, DeadWhy::PracticeSquad);
                 w.clubs[t].add_dead(year + 1, later, id, DeadWhy::PracticeSquad);
                 pay::owe(w, i, t, &old, d);
-                let terms = money::Terms::flat(1, pay::squad_season(w));
+                let terms = money::Terms::flat(1, pay::squad_season(w, t));
                 let deal = money::build(t, money::Kind::PracticeSquad, year, &terms);
                 w.people[i].pro.as_mut().unwrap().contract = Some(deal);
             }

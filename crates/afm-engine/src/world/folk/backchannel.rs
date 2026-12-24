@@ -166,13 +166,6 @@ pub(crate) fn bonds(w: &World) -> HashMap<(u32, usize), f64> {
     m
 }
 
-/// Whether a program's head coach sits out today's games (a ghost
-/// transfer's half season, an NCAA case's games: `infractions::back_on`).
-pub fn suspended(w: &World, prog: usize) -> bool {
-    let season = w.dates.season;
-    infractions::suspensions(w, season).iter().any(|s| s.2 == prog && w.today < infractions::back_on(season, s.4))
-}
-
 /// An agent's first word on a player for a club this league year (C19).
 pub(crate) fn first_word(w: &World, i: usize, team: usize) -> bool {
     let id = w.people[i].player.id;
@@ -609,6 +602,9 @@ fn ghost_recorded(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) 
             interim: None,
             games: 6,
             coach: w.career.as_ref().map(|k| k.coach),
+            from: None,
+            served: 0,
+            by: infractions::suspension::By::Ruling,
         },
         Penalty::Fine { dollars: fine, who: None },
     ];
@@ -1473,42 +1469,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if m == 12 && dd == 1 {
         ai_hs_hires(w);
     }
-    // A suspended head coach's games go to his interim.
-    if m == 9 && dd == 1 {
-        let mut standing: Vec<usize> = Vec::new();
-        for (k, n, p, set, _) in infractions::suspensions(w, season) {
-            // A second suspension of his keeps the first one's stand-in.
-            if w.programs[p].sideline.is_none() {
-                // The man you named (lane IF6), if he is still on the staff.
-                let named = set.filter(|&c| {
-                    w.coaches.get(c).and_then(|x| x.job).is_some_and(|j| j.employer == Employer::College(p))
-                });
-                w.programs[p].sideline = named.or_else(|| crate::world::staff::interim(w, p));
-                standing.push(p);
-            }
-            if standing.contains(&p)
-                && let Penalty::Suspension { interim, .. } = &mut w.infractions.cases[k].penalties[n]
-            {
-                *interim = w.programs[p].sideline;
-            }
-        }
-    }
-    // Each suspension ends on its own day; the interim stays while another
-    // still runs.
-    let all = if (9..=11).contains(&m) { infractions::suspensions(w, season) } else { Vec::new() };
-    for &(_, _, p, i, g) in &all {
-        let still = all.iter().any(|x| x.2 == p && infractions::back_on(season, x.4) > d);
-        let prog = &mut w.programs[p];
-        // With no head coach to come back, the stand-in is the interim.
-        if d == infractions::back_on(season, g)
-            && !still
-            && i.is_some()
-            && prog.sideline == i
-            && prog.head_coach.is_some()
-        {
-            prog.sideline = None;
-        }
-    }
+    // A suspended head coach's games go to a stand-in.
+    infractions::suspension::day(w);
     if m == 8 && dd == 1 {
         let b = &mut w.folk.backchannel;
         b.sold.retain(|s| s.label >= season - 1);

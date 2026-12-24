@@ -43,6 +43,15 @@ pub fn a_or_an(word: &str) -> &'static str {
     if vowel { "an" } else { "a" }
 }
 
+/// "a", "a and b", "a, b and c".
+pub fn list(v: &[String]) -> String {
+    match v {
+        [] => String::new(),
+        [one] => one.clone(),
+        [first @ .., last] => format!("{} and {last}", first.join(", ")),
+    }
+}
+
 /// The word with its article: "an EDGE", "a QB", "an 18".
 pub fn with_article(word: &str) -> String {
     format!("{} {word}", a_or_an(word))

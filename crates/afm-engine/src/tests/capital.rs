@@ -306,6 +306,11 @@ fn the_world_plays_the_same_with_the_donors() {
                 for k in SEAT_FOLK {
                     f.as_object_mut().unwrap().remove(*k);
                 }
+                // A ruling that waits names its scene, whose number moves
+                // with the donors' own scenes.
+                for c in f["cases"].as_array_mut().unwrap() {
+                    c.as_object_mut().unwrap().remove("scene");
+                }
                 f
             },
             serde_json::to_value(&w.finance).unwrap(),

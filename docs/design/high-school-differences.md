@@ -135,6 +135,32 @@ Real life is the default in each, so none of them is a question. Sizes are propo
 - My proposal: a design round, "What makes schools of one class differ", on the sources the world doesn't hold: where athletes grow up inside a state (talent hotbeds, from real recruits' hometowns), the program a head coach builds (who comes out and stays, the offseason, the weight room's culture), and how far one program's development parts its boys from another's, each from real data where it exists and measured against the read's 16.7.
 - The engine's part (winners who don't pull away at a big gap) is lane GP1's: it measures high school too, with real winners' 8.3 yards and 0.86 points a play as the mark (`GAPS.md`, "High school scoring is 5.5 short").
 
+### State title runs, traced (2026-12-24)
+
+One high school won 26 of 30 state titles in a built world (the long-run gap read of 2026-12-22, gap 5). Every school's 30 seasons in the worlds on seeds 421, 431 and 451 (352 classes each) were read beside every real champion of 1996 to 2025 in six states (`data/real-world/hs_title_runs.json`, about 51 classes). Nothing was built.
+
+- **It holds.** Schools with 20 titles or more: 18, 7 and 12 in the three worlds, 11 of them with 25 or more. Bishop Gorman, Bishop Hendricken and Liberty (AZ) are among them.
+
+| Per 100 classes, 30 seasons | Real | The three worlds |
+|---|---|---|
+| Schools with 10 titles or more | 29.2 | 28.1 |
+| 15 or more | 7.8 | 9.9 |
+| 20 or more | 1.9 (one school, Alcoa with 20) | 3.5 (5.1, 2.0 and 3.4) |
+| 25 or more | 0 | 1.0 |
+
+- **The cause: a school's standing never moves.** A school's name is set when the world is built (`Chain::start`), and the best boys go to the biggest name (`school_choice.rs`, `hs_transfer.rs`). So the same school leads its class for 30 years.
+
+| A champion wins again after | 1 year | 5 | 12 | 15 |
+|---|---|---|---|---|
+| Real | 28% | 15% | 10% | 8% |
+| The worlds | 15% | 12% | 12-13% | 12-13% |
+
+- **The engine seasons add the most of the two suspects.** The history runs on the stand-in to 2013 and on the engine from 2014. The schools with 20 titles or more win the title in 62% to 69% of the stand-in years and 88% to 90% of the engine years. The engine isn't what is wrong: over 2014 to 2025 schools with 10 of 12 titles are 6.2, 2.8 and 5.7 per 100 classes, real 3.9. A model fitted to the worlds (estimates) puts 20 titles or more at 2.3 per 100 classes with all 30 seasons on the stand-in, 3.4 as built and 6.8 with all 30 on the engine, so a long career would be worse than the history if names stayed fixed.
+- **Tiny classes add about a sixth.** Classes of 25 schools or fewer hold a school with 20 titles or more 5.1% of the time, larger ones 2.9%, all classes 3.5%. Over half of these schools (20 of 37) sit in the larger classes.
+- **The stand-in is too random.** It repeats a champion the next year 11% of the time, the engine 18% to 22%, real 28%. Its game spread (`HS_SPREAD`, 3.5) is about twice the engine's (about 1.7, an estimate). Sharpened alone it would make the long runs worse, so it goes together with names that move in the history.
+- **What a fix should reach (proposed, not confirmed).** Names that move about 3% a year give 0.8 schools with 20 titles or more per 100 classes as built and 2.5 with every season on the engine, and a champion who wins again 15 years on 9% of the time (the model's estimates). Marks: about 2 per 100 classes, none with 25, and 8% at 15 years.
+- **What is left.** Names that move from the first played season are their own lane. The 30 years before it still run on fixed names. Moving them there by plain drift wore down today's real powers (108 of 255 kept, draft PR 1481), so the history's names need to start elsewhere and arrive at today's standings by the start.
+
 ### Order and saves
 
 - HS1 first, since HS2 works on its numbers; then HS2, HS3 and HS4 side by side; HS5 last.

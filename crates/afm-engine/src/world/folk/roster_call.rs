@@ -608,8 +608,12 @@ pub fn calls_by(
             // will fill them again), or the men who return with the class
             // it signed, whichever is more. December's leavers and February's
             // class both count.
-            let now =
-                roster.iter().filter(|&&i| crate::world::recruiting::takes_a_place(&w.people[i], whole, next)).count();
+            let counts = |&&i: &&usize| {
+                let p = &w.people[i];
+                crate::world::counts::takes_a_place(p, whole, next)
+                    && !crate::world::counts::out_for_season(w, p, j, whole, next)
+            };
+            let now = roster.iter().filter(counts).count();
             let signed = match level_marks {
                 Some(lm) => lm.places.get(j).copied().unwrap_or(0),
                 None => crate::world::recruiting::counted_rosters(w, next).get(j).copied().unwrap_or(0),
@@ -1374,46 +1378,52 @@ pub(crate) fn told_goes(seed: u64, id: u32) -> bool {
     key_uniform(seed ^ 0x7011, id as u64) < TOLD_GO
 }
 
-/// Before fall camp: an AI program over its limit trims to it, the men
-/// furthest under their bar first (spec 5).
+/// Fall camp opens: an AI program no rule limits (`under_limit::Rule::Squad`)
+/// trims to the squad its staff plans for. One under a limit may run over it
+/// until the evening before its first game (`under_limit::deadline_day`).
 pub(crate) fn camp_trim(w: &mut World) {
+    use crate::world::under_limit::{Rule, binds};
+    let seat = crate::world::front_office::program(w);
+    let s = w.year;
+    let at: Vec<usize> = (0..w.programs.len())
+        .filter(|&j| Some(j) != seat && w.programs[j].plays(s) && binds(&w.programs[j], s) == Rule::Squad)
+        .collect();
+    ai_trim(w, &at, "to trim the squad before camp");
+}
+
+/// Cuts each of these AI programs to its limit this season by its own
+/// staff's list, in the order yours is made (`under_limit::order`).
+pub(crate) fn ai_trim(w: &mut World, programs: &[usize], why: &str) {
+    use crate::world::counts::places_used;
     if !ai_on() {
         return;
     }
-    // Yours is cut by your word, or by your staff the evening before your
-    // first game (`under_limit`).
-    let seat = crate::world::front_office::program(w);
-    let mut tables: Option<(growth::Table, LevelMarks)> = None;
-    let today = w.today;
     let s = w.year;
-    for j in 0..w.programs.len() {
-        if Some(j) == seat || !w.programs[j].plays(s) {
-            continue;
-        }
-        let n = crate::world::counts::places_used(w, j, s).over();
-        if n == 0 {
-            continue;
-        }
-        let order = {
-            if tables.is_none() {
-                tables = Some((growth::table(w), LevelMarks::of(w)));
-            }
-            let (table, marks) = tables.as_ref().unwrap();
-            let cs = ai_calls(w, j, table, marks);
-            let whole = crate::world::ncaa::whole_roster_limit(&w.programs[j], s);
-            let counts = |i: usize| crate::world::recruiting::takes_a_place(&w.people[i], whole, s);
-            cut_order(&cs).into_iter().map(|c| c.i).filter(|&i| counts(i)).collect::<Vec<_>>()
-        };
+    let over: Vec<(usize, usize)> =
+        programs.iter().map(|&j| (j, places_used(w, j, s).over())).filter(|x| x.1 > 0).collect();
+    if over.is_empty() {
+        return;
+    }
+    let (table, marks) = (growth::table(w), LevelMarks::of(w));
+    let today = w.today;
+    for (j, n) in over {
+        let calls = ai_calls(w, j, &table, &marks);
+        let order = crate::world::under_limit::order(w, j, &places_used(w, j, s), &calls, &|i| ai_read(w, i), &|_| {
+            String::new()
+        });
         let aid_kept = crate::world::ncaa::aid_kept(&w.programs[j], s);
         let school = w.program_name(j).to_string();
-        for i in order.into_iter().take(n) {
+        for i in order.into_iter().take(n).map(|r| r.i) {
             let p = &mut w.people[i];
             p.cal.cut =
                 Some(crate::world::CollegeCut { program: j as u16, date: today, aid_kept: aid_kept && !p.walk_on });
             p.cal.lean_events.push((today, "cut from the team", 1.0));
-            let age = p.row_age();
-            p.note(format!("Cut from {school} at {age}, to reach the roster limit before camp."));
+            let (id, age) = (p.player.id, p.row_age());
+            p.note(format!("Cut from {school} at {age}, {why}."));
             w.programs[j].roster.retain(|&x| x != i);
+            if let Some(cs) = w.college.as_mut() {
+                cs.out.insert(id, "cut from the team");
+            }
         }
     }
 }

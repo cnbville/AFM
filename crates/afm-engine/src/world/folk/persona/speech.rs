@@ -74,7 +74,7 @@ fn age(w: &World, him: Them) -> u32 {
         }
         Them::Coach(c) => w.coaches.get(c).map_or(45, |co| born::age_or(co.born, w.today, co.age)),
         Them::Kin(..) => 45,
-        _ => 50,
+        _ => super::assistant::of(w, him).map_or(50, |a| a.age_on(w.today)),
     }
 }
 

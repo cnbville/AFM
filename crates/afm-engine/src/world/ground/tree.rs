@@ -151,6 +151,7 @@ pub(crate) fn call(w: &mut World, prog: usize, you: usize, who: Who, h: usize, d
                 said: said.clone(),
                 height: Some(nums.0),
                 forty: Some(nums.1),
+                clock: Some(nums.2),
                 claim: Some(s.claim),
                 projected: s.projected,
                 news: Vec::new(),

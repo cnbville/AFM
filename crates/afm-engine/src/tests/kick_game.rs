@@ -5,7 +5,7 @@
 use crate::game::Conditions;
 use crate::game::calling::punt_start;
 use crate::game::flow::fg_make_in;
-use crate::game::kicking::{fg_all_out, fg_reach};
+use crate::game::kicking::{fg_all_out, fg_reach, posts_half};
 use crate::game::synthetic::synthetic_league;
 use crate::player::Level;
 use crate::positions::Position;
@@ -23,11 +23,11 @@ fn the_field_goal_estimate_reads_distance_and_wind() {
         let teams = synthetic_league(level, 2, 7);
         let k = teams[0].players.iter().find(|p| p.position == Position::K).expect("a kicker");
         let calm = Conditions::default();
-        let make: Vec<f64> = [25.0, 40.0, 50.0, 58.0].iter().map(|&d| fg_make_in(k, d, &calm, 0.0)).collect();
+        let make: Vec<f64> = [25.0, 40.0, 50.0, 58.0].iter().map(|&d| fg_make_in(k, d, 0.0, &calm, 0.0)).collect();
         assert!(make.windows(2).all(|w| w[0] > w[1]), "{level:?}: estimate by distance {make:?}");
         let blow = windy(15.0);
-        let into = fg_make_in(k, 50.0, &blow, -1.0);
-        let behind = fg_make_in(k, 50.0, &blow, 1.0);
+        let into = fg_make_in(k, 50.0, 0.0, &blow, -1.0);
+        let behind = fg_make_in(k, 50.0, 0.0, &blow, 1.0);
         assert!(
             into < behind && into < make[2],
             "{level:?}: 50 yards into {into:.3}, calm {:.3}, behind {behind:.3}",
@@ -83,6 +83,60 @@ fn a_kickoff_fair_catch_names_its_catcher_and_is_no_return() {
         assert_eq!(booked, returned);
     }
     assert!(fair > 0, "no kickoff was fair caught in 12 games");
+}
+
+/// A returner fields the punts he can get under, so where a punt lands
+/// decides what comes of it (college kicking, 2026-12-24): college punts end
+/// every way real ones do, a fair share of them never fielded, and college
+/// kickers seldom miss an extra point.
+#[test]
+fn college_kicks_end_every_way_real_ones_do() {
+    use crate::game::{PlayType, quick_game};
+    let teams = synthetic_league(Level::FBS, 32, 23);
+    let (mut punts, mut back, mut fair, mut bounced, mut out, mut tb) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let (mut tries, mut good) = (0.0, 0.0);
+    for g in 0..120u64 {
+        let h = (g as usize * 7) % 32;
+        let a = (g as usize * 11 + 3) % 32;
+        let a = if a == h { (a + 1) % 32 } else { a };
+        let res = quick_game(&teams[h], &teams[a], Level::FBS, 4_600_000 + g);
+        for p in res.stats.plays.iter().filter(|p| !p.nullified && !p.blocked) {
+            if p.kind == PlayType::ExtraPoint {
+                tries += 1.0;
+                good += f64::from(u8::from(p.kick_good));
+            }
+            if p.kind != PlayType::Punt || p.tend.muffed {
+                continue;
+            }
+            punts += 1.0;
+            match () {
+                _ if p.touchback => tb += 1.0,
+                _ if p.fair_catch => fair += 1.0,
+                _ if p.why.contains("out of bounds") => out += 1.0,
+                _ if p.returner.is_some() => back += 1.0,
+                _ => bounced += 1.0,
+            }
+        }
+    }
+    let share = |x: f64| x / punts;
+    // This league's scaled men cover worse than a world's (0.49 come back and
+    // 0.15 are fair caught, against 0.34 and 0.28 on a world's own teams), so
+    // the bands are wide; every punt outside the 10 used to be fielded and
+    // none went out.
+    assert!((0.25..0.6).contains(&share(back)), "{:.3} of punts returned", share(back));
+    assert!((0.08..0.42).contains(&share(fair)), "{:.3} fair caught", share(fair));
+    assert!((0.12..0.4).contains(&share(bounced)), "{:.3} downed", share(bounced));
+    assert!(share(out) > 0.02 && share(tb) > 0.01, "{:.3} out, {:.3} touchbacks", share(out), share(tb));
+    assert!(good / tries > 0.93, "{:.3} of extra points made", good / tries);
+}
+
+/// The posts look narrower from the hash, and the more so the shorter the
+/// kick.
+#[test]
+fn the_hash_takes_some_of_the_posts() {
+    let part = |d: f64| posts_half(d, 6.67) / posts_half(d, 0.0);
+    assert!(part(20.0) < part(35.0) && part(35.0) < part(50.0) && part(50.0) < 1.0);
+    assert!(part(20.0) > 0.85);
 }
 
 /// A muffed punt is a live ball (engine gaps, the muff): the punting team

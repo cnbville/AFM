@@ -627,7 +627,7 @@ fn nfl(w: &World, t: usize, tab: Option<&str>) -> Reply {
             };
             json!({
                 "d": f.when.map_or(format!("Week {}", f.week), day_text),
-                "o": format!("{}{}", if home { "" } else { "at " }, name(o)),
+                "o": format!("{}{}", if home || f.neutral { "" } else { "at " }, name(o)),
                 "t": views::team_brief(w, TeamRef::Nfl(o)),
                 "r": rec(o),
                 "s": words,
@@ -662,7 +662,7 @@ fn nfl(w: &World, t: usize, tab: Option<&str>) -> Reply {
                 "back": back(x),
                 "left": games.iter().take(9).map(|f| {
                     let o = if f.home == x { f.away } else { f.home };
-                    json!({ "w": f.week, "o": format!("{}{}", if f.home == x { "" } else { "at " }, name(o)), "r": rec(o) })
+                    json!({ "w": f.week, "o": format!("{}{}", if f.home == x || f.neutral { "" } else { "at " }, name(o)), "r": rec(o) })
                 }).collect::<Vec<_>>(),
             })
         })

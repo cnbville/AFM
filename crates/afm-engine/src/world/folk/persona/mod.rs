@@ -41,6 +41,7 @@
 
 pub mod after;
 pub mod asks;
+pub mod assistant;
 pub mod deals;
 // Lane N5e, scouting and the draft.
 pub mod draft;
