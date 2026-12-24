@@ -62,6 +62,10 @@
 //!   drivers, this week's movers and alerts on your players, and the next
 //!   opponent's numbers, tendencies, best players and the matchups that
 //!   tilt (lane NB11, items 41 and 33; `yours.rs`);
+//! - `draft_class` (Draft data: `season`, the filters, `boards` or the
+//!   finder's `rules`, `sort`, `cols`, `page`, `csv`): the coming draft's
+//!   whole class with its college numbers, filtered, ranked and paged in the
+//!   game (`draft_class.rs`);
 //! - `prospects` (`level`, `class`, `pos`, `state`) and `prospect_card`
 //!   (`id`): the draft's prospects and a high school class, a college
 //!   prospect's production card and a high schooler's game log, lines,
@@ -90,6 +94,7 @@ mod class_grades;
 mod coaches;
 mod compare;
 mod deep;
+mod draft_class;
 mod drafts;
 mod finder;
 pub(crate) mod glossary;
@@ -136,6 +141,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "career_comps" => careers::career_comps,
         "data_compare" => compare::data_compare,
         "compare_find" => compare::compare_find,
+        "draft_class" => draft_class::read,
         "stat_finder" => finder::stat_finder,
         "stat_finder_stats" => finder::finder_stats,
         "draft_data" => drafts::draft_data,
@@ -161,6 +167,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
 /// and a page read the last save's season for this one's.
 pub(crate) fn forget_kept() {
     deep::forget();
+    draft_class::forget();
     teams::forget();
     trends::forget();
 }

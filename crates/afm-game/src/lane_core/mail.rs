@@ -582,8 +582,15 @@ pub fn after_days(w: &mut World) {
         // Out of work nothing of a team's is written, but the desk still
         // keeps its 30 days and files on from today, so the next job's
         // desk starts the day it starts (sanity check Y1).
+        // The letter that ended the last job is the one thing still written.
+        let last = match w.career.as_ref() {
+            Some(c) => yours::parting(w, &|id| c.desk.has(id)),
+            None => Vec::new(),
+        };
         let today = w.today;
         if let Some(c) = w.career.as_mut() {
+            c.desk.mails.extend(last);
+            c.desk.mails.sort_by_key(|m| (m.date, m.minute));
             if let Some(t) = c.desk.through {
                 c.desk.through = Some(t.max(today.add(-1)));
             }

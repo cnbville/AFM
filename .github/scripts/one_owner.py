@@ -82,6 +82,7 @@ OWNERS = {
     "screens/depth-field.css": ["df-"],
     "screens/depthview.css": ["dvw", "dvw-"],
     "screens/desk.css": ["dk", "dk-"],
+    "screens/draftclass.css": ["dc-"],
     "screens/draftroom.css": ["dr", "dr-"],
     "screens/editor.css": ["edt", "edt-"],
     "screens/evaluate.css": ["ev", "ev-"],

@@ -509,8 +509,8 @@ impl std::ops::DerefMut for Coach {
 }
 
 /// A coach's deal, head coach or assistant (`staff::deals`, the one pay
-/// store): the last season it covers, what it pays a year in 2024 dollars,
-/// the share of the unpaid rest he is owed if he's fired, the share of it
+/// store): the last season it covers, what it pays a year in the
+/// dollars of the year it was struck, the share of the unpaid rest he is owed if he's fired, the share of it
 /// he owes if he leaves early for another job, and whether a new job's pay
 /// comes off what he is owed.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
