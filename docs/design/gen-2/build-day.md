@@ -21,18 +21,28 @@
 
 ### Build and checks
 
-From the repository root with the project's Rust toolchain, Node and the locked dependencies, run the checks separately. The game test generates a small career and uses a disposable home. The browser build below uses a separate game directory. Add a test library world through the game.
+From the repository root with the project's Rust toolchain, Node and the locked dependencies, run the checks separately. The game test generates a small world and uses a disposable home. It simulates 12 initial seasons plus one recorded year. The commands keep a copy of the input in a new temporary directory for the later checks. Use a separate target directory for any other checkout so its build metadata stays independent.
 
 ```sh
 node --check app/ui/pregame.js
 node --check app/ui/screens/training.js
 node tools/gen2-ui-smoke.mjs
+export AFM_GEN2_TEST_DIR="$(mktemp -d)"
 cargo check --locked -p afm-game --lib --tests
 cargo test --locked -p afm-game --lib open_development -- --nocapture --test-threads=1
 cargo test --locked -p afm-engine --lib open_learning -- --nocapture
 cargo test --locked -p afm-engine --lib open_development -- --nocapture --test-threads=1
-AFM_AI_FAKE=1 cargo run --locked -p afm-game --bin afm_play -- 7714 app/ui "$HOME/AFM-Gen2-Review"
+cargo test --locked -p afm-game --lib autosave::tests:: career_save::tests:: files::tests:: setup::tests:: versions::tests:: -- --test-threads=1
+cargo build --locked -p afm-game --bin afm_play
+player="${CARGO_TARGET_DIR:-target}/debug/afm_play"
+world="$AFM_GEN2_TEST_DIR/seed7-04-v2.afmsave"
+python3 tools/gen2-career-smoke.py "$player" --world "$world" --check-stamp
+mkdir -p "$AFM_GEN2_TEST_DIR/review/worlds"
+cp -n "$world" "$AFM_GEN2_TEST_DIR/review/worlds/Gen 2 demo.afmworld"
+AFM_AI_FAKE=1 "$player" 7714 app/ui "$AFM_GEN2_TEST_DIR/review"
 ```
+
+The [desktop command check](../../../tools/gen2-career-smoke.py) uses a separate temporary home and a local stand-in for conversations. With the executable alone it checks the start screen's library command and rejection of an unknown save version. With the generated input it also tests both career modes, weekly replay and both directions of a version mismatch. The timestamp check expects a Git checkout.
 
 Open [the local game](http://127.0.0.1:7714/) while the server is running. Open careers write AFMWORLD version 3. Older clients should refuse those files. Standard worlds continue to write version 2. Keep the review home separate. To go back to standard development, start a separate career with the switch off.
 
@@ -43,6 +53,7 @@ Open [the local game](http://127.0.0.1:7714/) while the server is running. Open 
 | Learning module | **20 passed, 0 failed** with the [production source](../../../crates/afm-engine/src/open_learning.rs) and AFM's real rating storage. The standalone run used the starter manifest, substituting the production module source. This repeats the common suite and adds no new cases to the historical count. |
 | Pro career | **1 passed** on b6545e97. [The command test](../../../crates/afm-game/src/open_development_tests.rs) used a generated 75-player NFL roster. The version 2 input became a version 3 career. Player 37 retained his injury preference after reload. The same change was rejected for player 112 on another team. |
 | College career | Generating a world for the saved Monday, controlled returns and full-year clock check. |
+| Desktop and compatibility | The desktop command check passed without a world. Of 18 existing checks for files, setup and saves, 17 passed on the first Mac build. The code timestamp was missing after sharing a build cache with a source copy outside Git. Checking the separately compiled engine before selecting the final binary. |
 | Engine tests | **5 integration, 20 learning and 68 existing tests passed** in a focused binary. The existing suites cover training (16), growth from reps (16), speed and size (1), development (16) and progression (19). See the [compilation limitation, all positions and repeated injuries](injury-check.md). The 20 common tests are the same cases as above. |
 | Playable build | The Mac game at b6545e97 launched with a separate test library. Five web assets matched the checkout including the position-specific injury menu. Earlier browser navigation on fc756a4a reached New Career and the world picker. |
 
