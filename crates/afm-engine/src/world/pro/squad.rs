@@ -203,6 +203,8 @@ pub(crate) fn poach(w: &mut World, d: Date) -> bool {
             open.push((t, i));
         }
     }
+    // Your owner's squad money: some of your men say no when a club calls.
+    open.retain(|&(from, i)| !crate::world::folk::staffing::squad_stays(w, from, i, d));
     // The best three street players at each spot, by the league's read;
     // each club then reads them its own way.
     let mut street: Vec<Vec<(f64, usize)>> = vec![Vec::new(); crate::positions::POSITION_COUNT];
@@ -455,9 +457,9 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
         return false;
     }
     let weeks_left = ((w.dates.super_bowl.0 - d.0) as f64 / 7.0).clamp(1.0, w.rules.nfl_games as f64 + 1.0);
-    let pay = money::practice_squad_week(year) * weeks_left;
     let mut changed = false;
     for t in super::super::franchise::active_teams_in(w, year) {
+        let pay = crate::world::folk::staffing::squad_week(w, t) * weeks_left;
         if crate::world::front_office::yours(w, t, crate::world::front_office::Duty::PracticeSquad) {
             continue;
         }
@@ -535,7 +537,7 @@ pub(crate) fn sign_cleared(w: &mut World, t: usize, i: usize, d: Date) {
         return;
     }
     let weeks = ((w.dates.super_bowl.0 - d.0) as f64 / 7.0).clamp(1.0, w.rules.nfl_games as f64 + 1.0);
-    let pay = money::practice_squad_week(year) * weeks;
+    let pay = crate::world::folk::staffing::squad_week(w, t) * weeks;
     let deal = money::build(t, money::Kind::PracticeSquad, year, &money::Terms::flat(1, pay));
     let name = super::possessive(w.nfl[t].name);
     let p = &mut w.people[i];

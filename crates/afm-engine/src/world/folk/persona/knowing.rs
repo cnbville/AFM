@@ -986,7 +986,13 @@ fn goals(w: &World, him: Them) -> Vec<Known> {
         v.push(k(Topic::Goals, None, Source::Himself, 20.0, format!("the goals for {season}: {}", goals.join(", "))));
     }
     let t = crate::world::folk::boss::trust(w, team);
-    v.push(k(Topic::Goals, None, Source::Himself, 20.0, crate::world::folk::boss::trust_short(t).to_string()));
+    v.push(k(
+        Topic::Goals,
+        None,
+        Source::Himself,
+        20.0,
+        crate::world::folk::boss::trust_short(t, crate::world::folk::boss::fell(w, team)).to_string(),
+    ));
     v
 }
 
@@ -1035,7 +1041,7 @@ fn boss_view(w: &World, him: Them) -> Vec<Known> {
         None,
         Source::Himself,
         20.0,
-        crate::text::lower(crate::world::folk::boss::trust_short(t)),
+        crate::text::lower(crate::world::folk::boss::trust_short(t, crate::world::folk::boss::fell(w, team))),
     )];
     let (won, lost) = crate::world::folk::facts::record_now(w, team);
     if won + lost > 0 {

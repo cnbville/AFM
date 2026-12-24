@@ -198,11 +198,12 @@ pub fn here(w: &World, start: &Start, from: Moment) -> Vec<String> {
         why.push("The draft is live in your war room.".to_string());
         return why;
     }
-    // Your job, lost or changed on the way: nothing is more yours.
-    if job_of(w) != start.job {
+    let now = w.now();
+    // Your job, lost or changed on the way: nothing is more yours. A job
+    // the world took from you is told by the news itself, just below.
+    if job_of(w) != start.job && !super::yours::stopped_for(w, super::front_office::parting::KEY, from, now) {
         why.push(job_line(w, start));
     }
-    let now = w.now();
     // News big enough to stop for (`world::yours`), told on the way.
     why.extend(super::yours::stops(w, from, now));
     let live = w.live_moment_now();

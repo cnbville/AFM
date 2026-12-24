@@ -206,7 +206,7 @@ pub fn sign_to_squad(w: &mut World, id: u32) -> Result<String, String> {
         return Err(format!("Your squad is full ({size})."));
     }
     let weeks_left = ((w.dates.super_bowl.0 - d.0) as f64 / 7.0).clamp(1.0, w.rules.nfl_games as f64 + 1.0);
-    let pay = money::practice_squad_week(year) * weeks_left;
+    let pay = crate::world::folk::staffing::squad_week(w, t) * weeks_left;
     let deal = money::build(t, money::Kind::PracticeSquad, year, &money::Terms::flat(1, pay));
     let name = pro::possessive(w.nfl[t].name);
     let p = &mut w.people[i];

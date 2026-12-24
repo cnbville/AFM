@@ -132,6 +132,7 @@ mod injury_ruling;
 mod install_meet;
 mod jan1;
 mod job_change;
+mod job_news;
 mod job_people;
 mod kick_game;
 mod kick_read;

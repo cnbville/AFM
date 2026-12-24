@@ -1349,7 +1349,9 @@ fn boss_page(w: &World) -> Value {
                     "tier": bar_goals::tier_words(g.tier),
                     "now": if g.met.is_none() { Some(boss::goal_met(w, team, g.kind, s)) } else { None },
                     "deal": g.deal,
+                    "dealWords": boss::deal_words(w, g, level),
                 })).collect::<Vec<_>>(),
+                "dropped": boss::dropped_goals(w, s).map(|k| upper_first(&k.words(level))).collect::<Vec<_>>(),
             })
         })
         .collect();
@@ -1388,7 +1390,7 @@ fn boss_page(w: &World) -> Value {
         .filter(|&r| r != cast::boss_role(team) && cast::has(w, team, r))
         .map(|r| {
             let c = cast::get(w, CastRef::new(team, r, 0));
-            json!({ "link": c.link(), "title": c.title, "trust": w.folk.mine.trust_of(c.key()).map(boss::trust_short) })
+            json!({ "link": c.link(), "title": c.title, "trust": w.folk.mine.trust_of(c.key()).map(|t| boss::trust_short(t, w.folk.mine.fell(c.key()))) })
         })
         .collect();
     let can = !w.folk.scenes.iter().any(|s| s.kind == Kind::BossMeeting && s.c == 3 && s.date.days_to(w.today) < 30);
@@ -1397,7 +1399,7 @@ fn boss_page(w: &World) -> Value {
         "run": true,
         "boss": cast_json(w, &b),
         "trust": t,
-        "trustWords": boss::trust_words(t, b.she),
+        "trustWords": boss::trust_words(t, boss::fell(w, team), b.she),
         "expectation": w.folk.mine.expectation,
         "goals": goals,
         "asks": asks,

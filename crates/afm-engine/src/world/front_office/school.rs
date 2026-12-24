@@ -1507,8 +1507,8 @@ pub fn goal_progress(g: &Goal, now: u32) -> String {
 }
 
 /// Trust in words: no meter, the way a coach reads his bosses.
-pub fn trust_words(t: f32) -> &'static str {
-    crate::world::folk::boss::trust_short(t)
+pub fn trust_words(t: f32, fell: bool) -> &'static str {
+    crate::world::folk::boss::trust_short(t, fell)
 }
 
 /// The season is judged after your last game (your state's finals): the
@@ -2017,9 +2017,13 @@ mod tests {
 
     #[test]
     fn trust_reads_in_words() {
-        assert_eq!(trust_words(0.8), "Firmly behind you");
-        assert_eq!(trust_words(0.5), "Watching how it goes");
-        assert_eq!(trust_words(0.1), "Wants a change");
+        assert_eq!(trust_words(0.8, false), "Firmly behind you");
+        assert_eq!(trust_words(0.5, false), "Watching how it goes");
+        assert_eq!(trust_words(0.35, true), "Losing patience");
+        assert_eq!(trust_words(0.1, true), "Wants a change");
+        // Someone you just met has no patience to lose yet.
+        assert_eq!(trust_words(0.35, false), "Not sold on you yet");
+        assert_eq!(trust_words(0.1, false), "Has real doubts about you");
     }
 
     #[test]

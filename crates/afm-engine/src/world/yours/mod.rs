@@ -174,6 +174,10 @@ pub struct News {
     /// news' own words).
     #[serde(default)]
     pub letter: Option<Letter>,
+    /// The team its letter comes from, when it isn't the one you have now:
+    /// the school or club that let you go.
+    #[serde(default)]
+    pub team: Option<super::folk::Team>,
 }
 
 impl News {
@@ -190,6 +194,7 @@ impl News {
             rank: 0,
             about: None,
             letter: None,
+            team: None,
         }
     }
 
@@ -281,6 +286,14 @@ pub fn stops(w: &World, from: Moment, to: Moment) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Whether news whose key starts with `prefix` stopped the clock after
+/// `from` up to `to`.
+pub fn stopped_for(w: &World, prefix: &str, from: Moment, to: Moment) -> bool {
+    w.career
+        .as_ref()
+        .is_some_and(|c| c.yours.between(from, to).any(|n| n.weight == Weight::Stop && n.key.starts_with(prefix)))
+}
+
 /// The news that brings a letter, told by now: the game writes each once
 /// (its id comes from the key).
 pub fn letters(w: &World) -> Vec<&News> {
@@ -312,6 +325,7 @@ mod tests {
             rank: 0,
             about: None,
             letter: None,
+            team: None,
         }
     }
 

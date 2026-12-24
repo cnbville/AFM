@@ -11,6 +11,7 @@
 use afm_engine::calendar::data::{GradeCheck, hs_calendar};
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
+use afm_engine::world::folk::boss;
 use afm_engine::world::front_office::school::{self, PROJECTS, SchoolPerson, Squad, WANTS};
 use afm_engine::world::front_office::{Duty, Owner, dollars, index_of};
 use afm_engine::world::hs_year::HsStat;
@@ -149,7 +150,7 @@ fn person(w: &World, key: &str, p: &SchoolPerson) -> Value {
         "key": key, "name": p.name, "title": p.title, "age": p.age,
         "since": p.since, "years": (w.year - p.since).max(0), "about": p.about,
         "wants": wants_words(p), "patience": patience_words(p.patience),
-        "trust": school::trust_words(school::trust_of(w, p)), "child": child, "she": p.she,
+        "trust": school::trust_words(school::trust_of(w, p), w.folk.mine.fell(p.cast)), "child": child, "she": p.she,
         "tok": tok,
     })
 }
@@ -166,15 +167,24 @@ fn office(w: &World) -> Result<Value, String> {
             let (prog, ok) = school::principal_goal_now(w, h, g);
             let mut text = g.kind.words(afm_engine::calendar::Level::HighSchool);
             text[..1].make_ascii_uppercase();
+            let (word, why) = boss::deal_words(w, g, afm_engine::calendar::Level::HighSchool);
+            let deal = if word == "As set" { String::new() } else { format!("{word}. {why}") };
             json!({
                 "text": text, "by": format!("{}, principal", d.principal.name),
                 "prog": prog, "on_track": ok, "met": g.met,
                 "stretch": g.tier > 0,
                 "tier": afm_engine::world::folk::bar_goals::tier_words(g.tier),
-                "deal": match g.deal { d if d < 0 => "you argued it down", 0 => "", _ => "you raised it" },
+                "deal": deal,
             })
         })
         .collect();
+    goals.extend(boss::dropped_goals(w, season).map(|k| {
+        let words = k.words(afm_engine::calendar::Level::HighSchool);
+        json!({
+            "text": upper_first(&words), "by": format!("{}, principal", d.principal.name),
+            "prog": "", "on_track": true, "met": null, "dropped": true, "deal": "dropped when you asked for time",
+        })
+    }));
     goals.extend(d.goals.iter().filter(|_| d.goals_year == season || set.is_empty()).map(|g| {
         let (now, ok) = school::goal_now(w, h, g);
         let by = match g.by {

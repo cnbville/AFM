@@ -2899,7 +2899,7 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
                 w.clubs[t].add_dead(year, now.max(0.0), id, DeadWhy::PracticeSquad);
                 w.clubs[t].add_dead(year + 1, later, id, DeadWhy::PracticeSquad);
                 let weeks = w.rules.nfl_games as f64 + 1.0;
-                let pay = money::practice_squad_week(year) * weeks;
+                let pay = super::folk::staffing::squad_week(w, t) * weeks;
                 let deal = money::build(t, money::Kind::PracticeSquad, year, &money::Terms::flat(1, pay));
                 w.people[i].pro.as_mut().unwrap().contract = Some(deal);
             }
