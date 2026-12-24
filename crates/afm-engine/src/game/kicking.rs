@@ -2240,7 +2240,7 @@ const RUSH_TURN: f64 = 0.8;
 /// past the returner, and the blocker goes back to walling off.
 fn block_man(sim: &mut Sim, i: usize, d: usize, cp: V2) -> bool {
     let (me, dp) = (sim.agents[i].pos, sim.agents[d].pos);
-    if !sim.agents[d].up(sim.t) || sim.agents[d].engaged.is_some() || dp.x < cp.x - 1.0 {
+    if !sim.blockable(d) || sim.agents[d].engaged.is_some() || dp.x < cp.x - 1.0 {
         return false;
     }
     if sim.closest(i, d) < 1.3 && sim.lands_block(i, d, cp) {
