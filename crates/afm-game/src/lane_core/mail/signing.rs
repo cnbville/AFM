@@ -7,10 +7,10 @@
 //! program's class score (`Program::class_scores`).
 
 use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness};
-use afm_engine::world::counts;
 use afm_engine::world::data::Division;
 use afm_engine::world::front_office::college as desk;
 use afm_engine::world::{Stage, World};
+use afm_engine::world::{class_rank, counts};
 
 use super::super::people::Job;
 use super::{PLAYERS, Pen, RECRUITING};
@@ -56,25 +56,13 @@ fn sign_year(d: Date) -> i32 {
 }
 
 /// Where the services place your program's class (FBS only, as they rank),
-/// by the engine's own order: score, then program number.
-fn rank(w: &World, pi: usize, year: i32) -> Option<(usize, usize)> {
+/// as the day's line ranked it.
+fn rank(w: &World, pi: usize, year: i32) -> Option<(u32, usize)> {
     if w.programs[pi].division != Division::FBS {
         return None;
     }
-    let score = |j: usize| w.programs[j].class_scores.iter().rev().find(|x| x.0 == year).map(|x| x.1);
-    let mine = score(pi)?;
-    let (mut better, mut of) = (0, 0);
-    for (j, p) in w.programs.iter().enumerate() {
-        if p.division != Division::FBS {
-            continue;
-        }
-        let Some(s) = score(j) else { continue };
-        of += 1;
-        if s > mine || (s == mine && j < pi) {
-            better += 1;
-        }
-    }
-    Some((better + 1, of))
+    let p = class_rank::place(w, &class_rank::kept(w, year), pi);
+    p.rank.map(|r| (r, p.of))
 }
 
 /// A college class's places on scholarship: committed or signed to us, and
@@ -132,8 +120,8 @@ pub(super) fn notice(pen: &mut Pen, d: Date, day: Day, ranked: Option<&str>) {
             // keeps it only while its day is fresh.
             let fresh = day == Day::SigningDay || w.today <= d.add(1);
             if let (true, Some(line), Some((r, of))) = (fresh, ranked, rank(w, pi, year)) {
-                subject = format!("{subject}: our class ranks {}", ordinal(r as u32));
-                body.push(format!("The services rank our class {} of {of} FBS classes.", ordinal(r as u32)));
+                subject = format!("{subject}: our class ranks {}", ordinal(r));
+                body.push(format!("The services rank our class {} of {of} FBS classes.", ordinal(r)));
                 body.push(line.to_string());
             }
         }

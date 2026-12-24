@@ -33,6 +33,7 @@ mod check_in;
 mod claims;
 mod class_label;
 mod class_places;
+mod class_rank;
 mod climb;
 mod coach_fire;
 mod coach_life;

@@ -1315,18 +1315,11 @@ fn reward_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
 }
 
 /// A program's recruiting class's place in its conference in a season
-/// (1 the best), from the classes' scores; None when it signed none.
+/// (1 the best), as the services left it on its signing day; None when it
+/// signed none.
 pub fn class_rank(w: &World, p: usize, season: i32) -> Option<u32> {
-    let conf = &w.programs[p].conference;
-    let mut scores: Vec<(usize, f64)> = w
-        .programs
-        .iter()
-        .enumerate()
-        .filter(|(_, q)| &q.conference == conf)
-        .filter_map(|(k, q)| q.class_scores.iter().find(|x| x.0 == season).map(|x| (k, x.1)))
-        .collect();
-    scores.sort_by(|a, b| b.1.total_cmp(&a.1));
-    scores.iter().position(|x| x.0 == p).map(|r| r as u32 + 1)
+    use crate::world::class_rank;
+    class_rank::place(w, &class_rank::kept(w, season), p).conf_rank
 }
 
 /// Whether a goal is met in a season: its reading on the day it is asked
