@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1242", date: "24 Dec", title: "Show the injury in surgery decisions and the trainer's report and 7 more",
+    notes: [
+      "Each college league now plays by its real rules of the year, from the number of league games to who plays for the title. Follow your own division race on the standings page.",
+      "The ACC moves to nine league games in 2026, with five schools playing eight that first year, as in real life.",
+      "Division winners meet in the title game for as long as the league had divisions. After that the top two go.",
+      "Ties are settled by each league's own steps, so the right team gets the title game spot.",
+      "Standings, your schedule and the title odds all show the same race, division by division where a league still has them.",
+      "Smaller college leagues play their real number of league games too.",
+    ],
+  },
+  {
     v: "0.2.1240", date: "24 Dec", title: "Pro scouts grade the street, and the club's film passes to the new coach and 59 more",
     notes: [
       "Quarterbacks no longer force the ball to your star on a sideline route when a two-deep zone has it covered. They read out the play instead.",

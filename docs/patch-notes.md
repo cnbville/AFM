@@ -8,6 +8,58 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1242 (24 Dec, shipped): every league by its own rules (PR #1464), make NFL final cuts like real (PR #1438), run your NFL roster in season (PR #1446), and 5 more
+**TLDR:** 8 changes ship together. Each college league now plays by its real rules of the year, from the number of league games to who plays for the title. Follow your own division race on the standings page. NFL clubs now shape their own 53 at the final cuts, so rosters differ by club and drafted rookies stick like they do in real life. Plus 6 more below.
+- Every league by its own rules (PR #1464): Each college league now plays by its real rules of the year, from the number of league games to who plays for the title. Follow your own division race on the standings page.
+- The ACC moves to nine league games in 2026, with five schools playing eight that first year, as in real life. (PR #1464)
+- Division winners meet in the title game for as long as the league had divisions. After that the top two go. (PR #1464)
+- Ties are settled by each league's own steps, so the right team gets the title game spot. (PR #1464)
+- Standings, your schedule and the title odds all show the same race, division by division where a league still has them. (PR #1464)
+- Smaller college leagues play their real number of league games too. (PR #1464)
+- Make NFL final cuts like real (PR #1438): NFL clubs now shape their own 53 at the final cuts, so rosters differ by club and drafted rookies stick like they do in real life.
+- Each club keeps a different number of players at each position, depending on who is good enough. (PR #1438)
+- Late-round picks get the patience real clubs give them, and fewer undrafted rookies make the 53. (PR #1438)
+- A player cut for the practice squad must clear waivers first, so other clubs can claim him. (PR #1438)
+- Clubs no longer keep a weak player at a thin position while cutting a better one at a deep position. (PR #1438)
+- Run your NFL roster in season (PR #1446): Once the final cuts are made, Roster moves becomes your in-season roster. You release a player, send him to the practice squad or put him on injured reserve today, and see what it costs before you confirm.
+- Every player on the 53 shows his dead money this year and next, what a release saves, and whether he leaves by waivers or as a free agent. (PR #1446)
+- Send a player to your practice squad in one step: if no club claims him off waivers, he signs back the next morning. (PR #1446)
+- A new Injured reserve tab shows who can come back, when, and how many returns you have left. (PR #1446)
+- A hurt player you release is now owed an injury settlement, shown before you confirm. (PR #1446)
+- Cutting a player in September no longer waits for next year's cutdown. (PR #1446)
+- Fill NFL injured reserve like real (PR #1473): NFL injured reserve now fills up like the real thing, so depth and the injured list matter from week 1 to week 18.
+- More players get seriously hurt in training camp, as in real life. (PR #1473)
+- A serious injury is either a month or two or the whole season, so fewer players come back late. (PR #1473)
+- A player you cut while he is badly hurt goes back on your injured list for the year. (PR #1473)
+- Clubs out of the playoff race shut down players who won't be fit again before the season ends. (PR #1473)
+- Clubs no longer put a player on the list for a one-week injury; they call up practice squad players first. (PR #1473)
+- Price top draft picks like real (PR #1454): Moving up in the draft now costs what it costs real clubs. A top pick takes a real haul, so the teams at the top mostly keep their pick.
+- Clubs pay the price real draft trades go for, at the top of the draft as in the middle. (PR #1454)
+- A trade can now hold several picks: this year's, next year's and the year after's. (PR #1454)
+- When two clubs want the same player, they bid against each other and the price goes up. (PR #1454)
+- The calls you get on your pick, and what you're asked to move up, follow the same prices. (PR #1454)
+- There are fewer first-round trades: about four or five a draft instead of ten. (PR #1454)
+- Projections and mock drafts value positions like the clubs' boards (PR #1456): Mock drafts and projected rounds now value positions the way NFL clubs do. Use them to judge where your prospect or your draft target will really go.
+- Projected rounds, big boards and mock drafts agree with how clubs build their boards. (PR #1456)
+- Mocks show corners and quarterbacks where clubs take them, and fewer tackles. (PR #1456)
+- Mocks know about traded picks and pick for the club that owns them. (PR #1456)
+- Your staff's odds that a man is still there at your pick count what his position is worth. (PR #1456)
+- Analysts still miss, as real ones do. (PR #1456)
+- Resting starters and trying young quarterbacks (PR #1407): The last week of an NFL season now plays like the real one. When your seed is locked you choose who sits, and beaten teams give their young quarterback a look.
+- Teams with nothing left to play for hold regulars back in the last week, some of them everyone, some of them nobody, by their head coach. (PR #1407)
+- Your coordinator tells you what the last game can still change and who he would sit. You can take his list, give everyone a series or two, or play to win. (PR #1407)
+- The week's plan has a list where you set each man: he sits, plays a series or two, or plays as usual. (PR #1407)
+- The betting line moves when a team rests its starters, and the news says so. (PR #1407)
+- A team out of the race may hand the job to its young quarterback, and your staff will suggest it to you. (PR #1407)
+- Show the injury in surgery decisions and the trainer's report (PR #1431): Injury decisions now tell you what you're deciding. The trainer names the injury and shows how long each choice keeps him out and how risky his return is.
+- The second-opinion meeting names the injury, his position and who starts while he's out. (PR #1431)
+- A table shows each choice's time out, day back and the chance the injury comes back. (PR #1431)
+- The choices are called by what they do: Second opinion, Our doctors' plan, Back early. (PR #1431)
+- At a college or high school, sending him to a specialist or rushing him back now really changes when he returns. (PR #1431)
+- The trainer's report on a new job lists who is actually hurt today and when each man is back. (PR #1431)
+- Look at: the standings page and your schedule in a league with divisions, such as the Sun Belt. (PR #1464) your rival clubs' rosters after the final cuts, and the waiver wire on cut day. (PR #1438) Front office, Roster moves, during the season. (PR #1446)
+- Docs and tooling merged too, no game change: Quick check: engine unit tests on their own machine, a memory fence, fewer slots (PR #1442); Prove one seed builds one full world, with a check anyone can rerun (PR #1455).
+
 ## 0.2.1240 (24 Dec, shipped): keep the matchup look off a deep route over a cloud corner, so passers stop forcing it into Cover 2's half safety (PR #1360), your camp draws by your name (PR #1369), find decimals added up in a random order before they split a seed (PR #1368), and 62 more
 **TLDR:** 65 changes ship together. Quarterbacks no longer force the ball to your star on a sideline route when a two-deep zone has it covered. They read out the play instead. Your June camp now fills up by your name: the bigger you get, the more kids come, and from further away. Look for the unknown kid who shows up and runs. Plus 63 more below.
 - Keep the matchup look off a deep route over a cloud corner, so passers stop forcing it into Cover 2's half safety (PR #1360): Quarterbacks no longer force the ball to your star on a sideline route when a two-deep zone has it covered. They read out the play instead.

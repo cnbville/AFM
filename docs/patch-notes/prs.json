@@ -4905,6 +4905,21 @@
   "title": "Unhappy NFL players ask for trades",
   "tldr": "Unhappy NFL players now ask for a trade, tell you why, and wait for your answer. Let his agent look around, pay him, or stand firm and live with it."
  },
+ "1407": {
+  "auto": false,
+  "bullets": [
+   "Teams with nothing left to play for hold regulars back in the last week, some of them everyone, some of them nobody, by their head coach.",
+   "Your coordinator tells you what the last game can still change and who he would sit. You can take his list, give everyone a series or two, or play to win.",
+   "The week's plan has a list where you set each man: he sits, plays a series or two, or plays as usual.",
+   "The betting line moves when a team rests its starters, and the news says so.",
+   "A team out of the race may hand the job to its young quarterback, and your staff will suggest it to you."
+  ],
+  "h": "4b6d1119e75e",
+  "look": "the week's plan in the last week of the NFL season.",
+  "players": true,
+  "title": "Resting starters and trying young quarterbacks",
+  "tldr": "The last week of an NFL season now plays like the real one. When your seed is locked you choose who sits, and beaten teams give their young quarterback a look."
+ },
  "1408": {
   "auto": false,
   "bullets": [
@@ -5145,6 +5160,21 @@
   "title": "Big leagues invite the right schools; dead leagues draw nobody",
   "tldr": "Conference realignment now works like the real thing: leagues choose the schools that win, draw viewers and fit their map, and leagues that no longer play football stop pulling schools in."
  },
+ "1431": {
+  "auto": false,
+  "bullets": [
+   "The second-opinion meeting names the injury, his position and who starts while he's out.",
+   "A table shows each choice's time out, day back and the chance the injury comes back.",
+   "The choices are called by what they do: Second opinion, Our doctors' plan, Back early.",
+   "At a college or high school, sending him to a specialist or rushing him back now really changes when he returns.",
+   "The trainer's report on a new job lists who is actually hurt today and when each man is back."
+  ],
+  "h": "534cc28066ec",
+  "look": "the trainer's second-opinion meeting and the trainer's report.",
+  "players": true,
+  "title": "Show the injury in surgery decisions and the trainer's report",
+  "tldr": "Injury decisions now tell you what you're deciding. The trainer names the injury and shows how long each choice keeps him out and how risky his return is."
+ },
  "1432": {
   "auto": false,
   "bullets": [
@@ -5214,6 +5244,20 @@
   "title": "Make the yearly revenue cap count",
   "tldr": "College revenue sharing now grows the way the House settlement says: it is reset every three years from what the big schools really earn, and a ruling on the cap now changes what schools can pay."
  },
+ "1438": {
+  "auto": false,
+  "bullets": [
+   "Each club keeps a different number of players at each position, depending on who is good enough.",
+   "Late-round picks get the patience real clubs give them, and fewer undrafted rookies make the 53.",
+   "A player cut for the practice squad must clear waivers first, so other clubs can claim him.",
+   "Clubs no longer keep a weak player at a thin position while cutting a better one at a deep position."
+  ],
+  "h": "2b0052c9eca3",
+  "look": "your rival clubs' rosters after the final cuts, and the waiver wire on cut day.",
+  "players": true,
+  "title": "Make NFL final cuts like real",
+  "tldr": "NFL clubs now shape their own 53 at the final cuts, so rosters differ by club and drafted rookies stick like they do in real life."
+ },
  "1439": {
   "auto": false,
   "bullets": [
@@ -5227,6 +5271,15 @@
   "players": true,
   "title": "Run 7-on-7 and one-on-ones as the drills they are",
   "tldr": "Practice drills now run like real ones: 7-on-7 is skill players only with nobody rushing, and one-on-ones put one man against one man."
+ },
+ "1442": {
+  "auto": false,
+  "bullets": [],
+  "h": "bfbcaf3eb710",
+  "look": "",
+  "players": false,
+  "title": "Quick check: engine unit tests on their own machine, a memory fence, fewer slots",
+  "tldr": ""
  },
  "1443": {
   "auto": false,
@@ -5256,6 +5309,21 @@
   "title": "Make an assistant's trust in his head coach count when a job comes up",
   "tldr": "The trust you build with your assistants now helps you keep them. Treat your staff right and they turn down jobs they would have taken."
  },
+ "1446": {
+  "auto": false,
+  "bullets": [
+   "Every player on the 53 shows his dead money this year and next, what a release saves, and whether he leaves by waivers or as a free agent.",
+   "Send a player to your practice squad in one step: if no club claims him off waivers, he signs back the next morning.",
+   "A new Injured reserve tab shows who can come back, when, and how many returns you have left.",
+   "A hurt player you release is now owed an injury settlement, shown before you confirm.",
+   "Cutting a player in September no longer waits for next year's cutdown."
+  ],
+  "h": "c8c60875cf11",
+  "look": "Front office, Roster moves, during the season.",
+  "players": true,
+  "title": "Run your NFL roster in season",
+  "tldr": "Once the final cuts are made, Roster moves becomes your in-season roster. You release a player, send him to the practice squad or put him on injured reserve today, and see what it costs before you confirm."
+ },
  "1448": {
   "auto": false,
   "bullets": [
@@ -5283,6 +5351,60 @@
   "title": "One menu for a player on every page",
   "tldr": "A player's menu is now the same wherever you open it, so every move you have on him is one click away on every page."
  },
+ "1454": {
+  "auto": false,
+  "bullets": [
+   "Clubs pay the price real draft trades go for, at the top of the draft as in the middle.",
+   "A trade can now hold several picks: this year's, next year's and the year after's.",
+   "When two clubs want the same player, they bid against each other and the price goes up.",
+   "The calls you get on your pick, and what you're asked to move up, follow the same prices.",
+   "There are fewer first-round trades: about four or five a draft instead of ten."
+  ],
+  "h": "bba8ea73a448",
+  "look": "the trade calls in your war room on draft night.",
+  "players": true,
+  "title": "Price top draft picks like real",
+  "tldr": "Moving up in the draft now costs what it costs real clubs. A top pick takes a real haul, so the teams at the top mostly keep their pick."
+ },
+ "1455": {
+  "auto": false,
+  "bullets": [],
+  "h": "c0a096018f06",
+  "look": "",
+  "players": false,
+  "title": "Prove one seed builds one full world, with a check anyone can rerun",
+  "tldr": ""
+ },
+ "1456": {
+  "auto": false,
+  "bullets": [
+   "Projected rounds, big boards and mock drafts agree with how clubs build their boards.",
+   "Mocks show corners and quarterbacks where clubs take them, and fewer tackles.",
+   "Mocks know about traded picks and pick for the club that owns them.",
+   "Your staff's odds that a man is still there at your pick count what his position is worth.",
+   "Analysts still miss, as real ones do."
+  ],
+  "h": "fe339b186e49",
+  "look": "the mock drafts and big boards from January on, and the draft room's odds on draft night.",
+  "players": true,
+  "title": "Projections and mock drafts value positions like the clubs' boards",
+  "tldr": "Mock drafts and projected rounds now value positions the way NFL clubs do. Use them to judge where your prospect or your draft target will really go."
+ },
+ "1464": {
+  "auto": false,
+  "bullets": [
+   "The ACC moves to nine league games in 2026, with five schools playing eight that first year, as in real life.",
+   "Division winners meet in the title game for as long as the league had divisions. After that the top two go.",
+   "Ties are settled by each league's own steps, so the right team gets the title game spot.",
+   "Standings, your schedule and the title odds all show the same race, division by division where a league still has them.",
+   "Smaller college leagues play their real number of league games too."
+  ],
+  "h": "3b93eb0b9104",
+  "look": "the standings page and your schedule in a league with divisions, such as the Sun Belt.",
+  "players": true,
+  "title": "Every league by its own rules",
+  "tldr": "Each college league now plays by its real rules of the year, from the number of league games to who plays for the title. Follow your own division race on the standings page."
+ },
  "1470": {
   "auto": false,
   "bullets": [],
@@ -5291,6 +5413,21 @@
   "players": false,
   "title": "Trace: why the best Group of 5 teams aren't as good as real ones",
   "tldr": ""
+ },
+ "1473": {
+  "auto": false,
+  "bullets": [
+   "More players get seriously hurt in training camp, as in real life.",
+   "A serious injury is either a month or two or the whole season, so fewer players come back late.",
+   "A player you cut while he is badly hurt goes back on your injured list for the year.",
+   "Clubs out of the playoff race shut down players who won't be fit again before the season ends.",
+   "Clubs no longer put a player on the list for a one-week injury; they call up practice squad players first."
+  ],
+  "h": "90ac02fe05eb",
+  "look": "your injured list after the final cuts, and the lists of teams out of the race in December.",
+  "players": true,
+  "title": "Fill NFL injured reserve like real",
+  "tldr": "NFL injured reserve now fills up like the real thing, so depth and the injured list matter from week 1 to week 18."
  },
  "318": {
   "auto": true,
