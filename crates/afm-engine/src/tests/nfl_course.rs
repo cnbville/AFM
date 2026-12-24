@@ -82,7 +82,7 @@ fn a_losing_contender_sells_and_a_winner_buys_by_the_deadline() {
     assert_eq!(mode(&w, t), Mode::Rebuild);
     assert!(w.clubs[t].office.why.starts_with("0-8"), "{}", w.clubs[t].office.why);
     let told = |w: &World| {
-        w.calendar.on(d).iter().filter(|e| e.text.contains(&w.nfl[t].name) && e.text.contains("0-8")).count()
+        w.calendar.on(d).iter().filter(|e| e.text.contains(w.nfl[t].name) && e.text.contains("0-8")).count()
     };
     assert_eq!(told(&w), 1, "the league hears it once");
     week(&mut w);
@@ -102,7 +102,7 @@ fn a_losing_contender_sells_and_a_winner_buys_by_the_deadline() {
     w.clubs[me].office.mode = Mode::Rebuild;
     week(&mut w);
     assert_eq!(mode(&w, me), Mode::Contend);
-    assert!(!w.calendar.on(d).iter().any(|e| e.text.contains("7-1") && e.text.contains(&w.nfl[me].name)));
+    assert!(!w.calendar.on(d).iter().any(|e| e.text.contains("7-1") && e.text.contains(w.nfl[me].name)));
 }
 
 #[test]
