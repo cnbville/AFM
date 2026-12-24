@@ -7,14 +7,14 @@
 
 use afm_engine::attributes::Attr;
 use afm_engine::calendar::Level as Cal;
-use afm_engine::game::calling::fourth_ev;
+use afm_engine::game::calling::{FourthRead, FourthWorth, fourth_wins};
 use afm_engine::game::flow::fg_make;
 use afm_engine::game::live::{
-    self, CHART_COLS, CHART_ROWS, FourMinute, FourthChart, Tempo, TimeoutRule, TwoChart, chart_says_two, win_prob,
+    self, CHART_COLS, CHART_ROWS, FourMinute, FourthChart, Tempo, TimeoutRule, TwoChart, chart_says_two,
 };
-use afm_engine::game::tables::real_fourth_go_rate;
+use afm_engine::game::tables::real_fourth_go_share;
+use afm_engine::game::win_chance::{Params, State};
 use afm_engine::game::{GamePlayer, PlayType, Rules};
-use afm_engine::player::Level;
 use afm_engine::positions::Position;
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
@@ -83,29 +83,47 @@ fn kicker(s: &Seat) -> Option<&GamePlayer> {
         .or_else(|| s.team.players.iter().max_by(|a, b| a.a(Attr::KickPower).total_cmp(&b.a(Attr::KickPower))))
 }
 
-/// One cell's numbers, tied at the half: (convert, win chance going,
-/// punting, kicking (0 out of range), the field goal's make).
-fn cell_numbers(s: &Seat, r: usize, c: usize) -> (f64, f64, f64, f64, f64) {
+/// One cell's numbers, tied at the half with every timeout: what the game
+/// reads on a fourth down there (`calling::fourth_wins`), with typical teams
+/// and your kicker, and the field goal's make.
+fn cell_numbers(s: &Seat, r: usize, c: usize) -> (FourthWorth, f64) {
     let (togo, yl) = (ROW_TOGO[r], COL_YL[c]);
     let dist = yl + 17.0;
     let make = if dist > 68.0 { 0.0 } else { kicker(s).map_or(0.0, |k| fg_make(k, dist)) };
-    let rules = Rules::for_level(plans::level_of(s.level));
-    let (conv, go, punt, fg) = fourth_ev(yl, togo.min(yl), make, rules.level != Level::NFL);
-    let len = 4.0 * rules.quarter;
-    let wp = |ev: f64| win_prob(0.0, ev, len / 2.0, len);
-    (conv, wp(go), wp(punt), if make > 0.0 { wp(fg) } else { 0.0 }, make)
+    let level = plans::level_of(s.level);
+    let p = Params { quarter: Rules::for_level(level).quarter, ..Params::for_level(level) };
+    let half = State {
+        quarter: 3,
+        clock: p.quarter,
+        lead: 0.0,
+        down: 4,
+        togo: togo.min(yl),
+        yl,
+        timeouts: [3, 3],
+        spread: 0.0,
+        answering: false,
+    };
+    (fourth_wins(&p, &half, FourthRead::default(), (make > 0.3).then_some(make)), make)
+}
+
+/// The better kick and its win chance: 2 the field goal, 3 the punt.
+fn best_kick(w: &FourthWorth) -> (u32, f64) {
+    match w.kick {
+        Some(k) if k >= w.punt => (2, k),
+        _ => (3, w.punt),
+    }
 }
 
 /// What a preset says in a cell: 1 go, 2 field goal, 3 punt (the engine's
 /// own rule, `flow::chart_fourth`; the staff's call from the real go rates).
 fn preset_cell(s: &Seat, f: FourthChart, r: usize, c: usize) -> u32 {
-    let (_, go, punt, fg, make) = cell_numbers(s, r, c);
-    let kick = if make > 0.3 && fg >= punt { (2, fg) } else { (3, punt) };
+    let (w, _) = cell_numbers(s, r, c);
+    let kick = best_kick(&w);
     match f {
         FourthChart::Staff => {
-            let college = s.level != Cal::Nfl;
             let yl = COL_YL[c];
-            if real_fourth_go_rate(ROW_TOGO[r].min(yl), yl, 0, college) >= 0.5 { 1 } else { kick.0 }
+            let go = real_fourth_go_share(ROW_TOGO[r].min(yl), yl, 0, 3, 1800.0, 3.0, s.level != Cal::Nfl);
+            if go >= 0.5 { 1 } else { kick.0 }
         }
         _ => {
             let edge = match f {
@@ -113,7 +131,7 @@ fn preset_cell(s: &Seat, f: FourthChart, r: usize, c: usize) -> u32 {
                 FourthChart::Conservative => 0.04,
                 _ => 0.0,
             };
-            if go >= kick.1 + edge { 1 } else { kick.0 }
+            if w.go() >= kick.1 + edge { 1 } else { kick.0 }
         }
     }
 }
@@ -134,8 +152,10 @@ fn grid(s: &Seat, r: &GameRules) -> (Vec<Value>, [u32; 3]) {
                     let base = preset_cell(s, r.fourth, ri, ci);
                     let v = if own != 0 { own } else { base };
                     tally[(v - 1) as usize] += 1;
-                    let (conv, go, punt, fg, make) = cell_numbers(s, ri, ci);
-                    let kick = if make > 0.3 && fg >= punt { ("the field goal", fg) } else { ("punting", punt) };
+                    let (w, make) = cell_numbers(s, ri, ci);
+                    let (conv, go, punt) = (w.conv, w.go(), w.punt);
+                    let (what, best) = best_kick(&w);
+                    let kick = (if what == 2 { "the field goal" } else { "punting" }, best);
                     let d = 100.0 * (go - kick.1);
                     let why = if d >= 0.0 {
                         format!("Going wins {:.1} points of win chance more than {}.", d, kick.0)
@@ -145,7 +165,7 @@ fn grid(s: &Seat, r: &GameRules) -> (Vec<Value>, [u32; 3]) {
                     json!({
                         "v": CALL[v as usize], "own": own != 0, "base": CALL[base as usize],
                         "why": why, "conv": super::pct(conv), "go": super::pct(go), "punt": super::pct(punt),
-                        "fg": if make > 0.0 { Value::from(super::pct(fg)) } else { Value::Null }, "make": super::pct(make),
+                        "fg": w.kick.map_or(Value::Null, |k| super::pct(k).into()), "make": super::pct(make),
                     })
                 })
                 .collect();

@@ -9,6 +9,7 @@
 pub(crate) mod after;
 pub(crate) mod fans;
 pub(crate) mod film;
+pub(crate) mod lineup;
 pub(crate) mod page;
 pub(crate) mod talk;
 
@@ -1158,6 +1159,18 @@ fn pending_json(
         "view": view_json(&p.view, mine, rules_q, wp_home),
         "staff_fourth": p.staff_fourth.map(fourth_name),
         "staff_two": p.staff_two,
+        // Their foul on your touchdown, yours to take on the try or later.
+        "td_foul": p.td_foul.map(|f| json!({
+            "text": page::with_names(&format!("{} on #{}", f.kind.name(), f.player), names),
+            "yards": f.yards,
+            "later": match f.later {
+                live::TdFoulLater::Kickoff => "kickoff",
+                live::TdFoulLater::Series => "series",
+            },
+            "two_from": f.two_from,
+            "kick_from": f.kick_from,
+            "staff_try": f.staff_try,
+        })),
         "staff_onside": p.staff_onside,
         "staff_toss": p.staff_toss.map(toss_name),
         "staff_challenge": p.staff_challenge,
@@ -1168,6 +1181,7 @@ fn pending_json(
         "advice": p.advice.iter().map(|a| page::with_names(a, names)).collect::<Vec<_>>(),
         "ruling": p.ruling.as_ref().map(|r| page::with_names(r, names)),
         "fourth_wp": p.fourth_wp,
+        "no_punt": p.no_punt,
         "fg_make": p.fg_make,
         "toss": toss,
     })
@@ -1314,6 +1328,7 @@ fn live_state(w: &mut World) -> Reply {
         "after": after,
         "halftime": halftime,
         "words": words,
+        "lineup": step.pending.as_ref().map(|p| lineup::json(p, &r.stats.subs, mine, &names)),
         "official": crate::live_talk::persona::gameday::official_json(w, &step),
         "talks": talks,
         "frames": r.frames.iter().map(|f| f.0).collect::<Vec<_>>(),
@@ -1489,6 +1504,8 @@ fn answer(w: &mut World, a: &Value) -> Reply {
                 let id = a.get("id").and_then(Value::as_u64).map(|x| x as u32);
                 p.words.iter().any(|x| Some(x.id) == id)
             }
+            // Only his own men are in the picker.
+            "lineup" => true,
             "staff" => true,
             _ => false,
         };
@@ -1545,7 +1562,8 @@ fn answer(w: &mut World, a: &Value) -> Reply {
         }
         "pat" => {
             let two = a.get("two").and_then(Value::as_bool).unwrap_or(false);
-            Input::Pat { two, offense: if two { offense(&p)? } else { None } }
+            let on_try = a.get("on_try").and_then(Value::as_bool);
+            Input::Pat { two, offense: if two { offense(&p)? } else { None }, on_try }
         }
         "onside" => Input::Onside(a.get("onside").and_then(Value::as_bool).unwrap_or(false)),
         "toss" => Input::Toss(match a.get("choice").and_then(Value::as_str).unwrap_or("defer") {
@@ -1566,6 +1584,7 @@ fn answer(w: &mut World, a: &Value) -> Reply {
         "word" => talk::word_input(a)?,
         "said" => talk::said_input(a)?,
         "bench_flag" => Input::BenchFlag,
+        "lineup" => lineup::input(a, &p)?,
         _ => Input::Staff,
     };
     // Settings may come with the answer (the stop mode changed on the

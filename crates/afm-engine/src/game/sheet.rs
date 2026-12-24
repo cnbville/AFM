@@ -22,11 +22,12 @@
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use super::calling::Situation;
+use super::calling::{Situation, qb_designed};
 use super::playbook::{
     Coverage, DefCall, DefPersonnel, Formation, OffCall, PlayKind, Pressure, Set, Stunt, pass_concept, takes_fake,
 };
 use super::roster::{DefSheetCall, Prep, SheetCall};
+use super::standing::Standing;
 use crate::rng::Rng;
 
 /// Which teams draft a sheet at kickoff when the week gave them none: 3
@@ -201,6 +202,8 @@ pub struct Ctx {
     /// The snap's kind is set before the sheet (your four-minute plan, a
     /// practice period): the sheet calls only that kind.
     pub forced: bool,
+    /// You promised no designed quarterback runs: the sheet's are off it.
+    pub no_qb_runs: bool,
 }
 
 /// The coordinator's order in a box: each next play about 0.85 as likely
@@ -371,6 +374,7 @@ pub fn off_call(
     if sheet.is_empty() || !rng.chance(card.stick) {
         return None;
     }
+    let off = |x: &SheetCall| ctx.no_qb_runs && matches!(x.3, PlayKind::Run(r) if qb_designed(r));
     // The opening script (G11), in its order, on the early downs it fits.
     let script = box_list(sheet, SCRIPT, 0);
     let normal = script_down(sit.quarter, sit.down, sit.togo)
@@ -381,6 +385,9 @@ pub fn off_call(
         && !ctx.forced;
     if normal && ctx.scripted < script.len() && ctx.scripted < 20 {
         let x = script[ctx.scripted];
+        if off(&x) {
+            return Some((*own, true));
+        }
         let f = faked(own, &x, &fake, rng);
         return Some((to_call(own, x, "the opening script", f), true));
     }
@@ -411,7 +418,8 @@ pub fn off_call(
         // whole).
         let whole = k == TWO_POINT && !ctx.forced;
         let fit: Vec<SheetCall> = list.iter().copied().filter(|x| runs(x.3) == runs(own.kind)).collect();
-        let pool = if whole { list } else { fit };
+        let mut pool = if whole { list } else { fit };
+        pool.retain(|x| !off(x));
         if pool.is_empty() {
             return None;
         }
@@ -453,6 +461,9 @@ pub struct DefCtx {
     /// The coordinator read the call off a tip (a former player with our
     /// words): his own call stands.
     pub tipped: bool,
+    /// The head coach's standing calls on this snap: no call off the sheet
+    /// takes the place of one that keeps them.
+    pub stand: Standing,
 }
 
 /// The defense's call from its sheet (G8), inside the coordinator's own
@@ -461,8 +472,9 @@ pub struct DefCtx {
 /// kind (man or zone, a rush of four or more) closest to his, and a box
 /// without his kind leaves his call standing. His pressure package comes
 /// out on passing downs when he was sending pressure anyway. A decided
-/// game or a tipped call is his own. Returns the call and whether it was
-/// the script's.
+/// game or a tipped call is his own. A sheet call that breaks a standing
+/// call of the head coach's (`DefCtx::stand`) is passed over, the script's
+/// too. Returns the call and whether it was the script's.
 pub fn def_call(
     card: &Card,
     sit: &Situation,
@@ -484,6 +496,7 @@ pub fn def_call(
         && !ctx.two_point;
     let passing = (sit.down == 3 && sit.togo >= 4.0) || (sit.down == 2 && sit.togo >= 7.0);
     let blitz = own.pressure.extra() > 0;
+    let keeps = |x: &DefSheetCall| ctx.stand.takes(own.coverage, x.0);
     let like = |x: &DefSheetCall| x.0.is_man() == own.coverage.is_man() && (x.1.extra() > 0) == blitz;
     // His own call when the box has it, else the same coverage, else the
     // same shell.
@@ -499,7 +512,12 @@ pub fn def_call(
         }
     };
     let (pick, scripted): (Option<DefSheetCall>, bool) = if normal && ctx.scripted < script.len() && ctx.scripted < 12 {
-        (Some(script[ctx.scripted]), true)
+        let x = script[ctx.scripted];
+        let told = ctx.stand.rush.is_some() && (x.1.extra() > 0) != blitz;
+        if told || !keeps(&x) {
+            return Some((*own, true));
+        }
+        (Some(x), true)
     } else {
         let pressures: Vec<DefSheetCall> = box_list(sheet, SHOTS, 0).into_iter().filter(|x| x.1.extra() > 0).collect();
         let package: Vec<DefSheetCall> =
@@ -515,6 +533,7 @@ pub fn def_call(
         if blitz {
             pool.extend(package.iter().copied().filter(|x| !pool.contains(x)).collect::<Vec<_>>());
         }
+        pool.retain(keeps);
         // The menu, his read (as the offense's).
         let on = |c: &DefCall| pool.contains(&(c.coverage, c.pressure));
         if on(own) {
@@ -538,7 +557,7 @@ pub fn def_call(
     c.coverage = coverage;
     // Cover 0 brings the call's own rush (`calling::cover0_rush`, lane EG6):
     // the coordinator's when his call was Cover 0 too.
-    c.pressure = if coverage != Coverage::Cover0 {
+    c.pressure = if coverage != Coverage::Cover0 || ctx.stand.rush.is_some() {
         pressure
     } else if own.coverage == Coverage::Cover0 {
         own.pressure
