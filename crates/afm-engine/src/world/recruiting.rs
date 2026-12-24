@@ -12,7 +12,7 @@ use super::family_say::{Side, View};
 use super::folk::persona::mind_player::Call as MindCall;
 use super::front_office as fo;
 use super::news::count;
-use super::program::{GradeCat, Program, record_impact};
+use super::program::{Admit, GradeCat, Program, record_impact};
 use super::season::{key_normal, key_uniform};
 use super::{Alumnus, CommitTiming, Person, Stage, World, division_level, geo};
 use crate::athlete::college_roster;
@@ -2424,11 +2424,12 @@ pub(crate) enum Eligibility {
 /// Whether a recruit's transcript meets his division's academic line.
 /// Division I asks 2.3 (2.0 for an academic redshirt) and Division II 2.2.
 /// Division III has no initial-eligibility rule: the school's own admission
-/// decides (`admissions_bar`). The NAIA runs its own eligibility center: a
+/// decides (`Program::admits`). The NAIA runs its own eligibility center: a
 /// 2.3 high school GPA, or two of a 2.0 GPA, an 18 ACT and the top half of
 /// his class (minor bug B8). Here 2.0 qualifies, as most who reach it meet
-/// the test or the class rank (proposed, not confirmed); under it he can
-/// still enroll but sits his first year. Junior colleges take anyone.
+/// the test or the class rank (proposed, not confirmed); under it the
+/// association lets him enroll and sit his first year, but the schools
+/// themselves don't admit him. Junior colleges take anyone.
 pub(crate) fn ncaa_tier(d: Division, gpa: f64) -> Eligibility {
     let full = match d {
         Division::JUCO | Division::D3 => return Eligibility::Qualifier,
@@ -2498,7 +2499,7 @@ pub(crate) fn pursued(programs: &[Program], p: &Person) -> f64 {
 /// The schools behind a recruit at which [`pursued`] reads 0.63.
 const PURSUED_SCHOOLS: f64 = 6.0;
 /// The chance a term's work lands for a recruit everyone pursues.
-const PURSUED_WORK: f64 = 0.8;
+pub(crate) const PURSUED_WORK: f64 = 0.8;
 
 /// The most a term of summer school and retaken courses lifts a core GPA.
 pub(crate) const TERM_LIFT: f64 = 0.15;
@@ -7280,8 +7281,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 if tier == Eligibility::NonQualifier {
                     continue;
                 }
-                let special = c.gpa < prog.admissions_bar;
-                if special && (tier != Eligibility::Qualifier || !c.grows_out || prog.special_admits == 0) {
+                let admit = prog.admits(c.gpa);
+                let special = admit == Admit::Special;
+                if admit == Admit::No || special && (tier != Eligibility::Qualifier || !c.grows_out) {
                     continue;
                 }
                 if !ours
@@ -7440,10 +7442,14 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
             let p = &w.people[o.person];
             let elig = eligibility_gpa(pool[k].gpa, p.cal.test_score, sign_year);
-            if ncaa_tier(programs[j].division, elig) == Eligibility::NonQualifier || !can_admit(&programs[j], p) {
+            let admit = programs[j].admits(pool[k].gpa);
+            if ncaa_tier(programs[j].division, elig) == Eligibility::NonQualifier
+                || admit == Admit::No
+                || !can_admit(&programs[j], p)
+            {
                 continue;
             }
-            let special = pool[k].gpa < programs[j].admissions_bar;
+            let special = admit == Admit::Special;
             mb[p.player.position.index()].push((k, 1.0e6 - n as f64, special));
             if o.priority {
                 priority.insert(k);
@@ -7575,8 +7581,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // Your board is your offers: the hunt doesn't offer for you.
                 None if Some(j) != mj => {
                     let elig = eligibility_gpa(pool[k].gpa, p.cal.test_score, sign_year);
-                    if ncaa_tier(programs[j].division, elig) != Eligibility::NonQualifier {
-                        let special = pool[k].gpa < programs[j].admissions_bar;
+                    let admit = programs[j].admits(pool[k].gpa);
+                    if ncaa_tier(programs[j].division, elig) != Eligibility::NonQualifier && admit != Admit::No {
+                        let special = admit == Admit::Special;
                         let top = b.first().map_or(0.0, |e| e.1) + 1.0;
                         b.insert(0, (k, top, special));
                     }
@@ -8106,7 +8113,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     for p in w.people.iter() {
         if let Some(sg) = signed_ahead(p) {
             let j = sg.program;
-            special_taken[j] += u32::from(p.bg.gpa < programs[j].admissions_bar);
+            special_taken[j] += u32::from(programs[j].admits(p.bg.gpa) != Admit::Clean);
         }
     }
     // Your former players' pull (update 2, L-guys).
@@ -8678,7 +8685,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 let (pos, i) = (p.player.position, p.player.position.index());
                 let elig = eligibility_gpa(pool[k].gpa, p.cal.test_score, sign_year);
                 if ncaa_tier(prog.division, elig) == Eligibility::NonQualifier
-                    || pool[k].gpa < prog.admissions_bar
+                    || prog.admits(pool[k].gpa) != Admit::Clean
                     || !plan.walk_on_open(i, taken_walk_on[j], taken_at[j][i])
                 {
                     continue;
@@ -9484,17 +9491,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 let good = r.film >= all_mean_sd.0 + 2.2 * all_mean_sd.1;
                 if good && p.bg.gpa < 2.3 && p.rng.chance(0.25 + 0.4 * p.bg.money) {
                     p.stage = Stage::PrepSchool;
-                    // A prep school isn't a college, so his five-year clock
-                    // waits for his first college fall (Bylaw 12.8.1), as
-                    // `Roads::away_years` says; from 2026-27 the age-based
-                    // clock starts in the academic year after his 19th
-                    // birthday if that comes first.
-                    let fall = crate::calendar::Date::ymd(sign_year, 8, 31);
-                    let age_clock = sign_year >= super::eligibility::FIVE_IN_FIVE_FROM && p.age_on(fall) >= 19;
-                    if !age_clock {
-                        p.roads.away_years = p.roads.away_years.saturating_add(1);
-                    }
-                    p.bg.gpa = clamp(p.bg.gpa + p.rng.range(0.1, 0.6), 0.0, 4.0);
+                    prep_year(p, sign_year);
                     let age = p.row_age();
                     p.note(match &fell_through {
                         Some(school) => format!(
@@ -9581,13 +9578,39 @@ fn signed_paid(w: &World) -> Vec<u16> {
     v
 }
 
+/// A prep school year to fix his grades, from the summer of `year`: his
+/// core courses again, and his clock where the rules of the day leave it.
+pub(crate) fn prep_year(p: &mut Person, year: i32) {
+    // A prep school isn't a college, so his five-year clock waits for his
+    // first college fall (Bylaw 12.8.1), as `Roads::away_years` says; from
+    // 2026-27 the age-based clock starts in the academic year after his
+    // 19th birthday if that comes first.
+    let fall = crate::calendar::Date::ymd(year, 8, 31);
+    let age_clock = year >= super::eligibility::FIVE_IN_FIVE_FROM && p.age_on(fall) >= 19;
+    if !age_clock {
+        p.roads.away_years = p.roads.away_years.saturating_add(1);
+    }
+    p.bg.gpa = clamp(p.bg.gpa + p.rng.range(0.1, 0.6), 0.0, 4.0);
+}
+
 /// Signees arrive on campus (T3): January enrollees for the spring semester
 /// and spring practice, everyone else for summer school in June. A senior
 /// still in school waits for his state's last day (`hs_year::school_out`):
 /// he stays on his high school's roster until then, and the day after it
-/// (`clock::late_enroll_day`) he comes. Returns how many came.
+/// (`clock::late_enroll_day`) he comes. In summer his final transcript is
+/// read first (`qualify`): one who doesn't qualify never arrives. Returns
+/// how many came.
 pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
     let mut n = 0;
+    if !early {
+        let due: Vec<usize> = (0..w.people.len())
+            .filter(|&i| {
+                let p = &w.people[i];
+                p.cal.signed.is_some() && p.stage == Stage::HighSchool && super::hs_year::school_out(w, p)
+            })
+            .collect();
+        super::qualify::final_transcripts(w, &due);
+    }
     for i in 0..w.people.len() {
         let Some(s) = w.people[i].cal.signed else { continue };
         if early && !s.early_enrollee {
