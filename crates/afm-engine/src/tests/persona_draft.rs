@@ -235,3 +235,114 @@ fn the_draft_side_talks_open_with_picks_that_do_things() {
     assert!(said.lines.iter().any(|l| l.by != 1 && !l.text.is_empty()));
     let _ = t;
 }
+
+/// Your NFL club on 1 April with a class every club has a school look on:
+/// the ids, and how many of them can fill a visit list.
+fn class(n: usize) -> (World, usize, Vec<u32>) {
+    let (mut w, t, _) = club();
+    w.today = crate::calendar::Date::ymd(w.year, 4, 1);
+    let d = w.today;
+    let pros: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::Pro).take(n).collect();
+    assert_eq!(pros.len(), n, "enough men for a class");
+    let mut ids = Vec::new();
+    for i in pros {
+        let p = &mut w.people[i];
+        p.stage = Stage::Declared;
+        p.pro = None;
+        ids.push(p.player.id);
+        let look = crate::world::pro::scouts::Look {
+            who: 0,
+            kind: crate::world::pro::scouts::LookKind::School,
+            date: d.add(-100),
+        };
+        let id = p.player.id;
+        for c in w.clubs.iter_mut().filter(|c| !c.scouts.is_empty()) {
+            c.files.entry(id).or_default().push(look);
+        }
+    }
+    (w, t, ids)
+}
+
+/// Who came in for a top-30 visit at your club once the deadline has run.
+fn came(w: &World, t: usize) -> std::collections::BTreeSet<u32> {
+    let visit = crate::world::pro::scouts::LookKind::Visit;
+    w.clubs[t].files.iter().filter(|(_, v)| v.iter().any(|l| l.kind == visit)).map(|(&id, _)| id).collect()
+}
+
+#[test]
+fn your_staff_fills_the_visits_you_leave_open() {
+    // The staff's own visits, with nobody on your list.
+    let (mut w, t, ids) = class(60);
+    crate::world::pro::scouts::spring(&mut w);
+    let staff = came(&w, t);
+    assert!(staff.len() >= 20, "{} visits", staff.len());
+    // A man they would not have brought in, on your list: he comes, and one
+    // of theirs gives up his place, not all of them.
+    let yours = *ids
+        .iter()
+        .find(|&&id| !staff.contains(&id) && !predraft::declines(&w, sc::place(&w, id).unwrap(), t))
+        .expect("a man off the staff's list");
+    let (mut w, t, _) = class(60);
+    predraft::set_list(&mut w, yours, predraft::LIST_VISIT, true);
+    crate::world::pro::scouts::spring(&mut w);
+    let both = came(&w, t);
+    assert!(both.contains(&yours));
+    assert!(
+        staff.difference(&both).count() <= 1,
+        "{} of {} staff visits lost",
+        staff.difference(&both).count(),
+        staff.len()
+    );
+    // Thirty places in all, however many you choose; a man who isn't in
+    // this draft takes none of them.
+    let (mut w, t, ids) = class(60);
+    for &id in &ids[..30] {
+        predraft::set_list(&mut w, id, predraft::LIST_VISIT, true);
+    }
+    let all: Vec<usize> = ids.iter().map(|&id| sc::place(&w, id).unwrap()).collect();
+    let v = predraft::visits(&w, t, all.iter().rev().copied());
+    assert_eq!(v, all[..30].to_vec());
+    w.people[all[0]].stage = Stage::College;
+    let v = predraft::visits(&w, t, all.iter().rev().copied());
+    assert_eq!((v.len(), v[29]), (30, all[59]));
+    // Another club never reads your list.
+    let other = (0..w.clubs.len()).find(|&c| c != t).unwrap();
+    let v = predraft::visits(&w, other, all.iter().rev().copied());
+    assert_eq!(v, all.iter().rev().take(30).copied().collect::<Vec<_>>());
+}
+
+#[test]
+fn a_man_off_the_workout_list_is_not_worked_out() {
+    let worked = |w: &World, id: u32| {
+        w.scouting.dept.looks.get(&id).is_some_and(|v| v.iter().any(|l| l.kind == LookKind::Workout))
+    };
+    let run = |w: &mut World| {
+        let from = w.today;
+        for k in 0..14 {
+            w.today = from.add(k);
+            let d = w.today;
+            sc::dept::day(w, d);
+        }
+    };
+    let (mut w, t, ids) = class(4);
+    if w.nfl[t].head_coach.is_none() {
+        w.nfl[t].head_coach = Some(0);
+    }
+    let (on, off, early) = (ids[0], ids[1], ids[2]);
+    predraft::set_list(&mut w, on, predraft::LIST_WORKOUT, true);
+    predraft::set_list(&mut w, off, predraft::LIST_WORKOUT, true);
+    predraft::set_list(&mut w, off, predraft::LIST_MEDICAL, true);
+    predraft::set_list(&mut w, off, predraft::LIST_WORKOUT, false);
+    // On twice is one errand; off one list leaves the other.
+    predraft::set_list(&mut w, on, predraft::LIST_WORKOUT, true);
+    assert_eq!(w.scouting.dept.asks.iter().filter(|a| a.0 == on).count(), 1);
+    assert!(w.scouting.dept.asks.iter().any(|a| (a.0, a.1) == (off, LookKind::Medical)));
+    // One you listed last August is still worked out in the spring.
+    predraft::set_list(&mut w, early, predraft::LIST_WORKOUT, true);
+    let d = w.today;
+    w.scouting.dept.asks.iter_mut().filter(|a| a.0 == early).for_each(|a| a.2 = d.add(-240));
+    run(&mut w);
+    assert!(worked(&w, on), "the man on the list works out");
+    assert!(!worked(&w, off), "the man you took off doesn't");
+    assert!(worked(&w, early), "the man listed in August works out");
+}

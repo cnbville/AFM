@@ -500,8 +500,9 @@ fn asks_day(w: &mut World, staff: Staff, d: Date, only: Option<(u32, Kind)>) {
             continue;
         };
         if !ready {
-            // An ask older than the season that allows it is let go.
-            if waited > 200 {
+            // An ask older than the season that allows it is let go, unless
+            // he is still on your pre-draft list (made in August for March).
+            if waited > 200 && !super::predraft::listed(w, id, kind) {
                 done.push((id, kind));
             }
             continue;

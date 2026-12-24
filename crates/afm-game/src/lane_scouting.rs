@@ -885,8 +885,23 @@ fn ask(w: &mut World, id: u32, what: &str) -> Result<String, String> {
     if w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == kind) {
         return Err(format!("Your staff already has that on its list for {name}."));
     }
-    // A private workout or a recheck is the spring's (topic 10); an
-    // evaluation waits for a day the rules allow.
+    // A private workout or a recheck is the spring's (topic 10): a
+    // prospect's goes on your pre-draft list, where you can take it back.
+    let list = match kind {
+        Kind::Workout => Some(predraft::LIST_WORKOUT),
+        Kind::Medical => Some(predraft::LIST_MEDICAL),
+        _ => None,
+    };
+    if let Some(list) = list
+        && prospect(w, person(w, id)?.1)
+    {
+        board_list(w, id, list, true)?;
+        return Ok(format!(
+            "Done: he's on your {} list.",
+            afm_engine::text::lower(predraft::LIST_NAMES[list as usize])
+        ));
+    }
+    // An evaluation waits for a day the rules allow.
     w.scouting.dept.asks.push((id, kind, d));
     // Film your staff studies lands today (`dept::ask_now`).
     if matches!(kind, Kind::Film | Kind::ProFilm) {
@@ -1661,6 +1676,31 @@ fn board_pfa(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// A prospect of the coming draft, who can go on your pre-draft lists.
+pub(crate) fn prospect(w: &World, p: &Person) -> bool {
+    p.cal.draft_read.is_some()
+        && (p.stage == Stage::Declared
+            || (p.stage == Stage::College && public::draft_year(w) - p.class_of >= 4 && w.today.parts().1 >= 8))
+}
+
+/// The day your staff fills the places you left open on a list, while it's
+/// still ahead: the visits' deadline, and the combine for the interviews.
+fn staff_fills(w: &World, list: u8) -> Option<String> {
+    let day = match list {
+        predraft::LIST_VISIT => w.dates.top30_deadline,
+        predraft::LIST_INTERVIEW => w.dates.combine_start,
+        _ => return None,
+    };
+    // In the fall this year's day has passed and the next draft's is ahead.
+    if w.today < day {
+        Some(format!("on {}", date_text(day)))
+    } else if public::draft_year(w) > w.year {
+        Some("in the spring".into())
+    } else {
+        None
+    }
+}
+
 /// Sandbox mode lifts a pre-draft list's cap: the league's visit and
 /// interview counts are contact rules; the workout and recheck lists are
 /// your staff's travel.
@@ -1673,33 +1713,14 @@ fn board_list(w: &mut World, id: u32, list: u8, on: bool) -> Result<(), String> 
     let list = list.min(3);
     let cap = predraft::list_cap(list, w.year);
     let lifted = list_lifted(w, list);
-    let pd = &mut w.scouting.predraft;
-    pd.lists.retain(|x| !(x.0 == id && x.1 == list));
-    if on {
-        if !lifted && pd.lists.iter().filter(|x| x.1 == list).count() >= cap {
-            return Err(format!(
-                "Your {} list is full ({cap}).",
-                afm_engine::text::lower(predraft::LIST_NAMES[list as usize])
-            ));
-        }
-        pd.lists.push((id, list));
-        // A private workout or a recheck happens when you put him on the list
-        // (your staff travels to him in the spring).
-        let d = w.today;
-        if list == predraft::LIST_WORKOUT || list == predraft::LIST_MEDICAL {
-            let who = match list {
-                predraft::LIST_WORKOUT => w
-                    .seat
-                    .and_then(|s| s.nfl_team)
-                    .and_then(|t| w.nfl[t].head_coach)
-                    .map_or(afm_engine::world::pro::scouts::HC as u32, |c| readers::COACH + c as u32),
-                _ => readers::MEDICAL,
-            };
-            let kind = if list == predraft::LIST_WORKOUT { Kind::Workout } else { Kind::Medical };
-            w.scouting.dept.asks.push((id, kind, d));
-            let _ = who;
-        }
+    let taken = w.scouting.predraft.lists.iter().filter(|x| x.1 == list && x.0 != id).count();
+    if on && !lifted && taken >= cap {
+        return Err(format!(
+            "Your {} list is full ({cap}).",
+            afm_engine::text::lower(predraft::LIST_NAMES[list as usize])
+        ));
     }
+    predraft::set_list(w, id, list, on);
     Ok(())
 }
 
@@ -2000,7 +2021,7 @@ pub fn predraft_view(w: &World) -> Reply {
                     Some(r)
                 })
                 .collect();
-            json!({ "k": k, "name": predraft::LIST_NAMES[k as usize], "cap": predraft::list_cap(k, w.year), "lifted": list_lifted(w, k), "rows": ids })
+            json!({ "k": k, "name": predraft::LIST_NAMES[k as usize], "cap": predraft::list_cap(k, w.year), "lifted": list_lifted(w, k), "rows": ids, "fills": staff_fills(w, k) })
         })
         .collect();
     let dates = &w.dates;
