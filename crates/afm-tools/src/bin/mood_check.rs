@@ -12,7 +12,7 @@ use afm_engine::calendar::Date;
 use afm_engine::player::PlayingTime;
 use afm_engine::world::folk::season_mood;
 use afm_engine::world::storylines::K;
-use afm_engine::world::{Stage, World, WorldOptions};
+use afm_engine::world::{World, WorldOptions};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::time::Instant;
@@ -20,9 +20,9 @@ use std::time::Instant;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-/// A room on a day: its team (an NFL club or not, its number), level, wins and losses, team mood and men.
+/// A room on a day: its team (its level and number), level, wins and losses, team mood and men.
 struct Room {
-    team: (bool, usize),
+    team: (&'static str, usize),
     level: &'static str,
     won: f64,
     mood: f64,
@@ -35,16 +35,28 @@ fn rooms(w: &World) -> Vec<Room> {
     for (k, p) in w.programs.iter().enumerate().filter(|(_, p)| p.plays(w.year) && !p.roster.is_empty()) {
         let level = if p.division.name() == "FBS" { "FBS" } else { "other college" };
         let (mood, r) = (p.team_mood as f64, w.college_record(k));
-        out.push(Room { team: (false, k), level, won: share(r.wins, r.losses), mood, men: p.roster.clone() });
+        out.push(Room { team: (level, k), level, won: share(r.wins, r.losses), mood, men: p.roster.clone() });
     }
     for (t, c) in w.clubs.iter().enumerate().filter(|x| !x.1.roster.is_empty()) {
         let r = w.nfl_record(t);
         out.push(Room {
-            team: (true, t),
+            team: ("NFL", t),
             level: "NFL",
             won: share(r.0, r.1),
             mood: c.team_mood as f64,
             men: c.roster.clone(),
+        });
+    }
+    // A school keeps no room of its own: the mean of its boys.
+    for (h, s) in w.high_schools.iter().enumerate().filter(|x| !x.1.roster.is_empty()) {
+        let (a, b) = w.hs_record(h).unwrap_or((0, 0));
+        let mood = mean(&s.roster.iter().map(|&i| w.people[i].mood as f64).collect::<Vec<_>>());
+        out.push(Room {
+            team: ("high school", h),
+            level: "high school",
+            won: share(a, b),
+            mood,
+            men: s.roster.clone(),
         });
     }
     out
@@ -71,7 +83,7 @@ fn show(w: &World, rooms: &[Room], first: &HashMap<u32, f32>) {
     println!(
         "level          record          teams  mood   change  trust  unhappy  very   same   room mood (low, mean, high)"
     );
-    for level in ["FBS", "other college", "NFL"] {
+    for level in ["FBS", "other college", "NFL", "high school"] {
         let of: Vec<&Room> = rooms.iter().filter(|r| r.level == level).collect();
         for (name, lo, hi) in
             [("a quarter or less", -1.0, 0.25), ("between", 0.25, 0.75), ("three quarters+", 0.75, 2.0)]
@@ -140,8 +152,36 @@ fn show(w: &World, rooms: &[Room], first: &HashMap<u32, f32>) {
             mean(&v)
         );
     }
-    let hs: Vec<f64> = w.people.iter().filter(|p| p.stage == Stage::HighSchool).map(|p| p.mood as f64).collect();
-    println!("high school: {} players, mood {:.3}", hs.len(), mean(&hs));
+    // The men unhappy at the first look and still there: whether anyone got
+    // through to them (`folk::talks::ai_talks`).
+    for level in ["FBS", "other college", "NFL", "high school"] {
+        let v: Vec<(f64, f64, f64)> = rooms
+            .iter()
+            .filter(|r| r.level == level)
+            .flat_map(|r| r.men.iter())
+            .filter_map(|&i| {
+                let p = &w.people[i];
+                let m = first.get(&p.player.id).filter(|m| **m < -0.3)?;
+                Some((*m as f64, p.mood as f64, p.trust as f64))
+            })
+            .collect();
+        let of = |f: fn(&(f64, f64, f64)) -> f64| mean(&v.iter().map(f).collect::<Vec<_>>());
+        println!(
+            "{level}: {} unhappy in August still there, mood {:.3} then, {:.3} now, trust {:.3}, {:.0}% still under -0.3",
+            v.len(),
+            of(|x| x.0),
+            of(|x| x.1),
+            of(|x| x.2),
+            100.0 * v.iter().filter(|x| x.1 < -0.3).count() as f64 / v.len().max(1) as f64
+        );
+    }
+    let left = &w.folk.ties.gone;
+    println!("a close friend lost in the last four weeks: {} men", {
+        let mut ids: Vec<u32> = left.iter().map(|g| g.0).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids.len()
+    });
 }
 
 fn main() {
@@ -177,7 +217,7 @@ fn main() {
     let looks = [(year, 8, 28), (year, 10, 1), (year, 12, 3), (year + 1, 1, 5), (year + 1, 3, 1)];
     let mut first: HashMap<u32, f32> = HashMap::new();
     let mut rifts: BTreeMap<u32, String> = BTreeMap::new();
-    let mut last: HashMap<(bool, usize), f64> = HashMap::new();
+    let mut last: HashMap<(&str, usize), f64> = HashMap::new();
     for (k, &(y, m, d)) in looks.iter().enumerate() {
         while w.today < Date::ymd(y, m, d) {
             w.advance_day();
