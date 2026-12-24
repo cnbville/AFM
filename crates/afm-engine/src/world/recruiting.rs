@@ -1426,6 +1426,17 @@ pub struct DraftRun {
     /// read on the night.
     #[serde(default)]
     pub franchise: Vec<bool>,
+    /// The league's middle man at each backup place at each position when
+    /// the draft opened (`league::depth_lines`), which each club's depth is
+    /// read against late in the draft. Empty in a save made mid-draft
+    /// before this: only its empty places count.
+    #[serde(default)]
+    pub depth_lines: Vec<Vec<f64>>,
+    /// The class's kickers, punters and long snappers (places in the people
+    /// list), whom each club reads beside one another
+    /// ([`DraftRun::over_free_man`]).
+    #[serde(default)]
+    pub specialists: Vec<usize>,
 }
 
 impl DraftRun {
@@ -1445,6 +1456,60 @@ impl DraftRun {
         }
         let line = self.lines.get(pos.index()).copied().unwrap_or(crate::career::STARTER_LINE);
         crate::career::need_planned(&w.nfl[t], pos, line, planned)
+    }
+    /// Club `t`'s need at `pos` at a pick in `round`, from its depth chart:
+    /// its starting job and the places behind it, each as far as a pick of
+    /// the round answers it (`career::need_in_round`). A specialist's one
+    /// job counts whole.
+    pub fn need_at_pick(&self, w: &World, t: usize, pos: Position, round: u32) -> f64 {
+        let starter = self.need_planned(w, t, pos, self.made_at(w, t, pos));
+        if pos.is_specialist() {
+            return starter;
+        }
+        crate::career::need_in_round(starter, self.depth_need(w, t, pos), round)
+    }
+    /// Club `t`'s need for men behind its starters at `pos`
+    /// (`career::depth_need`).
+    pub fn depth_need(&self, w: &World, t: usize, pos: Position) -> f64 {
+        let lines = self.depth_lines.get(pos.index()).map_or(&[][..], |l| l);
+        crate::career::depth_need(&w.nfl[t], pos, lines)
+    }
+    /// As much of a `need` at a specialist's spot as a man graded `g` there
+    /// answers at `pick`: his lead, on the need's own step, over the best man
+    /// the club could still sign once the draft is over. Each man left at
+    /// the spot, as the club reads him (`read`), is gone by then or not by
+    /// where the public has him against the picks still to come. The whole
+    /// need in a save made mid-draft before 2026-12-24.
+    pub fn over_free_man(
+        &self,
+        w: &World,
+        pos: Position,
+        need: f64,
+        g: f64,
+        pick: u32,
+        read: impl Fn(usize) -> Option<f64>,
+    ) -> f64 {
+        if need <= 0.0 {
+            return need;
+        }
+        let picks = self.board.len().saturating_sub(pick as usize);
+        let mut men: Vec<(f64, f64)> = self
+            .specialists
+            .iter()
+            .filter(|&&i| w.people[i].player.position == pos && !self.picked.iter().any(|x| x.0 == i))
+            .filter_map(|&i| {
+                let place = self.public_rank.get(&i)?.saturating_sub(self.picked.len());
+                Some((read(i)?, super::pro::climb::gone_by(place, picks)))
+            })
+            .collect();
+        men.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)));
+        let Some(&(last, _)) = men.last() else { return need };
+        let (mut none, mut free) = (1.0, 0.0);
+        for &(x, gone) in &men {
+            free += none * (1.0 - gone) * x;
+            none *= gone;
+        }
+        need.min((g - free - none * last).max(0.0) / crate::career::NEED_STEP)
     }
     /// The men club `t` has drafted at `pos` tonight.
     pub fn made_at(&self, w: &World, t: usize, pos: Position) -> usize {
@@ -1568,6 +1633,8 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     let called = clubs.into_iter().flat_map(|t| super::pro::coaches_needs(w, t, Some(&marks))).collect();
     let lines = demand.map_or(Vec::new(), |_| crate::league::starter_lines(&w.nfl).to_vec());
     let franchise = (0..w.nfl.len()).map(|t| franchise_qb(w, t)).collect();
+    let depth_lines = crate::league::depth_lines(&w.nfl);
+    let specialists = declared_ids.into_iter().filter(|&i| w.people[i].player.position.is_specialist()).collect();
     DraftRun {
         year: draft_year,
         board,
@@ -1579,6 +1646,8 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
         called,
         lines,
         franchise,
+        depth_lines,
+        specialists,
         ..Default::default()
     }
 }
@@ -1670,12 +1739,9 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
     let g = *b.grade.get(&i)?;
     let pos = w.people[i].player.position;
     // The club's need there: its front office's own read of the depth
-    // chart (`career::need`) and the job its coaches want filled
-    // (`called_need`, logic lane L4).
-    // Each man it has drafted there tonight is its plan for a starting job
-    // (`career::need_planned`).
-    let need_here =
-        run.need_planned(w, t, pos, run.made_at(w, t, pos)) + called_need(w, run, t, pos).map_or(0.0, |c| c.need);
+    // chart and the job its coaches want filled (`called_need`, logic lane
+    // L4), as far as this pick answers it.
+    let need_here = club_need(w, run, t, pos, g, round, pick);
     // Kickers, punters and long snappers: a team drafts one only when its
     // own is below par or aging, and even then most are found after the
     // draft (fix list 1.11; proposed, not confirmed).
@@ -1699,6 +1765,36 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
     let wait =
         SERVICE_WAIT_COST * f64::from(super::ncaa::service_years(w, run.picked.iter().map(|x| x.0), i, run.year));
     Some((worth.total + hunt + scarce - wait, worth.position + scarce, worth.need, g))
+}
+
+/// Club `t`'s need for a man graded `g` at `pos` at a pick: its depth chart
+/// with the men it has drafted there tonight and its coaches' next open call,
+/// each as far as the pick answers it over a man signed after the draft
+/// (sizes proposed, not confirmed).
+///
+/// - A starter's job and the places behind it, by what men picked in the
+///   round turn into (`career::need_in_round`).
+/// - A kicker, punter or long snapper has one job and nobody behind him,
+///   and that job is filled whoever the club drafts: of 12 clubs a season
+///   with a new kicker in week 1, 8 signed a veteran and as many undrafted
+///   rookies as drafted ones won the rest (nflverse, 2014-2025). So a pick
+///   answers it only by as much as he is better than the man the club would
+///   sign for nothing (`DraftRun::over_free_man`), on the need's own step.
+fn club_need(w: &World, run: &DraftRun, t: usize, pos: Position, g: f64, round: u32, pick: u32) -> f64 {
+    let called = called_need(w, run, t, pos);
+    let starter = run.need_planned(w, t, pos, run.made_at(w, t, pos));
+    if pos.is_specialist() {
+        let need = starter + called.map_or(0.0, |c| c.need);
+        let Some(b) = run.boards.get(t) else { return need };
+        let read = |i: usize| b.grade.get(&i).copied().filter(|_| !b.dnd.contains(&i));
+        return run.over_free_man(w, pos, need, g, pick, read);
+    }
+    // The coaches' call for a man in the two-deep counts whole in the rounds
+    // clubs draft starters in, as it did, and as depth after them.
+    let (first, behind) = called.map_or((0.0, 0.0), |c| {
+        if c.starter || crate::career::drafts_starters(round) { (c.need, 0.0) } else { (0.0, c.need) }
+    });
+    crate::career::need_in_round(starter + first, run.depth_need(w, t, pos) + behind, round)
 }
 
 /// The one franchise chance (`draft_scale::franchise_chance`) on a club's own
@@ -1836,13 +1932,22 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
                 let whose = if c.starter { "starter" } else { "backup" };
                 format!("their coaches wanted a man over {}, their {whose} at {}", w.people[c.i].name, pos.name())
             }
-            _ => {
-                let weakest = team.weakest_starter(pos).map_or(0.0, |x| x.0);
-                format!(
+            _ if !pos.is_specialist() && {
+                // The need is for the places behind the starters.
+                let starter = run.need_planned(w, t, pos, run.made_at(w, t, pos));
+                let depth = crate::career::need_in_round(0.0, run.depth_need(w, t, pos), round);
+                depth > crate::career::need_in_round(starter.max(0.0), 0.0, round)
+            } =>
+            {
+                format!("they were thin behind their starters at {}", pos.name())
+            }
+            _ => match team.weakest_starter(pos) {
+                Some((weakest, _)) => format!(
                     "they needed {} (their weakest starter there was rated {weakest:.0})",
                     crate::text::with_article(pos.name())
-                )
-            }
+                ),
+                None => format!("they had no {} on the roster", pos.name()),
+            },
         }
     } else if pv >= 2.0 {
         let save = (market_value(veteran_top5(pos), g) - rookie_cap_share(pick)) * 279.2;
