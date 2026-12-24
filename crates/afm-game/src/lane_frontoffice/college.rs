@@ -542,7 +542,7 @@ impl Interest {
 
 pub(crate) fn interest(w: &World, j: usize, i: usize, offered: bool) -> Interest {
     let p = &w.people[i];
-    match desk::standing(p, j) {
+    match desk::standing(&w.programs, p, j) {
         Standing::SignedHere if p.cal.signed.is_some_and(|x| x.walk_on) => {
             return Interest::new(
                 "Walking on with you",
@@ -817,7 +817,7 @@ fn recruit_row(
     let offered = t.is_some_and(|t| t.offered.is_some() && t.pulled.is_none());
     let (read, pot, yours) = staff_read(w, p);
     let it = interest(w, j, i, offered);
-    let s = desk::standing(p, j);
+    let s = desk::standing(&w.programs, p, j);
     let hs = p.hs;
     // The usual offer as you hand it out (in two pots the school's part; B18).
     let (usual, usual_coll) =
@@ -1239,7 +1239,7 @@ fn map(w: &World, j: usize) -> Reply {
         let s = p.home_state.min(n - 1);
         board[s] += 1;
         let offered = t.offered.is_some() && t.pulled.is_none();
-        let st = desk::standing(p, j);
+        let st = desk::standing(&w.programs, p, j);
         let here = matches!(st, Standing::CommittedHere | Standing::SignedHere | Standing::Enrolled);
         if offered {
             offers[s] += 1;
@@ -1626,7 +1626,7 @@ fn visits(w: &World, j: usize) -> Reply {
             let i = *on_board.get(&t.id)?;
             let p = &w.people[i];
             (matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
-                || (p.stage == Stage::College && p.juco && p.cal.signed.is_none()))
+                || desk::is_juco_recruit(&w.programs, p))
             .then(|| {
                 json!({
                     "id": t.id, "rank": k + 1, "name": p.name, "pos": p.player.position.name(), "stars": stars_of(p),
@@ -2311,7 +2311,7 @@ fn nil(w: &World, j: usize) -> Reply {
         .filter(|t| !d.signed.iter().any(|x| x.0 == t.id) && !on.contains(&t.id))
         .filter_map(|t| {
             let p = &w.people[*at.get(&t.id)?];
-            Some(json!({ "id": t.id, "name": p.name, "pos": p.player.position.name(), "stars": stars_of(p), "nil": money(t.nil, t.nil_coll), "school": t.nil, "coll": t.nil_coll, "standing": standing_key(desk::standing(p, j)) }))
+            Some(json!({ "id": t.id, "name": p.name, "pos": p.player.position.name(), "stars": stars_of(p), "nil": money(t.nil, t.nil_coll), "school": t.nil, "coll": t.nil_coll, "standing": standing_key(desk::standing(&w.programs, p, j)) }))
         })
         .collect();
     for x in d.signed.iter().filter(|x| waiting.contains(&x.0)) {
