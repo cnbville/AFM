@@ -1903,15 +1903,9 @@ pub(crate) fn spring(w: &mut World) {
         // above it to two rounds below.
         let first = order.as_ref().and_then(|o| o.iter().position(|&x| x == t)).unwrap_or(16);
         let from = first.saturating_sub(10);
-        let mine = super::super::scouting::predraft::seat_list(w, t, super::super::scouting::predraft::LIST_VISIT);
-        let visits: Vec<usize> = if mine.is_empty() {
-            list.iter().skip(from).take(30).map(|x| x.0).collect()
-        } else {
-            // Sandbox mode's contact rules: every visit on your list (only
-            // your club has one).
-            let cap = if w.sandbox(crate::world::sandbox::Switch::ContactRules) { usize::MAX } else { 30 };
-            mine.iter().filter_map(|&id| super::super::scouting::place(w, id)).take(cap).collect()
-        };
+        // At your club the names on your list go first and your staff fills
+        // the places left.
+        let visits = super::super::scouting::predraft::visits(w, t, list.iter().skip(from).map(|x| x.0));
         for i in visits {
             // A top prospect's camp turns some visits down (the club's
             // file gets no visit).
