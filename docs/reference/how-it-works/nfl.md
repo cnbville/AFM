@@ -24,7 +24,7 @@ Pay week by week (`pro::pay`; "Pay" under "Contracts and the cap") checked over 
 
 What a club owes a man it cuts (`pro::release`: termination pay, offsets, the clubs' reads of both) checked over main b56e7af on 2026-12-24, before it merged.
 
-The summer market (`pro::late`, `market::opens_on`, `floor_period`) added over main @MAIN@ on 2026-12-24, before it merged.
+The summer market (`pro::late`, `market::opens_on`, `floor_period`) added over main 2c2d3dc6 on 2026-12-24, before it merged.
 
 Paths are relative to `crates/afm-engine/src/`. "Proposed, not confirmed" sizes are Claude's; the code says which.
 
