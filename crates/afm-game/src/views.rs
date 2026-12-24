@@ -1320,6 +1320,8 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
         // lane CD1, `folk::building`), drawn on the card with each moment's
         // check-in (lane CD3).
         "here": here_card(w),
+        // A coach calling you back who is on the line now (Ground, GR14).
+        "caller": crate::lane_groundweek::on_line(w),
         // The stop it is the card of: the date opens it again while the
         // clock stands here (`stop_here`).
         "at": stop_stamp(w),

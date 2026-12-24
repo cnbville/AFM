@@ -105,6 +105,7 @@ function ctrMoves(f, d) {
   let note = "";
   if (r) {
     rows += ctrAmt(`${f.year} dead money if released`, r.now) + (r.next ? ctrAmt(`${f.year + 1} dead money if released`, r.next) : "");
+    if (r.termination) rows += ctrAmt("Of it, termination pay", r.termination);
     // The settlement goes on this year's cap with the dead money.
     const saved = r.saves - (r.settle || 0);
     if (r.settle) rows += ctrAmt(`Injury settlement (${r.settle_weeks} week${r.settle_weeks === 1 ? "" : "s"})`, r.settle);
@@ -113,6 +114,9 @@ function ctrMoves(f, d) {
     note += r.split ? "From 1 June every release splits its dead money over two years. " : "";
     if (r.settle) note += "He's hurt, so a release owes him an injury settlement, on this year's cap too. ";
     if (r.june && r.june_left != null) note += `You have ${r.june_left} of this year's two post-June 1 designations left. `;
+    if (r.termination) note += "He's a vested veteran cut after the opener, so he can claim the rest of this season's salary as termination pay. ";
+    if (r.guaranteed && r.offsets) note += "His deal has offsets: what his next club pays him comes off the guaranteed money owed. ";
+    if (r.locks) note += `${ctrCash(r.locks)} more of his salary becomes guaranteed if he is on the roster when the season starts. `;
     if (r.waivable) note += `He'd go on waivers first: a club that claims him takes his guaranteed pay, leaving ${ctrCash(r.if_claimed)} dead this year. `;
   }
   if (t) {

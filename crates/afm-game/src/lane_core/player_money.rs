@@ -2,13 +2,13 @@
 //! earnings tabs (Codex's NFL contract pages, built on main 2026-12-24). Read
 //! only. Every figure comes from the reads the game books with: what a deal
 //! has paid this year and has still to pay (`Contract::paid_in`, `to_come`,
-//! `pay::book`), what a release would cost (`pro::release_cost`, the same
+//! `pay::book`), what a release would cost (`pro::release::if_cut`, the same
 //! reader `release_with` and your front office's release use) and what a
 //! trade would leave with each club (`trades::trade_cost`). Nothing here
 //! works a figure out for itself.
 use afm_engine::calendar::date_text;
 use afm_engine::world::front_office::nfl as fo_nfl;
-use afm_engine::world::pro::{self, ProCareer, Status, money, other, trades};
+use afm_engine::world::pro::{self, ProCareer, Status, market, money, other, release, trades};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -111,20 +111,31 @@ fn deal(w: &World, i: usize, c: &ProCareer, k: &money::Contract, live: bool) -> 
     let active = live && c.held() && c.team == Some(k.team) && k.last_year() >= year;
     let now = k.year(year).filter(|x| active && !x.void).is_some();
     let mine = views::mine(w) == Some(TeamRef::Nfl(k.team));
-    let release = (now && money::cap_books(year)).then(|| pro::release_cost(w, i, today, false)).flatten().map(|r| {
+    let release = (now && money::cap_books(year)).then(|| {
+        // The engine's one reading of a release (`release::if_cut`): after
+        // 1 June every release splits by itself, so today's numbers are the
+        // split ones.
+        let split = pro::after_june1(w, today);
+        let r = release::if_cut(w, i, today, split)?;
         // A designation is worth showing only while one can be made: before
         // 1 June, and at your club with one of the year's two left.
         let used = w.front_office.nfl.june1.iter().filter(|x| x.1 == year).count();
-        let can = !r.split && (!mine || year < 2011 || used < 2);
-        let june = can.then(|| pro::release_cost(w, i, today, true)).flatten();
-        json!({
-            "split": r.split, "now": r.now.round(), "next": r.next.round(), "saves": r.saves.round(),
-            "waivable": r.waivable, "if_claimed": r.if_claimed.round(),
-            "settle": r.settle.map(|x| x.0.round()), "settle_weeks": r.settle.map(|x| x.1),
-            "june": june.map(|j| json!({ "now": j.now.round(), "next": j.next.round(), "saves": j.saves.round() })),
+        let can = !split && (!mine || year < 2011 || used < 2);
+        let june = can.then(|| release::if_cut(w, i, today, true)).flatten();
+        let settle = fo_nfl::settlement_due(w, i);
+        // Claimed off waivers, his new club takes the guaranteed salary and
+        // no termination pay is due (`release_with`).
+        let if_claimed = r.now - r.termination - r.guaranteed;
+        Some(json!({
+            "split": split, "now": r.now.round(), "next": r.later.round(), "saves": r.saves.round(),
+            "termination": r.termination.round(), "guaranteed": r.guaranteed.round(), "offsets": r.offsets,
+            "locks": r.locks.round(),
+            "waivable": market::waivable(w, i, today), "if_claimed": if_claimed.round(),
+            "settle": settle.map(|x| x.0.round()), "settle_weeks": settle.map(|x| x.1),
+            "june": june.map(|j| json!({ "now": j.now.round(), "next": j.later.round(), "saves": j.saves.round() })),
             "june_left": mine.then(|| 2usize.saturating_sub(used)),
-        })
-    });
+        }))
+    }).flatten();
     let trade = (now && money::cap_books(year)).then(|| {
         let t = trades::trade_cost(w, k, today);
         json!({
@@ -293,7 +304,7 @@ mod tests {
         assert_eq!(now["paid"], 8);
         assert_eq!(now["base_paid"], (base * 8.0 / of as f64).round());
         assert_eq!(now["base_left"], (base - base * 8.0 / of as f64).round());
-        let r = pro::release_cost(&w, i, w.today, false).unwrap();
+        let r = release::if_cut(&w, i, w.today, pro::after_june1(&w, w.today)).unwrap();
         assert_eq!(d["release"]["now"], r.now.round());
         assert_eq!(d["release"]["saves"], r.saves.round());
         let tc = trades::trade_cost(&w, &k, w.today);
