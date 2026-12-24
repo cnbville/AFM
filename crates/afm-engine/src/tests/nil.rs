@@ -11,9 +11,9 @@ use crate::world::front_office::{Duty, Owner};
 use crate::world::recruiting as rec;
 use crate::world::{Stage, World, ncaa};
 
-/// A college seat with money in both pots and a few players on the roster
-/// (a world with no history has no college players yet, so young pros go
-/// back to college). The seat's world sits early in 2025, before the House
+/// A college seat with money in both pots and thirty men of its own in place
+/// of the roster (young pros back in college), so July's paid set has room
+/// and each test knows who is on the payroll. The seat's world sits early in 2025, before the House
 /// settlement; `house` moves it to August, with two pots.
 fn college(house: bool) -> (World, usize) {
     let mut w = seat("scholarship");
@@ -28,6 +28,7 @@ fn college(house: bool) -> (World, usize) {
     // A recent class, so their five-year clock has seasons left: a man out
     // of eligibility is off your payroll (`college::on_payroll`).
     let class = w.year - 1;
+    super::rosters::clear(&mut w, j);
     for p in w.people.iter_mut().filter(|p| p.stage == Stage::Pro).take(30) {
         p.stage = Stage::College;
         p.pro = None;
@@ -1076,8 +1077,9 @@ fn the_roster_split_is_what_an_ai_school_pays() {
     w.rebuild_rosters();
     let k =
         (0..w.programs.len()).find(|&k| k != j && w.programs[k].division == crate::world::data::Division::FBS).unwrap();
-    // A world with no history has no college players: young pros go back
-    // to the AI school too, as `college` does for yours.
+    // Sixty men with these roles and nobody else, as `college` does at
+    // your school.
+    super::rosters::clear(&mut w, k);
     let pros: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::Pro).take(60).collect();
     for (n, &i) in pros.iter().enumerate() {
         let p = &mut w.people[i];
@@ -1433,7 +1435,7 @@ fn kept_medians_are_fresh() {
         let _ = rec::nil_medians(&w);
         assert_eq!(reads(), before);
         // The starters' seasons move the medians between two holds.
-        for p in w.people.iter_mut().filter(|p| rec::level_starter(p) && p.college == Some(j)) {
+        for p in w.people.iter_mut().filter(|p| rec::level_starter(p)) {
             p.last_performance = p.last_performance.get().map(|x| x + 1.0).into();
         }
         let kept = rec::NilKept::new(&w);
@@ -1508,6 +1510,10 @@ fn an_unproven_teammate_is_read_by_what_shows_not_his_ratings() {
     use crate::positions::Position as P;
     use crate::world::nil_bid::{Unproven, market_read};
     let (mut w, j) = college(true);
+    // The men below are the only ones who have played.
+    for k in (0..w.programs.len()).filter(|&k| k != j) {
+        super::rosters::clear(&mut w, k);
+    }
     let roster = w.programs[j].roster.clone();
     for &i in &roster {
         let p = &mut w.people[i];

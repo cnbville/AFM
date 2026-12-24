@@ -65,6 +65,10 @@ fn a_transfer_your_staff_lands_is_one_act_with_its_read() {
         // Your program is the best place to go: the others are not what he is after.
         w.programs[mine].prestige = 100.0;
         let ks = kickers(&mut w, &free, &others, 12);
+        // Every school has a kicking job for them, and the power schools
+        // are bigger; what brings them to you is a coach they know.
+        let known: Vec<_> = ks.iter().map(|&k| (w.people[k].player.id, mine, 1.0)).collect();
+        w.coach_follows.extend(known);
         open(&mut w);
         let today = w.today;
         for &k in &ks {

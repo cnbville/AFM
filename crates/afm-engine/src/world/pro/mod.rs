@@ -817,7 +817,7 @@ pub fn season_reserve(w: &World, year: i32) -> f64 {
 /// A generated veteran for the league at the start of history: a full
 /// person (name, family, high school and college) with a player at the
 /// rating and age the slot calls for.
-fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed: u32) -> Person {
+pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed: u32) -> Person {
     let mut rng = Rng::new(seed);
     let id = w.next_person;
     w.next_person += 1;

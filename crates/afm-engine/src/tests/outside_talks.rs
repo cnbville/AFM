@@ -626,6 +626,8 @@ fn a_deal_for_a_player_names_what_your_chart_says() {
     // The interior line is one spot on the chart, not "guard".
     assert!(backchannel::chart_words(&w, Position::IOL).expect("a chart").contains("interior line"));
     // A team that can't dress a game team has no chart to speak of.
-    let empty = seat("college");
+    let mut empty = seat("college");
+    let mine = empty.seat.and_then(|s| s.program).unwrap();
+    super::rosters::clear(&mut empty, mine);
     assert!(backchannel::chart_words(&empty, Position::QB).is_none());
 }
