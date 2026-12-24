@@ -973,7 +973,7 @@ function dvPriorityGuide(d, selected) {
   const picks = cr.by === "you" ? cr.points.map((p, i) =>
     `<button class="st-btn small ${p.code === selected ? "primary" : "glass"}" data-act="tr-dvpick" data-code="${p.code}" aria-pressed="${p.code === selected}">Focus ${i + 1} · ${esc(p.name)}</button>`
   ).join("") : "";
-  return `<p class="sub">Two priorities split the same individual period evenly. A missed drill earns no credit. <button class="link" data-act="tr-dvsub" data-t="Plan">Injury plan</button></p>${picks ? `<div class="st-actions">${picks}</div>` : ""}`;
+  return `<p class="sub">Two priorities split the same individual period evenly. A missed drill earns no credit.</p><div class="st-actions">${picks}<button class="st-btn small glass" data-act="tr-dvsub" data-t="Plan">Injury plan</button></div>`;
 }
 async function dvFocus(d) {
   const cr = d.craft;
@@ -1055,7 +1055,7 @@ function dvBodyProj(d, b, st, dis) {
       <div class="dv-acts"><span class="muted">Extra wear ${esc(wear)}.</span><button class="st-btn glass" data-act="tr-pjend" data-id="${d.id}" data-kind="body" ${dis}>End the project</button></div></div>`;
   }
   if (st.open !== "body") {
-    return `<div class="dv-card">${head}${b.left ? `<span class="muted">His last staff's ${esc(b.left.toLowerCase())} ended when he moved.</span>` : ""}<span class="muted">The strength staff rebuilds his body past where it is heading on its own. It runs beside a skill project, on the body's clock (to ${b.until}).${b.hs_note ? " At your school it is your coaches' own time in the weight room." : ""}</span>${b.blocked ? `<span class="b">${esc(b.blocked)}</span>` : ""}<div class="dv-acts"><button class="st-btn primary" data-act="tr-pjopen" data-kind="body" ${b.blocked ? "disabled" : dis}>Start body project</button></div></div>`;
+    return `<div class="dv-card">${head}${b.left ? `<span class="muted">His last staff's ${esc(b.left.toLowerCase())} ended when he moved.</span>` : ""}<span class="muted">The strength staff rebuilds his body past where it is heading on its own. ${d.plan.open_development ? "It runs on the body's own clock" : "It runs beside a skill project, on the body's clock"} (to ${b.until}).${b.hs_note ? " At your school it is your coaches' own time in the weight room." : ""}</span>${b.blocked ? `<span class="b">${esc(b.blocked)}</span>` : ""}<div class="dv-acts"><button class="st-btn primary" data-act="tr-pjopen" data-kind="body" ${b.blocked ? "disabled" : dis}>Start body project</button></div></div>`;
   }
   const pick = b.options.find((o) => o.key === st.pick) || b.options[0];
   const list = b.options.map((o) => `<button class="dv-cand ${o.key === pick.key ? "on" : ""}" data-act="tr-pjpick" data-k="${o.key}"><span><b>${esc(o.label)}</b><small class="muted">${esc(o.what)}</small></span><span class="dv-gain ${o.key === pick.key ? "gold" : ""}">${dvGain(o.rows[0].gain)}<small>${esc(o.rows[0].label.toLowerCase())}</small></span></button>`).join("");
@@ -1134,7 +1134,7 @@ function dvPlan(d) {
       ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="body_emph" ${dis}`, [["strength", "Strength first"], ["speed", "Keep his speed"], ["lean", "Lean mass"]], (v) => pl.body && pl.body.emphasis === v)}</div>
       <label>Learn a new position<small>${pl.moving ? `${esc(pl.moving.to)}: ${pl.moving.progress}% of the way` : "reps at another spot in individual periods"}</small></label>
       ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="moving" ${dis}`, [["", `Stay at ${d.pos}`], ...d.positions.filter((x) => x !== d.pos)], (v) => pl.moving && pl.moving.to === v)}
-      <label>Extra work<small>on top of the team's week; it adds load</small></label>
+      <label>Extra work<small>on top of the team's week; it adds load${pl.open_development ? ". Film and technique each teach up to 30 minutes a week, the team's own included" : ""}</small></label>
       <div class="tr-checks">${[["film", 1, "Extra film"], ["work", 2, "Extra technique"], ["lift", 4, "Extra lifting"]].map(([k, bit, l]) => `<label class="gd-check"><input type="checkbox" data-act="tr-dev" data-id="${d.id}" data-f="extra" data-bit="${bit}" ${ex[k] ? "checked" : ""} ${dis}> ${l}</label>`).join("")}</div>
       ${pl.open_development ? `<label>During injury<small>${annual ? "Strength is updated once a year at his position. He can use missed field time for film." : "Use missed field time after treatment. Extra lifting needs clearance and a weight room session."}</small></label>
         ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="recovery" ${dis}`, recoveryChoices, (v) => pl.recovery === v)}` : ""}
@@ -1150,16 +1150,18 @@ function dvReports(d, p) {
   const key = d.key.map((k) => `<div class="attr ${k.focus ? "tr-focus" : ""}"><span>${esc(k.label)} <small class="muted">${esc(k.family)}</small>${k.focus ? ' <span class="tag soft">Focus</span>' : ""}</span>${range(k.read, "your position coach", { p: p.id, k: k.key })}</div>`).join("");
   const notes = d.notes.length ? `<div class="items">${d.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span><b>${esc(n.dept)}</b> ${rich(n.text)}</span></div>`).join("")}</div>` : stEmpty("", "No staff notes on him yet.");
   const log = d.practice_log.length ? `<div class="items">${d.practice_log.map((l) => `<div class="item"><span class="when">${esc(l.monday)}</span><span>${l.grade != null ? `Practice grade <b>${l.grade}</b>. ` : ""}${l.battles.map(rich).join(" · ")}</span></div>`).join("")}</div>` : stEmpty("", "No practice reps logged yet.");
-  return `<div class="dv-rep"><div class="panel warm"><h2>What matters at ${esc(d.pos)} <small>your position coach's read, as ranges</small></h2>${key}<p class="sub">Your staff reads where he is, not where he could end up: nobody sees a ceiling.</p></div>${dvClues(d.clues)}<div class="panel warm"><h2>Staff notes</h2>${notes}</div><div class="panel warm"><h2>Practice <small>grades and one-on-ones</small></h2>${log}</div></div>`;
+  return `<div class="dv-rep"><div class="panel warm"><h2>What matters at ${esc(d.pos)} <small>your position coach's read, as ranges</small></h2>${key}<p class="sub">Your staff reads where he is, not where he could end up: nobody sees a ceiling.</p></div>${dvClues(d.clues, d.plan.open_development)}<div class="panel warm"><h2>Staff notes</h2>${notes}</div><div class="panel warm"><h2>Practice <small>grades and one-on-ones</small></h2>${log}</div></div>`;
 }
 // The knack's clues (the progression design, item 3): what his staff has
 // to go on about how fast he takes new technique and how his body takes to
 // a program. Words only: nobody knows the knack itself.
-function dvClues(c) {
+// An open career has no skill project and no knack for technique: his body
+// alone.
+function dvClues(c, open = false) {
   if (!c) return "";
   const rows = (v) => v.map((x) => `<div class="item"><span class="when">${esc(x.who)}</span><span>${x.on ? `<small class="muted">${esc(x.on)} · </small>` : ""}<b>${esc(trCap(x.says))}</b> <small class="muted">· ${esc(x.sure)}</small><br><small class="muted">${esc(x.hint)}</small></span></div>`).join("");
-  const tech = c.technique.length ? `<div class="items">${rows(c.technique)}</div>` : stEmpty("", "Nothing to go on yet: a project shows how he takes to new technique.");
-  return `<div class="panel warm"><h2>How he takes to new work <small>clues, never a number</small></h2><span class="st-label">New technique</span>${tech}<span class="st-label">His body</span><div class="items">${rows(c.body)}</div></div>`;
+  const tech = open ? "" : `<span class="st-label">New technique</span>${c.technique.length ? `<div class="items">${rows(c.technique)}</div>` : stEmpty("", "Nothing to go on yet: a project shows how he takes to new technique.")}`;
+  return `<div class="panel warm"><h2>How he takes to new work <small>clues, never a number</small></h2>${tech}<span class="st-label">His body</span><div class="items">${rows(c.body)}</div></div>`;
 }
 function dvNextCodes(d, code, slot) {
   const mine = d.craft.by === "you" ? d.craft.points.map((x) => x.code) : [];
