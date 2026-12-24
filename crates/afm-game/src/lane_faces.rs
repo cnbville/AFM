@@ -360,46 +360,74 @@ fn skin_words(d: f32) -> &'static str {
     }
 }
 
-/// The nearest plain colour name for a hex colour.
+/// The nearest plain colour name for a hex colour, as the eye sees it: near in
+/// OKLab, with lightness counting half. (Near in red, green and blue called a
+/// navy jersey purple and a bright blue one teal.) A shade the game's teams
+/// wear that lies far from its name's first example has a second one.
 fn colour_name(hex: &str) -> &'static str {
-    const NAMED: [(&str, [u8; 3]); 22] = [
+    const NAMED: [(&str, [u8; 3]); 36] = [
         ("black", [20, 20, 20]),
         ("white", [245, 245, 245]),
+        ("cream", [253, 243, 215]),
         ("silver", [170, 170, 175]),
+        ("light grey", [208, 208, 208]),
         ("grey", [110, 110, 115]),
         ("navy blue", [20, 35, 75]),
+        ("navy blue", [10, 24, 45]),
         ("royal blue", [30, 70, 170]),
+        ("bright blue", [0, 125, 200]),
         ("light blue", [110, 165, 220]),
+        ("powder blue", [150, 190, 230]),
         ("teal", [0, 120, 125]),
+        ("dark teal", [0, 76, 84]),
         ("dark green", [20, 75, 45]),
+        ("dark green", [15, 100, 72]),
+        ("dark green", [32, 55, 49]),
         ("kelly green", [30, 140, 60]),
+        ("bright green", [105, 190, 40]),
         ("maroon", [110, 25, 40]),
+        ("cardinal", [140, 20, 30]),
         ("crimson", [160, 20, 40]),
         ("red", [210, 30, 40]),
         ("burnt orange", [190, 85, 20]),
         ("orange", [245, 120, 30]),
+        ("orange", [225, 70, 20]),
+        ("orange", [250, 72, 25]),
         ("gold", [200, 160, 60]),
+        ("gold", [235, 170, 10]),
         ("yellow", [250, 205, 20]),
         ("vegas gold", [180, 160, 110]),
+        ("old gold", [140, 114, 72]),
         ("purple", [80, 40, 130]),
         ("brown", [90, 55, 30]),
-        ("cardinal", [140, 20, 30]),
-        ("powder blue", [150, 190, 230]),
+        ("dark brown", [48, 30, 5]),
+        ("dark brown", [52, 48, 43]),
     ];
     let h = hex.trim_start_matches('#');
-    let c = |i: usize| u8::from_str_radix(h.get(i..i + 2).unwrap_or("00"), 16).unwrap_or(0) as f64;
-    let (r, g, b) = (c(0), c(2), c(4));
-    NAMED
-        .iter()
-        .min_by(|a, b2| {
-            let d = |n: &[u8; 3]| {
-                let (dr, dg, db) = (r - n[0] as f64, g - n[1] as f64, b - n[2] as f64);
-                2.0 * dr * dr + 4.0 * dg * dg + 3.0 * db * db
-            };
-            d(&a.1).total_cmp(&d(&b2.1))
-        })
-        .map(|n| n.0)
-        .unwrap_or("grey")
+    let c = |i: usize| u8::from_str_radix(h.get(i..i + 2).unwrap_or("00"), 16).unwrap_or(0);
+    let at = oklab([c(0), c(2), c(4)]);
+    let far = |n: &[u8; 3]| {
+        let o = oklab(*n);
+        (0.5 * (at[0] - o[0])).powi(2) + (at[1] - o[1]).powi(2) + (at[2] - o[2]).powi(2)
+    };
+    NAMED.iter().min_by(|a, b| far(&a.1).total_cmp(&far(&b.1))).map_or("grey", |n| n.0)
+}
+
+/// A screen colour as lightness, green to red and blue to yellow, evenly
+/// spaced for the eye (Björn Ottosson's OKLab).
+fn oklab(rgb: [u8; 3]) -> [f64; 3] {
+    let [r, g, b] = rgb.map(|v| {
+        let v = v as f64 / 255.0;
+        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    });
+    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
+    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
+    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    [
+        0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s,
+        1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s,
+        0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766_0 * s,
+    ]
 }
 
 fn team_ref(t: PhotoTeam) -> Option<TeamRef> {
@@ -617,6 +645,7 @@ fn face(g: &mut Game, args: &Value) -> Reply {
         })),
         "photos": photos,
         "mine": mine,
+        "portrait": crate::lane_portraits::on_page(g, w, p),
         "drawn": drawn,
         "drawn_key": drawn_key,
         "drawn_on": drawn_on(g),
@@ -665,8 +694,12 @@ fn faces(g: &mut Game, args: &Value) -> Reply {
                 .and_then(|f| to_data_url(&photos_dir.join(f)));
             let team = current_team(w, p);
             let colors = team.map(|t| team_colors(w, t)).unwrap_or(["#3a3f4b".into(), "#9aa3b2".into()]);
-            let mut v = json!({ "id": id, "initials": initials_of(&p.name), "colors": colors, "photo": mine });
-            if drawn && v["photo"].is_null() {
+            let portrait = if mine.is_none() { crate::lane_portraits::list_picture(g, w, p) } else { None };
+            let mut v = json!({
+                "id": id, "initials": initials_of(&p.name), "colors": colors, "photo": mine, "portrait": portrait,
+            });
+            // A head with a portrait over it is not drawn.
+            if drawn && v["photo"].is_null() && v["portrait"].is_null() {
                 let f = w.face_of(p, None);
                 let logo = team.and_then(|t| crate::lane_logos::jersey(&logos, t));
                 let key = drawn_key(&f.photo.as_ref().map(|ph| ph.key.clone()).unwrap_or_default(), logo.as_ref());
@@ -998,6 +1031,22 @@ mod tests {
         assert_eq!(colour_name("#154734"), "dark green");
         assert_eq!(colour_name("#9E1B32"), "crimson");
         assert_eq!(colour_name("#FFFFFF"), "white");
+        // Team colours a sum over red, green and blue got wrong.
+        for (hex, name) in [
+            ("#1F3B73", "navy blue"),
+            ("#0B162A", "navy blue"),
+            ("#0085CA", "bright blue"),
+            ("#4F2683", "purple"),
+            ("#FF3C00", "orange"),
+            ("#C83803", "orange"),
+            ("#BF5700", "burnt orange"),
+            ("#C8102E", "red"),
+            ("#EAAA00", "gold"),
+            ("#311D00", "dark brown"),
+            ("#203731", "dark green"),
+        ] {
+            assert_eq!(colour_name(hex), name, "{hex}");
+        }
         assert_eq!(initials_of("Mark De La Cruz Jr."), "MD");
         assert_eq!(norm("Jalen_Smith - Alabama (2027)"), "jalen smith alabama 2027");
     }

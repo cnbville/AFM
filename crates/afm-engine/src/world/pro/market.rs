@@ -8,6 +8,7 @@
 //! under the same rules a manager will. Sizes are Claude's, proposed, not
 //! confirmed, unless a comment names the real rule.
 
+use super::release::{self, if_cut};
 use super::{DeadCharge, DeadWhy, Status, grade, money, office::Mode, payroll, release_with, space};
 use crate::calendar::{Date, Event, Kind, Level as CalLevel, Loudness};
 use crate::league::depth_slots;
@@ -3041,7 +3042,7 @@ fn casualties(
             if before_league_year && k.signed >= year {
                 return None;
             }
-            let save = k.cut_savings(year, d, split);
+            let save = if_cut(w, i, d, split)?.saves;
             // In the offseason only the 51 biggest hits count, so a release
             // makes the room it saves less the hit that comes in for him
             // (`room_made`); on opening day every contract counts.
@@ -3115,7 +3116,7 @@ pub(crate) fn plan_cuts(
             if k.team != t || c.team != Some(t) || w.clubs[t].office.owner.pet == Some(i) || k.signed >= year {
                 return None;
             }
-            let save = k.cut_savings(year, d, split);
+            let save = if_cut(w, i, d, split)?.saves;
             let hit = k.cap_hit(year);
             let room = room_made(save, hit, next);
             let (_, walk) = worth_heard(w, t, i, said);
@@ -3160,10 +3161,9 @@ fn let_go(
 ) -> f64 {
     let year = w.year;
     let before = space(w, t, year);
-    let k = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap();
-    let (now, _) = k.dead_if_cut(year, d, false);
+    let now = if_cut(w, i, d, false).unwrap_or_default().now;
     let designate = !split && year >= 2006 && *june1 < 2 && now > save * 0.5;
-    let saved = if designate { k.cut_savings(year, d, true) } else { save };
+    let saved = if designate { if_cut(w, i, d, true).unwrap_or_default().saves } else { save };
     let (kind, report) = match why {
         Cut::Cap => ("a cap casualty", "a cap casualty: {read}, and the room is worth more"),
         Cut::Plans => ("not in his coaches' plans", "not in the coaches' plans: {read}, and his release saves room"),
@@ -3173,7 +3173,8 @@ fn let_go(
         ),
     };
     if mine {
-        let (dead, next) = k.dead_if_cut(year, d, designate);
+        let cut = if_cut(w, i, d, designate).unwrap_or_default();
+        let (dead, next) = (cut.now, cut.later);
         let name = &w.people[i].name;
         let mut line = format!("released {name}, {kind} ({} saved", crate::numbers::money(saved));
         if dead >= 0.05e6 {
@@ -3223,7 +3224,8 @@ pub(crate) fn no_taker(w: &mut World, t: usize, i: usize, d: Date) -> bool {
     let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).filter(|k| k.team == t) else {
         return false;
     };
-    let (save, hit) = (k.cut_savings(year, d, split), k.cap_hit(year));
+    let hit = k.cap_hit(year);
+    let save = if_cut(w, i, d, split).map_or(0.0, |x| x.saves);
     let room = room_made(save, hit, super::next_in(w, t, year));
     if room <= money::minimum(year, 4) || !thin(worth(w, t, i).1 - hit, hit) {
         return false;
@@ -3421,11 +3423,13 @@ pub(crate) fn claims(w: &mut World, d: Date) {
         }
         let Some((t, drop)) = claimed else {
             // He clears waivers: his old team owes what was guaranteed.
+            let (term, week) = (release::termination(w, i, d), super::weekly(w, i));
             let c = w.people[i].pro.as_mut().unwrap();
             if let (Some(k), Some(f)) = (c.contract.take(), from) {
                 let owed = k.guaranteed_left(year, d);
                 w.clubs[f].add_dead(year, owed, w.people[i].player.id, DeadWhy::Waived);
                 super::pay::owe(w, i, f, &k, d);
+                release::owe(w, i, f, term, week, d);
             }
             // Cut for the club's practice squad: he signs with it.
             if let Some(f) = w.people[i].pro.as_mut().unwrap().squad_for.take() {
@@ -3592,10 +3596,14 @@ fn club_takes(w: &World, t: usize, i: usize, limit: usize, d: Date, cost: f64) -
             .pro
             .as_ref()
             .and_then(|c| c.contract.as_ref())
-            .map_or(0.0, |k| if k.team == t { k.cut_savings(year, d, super::after_june1(w, d)) } else { 0.0 })
+            .filter(|k| k.team == t)
+            .and_then(|_| if_cut(w, j, d, super::after_june1(w, d)))
+            .map_or(0.0, |x| x.saves)
     };
-    let worst =
-        |v: &[usize]| v.iter().copied().min_by(|&a, &b| grade(w, t, a).total_cmp(&grade(w, t, b)).then(a.cmp(&b)));
+    // A man let go is owed his guarantee and a veteran his termination pay
+    // for nothing: the club weighs it with how he plays.
+    let keeps = |j: usize| grade(w, t, j) + release::costs(w, j, d);
+    let worst = |v: &[usize]| v.iter().copied().min_by(|&a, &b| keeps(a).total_cmp(&keeps(b)).then(a.cmp(&b)));
     let drop = {
         // His own squad's best at the spot, whom the club could sign up.
         let squad = at(pos, Status::PracticeSquad).iter().map(|&j| grade(w, t, j) + playbook).fold(f64::MIN, f64::max);
@@ -3616,9 +3624,9 @@ fn club_takes(w: &World, t: usize, i: usize, limit: usize, d: Date, cost: f64) -
                         let p = w.people[j].player.position;
                         p != pos
                             && healthy(j, Status::Roster)
-                            && saves(j) >= 0.0
+                            && saves(j) >= -1.0
                             && at(p, Status::Roster).len() > depth_slots(p).roster
-                            && sure >= grade(w, t, j) + playbook
+                            && sure >= keeps(j) + playbook
                     })
                     .collect();
                 Some(worst(&spare)?)
@@ -3626,15 +3634,15 @@ fn club_takes(w: &World, t: usize, i: usize, limit: usize, d: Date, cost: f64) -
                 None
             }
         } else {
-            let j = worst(&active)?;
-            if sure < grade(w, t, j) + playbook {
+            let beats = |j: &usize| sure >= grade(w, t, *j) + playbook;
+            if !active.iter().any(beats) {
                 return None;
             }
             if full {
                 // The man he beats goes, if his release frees cap room;
                 // else the next worst he beats.
                 let v: Vec<usize> =
-                    active.iter().copied().filter(|&j| saves(j) >= 0.0 && sure >= grade(w, t, j) + playbook).collect();
+                    active.iter().copied().filter(|&j| saves(j) >= -1.0 && sure >= keeps(j) + playbook).collect();
                 Some(worst(&v)?)
             } else {
                 None

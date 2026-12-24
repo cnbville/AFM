@@ -134,16 +134,67 @@ fn lift(w: &World, stars: f64) -> f64 {
 /// place among the kids of his stars in the class's national order.
 fn standing(w: &World, p: &Person) -> f64 {
     let s = recruiting_stars(p);
-    let Some(ranks) = super::scouting::services::class_ranks(w, p.class_of).filter(|_| p.stars > 0) else {
+    if p.stars == 0 {
         return s as f64;
+    }
+    // While the world stands still (`recruiting::PaidScope`) a class's order
+    // is read once; otherwise his own place in it, the same read.
+    let at = match super::recruiting::kept_places(w, p.class_of, |all| all.get(&p.player.id).copied()) {
+        Some(at) => {
+            if w.paid_memo.check {
+                assert_eq!(at, place_among(w, p), "kept place among his stars, {}", p.player.id);
+            }
+            at
+        }
+        None => place_among(w, p),
     };
-    let Some(k) = ranks.ids.iter().position(|&id| id == p.player.id) else { return s as f64 };
-    // The order runs by stars, so his group is the stretch around him (a
-    // kid who has left the world breaks no stretch).
-    let same = |id: &&u32| super::scouting::place(w, **id).is_none_or(|i| w.people[i].stars == p.stars);
-    let over = ranks.ids[..k].iter().rev().take_while(same).count() as f64;
-    let under = ranks.ids[k + 1..].iter().take_while(same).count() as f64;
+    let Some((over, under)) = at else { return s as f64 };
+    let (over, under) = (over as f64, under as f64);
     s as f64 + 0.5 - (over + 0.5) / (over + under + 1.0)
+}
+
+/// The kids of his stars listed over him and under him in his class's
+/// national order; None when it doesn't list him. The order runs by stars,
+/// so his group is the stretch around him (a kid who has left the world
+/// breaks no stretch).
+pub(crate) fn place_among(w: &World, p: &Person) -> Option<(u32, u32)> {
+    let ranks = super::scouting::services::class_ranks(w, p.class_of)?;
+    let k = ranks.ids.iter().position(|&id| id == p.player.id)?;
+    let same = |id: &&u32| super::scouting::place(w, **id).is_none_or(|i| w.people[i].stars == p.stars);
+    let over = ranks.ids[..k].iter().rev().take_while(same).count();
+    let under = ranks.ids[k + 1..].iter().take_while(same).count();
+    Some((over as u32, under as u32))
+}
+
+/// Every listed kid's [`place_among`] in a class's order, by id, read in one
+/// walk of the list.
+pub(crate) type Places = std::collections::HashMap<u32, (u32, u32)>;
+
+pub(crate) fn places_among(w: &World, class_of: i32) -> Places {
+    let Some(ranks) = super::scouting::services::class_ranks(w, class_of) else { return Places::new() };
+    let stars: Vec<Option<u8>> =
+        ranks.ids.iter().map(|&id| super::scouting::place(w, id).map(|i| w.people[i].stars)).collect();
+    // How many in a row before each kid, along the list, have his stars (or
+    // are gone): the places since the last kid of any other stars.
+    let run = |along: &mut dyn Iterator<Item = usize>| -> Vec<u32> {
+        let mut out = vec![0; stars.len()];
+        // By stars: the step after the last kid with them.
+        let mut last = [0u32; 6];
+        for (step, k) in along.enumerate() {
+            let Some(s) = stars[k] else { continue };
+            let wall = last.iter().enumerate().filter(|&(x, _)| x != s as usize).map(|(_, &at)| at).max();
+            out[k] = step as u32 - wall.unwrap_or(0);
+            last[s as usize] = step as u32 + 1;
+        }
+        out
+    };
+    let over = run(&mut (0..stars.len()));
+    let under = run(&mut (0..stars.len()).rev());
+    let mut all = Places::with_capacity(stars.len());
+    for (k, &id) in ranks.ids.iter().enumerate().filter(|&(k, _)| stars[k].is_some()) {
+        all.entry(id).or_insert((over[k], under[k]));
+    }
+    all
 }
 
 /// The last season he showed in college, as the market reads it, at the

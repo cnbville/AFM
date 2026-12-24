@@ -105,8 +105,7 @@ pub fn rename_save(g: &mut Game, args: &Value) -> Result<Value, String> {
     }
     std::fs::rename(&from, &to).map_err(|e| format!("Could not rename the save: {e}"))?;
     crate::lane_faces::on_rename(g, &from, &to);
-    crate::notebook::on_rename(&from, &to);
-    crate::depth_plan::on_rename(&from, &to);
+    crate::papers::on_rename(g, &from, &to);
     crate::world_log::on_rename(&from, &to);
     crate::tallies::on_rename(&from, &to);
     crate::career_save::on_rename(g, &from, &to);
@@ -131,12 +130,12 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
 }
 
 /// Deletes a save (the load page asks first).
-pub fn delete_save(g: &Game, args: &Value) -> Result<Value, String> {
+pub fn delete_save(g: &mut Game, args: &Value) -> Result<Value, String> {
     let p = save_in(g, args.get("path").and_then(Value::as_str).ok_or("Missing path.")?)?;
+    let papers = crate::papers::needed(g, &p);
     std::fs::remove_file(&p).map_err(|e| format!("Could not delete the save: {e}"))?;
     crate::lane_faces::on_delete(g, &p);
-    crate::notebook::on_delete(&p);
-    crate::depth_plan::on_delete(&p);
+    crate::papers::on_delete(g, &p, papers);
     crate::world_log::on_delete(&p);
     crate::tallies::on_delete(&p);
     Ok(json!({ "deleted": true }))
@@ -219,9 +218,11 @@ pub fn save_name(path: &Path) -> String {
     path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
 }
 
+/// A name as a file can carry it. Brackets stay: the second save of a name is
+/// "Name (2)" (`career_save::free_name`).
 pub fn file_safe(name: &str) -> String {
     name.chars()
-        .map(|c| if c.is_alphanumeric() || c == '-' || c == ' ' { c } else { '_' })
+        .map(|c| if c.is_alphanumeric() || matches!(c, '-' | ' ' | '(' | ')') { c } else { '_' })
         .collect::<String>()
         .trim()
         .to_string()

@@ -444,6 +444,8 @@ function sbDepthPage(x, cur) {
     <div class="sb-dc sb-dc-needs"><div class="sb-dc-main"><div class="sb-next">${next}${last}${hint}${actions ? `<span class="sb-act">${actions}</span>` : ""}</div>${stage}${sbClassRow(x)}${x.plan ? "" : hpDcFoot(x) + sbUnits(x.units, cf)}</div>
     <aside class="sb-side">${s ? sbSpotPanel(x, s, sel) : stEmpty("", "No spots on this formation.")}</aside></div></div></div>`;
 }
+// His face over his name in the side panel; faces.js fills it.
+const sbFace = (id) => `<span class="fce-slot fce-big" data-face-id="${id}"></span>`;
 function sbSpotPanel(x, s, k) {
   const p = s.picks[0];
   const d = s.detail;
@@ -464,7 +466,7 @@ function sbSpotPanel(x, s, k) {
   }).join("");
   const coach = d && d.coach ? `<div class="sb-coach"><span class="sb-ci">${esc(String(d.coach.name || "?").split(" ").map((w) => w[0]).slice(0, 2).join(""))}</span><div><div class="sb-cn">${d.coach.you ? "You" : coachLink(d.coach.id, d.coach.name || "")}, ${esc(d.coach.title)}</div><p>${esc(d.note)}</p></div></div>` : "";
   return `<span class="sb-bignum" aria-hidden="true">${p.num != null ? p.num : ""}</span>
-    <div class="sb-ph"><span class="sb-lbl gold">${esc(s.pos_full)} · Starter</span><span class="sb-first">${esc(p.first)}</span><span class="sb-last">${esc(p.last)}${sbStar(p)}</span><span class="sb-meta">${p.num != null ? "#" + p.num + " · " : ""}${esc(p.class_full)} · ${esc(p.size)} · ${esc(p.home)}</span></div>
+    <div class="sb-ph">${sbFace(p.id)}<span class="sb-lbl gold">${esc(s.pos_full)} · Starter</span><span class="sb-first">${esc(p.first)}</span><span class="sb-last">${esc(p.last)}${sbStar(p)}</span><span class="sb-meta">${p.num != null ? "#" + p.num + " · " : ""}${esc(p.class_full)} · ${esc(p.size)} · ${esc(p.home)}</span></div>
     <div class="sb-hero">${sbRing(p.read)}<div><div class="sb-lbl">Staff read</div>${range(p.read, "his position coach", { p: p.id, k: "ovr" })}${d && d.band ? `<div class="sb-bw">${esc(d.band.word)}</div><small class="sb-dim">${esc(d.band.line)}</small>` : ""}</div></div>
     <div class="sb-cells"><div><span class="sb-lbl">Snaps last game</span><b>${snaps}</b></div><div><span class="sb-lbl">Grade last game</span><b>${d && d.grade != null ? d.grade : "–"}</b></div></div>
     ${hpWhyHere(x, s, k)}
@@ -680,7 +682,7 @@ function sbRosterPanel(r, x) {
   const keys = (r.keys || []).map((q, i) => `<div class="sb-kr"><span>${esc(q.label)}</span>${range(q.read, null, { p: r.id, k: r["k" + i + "_key"] })}</div>`).join("");
   const line = r.line ? `<div class="sb-sec"><span class="sb-lbl">${r.line.year === x.season ? "This season" : `${r.line.year} season`}</span><p class="sb-big">${esc(r.line.line)}</p><small class="sb-dim">${r.line.games != null ? sbPlural(r.line.games, "game") : ""} · ${esc(r.line.level || "")}</small></div>` : `<div class="sb-sec"><span class="sb-lbl">This season</span><p class="sb-dim">No games yet.</p></div>`;
   return `<span class="sb-bignum" aria-hidden="true">${r.num != null ? r.num : ""}</span>
-    <div class="sb-ph"><span class="sb-lbl gold">${esc(r.pos)} · ${clsOf(r, r.class_full || r.class)}${r.num != null ? " · #" + r.num : ""}</span><span class="sb-first">${esc(first)}</span><span class="sb-last">${esc(rest.join(" "))}</span><span class="sb-meta">${esc(r.ht)}, ${r.wt} lb · ${esc(r.home)}</span>${pmvMark(r.id) ? `<span>${pmvMark(r.id)}</span>` : ""}</div>
+    <div class="sb-ph">${sbFace(r.id)}<span class="sb-lbl gold">${esc(r.pos)} · ${clsOf(r, r.class_full || r.class)}${r.num != null ? " · #" + r.num : ""}</span><span class="sb-first">${esc(first)}</span><span class="sb-last">${esc(rest.join(" "))}</span><span class="sb-meta">${esc(r.ht)}, ${r.wt} lb · ${esc(r.home)}</span>${pmvMark(r.id) ? `<span>${pmvMark(r.id)}</span>` : ""}</div>
     <div class="sb-card"><span class="sb-lbl">Staff read</span><div class="sb-hero2"><b>${r.ovr ? sbMid(r.ovr) : "–"}</b>${range(r.ovr, "his position coach", { p: r.id, k: "ovr" })}</div>${sbBand(r.ovr, null, sbFloor(x.rows.map((q) => (q.ovr ? q.ovr[0] : null))))}</div>
     <div class="sb-sec"><span class="sb-lbl">What matters at ${esc(r.pos)}</span>${keys}</div>
     <div class="sb-cells"><div><span class="sb-lbl">Snaps</span><b>${r.snaps_pct != null ? r.snaps_pct + "%" : "–"}</b></div><div><span class="sb-lbl">${esc(m.label || "Money")}</span><b>${sbMoney(r) || "–"}</b></div><div><span class="sb-lbl">Health</span><b class="${r.health !== "full" ? "sb-warn" : ""}">${r.health === "out" ? "Out" : r.health === "limited" ? "Limited" : "Full"}</b></div><div><span class="sb-lbl">Morale</span><b class="${r.unhappy ? "sb-warn" : ""}">${esc(r.mood)}</b></div></div>

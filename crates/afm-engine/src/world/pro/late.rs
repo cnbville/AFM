@@ -9,7 +9,7 @@
 //! number.
 
 use super::market::{self, Offer, Pending};
-use super::{Status, grade, money, pay, squad};
+use super::{Status, grade, money, pay, release, squad};
 use crate::calendar::Date;
 use crate::world::front_office as fo;
 use crate::world::{Stage, World};
@@ -134,7 +134,7 @@ pub(crate) fn held(w: &World, t: usize) -> usize {
 /// None when nobody there does.
 pub(crate) fn gives_way(w: &World, t: usize, i: usize, keep: &[(usize, f64)]) -> Option<usize> {
     let pos = w.people[i].player.position;
-    let year = w.year;
+    let split = super::after_june1(w, w.today);
     let his = grade(w, t, i);
     keep.iter()
         .filter(|x| {
@@ -145,7 +145,7 @@ pub(crate) fn gives_way(w: &World, t: usize, i: usize, keep: &[(usize, f64)]) ->
                     c.team == Some(t)
                         && c.status == Status::Roster
                         && c.out_weeks == 0
-                        && c.contract.as_ref().is_none_or(|k| k.cut_savings(year, w.today, true) >= 0.0)
+                        && release::if_cut(w, x.0, w.today, split).is_none_or(|x| x.saves >= 0.0)
                 })
         })
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
@@ -248,7 +248,10 @@ pub(crate) fn off_the_street(w: &World, t: usize, pos: crate::positions::Positio
         })
         .map(|i| {
             let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
-            (i, super::kicks::seen(w, i), super::ask(w, i, year, d).0, money::minimum(year, credited))
+            // Before the first game a club waits a week with a veteran
+            // unless he is clearly better (`release::waits`).
+            let wait = if release::waits(w, i, w.today) { release::WAIT } else { 0.0 };
+            (i, super::kicks::seen(w, i) - wait, super::ask(w, i, year, d).0, money::minimum(year, credited))
         })
         .collect();
     // The best first, the later one on a tie.

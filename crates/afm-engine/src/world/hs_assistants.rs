@@ -27,12 +27,17 @@
 //! team's season), then what he makes of the job at the pay the district
 //! sets. An applicant is a man out of work nearby who would say yes.
 //!
+//! A school's team is coached by its teachers; most states also let it have
+//! walk-ons, men who don't teach (`walk_ons`, `hs_states.csv`).
+//!
 //! Every size here is proposed, not confirmed.
 
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Role, Stint};
+use crate::world::data::{HsWalkOns, hs_walk_ons};
 use crate::world::season::{key_normal, key_uniform};
 use crate::world::seat::HsAssistant;
+use crate::world::staff::moves;
 
 /// The rate a year a high school coordinator steps away (the AI schools'
 /// rule, `staff::hs_staff_year`), for everyone on your staff too.
@@ -45,6 +50,14 @@ pub const OPENINGS_BASE: f64 = 1.0;
 pub const HIRED_AWAY: f64 = 0.25;
 /// The same for your own coordinator, when the school is a bigger job.
 pub const HIRED_AWAY_COORD: f64 = 0.15;
+
+/// The share of outsiders on a high school staff, or up for a job on it,
+/// who don't teach, where the state lets them coach.
+pub(crate) const WALK_ONS: f64 = 0.15;
+
+/// How often a coach out of work who would have to move his house applies
+/// for a high school assistant's job, against one who can drive to it.
+const APPLIES_FAR: f64 = 0.15;
 
 /// A coach takes your job when it weighs more than this for him: the middle
 /// of `hiring::weigh`'s daily bar.
@@ -127,6 +140,43 @@ fn teaches(w: &World, h: usize, c: usize) -> Option<String> {
     can.then(|| subject_of(w, c as u64 ^ 0xC0AC))
 }
 
+/// Whether school `h` may have coaches who don't teach: its state's rule
+/// for public schools. A private school hires whom it likes.
+pub(crate) fn walk_ons(w: &World, h: usize) -> HsWalkOns {
+    let s = &w.high_schools[h];
+    if s.private {
+        return HsWalkOns::Allowed;
+    }
+    w.states.get(s.state).map_or(HsWalkOns::Allowed, |x| hs_walk_ons(&x.code))
+}
+
+/// Why the state won't let your school have a walk-on in any of `jobs`,
+/// when it won't.
+fn walk_on_barred(w: &World, h: usize, jobs: &[Role]) -> Option<String> {
+    let state = || super::folk::facts::state_name(&w.states[w.high_schools[h].state].code);
+    match walk_ons(w, h) {
+        HsWalkOns::Allowed => None,
+        HsWalkOns::No => {
+            Some(format!("{} lets a public school's team have only full-time school employees as coaches.", state()))
+        }
+        HsWalkOns::LastResort => {
+            let open = subject_openings(w, h);
+            // A certified teacher who applied and the principal can hire.
+            let teacher = |r: Role| {
+                (0..DRAWN)
+                    .map(|k| drawn(w, h, r, k))
+                    .any(|(a, inside)| a.subject.is_some() && principal(&open, a.subject.as_deref(), inside).is_none())
+            };
+            (!jobs.is_empty() && jobs.iter().all(|&r| teacher(r))).then(|| {
+                format!(
+                    "{} lets a school hire a coach without a teaching certificate only when no teacher can take the job, and one who applied can.",
+                    state()
+                )
+            })
+        }
+    }
+}
+
 /// Whether coach `c` could only be a walk-on at your school: it is public
 /// and he has no certificate, so the stipend is all it can pay him.
 fn walk_on(w: &World, h: usize, c: usize) -> bool {
@@ -168,12 +218,11 @@ pub fn barred(w: &World, h: usize, c: usize) -> Option<String> {
     }
     let at = co.job.map(|j| j.employer).or(co.junior_now().map(|j| j.employer));
     if walk_on(w, h, c) {
+        if let Some(no) = walk_on_barred(w, h, &openings(w, h)) {
+            return Some(format!("{name} has never worked at a high school, so he has no teaching certificate. {no}"));
+        }
         // A stipend moves nobody: it is for a man who lives here.
-        let near = co
-            .history
-            .last()
-            .and_then(|l| super::staff::state_of(w, l.employer))
-            .is_some_and(|s| s == w.high_schools[h].state);
+        let near = !moves::moves_house(w, c, Employer::HighSchool(h));
         if at.is_some() || !near {
             return Some(format!(
                 "{name} has never worked at a high school, so he has no teaching certificate. A public school could pay him only the coaching stipend, and he won't {} for that.",
@@ -212,10 +261,16 @@ pub(crate) fn judge(w: &World, c: usize, r: Role) -> Result<(), String> {
     if !openings(w, h).contains(&r) {
         return Err("That job isn't open on your staff: let someone go first.".into());
     }
-    match barred(w, h, c) {
+    match barred(w, h, c).or_else(|| not_this_job(w, h, c, r)) {
         Some(no) => Err(no),
         None => answer(w, h, c, r),
     }
+}
+
+/// Why the state won't let him walk on for job `r` when it would for
+/// another one that is open.
+fn not_this_job(w: &World, h: usize, c: usize, r: Role) -> Option<String> {
+    walk_on(w, h, c).then(|| walk_on_barred(w, h, &[r])).flatten()
 }
 
 fn subject_of(w: &World, key: u64) -> String {
@@ -393,7 +448,9 @@ pub(crate) fn year(w: &mut World) {
 }
 
 /// When school `s` needs a coordinator (`staff::hs_staff_year`): one of
-/// your men it hires, by index on your list. A school in your state calls
+/// your men it hires, by index on your list. A school in your state calls,
+/// less the farther it is, down to none past a drive (`moves::uprooted`: a
+/// teacher doesn't move his house for a stipend),
 /// your best man on that side whose teaching beats what it would find
 /// (`4 + 12 x resources`, the AI schools' staff), after two years with you;
 /// your coordinator only when it is the bigger job.
@@ -425,6 +482,7 @@ pub(crate) fn wanted(w: &World, s: usize, offense: bool) -> Option<usize> {
     } else {
         HIRED_AWAY
     };
+    let chance = chance * (1.0 - moves::uprooted(moves::school_miles(w, h, s)));
     let u = key_uniform(w.options.seed as u64 ^ 0x41_7EA7, a.key() ^ (s as u64) << 32 ^ (w.year as u64) << 52);
     (u < chance).then_some(i)
 }
@@ -640,7 +698,9 @@ fn drawn(w: &World, h: usize, r: Role, k: u32) -> (HsAssistant, bool) {
     let eth = super::ethnicity::coach_ethnicity(pool, w.year, age, &mut rng);
     let name = super::names::person_name(eth, w.year - age as i32, &mut rng);
     let inside = rng.next() < 0.25;
-    let subject = (inside || rng.next() > 0.15).then(|| subject_of(w, key ^ 0x5B));
+    // A walk-on applies where the state could ever let the school have him.
+    let teaches = inside || rng.next() > WALK_ONS || walk_ons(w, h) == HsWalkOns::No;
+    let subject = teaches.then(|| subject_of(w, key ^ 0x5B));
     let coord = matches!(r, Role::OffensiveCoordinator | Role::DefensiveCoordinator);
     // Around what the school's money buys (the AI schools' staff), a
     // coordinator's applicant a point better; experience adds a little.
@@ -669,11 +729,13 @@ fn drawn(w: &World, h: usize, r: Role, k: u32) -> (HsAssistant, bool) {
     (a, inside)
 }
 
-/// Coaches of the world out of work who apply for a high school
-/// coordinator's job in your state and would take it (`answer`) (the AI schools' pool,
-/// `staff::hs_staff_year`): last at a high school or a small college; a
-/// public school's man holds a teaching certificate, so he has coached at
-/// a high school before.
+/// Coaches of the world out of work who apply for your coordinator's job
+/// and would take it (`answer`) (the AI schools' pool,
+/// `staff::hs_staff_year`): last at a high school or a small college in
+/// your state; a public school's man holds a teaching certificate, so he
+/// has coached at a high school before. The ones who live a drive away
+/// apply, and the ones on your tree wherever they live; a man who would
+/// have to move his house seldom does (`APPLIES_FAR`).
 fn free_coaches(w: &World, h: usize, offense: bool) -> Vec<usize> {
     use crate::world::data::Division;
     let s = &w.high_schools[h];
@@ -697,7 +759,14 @@ fn free_coaches(w: &World, h: usize, offense: bool) -> Vec<usize> {
         .map(|c| c.id)
         .collect();
     let r = if offense { Role::OffensiveCoordinator } else { Role::DefensiveCoordinator };
-    v.retain(|&c| answer(w, h, c, r).is_ok());
+    let salt = w.options.seed as u64 ^ 0xFA4_A991;
+    let applies = |c: usize| {
+        let yours = w.coaches[c].mentor.is_some() && w.coaches[c].mentor == me;
+        yours
+            || !moves::moves_house(w, c, Employer::HighSchool(h))
+            || key_uniform(salt, (c as u64) << 24 ^ (h as u64) << 4 ^ (w.year as u64) << 48) < APPLIES_FAR
+    };
+    v.retain(|&c| applies(c) && answer(w, h, c, r).is_ok());
     v.sort_by(|&a, &b| super::staff::hs_standing(w, b).total_cmp(&super::staff::hs_standing(w, a)).then(a.cmp(&b)));
     v.truncate(6);
     v
@@ -747,7 +816,10 @@ pub fn applicants(w: &World, r: Role) -> Vec<Applicant> {
             name: a.name.clone(),
             age: a.age,
             now,
-            blocked: principal(&open, a.subject.as_deref(), inside),
+            blocked: match a.subject {
+                None => walk_on_barred(w, h, &[r]),
+                Some(_) => principal(&open, a.subject.as_deref(), inside),
+            },
             subject: a.subject.clone(),
             teaching: a.teaching,
             stipend: a.stipend,
@@ -771,7 +843,7 @@ fn coach_up(w: &World, h: usize, c: usize, r: Role) -> Applicant {
         name: co.name.clone(),
         age: co.age_on(w.today),
         now,
-        blocked: barred(w, h, c),
+        blocked: barred(w, h, c).or_else(|| not_this_job(w, h, c, r)),
         subject: teaches(w, h, c),
         teaching: co.teaching(Group::ALL[group_for(w, c, r) as usize]),
         stipend: stipend(w, h, is_coordinator(r), c as u64),
