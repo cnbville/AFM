@@ -835,6 +835,9 @@ struct Bill {
     seed: u64,
 }
 
+/// A high school engine game, or a forfeit: whether the home side wins it.
+type HsGame = Result<HsPlayed, bool>;
+
 /// Games enough to play at once: a few hundred keep every core busy to the
 /// last one (a big state plays more on its own), and the games held until
 /// they are filed stay few.
@@ -847,7 +850,7 @@ const AT_ONCE: usize = 400;
 #[derive(Default)]
 struct Played {
     states: Vec<usize>,
-    games: Vec<(usize, usize, Vec<Result<HsPlayed, bool>>)>,
+    games: Vec<(usize, usize, Vec<HsGame>)>,
 }
 
 impl Played {
@@ -871,7 +874,7 @@ impl Played {
     }
 
     /// State `s`'s games of week `week`, once.
-    fn take(&mut self, s: usize, week: usize) -> Option<Vec<Result<HsPlayed, bool>>> {
+    fn take(&mut self, s: usize, week: usize) -> Option<Vec<HsGame>> {
         let at = self.games.iter().position(|x| (x.0, x.1) == (s, week))?;
         Some(self.games.swap_remove(at).2)
     }
@@ -2015,7 +2018,7 @@ fn log_hs_standin(w: &mut World, mut head: serde_json::Map<String, serde_json::V
 /// state's weather. A school too short to dress a team forfeits (both short:
 /// the home side), as a real one does: `Err` with whether the home side
 /// wins; no game falls back to the stand-in.
-fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<Result<HsPlayed, bool>>> {
+fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
     let seat = w.seat_school();
     let logging = w.logging();
     let trial_log = w.options.keep_game_log && w.recording;
@@ -2028,7 +2031,7 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<Result<HsPlayed, 
     let watch = world.tape_watch(Level::HighSchool);
     // Each game draws from its own seeded stream (from its key), so results
     // are the same on any core count.
-    let one = |bill: &Bill, (h, a, key): (usize, usize, u64)| -> Result<HsPlayed, bool> {
+    let one = |bill: &Bill, (h, a, key): (usize, usize, u64)| -> HsGame {
         let (s, week, final_game, seed) = (bill.state, bill.week, bill.final_game, bill.seed);
         let state_wx = &bill.wx;
         let rules = crate::game::Rules::high_school(&world.states[s].code, world.year);
@@ -2158,7 +2161,7 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<Result<HsPlayed, 
     };
     let list: Vec<(&Bill, (usize, usize, u64))> =
         bills.iter().flat_map(|b| b.games.iter().map(move |&g| (b, g))).collect();
-    let mut played: Vec<Result<HsPlayed, bool>> = Vec::with_capacity(list.len());
+    let mut played: Vec<HsGame> = Vec::with_capacity(list.len());
     list.par_iter().with_max_len(1).map(|&(b, g)| one(b, g)).collect_into_vec(&mut played);
     let mut played = played.into_iter();
     bills.iter().map(|b| played.by_ref().take(b.games.len()).collect()).collect()
