@@ -14,7 +14,7 @@ use afm_engine::positions::Position;
 use afm_engine::world::front_office::{college as desk, deals};
 use afm_engine::world::norms::Rated;
 use afm_engine::world::pro::{self, money};
-use afm_engine::world::{Stage, World};
+use afm_engine::world::{Stage, World, class_rank};
 use serde_json::{Value, json};
 
 use crate::lane_squadboards::{self as sb, mid};
@@ -334,7 +334,7 @@ fn college_books(w: &World, j: usize) -> Value {
         .collect();
     let total: usize = have.iter().sum();
     let places = o.slots + class.aid.iter().map(|x| x[1] + x[2]).sum::<usize>();
-    let (rank, of, conf_rank, conf_of) = crate::lane_frontoffice::college::class_ranks(w, j, sign);
+    let public = class_rank::place(w, &class_rank::scores(w, sign), j);
     // The portal this cycle: who left (or is shopping) and who came in. A
     // transfer is new until his first development step at the school, the
     // marker the spring depth chart reads too (`pending_dip`).
@@ -381,7 +381,7 @@ fn college_books(w: &World, j: usize) -> Value {
         "committed": total,
         "places": places,
         "class": crate::counts::class_json(&class),
-        "rank": rank, "rank_of": of, "conf_rank": conf_rank, "conf_of": conf_of,
+        "rank": public.rank, "rank_of": public.of, "conf_rank": public.conf_rank, "conf_of": public.conf_of,
         "division": w.programs[j].division.name(),
         "portal": {
             "out": out, "out_starters": out_starters, "in": came.len(),
