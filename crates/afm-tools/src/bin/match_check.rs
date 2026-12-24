@@ -3127,6 +3127,11 @@ fn main() {
     if std::env::var("AFM_DEPTH").is_ok() {
         depth_read(&results, level);
     }
+    // AFM_KICKS=1: what became of the punts, the place kicks by distance and
+    // the kickoff returns, against `college_kicks.json`.
+    if std::env::var("AFM_KICKS").is_ok() {
+        kick_read(&results, level);
+    }
     // AFM_LATE=1: calls by score and clock (late-game calling, realism audit
     // item 11) against `late_calls.json`.
     if std::env::var("AFM_LATE").is_ok() {
@@ -12285,6 +12290,165 @@ fn depth_read(results: &[afm_engine::game::GameResult], level: Level) {
             v.iter().filter(|p| p.complete).count() as f64 / v.len().max(1) as f64
         );
     }
+}
+
+/// `AFM_KICKS=1`: what became of the punts by where they were kicked from,
+/// place kicks by distance and the spread of the returns, beside the real
+/// FBS's (`data/real-world/college_kicks.json`, whose play text leaves some
+/// returns out: box scores have 30% to 34% of FBS punts returned) and, at
+/// the NFL, nflverse's 2021-25 regular seasons.
+fn kick_read(results: &[afm_engine::game::GameResult], level: Level) {
+    let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/college_kicks.json")).unwrap();
+    let nfl = level == Level::NFL;
+    println!("\n=== The kicking game (AFM_KICKS; real: {}) ===", if nfl { "NFL 2021-25" } else { "FBS 2022-25" });
+    let plays = || results.iter().flat_map(|r| r.stats.plays.iter()).filter(|p| !p.nullified);
+    let spread = |name: &str, mut v: Vec<f64>, real: &str| {
+        v.sort_by(f64::total_cmp);
+        let n = v.len().max(1) as f64;
+        let q = |x: f64| v.get(((v.len() as f64 - 1.0) * x).round().max(0.0) as usize).copied().unwrap_or(0.0);
+        let over = |c: f64| v.iter().filter(|&&x| x >= c).count() as f64 / n;
+        println!(
+            "  {name}: n {:.0} mean {:.2} | 10% {:.0} 25% {:.0} 50% {:.0} 75% {:.0} 90% {:.0} 95% {:.0} 99% {:.0} | 10+ {:.3} 20+ {:.3} 30+ {:.3} 40+ {:.4}  (real {real})",
+            v.len(),
+            v.iter().sum::<f64>() / n,
+            q(0.1),
+            q(0.25),
+            q(0.5),
+            q(0.75),
+            q(0.9),
+            q(0.95),
+            q(0.99),
+            over(10.0),
+            over(20.0),
+            over(30.0),
+            over(40.0)
+        );
+    };
+    let shares = |name: &str, lo: f64, hi: f64, real: &str| {
+        let v: Vec<_> = plays()
+            .filter(|p| p.kind == PlayType::Punt && !p.blocked && p.yardline_100 >= lo && p.yardline_100 < hi)
+            .collect();
+        let n = v.len().max(1) as f64;
+        let s = |f: &dyn Fn(&afm_engine::game::stats::PlayRecord) -> bool| v.iter().filter(|p| f(p)).count() as f64 / n;
+        let back = |p: &afm_engine::game::stats::PlayRecord| p.returner.is_some() && !p.fair_catch && !p.tend.muffed;
+        let dead = |p: &afm_engine::game::stats::PlayRecord| p.returner.is_none() && !p.touchback;
+        let net =
+            v.iter().map(|p| p.kick_distance - p.return_yards - if p.touchback { 20.0 } else { 0.0 }).sum::<f64>() / n;
+        println!(
+            "  {name}: n {n:.0} gross {:.1} hang {:.2} | returned {:.3} fair caught {:.3} dead {:.3} out of bounds {:.3} touchback {:.3} muffed {:.3} | net {net:.1}, return touchdowns per 100 {:.2}  (real {real})",
+            v.iter().map(|p| p.kick_distance).sum::<f64>() / n,
+            v.iter().map(|p| p.hang as f64).sum::<f64>() / n,
+            s(&back),
+            s(&|p| p.fair_catch),
+            s(&|p| dead(p) && !p.why.contains("out of bounds")),
+            s(&|p| dead(p) && p.why.contains("out of bounds")),
+            s(&|p| p.touchback),
+            s(&|p| p.tend.muffed),
+            100.0 * s(&|p| p.touchdown),
+        );
+    };
+    for (name, key, lo, hi, pro) in [
+        ("punts", "all", 0.0, 101.0, "0.408 0.275 0.121 0.101 0.073 0.022, 0.34 per 100"),
+        ("  from their own 1-19", "own_1_19", 81.0, 101.0, "0.645 0.177 0.075 0.080 0.004 0.020"),
+        ("  from their own 20-38", "own_20_38", 62.0, 81.0, "0.529 0.225 0.088 0.103 0.030 0.025"),
+        ("  from their own 39-50", "own_39_50", 50.0, 62.0, "0.260 0.340 0.134 0.117 0.127 0.022"),
+        ("  from the other side", "their_side", 25.0, 50.0, "0.070 0.406 0.242 0.090 0.177 0.015"),
+    ] {
+        let r = if key == "all" { &real["punts"]["all"] } else { &real["punts"]["by_line"][key] };
+        let g = |k: &str| r[k].as_f64().unwrap_or(0.0);
+        let fbs = format!(
+            "{:.1} gross, {:.3} {:.3} {:.3} {:.3} {:.3} {:.3}, net {:.1}, {:.2} per 100",
+            g("gross"),
+            g("returned"),
+            g("fair_catch"),
+            g("downed"),
+            g("out_of_bounds"),
+            g("touchback"),
+            g("muff"),
+            g("net"),
+            g("return_td_per_100_punts")
+        );
+        shares(name, lo, hi, if nfl { pro } else { &fbs });
+    }
+    let punts = || plays().filter(|p| p.kind == PlayType::Punt && !p.blocked);
+    let back: Vec<f64> =
+        punts().filter(|p| p.returner.is_some() && !p.fair_catch && !p.tend.muffed).map(|p| p.return_yards).collect();
+    let line = |v: &Value| {
+        let g = |k: &str| v[k].as_f64().unwrap_or(0.0);
+        format!(
+            "{:.2} | {:.0} {:.0} {:.0} {:.0} {:.0} {:.0} {:.0} | {:.3} {:.3} {:.3} {:.4}",
+            g("mean"),
+            g("q10"),
+            g("q25"),
+            g("q50"),
+            g("q75"),
+            g("q90"),
+            g("q95"),
+            g("q99"),
+            g("10+"),
+            g("20+"),
+            g("30+"),
+            g("40+")
+        )
+    };
+    let pr = line(&real["punts"]["all"]["return_yards"]);
+    spread("punt returns", back, if nfl { "9.90 | 0 4 9 13 19 | 20+ 0.086 40+ 0.0201" } else { &pr });
+    spread(
+        "gross from inside their own 30",
+        punts().filter(|p| p.yardline_100 >= 70.0).map(|p| p.kick_distance).collect(),
+        "FBS 44.2 | 34 39 44 49 55 59 68",
+    );
+    for (xp, name) in [(true, "extra points"), (false, "field goals")] {
+        let kind = if xp { PlayType::ExtraPoint } else { PlayType::FieldGoal };
+        let cuts: &[(f64, f64, &str, &str)] = if xp {
+            &[(0.0, 99.0, "all", "0.951 0.0070")]
+        } else {
+            &[
+                (17.0, 25.0, "17-24", "0.992 0.0040"),
+                (25.0, 30.0, "25-29", "0.972 0.0044"),
+                (30.0, 35.0, "30-34", "0.964 0.0111"),
+                (35.0, 40.0, "35-39", "0.906 0.0220"),
+                (40.0, 45.0, "40-44", "0.832 0.0199"),
+                (45.0, 50.0, "45-49", "0.764 0.0268"),
+                (50.0, 99.0, "50-69", "0.686 0.0305"),
+                (0.0, 99.0, "all", "0.853 0.0197"),
+            ]
+        };
+        println!("  {name}: yards, tries a team game, made, blocked (real made, blocked)");
+        for &(lo, hi, key, pro) in cuts {
+            let v: Vec<_> =
+                plays().filter(|p| p.kind == kind && p.kick_distance >= lo && p.kick_distance < hi).collect();
+            let n = v.len().max(1) as f64;
+            let r = if xp { &real["extra_points"] } else { &real["field_goals"][key] };
+            println!(
+                "    {key:6} {:.3} {:.3} {:.4}  ({})",
+                n / (2.0 * results.len() as f64),
+                v.iter().filter(|p| p.kick_good).count() as f64 / n,
+                v.iter().filter(|p| p.blocked).count() as f64 / n,
+                if nfl {
+                    pro.to_string()
+                } else {
+                    format!("{:.3} {:.4}", r["made"].as_f64().unwrap_or(0.0), r["blocked"].as_f64().unwrap_or(0.0))
+                }
+            );
+        }
+    }
+    let kos: Vec<_> =
+        plays().filter(|p| p.kind == PlayType::Kickoff && p.returner.is_some() && !p.fair_catch).collect();
+    let kos: Vec<_> = kos.into_iter().filter(|p| !p.touchback).collect();
+    let all = plays().filter(|p| p.kind == PlayType::Kickoff).count().max(1) as f64;
+    let ko = line(&real["kickoffs"]["all"]);
+    spread(
+        "kickoff returns",
+        kos.iter().map(|p| p.return_yards).collect(),
+        if nfl { "2025 26.0 | 16 18 22(q25) 25 29 33 38 57" } else { &ko },
+    );
+    println!(
+        "  kickoff return touchdowns per 100 returns {:.2} (real FBS {:.2}), returned {:.3} of kickoffs",
+        100.0 * kos.iter().filter(|p| p.touchdown).count() as f64 / kos.len().max(1) as f64,
+        real["kickoffs"]["all"]["td_per_100_returns"].as_f64().unwrap_or(0.0),
+        kos.len() as f64 / all
+    );
 }
 
 /// `AFM_RPO=1`: run-pass options against the real NFL's (nflverse with FTN's

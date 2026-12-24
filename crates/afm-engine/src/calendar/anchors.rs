@@ -228,6 +228,22 @@ pub fn hs_seniors(d: Date, code: Option<&str>) -> i32 {
     d.year() + i32::from(d > hs_year_end(code, d.year()))
 }
 
+/// Whether a fall has 14 Saturdays from Labor Day weekend to the one after
+/// Thanksgiving (Labor Day on September 1 or 2: 2019, 2024, 2025), not 13.
+pub fn long_fall(season: i32) -> bool {
+    labor_day(season).day() <= 2
+}
+
+/// The first seasons that start for everyone on the 14th Saturday before
+/// the regular season's end: Week 0 when Labor Day weekend is the 13th.
+/// The FBS from 2027 (FBS Oversight Committee April 2026, the Division I
+/// Cabinet in June), so nobody needs a waiver to open early and every team
+/// has two open weeks. The FCS from 2026 (NCAA June 2025), with 12 games
+/// every year; Division II by its real 2026 season (27 August to 14
+/// November), three teams in four opening that weekend.
+pub const STANDARD_START_FBS: i32 = 2027;
+pub const STANDARD_START_FCS_D2: i32 = 2026;
+
 /// The college conference title games' Saturday, the regular season's last
 /// day: a week after rivalry week, and from 2027, with the Power 4 title
 /// games gone, rivalry week's own (Cain 2026-12-10).
@@ -810,6 +826,20 @@ impl YearDates {
     /// The college week number (0-based from Week 0) for a Saturday, if any.
     pub fn cfb_week(&self, d: Date) -> Option<usize> {
         self.cfb_weeks.iter().position(|&w| w == d)
+    }
+
+    /// The same week as people number it: Labor Day weekend is Week 1 and
+    /// the Saturday before it Week 0, until that Saturday opens the season
+    /// for everyone (2027) and is Week 1 itself.
+    pub fn cfb_week_number(&self, d: Date) -> Option<usize> {
+        self.cfb_week(d).map(|k| k + (self.season >= STANDARD_START_FBS && !long_fall(self.season)) as usize)
+    }
+
+    /// The first college Saturday: Week 0 with its few games, or the
+    /// season's opening Saturday once the FBS starts together (2027).
+    pub fn cfb_opener(&self) -> Option<Date> {
+        let k = (self.season >= STANDARD_START_FBS && long_fall(self.season)) as usize;
+        self.cfb_weeks.get(k).copied()
     }
 }
 

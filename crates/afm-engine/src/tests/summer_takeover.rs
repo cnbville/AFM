@@ -213,9 +213,10 @@ fn the_summer_welcome_spreads_to_report_day() {
     }
 }
 
-/// Question 2's call: after the regular season the athletic director keeps
-/// his interim on a head coach's contract or lets him go and opens the
-/// search; over career seeds both happen, and the no-fire override keeps you.
+/// Question 2's call: after the regular season the athletic director offers
+/// his interim a head coach's contract (`boss_moments`, signed here by your
+/// agent) or lets him go and opens the search; over career seeds both
+/// happen, and the no-fire override keeps you.
 #[test]
 fn the_athletic_director_decides_on_his_interim() {
     use crate::world::staff::interim::{NOT_KEPT, review};
@@ -229,6 +230,21 @@ fn the_athletic_director_decides_on_his_interim() {
         assert!((0.05..=0.9).contains(&chance), "keep chance {chance}");
         sum += chance;
         assert!(review(&mut w, you, p, &mut openings));
+        if crate::world::folk::boss_moments::offer(&w).is_some() {
+            assert!(crate::world::staff::interim::is_interim(&w, you), "the tag stays until you sign");
+            let offers = |w: &World| {
+                w.folk
+                    .scenes
+                    .iter()
+                    .filter(|s| crate::world::folk::boss_moments::ours(s))
+                    .map(|s| s.id)
+                    .collect::<Vec<_>>()
+            };
+            assert!(review(&mut w, you, p, &mut openings));
+            let filed = offers(&w);
+            assert_eq!(filed.len(), 1, "the offer is made once");
+            crate::world::folk::scene::hand(&mut w, filed[0]).unwrap();
+        }
         assert!(w.career.as_ref().unwrap().interim.is_none(), "the call is made once");
         assert!(!crate::world::staff::interim::is_interim(&w, you));
         if holder(&w, Employer::College(p), Role::HeadCoach) == Some(you) {

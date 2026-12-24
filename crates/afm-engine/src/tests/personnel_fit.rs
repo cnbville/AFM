@@ -734,3 +734,47 @@ fn shots_come_on_first_down_and_most_in_college() {
     assert!(college > 1.15 * long, "college: first and 10 {college:.3}, second and 10 {long:.3}");
     assert!(near > 1.1 * college, "college first down: from the 35 {near:.3}, from the 65 {college:.3}");
 }
+
+/// How often `n` calls bring out two or more tight ends, and three
+/// receivers.
+fn shares(staff: &Staff, c: &OffCtx, s: &Situation, n: usize) -> (f64, f64) {
+    let mut rng = Rng::new(9);
+    let (mem, mut two, mut three) = (Memory::default(), 0, 0);
+    for _ in 0..n {
+        match call_offense(staff, &mem, s, c, &mut rng).formation.personnel {
+            Personnel::P12 | Personnel::P13 | Personnel::P22 => two += 1,
+            Personnel::P11 | Personnel::P10 => three += 1,
+            _ => {}
+        }
+    }
+    (two as f64 / n as f64, three as f64 / n as f64)
+}
+
+/// Every NFL and college system has two tight ends on first and ten, the
+/// Air Raid and the spread too (real 28% to 29% whether a team lives in the
+/// gun or not), and takes them off on third and long.
+#[test]
+fn every_system_uses_two_tight_ends_and_reads_the_down() {
+    use OffScheme::*;
+    for level in [Level::NFL, Level::FBS] {
+        let c = OffCtx { level, ..ctx() };
+        for scheme in [AirRaid, SpreadOption, WestCoast, WideZone, PowerGap] {
+            let staff = Staff::average(scheme);
+            let college = level != Level::NFL;
+            let first = shares(&staff, &c, &Situation { college, ..sit(1, 10.0, 60.0) }, 3000);
+            let long = shares(&staff, &c, &Situation { college, ..sit(3, 9.0, 60.0) }, 3000);
+            assert!(first.0 > 0.15 && first.0 < 0.55, "{level:?} {scheme:?}: {first:?} on first and ten");
+            assert!(long.0 < 0.5 * first.0, "{level:?} {scheme:?}: {long:?} on third and nine");
+            assert!(long.1 > 0.75, "{level:?} {scheme:?}: {long:?} on third and nine");
+        }
+    }
+}
+
+/// A play caller's own habit with tight ends moves his groups.
+#[test]
+fn a_callers_habit_moves_his_tight_ends() {
+    let s = sit(1, 10.0, 60.0);
+    let at = |tight: f64| shares(&Staff { tight, ..Staff::average(OffScheme::WestCoast) }, &ctx(), &s, 4000).0;
+    let (few, typical, many) = (at(-1.5), at(0.0), at(1.5));
+    assert!(few + 0.08 < typical && typical + 0.08 < many, "{few:.2} {typical:.2} {many:.2}");
+}

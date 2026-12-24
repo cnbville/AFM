@@ -23,7 +23,7 @@
 
 use super::claims::Tier;
 use super::scene::{Kind, Scene};
-use super::{Team, arrests, boss, pitch, rules, takeover, talks};
+use super::{Team, arrests, boss, boss_moments, pitch, rules, takeover, talks};
 use crate::calendar::{Date, Level};
 use crate::text::upper_first;
 use crate::world::World;
@@ -365,6 +365,15 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
             }
             f
         }
+        Kind::BossMeeting if s.c == boss_moments::TAG => Fixed::new(
+            Tone::Standard,
+            "Let your agent sign",
+            "Your agent signs the offer",
+            "You're the head coach on the terms he offered. Nobody asks for more.",
+        )
+        .gives(&["Any more money or years you could have asked for."])
+        .gets(&["The job for good, or your no to it."])
+        .hold("Your answer", "Sign, ask for more once, or turn it down."),
         Kind::BossFirst | Kind::BossMeeting => {
             let name = team.map_or_else(|| "Your boss".to_string(), |t| boss::boss(w, t).name);
             skip("Skip it", format!("Nobody can go for you. {name} doesn't forget it."))

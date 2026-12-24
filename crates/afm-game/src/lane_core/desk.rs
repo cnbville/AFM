@@ -676,7 +676,8 @@ fn span_text(w: &World, from: afm_engine::calendar::Moment, to: afm_engine::cale
 }
 
 /// A recap as the screens draw it: its stretch, and its rows grouped. The
-/// order (screen gaps of 2026-12-22, gap 6): your games and record and a
+/// order (screen gaps of 2026-12-22, gap 6): your job when it stopped the
+/// clock, your games and record and a
 /// title, who was hurt, left and joined, your job (its moments, then its
 /// news), your staff's changes and what your staff decided, then the
 /// recruits and the books, then what lapsed and other teams' big days. A
@@ -731,9 +732,21 @@ fn recap_json(w: &World, r: &Recap) -> Value {
         (!rows.is_empty()).then(|| json!({ "kind": kind, "title": title, "rows": rows }))
     };
     let also_title = |kind: &str| ALSO_GROUPS.iter().find(|g| g.0 == kind).map_or("", |g| g.1);
-    let mut groups: Vec<Option<Value>> = vec![news(Group::Results), moments("title")];
-    groups.extend([news(Group::Hurt), news(Group::Lost), news(Group::Gained)]);
-    groups.extend([moments("fired"), moments("hire"), news(Group::Job), news(Group::Staff)]);
+    // Your job comes first when something happened to it that stopped the
+    // clock (you were let go, an offer waits, a new boss): nothing else in
+    // the stretch matters as much to you.
+    let job = [moments("fired"), moments("hire"), news(Group::Job)];
+    let first = r.news.iter().any(|n| n.group == Group::Job && n.weight == afm_engine::world::yours::Weight::Stop);
+    let field = [news(Group::Results), moments("title"), news(Group::Hurt), news(Group::Lost), news(Group::Gained)];
+    let mut groups: Vec<Option<Value>> = Vec::new();
+    if first {
+        groups.extend(job);
+        groups.extend(field);
+    } else {
+        groups.extend(field);
+        groups.extend(job);
+    }
+    groups.push(news(Group::Staff));
     groups.push(also("staff", also_title("staff")));
     groups.extend(kinds.iter().filter(|k| !matches!(**k, "title" | "fired" | "hire")).map(|k| moments(k)));
     groups.extend([also("lapsed", also_title("lapsed")), also("elsewhere", also_title("elsewhere"))]);
