@@ -119,18 +119,15 @@ pub fn ordered(w: &World, grades: &HashMap<u32, f64>) -> Vec<u32> {
     let mut dir: Vec<(u32, f64)> = grades.iter().map(|(&k, &v)| (k, v)).collect();
     dir.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let mut out: Vec<u32> = b.order.iter().copied().filter(|id| grades.contains_key(id)).collect();
-    for (id, _) in dir {
-        if !out.contains(&id) {
-            out.push(id);
-        }
-    }
+    let placed: std::collections::HashSet<u32> = out.iter().copied().collect();
+    out.extend(dir.into_iter().map(|x| x.0).filter(|id| !placed.contains(id)));
     out
 }
 
 /// Your club's grade of every prospect in the coming draft (player id to
 /// the aligned grade): the live draft's boards while it runs, otherwise
 /// your club's board built now from its files the way draft morning builds
-/// it (the declared class, plus the seniors in the fall).
+/// it (everyone in the class with a read, `public::prospects`).
 pub fn seat_grades(w: &World) -> HashMap<u32, f64> {
     if let Some(l) = &w.scouting.live {
         return super::live::grades(w, l);
