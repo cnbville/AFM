@@ -1,6 +1,6 @@
 # Portraits of your own team: how it works today
 
-Checked against main at 3b830e5 on 2026-12-24 (step 3 of the plan, written before it merged).
+Checked against main at 386f038 on 2026-12-24 (step 3 of the plan, written before it merged).
 
 Photo-like portraits, made once each by OpenAI from a man's drawn head. This is the part under the screens: the library, the worker, the money. The screens are step 4 (`docs/design/portraits.md`), so until then nothing in AFM turns portraits on.
 
