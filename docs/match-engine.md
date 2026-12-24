@@ -6526,6 +6526,53 @@ FBS (1,500 games): a game's box 0.074 > 0.141, backs 0.048 > 0.124, shells 0.028
 - First down heavy boxes on dropbacks moved further over real: three receivers 21.1% > 24.9% (real 16.2%), two receivers 61.5% > 64.9% (50.3%), runs 32.4% > 32.6% (30.5%) and 66.1% > 68.9% (64.1%). A plan with more base personnel stands a linebacker in the box on passes as on runs; it is the queued lane on the nickel back in the box on passes.
 - The two-high share follows the box a little less than real (-0.44, real -0.57).
 
+## Game plans that change from week to week (2026-12-24)
+
+**Real** (nflverse play-by-play with participation and FTN's charting, 2022-25 regular seasons; `data/real-world/week_plan.json`, `scripts/week_plan.py`). The same read as the box's above, on what a team shows: three or more receivers, two or more tight ends, the gun, motion, man coverage and five-man rushes. Past the situation and both teams' seasons, each share moves 6 to 10 points from game to game. Tight ends come in for receivers and take a little of the gun with them, and man goes with five rushers. Little of it is written on the opponent: 1 to 2 points of share for a typical difference in how he defends the pass, blitzes, plays man or throws.
+
+**The trap in the real numbers.** Motion in every season, and man and the rushers from 2023, are counted by FTN's charters game by game, so both teams of one game move together (0.04 to 0.07 in share). The table takes that part out ("real, own").
+
+**The cause.** A team's system, its caller and its men set these shares, and the week's plan held only who to attack and who to help (and since the lane above the box, the backs and the shells). So a team showed the same thing whoever it played.
+
+**The fix** (`game/week.rs`, `WeekPlan`; `Plan::week`; the kickoff in `game/flow.rs`; sizes proposed, not confirmed). Before the call sheets are drafted, each coordinator reads the opponent's film (his blitzes, his man coverage, how much he throws) and his men (softer against the pass or the run, off the roster table), and then makes his week's own call on five leans: tight ends, the gun, motion, man and the blitz, wider the more creative he is. The leans sit on the log odds, so the down and the clock still rule. The sheets are drafted to the plan. A head coach's guideline shrinks the lean it covers by how firm it is, and your standing calls and answers steer last.
+
+**Results** (`AFM_GASH=file.csv match_check nfl 3000 7`, then `week_plan.py rows file.csv`; main a5781b7 > this lane):
+
+| a team's share from game to game, past both teams | before | after | real, own | real, all |
+|---|---|---|---|---|
+| three or more receivers | 0.013 | 0.071 | 0.095 | 0.095 |
+| two or more tight ends | 0.010 | 0.066 | 0.099 | 0.099 |
+| the gun or the pistol | 0.009 | 0.057 | 0.071 | 0.071 |
+| motion | 0.000 | 0.058 | 0.057 | 0.088 |
+| man coverage | 0.029 | 0.063 | 0.060 | 0.079 |
+| five or more rushers | 0.043 | 0.064 | 0.057 | 0.071 |
+| tight ends and the gun together | | -0.26 | -0.27 | |
+| three receivers and the gun | | +0.26 | +0.35 | |
+| man and five rushers | | +0.40 | +0.54 | |
+| the box, its spread in men | 0.139 | 0.140 | 0.139 | |
+| points a team game | 24.49 | 24.74 | 22.51 | |
+
+The averages hold: rush yards 120.5 > 121.0, net pass yards 227.2 > 228.3, plays 62.7 > 62.9, man 33.0% > 33.2%, five rushers 26.6% > 27.0%, motion 41.9% > 41.9%; three receivers 80.1% > 78.1% and two tight ends 12.7% > 14.8%, a little nearer real. The points are inside the noise of 3,000 games (0.2).
+
+No college or high school participation data exists, so both are read beside the NFL's (1,500 games, seed 7, before > after):
+
+| a team's share from game to game | FBS | high school |
+|---|---|---|
+| three or more receivers | 0.000 > 0.092 | 0.026 > 0.051 |
+| two or more tight ends | 0.016 > 0.090 | 0.006 > 0.053 |
+| the gun or the pistol | 0.011 > 0.076 | 0.015 > 0.048 |
+| motion | 0.006 > 0.067 | 0.000 > 0.042 |
+| man coverage | 0.033 > 0.058 | 0.000 > 0.059 |
+| five or more rushers | 0.060 > 0.072 | 0.052 > 0.062 |
+| points a team game | 25.12 > 25.10 | 22.08 > 22.07 |
+
+High school coordinators are less creative, so they change less.
+
+**Still different from real.**
+- The three-receiver, tight end and gun shares move less in points because the test league's NFL offenses live further from the middle: three receivers on 78% of these snaps (real 60%), two tight ends on 15% (31%). On the log odds, which is how the plan is sized, the spreads are real's (0.41 against 0.40 for receivers, 0.52 against 0.47 for tight ends, 0.32 against 0.32 for the gun), so they come up with the averages. The averages are the coordinators' own systems' (their own lane).
+- Real defenses play 1.2 points less man against an offense that uses more motion. The film keeps no motion, so nobody reads it.
+- Real offenses carry 0.22 to 0.33 of a game's groups and gun into the next game. Each plan here is new.
+
 ## Your standing calls on defense (2026-12-23)
 
 **The cause.** A head coach who promised 95% two-high got it on 76% of the pass snaps, with or without the box plan. Two faults, both older than the run lanes of 22 December (it read 81% before them and 87% in November):

@@ -177,6 +177,7 @@ fn start(w: &mut World, args: &Value) -> Result<(), String> {
     if w.career.is_some() {
         return Err("This world already has a career. Open a library world to start another.".into());
     }
+    crate::setup::starts_today(w, args.get("job").unwrap_or(&Value::Null))?;
     let you = crate::setup::you_from(w, args)?;
     let kind = args.get("start").and_then(Value::as_str).unwrap_or("head");
     let job = || -> Result<Job, String> {

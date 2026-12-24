@@ -272,3 +272,83 @@ fn his_trust_goes_with_him_when_he_moves_up() {
     assert_eq!(w.folk.mine.trust_of(makeup::key(him)), None, "one man, one trust");
     assert!(assistant::of(&w, him).is_none());
 }
+
+/// Another school with a head coach and an offensive coordinator.
+fn other_school(w: &World, h: usize) -> usize {
+    (0..w.high_schools.len())
+        .find(|&s| s != h && w.high_schools[s].coach.is_some() && w.high_schools[s].oc.is_some())
+        .expect("a school the game runs")
+}
+
+#[test]
+fn a_game_run_schools_coordinators_join_their_head_coachs_tree() {
+    let (mut w, h) = seat();
+    let s = other_school(&w, h);
+    // Every coordinator in the world is on somebody's tree.
+    for x in w.high_schools.iter().filter(|x| x.id != h) {
+        for c in [x.oc, x.dc].into_iter().flatten() {
+            assert!(w.coaches[c].mentor.is_some_and(|m| m != c), "{} is on a tree", w.coaches[c].name);
+        }
+    }
+    // A new hire joins the man who hired him, and the world grows by him alone.
+    let (head, old) = (w.high_schools[s].coach.unwrap(), w.high_schools[s].oc.unwrap());
+    crate::world::staff::leave(&mut w, old, "stepped away");
+    let n = w.coaches.len();
+    let state = w.high_schools[s].state;
+    let c = crate::world::staff::new_hs_coach(&mut w, state, 30);
+    crate::world::staff::hire(&mut w, c, Employer::HighSchool(s), Role::OffensiveCoordinator);
+    assert_eq!(w.coaches[c].mentor, Some(head));
+    assert_eq!(w.coaches.len(), n + 1);
+    // A second high school job leaves him on it.
+    crate::world::staff::leave(&mut w, c, "left for another job");
+    let t = (0..w.high_schools.len()).find(|&t| t != s && t != h && w.high_schools[t].coach.is_some()).unwrap();
+    if let Some(o) = w.high_schools[t].oc {
+        crate::world::staff::leave(&mut w, o, "stepped away");
+    }
+    crate::world::staff::hire(&mut w, c, Employer::HighSchool(t), Role::OffensiveCoordinator);
+    assert_eq!(w.coaches[c].mentor, Some(head), "the first head coach he learned under");
+    // The first college head coach he works for takes him onto his tree.
+    let p = (0..w.programs.len()).find(|&p| w.programs[p].head_coach.is_some()).unwrap();
+    let boss = w.programs[p].head_coach;
+    crate::world::staff::leave(&mut w, c, "left for another job");
+    crate::world::staff::hire(&mut w, c, Employer::College(p), Role::PositionCoach(Group::QB));
+    assert_eq!(w.coaches[c].mentor, boss);
+}
+
+#[test]
+fn your_man_stays_on_your_tree_when_he_climbs() {
+    let (mut w, h) = seat();
+    let me = w.career.as_ref().unwrap().coach;
+    let state = w.high_schools[h].state;
+    let c = crate::world::staff::new_hs_coach(&mut w, state, 30);
+    if let Some(o) = w.high_schools[h].oc {
+        crate::world::staff::leave(&mut w, o, "stepped away");
+    }
+    crate::world::staff::hire(&mut w, c, Employer::HighSchool(h), Role::OffensiveCoordinator);
+    assert_eq!(w.coaches[c].mentor, Some(me));
+    // On your tree once, not once as a coach and once as a name.
+    let t = crate::world::legacy::tree::tree(&w).unwrap();
+    assert_eq!(t.gen1.iter().filter(|n| n.name == w.coaches[c].name).count(), 1);
+    crate::world::staff::leave(&mut w, c, "left for another job");
+    let p = (0..w.programs.len()).find(|&p| w.programs[p].head_coach.is_some()).unwrap();
+    crate::world::staff::hire(&mut w, c, Employer::College(p), Role::PositionCoach(Group::QB));
+    assert_eq!(w.coaches[c].mentor, Some(me));
+}
+
+#[test]
+fn an_older_files_assistants_join_the_tree_on_load() {
+    let (mut w, h) = seat();
+    let s = other_school(&w, h);
+    let (head, oc) = (w.high_schools[s].coach.unwrap(), w.high_schools[s].oc.unwrap());
+    // His head coach in his first season there, from the school's rows.
+    w.coaches[oc].mentor = None;
+    w.coaches[oc].history.clear();
+    let first = w.high_schools[s].seasons.iter().find(|r| r.year >= w.coaches[oc].job.unwrap().since);
+    let want = first.map_or(Some(head), |r| r.coach);
+    let n = w.coaches.len();
+    w.after_load();
+    assert_eq!(w.coaches[oc].mentor, want);
+    assert_eq!(w.coaches.len(), n, "nobody new is stored");
+    // A man with no assistant's job behind him joins nobody's.
+    assert!(w.coaches[head].mentor != Some(head));
+}

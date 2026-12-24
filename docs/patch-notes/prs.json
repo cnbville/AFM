@@ -5295,6 +5295,21 @@
   "title": "Rotate league opponents and home sites like the real leagues",
   "tldr": "Your college league now rotates its opponents like the real one, so you meet everyone on time, home and away."
  },
+ "1444": {
+  "auto": false,
+  "bullets": [
+   "Combines run on Sundays from February to June in 14 cities, from Las Vegas and Dallas to Atlanta and Chicago.",
+   "Every player is measured and timed: forty, jumps, shuttle, cone, height, weight and arms.",
+   "The numbers show in Find recruits the same night, even for players with no stars and no file.",
+   "Your staff reads every result sheet and brings you the players who stood out, in one letter a stop.",
+   "Coaches below the FBS can send a man to the combine when it is a drive away, as the real rules allow."
+  ],
+  "h": "4cb38a2a7ef4",
+  "look": "Find recruits, the Body and testing columns, and the new \"Tested at (open combine)\" filter.",
+  "players": true,
+  "title": "Open combines",
+  "tldr": "Fourteen open combines a spring now test any high school player who can make the trip, and every result is public. The unrated kid with rare numbers is finally there for you to find."
+ },
  "1445": {
   "auto": false,
   "bullets": [
