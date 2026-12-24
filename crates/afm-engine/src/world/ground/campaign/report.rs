@@ -252,7 +252,11 @@ pub(crate) fn build(w: &World, prog: usize, d: Date) -> Report {
         } else {
             "That isn't the spring we talked about."
         },
-        crate::world::folk::boss::trust_words(crate::world::folk::boss::trust(w, team), b.she)
+        crate::world::folk::boss::trust_words(
+            crate::world::folk::boss::trust(w, team),
+            crate::world::folk::boss::fell(w, team),
+            b.she
+        )
     );
     let paper = paper(w, prog, class, &goals);
     Report { year, date: d, title, goals, finds, areas: rows, headline, outworked, men, miss, setback, ad, paper }

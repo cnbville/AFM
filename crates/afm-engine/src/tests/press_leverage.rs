@@ -153,3 +153,68 @@ fn a_no_comment_cools_a_story_only_when_he_needs_you() {
         }
     }
 }
+
+/// Talk arguments lane WA5: at the podium "they're wrong about me" is an
+/// argument and the room knows your record, so firing back costs less with
+/// it behind you and more against it; and a man who has his story whatever
+/// you say takes it harder than one who lives on your door.
+#[test]
+fn firing_back_costs_by_your_record_and_his_hand() {
+    use crate::world::folk::facts;
+    let costs = |wins: u32, losses: u32, hot: bool, policy: u8| {
+        let (mut w, team, _) = beat(None, wins, losses, hot, policy);
+        let Team::College(p) = team else { panic!("a college seat") };
+        // The season on the program's record is what the room reads.
+        let year = w.year - 1;
+        w.programs[p].seasons.retain(|s| s.year != year);
+        w.programs[p].seasons.push(crate::world::program::ProgramSeason {
+            year,
+            wins,
+            losses,
+            conference_title: false,
+            national_title: false,
+            coach: None,
+            strength: 0.0,
+            totals: Default::default(),
+            conference_won: None,
+            conference: None,
+            division: None,
+            points: [0, 0],
+            vacated: 0,
+            post: Default::default(),
+            share: None,
+            sides: None,
+            rooms: None,
+        });
+        assert_eq!(facts::seasons(&w, team, 1).last().map(|x| (x.wins, x.losses)), Some((wins, losses)));
+        let mut s = Scene::new(Kind::Press, w.today, "Press conference");
+        s.team = Some(team);
+        // The hot seat question alone (`Q::HotSeat`), and its fiery answer.
+        s.a = 7;
+        s.pick(101, "They're wrong about me.", "Defend", "fiery", "");
+        let fire = s.picks[0].clone();
+        let reps = cast::all(&w, team, Role::Reporter);
+        let hands: Vec<Hand> = reps.iter().map(|c| press::hand_of(&w, &s, c)).collect();
+        let was: Vec<f32> = reps.iter().map(|c| w.folk.mine.trust_of(c.key()).unwrap_or(0.5)).collect();
+        crate::world::folk::press::answer(&mut w, &mut s, fire.code, &fire);
+        let by: Vec<f32> =
+            reps.iter().zip(&was).map(|(c, x)| w.folk.mine.trust_of(c.key()).unwrap_or(0.5) - x).collect();
+        (hands, by, s.outcome.join(" "))
+    };
+    let (good_hands, good, said) = costs(10, 2, false, 0);
+    assert!(said.contains("your record backs you up"), "{said}");
+    let (bad_hands, bad, said) = costs(2, 10, true, 1);
+    assert!(said.contains("made it worse with them"), "{said}");
+    let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len() as f32;
+    assert!(mean(&bad) < mean(&good) && mean(&good) < 0.0, "{good:?} against {bad:?}");
+    // On one record, the stronger the hand the harder he takes it.
+    for (hands, by) in [(good_hands, good), (bad_hands, bad)] {
+        for (a, x) in hands.iter().zip(&by) {
+            for (b, y) in hands.iter().zip(&by) {
+                if (*a as u8) > (*b as u8) {
+                    assert!(x < y, "{hands:?}: {by:?}");
+                }
+            }
+        }
+    }
+}

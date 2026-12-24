@@ -86,6 +86,29 @@ impl Seat {
     }
 }
 
+/// What your owner's yes to practice-squad money pays over the weekly rate,
+/// as clubs pay the squad men others would sign (proposed, not confirmed).
+pub const SQUAD_RAISE: f32 = 0.5;
+
+/// The share over the weekly rate club `t` pays its squad: your owner's yes.
+fn squad_share(w: &World, t: usize) -> f64 {
+    let yours = super::Team::seat(w) == Some(super::Team::Nfl(t));
+    if yours { w.folk.staff.squad_bonus.max(0.0) as f64 } else { 0.0 }
+}
+
+/// A week's practice squad pay at club `t`.
+pub(crate) fn squad_week(w: &World, t: usize) -> f64 {
+    crate::world::pro::money::practice_squad_week(w.year) * (1.0 + squad_share(w, t))
+}
+
+/// Whether a squad man of club `t` stays on a day another club would sign
+/// him: paid well over the rate, half of them would rather stay with the
+/// staff that knows them (proposed, not confirmed).
+pub(crate) fn squad_stays(w: &World, t: usize, i: usize, d: Date) -> bool {
+    let share = squad_share(w, t);
+    share > 0.0 && crate::world::season::key_uniform(w.options.seed as u64 ^ 0x5AD_57A7 ^ d.0 as u64, i as u64) < share
+}
+
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Staffs {
@@ -102,6 +125,10 @@ pub struct Staffs {
     /// and visits (people topic 12), as a share above the usual: 0.1 a yes.
     /// Read by [`recruit_bonus`]; a new job starts at none.
     pub recruit_bonus: f32,
+    /// Your owner's practice-squad money: the share he lets your club pay its
+    /// squad over the league's weekly rate ([`squad_week`]). A new job starts
+    /// at none.
+    pub squad_bonus: f32,
     /// Drawn jobs whose holder changed (job key, term).
     pub terms: Vec<(u64, u16)>,
     /// Interviews you've held (coach, day, his interview read 1-20).

@@ -1213,7 +1213,11 @@ fn jobs(w: &mut World) -> Value {
         let why = if o.applied {
             "Your name is in".to_string()
         } else {
-            o.decides.map_or("Open now".to_string(), |d| format!("Open · decides around {}", date_text(d)))
+            match o.decides {
+                Some(d) => format!("Open · decides around {}", date_text(d)),
+                None if o.waits => "Waits for their new head coach".to_string(),
+                None => "Open now".to_string(),
+            }
         };
         list.push((None, o.employer, o.role, why, None));
     }

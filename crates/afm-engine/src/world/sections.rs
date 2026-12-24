@@ -196,9 +196,9 @@ impl World {
                     add(m, "The negotiating window opens");
                 }
                 add(y.league_year, "The new league year: free agency opens");
-                add(y.trade_deadline, "The trade deadline");
-                // An hour before the deadline, so your cut plan still counts
-                // (proposed, not confirmed).
+                // An hour before the deadline, so a trade can still be made
+                // and your cut plan still counts (proposed, not confirmed).
+                add(y.trade_deadline.add_minutes(-60), "The trade deadline is within the hour");
                 add(y.cutdown.add_minutes(-60), "Cutdown day: the 53 is due within the hour");
             }
             Level::College | Level::HighSchool => {

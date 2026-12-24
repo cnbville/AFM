@@ -404,7 +404,7 @@ pub(crate) fn warm(w: &mut World, c: usize, e: Employer, record: &str, nth: i32)
                 day(e)
             ),
         };
-        market::seat_word(w, text);
+        market::seat_word(w, text, true);
     }
 }
 
@@ -428,7 +428,7 @@ pub(crate) fn cool(w: &mut World, c: usize, e: Employer, record: &str) {
                 "{name} is {record} and the talk about your job has quieted. The {boss} is off your back for now."
             ),
         };
-        market::seat_word(w, text);
+        market::seat_word(w, text, false);
     }
 }
 
@@ -456,7 +456,7 @@ pub(crate) fn carry(w: &mut World, c: usize, e: Employer, p: f64, told: bool) {
                 ),
                 _ => format!("{name} is keeping you, and the {boss} has said so. The talk about your job is over."),
             };
-            market::seat_word(w, text);
+            market::seat_word(w, text, false);
         }
         return;
     }
@@ -482,7 +482,7 @@ pub(crate) fn carry(w: &mut World, c: usize, e: Employer, p: f64, told: bool) {
                 "{name} is keeping you for a {nth} season, but it was close, and the {boss} told you the results have to change. You start it on the hot seat: a change can come during the season."
             ),
         };
-        market::seat_word(w, text);
+        market::seat_word(w, text, true);
     }
 }
 

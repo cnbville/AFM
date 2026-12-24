@@ -356,6 +356,15 @@ fn timed_steps(w: &World, d: Date) -> Vec<u16> {
     v.extend(super::pro::other::final_whistles(w, d));
     v.extend(recruiting::draft_steps(w, d));
     v.extend(crate::training::days::practice_steps(w, d));
+    if let Some((due, minute)) = w.front_office.trades.shop.as_ref().and_then(|s| s.replies_at)
+        && due == d
+    {
+        v.push(minute);
+    }
+    // Your offers lapse at the trade deadline's own minute.
+    if w.front_office.trades.shop.is_some() && super::front_office::deals::deadline(w).0 == d {
+        v.push(super::front_office::deals::deadline(w).1);
+    }
     // Cutdown at its anchor's minute (`pro::step`).
     if d == w.dates.cutdown.date {
         v.push(zone::world_day(w.dates.cutdown).1);
@@ -426,6 +435,7 @@ fn run_step(w: &mut World, t: u16) {
     super::portal_day::step(w, d, t);
     // The NFL and the people keep their own hours.
     timed("nfl", || nfl_year::step(w, d, t));
+    super::front_office::finder::step(w, d, t);
     timed("people", || super::folk::step(w, d, t));
     // News written in this step comes out at its moment.
     for n in w.news.iter_mut().rev() {
@@ -455,6 +465,8 @@ fn end_day(w: &mut World) {
 fn dawn(w: &mut World, d: Date, y: &YearDates) {
     // The world log's snapshots of the key dates, before anything acts.
     super::wlog::day(w, d);
+    // Your job market is right before you're up: offers that ran out are gone.
+    super::front_office::market::morning(w, d);
     // A war room left open (a day passed without finishing the draft): the
     // staff finish it on the board.
     if super::scouting::live::holds(w) {

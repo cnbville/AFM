@@ -1011,7 +1011,11 @@ fn goals(w: &World, him: Them) -> Vec<Known> {
         None,
         Source::Himself,
         20.0,
-        crate::world::folk::boss::trust_clause(t, crate::world::pronoun::of(w, him).she),
+        crate::world::folk::boss::trust_clause(
+            t,
+            crate::world::folk::boss::fell(w, team),
+            crate::world::pronoun::of(w, him).she,
+        ),
     ));
     v
 }
@@ -1064,7 +1068,11 @@ fn boss_view(w: &World, him: Them) -> Vec<Known> {
         None,
         Source::Himself,
         20.0,
-        crate::world::folk::boss::trust_clause(t, crate::world::pronoun::of(w, him).she),
+        crate::world::folk::boss::trust_clause(
+            t,
+            crate::world::folk::boss::fell(w, team),
+            crate::world::pronoun::of(w, him).she,
+        ),
     )];
     let (won, lost) = crate::world::folk::facts::record_now(w, team);
     if won + lost > 0 {
