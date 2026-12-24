@@ -639,7 +639,7 @@ fn recruiting(w: &World, team: Team, season: i32, n: u32) -> Reading {
         };
     }
     // The class as it stands today: commitments and signatures.
-    let scores = crate::world::ground::campaign::goals::class_scores(w, season);
+    let scores = crate::world::class_rank::scores(w, season);
     let rank =
         scores.iter().filter(|(_, j)| w.programs[*j].conference == conf).position(|x| x.1 == p).map(|k| k as u32 + 1);
     Reading {

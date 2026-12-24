@@ -1,7 +1,5 @@
 # Staff and coaches: how it works today
 
-Big news about your own job (college pass piece 7: `front_office/parting.rs`, `folk/boss_moments.rs`, `market::morning`) added over main 2762c18 on 2026-12-24, before it merged.
-
 Who led the games (`world/led.rs`) checked over main a5781b7 on 2026-12-24.
 
 One pay store for every coach, buyouts paid over time with offsets, and exit money ("Contracts and buyouts"; `staff/deals.rs`) added over main 968ab02 on 2026-12-23, before it merged.
@@ -9,6 +7,8 @@ One pay store for every coach, buyouts paid over time with offsets, and exit mon
 An assistant's trust in his head coach on offers, longer deals and following him (people gap 7: `staff/trust.rs`) added over main d3b3801 on 2026-12-23, before it merged.
 
 Hiring, pay and letting go only for the head coach (`folk::Team::to_run`) added over main 90cdd8c on 2026-12-23, before it merged.
+
+Big news about your own job (college pass piece 7: `front_office/parting.rs`, `folk/boss_moments.rs`, `market::morning`) added over main 2762c18 on 2026-12-24, before it merged.
 
 Your title as an interim and the seasons a coach has coached in his job (summer start lane SS5: `market::title_of`, `Job::seasons_coached`) added over main 4d28038 on 2026-12-22, before it merged.
 

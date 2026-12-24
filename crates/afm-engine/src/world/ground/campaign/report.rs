@@ -351,7 +351,7 @@ fn paper(w: &World, prog: usize, class: i32, goals: &[GoalLine]) -> String {
             }
         );
     }
-    let scores = goals::class_scores(w, class);
+    let scores = crate::world::class_rank::scores(w, class);
     let conf = &w.programs[prog].conference;
     let mut r = 0;
     for &(_, j) in &scores {
