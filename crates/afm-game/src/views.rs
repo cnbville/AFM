@@ -631,6 +631,8 @@ pub(crate) fn class_text(w: &World, p: &Person) -> String {
             let y = p.pro.as_ref().map_or(0, |c| c.accrued);
             if y == 0 { "Rookie".into() } else { format!("{y} yr{}", if y == 1 { "" } else { "s" }) }
         }
+        // A man no club ever had didn't retire: his playing days ended.
+        Stage::Done if p.pro.is_none() => "Done playing".into(),
         Stage::Done => "Retired".into(),
         Stage::Away => match p.roads.away.map(|a| a.kind) {
             Some(
@@ -3574,7 +3576,7 @@ pub fn search(w: &World, q: &str) -> Value {
         .take(60)
         .map(|&(_, _, _, k)| {
             let p = &w.people[k];
-            json!({ "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "age": p.age_on(w.today), "where": where_now(w, p), "level": if p.stage == Stage::Done { "Retired" } else { level_words(level_of(w, p)) } })
+            json!({ "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "age": p.age_on(w.today), "where": where_now(w, p), "level": if p.stage == Stage::Done { class_text(w, p) } else { level_words(level_of(w, p)).to_string() } })
         })
         .collect();
     let brief = |t: TeamRef| {
