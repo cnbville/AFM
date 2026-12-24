@@ -81,6 +81,7 @@ fn game(w: &mut World, p: usize, ago: i32, score: [u32; 2], snaps: &[(u32, u32)]
         whistle: None,
         mine: None,
         hurt: Vec::new(),
+        rested: Vec::new(),
     });
     w.seat_games.sort_by_key(|g| g.date);
 }

@@ -708,3 +708,150 @@ fn each_practice_gets_its_own_snaps() {
     assert_eq!(count(12, 15, 2), 3);
     assert!(days.iter().all(|&d| d != u8::MAX));
 }
+
+/// Each practice's snaps go on to its periods: every charted snap lands in
+/// a period of its own kind on its own day, and two periods of one kind
+/// split their entry's snaps by their minutes.
+#[test]
+fn each_period_gets_its_own_snaps() {
+    use crate::training::practice::{Share, deal_days, deal_periods, snaps_by_day, snaps_by_period};
+    for slot in [Slot::Camp, Slot::Spring, Slot::Game] {
+        let wk = Week { days: neutral(Tier::College, slot) };
+        let (snaps, from) = snaps_by_period(&wk);
+        let tags: Vec<(u8, u16)> = (0..snaps.len() as u16).flat_map(|j| vec![(j as u8 % 2, j); 12]).collect();
+        let day_of = deal_days(&tags, &snaps_by_day(&wk).1);
+        let period_of = deal_periods(&tags, &day_of, &from);
+        for (k, &(_, j)) in tags.iter().enumerate() {
+            let p = &wk.days[day_of[k] as usize].periods[period_of[k] as usize];
+            assert_eq!(p.kind, snaps[j as usize].0, "{slot:?}");
+        }
+    }
+    // One entry in two periods on Tuesday, 20 and 10 reps: 9 snaps go 6 and 3.
+    let from = vec![vec![Share { day: 1, period: 2, snaps: 20.0 }, Share { day: 1, period: 5, snaps: 10.0 }]];
+    let got = deal_periods(&[(0, 0); 9], &[1; 9], &from);
+    assert_eq!(got, [2, 2, 2, 2, 2, 2, 5, 5, 5]);
+}
+
+/// Watching a period plays the week's charted snaps again: the film kept
+/// from a week gives the same plays, with frames, and each concept family's
+/// reps come off them.
+#[test]
+fn a_practice_plays_back_the_same() {
+    use crate::game::playbook::Family;
+    use crate::training::practice::{PracticeFilm, SEAT_CAP, family_reps, run, team_snaps};
+    let level = crate::player::Level::FBS;
+    let team = crate::game::synthetic::synthetic_league(level, 4, 17).remove(0);
+    let wk = Week { days: neutral(Tier::College, Slot::Game) };
+    // The first man at each spot starts.
+    let mut spots = std::collections::HashSet::new();
+    let starters: std::collections::HashSet<u32> =
+        team.players.iter().filter(|p| spots.insert(p.position)).map(|p| p.id).collect();
+    let none = std::collections::HashSet::new();
+    let b = run(&team, level, &team_snaps(&wk), SEAT_CAP, &starters, &none, true, false, 99);
+    let film = PracticeFilm {
+        cal: crate::calendar::Level::College,
+        of: 3,
+        team,
+        level,
+        starters: starters.iter().copied().collect(),
+        backups: Vec::new(),
+        seed: 99,
+    };
+    let kept = PracticeFilm::unpack(&film.pack()).expect("the film reads back");
+    let reel = kept.play(&wk, true);
+    assert_eq!(reel.plays.len(), b.plays.len());
+    assert_eq!(reel.frames.len(), b.plays.len());
+    assert!(reel.units.iter().zip(&b.tags).all(|(u, t)| *u == t.0));
+    for (x, y) in reel.plays.iter().zip(&b.plays) {
+        assert_eq!((x.kind, &x.call, &x.defense_call, &x.on_field), (y.kind, &y.call, &y.defense_call, &y.on_field));
+        assert_eq!((x.yards, x.turnover, x.epa, &x.busts), (y.yards, y.turnover, y.epa, &y.busts));
+    }
+    assert!(reel.frames.iter().filter(|f| f.is_some()).count() * 10 > reel.plays.len() * 9);
+    let reps = family_reps(&b.plays.iter().collect::<Vec<_>>());
+    let of = |offense: bool| -> u32 {
+        reps.iter()
+            .filter(|x| Family::ALL[x.family as usize].offense() == offense && x.family != Family::Pressure as u8)
+            .map(|x| x.reps as u32)
+            .sum()
+    };
+    assert_eq!(of(true), of(false), "every rep has a family on each side");
+    assert!(of(true) as usize * 10 > b.plays.len() * 8);
+}
+
+/// The drills that aren't eleven on eleven (training topic 8): a 7-on-7
+/// has no line and nobody rushing, so no sack and no scramble, only a
+/// coverage sack at the horn; a one-on-one period is a blocker against a
+/// rusher and a receiver against his man, side by side, each rep won by one
+/// of the two.
+#[test]
+fn drills_run_as_drills() {
+    use crate::game::playbook::ORole;
+    use crate::game::scrimmage::DSlot;
+    use crate::game::stats::PlayType;
+    use crate::training::practice::{SEAT_CAP, run, team_snaps};
+    let level = crate::player::Level::FBS;
+    let team = crate::game::synthetic::synthetic_league(level, 4, 23).remove(0);
+    let mut days: [Day; 7] = Default::default();
+    days[1].periods = vec![
+        Period::new(Kind::SevenOnSeven, 30, Gear::Shells, Contact::Control),
+        Period::new(Kind::OneOnOnes, 24, Gear::Pads, Contact::Live),
+        Period::new(Kind::Team, 10, Gear::Pads, Contact::Thud),
+    ];
+    let wk = Week { days };
+    let mut spots = std::collections::HashSet::new();
+    let starters: std::collections::HashSet<u32> =
+        team.players.iter().filter(|p| spots.insert(p.position)).map(|p| p.id).collect();
+    let none = std::collections::HashSet::new();
+    let snaps = team_snaps(&wk);
+    let b = run(&team, level, &snaps, SEAT_CAP, &starters, &none, true, false, 41);
+    let kind = |k: usize| snaps[b.tags[k].1 as usize].0;
+    let line_role = |x: &u8| [ORole::LT, ORole::LG, ORole::C, ORole::RG, ORole::RT].iter().any(|r| *r as u8 == *x);
+    let front_slot = |x: &u8| [DSlot::LE, DSlot::RE, DSlot::DTL, DSlot::DTR, DSlot::NT].iter().any(|s| *s as u8 == *x);
+    let (mut sevens, mut horns, mut done) = (0, 0, 0);
+    let (mut rush, mut rush_won, mut routes, mut caught, mut thrown) = (0, 0, 0, 0, 0);
+    let mut team_blocks = (0u32, 0u32);
+    for (k, r) in b.plays.iter().enumerate() {
+        if r.kind == PlayType::NoPlay {
+            continue;
+        }
+        match kind(k) {
+            Kind::SevenOnSeven => {
+                sevens += 1;
+                assert_eq!(r.drill, 1);
+                assert!(!r.roles[0].iter().any(line_role) && !r.roles[1].iter().any(front_slot), "{}", r.call);
+                assert!(r.sackers.is_empty() && r.kind != PlayType::Scramble && r.kind != PlayType::Run, "{}", r.call);
+                horns += (r.kind == PlayType::Sack) as u32;
+                done += r.complete as u32;
+            }
+            Kind::OneOnOnes if r.drill == 2 => {
+                rush += 1;
+                assert_eq!((r.on_field[0].len(), r.on_field[1].len(), r.blocks.len()), (1, 1, 1), "{}", r.call);
+                assert!(r.passer.is_none());
+                rush_won += (!r.blocks[0].3) as u32;
+            }
+            Kind::OneOnOnes => {
+                routes += 1;
+                assert_eq!(r.drill, 3);
+                assert_eq!((r.on_field[0].len(), r.on_field[1].len()), (2, 1), "{}", r.call);
+                thrown += (r.target == Some(r.on_field[0][1])) as u32;
+                caught += r.complete as u32;
+            }
+            _ => {
+                assert_eq!(r.drill, 0);
+                for b in r.blocks.iter().filter(|b| b.2) {
+                    team_blocks.0 += 1;
+                    team_blocks.1 += (!b.3 || b.5) as u32;
+                }
+            }
+        }
+    }
+    eprintln!("team periods: {} pass blocks, the rusher won {}", team_blocks.0, team_blocks.1);
+    eprintln!(
+        "7-on-7 {sevens} snaps, {done} complete, {horns} coverage sacks; pass rush {rush} reps, rusher won {rush_won}; routes {routes} reps, {thrown} thrown to him, {caught} caught"
+    );
+    assert!(sevens >= 20 && rush >= 10 && routes >= 10);
+    assert!(horns * 10 < sevens, "the passer gets it out against no rush");
+    assert!(rush_won > 0 && rush_won < rush, "both sides win pass-rush reps");
+    assert!(thrown * 10 >= routes * 9, "the ball goes to him");
+    assert!(caught > 0 && caught < routes, "both sides win the receivers' reps");
+}

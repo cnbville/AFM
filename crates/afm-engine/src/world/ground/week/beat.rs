@@ -193,6 +193,12 @@ pub fn beat(w: &World, monday: Date) -> Beat {
         for d in crate::world::scouting::camp::staff_days(w, prog, y.season) {
             add(d, "Your staff's camp");
         }
+        for c in crate::world::combines::stops(y.season) {
+            add(c.date, &format!("The {} open combine", c.city));
+        }
+        for s in crate::world::scouting::satellite::this_june(w, prog, y.season) {
+            add(s.date, &format!("A satellite camp at {}", w.program_name(s.host as usize)));
+        }
     }
     add(crate::world::hs_year::transfer_day(y.season), "High school transfers and reclasses");
     if let Some(d) = summer_dead(&y) {

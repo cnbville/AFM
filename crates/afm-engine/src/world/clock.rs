@@ -508,6 +508,9 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         recruiting::portal_camp(w);
         w.coach_follows.clear();
         recruiting::camp_walk_ons(w);
+        // Head coaches hired since the installs settle who calls the plays.
+        staff::calls::yearly(w, false);
+        staff::calls::yearly(w, true);
         // An AI program over its limit trims to it (staff urgency).
         timed("camp trim", || super::folk::roster_call::camp_trim(w));
         w.folk.over.clear();
@@ -883,6 +886,16 @@ fn later(w: &mut World, d: Date, y: &YearDates) {
     if d == y.title_game.add(4 + 3) && y.title_game.add(4) > y.declare_deadline {
         recruiting::declarations(w, recruiting::Declare::Withdraw);
     }
+    if d == class_set(y) {
+        recruiting::class_is_set(w);
+    }
+}
+
+/// The day the last early entrant's time to take it back runs out: the
+/// playoff teams' own days come after everyone else's.
+fn class_set(y: &YearDates) -> Date {
+    let playoff = y.title_game.add(4);
+    if playoff > y.declare_deadline { playoff.add(3).max(y.declare_withdraw) } else { y.declare_withdraw }
 }
 
 /// 4:00 PM: the All-American Bowl's final (a 1 PM Eastern kickoff).
@@ -937,6 +950,8 @@ fn evening(w: &mut World, d: Date, y: &YearDates) {
     if d == y.spring_game {
         hs_year::spring_game(w);
     }
+    // Staffs go over the men they offered: injuries and trouble.
+    timed("recruit risk", || super::recruit_risk::monday(w, d));
     // Offers before a class's first wave (part B 34), week by week.
     timed("early offers", || recruiting::early_offer_week(w, d));
     if let Some(wave) = recruiting_week(y, d) {
@@ -970,6 +985,9 @@ fn all_star(w: &mut World, d: Date, date: Date, name: &'static str, level: Level
         hs_year::all_star_game(w, name);
     } else {
         recruiting::all_star_game(w, name);
+        if d > class_set(&w.dates) {
+            recruiting::class_is_set(w);
+        }
     }
 }
 
@@ -1467,6 +1485,11 @@ pub fn holiday_plan(w: &mut World, until: Date, pass: &[Date], each_day: &mut dy
         run_to(w, d, m);
         if w.today != day {
             each_day(w);
+        }
+        // News big enough to stop for (`world::yours`), told on the way.
+        let told = super::yours::stops(w, from, w.now());
+        if !told.is_empty() {
+            return Back { day: w.today, why: told };
         }
         let huge: Vec<String> = w
             .calendar

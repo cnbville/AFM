@@ -11,7 +11,7 @@
 //!
 //! Everything a look leaves behind is a 12-byte `SeatLook` by player id.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use super::readers::{self, COACH, PERSONNEL, Staff};
 use super::{Kind, SeatLook};
@@ -98,9 +98,11 @@ impl Instruction {
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Dept {
-    /// Your seat's looks beyond the built club files, by player id.
+    /// Your seat's looks beyond the built club files, by player id (a
+    /// sorted map: two worlds with the same looks write the same bytes,
+    /// whatever order they were filed in).
     #[serde(default)]
-    pub looks: HashMap<u32, Vec<SeatLook>>,
+    pub looks: BTreeMap<u32, Vec<SeatLook>>,
     #[serde(default)]
     pub assignments: Vec<Assignment>,
     #[serde(default)]
@@ -155,6 +157,11 @@ pub struct Dept {
     /// they are for and the days, first to last.
     #[serde(default)]
     pub camps: Option<(u32, Vec<Date>)>,
+    /// The satellite camps your staff works at other schools' campuses
+    /// (national recruiting NR10, `satellite`), planned on 1 May with your
+    /// own dates or added by you; this June's and the next.
+    #[serde(default)]
+    pub satellites: Vec<super::satellite::Satellite>,
 }
 
 /// Your staff's portal board (lane J11): the program it is for, the day it
@@ -894,9 +901,15 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
     // dates as the sign-ups need.
     if d.month() == 5 && !super::camp::planned(w, prog, season) {
         super::camp::plan(w, prog, season);
+        // Satellite camps at other schools' campuses (NR10), in the camp
+        // days your own leave.
+        super::satellite::plan(w, prog, season);
     }
     if d.month() == 6 && super::camp::dates(w, prog, season).contains(&d) {
         super::camp::day(w, prog, d);
+    }
+    if d.month() == 6 {
+        super::satellite::day(w, prog, d);
     }
     // Visits the recruits took with you become looks (junior days,
     // officials, unofficials, your home visits): the family, the kid on
@@ -1453,5 +1466,4 @@ pub(crate) fn prune(w: &mut World) {
         mine.extend(c.desk.listed.iter().map(|l| l.id));
     }
     w.scouting.dept.looks.retain(|id, _| keep.contains(id) || mine.contains(id));
-    w.scouting.dept.looks.shrink_to_fit();
 }

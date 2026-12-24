@@ -1,13 +1,14 @@
 //! Section 4: the college schedule (topic 3, A27, A28). Each season's games
 //! sit on their real Saturdays: conference games by each conference's era
-//! rules, rivalries in their slot with their trophy, non-conference games
+//! rules and rotation (`league_rota.rs`), rivalries in their slot with their trophy, non-conference games
 //! (most FBS teams buy one FCS opponent), senior day and homecoming. The
 //! postseason games are added once the season decides who plays
 //! (`college.rs`).
 //!
-//! Conference membership is the 2026 membership for every year, as in the
-//! rest of the world (section 2). Every listed rivalry is played in its real
-//! years (part B 28), and every year after 2025 unless it has ended.
+//! Every listed rivalry outside a league is played in its real years (part B
+//! 28), and every year after 2025 unless it has ended; one inside a league
+//! when the league's schedule has it, which is every year too unless the
+//! real league lets it rotate.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -16,7 +17,6 @@ use super::data::Division;
 use super::geo;
 use super::season::key_uniform;
 use crate::calendar::data::{RIVALRIES, RivalrySlot, et_offset};
-use crate::calendar::rules::conference_rules;
 use crate::calendar::{Date, Loudness, YearDates};
 
 /// What a game is for.
@@ -323,28 +323,80 @@ impl Builder<'_> {
                     self.busy[other][wk] = false;
                     self.busy[side][to] = true;
                     self.busy[other][to] = true;
-                    let to_date = self.y.cfb_weeks[to];
-                    let home = self.games[k].home;
-                    let code = self.w.states[self.w.programs[home].state].code.clone();
-                    let kick = kickoff(&code, self.key(home as u64 ^ 0x4B1C, to_date.0 as u64), false);
-                    let g = &mut self.games[k];
-                    g.date = to_date;
-                    g.kickoff = kick;
+                    self.redate(k, to);
                 }
                 return Some(wk);
             }
         }
         None
     }
-    /// Who hosts: outside a conference the bigger program, which buys the
+    /// Moves a game to another week, with a kickoff time of its own there.
+    fn redate(&mut self, k: usize, to: usize) {
+        let date = self.y.cfb_weeks[to];
+        let home = self.games[k].home;
+        let code = self.w.states[self.w.programs[home].state].code.clone();
+        let kick = kickoff(&code, self.key(home as u64 ^ 0x4B1C, date.0 as u64), false);
+        let g = &mut self.games[k];
+        g.date = date;
+        g.kickoff = kick;
+    }
+    /// A week for a league game when moving one or two games in the way
+    /// doesn't open one: two weeks change places along a chain of games
+    /// (its opponent's opponent, and so on), as a league whose members play
+    /// nearly every one of its weeks needs (the NSIC). Rivalries keep their
+    /// dates.
+    fn swap_weeks(&mut self, a: usize, c: usize, last: usize) -> Option<usize> {
+        let open = |b: &Self, p: usize| (1..=last).filter(|&wk| b.free(p, wk)).collect::<Vec<usize>>();
+        for (from, to) in [(a, c), (c, a)] {
+            for &x in &open(self, from) {
+                for &y in &open(self, to) {
+                    // `to` gives up week x: its game then goes to week y, the
+                    // game that was in the way there to x, and on down.
+                    let (mut chain, mut at, mut week) = (Vec::new(), to, x);
+                    let blocked = loop {
+                        if self.free(at, week) {
+                            break false;
+                        }
+                        let date = self.y.cfb_weeks[week];
+                        let on = |g: &Game| g.date == date && g.involves(at) && g.rivalry.is_none() && g.site.is_none();
+                        let Some(k) = self.games.iter().position(on) else { break true };
+                        chain.push((k, week));
+                        at = self.games[k].opponent(at);
+                        if at == from {
+                            break true;
+                        }
+                        week = x + y - week;
+                    };
+                    if blocked {
+                        continue;
+                    }
+                    for &(k, week) in &chain {
+                        for p in [self.games[k].home, self.games[k].away] {
+                            self.busy[p][week] = false;
+                        }
+                    }
+                    for &(k, week) in &chain {
+                        let to = x + y - week;
+                        for p in [self.games[k].home, self.games[k].away] {
+                            self.busy[p][to] = true;
+                        }
+                        self.redate(k, to);
+                    }
+                    return Some(x);
+                }
+            }
+        }
+        None
+    }
+    /// Who hosts a non-conference game: the bigger program, which buys the
     /// game (realism audit item 19: a Power 4 school doesn't go to a Group
     /// of 5 school's stadium without a return game, and the late fill has
     /// none); else the side with fewer home games so far, a coin flip on a
     /// tie.
-    fn host_first(&self, a: usize, b: usize, conf: bool) -> bool {
+    fn host_first(&self, a: usize, b: usize) -> bool {
         use super::finance::college::tier;
         let (ta, tb) = (tier(self.w, a, self.season), tier(self.w, b, self.season));
-        if !conf && ta != tb {
+        if ta != tb {
             return ta < tb;
         }
         if self.home[a] != self.home[b] {
@@ -375,106 +427,78 @@ impl Builder<'_> {
         }
         out
     }
-    fn place(&mut self, a: usize, b: usize, conf: bool, rivalry: Option<usize>, last: usize) -> bool {
+    /// A non-conference game in the first week both have open.
+    fn place(&mut self, a: usize, b: usize, last: usize) -> bool {
         if self.opp[a].contains(&b) {
             return false;
         }
-        let order = self.week_order(a, b, conf, last);
+        let order = self.week_order(a, b, false, last);
         let Some(wk) = order.into_iter().find(|&wk| self.free(a, wk) && self.free(b, wk)) else { return false };
         let date = self.y.cfb_weeks[wk];
-        let home_first = self.host_first(a, b, conf);
-        self.add(a, b, Some(wk), date, home_first, conf, rivalry);
+        let home_first = self.host_first(a, b);
+        self.add(a, b, Some(wk), date, home_first, false, None);
         true
     }
-}
-
-/// Fills a conference to `g` games each: a random graph where every member
-/// has `g` conference opponents (one short when the count is odd), keeping
-/// the rivalries already placed.
-fn fill_conference(members: &[usize], g: u32, opp: &[HashSet<usize>], seed: u64) -> Vec<(usize, usize)> {
-    let set: HashSet<usize> = members.iter().copied().collect();
-    let mut deg: HashMap<usize, u32> =
-        members.iter().map(|&i| (i, opp[i].iter().filter(|o| set.contains(o)).count() as u32)).collect();
-    let mut adj: HashMap<usize, HashSet<usize>> =
-        members.iter().map(|&i| (i, opp[i].iter().copied().filter(|o| set.contains(o)).collect())).collect();
-    let mut pairs: Vec<(usize, usize)> = Vec::new();
-    for (k, &a) in members.iter().enumerate() {
-        for &b in &members[k + 1..] {
-            if !adj[&a].contains(&b) {
-                pairs.push((a, b));
-            }
+    /// The week of each game in a league whose members meet once each over
+    /// every week it has (the GAC's 12 schools in 11 weeks): one game at a
+    /// time paints itself into a corner there, so the weeks are the rounds
+    /// of a round robin, seated around the rivalries that have their dates.
+    fn round_robin(&self, games: &[(usize, usize)], last: usize) -> Option<HashMap<(usize, usize), usize>> {
+        let pair = |a: usize, b: usize| (a.min(b), a.max(b));
+        let mut seats: Vec<usize> = games.iter().flat_map(|&(h, a)| [h, a]).collect();
+        seats.sort_unstable();
+        seats.dedup();
+        let n = seats.len();
+        if n % 2 == 1 || n != last + 1 || games.len() != n * last / 2 {
+            return None;
         }
-    }
-    pairs.sort_by(|x, y| {
-        key_uniform(seed, (x.0 * 4099 + x.1) as u64).total_cmp(&key_uniform(seed, (y.0 * 4099 + y.1) as u64))
-    });
-    let mut new: Vec<(usize, usize)> = Vec::new();
-    let link = |a: usize, b: usize, adj: &mut HashMap<usize, HashSet<usize>>, deg: &mut HashMap<usize, u32>| {
-        adj.get_mut(&a).unwrap().insert(b);
-        adj.get_mut(&b).unwrap().insert(a);
-        *deg.get_mut(&a).unwrap() += 1;
-        *deg.get_mut(&b).unwrap() += 1;
-    };
-    for (a, b) in pairs {
-        if deg[&a] < g && deg[&b] < g {
-            link(a, b, &mut adj, &mut deg);
-            new.push((a, b));
+        let mut fixed: Vec<((usize, usize), usize)> = Vec::new();
+        for g in self.games.iter().filter(|g| seats.iter().any(|&p| g.involves(p))) {
+            fixed.push((pair(g.home, g.away), self.y.cfb_weeks.iter().position(|&w| w == g.date)?));
         }
-    }
-    // Repairs: swap an existing pairing to reach the members still short.
-    for _ in 0..400 {
-        let short: Vec<usize> = members.iter().copied().filter(|i| deg[i] < g).collect();
-        if short.is_empty() {
-            break;
-        }
-        let u = short[0];
-        if let Some(&v) = short.iter().skip(1).find(|&&v| !adj[&u].contains(&v)) {
-            link(u, v, &mut adj, &mut deg);
-            new.push((u, v));
-            continue;
-        }
-        let v = short.get(1).copied();
-        let pick = new.iter().position(|&(a, b)| {
-            let ok = |x: usize, y: usize| match v {
-                Some(v) if g - deg[&u] < 2 => {
-                    x != u && y != v && x != v && y != u && !adj[&u].contains(&x) && !adj[&v].contains(&y)
-                }
-                _ => x != u && y != u && !adj[&u].contains(&x) && !adj[&u].contains(&y),
-            };
-            ok(a, b) || ok(b, a)
-        });
-        let Some(k) = pick else { break };
-        let (a, b) = new.swap_remove(k);
-        adj.get_mut(&a).unwrap().remove(&b);
-        adj.get_mut(&b).unwrap().remove(&a);
-        *deg.get_mut(&a).unwrap() -= 1;
-        *deg.get_mut(&b).unwrap() -= 1;
-        let (x, y) = match v {
-            Some(v) if g - deg[&u] < 2 => {
-                if !adj[&u].contains(&a) && !adj[&v].contains(&b) && a != v && b != u {
-                    (a, b)
-                } else {
-                    (b, a)
-                }
-            }
-            _ => (a, b),
+        // Seat 0 stays put and the rest turn: in round `r` it meets seat `r`
+        // and the others meet the seat as far on the other side of it.
+        let round = |i: usize, j: usize| match (i.min(j), i.max(j)) {
+            (0, j) => j - 1,
+            (i, j) => ((i + j - 2) * n / 2) % last,
         };
-        match v {
-            Some(v) if g - deg[&u] < 2 => {
-                link(u, x, &mut adj, &mut deg);
-                link(v, y, &mut adj, &mut deg);
-                new.push((u, x));
-                new.push((v, y));
+        for attempt in 0..500u64 {
+            seats.sort_by_key(|&p| (self.key(p as u64 ^ 0x5EA7, attempt).to_bits(), p));
+            let at: HashMap<usize, usize> = seats.iter().enumerate().map(|(i, &p)| (p, i)).collect();
+            let mut week_of = vec![0; last];
+            let mut taken = vec![false; last + 1];
+            let fits = fixed.iter().all(|&((a, b), wk)| {
+                let (Some(&i), Some(&j)) = (at.get(&a), at.get(&b)) else { return false };
+                let r = round(i, j);
+                if week_of[r] == 0 && wk > 0 && !taken[wk] {
+                    week_of[r] = wk;
+                    taken[wk] = true;
+                }
+                week_of[r] == wk && wk > 0
+            });
+            if !fits {
+                continue;
             }
-            _ => {
-                link(u, x, &mut adj, &mut deg);
-                link(u, y, &mut adj, &mut deg);
-                new.push((u, x));
-                new.push((u, y));
+            let mut left = (1..=last).filter(|&wk| !taken[wk]);
+            for wk in week_of.iter_mut().filter(|wk| **wk == 0) {
+                *wk = left.next()?;
             }
+            return Some(games.iter().map(|&(h, a)| (pair(h, a), week_of[round(at[&h], at[&a])])).collect());
+        }
+        None
+    }
+    /// A league game at its host's: with no week open for both, a league
+    /// game in the way moves.
+    fn place_league(&mut self, home: usize, away: usize, rivalry: Option<usize>, last: usize) {
+        if self.opp[home].contains(&away) {
+            return;
+        }
+        let order = self.week_order(home.min(away), home.max(away), true, last);
+        let open = order.into_iter().find(|&wk| self.free(home, wk) && self.free(away, wk));
+        if let Some(wk) = open.or_else(|| self.make_room(home, away)).or_else(|| self.swap_weeks(home, away, last)) {
+            self.add(home, away, Some(wk), self.y.cfb_weeks[wk], true, true, rivalry);
         }
     }
-    new
 }
 
 /// Whether a league's members end their regular season a week early to
@@ -483,7 +507,7 @@ pub(crate) fn early_finish(conf: &str, season: i32) -> bool {
     crate::calendar::anchors::cfb_postseason(season) == crate::calendar::CfbPostseason::TwentyFourTeam
         && !crate::calendar::rules::power_four(conf)
         && !independent(conf)
-        && conference_rules(conf, season).1
+        && super::league_rules::has_title_game(conf, season)
 }
 
 fn independent(conf: &str) -> bool {
@@ -519,9 +543,30 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
         }
     }
 
+    // --- Each league's opponents and home sites (`league_rota`) --------------------------
+    let met = super::league_rota::meetings(w, season);
+    let mut leagues: Vec<(Division, Vec<(usize, usize)>)> = Vec::new();
+    for division in Division::ALL {
+        let mut confs: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+        for p in w.programs.iter().filter(|p| p.division == division && p.fields_games(season)) {
+            confs.entry(p.conference.as_str()).or_default().push(p.id);
+        }
+        for (name, list) in confs.iter().filter(|(name, list)| !independent(name) && list.len() >= 2) {
+            let cseed = seed ^ (name.len() as u64 * 131 + name.bytes().map(|x| x as u64).sum::<u64>());
+            let mut games = super::league_rota::schedule(w, name, list, season, &met, cseed);
+            games.sort_by(|x, y| {
+                let key = |g: &(usize, usize)| key_uniform(cseed ^ 3, (g.0.min(g.1) * 4099 + g.0.max(g.1)) as u64);
+                key(x).total_cmp(&key(y)).then(x.cmp(y))
+            });
+            leagues.push((division, games));
+        }
+    }
+    let host: HashMap<(usize, usize), usize> =
+        leagues.iter().flat_map(|l| &l.1).map(|&(h, a)| ((h.min(a), h.max(a)), h)).collect();
+
     // --- Rivalries in their slots (A28) ----------------------------------------------
     let mut rivalry_week_taken = vec![false; np];
-    let mut flex: Vec<(usize, usize, usize)> = Vec::new();
+    let mut flex: Vec<(bool, usize, usize, usize)> = Vec::new();
     for (k, r) in RIVALRIES.iter().enumerate() {
         let (Some(&a), Some(&c)) = (by_name.get(r.a), by_name.get(r.b)) else { continue };
         let (pa, pc) = (&w.programs[a], &w.programs[c]);
@@ -535,8 +580,13 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
         let last = last_week(pa.division, y);
         let same_conf =
             pa.conference == pc.conference && !independent(&pa.conference) && r.slot != RivalrySlot::ArmyNavy;
-        // Home alternates by year; a neutral site has none.
-        let home_first = season % 2 == 0;
+        // A league's rivalry is played when its schedule has it, where it
+        // says; the others alternate as they really do.
+        let home_first = match host.get(&(a.min(c), a.max(c))) {
+            Some(&h) if same_conf => h == a,
+            None if same_conf => continue,
+            _ => super::league_rota::rivalry_host(r.a, r.b, season) == r.a,
+        };
         match r.slot {
             RivalrySlot::ArmyNavy => {
                 if !b.opp[a].contains(&c) {
@@ -546,7 +596,7 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
             RivalrySlot::RivalryWeek => {
                 if rivalry_week_taken[a] || rivalry_week_taken[c] || !b.free(a, last) || !b.free(c, last) {
                     if same_conf {
-                        flex.push((a, c, k));
+                        flex.push((home_first, a, c, k));
                     }
                     continue;
                 }
@@ -562,41 +612,31 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                 if b.free(a, wk) && b.free(c, wk) {
                     b.add(a, c, Some(wk), y.cfb_weeks[wk], home_first, same_conf, Some(k));
                 } else if same_conf {
-                    flex.push((a, c, k));
+                    flex.push((home_first, a, c, k));
                 }
             }
         }
     }
-    for (a, c, k) in flex {
+    for (home_first, a, c, k) in flex {
         let last = last_week(w.programs[a].division, y);
-        b.place(a, c, true, Some(k), last);
+        let (home, away) = if home_first { (a, c) } else { (c, a) };
+        b.place_league(home, away, Some(k), last);
     }
     // --- Conference games -------------------------------------------------------------
     // The leagues set their schedules first, around the rivalries: a
     // league schedule is never short for a member's contracts (update 2,
     // lane 6, R7; the contracts going first left about one FBS team in
     // twelve one or two league games short).
-    for division in Division::ALL {
+    for (division, games) in leagues {
         let last = last_week(division, y);
-        let mut confs: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-        for p in w.programs.iter().filter(|p| p.division == division && p.fields_games(season)) {
-            confs.entry(p.conference.as_str()).or_default().push(p.id);
-        }
-        for (name, list) in confs.iter() {
-            if independent(name) || list.len() < 2 {
-                continue;
-            }
-            let n = list.len() as u32;
-            let g = if division == Division::FBS { conference_rules(name, season).0 } else { (n - 1).min(8) };
-            let g = g.min(n - 1);
-            let cseed = seed ^ (name.len() as u64 * 131 + name.bytes().map(|x| x as u64).sum::<u64>());
-            let mut edges = fill_conference(list, g, &b.opp, cseed);
-            edges.sort_by(|x, y| {
-                key_uniform(cseed ^ 3, (x.0 * 4099 + x.1) as u64)
-                    .total_cmp(&key_uniform(cseed ^ 3, (y.0 * 4099 + y.1) as u64))
-            });
-            for (a, c) in edges {
-                b.place(a, c, true, None, last);
+        let rounds = b.round_robin(&games, last);
+        for (home, away) in games {
+            match rounds.as_ref().map(|r| r[&(home.min(away), home.max(away))]) {
+                Some(wk) if !b.opp[home].contains(&away) => {
+                    b.add(home, away, Some(wk), y.cfb_weeks[wk], true, true, None);
+                }
+                Some(_) => {}
+                None => b.place_league(home, away, None, last),
             }
         }
     }
@@ -747,7 +787,7 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                     cands.sort_by(|x, y| x.0.total_cmp(&y.0));
                     let mut placed = false;
                     for (_, j) in cands.into_iter().take(if pass == 0 { 25 } else { usize::MAX }) {
-                        if b.place(i, j, false, None, last) {
+                        if b.place(i, j, last) {
                             placed = true;
                             break;
                         }

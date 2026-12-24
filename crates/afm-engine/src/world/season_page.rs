@@ -120,6 +120,9 @@ pub struct SeasonPage {
     /// The conference, division or district: its name, your place, of how many.
     pub league_name: String,
     pub place: Option<(u32, u32)>,
+    /// The college league's division that place is in, when its winner plays
+    /// for the title ("East").
+    pub division: String,
     pub sos: Option<Sos>,
     /// The poll the ranks come from ("AP", "CFP", "TX 6A").
     pub rank_label: String,
@@ -585,22 +588,21 @@ fn college_page(w: &World, cs: &CollegeSeason, polls: &[Poll], p: usize) -> Seas
             _ => String::new(),
         },
     };
-    // The conference standing by conference record.
+    // The place in the standings that fill the league's title game: its
+    // division's where the winners meet.
+    let mut division = String::new();
     let place = (!my_conf.contains("Independent")).then(|| {
-        let mut members: Vec<usize> = w
+        let members: Vec<usize> = w
             .programs
             .iter()
             .filter(|q| lg[q.id].0 == my_div && lg[q.id].1 == my_conf && q.plays(year))
             .map(|q| q.id)
             .collect();
-        let key = |t: usize| {
-            cs.results
-                .get(t)
-                .map_or((0, 0), |r| (r.conf_wins as i64 - r.conf_losses as i64, r.wins as i64 - r.losses as i64))
-        };
-        members.sort_by_key(|&t| (std::cmp::Reverse(key(t)), t));
-        let at = members.iter().position(|&t| t == p).unwrap_or(0) as u32 + 1;
-        (at, members.len() as u32)
+        let mut tables = super::league_rules::standings(w, cs, my_conf, &members).into_iter();
+        let Some(mine) = tables.find(|s| s.teams.contains(&p)) else { return (1, members.len() as u32) };
+        division = mine.division;
+        let at = mine.teams.iter().position(|&t| t == p).unwrap_or(0) as u32 + 1;
+        (at, mine.teams.len() as u32)
     });
     let rank_label = if year >= 2014 && polls.iter().any(|q| q.kind == PollKind::Cfp) { "AP, then CFP" } else { "AP" };
     SeasonPage {
@@ -611,6 +613,7 @@ fn college_page(w: &World, cs: &CollegeSeason, polls: &[Poll], p: usize) -> Seas
         byes,
         finish,
         league_name: w.conference_name(my_conf),
+        division,
         place,
         sos,
         rank_label: rank_label.to_string(),
@@ -891,6 +894,7 @@ fn nfl_page(w: &World, s: &NflSeason, t: usize) -> SeasonPage {
         byes,
         finish,
         league_name,
+        division: String::new(),
         place: Some((at, members.len() as u32)),
         sos,
         rank_label: String::new(),
@@ -1317,6 +1321,7 @@ fn hs_page(w: &World, h: usize) -> Option<SeasonPage> {
         games,
         byes,
         finish,
+        division: String::new(),
         league_name: my_district.map_or_else(String::new, |_| format!("District · {label}")),
         place,
         sos,
@@ -1425,12 +1430,14 @@ pub fn college_ahead(w: &World, p: usize, from: i32) -> Vec<Ahead> {
             let Some(q) = w.programs.iter().find(|q| q.real_name == other) else { continue };
             if q.division != me.division
                 || !q.plays(y)
-                || (q.conference == me.conference && !me.conference.contains("Independent"))
+                || (q.conference == me.conference
+                    && !me.conference.contains("Independent")
+                    && r.slot != crate::calendar::data::RivalrySlot::ArmyNavy)
                 || super::data::rivalry_past(r.a, r.b).is_some_and(|h| !h.played(y))
             {
                 continue;
             }
-            let home = y % 2 == 0 && r.a == me.real_name || y % 2 != 0 && r.b == me.real_name;
+            let home = super::league_rota::rivalry_host(r.a, r.b, y) == me.real_name;
             let note = match r.neutral {
                 Some((_, town)) => format!("annual · {}, {town}", r.name_in(y)),
                 None => format!("annual · {}", r.name_in(y)),

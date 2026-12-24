@@ -142,6 +142,10 @@ pub fn weigh(w: &World, him: Them, o: &Offer) -> Option<Weighed> {
     let team = Team::seat(w)?;
     match him {
         Them::Coach(c) if c < w.coaches.len() && staff_deal(o) => {
+            // Staff jobs and staff pay are the head coach's to give.
+            if Team::run(w).is_none() {
+                return Some(Weighed::No);
+            }
             if super::asks::yours(w, c) {
                 return Some(own(w, c, o));
             }
@@ -248,6 +252,12 @@ pub fn case_of(team: Team, o: &Offer) -> Case {
 /// Your boss's answer to your extension in words, for the voice.
 pub fn why(w: &World, him: Them, o: &Offer) -> Vec<String> {
     let Some(team) = Team::seat(w) else { return Vec::new() };
+    if matches!(him, Them::Coach(_)) && staff_deal(o) && w.your_role().is_some() {
+        return vec![format!(
+            "Staff jobs and pay are {}'s to settle, not an assistant's, and he knows it.",
+            crate::world::folk::head_coach(w)
+        )];
+    }
     let Some(she) = your_boss_she(w, him) else { return Vec::new() };
     if !extension(o) {
         return Vec::new();
@@ -323,6 +333,29 @@ fn own(w: &World, c: usize, o: &Offer) -> Weighed {
     if o.gives.iter().any(|g| matches!(g, Give::Calling)) && side(w, c).is_none() {
         return Weighed::No;
     }
+    // More years tie him to you: a man who has stopped trusting you wants
+    // money for them, or stays free to go (people gap 7).
+    if let (Some(s), Some(y)) =
+        (salary, o.gives.iter().find_map(|g| if let Give::Years(y) = g { Some(*y) } else { None }))
+        && s > 0.0
+    {
+        use crate::world::staff::trust;
+        let money = o.gives.iter().find_map(|g| if let Give::Money(x) = g { Some(*x) } else { None }).unwrap_or(s);
+        if !trust::signs(w, c, money / s) {
+            return match trust::sign_price(w, c) {
+                Some(raise) => {
+                    let n = (s * raise).ceil();
+                    Weighed::Counter(Counter {
+                        asks: vec![Give::Money(n).words(), Give::Years(y).words()],
+                        gives: vec![Give::Money(n), Give::Years(y)],
+                        terms: Vec::new(),
+                        why: None,
+                    })
+                }
+                None => Weighed::No,
+            };
+        }
+    }
     Weighed::Yes
 }
 
@@ -341,6 +374,9 @@ pub fn agree(w: &mut World, _id: u32, him: Them, o: &Offer) -> Option<Vec<String
     let team = Team::seat(w)?;
     match him {
         Them::Coach(c) if c < w.coaches.len() && staff_deal(o) => {
+            if let Err(e) = Team::to_run(w, "Staff jobs and pay") {
+                return Some(vec![e]);
+            }
             if super::asks::yours(w, c) {
                 return Some(own_agree(w, c, o));
             }

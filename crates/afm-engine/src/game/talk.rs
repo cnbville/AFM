@@ -394,6 +394,18 @@ pub struct Landing {
     pub why: Why,
 }
 
+/// The standing part of his pulse (people gap 1): what his mood and his
+/// belief in the head coach are worth all game (`stand`), in the pulse's
+/// own units. It never fades.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Stand {
+    pub power: f64,
+    pub fine: f64,
+    pub habits: f64,
+    pub focus: f64,
+    pub poise: f64,
+}
+
 /// What a talk does on the field to one player through the game: the
 /// engine's running copy of his landing, fading snap by snap.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -425,6 +437,10 @@ pub struct Pulse {
     pub spot: f64,
     /// The share kept each snap.
     pub keep: f64,
+    /// What his mood and belief are worth all game, inside the fields
+    /// above: a fade keeps it (people gap 1).
+    #[serde(default)]
+    pub stand: Stand,
 }
 
 impl Pulse {
@@ -441,14 +457,29 @@ impl Pulse {
             flinch: 0.0,
             spot: l.spot as f64,
             keep: 0.5f64.powf(1.0 / (l.half_life as f64).max(4.0)),
+            stand: Stand::default(),
         }
     }
+    /// A talk's landing on top of what he brings all game.
+    pub fn standing(l: &Landing, st: Stand) -> Pulse {
+        let mut p = Pulse::of(l);
+        p.stand = st;
+        p.power = (p.power + st.power).clamp(-FIRE_CAP, FIRE_CAP);
+        p.fine = (p.fine + st.fine).clamp(-FIRE_CAP, FIRE_CAP);
+        p.habits = (p.habits + st.habits).clamp(-FIRE_CAP, FIRE_CAP);
+        p.focus = (p.focus + st.focus).clamp(-2.5, 2.5);
+        p.poise = (p.poise + st.poise).clamp(-3.0, 3.0);
+        p
+    }
     pub fn fade(&mut self) {
-        self.power *= self.keep;
-        self.fine *= self.keep;
-        self.habits *= self.keep;
-        self.focus *= self.keep;
-        self.poise *= self.keep;
+        let st = self.stand;
+        let k = self.keep;
+        let f = |x: f64, s: f64| s + (x - s) * k;
+        self.power = f(self.power, st.power);
+        self.fine = f(self.fine, st.fine);
+        self.habits = f(self.habits, st.habits);
+        self.focus = f(self.focus, st.focus);
+        self.poise = f(self.poise, st.poise);
         self.heat *= self.keep;
         self.fire *= self.keep;
         self.flinch *= FLINCH_KEEP;
@@ -755,22 +786,77 @@ pub fn fire_work(spot: f64, f0: f64, f1: f64) -> (f64, f64, f64) {
 /// confirmed.
 pub const PROVOKED_FIRE: f64 = 0.03;
 
-/// His mind going in: the stakes, his temper, his years and his week.
+/// His mood and his belief in the head coach at their neutral point: his
+/// own baseline (0) and the game's middle belief (`GamePlayer`'s 0.5, the
+/// AI rooms' old flat read): the mind a standing edge is read against
+/// (`stand`).
+pub const BELIEF_MID: f64 = 0.5;
+
+/// What a unit of a bad mood takes from his fire (his effort) going in, for
+/// a man with no pride in his own play; a pro and a competitor keep most of
+/// it (`pride`). Proposed, not confirmed.
+pub const MOOD_EFFORT: f64 = 0.20;
+/// What a unit of a good mood adds to his fire. Proposed, not confirmed.
+pub const MOOD_LIFT: f64 = 0.04;
+/// What a unit of belief in the head coach below the middle takes from his
+/// effort (he stops playing for the man), for a man with no pride; and what
+/// a unit above it adds (he would run through a wall for him). Proposed,
+/// not confirmed.
+pub const BUY_EFFORT: f64 = 0.20;
+pub const BUY_LIFT: f64 = 0.03;
+/// How much more of his effort a bad mood and a lost belief take once his
+/// team is down two scores at halftime: a room that has quit on its coach
+/// folds when it falls behind. Proposed, not confirmed.
+pub const QUIT_BEHIND: f64 = 0.5;
+/// What a unit of a bad mood takes from his focus going in (his mind is
+/// elsewhere), half of it kept by a proud man. Proposed, not confirmed.
+pub const MOOD_FOCUS: f64 = 0.30;
+
+/// His pride in his own play, 0-1: how much of his effort and focus he
+/// keeps when he is unhappy or has stopped believing in his head coach. A
+/// professional and a fierce competitor play hard for themselves whatever
+/// they think of the coach (a middling man 0.5, professionalism and
+/// competitiveness each a quarter of the scale).
+pub fn pride(p: &GamePlayer) -> f64 {
+    let comp = ((p.personality.competitiveness - 10.0) / 10.0).clamp(-1.0, 1.0);
+    (0.5 + 0.25 * z(p.personality.traits.professionalism) + 0.25 * comp).clamp(0.0, 1.0)
+}
+
+/// His mind going in: the stakes, his temper, his years and his week, his
+/// mood and his belief in the head coach.
 pub fn mind_now(p: &GamePlayer, cx: &Ctx) -> Mind {
+    mind_at(p, cx, p.mood as f64, p.belief as f64)
+}
+
+/// His mind going in at a given mood and belief (`mind_now` reads his own;
+/// `stand` reads his neutral one too). A bad mood costs effort and focus
+/// and a lost belief in the head coach effort, each less for a proud man
+/// (`pride`); a good mood and a strong belief lift a little; a mood settles
+/// or unsettles him the same whatever his makeup.
+fn mind_at(p: &GamePlayer, cx: &Ctx, mood: f64, belief: f64) -> Mind {
     let t = &p.personality.traits;
     let hot = ((10.0 - p.traits.temperament) / 10.0).clamp(-0.9, 0.9);
     let comp = (p.personality.competitiveness - 10.0) / 10.0;
     let nerves = (1.0 - p.experience / 3.0).clamp(0.0, 1.0);
     let s = cx.stakes;
-    let mood = p.mood as f64;
     let poise20 = p.composure(cx.level);
     let conc20 = p.trait20(Attr::Concentration, cx.level);
-    let mut fire = 0.30 + 0.36 * s + 0.10 * hot + 0.06 * comp + 0.10 * nerves * s + 0.04 * mood;
+    let loose = 1.0 - pride(p);
+    let buy = belief - BELIEF_MID;
+    let quit = MOOD_EFFORT * loose * mood.min(0.0) + BUY_EFFORT * loose * buy.min(0.0);
+    let mut fire = 0.30
+        + 0.36 * s
+        + 0.10 * hot
+        + 0.06 * comp
+        + 0.10 * nerves * s
+        + MOOD_LIFT * mood.max(0.0)
+        + BUY_LIFT * buy.max(0.0)
+        + quit;
     let mut poise = 0.52 + 0.42 * (poise20 - 10.0) / 10.0 - 0.22 * s * nerves + 0.06 * mood;
     let mut focus = 0.52
         + 0.30 * (conc20 - 10.0) / 10.0
         + 0.12 * z(t.professionalism)
-        + 0.08 * mood.min(0.0) * 2.0
+        + MOOD_FOCUS * (1.0 - 0.5 * (1.0 - loose)) * mood.min(0.0)
         + 0.06 * week_of(p);
     if cx.day.rival {
         fire += 0.05;
@@ -785,8 +871,10 @@ pub fn mind_now(p: &GamePlayer, cx: &Ctx) -> Mind {
         Moment::Halftime { margin } => {
             let m = margin as f64;
             if m <= -14.0 {
-                // Down two scores or more: the air goes out.
+                // Down two scores or more: the air goes out, and a room
+                // that has stopped playing for him folds (`QUIT_BEHIND`).
                 fire -= 0.10 + 0.04 * (1.0 - comp.max(0.0));
+                fire += QUIT_BEHIND * quit;
                 poise -= 0.10;
             } else if m >= 17.0 {
                 // Up big: comfortable, a step slow to start the half.
@@ -808,6 +896,31 @@ pub fn mind_now(p: &GamePlayer, cx: &Ctx) -> Mind {
         fire: fire.clamp(0.04, 0.97) as f32,
         poise: poise.clamp(0.04, 0.97) as f32,
         focus: focus.clamp(0.04, 0.97) as f32,
+    }
+}
+
+/// What his mood and his belief in the head coach are worth on the field
+/// through the whole game (people gap 1): his mind going in against the
+/// same man at his own baseline (`BELIEF_MID`), read through the same work
+/// a talk's change is (`fire_work`, and focus and composure in trait
+/// points). It doesn't fade: he brings it to every snap, and it is read
+/// again at halftime, where a room that has quit folds when it is down two
+/// scores (`QUIT_BEHIND`). A talk lands on
+/// top of it (`land` reads its change from his mind as he is). Its
+/// unevenness is his makeup's: effort and focus by his pride, effort
+/// against his own pitch of fire (a man who comes in past it loses no power
+/// to a bad mood and gets a little fine work back). Proposed, not
+/// confirmed: every size.
+pub fn stand(p: &GamePlayer, cx: &Ctx) -> Stand {
+    let now = mind_now(p, cx);
+    let calm = mind_at(p, cx, 0.0, BELIEF_MID);
+    let (power, fine, habits) = fire_work(spot(p, cx.level), calm.fire as f64, now.fire as f64);
+    Stand {
+        power,
+        fine,
+        habits,
+        focus: (6.0 * (now.focus - calm.focus) as f64).clamp(-2.0, 2.0),
+        poise: (8.0 * (now.poise - calm.poise) as f64).clamp(-2.5, 2.5),
     }
 }
 
@@ -1583,6 +1696,46 @@ mod tests {
         assert!((p.flinch - 2.0 * FLINCH_KEEP.powi(10)).abs() < 1e-9);
         // The fine work's cost reads on Discipline and Concentration too.
         assert!(p.focus20() < 0.0);
+    }
+
+    #[test]
+    fn a_bad_mood_costs_a_loose_man_more_than_a_proud_one_and_lasts_the_game() {
+        use crate::game::synthetic::synthetic_league;
+        let level = Level::NFL;
+        let t = synthetic_league(level, 2, 7).remove(0);
+        let none = crate::game::garbage::Context::default();
+        let cx = ctx(&t, level, false, &none, Moment::Pregame);
+        let mut lb = t.players.iter().find(|p| p.position == Position::LB).unwrap().clone();
+        // At his own baseline he brings nothing either way.
+        lb.mood = 0.0;
+        lb.belief = BELIEF_MID as f32;
+        assert_eq!(stand(&lb, &cx), Stand::default());
+        // Unhappy and done with the coach: less effort and focus, the loose
+        // man more than the proud one.
+        lb.mood = -0.6;
+        lb.belief = 0.2;
+        let mut loose = lb.clone();
+        loose.personality.traits.professionalism = 3;
+        loose.personality.competitiveness = 4.0;
+        let mut proud = lb.clone();
+        proud.personality.traits.professionalism = 18;
+        proud.personality.competitiveness = 17.0;
+        let (a, b) = (stand(&loose, &cx), stand(&proud, &cx));
+        assert!(a.power < b.power && b.power < 0.0, "{} {}", a.power, b.power);
+        assert!(a.focus < b.focus && b.focus < 0.0, "{} {}", a.focus, b.focus);
+        // A happy man a little better, never more than a talk could give.
+        let mut happy = lb.clone();
+        happy.mood = 0.6;
+        happy.belief = 0.8;
+        let h = stand(&happy, &cx);
+        assert!(h.power > 0.0 && h.power < FIRE_CAP && h.poise > 0.0);
+        // It stays through the game: a fade keeps it.
+        let l = Landing { power: 1.0, spot: 0.6, half_life: 4.0, ..Landing::default() };
+        let mut p = Pulse::standing(&l, a);
+        for _ in 0..200 {
+            p.fade();
+        }
+        assert!((p.power - a.power).abs() < 1e-6 && (p.focus - a.focus).abs() < 1e-6, "{} {}", p.power, a.power);
     }
 
     #[test]

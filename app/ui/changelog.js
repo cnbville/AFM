@@ -17,6 +17,50 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1242", date: "24 Dec", title: "Show the injury in surgery decisions and the trainer's report and 6 more",
+    notes: [
+      "NFL clubs now shape their own 53 at the final cuts, so rosters differ by club and drafted rookies stick like they do in real life.",
+      "Each club keeps a different number of players at each position, depending on who is good enough.",
+      "Late-round picks get the patience real clubs give them, and fewer undrafted rookies make the 53.",
+      "A player cut for the practice squad must clear waivers first, so other clubs can claim him.",
+      "Clubs no longer keep a weak player at a thin position while cutting a better one at a deep position.",
+      "Once the final cuts are made, Roster moves becomes your in-season roster. You release a player, send him to the practice squad or put him on injured reserve today, and see what it costs before you confirm.",
+    ],
+  },
+  {
+    v: "0.2.1241", date: "24 Dec", title: "Every league by its own rules",
+    notes: [
+      "Each college league now plays by its real rules of the year, from the number of league games to who plays for the title. Follow your own division race on the standings page.",
+      "The ACC moves to nine league games in 2026, with five schools playing eight that first year, as in real life.",
+      "Division winners meet in the title game for as long as the league had divisions. After that the top two go.",
+      "Ties are settled by each league's own steps, so the right team gets the title game spot.",
+      "Standings, your schedule and the title odds all show the same race, division by division where a league still has them.",
+      "Smaller college leagues play their real number of league games too.",
+    ],
+  },
+  {
+    v: "0.2.1240", date: "24 Dec", title: "Pro scouts grade the street, and the club's film passes to the new coach and 59 more",
+    notes: [
+      "Quarterbacks no longer force the ball to your star on a sideline route when a two-deep zone has it covered. They read out the play instead.",
+      "Against Cover 2, passers throw fewer long balls into the safety and take more of what the defense gives them.",
+      "Your best receiver is still the first look when a corner has him one on one.",
+      "A sharp quarterback spots the look more often than a poor one.",
+      "Your June camp now fills up by your name: the bigger you get, the more kids come, and from further away. Look for the unknown kid who shows up and runs.",
+      "Any high school kid can sign up for your camp, not only the recruits on your board nearby.",
+    ],
+  },
+  {
+    v: "0.2.1176", date: "23 Dec", title: "Ground's calls go to your coordinator until your first winter and 1 more",
+    notes: [
+      "Defenses now adjust when you keep running on them. Pound the ball and a safety walks down into the box, which leaves grass behind him to throw into.",
+      "AI coordinators read how often you run, how well your last eight runs went and how well you throw.",
+      "A coordinator who adapts fast answers more. One who reads the game poorly overreacts to a single long run.",
+      "Hurt them through the air and they take men back out of the box.",
+      "Two receivers no longer always meet seven men in the box.",
+      "On your own one-high calls, your staff walks the safety down when the run calls for it. The play's why line tells you when he was there.",
+    ],
+  },
+  {
     v: "0.2.1173", date: "22 Dec", title: "Run-pass options play like real ones and 11 more",
     notes: [
       "Coaches at FCS and smaller colleges now keep their jobs about as long as real ones do, so the lower levels have steadier staffs and fewer firings each winter.",

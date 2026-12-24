@@ -39,6 +39,11 @@ pub struct Watch {
     /// Each team's head coach and coordinators at the last look (team code
     /// to coach + 1, 0 for none).
     pub(crate) heads: BTreeMap<u64, [u32; 3]>,
+    /// You are taking a job this moment: the team's look waits until your
+    /// seat is set (`World::start_with`), so the man you replace and you
+    /// read as one change.
+    #[serde(skip)]
+    pub(crate) held: bool,
     /// This season's run of results per team (team code to the streak: a
     /// win streak above zero, a losing streak below) and the season.
     pub(crate) runs: BTreeMap<u64, i16>,
@@ -91,8 +96,6 @@ pub(crate) const F_WANTS_OUT: u8 = 2;
 pub(crate) const F_SUSPENDED: u8 = 4;
 pub(crate) const F_PORTAL: u8 = 8;
 pub(crate) const F_OPTED: u8 = 16;
-/// An off-field incident this season already queued for the news.
-pub(crate) const F_INCIDENT: u8 = 64;
 /// Franchise or transition tagged this league year.
 pub(crate) const F_TAGGED: u8 = 128;
 

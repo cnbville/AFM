@@ -20,6 +20,8 @@ use crate::positions::Position;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
 use crate::world::eligibility::years_done;
+use crate::world::league_rules;
+use crate::world::schedule::GameKind;
 use crate::world::stories::TeamKey;
 use crate::world::storylines::tell::record_now;
 use crate::world::storylines::{Spot, close, fact, open_id, pi, subj, tcode};
@@ -1165,35 +1167,32 @@ fn conference_races(w: &mut World, d: Date) {
         return;
     }
     let Some(c) = w.college.as_ref() else { return };
-    let mut by_conf: std::collections::BTreeMap<String, Vec<(u32, u32, usize)>> = Default::default();
-    for (j, r) in c.results.iter().enumerate() {
-        let p = &w.programs[j];
-        if p.division != Division::FBS || p.conference.is_empty() || p.conference.contains("Independent") {
-            continue;
-        }
-        by_conf.entry(p.conference.clone()).or_default().push((r.conf_losses, r.conf_wins, j));
-    }
     let mut opens = Vec::new();
-    for (conf, mut v) in by_conf {
-        v.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
-        if let (Some(a), Some(b)) = (v.first(), v.get(1))
+    for (conf, members) in league_rules::leagues(w, Division::FBS) {
+        let race = league_rules::race(w, &conf, &members, year);
+        let rec = |j: usize| (c.results[j].conf_losses, std::cmp::Reverse(c.results[j].conf_wins), j);
+        // The two in line to meet for the title: the division leaders, or
+        // the top two.
+        let mut v: Vec<_> = if race.divisions() {
+            race.groups.iter().filter_map(|g| g.members.iter().map(|&j| rec(j)).min()).collect()
+        } else {
+            members.iter().map(|&j| rec(j)).collect()
+        };
+        v.sort();
+        if let [a, b, ..] = v[..]
             && a.0 <= 2
             && b.0 <= a.0 + 1
-            && a.1 >= 3
+            && a.1.0 >= 3
         {
-            opens.push((conf, a.2, b.2));
+            opens.push((conf, race.game, a.2, b.2));
         }
     }
-    for (conf, a, b) in opens {
+    for (conf, title_game, a, b) in opens {
         let (ta, tb) = (TeamKey::College(a as u32), TeamKey::College(b as u32));
         let code = conf.bytes().fold(0u64, |h, x| h.wrapping_mul(31).wrapping_add(x as u64));
         // A league without a title game (the Power 4 from 2027) is decided
         // on the regular season's last Saturday.
-        let due = if crate::calendar::rules::conference_rules(&conf, year).1 {
-            w.dates.conference_championships
-        } else {
-            w.dates.fbs_regular_end
-        };
+        let due = if title_game { w.dates.conference_championships } else { w.dates.fbs_regular_end };
         let s = team_spot(w, K::ConferenceRace, ta, subj(code & 0xFFFF_FFFF, year as u64))
             .other(tb)
             .rival(Who::Team(tb))
@@ -1427,7 +1426,7 @@ fn chances(w: &mut World, _d: Date) {
             if c.out_weeks >= 6 && roll(w, 0x5E0D, id) < 0.04 {
                 opens.push((K::SecondOpinion, i));
             }
-            if c.wants_out && c.trust < 0.3 && roll(w, 0xFE0D, id) < 0.2 {
+            if c.shopped() && c.trust.min(p.trust as f64) < 0.3 && roll(w, 0xFE0D, id) < 0.2 {
                 opens.push((K::PublicFeud, i));
             }
         }
@@ -1762,26 +1761,9 @@ fn sweeps(w: &mut World, d: Date) {
         for (id, _) in open_of(w, K::BowlChase) {
             close(w, id, "fell_short", None);
         }
-        // Races decided without a title game.
-        for (id, _) in open_of(w, K::ConferenceRace) {
-            let Some(s) = w.storylines.get(id).cloned() else { continue };
-            if !matches!(s.team, Some(TeamKey::College(_))) {
-                continue;
-            }
-            if let (Some(TeamKey::College(a)), Some(TeamKey::College(b))) = (s.team, s.other) {
-                let r = |j: u32| {
-                    w.college
-                        .as_ref()
-                        .and_then(|c| c.results.get(j as usize))
-                        .map_or((0, 0), |r| (r.conf_wins, r.conf_losses))
-                };
-                let ((aw, al), (bw, bl)) = (r(a), r(b));
-                if d > w.dates.conference_championships {
-                    let won = al < bl || (al == bl && aw >= bw);
-                    close(w, id, if won { "won" } else { "lost" }, None);
-                }
-            }
-        }
+    }
+    if d > w.dates.fbs_regular_end {
+        conference_races_decided(w, year);
     }
     if d > w.dates.selection_day && w.storylines.once(36, year) {
         let field: Vec<usize> = w
@@ -1806,6 +1788,29 @@ fn sweeps(w: &mut World, d: Date) {
     let hs_done = w.hs_season.as_ref().and_then(|s| s.states.iter().map(|x| x.finals).max()).is_some_and(|f| d > f);
     if hs_done && w.storylines.once(35, year) {
         season_close(w, Level::HighSchool);
+    }
+}
+
+/// The conference races the season has settled: a champion named without a
+/// title game, or a team its league didn't send to one. The game itself
+/// closes the race of the team that plays it (`detect::games`).
+fn conference_races_decided(w: &mut World, year: i32) {
+    for (id, _) in open_of(w, K::ConferenceRace) {
+        let Some(TeamKey::College(t)) = w.storylines.get(id).and_then(|s| s.team) else { continue };
+        let (Some(c), Some(p)) = (w.college.as_ref(), w.programs.get(t as usize)) else { continue };
+        if c.year != year {
+            continue;
+        }
+        let mates = |j: usize| w.programs[j].division == p.division && w.programs[j].conference == p.conference;
+        let title_game = c.games.iter().find(|g| g.kind == GameKind::ConferenceTitle && mates(g.home));
+        let named = (0..c.results.len()).any(|j| c.results[j].conference_title && mates(j));
+        let end = match title_game {
+            Some(g) if g.involves(p.id) && g.played.is_none() => continue,
+            None if !named => continue,
+            _ if c.results[p.id].conference_title => "won",
+            _ => "lost",
+        };
+        close(w, id, end, None);
     }
 }
 
@@ -2165,6 +2170,8 @@ fn due_checks(w: &mut World, d: Date) {
                 Some(match s.nums[2] {
                     1 => "dismissed",
                     2 => "suspended",
+                    // He never missed a game.
+                    3 if here => "cleared",
                     _ if here => "suspended",
                     _ => "dismissed",
                 })

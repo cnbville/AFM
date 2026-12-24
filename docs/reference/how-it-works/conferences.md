@@ -1,0 +1,121 @@
+# Conferences: moves and league schedules, how it works today
+
+Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year").
+
+Who changes FBS conference after 2026, what the networks pay for a school, and what a league with no team left holds. The history before 2026 is the real one (`college_history.csv`). Every size here is proposed, not confirmed; the targets are the real moves of 2005-2025 (`data/real-world/realign_real.json`, from `data/real-world/scripts/realign_real.py`).
+
+## Quick answers
+
+- What is a school worth to the networks? Its pull (0.55 × fans^1.5 + 0.25 × prestige + 0.2 × tradition) times its market, (its homes ÷ 2.5 million)^0.25 (`world/finance/college.rs`, `media_value`).
+- Does a school count its whole state? No. Its homes are its state's people times its share of the pull of the Division I schools there that play: Rice brings the part of Texas that watches Rice, Nebraska all of Nebraska (`media_value`). Before 2026-12-23 every school counted its whole state.
+- Who picks, the league or the school? The league. Its members read each school, invite the ones that clear their bar, and the school says yes or no (`world/finance/realign.rs`, `realign`, `case`, `yes_chance`).
+- What does a league read? The school's TV draw and its last three seasons against who it played, each against the league's average member; whether it played worse than the league's weakest member; its academics; its mean miles to the members; its ties; members in its state with more pull (`realign::case`).
+- When does a league shop? Always when it is under eight members, 80% of summers after it loses a member, 45% when its deal comes up within two seasons, 15% otherwise (`realign::shop_chance`).
+- Does a big league ever take a school from below that has played worse than its weakest member? No: that school's bar is out of reach (`realign::case`). Between power leagues and below them it only costs the read.
+- How many does it take? Up to four when it refills (under eight or a member lost), else two, and never past 18 members for a power league or 14 for the others (`realign::realign`, `POWER_MOST`, `OTHER_MOST`).
+- Does a school ever say no? Yes. A power school never steps down; a school from below says yes to a power league 95% of the time; any other move needs more pay after the exit fee, or (inside the Group of 5) a league much nearer home for about the same money (`realign::yes_chance`).
+- Can an FCS school be invited? Only by a league under eight members, which fills from below; its results read at 0.6 of an FBS season's (`realign::form`, `FCS_FORM`).
+- Does a league of dropped programs still draw schools? No. A dropped program keeps its last conference (Wichita State's 1985 Missouri Valley, Pacific's Big West), but only schools that play count as members; a league with none holds no deal (`college::football_members`, `open_deals`, `run_deals`).
+- Is Notre Dame ever invited? No: it stays independent (`realign::realign`).
+- What does the brand page (L7) read? The same case: its target is the next level's league that reads you best, and "would vote you in" is that league's bar (`legacy/college.rs`, `target_conf`, `brand_vs`).
+- What happens to an older file's deals? Their price per unit of pull is refit once on load on today's values, so what each league is paid today doesn't move (`college::reprice_deals`, `Deal::by_share`).
+
+- Who does a school play in its league? The opponents its league plays every year, then the ones it has waited longest for, so no pair waits longer than the rotation needs ("League schedules" below). Before 2026-12-23 the open games were drawn at random each year.
+
+## League rules by year (`world/league_rules.rs`)
+
+One place knows a college league's rules in a season. The schedule, the title games, the standings, the odds and the stories ask it. The rules are data, a source on each row: `data/real-world/league_games.csv` (counts) and `league_schedules.csv` (divisions, yearly games, `title`, `site`, `tiebreak`). After 2026 the last known rule goes on.
+
+- **League games** (`games`): the league's real count that year, else eight, never more than one against each other member. The SEC 6, 7, 8 (1992) and 9 (2026); the Big Ten 9 from 2016; the Big 12 9 from 2011; the ACC 8, then 9 from 2026; the Pac-10 9 from 2006; the Pac-12 7 from 2026. Below the FBS too: the GAC 11, the PSAC 6, 7 and 10, and so on. Before 2026-12-23 every league below the FBS played eight and the ACC never moved to nine.
+- **When not every member plays the same number:** in 2026 Boston College, Clemson, Florida State, Georgia Tech and North Carolina play eight ACC games and the other twelve nine, as published. From 2027 the ACC's 17 schools can't all play nine, so one plays eight, a different one each year. Any league with an odd total does the same.
+- **Who plays the title game** (`race`): the two division winners, or the top two, by the league's own rule that year. Top two since: the ACC 2023 (and 2020), the Pac-12 2022, the Big 12 2017, the American 2020, Conference USA 2022, the Mountain West 2023, the SEC, Big Ten and MAC 2024. The Sun Belt and the SWAC still match division winners. The WAC played one in 1996-1998. The Power 4 play their last in 2026. A league that lost its divisions (three schools apart, or no game left for the others) plays its top two. Before 2026-12-23 every title game matched the top two.
+- **Ties** (`Table`): each league's published steps, in order: head to head, the common opponents, the best placed of them down the table, the opponents' records, the division's record, total wins, the ranking. The ACC from 2026 goes from head to head to the ranking. A step that parts some of the tied keeps the best of them, who start over at the first step. A league with no steps on file: head to head (its division's record next, with divisions), the common opponents, the ranking. The SEC's scoring-margin step and the computers read as the ranking.
+- **Where** (`title_site`): each year's real neutral site, else the better seed's stadium.
+- **On screen:** `World::college_standings` gives a table for each division when the winners play for the title, else one table, in the league's own order. The team page, the polls page, the season page's finish and the standings page all read it.
+- **What stays out:** 2020's pandemic rules (the world plays a full season), except the ACC's ten games with Notre Dame in it.
+
+## League schedules (`world/league_rota.rs`)
+
+Every college league at every level sets its games when the season's schedule is built (`schedule::build`), before contracts and other games go in.
+
+- **How many:** each member's own count that year (`league_rules::games`, above).
+- **Every year:** the league's divisions and yearly opponents of that season, from the real leagues' formats since 1984 (`data/real-world/league_schedules.csv`; after 2026 the last known format goes on). A league with no format on file plays only its listed rivalries every year (`form`).
+- **Rivalries:** a league whose yearly games are all on file lets its other rivalries rotate, as the SEC does with Alabama and LSU from 2026. A rivalry with a school that joined later stays yearly.
+- **The rest rotate** (`worth`, `opponents`): the return of last season's first game comes first, then pairs that have never met, then the longest wait. Most leagues play an opponent two years running, home and away; the ones marked `single` change every rotating game each year (the SEC, Big Ten, Big 12 and ACC now).
+- **Where:** the school that hosted longest ago hosts (`hosts`). A site repeats only when home and road games can't come out even otherwise (one more or fewer in an odd count), and a pair that has repeated is the last to repeat again. A yearly rivalry keeps its real alternation (`data/real-world/rivalry_hosts.csv`, `rivalry_host`); a neutral site stays neutral. Rivalries outside a league use the same alternation.
+- **Members change:** the memory is by pair of schools, so a newcomer has met nobody and comes first; everyone else keeps their turn. A newcomer joins the smallest division. Divisions are dropped when one is three schools bigger (`split`) or when they leave a member no game for the rest of the league, as in the ACC with Notre Dame in 2020 (`form`).
+- **Army and Navy** play eight league games each beside their own game, which is never a league game.
+- **Memory:** every pair's last meeting and when each last hosted, up to 30 years back, on the season (`CollegeSeason::met`). A file from before 2026-12-23 has none and starts from the seasons it holds.
+- **Weeks:** a league that plays in every week it has (the GAC's 12 schools, 11 games in 11 weeks) takes its weeks from the rounds of a round robin, seated around its rivalries' dates (`schedule.rs`, `round_robin`). One game at a time left its last pairs without a week.
+- **An odd count** (the ACC's 17 schools at nine games) leaves one school a game short, a different one each year (`league_rules::games`).
+
+Over 40 seasons of one format (`tests/league_rota.rs`, 146 real leagues since 1984 and plain ones of 4 to 24 schools): the longest wait between two members, and the longest until a school hosts the same opponent again.
+
+| League | Longest wait | Hosts again within | Real plan |
+|---|---|---|---|
+| SEC from 2026 | 2 years | 4 | the same |
+| SEC 2014-23 | 6 | 12 | the same |
+| Big Ten from 2024 | 3 | 12 at worst | everyone home and away in five |
+| Big 12 from 2024 | 2 | 10 at worst | everyone home and away in four |
+| ACC from 2024 (17 schools) | 3 | 10 at worst | everyone home and away in seven |
+| MAC, CUSA, 14 schools in divisions | 7 | 8 | 6 to 7 |
+
+In a league whose opponents change every year, nine games in ten go to the other school and the tenth stays, to keep home and road games even; the real leagues plan their sites years ahead and do a little better.
+
+Real waits by league: `data/real-world/league_rotation.json`. Not in it yet: the published opponents of 2026 and after.
+
+## A school's worth to the networks
+
+- Pull: 0.55 × fans^1.5 + 0.25 × prestige + 0.2 × tradition (`college::pull`).
+- Market: (people in its state, millions, 2020 Census × its pull ÷ the pull of every FBS and FCS school in the state that plays this season ÷ 2.5)^0.25 (`media_value`, `state_people`, `HOMES_TYPICAL`). The 2.5 is only a scale: deals are priced per unit of value, so it cancels out of every price.
+- A deal pays `k` × the members' mean value × 1.035 a year from 2026; `k` is fit when the world opens its deals (each league's 2026 payout ÷ its mean value), and a deal sold again after it runs out pays `k` × its members' mean value then (`open_deals`, `run_deals`).
+- `media_worth` is a school's own value at its league's `k`; below FBS, the league's payout shared by value among the members that play (`college::media_worth`).
+
+## The league's read (`realign::case`)
+
+Against the members it will have next season (those staying and those announced to join, `realign::roster`):
+
+- 0.6 × its draw (its value ÷ the members' mean) + 0.4 × its form (its last three seasons' `season_share` ÷ the members' mean). 1 is an average member.
+- −0.15 when its form is under the league's weakest member's (`UNDER_THE_LOWEST`).
+- −0.5 × (the members' mean academics − its own, when lower) × the members' mean academics (`ACADEMICS`; AAU 1, R1 0.75, R2 0.5, other 0.25).
+- −0.5 for a power league, −0.8 for the others, × (its mean miles to the members − 600) ÷ 1,200, from 0 to 1 (`MAP`, `MAP_SMALL`, `MAP_FREE`, `MAP_SPAN`; campus places from `geo::campus`).
+- +0.04 for each member (up to three) it has a listed rivalry with (`calendar::data::RIVALRIES`) or has shared a league with, in the world's seasons or its real past (`shared_league`).
+- −0.04 for each member in its state with more value (`TURF`).
+- The bar: 0.95, + 0.05 for each member past 16; 0.55 for a league under eight; out of reach for a school from below to a power league when its form is under the weakest member's (`BAR`, `CROWDED`, `ROOMY`, `BAR_REBUILD`).
+
+What it does not read: a school's budget, facilities or basketball, a reduced media share for a newcomer, or a vote member by member.
+
+## The summer's moves (`realign::realign`)
+
+- From 2027, each July with the money year (`college::money_year`). Leagues shop in order of their members' mean value, the richest first, each on its own draw.
+- A shopping league reads every FBS school that fields a team (and the FCS when it is under eight), skips its own members, Notre Dame, schools already moving and a power school for a league below the power leagues, ranks those that clear the bar, and invites down the list up to its room. Each school is asked once a summer.
+- The school's answer (`yes_chance`): 0 for a power school to a league below; 0.95 from below to a power league; else 0.4 to 0.8 when 0.85 × the new pay − its pay − a tenth of its exit fee (2 × its pay from a power league, 0.8 × otherwise; `EXIT_YEARS`) is above 0; else 0.4 for a Group of 5 school when the new league's members are 30% nearer and the pay within 10%.
+- A move is announced that summer and takes effect on 1 July of the next season (`college::announce`, `switch`). An FCS school that moves up is FBS from that day.
+
+## Measured (seeds 743 and 757, scale 0.02, stand-in games, 2027-2036)
+
+Read with `realign_check` against the real moves of 2005-2025 (`realign_real.json`).
+
+| | Main before (seed 743) | Now, seed 743 | Now, seed 757 | Real 2005-2025 |
+|---|---|---|---|---|
+| FBS moves a season | 2.44 | 0.44 | 0.44 | 4.14 |
+| Into a power league from below | 6, all under half of FBS by form, 5 under the league's weakest | 0 | 0 | 14 in 21 seasons, form at the 83rd percentile, none under the weakest |
+| Power to power | 0 | 2 (Clemson and Florida State to the SEC, both top 10% by form) | 1 (Miami to the SEC, top 2%) | 21 in 21 seasons |
+| Below the power leagues | 16, nine of them into or out of the dead Missouri Valley and PCAA | 2 (UNLV and UTEP to the Pac-12) | 3 (Middle Tennessee to the MAC, San Jose State and UNLV to the Pac-12) | 50 in 21 seasons |
+| Deals of leagues with no team | Missouri Valley, PCAA | none | none | none |
+
+Why so few moves now: in these worlds no Group of 5 school plays as well as the power leagues' weakest member over three seasons (the Group of 5's best form 0.53 to 0.55, the power leagues' worst 0.53 to 0.55 in 2036; real top Group of 5 schools stand near the 85th percentile), so no school rises and no cascade starts behind it; the big Group of 5 leagues stand at 14, and FCS schools move up only into a league under eight.
+
+## Where the knobs are
+
+- `world/finance/realign.rs`: `DRAW_WEIGHT`, `FORM_WEIGHT`, `UNDER_THE_LOWEST`, `ACADEMICS`, `MAP`, `MAP_SMALL`, `MAP_FREE`, `MAP_SPAN`, `EXIT_YEARS`, `TIE`, `TURF`, `BAR`, `CROWDED`, `ROOMY`, `BAR_REBUILD`, `POWER_MOST`, `OTHER_MOST`, `SHOP_REBUILD`, `SHOP_LOST`, `SHOP_DEAL`, `SHOP_IDLE`, `FCS_FORM`.
+- `world/league_rules.rs`: `DEFAULT_GAMES`; the rules are rows in `league_games.csv` and `league_schedules.csv`.
+- `world/league_rota.rs`: `worth`'s ladder, `STARTS`, `REMEMBERED`, `split`; the formats are rows in `league_schedules.csv`.
+- `world/finance/college.rs`: `HOMES_TYPICAL`, `DEAL_ENDS`, `state_people`.
+- The measure: `cargo run --release -p afm-tools --bin realign_check -- [seed] [history_years] [future_years] [scale]` (`AFM_LOAD` reads a world and `AFM_PLAY=1` plays it on, `AFM_BUILT` writes the world as built and `AFM_SAVE` as played, `AFM_READS=1` prints each league's six best reads and a power league's four best from below).
+
+## Related pages
+
+- [college-postseason.md](college-postseason.md): conference champions, title games and the playoff.
+- [program-bar.md](program-bar.md): what a program's people expect.
+- [new-teams.md](new-teams.md): colleges starting football.

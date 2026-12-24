@@ -23,7 +23,7 @@ use super::data::{DIVISION_COUNT, Division};
 use super::news::{Channel, NewsItem, NewsKind};
 use super::schedule::{self, Game, GameKind, Played, Site, Tag};
 use super::season::{self, COLLEGE_SPREAD, CoachContext, TeamResult, key_normal, key_uniform, win_chance};
-use super::{Stage, World, division_level, geo};
+use super::{Stage, World, division_level, geo, league_rules};
 use crate::calendar::data::{BOWLS, CELEBRATION_BOWL, INDOOR_PROGRAMS, RIVALRIES, et_offset};
 use crate::calendar::weather::{self, Severe};
 use crate::calendar::{CfbPostseason, Date, Event, Kind, Level as CalLevel, Loudness, Moment};
@@ -125,6 +125,10 @@ pub(crate) struct Bracket {
     pub pending: Vec<usize>,
     pub seed: HashMap<usize, usize>,
     pub champion: Option<usize>,
+    /// California's community college bracket: it crowns a state champion,
+    /// not the division's national one (`cccaa_field`).
+    #[serde(default)]
+    pub state: bool,
 }
 
 /// The standard seed order of a bracket of `n` (a power of two): 1 v n, ...
@@ -152,9 +156,39 @@ impl Bracket {
             pending: Vec::new(),
             seed,
             champion: None,
+            state: false,
+        }
+    }
+
+    /// California's community college bracket from its slots (north 1 v 4
+    /// and 2 v 3, then the south's): each team seeded in its own region,
+    /// every game at the higher seed's field, the north's champion hosting
+    /// the state title as the regional brackets' first named.
+    fn state(division: Division, slots: &[usize], dates: Vec<Vec<Date>>) -> Bracket {
+        let regional = [1, 4, 2, 3];
+        let seed = slots.iter().enumerate().map(|(k, &t)| (t, regional[k % 4])).collect();
+        let last = dates.len().saturating_sub(1);
+        let mut names = vec![Vec::new(); dates.len()];
+        if let Some(n) = names.get_mut(last) {
+            n.push(STATE_TITLE);
+        }
+        Bracket {
+            division,
+            slots: slots.iter().map(|&t| Some(t)).collect(),
+            neutral_from: dates.len(),
+            dates,
+            names,
+            round: 0,
+            pending: Vec::new(),
+            seed,
+            champion: None,
+            state: true,
         }
     }
 }
+
+/// California's community college title game.
+const STATE_TITLE: &str = "CCCAA State Championship";
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct CollegeSeason {
@@ -222,6 +256,12 @@ pub(crate) struct CollegeSeason {
     /// next August's hype reads them once the stat lines are let go.
     #[serde(default)]
     pub heisman_reads: Vec<(u32, f32)>,
+    /// Every league pair's last meeting before this season (`league_rota`):
+    /// with this season's games, what next season's leagues rotate from.
+    /// Empty in a file from before the rotation, which starts from the
+    /// seasons it holds.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub met: super::league_rota::Meetings,
     /// Each program's division and conference this season (update 2, lane
     /// 6): last season's page reads its own year's leagues after realignment.
     #[serde(default)]
@@ -242,7 +282,7 @@ pub(crate) struct CollegeSeason {
 /// its rivalry series and the academy trophy, so the rosters, stat lines
 /// and polls are let go instead of riding through the whole season. The
 /// games stay (about a megabyte): last season's schedule page reads them
-/// (update 2, lane 6).
+/// (update 2, lane 6). So does the league pairs' memory (`met`), under one.
 pub(crate) fn keep_for_next_year(c: &mut CollegeSeason) {
     c.teams = Vec::new();
     c.coaches = Vec::new();
@@ -330,6 +370,7 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         declined: Vec::new(),
         heisman_vote: Vec::new(),
         heisman_reads: Vec::new(),
+        met: super::league_rota::meetings(w, w.year),
         confs: w.programs.iter().map(|p| (p.division, p.conference.clone())).collect(),
         men: Vec::new(),
     }
@@ -437,7 +478,9 @@ pub(crate) fn start(w: &mut World) {
     let coaches: Vec<CoachContext> = w.programs.iter().map(|p| season::coach_context(w, p)).collect();
     #[cfg(feature = "debug")]
     crate::debug::capture_teams(w.year, &teams, &results.iter().map(|r| r.strength).collect::<Vec<_>>());
-    // Academic sits and suspended or dismissed players sit out. A redshirt
+    // Academic sits, transfer sits and men cut sit the season out. A man
+    // suspended or dismissed sits by the games he owes, wherever they fall
+    // (`folk::rules::sitting`, `folk::offfield`). A redshirt
     // stays on the game roster: the staff plays him when he is needed, and
     // the games he plays decide whether he keeps the year (settled January
     // 2 by the era's rule).
@@ -450,8 +493,6 @@ pub(crate) fn start(w: &mut World) {
             out.insert(p.player.id, "sitting out a transfer year");
         } else if p.cal.academic_sit {
             out.insert(p.player.id, "academically ineligible");
-        } else if p.cal.trouble {
-            out.insert(p.player.id, "suspended");
         } else if p.cut_here().is_some() {
             out.insert(p.player.id, "cut from the team");
         }
@@ -662,7 +703,10 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
             let mut planned: Vec<(crate::positions::Position, f64, u32)> = Vec::new();
             for &i in &prog.roster {
                 let p = &w.people[i];
-                if p.stage != Stage::College || cs.out.contains_key(&p.player.id) {
+                if p.stage != Stage::College
+                    || cs.out.contains_key(&p.player.id)
+                    || super::folk::rules::sitting(w, p.player.id, w.today)
+                {
                     continue;
                 }
                 if camp_redshirt(p) {
@@ -842,12 +886,8 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                 // Your players hurt in practice sit too.
                 // And players sitting by a team rule (update 3, F18) or hurt
                 // in a game (A1).
-                t.players.retain(|p| {
-                    !cs.out.contains_key(&p.id)
-                        && !capped.contains(&p.id)
-                        && !w.training.hurt_out(p.id, date)
-                        && !super::folk::rules::sitting(w, p.id, date)
-                });
+                t.players
+                    .retain(|p| !capped.contains(&p.id) && !super::availability::college_game_bar(w, cs, p.id, date));
                 t.week = week(me);
                 t.league = league_of(w, cs, me);
                 // The parts still healing (engine gaps item 17).
@@ -1280,6 +1320,16 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             win_chance(cs.results[home].strength, cs.results[away].strength, COLLEGE_SPREAD, adv)
         };
         super::stories::college_game(w, k, r.as_ref().map(|r| &r.stats), pre);
+        // Both rooms feel it, and each man sees where he stands.
+        use super::folk::season_mood;
+        let game = season_mood::Played {
+            teams: [home, away].map(super::folk::Team::College),
+            won: Some(home_won),
+            chance: pre,
+            margin: r.is_some().then(|| played.score[0] as i32 - played.score[1] as i32),
+            big: matches!(kind, GameKind::ConferenceTitle | GameKind::Playoff(_) | GameKind::Title),
+        };
+        season_mood::played(w, &game, r.as_ref().map(season_mood::shares).as_ref());
     }
     follow_chart(w, date, &on_field);
     // The gate, the guarantees and the lines settled (later extras topic 1, C8).
@@ -1391,10 +1441,12 @@ fn playoff_round(cs: &CollegeSeason, k: usize) -> Option<&'static str> {
     let b = cs.brackets.iter().find(|b| b.pending.contains(&k))?;
     let left = b.slots.len().trailing_zeros() as usize;
     Some(match left {
+        1 => "final",
         2 => "semifinal",
         3 => "quarterfinal",
         l if l >= b.dates.len() => "first round",
-        _ => "second round",
+        l if l + 1 == b.dates.len() => "second round",
+        _ => "third round",
     })
 }
 
@@ -1416,8 +1468,9 @@ fn result_event(w: &mut World, k: usize) {
     let level = if g.division == Division::FBS { "CFP" } else { g.division.name() };
     let what = match (g.kind, g.name) {
         (GameKind::Playoff(_), name) => match (name, playoff_round(cs, k).unwrap_or("first round")) {
+            (Some(n), "final") => format!(" in the {n}"),
             (Some(n), round) => format!(" in the {n}, {} {round}", crate::text::with_article(level)),
-            (None, round @ ("first round" | "second round")) => format!(" in the {level} {round}"),
+            (None, round @ ("first round" | "second round" | "third round")) => format!(" in the {level} {round}"),
             (None, round) => format!(" in the {level} {round}s"),
         },
         (GameKind::Title, Some(n)) if BOWLS.iter().any(|b| b.name == n) => {
@@ -1743,13 +1796,16 @@ fn stakes_of(w: &World, idx: &[usize]) -> (Vec<StakeUpdate>, Vec<StakeNote>) {
     let Some(cs) = w.college.as_ref() else { return Default::default() };
     let mut updates: Vec<StakeUpdate> = Vec::new();
     let mut notes: Vec<StakeNote> = Vec::new();
-    // Each team's own race (T8.1): the fewest conference losses in its
-    // conference, and the regular-season games it has left.
-    let mut conf_best: HashMap<&str, u32> = HashMap::new();
-    for (t, prog) in w.programs.iter().enumerate() {
-        if prog.division == Division::FBS && !prog.roster.is_empty() && prog.fields_games(w.year) {
-            let e = conf_best.entry(prog.conference.as_str()).or_insert(u32::MAX);
-            *e = (*e).min(cs.results[t].conf_losses);
+    // Each team's own race (T8.1): the fewest conference losses in the
+    // standings that fill its title game (its division's where the winners
+    // meet), and the regular-season games it has left.
+    let mut best: HashMap<usize, u32> = HashMap::new();
+    if idx.iter().any(|&k| cs.games[k].division == Division::FBS) {
+        for (name, members) in league_rules::leagues(w, Division::FBS) {
+            for g in league_rules::race(w, &name, &members, cs.year).groups {
+                let fewest = g.members.iter().map(|&t| cs.results[t].conf_losses).min().unwrap_or(0);
+                best.extend(g.members.iter().map(|&t| (t, fewest)));
+            }
         }
     }
     let mut left = vec![0u32; w.programs.len()];
@@ -1920,11 +1976,7 @@ fn stakes_of(w: &World, idx: &[usize]) -> (Vec<StakeUpdate>, Vec<StakeNote>) {
             for (side, t) in [g.home, g.away].into_iter().enumerate() {
                 let opp = g.opponent(t);
                 let r = &cs.results[t];
-                let leader = |x: usize| {
-                    conf_best
-                        .get(w.programs[x].conference.as_str())
-                        .is_some_and(|&b| cs.results[x].conf_losses <= b + 1)
-                };
+                let leader = |x: usize| best.get(&x).is_some_and(|&b| cs.results[x].conf_losses <= b + 1);
                 let contender = r.games() >= 7 && r.losses <= 2 && ranked(t).is_some_and(|x| x <= 15);
                 let race = g.conference && r.conf_wins + r.conf_losses >= 4 && leader(t) && leader(opp);
                 let bowl = g.kind == GameKind::Regular && r.wins == 5 && left[t] == 1;
@@ -2010,117 +2062,6 @@ fn update_records(w: &mut World, year: i32) {
 
 // --- The end of the regular season ------------------------------------------------------
 
-/// A league's standings by its own tiebreaks (the SEC's, Big Ten's, Big
-/// 12's and ACC's published orders share their steps): conference win
-/// share first; teams level on it are split by their record against each
-/// other (only when every one of them played every other), then by their
-/// record against the league opponents they all played, then by the
-/// metrics (the ranking, `rank`). The first team out of a tie is taken and
-/// the rest start over, as the leagues' multi-team rules do. A member
-/// that played no league game has no place in the standings: a lone
-/// school in a league (one moved in by realignment) wins no title.
-fn conference_order(cs: &CollegeSeason, members: &[usize], rank: &HashMap<usize, usize>) -> Vec<usize> {
-    let mut v: Vec<usize> = members
-        .iter()
-        .copied()
-        .filter(|&t| !cs.banned[t] && cs.results[t].conf_wins + cs.results[t].conf_losses > 0)
-        .collect();
-    let pct = |t: usize| {
-        let r = &cs.results[t];
-        let g = r.conf_wins + r.conf_losses;
-        if g == 0 { 0.5 } else { r.conf_wins as f64 / g as f64 }
-    };
-    let rk = |t: usize| *rank.get(&t).unwrap_or(&999);
-    v.sort_by(|&a, &b| pct(b).total_cmp(&pct(a)).then(rk(a).cmp(&rk(b))).then(a.cmp(&b)));
-    // The league games played between two members: (winner, loser).
-    let mut met: Vec<(usize, usize)> = Vec::new();
-    let inside: HashSet<usize> = v.iter().copied().collect();
-    for g in &cs.games {
-        if !g.conference || g.kind != GameKind::Regular || !inside.contains(&g.home) || !inside.contains(&g.away) {
-            continue;
-        }
-        let Some(home_won) = g.home_won() else { continue };
-        met.push(if home_won { (g.home, g.away) } else { (g.away, g.home) });
-    }
-    let mut out = Vec::with_capacity(v.len());
-    let mut i = 0;
-    while i < v.len() {
-        let mut j = i + 1;
-        while j < v.len() && pct(v[j]) == pct(v[i]) {
-            j += 1;
-        }
-        let mut tied: Vec<usize> = v[i..j].to_vec();
-        while !tied.is_empty() {
-            let first = tie_winner(&tied, &met, &rk);
-            out.push(first);
-            tied.retain(|&t| t != first);
-        }
-        i = j;
-    }
-    out
-}
-
-/// The first team out of a tie (`conference_order`).
-fn tie_winner(tied: &[usize], met: &[(usize, usize)], rk: &dyn Fn(usize) -> usize) -> usize {
-    if tied.len() == 1 {
-        return tied[0];
-    }
-    let share = |w: u32, l: u32| if w + l == 0 { 0.5 } else { w as f64 / (w + l) as f64 };
-    let played = |a: usize, b: usize| met.iter().any(|&(x, y)| (x == a && y == b) || (x == b && y == a));
-    let all_met = tied.iter().all(|&a| tied.iter().all(|&b| a == b || played(a, b)));
-    // Head to head among the tied.
-    let h2h = |t: usize| {
-        let w = met.iter().filter(|&&(x, y)| x == t && tied.contains(&y)).count() as u32;
-        let l = met.iter().filter(|&&(x, y)| y == t && tied.contains(&x)).count() as u32;
-        share(w, l)
-    };
-    // Against the league opponents every tied team played.
-    let opps = |t: usize| -> HashSet<usize> {
-        met.iter()
-            .filter_map(|&(x, y)| {
-                if x == t {
-                    Some(y)
-                } else if y == t {
-                    Some(x)
-                } else {
-                    None
-                }
-            })
-            .collect()
-    };
-    let common: HashSet<usize> = tied
-        .iter()
-        .map(|&t| opps(t))
-        .reduce(|a, b| a.intersection(&b).copied().collect())
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|o| !tied.contains(o))
-        .collect();
-    let vs_common = |t: usize| {
-        let w = met.iter().filter(|&&(x, y)| x == t && common.contains(&y)).count() as u32;
-        let l = met.iter().filter(|&&(x, y)| y == t && common.contains(&x)).count() as u32;
-        share(w, l)
-    };
-    let mut best = tied[0];
-    for &t in &tied[1..] {
-        let key = |x: usize| (if all_met { h2h(x) } else { 0.5 }, vs_common(x));
-        let (a, b) = (key(t), key(best));
-        let better = a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)).then(rk(best).cmp(&rk(t))).then(best.cmp(&t));
-        if better == std::cmp::Ordering::Greater {
-            best = t;
-        }
-    }
-    best
-}
-
-/// The teams sharing a league's best conference record (`order` from
-/// `conference_order`): one champion, or co-champions.
-fn co_champions(cs: &CollegeSeason, order: &[usize]) -> Vec<usize> {
-    let rec = |t: usize| (cs.results[t].conf_wins, cs.results[t].conf_losses);
-    let Some(&first) = order.first() else { return Vec::new() };
-    order.iter().copied().take_while(|&t| rec(t) == rec(first)).collect()
-}
-
 /// Whether a team in contention turns down its place in a Group of 6
 /// title game against `opp` (2027 on, Cain 2026-12-10: "the playoff is a
 /// better achievement for them than a weak league championship they often
@@ -2161,26 +2102,10 @@ fn declines_title_game(w: &World, cs: &CollegeSeason, t: usize, opp: usize, fiel
     worth(r, false) > play
 }
 
-/// A conference title game's site (2025 sites): most at a neutral dome or
-/// stadium, the rest at the higher seed.
-fn ccg_site(conf: &str) -> Option<Site> {
-    let s = |code: &str, town: &'static str, indoor: bool| {
-        Some(Site { state: geo::state_index(code).unwrap_or(0), town, indoor })
-    };
-    match conf {
-        "SEC" => s("GA", "Atlanta", true),
-        "Big Ten" => s("IN", "Indianapolis", true),
-        "ACC" => s("NC", "Charlotte", false),
-        "Big 12" => s("TX", "Arlington", true),
-        "Pac-12" => s("NV", "Las Vegas", true),
-        "MAC" => s("MI", "Detroit", true),
-        _ => None,
-    }
-}
-
 /// The Sunday after a division's last regular-season Saturday: conference
-/// title games are set (FBS, and the SWAC), conference titles without one
-/// are decided, and the FCS, D2 and JUCO playoff fields are picked.
+/// title games are set (FBS, and the SWAC) by each league's own rules that
+/// year (`league_rules`), conference titles without one are decided, and
+/// every playoff field below the FBS is picked.
 ///
 /// From 2027 the FBS has two such Sundays: the Group of 6 leagues that
 /// keep a title game end their regular season a week early and set it
@@ -2197,12 +2122,6 @@ pub(crate) fn regular_season_end(w: &mut World, division: Division) {
     }
     let rank: HashMap<usize, usize> =
         ranking(w, division).into_iter().enumerate().map(|(k, (t, _))| (t, k + 1)).collect();
-    let mut confs: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    for p in w.programs.iter().filter(|p| p.division == division && !p.roster.is_empty() && p.fields_games(w.year)) {
-        if !p.conference.contains("Independent") {
-            confs.entry(p.conference.clone()).or_default().push(p.id);
-        }
-    }
     let season = cs.year;
     let ccg_date = w.dates.conference_championships;
     let field = w.rules.cfp_teams as usize;
@@ -2212,45 +2131,37 @@ pub(crate) fn regular_season_end(w: &mut World, division: Division) {
     let mut new_games = Vec::new();
     let mut titles: Vec<(Vec<usize>, usize)> = Vec::new();
     let mut declined: Vec<(usize, String)> = Vec::new();
-    for (name, members) in &confs {
-        let order = conference_order(cs, members, &rank);
-        let (_, has_ccg) = crate::calendar::rules::conference_rules(name, season);
-        let has_ccg = has_ccg && matches!(division, Division::FBS | Division::FCS) && order.len() >= 4;
-        if split && early != has_ccg {
+    for (name, members) in &league_rules::leagues(w, division) {
+        let race = league_rules::race(w, name, members, season);
+        if split && early != race.game {
             continue;
         }
-        if has_ccg {
-            // The two best who take their places (your own team always does
-            // until you turn it down, `decline_title_game`).
-            let mut two: Vec<usize> = Vec::new();
-            for (k, &t) in order.iter().enumerate() {
-                if two.len() == 2 {
-                    break;
-                }
-                let opp = two
-                    .first()
-                    .copied()
-                    .or_else(|| order[k + 1..].iter().copied().find(|q| !declined.iter().any(|d| d.0 == *q)));
-                if split && !w.seat_program(t) && opp.is_some_and(|o| declines_title_game(w, cs, t, o, field)) {
-                    declined.push((t, name.clone()));
-                    continue;
-                }
-                two.push(t);
+        let table = league_rules::Table::new(cs, name, members, &race, &rank);
+        // Division winners or the top two, whichever the league plays (your
+        // own team always takes its place until you turn it down,
+        // `decline_title_game`).
+        let declines = |t: usize, opp: usize| {
+            let out = split && !w.runs_program(t) && declines_title_game(w, cs, t, opp, field);
+            if out {
+                declined.push((t, name.clone()));
             }
-            if two.len() < 2 {
-                continue;
-            }
-            let (a, b) = (two[0], two[1]);
-            let site = ccg_site(name);
+            out
+        };
+        if race.game
+            && let Some((a, b)) = table.finalists(declines)
+        {
             let mut g = Game::new(ccg_date, a, b, division, GameKind::ConferenceTitle);
-            g.site = site;
+            g.site = league_rules::title_site(name, season);
             g.conference = false;
             let code = w.states[w.programs[a].state].code.clone();
             g.kickoff = schedule::kickoff(&code, key_uniform(w.options.seed as u64 ^ 0xCC6, a as u64), true);
             g.name = None;
             new_games.push(g);
-        } else if let Some(&t) = order.first() {
-            titles.push((co_champions(cs, &order), t));
+            continue;
+        }
+        let order = table.eligible(members);
+        if let Some(&t) = order.first() {
+            titles.push((table.co_champions(&order), t));
         }
     }
     let cs = w.college.as_mut().unwrap();
@@ -2299,14 +2210,9 @@ pub(crate) fn decline_title_game(w: &mut World, p: usize) -> Result<usize, Strin
         .filter(|q| q.division == division && q.conference == conf && !q.roster.is_empty() && q.fields_games(w.year))
         .map(|q| q.id)
         .collect();
-    let order = conference_order(cs, &members, &rank);
-    let g = &cs.games[k];
-    let other = g.opponent(p);
-    let next = order
-        .iter()
-        .copied()
-        .find(|&t| t != p && t != other && !cs.declined.contains(&t))
-        .ok_or("No other team is left to play it.")?;
+    let race = league_rules::race(w, &conf, &members, cs.year);
+    let table = league_rules::Table::new(cs, &conf, &members, &race, &rank);
+    let next = table.next_up(p, cs.games[k].opponent(p)).ok_or("No other team is left to play it.")?;
     let name = w.programs[p].real_name.clone();
     let cs = w.college.as_mut().unwrap();
     let g = &mut cs.games[k];
@@ -2337,88 +2243,146 @@ pub(crate) fn title_game_choice(w: &World, p: usize) -> Option<bool> {
     in_contention.then(|| declines_title_game(w, cs, p, opp, w.rules.cfp_teams as usize))
 }
 
-/// The FCS, D2 and JUCO playoff fields: conference champions first (the
-/// SWAC and MEAC skip the FCS playoffs for the Celebration Bowl), then the
-/// best of the rest.
-fn pick_division_playoff(w: &mut World, division: Division) {
-    let rules = w.rules.clone();
-    let order: Vec<usize> = ranking(w, division).into_iter().map(|x| x.0).collect();
-    let cs = w.college.as_ref().unwrap();
-    let field = match division {
-        Division::FCS => rules.fcs_playoff as usize,
-        Division::D2 => rules.d2_playoff as usize,
-        Division::JUCO => {
-            if cs.year >= 2021 {
-                4
-            } else {
-                2
-            }
+/// A division's national playoff field below the FBS in one season, from
+/// the committee's order (`order`, best first): every league champion with
+/// an automatic place (`calendar::rules::automatic_bid`, holding its
+/// league's bid by `champion`) first, then the best of the rest, seeded in
+/// the committee's order. `banned` teams can't play; leagues that sit out
+/// (`rules::sits_out`) and California's junior colleges, who play for their
+/// own state title (`cccaa_field`), aren't in it. Selection Sunday and the
+/// preseason odds (`power::odds`) both read it.
+pub(crate) fn division_field<'a>(
+    division: Division,
+    season: i32,
+    order: &[usize],
+    champion: impl Fn(usize) -> bool,
+    banned: impl Fn(usize) -> bool,
+    conf: impl Fn(usize) -> &'a str,
+) -> Vec<usize> {
+    use crate::calendar::rules::{automatic_bid, cccaa_region, naia_rank_bar, playoff_teams, sits_out};
+    let n = playoff_teams(division, season);
+    let order: Vec<usize> =
+        order.iter().copied().filter(|&t| !(division == Division::JUCO && cccaa_region(conf(t)).is_some())).collect();
+    let mut members: HashMap<&str, usize> = HashMap::new();
+    for &t in &order {
+        *members.entry(conf(t)).or_default() += 1;
+    }
+    let out = |t: usize| banned(t) || sits_out(division, conf(t), champion(t), season);
+    let bar = if division == Division::NAIA { naia_rank_bar(season) } else { None };
+    let mut field: Vec<usize> = Vec::new();
+    for (k, &t) in order.iter().enumerate() {
+        if field.len() >= n {
+            break;
         }
-        // The real fields (from memory, to verify): Division III 16 teams
-        // from 1985, 28 from 1999, 32 from 2005; the NAIA 16 from 1987
-        // and 20 from 2022.
-        Division::D3 => match cs.year {
-            ..=1984 => 8,
-            1985..=1998 => 16,
-            1999..=2004 => 28,
-            _ => 32,
-        },
-        Division::NAIA => match cs.year {
-            ..=1986 => 8,
-            1987..=2021 => 16,
-            _ => 20,
-        },
-        Division::FBS => return,
-    };
-    let excluded = |t: usize| {
-        cs.banned[t]
-            || (division == Division::FCS && matches!(w.programs[t].conference.as_str(), "SWAC" | "MEAC" | "Ivy"))
-    };
-    let mut seeds: Vec<usize> = Vec::new();
-    if division == Division::FCS {
-        for &t in &order {
-            if cs.results[t].auto_bid && !excluded(t) && seeds.len() < field {
-                seeds.push(t);
-            }
+        if champion(t)
+            && !out(t)
+            && automatic_bid(division, conf(t), members[conf(t)], season)
+            && bar.is_none_or(|b| k < b)
+        {
+            field.push(t);
         }
     }
     for &t in &order {
-        if seeds.len() >= field {
+        if field.len() >= n {
             break;
         }
-        if !excluded(t) && !seeds.contains(&t) {
-            seeds.push(t);
+        if !out(t) && !field.contains(&t) {
+            field.push(t);
         }
     }
-    let pos: HashMap<usize, usize> = order.iter().enumerate().map(|(k, &t)| (t, k)).collect();
-    seeds.sort_by_key(|t| pos[t]);
-    let y = &w.dates;
-    let rounds_needed = seeds.len().next_power_of_two().trailing_zeros() as usize;
-    let all: Vec<Date> = match division {
-        Division::FCS => y.fcs_rounds.clone(),
-        // Division III and the NAIA play their rounds on Division II's weekends.
-        Division::D2 | Division::NAIA | Division::D3 => y.d2_rounds.clone(),
-        _ => vec![y.juco_title.add(-7), y.juco_title],
+    let at: HashMap<usize, usize> = order.iter().enumerate().map(|(k, &t)| (t, k)).collect();
+    field.sort_by_key(|t| at[t]);
+    field
+}
+
+/// California's community college playoffs (`rules::CCCAA_TEAMS`): the four
+/// best of the north's leagues and the four best of the south's in the
+/// committee's order, each region's bracket 1 v 4 and 2 v 3, the regional
+/// winners meeting for the state title. Returns the bracket's slots, north
+/// then south; empty when a region can't fill its four.
+pub(crate) fn cccaa_field<'a>(
+    order: &[usize],
+    banned: impl Fn(usize) -> bool,
+    conf: impl Fn(usize) -> &'a str,
+) -> Vec<usize> {
+    use crate::calendar::rules::{CCCAA_TEAMS, cccaa_region};
+    let per = CCCAA_TEAMS / 2;
+    let region = |north: bool| -> Vec<usize> {
+        order.iter().copied().filter(|&t| !banned(t) && cccaa_region(conf(t)) == Some(north)).take(per).collect()
     };
-    let dates: Vec<Vec<Date>> = all[all.len().saturating_sub(rounds_needed)..].iter().map(|&d| vec![d]).collect();
-    if seeds.len() < 2 {
-        return;
+    let (n, s) = (region(true), region(false));
+    if n.len() < per || s.len() < per {
+        return Vec::new();
     }
-    let neutral_from = dates.len() - 1;
-    let text = format!(
-        "The {} playoff field is set: {} teams, top seed {}.",
-        division.name(),
-        seeds.len(),
-        w.programs[seeds[0]].real_name
-    );
-    let date = w.today;
-    let top = seeds[0];
-    w.calendar.post(
-        Event::new(date, CalLevel::College, Kind::Date, Loudness::Small, text)
-            .school_link(top, &w.programs[top].real_name),
-    );
-    let b = Bracket::new(division, &seeds, dates, neutral_from);
-    w.college.as_mut().unwrap().brackets.push(b);
+    vec![n[0], n[3], n[1], n[2], s[0], s[3], s[1], s[2]]
+}
+
+/// The Saturdays a division's playoff rounds are played on, the last its
+/// title game's day. Division III and the NAIA play on Division II's
+/// weekends; Division III's 40-team field (2024 on) adds a sixth round, the
+/// Stagg Bowl on the first Sunday of January (5 January 2025, 4 January
+/// 2026). Junior colleges: the NJCAA's semifinals a week before its title
+/// game; California's regional semifinals, regional finals and state title
+/// on the three Saturdays from the week before.
+pub(crate) fn division_rounds(y: &crate::calendar::YearDates, division: Division, state: bool) -> Vec<Date> {
+    match division {
+        Division::FCS => y.fcs_rounds.clone(),
+        Division::D2 | Division::NAIA => y.d2_rounds.clone(),
+        Division::D3 => {
+            let mut r = y.d2_rounds.clone();
+            if crate::calendar::rules::playoff_teams(Division::D3, y.season) > 32 {
+                r.push(Date::ymd(y.season + 1, 1, 1).on_or_after(crate::calendar::Weekday::Sun));
+            }
+            r
+        }
+        _ if state => vec![y.juco_title.add(-7), y.juco_title, y.juco_title.add(7)],
+        _ => vec![y.juco_title.add(-7), y.juco_title],
+    }
+}
+
+/// The FCS, Division II, Division III, NAIA and junior college playoff
+/// fields (`division_field`), and California's community college bracket.
+fn pick_division_playoff(w: &mut World, division: Division) {
+    let order: Vec<usize> = ranking(w, division).into_iter().map(|x| x.0).collect();
+    let cs = w.college.as_ref().unwrap();
+    let season = cs.year;
+    let conf = |t: usize| w.programs[t].conference.as_str();
+    let seeds = division_field(division, season, &order, |t| cs.results[t].auto_bid, |t| cs.banned[t], conf);
+    let state = if division == Division::JUCO { cccaa_field(&order, |t| cs.banned[t], conf) } else { Vec::new() };
+    let y = &w.dates;
+    if seeds.len() >= 2 {
+        let rounds_needed = seeds.len().next_power_of_two().trailing_zeros() as usize;
+        let all = division_rounds(y, division, false);
+        let dates: Vec<Vec<Date>> = all[all.len().saturating_sub(rounds_needed)..].iter().map(|&d| vec![d]).collect();
+        let neutral_from = dates.len() - 1;
+        let text = format!(
+            "The {} playoff field is set: {} teams, top seed {}.",
+            division.name(),
+            seeds.len(),
+            w.programs[seeds[0]].real_name
+        );
+        let top = seeds[0];
+        w.calendar.post(
+            Event::new(w.today, CalLevel::College, Kind::Date, Loudness::Small, text)
+                .school_link(top, &w.programs[top].real_name),
+        );
+        let b = Bracket::new(division, &seeds, dates, neutral_from);
+        w.college.as_mut().unwrap().brackets.push(b);
+    }
+    if !state.is_empty() {
+        let dates: Vec<Vec<Date>> = division_rounds(y, division, true).into_iter().map(|d| vec![d]).collect();
+        let text = format!(
+            "California's community college playoffs are set: {} and {} top the north and south brackets for the state title.",
+            w.programs[state[0]].real_name, w.programs[state[4]].real_name
+        );
+        let top = state[0];
+        w.calendar.post(
+            Event::new(w.today, CalLevel::College, Kind::Date, Loudness::Small, text)
+                .school_link(top, &w.programs[top].real_name),
+        );
+        let b = Bracket::state(division, &state, dates);
+        w.college.as_mut().unwrap().brackets.push(b);
+    }
     advance_brackets(w);
 }
 
@@ -2441,6 +2405,7 @@ pub(crate) fn advance_brackets(w: &mut World) {
     let Some(cs) = w.college.as_mut() else { return };
     let mut new_games: Vec<(usize, Game)> = Vec::new();
     let mut crowned: Vec<(Division, usize)> = Vec::new();
+    let mut state_champs: Vec<usize> = Vec::new();
     for (bi, b) in cs.brackets.iter_mut().enumerate() {
         if b.champion.is_some() {
             continue;
@@ -2471,7 +2436,11 @@ pub(crate) fn advance_brackets(w: &mut World) {
         if b.slots.len() == 1 {
             if let Some(c) = b.slots[0] {
                 b.champion = Some(c);
-                crowned.push((b.division, c));
+                if b.state {
+                    state_champs.push(c);
+                } else {
+                    crowned.push((b.division, c));
+                }
             }
             continue;
         }
@@ -2491,10 +2460,15 @@ pub(crate) fn advance_brackets(w: &mut World) {
             let (home, away) =
                 if b.seed.get(&x).unwrap_or(&99) <= b.seed.get(&y).unwrap_or(&99) { (x, y) } else { (y, x) };
             let date = dates[gi % dates.len()];
-            let kind = if final_round { GameKind::Title } else { GameKind::Playoff((date_round + 1) as u8) };
+            // A state bracket's final is a playoff game by name, never the
+            // division's national title game.
+            let national_final = final_round && !b.state;
+            let kind = if national_final { GameKind::Title } else { GameKind::Playoff((date_round + 1) as u8) };
             let mut g = Game::new(date, home, away, b.division, kind);
-            g.kickoff = if final_round { (20, 0) } else { (12 + 4 * (gi as u16 % 3), 0) };
-            if neutral {
+            g.kickoff = if national_final { (20, 0) } else { (12 + 4 * (gi as u16 % 3), 0) };
+            if b.state {
+                g.name = names.get(gi).copied();
+            } else if neutral {
                 g.name = names.get(gi).copied();
                 g.site = Some(neutral_site(g.name, b.division, cs.year));
             }
@@ -2513,6 +2487,12 @@ pub(crate) fn advance_brackets(w: &mut World) {
     for (d, c) in crowned {
         cs.champions[d as usize] = Some(c);
         cs.results[c].national_title = true;
+    }
+    for c in state_champs {
+        let name = w.programs[c].real_name.clone();
+        let text = format!("{name} wins the California community college state title.");
+        w.calendar
+            .post(Event::new(w.today, CalLevel::College, Kind::News, Loudness::Medium, text).school_link(c, &name));
     }
 }
 
@@ -3082,35 +3062,11 @@ pub(crate) fn bowl_practices(w: &mut World, date: Date) {
 
 // --- Awards and honors (A25) ---------------------------------------------------------------
 
-/// A season line's production as voters read it: a passer's yards and
-/// touchdowns accounted for, less interceptions; a runner's or receiver's
-/// yards from scrimmage and touchdowns; a defender's tackles, sacks, stops
-/// and interceptions.
-fn production(l: &Line, pos: crate::positions::Position) -> f64 {
-    use crate::positions::Position::*;
+/// A passer's, runner's or receiver's production as voters read it: yards
+/// and touchdowns accounted for, less interceptions.
+fn production(l: &Line) -> f64 {
     let scrimmage = (l.rush_yds + l.rec_yds) / 10.0 + 6.0 * (l.rush_td + l.rec_td) as f64;
-    let passing = l.pass_yds / 20.0 + 4.0 * l.pass_td as f64 - 3.0 * l.int_thrown as f64;
-    let defense = 1.0 * l.tackles as f64 + 6.0 * l.sacks + 4.0 * l.tfl + 10.0 * l.ints as f64;
-    match pos {
-        QB | RB | WR | TE => passing + scrimmage,
-        _ => 0.6 * defense,
-    }
-}
-
-/// The Heisman voters' kinds of candidate, with how they weigh each
-/// (placeholder voters, Claude's pick, proposed, not confirmed): the trophy
-/// goes to a quarterback about three times in four, to a back or a receiver
-/// now and then and almost never to a defender (2000-2024, from memory, to
-/// verify). Kickers and snappers are not candidates.
-fn heisman_kind(pos: crate::positions::Position) -> Option<(usize, f64)> {
-    use crate::positions::Position::*;
-    match pos {
-        QB => Some((0, 1.0)),
-        RB => Some((1, 0.84)),
-        WR | TE => Some((2, 0.78)),
-        K | P | LS => None,
-        _ => Some((3, 0.75)),
-    }
+    l.pass_yds / 20.0 + 4.0 * l.pass_td as f64 - 3.0 * l.int_thrown as f64 + scrimmage
 }
 
 /// What the position award voters count in a season line (A25): a passer's,
@@ -3123,7 +3079,7 @@ pub(crate) fn award_stats(l: &Line, pos: crate::positions::Position) -> f64 {
     use crate::positions::Position::*;
     let (tackles, sacks, tfl, ints, pbus) = (l.tackles as f64, l.sacks, l.tfl, l.ints as f64, l.pbus as f64);
     match pos {
-        QB | RB | WR | TE => production(l, pos),
+        QB | RB | WR | TE => production(l),
         K | P | LS => {
             const MADE: [f64; 4] = [1.0, 1.0, 1.25, 1.75];
             const MISSED: [f64; 4] = [2.0, 1.5, 1.0, 0.5];
@@ -3154,9 +3110,9 @@ pub(crate) fn award_film_weight(pos: crate::positions::Position) -> f64 {
     }
 }
 
-/// A position award's winner (A25), judged like the Heisman: the season's
-/// stats and film against the mean of the season's ten best at his position,
-/// over a full season (six games or more) in FBS for the team he is still
+/// A position award's winner (A25): the season's stats and film against the
+/// typical starter at his own position (`award_vote::against_spot`), over a
+/// full season (six games or more) in FBS for the team he is still
 /// on. His team's ranking and a former winner's higher bar count as for the
 /// Heisman: real winners nearly all play for ranked teams, a defender's big
 /// numbers on a weak team do not win it, and back-to-back winners are rare
@@ -3170,7 +3126,7 @@ fn show_pick(
     award: &str,
     positions: &[crate::positions::Position],
 ) -> Option<usize> {
-    let candidates: Vec<(u32, usize, usize, f64, f64, usize)> = cs
+    let mut candidates: Vec<(u32, usize, usize, f64, f64, usize)> = cs
         .lines
         .iter()
         .filter(|(_, l)| w.programs[l.program].division == Division::FBS && l.games >= 6)
@@ -3186,28 +3142,23 @@ fn show_pick(
             Some((id, i, k, award_stats(l, pos), l.grade_sum, l.program))
         })
         .collect();
-    // Each position's bar: the mean of its ten best, by stats and by film.
-    let top_ten = |mut v: Vec<f64>| {
-        v.sort_by(|a, b| b.total_cmp(a));
-        let top = &v[..v.len().min(10)];
-        (top.iter().sum::<f64>() / top.len().max(1) as f64).max(1.0)
-    };
-    let bars: Vec<(f64, f64)> = (0..positions.len())
-        .map(|k| {
-            let stats = candidates.iter().filter(|c| c.2 == k).map(|c| c.3).collect();
-            let film = candidates.iter().filter(|c| c.2 == k).map(|c| c.4).collect();
-            (top_ten(stats), top_ten(film))
-        })
-        .collect();
+    candidates.sort_unstable_by_key(|c| c.0);
+    let mut teams: Vec<usize> = candidates.iter().map(|c| c.5).collect();
+    teams.sort_unstable();
+    teams.dedup();
+    let seasons: Vec<_> =
+        candidates.iter().map(|c| (positions[c.2], c.3, c.4, award_film_weight(positions[c.2]))).collect();
+    let reads = super::award_vote::against_spot(&seasons, teams.len());
     let won = format!("Won the {award}");
     candidates
         .iter()
-        .map(|&(id, i, k, stats, film, prog)| {
-            let fw = award_film_weight(positions[k]);
-            let read = (1.0 - fw) * stats / bars[k].0 + fw * film / bars[k].1;
-            let team = rank.get(&prog).map_or(0.8, |&r| 1.3 - 0.02 * r.min(25) as f64);
+        .zip(reads)
+        .map(|(&(id, i, _, _, _, prog), read)| {
+            // The nation's first team is worth about what the Heisman's
+            // voters give it: two spreads of a position's starters.
+            let team = 2.0 * super::award_vote::rank_share(rank.get(&prog).copied());
             let former = w.people[i].notes.iter().any(|n| n.starts_with(&won));
-            (read * team * if former { 0.75 } else { 1.0 }, id, i)
+            (read + team - if former { 1.0 } else { 0.0 }, id, i)
         })
         .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
         .map(|(_, _, i)| i)
@@ -3235,10 +3186,10 @@ fn thousands(n: u32) -> String {
 struct Candidate {
     id: u32,
     program: usize,
-    /// Production against the season's ten best of his kind, weighted by
-    /// how voters treat his kind (the QB and RB lean).
+    /// His season over a typical starter's, in the same points at every
+    /// position (`award_vote::heisman_reads`).
     read: f64,
-    /// His team's ranking and record.
+    /// His team's ranking and record, on the same scale.
     team: f64,
     /// Preseason hype: last season's numbers, a finalist's return, stars.
     hype: f64,
@@ -3253,52 +3204,52 @@ struct Candidate {
 /// The Heisman ballots (the Heisman Trust's electorate): 870 media voters,
 /// 145 in each of six regions, every living former winner and one fan
 /// ballot (from 2007); each names three players, 3-2-1. Voters lean to
-/// their own region's players, to quarterbacks and backs, to players on
-/// winning teams, to big wins and big numbers and to the names hyped in
-/// August. Finalists: the top three and anyone else with 250 points or
-/// more, up to six (real fields run three to six). Weights are Claude's
-/// pick.
+/// their own region's players, to players on winning teams, to big wins and
+/// big numbers and to the names hyped in August. No position is favored:
+/// most winners are quarterbacks because their best seasons stand furthest
+/// over a typical starter's (`award_vote`). Finalists: the top three and anyone else with 250 points or
+/// more, up to six (real fields run three to six). What a season, a ranking
+/// and a loss are worth is fitted to the real vote points of 2004-2025;
+/// hype and region are Claude's picks.
 fn heisman_vote(
     w: &World,
     rank: &HashMap<usize, usize>,
     by_id: &HashMap<u32, usize>,
 ) -> (Vec<HeismanRow>, Vec<(u32, f32)>) {
+    use super::award_vote::{HEISMAN_BIG_WINS, HEISMAN_LOSS, HEISMAN_RANK};
     let cs = w.college.as_ref().unwrap();
     let year = cs.year;
-    let raw: Vec<(u32, usize, usize, f64, f64, usize)> = cs
+    let mut raw: Vec<(u32, usize, crate::positions::Position, f64, usize)> = cs
         .lines
         .iter()
         .filter(|(_, l)| w.programs[l.program].division == Division::FBS && l.games >= 6)
         .filter_map(|(&id, l)| {
             let i = *by_id.get(&id)?;
             let pos = w.people[i].player.position;
-            let (kind, weight) = heisman_kind(pos)?;
-            Some((id, i, kind, weight, production(l, pos), l.program))
+            super::award_vote::pool(pos)?;
+            Some((id, i, pos, award_stats(l, pos), l.program))
         })
         .collect();
-    let mut best: [Vec<f64>; 4] = Default::default();
-    for c in &raw {
-        best[c.2].push(c.4);
-    }
-    let bar: Vec<f64> = best
-        .iter_mut()
-        .map(|v| {
-            v.sort_by(|a, b| b.total_cmp(a));
-            let top = &v[..v.len().min(10)];
-            (top.iter().sum::<f64>() / top.len().max(1) as f64).max(1.0)
-        })
-        .collect();
-    // The season's reads kept for next August's hype (the lines go).
-    let mut reads: Vec<(u32, f32)> =
-        raw.iter().map(|c| (c.0, (c.3 * c.4 / bar[c.2]) as f32)).filter(|x| x.1 >= 0.25).collect();
-    reads.sort_by_key(|x| x.0);
+    raw.sort_unstable_by_key(|c| c.0);
+    let mut teams: Vec<usize> = raw.iter().map(|c| c.4).collect();
+    teams.sort_unstable();
+    teams.dedup();
+    let seasons: Vec<_> = raw.iter().map(|c| (c.2, c.3)).collect();
+    let read = super::award_vote::heisman_reads(&seasons, teams.len());
+    // The season's reads kept for next August's hype (the lines go), in
+    // id order as `raw` is.
+    let reads: Vec<(u32, f32)> = raw.iter().zip(&read).map(|(c, r)| (c.0, *r as f32)).filter(|x| x.1 >= 0.25).collect();
     let prev = w.college_prev.as_ref();
+    // How much an average voter weighs his team (the ballots below).
+    const TEAM_HABIT: f64 = 0.55;
     let mut cands: Vec<Candidate> = raw
         .iter()
-        .map(|&(id, i, kind, weight, prod, prog)| {
+        .zip(&read)
+        .map(|(&(id, i, _, _, prog), &read)| {
             let p = &w.people[i];
             let res = &cs.results[prog];
-            let team = rank.get(&prog).map_or(0.0, |&r| (26 - r.min(25)) as f64 / 25.0) - 0.06 * res.losses as f64;
+            let place = super::award_vote::rank_share(rank.get(&prog).copied());
+            let team = (HEISMAN_RANK * place - HEISMAN_LOSS * res.losses as f64) / TEAM_HABIT;
             // Last season's read as last season's vote kept it.
             let last = prev
                 .and_then(|c| c.heisman_reads.binary_search_by_key(&id, |x| x.0).ok().map(|k| c.heisman_reads[k].1))
@@ -3319,7 +3270,7 @@ fn heisman_vote(
             Candidate {
                 id,
                 program: prog,
-                read: weight * prod / bar[kind],
+                read,
                 team,
                 hype,
                 sig,
@@ -3330,7 +3281,7 @@ fn heisman_vote(
         })
         .collect();
     // The serious candidates: no ballot reaches deeper.
-    let base = |c: &Candidate| c.read + 0.5 * c.team + 0.2 * c.hype + c.sig;
+    let base = |c: &Candidate| c.read + TEAM_HABIT * c.team + 0.2 * c.hype + HEISMAN_BIG_WINS * c.sig;
     cands.sort_by(|a, b| base(b).total_cmp(&base(a)).then(a.id.cmp(&b.id)));
     cands.truncate(30);
     if cands.is_empty() {
@@ -3358,7 +3309,7 @@ fn heisman_vote(
                 c.read * (0.75 + 0.5 * f(v.stats))
                     + c.team * (0.3 + 0.5 * f(v.team))
                     + c.hype * 0.35 * f(v.hype)
-                    + c.sig * 0.6
+                    + c.sig * HEISMAN_BIG_WINS
                     + if c.region == v.region { 0.22 * (0.5 + f(v.homer)) } else { 0.0 }
                     - if c.former { 0.3 } else { 0.0 }
                     + 0.13 * key_normal(key ^ (v.id as u64) << 20, c.id as u64)
@@ -3379,7 +3330,8 @@ fn heisman_vote(
         let scores = cands
             .iter()
             .map(|c| {
-                c.read + 0.55 * c.team + 0.1 * c.hype + 0.6 * c.sig - if c.former { 0.3 } else { 0.0 }
+                c.read + TEAM_HABIT * c.team + 0.1 * c.hype + HEISMAN_BIG_WINS * c.sig
+                    - if c.former { 0.3 } else { 0.0 }
                     + 0.12 * key_normal(key ^ 0xF0F0 ^ (id as u64) << 24, c.id as u64)
             })
             .collect();
@@ -3584,6 +3536,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
     let cs = w.college.as_ref().unwrap();
     let results: Vec<TeamResult> = cs.results.clone();
     let credited = cs.credited.clone();
+    let trouble: Vec<u32> = w.programs.iter().map(|g| super::folk::offfield::incidents(w, &g.roster)).collect();
     for p in 0..w.programs.len() {
         let t = &results[p];
         if t.games() == 0 {
@@ -3617,7 +3570,8 @@ pub(crate) fn record_regular_season(w: &mut World) {
             sides: None,
             rooms: None,
         });
-        let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
+        // The year's trouble in his room.
+        let locker = clamp(trouble[p] as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
         let staff = staff_of(prog, head);
         let seen = super::staff::employer_seen(w, super::coach::Employer::College(p));
         for (c, is_head) in staff {
@@ -3865,6 +3819,7 @@ pub(crate) fn finish(w: &mut World) {
     });
     // His real injuries since camp name his row (audit item 1).
     let mut book = std::mem::take(&mut w.training.year_hurt);
+    let still_out = super::folk::offfield::still_out(w);
     for p in w.people.iter_mut() {
         if !matches!(p.stage, Stage::College | Stage::Declared) {
             continue;
@@ -3889,7 +3844,7 @@ pub(crate) fn finish(w: &mut World) {
         // so does a player who had no college step this season (an early
         // enrollee arrives in January), so his first camp reads his role.
         let games = snaps.get(&p.player.id).map_or(0, |s| s.1);
-        let sat = season::sat_season(p.last_role, games, p.cal.trouble, 4);
+        let sat = season::sat_season(p.last_role, games, still_out.contains(&p.player.id), 4);
         let k = played_for(p, year).and_then(|c| scale.get(c).copied().flatten()).filter(|_| on_engine);
         p.reps = k.filter(|_| !sat && !p.player.position.is_specialist()).map(|k| super::Reps {
             year,
@@ -4044,7 +3999,6 @@ fn follow_chart(w: &mut World, date: Date, teams: &[usize]) {
             } else if w.training.hurt_out(id, date)
                 || cs.out.contains_key(&id)
                 || super::folk::rules::sitting(w, id, date)
-                || p.cal.trouble
             {
                 continue;
             } else {
@@ -4876,12 +4830,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
     };
     let strip = |t: &GameTeam, me: usize| {
         let mut t = t.clone();
-        t.players.retain(|p| {
-            !cs.out.contains_key(&p.id)
-                && !capped.contains(&p.id)
-                && !w.training.hurt_out(p.id, date)
-                && !super::folk::rules::sitting(w, p.id, date)
-        });
+        t.players.retain(|p| !capped.contains(&p.id) && !super::availability::college_game_bar(w, cs, p.id, date));
         t.week = week(me);
         t.league = league_of(w, cs, me);
         // The parts still healing (engine gaps item 17), as `play_day`.
@@ -5189,25 +5138,6 @@ mod tests {
         assert!(fcs.iter().all(|&t| !playoff_alive(cs, t)));
     }
 
-    /// A league's tiebreaks: head to head among the tied when all met, then
-    /// their records against the league opponents they all played, then
-    /// the ranking.
-    #[test]
-    fn league_ties_break_by_the_leagues_steps() {
-        let rk = |t: usize| t;
-        // 1 beat 2 and 3, 2 beat 3: 1 first, then 2.
-        let met = [(1, 2), (1, 3), (2, 3), (4, 1)];
-        assert_eq!(tie_winner(&[3, 2, 1], &met, &rk), 1);
-        assert_eq!(tie_winner(&[3, 2], &met, &rk), 2);
-        // 5 and 6 didn't meet: their records against 7 and 8, whom both
-        // played, decide (5 beat both, 6 lost to 8).
-        let met = [(5, 7), (5, 8), (6, 7), (8, 6)];
-        assert_eq!(tie_winner(&[6, 5], &met, &rk), 5);
-        // Nothing splits them: the ranking does (lower is better).
-        let met = [(9, 11), (10, 11)];
-        assert_eq!(tie_winner(&[10, 9], &met, &rk), 9);
-    }
-
     /// The 24-team field: the four Power 4 champions and the best Group of
     /// 6 champion get in wherever they are ranked, then the best of the
     /// rest, seeded straight; seeds 1-8 have byes, 9-16 host.
@@ -5374,5 +5304,69 @@ mod tests {
         for p in [full[0], full[1], d3] {
             assert_eq!(after[p].strength, before[p].strength, "a full team, or no full team in its division");
         }
+    }
+
+    /// Small-college fields by the year's rules (long-run world gap 4): the
+    /// league champions with an automatic place first, the fields' real
+    /// sizes, and California's junior colleges in a bracket of their own.
+    #[test]
+    fn small_college_fields_take_their_champions_by_the_years_rules() {
+        // 60 teams in the committee's order: ten leagues of six, each
+        // league's champion its 6th-best team (k % 10 is the league, so
+        // team 50 + l is league l's champion).
+        let leagues: Vec<String> = (0..10).map(|l| format!("League {l}")).collect();
+        let conf = |t: usize| leagues[t % 10].as_str();
+        let order: Vec<usize> = (0..60).collect();
+        let champ = |t: usize| t >= 50;
+        let none = |_: usize| false;
+        let champs_in = |f: &[usize]| f.iter().filter(|&&t| t >= 50).count();
+        // Division II: earned access to 2024 (28, nobody's place held), then
+        // 32 with every league's champion.
+        let d2 = division_field(Division::D2, 2024, &order, champ, none, conf);
+        assert_eq!((d2.len(), champs_in(&d2)), (28, 0));
+        let d2 = division_field(Division::D2, 2025, &order, champ, none, conf);
+        assert_eq!((d2.len(), champs_in(&d2)), (32, 10));
+        assert!(d2.windows(2).all(|w| w[0] < w[1]), "seeded in the committee's order");
+        // Division III: 32 to 2023, 40 from 2024; a league needs seven teams.
+        assert_eq!(division_field(Division::D3, 2023, &order, champ, none, conf).len(), 32);
+        assert_eq!(champs_in(&division_field(Division::D3, 2024, &order, champ, none, conf)), 0, "six-team leagues");
+        let wide = |t: usize| leagues[t % 8].as_str();
+        let d3 = division_field(Division::D3, 2025, &order, |t| t >= 52, none, wide);
+        assert_eq!((d3.len(), champs_in(&d3)), (40, 8));
+        assert_eq!(champs_in(&division_field(Division::D3, 1998, &order, |t| t >= 52, none, wide)), 0);
+        // NAIA: before 2023 a champion needs the top 20; then every one.
+        assert_eq!(champs_in(&division_field(Division::NAIA, 2022, &order, champ, none, conf)), 0);
+        let naia = division_field(Division::NAIA, 2023, &order, champ, none, conf);
+        assert_eq!((naia.len(), champs_in(&naia)), (20, 10));
+        // A banned champion stays out.
+        let banned = |t: usize| t == 50;
+        assert!(!division_field(Division::D2, 2025, &order, champ, banned, conf).contains(&50));
+        // FCS: the Ivy League from 2025, the SWAC never, the MEAC's champion
+        // from 2015 (its others can still go at-large).
+        let fcs: Vec<&str> = vec!["Ivy", "SWAC", "MEAC", "CAA", "Big Sky", "MVFC"];
+        let fconf = |t: usize| fcs[t % 6];
+        let order36: Vec<usize> = (0..36).collect();
+        let fchamp = |t: usize| t >= 30;
+        let f24 = division_field(Division::FCS, 2024, &order36, fchamp, none, fconf);
+        let f25 = division_field(Division::FCS, 2025, &order36, fchamp, none, fconf);
+        assert!(!f24.contains(&30) && f25.contains(&30), "the Ivy champion from 2025");
+        assert!(f25.iter().all(|&t| t % 6 != 1), "the SWAC sits out");
+        assert!(!f25.contains(&32) && f25.contains(&2), "the MEAC's champion to the Celebration Bowl");
+        assert!(division_field(Division::FCS, 2014, &order36, fchamp, none, fconf).contains(&32));
+        assert_eq!(f25.len(), 24);
+        // Junior colleges: California plays for its own title, four from the
+        // north and four from the south.
+        let jc: Vec<&str> = vec!["NCFC Bay 6", "SCFA American Metro", "MACCC", "KJCCC"];
+        let jconf = |t: usize| jc[t % 4];
+        let order20: Vec<usize> = (0..20).collect();
+        assert_eq!(division_field(Division::JUCO, 2025, &order20, none, none, jconf), vec![2, 3, 6, 7]);
+        assert_eq!(division_field(Division::JUCO, 2020, &order20, none, none, jconf), vec![2, 3]);
+        assert_eq!(cccaa_field(&order20, none, jconf), vec![0, 12, 4, 8, 1, 13, 5, 9]);
+        // The 40-team field plays a sixth round, the Stagg Bowl in January.
+        let y = crate::calendar::YearDates::new(2025);
+        let d3 = division_rounds(&y, Division::D3, false);
+        assert_eq!(d3.len(), 6);
+        assert_eq!(*d3.last().unwrap(), Date::ymd(2026, 1, 4));
+        assert_eq!(division_rounds(&crate::calendar::YearDates::new(2023), Division::D3, false).len(), 5);
     }
 }

@@ -670,7 +670,18 @@ pub(crate) fn bank_line(
 /// and the meeting is its own entry on the open-decisions list.
 pub const CAL_RULE: &str = "people: meeting";
 
-pub fn add(w: &mut World, mut s: Scene) -> u32 {
+pub fn add(w: &mut World, s: Scene) -> u32 {
+    add_with(w, s, true)
+}
+
+/// Adds a scene your staff takes the moment it comes (a recruit's family
+/// calling the coach who recruits him, `reach::day`): its record, with no
+/// letter of its own; the man who took it tells you in his memo.
+pub(crate) fn add_taken(w: &mut World, s: Scene) -> u32 {
+    add_with(w, s, false)
+}
+
+fn add_with(w: &mut World, mut s: Scene, letter: bool) -> u32 {
     w.folk.next_scene += 1;
     s.id = w.folk.next_scene;
     s.team = s.team.or(Team::seat(w));
@@ -692,21 +703,34 @@ pub fn add(w: &mut World, mut s: Scene) -> u32 {
         let loud = if s.kind == Kind::InstallMeeting { Loudness::Huge } else { Loudness::Medium };
         super::post_mine(w, s.date, loud, true, CAL_RULE, &text);
     }
-    super::letters::for_scene(w, &s);
+    if letter {
+        super::letters::for_scene(w, &s);
+    }
     // A call that rings already open (an agent calling back) begins here.
     if s.opened && !s.done {
         super::persona::talk::wrap::for_new(w, &s);
     }
     w.folk.scenes.push(s);
-    // Keep the newest scenes; drop old finished ones first.
-    if w.folk.scenes.len() > 80 {
-        if let Some(k) = w.folk.scenes.iter().position(|x| x.done) {
-            w.folk.scenes.remove(k);
-        } else {
-            w.folk.scenes.remove(0);
-        }
-    }
+    trim(w);
     id
+}
+
+/// How many meetings the list keeps once the finished ones are dropped.
+pub const KEPT: usize = 80;
+
+/// Keeps the list short by dropping the oldest finished meetings, never one
+/// that is still open. An open meeting ends only on its own way: you hold
+/// it, hand it on, or the day's sweeps hand it to your staff after its hour
+/// or lapse it a week on (`day`, `overnight`), each with its own record.
+/// The list once dropped the oldest open meeting whenever all 80 were open,
+/// so a summer of portal and family calls deleted the first team meeting
+/// on the calendar and a discipline ruling counting down, with no word
+/// (screen gaps 12-22, gap 3). Open meetings stay bounded by those sweeps.
+fn trim(w: &mut World) {
+    while w.folk.scenes.len() > KEPT {
+        let Some(k) = w.folk.scenes.iter().position(|x| x.done) else { break };
+        w.folk.scenes.remove(k);
+    }
 }
 
 /// A scene's line on the calendar: its title, after the kind of meeting
@@ -730,7 +754,7 @@ fn cal_text(s: &Scene) -> String {
 pub(crate) fn subject_coach(w: &World, s: &Scene) -> Option<usize> {
     let one = match s.kind {
         Kind::Holdover | Kind::Firing | Kind::Interview => true,
-        Kind::Proposal => s.c == 1,
+        Kind::Proposal => matches!(s.c, 1 | 4 | 5),
         _ => false,
     };
     (one && s.a < w.coaches.len() as u64).then_some(s.a as usize)

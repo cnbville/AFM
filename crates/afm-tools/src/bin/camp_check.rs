@@ -14,6 +14,16 @@
 //! to 150; Saint Francis (NAIA) nearly 70. Signees who had camped there:
 //! North Dakota State 182 of 241 over eight classes, South Dakota State 20
 //! of 22 (2019).
+//! Then the satellite camps (lane NR10) each named program's staff would
+//! plan, each with its expected crowd. Real satellite camps: Michigan's at
+//! University School and USF 409 and 426 (June 2016), Atlanta with Georgia
+//! about 200 (2016), Valdosta State's camp with Michigan over 700.
+//! With `combines` after the world file, only the open combine circuit (lane
+//! NR11, `world/combines.rs`): each stop's expected crowd this spring at
+//! full size, by stars, miles and money. Real stops (Rivals, 2018-19):
+//! Dallas 1,530, Chicago and Tampa more than 1,200, Miami nearly 1,000,
+//! Charlotte more than 700; more than 18,000 kids a year over 14 combines
+//! and 12 invitation camps.
 //! Usage: camp_check <world file | new [scale] [history_years] [seed] [out]> [program ...]
 //! (`new` defaults: 0.05, 3, 709; stand-in games, played on to the second
 //! Saturday of June and written to `out`)
@@ -21,8 +31,8 @@
 use std::collections::BTreeMap;
 
 use afm_engine::world::data::Division;
-use afm_engine::world::scouting::{camp, dept};
-use afm_engine::world::{World, WorldOptions, geo};
+use afm_engine::world::scouting::{camp, dept, satellite};
+use afm_engine::world::{World, WorldOptions, combines, geo, times};
 
 const NAMED: [&str; 17] = [
     "Alabama",
@@ -136,6 +146,110 @@ fn row(name: &str, w: &World, j: usize) {
     );
 }
 
+/// The satellite camps (lane NR10) the program's staff would plan this
+/// June, best first, each with its expected crowd at full size: the kids,
+/// their states, the share with no offer from anyone, the share from the
+/// host's own state, its board's kids and the stars.
+fn satellites(name: &str, w: &World, prog: usize) {
+    let scale = w.options.scale;
+    let watch: std::collections::HashSet<usize> = dept::watch(w, prog).into_iter().collect();
+    let board_up = (1.0 / scale).min(320.0 / watch.len().max(1) as f64).max(1.0);
+    let cands = satellite::candidates(w, prog);
+    if cands.is_empty() {
+        println!("{name:<22} no area worth a satellite camp");
+        return;
+    }
+    for (area, host, worth) in cands.into_iter().take(satellite::MOST) {
+        let s = satellite::Satellite {
+            program: prog as u32,
+            date: camp::days(w.dates.season)[0],
+            host: host as u32,
+            area,
+            men: satellite::men_for(w, prog, area, satellite::MEN),
+            by_you: false,
+            done: None,
+        };
+        let hs = w.programs[host].state;
+        let (mut all, mut none, mut home, mut board) = (0.0, 0.0, 0.0, 0.0);
+        let mut stars = [0.0; 4];
+        let mut by: BTreeMap<usize, f64> = BTreeMap::new();
+        for (i, chance) in satellite::expected(w, &s) {
+            let p = &w.people[i];
+            let mine = watch.contains(&i);
+            let n = chance * if mine { board_up } else { 1.0 / scale };
+            all += n;
+            if mine {
+                board += n;
+            }
+            if p.cal.offers.is_empty() && p.cal.early_offers.is_empty() {
+                none += n;
+            }
+            let st = w.high_schools[p.hs].state;
+            if st == hs {
+                home += n;
+            }
+            *by.entry(st).or_default() += n;
+            stars[[0, 1, 1, 2, 3, 3][p.stars.min(5) as usize]] += n;
+        }
+        let states: f64 = by.values().map(|n| 1.0 - (-n).exp()).sum();
+        let k = all.max(1e-9);
+        println!(
+            "{name:<22} satellite at {:<24} ({:<20}) worth {worth:.2}: {all:>5.0} kids, {states:>4.1} states, {:.0}% no offer, {:.0}% host's state, {board:.0} on the board, stars 0/1-2/3/4+ {:.0}/{:.0}/{:.0}/{:.0}",
+            w.program_name(host),
+            afm_engine::world::ground::areas::area(area).name,
+            100.0 * none / k,
+            100.0 * home / k,
+            stars[0],
+            stars[1],
+            stars[2],
+            stars[3]
+        );
+    }
+}
+
+/// The open combine circuit's stops (lane NR11), each with its expected
+/// crowd at full size.
+fn circuit(w: &World) {
+    let up = 1.0 / w.options.scale;
+    let mut total = 0.0;
+    // This spring's, or the next one's once they are over.
+    let y = w.today.year();
+    let y = if combines::stops(y)[combines::COUNT - 1].date < w.today { y + 1 } else { y };
+    for s in combines::stops(y) {
+        let (mut all, mut far, mut money, mut drive) = (0.0, 0.0, 0.0, 0.0);
+        let mut stars = [0.0; 4];
+        for p in &w.people {
+            let n = times::combine_odds(w, p, &s) * up;
+            if n <= 0.0 {
+                continue;
+            }
+            all += n;
+            stars[[0, 1, 1, 2, 3, 3][p.stars.min(5) as usize]] += n;
+            money += n * p.family_money();
+            let miles = combines::miles(w, p, &s);
+            drive += n * miles;
+            if miles > 250.0 {
+                far += n;
+            }
+        }
+        total += all;
+        let k = all.max(1e-9);
+        println!(
+            "{:<14} {}: {all:>5.0} kids, stars 0/1-2/3/4+ {:.0}/{:.0}/{:.0}/{:.0}, {:.0} miles on average, {:.0}% past 250, money {:.2}",
+            s.city,
+            afm_engine::calendar::text::short_text_year(s.date),
+            stars[0],
+            stars[1],
+            stars[2],
+            stars[3],
+            drive / k,
+            100.0 * far / k,
+            money / k
+        );
+    }
+    println!("{total:.0} over the spring, {:.0} a stop", total / combines::COUNT as f64);
+}
+
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut w = if args.first().is_some_and(|a| a == "new") {
@@ -168,10 +282,20 @@ fn main() {
     };
     let _ = &mut w;
     println!("World seed {}, scale {}, {:?}, season {}", w.options.seed, w.options.scale, w.today, w.dates.season);
+    if args.first().is_some_and(|a| a == "combines") {
+        circuit(&w);
+        return;
+    }
     let named: Vec<String> = if args.is_empty() { NAMED.iter().map(|s| s.to_string()).collect() } else { args };
     for n in &named {
         if let Some(j) = (0..w.programs.len()).find(|&j| w.program_name(j) == *n) {
             row(n, &w, j);
+        }
+    }
+    println!();
+    for n in &named {
+        if let Some(j) = (0..w.programs.len()).find(|&j| w.program_name(j) == *n) {
+            satellites(n, &w, j);
         }
     }
     let t = std::time::Instant::now();

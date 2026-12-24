@@ -99,7 +99,17 @@ pub struct WeekLog {
     /// practice ends. Empty in a week logged before it.
     #[serde(default)]
     pub days: Vec<DayLog>,
+    /// Everything that decided the week's charted snaps, packed
+    /// (`practice::PracticeFilm`, about 30 KB), so a period can be watched:
+    /// your last `FILM_WEEKS` weeks. Empty for an older week and one logged
+    /// before periods had film.
+    #[serde(default)]
+    pub film: Vec<u8>,
 }
+
+/// How many weeks of practice film your staff keeps (proposed, not
+/// confirmed: a month, about 120 KB in a save).
+pub const FILM_WEEKS: usize = 4;
 
 /// One practice's charted team snaps: the offense against the defense, the
 /// day's best and worst graders, its one-on-ones and its scrimmage. The
@@ -118,6 +128,50 @@ pub struct DayLog {
     pub worst: Vec<(u32, u8)>,
     /// The day's one-on-ones: (winner id, loser id, wins, losses).
     pub battles: Vec<(u32, u32, u8, u8)>,
+    /// Each period that ran team snaps, in the day's order. Empty in a day
+    /// logged before it.
+    #[serde(default)]
+    pub periods: Vec<PeriodLog>,
+}
+
+/// What one period gave back (training topic 8, "read its summary"): its
+/// charted snaps, who won his reps, the one-on-ones, the missed
+/// assignments and the concept families it put in.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PeriodLog {
+    /// The period's place in the day's plan (`DayPlan::periods`).
+    pub at: u8,
+    pub line: DayLine,
+    /// The period's best and worst graders: (id, grade as the staff see it).
+    pub best: Vec<(u32, u8)>,
+    pub worst: Vec<(u32, u8)>,
+    /// One-on-ones: (winner id, loser id, wins, losses).
+    pub battles: Vec<(u32, u32, u8, u8)>,
+    /// Who missed his assignment, and how often.
+    pub busts: Vec<(u32, u8)>,
+    pub families: Vec<FamilyReps>,
+    /// A one-on-one period's reps (`practice::ones_of`): pass rushes and
+    /// those the line held up on, receivers' reps and those caught.
+    #[serde(default)]
+    pub ones: [u16; 4],
+    /// Which of the week's charted snaps these are (their place in the
+    /// order they ran), for its film.
+    pub plays: Vec<u16>,
+}
+
+/// One concept family's charted reps: an offensive family on its plays, the
+/// coverage on the passes it faced, the front on the runs, the pressures on
+/// every blitz.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct FamilyReps {
+    /// `playbook::Family` as a number.
+    pub family: u8,
+    pub reps: u16,
+    /// Reps its own side won: the offense on schedule, the defense holding
+    /// it off.
+    pub won: u16,
+    /// Missed assignments on those reps by its own side.
+    pub busts: u16,
 }
 
 /// The offense against the defense on a set of practice snaps.
@@ -986,7 +1040,7 @@ pub struct SeatTeam {
 pub(crate) fn seat_staff_code(w: &World) -> Option<u32> {
     use crate::progression::{StaffAt, staff_code};
     let seat = w.seat?;
-    Some(match (seat.nfl_team, seat.program, w.seat_school()) {
+    Some(match (seat.nfl_team, seat.college(), seat.school()) {
         (Some(t), _, _) => staff_code(StaffAt::Nfl, t),
         (_, Some(c), _) => staff_code(StaffAt::College, c),
         (_, _, Some(h)) => staff_code(StaffAt::HighSchool, h),
@@ -2008,6 +2062,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         worst: Vec::new(),
         battles: Vec::new(),
         days: Vec::new(),
+        film: Vec::new(),
     };
     if !own_time {
         super::practice::seat_battles(w, &st, &pw, &roles, seed, &mut log);
@@ -2082,6 +2137,10 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     if w.training.log.len() > 16 {
         w.training.log.remove(0);
     }
+    let old = w.training.log.len().saturating_sub(FILM_WEEKS);
+    for l in &mut w.training.log[..old] {
+        l.film = Vec::new();
+    }
     // End of a block: the department heads report.
     if st.frame.block(d.add(7)) != pw.block {
         block_report(w, &st, d, pw.block);
@@ -2124,6 +2183,7 @@ pub(crate) fn game_injuries(
         // Four weeks or more: a hard moment of his bonds with his coaches.
         if days >= 28 {
             crate::world::folk::bonds::injured(w, inj.id);
+            crate::world::folk::season_mood::hurt(w, inj.id, 1 + days);
         }
         if seat == Some(*team) {
             if w.training.hurt.iter().any(|h| h.id == inj.id && h.until >= back) {
@@ -2330,6 +2390,11 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
     if st.tier == Tier::High {
         return hs_practice(w, d, what, hurt);
     }
+    // A pro club's is one too, with the players who can call the union and
+    // the practice film the league can ask for (lane IF8).
+    if st.tier == Tier::Pro {
+        return pro_practice(w, d, what, hurt);
+    }
     let chance = super::offseason::found_out(st.tier, what.len(), hurt);
     let u = crate::world::season::key_uniform(seed ^ 0xCA5E, d.0 as u64);
     if u >= chance {
@@ -2341,40 +2406,20 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
         );
         return;
     }
-    let how = match (st.tier, (u / chance * 3.0) as u32) {
-        (Tier::Pro, 0) => "a player called the union",
-        (Tier::Pro, 1) => "a video from practice reached the league office",
-        (Tier::College, 0) => "a player's parent called the compliance office",
-        (Tier::College, 1) => "a former graduate assistant told the NCAA",
-        _ => "an assistant who left took it to the league",
+    use crate::world::infractions::{self as inf, Channel, Penalty};
+    let (how, channel) = match (u / chance * 3.0) as u32 {
+        0 => ("a player's parent called the compliance office", Channel::Office),
+        1 => ("a former graduate assistant told the NCAA", Channel::Knower),
+        _ => ("an assistant who left told the NCAA", Channel::Knower),
     };
-    let next_block = match (st.tier, pw.block) {
-        (Tier::Pro, Block::Phase2 | Block::Otas) => Block::Otas,
-        (_, b) => b,
-    };
-    let season = if next_block == pw.block && st.tier == Tier::Pro { st.frame.season + 1 } else { st.frame.season };
-    let before = crate::world::infractions::your_practice_cases(w).count();
+    let season = st.frame.season;
+    let before = inf::your_practice_cases(w).count();
     let (pen, lost) = super::offseason::penalty(st.tier, pw.block, before);
-    w.training.lost.push((next_block, season, lost));
-    {
-        use crate::calendar::infractions::RuleId;
-        use crate::world::infractions::{self as inf, Channel, Penalty};
-        let rule = if st.tier == Tier::Pro { RuleId::NflPracticeLimits } else { RuleId::CountableHours };
-        let channel = match (st.tier, (u / chance * 3.0) as u32) {
-            (Tier::Pro, 1) => Channel::Paper,
-            (Tier::College, 0) => Channel::Office,
-            _ => Channel::Knower,
-        };
-        let penalties = vec![Penalty::Practices { block: next_block, season, lost }];
-        inf::keep_practice(w, rule, d, what.clone(), channel, how.to_string(), pen.clone(), penalties);
-    }
-    let team = match w.seat {
-        Some(s) if s.level == crate::calendar::Level::Nfl => s.nfl_team.map(|t| w.nfl_team_name(t)),
-        Some(s) if s.level == crate::calendar::Level::HighSchool => s.program.map(|h| w.school_name(h).to_string()),
-        Some(s) => s.program.map(|c| w.program_name(c).to_string()),
-        None => None,
-    }
-    .unwrap_or_default();
+    w.training.lost.push((pw.block, season, lost));
+    let rule = crate::calendar::infractions::RuleId::CountableHours;
+    let penalties = vec![Penalty::Practices { block: pw.block, season, lost }];
+    inf::keep_practice(w, rule, d, what.clone(), channel, how.to_string(), pen.clone(), penalties);
+    let team = w.seat_college().map(|c| w.program_name(c).to_string()).unwrap_or_default();
     w.training.note(d, 0, "coordinator", format!("Found out: {how}. {}.", crate::text::upper_first(&pen)));
     w.news.push(crate::world::news::NewsItem {
         date: Some(d),
@@ -2382,10 +2427,7 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
         year: w.year,
         kind: crate::world::news::NewsKind::PracticeCase,
         channel: crate::world::news::Channel::News,
-        program: w
-            .seat
-            .filter(|s| s.level != crate::calendar::Level::Nfl && s.level != crate::calendar::Level::HighSchool)
-            .and_then(|s| s.program),
+        program: w.seat_college(),
         text: format!(
             "{team} broke the practice rules ({}): {pen}.",
             what.first().cloned().unwrap_or_default().trim_end_matches('.')
@@ -2416,6 +2458,29 @@ pub(crate) fn hs_practice(w: &mut World, d: Date, what: Vec<String>, hurt: bool)
     }
 }
 
+/// Your club's week past the CBA's limits, kept as an act: the players who
+/// practised know, the ones who got hurt in it most.
+pub(crate) fn pro_practice(w: &mut World, d: Date, what: Vec<String>, hurt: bool) {
+    use crate::world::infractions::{self as inf, Knower, Org, Part, Party};
+    w.training.note(d, 0, "coordinator", "We went past the rules this week. Nobody has said anything yet.".to_string());
+    let Some(t) = w.seat.and_then(|s| s.nfl_team) else { return };
+    let mut a = inf::Act::new(w, crate::calendar::infractions::RuleId::NflPracticeLimits, Org::Club(t), Party::You);
+    a.date = Some(d);
+    a.head = w.career.as_ref().map(|c| c.coach);
+    a.gained = inf::Gain::Hours;
+    a.what = what;
+    let k = inf::act(w, a);
+    if hurt {
+        let ids: Vec<u32> = w.training.hurt.iter().filter(|x| x.from >= d && x.from < d.add(7)).map(|x| x.id).collect();
+        for id in ids {
+            let knew = &mut w.infractions.acts[k as usize].knew;
+            if !knew.iter().any(|x| x.who == Party::Player(id)) {
+                knew.push(Knower { who: Party::Player(id), part: Part::There });
+            }
+        }
+    }
+}
+
 /// Camp as news (topic 8): at an NFL club or a big program the beat
 /// writers report a backup who keeps winning and a starter losing reps.
 fn camp_news(w: &mut World, st: &SeatTeam, d: Date, log: &WeekLog, roles: &HashMap<usize, Role>) {
@@ -2437,7 +2502,7 @@ fn camp_news(w: &mut World, st: &SeatTeam, d: Date, log: &WeekLog, roles: &HashM
         .find(|(id, g)| *g <= 50 && by_id.get(id).is_some_and(|i| roles.get(i) == Some(&Role::Starter)));
     let team = match st.tier {
         Tier::Pro => w.seat.and_then(|s| s.nfl_team).map(|t| w.nfl_team_name(t)),
-        _ => w.seat.and_then(|s| s.program).map(|c| w.program_name(c).to_string()),
+        _ => w.seat_college().map(|c| w.program_name(c).to_string()),
     }
     .unwrap_or_default();
     let mut lines = Vec::new();
@@ -2465,7 +2530,7 @@ fn camp_news(w: &mut World, st: &SeatTeam, d: Date, log: &WeekLog, roles: &HashM
                 year: w.year,
                 kind: crate::world::news::NewsKind::Camp,
                 channel: crate::world::news::Channel::News,
-                program: w.seat.filter(|s| s.level != crate::calendar::Level::Nfl).and_then(|s| s.program),
+                program: w.seat_college(),
                 text,
                 refs: Vec::new(),
             }
@@ -2708,7 +2773,7 @@ fn practice_injuries(
     let seat = w.seat.as_ref();
     // With the sports scientists' (support departments, question 5).
     let guard = match st.tier {
-        Tier::College => seat.and_then(|s| s.program).map_or(1.0, |c| {
+        Tier::College => seat.and_then(|s| s.college()).map_or(1.0, |c| {
             let lab = w.programs[c].campus.level(crate::world::capital::rooms::Room::SportsScience);
             crate::world::departments::game_guard(w, crate::world::people::Who::Prog(c), lab)
         }),
@@ -3007,7 +3072,7 @@ impl World {
     /// Your college team kept for the season takes your latest depth
     /// chart, packages and plan (after you change them).
     pub fn refresh_seat_team(&mut self) {
-        let Some(c) = self.seat.filter(|s| s.level == Cal::College).and_then(|s| s.program) else { return };
+        let Some(c) = self.seat_college() else { return };
         // The interim's games are his staff's (the Jan 1 start).
         if self.seat_interim().is_some() {
             return;

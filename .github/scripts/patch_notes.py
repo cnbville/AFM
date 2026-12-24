@@ -321,12 +321,24 @@ def pr_number(subject):
     return int(m.group(1)) if m else None
 
 
+def merged_together(h):
+    """The pull requests inside a merge group (Cain 2026-12-23: finished PRs are checked and
+    merged 5 to 8 at a time): each was merged into the group's branch with GitHub's own
+    subject, "Merge pull request #N from ...". Empty for every other commit."""
+    out = sh("git", "log", "--first-parent", "--reverse", "--format=%H%x1f%s", f"{h}^1..{h}^2", check=False)
+    pairs = [line.partition("\x1f")[::2] for line in out.splitlines()]
+    return [(sha, subj) for sha, subj in pairs if subj.startswith("Merge pull request #")]
+
+
 def commits_between(base, sha, pats):
-    """First-parent commits after base up to sha, oldest first, with their changed files."""
+    """First-parent commits after base up to sha, oldest first, with their changed files.
+    A merge group stands as the pull requests in it, so each keeps its own words."""
     out = sh("git", "log", "--first-parent", "--reverse", "--format=%H%x1f%s", f"{base}..{sha}", check=False)
-    res = []
+    res, found = [], []
     for line in out.splitlines():
         h, _, subj = line.partition("\x1f")
+        found += (subj.startswith("Merge pull request #") and merged_together(h)) or [(h, subj)]
+    for h, subj in found:
         if subj.startswith("Patch notes"):
             continue
         files = sh("git", "diff", "--name-only", f"{h}^1", h, check=False).split()

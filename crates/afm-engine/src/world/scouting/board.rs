@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 
 use crate::world::World;
+use crate::world::draft_scale::{DraftScale, pro_spot};
 
 /// The tiers as the war room names them (screens topic 8, confirmed by
 /// Cain on 2026-10-21): tier, name, what it means.
@@ -139,23 +140,16 @@ pub fn seat_grades(w: &World) -> HashMap<u32, f64> {
         return HashMap::new();
     }
     let pool = super::public::prospects(w);
-    let raw: Vec<(crate::positions::Position, f64)> = pool
-        .iter()
-        .filter_map(|&i| w.people[i].cal.draft_read.map(|r| (w.people[i].player.position, r.grade)))
-        .collect();
+    let read = |i: usize| w.people[i].cal.draft_read.map(|r| (pro_spot(&w.people[i]), r.grade));
+    let raw: Vec<(crate::positions::Position, f64)> = pool.iter().filter_map(|&i| read(i)).collect();
     if raw.is_empty() {
         return HashMap::new();
     }
-    let align = crate::level_rating::PositionAligner::for_draft(
-        &raw,
-        crate::world::recruiting::full_draft(w, coming_slots(w).len()),
-    );
-    let mut aligned: Vec<(usize, f64)> = pool
-        .iter()
-        .filter_map(|&i| w.people[i].cal.draft_read.map(|r| (i, align.align(w.people[i].player.position, r.grade))))
-        .collect();
+    let scale = DraftScale::of(w, &raw, coming_slots(w).len());
+    let mut aligned: Vec<(usize, f64)> =
+        pool.iter().filter_map(|&i| read(i).map(|(pos, raw)| (i, scale.grade(pos, raw)))).collect();
     aligned.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    let b = crate::world::pro::scouts::board_for(w, t, &aligned, &align);
+    let b = crate::world::pro::scouts::board_for(w, t, &aligned, &scale.align);
     aligned.iter().map(|&(i, g)| (w.people[i].player.id, b.grade.get(&i).copied().unwrap_or(g))).collect()
 }
 
@@ -185,13 +179,16 @@ pub fn coming_slots(w: &World) -> Vec<(usize, u32)> {
         return l.run.board.clone();
     }
     let year = super::public::draft_year(w);
-    let seed = w.options.seed as u64;
     let order = if year == w.year { crate::world::nfl_year_order(w) } else { None };
-    let base: Vec<usize> = order
-        .unwrap_or_else(|| crate::world::franchise::active_teams_in(w, year))
-        .into_iter()
-        .filter(|&t| crate::world::franchise::active_in(w, t, year))
-        .collect();
+    slots_from(w, order.unwrap_or_else(|| crate::world::franchise::active_teams_in(w, year)))
+}
+
+/// The coming draft's slots with the clubs in this order: this year's
+/// clubs, traded picks to their owners, comp picks.
+pub(crate) fn slots_from(w: &World, order: Vec<usize>) -> Vec<(usize, u32)> {
+    let year = super::public::draft_year(w);
+    let seed = w.options.seed as u64;
+    let base: Vec<usize> = order.into_iter().filter(|&t| crate::world::franchise::active_in(w, t, year)).collect();
     let mut board = crate::world::franchise::draft_board(
         year,
         &base,

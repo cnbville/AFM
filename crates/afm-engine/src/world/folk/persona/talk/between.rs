@@ -116,6 +116,7 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
                 player(w, i, Voice::You, &mut out);
             }
             promises(w, |to| *to == PromiseTo::Player(id), Voice::You, true, &mut out);
+            plans(w, id, Voice::You, &mut out);
             if let Some(d) = w.folk.mine.told_straight.iter().rev().find(|x| x.0 == id).map(|x| x.1) {
                 out.push(format!(
                     "{} the coach told you straight what he could and couldn't promise you",
@@ -133,6 +134,9 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
                 None => {}
             }
             promises(w, |to| *to == PromiseTo::Player(id), Voice::Son, ours, &mut out);
+            if ours {
+                plans(w, id, Voice::Son, &mut out);
+            }
         }
         (Kind::Recruit | Kind::Transfer, Them::Player(id)) => {
             if let Some(i) = folk::person(w, id) {
@@ -633,7 +637,7 @@ fn came_in(w: &World, i: usize, prog: usize, since: Date, v: Voice) -> String {
 /// promises on how you'd use him.
 fn courted(w: &World, i: usize, v: Voice, out: &mut Vec<String>) {
     let p = &w.people[i];
-    let Some(prog) = w.seat.and_then(|s| s.program) else { return };
+    let Some(prog) = w.seat_college() else { return };
     let school = w.program_name(prog).to_string();
     let early = p.cal.early_offers.iter().find(|x| x.0 == prog).map(|x| x.1);
     let offered = early.is_some() || p.cal.offers.contains(&prog);
@@ -845,6 +849,28 @@ fn promises(w: &World, to: impl Fn(&PromiseTo) -> bool, v: Voice, none: bool, ou
     }
 }
 
+/// The plans the coach told him (`folk::plans`), newest first, each with
+/// how it stands: he expects them, short of a promise.
+fn plans(w: &World, id: u32, v: Voice, out: &mut Vec<String>) {
+    use crate::world::folk::plans::{self, End};
+    for x in plans::on_his_mind(w, id) {
+        let stands = match (x.end.map(|e| e.0), plans::state(w, x)) {
+            (Some(End::Done), _) => "and it happened".to_string(),
+            (Some(End::Changed), _) => format!("and later told {} face to face it had changed", v.him()),
+            (Some(_), _) => "and it didn't happen".to_string(),
+            (None, Some(promise::State::OnTrack)) => "and so far it's happening".into(),
+            (None, Some(promise::State::Behind | promise::State::Owed)) => "and so far it isn't happening".into(),
+            (None, _) => "a plan, not a promise".into(),
+        };
+        out.push(format!(
+            "{} the coach told {} his plan, in his words: \"{}\", {stands}",
+            upper_first(&when(w, x.day)),
+            v.him(),
+            crate::world::folk::plain(&x.words)
+        ));
+    }
+}
+
 /// The team meetings your player sat in.
 fn meetings(w: &World, out: &mut Vec<String>) {
     let team = Team::seat(w);
@@ -1016,6 +1042,15 @@ fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
             why.replace(" by you", "").replace("his ", "your ")
         ));
     }
+    if let Some((_, through, why)) =
+        w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today && x.2.starts_with("ruled ineligible"))
+    {
+        out.push(format!(
+            "You are out through {}, no call of the coach's: {}",
+            words::date_words(*through),
+            why.replace("his ", "your ")
+        ));
+    }
     if let Some(d) = w.folk.rushed.iter().rev().find(|x| x.0 == id).map(|x| x.1) {
         out.push(format!("{} the coach brought you back early from your injury", upper_first(&when(w, d))));
     }
@@ -1036,10 +1071,14 @@ fn moods(w: &World, id: u32, out: &mut Vec<String>) {
             (Reason::Talk, false) => "a talk with the coach went badly for you",
             (Reason::PromiseKept, _) => "the coach kept his word to you",
             (Reason::PromiseBroken, _) => "the coach broke a promise to you",
+            (Reason::PlanBroken, _) => "a plan the coach told you about didn't happen",
             (Reason::Discipline, true) => "you thought the coach handled discipline fairly",
             (Reason::Discipline, false) => "you felt the coach treated you unfairly over discipline",
             (Reason::Praise, _) => "the coach praised you in public",
             (Reason::Benched, _) => "the coach benched you",
+            (Reason::JobWon, _) => "you won a bigger role",
+            (Reason::LongInjury, _) => "you went down with a long injury",
+            (Reason::SeasonOver, _) => "an injury ended your season",
             (Reason::TeamTalk, true) => "the coach's team talk got to you",
             (Reason::TeamTalk, false) => "you didn't buy the coach's team talk",
             (Reason::FirstMeeting, true) => "the coach's first team meeting got to you",

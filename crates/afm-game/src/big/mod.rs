@@ -118,6 +118,7 @@ pub const TABLE: &[Big] = &[
     big("tf_night", Kind::Roster, said::tf_night),
     big("fo_sign_squad", Kind::Roster, said::fo_sign_squad),
     big("fo_sign_up", Kind::Roster, said::fo_sign_up),
+    big("fo_to_squad", Kind::Roster, said::fo_to_squad),
     big("ir_place", Kind::Roster, said::ir_place),
     big("ir_back", Kind::Roster, said::ir_back),
     // The draft rooms.
@@ -216,7 +217,11 @@ pub const TIME_ASKS: &[(&str, TimeAsk)] = &[("finish_day", said::finish_day)];
 /// so it watches them as before; with nothing to say they play at once.
 /// An NIL promise is a plan of its own and asks every time (the table),
 /// with your staff's word in it.
-pub const HEEDS: &[(&str, TimeAsk)] = &[("visit_set", said::visit_set), ("recruit_priority", said::recruit_priority)];
+pub const HEEDS: &[(&str, TimeAsk)] = &[
+    ("visit_set", said::visit_set),
+    ("recruit_priority", said::recruit_priority),
+    ("talk_asking_hand", said::asking_hand),
+];
 
 /// The confirms that land a move asked about on a card of their own (a
 /// talk's action or final answer, `live_talk`).
@@ -252,7 +257,7 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
     let num = |k: &str| args.get(k).and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())));
     let id = num("id").map(|x| x as u32);
     let acts: Vec<Act> = match cmd {
-        "college_cut" | "fo_release" | "plan_cut" => id.map(Act::Cut).into_iter().collect(),
+        "college_cut" | "fo_release" | "fo_to_squad" | "plan_cut" => id.map(Act::Cut).into_iter().collect(),
         // Plans that land later (UI lane L6) warn when you file them: a cut
         // at the cutdown, a waiver claim and a supplemental bid if they land.
         "fo_plan" => said::plan_cuts(w, args)

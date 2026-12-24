@@ -431,11 +431,27 @@ async function frVisit() {
     </div><div class="fm-side">${frCard("Who else is here", v.watchers.length ? v.watchers.map((w) => `<div class="fm-tile">${esc(w)}</div>`).join("") : '<p class="fm-dim">Nobody else from a staff or club today.</p>')}</div></div></div>`;
 }
 
+// Satellite camps (national recruiting NR10): the camps your staff works at
+// other schools' campuses this June, the areas worth one, and the rule
+// book's camp days.
+function frSatellites(s) {
+  if (!s) return "";
+  if (!s.away) return frCard("Satellite camps", '<p class="fm-dim">Your conference keeps its coaches to camps in your state or within 50 miles of campus.</p>');
+  const rows = s.planned.map((x) => `<tr><td>${esc(x.when)}</td><td>${esc(x.host)} <span class="fm-dim">${esc(x.area)}</span></td><td class="fm-dim">${esc(x.men)}</td><td>${x.kids != null ? `${numText(x.kids)} ${x.kids === 1 ? "kid" : "kids"}, ${x.flagged} to look at` : x.ahead && s.head ? frBtn("frsatdrop", { date: x.date }, "Call off") : ""}</td></tr>`).join("");
+  const table = s.planned.length
+    ? stTable('class="fm-tbl"', "<tr><th>Day</th><th>Where</th><th>Your men</th><th></th></tr>", rows, { text: true })
+    : stEmpty("", "No satellite camps this June.");
+  const add = s.head && s.options.length && s.days_left
+    ? `<p class="fm-dim">Worth a day away, by your coordinator's map:</p><div class="fm-acts">${s.options.map((o) => frBtn("frsatadd", { area: o.area }, `${esc(o.name)} · ${esc(o.host)}`)).join("")}</div>`
+    : "";
+  return frCard("Satellite camps", `<p class="fm-dim">Your men work a camp at another school's campus, where your own camp doesn't reach. Every camper is measured and timed. The rule book gives you ${s.days} camp days in June and July, your own camps included: ${s.days_left} left.</p>${table}${add}${s.head ? "" : '<p class="fm-dim">Where the staff works camps is your head coach\'s call.</p>'}`);
+}
+
 async function frCamp() {
   const c = await api("camp");
   title("Your camp");
   if (!c.open) {
-    return `<div class="pad sl fm"><header class="fm-head"><div><div class="st-label">Film room · camp</div><h1 class="fm-h1">Your one-day camp</h1><p class="fm-sub">${c.camp_day ? "The campers are checking in." : `You run the camps on the second and third Saturdays in June.${c.staff_days.length ? ` So many kids signed up that your staff runs ${c.staff_days.length === 1 ? "another" : `${c.staff_days.length} more`}: ${esc(c.staff_days.join("; "))}.` : ""}`}</p></div></header>${c.camp_day ? frCard("Open the gates", frBtn("frcampopen", {}, "Start camp", "primary")) : ""}</div>`;
+    return `<div class="pad sl fm"><header class="fm-head"><div><div class="st-label">Film room · camp</div><h1 class="fm-h1">Your one-day camp</h1><p class="fm-sub">${c.camp_day ? "The campers are checking in." : `You run the camps on the second and third Saturdays in June.${c.staff_days.length ? ` So many kids signed up that your staff runs ${c.staff_days.length === 1 ? "another" : `${c.staff_days.length} more`}: ${esc(c.staff_days.join("; "))}.` : ""}`}</p></div></header>${c.camp_day ? frCard("Open the gates", frBtn("frcampopen", {}, "Start camp", "primary")) : ""}${frSatellites(c.satellites)}</div>`;
   }
   const groups = stSwitch('aria-label="Your group"', c.groups.map((g, k) => [k, esc(g)]), c.group, (k) => `data-act="frcampcoach" data-g="${k}"`);
   const campers = `${stTable('class="fm-tbl"', `<tr><th>Camper</th><th>School</th><th></th></tr>`, `${c.campers.map((p) => `<tr><td>${frWho(p.id, p.name)} <span class="fm-dim">${esc(p.pos)}</span></td><td class="fm-dim">${esc(p.meta)}</td><td>${p.offered || c.offered.includes(p.id) ? '<span class="fm-gold">Offered</span>' : frBtn("frcampoffer", { id: p.id }, "Offer on the spot")}</td></tr>`).join("")}`, { text: true })}`;
@@ -517,6 +533,8 @@ Object.assign(CORE_MORE, {
   frcampcoach: (el) => frDo(el, "camp_coach", { group: Number(el.dataset.g) }),
   frcampoffer: (el) => frDo(el, "camp_offer", { id: Number(el.dataset.id) }),
   frcampclose: (el) => frDo(el, "camp_close", {}, () => go("film", {})),
+  frsatadd: (el) => frDo(el, "camp_satellite_add", { area: Number(el.dataset.area) }),
+  frsatdrop: (el) => frDo(el, "camp_satellite_drop", { date: Number(el.dataset.date) }),
   frtcamp: (el) => {
     const s = (el.closest(".fm-item") || document).querySelector('[data-fr="tcamp"]');
     return frDo(el, "team_camp", { program: Number(s && s.value) });

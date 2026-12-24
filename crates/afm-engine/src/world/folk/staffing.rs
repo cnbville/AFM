@@ -514,7 +514,7 @@ pub fn owed_in(w: &World, c: usize, year: i32) -> f64 {
 /// Whether coach `c` works for you: one of your assistants or a junior man
 /// on your staff.
 pub fn on_your_staff(w: &World, c: usize) -> bool {
-    let Some(team) = Team::seat(w) else { return false };
+    let Some(team) = Team::run(w) else { return false };
     w.coaches
         .get(c)
         .and_then(|x| x.job)
@@ -572,6 +572,7 @@ pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
             talks::mood_event(w, id, Reason::CoachLetGo, d);
         }
     }
+    super::plans::coach_let_go(w, c);
     crate::world::staff::leave(w, c, why);
     w.folk.staff.deals.retain(|d| d.coach != c);
     if owed > 0.0 {
@@ -734,7 +735,7 @@ pub fn now_words(w: &World, c: usize) -> String {
 /// know.
 pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
     let empty = Search { list: Vec::new(), total: 0, page: 0, pages: 0 };
-    let Some(team) = Team::seat(w) else { return empty };
+    let Some(team) = Team::run(w) else { return empty };
     let emp = team.employer();
     let you = w.career.as_ref().map(|c| c.coach);
     let x = super::coach_look::Ctx::new(w);
@@ -863,7 +864,7 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
 
 /// The open jobs on your staff.
 pub fn openings(w: &World) -> Vec<Role> {
-    let Some(team) = Team::seat(w) else { return Vec::new() };
+    let Some(team) = Team::run(w) else { return Vec::new() };
     match team {
         Team::College(p) => {
             let prog = &w.programs[p];
@@ -897,7 +898,7 @@ pub fn openings(w: &World) -> Vec<Role> {
 
 /// Opens an interview with a candidate (a talk, topic 11).
 pub fn start_interview(w: &mut World, c: usize, role: Role) -> Result<u32, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
+    let team = Team::to_run(w, "Interviewing a coach for the staff")?;
     if w.coaches.get(c).is_none() {
         return Err("No such coach.".into());
     }
@@ -1164,6 +1165,7 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
 
 /// Gives an assistant a raise (keeps a promise of one).
 pub fn raise(w: &mut World, c: usize, share: f64) -> Result<String, String> {
+    Team::to_run(w, "Staff pay")?;
     if w.folk.staff.deal(c).is_none() && my_junior(w, c) {
         return raise_junior(w, c, share);
     }
@@ -1179,6 +1181,7 @@ pub fn raise(w: &mut World, c: usize, share: f64) -> Result<String, String> {
 /// that was on the line (leverage lane LV1, `leverage::Leverage::floor`).
 /// Only his pay changes.
 pub fn cut(w: &mut World, c: usize, salary: f64) -> Result<String, String> {
+    Team::to_run(w, "Staff pay")?;
     let d = w.folk.staff.deals.iter_mut().find(|d| d.coach == c).ok_or("He has no deal with you.")?;
     if salary >= d.salary || salary <= 0.0 {
         return Err("That isn't a pay cut.".into());
@@ -1205,7 +1208,7 @@ fn raise_junior(w: &mut World, c: usize, share: f64) -> Result<String, String> {
 
 /// Opens the conversation when you let a coach go.
 pub fn start_firing(w: &mut World, c: usize) -> Result<u32, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
+    let team = Team::to_run(w, "Letting a coach go")?;
     if !on_your_staff(w, c) {
         return Err("He isn't on your staff.".into());
     }
@@ -1315,7 +1318,7 @@ fn firing_answer(w: &mut World, s: &mut Scene, code: u32) {
 // Proposals from your staff (topic 10: they disagree, and bring you ideas).
 
 fn proposals_week(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     if w.folk.scenes.iter().any(|s| s.kind == Kind::Proposal && s.date.days_to(d) < 10) {
         return;
     }
@@ -1372,8 +1375,136 @@ fn proposals_week(w: &mut World, d: Date) {
     }
 }
 
+/// The late season's two questions, on the Wednesday of a game week (your
+/// NFL club, when you are its head coach): whether to rest your men with
+/// nothing left to gain (`Scene::c` 4), and, out of the race, whether the
+/// young quarterback gets a look (5). Asked once a season each; until you
+/// answer, everyone plays.
+pub(crate) fn late_season(w: &mut World, d: Date) {
+    use crate::world::rest;
+    let Some((Level::Nfl, t)) = w.seat_team() else { return };
+    if !w.seat_head() || w.seat_interim().is_some() {
+        return;
+    }
+    let asked =
+        |w: &World, c| w.folk.scenes.iter().any(|s| s.kind == Kind::Proposal && s.c == c && s.date.days_to(d) < 200);
+    let mut s = Scene::new(Kind::Proposal, d, String::new());
+    s.stops = false;
+    s.team = Some(Team::Nfl(t));
+    s.place = "The staff room".into();
+    if let Some(a) = rest::advice(w)
+        && !asked(w, 4)
+        && let Some(c) = a.by
+    {
+        s.title = "Who plays in the last game".into();
+        s.a = c as u64;
+        s.c = 4;
+        scene::add(w, s);
+        return;
+    }
+    if rest::race(w, t).is_some_and(|r| r.done())
+        && !asked(w, 5)
+        && let Some((vet, young)) = rest::young_qb(w, t)
+        && let Some(c) = w.nfl[t].oc
+    {
+        s.title = format!("{} wants a look at {}", w.coaches[c].name, w.people[young].name);
+        s.a = c as u64;
+        s.b = (w.people[young].player.id as u64) << 32 | w.people[vet].player.id as u64;
+        s.c = 5;
+        scene::add(w, s);
+    }
+}
+
+/// "Rest them or play it out": what the last game can still change, who
+/// your coordinator would hold back and what he would do himself.
+fn rest_open(w: &mut World, s: &mut Scene) {
+    let Some(a) = crate::world::rest::advice(w) else {
+        s.end();
+        return;
+    };
+    let c = s.a as usize;
+    s.who.push(Who::Coach(c));
+    let name = |id: u32| super::person(w, id).map(|i| player_link(w, i));
+    let sit: Vec<String> = a.men.iter().filter(|m| m.1 == 0).filter_map(|m| name(m.0)).collect();
+    let few: Vec<String> = a.men.iter().filter(|m| m.1 > 0).filter_map(|m| name(m.0)).collect();
+    let mut list = Vec::new();
+    if !sit.is_empty() {
+        list.push(format!("Out: {}.", super::claims::words::list(&sit)));
+    }
+    if !few.is_empty() {
+        list.push(format!("A series or two, then out: {}.", super::claims::words::list(&few)));
+    }
+    s.narrate(format!("{} has the last game's depth chart on the table, with names crossed out.", coach_link(w, c)));
+    s.narrate(list.join(" "));
+    let race = crate::text::upper_first(&a.race.words());
+    let line = if a.rest {
+        format!("{race}. I'd hold these men back. Nobody gets hurt in a game that changes nothing.")
+    } else {
+        format!("{race}. These are the men we could hold back, but I'd play them. I don't want us cold when it counts.")
+    };
+    s.them(&w.coaches[c].name.clone(), line, None);
+    s.pick(
+        80,
+        "Rest them",
+        "Listen",
+        "calm",
+        "The men on his list sit or play a series or two. The week's plan has each man's snaps.",
+    );
+    s.pick(
+        81,
+        "Everyone on the list plays a series or two",
+        "Give something",
+        "calm",
+        "They start, stay warm and come out. A short day can still get a man hurt.",
+    );
+    s.pick(82, "We play to win", "Tell it straight", "firm", "Everyone plays as usual.");
+}
+
 fn proposal_open(w: &mut World, s: &mut Scene) {
     match s.c {
+        4 => rest_open(w, s),
+        5 => {
+            let c = s.a as usize;
+            let (y, s0) = ((s.b >> 32) as u32, (s.b & 0xFFFF_FFFF) as u32);
+            let (Some(yi), Some(si)) = (super::person(w, y), super::person(w, s0)) else {
+                s.end();
+                return;
+            };
+            s.who.push(Who::Coach(c));
+            s.who.push(Who::Player(y));
+            s.who.push(Who::Player(s0));
+            let (young, vet) = (player_link(w, yi), player_link(w, si));
+            let starts = w.people[yi].pro.as_ref().map_or(0, |p| p.seasons.iter().map(|r| r.starts).sum::<u32>());
+            let from = match w.people[yi].pro.as_ref().and_then(|p| p.draft) {
+                Some(d) => format!("our league took him in round {}", d.1),
+                None => "nobody drafted him".to_string(),
+            };
+            let seen = match starts {
+                0 => "has never started a game for us or anyone".to_string(),
+                1 => "has started one game".to_string(),
+                n => format!("has started {n} games"),
+            };
+            s.narrate(format!("{} brings up the quarterbacks. {young} {seen}; {from}.", coach_link(w, c)));
+            let race = crate::text::upper_first(
+                &w.seat_team().and_then(|(_, t)| crate::world::rest::race(w, t)).unwrap_or_default().words(),
+            );
+            let short = |i: usize| w.people[i].name.clone();
+            let line = format!(
+                "{race}. We know what {} is. I'd give {} the games that are left and find out what we have.",
+                short(si),
+                short(yi)
+            );
+            s.them(&w.coaches[c].name.clone(), line, None);
+            let _ = vet;
+            s.pick(
+                75,
+                format!("Do it: start {}", short(yi)),
+                "Give something",
+                "firm",
+                "Your depth chart changes. The young player lifts; the veteran stews.",
+            );
+            s.pick(77, "No. The veteran earned it.", "Tell it straight", "calm", "The veteran keeps the job.");
+        }
         1 => {
             let c = s.a as usize;
             let (y, s0) = ((s.b >> 32) as u32, (s.b & 0xFFFF_FFFF) as u32);
@@ -1487,6 +1618,28 @@ fn proposal_answer(w: &mut World, s: &mut Scene, code: u32) {
             w.folk.mine.nudge(coach_key(s.a as usize), -0.04);
             s.outcome.push("You overruled him. The veteran keeps the job.".into());
         }
+        80..=82 => {
+            let c = s.a as usize;
+            let Some(a) = crate::world::rest::advice(w) else {
+                s.outcome.push("The game is past: nothing left to decide.".into());
+                s.end();
+                return;
+            };
+            let men: Vec<(u32, u16)> = match code {
+                80 => a.men,
+                81 => a.men.into_iter().map(|m| (m.0, m.1.clamp(crate::world::rest::SERIES, 20))).collect(),
+                _ => Vec::new(),
+            };
+            let n = men.len();
+            w.folk.mine.nudge(coach_key(c), if a.rest == (code != 82) { 0.02 } else { 0.0 });
+            crate::world::plans::week_mut(w).rest = men;
+            crate::world::rest::changed(w);
+            s.outcome.push(match code {
+                82 => "Everyone plays.".into(),
+                80 => format!("{n} men are held back. Change any of them in the week's plan."),
+                _ => format!("{n} men play a series or two and come out. Change any of them in the week's plan."),
+            });
+        }
         78 => {
             let id = s.b as u32;
             let until = s.team.map_or(w.today.add(7), |t| {
@@ -1547,6 +1700,18 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     }
 }
 
+/// Your men who would only sign for a year (people gap 7), each with why.
+fn one_year_words(w: &mut World, d: Date, short: &[usize]) {
+    let you = w.career.as_ref().filter(|_| w.seat_head()).map(|k| k.coach);
+    for &c in short.iter().filter(|_| you.is_some()) {
+        let name = w.coaches[c].name.clone();
+        let text = format!(
+            "{name}'s deal ran out and he only signed for one more year. He wants to see that he can trust your word before he ties himself to you for longer."
+        );
+        super::post_mine_about(w, d, Loudness::Medium, false, "people: staff", &text, Some(c), None);
+    }
+}
+
 /// The staff's year and week: deals renewed each February, new hires get
 /// deals, AI high school staffs turn over, proposals reach you.
 pub(crate) fn day(w: &mut World, d: Date) {
@@ -1559,25 +1724,12 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if d == w.dates.signing_day && w.folk.staff.renewed < w.year {
         w.folk.staff.renewed = w.year;
         let year = w.year;
-        // A deal that ran out is signed again for its usual length.
-        let lengths: Vec<i32> = w
-            .folk
-            .staff
-            .deals
-            .iter()
-            .map(|dl| {
-                w.coaches
-                    .get(dl.coach)
-                    .and_then(|co| co.job)
-                    .map_or(1, |j| deal_terms(w, dl.coach, j.employer, j.role).0)
-            })
-            .collect();
         // The new pay (realism audit item 6): the world's assistants re-sign
         // at their market read when it says more than a 3% raise, never
         // past what their employer can pay; your own staff's deals are
         // yours to redo and take the 3%.
         crate::world::staff::pay::refresh(w);
-        let mine = Team::seat(w).map(|t| t.employer());
+        let mine = Team::run(w).map(|t| t.employer());
         let pays: Vec<f64> = w
             .folk
             .staff
@@ -1594,12 +1746,29 @@ pub(crate) fn day(w: &mut World, d: Date) {
                 }
             })
             .collect();
+        // A deal that ran out is signed again for its usual length, or for
+        // one year by a man who doesn't trust his head coach enough to tie
+        // himself to him (people gap 7).
+        let mut short: Vec<usize> = Vec::new();
+        let mut lengths: Vec<i32> = Vec::with_capacity(pays.len());
+        for (dl, pay) in w.folk.staff.deals.iter().zip(&pays) {
+            let job = w.coaches.get(dl.coach).and_then(|co| co.job);
+            let usual = job.map_or(1, |j| deal_terms(w, dl.coach, j.employer, j.role).0);
+            let signs = dl.through >= year
+                || usual <= 1
+                || crate::world::staff::trust::signs(w, dl.coach, pay / dl.salary.max(1.0));
+            if !signs && job.is_some_and(|j| Some(j.employer) == mine) {
+                short.push(dl.coach);
+            }
+            lengths.push(if signs { usual } else { 1 });
+        }
         for ((dl, years), pay) in w.folk.staff.deals.iter_mut().zip(lengths).zip(pays) {
             if dl.through < year {
                 dl.through = year + years - 1;
                 dl.salary = pay.round();
             }
         }
+        one_year_words(w, d, &short);
         // High school staffs turn over (about one school in seven a year).
         let n = w.high_schools.len();
         for h in 0..n {

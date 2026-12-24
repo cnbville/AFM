@@ -230,6 +230,14 @@ impl Job {
     pub fn season_no(&self, season: i32) -> i32 {
         (season - self.first_season() + 1).max(1)
     }
+
+    /// The seasons he has coached in the job, for the screens. `shown` is the
+    /// newest season with a game played at his level (`World::season_shown`):
+    /// the football year turns in February, so from then to the first game
+    /// `World::year` is a season he hasn't coached yet.
+    pub fn seasons_coached(&self, shown: i32) -> i32 {
+        (shown - self.first_season() + 1).max(0)
+    }
 }
 
 /// A junior post (C36): the first rung below the coaching staff, held by
@@ -408,6 +416,9 @@ pub struct Work {
     /// life lane CL7); unset for everyone else (yours is your life's,
     /// `you.rs`).
     pub strain: crate::world::folk::coach_life::Strain,
+    /// An AI head coach's own play calling in the job he holds: the side he
+    /// calls himself, if any (`staff::calls`).
+    pub calls: super::staff::calls::Calls,
 }
 
 impl Default for Work {
@@ -428,6 +439,7 @@ impl Default for Work {
             freedom_norm: 0.0,
             yours: None,
             strain: Default::default(),
+            calls: Default::default(),
         }
     }
 }
@@ -673,6 +685,7 @@ pub fn generate_coach_as(
             freedom_norm: 0.0,
             yours: None,
             strain: Default::default(),
+            calls: Default::default(),
         })),
     }
 }

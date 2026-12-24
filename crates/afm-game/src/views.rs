@@ -727,8 +727,8 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
     if let Some(e) = p.cal.portal {
         return portal_words(e, w.today);
     }
-    if p.cal.trouble {
-        return "Suspended".into();
+    if let Some(s) = afm_engine::world::folk::offfield::status(w, p.player.id) {
+        return s;
     }
     if p.cal.academic_sit {
         return "Academically ineligible".into();
@@ -748,6 +748,13 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
         || (p.stage == Stage::HighSchool && p.last_role == Some(afm_engine::player::PlayingTime::Redshirt))
     {
         return "Sitting out (transfer)".into();
+    }
+    // The game's own answer for the rest (a team rule, a grades rule, a
+    // cut, an opt-out, the postseason after a failed fall term).
+    if hurt.is_none()
+        && let Some(o) = person_index(w, p.player.id).and_then(|i| afm_engine::world::availability::out(w, i))
+    {
+        return afm_engine::text::upper_first(&o.why);
     }
     hurt.unwrap_or_default()
 }
@@ -931,6 +938,8 @@ pub fn status(w: &World) -> Value {
         "ground_leads": crate::lane_leads::open_count(w),
         "ground_courted": crate::lane_groundstaff::courted_count(w),
         "compliance": crate::lane_compliance::waiting_count(w),
+        // Your planned cuts, for the mark beside his name in your lists.
+        "planned_cuts": crate::lane_planned::cut_marks(w),
         // The interim coaching your team's last games (the Jan 1 start).
         "interim": interim(w),
     })
@@ -1625,8 +1634,7 @@ pub(crate) fn yours_test(w: &World) -> impl Fn(&afm_engine::calendar::Event) -> 
     let names = hs_names(w);
     move |e| {
         seat.is_some_and(|s| {
-            (s.level == CalLevel::College && e.program.is_some() && e.program == s.program)
-                || (e.nfl_team.is_some() && e.nfl_team == s.nfl_team)
+            (e.program.is_some() && e.program == s.college()) || (e.nfl_team.is_some() && e.nfl_team == s.nfl_team)
         }) || about_us(&names, e)
             || matches!(e.rule, "Your school" | "Your career")
     }
@@ -2488,7 +2496,7 @@ pub fn standings(w: &World, args: &Value) -> Value {
         .filter(|p| p.conference == conf && div.is_none_or(|d| p.division == d))
         .map(|p| p.id)
         .collect();
-    let teams = w.college_conference_table(&ids, false);
+    let tables = w.college_standings(&ids, false);
     let mut confs: Vec<String> = w
         .programs
         .iter()
@@ -2499,11 +2507,28 @@ pub fn standings(w: &World, args: &Value) -> Value {
     confs.dedup();
     json!({
         "conferences": confs,
-        "groups": [{ "name": w.conference_name(&conf), "teams": teams.iter().map(|(p, r)| json!({
-            "team": team_brief(w, TeamRef::College(*p)),
-            "cw": r.conf_wins, "cl": r.conf_losses, "w": r.wins, "l": r.losses, "champ": r.conf_title,
-        })).collect::<Vec<_>>() }],
+        "conference": w.conference_name(&conf),
+        "groups": tables.iter().map(|s| json!({
+            "name": s.name,
+            "note": title_race(s, tables.len()),
+            "teams": s.teams.iter().map(|&p| {
+                let r = w.college_record(p);
+                json!({
+                    "team": team_brief(w, TeamRef::College(p)),
+                    "cw": r.conf_wins, "cl": r.conf_losses, "w": r.wins, "l": r.losses, "champ": r.conf_title,
+                })
+            }).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
     })
+}
+
+/// How a college league's standings fill its title race, in a line.
+pub(crate) fn title_race(s: &afm_engine::world::league_rules::Standing, tables: usize) -> &'static str {
+    match (s.finalists, tables) {
+        (0, _) => "no title game, the best record wins it",
+        (_, 2..) => "first place plays for the title",
+        _ => "the top two play for the title",
+    }
 }
 
 /// A coach's standing in words as your seat reads him, by his place among
@@ -2548,6 +2573,19 @@ pub(crate) fn job_record(w: &World, c: usize) -> String {
     if j.first_season() < kept_from { format!("{wn}-{l} (since {kept_from})") } else { format!("{wn}-{l}") }
 }
 
+/// Which plays a head coach or coordinator calls, in words: "Offense",
+/// "Defense", "Both sides", or that the head coach calls a coordinator's.
+pub(crate) fn calls_line(w: &World, c: usize) -> Option<&'static str> {
+    let role = w.coaches[c].job?.role;
+    Some(match afm_engine::world::staff::calls::calling(w, c)? {
+        [true, true] => "Both sides",
+        [true, false] => "Offense",
+        [false, true] => "Defense",
+        _ if role == Role::HeadCoach => "Neither",
+        _ => "No, the head coach does",
+    })
+}
+
 pub(crate) fn coach_row(w: &World, places: &mut Places, c: usize, role: &str) -> Value {
     let co = &w.coaches[c];
     json!({
@@ -2559,6 +2597,7 @@ pub(crate) fn coach_row(w: &World, places: &mut Places, c: usize, role: &str) ->
         "renown": name_words(co.name_value()),
         "played": played_words(w, c),
         "came_up": came_up(w, c),
+        "calls": calls_line(w, c),
         "record": job_record(w, c),
         "since": co.job.map(|j| j.first_season()),
         "ex_pro": co.ex_pro,
@@ -2664,7 +2703,9 @@ pub fn coach(w: &World, c: usize) -> Result<Value, String> {
         let team = employer_brief(w, j.employer);
         let name = employer_name(w, j.employer);
         let record = (j.role == Role::HeadCoach).then(|| job_record(w, c));
-        json!({ "team": team["ref"], "name": name, "role": j.role.name(), "since": j.first_season(), "record": record })
+        let role = afm_engine::world::front_office::market::title_of(w, c)
+            .map_or_else(String::new, |t| afm_engine::text::lower(&t));
+        json!({ "team": team["ref"], "name": name, "role": role, "since": j.first_season(), "record": record })
     });
     // A graduate assistant, analyst or quality-control coach (C36).
     let job = job.or_else(|| {
@@ -2703,7 +2744,7 @@ pub fn coach(w: &World, c: usize) -> Result<Value, String> {
         "id": c, "name": co.name, "age": co.age_on(w.today), "reputation": place.words(w),
         "standing_among": place.among(w),
         "renown": name_words(co.name_value()), "played": played_words(w, c),
-        "came_up": came_up(w, c), "ex_pro": co.ex_pro, "job": job, "history": history,
+        "came_up": came_up(w, c), "calls": calls_line(w, c), "ex_pro": co.ex_pro, "job": job, "history": history,
         "mentor": mentor, "titles": co.career_titles,
         "you": w.career.as_ref().is_some_and(|k| k.coach == c),
         "she": afm_engine::world::pronoun::coach(w, c).she,

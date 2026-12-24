@@ -235,6 +235,18 @@ pub fn role_title(r: Role) -> String {
     crate::text::upper_first(r.name())
 }
 
+/// Coach `c`'s title in the job he holds: "Interim head coach" for you in the
+/// season you coach as one (`staff::interim`), else his role.
+pub fn title_of(w: &World, c: usize) -> Option<String> {
+    let j = w.coaches.get(c)?.job?;
+    Some(if crate::world::staff::interim::is_interim(w, c) { "Interim head coach".into() } else { role_title(j.role) })
+}
+
+/// Your title in your job: every screen that names your seat reads it.
+pub fn your_title(w: &World) -> Option<String> {
+    title_of(w, me(w)?)
+}
+
 fn post(w: &mut World, d: Date, level: Level, text: String, decision: bool) {
     let mut e = Event::new(
         d,
@@ -782,6 +794,9 @@ pub(crate) fn hired(w: &mut World, e: Employer, r: Role) {
     // A college job comes with the program's recruiting file (minor bug 248),
     // and with the portal open, its staff's portal board (lane J11).
     crate::world::scouting::dept::inherit(w);
+    // An NFL job comes with the club's pro department and its film, and
+    // the coaches' read of the men who played for it (screen gap 10).
+    crate::world::scouting::pro::take_over(w);
     crate::world::scouting::portal_tape::after_load(w);
     let name = employer_name(w, e);
     post(w, today, level_of(e), format!("You start as {} at {name}.", r.name()), false);
@@ -1250,10 +1265,18 @@ impl World {
     pub fn controls(&self, pos: Position) -> bool {
         match self.your_role() {
             None => self.seat_head(),
-            Some(Role::OffensiveCoordinator) => Group::of(pos).offense() && Group::of(pos) != Group::Specialists,
-            Some(Role::DefensiveCoordinator) => !Group::of(pos).offense() && Group::of(pos) != Group::Specialists,
-            Some(Role::PositionCoach(g)) => Group::of(pos) == g,
-            Some(Role::HeadCoach) => true,
+            Some(_) => self.runs_room(Group::of(pos)),
+        }
+    }
+
+    /// Whether a position room is yours to meet and plan for: every room for
+    /// a head coach, a coordinator's side, a position coach's own.
+    pub fn runs_room(&self, g: Group) -> bool {
+        match self.your_role() {
+            None | Some(Role::HeadCoach) => true,
+            Some(Role::OffensiveCoordinator) => g.offense() && g != Group::Specialists,
+            Some(Role::DefensiveCoordinator) => !g.offense() && g != Group::Specialists,
+            Some(Role::PositionCoach(x)) => g == x,
         }
     }
 

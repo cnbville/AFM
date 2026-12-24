@@ -11,6 +11,9 @@
 //! set before the snap, the kick in the air, and the plays the engine
 //! settles without tracking (field goals, extra points, kneels, spikes and
 //! fouls before the snap), drawn from the play log.
+//!
+//! A week of practice is film too (`Film::open_practice`): its charted
+//! snaps played again the same way, your offense against your own defense.
 
 // Frames index men by their slot in several lists at once, as the engine
 // does (`afm-engine`'s own allow).
@@ -23,8 +26,10 @@ use afm_engine::game::geom::WIDTH;
 use afm_engine::game::pose::{Act, BallMode, NONE, Pose};
 use afm_engine::game::sim::Frame;
 use afm_engine::game::stats::{GameStats, KICK_PUNT_FLAG, PlayRecord, PlayType};
-use afm_engine::game::{GameResult, ReplaySetup};
+use afm_engine::game::{GameResult, GameSetup, ReplaySetup};
 use afm_engine::positions::Position;
+use afm_engine::training::practice::{PracticeFilm, line_of, ones_of};
+use afm_engine::training::seat::{PeriodLog, WeekLog};
 use afm_engine::world::World;
 use afm_engine::world::ethnicity::Ethnicity;
 use afm_engine::world::seat::{FilmMark, SeatGame};
@@ -68,7 +73,23 @@ pub struct Film {
     pub names: [String; 2],
     /// The game is still being played (the snaps so far).
     pub live: bool,
+    /// A week of practice: side 0 is the offense and side 1 the defense,
+    /// both yours.
+    pub practice: Option<Practice>,
 }
+
+/// What a week of practice adds to its film.
+pub struct Practice {
+    /// Each snap's unit (0 ones, 1 twos, 2 young), in the plays' order.
+    pub units: Vec<u8>,
+    /// The name painted on the field.
+    pub field: String,
+}
+
+/// A man who worked on both sides of the ball in one week of practice is
+/// drawn as two, one in each jersey: his other self's id carries this bit
+/// (no person's id reaches it).
+pub const OTHER_SIDE: u32 = 1 << 31;
 
 fn mix(mut x: u64) -> u64 {
     x ^= x >> 33;
@@ -139,6 +160,60 @@ impl Film {
         let kept = ReplaySetup::of(&setup, Some(ctl.clone()));
         let (res, _, _) = afm_engine::game::play_game_ctl(&setup, ctl);
         Ok(Film::build(w, kept, res, Some(team.min(1)), l.date, l.level, l.teams, l.names.clone(), true))
+    }
+
+    /// A week of your practices: every charted snap played again from the
+    /// week's seed with frames on, numbered from 1 in the order they ran.
+    pub fn open_practice(w: &World, l: &WeekLog) -> Result<Film, String> {
+        if l.film.is_empty() {
+            return Err("Your staff keeps the film of your last four weeks of practice. This week's is gone.".into());
+        }
+        let kept = PracticeFilm::unpack(&l.film).ok_or("This practice's film could not be read.")?;
+        let reel = kept.play(&l.week, true);
+        // As with a game: shown only when it is the same practice.
+        let same = l.days.iter().flat_map(|d| &d.periods).all(|p| {
+            let plays: Option<Vec<&PlayRecord>> = p.plays.iter().map(|&k| reel.plays.get(k as usize)).collect();
+            plays.is_some_and(|v| line_of(&v) == p.line && ones_of(&v) == p.ones)
+        });
+        if !same {
+            return Err("This practice ran on an earlier version of the match engine, so its film can't be played back. Practices from now on have film.".into());
+        }
+        let mut res = GameResult::default();
+        for (k, (mut r, f)) in reel.plays.into_iter().zip(reel.frames).enumerate() {
+            r.n = k as u32 + 1;
+            if let Some(f) = f {
+                res.frames.push((r.n, f));
+            }
+            res.stats.plays.push(r);
+        }
+        let mut setup = ReplaySetup::of(&GameSetup::new(&kept.team, &kept.team, kept.level, kept.seed), None);
+        setup.kickoff = afm_engine::training::days::seat_practice_start(w, l.monday) as f32 / 60.0;
+        setup.year = l.monday.year();
+        let field = crate::views::mine(w)
+            .map_or(String::new(), |t| crate::views::team_brief(w, t)["name"].as_str().unwrap_or("").to_string());
+        let names = ["Offense".to_string(), "Defense".to_string()];
+        let mut film = Film::build(w, setup, res, None, l.monday, kept.cal, [kept.of; 2], names, false);
+        // Which side he worked on: the one with more of his snaps, and a man
+        // who worked on both has a body on each.
+        let mut snaps: HashMap<u32, [u32; 2]> = HashMap::new();
+        for r in &film.res.stats.plays {
+            for side in 0..2 {
+                for &id in &r.on_field[side] {
+                    snaps.entry(id).or_default()[side] += 1;
+                }
+            }
+        }
+        let mut others = Vec::new();
+        for (&id, b) in &mut film.bodies {
+            let n = snaps.get(&id).copied().unwrap_or_default();
+            b.side = if n[0] == n[1] { numbers::defense(b.pos) } else { (n[1] > n[0]) as usize };
+            if n[0] > 0 && n[1] > 0 {
+                others.push((id | OTHER_SIDE, Body { side: 1 - b.side, ..b.clone() }));
+            }
+        }
+        film.bodies.extend(others);
+        film.practice = Some(Practice { units: reel.units, field });
+        Ok(film)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -213,11 +288,25 @@ impl Film {
             teams,
             names,
             live,
+            practice: None,
         }
     }
 
     pub fn side_of(&self, id: u32) -> Option<usize> {
         self.bodies.get(&id).map(|b| b.side)
+    }
+
+    /// The body drawn for a man on this side: his own, or in a practice his
+    /// other self (`OTHER_SIDE`).
+    fn body_on(&self, id: u32, side: usize) -> u32 {
+        if self.practice.is_some() && self.side_of(id) == Some(1 - side.min(1)) { id | OTHER_SIDE } else { id }
+    }
+
+    /// The bodies of a snap's first frame, slot by slot. A practice's frames
+    /// list its offense first, then its defense.
+    fn lineup(&self, r: &PlayRecord, first: &Frame) -> Vec<u32> {
+        let offense = r.on_field[0].len();
+        first.players.iter().enumerate().map(|(i, p)| self.body_on(p.0, (i >= offense) as usize)).collect()
     }
 
     /// The film's index: the teams, the venue and every play with its tags
@@ -283,10 +372,17 @@ impl Film {
                 } else {
                     format!("{}", r.togo.round().max(1.0))
                 };
-                let wp_after = s.plays.get(i + 1).map_or(if s.score[0] > s.score[1] { 1.0 } else { 0.0 }, |n| {
-                    if n.offense == r.offense { n.wp_before } else { 1.0 - n.wp_before }
-                });
+                // Practice snaps follow no score: nothing swings.
+                let wp_after = if self.practice.is_some() {
+                    r.wp_before
+                } else {
+                    s.plays.get(i + 1).map_or(if s.score[0] > s.score[1] { 1.0 } else { 0.0 }, |n| {
+                        if n.offense == r.offense { n.wp_before } else { 1.0 - n.wp_before }
+                    })
+                };
                 let swing = wp_after - r.wp_before;
+                let on =
+                    [0, 1].map(|side| r.on_field[side].iter().map(|&id| self.body_on(id, side)).collect::<Vec<_>>());
                 json!({
                     "n": r.n,
                     "i": i,
@@ -311,7 +407,7 @@ impl Film {
                     "swing": (swing * 1000.0).round() / 1000.0,
                     "key": key_play(r, swing),
                     "tags": tags(r),
-                    "on": [r.on_field[0].clone(), r.on_field[1].clone()],
+                    "on": on,
                 })
             })
             .collect();
@@ -336,6 +432,28 @@ impl Film {
             "quarters": s.quarters,
             "marks": marks.iter().map(|m| json!({ "play": m.play, "t": m.t, "kind": m.kind, "color": m.color, "pts": m.pts })).collect::<Vec<_>>(),
         })
+    }
+
+    /// One period of a practice week (`p`, with its day and name): the
+    /// index of its snaps alone, each with the unit that ran it.
+    pub fn practice_index(&self, w: &World, p: &PeriodLog, date: Date, title: &str) -> Value {
+        let mut v = self.index(w, None, &[]);
+        let (units, field) = self.practice.as_ref().map_or((&[][..], ""), |x| (&x.units[..], &x.field[..]));
+        if let Some(plays) = v["plays"].as_array_mut() {
+            plays.retain(|x| x["i"].as_u64().is_some_and(|i| p.plays.contains(&(i as u16))));
+            for x in plays {
+                let unit = x["i"].as_u64().and_then(|i| units.get(i as usize)).copied().unwrap_or(0);
+                x["unit"] = json!(["The ones", "The twos", "The young players"][unit.min(2) as usize]);
+            }
+        }
+        v["date"] = json!(crate::views::date_text(date));
+        v["iso"] = json!(afm_engine::calendar::iso(date));
+        v["practice"] = json!({ "title": title });
+        v["teams"][0]["field"] = json!(field);
+        v["venue"]["name"] = json!("Practice");
+        v["venue"]["fill"] = json!(0.0);
+        v["venue"]["attendance"] = json!(0);
+        v
     }
 
     /// One play's film, in the stadium's frame.
@@ -725,7 +843,14 @@ impl Film {
     /// plus, zero and minus, his grade (the share of snaps he won or did
     /// his job on, as coaches count it), and what stood out.
     pub fn grade_sheet(&self) -> Value {
-        let Some(me) = self.mine else { return json!({ "rows": [] }) };
+        self.grade_sheet_of(|_| true)
+    }
+
+    /// The grade sheet of the plays `of` picks by number.
+    pub fn grade_sheet_of(&self, of: impl Fn(u32) -> bool) -> Value {
+        if self.mine.is_none() && self.practice.is_none() {
+            return json!({ "rows": [] });
+        }
         #[derive(Default)]
         struct Row {
             snaps: u32,
@@ -739,7 +864,7 @@ impl Film {
             plays: Vec<u32>,
         }
         let mut rows: HashMap<u32, Row> = HashMap::new();
-        for r in &self.res.stats.plays {
+        for r in self.res.stats.plays.iter().filter(|r| of(r.n)) {
             if matches!(r.kind, PlayType::NoPlay) && r.on_field.iter().all(Vec::is_empty) {
                 continue;
             }
@@ -794,7 +919,8 @@ impl Film {
             Position::CB | Position::S => 6,
             Position::K | Position::P | Position::LS => 7,
         };
-        let mut list: Vec<(u32, Row)> = rows.into_iter().filter(|(id, _)| self.side_of(*id) == Some(me)).collect();
+        let mut list: Vec<(u32, Row)> =
+            rows.into_iter().filter(|(id, _)| self.graded_side(self.side_of(*id))).collect();
         list.sort_by_key(|(id, r)| (self.bodies.get(id).map_or(9, |b| group(b.pos)), std::cmp::Reverse(r.snaps), *id));
         let out: Vec<Value> = list
             .into_iter()
@@ -825,10 +951,16 @@ impl Film {
         json!({ "rows": out })
     }
 
+    /// Whether your position coaches grade this side's men: your team in a
+    /// game, both sides of the ball at practice.
+    fn graded_side(&self, side: Option<usize>) -> bool {
+        side.is_some() && (self.practice.is_some() || side == self.mine)
+    }
+
     /// The set before the snap and the snap itself, then the engine's frames.
     fn snap_clip(&self, r: &PlayRecord, frames: &[Frame]) -> Clip {
         let first = &frames[0];
-        let ids: Vec<u32> = first.players.iter().map(|p| p.0).collect();
+        let ids: Vec<u32> = self.lineup(r, first);
         let snapper = self.team_of_frame(first, r);
         let los = 100.0 - r.yardline_100;
         // The center: the offensive lineman nearest the ball's spot across.
@@ -884,7 +1016,8 @@ impl Film {
     /// Which team sim side 0 is: the man with the ball in the first frame,
     /// else the play's offense.
     fn team_of_frame(&self, first: &Frame, r: &PlayRecord) -> usize {
-        if first.holder != NONE
+        if self.practice.is_none()
+            && first.holder != NONE
             && let Some(p) = first.players.get(first.holder as usize)
             && let Some(s) = self.side_of(p.0)
         {
@@ -1082,7 +1215,11 @@ impl Film {
         // man at each spot.
         let pick = |side: usize, listed: &[u32], want: &[Position]| -> Vec<(u32, Position)> {
             if listed.len() >= 9 {
-                return listed.iter().filter_map(|id| self.bodies.get(id).map(|b| (*id, b.pos))).collect();
+                return listed
+                    .iter()
+                    .map(|&id| self.body_on(id, side))
+                    .filter_map(|id| self.bodies.get(&id).map(|b| (id, b.pos)))
+                    .collect();
             }
             let mut got = Vec::new();
             for &p in want {
@@ -1094,6 +1231,7 @@ impl Film {
                     got.push((pl.id, p));
                 }
             }
+            got.iter_mut().for_each(|g| g.0 = self.body_on(g.0, side));
             got
         };
         use Position::*;
@@ -1464,7 +1602,8 @@ impl Film {
         let flags: Vec<Value> = r
             .penalties
             .iter()
-            .map(|&(kind, _team, id, yds, accepted)| {
+            .map(|&(kind, team, id, yds, accepted)| {
+                let id = self.body_on(id, team);
                 json!({ "id": id, "what": kind.name(), "yards": yds.round(), "accepted": accepted, "t": clip.foul_time(id) })
             })
             .collect();
@@ -1481,10 +1620,10 @@ impl Film {
             "ltg": ltg.filter(|_| scrim).map(|x| r2(to_stadium(x))),
             "series": ltg.filter(|_| scrim && !goal_to_go).map(|x| r2(to_stadium(x - 10.0))),
             "dir": if off_right { 1 } else { -1 },
-            "passer": r.passer,
-            "target": r.target,
-            "carrier": r.carrier,
-            "defender": r.defender,
+            "passer": r.passer.map(|id| self.body_on(id, r.offense)),
+            "target": r.target.map(|id| self.body_on(id, r.offense)),
+            "carrier": r.carrier.map(|id| self.body_on(id, r.offense)),
+            "defender": r.defender.map(|id| self.body_on(id, 1 - r.offense.min(1))),
             "ng": {
                 "ttt": if r.time_to_throw > 0.0 { Some(r2(r.time_to_throw)) } else { None },
                 "sep": if r.target.is_some() { Some(r2(r.separation)) } else { None },
@@ -1505,11 +1644,13 @@ impl Film {
         })
     }
 
-    /// Each of your men's grade on this snap, the way position coaches grade
+    /// Each of your men's grade on this snap (at practice every man's), the way position coaches grade
     /// film the next day: plus or minus on the snap, with what he did on
     /// his assignment, his technique and his effort.
     fn grades(&self, r: &PlayRecord, clip: &Clip) -> Value {
-        let Some(me) = self.mine else { return json!({}) };
+        if self.mine.is_none() && self.practice.is_none() {
+            return json!({});
+        }
         let mut st = GameStats::default();
         st.book(r);
         let mut out = serde_json::Map::new();
@@ -1518,13 +1659,16 @@ impl Film {
                 .get(&id)
                 .map_or(format!("#{id}"), |b| format!("#{} {}", b.num, b.name.split(' ').next_back().unwrap_or("")))
         };
-        let loafs = clip.loafs(self, me);
-        for side_ids in &r.on_field {
+        // At practice the defense runs to the ball; the offense has it.
+        let loafs = clip.loafs(self, self.mine.unwrap_or(1));
+        for (unit, side_ids) in r.on_field.iter().enumerate() {
             for &id in side_ids {
-                if self.side_of(id) != Some(me) {
+                let body = self.body_on(id, unit);
+                let side = self.side_of(body);
+                if !self.graded_side(side) {
                     continue;
                 }
-                let line = st.players[me].get(&id);
+                let line = st.players[side.unwrap_or(0)].get(&id);
                 let mut g = line.map_or(0.0, |l| l.grade_sum);
                 let mut notes: Vec<String> = Vec::new();
                 let mut assignment = 1i8;
@@ -1611,7 +1755,7 @@ impl Film {
                         notes.push(format!("Penalty: {}", kind.name()));
                     }
                 }
-                if loafs.contains(&id) {
+                if loafs.contains(&body) {
                     notes.push("Loaf: didn't run to the ball".into());
                     effort = -1;
                     g -= 0.8;
@@ -1627,7 +1771,7 @@ impl Film {
                     "0"
                 };
                 out.insert(
-                    id.to_string(),
+                    body.to_string(),
                     json!({ "g": r2(g.clamp(-2.0, 2.0)), "mark": mark, "a": assignment, "t": technique, "e": effort, "notes": notes }),
                 );
             }

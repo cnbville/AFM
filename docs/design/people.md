@@ -140,7 +140,7 @@ What each one moves, at every level (sizes in the next part). No trait decides a
 - **Life:** family, homesickness, health and injuries (topic 6).
 - **Noise:** praise and criticism from the media, fans and social media (topic 9), weighted by ego and stability.
 
-The parts add up to his **mood**. Every change carries a dated reason, the way the portal lean already does. Mood drifts back toward his own baseline: stability sets how far it swings and how fast it settles. Proposed, not confirmed: a bad week moves it a little, a lost starting job a lot, and it heals by about a quarter a month without new events.
+The parts add up to his **mood**. Every change carries a dated reason, the way the portal lean already does. Mood drifts back toward his own baseline: stability sets how far it swings and how fast it settles. Proposed, not confirmed: a bad week moves it a little, a lost starting job a lot, and it heals by about a quarter a month without new events. *Built 2026-12-23 for results, the room and a job won or lost (`world/folk/season_mood.rs`); the sizes and one season measured before and after are in `docs/reference/how-it-works/people.md`, "The season".*
 
 **Trust in his coaches.** Separate from mood, each player holds trust (0 to 1) in his head coach and his position coach. It rises with honesty, promises kept, fair playing time, being heard (topic 5) and fair discipline (topic 8), and it falls on the opposite. It also falls when he's told one thing and given another, like being called "the guy" and then benched. Pros' trust in their team becomes this same trust, aimed at the coach and the GM. Instructions are followed more often when trust is high (built).
 

@@ -319,7 +319,7 @@ function sbByPosPlan(x) {
     const spot = x.slots[i] ? ` <small class="muted" title="The man in this row plays ${esc(x.slots[i])}">${esc(x.slots[i])}</small>` : "";
     const num = (i < x.starters ? `<b>${i + 1}</b>` : `<span class="muted">${i + 1}</span>`) + spot;
     const where = r.here ? esc(r.pos) : `<span class="st-pill gold" title="Listed at ${esc(r.pos)}: you planned him here too">${esc(r.pos)}</span>`;
-    return `<tr><td class="l">${num}</td><td class="l">${playerLink(r.id, r.name, "Development")}${sbStar(r)}</td><td class="l">${where}</td><td class="l">${esc(r.class)}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td class="l${r.commit ? "" : " muted"}">${esc(r.status)}</td>
+    return `<tr><td class="l">${num}</td><td class="l">${playerLink(r.id, r.name, "Development")}${sbStar(r)}${pmvMark(r.id)}</td><td class="l">${where}</td><td class="l">${esc(r.class)}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td class="l${r.commit ? "" : " muted"}">${esc(r.status)}</td>
       <td><button class="st-btn small glass" data-act="sbpmove" data-i="${i}" data-d="-1" ${i === 0 || !ctl ? "disabled" : ""}>Up</button> <button class="st-btn small glass" data-act="sbpmove" data-i="${i}" data-d="1" ${i === n - 1 || !ctl ? "disabled" : ""}>Down</button></td></tr>`;
   }).join("");
   const gone = x.gone.length ? `<p class="sub">Gone by fall ${x.fall}: ${x.gone.map((g) => playerLink(g.id, g.name)).join(", ")}.</p>` : "";
@@ -460,7 +460,7 @@ function sbSpotPanel(x, s, k) {
     const ready = i === 0 ? "Starter" : m.ready;
     const drag = s.controls ? ` data-drag="1" data-pid="${m.id}" data-pos="${esc(m.pos)}" data-name="${esc(m.name)}" title="Drag ${esc(m.name)} onto a spot"` : "";
     const cfOn = sbClass();
-    return `<div class="sb-dr ${i === 0 ? "first" : ""} ${s.controls ? "" : "sb-lock"} ${cfOn !== "ALL" ? (m.grp === cfOn ? "sb-cf-hit" : "sb-cf-dim") : ""}"${cellAt(i)}${drag}><span class="sb-di">${i + 1}</span><span class="sb-dn">${playerLink(m.id, m.name, "Development")}${sbStar(m)}${hurt}<small>${clsOf(m)} · <span class="${/Needs|Out|Redshirt/.test(ready) ? "sb-warn" : ""}">${esc(ready)}</span>${m.pos !== s.pos ? ` · plays ${esc(m.pos)}` : ""}</small></span>${range(m.read, null, { p: m.id, k: "ovr" })}${up}</div>`;
+    return `<div class="sb-dr ${i === 0 ? "first" : ""} ${s.controls ? "" : "sb-lock"} ${cfOn !== "ALL" ? (m.grp === cfOn ? "sb-cf-hit" : "sb-cf-dim") : ""}"${cellAt(i)}${drag}><span class="sb-di">${i + 1}</span><span class="sb-dn">${playerLink(m.id, m.name, "Development")}${sbStar(m)}${hurt}<small>${pmvMark(m.id)} ${clsOf(m)} · <span class="${/Needs|Out|Redshirt/.test(ready) ? "sb-warn" : ""}">${esc(ready)}</span>${m.pos !== s.pos ? ` · plays ${esc(m.pos)}` : ""}</small></span>${range(m.read, null, { p: m.id, k: "ovr" })}${up}</div>`;
   }).join("");
   const coach = d && d.coach ? `<div class="sb-coach"><span class="sb-ci">${esc(String(d.coach.name || "?").split(" ").map((w) => w[0]).slice(0, 2).join(""))}</span><div><div class="sb-cn">${d.coach.you ? "You" : coachLink(d.coach.id, d.coach.name || "")}, ${esc(d.coach.title)}</div><p>${esc(d.note)}</p></div></div>` : "";
   return `<span class="sb-bignum" aria-hidden="true">${p.num != null ? p.num : ""}</span>
@@ -471,7 +471,7 @@ function sbSpotPanel(x, s, k) {
     <div class="sb-sec"><span class="sb-lbl">What matters at ${esc(s.pos)}</span>${keys}</div>
     <div class="sb-sec"><span class="sb-lbl">Depth at ${esc(s.slot)}</span>${depth}</div>
     ${coach}
-    <div class="st-actions">${linkTo("player", { id: p.id, tab: "Development" }, "Player page ›")}<button class="st-btn small glass" data-act="pcmp" data-id="${p.id}">Compare</button></div>`;
+    <div class="st-actions">${linkTo("player", { id: p.id, tab: "Development" }, "Player page ›")}<button class="st-btn small glass" data-act="pcmp" data-id="${p.id}">Compare</button>${menuBtn(p.id, p.name)}</div>`;
 }
 
 // ---------- H4 (lane 6): who put him there, and why (board 37) ----------
@@ -486,11 +486,11 @@ function hpWhyHere(x, s, k) {
   if (!w) return "";
   // A planned fall: only who else could play it (nobody put him there yet).
   if (w.plan) {
-    const pa = (w.alts || []).map((m) => `<div class="hp-alt"${s.controls ? ` data-drag="1" data-pid="${m.id}" data-pos="${esc(m.pos)}" data-name="${esc(m.name)}" title="Drag ${esc(m.name)} onto a spot"` : ""}><div>${playerLink(m.id, m.name)}${sbStar(m)}<small>${esc(m.pos)} · ${esc(m.class)}${m.commit ? (m.star ? " · committed" : " · signed") : ""}</small><small>${esc(m.note)}</small></div>${range(m.read, null, { p: m.id, k: "ovr" })}</div>`).join("");
+    const pa = (w.alts || []).map((m) => `<div class="hp-alt"${s.controls ? ` data-drag="1" data-pid="${m.id}" data-pos="${esc(m.pos)}" data-name="${esc(m.name)}" title="Drag ${esc(m.name)} onto a spot"` : ""}><div>${playerLink(m.id, m.name)}${sbStar(m)}${pmvMark(m.id)}<small>${esc(m.pos)} · ${esc(m.class)}${m.commit ? (m.star ? " · committed" : " · signed") : ""}</small><small>${esc(m.note)}</small></div>${range(m.read, null, { p: m.id, k: "ovr" })}</div>`).join("");
     return pa ? `<div class="sb-sec hp-wh"><span class="sb-lbl">${esc(w.else_title)}</span><div class="hp-alts">${pa}</div></div>` : "";
   }
   const why = (w.why || []).map((r) => `<li><span><b>${esc(r.t)}</b>${rich(r.s)}</span></li>`).join("");
-  const alts = (w.alts || []).map((m) => `<div class="hp-alt"${s.controls ? ` data-drag="1" data-pid="${m.id}" data-pos="${esc(m.pos)}" data-name="${esc(m.name)}" title="Drag ${esc(m.name)} onto a spot"` : ""}><div>${playerLink(m.id, m.name)}<small>${esc(m.pos)} · ${esc(m.class)}</small><small class="${m.hurt ? "hurt" : ""}">${esc(m.note)}</small></div>${range(m.read, null, { p: m.id, k: "ovr" })}</div>`).join("");
+  const alts = (w.alts || []).map((m) => `<div class="hp-alt"${s.controls ? ` data-drag="1" data-pid="${m.id}" data-pos="${esc(m.pos)}" data-name="${esc(m.name)}" title="Drag ${esc(m.name)} onto a spot"` : ""}><div>${playerLink(m.id, m.name)}${pmvMark(m.id)}<small>${esc(m.pos)} · ${esc(m.class)}</small><small class="${m.hurt ? "hurt" : ""}">${esc(m.note)}</small></div>${range(m.read, null, { p: m.id, k: "ovr" })}</div>`).join("");
   const reps = (w.practice || []).filter((r) => r.grade).map((r) => `<div class="hp-rep"><span>${playerLink(r.id, r.name)}<small>${esc(r.words)}</small></span><i><u style="width:${Math.max(0, Math.min(100, r.grade))}%"></u></i></div>`).join("");
   const second = s.picks[1];
   const calls = (s.controls && second ? `<button class="st-btn small glass" data-act="sbup" data-k="${k}" data-n="2">Move ${esc(second.last)} up</button>` : "")
@@ -662,9 +662,9 @@ function sbMoney(r) {
 function sbRosterRow(r, on, hits) {
   const hurt = r.health !== "full" ? ` <span class="sb-tag ${r.health === "out" ? "bad" : "warn"}" title="${esc(r.health_why || r.status || "")}">${r.health === "out" ? "Out" : "Limited"}</span>` : "";
   const m = r.money || {};
-  return `<div class="sb-rr ${on ? "on" : ""}" data-act="sbrow" data-id="${r.id}" role="row">
+  return `<div class="sb-rr ${on ? "on" : ""}" data-act="sbrow" data-id="${r.id}" data-prow="${r.id}" role="row">
     <span class="sb-num">${r.num != null ? r.num : ""}</span>
-    <span class="sb-who">${playerLink(r.id, r.name)}${hurt}<small>${hits || ""}${esc(r.pos)} · ${esc(r.ht)}, ${r.wt} · ${esc(r.home)}</small></span>
+    <span class="sb-who">${playerLink(r.id, r.name)}${hurt}<small>${pmvMark(r.id)} ${hits || ""}${esc(r.pos)} · ${esc(r.ht)}, ${r.wt} · ${esc(r.home)}</small></span>
     <span class="sb-yr">${sbPips(r.years)}</span>
     <span class="sb-rd"><b>${r.ovr ? sbMid(r.ovr) : "–"}</b>${range(r.ovr, null, { p: r.id, k: "ovr" })}</span>
     <span>${sbSpark(r.last6 || [])}</span>
@@ -678,12 +678,12 @@ function sbRosterPanel(r, x) {
   const keys = (r.keys || []).map((q, i) => `<div class="sb-kr"><span>${esc(q.label)}</span>${range(q.read, null, { p: r.id, k: r["k" + i + "_key"] })}</div>`).join("");
   const line = r.line ? `<div class="sb-sec"><span class="sb-lbl">${r.line.year === x.season ? "This season" : `${r.line.year} season`}</span><p class="sb-big">${esc(r.line.line)}</p><small class="sb-dim">${r.line.games != null ? sbPlural(r.line.games, "game") : ""} · ${esc(r.line.level || "")}</small></div>` : `<div class="sb-sec"><span class="sb-lbl">This season</span><p class="sb-dim">No games yet.</p></div>`;
   return `<span class="sb-bignum" aria-hidden="true">${r.num != null ? r.num : ""}</span>
-    <div class="sb-ph"><span class="sb-lbl gold">${esc(r.pos)} · ${clsOf(r, r.class_full || r.class)}${r.num != null ? " · #" + r.num : ""}</span><span class="sb-first">${esc(first)}</span><span class="sb-last">${esc(rest.join(" "))}</span><span class="sb-meta">${esc(r.ht)}, ${r.wt} lb · ${esc(r.home)}</span></div>
+    <div class="sb-ph"><span class="sb-lbl gold">${esc(r.pos)} · ${clsOf(r, r.class_full || r.class)}${r.num != null ? " · #" + r.num : ""}</span><span class="sb-first">${esc(first)}</span><span class="sb-last">${esc(rest.join(" "))}</span><span class="sb-meta">${esc(r.ht)}, ${r.wt} lb · ${esc(r.home)}</span>${pmvMark(r.id) ? `<span>${pmvMark(r.id)}</span>` : ""}</div>
     <div class="sb-card"><span class="sb-lbl">Staff read</span><div class="sb-hero2"><b>${r.ovr ? sbMid(r.ovr) : "–"}</b>${range(r.ovr, "his position coach", { p: r.id, k: "ovr" })}</div>${sbBand(r.ovr, null, sbFloor(x.rows.map((q) => (q.ovr ? q.ovr[0] : null))))}</div>
     <div class="sb-sec"><span class="sb-lbl">What matters at ${esc(r.pos)}</span>${keys}</div>
     <div class="sb-cells"><div><span class="sb-lbl">Snaps</span><b>${r.snaps_pct != null ? r.snaps_pct + "%" : "–"}</b></div><div><span class="sb-lbl">${esc(m.label || "Money")}</span><b>${sbMoney(r) || "–"}</b></div><div><span class="sb-lbl">Health</span><b class="${r.health !== "full" ? "sb-warn" : ""}">${r.health === "out" ? "Out" : r.health === "limited" ? "Limited" : "Full"}</b></div><div><span class="sb-lbl">Morale</span><b class="${r.unhappy ? "sb-warn" : ""}">${esc(r.mood)}</b></div></div>
     ${line}
-    <div class="st-actions">${linkTo("player", { id: r.id }, "Player page ›")}${linkTo("player", { id: r.id, tab: "People" }, "Talk", "st-btn small glass")}</div>`;
+    <div class="st-actions">${linkTo("player", { id: r.id }, "Player page ›")}${linkTo("player", { id: r.id, tab: "People" }, "Talk", "st-btn small glass")}${menuBtn(r.id, r.name)}</div>`;
 }
 
 // ---------- drag and drop on the stadium (playtest bugs 12, 14 and 16) ----------

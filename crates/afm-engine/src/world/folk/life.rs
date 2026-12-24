@@ -18,10 +18,12 @@
 //!
 //! Rates no source publishes are Claude's picks (proposed, not confirmed).
 
-use super::scene::{self, Kind, Pick, Scene, Who};
+use super::persona::office::doctor;
+use super::scene::{self, Doc, DocRow, Kind, Pick, Scene, Who};
 use super::talks::{self, Reason};
 use super::{Team, coach_link, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
+use crate::game::sim::InjuryKind;
 use crate::player::{PlayingTime, Trait};
 use crate::world::{Stage, World};
 
@@ -417,24 +419,26 @@ pub fn on_leave(w: &World, c: usize) -> Option<String> {
 // P3: second opinions and medical disputes.
 
 /// A long injury to one of your players: he (or his agent or family) wants
-/// a second opinion, or disputes the timeline (P3). World-wide, the year's
-/// count of second opinions is kept for the league's story.
+/// a second opinion, or disputes the timeline (P3). The scans come in the
+/// days after it happens, so only an injury of `FRESH_DAYS` or less that
+/// keeps him out four weeks or more asks for a ruling, at every level: the
+/// training room's own record of it (`doctor::chart`, `training.healing`).
+/// It used to read only a pro's weeks out, and at a school a major injury
+/// on last season's record near fall camp, long healed or not. World-wide,
+/// the year's count of second opinions is kept for the league's story.
 fn opinions_week(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     let roster = team.roster(w);
     let year = w.year;
     for i in roster {
         let p = &w.people[i];
         let id = p.player.id;
-        let weeks = p.pro.as_ref().map_or(0, |c| c.out_weeks);
-        let college_hurt = p
-            .player
-            .history
-            .last()
-            .is_some_and(|h| h.events.iter().any(|e| matches!(e, crate::player::DevelopmentEvent::MajorInjury)))
-            && p.stage != Stage::Pro
-            && d.days_to(w.dates.fall_camp).abs() < 4;
-        if weeks < 4 && !college_hurt {
+        let fresh = w.training.healing.get(&id).is_some_and(|h| h.back > d && h.from.days_to(d) <= FRESH_DAYS);
+        if !fresh {
+            continue;
+        }
+        let days = doctor::chart(w, i).days;
+        if days < 28 {
             continue;
         }
         if w.folk.scenes.iter().any(|s| s.kind == Kind::SecondOpinion && s.a == id as u64 && s.date.days_to(d) < 120) {
@@ -446,7 +450,7 @@ fn opinions_week(w: &mut World, d: Date) {
         }
         let mut s = Scene::new(Kind::SecondOpinion, d, format!("{}'s injury", p.name));
         s.a = id as u64;
-        s.c = weeks as i64;
+        s.c = days.div_ceil(7) as i64;
         s.stops = false;
         s.team = Some(team);
         s.place = "The training room".into();
@@ -458,6 +462,82 @@ fn opinions_week(w: &mut World, d: Date) {
     }
 }
 
+/// Days after an injury that its scans are still fresh enough for a ruling
+/// on a second opinion. Proposed, not confirmed.
+const FRESH_DAYS: i32 = 14;
+
+/// The specialist's read (P3's sizes, unchanged): a quicker path on
+/// `SPECIALIST_QUICKER` of looks (a week sooner), more than the scans showed
+/// on the next `SPECIALIST_MORE` (two weeks longer), else he agrees.
+const SPECIALIST_QUICKER: f64 = 0.2;
+const SPECIALIST_MORE: f64 = 0.15;
+const SPECIALIST_SOONER_WEEKS: i32 = 1;
+const SPECIALIST_LONGER_WEEKS: i32 = 2;
+
+/// A man rushed back is out this share of the days he has left (P3).
+const RUSH_SHARE: (u32, u32) = (3, 4);
+
+/// The days he is out if rushed back, from the days he has left.
+fn rushed_days(days: u32) -> u32 {
+    (days * RUSH_SHARE.0 / RUSH_SHARE.1).max(1)
+}
+
+/// His time out from today, at every level: a pro's days out
+/// (`ProCareer.out_days`) and a school's training room (`training.hurt`,
+/// which sits him out of practice and games). With `heal` the part itself
+/// heals on the new day (`training.healing`, a specialist's new read);
+/// without it he only plays again sooner, on a part not yet healed, which
+/// goes again more easily (engine gaps item 17). Before, the second opinion
+/// and rushing a man back changed only a pro's days, so at a school neither
+/// moved his return.
+fn set_out(w: &mut World, i: usize, days: u32, heal: bool) {
+    let id = w.people[i].player.id;
+    let today = w.today;
+    let back = today.add(days.max(1) as i32);
+    if let Some(c) = w.people[i].pro.as_mut() {
+        c.out_for(days.max(1));
+    }
+    for h in w.training.hurt.iter_mut().filter(|h| h.id == id && h.until > today && h.kind.is_some()) {
+        h.until = back;
+    }
+    if heal && let Some(h) = w.training.healing.get_mut(&id).filter(|h| h.back > today) {
+        h.back = back;
+    }
+}
+
+/// How likely the part is to go again on the day he plays again `days`
+/// from today, in words: from the training room's own healing record
+/// (`sim::Weak::healing`, engine gaps item 17).
+fn return_risk(w: &World, id: u32, days: u32) -> String {
+    let Some(h) = w.training.healing.get(&id) else { return "no record of the part".into() };
+    let on = w.today.add(days as i32);
+    match crate::game::sim::Weak::healing(h.kind, h.from.0, h.back.0, on.0) {
+        Some(k) if k.rr >= 1.5 => {
+            format!("about {} times as likely to go again as a healed one", (k.rr as f64).round() as u32)
+        }
+        Some(_) => "a little likelier to go again than a healed one".into(),
+        None => "healed sound".into(),
+    }
+}
+
+/// Who starts in his place while he is out: the man the game-day depth
+/// chart (built without him) puts in a starting spot at his position who
+/// wasn't a starter last season. None when he wasn't starting.
+fn in_his_place(w: &World, i: usize) -> Option<String> {
+    let p = &w.people[i];
+    let pos = p.player.position;
+    if p.last_role != Some(PlayingTime::Starter) {
+        return Some(format!("He wasn't starting at {}, so the lineup stays as it is.", pos.name()));
+    }
+    let depth = w.seat_game_depth()?;
+    let ids = &depth.iter().find(|(q, _)| *q == pos)?.1;
+    let n = crate::game::roster::starters(pos).min(ids.len());
+    let top: Vec<usize> = ids[..n].iter().filter(|&&x| x != p.player.id).filter_map(|&x| super::person(w, x)).collect();
+    let next =
+        top.iter().copied().find(|&j| w.people[j].last_role != Some(PlayingTime::Starter)).or(top.last().copied())?;
+    Some(format!("While he is out, {} starts at {}.", player_link(w, next), pos.name()))
+}
+
 fn opinion_open(w: &mut World, s: &mut Scene) {
     let id = s.a as u32;
     let Some(i) = super::person(w, id) else {
@@ -465,44 +545,111 @@ fn opinion_open(w: &mut World, s: &mut Scene) {
         return;
     };
     s.who.push(Who::Player(id));
+    let team = s.team.unwrap_or(Team::College(0));
+    let chart = doctor::chart(w, i);
+    if !chart.hurt() {
+        s.narrate(format!("{} is cleared. There's nothing left to rule on.", player_link(w, i)));
+        s.end();
+        return;
+    }
     let p = &w.people[i];
-    let weeks = s.c;
     let who =
         if p.pro.as_ref().is_some_and(|c| c.agent.is_some()) { "His agent" } else { super::talks::parent_word(w, i) };
-    let team = s.team.unwrap_or(Team::College(0));
     let trainer = super::cast::get(w, super::cast::CastRef::new(team, super::cast::Role::Trainer, 0));
     s.who.push(Who::Cast(trainer.r.token()));
-    let estimate = if weeks > 0 {
-        format!("The team's estimate is {weeks} {}.", super::noun(weeks, "week"))
-    } else {
-        "The team's doctors want him to have the surgery now.".into()
-    };
+    let est = doctor::estimate(w, team, id, chart.days);
+    let rushed = rushed_days(est);
+    let what = chart.kind.map_or("an injury".to_string(), |k| format!("a {}", k.name()));
+    let operate = matches!(chart.kind, Some(InjuryKind::Acl | InjuryKind::Achilles));
+    let plan = if operate { "The team's doctors want to operate now" } else { "The team's doctors have their plan" };
+    let out = |d: u32| crate::game::sim::out_for(d as i32);
+    let on = |d: u32| crate::calendar::date_text(w.today.add(d as i32));
     s.narrate(format!(
-        "{} has the scans. {estimate} {who} wants an outside specialist to look at {} first.",
+        "{} has the scans: {what} for {}, your {}. {plan}: out {}, back about {}. {who} wants an outside specialist to look at it first.",
         trainer.link(),
-        player_link(w, i)
+        player_link(w, i),
+        p.player.position.name(),
+        out(est),
+        on(est),
     ));
+    if let Some(line) = in_his_place(w, i) {
+        s.narrate(line);
+    }
     s.them(&trainer.name, "Our doctors are as good as anyone's. But if it buys his trust, I won't fight it.", None);
+    let sooner = (est as i32 - 7 * SPECIALIST_SOONER_WEEKS).max(1) as u32;
+    let longer = est + 7 * SPECIALIST_LONGER_WEEKS as u32;
+    let plan_risk = return_risk(w, id, chart.days);
+    let rush_risk = return_risk(w, id, rushed_days(chart.days));
+    s.docs.push(Doc {
+        title: "Your call".into(),
+        note: "Time out is the medical staff's estimate. The risk is for the part on the day he plays again.".into(),
+        cols: vec!["Choice".into(), "Out".into(), "Back about".into(), "When he returns".into(), "And".into()],
+        rows: vec![
+            DocRow {
+                pid: None,
+                cells: vec![
+                    "Second opinion".into(),
+                    format!("{}, or {} less or {} more", out(est), out(7), out(14)),
+                    on(est),
+                    plan_risk.clone(),
+                    "His trust in you grows.".into(),
+                ],
+            },
+            DocRow {
+                pid: None,
+                cells: vec![
+                    "Our doctors' plan".into(),
+                    out(est),
+                    on(est),
+                    plan_risk.clone(),
+                    "He and his camp take it as a no.".into(),
+                ],
+            },
+            DocRow {
+                pid: None,
+                cells: vec![
+                    "Back early".into(),
+                    out(rushed),
+                    on(rushed),
+                    rush_risk.clone(),
+                    "Only if the trainer clears it. A second injury keeps him out longer than the first.".into(),
+                ],
+            },
+        ],
+    });
     s.pick(
         700,
         "Support the second opinion",
-        "Praise",
+        "Second opinion",
         "warm",
-        "Trust grows; the plan may change, and he may be out longer or shorter.",
+        &format!(
+            "His trust in you grows. Most often the specialist agrees: out {}. He may see a quicker path ({}) or find more ({}).",
+            out(est),
+            out(sooner),
+            out(longer)
+        ),
     );
     s.pick(
         701,
         "Our doctors make the call",
-        "Tell it straight",
+        "Our doctors' plan",
         "firm",
-        "The team's timeline holds; he and his camp take it as a no.",
+        &format!(
+            "Out {}, back about {}; then the part is {plan_risk}. He and his camp take it as a no.",
+            out(est),
+            on(est)
+        ),
     );
     s.pick(
         702,
         "Ask the trainer to bring him back early",
-        "Challenge",
+        "Back early",
         "fiery",
-        "He's back sooner, with a higher chance of reinjury. A trainer with good judgment pushes back.",
+        &format!(
+            "Out {}, back about {}, on a part {rush_risk}. A trainer with good judgment refuses.",
+            out(rushed),
+            on(rushed)
+        ),
     );
 }
 
@@ -544,19 +691,22 @@ pub(crate) fn second_opinion(w: &mut World, id: u32) -> String {
     let name = w.people[i].name.clone();
     let u = super::roll(w, 0x2A0C, id as u64);
     w.people[i].trust = (w.people[i].trust + 0.08).min(1.0);
-    let change = if u < 0.2 {
-        -1
-    } else if u < 0.35 {
-        2
+    let change = if u < SPECIALIST_QUICKER {
+        -SPECIALIST_SOONER_WEEKS
+    } else if u < SPECIALIST_QUICKER + SPECIALIST_MORE {
+        SPECIALIST_LONGER_WEEKS
     } else {
         0
     };
-    if let Some(c) = w.people[i].pro.as_mut() {
-        c.out_for((c.out_days as i32 + 7 * change).max(1) as u32);
+    let days = doctor::chart(w, i).days;
+    if days > 0 && change != 0 {
+        set_out(w, i, (days as i32 + 7 * change).max(1) as u32, true);
     }
     match change {
-        -1 => format!("The specialist agreed and saw a quicker path: {name} is a week ahead of the first estimate."),
-        2 => format!("The specialist found more than the scans showed: {name} needs another two weeks."),
+        c if c < 0 => {
+            format!("The specialist agreed and saw a quicker path: {name} is a week ahead of the first estimate.")
+        }
+        c if c > 0 => format!("The specialist found more than the scans showed: {name} needs another two weeks."),
         _ => format!("The specialist agreed with your doctors. {name} trusts the plan now."),
     }
 }
@@ -582,8 +732,9 @@ pub(crate) fn rush_back(w: &mut World, team: Team, id: u32) -> (bool, String) {
         w.folk.mine.nudge(trainer.key(), -0.05);
         return (false, format!("{} refused to rush {name}. The timeline holds.", trainer.name));
     }
-    if let Some(c) = w.people[i].pro.as_mut() {
-        c.out_for((c.out_days * 3 / 4).max(1));
+    let days = doctor::chart(w, i).days;
+    if days > 0 {
+        set_out(w, i, rushed_days(days), false);
     }
     w.folk.rushed.push((id, w.today));
     let comp = w.people[i].player.personality.competitiveness;
@@ -598,7 +749,7 @@ pub(crate) fn rush_back(w: &mut World, team: Team, id: u32) -> (bool, String) {
 /// out, a friend kept, a new deal. How hard he pushes reads his ego and his
 /// mood; how much weight it carries reads his standing.
 fn star_week(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     if w.folk.scenes.iter().any(|s| s.kind == Kind::StarPower && s.date.days_to(d) < 45) {
         return;
     }

@@ -177,8 +177,11 @@ fn a_conference_move_never_gives_a_team_more_games_than_its_season() {
         assert!(count[p] <= target, "{} plays {} games, {target} allowed", prog.real_name, count[p]);
     }
     let name = w.programs[ind].real_name.clone();
+    // An odd league (eleven schools at nine games) leaves one a game short.
+    let league = &w.programs[ind].conference;
+    let size = w.programs.iter().filter(|q| q.conference == *league && q.fields_games(season)).count() as u32;
     assert!(
-        conf[ind] >= league_games,
+        conf[ind] + size * league_games % 2 >= league_games,
         "{name} plays {} of its {league_games} league games beside its contracts",
         conf[ind]
     );
@@ -268,6 +271,7 @@ fn a_job_change_keeps_the_season_you_coached() {
         whistle: None,
         mine: None,
         hurt: Vec::new(),
+        rested: Vec::new(),
     });
     let other = (0..w.programs.len()).find(|&q| q != p && w.programs[q].division == Division::FBS).unwrap();
     market::hired(&mut w, Employer::College(other), Role::HeadCoach);

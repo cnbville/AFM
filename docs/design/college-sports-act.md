@@ -20,7 +20,7 @@ Built 2026-12-22 and switched off: it is not signed yet. Every size marked "prop
 ## How the pieces work
 - **Leaving.** A man who has used his free move and would sit keeps 0.4 of his lean toward the portal on the day he reads it, 0.1 when the season he'd sit is his last. The rule stands outside the read's levelling, so the men it holds don't push others out. A starter's pull to a better offer keeps its own size for a man who sits (0.15).
 - **Landing.** Schools bid 0.35 of what they would for a man who plays at once, and no staff takes one who would sit out his last season. Below Division I he plays at once.
-- **The fund.** Football gets 75% of it, as of the cap. A school puts in 10% of what its department earns, up to the limit, so a $100M department has about $7.5M for football and only the richest reach $16.9M. The limit grows with the cap, 4% a year.
+- **The fund.** Football gets 75% of it, as of the cap. A school puts in 10% of what its department earns, up to the limit, so a $100M department has about $7.5M for football and only the richest reach $16.9M. The limit grows with the world's cap (`ncaa::revenue_cap`: the House settlement's resets every three years off the books, 4% between, and any ruling on it), so the law reads the same cap with it off and on.
 - **What the fund does.** A school pays the men it has from the fund first, which frees the rest of its money for anyone. So its bids rise too. What it can't do is give recruits and transfers more than the money outside the fund (`newcomer_budget`; at your desk `Budget::for_new`, with the reason when a number doesn't fit).
 - **2028.** Everything outside the fund fits football's 75% of the cap. Money over it goes into the fund while that has room, and is lost past it. The richest programs' player money falls: a $54M budget becomes about $35M. The Group of 5 and FCS are far under the cap and keep theirs.
 - **The books.** The fund is on the department's revenue sharing line from the first money year that starts under the law.
@@ -29,6 +29,6 @@ Built 2026-12-22 and switched off: it is not signed yet. Every size marked "prop
 1. The signing date, and whether the transfer part starts that day. ESPN and Front Office Sports say at once; some outlets say January 2028.
 2. Whether a move under an exception uses up the free one. No report says so; the game says no.
 3. The NCAA must set portal windows of two to five weeks. The January 2027 window (4 to 13 January) is known, the later ones aren't.
-4. How the fund's limit grows.
+4. How the fund's limit grows. The game grows it with the House cap (above).
 5. How the College Sports Commission will count third-party deals in 2028, and which ones.
 6. The first half-year of the fund. The law opens it at signing for the money year in play; the game pays players on 1 July, so it first pays in July 2027. The January portal and keep offers already read it.

@@ -80,6 +80,7 @@ fn game(w: &mut World, days_ago: i32, score: [i32; 2]) -> usize {
         whistle: None,
         mine: None,
         hurt: Vec::new(),
+        rested: Vec::new(),
     });
     opp
 }
@@ -608,6 +609,7 @@ fn a_young_player_is_pitched_with_the_practice_that_backs_him_or_does_not() {
         worst: Vec::new(),
         battles,
         days: Vec::new(),
+        film: Vec::new(),
     };
     let pitch = |s: &Scene| s.lines.iter().find(|l| l.by == 2).unwrap().text.clone();
     // No one-on-ones: the pitch has nothing to prove with.

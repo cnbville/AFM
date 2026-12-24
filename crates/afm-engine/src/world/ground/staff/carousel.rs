@@ -73,7 +73,7 @@ fn rung(r: Role) -> f64 {
 
 /// What the offer pulls, in prestige points (the build's own reading of
 /// the carousel's parts: the step up, the bigger program, the money, his
-/// mood).
+/// mood, his trust in you).
 fn pull_of(w: &World, prog: usize, man: usize, e: Employer, r: Role, pay: f64) -> f32 {
     let c = &w.coaches[man];
     let now_role = c.job.map_or(Role::PositionCoach(c.came_up), |j| j.role);
@@ -83,7 +83,8 @@ fn pull_of(w: &World, prog: usize, man: usize, e: Employer, r: Role, pay: f64) -
     let now = crate::world::folk::hiring::pay_now(w, man).max(1.0);
     let money = 0.05 * (pay / now).max(0.1).ln();
     let mood = 0.06 * (0.5 - super::men::mood(w, prog, man).value as f64);
-    (up + bigger + money + mood).max(0.01) as f32
+    let trust: f64 = crate::world::staff::trust::pull(w, man, e).iter().map(|x| x.0).sum();
+    (up + bigger + money + mood + trust).max(0.01) as f32
 }
 
 /// His line in the hallway, from what pulls him.
@@ -98,6 +99,10 @@ fn hallway(why: &str, r: Role) -> String {
         "It's real money, Coach. I've got kids to put through school.".into()
     } else if why.contains("overruling") {
         "I need to work somewhere my word counts.".into()
+    } else if why.contains("doesn't trust") {
+        "I need to work for a man whose word I can count on.".into()
+    } else if why.contains("work for") {
+        "He gave me my shot, Coach. When he calls, I have to listen.".into()
     } else {
         "It's a chance I might not get again, Coach.".into()
     }
@@ -155,6 +160,9 @@ pub(crate) fn courting(w: &mut World, c: usize, e: Employer, r: Role, prestige: 
     if let Some(r0) = m.reasons.first() {
         body.push(format!("What's been weighing on him: {r0}."));
     }
+    if trust_in_you(w, c) < SHAKEN {
+        body.push("He doesn't trust your word the way he used to.".into());
+    }
     let leaves = super::men::what_leaves(w, prog, c);
     let shown: Vec<String> = leaves
         .iter()
@@ -205,7 +213,23 @@ pub fn reach(w: &World, man: usize, kind: Counter) -> Option<f64> {
     let (v, _) = worth(w, man, x, kind);
     let mood = super::men::mood(w, prog, man).value as f64;
     let loyalty = w.coaches[man].personality.loyalty;
-    Some(clamp(0.5 + 4.0 * (v - x.pull as f64) + 0.4 * (mood - 0.5) + 0.02 * (loyalty - 10.0), 0.05, 0.95))
+    let trust = trust_in_you(w, man) - crate::world::staff::trust::TYPICAL;
+    Some(clamp(
+        0.5 + 4.0 * (v - x.pull as f64) + 0.4 * (mood - 0.5) + 0.4 * trust + 0.02 * (loyalty - 10.0),
+        0.05,
+        0.95,
+    ))
+}
+
+/// Trust in you this low or this high shows in what your men say about a
+/// job (proposed, not confirmed).
+const SHAKEN: f64 = 0.4;
+const SOLID: f64 = 0.75;
+
+/// His trust in you (people gap 7).
+fn trust_in_you(w: &World, man: usize) -> f64 {
+    let typical = crate::world::staff::trust::TYPICAL;
+    w.career.as_ref().map_or(typical, |k| crate::world::staff::trust::in_head(w, man, k.coach))
 }
 
 /// A counter's reach in words.
@@ -291,6 +315,9 @@ pub fn counter(w: &mut World, man: usize, kind: Counter) -> Result<String, Strin
 /// What keeps him (GR76: what's pulling him each way, the staying side).
 pub fn keeps_him(w: &World, prog: usize, man: usize) -> Vec<String> {
     let mut v = super::men::mood(w, prog, man).lifts;
+    if trust_in_you(w, man) >= SOLID {
+        v.push("he trusts you".into());
+    }
     let co = &w.coaches[man];
     if co.personality.loyalty >= 13.0 {
         v.push("he's a loyal man".into());
@@ -298,7 +325,7 @@ pub fn keeps_him(w: &World, prog: usize, man: usize) -> Vec<String> {
     if co.home_state == Some(w.programs[prog].state) {
         v.push("he's home here".into());
     }
-    let years = co.job.map_or(0, |j| w.year - j.since);
+    let years = co.job.map_or(0, |j| j.seasons_coached(w.season_shown(crate::calendar::Level::College)));
     if years >= 4 {
         v.push(format!("{years} years on your staff"));
     }

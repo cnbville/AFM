@@ -843,7 +843,8 @@ fn stadium(c: &Ctx) -> Value {
         (_, Some(s)) if s.title => format!("{} · {}", s.big(c.lv).3, s.year),
         (Some(p), Some(s)) if p.year == s.year && p.place.is_some() => {
             let (k, _) = p.place.unwrap_or((0, 0));
-            format!("{}, {} · {}", ord(k as usize), p.league_name, p.year)
+            let of = if p.division.is_empty() { String::new() } else { format!(" {}", p.division) };
+            format!("{}, {}{of} · {}", ord(k as usize), p.league_name, p.year)
         }
         (_, Some(s)) => format!("in {}", s.year),
         _ => String::new(),
@@ -905,9 +906,17 @@ fn stadium(c: &Ctx) -> Value {
     // What's asked of you, by whom.
     let (boss_name, boss_line) = match Team::seat(w) {
         Some(team) => {
-            let b = boss::boss(w, team);
-            let rep: Vec<String> = b.reputation().iter().take(2).map(|x| afm_engine::text::lower(x)).collect();
-            let trust = boss::trust_words(boss::trust(w, team), b.she);
+            let b = boss::over_you(w, team);
+            let rep: Vec<String> = b
+                .cast
+                .as_ref()
+                .map(|x| x.reputation())
+                .unwrap_or_default()
+                .iter()
+                .take(2)
+                .map(|x| afm_engine::text::lower(x))
+                .collect();
+            let trust = b.words.clone();
             let years = if b.since > 0 { format!(" since {}", b.since) } else { String::new() };
             let rep = if rep.is_empty() { String::new() } else { format!(": {}", rep.join(", ")) };
             (b.name.clone(), format!("{}{years}{rep}. {trust}", afm_engine::text::lower(&b.title)))
@@ -2001,7 +2010,10 @@ fn room(c: &Ctx) -> Value {
             "mid": mid,
             "st": st,
             "caps": front_caps,
-            "you_role": c.role.unwrap_or("head coach"),
+            "you_role": match c.role {
+                Some(r) => r.to_string(),
+                None => afm_engine::world::front_office::market::your_title(w).map_or_else(|| "head coach".into(), |t| afm_engine::text::lower(&t)),
+            },
             "cap_head": match last {
                 Some(s) if s.year != year && !c.in_season() => format!("{}, {year}: the starters from {}", c.name, s.year),
                 _ => format!("{}, {year}: the starters", c.name),

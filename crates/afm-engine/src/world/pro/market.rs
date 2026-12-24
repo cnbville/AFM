@@ -550,6 +550,16 @@ pub(crate) fn worth_heard(w: &World, t: usize, i: usize, word: f64) -> (f64, f64
     (view, (apy * (1.0 - cut)).max(money::minimum(w.year, credited)))
 }
 
+/// What a recent off-field case takes off club `t`'s price for him, as a
+/// share (`case_cut` on the club's own read): the trades' draft read of a
+/// man the league hasn't seen play takes the same off (gap 3).
+pub(crate) fn price_cut(w: &World, t: usize, i: usize) -> f64 {
+    if w.people[i].pro.as_ref().and_then(|c| c.case).is_none() {
+        return 0.0;
+    }
+    case_cut(w, t, i, worth_clean(w, t, i, 0.0).2)
+}
+
 /// The most a recent case takes off a club's price (proposed, not
 /// confirmed).
 pub const CASE_CAP: f64 = 0.15;
@@ -1435,7 +1445,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         // Terms agreed the first day talks were allowed were talked before
         // them (infractions lane IF2); your own free agency is yours.
         if s >= 0.85 && days == 0 && !fo::yours(w, best.team, Duty::FreeAgency) {
-            crate::world::infractions::acts::fa_agreed(w, i, best.team, best.apy);
+            crate::world::infractions::acts::fa_agreed(w, i, best.team, best.apy, former);
         }
         if s >= 1.0 {
             w.market.year_mut(year).perfect += 1;
@@ -1648,6 +1658,10 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
             continue;
         }
         let c = w.people[i].pro.as_ref().unwrap();
+        // A man who wants out for anything but money waits for the market.
+        if c.open_ask().is_some_and(|a| a.why != super::asks::Reason::Pay) {
+            continue;
+        }
         if c.tags > 0 && c.contract.as_ref().is_some_and(|k| k.kind == money::Kind::Franchise) && !deadline {
             continue;
         }
@@ -2220,106 +2234,115 @@ pub(crate) fn option_price(w: &World, i: usize) -> f64 {
 /// is his market price, a little less for the security of an early deal.
 /// Near a deadline (camp, week 1) both sides bend a little.
 pub(crate) fn extension_talks(w: &mut World, d: Date, deadline: bool) {
-    let year = w.year;
     let list: Vec<(usize, usize)> = (0..w.people.len())
-        .filter_map(|i| {
-            let p = &w.people[i];
-            let c = p.pro.as_ref()?;
-            let t = c.team?;
-            let k = c.contract.as_ref()?;
-            if !c.held()
-                || k.team != t
-                || matches!(k.kind, money::Kind::Minimum | money::Kind::Future | money::Kind::PracticeSquad)
-            {
-                return None;
-            }
-            // A deal signed this league year is settled (trial 7 finding
-            // 11: the summer's later talks extended a one-year extension
-            // again; trial 9: 538 players signed or re-signed in the spring
-            // and extended by the same team that summer). Only a tag is
-            // there to be replaced.
-            let tagged = matches!(k.kind, money::Kind::Franchise | money::Kind::Transition);
-            if k.signed >= year && !tagged {
-                return None;
-            }
-            let left = k.last_year() - year;
-            if tagged && d > w.dates.tag_long_term_deadline.date {
-                return None;
-            }
-            let rookie = k.kind == money::Kind::Rookie;
-            let seasons = c.seasons.iter().filter(|s| s.games > 0).count();
-            if rookie && (year >= 2011 && seasons < 3) {
-                return None;
-            }
-            let early = w.clubs[t].office.gm.early_extensions;
-            (left == 0 || (left == 1 && (early > 0.55 || rookie && seasons >= 3))).then_some((t, i))
-        })
+        .filter(|&i| extendable(w, i, d, false))
+        .filter_map(|i| w.people[i].pro.as_ref().and_then(|c| c.team).map(|t| (t, i)))
         .collect();
     for (t, i) in list {
         // Your own extensions are yours (lane 10), and a talk of yours (SC6).
         if fo::yours(w, t, Duty::Contracts) || fo::nfl::talking(w, t, i) {
             continue;
         }
-        let (view, walk) = worth(w, t, i);
-        if market_grade(w, w.people[i].player.position, view) < 76.0 {
-            continue;
-        }
-        let mut id = ideal(w, i, d);
-        let k = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap();
-        let left = k.last_year() - year;
-        // The new deal replaces what next year's old deal would count, and
-        // the team keeps next year's room for its draft class and its own
-        // free agents (proposed, not confirmed: 8% of next year's cap).
-        let freed = k.cap_hit(year + 1);
-        let keep = money::price_cap(year + 1) * 0.08;
-        id.apy *= 1.0 - 0.04 * left as f64;
-        let Some(mut o) = make_offer(w, t, i, &id, 40, keep - freed, year + 1) else { continue };
-        // An extension adds at least two years, except for a player past
-        // 32 (trial 9 finding 7: 995 of 4,384 extensions added one year;
-        // real one-year extensions are rare and for older veterans).
-        if w.people[i].player.age <= 32 {
-            o.years = o.years.max(2);
-        }
-        // A tag is replaced only by a long-term deal (trial 9: 31 tags were
-        // "replaced" by a one-year deal); a one-year deal is the tag itself.
-        if o.years < 2
-            && w.people[i]
-                .pro
-                .as_ref()
-                .and_then(|c| c.contract.as_ref())
-                .is_some_and(|k| matches!(k.kind, money::Kind::Franchise | money::Kind::Transition))
-        {
-            continue;
-        }
-        o.apy = o.apy.min(walk);
-        id.best = Some(agent_read(w, i, t, &id, year + 1));
-        let s = score(w, i, &o, &id, Some(t));
-        let bar = if deadline { 0.82 } else { 0.87 };
-        if s < bar {
-            continue;
-        }
-        extend(w, i, &o, d);
-        let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
-        let why = format!("{}, a {pos} the club builds around", fo::report::read_words(w, i));
-        fo::report::club(
-            w,
-            t,
-            Duty::Contracts,
-            Some(i),
-            format!("Extended {nm}, {}", count(o.years, "more year")),
-            why,
-            fo::report::Door::to("fo_expiring", "Take contracts back for the next one"),
-        );
-        let rookie = w.people[i].pro.as_ref().unwrap().deal_from().is_some_and(|y| y >= year - 4);
-        let my = w.market.year_mut(year);
-        if rookie {
-            my.rookie_extensions += 1
-        } else {
-            my.extensions += 1
-        }
-        let c = w.people[i].pro.as_mut().unwrap();
-        c.hold = Hold::None;
+        extend_talk(w, d, deadline, t, i);
     }
+}
+
+/// Whether his club can extend player `i` now. `asked`: he asked out over
+/// his deal (`asks`), so it looks a year further ahead than it would on
+/// its own.
+pub(crate) fn extendable(w: &World, i: usize, d: Date, asked: bool) -> bool {
+    let year = w.year;
+    let Some(c) = w.people[i].pro.as_ref() else { return false };
+    let (Some(t), Some(k)) = (c.team, c.contract.as_ref()) else { return false };
+    if !c.held()
+        || k.team != t
+        || matches!(k.kind, money::Kind::Minimum | money::Kind::Future | money::Kind::PracticeSquad)
+    {
+        return false;
+    }
+    // A deal signed this league year is settled (trial 7 finding
+    // 11: the summer's later talks extended a one-year extension
+    // again; trial 9: 538 players signed or re-signed in the spring
+    // and extended by the same team that summer). Only a tag is
+    // there to be replaced.
+    let tagged = matches!(k.kind, money::Kind::Franchise | money::Kind::Transition);
+    if k.signed >= year && !tagged {
+        return false;
+    }
+    let left = k.last_year() - year;
+    if tagged && d > w.dates.tag_long_term_deadline.date {
+        return false;
+    }
+    let rookie = k.kind == money::Kind::Rookie;
+    let seasons = c.seasons.iter().filter(|s| s.games > 0).count();
+    if rookie && (year >= 2011 && seasons < 3) {
+        return false;
+    }
+    let early = w.clubs[t].office.gm.early_extensions;
+    left == 0 || (left == 1 && (asked || early > 0.55 || rookie && seasons >= 3))
+}
+
+/// One man's extension talk with his club: whether they agree.
+pub(crate) fn extend_talk(w: &mut World, d: Date, deadline: bool, t: usize, i: usize) -> bool {
+    let year = w.year;
+    let (view, walk) = worth(w, t, i);
+    if market_grade(w, w.people[i].player.position, view) < 76.0 {
+        return false;
+    }
+    let mut id = ideal(w, i, d);
+    let k = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap();
+    let left = k.last_year() - year;
+    // The new deal replaces what next year's old deal would count, and
+    // the team keeps next year's room for its draft class and its own
+    // free agents (proposed, not confirmed: 8% of next year's cap).
+    let freed = k.cap_hit(year + 1);
+    let keep = money::price_cap(year + 1) * 0.08;
+    id.apy *= 1.0 - 0.04 * left as f64;
+    let Some(mut o) = make_offer(w, t, i, &id, 40, keep - freed, year + 1) else { return false };
+    // An extension adds at least two years, except for a player past
+    // 32 (trial 9 finding 7: 995 of 4,384 extensions added one year;
+    // real one-year extensions are rare and for older veterans).
+    if w.people[i].player.age <= 32 {
+        o.years = o.years.max(2);
+    }
+    // A tag is replaced only by a long-term deal (trial 9: 31 tags were
+    // "replaced" by a one-year deal); a one-year deal is the tag itself.
+    if o.years < 2
+        && w.people[i]
+            .pro
+            .as_ref()
+            .and_then(|c| c.contract.as_ref())
+            .is_some_and(|k| matches!(k.kind, money::Kind::Franchise | money::Kind::Transition))
+    {
+        return false;
+    }
+    o.apy = o.apy.min(walk);
+    id.best = Some(agent_read(w, i, t, &id, year + 1));
+    let s = score(w, i, &o, &id, Some(t));
+    let bar = if deadline { 0.82 } else { 0.87 };
+    if s < bar {
+        return false;
+    }
+    extend(w, i, &o, d);
+    let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
+    let why = format!("{}, a {pos} the club builds around", fo::report::read_words(w, i));
+    fo::report::club(
+        w,
+        t,
+        Duty::Contracts,
+        Some(i),
+        format!("Extended {nm}, {}", count(o.years, "more year")),
+        why,
+        fo::report::Door::to("fo_expiring", "Take contracts back for the next one"),
+    );
+    let rookie = w.people[i].pro.as_ref().unwrap().deal_from().is_some_and(|y| y >= year - 4);
+    let my = w.market.year_mut(year);
+    if rookie {
+        my.rookie_extensions += 1
+    } else {
+        my.extensions += 1
+    }
+    true
 }
 
 /// An extension: this year's pay stays, the new deal starts next league
@@ -2367,6 +2390,9 @@ pub(crate) fn extend(w: &mut World, i: usize, o: &Offer, d: Date) {
     let apy = o.apy;
     c.contract = Some(new);
     c.paid = true;
+    // Paid: nothing left to hold out or ask out for.
+    c.hold = Hold::None;
+    c.clear_ask();
     let age = p.row_age();
     p.note(if tagged {
         format!(
@@ -2506,9 +2532,7 @@ pub(crate) fn holdouts(w: &mut World, d: Date, report_day: bool) {
             c.sharpness = clamp(c.sharpness - 0.04, 0.5, 1.0);
             // A rebuilding team or a broken relationship: he asks out.
             if (w.clubs[t].office.mode == Mode::Rebuild || c.trust < 0.5) && !c.wants_out {
-                c.wants_out = true;
-                let who = super::describe(w, i);
-                post(w, d, Some(t), Some(i), Loudness::Medium, Kind::News, format!("{who} requests a trade."));
+                super::asks::open(w, i, d, super::asks::Reason::Pay, true);
             }
         }
     }
@@ -2594,6 +2618,33 @@ fn next_year_charge(k: &money::Contract, y: i32) -> f64 {
     }
 }
 
+/// The room a club wants free before a league year opens, as a share of
+/// that year's cap: for its draft class (about 4.5%) and the market, a
+/// contender more (proposed, not confirmed: 3% and 6% on top).
+fn spring_room(mode: Mode) -> f64 {
+    0.075 + if mode == Mode::Contend { 0.03 } else { 0.0 }
+}
+
+/// The most next year's books may hold once a spring restructure has
+/// pushed money into them. A club knows what next spring will ask of it:
+/// the same room before the league year (`spring_room`), the season's
+/// reserve and at least a minimum deal for every place among its 51 not
+/// yet under contract. A GM who never borrows leaves all of it free; the
+/// more he has the Saints' habit (`Gm::restructures`), the less he leaves,
+/// down to none, when he fills next year's cap to the brim (sizes
+/// proposed, not confirmed). Before, every GM filled it, so each spring
+/// opened short, the same men were restructured again, and a club ended
+/// with half its cap or more in dead money: one in a test world had to
+/// get under on opening day 2021 and couldn't.
+pub(crate) fn next_books_limit(w: &World, t: usize) -> f64 {
+    let next = w.year + 1;
+    let cap = money::price_cap(next);
+    let o = &w.clubs[t].office;
+    let open = super::open_places(w, t, next) as f64 * money::minimum(next, 0);
+    let needs = cap * spring_room(o.mode) + super::season_reserve(w, next) + open;
+    cap - needs * (1.0 - o.gm.restructures.clamp(0.0, 1.0))
+}
+
 /// One team's cap moves (see `cap_moves`), clearing `extra` on top of its
 /// usual target: the price of a tag it means to place (trial 7 finding 6)
 /// or of a player it must sign. Without `cuts` it only restructures.
@@ -2620,11 +2671,7 @@ pub(crate) fn clear_room(
     let year = w.year;
     let cap = money::price_cap(year);
     let o = &w.clubs[t].office;
-    // Before the league year a team clears room for its draft class
-    // (about 4.5% of the cap) and the market, a contender more (proposed,
-    // not confirmed: 3% and 6% on top).
-    let target =
-        if before_league_year { cap * (0.075 + if o.mode == Mode::Contend { 0.03 } else { 0.0 }) } else { 0.0 };
+    let target = if before_league_year { cap * spring_room(o.mode) } else { 0.0 };
     let habit = if before_league_year { o.gm.restructures } else { 0.0 };
     let mut short = target + extra - space(w, t, year);
     // Void years (from 2016) let even a deal in its last year spread a
@@ -2648,6 +2695,24 @@ pub(crate) fn clear_room(
     if before_league_year && cuts && !mine {
         for (i, save) in plan_cuts(w, t, d, &word, split) {
             short -= let_go(w, t, i, d, save, split, &mut june1, Cut::Plans, mine, &mut told);
+        }
+    }
+    // Then the money he no longer earns: before the league year a GM cuts
+    // the men worth little more than their hit for his share of what is
+    // missing, and borrows only the rest from later years. A GM who never
+    // restructures finds all of it that way first, one with the Saints'
+    // habit none (proposed, not confirmed). Before, every GM borrowed all
+    // he could and cut last, so the same men were restructured spring after
+    // spring until their dead money was a third of the cap or more.
+    if before_league_year && cuts && short > 0.0 {
+        let borrows = short * habit;
+        for (i, save, thin) in casualties(w, t, d, true, &word, split, &[]) {
+            if short <= borrows {
+                break;
+            }
+            if thin {
+                short -= let_go(w, t, i, d, save, split, &mut june1, Cut::Cap, mine, &mut told);
+            }
         }
     }
     // Restructures, biggest base salaries of the core first. Before the
@@ -2675,7 +2740,8 @@ pub(crate) fn clear_room(
     // Next year's books: its contracts, the void years that land then and
     // its dead money.
     let next = year + 1;
-    let mut books_next = if before_league_year { payroll(w, t, next) } else { 0.0 };
+    let (mut books_next, most_next) =
+        if before_league_year { (payroll(w, t, next), next_books_limit(w, t)) } else { (0.0, 0.0) };
     for (i, _) in core {
         if short <= 0.0 && !(habit > 0.7 && done < 2) {
             break;
@@ -2684,8 +2750,9 @@ pub(crate) fn clear_room(
         // Before the league year a club converts only what its later books
         // can carry: no later year's hit past `money::CAP_HIT_MAX` of that
         // year's cap (trial 9 finding 6: restructures stacked hits to 37%),
-        // and no more pushed into next year than next year's cap leaves
-        // room for. A club already over next year's cap cuts instead (real:
+        // and no more pushed into next year than its books can take beside
+        // what that spring will need (`next_books_limit`). A club already
+        // past that cuts instead (real:
         // a team in cap trouble eats dead money now rather than push more
         // forward). Without it a club restructured into void years every
         // February until they landed at once: $206M of dead money, 74% of
@@ -2699,8 +2766,20 @@ pub(crate) fn clear_room(
             {
                 continue;
             }
+            // A man under contract next year must still be worth the hit it
+            // leaves him then, a year older: a club doesn't borrow against
+            // a deal it will want out of (the more habit, the less it asks).
+            if k.last_year() >= next {
+                let (_, walk) = worth_heard(w, t, i, 0.0);
+                let p = &w.people[i].player;
+                let later =
+                    walk * decline(p.position, p.age + 1) / decline(p.position, p.age) * money::price_cap(next) / cap;
+                if trial.cap_hit(next) * (1.0 - habit) > later {
+                    continue;
+                }
+            }
             let pushed = next_year_charge(&trial, next) - next_year_charge(k, next);
-            if pushed > 0.0 && books_next + pushed > money::price_cap(next) {
+            if pushed > 0.0 && books_next + pushed > most_next {
                 continue;
             }
             books_next += pushed;
@@ -2739,11 +2818,37 @@ pub(crate) fn clear_room(
         tell_cap_moves(w, d, before_league_year, &told);
         return short;
     }
-    // Cap casualties: the most cap saved for the least lost, each man
-    // weighed as the club hears its coaches. A team over the cap itself
-    // must get under by the new league year (real), so then any player
-    // can go.
-    // A player just restructured stays: the team kept him on purpose.
+    // Cap casualties for whatever is still missing. A player just
+    // restructured stays: the team kept him on purpose.
+    for (i, save, thin) in casualties(w, t, d, before_league_year, &word, split, &kept) {
+        if short <= 0.0 {
+            break;
+        }
+        // A player worth his deal goes only while the team is over the cap.
+        if before_league_year && !thin && short <= target {
+            continue;
+        }
+        short -= let_go(w, t, i, d, save, split, &mut june1, Cut::Cap, mine, &mut told);
+    }
+    tell_cap_moves(w, d, before_league_year, &told);
+    short
+}
+
+/// The men a club could cut for room, the most cap saved for the least
+/// lost first, each weighed as the club hears its coaches: who he is, what
+/// his release saves and whether he is worth little more than his hit
+/// (`thin`). A team over the cap itself must get under by the new league
+/// year (real), so then any player can go. `kept` are the men it won't cut.
+fn casualties(
+    w: &World,
+    t: usize,
+    d: Date,
+    before_league_year: bool,
+    word: &std::collections::HashMap<usize, f64>,
+    split: bool,
+    kept: &[usize],
+) -> Vec<(usize, f64, bool)> {
+    let year = w.year;
     let over = space(w, t, year) < 0.0;
     let next = super::next_in(w, t, year);
     let mut cuts: Vec<(usize, f64, f64, f64, bool)> = w.clubs[t]
@@ -2779,18 +2884,7 @@ pub(crate) fn clear_room(
         })
         .collect();
     cuts.sort_by(|a, b| (a.3 - a.2).total_cmp(&(b.3 - b.2)));
-    for (i, save, _, _, thin) in cuts {
-        if short <= 0.0 {
-            break;
-        }
-        // A player worth his deal goes only while the team is over the cap.
-        if before_league_year && !thin && short <= target {
-            continue;
-        }
-        short -= let_go(w, t, i, d, save, split, &mut june1, Cut::Cap, mine, &mut told);
-    }
-    tell_cap_moves(w, d, before_league_year, &told);
-    short
+    cuts.into_iter().map(|c| (c.0, c.1, c.4)).collect()
 }
 
 /// A man worth little more than his hit to the club (his walk-away price
@@ -2807,6 +2901,8 @@ enum Cut {
     Cap,
     /// Not in his coaches' plans (`plan_cuts`).
     Plans,
+    /// He asked out and no club would trade for his deal (`no_taker`).
+    Asked,
 }
 
 /// The men an AI club lets go before the league year because they aren't
@@ -2896,6 +2992,10 @@ fn let_go(
     let (kind, report) = match why {
         Cut::Cap => ("a cap casualty", "a cap casualty: {read}, and the room is worth more"),
         Cut::Plans => ("not in his coaches' plans", "not in the coaches' plans: {read}, and his release saves room"),
+        Cut::Asked => (
+            "after a trade request no club would meet",
+            "he asked out and no club would trade for his deal: {read}, and his release saves room",
+        ),
     };
     if mine {
         let (dead, next) = k.dead_if_cut(year, d, designate);
@@ -2934,8 +3034,27 @@ fn let_go(
     match why {
         Cut::Cap => w.market.year_mut(year).cap_cuts += 1,
         Cut::Plans => w.market.year_mut(year).plan_cuts += 1,
+        Cut::Asked => w.market.year_mut(year).asks_released += 1,
     }
     space(w, t, year) - before
+}
+
+/// A man with permission to find a trade whose deal no club wants: his club
+/// releases him when he isn't worth his hit to it (`thin`) and the release
+/// makes real room, the test its spring releases use. Whether it did.
+pub(crate) fn no_taker(w: &mut World, t: usize, i: usize, d: Date) -> bool {
+    let year = w.year;
+    let split = super::after_june1(w, d);
+    let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).filter(|k| k.team == t) else {
+        return false;
+    };
+    let (save, hit) = (k.cut_savings(year, d, split), k.cap_hit(year));
+    let room = room_made(save, hit, super::next_in(w, t, year));
+    if room <= money::minimum(year, 4) || !thin(worth(w, t, i).1 - hit, hit) {
+        return false;
+    }
+    let_go(w, t, i, d, save, split, &mut 0, Cut::Asked, false, &mut Vec::new());
+    true
 }
 
 /// One line to your inbox for the moves your cap manager made on your club
@@ -3044,8 +3163,12 @@ pub const VESTED_SEASONS: u32 = 4;
 /// Operations' waiver overview): a vested veteran has four or more
 /// seasons of pension credit (credited seasons) and skips waivers until
 /// the trade deadline; from then to the end of the regular season every
-/// player goes through them. Under four credited seasons always.
+/// player goes through them. Under four credited seasons always. A
+/// practice squad player never does: let go, he is a free agent at once.
 pub(crate) fn waivable(w: &World, i: usize, d: Date) -> bool {
+    if w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::PracticeSquad) {
+        return false;
+    }
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
     credited < VESTED_SEASONS || (d > w.dates.trade_deadline.date && d < w.dates.black_monday)
 }
@@ -3078,10 +3201,11 @@ pub(crate) fn claims(w: &mut World, d: Date) {
     for (i, _) in list {
         w.people[i].pro.as_mut().unwrap().on_waivers = false;
         let from = w.people[i].pro.as_ref().unwrap().former;
-        let pos = w.people[i].player.position;
         let mut claimed = None;
         // The claim you put in yourself is not your staff's act.
         let mut by_you = false;
+        // Your staff asked you about him: he waits a day on the wire.
+        let mut held = false;
         for &t in &order {
             if Some(t) == from {
                 continue;
@@ -3098,51 +3222,26 @@ pub(crate) fn claims(w: &mut World, d: Date) {
                     continue;
                 }
             }
-            let g = grade(w, t, i);
-            let active: Vec<usize> = w.clubs[t]
-                .roster
-                .iter()
-                .copied()
-                .filter(|&j| {
-                    w.people[j].player.position == pos
-                        && w.people[j].pro.as_ref().is_some_and(|c| c.status == Status::Roster && c.out_weeks == 0)
-                })
-                .collect();
-            let worst = active.iter().copied().min_by(|&a, &b| grade(w, t, a).total_cmp(&grade(w, t, b)));
-            let worst_g = worst.map_or(0.0, |j| grade(w, t, j));
-            let short = active.len() < depth_slots(pos).roster;
-            let upgrade = g >= worst_g + 2.0 || (short && g >= 60.0);
-            // At its limit a club lets its worst player there go only if his
-            // release frees cap room: a claim never costs a club dead money
-            // beyond the release's savings (real: the spot goes to a cheap
-            // deal, and a claim must fit under the cap). Before, the worst
-            // by grade went whatever he was owed: a 2023 test world's
-            // Dolphins let a receiver go five months into a $158M extension
-            // for a claim, $109M of dead money, and cut to 9 players on
-            // opening day still over the cap.
-            let full = w.clubs[t].roster.len() >= limit;
-            let saves =
-                |j: usize| {
-                    w.people[j].pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| {
-                        if k.team == t { k.cut_savings(year, d, super::after_june1(w, d)) } else { 0.0 }
-                    })
-                };
-            let drop = if full {
-                active
-                    .iter()
-                    .copied()
-                    .filter(|&j| saves(j) >= 0.0 && (short || g >= grade(w, t, j) + 2.0))
-                    .min_by(|&a, &b| grade(w, t, a).total_cmp(&grade(w, t, b)))
-            } else {
-                None
-            };
-            let room = !full || drop.is_some();
-            let freed = drop.map_or(0.0, saves);
-            let cost = w.people[i].pro.as_ref().unwrap().contract.as_ref().map_or(0.0, |k| k.cap_hit(year));
-            if upgrade && room && space(w, t, year) + freed > cost {
-                claimed = Some((t, drop));
-                break;
+            let Some(drop) = club_claim(w, t, i, limit, d) else { continue };
+            // Your staff doesn't let a starter or a captain of yours go on
+            // its own: it asks you, and holds its claim a day for your word.
+            if fo::seat_head_club(w, t)
+                && let Some(j) = drop
+                && (starter(w, t, j) || w.clubs[t].captains.contains(&j))
+            {
+                if !w.front_office.roster.asked.contains(&w.people[i].player.id) {
+                    ask_claim(w, t, i, j, d);
+                    held = true;
+                    break;
+                }
+                // You let it lapse: the staff passes on him.
+                continue;
             }
+            claimed = Some((t, drop));
+            break;
+        }
+        if held {
+            continue;
         }
         let Some((t, drop)) = claimed else {
             // He clears waivers: his old team owes what was guaranteed.
@@ -3151,8 +3250,13 @@ pub(crate) fn claims(w: &mut World, d: Date) {
                 let owed = k.guaranteed_left(year, d);
                 w.clubs[f].add_dead(year, owed, w.people[i].player.id, DeadWhy::Waived);
             }
+            // Cut for the club's practice squad: he signs with it.
+            if let Some(f) = w.people[i].pro.as_mut().unwrap().squad_for.take() {
+                super::squad::sign_cleared(w, f, i, d);
+            }
             continue;
         };
+        w.people[i].pro.as_mut().unwrap().squad_for = None;
         if let Some(j) = drop {
             super::club_lets_go(w, j);
             release_with(w, j, d, "let go after a waiver claim", false, false, DeadWhy::Released);
@@ -3180,13 +3284,32 @@ pub(crate) fn claims(w: &mut World, d: Date) {
         w.clubs[t].roster.push(i);
         if !by_you {
             let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
-            let why = format!("{}, a {pos} it grades above your worst man at the spot", fo::report::read_words(w, i));
-            fo::report::club(
+            let mut why = format!("{}, a {pos}", fo::report::read_words(w, i));
+            let what = match drop {
+                Some(j) => {
+                    let (gone, gpos) = (w.people[j].name.clone(), w.people[j].player.position.name());
+                    why += &if gpos == pos {
+                        format!(", over {gone}: {}", fo::report::read_words(w, j))
+                    } else {
+                        format!(
+                            " for a thin spot; {gone}, a {gpos} with depth behind him: {}",
+                            fo::report::read_words(w, j)
+                        )
+                    };
+                    format!("Claimed {nm} off waivers and let {gone} go")
+                }
+                None => {
+                    why += ", into an open place on the 53";
+                    format!("Claimed {nm} off waivers")
+                }
+            };
+            fo::report::club_swap(
                 w,
                 t,
                 Duty::Waivers,
                 Some(i),
-                format!("Claimed {nm} off waivers"),
+                drop,
+                what,
                 why,
                 fo::report::Door::to("fo_moves", "Take waivers back, or release him"),
             );
@@ -3200,6 +3323,175 @@ pub(crate) fn claims(w: &mut World, d: Date) {
             crate::world::storylines::decided::How::Claimed,
         );
     }
+}
+
+/// How sure a club must be of a man it only saw on tape and in preseason
+/// before it claims him: his read less this many of its own read's doubt
+/// (`read_doubt`, one standard deviation). Every one of 31 clubs reads a
+/// cut man its own way, so the one that reads him highest has usually
+/// read him high (the winner's curse); real clubs know the club that cut
+/// him saw him every day of camp.
+pub const CLAIM_DOUBT: f64 = 1.0;
+
+/// What a man already on the club is worth over an equal one off the
+/// wire: he knows the playbook, the calls and the special teams jobs
+/// (the practice squad's call-ups give their own man a point, `squad`).
+pub const CLAIM_PLAYBOOK: f64 = 2.0;
+
+/// The least a club takes off the wire for a spot short of healthy men
+/// (the rule's old floor).
+pub const CLAIM_FLOOR: f64 = 60.0;
+
+/// Whether player `j` starts for club `t` at his spot on its depth chart.
+fn starter(w: &World, t: usize, j: usize) -> bool {
+    let pos = w.people[j].player.position;
+    w.clubs[t].depth.get(pos.index()).is_some_and(|l| l.iter().take(depth_slots(pos).starters).any(|&x| x == j))
+}
+
+/// A club staff's claim on player `i` on the wire (every AI club's, and
+/// yours when your staff holds waivers): Some(the man it lets go, if it
+/// must) when it puts one in.
+///
+/// The claim must beat the man it costs, by what the club can be sure of:
+/// its read of the new man less its doubt about him (`CLAIM_DOUBT`)
+/// against the man he would push off the 53, who knows the playbook
+/// (`CLAIM_PLAYBOOK`), and against the best healthy man on its own squad
+/// at the spot, whom it could sign up instead. A spot with too few healthy
+/// men on the 53 takes a man worth `CLAIM_FLOOR`, and the man let go comes
+/// from a spot with men to spare, so the spot is filled once; a club with
+/// no such man doesn't claim. A full 53 counts only the men on it (the
+/// practice squad and injured reserve sit outside it), and the man let go
+/// must free cap room: a claim never costs a club dead money beyond the
+/// release's savings (a 2023 test world's Dolphins let a receiver go five
+/// months into a $158M extension for a claim, $109M of dead money).
+///
+/// Before (the screen gaps read and the front office read, 2026-12-22): a
+/// short spot let its own worst man go whatever he was, so the spot stayed
+/// short and the next claim let the next man go (47 claims and 15 of the
+/// 53 gone at one club on the day after the final cuts, two captains among
+/// them); the practice squad made every club full; and any man 2 points
+/// over a club's worst at the spot was claimed, 443 to 727 on that day
+/// across the league, real 33.
+fn club_claim(w: &World, t: usize, i: usize, limit: usize, d: Date) -> Option<Option<usize>> {
+    let cost = w.people[i].pro.as_ref().unwrap().contract.as_ref().map_or(0.0, |k| k.cap_hit(w.year));
+    club_takes(w, t, i, limit, d, cost)
+}
+
+/// The club that would have player `i` on its 53 today at the minimum, the
+/// best by its read of him, `but` one: a man one of them wants doesn't sign
+/// to a practice squad.
+pub(crate) fn wanted(w: &World, i: usize, but: usize) -> Option<usize> {
+    let (year, d) = (w.year, w.today);
+    let limit = super::roster_limit(w, d);
+    let pay = money::minimum(year, w.people[i].pro.as_ref()?.credited);
+    (0..w.clubs.len())
+        .filter(|&t| t != but && crate::world::franchise::active_in(w, t, year))
+        .filter(|&t| club_takes(w, t, i, limit, d, pay).is_some())
+        .max_by(|&a, &b| grade(w, a, i).total_cmp(&grade(w, b, i)).then(b.cmp(&a)))
+}
+
+/// Whether club `t` would put player `i` on its 53 at `cost` on this year's
+/// cap, and the man it would let go for him (`club_claim`'s rule).
+fn club_takes(w: &World, t: usize, i: usize, limit: usize, d: Date, cost: f64) -> Option<Option<usize>> {
+    let year = w.year;
+    let pos = w.people[i].player.position;
+    let playbook = CLAIM_PLAYBOOK;
+    let sure = grade(w, t, i) - CLAIM_DOUBT * super::read_doubt(w, t, i);
+    let healthy = |j: usize, s: Status| w.people[j].pro.as_ref().is_some_and(|c| c.status == s && c.out_weeks == 0);
+    let at = |p: Position, s: Status| -> Vec<usize> {
+        w.clubs[t].roster.iter().copied().filter(|&j| w.people[j].player.position == p && healthy(j, s)).collect()
+    };
+    let active = at(pos, Status::Roster);
+    let short = active.len() < depth_slots(pos).roster;
+    let on_53 = super::count(w, t, Status::Roster)
+        + if d >= w.dates.league_year.date && d < w.dates.cutdown.date {
+            super::count(w, t, Status::Reserve)
+        } else {
+            0
+        };
+    let full = on_53 >= limit;
+    let saves = |j: usize| {
+        w.people[j]
+            .pro
+            .as_ref()
+            .and_then(|c| c.contract.as_ref())
+            .map_or(0.0, |k| if k.team == t { k.cut_savings(year, d, super::after_june1(w, d)) } else { 0.0 })
+    };
+    let worst =
+        |v: &[usize]| v.iter().copied().min_by(|&a, &b| grade(w, t, a).total_cmp(&grade(w, t, b)).then(a.cmp(&b)));
+    let drop = {
+        // His own squad's best at the spot, whom the club could sign up.
+        let squad = at(pos, Status::PracticeSquad).iter().map(|&j| grade(w, t, j) + playbook).fold(f64::MIN, f64::max);
+        if sure < squad {
+            return None;
+        }
+        if short {
+            if sure < CLAIM_FLOOR {
+                return None;
+            }
+            if full {
+                // The man let go comes from a spot with men to spare.
+                let spare: Vec<usize> = w.clubs[t]
+                    .roster
+                    .iter()
+                    .copied()
+                    .filter(|&j| {
+                        let p = w.people[j].player.position;
+                        p != pos
+                            && healthy(j, Status::Roster)
+                            && saves(j) >= 0.0
+                            && at(p, Status::Roster).len() > depth_slots(p).roster
+                            && sure >= grade(w, t, j) + playbook
+                    })
+                    .collect();
+                Some(worst(&spare)?)
+            } else {
+                None
+            }
+        } else {
+            let j = worst(&active)?;
+            if sure < grade(w, t, j) + playbook {
+                return None;
+            }
+            if full {
+                // The man he beats goes, if his release frees cap room;
+                // else the next worst he beats.
+                let v: Vec<usize> =
+                    active.iter().copied().filter(|&j| saves(j) >= 0.0 && sure >= grade(w, t, j) + playbook).collect();
+                Some(worst(&v)?)
+            } else {
+                None
+            }
+        }
+    };
+    let freed = drop.map_or(0.0, saves);
+    (space(w, t, year) + freed > cost).then_some(drop)
+}
+
+/// Your staff would claim player `i` off the wire, but the man it would
+/// let go is a starter or a captain of yours (`j`): it asks you first. He
+/// waits a day on the wire for your word, and the ask is on what needs you
+/// until his claim is due; leave it and the staff passes on him.
+fn ask_claim(w: &mut World, t: usize, i: usize, j: usize, d: Date) {
+    let id = w.people[i].player.id;
+    w.front_office.roster.asked.push(id);
+    w.people[i].pro.as_mut().unwrap().on_waivers = true;
+    w.market.waivers = true;
+    fo::roster::waived(&mut w.front_office, id, d);
+    let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
+    let (gone, gpos) = (w.people[j].name.clone(), w.people[j].player.position.name());
+    let role = match (starter(w, t, j), w.clubs[t].captains.contains(&j)) {
+        (true, true) => "a starter and a captain",
+        (true, false) => "a starter",
+        _ => "a captain",
+    };
+    let text = format!(
+        "Your staff wants to claim {pos} {nm} off waivers ({}). Your 53 is full, and the man it would let go is {gpos} {gone}, {role} ({}). It won't let him go without your word: put the claim in yourself on the waiver wire, letting {gone} go, or leave it and the staff passes on {nm}.",
+        fo::report::read_words(w, i),
+        fo::report::read_words(w, j),
+    );
+    let by = fo::roster::claim_due(w, id);
+    fo::tell_due(w, d, text, &[i, j], by, format!("Your staff passes on {nm} and keeps {gone}."));
 }
 
 /// The waiver order: worst record first (last season's draft order until
@@ -3362,6 +3654,24 @@ pub struct MarketYear {
     pub bluffs_called: u32,
     pub agents_fired: u32,
     pub promises_broken: u32,
+    /// Trade requests (`asks`) by reason (his role, the losing, his coach
+    /// or club, his deal, home), those that came out, those whose club let
+    /// his agent look, ended in a new deal, in a trade, and were taken back.
+    #[serde(default)]
+    pub trade_asks: [u32; 5],
+    #[serde(default)]
+    pub asks_public: u32,
+    #[serde(default)]
+    pub asks_allowed: u32,
+    #[serde(default)]
+    pub asks_paid: u32,
+    #[serde(default)]
+    pub asks_traded: u32,
+    #[serde(default)]
+    pub asks_dropped: u32,
+    /// Released when no club would trade for their deals.
+    #[serde(default)]
+    pub asks_released: u32,
     pub trades: u32,
     pub deadline_trades: u32,
     /// Trades from the season's first week through the deadline.

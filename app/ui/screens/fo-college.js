@@ -884,7 +884,7 @@ screens.portal_desk = async () => {
     body = `<p class="sub">${esc(x.counts.roster.words)}. ${esc(x.counts.next.words)}. Your players by how likely they are to leave, in your staff's words: their read is only as good as their eye and his trust in you, and sharper once he has sat down with you. A talk sways a player the way your relationships with players do: a good one keeps him, a poor one can push him.</p>
     ${table("fcproster", [
       { k: "rank", t: "", v: (r) => -r.rank, f: (r) => fcDot(fcTone(r.tone)) },
-      { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name, "People") },
+      { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name, "People") + pmvMark(r.id) },
       { k: "pos", t: "Pos", l: true },
       { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls) },
       { k: "role", t: "Last season", l: true, tip: "The role he had last season", v: (r) => r.role || "", f: (r) => esc(r.role || "-") },
@@ -985,7 +985,7 @@ screens.nil_desk = async () => {
   };
   const going = (v) => (v ? `<span class="muted">${money(v)}</span>` : '<span class="muted">-</span>');
   const cols = [
-    { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${r.inherited ? ' <span class="st-pill" title="The old staff\'s deal: it stands until you set your own number">Old staff\'s</span>' : ""}` },
+    { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${pmvMark(r.id)}${r.inherited ? ' <span class="st-pill" title="The old staff\'s deal: it stands until you set your own number">Old staff\'s</span>' : ""}` },
     { k: "pos", t: "Pos", l: true },
     { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls), f: (r) => clsOf(r) },
     { k: "left", t: "Yrs left", tip: "July paydays he has left: seasons after this one. 0 is off the payroll", f: (r) => (r.off ? '<span class="muted">0</span>' : r.left) },
@@ -1070,7 +1070,7 @@ screens.walkons_desk = async () => {
   const earned = x.rows.filter((r) => r.earned).length;
   const panel = `<h2>Season ${x.season} <small>walk-ons and aid</small></h2>${fcTiles([aid, [String(x.rows.length), "Walk-ons"], [String(earned), "In the two-deep"], [x.squad.whole ? `${x.squad.n}/${x.squad.cap}` : `${x.squad.n}`, x.squad.whole ? "House roster limit" : `On the squad · room to ${x.squad.cap}`]])}`;
   const cols = [
-    { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) },
+    { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) + pmvMark(r.id) },
     { k: "pos", t: "Pos", l: true },
     { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls) },
     { k: "role", t: "Role", l: true, v: (r) => (r.earned ? 1 : 0), f: (r) => `${r.earned ? fcDot("good") : ""}${esc(r.role || "-")}` },
@@ -1349,27 +1349,24 @@ document.addEventListener("keydown", (ev) => {
   const b = cell.querySelector(`[data-dir="${ev.key === "ArrowUp" ? "up" : "down"}"]`);
   if (b && !b.disabled) b.click();
 });
-// Right-click a board row: the same moves as the arrows, and more.
-document.addEventListener("contextmenu", (ev) => {
-  if (ev.defaultPrevented) return;
-  const tr = ev.target.closest && ev.target.closest("tr");
-  const cell = tr && tr.querySelector("[data-fcrow]");
-  if (!cell || !tr.closest('st-table[data-key="fcboard"]')) return;
-  const id = Number(cell.dataset.fcrow), place = Number(cell.dataset.place), name = cell.dataset.name;
-  const to = (n, text) => () => fcDo("recruit_move", { id, to: n }, text);
-  const items = [
-    { label: "Open his file", run: () => go("recruit_file", { id }) },
-    "-",
-    ...(place > 1 ? [{ label: "Move up one place", run: to(Math.max(0, place - 2)) }, { label: "Move to the top", run: to(0) }] : []),
+// The board adds his place on it to his menu: the same moves as the arrows,
+// and more.
+MENU_EXTRAS.push((tr, id) => {
+  const cell = tr && tr.closest('st-table[data-key="fcboard"]') && tr.querySelector("[data-fcrow]");
+  if (!cell || Number(cell.dataset.fcrow) !== id) return null;
+  const place = Number(cell.dataset.place);
+  const to = (n) => () => fcDo("recruit_move", { id, to: n });
+  const top = place > 1 ? null : "He's first on your board.";
+  return [
+    { label: "Move up one place", why: top, run: to(Math.max(0, place - 2)) },
+    { label: "Move to the top", why: top, run: to(0) },
     { label: "Move down one place", run: to(place) },
     { label: "Move to the bottom", run: to(99999) },
     { label: "Move to a rank…", run: () => fcMoveTo(id, place) },
-    "-",
     cell.dataset.prio === "1"
       ? { label: "Leave him to his position coach", run: () => fcDo("recruit_priority", { id, on: false }) }
       : { label: "Give him your own time", run: () => fcDo("recruit_priority", { id, on: true }) },
   ];
-  ctxMenu({ preventDefault() { ev.preventDefault(); }, clientX: ev.clientX, clientY: ev.clientY, target: ev.target }, items);
 });
 // Enter in a money box presses its button: Promise, Set or the portal offer.
 document.addEventListener("keydown", (ev) => {

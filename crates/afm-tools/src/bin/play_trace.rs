@@ -3,8 +3,8 @@
 use afm_engine::game::OffScheme;
 use afm_engine::game::flow::{trace_kickoff, trace_snap, trace_snap_opt};
 use afm_engine::game::playbook::*;
-use afm_engine::game::synthetic::synthetic_team;
 use afm_engine::player::Level;
+use afm_tools::league::test_team;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -16,7 +16,7 @@ fn main() {
         Ok("hs") => Level::HS,
         _ => Level::NFL,
     };
-    let mut a = synthetic_team("A", level, 0.0, OffScheme::WestCoast, 11);
+    let mut a = test_team("A", level, 0.0, OffScheme::WestCoast, 11);
     // AFM_BOOST=POS:points raises every attribute of that position's starter.
     if let Ok(v) = std::env::var("AFM_BOOST") {
         let parts: Vec<&str> = v.split(':').collect();
@@ -32,7 +32,7 @@ fn main() {
             }
         }
     }
-    let mut b = synthetic_team("B", level, 0.0, OffScheme::WestCoast, 22);
+    let mut b = test_team("B", level, 0.0, OffScheme::WestCoast, 22);
     // AFM_TEAMBOOST=side:POS,POS:points raises every starter at those spots
     // (side a = offense, b = defense).
     if let Ok(v) = std::env::var("AFM_TEAMBOOST") {

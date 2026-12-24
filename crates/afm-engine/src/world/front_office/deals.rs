@@ -132,6 +132,17 @@ pub fn window_open(w: &World) -> bool {
     w.today >= w.dates.league_year.date && w.today <= w.dates.trade_deadline.date
 }
 
+/// Why no trade can be made today, if none can.
+pub fn window_shut(w: &World) -> Option<&'static str> {
+    (!window_open(w)).then(|| {
+        if w.today > w.dates.trade_deadline.date {
+            "The trade deadline has passed. Trades open again with the new league year."
+        } else {
+            "Trades open with the new league year."
+        }
+    })
+}
+
 /// The first draft whose picks can still be traded.
 pub(crate) fn first_draft(w: &World) -> i32 {
     if w.today < w.dates.draft[0].date { w.year } else { w.year + 1 }
@@ -234,12 +245,8 @@ pub(crate) fn check(
     p: &Proposal,
     at: &std::collections::HashMap<u32, usize>,
 ) -> Result<(), String> {
-    if !window_open(w) {
-        return Err(if w.today > w.dates.trade_deadline.date {
-            "The trade deadline has passed. Trades open again with the new league year.".into()
-        } else {
-            "Trades open with the new league year.".into()
-        });
+    if let Some(why) = window_shut(w) {
+        return Err(why.into());
     }
     let o = p.other;
     if o == me || !crate::world::franchise::active_in(w, o, w.year) {
@@ -330,10 +337,19 @@ pub(crate) fn check(
 }
 
 /// A player with a no-trade clause at club `from` who won't waive it to go
-/// to club `to`: he waives it only for a club two points stronger.
+/// to club `to`: he waives it only for a club two points stronger. A man
+/// who asked out waives it for any club, or, tired of losing, for a
+/// stronger one.
 pub(crate) fn waives_not(w: &World, i: usize, from: usize, to: usize) -> bool {
-    w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).is_some_and(|k| k.no_trade)
-        && w.nfl[to].strength() < w.nfl[from].strength() + 2.0
+    let Some(c) = w.people[i].pro.as_ref() else { return false };
+    if !c.contract.as_ref().is_some_and(|k| k.no_trade) {
+        return false;
+    }
+    let better = w.nfl[to].strength() - w.nfl[from].strength();
+    if c.wants_out {
+        return c.open_ask().is_some_and(|a| a.why == pro::asks::Reason::Losing) && better <= 0.0;
+    }
+    better < 2.0
 }
 
 fn ids(p: &Proposal) -> Vec<u32> {
@@ -592,7 +608,7 @@ pub(crate) fn move_player(w: &mut World, i: usize, from: usize, to: usize, d: Da
     crate::world::storylines::decided::traded(w, i, from, to);
     crate::world::people::grudge(&mut w.people[i], from, hurt);
     let c = w.people[i].pro.as_mut().unwrap();
-    c.wants_out = false;
+    c.clear_ask();
     c.hold = pro::market::Hold::None;
     c.status = Status::Roster;
 }

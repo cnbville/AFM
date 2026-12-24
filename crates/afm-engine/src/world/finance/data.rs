@@ -507,13 +507,13 @@ pub fn guarantee(host_tier: u8, visitor_tier: u8, year: i32) -> f64 {
     now * host * interp(&[(1984, 0.15), (1995, 0.3), (2005, 0.5), (2015, 0.75), (2024, 1.0)], year, 0.03)
 }
 
-/// The House settlement's revenue sharing cap ($20.5M in 2025-26, 4% a
-/// year) and the yearly back-damages repayment a Power 4 school carries
+/// The House settlement's revenue sharing cap in this world
+/// (`ncaa::revenue_cap`) and the yearly back-damages repayment a Power 4 school carries
 /// (about $2.8B over ten years from NCAA distributions; Power 4 schools
 /// about $2-3M a year, others less).
 pub const HOUSE_START: i32 = 2025;
-pub fn share_cap(year: i32) -> f64 {
-    crate::world::ncaa::revenue_cap(year).unwrap_or(0.0)
+pub fn share_cap(rules: &crate::calendar::ChangeState, year: i32) -> f64 {
+    crate::world::ncaa::revenue_cap(rules, year).unwrap_or(0.0)
 }
 
 // --- High school ---------------------------------------------------------------------------

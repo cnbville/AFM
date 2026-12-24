@@ -17,7 +17,6 @@ use super::data::Division;
 use super::schedule::{Game, GameKind};
 use super::season::key_uniform;
 use crate::calendar::data::RIVALRIES;
-use crate::calendar::rules::conference_rules;
 
 /// How far ahead the books run.
 pub const HORIZON: i32 = 10;
@@ -118,23 +117,18 @@ fn independent(conf: &str) -> bool {
 }
 
 /// A program's conference games in a season, as the schedule builder plays
-/// them: each FBS conference's own count, eight below FBS, one fewer than
-/// the members when the conference is small.
+/// them: its league's own count that year (`league_rules::games`).
 pub fn conference_games(w: &World, p: usize, season: i32) -> u32 {
     let prog = &w.programs[p];
     if independent(&prog.conference) {
         return 0;
     }
-    let n = w
-        .programs
-        .iter()
-        .filter(|q| q.division == prog.division && q.conference == prog.conference && q.fields_games(season))
-        .count() as u32;
-    if n < 2 {
-        return 0;
-    }
-    let g = if prog.division == Division::FBS { conference_rules(&prog.conference, season).0 } else { (n - 1).min(8) };
-    g.min(n - 1)
+    let member = |q: &&super::program::Program| {
+        q.division == prog.division && q.conference == prog.conference && q.fields_games(season)
+    };
+    let members: Vec<usize> = w.programs.iter().filter(member).map(|q| q.id).collect();
+    let games = super::league_rules::games(w, &prog.conference, &members, season);
+    members.iter().zip(games).find(|m| *m.0 == p).map_or(0, |m| m.1)
 }
 
 /// Whether two programs' game is a listed rivalry played in its own slot.
@@ -149,7 +143,8 @@ fn outside_rivalries(w: &World, p: usize, season: i32) -> u32 {
     outside_rivals(w, p, season).len() as u32
 }
 
-/// The rivals a program plays outside its conference in a season.
+/// The rivals a program plays outside its conference in a season (Army and
+/// Navy too: their game is never a league game).
 fn outside_rivals(w: &World, p: usize, season: i32) -> Vec<usize> {
     let me = &w.programs[p];
     RIVALRIES
@@ -160,7 +155,9 @@ fn outside_rivals(w: &World, p: usize, season: i32) -> Vec<usize> {
             let q = w.programs.iter().find(|q| q.real_name == other)?;
             (q.division == me.division
                 && q.fields_games(season)
-                && (q.conference != me.conference || independent(&me.conference))
+                && (q.conference != me.conference
+                    || independent(&me.conference)
+                    || r.slot == crate::calendar::data::RivalrySlot::ArmyNavy)
                 && super::data::rivalry_past(r.a, r.b).is_none_or(|h| h.played(season)))
             .then_some(q.id)
         })

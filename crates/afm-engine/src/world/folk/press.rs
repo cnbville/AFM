@@ -1114,9 +1114,7 @@ pub const FENCE_DAYS: i32 = 365;
 pub(crate) fn fence_pull(w: &World, p: &crate::world::Person, j: usize) -> f64 {
     match w.folk.fence {
         Some((st, said))
-            if p.home_state == st
-                && said.days_to(w.today) <= FENCE_DAYS
-                && w.seat.as_ref().and_then(|x| x.program) == Some(j) =>
+            if p.home_state == st && said.days_to(w.today) <= FENCE_DAYS && w.seat_college() == Some(j) =>
         {
             FENCE_PULL
         }
@@ -1130,7 +1128,7 @@ type Covered = (Team, Vec<(Date, Team, bool)>);
 /// Your team and its games when the press follows it on day `d`: in
 /// season, from two weeks into the job (the NFL's from training camp).
 fn covered(w: &World, d: Date) -> Option<Covered> {
-    let team = Team::seat(w)?;
+    let team = Team::run(w)?;
     let since = w.folk.mine.since?;
     if since.days_to(d) < 14 {
         return None;

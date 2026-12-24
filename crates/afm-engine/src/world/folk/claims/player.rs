@@ -16,6 +16,7 @@ use crate::world::folk::rules::Response;
 use crate::world::folk::talks::{PromiseTo, Reason};
 use crate::world::folk::{Team, life, scene, talks};
 use crate::world::people::Trouble;
+use crate::world::pro::asks::Said;
 use crate::world::pro::market::Hold;
 
 /// A game grade (0-100, 60 average) that makes his last game one of the
@@ -239,7 +240,15 @@ fn suspended(r: &Reader, m: &Man) -> Option<Point> {
         if why == crate::world::folk::arrests::HELD {
             return Some(Point::new(Kind::Suspended).state("by", "staff").state("ruled", "no").topic("you"));
         }
-        let mut pt = Point::new(Kind::Suspended).due(*through).state("by", "you").topic("you");
+        // The games he owes, whenever they are (`offfield`); the NCAA's and
+        // his school's rulings are no call of yours.
+        let owed = crate::world::folk::offfield::owed(w, m.id);
+        let mut pt = if owed.is_some_and(|x| x.games == 0 && x.ruled > 0) {
+            Point::new(Kind::Suspended).due(*through).state("by", "team")
+        } else {
+            Point::new(Kind::Suspended).due(*through).state("by", "you").topic("you")
+        };
+        let left = owed.map_or(left, |x| x.left() as usize);
         if left > 0 {
             pt = pt.count("games", left as i64);
         }
@@ -252,17 +261,13 @@ fn suspended(r: &Reader, m: &Man) -> Option<Point> {
     if !m.mine && w.folk.ai_out.get(&m.id).is_some_and(|&d| d >= r.today) {
         return Some(Point::new(Kind::Suspended).state("by", "team"));
     }
-    // Suspended for the season by his school.
-    if p.stage == Stage::College && p.cal.trouble && p.on_notice {
-        return Some(Point::new(Kind::Suspended).state("by", "team"));
-    }
     None
 }
 
 /// The entries of `folk.out` your discipline wrote (the store also holds
 /// a family leave and a rest).
 fn discipline_words(why: &str) -> bool {
-    ["suspended", "sat out", "deactivated", "held out"].iter().any(|k| why.starts_with(k))
+    ["suspended", "sat out", "deactivated", "held out", "ruled ineligible"].iter().any(|k| why.starts_with(k))
 }
 
 /// A team-rule break: one waiting on your ruling, or one you ruled on in
@@ -413,7 +418,7 @@ fn sightings(r: &Reader, m: &Man) -> Vec<Seen> {
             let line = g.stats.players[side].get(&m.id);
             // A game he wasn't with you for, or missed hurt, says nothing.
             let hurt = crate::world::folk::seen::hurt_in(w, g, m.id);
-            if line.is_none() && (hurt || since.is_none_or(|d| d > g.date)) {
+            if g.rested.contains(&m.id) || line.is_none() && (hurt || since.is_none_or(|d| d > g.date)) {
                 continue;
             }
             let most = g.stats.players[side].values().map(snaps).max().unwrap_or(0);
@@ -875,7 +880,8 @@ fn pay(r: &Reader, m: &Man) -> Option<Point> {
     Some(Point::new(Kind::Pay).state("gap", gap))
 }
 
-/// A pro holding in, holding out, or asking for a trade.
+/// A pro holding in, holding out, or asking for a trade, with what he
+/// says it is about and what the club told him (`pro::asks`).
 fn wants_out(r: &Reader, m: &Man) -> Option<Point> {
     let c = r.w.people[m.i].pro.as_ref()?;
     let hold = match (c.hold, c.wants_out) {
@@ -884,7 +890,18 @@ fn wants_out(r: &Reader, m: &Man) -> Option<Point> {
         (Hold::None, true) => "trade",
         (Hold::None, false) => return None,
     };
-    Some(Point::new(Kind::WantsOut).state("hold", hold).state("trade", yes_no(c.wants_out)))
+    let mut pt = Point::new(Kind::WantsOut).state("hold", hold).state("trade", yes_no(c.wants_out));
+    if let Some(a) = c.open_ask() {
+        pt = pt.state("why", a.why.key()).state(
+            "answer",
+            match a.said {
+                Said::Waiting => "none yet",
+                Said::No => "the club said no",
+                Said::Seek => "his agent may look for a trade",
+            },
+        );
+    }
+    Some(pt)
 }
 
 /// The portal on his mind. His lean is his own: you know it only once he

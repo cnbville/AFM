@@ -17,6 +17,9 @@ const COLLEGE_TITLES_CSV: &str = include_str!("../../../../data/real-world/colle
 const COLLEGE_SEATS_CSV: &str = include_str!("../../../../data/real-world/college_seats.csv");
 const HS_STATES_CSV: &str = include_str!("../../../../data/real-world/hs_states.csv");
 const RIVALRIES_CSV: &str = include_str!("../../../../data/real-world/rivalries.csv");
+const LEAGUE_SCHEDULES_CSV: &str = include_str!("../../../../data/real-world/league_schedules.csv");
+const LEAGUE_GAMES_CSV: &str = include_str!("../../../../data/real-world/league_games.csv");
+const RIVALRY_HOSTS_CSV: &str = include_str!("../../../../data/real-world/rivalry_hosts.csv");
 const TALENT_CSV: &str = include_str!("../../../../data/real-world/talent_by_state.csv");
 const NFL_TEAMS_CSV: &str = include_str!("../../../../data/real-world/nfl_teams.csv");
 
@@ -303,6 +306,138 @@ impl RivalryPast {
     pub fn played(&self, season: i32) -> bool {
         season >= self.first && !self.pauses.contains(&season) && self.last.is_none_or(|l| season <= l)
     }
+}
+
+/// One of a college league's real rules over some seasons
+/// (`league_schedules.csv`; `league_rules.rs` reads them).
+pub(crate) struct LeagueRow {
+    pub league: String,
+    pub first: i32,
+    /// The last season it held; none while it goes on.
+    pub last: Option<i32>,
+    pub kind: LeagueKind,
+    /// The division's name, the title game's rule or site, or the tiebreak's
+    /// steps.
+    pub name: String,
+    pub schools: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LeagueKind {
+    /// Schools that all play each other every year.
+    Division,
+    /// Two schools that play every year.
+    Annual,
+    /// The members in a stretch whose yearly games are all listed.
+    League,
+    /// The rotating opponents change every year.
+    Single,
+    /// Who plays its title game: "divisions" (the winners) or "top two".
+    Title,
+    /// Its title game's neutral site: "town / state", "/ indoor" for a dome.
+    Site,
+    /// How it breaks a tie, in order: `league_rules::Step`.
+    Tiebreak,
+}
+
+impl LeagueRow {
+    pub fn holds(&self, season: i32) -> bool {
+        season >= self.first && self.last.is_none_or(|l| season <= l)
+    }
+}
+
+/// The real leagues' rules, season by season.
+pub(crate) static LEAGUE_FORMS: LazyLock<Vec<LeagueRow>> = LazyLock::new(|| {
+    let t = Table::parse(LEAGUE_SCHEDULES_CSV);
+    let c = |n: &str| t.col(n);
+    let row = |r: &Vec<String>| LeagueRow {
+        league: r[c("league")].clone(),
+        first: r[c("first")].trim().parse().unwrap_or(HISTORY_FIRST),
+        last: r[c("last")].trim().parse().ok(),
+        kind: match r[c("kind")].trim() {
+            "division" => LeagueKind::Division,
+            "annual" => LeagueKind::Annual,
+            "league" => LeagueKind::League,
+            "single" => LeagueKind::Single,
+            "title" => LeagueKind::Title,
+            "site" => LeagueKind::Site,
+            "tiebreak" => LeagueKind::Tiebreak,
+            k => panic!("league_schedules.csv: unknown kind {k}"),
+        },
+        name: r[c("name")].trim().to_string(),
+        schools: r[c("schools")].split(';').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+    };
+    t.rows.iter().map(row).collect()
+});
+
+/// Each league's own rows of `LEAGUE_FORMS`.
+static BY_LEAGUE: LazyLock<HashMap<&'static str, Vec<&'static LeagueRow>>> = LazyLock::new(|| {
+    let mut by: HashMap<&'static str, Vec<&'static LeagueRow>> = HashMap::new();
+    for r in LEAGUE_FORMS.iter() {
+        by.entry(r.league.as_str()).or_default().push(r);
+    }
+    by
+});
+
+/// A league's rows that hold in a season.
+pub(crate) fn league_rows(league: &str, season: i32) -> impl Iterator<Item = &'static LeagueRow> {
+    BY_LEAGUE.get(league).into_iter().flatten().copied().filter(move |r| r.holds(season))
+}
+
+/// A real league's count of league games over some seasons, where it isn't
+/// the default (`league_games.csv`, written by `scripts/league_games.py`).
+pub(crate) struct LeagueGames {
+    division: Division,
+    first: i32,
+    last: Option<i32>,
+    pub games: u32,
+    /// The schools that play one fewer.
+    pub fewer: Vec<String>,
+}
+
+static LEAGUE_GAMES: LazyLock<HashMap<String, Vec<LeagueGames>>> = LazyLock::new(|| {
+    let t = Table::parse(LEAGUE_GAMES_CSV);
+    let c = |n: &str| t.col(n);
+    let mut by: HashMap<String, Vec<LeagueGames>> = HashMap::new();
+    for r in &t.rows {
+        by.entry(r[c("league")].clone()).or_default().push(LeagueGames {
+            division: Division::parse(&r[c("division")]).expect("league_games.csv: a division"),
+            first: r[c("first")].trim().parse().unwrap_or(HISTORY_FIRST),
+            last: r[c("last")].trim().parse().ok(),
+            games: r[c("games")].trim().parse().unwrap_or(8),
+            fewer: r[c("one_fewer")].split(';').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+        });
+    }
+    by
+});
+
+/// A league's own count of league games in a season, when it has one.
+pub(crate) fn league_games(division: Division, league: &str, season: i32) -> Option<&'static LeagueGames> {
+    let holds = |g: &&LeagueGames| g.division == division && season >= g.first && g.last.is_none_or(|l| season <= l);
+    LEAGUE_GAMES.get(league)?.iter().find(holds)
+}
+
+/// From a season on, whether a rivalry's first listed school hosts in even years.
+type HostRows = Vec<(i32, bool)>;
+
+/// Each listed rivalry's real home sites (`rivalry_hosts.csv`).
+static RIVALRY_HOSTS: LazyLock<HashMap<(String, String), HostRows>> = LazyLock::new(|| {
+    let t = Table::parse(RIVALRY_HOSTS_CSV);
+    let (a, b, first, even) = (t.col("a"), t.col("b"), t.col("first"), t.col("even_host"));
+    let mut out: HashMap<(String, String), HostRows> = HashMap::new();
+    for r in &t.rows {
+        let from = r[first].trim().parse().unwrap_or(i32::MIN);
+        out.entry((r[a].clone(), r[b].clone())).or_default().push((from, r[even].trim() == "a"));
+    }
+    out
+});
+
+/// Whether the first listed school of a rivalry hosts it in even years, as
+/// of a season (true where the real sites aren't known).
+pub(crate) fn rivalry_even_host(a: &str, b: &str, season: i32) -> bool {
+    let rows = RIVALRY_HOSTS.get(&(a.to_string(), b.to_string()));
+    let held = rows.into_iter().flatten().filter(|r| r.0 <= season).max_by_key(|r| r.0);
+    held.is_none_or(|r| r.1)
 }
 
 /// Each rivalry's past by its two names (first listed, second listed).

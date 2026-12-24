@@ -721,49 +721,52 @@ fn a_big_deal_pays_no_more_than_a_real_first_year() {
 fn a_player_hurt_in_camp_goes_on_reserve_or_is_settled_with() {
     // Trial 9 bug 7: every camp injury of six weeks or more went to reserve
     // before the cutdown, so nobody hurt was ever cut and settled with (12
-    // in 50 years). Now a club keeps a hurt player it wants on reserve,
-    // settles with the others, and never puts one on its practice squad.
-    // Camp injuries are too rare for the test world to show it (trial 9
-    // finding 13), so here a whole club is hurt and must cut down to 40.
+    // in 50 years). Now a club keeps a hurt player it wants on reserve with
+    // his return open, and one it cuts is waived/injured: hurt for long he
+    // reverts to its list for the year, soon fit he takes a settlement. It
+    // never puts a hurt man on its practice squad. Camp injuries are too
+    // rare for the test world to show it (trial 9 finding 13), so here a
+    // whole club is hurt and must cut down to 40.
     use crate::world::franchise::active;
     use crate::world::pro::{self, Status};
     use crate::world::{World, WorldOptions};
-    let mut w = World::empty(WorldOptions { scale: 0.001, ..Default::default() });
-    w.rules.nfl_roster = 40;
-    let t = (0..w.clubs.len()).find(|&t| active(t, w.year) && w.clubs[t].roster.len() > 45).unwrap();
-    let roster: Vec<usize> = w.clubs[t]
-        .roster
-        .iter()
-        .copied()
-        .filter(|&i| w.people[i].pro.as_ref().unwrap().status == Status::Roster)
-        .collect();
-    for &i in &roster {
-        w.people[i].pro.as_mut().unwrap().out_for(56);
-    }
-    let d = w.today;
-    pro::cutdown(&mut w, d);
-    let (mut reserve, mut settled) = (0, 0);
-    for &i in &roster {
-        let p = &w.people[i];
-        let c = p.pro.as_ref().unwrap();
-        assert_ne!(c.status, Status::PracticeSquad, "{} hurt on the practice squad", p.name);
-        if c.team == Some(t) {
-            assert_eq!(c.status, Status::Reserve, "{} kept hurt but not on reserve", p.name);
-            reserve += 1;
-        } else {
-            assert!(
-                p.notes.iter().any(|n| n.contains("with an injury settlement")),
-                "{} cut hurt, not settled",
-                p.name
-            );
-            settled += 1;
+    for (days, long) in [(56, true), (21, false)] {
+        let mut w = World::empty(WorldOptions { scale: 0.001, ..Default::default() });
+        w.rules.nfl_roster = 40;
+        let t = (0..w.clubs.len()).find(|&t| active(t, w.year) && w.clubs[t].roster.len() > 45).unwrap();
+        let roster: Vec<usize> = w.clubs[t]
+            .roster
+            .iter()
+            .copied()
+            .filter(|&i| w.people[i].pro.as_ref().unwrap().status == Status::Roster)
+            .collect();
+        for &i in &roster {
+            w.people[i].pro.as_mut().unwrap().out_for(days);
         }
+        let d = w.today;
+        pro::cutdown(&mut w, d);
+        let (mut kept, mut reverted, mut settled) = (0, 0, 0);
+        for &i in &roster {
+            let p = &w.people[i];
+            let c = p.pro.as_ref().unwrap();
+            assert_ne!(c.status, Status::PracticeSquad, "{} hurt on the practice squad", p.name);
+            if c.team == Some(t) {
+                let on = if long { Status::Reserve } else { Status::Roster };
+                assert_eq!(c.status, on, "{} kept hurt {days} days on the wrong list", p.name);
+                if c.ir_out { reverted += 1 } else { kept += 1 }
+            } else {
+                assert!(
+                    p.notes.iter().any(|n| n.contains("with an injury settlement")),
+                    "{} cut hurt, not settled",
+                    p.name
+                );
+                settled += 1;
+            }
+        }
+        let cut = roster.len() - 40;
+        let want = if long { (40, cut, 0) } else { (40, 0, cut) };
+        assert_eq!((kept, reverted, settled), want, "kept, reverted and settled of {} at {days} days", roster.len());
     }
-    assert!(
-        reserve == 40 && settled == roster.len() - 40,
-        "{reserve} on reserve, {settled} settled of {}",
-        roster.len()
-    );
 }
 
 /// Minor bug 246: a staff reads its own region first. Iowa, a power program

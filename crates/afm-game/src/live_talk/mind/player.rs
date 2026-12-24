@@ -43,7 +43,7 @@ use super::{
 };
 use afm_engine::world::folk::talks;
 
-use crate::live_talk::persona::{actions, cards, ear};
+use crate::live_talk::persona::{Resolve, actions, cards, ear};
 use crate::live_talk::tickets::{self, Next, Step};
 use crate::{Game, Reply};
 
@@ -92,7 +92,7 @@ pub fn plays(g: &Game, s: &Scene) -> bool {
 fn yours(w: &World, id: u32) -> bool {
     let Some(i) = folk::person(w, id) else { return false };
     let p = &w.people[i];
-    p.stage == afm_engine::world::Stage::College && w.seat.and_then(|x| x.program).is_some_and(|c| p.college == Some(c))
+    p.stage == afm_engine::world::Stage::College && w.seat_college().is_some_and(|c| p.college == Some(c))
 }
 
 /// The talk's frame: today, what he can decide, the dates he knows, the
@@ -475,7 +475,17 @@ fn land(g: &mut Game, line: Line, ready: Ready) -> Step {
     // those words (walk-on gap W1), on the same call as your word when it
     // holds them.
     let does = ready.checked.rec.coach_does.clone().filter(|d| !quote.as_deref().is_some_and(|q| within(d, q)));
-    let said = Said { id: line.id, text: line.text, pid, word, condition };
+    // What you told him you mean to do, short of your word: read onto the
+    // plans he counts on (`folk::plans`). Your word itself is the promise.
+    let plan = ready.checked.rec.coach_plan.clone().filter(|p| !quote.as_deref().is_some_and(|q| within(p, q)));
+    // A word he quoted again shows the promise it already is.
+    let marks = turn
+        .word
+        .filter(|_| word.is_none())
+        .and_then(|wk| ledger_mark(g.world.as_ref()?, wk as usize))
+        .into_iter()
+        .collect();
+    let said = Said { id: line.id, text: line.text, pid, word, condition, marks, plan };
     match (quote, does) {
         (Some(q), does) => {
             let Some((req, keys)) = ear_on(g, said.id, &q) else {
@@ -498,21 +508,14 @@ fn land(g: &mut Game, line: Line, ready: Ready) -> Step {
                                 .as_ref()
                                 .zip(g.world.as_ref())
                                 .map_or_else(Vec::new, |(er, w)| actions::read(w, er, &keys));
-                            Step::Done(finish(g, said, Some(read), acts, heard))
+                            plan_step(g, said, Some(read), acts, heard)
                         }
                     }
                 }),
             )
         }
         (None, Some(d)) => does_step(g, said, d, None, heard),
-        (None, None) => {
-            let marks = turn
-                .word
-                .and_then(|wk| ledger_mark(g.world.as_ref().expect("world"), wk as usize))
-                .into_iter()
-                .collect::<Vec<_>>();
-            Step::Done(done(g, said.id, &said.text, heard, marks))
-        }
+        (None, None) => plan_step(g, said, None, Vec::new(), heard),
     }
 }
 
@@ -525,6 +528,10 @@ struct Said {
     /// Your new word he quoted, still to read onto the ledger.
     word: Option<u32>,
     condition: String,
+    /// The mark of a word he quoted again.
+    marks: Vec<Value>,
+    /// Your plan as he quoted it, still to read.
+    plan: Option<String>,
 }
 
 /// Whether one quote's words sit inside another's.
@@ -562,11 +569,78 @@ fn does_step(
     Step::Call(
         req,
         Box::new(move |g, r| {
+            let (mut said, mut heard) = (said, heard);
             let er = r.ok().and_then(|x| x.json).and_then(|v| ear::reply(&v));
             let acts = er.as_ref().zip(g.world.as_ref()).map_or_else(Vec::new, |(er, w)| actions::read(w, er, &keys));
+            // A plan in the same words is on this reading; one the game can
+            // do now waits on your confirm instead.
+            if let Some(p) = said.plan.take_if(|p| within(p, &does))
+                && !acts.iter().any(Result::is_ok)
+            {
+                told(g, said.pid, &p, er.as_ref(), &keys, &mut heard);
+            }
+            plan_step(g, said, read, acts, heard)
+        }),
+    )
+}
+
+/// The ear on your plan as he quoted it, when there is one still to read,
+/// then the line's end.
+fn plan_step(
+    g: &mut Game,
+    mut said: Said,
+    read: Option<Option<afm_engine::world::folk::scene::PromiseRead>>,
+    acts: Vec<Result<afm_engine::world::folk::persona::ear::Action, (String, String)>>,
+    heard: Vec<String>,
+) -> Step {
+    let Some(plan) = said.plan.take() else { return Step::Done(finish(g, said, read, acts, heard)) };
+    let Some((req, keys)) = ear_on(g, said.id, &plan) else {
+        return Step::Done(finish(g, said, read, acts, heard));
+    };
+    Step::Call(
+        req,
+        Box::new(move |g, r| {
+            let mut heard = heard;
+            let er = r.ok().and_then(|x| x.json).and_then(|v| ear::reply(&v));
+            told(g, said.pid, &plan, er.as_ref(), &keys, &mut heard);
             Step::Done(finish(g, said, read, acts, heard))
         }),
     )
+}
+
+/// Your plan kept as he heard it (`folk::plans::tell`), after any older
+/// one its words change: his trust for that is his own to move in a talk
+/// his mind plays.
+fn told(
+    g: &mut Game,
+    pid: u32,
+    plan: &str,
+    er: Option<&crate::live_talk::persona::EarReply>,
+    keys: &crate::live_talk::persona::EarKeys,
+    heard: &mut Vec<String>,
+) {
+    use afm_engine::world::folk::{persona::talk::plans_undone, plans};
+    let Some(w) = g.world.as_mut() else { return };
+    let mut held = false;
+    let mut undone = false;
+    if let Some(er) = er {
+        let pos = folk::person(w, pid).map(|i| w.people[i].player.position);
+        let tags = ear::Tags { today: w.today, pos };
+        for k in plans_undone(w, pid, &tags.resolve(er, keys)) {
+            if let Some(x) = plans::withdrawn(w, k as usize) {
+                heard.push(x);
+                undone = true;
+            }
+        }
+        for p in tags.plans(er, keys, plan, true) {
+            held |= plans::tell(w, pid, Some(&p), plan).is_some();
+        }
+    }
+    if held {
+        heard.push(format!("He'll count on your plan, short of a promise: {}", quoted(plan)));
+    } else if !undone {
+        plans::tell(w, pid, None, plan);
+    }
 }
 
 /// The line's end: your word onto the ledger (when there was a new one),
@@ -581,7 +655,7 @@ fn finish(
     let acting = acts.iter().any(Result::is_ok);
     let marks = match (said.word, read) {
         (Some(wk), Some(read)) => word_onto_ledger(g, said.id, wk, read, &said.condition, acting, &mut heard),
-        _ => Vec::new(),
+        _ => said.marks,
     };
     let held = act_on_word(g, said.id, Them::Player(said.pid), said.word, acts, &mut heard);
     done_with(g, said.id, &said.text, heard, marks, held)
@@ -947,6 +1021,7 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
         "decision": decision,
         "coach_word": word,
         "coach_does": null,
+        "coach_plan": null,
         "my_word": null,
         "claims": [],
         "standing": { "trust": "higher", "trust_by": "a little", "mood": "same", "mood_by": "none" },
@@ -958,7 +1033,7 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
 
 fn wake_stand_in() -> Value {
     json!({
-        "line": "", "note": "I thought it over.", "decision": null, "coach_word": null, "coach_does": null, "my_word": null,
+        "line": "", "note": "I thought it over.", "decision": null, "coach_word": null, "coach_does": null, "coach_plan": null, "my_word": null,
         "claims": [], "standing": { "trust": "same", "trust_by": "none", "mood": "same", "mood_by": "none" },
         "motive": null,
         "came_across": { "heat": "calm", "language": "clean", "aimed_at": "the work", "care": "none", "style": "told" }

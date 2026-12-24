@@ -1138,7 +1138,7 @@ pub const PANELS: &[Panel] = &[
         area: "C6",
         title: r#"Conference title games by conference (game log)"#,
         kind: "table",
-        note: r#"The world's conference title games each season from the game log, against each conference's real first title game (SEC 1992, Big 12 1996-2010 and 2017 on, ACC 2005, MAC 1997, Big Ten 2011, Pac-12 2011, Mountain West 2013, American 2015, Sun Belt 2018; `calendar/rules.rs` conference_rules)."#,
+        note: r#"The world's conference title games each season from the game log, against each conference's real first title game (SEC 1992, Big 12 1996-2010 and 2017 on, ACC 2005, MAC 1997, Big Ten 2011, Pac-12 2011, Mountain West 2013, American 2015, Sun Belt 2018, WAC 1996-1998; `world/league_rules.rs`)."#,
         sql: r#"WITH ps AS MATERIALIZED (SELECT s._parent AS prog, p.id AS pid, COALESCE(p.real_name, p.fictional_name) AS name, s.year AS year,
          s.wins AS w, s.losses AS l, s.conference_title AS ct, s.national_title AS nt, s.coach AS coach, s.strength AS strength,
          s.totals__games AS g, s.totals__points_for AS pf, s.totals__points_against AS pa,
@@ -3553,7 +3553,7 @@ pub const PANELS: &[Panel] = &[
         area: "S16",
         title: r#"Who calls the plays, and with what (debug)"#,
         kind: "table",
-        note: r#"Each level now: how often the head coach calls a side because the seat is empty, and the coordinators' scheme, game management and ambition (the caller's skill, reading, creativity, nerve and aggressiveness are worked out from these and his systems each game, `coach_caller`; not stored)."#,
+        note: r#"Each level now: how often the head coach calls a side because the seat is empty (a head coach who calls one by choice, `staff::calls`, is not counted here), and the coordinators' scheme, game management and ambition (the caller's skill, reading, creativity, nerve and aggressiveness are worked out from these and his systems each game, `coach_caller`; not stored)."#,
         sql: r#"WITH cj AS MATERIALIZED (SELECT c.*, CASE WHEN c.job__employer__College IS NOT NULL THEN p.division WHEN c.job__employer__HighSchool IS NOT NULL THEN 'HS'
          WHEN c.job__employer__Nfl IS NOT NULL THEN 'NFL' ELSE 'Other' END AS level, CASE WHEN c.job__role = 'HeadCoach' THEN 'Head coach' WHEN c.job__role = 'OffensiveCoordinator' THEN 'Offensive coordinator'
          WHEN c.job__role = 'DefensiveCoordinator' THEN 'Defensive coordinator' WHEN c.job__role__PositionCoach IS NOT NULL THEN 'Position coach' END AS role, p.prestige AS prestige

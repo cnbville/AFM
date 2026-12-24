@@ -53,6 +53,10 @@ pub struct Act {
     /// His reason: the staff's own read of the man.
     pub why: String,
     pub door: Door,
+    /// The man it let go for it (a waiver claim's release), if one; last,
+    /// so older saves read with none.
+    #[serde(default)]
+    pub gone: Option<(u32, String)>,
 }
 
 /// The list, oldest first.
@@ -98,14 +102,20 @@ pub fn read_words(w: &World, i: usize) -> String {
 /// Writes one act, with the person's name taken from the people list.
 /// Callers have already shown the duty is your staff's (`club`, `program`).
 fn write(w: &mut World, d: Duty, who: Option<usize>, what: String, why: String, door: Door) {
+    write_swap(w, d, who, None, what, why, door);
+}
+
+/// `write` with the man let go for it.
+fn write_swap(w: &mut World, d: Duty, who: Option<usize>, gone: Option<usize>, what: String, why: String, door: Door) {
     let who = who.map(|i| (w.people[i].player.id, w.people[i].name.clone()));
+    let gone = gone.map(|i| (w.people[i].player.id, w.people[i].name.clone()));
     let date = w.today;
     let log = &mut w.front_office.report.acts;
     // The same thing is told once a day.
     if log.iter().rev().take(60).any(|a| a.date == date && a.duty == d && a.what == what && a.who == who) {
         return;
     }
-    log.push(Act { date, duty: d, who, what, why, door });
+    log.push(Act { date, duty: d, who, gone, what, why, door });
     if log.len() > KEEP_ACTS {
         let cut = log.len() - KEEP_ACTS;
         log.drain(..cut);
@@ -117,6 +127,24 @@ fn write(w: &mut World, d: Duty, who: Option<usize>, what: String, why: String, 
 pub(crate) fn club(w: &mut World, t: usize, d: Duty, who: Option<usize>, what: String, why: String, door: Door) {
     if staff_club(w, t, d) {
         write(w, d, who, what, why, door);
+    }
+}
+
+/// The same with the man your staff let go for it, so the letter names who
+/// came and who left side by side (a waiver claim at a full 53).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn club_swap(
+    w: &mut World,
+    t: usize,
+    d: Duty,
+    who: Option<usize>,
+    gone: Option<usize>,
+    what: String,
+    why: String,
+    door: Door,
+) {
+    if staff_club(w, t, d) {
+        write_swap(w, d, who, gone, what, why, door);
     }
 }
 

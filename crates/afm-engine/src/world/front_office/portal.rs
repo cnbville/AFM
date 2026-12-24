@@ -248,7 +248,8 @@ pub(crate) fn case_with(w: &World, id: u32) -> Option<crate::world::folk::case::
     target(w, id).map(case_now)
 }
 
-/// Your promise of a role is on his file (0 a starting job, 1 a real role).
+/// Your promise of a role is on his file (0 a starting job, 1 a real role,
+/// 2 how you'd use him).
 pub(crate) fn promised(w: &World, id: u32) -> Option<(u8, Date)> {
     target(w, id).and_then(|t| t.promise)
 }
@@ -281,16 +282,16 @@ pub(crate) fn promise_usage(
     let i = index_of(w, id)?;
     let j = program(w)?;
     let (role, _, perf, bar) = rec::portal_place(w, i, j)?;
-    let (pull, belief) = dialogue::promise_pull(w, i, 1, role, perf, bar);
-    let likely = crate::world::folk::usage::likely(w, i, &u);
     let today = w.today;
     let t = target_mut(w, id)?;
-    t.promise = Some((2, today));
+    t.promise = Some((dialogue::USAGE, today));
     w.folk.usage_pledges.retain(|x| !(x.0 == id && x.1 == j));
     w.folk.usage_pledges.push((id, j, u));
+    // Read once the term is on his file: his race reads the same pull.
+    let (pull, belief) = dialogue::promise_pull(w, i, dialogue::USAGE, role, perf, bar);
     let name = w.people[i].name.clone();
     note(w, format!("Promised portal entrant {name} {}.", u.words()), Some(id));
-    Some((pull * likely, belief * likely, role))
+    Some((pull, belief, role))
 }
 
 /// After a talk: he may have heard enough.
@@ -389,6 +390,15 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
 /// any staff from the hour he enters, in any period (calls aren't
 /// in-person contact), one a day. Returns the call's scene.
 pub fn call(w: &mut World, id: u32) -> Result<u32, String> {
+    let j = call_rule(w, id)?;
+    let today = w.today;
+    super::college::portal_target(w, id)?;
+    target_mut(w, id).ok_or("No such player.")?.called = Some(today);
+    Ok(dialogue::transfer_talk(w, id, j, today, ON_PHONE))
+}
+
+/// Whether you may call him today (your program), or why not.
+pub fn call_rule(w: &World, id: u32) -> Result<usize, String> {
     let j = program(w).ok_or("You have no college job.")?;
     let i = index_of(w, id).ok_or("No such player.")?;
     if w.people[i].college == Some(j) {
@@ -405,17 +415,16 @@ pub fn call(w: &mut World, id: u32) -> Result<u32, String> {
             "He isn't in the portal: a call now is tampering. Reach out quietly instead.".into()
         });
     }
-    let today = w.today;
-    super::college::portal_target(w, id)?;
-    let t = target_mut(w, id).ok_or("No such player.")?;
-    if t.called == Some(today) {
-        return Err("You've called him today. Give him a day.".into());
+    super::college::no_transfers(w, j)?;
+    if let Some(t) = w.front_office.college.portal.iter().find(|t| t.id == id && !t.settled) {
+        if t.called == Some(w.today) {
+            return Err("You've called him today. Give him a day.".into());
+        }
+        if t.committed.is_some() {
+            return Err("He's told you yes. He signs tonight.".into());
+        }
     }
-    if t.committed.is_some() {
-        return Err("He's told you yes. He signs tonight.".into());
-    }
-    t.called = Some(today);
-    Ok(dialogue::transfer_talk(w, id, j, today, ON_PHONE))
+    Ok(j)
 }
 
 // --- Visits ----------------------------------------------------------------------------------
