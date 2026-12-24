@@ -951,6 +951,51 @@ mod tests {
             s.kind = Meet::OneOnOne;
             assert_eq!(case_page::of_scene(w, &s), None);
         }
+
+        // A College Sports Commission matter: the deal from the day it asks,
+        // who told and how firm it is with its finding, and out in the open
+        // only before the arbiter.
+        let id = {
+            let w = g.wm().unwrap();
+            let j = week::seat_program(w).unwrap();
+            let at = Org::Program(j);
+            let mut a = inf::Act::new(w, R::UnclearedDeal, at, Party::Collective(j));
+            a.what = vec!["paid a guard on a deal NIL Go never cleared".into()];
+            let a = inf::act(w, a);
+            w.infractions.leads.push(Lead {
+                act: a,
+                day: w.today,
+                channel: Channel::Knower,
+                teller: Some(Party::Booster(j)),
+                part: None,
+                office: None,
+            });
+            let mut c = Case::new(w, inf::Forum::Rules(Body::Commission), at, Channel::Knower);
+            c.yours = true;
+            c.steps = w.infractions.cases[open_id as usize].steps.clone();
+            inf::open(w, c, &[a])
+        };
+        let mut read = |stage: Stage, path: Option<case::Path>| {
+            {
+                let w = g.wm().unwrap();
+                let s = w.infractions.cases[id as usize].steps.as_mut().unwrap();
+                (s.stage, s.path) = (stage, path);
+            }
+            let x = ok(&mut g, "compliance_case", json!({ "id": id }));
+            let world = ok(&mut g, "infractions_world", json!({ "level": "college", "division": "all" }));
+            let out = world["open"].as_array().unwrap().iter().any(|o| o["id"] == id);
+            (x, out)
+        };
+        let (x, out) = read(Stage::Investigation, None);
+        let row = &x["allegations"]["rows"][0];
+        assert_eq!(row["what"], "Paid a guard on a deal NIL Go never cleared", "{x}");
+        assert!(row["firm"].is_null() && row["came"] == "Someone who knew told the Commission" && !out, "{x}");
+        let (x, out) = read(Stage::Allegations, None);
+        assert!(x["stands"] == "The Commission's finding is in" && !out, "{x}");
+        assert!(x["allegations"]["rows"][0]["firm"]["note"].as_str().unwrap().contains("arbiter"), "{x}");
+        assert!(!x.to_string().contains("notice of allegations"), "{x}");
+        let (x, out) = read(Stage::Resolution, Some(case::Path::Arbiter));
+        assert!(x["stands"] == "Before the neutral arbiter" && out, "{x}");
         let _ = std::fs::remove_dir_all(dir);
     }
 }
