@@ -245,7 +245,7 @@ fn report(w: &World, y: i32, before: &Rosters, now: &Rosters) {
     }
     println!("\n== the rosters of September {y} a year later, men a school ==");
     // Where the men who entered the portal landed, by the role they had.
-    for t in 0..3 {
+    for (t, name) in TIERS.iter().enumerate().take(3) {
         for role in [Some(PlayingTime::Starter), Some(PlayingTime::Rotation), Some(PlayingTime::Backup), None] {
             let mut to = [0usize; 6];
             for r in w.recruiting_log.portal.iter().filter(|r| r.year == y && tier(w, r.from_program) == t) {
@@ -261,7 +261,7 @@ fn report(w: &World, y: i32, before: &Rosters, now: &Rosters) {
             let s = |k: usize| 100.0 * to[k] as f64 / n.max(1) as f64;
             println!(
                 "{} {}: {n} entered; to Power 4 {:.0}%, rest of FBS {:.0}%, FCS {:.0}%, below {:.0}%, junior college {:.0}%, none {:.0}%",
-                TIERS[t],
+                name,
                 role.map_or("on the scout team".into(), |r| format!("{r:?}")),
                 s(0),
                 s(1),
