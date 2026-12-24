@@ -1,7 +1,8 @@
 //! Calls and messages to recruits on each era's NCAA football rules (talk
 //! facts lane L6, item 9; scouting topic 15's "call or message (by the
 //! era's rules)"). The rules and their sources are in
-//! `data/real-world/ncaa_contact_rules.csv`:
+//! `data/real-world/ncaa_contact_rules.csv`. Each division has its own
+//! (final college pass, piece 3); Division I's first:
 //!
 //! - **Calls, to July 31, 2023**: one call to a junior from April 15
 //!   through May 31; to a senior once a week from September 1, unlimited in
@@ -17,6 +18,11 @@
 //! - **Junior college and prep school players**: once a week, unlimited in
 //!   a contact period (the two-year college rule; a prep school player is
 //!   read the same way, proposed, not confirmed).
+//! - **Division II**: Division I's rules to July 31, 2012; then no limit
+//!   from June 15 after the sophomore year; since August 1, 2024 no date at
+//!   all (Proposal NC-2025-14).
+//! - **Division III, the NAIA and junior colleges**: no limit on calls or
+//!   messages, from any age.
 //!
 //! The NCAA limits only what a school starts: a recruit may call a coach
 //! any time. The game's own pace (one call and one message to a recruit a
@@ -24,15 +30,42 @@
 
 use super::{Date, Period, Weekday, YearDates};
 use crate::calendar::date_text;
+use crate::world::data::Division;
 
 /// The first day of the 2023 football recruiting model.
 pub fn model_2023() -> Date {
     Date::ymd(2023, 8, 1)
 }
 
-/// The text ban, and the day every kind of message came back.
-fn text_ban() -> (Date, Date) {
-    (Date::ymd(2007, 8, 1), Date::ymd(2016, 8, 1))
+/// Division II's own rules: no limit from June 15 after the sophomore year,
+/// then no date at all.
+fn division_two() -> (Date, Date) {
+    (Date::ymd(2012, 8, 1), Date::ymd(2024, 8, 1))
+}
+
+/// The text ban of a division, and the day every kind of message came back:
+/// Division I's from 2007 to 2016, lifted in 2012 in Division II (from
+/// memory). None below: Division III's years aren't sourced and the NAIA
+/// and junior colleges aren't the NCAA's.
+fn text_ban(division: Division) -> Option<(Date, Date)> {
+    let from = Date::ymd(2007, 8, 1);
+    match division {
+        Division::FBS | Division::FCS => Some((from, Date::ymd(2016, 8, 1))),
+        Division::D2 => Some((from, division_two().0)),
+        Division::D3 | Division::NAIA | Division::JUCO => None,
+    }
+}
+
+/// When a division outside Division I's rules lets its staffs call and
+/// write to a high school recruit: from a day, or (`Some(None)`) always.
+/// None where Division I's rules hold.
+fn own_opening(division: Division, d: Date, class_of: i32) -> Option<Option<Date>> {
+    match division {
+        Division::FBS | Division::FCS => None,
+        Division::D2 if d < division_two().0 => None,
+        Division::D2 if d < division_two().1 => Some(Some(after_sophomore_year(class_of))),
+        _ => Some(None),
+    }
 }
 
 /// How often you may call him under the rule of the day.
@@ -66,9 +99,11 @@ pub enum Medium {
 }
 
 impl Medium {
-    pub fn of(d: Date) -> Medium {
-        let (ban, back) = text_ban();
-        if d >= ban && d < back { Medium::Email } else { Medium::Text }
+    pub fn of(division: Division, d: Date) -> Medium {
+        match text_ban(division) {
+            Some((ban, back)) if d >= ban && d < back => Medium::Email,
+            _ => Medium::Text,
+        }
     }
     pub fn noun(self) -> &'static str {
         match self {
@@ -105,19 +140,30 @@ fn near_signing(y: &YearDates, d: Date) -> bool {
     y.early_signing.is_some_and(near) || near(y.signing_day)
 }
 
-/// Whether a school may call him on day `d`, and how often: his class
+/// Whether a school of `division` may call him on day `d`, and how often: his class
 /// (the year he finishes high school), whether he is still in high school
 /// (a junior college or prep school player is read as one), the calls it
 /// has made to him (their days) and the football year's dates (`y`, for
 /// the contact periods and signing dates). Err says why not, in words.
 pub fn call_rule(
+    division: Division,
     y: &YearDates,
     d: Date,
     class_of: i32,
     high_school: bool,
     calls: &[Date],
 ) -> Result<CallLimit, String> {
-    let open = super::recruiting_period(y, d) == Period::Contact || near_signing(y, d);
+    let after = |opens: Date| {
+        if d >= opens {
+            Ok(CallLimit::Open)
+        } else {
+            Err(format!("Calls open 15 June after his sophomore year ({}).", date_text(opens)))
+        }
+    };
+    if let Some(from) = own_opening(division, d, class_of) {
+        return from.filter(|_| high_school).map_or(Ok(CallLimit::Open), after);
+    }
+    let open = super::recruiting_period(division, d) == Period::Contact || near_signing(y, d);
     let this_week = |from: Date| calls.iter().any(|&c| c >= from && c <= d);
     let weekly = || {
         if this_week(sunday_of(d)) {
@@ -130,12 +176,7 @@ pub fn call_rule(
         return if open { Ok(CallLimit::Open) } else { weekly() };
     }
     if d >= model_2023() {
-        let opens = after_sophomore_year(class_of);
-        return if d >= opens {
-            Ok(CallLimit::Open)
-        } else {
-            Err(format!("Calls open 15 June after his sophomore year ({}).", date_text(opens)))
-        };
+        return after(after_sophomore_year(class_of));
     }
     let senior = Date::ymd(class_of - 1, 9, 1);
     if d >= senior {
@@ -165,14 +206,18 @@ pub fn call_rule(
     })
 }
 
-/// Whether a school may send him a message on day `d`: Ok with what it is
+/// Whether a school of `division` may send him a message on day `d`: Ok with what it is
 /// in the era, Err with why not. No limit on how many.
-pub fn message_rule(d: Date, class_of: i32, high_school: bool) -> Result<Medium, String> {
-    let medium = Medium::of(d);
+pub fn message_rule(division: Division, d: Date, class_of: i32, high_school: bool) -> Result<Medium, String> {
+    let medium = Medium::of(division, d);
     if !high_school {
         return Ok(medium);
     }
-    let (opens, words) = if d >= model_2023() {
+    let own = own_opening(division, d, class_of);
+    if own == Some(None) {
+        return Ok(medium);
+    }
+    let (opens, words) = if own.is_some() || d >= model_2023() {
         (after_sophomore_year(class_of), "15 June after his sophomore year")
     } else {
         (Date::ymd(class_of - 2, 9, 1), "1 September of his junior year")
@@ -188,40 +233,64 @@ mod tests {
     fn the_2023_model_opens_calls_after_the_sophomore_year() {
         let y = YearDates::new(2026);
         // The class of 2029 finishes its sophomore year in June 2027.
-        assert!(call_rule(&y, Date::ymd(2026, 9, 10), 2029, true, &[]).is_err());
+        assert!(call_rule(Division::FBS, &y, Date::ymd(2026, 9, 10), 2029, true, &[]).is_err());
         let y27 = YearDates::new(2027);
-        assert_eq!(call_rule(&y27, Date::ymd(2027, 6, 15), 2029, true, &[]), Ok(CallLimit::Open));
+        assert_eq!(call_rule(Division::FBS, &y27, Date::ymd(2027, 6, 15), 2029, true, &[]), Ok(CallLimit::Open));
         let many = [Date::ymd(2027, 6, 15), Date::ymd(2027, 6, 16)];
-        assert_eq!(call_rule(&y27, Date::ymd(2027, 6, 17), 2029, true, &many), Ok(CallLimit::Open));
-        assert!(message_rule(Date::ymd(2027, 6, 14), 2029, true).is_err());
-        assert_eq!(message_rule(Date::ymd(2027, 6, 15), 2029, true), Ok(Medium::Text));
+        assert_eq!(call_rule(Division::FBS, &y27, Date::ymd(2027, 6, 17), 2029, true, &many), Ok(CallLimit::Open));
+        assert!(message_rule(Division::FBS, Date::ymd(2027, 6, 14), 2029, true).is_err());
+        assert_eq!(message_rule(Division::FBS, Date::ymd(2027, 6, 15), 2029, true), Ok(Medium::Text));
     }
 
     #[test]
     fn before_2023_a_junior_gets_one_spring_call_and_a_senior_one_a_week() {
         let y = YearDates::new(2018);
         // The class of 2019: a junior in the spring of 2018.
-        assert!(call_rule(&y, Date::ymd(2018, 3, 20), 2019, true, &[]).is_err());
-        assert_eq!(call_rule(&y, Date::ymd(2018, 4, 20), 2019, true, &[]), Ok(CallLimit::Once));
-        assert!(call_rule(&y, Date::ymd(2018, 5, 20), 2019, true, &[Date::ymd(2018, 4, 20)]).is_err());
-        assert!(call_rule(&y, Date::ymd(2018, 8, 20), 2019, true, &[]).is_err());
+        assert!(call_rule(Division::FBS, &y, Date::ymd(2018, 3, 20), 2019, true, &[]).is_err());
+        assert_eq!(call_rule(Division::FBS, &y, Date::ymd(2018, 4, 20), 2019, true, &[]), Ok(CallLimit::Once));
+        assert!(call_rule(Division::FBS, &y, Date::ymd(2018, 5, 20), 2019, true, &[Date::ymd(2018, 4, 20)]).is_err());
+        assert!(call_rule(Division::FBS, &y, Date::ymd(2018, 8, 20), 2019, true, &[]).is_err());
         // A senior from September 1: once a week in the fall's evaluation
         // period, as often as you like in the contact period.
         let tue = Date::ymd(2018, 9, 11);
-        assert_eq!(call_rule(&y, tue, 2019, true, &[]), Ok(CallLimit::Weekly));
-        assert!(call_rule(&y, tue.add(2), 2019, true, &[tue]).is_err());
-        assert_eq!(call_rule(&y, tue.add(6), 2019, true, &[tue]), Ok(CallLimit::Weekly), "a new week");
+        assert_eq!(call_rule(Division::FBS, &y, tue, 2019, true, &[]), Ok(CallLimit::Weekly));
+        assert!(call_rule(Division::FBS, &y, tue.add(2), 2019, true, &[tue]).is_err());
+        assert_eq!(call_rule(Division::FBS, &y, tue.add(6), 2019, true, &[tue]), Ok(CallLimit::Weekly), "a new week");
         let contact = Date::ymd(2018, 12, 3);
-        assert_eq!(call_rule(&y, contact, 2019, true, &[contact.add(-1)]), Ok(CallLimit::Open));
+        assert_eq!(call_rule(Division::FBS, &y, contact, 2019, true, &[contact.add(-1)]), Ok(CallLimit::Open));
     }
 
     #[test]
     fn juniors_in_2021_22_and_the_text_ban() {
         let y = YearDates::new(2021);
-        assert!(call_rule(&y, Date::ymd(2022, 2, 8), 2023, true, &[]).is_err());
-        assert_eq!(call_rule(&y, Date::ymd(2022, 4, 5), 2023, true, &[Date::ymd(2022, 4, 4)]), Ok(CallLimit::Open));
-        assert_eq!(message_rule(Date::ymd(2010, 10, 1), 2012, true), Ok(Medium::Email));
-        assert_eq!(message_rule(Date::ymd(2017, 10, 1), 2019, true), Ok(Medium::Text));
-        assert!(message_rule(Date::ymd(2017, 8, 20), 2019, true).is_err(), "before September 1 of the junior year");
+        assert!(call_rule(Division::FBS, &y, Date::ymd(2022, 2, 8), 2023, true, &[]).is_err());
+        assert_eq!(
+            call_rule(Division::FBS, &y, Date::ymd(2022, 4, 5), 2023, true, &[Date::ymd(2022, 4, 4)]),
+            Ok(CallLimit::Open)
+        );
+        assert_eq!(message_rule(Division::FBS, Date::ymd(2010, 10, 1), 2012, true), Ok(Medium::Email));
+        assert_eq!(message_rule(Division::FBS, Date::ymd(2017, 10, 1), 2019, true), Ok(Medium::Text));
+        assert!(
+            message_rule(Division::FBS, Date::ymd(2017, 8, 20), 2019, true).is_err(),
+            "before September 1 of the junior year"
+        );
+    }
+
+    #[test]
+    fn small_colleges_call_on_their_own_rules() {
+        let y = YearDates::new(2026);
+        let d = Date::ymd(2026, 9, 10);
+        // A sophomore: Division I waits, nobody below it does.
+        assert!(call_rule(Division::FCS, &y, d, 2029, true, &[]).is_err());
+        for div in [Division::D2, Division::D3, Division::NAIA, Division::JUCO] {
+            assert_eq!(call_rule(div, &y, d, 2029, true, &[d.add(-1)]), Ok(CallLimit::Open));
+            assert_eq!(message_rule(div, d, 2029, true), Ok(Medium::Text));
+        }
+        // Division II's date from 2012 to 2024.
+        let y18 = YearDates::new(2018);
+        assert!(call_rule(Division::D2, &y18, Date::ymd(2018, 6, 14), 2020, true, &[]).is_err());
+        assert_eq!(call_rule(Division::D2, &y18, Date::ymd(2018, 6, 15), 2020, true, &[]), Ok(CallLimit::Open));
+        assert!(message_rule(Division::D2, Date::ymd(2018, 6, 14), 2020, true).is_err());
+        assert!(call_rule(Division::FBS, &y18, Date::ymd(2018, 6, 15), 2020, true, &[]).is_err());
     }
 }

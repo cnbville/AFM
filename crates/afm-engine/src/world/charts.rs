@@ -327,6 +327,38 @@ impl World {
             .collect()
     }
 
+    /// The rankings a program's own level is ranked in, in the order they
+    /// came out: the national polls in the FBS, its division's weekly
+    /// ranking below it (`college::release_division_polls`).
+    pub fn own_poll_weeks(&self, program: usize, prev: bool) -> Vec<PollWeek> {
+        use super::data::Division;
+        let division = self.programs[program].division;
+        let kind = match division {
+            Division::FBS => return self.poll_weeks(prev),
+            Division::FCS => "FCS ranking",
+            Division::D2 => "Division II ranking",
+            Division::NAIA => "NAIA ranking",
+            Division::D3 => "Division III ranking",
+            Division::JUCO => "junior college ranking",
+        };
+        let Some(cs) = (if prev { self.college_prev.as_ref() } else { self.college.as_ref() }) else {
+            return Vec::new();
+        };
+        cs.division_polls
+            .iter()
+            .filter(|p| p.division == division)
+            .map(|p| PollWeek {
+                date: p.date,
+                kind,
+                key: "division",
+                top: p.top.clone(),
+                points: Vec::new(),
+                firsts: Vec::new(),
+                fin: false,
+            })
+            .collect()
+    }
+
     /// The NFL's playoff race this season, week by week, by the seeding
     /// rule the season itself uses (division winners first, then the wild
     /// cards, by record, division wins and strength).

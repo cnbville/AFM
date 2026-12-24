@@ -276,9 +276,11 @@ fn letter_days(u: f64) -> i32 {
     8 + (28.0 * u) as i32
 }
 
-/// Months the Commission looks into a deal (proposed).
-fn commission_months(u: f64) -> f64 {
-    2.0 + 4.0 * u
+/// Months the Commission looks into a deal, and into a school's way around
+/// the cap (proposed: the first ones, opened through 2026, ran past the
+/// year's end with none finished).
+fn commission_months(u: f64, cap: bool) -> f64 {
+    if cap { 8.0 + 8.0 * u } else { 2.0 + 4.0 * u }
 }
 
 /// How sure a lead is, by where it came from: the school's own report and
@@ -485,6 +487,8 @@ fn months(d: Date, m: f64) -> Date {
 /// Every day in the office hours: the desks read the new leads, then each
 /// open case whose step is due moves on.
 pub(crate) fn day(w: &mut World) {
+    // What the people around a deal NIL Go refused do about it.
+    super::refused::day(w);
     let n = w.infractions.leads.len() as u32;
     let from = w.infractions.read.unwrap_or(0);
     w.infractions.read = Some(n);
@@ -599,7 +603,10 @@ fn intake(w: &mut World, n: usize) {
     let key = n as u64;
     let u = key_uniform(seed(w, 0x1), key);
     let steps = match body {
-        Body::Commission => Steps::at(Stage::Investigation, months(today, commission_months(u))),
+        Body::Commission => {
+            let cap = acts.iter().any(|&k| w.infractions.acts[k as usize].rule == R::CapEvasion);
+            Steps::at(Stage::Investigation, months(today, commission_months(u, cap)))
+        }
         _ if acts.iter().all(|&k| super::office::level_three(&w.infractions.acts[k as usize])) => {
             Steps::at(Stage::Letter, today.add(letter_days(u)))
         }
@@ -1736,19 +1743,45 @@ fn commission_finds(w: &mut World, c: u32) {
         closed(w, c);
         return;
     }
-    if !mine {
-        if !suspension::holds_out(w, c, &acts) {
-            commission_rules(w, c);
-        }
-        return;
-    }
     let today = w.today;
+    if !mine {
+        if suspension::holds_out(w, c, &acts) {
+            return;
+        }
+        // A school with something to lose and a finding on thin proof takes
+        // it to the arbiter; the rest accept it.
+        if contests(w, c) {
+            let s = steps_mut(w, c);
+            s.stage = Stage::Resolution;
+            s.path = Some(Path::Arbiter);
+            s.notice = Some(today);
+            s.next = today.add(super::refused::ARBITER_DAYS);
+            return;
+        }
+        return commission_rules(w, c);
+    }
     let s = steps_mut(w, c);
     s.stage = Stage::Allegations;
     s.notice = Some(today);
     s.next = today.add(super::commission_seat::ANSWER_DAYS);
     super::commission_seat::found(w, c, today);
     super::heard::noticed(w, c);
+}
+
+/// How readily a school contests a finding with no proof at all behind it
+/// (proposed, not confirmed).
+const CONTESTS: f64 = 0.8;
+
+/// Whether a school that isn't yours takes a finding to the arbiter: only
+/// one that costs more than a warning letter, and the thinner its weakest
+/// proof the likelier.
+fn contests(w: &World, c: u32) -> bool {
+    if commission_would(w, c) == Commission::Warns {
+        return false;
+    }
+    let weakest = w.infractions.cases[c as usize].acts.iter().map(|&k| sure(w, k)).fold(1.0, f64::min);
+    let thin = (1.0 - weakest / super::yours::CONTEST_HOLDS).max(0.0);
+    key_uniform(seed(w, 0x41), c as u64) < CONTESTS * thin
 }
 
 /// The neutral arbiter decides: what he finds thin falls, and what is left

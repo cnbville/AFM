@@ -45,6 +45,7 @@ pub fn view(w: &World) -> Reply {
     // The draft last held: this April once it's done, else last year's.
     let last = if w.today > w.dates.draft[2].date { w.year } else { w.year - 1 };
     let deadline = YearDates::new(dy - 1).declare_deadline;
+    let window = public::Window::of(w);
     let draft_day = YearDates::new(dy).draft[0].date;
     // The scouts' December reads and the committee's grades (from 16
     // December) are this cycle's from the day they come out to the draft;
@@ -69,8 +70,8 @@ pub fn view(w: &World) -> Reply {
         let drafted = p.pro.as_ref().and_then(|c| c.draft).filter(|d| d.0 == last);
         let undrafted = p.stage == Stage::Pro
             && p.pro.as_ref().is_some_and(|c| c.draft.is_none() && c.first_year == last)
-            && p.class_of + 3 <= last;
-        let eligible = matches!(p.stage, Stage::College | Stage::Declared) && p.class_of + 3 <= dy + 1;
+            && public::old_enough(p, last);
+        let eligible = matches!(p.stage, Stage::College | Stage::Declared) && public::old_enough(p, dy + 1);
         if drafted.is_none() && !undrafted && !eligible {
             continue;
         }
@@ -81,14 +82,14 @@ pub fn view(w: &World) -> Reply {
             (format!("Undrafted in {last}"), 0)
         } else if p.stage == Stage::Declared {
             ("Declared".to_string(), 1)
-        } else if p.class_of + 3 > dy {
+        } else if !public::old_enough(p, dy) {
             (format!("Eligible in {}", dy + 1), 3)
-        } else if w.today > deadline {
+        } else if !window.undecided(w, i) {
             ("Back for another year".to_string(), 2)
         } else if exhausted_after(p, division_of(p, &w.programs), dy - 1) {
             ("Final season: enters the draft after it".to_string(), 1)
         } else {
-            (format!("Eligible: decides by {}", views::date_text(deadline)), 1)
+            (format!("Eligible: decides by {}", views::date_text(window.decides_by(w, i))), 1)
         };
         // What his school hears and what's public.
         let in_class = group != 0;

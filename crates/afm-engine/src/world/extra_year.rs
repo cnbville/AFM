@@ -1,7 +1,8 @@
 //! Whether a senior plays his fifth season (2026-12-24, "Let more players
-//! leave Power 4 rosters"). From 2026-27 Division I gives five seasons in
-//! five years, so a man who has finished his fourth year in school always
-//! has one more to play. Until this the game asked that question of one
+//! leave Power 4 rosters"). From 2026-27 Division I and Division II give
+//! five seasons in five years, and the NAIA from 2027-28
+//! (`eligibility::five_in_five`), so a man who has finished his fourth year
+//! in school always has one more to play. Until this the game asked that question of one
 //! class only, the men with the 2020 COVID year in hand
 //! (`eligibility::covid_return_chance`); under five-in-five nobody was
 //! asked and every one of them came back.
@@ -29,8 +30,8 @@ use super::Person;
 use super::data::Division;
 use super::eligibility as el;
 
-/// Whether the season after `season` would be his fifth year in a Division I
-/// school, or a later one: the year he can take or leave.
+/// Whether the season after `season` would be his fifth year in a school
+/// under five-in-five, or a later one: the year he can take or leave.
 pub(crate) fn has_choice(p: &Person, division: Division, season: i32) -> bool {
     el::five_in_five(season + 1, division)
         && el::school_year(p, season) >= 4
@@ -103,8 +104,10 @@ mod tests {
         p.cal.count_pending = true;
         p.class_of = 2023;
         assert!(has_choice(&p, Division::FBS, 2026) && has_choice(&p, Division::FCS, 2026));
-        // Four seasons are all he gets below Division I.
-        assert!(!has_choice(&p, Division::D2, 2026));
+        // Division II took the same rule for 2026-27, the NAIA for 2027-28;
+        // four seasons are all he gets in Division III.
+        assert!(has_choice(&p, Division::D2, 2026) && has_choice(&p, Division::NAIA, 2026));
+        assert!(!has_choice(&p, Division::D3, 2026));
         p.class_of = 2024;
         p.college_seasons = 2;
         assert!(!has_choice(&p, Division::FBS, 2026), "a third-year man has his fourth to play");

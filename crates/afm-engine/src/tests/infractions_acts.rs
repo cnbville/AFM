@@ -13,7 +13,6 @@ use crate::world::folk::persona::Them;
 use crate::world::folk::persona::makeup::{self, Makeup};
 use crate::world::infractions::acts::{self, lean};
 use crate::world::infractions::{self as inf, Gain, Org, Party};
-use crate::world::ncaa::RogueBooster;
 use crate::world::{Stage, World};
 
 /// The tiny world at a seat, with its programs' donors drawn.
@@ -230,19 +229,6 @@ fn deals_are_acts_by_their_era() {
     w.today = Date::ymd(2025, 12, 3);
     acts::signed(&mut w, i, j, 80_000.0);
     assert_eq!(count(&w, RuleId::NilInducement), 1, "NIL Go's era has its own rules");
-    // A deal NIL Go refused, paid anyway by the program's donor who pays.
-    let refused = crate::world::nil_bid::Review { cleared: 10_000.0, moved: 5_000.0, reviewed: true, denied: true };
-    w.programs[j].era.rogue = None;
-    acts::refused_paid(&mut w, i, j, 50_000.0, &refused, Gain::Signed);
-    assert_eq!(count(&w, RuleId::UnclearedDeal), 0, "no payer, nobody pays it");
-    w.programs[j].era.rogue = Some(RogueBooster { since: 2025, pot: 1e6, targets: Vec::new(), donor: Some(7) });
-    acts::refused_paid(&mut w, i, j, 50_000.0, &refused, Gain::Signed);
-    let u = w.infractions.acts.last().unwrap();
-    assert_eq!((u.rule, u.by, u.dollars), (RuleId::UnclearedDeal, Party::Donor(7), 35_000.0));
-    // Your program's refused deals are yours.
-    w.programs[mine].era.rogue = Some(RogueBooster { since: 2025, pot: 1e6, targets: Vec::new(), donor: Some(8) });
-    acts::refused_paid(&mut w, i, mine, 50_000.0, &refused, Gain::Signed);
-    assert_eq!(count(&w, RuleId::UnclearedDeal), 1);
 }
 
 #[test]

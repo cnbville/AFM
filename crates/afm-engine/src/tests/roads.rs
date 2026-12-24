@@ -3,10 +3,10 @@
 
 use super::legacy::seat;
 use crate::world::World;
-use crate::world::coach::{Coach, Employer, Post, Road, Role};
+use crate::world::coach::{Coach, Contract, Employer, Post, Road, Role};
 use crate::world::front_office::market;
 use crate::world::staff::roads::{self, Choice, Moment};
-use crate::world::staff::{Scope, carousel, leave};
+use crate::world::staff::{Scope, carousel, deals, leave};
 
 fn me(w: &World) -> usize {
     market::me(w).unwrap()
@@ -35,6 +35,21 @@ fn you_resign_and_the_job_opens() {
     let r = w.career.as_ref().unwrap().desk.reveals.last().unwrap();
     assert!(r.kind == "fired" && r.name.starts_with("You resigned at") && r.quiet);
     assert!(roads::resign(&mut w).is_err(), "no job to resign from");
+}
+
+/// Your college deal follows you out the door: the cost you see before you
+/// resign is the one that stands after it.
+#[test]
+fn your_deal_still_costs_your_next_team_after_you_resign() {
+    let mut w = seat("college");
+    let c = me(&w);
+    let through = w.year + 3;
+    w.coaches[c].contract = Some(Contract { exit_share: 0.12, ..Contract::new(through, 5.0e6, 0.7) });
+    let before = deals::leaving(&w, c).unwrap();
+    let said = deals::exit_words(&w, &before);
+    assert!(said.contains("your new team pays") && said.contains("million today"), "{said}");
+    roads::resign(&mut w).unwrap();
+    assert_eq!(deals::exit_words(&w, deals::standing_exit(&w, c).unwrap()), said);
 }
 
 /// Leaving with games left costs your standing and your name, takes the

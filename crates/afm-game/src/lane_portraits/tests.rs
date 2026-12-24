@@ -14,6 +14,11 @@ use afm_engine::world::{PortalEntry, Stage, WorldOptions};
 
 use super::*;
 
+/// A tiny invented world.
+fn world() -> World {
+    World::empty(WorldOptions { seed: 5, scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() })
+}
+
 fn you() -> You {
     let teaching = vec![12.0; afm_engine::world::coach::GROUP_COUNT];
     serde_json::from_value(json!({
@@ -33,8 +38,7 @@ const MEN: usize = 4;
 fn career(tag: &str) -> (Game, Vec<u32>) {
     let home = std::env::temp_dir().join(format!("afm-portraits-game-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
-    let mut w =
-        World::empty(WorldOptions { seed: 5, scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    let mut w = world();
     let job = SeatJob::College(w.programs.iter().position(|p| p.division == Division::FBS).unwrap());
     w.start_career(&you(), job, 7);
     w.add_class_aged(19);
@@ -252,7 +256,7 @@ fn high_school_careers_keep_the_drawn_heads() {
     let (mut g, _) = career("hs");
     let seat = g.world.as_mut().unwrap().seat.as_mut().unwrap();
     seat.program = None;
-    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    let mut w = world();
     w.start_career(&you(), SeatJob::HighSchool(0), 7);
     g.world = Some(w);
     let s = ok(&mut g, "portraits_status", json!({}));
@@ -319,6 +323,162 @@ fn another_man_under_the_same_id_never_gets_his_picture() {
     assert_eq!(ok(&mut g, "portraits_status", json!({}))["team"]["due"], 1);
     g.world.as_mut().unwrap().people[i].name = was;
     assert!(shows(&mut g, ids[0]));
+    clean(g);
+}
+
+/// A head drawn for one man in one career isn't taken for whoever has his id
+/// once another save is open.
+#[test]
+fn a_head_drawn_before_another_save_was_opened_is_turned_away() {
+    let (mut g, ids) = career("for");
+    on(&mut g);
+    let next = ok(&mut g, "portraits_due", json!({ "most": 24 }))["next"].clone();
+    let m = next.as_array().unwrap().iter().find(|m| m["id"] == ids[0]).unwrap().clone();
+    let args = json!({ "id": ids[0], "for": m["for"], "data": head() });
+    let i = at(&g, ids[0]);
+    let was = std::mem::replace(&mut g.world.as_mut().unwrap().people[i].name, "Somebody Else".into());
+    assert!(g.call("portraits_ask", &args).unwrap_err().contains("not drawn for"));
+    g.world.as_mut().unwrap().people[i].name = was;
+    assert_eq!(ok(&mut g, "portraits_ask", args)["state"], "waiting");
+    clean(g);
+}
+
+/// The player page and the lists carry the portrait with the face, and say
+/// where the next one stands only while portraits are on.
+#[test]
+fn the_player_page_and_the_lists_carry_it() {
+    let (mut g, ids) = career("page");
+    let of = |g: &mut Game, id: u32| ok(g, "face", json!({ "id": id }))["portrait"].clone();
+    assert_eq!(of(&mut g, ids[0]), json!({ "pic": null, "next": null }));
+    on(&mut g);
+    assert_eq!(of(&mut g, ids[0])["next"]["state"], "due");
+    assert_eq!(ask_all(&mut g), MEN);
+    assert_eq!(of(&mut g, ids[0])["next"]["state"], "waiting");
+    work(&g);
+    let p = of(&mut g, ids[0]);
+    assert!(p["pic"]["data"].as_str().unwrap().starts_with("data:image/jpeg;base64,"));
+    assert_eq!((&p["next"]["state"], p["pic"]["year"].is_number()), (&json!("have"), true));
+    let him = boy(&g);
+    let list = ok(&mut g, "faces", json!({ "ids": [ids[0], him] }));
+    let row = |id: u32| list["faces"].as_array().unwrap().iter().find(|f| f["id"] == id).unwrap().clone();
+    assert!(row(ids[0])["portrait"].is_string() && row(him)["portrait"].is_null(), "{list}");
+    // Off, he keeps the one he has.
+    ok(&mut g, "portraits_on", json!({ "on": false }));
+    let p = of(&mut g, ids[0]);
+    assert!(p["pic"]["data"].is_string() && p["next"].is_null());
+    clean(g);
+}
+
+/// Repeating one that may be paid takes his id: the page can't get his head
+/// with the men who are due.
+#[test]
+fn a_repeat_is_one_man_by_his_id() {
+    let (mut g, ids) = career("repeat");
+    on(&mut g);
+    let w = g.world.as_ref().unwrap();
+    let i = at(&g, ids[0]);
+    let id = pic(w, &w.people[i], &wanted(w, i, team(w).unwrap().1).unwrap());
+    let mut book = Book::read(&Folder::of(&g.home).book()).unwrap();
+    let ask = book.ask(&id.path(), RESERVE).unwrap();
+    book.end(&ask, End::Refused, RESERVE, None, "no").unwrap();
+    let all = ok(&mut g, "portraits_due", json!({ "most": 24 }))["next"].clone();
+    assert!(all.as_array().unwrap().iter().all(|m| m["id"] != ids[0]));
+    let one = ok(&mut g, "portraits_due", json!({ "id": ids[0] }))["next"].clone();
+    assert_eq!((one.as_array().unwrap().len(), &one[0]["id"]), (1, &json!(ids[0])));
+    // The same words with a man who is simply due name nobody.
+    assert_eq!(ok(&mut g, "portraits_due", json!({ "id": ids[1] }))["next"], json!([]));
+    assert_eq!(ok(&mut g, "face", json!({ "id": ids[0] }))["portrait"]["next"]["refused"], true);
+    clean(g);
+}
+
+/// An NFL career on the morning of `day`, its club holding `men` men.
+fn club(tag: &str, men: usize, day: impl Fn(&World) -> afm_engine::calendar::Date) -> (Game, usize) {
+    let (mut g, _) = career(tag);
+    let mut w = world();
+    let open: Vec<usize> =
+        (0..w.clubs.len()).filter(|&t| afm_engine::world::franchise::active_in(&w, t, w.year)).collect();
+    let t = open[0];
+    // The tiny world's clubs are short of a camp roster: men come over from
+    // the others, under the deals they have.
+    for &o in &open[1..] {
+        while w.clubs[t].roster.len() < men && w.clubs[o].roster.len() > 1 {
+            let i = w.clubs[o].roster.pop().unwrap();
+            let c = w.people[i].pro.as_mut().unwrap();
+            c.team = Some(t);
+            if let Some(k) = c.contract.as_mut() {
+                k.team = t;
+            }
+            w.clubs[t].roster.push(i);
+        }
+    }
+    assert_eq!(w.clubs[t].roster.len(), men, "the tiny world has {men} pros");
+    w.start_career(&you(), SeatJob::Nfl(t), 7);
+    w.today = day(&w);
+    g.world = Some(w);
+    (g, t)
+}
+
+/// A club holds 90 men until the final cuts, and 37 of them go: only the 53
+/// it would keep are paid for before that day, your own plan over your
+/// staff's.
+#[test]
+fn a_camp_roster_pays_only_for_the_men_who_would_make_it() {
+    let (mut g, t) = club("camp", 90, |w| w.dates.cutdown.date.add(-20));
+    let team = |g: &mut Game| ok(g, "portraits_status", json!({}))["team"].clone();
+    let s = team(&mut g);
+    let due = s["due"].as_u64().unwrap();
+    assert!((40..=53).contains(&due), "{s}");
+    assert_eq!(due + s["later"].as_u64().unwrap(), 90);
+    assert!(s["later_why"].as_str().unwrap().ends_with("more wait for a new deal or the final cuts."), "{s}");
+    on(&mut g);
+    let w = g.world.as_ref().unwrap();
+    let mine = Safe::of(w, PhotoTeam::Nfl(t));
+    let (inside, outside): (Vec<usize>, Vec<usize>) = w.clubs[t].roster.iter().partition(|&&i| mine.has(w, i));
+    let kept = *outside.iter().find(|&&i| signed_for(w, i, w.year)).expect("a man the staff would cut");
+    let id = |i: usize| w.people[i].player.id;
+    let (cut, kept) = (id(inside[0]), id(kept));
+    let state = |g: &mut Game, id: u32| ok(g, "face", json!({ "id": id }))["portrait"]["next"]["state"].clone();
+    assert_eq!((state(&mut g, cut), state(&mut g, kept)), (json!("due"), json!("later")));
+    assert!(g.call("portraits_ask", &json!({ "id": kept, "data": head() })).unwrap_err().contains("surer"));
+    // Your word goes over the staff's, and a man you plan to cut leaves the
+    // waiting list unpaid.
+    ok(&mut g, "portraits_ask", json!({ "id": cut, "data": head() }));
+    g.world.as_mut().unwrap().front_office.roster.plan = vec![(cut, Cut::Release), (kept, Cut::Keep)];
+    assert_eq!((state(&mut g, cut), state(&mut g, kept)), (json!("later"), json!("due")));
+    assert_eq!(ok(&mut g, "portraits_status", json!({}))["waiting"], 0);
+    clean(g);
+}
+
+/// From the final cuts on the 53 and the reserve list are due, the practice
+/// squad waits, and once the season is over so does a man whose deal ends.
+#[test]
+fn the_practice_squad_and_expiring_deals_wait() {
+    let (mut g, t) = club("season", 90, |w| w.dates.cutdown.date.add(30));
+    let count = |g: &mut Game| {
+        let s = ok(g, "portraits_status", json!({}))["team"].clone();
+        (s["due"].as_u64().unwrap(), s["later"].as_u64().unwrap(), s["later_why"].as_str().unwrap().to_string())
+    };
+    let w = g.world.as_mut().unwrap();
+    let men = w.clubs[t].roster.clone();
+    let season = w.dates.season;
+    for (k, &i) in men.iter().enumerate() {
+        let c = w.people[i].pro.as_mut().unwrap();
+        c.status = [Status::Roster, Status::Reserve, Status::PracticeSquad][if k < 60 { 0 } else { k % 2 + 1 }];
+        let deal = c.contract.as_mut().unwrap();
+        // The first five are signed through this season only.
+        deal.years.truncate(1);
+        deal.years[0].year = if k < 5 { season } else { season + 1 };
+        deal.years[0].void = false;
+    }
+    let squad =
+        men.iter().filter(|&&i| w.people[i].pro.as_ref().unwrap().status == Status::PracticeSquad).count() as u64;
+    let words = format!("{squad} on the practice squad wait for a place on the 53.");
+    assert_eq!(count(&mut g), (90 - squad, squad, words));
+    let w = g.world.as_mut().unwrap();
+    w.today = w.dates.black_monday;
+    let (due, later, why) = count(&mut g);
+    assert_eq!((due, later), (85 - squad, squad + 5));
+    assert!(why.ends_with("wait for a new deal or a place on the 53."), "{why}");
     clean(g);
 }
 

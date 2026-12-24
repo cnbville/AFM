@@ -782,8 +782,18 @@ eyeMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,UE);
     return { url, ms: r.ms, tris: r.tris };
   }
   async function draw(spec) { await init(); agx(); return drawRecipe(recipe(spec)); }
+  // his drawn head as the portraits' picture service gets it (docs/design/portraits.md): on a plain ground at the size it takes, where `frame` (portraits_due) puts it; a PNG, which every web view can write
+  async function framed(spec, frame) {
+    await init(); agx();
+    const r = E.draw(recipe(spec)), c2 = document.createElement("canvas"), [w, h] = frame.size, [ow, oh] = frame.of, [hx, hy, hw, hh] = frame.head;
+    c2.width = w; c2.height = h;
+    const x = c2.getContext("2d"), kx = w / ow, ky = h / oh;
+    x.fillStyle = frame.ground; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = "high";
+    x.drawImage(r.canvas, hx * kx, hy * ky, hw * kx, hh * ky);
+    return c2.toDataURL("image/png");
+  }
   // one face at a time, in the order asked: a list of faces draws without blocking the screen
   let chain = Promise.resolve();
   function queue(spec) { const job = chain.then(() => new Promise((res) => setTimeout(res, 0))).then(() => draw(spec)); chain = job.catch(() => {}); return job; }
-  window.AFMHeads = { draw, drawRecipe, queue, recipe: async (spec) => { await init(); return recipe(spec); } };
+  window.AFMHeads = { draw, drawRecipe, framed, queue, recipe: async (spec) => { await init(); return recipe(spec); } };
 })();

@@ -21,9 +21,10 @@
 use crate::calendar::{Date, Level, YearDates, day_text, month_name, month_words};
 use crate::world::World;
 use crate::world::bar::Rung;
+use crate::world::data::Division;
 use crate::world::folk::boss::{self, Goal, GoalKind};
 use crate::world::folk::cast::{self, CastRef, Role};
-use crate::world::folk::{Team, facts, standing};
+use crate::world::folk::{self, Team, facts, standing};
 use crate::world::ground::campaign::{self, Slot, Stage, goals::Verdict};
 use crate::world::legacy::{ambitions, view};
 
@@ -451,7 +452,13 @@ fn goal_door(k: GoalKind) -> Door {
 fn judged_by(w: &World, team: Team, k: GoalKind, season: i32) -> (String, Option<Date>, String) {
     let review = standing::review_day(w, team, season);
     let at = |f: &dyn Fn(&YearDates) -> Date| Some(standing::on_dates(w, season, f));
-    let (words, day): (&str, Option<Date>) = match (k, team.level()) {
+    // The day the team's own division picks its field, and what it's called.
+    let field = |p: usize| {
+        let d = w.programs[p].division;
+        let name = if d == Division::FBS { "Selection day" } else { "The playoff field" };
+        (name, at(&|y| crate::world::schedule::field_day(d, y)))
+    };
+    let (words, day): (&str, Option<Date>) = match (folk::bar_goals::at_level(w, team, k), team.level()) {
         (GoalKind::Recruiting(_), _) => ("Signing day", Some(campaign::signing_of(season))),
         (GoalKind::BeatRival, _) => {
             let game = facts::rival(w, team).and_then(|(r, ..)| {
@@ -469,7 +476,10 @@ fn judged_by(w: &World, team: Team, k: GoalKind, season: i32) -> (String, Option
         (GoalKind::Title | GoalKind::Reach(Rung::TitleGame), Level::College) => {
             ("The title games", at(&|y| y.conference_championships))
         }
-        (GoalKind::Reach(Rung::Playoffs), Level::College) => ("Selection day", at(&|y| y.selection_day)),
+        (GoalKind::Reach(Rung::Playoffs), Level::College) => match team {
+            Team::College(p) => field(p),
+            _ => ("The playoff field", None),
+        },
         (GoalKind::Reach(_) | GoalKind::Unbeaten, _) => ("The season's last game", None),
         _ => ("Season review", review),
     };

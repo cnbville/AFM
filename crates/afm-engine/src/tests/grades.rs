@@ -6,6 +6,7 @@
 //! check runs it.
 
 use super::legacy::seat;
+use crate::world::data::Division;
 use crate::world::folk::Team;
 use crate::world::grades::{self, SHORT_GPA, SHORT_PACE, SHORT_SUSPENDED, SHORT_TERM, SHORT_YEAR, Term, TermKind};
 use crate::world::{Stage, World};
@@ -48,6 +49,8 @@ fn good(season: i32) -> Term {
         cum: 3.2,
         tried: 39,
         sits: 0,
+        nine: 0,
+        nine_back: false,
     }
 }
 
@@ -150,25 +153,30 @@ fn the_ncaa_term_rules_decide_who_is_short() {
         cum: 3.0,
         tried: 54,
         sits: 0,
+        nine: 0,
+        nine_back: false,
     };
     let under = |t: Term| Term { cum: 1.85, ..t };
     let p = &w.people[men[0]];
-    assert_eq!(grades::verdict(p, &spring(15, 27, 54), season, true, false), 0);
-    assert_eq!(grades::verdict(p, &spring(3, 15, 54), season, true, false), SHORT_TERM | SHORT_YEAR);
-    assert_eq!(grades::verdict(p, &spring(6, 15, 51), season, true, false), SHORT_YEAR);
+    assert_eq!(grades::verdict(p, &spring(15, 27, 54), Division::FBS, season, true, false), 0);
+    assert_eq!(grades::verdict(p, &spring(3, 15, 54), Division::FBS, season, true, false), SHORT_TERM | SHORT_YEAR);
+    assert_eq!(grades::verdict(p, &spring(6, 15, 51), Division::FBS, season, true, false), SHORT_YEAR);
     // No fall term this year (he enrolled in January): no 18-hour rule.
-    assert_eq!(grades::verdict(p, &spring(6, 6, 51), season, false, false), 0);
+    assert_eq!(grades::verdict(p, &spring(6, 6, 51), Division::FBS, season, false, false), 0);
     // 48 hours by his third year.
-    assert_eq!(grades::verdict(p, &spring(15, 27, 45), season, true, false), SHORT_PACE);
+    assert_eq!(grades::verdict(p, &spring(15, 27, 45), Division::FBS, season, true, false), SHORT_PACE);
     // The 1.9 line reads his transcript: a good student with a bad record
     // is short, a weak one with a good record isn't.
-    assert_eq!(grades::verdict(p, &under(spring(15, 27, 54)), season, true, false), SHORT_GPA);
-    assert_eq!(grades::verdict(&w.people[men[1]], &spring(15, 27, 54), season, true, false), 0);
-    assert_eq!(grades::verdict(&w.people[men[2]], &under(spring(15, 15, 30)), season, true, false), 0);
-    assert_eq!(grades::verdict(&w.people[men[2]], &spring(3, 3, 30), season, true, false), SHORT_TERM);
+    assert_eq!(grades::verdict(p, &under(spring(15, 27, 54)), Division::FBS, season, true, false), SHORT_GPA);
+    assert_eq!(grades::verdict(&w.people[men[1]], &spring(15, 27, 54), Division::FBS, season, true, false), 0);
+    assert_eq!(grades::verdict(&w.people[men[2]], &under(spring(15, 15, 30)), Division::FBS, season, true, false), 0);
+    assert_eq!(grades::verdict(&w.people[men[2]], &spring(3, 3, 30), Division::FBS, season, true, false), SHORT_TERM);
     // After summer school only the GPA and the pace are judged again.
-    assert_eq!(grades::verdict(p, &spring(3, 15, 54), season, true, true), 0);
-    assert_eq!(grades::verdict(p, &under(spring(15, 27, 45)), season, true, true), SHORT_GPA | SHORT_PACE);
+    assert_eq!(grades::verdict(p, &spring(3, 15, 54), Division::FBS, season, true, true), 0);
+    assert_eq!(
+        grades::verdict(p, &under(spring(15, 27, 45)), Division::FBS, season, true, true),
+        SHORT_GPA | SHORT_PACE
+    );
 }
 
 /// Under 6 hours passed in the fall term sits him for the postseason and
@@ -193,6 +201,8 @@ fn under_six_hours_in_the_fall_sits_him_until_the_spring() {
             cum: 2.0,
             tried: 39,
             sits: 0,
+            nine: 0,
+            nine_back: false,
         });
     }
     let playing = vec![false; w.programs.len()];
@@ -228,6 +238,8 @@ fn summer_school_fixes_the_gpa_and_the_pace_only() {
         cum,
         tried: 54,
         sits: 0,
+        nine: 0,
+        nine_back: false,
     };
     for &i in pace.iter().chain(&lift).chain(&far).chain(&hours) {
         let p = &mut w.people[i];
@@ -277,6 +289,8 @@ fn the_university_suspends_a_man_on_probation_after_a_bad_spring() {
         cum,
         tried: 54,
         sits: 0,
+        nine: 0,
+        nine_back: false,
     };
     // 39 hours at 1.80 before, a 1.40 spring: 1.69 on 54.
     assert!(grades::suspended(&spring(1.4, 1.69)));
@@ -312,6 +326,8 @@ fn a_second_ruling_or_a_suspension_ends_his_time_at_his_school() {
         cum,
         tried: 54,
         sits,
+        nine: 0,
+        nine_back: false,
     };
     let j = w.people[first[0]].college;
     for (v, t) in [(&first, record(SHORT_TERM, 2.4, 0)), (&again, record(SHORT_TERM, 2.4, 1))] {
@@ -353,7 +369,6 @@ fn a_second_ruling_or_a_suspension_ends_his_time_at_his_school() {
 #[test]
 fn a_wanted_senior_is_worked_with_to_the_ncaas_line() {
     use crate::rng::Rng;
-    use crate::world::data::Division;
     use crate::world::recruiting::{self as rec, Eligibility};
     // The line is the least GPA that signs with the test he has.
     for test in [None, Some(700), Some(980), Some(1050), Some(1200)] {
