@@ -85,7 +85,7 @@ fn club(w: &World, t: u16) -> Value {
 }
 
 fn pct(n: usize, d: usize) -> Option<f64> {
-    (d > 0).then(|| 100.0 * n as f64 / d as f64)
+    (d > 0).then_some(100.0 * n as f64 / d as f64)
 }
 
 /// Pro Bowls and first-team All-Pros by player.
@@ -167,11 +167,11 @@ impl Sum {
             "hits": self.hits,
             "hit": pct(self.hits, self.mature),
             "four": pct(self.four, self.mature),
-            "games": (self.long > 0).then(|| self.games / self.long as f64),
+            "games": (self.long > 0).then_some(self.games / self.long as f64),
             "pro_bowl": pct(self.pro_bowls, self.long),
-            "starts": (self.picks > 0).then(|| self.starts / self.picks as f64),
+            "starts": (self.picks > 0).then_some(self.starts / self.picks as f64),
             "over": self.over,
-            "over_pick": (self.picks > 0).then(|| self.over / self.picks as f64),
+            "over_pick": (self.picks > 0).then_some(self.over / self.picks as f64),
         })
     }
 }

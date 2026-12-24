@@ -223,7 +223,7 @@ fn after_college(w: &World, pos: Position, at: f64) -> Option<AfterCollege> {
     }
     let r = (rounds.len() >= 3)
         .then(|| (quantile(&mut rounds.clone(), 0.25).round() as u32, quantile(&mut rounds, 0.75).round() as u32));
-    Some((drafted as f64 / n as f64, r, (settled >= 8).then(|| starters as f64 / settled as f64), n))
+    Some((drafted as f64 / n as f64, r, (settled >= 8).then_some(starters as f64 / settled as f64), n))
 }
 
 /// The season of the `k`th row of his record. A row is written at his
