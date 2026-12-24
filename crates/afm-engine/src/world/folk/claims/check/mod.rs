@@ -9,20 +9,23 @@
 //! - `known`: what your player knows of his season, his room, your team
 //!   and the program, in words for the talk mind's picture (WA4 on the
 //!   mind), read by `roster`'s readers so the two agree.
-//! - `money`: contract talks and trade calls (lane 7: your alternative at
-//!   his spot, his production, his age, his injuries, an off-field case,
-//!   other clubs' interest). It needs nothing from the sheet.
+//! - `team`: a team's own season line and its recruiting class (WA5).
+//! - `around`: everyone else you talk to: your staff, your boss, a booster,
+//!   an agent, a GM, a coach elsewhere, a parent, a reporter (WA5). What he
+//!   can check depends on where he stands, so it says that too.
 //!
-//! Until a lane fills its file, every fact reads `Truth::Unknown` and counts
-//! for nothing, as a fact that isn't on the sheet does.
+//! A fact no file reads is `Truth::Unknown` and counts for nothing, as a
+//! fact that isn't on the sheet does.
 
+pub mod around;
 pub mod known;
-pub mod money;
 pub mod recruit;
 pub mod roster;
+pub mod team;
 
 use super::truth::{Stated, Truth};
 use crate::world::World;
+use crate::world::folk::persona::Them;
 use crate::world::folk::scene::{Kind, Scene};
 
 /// What a talk held before a typed line landed, for `landed` (lane 10: a
@@ -62,10 +65,23 @@ pub fn fact(w: &World, s: &Scene, stated: &Stated) -> Truth {
         | Kind::RecruitMessage
         | Kind::FamilyCall
         | Kind::OfficialTalk => recruit::check(w, s, stated),
-        Kind::Gm | Kind::BossFirst | Kind::BossMeeting => money::check(w, stated),
         // You, the high school coach, about your player to a college staff
         // (live talks v3, lane N5a).
         Kind::CollegeCall => crate::world::folk::persona::talk::hs_call::check(w, s, stated),
-        _ => roster::check(w, s, stated),
+        _ => match across(w, s) {
+            Some(him) => {
+                let x = around::read(w, s, him, stated);
+                if x.knows { x.truth } else { Truth::Unknown }
+            }
+            None => roster::check(w, s, stated),
+        },
     }
+}
+
+/// The one person across in a talk that is with no player or recruit and is
+/// no room of yours: who a fact is checked for (`around`).
+fn across(w: &World, s: &Scene) -> Option<Them> {
+    let room = crate::world::folk::persona::talk::channels::room_of(w, s)?;
+    crate::world::folk::persona::talk::across(&room)
+        .filter(|x| !matches!(x, Them::Player(_)) && !crate::world::folk::persona::crowd::plays(&room))
 }

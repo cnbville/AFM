@@ -16,7 +16,7 @@ Object.assign(CRUMBS, {
   find_insider: "Insider",
 });
 GOTO.recruit_find = () => [["Recruiting board", "recruit_board"], ["Recruiting map", "recruit_board", { tab: "map" }], ["Recruit board", "recruitboard"], ["Visits", "visits_desk"], ["Department", "scouting"], ["Calendar", "calendar"]];
-GOTO.find_prospects = () => [["Draft board", "draftboard"], ["Pre-draft", "predraft"], ["Department", "scouting"], ["Calendar", "calendar"]];
+GOTO.find_prospects = () => [["Draft data", "draftclass"], ["Draft board", "draftboard"], ["Pre-draft", "predraft"], ["Department", "scouting"], ["Calendar", "calendar"]];
 GOTO.hsside = () => [["Squad", "roster"], ["Recruiting", "recruiting"], ["Schedule", "schedule"], ["Calendar", "calendar"]];
 
 // ---------- small pieces ----------

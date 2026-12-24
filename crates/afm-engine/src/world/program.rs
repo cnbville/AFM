@@ -344,6 +344,17 @@ pub struct FiredInterim {
     pub expected: f64,
 }
 
+/// The roster a program under the House limit handed in for a season, the
+/// evening before its first game (`under_limit::deadline_day`).
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Submitted {
+    /// The season it is for: 0 before the first one.
+    pub season: i32,
+    /// The men (ids) named as out for the season: they take no place under
+    /// the limit and can't play again until the next one.
+    pub exempt: Vec<u32>,
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Program {
     pub id: usize,
@@ -450,6 +461,9 @@ pub struct Program {
     /// Position coaches by group (note 5).
     pub position_coaches: [Option<usize>; super::coach::GROUP_COUNT],
     pub roster: Vec<usize>,
+    /// The roster it handed in under its limit (`Submitted`).
+    #[serde(default)]
+    pub submitted: Submitted,
     pub seasons: Vec<ProgramSeason>,
     /// National titles at any level: the real ones from before the world
     /// began, then the world's own.
@@ -865,6 +879,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         dc: None,
         position_coaches: [None; super::coach::GROUP_COUNT],
         roster: Vec::new(),
+        submitted: Default::default(),
         seasons: Vec::new(),
         titles: before.iter().sum(),
         titles_before: before,

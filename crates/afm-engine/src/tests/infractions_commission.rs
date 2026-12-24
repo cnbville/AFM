@@ -260,6 +260,30 @@ fn a_coach_s_deal_brings_an_investigator_and_a_lie_goes_to_the_ncaa() {
     panic!("no case came to a finding");
 }
 
+/// Once the agreement binds, your refusal has the school sit you until you
+/// answer: the investigator is back in a week, and your answer ends it.
+#[test]
+fn refusing_the_commission_sits_you_until_you_answer() {
+    let mut w = world();
+    let j = mine(&w);
+    let oc = w.programs[j].oc.or(w.programs[j].dc).expect("a coordinator");
+    w.infractions.passed.push((Pending::CommissionAgreement, w.today));
+    let (c, _) = asked(&mut w, 0, Some(Party::Coach(oc)), Channel::Paper);
+    let open = |w: &World| w.infractions.cases[c as usize].penalties.clone();
+    let iv = scene_of(&w, yours::INTERVIEW, c).expect("a coach was in it");
+    scene::open(&mut w, iv);
+    let s = scene::answer(&mut w, iv, 623).unwrap();
+    assert!(s.outcome.iter().any(|x| x.contains("until you answer")), "{:?}", s.outcome);
+    let me = w.programs[j].head_coach;
+    let until = inf::suspension::UNTIL_HE_ANSWERS;
+    assert!(matches!(open(&w)[..], [Penalty::Suspension { games, coach, .. }] if games == until && coach == me));
+    let again = scene_of(&w, yours::INTERVIEW, c).expect("the investigator asks again");
+    scene::open(&mut w, again);
+    scene::answer(&mut w, again, 621).unwrap();
+    assert_eq!(yours::yours(&w, c).unwrap().said, Some(yours::Said::Truth));
+    assert!(open(&w).is_empty(), "no game was played: nothing is left of it");
+}
+
 #[test]
 fn a_fine_is_lighter_for_what_the_school_did_and_your_report_counts() {
     let mut w = world();

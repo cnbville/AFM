@@ -924,6 +924,12 @@ impl SeatTraining {
             || self.others_hurt.get(&id).is_some_and(|x| x.0 > d)
     }
 
+    /// The day a man hurt on day `d` is due back, whichever store holds him.
+    pub fn back_on(&self, id: u32, d: Date) -> Option<Date> {
+        let yours = self.hurt.iter().filter(|h| h.id == id && h.until > d).map(|h| h.until).max();
+        yours.max(self.other_hurt(id, d).map(|x| x.0))
+    }
+
     /// Another team's player out hurt on day `d`: what it is and when he is back.
     pub fn other_hurt(&self, id: u32, d: Date) -> Option<(Date, Option<InjuryKind>)> {
         self.others_hurt.get(&id).copied().filter(|x| x.0 > d)

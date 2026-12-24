@@ -361,6 +361,7 @@ fn office(w: &World) -> Reply {
         });
         out["expiring"] = json!(nfl::expiring_count(w, t));
         out["calls"] = json!(w.front_office.trades.calls.iter().filter(|c| !c.answered).count());
+        out["finder"] = json!(super::finder::active(w));
         out["talks"] = json!(
             w.front_office
                 .nfl
@@ -970,14 +971,18 @@ fn trade_desk(w: &World) -> Reply {
                 w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| k.cap_hit(w.year)).round()
             );
             v["block"] = json!(w.front_office.trades.block.contains(&w.people[i].player.id));
+            v["unavailable"] = json!(fo::finder::eligible(w, i).err());
             v
         })
         .collect();
     Ok(json!({
         "team": views::team_brief(w, TeamRef::Nfl(t)),
         "open": deals::window_open(w),
+        "shut": deals::window_shut(w),
         "deadline": views::date_text(w.dates.trade_deadline.date),
         "league_year": views::date_text(w.dates.league_year.date),
+        "finder": super::finder::active(w),
+        "reply_time": super::finder::reply_time(w),
         "calls": calls, "block": block, "teams": teams, "conditionals": conds, "made": made,
         "picks": deals::picks_of(w, t).iter().map(|p| pick_json(w, p)).collect::<Vec<_>>(),
         "roster": mine,

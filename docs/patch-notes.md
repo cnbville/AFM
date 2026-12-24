@@ -8,6 +8,49 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1244 (24 Dec, shipped): hire, let go and lose your high school assistants (PR #1426), hire Division II head coaches from the right places (PR #1436), walk away on your own terms (PR #1441), and 4 more
+**TLDR:** 7 changes ship together. As a high school head coach you now run a real staff: recommend teachers and coaches to your principal, let men go, and watch good assistants get hired away. Small colleges now hire their head coaches the way real ones do, so the coaching ladder below the FCS looks real. Plus 5 more below.
+- Hire, let go and lose your high school assistants (PR #1426): As a high school head coach you now run a real staff: recommend teachers and coaches to your principal, let men go, and watch good assistants get hired away.
+- Your Staff screen lists every assistant with what he teaches, his stipend and your read of him. (PR #1426)
+- Open jobs show who applied; an outside teacher needs a teaching opening in his subject. (PR #1426)
+- Letting a man go ends his stipend, not his classroom. (PR #1426)
+- Each spring some assistants retire, step away, or take a coordinator job at another school in your state. (PR #1426)
+- Your coordinators are real coaches the whole world can hire. (PR #1426)
+- Hire Division II head coaches from the right places (PR #1436): Small colleges now hire their head coaches the way real ones do, so the coaching ladder below the FCS looks real.
+- Division II schools hire assistants from bigger programs and promote their own staff far more often. (PR #1436)
+- Division III and NAIA winners no longer fill most Division II head jobs. (PR #1436)
+- An FCS or FBS assistant can now land a head job a level down. (PR #1436)
+- Walk away on your own terms (PR #1441): You can now resign or retire whenever you like, and life without a job has real choices. Go on television, join a staff as an analyst, take a year out, or wait for the right call.
+- Resign or retire from your contract page or the job market. The game shows what it costs that day before you decide. (PR #1441)
+- Out of work, a big enough name gets you a television desk that keeps you in people's minds. (PR #1441)
+- Colleges offer you analyst posts, and the head coach there gets to know you for his next opening. (PR #1441)
+- Take a year out and no one calls, or retire and come back whenever you want. (PR #1441)
+- Fired head coaches around the country now take time off or go on the air too, as real ones do. (PR #1441)
+- Credit each game to the coach who led it (PR #1447): Wins and losses now go to the coach who was really on the sideline. When a head coach is suspended or leaves during the season, his stand-in earns his own record, and nobody is judged on games he didn't coach.
+- A suspended head coach, you included, no longer takes the wins or losses of the games he misses. (PR #1447)
+- His stand-in gets them, shown as "acting" on his coach page. (PR #1447)
+- Athletic directors, owners and principals judge a coach only on the games he led. (PR #1447)
+- An NFL coach fired during the season keeps his own record, and his interim starts from zero. (PR #1447)
+- A coach out sick still keeps his team's games, as in real life. (PR #1447)
+- Make coaches' pay and buyouts real money (PR #1450): Coaches' contracts are now real money. Your whole staff's pay is on your books, and hiring or firing a coach costs what it costs in real life.
+- Your assistants' salaries now count in your coaches' pay, at a college and in the NFL. (PR #1450)
+- Fire a coach and you pay him month by month until his deal would have ended. If he finds a new job, it can come off your bill. (PR #1450)
+- Hire a coach away from another college and you pay his school to get him out of his deal. Lose one and the money comes to you. (PR #1450)
+- Other schools think about that cost too, so a long deal helps you keep a man. (PR #1450)
+- The case you walk into (PR #1458): Take over a program in trouble and the trouble is now yours to handle. You hear about it before you sign, and you get a real say in how it ends.
+- The job file and every offer tell you about an open rules case and what the last ruling still costs. (PR #1458)
+- Your boss raises it at your first meeting, and you get the interviews, the notice and the choice to agree or fight. (PR #1458)
+- If the NCAA closes the postseason, your boss stops asking for a bowl or a title until it is over. (PR #1458)
+- The ruling comes as a letter with every penalty in numbers, and big steps stop the clock. (PR #1458)
+- It works the same for a state association at a high school and the league office in the NFL. (PR #1458)
+- Every infractions case in one place (PR #1466): You can now look up every infractions case in the world, from NCAA decisions to NFL and state rulings. See who paid what price, and what still hangs over a rival.
+- A new Infractions page in the Data section, open from every job and between jobs. (PR #1466)
+- Filter by year, level, division or state, the rule broken and the penalty, or show only penalties still running. (PR #1466)
+- College cases show up once the notice of allegations is out, on their own tab. (PR #1466)
+- Your own cases are marked and open their full page. (PR #1466)
+- A compliance meeting now has a link straight to its case. (PR #1466)
+- Look at: Your staff, then the Hiring tab, at a high school job. (PR #1426) the head coach changes at Division II schools after a season. (PR #1436) the Job market, or the Contract tab of Your career. (PR #1441)
+
 ## 0.2.1243 (24 Dec, shipped): open combines (PR #1444)
 **TLDR:** Fourteen open combines a spring now test any high school player who can make the trip, and every result is public. The unrated kid with rare numbers is finally there for you to find.
 - Combines run on Sundays from February to June in 14 cities, from Las Vegas and Dallas to Atlanta and Chicago. (PR #1444)

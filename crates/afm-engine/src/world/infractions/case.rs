@@ -26,7 +26,7 @@
 
 pub(crate) mod review;
 
-use super::{Act, Channel, Forum, Lead, Org, Part, Party, Penalty};
+use super::{Act, Channel, Forum, Lead, Org, Part, Party, Penalty, suspension};
 use crate::calendar::infractions::{self as book, Body, Grade, Pending, RuleId as R, Weight};
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::world::coach::Employer;
@@ -772,6 +772,7 @@ pub(crate) fn closed(w: &mut World, c: u32) {
     let from = std::mem::replace(&mut s.stage, Stage::Closed);
     s.next = today;
     close_out(w, c);
+    suspension::dropped(w, c);
     super::heard::closed(w, c, from);
 }
 
@@ -803,6 +804,14 @@ fn investigated(w: &mut World, c: u32) {
     s.notice = Some(today);
     s.next = months(today, allegation_months(u));
     notice_news(w, c);
+    // Its head coach charged, a school may sit him before the ruling.
+    if let Org::Program(j) = w.infractions.cases[c as usize].at {
+        let v = verdict(w, c, j, &acts, &School::today(w, c, j));
+        if let Some(h) = v.hc_charged {
+            let (lo, hi) = range(v.level_one, v.class).suspension;
+            suspension::charged(w, c, h, 0.5 * (lo + hi) * SEASON_GAMES);
+        }
+    }
     if mine {
         super::yours::noticed(w, c);
     }
@@ -1047,6 +1056,7 @@ fn decide(w: &mut World, c: u32) {
     let school = School::today(w, c, j);
     let v = verdict(w, c, j, &acts, &school);
     let penalties = penalties(w, c, j, &v);
+    let penalties = suspension::joined(w, c, penalties);
     {
         let s = steps_mut(w, c);
         s.stage = Stage::Decided;
@@ -1469,7 +1479,7 @@ fn penalties(w: &mut World, c: u32, j: usize, found: &Verdict) -> Vec<Penalty> {
     // college head coach that season (`Penalty::Suspension`).
     if let Some(h) = hc_charged {
         let games = (pick(w, c, 0x8, r.suspension) * SEASON_GAMES).round().clamp(1.0, SEASON_GAMES) as u8;
-        v.push(Penalty::Suspension { program: j, season: next_season(w), interim: None, games, coach: Some(h) });
+        v.push(suspension::ruled(w, j, h, games));
         crate::world::staff::nudge_standing(w, h, -0.5 * games as f64 / 6.0);
     }
     // Wins come off when ineligible men played.
@@ -1521,7 +1531,7 @@ fn sit_out(w: &mut World, j: usize, levels: &[(u32, Weight)]) -> Vec<Penalty> {
             && w.people[i].stage == Life::College
             && w.people[i].college == Some(j)
         {
-            let through = sit_through(w, games);
+            let through = sit_through(w, j, games);
             crate::world::folk::rules::ai_sit(w, id, through, Team::College(j));
             w.people[i].note(format!(
                 "The NCAA ruled him ineligible for {} over {}.",
@@ -1569,16 +1579,10 @@ pub(crate) fn player_sits(w: &World, k: u32) -> Option<(u32, u8)> {
     (games > 0).then_some((id, games))
 }
 
-/// The day a man's games out end: in season, the week of his last game
-/// out; before it, the same weeks from the season's start.
-pub(crate) fn sit_through(w: &World, games: u8) -> Date {
-    let s = w.dates.season;
-    let start = Date::ymd(s, 9, 1);
-    if w.today >= start && w.today < Date::ymd(s, 12, 1) {
-        w.today.add(7 * games as i32)
-    } else {
-        super::back_on(next_season(w), games)
-    }
+/// The day of a man's last game out: his team's next `games`, on the
+/// schedule or a guess at next season's (an open week isn't one).
+pub(crate) fn sit_through(w: &World, j: usize, games: u8) -> Date {
+    crate::world::folk::rules::after_games(w, Team::College(j), games)
 }
 
 /// Official visitors each program in `since` hosted since its own day: one
@@ -1681,10 +1685,11 @@ fn letter(w: &mut World, c: u32) {
             _ => {}
         }
         if key_uniform(seed(w, 0x31), k as u64) < L3_SUSPENSION
-            && a.head.is_some_and(|h| a.by == Party::Coach(h))
-            && w.programs[j].head_coach == a.head
+            && let Some(h) = w.programs[j].head_coach
+            && a.head == Some(h)
+            && a.by == Party::Coach(h)
         {
-            v.push(Penalty::Suspension { program: j, season: next_season(w), interim: None, games: 1, coach: a.head });
+            v.push(suspension::ruled(w, j, h, 1));
         }
     }
     if fine > 0.0 {
@@ -1706,6 +1711,7 @@ fn letter(w: &mut World, c: u32) {
         s.next = today;
         s.grade = Some(book::grade(Body::Ncaa, Weight::Minor, today));
     }
+    let v = suspension::joined(w, c, v);
     let case = &mut w.infractions.cases[c as usize];
     case.decided = Some(today);
     case.ruled = true;
@@ -1731,7 +1737,10 @@ fn commission_finds(w: &mut World, c: u32) {
         return;
     }
     if !mine {
-        return commission_rules(w, c);
+        if !suspension::holds_out(w, c, &acts) {
+            commission_rules(w, c);
+        }
+        return;
     }
     let today = w.today;
     let s = steps_mut(w, c);
@@ -1796,7 +1805,6 @@ pub(crate) fn commission_would(w: &World, c: u32) -> Commission {
 /// straight goes to the NCAA beside it.
 fn commission_rules(w: &mut World, c: u32) {
     let acts = w.infractions.cases[c as usize].acts.clone();
-    let mine = super::yours::heard(w, c).is_some();
     let today = w.today;
     let Org::Program(j) = w.infractions.cases[c as usize].at else { return };
     let mut v = Vec::new();
@@ -1811,7 +1819,7 @@ fn commission_rules(w: &mut World, c: u32) {
             if games == 0 || v.iter().any(|p| matches!(p, Penalty::Ineligible { player, .. } if *player == id)) {
                 continue;
             }
-            let through = sit_through(w, games);
+            let through = sit_through(w, j, games);
             crate::world::folk::rules::ai_sit(w, id, through, Team::College(j));
             w.people[i].note(
                 "The College Sports Commission found he was paid outside NIL Go: he sits until it's repaid."
@@ -1825,11 +1833,8 @@ fn commission_rules(w: &mut World, c: u32) {
     let would = commission_would(w, c);
     let eased = super::commission_seat::eased(w, c);
     // How someone met its questions is the NCAA's to rule on.
-    let conduct: Vec<u32> = acts
-        .iter()
-        .copied()
-        .filter(|&k| mine && super::commission_seat::conduct(&w.infractions.acts[k as usize]))
-        .collect();
+    let conduct: Vec<u32> =
+        acts.iter().copied().filter(|&k| super::commission_seat::conduct(&w.infractions.acts[k as usize])).collect();
     let mut ruling;
     let mut refer = Vec::new();
     if matches!(would, Commission::Fines | Commission::Bans) {
@@ -1870,6 +1875,7 @@ fn commission_rules(w: &mut World, c: u32) {
         s.grade = Some(Grade::Commission);
         s.factors = eased;
     }
+    let v = suspension::joined(w, c, v);
     let case = &mut w.infractions.cases[c as usize];
     case.decided = Some(today);
     case.ruled = true;
@@ -1942,9 +1948,7 @@ fn penalty_word(w: &World, case: &super::Case, p: &Penalty) -> Option<String> {
         Penalty::ShowCause { coach, years, .. } => {
             format!("a {}-year show-cause order for {}", years, w.coaches[*coach].name)
         }
-        Penalty::Suspension { games, .. } => {
-            format!("the head coach out {}", counted(*games as u32, "game"))
-        }
+        Penalty::Suspension { games, by, .. } => suspension::words(*games, *by),
         Penalty::Vacated { season, wins } => {
             format!("{} vacated from {season}", counted(*wins, "win"))
         }

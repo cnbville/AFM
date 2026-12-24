@@ -801,6 +801,15 @@ pub(crate) fn left_to_pay(k: &money::Contract, year: i32, share: f64) -> f64 {
     })
 }
 
+/// This year's pay he has had, which stays with the club that trades him:
+/// the other side of `left_to_pay`.
+pub(crate) fn paid_so_far(k: &money::Contract, year: i32, share: f64) -> f64 {
+    if k.paid.year == year {
+        return k.paid.pay();
+    }
+    k.year(year).filter(|y| !y.void).map_or(0.0, |y| y.pay() + y.ltbe - left_to_pay(k, year, share))
+}
+
 /// The seller keeps what it has paid a player it trades (minor bug 123):
 /// this league year's checks and bonuses so far stay on its cap and in its
 /// cash. His deal carries only the rest to the buyer, whoever paid the

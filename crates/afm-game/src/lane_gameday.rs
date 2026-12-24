@@ -392,7 +392,7 @@ fn no_game_why(w: &World, level: CalLevel, t: usize) -> String {
     }
     let opens = match level {
         CalLevel::Nfl => Some(d.nfl_kickoff),
-        CalLevel::College => d.cfb_weeks.first().copied(),
+        CalLevel::College => d.cfb_opener(),
         CalLevel::HighSchool => w
             .high_schools
             .get(t)

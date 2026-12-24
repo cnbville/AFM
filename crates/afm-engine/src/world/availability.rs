@@ -9,7 +9,7 @@
 //! Before this the screens read only injuries, so the staff's chart made
 //! an academically ineligible man the starter while the game sat him.
 
-use super::{Stage, World, college::CollegeSeason, folk};
+use super::{Stage, World, college::CollegeSeason, folk, under_limit};
 use crate::calendar::{Date, date_text};
 use crate::player::PlayingTime;
 
@@ -78,6 +78,7 @@ fn season_word(why: &str) -> Bar {
         "sitting out a transfer year" => Bar::Transfer,
         "entered the transfer portal" => Bar::Portal,
         "cut from the team" => Bar::Cut,
+        under_limit::OUT => Bar::Hurt,
         _ => Bar::OptedOut,
     }
 }
@@ -113,7 +114,7 @@ pub fn out(w: &World, i: usize) -> Option<Out> {
                 let bar = season_word(why);
                 let tail = match bar {
                     Bar::Grades if p.cal.fall_ineligible && !p.cal.academic_sit => " for the postseason",
-                    Bar::Grades | Bar::Transfer => " this season",
+                    Bar::Grades | Bar::Transfer | Bar::Hurt => " this season",
                     _ => "",
                 };
                 return Some(Out::new(bar, format!("{why}{tail}")));

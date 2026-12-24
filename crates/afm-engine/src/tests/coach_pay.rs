@@ -9,7 +9,7 @@ use crate::world::data::Division;
 use crate::world::finance::{self, college, data, nfl};
 use crate::world::folk::hiring::pay_now;
 use crate::world::folk::staffing::{self, Deal};
-use crate::world::staff::{deals, hire, leave, pay};
+use crate::world::staff::{deals, fire_cost, hire, leave, pay, salary};
 use crate::world::{World, WorldOptions};
 
 fn tiny() -> World {
@@ -57,18 +57,17 @@ fn every_coach_on_a_staff_is_on_the_books() {
     assert_eq!(pay, deals::payroll(&w, Employer::College(p)));
     let year = w.finance.college[p].budget.year;
     college::open_year(&mut w, p, year);
-    let idx = data::coach_index(year);
-    assert!(near(w.finance.college[p].budget.l[college::COACHES] as f64, pay * idx));
+    assert!(near(w.finance.college[p].budget.l[college::COACHES] as f64, pay));
     // A coordinator's raise is on the line the next month, not next July.
     let y = w.year;
     first_of(&mut w, y, 3);
     let one = line(&w, p, college::COACHES);
-    assert!(near(one, pay * idx / 12.0), "{one} against {}", pay * idx / 12.0);
+    assert!(near(one, pay / 12.0), "{one} against {}", pay / 12.0);
     let oc = w.programs[p].oc.unwrap();
     let was = pay_now(&w, oc);
     pay::set(&mut w, oc, was + 6.0e6);
     first_of(&mut w, y, 4);
-    assert!(near(line(&w, p, college::COACHES) - one, (pay + 6.0e6) * idx / 12.0));
+    assert!(near(line(&w, p, college::COACHES) - one, (pay + 6.0e6) / 12.0));
 }
 
 #[test]
@@ -84,7 +83,7 @@ fn an_nfl_coordinator_over_the_usual_pay_shows_on_the_clubs_line() {
     pay::set(&mut w, oc, k.salary + 2.0e6);
     nfl::open_year(&mut w, t, year);
     let more = w.finance.nfl[t].budget.l[nfl::COACHES] as f64 - before;
-    assert!(near(more, 2.0e6 * data::coach_index(year)), "{more}");
+    assert!(near(more, 2.0e6), "{more}");
 }
 
 #[test]
@@ -104,16 +103,15 @@ fn a_fired_coach_is_paid_by_the_month_and_a_new_job_comes_off_it() {
     let s = w.finance.severance[0];
     assert!(near(deals::left(&w, &s), owed));
     first_of(&mut w, y + 1, 1);
-    let idx = data::coach_index(w.year);
     let month = line(&w, p, college::BUYOUTS);
-    assert!(near(month, 3.0e6 / 12.0 * idx), "{month}");
+    assert!(near(month, 3.0e6 / 12.0), "{month}");
     // A coordinator's job at $1 million takes a third off it.
     let old = w.programs[q].oc.unwrap();
     leave(&mut w, old, "retired");
     hire(&mut w, c, Employer::College(q), Role::OffensiveCoordinator);
     pay::set(&mut w, c, 1.0e6);
     first_of(&mut w, y + 1, 2);
-    assert!(near(line(&w, p, college::BUYOUTS) - month, 2.0e6 / 12.0 * idx));
+    assert!(near(line(&w, p, college::BUYOUTS) - month, 2.0e6 / 12.0));
     // Without an offset it wouldn't have.
     w.finance.severance[0].offset = false;
     assert_eq!(deals::yearly_now(&w, &w.finance.severance[0]), 3.0e6);
@@ -157,7 +155,7 @@ fn a_new_school_pays_the_old_one_for_a_coach_who_leaves_early() {
     leave(&mut w, seat, "retired");
     leave(&mut w, c, "left for another job");
     hire(&mut w, c, Employer::College(q), Role::OffensiveCoordinator);
-    let paid = owed * data::coach_index(y);
+    let paid = owed;
     assert!(near(line(&w, q, college::BUYOUTS), paid), "the new school pays");
     assert!(near(line(&w, p, college::BUYOUTS), -paid), "the old school gets it");
     assert!(w.finance.exits.is_empty() && w.finance.severance.is_empty());
@@ -220,8 +218,7 @@ fn an_older_files_deals_move_onto_the_coaches() {
     assert!(k.exit_share > 0.0);
     assert!(w.folk.staff.old_deals.is_empty() && w.finance.one_store);
     let pay = deals::payroll(&w, Employer::College(p));
-    let year = w.finance.college[p].budget.year;
-    assert!(near(w.finance.college[p].budget.l[college::COACHES] as f64, pay * data::coach_index(year)));
+    assert!(near(w.finance.college[p].budget.l[college::COACHES] as f64, pay));
 }
 
 #[test]
@@ -237,4 +234,55 @@ fn an_old_contract_reads_without_the_new_terms_and_a_new_one_round_trips() {
     )
     .unwrap();
     assert_eq!((staff.old_deals.len(), staff.old_owed.len()), (1, 1));
+}
+
+#[test]
+fn a_boss_weighs_the_buyout_the_books_will_pay() {
+    let mut w = tiny();
+    let (p, _) = powers(&w);
+    let y = w.year;
+    w.today = Date::ymd(y, 12, 1);
+    let c = w.programs[p].head_coach.unwrap();
+    let k = Contract { offset: false, ..Contract::new(y + 2, pay_now(&w, c), 0.7) };
+    w.coaches[c].contract = Some(k);
+    // The job's line has moved with coaches' pay since 2024.
+    let line_now = salary(&w, Employer::College(p), Role::HeadCoach);
+    w.year = 2024;
+    let line_2024 = salary(&w, Employer::College(p), Role::HeadCoach);
+    w.year = y;
+    assert!(near(line_now, line_2024 * data::coach_index(y)), "{line_now} {line_2024}");
+    let (read, _) = fire_cost(&w, p, c, y);
+    leave(&mut w, c, "fired");
+    for m in 1..=12 {
+        first_of(&mut w, y + 1, m);
+    }
+    let owed = w.finance.severance.iter().find(|s| s.coach == Some(c as u32)).map_or(0.0, |s| deals::left(&w, s));
+    // The rest of the deal after a year's twelve payments.
+    assert!((read - owed - k.salary * 0.7).abs() < 0.02 * read, "{read} {owed}");
+}
+
+#[test]
+fn a_file_in_2024_dollars_moves_into_its_years_dollars_once() {
+    let mut w = tiny();
+    w.year = 2035;
+    let (p, _) = powers(&w);
+    let x = data::coach_index(w.year);
+    assert!(w.finance.year_money && x > 1.2);
+    let c = w.programs[p].head_coach.unwrap();
+    let oc = w.programs[p].oc.unwrap();
+    let now = pay_now(&w, c);
+    leave(&mut w, oc, "fired");
+    let owed = w.finance.severance[0].yearly;
+    // As the build before wrote it.
+    w.finance.year_money = false;
+    w.coaches[c].contract.as_mut().unwrap().salary = now / x;
+    w.finance.severance[0].yearly = owed / x;
+    for _ in 0..2 {
+        deals::into_year_money(&mut w);
+        assert!(near(pay_now(&w, c), now));
+        assert!(near(w.finance.severance[0].yearly, owed));
+    }
+    // A file from before the change says nothing of it.
+    let old: finance::Finance = serde_json::from_str("{}").unwrap();
+    assert!(!old.year_money);
 }

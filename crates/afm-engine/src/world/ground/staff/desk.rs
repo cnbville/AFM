@@ -30,6 +30,8 @@ use crate::world::{Stage, World};
 
 /// The most kids you bring him a week (GR69).
 pub const PER_WEEK: usize = 2;
+/// The raise a coordinator gets for staying (proposed, not confirmed).
+const STAY_RAISE: f64 = 1.1;
 /// A bloom step's worth to his trust in your eye.
 pub const STEP: f32 = 0.04;
 /// A call settled three years on.
@@ -109,6 +111,9 @@ pub struct Desk {
     pub given: Option<(Date, u8, u16)>,
     /// Jobs offered to you he has answered: (employer, role, the day).
     pub countered: Vec<(Employer, Role, Date)>,
+    /// You stayed when he asked: his next coordinator's chair on your side
+    /// of the ball is offered to you first (the head coach who said it).
+    pub first_call: Option<usize>,
 }
 
 /// Your assistant seat: the program, your coach id and your head coach.
@@ -775,9 +780,11 @@ fn courted(w: &mut World, prog: usize, you: usize, hc: usize, d: Date) {
         let there = super::men::employer_name(w, e);
         let title = crate::world::folk::hiring::title_of(w, you);
         let what = if title.is_none() {
-            "he'll make you assistant head coach if you stay"
+            "you're my assistant head coach if you stay"
+        } else if your_group(w).is_some() {
+            "stay, and the next coordinator job on your side of the ball is offered to you first"
         } else {
-            "he'll put your name first for the next coordinator job if you stay"
+            "stay, and I'll get you a tenth more a year"
         };
         memo(
             w,
@@ -798,12 +805,43 @@ fn courted(w: &mut World, prog: usize, you: usize, hc: usize, d: Date) {
         w.ground.staff.desk.countered.iter().copied().filter(|x| x.2 < d && !still(x.0, x.1, w)).collect();
     for x in due {
         w.ground.staff.desk.countered.retain(|y| *y != x);
-        if (trust >= 0.45 || good) && crate::world::folk::hiring::title_of(w, you).is_none() {
-            w.folk.hiring.titles.push((you, 2));
-            remember(w, hc, you, d, "You stayed. I kept my word.".into(), true, 2.0);
+        if trust < 0.45 && !good {
+            continue;
         }
+        let said = if crate::world::folk::hiring::title_of(w, you).is_none() {
+            w.folk.hiring.titles.push((you, 2));
+            "You stayed. You're my assistant head coach now.".to_string()
+        } else if your_group(w).is_some() {
+            w.ground.staff.desk.first_call = Some(hc);
+            "You stayed. The next coordinator job on your side is offered to you first.".to_string()
+        } else {
+            let Some(k) = crate::world::staff::deals::assistant_mut(w, you) else { continue };
+            k.salary *= STAY_RAISE;
+            let pay = crate::numbers::money_said(k.salary);
+            format!("You stayed. Your pay is {pay} a year from today.")
+        };
+        memo(w, d, 8 * 60, hc, "You stayed".into(), vec![said.clone()], 2);
+        remember(w, hc, you, d, said, true, 2.0);
     }
     let _ = prog;
+}
+
+/// Whether an opening coordinator's chair is the one your head coach
+/// promised you first (`courted`): on your side of the ball, on his staff,
+/// while he and you are both still there. The promise is used up either way.
+pub(crate) fn first_call(w: &mut World, e: Employer, r: Role) -> bool {
+    let offense = match r {
+        Role::OffensiveCoordinator => true,
+        Role::DefensiveCoordinator => false,
+        _ => return false,
+    };
+    let Some(by) = w.ground.staff.desk.first_call else { return false };
+    let Some((prog, _, hc)) = seat(w) else { return false };
+    if e != Employer::College(prog) || your_group(w).is_none_or(|g| g.offense() != offense) {
+        return false;
+    }
+    w.ground.staff.desk.first_call = None;
+    hc == by && crate::world::front_office::market::would_hear(w, e, r)
 }
 
 /// Each day at the assistant seat: verdicts as the film comes in, the

@@ -662,6 +662,11 @@ pub struct Turn {
     /// `claims`: lies he caught on the spot, whatever want they argued for
     /// ("Heard as" says so even for a fact said for no want of his).
     pub caught: Vec<usize>,
+    /// The claims he can't check himself, by their place in `claims`: each
+    /// rests on his trust in you, and a false one is a lie he finds out
+    /// about later (talk arguments lane WA5: a call you got from another
+    /// school, said to your boss).
+    pub unseen: Vec<usize>,
     /// Each offer and how he took it.
     pub weighed: Vec<(Offer, Weighed)>,
     /// Promises logged this turn (P1's indexes).
