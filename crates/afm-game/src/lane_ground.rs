@@ -13,7 +13,7 @@
 
 use afm_engine::calendar::date_text;
 use afm_engine::calendar::short_text;
-use afm_engine::calendar::{Date, Period, recruiting_period};
+use afm_engine::calendar::{Date, Period};
 use afm_engine::world::coach::Role;
 use afm_engine::world::folk::facts::state_name;
 use afm_engine::world::ground::areas::{self, Pin};
@@ -42,11 +42,12 @@ fn seat(w: &World) -> Result<usize, String> {
 }
 
 fn period_json(w: &World) -> Value {
-    let (name, note) = match recruiting_period(&w.dates, w.today) {
-        Period::Contact => ("Contact period", "coaches may visit schools and talk in person"),
-        Period::Evaluation => ("Evaluation period", "coaches may watch but not talk off campus"),
-        Period::Quiet => ("Quiet period", "contact only on your campus"),
-        Period::Dead => ("Dead period", "no in-person contact at all"),
+    let (name, note) = match w.your_calendar(w.today) {
+        None => ("No recruiting calendar", "coaches may visit and talk any day of the year"),
+        Some(Period::Contact) => ("Contact period", "coaches may visit schools and talk in person"),
+        Some(Period::Evaluation) => ("Evaluation period", "coaches may watch but not talk off campus"),
+        Some(Period::Quiet) => ("Quiet period", "contact only on your campus"),
+        Some(Period::Dead) => ("Dead period", "no in-person contact at all"),
     };
     json!({ "name": name, "note": note })
 }
