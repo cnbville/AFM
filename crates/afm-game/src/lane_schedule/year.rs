@@ -747,6 +747,17 @@ pub(super) fn year(w: &World) -> Reply {
             ));
         }
     }
+    if let Some(r) = views::road(w, t)
+        && let TeamRef::College(c) = t
+        && let Some(d) = w.playoff_road(c).map(|r| r.date)
+    {
+        let s = [r["kick"].as_str(), r["where"].as_str(), r["opponent"].as_str()];
+        ahead.push((
+            d,
+            r["name"].as_str().unwrap_or("").to_string(),
+            s.into_iter().flatten().collect::<Vec<_>>().join(" · "),
+        ));
+    }
     for p in phases.iter().filter(|p| p.a > today) {
         ahead.push((p.a, p.name.clone(), format!("{} · {}", lanes[p.lane as usize + 1], span_text(p.a, p.b))));
     }

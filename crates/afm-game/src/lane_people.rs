@@ -345,7 +345,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "people_offer" => (|| {
             let c = num(args, "coach")? as usize;
             let r = role_arg(args)?;
-            let text = folk::hiring::offer(w, c, r, crate::lane_hiring::terms(args)?)?;
+            let text = folk::hiring::offer(w, c, r, crate::lane_hiring::offer_terms(w, args)?)?;
             Ok(json!({ "text": text, "staff": staff(w) }))
         })(),
         "people_fire" => {
@@ -1671,7 +1671,7 @@ fn hs_applicants(w: &World, r: Role) -> Value {
 }
 
 /// "own:3", "coach:12" or "drawn:1".
-fn hs_who(s: &str) -> Result<afm_engine::world::hs_assistants::Who, String> {
+pub(crate) fn hs_who(s: &str) -> Result<afm_engine::world::hs_assistants::Who, String> {
     use afm_engine::world::hs_assistants::Who;
     let (k, n) = s.split_once(':').ok_or("Bad who.")?;
     let n: u64 = n.parse().map_err(|_| "Bad who.".to_string())?;
@@ -1722,17 +1722,23 @@ pub(crate) fn coach_moves(w: &World, c: usize) -> Vec<Value> {
         };
     }
     if let Some((_, r)) = facts::assistants(w, team).into_iter().find(|x| x.0 == c) {
-        let mut out = vec![
-            json!({ "k": "raise", "t": "Give him a raise", "coach": c, "role": role_key(r) }),
-            json!({ "k": "fire", "t": "Let him go", "coach": c }),
-        ];
+        let mut out = vec![json!({ "k": "fire", "t": "Let him go", "coach": c })];
+        // A high school's pay is the district's: there is no raise to give.
+        if !matches!(team, Team::High(_)) {
+            out.insert(0, json!({ "k": "raise", "t": "Give him a raise", "coach": c, "role": role_key(r) }));
+        }
         out.push(plan_move(w, c));
         return out;
     }
     if w.coaches.get(c).is_none() {
         return Vec::new();
     }
-    let barred = no_hire(w, c);
+    // At a high school the school's own rules: a college show-cause doesn't
+    // reach it.
+    let barred = match team {
+        Team::High(h) => afm_engine::world::hs_assistants::barred(w, h, c),
+        _ => no_hire(w, c),
+    };
     let mut out = Vec::new();
     // Your graduate assistant, analyst or quality-control coach (C36): his
     // raise, letting him go, and any full-time opening as his promotion.
@@ -1755,7 +1761,7 @@ pub(crate) fn coach_moves(w: &World, c: usize) -> Vec<Value> {
     }
     // The jobs you hire for: with none open, or a man nobody could hire,
     // the two moves stay with the reason.
-    if !matches!(team, Team::College(_) | Team::Nfl(_)) {
+    if !matches!(team, Team::College(_) | Team::Nfl(_) | Team::High(_)) {
         return out;
     }
     let open = staffing::openings(w);

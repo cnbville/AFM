@@ -23,14 +23,17 @@
 //! your team with what it saw last and tells your games with your record,
 //! long injuries, the players who entered the portal, left or joined, your
 //! staff's changes and your job's (your deal, the interim tag, your
-//! athletic director). It only reads the world and writes this store, so
+//! athletic director). At college it also tells the day your postseason is
+//! picked (`selection`). It only reads the world and writes this store, so
 //! the world plays the same with or without it.
 //!
 //! Proposed, not confirmed: the weights, the groups' order and what the
 //! watcher counts as news.
 
+mod selection;
 mod watch;
 
+pub use selection::news as selection_news;
 pub use watch::watch;
 
 use super::World;

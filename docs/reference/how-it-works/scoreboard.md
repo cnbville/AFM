@@ -1,6 +1,6 @@
 # The scoreboard: how it works today
 
-Checked over main c6ccd41 on 2026-12-03, before it merged (sanity check J14, "One scoreboard for the job"). Goals from the program's bar and their tiers over main 98a7518 on 2026-12-22 (lane PB3), before it merged. The develop goal judged (logic lane L3) over main 501f201 on 2026-12-09, before it merged.
+The season card reads its own season after the turn of the year over main 2762c18 on 2026-12-24, before it merged. Checked over main c6ccd41 on 2026-12-03, before it merged (sanity check J14, "One scoreboard for the job"). Goals from the program's bar and their tiers over main 98a7518 on 2026-12-22 (lane PB3), before it merged. The develop goal judged (logic lane L3) over main 501f201 on 2026-12-09, before it merged.
 
 Every goal you are judged by in one place: your boss's goals, your class goals, your ambitions, your level's five chases, and your family's and the fans'. The whole board is on top of Your legacy; Home shows only what needs you; each screen where you act on a goal shows that goal's row on top. Each goal has a light, its number against its mark, the day it is judged and a door to the screen where you act on it.
 
@@ -14,6 +14,7 @@ Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` 
 - How is a wins goal read before it is decided? By the pace your boss uses at his midseason check-in: the wins the record is on course for against his bar, Ahead is On course, On (within a win) is At risk, Behind is Off course (`world/folk/boss.rs`, `pace_to`; `world/folk/standing.rs`, `set_pace`).
 - When is a wins goal met? The day of the last win it needed: wins don't come off (`standing.rs`, `wins`, `nth_win`).
 - What does "go to a bowl" read? The bowl itself: picked on selection day is met, left out or banned is missed; before then six wins make you eligible (`standing.rs`, `postseason`, `BOWL_WINS`). Before J14 it read six wins.
+- Which season does the card read in January? The season just played, until the next one opens: its games, its own table and polls for the quality wins and bad losses (`legacy/college.rs`, `resume_season`; an opponent ranked at kickoff or in the last ranking is a quality win), and its own selection day (`scoreboard.rs`).
 - What does "make the playoffs" read in the NFL? The field: the seed Black Monday books (`NflSeason::seed`), and while the season runs the field as it would be seeded today (`world/nfl_year.rs`, `field`; `standing.rs`, `nfl_race`).
 - What does "win the conference" read? College: the conference title (an independent has none to win and gets no such goal, `boss::draft_goals`); NFL: the division, a top-four seed; high school: the district (`standing.rs`, `title`).
 - What does "beat the rival" read? This season's game with him: won is met, lost is missed. A season with no game with him is met (proposed, not confirmed). Last season's game doesn't count (`standing.rs`, `rival`). Before J14 it read the boosters' running want.

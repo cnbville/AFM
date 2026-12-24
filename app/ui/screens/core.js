@@ -837,7 +837,7 @@ function peekHtml(x) {
   if (x.kind === "team") {
     const n = x.next;
     return `<div class="pk-head">${mark(x, 44)}<div><b>${esc(x.name)}</b><small>${esc(x.line || "")}</small><small>${esc(x.record || "")}</small></div></div>
-      <div class="pk-body">${x.coach ? `<div class="kvline"><span>Head coach</span><b>${esc(x.coach)}</b></div>` : ""}${n && n.opp ? `<div class="kvline"><span>Next</span><b>${n.home ? "vs" : "at"} ${esc(n.opp.name)}${n.date ? ` · ${esc(n.date)}` : ""}</b></div>` : ""}</div>`;
+      <div class="pk-body">${x.coach ? `<div class="kvline"><span>Head coach</span><b>${esc(x.coach)}</b></div>` : ""}${n && n.opp ? `<div class="kvline"><span>Next</span><b>${esc(n.at)} ${esc(n.opp.name)}${n.date ? ` · ${esc(n.date)}` : ""}</b></div>` : ""}</div>`;
   }
   if (x.kind === "game") return `<div class="pk-head"><div><b>${esc(x.names[1])} ${x.score[1]}, ${esc(x.names[0])} ${x.score[0]}</b><small>${esc(x.date)}</small></div></div>`;
   return "";
@@ -1049,6 +1049,9 @@ async function runMove(m, who, at) {
     case "stay_go": return moveMenu(at, "Stay or go: what you tell him", STAY_GO, (v) => moveDo("eval_talk", { id, say: Number(v) }, "Your word is in."));
     case "redshirt": return moveDo("redshirt_set", { id, on: m.on });
     case "cut": return moveDo("college_cut", { id });
+    // Cut player on his page: today, after the season, or his plan.
+    case "cut_player": return cutMenu(m, { id, name }, at);
+    case "cut_season": return moveDo("plan_cut", { id, when: "season" });
     // The same moves on a day of their own (screens/planned.js, lane SS4).
     case "plan_cut": return pmvMenu(at, { id });
     case "plan_release": return pmvMenu(at, { coach: m.coach });
@@ -1126,7 +1129,7 @@ async function depthStep(id, dir) {
 // The moves on a menu, in the order the game gives them.
 function moveItems(moves, who, at) {
   // After the menu's own click has closed it, so a choice it opens stays.
-  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "to_squad", "ir", "ir_back", "cut", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal", "force_sign"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
+  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "to_squad", "ir", "ir_back", "cut", "release", "cut_season", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal", "force_sign"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
 }
 // What a page adds to a player's menu, after his moves: each entry takes his
 // row there (or null) and his id, and gives menu items or null.
@@ -1151,6 +1154,17 @@ async function playerMenu(who, at, row, extra = []) {
   ];
   const r = at.getBoundingClientRect();
   ctxMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + (r.bottom > r.top ? 4 : 0) }, items);
+}
+// What Cut player on his page opens, under its button.
+function cutMenu(m, who, at) {
+  const r = at.getBoundingClientRect();
+  ctxMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + 4 }, moveItems(m.rows, who, at));
+}
+// The button itself, greyed with the reason when he can't be cut at all.
+function cutBtn(p) {
+  const m = p.cut_button;
+  if (!m) return "";
+  return m.why ? `<button class="st-btn glass phero-shut" disabled><span>${esc(m.t)}<small>${esc(m.why)}</small></span></button>` : moveBtn({ ...m, t: `${m.t} ▾` }, { id: p.id, name: p.name });
 }
 // A coach's one menu, the same way: right-click on his name, and More on his
 // page.
@@ -2671,7 +2685,7 @@ function heroMoves(p, listBtn) {
   const moves = (p.moves || []).filter((m) => m.k !== "list_add" && m.k !== "list_remove");
   const main = moves.filter((m) => m.main && !m.why).slice(0, 4);
   const more = moves.length ? `<button class="st-btn glass" data-act="pmore" data-id="${p.id}" data-name="${esc(p.name)}"${p.links && p.links.length ? ' data-links="1"' : ""}>More ▾</button>` : "";
-  return `${main.map((m, k) => moveBtn(m, who, k === 0 ? "st-btn primary" : "st-btn glass")).join("")}${listBtn}${more}`;
+  return `${main.map((m, k) => moveBtn(m, who, k === 0 ? "st-btn primary" : "st-btn glass")).join("")}${listBtn}${cutBtn(p)}${more}`;
 }
 // His path at your place (lane 7, SK64): when he'd play, who's ahead of
 // him the year he arrives, his fit and who teaches him.
@@ -3065,13 +3079,13 @@ screens.calendar = async (a) => {
   const cell = (d) => {
     const g = d.game;
     const res = g && g.score ? (g.score[0] > g.score[1] ? "W" : g.score[0] < g.score[1] ? "L" : "T") : "";
-    const game = g ? `<div class="cal-game ${res ? "r" + res : ""}" title="${esc(g.at + " " + g.opp.name)}">${g.score ? `<b>${res} ${g.score[0]}-${g.score[1]}</b>` : ""}<span>${mark(g.opp, 14)} ${esc(g.at)} ${esc(g.opp.name)}</span></div>` : "";
+    const game = g ? `<div class="cal-game ${res ? "r" + res : ""}" title="${esc([g.opp ? `${g.at} ${g.opp.name}` : g.waits, g.name, g.where].filter(Boolean).join(" · "))}">${g.score ? `<b>${res} ${g.score[0]}-${g.score[1]}</b>` : ""}<span>${g.opp ? `${mark(g.opp, 14)} ${esc(g.at)} ${esc(g.opp.name)}` : esc(g.name)}</span></div>` : "";
     return `<div class="cal-d ${d.in_month ? "" : "out"} ${d.today ? "today" : ""} ${d.past ? "past" : ""} ${C.day === d.iso ? "picked" : ""}" data-act="calday" data-iso="${d.iso}"><span class="cal-n">${d.day}</span>${game}${d.items.map((e) => `<div class="cal-e ${e.mine ? "mine" : ""} loud-${e.loud.toLowerCase()}" title="${esc(plainText(e.text))}">${esc(plainText(e.text))}</div>`).join("")}${d.more ? `<div class="cal-more">+${d.more} more</div>` : ""}</div>`;
   };
   const grid = `<div class="cal-grid">${head}${x.weeks.flat().map(cell).join("")}</div>`;
   const d = x.day;
   const side = d
-    ? `<div class="panel"><h2>${esc(d.pretty)} <small>${d.in === 0 ? "today" : d.in > 0 ? "in " + d.in + " days" : -d.in + " days ago"}</small></h2>${d.game ? `<p class="bigline">${esc(d.game.at)} ${teamA(d.game.opp)}${d.game.score ? ` · ${d.game.score[0]}-${d.game.score[1]}` : ""}${d.game.page != null ? ` · <a class="link" data-go="game" data-index="${d.game.page}">game page</a>` : ""}</p>` : ""}${d.items.length ? `<div class="items">${d.items.map((e) => `<div class="item"><span class="when">${esc(e.kind)}</span><span>${e.mine ? "<b>" : ""}${rich(e.text)}${e.mine ? "</b>" : ""}</span></div>`).join("")}</div>` : stEmpty("", d.in > 0 ? "Nothing posted for this day yet." : "Nothing kept for this day.")}</div>`
+    ? `<div class="panel"><h2>${esc(d.pretty)} <small>${d.in === 0 ? "today" : d.in > 0 ? "in " + d.in + " days" : -d.in + " days ago"}</small></h2>${d.game ? `<p class="bigline">${d.game.opp ? `${esc(d.game.at)} ${teamA(d.game.opp)}` : esc(d.game.waits || "Opponent to be decided")}${d.game.name ? ` · ${esc(d.game.name)}` : ""}${d.game.where ? ` · ${esc(d.game.where)}` : ""}${d.game.score ? ` · ${d.game.score[0]}-${d.game.score[1]}` : ""}${d.game.page != null ? ` · <a class="link" data-go="game" data-index="${d.game.page}">game page</a>` : ""}</p>` : ""}${d.items.length ? `<div class="items">${d.items.map((e) => `<div class="item"><span class="when">${esc(e.kind)}</span><span>${e.mine ? "<b>" : ""}${rich(e.text)}${e.mine ? "</b>" : ""}</span></div>`).join("")}</div>` : stEmpty("", d.in > 0 ? "Nothing posted for this day yet." : "Nothing kept for this day.")}</div>`
     : "";
   const ahead = (x.ahead || []).length ? `<div class="panel"><h2>Coming up</h2><div class="items">${x.ahead.map((e) => `<div class="item cal"><span class="when">${esc(e.date)}<br><small>${e.in === 0 ? "today" : "in " + e.in + " d"}</small></span><span>${e.mine ? "<b>" + esc(e.text) + "</b>" : esc(e.text)}</span></div>`).join("")}</div></div>` : "";
   return `<div class="pad">${pageHead({ kicker: `Today is ${esc(S.status ? S.status.today : x.today)}`, title: esc(x.title), actions: `<button class="st-icon-btn" data-act="calmove" data-v="${x.prev}" aria-label="Previous month">${icon("back")}</button><button class="st-btn small glass" data-act="calmove" data-v="">Today</button><button class="st-icon-btn" data-act="calmove" data-v="${x.next}" aria-label="Next month">${icon("fwd")}</button>` })}
@@ -3081,12 +3095,25 @@ GOTO.calendar = () => [["Schedule", "schedule"], ["Inbox", "inbox"], ["News", "n
 
 // ---------- standings and playoff brackets ----------
 function bracketHtml(b) {
-  if (!b.rounds || !b.rounds.length) return stEmpty("", b.pending ? "The bracket fills in once the playoffs are set." : "No playoffs to show yet.");
-  const side = (t, s, won) => `<div class="bk-t ${won ? "won" : ""}">${t ? `${mark(t, 18)}${teamA(t)}` : '<span class="muted">To be decided</span>'}<b>${s ?? ""}</b></div>`;
-  return `<div class="bracket">${b.rounds.map((r) => `<div class="bk-round"><div class="st-label">${esc(r.name)}</div>${r.games.map((g) => {
+  if (!b.rounds || !b.rounds.length) return stEmpty("", b.why || (b.pending ? "The bracket fills in once the playoffs are set." : "No playoffs to show yet."));
+  // A side: a team with its seed and score, or the words standing in for one
+  // ("Winner of Texas and Ohio State"). The NFL's and the high schools'
+  // games come as home and away.
+  const side = (x) => `<div class="bk-t ${x.won ? "won" : ""} ${x.team && x.team.mine ? "mine" : ""}">${x.seed ? `<i class="bk-seed">${x.seed}</i>` : ""}${x.team ? `${mark(x.team, 18)}${teamA(x.team)}` : `<span class="muted">${esc(x.text || "To be decided")}</span>`}<b>${x.score ?? ""}</b></div>`;
+  const pair = (g) => {
     const s = g.score;
-    return `<div class="bk-game">${side(g.away, s ? s[1] : null, s && s[1] > s[0])}${side(g.home, s ? s[0] : null, s && s[0] > s[1])}${g.name || g.date ? `<small class="muted">${esc(g.name || "")}${g.name && g.date ? " · " : ""}${esc(g.date || "")}${g.page != null ? ` · <a class="link" data-go="game" data-index="${g.page}">game page</a>` : ""}</small>` : ""}</div>`;
-  }).join("") || stEmpty('class="bk-game"', "Not played yet")}</div>`).join("")}</div>`;
+    return [{ team: g.away, score: s ? s[1] : null, won: s && s[1] > s[0] }, { team: g.home, score: s ? s[0] : null, won: s && s[0] > s[1] }];
+  };
+  const game = (g, round) => {
+    const sides = g.sides || pair(g);
+    if (g.bye) return `<div class="bk-game bye">${side(sides.find((x) => x.team || x.text !== "Bye"))}<small class="muted">Bye to the next round</small></div>`;
+    const facts = [g.name === round ? "" : g.name, g.date, g.where].filter(Boolean).map(esc).join(" · ");
+    const page = g.page != null ? `<a class="link" data-go="game" data-index="${g.page}">game page</a>` : "";
+    return `<div class="bk-game">${sides.map(side).join("")}${facts || page ? `<small class="muted">${[facts, page].filter(Boolean).join(" · ")}</small>` : ""}</div>`;
+  };
+  const rounds = b.rounds.map((r) => `<div class="bk-round"><div class="st-label">${esc(r.name)}</div>${r.games.map((g) => game(g, r.name)).join("") || stEmpty('class="bk-game"', "Not played yet")}</div>`).join("");
+  const more = (b.more || []).map((m) => `<h2 class="bk-more">${esc(m.title)}</h2>${bracketHtml(m)}`).join("");
+  return `<div class="bracket">${rounds}</div>${more}`;
 }
 // Standings' own tabs, the second row under the Standings tab (hosts.js):
 // the regular season's tables, then the playoffs (N3).
