@@ -1,0 +1,7 @@
+read /home/runner/work/AFM/AFM/out/world-2025-seed661-29y-jan2025.afmworld in 28 s: 1160066 people, resident 5439188 kB, today 2025-01-01
+season 2024: 252 s, resident 6208576 kB, people 907675, log 0 MB, today 2025-02-10
+season 2025: 3634 s, resident 7035348 kB, people 910278, log 0 MB, today 2026-02-09
+season 2026: 3635 s, resident 7119980 kB, people 907516, log 0 MB, today 2027-02-15
+season 2027: 3994 s, resident 7330332 kB, people 908627, log 0 MB, today 2028-02-14
+season 2028: 4370 s, resident 7480244 kB, people 909894, log 0 MB, today 2029-02-12
+season 2029: 4116 s, resident 7154956 kB, people 911067, log 0 MB, today 2030-02-11
