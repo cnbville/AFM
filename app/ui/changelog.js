@@ -17,7 +17,18 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
-    v: "0.2.1242", date: "24 Dec", title: "Show the injury in surgery decisions and the trainer's report and 7 more",
+    v: "0.2.1242", date: "24 Dec", title: "Show the injury in surgery decisions and the trainer's report and 6 more",
+    notes: [
+      "NFL clubs now shape their own 53 at the final cuts, so rosters differ by club and drafted rookies stick like they do in real life.",
+      "Each club keeps a different number of players at each position, depending on who is good enough.",
+      "Late-round picks get the patience real clubs give them, and fewer undrafted rookies make the 53.",
+      "A player cut for the practice squad must clear waivers first, so other clubs can claim him.",
+      "Clubs no longer keep a weak player at a thin position while cutting a better one at a deep position.",
+      "Once the final cuts are made, Roster moves becomes your in-season roster. You release a player, send him to the practice squad or put him on injured reserve today, and see what it costs before you confirm.",
+    ],
+  },
+  {
+    v: "0.2.1241", date: "24 Dec", title: "Every league by its own rules",
     notes: [
       "Each college league now plays by its real rules of the year, from the number of league games to who plays for the title. Follow your own division race on the standings page.",
       "The ACC moves to nine league games in 2026, with five schools playing eight that first year, as in real life.",

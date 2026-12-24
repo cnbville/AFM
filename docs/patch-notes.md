@@ -8,14 +8,8 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
-## 0.2.1242 (24 Dec, shipped): every league by its own rules (PR #1464), make NFL final cuts like real (PR #1438), run your NFL roster in season (PR #1446), and 5 more
-**TLDR:** 8 changes ship together. Each college league now plays by its real rules of the year, from the number of league games to who plays for the title. Follow your own division race on the standings page. NFL clubs now shape their own 53 at the final cuts, so rosters differ by club and drafted rookies stick like they do in real life. Plus 6 more below.
-- Every league by its own rules (PR #1464): Each college league now plays by its real rules of the year, from the number of league games to who plays for the title. Follow your own division race on the standings page.
-- The ACC moves to nine league games in 2026, with five schools playing eight that first year, as in real life. (PR #1464)
-- Division winners meet in the title game for as long as the league had divisions. After that the top two go. (PR #1464)
-- Ties are settled by each league's own steps, so the right team gets the title game spot. (PR #1464)
-- Standings, your schedule and the title odds all show the same race, division by division where a league still has them. (PR #1464)
-- Smaller college leagues play their real number of league games too. (PR #1464)
+## 0.2.1242 (24 Dec, shipped): make NFL final cuts like real (PR #1438), run your NFL roster in season (PR #1446), fill NFL injured reserve like real (PR #1473), and 4 more
+**TLDR:** 7 changes ship together. NFL clubs now shape their own 53 at the final cuts, so rosters differ by club and drafted rookies stick like they do in real life. Once the final cuts are made, Roster moves becomes your in-season roster. You release a player, send him to the practice squad or put him on injured reserve today, and see what it costs before you confirm. Plus 5 more below.
 - Make NFL final cuts like real (PR #1438): NFL clubs now shape their own 53 at the final cuts, so rosters differ by club and drafted rookies stick like they do in real life.
 - Each club keeps a different number of players at each position, depending on who is good enough. (PR #1438)
 - Late-round picks get the patience real clubs give them, and fewer undrafted rookies make the 53. (PR #1438)
@@ -57,8 +51,18 @@ The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-wri
 - The choices are called by what they do: Second opinion, Our doctors' plan, Back early. (PR #1431)
 - At a college or high school, sending him to a specialist or rushing him back now really changes when he returns. (PR #1431)
 - The trainer's report on a new job lists who is actually hurt today and when each man is back. (PR #1431)
-- Look at: the standings page and your schedule in a league with divisions, such as the Sun Belt. (PR #1464) your rival clubs' rosters after the final cuts, and the waiver wire on cut day. (PR #1438) Front office, Roster moves, during the season. (PR #1446)
-- Docs and tooling merged too, no game change: Quick check: engine unit tests on their own machine, a memory fence, fewer slots (PR #1442); Prove one seed builds one full world, with a check anyone can rerun (PR #1455).
+- Look at: your rival clubs' rosters after the final cuts, and the waiver wire on cut day. (PR #1438) Front office, Roster moves, during the season. (PR #1446) your injured list after the final cuts, and the lists of teams out of the race in December. (PR #1473)
+- Docs and tooling merged too, no game change: Prove one seed builds one full world, with a check anyone can rerun (PR #1455).
+
+## 0.2.1241 (24 Dec, shipped): every league by its own rules (PR #1464)
+**TLDR:** Each college league now plays by its real rules of the year, from the number of league games to who plays for the title. Follow your own division race on the standings page.
+- The ACC moves to nine league games in 2026, with five schools playing eight that first year, as in real life. (PR #1464)
+- Division winners meet in the title game for as long as the league had divisions. After that the top two go. (PR #1464)
+- Ties are settled by each league's own steps, so the right team gets the title game spot. (PR #1464)
+- Standings, your schedule and the title odds all show the same race, division by division where a league still has them. (PR #1464)
+- Smaller college leagues play their real number of league games too. (PR #1464)
+- Look at: the standings page and your schedule in a league with divisions, such as the Sun Belt. (PR #1464)
+- Docs and tooling merged too, no game change: Quick check: engine unit tests on their own machine, a memory fence, fewer slots (PR #1442).
 
 ## 0.2.1240 (24 Dec, shipped): keep the matchup look off a deep route over a cloud corner, so passers stop forcing it into Cover 2's half safety (PR #1360), your camp draws by your name (PR #1369), find decimals added up in a random order before they split a seed (PR #1368), and 62 more
 **TLDR:** 65 changes ship together. Quarterbacks no longer force the ball to your star on a sideline route when a two-deep zone has it covered. They read out the play instead. Your June camp now fills up by your name: the bigger you get, the more kids come, and from further away. Look for the unknown kid who shows up and runs. Plus 63 more below.
