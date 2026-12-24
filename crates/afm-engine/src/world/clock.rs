@@ -1590,7 +1590,7 @@ mod tests {
             p.class_of = 2022;
             p.college_seasons = 9;
             let round = if k < half { 8 } else { 1 };
-            p.cal.draft_read = Some(super::super::DraftRead { grade: 60.0, score: 0.0, round });
+            p.cal.draft_read = Some(super::super::DraftRead { grade: 60.0, round, ..Default::default() });
         }
         w.rebuild_rosters();
         let mut cs = college::new_season(&w);
