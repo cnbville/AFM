@@ -233,6 +233,7 @@ fn bank(w: &World, h: &Hunt) -> Value {
                 "promise": t.and_then(|t| t.nil),
                 "promise_coll": t.and_then(|t| t.nil_coll),
                 "two_pots": afm_engine::world::ncaa::two_pots(w.today),
+                "offer_word": afm_engine::world::front_office::college::offer_word(w, h.team),
                 "nil_era": afm_engine::world::ncaa::nil_open(&w.programs[h.team], w.today.year()),
             })
         }

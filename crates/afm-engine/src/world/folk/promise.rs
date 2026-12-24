@@ -711,6 +711,17 @@ pub(super) fn needs_passing(kind: PromiseKind) -> bool {
         || matches!(kind, PromiseKind::Recruit(0, _))
 }
 
+/// Whether an open promise of yours has him starting: your staff doesn't
+/// sit him behind your back.
+pub(crate) fn starts(w: &World, id: u32) -> bool {
+    use super::usage::What;
+    let mine = |p: &&super::talks::Promise| p.kept.is_none() && !p.terms.off && p.to == PromiseTo::Player(id);
+    w.folk.promises.iter().filter(mine).any(|p| needs_passing(p.kind))
+        || super::usage::open(w).iter().any(|(who, u)| {
+            *who == id && !u.most && !u.never() && matches!(u.what, What::Starts | What::Snaps | What::Throws)
+        })
+}
+
 /// How good another man looks to him: his play from practice every day,
 /// his starts, his class.
 fn looks(w: &World, j: usize) -> f64 {

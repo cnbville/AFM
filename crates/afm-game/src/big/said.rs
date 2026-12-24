@@ -81,11 +81,17 @@ fn noun(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
+/// What your college offers a recruit: a scholarship, or a roster place where
+/// the school gives none.
+fn offer_word(w: &World) -> &'static str {
+    w.seat_college().map_or("scholarship", |j| fc::offer_word(w, j))
+}
+
 // --- The college desk ------------------------------------------------------------------------
 
 pub fn recruit_offer(w: &World, a: &Value) -> Option<Said> {
     said(
-        format!("Offer {} a scholarship?", name(w, id(a))),
+        format!("Offer {} a {}?", name(w, id(a)), offer_word(w)),
         "The offer goes out today. He and his family hear it, and so do the schools after him.",
         short(w, id(a)).unwrap_or_default(),
         "You can pull it later, but a pulled offer costs you with him and his high school coach.",
@@ -169,7 +175,7 @@ pub fn recruit_offer_many(w: &World, a: &Value) -> Option<Said> {
         ),
     };
     said(
-        format!("Offer {} a scholarship?", noun(n, "recruit", "recruits")),
+        format!("Offer {} a {}?", noun(n, "recruit", "recruits"), offer_word(w)),
         "Each offer goes out today. The recruits and their families hear it, and so do the schools after them.",
         cost,
         "You can pull them later, but a pulled offer costs you with him and his high school coach.",
@@ -657,7 +663,8 @@ pub fn fo_restructure(w: &World, a: &Value) -> Option<Said> {
 }
 
 /// What releasing him costs today, in words, as the game books it: dead
-/// money this year and next, what it saves, and a hurt player's settlement.
+/// money this year and next, what it saves, a veteran's termination pay, and
+/// a hurt player's settlement.
 fn release_cost(w: &World, a: &Value, june1: bool) -> String {
     let i = pro_index(w, a);
     let cap = i.and_then(|i| crate::lane_frontoffice::nfl::cap_moves(w, i));
@@ -682,6 +689,17 @@ fn release_cost(w: &World, a: &Value, june1: bool) -> String {
             money(s.abs())
         )
     };
+    if f("termination") >= 1.0 {
+        cost += &format!(
+            " {} of that is termination pay: with four seasons in the league, he's owed it once you let him go in season.",
+            money(f("termination"))
+        );
+    } else if f("locks") >= 1.0 && w.today >= w.dates.cutdown.date {
+        cost += &format!(
+            " On your roster for the first game, he'd be owed {} more of his salary if you let him go later.",
+            money(f("locks"))
+        );
+    }
     if let Some((owed, weeks)) = i.and_then(|i| nfl::settlement_due(w, i)).filter(|x| x.0 >= 1.0) {
         cost += &format!(
             " He's hurt: his injury settlement adds {} for {weeks} week{}.",
@@ -1808,7 +1826,7 @@ pub fn recruit_promise(w: &World, a: &Value) -> Option<Said> {
         before?;
         return said(
             format!("Take back your money for {who}?"),
-            "He and his family hear it today: your offer is the scholarship alone.",
+            format!("He and his family hear it today: your offer is the {} alone.", offer_word(w)),
             heed,
             "You can promise money again later; he hears every change.",
             "Take it back",

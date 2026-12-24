@@ -1422,6 +1422,10 @@ pub struct World {
     /// team (`qb_job`).
     #[serde(default)]
     pub qb_jobs: Vec<qb_job::Job>,
+    /// What each team's passers have done lately, for the staff's choice
+    /// between games (`qb_job`).
+    #[serde(default)]
+    pub qb_forms: qb_job::Forms,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -2108,6 +2112,7 @@ impl World {
             bars: Default::default(),
             led: Vec::new(),
             qb_jobs: Vec::new(),
+            qb_forms: Default::default(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).

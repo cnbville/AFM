@@ -1,0 +1,185 @@
+{
+ "seasons": "2015-2026 (2026 through week 15), regular season and playoffs",
+ "snaps_and_wiped_out": {
+  "two": [
+   1577,
+   78
+  ],
+  "kick": [
+   15186,
+   66
+  ]
+ },
+ "flag_during_the_try": {
+  "kick, good, defense's foul, then kept": 206,
+  "two, failed, defense's foul, then two": 44,
+  "kick, good, defense's foul, then two": 27,
+  "two, good, defense's foul, then kept": 26,
+  "kick, good, offense's foul, then kick": 21,
+  "kick, good, offense's foul, then kept": 15,
+  "two, good, offense's foul, then kick": 13,
+  "two, good, offense's foul, then two": 11,
+  "kick, failed, defense's foul, then two": 8,
+  "two, good, offense's foul, then kept": 8,
+  "kick, failed, defense's foul, then kick": 7,
+  "kick, failed, defense's foul, then kept": 4,
+  "two, failed, both's foul, then two": 3,
+  "two, failed, defense's foul, then kept": 3,
+  "two, failed, defense's foul, then other": 3,
+  "two, failed, offense's foul, then kept": 3,
+  "kick, failed, offense's foul, then kept": 2,
+  "kick, good, both's foul, then other": 2,
+  "two, failed, defense's foul, then kick": 2,
+  "kick, failed, both's foul, then other": 1,
+  "kick, good, both's foul, then kept": 1,
+  "kick, good, both's foul, then kick": 1,
+  "kick, good, defense's foul, then other": 1,
+  "kick, good, offense's foul, then other": 1,
+  "two, failed, both's foul, then other": 1,
+  "two, good, both's foul, then kept": 1,
+  "two, good, both's foul, then other": 1,
+  "two, good, offense's foul, then other": 1
+ },
+ "good_kick_with_the_defenses_foul": {
+  "2015-2023": {
+   "15 yards": {
+    "kept": 84,
+    "two": 3
+   },
+   "5 or 10 yards": {
+    "kept": 94,
+    "two": 15
+   }
+  },
+  "2024-2026": {
+   "5 or 10 yards": {
+    "two": 5,
+    "kept": 12
+   },
+   "15 yards": {
+    "kept": 16,
+    "two": 4
+   }
+  }
+ },
+ "flag_before_the_snap": {
+  "kick, offense's foul, then kick": 101,
+  "kick, defense's foul, then other": 36,
+  "kick, defense's foul, then two": 24,
+  "two, offense's foul, then two": 19,
+  "kick, defense's foul, then kick": 18,
+  "two, defense's foul, then two": 17,
+  "two, offense's foul, then kick": 16,
+  "kick, offense's foul, then other": 5
+ },
+ "two_point_tries_good_by_spot": {
+  "1": [
+   147,
+   0.571
+  ],
+  "2": [
+   1292,
+   0.484
+  ],
+  "7": [
+   19,
+   0.368
+  ],
+  "12": [
+   7,
+   0.0
+  ],
+  "15": [
+   31,
+   0.065
+  ]
+ },
+ "2021_2025_regular_season": {
+  "two_point_tries_a_team_game": 0.244,
+  "good": 0.475,
+  "extra_points_a_team_game": 2.25,
+  "two_point_tries_from_the_1_a_team_game": 0.0309
+ },
+ "third_and_fourth_and_goal_touchdowns_by_yard": {
+  "1": [
+   1208,
+   0.564
+  ],
+  "2": [
+   633,
+   0.483
+  ],
+  "3": [
+   547,
+   0.399
+  ],
+  "4": [
+   481,
+   0.383
+  ],
+  "5": [
+   438,
+   0.363
+  ],
+  "6": [
+   307,
+   0.296
+  ],
+  "7": [
+   261,
+   0.299
+  ],
+  "8": [
+   225,
+   0.311
+  ],
+  "9": [
+   198,
+   0.242
+  ],
+  "10": [
+   162,
+   0.21
+  ],
+  "11": [
+   105,
+   0.143
+  ],
+  "12": [
+   69,
+   0.174
+  ],
+  "13": [
+   67,
+   0.179
+  ],
+  "14": [
+   55,
+   0.218
+  ],
+  "15": [
+   54,
+   0.148
+  ],
+  "16": [
+   44,
+   0.068
+  ],
+  "17": [
+   38,
+   0.053
+  ],
+  "18": [
+   21,
+   0.143
+  ],
+  "19": [
+   22,
+   0.091
+  ],
+  "20": [
+   15,
+   0.067
+  ]
+ }
+}

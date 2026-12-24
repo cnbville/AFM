@@ -110,11 +110,17 @@ pub(super) fn notice(pen: &mut Pen, d: Date, day: Day, ranked: Option<&str>) {
     match pen.me {
         TeamRef::College(pi) => {
             let (n, slots) = college_class(w, pi, year);
+            // Where the school gives no scholarships the class is roster places.
+            let aid = afm_engine::world::ncaa::no_aid_words(&w.programs[pi], year).is_none();
+            let places = if aid { "scholarship places" } else { "places" };
             body.push(match slots {
                 Some(s) => format!(
-                    "{n} of the {s} scholarship places in the class of {year} are committed or signed to us, your staff's estimate."
+                    "{n} of the {s} {places} in the class of {year} are committed or signed to us, your staff's estimate."
                 ),
-                None => format!("{n} recruits in the class of {year} are committed or signed to us on scholarship."),
+                None => format!(
+                    "{n} recruits in the class of {year} are committed or signed to us{}.",
+                    if aid { " on scholarship" } else { "" }
+                ),
             });
             // December's score is overwritten in February: the early notice
             // keeps it only while its day is fresh.

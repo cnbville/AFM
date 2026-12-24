@@ -462,6 +462,18 @@ pub(crate) fn young_qb(w: &World, t: usize) -> Option<(usize, usize)> {
         .map(|y| (first, y))
 }
 
+/// Who starts next week at club `t` isn't a matter of today's starter: it
+/// held a quarterback back today, or it is out of the race and its young
+/// one has the job or his own chance at it (`trial_chance`).
+pub(crate) fn decides_quarterback(w: &World, t: usize) -> bool {
+    let held = w.clubs[t]
+        .roster
+        .iter()
+        .any(|&i| w.people[i].player.position == Position::QB && held_back(w, t, w.people[i].player.id));
+    let race = w.nfl_season.as_ref().and_then(|s| s.stretch.race.get(t));
+    held || trial(w, t).is_some() || (race.is_some_and(|r| r.done()) && young_qb(w, t).is_some())
+}
+
 /// A week's chance the young quarterback gets the job, picked in the first
 /// two rounds, the third to the fifth, and later or never.
 const TRIAL: [f64; 3] = [0.44, 0.10, 0.06];

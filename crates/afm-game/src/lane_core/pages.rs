@@ -952,8 +952,8 @@ fn season_lines(w: &World, k: usize) -> Value {
     let last = if p.stage == Stage::Pro { pro().or_else(college) } else { college().or_else(pro) };
     let now = open.map(|o| {
         let tail = match o.level {
-            CalLevel::Nfl | CalLevel::HighSchool => "the rest of the season and the playoffs to come",
-            _ => "bowls and playoffs to come",
+            CalLevel::College if views::team_of(w, p).is_some_and(|t| t.plays_bowls(w)) => "bowls and playoffs to come",
+            _ => "the rest of the season and the playoffs to come",
         };
         (format!("{}, so far ({tail})", o.year), mail::stat_line(o.pos, |s| o.stats[s as usize] as f64))
     });

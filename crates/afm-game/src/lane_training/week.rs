@@ -328,7 +328,7 @@ fn short_block(b: Block, tier: Tier) -> &'static str {
         (Block::Camp, Tier::High) => "Preseason",
         (Block::Camp, _) => "Camp",
         (Block::Season, _) => "Season",
-        (Block::Postseason, Tier::College) => "Bowls",
+        (Block::Postseason, Tier::College) => "Postseason",
         (Block::Postseason, _) => "Playoffs",
         // The phases are two and three weeks: short labels, the long names
         // on hover.
