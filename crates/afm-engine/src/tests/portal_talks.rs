@@ -56,6 +56,14 @@ fn your_players_ask_to_see_you_and_the_talk_decides_who_goes() {
     }
     for &i in &room[3..] {
         assert!(w.people[i].cal.portal.is_some(), "{} still wanted out and stayed", w.people[i].name);
+        // The line that tells you links him, so your letters know him by it.
+        let id = w.people[i].player.id;
+        let told = w.calendar.events.values().flatten().find(|e| {
+            e.rule == "people: portal"
+                && e.text.ends_with("entered the transfer portal.")
+                && e.refs.iter().any(|r| r.to == crate::calendar::Link::Person(id))
+        });
+        assert!(told.is_some(), "{} has no linked line", w.people[i].name);
     }
     // Once they decide where to go, their reasons to leave are spent.
     recruiting::portal_day(&mut w, true);

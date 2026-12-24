@@ -133,10 +133,10 @@ fn the_men_who_saw_you_first_are_one_letter_a_week() {
             held: false,
             looking: false,
         });
-        let text = format!("[[p:{id}|{name}]] entered the transfer portal.");
-        let mut e = Event::new(day, Level::College, Kind::Slot, Loudness::Small, text);
-        e.rule = "people: portal";
-        w.calendar.post(e);
+        // As the world posts it: the name plain, his link beside it.
+        let text = format!("{name} entered the transfer portal.");
+        let e = Event::new(day, Level::College, Kind::Slot, Loudness::Small, text).rule("people: portal");
+        w.calendar.post(e.person(id, &name));
     }
     w.kept = Default::default();
     super::after_days(&mut w);

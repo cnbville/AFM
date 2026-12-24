@@ -22,7 +22,7 @@
 //! lines these messages carry (`covered`).
 
 use afm_engine::calendar::date_text;
-use afm_engine::calendar::{Date, Event, Kind, Weekday};
+use afm_engine::calendar::{Date, Event, Kind, Link, Weekday};
 use afm_engine::player::PlayingTime;
 use afm_engine::world::{Stage, World};
 
@@ -44,7 +44,9 @@ pub fn covered(e: &Event) -> bool {
         // day's and the landings' messages.
         Kind::Transfer => t.ends_with("enters the transfer portal.") || t.contains(" transfers from "),
         // Your desk's own lines: your players entering, your targets deciding.
-        Kind::News | Kind::Deadline => e.rule == "Your front office" && (own_entry(t) || target_line(t)),
+        Kind::News | Kind::Deadline if e.rule == "Your front office" => own_entry(t) || target_line(t),
+        // The press on one of yours entering: his own line or letter has it.
+        Kind::News => t.ends_with("enters the transfer portal."),
         _ => false,
     }
 }
@@ -117,7 +119,12 @@ fn school(w: &World, k: usize) -> String {
 pub(super) fn asked_ids(w: &World, from: Date, to: Date) -> Vec<(Date, u32)> {
     let days = w.calendar.events.range(from..=to);
     days.flat_map(|(&d, evs)| {
-        evs.iter().filter(|e| asked_entry(e)).flat_map(move |e| linked_ids(&e.text).into_iter().map(move |id| (d, id)))
+        evs.iter().filter(|e| asked_entry(e)).flat_map(move |e| {
+            e.refs.iter().filter_map(move |r| match r.to {
+                Link::Person(id) => Some((d, id)),
+                _ => None,
+            })
+        })
     })
     .collect()
 }
@@ -660,6 +667,7 @@ mod tests {
         // letter lists the week's.
         let asked = line(Kind::Slot, "people: portal", "Marcus Webb entered the transfer portal.");
         assert!(!covered(&asked) && asked_entry(&asked));
+        assert!(covered(&line(Kind::News, "storylines", "Marcus Webb enters the transfer portal.")));
         // One who never asked is a letter of his day.
         assert!(covered(&line(
             Kind::News,

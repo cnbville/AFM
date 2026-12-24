@@ -10164,13 +10164,16 @@ pub(crate) fn intents_day(w: &mut World) {
             if let Some(cs) = w.college.as_mut() {
                 cs.out.insert(t.id, "entered the transfer portal");
             }
-            super::folk::post_mine(
+            // Linked, so your desk's letters know the man by it.
+            super::folk::post_mine_about(
                 w,
                 today,
                 Loudness::Small,
                 false,
                 "people: portal",
                 &format!("{link} entered the transfer portal."),
+                None,
+                Some(t.id),
             );
         } else {
             w.people[i].cal.lean_events.push((today, STAYED, 1.0));
