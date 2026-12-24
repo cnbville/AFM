@@ -31,6 +31,8 @@ fn main() {
         w.options.engine_from = None;
     } else {
         w.options.engine_from = Some(2100);
+        // The season already dealt keeps its own mark.
+        afm_engine::debug::hs_stand_in(&mut w);
     }
     let days: u32 = args[2].parse().expect("days");
     let t = Instant::now();

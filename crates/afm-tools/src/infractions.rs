@@ -651,6 +651,89 @@ fn years_of(w: &World) -> Vec<YearRow> {
     rows
 }
 
+/// The College Sports Commission's world, by calendar year from 2025: the
+/// deals NIL Go refused, what the people around them did, and the cases
+/// (`world::infractions::refused`), beside the real numbers.
+pub fn commission_text(w: &World, r: &serde_json::Value) -> String {
+    use afm_engine::calendar::infractions::RuleId as R;
+    use afm_engine::world::infractions::{Penalty as P, case::Path, case::Stage, refused};
+    use std::collections::BTreeSet;
+    let mut s = String::from(
+        "## The College Sports Commission by year\n\n| year | deals refused | schools around the cap (men, $M) | schools with a donor who pays (men, $M) | to the arbiter (won) | cap cases opened | deal cases opened | closed, nothing proven | warned | to the NCAA | fined | at the arbiter |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n",
+    );
+    for year in 2025..=w.today.year() {
+        let t = w.infractions.refused.years.iter().find(|t| t.year == year).copied().unwrap_or_default();
+        let side = |rule: R| {
+            let v: Vec<_> = w
+                .infractions
+                .acts
+                .iter()
+                .filter(|a| a.rule == rule && a.date.is_some_and(|d| d.year() == year))
+                .filter(|a| rule == R::CapEvasion || matches!(a.by, inf::Party::Donor(_)))
+                .collect();
+            let at: BTreeSet<usize> =
+                v.iter().filter_map(|a| if let inf::Org::Program(j) = a.at { Some(j) } else { None }).collect();
+            format!("{} ({}, {:.1})", at.len(), v.len(), v.iter().map(|a| a.dollars).sum::<f64>() / 1e6)
+        };
+        let mut n = [0usize; 7];
+        for c in w.infractions.cases.iter().filter(|c| c.forum == inf::Forum::Rules(Body::Commission)) {
+            let Some(st) = c.steps.as_ref() else { continue };
+            // A case that proved nothing holds no act any more, so its length
+            // says which it was: the cap ones run eight months or more.
+            let cap = c.acts.iter().any(|&k| w.infractions.acts[k as usize].rule == R::CapEvasion)
+                || c.acts.is_empty() && c.opened.is_some_and(|o| o.days_to(st.next) > 200);
+            if c.opened.is_some_and(|d| d.year() == year) {
+                n[if cap { 0 } else { 1 }] += 1;
+                n[2] += (st.stage == Stage::Closed) as usize;
+                n[6] += (st.path == Some(Path::Arbiter)) as usize;
+            }
+            if c.decided.is_some_and(|d| d.year() == year) {
+                n[3] += c.penalties.iter().any(|p| matches!(p, P::Warning)) as usize;
+                n[4] += c.penalties.iter().any(|p| matches!(p, P::Referral)) as usize;
+                n[5] += c.penalties.iter().any(|p| matches!(p, P::Fine { .. })) as usize;
+            }
+        }
+        let _ = writeln!(
+            s,
+            "| {year} | {} | {} | {} | {} ({}) | {} | {} | {} | {} | {} | {} | {} |",
+            t.refused,
+            side(R::CapEvasion),
+            side(R::UnclearedDeal),
+            t.appeals,
+            t.won,
+            n[0],
+            n[1],
+            n[2],
+            n[3],
+            n[4],
+            n[5],
+            n[6]
+        );
+    }
+    let who = refused::who_would(w);
+    let would: Vec<_> = who.iter().filter(|x| x.share).collect();
+    let _ = writeln!(
+        s,
+        "\nToday, of {} FBS schools at the cap: {} have a head coach who would go around it, {} a donor who would pay a refused deal.",
+        would.len(),
+        would.iter().filter(|x| x.hides).count(),
+        would.iter().filter(|x| x.donor).count()
+    );
+    let a = &r["commission"];
+    let _ = writeln!(
+        s,
+        "Real, July 2025 to October 2026: {} to {} schools under long looks over the cap, none ruled on; letters to about {} over unreported deals, most with no discipline; {} of {} refused at the arbiter, {} of {} rulings for the athletes.\n",
+        f(a, &["cap", "schools_under_long_investigation_low"]),
+        f(a, &["cap", "schools_under_long_investigation_high"]),
+        f(a, &["unreported_deals", "schools_asked"]),
+        f(a, &["arbitration", "asked"]),
+        f(a, &["arbitration", "refused_then"]),
+        f(a, &["arbitration", "for_the_athletes"]),
+        f(a, &["arbitration", "rulings"])
+    );
+    s
+}
+
 /// Lane IF5's rows: the college desks' cases.
 fn desks_of(w: &World) -> Measure {
     use afm_engine::calendar::infractions::Grade;
