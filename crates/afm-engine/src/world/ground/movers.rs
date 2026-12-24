@@ -77,7 +77,7 @@ pub(crate) fn mover(w: &World, p: &Person) -> bool {
         Stage::PrepSchool => true,
         Stage::College => {
             p.cal.portal.is_none()
-                && p.college.and_then(|c| w.programs.get(c)).is_some_and(|c| c.division == Division::JUCO)
+                && crate::world::eligibility::juco_player(p, &w.programs)
                 && p.college_seasons + p.cal.count_pending as u32 >= 1
         }
         _ => false,
