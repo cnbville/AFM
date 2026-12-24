@@ -27,6 +27,7 @@ pub mod big_days;
 pub mod coach;
 mod coach_form;
 pub(crate) mod college;
+pub mod combines;
 pub mod counts;
 pub mod craft_work;
 pub mod data;

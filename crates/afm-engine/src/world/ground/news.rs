@@ -794,7 +794,7 @@ pub(crate) fn week(w: &mut World, prog: usize, d: Date) {
                     let place = match t.at {
                         At::Camp(j) => format!("the {} camp", w.program_name(j as usize)),
                         At::National => "the national showcase".into(),
-                        _ => "a regional showcase".into(),
+                        _ => crate::world::combines::event_name(w, id, t.date),
                     };
                     let line = format!("{name} ran a laser {:.2} forty at {place}, at {} lb.", t.secs, t.lb);
                     let src = trainer(w, i).or(coach);
