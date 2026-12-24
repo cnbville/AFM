@@ -129,6 +129,7 @@ mod install_meet;
 mod jan1;
 mod job_change;
 mod job_people;
+mod juco_moves;
 mod kick_game;
 mod kick_read;
 mod kick_units;

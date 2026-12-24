@@ -152,6 +152,30 @@ pub fn seasons_allowed(season: i32, division: Division) -> u32 {
     if five_in_five(season, division) { 5 } else { 4 }
 }
 
+/// The seasons of football a junior college player gets, in every era: the
+/// NJCAA counts each one he played at any college, a four-year school's
+/// included, however long he has been in school (2026-27 bylaws, seasons of
+/// participation; the 2005-06 student brochure says the same).
+pub const JUCO_SEASONS: u32 = 2;
+
+/// Whether a junior college could still play him: a season of its two left,
+/// the one in play or just played counted.
+pub fn juco_open(p: &Person) -> bool {
+    p.college_seasons + (p.cal.count_pending as u32) < JUCO_SEASONS
+}
+
+/// Whether he is a junior college's own player: on one's roster, and not
+/// just arrived there from a four-year school. A man who moves down in
+/// January owes it his fall before a four-year school can sign him: the
+/// NCAA asks a "4-2-4" transfer to graduate from the junior college and a
+/// year to pass since he left his first school (Bylaw 14.5.6). His last
+/// row in `college_staff` is the last fall he spent on a college roster; a
+/// first-year has none before his first.
+pub fn juco_player(p: &Person, programs: &[super::program::Program]) -> bool {
+    let juco = |c: usize| programs.get(c).is_some_and(|x| x.division == Division::JUCO);
+    p.stage == Stage::College && p.college.is_some_and(juco) && p.college_staff.last().is_none_or(|s| juco(s.1))
+}
+
 /// Seasons he has left to play at `division` from `season` on, this one
 /// included: the division's allowance less the seasons he has used, within
 /// his five-year clock. Every screen reads it here (minor bug B9), so five

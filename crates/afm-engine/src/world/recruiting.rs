@@ -6400,12 +6400,12 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let senior = in_class && unsigned;
             let prep = p.stage == Stage::PrepSchool && unsigned && stage == SignStage::Final;
             // A junior college player still in the portal decides there
-            // (minor bug 337), not as a mover.
-            let juco = p.stage == Stage::College
-                && unsigned
+            // (minor bug 337), not as a mover; one who came down from a
+            // four-year school plays his fall there first.
+            let juco = unsigned
                 && p.cal.portal.is_none()
                 && !matches!(stage, SignStage::Summer(_))
-                && p.college.is_some_and(|c| world.programs[c].division == Division::JUCO)
+                && super::eligibility::juco_player(p, &world.programs)
                 && p.college_seasons + p.cal.count_pending as u32 >= 1;
             let candidate = if late_day {
                 // A late day weighs only the recruits still looking (lane B),
@@ -11021,6 +11021,11 @@ fn suitors(
                 return None;
             }
             let d = wr.programs[j].division;
+            // A junior college plays nobody who has used its two seasons
+            // (`eligibility::juco_open`), whoever knows him there.
+            if d == Division::JUCO && !super::eligibility::juco_open(&wr.people[i]) {
+                return None;
+            }
             let bond = bonds.get(&(wr.people[i].player.id, j)).copied().unwrap_or(0.0);
             // Your offer (lane 10): your program has room for him if its
             // roster does, by the same level rules, and he weighs it by

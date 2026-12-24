@@ -390,7 +390,7 @@ pub fn waiting(w: &World) -> Vec<(u32, Date)> {
             let Some(&i) = at.get(&id) else { return false };
             let on = desk.board.iter().any(|t| t.id == id && t.offered.is_some() && t.pulled.is_none());
             on && matches!(
-                college::standing(&w.people[i], j),
+                college::standing(&w.programs, &w.people[i], j),
                 college::Standing::Open | college::Standing::CommittedElsewhere
             ) && w.people[i].class_of == desk.class_places.year
         })
@@ -530,7 +530,7 @@ pub fn over(w: &World) -> Vec<u32> {
         .copied()
         .filter(|id| {
             at.get(id).is_some_and(|&i| {
-                college::standing(&w.people[i], j) == college::Standing::CommittedHere
+                college::standing(&w.programs, &w.people[i], j) == college::Standing::CommittedHere
                     && w.people[i].class_of == book.year
             })
         })
