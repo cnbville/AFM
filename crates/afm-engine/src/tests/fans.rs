@@ -70,6 +70,7 @@ fn keep(w: &mut World, ago: i32, level: Level, teams: [usize; 2], stats: GameSta
         marks: Vec::new(),
         gone: Vec::new(),
         spread,
+        neutral: false,
         talks: Default::default(),
         whistle: None,
         mine: None,
