@@ -7115,6 +7115,23 @@ On the field alone (an NFL test league of 8 teams, 1,200 snaps a play and covera
 | Man share | 33.9% > 34.6% | 37.6% | 34.0% > 34.4% | 31.0% > 31.3% |
 | Five or more rushers | 27.0% > 27.4% | 26.5% | 29.7% > 29.8% | 28.2% > 28.2% |
 
-No pass call's share moves more than 0.1 points at any level. On the real fit, for the NFL: a route's own results today carry over at +0.010 > +0.015 (real +0.027), two-high against outs and flats that hurt +0.007 > +0.029 (+0.094), man against slants, crosses and hitches +0.019 > +0.020 (+0.052), five rushers against deep routes -0.024 > -0.027 (-0.032) and screens -0.026 > -0.039 (-0.047). Two-high against deep routes that hurt was already past real and rose: +0.113 > +0.127 (+0.030). College and high school have no participation data, so both are read beside the NFL. The college long runs (PR 1522) are not in these numbers.
+No pass call's share moves more than 0.1 points at any level. On the real fit, for the NFL: a route's own results today carry over at +0.010 > +0.015 (real +0.027), two-high against outs and flats that hurt +0.007 > +0.029 (+0.094), man against slants, crosses and hitches +0.019 > +0.020 (+0.052), five rushers against deep routes -0.024 > -0.027 (-0.032) and screens -0.026 > -0.039 (-0.047). Two-high against deep routes that hurt was already past real and rose: +0.113 > +0.127 (+0.030). College and high school have no participation data, so both are read beside the NFL.
+
+**With the college long runs in.** The two tables above were read before the college long runs (PR 1522) came in. Read again with them (same games, same way), it holds:
+
+| EPA a call, log off > on | NFL | FBS | High school |
+|---|---|---|---|
+| Slant-flat on two dropbacks in three, all calls | +0.149 > +0.072 | +0.173 > +0.115 | +0.245 > +0.222 |
+| its 16th to 20th | +0.144 > +0.040 | +0.192 > +0.095 | +0.222 > +0.199 |
+| their other passes | +0.026 > +0.063 | +0.025 > +0.050 | +0.044 > +0.074 |
+| Curl-flat on two in three, all calls | -0.097 > -0.181 | -0.082 > -0.099 | -0.092 > -0.119 |
+| Slant-flat on one dropback in three, all calls | +0.152 > +0.124 | +0.197 > +0.159 | +0.243 > +0.259 |
+| **Normal games:** points a team game (real 22.51, about 27.0, about 26.4) | 24.42 > 24.45 | 27.02 > 27.24 | 25.72 > 26.07 |
+| yards an attempt (NFL real 7.05) | 7.18 > 7.20 | 7.45 > 7.42 | 7.78 > 7.80 |
+| two-high share | 43.9% > 44.1% | 45.7% > 45.8% | 45.5% > 45.4% |
+| man share | 33.2% > 33.6% | 32.9% > 33.4% | 30.7% > 30.7% |
+| five or more rushers | 25.8% > 25.9% | 28.1% > 28.1% | 27.5% > 27.4% |
+
+No pass call's share moves more than 0.06 points.
 
 **What is left.** Real offenses feature some routes for a day: a route's share of today's throws so far carries on at 0.76, here 0.22. The two-high answer to deep balls is four times real, from the older lean on today's deep EPA (`call_defense`, `deep_hurting`). High school defenses take away the least.
