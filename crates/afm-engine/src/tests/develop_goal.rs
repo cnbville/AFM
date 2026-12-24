@@ -44,11 +44,12 @@ fn row(w: &mut World, i: usize, grew: f64) {
 }
 
 /// Your FBS program with 20 young men in their second season and five
-/// other FBS programs with 20 men each (the empty world has no players),
-/// every year so far flat; your develop goal for this season.
+/// other FBS programs with 20 men each and nobody else in the FBS, every
+/// year so far flat; your develop goal for this season.
 fn world() -> (World, Team, Vec<usize>, Vec<usize>) {
     let mut w = seat("college");
     let mine = w.seat.and_then(|s| s.program).expect("your program");
+    super::rosters::clear_all(&mut w);
     let others: Vec<usize> =
         (0..w.programs.len()).filter(|&j| j != mine && w.programs[j].division == Division::FBS).take(5).collect();
     w.add_class_aged(19);

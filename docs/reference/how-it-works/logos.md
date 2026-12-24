@@ -13,7 +13,7 @@ The game ships no logos. Every logo on screen comes from a pack the player insta
 - Two packs with the same team? The later pack wins (`lane_logos.rs`, `map`, `packs` sorted by number).
 - Which logos get the light disc? Those whose drawn pixels average under 0.3 brightness, measured once on install (`app/ui/screens/logos.js`, `lgPrepare`; CSS `.lgo-d` in `logos.css`).
 - Fictional-name worlds? Pack logos are off until "In this fictional-names world" is switched on in Settings, Logos; your own logos always show (`lane_logos.rs`, `map`, `Settings.fictional`).
-- Where is "Change logo" kept? With the save, in its faces folder `<save>.faces/logos/` (`own.json` plus pictures); it wins over any pack (`lane_logos.rs`, `own_set`, `own_dir`).
+- Where is "Change logo" kept? With the career, in its own save's faces folder, also when it was opened from its autosave, `<save>.faces/logos/` (`own.json` plus pictures); it wins over any pack (`lane_logos.rs`, `own_set`, `own_dir`).
 - Do the drawn heads wear logos? A college's logo under the V-neck, the NFL shield on the collar; high school and other leagues none (`lane_logos.rs`, `jersey`; `tools/faces/heads/heads.src.js`, `setLogo`).
 - Is a head redrawn when its logo changes? Yes: the logo id is part of the drawn picture's key (`lane_faces.rs`, `drawn_key`).
 - Are logos ever sent anywhere? No. Pictures travel from the game folder to the page as data URLs (`lane_logos.rs`, `pics`).

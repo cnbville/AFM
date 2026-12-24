@@ -3,6 +3,7 @@
 //! systems' own records. The game lays them out; nothing here is hidden.
 
 use super::Yr;
+use crate::calendar::Date;
 use crate::calendar::Level;
 use crate::calendar::date_text;
 use crate::text::upper_first;
@@ -930,11 +931,12 @@ fn l9(w: &World, p: usize) -> Chase {
 
 fn l10(w: &World, p: usize) -> Chase {
     let r = super::college::resume(w, p);
-    let pts: Vec<(String, f64)> = r.ranks.iter().map(|(d, k)| (crate::calendar::short_text(*d), *k as f64)).collect();
-    let last = r.ranks.last().map(|x| x.1);
-    let best = r.ranks.iter().map(|x| x.1).min();
-    let marks: Vec<(usize, String)> = match best {
-        Some(b) => r.ranks.iter().position(|x| x.1 == b).map(|k| vec![(k, format!("best: {b}"))]).unwrap_or_default(),
+    // The weeks it was in the top 25.
+    let in25: Vec<(Date, u8)> = r.ranks.iter().filter(|x| x.1 > 0).copied().collect();
+    let pts: Vec<(String, f64)> = in25.iter().map(|(d, k)| (crate::calendar::short_text(*d), *k as f64)).collect();
+    let last = r.ranks.last().map(|x| x.1).filter(|&k| k > 0);
+    let marks: Vec<(usize, String)> = match in25.iter().map(|x| x.1).min() {
+        Some(b) => in25.iter().position(|x| x.1 == b).map(|k| vec![(k, format!("best: {b}"))]).unwrap_or_default(),
         None => Vec::new(),
     };
     let (word, tone) = match last {
@@ -948,6 +950,7 @@ fn l10(w: &World, p: usize) -> Chase {
             Some(k) if k <= 10 => Light::On,
             Some(k) if k <= 14 => Light::Risk,
             Some(_) => Light::Off,
+            None if !r.ranks.is_empty() => Light::Off,
             None => Light::NotStarted,
         },
         name: "Playoff résumé".into(),
@@ -962,7 +965,12 @@ fn l10(w: &World, p: usize) -> Chase {
         tone,
         home: "Schedule".into(),
         vis: if pts.is_empty() {
-            Vis::Empty { text: "The committee's weekly ranking shows here from its first poll in November.".into() }
+            let text = if r.ranks.is_empty() {
+                "The committee's weekly ranking shows here from its first poll in November."
+            } else {
+                "The team hasn't made the committee's top 25."
+            };
+            Vis::Empty { text: text.into() }
         } else {
             Vis::Line {
                 pts,

@@ -7,7 +7,7 @@
 use super::kinds::Kind;
 use super::sheet::{self, Point, Ref};
 use super::{Reader, same_kind, side_of, words};
-use crate::calendar::Date;
+use crate::calendar::{Date, Level};
 use crate::player::PlayingTime;
 use crate::world::folk::{Team, facts};
 
@@ -48,7 +48,7 @@ pub(super) struct Played {
     pub us: i32,
     pub them: i32,
     pub home: bool,
-    /// At a neutral site (a bowl, a playoff or title game).
+    /// At a neutral site (a bowl or title game, a game abroad).
     pub neutral: bool,
     /// A bowl, title or playoff game's name (`postseason::billing`).
     pub name: Option<String>,
@@ -82,7 +82,7 @@ pub(super) fn played(r: &Reader, team: Team) -> Vec<Played> {
                 us: g.stats.score[side],
                 them: g.stats.score[1 - side],
                 home: side == 0,
-                neutral: false,
+                neutral: w.game_neutral(g),
                 name: None,
             });
         }
@@ -130,7 +130,7 @@ pub(super) fn played(r: &Reader, team: Team) -> Vec<Played> {
                         us: us as i32,
                         them: them as i32,
                         home,
-                        neutral: false,
+                        neutral: f.neutral,
                         name: None,
                     });
                 }
@@ -152,12 +152,16 @@ fn place(home: bool, neutral: bool) -> &'static str {
     }
 }
 
-/// Whether a college game on a day is at a neutral site.
-fn neutral_on(r: &Reader, team: Team, day: Date) -> bool {
-    match team {
-        Team::College(p) => r.w.college_fixtures(Some(p)).iter().any(|f| f.date == day && f.neutral),
-        _ => false,
-    }
+/// Whether a team's game on a day is at a neutral site.
+fn neutral_on(r: &Reader, team: Team, opp: Team, day: Date) -> bool {
+    let (level, t) = match team {
+        Team::College(t) => (Level::College, t),
+        Team::Nfl(t) => (Level::Nfl, t),
+        Team::High(t) => (Level::HighSchool, t),
+        Team::Other(t) => (Level::Other, t),
+    };
+    let (Team::College(o) | Team::Nfl(o) | Team::High(o) | Team::Other(o)) = opp;
+    r.w.neutral_game(level, [t, o], day)
 }
 
 /// The first day of the season the last game played belongs to: back
@@ -251,7 +255,7 @@ fn next_game(r: &Reader, team: Team, played: &[Played]) -> Option<Point> {
             .text("opp", opp.name(w))
             .text("when", words::when_words(day, r.today))
             .count("days", left as i64)
-            .state("place", place(home, neutral_on(r, team, day)))
+            .state("place", place(home, neutral_on(r, team, opp, day)))
             .state("rival", if rival { "yes" } else { "no" })
             .refer(Ref::Team(opp)),
     )

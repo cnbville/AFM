@@ -591,7 +591,8 @@ pub fn our_tape(w: &World, id: u32) -> Result<Tape, String> {
         let res = rs.play(true);
         let look = Look { hash: rs.rules.hash as f32, name: &|id| name_of(w, id) };
         let opp = 1 - side;
-        let label = format!("{} {} {}", date_text(g.date), if side == 0 { "vs" } else { "at" }, g.names[opp]);
+        let vs = if side == 0 || w.game_neutral(g) { "vs" } else { "at" };
+        let label = format!("{} {vs} {}", date_text(g.date), g.names[opp]);
         let st = strength(if opp == 0 { &rs.home } else { &rs.away });
         let gi = tape.games.len() as u8;
         tape.games.push(Game { label, strength: st });
@@ -1989,8 +1990,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 // he would have been (`ball_cover`).
                 v.extend([Strength, Traffic, FootballIq, ZoneCoverage]);
             }
-            // A lineman doubled holds his ground (`anchor`).
-            if c.doubled && matches!(pos, Position::EDGE | Position::DT) {
+            // A man doubled holds his ground (`anchor`), a blitzing back or
+            // linebacker as much as a lineman.
+            if c.doubled {
                 v.push(Anchor);
             }
             // A man keeping contain bends off the edge in his get-off and at

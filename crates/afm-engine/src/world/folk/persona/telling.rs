@@ -231,7 +231,7 @@ pub fn lie_words(topic: Topic, about_other: bool, k: Option<&Known>) -> String {
 /// A coach on your staff, or one you're interviewing for a job on it: he
 /// answers to you on his football.
 pub fn works_for_you(w: &World, him: Them) -> bool {
-    let Them::Coach(c) = him else { return false };
+    let Them::Coach(c) = him else { return super::assistant::of(w, him).is_some() };
     makeup::kind(w, him) == super::wants::Kind::Staff || super::coaching::interviewing(w, c)
 }
 
