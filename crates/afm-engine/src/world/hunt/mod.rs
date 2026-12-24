@@ -646,8 +646,10 @@ fn watch(w: &mut World, d: Date) {
                 .map(|f| (f.home, f.away, ""))
                 .or_else(|| kept.filter(|x| x.0 == yday).map(|x| (x.1, x.2, ", playoffs")));
             let Some((h, a, round)) = game else { return };
-            let (opp, home) = if h == p.hs { (a, true) } else { (h, false) };
-            (format!("{} {}{round}", if home { "vs" } else { "at" }, w.school_name(opp)), Kind::HsFilm, FILM_HS)
+            let opp = if h == p.hs { a } else { h };
+            let vs =
+                if h == p.hs || w.neutral_game(crate::calendar::Level::HighSchool, [h, a], yday) { "vs" } else { "at" };
+            (format!("{vs} {}{round}", w.school_name(opp)), Kind::HsFilm, FILM_HS)
         }
         Stage::College => {
             let Some(c) = p.college else { return };

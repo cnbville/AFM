@@ -325,115 +325,176 @@ const HAIL_SHOT: f64 = 0.10;
 const LATERALS_SHOT: f64 = 0.01;
 
 fn drive(p: &Params, s: &State, half_left: f64, game_left: f64, probe: f64, pace: Pace) -> Drive {
-    let yl = clamp(probe, 0.5, 99.5);
-    let real = clamp(s.yl, 0.5, 99.5);
-    // From the spot, before down and distance: touchdowns about as real
-    // NFL drives score them (a fifth from the 25, three in five from the
-    // 10), field goals as often as drives stall in range.
-    let td0 = 0.15 + 0.65 * (-yl / 28.0).exp();
-    let range = p.fg_line();
-    let attempt = 0.2 + 0.4 / (1.0 + ((yl - (range - 8.0)) / 6.0).exp());
-    let make = p.fg_make(yl.min(range).max(2.0));
-    let fg0 = (1.0 - td0) * attempt * make;
-    let def_td = 0.012;
-    // Where the other side starts when the drive stalls: a punt from the
-    // offense's own end (net 42, a touchback at its 20), the spot of the
-    // kick or the turnover in range. Drives stall at a spread of spots, so
-    // near the edge of range it is part punt, part missed kick.
-    let end = (yl - 6.0).max(1.0);
-    let punt = 100.0 - (end - 42.0).max(20.0);
-    let miss = 100.0 - (end + 7.0).min(99.0);
-    let w = clamp((end - (range - 6.0)) / 12.0, 0.0, 1.0);
-    let opp_yl = w * punt + (1.0 - w) * miss;
-    let opp_after = ep1(p, opp_yl);
-    // Scale the scoring chances so the drive is worth the table's expected
-    // points for this down and distance (a 3rd and 15 is worth less than a
-    // 1st and 10 from the same spot).
-    let ep = ep_at(p, s.down.max(1), s.togo.max(0.5), yl);
-    let kick_back = ep1(p, p.start);
-    let gain = td0 * (6.0 + p.try_pts - kick_back) + fg0 * (3.0 - kick_back);
-    let lam = (ep + 7.0 * def_td + (1.0 - def_td) * opp_after) / (gain + (td0 + fg0) * opp_after).max(0.05);
-    let lam = clamp(lam, 0.02, 0.97 / (td0 + fg0));
-    let (td, fg) = (td0 * lam, fg0 * lam);
-    // The late habits: the side level or ahead burns the clock more as
-    // the end nears; the side behind in the fourth picks its pace; anyone
-    // short of time plays for the kick.
-    let mut hurry = if pace == Pace::Hurry { 1.0 } else { 0.0 };
-    let mut milk = if pace == Pace::Slow { 1.0 } else { 0.0 };
-    if s.quarter >= 4 && s.lead >= 0.0 {
-        hurry = 0.0;
-        milk = ramp(MILK_FROM - game_left, MILK_RAMP);
-    }
-    let kickw = ramp(KICK_FROM - half_left, KICK_RAMP);
-    // The clock, from the real spot. A two-minute drive gains about six
-    // yards a snap; a snap takes about six seconds of play and, unless a
-    // timeout stops the clock, about sixteen more before the next one. A
-    // snap that starts in time is played out, so the last needs no clock.
-    let to = s.timeouts[0] as f64 + warning_stop(p, half_left);
-    let snaps_td = (real / 6.0).ceil().max(1.0);
-    let snaps_fg = ((real - range) / 6.0).max(0.0).ceil() + 1.0;
-    let gap = |n: f64| 6.0 * (n - 1.0) + 16.0 * (n - 1.0 - to).max(0.0);
-    let ft = if snaps_td > 1.0 { in_time(half_left, gap(snaps_td)) } else { 1.0 };
-    let ff = if snaps_fg > 1.0 { in_time(half_left, gap(snaps_fg)) } else { 1.0 };
-    // A shot at the end zone, as the engine throws it (`last_shot`).
-    let shot = if half_left > 0.0 { last_shot(p.level, real) } else { 0.0 };
-    let td_c = (td * ft).max(shot.min(td));
-    // Given no touchdown, a side short of time kicks once it gets to
-    // range: from outside it has to get there first.
-    let beyond = (real - range).max(0.0);
-    let reach = (-beyond / REACH).exp() * if s.down >= 4 && beyond > 0.0 { FOURTH_REACH } else { 1.0 };
-    let fg_late = ((1.0 - td_c) * reach * ff * make).max(fg * ff);
-    let fg_c = (1.0 - kickw) * fg * ff + kickw * fg_late;
-    // The half's last snap: a kick from the real spot (nothing past the
-    // longest kick), or a shot at the end zone, whichever is worth more.
-    let more = in_time(half_left, gap(2.0));
-    let last = 1.0 - more;
-    let kick_now = p.fg_make(real);
-    let (td_l, fg_l) = if s.quarter >= 4 {
-        if s.lead > 0.0 {
-            (0.0, 0.0)
-        } else if s.lead >= -3.0 {
-            // A kick that only ties is worth half a win.
-            let k = kick_now * if s.lead <= -2.5 { 0.5 } else { 1.0 };
-            if k >= shot { (0.0, kick_now) } else { (shot, 0.0) }
+    Clocked::new(p, s, half_left, game_left, pace).drive(p, s, probe)
+}
+
+/// What a drive's chances read from the clock, the score and the real spot
+/// alone: worked out once for every spot its split is probed from.
+struct Clocked {
+    half_left: f64,
+    /// The snap's own spot.
+    real: f64,
+    /// The spot a coach still kicks from.
+    range: f64,
+    hurry: f64,
+    milk: f64,
+    /// How far a side short of time plays for the kick.
+    kickw: f64,
+    /// How much of the touchdown's and the kick's chances the clock leaves.
+    ft: f64,
+    ff: f64,
+    /// A shot at the end zone.
+    shot: f64,
+    /// The chance of getting into range.
+    reach: f64,
+    /// Whether there is time for more than one snap, and the half's last
+    /// snap's touchdown and kick.
+    more: f64,
+    last: f64,
+    last_snap: (f64, f64),
+    /// The seconds a side in a hurry needs to score and to kick.
+    rush: Option<(f64, f64)>,
+    behind: bool,
+    /// What the other side expects after a kickoff.
+    kick_back: f64,
+}
+
+impl Clocked {
+    fn new(p: &Params, s: &State, half_left: f64, game_left: f64, pace: Pace) -> Clocked {
+        let real = clamp(s.yl, 0.5, 99.5);
+        let range = p.fg_line();
+        // The late habits: the side level or ahead burns the clock more as
+        // the end nears; the side behind in the fourth picks its pace; anyone
+        // short of time plays for the kick.
+        let mut hurry = if pace == Pace::Hurry { 1.0 } else { 0.0 };
+        let mut milk = if pace == Pace::Slow { 1.0 } else { 0.0 };
+        if s.quarter >= 4 && s.lead >= 0.0 {
+            hurry = 0.0;
+            milk = ramp(MILK_FROM - game_left, MILK_RAMP);
+        }
+        let kickw = ramp(KICK_FROM - half_left, KICK_RAMP);
+        // The clock, from the real spot. A two-minute drive gains about six
+        // yards a snap; a snap takes about six seconds of play and, unless a
+        // timeout stops the clock, about sixteen more before the next one. A
+        // snap that starts in time is played out, so the last needs no clock.
+        let to = s.timeouts[0] as f64 + warning_stop(p, half_left);
+        let snaps_td = (real / 6.0).ceil().max(1.0);
+        let snaps_fg = ((real - range) / 6.0).max(0.0).ceil() + 1.0;
+        let gap = |n: f64| 6.0 * (n - 1.0) + 16.0 * (n - 1.0 - to).max(0.0);
+        let ft = if snaps_td > 1.0 { in_time(half_left, gap(snaps_td)) } else { 1.0 };
+        let ff = if snaps_fg > 1.0 { in_time(half_left, gap(snaps_fg)) } else { 1.0 };
+        // A shot at the end zone, as the engine throws it (`last_shot`).
+        let shot = if half_left > 0.0 { last_shot(p.level, real) } else { 0.0 };
+        // Given no touchdown, a side short of time kicks once it gets to
+        // range: from outside it has to get there first.
+        let beyond = (real - range).max(0.0);
+        let reach = (-beyond / REACH).exp() * if s.down >= 4 && beyond > 0.0 { FOURTH_REACH } else { 1.0 };
+        // The half's last snap: a kick from the real spot (nothing past the
+        // longest kick), or a shot at the end zone, whichever is worth more.
+        let more = in_time(half_left, gap(2.0));
+        let last = 1.0 - more;
+        let kick_now = p.fg_make(real);
+        let last_snap = if s.quarter >= 4 {
+            if s.lead > 0.0 {
+                (0.0, 0.0)
+            } else if s.lead >= -3.0 {
+                // A kick that only ties is worth half a win.
+                let k = kick_now * if s.lead <= -2.5 { 0.5 } else { 1.0 };
+                if k >= shot { (0.0, kick_now) } else { (shot, 0.0) }
+            } else {
+                (shot, 0.0)
+            }
+        } else if 3.0 * kick_now >= (6.0 + p.try_pts) * shot {
+            (0.0, kick_now)
         } else {
             (shot, 0.0)
+        };
+        let rush = (hurry > 0.0)
+            .then(|| (time_to_score(half_left, gap(snaps_td) + 6.0), time_to_score(half_left, gap(snaps_fg) + 6.0)));
+        Clocked {
+            half_left,
+            real,
+            range,
+            hurry,
+            milk,
+            kickw,
+            ft,
+            ff,
+            shot,
+            reach,
+            more,
+            last,
+            last_snap,
+            rush,
+            behind: s.quarter >= 4 && s.lead < 0.0,
+            kick_back: ep1(p, p.start),
         }
-    } else if 3.0 * kick_now >= (6.0 + p.try_pts) * shot {
-        (0.0, kick_now)
-    } else {
-        (shot, 0.0)
-    };
-    let td = last * td_l + more * td_c;
-    let fg = (last * fg_l + more * fg_c).min(1.0 - td - def_td);
-    // How long it takes, from the real spot: a scoring drive runs the
-    // field at about eight yards a snap, a kick needs only the ground to
-    // range, and a drive that stalls lasts about four and a half snaps.
-    // About 27 seconds a snap at the usual pace and 14 in a hurry; slowly,
-    // 36 less about 30 for each timeout the other side spends. A side
-    // burning the clock runs its four downs before it scores. A side in a
-    // hurry scores when it scores: the short clock's own time. The side
-    // behind in the fourth can take as long as a drive from the probe spot
-    // (it never has to score sooner than from further back), and slowly it
-    // can run the play clock down to its last two seconds every snap, less
-    // what the other side's timeouts save.
-    let floor = 4.0 * milk;
-    let behind = s.quarter >= 4 && s.lead < 0.0;
-    let span = if behind { yl } else { real };
-    let score = (1.0 + span / 8.0).max(floor);
-    let kick = (2.0 + (span - (range - 8.0)).max(0.0) / 8.0).max(floor).min(score);
-    let (per_snap, per_timeout) = if behind { (p.play_clock + 4.0, p.play_clock - 2.0) } else { (36.0, 30.0) };
-    let secs = |n: f64| {
+    }
+
+    /// The seconds `n` snaps take at this pace.
+    fn secs(&self, p: &Params, s: &State, n: f64) -> f64 {
+        let (per_snap, per_timeout) = if self.behind { (p.play_clock + 4.0, p.play_clock - 2.0) } else { (36.0, 30.0) };
         let slow = n * per_snap - per_timeout * (s.timeouts[1] as f64).min((n - 1.0).max(0.0));
-        let t = (1.0 - hurry - milk) * n * 27.0 + hurry * n * 14.0 + milk * slow;
-        t.min(half_left)
-    };
-    let (t_td, t_fg) = if hurry > 0.0 {
-        (time_to_score(half_left, gap(snaps_td) + 6.0), time_to_score(half_left, gap(snaps_fg) + 6.0))
-    } else {
-        (secs(score), secs(kick))
-    };
-    Drive { td, fg, def_td, opp_after, secs: [t_td.min(half_left), t_fg.min(half_left), secs(4.5)] }
+        let t = (1.0 - self.hurry - self.milk) * n * 27.0 + self.hurry * n * 14.0 + self.milk * slow;
+        t.min(self.half_left)
+    }
+
+    /// The drive with its split read from `probe`.
+    fn drive(&self, p: &Params, s: &State, probe: f64) -> Drive {
+        let yl = clamp(probe, 0.5, 99.5);
+        let (range, half_left) = (self.range, self.half_left);
+        // From the spot, before down and distance: touchdowns about as real
+        // NFL drives score them (a fifth from the 25, three in five from the
+        // 10), field goals as often as drives stall in range.
+        let td0 = 0.15 + 0.65 * (-yl / 28.0).exp();
+        let attempt = 0.2 + 0.4 / (1.0 + ((yl - (range - 8.0)) / 6.0).exp());
+        let make = p.fg_make(yl.min(range).max(2.0));
+        let fg0 = (1.0 - td0) * attempt * make;
+        let def_td = 0.012;
+        // Where the other side starts when the drive stalls: a punt from the
+        // offense's own end (net 42, a touchback at its 20), the spot of the
+        // kick or the turnover in range. Drives stall at a spread of spots, so
+        // near the edge of range it is part punt, part missed kick.
+        let end = (yl - 6.0).max(1.0);
+        let punt = 100.0 - (end - 42.0).max(20.0);
+        let miss = 100.0 - (end + 7.0).min(99.0);
+        let w = clamp((end - (range - 6.0)) / 12.0, 0.0, 1.0);
+        let opp_yl = w * punt + (1.0 - w) * miss;
+        let opp_after = ep1(p, opp_yl);
+        // Scale the scoring chances so the drive is worth the table's expected
+        // points for this down and distance (a 3rd and 15 is worth less than a
+        // 1st and 10 from the same spot).
+        let ep = ep_at(p, s.down.max(1), s.togo.max(0.5), yl);
+        let kick_back = self.kick_back;
+        let gain = td0 * (6.0 + p.try_pts - kick_back) + fg0 * (3.0 - kick_back);
+        let lam = (ep + 7.0 * def_td + (1.0 - def_td) * opp_after) / (gain + (td0 + fg0) * opp_after).max(0.05);
+        let lam = clamp(lam, 0.02, 0.97 / (td0 + fg0));
+        let (td, fg) = (td0 * lam, fg0 * lam);
+        let (ff, last, more) = (self.ff, self.last, self.more);
+        let td_c = (td * self.ft).max(self.shot.min(td));
+        let fg_late = ((1.0 - td_c) * self.reach * ff * make).max(fg * ff);
+        let fg_c = (1.0 - self.kickw) * fg * ff + self.kickw * fg_late;
+        let (td_l, fg_l) = self.last_snap;
+        let td = last * td_l + more * td_c;
+        let fg = (last * fg_l + more * fg_c).min(1.0 - td - def_td);
+        // How long it takes, from the real spot: a scoring drive runs the
+        // field at about eight yards a snap, a kick needs only the ground to
+        // range, and a drive that stalls lasts about four and a half snaps.
+        // About 27 seconds a snap at the usual pace and 14 in a hurry; slowly,
+        // 36 less about 30 for each timeout the other side spends. A side
+        // burning the clock runs its four downs before it scores. A side in a
+        // hurry scores when it scores: the short clock's own time. The side
+        // behind in the fourth can take as long as a drive from the probe spot
+        // (it never has to score sooner than from further back), and slowly it
+        // can run the play clock down to its last two seconds every snap, less
+        // what the other side's timeouts save.
+        let floor = 4.0 * self.milk;
+        let span = if self.behind { yl } else { self.real };
+        let score = (1.0 + span / 8.0).max(floor);
+        let kick = (2.0 + (span - (range - 8.0)).max(0.0) / 8.0).max(floor).min(score);
+        let (t_td, t_fg) = self.rush.unwrap_or_else(|| (self.secs(p, s, score), self.secs(p, s, kick)));
+        Drive { td, fg, def_td, opp_after, secs: [t_td.min(half_left), t_fg.min(half_left), self.secs(p, s, 4.5)] }
+    }
 }
 
 /// The seconds a score takes when it comes in time: `in_time` reads the
@@ -481,20 +542,6 @@ pub fn chance(p: &Params, s: &State) -> f64 {
     if s.quarter > 4 {
         return overtime(p, s);
     }
-    let paces: &[Pace] =
-        if s.quarter >= 4 && s.lead < 0.0 { &[Pace::Usual, Pace::Hurry, Pace::Slow] } else { &[Pace::Usual] };
-    let mut best = 0.0f64;
-    for k in 0..=25 {
-        let probe = (s.yl + k as f64).min(99.0).max(s.yl);
-        for &pace in paces {
-            best = best.max(from_spot(p, s, probe, pace));
-        }
-    }
-    best
-}
-
-/// The chance with the drive's split read from `probe` at one pace.
-fn from_spot(p: &Params, s: &State, probe: f64, pace: Pace) -> f64 {
     let q = s.quarter.clamp(1, 4) as f64;
     let half_left = s.clock + if s.quarter % 2 == 1 { p.quarter } else { 0.0 };
     let game_left = s.clock + (4.0 - q) * p.quarter;
@@ -502,42 +549,121 @@ fn from_spot(p: &Params, s: &State, probe: f64, pace: Pace) -> f64 {
     if s.lead > 0.0 && s.quarter == 4 && s.yl > 2.0 && game_left <= kneel_burn(p, s, game_left) {
         return 0.999;
     }
-    let d = drive(p, s, half_left, game_left, probe, pace);
-    // After the drive: the rest of the game. The other side gets the ball
-    // on a kickoff after points; a drive that ends the half leaves the next
-    // half even. The other side's next drive needs time too.
-    // With no line, the gap between the sides is unknown: the lead beyond
-    // what the line said so far hints at it, as a normal prior updated by
-    // the score (the gap's spread from the books' lines, the play's from
-    // `sigma`).
-    let len = p.length();
-    let played = (1.0 - game_left / len).clamp(0.0, 1.0);
-    let tau2 = if p.no_line { p.gap_sd * p.gap_sd } else { 0.0 };
-    let sig2 = p.sigma * p.sigma;
-    let hint = tau2 / (tau2 * played + sig2);
-    let gap_mean = (s.lead - s.spread * played) * hint;
-    let gap_var = tau2 * sig2 / (tau2 * played + sig2);
-    let drift = (s.spread + gap_mean) * game_left / len;
-    let base = s.lead + drift;
-    let rest = |secs: f64, pts: f64, opp_ep: f64| {
+    let paces: &[Pace] =
+        if s.quarter >= 4 && s.lead < 0.0 { &[Pace::Usual, Pace::Hurry, Pace::Slow] } else { &[Pace::Usual] };
+    let rest = Rest::new(p, s, half_left, game_left);
+    let mut best = 0.0f64;
+    for &pace in paces {
+        best = rest.best_from(Clocked::new(p, s, half_left, game_left, pace), best);
+    }
+    best
+}
+
+/// The rest of the game after a drive: the other side gets the ball on a
+/// kickoff after points; a drive that ends the half leaves the next half
+/// even. The other side's next drive needs time too.
+struct Rest<'a> {
+    p: &'a Params,
+    s: &'a State,
+    half_left: f64,
+    game_left: f64,
+    /// The margin to come with no points on the drive.
+    base: f64,
+    /// What the line leaves unknown.
+    gap_var: f64,
+}
+
+/// The rest of the game after a drive of one length, at each of `LENGTHS`:
+/// how much of the other side's next drive the half leaves, and the
+/// margin's spread.
+struct Span {
+    next: [f64; 7],
+    sd: [f64; 7],
+}
+
+/// How far `phi` can stand from the true normal, with room to spare
+/// (Abramowitz and Stegun 7.1.26: 1.5e-7).
+const PHI_ROOM: f64 = 1e-6;
+
+impl<'a> Rest<'a> {
+    fn new(p: &'a Params, s: &'a State, half_left: f64, game_left: f64) -> Rest<'a> {
+        // With no line, the gap between the sides is unknown: the lead beyond
+        // what the line said so far hints at it, as a normal prior updated by
+        // the score (the gap's spread from the books' lines, the play's from
+        // `sigma`).
+        let len = p.length();
+        let played = (1.0 - game_left / len).clamp(0.0, 1.0);
+        let tau2 = if p.no_line { p.gap_sd * p.gap_sd } else { 0.0 };
+        let sig2 = p.sigma * p.sigma;
+        let hint = tau2 / (tau2 * played + sig2);
+        let gap_mean = (s.lead - s.spread * played) * hint;
+        let gap_var = tau2 * sig2 / (tau2 * played + sig2);
+        let drift = (s.spread + gap_mean) * game_left / len;
+        Rest { p, s, half_left, game_left, base: s.lead + drift, gap_var }
+    }
+
+    fn span(&self, secs: f64) -> Span {
+        let len = self.p.length();
+        let mut out = Span { next: [0.0; 7], sd: [0.0; 7] };
+        for (k, (f, _)) in LENGTHS.into_iter().enumerate() {
+            let t = (secs * f).min(self.half_left);
+            let after = (self.game_left - t).max(0.0);
+            let half_after = (self.half_left - t).max(0.0);
+            out.next[k] = in_time(half_after, 110.0);
+            out.sd[k] = (rest_sd(self.p, after).powi(2) + (after / len).powi(2) * self.gap_var).sqrt();
+        }
+        out
+    }
+
+    /// The chance once the drive brought `pts` and the other side expects
+    /// `opp_ep` from where it gets the ball.
+    fn after(&self, span: &Span, pts: f64, opp_ep: f64) -> f64 {
         let mut tot = 0.0;
-        for (f, wt) in LENGTHS {
-            let t = (secs * f).min(half_left);
-            let after = (game_left - t).max(0.0);
-            let half_after = (half_left - t).max(0.0);
-            let opp = opp_ep * in_time(half_after, 110.0);
-            let sd = (rest_sd(p, after).powi(2) + (after / len).powi(2) * gap_var).sqrt();
-            tot += wt * over(base + pts - opp, sd);
+        for (k, (_, wt)) in LENGTHS.into_iter().enumerate() {
+            tot += wt * over(self.base + pts - opp_ep * span.next[k], span.sd[k]);
         }
         tot / 16.0
-    };
-    let kick_back = ep1(p, p.start);
-    let none = 1.0 - d.td - d.fg - d.def_td;
-    let w = d.td * rest(d.secs[0], 6.0 + p.try_pts, kick_back)
-        + d.fg * rest(d.secs[1], 3.0, kick_back)
-        + d.def_td * rest(d.secs[2], -6.0 - p.try_pts, -kick_back)
-        + none.max(0.0) * rest(d.secs[2], 0.0, d.opp_after);
-    clamp(w, 0.001, 0.999)
+    }
+
+    /// The best chance at one pace over the spots the drive's split is read
+    /// from, or `best` when none beats it. A spot is only read to the end
+    /// when it could: the more the other side expects after a stop, the
+    /// worse the stop, so a stop read at one spot tops every one after it
+    /// that leaves the other side more.
+    fn best_from(&self, c: Clocked, mut best: f64) -> f64 {
+        let (p, s) = (self.p, self.s);
+        let kick_back = c.kick_back;
+        // The chance after a touchdown and after a kick, by the seconds the
+        // drive took: the same at every spot but for a side behind late.
+        let (mut td, mut fg) = ((f64::NAN, 0.0), (f64::NAN, 0.0));
+        let stall = self.span(c.secs(p, s, 4.5));
+        let def_td = self.after(&stall, -6.0 - p.try_pts, -kick_back);
+        let mut stop = (f64::INFINITY, 0.0);
+        let mut before = f64::NAN;
+        for k in 0..=25 {
+            let probe = (s.yl + k as f64).min(99.0).max(s.yl);
+            if probe == before {
+                break;
+            }
+            before = probe;
+            let d = c.drive(p, s, probe);
+            if d.secs[0] != td.0 {
+                td = (d.secs[0], self.after(&self.span(d.secs[0]), 6.0 + p.try_pts, kick_back));
+            }
+            if d.secs[1] != fg.0 {
+                fg = (d.secs[1], self.after(&self.span(d.secs[1]), 3.0, kick_back));
+            }
+            let none = (1.0 - d.td - d.fg - d.def_td).max(0.0);
+            let points = d.td * td.1 + d.fg * fg.1 + d.def_td * def_td;
+            let most = if d.opp_after >= stop.0 { stop.1 + PHI_ROOM } else { 1.0 };
+            if points + none * most + PHI_ROOM < best {
+                continue;
+            }
+            stop = (d.opp_after, self.after(&stall, 0.0, d.opp_after));
+            best = best.max(clamp(points + none * stop.1, 0.001, 0.999));
+        }
+        best
+    }
 }
 
 /// A round of college or high school overtime settled on a margin: a tie
@@ -895,4 +1021,66 @@ pub fn home_now(p: &Params, plays: &[PlayRecord], next: Next, offense: usize, s:
         Next::Kickoff => kickoff_value(p, &s),
     };
     if o == 0 { off } else { 1.0 - off }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The chance read the long way: every probe spot at every pace, each
+    /// worked out from nothing.
+    fn read_whole(p: &Params, s: &State) -> f64 {
+        let half_left = s.clock + if s.quarter % 2 == 1 { p.quarter } else { 0.0 };
+        let game_left = s.clock + (4.0 - s.quarter as f64) * p.quarter;
+        if s.lead > 0.0 && s.quarter == 4 && s.yl > 2.0 && game_left <= kneel_burn(p, s, game_left) {
+            return 0.999;
+        }
+        let paces: &[Pace] =
+            if s.quarter >= 4 && s.lead < 0.0 { &[Pace::Usual, Pace::Hurry, Pace::Slow] } else { &[Pace::Usual] };
+        let rest = Rest::new(p, s, half_left, game_left);
+        let kick_back = ep1(p, p.start);
+        let mut best = 0.0f64;
+        for k in 0..=25 {
+            let probe = (s.yl + k as f64).min(99.0).max(s.yl);
+            for &pace in paces {
+                let d = drive(p, s, half_left, game_left, probe, pace);
+                let after = |secs: f64, pts: f64, opp: f64| rest.after(&rest.span(secs), pts, opp);
+                let none = 1.0 - d.td - d.fg - d.def_td;
+                let w = d.td * after(d.secs[0], 6.0 + p.try_pts, kick_back)
+                    + d.fg * after(d.secs[1], 3.0, kick_back)
+                    + d.def_td * after(d.secs[2], -6.0 - p.try_pts, -kick_back)
+                    + none.max(0.0) * after(d.secs[2], 0.0, d.opp_after);
+                best = best.max(clamp(w, 0.001, 0.999));
+            }
+        }
+        best
+    }
+
+    /// Passing over the spots that can't win changes no chance, to the bit.
+    #[test]
+    fn the_chance_is_the_best_of_every_spot() {
+        let mut rng = crate::rng::Rng::new(829);
+        for level in [Level::HS, Level::SmallCollege, Level::FCS, Level::FBS, Level::NFL] {
+            for no_line in [false, true] {
+                let p = Params { no_line, ..Params::for_level(level) };
+                for _ in 0..1500 {
+                    let mut to = |n: f64| (rng.next() * n).floor();
+                    let yl = 1.0 + to(99.0);
+                    let s = State {
+                        quarter: 1 + to(4.0) as u8,
+                        clock: to(p.quarter) * if to(3.0) == 0.0 { 0.1 } else { 1.0 },
+                        lead: to(57.0) - 28.0,
+                        down: 1 + to(4.0) as u8,
+                        togo: (1.0 + to(15.0)).min(yl),
+                        yl,
+                        timeouts: [to(4.0) as u8, to(4.0) as u8],
+                        spread: if no_line { 0.0 } else { to(41.0) - 20.0 },
+                        answering: false,
+                    };
+                    let (quick, whole) = (chance(&p, &s), read_whole(&p, &s));
+                    assert_eq!(quick.to_bits(), whole.to_bits(), "{level:?} {s:?}: {quick} for {whole}");
+                }
+            }
+        }
+    }
 }
