@@ -13,6 +13,7 @@
 
 use afm_engine::calendar::Level;
 use afm_engine::text::upper_first;
+use afm_engine::training::seat as ts;
 use afm_engine::world::World;
 use afm_engine::world::coach::{self, Role};
 use afm_engine::world::folk::cast::Role as CastRole;
@@ -196,6 +197,10 @@ pub fn ideas(w: &World, pid: u32) -> Vec<String> {
         if let Some(x) = tp::idea(p) {
             add(&mut out, x);
         }
+    }
+    // A man who does less on his own than most (open careers).
+    if ts::hours_of(w, i).is_some_and(|own| own.hours() < 0.85 * own.typical) {
+        add(&mut out, "I need more from you on your own: film at night, work after practice.".into());
     }
     if let Some(j) = ties::friends(w, pid).into_iter().find_map(|f| folk::person(w, f)) {
         let name = w.people[j].name.split_whitespace().next().unwrap_or("").to_string();

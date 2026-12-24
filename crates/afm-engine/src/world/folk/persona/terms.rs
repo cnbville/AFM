@@ -319,6 +319,10 @@ pub enum Request {
     /// Make weight, go to class, summer school.
     Weight(f32),
     Class,
+    /// Put in more work on his own (film at night, throws after practice),
+    /// in your words. In an open career a yes moves his hours
+    /// (`training::hours`).
+    OwnWork(String),
     /// Tell you when something happens (about a man, or anyone).
     TellMe(Option<u32>),
     /// Report to workouts or camp (a holdout).

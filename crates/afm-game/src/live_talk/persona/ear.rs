@@ -49,7 +49,7 @@ pub fn request(body: &str) -> Call {
 }
 
 /// Every request the ear may name, in the schema's words.
-pub const REQUESTS: [&str; 48] = [
+pub const REQUESTS: [&str; 49] = [
     "mentor",
     "stay",
     "talk_to",
@@ -60,6 +60,7 @@ pub const REQUESTS: [&str; 48] = [
     "special_teams",
     "weight",
     "class",
+    "own_work",
     "tell_me",
     "report",
     "pay_cut",
@@ -181,7 +182,7 @@ CLAIMS (a claim's kind): depth_rank (his place on the depth chart), ahead_of_him
 DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or a revenue share for a college player), Contract (an NFL player's contract: years, money, guarantees, bonuses), Restructure (changing a pro's current contract: an extension, a restructure, a pay cut), Trade (players, picks or cap room between clubs), Staff (for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion), Yours (the coach's own contract, money or goals, with his boss), Booster (for a booster: access, a say, a building), Favour (for a high school coach: a clinic, camp invites), Outside (anything outside the rules), Promise (a promise put as the deal).
 
 REQUESTS (a request's name, by who is asked):
-- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class, summer school), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut, calm (calm a teammate down; about him).
+- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class, summer school), own_work (put in more hours on his own: film at night, work after practice, an earlier start), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut, calm (calm a teammate down; about him).
 - a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early.
 - a high school coach: steer (point a kid toward the coach's school; about the kid).
 - an agent: take_offer (take the offer to his client), hold_off (hold off on other deals), give_number (name his number), plant (let word out that the coach likes a prospect; about the prospect).
@@ -465,7 +466,7 @@ fn fact_schema() -> Value {
 }
 
 /// What each request means, with who it is for (`REQUESTS`).
-pub const REQUEST_MEANINGS: [(&str, &str); 47] = [
+pub const REQUEST_MEANINGS: [(&str, &str); 48] = [
     ("mentor", "a player: take a younger player under his wing (about him)"),
     ("stay", "a player of his: give his word he is staying on the team (no portal, no leaving)"),
     ("talk_to", "a player: talk to a teammate for the coach (about him)"),
@@ -475,6 +476,7 @@ pub const REQUEST_MEANINGS: [(&str, &str); 47] = [
     ("special_teams", "a player: play special teams"),
     ("weight", "a player: make a weight (value)"),
     ("class", "a player: go to class, summer school"),
+    ("own_work", "a player: put in more hours on his own (film at night, work after practice)"),
     ("keep_quiet", "keep something quiet"),
     ("play_hurt", "a player: play through an injury"),
     ("report", "a pro: report to camp or workouts"),
@@ -1170,6 +1172,7 @@ impl Tags {
             "special_teams" => Request::SpecialTeams,
             "weight" => Request::Weight(a.value.split_whitespace().find_map(|x| x.parse::<f32>().ok())?),
             "class" => Request::Class,
+            "own_work" => Request::OwnWork(ask_phrase(&a.words)),
             "tell_me" => Request::TellMe(p()),
             "report" => Request::Report,
             "pay_cut" => Request::PayCut,

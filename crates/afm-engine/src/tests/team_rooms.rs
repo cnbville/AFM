@@ -442,7 +442,8 @@ fn an_unhappy_man_opens_on_it_and_a_draft_read_opens_on_the_draft() {
     let his = s.lines.iter().find(|l| l.by == 2).unwrap().text.clone();
     assert!(has_version("talk.exit.open.unhappy", &his, &[]), "{his}");
 
-    w.people[v[1]].cal.draft_read = Some(crate::world::DraftRead { grade: 70.0, score: 70.0, round: 2 });
+    w.people[v[1]].cal.draft_read =
+        Some(crate::world::DraftRead { grade: 70.0, score: 70.0, round: 2, ..Default::default() });
     let sheet = claims::player(&w, v[1]);
     if sheet.known().any(|p| p.kind == K::Draft) {
         assert_eq!(team_rooms::leaving(&w, v[1], None), Leaving::Point(K::Draft));

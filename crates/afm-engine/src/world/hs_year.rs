@@ -2800,11 +2800,12 @@ fn spring_mix(w: &World, i: usize, teaching: f64, open: bool) -> f64 {
     let pos = p.player.position;
     let mut room = 0.0;
     let mut n = 0.0;
+    let grown = p.player.outlook_ratings();
     for key in crate::attributes::Attr::ALL {
         if crate::positions::weight(pos, key) == 0.0 {
             continue;
         }
-        room += (p.player.ceilings.get(key) - p.player.attributes.get(key)).max(0.0);
+        room += (grown.get(key) - p.player.attributes.get(key)).max(0.0);
         n += 1.0;
     }
     let room = room / f64::max(n, 1.0);

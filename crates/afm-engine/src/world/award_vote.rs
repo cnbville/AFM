@@ -82,7 +82,7 @@ pub fn rank_share(r: Option<usize>) -> f64 {
 }
 
 /// The mean and spread of a group's starters: its best `n` seasons.
-fn typical(mut v: Vec<f64>, n: usize) -> (f64, f64) {
+pub(crate) fn typical(mut v: Vec<f64>, n: usize) -> (f64, f64) {
     v.sort_by(|a, b| b.total_cmp(a));
     v.truncate(n.max(1));
     if v.is_empty() {
@@ -202,7 +202,7 @@ pub fn read_seasons(seasons: &[Season], teams: usize) -> Vec<Read> {
 }
 
 /// Starters a team at one position.
-fn starters(pos: Position) -> usize {
+pub(crate) fn starters(pos: Position) -> usize {
     use Position::*;
     match pos {
         QB | RB | TE | K | P | LS => 1,

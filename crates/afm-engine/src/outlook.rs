@@ -1,0 +1,154 @@
+//! What a man should become in an open career (Cain, 2026-12-24, topic 3).
+//! It takes the place of the standard career's hidden ceilings for everybody
+//! who judges him: the services, the recruiting staffs, the portal, the
+//! clubs and the words on his page.
+//!
+//! His taught skills run three years at the pace he keeps now, by his age,
+//! his coaches, the hours he puts in and the snaps he gets, then the usual
+//! years up to his prime. His body still has the room bodies his age have,
+//! by its own clock. Only what anyone can see goes in, so when one of those
+//! changes the forecast moves with it, and everyone who reads it adds an
+//! error of his own.
+
+use crate::attributes::{ATTRIBUTE_COUNT, Attr, Attributes, RATING_BOUND};
+use crate::open_learning::{EVERYDAY_YEAR, FOCUS_YEAR, everyday, pace, teachable};
+use crate::player::Player;
+use crate::positions::{POSITION_COUNT, Position, weight};
+use crate::training::Family;
+use crate::training::hours::{natural, worth};
+use crate::training::instruction::lesson_family;
+use crate::training::rules::Tier;
+use std::sync::LazyLock;
+
+/// The age his work has stopped gaining on what time takes.
+const PRIME: u32 = 28;
+/// How many football years the pace he keeps now is taken to last, this one
+/// included.
+const HIS_YEARS: u32 = 3;
+
+/// How a position's coaching periods spread over its skills: by how much
+/// each one counts there, among those a staff would drill
+/// (`instruction::staff_drill`).
+static PERIODS: LazyLock<[[f64; ATTRIBUTE_COUNT]; POSITION_COUNT]> = LazyLock::new(|| {
+    std::array::from_fn(|p| {
+        let drilled = |a: Attr| {
+            let w = weight(Position::ALL[p], a);
+            if teachable(a) && w >= 0.04 { w } else { 0.0 }
+        };
+        let all: f64 = Attr::ALL.into_iter().map(drilled).sum();
+        std::array::from_fn(|i| drilled(Attr::ALL[i]) / all.max(1e-9))
+    })
+});
+
+/// The work still ahead of him, in years of a college man of 19.
+struct Ahead {
+    /// What is left of this year, at his coaches, hours and mood today.
+    now: f64,
+    /// The years after it.
+    later: f64,
+    /// All of it as time, which is what fades run on.
+    time: f64,
+}
+
+/// Where he plays at an age, for a man at `now` today: four college years
+/// from 18, then the pros.
+fn tier_at(now: Tier, age: u32) -> Tier {
+    match now {
+        Tier::High if age < 18 => Tier::High,
+        Tier::Pro => Tier::Pro,
+        _ if age < 22 => Tier::College,
+        _ => Tier::Pro,
+    }
+}
+
+fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
+    let g = p.train.ctx(&p.personality, None, None);
+    let now = match age {
+        _ if open => g.tier(),
+        0..=17 => Tier::High,
+        18..=21 => Tier::College,
+        _ => Tier::Pro,
+    };
+    let own = |tier| worth(natural(&p.personality, tier));
+    // What moves his hours today, past where his makeup puts them.
+    let lately = p.learning.and_then(|l| l.own()).map_or(1.0, |hours| hours / own(now));
+    let at = |tier| pace(age, tier == Tier::High, tier == Tier::College);
+    let mut a = Ahead { now: 0.0, later: 0.0, time: 0.0 };
+    // His coaches and his snaps, as this year opened on them.
+    let staff = if open { g.learning(age) / (at(now) * g.morale_mult).max(1e-9) } else { 1.0 };
+    if open {
+        a.time = 1.0 - p.train.landed(lesson_family(p));
+        a.now = a.time * g.learning(age) * own(now) * lately;
+    }
+    for k in u32::from(open).. {
+        let year = age + k;
+        if year >= PRIME {
+            break;
+        }
+        let tier = tier_at(now, year);
+        let mut units = pace(year, tier == Tier::High, tier == Tier::College);
+        if k < HIS_YEARS {
+            units *= own(tier) * lately * if tier == now { staff } else { 1.0 };
+        }
+        a.later += units;
+        a.time += 1.0;
+    }
+    a
+}
+
+/// The room bodies have left at each age, from 14 on, as a standard world's
+/// players show it in February: the legs and the balance and the wind as a
+/// share of what they are now, strength on top of 25 points more, and an arm
+/// or a leg that throws and kicks.
+const LEGS: [f64; 14] =
+    [0.425, 0.323, 0.234, 0.165, 0.119, 0.077, 0.049, 0.035, 0.027, 0.027, 0.027, 0.027, 0.025, 0.02];
+const STRENGTH: [f64; 14] =
+    [0.558, 0.472, 0.4, 0.34, 0.282, 0.21, 0.144, 0.104, 0.075, 0.06, 0.044, 0.031, 0.022, 0.02];
+const WIND: [f64; 14] = [0.747, 0.567, 0.403, 0.28, 0.2, 0.125, 0.076, 0.051, 0.034, 0.026, 0.021, 0.014, 0.01, 0.01];
+const LIMBS: [f64; 14] = [0.8, 0.66, 0.56, 0.45, 0.36, 0.23, 0.17, 0.11, 0.09, 0.07, 0.04, 0.02, 0.01, 0.0];
+/// How much of a speed year is over in February.
+const FEBRUARY: f64 = 0.25;
+
+fn room(a: Attr, now: f64, clock: f64) -> f64 {
+    use Attr::*;
+    let (table, on) = match a {
+        Strength | LowerBody => (&STRENGTH, now + 25.0),
+        Stamina => (&WIND, now),
+        ArmStrength | KickPower | PuntPower => (&LIMBS, now),
+        _ => (&LEGS, now),
+    };
+    let at = (clock - 14.0).clamp(0.0, 13.0);
+    let k = (at as usize).min(12);
+    let grown = clock >= f64::from(PRIME);
+    if grown { 0.0 } else { on * (table[k] + (table[k + 1] - table[k]) * (at - k as f64)) }
+}
+
+/// Every rating as it should be in his prime. A skill his job doesn't use
+/// counts as taught, so the same ratings answer for any position.
+pub(crate) fn ratings(p: &Player) -> Attributes {
+    let open = p.train.pending();
+    // Between two football years the next one is all ahead of him.
+    let age = if open { p.age } else { p.age + 1 };
+    let a = ahead(p, open, age);
+    let g = p.train.ctx(&p.personality, None, None);
+    let periods = &PERIODS[p.position.index()];
+    // Half of how early or late his body runs shows in his growth.
+    let legs = if open { p.train.landed(Family::Speed) } else { 0.0 };
+    let clock = f64::from(age) + legs - FEBRUARY - 0.5 * p.bloom;
+    let mut out = p.attributes;
+    for key in Attr::ALL {
+        let now = p.attributes.get(key);
+        let then = if teachable(key) {
+            let reps = if a.now > 0.0 { g.snaps(key) } else { 1.0 };
+            let work = EVERYDAY_YEAR * (a.now * reps + a.later);
+            let period = FOCUS_YEAR * (a.now + a.later) * periods[key.index()];
+            // A slump comes back on its own.
+            let slump = p.slump.as_deref().map_or(0.0, |s| s.missing(key));
+            everyday(key, now + slump, work + period, a.time)
+        } else {
+            now + room(key, now, clock)
+        };
+        out.set(key, then.min(RATING_BOUND));
+    }
+    out
+}

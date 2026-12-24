@@ -24,7 +24,7 @@ use afm_engine::training::rules::{Block, Tier, block_limits};
 use afm_engine::training::seat::{self as ts, Board, InstallKey, SHEET, SavedDesign, SeatTeam, SheetKind, SheetPlay};
 use afm_engine::training::week::block_of_week;
 use afm_engine::training::work::Role;
-use afm_engine::training::{FAMILIES, Family};
+use afm_engine::training::{FAMILIES, Family, hours};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -877,6 +877,7 @@ fn practice(w: &World) -> Reply {
     let by_id: HashMap<u32, f32> = w.training.moved.iter().copied().collect();
     let live = w.today == monday;
     let mut preps: Vec<(usize, u8, afm_engine::training::prep::Prep)> = Vec::new();
+    let own = ts::team_hours(w);
     let mut players: Vec<(usize, Value)> = st
         .roster
         .iter()
@@ -886,6 +887,7 @@ fn practice(w: &World) -> Reply {
             let pos = p.player.position;
             let eye = eye_for(w, t, pos);
             let mut v = row(w, i, t, true, reader);
+            v["own"] = json!(own.get(&i).map(|o| (o.hours() * 10.0).round() / 10.0));
             let role = *roles.get(&i).unwrap_or(&Role::Young);
             let tr = &p.player.train;
             let (lvl, trend) = load_words(tr.load[0], tr.load[1]);
@@ -1373,6 +1375,20 @@ fn set_points(w: &mut World, id: u32, args: &Value) -> Result<Option<String>, St
 
 // ---------- the Development tab (L8) ----------
 
+/// His own hours a week, what they are worth to what he learns and why
+/// they stand where they do (open careers).
+fn own_json(w: &World, i: usize, own: &hours::Own) -> Value {
+    let tenth = |x: f64| (x * 10.0).round() / 10.0;
+    let why: Vec<Value> =
+        hours::reasons(w, i, own).into_iter().map(|r| json!({ "h": tenth(r.hours), "text": r.words })).collect();
+    json!({
+        "hours": tenth(own.hours()),
+        "typical": own.typical,
+        "learns": ((own.worth() - 1.0) * 100.0).round(),
+        "why": why,
+    })
+}
+
 fn dev(w: &World, id: u32) -> Reply {
     let i = person_index(w, id).ok_or("That player is no longer in football.")?;
     let t = mine(w).ok_or("You have no team.")?;
@@ -1451,6 +1467,7 @@ fn dev(w: &World, id: u32) -> Reply {
         "practice": { "status": status, "why": why },
         "grade": { "value": tr.grade, "words": grade_words(tr.grade) },
         "growth": moved.map(|m| growth_words(m, eye, lean(reader, id))),
+        "own": ts::hours_of(w, i).map(|own| own_json(w, i, &own)),
         "year": offseason::year_words(landed),
         "key": key,
         "habit": habit,

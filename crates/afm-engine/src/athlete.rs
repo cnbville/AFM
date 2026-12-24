@@ -1193,11 +1193,11 @@ fn perceived(p: &Player, eye: Eye) -> Attributes {
     // Older players have more film: every staff reads them better.
     let noise = eye.noise * clamp(1.0 - 0.1 * (age - 14.0), 0.5, 1.0);
     let bloom_shows = (1.0 - eye.insight) * clamp((19.0 - age) / 5.0, 0.0, 1.0);
-    let mut out = Attributes::default();
+    let mut out = p.outlook_ratings();
     for a in Attr::ALL {
         let physical = ATTRIBUTE_PROFILES[a.index()].group == crate::attributes::AttributeGroup::Physical;
         let illusion = if physical { -3.0 * p.bloom * bloom_shows } else { 0.0 };
-        out.set(a, p.ceilings.get(a) + illusion + misread.normal(0.0, noise));
+        out.set(a, out.get(a) + illusion + misread.normal(0.0, noise));
     }
     out
 }

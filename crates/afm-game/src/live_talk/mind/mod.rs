@@ -87,18 +87,39 @@ A turn that starts with [From the game] is not the coach speaking. It tells you 
 
 Each turn, return the record as JSON. Your line is what you say aloud. Your note is private: one or two sentences in your own words on what you made of what he said and where you stand. Decision is null unless you actually make one this turn; its move is one of the decisions your picture says you can make here, and nothing else. Saying no in conversation, or not answering, is your line, not a decision. A wait names what you are waiting to see, the key of the date it comes on if it is one of the dates you know, and the last day you can wait as year-month-day. If you wait past the day a window you know closes, you are passing on that window, and passes_window says so. Coach_word is null unless the coach has given you his word, as described above, and then it holds his exact words, and its condition is what his own words make it depend on (none if nothing; unclear if his words set a condition you can't tell). Coach_does is null unless the coach's latest line says he is doing something about you himself, now or as settled (your scholarship, your training, your position, your place on the depth chart, your redshirt), whether or not it is a promise; then it holds those exact words from his line. Weighing it or saying he might is not doing it. Coach_plan, when your record has it, is null unless the coach's latest line tells you what he means to do with you or for you as his plan, short of his word, or that a plan he told you has changed; then it holds those exact words from his line. A hope, a maybe or something he is weighing is not his plan, and nor is what he asks of you. My_word is null unless you give the coach your own word on something. Standing compares where you stand with the coach now to where you stood when the conversation began. Motive is null unless a reason of your own for what you do has formed. Came across describes the coach's own manner in his latest line, or is all calm and told when there is none.";
 
+/// The rule for a player whose own hours are his to change (open careers),
+/// after `MIND_RULES`: a standard career's rules stay as they are.
+pub const OWN_WORK_RULE: &str = "How much you work on your own is yours to decide. Own_work is null unless something in this conversation makes you change it for the weeks ahead: \"more\" when you have made up your mind to put in more time (film at night, work after practice), \"less\" when you have lost the will to do what you do now. Being asked, or saying yes sir, is not making up your mind: it is something you will really do, being who you are and with what your life holds right now.";
+
 /// Whose mind a talk plays: the record's form differs (a donor's decision
 /// carries his money, lane MT1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Player,
+    /// Your player in an open career: his record also says whether he
+    /// changes how much he works on his own.
+    OpenPlayer,
     Donor,
 }
 
 impl Kind {
     /// A frame with a donor's means is a donor's talk.
     pub fn of(frame: &Frame) -> Kind {
-        if frame.means.is_some() { Kind::Donor } else { Kind::Player }
+        if frame.means.is_some() {
+            Kind::Donor
+        } else if frame.own_work {
+            Kind::OpenPlayer
+        } else {
+            Kind::Player
+        }
+    }
+
+    /// The fixed rules he is given, the same for everyone of his kind.
+    fn rules(self) -> String {
+        match self {
+            Kind::OpenPlayer => format!("{MIND_RULES}\n\n{OWN_WORK_RULE}"),
+            Kind::Player | Kind::Donor => MIND_RULES.to_string(),
+        }
     }
 }
 
@@ -108,9 +129,14 @@ impl Kind {
 pub fn schema_for(kind: Kind) -> Value {
     let mut v = schema();
     // Your plans are for your own players.
-    if kind == Kind::Player {
+    if kind != Kind::Donor {
         v["properties"]["coach_plan"] = json!({"anyOf": [{"type": "string"}, {"type": "null"}]});
         v["required"].as_array_mut().expect("required").push(json!("coach_plan"));
+    }
+    if kind == Kind::OpenPlayer {
+        v["properties"]["own_work"] =
+            json!({"anyOf": [{"type": "string", "enum": ["more", "less"]}, {"type": "null"}]});
+        v["required"].as_array_mut().expect("required").push(json!("own_work"));
     }
     if kind == Kind::Donor {
         let nullable_str = json!({"anyOf": [{"type": "string"}, {"type": "null"}]});
@@ -275,7 +301,7 @@ pub fn request_for(kind: Kind, picture: &str, talk: &[Exchange], notes: &[String
         history.push(Turn::assistant(&x.his.to_string()));
     }
     let user = coach_turn(notes, line);
-    Request::new(MIND, MIND_RULES, &user)
+    Request::new(MIND, &kind.rules(), &user)
         .model(model)
         .schema(schema_for(kind))
         .think(think_for(model))
@@ -357,6 +383,11 @@ pub fn parse(v: &Value) -> Option<Record> {
         coach_word,
         coach_does: opt_text(v, "coach_does"),
         coach_plan: opt_text(v, "coach_plan"),
+        own_work: match text(v, "own_work").as_str() {
+            "more" => Some(true),
+            "less" => Some(false),
+            _ => None,
+        },
         my_word: opt_text(v, "my_word"),
         claims: v
             .get("claims")
@@ -498,7 +529,7 @@ pub fn wake_request(pic: &str, came: &[String], model: &str) -> Request {
 /// `wake_request` for a kind's record.
 pub fn wake_request_for(kind: Kind, pic: &str, came: &[String], model: &str) -> Request {
     let user = came.iter().map(|c| format!("[From the game] {}", c.trim())).collect::<Vec<_>>().join("\n");
-    Request::new(MIND, MIND_RULES, &user)
+    Request::new(MIND, &kind.rules(), &user)
         .model(model)
         .schema(schema_for(kind))
         .think(think_for(model))

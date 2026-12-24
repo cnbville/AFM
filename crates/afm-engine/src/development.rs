@@ -514,6 +514,31 @@ impl GrowthCtx {
         );
         if focus_mult > 1.0 { (rate * focus_mult).min(FOCUS_RATE_CAP) } else { rate }
     }
+
+    /// An open career: how fast he learns, against a college man of 19 with
+    /// typical coaches. Only what anyone can see and change: his age and
+    /// level, his coaches and his mood. His own hours come on top where the
+    /// work lands (`training::hours`).
+    pub(crate) fn learning(&self, age: u32) -> f64 {
+        use crate::open_learning::{pace, teaching};
+        pace(age, self.hs, self.college) * teaching(self.coaching_boost, self.hs, self.college) * self.morale_mult
+    }
+
+    /// The level he plays at.
+    pub(crate) fn tier(&self) -> crate::training::rules::Tier {
+        use crate::training::rules::Tier;
+        match (self.hs, self.college) {
+            (true, _) => Tier::High,
+            (_, true) => Tier::College,
+            _ => Tier::Pro,
+        }
+    }
+
+    /// The snaps this year opened on against a rotation man's, as this
+    /// skill learns from them.
+    pub(crate) fn snaps(&self, key: Attr) -> f64 {
+        self.snaps_mult.powf(key.profile().experience)
+    }
 }
 
 /// The weight the weight room pulls a grown frame toward (update 3, A4,
@@ -953,6 +978,11 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             }
         }
     }
+    // Whatever last year's slump still held comes back before a new one can
+    // land (open careers; the Mondays gave the rest back already).
+    if let Some(mut slump) = player.slump.take() {
+        slump.recover(&mut player.attributes, 1.0);
+    }
     let mut rehab = false;
     // A first year at a new level is named on the row, so a page or a slump
     // list can give it as the reason he played below his rating. (A mark
@@ -1276,7 +1306,10 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             let slump_mean = ps / kept * 4.0 * size;
             for key in Attr::ALL {
                 if crate::results::is_tested(tested, key) && key.profile().group != AttributeGroup::Physical {
-                    late_loss.set(key, slump_mean);
+                    // An average of the dice belongs beside an average
+                    // year's growth. A taught skill has neither: a loss
+                    // every year would never come back.
+                    late_loss.set(key, if lesson(key) { 0.0 } else { slump_mean });
                 }
             }
             if potential_before - overall_before < 6.0 {
@@ -1291,6 +1324,9 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             }
         }
     }
+
+    // So far only a slump's losses: they are booked to come back.
+    let slumped = late_loss;
 
     // --- Weight gain (fix list 4.4) ----------------------------------------------
     // Bad weight from a lax diet and offseason: it costs speed and quickness,
@@ -1621,6 +1657,13 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     for (a, x) in focus_extra {
         why.landed -= focus_cost(position, &grown_from, &mut player.attributes, a, x);
     }
+    if open && !ctx.defer {
+        // No calendar plays this year (a forecast): all of its teaching and
+        // fading lands here.
+        let plan = ctx.focus.map(|a| Focus::two(a, ctx.focus2, ctx.focus_minutes));
+        let whole = [1.0; crate::training::FAMILIES];
+        crate::training::instruction::usual_work(player, &g, player.age + 1, &whole, plan);
+    }
     if ctx.defer {
         let old = player.train;
         // Snaps land in the week he plays them (growth from results, item
@@ -1645,6 +1688,9 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         player.train.pos |= old.focus_bits();
     }
 
+    if open {
+        player.slump = crate::open_learning::Slump::book(&player.attributes, &slumped);
+    }
     for key in Attr::ALL {
         player.attributes.add(key, -(late_loss.get(key)));
     }
@@ -1698,7 +1744,12 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
                 .map(|h| weight(h.1, key))
                 .fold(0.0, f64::max);
             if old >= 0.04 {
-                player.attributes.add(key, -(OLD_SKILL_FADE));
+                if lesson(key) {
+                    let faded = crate::open_learning::everyday(key, player.attributes.get(key), 0.0, 1.0);
+                    player.attributes.set(key, faded);
+                } else {
+                    player.attributes.add(key, -(OLD_SKILL_FADE));
+                }
                 player.ceilings.add(key, -(OLD_SKILL_FADE));
                 why.faded += 1;
             }
@@ -1714,7 +1765,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // the way a year in college and the pros, half in high school, from 15
     // to 25). A long snapper is at his weight already.
     if (15.0..=25.0).contains(&age) && position != Position::LS {
-        let room = weight_room_room(position, player.potential(), player.body.frame_weight);
+        let room = weight_room_room(position, player.outlook(), player.body.frame_weight);
         // The dietitians move the plan faster (support departments, Q4).
         let pace =
             weight_room_pace(hs, personality.work_ethic, ctx.physical) * crate::world::departments::diet_pace(ctx.diet);
@@ -1820,7 +1871,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         playing_time: pt,
         overall_start: overall_before,
         overall: overall_after,
-        potential: potential_after,
+        potential: player.outlook(),
         performance: if no_games {
             OptF64::NONE
         } else {

@@ -44,6 +44,8 @@ fn prospect(pos: Position, index: u32) -> Player {
     ctx.defer = true;
     develop_season(&mut p, &ctx, &mut Rng::new(format!("open-season-{id}")));
     assert!(p.train.pending());
+    // A slump's points come back on Mondays too, over what fades.
+    p.slump = None;
     for a in [drill(pos), Attr::PlayRecognition] {
         p.attributes.set(a, 55.0);
         p.ceilings.set(a, 55.0);
@@ -93,6 +95,11 @@ fn calendar(role: Role) -> Vec<Scheduled> {
         .collect()
 }
 
+/// A week worked as planned by a man with typical hours of his own.
+fn days(base: [f64; FAMILIES]) -> Days {
+    Days { passed: base, worked: base, own: 1.0 }
+}
+
 fn step(p: &mut Player, s: &Scheduled, injury: Option<InjuryKind>, choice: u8) -> Receipt {
     let pair = (drill(p.position), Some(Attr::PlayRecognition));
     let out = injury.is_some();
@@ -103,11 +110,12 @@ fn step(p: &mut Player, s: &Scheduled, injury: Option<InjuryKind>, choice: u8) -
     let base = cover(&mut staged, &s.base);
     let shares = share(&base, &rates, 1.0);
     let lift = makeup.and_then(|m| m.additional(p, &base, &rates, 1.0));
+    let worked = if out { classroom(&base, &rates, 1.0) } else { shares };
     land_week(
         p,
         s.day.0,
         staged,
-        &base,
+        &Days { worked, ..days(base) },
         shares,
         None,
         s.day.0 as u64,
@@ -228,6 +236,93 @@ fn open_development_nfl_mondays_two_absences_and_replay() {
     assert!(field.iter().all(|&n| n > 0));
 }
 
+/// A college receiver on your roster with a typical man's makeup, his skill
+/// at `rating`, on the first day of a football year.
+fn receiver(rating: f64) -> (crate::world::World, usize) {
+    use crate::player::Trait;
+    use crate::world::Stage;
+    let mut w = crate::tests::legacy::seat("college");
+    w.career.as_mut().unwrap().open_development = true;
+    let school = w.seat.and_then(|s| s.program).unwrap();
+    w.add_class_aged(18);
+    let i = (0..w.people.len())
+        .find(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::HighSchool && p.player.age == 18 && p.player.position == Position::WR
+        })
+        .unwrap();
+    w.today = w.dates.start;
+    let year = w.year;
+    let q = &mut w.people[i];
+    q.stage = Stage::College;
+    q.college = Some(school);
+    q.class_of = year;
+    q.last_role = Some(PlayingTime::Rotation);
+    q.mood = 0.0;
+    let p = &mut q.player;
+    p.personality.work_ethic = 10.0;
+    p.personality.traits.set(Trait::Professionalism, 10.0);
+    p.learning = Some(Default::default());
+    // The typical college staff teaches at 14 (`open_learning::teaching`).
+    let mut ctx = SeasonContext::new(Level::FBS, 14.0, PlayingTime::Rotation);
+    ctx.defer = true;
+    develop_season(p, &ctx, &mut Rng::new("four-years"));
+    p.attributes.set(Attr::RouteRunning, rating);
+    w.programs[school].roster.push(i);
+    (w, i)
+}
+
+/// Cain's answers of 2026-12-24 on the real college calendar: one focus
+/// takes a skill from 45 to about 70 in four years, two at once take each to
+/// about 62, and everyday work alone still teaches him something.
+#[test]
+fn open_development_four_college_years_of_focus() {
+    let (mut w, i) = receiver(45.0);
+    let grown = |w: &_, minutes| crate::training::seat::instruction_projection(w, i, Attr::RouteRunning, minutes, 4);
+    let (one, two) = (grown(&w, 30.0), grown(&w, 15.0));
+    println!("one focus {one:.1?}, two at once {two:.1?}");
+    assert_eq!((one.len(), two.len()), (4, 4));
+    let ends = |years: &[(f64, f64)]| *years.last().unwrap();
+    assert!((67.0..73.0).contains(&ends(&one).1));
+    assert!((59.5..65.0).contains(&ends(&two).1));
+    assert!((49.0..57.0).contains(&ends(&one).0));
+    // Each year stands above the last, with the focus and without it.
+    assert!(one.windows(2).all(|y| y[1].1 > y[0].1 && y[1].0 > y[0].0));
+    // More of his own hours carry both further.
+    w.people[i].player.personality.work_ethic = 15.0;
+    let more = grown(&w, 30.0);
+    assert!(ends(&more).1 > ends(&one).1 + 2.0 && ends(&more).0 > ends(&one).0);
+}
+
+/// A man on a mission or in the service learns nothing, and what he learned
+/// fades on the same calendar; a hurt man keeps the meetings.
+#[test]
+fn open_development_away_and_hurt_men_fade() {
+    let year = |worked: fn(&[f64; FAMILIES]) -> [f64; FAMILIES]| {
+        let mut p = prospect(Position::WR, 7);
+        p.attributes.set(Attr::RouteRunning, 55.0);
+        p.attributes.set(Attr::FootballIq, 55.0);
+        for s in calendar(Role::Starter) {
+            let mut train = p.train;
+            let base = cover(&mut train, &s.base);
+            let days = Days { passed: base, worked: worked(&base), own: 1.0 };
+            // Nobody holds an individual period for him.
+            let none = Instruction::default();
+            apply(&mut p, s.day.0, &days, (Attr::RouteRunning, None), none, None).unwrap();
+            p.train = train;
+        }
+        [Attr::RouteRunning, Attr::FootballIq].map(|a| p.attributes.get(a) - 55.0)
+    };
+    let away = year(|_| [0.0; FAMILIES]);
+    let hurt = year(|b| classroom(b, &[1.0; FAMILIES], 1.0));
+    let well = year(|b| *b);
+    println!("sixteen weeks: away {away:.2?}, hurt {hurt:.2?}, well {well:.2?}");
+    assert!(away.iter().all(|&x| x < 0.0));
+    assert_eq!(away[0], hurt[0]);
+    assert!(hurt[1] > away[1] && hurt[1] >= 0.0);
+    assert!(well[0] > 0.0 && well[1] >= hurt[1]);
+}
+
 #[test]
 fn open_development_film_cannot_pay_for_a_physical_priority() {
     use crate::craft::Point;
@@ -236,6 +331,12 @@ fn open_development_film_cannot_pay_for_a_physical_priority() {
     let s = weeks.iter().find(|s| s.intact.field == 1.0 && s.intact.film == 1.0 && s.hurt.film == 1.0).unwrap();
     let player = prospect(Position::EDGE, 52);
     let partial = Instruction { field: 0.4, film: 1.0, ..s.intact };
+    // The same week with no lesson at all: his everyday work alone.
+    let everyday = {
+        let mut p = player.clone();
+        apply(&mut p, s.day.0, &days(s.base), (PlayRecognition, None), Instruction::default(), None).unwrap();
+        p.attributes
+    };
     for (lesson, field, film) in
         [(s.intact, 15, 15), (s.hurt, 0, 15), (partial, 6, 15), (s.intact.restricted(false, true), 0, 0)]
     {
@@ -251,11 +352,11 @@ fn open_development_film_cannot_pay_for_a_physical_priority() {
                 assert_eq!((snaps.attr, snaps.minutes), (protected, physical.minutes));
                 let standard = snap_focus(&points, 30.0, false).unwrap();
                 assert_eq!((standard.attr, standard.minutes, standard.second), (first, 30.0, None));
-                let receipt = apply(&mut p, s.day.0, &s.base, (first, Some(second)), lesson, None).unwrap();
+                let receipt = apply(&mut p, s.day.0, &days(s.base), (first, Some(second)), lesson, None).unwrap();
                 let minutes = |a| receipt.assignments.iter().find(|r| r.0 == Some(a)).unwrap().1;
                 assert_eq!((minutes(protected), minutes(PlayRecognition)), (field, film));
                 assert_eq!(p.attributes.get(protected), player.attributes.get(protected));
-                assert_eq!(p.attributes.get(PlayRecognition) > 55.0, film > 0);
+                assert_eq!(p.attributes.get(PlayRecognition) > everyday.get(PlayRecognition), film > 0);
                 (p.attributes, p.learning)
             };
             assert_eq!(run(protected, PlayRecognition), run(PlayRecognition, protected));
@@ -287,21 +388,25 @@ fn open_development_all_positions_two_points_and_year_close() {
         }
         let paid = (low.attributes, low.train, low.learning, low.ceilings);
         let result =
-            land_week(&mut low, s.day.0, paid.1, &s.base, s.base, None, 9, (field, None), s.intact, None, None);
+            land_week(&mut low, s.day.0, paid.1, &days(s.base), s.base, None, 9, (field, None), s.intact, None, None);
         assert_eq!(result, Err(WorkError::AlreadySettled));
         assert_eq!(paid, (low.attributes, low.train, low.learning, low.ceilings));
         let mut cpu = prospect(pos, 1);
         let b = cover(&mut cpu.train, &s.base);
-        apply(&mut cpu, s.day.0, &b, (field, Some(Attr::PlayRecognition)), s.intact, None).unwrap();
+        let week = Days { worked: share(&b, &s.ratios[0], 1.0), ..days(b) };
+        apply(&mut cpu, s.day.0, &week, (field, Some(Attr::PlayRecognition)), s.intact, None).unwrap();
         super::super::owe(&mut cpu.train, &s.base);
         settle(&mut cpu, None, 44);
         assert_eq!(cpu.attributes.get(field), low.attributes.get(field));
+        // The part of the year no Monday reached lands at its close as a
+        // usual one, once: every skill his job uses, and no other.
         reps_land(&mut low, 0.0, 0.5, None);
         close_year(&mut low, None);
+        let closed = low.attributes;
         close_year(&mut low, None);
-        assert_eq!(low.learning, paid.2);
+        assert_eq!((low.attributes, low.learning), (closed, paid.2));
         for a in Attr::ALL.into_iter().filter(|&a| teachable(a)) {
-            assert_eq!(low.attributes.get(a), paid.0.get(a), "{pos:?} {a:?} duplicate");
+            assert_eq!(closed.get(a) > paid.0.get(a), defers(pos, a), "{pos:?} {a:?}");
         }
         println!(
             "POSITION,{pos:?},{role:?},{field:?},{:.7},{:.7}",
@@ -392,6 +497,42 @@ fn open_development_recovers_earned_skills_after_rust() {
 }
 
 #[test]
+fn open_development_slump_comes_back_every_monday() {
+    use crate::attributes::Attributes;
+    use crate::open_learning::Slump;
+    let weeks = calendar(Role::Starter);
+    let mut losses = Attributes::filled(0.0);
+    losses.set(Attr::Catching, 4.0);
+    // Two of the same man, one of them fallen. Time brings a slump back, so
+    // the gap between them closes the same whether both play or both sit.
+    let mut steady = prospect(Position::WR, 77);
+    steady.attributes.set(Attr::Catching, 50.0);
+    let mut fell = steady.clone();
+    fell.slump = Slump::book(&fell.attributes, &losses);
+    fell.attributes.add(Attr::Catching, -4.0);
+    for injury in [None, Some(InjuryKind::Knee)] {
+        let mut men = [steady.clone(), fell.clone()];
+        let gap = |men: &[Player; 2]| men[0].attributes.get(Attr::Catching) - men[1].attributes.get(Attr::Catching);
+        let mut last = gap(&men);
+        for s in &weeks {
+            for p in &mut men {
+                step(p, s, injury, 0);
+            }
+            assert!(gap(&men) < last, "{:?}", s.day);
+            last = gap(&men);
+        }
+        assert!(last > 0.5 && last < 3.5, "{last}");
+        assert!((men[1].slump.as_ref().unwrap().missing(Attr::Catching) - last).abs() < 0.01);
+        // The next yearly step gives back the rest.
+        let ctx = SeasonContext::new(Level::FBS, 10.0, PlayingTime::Starter);
+        for p in &mut men {
+            develop_season(p, &ctx, &mut Rng::new("after-the-slump"));
+        }
+        assert!(gap(&men).abs() < 0.01, "{}", gap(&men));
+    }
+}
+
+#[test]
 fn open_development_pro_absences_use_the_live_record_and_stop_at_clearance() {
     let mut store = crate::training::seat::SeatTraining::default();
     let mut p = prospect(Position::EDGE, 46);
@@ -411,12 +552,12 @@ fn open_development_pro_absences_use_the_live_record_and_stop_at_clearance() {
         assert!(slot.before_return(d, back));
         let m = slot.plan(&p, site, 2, pair).unwrap();
         assert_eq!(m.target.rating(), expected);
-        let report = apply(&mut p, d.0, &s.base, pair, s.hurt, Some(m)).unwrap();
+        let report = apply(&mut p, d.0, &days(s.base), pair, s.hurt, Some(m)).unwrap();
         assert_eq!(report.replacements, [(Some(Attr::PlayRecognition), 15), (Some(expected), 15)]);
         assert_eq!(store.pro_restriction(id, d, 2, 1).unwrap().0, d.add(2));
         assert!(store.pro_restriction(id, d.add(1), 0, 0).is_none());
         assert!(store.pro_restriction(id, back, 0, 0).is_none());
-        let week = apply(&mut p, back.0, &s.base, pair, s.intact, None).unwrap();
+        let week = apply(&mut p, back.0, &days(s.base), pair, s.intact, None).unwrap();
         assert_eq!(week.replacements, [(None, 0); 2]);
         assert!(week.assignments[0].1 > 0);
     }
@@ -466,9 +607,13 @@ fn open_development_restrictions_and_return() {
     let arm = plan(Some(InjuryKind::Shoulder), 2).unwrap();
     assert_eq!(arm.target, StrengthArea::Lower);
     let old = p.attributes;
-    let log = apply(&mut p, s.day.0, &s.base, pair, s.intact.restricted(false, true), None).unwrap();
+    // Away from the team nobody teaches him, and what his job uses fades.
+    let idle = Days { worked: [0.0; FAMILIES], ..days(s.base) };
+    let log = apply(&mut p, s.day.0, &idle, pair, s.intact.restricted(false, true), None).unwrap();
     assert!(log.assignments.iter().all(|a| a.1 == 0));
-    assert_eq!(p.attributes, old);
+    for a in Attr::ALL {
+        assert_eq!(p.attributes.get(a) < old.get(a), teachable(a) && defers(p.position, a), "{a:?}");
+    }
     let next = weeks.iter().find(|n| n.day > s.day && n.intact.field > 0.0).unwrap();
     step(&mut p, next, None, 2);
     assert!(p.attributes.get(pair.0) > old.get(pair.0));
@@ -507,7 +652,15 @@ fn open_development_repeated_spells_by_position() {
                         step(&mut plain, week, hurt, 0);
                         let receipt = step(&mut revised, week, hurt, 2);
                         if hurt.is_some() {
-                            assert_eq!(before, revised.attributes.get(field));
+                            // Off the field, its skills only fade, in
+                            // every week that holds work for them.
+                            let fades = week.base[family_of(field) as usize] > 0.0 && defers(pos, field);
+                            assert_eq!(
+                                revised.attributes.get(field) < before,
+                                fades,
+                                "{pos:?} {field:?} {before} on {:?}",
+                                week.day
+                            );
                         } else {
                             assert_eq!(receipt.replacements, [(None, 0); 2]);
                         }

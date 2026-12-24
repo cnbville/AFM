@@ -369,7 +369,7 @@ fn a_prospect_reads_where_the_boards_have_him() {
     let id = w.people[i].player.id;
     let him = Them::Player(id);
     assert_eq!(makeup::kind(&w, him), WhoKind::Prospect);
-    w.people[i].cal.draft_read = Some(DraftRead { grade: 80.0, score: 80.0, round: 1 });
+    w.people[i].cal.draft_read = Some(DraftRead { grade: 80.0, score: 80.0, round: 1, ..Default::default() });
     let l = read(&w, None, him);
     assert_eq!((l.frame, l.hand, l.on_the_line), (Frame::After, Hand::Strong, false));
     let m = makeup::makeup(&w, him);

@@ -1,8 +1,11 @@
 name: Draft check (world)
-# Drafted positions on a published full-size world (draft_need_check demand,
-# docs/reference/how-it-works/draft.md): the world is played on, games on the
-# stand-in, and each draft morning's draft is made twice, on the boards' scale
-# before 2026-12-22 and on today's, beside the real drafts.
+# The draft on a published full-size world (docs/reference/how-it-works/draft.md),
+# one of two reads:
+# - demand: drafted positions (draft_need_check demand). The world is played on,
+#   games on the stand-in, and each draft morning's draft is made twice, on the
+#   boards' scale before 2026-12-22 and on today's, beside the real drafts.
+# - production: how much college production counts on draft boards
+#   (production_check), beside where real award winners and leaders went.
 # By hand only, about an hour on one runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
 on:
@@ -11,8 +14,13 @@ on:
       tag:
         description: "The worlds page release to read"
         default: "world-2026-seed421-jan2026-b745c35"
+      check:
+        description: "What to read"
+        type: choice
+        options: [demand, production]
+        default: demand
       drafts:
-        description: "Drafts to make"
+        description: "Drafts to make (demand), or sets of scouts' errors (production)"
         default: "4"
 jobs:
   run:
@@ -28,7 +36,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
-        run: cargo build --release --bin draft_need_check
+        env:
+          TOOL: ${{ inputs.check == 'production' && 'production_check' || 'draft_need_check' }}
+          # Same results, a faster build.
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: cargo build --release --bin "$TOOL"
       - name: Download the world
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,14 +54,19 @@ jobs:
           ls -la && df -h / /mnt
       - name: The drafts
         env:
+          CHECK: ${{ inputs.check }}
           DRAFTS: ${{ inputs.drafts }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
-          target/release/draft_need_check demand "$f" "$DRAFTS" 2>&1 | tee draft-check.txt
+          if [ "$CHECK" = production ]; then
+            target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
+          else
+            target/release/draft_need_check demand "$f" "$DRAFTS" 2>&1 | tee draft-check.txt
+          fi
           { echo '```'; cat draft-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: draft-check
-          path: draft-check.txt
+          path: draft-check.*
           retention-days: 30

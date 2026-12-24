@@ -197,6 +197,37 @@ fn far_from_a_window_his_picture_is_no_negotiation_brief() {
     assert!(pic.contains("Nothing here needs deciding."), "{pic}");
 }
 
+/// How much he works on his own is his to change in an open career: the
+/// one call carries it, his hours move and "Heard as" says so. A standard
+/// career's request never names it, whatever comes back.
+#[test]
+fn he_makes_up_his_mind_to_work_more_on_his_own() {
+    for open in [false, true] {
+        let (mut g, f, him) = game(if open { "own-open" } else { "own-standard" });
+        g.world.as_mut().unwrap().career.as_mut().unwrap().open_development = open;
+        let hours = |g: &Game| {
+            let w = g.world.as_ref().unwrap();
+            let i = afm_engine::world::folk::person(w, him).unwrap();
+            afm_engine::training::seat::hours_of(w, i).map(|own| own.hours())
+        };
+        let before = hours(&g);
+        assert_eq!(before.is_some(), open);
+        let id = talk(&mut g, him);
+        let mut rec = record("Yes sir. Film every night.", Value::Null, Value::Null, ("same", "none"));
+        rec["own_work"] = json!("more");
+        push(&f, &rec);
+        let v = say(&mut g, id, "I need more from you on your own: film at night, work after practice.");
+        assert_eq!(v["state"], "done", "{v}");
+        let asked = &f.asked()[0];
+        let sent = format!("{asked:?}");
+        assert_eq!(sent.contains("own_work"), open, "the form");
+        assert_eq!(sent.contains("How much you work on your own is yours to decide"), open, "the rule");
+        assert_eq!(asked.history[0].text.contains("On your own, beside what the team has you do"), open);
+        assert_eq!(v["heard"].as_str().unwrap_or_default().contains("hours a week on his own"), open, "{v}");
+        assert_eq!(hours(&g) > before, open);
+    }
+}
+
 #[test]
 fn the_talk_is_sent_again_from_the_book_with_his_answers() {
     let (mut g, f, him) = game("history");

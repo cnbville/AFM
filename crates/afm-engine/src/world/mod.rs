@@ -106,6 +106,7 @@ pub mod portal_day;
 pub(crate) mod portal_room;
 pub mod power;
 pub mod pro;
+pub mod production;
 pub mod program;
 pub mod pronoun;
 pub mod records;
@@ -450,11 +451,20 @@ impl std::ops::DerefMut for Person {
 
 /// The draft staffs' read of a player in December (T3.1, T3.2): his consensus
 /// grade, his board score, and the round it projects to (8 = undrafted).
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DraftRead {
     pub grade: f64,
     pub score: f64,
     pub round: u32,
+    /// What the grade is made of, in its own points (Cain, 2026-12-24): his
+    /// film (what he can do now), his production and what he can still
+    /// learn. Nothing in a file from before the parts were kept.
+    #[serde(default)]
+    pub film: f32,
+    #[serde(default)]
+    pub made: f32,
+    #[serde(default)]
+    pub room: f32,
 }
 
 /// When a recruit makes up his mind (T5.2): a commitment wave before the
@@ -2387,6 +2397,17 @@ impl World {
         school_choice::choose(self, start);
         self.draw_home_ties(start);
         self.place_new_class(start);
+        self.learn_openly(start);
+    }
+
+    /// The people from `start` on join an open career: from their first day
+    /// they learn without a ceiling and are judged without one.
+    fn learn_openly(&mut self, start: usize) {
+        if self.open_development() {
+            for p in &mut self.people[start..] {
+                p.player.learning.get_or_insert_default();
+            }
+        }
     }
 
     /// A boy out of another sport who comes out for football at your
@@ -2450,6 +2471,7 @@ impl World {
             self.high_schools[hs].roster.push(start);
         }
         self.draw_home_ties(start);
+        self.learn_openly(start);
         start
     }
 

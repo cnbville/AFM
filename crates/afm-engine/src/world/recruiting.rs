@@ -583,20 +583,24 @@ fn read_slots(w: &World) -> usize {
 }
 
 /// Each man's read on the draft's scale among `rows` (his place in the
-/// people list, his pro position, his raw grade): his score, the round it
-/// projects to (8 past the last) and his rank from 1.
-fn class_reads(w: &World, rows: &[(usize, Position, f64)], slots: usize) -> Vec<(usize, super::DraftRead, usize)> {
-    let samples: Vec<(Position, f64)> = rows.iter().map(|r| (r.1, r.2)).collect();
+/// people list, his pro position, his raw grade with its parts): his score,
+/// the round it projects to (8 past the last) and his rank from 1.
+fn class_reads(
+    w: &World,
+    rows: &[(usize, Position, super::DraftRead)],
+    slots: usize,
+) -> Vec<(usize, super::DraftRead, usize)> {
+    let samples: Vec<(Position, f64)> = rows.iter().map(|r| (r.1, r.2.grade)).collect();
     let scale = super::draft_scale::DraftScale::of(w, &samples, slots);
-    let scores: Vec<f64> = rows.iter().map(|&(_, pos, raw)| scale.score(pos, scale.grade(pos, raw))).collect();
+    let scores: Vec<f64> = samples.iter().map(|&(pos, raw)| scale.score(pos, scale.grade(pos, raw))).collect();
     let mut board = scores.clone();
     board.sort_by(|a, b| b.total_cmp(a));
     rows.iter()
         .zip(scores)
-        .map(|(&(i, _, grade), score)| {
+        .map(|(&(i, _, read), score)| {
             let rank = board.partition_point(|&v| v > score) + 1;
             let round = if rank <= slots { crate::career::draft_round(rank as u32, slots as u32) } else { 8 };
-            (i, super::DraftRead { grade, score, round }, rank)
+            (i, super::DraftRead { score, round, ..read }, rank)
         })
         .collect()
 }
@@ -605,16 +609,54 @@ fn class_reads(w: &World, rows: &[(usize, Position, f64)], slots: usize) -> Vec<
 /// over, the public reads the men who are in, not everyone who could have
 /// been, and after each all-star game it reads them again.
 pub(crate) fn class_is_set(w: &mut World) {
-    let rows: Vec<(usize, Position, f64)> = w
+    let rows: Vec<(usize, Position, super::DraftRead)> = w
         .people
         .iter()
         .enumerate()
         .filter(|(_, p)| p.stage == Stage::Declared)
-        .filter_map(|(i, p)| p.cal.draft_read.map(|r| (i, super::draft_scale::pro_spot(p), r.grade)))
+        .filter_map(|(i, p)| p.cal.draft_read.map(|r| (i, super::draft_scale::pro_spot(p), r)))
         .collect();
     let slots = read_slots(w);
     for (i, read, _) in class_reads(w, &rows, slots) {
         w.people[i].cal.draft_read = Some(read);
+    }
+}
+
+/// What the pro scouts together make of a man, `seen` at the position they
+/// list him at. Four things make the grade (Cain, 2026-12-24): his film
+/// against the level he played it at, his production (`made`, in grade
+/// points), what he can still learn and his body, which the clubs add on
+/// their own boards once he tests (`pro::scouts::read_src`). A dismissal or a
+/// suspension costs him.
+pub(crate) fn public_read(
+    p: &crate::player::Player,
+    seen: &crate::player::Player,
+    division: Division,
+    opts: ScoutOptions,
+    tape_lean: f64,
+    made: f64,
+    rng: &mut Rng,
+) -> super::DraftRead {
+    use crate::player::DevelopmentEvent::{Dismissed, Suspended};
+    let rep = scout_player(seen, opts, rng);
+    let youth = clamp((23.0 - p.age as f64) / 3.0, 0.0, 1.0);
+    let flags: f64 = p
+        .history
+        .iter()
+        .map(|s| match &s.events {
+            e if e.has(Dismissed) => PIPELINE.red_flag_discount.dismissed,
+            e if e.has(Suspended) => PIPELINE.red_flag_discount.suspended,
+            _ => 0.0,
+        })
+        .sum();
+    let film = rep.overall + tape_lean - competition_discount(division);
+    let room = (0.25 + 0.2 * youth) * (rep.potential - rep.overall);
+    super::DraftRead {
+        grade: film + room + made - flags,
+        film: film as f32,
+        made: made as f32,
+        room: room as f32,
+        ..Default::default()
     }
 }
 
@@ -642,8 +684,10 @@ pub(crate) fn draft_reads(w: &mut World) {
     for p in w.people.iter().filter(|p| read(p)) {
         listed[p.player.position.index()] += 1.0;
     }
-    let mut rows: Vec<(usize, Position, f64)> = Vec::new();
+    let mut rows: Vec<(usize, Position, super::DraftRead)> = Vec::new();
     let wr: &World = w;
+    // What everybody did on the field, this season most of all.
+    let production = super::production::Production::new(wr);
     let eligible: Vec<(usize, usize)> =
         wr.people.iter().enumerate().filter(|(_, p)| read(p)).filter_map(|(i, p)| p.college.map(|c| (i, c))).collect();
     // The league's tape leans the same way for everyone (SK2, SK4): every
@@ -711,26 +755,10 @@ pub(crate) fn draft_reads(w: &mut World) {
         }
         let accuracy = if flagged { 18.0 } else { 13.0 };
         let seen = projected.as_ref().unwrap_or(&p.player);
-        let rep = scout_player(seen, ScoutOptions { accuracy, level }, &mut p.rng);
-        let youth = clamp((23.0 - p.player.age as f64) / 3.0, 0.0, 1.0);
-        let flags: f64 = p
-            .player
-            .history
-            .iter()
-            .map(|s| {
-                if s.events.has(crate::player::DevelopmentEvent::Dismissed) {
-                    PIPELINE.red_flag_discount.dismissed
-                } else if s.events.has(crate::player::DevelopmentEvent::Suspended) {
-                    PIPELINE.red_flag_discount.suspended
-                } else {
-                    0.0
-                }
-            })
-            .sum();
-        let grade =
-            rep.overall + (0.25 + 0.2 * youth) * (rep.potential - rep.overall) - competition_discount(division) - flags
-                + tape_lean;
-        rows.push((i, seen.position, grade));
+        let opts = ScoutOptions { accuracy, level };
+        let made = super::production::DRAFT_POINTS * production.made(id);
+        let read = public_read(&p.player, seen, division, opts, tape_lean, made, &mut p.rng);
+        rows.push((i, seen.position, read));
     }
     let slots = read_slots(w);
     // The clubs' own scale and position values (`draft_scale`), so a long
@@ -757,6 +785,37 @@ pub(crate) fn draft_reads(w: &mut World) {
         p.cal.declare_plan = Some(p.rng.chance(lean.chance));
         p.cal.declare_why = Some(lean.why.code());
     }
+}
+
+/// The December board read again (`debug::december_board`): every man who
+/// is three years out of high school, or in the draft already.
+#[cfg(feature = "debug")]
+pub(crate) fn board_again(w: &World, points: f64, seed: u32) -> Vec<(usize, Position, super::DraftRead, usize)> {
+    let production = super::production::Production::new(w);
+    let spring = w.today <= w.dates.draft[2].date;
+    let draft_year = if spring { w.year } else { w.year + 1 };
+    let pool: Vec<(usize, usize)> = (0..w.people.len())
+        .filter_map(|i| {
+            let p = &w.people[i];
+            let c = p.college.filter(|&c| w.programs[c].division != Division::JUCO)?;
+            let in_it = matches!(p.stage, Stage::College | Stage::Declared) && draft_year - p.class_of >= 3;
+            in_it.then_some((i, c))
+        })
+        .collect();
+    let rows: Vec<(usize, Position, super::DraftRead)> = pool
+        .par_iter()
+        .map(|&(i, c)| {
+            let p = &w.people[i];
+            let division = w.programs[c].division;
+            let tape = super::scouting::footage::footage(w, i);
+            let lean = super::scouting::footage::scout_tilt(&tape, 12.0, false, false);
+            let opts = ScoutOptions { accuracy: 13.0, level: division_level(division) };
+            let mut rng = Rng::new(seed.wrapping_mul(0x9E37_79B1) ^ p.player.id.wrapping_mul(0x85EB_CA77));
+            let made = points * production.made(p.player.id);
+            (i, p.player.position, public_read(&p.player, &p.player, division, opts, lean, made, &mut rng))
+        })
+        .collect();
+    class_reads(w, &rows, read_slots(w)).into_iter().zip(rows).map(|((i, r, k), row)| (i, row.1, r, k)).collect()
 }
 
 /// The NFL's College Advisory Committee returns its grades in mid-December
@@ -1348,10 +1407,11 @@ pub(crate) fn all_star_game(w: &mut World, game: &'static str) {
         let level = p.college.map_or(Level::FBS, |_| Level::FBS);
         let rep = scout_player(&p.player, ScoutOptions { accuracy: 16.0, level }, &mut p.rng);
         if let Some(r) = p.cal.draft_read.as_mut() {
-            let shift = 0.3 * (rep.overall - (r.grade - 0.0));
-            let shift = clamp(shift, -2.0, 2.0);
+            // A week of practice says nothing about his numbers.
+            let shift = clamp(0.3 * (rep.overall - (r.grade - f64::from(r.made))), -2.0, 2.0);
             r.grade += shift;
             r.score += shift;
+            r.film += shift as f32;
         }
         let age = p.row_age();
         p.note(format!("Played in the {game} at {age}."));

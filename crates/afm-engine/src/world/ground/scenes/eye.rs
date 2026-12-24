@@ -9,7 +9,8 @@
 //! - your camp's stations: agility, footwork, hands;
 //! - the one-on-one pit: hand use, press, release, routes;
 //! - coaching a group yourself: how fast he fixes a coaching point (his
-//!   learning aptitude) and his knack for his group's technique;
+//!   learning aptitude) and his knack for his group's technique, or in an
+//!   open career, where neither exists, how he takes coaching and works;
 //! - your man's night call: what that man rates highest of what his day
 //!   showed him.
 //!
@@ -398,8 +399,12 @@ pub(crate) fn look(w: &mut World, i: usize, place: Place, eye: f64, tired: f64, 
     let id = w.people.get(i)?.player.id as u64;
     let miss = read_miss(eye);
     let noise = |k: usize| miss * key_normal(super::super::key(parts) ^ 0xE7E5, id ^ (k as u64) << 40);
+    let open = w.open_development();
     let shows: Vec<Seen> = match place {
         Place::NightCall => night_shows(w),
+        // Nobody learns faster by nature in an open career, so his group
+        // shows what does teach him: how he takes coaching and how he works.
+        Place::Group if open => vec![Seen::TakesCoaching, Seen::WorkEthic],
         _ => place.shows().to_vec(),
     };
     let c = match place {
@@ -410,11 +415,12 @@ pub(crate) fn look(w: &mut World, i: usize, place: Place, eye: f64, tired: f64, 
             for (k, &s) in shows.iter().enumerate() {
                 let Some(z) = z(w, i, s) else { continue };
                 let read = z + noise(k);
-                if best.is_none_or(|b| read.abs() > b.read.abs()) {
+                let far = |r: f64| if open { r } else { r.abs() };
+                if best.is_none_or(|b| far(read) > far(b.read)) {
                     best = Some(Catch { seen: s, z, read });
                 }
             }
-            best.filter(|c| c.read.abs() >= GROUP_READ)?
+            best.filter(|c| c.read >= GROUP_READ || !open && c.read <= -GROUP_READ)?
         }
         // Your man names what he rates highest: his own read of each.
         Place::NightCall => {

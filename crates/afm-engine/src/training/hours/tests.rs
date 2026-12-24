@@ -1,0 +1,156 @@
+//! His own hours: what they are worth, what moves them and what your talks
+//! do. All on small generated worlds, never a user's save.
+
+use super::*;
+use crate::tests::legacy;
+use crate::world::folk::life::Happening;
+
+fn man(parts: &[(Cause, f64)], asked: f64) -> Own {
+    let mut own = Own { typical: typical(Tier::College), parts: [0.0; CAUSES], asked, spot: None };
+    for &(c, v) in parts {
+        own.parts[c as usize] = v;
+    }
+    own
+}
+
+#[test]
+fn twice_the_hours_teach_two_fifths_more() {
+    assert!((worth(2f64.ln()) - 2f64.sqrt()).abs() < 1e-9);
+    assert!((worth(0.5f64.ln()) - 0.5f64.sqrt()).abs() < 1e-9);
+    // Nobody lives in the film room, and nobody does nothing at all.
+    assert_eq!(worth(5.0), worth(MOST.ln()));
+    assert_eq!(worth(-9.0), worth(LEAST.ln()));
+    assert_eq!(man(&[], 0.0).hours(), 5.0);
+    assert_eq!(man(&[], 0.0).worth(), 1.0);
+    assert_eq!(man(&[(Cause::Drive, 3.0)], 2.0).hours(), 15.0);
+}
+
+#[test]
+fn the_reasons_add_up_to_his_hours() {
+    let cases: [&[(Cause, f64)]; 4] = [
+        &[(Cause::Drive, 0.5), (Cause::Fight, 0.2), (Cause::Mood, -0.1)],
+        &[(Cause::Drive, -0.4), (Cause::Job, 0.1)],
+        &[(Cause::Drive, 0.3), (Cause::Mood, -0.3)],
+        &[],
+    ];
+    for parts in cases {
+        let own = man(parts, 1.0);
+        let moved: f64 = Cause::ALL.iter().map(|&c| own.moved(c)).sum();
+        assert!((own.typical + moved + own.asked - own.hours()).abs() < 1e-9, "{parts:?}");
+        for &(c, v) in parts {
+            assert!(own.moved(c) * v > 0.0, "{c:?} pulls the wrong way");
+        }
+    }
+}
+
+#[test]
+fn the_fight_for_a_job_brings_hours_and_a_long_line_takes_them() {
+    let w = legacy::seat("nfl");
+    let i = w.training_team().unwrap().roster[0];
+    let hours = |starts, gap, rival| {
+        let spot = Some(Spot { starts, gap, rival });
+        read(&w.people[i], Tier::Pro, w.year, Life { spot, ..Default::default() }).hours()
+    };
+    let near = Some(0);
+    assert!(hours(true, 1.0, near) > hours(true, 15.0, near));
+    assert!(hours(false, 1.0, near) > hours(false, 15.0, near));
+    assert!(hours(true, 1.0, near) > hours(false, 1.0, near));
+    // With nobody behind him there is no fight.
+    assert!(hours(true, 0.0, None) < hours(true, 1.0, near));
+}
+
+#[test]
+fn every_spot_is_lined_up_by_rating() {
+    let w = legacy::seat("nfl");
+    let roster = w.training_team().unwrap().roster;
+    let (league, ours) = (spots(&w), team_spots(&w, &roster));
+    let mut qbs: Vec<usize> = roster.iter().copied().filter(|&i| w.people[i].player.position == Position::QB).collect();
+    qbs.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
+    assert!(qbs.len() >= 2);
+    let (first, second) = (ours[&qbs[0]], ours[&qbs[1]]);
+    assert!(first.starts && !second.starts);
+    assert_eq!((first.rival, second.rival), (Some(qbs[1] as u32), Some(qbs[0] as u32)));
+    assert_eq!(first.gap, second.gap);
+    // The league's read and the team's own are the same read.
+    for i in roster {
+        assert_eq!(league[i], ours.get(&i).copied());
+    }
+}
+
+/// Cain's yes of 2026-12-24: about a fifth between two typical players.
+/// This little world drew its pros at random, so on average they work less
+/// than men who earned their place (`PRO_DRIVE`).
+#[test]
+fn own_hours_put_a_fifth_between_two_typical_pros() {
+    let w = legacy::seat("nfl");
+    let pros: Vec<f64> =
+        everyone(&w).into_iter().flatten().filter(|o| o.typical == typical(Tier::Pro)).map(|o| o.worth()).collect();
+    assert!(pros.len() > 1000, "{}", pros.len());
+    let n = pros.len() as f64;
+    let mean = pros.iter().sum::<f64>() / n;
+    let sd = (pros.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt();
+    assert!((0.8..1.0).contains(&mean), "{mean}");
+    assert!((0.15..0.25).contains(&(sd / mean)), "{sd} around {mean}");
+}
+
+#[test]
+fn your_talk_moves_his_hours_and_wears_off() {
+    let mut w = legacy::seat("nfl");
+    let i = w.training_team().unwrap().roster[0];
+    let id = w.people[i].player.id;
+    // A standard career keeps its fixed work ethic.
+    assert_eq!(moved_by_talk(&mut w, id, 0.3), None);
+    assert!(w.training.urged.is_empty());
+    w.career.as_mut().unwrap().open_development = true;
+    let talk = |w: &World| (seat::hours_of(w, i).unwrap().parts[Cause::Talk as usize] * 1000.0).round() / 1000.0;
+    let before = seat::hours_of(&w, i).unwrap().hours();
+    let said = moved_by_talk(&mut w, id, 0.3).unwrap();
+    assert!(said.contains(&w.people[i].name) && said.contains("up from"), "{said}");
+    let after = seat::hours_of(&w, i).unwrap();
+    assert!(after.hours() > before);
+    assert_eq!(seat::team_hours(&w)[&i], after);
+    assert!(reasons(&w, i, &after).iter().any(|r| r.words.starts_with("Your talk with him on ")));
+    // The same thing said again that day counts once, at its strongest.
+    moved_by_talk(&mut w, id, 0.2);
+    assert_eq!(talk(&w), 0.3);
+    moved_by_talk(&mut w, id, 0.35);
+    assert_eq!(talk(&w), 0.35);
+    // Half of it is left after five weeks, and nothing after ten.
+    let day = w.today;
+    w.today = day.add(35);
+    assert_eq!(talk(&w), 0.175);
+    w.today = day.add(70);
+    assert_eq!(talk(&w), 0.0);
+    // A word that puts him off it takes hours, as far as a man can go.
+    for k in 1..4 {
+        w.today = day.add(70 + k);
+        moved_by_talk(&mut w, id, -0.3);
+    }
+    assert_eq!(talk(&w), -0.4);
+}
+
+#[test]
+fn what_goes_on_at_home_takes_his_hours_for_three_months() {
+    let mut w = legacy::seat("nfl");
+    w.career.as_mut().unwrap().open_development = true;
+    let i = w.training_team().unwrap().roster[0];
+    let id = w.people[i].player.id;
+    w.folk.life.events.retain(|h| h.id != id);
+    let day = w.today;
+    let home = |w: &World| seat::hours_of(w, i).unwrap();
+    let before = home(&w);
+    assert_eq!(before.parts[Cause::Home as usize], 0.0);
+    w.folk.life.events.push(Happening { id, event: Event::ParentIll, date: day, told: false });
+    let after = home(&w);
+    assert!(after.hours() < before.hours());
+    // You see that something is up, and what it is once he told you.
+    let words = |w: &World| {
+        let own = home(w);
+        reasons(w, i, &own).into_iter().find(|r| r.hours == own.moved(Cause::Home)).unwrap().words
+    };
+    assert_eq!(words(&w), "Something is going on that he hasn't told you about.");
+    w.folk.life.events.last_mut().unwrap().told = true;
+    assert_eq!(words(&w), format!("He {}.", Event::ParentIll.words()));
+    w.today = day.add(90);
+    assert_eq!(home(&w).parts[Cause::Home as usize], 0.0);
+}

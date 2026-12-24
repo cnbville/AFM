@@ -107,6 +107,27 @@ fn how_well_he_does_it_is_the_man() {
 }
 
 #[test]
+fn more_work_on_his_own_moves_his_hours_in_an_open_career() {
+    let (mut w, i) = one_man();
+    let him = Them::Player(w.people[i].player.id);
+    let ask = Request::OwnWork("watch an hour of film every night".into());
+    assert_eq!(Asks.willing(&w, him, &ask), Willing::Yes);
+    // A standard career keeps his fixed work ethic, and his word.
+    let ran = Asks.run(&mut w, him, &ask);
+    assert!(w.training.urged.is_empty() && !ran.done.is_empty(), "{:?}", ran.done);
+    // In an open one he does it, by how well he does what you ask.
+    w.career.as_mut().unwrap().open_development = true;
+    let hours = |w: &World| crate::training::seat::hours_of(w, i).unwrap().hours();
+    let before = hours(&w);
+    let ran = Asks.run(&mut w, him, &ask);
+    assert!(ran.done.iter().any(|l| l.contains("hours a week on his own")), "{:?}", ran.done);
+    assert!(hours(&w) > before);
+    let sizes = [Effort::Owns, Effort::Does, Effort::Motions].map(|how| asks::own_work(true, how));
+    assert!(sizes[0] > sizes[1] && sizes[1] > sizes[2] && sizes[2] > 0.0);
+    assert!(asks::own_work(false, Effort::Owns) < 0.0);
+}
+
+#[test]
 fn your_staff_say_yes_unless_they_are_leaving() {
     let (mut w, _) = one_man();
     let team = Team::seat(&w).unwrap();

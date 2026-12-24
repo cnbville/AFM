@@ -483,9 +483,9 @@ pub fn links_of(p: &Player) -> Links {
 /// at 16, so a link that is rare in high school today can still be seen
 /// coming. (A world's evaluator reads it through its own noise.)
 pub fn projected(p: &Player) -> Links {
-    let mut grown = p.ceilings;
+    let mut grown = p.outlook_ratings();
     for a in Attr::ALL {
-        grown.set(a, 0.96 * p.ceilings.get(a));
+        grown.set(a, 0.96 * grown.get(a));
     }
     measure(p.position, &p.body, &grown, p.game.recovery)
 }

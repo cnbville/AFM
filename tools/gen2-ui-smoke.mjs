@@ -22,6 +22,7 @@ const ui = {
   fullName: () => "Test Coach", ageOn: () => 41, rdPick: () => "", coachRecord: () => ({}),
   setupPage: (_, content) => content.body, trDot: () => "", trCap: String,
   dvScale: () => "", trStatus: () => "", trLoad: () => "", keep: (_, value) => value,
+  stTable: (_, head, rows) => head + rows, playerLink: (_, name) => name, pmvMark: () => "",
   dvBodyProj: () => "body controls", dvSkillProj: () => "skill controls",
   table: (_, cols) => cols.find((c) => c.k === "focus").t,
 };
@@ -29,7 +30,8 @@ runInNewContext([
   source("showtime.js", ["stPartAttrs", "stToggle", "stMenuEsc", "stMenu", "stMenuItems", "stEmpty"]),
   "const esc = stMenuEsc;",
   source("pregame.js", ["stepStyle", "startArgs"]),
-  source("screens/training.js", ["dvPlan", "trRosterFocus", "dvPriorityGuide", "dvIndividualWork", "dvNextCodes", "dvProjection", "playersTab", "trProjects", "dvProjects"]),
+  source("screens/training.js", ["dvPlan", "trRosterFocus", "dvPriorityGuide", "dvOwn", "dvYears", "dvIndividualWork", "dvNextCodes", "dvProjection", "playersTab", "trProjects", "dvProjects"]),
+  source("app.js", ["rnum", "rpair"]),
 ].join("\n"), ui);
 
 const st = { style: {}, bg: "coach", children: [] };
@@ -91,7 +93,7 @@ assert.doesNotMatch(ui.dvProjects(d), /skill controls/);
 assert.match(ui.dvProjects(d), /Body projects.*body controls/);
 assert.doesNotMatch(ui.playersTab({ players: [d], projects: rooms }), /skill slots/);
 assert.match(ui.playersTab({ players: [d], projects: rooms }), /Body projects.*0 of 1 slots/);
-assert.match(ui.playersTab({ players: [d] }), /split individual time evenly[\s\S]*First focus/);
+assert.match(ui.playersTab({ players: [d] }), /split his individual time evenly[\s\S]*First focus/);
 assert.doesNotMatch(ui.playersTab({ players: [d] }), /bigger share/);
 assert.match(projection(), /Replace focus 1[\s\S]*Replace focus 2/);
 assert.doesNotMatch(projection(), /close to where he can get/);
@@ -147,6 +149,29 @@ for (const html of [ui.dvPlan(d), ui.dvIndividualWork(d.plan, true)]) {
   assert.equal(html.match(/Play recognition/g)?.length, 1);
   assert.doesNotMatch(html, /45 min/);
 }
+// His own hours: what he does, what it does for him, and why.
+assert.equal(ui.dvOwn(d), "");
+d.own = { hours: 6.6, typical: 5, learns: 15, why: [
+  { h: 2.1, text: "He's driven: <film>." }, { h: -0.5, text: "His mood is down." },
+] };
+const own = ui.dvOwn(d);
+assert.match(own, /6\.6 hours a week/);
+assert.match(own, /do about 5\. He learns about 15% faster than a man who does 5\./);
+assert.match(own, /\+2\.1 h<\/span><span>He's driven: &lt;film&gt;\.|\+2\.1 h<\/span><span>He&#39;s driven: &lt;film&gt;\./);
+assert.match(own, /when amber">−0\.5 h/);
+assert.match(own, /data-act="pptalkmenu" data-id="8"/);
+d.own = { hours: 5, typical: 5, learns: 0, why: [] };
+assert.match(ui.dvOwn(d), /learns at the usual pace/);
+assert.doesNotMatch(ui.dvOwn(d), /class="items"/);
+// A focus year by year takes the place of the one-year card.
+assert.doesNotMatch(projection(), /by the end of/);
+pick.years = [
+  { without: [44, 48], with: [49, 53], gap: 5 }, { without: [45, 50], with: [54, 59], gap: 9 },
+  { without: [46, 52], with: [59, 65], gap: 13 },
+];
+assert.match(projection(), /by the end of[\s\S]*This year[\s\S]*44-48[\s\S]*49-53[\s\S]*\+5[\s\S]*In 3 years[\s\S]*59-65[\s\S]*\+13/);
+assert.doesNotMatch(projection(), /by the year's end/);
+delete pick.years;
 d.may_plan = false;
 assert.match(ui.dvPlan(d), /data-f="recovery" disabled/);
 assert.match(projection(), /data-act="tr-dvset"[^>]+disabled/);

@@ -201,6 +201,22 @@ fn open_development_pro_roster_uses_the_same_commands() {
         })
     );
     assert_eq!(dev["projects"]["skill"]["options"], json!([]));
+    // His own hours on his page, with reasons that add up to them, and in
+    // the Players table; what the focus brings by the end of each year.
+    let own = &dev["own"];
+    let hours = own["hours"].as_f64().unwrap();
+    let moved: f64 = own["why"].as_array().unwrap().iter().map(|r| r["h"].as_f64().unwrap()).sum();
+    assert_eq!(own["typical"], 6.0);
+    assert!((6.0 + moved - hours).abs() < 0.6, "{own}");
+    let table = call(&mut g, "practice", json!({}));
+    let rows = table["players"].as_array().unwrap();
+    assert_eq!(rows.iter().find(|r| r["id"] == id).unwrap()["own"], own["hours"]);
+    assert!(rows.iter().all(|r| r["own"].is_number()));
+    let project = call(&mut g, "player_dev_project", json!({"id":id,"code":Attr::FinesseRush.index()}));
+    let years = project["years"].as_array().unwrap();
+    assert_eq!(years.len(), 3);
+    assert!(years.iter().all(|y| y["with"].is_array() && y["without"].is_array()), "{years:?}");
+    assert!(years.windows(2).all(|y| y[1]["gap"].as_f64() >= y[0]["gap"].as_f64()), "{years:?}");
     let message = g.call("player_dev_project_start", &json!({"id":id,"what":"finesseRush"})).unwrap_err();
     assert!(message.contains("weekly priority"), "{message}");
     for bad in [json!([35, 35]), json!([35, 56, 0]), json!(null), json!([256]), json!([-1]), json!(["35"])] {

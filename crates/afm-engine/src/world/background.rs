@@ -595,7 +595,7 @@ pub struct Risk {
 }
 
 pub fn risk(p: &Player, bg: &Background) -> Risk {
-    let gifted = clamp((p.potential() - 60.0) / 20.0, 0.0, 1.0);
+    let gifted = clamp((p.outlook() - 60.0) / 20.0, 0.0, 1.0);
     let rough = (1.0 - bg.safety) * (1.0 - bg.home_stability);
     let mentor = if bg.mentor { 0.5 } else { 1.0 };
     let comfortable = bg.money * bg.safety * bg.home_stability;

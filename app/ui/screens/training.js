@@ -800,13 +800,14 @@ function playersTab(x) {
     { k: "habit", t: "Habit", l: true, v: (r) => (r.plan.habit ? r.plan.habit.label : ""), f: (r) => (r.plan.habit ? esc(r.plan.habit.label) : '<span class="muted">-</span>') },
     { k: "body", t: "Body", l: true, v: (r) => (r.plan.body ? r.plan.body.target : 0), f: (r) => (r.plan.body ? `${r.wt} → ${r.plan.body.target} lb` : '<span class="muted">-</span>') },
     { k: "moving", t: "Learning", l: true, v: (r) => (r.plan.moving ? r.plan.moving.to : ""), f: (r) => (r.plan.moving ? `${esc(r.plan.moving.to)} <small class="muted">${r.plan.moving.progress}%</small>` : '<span class="muted">-</span>') },
+    { k: "own", t: "Own hours", hide: !open, tip: "Hours a week he works on his own, beside the team's week: film at night, work after practice", f: (r) => (r.own == null ? "" : r.own.toFixed(1)) },
     { k: "extra", t: "Extra", l: true, hide: true, v: (r) => Object.entries(r.plan.extra).filter(([, v]) => v).map(([k]) => k).join(", ") },
     { k: "rest", t: "Rest days", hide: true, v: (r) => r.plan.rest },
     { k: "sport", t: "Other sport", l: true, hide: x.tier !== "hs", v: (r) => r.sport || "" },
   ];
   const set = x.players.filter((r) => r.plan.focus).length;
   const guide = open
-    ? "Open development · Two priorities split individual time evenly. Open a player's Development tab to choose both under Focus, set his injury work under Plan and see completed minutes under Progress."
+    ? "Open development · Practice, meetings and games teach every skill his job uses. A focus goes well past that, and two split his individual time evenly. Open a player's Development tab to set his focus, his injury work and what moves his own hours."
     : "Every player's plan. A main focus takes the bigger share of his individual periods. How much sticks depends on his coachability and who teaches him. Open a player's Development tab for his habit, body, a new position, extra work and rest.";
   return `${trProjects(x.projects, open)}<p class="sub">${guide} ${set} of ${x.players.length} have a focus you set.</p>
     ${table("trplayers", cols, x.players, { groupBy: (r) => r.pos })}`;
@@ -907,9 +908,9 @@ playerTab("Development", {
     if (!DEV_SUBS.includes(sub.t)) sub.t = "Progress";
     // A gold dot on Progress when a point moved up a stage lately (topic 9b.2).
     const fresh = cr.points.some((x) => x.note && x.stage > 0);
-    const strip = `<div class="panel dv-strip"><div><span class="st-label">Growth</span><b>${trGrowth(d.growth)}</b></div><div><span class="st-label">This year's growth</span><b>${esc(d.year)}</b></div><div><span class="st-label">Practice</span><b>${esc(trCap(d.grade.words))}${d.grade.value ? ` · ${d.grade.value}` : ""}</b></div><div><span class="st-label">Load</span><b>${esc(trCap(d.load.level))}</b></div><div><span class="st-label">Practice role</span><b>${esc(d.role)}</b></div></div>`;
+    const strip = `<div class="panel dv-strip"><div><span class="st-label">Growth</span><b>${trGrowth(d.growth)}</b></div><div><span class="st-label">This year's growth</span><b>${esc(d.year)}</b></div><div><span class="st-label">Practice</span><b>${esc(trCap(d.grade.words))}${d.grade.value ? ` · ${d.grade.value}` : ""}</b></div><div><span class="st-label">Load</span><b>${esc(trCap(d.load.level))}</b></div><div><span class="st-label">Practice role</span><b>${esc(d.role)}</b></div>${d.own ? `<div><span class="st-label">Own hours</span><b>${d.own.hours.toFixed(1)} a week</b></div>` : ""}</div>`;
     const subs = `<div class="dv-subline">${stTabs('class="sub" aria-label="Development"', DEV_SUBS.map((t) => [t, t + (t === "Progress" && fresh ? '<span class="dv-dot"></span>' : ""), { badge: t === "Focus" ? `${cr.set}/2` : null }]), sub.t, (t) => `data-act="tr-dvsub" data-t="${t}"`)}<span class="muted">${cr.set ? `${trPlural(cr.set, "focus point")} set by you` : cr.points.length ? "His position coach picks his focus" : "No focus yet"}</span></div>`;
-    const body = sub.t === "Progress" ? dvProgress(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
+    const body = sub.t === "Progress" ? dvProgress(d) + dvOwn(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
     return `<div class="dv" data-pid="${d.id}">${strip}${subs}${body}</div>`;
   },
 });
@@ -1089,9 +1090,35 @@ function dvProjection(d, x, on, coach) {
         : d.craft.set === 1 ? choose(2, "Add second focus")
           : choose(1, "Replace focus 1") + choose(2, "Replace focus 2")
     : `${d.craft.set < 2 ? "" : '<span class="muted">Two points are set: this one replaces focus 2.</span>'}<button class="st-btn glass" data-act="tr-dvset" data-id="${d.id}" data-code="${x.code}" data-n="2" ${dis}>Make it focus 2</button><button class="st-btn primary" data-act="tr-dvset" data-id="${d.id}" data-code="${x.code}" data-n="1" ${dis}>Make it focus 1</button>`;
+  const years = dvYears(x, coach);
+  const cards = years
+    ? `<div class="dv-two">${sit || years}${sit ? years : sure}</div>${clock}${sit ? sure : ""}`
+    : `<div class="dv-two">${sit || ye}${sit ? ye : sure}</div>${clock}<div class="dv-two">${last}${sit ? sure : ""}</div>`;
   return `<div class="panel dv-proj"><div class="dv-ch"><span class="st-label gold">${esc(x.name)} · what ${x.kind === "flaw" ? "fixing" : "working on"} it gets you</span><span class="muted">${esc(coach)}'s projection</span></div>
-    <div class="dv-two">${sit || ye}${sit ? ye : sure}</div>${clock}<div class="dv-two">${last}${sit ? sure : ""}</div>
+    ${cards}
     <div class="dv-acts"><span class="muted">On board: <b>${esc(x.buy_in)}</b>.</span>${acts}</div></div>`;
+}
+// His own hours (open careers): the film at night and the work after
+// practice, what they do for him and what moves them.
+function dvOwn(d) {
+  const o = d.own;
+  if (!o) return "";
+  const rows = o.why.map((r) => `<div class="item"><span class="when ${r.h < 0 ? "amber" : ""}">${r.h < 0 ? "−" : "+"}${Math.abs(r.h).toFixed(1)} h</span><span>${esc(r.text)}</span></div>`).join("");
+  const does = Math.abs(o.learns) < 1
+    ? "He learns at the usual pace for it."
+    : `He learns about ${Math.abs(o.learns)}% ${o.learns > 0 ? "faster" : "slower"} than a man who does ${o.typical}.`;
+  return `<div class="panel warm dv-own"><h2>His own hours <small>film at night and work after practice, beside the team's week</small></h2>
+    <p class="bigline">${o.hours.toFixed(1)} hours a week</p><p class="sub">Most players at your level do about ${o.typical}. ${does}</p>
+    ${rows ? `<div class="items">${rows}</div>` : ""}
+    <div class="st-actions"><button class="st-btn small glass" data-act="pptalkmenu" data-id="${d.id}">Talk to him</button><button class="st-btn small glass" data-act="tr-dvsub" data-t="Plan">Extra sessions</button></div></div>`;
+}
+// What a focus brings year by year (open careers), beside everyday work
+// alone.
+function dvYears(x, coach) {
+  if (!x.years || !x.years.length || !x.years[0].with) return "";
+  const label = (k) => (k === 0 ? "This year" : k === 1 ? "Next year" : `In ${k + 1} years`);
+  const rows = x.years.map((y, k) => `<tr><td>${label(k)}</td><td class="muted">${rpair(y.without)}</td><td><b class="gold">${rpair(y.with)}</b></td><td>${y.gap > 0 ? `+${y.gap}` : "0"}</td></tr>`).join("");
+  return `<div class="dv-card"><span class="st-label">${esc(x.rating)} by the end of</span>${stTable('class="tw-small plain"', "<tr><th></th><th>Without it</th><th>With it</th><th>Gain</th></tr>", rows)}<span class="muted">Without it, everyday work teaches what his job uses. ${esc(coach)}'s guess, not a promise.</span></div>`;
 }
 function dvIndividualWork(pl, progress = false) {
   if (!pl.open_development) return "";
@@ -1134,7 +1161,7 @@ function dvPlan(d) {
       ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="body_emph" ${dis}`, [["strength", "Strength first"], ["speed", "Keep his speed"], ["lean", "Lean mass"]], (v) => pl.body && pl.body.emphasis === v)}</div>
       <label>Learn a new position<small>${pl.moving ? `${esc(pl.moving.to)}: ${pl.moving.progress}% of the way` : "reps at another spot in individual periods"}</small></label>
       ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="moving" ${dis}`, [["", `Stay at ${d.pos}`], ...d.positions.filter((x) => x !== d.pos)], (v) => pl.moving && pl.moving.to === v)}
-      <label>Extra work<small>on top of the team's week; it adds load${pl.open_development ? ". Film and technique each teach up to 30 minutes a week, the team's own included" : ""}</small></label>
+      <label>Extra work<small>on top of the team's week; it adds load${pl.open_development ? ". An hour of film or technique counts on top of his own hours, in the weeks he really does it" : ""}</small></label>
       <div class="tr-checks">${[["film", 1, "Extra film"], ["work", 2, "Extra technique"], ["lift", 4, "Extra lifting"]].map(([k, bit, l]) => `<label class="gd-check"><input type="checkbox" data-act="tr-dev" data-id="${d.id}" data-f="extra" data-bit="${bit}" ${ex[k] ? "checked" : ""} ${dis}> ${l}</label>`).join("")}</div>
       ${pl.open_development ? `<label>During injury<small>${annual ? "Strength is updated once a year at his position. He can use missed field time for film." : "Use missed field time after treatment. Extra lifting needs clearance and a weight room session."}</small></label>
         ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="recovery" ${dis}`, recoveryChoices, (v) => pl.recovery === v)}` : ""}

@@ -3,31 +3,100 @@
 //! No player ceiling or career forecast prices a football lesson.
 
 use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes, MIN_RATING, RATING_BOUND};
+use std::num::NonZeroU16;
 
 pub fn teachable(a: Attr) -> bool {
     a.profile().group != AttributeGroup::Physical && !matches!(a, Attr::ArmStrength | Attr::KickPower | Attr::PuntPower)
 }
 
-/// Proposed smoke-build price for one shared annual focus pool. The caller
-/// provides the calendar share before carry. For a mixed plan, price the
-/// pool at full attendance first. Apply attendance only to each reserved
-/// portion. Never sum family budgets.
+// What a year teaches (Cain, 2026-12-24, topics 1 and 2). Everyday work
+// teaches every skill his job uses at a standard career's average pace, one
+// focus takes a skill from 45 to about 70 in four college years, and what
+// nobody works on fades. Two players grow apart by their coaches, their
+// playing time and the hours they put in on their own (`training::hours`),
+// never by dice. All of it is counted in points of work: one buys a rating
+// point up to 60, less above it (`cost`).
+
+/// One focus's year with every session attended, for a college man of 19
+/// with typical coaches and hours of his own.
+pub const FOCUS_YEAR: f64 = 4.9;
+/// What practice, meetings and film teach the same man in a year, in every
+/// skill his job uses. The snaps he starts add about a quarter to it.
+pub const EVERYDAY_YEAR: f64 = 4.75;
+/// What a skill loses in a year when nobody works on it. The last points
+/// took the most work, so they are the slowest to go.
+pub const FADE_YEAR: f64 = 2.5;
+/// How much more the best staffs of a level teach than its typical one, and
+/// how much less the worst.
+const COACHES: f64 = 0.2;
+
+/// How fast he learns at his age and level, the same for everybody: full
+/// speed through 19, then a little slower every year, half speed from 30. A
+/// high school's practices are shorter than a college's, and the pros have
+/// no spring ball and few practices in pads.
+pub fn pace(age: u32, high_school: bool, college: bool) -> f64 {
+    let level = match (high_school, college) {
+        (true, _) => 0.82,
+        (_, true) => 1.0,
+        _ => 0.88,
+    };
+    (1.0 - f64::from(age.clamp(19, 30) - 19) / 22.0) * level
+}
+
+/// What his coaches are worth against the typical staff of his level: 1.2
+/// from the best, 0.8 from the worst. `boost` is the standard career's
+/// growth rate for the same coaches (`GrowthCtx::coaching_boost`), which
+/// runs far closer together (sizes read on two worlds' players: the median
+/// and the best 2.5%).
+pub(crate) fn teaching(boost: f64, high_school: bool, college: bool) -> f64 {
+    let (typical, best) = match (high_school, college) {
+        (true, _) => (1.01, 1.137),
+        (_, true) => (1.10, 1.20),
+        _ => (1.16, 1.216),
+    };
+    1.0 + COACHES * ((boost - typical) / (best - typical)).clamp(-1.25, 1.25)
+}
+
+/// Motor, toughness, competitiveness and physicality are mostly who he is:
+/// they move at 40% of a skill's speed, up and down, as they always have.
+pub fn moves(a: Attr) -> f64 {
+    if matches!(a, Attr::Motor | Attr::Toughness | Attr::Competitiveness | Attr::Physicality) { 0.4 } else { 1.0 }
+}
+
+/// Everyday work on a skill (`units`), and what the same part of the year
+/// (`year_share`) takes from it.
+pub(crate) fn everyday(a: Attr, old: f64, units: f64, year_share: f64) -> f64 {
+    let net = (units - FADE_YEAR * year_share) * moves(a);
+    if net == 0.0 { old } else { reached(cost(old) + net).max(MIN_RATING) }
+}
+
+/// The price of one shared annual focus pool. The caller provides the
+/// calendar share before carry. For a mixed plan, price the pool at full
+/// attendance first. Apply attendance only to each reserved portion. Never
+/// sum family budgets.
 pub fn focus_budget(week_share: f64, attended_fraction: f64) -> Result<f64, WorkError> {
-    const TRIAL_YEAR_UNITS: f64 = 2.70084911;
     if !(0.0..=1.0).contains(&week_share) || !(0.0..=1.0).contains(&attended_fraction) {
         return Err(WorkError::BadBudget);
     }
-    Ok(TRIAL_YEAR_UNITS * week_share * attended_fraction)
+    Ok(FOCUS_YEAR * week_share * attended_fraction)
 }
 
-// The provisional Phase 1 curve. Spend in cost units, round only at storage.
+const KNEE: f64 = 60.0;
+const SCALE: f64 = 32.0;
+
+/// The work a rating took: a point each up to 60, then more for every one.
+fn cost(rating: f64) -> f64 {
+    rating.min(KNEE) + SCALE * ((rating - KNEE).max(0.0) / SCALE).exp_m1()
+}
+
+/// The rating that much work reaches. Round only at storage.
+fn reached(work: f64) -> f64 {
+    (work.min(KNEE) + SCALE * ((work - KNEE).max(0.0) / SCALE).ln_1p()).min(RATING_BOUND)
+}
+
+/// A lesson's work on a rating, which can only raise it.
 fn advance(old: f64, units: f64) -> f64 {
-    const KNEE: f64 = 60.0;
-    const SCALE: f64 = 32.0;
-    let cost = old.min(KNEE) + SCALE * ((old - KNEE).max(0.0) / SCALE).exp_m1();
-    let paid = cost + units;
-    let level = paid.min(KNEE) + SCALE * ((paid - KNEE).max(0.0) / SCALE).ln_1p();
-    level.clamp(old, RATING_BOUND)
+    reached(cost(old) + units).max(old)
 }
 
 #[derive(Debug, PartialEq)]
@@ -59,9 +128,22 @@ pub struct FocusWeek<'a> {
     /// AFM Date.0, in days from 1970-01-01.
     pub monday: i32,
     pub covered_share: f64,
+    /// How fast he learns now, against a college man of 19 with typical
+    /// coaches and hours of his own (`GrowthCtx::learning`).
+    pub learning: f64,
     pub first: FocusPoint,
     pub second: Option<FocusPoint>,
     pub verified: &'a [Attr],
+}
+
+impl FocusWeek<'_> {
+    /// What this much of the week's period teaches him.
+    fn units(&self, attended_fraction: f64) -> Result<f64, WorkError> {
+        if !self.learning.is_finite() || self.learning < 0.0 {
+            return Err(WorkError::BadBudget);
+        }
+        Ok(focus_budget(self.covered_share, attended_fraction)? * self.learning)
+    }
 }
 
 /// Which physical rating AFM's existing strength model may settle.
@@ -125,18 +207,57 @@ pub const FOCUS_MINUTES: f64 = 30.0;
 /// the player across transfers and year-end. Do not reset it with Train.
 /// This guards one chronological focus stream, not arbitrary event batches.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(transparent)]
-pub struct FocusHistory(i32);
+#[serde(from = "StoredHistory", into = "(i32, u16)")]
+pub struct FocusHistory {
+    monday: i32,
+    /// What his own hours were worth that week (`training::hours::worth`),
+    /// in thousandths, which is the pace his forecast runs at (`outlook`).
+    /// 1 before any week was read.
+    own: NonZeroU16,
+}
 
 impl Default for FocusHistory {
     fn default() -> Self {
-        Self(i32::MIN)
+        Self { monday: i32::MIN, own: NonZeroU16::MIN }
+    }
+}
+
+/// The first open careers kept the Monday alone.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum StoredHistory {
+    Monday(i32),
+    Both(i32, u16),
+}
+
+impl From<StoredHistory> for FocusHistory {
+    fn from(stored: StoredHistory) -> Self {
+        let (monday, own) = match stored {
+            StoredHistory::Monday(monday) => (monday, 1),
+            StoredHistory::Both(monday, own) => (monday, own),
+        };
+        Self { monday, own: NonZeroU16::new(own).unwrap_or(NonZeroU16::MIN) }
+    }
+}
+
+impl From<FocusHistory> for (i32, u16) {
+    fn from(history: FocusHistory) -> Self {
+        (history.monday, history.own.get())
     }
 }
 
 impl FocusHistory {
     pub(crate) fn already_processed(&self, monday: i32) -> bool {
-        monday <= self.0
+        monday <= self.monday
+    }
+
+    /// What his own hours were worth when a week was last read.
+    pub(crate) fn own(&self) -> Option<f64> {
+        (self.own > NonZeroU16::MIN).then(|| f64::from(self.own.get()) / 1000.0)
+    }
+
+    pub(crate) fn keep_own(&mut self, worth: f64) {
+        self.own = NonZeroU16::new((worth * 1000.0).round().clamp(2.0, 60000.0) as u16).unwrap_or(NonZeroU16::MIN);
     }
 
     fn prepare(&self, week: FocusWeek<'_>) -> Result<Lessons, WorkError> {
@@ -144,13 +265,13 @@ impl FocusHistory {
         if week.monday.rem_euclid(7) != 4 {
             return Err(WorkError::NotMonday);
         }
-        if week.monday == self.0 {
+        if week.monday == self.monday {
             return Err(WorkError::AlreadySettled);
         }
-        if week.monday < self.0 {
+        if week.monday < self.monday {
             return Err(WorkError::OutOfOrder);
         }
-        let units = focus_budget(week.covered_share, 1.0)?;
+        let units = week.units(1.0)?;
         Lessons::focus_period(units, week.first, week.second, week.verified)
     }
 
@@ -218,7 +339,7 @@ impl FocusHistory {
             }
             // Merge with ordinary film before the one rounding step.
             let fraction = f64::from(work.film_minutes) / FOCUS_MINUTES;
-            batch.credits[film.index()] += focus_budget(week.covered_share, fraction)?;
+            batch.credits[film.index()] += week.units(fraction)?;
         }
         let mut next = batch.project(current)?;
         if work.lift_minutes > 0 {
@@ -236,7 +357,7 @@ impl FocusHistory {
             next.set(target, after);
         }
         *current = next;
-        self.0 = week.monday;
+        self.monday = week.monday;
         Ok(())
     }
 
@@ -245,8 +366,58 @@ impl FocusHistory {
     pub fn settle(&mut self, current: &mut Attributes, week: FocusWeek<'_>) -> Result<(), WorkError> {
         let next = self.preview(current, week)?;
         *current = next;
-        self.0 = week.monday;
+        self.monday = week.monday;
         Ok(())
+    }
+}
+
+/// What a slump took from his taught skills and has not come back yet. It
+/// is timing and confidence, not something he forgot, so all of it comes
+/// back over the year that follows, a little every Monday, whatever he
+/// works on. A skill that keeps a ceiling grows back through the room
+/// above it instead, as in a standard career.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Slump {
+    lost: Vec<(Attr, f32)>,
+    /// The part of that year still ahead: 1 on the day it lands.
+    left: f32,
+}
+
+impl Slump {
+    /// Books the slump's losses before they land. A skill near the bottom
+    /// of the scale can't lose more than it has, so it can't win more back.
+    pub(crate) fn book(current: &Attributes, losses: &Attributes) -> Option<Box<Self>> {
+        let lost: Vec<_> = Attr::ALL
+            .into_iter()
+            .filter(|&a| teachable(a))
+            .map(|a| (a, losses.get(a).min(current.get(a) - MIN_RATING) as f32))
+            .filter(|&(_, points)| points > 0.0)
+            .collect();
+        (!lost.is_empty()).then(|| Box::new(Self { lost, left: 1.0 }))
+    }
+
+    /// Gives back a week's share of the year, or everything still missing
+    /// at the end of it. True once nothing is left.
+    pub(crate) fn recover(&mut self, skills: &mut Attributes, year_share: f64) -> bool {
+        let left = f64::from(self.left);
+        let part = if year_share >= left { 1.0 } else { year_share.max(0.0) / left };
+        for (a, lost) in &mut self.lost {
+            let back = f64::from(*lost) * part;
+            skills.set(*a, (skills.get(*a) + back).min(RATING_BOUND));
+            *lost -= back as f32;
+        }
+        self.left = (left - year_share.max(0.0)).max(0.0) as f32;
+        part == 1.0
+    }
+
+    /// Points still to come back in one skill.
+    pub(crate) fn missing(&self, a: Attr) -> f64 {
+        self.lost.iter().find(|&&(skill, _)| skill == a).map_or(0.0, |&(_, points)| f64::from(points))
+    }
+
+    /// The part of the year it takes that is still ahead.
+    pub(crate) fn left(&self) -> f64 {
+        f64::from(self.left)
     }
 }
 
@@ -343,7 +514,7 @@ impl Lessons {
             if !(MIN_RATING..=RATING_BOUND).contains(&old) {
                 return Err(WorkError::BadRating(a));
             }
-            result.set(a, advance(old, units));
+            result.set(a, advance(old, units * moves(a)));
         }
         Ok(result)
     }
@@ -370,6 +541,80 @@ mod tests {
         batch.record(units, worked, focus).unwrap();
         batch.settle(&mut skills).unwrap();
         skills
+    }
+
+    #[test]
+    fn a_slump_gives_back_what_it_took_over_its_year() {
+        let mut before = Attributes::filled(40.0);
+        before.set(Press, MIN_RATING + 1.5);
+        let mut losses = Attributes::filled(0.0);
+        for (a, points) in [(RouteRunning, 5.0), (Press, 4.0), (ArmStrength, 3.0)] {
+            losses.set(a, points);
+        }
+        let mut slump = Slump::book(&before, &losses).unwrap();
+        // A skill pays only what it has, and arm strength keeps its ceiling.
+        assert_eq!([RouteRunning, Press, ArmStrength].map(|a| slump.missing(a)), [5.0, 1.5, 0.0]);
+        let mut skills = before;
+        for a in [RouteRunning, Press] {
+            skills.add(a, -slump.missing(a));
+        }
+        for week in 1..=26 {
+            assert!(!slump.recover(&mut skills, 1.0 / 52.0), "week {week}");
+        }
+        assert!((skills.get(RouteRunning) - 37.5).abs() < 1e-3);
+        assert!((slump.left() - 0.5).abs() < 1e-3);
+        // The year's end gives back the rest, once.
+        assert!(slump.recover(&mut skills, 1.0));
+        assert!(slump.recover(&mut skills, 1.0));
+        for a in Attr::ALL {
+            assert!((skills.get(a) - before.get(a)).abs() < 1e-3, "{a:?}");
+        }
+        assert!(Slump::book(&before, &Attributes::filled(0.0)).is_none());
+    }
+
+    #[test]
+    fn everybody_learns_slower_with_age_and_shorter_practices() {
+        assert_eq!([14, 19, 30, 38].map(|age| pace(age, false, true)), [1.0, 1.0, 0.5, 0.5]);
+        for age in 19..30 {
+            assert!(pace(age + 1, false, true) < pace(age, false, true));
+        }
+        assert!(pace(17, true, false) < pace(17, false, true));
+        assert!(pace(24, false, false) < pace(24, false, true));
+    }
+
+    #[test]
+    fn the_best_coaches_teach_a_fifth_more() {
+        for (hs, college, typical, best) in
+            [(true, false, 1.01, 1.137), (false, true, 1.10, 1.20), (false, false, 1.16, 1.216)]
+        {
+            assert!((teaching(typical, hs, college) - 1.0).abs() < 1e-9);
+            assert!((teaching(best, hs, college) - 1.2).abs() < 1e-9);
+            assert!((teaching(2.0 * typical - best, hs, college) - 0.8).abs() < 1e-9);
+            // Nobody's coaches are worth more than a quarter either way.
+            assert_eq!([0.5, 1.5].map(|b| teaching(b, hs, college)), [0.75, 1.25]);
+        }
+    }
+
+    #[test]
+    fn everyday_work_outpaces_the_fading_at_any_rating() {
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} against {b}");
+        let year = |old, units| everyday(RouteRunning, old, units, 1.0) - old;
+        // Nobody works on it: it fades, slowest near the top, and never
+        // through the floor.
+        near(year(55.0, 0.0), -FADE_YEAR);
+        assert!(year(90.0, 0.0) > -FADE_YEAR / 2.0 && year(90.0, 0.0) < 0.0);
+        near(everyday(RouteRunning, MIN_RATING + 1.0, 0.0, 1.0), MIN_RATING);
+        near(everyday(Motor, 55.0, 0.0, 1.0), 55.0 - 0.4 * FADE_YEAR);
+        // Everyday work lifts a young man's skill, less the higher it is,
+        // and never costs a man who does all of it.
+        near(year(45.0, EVERYDAY_YEAR), EVERYDAY_YEAR - FADE_YEAR);
+        assert!(year(90.0, EVERYDAY_YEAR) > 0.0 && year(90.0, EVERYDAY_YEAR) < year(45.0, EVERYDAY_YEAR));
+        near(year(90.0, FADE_YEAR), 0.0);
+        // The same year in 52 parts comes to the same.
+        for old in [45.0, 59.0, 80.0] {
+            let weeks = (0..52).fold(old, |x, _| everyday(RouteRunning, x, EVERYDAY_YEAR / 52.0, 1.0 / 52.0));
+            near(weeks - old, year(old, EVERYDAY_YEAR));
+        }
     }
 
     #[test]
@@ -450,8 +695,12 @@ mod tests {
         ];
         for a in Attr::ALL {
             let after = lesson(55.0, 1.0, &[a], Some(a));
-            let expected = if protected.contains(&a) { 55.0 } else { 56.0 };
-            assert_eq!(after.get(a), expected, "{a:?}");
+            let expected = match a {
+                _ if protected.contains(&a) => 55.0,
+                Motor | Toughness | Competitiveness | Physicality => 55.4,
+                _ => 56.0,
+            };
+            assert!((after.get(a) - expected).abs() < 1e-4, "{a:?}");
         }
         let mixed = lesson(55.0, 1.0, &[ArmStrength, Touch], Some(ArmStrength));
         assert_eq!(mixed.get(Touch), 56.0);
@@ -518,8 +767,8 @@ mod tests {
         let split = run(1.0, Some(Release));
         assert_eq!(run(0.0, Some(Release)), start);
         assert_eq!(single.get(Release), 55.0);
-        assert!((single.get(RouteRunning) - 55.067521).abs() < 0.00001);
-        assert!((split.get(RouteRunning) - 55.033761).abs() < 0.00001);
+        assert!((single.get(RouteRunning) - 55.0 - FOCUS_YEAR / 40.0).abs() < 0.00001);
+        assert!((split.get(RouteRunning) - 55.0 - FOCUS_YEAR / 80.0).abs() < 0.00001);
         assert_eq!(split.get(Release), split.get(RouteRunning));
         assert_eq!(run(0.5, None).get(RouteRunning), split.get(RouteRunning));
         assert!(focus_budget(1.1, 0.5).is_err());
@@ -530,6 +779,7 @@ mod tests {
         FocusWeek {
             monday: day,
             covered_share: 0.025,
+            learning: 1.0,
             first: full(RouteRunning),
             second: None,
             verified: &[RouteRunning],

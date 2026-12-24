@@ -626,6 +626,10 @@ pub struct SeatTraining {
     /// injury and the trainers' note.
     #[serde(default)]
     pub pending: Vec<(Moment, Hurt, String)>,
+    /// Open careers: the men you talked into more hours of their own, the
+    /// day you did, and how much it moved them (`hours::Cause::Talk`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub urged: Vec<(u32, Date, f32)>,
     /// Every other college and high school team's practice injuries,
     /// waiting the same way: when, who, back on, what.
     #[serde(default)]
@@ -896,6 +900,12 @@ pub fn weather_cuts(wk: &mut Week, wx: &[Option<DayWeather>; 7]) {
     }
 }
 
+/// How long a talk about his own work lasts, in days, and the most talks
+/// can move it (as a logarithm: half more, a third less). Proposed, not
+/// confirmed.
+const URGE_DAYS: i32 = 70;
+const URGE_MOST: f64 = 0.4;
+
 impl SeatTraining {
     pub fn plan_of(&self, id: u32) -> Plan {
         self.plans.iter().find(|p| p.id == id).cloned().unwrap_or(Plan { id, ..Default::default() })
@@ -919,6 +929,38 @@ impl SeatTraining {
 
     pub fn hurt_on(&self, id: u32, d: Date) -> Option<&Hurt> {
         self.hurt.iter().find(|h| h.id == id && h.until > d)
+    }
+
+    /// What your talks still do to his own hours on day `d`, as a part of
+    /// them (`hours::Cause::Talk`): all of it that day, nothing after
+    /// `URGE_DAYS`.
+    pub(crate) fn urged_on(&self, id: u32, d: Date) -> f64 {
+        self.urged.iter().find(|x| x.0 == id).map_or(0.0, |&(_, on, by)| {
+            f64::from(by) * (1.0 - f64::from(on.days_to(d)) / f64::from(URGE_DAYS)).clamp(0.0, 1.0)
+        })
+    }
+
+    /// The day of the talk that still moves his hours.
+    pub fn urged_day(&self, id: u32, d: Date) -> Option<Date> {
+        self.urged.iter().find(|x| x.0 == id).map(|x| x.1).filter(|_| self.urged_on(id, d) != 0.0)
+    }
+
+    /// A talk moved his own hours: it comes on top of what the last one
+    /// still does, as far as `URGE_MOST` either way. The same thing said
+    /// twice in a day counts once, at its strongest.
+    pub(crate) fn urge(&mut self, id: u32, d: Date, by: f64) {
+        let left = self.urged_on(id, d);
+        let again = by * left > 0.0 && self.urged.iter().any(|x| x.0 == id && x.1 == d);
+        let now = if !again {
+            left + by
+        } else if by.abs() > left.abs() {
+            by
+        } else {
+            left
+        };
+        let now = now.clamp(-URGE_MOST, URGE_MOST);
+        self.urged.retain(|x| x.0 != id && x.1.days_to(d) < URGE_DAYS);
+        self.urged.push((id, d, now as f32));
     }
 
     /// Out of a game on day `d`: hurt in practice (or on the non-football
@@ -1606,32 +1648,48 @@ fn work_calendar(w: &World, n: u32, mut visit: impl FnMut(&Frame, Date, &Week, b
     out
 }
 
-/// Estimate the value of keeping one priority on the neutral schedule.
-/// Only the calendar and a copy of the player's ledger advance. The
-/// comparison changes no other work and assumes no future injuries.
+/// A taught skill's rating by each coming year's end in an open career:
+/// with a priority on it, and with everyday work alone. Only the calendar
+/// and copies of the rating advance: the usual weeks, his age, his coaches,
+/// his role and his own hours as they are today, and no future injuries.
 pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes: f64, years: u32) -> Vec<(f64, f64)> {
+    use super::instruction::{Days, Instruction, classroom, skill_week};
     use crate::open_learning::{FOCUS_MINUTES, FocusWeek};
     let person = &w.people[i];
     let p = &person.player;
     let role = Role::of(p.position, person.last_role);
-    let source = if p.position.is_specialist() { Family::Kicking } else { Family::Technique };
     let plan = w.training.plan_of(p.id);
     let amount = (minutes / FOCUS_MINUTES).clamp(0.0, 1.0);
+    let g = p.train.ctx(&p.personality, None, None);
+    let own = hours_of(w, i).map_or(1.0, |h| h.worth());
+    // The games his role plays teach him too, spread over the season.
+    let played = if p.train.reps_in_season() {
+        let share = person.last_role.map_or(0.0, |r| match r {
+            crate::player::PlayingTime::Starter => 1.0,
+            crate::player::PlayingTime::Rotation => 0.55,
+            _ => 0.0,
+        });
+        crate::development::reps_ratio(share).powf(rating.profile().experience) - 1.0
+    } else {
+        0.0
+    };
     let mut history = p.learning.unwrap_or_default();
-    let mut attrs = p.attributes;
+    let mut age = p.age;
+    // Without the priority, and with it.
+    let mut attrs = [p.attributes; 2];
     let mut clock = p.train;
     let mut year = None;
     let mut result = Vec::new();
     let mut blocks = [0; BLOCKS];
-    let start = attrs.get(rating);
     let _ = work_calendar(w, years.saturating_mul(54), |frame, day, week, coaches, block| {
         if result.len() >= years as usize {
             return;
         }
         if year != Some(frame.season) {
             if year.is_some() {
-                result.push((start, attrs.get(rating)));
+                result.push((attrs[0].get(rating), attrs[1].get(rating)));
                 clock = Default::default();
+                age += 1;
             }
             if result.len() >= years as usize {
                 return;
@@ -1643,24 +1701,34 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
             return;
         }
         let base = cover(&mut clock, &weekly_base(frame, &blocks, block));
-        if !coaches || amount <= 0.0 {
-            return;
-        }
         let camp = block == Block::Camp;
         let hurt = w.training.hurt_on(p.id, day).is_some_and(|h| h.from <= day);
-        let restricted = own_week(week, &plan, hurt, false);
-        let mins = |mental| focus_minutes(&restricted, week, &restricted, role, camp, mental, None);
-        let teaching =
-            super::instruction::Instruction::from_week(&restricted, week, role, camp, (mins(false), mins(true)))
+        let worked = if hurt { classroom(&base, &[1.0; FAMILIES], 1.0) } else { base };
+        let days = Days { passed: base, worked, own };
+        let games = if block == Block::Season && !hurt { played / blocks[block as usize].max(1) as f64 } else { 0.0 };
+        if coaches && amount > 0.0 {
+            let restricted = own_week(week, &plan, hurt, false);
+            let mins = |mental| focus_minutes(&restricted, week, &restricted, role, camp, mental, None);
+            let teaching = Instruction::from_week(&restricted, week, role, camp, (mins(false), mins(true)))
                 .restricted(hurt, false);
-        let mut first = teaching.point(rating);
-        first.attended_fraction *= amount;
-        let lesson =
-            FocusWeek { monday: day.0, covered_share: base[source as usize], first, second: None, verified: &[rating] };
-        let _ = history.settle(&mut attrs, lesson);
+            let mut first = teaching.point(rating);
+            first.attended_fraction *= amount;
+            let lesson = FocusWeek {
+                monday: day.0,
+                covered_share: base[super::instruction::lesson_family(p) as usize],
+                learning: g.learning(age) * own,
+                first,
+                second: None,
+                verified: &[rating],
+            };
+            let _ = history.settle(&mut attrs[1], lesson);
+        }
+        for a in &mut attrs {
+            skill_week(p.position, a, rating, &g, age, &days, games);
+        }
     });
     if year.is_some() && result.len() < years as usize {
-        result.push((start, attrs.get(rating)));
+        result.push((attrs[0].get(rating), attrs[1].get(rating)));
     }
     result
 }
@@ -1751,6 +1819,56 @@ fn does_extra(p: &crate::world::Person, seed: u64) -> bool {
     let t = &p.player.personality;
     crate::world::season::key_uniform(seed ^ 0xE7, p.player.id as u64)
         < clamp(0.35 + 0.04 * t.work_ethic + 0.1 * t.traits.z(crate::player::Trait::Professionalism), 0.1, 0.98)
+}
+
+/// A man's own hours on your team today, for his page and his talks (open
+/// careers; None for a man who isn't yours).
+pub fn hours_of(w: &World, i: usize) -> Option<super::hours::Own> {
+    let st = w.training_team().filter(|st| w.open_development() && st.roster.contains(&i))?;
+    hours_today(w, &st, &[i]).remove(&i)
+}
+
+/// Every man's own hours on your team today, by his place in
+/// `World::people` (open careers; empty otherwise).
+pub fn team_hours(w: &World) -> HashMap<usize, super::hours::Own> {
+    match w.training_team().filter(|_| w.open_development()) {
+        Some(st) => hours_today(w, &st, &st.roster),
+        None => HashMap::new(),
+    }
+}
+
+fn hours_today(w: &World, st: &SeatTeam, men: &[usize]) -> HashMap<usize, super::hours::Own> {
+    let monday = w.today.on_or_before(crate::calendar::Weekday::Mon);
+    let world = (&super::hours::team_spots(w, &st.roster), &super::hours::homes(w, w.today));
+    let (block, seed) = (block_of_week(&st.frame, monday), seat_seed(w, monday));
+    men.iter().map(|&i| (i, own_hours(w, st, i, world, block, w.today, does_extra(&w.people[i], seed)))).collect()
+}
+
+/// A man's own hours on your team on day `d` (open careers), with your
+/// team's places and homes (`hours::team_spots`, `hours::homes`): `does`,
+/// whether he really does the extra sessions in his plan.
+fn own_hours(
+    w: &World,
+    st: &SeatTeam,
+    i: usize,
+    (spots, homes): (&HashMap<usize, super::hours::Spot>, &HashMap<u32, f64>),
+    block: Block,
+    d: Date,
+    does: bool,
+) -> super::hours::Own {
+    let p = &w.people[i];
+    let id = p.player.id;
+    let extra = if does { w.training.plan_of(id).extra } else { 0 };
+    let life = super::hours::Life {
+        spot: spots.get(&i).copied(),
+        home: homes.get(&id).copied().unwrap_or(0.0),
+        sport: st.tier == Tier::High && super::offseason::sport_ratio(&p.player, block, d).is_some(),
+        talk: w.training.urged_on(id, d),
+        // An hour each: the film session and the technique session after
+        // practice (bit 4 is the weight room, which teaches no skill).
+        asked: f64::from((extra & 3).count_ones()),
+    };
+    super::hours::read(p, st.tier, w.year, life)
 }
 
 /// A player's prep this week on your team (TR36): the AI's read, from his
@@ -1922,6 +2040,8 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     let kitchen = kitchen * diet;
     let mut absent_ids: Vec<u32> = Vec::new();
     let mut craft_minutes: HashMap<usize, (f64, f64)> = HashMap::new();
+    let (spots, homes) =
+        if open { (super::hours::team_spots(w, &st.roster), super::hours::homes(w, d)) } else { Default::default() };
     for &i in &st.roster {
         let id = w.people[i].player.id;
         if open && super::instruction::given(&w.people[i].player, d.0) {
@@ -2028,6 +2148,8 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             };
             crate::development::Focus::two(a, b, minutes)
         });
+        // His own hours, with the extra sessions in his plan he really does.
+        let own_hours = open.then(|| own_hours(w, &st, i, (&spots, &homes), pw.block, d, does));
         let r = if absent {
             // Not at a voluntary week: his own work, as on his own time.
             [super::offseason::own_effort(&p.player, p.pro.as_ref().is_some_and(|c| c.paid), false); FAMILIES]
@@ -2108,11 +2230,16 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             super::prep::slow(&p.player.train, &mut s);
             let gain = if let Some((pair, instruction, makeup)) = assignment {
                 let lift = makeup.and_then(|m| m.additional(&p.player, &b, &r, 1.0));
+                let days = super::instruction::Days {
+                    passed: b,
+                    worked: if hurt || pulled { super::instruction::classroom(&b, &r, 1.0) } else { s },
+                    own: own_hours.map_or(1.0, |h| h.worth()),
+                };
                 let Ok((receipt, gain)) = super::instruction::land_week(
                     &mut p.player,
                     d.0,
                     staged,
-                    &b,
+                    &days,
                     s,
                     focus_of,
                     seed,

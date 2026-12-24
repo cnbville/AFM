@@ -2919,6 +2919,14 @@ pub(crate) fn praise_truth(w: &World, i: usize) -> f32 {
     (0.5 + 0.9 * work + 0.25 * starters_place(w, i) as u8 as f64).clamp(0.0, 1.0) as f32
 }
 
+/// A challenge in a one-on-one moves his own hours in an open career
+/// (`training::hours`) by this times what it does to his mood, as a
+/// logarithm, and no further than `CHALLENGE_MOST` either way: a driven
+/// competitor puts in a quarter more, a shaky man a fifth less. Proposed,
+/// not confirmed.
+const CHALLENGE_WORK: f64 = 4.0;
+const CHALLENGE_MOST: f64 = 0.3;
+
 /// How a move lands on him (topic 5): (trust, mood). Fit with his
 /// personality, what the move rests on (`Rest`: a fact on his mind, a fact,
 /// nothing, or against the facts; talk facts lane L4) and the tone; noise
@@ -3916,6 +3924,12 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         (Move::Warn, _) => {
             w.folk.rules.warned.push((id, w.today));
             w.folk.rules.warned.retain(|x| x.1.days_to(w.today) < 120);
+        }
+        // A challenge he rises to puts him in the film room; one that breaks
+        // him keeps him out of it (open careers).
+        (Move::Challenge, _) => {
+            let by = (CHALLENGE_WORK * f64::from(dm)).clamp(-CHALLENGE_MOST, CHALLENGE_MOST);
+            s.outcome.extend(crate::training::hours::moved_by_talk(w, id, by));
         }
         (Move::Hand, Topic::Subject(Subject::Team)) => {
             if !w.folk.rules.council.contains(&id) {

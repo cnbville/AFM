@@ -398,7 +398,8 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
     }
     // The rating it grows, by the year's end, with it and without (topic
     // 5b.6), and by his last season (9c.5), grown on copies of him.
-    let years = seasons_left(w, i).unwrap_or(2).clamp(1, 4);
+    let open = w.open_development();
+    let years = seasons_left(w, i).unwrap_or(if open { 3 } else { 2 }).clamp(1, 4);
     let grown = cw::focus_projection(w, id, rating, mins, years);
     // Each read moves the staff's own read of him now by what the copies
     // grew, so the projection and today's range never disagree.
@@ -422,6 +423,14 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
     }
     if let Some(&(without, with)) = grown.last() {
         v["last_season"] = json!({ "years": years, "without": wide(without, 1.5), "with": wide(with, 1.5) });
+    }
+    // Year by year in an open career, where a focus adds up over them.
+    if open {
+        let row = |(k, &(without, with)): (usize, &(f64, f64))| {
+            let guess = 1.0 + 0.25 * k as f64;
+            json!({ "without": wide(without, guess), "with": wide(with, guess), "gap": (with - without).round() })
+        };
+        v["years"] = Value::Array(grown.iter().enumerate().map(row).collect());
     }
     v["now"] = read.json();
     v["eye"] = json!(eye_words(eye));

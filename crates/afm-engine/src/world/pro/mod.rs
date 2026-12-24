@@ -816,6 +816,9 @@ fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed: u32) -> Pe
         }
     }
     player.original_potential = crate::positions::overall_for(pos, &player.ceilings);
+    if w.open_development() {
+        player.learning = Some(Default::default());
+    }
     let school = &w.high_schools[hs];
     let (mut bg, structure) = super::background::generate_background(
         super::background::BackgroundSeed {

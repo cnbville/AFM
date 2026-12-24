@@ -32,7 +32,7 @@ fn draft(w: &mut World) -> Vec<(usize, u16, u16)> {
         let p = &mut w.people[i];
         p.pro.as_mut().unwrap().draft = Some((year, 1 + k as u32 / 8, pick, t));
         let score = if pick == 29 { 99.0 } else { 90.0 - k as f64 };
-        p.cal.draft_read = Some(DraftRead { grade: score, score, round: 1 });
+        p.cal.draft_read = Some(DraftRead { grade: score, score, round: 1, ..Default::default() });
         men.push((i, pick as u16, t as u16));
     }
     men

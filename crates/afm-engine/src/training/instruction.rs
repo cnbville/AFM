@@ -1,6 +1,9 @@
-//! The same individual coaching period for a user roster and an AI roster.
-//! The assigned drill supplies its subject. The completed schedule supplies
-//! its duration. Ordinary practice carry never enters the focus budget.
+//! What a week teaches a player in an open career, the same for a user
+//! roster and an AI roster: the everyday work on every skill his job uses
+//! (`everyday_work`), what fades meanwhile, and the individual coaching
+//! period. The assigned drill supplies that period's subject and the
+//! completed schedule its duration. Ordinary practice carry never enters
+//! the focus budget.
 
 #[cfg(test)]
 mod tests;
@@ -9,13 +12,14 @@ use super::plan::{Contact, Gear, Kind, Period, Week};
 use super::rules::{Book, check_week};
 use super::work::Role;
 use super::work::{ratio, share, week_load, week_work};
-use super::{FAMILIES, Family};
-use crate::attributes::{Attr, AttributeGroup};
-use crate::development::Focus;
+use super::{FAMILIES, Family, defers, family_of, hours};
+use crate::attributes::{Attr, AttributeGroup, Attributes};
+use crate::development::{Focus, GrowthCtx};
 use crate::game::sim::InjuryKind;
-use crate::open_learning::{FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, teachable};
+use crate::open_learning::{EVERYDAY_YEAR, FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, everyday, teachable};
 use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, StrengthArea};
 use crate::player::Player;
+use crate::positions::Position;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Instruction {
@@ -285,6 +289,73 @@ pub fn physical_focus(plan: Option<Focus>) -> Option<Focus> {
     Some(Focus::two(first, second, if second.is_some() { plan.minutes } else { plan.minutes_on(first) }))
 }
 
+/// A week of everyday work as he lived it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Days {
+    /// The part of each family's year that went by.
+    pub passed: [f64; FAMILIES],
+    /// The part of its work he did.
+    pub worked: [f64; FAMILIES],
+    /// What his own hours are worth (`hours::worth`).
+    pub own: f64,
+}
+
+/// What a man learns who is hurt or held off the field: the meetings and
+/// the film room, as far as his week keeps him in them, and nothing else.
+pub(crate) fn classroom(passed: &[f64; FAMILIES], ratios: &[f64; FAMILIES], attend: f64) -> [f64; FAMILIES] {
+    let mut worked = [0.0; FAMILIES];
+    let k = Family::Mental as usize;
+    worked[k] = passed[k] * ratios[k].min(1.0) * attend;
+    worked
+}
+
+/// Everyday work teaches every skill his job uses, and the same days take
+/// what time takes from each, worked on or not. `age` is his age now.
+fn everyday_work(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
+    for a in Attr::ALL {
+        skill_week(p.position, &mut p.attributes, a, g, age, days, 0.0);
+    }
+}
+
+/// The same days for one skill of a man at `pos`; `games` is what the
+/// snaps he played add, as a part of the year (`training::reps_land`).
+pub(crate) fn skill_week(
+    pos: Position,
+    ratings: &mut Attributes,
+    a: Attr,
+    g: &GrowthCtx,
+    age: u32,
+    days: &Days,
+    games: f64,
+) {
+    let f = family_of(a) as usize;
+    if (days.passed[f] > 0.0 || games > 0.0) && teachable(a) && defers(pos, a) {
+        let year = EVERYDAY_YEAR * g.learning(age) * g.snaps(a);
+        let units = year * (days.worked[f] * days.own + games);
+        ratings.set(a, everyday(a, ratings.get(a), units, days.passed[f]));
+    }
+}
+
+/// A part of a year no calendar plays (`rest` of each family's), as a usual
+/// one goes: everyday work, his own hours, and his focus or his staff's
+/// drill.
+pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; FAMILIES], plan: Option<Focus>) {
+    let own = hours::worth(hours::natural(&p.personality, g.tier()));
+    everyday_work(p, g, age, &Days { passed: *rest, worked: *rest, own });
+    let plan = plan.unwrap_or_else(|| Focus::new(staff_drill(p), FOCUS_MINUTES));
+    let share = rest[lesson_family(p) as usize].clamp(0.0, 1.0);
+    for a in plan.attrs().filter(|&a| teachable(a)) {
+        let attended = (plan.minutes_on(a) / FOCUS_MINUTES).clamp(0.0, 1.0);
+        let units = crate::open_learning::FOCUS_YEAR * g.learning(age) * own * share * attended;
+        p.attributes.set(a, everyday(a, p.attributes.get(a), units, 0.0));
+    }
+}
+
+/// The year his individual period is counted against.
+pub(crate) fn lesson_family(p: &Player) -> Family {
+    if p.position.is_specialist() { Family::Kicking } else { Family::Technique }
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Receipt {
     pub id: u32,
@@ -304,7 +375,7 @@ pub(crate) fn land_week(
     p: &mut Player,
     monday: i32,
     staged: super::Train,
-    base: &[f64; FAMILIES],
+    days: &Days,
     mut shares: [f64; FAMILIES],
     focus: Option<Focus>,
     key: u64,
@@ -323,7 +394,7 @@ pub(crate) fn land_week(
     p.train.due = [0; FAMILIES];
     let done = std::array::from_fn(|f| p.train.landed(Family::ALL[f]) - shares[f]);
     super::land_adjusted(p, &shares, &done, physical_focus(focus), key, lift);
-    match apply(p, monday, base, assigned, instruction, makeup) {
+    match apply(p, monday, days, assigned, instruction, makeup) {
         Ok(receipt) => Ok((receipt, p.overall() - before)),
         Err(error) => {
             (p.train, p.attributes, p.ceilings, p.learning) = old;
@@ -332,18 +403,21 @@ pub(crate) fn land_week(
     }
 }
 
-/// Use the calendar's new share, before any unlanded physical work.
-/// Both sides of a mixed plan keep their own attendance, including zero.
+/// His lesson, then the week's everyday work and fading, once a Monday. Use
+/// the calendar's new share, before any unlanded physical work. Both sides
+/// of a mixed plan keep their own attendance, including zero.
 pub(crate) fn apply(
     p: &mut Player,
     monday: i32,
-    base: &[f64; FAMILIES],
+    days: &Days,
     assigned: (Attr, Option<Attr>),
     instruction: Instruction,
     makeup: Option<Makeup>,
 ) -> Result<Receipt, WorkError> {
     let mut history = p.learning.unwrap_or_default();
-    let source = if p.position.is_specialist() { Family::Kicking } else { Family::Technique };
+    let passed = days.passed[lesson_family(p) as usize];
+    let g = p.train.ctx(&p.personality, None, None);
+    let age = p.train.age_now();
     let first = instruction.point(assigned.0);
     let second = assigned.1.filter(|&a| a != first.skill).map(|a| instruction.point(a));
     let mut evidence = [first.skill; 4];
@@ -372,8 +446,8 @@ pub(crate) fn apply(
             replacements[1] = (Some(m.target.rating()), m.lift);
         }
     }
-    let lesson =
-        FocusWeek { monday, covered_share: base[source as usize], first, second, verified: &evidence[..count] };
+    let learning = g.learning(age) * days.own;
+    let lesson = FocusWeek { monday, covered_share: passed, learning, first, second, verified: &evidence[..count] };
     if let Some(m) = makeup {
         let window =
             InjuryWindow { injured: m.injured, available: 15 + m.lift, film_capacity: 15, lift_capacity: m.lift };
@@ -389,6 +463,13 @@ pub(crate) fn apply(
     } else {
         history.settle(&mut p.attributes, lesson)?;
     }
+    history.keep_own(days.own);
     p.learning = Some(history);
+    everyday_work(p, &g, age, days);
+    // The week also gives back its share of a slump, whether he practiced
+    // or not: the time does it, not the lesson.
+    if p.slump.as_mut().is_some_and(|s| s.recover(&mut p.attributes, passed)) {
+        p.slump = None;
+    }
     Ok(Receipt { id: p.id, monday, assignments, replacements })
 }

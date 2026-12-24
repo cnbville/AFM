@@ -375,6 +375,7 @@ pub fn request_name(r: &Request) -> &'static str {
         R::SpecialTeams => "special_teams",
         R::Weight(_) => "weight",
         R::Class => "class",
+        R::OwnWork(_) => "own_work",
         R::TellMe(_) => "tell_me",
         R::Report => "report",
         R::PayCut => "pay_cut",

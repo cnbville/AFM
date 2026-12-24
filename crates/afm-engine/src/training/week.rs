@@ -582,6 +582,9 @@ pub(crate) fn monday(w: &mut World, d: Date) {
         let ww: &World = w;
         ww.people.par_iter().map(|p| crate::world::playbook::years(ww, p, ww.year) as f32).collect()
     };
+    // Where each man stands at his spot and what goes on at home move his
+    // own hours (open careers).
+    let (spots, homes) = if open { (super::hours::spots(w), super::hours::homes(w, d)) } else { Default::default() };
     let (people, programs, schools) = (&mut w.people, &w.programs, &w.high_schools);
     let training = &w.training;
     let others_hurt = &training.others_hurt;
@@ -615,6 +618,12 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                     let team = p.pro.as_ref().and_then(|c| c.team);
                     let tw = team.and_then(|t| club_key.get(t)).and_then(|k| worked.get(k));
                     (&frames.pro, &frames.pro_weeks, tw, *pro_role.get(&i).unwrap_or(&Role::Young))
+                }
+                // On a mission or in the service nobody teaches him, and
+                // what he learned fades (open careers).
+                Stage::Away if open => {
+                    let (f, wk) = frames.division(Division::FBS);
+                    (f, wk, None, Role::Young)
                 }
                 // A U Sports or global prospect trains with a school or
                 // club the world doesn't run (SK77).
@@ -754,6 +763,31 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             // A run of poor prep slows the season's growth (TR40).
             super::prep::slow(&p.player.train, &mut s);
             if let Some((pair, instruction, makeup)) = assignment {
+                let tier = match p.stage {
+                    Stage::HighSchool | Stage::PrepSchool => Tier::High,
+                    Stage::Pro => Tier::Pro,
+                    _ => Tier::College,
+                };
+                let days = super::instruction::Days {
+                    passed: b,
+                    worked: match p.stage {
+                        Stage::Away => [0.0; FAMILIES],
+                        _ if out => super::instruction::classroom(&b, &r, attend),
+                        _ => s,
+                    },
+                    own: super::hours::read(
+                        p,
+                        tier,
+                        year,
+                        super::hours::Life {
+                            spot: spots[i],
+                            home: homes.get(&p.player.id).copied().unwrap_or(0.0),
+                            sport: sport.is_some(),
+                            ..Default::default()
+                        },
+                    )
+                    .worth(),
+                };
                 // Land injury weeks immediately, using the same single physical
                 // pass as the seat. The ordinary CPU balance can still wait.
                 if restricted.is_some() {
@@ -762,7 +796,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                         &mut p.player,
                         d.0,
                         staged,
-                        &b,
+                        &days,
                         s,
                         None,
                         seed,
@@ -774,7 +808,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                     debug_assert!(result.is_ok(), "invalid CPU recovery plan: {result:?}");
                     return star.then_some(i);
                 }
-                if super::instruction::apply(&mut p.player, d.0, &b, pair, instruction, None).is_err() {
+                if super::instruction::apply(&mut p.player, d.0, &days, pair, instruction, None).is_err() {
                     return star.then_some(i);
                 }
             }

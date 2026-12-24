@@ -1745,7 +1745,8 @@ mod tests {
             p.stage = super::super::Stage::Declared;
             p.college = Some(c);
             p.college_seasons = 4;
-            p.cal.draft_read = Some(super::super::DraftRead { grade: 80.0 - k as f64 * 0.3, score: 0.0, round: 1 });
+            p.cal.draft_read =
+                Some(super::super::DraftRead { grade: 80.0 - k as f64 * 0.3, round: 1, ..Default::default() });
         }
         w.rebuild_rosters();
         let scale = w.options.scale;

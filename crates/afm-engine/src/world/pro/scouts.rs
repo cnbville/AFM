@@ -25,6 +25,7 @@ use crate::player::Trait;
 use crate::positions::{POSITION_COUNT, Position, overall_for, weight};
 use crate::rng::{Rng, clamp};
 use crate::world::coach::{GROUP_COUNT, Group};
+use crate::world::production::{DRAFT_POINTS, Production};
 use crate::world::scouting::footage::{self, Footage};
 use crate::world::{Stage, World};
 
@@ -848,6 +849,10 @@ pub(crate) struct Ctx {
     speed: Vec<(f64, f64)>,
     /// Each prospect's tape (SK1-SK6), read once for every club.
     foot: HashMap<usize, Footage>,
+    /// What everybody did on the field, read once for every club.
+    production: Production,
+    /// How far the league's GMs trust film over the numbers on average.
+    film_lean: f64,
 }
 
 impl Ctx {
@@ -872,7 +877,8 @@ impl Ctx {
             speed.push(ms(&v.iter().map(|x| x.2).collect::<Vec<_>>()));
         }
         let foot = people.par_iter().map(|&i| (i, footage::footage(w, i))).collect();
-        Ctx { size, speed, foot }
+        let film_lean = w.clubs.iter().map(|c| c.office.gm.film_lean).sum::<f64>() / w.clubs.len().max(1) as f64;
+        Ctx { size, speed, foot, production: Production::new(w), film_lean }
     }
 }
 
@@ -1236,7 +1242,7 @@ pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx)
     }
     let pot_err = pot_err / pot_prec;
     let now = overall_for(pos, &p.player.attributes) + now_err;
-    let pot = now.max(overall_for(pos, &p.player.ceilings) + pot_err);
+    let pot = now.max(p.player.outlook_at(pos) + pot_err);
     let youth = clamp((23.0 - p.player.age as f64) / 3.0, 0.0, 1.0);
     let q = 0.25 + 0.2 * youth;
     // Traits that can't be coached (D3): clubs pay for measured size,
@@ -1250,7 +1256,14 @@ pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx)
         Src::Nfl(t) if !w.scouting.own.words.is_empty() => crate::world::scouting::own::word_lift(w, t, p.player.id),
         _ => 0.0,
     };
-    let grade = now + q * (pot - now) + gift_pts - competition_discount(division) - flags(p) + word;
+    // His production, which no club misreads. A GM who trusts the numbers
+    // over the film counts it for more, one who doesn't for less.
+    let numbers = match src {
+        Src::Nfl(t) => 1.0 + 0.6 * (ctx.film_lean - w.clubs[t].office.gm.film_lean),
+        Src::Other(_) => 1.0,
+    };
+    let made = DRAFT_POINTS * numbers * ctx.production.made(p.player.id);
+    let grade = now + q * (pot - now) + made + gift_pts - competition_discount(division) - flags(p) + word;
     let var = now_var * (1.0 - q) * (1.0 - q) + q * q / pot_prec;
     // The character read: the services' talk only, if nobody asked.
     let risk = if risk_prec > 0.0 {
@@ -1485,7 +1498,7 @@ pub const AT24_RATE: f64 = 0.15;
 /// he is.
 pub(crate) fn at_24(p: &crate::player::Player) -> f64 {
     let now = p.overall();
-    let room = (p.potential() - now).max(0.0);
+    let room = (p.outlook() - now).max(0.0);
     let years = (24.0 - crate::body::age_now(p)).max(0.0);
     now + room * (1.0 - (1.0 - AT24_RATE).powf(years))
 }

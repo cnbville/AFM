@@ -94,7 +94,7 @@ fn grade(w: &World, j: usize, p: &super::Person, eye: f64) -> f64 {
     let seed = w.options.seed as u64 ^ ((j as u64) << 24);
     let id = p.player.id as u64;
     let now = p.player.overall() + sd * key_normal(seed ^ 0xC0_44_17, id);
-    let ceiling = p.player.potential() + CEILING_READ * sd * key_normal(seed ^ 0xCE_11_96, id);
+    let ceiling = p.player.outlook() + CEILING_READ * sd * key_normal(seed ^ 0xCE_11_96, id);
     super::recruiting::jan_worth(now, ceiling)
 }
 

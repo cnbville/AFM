@@ -24,6 +24,7 @@ pub mod level_rating;
 pub mod links;
 pub mod numbers;
 pub mod open_learning;
+mod outlook;
 pub mod player;
 pub mod positions;
 pub mod progression;

@@ -912,7 +912,7 @@ pub fn read_in(
     // Where he could get to (topic 7): each reader's read of his ceiling,
     // sharper with his eye for potential, wider for the young.
     let plast = crate::development::potential_plasticity(p.player.age);
-    let truth_pot = overall_for(pos, &p.player.ceilings).max(p.player.overall());
+    let truth_pot = p.player.outlook_at(pos).max(p.player.overall());
     let mut pacc = 0.0;
     let mut pprec = 0.0;
     for (r, rd) in readers.iter().enumerate() {

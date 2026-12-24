@@ -77,12 +77,11 @@ pub fn miss(eye: f64) -> f64 {
 }
 
 /// What a kid will be, on his film's scale: the overall his ratings reach
-/// at today's ceilings (`Player::potential`; the ceilings move as he
-/// grows), never under his film. A kicker's is his film: a leg is found at
+/// (`Player::outlook`, which moves as he grows), never under his film. A kicker's is his film: a leg is found at
 /// camps, not projected.
 pub(crate) fn ceiling(p: &Person, played: &[f64]) -> f64 {
     let film = crate::world::recruiting::film_raw(p, played);
-    if p.player.position.kicks() { film } else { p.player.potential().max(film) }
+    if p.player.position.kicks() { film } else { p.player.outlook().max(film) }
 }
 
 /// Where a read ranks among a class's sorted values, 0-1.
@@ -267,9 +266,10 @@ pub(crate) fn why(w: &World, i: usize, eye: f64, key: u64) -> Vec<Why> {
         }
     }
     // How fast he learns, through his eye (the miss a first read of a
-    // hidden trait has, `scenes::eye::read_miss`).
+    // hidden trait has, `scenes::eye::read_miss`). In an open career nobody
+    // learns faster by nature.
     let t = &p.player.personality.traits;
-    if t.aptitude != 0 {
+    if t.aptitude != 0 && p.player.learning.is_none() {
         let read = t.aptitude_z() + super::scenes::eye::read_miss(eye) * key_normal(key ^ 0xA97, id);
         if read >= LEARNS {
             v.push((0.4, Why::Learns));

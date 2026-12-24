@@ -482,6 +482,53 @@ pub struct ArmPick {
     pub why: String,
 }
 
+/// The public's December board read again from today's players, a spread of
+/// production worth `points` on it (`production_check`; trial tooling only):
+/// each man it reads (his place in the people list), his position, his read
+/// and his rank from 1. A new seed is a new set of scouts' errors, and the
+/// world is left as it is.
+pub fn december_board(
+    w: &crate::world::World,
+    points: f64,
+    seed: u32,
+) -> Vec<(usize, crate::positions::Position, crate::world::DraftRead, usize)> {
+    crate::world::recruiting::board_again(w, points, seed)
+}
+
+/// Every college award with its season and its winner's id, the season
+/// still being played with them (`production_check`; trial tooling only).
+pub fn college_awards(w: &crate::world::World) -> Vec<(i32, &'static str, u32)> {
+    let filed = w.stats.honors.iter().flat_map(|(&id, h)| h.awards.iter().map(move |&(y, a)| (y, a, id)));
+    let mut out: Vec<(i32, &'static str, u32)> = filed.collect();
+    if let Some(cs) = &w.college {
+        let filed = out.iter().any(|x| x.0 == cs.year);
+        out.extend(cs.awards.iter().filter(|_| !filed).map(|&(a, id, _)| (cs.year, a, id)));
+    }
+    out
+}
+
+/// A season's totals in one number, by player, in id order: the season being
+/// played, else the stat book's (`production_check`; trial tooling only).
+pub fn season_line(
+    w: &crate::world::World,
+    year: i32,
+    division: crate::world::data::Division,
+    stat: crate::world::records::Stat,
+) -> Vec<(u32, f64)> {
+    let open = w.college.as_ref().filter(|c| c.year == year && c.started && !c.book.is_empty());
+    let mut out: Vec<(u32, f64)> = match open {
+        Some(cs) => cs
+            .book
+            .iter()
+            .filter(|(_, l)| w.programs[l.program].division == division)
+            .map(|(&id, l)| (id, f64::from(crate::world::records::from_line(&l.line)[stat as usize])))
+            .collect(),
+        None => w.stats.year(year).iter().filter(|r| r.division == division).map(|r| (r.id, r.get(stat))).collect(),
+    };
+    out.sort_unstable_by_key(|x| x.0);
+    out
+}
+
 /// This morning's draft made twice (`draft_ab`).
 pub struct DraftAb {
     /// The jobs the clubs' coaches wanted filled on draft morning.

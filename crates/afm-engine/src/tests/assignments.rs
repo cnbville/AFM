@@ -44,7 +44,7 @@ fn seniors(w: &mut World, n: usize) {
         p.class_of = class_of;
         p.college = Some(fbs[k % fbs.len()]);
         let o = p.player.overall();
-        p.cal.draft_read = Some(DraftRead { grade: o, score: o, round: 3 });
+        p.cal.draft_read = Some(DraftRead { grade: o, score: o, round: 3, ..Default::default() });
     }
 }
 
