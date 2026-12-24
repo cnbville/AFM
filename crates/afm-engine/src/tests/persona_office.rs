@@ -195,7 +195,15 @@ fn a_yes_holds_you_to_your_bar_and_a_no_is_kept_with_his_reasons() {
     // after this one is the one the boss judges it by.
     let season = w.year + 1;
     let today = w.today;
-    w.folk.goals.push(Goal { kind: GoalKind::Recruiting(6), season, deal: 0, met: None, set_on: today, talk: false });
+    w.folk.goals.push(Goal {
+        kind: GoalKind::Recruiting(6),
+        season,
+        deal: 0,
+        met: None,
+        set_on: today,
+        talk: false,
+        tier: 0,
+    });
     let p = w.seat.and_then(|s| s.program).unwrap();
     let pool = w.programs[p].collective.base;
     let lines = asked::take(&mut w, team, AskKind::NilMoney, &Case { bar: Some(GoalKind::Recruiting(3)) }, false);
@@ -271,7 +279,15 @@ fn time_reads_the_goals_in_force() {
     let season = w.year;
     w.today = w.dates.fall_camp.add(45);
     let today = w.today;
-    w.folk.goals.push(Goal { kind: GoalKind::Wins(9), season, deal: 0, met: None, set_on: today, talk: false });
+    w.folk.goals.push(Goal {
+        kind: GoalKind::Wins(9),
+        season,
+        deal: 0,
+        met: None,
+        set_on: today,
+        talk: false,
+        tier: 0,
+    });
     assert_eq!(boss::goal_season(&w, team), w.year + 1);
     assert_eq!(asked::in_force(&w, team), Some(season));
     let line = asked::settle_time(&mut w, team, &asked::Answer { yes: true, why: Vec::new() }, false);
@@ -396,7 +412,7 @@ fn a_goal_in_your_assistants_deal_is_a_clause_on_the_season() {
     use crate::world::folk::terms::On;
     let mut w = seat("college");
     let c =
-        (0..w.coaches.len()).find(|&c| asks::on_your_staff(&w, c) && w.folk.staff.deals.iter().any(|d| d.coach == c));
+        (0..w.coaches.len()).find(|&c| asks::on_your_staff(&w, c) && crate::world::staff::deals::of(&w, c).is_some());
     let Some(c) = c else { return };
     let wins = crate::world::folk::terms::read(None, "wins", Some(9.0), false).unwrap();
     assert!(wins.season);

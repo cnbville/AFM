@@ -304,6 +304,7 @@ pub(super) fn intake(w: &mut World, n: usize) {
     w.infractions.open.push(id);
     if !slip {
         super::school_seat::opened(w, id);
+        super::heard::opened(w, id);
     }
 }
 
@@ -321,7 +322,6 @@ pub(super) fn step(w: &mut World, c: u32) {
             }
             if acts.is_empty() {
                 case::closed(w, c);
-                super::school_seat::cleared(w, c);
             } else {
                 rule(w, c, &acts);
             }
@@ -448,7 +448,6 @@ fn rule(w: &mut World, c: u32, acts: &[u32]) {
     s.next = today;
     news(w, c, h, slip);
     if slip || !super::yours::plays(w, c) {
-        super::school_seat::told(w, c);
         let u = key_uniform(seed(w, 0x20), c as u64);
         let p = match severity(w, c) {
             0 => 0.0,
@@ -465,6 +464,7 @@ fn rule(w: &mut World, c: u32, acts: &[u32]) {
         case::steps_mut(w, c).next = today.add(APPEAL_WINDOW + 1);
         super::school_seat::decided(w, c);
     }
+    super::heard::ruled(w, c);
 }
 
 /// How hard a ruling is: 0 nothing a board could cut, 1 a man sits, 2 a
@@ -722,7 +722,7 @@ fn hear(w: &mut World, c: u32) {
     let x = &mut w.infractions.cases[c as usize];
     x.ruling = format!("{} {words}", x.ruling);
     case::close_out(w, c);
-    super::school_seat::heard(w, c, &words);
+    super::heard::appeal(w, c, &words);
 }
 
 /// What the board cuts: half of what a coach and a boy still have to sit

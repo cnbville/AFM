@@ -20,15 +20,19 @@ use crate::rng::{Rng, clamp};
 use super::front_office::{market, school};
 
 pub mod calls;
+pub mod deals;
 pub(crate) mod hot_seat;
 pub mod interim;
 mod midseason;
 pub use midseason::SeatRead;
 #[cfg(test)]
+pub(crate) use midseason::fire_nfl_head;
+#[cfg(test)]
 pub(crate) use midseason::hs_fire;
 pub(crate) mod pay;
 pub mod place;
 pub(crate) mod review;
+pub mod roads;
 pub mod side_read;
 pub(crate) mod trust;
 
@@ -406,8 +410,12 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
             super::pro::trades::note_diversity_hire(w, old, (year - from).max(0) as u32);
         }
     }
-    // A new job comes with a new deal: the old one stays with the old job.
-    w.folk.staff.deals.retain(|d| d.coach != coach);
+    // A year out, a desk on television or your retirement ends with a job.
+    w.coaches[coach].end_road();
+    // A new job comes with a new deal: the old one stayed with the old job.
+    if w.coaches[coach].deal().is_some() {
+        w.coaches[coach].contract = None;
+    }
     let first = first_season(w, employer, since);
     w.coaches[coach].job = Some(Job { employer, role, since, first });
     // A decision you left open about him (an interview) is settled: he has a job.
@@ -423,10 +431,14 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
         j.until = Some(year);
     }
     match employer {
+        // A high school keeps its head coach and coordinators as coaches of
+        // the world; its position coaches are teachers, never a head coach's
+        // seat (`hs_assistants`).
         Employer::HighSchool(s) => match role {
             Role::OffensiveCoordinator => w.high_schools[s].oc = Some(coach),
             Role::DefensiveCoordinator => w.high_schools[s].dc = Some(coach),
-            _ => w.high_schools[s].coach = Some(coach),
+            Role::HeadCoach => w.high_schools[s].coach = Some(coach),
+            Role::PositionCoach(_) => {}
         },
         Employer::College(p) => {
             let prog = &mut w.programs[p];
@@ -468,6 +480,8 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     {
         w.coaches[coach].contract = Some(pay::nfl_contract(w, coach, t, since));
     }
+    // What he owed the school he left is paid by his new one.
+    deals::hired(w, coach, employer, role);
     // An assistant hired under a head coach joins his tree.
     let boss = match employer {
         Employer::College(p) => w.programs[p].head_coach,
@@ -532,6 +546,8 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     // The commits he recruited at his old school decide (talk direction
     // item 19).
     super::follow_recruiter::hired(w, coach, employer);
+    // A coordinator at your high school is on your staff list.
+    super::hs_assistants::on_hired(w, coach, employer, role);
 }
 
 /// A college head coach's contract on his hire (trial 4 topic 4), from
@@ -540,15 +556,22 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
 pub(crate) fn hire_contract(w: &World, coach: usize, p: usize, since: i32) -> super::coach::Contract {
     let employer = Employer::College(p);
     let pay = salary(w, employer, Role::HeadCoach) * (0.8 + 0.4 * standing_at(w, coach, employer) / 20.0);
-    super::coach::Contract { through: since + contract_years(w, p), salary: pay, buyout_share: buyout_share(w, p) }
+    let years = contract_years(w, p);
+    deals::deal(w, coach, employer, Role::HeadCoach, pay, since + years, years)
 }
 
 /// Ends a coach's current job and records the stint.
 pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
-    let year = w.year;
     // The commits he recruited weigh following him (talk direction item 19).
     if why == "left for another job" {
         super::follow_recruiter::leaving(w, coach);
+    }
+    // The games he led this season are his; one who coaches his team through
+    // its last game has them all when it ends.
+    let stays = matches!(why, "retired" | "stepped away, burned out") && !market::is_you(w, coach);
+    let college = w.coaches[coach].job.is_some_and(|j| matches!(j.employer, Employer::College(_)));
+    if !(stays && college) {
+        super::led::leaves(w, coach);
     }
     let Some(job) = w.coaches[coach].job.take() else { return };
     // A hot seat ends with the job.
@@ -556,13 +579,12 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     let to = season_label(w, job.employer);
     // A decision you left open about him (keeping or letting him go) is settled: he is out.
     super::folk::settle_calls(w, coach);
-    // A coach fired with years left: his buyout lands on the books.
-    if why.starts_with("fired")
-        && let Some(k) = w.coaches[coach].contract
-    {
-        super::finance::buyout(w, job.employer, k.buyout(year));
+    // His deal ends with the job: he is owed the rest of it, or owes some of
+    // it himself (`staff::deals`).
+    if let Some(k) = w.coaches[coach].deal().copied() {
+        deals::ended(w, coach, job.employer, job.role, &k, why);
+        w.coaches[coach].contract = None;
     }
-    w.coaches[coach].contract = None;
     let c = &mut w.coaches[coach];
     // Who calls the plays is settled anew in the next job.
     c.calls = Default::default();
@@ -584,6 +606,8 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
                     *slot = None;
                 }
             }
+            // Your coordinator leaves your staff list with the job.
+            super::hs_assistants::on_left(w, coach, job.employer, why);
         }
         Employer::College(p) => {
             let prog = &mut w.programs[p];
@@ -614,18 +638,21 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
                 } else if w.changes.rules(cycle_year(w)).transfer == crate::calendar::rules::TransferRule::January {
                     late_window_due(w, p);
                 }
+                // A stand-in out his suspension is the interim now.
+                super::infractions::pass_games(w, p, None, None);
                 // His team still has games this season: a coach retiring or
                 // stepping away coaches them, otherwise an interim does
                 // (part B 38, 45).
                 let in_season = w.college.as_ref().is_some_and(|cs| cs.started && !cs.finished);
                 if in_season && w.programs[p].sideline.is_none() {
-                    let stays = matches!(why, "retired" | "stepped away, burned out");
                     w.programs[p].sideline = if stays { Some(coach) } else { interim(w, p) };
                 }
             } else if w.programs[p].sideline == Some(coach) {
                 // The interim himself gone (let go at the takeover, or hired
                 // away): the next best of the staff takes the games.
-                w.programs[p].sideline = interim(w, p);
+                let next = interim(w, p);
+                w.programs[p].sideline = next;
+                super::infractions::pass_games(w, p, Some(coach), next);
             }
         }
         Employer::Nfl(t) => {
@@ -653,6 +680,10 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     super::folk::bonds::coach_left(w, coach, job.employer);
     if market::is_you(w, coach) {
         market::left(w, why);
+    }
+    // A fired head coach of the world's weighs a year off (`roads`).
+    if why.starts_with("fired") && job.role == Role::HeadCoach {
+        roads::after_firing(w, coach, job.employer);
     }
     // His stories there move on today, on how he went (sanity check J3):
     // fired, resigned, left for another job.
@@ -989,10 +1020,21 @@ pub(crate) fn hotness(w: &World, c: usize, reader: Seen) -> f64 {
 
 /// The `k` hottest names on a list to a search at a level, hottest first.
 fn hottest(w: &World, list: &[usize], k: usize, reader: Seen) -> Vec<usize> {
+    hottest_by(w, list, k, reader, None)
+}
+
+/// [`hottest`] for a college head search at ladder rung `rung`: a man's
+/// heat from a lower rung of the same trade level reaches it at
+/// [`rung_share`], as his name does on its list.
+fn hottest_by(w: &World, list: &[usize], k: usize, reader: Seen, rung: Option<u8>) -> Vec<usize> {
     if k == 0 {
         return Vec::new();
     }
-    let mut ranked: Vec<(f64, usize)> = list.iter().map(|&c| (hotness(w, c, reader), c)).collect();
+    let heat = |c: usize| {
+        let h = hotness(w, c, reader);
+        rung.map_or(h, |r| reader.typical + rung_share(w, c, reader, r) * (h - reader.typical))
+    };
+    let mut ranked: Vec<(f64, usize)> = list.iter().map(|&c| (heat(c), c)).collect();
     let by = |a: &(f64, usize), b: &(f64, usize)| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1));
     // Only the top k need sorting.
     if ranked.len() > k {
@@ -1206,6 +1248,10 @@ fn free_to_move(w: &World, c: usize, o: Opening) -> bool {
         if coach.history.last().is_some_and(|s| s.ended == super::folk::you::STEPPED_AWAY && s.to >= cycle_year(w)) {
             return false;
         }
+        // He is taking the season off, on television or at home (`roads`).
+        if roads::sitting_out(w, c) {
+            return false;
+        }
         // A man let go from an FBS or NFL staff since the last season holds
         // out for a job near his level (minor bug 252): he waits on an
         // analyst post or the next search rather than drop two levels.
@@ -1252,6 +1298,11 @@ enum Eye {
     /// his ambition read as the typical man's, no words.
     Search,
 }
+
+/// What a head coach's seat at its hottest adds to an offer his assistant
+/// weighs (the head coach's own way out weighs 0.03; proposed, not
+/// confirmed).
+const STAFF_SEAT: f64 = 0.025;
 
 /// The parts of the pull of opening `o` at `offer` for man `c` in `job`
 /// (11.13), as `eye` reads them, and where the money's part is among them.
@@ -1404,6 +1455,15 @@ fn pull_parts(w: &World, c: usize, o: Opening, job: Job, offer: f64, eye: Eye) -
         let heat = hot_seat::feel(w, c);
         parts.push((0.03 * heat, say("a way out before his seat got hot")));
     }
+    // His head coach's seat (lane PB3): men on a staff whose job is in doubt
+    // look around before the whole building is let go.
+    if his && job.role != Role::HeadCoach {
+        let head = super::folk::Team::from_employer(job.employer).head_coach(w);
+        if let Some(h) = head.filter(|&h| h != c) {
+            let hot = hot_seat::feel(w, h);
+            parts.push((STAFF_SEAT * hot, say("his head coach's job is in doubt")));
+        }
+    }
     // His own ambitions (update 2, G5): a homecoming, a revenge shot, a
     // coach who means to retire where he is.
     if his && w.career.as_ref().is_none_or(|k| k.coach != c) {
@@ -1529,6 +1589,7 @@ fn retirement_news(w: &mut World, c: usize, job: Job, why: &str) {
         "walked away on top" => {
             format!("Head coach {name} walks away on top at {age}, a champion after {seasons} at {at}.")
         }
+        roads::RESIGNED => format!("Head coach {name} resigns at {at} after {seasons}."),
         _ => format!("Head coach {name} retires at {age} after {seasons} at {at}."),
     };
     match job.employer {
@@ -1587,16 +1648,12 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
     let ws = &w.nfl[t].win_share;
     let n = ws.len();
     let last = if n >= 1 { ws[n - 1] } else { 0.5 };
-    // The public bar you set (`folk::boss::public_bar`), in win shares.
-    let mut push = 0.0;
-    if market::is_you(w, c) {
-        push += 1.6 * super::folk::boss::public_bar(w, tenure);
-    }
+    // What you said in public is on the bar you're judged by (`bar::lift`).
     // A new owner did not hire the coach he found (logic lane L1): in his
     // first two seasons he reads him harder and gives him no grace.
     let first = w.coaches[c].job.map_or(w.year, |j| j.first_season());
     let fresh = super::pro::owners::not_his(w, t, w.year, first);
-    push += super::pro::owners::NOT_HIS * fresh;
+    let push = super::pro::owners::NOT_HIS * fresh;
     // The season against the club's bar (lane PB2, `staff/review.rs`).
     let Some(job) = w.coaches[c].job else { return };
     let mut judged = review::nfl(w, c, t, job, push);
@@ -1630,7 +1687,7 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
         // Kept after a year that nearly cost him the job: he starts the
         // next season on the hot seat, in public.
         hot_seat::carry(w, c, Employer::Nfl(t), p, false);
-        pay::nfl_kept(w, c, last);
+        pay::nfl_kept(w, c, last, judged.over());
         // His coordinators, each on his own side (lane PB5, `side_read`).
         let hot = hot_seat::on(w, c);
         let eye = side_read::eye_spread(w.coaches[c].evaluation());
@@ -1991,6 +2048,32 @@ const HEAD_WIN: f64 = 10.0;
 const HEAD_FADE: f64 = 0.85;
 const HEAD_PRIOR_GAMES: f64 = 12.0;
 
+/// A rung down the college ladder inside one of the trade's levels
+/// (Division III or the NAIA to a Division II search, a junior college to a
+/// Division III or NAIA one): a head search sees this share of a man's work
+/// there each rung, his head record, his name and his heat, as an FBS
+/// search sees an FCS head record. The trade reads the small colleges as
+/// one level, but an athletic director knows a Division III program gives
+/// no scholarships. Division II hired about 7% of its head coaches from
+/// sitting Division III and NAIA head coaches in 2022-2025 (the Wikipedia
+/// season pages `coach_changes_lower.json` reads), the world 65% when it
+/// read them as its own. Proposed, not confirmed.
+const RUNG: f64 = 0.49;
+
+/// How much of a man's name and heat a college head search at ladder rung
+/// `rung` sees when he works at a lower rung of the same trade level:
+/// [`RUNG`] a rung. One elsewhere.
+pub(crate) fn rung_share(w: &World, c: usize, reader: Seen, rung: u8) -> f64 {
+    let co = &w.coaches[c];
+    let at = co.job.map(|j| j.employer).or_else(|| co.history.last().map(|s| s.employer));
+    match at {
+        Some(e @ Employer::College(q)) if employer_seen(w, e).shows == reader.shows => {
+            RUNG.powi(ladder(w.programs[q].division).saturating_sub(rung) as i32)
+        }
+        _ => 1.0,
+    }
+}
+
 /// What his record as a head coach is worth to a head search at a level
 /// (`reader`), in the score's points. Every head job he held and holds
 /// counts, each as far as the search sees its level and fading by the
@@ -2004,7 +2087,9 @@ const HEAD_PRIOR_GAMES: f64 = 12.0;
 /// pro head jobs: owners doubt that college success carries over (11.11),
 /// which the score's doubt already prices.
 /// Zero for a man who has never been a head coach.
-pub(crate) fn head_record(w: &World, c: usize, reader: Seen, pro_only: bool) -> f64 {
+/// For a college search, `rung` is its ladder rung ([`ladder`]): a head job
+/// at a lower rung on the trade's same level counts at [`RUNG`] a rung.
+pub(crate) fn head_record_by(w: &World, c: usize, reader: Seen, rung: Option<u8>, pro_only: bool) -> f64 {
     let co = &w.coaches[c];
     let cy = cycle_year(w);
     let (mut seasons, mut seen, mut wins, mut games) = (0.0, 0.0, 0.0, 0.0);
@@ -2013,7 +2098,16 @@ pub(crate) fn head_record(w: &World, c: usize, reader: Seen, pro_only: bool) -> 
             return;
         }
         let shows = employer_seen(w, e).shows;
-        let shows = if shows >= reader.shows { 1.0 } else { (shows / reader.shows).powi(2) };
+        let shows = if shows >= reader.shows {
+            match (rung, e) {
+                (Some(r), Employer::College(q)) if shows == reader.shows => {
+                    RUNG.powi(ladder(w.programs[q].division).saturating_sub(r) as i32)
+                }
+                _ => 1.0,
+            }
+        } else {
+            (shows / reader.shows).powi(2)
+        };
         let fade = HEAD_FADE.powi((cy - to).max(0));
         let n = ((to - from).max(0) as f64).max(((won + lost) as f64 / 12.0).min(1.0));
         seasons += fade * n;
@@ -2050,6 +2144,15 @@ const KNOWN_HERE: f64 = 2.25;
 /// FBS were position coaches or associate head coaches.
 const SIDE_FIRST: f64 = 4.75;
 
+/// The share of [`SIDE_FIRST`] a man who has only run a room pays at
+/// another school's head search: his own school has watched every week what
+/// he hasn't run, where an outside search reads a room at a bigger program
+/// on his résumé. Sized on Division II's real hires of 2022-2025, about one
+/// in five of them a position coach from a level or two up (Navy's
+/// offensive line coach, Georgia's special teams coordinator, Rice's
+/// receivers coach). Proposed, not confirmed.
+const SIDE_AWAY_SHARE: f64 = 0.5;
+
 /// What a team whose head coach left on his own puts on carrying on with the
 /// men who built it with him. A team that let its head coach go wants a
 /// change. Real promotions after a firing against after a coach who left:
@@ -2057,13 +2160,18 @@ const SIDE_FIRST: f64 = 4.75;
 /// III 26% and 38%, the NFL 14% and 40%.
 const CARRY_ON: f64 = 2.25;
 
-/// What a team's own man adds to his read in its head search: the work it
-/// has watched ([`KNOWN_HERE`]), the side he has never run ([`SIDE_FIRST`])
-/// and its wish to carry on (`carry`, [`carry_on`]). Nothing for an outsider.
+/// What a man adds to his read in a head search at `e`: the work its own
+/// people have watched ([`KNOWN_HERE`]) and its wish to carry on (`carry`,
+/// [`carry_on`]) for one of its own men, and for any man who has only run a
+/// room, on its staff or another's, the side he has never run
+/// ([`SIDE_FIRST`]).
 pub(crate) fn at_home(w: &World, c: usize, e: Employer, carry: f64) -> f64 {
-    let Some(job) = w.coaches[c].job.filter(|j| j.employer == e) else { return 0.0 };
-    let known = if matches!(e, Employer::HighSchool(_)) { 0.0 } else { KNOWN_HERE };
+    let Some(job) = w.coaches[c].job else { return 0.0 };
     let side = if matches!(job.role, Role::PositionCoach(_)) { SIDE_FIRST } else { 0.0 };
+    if job.employer != e {
+        return -SIDE_AWAY_SHARE * side;
+    }
+    let known = if matches!(e, Employer::HighSchool(_)) { 0.0 } else { KNOWN_HERE };
     known + carry - side
 }
 
@@ -2174,6 +2282,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // (247Sports and CBS Sports audits), most of them promoted at home.
     if let (Employer::College(p), Role::PositionCoach(g)) = (o.employer, o.role)
         && market::me(w).is_none_or(|m| w.coaches[m].job.is_none_or(|j| j.employer != o.employer))
+        && !roads::your_post(w, o.employer, o.role)
         && let Some(c) = ready_at_home(w, p, g, moved)
     {
         moved.insert(c);
@@ -2258,7 +2367,22 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // standing reads the résumé).
     let reader = employer_seen(w, o.employer);
     let carry = if o.role == Role::HeadCoach { carry_on(w, o.employer) } else { 0.0 };
-    let buzzes: Vec<f64> = candidates.iter().map(|&c| buzz_by(w, c, needs.name, reader)).collect();
+    let search_rung = match o.employer {
+        Employer::College(p) => Some(ladder(w.programs[p].division)),
+        _ => None,
+    };
+    let buzzes: Vec<f64> = candidates
+        .iter()
+        .map(|&c| {
+            let buzz = buzz_by(w, c, needs.name, reader);
+            match search_rung {
+                Some(r) if o.role == Role::HeadCoach => {
+                    reader.typical + rung_share(w, c, reader, r) * (buzz - reader.typical)
+                }
+                _ => buzz,
+            }
+        })
+        .collect();
     let mut scored: Vec<(usize, f64)> = candidates
         .into_iter()
         .zip(buzzes)
@@ -2330,7 +2454,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
                     // hasn't (head coaching experience). A high school's
                     // search reads its own way, as before.
                     if !is_hs {
-                        s += head_record(w, c, reader, nfl);
+                        s += head_record_by(w, c, reader, search_rung, nfl);
                     }
                 }
             }
@@ -2593,6 +2717,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // He signs for the price the search paid (realism audit item 6).
     if !matches!(o.employer, Employer::HighSchool(_) | Employer::Other(_)) {
         pay::set(w, c, price);
+        deals::offset_told(w, c);
     }
     // The NFL position coaches the search called and passed over stay in
     // their jobs, which the world doesn't keep (minor bug 244).
@@ -2871,10 +2996,16 @@ const FBS_FIRE: f64 = 0.7;
 /// boss's leverage in a talk (leverage lane LV5).
 pub(crate) fn fire_cost(w: &World, p: usize, c: usize, year: i32) -> (f64, f64) {
     let prog = &w.programs[p];
-    let buyout = w.coaches[c].contract.map_or(0.0, |k| k.buyout(year));
+    let buyout = if expired(w, c, year) { 0.0 } else { deals::owed(w, c) };
     let money = super::finance::college::athletic_budget(w, p).unwrap_or_else(|| athletic_budget(prog))
         + prog.collective.boosters();
     (buyout, money)
+}
+
+/// Whether a head coach's deal runs out with this season: letting it go is
+/// no firing, and nothing is owed.
+fn expired(w: &World, c: usize, year: i32) -> bool {
+    deals::of(w, c).is_some_and(|k| k.through <= year)
 }
 
 /// A buyout against a fifth of the money it comes from: past about 0.2 a
@@ -2956,18 +3087,14 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     };
     let direction = 0.5 * roster_dir + 0.5 * class_dir;
     let (buyout, money) = fire_cost(w, p, c, year);
-    let expired = coach.contract.is_some_and(|k| k.through <= year);
+    let expired = expired(w, c, year);
     // The athletic director's own read error, in season shares.
     let sd = clamp(0.06 - 0.003 * (judgement - 10.0), 0.02, 0.1);
     let error = review::ERROR_HEAT * w.rng.normal(0.0, sd);
-    // Your own boss's trust in you and last year's goals (section 6), the
-    // public bar you set (the same season reads worse after a promise,
-    // `folk::boss::public_bar`, at the last season's weight) and the
-    // stories around him (S4), in season shares.
-    let mut push = super::folk::boss::review_push(w, c) + super::storylines::effects::review_push(w, c);
-    if market::is_you(w, c) {
-        push += 1.5 * super::folk::boss::public_bar(w, tenure);
-    }
+    // Your own boss's trust in you and last year's goals (section 6) and
+    // the stories around him (S4), in season shares. What you said in
+    // public is on the bar itself (`bar::lift`).
+    let push = super::folk::boss::review_push(w, c) + super::storylines::effects::review_push(w, c);
     // The season against the program's bar (lane PB2): the heat his
     // goodwill bank doesn't cover, what he had, his season in the job, his
     // titles here, the big games and his progress, read as the real
@@ -3007,7 +3134,6 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     if super::folk::persona::manner::for_cause(w, c, p) {
         fire = true;
         why = "fired for cause";
-        w.coaches[c].contract = None;
     }
     w.coaches[c].prove_it = None;
     if !fire {
@@ -3136,9 +3262,14 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     // isn't a lame duck, and holds back the early extension a good record
     // would have brought (`kept_term`).
     let Some(k) = w.coaches[c].contract else { return };
-    let good = last > 0.03 || wp_last >= 0.6 || title;
+    // A good year is one over the program's bar (lane PB3): nine wins earn a
+    // new deal where a bowl is a good year and not where the playoff is the
+    // bar. A breakthrough earns it whatever is left on the old one.
+    let over = judged.over();
+    let good = over.map_or(last > 0.03 || wp_last >= 0.6, |x| x >= pay::REWARD_OVER) || title;
+    let leap = over.is_some_and(|x| x >= pay::BREAKTHROUGH);
     let under = read >= review::UNDER_READ;
-    let early = good && !under && (k.through - year <= 2 || pay::underpaid(w, c, k.salary));
+    let early = good && !under && (k.through - year <= 2 || leap || pay::underpaid(w, c, k.salary));
     if early || expired {
         let full = contract_years(w, p);
         let through = if under { year + kept_term(read, full) } else { (year + full).max(k.through) };
@@ -3260,19 +3391,18 @@ pub(crate) fn in_season_firings(w: &mut World) {
         let Some(c) = prog.head_coach else { continue };
         let Some(job) = w.coaches[c].job else { continue };
         let tenure = year - job.since;
-        let t = &cs.results[p];
-        if tenure < 2 || t.games() < 5 || t.win_pct() > 0.3 || t.vs_expectation() > -0.15 {
+        // The games he led: a stand-in's aren't his to answer for (`led`).
+        let t = super::led::own(w, Employer::College(p), c);
+        let games = f64::from(t.games());
+        if tenure < 2 || t.games() < 5 || t.won() / games > 0.3 || t.surplus() / games > -0.15 {
             continue;
         }
         // Only from a seat public a week or more (`hot_seat::ripe`).
         if !hot_seat::ripe(w, c) {
             continue;
         }
-        let coach = &w.coaches[c];
-        let buyout = coach.contract.map_or(0.0, |k| k.buyout(year));
-        let money = super::finance::college::athletic_budget(w, p).unwrap_or_else(|| athletic_budget(prog))
-            + prog.collective.boosters();
-        let afford = clamp(1.2 - buyout / (0.2 * money).max(1.0), 0.15, 1.0);
+        let (buyout, money) = fire_cost(w, p, c, year);
+        let afford = clamp(1.2 - fire_share(buyout, money), 0.15, 1.0);
         let chance = level * 0.35 * afford * era * (0.6 + 0.8 * prog.prestige) * if tenure == 2 { 0.5 } else { 1.0 };
         fired.push((p, c, chance));
     }
@@ -3419,15 +3549,12 @@ pub(crate) const SUMMER_FAMILY: &str = "stepped away for his family";
 /// books), the news says why and names the interim, and the commits weigh
 /// reopening as after any change.
 fn summer_leave(w: &mut World, p: usize, c: usize, why: &'static str, interim: Option<usize>) {
-    if why != "fired" {
-        w.coaches[c].contract = None;
-    }
     let tenure = w.year - w.coaches[c].job.map_or(w.year, |j| j.since);
     leave(w, c, why);
     if why.starts_with("fired") {
         w.coaches[c].recent.clear();
     }
-    if why == SUMMER_RETIRED {
+    if why == SUMMER_RETIRED && !market::is_you(w, c) {
         w.coaches[c].retired = true;
     }
     let name = w.programs[p].name(w.options.names).to_string();
@@ -3474,32 +3601,47 @@ pub(crate) fn hs_in_season(w: &mut World) {
     midseason::hs_week(w);
 }
 
-pub(crate) fn fire_in_season(w: &mut World, p: usize, c: usize) {
-    let year = w.year;
-    let cs = w.college.as_mut().unwrap();
-    let t = cs.results[p].clone();
-    let (cw, cl) = cs.credited[p];
-    cs.credited[p] = (t.wins, t.losses);
-    let coach = &mut w.coaches[c];
-    coach.wins += t.wins.saturating_sub(cw);
-    coach.losses += t.losses.saturating_sub(cl);
-    let seen = employer_seen(w, Employer::College(p));
-    let coach = &mut w.coaches[c];
-    coach.season_reputation(t.vs_expectation(), 0.0, true, seen);
-    let tenure = year - coach.job.map_or(year, |j| j.since);
-    let buyout = coach.contract.map_or(0.0, |k| k.buyout(year));
-    leave(w, c, "fired during the season");
-    w.coaches[c].recent.clear();
-    // His interim coaches the rest of the season, and the athletic director
-    // decides on him from those games when the search comes due
-    // (`interim::ai_review`).
+/// A college head coach who goes before the season is judged takes its games
+/// so far with him: his standing and his name here, his record as he leaves
+/// (`led::leaves`). Returns the season as he leaves it; None with no game
+/// played, or once it is judged.
+fn settle_games(w: &mut World, p: usize, c: usize) -> Option<super::season::TeamResult> {
+    let e = Employer::College(p);
+    let cs = w.college.as_ref().filter(|cs| cs.started && !cs.finished)?;
+    let t = cs.results.get(p)?.clone();
+    let kept = super::led::on_record(w, e, cs.year);
+    if t.games() == 0 || cs.credited[p] != (kept.wins, kept.losses) {
+        return None;
+    }
+    let his = super::led::vs_expectation(w, e, cs.year, c, (&t).into());
+    let seen = employer_seen(w, e);
+    w.coaches[c].season_reputation(his, 0.0, true, seen);
+    Some(t)
+}
+
+/// The interim of a head coach who left during the season, with the team as
+/// he found it: the athletic director decides on him from his own games when
+/// the search comes due (`interim::ai_review`).
+fn fired_interim(w: &mut World, p: usize, t: &super::season::TeamResult) {
+    let season = w.year;
     w.programs[p].fired_interim = w.programs[p].sideline.map(|i| program::FiredInterim {
         coach: i,
-        season: year,
+        season,
         wins: t.wins,
         losses: t.losses,
         expected: t.expected,
     });
+}
+
+pub(crate) fn fire_in_season(w: &mut World, p: usize, c: usize) {
+    let year = w.year;
+    let own = super::led::own(w, Employer::College(p), c);
+    let Some(t) = settle_games(w, p, c) else { return };
+    let tenure = year - w.coaches[c].job.map_or(year, |j| j.since);
+    let buyout = deals::owed(w, c);
+    leave(w, c, "fired during the season");
+    w.coaches[c].recent.clear();
+    fired_interim(w, p, &t);
     let prestige = employer_prestige(w, Employer::College(p));
     schedule_search(w, Opening { employer: Employer::College(p), role: Role::HeadCoach, prestige });
     let name = w.programs[p].name(w.options.names).to_string();
@@ -3524,12 +3666,12 @@ pub(crate) fn fire_in_season(w: &mut World, p: usize, c: usize) {
             t.games(),
             crate::world::pronoun::coach(w, c).his(),
             ordinal(tenure.max(1) as u32),
-            t.wins,
-            t.losses
+            own.wins,
+            own.losses
         ),
     );
     if w.recording {
-        let line = format!("Fired head coach {coach_name} during the season ({}-{}).", t.wins, t.losses);
+        let line = format!("Fired head coach {coach_name} during the season ({}-{}).", own.wins, own.losses);
         w.programs[p].story.push((year, line));
     }
     super::recruiting::decommit_after_firing(w, p);
@@ -3543,65 +3685,6 @@ fn ordinal(n: u32) -> String {
         _ => "th",
     };
     format!("{n}{suffix}")
-}
-
-/// Credits a head coach's games and titles at a program: to the job he
-/// holds there, or to his last stint there when he has left it but coached
-/// through the team's last game (part B 45) or was its interim.
-pub(crate) fn credit_head(w: &mut World, c: usize, p: usize, wins: u32, losses: u32, titles: u32) {
-    let coach = &mut w.coaches[c];
-    coach.career_titles += titles;
-    if coach.job.is_some_and(|j| j.employer == Employer::College(p)) {
-        coach.wins += wins;
-        coach.losses += losses;
-        coach.titles += titles;
-    } else if let Some(s) = coach.history.iter_mut().rev().find(|s| s.employer == Employer::College(p)) {
-        s.wins += wins;
-        s.losses += losses;
-        s.titles += titles;
-    }
-}
-
-/// The games the man you replaced coached this season, when you take his
-/// job before it ends (the Jan 1 start): his in the record book, the day
-/// he leaves; the interim gets the rest when the season ends. A college
-/// whose coach already left (an interim on the sideline) keeps its credit.
-fn credit_before_takeover(w: &mut World, e: Employer, c: usize) {
-    match e {
-        Employer::College(p) => {
-            let (stage, recording) = (w.programs[p].prestige_rel, w.recording);
-            let Some(cs) = w.college.as_mut() else { return };
-            if !cs.started || cs.finished || w.programs[p].sideline.is_some() {
-                return;
-            }
-            let t = &cs.results[p];
-            let (cw, cl) = cs.credited[p];
-            let (dw, dl) = (t.wins.saturating_sub(cw), t.losses.saturating_sub(cl));
-            // A title his team already won (December's conference title
-            // game, a lower division's final) is his too.
-            let title = t.best_title();
-            cs.credited[p] = (t.wins, t.losses);
-            if title != super::coach::TitleKind::None {
-                cs.title_credited.push((p, title));
-            }
-            credit_head(w, c, p, dw, dl, (title != super::coach::TitleKind::None) as u32);
-            if recording && title != super::coach::TitleKind::None {
-                let seen = employer_seen(w, e);
-                w.coaches[c].title_reputation(title, true, stage, seen);
-            }
-        }
-        Employer::Nfl(t) => {
-            let Some(s) = w.nfl_season.as_ref() else { return };
-            if !s.started || s.booked {
-                return;
-            }
-            let (wins, losses) = (s.wins[t], s.losses[t]);
-            let coach = &mut w.coaches[c];
-            coach.wins += wins;
-            coach.losses += losses;
-        }
-        _ => {}
-    }
 }
 
 /// The interim head coach: the staff's best-regarded coordinator, else its
@@ -3766,7 +3849,13 @@ fn buyout_share(w: &World, p: usize) -> f64 {
         Division::D2 | Division::NAIA => 0.2,
         Division::D3 | Division::JUCO => 0.1,
     };
-    base * clamp((w.year - 1990) as f64 / 25.0, 0.2, 1.0)
+    base * buyout_era(w.year)
+}
+
+/// How far coaches' buyouts had grown by a year: a fifth of today's share
+/// in 1990, all of it by 2015.
+fn buyout_era(year: i32) -> f64 {
+    clamp((year - 1990) as f64 / 25.0, 0.2, 1.0)
 }
 
 /// A program's athletic budget a year, every sport, as its books spend it
@@ -3970,6 +4059,7 @@ pub(crate) fn age_coaches(w: &mut World) {
             *t *= 0.9;
             *t > 0.02
         });
+        roads::fade(w, c);
         if w.coaches[c].job.is_none() && w.coaches[c].age > 66 && !market::is_you(w, c) {
             w.coaches[c].retired = true;
         }
@@ -4014,12 +4104,14 @@ fn out_of_work(w: &World, role: Role, div: Division, moved: &HashSet<usize>) -> 
         Employer::Nfl(_) => true,
         _ => false,
     };
-    // An analyst between jobs is still a name every search knows.
+    // An analyst between jobs is still a name every search knows, and a man
+    // on television is one for as long as he is on it (Jon Gruden's nine
+    // years, Herm Edwards's nine).
     live_where(w, |c| {
         c.job.is_none()
             && !c.retired
             && c.age < 66
-            && c.history.iter().rev().take_while(|s| s.to >= cy - 3).any(|s| {
+            && c.history.iter().rev().take_while(|s| s.to >= cy - 3 || roads::on_air(w, c.id)).any(|s| {
                 level(s.employer)
                     && match s.role {
                         Role::HeadCoach => {
@@ -4260,11 +4352,19 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
             let mut list: Vec<usize> = Vec::new();
             let fits = |role: Role, same: bool, below: bool, above: bool| -> bool {
                 match (o.role, role) {
-                    (Role::HeadCoach, Role::PositionCoach(_)) => false,
                     // A coordinator a level down rarely jumps straight to a
                     // head job; head coaches there do (note 5).
                     (Role::HeadCoach, Role::HeadCoach) => same || below,
-                    (Role::HeadCoach, _) => same,
+                    // The assistants a level up take the head jobs below
+                    // them: an FCS coordinator or an FBS position coach
+                    // runs his own program a level down (Division II
+                    // 2022-2025 hired The Citadel's and Gardner-Webb's
+                    // offensive coordinators, Navy's offensive line coach
+                    // and Georgia's special teams coordinator). About half
+                    // its outside assistants came from a level or two up,
+                    // and about four in ten of those had only run a room.
+                    (Role::HeadCoach, Role::PositionCoach(_)) => above,
+                    (Role::HeadCoach, _) => same || above,
                     // Coordinators come from coordinators, head coaches a level
                     // down, and position coaches on that side of the ball.
                     (Role::OffensiveCoordinator | Role::DefensiveCoordinator, Role::HeadCoach) => below,
@@ -4326,9 +4426,10 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
             // down, coordinators, NFL coordinators), not from the hottest
             // men in the trade, most of whom sit in bigger jobs.
             let head = o.role == Role::HeadCoach;
+            let head_rung = head.then(|| ladder(div));
             let (list, up) = callable(w, &list, o);
             let (near, near_up) = callable(w, &near, o);
-            pool.extend(hottest(w, if head { &up } else { &list }, short, reader));
+            pool.extend(hottest_by(w, if head { &up } else { &list }, short, reader, head_rung));
             // The names in its own state (in-state searches): the athletic
             // director, the boosters and the state's press see these men
             // up close every fall, so a head or coordinator search calls the
@@ -4341,7 +4442,7 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
                 Role::OffensiveCoordinator | Role::DefensiveCoordinator => NEAR_COORD,
                 Role::PositionCoach(_) => 0,
             };
-            pool.extend(hottest(w, if head { &near_up } else { &near }, near_k, reader));
+            pool.extend(hottest_by(w, if head { &near_up } else { &near }, near_k, reader, head_rung));
             sample(w, &list, 40, &mut pool);
             // Out-of-work head coaches and coordinators (minor bug 124): a
             // fired head coach is a name every search knows, not one in a
@@ -4351,7 +4452,7 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
             // level or above, in the last three seasons (five, proposed, not
             // confirmed).
             let out = callable(w, &out_of_work(w, o.role, div, moved), o).0;
-            pool.extend(hottest(w, &out, 5, reader));
+            pool.extend(hottest_by(w, &out, 5, reader, head_rung));
             // The school's own coordinators: every real head search looks at
             // its own men (Lincoln Riley at Oklahoma in 2017, Ryan Day at
             // Ohio State in 2018, Marcus Freeman at Notre Dame in 2021), and
@@ -4995,8 +5096,10 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
         let win = if results[i].games() > 0 { results[i].win_pct() } else { 0.5 };
         let before = w.programs[i].collective.boosters();
         let mut rng: Rng = w.rng.fork();
-        let walk = super::folk::boss::booster_push(w, i);
         let athletic = program_earned(w, i);
+        let heat = w.bars.college.get(i).and_then(|b| b.seasons.last()).filter(|m| m.year == year);
+        let heat = heat.and_then(|m| m.heat).map_or(0.0, |h| hot_seat::bent(f64::from(h)));
+        let walk = super::folk::boss::booster_push(w, i) + program::BOOSTER_HEAT * heat;
         let level = program::update_collective(
             &mut w.programs[i],
             win,
@@ -5195,7 +5298,6 @@ fn held_for_you(w: &mut World, e: Employer) {
             continue;
         }
         leave(w, c, if role == Role::HeadCoach { REPLACED_BEFORE_A_GAME } else { LET_GO_FOR_YOU });
-        w.folk.staff.deals.retain(|d| d.coach != c);
     }
 }
 
@@ -5249,9 +5351,6 @@ pub(crate) fn take_seat_with(
     if let Some(e) = employer
         && let Some(c) = holder(w, e, role)
     {
-        if role == Role::HeadCoach {
-            credit_before_takeover(w, e, c);
-        }
         // A college head coach who leaves between spring ball and the season
         // goes for a summer exit's reason (summer start, lane SS2): the
         // press and his buyout read it.
@@ -5324,13 +5423,9 @@ pub(crate) fn take_seat_with(
     if let Some(e) = employer {
         hire(w, id, e, role);
     }
-    // Your own high school staff are the people of your seat (C37 keeps
-    // the AI schools' coordinators as coaches): the old ones move on.
-    if let Some(Employer::HighSchool(s)) = employer {
-        for k in [w.high_schools[s].oc, w.high_schools[s].dc].into_iter().flatten() {
-            leave(w, k, "let go by the new staff");
-        }
-    }
+    // The school's coordinators are yours to keep or let go: they stay on
+    // your staff from your first day (coaching careers gap 4,
+    // `hs_assistants::held_over`).
     set_nfl_coaching(w);
     id
 }
@@ -5489,56 +5584,21 @@ pub(crate) fn step_away(w: &mut World) {
     step_away_coach(w, me);
 }
 
-/// A coach steps away from his job for his health: you by your own choice
-/// (coach life CL1), an AI coach after his doctor's warning (lane CL7,
-/// `folk::coach_life`). He leaves it the way any coach who walks away
-/// does, and it is filled the way any job is: a college searches, an NFL
-/// club in season names its interim head coach as it does after a firing,
-/// every other job is filled now (a high school's coordinator chair waits
-/// for its head coach, `hs_staff_year`). An AI coach of 60 or more retires
+/// A coach steps away from his job for his health ([`roads::walk_away`]):
+/// you by your own choice (coach life CL1), an AI coach after his doctor's
+/// warning (lane CL7, `folk::coach_life`). An AI coach of 60 or more retires
 /// for good; a younger one sits out the carousels until the next season
 /// (`weigh_offer_at`) and comes back if a job wants him (Urban Meyer, who
 /// stepped away in 2010 and was back in 2012; proposed, not confirmed).
 pub(crate) fn step_away_coach(w: &mut World, c: usize) {
-    let Some(j) = w.coaches[c].job else { return };
-    let you = market::is_you(w, c);
-    let o = Opening { employer: j.employer, role: j.role, prestige: employer_prestige(w, j.employer) };
-    let why = super::folk::you::STEPPED_AWAY;
-    // The news has it as it has any head coach who steps down for his health.
-    retirement_news(w, c, j, why);
-    let in_season = match j.employer {
-        Employer::Nfl(t) if j.role == Role::HeadCoach => {
-            w.nfl_season.as_ref().filter(|s| s.started && s.champion.is_none()).map(|s| (t, (s.wins[t], s.losses[t])))
-        }
-        _ => None,
-    };
-    // He goes: your job is one you passed on; an AI man of 60 or more
-    // retires.
-    let gone = |w: &mut World| {
-        leave(w, c, why);
-        if you {
-            market::passed_on(w, j.employer, j.role);
-        } else if w.coaches[c].age >= STEP_AWAY_RETIRES {
-            w.coaches[c].retired = true;
-        }
-    };
-    if let Some((t, record)) = in_season {
-        gone(w);
-        midseason::name_interim(w, t, record);
-        set_nfl_coaching(w);
+    if w.coaches[c].job.is_none() {
         return;
     }
-    gone(w);
-    match j.employer {
-        Employer::College(p) => {
-            if j.role == Role::HeadCoach {
-                super::recruiting::decommit_after_firing(w, p);
-            }
-            schedule_search(w, o);
-        }
-        _ => fill_now(w, j.employer, j.role, o.prestige),
+    let done = !market::is_you(w, c) && w.coaches[c].age >= STEP_AWAY_RETIRES;
+    roads::walk_away(w, c, super::folk::you::STEPPED_AWAY);
+    if done {
+        w.coaches[c].retired = true;
     }
-    set_nfl_coaching(w);
 }
 
 /// The age from which an AI coach who steps away for his health retires
@@ -5671,6 +5731,7 @@ pub(crate) fn take_junior(w: &mut World, c: usize, e: Employer, post: super::coa
         leave(w, c, "left for another job");
     }
     let year = w.year;
+    w.coaches[c].end_road();
     w.coaches[c].junior = Some(Junior { employer: e, post, group, since: year, until: None });
 }
 
@@ -5768,7 +5829,8 @@ fn junior_year(w: &mut World) {
                     < 0.17 * kept
             }
         };
-        if ends {
+        // Your own post ends when you say so.
+        if ends && !market::is_you(w, c) {
             w.coaches[c].junior.as_mut().unwrap().until = Some(year);
         }
     }
@@ -5808,7 +5870,8 @@ pub(crate) fn analysts_from_the_street(w: &mut World) {
     let mine = market::me(w).and_then(|m| w.coaches[m].job.map(|j| j.employer));
     let mut free: Vec<usize> = live(w)
         .filter(|c| c.job.is_none() && c.junior_now().is_none() && !c.retired && c.age < 62)
-        .filter(|c| !market::is_you(w, c.id))
+        // A man on television, or taking the year off, has said no already.
+        .filter(|c| !market::is_you(w, c.id) && !roads::on_air(w, c.id) && !roads::sitting_out(w, c.id))
         .filter(|c| {
             c.history.last().is_some_and(|s| {
                 s.to >= year - 1
@@ -5930,6 +5993,9 @@ pub(crate) fn hs_staff_year(w: &mut World) {
     let year = w.year;
     let seat = w.seat_school();
     let seed = w.options.seed as u64;
+    // Your own staff's spring: who retires or steps away (coaching careers
+    // gap 4); you hire for yourself.
+    super::hs_assistants::year(w);
     for s in 0..w.high_schools.len() {
         if Some(s) == seat {
             continue;
@@ -5974,6 +6040,11 @@ pub(crate) fn hs_staff_year(w: &mut World) {
                 continue;
             }
             let off = role == Role::OffensiveCoordinator;
+            // A school in your state may call one of your men first.
+            if let Some(i) = super::hs_assistants::wanted(w, s, off) {
+                super::hs_assistants::hired_away(w, i, s, off);
+                continue;
+            }
             let pick = free.get(&state).and_then(|list| {
                 list.iter()
                     .enumerate()

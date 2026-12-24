@@ -145,6 +145,7 @@ impl Case {
             Some(GoalKind::Title) => 0x300,
             Some(GoalKind::Postseason) => 0x400,
             Some(GoalKind::BeatRival) => 0x500,
+            Some(GoalKind::Reach(r)) => 0x700 | r.index() as u64,
             Some(_) => 0x600,
         }
     }
@@ -384,6 +385,7 @@ pub(crate) fn same(a: &GoalKind, b: &GoalKind) -> bool {
         // Two class goals from the list are the same goal when they are the
         // same goal on the list (a class rank and the state's #1 are two).
         (GoalKind::Campaign(x), GoalKind::Campaign(y)) => x.goal == y.goal,
+        (GoalKind::Reach(x), GoalKind::Reach(y)) => x == y,
         _ => std::mem::discriminant(a) == std::mem::discriminant(b),
     }
 }
@@ -404,9 +406,18 @@ pub(crate) fn bar_season(w: &World, team: Team, g: GoalKind) -> i32 {
 /// (`boss::draft_goals`); a goal he wouldn't set at all is above.
 pub(crate) fn raises(w: &World, team: Team, g: GoalKind) -> bool {
     let season = bar_season(w, team, g);
-    let set = w.folk.goals.iter().find(|x| x.season == season && same(&x.kind, &g)).map(|x| x.kind);
+    let set = w.folk.goals.iter().find(|x| x.season == season && x.tier == 0 && same(&x.kind, &g)).map(|x| x.kind);
     match set.or_else(|| boss::draft_goals(w, team).into_iter().find(|x| same(x, &g))) {
-        None => true,
+        // A milestone he doesn't name is above only when it is rarer than
+        // the one he does ("a bowl" from a program held to its league title).
+        None => super::bar_goals::worth(w, team, g, season).is_none_or(|x| {
+            let own: Vec<GoalKind> = if w.folk.goals.iter().any(|x| x.season == season && !x.talk) {
+                w.folk.goals.iter().filter(|x| x.season == season && x.tier == 0).map(|x| x.kind).collect()
+            } else {
+                boss::draft_goals(w, team)
+            };
+            own.into_iter().filter_map(|k| super::bar_goals::worth(w, team, k, season)).all(|his| x > his)
+        }),
         Some(GoalKind::Recruiting(n)) => matches!(g, GoalKind::Recruiting(m) if m < n),
         Some(GoalKind::Wins(n)) => matches!(g, GoalKind::Wins(m) if m > n),
         Some(_) => false,
@@ -698,8 +709,12 @@ pub(crate) fn hold(w: &mut World, team: Team, g: GoalKind) {
 /// up no public bar.
 pub(crate) fn hold_goal(w: &mut World, team: Team, g: GoalKind) {
     let season = bar_season(w, team, g);
-    w.folk.goals.retain(|x| !(x.season == season && same(&x.kind, &g)));
-    w.folk.goals.push(Goal { kind: g, season, deal: 1, met: None, set_on: w.today, talk: true });
+    // Your bar takes the place of his own of that kind, and of a good or a
+    // special year that asks no more than it.
+    w.folk.goals.retain(|x| {
+        !(x.season == season && same(&x.kind, &g) && (x.tier == 0 || super::commit::above(x.kind, g) != Some(true)))
+    });
+    w.folk.goals.push(Goal { kind: g, season, deal: 1, met: None, set_on: w.today, talk: true, tier: 0 });
 }
 
 /// A yes you confirmed: the money moves (`boss::grant`), your bar goes on

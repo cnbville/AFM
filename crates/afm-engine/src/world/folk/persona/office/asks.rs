@@ -899,7 +899,7 @@ pub fn his_gives(w: &World, him: Them, k: WantKind) -> Vec<Give> {
             _ => Vec::new(),
         };
     }
-    let salary = w.folk.staff.deals.iter().find(|d| d.coach == c).map(|d| d.salary);
+    let salary = crate::world::staff::deals::of(w, c).map(|d| d.salary);
     let coordinator =
         w.coaches[c].job.is_some_and(|j| matches!(j.role, Role::OffensiveCoordinator | Role::DefensiveCoordinator));
     // What he can ask for from where he stands (leverage lane LV1): a weak
