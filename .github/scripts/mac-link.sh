@@ -13,8 +13,8 @@ cd "$at"
 args=()
 while IFS= read -r w; do args+=("$w"); done <args
 cc "${args[@]}" -o "$made"
-# What cargo's release build asks the compiler to do after linking.
-strip -S "$made"
+# What the compiler does after linking a release build, with its own tool.
+"$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/rust-objcopy" --strip-debug "$made"
 cd /
 rm -rf "$at"
 file "$made"
