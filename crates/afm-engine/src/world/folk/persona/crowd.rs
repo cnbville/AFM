@@ -1454,8 +1454,8 @@ pub fn position_open(w: &mut World, s: &mut Scene) {
         names.join(", "),
         if more > 0 { format!(" and {more} more") } else { String::new() }
     ));
-    s.pick(610, "Where's this room at?", "ask", "calm", "They tell you what they see, as far as they will.");
-    s.pick(611, "That's all for today.", "end", "calm", "");
+    s.pick(610, "Where's this room at?", "Ask the room", "calm", "They tell you what they see, as far as they will.");
+    s.pick(611, "That's all for today.", "Wrap it up", "calm", "");
 }
 
 /// The position room's chips: 610 asks how the room is (once), 611 ends it.
@@ -1476,7 +1476,7 @@ pub fn position_answer(w: &mut World, s: &mut Scene, code: u32) {
             (None, text) => s.narrate(text),
         }
     }
-    s.pick(611, "That's all for today.", "end", "calm", "");
+    s.pick(611, "That's all for today.", "Wrap it up", "calm", "");
 }
 
 /// What a line to a room did beyond one man's answer (`Turn.crowd`).
