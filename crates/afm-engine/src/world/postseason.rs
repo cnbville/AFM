@@ -13,8 +13,8 @@ use super::college::{Bracket, CollegeSeason, neutral_site};
 use super::data::Division;
 use super::schedule::{Game, GameKind, Site};
 use super::seat::Fixture;
-use crate::calendar::Date;
 use crate::calendar::data::BOWLS;
+use crate::calendar::{Date, Level};
 
 /// What a college game is in its season.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -136,6 +136,75 @@ pub(crate) fn billing(w: &World, cs: &CollegeSeason, g: &Game) -> (Option<String
 /// A college game's neutral place.
 pub(crate) fn place(w: &World, cs: &CollegeSeason, g: &Game) -> Option<Place> {
     g.site.map(|s| Place::of(w, s, cs.year))
+}
+
+impl World {
+    /// The fixture behind a game where there is one to read: a college
+    /// game's, or an NFL game at a neutral site.
+    pub fn fixture_of(&self, level: Level, teams: [usize; 2], date: Date) -> Option<Fixture> {
+        match level {
+            Level::College => self.college_fixture_on(teams[0], date),
+            Level::Nfl => self.nfl_neutral_on(teams, date),
+            _ => None,
+        }
+    }
+
+    /// Whether neither side of a game is at home.
+    pub fn neutral_game(&self, level: Level, teams: [usize; 2], date: Date) -> bool {
+        // A high school's state final: the last day of its state's rounds.
+        let hs_final = || {
+            let state = self.high_schools.get(teams[0]).map(|s| s.state);
+            state.and_then(|s| self.hs_season.as_ref()?.states.get(s)).is_some_and(|st| st.rounds.last() == Some(&date))
+        };
+        match self.fixture_of(level, teams, date) {
+            Some(f) => f.neutral,
+            None => match level {
+                Level::HighSchool => hs_final(),
+                Level::Other => super::pro::other::title_on(self, teams, date),
+                _ => false,
+            },
+        }
+    }
+
+    /// The Super Bowl or a game played abroad between these clubs that day.
+    fn nfl_neutral_on(&self, teams: [usize; 2], date: Date) -> Option<Fixture> {
+        let ours = |a: usize, b: usize| [a, b] == teams || [b, a] == teams;
+        [self.nfl_season.as_ref(), self.nfl_prev.as_ref()].into_iter().flatten().find_map(|s| {
+            // The Super Bowl: played, or set and waiting on its day.
+            let played = s.playoffs.iter().any(|p| p.round == 4 && p.at.date == date && ours(p.home, p.away));
+            let due = s.booked
+                && s.champion.is_none()
+                && date == self.dates.super_bowl
+                && s.alive[0].first().zip(s.alive[1].first()).is_some_and(|(&a, &b)| ours(a, b));
+            let (name, stage, place) = if played || due {
+                let (stadium, town, state, _) = super::season_page::super_bowl_site(s.year);
+                let place = Place { stadium: Some(stadium), town: town.into(), state: state.into() };
+                (Some("Super Bowl".to_string()), Stage::Title, place)
+            } else {
+                let site = s.weeks.iter().zip(&s.slots).find_map(|(week, slots)| {
+                    let k = week.iter().zip(slots).find(|&(&(h, a), x)| x.at.date == date && ours(h, a))?;
+                    k.1.site.clone()
+                })?;
+                (None, Stage::Regular, Place { stadium: None, town: site, state: String::new() })
+            };
+            Some(Fixture {
+                date,
+                kickoff: (18, 30),
+                home: teams[0],
+                away: teams[1],
+                name,
+                stage,
+                conference: false,
+                neutral: true,
+                place: Some(place),
+                why: Vec::new(),
+                score: None,
+                cancelled: false,
+                line: None,
+                attendance: 0,
+            })
+        })
+    }
 }
 
 impl Fixture {
@@ -554,24 +623,29 @@ impl World {
     /// A kept game of yours as a sentence places it (`Fixture::setting`),
     /// `side` yours: 0 its home side, 1 its away side.
     pub fn game_setting(&self, g: &super::seat::SeatGame, side: usize) -> String {
-        if g.level == crate::calendar::Level::College
-            && let Some(f) = self.college_fixture_on(g.teams[side], g.date)
-        {
-            return f.setting(g.teams[side]);
+        match self.game_fixture(g) {
+            Some(f) => f.setting(g.teams[side]),
+            None if self.game_neutral(g) => "at a neutral site".into(),
+            None if side == 0 => "at home".into(),
+            None => "on the road".into(),
         }
-        if side == 0 { "at home".into() } else { "on the road".into() }
     }
 
-    /// A kept game's own fixture: its name, place and what it was. None for
-    /// a pro or high school game and for seasons before the last.
+    /// A kept game's own fixture (`fixture_of`): its name, place and what it
+    /// was. None for seasons before the last.
     pub fn game_fixture(&self, g: &super::seat::SeatGame) -> Option<Fixture> {
-        (g.level == crate::calendar::Level::College).then(|| self.college_fixture_on(g.teams[0], g.date)).flatten()
+        self.fixture_of(g.level, g.teams, g.date)
+    }
+
+    /// Whether neither side of a kept game was at home.
+    pub fn game_neutral(&self, g: &super::seat::SeatGame) -> bool {
+        g.neutral || self.neutral_game(g.level, g.teams, g.date)
     }
 
     /// A kept game's score line: "Tennessee 12 at Alabama 1", or with "vs"
     /// at a neutral site.
     pub fn game_line(&self, g: &super::seat::SeatGame) -> String {
-        let at = if self.game_fixture(g).is_some_and(|f| f.neutral) { "vs" } else { "at" };
+        let at = if self.game_neutral(g) { "vs" } else { "at" };
         format!("{} {} {at} {} {}", g.names[1], g.stats.score[1], g.names[0], g.stats.score[0])
     }
 

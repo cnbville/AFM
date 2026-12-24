@@ -4175,7 +4175,7 @@ fn tour(w: &mut World, s: &mut Scene, team: Team) {
             .take(17)
             .filter_map(|f| {
                 let opp = if f.home == t { f.away } else { f.home };
-                Some((f.when?, format!("{} {}", if f.home == t { "vs" } else { "at" }, Team::Nfl(opp).link(w))))
+                Some((f.when?, format!("{} {}", f.versus(t), Team::Nfl(opp).link(w))))
             })
             .collect(),
         Team::High(h) => w

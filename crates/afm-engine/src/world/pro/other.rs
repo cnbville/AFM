@@ -2372,6 +2372,21 @@ pub fn season_games(w: &World, fr: usize) -> Vec<ClubGame> {
     v
 }
 
+/// Whether these franchises' game that day is their league's title game,
+/// which is played at a neutral site.
+pub(crate) fn title_on(w: &World, teams: [usize; 2], date: Date) -> bool {
+    let k = league_of(teams[0]);
+    let Some(f) = format(k, w.year) else { return false };
+    let Some(live) = w.others.live.iter().find(|l| l.league == k && l.year == w.year) else { return false };
+    let ours = |h: u16, a: u16| [h as usize, a as usize] == teams || [a as usize, h as usize] == teams;
+    let day = |week: u32| f.start.add(7 * week as i32) == date;
+    if live.done {
+        return live.games.iter().rfind(|g| g.round > 0).is_some_and(|g| ours(g.home, g.away) && day(g.week.into()));
+    }
+    // Set and waiting on its day.
+    day(live.week.into()) && last_round(&f, live) && next_pairs(live, &f).into_iter().any(|(h, a)| ours(h, a))
+}
+
 /// A franchise's line in its league's table: this year's season while it
 /// runs or once it's done, else the last one it played.
 pub fn record_of(w: &World, fr: usize) -> Option<(i32, Row)> {
