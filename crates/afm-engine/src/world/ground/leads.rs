@@ -342,8 +342,8 @@ impl Blank {
         match self {
             // His school measures him in its winter testing after the
             // season and again in the spring, and a coach at his school then
-            // gets its numbers; your camp, a showcase and a trainer's sheet
-            // measure him too.
+            // gets its numbers; your camp, a showcase and an open combine's
+            // sheet measure him too.
             Blank::Size => {
                 matches!(l.kind, Kind::Camp | Kind::Showcase | Kind::Sheet) || (tested && l.kind == Kind::Practice)
             }
