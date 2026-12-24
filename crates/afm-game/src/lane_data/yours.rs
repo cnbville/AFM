@@ -621,7 +621,7 @@ fn last_games(w: &World, t: TeamRef) -> Vec<Value> {
                 let (a, b) = if home { (s[0], s[1]) } else { (s[1], s[0]) };
                 Some((
                     g.date.0,
-                    json!({ "date": views::date_text(g.date), "opp": views::team_brief(w, TeamRef::College(opp)), "home": home, "score": [a, b] }),
+                    json!({ "date": views::date_text(g.date), "opp": views::team_brief(w, TeamRef::College(opp)), "home": home, "at": g.versus(i), "score": [a, b] }),
                 ))
             })
             .collect(),
@@ -636,7 +636,7 @@ fn last_games(w: &World, t: TeamRef) -> Vec<Value> {
                 let (a, b) = if home { (s[0], s[1]) } else { (s[1], s[0]) };
                 Some((
                     g.when.map_or(g.week as i32, |d| d.0),
-                    json!({ "date": g.when.map(views::date_text), "week": g.week, "opp": views::team_brief(w, TeamRef::Nfl(opp)), "home": home, "score": [a, b] }),
+                    json!({ "date": g.when.map(views::date_text), "week": g.week, "opp": views::team_brief(w, TeamRef::Nfl(opp)), "home": home, "at": if home { "vs" } else { "at" }, "score": [a, b] }),
                 ))
             })
             .collect(),
@@ -659,7 +659,7 @@ pub fn next_opponent(w: &World, args: &Value) -> Value {
     } else {
         match next_opp(w, mine) {
             Some(x) => x,
-            None => return json!({ "team": views::team_brief(w, mine), "error": "No game left on your schedule." }),
+            None => return json!({ "team": views::team_brief(w, mine), "error": crate::lane_gameday::no_game(w) }),
         }
     };
     let Some((otier, oteam)) = teams::tier_of(opp).filter(|x| x.0 == tier) else {

@@ -50,8 +50,8 @@ pub(super) struct Played {
     pub home: bool,
     /// At a neutral site (a bowl, a playoff or title game).
     pub neutral: bool,
-    /// A bowl or playoff game's name.
-    pub name: Option<&'static str>,
+    /// A bowl, title or playoff game's name (`postseason::billing`).
+    pub name: Option<String>,
 }
 
 impl Played {
@@ -200,8 +200,8 @@ pub(super) fn game_point(r: &Reader, kind: Kind, g: &Played) -> Point {
         .state("margin", margin(g))
         .state("place", place(g.home, g.neutral))
         .refer(Ref::Team(g.opp));
-    if let Some(n) = g.name {
-        pt = pt.text("game", n);
+    if let Some(n) = &g.name {
+        pt = pt.text("game", n.clone());
     }
     pt
 }

@@ -328,8 +328,7 @@ pub(crate) fn check_paid(
         // rest (bug 123).
         let left = |i: usize, k: &money::Contract| {
             let down = paydown.filter(|x| x.0 == i).map_or(0.0, |x| x.1);
-            let base = k.year(year).filter(|y| !y.void).map_or(0.0, |y| y.base);
-            trades::left_to_pay(k, year, share) - down * base * (1.0 - share)
+            trades::left_to_pay(k, year, share) - super::finder::paydown_amount(w, i, down)
         };
         for (t, out, inn) in [(me, &p.give, &p.get), (o, &p.get, &p.give)] {
             // Sandbox mode's cap switch lifts your side only: the other GM

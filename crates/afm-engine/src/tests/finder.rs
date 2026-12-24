@@ -428,11 +428,14 @@ fn a_pay_down_in_season_moves_only_the_pay_still_to_come() {
     w.today = w.dates.nfl_weeks[6].add(1);
     let share = trades::paid_share(&w, w.today);
     assert!(share > 0.2 && share < 0.8);
+    // The mornings the test skips pay him his checks.
+    let d = w.today;
+    pro::pay::day(&mut w, d);
     let i = shoppable(&w)[0];
     let k = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap();
-    let (hit, left) = (k.cap_hit(year), trades::left_to_pay(k, year, share));
+    let (left, paid) = (trades::left_to_pay(k, year, share), trades::paid_so_far(k, year, share));
+    assert!(left > 0.0 && paid > 0.0);
     let kept = bargain::kept_now(&w, i);
-    let paid = hit - k.year(year).unwrap().proration - left;
     let amount = finder::paydown_amount(&w, i, 0.5);
     let id = w.people[i].player.id;
     let pk = bargain::Package::default();

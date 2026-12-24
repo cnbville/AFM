@@ -185,13 +185,9 @@ fn ask_of(w: &World, me: usize, t: usize, i: usize, ask: Ask) -> f64 {
 /// to come in base salary.
 pub fn paydown_amount(w: &World, i: usize, share: f64) -> f64 {
     let year = w.year;
-    let left = 1.0 - trades::paid_share(w, w.today);
-    w.people[i]
-        .pro
-        .as_ref()
-        .and_then(|c| c.contract.as_ref())
-        .and_then(|k| k.year(year))
-        .map_or(0.0, |y| share * y.base * left)
+    let weeks = pro::pay::weeks(w, w.today);
+    let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
+    k.map_or(0.0, |k| share * k.check_left(year, weeks.1) * (weeks.1 - weeks.0) as f64)
 }
 
 /// What he is worth to a club on a new deal it would sign him to (TF11):
@@ -207,8 +203,7 @@ fn ext_points(w: &World, t: usize, i: usize, o: &Offer) -> f64 {
     let race = bargain::race(w, t);
     let rebuild = w.clubs[t].office.mode == pro::office::Mode::Rebuild;
     let mut pts = 0.0;
-    let this = k.year(year).map_or(0.0, |x| x.base + x.roster_bonus + x.workout + x.per_game);
-    let s0 = (apy - this) * left;
+    let s0 = apy * left - k.to_come(year);
     pts += 10_000.0 * s0 * if s0 > 0.0 { if rebuild && age >= 27 { 0.35 } else { 0.5 + race } } else { 1.0 }
         / money::price_cap(year);
     for n in 1..=o.years {
@@ -1035,13 +1030,14 @@ pub fn revised(w: &mut World, yes: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Turns this year's salary into a bonus you pay (TF12): `share` of his
-/// base. What is still to come of it stays on your cap as dead money and is
-/// your cash; what you had already paid of it is booked with his other
-/// checks so far (`trades::keep_paid` reads the lower base).
+/// Turns this year's salary still to come into a bonus you pay (TF12):
+/// `share` of it stays on your cap as dead money and is your cash. The
+/// checks he has had are the trade's to split (`trades::keep_paid`).
 pub(crate) fn pay_down(w: &mut World, me: usize, i: usize, share: f64) {
-    let amount = paydown_amount(w, i, share);
-    if amount <= 0.0 {
+    let d = w.today;
+    pro::pay::settle(w, i, d);
+    let cut = paydown_amount(w, i, share);
+    if cut <= 0.0 {
         return;
     }
     let year = w.year;
@@ -1050,19 +1046,10 @@ pub(crate) fn pay_down(w: &mut World, me: usize, i: usize, share: f64) {
     let Some(y) = c.contract.as_mut().and_then(|k| k.years.iter_mut().find(|y| y.year == year && !y.void)) else {
         return;
     };
-    let cut = share * y.base;
     y.base -= cut;
     y.guaranteed = y.guaranteed.min(y.base);
-    c.earnings += cut;
-    if let Some(s) = c.seasons.last_mut().filter(|s| s.year == year) {
-        s.pay += cut;
-    }
-    w.clubs[me].add_dead(year, amount, id, DeadWhy::PaidDown);
-    w.clubs[me].add_dead(year, cut - amount, id, DeadWhy::PaidBeforeTrade);
-    match w.clubs[me].cash.last_mut() {
-        Some(x) if x.0 == year => x.1 += cut,
-        _ => w.clubs[me].cash.push((year, cut)),
-    }
+    w.clubs[me].add_dead(year, cut, id, DeadWhy::PaidDown);
+    pro::pay::book(w, i, me, cut);
 }
 
 /// What a deal does to your cap this year.
@@ -1092,7 +1079,7 @@ pub fn cap_effect(w: &World, i: usize, pk: &Package, paydown: f64) -> CapEffect 
     let deal = |j: usize| w.people[j].pro.as_ref().and_then(|c| c.contract.as_ref());
     let Some(k) = deal(i) else { return CapEffect::default() };
     let hit = k.cap_hit(year);
-    let paid = hit - k.year(year).map_or(0.0, |x| x.proration) - trades::left_to_pay(k, year, share);
+    let paid = trades::paid_so_far(k, year, share);
     let paydown = paydown_amount(w, i, paydown);
     let dead = bargain::kept_now(w, i) + paid + paydown;
     let back = pk
@@ -1189,7 +1176,7 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
     let hit = k.cap_hit(year);
     let kept = trades::kept_bonus(k, year, june1).0;
     let share = trades::paid_share(w, w.today);
-    let paid = hit - k.year(year).map_or(0.0, |x| x.proration) - trades::left_to_pay(k, year, share);
+    let paid = trades::paid_so_far(k, year, share);
     let mine = deals::picks_of(w, me);
     let mut out = Vec::new();
     for t in crate::world::franchise::active_teams_in(w, year) {
