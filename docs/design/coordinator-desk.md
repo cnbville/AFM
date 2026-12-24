@@ -1,6 +1,8 @@
 # The coordinator's desk
 
-Design round 2026-12-24 (thread "Design the coordinator's desk"; items M35 and M37 of the last college pass). Cain agreed to open the round. **Everything here is proposed, not confirmed.** Not built.
+Design round 2026-12-24 (thread "Design the coordinator's desk"; items M35 and M37 of the last college pass). Cain said yes to the design's four questions the same day ("yes"; section 7). Not built.
+
+Every size here (what a refusal costs in trust, how goals are sized) is proposed, not confirmed, until the build measures it. The picks in section 9 are Claude's, Cain's to change.
 
 Mock-up (a game week and the spring): https://claude.ai/artifact/KkuyhU4xZ8V4ecacAqzH75
 
@@ -63,22 +65,24 @@ Home stays the opening page. The desk is the football page under it and changes 
 
 Announcement calls reach you for kids on your side or from your areas. The rest go to the coach who recruits the kid, never to the other coordinator by default.
 
-## 7. Open questions for Cain
+## 7. Cain's answers (2026-12-24, "yes" to all four)
 
-1. Under a head coach who calls your side himself, does he keep the calls? Pick: yes, and the job offer says so before you sign.
-2. Do NFL coordinators get the desk in the same build? Pick: yes, without the recruiting blocks.
-3. Do college position coaches get it too, cut to their room? Pick: yes.
-4. Is the mock-up's look right to build? Pick: yes.
+1. A head coach who calls your side himself keeps the calls. You build the plan, he calls it on game day. The job offer says so before you sign, and he can hand you the calls later, as AI head coaches already do.
+2. NFL coordinators get the desk in the same build, without the recruiting blocks.
+3. College position coaches get it too, cut to their room: their men, their numbers, their goals, no call sheet.
+4. The screen is built to look like the mock-up.
 
 High school has no assistant seat, so it is not affected.
 
-## 8. Build order
+## 8. Lanes
 
-1. Rights: your own side's plan, his wishes, making your case, overruling, and who calls (question 1).
-2. Season goals and their dates; the announcement calls.
-3. The screen for each seat.
+Each in its own thread, one after the other.
 
-Each in its own thread. Old saves keep their recruiting goals; season goals start at the next fall camp or first day.
+- **DK1, your own side's plan.** A coordinator edits his side's call sheet, week's plan, packages, rotation and self-scout; the head coach's wishes, making your case, his overruling, the trust it costs. A position coach may not.
+- **DK2, who calls the plays.** The head coach who calls your side keeps the calls (`season::play_caller`, which today always hands them to you); the job offer's line; handing them over. The live game stops asking you for calls that are his.
+- **DK3, goals and calls.** Season goals about your side (or your room) at fall camp or your first day, at college and the NFL, judged after the last game on the `side_read` numbers; recruiting goals only from February to August; announcement calls by side and area, traced first. Old saves keep their recruiting goals and get season goals at the next fall camp.
+- **DK4, the spring's rights.** Your install pitch and his answer, your pick in the spring battles, your word on men to keep or move on from, a name for an open job on your side.
+- **DK5, the screen.** The desk for each seat as in the mock-up, on what DK1 to DK4 built.
 
 ## 9. Claude's picks, Cain's to change
 
