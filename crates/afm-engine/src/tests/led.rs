@@ -270,7 +270,8 @@ fn a_save_before_the_opener_with_an_interim_opens() {
 
 // --- College -------------------------------------------------------------------------------
 
-/// An FBS program with a full staff, its season under way.
+/// An FBS program with a full staff, its season under way and its opener on
+/// or before September 5 (some open a week later).
 fn program(w: &mut World) -> (usize, usize) {
     let mut cs = college::new_season(w);
     cs.started = true;
@@ -278,7 +279,11 @@ fn program(w: &mut World) -> (usize, usize) {
     let p = (0..w.programs.len())
         .find(|&p| {
             let q = &w.programs[p];
-            q.division == Division::FBS && q.head_coach.is_some() && q.oc.is_some() && q.dc.is_some()
+            q.division == Division::FBS
+                && q.head_coach.is_some()
+                && q.oc.is_some()
+                && q.dc.is_some()
+                && cs.games.iter().any(|g| g.involves(p) && g.date <= Date::ymd(cs.year, 9, 5))
         })
         .expect("a staffed program");
     w.college = Some(cs);
