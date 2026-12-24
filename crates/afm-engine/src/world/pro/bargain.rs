@@ -238,7 +238,10 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
     if lim.back {
         let share = super::trades::paid_share(w, w.today);
         let his = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
-        let room = space(w, seller, year) + his.map_or(0.0, |k| super::trades::left_to_pay(k, year, share));
+        // Your own cap is the league's; an AI seller keeps its reserve.
+        let yours = crate::world::front_office::club(w) == Some(seller);
+        let mine = if yours { super::cap_room(w, seller, year) } else { space(w, seller, year) };
+        let room = mine + his.map_or(0.0, |k| super::trades::left_to_pay(k, year, share));
         let mut best: Option<(usize, f64, f64)> = None;
         for &j in &w.clubs[buyer].roster {
             if j == i || !movable(w, buyer, j) {
@@ -304,6 +307,10 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
         let mut best: Option<(Pick, Condition, f64)> = None;
         for p in pk.picks.iter().filter(|p| p.round >= 2 && p.year > year && !p.comp) {
             let up = Pick { round: p.round - 1, ..*p };
+            // The higher pick must still be theirs after this package goes out.
+            if !avail.iter().any(|(held, _)| *held == up) {
+                continue;
+            }
             let gain = deals::pick_points(w, buyer, &up) - deals::pick_points(w, buyer, p);
             for c in [Condition::Games(12), Condition::Starts(10), Condition::ProBowl] {
                 let exp = deals::met_chance(w, buyer, i, c) * gain;
@@ -346,6 +353,26 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
         }
     }
     (!pk.picks.is_empty() || !pk.back.is_empty()).then_some(pk)
+}
+
+/// What a package for player `i` comes to for club `t`, by its own chart
+/// and its own read of the players: the buyer's cost, what the seller gets
+/// or how a rival GM who hears of it reads it.
+pub fn priced(w: &World, t: usize, i: usize, pk: &Package) -> f64 {
+    let pts = |p: &Pick| deals::pick_points(w, t, p);
+    let picks: f64 = pk.picks.iter().map(pts).sum();
+    let back: f64 = pk
+        .back
+        .iter()
+        .filter_map(|&id| crate::world::front_office::index_of(w, id))
+        .map(|j| super::trades::player_points(w, t, j).max(0.0))
+        .sum();
+    let cond = pk.cond.map_or(0.0, |(p, c)| {
+        let up = Pick { round: p.round - 1, ..p };
+        deals::met_chance(w, t, i, c) * (pts(&up) - pts(&p))
+    });
+    let swap = pk.swap.map_or(0.0, |(mine, theirs)| pts(&theirs) - pts(&mine));
+    picks + back + cond + swap
 }
 
 /// A date a few days on, never past the deadline (offers on deadline day

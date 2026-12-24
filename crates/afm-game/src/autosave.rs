@@ -53,7 +53,7 @@ use std::{io::Read, io::Write, os::unix::net::UnixStream};
 
 use serde_json::{Value, json};
 
-use crate::{Game, Reply, depth_plan, notebook, setup, tallies, world_log};
+use crate::{Game, Reply, lane_faces, papers, setup, tallies, world_log};
 
 /// How long a career plays between autosaves.
 pub const EVERY: Duration = Duration::from_secs(600);
@@ -331,13 +331,12 @@ pub fn tick(g: &mut Game) -> Reply {
 #[cfg(unix)]
 fn start(g: &mut Game, path: &Path) -> Result<(), String> {
     // What goes beside the save is taken at the same moment as the world.
-    let from = g.save_path.clone();
     if let Some(w) = g.world.as_mut() {
         world_log::on_save(w, path);
         tallies::on_save(w, path);
     }
-    notebook::on_autosave(&g.home, from.as_deref(), path);
-    depth_plan::on_autosave(&g.home, from.as_deref(), path);
+    lane_faces::on_autosave(g, path);
+    papers::on_autosave(g, path);
 
     let w = g.world.as_ref().ok_or("No world is loaded.")?;
     fork_writer(&g.autosave.shared, path, || crate::files::write_world(w, path))

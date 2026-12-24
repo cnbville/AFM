@@ -78,6 +78,7 @@ pub mod lane_views;
 pub mod live_talk;
 pub mod memory;
 pub mod notebook;
+pub mod papers;
 pub mod quick_filter;
 pub mod reads;
 pub mod road;
@@ -104,6 +105,8 @@ pub struct Game {
     /// The save Save may write over without asking, as this career read or
     /// wrote it (`career_save.rs`).
     pub ours: Option<files::Seen>,
+    /// Which save your notebook and depth chart plan are beside (`papers.rs`).
+    pub papers: papers::Papers,
     /// Files read or written whole since the game started, and files that
     /// wouldn't read (`files::Known`).
     pub known: files::Known,
@@ -156,6 +159,7 @@ impl Game {
             home,
             save_path: None,
             ours: None,
+            papers: Default::default(),
             known: Default::default(),
             job: Default::default(),
             ai,
@@ -317,8 +321,7 @@ impl Game {
                     tallies::on_open(&self.home, w, None);
                 }
                 lane_faces::on_open(self);
-                notebook::on_open(&self.home);
-                depth_plan::on_open(&self.home);
+                papers::on_open(self);
                 Ok(json!({ "built": true }))
             }
             // A full world built on this machine, into the library (hours).
@@ -394,6 +397,8 @@ impl Game {
                 self.save_path = (cmd == "load").then(|| PathBuf::from(path));
                 if cmd == "load" {
                     career_save::on_load(self, std::path::Path::new(path));
+                } else {
+                    papers::on_open(self);
                 }
                 if let Some(w) = self.world.as_mut() {
                     world_log::on_open(&self.home, w, Some(std::path::Path::new(path)));
@@ -405,8 +410,6 @@ impl Game {
                 lane_core::after_days(self.wm()?);
                 memory::hand_back();
                 lane_faces::on_open(self);
-                notebook::on_open(&self.home);
-                depth_plan::on_open(&self.home);
                 Ok(views::status(self.w()?))
             }
             "save" => career_save::save(self, args),

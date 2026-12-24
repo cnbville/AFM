@@ -104,9 +104,8 @@ pub fn rename_save(g: &mut Game, args: &Value) -> Result<Value, String> {
         return Err(format!("There is already a save called {name}."));
     }
     std::fs::rename(&from, &to).map_err(|e| format!("Could not rename the save: {e}"))?;
-    crate::lane_faces::on_rename(&from, &to);
-    crate::notebook::on_rename(&from, &to);
-    crate::depth_plan::on_rename(&from, &to);
+    crate::lane_faces::on_rename(g, &from, &to);
+    crate::papers::on_rename(g, &from, &to);
     crate::world_log::on_rename(&from, &to);
     crate::tallies::on_rename(&from, &to);
     crate::career_save::on_rename(g, &from, &to);
@@ -131,12 +130,12 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
 }
 
 /// Deletes a save (the load page asks first).
-pub fn delete_save(g: &Game, args: &Value) -> Result<Value, String> {
+pub fn delete_save(g: &mut Game, args: &Value) -> Result<Value, String> {
     let p = save_in(g, args.get("path").and_then(Value::as_str).ok_or("Missing path.")?)?;
+    let papers = crate::papers::needed(g, &p);
     std::fs::remove_file(&p).map_err(|e| format!("Could not delete the save: {e}"))?;
-    crate::lane_faces::on_delete(&p);
-    crate::notebook::on_delete(&p);
-    crate::depth_plan::on_delete(&p);
+    crate::lane_faces::on_delete(g, &p);
+    crate::papers::on_delete(g, &p, papers);
     crate::world_log::on_delete(&p);
     crate::tallies::on_delete(&p);
     Ok(json!({ "deleted": true }))
@@ -719,7 +718,7 @@ pub fn jobs(w: &World, level: &str) -> Value {
                         o::AFL1 | o::AFL2 => "Indoor football",
                         _ => "A spring league",
                     });
-                    j["pay"] = json!(o::salary(f, afm_engine::world::coach::Role::HeadCoach, w.year).round());
+                    j["pay"] = json!(afm_engine::world::staff::other_league_head(f, w.year).round());
                     j["coach"] = json!(coach(o::head_coach(w, f)));
                     j["expectation"] = json!(match last {
                         Some((_, r)) if r.w > r.l + 3 =>
@@ -773,7 +772,7 @@ pub fn jobs(w: &World, level: &str) -> Value {
                 format!(
                     "Players report for fall camp {}; the first Saturday of the season is {}.",
                     date_text(d.fall_camp),
-                    date_text(d.cfb_weeks.first().copied().unwrap_or(d.fall_camp.add(25)))
+                    date_text(d.cfb_opener().unwrap_or(d.fall_camp.add(25)))
                 )
             } else if w.today > d.signing_day {
                 format!("National signing day is done. Spring practice opens {}.", date_text(d.spring_practice.0))

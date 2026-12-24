@@ -34,7 +34,7 @@ use serde_json::{Value, json};
 
 use crate::files::{Seen, read_meta};
 use crate::lane_calendar::parse_day;
-use crate::{Game, Reply, autosave, big, depth_plan, lane_faces, memory, notebook, setup, tallies, world_log};
+use crate::{Game, Reply, autosave, big, lane_faces, memory, papers, setup, tallies, world_log};
 
 /// A save's file in the saves folder, by name.
 pub fn path_of(home: &Path, name: &str) -> PathBuf {
@@ -45,6 +45,18 @@ pub fn path_of(home: &Path, name: &str) -> PathBuf {
 /// only the autosave gives a file (`save` refuses it by hand).
 pub fn is_autosave(path: &Path) -> bool {
     path.file_stem().is_some_and(|s| s.to_string_lossy().trim().to_lowercase().starts_with("autosave"))
+}
+
+/// The autosave named for a save (`autosave::path_for`).
+pub(crate) fn autosave_of(own: &Path) -> PathBuf {
+    let stem = own.file_stem().unwrap_or_default().to_string_lossy();
+    own.with_file_name(format!("Autosave - {stem}.afmsave"))
+}
+
+/// The save an autosave is named for.
+pub(crate) fn own_of(auto: &Path) -> Option<PathBuf> {
+    let stem = auto.file_stem()?.to_string_lossy().strip_prefix("Autosave - ")?.to_string();
+    Some(auto.with_file_name(format!("{stem}.afmsave")))
 }
 
 /// The career's own save, once it has one.
@@ -67,8 +79,9 @@ fn new_name(g: &Game) -> Result<String, String> {
     Ok(free_name(&g.home, &base))
 }
 
-/// `base`, or `base (2)`, `base (3)` … : the first name no save has yet.
-/// Never an autosave's name.
+/// `base`, or `base (2)`, `base (3)` … : the first name no save has yet, nor
+/// a deleted save's autosave, pictures or notes (the new career's would write
+/// over them). Never an autosave's name.
 fn free_name(home: &Path, base: &str) -> String {
     let mut base = setup::file_safe(base);
     if base.is_empty() || is_autosave(Path::new(&base)) {
@@ -76,7 +89,14 @@ fn free_name(home: &Path, base: &str) -> String {
     }
     let mut name = base.clone();
     let mut n = 2;
-    while path_of(home, &name).exists() {
+    let taken = |name: &str| {
+        let p = path_of(home, name);
+        p.exists()
+            || lane_faces::folder_for(&p).exists()
+            || papers::left(&p)
+            || path_of(home, &format!("Autosave - {name}")).exists()
+    };
+    while taken(&name) {
         name = format!("{base} ({n})");
         n += 1;
     }
@@ -110,11 +130,22 @@ pub fn save(g: &mut Game, args: &Value) -> Reply {
             None => g.save_path.clone().filter(|p| !is_autosave(p)).ok_or("Name the save first.")?,
         }
     };
+    g.w()?;
     if !big::confirmed(args)
         && let Some(asks) = taken(g, &path)
     {
         return Err(asks);
     }
+    // Your photos and logos, copied before the career takes the new name.
+    let pictures = lane_faces::stage(g, &path)?;
+    // And your notebook and depth chart plan.
+    let paper = match papers::stage(g, &path) {
+        Ok(p) => p,
+        Err(e) => {
+            lane_faces::drop_staged(pictures);
+            return Err(e);
+        }
+    };
     // The file records itself as the career's own save, so the autosave
     // made from this career knows it too.
     let was = set_name(g, &path);
@@ -124,14 +155,15 @@ pub fn save(g: &mut Game, args: &Value) -> Reply {
         if let Some(c) = g.world.as_mut().and_then(|w| w.career.as_mut()) {
             c.save_name = was;
         }
+        lane_faces::drop_staged(pictures);
+        papers::drop_staged(paper);
         return Err(e);
     }
     g.autosave.saved_by_hand();
     world_log::on_save(g.wm()?, &path);
     tallies::on_save(g.wm()?, &path);
-    lane_faces::on_save(&g.home, g.save_path.as_deref(), &path);
-    notebook::on_save(&g.home, g.save_path.as_deref(), &path);
-    depth_plan::on_save(&g.home, g.save_path.as_deref(), &path);
+    lane_faces::place(pictures);
+    papers::place(g, paper);
     g.save_path = Some(path.clone());
     g.ours = Seen::now(&path);
     g.known.read(&path);
@@ -229,10 +261,15 @@ pub fn saves(g: &Game, args: &Value) -> Reply {
 /// a name no save has yet.
 pub fn on_load(g: &mut Game, path: &Path) {
     g.ours = None;
-    let stem = setup::save_name(path);
+    let was = g.world.as_ref().and_then(|w| w.career.as_ref()).map_or(String::new(), |c| c.save_name.clone());
+    papers::on_load(g, &was, path);
+    if !is_autosave(path)
+        && let Some(own) = own_path(g)
+    {
+        lane_faces::on_load_as(g, &own, path);
+    }
     if !in_saves(&g.home, path) {
-        let was = g.world.as_ref().and_then(|w| w.career.as_ref()).map_or(String::new(), |c| c.save_name.clone());
-        let name = if is_autosave(path) { was } else { stem };
+        let name = if is_autosave(path) { was } else { setup::save_name(path) };
         if !name.is_empty() {
             let to = path_of(&g.home, &free_name(&g.home, &name));
             set_name(g, &to);
@@ -248,7 +285,7 @@ pub fn on_load(g: &mut Game, path: &Path) {
 }
 
 /// Whether a file is in the saves folder itself.
-fn in_saves(home: &Path, path: &Path) -> bool {
+pub(crate) fn in_saves(home: &Path, path: &Path) -> bool {
     let dir = |p: Option<&Path>| p.and_then(|p| p.canonicalize().ok());
     dir(path.parent()).is_some_and(|d| Some(d) == dir(Some(&home.join("saves"))))
 }
@@ -301,6 +338,9 @@ mod tests {
         assert_eq!(free_name(&home, "Cain Smith - Alabama 2026"), "Cain Smith - Alabama 2026 (2)");
         std::fs::write(path_of(&home, "Cain Smith - Alabama 2026 (2)"), b"x").unwrap();
         assert_eq!(free_name(&home, "Cain Smith - Alabama 2026"), "Cain Smith - Alabama 2026 (3)");
+        // A deleted career's autosave keeps its name.
+        std::fs::write(path_of(&home, "Autosave - Dee Ray 2030"), b"x").unwrap();
+        assert_eq!(free_name(&home, "Dee Ray 2030"), "Dee Ray 2030 (2)");
         // A coach called Autosave still gets a save of his own.
         assert_eq!(free_name(&home, "Autosave 2026"), "Career Autosave 2026");
         let _ = std::fs::remove_dir_all(&home);
