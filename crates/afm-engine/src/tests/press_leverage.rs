@@ -165,10 +165,28 @@ fn firing_back_costs_by_your_record_and_his_hand() {
         let (mut w, team, _) = beat(None, wins, losses, hot, policy);
         let Team::College(p) = team else { panic!("a college seat") };
         // The season on the program's record is what the room reads.
-        let year = facts::seasons(&w, team, 1).last().map(|s| s.year).expect("a season on the record");
-        for s in w.programs[p].seasons.iter_mut().filter(|s| s.year == year) {
-            (s.wins, s.losses) = (wins, losses);
-        }
+        let year = w.year - 1;
+        w.programs[p].seasons.retain(|s| s.year != year);
+        w.programs[p].seasons.push(crate::world::program::ProgramSeason {
+            year,
+            wins,
+            losses,
+            conference_title: false,
+            national_title: false,
+            coach: None,
+            strength: 0.0,
+            totals: Default::default(),
+            conference_won: None,
+            conference: None,
+            division: None,
+            points: [0, 0],
+            vacated: 0,
+            post: Default::default(),
+            share: None,
+            sides: None,
+            rooms: None,
+        });
+        assert_eq!(facts::seasons(&w, team, 1).last().map(|x| (x.wins, x.losses)), Some((wins, losses)));
         let mut s = Scene::new(Kind::Press, w.today, "Press conference");
         s.team = Some(team);
         // The hot seat question alone (`Q::HotSeat`), and its fiery answer.
