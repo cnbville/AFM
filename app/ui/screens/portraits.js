@@ -93,10 +93,12 @@
     const steps = [5, 10, 20, 30, 50, 100].filter((v) => v <= st.limit_most);
     if (!steps.includes(st.limit)) steps.push(st.limit);
     steps.sort((a, b) => a - b);
+    // The one being made now counts too until it is there.
+    const lost = st.maybe_paid - (st.worker && st.worker.doing === "making" ? 1 : 0);
     const menu = stMenu(`class="small" data-pt-limit aria-label="The most a month may cost"`, steps.map((v) => [v, `${moneyFull(v, v % 1 ? 2 : 0)} a month`]), st.limit);
     return row("This month", `${them(st.made)} made. At the limit nothing more is made until next month.`,
       `<div class="ai-sp2"><b>${moneyFull(st.spent, 2)} <span class="small">of ${moneyFull(st.limit, st.limit % 1 ? 2 : 0)}</span></b><span class="ai-mbar${pct >= 100 ? " am" : ""}"><i style="width:${pct.toFixed(2)}%"></i></span></div>${menu}`,
-      st.maybe_paid ? `<div class="ai-line"><span class="small">The month counts ${numText(st.maybe_paid)} request${s(st.maybe_paid)} that brought no portrait and may have been charged.</span></div>` : "");
+      lost > 0 ? `<div class="ai-line"><span class="small">The month counts ${numText(lost)} request${s(lost)} that brought no portrait and may have been charged.</span></div>` : "");
   }
   function maybeRow() {
     const men = ready() ? st.team.maybe : [];

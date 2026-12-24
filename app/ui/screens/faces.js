@@ -210,23 +210,30 @@
     // click (fo-college.js), which swallowed every click on a name in a
     // table (Cain, 2026-11-02).
     const links = [...view.querySelectorAll(".st-table td a.link.name[data-go=player]:not([data-face-dot])")];
-    if (!links.length) return;
+    // A screen may leave a place of its own for a face (the squad's and the
+    // depth chart's side panel).
+    const own = [...view.querySelectorAll(".fce-slot[data-face-id]:empty")];
+    if (!links.length && !own.length) return;
     fresh();
     const need = [];
+    const put = (span, id) => {
+      const f = cache.get(id);
+      if (f) {
+        span.innerHTML = dot(f);
+        if (f.spec) askHead(f);
+      } else if (!waiting.has(id)) need.push(id);
+    };
+    for (const span of own) put(span, Number(span.dataset.faceId));
     for (const a of links) {
       a.dataset.faceDot = "1";
       const id = Number(a.dataset.id);
       const span = document.createElement("span");
       span.className = "fce-slot";
       span.dataset.faceId = id;
-      const f = cache.get(id);
-      if (f) {
-        span.innerHTML = dot(f);
-        if (f.spec) askHead(f);
-      } else if (!waiting.has(id)) need.push(id);
+      put(span, id);
       a.parentNode.insertBefore(span, a);
     }
-    if (need.length) load(need);
+    if (need.length) load([...new Set(need)]);
   }
   async function load(ids) {
     ids.forEach((i) => waiting.add(i));
