@@ -8,6 +8,7 @@
 //! writes it. `data/real-world/hs_coach_moves.json` has real head coach
 //! hires to set beside it.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use afm_engine::world::World;
@@ -74,6 +75,46 @@ fn row(w: &World, name: &str, list: &[&Hire]) {
     );
 }
 
+/// Why high school head jobs came open in the span, and where the men who
+/// left for another job went.
+fn openings(w: &World, y0: i32, y1: i32) {
+    let mut why: BTreeMap<String, usize> = BTreeMap::new();
+    for co in &w.coaches {
+        for (i, s) in co.history.iter().enumerate() {
+            if !matches!(s.employer, Employer::HighSchool(_)) || s.role != Role::HeadCoach || !(y0..=y1).contains(&s.to)
+            {
+                continue;
+            }
+            let next = co.history.get(i + 1).map(|n| (n.employer, n.role)).or(co.job.map(|j| (j.employer, j.role)));
+            let to = match next {
+                Some((Employer::HighSchool(_), Role::HeadCoach)) => "a high school head job",
+                Some((Employer::HighSchool(_), _)) => "a high school staff",
+                Some(_) => "college or pro",
+                None => "nothing yet",
+            };
+            let key =
+                if s.ended == "left for another job" { format!("{}: {to}", s.ended) } else { s.ended.to_string() };
+            *why.entry(key).or_default() += 1;
+        }
+    }
+    let schools = (y1 - y0 + 1) as usize * w.high_schools.len();
+    let all: Vec<String> = why.iter().map(|(k, n)| format!("{k} {n} ({:.1}%)", pct(*n, schools))).collect();
+    println!("  why they came open: {}", all.join(", "));
+}
+
+/// Whether coach `c` worked under `m` before `year`: both at one place at
+/// one time.
+fn worked_for(w: &World, c: usize, m: usize, year: i32) -> bool {
+    let now = w.coaches[m].job.map(|j| (j.employer, j.since, i32::MAX));
+    let his: Vec<(Employer, i32, i32)> =
+        w.coaches[m].history.iter().map(|s| (s.employer, s.from, s.to)).chain(now).collect();
+    w.coaches[c]
+        .history
+        .iter()
+        .filter(|s| s.from < year)
+        .any(|s| his.iter().any(|h| h.0 == s.employer && h.1 < s.to && s.from < h.2))
+}
+
 fn report(w: &World, y0: i32, y1: i32) {
     let all = hires(w);
     let span: Vec<&Hire> = all.iter().filter(|h| (y0..=y1).contains(&h.year)).collect();
@@ -95,6 +136,7 @@ fn report(w: &World, y0: i32, y1: i32) {
         pct(was(|_| true, false), n),
         pct(heads.iter().filter(|h| h.from.is_none()).count(), n),
     );
+    openings(w, y0, y1);
     row(w, "HS head coaches from another job", &heads);
     let from_head: Vec<&Hire> =
         heads.iter().filter(|h| h.sitting && h.from.is_some_and(|f| f.1 == Role::HeadCoach)).copied().collect();
@@ -131,13 +173,13 @@ fn report(w: &World, y0: i32, y1: i32) {
     let (mut again, mut his, mut known) = (0, 0, 0);
     for h in coords.iter().filter(|h| h.year == y1 && w.coaches[h.coach].job.is_some_and(|j| j.since == y1)) {
         let Employer::HighSchool(s) = h.to.0 else { continue };
-        let Some(m) = w.coaches[h.coach].mentor.filter(|_| h.from.is_some()) else { continue };
+        let Some(m) = w.coaches[h.coach].mentor.filter(|&m| worked_for(w, h.coach, m, h.year)) else { continue };
         again += 1;
         known += usize::from(w.coaches[m].job.is_some_and(|j| j.role == Role::HeadCoach));
         his += usize::from(w.high_schools[s].coach == Some(m));
     }
     println!(
-        "coordinators hired in {y1} from another job: {again}; {known} learned under a man who is a head coach today, {his} work for him again"
+        "coordinators hired in {y1} who had worked for their mentor before: {again}; {known} of the mentors are head coaches today, {his} men work for him again"
     );
     // The households.
     let (mut mood, mut moved, mut k) = (0.0, 0, 0);
