@@ -679,60 +679,38 @@ impl World {
     pub fn stint_record(&self, c: usize) -> (u32, u32) {
         use super::coach::{Employer, Role};
         let Some(co) = self.coaches.get(c) else { return (0, 0) };
-        let live = match co.job.filter(|j| j.role == Role::HeadCoach).map(|j| j.employer) {
-            Some(Employer::HighSchool(h)) => {
-                let filed =
-                    self.high_schools.get(h).and_then(|s| s.seasons.last()).is_some_and(|s| s.year == self.year);
-                if filed { (0, 0) } else { self.hs_record(h).unwrap_or((0, 0)) }
-            }
-            // Only this football year's season: after the Super Bowl the
-            // season held is last year's, its bowl games his predecessor's.
-            // Games under another coach on the sideline (an interim, the Jan
-            // 1 start) are his.
-            Some(Employer::College(p)) if self.programs.get(p).and_then(|x| x.sideline).is_some_and(|s| s != c) => {
-                (0, 0)
-            }
-            Some(Employer::College(p)) => self
-                .college
-                .as_ref()
-                .filter(|cs| cs.year == self.year)
-                .and_then(|cs| Some((cs.results.get(p)?, cs.credited.get(p)?)))
-                .map_or((0, 0), |(r, k)| (r.wins.saturating_sub(k.0), r.losses.saturating_sub(k.1))),
-            Some(Employer::Nfl(t)) => match self.nfl_season.as_ref() {
-                Some(s) if !s.booked => {
-                    let (wn, l, _) = self.nfl_record(t);
-                    // Your club taken in season: the games before you came are
-                    // the man you replaced's, the ones since the interim's.
-                    match self.nfl_takeover().filter(|x| x.0 == t) {
-                        Some((_, Some(_), _)) => (0, 0),
-                        Some((_, None, at)) => (wn.saturating_sub(at.0), l.saturating_sub(at.1)),
-                        None => (wn, l),
-                    }
+        // The games of a season under way are the man's who leads them: the
+        // head coach's, or an interim's once he left (`led`).
+        let live = match co.job {
+            Some(j) if !matches!(j.employer, Employer::Other(_)) => {
+                if super::led::chair(self, j.employer) == Some(c) {
+                    let t = super::led::uncredited(self, j.employer);
+                    (t.wins, t.losses)
+                } else {
+                    (0, 0)
                 }
-                _ => (0, 0),
-            },
+            }
             // The other leagues' seasons are booked when they end.
-            Some(Employer::Other(f)) => self
+            Some(super::coach::Job { employer: Employer::Other(f), role: Role::HeadCoach, .. }) => self
                 .others
                 .live
                 .iter()
                 .flat_map(|l| l.table.iter())
                 .find(|r| r.fr as usize == f)
                 .map_or((0, 0), |r| (r.w as u32, r.l as u32)),
-            None => (0, 0),
+            _ => (0, 0),
         };
         (co.wins + live.0, co.losses + live.1)
     }
 
-    /// His whole record as a head coach: every finished head coaching job
-    /// and the one he holds.
+    /// His whole record as a head coach: every finished job and the one he
+    /// holds. An assistant's job has only the games he led for a head coach
+    /// suspended or gone (`led`), and they count.
     pub fn career_record(&self, c: usize) -> (u32, u32) {
         let Some(co) = self.coaches.get(c) else { return (0, 0) };
-        let past = co.history.iter().filter(|s| s.role == super::coach::Role::HeadCoach);
-        let (pw, pl) = past.fold((0, 0), |a, s| (a.0 + s.wins, a.1 + s.losses));
-        let now =
-            if co.job.is_some_and(|j| j.role == super::coach::Role::HeadCoach) { self.stint_record(c) } else { (0, 0) };
-        (pw + now.0, pl + now.1)
+        // The last job's count stays on him until the next; its stint has it.
+        let now = if co.job.is_some() { self.stint_record(c) } else { (0, 0) };
+        co.history.iter().fold(now, |a, s| (a.0 + s.wins, a.1 + s.losses))
     }
 
     /// Sets (or with None clears) a player's plan focus: his first point
@@ -1352,6 +1330,7 @@ impl World {
             seed: career_seed,
             notes: Vec::new(),
             hs_staff: Vec::new(),
+            hs_subjects_filled: Vec::new(),
             forecast_base: Vec::new(),
             desk: Default::default(),
             role: (role != Role::HeadCoach && employer.is_some()).then_some(role),
@@ -1441,6 +1420,8 @@ impl World {
         if let Some(c) = self.career.as_mut() {
             (c.desk.of, c.desk.of_since) = (of, Some(today));
         }
+        // A rules case open at your new place is yours to answer.
+        super::infractions::arrive::arrive(self, true);
         id
     }
 }
@@ -1485,6 +1466,9 @@ pub(crate) fn job_changed(w: &mut World) {
     // The people side keeps its own owner (`Mine.team`), so it changes
     // hands here too when only it still held the old job.
     super::folk::job::changed(w);
+    // A rules case open at your new place, or at the one you now run, is
+    // yours to answer.
+    super::infractions::arrive::arrive(w, true);
 }
 
 /// Your career (section 8): who you are, your coach in the world, where you
@@ -1503,6 +1487,10 @@ pub struct Career {
     /// Your high school staff, when you coach a high school.
     #[serde(default)]
     pub hs_staff: Vec<HsAssistant>,
+    /// The school's teaching openings your hires filled, by football year
+    /// (`hs_assistants::subject_openings`).
+    #[serde(default)]
+    pub hs_subjects_filled: Vec<(i32, String)>,
     /// The growth step's context for each of your men at his last step
     /// with you, by id: his forecast reads it forward (`forecast`).
     #[serde(default)]
@@ -1771,6 +1759,15 @@ pub struct HsAssistant {
     /// keeps it); None in older saves.
     #[serde(default)]
     pub ethnicity: Option<super::ethnicity::Ethnicity>,
+    /// The coach of the world he is (`hs_assistants`): your coordinators are
+    /// the school's own coaches; a position coach is a teacher kept only on
+    /// your list (None).
+    #[serde(default)]
+    pub coach: Option<usize>,
+    /// His number on your staff, kept from his first day to his last, for
+    /// the screens and your scouting department's readers.
+    #[serde(default = "super::hs_assistants::no_slot")]
+    pub slot: u32,
 }
 
 impl You {
@@ -1801,7 +1798,7 @@ pub(crate) fn assistant_born_key(name: &str, year: i32) -> u64 {
 
 /// Subjects high school coaches teach (proposed, not confirmed: weighted
 /// toward physical education and history, as real staffs are).
-const SUBJECTS: [&str; 10] = [
+pub(crate) const SUBJECTS: [&str; 10] = [
     "physical education",
     "physical education",
     "history",
@@ -1815,10 +1812,14 @@ const SUBJECTS: [&str; 10] = [
 ];
 
 impl World {
-    /// Your high school staff from the school's size, money and standing
-    /// (lane HS4, `hs_staff::staff_size`, proposed, not confirmed; ability
-    /// around what the school's resources buy, the stand-in AI schools use).
+    /// Your high school staff on your first day, from the school's size,
+    /// money and standing (lane HS4, `hs_staff::staff_size`, proposed, not
+    /// confirmed): the school's own coordinators held over
+    /// (`hs_assistants::held_over`; a seat it has empty is yours to fill),
+    /// then teachers in the rooms a staff its size fills, their ability
+    /// around what the school's resources buy, the stand-in AI schools use.
     pub(crate) fn hire_hs_staff(&mut self, h: usize) -> Vec<HsAssistant> {
+        let mut staff = super::hs_assistants::held_over(self, h);
         let school = &self.high_schools[h];
         let n = super::hs_staff::staff_size(school);
         let mean = 4.0 + 12.0 * school.resources;
@@ -1826,37 +1827,34 @@ impl World {
         let state = school.state;
         let year = self.year;
         let mut rng = crate::rng::Rng::new(self.options.seed ^ 0x45AF_F000 ^ h as u32);
-        // Coordinators first, then the groups a staff fills in order
+        // The groups a staff fills in order after its two coordinators
         // (`hs_staff::ROOMS`, the order every school's staff reads).
-        let order: Vec<(Option<bool>, u8)> = [(Some(true), 0), (Some(false), 6)]
-            .into_iter()
-            .chain(super::hs_staff::ROOMS.iter().map(|&g| (None, g)))
-            .collect();
-        order[..n.min(order.len())]
-            .iter()
-            .map(|&(coordinator, group)| {
-                // His age first: the state's pool reads his generation (minor bug 242).
-                let age = 24 + (rng.next() * 34.0) as u32;
-                let pool = super::ethnicity::CoachPool::HighSchool(state);
-                let eth = super::ethnicity::coach_ethnicity(pool, year, age, &mut rng);
-                let name = super::names::person_name(eth, year - age as i32, &mut rng);
-                // Some states allow walk-on coaches who don't teach.
-                let subject = (rng.next() > 0.15).then(|| SUBJECTS[(rng.next() * 10.0) as usize % 10].to_string());
-                let lead = if coordinator.is_some() { 1.0 } else { 0.0 };
-                HsAssistant {
-                    born: crate::calendar::born::birth_date(assistant_born_key(&name, year), age, year),
-                    name,
-                    age,
-                    coordinator,
-                    group,
-                    subject,
-                    stipend: (2500.0 + 5500.0 * rich + 1500.0 * lead + rng.normal(0.0, 800.0)).max(1000.0) as u32,
-                    teaching: crate::rng::clamp(mean + lead + rng.normal(0.0, 2.5), 1.0, 20.0),
-                    since: year - (rng.next() * 8.0) as i32,
-                    ethnicity: Some(eth),
-                }
-            })
-            .collect()
+        let rooms = &super::hs_staff::ROOMS[..n.saturating_sub(2).min(super::hs_staff::ROOMS.len())];
+        for &group in rooms {
+            // His age first: the state's pool reads his generation (minor bug 242).
+            let age = 24 + (rng.next() * 34.0) as u32;
+            let pool = super::ethnicity::CoachPool::HighSchool(state);
+            let eth = super::ethnicity::coach_ethnicity(pool, year, age, &mut rng);
+            let name = super::names::person_name(eth, year - age as i32, &mut rng);
+            // Some states allow walk-on coaches who don't teach.
+            let subject = (rng.next() > 0.15).then(|| SUBJECTS[(rng.next() * 10.0) as usize % 10].to_string());
+            let slot = staff.len() as u32;
+            staff.push(HsAssistant {
+                born: crate::calendar::born::birth_date(assistant_born_key(&name, year), age, year),
+                name,
+                age,
+                coordinator: None,
+                group,
+                subject,
+                stipend: (2500.0 + 5500.0 * rich + rng.normal(0.0, 800.0)).max(1000.0) as u32,
+                teaching: crate::rng::clamp(mean + rng.normal(0.0, 2.5), 1.0, 20.0),
+                since: year - (rng.next() * 8.0) as i32,
+                ethnicity: Some(eth),
+                coach: None,
+                slot,
+            });
+        }
+        staff
     }
 
     /// One of your high school assistants, by his key.
@@ -2069,6 +2067,9 @@ impl World {
             super::staff::standing_after_load(self);
             self.standing_rev = super::staff::STANDING_REV;
         }
+        // Your high school staff's slots, and coordinators linked to the
+        // school's own coaches (coaching careers gap 4).
+        super::hs_assistants::after_load(self);
         let room = self.people.len() + self.people.len() / 3;
         self.people.shrink_to(room);
         // Each level's teams index its own list: a high school seat's

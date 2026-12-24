@@ -202,8 +202,8 @@ impl Former {
                     crate::world::front_office::market::role_title(j.role),
                     crate::world::front_office::market::employer_name(w, j.employer)
                 ),
-                None if c.retired => "Retired from coaching".into(),
-                None => "Out of coaching".into(),
+                None if c.done() => "Retired from coaching".into(),
+                None => crate::world::staff::roads::words(w, c.id).unwrap_or_else(|| "Out of coaching".into()),
             };
         }
         match self.life {

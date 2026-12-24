@@ -395,13 +395,18 @@ def day(d):
 
 
 def build_entries(chain, prs, pats, fresh):
-    """chain: [(n, sha, 'YYYY-MM-DD')] ascending, the first is the baseline (no entry). Newest first out."""
-    entries = []
+    """chain: [(n, sha, 'YYYY-MM-DD')] ascending, the first is the baseline (no entry). Newest first out.
+    A pull request counts once, in the first build that has it: two merge groups can both carry it."""
+    entries, told = [], set()
     for i in range(1, len(chain)):
         (_, base, _), (n, sha, when) = chain[i - 1], chain[i]
         merges = commits_between(base, sha, pats)
         items = []
         for c in merges:
+            if c["pr"] in told:
+                continue
+            if c["pr"]:
+                told.add(c["pr"])
             info = prs.get(c["pr"], refresh=n in fresh) if c["pr"] else None
             items.append({**c, "info": info})
         entries.append({"n": n, "sha": sha, "date": day(when), "items": items})

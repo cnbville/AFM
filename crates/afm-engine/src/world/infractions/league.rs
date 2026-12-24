@@ -268,6 +268,7 @@ pub(super) fn intake(w: &mut World, n: usize) {
         }
     } else if rule != R::InjuryReport {
         super::club_seat::opened(w, id);
+        super::heard::opened(w, id);
     }
 }
 
@@ -290,8 +291,6 @@ pub(super) fn step(w: &mut World, c: u32) {
             case::closed(w, c);
             if let Some(i) = man.and_then(|p| w.person_at(p)) {
                 crate::world::people::league_ruled(w, i, 0);
-            } else {
-                super::club_seat::cleared(w, c);
             }
         }
         Stage::Decided if appeal.is_some_and(|x| x.cut.is_none()) => hear(w, c),
@@ -439,9 +438,10 @@ fn rule(w: &mut World, c: u32, acts: &[u32]) {
     if w.infractions.cases[c as usize].yours && super::yours::plays(w, c) && hard > 0 {
         case::steps_mut(w, c).next = today.add(APPEAL_WINDOW + 1);
         super::club_seat::decided(w, c);
+        super::heard::ruled(w, c);
         return;
     }
-    super::club_seat::told(w, c);
+    super::club_seat::trust(w, c);
     let p = match hard {
         0 => 0.0,
         1 => APPEALS,
@@ -452,6 +452,7 @@ fn rule(w: &mut World, c: u32, acts: &[u32]) {
     } else {
         case::close_out(w, c);
     }
+    super::heard::ruled(w, c);
 }
 
 /// Dollars to the nearest five thousand, in the year's money.
@@ -547,7 +548,7 @@ fn pay(w: &mut World, t: usize, dollars: f64) {
 }
 
 /// The next draft not yet held.
-fn next_draft(w: &World) -> i32 {
+pub(super) fn next_draft(w: &World) -> i32 {
     let (y, m, _) = w.today.parts();
     if m < 4 { y } else { y + 1 }
 }
@@ -624,7 +625,7 @@ fn hear(w: &mut World, c: u32) {
     let x = &mut w.infractions.cases[c as usize];
     x.ruling = format!("{} {words}", x.ruling);
     case::close_out(w, c);
-    super::club_seat::heard(w, c, &words);
+    super::heard::appeal(w, c, &words);
 }
 
 /// What the commissioner eases: the first pick a round later, a coach's

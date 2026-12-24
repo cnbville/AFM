@@ -697,9 +697,9 @@ pub fn members(w: &World) -> Vec<Member> {
             Some(Employer::College(_)) => start_at(w, Date::ymd(since + 1, 1, 10)),
             _ => start_of(w, since),
         };
-        let deal = w.folk.staff.deal(c);
-        let pay = deal.map(|d| d.salary).or(co.contract.map(|k| k.salary));
-        let through = deal.map(|d| d.through).or(co.contract.map(|k| k.through));
+        let deal = crate::world::staff::deals::of(w, c);
+        let pay = deal.map(|d| d.salary);
+        let through = deal.map(|d| d.through);
         // An interview or a friend tells you something before his first day.
         let warm = folk::network::warmth(w, c) as f64;
         let interviewed = w.folk.staff.interviewed.iter().any(|x| x.0 == c);

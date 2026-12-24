@@ -1762,7 +1762,8 @@ pub fn others(w: &World) -> Vec<Other> {
         TeamKey::Hs(_) => crate::world::front_office::school::principal_goals(w).1,
         _ => w.folk.goals.clone(),
     };
-    if let Some(g) = goals.iter().filter(|g| g.season >= w.year - 1).max_by_key(|g| (g.season, g.set_on)) {
+    if let Some(g) = goals.iter().filter(|g| g.season >= w.year - 1 && g.tier == 0).max_by_key(|g| (g.season, g.set_on))
+    {
         let text = upper_first(&g.kind.words(team.level()));
         let text = format!("{text} in {}", g.season);
         let (status, warn) = match g.met {
