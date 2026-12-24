@@ -106,7 +106,8 @@ impl<'a> Ctx<'a> {
             // A junior college player still looking to move up is a
             // recruit on the board, not a transfer.
             transfer: p.cal.portal.is_some()
-                || (p.stage == Stage::College && !crate::world::front_office::college::is_juco_recruit(p)),
+                || (p.stage == Stage::College
+                    && !crate::world::front_office::college::is_juco_recruit(&r.w.programs, p)),
             ix: Alumni::get(r.w),
         }
     }

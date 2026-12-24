@@ -1496,7 +1496,7 @@ fn class_count(w: &World, p: usize) -> Bar {
     // Every commitment and signature in the class, on your board or not.
     let (mut n, mut signed) = (0usize, 0usize);
     for pp in w.people.iter().filter(|pp| pp.class_of == o.sign_year) {
-        match desk::standing(pp, p) {
+        match desk::standing(&w.programs, pp, p) {
             Standing::CommittedHere => n += 1,
             Standing::SignedHere => {
                 n += 1;
