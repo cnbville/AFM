@@ -902,7 +902,7 @@ fn penalties(w: &World, c: &Case) -> Vec<Value> {
                 add(
                     format!(
                         "{} out the first {}",
-                        man.map_or("The head coach".to_string(), &coach),
+                        man.map_or("The head coach".to_string(), coach),
                         noun(games as usize, "game", "games")
                     ),
                     format!("Game day: {who} Practice and talks in between count too."),

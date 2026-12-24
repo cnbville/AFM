@@ -51,10 +51,14 @@ impl Rng {
     }
 }
 
-/// A club's need at a position as the public reads it (its depth chart),
-/// for any club in the league, against the league's line there.
+/// A club's need at a position as the public reads it (its depth chart and
+/// the men it has drafted there tonight), for any club in the league,
+/// against the league's line there.
 pub fn need(w: &World, run: &DraftRun, club: usize, pos: Position) -> f64 {
-    w.nfl.get(club).map_or(0.0, |t| run.need(t, pos))
+    if w.nfl.get(club).is_none() {
+        return 0.0;
+    }
+    run.need_planned(w, club, pos, run.made_at(w, club, pos))
 }
 
 /// The positions a club drafts for.
