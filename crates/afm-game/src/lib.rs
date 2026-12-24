@@ -78,6 +78,7 @@ pub mod lane_views;
 pub mod live_talk;
 pub mod memory;
 pub mod notebook;
+pub mod papers;
 pub mod quick_filter;
 pub mod reads;
 pub mod road;
@@ -101,6 +102,14 @@ pub struct Game {
     pub home: PathBuf,
     /// The save file this career was last saved to or loaded from.
     pub save_path: Option<PathBuf>,
+    /// The save Save may write over without asking, as this career read or
+    /// wrote it (`career_save.rs`).
+    pub ours: Option<files::Seen>,
+    /// Which save your notebook and depth chart plan are beside (`papers.rs`).
+    pub papers: papers::Papers,
+    /// Files read or written whole since the game started, and files that
+    /// wouldn't read (`files::Known`).
+    pub known: files::Known,
     /// A world being built or downloaded beside the game.
     pub job: jobs::Shared,
     /// Live talks: the API key (in memory only), the client, this month's
@@ -152,6 +161,9 @@ impl Game {
             world: None,
             home,
             save_path: None,
+            ours: None,
+            papers: Default::default(),
+            known: Default::default(),
             job: Default::default(),
             ai,
             autosave: Default::default(),
@@ -161,6 +173,25 @@ impl Game {
             forecast: Default::default(),
             gear: None,
         }
+    }
+
+    /// Before a file is opened over the career you have open: two full worlds
+    /// don't fit in memory, so the career goes before the new file is read
+    /// (`load`). If it holds days no save has, the file is read through first,
+    /// and one that won't open leaves the career as it is.
+    pub(crate) fn keep_unless_readable(&mut self, cmd: &str, args: &Value) -> Result<(), String> {
+        let Some(path) = args.get("path").and_then(Value::as_str).map(PathBuf::from) else { return Ok(()) };
+        let career = self.world.as_ref().is_some_and(|w| w.career.is_some());
+        if !matches!(cmd, "open_world" | "load" | "play_on")
+            || !career
+            || !self.autosave.owed()
+            || jobs::handoff_path().is_some_and(|p| p == path)
+        {
+            return Ok(());
+        }
+        self.known.opens(&path).map_err(|e| {
+            format!("Could not open {}: {}. Your career is still open.", path.display(), e.trim_end_matches('.'))
+        })
     }
 
     fn w(&self) -> Result<&World, String> {
@@ -319,14 +350,14 @@ impl Game {
                     ..d
                 }));
                 self.save_path = None;
+                self.ours = None;
                 self.autosave.reset();
                 if let Some(w) = self.world.as_mut() {
                     world_log::on_open(&self.home, w, None);
                     tallies::on_open(&self.home, w, None);
                 }
                 lane_faces::on_open(self);
-                notebook::on_open(&self.home);
-                depth_plan::on_open(&self.home);
+                papers::on_open(self);
                 Ok(json!({ "built": true }))
             }
             // A full world built on this machine, into the library (hours).
@@ -346,6 +377,7 @@ impl Game {
             // stays in the library as its own world (minutes, beside the game).
             "play_on" => {
                 let path = PathBuf::from(args.get("path").and_then(Value::as_str).ok_or("Missing path.")?);
+                self.keep_unless_readable(cmd, args)?;
                 // A played-on world still kept in memory goes first.
                 let _ = jobs::take_handoff(std::path::Path::new(""));
                 let name = jobs::play_on(&self.job, &self.home.join("worlds"), &path)?;
@@ -354,6 +386,7 @@ impl Game {
                 self.autosave.reset();
                 self.world = None;
                 self.save_path = None;
+                self.ours = None;
                 Ok(json!({ "name": name }))
             }
             "online_worlds" => jobs::online(&self.home.join("worlds")),
@@ -372,6 +405,7 @@ impl Game {
             }
             "open_world" | "load" => {
                 let path = args.get("path").and_then(Value::as_str).ok_or("Missing path.")?;
+                self.keep_unless_readable(cmd, args)?;
                 // A world the play-on just wrote is still in memory.
                 let handed = jobs::take_handoff(std::path::Path::new(path));
                 // The last world goes first, with its log's writer (and any
@@ -380,11 +414,14 @@ impl Game {
                 // the career or world you had open was still in memory held
                 // two, 12 GB, which an 8 GB Mac can't give (the save "won't
                 // load"). The screens ask you to close the open career first
-                // (`leaveCareer`), and a file that can't be read leaves no
-                // world open, which they show as the start page.
+                // (`leaveCareer`). Days not saved are kept by reading the
+                // new file through first (above); past that, a file that
+                // can't be read leaves no world open, which the screens show
+                // as the start page.
                 self.autosave.reset();
                 self.world = None;
                 self.save_path = None;
+                self.ours = None;
                 lane_core::links::forget_names();
                 memory::hand_back();
                 let w = match handed {
@@ -392,9 +429,12 @@ impl Game {
                     None => setup::read(path)?,
                 };
                 self.world = Some(w);
+                self.known.read(std::path::Path::new(path));
                 self.save_path = (cmd == "load").then(|| PathBuf::from(path));
                 if cmd == "load" {
                     career_save::on_load(self, std::path::Path::new(path));
+                } else {
+                    papers::on_open(self);
                 }
                 if let Some(w) = self.world.as_mut() {
                     world_log::on_open(&self.home, w, Some(std::path::Path::new(path)));
@@ -406,8 +446,6 @@ impl Game {
                 lane_core::after_days(self.wm()?);
                 memory::hand_back();
                 lane_faces::on_open(self);
-                notebook::on_open(&self.home);
-                depth_plan::on_open(&self.home);
                 Ok(views::status(self.w()?))
             }
             "save" => career_save::save(self, args),

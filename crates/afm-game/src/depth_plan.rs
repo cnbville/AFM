@@ -5,8 +5,7 @@
 //! save file. It is one small file beside the save, `name.afmplan`, the way
 //! the notebook is `name.afmnotes`. Before a career's first save it sits in
 //! `depthplan/unsaved.afmplan` in the game folder and moves beside the save
-//! when you save. A "save as" copies it, a rename and a delete follow the
-//! save, and a new world or a loaded save clears the unsaved one. Every
+//! when you save; how it follows the career from there is `papers.rs`. Every
 //! change is written at once, so a plan is never lost with the days you
 //! didn't save.
 //!
@@ -14,19 +13,21 @@
 //! (every spot's starter, then every spot's second man, then every spot's
 //! third, as the live depth list reads), with a hole where nobody is
 //! planned. A position you haven't touched in that fall has no entry and
-//! follows your chart now (`lane_squadboards/plan.rs`).
+//! follows your chart now (`lane_squadboards/plan.rs`). A fall that has come
+//! stays in the file: an earlier save of the career still has it ahead.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Game;
+use crate::papers::Kind;
 
 /// The file beside a save.
-pub const EXT: &str = "afmplan";
+const EXT: &str = "afmplan";
 const VERSION: u32 = 1;
-const DIR: &str = "depthplan";
+/// How the file follows the career (`papers.rs`).
+pub const KIND: Kind = Kind { ext: EXT, dir: "depthplan", join };
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Plan {
@@ -63,31 +64,9 @@ impl Plan {
     pub fn has_any(&self, fall: i32, positions: &[&str]) -> bool {
         self.years.get(&fall.to_string()).is_some_and(|y| positions.iter().any(|p| y.contains_key(*p)))
     }
-
-    /// Falls that have come (the live chart takes over) are dropped.
-    pub fn prune(&mut self, current_fall: i32) {
-        self.years.retain(|k, _| k.parse::<i32>().is_ok_and(|f| f > current_fall));
-    }
 }
 
 // --- The file ----------------------------------------------------------------------------------
-
-/// The plan beside a save.
-pub fn beside(save: &Path) -> PathBuf {
-    save.with_extension(EXT)
-}
-
-fn unsaved(home: &Path) -> PathBuf {
-    home.join(DIR).join(format!("unsaved.{EXT}"))
-}
-
-/// Where this career's plan is now.
-pub fn path_for(g: &Game) -> PathBuf {
-    match &g.save_path {
-        Some(p) => beside(p),
-        None => unsaved(&g.home),
-    }
-}
 
 /// The plan at a path; none there is an empty one. A file that can't be
 /// read is put aside as `.broken` (never overwritten) and the plan starts
@@ -125,74 +104,25 @@ pub fn write(path: &Path, plan: &Plan) -> Result<(), String> {
     std::fs::rename(&part, path).map_err(|e| format!("Could not write your plan: {e}"))
 }
 
-fn same_file(a: &Path, b: &Path) -> bool {
-    matches!((a.canonicalize(), b.canonicalize()), (Ok(x), Ok(y)) if x == y)
-}
-
-// --- Following the save --------------------------------------------------------------------------
-
-/// A new world or a loaded save: the plan of a career never saved goes.
-pub fn on_open(home: &Path) {
-    let _ = std::fs::remove_file(unsaved(home));
-}
-
-/// After a save to `to`: the plan goes with it. A first save moves the
-/// unsaved one; a "save as" copies the old save's. A save replaced by a
-/// career that has no plan loses the old save's plan with it.
-pub fn on_save(home: &Path, from: Option<&Path>, to: &Path) {
-    let dest = beside(to);
-    let src = match from {
-        None => unsaved(home),
-        Some(f) if f != to => beside(f),
-        _ => return,
-    };
-    if same_file(&src, &dest) {
-        return;
+/// The positions planned in `from` that `into` has no plan for join it; one
+/// planned in both follows the file written last.
+fn join(into: &Path, from: &Path, newer: bool) -> Result<(), String> {
+    let mut plan = read(into);
+    for (fall, positions) in read(from).years {
+        let ours = plan.years.entry(fall).or_default();
+        for (pos, cells) in positions {
+            if newer || !ours.contains_key(&pos) {
+                ours.insert(pos, cells);
+            }
+        }
     }
-    if !src.exists() {
-        let _ = std::fs::remove_file(&dest);
-        return;
-    }
-    let _ = std::fs::remove_file(&dest);
-    if from.is_none() && std::fs::rename(&src, &dest).is_ok() {
-        return;
-    }
-    if std::fs::copy(&src, &dest).is_ok() && from.is_none() {
-        let _ = std::fs::remove_file(&src);
-    }
-}
-
-/// An autosave was written to `to`: the file goes beside it as it stands,
-/// a copy (never a move), from the career's own save or, before its first
-/// save, from the unsaved one.
-pub fn on_autosave(home: &Path, from: Option<&Path>, to: &Path) {
-    let dest = beside(to);
-    let src = from.map_or_else(|| unsaved(home), beside);
-    if same_file(&src, &dest) {
-        return;
-    }
-    if src.exists() {
-        let _ = std::fs::copy(&src, &dest);
-    } else {
-        let _ = std::fs::remove_file(&dest);
-    }
-}
-
-/// A save renamed: its plan too.
-pub fn on_rename(from: &Path, to: &Path) {
-    let (a, b) = (beside(from), beside(to));
-    if a.exists() && a != b {
-        let _ = std::fs::rename(a, b);
-    }
-}
-
-/// A save deleted: its plan too.
-pub fn on_delete(save: &Path) {
-    let _ = std::fs::remove_file(beside(save));
+    plan.years.retain(|_, y| !y.is_empty());
+    write(into, &plan)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     use super::*;
@@ -226,9 +156,7 @@ mod tests {
         let mut b = back;
         b.clear(2028, &["QB", "RB"]);
         assert!(b.get(2028, "QB").is_none() && !b.years.contains_key("2028"));
-        // A fall that has come is dropped.
-        b.prune(2029);
-        assert!(b.years.is_empty());
+        b.clear(2029, &["QB"]);
         write(&p, &b).unwrap();
         assert!(!p.exists(), "an empty plan leaves no file");
     }
@@ -243,35 +171,20 @@ mod tests {
     }
 
     #[test]
-    fn the_plan_follows_the_save() {
+    fn a_second_plan_joins_and_the_last_written_wins() {
         let d = temp();
-        let mut plan = Plan::default();
-        plan.set(2028, "QB", vec![Some(5)]);
-        // An unsaved career keeps it in the game folder.
-        write(&unsaved(&d), &plan).unwrap();
-        let save = d.join("saves").join("one.afmsave");
-        std::fs::create_dir_all(save.parent().unwrap()).unwrap();
-        std::fs::write(&save, "save").unwrap();
-        // The first save moves it beside the save.
-        on_save(&d, None, &save);
-        assert!(beside(&save).exists() && !unsaved(&d).exists());
-        // A save as copies it; the copy does not follow later changes.
-        let two = d.join("saves").join("two.afmsave");
-        std::fs::write(&two, "save").unwrap();
-        on_save(&d, Some(&save), &two);
-        assert!(beside(&two).exists() && beside(&save).exists());
-        // Rename and delete follow the save.
-        let three = d.join("saves").join("three.afmsave");
-        on_rename(&two, &three);
-        assert!(beside(&three).exists() && !beside(&two).exists());
-        on_delete(&three);
-        assert!(!beside(&three).exists());
-        // A save over a career with no plan loses the old save's plan.
-        on_save(&d, None, &save);
-        assert!(!beside(&save).exists());
-        // Opening another career clears the unsaved one.
-        write(&unsaved(&d), &plan).unwrap();
-        on_open(&d);
-        assert!(!unsaved(&d).exists());
+        let (a, b) = (d.join("a.afmplan"), d.join("b.afmplan"));
+        let (mut one, mut two) = (Plan::default(), Plan::default());
+        one.set(2028, "QB", vec![Some(1)]);
+        two.set(2028, "QB", vec![Some(2)]);
+        two.set(2029, "RB", vec![Some(3)]);
+        write(&b, &two).unwrap();
+        for (newer, qb) in [(false, 1), (true, 2)] {
+            write(&a, &one).unwrap();
+            join(&a, &b, newer).unwrap();
+            assert_eq!(read(&a).get(2028, "QB"), Some(&vec![Some(qb)]));
+            assert_eq!(read(&a).get(2029, "RB"), Some(&vec![Some(3)]));
+        }
+        let _ = std::fs::remove_dir_all(d);
     }
 }

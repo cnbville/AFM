@@ -511,10 +511,9 @@ fn draft(w: &World, i: usize, road: Road, f: &mut Vec<Factor>) {
         _ => -UNDRAFTED_BY,
     };
     let words = if road == Road::Deciding {
-        let dy = crate::world::scouting::public::draft_year(w);
         format!(
             "the scouts' word on you is {word}: you could leave for the NFL, and you have until {} to decide",
-            date_words(YearDates::new(dy - 1).declare_deadline)
+            date_words(crate::world::scouting::public::Window::of(w).decides_by(w, i))
         )
     } else {
         format!("the scouts' word on you is {word}")
@@ -557,7 +556,10 @@ fn deal(w: &World, i: usize, f: &mut Vec<Factor>) {
     let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return };
     let y = w.year;
     let hit = k.cap_hit(y);
-    if hit > 0.0 && k.dead_if_cut(y, w.today, crate::world::pro::after_june1(w, w.today)).0 >= DEAD_SHARE * hit {
+    if hit > 0.0
+        && crate::world::pro::release::if_cut(w, i, w.today, crate::world::pro::after_june1(w, w.today))
+            .is_some_and(|x| x.now >= DEAD_SHARE * hit)
+    {
         push(f, Part::Cost, DEAD_BY, "cutting you would leave the club most of your cap number as dead money");
     }
     if k.last_year() <= y

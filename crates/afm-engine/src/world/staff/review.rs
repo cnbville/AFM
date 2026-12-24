@@ -80,12 +80,20 @@ pub const HS_SHIFT: f64 = 1.0;
 /// Wikipedia's season pages against CFBD's team counts): the FCS 6.0% a
 /// season, Division II 3.8%, the NAIA 2.1%, Division III 1.2%. Junior
 /// colleges have no real table and take the NAIA's (proposed, not
-/// confirmed).
+/// confirmed). Measured again on seed 829 once the review stopped reading
+/// six wins as a bowl below the FBS (a review's chance on average 5.98%,
+/// 3.63%, 1.82% and 0.58%): the sizes hold.
 pub const FCS_SHARE: f64 = 0.85;
 pub const D2_SHARE: f64 = 0.42;
 pub const NAIA_SHARE: f64 = 0.2;
 pub const D3_SHARE: f64 = 0.06;
 pub const JUCO_SHARE: f64 = NAIA_SHARE;
+/// The same readiness on the season's own Sundays (`staff::in_season_firings`),
+/// sized on the same table's in-season shares: the FCS 1.3% a season,
+/// Division II 0.8%, the NAIA 0.4%, Division III 0.7% (proposed, not
+/// confirmed).
+pub const FCS_IN_SEASON: f64 = 0.22;
+pub const SMALL_IN_SEASON: f64 = 0.1;
 /// The athletic director's read error: heat per share of a season he
 /// misreads (his judgement's 0.02-0.1 of a season; proposed, not confirmed).
 pub const ERROR_HEAT: f64 = 2.0;
@@ -266,14 +274,28 @@ fn worths_before(w: &World, level: Level, year: i32) -> [Option<f64>; bar::RUNG_
     last.map_or([None; bar::RUNG_COUNT], |y| w.bars.worths(level, y))
 }
 
-/// What a college season has reached by the review after the regular
-/// season: a bowl once it is eligible (six wins and no losing record), and
-/// whatever its title games and playoff have shown so far.
-pub fn reached_college_so_far(s: &ProgramSeason) -> Vec<Rung> {
+/// What a season at a college level has reached by the review after the
+/// regular season, by what is won there. In the FBS, whose picks come later,
+/// a bowl once it is eligible (six wins and no losing record). Below it no
+/// record earns a bowl: the postseason is the division's own playoff, and
+/// `picked` says the team is in its field, its first round still to play or
+/// a bye in it. Everywhere, whatever its title games and playoff have shown
+/// so far.
+pub fn reached_college_so_far(s: &ProgramSeason, division: Division, picked: bool) -> Vec<Rung> {
     let mut out = bar::reached_college(s);
     let wins = s.wins + s.vacated;
-    if !out.contains(&Rung::Bowl) && wins >= 6 && wins >= s.losses {
+    let eligible = division == Division::FBS && wins >= crate::world::folk::standing::BOWL_WINS && wins >= s.losses;
+    if eligible && !out.contains(&Rung::Bowl) {
         out.push(Rung::Bowl);
+    }
+    if picked {
+        // As the season's book will have it once the first game is played
+        // (`Post::played`).
+        for r in [Rung::Bowl, Rung::Playoffs] {
+            if !out.contains(&r) {
+                out.push(r);
+            }
+        }
     }
     out
 }
@@ -289,14 +311,17 @@ pub(crate) fn college(w: &World, c: usize, p: usize, job: Job, push: f64, error:
     let Some(s) = prog.seasons.last().filter(|s| s.year == year) else {
         return Read { season_no, ..Read::default() };
     };
-    let level = Level::College(s.division.unwrap_or(prog.division));
+    let division = s.division.unwrap_or(prog.division);
+    let level = Level::College(division);
     let worths = worths_before(w, level, year);
     // The season he answers for: a stand-in's games count as his roster
     // should have done in them (`led`).
     let e = Employer::College(p);
     let (wins, losses) = led::judged(w, e, year, c, s.wins, s.losses);
     let s = &ProgramSeason { wins, losses, ..s.clone() };
-    let reached = reached_college_so_far(s);
+    let season = w.college.as_ref().filter(|cs| cs.year == year);
+    let picked = season.is_some_and(|cs| cs.brackets.iter().any(|b| b.seed.contains_key(&p)));
+    let reached = reached_college_so_far(s, division, picked);
     // A postseason a ruling closed isn't his to answer for.
     let mark = if s.post.closed {
         bar::closed_mark(w, level, year, &reached, &worths, (s.wins + s.vacated, s.losses))
@@ -307,15 +332,26 @@ pub(crate) fn college(w: &World, c: usize, p: usize, job: Job, push: f64, error:
     let (heat, covered) = heat_of(standing, mark);
     let mut r = Read { mark, bar: standing.bar, bank: standing.bank, heat, covered, season_no, ..Read::default() };
     r.legacy = legacy(w, Team::College(p), c, year);
-    // The big games: the regular season against teams in the AP poll the
-    // week of the game, and the rivalry game (the last one played).
-    if let Some(cs) = w.college.as_ref().filter(|cs| cs.year == year) {
+    // The big games: the regular season against teams ranked the week of the
+    // game, in the AP poll or below the FBS in the division's own ranking,
+    // and the rivalry game (the last one played).
+    if let Some(cs) = season {
         let ranked = |d: crate::calendar::Date, t: usize| {
-            cs.polls
-                .iter()
-                .filter(|q| matches!(q.kind, PollKind::Ap | PollKind::ApPreseason) && q.date < d)
-                .max_by_key(|q| q.date)
-                .is_some_and(|q| q.top.iter().take(25).any(|&x| x == t))
+            let top = match division {
+                Division::FBS => cs
+                    .polls
+                    .iter()
+                    .filter(|q| matches!(q.kind, PollKind::Ap | PollKind::ApPreseason) && q.date < d)
+                    .max_by_key(|q| q.date)
+                    .map(|q| &q.top),
+                _ => cs
+                    .division_polls
+                    .iter()
+                    .filter(|q| q.division == division && q.date < d)
+                    .max_by_key(|q| q.date)
+                    .map(|q| &q.top),
+            };
+            top.is_some_and(|v| v.iter().take(25).any(|&x| x == t))
         };
         let (mut rw, mut rl, mut rival, mut rival_day) = (0, 0, None, None);
         let (mut close, mut blowouts, mut losses) = (0, 0, 0);
@@ -374,7 +410,16 @@ pub(crate) fn college(w: &World, c: usize, p: usize, job: Job, push: f64, error:
     r
 }
 
-/// A college level's share of the FBS's chance.
+/// A college level's share of the FBS's chance during the season.
+pub(crate) fn in_season_share(d: Division) -> f64 {
+    match d {
+        Division::FBS => 1.0,
+        Division::FCS => FCS_IN_SEASON,
+        _ => SMALL_IN_SEASON,
+    }
+}
+
+/// A college level's share of the FBS's chance after the season.
 pub(crate) fn level_share(d: Division) -> f64 {
     match d {
         Division::FBS => 1.0,

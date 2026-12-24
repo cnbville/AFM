@@ -152,6 +152,24 @@ pub fn goal(level: Level, r: Rung, games: f64) -> GoalKind {
     }
 }
 
+/// A goal as `team` plays for it: "the postseason" at a college below the
+/// FBS is its division's playoff, since only the FBS plays bowls.
+pub fn at_level(w: &World, team: Team, g: GoalKind) -> GoalKind {
+    match (g, team) {
+        (GoalKind::Postseason, Team::College(_)) if !team.plays_bowls(w) => GoalKind::Reach(Rung::Playoffs),
+        _ => g,
+    }
+}
+
+/// Goals set before the bar asked them by level said "go to a bowl" at every
+/// college: a file that holds one gets the goal its team plays for.
+pub(crate) fn after_load(w: &mut World) {
+    let Some(team) = Team::run(w) else { return };
+    for k in 0..w.folk.goals.len() {
+        w.folk.goals[k].kind = at_level(w, team, w.folk.goals[k].kind);
+    }
+}
+
 /// The milestone a goal asks for, if it is one.
 pub fn rung(team: Team, g: GoalKind) -> Option<Rung> {
     use crate::calendar::Level as L;
@@ -168,7 +186,7 @@ pub fn rung(team: Team, g: GoalKind) -> Option<Rung> {
 
 /// How rare a milestone goal is for a season, to weigh one against another.
 pub fn worth(w: &World, team: Team, g: GoalKind, season: i32) -> Option<f64> {
-    let r = rung(team, g)?;
+    let r = rung(team, at_level(w, team, g))?;
     bar::at(w, team).and_then(|(level, _)| bar::ahead(w, level, season)[r.index()])
 }
 
@@ -272,7 +290,7 @@ fn done(w: &World, team: Team, g: GoalKind) -> Option<(usize, usize)> {
     }
     let hit = |s: &(u32, Vec<Rung>)| match g {
         GoalKind::Wins(n) => s.0 >= u32::from(n),
-        _ => rung(team, g).is_some_and(|r| s.1.contains(&r)),
+        _ => rung(team, at_level(w, team, g)).is_some_and(|r| s.1.contains(&r)),
     };
     Some((seasons.iter().filter(|s| hit(s)).count(), seasons.len()))
 }

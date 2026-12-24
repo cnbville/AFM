@@ -17,10 +17,11 @@
 
 use super::Team;
 use super::boss::{self, GoalKind, Pace};
-use super::facts;
+use super::{bar_goals, facts};
 use crate::calendar::{Date, YearDates, day_text};
 use crate::world::World;
 use crate::world::bar::{self, Rung};
+use crate::world::schedule::field_day;
 use crate::world::scoreboard::{Reading, Scale};
 use crate::world::storylines::team_key;
 
@@ -55,6 +56,7 @@ fn window(w: &World, team: Team, season: i32) -> Option<(Date, Date)> {
 /// The goal as it stands on today's world. On and after the review day the
 /// reading is final: it is what the review judged.
 pub fn of(w: &World, team: Team, k: GoalKind, season: i32) -> Reading {
+    let k = bar_goals::at_level(w, team, k);
     let mut r = read(w, team, k, season);
     // A playoff milestone still being played for stays open past the review
     // (an owner reviews on Black Monday, an AD in the first week of January):
@@ -280,6 +282,20 @@ fn postseason(w: &World, team: Team, season: i32) -> Reading {
     r
 }
 
+/// Where a college below the FBS stands for its division's playoff by the
+/// latest weekly ranking: in the field if it were picked today, at its edge,
+/// and its place in words. None in the FBS and before the first ranking.
+fn field_today(w: &World, team: Team, season: i32) -> Option<(bool, bool, String)> {
+    let Team::College(p) = team else { return None };
+    let poll = crate::world::college::division_poll_of(college_of(w, season)?, w.programs[p].division)?;
+    let name = poll.division.name();
+    let place = match poll.top.iter().position(|&t| t == p) {
+        Some(k) => format!("{} in the {name} ranking", super::persona::review::ordinal(k + 1)),
+        None => format!("outside the {name} top {}", poll.top.len()),
+    };
+    Some((poll.field.contains(&p), poll.edge.contains(&p), place))
+}
+
 /// Your high school state's bracket is out.
 fn hs_field_set(w: &World, h: usize) -> bool {
     let state = w.high_schools[h].state;
@@ -466,7 +482,10 @@ pub fn reached(w: &World, team: Team, season: i32) -> (Vec<Rung>, bool) {
                     .filter(|g| post(g.kind))
                     .any(|g| g.played.as_ref().is_some_and(|x| x.home_won != (g.home == p)));
                 let to_play = mine().any(|g| g.played.is_none());
-                let selected = w.today > on_dates(w, season, |y| y.selection_day);
+                // Below the FBS its division's field is picked weeks before;
+                // the Celebration Bowl's teams wait for selection day.
+                let division = cs.confs.get(p).map_or(w.programs[p].division, |c| c.0);
+                let selected = w.today > on_dates(w, season, |y| field_day(division, y)) && !w.awaiting_pick(p);
                 let over = cs.finished || r.national_title || (selected && !to_play && (!picked || lost_out));
                 (out, over)
             }
@@ -548,6 +567,14 @@ fn reach(w: &World, team: Team, season: i32, x: Rung) -> Reading {
         r.heading = true;
         r.close = true;
         r.now = format!("{wn}-{l} · still in the playoffs");
+    } else if x == Rung::Playoffs
+        && let Some((in_it, edge, place)) = field_today(w, team, season)
+    {
+        // Below the FBS the division's own ranking says who is in.
+        r.heading = in_it;
+        r.close = edge;
+        let word = if in_it { "in the field today" } else { "out of the field today" };
+        r.now = format!("{wn}-{l} · {place}, {word}");
     } else {
         let wins = bar::at(w, team).and_then(|(level, _)| {
             let worth = bar::ahead(w, level, season)[x.index()]?;
@@ -777,7 +804,7 @@ fn measure(w: &World, team: Team, season: i32, u: &super::usage::Usage, ahead: b
     let mut r = match u.what {
         _ if ahead => Reading { now: format!("The {season} season hasn't started"), ..Reading::default() },
         What::Wins if !u.most => wins(w, team, season, u.n.round().max(0.0) as u32),
-        What::Postseason => postseason(w, team, season),
+        What::Postseason => read(w, team, bar_goals::at_level(w, team, GoalKind::Postseason), season),
         What::Title => title(w, team, season),
         _ => {
             let v = super::terms::value(w, super::terms::Who::Team(team), u, season);
