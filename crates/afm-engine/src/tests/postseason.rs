@@ -4,15 +4,14 @@
 //! end, the review meeting, the résumé after the turn of the year).
 
 use super::legacy::you;
-use crate::calendar::{Date, YearDates};
+use crate::calendar::{Date, Level, Moment, YearDates};
 use crate::world::college::{self, Poll, PollKind};
 use crate::world::data::Division;
 use crate::world::folk::{Team, boss};
-use crate::world::legacy::Played as LegacyGame;
+use crate::world::nfl_year::{NflSeason, PlayedRound};
 use crate::world::postseason::{Slot, Stage, last_day};
 use crate::world::schedule::{Game, GameKind, Played};
-use crate::world::seat::Job;
-use crate::world::stories::TeamKey;
+use crate::world::seat::{Job, SeatGame};
 use crate::world::yours::{self, Weight};
 use crate::world::{World, WorldOptions};
 
@@ -236,25 +235,17 @@ fn last_seasons_resume_reads_last_seasons_games_and_polls() {
     seated(&mut w, me);
     let (good, bad) = (seed(&w, 2), seed(&w, 12));
     let day = Date::ymd(2026, 10, 10);
-    let top: Vec<usize> = vec![me, good, bad];
-    w.college.as_mut().unwrap().polls =
-        vec![Poll { date: day.add(-6), kind: PollKind::Ap, top, points: Vec::new(), firsts: Vec::new() }];
-    for (k, (opp, us)) in [(good, 30u8), (bad, 10)].into_iter().enumerate() {
-        w.legacy.games.push(LegacyGame {
-            season: 2026,
-            date: day.add(7 * k as i32),
-            team: TeamKey::College(me as u32),
-            opp: TeamKey::College(opp as u32),
-            coach: None,
-            us,
-            them: 20,
-            post: false,
-            title: false,
-            conf: true,
-            rivalry: false,
-            playoff: false,
-        });
+    let poll = |date, kind| Poll { date, kind, top: vec![me, good, bad], points: Vec::new(), firsts: Vec::new() };
+    let committee = Date::ymd(2026, 11, 3);
+    let cs = w.college.as_mut().unwrap();
+    cs.polls = vec![poll(day.add(-6), PollKind::Ap), poll(committee, PollKind::Cfp)];
+    // The team's games, none of them coached by you (a January hire).
+    for (k, (opp, us)) in [(good, 30u32), (bad, 10)].into_iter().enumerate() {
+        let mut g = Game::new(day.add(7 * k as i32), me, opp, Division::FBS, GameKind::Regular);
+        g.played = Some(Played { score: [us, 20], home_won: us > 20, ..Played::default() });
+        cs.games.push(g);
     }
+    assert!(w.legacy.games.is_empty());
     let read = |w: &World| {
         let r = crate::world::legacy::college::resume(w, me);
         (r.season, r.quality_wins, r.bad_losses)
@@ -262,6 +253,8 @@ fn last_seasons_resume_reads_last_seasons_games_and_polls() {
     w.today = Date::ymd(2026, 12, 20);
     let before = read(&w);
     assert_eq!(before, (2026, 1, 0), "a win over a ranked team; a loss to one isn't bad");
+    let ranks = |w: &World| crate::world::legacy::college::resume(w, me).ranks;
+    assert_eq!(ranks(&w), [(committee, 1)], "No. 1 in the committee's ranking");
     // The year turns: the table is empty, the season's own is kept.
     let mut kept = w.college.take().unwrap();
     w.prev_polls = kept.polls.clone();
@@ -272,6 +265,7 @@ fn last_seasons_resume_reads_last_seasons_games_and_polls() {
     w.college = Some(college::new_season(&w));
     w.today = Date::ymd(2027, 2, 1);
     assert_eq!(read(&w), before);
+    assert_eq!(ranks(&w), [(committee, 1)]);
     assert_eq!(w.playoff_trees(Division::FBS, true).len(), 1, "last season's bracket is kept");
 }
 
@@ -287,4 +281,41 @@ fn a_bowl_team_waits_until_the_picks_are_made() {
     assert!(!six.is_empty() && six.iter().all(|&t| w.awaiting_pick(t) && w.college_season_open(t)));
     college::selection_day(&mut w);
     assert!(six.iter().all(|&t| !w.awaiting_pick(t)));
+}
+
+#[test]
+fn a_game_at_a_neutral_site_reads_neutral_for_both_sides() {
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, ..Default::default() });
+    let day = Date::ymd(2027, 2, 14);
+    let at = Moment::at(day, 18, 30);
+    let bowl = PlayedRound { round: 4, home: 0, away: 1, at, score: None, home_won: true };
+    w.nfl_season = Some(NflSeason { year: 2026, playoffs: vec![bowl], ..Default::default() });
+    let game = |level, teams, neutral| SeatGame {
+        date: day,
+        level,
+        teams,
+        names: ["Home".into(), "Away".into()],
+        stats: Default::default(),
+        replay: Vec::new(),
+        marks: Vec::new(),
+        gone: Vec::new(),
+        spread: None,
+        neutral,
+        talks: Default::default(),
+        whistle: None,
+        mine: None,
+        hurt: Vec::new(),
+        rested: Vec::new(),
+    };
+    // The Super Bowl, read from the season even with no flag kept.
+    let sb = game(Level::Nfl, [0, 1], false);
+    for side in 0..2 {
+        assert_eq!(w.game_setting(&sb, side), "in the Super Bowl at SoFi Stadium, Inglewood");
+    }
+    assert_eq!(w.game_line(&sb), "Away 0 vs Home 0");
+    // A title game elsewhere, by the flag kept with it.
+    let title = game(Level::HighSchool, [0, 1], true);
+    assert_eq!(w.game_setting(&title, 1), "at a neutral site");
+    let home = game(Level::HighSchool, [0, 1], false);
+    assert_eq!((w.game_setting(&home, 0), w.game_setting(&home, 1)), ("at home".into(), "on the road".into()));
 }

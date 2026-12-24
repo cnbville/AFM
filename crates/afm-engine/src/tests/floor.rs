@@ -404,7 +404,7 @@ fn a_man_never_asks_about_his_coach_in_front_of_him() {
     // a coach you took over ask about the staff as a whole, never about one
     // coach by name with him standing there.
     let (sid, room) = team_meeting(&mut w);
-    assert!(crowd::staff(&room).any(|x| x == c), "your receivers coach stands along the wall");
+    assert!(crowd::staff(&room).any(|x| x == Them::Coach(c)), "your receivers coach stands along the wall");
     store::begin(&mut w, sid, room.clone());
     let shared = floor::shared(&w, &room);
     assert!(!shared.iter().any(|q| matches!(q.on, On::Holdover(_))), "{shared:?}");
@@ -437,7 +437,7 @@ fn a_man_never_asks_about_his_coach_in_front_of_him() {
     let sid = crowd::start_position_room(&mut w, wr).expect("the receivers' room");
     let s = w.folk.scenes.iter().find(|x| x.id == sid).unwrap().clone();
     let room = group::room(&w, &s).expect("a room");
-    assert!(crowd::staff(&room).any(|x| x == c), "your receivers coach at the board");
+    assert!(crowd::staff(&room).any(|x| x == Them::Coach(c)), "your receivers coach at the board");
     let shared = floor::shared(&w, &room);
     assert!(!shared.iter().any(|q| q.on == On::Holdover(c) || q.on == On::WholeStaff), "{shared:?}");
 }

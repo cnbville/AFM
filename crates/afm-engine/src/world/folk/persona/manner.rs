@@ -516,7 +516,10 @@ pub fn wants(w: &World, him: Them) -> Wants {
             if head || co.age >= 50 { 1.0 } else { (co.age as f32 - 30.0).max(0.0) / 25.0 }
         }),
         Them::Kin(..) => 0.6,
-        _ => 0.7,
+        _ => super::assistant::of(w, him).map_or(0.7, |a| {
+            let age = a.age_on(w.today) as f32;
+            if age >= 50.0 { 1.0 } else { (age - 30.0).max(0.0) / 25.0 }
+        }),
     };
     Wants {
         hard: (0.3 * zz(m.temper) + 0.3 * zz(m.ambition) - 0.25 * zz(m.warmth)).clamp(-1.0, 1.0),

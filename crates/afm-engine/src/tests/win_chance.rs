@@ -434,6 +434,7 @@ fn your_games_keep_the_names_of_players_who_leave() {
         marks: Vec::new(),
         gone: Vec::new(),
         spread: None,
+        neutral: false,
         talks: Default::default(),
         whistle: None,
         mine: None,

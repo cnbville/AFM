@@ -136,15 +136,7 @@ impl WeekPlan {
 
     /// The lean of a personnel group, on the log of its weight.
     pub(super) fn group(&self, p: Personnel) -> f64 {
-        self.heavy
-            * match p.base() {
-                Personnel::P10 => -1.0,
-                Personnel::P12 => 1.0,
-                Personnel::P13 => 1.5,
-                Personnel::P21 => 0.5,
-                Personnel::P22 => 1.3,
-                _ => 0.0,
-            }
+        self.heavy * super::groups::blockers(p)
     }
 
     /// The plan in words, the biggest changes first: nothing for a week

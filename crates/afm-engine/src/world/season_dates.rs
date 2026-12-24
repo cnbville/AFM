@@ -81,7 +81,7 @@ pub(super) const GROUP: Habits = Habits {
 };
 /// The FCS.
 pub(super) const FCS: Habits = Habits {
-    road: [1.6, 1.2, 2.0],
+    road: [1.8, 1.2, 2.0],
     home: [0.6, 0.5, 3.0],
     open_away: 0.0,
     first_two_away: 0.0,
@@ -107,7 +107,9 @@ pub(super) const SMALL: Habits = Habits {
     other_fourth: 0.0,
     other_late: 0.8,
     other_end: 0.3,
-    open_early: [3.0, 0.5, 0.3, 0.0],
+    // With a week to spare, one Division II team in two to one in four
+    // opens a week late (2024: 51%, 2025: 29%, 2026: 26%).
+    open_early: [-0.2, 0.5, 0.3, 0.0],
     open_twice: 2.0,
 };
 /// Division III.
@@ -128,6 +130,9 @@ pub(super) const D3: Habits = Habits {
 
 /// A school's season as the dates see it.
 pub(super) struct Side {
+    /// The first week it can play (0 is the Saturday before Labor Day
+    /// weekend); a Week 0 game before it keeps its date.
+    pub first: usize,
     /// The last week it can play.
     pub last: usize,
     pub habits: &'static Habits,
@@ -166,14 +171,16 @@ impl Dates<'_> {
     /// A school's season in points: the fewer, the more it looks like a
     /// real one.
     fn season(&self, p: usize) -> f32 {
-        let (h, last) = (self.sides[p].habits, self.sides[p].last);
+        let (h, first, last) = (self.sides[p].habits, self.sides[p].first, self.sides[p].last);
         let mut points = 0.0;
         // The runs, whatever open weeks they have in them.
         let (mut run, mut of) = (0usize, Spot::Open);
         let (mut n, mut home_early, mut tail) = (0usize, 0, [Spot::Open; 2]);
         let mut open_before = false;
-        for wk in 0..=last {
-            let Some(k) = self.at(p, wk) else {
+        for at in 0..=last {
+            // Its own season's week: 1 is the first it can play.
+            let wk = (at + 1).saturating_sub(first);
+            let Some(k) = self.at(p, at) else {
                 if wk > 0 && n > 0 || wk == 1 {
                     points += h.open_early.get(wk - 1).copied().unwrap_or(0.0);
                     if open_before {
@@ -217,7 +224,7 @@ impl Dates<'_> {
                     if wk == 0 { 0.0 } else { h.league_early.get(wk - 1).copied().unwrap_or(0.0) }
                 } else if wk == 4 {
                     h.other_fourth
-                } else if wk + 3 > last {
+                } else if at + 3 > last {
                     h.other_end
                 } else if wk > 4 {
                     h.other_late
@@ -249,7 +256,7 @@ impl Dates<'_> {
                 return false;
             }
             for p in [g.home, g.away] {
-                if other > self.sides[p].last {
+                if other > self.sides[p].last || other < self.sides[p].first {
                     return false;
                 }
                 if let Some(j) = self.at(p, other)
@@ -292,6 +299,7 @@ pub(super) fn deal(games: &mut [Fixture], sides: &[Side], weeks: usize, seed: u6
     if free.is_empty() {
         return;
     }
+    let open = sides.iter().map(|s| s.first).min().unwrap_or(0);
     let mut d = Dates { games, sides, weeks, grid, now: vec![0.0; sides.len()] };
     for p in 0..sides.len() {
         d.now[p] = d.season(p);
@@ -310,7 +318,7 @@ pub(super) fn deal(games: &mut [Fixture], sides: &[Side], weeks: usize, seed: u6
     for t in 0..tries {
         let k = free[(next() % free.len() as u64) as usize];
         let from = d.games[k].week;
-        let to = 1 + (next() % (weeks as u64 - 1)) as usize;
+        let to = open + (next() % (weeks - open) as u64) as usize;
         let dice = ((next() >> 40) as f32 + 0.5) / (1u64 << 24) as f32;
         if to == from || !d.chain(k, to, &mut chain) {
             continue;
