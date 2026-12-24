@@ -119,7 +119,7 @@ fn open_to(w: &World, team: Team, r: Rung, season: i32) -> bool {
     let alone = prog.conference.contains("Independent");
     match r {
         Rung::Bowl => prog.division == Division::FBS,
-        Rung::TitleGame => !alone && crate::calendar::rules::conference_rules(&prog.conference, season).1,
+        Rung::TitleGame => !alone && crate::world::league_rules::has_title_game(&prog.conference, season),
         Rung::ConferenceTitle => !alone,
         _ => true,
     }
