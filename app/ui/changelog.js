@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1240", date: "24 Dec", title: "Pro scouts grade the street, and the club's film passes to the new coach and 59 more",
+    notes: [
+      "Quarterbacks no longer force the ball to your star on a sideline route when a two-deep zone has it covered. They read out the play instead.",
+      "Against Cover 2, passers throw fewer long balls into the safety and take more of what the defense gives them.",
+      "Your best receiver is still the first look when a corner has him one on one.",
+      "A sharp quarterback spots the look more often than a poor one.",
+      "Your June camp now fills up by your name: the bigger you get, the more kids come, and from further away. Look for the unknown kid who shows up and runs.",
+      "Any high school kid can sign up for your camp, not only the recruits on your board nearby.",
+    ],
+  },
+  {
     v: "0.2.1176", date: "23 Dec", title: "Ground's calls go to your coordinator until your first winter and 1 more",
     notes: [
       "Defenses now adjust when you keep running on them. Pound the ball and a safety walks down into the box, which leaves grass behind him to throw into.",
