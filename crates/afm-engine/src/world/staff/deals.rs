@@ -233,26 +233,29 @@ pub(crate) fn terms(w: &World, c: usize, e: Employer, role: Role, years: i32) ->
     }
 }
 
-/// The raise a multi-year deal at an FBS school carries each year. Coaches'
+/// The raise a deal at a power conference school carries each year. Those
 /// deals are written with a step up every season (Mike Locksley's at
-/// Maryland climbed $300,000 a year from $5.5M), smaller than the market's
-/// growth, so a man deep in a long deal still falls a little behind it.
-/// Proposed, not confirmed: sized so power staffs cost what their schools'
-/// pay line says (PR 1513 took away a raise that followed the whole market).
-const YEARLY_STEP: f64 = 1.025;
+/// Maryland climbed $300,000 a year from $5.5M), a little smaller than the
+/// market's growth, so a man deep in a long deal falls a little behind it.
+/// Group of 5 deals stay flat: their staffs already cost what their schools'
+/// pay line says. Proposed, not confirmed: sized so power staffs cost it
+/// too (they ran 10 to 13% under it once PR 1513 took away a raise that
+/// followed the whole market).
+const YEARLY_STEP: f64 = 1.035;
 
-/// Each 1 July, before the books open: every coach at an FBS school past
-/// his first season there gets his deal's yearly step.
+/// Each 1 July, before the books open: every coach at a power conference
+/// school past his first season there gets his deal's yearly step.
 pub(crate) fn step_up(w: &mut World) {
     let year = w.year;
     for c in 0..w.coaches.len() {
-        let co = &mut w.coaches[c];
-        let Some(Employer::College(p)) = co.job.filter(|j| j.first_season() < year).map(|j| j.employer) else {
+        let Some(Employer::College(p)) = w.coaches[c].job.filter(|j| j.first_season() < year).map(|j| j.employer)
+        else {
             continue;
         };
-        if w.programs[p].division != Division::FBS {
+        if !power(w, p) {
             continue;
         }
+        let co = &mut w.coaches[c];
         if let Some(k) = co.contract.as_mut().filter(|k| k.through >= year) {
             k.salary = (k.salary * YEARLY_STEP).round();
         }
