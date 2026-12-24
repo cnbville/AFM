@@ -397,13 +397,17 @@ pub(crate) fn offer_pay(w: &World, h: usize) -> f64 {
 /// about a teacher's pay and a few thousand more, not a head coach's. Before,
 /// every high school job paid one line, $50K to $160K by the school's
 /// prestige, so a coordinator at a strong school read like a big Texas head
-/// coach. In 2024 dollars, as the college lines are (`staff::salary`). The
-/// shares are proposed, not confirmed.
+/// coach. In that year's dollars, as the college lines are (`staff::salary`):
+/// from 2024 on a head coach makes what his offer read, and before it the
+/// line keeps its 2024 distance to the college lines, so a man on the ladder
+/// weighs the two alike in every year. The shares are proposed, not
+/// confirmed.
 pub(crate) fn coach_pay(w: &World, h: usize, role: crate::world::coach::Role) -> f64 {
     use crate::world::coach::Role;
     let raise = 1.03f64.powi(w.year - 2024);
+    let index = if w.year >= 2024 { raise } else { crate::world::staff::pay::year_index(w.year) };
     let share = match role {
-        Role::HeadCoach => return offer_pay(w, h) / raise,
+        Role::HeadCoach => return offer_pay(w, h) / raise * index,
         Role::OffensiveCoordinator | Role::DefensiveCoordinator => 0.65,
         Role::PositionCoach(_) => 0.5,
     };
@@ -411,7 +415,7 @@ pub(crate) fn coach_pay(w: &World, h: usize, role: crate::world::coach::Role) ->
     let code = w.states.get(school.state).map_or(String::new(), |s| s.code.to_string());
     let pay = TEACHER_PAY.iter().find(|x| x.0 == code).map_or(62.0, |x| x.1) * 1000.0;
     let size = (school.enrollment as f64 / 2000.0).min(1.2);
-    pay + share * stipend_base(&code) * (0.55 + 0.6 * size) * (1.0 + 0.4 * school.prestige)
+    (pay + share * stipend_base(&code) * (0.55 + 0.6 * size) * (1.0 + 0.4 * school.prestige)) * index
 }
 
 fn draw_name(w: &World, rng: &mut Rng, h: usize, age: u32) -> String {
