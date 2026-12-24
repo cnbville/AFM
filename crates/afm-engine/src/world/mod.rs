@@ -352,6 +352,9 @@ pub struct Person {
     /// he was 14, and in a file from before it. What he knows of its
     /// playbook reads it (`playbook::school_years`).
     pub hs_since: i16,
+    /// His other sports in high school, the winter's and the spring's: the
+    /// one decision every reader uses (`training::sports`).
+    pub sports: crate::training::sports::Sports,
     pub last_role: Option<PlayingTime>,
     /// His high school seasons' stat lines, from the seasons played on the
     /// match engine (section 8, choice 2).
@@ -2406,7 +2409,8 @@ impl World {
 
     /// A boy out of another sport who comes out for football at your
     /// school (SK22): made like any new boy, keyed, with the tools his sport
-    /// built and the football skills of someone who never played. Ids rise
+    /// built and the football skills of someone who never played. `sport` is
+    /// the one he keeps playing (None: he gave it up for football). Ids rise
     /// along the list, so he goes on the end. Returns his place.
     #[allow(clippy::too_many_arguments)]
     pub fn add_athlete(
@@ -2419,6 +2423,7 @@ impl World {
         pos: crate::positions::Position,
         built: &[crate::attributes::Attr],
         z: f64,
+        sport: Option<crate::training::sports::Sport>,
     ) -> usize {
         use crate::attributes::{Attr, Category};
         let s = self.high_schools[hs].state;
@@ -2455,6 +2460,10 @@ impl World {
         // His sport's spot, on his card with its spot and its weight (it was
         // written over his position alone: see `athlete::set_position`).
         crate::athlete::set_position(&mut p.player, pos);
+        // He still plays the sport he came from.
+        if let Some(x) = sport {
+            p.sports = p.sports.with(x);
+        }
         let start = self.people.len();
         self.people.push(p);
         // He is on the team from today, so his state's season start develops
@@ -2937,6 +2946,8 @@ fn new_kid(
     );
     let fits = if knack { crate::positions::Position::LS } else { player.position };
     let ethnicity = ethnicity::player_ethnicity(s, z, Some(fits), &mut rng);
+    // The sports he plays besides football: keyed, so no draw moves.
+    let sports = crate::training::sports::draw(&player, seed_world);
     // Grades drift through high school: effort pushes them up.
     let gpa_trend =
         rng.normal(0.0, 0.07) + 0.012 * (player.personality.work_ethic - 10.0) + 0.04 * (bg.home_stability - 0.5);
@@ -2963,6 +2974,7 @@ fn new_kid(
         sit_out: 0.0,
         hs_transfers: 0,
         hs_since: 0,
+        sports,
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,

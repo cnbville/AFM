@@ -348,6 +348,14 @@ He spends his springs on the track, not in the weight room.
 Track in the spring. Wait till he's doing football full time.
 He's a sprinter first right now.
 
+@key ground.project.sport_throws
+He throws the shot in the spring. That kind of power carries over.
+He's a shot and discus kid. Watch his hips.
+He throws for the track team. Strong, and quick for his size.
+He's in the throwing circle every spring, not in the weight room.
+Big kid who throws the shot. The feet are better than you think.
+He throws the discus. You can see the power come from the ground up.
+
 @key ground.project.sport_basketball
 He plays basketball, and you can see it in his feet.
 He's a basketball kid. Long, and moves like it.

@@ -814,7 +814,7 @@ Training is built whole from `docs/design/training.md` for every player in the w
 ### The offseason on their own (topic 9)
 - Outside the blocks a staff can coach, players work on their own: effort from work ethic, professionalism, the contract year (higher) and a fresh big contract (lower). The world sees it through real signs: the NFL's facility log, a workout clip, the strength coach, a trainer, a teammate or the agent; college strength staff numbers; high school summer weights and 7-on-7.
 - **Report day:** a player back from the summer is weighed and tested against where he left.
-- **Other sports (high school):** about 42% of high school players play basketball, wrestling, track or baseball (chosen by body); in its season football work gives way to that sport's.
+- **Other sports (high school):** a boy may play one sport in the winter (basketball or wrestling) and one in the spring (track or baseball), chosen by his football spot, body and speed and kept on him (`Person::sports`, `training/sports.rs`); in its season football work gives way to that sport's, and the track meets time the boys who run track.
 
 ### What you see (topic 13)
 - Words and ranges only: the position coach's growth read ("coming on fast" to "slipping", seen through his eye with his own lean), practice grades in words, load in words with the trainers' flags, staff notes, block reports from each department head, the install words. No growth number and no ceiling.
@@ -829,7 +829,7 @@ Training is built whole from `docs/design/training.md` for every player in the w
 - The seven training families and the minutes each period gives them; `PLAN_REACH` 0.15 with a tanh saturation; the focus's in-family share.
 - The rule-case detection rates (30%, 20%, 15% a pushed week) and the practices each penalty takes away (NFL 1 in season, 3 out; college 3 then 6; high school 2).
 - The practice injury rates above, the 1.45 load-spike line and the four-week chronic load.
-- The other sports' 42% and their seasons (basketball November to February, wrestling November to February, track March to May, baseball March to May).
+- The other sports' odds by spot and body, and their seasons (basketball November to February, wrestling November to February, track March to May, baseball March to May).
 - Own-time effort: about 3% of players slack badly (`fail_chance`).
 - Install speed: 60 reps to know a play well, 35% before a design is called in games.
 - Your position coaches' package proposals: the best staff read at the slot's position; on kicking units backups first (a starter counts 18 points less), quarterbacks and specialists never on them, linemen only on the field goal, speed counting a little, and returners by speed, agility and ball security among receivers, backs and defensive backs.

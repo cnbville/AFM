@@ -1279,12 +1279,12 @@ pub(super) fn wheres(w: &World, st: &SeatTeam, pw: &PlannedWeek) -> Value {
             .iter()
             .filter_map(|&i| {
                 let p = &w.people[i];
-                let sport = afm_engine::training::offseason::other_sport(&p.player)?;
-                let now = afm_engine::training::offseason::sport_ratio(&p.player, pw.block, d).is_some();
+                let now = afm_engine::training::sports::ratio_now(p.sports, pw.block, d).map(|x| x.0);
+                let sport = now.or(p.sports.all().next())?.name();
                 Some(json!({
                     "p": link(i),
-                    "what": format!("{}{}", sport.name(), if now { ": in season now, lifts when he can" } else { ": out of season" }),
-                    "now": now,
+                    "what": format!("{sport}{}", if now.is_some() { ": in season now, lifts when he can" } else { ": out of season" }),
+                    "now": now.is_some(),
                 }))
             })
             .collect()

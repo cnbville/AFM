@@ -134,9 +134,7 @@ pub fn away(w: &World, i: usize) -> Option<Away> {
         return Some(Away::Rehab);
     }
     match p.stage {
-        Stage::HighSchool if !football_now(w, p.hs) => crate::training::offseason::other_sport(&p.player)
-            .filter(|s| s.in_season(today))
-            .map(|s| Away::OtherSport(s.name())),
+        Stage::HighSchool if !football_now(w, p.hs) => p.sports.now(today).map(|s| Away::OtherSport(s.name())),
         Stage::Pro if skips(w, i) => Some(Away::Skipped),
         _ => None,
     }

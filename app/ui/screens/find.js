@@ -296,7 +296,7 @@ function frEditor(x, st) {
     if (f.opts && f.opts.length) return stMenu(`id="${id}" aria-label="Value"`, f.opts, v);
     return `<input class="fr-in" id="${id}" value="${esc(v ?? "")}" placeholder="${f.kind === "text" ? "a name or code" : "a number"}" ${f.kind === "num" ? 'inputmode="decimal"' : ""}>`;
   };
-  const hint = f.k === "pos" ? FR_POS_HINT : f.kind === "word" ? `Worst to best: ${f.opts.join(", ")}.` : f.lower ? "Lower is better." : f.kind === "text" ? "A whole name finds only that name (Michigan, not Michigan State); part of one finds names whose words start with it." : "";
+  const hint = f.k === "pos" ? FR_POS_HINT : f.k === "sport" ? "Finds everyone who plays it, whatever else he plays." : f.kind === "word" ? `Worst to best: ${f.opts.join(", ")}.` : f.lower ? "Lower is better." : f.kind === "text" ? "A whole name finds only that name (Michigan, not Michigan State); part of one finds names whose words start with it." : "";
   return `<div class="fr-edit"><span class="fr-k">${esc(f.label)}</span>
     ${stMenu('id="fr-op" data-act="fr-op" aria-label="How"', ops.map((o) => [o, FR_OPS[o]]), op)}
     ${val("fr-v", e.v)}${op === "between" ? ` <span class="fr-mute">and</span> ${val("fr-v2", e.v2)}` : ""}
