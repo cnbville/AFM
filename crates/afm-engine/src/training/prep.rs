@@ -23,7 +23,7 @@ use super::plan::{Kind, Period, Week, Who};
 use super::rules::Tier;
 use super::work::{Role, prep_weight, reps};
 use super::{FAMILIES, Family, Train, family_of};
-use crate::attributes::Attr;
+use crate::attributes::{Attr, MIN_RATING, RATING_BOUND};
 use crate::player::{Player, Trait};
 use crate::positions::Position;
 use crate::rng::clamp;
@@ -503,12 +503,28 @@ pub fn technique(pos: Position) -> [Attr; 2] {
     [best[0].0, best[1].0]
 }
 
-/// Moves attributes by `by` points (negative: rust; positive: won back,
-/// never past his ceiling unless he is already past it).
+/// Open players can win back points they earned above an old ceiling.
+/// The ledger stores one loss in tenths for each pair. Only book a loss
+/// that both ratings can actually pay, even at the bottom of the scale.
+fn payable_rust(p: &Player, attrs: &[Attr], old: f64, next: f64) -> f64 {
+    if p.learning.is_none() || next <= old { return next; }
+    attrs.iter().fold(next, |loss, &a| {
+        let room = (p.attributes.get(a) - MIN_RATING).max(0.0);
+        loss.min(old + (room * 10.0).floor() / 10.0)
+    })
+}
+
+/// Negative shifts record rust. Positive shifts restore the recorded loss.
 fn shift(p: &mut Player, attrs: &[Attr], by: f64) {
     for &a in attrs {
         let now = p.attributes.get(a);
-        let to = if by > 0.0 { (now + by).min(p.ceilings.get(a).max(now)) } else { (now + by).max(1.0) };
+        let to = if by <= 0.0 {
+            (now + by).max(MIN_RATING)
+        } else if p.learning.is_some() && crate::open_learning::teachable(a) {
+            (now + by).min(RATING_BOUND)
+        } else {
+            (now + by).min(p.ceilings.get(a).max(now))
+        };
         p.attributes.set(a, to);
     }
 }
@@ -541,11 +557,14 @@ pub fn record(p: &mut Player, word: u8, mental: f64) {
     let nrd = clamp(rd + add * (0.5 + 0.5 * a) - back, 0.0, 3.0);
     let ntc = clamp(tc + add * (0.5 + 0.5 * (1.0 - a)) - back, 0.0, 3.0);
     let (nrd, ntc) = ((nrd * 10.0).round() / 10.0, (ntc * 10.0).round() / 10.0);
+    let nrd = payable_rust(p, &READING, rd, nrd);
     if nrd != rd {
         shift(p, &READING, rd - nrd);
     }
+    let mut ntc = ntc;
     if ntc != tc {
         let tech = technique(p.position);
+        ntc = payable_rust(p, &tech, tc, ntc);
         shift(p, &tech, tc - ntc);
     }
     p.train.rust = [(nrd * 10.0) as u8, (ntc * 10.0) as u8];

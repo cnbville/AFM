@@ -601,7 +601,11 @@ fn focus_options(pos: Position) -> Vec<Value> {
     opts.iter().take(16).map(|(_, a)| json!({ "key": a.key(), "label": a.label(), "code": a.index() })).collect()
 }
 
-fn plan_json(w: &World, id: u32, pos: Position) -> Value {
+fn plan_json(w: &World, id: u32, pos: Position, tr: &afm_engine::training::Train) -> Value {
+    // The position that opened this training year determines its weekly work.
+    let at = if tr.pending() { tr.position() } else { pos };
+    let weekly_strength = [Attr::Strength, Attr::LowerBody].into_iter()
+        .any(|a| afm_engine::training::defers(at, a));
     let plan = w.training.plan_of(id);
     let focus = w.focus_of(id);
     let staff = w.staff_focus(id);
@@ -615,6 +619,7 @@ fn plan_json(w: &World, id: u32, pos: Position) -> Value {
     json!({
         "open_development": w.open_development(),
         "instruction": session,
+        "weekly_strength": weekly_strength,
         "recovery": plan.recovery,
         "focus": focus.map(|a| a.key()),
         "focus_label": focus.or(staff).map(|a| a.label()),
@@ -783,7 +788,7 @@ fn practice(w: &World) -> Reply {
             v["practice"] = json!(status);
             v["practice_why"] = json!(why);
             v["growth"] = json!(by_id.get(&id).map(|&m| growth_words(m as f64, eye, lean(reader, id))));
-            v["plan"] = plan_json(w, id, pos);
+            v["plan"] = plan_json(w, id, pos, tr);
             v["may_plan"] = json!(w.may_plan(id));
             v["sport"] =
                 json!((st.tier == Tier::High).then(|| offseason::other_sport(&p.player).map(|s| s.name())).flatten());
@@ -1309,7 +1314,7 @@ fn dev(w: &World, id: u32) -> Reply {
         "age": p.age_on(w.today),
         "role": role.label(),
         "may_plan": w.may_plan(id),
-        "plan": plan_json(w, id, pos),
+        "plan": plan_json(w, id, pos, tr),
         "teacher": teacher(w, t, i),
         "load": { "level": lvl, "trend": trend, "spike": tr.spike() > 1.45, "acute": tr.load[0], "chronic": tr.load[1] },
         "practice": { "status": status, "why": why },

@@ -145,29 +145,80 @@ fn open_development_all_positions_two_points_and_year_close() {
 #[test]
 fn open_development_results_remain_evidence_without_another_payment() {
     use crate::results::{Ledger, Man, Mode, Read, apply as apply_result};
-    let mut p = prospect(Position::WR, 49);
-    let mut legacy = p.clone();
-    legacy.learning = None;
-    let before = (p.attributes, p.ceilings);
-    let mut ledger = Ledger::default();
-    let mut previous = Ledger::default();
-    for practice in [true, false] {
-        let man = Man {
-            reads: vec![(Read::Separation, 36.0, 120.0)],
-            snaps: if practice { 0 } else { 60 },
-            practice,
-            ..Default::default()
-        };
-        apply_result(&mut p, &mut ledger, &man, Level::FBS, &Mode::default());
-        apply_result(&mut legacy, &mut previous, &man, Level::FBS, &Mode::default());
+    // FBS separation can have an inactive fit. Keep that evidence check,
+    // and require a live correction on a calibrated NFL pass-rush read.
+    for (pos, level, read) in [
+        (Position::WR, Level::FBS, Read::Separation),
+        (Position::EDGE, Level::NFL, Read::FinesseRush),
+    ] {
+        let mut p = prospect(pos, 49);
+        let mut legacy = p.clone();
+        legacy.learning = None;
+        let before = (p.attributes, p.ceilings);
+        let mut ledger = Ledger::default();
+        let mut previous = Ledger::default();
+        for practice in [true, false] {
+            let man = Man {
+                reads: vec![(read, 36.0, 120.0)],
+                snaps: if practice { 0 } else { 60 },
+                practice,
+                ..Default::default()
+            };
+            apply_result(&mut p, &mut ledger, &man, level, &Mode::default());
+            apply_result(&mut legacy, &mut previous, &man, level, &Mode::default());
+        }
+        assert_eq!(ledger.games, 1);
+        assert_eq!(ledger.reads.len(), 1);
+        assert_eq!(ledger.reads[0].n, previous.reads[0].n);
+        assert_eq!(ledger.reads[0].np, previous.reads[0].np);
+        assert_eq!(ledger.reads[0].applied, 0.0);
+        assert_eq!((p.attributes, p.ceilings), before);
+        let delta = legacy.attributes.get(read.attr()) - before.0.get(read.attr());
+        println!("result {pos:?} {level:?} {read:?} practice {} total {} legacy {delta:.7} open 0",
+                 ledger.reads[0].np, ledger.reads[0].n);
+        assert_eq!(ledger.reads[0].np, 36.0);
+        assert_eq!(ledger.reads[0].n, 72.0);
+        if pos == Position::EDGE {
+            assert!(crate::results::fit(level, read, pos).on());
+            assert!(delta > 0.0);
+        }
     }
-    assert_eq!(ledger.games, 1);
-    assert_eq!(ledger.reads.len(), 1);
-    assert_eq!(ledger.reads[0].n, previous.reads[0].n);
-    assert_eq!(ledger.reads[0].np, previous.reads[0].np);
-    assert_eq!(ledger.reads[0].applied, 0.0);
-    assert_eq!((p.attributes, p.ceilings), before);
-    assert_ne!(legacy.attributes.get(Attr::RouteRunning), before.0.get(Attr::RouteRunning));
+}
+
+#[test]
+fn open_development_recovers_earned_skills_after_rust() {
+    use crate::training::prep::{READING, record, rust, technique, unrust};
+    for pos in Position::ALL {
+        let mut p = prospect(pos, 18);
+        let attrs = READING.into_iter().chain(technique(pos)).filter(|&a| teachable(a));
+        for a in attrs.clone() {
+            p.attributes.set(a, 65.0);
+            p.ceilings.set(a, 55.0);
+        }
+        let mut old = p.clone();
+        old.learning = None;
+        for player in [&mut p, &mut old] {
+            record(player, 1, 0.5);
+            record(player, 1, 0.5);
+            assert!(player.attributes.get(Attr::PlayRecognition) < 65.0);
+        }
+        let mut changed_position = p.clone();
+        unrust(&mut changed_position);
+        record(&mut p, 5, 0.5);
+        record(&mut old, 5, 0.5);
+        assert!(old.attributes.get(Attr::PlayRecognition) < 65.0);
+        for a in attrs {
+            assert_eq!(p.attributes.get(a), 65.0, "{pos:?} {a:?}");
+            assert_eq!(changed_position.attributes.get(a), 65.0);
+            assert_eq!(p.ceilings.get(a), 55.0);
+        }
+        assert_eq!(rust(&p.train), (0.0, 0.0));
+        p.attributes.set(Attr::PlayRecognition, 1.0);
+        record(&mut p, 1, 0.5);
+        record(&mut p, 1, 0.5);
+        unrust(&mut p);
+        assert_eq!(p.attributes.get(Attr::PlayRecognition), 1.0);
+    }
 }
 
 #[test]

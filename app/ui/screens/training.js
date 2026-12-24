@@ -1056,6 +1056,11 @@ function dvProjection(d, x, on, coach) {
 }
 function dvPlan(d) {
   const pl = d.plan;
+  const recoveryChoices = [[0, "Keep the schedule"], [1, "Study more film"]];
+  const annual = pl.weekly_strength === false;
+  if (!annual || pl.recovery === 2) {
+    recoveryChoices.push([2, annual ? "Film only this year" : "Film + unaffected strength"]);
+  }
   // Film can include both an ordinary priority and a replacement period.
   const completed = new Map();
   if (pl.open_development && pl.instruction) {
@@ -1080,8 +1085,8 @@ function dvPlan(d) {
       ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="moving" ${dis}`, [["", `Stay at ${d.pos}`], ...d.positions.filter((x) => x !== d.pos)], (v) => pl.moving && pl.moving.to === v)}
       <label>Extra work<small>on top of the team's week; it adds load</small></label>
       <div class="tr-checks">${[["film", 1, "Extra film"], ["work", 2, "Extra technique"], ["lift", 4, "Extra lifting"]].map(([k, bit, l]) => `<label class="gd-check"><input type="checkbox" data-act="tr-dev" data-id="${d.id}" data-f="extra" data-bit="${bit}" ${ex[k] ? "checked" : ""} ${dis}> ${l}</label>`).join("")}</div>
-      ${pl.open_development ? `<label>During injury<small>Use missed field time after treatment. Extra lifting needs clearance and a weight room session.</small></label>
-        ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="recovery" ${dis}`, [[0, "Keep the schedule"], [1, "Study more film"], [2, "Film + unaffected strength"]], (v) => pl.recovery === v)}` : ""}
+      ${pl.open_development ? `<label>During injury<small>${annual ? "Strength is updated once a year at his position. He can use missed field time for film." : "Use missed field time after treatment. Extra lifting needs clearance and a weight room session."}</small></label>
+        ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="recovery" ${dis}`, recoveryChoices, (v) => pl.recovery === v)}` : ""}
       <label>Rest<small>days a week he sits out practice</small></label>
       ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="rest" ${dis}`, [[0, "Practises every day"], [1, "One rest day"], [2, "Two rest days"], [3, "Three rest days"]], (v) => pl.rest === v)}
     </div>`;

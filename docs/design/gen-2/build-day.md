@@ -10,7 +10,7 @@
 
 1. Start a new career from a weekly-growth world. On **Your coaching style**, turn on **Player development → Open development**. This applies to every team in that career. Standard careers remain the default. Older saves keep their existing rules.
 2. On a player's **Development** tab, choose up to two points under **Focus**. For a receiver, try route running and release. A distinct second priority reserves half of the same individual period. If a player has no manual instructions, the staff assigns a position drill.
-3. For an EDGE try finesse rush and play recognition. Under **The rest of his plan**, choose **During injury → Film + unaffected strength**. The other choices preserve the plan or request extra film only. A healthy week uses the normal plan. Repeated absences reuse the preference and recalculate attendance and permission each week.
+3. For an EDGE try finesse rush and play recognition. Under **The rest of his plan**, choose **During injury → Film + unaffected strength**. The other choices preserve the plan or request extra film only. QB, WR, CB, S, K and P have annual strength updates, so the menu offers film for them. A healthy week uses the normal plan. Repeated absences reuse the preference and recalculate attendance and permission each week.
 4. Advance past Monday practice and inspect **Individual work**. Minutes describe each assignment. A zero means he did no eligible work on it. The game keeps the staff's usual rating ranges. Small changes can be invisible on a rounded card.
 
 **Reading the preview.** A mental rating uses film time. A field skill uses its own eligible drill. The comparison for teachable ratings now asks how much this instruction alone could add, assuming the same planned minutes on the remaining neutral schedule. It runs on copies of the ratings, the calendar and the last-paid Monday. It leaves out future injuries and changes of plan. Existing injury restrictions and rest days can remove field work. The current staff's reading still determines the range shown. Regular and replacement film on the same skill appear together in the completed work log.
@@ -36,14 +36,22 @@ AFM_AI_FAKE=1 cargo run --locked -p afm-game --bin afm_play -- 7714 app/ui "$HOM
 
 Open [the local game](http://127.0.0.1:7714/) while the server is running. Open careers write AFMWORLD version 3. Older clients should refuse those files. Standard worlds continue to write version 2. Keep the review home separate. To go back to standard development, start a separate career with the switch off.
 
-| Evidence | Status at the first implementation checkpoint |
+| Evidence | Current implementation checkpoint |
 |---|---|
 | Rust engine, game and test targets | The first check mixed two revisions and reported three missing fields. A fresh check passed in 4m 43s. |
 | Setup and training screens | Both syntax checks and the [template smoke test](../../../tools/gen2-ui-smoke.mjs) passed. This checks rendered markup and payloads, with no browser interaction. |
 | Learning module | **20 passed, 0 failed** with the [production source](../../../crates/afm-engine/src/open_learning.rs) and AFM's real rating storage. The standalone run used the starter manifest, substituting the production module source. This repeats the common suite and adds no new cases to the historical count. |
-| Career test | [Game commands, save guard, actual Monday and reload](../../../crates/afm-game/src/open_development_tests.rs) added. Execution pending. |
-| Engine test | [All positions, replay and repeated injuries](../../../crates/afm-engine/src/training/instruction/tests.rs) added. Execution pending. Six patterns at each of two injury sites across 1,344 generated players are specified. The design includes 512 EDGEs and 64 at each other position. |
-| Playable build | Pending executable and smoke verification. |
+| Career test | [Game commands, save guard, Monday, reload and an explicit year test](../../../crates/afm-game/src/open_development_tests.rs) added. Generating the test world. |
+| Engine tests | **5 integration, 20 learning and 68 existing tests passed** in a focused binary. The existing suites cover training (16), growth from reps (16), speed and size (1), development (16) and progression (19). See the [compilation limitation, all positions and repeated injuries](injury-check.md). The 20 common tests are the same cases as above. |
+| Playable build | The Mac game at fc756a4a launched with a separate test library. Five web assets matched the checkout. Browser navigation reached New Career and the world picker. Rebuilding with the rust fix and the position-specific injury menu. |
+
+The first injury run completed all 16,128 pairs, then failed its separate results control. The standard FBS receiver's separation read did not change his rating. The second run kept this case and added a calibrated NFL EDGE. The new control moved, the open copy retained the evidence with no extra payment and every injury row matched the first run. [Read the transcript](injury-check.txt) or [compare all rows](injury-check.csv).
+
+Run the longer clock check separately. Setting `AFM_GEN2_TEST_DIR` to an empty test directory before the two career runs reuses the same generated input. The test writes to fresh temporary game homes.
+
+```sh
+cargo test --locked -p afm-game --lib open_development_full_year_and_two_returns -- --ignored --nocapture --test-threads=1
+```
 
 ### Original build proposal and prototype evidence
 
