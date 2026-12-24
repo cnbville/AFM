@@ -1,6 +1,7 @@
 # Recruiting: how it works today
 
 One class rank everywhere (`world/class_rank.rs`): built over main 8e425df on 2026-12-24, before it merged.
+
 Moving down to a junior college and back up (`eligibility::juco_open`, `juco_player`): built over main 2762c18 on 2026-12-24, before it merged.
 
 News from home in what a recruit and a transfer weigh, and in the portal's read (`background::HomeNews`, `stay_read::from_home`, `Why::Home`): built over main f62eaf0 on 2026-12-23, before it merged.
