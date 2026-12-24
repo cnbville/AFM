@@ -192,7 +192,7 @@ fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
         }
         backchannel::answer(&mut w, &mut s, code, &Pick::default());
     }
-    let acts = &w.infractions.acts[before..];
+    let acts: Vec<_> = w.infractions.acts.numbered().filter(|x| x.0 as usize >= before).map(|x| x.1).collect();
     let tamper = acts.iter().filter(|a| a.rule == RuleId::Tampering).count();
     let ghosts = acts.iter().filter(|a| a.rule == RuleId::GhostTransfer).count();
     assert_eq!((tamper, ghosts), (20, 20));
@@ -263,7 +263,7 @@ fn c15_a_paid_exit_is_an_act_where_its_era_s_rules_make_it_one() {
         let mut s = scene(&w, 15, w.people[i].player.id, p as i64, [cost, kind as f32, 0.0, 0.0]);
         backchannel::answer(&mut w, &mut s, 151, &Pick::default());
     }
-    let acts = &w.infractions.acts[acts0..];
+    let acts: Vec<_> = w.infractions.acts.numbered().filter(|x| x.0 as usize >= acts0).map(|x| x.1).collect();
     assert_eq!(acts.iter().map(|a| a.rule).collect::<Vec<_>>(), [RuleId::NilInducement, RuleId::UnclearedDeal]);
     for (a, k) in acts.iter().zip([2, 3]) {
         let id = w.people[kids[k].1].player.id;
@@ -271,10 +271,15 @@ fn c15_a_paid_exit_is_an_act_where_its_era_s_rules_make_it_one() {
         assert_eq!((a.dollars, a.out, a.case, a.head), (120_000.0, None, None, w.programs[j].head_coach));
         assert_eq!(a.there.first(), Some(&Party::Collective(j)));
     }
-    // Every deal still bought its head start and paid its price; nothing
-    // came out.
+    // Every deal still bought its head start; nothing came out.
     assert_eq!(w.folk.backchannel.sold.len(), sold0 + deals.len());
-    assert_eq!(w.programs[j].collective.budget, budget0 - 3.0 * 120_000.0);
+    // The two premiums are paid from the collective today; the buyout is the
+    // school's, held in its revenue sharing money until he signs.
+    assert_eq!(w.programs[j].collective.budget, budget0 - 2.0 * 120_000.0);
+    assert_eq!(w.programs[j].collective.school, 30_000_000.0);
+    let owed: Vec<f64> = w.folk.backchannel.sold[sold0..].iter().map(|s| s.owed).collect();
+    assert_eq!(owed, [0.0, 0.0, 0.0, 0.0, 120_000.0]);
+    assert_eq!(backchannel::held_buyouts(&w, j), 120_000.0);
     assert_eq!(w.infractions.cases.len(), cases0);
     // The AI's sales in four winters: only the premium years keep acts, by
     // the buyer's head coach (its collective with the job open).
@@ -284,7 +289,7 @@ fn c15_a_paid_exit_is_an_act_where_its_era_s_rules_make_it_one() {
         w.today = Date::ymd(label, 12, 4);
         backchannel::ai_head_starts(&mut w, &movers, label);
         let sold = &w.folk.backchannel.sold[before.1..];
-        let acts = &w.infractions.acts[before.0..];
+        let acts: Vec<_> = w.infractions.acts.numbered().filter(|x| x.0 as usize >= before.0).map(|x| x.1).collect();
         if label < 2021 {
             assert!(acts.is_empty(), "a favor or a release breaks no rule ({label})");
             continue;
@@ -441,4 +446,70 @@ fn an_older_file_moves_into_the_store() {
     assert!(back.old_paid.is_empty() && back.old_cases.is_empty());
     let bytes = rmp_serde::to_vec_named(&w.infractions).unwrap();
     assert_eq!(rmp_serde::from_slice::<inf::Infractions>(&bytes).unwrap(), w.infractions);
+}
+
+/// The acts nothing can reach are let go each New Year (`inf::store`): the
+/// ones kept keep their numbers, what went is counted, and a file with gaps
+/// reads back the same.
+#[test]
+fn acts_nothing_can_reach_are_let_go_and_the_rest_keep_their_numbers() {
+    let mut w = seat("college");
+    w.infractions = Default::default();
+    let j = (0..w.programs.len()).find(|&p| w.programs[p].division == Division::FBS).unwrap();
+    let h = w.programs[j].head_coach.unwrap();
+    let gone = w.coaches.iter().position(|c| c.job.is_none()).expect("a coach out of work");
+    let old = Date::ymd(w.today.year() - 12, 9, 1);
+    let mut keep = |by: Party, willful: bool, day: Date| {
+        let mut a = inf::Act::new(&w, RuleId::RecruitInducement, Org::Program(j), by);
+        (a.willful, a.date, a.year) = (willful, Some(day), day.year());
+        inf::act(&mut w, a)
+    };
+    let slip = keep(Party::Coach(h), false, old);
+    let left = keep(Party::Coach(gone), true, old);
+    let still_there = keep(Party::Coach(h), true, old);
+    let yours = keep(Party::You, true, old);
+    let named = keep(Party::Coach(gone), true, old);
+    let recent = keep(Party::Coach(gone), true, Date::ymd(old.year() + 10, 9, 1));
+    knowers::lead(&mut w, named, Channel::Knower, None);
+    let hidden = w.infractions.acts[recent as usize].clone();
+    let size = w.infractions.acts.len();
+    inf::store::sweep(&mut w);
+    let kept: Vec<u32> = w.infractions.acts.numbered().map(|x| x.0).collect();
+    assert_eq!(kept, [still_there, yours, named, recent], "let go: the slip {slip} and the man who left {left}");
+    assert_eq!(w.infractions.acts.len(), size, "the next act's number doesn't move");
+    assert_eq!(w.infractions.acts[recent as usize], hidden);
+    let count: u32 = w.infractions.gone.iter().map(|g| g.n).sum();
+    assert_eq!(count, 2);
+    assert_eq!(w.infractions.gone.iter().filter(|g| g.willful && g.place == inf::store::Place::DivisionOne).count(), 1);
+    inf::store::sweep(&mut w);
+    assert_eq!(w.infractions.acts.held(), 4, "a second look lets nothing more go");
+    let text = serde_json::to_string(&w.infractions.acts).unwrap();
+    assert!(text.starts_with("[null,null,{"));
+    let back: inf::store::Acts = serde_json::from_str(&text).unwrap();
+    assert_eq!(back, w.infractions.acts);
+}
+
+/// The buyout an AI program agreed to for a kid comes due once, the day he
+/// signs with it.
+#[test]
+fn an_agreed_buyout_comes_due_once_and_only_where_he_signs() {
+    let mut w = seat("college");
+    let Some(Team::College(j)) = Team::seat(&w) else { panic!("a college seat") };
+    let from = (0..w.programs.len()).find(|&p| p != j && w.programs[p].division == Division::FCS).unwrap();
+    let i = college_kids(&mut w, from, 1)[0];
+    let id = w.people[i].player.id;
+    let label = w.today.year();
+    w.folk.backchannel.sold.push(backchannel::Sold {
+        player: id,
+        from,
+        to: j,
+        label,
+        bond: 0.0,
+        ghost: false,
+        owed: 90_000.0,
+    });
+    let elsewhere = (0..w.programs.len()).find(|&p| p != j && p != from).unwrap();
+    assert_eq!(backchannel::buyout_due(&mut w, id, elsewhere), 0.0);
+    assert_eq!(backchannel::buyout_due(&mut w, id, j), 90_000.0);
+    assert_eq!(backchannel::buyout_due(&mut w, id, j), 0.0);
 }

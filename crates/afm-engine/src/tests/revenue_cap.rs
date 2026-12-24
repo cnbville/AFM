@@ -115,7 +115,7 @@ fn every_schools_money_reads_the_worlds_cap_with_the_law_off_and_on() {
         w.programs.iter().position(|p| p.division == Division::FBS && !p.power_four() && !ncaa::opted_out(p)).unwrap();
     assert!(ncaa::share_room(&w.programs[g], 2028, &w.changes) > ncaa::share_room(&w.programs[g], 2028, &plain));
     // The books' revenue-sharing line.
-    assert!(near(finance::data::share_cap(&w.changes, 2028), 1.2 * plain.revenue_cap(2028).unwrap()));
+    assert!(near(w.changes.revenue_cap(2028).unwrap(), 1.2 * plain.revenue_cap(2028).unwrap()));
     // The law off: no fund. On: its limit grows with the world's cap.
     let rich = 5.0e9;
     assert_eq!(sports_act::department_fund(&w, &w.programs[j], 2028, rich), 0.0);

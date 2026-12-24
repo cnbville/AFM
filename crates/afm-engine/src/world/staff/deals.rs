@@ -233,6 +233,32 @@ pub(crate) fn terms(w: &World, c: usize, e: Employer, role: Role, years: i32) ->
     }
 }
 
+/// The raise a multi-year deal at an FBS school carries each year. Coaches'
+/// deals are written with a step up every season (Mike Locksley's at
+/// Maryland climbed $300,000 a year from $5.5M), smaller than the market's
+/// growth, so a man deep in a long deal still falls a little behind it.
+/// Proposed, not confirmed: sized so power staffs cost what their schools'
+/// pay line says (PR 1513 took away a raise that followed the whole market).
+const YEARLY_STEP: f64 = 1.025;
+
+/// Each 1 July, before the books open: every coach at an FBS school past
+/// his first season there gets his deal's yearly step.
+pub(crate) fn step_up(w: &mut World) {
+    let year = w.year;
+    for c in 0..w.coaches.len() {
+        let co = &mut w.coaches[c];
+        let Some(Employer::College(p)) = co.job.filter(|j| j.first_season() < year).map(|j| j.employer) else {
+            continue;
+        };
+        if w.programs[p].division != Division::FBS {
+            continue;
+        }
+        if let Some(k) = co.contract.as_mut().filter(|k| k.through >= year) {
+            k.salary = (k.salary * YEARLY_STEP).round();
+        }
+    }
+}
+
 /// A deal for a job at `salary` through season `through`, `years` long, on
 /// the job's usual terms.
 pub(crate) fn deal(w: &World, c: usize, e: Employer, role: Role, salary: f64, through: i32, years: i32) -> Contract {

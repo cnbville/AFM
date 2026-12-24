@@ -243,7 +243,7 @@ fn staff_knew(a: &Act) -> f64 {
 /// on the same draw (`case::review`).
 pub(crate) fn kept_from_coaches(w: &mut World) {
     let s = seed(w, 0x10);
-    for (k, a) in w.infractions.acts.iter_mut().enumerate() {
+    for (k, a) in w.infractions.acts.numbered_mut() {
         let (Party::Player(_), Some(c)) = (a.by, a.staff) else { continue };
         let u = key_uniform(s ^ 0x2, k as u64);
         if u >= staff_knew(a) && u < 0.3 && a.head != Some(c) {
@@ -422,6 +422,16 @@ fn sour_end(ended: &str) -> bool {
     ["fired", "let go", "not renewed", "not kept on", "show-cause", "reassigned", "to make room"]
         .iter()
         .any(|x| ended.contains(x))
+}
+
+/// Whether the man who did it still works at the place, for a collective's
+/// deal the staff member who set it up.
+pub(super) fn there(w: &World, a: &Act) -> bool {
+    let who = match (a.by, a.staff) {
+        (Party::Collective(_), Some(c)) => Party::Coach(c),
+        (p, _) => p,
+    };
+    tie(w, who, a, w.today, &HashSet::new()) == Tie::Inside
 }
 
 /// Where a knower stands today. `cut`: donors whose payments came out.
@@ -973,7 +983,7 @@ pub(crate) fn month(w: &mut World) {
         let glass = tampered(w, today);
         let cut = cut_off(w);
         let mut found = Vec::new();
-        for (k, a) in w.infractions.acts.iter().enumerate() {
+        for (k, a) in w.infractions.acts.numbered() {
             if !live(a, today) {
                 continue;
             }
@@ -995,7 +1005,7 @@ pub(crate) fn month(w: &mut World) {
                 seen = Some(Channel::Office);
             }
             if let Some(c) = seen {
-                found.push((k as u32, c, None));
+                found.push((k, c, None));
                 continue;
             }
             let exposed = exposed(&under, a);
@@ -1021,7 +1031,7 @@ pub(crate) fn month(w: &mut World) {
                     if c == Channel::Office && matches!(p, Party::Aide(_, Aide::Compliance)) && part == Part::Knew {
                         c = Channel::Knower;
                     }
-                    found.push((k as u32, c, Some((p, part))));
+                    found.push((k, c, Some((p, part))));
                     break;
                 }
             }
@@ -1030,6 +1040,10 @@ pub(crate) fn month(w: &mut World) {
     };
     for (k, c, who) in found {
         lead(w, k, c, who);
+    }
+    // The acts nothing can reach any more are let go each New Year.
+    if m == 1 {
+        super::store::sweep(w);
     }
 }
 
@@ -1142,13 +1156,7 @@ fn report(w: &World, a: &Act) -> Option<(Level, Option<usize>, String)> {
 /// The acts a man knows of, by their number in the store: for the talks
 /// and the interviews that ask him (IF6).
 pub fn known_by(w: &World, p: Party) -> Vec<u32> {
-    w.infractions
-        .acts
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| knowers(a).iter().any(|x| x.0 == p))
-        .map(|(k, _)| k as u32)
-        .collect()
+    w.infractions.acts.numbered().filter(|(_, a)| knowers(a).iter().any(|x| x.0 == p)).map(|(k, _)| k).collect()
 }
 
 /// How a lead came out, in plain words ("the booster who paid told the

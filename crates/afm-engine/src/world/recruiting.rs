@@ -9203,7 +9203,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today), &w.changes);
                     let r = super::nil_bid::review(today, coll, top, room, go_free == Some(j));
                     super::nil_bid::count_in(&mut w.log, coll, &r);
-                    w.programs[j].collective.moved += r.moved;
+                    super::nil_bid::moved_in(w, j, r.moved);
                     // A refused part paid anyway (infractions lane IF2).
                     super::infractions::acts::refused_paid(w, i, j, coll, &r, super::infractions::Gain::Signed);
                 }
@@ -12554,14 +12554,27 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         if term >= 2 {
             w.log.nil_multi_transfers += 1;
         }
+        // A head start agreed with his school (C15): its buyout where that
+        // is the bigger, the rest of it out of the school's revenue share
+        // on top of the bid.
+        let agreed = super::folk::backchannel::buyout_due(w, id, j);
+        let more = (agreed - buyout).max(0.0);
+        if more > 0.0 && bid.is_some() {
+            let c = &mut w.programs[j].collective;
+            c.school = (c.school - more).max(0.0);
+            c.budget = (c.budget - more).max(0.0);
+        }
         if buyout > 0.0 {
-            w.programs[c].collective.buyouts += buyout;
             w.log.nil_buyouts += 1;
             w.log.nil_buyout_money += buyout;
-            fo::college::paid_buyout(w, j, w.people[i].player.id, buyout);
+        }
+        if buyout + more > 0.0 {
+            w.programs[c].collective.buyouts += buyout + more;
+            fo::college::paid_buyout(w, j, w.people[i].player.id, buyout + more);
             let to_name = w.program_name(j).to_string();
-            let paid = crate::numbers::money(buyout);
-            w.people[i].note(format!("{to_name} paid the {paid} buyout on his multi-year NIL deal."));
+            let paid = crate::numbers::money(buyout + more);
+            let deal = if buyout > 0.0 { "his multi-year NIL deal" } else { "his deal" };
+            w.people[i].note(format!("{to_name} paid the {paid} buyout on {deal}."));
         }
         // NIL Go reviews the third party's part of the bid that won him
         // (B18; the new NIL scheme, items 10 and 11), less the buyout.
@@ -12574,7 +12587,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             let room = super::ncaa::share_room(prog, super::nil_bid::deal_year(today), &w.changes);
             let r = super::nil_bid::review(today, coll, top, room, nil_go_free(w) == Some(j));
             super::nil_bid::count(w, coll, &r);
-            w.programs[j].collective.moved += r.moved;
+            super::nil_bid::moved_in(w, j, r.moved);
             // A refused part paid anyway (infractions lane IF2).
             super::infractions::acts::refused_paid(w, i, j, coll, &r, super::infractions::Gain::Moved);
         }
@@ -13902,7 +13915,7 @@ pub(crate) fn nil_payouts(w: &mut World) {
                                 if two { super::ncaa::share_room(&w.programs[j], year, &w.changes) } else { 0.0 };
                             let r = nil_bid::review(today, row.coll, top, room, go_free == Some(j));
                             nil_bid::count(w, row.coll, &r);
-                            w.programs[j].collective.moved += r.moved;
+                            super::nil_bid::moved_in(w, j, r.moved);
                             (row.school + r.moved, r.cleared)
                         }
                     };

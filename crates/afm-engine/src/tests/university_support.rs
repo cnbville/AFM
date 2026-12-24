@@ -6,8 +6,10 @@
 
 use super::legacy::seat;
 use crate::world::World;
-use crate::world::finance::college::{self, Dept, INCOME, STUDENT_FEES, SUPPORT};
+use crate::world::data::Division;
+use crate::world::finance::college::{self, Dept, INCOME, SCHOLARSHIPS, STUDENT_FEES, SUPPORT, TRAVEL};
 use crate::world::finance::data::college_index;
+use crate::world::finance::schools;
 
 /// A college seat with its books open.
 fn world() -> World {
@@ -101,4 +103,37 @@ fn a_department_that_earns_more_spends_more() {
     // Before lane L2 the support filled each department's gap, so it fell as
     // the department earned more and the budget stayed put.
     assert!(moved > 3 * covered, "spends what it earns: {moved}; covered to the floor: {covered}");
+}
+
+/// Each real university's own figure decides who gives the most, and a
+/// scholarship costs what a year at that school costs.
+#[test]
+fn the_real_schools_costs_and_support_are_on_their_books() {
+    let mut w = world();
+    let mut unknown = 0;
+    for p in &w.programs {
+        if matches!(p.division, Division::FBS | Division::FCS) {
+            let s = schools::of(&p.real_name).unwrap_or_else(|| panic!("{} has a row", p.real_name));
+            unknown += usize::from(s.spent.is_none());
+        }
+    }
+    assert!(unknown <= 10, "{unknown} schools with no real spending");
+    let at = |w: &World, name: &str| w.programs.iter().position(|p| p.real_name == name).unwrap();
+    let mut line = |name: &str, k: usize| {
+        let p = at(&w, name);
+        let year = w.finance.college[p].budget.year;
+        college::open_year(&mut w, p, year);
+        w.finance.college[p].budget.l[k] as f64
+    };
+    // Real: UConn's and James Madison's universities and students carry far
+    // more of their departments than Akron's, and Louisiana-Monroe's the
+    // least.
+    let mut given = |name: &str| line(name, SUPPORT) + line(name, STUDENT_FEES);
+    let (uconn, madison) = (given("UConn"), given("James Madison"));
+    let (akron, monroe) = (given("Akron"), given("ULM"));
+    assert!(uconn > madison && madison > akron && akron > monroe, "{uconn} {madison} {akron} {monroe}");
+    // Rice's private price against Texas State's in-state one; Hawaii's
+    // flights against Akron's bus.
+    assert!(line("Rice", SCHOLARSHIPS) > 1.8 * line("Texas State", SCHOLARSHIPS));
+    assert!(line("Hawaii", TRAVEL) > 2.0 * line("Akron", TRAVEL));
 }

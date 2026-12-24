@@ -987,9 +987,12 @@ fn money_place(w: &World, p: usize) -> f64 {
 /// ends were moved from $19-290M to $30-303M when the Group of 5's books
 /// were spread by conference name (realism audit item 10, seed 381: the
 /// American earns about $52M, the MAC $30M), so the MAC and the Sun Belt
-/// keep their pay and the American's rises. Proposed, not confirmed.
+/// keep their pay and the American's rises; to $24.6-332M when the Group of
+/// 5's income came down to real (2026-12-24: the middle school from $36M
+/// earned to $30M), so the middle school of each half of the FBS keeps its
+/// pay. Proposed, not confirmed.
 const PAY_MONEY: [(f64, f64); 6] =
-    [(30.0e6, 303.0e6), (5.0e6, 25.0e6), (0.7e6, 7.0e6), (0.3e6, 3.0e6), (0.4e6, 5.0e6), (0.8e6, 15.0e6)];
+    [(24.6e6, 332.0e6), (5.0e6, 25.0e6), (0.7e6, 7.0e6), (0.3e6, 3.0e6), (0.4e6, 5.0e6), (0.8e6, 15.0e6)];
 
 /// How hot a name is (11.11): what a search committee and the press can see.
 /// His reputation with recency bias, and how far his last three seasons beat

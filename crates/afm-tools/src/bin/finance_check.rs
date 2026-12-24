@@ -10,6 +10,9 @@
 //! Revenue and what each level pays its players (`cap_report`).
 //! `AFM_ACT=YYYY` plays the world with the college sports law signed on
 //! 1 January of that year.
+//! `AFM_LOAD=<world>` reads a world written with `AFM_SAVE=<file>` instead of
+//! building one, `AFM_REOPEN=1` works its open year's books out again and
+//! `AFM_PLAY=n` plays it on n seasons first.
 //! Usage: finance_check [seed] [history_years] [future_years] [scale]
 
 use afm_engine::world::data::Division;
@@ -35,6 +38,16 @@ fn main() {
                     college::open_year(&mut w, p, year);
                 }
             }
+        }
+        // AFM_PLAY=n plays it on n seasons and prints the whole check, so two
+        // builds can be read from one built world.
+        if let Some(n) = std::env::var("AFM_PLAY").ok().and_then(|v| v.parse::<u32>().ok()) {
+            for _ in 0..n {
+                w.advance_year();
+                println!("season {} played", w.year - 1);
+            }
+            nfl_report(&w);
+            college_report(&w);
         }
         pay_report(&w);
         share_lines(&w);
@@ -200,7 +213,11 @@ fn spread_report(w: &World) {
     // books' dollars, for sizing the support offline.
     if let Ok(path) = std::env::var("AFM_SPREAD_CSV") {
         let mut out =
-            String::from("tier,school,conference,index,income,fees,football,support,other,total,enrollment\n");
+            String::from("tier,school,conference,index,income,fees,football,support,other,total,enrollment,earned");
+        for line in &c::LINES {
+            out += &format!(",{}", line.name.replace(',', " "));
+        }
+        out.push('\n');
         for (p, prog) in w.programs.iter().enumerate() {
             let d = &w.finance.college[p];
             let b = &d.budget;
@@ -209,7 +226,7 @@ fn spread_report(w: &World) {
             }
             let other = (b.l[c::OTHER_COSTS] + b.l[c::ADMIN]) as f64;
             out += &format!(
-                "{},{},{},{:.4},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{}\n",
+                "{},{},{},{:.4},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{},{:.0}",
                 c::tier(w, p, b.year),
                 prog.real_name.replace(',', " "),
                 prog.conference.replace(',', " "),
@@ -220,8 +237,13 @@ fn spread_report(w: &World) {
                 b.l[c::SUPPORT],
                 other,
                 c::Dept::costs(b),
-                prog.enrollment
+                prog.enrollment,
+                c::earned(b, d)
             );
+            for v in b.l {
+                out += &format!(",{v:.0}");
+            }
+            out.push('\n');
         }
         std::fs::write(&path, out).expect("write the spread rows");
     }
