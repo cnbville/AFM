@@ -302,14 +302,14 @@ fn plant_names(w: &World) -> Vec<u32> {
 }
 
 /// A pick.
-pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32) {
+pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &scene::Pick) {
     let Some(which) = sub(s) else { return s.end() };
     let id = s.a as u32;
     let you = scene::your_name(w);
     let them = across_name(w, s);
-    let label = s.picks.iter().find(|p| p.code == code).map(|p| p.label.clone()).unwrap_or_default();
-    if !label.is_empty() && !label.starts_with("Hear") && !label.starts_with("Step") {
-        s.you(&you, label.trim_matches('"').to_string());
+    // A pick in quotes is what you say; the rest are what you do.
+    if picked.label.starts_with('"') {
+        s.you(&you, picked.label.trim_matches('"').to_string());
     }
     let say = |s: &mut Scene, lines: Vec<String>| {
         if lines.is_empty() {
