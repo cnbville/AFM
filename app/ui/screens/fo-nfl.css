@@ -81,6 +81,12 @@
 .fo-line.theirs { justify-self: start; background: var(--fill-1); }
 
 /* The trade desk. */
+.fo-request { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; }
+.fo-request > div:first-child { flex: 1 1 320px; }
+.fo-request h2 { font-size: 15px; }
+.fo-request .sub { margin-top: 4px; font-size: 12.5px; line-height: 1.45; }
+.fo-request .st-actions { max-width: 100%; gap: 8px; flex-wrap: wrap; }
+.fo-request st-menu { max-width: min(100%, 240px); }
 .fo-builder > h2 st-menu { margin-left: 6px; }
 .fo-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .fo-sides > div { display: grid; gap: 8px; min-width: 0; }

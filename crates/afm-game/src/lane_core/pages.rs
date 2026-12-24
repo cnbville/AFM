@@ -258,7 +258,16 @@ pub fn dashboard(w: &World) -> Value {
     let boss_mail = w.career.as_ref().and_then(|c| {
         c.desk.mails.iter().rev().find(|m| m.from == boss_name && matches!(m.head, Head::School | Head::Club))
     });
+    // Your job when it isn't settled: the interim's tag, or his offer.
+    let interim = w.career.as_ref().filter(|k| afm_engine::world::staff::interim::is_interim(w, k.coach)).map(|_| {
+        if afm_engine::world::folk::boss_moments::offer(w).is_some() {
+            "Interim head coach. The offer to take the tag off waits for your answer."
+        } else {
+            "Interim head coach. The athletic director decides on the job after the regular season."
+        }
+    });
     let boss = json!({
+        "job": interim,
         "name": boss_name,
         "role": boss_role,
         "subject": boss_mail.map(|m| m.subject.clone()),

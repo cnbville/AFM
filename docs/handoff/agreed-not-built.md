@@ -26,11 +26,7 @@ Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
-Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (the weighing for a recruit's talks) merged 2026-12-10 and left the table; so did WA2 (people as themselves, real standing on the cards) on 2026-12-11, and WA3 (honesty that costs you) on 2026-12-11.
-
-| Lane | What it does | Status | After |
-|---|---|---|---|
-| WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
+Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). Every lane is built: WA1 merged 2026-12-10, WA2, WA3 and WA4 on 2026-12-11, WA5 on 2026-12-24.
 
 ## 2d. Talks with a person (TD1-TD15)
 

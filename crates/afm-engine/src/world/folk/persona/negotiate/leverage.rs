@@ -474,6 +474,22 @@ fn bidders(w: &World, i: usize, t: usize, kind: TalkKind, ideal: &market::Ideal)
     }
 }
 
+/// The other clubs that would bid for a man you can talk a deal with, as
+/// his agent's hand counts them: what a fact about his market is checked on
+/// (talk arguments lane WA5).
+pub fn other_bidders(w: &World, i: usize) -> Option<usize> {
+    let t = fo::club(w)?;
+    let kind = nfl::negotiable(w, i)?;
+    Some(bidders(w, i, t, kind, &nfl::ideal_argued(w, i, kind, 0.0)))
+}
+
+/// The clubs besides yours and `club` that need a man at his spot: who
+/// would call about him (talk arguments lane WA5).
+pub fn buyers(w: &World, club: usize, i: usize) -> Option<usize> {
+    let me = fo::club(w)?;
+    Some(needing(w, w.people[i].player.position, &[club, me]))
+}
+
 fn gm_read(w: &World, club: usize, about: Option<usize>, him: Them) -> Option<Leverage> {
     let me = fo::club(w)?;
     let mine = w.nfl[me].name;
