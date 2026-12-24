@@ -11,7 +11,7 @@
 use super::market::{self, Offer, Pending};
 use super::{Status, grade, money, pay, squad};
 use crate::calendar::Date;
-use crate::world::front_office::{self as fo, Duty};
+use crate::world::front_office as fo;
 use crate::world::{Stage, World};
 
 /// How much better than the man who makes way a free agent must be on the
@@ -50,10 +50,43 @@ pub(crate) fn class_money(w: &World, t: usize, year: i32) -> f64 {
     sum
 }
 
-/// Whether the clubs are past the draft and before the first game: the
-/// stretch in which they find room and a place for a man who would start.
-pub(crate) fn summer(w: &World, year: i32) -> bool {
-    year == w.year && w.today > w.dates.draft[2].date && w.today < w.dates.nfl_kickoff
+/// What a club with money left over pays over its own price in this league
+/// year (`year`): nothing until its free room (past the season's reserve and the
+/// draft class) is `SPARE` of the cap, up to `OVERPAY` when it is twice
+/// `SPARE` more. Real clubs with the most room pay the most over the
+/// market: they must spend 90% of their caps in cash over the period, and
+/// room they don't use wins nothing.
+pub(crate) fn flush(w: &World, t: usize, year: i32) -> f64 {
+    if year != w.year || !money::capped(year) {
+        return 1.0;
+    }
+    let cap = money::price_cap(year);
+    let free = super::space(w, t, year) / cap;
+    if free <= SPARE {
+        return 1.0;
+    }
+    let free = free - class_money(w, t, year) / cap;
+    1.0 + OVERPAY * ((free - SPARE) / (2.0 * SPARE)).clamp(0.0, 1.0)
+}
+
+/// The free share of the cap past which a club pays over its price
+/// (`flush`), and the most it pays over it. Real: New England, with far
+/// the most room in 2025, went past Carolina's limit for Milton Williams
+/// ($26M a year, the third-highest tackle, on half his old club's snaps).
+/// The sizes are proposed, not confirmed.
+pub const SPARE: f64 = 0.10;
+pub const OVERPAY: f64 = 0.30;
+
+/// Whether the clubs are past the draft and before the first game.
+fn summer(w: &World) -> bool {
+    w.today > w.dates.draft[2].date && w.today < w.dates.nfl_kickoff
+}
+
+/// Whether club `t` finds room and a place in league year `year` for a man
+/// who would start: an AI club in the summer. At your club a restructure or
+/// a cut is yours to make, whoever runs its free agency.
+pub(crate) fn stretches(w: &World, t: usize, year: i32) -> bool {
+    year == w.year && summer(w) && fo::club(w) != Some(t)
 }
 
 /// What the season will cost a club beyond the 51 deals that count until
@@ -125,7 +158,7 @@ pub(crate) fn gives_way(w: &World, t: usize, i: usize, keep: &[(usize, f64)]) ->
 /// draft, when a full club waits for its class.
 pub(crate) fn full_clubs(w: &World, limit: usize) -> Vec<Vec<(usize, f64)>> {
     let mut out = vec![Vec::new(); w.clubs.len()];
-    if !summer(w, w.year) {
+    if !summer(w) {
         return out;
     }
     let mut coming = vec![0usize; w.clubs.len()];
@@ -133,9 +166,7 @@ pub(crate) fn full_clubs(w: &World, limit: usize) -> Vec<Vec<(usize, f64)>> {
         coming[p.offer.team] += 1;
     }
     let full = |t: usize| {
-        super::super::franchise::active_in(w, t, w.year)
-            && !fo::yours(w, t, Duty::FreeAgency)
-            && held(w, t) + coming[t] >= limit
+        super::super::franchise::active_in(w, t, w.year) && stretches(w, t, w.year) && held(w, t) + coming[t] >= limit
     };
     if !(0..w.clubs.len()).any(full) {
         return out;
@@ -149,24 +180,16 @@ pub(crate) fn full_clubs(w: &World, limit: usize) -> Vec<Vec<(usize, f64)>> {
 
 /// Whether club `t` can take one more man today with `coming` on their way:
 /// a free place, or a man who makes way for him.
-pub(crate) fn place_for(
-    w: &World,
-    t: usize,
-    i: usize,
-    coming: usize,
-    limit: usize,
-    keep: &[(usize, f64)],
-) -> bool {
+pub(crate) fn place_for(w: &World, t: usize, i: usize, coming: usize, limit: usize, keep: &[(usize, f64)]) -> bool {
     let men = held(w, t) + coming;
     men < limit || (men < limit + PAST_FULL && gives_way(w, t, i, keep).is_some())
 }
 
 /// Signs a deal agreed on the open market. An AI club makes the room it
-/// counted on and opens a place if it has none; your own club's room and
-/// roster are yours.
+/// counted on and opens a place if it has none (`stretches`).
 pub(crate) fn close(w: &mut World, i: usize, o: &Offer, d: Date, why: &str) {
     let t = o.team;
-    if !fo::yours(w, t, Duty::FreeAgency) && summer(w, w.year) {
+    if stretches(w, t, w.year) {
         let year = w.year;
         let hit = money::build(t, money::Kind::Veteran, year, &market::terms_for(w, i, o, year)).cap_hit(year);
         make_room(w, t, d, hit);
@@ -231,9 +254,8 @@ pub(crate) fn off_the_street(w: &World, t: usize, pos: crate::positions::Positio
     // The best first, the later one on a tie.
     men.sort_by(|a, b| b.1.total_cmp(&a.1).then(b.0.cmp(&a.0)));
     let room = super::cap_room(w, t, year);
-    let pays = |x: &&(usize, f64, f64, f64)| {
-        x.2 <= x.3 * 1.05 || (room >= x.2 * left && market::worth(w, t, x.0).1 >= x.2)
-    };
+    let pays =
+        |x: &&(usize, f64, f64, f64)| x.2 <= x.3 * 1.05 || (room >= x.2 * left && market::worth(w, t, x.0).1 >= x.2);
     if let Some(x) = men.iter().find(pays) {
         return Some((x.0, if x.2 <= x.3 * 1.05 { x.3 } else { x.2 }));
     }

@@ -1108,6 +1108,7 @@ pub(crate) fn make_offer(
 ) -> Option<Offer> {
     let year = w.year;
     let (view, walk) = worth(w, t, i);
+    let walk = walk * super::late::flush(w, t, cap_year);
     if walk < ideal.apy * 0.72 {
         return None;
     }
@@ -1143,7 +1144,8 @@ pub(crate) fn make_offer(
         let room = space(w, t, cap_year);
         room >= bill && room - super::late::class_money(w, t, cap_year) >= bill
     };
-    if !fits && !(better < slots.starters && super::late::summer(w, cap_year) && super::late::reach(w, t) >= bill) {
+    if !fits && !(better < slots.starters && super::late::stretches(w, t, cap_year) && super::late::reach(w, t) >= bill)
+    {
         return None;
     }
     let gtd = ideal.gtd.min(0.25 + 0.5 * o.owner.cash_will);
@@ -1604,7 +1606,7 @@ fn bid_up(
             let back = if o.team == lead.0.team { lead.0.apy } else { 0.0 };
             let free = space(w, o.team, year) - super::late::class_money(w, o.team, year);
             let room = (free - committed[o.team] + back) / 0.75;
-            (*o, worth(w, o.team, i).1.min(room))
+            (*o, (worth(w, o.team, i).1 * super::late::flush(w, o.team, year)).min(room))
         })
         .collect();
     let mut lead = lead;
@@ -1659,7 +1661,8 @@ fn decay(w: &mut World, i: usize, d: Date, best: Option<f64>) {
     }
     id.apy = match best {
         Some(b) => (id.apy * 0.97).max(b * 1.02).min(id.apy),
-        None if weeks > 6.0 => id.apy * 0.95,
+        // In the last week the market runs every day: the same fall a week.
+        None if weeks > 6.0 => id.apy * if d > w.dates.cutdown.date { 0.95f64.powf(2.0 / 7.0) } else { 0.95 },
         None => id.apy * 0.99,
     }
     .max(min);
@@ -2780,10 +2783,8 @@ fn restructurable(
             let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
             let y = k.year(year)?;
             // On opening day any deal will do.
-            let core = spring
-                && y.base > money::minimum(year, 4) * 3.0
-                && grade(w, t, i) >= 74.0
-                && !word.contains_key(&i);
+            let core =
+                spring && y.base > money::minimum(year, 4) * 3.0 && grade(w, t, i) >= 74.0 && !word.contains_key(&i);
             let any = !spring && y.base > money::minimum(year, 4) * 2.0;
             let spreads = k.last_year() > year || voids > 0;
             (k.team == t && spreads && (core || any)).then_some((i, y.base))

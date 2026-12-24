@@ -147,3 +147,22 @@ fn the_spending_floor_runs_over_the_real_periods() {
         assert_eq!(market::floor_period(year), Some(period));
     }
 }
+
+#[test]
+fn a_club_with_far_more_room_than_it_needs_pays_over_its_price() {
+    let mut w = world();
+    w.today = w.dates.league_year.date;
+    let year = w.year;
+    let cap = money::price_cap(year);
+    let t = crate::world::franchise::active_teams_in(&w, year)[0];
+    let mut with_room = |share: f64| {
+        let now = pro::space(&w, t, year) - late::class_money(&w, t, year);
+        w.clubs[t].carryover += share * cap - now;
+        (late::flush(&w, t, year), late::flush(&w, t, year + 1))
+    };
+    assert_eq!(with_room(0.05), (1.0, 1.0));
+    let (some, _) = with_room(0.20);
+    let (most, next) = with_room(0.45);
+    assert!(some > 1.0 && some < most, "{some} against {most}");
+    assert!((most - 1.0 - late::OVERPAY).abs() < 1e-9 && next == 1.0);
+}

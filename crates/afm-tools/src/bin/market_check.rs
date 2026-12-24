@@ -39,6 +39,9 @@ fn main() {
     }
     let mut w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
     w.options.engine_from = Some(2100);
+    // No high school game matters here, and they are most of a season's time.
+    w.options.hs_engine_years = Some(-50_i32 as u32);
+    afm_engine::debug::hs_stand_in(&mut w);
     let days: u32 = args[2].parse().expect("days");
     let mut rows = args.get(3).filter(|x| *x != "-").map(|f| std::fs::File::create(f).expect("rows file"));
     println!("stands {:?}, year {}", w.today, w.year);
@@ -125,13 +128,29 @@ fn signed(w: &World, was: &BTreeMap<u32, Deal>, now: &BTreeMap<u32, Deal>) {
         let i = w.people.iter().position(|q| q.player.id == p.player.id).unwrap();
         let (g, price, _) = afm_engine::debug::market_read(w, i);
         if g >= GOOD {
-            good.push((g, format!("{} {} {g:.0} {:.1}%/{:.1}% {}y", p.player.position, p.player.age, a.2 / cap * 100.0, price * 100.0, a.3)));
+            good.push((
+                g,
+                format!(
+                    "{} {} {g:.0} {:.1}%/{:.1}% {}y",
+                    p.player.position,
+                    p.player.age,
+                    a.2 / cap * 100.0,
+                    price * 100.0,
+                    a.3
+                ),
+            ));
         }
     }
     good.sort_by(|a, b| b.0.total_cmp(&a.0));
-    println!("signed since: {n} veterans ({one} for one year, {least} about the minimum), {} good enough to start", good.len());
+    println!(
+        "signed since: {n} veterans ({one} for one year, {least} about the minimum), {} good enough to start",
+        good.len()
+    );
     if good.len() <= 60 {
-        println!("  (position, age, grade, his deal/his price a year, years) {}", good.iter().map(|x| x.1.as_str()).collect::<Vec<_>>().join("; "));
+        println!(
+            "  (position, age, grade, his deal/his price a year, years) {}",
+            good.iter().map(|x| x.1.as_str()).collect::<Vec<_>>().join("; ")
+        );
     }
 }
 
@@ -139,21 +158,71 @@ fn spread(mut v: Vec<f64>) -> String {
     v.sort_by(f64::total_cmp);
     let n = v.len();
     let q = |x: f64| v[((n - 1) as f64 * x).round() as usize];
-    format!("{:.1} least, {:.1} quarter, {:.1} middle, {:.1} three quarters, {:.1}, {:.1}, {:.1} most", v[0], q(0.25), q(0.5), q(0.75), v[n - 3], v[n - 2], v[n - 1])
+    format!(
+        "{:.1} least, {:.1} quarter, {:.1} middle, {:.1} three quarters, {:.1}, {:.1}, {:.1} most",
+        v[0],
+        q(0.25),
+        q(0.5),
+        q(0.75),
+        v[n - 3],
+        v[n - 2],
+        v[n - 1]
+    )
 }
 
 fn clubs(w: &World) {
     let year = w.year;
     let cap = money::price_cap(year);
     let on = active(w);
-    println!("cap room, % of the cap: {}", spread(on.iter().map(|&t| pro::cap_room(w, t, year) / cap * 100.0).collect()));
+    println!(
+        "cap room, % of the cap: {}",
+        spread(on.iter().map(|&t| pro::cap_room(w, t, year) / cap * 100.0).collect())
+    );
     let next = money::price_cap(year + 1);
-    println!("next year's room, %: {}", spread(on.iter().map(|&t| pro::cap_room(w, t, year + 1) / next * 100.0).collect()));
+    println!(
+        "next year's room, %: {}",
+        spread(on.iter().map(|&t| pro::cap_room(w, t, year + 1) / next * 100.0).collect())
+    );
     println!("dead money, %: {}", spread(on.iter().map(|&t| w.clubs[t].dead_in(year) / cap * 100.0).collect()));
     println!("carried over, %: {}", spread(on.iter().map(|&t| w.clubs[t].carryover / cap * 100.0).collect()));
     println!("men on the books: {}", spread(on.iter().map(|&t| w.clubs[t].roster.len() as f64).collect()));
     let short = on.iter().filter(|&&t| pro::space(w, t, year) < 0.0).count();
     println!("{short} clubs short of the room they keep for the season");
+    // The three with the most room: who they are and why they aren't in on
+    // the men graded 72 and up who have no club.
+    let mut most = on.clone();
+    most.sort_by(|&a, &b| pro::cap_room(w, b, year).total_cmp(&pro::cap_room(w, a, year)));
+    let free: Vec<Vec<(usize, usize)>> = (0..w.people.len())
+        .filter(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::Pro && p.pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent)
+        })
+        .map(|i| afm_engine::debug::market_clubs(w, i))
+        .filter(|x| x.0 >= 72.0)
+        .map(|x| x.2)
+        .collect();
+    for &t in most.iter().take(3) {
+        let mut why = [0; 5];
+        for x in free.iter().flatten().filter(|x| x.0 == t) {
+            why[x.1] += 1;
+        }
+        let paid = |y: i32| w.clubs[t].cash.iter().filter(|x| x.0 == y).map(|x| x.1).sum::<f64>() / money::price_cap(y);
+        println!(
+            "  most room: {} {:.0}% ({:?}, {} men, paid {:.0}%, {:.0}%, {:.0}% of the last three caps): {} no place, {} price, {} no use, {} no room, {} would offer",
+            w.nfl[t].name,
+            pro::cap_room(w, t, year) / cap * 100.0,
+            w.clubs[t].office.mode,
+            w.clubs[t].roster.len(),
+            paid(year - 3) * 100.0,
+            paid(year - 2) * 100.0,
+            paid(year - 1) * 100.0,
+            why[0],
+            why[1],
+            why[2],
+            why[3],
+            why[4]
+        );
+    }
 }
 
 fn active(w: &World) -> Vec<usize> {
@@ -167,7 +236,9 @@ fn unsigned(w: &World, tag: &str, rows: Option<&mut std::fs::File>) {
     let mut why = [0u32; 5];
     let mut rows = rows;
     for (i, p) in w.people.iter().enumerate() {
-        let Some(c) = p.pro.as_ref().filter(|c| p.stage == Stage::Pro && c.status == Status::FreeAgent) else { continue };
+        let Some(c) = p.pro.as_ref().filter(|c| p.stage == Stage::Pro && c.status == Status::FreeAgent) else {
+            continue;
+        };
         let (g, price, x) = afm_engine::debug::market_read(w, i);
         if g < 72.0 {
             continue;
@@ -177,7 +248,12 @@ fn unsigned(w: &World, tag: &str, rows: Option<&mut std::fs::File>) {
             writeln!(
                 f,
                 "{tag}\t{}\t{}\t{}\t{}\t{:.1}\t{g:.1}\t{:.4}\t{ideal:.4}\t{x:?}",
-                w.year, p.player.id, p.player.position, p.player.age, p.player.overall(), price
+                w.year,
+                p.player.id,
+                p.player.position,
+                p.player.age,
+                p.player.overall(),
+                price
             )
             .unwrap();
         }
@@ -220,7 +296,9 @@ fn cheap_starters(w: &World) {
             let n = afm_engine::league::depth_slots(pos).starters;
             for &i in w.clubs[t].depth[pos.index()].iter().take(n) {
                 let c = w.people[i].pro.as_ref().unwrap();
-                let Some(k) = c.contract.as_ref().filter(|k| k.signed == w.year && k.real_years() == 1) else { continue };
+                let Some(k) = c.contract.as_ref().filter(|k| k.signed == w.year && k.real_years() == 1) else {
+                    continue;
+                };
                 if k.apy() > money::minimum(w.year, c.credited) * 1.05 {
                     continue;
                 }

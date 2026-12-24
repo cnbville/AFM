@@ -1082,6 +1082,17 @@ pub fn hs_stand_in(w: &mut crate::world::World) {
 /// offer otherwise), a price too far under his ask, no use at a crowded
 /// spot, no room; the last counts the clubs that would offer.
 pub fn market_read(w: &crate::world::World, i: usize) -> (f64, f64, [u32; 5]) {
+    let (grade, price, clubs) = market_clubs(w, i);
+    let mut why = [0; 5];
+    for (_, k) in clubs {
+        why[k] += 1;
+    }
+    (grade, price, why)
+}
+
+/// `market_read` club by club: each club with its reason's place in the
+/// count.
+pub fn market_clubs(w: &crate::world::World, i: usize) -> (f64, f64, Vec<(usize, usize)>) {
     use crate::world::pro::{self, market, money};
     let p = &w.people[i];
     let c = p.pro.as_ref().expect("a pro");
@@ -1090,7 +1101,7 @@ pub fn market_read(w: &crate::world::World, i: usize) -> (f64, f64, [u32; 5]) {
     let ideal = c.ideal.unwrap_or_else(|| market::ideal(w, i, w.today));
     let limit = pro::roster_limit(w, w.today);
     let cuts = pro::late::full_clubs(w, limit);
-    let mut why = [0; 5];
+    let mut why = Vec::new();
     for t in crate::world::franchise::active_teams_in(w, w.year) {
         let k = if market::worth(w, t, i).1 < ideal.apy * 0.72 {
             1
@@ -1101,7 +1112,7 @@ pub fn market_read(w: &crate::world::World, i: usize) -> (f64, f64, [u32; 5]) {
         } else {
             2
         };
-        why[k] += 1;
+        why.push((t, k));
     }
     (grade, price, why)
 }
