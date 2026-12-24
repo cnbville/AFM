@@ -453,8 +453,13 @@ impl Memory {
         }
         if opp_film.off_snaps > 0.0 {
             let k = (cap / opp_film.off_snaps as f64).min(1.0);
-            let looks: Vec<[f64; 2]> =
-                opp_film.look.iter().map(|b| [k * noisy(b[0], rng), k * noisy(b[1], rng)]).collect();
+            // The flexbone's looks (option offense OP1) are only on the
+            // tape of a team that lined up in it: nothing to miscount, and
+            // no draw, for the rest.
+            let flex = LOOK_COUNT - 3 * SET_COUNT;
+            let looks: Vec<[f64; 2]> = (opp_film.look.iter().enumerate())
+                .map(|(i, b)| b.map(|x| if i >= flex && x == 0.0 { 0.0 } else { k * noisy(x, rng) }))
+                .collect();
             self.learn_looks(&looks, nfl);
             for (a, b) in self.opp_concepts.iter_mut().zip(&opp_film.concepts) {
                 *a += k * noisy(*b, rng);

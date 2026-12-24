@@ -2322,8 +2322,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         let them = &sides[1 - k];
         let men = roster_fit::depth_men(them.team, &them.depth);
         let fit = roster_fit::OffFit::of(&them.team.players, &men, setup.rules.level, them.team.league.as_deref());
-        let mean = |v: &[f32]| v.iter().map(|&x| x as f64).sum::<f64>() / v.len().max(1) as f64;
-        let gap = mean(&fit.run) - mean(&fit.pass);
+        let gap = fit.runs_over_passes();
         let mem = &sides[k].mem;
         let lean = (mem.opp_pass - mem.opp_pass_xp) / mem.opp_plays.max(1.0);
         let c = sides[k].team.staff.defense;
