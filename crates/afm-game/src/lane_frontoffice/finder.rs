@@ -3,7 +3,7 @@
 //! draft night. The clubs' top prices stay in the engine: the screens get
 //! the offers, your staff's ranges and your own chart's points.
 
-use afm_engine::calendar::{Date, zone};
+use afm_engine::calendar::{Date, day_text, zone};
 use afm_engine::world::World;
 use afm_engine::world::front_office::{self as fo, deals, finder};
 use afm_engine::world::pro::{self, bargain, money};
@@ -258,6 +258,7 @@ fn view(w: &World, args: &Value) -> Reply {
         "player": player,
         "open": deals::window_open(w),
         "deadline": views::date_text(w.dates.trade_deadline.date),
+        "deadline_short": day_text(w.dates.trade_deadline.date),
         "deadline_day": w.today >= w.dates.trade_deadline.date,
         "reply_time": reply_time(w),
         "today": views::date_text(w.today),
@@ -280,7 +281,7 @@ fn view(w: &World, args: &Value) -> Reply {
                 json!({
                     "club": b.club, "team": views::team_brief(w, TeamRef::Nfl(b.club)),
                     "gm": w.clubs[b.club].office.gm.name, "state": key, "words": words,
-                    "due": views::date_text(b.due), "until": views::date_text(b.until),
+                    "due": views::date_text(b.due), "until": views::date_text(b.until), "until_short": day_text(b.until),
                     "package": b.package.as_ref().map(|p| package_json(w, p, b.club)),
                     "against": b.package.as_ref().map(|p| (100.0 * p.worth / mine_worth).round()),
                     "ext": b.ext.map(|o| json!({ "apy": o.apy.round(), "years": o.years })),

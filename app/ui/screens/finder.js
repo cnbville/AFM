@@ -56,7 +56,7 @@ screens.fo_finder = async (a = {}) => {
   const strip = `<div class="p3-strip"><div>${mark(p.team || x.team, 40)}<b class="nm">${playerLink(p.id, p.name)}</b><span class="sub"><span>${esc(p.pos)} · ${p.age}</span>${range(p.ovr, null, { p: p.id, k: "ovr" })}</span></div>
     <div><span class="lb">Cap hit this year</span><b>${foM(p.hit)}</b></div>
     <div><span class="lb">Signed through</span><b>${p.through ?? "-"}</b></div>
-    <div><span class="lb">Worth to you</span><b class="${p.points < 0 ? "gold" : ""}">${p.points == null ? "-" : tfPoints(p.points) + " pts"}</b></div>
+    <div><span class="lb">Worth to you</span><b class="${p.points < 0 ? "gold" : ""}">${p.points == null ? "-" : numText(p.points) + " pts"}</b></div>
     <div><span class="lb">Status</span><b>${status}</b></div></div>`;
   const body = { shop: tfShop, offers: tfOffers, talks: tfTalks, closing: tfClosing, draft: tfDraft, move: tfMove }[st.tab](x, st);
   const team = x.team;
@@ -64,7 +64,7 @@ screens.fo_finder = async (a = {}) => {
     setColors(team.colors);
     return `<div class="film"><div class="pad fo p3 p3-review">
       <header class="p3-review-head"><div class="h1">Trade finder</div>${tabline}
-        <span class="t3">${x.open ? `Deadline · ${tfShortDate(x.deadline)}` : "Trading closed"}</span></header>
+        <span class="t3">${x.open ? `Deadline · ${esc(x.deadline_short)}` : "Trading closed"}</span></header>
       ${strip}${body}${gotoFor(S.route.screen, S.route.args)}
     </div></div>`;
   }
@@ -142,9 +142,6 @@ function tfShop(x, st) {
 
 // The list shows the return at a glance. The selected club's full terms
 // and actions stay together, even when comparing two different offers.
-const tfPoints = (n) => Math.round(n).toLocaleString("en-US");
-const tfShortDate = (d) => esc(d.replace(/\s+\d{4}$/, ""));
-
 function tfOfferRow(o, active) {
   const pk = o.package;
   const summary = pk.back.map((p) => `${esc(p.name)} (${esc(p.pos)})`);
@@ -159,7 +156,7 @@ function tfOfferRow(o, active) {
   return `<button type="button" class="p3-offer-row" data-act="tf" data-tf="review" data-club="${o.club}" aria-pressed="${active}">
       ${mark(o.team, 34)}
       <span><b>${esc(o.team.name)}</b><small>${summary.join(" + ")}</small></span>
-      <span><b>${tfPoints(pk.worth)} pts</b><small>${o.state === "won" ? "Accepted" : `By ${tfShortDate(o.until)}`}</small></span>
+      <span><b>${numText(pk.worth)} pts</b><small>${o.state === "won" ? "Accepted" : `By ${esc(o.until_short)}`}</small></span>
     </button>`;
 }
 
@@ -175,15 +172,15 @@ function tfOfferDetail(x, o, other, all, side, closing) {
     : teamLink(o.team);
   const title = `<div class="p3-bid-head">${mark(o.team, 38)}
     <div><h2>${name}</h2><span class="t3">GM ${esc(o.gm)}</span></div>
-    <div>${o.state === "won" ? "<b>Accepted</b>" : `<span class="lb">Expires</span><b title="${esc(o.until)}">${tfShortDate(o.until)}</b>`}</div>
+    <div>${o.state === "won" ? "<b>Accepted</b>" : `<span class="lb">Expires</span><b title="${esc(o.until)}">${esc(o.until_short)}</b>`}</div>
   </div>`;
   const back = pk.back.map((p) => `<div class="p3-return">
     <b>${playerLink(p.id, p.name)}</b><span>${esc(p.pos)} · ${p.age}</span>
     ${range(p.ovr, null, { p: p.id, k: "ovr" })}</div>`).join("");
   const picks = pk.picks.slice().sort((a, b) => a.year - b.year || a.round - b.round).map((p) =>
-    `<div class="p3-ticket" title="${esc(p.text)} · ${tfPoints(p.points)} pts" style="--p3-source:${esc(p.from.colors?.[0] || "var(--edge)")}">
+    `<div class="p3-ticket" title="${esc(p.text)} · ${numText(p.points)} pts" style="--p3-source:${esc(p.from.colors?.[0] || "var(--edge)")}">
       <span>${mark(p.from, 18)} ${p.year}</span><b>R${p.round}${p.cond ? "*" : ""}</b>
-      <small>${tfPoints(p.points)} pts</small>
+      <small>${numText(p.points)} pts</small>
       ${p.orig !== club || p.comp ? `<small>${esc(p.from.name.split(" ").pop())}${p.comp ? " · comp" : ""}</small>` : ""}
     </div>`).join("");
   const conditions = pk.picks.filter((p) => p.cond).map((p) =>
@@ -194,12 +191,12 @@ function tfOfferDetail(x, o, other, all, side, closing) {
       ${pk.swap ? `<div class="t2">Swap your ${tfPick(pk.swap.give)} for ${tfPick(pk.swap.get)}</div>` : ""}
       ${o.ext ? `<p class="t2"><b>Extension required</b> · ${o.ext.years} years at ${foM(o.ext.apy)} a year. The trade depends on him signing.</p>` : ""}
     </div>`;
-  const difference = diff === 0 ? "Even value" : `${tfPoints(Math.abs(diff))} pts ${diff > 0 ? "above" : "below"} your value`;
+  const difference = diff === 0 ? "Even value" : `${numText(Math.abs(diff))} pts ${diff > 0 ? "above" : "below"} your value`;
   const value = `<div class="p3-bid-value">
       <div><span class="lb">${x.classic ? "Classic chart" : "Surplus value"}</span>
       ${price == null ? "" : `<b>${difference}</b>`}</div>
-      ${price == null ? "" : `<div><span>You give</span>${tfBar(price, scale, { f: "dim" })}<b>${tfPoints(price)}</b></div>`}
-      <div><span>You get</span>${tfBar(pk.worth, scale)}<b>${tfPoints(pk.worth)}</b></div>
+      ${price == null ? "" : `<div><span>You give</span>${tfBar(price, scale, { f: "dim" })}<b>${numText(price)}</b></div>`}
+      <div><span>You get</span>${tfBar(pk.worth, scale)}<b>${numText(pk.worth)}</b></div>
     </div>`;
   const acts = o.state === "offer" && !closing && !x.shop.closed
     ? `<div class="p3-bid-actions">${tfBtn("lapse", "Decline", { club }, "plain")}
@@ -244,7 +241,7 @@ function tfOffers(x, st) {
   } else if (other) {
     const gap = Math.abs(current.package.worth - other.package.worth);
     const top = current.package.worth > other.package.worth ? current : other;
-    board = `<div class="p3-match-head">${tfBtn("list", "Back to offers")}<b>${gap ? `${esc(top.team.name)} offer ${tfPoints(gap)} more points` : "Equal value on your chart"}</b></div>
+    board = `<div class="p3-match-head">${tfBtn("list", "Back to offers")}<b>${gap ? `${esc(top.team.name)} offer ${numText(gap)} more points` : "Equal value on your chart"}</b></div>
       <div class="p3-pair">${tfOfferDetail(x, current, other, all, "review", closing)}${tfOfferDetail(x, other, current, all, "compare", closing)}</div>`;
   } else {
     const next = offers.find((o) => o !== current) || all.find((o) => o !== current);
@@ -289,7 +286,7 @@ function tfTalks(x, st) {
   const offerOn = bid && bid.state === "offer" && (!s.closing || s.closing.result);
   // A league request can leave thirty clubs to talk to: one menu, best offer first.
   const open = s.bids.filter((b) => b.state === "offer" && b.package && b.club !== t.club).sort((a, b) => b.package.worth - a.package.worth);
-  const others = open.length ? stMenu('data-tf-talk aria-label="Another club to talk to"', [["", `${open.length} other offer${open.length === 1 ? "" : "s"}…`], ...open.map((b) => [b.club, `${b.team.name} · ${tfPoints(b.package.worth)} pts`])], "") : "";
+  const others = open.length ? stMenu('data-tf-talk aria-label="Another club to talk to"', [["", `${open.length} other offer${open.length === 1 ? "" : "s"}…`], ...open.map((b) => [b.club, `${b.team.name} · ${numText(b.package.worth)} pts`])], "") : "";
   return `<div class="p3-grid p3-g11">
       <div style="display:grid;gap:18px">
         <div class="panel"><h2><span class="p3-club">${mark(t.team, 22)} Talks with ${teamLink(t.team)}</span> <small>GM ${esc(t.gm)}</small></h2>
