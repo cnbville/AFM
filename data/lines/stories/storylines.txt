@@ -1994,7 +1994,7 @@ Remembered as the year the {trophy} was on the line.
 Remembered as the year {team} got another shot at {other}.
 
 [sl.conference_race.spark]
-{team} and {other} are fighting for {conf}. {question}
+{team} and {other} are fighting for the {conf} title. {question}
 [sl.conference_race.report]
 {writer} of {outlet} says the {conf} race has come down to {team} and {other}.
 [sl.conference_race.radio]
@@ -2006,13 +2006,13 @@ The fans are nervous about the tiebreakers.
 [sl.conference_race.peak]
 It comes down to the last weeks. {question}
 [sl.conference_race.end.won]
-{team} won {conf}.
+{team} won the {conf} title.
 [sl.conference_race.end.lost]
-{team} came up short in {conf}.
+{team} came up short in the {conf} title race.
 [sl.conference_race.chapter]
 The {conf} race
 [sl.conference_race.legacy]
-Remembered as the year {team} chased {conf}.
+Remembered as the year {team} chased the {conf} title.
 
 [sl.bulletin_board.spark]
 {lead} said what {he} thought of {other}. It is on their locker room wall now. {question}
