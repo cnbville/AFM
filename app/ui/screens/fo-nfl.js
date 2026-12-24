@@ -22,7 +22,7 @@ GOTO.fo_talk = (a) => [["Player page", "player", { id: a.id }], ["Deals and tags
 GOTO.fo_market = () => [["Front office", "fo_office"], ["Cap sheet", "fo_cap"], ["Deals and tags", "fo_expiring"], ["Squad", "roster"], ["Depth chart", "depth"]];
 GOTO.fo_trades = () => {
   const tr = foTrade();
-  return [["Trade finder", "fo_finder"], ["Front office", "fo_office"], ["Cap sheet", "fo_cap"], tr.team != null ? ["Their club", "team", { kind: "nfl", id: tr.team }] : null, ["Squad", "roster"]];
+  return [["Trade finder", "fo_finder", { resume: true }], ["Front office", "fo_office"], ["Cap sheet", "fo_cap"], tr.team != null ? ["Their club", "team", { kind: "nfl", id: tr.team }] : null, ["Squad", "roster"]];
 };
 GOTO.fo_moves = () => [["Front office", "fo_office"], ["Depth chart", "depth"], ["Squad", "roster"], ["Cap sheet", "fo_cap"]];
 // What your staff did in your name (sanity check J10): the list the morning
@@ -63,6 +63,7 @@ screens.fo_office = async () => {
   const r = x.roster || {};
   const alerts = [
     x.expiring ? [`${x.expiring} expiring deal${x.expiring === 1 ? "" : "s"}`, "Re-sign, tag, tender or let them walk", "fo_expiring"] : null,
+    x.finder ? [foRequestStatus(x.finder), x.finder.name, "fo_finder", x.finder.id] : null,
     x.calls ? [`${x.calls} trade call${x.calls === 1 ? "" : "s"} waiting`, "Other clubs want an answer", "fo_trades"] : null,
     x.talks ? [`${x.talks} open talk${x.talks === 1 ? "" : "s"}`, "Agents waiting on your next offer", "fo_market"] : null,
   ].filter(Boolean);
@@ -79,7 +80,7 @@ screens.fo_office = async () => {
       <div><b>${r.on ?? "-"}<span class="fo-of">/${r.limit ?? ""}</span></b><small>on the roster</small></div>
       <div><b>${r.squad ?? "-"}<span class="fo-of">/${r.squad_limit ?? ""}</span></b><small>practice squad · ${r.reserve ?? 0} on reserve</small></div>
     </div>
-    ${alerts.length ? `<div class="fo-alerts">${alerts.map(([t, s, g]) => `<button class="st-banner" data-go="${g}"><span class="st-mark" style="background:var(--gold);color:#000">!</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span></button>`).join("")}</div>` : ""}
+    ${alerts.length ? `<div class="fo-alerts">${alerts.map(([t, s, g, id]) => `<button class="st-banner" data-go="${g}"${id != null ? ` data-id="${id}"` : ""}><span class="st-mark" style="background:var(--gold);color:#000">!</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span></button>`).join("")}</div>` : ""}
     <div class="grid2">
       <div style="display:grid;gap:18px">
         <div class="panel"><h2>Who handles what <small title="Your own rating: it reads agents' claims and sets how far you can push">${linkTo("you", {}, `Your negotiating ${x.gm ? x.gm.negotiating : "-"}/20`)}</small></h2>
@@ -284,7 +285,32 @@ screens.fo_market = async () => {
 
 // ---------- Trades ----------
 function foTrade() {
-  return keep("fotrade", { team: null, give: [], givePicks: [], get: [], getPicks: [], cond: null, answer: null, shop: null });
+  return keep("fotrade", { team: null, give: [], givePicks: [], get: [], getPicks: [], cond: null, answer: null, request: null });
+}
+function foRequestStatus(s) {
+  if (s.closing) return "Trade agreed · closing";
+  const offers = `${s.offers} offer${s.offers === 1 ? "" : "s"}`;
+  if (s.waiting) return s.replies_at ? `Replies due ${s.replies_at}` : `${offers} · ${s.waiting} pending`;
+  return s.offers ? `${offers} to review` : "No offers left";
+}
+
+// The league request is independent of the two clubs' manual trade package.
+function foRequest(x, tr, give) {
+  const active = x.finder;
+  if (active) return `<div class="panel fo-request">
+    <div><h2>Trade proposals for ${playerLink(active.id, active.name)}</h2><div class="sub">${esc(foRequestStatus(active))}</div></div>
+    ${foBtn("shop", active.closing ? "View closing" : "Review proposals", { id: active.id }, "primary")}</div>`;
+  if (!x.open) return "";
+  const choice = tr.request ?? (give.length === 1 ? give[0].id : null);
+  const player = x.roster.find((r) => r.id === choice && !r.unavailable);
+  const options = x.roster.map((r) => [r.id, `${r.pos} · ${r.name}`, { off: !!r.unavailable, tip: r.unavailable }]);
+  const menu = stMenu('data-fo-request aria-label="Player to shop"', [["", "Choose a player…"], ...options], player?.id ?? "");
+  return `<div class="panel fo-request">
+    <div><h2>Trade finder</h2><div class="sub">Ask all ${x.teams.length} clubs for players, picks or both. ${x.reply_time ? `Replies by ${esc(x.reply_time)}.` : "Clubs answer immediately today."} Buyers can discuss an extension. Going public costs player trust.</div></div>
+    <div class="st-actions">${menu}
+      ${player ? foBtn("shop", "Set terms", { id: player.id }) : foBtn("finder", "Browse roster")}
+      ${tfBtn("league", "Request proposals", { id: player?.id ?? "" }, "primary", !player)}
+    </div></div>`;
 }
 const foPickKey = (p) => `${p.year}:${p.round}:${p.orig}:${p.comp ? 1 : 0}`;
 screens.fo_trades = async (a = {}) => {
@@ -297,6 +323,7 @@ screens.fo_trades = async (a = {}) => {
     if (t !== tr.team) Object.assign(tr, { get: [], getPicks: [], cond: null, answer: null });
     tr.team = t;
     for (const id of a.get || []) if (!tr.get.includes(Number(id))) tr.get.push(Number(id));
+    if (a.give) tr.request = null;
     for (const id of a.give || []) if (!tr.give.includes(Number(id))) tr.give.push(Number(id));
     delete a.team; delete a.get; delete a.give;
   }
@@ -312,9 +339,9 @@ screens.fo_trades = async (a = {}) => {
   const calls = x.calls.filter((c) => !c.answered).map((c) => `<div class="fo-call">${mark(c.team, 40)}<div><b>${teamLink(c.team)} call about ${c.player ? playerLink(c.player.id, c.player.name) : "a player"}</b><small>They offer ${c.picks.map(foPick).join(" ")} · answer by ${esc(c.until)}</small></div><div class="st-actions">${foBtn("call", "Accept", { k: c.k, yes: 1 }, "primary")} ${foBtn("call", "Turn down", { k: c.k, yes: 0 })}</div></div>`).join("");
   const ans = tr.answer;
   const condOpts = tr.givePicks.length && tr.get.length ? `<div class="fo-cond"><label class="fo-check"><input type="checkbox" data-fo-cond="on" ${tr.cond ? "checked" : ""}> Make one of your picks conditional</label>${tr.cond ? `${stMenu('data-fo-cond="pick" aria-label="The pick"', x.picks.filter((p) => tr.givePicks.includes(foPickKey(p)) && p.round > 1).map((p) => [foPickKey(p), p.text]), tr.cond.pick)} moves up a round ${stMenu('data-fo-cond="kind" aria-label="On what"', [["games", "if he plays in"], ["starts", "if he starts"], ["pro_bowl", "if he makes the Pro Bowl"], ["snaps", "if he plays"]], tr.cond.kind)}${tr.cond.kind !== "pro_bowl" ? `<input type="number" min="1" max="${tr.cond.kind === "snaps" ? 100 : 17}" data-fo-cond="n" value="${tr.cond.n || 8}"> ${tr.cond.kind === "snaps" ? "% of the snaps" : "games"}` : ""} · ${stMenu('data-fo-cond="player" aria-label="Who"', getP.map((r) => [r.id, r.name]), tr.cond.player)}` : ""}</div>` : "";
-  const shop = tr.shop ? `<div class="panel"><h2>Shopping ${esc(tr.shop.name)} <small>the best package of picks each club would give</small></h2>${tr.shop.offers.length ? tr.shop.offers.map((o) => `<div class="fo-call">${mark(o.team, 32)}<div><b>${teamLink(o.team)}</b><small>${o.picks.map(foPick).join(" ")} · ${o.points} point${o.points === 1 ? "" : "s"} on your chart</small></div>${foBtn("shoptake", "Build this trade", { team: o.team.ref.id, id: tr.shop.id, picks: JSON.stringify(o.picks.map((p) => foPickKey(p))) })}</div>`).join("") : stEmpty("", "No club would give picks for him today.")}</div>` : "";
   return `<div class="film"><div class="pad fo">
-    ${foHead(x.team, "Trades", `${x.open ? `Trades are open until the deadline, ${esc(x.deadline)}.` : `Trades open with the league year (${esc(x.league_year)}) and close at the deadline (${esc(x.deadline)}).`} The other GM answers by his own read of the players, his chart and whether his club is chasing a title. Your chart: ${x.classic ? "the classic one" : "a surplus-value chart"}.`, foOwner("trades", x.owner))}
+    ${foHead(x.team, "Trades", `${x.open ? `Trades are open until the deadline, ${esc(x.deadline)}, 4 PM ET.` : esc(x.shut)} The other GM answers by his own read of the players, his chart and whether his club is chasing a title. Your chart: ${x.classic ? "the classic one" : "a surplus-value chart"}.`, foOwner("trades", x.owner))}
+    ${foRequest(x, tr, giveP)}
     ${calls ? `<div class="panel"><h2>Calls waiting</h2>${calls}</div>` : ""}
     <div class="panel fo-builder"><h2>Build a trade <small>with ${stMenu('data-fo-team aria-label="Trade with"', x.teams.map((t) => [t.ref.id, `${t.name} · ${t.mode}`]), tr.team)}</small></h2>
       ${other ? `<div class="sub">${mark(other.team, 20)} ${teamLink(other.team)} · GM ${esc(other.team.gm)} · ${esc(other.team.mode)} · cap room ${foM(other.room)} ${aiCallBtn(other, "Call their GM", tr.get.length ? { id: tr.get[0] } : {})}</div>` : ""}
@@ -327,7 +354,6 @@ screens.fo_trades = async (a = {}) => {
       ${other ? aiSayBox(other.say ? { say: { ...other.say, args: { ...other.say.args, ...(tr.get.length ? { id: tr.get[0] } : {}) } } } : other, "fo-trade", { wrap: "panel", hand: true, preset: { cmd: "fo_say", args: { desk: "trade", club: tr.team }, limit: 400 }, words: { title: "Say it to their GM", ph: "Say what you want from their GM, and why. It goes on a call, where he answers.", foot: "The boxes above still work.", btn: "Call and say it" } }) : ""}
       ${ans ? `<div class="fo-answer ${ans.accept ? "Signed" : "Counter"}"><b>${esc(ans.text)}</b>${ans.counter ? `<div>${ans.counter.map(foPick).join(" ")} ${foBtn("taddcounter", "Add it", {})}</div>` : ""}<small>Your chart: you give ${ans.points[0]}, you get ${ans.points[1]}.</small></div>` : ""}
     </div>
-    ${shop}
     <div class="grid2">
       <div class="panel"><h2>Your trading block <small>buyers in each window treat them as available</small></h2>${x.block.length ? x.block.map((r) => `<div class="item"><span class="when">${esc(r.pos)}</span><span>${playerLink(r.id, r.name)} ${foBtn("block", "Take off", { id: r.id, on: 0 })} ${foBtn("shop", "Shop him", { id: r.id, name: r.name })}</span></div>`).join("") : stEmpty("", "Nobody on the block.", "Pick a player below.")}
         ${stMenu('data-fo-blockadd aria-label="Put a player on the block"', [["", "Put a player on the block…"], ...x.roster.filter((r) => !r.block).map((r) => [r.id, `${r.pos} ${r.name}`])])}</div>
@@ -591,21 +617,9 @@ document.addEventListener("click", async (ev) => {
       case "claim": await foDo("fo_claim", { id, on: d.on === "1" }); break;
       case "call": await foDo("fo_call", { k: Number(d.k), yes: d.yes === "1" }); break;
       case "block": await foDo("fo_block", { id, on: d.on === "1" }, "Off the block."); break;
-      // The trade finder shops him over days (TF1-TF19).
-      case "shop": {
-        const st = tfState();
-        Object.assign(st, { id, clubs: null, tab: "shop" });
-        go("fo_finder", { id });
-        break;
-      }
-      case "finder": go("fo_finder", {}); break;
-      case "shoptake": {
-        const tr = foTrade();
-        Object.assign(tr, { team: Number(d.team), give: [id], givePicks: [], get: [], getPicks: JSON.parse(d.picks), cond: null, answer: null, shop: null });
-        foRedraw();
-        break;
-      }
-      case "tclear": Object.assign(foTrade(), { give: [], givePicks: [], get: [], getPicks: [], cond: null, answer: null }); foRedraw(); break;
+      case "shop": go("fo_finder", { id }); break;
+      case "finder": go("fo_finder", { pick: true }); break;
+      case "tclear": Object.assign(foTrade(), { request: null, give: [], givePicks: [], get: [], getPicks: [], cond: null, answer: null }); foRedraw(); break;
       case "teval":
       case "tpropose": {
         const tr = foTrade();
@@ -647,8 +661,12 @@ document.addEventListener("change", async (ev) => {
     dr[dd.foD] = dd.foD === "apy" || dd.foD === "incentives" ? v * 1e6 : dd.foD === "gtd" || dd.foD === "bonus" ? v / 100 : v;
     if (dr.bonus > dr.gtd) dr.bonus = dr.gtd;
     foRedraw();
+  } else if (dd.foRequest !== undefined) {
+    foTrade().request = t.value === "" ? "" : Number(t.value);
+    foRedraw();
   } else if (dd.foPl) {
     const tr = foTrade();
+    if (dd.foPl === "give") tr.request = null;
     const list = dd.foPl === "give" ? tr.give : tr.get;
     const id = Number(dd.id);
     const k = list.indexOf(id);
