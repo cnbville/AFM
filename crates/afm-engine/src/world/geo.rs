@@ -73,9 +73,14 @@ pub fn miles(a: usize, b: usize) -> f64 {
 
 /// Where a town is: its own place when the towns table has it, else its
 /// state's center.
-pub fn place(state: usize, town: &str) -> (f64, f64) {
-    let (code, lat, lon) = STATE_CENTERS[state.min(50)];
-    super::high_school::town_place(code, town).unwrap_or((lat, lon))
+pub fn place(state: usize, name: &str) -> (f64, f64) {
+    let (_, lat, lon) = STATE_CENTERS[state.min(50)];
+    town(state, name).unwrap_or((lat, lon))
+}
+
+/// Where a town is, when the towns table has it.
+pub fn town(state: usize, name: &str) -> Option<(f64, f64)> {
+    super::high_school::town_place(STATE_CENTERS[state.min(50)].0, name)
 }
 
 /// Campuses whose town the towns table doesn't list under the college's
@@ -109,10 +114,15 @@ const CAMPUSES: [(&str, &str, f64, f64); 23] = [
 /// Where a college's campus is: its town's place, a listed campus, or its
 /// state's center.
 pub fn campus(state: usize, city: &str) -> (f64, f64) {
+    campus_at(state, city).unwrap_or_else(|| place(state, city))
+}
+
+/// Where a college's campus is, when its town or the campus is listed.
+pub fn campus_at(state: usize, city: &str) -> Option<(f64, f64)> {
     let code = STATE_CENTERS[state.min(50)].0;
     match CAMPUSES.iter().find(|c| c.0 == code && c.1 == city) {
-        Some(c) => (c.2, c.3),
-        None => place(state, city),
+        Some(c) => Some((c.2, c.3)),
+        None => town(state, city),
     }
 }
 

@@ -1,6 +1,6 @@
 # Conferences: moves and league schedules, how it works today
 
-Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year"); "When the games are played" over main 2762c18 on 2026-12-24 (thread "Balance road and home games"), its Week 0 and games a season over main d8f77f6 the same day (thread "Stop so many teams opening early"), when teams open over main af2859f4 the same day (thread "Stop college teams opening weeks late").
+Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year"); "When the games are played" over main 2762c18 on 2026-12-24 (thread "Balance road and home games"), its Week 0 and games a season over main d8f77f6 the same day (thread "Stop so many teams opening early"), when teams open over main af2859f4 the same day (thread "Stop college teams opening weeks late"), "Who comes to town" over main 40fb483 the same day (thread "Give college seasons their real length").
 
 Who changes FBS conference after 2026, what the networks pay for a school, and what a league with no team left holds. The history before 2026 is the real one (`college_history.csv`). Every size here is proposed, not confirmed; the targets are the real moves of 2005-2025 (`data/real-world/realign_real.json`, from `data/real-world/scripts/realign_real.py`).
 
@@ -95,11 +95,28 @@ Real waits by league: `data/real-world/league_rotation.json`. Not in it yet: the
 | Division II | 16.0% | 15.1% | 54.0% | 2.3% | 2.2% | 18.4% | 16.0% | 16.4% | 2.2% | 1.7% |
 | Division III | 9.6% | 8.0% | 49.1% | 0.6% | 0.3% | 14.7% | 12.6% | 11.3% | 1.0% | 0.4% |
 
-- How many home games does a Power 4 school play? Real: five 1.8% of seasons, six 36.7%, seven 57.8%, eight 3.4%. The game: five 4.1%, six 32.3%, seven 55.6%, eight 8.0% (before: about 10% with five or fewer, 15.1% with eight).
+- How many home games does a Power 4 school play? Real: five 1.8% of seasons, six 36.7%, seven 57.8%, eight 3.4%. The game: five 2.5%, six 28.0%, seven 66.4%, eight 2.9% (three worlds, 2014-2033). Before "Who comes to town" below, eight at 7.6%; before the date dealing, 15.1%.
 
 - Who hosts a home-and-home first? Whichever way leaves both schools nearer a normal number of home games in the two seasons (`deals.rs`, `first_host`, `home_games`), the league's extra home game this year or next counted in; a coin flip between two as good. Before, it was always a coin flip.
 - Does a school sign a road trip that leaves it short of home games? No: a Power 4 school headed for five home games, or a Group of 5 school headed for four, signs a home-and-home or a neutral site only the way round that keeps it home (`HOME_FLOOR`). Your own bookings are yours.
-- Does Notre Dame play ten home games? Not since 2026-12-24. As an independent it filled all twelve dates in a Power 4 school's proportions, eight of them visitors it bought. The dates a league would fill are Power 4 home-and-homes now (`deals::mix_short`, `MIX_DATES`), and a program with seven home games buys no more late (`schedule.rs`, `HOME_FULL`).
+- Does Notre Dame play ten home games? Not since 2026-12-24. As an independent it filled all twelve dates in a Power 4 school's proportions, eight of them visitors it bought. The dates a league would fill are Power 4 home-and-homes now (`deals::mix_short`, `MIX_DATES`), and a program with seven home games buys no more late (`deals.rs`, `home_most`).
+
+## Who comes to town (`world/deals.rs`)
+
+- How often does a Power 4 school host an FCS team? Nearly every season, with nine league games as with eight. The visitor is a date of its own: whether he comes is one roll a season (`hosts_fcs`) at the real rate for the school's league and year (`fcs_visits`), and the school keeps a date open for him until it signs him, two to six years out (`fcs_kept`). Before 2026-12-24 he was a fixed share of the dates outside the league, so a ninth league game cut him with everything else, and home-and-homes signed ten years ahead took his date first.
+- What are the real rates? 0.95 with eight league games. With nine: 0.7 through 2020, 0.83 to 2024 and 0.94 since; in the Big Ten, which barred these games from 2016 and since July 2017 allows one in a year with four league home games, 0.3, 0.55 from 2021 and 0.73 from 2024. The Group of 5 0.97. Notre Dame has hosted one ever, in 2023. From `data/real-world/scripts/college_schedule_mix.py`.
+- What does a school drop when its league goes to nine games? The kind of contract it now has most too many of, the newest first (`trim`). It used to be the newest whatever it was, which is the FCS visitor: 0.43 a Power 4 school in 2026 (real 0.88).
+- How many home games are too many? Seven is a full season; one Power 4 season in twenty takes an eighth (`home_most`, `HOME_FULL`). A school that full buys no more home games and hosts no home-and-home leg, and the date left is played away. When its league's fifth home game falls in a season it already sold out, it buys out the newest Group of 5 visitor (`trim`, `HomeGames::over`).
+- Does Notre Dame fill its fall? It signs first and is filled first, since it has no league to fall back on. Its one season in the ACC (2020) no longer wipes its books for the years after (`guest`).
+
+- How close to real is it? Games outside its league a Power 4 school plays in a season, real (`data/real-world/scripts/college_schedule_mix.py`) and the game's (three worlds). From 2027 a Power 4 school plays ten games against its own kind, so it buys fewer Group of 5 games in the game:
+
+| Seasons | FCS visitor, real | game | before | Power 4 opponent, real | game | before | Group of 5 visitor, real | game | before | At a Group of 5 school, real | game | before |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2014-2019 | 0.76 | 0.76 | 0.64 | 1.16 | 1.30 | 1.36 | 1.24 | 1.11 | 1.19 | 0.37 | 0.33 | 0.31 |
+| 2021-2025 | 0.82 | 0.84 | 0.68 | 1.23 | 1.26 | 1.29 | 1.17 | 1.03 | 1.13 | 0.30 | 0.33 | 0.35 |
+| 2026 | 0.87 | 0.78 | 0.43 | 1.26 | 1.07 | 1.18 | 1.03 | 0.89 | 1.04 | 0.15 | 0.34 | 0.42 |
+| 2027-2033 | | 0.86 | 0.60 | | 0.96 | 1.07 | | 0.86 | 1.00 | | 0.33 | 0.33 |
 
 ## A school's worth to the networks
 
