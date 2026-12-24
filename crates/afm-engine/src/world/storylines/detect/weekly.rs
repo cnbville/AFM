@@ -2068,6 +2068,7 @@ fn due_checks(w: &mut World, d: Date) {
         .filter_map(|s| s.due.map(|x| (s.id, s.kind, x)))
         .filter(|x| x.2 <= d)
         .collect();
+    let window = crate::world::scouting::public::Window::of(w);
     for (id, kind, when) in due {
         let Some(s) = w.storylines.get(id).cloned() else { continue };
         let late = when.days_to(d);
@@ -2155,7 +2156,8 @@ fn due_checks(w: &mut World, d: Date) {
                 let away = s.lead_player().is_some_and(|id| w.folk.out.iter().any(|x| x.0 == id && x.1 >= d));
                 Some(if away { "stepped_away" } else { "played" })
             }
-            K::DeclareDecision => {
+            // A playoff team's man still has his own day.
+            K::DeclareDecision if li.is_none_or(|i| !window.undecided(w, i)) => {
                 Some(if li.is_some_and(|i| w.people[i].stage == Stage::Declared) { "declared" } else { "returned" })
             }
             K::HsTransfer => Some(if li.is_some_and(|i| w.people[i].sit_out > 0.0) { "sits" } else { "eligible" }),
