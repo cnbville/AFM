@@ -558,11 +558,11 @@ window.dpWeekTab = async (h, parts) => {
     const yours = c.yours != null;
     const pick = c.set ? "" : `<span class="ctl">${stMenu(`class="dp-wsel" data-dpch="dpshow" data-k="${c.k}" aria-label="${esc(c.name)}"${dis}`, opts, yours ? c.yours : "staff")}${yours ? "<small>your call</small>" : ""}</span>`;
     const say = [c.why, ...c.notes].filter(Boolean).join(" ");
-    return `<div class="dp-lrow"><span><b>${esc(c.name)}</b><small>${esc(say)}</small>${pick}</span><span><b class="${yours ? "gold" : ""}">${c.about == null ? "–" : `${c.about}%`}</b><small>${c.usual == null ? `of ${esc(c.of)}` : `usually ${c.usual}%`}</small></span></div>`;
+    return `<div class="dp-lrow"><span><b>${esc(c.name)}</b><small>${esc(say)}</small>${pick}</span><span>${c.usual == null ? "" : `<b class="${yours ? "gold" : ""}">${c.about}%</b><small title="Your share of ${esc(c.of)} this season; the big number is about where this week's plan puts it">usually ${c.usual}%</small>`}</span></div>`;
   };
   const kept = ["offense", "defense"].map((s, i) => (chg.kept[i] ? `${dpPlural(chg.kept[i], "part")} of the ${s}` : "")).filter(Boolean).join(" and ");
   const noShare = chg.rows.every((c) => c.usual == null) ? "Shares show once your team has played enough snaps this season. " : "";
-  const change = `<div><div class="dp-sec"><b>What changes this week</b><small>for ${esc(x.opp_name)} only, then it ends</small></div>${chg.rows.map(changeRow).join("")}
+  const change = `<div><div class="dp-sec"><b>What changes this week</b><small>this game only</small></div>${chg.rows.map(changeRow).join("")}
     ${noShare || kept ? `<div class="dp-foot" style="padding-top:8px">${noShare}${kept ? `You approved or changed ${kept} on the call sheet: those plays stay when you change this.` : ""}</div>` : ""}
     ${chg.yours && x.head ? `<div class="dp-btns" style="padding-top:8px"><button class="st-btn small glass" ${wk({ show: { all: "staff" } })}>Back to your coordinators' plan</button></div>` : ""}</div>`;
   const p1 = `<div class="panel">${rest}${change}<div><div class="dp-sec"><b>Their personnel, our answer</b><small>${esc(x.opp_name)}${x.film_snaps ? ` · ${x.film_snaps} snaps of film` : " · no film yet"}</small></div>${answers}</div>
