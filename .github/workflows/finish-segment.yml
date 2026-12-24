@@ -66,7 +66,7 @@ jobs:
           name: ${{ inputs.in_artifact }}
           path: out
       # Only a check world's book (below) compiles anything here.
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.100.1
         if: inputs.publish == 'no'
       - uses: Swatinem/rust-cache@v2
         if: inputs.publish == 'no'
