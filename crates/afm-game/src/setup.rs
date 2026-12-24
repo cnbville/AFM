@@ -104,7 +104,7 @@ pub fn rename_save(g: &mut Game, args: &Value) -> Result<Value, String> {
         return Err(format!("There is already a save called {name}."));
     }
     std::fs::rename(&from, &to).map_err(|e| format!("Could not rename the save: {e}"))?;
-    crate::lane_faces::on_rename(&from, &to);
+    crate::lane_faces::on_rename(g, &from, &to);
     crate::notebook::on_rename(&from, &to);
     crate::depth_plan::on_rename(&from, &to);
     crate::world_log::on_rename(&from, &to);
@@ -115,7 +115,7 @@ pub fn rename_save(g: &mut Game, args: &Value) -> Result<Value, String> {
 
 /// Whether two paths are one file: on a Mac's disk a rename that only
 /// changes letter case finds the old file under the new name.
-fn same_file(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -134,7 +134,7 @@ fn same_file(a: &Path, b: &Path) -> bool {
 pub fn delete_save(g: &Game, args: &Value) -> Result<Value, String> {
     let p = save_in(g, args.get("path").and_then(Value::as_str).ok_or("Missing path.")?)?;
     std::fs::remove_file(&p).map_err(|e| format!("Could not delete the save: {e}"))?;
-    crate::lane_faces::on_delete(&p);
+    crate::lane_faces::on_delete(g, &p);
     crate::notebook::on_delete(&p);
     crate::depth_plan::on_delete(&p);
     crate::world_log::on_delete(&p);
