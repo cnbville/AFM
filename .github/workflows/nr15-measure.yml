@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        side: [before]
+        side: [before, after]
     runs-on: ubuntu-latest
     timeout-minutes: 340
     defaults:
@@ -26,7 +26,18 @@ jobs:
         with:
           shared-key: nr15
           save-if: false
+      - name: More swap
+        run: |
+          sudo fallocate -l 20G /swapfile-engine
+          sudo chmod 600 /swapfile-engine
+          sudo mkswap /swapfile-engine
+          sudo swapon /swapfile-engine
+          free -m
       - name: Compile
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "64"
         run: cargo build --release -p afm-tools --bin play_on --bin national_check --bin camp_check
       - name: Download the world
         env:
