@@ -1,6 +1,6 @@
 # The NFL scouting season
 
-Design round opened 2026-12-24 by Cain's "agreed" to opening it (player visits, agent calls, making the case for a pick). **Cain agreed the same day ("agree on all") to the design's four choices (section 12).** Sizes are proposed, not confirmed, until each lane measures them. The screens are drawn before anything is built.
+Design round opened 2026-12-24 by Cain's "agreed" to opening it (player visits, agent calls, making the case for a pick). **Cain agreed the same day ("agree on all") to the design's four choices (section 12).** Sizes are proposed, not confirmed, until each lane measures them. The screens (section 10) come before anything is built.
 
 It answers two earlier notes. On 2026-11-15 Cain kept Ground to college because he was "planning on doing a seperate NFL update" (`ground.md`, scope). On 2026-12-24 his Codex work brought a working mock-up of a Detroit scouting season (his own folder; the review is in the project folder at `afm/nfl-draft-data-review/`). Its Draft data screen (PR 1502) and its draft rules (PR 1518) are already on main. This is the rest.
 
@@ -111,7 +111,30 @@ In February you set two or three goals with your director ("an early-down end", 
 
 ## 10. Screens
 
-One section in the sidebar, **NFL Ground**, laid out like college Ground: **This week** (what came back, who goes where next, what stays uncovered; one click hands the week to your director), **The map** (the regions and schools, and who has standing there), **My pools**, **Visits** (it takes over the Pre-draft page), **Cases**. Department, Evaluation, Film room, The hunt, Draft board, Find prospects and Pro scouting stay as they are. The mock-up starts from Codex's Detroit screens in Showtime and comes before any screen is built.
+One section in the sidebar, **NFL Ground**, laid out like college Ground: **This week** (what came back, who goes where next, what stays uncovered; one click hands the week to your director), **The map** (the regions and schools, and who has standing there), **My pools**, **Visits** (it takes over the Pre-draft page), **Cases**. Department, Evaluation, Film room, The hunt, Draft board, Find prospects and Pro scouting stay as they are. 
+**The screens are Cain's own.** Cain, 2026-12-24: "there should already be mock ups". Their two Detroit mock-ups (35 screens, in Cain's folder `Codex Researches/NFL Scouting/`) are used as they are and not redrawn:
+
+| Part of the season | Cain's screens |
+|---|---|
+| This week | This week, Weekly plan |
+| The map | Schools, Campus visit |
+| Pools and needs | My pool, Team needs, Create a board, My boards, Next class |
+| Finding and reading men | Find prospects, College file, Compare, Testing, Draft leaders, Draft finder |
+| Reports and scouts | Field reports, Reports, Scouts |
+| The case and its price | My valuation, My draft board |
+| January to April | All-star week, Combine, Pro day circuit, Spring follow-up, Final board |
+| May to September | Spring meeting, Summer film, Training camp, The final 53, First returns, Our rookies |
+| The agent | Agent call |
+| Light theme | NFL Ground light, March light |
+
+**Six new ones** fill what those don't show or what Cain's four answers change (canvas "NFL Ground screens": https://claude.ai/artifact/H7WdhJZVN3udpsBDWNNvHb), in the same look, waiting for Cain's word:
+
+1. **A day at a school** (section 5): who you see in six hours, the man you didn't come for, what the school thinks of you.
+2. **The visit book** (section 6): all 30 visits by week, yours in gold, what your staff wants to book.
+3. **The agent call** (section 6): a talk in place of the small window, his range for the pick beside yours, how his word held up before.
+4. **The April meeting** (answer 4): the case argued live with the men against it.
+5. **Draft night** (answer 2): your case open while you are on the clock, your pick.
+6. **Goals and the verdict** (answer 3): what you set out to do, read the day after the final cuts.
 
 ## 11. Build lanes
 
