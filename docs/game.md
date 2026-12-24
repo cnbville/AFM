@@ -234,8 +234,9 @@ Every screen was also driven in `afm_play` with Playwright on world seed 7 with 
 - **Visits:**
   - An official starts on a Friday, one per school and five per recruit. Seniors take them from September 1, and from 2018 juniors from April 1 to June 30. In the fall an official is built around a home game. There is no program-wide cap: the old FBS two-year limit isn't modelled, and the AI has none either.
   - Unofficials are on Saturdays outside dead periods, and in the fall on home game days.
+  - The periods are your own division's (`calendar/periods.rs`); Division III, the NAIA and junior colleges have none, so any day is open.
   - A home visit is for seniors in a contact period, once a cycle, never on a Sunday, and only after an offer.
-  - Drop-ins are on Fridays in an evaluation period, for juniors and seniors.
+  - Drop-ins are on Fridays in an evaluation period, or a contact period of his season (September to November), for juniors and seniors.
   - He says yes or no by how your program ranks among his schools, his officials left, his family's money against the miles for an unofficial, and how firm a commitment elsewhere is.
 - **Tampering:** a quiet word before he enters adds 0.05 to your appeal at his decision. That is a quarter of a childhood lean. It also makes him a little more likely to enter. One call in eight becomes news, and the NCAA never punishes it, as it rarely proves one.
 - **Talks to keep a player** sway him by your relationships rating, on the same formula as an AI head coach's sway: 1 - 0.03 x (relationships - 10), between 0.75 and 1.25. One talk per player a year.

@@ -10675,8 +10675,8 @@ fn run_diag(
             }
             // The first tackler's run blocks on record (scheme-fit item 7,
             // the audit's count): one he never shed (still on it at the
-            // whistle, put down, or picked up by a blocker after his hit),
-            // one he shed, or none. Who was on a block at the hit itself is
+            // whistle, or put down in it; before minor bug 404 also one a
+            // blocker began after his hit), one he shed, or none. Who was on a block at the hit itself is
             // `sim::FIRST_TACKLE_BLOCK`.
             if let Some(&d) = p.tacklers.first() {
                 let held = p.blocks.iter().any(|b| b.1 == d && !b.2 && b.3);
@@ -11045,7 +11045,7 @@ fn run_diag(
         sd(&ybc)
     );
     println!(
-        "  first tackles on backs' runs, his blocks on record: one he never shed (on it at the whistle, put down, or picked up after the hit) {:.3}, one he shed {:.3}",
+        "  first tackles on backs' runs, his blocks on record: one he never shed (on it at the whistle, or put down) {:.3}, one he shed {:.3}",
         ftk_blk[1] / ftk_blk[0].max(1.0),
         ftk_blk[2] / ftk_blk[0].max(1.0)
     );

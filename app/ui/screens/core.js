@@ -2347,7 +2347,8 @@ const PLAYER_TAB_GROUPS = [
   ["Reports", ["Reports", "Scouting", "At our place"]],
   ["Development", ["Development"]],
   ["Stats", ["Stats", "Data", "Trends", "Passing"]],
-  ["Career", ["Career", "Contract", "School", "Recruiting", "Story"]],
+  ["Contracts & Finances", ["Contract", "Financials", "Career earnings"]],
+  ["Career", ["Career", "School", "Recruiting", "Story"]],
   ["Personal", ["People", "History with you", "Notes"]],
   ["Editor", ["Editor"]],
 ];
@@ -2510,13 +2511,6 @@ const PT = {
       ${r.commit || r.signed ? `<div class="panel"><h2>Where he's going</h2><div class="items">${r.signed ? `<div class="item"><span class="when">${esc(r.signed.date)}</span><span>Signed with ${teamChip(r.signed.team, 18)}${r.signed.early ? " · early enrollee" : ""}</span></div>` : ""}${r.commit ? `<div class="item"><span class="when">${esc(r.commit.date)}</span><span>Committed to ${teamChip(r.commit.team, 18)}${r.commit.walk_on ? " as a walk-on" : ""}</span></div>` : ""}</div></div>` : ""}
       <div class="grid2"><div class="panel"><h2>Offers</h2>${r.offers.length ? `<div class="items">${r.offers.map(line).join("")}</div>` : stEmpty("", "No offers.")}</div><div class="panel"><h2>Visits</h2>${r.visits.length ? `<div class="items">${r.visits.map(line).join("")}</div>` : stEmpty("", "No visits.")}</div></div>`;
   },
-  Contract: (p) => {
-    const c = p.pro.contract;
-    // Your own player's numbers open his row on the cap sheet, every year of the deal.
-    const cap = (h) => (p.mine && seatKind() === "nfl" && screens.fo_cap ? linkTo("fo_cap", { id: p.id }, h) : h);
-    return `<div class="panel"><h2>Contract</h2>${c ? `<div class="st-tiles"><div><b>${cap(money(c.apy))}</b><small>a year</small></div><div><b>${cap(money(c.total))}</b><small>${c.years} year${c.years === 1 ? "" : "s"} total</small></div><div><b>${cap(money(c.guaranteed))}</b><small>guaranteed</small></div><div><b>${cap(money(c.cap_hit))}</b><small>cap hit this year</small></div><div><b>${cap(c.through)}</b><small>through</small></div></div>` : stEmpty("", "No contract.")}
-      <div class="kv"><dt>Drafted</dt><dd>${esc(p.pro.draft || "Undrafted")}</dd><dt>Accrued seasons</dt><dd>${p.pro.accrued}</dd><dt>Career earnings</dt><dd>${money(p.pro.earnings)}</dd></div></div>`;
-  },
   Notes: (p) => `<div class="panel"><h2>Your notes on ${esc(p.name)} <small>only you see them; they stay with him for his whole career</small></h2>
     <div class="pnotes">${p.notes.map((n) => `<div class="pnote"><div class="ns-meta"><span>${esc(n.date)}</span><span class="tspace"></span><a class="link" data-act="pnoteedit" data-id="${p.id}" data-k="${n.k}">Save edit</a><a class="link" data-act="pnotedel" data-id="${p.id}" data-k="${n.k}">Delete</a></div><div class="ns-text" contenteditable="true" spellcheck="true">${esc(n.text)}</div></div>`).join("") || stEmpty("", "No notes yet.")}</div>
     <button class="st-btn small primary" data-act="pnote" data-id="${p.id}" data-name="${esc(p.name)}">Add a note</button></div>`,
@@ -2525,7 +2519,6 @@ const PT = {
 const PT_SHOW = {
   Tendencies: (p) => p.tendencies.length > 0,
   Recruiting: (p) => !!(p.recruiting && (p.recruiting.stars || p.recruiting.offers.length || p.stage === "HighSchool")),
-  Contract: (p) => !!p.pro,
 };
 const PT_BADGE = { Notes: (p) => p.notes.length || "" };
 // A lane's tab: its drawing (it may return a promise of HTML), when it shows
@@ -2598,7 +2591,7 @@ screens.player = async (a) => {
     <div class="phero-in">${face({ ...p, colors: c }, 132)}<div class="copy">
       <div class="st-label"><span class="pos" title="${esc(posHist || p.pos)}">${esc(p.pos)}</span> · ${clsOf(p)} · ${p.team ? logoIn(p.team) + teamA(p.team) : esc(p.where)}</div>
       <h1>${esc(p.name)}${p.nick ? ` <span class="pnick" title="The name he goes by">“${esc(p.nick)}”</span>` : ""}</h1>
-      <div class="meta"><span>Age <b>${p.age}</b></span><span${p.truth ? ' class="truth-hide"' : ""}><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span>${truthSize(p)}<span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${p.ended ? `<div class="pjoin">${rich(p.ended)}</div>` : ""}${joinLine(p.joining)}${pmvNote(p.planned_cut)}${myRate(p)}
+      <div class="meta"><span>Age <b>${p.age}</b></span>${p.pro && p.pro.finance && typeof ctrEntry === "function" ? `<button type="button" class="phero-entry" data-act="tab" data-key="ptab" data-t="Contract" data-v="tab" title="Open his contract and pay">${esc(ctrEntry(p.pro.finance))}</button>` : ""}<span${p.truth ? ' class="truth-hide"' : ""}><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span>${truthSize(p)}<span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${p.ended ? `<div class="pjoin">${rich(p.ended)}</div>` : ""}${joinLine(p.joining)}${pmvNote(p.planned_cut)}${myRate(p)}
       <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}${truthToggle()}</div></div>${typeof pwvLowCard === "function" ? pwvLowCard(p, low, groups) : ""}</div></div>
     <div class="pad" data-hpos="${esc(p.pos)}">${gotoFor("player", a, p)}${playerTabBar(groups, tab)}<div class="tabbody">${body}</div></div>`;
 };

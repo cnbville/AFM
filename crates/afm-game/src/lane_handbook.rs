@@ -19,7 +19,7 @@ use afm_engine::attributes::Attr;
 use afm_engine::body::{Drills, body_now};
 use afm_engine::calendar::clock;
 use afm_engine::calendar::short_text_from;
-use afm_engine::calendar::{Date, Period, YearDates, recruiting_period};
+use afm_engine::calendar::{Date, Period, YearDates};
 use afm_engine::player::{Level, PlayingTime};
 use afm_engine::positions::Position;
 use afm_engine::text::upper_first;
@@ -953,9 +953,17 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
             (ask, why.into())
         }
         "contact" => {
-            let p = period_words(recruiting_period(&ys_for(w, today), today));
+            let Some(p) = w.your_calendar(today) else {
+                return (
+                    "Your division keeps no recruiting calendar: you can see recruits and talk to them any day.".into(),
+                    "Your recruiting staff goes out when the season leaves it time.".into(),
+                );
+            };
             (
-                format!("Today is a {p}. The contact calendar decides when you can see recruits and talk to them."),
+                format!(
+                    "Today is in {}. The contact calendar decides when you can see recruits and talk to them.",
+                    period_words(p)
+                ),
                 "Your recruiting staff plans its trips around it.".into(),
             )
         }
@@ -1058,10 +1066,10 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
 
 fn period_words(p: Period) -> &'static str {
     match p {
-        Period::Contact => "contact period: you can meet recruits on and off campus",
-        Period::Evaluation => "evaluation period: you can watch recruits, but not talk to them off campus",
-        Period::Quiet => "quiet period: you can talk to recruits only on your campus",
-        Period::Dead => "dead period: no in-person contact at all",
+        Period::Contact => "a contact period: you can meet recruits on and off campus",
+        Period::Evaluation => "an evaluation period: you can watch recruits, but not talk to them off campus",
+        Period::Quiet => "a quiet period: you can talk to recruits only on your campus",
+        Period::Dead => "a dead period: no in-person contact at all",
     }
 }
 
@@ -2283,12 +2291,14 @@ fn live_calendar(w: &World, t: TeamRef) -> Option<Value> {
         return None;
     }
     let p = match t {
-        TeamRef::College(_) | TeamRef::HighSchool(_) => Some(period_words(recruiting_period(&ys_for(w, today), today))),
+        TeamRef::College(j) => {
+            afm_engine::calendar::has_calendar(w.programs[j].division).then(|| period_words(w.period(j, today)))
+        }
         _ => None,
     };
     let mut lines = vec![format!("Next: {}.", next.join(", "))];
-    if let Some(p) = p.filter(|_| matches!(t, TeamRef::College(_))) {
-        lines.push(format!("Today is a {p}."));
+    if let Some(p) = p {
+        lines.push(format!("Today is in {p}."));
     }
     Some(json!({ "lines": lines }))
 }
