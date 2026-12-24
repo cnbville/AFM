@@ -26,7 +26,7 @@ Lane IS3 (the world's cases) checked over main 36eed60 on 2026-12-23, before it 
 
 Your part before the College Sports Commission checked over main f38098d on 2026-12-24, before it merged.
 
-What happens to a deal NIL Go refused, and a school's own appeal, checked over main b4d0847 on 2026-12-24, before it merged.
+What happens to a deal NIL Go refused, and a school's own appeal, checked over main d72b0a3 on 2026-12-24, before it merged.
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`, `data/` or `docs/`.
 
