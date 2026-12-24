@@ -6755,7 +6755,8 @@ Whether linebackers my size get looked at? ~ hs lb
 # He asked for the meeting, so no line assumes you called him in. The
 # reason=... check is why he means to leave (recruiting.rs, intent_reason):
 # snaps, coach, money, up (a bigger program), choice (someone else picked
-# his school), grad; lines without one fit any reason.
+# his school), grad, home (nearer his family); lines without one fit any
+# reason.
 @key talk.open.portal.sour
 Coach, I'm not going to dance around it. I'm thinking about entering the portal. ~ nil
 I'll make this quick. I'm leaning toward leaving, and I wanted you to hear it from me.
@@ -6867,6 +6868,10 @@ I came here to be great, and I think I need a bigger place to do it. ~ reason=st
 I didn't really pick this place, Coach. Other people did. I want the next one to be mine. ~ reason=choice
 I came here because somebody else wanted me to. I want to make my own call now. ~ reason=choice
 This was never my choice. I'm thinking about making one. ~ reason=choice
+It's not football, Coach. I need to be closer to my family. ~ reason=home
+Things are hard at home, and I'm too far away to help. I'm thinking about going somewhere nearer. ~ reason=home
+I like it here. I just can't be this far from home right now. ~ reason=home
+My people need me, and it's a long way from here. That's why I'm looking at the portal. ~ reason=home nil
 I've got my degree and a year left. I want to spend it where I'll play. ~ reason=grad
 Degree's done. Football isn't. I'm thinking about a grad transfer. ~ reason=grad
 I'm graduating and I've got one more year. I'm thinking about using it somewhere else. ~ reason=grad

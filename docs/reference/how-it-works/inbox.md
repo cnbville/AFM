@@ -1,5 +1,6 @@
 # The inbox: how it works today
 The letter on your players nobody drafted over main 2762c18 on 2026-12-24, before it merged.
+The filtered-empty line (screen gap 21) over main cbd4dcf on 2026-12-23, before it merged.
 
 Big for you, the one place that decides what is big for you and the recap's own games, record and roster (screen gaps of 2026-12-22, gap 6), over main c0a19d0 on 2026-12-23, before it merged.
 
@@ -13,6 +14,7 @@ Paths are relative to `crates/afm-game/src/lane_core/` unless they start with `c
 
 ## Quick answers
 
+- What if a filter I left on hides my mail? The screen keeps your filters while the app is open. An empty list names the ones that are on (Needs you, Unread or Read; a topic; Saved mails; your search) and offers "Clear filters" (`app/ui/screens/core.js`, `screens.inbox`, `stFiltered`; [empty-places.md](empty-places.md)).
 - Where does a message come from? `mail::after_days` runs after each stretch of days (and after each new day in holiday mode), asks `compose` for the mails of the days since the last one, and files each once its local stamp has come (`mail.rs`, `after_days`, `compose`; `World::holiday_to_with`, `lib.rs`, the `holiday` command).
 - Can a pop-up (a reveal: a commitment, a signing day, a national title) show before its letter is in the inbox? No (fixed 2026-11-14). A letter about something that happened today is stamped at the clock's own minute when that is earlier than its usual evening hour (`Pen::stamp`: commitments 9 PM, lost recruits 9:20 PM, signings 6 PM, entries 7 PM, a high school seat's 8:15 PM and 5 PM), so the stop that shows the news also files the letter; a reveal is added only once its letter is filed (`Pen::filed_at`), and a held one is written again at a later stop and shown once (`after_days`, `desk.revealed`). Test: `crates/afm-game/tests/inbox_commit_sync.rs`.
 - Can the same message be written twice? No: a mail's id is a hash of its tag and its day, so the same tag on the same day is one mail; a later, longer body or table replaces the older and marks it unread (`mail.rs`, `letter`, `fnv`, `after_days`).

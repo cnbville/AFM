@@ -159,6 +159,7 @@ fn is_idle_call(cmd: &str) -> bool {
             cmd,
             "hello"
                 | "library"
+                | "career_saves"
                 | "job"
                 | "online_worlds"
                 | "ai_status"

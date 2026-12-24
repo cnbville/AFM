@@ -445,3 +445,30 @@ fn a_pick_that_breaks_a_rule_says_which_and_who_would_know() {
     assert!(tamper.contains("Who would know: the kid"), "{tamper}");
     assert!(hint(154).is_empty() || !hint(154).contains("breaks a rule"), "passing breaks nothing");
 }
+
+#[test]
+fn a_suspension_is_the_mans_and_leaves_with_him() {
+    let mut w = super::legacy::seat("college");
+    let j = mine(&w);
+    let me = makeup::your_coach(&w).unwrap();
+    let other = (0..w.programs.len()).find(|&p| p != j && w.programs[p].head_coach.is_some()).unwrap();
+    let him = w.programs[other].head_coach.unwrap();
+    let season = w.year;
+    let at = |w: &World| inf::suspensions(w, season).iter().map(|x| x.2).collect::<Vec<_>>();
+    let ruled = |w: &mut World, coach: Option<usize>| {
+        let mut c = inf::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), Channel::Office);
+        c.penalties = vec![Penalty::Suspension { program: j, season, interim: None, games: 2, coach }];
+        w.infractions.cases.push(c);
+    };
+    // Ruled at your program on the man who coached it before you: he is a
+    // head coach elsewhere now and sits there; you never sit for it.
+    ruled(&mut w, Some(him));
+    assert_eq!(at(&w), vec![other]);
+    // One no college head coach any more sits nowhere.
+    w.programs[other].head_coach = None;
+    assert!(at(&w).is_empty());
+    // Your own sits you, and an older file's sits the program's head coach.
+    ruled(&mut w, Some(me));
+    ruled(&mut w, None);
+    assert_eq!(at(&w), vec![j, j]);
+}

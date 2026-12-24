@@ -194,13 +194,14 @@ fn a_recruit_counters_with_the_money_that_tops_his_best_school_and_his_mom_takes
         // A five-star, whom the market pays real money: the most he can ask
         // is the best top bid for him (the new NIL scheme, item 5).
         w.people[r].stars = 5;
-        // He decides, with his own wants as the world draws a boy who
-        // decides (`background::generate_family`). His mother below wants what he
+        // He decides, with a family that wants what he does and has no
+        // wishes of its own (`word` 0). His mother below wants what he
         // does, so his number is hers and only her days differ: a mother
         // with her own wants weighs the deal her way, and her number is
         // another story (a drawn one once came $3,000 over his).
         w.people[r].family.decider = crate::world::background::Decider::Himself;
         w.people[r].family.decider_wants = w.people[r].family.own_wants;
+        w.people[r].family.word = 0.0;
         let him = Them::Player(w.people[r].player.id);
         assert_eq!(d.best(&w, him), Best::School(other));
         let Weighed::Counter(c) = d.weigh(&w, him, &small) else { continue };

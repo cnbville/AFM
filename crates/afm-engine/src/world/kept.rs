@@ -6,13 +6,14 @@
 //! the world changes, so a later read touches only the people on it. Every
 //! list is a superset: the reader still asks each man its own question, in
 //! the people list's order, so what it finds is what a walk of everyone
-//! found. Nothing here is saved, and nothing the world plays reads it to
-//! decide anything: a load, a new world or the year's cleanup (which moves
-//! people's places) starts the lists again.
+//! found, whether a list is ready or not. Nothing here is saved: a load, a
+//! new world or the year's cleanup (which moves people's places) starts the
+//! lists again.
 //!
 //! - `days`: who had an offer, a visit, a commitment, a signing or a portal
 //!   entry dated each day (the inbox's recruiting mail, `afm-game`'s
-//!   `people_mail`). Every writer of those dates notes the man and the day
+//!   `people_mail`, and who joined your class in the last month,
+//!   `claims::Reader::joined`). Every writer of those dates notes the man and the day
 //!   (`Kept::note_day`).
 //! - `rows`: everyone a row of whose `college_staff` names one program
 //!   (the men who know your call words, `plans::knowers`) or one head
