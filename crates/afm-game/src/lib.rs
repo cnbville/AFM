@@ -63,6 +63,7 @@ pub mod lane_paths;
 pub mod lane_people;
 pub mod lane_planned;
 pub mod lane_portalday;
+pub mod lane_portraits;
 pub mod lane_race;
 pub mod lane_ratings;
 pub mod lane_schedule;
@@ -80,6 +81,7 @@ pub mod quick_filter;
 pub mod reads;
 pub mod road;
 pub mod setup;
+pub mod studio;
 pub mod tallies;
 pub mod truth;
 pub mod versions;
@@ -632,6 +634,7 @@ impl Game {
                     lane_film::call,
                     lane_signing::call,
                     lane_portalday::call,
+                    lane_portraits::call,
                     lane_handbook::call,
                     lane_groundzero::call,
                     lane_ground_people::call,

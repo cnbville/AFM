@@ -4,6 +4,8 @@
 //! with `--game` (fresh load, speed lane SP8, `docs/design/fresh-load.md`),
 //! so a long Continue never freezes the window and a load throws the old
 //! world away by ending its process instead of freeing it piece by piece.
+//! The portraits' worker is a third process, this program with `--portraits`
+//! (`afm_game::studio`), there only once portraits are on.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -13,6 +15,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use afm_game::host::Host;
+use afm_game::studio::{self, KeyBox, Studio};
 use serde_json::{Value, json};
 
 mod keychain;
@@ -27,14 +30,43 @@ const RELEASES: &str = "https://github.com/cnbville/AFM/releases/download";
 /// goes round the pipe.
 struct Engine(Arc<Mutex<Host>>);
 
-fn locked(host: &Mutex<Host>) -> MutexGuard<'_, Host> {
-    host.lock().unwrap_or_else(PoisonError::into_inner)
+/// The portraits' worker and its key, under a lock of its own: a question
+/// from the Keychain or a picture on its way never holds up the game.
+struct Portraits(Arc<Mutex<Studio>>);
+
+/// The portraits' key in the Keychain, beside the live talks key.
+struct PortraitKey;
+
+impl KeyBox for PortraitKey {
+    fn get(&self) -> Result<Option<String>, String> {
+        keychain::get(keychain::PORTRAITS)
+    }
+    fn set(&self, key: &str) -> Result<(), String> {
+        keychain::set(keychain::PORTRAITS, key)
+    }
+    fn clear(&self) -> Result<(), String> {
+        keychain::clear(keychain::PORTRAITS)
+    }
+}
+
+fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[tauri::command]
-async fn call(engine: tauri::State<'_, Engine>, cmd: String, args: Value) -> Result<tauri::ipc::Response, String> {
+async fn call(
+    engine: tauri::State<'_, Engine>,
+    portraits: tauri::State<'_, Portraits>,
+    cmd: String,
+    args: Value,
+) -> Result<tauri::ipc::Response, String> {
     let host = engine.0.clone();
+    let studio = portraits.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        if studio::owns(&cmd) {
+            let r = locked(&studio).call(&cmd, &args, |c, a| locked(&host).call(c, a));
+            return r.map(tauri::ipc::Response::new);
+        }
         let asked = Instant::now();
         let mut h = locked(&host);
         let waited = asked.elapsed();
@@ -218,10 +250,11 @@ fn update_log(line: &str) {
 fn follow_keychain(cmd: &str, args: &Value) -> Result<(), String> {
     if cmd == "ai_key_set" {
         let key = args.get("key").and_then(Value::as_str).unwrap_or("").trim();
-        keychain::set(key)
+        keychain::set(keychain::TALKS, key)
             .map_err(|e| format!("The key could not be saved in the Keychain, so it lasts until you quit AFM. ({e})"))
     } else {
-        keychain::clear().map_err(|e| format!("The saved key could not be removed from the Keychain. ({e})"))
+        keychain::clear(keychain::TALKS)
+            .map_err(|e| format!("The saved key could not be removed from the Keychain. ({e})"))
     }
 }
 
@@ -254,15 +287,20 @@ fn slow_call(home: &Path, cmd: &str, waited: Duration, took: Duration) {
 fn main() {
     // The game's own process: the same program started again, never a window.
     let mut argv = std::env::args().skip(1);
-    if argv.next().as_deref() == Some("--game") {
-        let home = argv.next().map(std::path::PathBuf::from).unwrap_or_else(afm_game::default_home);
-        afm_game::host::serve_stdio(home, |_| {});
+    let mode = argv.next();
+    let mut folder = || argv.next().map(std::path::PathBuf::from).unwrap_or_else(afm_game::default_home);
+    match mode.as_deref() {
+        Some("--game") => afm_game::host::serve_stdio(folder(), |_| {}),
+        Some("--portraits") => studio::work(&folder()),
+        _ => {}
     }
     let home = afm_game::default_home();
     let exe = std::env::current_exe().expect("AFM's own program file");
+    let worker = vec!["--portraits".into(), home.clone().into()];
+    let studio = Arc::new(Mutex::new(Studio::new(exe.clone(), worker, &home, Box::new(PortraitKey))));
     let mut host = Host::new(exe, vec!["--game".into(), home.clone().into()], home);
     // The live talks key, saved in the Keychain, is handed to every game once.
-    match keychain::get() {
+    match keychain::get(keychain::TALKS) {
         Ok(Some(k)) => host.set_key(&k, true),
         Ok(None) => {}
         Err(e) => eprintln!("AFM: the Keychain would not give up the live talks key. {e}"),
@@ -271,6 +309,10 @@ fn main() {
     if let Err(e) = host.start() {
         eprintln!("AFM: the game did not start. {e}");
     }
+    // Portraits still waiting go on, once the Keychain gives up their key.
+    // Beside the window, which must not wait for that.
+    let first = studio.clone();
+    std::thread::spawn(move || locked(&first).wake());
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         // Updates itself from the public downloads page (`plugins.updater` in
@@ -279,6 +321,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(Engine(Arc::new(Mutex::new(host))))
+        .manage(Portraits(studio))
         .invoke_handler(tauri::generate_handler![call, install_version, install_update])
         .run(tauri::generate_context!())
         .expect("AFM could not start");

@@ -6,6 +6,7 @@ Checked against main at d41bed5 on 2026-10-28 (update 3, lane 19). The tallies f
 
 - What is in a save? The whole `World`, every random stream included, so a loaded save plays on exactly as the world it came from (`save.rs`, `write_world`).
 - What is left out? The trial game log (`World::game_log`, `#[serde(skip)]`) and other skipped caches that `World::after_load` rebuilds (`world/seat.rs`, `after_load`).
+- Are your team's portraits in a save? No. They are in one library beside the saves (`portraits/` in the game folder), which no save, load, autosave, rename or delete touches ([portraits.md](portraits.md)).
 - Which format does the game write? Format 2, in parts (`save.rs`, `FORMAT_VERSION`).
 - Do old files still open? Yes: format 1 (one zstd stream, every file before update 3) loads through the same `read_world` (`save.rs`, `read_world`).
 - Does a new save open in an older game? No: an older game refuses format 2 with "update the game" (`save.rs`, `header`).

@@ -477,7 +477,7 @@ fn team_ref(t: PhotoTeam) -> Option<TeamRef> {
     }
 }
 
-fn current_team(w: &World, p: &Person) -> Option<TeamRef> {
+pub(crate) fn current_team(w: &World, p: &Person) -> Option<TeamRef> {
     match p.stage {
         Stage::HighSchool | Stage::PrepSchool => Some(TeamRef::HighSchool(p.hs)),
         Stage::College => p.college.map(TeamRef::College),
