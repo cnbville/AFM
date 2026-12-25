@@ -48,12 +48,7 @@ jobs:
       - run: pip install --user --break-system-packages ziglang==0.17.1
       # As ci.yml: the build needs 20 to 25 GB at its peak.
       - name: More swap
-        run: |
-          sudo fallocate -l 20G /swapfile-engine
-          sudo chmod 600 /swapfile-engine
-          sudo mkswap /swapfile-engine
-          sudo swapon /swapfile-engine
-          free -m
+        run: .github/scripts/more_swap.sh 16
       # Each build has its own version, 0.1.<run>, so an installed reader knows
       # a newer one exists. It signs its update with the game's key (the
       # TAURI_SIGNING_PRIVATE_KEY secret and TAURI_UPDATER_PUBKEY variable)

@@ -76,12 +76,7 @@ jobs:
       - run: pip install --user --break-system-packages ziglang==0.17.1
       # As ci.yml: the build needs 20 to 25 GB at its peak.
       - name: More swap
-        run: |
-          sudo fallocate -l 20G /swapfile-engine
-          sudo chmod 600 /swapfile-engine
-          sudo mkswap /swapfile-engine
-          sudo swapon /swapfile-engine
-          free -m
+        run: .github/scripts/more_swap.sh 16
       # The app carries its own entry on the What's new page: the merges since the
       # last shipped build, from the pull requests' Patch note sections (only the
       # working copy changes, nothing is committed; the "Patch notes" workflow

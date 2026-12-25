@@ -34,7 +34,7 @@ export "CC_$low=$tools/cc" "AR_$low=$tools/ar" "CARGO_TARGET_${up}_LINKER=$tools
 cd "$app"
 # Its last lines warn that `rust-objcopy` failed: there is no program yet to
 # take debug info out of. mac-link.sh does that too.
-python3 "$heavy" --fence -- npx --yes @tauri-apps/cli@^2 build --target "$target" --no-bundle --config "$conf"
+python3 "$heavy" -- npx --yes @tauri-apps/cli@^2 build --target "$target" --no-bundle --config "$conf"
 test -s "$MAC_LINK_DIR/args"
 du -sh "$MAC_LINK_DIR"
 tar -C "$MAC_LINK_DIR" -c . | zstd -q -T0 -6 -f -o "$out"
