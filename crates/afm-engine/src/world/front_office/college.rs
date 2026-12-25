@@ -5083,7 +5083,7 @@ pub fn no_place(left: &crate::world::counts::PlacesLeft, pos: Position) -> Optio
 /// [`no_place`] with the places your dates hold taken out
 /// (`deadlines::yours::held`). `dated`: he is one of the men they are held
 /// for, so his is there whatever fills the class.
-pub fn no_place_beside(
+fn no_place_beside(
     left: &crate::world::counts::PlacesLeft,
     pos: Position,
     held: &crate::world::deadlines::yours::Held,
@@ -5097,33 +5097,59 @@ pub fn no_place_beside(
         .or_else(|| (left.open <= held.all || (held.at[k] > 0 && left.at[k] <= held.at[k])).then_some(NoPlace::Held))
 }
 
-/// Why a recruit holding your offer has no place in the class today, or
-/// None when he has one (`class_room`).
-pub fn no_place_for(w: &World, j: usize, id: u32) -> Option<NoPlace> {
-    let i = super::index_of(w, id)?;
-    let left = crate::world::counts::places_left(w, j);
-    let held = crate::world::deadlines::yours::held(w, j);
-    let dated = crate::world::deadlines::open_on(w, id, j).is_some();
-    no_place_beside(&left, w.people[i].player.position, &held, dated)
+/// What a yes meets in program `j`'s class today: its places left and the
+/// ones your dates hold. Reading them walks the class plan, so whoever asks
+/// about more than one recruit reads them once.
+pub struct PlacesToday {
+    j: usize,
+    left: crate::world::counts::PlacesLeft,
+    held: crate::world::deadlines::yours::Held,
 }
 
-/// The same in your staff's words, with the man and the day a held place
-/// waits for.
-pub fn no_place_words(w: &World, j: usize, id: u32) -> Option<String> {
-    let why = no_place_for(w, j, id)?;
-    let pos = w.people[super::index_of(w, id)?].player.position;
-    let at =
-        (crate::world::counts::places_left(w, j).open > crate::world::deadlines::yours::held(w, j).all).then_some(pos);
-    if why == NoPlace::Held
-        && let Some((name, day)) = crate::world::deadlines::yours::holder(w, j, at)
-    {
-        let day = crate::calendar::text::date_words(day);
-        return Some(match at {
-            Some(p) => format!("the last place at {} is held for {name} until {day}", p.name()),
-            None => format!("the last place in your class is held for {name} until {day}"),
-        });
+impl PlacesToday {
+    pub fn read(w: &World, j: usize) -> PlacesToday {
+        PlacesToday {
+            j,
+            left: crate::world::counts::places_left(w, j),
+            held: crate::world::deadlines::yours::held(w, j),
+        }
     }
-    Some(why.words(pos))
+
+    /// Why a recruit holding your offer has no place in the class today, or
+    /// None when he has one (`class_room`).
+    pub fn why(&self, w: &World, id: u32) -> Option<NoPlace> {
+        let i = super::index_of(w, id)?;
+        let dated = crate::world::deadlines::open_on(w, id, self.j).is_some();
+        no_place_beside(&self.left, w.people[i].player.position, &self.held, dated)
+    }
+
+    /// The same in your staff's words, with the man and the day a held
+    /// place waits for.
+    pub fn words(&self, w: &World, id: u32) -> Option<String> {
+        let why = self.why(w, id)?;
+        let pos = w.people[super::index_of(w, id)?].player.position;
+        let at = (self.left.open > self.held.all).then_some(pos);
+        if why == NoPlace::Held
+            && let Some((name, day)) = crate::world::deadlines::yours::holder(w, self.j, at)
+        {
+            let day = crate::calendar::text::date_words(day);
+            return Some(match at {
+                Some(p) => format!("the last place at {} is held for {name} until {day}", p.name()),
+                None => format!("the last place in your class is held for {name} until {day}"),
+            });
+        }
+        Some(why.words(pos))
+    }
+}
+
+/// [`PlacesToday::why`] for one recruit.
+pub fn no_place_for(w: &World, j: usize, id: u32) -> Option<NoPlace> {
+    PlacesToday::read(w, j).why(w, id)
+}
+
+/// [`PlacesToday::words`] for one recruit.
+pub fn no_place_words(w: &World, j: usize, id: u32) -> Option<String> {
+    PlacesToday::read(w, j).words(w, id)
 }
 
 /// What program `j` means to a recruit today, in `race`'s units (your own

@@ -417,8 +417,8 @@ pub(crate) fn close_day(w: &mut World, d: Date) {
     let told: Vec<u32> = if crate::world::deadlines::yours::held(w, j).all == 0 {
         wait.clone()
     } else {
-        let full = |id| college::no_place_for(w, j, id) != Some(college::NoPlace::Held);
-        wait.iter().copied().filter(|&id| full(id)).collect()
+        let places = college::PlacesToday::read(w, j);
+        wait.iter().copied().filter(|&id| places.why(w, id) != Some(college::NoPlace::Held)).collect()
     };
     let left = now.raw();
     let over = over_ids(w, &now);

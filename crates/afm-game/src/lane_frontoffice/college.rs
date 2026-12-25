@@ -1079,8 +1079,7 @@ fn board(w: &World, j: usize) -> Reply {
     let room = desk::class_room(w, j);
     let waiting: std::collections::HashSet<u32> =
         afm_engine::world::front_office::class_places::waiting(w).into_iter().map(|x| x.0).collect();
-    let left = counts::places_left(w, j);
-    let held = yours::held(w, j);
+    let places = desk::PlacesToday::read(w, j);
     let rows: Vec<Value> = list
         .iter()
         .enumerate()
@@ -1088,12 +1087,11 @@ fn board(w: &World, j: usize) -> Reply {
             let fits = room.get(&t.id).copied();
             let mut v = recruit_row(w, j, i, &ranks, Some(t), Some(k), fits);
             if fits == Some(false) {
-                let dated = yours::open(w, t.id).is_some();
-                let why = desk::no_place_beside(&left, w.people[i].player.position, &held, dated);
+                let why = places.why(w, t.id);
                 v["past"] = json!(why.map(|n| n.key()));
                 // Whose place he waits for, and until when.
                 if why == Some(desk::NoPlace::Held) {
-                    v["past_why"] = json!(desk::no_place_words(w, j, t.id));
+                    v["past_why"] = json!(places.words(w, t.id));
                 }
                 v["force"] = json!(waiting.contains(&t.id));
             }

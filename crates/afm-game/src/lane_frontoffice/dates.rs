@@ -281,7 +281,7 @@ pub(crate) fn on_day(w: &World, d: Date) -> Vec<DayLine> {
         .filter(|x| matches!(x.state, State::Open | State::Gone(_) | State::Slid(_)))
         .filter_map(|x| {
             let p = &w.people[views::person_index(w, x.id)?];
-            let last = p.name.split_whitespace().last().unwrap_or(&p.name);
+            let last = afm_engine::world::names::surname_of(&p.name);
             let link = format!("[[p:{}|{}]]", x.id, p.name);
             Some(if x.prog == mine {
                 DayLine {

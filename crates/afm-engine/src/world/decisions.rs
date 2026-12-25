@@ -515,12 +515,13 @@ fn nil_payday(w: &World, v: &mut Vec<Decision>) {
 /// began to wait, with the reason of today. Force Sign takes his yes either
 /// way (`college::take_yes`). Nothing lapses with it, so it holds no day.
 fn class_places(w: &World, v: &mut Vec<Decision>) {
-    use super::front_office::college::{NoPlace, class_room, no_place_for, no_place_words};
+    use super::front_office::college::{NoPlace, PlacesToday, class_room};
     let waiting = super::front_office::class_places::waiting(w);
     if waiting.is_empty() {
         return;
     }
     let Some(j) = super::front_office::program(w) else { return };
+    let places = PlacesToday::read(w, j);
     let room = class_room(w, j);
     let ids: Vec<u32> = waiting.iter().map(|x| x.0).collect();
     let at = super::front_office::indices(w, &ids);
@@ -529,8 +530,8 @@ fn class_places(w: &World, v: &mut Vec<Decision>) {
         let p = &w.people[i];
         let pos = p.player.position;
         let who = format!("{} ({}) would say yes", p.name, pos.name());
-        let why = no_place_for(w, j, id).filter(|_| room.get(&id) != Some(&true));
-        let words = || no_place_words(w, j, id).unwrap_or_default();
+        let why = places.why(w, id).filter(|_| room.get(&id) != Some(&true));
+        let words = || places.words(w, id).unwrap_or_default();
         let (kind, what, if_not) = match why {
             Some(NoPlace::Held) => (
                 "A yes waits on your date",
