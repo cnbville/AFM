@@ -13,7 +13,7 @@ env:
 jobs:
   bundle:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.100.1
@@ -41,7 +41,6 @@ jobs:
             echo "== $t"
             time bash .github/scripts/mac-link.sh packs/pack-$t.tar.zst app/src-tauri/target/$t/release/afm-app
             shasum -a 256 old/afm-app-$t/afm-app app/src-tauri/target/$t/release/afm-app
-            time python3 .github/trial/compare.py old/afm-app-$t/afm-app app/src-tauri/target/$t/release/afm-app || true
           done
           cd app/src-tauri
           mkdir -p target/universal-apple-darwin/release
@@ -59,6 +58,13 @@ jobs:
           screencapture -x shot.png || true
           kill -0 $pid && echo "still running"
           cat app.log
+      - name: The same small world in both programs
+        run: |
+          chmod +x old/*/afm-app
+          codesign -s - -f old/afm-app-aarch64-apple-darwin/afm-app
+          sysctl -n hw.ncpu hw.memsize
+          python3 .github/trial/play.py old/afm-app-aarch64-apple-darwin/afm-app \
+            app/src-tauri/target/aarch64-apple-darwin/release/afm-app
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -66,4 +72,6 @@ jobs:
           path: |
             shot.png
             app.log
+            home-old
+            home-new
           retention-days: 3
