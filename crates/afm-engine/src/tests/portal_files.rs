@@ -184,11 +184,8 @@ fn an_older_save_catches_up_and_a_new_job_takes_the_looks() {
     let (j, _, looks) = v[0].clone();
     portal_files::hand_over(&mut w, j);
     assert!(portal_files::watched(&w, j, id(&w, i)).is_none());
-    let kept: Vec<u32> = w.scouting.dept.looks[&id(&w, i)]
-        .iter()
-        .filter(|l| l.kind == Kind::PortalFilm)
-        .map(|l| l.who)
-        .collect();
+    let kept: Vec<u32> =
+        w.scouting.dept.looks[&id(&w, i)].iter().filter(|l| l.kind == Kind::PortalFilm).map(|l| l.who).collect();
     assert_eq!(kept, looks, "your new staff's looks are in your file");
 }
 

@@ -294,10 +294,7 @@ pub(crate) fn hours(
         let work = readers::reader(w, Staff::Program(prog), who, groups[0] as usize).map_or(10.0, |r| r.work);
         let n = (COACH_TAPES * pace(work) * share).round().max(0.0) as usize;
         out.extend(
-            list.iter()
-                .filter(|x| x.worth && groups.contains(&x.group) && !by(x.id, who))
-                .take(n)
-                .map(|x| (who, x.id)),
+            list.iter().filter(|x| x.worth && groups.contains(&x.group) && !by(x.id, who)).take(n).map(|x| (who, x.id)),
         );
     }
     out

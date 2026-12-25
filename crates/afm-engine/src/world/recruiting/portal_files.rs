@@ -255,10 +255,8 @@ fn listed(n: &Night, j: usize, files: &[File]) -> Vec<Listed> {
 fn night_at(n: &Night, j: usize) -> Vec<File> {
     let (w, mk) = (n.w, n.mk);
     let man = |id: u32| n.pool.binary_search_by_key(&id, |m| m.id).ok().map(|x| &n.pool[x]);
-    let mut files: Vec<File> = mk
-        .files
-        .get(j)
-        .map_or_else(Vec::new, |v| v.iter().filter(|f| man(f.id).is_some()).cloned().collect());
+    let mut files: Vec<File> =
+        mk.files.get(j).map_or_else(Vec::new, |v| v.iter().filter(|f| man(f.id).is_some()).cloned().collect());
     let prog = &w.programs[j];
     let staff = Staff::Program(j);
     // Your own staff's looks are in your file (`portal_tape::watch`). The
@@ -277,9 +275,7 @@ fn night_at(n: &Night, j: usize) -> Vec<File> {
     }
     let people = readers::personnel(w, j);
     let by = |id: u32, who: u32| {
-        files
-            .binary_search_by_key(&id, |f| f.id)
-            .is_ok_and(|x| files[x].second.is_some() || files[x].first.0 == who)
+        files.binary_search_by_key(&id, |f| f.id).is_ok_and(|x| files[x].second.is_some() || files[x].first.0 == who)
     };
     let looks = portal_tape::hours(w, j, &people, &list, &by, n.share);
     let mut seen: Vec<u32> = Vec::with_capacity(looks.len());

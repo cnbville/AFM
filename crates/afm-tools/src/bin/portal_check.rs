@@ -199,17 +199,10 @@ fn main() {
     }
     // The place each has now on his new school's chart, against the one he
     // was told he would have and the one he had.
-    let chart: HashMap<u32, PlayingTime> = afm_engine::debug::college_chart(&w)
-        .into_iter()
-        .map(|(i, r)| (w.people[i].player.id, r))
-        .collect();
-    let on: HashMap<u32, usize> = w
-        .people
-        .iter()
-        .enumerate()
-        .filter(|(_, p)| p.stage == Stage::College)
-        .map(|(i, p)| (p.player.id, i))
-        .collect();
+    let chart: HashMap<u32, PlayingTime> =
+        afm_engine::debug::college_chart(&w).into_iter().map(|(i, r)| (w.people[i].player.id, r)).collect();
+    let on: HashMap<u32, usize> =
+        w.people.iter().enumerate().filter(|(_, p)| p.stage == Stage::College).map(|(i, p)| (p.player.id, i)).collect();
     println!("\n== the place he has now, against the one he was told and the one he had ==");
     let mut rows: BTreeMap<(usize, usize), [usize; 8]> = BTreeMap::new();
     for (id, l) in &landed {

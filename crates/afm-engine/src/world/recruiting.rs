@@ -11633,10 +11633,12 @@ fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> Market
     let nil_pool: Vec<f64> = (0..pn).map(|j| nil_pool(w, j, leaving, &nil_medians)).collect();
     // The starters' seasons against what they are today.
     let starters = w.programs.iter().flat_map(|prog| {
-        prog.roster.iter().map(|&i| &w.people[i]).filter(|p| p.last_role == Some(PlayingTime::Starter)).filter_map(|p| {
-            let play = p.last_performance.get()?;
-            Some((prog.division, p.player.position.index(), play - p.player.overall()))
-        })
+        prog.roster.iter().map(|&i| &w.people[i]).filter(|p| p.last_role == Some(PlayingTime::Starter)).filter_map(
+            |p| {
+                let play = p.last_performance.get()?;
+                Some((prog.division, p.player.position.index(), play - p.player.overall()))
+            },
+        )
     });
     let form = portal_files::form(starters);
     MarketRooms {
