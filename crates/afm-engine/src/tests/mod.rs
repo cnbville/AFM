@@ -59,6 +59,7 @@ mod development;
 mod discipline;
 mod division_ranking;
 mod division_rules;
+mod draft_board;
 mod draft_class;
 mod draft_demand;
 mod draft_grades;
