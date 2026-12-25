@@ -214,7 +214,9 @@ fn news_reaches_you_on_its_day_as_a_lead_and_a_call() {
     assert_eq!(l.how, How::Called);
     assert!(l.said.contains("first"), "{}", l.said);
     let mails = &w.career.as_ref().unwrap().desk.mails;
-    assert!(mails.iter().any(|m| m.subject == format!("About {name}")), "his call at his hour");
+    let call = mails.iter().find(|m| m.subject == format!("This week's calls: {name}")).expect("his call");
+    assert_eq!(call.date, crate::world::desk::digest_day(day));
+    assert_eq!(call.table.len(), 2, "one row for one kid");
     // A four-star already rated by the public doesn't make a new lead.
     let i1 = idx(&w, kids[1]);
     w.people[i1].stars = 4;

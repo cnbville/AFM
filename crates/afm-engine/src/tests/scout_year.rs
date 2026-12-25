@@ -137,12 +137,38 @@ fn a_man_who_goes_back_to_school_keeps_his_file_and_your_reasons() {
     assert_eq!(w.clubs[t].scout(l.who).map(|s| s.key), Some(scout.key));
     let (rds, looks, _) = readers::evidence(&w, readers::Staff::Club(t), ids.0);
     assert!(rds.iter().any(|r| r.name == scout.name && r.job.starts_with("Former")) && !looks.is_empty());
+    // His old club cuts its department after him: his place is past its last
+    // area scout, and his look still reads (the crash of 2026-12-25).
+    let whole = w.clubs[t].scouts.clone();
+    w.clubs[t].former[0].region = 9;
+    w.clubs[t].former[0].contacts = 0.6;
+    let mut areas = 0;
+    w.clubs[t].scouts.retain(|s| {
+        areas += (s.role == Role::Area) as usize;
+        s.role != Role::Area || areas <= 5
+    });
+    let looks = w.clubs[t].files[&ids.0].clone();
+    let ctx = scouts::Ctx::new(&w, &[back]);
+    let read = scouts::read_src(&w, scouts::Src::Nfl(t), back, &looks, &ctx);
+    assert!(read.grade.is_finite());
+    w.clubs[t].scouts = whole;
     // He comes back: the look names his place again.
     let before = w.clubs[t].scouts.clone();
     w.clubs[t].scouts[k] = scout.clone();
     scouts::settle(&mut w, t, &before);
     assert_eq!(w.clubs[t].files[&ids.0][0].who, k as u8);
     assert!(w.clubs[t].former.is_empty());
+}
+
+/// The region his sources are in is the first his place covers, in every
+/// size of department that has the place.
+#[test]
+fn an_area_scouts_sources_stay_in_one_region() {
+    for areas in 5..=10usize {
+        for place in 0..areas as u8 {
+            assert_eq!(scouts::covers(place, areas)[0], scouts::first_region(place), "place {place} of {areas}");
+        }
+    }
 }
 
 #[test]

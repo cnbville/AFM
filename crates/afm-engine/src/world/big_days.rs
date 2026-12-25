@@ -18,7 +18,7 @@ use super::desk::Also;
 use crate::calendar::{Date, Event, Kind, Level, Link, Loudness, Moment};
 
 /// Whether a huge moment is yours. With no seat everything is (the tools).
-pub(crate) fn yours(seat: Option<super::Seat>, e: &Event) -> bool {
+pub fn yours(seat: Option<super::Seat>, e: &Event) -> bool {
     let Some(s) = seat else { return true };
     // Lines the calendar writes for your own school or career.
     if matches!(e.rule, "Your school" | "Your career") {
@@ -82,7 +82,8 @@ pub struct BigDay {
 /// calendar already holds (the draft, the Super Bowl), the year's fixed days
 /// (cutdown, the trade deadline, the playoff rounds, conference title day,
 /// the College Football Playoff) and your own team's scheduled games that
-/// carry stakes. Oldest first, one line a day and text.
+/// carry stakes, and your boss's meetings. Oldest first, one line a day and
+/// text.
 pub fn ahead(w: &World, until: Date) -> Vec<BigDay> {
     let seat = w.seat;
     let mut out: Vec<BigDay> = Vec::new();
@@ -153,6 +154,15 @@ pub fn ahead(w: &World, until: Date) -> Vec<BigDay> {
                 let (a, b) = (&w.programs[g.home].real_name, &w.programs[g.away].real_name);
                 put(g.date, format!("{a} play {b}, a game with a lot on it for you."), true);
             }
+        }
+    }
+    // Your boss's meetings, which are filed only the day before: missing one
+    // costs you with him.
+    let meetings = super::folk::boss::ahead(w, until);
+    if let (false, Some(team)) = (meetings.is_empty(), super::folk::Team::run(w)) {
+        let boss = crate::text::lower(&super::folk::boss::boss(w, team).title);
+        for (date, title, stops) in meetings {
+            put(date, format!("{title}, a meeting with your {boss}."), stops);
         }
     }
     out.sort_by(|a, b| a.date.cmp(&b.date).then_with(|| a.text.cmp(&b.text)));

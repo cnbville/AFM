@@ -381,7 +381,7 @@ pub fn names(w: &World, men: &[u32]) -> String {
 }
 
 fn last(name: &str) -> &str {
-    name.rsplit(' ').next().unwrap_or(name)
+    crate::world::names::surname_of(name)
 }
 
 /// The kids expected at a satellite camp (people index, chance), for the

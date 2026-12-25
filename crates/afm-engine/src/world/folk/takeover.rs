@@ -1435,7 +1435,7 @@ fn add_message_picks(w: &World, s: &mut Scene, arr: &super::claims::team_rooms::
     );
     let old_last = arr.old.map(|(o, _)| {
         let n = &w.coaches[o].name;
-        format!("Coach {}", n.split_whitespace().last().unwrap_or(n))
+        format!("Coach {}", crate::world::names::surname_of(n))
     });
     s.pick(
         11,
@@ -1728,7 +1728,7 @@ pub fn base_facts(w: &World, team: Team) -> Facts {
     if let Some(o) = w.folk.takeover.as_ref().and_then(|t| t.old_coach) {
         let n = &w.coaches[o].name;
         f.set("old", n.clone());
-        f.set("old_last", n.split_whitespace().last().unwrap_or(n).to_string());
+        f.set("old_last", crate::world::names::surname_of(n).to_string());
     }
     if let Some((r, game, a, b)) = facts::rival(w, team) {
         f.set("rival", r.name(w));
@@ -3402,7 +3402,7 @@ fn signee_open(w: &mut World, s: &mut Scene, team: Team) {
         pp.cal.offers.iter().filter(|&&o| o != p).take(2).map(|&o| w.program_name(o).to_string()).collect();
     let old = w.folk.takeover.as_ref().and_then(|t| t.old_coach).map(|o| {
         let n = &w.coaches[o].name;
-        n.split_whitespace().last().unwrap_or(n).to_string()
+        crate::world::names::surname_of(n).to_string()
     });
     s.narrate(format!(
         "{} calls with his family on the line: {}, {}, signed {} with the last staff.",

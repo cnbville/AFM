@@ -510,6 +510,10 @@ pub fn turn_down(w: &mut World, p: usize) -> Result<usize, String> {
     }
     let year = w.college.as_ref().map_or(w.year, |c| c.year);
     let by = swap(w, p, No::You)?;
+    // No game left to sit out.
+    if let Some(cs) = w.college.as_mut() {
+        cs.bowl_doubts.clear();
+    }
     let men: Vec<(u32, bool)> = w.programs[p]
         .roster
         .iter()
