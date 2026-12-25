@@ -37,9 +37,30 @@ fn main() {
     let last = w.year + seasons;
     // Regular-season Sundays each man was on a club, and where he began.
     let mut on: BTreeMap<u32, u32> = BTreeMap::new();
+    // Men let go off a 53 or a reserve list between the first game and the
+    // last: all of them, and the ones with four seasons.
+    let mut cut = (0, 0);
     while w.year < last {
         let year = w.year;
+        let on_club = |w: &World| -> Vec<u32> {
+            let held = |c: &pro::ProCareer| c.team.is_some() && c.status != Status::PracticeSquad && !c.on_waivers;
+            w.people.iter().filter(|p| p.pro.as_ref().is_some_and(|c| held(c))).map(|p| p.player.id).collect()
+        };
+        let season = |w: &World| w.today > w.dates.nfl_weeks[0] && w.today < *w.dates.nfl_weeks.last().unwrap();
+        let before = if season(&w) { on_club(&w) } else { Vec::new() };
         w.advance_day();
+        if !before.is_empty() {
+            let after: std::collections::BTreeSet<u32> = on_club(&w).into_iter().collect();
+            for id in before.iter().filter(|id| !after.contains(id)) {
+                let Some(c) = w.people.iter().find(|p| p.player.id == *id).and_then(|p| p.pro.as_ref()) else {
+                    continue;
+                };
+                if c.team.is_none() || c.on_waivers {
+                    cut.0 += 1;
+                    cut.1 += (c.credited >= 4) as u32;
+                }
+            }
+        }
         let d = w.today;
         let weeks = w.dates.nfl_weeks.clone();
         if let Some(k) = weeks.iter().position(|&s| d == s.add(2)) {
@@ -60,7 +81,9 @@ fn main() {
         }
         // The league year turns the day after the Super Bowl.
         if w.year != year {
-            season(&w, year, &on);
+            println!("\nlet go in season: {} men, {} of them with four credited seasons", cut.0, cut.1);
+            cut = (0, 0);
+            season_pay(&w, year, &on);
             books(&w);
             on.clear();
         }
@@ -113,7 +136,7 @@ fn room(w: &World, week: usize) {
 }
 
 /// The season's pay by weeks on a club, once it is over.
-fn season(w: &World, year: i32, on: &BTreeMap<u32, u32>) {
+fn season_pay(w: &World, year: i32, on: &BTreeMap<u32, u32>) {
     println!("\n== the {year} season's pay ==");
     println!("weeks on a club   men   paid nothing   middle pay   what the minimum earns in the middle week count");
     let least = money::minimum(year, 0);
@@ -151,11 +174,13 @@ fn season(w: &World, year: i32, on: &BTreeMap<u32, u32>) {
         100.0 * cash / n / cap,
         100.0 * rows / n / cap
     );
-    let mut dead: BTreeMap<String, f64> = BTreeMap::new();
+    let mut dead: BTreeMap<String, (f64, usize)> = BTreeMap::new();
     for d in w.clubs.iter().flat_map(|c| &c.dead).filter(|d| d.year == year) {
-        *dead.entry(format!("{:?}", d.why)).or_insert(0.0) += d.amount;
+        let e = dead.entry(format!("{:?}", d.why)).or_default();
+        *e = (e.0 + d.amount, e.1 + 1);
     }
-    let words: Vec<String> = dead.iter().map(|(k, v)| format!("{k} {:.2}%", 100.0 * v / n / cap)).collect();
+    let words: Vec<String> =
+        dead.iter().map(|(k, v)| format!("{k} {:.2}% ({} men)", 100.0 * v.0 / n / cap, v.1)).collect();
     println!("dead money a club, of the cap: {}", words.join(", "));
     if let Some(y) = w.market.years.iter().find(|y| y.year == year) {
         println!(

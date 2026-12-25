@@ -306,7 +306,7 @@ fn a_spring_stop_is_one_man_one_day_at_that_one_school() {
     w.ground.staff.proposal.powers = vec![h as u32];
     w.ground.ai.crowd = vec![(h as u32, 31)];
 
-    let (start, _) = beat::spring_road(&w.dates).expect("a spring road");
+    let (start, _) = beat::spring_road(&w, prog, w.dates.season).expect("a spring road");
     let mon = start.on_or_after(Weekday::Mon);
     w.today = mon;
     w.played = 0;

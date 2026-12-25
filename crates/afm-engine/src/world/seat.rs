@@ -1878,6 +1878,7 @@ impl World {
         let mean = 4.0 + 12.0 * school.resources;
         let rich = school.resources;
         let state = school.state;
+        let walk_ons = super::hs_assistants::walk_ons(self, h) == super::data::HsWalkOns::Allowed;
         let year = self.year;
         let mut rng = crate::rng::Rng::new(self.options.seed ^ 0x45AF_F000 ^ h as u32);
         // The groups a staff fills in order after its two coordinators
@@ -1889,8 +1890,10 @@ impl World {
             let pool = super::ethnicity::CoachPool::HighSchool(state);
             let eth = super::ethnicity::coach_ethnicity(pool, year, age, &mut rng);
             let name = super::names::person_name(eth, year - age as i32, &mut rng);
-            // Some states allow walk-on coaches who don't teach.
-            let subject = (rng.next() > 0.15).then(|| SUBJECTS[(rng.next() * 10.0) as usize % 10].to_string());
+            // Most states allow walk-on coaches who don't teach
+            // (`hs_assistants::walk_ons`).
+            let subject = (rng.next() > super::hs_assistants::WALK_ONS || !walk_ons)
+                .then(|| SUBJECTS[(rng.next() * 10.0) as usize % 10].to_string());
             let slot = staff.len() as u32;
             staff.push(HsAssistant {
                 born: crate::calendar::born::birth_date(assistant_born_key(&name, year), age, year),
@@ -2096,6 +2099,7 @@ impl World {
             super::refit_cultures(&mut self.states);
             self.mix_rev = super::MIX_REV;
         }
+        super::program::admissions_after_load(self);
         // A file from when talent at 14 set a boy's pounds: his frame comes
         // back to what it is without his talent in it. A file from before
         // a frame kept its own height: the same for his inches. What he

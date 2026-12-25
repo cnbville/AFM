@@ -39,6 +39,11 @@ impl TeamRef {
         }
     }
 
+    /// Whether its season can end in a bowl (`folk::Team::plays_bowls`).
+    pub fn plays_bowls(self, w: &World) -> bool {
+        matches!(self, TeamRef::College(p) if afm_engine::world::folk::Team::College(p).plays_bowls(w))
+    }
+
     pub fn json(self) -> Value {
         match self {
             TeamRef::Nfl(i) => json!({ "kind": "nfl", "id": i }),
@@ -802,15 +807,17 @@ pub(crate) fn role_words(r: PlayingTime) -> &'static str {
 /// A season row's role in words: high school has no redshirt, so a
 /// Redshirt there is a transfer's year sat out.
 ///
-/// The `k`th row of his record, read at its own season: from 2026 a
-/// Division I row's redshirt is a backup (`eligibility::label_row_role`).
+/// The `k`th row of his record, read at its own season: where every year
+/// counts a redshirt is a backup (`eligibility::label_row_role`).
 pub(crate) fn row_role(w: &World, p: &Person, k: usize) -> &'static str {
     let h = &p.player.history[k];
     if h.level == Level::HS && h.playing_time == PlayingTime::Redshirt {
         return "Sat out";
     }
     let season = crate::lane_squadboards::arc::record_season(w, p, k);
-    role_words(afm_engine::world::eligibility::label_row_role(p, k, season))
+    // The row says only "below Division I": his coaches' book has the school.
+    let below = p.college_staff.iter().find(|s| s.0 == season).and_then(|s| w.programs.get(s.1)).map(|g| g.division);
+    role_words(afm_engine::world::eligibility::label_row_role(p, k, season, below))
 }
 
 pub(crate) fn person_index(w: &World, id: u32) -> Option<usize> {
@@ -1320,6 +1327,8 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
         // lane CD1, `folk::building`), drawn on the card with each moment's
         // check-in (lane CD3).
         "here": here_card(w),
+        // A coach calling you back who is on the line now (Ground, GR14).
+        "caller": crate::lane_groundweek::on_line(w),
         // The stop it is the card of: the date opens it again while the
         // clock stands here (`stop_here`).
         "at": stop_stamp(w),
@@ -3269,9 +3278,8 @@ pub fn game(w: &World, k: usize) -> Result<Value, String> {
         .plays
         .iter()
         .map(|r| {
-            use afm_engine::game::stats::PlayType;
             // Kicks after a score have no down.
-            let downless = matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint);
+            let downless = afm_engine::game::stats::downless(r);
             json!({
                 "q": r.quarter,
                 "clock": format!("{}:{:02}", (r.clock / 60.0) as u32, (r.clock % 60.0) as u32),
@@ -3452,7 +3460,14 @@ pub(crate) fn play_text(r: &afm_engine::game::stats::PlayRecord, name: &dyn Fn(u
                     )
                 })
                 .collect();
-            format!("Penalty before the snap: {}", fouls.join("; "))
+            // One a flag wiped out was played; the rest never began.
+            let what = match (r.nullified, afm_engine::game::stats::try_no_play(r)) {
+                (true, true) => "Flag on the try",
+                (true, false) => "Flag on the play",
+                (false, true) => "Penalty before the try",
+                _ => "Penalty before the snap",
+            };
+            format!("{what}: {}", fouls.join("; "))
         }
         PlayType::TwoPoint => {
             // The try as the play it was, then whether it counted.

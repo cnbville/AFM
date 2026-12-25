@@ -277,7 +277,7 @@ fn play_keys(p: &PlayRecord, ctx: PlayCtx) -> Vec<String> {
     let scrimmage = matches!(p.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble);
     let field = field_bucket(p.yardline_100);
     let margin = p.score[p.offense.min(1)] - p.score[1 - p.offense.min(1)];
-    if (1..=4).contains(&p.down) && !matches!(p.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint) {
+    if (1..=4).contains(&p.down) && !crate::game::stats::downless(p) {
         keys.push(format!("dd|{}|{}|{kind}", p.down, togo_bucket(p.togo)));
         keys.push(format!("field|{field}|{kind}"));
     }

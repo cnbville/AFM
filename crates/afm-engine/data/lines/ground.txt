@@ -4,6 +4,7 @@
 #
 # ground.visit.greet: a high school head coach as you walk into his office
 # on a school visit. ground.call.greet: the same coach picking up your call.
+# ground.call.back: the same coach returning your message at his free hour.
 #
 # Facts: you (your last name), name (his last name, the visit only), level
 # (where he stands with your staff: stranger, known, trusted, home).
@@ -35,6 +36,20 @@ Coach {you}. Good timing. I've been meaning to call you. ~ level=trusted
 Hey. You're going to want to hear this one. ~ level=trusted
 There you are. I've got something, and you're the first call. ~ level=home
 Coach {you}. I was just about to pick up the phone. ~ level=home
+
+@key ground.call.back
+Coach {you}? They handed me a note that said you called. I figured it was one of my assistants messing with me. ~ level=stranger
+This is the head coach over here. I had a message to call you. ~ level=stranger
+Coach, returning your call. I've got a class in fifteen minutes. ~ level=stranger
+Coach {you}, got your message. What do you need? ~ level=known
+Sorry I missed you, Coach. I was in front of a room full of sophomores. ~ level=known
+Hey, Coach. This is my free period, so go ahead. ~ level=known
+Coach {you}. Saw you called and I didn't want to let it sit. ~ level=trusted
+I got out of class and called you first. What's going on? ~ level=trusted
+Hey. Good that you called. I had something for you anyway. ~ level=trusted
+You could've had them pull me out of class, you know that. ~ level=home
+Coach {you}. I saw it was you and skipped lunch. ~ level=home
+Sorry, I was teaching. For you I'd have let them watch a movie. ~ level=home
 
 # What your eye catches in person (the developer's loop, lane DL2,
 # `world/ground/scenes/eye.rs`): one part a thing, said by you as you see it

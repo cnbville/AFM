@@ -312,6 +312,7 @@ fn a_kid_the_world_rates_low_is_your_find_and_his_blooms_pay() {
             pos: None,
             all_america: Vec::new(),
             all_conference: 1,
+            named: Vec::new(),
             awards: Vec::new(),
             inducted: None,
         },

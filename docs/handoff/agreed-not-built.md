@@ -74,7 +74,7 @@ Topics agreed 2026-11-27 (decisions section 35, `docs/design/game-planning.md`).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| GP1 | The defense remembers direction; keys and false steps; college long runs (Cain's yes 2026-12-08) | Not started | The engine lanes open tonight |
+| GP1 | The defense remembers direction; keys and false steps (college long runs built 2026-12-24) | Not started | The engine lanes open tonight |
 | GP2 | Series links; self-scouting and chosen breakers | Not started | GP1 |
 | GP3 | Read defenders; gap-scheme blocking | Not started | GP1 |
 | GP4 | Disguise and rotation; match rules | Not started | GP1 |
@@ -117,7 +117,7 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 | 24 | Reader housekeeping: odd-28 still shows open; the champions count, quarterbacks' peak age and roster size read the wrong thing | Not started |
 | 2 | Program fortunes: talent read like for like (#918) | Results on an engine world wait on Cain's cost yes |
 | 18 | Kickers last 14 years at the median (real 6) | Built 2026-12-10: every club and the market read a kicker's kicks (`world/pro/kicks.rs`). Measured on the next full world built on main (Cain 2026-12-10; queries in the project folder at `afm/kicker-careers/`) |
-| 3 | Defenders' impossible seasons: its lanes built 2026-11-25 to 2026-12-07 | The college side and two men at the catch were traced, not built (college long runs went to GP1) |
+| 3 | Defenders' impossible seasons: its lanes built 2026-11-25 to 2026-12-07 | The college side and two men at the catch were traced, not built (college long runs built 2026-12-24) |
 | 4 | Quarterbacks go first overall too rarely | Built once (#662), still short of real |
 | 6 | The lower divisions score too much | The name read built (#871); two causes traced, not built |
 | 20 | FBS portal entrants | Built (#795, #799); the January window by era is left in `GAPS.md` |
@@ -240,6 +240,18 @@ Agreed 2026-12-24 ("agree on all"; decisions section 62, `docs/design/spring-gam
 | SG3 | Every FBS and FCS program's own date and game | Not started | SG1 |
 | SG4 | The vote on playing another school; the FCS joint practice | Not started | SG3 |
 
+## 12a5. The coordinator's desk (DK1-DK5)
+
+Agreed 2026-12-24 (decisions section 64, `docs/design/coordinator-desk.md`). One fresh thread each.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| DK1 | A coordinator edits his own side's plan and call sheet; the head coach's wishes and last word | Not started | "Hide head coach buttons from assistants" and PR 1540 |
+| DK2 | A head coach who calls your side keeps the calls; the job offer says so | Not started | DK1 |
+| DK3 | Season goals about your side; recruits' announcement calls by side and area | Not started | DK2 |
+| DK4 | The spring's rights: install pitch, battles, who to keep, a name for an open job | Not started | DK3 |
+| DK5 | The desk's screen for college and NFL coordinators and college position coaches | Not started | DK4 |
+
 ## 13. Leftovers inside designs marked built
 
 Each was agreed with its design and is written only as a "Not built" note.
@@ -270,7 +282,6 @@ Each was agreed with its design and is written only as a "Not built" note.
 | Coach ratings | His own new design (thread "Design a new coach ratings system") |
 | The AD layer (PR 386) | His answer |
 | Value model step 2 onward | Proposed only; the hands decision waits for it |
-| Bug 404 | His yes |
 | Live talks checks on the real model | His Mac and key |
 | The high school seat's recruiting side (the coach's highlight reel, SK75) | Ground was kept to college (2026-11-15); waits for his high school update |
 

@@ -54,7 +54,7 @@ const H7_TERMS = [
   ["Pick six", ["pick six", "pick-six"], "An interception returned for a touchdown."],
   ["Depth chart", ["depth chart"], "The order of players at each position: the starter, then the next men in."],
   ["Two-way player", ["two-way", "two-way player", "two-way players"], "A player on both offense and defense, common in high school where rosters are small."],
-  ["Redshirt", ["redshirt", "redshirted", "redshirting"], "A college season without using a year of eligibility: he practises, and since 2018 can play up to four games. He keeps four seasons to play in five years."],
+  ["Redshirt", ["redshirt", "redshirted", "redshirting"], "A college season without using a year of eligibility: he practices, and where his division allows it plays a few games (Division I gave him four from 2018 to 2025). Division I and II ended redshirts in 2026 for five seasons in five years, and Division III has none."],
   ["Academic redshirt", ["academic redshirt"], "A freshman who missed the full qualifying grades: he can practise but not play his first year."],
   ["Grayshirt", ["grayshirt", "grayshirted"], "A signee who delays enrolling until January, so his scholarship counts toward the next class."],
   ["Preferred walk-on", ["preferred walk-on", "preferred walk-ons"], "A recruit promised a roster place without a scholarship; some earn one later."],

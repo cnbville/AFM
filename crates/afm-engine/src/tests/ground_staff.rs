@@ -117,7 +117,7 @@ fn you_move_a_man_any_monday_and_the_week_sends_him_there() {
 #[test]
 fn a_young_coach_riding_along_meets_the_veterans_coaches() {
     let (mut w, prog) = head();
-    let (a, _) = week::beat::spring_road(&w.dates).expect("a spring road");
+    let (a, _) = week::beat::spring_road(&w, prog, w.dates.season).expect("a spring road");
     let mon = a.on_or_after(Weekday::Mon);
     run(&mut w, mon, 1);
     let mut staff = staff::men(&w, prog);

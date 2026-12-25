@@ -56,7 +56,8 @@ fn run(w: &mut World, from: Date, days: i32) {
 
 /// The first Monday of the spring road.
 fn spring_monday(w: &World) -> Date {
-    let (a, _) = beat::spring_road(&w.dates).expect("a spring road");
+    let prog = w.seat_college().expect("a college seat");
+    let (a, _) = beat::spring_road(w, prog, w.dates.season).expect("a spring road");
     a.on_or_after(Weekday::Mon)
 }
 
@@ -253,6 +254,57 @@ fn your_call_counts_by_your_name_and_a_message_waits_for_his_hour() {
     }
 }
 
+/// A head coach's call back is taken while he's on the line and plays as
+/// the talk you'd have had if he'd picked up; a second message while his
+/// hour is ahead is refused, and calling him while he's on the line is
+/// taking his call.
+#[test]
+fn a_call_back_is_taken_on_the_line_and_plays_as_a_talk() {
+    use crate::world::folk::scene as fscene;
+    use crate::world::ground::scenes;
+    let (mut w, prog, _) = college();
+    let mon = spring_monday(&w);
+    run(&mut w, mon, 1);
+    let schools: Vec<usize> =
+        w.people.iter().filter(|p| p.stage == Stage::HighSchool && p.stars >= 3).map(|p| p.hs).collect();
+    let who = people::head_coach_of(&w, schools[0]).unwrap();
+    let hour = people::makeup(&w, who).hour;
+    at(&mut w, 7 * 60);
+    phone::call(&mut w, who).unwrap();
+    let cb = phone::waiting(&w)[0].clone();
+    assert_eq!(phone::line(&w, &cb), phone::Line::Ahead);
+    let e = phone::call(&mut w, who).unwrap_err();
+    assert!(e.contains("he calls back today at"), "{e}");
+    assert_eq!(phone::waiting(&w).len(), 1, "one message, one call back");
+    assert!(scenes::take_call(&mut w, cb.id).is_err(), "not before he calls");
+    // An hour on he has hung up; at his hour he's on the line.
+    at(&mut w, hour + phone::WAITS as u16 + 1);
+    assert_eq!(phone::line(&w, &cb), phone::Line::Gone);
+    at(&mut w, hour);
+    assert_eq!(phone::line(&w, &cb), phone::Line::On);
+    assert!(!phone::tries_again(&w, prog, &cb), "he barely knows you");
+    let (said, id) = scenes::take_call(&mut w, cb.id).unwrap();
+    assert!(said.contains("called back and you took it"), "{said}");
+    assert!(phone::waiting(&w).is_empty());
+    let s = fscene::open(&mut w, id.expect("a head coach's call is a talk")).unwrap();
+    assert_eq!(scenes::kind_of(&s), Some(scenes::Kind::CoachCall));
+    assert!(s.lines[0].text.contains("calling you back"), "{}", s.lines[0].text);
+    assert!(!s.done && s.picks.iter().any(|p| p.label == "Ask him about his kids"));
+    let s = fscene::answer(&mut w, s.id, 109).unwrap();
+    assert!(s.done && !s.outcome.is_empty());
+    // Another man, still teaching as you call: calling again once he rings
+    // takes his call, and one contact counts.
+    if let Some(who) = schools.iter().filter_map(|&h| people::head_coach_of(&w, h)).find(|&x| x != who) {
+        let hour = people::makeup(&w, who).hour;
+        at(&mut w, 7 * 60);
+        phone::call(&mut w, who).unwrap();
+        at(&mut w, hour);
+        let said = phone::call(&mut w, who).unwrap();
+        assert!(said.contains("called back and you took it"), "{said}");
+        assert!(phone::waiting(&w).is_empty());
+    }
+}
+
 #[test]
 fn a_night_call_that_matters_stops_your_evening() {
     let (mut w, prog, _) = college();
@@ -287,7 +339,7 @@ fn a_night_call_that_matters_stops_your_evening() {
 #[test]
 fn what_you_host_goes_on_the_ledger_and_tires_you() {
     let (mut w, prog, _) = college();
-    let sat = w.dates.junior_days.0.on_or_after(Weekday::Sat);
+    let sat = crate::calendar::junior_days(w.calendar_division(), w.dates.season).pop().expect("a junior day");
     let ids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(5).collect();
     for &i in &ids {
         w.people[i].cal.visits.push((prog, sat, crate::world::Visit::Unofficial));

@@ -885,8 +885,23 @@ fn ask(w: &mut World, id: u32, what: &str) -> Result<String, String> {
     if w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == kind) {
         return Err(format!("Your staff already has that on its list for {name}."));
     }
-    // A private workout or a recheck is the spring's (topic 10); an
-    // evaluation waits for a day the rules allow.
+    // A private workout or a recheck is the spring's (topic 10): a
+    // prospect's goes on your pre-draft list, where you can take it back.
+    let list = match kind {
+        Kind::Workout => Some(predraft::LIST_WORKOUT),
+        Kind::Medical => Some(predraft::LIST_MEDICAL),
+        _ => None,
+    };
+    if let Some(list) = list
+        && public::is_prospect(w, person(w, id)?.0)
+    {
+        board_list(w, id, list, true)?;
+        return Ok(format!(
+            "Done: he's on your {} list.",
+            afm_engine::text::lower(predraft::LIST_NAMES[list as usize])
+        ));
+    }
+    // An evaluation waits for a day the rules allow.
     w.scouting.dept.asks.push((id, kind, d));
     // Film your staff studies lands today (`dept::ask_now`).
     if matches!(kind, Kind::Film | Kind::ProFilm) {
@@ -1184,8 +1199,11 @@ pub fn department(w: &World) -> Value {
         .into_iter()
         .map(|(k, i)| json!({ "key": k, "words": i.words(), "on": d.instructions.contains(&i) }))
         .collect();
-    let academy = matches!(staff, readers::Staff::Program(j) if dept::service_academy(&w.programs[j]));
-    let (fall, spring) = dept::eval_limits(season, academy);
+    // Only Division I counts its days on the road.
+    let (fall, spring) = match staff {
+        readers::Staff::Program(j) => road_days(w, j, season),
+        _ => (0, 0),
+    };
     let days: Vec<Value> = d
         .days_log
         .iter()
@@ -1326,6 +1344,16 @@ fn reach_look(w: &mut World, look: &str) -> Result<(), String> {
     }
     w.scouting.dept.reach_look = if look == "projection" { dept::Look::Projection } else { dept::Look::Now };
     Ok(())
+}
+
+/// Division I's days on the road in a season, fall and spring; none below.
+fn road_days(w: &World, prog: usize, season: i32) -> (u16, u16) {
+    let p = &w.programs[prog];
+    if afm_engine::calendar::counts_road_days(p.division) {
+        dept::eval_limits(season, dept::service_academy(p))
+    } else {
+        (0, 0)
+    }
 }
 
 fn staff_people_name(w: &World, staff: readers::Staff, who: u32) -> String {
@@ -1648,6 +1676,24 @@ fn board_pfa(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// The day your staff fills the places you left open on a list, while it's
+/// still ahead: the visits' deadline, and the combine for the interviews.
+fn staff_fills(w: &World, list: u8) -> Option<String> {
+    let day = match list {
+        predraft::LIST_VISIT => w.dates.top30_deadline,
+        predraft::LIST_INTERVIEW => w.dates.combine_start,
+        _ => return None,
+    };
+    // In the fall this year's day has passed and the next draft's is ahead.
+    if w.today < day {
+        Some(format!("on {}", date_text(day)))
+    } else if public::draft_year(w) > w.year {
+        Some("in the spring".into())
+    } else {
+        None
+    }
+}
+
 /// Sandbox mode lifts a pre-draft list's cap: the league's visit and
 /// interview counts are contact rules; the workout and recheck lists are
 /// your staff's travel.
@@ -1660,33 +1706,14 @@ fn board_list(w: &mut World, id: u32, list: u8, on: bool) -> Result<(), String> 
     let list = list.min(3);
     let cap = predraft::list_cap(list, w.year);
     let lifted = list_lifted(w, list);
-    let pd = &mut w.scouting.predraft;
-    pd.lists.retain(|x| !(x.0 == id && x.1 == list));
-    if on {
-        if !lifted && pd.lists.iter().filter(|x| x.1 == list).count() >= cap {
-            return Err(format!(
-                "Your {} list is full ({cap}).",
-                afm_engine::text::lower(predraft::LIST_NAMES[list as usize])
-            ));
-        }
-        pd.lists.push((id, list));
-        // A private workout or a recheck happens when you put him on the list
-        // (your staff travels to him in the spring).
-        let d = w.today;
-        if list == predraft::LIST_WORKOUT || list == predraft::LIST_MEDICAL {
-            let who = match list {
-                predraft::LIST_WORKOUT => w
-                    .seat
-                    .and_then(|s| s.nfl_team)
-                    .and_then(|t| w.nfl[t].head_coach)
-                    .map_or(afm_engine::world::pro::scouts::HC as u32, |c| readers::COACH + c as u32),
-                _ => readers::MEDICAL,
-            };
-            let kind = if list == predraft::LIST_WORKOUT { Kind::Workout } else { Kind::Medical };
-            w.scouting.dept.asks.push((id, kind, d));
-            let _ = who;
-        }
+    let taken = w.scouting.predraft.lists.iter().filter(|x| x.1 == list && x.0 != id).count();
+    if on && !lifted && taken >= cap {
+        return Err(format!(
+            "Your {} list is full ({cap}).",
+            afm_engine::text::lower(predraft::LIST_NAMES[list as usize])
+        ));
     }
+    predraft::set_list(w, id, list, on);
     Ok(())
 }
 
@@ -1987,7 +2014,7 @@ pub fn predraft_view(w: &World) -> Reply {
                     Some(r)
                 })
                 .collect();
-            json!({ "k": k, "name": predraft::LIST_NAMES[k as usize], "cap": predraft::list_cap(k, w.year), "lifted": list_lifted(w, k), "rows": ids })
+            json!({ "k": k, "name": predraft::LIST_NAMES[k as usize], "cap": predraft::list_cap(k, w.year), "lifted": list_lifted(w, k), "rows": ids, "fills": staff_fills(w, k) })
         })
         .collect();
     let dates = &w.dates;
@@ -2171,12 +2198,12 @@ pub fn recruit_scouting(w: &World, args: &Value) -> Reply {
     })
     .collect();
     let d = &w.scouting.dept;
-    let (fall, spring) = dept::eval_limits(season, dept::service_academy(&w.programs[prog]));
+    let (fall, spring) = road_days(w, prog, season);
     Ok(json!({
         "list": what,
         "rows": rows,
         "eval": { "fall": [d.eval_days.1, fall], "spring": [d.eval_days.2, spring] },
-        "period": format!("{:?}", afm_engine::calendar::recruiting_period(&w.dates, w.today)),
+        "period": w.your_calendar(w.today).map(|p| format!("{p:?}")),
     }))
 }
 

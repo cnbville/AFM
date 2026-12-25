@@ -507,19 +507,14 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
                     continue;
                 }
                 let c = w.people[i].pro.as_ref().unwrap();
-                let k = match c.contract.as_ref() {
-                    Some(k) if !k.no_trade && k.team == seller => k,
-                    _ => continue,
-                };
+                if c.contract.as_ref().is_none_or(|k| k.no_trade || k.team != seller) {
+                    continue;
+                }
                 if w.clubs[seller].office.owner.pet == Some(i)
                     || c.status != Status::Roster
                     || c.out_weeks > 0
-                    || c.teams.len() > 1 && c.new_team
+                    || !super::bargain::settled(w, i)
                 {
-                    continue;
-                }
-                // Draft picks this year can't be traded until they sign; a just-signed free agent rarely.
-                if k.signed == year && k.kind != money::Kind::Rookie {
                     continue;
                 }
                 let gb = super::grade(w, buyer, i);
@@ -720,11 +715,11 @@ fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut Vec<usize>)
                     || w.clubs[seller].office.owner.pet == Some(i)
                     || c.status != Status::Roster
                     || c.out_weeks > 0
-                    || c.teams.len() > 1 && c.new_team
+                    || !super::bargain::settled(w, i)
                 {
                     continue;
                 }
-                let ask = points_doubted(w, seller, i).max(0.5);
+                let ask = (points_doubted(w, seller, i) + super::bargain::sunk_bonus(w, i)).max(0.5);
                 let left = left_to_pay(k, year, paid_share(w, d));
                 for &buyer in teams {
                     if buyer == seller || bought.contains(&buyer) || yours(w, buyer, Duty::Trades) {
@@ -830,6 +825,31 @@ pub(crate) fn keep_paid(w: &mut World, i: usize, seller: usize, d: Date) {
 pub(crate) fn kept_bonus(k: &money::Contract, year: i32, june1: bool) -> (f64, f64) {
     let share = |pick: &dyn Fn(i32) -> bool| k.years.iter().filter(|y| pick(y.year)).map(|y| y.proration).sum::<f64>();
     if june1 { (share(&|y| y == year), share(&|y| y > year)) } else { (share(&|y| y >= year), 0.0) }
+}
+
+/// What trading a player on day `d` would leave with each club this league
+/// year, from the same reads the trade books (`execute`, `deals::move_player`):
+/// the buyer takes the pay still to come (`left_to_pay`); the seller keeps
+/// what it has paid him this year and his bonus's proration (`kept_bonus`),
+/// part of it on next year's cap from 1 June. `buyer_next` is next year's
+/// pay and likely incentives, which go with him. No salary paydown.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TradeCost {
+    pub buyer: f64,
+    pub buyer_next: f64,
+    pub seller_now: f64,
+    pub seller_next: f64,
+}
+
+pub fn trade_cost(w: &World, k: &money::Contract, d: Date) -> TradeCost {
+    let year = w.year;
+    let (now, next) = kept_bonus(k, year, super::after_june1(w, d));
+    TradeCost {
+        buyer: left_to_pay(k, year, paid_share(w, d)),
+        buyer_next: k.year(year + 1).filter(|y| !y.void).map_or(0.0, |y| y.pay() + y.ltbe),
+        seller_now: now + k.paid_in(year).pay(),
+        seller_next: next,
+    }
 }
 
 /// Picks offered (year, round, original team) and their cost to the buyer.
