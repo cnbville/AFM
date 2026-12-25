@@ -136,23 +136,18 @@ jobs:
       # 21.1 GB (rustc 1.100.1, 2026-12-21), more than this machine's 15.6 GB
       # of memory and 3 GB of swap. Out of memory, GitHub shuts the machine
       # down (exit code 143; units-core and screens-5 on the 2026-12-07
-      # nightly). 20 GB more swap on its disk gives the engine room, and the
-      # compiles run inside heavy_step.py's memory fence, which keeps 2.5 GB
-      # for the runner.
+      # nightly). 16 GB more swap on its disk gives the engine room, and every
+      # heavy step runs inside heavy_step.py's memory fence, which keeps
+      # 2.5 GB for the runner.
       - name: More swap
-        run: |
-          sudo fallocate -l 20G /swapfile-engine
-          sudo chmod 600 /swapfile-engine
-          sudo mkswap /swapfile-engine
-          sudo swapon /swapfile-engine
-          free -m
+        run: .github/scripts/more_swap.sh 16
       # A compile beside either of the engine's two needs more again, so each
       # of them compiles alone, then the rest. heavy_step.py writes the
       # memory in use every 30 seconds.
       - name: The engine's library, alone
-        run: python3 .github/scripts/heavy_step.py --fence -- cargo build ${{ matrix.engine }} --lib --profile test
+        run: python3 .github/scripts/heavy_step.py -- cargo build ${{ matrix.engine }} --lib --profile test
       - name: The other libraries
-        run: python3 .github/scripts/heavy_step.py --fence --engine-built -- cargo build ${{ matrix.packages }} --lib --profile test
+        run: python3 .github/scripts/heavy_step.py --engine-built -- cargo build ${{ matrix.packages }} --lib --profile test
       # Only units-core runs the engine's own unit tests. Alone at -j 4 their
       # build peaks at about 18.7 GB, 3 GB or more of it in swap, and with the
       # compiler's four code-generation threads all working in swap the
@@ -162,7 +157,7 @@ jobs:
       # is in memory at once; it takes longer, and the binary is the same.
       - name: The engine's unit tests, built alone
         if: matrix.engine_tests
-        run: python3 .github/scripts/heavy_step.py --fence -- cargo test ${{ matrix.engine }} --lib --no-run -j 1
+        run: python3 .github/scripts/heavy_step.py -- cargo test ${{ matrix.engine }} --lib --no-run -j 1
       # Every test binary runs even when one fails, so a run names every
       # failing test, not only the first. The game's screen tests build each
       # small world once and share it through this folder (new to each run,

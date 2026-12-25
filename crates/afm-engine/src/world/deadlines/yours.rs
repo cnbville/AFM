@@ -517,7 +517,7 @@ pub(crate) fn yes_words(w: &World, i: usize, x: &Deadline) -> String {
 pub fn yes_line(w: &World, x: &Deadline) -> String {
     let day = date_words(x.by);
     let what = if x.is_extra() { "what you put on the table" } else { "his place" };
-    match (x.soft >= 0.35, pick(seed_of(w, x) ^ 0x55, x.id, 2)) {
+    match (x.was_pressed(), pick(seed_of(w, x) ^ 0x55, x.id, 2)) {
         (false, 0) => format!("It came inside your date of {day}, and he was nearly there without it."),
         (false, _) => format!("He took {what} before {day}, and he sounded sure."),
         (true, 0) => format!(

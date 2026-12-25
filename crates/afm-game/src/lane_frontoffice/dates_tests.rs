@@ -243,3 +243,68 @@ fn a_day_that_passes_takes_the_offer_and_the_letter_says_why() {
     let no = g.call("recruit_offer", &json!({ "id": id })).unwrap_err();
     assert!(no.contains("date"), "{no}");
 }
+
+#[test]
+fn days_that_end_together_come_in_one_letter() {
+    let (mut w, ids) = desk();
+    let by = w.today.add(3);
+    let passes = |g| g == yours::Guess::LetsItGo;
+    let one = who(&mut w, &ids, by, passes);
+    yours::set(&mut w, one, by, yours::Ask::Place).unwrap();
+    let rest: Vec<u32> = ids.iter().copied().filter(|&x| x != one).collect();
+    let two = who(&mut w, &rest, by, passes);
+    yours::set(&mut w, two, by, yours::Ask::Place).unwrap();
+    while w.today <= by {
+        w.advance_day();
+        crate::lane_core::mail::after_days(&mut w);
+    }
+    let mails = &w.career.as_ref().unwrap().desk.mails;
+    let of = |end: &str| mails.iter().filter(|m| m.subject.ends_with(end)).collect::<Vec<_>>();
+    for (end, first) in [("run out tomorrow", "2 of your dates"), ("let your dates pass", "2 recruits")] {
+        let list = of(end);
+        assert_eq!(list.len(), 1, "one letter that they {end}");
+        let m = list[0];
+        assert!(m.subject.starts_with(first), "{}", m.subject);
+        assert_eq!((m.table.len(), m.count), (3, 2), "a row each under the head: {:?}", m.table);
+        for id in [one, two] {
+            assert!(m.ids.contains(&id) && m.table.iter().any(|r| r[0].contains(&id.to_string())), "{:?}", m.table);
+        }
+        assert!(m.table.iter().all(|r| r.len() == m.table[0].len()), "{:?}", m.table);
+    }
+    let over = of("let your dates pass")[0];
+    assert!(over.table[1..].iter().all(|r| r[2].len() > 5), "each with his reason: {:?}", over.table);
+    assert!(of("lets your date pass").is_empty() && !mails.iter().any(|m| m.subject.starts_with("Tomorrow is")));
+}
+
+#[test]
+fn a_day_of_commitments_names_the_men_your_date_brought() {
+    let (mut w, ids) = desk();
+    let Some(crate::views::TeamRef::College(mine)) = crate::views::mine(&w) else { panic!("a college seat") };
+    let (dated, free) = (ids[0], ids[1]);
+    let by = w.today.add(14).min(yours::last_day(&w).add(-1));
+    offer(&mut w, dated);
+    offer(&mut w, free);
+    yours::set(&mut w, dated, by, yours::Ask::Place).unwrap();
+    // Both say yes tonight, one of them because the day was running.
+    let d = w.today;
+    for x in w.deadlines.dates.iter_mut().filter(|x| x.id == dated) {
+        (x.state, x.soft) = (State::Yes(d), 0.6);
+    }
+    for id in [dated, free] {
+        let i = w.person_at(id).unwrap();
+        w.people[i].cal.commit = Some((mine, d, false));
+    }
+    w.kept = Default::default();
+    w.advance_day();
+    crate::lane_core::mail::after_days(&mut w);
+    let mails = &w.career.as_ref().unwrap().desk.mails;
+    let m = mails.iter().find(|m| m.subject.starts_with("Commitments:")).expect("the day's letter");
+    assert_eq!(m.table[0].last().unwrap(), "Your date", "{:?}", m.table);
+    let cell = |id: u32| {
+        let r = m.table.iter().find(|r| r[0].contains(&id.to_string())).expect("his row");
+        r.last().unwrap().clone()
+    };
+    assert!(cell(dated).ends_with("pressed"), "{}", cell(dated));
+    assert_eq!(cell(free), "\u{2013}", "no date, nothing to say");
+    assert!(m.body.iter().any(|b| b.starts_with("One of them said yes because your date was running")), "{:?}", m.body);
+}

@@ -329,7 +329,7 @@ pub(crate) fn pressed_words(w: &World, x: &Deadline, d: Date) -> String {
     let last = d >= x.by;
     let when = if last { "on the last day".to_string() } else { format!("with {} to go", days(d.days_to(x.by))) };
     let what = if x.is_extra() { "had put its best number up until" } else { "had given him until" };
-    if x.soft >= 0.35 {
+    if x.was_pressed() {
         match pick(seed_of(w, x) ^ 0x44, x.id, 2) {
             0 => format!("{school} {what} {by}. He said yes {when}, sooner than he had meant to."),
             _ => format!("{school} {what} {by}, and he didn't want to lose it: he said yes {when}."),

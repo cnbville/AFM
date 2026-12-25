@@ -58,6 +58,8 @@ const SOFT_DAYS: f64 = 60.0;
 /// The most of his word's hold a pressed yes costs, on the first day of a
 /// yes he was nowhere near giving on his own.
 const SOFT_MOST: f64 = 0.5;
+/// How pressed a yes has to be before anyone speaks of it as one.
+const PRESSED: f32 = 0.35;
 /// What choosing before he has seen the school next on his list costs, in
 /// appeal points: half of what his official visit there would add
 /// (`recruiting::OFFICIAL_PULL`), for he can't know he'd like it. Half of
@@ -173,6 +175,12 @@ impl Deadline {
     /// Only the extra ends with it.
     pub fn is_extra(&self) -> bool {
         matches!(self.ends, Ends::Extra(_))
+    }
+
+    /// He said yes because the day was running: what the letters, his story
+    /// and the board say of it.
+    pub fn was_pressed(&self) -> bool {
+        self.soft >= PRESSED
     }
 
     /// The day it ended, however it did.

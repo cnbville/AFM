@@ -11,6 +11,7 @@ use super::live::{Control, StopMode};
 use super::roster::GameTeam;
 use super::rules::Rules;
 use super::sim::Conditions;
+use crate::calendar::sky::Sky;
 
 /// One game as it was set up, owned, so it can be played again.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -19,6 +20,9 @@ pub struct ReplaySetup {
     pub away: GameTeam,
     pub rules: Rules,
     pub cond: Conditions,
+    /// How the weather turns during it.
+    #[serde(default)]
+    pub sky: Sky,
     pub seed: u64,
     pub neutral: bool,
     pub playoff: bool,
@@ -47,6 +51,7 @@ impl ReplaySetup {
             away: s.away.clone(),
             rules: s.rules,
             cond: s.cond,
+            sky: s.sky,
             seed: s.seed,
             neutral: s.neutral,
             playoff: s.playoff,
@@ -68,6 +73,7 @@ impl ReplaySetup {
             away: &self.away,
             rules: self.rules,
             cond: self.cond,
+            sky: self.sky,
             seed: self.seed,
             neutral: self.neutral,
             playoff: self.playoff,

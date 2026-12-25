@@ -1026,6 +1026,8 @@ fn late(w: &mut World, d: Date) {
     timed("stories", || super::stories::day(w, d));
     // The storyline engine (update 2): stories that last.
     timed("storylines", || super::storylines::day(w, d));
+    // A starter back from injury whose staff stays with the other man.
+    super::fill_in::day(w);
     // The systems to chase (update 2, lane 2) and the world's halls.
     timed("legacy", || super::legacy::day(w, d));
     // Lane G9: every other staff works its ground (before your own road).

@@ -279,7 +279,7 @@ pub(crate) fn call(w: &mut World, prog: usize, you: usize, who: Who, d: Date) ->
     let trusted = lv >= Level::Trusted;
     // While Ground is locked your coordinator takes the call (lane SS3).
     let (man, locked) = standing::taker(w, prog, you, d);
-    let mut body = if locked { Vec::new() } else { vec![opener(w, who, first, d)] };
+    let mut opening = if locked { None } else { Some(opener(w, who, first, d)) };
     let mut named: Vec<(u32, String)> = Vec::new();
     for (i, s) in picked {
         let id = w.people[i].player.id;
@@ -289,8 +289,12 @@ pub(crate) fn call(w: &mut World, prog: usize, you: usize, who: Who, d: Date) ->
         if trusted || locked {
             tape(w, id, trusted.then_some(readers::COACH + man as u32), i, d);
         }
-        body.push(said);
-        named.push((id, w.people[i].name.clone()));
+        // His first words go with the first kid's row.
+        let words = match opening.take() {
+            Some(o) if !o.is_empty() => format!("{o} {said}"),
+            _ => said,
+        };
+        named.push((id, words));
     }
     let why = to_you(w, prog, who, first);
     if locked {
@@ -299,7 +303,7 @@ pub(crate) fn call(w: &mut World, prog: usize, you: usize, who: Who, d: Date) ->
         standing::took(w, prog, d, what, why.last().map(String::as_str), &ids, " and I've asked for the tape");
         return true;
     }
-    standing::post_tree_call(w, who, d, body, why, &named);
+    standing::post_calls(w, who, d, &named, &why);
     true
 }
 

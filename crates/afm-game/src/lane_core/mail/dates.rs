@@ -5,7 +5,10 @@
 //!   decides, and the letter waits until his day;
 //! - the morning before your day, when nobody has answered yet;
 //! - your day passed without his word: why, and who is next on your board;
-//! - the days other schools gave your targets, one letter an evening.
+//! - the days other schools gave your targets.
+//!
+//! Only the first needs an answer of its own. The others come once a day,
+//! with a row for each recruit when there is more than one.
 //!
 //! A yes to your day and a target who chose another school have their own
 //! memos (`people_mail`), with a line on the day in each.
@@ -34,7 +37,7 @@ pub(super) fn letters(pen: &mut Pen, from: Date, to: Date) {
     let w = pen.w;
     let TeamRef::College(pi) = pen.me else { return };
     let inside = |d: Date| d >= from && d <= to;
-    let mut heard: BTreeMap<Date, Vec<(usize, &Deadline)>> = BTreeMap::new();
+    let [mut heard, mut eve, mut over]: [BTreeMap<Date, Vec<(usize, &Deadline)>>; 3] = Default::default();
     for x in w.deadlines.dates.iter().filter(|x| x.prog == pi || x.known) {
         let Some(k) = views::person_index(w, x.id) else { continue };
         if x.prog != pi {
@@ -48,18 +51,30 @@ pub(super) fn letters(pen: &mut Pen, from: Date, to: Date) {
         if let Some(d) = x.asked.filter(|&d| inside(d) && yours::waits(w, x)) {
             asks(pen, k, x, d);
         }
-        let eve = x.by.add(-1);
-        if x.open() && inside(eve) && x.set.days_to(x.by) >= 3 && !yours::waits(w, x) {
-            tomorrow(pen, k, x, eve);
+        let before = x.by.add(-1);
+        if x.open() && inside(before) && x.set.days_to(x.by) >= 3 && !yours::waits(w, x) {
+            eve.entry(before).or_default().push((k, x));
         }
         if let State::Gone(d) = x.state
             && inside(d)
         {
-            passed(pen, pi, k, x, d);
+            over.entry(d).or_default().push((k, x));
         }
     }
     for (d, list) in heard {
         rivals(pen, pi, d, &list);
+    }
+    for (d, list) in eve {
+        match list[..] {
+            [(k, x)] => tomorrow(pen, k, x, d),
+            _ => tomorrow_list(pen, pi, d, &list),
+        }
+    }
+    for (d, list) in over {
+        match list[..] {
+            [(k, x)] => passed(pen, pi, k, x, d),
+            _ => passed_list(pen, pi, d, &list),
+        }
     }
 }
 
@@ -76,6 +91,30 @@ fn about(w: &World, m: &mut Mail, k: usize) {
     m.about = Some((ABOUT_PLAYER, p.player.id));
     m.ids = vec![p.player.id];
     m.loud = if p.stars >= 4 { 2 } else { 1 };
+}
+
+/// The same for a letter with a row for each of several recruits.
+fn about_all(w: &World, m: &mut Mail, list: &[(usize, &Deadline)]) {
+    m.keys = RECRUITING | PLAYERS;
+    m.ids = list.iter().map(|(_, x)| x.id).collect();
+    m.count = list.len() as u32;
+    m.loud = if list.iter().any(|(k, _)| w.people[*k].stars >= 4) { 2 } else { 1 };
+}
+
+/// The first cells of a recruit's row.
+fn row(w: &World, k: usize) -> Vec<String> {
+    let p = &w.people[k];
+    vec![links::player(p.player.id, &p.name), p.player.position.name().into()]
+}
+
+/// A cell with nothing to say.
+fn dash() -> String {
+    "\u{2013}".to_string()
+}
+
+/// What the day is on, as a cell: his place, or what came on top of it.
+fn stake(x: &Deadline) -> String {
+    afm_engine::text::upper_first(yours::what(&x.ends))
 }
 
 /// What is gone once the day is over, as a clause.
@@ -167,7 +206,7 @@ fn tomorrow(pen: &mut Pen, k: usize, x: &Deadline, d: Date) {
     let w = pen.w;
     let TeamRef::College(pi) = pen.me else { return };
     let subject = format!("Tomorrow is {}'s day", w.people[k].name);
-    let mut m = pen.memo(&format!("dateeve|{}", x.id), d, pen.stamp(d, 7 * 60 + 20), Job::Personnel, subject);
+    let mut m = pen.memo("dateeve", d, pen.stamp(d, 7 * 60 + 20), Job::Personnel, subject);
     about(w, &mut m, k);
     m.body.push(format!(
         "{}, your date for {} runs out tomorrow night, {}. Without his word by then, {}.",
@@ -195,17 +234,69 @@ fn tomorrow(pen: &mut Pen, k: usize, x: &Deadline, d: Date) {
     pen.out.push(m);
 }
 
+/// Several of your dates run out tomorrow: a row each, with our read and
+/// the next man at his spot.
+fn tomorrow_list(pen: &mut Pen, pi: usize, d: Date, list: &[(usize, &Deadline)]) {
+    let w = pen.w;
+    let subject = format!("{} of your dates run out tomorrow", list.len());
+    let mut m = pen.memo("dateeve", d, pen.stamp(d, 7 * 60 + 20), Job::Personnel, subject);
+    about_all(w, &mut m, list);
+    m.body.push(format!(
+        "{}, your dates for these recruits run out tomorrow night, {}. {}",
+        pen.dear,
+        date_words(d.add(1)),
+        if list.iter().all(|(_, x)| x.ends == Ends::Place) {
+            "Without his word by then, a man's place goes to the next one on your board."
+        } else {
+            "Without his word by then, a man loses what his row says."
+        }
+    ));
+    m.table =
+        vec![["Player", "Pos", "What ends", "Our read", "Next at his spot"].iter().map(|x| x.to_string()).collect()];
+    let reads: Vec<Option<Guess>> = list.iter().map(|(_, x)| yours::now(w, x.id)).collect();
+    for (&(k, x), read) in list.iter().zip(&reads) {
+        let mut cells = row(w, k);
+        let read = read.map_or_else(dash, |g| {
+            match g {
+                Guess::Takes => "Says yes by then",
+                Guess::CoinFlip => "Could go either way",
+                Guess::Leans => "More likely lets it pass",
+                Guess::LetsItGo => "Lets it pass",
+            }
+            .to_string()
+        });
+        let next = if x.ends == Ends::Place { next_men(w, pi, k).into_iter().next() } else { None };
+        cells.extend([
+            stake(x),
+            if x.stands { format!("{read}; you turned down more time") } else { read },
+            next.unwrap_or_else(dash),
+        ]);
+        m.table.push(cells);
+    }
+    let any = |of: &[Guess]| reads.iter().flatten().any(|g| of.contains(g));
+    m.body.push(
+        if any(&[Guess::CoinFlip]) {
+            "A call from you today can tip the ones that could go either way."
+        } else if any(&[Guess::Leans, Guess::LetsItGo]) {
+            "A call from you today is the last thing left to try with the ones who would let it pass."
+        } else {
+            "Nothing more is needed from us today but to be easy to reach."
+        }
+        .to_string(),
+    );
+    m.body.push(
+        "A day can still move, in his file, but one that moves without being asked for is believed less the next time."
+            .to_string(),
+    );
+    pen.out.push(m);
+}
+
 /// The day passed: why, and whose place it is now.
 fn passed(pen: &mut Pen, pi: usize, k: usize, x: &Deadline, d: Date) {
     let w = pen.w;
     let name = &w.people[k].name;
-    let mut m = pen.memo(
-        &format!("dateover|{}", x.id),
-        d,
-        pen.stamp(d, 21 * 60 + 25),
-        Job::Personnel,
-        format!("{name} lets your date pass"),
-    );
+    let mut m =
+        pen.memo("dateover", d, pen.stamp(d, 21 * 60 + 25), Job::Personnel, format!("{name} lets your date pass"));
     about(w, &mut m, k);
     let why = w.deadlines.told(x.id, d).map_or(String::new(), |t| format!(": {t}"));
     m.body.push(format!("{}, {} didn't give you his word by {}{why}.", pen.dear, who(w, k), date_words(x.by)));
@@ -233,7 +324,42 @@ fn passed(pen: &mut Pen, pi: usize, k: usize, x: &Deadline, d: Date) {
     pen.out.push(m);
 }
 
-/// The next open recruits at his position on your board, in its order.
+/// Several recruits let your dates pass on one day: a row each, with why
+/// and who is next.
+fn passed_list(pen: &mut Pen, pi: usize, d: Date, list: &[(usize, &Deadline)]) {
+    let w = pen.w;
+    let subject = format!("{} recruits let your dates pass", list.len());
+    let mut m = pen.memo("dateover", d, pen.stamp(d, 21 * 60 + 25), Job::Personnel, subject);
+    about_all(w, &mut m, list);
+    m.body.push(format!("{}, these recruits didn't give you their word by {}.", pen.dear, date_words(d)));
+    let places = list.iter().filter(|(_, x)| x.ends == Ends::Place).count();
+    m.body.push(
+        if places == list.len() {
+            "The offers went with the day, as you told them, and their places are open again. They stay on your board without one."
+        } else if places == 0 {
+            "What the rows name is off the table, as you told them, and your offers stand at what they were. The races go on."
+        } else {
+            "What the rows name is gone, as you told them. A man who lost his place stays on your board without an offer; for the others your offer stands at what it was."
+        }
+        .to_string(),
+    );
+    m.table = vec![["Player", "Pos", "Why", "What ended", "Next at his spot"].iter().map(|x| x.to_string()).collect()];
+    for &(k, x) in list {
+        let mut cells = row(w, k);
+        cells.push(w.deadlines.told(x.id, d).map_or_else(dash, afm_engine::text::upper_first));
+        cells.push(stake(x));
+        cells.push(if x.is_extra() {
+            dash()
+        } else {
+            next_men(w, pi, k).into_iter().next().unwrap_or_else(|| "Nobody else is open".to_string())
+        });
+        m.table.push(cells);
+    }
+    pen.out.push(m);
+}
+
+/// The next open recruits at his position on your board, in its order. A
+/// man who just let your date pass is not one of them.
 fn next_men(w: &World, pi: usize, k: usize) -> Vec<String> {
     let him = &w.people[k];
     w.front_office
@@ -241,6 +367,7 @@ fn next_men(w: &World, pi: usize, k: usize) -> Vec<String> {
         .board
         .iter()
         .filter(|t| t.id != him.player.id && t.pulled.is_none())
+        .filter(|t| t.offered.is_some() || yours::again(w, t.id).is_none())
         .filter_map(|t| {
             let p = &w.people[views::person_index(w, t.id)?];
             let open = p.stage == Stage::HighSchool
@@ -365,6 +492,14 @@ pub(super) fn yes_line(w: &World, id: u32, pi: usize, d: Date) -> Option<String>
     Some(yours::yes_line(w, x))
 }
 
+/// The same as a cell of the letter that lists a day's commitments, and
+/// whether your day pressed him into it.
+pub(super) fn yes_cell(w: &World, id: u32, pi: usize, d: Date) -> Option<(String, bool)> {
+    let x = last_on(w, id, pi).filter(|x| x.state == State::Yes(d))?;
+    let pressed = x.was_pressed();
+    Some((format!("{}, {}", short_text(x.by), if pressed { "pressed" } else { "ready" }), pressed))
+}
+
 /// The line on the days that ran when he chose another school: the one its
 /// staff gave him, and yours.
 pub(super) fn lost_line(w: &World, id: u32, to: usize, pi: usize, d: Date) -> Option<String> {
@@ -372,7 +507,7 @@ pub(super) fn lost_line(w: &World, id: u32, to: usize, pi: usize, d: Date) -> Op
         let school = w.program_name(to);
         let by = date_words(x.by);
         let what = if x.is_extra() { "had its best number out until" } else { "had given him until" };
-        if x.soft >= 0.35 {
+        if x.was_pressed() {
             format!(
                 "{school} {what} {by}, and he didn't want to lose it. A yes like that is softer for a while: he may still take our call."
             )
