@@ -400,7 +400,7 @@ impl Film {
                     "call": r.call,
                     "defcall": r.defense_call,
                     // The option as he read it (option offense lane OP3).
-                    "read": r.option.as_ref().map(|o| o.words(&name)),
+                    "read": r.option.as_ref().map(|o| o.words(name)),
                     "personnel": r.personnel,
                     "score": r.score,
                     "film": true,
