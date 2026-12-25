@@ -755,9 +755,15 @@ fn facts_json(w: &World, me: usize, live: Option<&Live>) -> Vec<Value> {
 fn season_json(w: &World, l: &Live) -> Value {
     let team = Team::from_employer(l.employer);
     let season = kept::bonus_season(w, l);
+    // What the season can still come to: the steps out of reach don't count.
+    let mut within = Vec::new();
     let rows: Vec<Value> = kept::status(w, l, season)
         .into_iter()
         .map(|s| {
+            let b = Bonus { mark: s.mark, pays: s.pays };
+            if s.state != "gone" {
+                within.push(b);
+            }
             json!({
                 "label": s.name,
                 "rule": rule(w, team, s.mark),
@@ -765,7 +771,7 @@ fn season_json(w: &World, l: &Live) -> Value {
                 "state": s.state,
                 "paid": s.paid.map(|x| x.0),
                 "on": s.paid.map(|x| date_text(x.1)),
-                "lately": lately(w, team, &Bonus { mark: s.mark, pays: s.pays }),
+                "lately": lately(w, team, &b),
             })
         })
         .collect();
@@ -773,7 +779,7 @@ fn season_json(w: &World, l: &Live) -> Value {
         "season": season,
         "rows": rows,
         "paid": l.paid_in(season),
-        "most": price::most(team, l.bonuses(season)),
+        "most": price::most(team, &within),
         "usual": l.usual,
     })
 }

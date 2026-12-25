@@ -286,9 +286,9 @@ pub fn cant_ask(w: &World) -> Option<String> {
     if w.career.as_ref().is_some_and(|c| c.deal.home.is_some()) {
         return Some("There is an offer on the table already.".into());
     }
-    if kept::unplayed(w) {
+    if let Some(season) = kept::unplayed(w) {
         return Some(format!(
-            "You haven't coached a game under your deal yet. {who} won't talk about a new one before you have."
+            "Your deal starts with the {season} season. {who} won't talk about a new one before you've coached a game in it."
         ));
     }
     if let Some(a) = w
