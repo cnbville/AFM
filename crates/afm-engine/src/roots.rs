@@ -201,10 +201,10 @@ pub fn shares(s: Sport, a: Attr) -> bool {
 
 /// A spot's boys as a standard class draws them at 14: how high their
 /// drilled skills are headed on average, which is where every boy's pattern
-/// is set, and how their bodies stand.
+/// is set, and how their gifts stand.
 struct Usual {
     level: f64,
-    body: (f64, f64),
+    gifts: (f64, f64),
 }
 
 /// The average of what his spot's overall counts among the attributes `of`
@@ -225,6 +225,14 @@ pub(crate) fn body(pos: Position, ratings: &Attributes) -> f64 {
     average(pos, |a| a.profile().group == AttributeGroup::Physical, |a| ratings.get(a))
 }
 
+/// What he was born with for a spot: his body, and an arm or a leg besides.
+/// Of the boys who want the job, the one who throws the farthest gets the
+/// ball and the one with the biggest leg gets the tee, so he has had more of
+/// the work by 14.
+fn gifts(pos: Position, ratings: &Attributes) -> f64 {
+    average(pos, |a| !teachable(a), |a| ratings.get(a))
+}
+
 /// How good a man is at what his spot's coaches drill.
 pub(crate) fn craft(pos: Position, ratings: &Attributes) -> f64 {
     average(pos, drilled, |a| ratings.get(a))
@@ -235,7 +243,7 @@ static USUAL: LazyLock<[Usual; POSITION_COUNT]> = LazyLock::new(|| {
     let mut sums = [[0.0; 4]; POSITION_COUNT];
     for id in 0..40_000 {
         let p = generate_prospect(&mut rng, ProspectOptions { id: Some(id), ..Default::default() });
-        let b = body(p.position, &p.attributes);
+        let b = gifts(p.position, &p.attributes);
         let s = &mut sums[p.position.index()];
         *s = [s[0] + 1.0, s[1] + craft(p.position, &p.ceilings), s[2] + b, s[3] + b * b];
     }
@@ -243,10 +251,10 @@ static USUAL: LazyLock<[Usual; POSITION_COUNT]> = LazyLock::new(|| {
         let [n, level, b, bb] = sums[k];
         // Nobody is born a long snapper.
         if n < 50.0 {
-            return Usual { level: 45.0, body: (30.0, 5.0) };
+            return Usual { level: 45.0, gifts: (30.0, 5.0) };
         }
         let mean = b / n;
-        Usual { level: level / n, body: (mean, (bb / n - mean * mean).max(1.0).sqrt()) }
+        Usual { level: level / n, gifts: (mean, (bb / n - mean * mean).max(1.0).sqrt()) }
     })
 });
 
@@ -263,7 +271,7 @@ pub(crate) fn start(p: &mut Player, culture: f64, father: Bloodline, sports: Spo
     // An older boy's body is further along because he is older, and so are
     // his skills if he has played.
     let older = f64::from(p.age) - f64::from(LATEST);
-    let stands = (body(p.position, &p.attributes) / (1.0 + 0.05 * older) - usual.body.0) / usual.body.1;
+    let stands = (gifts(p.position, &p.attributes) / (1.0 + 0.05 * older) - usual.gifts.0) / usual.gifts.1;
     let ahead = past.at_start() + BODY * (stands + (stands - GROWN).max(0.0)) + FEEL * feel;
     let ahead = ahead + PLAYS_UP * (ahead - FAR).max(0.0);
     // Another sport puts a boy through as much as football does.

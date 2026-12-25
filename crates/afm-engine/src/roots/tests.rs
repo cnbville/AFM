@@ -128,6 +128,31 @@ fn an_open_class_stands_where_a_standard_one_does() {
     }
 }
 
+/// The boy who throws the farthest gets the ball and the one with the
+/// biggest leg gets the tee, so the gift and the skill come together, as in
+/// a standard class.
+#[test]
+fn a_big_arm_and_a_big_leg_start_ahead() {
+    let boys = boys(60_000);
+    for (spot, power) in
+        [(Position::QB, Attr::ArmStrength), (Position::K, Attr::KickPower), (Position::P, Attr::PuntPower)]
+    {
+        let his: Vec<(f64, f64)> = boys
+            .iter()
+            .filter(|p| p.position == spot)
+            .map(|p| {
+                let mut p = p.clone();
+                start(&mut p, 0.0, Bloodline::None, Sports::default(), Road::Football);
+                (p.attributes.get(power), craft(spot, &p.attributes))
+            })
+            .collect();
+        let (x, y) = (mean(his.iter().map(|h| h.0)), mean(his.iter().map(|h| h.1)));
+        let with = |f: fn(f64, f64) -> f64| mean(his.iter().map(|h| f(h.0 - x, h.1 - y)));
+        let meet = with(|a, b| a * b) / (with(|a, _| a * a) * with(|_, b| b * b)).sqrt();
+        assert!((0.4..0.75).contains(&meet), "{spot:?} {meet} of {}", his.len());
+    }
+}
+
 #[test]
 fn another_sport_gives_and_takes() {
     let boys = boys(1);

@@ -4,7 +4,7 @@
 
 use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes, MIN_RATING, RATING_BOUND};
 use crate::player::Level;
-use crate::positions::{POSITION_COUNT, Position};
+use crate::positions::{POSITION_COUNT, Position, weight};
 use crate::roots::Past;
 use std::num::NonZeroU16;
 
@@ -23,6 +23,22 @@ pub fn lived(a: Attr) -> bool {
 /// The skills a coach can drill, and the only ones a focus can go on.
 pub fn drilled(a: Attr) -> bool {
     teachable(a) && !lived(a)
+}
+
+/// What a spot's games ask of a man beside what his rating counts there
+/// (`data/value/inputs.csv`): a receiver blocks on every run and screen and
+/// fights off hands on every release, and a passer or a tight end has to run
+/// with the ball too.
+const BESIDES: [(Position, &[Attr]); 3] = [
+    (Position::QB, &[Attr::BallCarrierVision, Attr::LegDrive]),
+    (Position::WR, &[Attr::RunBlocking, Attr::HandUse, Attr::LegDrive]),
+    (Position::TE, &[Attr::Elusiveness]),
+];
+
+/// The skills everyday work teaches at a spot: every one his job uses.
+pub(crate) fn taught_at(pos: Position, a: Attr) -> bool {
+    let besides = || BESIDES.iter().any(|(spot, skills)| *spot == pos && skills.contains(&a));
+    drilled(a) && (weight(pos, a) > 0.0 || besides())
 }
 
 // What a year teaches (Cain, 2026-12-24, topics 1 and 2). Everyday work
@@ -49,7 +65,7 @@ pub const EVERYDAY_YEAR: f64 = 4.75;
 /// world's three seasons under both rules (`open_check`) and two classes of
 /// 250,000 (`open_class`). Proposed, not confirmed.
 const SPOT_YEAR: [f64; POSITION_COUNT] =
-    [0.20, -0.20, -0.08, 0.35, 0.10, -0.08, 0.30, 0.0, 0.28, 0.40, 0.25, -0.40, -0.75, -2.1];
+    [0.28, -0.13, 0.09, 0.35, 0.05, -0.13, 0.4, 0.12, 0.28, 0.4, 0.31, -0.55, -1.2, -0.6];
 
 /// What practice, meetings and film teach in a year at a spot
 /// (`EVERYDAY_YEAR`).
@@ -65,21 +81,24 @@ pub const FADE_YEAR: f64 = 2.5;
 const COACHES: f64 = 0.2;
 
 /// How fast a college man learns from 19 to 30 on, against one of 20. Read
-/// on the same two seasons as `SPOT_YEAR`: a year at every age adds about
-/// what it does in a standard career. Proposed, not confirmed.
-const PACE: [f64; 12] = [1.06, 1.01, 0.91, 0.83, 0.76, 0.72, 0.67, 0.63, 0.58, 0.55, 0.51, 0.48];
+/// where `SPOT_YEAR` was: through college a year at every age adds what it
+/// does in a standard career. From 22 on it adds a little less, since the
+/// draft here finds more of the men who are ready: a league whose players
+/// all grew up this way is as good as a standard one. Proposed, not
+/// confirmed.
+const PACE: [f64; 12] = [1.06, 1.01, 0.91, 0.81, 0.72, 0.66, 0.62, 0.58, 0.53, 0.51, 0.47, 0.44];
 
 /// How fast he learns at his age and level, the same for everybody: full
-/// speed through 19, falling fastest from 20 to 23, half of it from 29. A
+/// speed through 19, falling fastest from 20 to 24, half of it from 28. A
 /// high school's practices are shorter than a college's. The college levels
 /// are about even, since each one's coaches count against its own usual
 /// staff (`teaching`), and the pros have few practices in pads but nothing
 /// else to do. Read on full-size worlds under both rules, three seasons
-/// each: a year adds what it does in a standard career at every level.
+/// each: through college a year adds what it does in a standard career.
 pub fn pace(age: u32, level: Level) -> f64 {
     let level = match level {
         Level::HS => 0.82,
-        Level::FBS => 1.02,
+        Level::FBS => 1.05,
         Level::FCS => 1.03,
         Level::SmallCollege => 1.0,
         Level::NFL => 0.98,
@@ -147,10 +166,11 @@ pub fn focus_budget(week_share: f64, attended_fraction: f64) -> Result<f64, Work
 }
 
 const KNEE: f64 = 70.0;
-const SCALE: f64 = 45.0;
+const SCALE: f64 = 30.0;
 
 /// The work a rating took: a point each up to 70, then more for every one:
-/// a point and a half at 90.
+/// two at 90, two and a half at 98. The last steps to the top are what tells
+/// a star from a good starter, so they are as rare as in a standard career.
 fn cost(rating: f64) -> f64 {
     rating.min(KNEE) + SCALE * ((rating - KNEE).max(0.0) / SCALE).exp_m1()
 }
@@ -816,7 +836,7 @@ mod tests {
         }
         batch.settle(&mut skills).unwrap();
         assert_eq!(skills, lesson(KNEE - 1.0, 2.0, &[Catching], None));
-        assert!((skills.get(Catching) - 70.98905).abs() < 0.00001);
+        assert!((skills.get(Catching) - 70.98369).abs() < 0.00001);
     }
 
     #[test]

@@ -12,12 +12,12 @@ use super::plan::{Contact, Gear, Kind, Period, Week};
 use super::rules::{Book, check_week};
 use super::work::Role;
 use super::work::{ratio, share, week_load, week_work};
-use super::{FAMILIES, Family, defers, family_of, hours, lived};
+use super::{FAMILIES, Family, family_of, hours, lived};
 use crate::attributes::{Attr, AttributeGroup, Attributes};
 use crate::development::{Focus, GrowthCtx};
 use crate::game::sim::InjuryKind;
 use crate::open_learning::{
-    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, ripens, teachable,
+    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, ripens, taught_at, teachable,
 };
 use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, StrengthArea};
 use crate::player::Player;
@@ -354,7 +354,7 @@ pub(crate) fn skill_week(
     games: f64,
 ) {
     let f = family_of(a) as usize;
-    if (days.passed[f] > 0.0 || games > 0.0) && drilled(a) && defers(pos, a) {
+    if (days.passed[f] > 0.0 || games > 0.0) && taught_at(pos, a) {
         let year = everyday_year(pos) * g.learning(age) * ripens(a, age) * g.snaps(a);
         let units = year * (days.worked[f] * days.own + games) + past.catches_up(age) * days.worked[f];
         ratings.set(a, everyday(ratings.get(a), units, days.passed[f]));

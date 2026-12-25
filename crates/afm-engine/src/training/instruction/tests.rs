@@ -452,7 +452,7 @@ fn open_development_all_positions_two_points_and_year_close() {
         close_year(&mut low, None);
         assert_eq!((low.attributes, low.learning), (closed, paid.2));
         for a in Attr::ALL.into_iter().filter(|&a| teachable(a)) {
-            assert_eq!(closed.get(a) > paid.0.get(a), defers(pos, a) || lived(a), "{pos:?} {a:?}");
+            assert_eq!(closed.get(a) > paid.0.get(a), taught_at(pos, a) || lived(a), "{pos:?} {a:?}");
         }
         println!(
             "POSITION,{pos:?},{role:?},{field:?},{:.7},{:.7}",
@@ -658,7 +658,7 @@ fn open_development_restrictions_and_return() {
     let log = apply(&mut p, s.day.0, &idle, pair, s.intact.restricted(false, true), None).unwrap();
     assert!(log.assignments.iter().all(|a| a.1 == 0));
     for a in Attr::ALL {
-        assert_eq!(p.attributes.get(a) < old.get(a), drilled(a) && defers(p.position, a), "{a:?}");
+        assert_eq!(p.attributes.get(a) < old.get(a), taught_at(p.position, a), "{a:?}");
     }
     let next = weeks.iter().find(|n| n.day > s.day && n.intact.field > 0.0).unwrap();
     step(&mut p, next, None, 2);
@@ -700,7 +700,7 @@ fn open_development_repeated_spells_by_position() {
                         if hurt.is_some() {
                             // Off the field, its skills only fade, in
                             // every week that holds work for them.
-                            let fades = week.base[family_of(field) as usize] > 0.0 && defers(pos, field);
+                            let fades = week.base[family_of(field) as usize] > 0.0 && taught_at(pos, field);
                             assert_eq!(
                                 revised.attributes.get(field) < before,
                                 fades,

@@ -431,7 +431,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     let mut gave: Vec<(Attr, f64)> = Vec::new();
     let played = p.learning.map(|_| crate::open_learning::everyday_year(p.position) * g.learning(p.train.age_now()));
     for a in Attr::ALL {
-        let lesson = played.filter(|_| crate::open_learning::drilled(a) && defers(p.position, a));
+        let lesson = played.filter(|_| crate::open_learning::taught_at(p.position, a));
         if lesson.is_none() && !deferred(p, a) {
             continue;
         }
