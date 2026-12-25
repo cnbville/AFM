@@ -4,7 +4,7 @@ Checked against main at b9acd15 with update 3 lanes 5 and 3 on 2026-10-28, your 
 
 A club's course read again each week of the season (`office::course_week`, `bargain::run`), trades of men signed that year (`bargain::settled`, `sunk_bonus`) and the Trades screen's lists without injured reserve checked over main 4518fb5 on 2026-12-24, before it merged.
 
-AI clubs shopping a man to the league (`trades::shopped`, `asking`, `close_deal`), what the others would pay for a man a club gives (`trades::parting`), both pick charts in one currency (`FLAT_POINT`) and rebuilding clubs that buy (`REBUILD_CALLS`) checked over main 9f8738b7 on 2026-12-25, before it merged.
+AI clubs shopping a man to the league (`trades::shopped`, `asking`, `close_deal`), what the others would pay for a man a club gives (`trades::parting`), both pick charts in one currency (`FLAT_POINT`) and rebuilding clubs that buy (`REBUILD_CALLS`) checked over main 28eef410 on 2026-12-25, before it merged.
 
 Your trade finder's league request (one round of replies, the cap on both sides, stale offers, a failed closing, pay-downs in season, two charts) checked over main 8e425dfc2 on 2026-12-24, before it merged.
 
