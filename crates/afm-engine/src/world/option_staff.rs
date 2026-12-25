@@ -20,10 +20,8 @@
 //!
 //! The academies look for option coaches first ([`edge`], [`men`]) and can
 //! still hire someone else, who then runs his own offense, as Army did
-//! from 2000 to 2007. Another school that runs it looks for one when its
-//! head coach left on his own ([`KEEPS`]), as Georgia Southern did after
-//! Paul Johnson; after a firing it wants a change. The rest doubt an option
-//! coach a little: his offense scares off passers and receivers.
+//! from 2000 to 2007. Other schools doubt an option coach a little: his
+//! offense scares off passers and receivers.
 //!
 //! How a staff plays it is its coach's own ([`Flavor`]): how much from
 //! under center and from the gun, which moved with the times, and how much
@@ -126,16 +124,9 @@ const FIRST: f64 = 6.0;
 /// a coordinator who doesn't come from it but knows it well enough to run.
 const FIRST_ROOM: f64 = 0.4;
 const FIRST_KNOWS: f64 = 0.5;
-/// What any other program that runs the option gives him in its search for
-/// a head coach when the last one left on his own: it wants to carry on
-/// with what he built (`staff::carry_on`), and its players were signed for
-/// this offense. Of the 22 changes of head coach at the table's other
-/// schools from 1997 to 2025, 8 of the 15 after a man who left on his own
-/// kept the option, and 1 of the 7 after one who was let go.
-const KEEPS: f64 = 4.0;
-/// What a school that doesn't run it takes off him in its search for a head
-/// coach or an offensive coordinator.
-const DOUBT: f64 = 1.5;
+/// What any other school's search for a head coach or an offensive
+/// coordinator takes off him.
+const DOUBT: f64 = 2.5;
 /// The names an option program's search adds to its list: the best-regarded
 /// men from the option who could take the job.
 pub(crate) const NAMES: usize = 12;
@@ -226,15 +217,13 @@ fn offense_man(c: &Coach) -> bool {
 }
 
 /// Whether a head coach leaves the offense to the option's men: an
-/// academy's, when he came up on defense or special teams and doesn't come
-/// from the option himself. The job comes with an offense and he has none
-/// of his own to put in (Navy's Brian Newberry in 2023).
+/// academy's, when he came up on defense or special teams. The job comes
+/// with an offense and he has none of his own to put in (Navy's Brian
+/// Newberry in 2023).
 pub(crate) fn leaves_it(w: &World, head: usize) -> bool {
     match w.coaches[head].job {
         Some(j) if j.role == Role::HeadCoach => match j.employer {
-            Employer::College(p) => {
-                ncaa::service_academy(&w.programs[p]) && !offense_man(&w.coaches[head]) && !from_it(w, head)
-            }
+            Employer::College(p) => ncaa::service_academy(&w.programs[p]) && !offense_man(&w.coaches[head]),
             _ => false,
         },
         _ => false,
@@ -442,35 +431,23 @@ pub(crate) fn a_year_on(w: &mut World, c: usize, head: Option<usize>) {
     };
 }
 
-/// Whether he has led another of the three academies. They play each other
-/// every year, and none of the men who led one since 1979 had led another.
-fn led_a_rival(w: &World, coach: &Coach, p: usize) -> bool {
-    let led = |e: Employer, r: Role| {
-        r == Role::HeadCoach && matches!(e, Employer::College(q) if q != p && ncaa::service_academy(&w.programs[q]))
-    };
-    coach.job.is_some_and(|j| led(j.employer, j.role)) || coach.history.iter().any(|s| led(s.employer, s.role))
-}
-
 /// What a college search gives or takes off a candidate for the option
 /// (`staff::fill_opening`, in its points): an academy's search for a head
 /// coach, and an option program's for its offense's coaches, put the men
-/// who come from it first, an academy not one who led a rival; another
-/// program that runs it wants a head coach from it when the last one left
-/// on his own (`carry`, `staff::carry_on`); other schools doubt a head
-/// coach or a coordinator from it.
-pub(crate) fn edge(w: &World, c: usize, e: Employer, role: Role, carry: f64) -> f64 {
+/// who come from it first; other schools doubt a head coach or a
+/// coordinator from it, unless they run it already.
+pub(crate) fn edge(w: &World, c: usize, e: Employer, role: Role) -> f64 {
     let Employer::College(p) = e else { return 0.0 };
     let prog = &w.programs[p];
     let his = from_it(w, c);
     match role {
         Role::HeadCoach if ncaa::service_academy(prog) => {
-            if his && !led_a_rival(w, &w.coaches[c], p) {
+            if his {
                 FIRST
             } else {
                 0.0
             }
         }
-        Role::HeadCoach if his && carry > 0.0 && runs_it(prog) => KEEPS,
         Role::OffensiveCoordinator if seeks_it(w, p) => {
             if his {
                 FIRST
@@ -509,35 +486,23 @@ pub(crate) fn keeps(w: &World, head: usize, a: usize, role: Role) -> f64 {
 }
 
 /// Whether this search calls the trade's option coaches by name
-/// (`staff::candidate_pool`): an academy's for a head coach, another option
-/// program's when the last one left on his own, and an option program's for
-/// its coordinator.
+/// (`staff::candidate_pool`): an academy's for a head coach, an option
+/// program's for its coordinator.
 pub(crate) fn calls_them(w: &World, e: Employer, role: Role) -> bool {
     let Employer::College(p) = e else { return false };
     match role {
-        Role::HeadCoach => {
-            let prog = &w.programs[p];
-            ncaa::service_academy(prog) || runs_it(prog) && super::staff::carry_on(w, e) > 0.0
-        }
+        Role::HeadCoach => ncaa::service_academy(&w.programs[p]),
         Role::OffensiveCoordinator => seeks_it(w, p),
         _ => false,
     }
 }
 
 /// The men from the option who could take a job: for a head job, head
-/// coaches, offensive coordinators and out-of-work men who held such a job,
-/// at an academy none who led a rival; for a coordinator's, coordinators and
-/// offensive position coaches.
+/// coaches, offensive coordinators and out-of-work men who held such a job;
+/// for a coordinator's, coordinators and offensive position coaches.
 pub(crate) fn men(w: &World, e: Employer, role: Role) -> Vec<usize> {
-    let academy = match e {
-        Employer::College(p) if role == Role::HeadCoach => Some(p).filter(|&p| ncaa::service_academy(&w.programs[p])),
-        _ => None,
-    };
     super::staff::live_where(w, |c| {
         if c.systems.option.is_none() || c.retired || c.yours.is_some() {
-            return false;
-        }
-        if academy.is_some_and(|p| led_a_rival(w, c, p)) {
             return false;
         }
         let (at, last) = match c.job {
