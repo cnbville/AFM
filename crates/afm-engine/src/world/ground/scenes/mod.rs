@@ -29,7 +29,7 @@
 
 mod calls;
 mod campus;
-mod coaches;
+pub(crate) mod coaches;
 pub mod eye;
 mod visit;
 
@@ -379,7 +379,7 @@ pub(crate) fn dawn(w: &mut World, d: Date) {
     // Ground's weeks: January (after the takeover and the portal) to
     // August; from September the season runs and Ground goes on under it
     // (`week::beat`), and a week off is off.
-    if !in_season(w, d) || week::off_now(w) {
+    if !in_season(d) || week::off_now(w) {
         campus::announcements(w, prog, d);
         return;
     }
@@ -414,8 +414,8 @@ pub(crate) fn dawn(w: &mut World, d: Date) {
 
 /// Whether a day is in Ground's months (GR56): January to August, after
 /// the takeover's weeks.
-pub fn in_season(w: &World, d: Date) -> bool {
-    d.month() <= 8 && !week::beat::beat(w, d.on_or_before(Weekday::Mon)).beat.starts_with("Ground waits")
+pub fn in_season(d: Date) -> bool {
+    d.month() <= 8 && !week::beat::in_portal_weeks(d.on_or_before(Weekday::Mon))
 }
 
 /// The night after the road: a night call that matters becomes a scene
@@ -624,7 +624,11 @@ fn run_hand(w: &mut World, prog: usize, s: &mut Scene) {
 pub fn hand_label(w: &World, s: &Scene) -> String {
     let prog = week::seat_program(w);
     let man = match kind_of(s) {
-        Some(Kind::NightCalls) => Some(s.a as usize).filter(|&m| m < w.coaches.len()),
+        Some(Kind::NightCalls)
+            if (s.a as usize) < w.coaches.len() && crate::world::stories::seat_coach(w) != Some(s.a as usize) =>
+        {
+            Some(s.a as usize)
+        }
         _ => prog.and_then(|p| week::coordinator(w, p)),
     };
     match man {

@@ -711,6 +711,8 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
     super::folk::persona::mind_player::day(w);
     // Your words to donors about a recruit signing, judged (lane MT1).
     super::folk::persona::mind_donor::day(w);
+    // Your men who thought of sitting out the bowl give their answer.
+    super::bowl_talk::day(w);
     // Your players who talked to you first decide on their day.
     if !w.portal_intents.is_empty() {
         recruiting::intents_day(w);

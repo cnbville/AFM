@@ -5048,6 +5048,8 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
                 super::recruit_risk::out(super::recruit_risk::worry(stances[j], p.player.id, r, touch), stars)
             })
         };
+        // The staffs that have had him at a camp (NR15).
+        let camped = super::ground::channels::camped(w, p, d);
         let mut fits: Vec<(f64, usize)> = pct
             .iter()
             .filter(|(j, _)| {
@@ -5056,8 +5058,9 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
             .map(|&(j, pj)| {
                 let prog = &w.programs[j];
                 let close = closeness(home_miles(&w.high_schools, p, prog));
+                let seen = if camped.binary_search(&(j as u16)).is_ok() { super::ground::channels::HEARD } else { 0.0 };
                 let score = -6.0 * (pj - target - 0.05).max(0.0)
-                    + 1.5 * super::ground::ai::knows(w, &gindex, j, p.hs)
+                    + 1.5 * super::ground::ai::knows(w, &gindex, j, p.hs).max(seen)
                     + 0.5 * close
                     + 0.4 * key_normal(seed ^ j as u64, id);
                 (score, j)
@@ -7101,6 +7104,25 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         record: Option<super::recruit_risk::Record>,
         /// The schools with an offer out to him, in touch with his people.
         offers: Vec<usize>,
+        /// The programs whose people know him (national recruiting NR15,
+        /// `ground::channels`), sorted.
+        heard: Vec<u16>,
+        /// His numbers top a posted combine sheet.
+        posted: bool,
+        /// The film he has sent, and the Ground area he sends it from.
+        written: super::scouting::reach::Written,
+        area: usize,
+    }
+    let word = super::ground::channels::Heard::read(w, today);
+    let shares = super::scouting::reach::Shares::read(w);
+    // His film's place in his class, from the top.
+    let mut place = vec![1.0f64; pool.len()];
+    {
+        let mut by_film: Vec<usize> = (0..pool.len()).collect();
+        by_film.sort_by(|&a, &b| pool[b].film.total_cmp(&pool[a].film).then(a.cmp(&b)));
+        for (n, k) in by_film.into_iter().enumerate() {
+            place[k] = (n as f64 / class).min(1.0);
+        }
     }
     let cands: Vec<Cand> = interest
         .par_iter()
@@ -7143,6 +7165,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 fast: floors.get(&r.person).copied().unwrap_or(0),
                 record: super::recruit_risk::record(w, p),
                 offers: p.cal.offers.iter().copied().chain(p.cal.early_offers.iter().map(|o| o.0)).collect(),
+                heard: word.of(w, r.person),
+                posted: word.posted(r.person),
+                written: super::scouting::reach::written(p, place[k], year, today),
+                area: w.high_schools.get(p.hs).map_or(0, |h| h.ground_area as usize),
             }
         })
         .collect();
@@ -7270,7 +7296,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // everyone has), from the services' lists (every blue-chip,
                 // the rated kids in its own state, the 3-stars in the states
                 // its men work), the academies' admissions lists, the track
-                // lists, and the tape a kid sends to the schools near him.
+                // lists, the people who know him off the road and its own
+                // camps (NR15, `ground::channels`), and the tape he sends:
+                // to the Division I schools he picks, wherever he lives, and
+                // below it to the schools near him.
                 // It replaces the board from reach, pipelines, footprint and
                 // stars (minor bug 246's reach now plans where its men go).
                 let worked = gindex.get(prog.id, c.hs);
@@ -7295,15 +7324,23 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // classes stayed short of their plans.
                 let admits = c.gpa >= prog.admissions_bar && academic > 0.0;
                 let admitted = admits && (c.stars >= 2 || academy) && key_uniform(pseed ^ 0xAD31, c.id) < academic;
-                let sent = key_uniform(pseed, c.id)
-                    < super::ground::ai::SENT_TAPE[super::ground::ai::class_of(prog.division)]
-                        * c.vis
-                        * region[c.state];
+                let big = matches!(prog.division, Division::FBS | Division::FCS);
+                let knows_him = c.heard.binary_search(&(prog.id as u16)).is_ok() || (big && c.posted);
+                let sent = || {
+                    let chance = if big {
+                        shares.chance(prog.id, prog.division, c.area, &c.written)
+                    } else {
+                        super::ground::ai::SENT_TAPE[super::ground::ai::class_of(prog.division)]
+                            * c.vis
+                            * region[c.state]
+                    };
+                    key_uniform(pseed, c.id) < chance
+                };
                 // S7: a desperate school reads the track lists where its men
                 // work for burners.
                 let signs = if c.fast >= 3 { signs_at(c.pos) } else { 0 };
                 let burner = signs > 0 && works_here;
-                if !ours && !told && !services && !burner && !admitted && !sent {
+                if !ours && !told && !services && !burner && !admitted && !knows_him && !sent() {
                     continue;
                 }
                 // The NCAA floor can't be bent; a school's own bar can, a few times a class.

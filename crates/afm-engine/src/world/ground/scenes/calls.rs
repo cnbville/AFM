@@ -381,12 +381,34 @@ pub(super) fn open_night(w: &mut World, _prog: usize, s: &mut Scene) {
     for &id in &st.ids {
         let Some(x) = log_of(w, id).cloned() else { continue };
         let man = x.man.map_or_else(|| "Your man".into(), |m| week::last_name(w, m));
-        s.them(&man, x.text.trim_start_matches(|c| c != '"').trim_matches('"').to_string(), None);
+        let said = x.text.trim_start_matches(|c| c != '"').trim_matches('"');
+        s.them(&man, linked(w, said, &x.ids), None);
         if let Some(y) = w.ground.week.log.iter_mut().find(|y| y.id == id) {
             y.heard = true;
         }
     }
     night_picks(w, s, &st);
+}
+
+/// A call's words with each kid he names linked to his page.
+fn linked(w: &World, said: &str, ids: &[u32]) -> String {
+    let mut out = said.to_string();
+    for &id in ids {
+        let Some(i) = crate::world::scouting::place(w, id) else { continue };
+        let last = crate::world::names::surname_of(&w.people[i].name);
+        // The first time it is said, as a word of its own and not already
+        // another kid's link.
+        let at = out.match_indices(last).map(|m| m.0).find(|&k| {
+            let before = out[..k].chars().next_back();
+            let after = out[k + last.len()..].chars().next();
+            let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric());
+            !word(before) && !word(after) && out[..k].matches("[[").count() == out[..k].matches("]]").count()
+        });
+        if let Some(k) = at {
+            out.replace_range(k..k + last.len(), &format!("[[p:{id}|{last}]]"));
+        }
+    }
+    out
 }
 
 fn night_picks(w: &World, s: &mut Scene, st: &State) {
