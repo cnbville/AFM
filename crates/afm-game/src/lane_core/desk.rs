@@ -554,7 +554,7 @@ pub fn watch_mail(w: &mut World) {
     let dear = w
         .career
         .as_ref()
-        .map(|c| format!("Coach {}", c.you.name.split_whitespace().last().unwrap_or("")))
+        .map(|c| format!("Coach {}", afm_engine::world::names::surname_of(&c.you.name)))
         .unwrap_or_default();
     for (k, new) in found {
         let name = w.career.as_ref().map(|c| c.desk.watches[k].name.clone()).unwrap_or_default();

@@ -13,7 +13,7 @@ use crate::world::seat::Job;
 use crate::world::{DraftRead, Stage, World};
 
 /// Your NFL club with a declared class of 300, on the draft's first day.
-fn club() -> World {
+pub(super) fn club() -> World {
     let mut w = empty();
     let t = (0..w.clubs.len())
         .filter(|&t| crate::world::franchise::active_in(&w, t, w.year))
@@ -32,7 +32,7 @@ fn club() -> World {
     w
 }
 
-fn order(w: &World) -> Vec<u32> {
+pub(super) fn order(w: &World) -> Vec<u32> {
     board::ordered(w, &board::seat_grades(w))
 }
 

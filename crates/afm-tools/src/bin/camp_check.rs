@@ -24,6 +24,12 @@
 //! Dallas 1,530, Chicago and Tampa more than 1,200, Miami nearly 1,000,
 //! Charlotte more than 700; more than 18,000 kids a year over 14 combines
 //! and 12 invitation camps.
+//! With `staffs` after the world file, only the AI staffs on the national
+//! channels (lane NR15, `world/ground/channels.rs`): each level's areas on
+//! the map and by air, spring stops and satellite camps, June's satellite
+//! camps so far with the staffs at each host and the kids who were timed
+//! there, and the busiest schools' own camps. Real: SMU's mega camp and
+//! Mercer's bring dozens of staffs to one campus.
 //! Usage: camp_check <world file | new [scale] [history_years] [seed] [out]> [program ...]
 //! (`new` defaults: 0.05, 3, 709; stand-in games, played on to the second
 //! Saturday of June and written to `out`)
@@ -32,7 +38,7 @@ use std::collections::BTreeMap;
 
 use afm_engine::world::data::Division;
 use afm_engine::world::scouting::{camp, dept, satellite};
-use afm_engine::world::{World, WorldOptions, combines, geo, times};
+use afm_engine::world::{World, WorldOptions, combines, geo, ground, times};
 
 const NAMED: [&str; 17] = [
     "Alabama",
@@ -250,6 +256,97 @@ fn circuit(w: &World) {
     println!("{total:.0} over the spring, {:.0} a stop", total / combines::COUNT as f64);
 }
 
+/// The middle, the tenth from the top and the most of a list.
+fn spread(mut v: Vec<usize>) -> String {
+    v.sort_unstable();
+    if v.is_empty() {
+        return "none".into();
+    }
+    let at = |q: f64| v[((v.len() - 1) as f64 * q) as usize];
+    format!("median {}, tenth from the top {}, most {}", at(0.5), at(0.9), at(1.0))
+}
+
+/// The AI staffs on the national channels (lane NR15).
+fn staffs(w: &World) {
+    let ai = &w.ground.ai;
+    println!("{} ties between high school coaches and AI staffs", ai.ties.0.len());
+    for d in [Division::FBS, Division::FCS, Division::D2, Division::NAIA, Division::D3, Division::JUCO] {
+        for power in [true, false] {
+            let of: Vec<usize> = (0..w.programs.len())
+                .filter(|&j| w.programs[j].division == d && w.programs[j].plays(w.year))
+                .filter(|&j| (d == Division::FBS && w.programs[j].prestige >= 0.6) == power)
+                .collect();
+            if of.is_empty() {
+                continue;
+            }
+            let (mut on, mut air, mut own) = (0, 0, 0);
+            for &j in &of {
+                let areas: std::collections::BTreeSet<u16> =
+                    ground::ai::beats_of(w, j).iter().flat_map(|b| b.areas.iter().copied()).collect();
+                on += areas.len();
+                air += areas.iter().filter(|&&a| ground::areas::trip_to_area(w, j, a).flight()).count();
+                own +=
+                    areas.iter().filter(|&&a| ground::areas::table()[a as usize].state == w.programs[j].state).count();
+            }
+            let stops: usize = of.iter().map(|&j| ground::ai::stops_of(w, j).len()).sum();
+            let sats = ai.satellites.iter().filter(|s| of.binary_search(&(s.prog as usize)).is_ok()).count();
+            let n = of.len() as f64;
+            println!(
+                "{d:?}{}: {} programs, areas {:.1} ({:.1} in state, {:.1} by air), spring stops {:.1}, satellite camps {:.1}",
+                match (d == Division::FBS, power) {
+                    (true, true) => " at 0.6 prestige or more",
+                    (true, false) => " below 0.6",
+                    _ => "",
+                },
+                of.len(),
+                on as f64 / n,
+                own as f64 / n,
+                air as f64 / n,
+                stops as f64 / n,
+                sats as f64 / n
+            );
+        }
+    }
+    // The kids timed at each school's camps this June, by day.
+    let june = w.dates.season;
+    let mut there: BTreeMap<(usize, afm_engine::calendar::Date), std::collections::BTreeSet<u32>> = BTreeMap::new();
+    for (&id, times) in &w.times.by_id {
+        for t in times.iter().filter(|t| t.date.year() == june) {
+            if let times::At::Camp(host) = t.at {
+                there.entry((host as usize, t.date)).or_default().insert(id);
+            }
+        }
+    }
+    let mut sites: BTreeMap<(usize, afm_engine::calendar::Date), usize> = BTreeMap::new();
+    for s in ai.satellites.iter().filter(|s| s.date.year() == june && s.date <= w.today) {
+        *sites.entry((s.host as usize, s.date)).or_default() += 1;
+    }
+    let kids = |k: &(usize, afm_engine::calendar::Date)| there.get(k).map_or(0, |v| v.len());
+    println!(
+        "satellite camps held so far: {}, staffs at each: {}; kids at each: {}",
+        sites.len(),
+        spread(sites.values().copied().collect()),
+        spread(sites.keys().map(kids).collect())
+    );
+    let mut top: Vec<_> = sites.iter().map(|(k, &n)| (n, *k)).collect();
+    top.sort_by(|a, b| b.cmp(a));
+    for (n, k) in top.iter().take(8) {
+        println!("  {} on {:?}: {n} staffs, {} kids", w.program_name(k.0), k.1, kids(k));
+    }
+    let mut own: BTreeMap<usize, usize> = BTreeMap::new();
+    for (k, v) in &there {
+        if !sites.contains_key(k) {
+            *own.entry(k.0).or_default() += v.len();
+        }
+    }
+    println!("kids timed at each school's own camps this June: {}", spread(own.values().copied().collect()));
+    let mut top: Vec<_> = own.into_iter().map(|(h, n)| (n, h)).collect();
+    top.sort_by(|a, b| b.cmp(a));
+    for (n, h) in top.iter().take(12) {
+        println!("  {}: {n}", w.program_name(*h));
+    }
+}
+
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut w = if args.first().is_some_and(|a| a == "new") {
@@ -284,6 +381,10 @@ fn main() {
     println!("World seed {}, scale {}, {:?}, season {}", w.options.seed, w.options.scale, w.today, w.dates.season);
     if args.first().is_some_and(|a| a == "combines") {
         circuit(&w);
+        return;
+    }
+    if args.first().is_some_and(|a| a == "staffs") {
+        staffs(&w);
         return;
     }
     let named: Vec<String> = if args.is_empty() { NAMED.iter().map(|s| s.to_string()).collect() } else { args };

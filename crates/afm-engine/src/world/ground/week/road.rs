@@ -592,7 +592,7 @@ pub(crate) fn names(w: &World, ids: &[u32]) -> String {
         .filter_map(|&id| crate::world::scouting::place(w, id))
         .map(|i| {
             let n = &w.people[i].name;
-            n.rsplit(' ').next().unwrap_or(n).to_string()
+            crate::world::names::surname_of(n).to_string()
         })
         .collect();
     match v.len() {

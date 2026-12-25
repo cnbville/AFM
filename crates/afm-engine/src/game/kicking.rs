@@ -58,6 +58,9 @@ pub struct KickResult {
     pub distance: f64,
     pub hang: f64,
     pub inside20: bool,
+    /// The seconds of game clock it took: a kickoff's from when a man
+    /// touches the ball in the field of play (0 when nobody does), a punt's
+    /// from the snap, until the ball is dead.
     pub duration: f64,
     pub returner: Option<u32>,
     pub notes: Notes,
@@ -422,7 +425,7 @@ fn kick_grab(
     rng: &mut Rng,
 ) -> bool {
     let beat = 0.5 * (rush + man.a(Attr::HandUse)) - 0.5 * (tech + holder.a(Attr::HandUse));
-    if !rng.chance(grab_chance(holder.trait20(Attr::Discipline, line.1), beat, lean)) {
+    if !rng.chance(grab_chance(line.0.discipline(holder, line.1), beat, lean)) {
         return false;
     }
     if rng.chance(HOLD_CALLED * line.0.holding) {
@@ -440,7 +443,7 @@ fn kicker_contact(r: &GamePlayer, lag: f64, hit: f64, line: &KickLine, at: f64, 
         return None;
     }
     let left = 1.0 - lag / KICKER_WINDOW;
-    let want = (1.7 - r.trait20(Attr::Discipline, line.level) / 14.0).max(0.2);
+    let want = (1.7 - line.crew.discipline(r, line.level) / 14.0).max(0.2);
     if !rng.chance(hit * left * want * line.crew.personal) {
         return None;
     }
@@ -455,7 +458,7 @@ fn snapper_hit(r: &GamePlayer, line: &KickLine, rng: &mut Rng) -> Option<Foul> {
     if !line.snapper_guard {
         return None;
     }
-    let want = (1.7 - r.trait20(Attr::Discipline, line.level) / 14.0).max(0.2);
+    let want = (1.7 - line.crew.discipline(r, line.level) / 14.0).max(0.2);
     let call = if line.all_out { 2.0 } else { 1.0 };
     if !rng.chance(SNAP_HIT * want * call * line.crew.personal) {
         return None;
@@ -951,10 +954,16 @@ pub fn blocked_live(
         by,
         rec_x,
         ran,
-        duration: sim.t,
+        duration: sim.t
+            + if matches!(end, LooseEnd::Touchdown(_)) || l.and_then(|l| l.out).is_some() { 0.0 } else { TACKLE_DOWN },
         notes: std::mem::take(&mut sim.notes),
         frames: sim.record.take(),
     }
+}
+
+/// Seconds from the snap until a place kick of `dist` yards is ruled on.
+pub(super) fn place_time(dist: f64) -> f64 {
+    PLACE_GET_OFF + dist / PLACE_PACE
 }
 
 /// A fair catch kick (`Rules::fair_catch_kick`): a free kick at the posts
@@ -1161,7 +1170,7 @@ pub fn kickoff(
         let spot = from - res.distance;
         res.spot = spot;
         res.recovered_by_kicking = rng.chance(p);
-        res.duration = 2.5;
+        res.duration = ONSIDE_SCRAMBLE;
         return res;
     }
     // A real NFL kickoff leg carries about 70 yards (before 2024 most went
@@ -1175,8 +1184,8 @@ pub fn kickoff(
     // Where he aims: under the NFL's 2025 rule a kick into the end zone is a
     // touchback to the 35, so most kickers drop it in the landing zone and
     // make the return team bring it out (real 2025: 76% returned). The
-    // staff's target is the landing zone's deepest five yards, the goal line
-    // to the 5 (`KO_ZONE_AIM`), and his leg's own swing decides how many
+    // staff's target is a five-yard band of the landing zone, the 2 to the 7
+    // (`KO_ZONE_AIM`), and his leg's own swing decides how many
     // carry into the end zone (below). Only a returner more dangerous than
     // the league's typical one gets kicked away from, more often the more
     // dangerous he is (`KO_AWAY`). Elsewhere a big leg aims for a touchback.
@@ -1275,12 +1284,10 @@ pub fn kickoff(
         if land_x < 0.0 && !rules.code.arena_kickoff {
             res.touchback = true;
             res.spot = rules.kickoff_touchback;
-            res.duration = hang;
             return res;
         }
         res.out_of_bounds = true;
         res.spot = super::fouls::kick_out_spot(rules, rules.kickoff_from, goal());
-        res.duration = hang;
         return res;
     }
     if rules.nfl_kickoff && land_x > 20.0 {
@@ -1291,7 +1298,6 @@ pub fn kickoff(
         } else {
             rules.code.short_kick_spot
         };
-        res.duration = hang;
         return res;
     }
     // Arena football: a kick into the rebound nets stays live and comes
@@ -1310,7 +1316,6 @@ pub fn kickoff(
     if land_x < 0.0 && rules.foul_book() == super::fouls::Fouls::Nfhs && !rules.code.arena_kickoff {
         res.touchback = true;
         res.spot = rules.kickoff_touchback;
-        res.duration = hang;
         return res;
     }
     // The returner's call: take a knee deep in the end zone, or bring it out.
@@ -1345,7 +1350,6 @@ pub fn kickoff(
     if kneel {
         res.touchback = true;
         res.spot = tb_value;
-        res.duration = hang;
         return res;
     }
     // A squib is a ground ball: it skips on a few yards and an up-back
@@ -1396,6 +1400,21 @@ pub fn kickoff(
         );
         return res;
     }
+    // A kick that comes down in the NFL's landing zone and gets by him rolls
+    // into the end zone: a touchback at the 20, not the 35, so a kicker with
+    // technique skids it past him and a returner who tracks the ball gets in
+    // front of it (`KO_ROLL`).
+    if rules.nfl_dynamic().is_some() && land_x >= 0.0 {
+        let typ = |p, a| super::synthetic::typical(level, p, a);
+        let edge = (tech - typ(crate::positions::Position::K, Attr::KickoffTechnique))
+            - (rp.a(Attr::BallTracking) - typ(crate::positions::Position::WR, Attr::BallTracking));
+        let p = KO_ROLL * (1.0 - land_x / KO_ROLL_FROM).max(0.0) * clamp(1.0 + KO_ROLL_EDGE * edge, 0.3, 2.0);
+        if rng.chance(p) {
+            res.touchback = true;
+            res.spot = rules.touchback;
+            return res;
+        }
+    }
     // The fair catch is his call too (engine gaps item 19), where the rule
     // has one.
     if let Some((spot, p)) = fair_catch_call(k, rules, from, land_x, hang, rp.a(Attr::Speed), risk, judgment)
@@ -1404,7 +1423,6 @@ pub fn kickoff(
         res.fair_catch = true;
         res.returner = Some(rp.id);
         res.spot = spot;
-        res.duration = hang;
         return res;
     }
     // The return: a full tracked play.
@@ -1582,6 +1600,37 @@ const SQUIB_HALF: f64 = 0.07;
 /// the kicks that came down from the 3 to the 24, 0.71 by the 9).
 const HANG_AIM: (f64, f64) = (0.5, 12.0);
 
+/// A place kick's clock (`place_time`): the snap, the hold and the kick,
+/// then the ball's yards a second to the posts. It was 3.0 s at any
+/// distance. Real NFL kicks take 3.2 s of clock from under 30 yards and 4.6
+/// from 50 and more, 3.98 on average (nflverse 2025-26); with the whistle
+/// (`flow::KICK_WHISTLE`) the engine's take 3.2, 4.6 and 3.93. Proposed, not
+/// confirmed.
+const PLACE_GET_OFF: f64 = 1.3;
+const PLACE_PACE: f64 = 21.0;
+
+/// The seconds of clock an onside kick takes, from the touch (real NFL
+/// 2021-25: 1.37 s, 231 kicks; 2.5 before). Proposed, not confirmed.
+const ONSIDE_SCRAMBLE: f64 = 1.4;
+
+/// The seconds a kickoff returner takes to look the ball in and put it away
+/// before he can run with it, at the pace he caught it at. He used to run on
+/// the tick the ball touched his hands, so NFL returns came out 28.4 yards
+/// on average (real 25.9 in 2025 and 2026), FBS ones 1.5 yards too far up
+/// the field and high school ones 18.2 (16.8); with it 25.7, 74.4 yards from
+/// the end zone (real 74.6) and 16.9. Punt returners keep their start: it
+/// takes their long returns, which already run short of real, before their
+/// middle ones. Proposed, not confirmed.
+const KO_GATHER: f64 = 0.4;
+
+/// How long a punt that comes down in the field of play and is left alone
+/// stays live: the bounce, and the cover men downing it. Real downed punts
+/// take 3.4 s past their flight in the NFL and 2.2 at FBS; it was 1.5, the
+/// time of one that rolls out of bounds or into the end zone (`PUNT_DEAD`).
+/// Proposed, not confirmed.
+const PUNT_DOWNED: f64 = 2.8;
+const PUNT_DEAD: f64 = 1.5;
+
 /// How far in front of the first cover man the return wall sets on a short
 /// kickoff, and the most of his top speed a returner fields a kick on the
 /// move with (kickoff lane, 2026-12-09). Proposed, not confirmed.
@@ -1601,14 +1650,25 @@ const KO_RET_ROOM: f64 = 20.0;
 const KO_HIT: f64 = 3.6;
 
 /// Under the NFL's kickoff since 2024, the staff's target for a kick it
-/// wants returned: the goal line to the 5, drawn evenly. Real 2025 kickoffs
-/// from the 35 were fielded around the 3 (nflverse, 2,706: 21.2%
-/// touchbacks, 27.2% fielded from the end zone to the 2, 43.2% at the 3 to
-/// the 9, 5.6% at the 10 to the 24). It was the 2 to the 10, with the leg's
-/// swing left out, so 10.4% came down from the end zone to the 2 and 58.5%
-/// at the 3 to the 9 (`match_check nfl`, 2,976 games; kickoff field
-/// position lane, 2026-12-10). Proposed, not confirmed.
-const KO_ZONE_AIM: (f64, f64) = (0.0, 5.0);
+/// wants returned: the 2 to the 7, drawn evenly. Real 2025 kickoffs from the
+/// 35 were fielded around the 3 (nflverse, 2,706: 21.2% touchbacks, 27.2%
+/// fielded from the end zone to the 2, 43.2% at the 3 to the 9, 5.6% at the
+/// 10 to the 24), and in 2026, with more kicked short of the goal line on
+/// purpose, 16.0% were touchbacks. It was the goal line to the 5, sized on
+/// the test league before it was built like a world: a world's legs put
+/// 28.3% in the end zone; the 2 to the 10, with the leg's swing left out,
+/// before that (kickoff field position lane, 2026-12-10). Proposed, not
+/// confirmed.
+const KO_ZONE_AIM: (f64, f64) = (2.0, 7.0);
+/// A kick that comes down at the goal line gets by the returner into the end
+/// zone this often, less the farther up the field it lands and never past
+/// `KO_ROLL_FROM` yards; `KO_ROLL_EDGE` is the lean a point of the kicker's
+/// technique or the returner's Ball Tracking over the level's typical man.
+/// Real NFL: 2.9% of kickoffs in 2025 and 3.1% in 2026 ended in a touchback
+/// at the 20; the engine had none. Proposed, not confirmed.
+const KO_ROLL: f64 = 0.085;
+const KO_ROLL_FROM: f64 = 7.0;
+const KO_ROLL_EDGE: f64 = 0.02;
 /// A touchback at this line or short of it beats a kick into the landing
 /// zone, whose returns reach about the 27 (2025), for every staff: the 20 a
 /// kick from the 50 gives in the NFL from 2026. Proposed, not confirmed.
@@ -1893,6 +1953,8 @@ pub fn punt(
     let hang = if directional { hang - 0.15 } else { hang };
     res.distance = from - land_x;
     res.hang = hang;
+    // The clock starts on the snap, not when the ball leaves his foot.
+    let up = op + hang;
     // The release (item 21): each jammer on his gunner off the line, on
     // every punt (`JAM_BEAT`, `JAM_GRAB`); a gunner held is late to the ball
     // (`JAM_SLOW`).
@@ -1926,7 +1988,7 @@ pub fn punt(
             res.spot = rules.touchback;
         }
         res.inside20 = res.spot <= 20.0 && !res.touchback;
-        res.duration = hang;
+        res.duration = up;
         return res;
     }
     // How far each man of the cover team still is from the ball when it
@@ -2072,6 +2134,7 @@ pub fn punt(
             let catch = v2(end, y1.clamp(2.0, width() - 2.0));
             // The punt goes in the book to where he got it, its bounce with it.
             res.distance = from - end;
+            res.duration = op + there;
             run_return(
                 k,
                 catch,
@@ -2098,7 +2161,7 @@ pub fn punt(
             res.recovered_by_kicking = true;
             res.spot = goal() - end;
             res.distance = from - end;
-            res.duration = hang + 2.0;
+            res.duration = up + 2.0;
             return res;
         }
         if end <= 0.0 {
@@ -2110,7 +2173,7 @@ pub fn punt(
             res.inside20 = end <= 20.0;
         }
         res.distance = from - end.max(0.0);
-        res.duration = hang + 1.5;
+        res.duration = up + if res.touchback || res.out_of_bounds { PUNT_DEAD } else { PUNT_DOWNED };
         return res;
     }
     // Fair catch when coverage is on him: a risk-taker brings more of them
@@ -2125,6 +2188,7 @@ pub fn punt(
         // him, and his side may only fall on it.
         if muff(returner, punter, cond, rng) {
             res.muffed = true;
+            res.duration = up;
             run_return(
                 k,
                 catch,
@@ -2148,7 +2212,7 @@ pub fn punt(
         res.fair_catch = true;
         res.spot = land_x.max(1.0);
         res.inside20 = res.spot <= 20.0;
-        res.duration = hang;
+        res.duration = up;
         return res;
     }
     // Returning one with coverage close is how muffs happen.
@@ -2157,6 +2221,7 @@ pub fn punt(
         res.muffed = true;
     }
     let muffed = res.muffed.then_some(false);
+    res.duration = up;
     run_return(
         k,
         catch,
@@ -2333,6 +2398,7 @@ fn kick_sim<'a>(
         designed_run: false,
         lane: None,
         bites: Vec::new(),
+        sooner: [0.0; super::sim::MAX_AGENTS],
         triggers: Vec::new(),
         two_gap: false,
         pass_down: 0.0,
@@ -2577,8 +2643,8 @@ fn run_return(
         // the pace he builds over the yards he comes up, at most
         // `KR_CATCH_PACE` of his top speed (he used to field every kick
         // standing still). Not a squib, which an up-back fields on the
-        // bounce, nor under the NFL's kickoff since 2024 (its returns
-        // already run over real, `GAPS.md`).
+        // bounce, nor under the NFL's kickoff since 2024, whose returns are
+        // at real from a stand (`KO_GATHER`).
         if n == 0 && kickoff && gap.is_none() && k.style != 2 && !rules.nfl_kickoff && catch.x > 0.5 {
             let t = sprint_time(p, catch.x);
             let v = p.top_speed() * (1.0 - (-t / p.sprint_tau().max(0.05)).exp());
@@ -2719,6 +2785,8 @@ fn run_return(
     // The first wave's spots: one list for the whole return, refilled each
     // tick (the same values in the same order; world speed lane).
     let mut wave: Vec<f64> = Vec::with_capacity(sim.agents.len());
+    // Nobody runs with a ball he hasn't put away yet (`KO_GATHER`).
+    let gather = if kickoff { KO_GATHER } else { 0.0 };
     while sim.t < 12.0 && !sim.dead {
         sim.t += DT;
         sim.link_speeds();
@@ -2815,7 +2883,12 @@ fn run_return(
             }
         }
         let aim = (walled && sim.agents[0].pos.x < catch.x + WALL_OUT).then(|| v2(sim.agents[0].pos.x + 12.0, lane_y));
-        sim.run_carrier(0, aim);
+        if sim.t < gather {
+            let v = sim.agents[0].vel;
+            sim.steer(0, v);
+        } else {
+            sim.run_carrier(0, aim);
+        }
         sim.advance();
         sim.tackles(0);
         if !sim.dead {
@@ -2830,7 +2903,6 @@ fn run_return(
     // The play's work: time in blocks, and strains and plants with nobody
     // touching him (engine gaps items 1 and 2).
     sim.wear();
-    res.duration = hang + sim.t;
     let mut end = sim.progress;
     // A fumbled return (engine gaps item 4): who has it where, or the score,
     // the kicking team's spot in its own frame. A safety on a return is
@@ -2885,6 +2957,9 @@ fn run_return(
             res.spot = rules.touchback;
         }
     }
+    // The clock until the whistle: the return, and until he is down.
+    let scored = res.return_td || res.recovered_by_kicking && res.spot >= goal();
+    res.duration += sim.t + if scored || sim.out_of_bounds { 0.0 } else { TACKLE_DOWN };
     // The NCAA's statisticians measure a return of a kickoff that went
     // over the goal line from the goal line (Football Statisticians'
     // Manual, returns, article 2), and high school keeps the same book; the
