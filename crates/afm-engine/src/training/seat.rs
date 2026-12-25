@@ -1618,7 +1618,10 @@ pub fn work_weeks(w: &World, n: u32) -> Vec<(bool, bool)> {
     work_calendar(w, n, |_, _, _, _, _| {})
 }
 
-fn work_calendar(w: &World, n: u32, mut visit: impl FnMut(&Frame, Date, &Week, bool, Block)) -> Vec<(bool, bool)> {
+/// `visit` gets each week as growth reads it: the football year without a
+/// practice penalty (`Frame::whole`), the Monday, the staff's week under
+/// one, the same week without it, and whether coaches may work with him.
+fn work_calendar(w: &World, n: u32, mut visit: impl FnMut(&Frame, Date, &Week, &Week, bool)) -> Vec<(bool, bool)> {
     let y = w.dates.clone();
     let frames = Frames::new(w, &y);
     let Some(st) = seat_team(w, &frames) else { return vec![(true, true); n as usize] };
@@ -1650,11 +1653,16 @@ fn work_calendar(w: &World, n: u32, mut visit: impl FnMut(&Frame, Date, &Week, b
             } else {
                 bowl_now
             };
-        let nk = super::week::staff_week(st.tier, &frame, m, &games, bowl, st.state, st.heat, &|s| {
-            super::plan::neutral(st.tier, s)
-        });
+        let staffs = |f: &Frame| {
+            super::week::staff_week(st.tier, f, m, &games, bowl, st.state, st.heat, &|s| {
+                super::plan::neutral(st.tier, s)
+            })
+        };
+        let nk = staffs(&frame);
+        let whole = frame.whole();
+        let full = (whole != frame).then(|| staffs(&whole));
         let coaches = books(&frame, m, st.state, st.heat).iter().any(|b| b.coaches);
-        visit(&frame, m, &nk, coaches, block);
+        visit(&whole, m, &nk, full.as_ref().unwrap_or(&nk), coaches);
         out.push((coaches && staff_works(&nk, false), coaches && staff_works(&nk, true)));
         m = m.add(7);
     }
@@ -1663,8 +1671,9 @@ fn work_calendar(w: &World, n: u32, mut visit: impl FnMut(&Frame, Date, &Week, b
 
 /// A taught skill's rating by each coming year's end in an open career:
 /// with a priority on it, and with everyday work alone. Only the calendar
-/// and copies of the rating advance: the usual weeks, his age, his coaches,
-/// his role and his own hours as they are today, and no future injuries.
+/// and copies of the rating advance: the usual weeks, less what a practice
+/// penalty takes away, his age, his coaches, his role and his own hours as
+/// they are today, and no future injuries.
 pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes: f64, years: u32) -> Vec<(f64, f64)> {
     use super::instruction::{Days, Instruction, classroom, skill_week};
     use crate::open_learning::{FOCUS_MINUTES, FocusWeek};
@@ -1694,10 +1703,12 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
     let mut year = None;
     let mut result = Vec::new();
     let mut blocks = [0; BLOCKS];
-    let _ = work_calendar(w, years.saturating_mul(54), |frame, day, week, coaches, block| {
+    let absorb = absorb_factor(p);
+    let _ = work_calendar(w, years.saturating_mul(54), |frame, day, week, usual, coaches| {
         if result.len() >= years as usize {
             return;
         }
+        let block = block_of_week(frame, day);
         if year != Some(frame.season) {
             if year.is_some() {
                 result.push((attrs[0].get(rating), attrs[1].get(rating)));
@@ -1716,13 +1727,14 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
         let base = cover(&mut clock, &weekly_base(frame, &blocks, block));
         let camp = block == Block::Camp;
         let hurt = w.training.hurt_on(p.id, day).is_some_and(|h| h.from <= day);
-        let worked = if hurt { classroom(&base, &[1.0; FAMILIES], 1.0) } else { base };
+        let r = ratio(&week_work(week, role, camp, absorb), &week_work(usual, role, camp, absorb));
+        let worked = if hurt { classroom(&base, &r, 1.0) } else { share(&base, &r, 1.0) };
         let days = Days { passed: base, worked, own, around: Default::default() };
         let games = if block == Block::Season && !hurt { played / blocks[block as usize].max(1) as f64 } else { 0.0 };
         if coaches && amount > 0.0 {
             let restricted = own_week(week, &plan, hurt, false);
-            let mins = |mental| focus_minutes(&restricted, week, &restricted, role, camp, mental, None);
-            let teaching = Instruction::from_week(&restricted, week, role, camp, (mins(false), mins(true)))
+            let mins = |mental| focus_minutes(&restricted, usual, &restricted, role, camp, mental, None);
+            let teaching = Instruction::from_week(&restricted, usual, role, camp, (mins(false), mins(true)))
                 .restricted(hurt, false);
             let mut first = teaching.point(rating);
             first.attended_fraction *= amount;

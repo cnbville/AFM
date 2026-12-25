@@ -301,6 +301,27 @@ fn open_development_four_college_years_of_focus() {
     assert!(ends(&more).1 > ends(&one).1 + 2.0 && ends(&more).0 > ends(&one).0);
 }
 
+/// A program under an academic practice penalty (`world::apr`, Level Two: no
+/// spring practice, fewer hours in season) gives less of that year, and his
+/// forecast says so. The year after it is a whole one again.
+#[test]
+fn open_development_forecast_reads_a_practice_penalty() {
+    let (mut w, i) = receiver(45.0);
+    let years = |w: &_| crate::training::seat::instruction_projection(w, i, Attr::RouteRunning, 30.0, 2);
+    let free = years(&w);
+    let (school, season) = (w.people[i].college.unwrap(), w.dates.season);
+    w.programs[school].era.apr =
+        [season - 1, season].map(|season| crate::world::apr::Ruling { season, level: 2, ban: false, cut: 0 }).to_vec();
+    let under = years(&w);
+    println!("two years without a penalty {free:.2?}, the first of them under one {under:.2?}");
+    // The first year's end and what the second adds, without the focus, then with it.
+    let read = |y: &[(f64, f64)]| [(y[0].0, y[1].0 - y[0].0), (y[0].1, y[1].1 - y[0].1)];
+    for ((free, next), (under, after)) in read(&free).into_iter().zip(read(&under)) {
+        assert!(under < free - 0.05);
+        assert!(after > next - 0.05);
+    }
+}
+
 /// Cain, 2026-12-24, topic 1: everyday work teaches at today's average pace.
 /// So a small college with its usual coaches gives the share of an FBS year
 /// that it gives in a standard career.
