@@ -775,16 +775,24 @@ mod tests {
             w.apr.teams[j].years = (y - 5..y - 1)
                 .map(|s| Year { season: s as i16, grades: (150, 170), back: (152, 168), ..Default::default() })
                 .collect();
-            w.apr.teams[j].notices =
-                vec![Notice { season: y as i16, rate: 893, two: 893, years: 4, level: 1, ban: true, ..Default::default() }];
-            w.programs[j].era.apr =
-                vec![afm_engine::world::apr::Ruling { season: y, level: 1, ban: true, cut: 0 }];
+            w.apr.teams[j].notices = vec![Notice {
+                season: y as i16,
+                rate: 893,
+                two: 893,
+                years: 4,
+                level: 1,
+                ban: true,
+                ..Default::default()
+            }];
+            w.programs[j].era.apr = vec![afm_engine::world::apr::Ruling { season: y, level: 1, ban: true, cut: 0 }];
             let v = ok(&mut g, "compliance", json!({}));
             let p = &v["progress"];
             assert_eq!((&p["line"], &p["last"]["rate"], &p["last"]["ban"]), (&json!(930), &json!(893), &json!(true)));
             assert_eq!(p["years"][0]["rate"], 893, "{p}");
             assert!(p["last"]["costs"].as_array().unwrap().len() == 2, "{p}");
-            assert!(v["limits"].as_array().unwrap().iter().any(|l| l["what"].as_str().unwrap().contains("No postseason")));
+            assert!(
+                v["limits"].as_array().unwrap().iter().any(|l| l["what"].as_str().unwrap().contains("No postseason"))
+            );
             let w = g.wm().unwrap();
             w.apr = kept;
             w.programs[j].era.apr.clear();

@@ -497,9 +497,7 @@ pub(crate) fn commencement(w: &mut World) {
 /// every man still in college football.
 pub(crate) fn camp_grades(w: &mut World) {
     over(w, w.year - 1, TermKind::Spring, |_, p, r| match p {
-        Some(p) if !r.student && p.stage == Stage::College => {
-            Row { eligible: Some(!p.cal.spring_ineligible), ..*r }
-        }
+        Some(p) if !r.student && p.stage == Stage::College => Row { eligible: Some(!p.cal.spring_ineligible), ..*r },
         _ => *r,
     });
 }
@@ -550,7 +548,11 @@ fn came_back(w: &mut World, season: i32, kind: TermKind) {
             Stage::College if p.college == Some(r.team as usize) => Kept::Stayed,
             Stage::College => {
                 let juco = p.college.is_some_and(|c| w.programs[c].division == Division::JUCO);
-                if r.eligible != Some(false) && excused(season, grades::gpa(p), juco) { Kept::Transferred } else { Kept::TransferLost }
+                if r.eligible != Some(false) && excused(season, grades::gpa(p), juco) {
+                    Kept::Transferred
+                } else {
+                    Kept::TransferLost
+                }
             }
             Stage::Away => Kept::Away,
             // Hurt out of football, his school keeps him in class
@@ -562,7 +564,13 @@ fn came_back(w: &mut World, season: i32, kind: TermKind) {
             _ => {
                 let early = p.cal.declare_plan == Some(true);
                 let wanted = p.cal.draft_read.is_some_and(|d| d.round <= 7) || p.cal.combine_invite;
-                let goes = if early { 1.0 } else if wanted { TRAINS } else { DRIFTS };
+                let goes = if early {
+                    1.0
+                } else if wanted {
+                    TRAINS
+                } else {
+                    DRIFTS
+                };
                 if u >= goes {
                     Kept::Stayed
                 } else if early || wanted {
@@ -621,7 +629,8 @@ fn close(w: &mut World, season: i32) {
         team.years.extend(y);
         team.years.retain(|y| y.season > from);
         team.lost.retain(|l| {
-            l.season > from && !(i32::from(l.season) == season && l.kept == Kept::Pro && !l.grades && signed.contains(&l.id))
+            l.season > from
+                && !(i32::from(l.season) == season && l.kept == Kept::Pro && !l.grades && signed.contains(&l.id))
         });
     }
     your_year(w, season);
@@ -765,8 +774,8 @@ pub fn rule(n: &Numbers, season: i32, past: &[Notice], fbs: bool, poor: bool) ->
     let had = carried(past);
     let used = |r: Relief| past.iter().filter(|x| x.relief == r && season - i32::from(x.season) < 5).count();
     let poor = poor && !fbs;
-    let resources = used(Relief::Resources) < 2
-        && (n.judged >= 920 || n.two >= 940 || (n.last >= LINE && n.last > n.before));
+    let resources =
+        used(Relief::Resources) < 2 && (n.judged >= 920 || n.two >= 940 || (n.last >= LINE && n.last > n.before));
     out.relief = if had > 0 && n.two >= IMPROVED {
         Relief::Improvement
     } else if poor && had == 0 && used(Relief::Mission) == 0 && n.degrees >= 0.5 {
@@ -958,7 +967,10 @@ fn your_notice(w: &mut World, season: i32) {
         body.push(format!("We keep the postseason: {}.", r.relief.words()));
     }
     if !costs.is_empty() {
-        body.push("The way out is players who pass and stay until they graduate. Three clean years wipe the penalty level.".into());
+        body.push(
+            "The way out is players who pass and stay until they graduate. Three clean years wipe the penalty level."
+                .into(),
+        );
     }
     let n = News::new(w, format!("apr:notice:{season}"), Group::Job, text)
         .note(costs.first().cloned().unwrap_or_else(|| format!("The line is {LINE}. No penalty.")))

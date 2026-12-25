@@ -93,8 +93,7 @@ pub(super) fn view(w: &World, j: usize) -> Value {
     }
     let team = w.apr.teams.get(j);
     let running = apr::running(w, j);
-    let mut lost: Vec<Value> =
-        team.map(|t| t.lost.iter().rev().map(|l| person(w, l)).collect()).unwrap_or_default();
+    let mut lost: Vec<Value> = team.map(|t| t.lost.iter().rev().map(|l| person(w, l)).collect()).unwrap_or_default();
     // The terms still open: failed grades known before the term closes.
     for (y, rows) in &running {
         for (r, kind) in rows {

@@ -4,11 +4,11 @@
 
 use super::legacy::seat;
 use crate::calendar::Date;
-use crate::training::rules::Block;
 use crate::tendencies::Style;
+use crate::training::rules::Block;
 use crate::training::rules::Tier;
 use crate::training::week::{books, program_frame, work_out};
-use crate::world::apr::{self, Kept, Notice, Numbers, Relief, Ruling, Year, rule};
+use crate::world::apr::{self, Notice, Numbers, Relief, Ruling, Year, rule};
 use crate::world::data::Division;
 use crate::world::folk::Team;
 use crate::world::grades::{Term, TermKind};
@@ -197,7 +197,9 @@ fn a_bad_rate_reaches_the_standings_and_the_practice_field() {
 /// 2026 the bowl's own league goes first.
 #[test]
 fn five_win_teams_are_asked_by_their_rate() {
-    let teams = || vec![(1, false, Some(950)), (2, true, Some(925)), (3, true, Some(940)), (4, false, None), (5, false, Some(980))];
+    let teams = || {
+        vec![(1, false, Some(950)), (2, true, Some(925)), (3, true, Some(940)), (4, false, None), (5, false, Some(980))]
+    };
     let by = crate::world::bowls::by_rate;
     assert_eq!(by(2014, teams()), [1, 2, 3, 4, 5]);
     assert_eq!(by(2015, teams()), [5, 1, 3, 2, 4]);

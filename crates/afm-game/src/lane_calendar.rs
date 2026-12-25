@@ -150,9 +150,7 @@ fn frame_for(w: &World, now: Option<&Frame>, t: TeamRef, season: i32, ys: &mut Y
     let y = ys.get(season).clone();
     match t {
         TeamRef::Nfl(_) => Some(Frame::pro(&y, false)),
-        TeamRef::College(p) => {
-            (p < w.programs.len()).then(|| afm_engine::training::week::program_frame(w, &y, p))
-        }
+        TeamRef::College(p) => (p < w.programs.len()).then(|| afm_engine::training::week::program_frame(w, &y, p)),
         TeamRef::HighSchool(h) => {
             let code = &w.states.get(w.high_schools.get(h)?.state)?.code;
             let (start, _, finals) = afm_engine::world::hs_year::state_season_dates(code, season);

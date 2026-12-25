@@ -760,7 +760,8 @@ impl Book {
             }
             Block::Winter if level >= 2 => {
                 self.week_min = Some(4 * 60);
-                self.rule = "NCAA penalty for our Academic Progress Rate: 4 hours a week out of season, no spring practice";
+                self.rule =
+                    "NCAA penalty for our Academic Progress Rate: 4 hours a week out of season, no spring practice";
             }
             _ => {}
         }

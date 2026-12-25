@@ -1289,10 +1289,9 @@ pub fn planned(w: &World, st: &SeatTeam, monday: Date) -> PlannedWeek {
             }
         }
     }
-    let nk =
-        super::week::staff_week(st.tier, &st.frame.whole(), monday, &games, bowl, st.state, st.heat, &|s| {
-            neutral(st.tier, s)
-        });
+    let nk = super::week::staff_week(st.tier, &st.frame.whole(), monday, &games, bowl, st.state, st.heat, &|s| {
+        neutral(st.tier, s)
+    });
     let weather = practice_weather(w, st, monday, &wk);
     weather_cuts(&mut wk, &weather);
     PlannedWeek { monday, weather, block, slot, books: bk, week: wk, neutral: nk, fitted, games, yours, pushed, lifted }
