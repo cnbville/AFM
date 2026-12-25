@@ -1230,7 +1230,7 @@ impl WeekReads {
 /// of it comes from.
 pub(super) fn week_by(w: &World, team: &GameTeam, next: &Next, c: usize, own: [f64; 5]) -> (WeekPlan, Why) {
     let r = WeekReads::of(w, team, next);
-    let mut staff = team.staff.clone();
+    let mut staff = team.staff;
     let knows = |from: usize, n: usize| {
         let know = &w.coaches[c].systems.know[from..from + n];
         from + (0..n).max_by(|&a, &b| know[a].total_cmp(&know[b]).then(b.cmp(&a))).unwrap_or(0)
