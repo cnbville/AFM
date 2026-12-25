@@ -14,7 +14,7 @@
 
 use crate::game::synthetic::typical_body;
 use crate::player::Level;
-use crate::training::offseason::{Sport, other_sport};
+use crate::training::sports::Sport;
 use crate::world::World;
 use crate::world::background::Bloodline;
 
@@ -99,14 +99,18 @@ pub fn projection(w: &World, i: usize) -> Option<f64> {
     if over >= 0.0 && wt <= tw - LIGHT_LB {
         s += LIGHT;
     }
-    // Another sport: length and feet (track, basketball), leverage
-    // (wrestling), hands and hips (baseball).
-    s += match other_sport(&q.player) {
-        Some(Sport::Track | Sport::Basketball) => 0.75,
-        Some(Sport::Wrestling) => 0.5,
-        Some(Sport::Baseball) => 0.25,
-        None => 0.0,
-    };
+    // Another sport: length and feet (track, basketball), leverage and
+    // power (wrestling, the throws), hands and hips (baseball).
+    // The one that says most counts, so a second sport adds nothing.
+    s += q
+        .sports
+        .all()
+        .map(|x| match x {
+            Sport::Track | Sport::Basketball => 0.75,
+            Sport::Wrestling | Sport::Throws => 0.5,
+            Sport::Baseball => 0.25,
+        })
+        .fold(0.0, f64::max);
     // Grown past a boy his age in the year (NR13).
     if let Some(g) = growth(w, i) {
         s += (GREW_PER_INCH * g.past()).clamp(0.0, GREW_MAX);
@@ -139,11 +143,14 @@ pub fn words(w: &World, i: usize) -> Vec<String> {
             v.push("young for his class".into());
         }
     }
-    match other_sport(&q.player) {
-        Some(Sport::Track) => v.push("runs track".into()),
-        Some(Sport::Basketball) => v.push("plays basketball".into()),
-        Some(Sport::Wrestling) => v.push("wrestles".into()),
-        _ => {}
+    for x in q.sports.all() {
+        match x {
+            Sport::Track => v.push("runs track".into()),
+            Sport::Throws => v.push("throws the shot".into()),
+            Sport::Basketball => v.push("plays basketball".into()),
+            Sport::Wrestling => v.push("wrestles".into()),
+            Sport::Baseball => {}
+        }
     }
     match q.family.bloodline {
         Bloodline::NflPlayer => v.push("father played in the NFL".into()),

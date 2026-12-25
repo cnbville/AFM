@@ -22,6 +22,8 @@ pub enum Act {
     /// Adding a man at his position: a signing, a transfer, a pick; an
     /// offer warns for when he signs.
     Sign(u32),
+    /// Moving a player to another position (its index) on his practice plan.
+    Move(u32, u8),
     /// Taking another job.
     Leave,
 }
@@ -98,6 +100,12 @@ pub fn breaks(w: &World, act: Act) -> Vec<String> {
             Act::Fire(c) if names_coach(p, c) => Some(""),
             Act::Fire(c) if names_his_system(w, p, c) => Some("may "),
             Act::Cut(id) | Act::Trade(id) if of_his(p, id) => Some(""),
+            // A move he wants breaks nothing (`talks::his_move`).
+            Act::Move(id, to)
+                if p.to == PromiseTo::Player(id) && talks::names_another_spot(p, to) && !talks::his_move(w, id, to) =>
+            {
+                Some("")
+            }
             Act::Sign(id) if pos_of(id).is_some_and(|pos| sign_breaks(w, p, pos)) => Some(""),
             Act::Leave if p.kind == PromiseKind::Stay || p.shape.as_deref().is_some_and(|s| s.stays()) => Some(""),
             _ => None,

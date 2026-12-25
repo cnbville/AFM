@@ -127,7 +127,7 @@ One section in the sidebar, **NFL Ground**, laid out like college Ground: **This
 | The agent | Agent call |
 | Light theme | NFL Ground light, March light |
 
-**Six new ones** fill what those don't show or what Cain's four answers change (canvas "NFL Ground screens": https://claude.ai/artifact/H7WdhJZVN3udpsBDWNNvHb), in the same look, waiting for Cain's word:
+**Six new ones** fill what those don't show or what Cain's four answers change (canvas "NFL Ground screens": https://claude.ai/artifact/H7WdhJZVN3udpsBDWNNvHb), in the same look. Cain approved them on 2026-12-24 ("looks okay"):
 
 1. **A day at a school** (section 5): who you see in six hours, the man you didn't come for, what the school thinks of you.
 2. **The visit book** (section 6): all 30 visits by week, yours in gold, what your staff wants to book.
@@ -142,7 +142,7 @@ One thread each, in this order. Sizes get set and measured in each lane.
 
 | Lane | What | Proof |
 |---|---|---|
-| NF1 | The year on its real days, all 32 clubs, two classes at once | Files on draft morning match look for look; draft position shares, trades and boards don't move |
+| NF1 (built 2026-12-24) | The year on its real days, all 32 clubs, two classes at once | Files on draft morning match look for look; draft position shares, trades and boards don't move |
 | NF2 | Pools, jobs, one man's move on the board | Tests |
 | NF3 | Schools: standing, the day's stops, leads | Reads narrow exactly as the same looks do today |
 | NF4 | Visits and workouts as bookings, your staff filling what you leave | 30 out of town, every club |
@@ -152,6 +152,26 @@ One thread each, in this order. Sizes get set and measured in each lane.
 | NF8 | The screens after the mock-up | Screen checks |
 
 **What this waits on.** AI boards still don't weigh production enough and the public read still leans on hidden potential. That is being fixed with Gen 2 player development, not here. A case may cite production from day one.
+
+### NF1 built (2026-12-24)
+
+`world/pro/scout_year.rs` plays the year day by day for all 32 clubs; how it works is in `docs/reference/how-it-works/scouting.md`, "The NFL clubs' files". Days, weeks and shares are proposed, not confirmed.
+
+Measured with `scout_year_check` on the seed 661 summer world, 8 July 2025 to draft morning 2026, before and after on the same world:
+
+| | Before | After |
+|---|---|---|
+| School looks a club | 2,515, all filed one November day | 2,530, on 75 weekdays from August 15 |
+| Cross-checks and director looks a club | 360 and 140 | 360 and 140 |
+| Top-30 visits that came | 29, all filed on the deadline | 29, in six weeks |
+| Men on file a club | 6,294 | 6,298 |
+| A club's grade of a man | | the same on average, 0.23 points apart |
+| A club's top 100 | | 98% the same men |
+| Trades a draft (20 drafts) | 16.7 | 17.2 |
+
+- Picks by position move by no more than 1.8 a draft of 259, inside the chance of 20 drafts from one morning.
+- 67 summer film looks a club have no call after them (of about 10,600 looks): men who changed schools after a scout filmed them, and men a scout brought in May and didn't note again in the fall.
+- The week's cross-checks and visits read every club's list on twelve Mondays a year in place of three evenings: a few seconds each on four cores.
 
 ## 12. Cain's four answers (2026-12-24, "agree on all")
 

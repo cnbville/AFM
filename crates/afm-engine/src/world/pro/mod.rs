@@ -29,6 +29,7 @@ pub mod playoff_pay;
 pub mod release;
 pub mod role;
 pub mod roles;
+pub mod scout_year;
 pub mod scouts;
 pub mod squad;
 pub mod trades;
@@ -362,9 +363,13 @@ pub struct Club {
     pub team_mood: f32,
     pub captains: Vec<usize>,
     /// Section 7: its personnel department and its file on each draft
-    /// prospect (by player id), kept from the fall to the undrafted rush.
+    /// prospect (by player id), kept from the spring meetings to the
+    /// undrafted rush, longer for a man who goes back to school.
     pub scouts: Vec<scouts::Scout>,
     pub files: std::collections::HashMap<u32, Vec<scouts::Look>>,
+    /// Scouts who have left and whose looks its files still hold.
+    #[serde(default)]
+    pub former: Vec<scouts::Scout>,
     /// Everyone on its books: roster, practice squad and reserve lists.
     pub roster: Vec<usize>,
     /// The depth chart at each position, best first (the active roster).
@@ -486,6 +491,15 @@ pub fn voids_ahead(w: &World, t: usize) -> f64 {
 }
 
 impl Club {
+    /// The scout a look in its files names by `who`: a place in the
+    /// department, or one of the men who have left (`scouts::FORMER`).
+    pub fn scout(&self, who: u8) -> Option<&scouts::Scout> {
+        match who.checked_sub(scouts::FORMER) {
+            None => self.scouts.get(who as usize),
+            Some(k) => self.former.get(k as usize),
+        }
+    }
+
     pub fn dead_in(&self, year: i32) -> f64 {
         self.dead.iter().filter(|d| d.year == year).map(|d| d.amount).sum()
     }
@@ -958,6 +972,7 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
         sit_out: 0.0,
         hs_transfers: 0,
         hs_since: 0,
+        sports: Default::default(),
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,

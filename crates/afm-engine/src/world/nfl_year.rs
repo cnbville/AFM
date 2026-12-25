@@ -1378,7 +1378,6 @@ fn dated_events(w: &mut World, d: Date, y: &YearDates) {
         );
     }
     if d == y.top30_deadline {
-        super::pro::scouts::spring(w);
         post(w, d, Kind::Deadline, Loudness::Small, "NFL: top-30 visits", "Deadline for top-30 visits.");
     }
     if d == y.offseason_new_coach {

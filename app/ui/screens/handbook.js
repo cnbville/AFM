@@ -172,8 +172,9 @@ function hb8Pins() {
   if (!on) return;
   on.forEach((o, i) => {
     if (!o[2]) return;
-    const want = o[2].toLowerCase();
-    const el = [...document.querySelectorAll(".view th, .view [role=tab], .view .st-label, .view h2, .view h3")].find((e) => e.textContent.trim().toLowerCase().startsWith(want));
+    // One name, or one for each level's own heading.
+    const want = [].concat(o[2]).map((n) => n.toLowerCase());
+    const el = [...document.querySelectorAll(".view th, .view [role=tab], .view .st-label, .view h2, .view h3")].find((e) => want.some((n) => e.textContent.trim().toLowerCase().startsWith(n)));
     if (!el) return;
     el.classList.add("hb8-pinned");
     el.insertAdjacentHTML("afterbegin", `<i class="hb8-pin">${i + 1}</i>`);
