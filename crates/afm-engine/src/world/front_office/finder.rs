@@ -19,7 +19,7 @@ use crate::rng::clamp;
 use crate::world::World;
 use crate::world::pro::bargain::{self, Exam, Limits, Package};
 use crate::world::pro::market::{self, Offer};
-use crate::world::pro::{self, DeadWhy, money, trades};
+use crate::world::pro::{self, DeadWhy, handshake, money, trades};
 
 /// Your asking price (TF3).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -132,12 +132,22 @@ pub struct Shop {
     /// private calls keep the individual dates on their bids.
     #[serde(default)]
     pub replies_at: Option<(Date, u16)>,
+    /// Opened between the deadline and the new league year: what comes of it
+    /// waits for that year (`pro::handshake`), and the deadline behind it
+    /// doesn't end it.
+    #[serde(default)]
+    pub later: bool,
 }
 
 /// Open requests use the next local section, even across midnight.
 /// On deadline day everyone answers during the request itself.
 pub fn reply_time(w: &World) -> Option<(Date, u16)> {
-    (w.today < w.dates.trade_deadline.date).then(|| w.next_section_stop())
+    (!last_day(w)).then(|| w.next_section_stop())
+}
+
+/// Deadline day before the hour strikes: everything happens at once.
+pub fn last_day(w: &World) -> bool {
+    w.today == w.dates.trade_deadline.date && deals::window_open(w)
 }
 
 pub(crate) fn offer_notice(name: &str, offers: usize) -> String {
@@ -184,11 +194,12 @@ fn ask_of(w: &World, me: usize, t: usize, i: usize, ask: Ask) -> f64 {
     }
 }
 
-/// This year's pay a pay-down covers (TF12): the share of what is still
-/// to come in base salary.
+/// The pay a pay-down covers (TF12): the share of what is still to come in
+/// base salary in the league year the trade counts for.
 pub fn paydown_amount(w: &World, i: usize, share: f64) -> f64 {
-    let year = w.year;
+    let year = handshake::first_year(w);
     let weeks = pro::pay::weeks(w, w.today);
+    let weeks = if year > w.year { (0, weeks.1) } else { weeks };
     let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
     k.map_or(0.0, |k| share * k.check_left(year, weeks.1) * (weeks.1 - weeks.0) as f64)
 }
@@ -196,7 +207,7 @@ pub fn paydown_amount(w: &World, i: usize, share: f64) -> f64 {
 /// What he is worth to a club in picks on a new deal it would sign him to
 /// (TF11): this season on his deal, then the new years at the new money.
 fn ext_price(w: &World, t: usize, i: usize, o: &Offer) -> f64 {
-    let year = w.year;
+    let year = handshake::first_year(w);
     let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return 0.0 };
     let pay = |y: i32| if y == year { k.to_come(year) } else { o.apy };
     let pts = trades::deal_price(w, t, i, year + o.years as i32, pay);
@@ -207,7 +218,7 @@ fn ext_price(w: &World, t: usize, i: usize, o: &Offer) -> f64 {
 /// a man in the last year or two of his deal, two years or more.
 fn ext_offer(w: &World, t: usize, i: usize) -> Option<Offer> {
     let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
-    if k.last_year() > w.year + 1 {
+    if k.last_year() > handshake::first_year(w) + 1 {
         return None;
     }
     let id = market::ideal(w, i, w.today);
@@ -238,16 +249,16 @@ fn top_for(w: &World, me: usize, t: usize, i: usize, paydown: f64, agent: bool) 
 
 /// Why a club won't call back, if it won't (TF2, TF3, TF4).
 fn passes(w: &World, me: usize, t: usize, i: usize, top: f64, ask: f64, paydown: f64) -> Option<String> {
-    let year = w.year;
+    let year = handshake::first_year(w);
     if deals::waives_not(w, i, me, t) {
         return Some("He won't waive his no-trade clause for them".into());
     }
     let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
-    let owed =
-        k.map_or(0.0, |k| trades::left_to_pay(k, year, trades::paid_share(w, w.today))) - paydown_amount(w, i, paydown);
-    if money::capped(year) && owed > pro::cap_room(w, t, year) {
+    let owed = k.map_or(0.0, |k| trades::taken_on(w, k)) - paydown_amount(w, i, paydown);
+    let room = deals::room_for(w, t);
+    if money::capped(year) && owed > room {
         let half = owed + paydown_amount(w, i, paydown) - paydown_amount(w, i, 0.5);
-        return Some(if paydown < 0.5 && half <= pro::cap_room(w, t, year) {
+        return Some(if paydown < 0.5 && half <= room {
             "Short of room: only with a pay-down".into()
         } else {
             "No cap room for him".into()
@@ -303,14 +314,13 @@ pub fn reads(w: &World, id: u32, ask: Ask, paydown: f64, agent: bool) -> Result<
         let n1 = super::key_n(w, 0x7F01 ^ t as u64, id as u64 ^ year as u64);
         let n2 = super::key_n(w, 0x7F02 ^ t as u64, id as u64 ^ year as u64);
         let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
-        let owed = k.map_or(0.0, |k| trades::left_to_pay(k, year, trades::paid_share(w, w.today)))
-            - paydown_amount(w, i, paydown);
-        let room = pro::cap_room(w, t, year);
+        let owed = k.map_or(0.0, |k| trades::taken_on(w, k)) - paydown_amount(w, i, paydown);
+        let room = deals::room_for(w, t);
         out.push(Read {
             club: t,
             need: bargain::upgrade(w, t, i),
             room,
-            fits: !money::capped(year) || owed <= room,
+            fits: !money::capped(handshake::first_year(w)) || owed <= room,
             race: bargain::race(w, t),
             mode: match w.clubs[t].office.mode {
                 pro::office::Mode::Contend => "Contending",
@@ -340,20 +350,36 @@ pub fn eligible(w: &World, i: usize) -> Result<(), &'static str> {
     if c.team != Some(me) || c.contract.as_ref().is_none_or(|k| k.team != me || k.last_year() < w.year) {
         return Err("He isn't yours to trade.");
     }
+    ready(w, i)
+}
+
+/// Whether a man at any club can go in a trade agreed today: not promised
+/// elsewhere, on the active roster, healthy and under contract, the last
+/// two by the day the trade counts (`pro::handshake`).
+pub fn ready(w: &World, i: usize) -> Result<(), &'static str> {
+    let c = w.people[i].pro.as_ref().ok_or("Not a pro.")?;
+    if handshake::spoken(w, w.people[i].player.id) {
+        return Err("He is already in a trade that waits for the new league year.");
+    }
+    if handshake::fit(w, i) {
+        let year = handshake::first_year(w);
+        if c.contract.as_ref().is_some_and(|k| k.last_year() < year) {
+            return Err("His contract runs out before a trade could become official.");
+        }
+        return Ok(());
+    }
     if c.out_weeks > 0 || c.status == pro::Status::Reserve {
-        return Err("He needs to be healthy and off reserve before you can trade him.");
+        return Err(if deals::window_open(w) {
+            "He's hurt, and no club trades for an injured player."
+        } else {
+            "He won't be healthy when a trade would become official."
+        });
     }
-    if c.status != pro::Status::Roster {
-        return Err("He needs to be on your active roster.");
-    }
-    Ok(())
+    Err("He needs to be on your active roster.")
 }
 
 /// Why no request can go out for him now, if none can.
 pub fn can_start(w: &World, i: usize) -> Result<(), String> {
-    if let Some(why) = deals::window_shut(w) {
-        return Err(why.into());
-    }
     let other = w.front_office.trades.shop.as_ref().filter(|s| !s.closed);
     if let Some(j) = other.and_then(|s| super::index_of(w, s.player)) {
         return Err(format!("Close your open request for {} first.", w.people[j].name));
@@ -378,7 +404,7 @@ pub fn start(
     can_start(w, i)?;
     let paydown = clamp(paydown, 0.0, 0.5);
     let d = w.today;
-    let deadline = d >= w.dates.trade_deadline.date;
+    let deadline = last_day(w);
     let year = w.year;
     let targets: Vec<usize> = crate::world::franchise::active_teams_in(w, year)
         .into_iter()
@@ -401,6 +427,7 @@ pub fn start(
         closed: false,
         leaked: false,
         replies_at,
+        later: !deals::window_open(w),
     };
     let name = w.people[i].name.clone();
     line(
@@ -540,8 +567,10 @@ fn update(w: &mut World, d: Date, batch: bool, now: u16) {
         return;
     }
     s.replies_at = None;
-    let deadline = w.dates.trade_deadline.date;
-    let over = (d, now) > deals::deadline(w);
+    // The new league year is here: from now on its own deadline counts.
+    s.later &= !deals::window_open(w);
+    let last = d == w.dates.trade_deadline.date && !s.later;
+    let over = !s.later && (d, now) > deals::deadline(w);
     if over && let Some(c) = s.closing.clone().filter(|c| c.result.is_none()) {
         let why = "The trade deadline passed before the deal was done.".to_string();
         line(&mut s, d, Some(c.club), false, why.clone());
@@ -571,11 +600,8 @@ fn update(w: &mut World, d: Date, batch: bool, now: u16) {
                 let t = b.club;
                 match package(w, me, t, i, b.bid, s.paydown, 0.0) {
                     Some(pk) => {
-                        let hold = if d >= deadline {
-                            0
-                        } else {
-                            2 + (super::key(w, 0x7F12 ^ t as u64, d.0 as u64) < 0.5) as i32
-                        };
+                        let hold =
+                            if last { 0 } else { 2 + (super::key(w, 0x7F12 ^ t as u64, d.0 as u64) < 0.5) as i32 };
                         let bb = &mut s.bids[k];
                         bb.until = bargain::days_on(w, d, hold);
                         bb.package = Some(pk.clone());
@@ -774,14 +800,10 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
 /// need at the spot, the room and a reason to win now is believable; a
 /// sharp GM doubts more.
 pub fn believable(w: &World, club: usize, rival: usize, i: usize) -> f64 {
-    let year = w.year;
+    let year = handshake::first_year(w);
     let need = clamp(bargain::upgrade(w, rival, i) / 8.0, 0.0, 1.0);
-    let owed = w.people[i]
-        .pro
-        .as_ref()
-        .and_then(|c| c.contract.as_ref())
-        .map_or(0.0, |k| trades::left_to_pay(k, year, trades::paid_share(w, w.today)));
-    let cap = if !money::capped(year) || owed <= pro::cap_room(w, rival, year) { 1.0 } else { 0.25 };
+    let owed = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| trades::taken_on(w, k));
+    let cap = if !money::capped(year) || owed <= deals::room_for(w, rival) { 1.0 } else { 0.25 };
     let window = if w.clubs[rival].office.mode == pro::office::Mode::Rebuild { 0.3 } else { 1.0 };
     let skill = w.clubs[club].office.gm.skill;
     clamp(0.1 + 0.55 * need * cap * window - 0.15 * (skill - 10.0) / 10.0, 0.02, 0.9)
@@ -909,7 +931,7 @@ pub fn accept(w: &mut World, club: usize) -> Result<(), String> {
     eligible(w, i)?;
     league_ok(w, me, club, i, &pk, s.paydown)?;
     let d = w.today;
-    let deadline = d >= w.dates.trade_deadline.date;
+    let deadline = last_day(w);
     let next = if deadline { d } else { d.add(1) };
     let mut owners = Vec::new();
     if bargain::blockbuster(w, i, &pk.picks) {
@@ -1066,7 +1088,7 @@ pub(crate) fn pay_down(w: &mut World, me: usize, i: usize, share: f64) {
     pro::pay::book(w, i, me, cut);
 }
 
-/// What a deal does to your cap this year.
+/// What a deal does to your cap in the league year it counts for.
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct CapEffect {
     /// His cap hit today, and what of it stays with you: the bonus, the
@@ -1079,31 +1101,38 @@ pub struct CapEffect {
     pub saved: f64,
 }
 
-/// How far over the cap you'd be today if he went for nothing on your
-/// books: the bonus you keep can cost more than his pay frees.
+/// How far over the cap you'd be if he went for nothing on your books: the
+/// bonus you keep can cost more than his pay frees.
 pub fn over_cap(w: &World, i: usize, paydown: f64) -> Option<f64> {
-    let me = super::club(w).filter(|&t| money::capped(w.year) && !super::cap_lifted(w, t))?;
+    let year = handshake::first_year(w);
+    let me = super::club(w).filter(|&t| money::capped(year) && !super::cap_lifted(w, t))?;
     let c = cap_effect(w, i, &Package::default(), paydown);
-    Some(-c.saved - pro::cap_room(w, me, w.year)).filter(|&x| x > 1.0)
+    Some(-c.saved - deals::room_for(w, me)).filter(|&x| x > 1.0)
 }
 
 pub fn cap_effect(w: &World, i: usize, pk: &Package, paydown: f64) -> CapEffect {
-    let year = w.year;
-    let share = trades::paid_share(w, w.today);
+    let year = handshake::first_year(w);
     let deal = |j: usize| w.people[j].pro.as_ref().and_then(|c| c.contract.as_ref());
     let Some(k) = deal(i) else { return CapEffect::default() };
     let hit = k.cap_hit(year);
-    let paid = trades::paid_so_far(k, year, share);
+    let (kept, paid) = stays_here(w, k);
     let paydown = paydown_amount(w, i, paydown);
-    let dead = bargain::kept_now(w, i) + paid + paydown;
-    let back = pk
-        .back
-        .iter()
-        .filter_map(|&id| super::index_of(w, id))
-        .filter_map(deal)
-        .map(|k| trades::left_to_pay(k, year, share))
-        .sum();
+    let dead = kept + paid + paydown;
+    let back =
+        pk.back.iter().filter_map(|&id| super::index_of(w, id)).filter_map(deal).map(|k| trades::taken_on(w, k)).sum();
     CapEffect { hit, dead, paydown, back, saved: hit - dead - back }
+}
+
+/// What of a man's deal stays on his old club's cap in the league year a
+/// trade today counts for: the bonus, and the checks he has had.
+fn stays_here(w: &World, k: &money::Contract) -> (f64, f64) {
+    let c = trades::trade_cost(w, k, w.today);
+    let year = handshake::first_year(w);
+    if year > w.year {
+        return (c.seller_next, 0.0);
+    }
+    let june1 = pro::after_june1(w, w.today);
+    (trades::kept_bonus(k, year, june1).0, trades::paid_so_far(k, year, trades::paid_share(w, w.today)))
 }
 
 fn proposal(club: usize, id: u32, pk: &Package) -> Proposal {
@@ -1125,6 +1154,25 @@ fn complete(w: &mut World, d: Date) {
     }
     let p = proposal(c.club, id, &c.package);
     c.cap = Some(cap_effect(w, i, &c.package, s.paydown));
+    if let Some(day) = handshake::official(w) {
+        let h = handshake::Handshake {
+            paydown: Some((id, s.paydown)).filter(|x| x.1 > 0.0),
+            cond: c.package.cond.map(|(pk, cond)| (pk, cond, id)),
+            ext: c.ext.map(|o| (id, o)),
+            examined: true,
+            ..handshake::between(w, me, p)
+        };
+        handshake::agree(w, h);
+        c.result = Some(AGREED.into());
+        let text = format!(
+            "The trade is agreed: {} to the {}. It becomes official on {}.",
+            w.people[i].name,
+            w.nfl[c.club].name,
+            crate::calendar::date_words(day)
+        );
+        shut(w, d, s, c, text);
+        return;
+    }
     pay_down(w, me, i, s.paydown);
     deals::execute(w, me, &p);
     if let Some((pk, cond)) = c.package.cond {
@@ -1140,8 +1188,18 @@ fn complete(w: &mut World, d: Date) {
     if let Some(o) = c.ext {
         market::extend(w, i, &o, d);
     }
-    c.result = Some("Done".into());
+    c.result = Some(DONE.into());
     let text = format!("The trade is done: {} to the {}.", w.people[i].name, w.nfl[c.club].name);
+    shut(w, d, s, c, text);
+}
+
+/// How a closing that worked ends: on the books, or agreed for the new
+/// league year.
+pub const DONE: &str = "Done";
+pub const AGREED: &str = "Agreed";
+
+/// Closes the shop on the trade that came of it.
+fn shut(w: &mut World, d: Date, mut s: Shop, c: Closing, text: String) {
     line(&mut s, d, Some(c.club), false, text);
     for b in s.bids.iter_mut().filter(|b| matches!(b.state, State::Offer | State::Waiting)) {
         b.state = State::Lapsed;
@@ -1180,16 +1238,14 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
     if w.people[i].pro.as_ref().and_then(|c| c.team) != Some(me) {
         return Err("He isn't yours to trade.".into());
     }
-    let year = w.year;
-    let june1 = pro::after_june1(w, w.today);
+    let year = handshake::first_year(w);
     let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).ok_or("He has no contract.")?;
     let hit = k.cap_hit(year);
-    let kept = trades::kept_bonus(k, year, june1).0;
-    let share = trades::paid_share(w, w.today);
-    let paid = trades::paid_so_far(k, year, share);
+    let owes = trades::taken_on(w, k);
+    let (kept, paid) = stays_here(w, k);
     let mine = deals::picks_of(w, me);
     let mut out = Vec::new();
-    for t in crate::world::franchise::active_teams_in(w, year) {
+    for t in crate::world::franchise::active_teams_in(w, w.year) {
         if t == me || deals::waives_not(w, i, me, t) {
             continue;
         }
@@ -1199,18 +1255,18 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
         let add = |need: f64, kind: &str, paydown: f64, back: Option<(u32, f64, f64, f64)>, out: &mut Vec<Dump>| {
             let pd = paydown_amount(w, i, paydown);
             // Their deal back leaves its bonus on their cap (b.3).
-            let owed = trades::left_to_pay(k, year, share) - pd - back.map_or(0.0, |b| b.2 - b.3);
-            if money::capped(year) && owed > pro::cap_room(w, t, year) {
+            let owed = owes - pd - back.map_or(0.0, |b| b.2 - b.3);
+            if money::capped(year) && owed > deals::room_for(w, t) {
                 return;
             }
             // Your own cap after it, as the league reads it: his pay to
             // come leaves, the bonus you keep and the pay-down stay, a deal
             // back arrives.
-            let mine_after = -(trades::left_to_pay(k, year, share) + k.year(year).map_or(0.0, |x| x.proration))
-                + kept
-                + pd
-                + back.map_or(0.0, |b| b.2);
-            if money::capped(year) && mine_after > pro::cap_room(w, me, year) + 1.0 {
+            let mine_after =
+                -(owes + k.year(year).map_or(0.0, |x| x.proration)) + kept + pd + back.map_or(0.0, |b| b.2);
+            // A trade that waits can go over: you have until then to make room.
+            let waits = handshake::official(w).is_some();
+            if money::capped(year) && !waits && mine_after > pro::cap_room(w, me, year) + 1.0 {
                 return;
             }
             let (picks, cost) = if need <= 0.0 {
@@ -1255,7 +1311,7 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
             let gain = -theirs + yours.min(0.0);
             if best.is_none_or(|b| gain > b.3) {
                 let kj = w.people[j].pro.as_ref().unwrap().contract.as_ref().unwrap();
-                best = Some((w.people[j].player.id, yours, trades::left_to_pay(kj, year, share), gain));
+                best = Some((w.people[j].player.id, yours, trades::taken_on(w, kj), gain));
             }
         }
         if let Some((bid, yours, his_pay, _)) = best
@@ -1264,8 +1320,7 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
             let theirs = trades::parting_price(w, t, me, j);
             let kj = w.people[j].pro.as_ref().and_then(|c| c.contract.as_ref());
             let yours = trades::read_by(w, me, yours);
-            let net =
-                kj.map_or(0.0, |kj| trades::kept_bonus(kj, year, june1).0 - kj.year(year).map_or(0.0, |x| x.proration));
+            let net = kj.map_or(0.0, |kj| stays_here(w, kj).0 - kj.year(year).map_or(0.0, |x| x.proration));
             add(need + theirs, "swap", 0.0, Some((bid, yours, his_pay, net)), &mut opts);
         }
         if let Some(b) = opts.into_iter().min_by(|a, b| {
@@ -1313,18 +1368,17 @@ pub fn dump(w: &mut World, id: u32, club: usize) -> Result<String, String> {
         get: Side { players: o.back.into_iter().collect(), picks: vec![] },
         conditional: None,
     };
-    if p.get.players.is_empty() && p.get.picks.is_empty() {
-        // A pure salary dump: a seventh-round pick swap is how the league
-        // books it (real: "for a conditional seventh" or nothing at all).
-        let at = super::indices(w, &p.give.players);
-        if !deals::window_open(w) {
-            return Err("Trades are closed until the new league year.".into());
-        }
-        let _ = at;
-    }
+    // A pure salary dump: a seventh-round pick swap is how the league books
+    // it (real: "for a conditional seventh" or nothing at all).
+    eligible(w, i)?;
     if !p.get.players.is_empty() {
         let at = super::indices(w, &[&p.give.players[..], &p.get.players[..]].concat());
         deals::check_paid(w, me, &p, &at, Some((i, o.paydown)))?;
+    }
+    if handshake::official(w).is_some() {
+        let paydown = Some((id, o.paydown)).filter(|x| x.1 > 0.0);
+        let h = handshake::between(w, me, p);
+        return Ok(deals::make(w, handshake::Handshake { paydown, ..h }));
     }
     pay_down(w, me, i, o.paydown);
     if p.get.players.is_empty() && p.get.picks.is_empty() {
@@ -1361,6 +1415,7 @@ pub fn dump(w: &mut World, id: u32, club: usize) -> Result<String, String> {
             picks: vec![],
             change: None,
             text: text.clone(),
+            agreed: None,
         });
         w.front_office.trades.made.push((d, text.clone()));
         super::note(w, text.clone(), Some(id));
@@ -1478,6 +1533,7 @@ pub fn night_accept(w: &mut World, id: u32, club: usize) -> Result<String, Strin
         picks: vec![],
         change: None,
         text: text.clone(),
+        agreed: None,
     });
     w.front_office.trades.made.push((d, text.clone()));
     super::note(w, text.clone(), Some(id));

@@ -2419,6 +2419,7 @@ pub(crate) fn commit_picks(w: &mut World, run: &mut DraftRun) {
             picks,
             change: None,
             text: text.clone(),
+            agreed: None,
         });
         let my = w.market.year_mut(draft_year);
         my.draft_trades += 1;

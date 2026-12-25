@@ -1237,12 +1237,15 @@ fn up_front(w: &World, t: usize, apy: f64, years: u32, committed: f64, start: i3
 /// the first-year hit, and everything else a club did in the week between
 /// the handshake and the signature didn't see it at all.
 pub(crate) fn agreed(w: &World, t: usize, year: i32) -> f64 {
-    let mut hits = w.market.pending.iter().filter(|p| p.offer.team == t).map(|p| agreed_hit(w, p, year)).peekable();
-    if hits.peek().is_none() {
+    let mut hits: Vec<f64> =
+        w.market.pending.iter().filter(|p| p.offer.team == t).map(|p| agreed_hit(w, p, year)).collect();
+    // The trades it has shaken hands on, both ways.
+    let (gone, inn, kept) = super::handshake::books(w, t, year).unwrap_or_default();
+    if hits.is_empty() && inn.is_empty() && gone.is_empty() {
         return 0.0;
     }
-    let hits: Vec<f64> = hits.collect();
-    super::payroll_after(w, t, year, &[], &hits) - payroll(w, t, year)
+    hits.extend(inn);
+    super::payroll_after(w, t, year, &gone, &hits) + kept - payroll(w, t, year)
 }
 
 /// An agreed deal's cap hit in a league year, written as the club will
@@ -1284,13 +1287,17 @@ pub(crate) fn draft_room(w: &World, d: Date) -> usize {
 /// a club sees whom it has just won, as a real front office does.
 fn ahead(w: &World, t: usize, i: usize, view: f64) -> usize {
     let pos = w.people[i].player.position;
-    let here =
-        w.clubs[t].depth.get(pos.index()).map_or(0, |d| d.iter().filter(|&&j| j != i && grade(w, t, j) > view).count());
+    let leaving = |j: usize| super::handshake::spoken(w, w.people[j].player.id);
+    let here = w.clubs[t]
+        .depth
+        .get(pos.index())
+        .map_or(0, |d| d.iter().filter(|&&j| j != i && !leaving(j) && grade(w, t, j) > view).count());
     here + coming(w, t, i).filter(|&j| grade(w, t, j) > view).count()
 }
 
 /// The men at man `i`'s position who have agreed to come to club `t` and
-/// haven't signed yet.
+/// haven't signed yet, and those coming in a trade that waits for the league
+/// year.
 fn coming(w: &World, t: usize, i: usize) -> impl Iterator<Item = usize> + '_ {
     let pos = w.people[i].player.position;
     w.market
@@ -1298,6 +1305,7 @@ fn coming(w: &World, t: usize, i: usize) -> impl Iterator<Item = usize> + '_ {
         .iter()
         .filter(move |p| p.offer.team == t && p.person != i && w.people[p.person].player.position == pos)
         .map(|p| p.person)
+        .chain(super::handshake::coming(w, t, pos).filter(move |&j| j != i))
 }
 
 /// The starting jobs at man `i`'s position club `t` has promised this league
@@ -2461,6 +2469,7 @@ pub(crate) fn extendable(w: &World, i: usize, d: Date, asked: bool) -> bool {
     let (Some(t), Some(k)) = (c.team, c.contract.as_ref()) else { return false };
     if !c.held()
         || k.team != t
+        || super::handshake::spoken(w, w.people[i].player.id)
         || matches!(k.kind, money::Kind::Minimum | money::Kind::Future | money::Kind::PracticeSquad)
     {
         return false;
@@ -2931,7 +2940,8 @@ fn restructurable(
                 spring && y.base > money::minimum(year, 4) * 3.0 && grade(w, t, i) >= 74.0 && !word.contains_key(&i);
             let any = !spring && y.base > money::minimum(year, 4) * 2.0;
             let spreads = k.last_year() > year || voids > 0;
-            (k.team == t && spreads && (core || any)).then_some((i, y.base))
+            let leaving = super::handshake::spoken(w, w.people[i].player.id);
+            (k.team == t && !leaving && spreads && (core || any)).then_some((i, y.base))
         })
         .collect();
     core.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -3179,6 +3189,10 @@ fn casualties(
             if k.team != t || w.clubs[t].office.owner.pet == Some(i) || kept.contains(&i) {
                 return None;
             }
+            // He is on his way to another club.
+            if super::handshake::spoken(w, w.people[i].player.id) {
+                return None;
+            }
             // A deal signed this league year stays before it opens: a team
             // doesn't guarantee a player money in February to cut him in
             // March (real; it restructures or cuts someone else).
@@ -3256,7 +3270,9 @@ pub(crate) fn plan_cuts(
         .filter_map(|(&i, &said)| {
             let c = w.people[i].pro.as_ref()?;
             let k = c.contract.as_ref()?;
-            if k.team != t || c.team != Some(t) || w.clubs[t].office.owner.pet == Some(i) || k.signed >= year {
+            let leaving = super::handshake::spoken(w, w.people[i].player.id);
+            let pet = w.clubs[t].office.owner.pet == Some(i);
+            if k.team != t || c.team != Some(t) || pet || leaving || k.signed >= year {
                 return None;
             }
             let save = if_cut(w, i, d, split)?.saves;
@@ -4071,6 +4087,9 @@ pub struct Market {
     pub pending: Vec<Pending>,
     pub sheets: Vec<Sheet>,
     pub picks: super::trades::PickBook,
+    /// Trades agreed after the deadline that wait for the new league year.
+    #[serde(default)]
+    pub handshakes: Vec<super::handshake::Handshake>,
     /// Last season's totals read by position (player id → rating scale).
     pub totals: std::collections::HashMap<u32, f64>,
     pub years: Vec<MarketYear>,
