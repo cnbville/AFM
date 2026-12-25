@@ -299,12 +299,9 @@ fn a_day_of_commitments_names_the_men_your_date_brought() {
     crate::lane_core::mail::after_days(&mut w);
     let mails = &w.career.as_ref().unwrap().desk.mails;
     let m = mails.iter().find(|m| m.subject.starts_with("Commitments:")).expect("the day's letter");
-    assert_eq!(m.table[0].last().unwrap(), "Your date", "{:?}", m.table);
-    let cell = |id: u32| {
-        let r = m.table.iter().find(|r| r[0].contains(&id.to_string())).expect("his row");
-        r.last().unwrap().clone()
-    };
-    assert!(cell(dated).ends_with("pressed"), "{}", cell(dated));
-    assert_eq!(cell(free), "\u{2013}", "no date, nothing to say");
+    let at = m.table[0].iter().position(|h| h == "Why us").unwrap();
+    let why = |id: u32| m.table.iter().find(|r| r[0].contains(&id.to_string())).expect("his row")[at].clone();
+    assert!(why(dated).starts_with("Your date of ") && why(dated).contains(" pushed him. "), "{}", why(dated));
+    assert!(!why(free).contains("our date"), "no date, nothing to say: {}", why(free));
     assert!(m.body.iter().any(|b| b.starts_with("One of them said yes because your date was running")), "{:?}", m.body);
 }

@@ -358,11 +358,13 @@ fn passed_list(pen: &mut Pen, pi: usize, d: Date, list: &[(usize, &Deadline)]) {
     pen.out.push(m);
 }
 
-/// The next open recruits at his position on your board, in its order. A
-/// man who just let your date pass is not one of them.
+/// The next recruits at his position on your board, in its order: the ones
+/// nobody has yet, then the ones committed elsewhere. A man who just let
+/// your date pass is not one of them.
 fn next_men(w: &World, pi: usize, k: usize) -> Vec<String> {
     let him = &w.people[k];
-    w.front_office
+    let mut next: Vec<(bool, String)> = w
+        .front_office
         .college
         .board
         .iter()
@@ -381,11 +383,12 @@ fn next_men(w: &World, pi: usize, k: usize) -> Vec<String> {
                     Some(c) => format!("committed to {}, {has}", w.program_name(c.0)),
                     None => has.to_string(),
                 };
-                format!("{} ({where_})", links::player(t.id, &p.name))
+                (p.cal.commit.is_some(), format!("{} ({where_})", links::player(t.id, &p.name)))
             })
         })
-        .take(NEXT)
-        .collect()
+        .collect();
+    next.sort_by_key(|x| x.0);
+    next.into_iter().take(NEXT).map(|x| x.1).collect()
 }
 
 /// The days other schools gave your targets, as you heard them that
@@ -492,12 +495,16 @@ pub(super) fn yes_line(w: &World, id: u32, pi: usize, d: Date) -> Option<String>
     Some(yours::yes_line(w, x))
 }
 
-/// The same as a cell of the letter that lists a day's commitments, and
-/// whether your day pressed him into it.
-pub(super) fn yes_cell(w: &World, id: u32, pi: usize, d: Date) -> Option<(String, bool)> {
+/// The same as the first of his reasons in the letter that lists a day's
+/// commitments, and whether your day pressed him into it.
+pub(super) fn yes_reason(w: &World, id: u32, pi: usize, d: Date) -> Option<(String, bool)> {
     let x = last_on(w, id, pi).filter(|x| x.state == State::Yes(d))?;
-    let pressed = x.was_pressed();
-    Some((format!("{}, {}", short_text(x.by), if pressed { "pressed" } else { "ready" }), pressed))
+    let day = date_words(x.by);
+    Some(if x.was_pressed() {
+        (format!("Your date of {day} pushed him"), true)
+    } else {
+        (format!("He was ready by your date of {day}"), false)
+    })
 }
 
 /// The line on the days that ran when he chose another school: the one its

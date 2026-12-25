@@ -1289,37 +1289,34 @@ fn commit_list(pen: &Pen, pi: usize, d: Date, tag: &str, list: &[(usize, bool)])
         "They are verbals: nothing is binding until they sign, so the staff keeps recruiting them like they haven't."
             .into(),
     ];
-    // The men who answered a day of yours have a column of their own, and
-    // the ones it pressed a word on what that means.
-    let dated: Vec<_> = list.iter().map(|&(k, _)| dates::yes_cell(w, w.people[k].player.id, pi, d)).collect();
-    let any = dated.iter().any(Option::is_some);
+    // The men who answered a day of yours have it first among their
+    // reasons, and the ones it pressed a word on what that means.
+    let dated: Vec<_> = list.iter().map(|&(k, _)| dates::yes_reason(w, w.people[k].player.id, pi, d)).collect();
     match dated.iter().flatten().filter(|x| x.1).count() {
         0 => {}
         p => m.body.insert(1, pressed_words(p)),
     }
-    let mut head = vec!["Player", "Pos", "Stars", "Hometown", "High school", "Why us", "Turned down"];
-    if any {
-        head.push("Your date");
-    }
-    m.table = vec![head.iter().map(|x| x.to_string()).collect()];
+    m.table = vec![
+        ["Player", "Pos", "Stars", "Hometown", "High school", "Why us", "Turned down"]
+            .iter()
+            .map(|x| x.to_string())
+            .collect(),
+    ];
     for (&(k, walk), dated) in list.iter().zip(dated) {
         let p = &w.people[k];
-        let why = lane_help::pick_why(w, k, pi, None);
+        let mut why: Vec<String> = dated.into_iter().map(|x| x.0).collect();
+        why.extend(lane_help::pick_why(w, k, pi, None));
         let others = turned_down(w, pi, k);
         let dash = || "\u{2013}".to_string();
-        let mut row = vec![
+        m.table.push(vec![
             format!("{}{}", links::player(p.player.id, &p.name), if walk { " (walk-on)" } else { "" }),
             p.player.position.name().into(),
             if p.stars > 0 { format!("{}★", p.stars) } else { dash() },
             views::hometown(w, p),
             links::team(w, TeamRef::HighSchool(p.hs)),
-            if why.is_empty() { dash() } else { why.join(" ") },
+            if why.is_empty() { dash() } else { format!("{}.", why.join(". ")) },
             if others.is_empty() { dash() } else { others.join(", ") },
-        ];
-        if any {
-            row.push(dated.map_or_else(dash, |x| x.0));
-        }
-        m.table.push(row);
+        ]);
     }
     m.ids = list.iter().map(|&(k, _)| w.people[k].player.id).collect();
     m.count = n as u32;
