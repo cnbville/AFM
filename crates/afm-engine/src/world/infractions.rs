@@ -59,6 +59,7 @@ pub mod league;
 pub mod office;
 pub mod refused;
 pub mod school_seat;
+pub mod sitting;
 pub mod suspension;
 pub mod yours;
 

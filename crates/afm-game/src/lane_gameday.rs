@@ -553,6 +553,8 @@ fn hub(w: &World) -> Value {
     json!({
         "has_game": true,
         "job": w.game_job().map(|j| json!({ "offense": j.offense, "defense": j.defense, "covers": w.your_controls() })),
+        // Suspended that day: who has it, and when you are back.
+        "sits": crate::lane_compliance::sits::on_game(w, n.date),
         "today": today,
         "date": views::date_text(n.date),
         "in": w.today.days_to(n.date),

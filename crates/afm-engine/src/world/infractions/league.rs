@@ -187,8 +187,13 @@ pub(super) fn waiting(w: &mut World) {
     w.infractions.league = Some(w.infractions.leads.len() as u32);
 }
 
+/// The last day the league can take a break up.
+pub fn last_day(a: &Act) -> Date {
+    a.through.unwrap_or(super::knowers::when(a)).add(365 * LIMIT_YEARS)
+}
+
 fn in_time(a: &Act, today: Date) -> bool {
-    a.through.unwrap_or(super::knowers::when(a)).add(365 * LIMIT_YEARS) >= today
+    last_day(a) >= today
 }
 
 /// The `n`th lead, when it is about a club: most start a case.
@@ -548,7 +553,7 @@ fn pay(w: &mut World, t: usize, dollars: f64) {
 }
 
 /// The next draft not yet held.
-pub(super) fn next_draft(w: &World) -> i32 {
+pub fn next_draft(w: &World) -> i32 {
     let (y, m, _) = w.today.parts();
     if m < 4 { y } else { y + 1 }
 }
@@ -702,7 +707,7 @@ pub(crate) fn conduct(w: &mut World, i: usize, what: &str, opened: Date, games: 
 
 // --- Words and news ------------------------------------------------------------------------
 
-pub(crate) fn round_words(r: u32) -> &'static str {
+pub fn round_words(r: u32) -> &'static str {
     ["first-round", "second-round", "third-round", "fourth-round", "fifth-round", "sixth-round", "seventh-round"]
         .get(r.saturating_sub(1) as usize)
         .copied()
