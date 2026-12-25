@@ -1712,6 +1712,10 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     let kick_play = matches!(r.kind, PlayType::Punt | PlayType::Kickoff | PlayType::FieldGoal | PlayType::ExtraPoint);
     let offense =
         matches!(pos, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL);
+    // He snapped the kick, whatever he is listed at (`PlayRecord::snapper`):
+    // where nobody is listed as a long snapper, as at most high schools, a
+    // lineman does it, and his snap decides the kick as much.
+    let snapped = r.snapper == Some(me);
     // In on the tackle, a miss, or in the fight on the carrier whoever
     // finished it (`PlayRecord::fought`): the fight reads his Tackling and
     // Lower Body Strength (`game::sim`, `fight_tick`).
@@ -1728,9 +1732,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     // carrier got past him the engine reads it only on some of those snaps,
     // so the record, not the frames, says when it shows.
     let motor = r.motor.contains(&me);
-    // A block of his the man shed: he was beaten, and the engine weighed his
-    // Discipline then (whether he grabs, `Sim`'s beaten blocker).
-    let beaten = r.blocks.iter().chain(&r.help).any(|b| b.0 == me && !b.3);
+    // Beaten on a block (`PlayRecord::beaten`): the engine weighed his
+    // Discipline then, whether he grabs or lets the man go (`game::sim`,
+    // `update_blocks`). The block's own row can't say it: it reads lost
+    // when it ended while he was only losing it, as most do when the ball
+    // leaves.
+    let beaten = r.beaten.contains(&me);
     // Every block, run or pass, either side of it: the fit and the fight
     // read his lower body, hands, balance and strength (`game::sim`,
     // `block_base`, `shed_power`), and his feet getting there and staying on
@@ -1870,9 +1877,10 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // (`game::sim`, `block_base`, `FEET_*`; `scrimmage`, `protect_eyes`,
         // `hot_men`, `KNOW_HOT`).
         Role::PassPro => {
-            let mut v = vec![PassBlocking, Footwork, HandUse, LowerBody, Balance, Agility, Acceleration];
-            // His bend against the arc, his anchor against the bull rush and
-            // his upper body in the hand fight count only where a rusher's
+            let mut v = vec![PassBlocking, Footwork, HandUse, Agility, Acceleration];
+            // His bend against the arc, his anchor and the base under it
+            // (his lower body and balance) against the bull rush and his
+            // upper body in the hand fight count only where a rusher's
             // move was weighed against his block (`game::sim`,
             // `block_base`): every move when a rusher took him on
             // (`pick_move`), the move in play when he helped
@@ -1884,7 +1892,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 v.push(Flexibility);
             }
             if weighed(Move::Power) {
-                v.push(Anchor);
+                v.extend([Anchor, LowerBody, Balance]);
             }
             if weighed(Move::Finesse) {
                 v.push(Strength);
@@ -1991,10 +1999,8 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             v.extend([PlayRecognition, Agility, Acceleration, LowerBody, Balance, HandUse, BlockShedding]);
             v.extend([FinesseRush, PowerRush, Pursuit]);
             if db_or_lb {
-                // A blitzer a back picks up plays off him with his body, and
-                // he still sees the throw and breaks on it as the zone man
-                // he would have been (`ball_cover`).
-                v.extend([Strength, Traffic, FootballIq, ZoneCoverage]);
+                // A blitzer a back picks up plays off him with his body.
+                v.extend([Strength, Traffic, FootballIq]);
             }
             // A man doubled holds his ground (`anchor`), a blitzing back or
             // linebacker as much as a lineman.
@@ -2206,7 +2212,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // there himself. On any kick he covers like any man: his feet where
         // he broke down on the returner (half his Agility, `pursue_cap`) and
         // his chase from behind.
-        Role::Away if pos == Position::LS && kick_play => {
+        Role::Away if snapped => {
             let mut v = vec![LongSnapping];
             if r.kind == PlayType::Punt {
                 v.extend([Speed, Acceleration, Agility, PlayRecognition]);
@@ -2263,7 +2269,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             v
         }
     };
-    if pos == Position::LS && kick_play && role == Role::Coverage {
+    if snapped && role != Role::Away {
         list.insert(0, LongSnapping);
     }
     // Running flat out, his speed shows whatever his job.

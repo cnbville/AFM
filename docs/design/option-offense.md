@@ -138,7 +138,7 @@ The code is `crates/afm-engine/src/world/option_staff.rs`. How it works is in `d
 
 By this table the FBS had 3 other option teams in 1996, 5 from 1998 to 2000, 2 in 2004, none in 2006, 1 in 2008, 3 from 2014 to 2018, 1 from 2019 to 2021 and none since: about 2 a season. Rice's shotgun option since 2024 is not counted.
 
-**Who the academies hired.** Of their 16 head coaches hired since 1979, 12 ran the option. Other schools hold it against a coach: BYU's offer to Navy's Ken Niumatalolo in 2015 reportedly [came with strings](https://www.deseret.com/2015/12/18/20579101/navy-s-ken-niumatalolo-was-offered-byu-job-but-with-stipulations-sources-say), and in 2018 he [walked away from Arizona](https://footballscoop.com/news/update-at-arizona-where-a-familiar-name-returns) after its quarterback spoke out against the offense.
+**Who the academies hired.** Of their 16 head coaches hired since 1981, 12 ran the option there. Navy's Gary Tranquill (1982) and George Chaump (1990) and Army's Todd Berry (2000) and Bobby Ross (2004) didn't; Navy's Elliot Uzelac (1987) [ran the wishbone](https://www.washingtonpost.com/archive/sports/1989/12/12/naval-academy-dismisses-football-coach-uzelac/fa4094a7-f6d2-45f8-b06c-a0a84a53c576/). Other schools hold it against a coach: BYU's offer to Navy's Ken Niumatalolo in 2015 reportedly [came with strings](https://www.deseret.com/2015/12/18/20579101/navy-s-ken-niumatalolo-was-offered-byu-job-but-with-stipulations-sources-say), and in 2018 he [walked away from Arizona](https://footballscoop.com/news/update-at-arizona-where-a-familiar-name-returns) after its quarterback spoke out against the offense.
 
 **Who keeps it when the head coach goes.** The other schools in the table changed head coaches 22 times from 1997 to 2025 (their coaching lists on Wikipedia). After the 15 who left on their own, for another job or into retirement, 8 schools kept the option: Nebraska in 1998, Georgia Southern in 2002, 2014 and 2016, The Citadel in 2014 and 2016, Cal Poly in 2009 and Harding in 2017. Ohio, Rice, Georgia Tech, Wofford, Western Kentucky, Cal Poly in 2020 and Carson-Newman dropped it. After the 7 who were let go, only Georgia Southern in 2018 kept it.
 
@@ -171,22 +171,36 @@ The depth chart follows the offense: three backs and two receivers start, with a
 
 The quarterback who fits it reads, handles the ball and runs. The slot receiver and the tight end hardly count, because the slotbacks have their places.
 
-**Measured on small worlds (2026-12-25).** Three worlds of 30 years each with these sizes, seeds 863, 877 and 881 (`academy_check option build <seed> 30 0.01`), 1996 to 2025, beside real life. They were played before the last two rules, that an academy doesn't go after a rival's head coach and keeps the option while its coordinator's job is open.
+**Measured on small worlds (2026-12-25).** Three worlds of 30 years each on the merged code, seeds 863, 877 and 881 (`academy_check option build <seed> 30 0.01`), 1996 to 2025, beside real life. The middle column is the same three seeds before the last two rules: an academy doesn't go after a rival's head coach, and it keeps the option while its coordinator's job is open.
 
-| | Worlds | Real |
-|---|---|---|
-| New academy head coaches who come from the option | 23 of 30 (77%) | 12 of 16 (75%) |
-| Academy seasons on the option | 251 of 270 (93%) | 81 of 90 (90%) |
-| Academies that change head coaches in a year | 12% | 12% |
-| Other FBS schools that run it, a season | 1.2 (0 to 5) | 2.0 (0 to 5) |
-| Those schools that drop it in a year | 18% | 13% |
-| FBS schools that take it up, a year | 0.13 | 0.17 |
-| Kept after the head coach left on his own, every level | 16 of 30 | 8 of 15 |
-| Kept after he was let go, every level | 0 of 29 | 1 of 7 |
+| | Merged code | Before the last two rules | Real |
+|---|---|---|---|
+| Academy seasons on the option | 240 of 270 (89%) | 251 of 270 (93%) | 82 of 90 (91%) |
+| New academy head coaches who ran it there | 27 of 37 (73%) | 24 of 28 (86%) | 12 of 16 (75%) |
+| New academy head coaches who had led a rival academy | 0 of 40 | 3 of 30 | 0 of 16 |
+| Academies that change head coaches in a year | 15% | 12% | 12% |
+| Other FBS schools that run it, a season | 1.4 (0 to 4) | 1.2 (0 to 5) | 2.0 (0 to 5) |
+| Those schools that drop it in a year | 17% | 18% | 13% |
+| FBS schools that take it up, a year | 0.17 | 0.13 | 0.17 |
+| Schools below the FBS that run it, a season | 2.0 | 2.2 | 4.4 or more |
+| Those schools that drop it in a year | 13% | 15% | 8% |
 
-- Three of the 30 had led another academy. None of the real 16 had, so the new rule stops it.
-- The other schools follow their coaches. Four got the option through a coordinator and lost it within two years, when he or the head coach left. The other 16 stays last 6.6 years on average. Real life's eight since 1996 last 7.6.
-- The count runs low from 2012 to 2018, 0 to 1 a season against 2 to 3 real ones. Real life had two long stays then, Georgia Tech and New Mexico. At real life's own rate, about one decade in five sees no school take it up at all, so three worlds can't tell this from luck. The sizes stay as they are.
+- Only the earlier worlds logged every search. There the other option schools kept it after 16 of 30 head coaches who left on their own (real 8 of 15) and after none of 29 who were let go (real 1 of 7).
+- An earlier version of this table set the coaches who come from the option beside the real ones who ran it at the academy. This one counts both the same way.
+
+**It thins out in the last ten years.** The six worlds together, by decade:
+
+| | 1996-2005 | 2006-2015 | 2016-2025 |
+|---|---|---|---|
+| Academy seasons on the option | 173 of 180 | 169 of 180 | 149 of 180 |
+| The same, real | 24 of 30 | 28 of 30 | 30 of 30 |
+| New academy head coaches who ran it there | 18 of 20 | 22 of 25 | 11 of 20 |
+| Schools below the FBS that run it, a season | 4.0 | 1.6 | 0.7 |
+| The same, real | 4.7 | 5.2 | 3.2 |
+
+- **Too few option coaches are left outside the academies.** Below the FBS schools drop the option almost twice as often as in real life. In the earlier worlds the other option schools let their head coach go in 9.5% of their seasons (29 of 304), the real ones in 3.6% (7 of 192), and a school that fires its coach changes the offense. After that an academy finds few names to call.
+- **An academy has no way back but a coach who already knows it.** Real ones had another: Army's Jim Young went 2-9 with his own offense in 1983 and [put the wishbone in](https://vault.si.com/vault/1984/12/10/the-cadets-have-honed-the-bone), and Stan Brock went 3-9 in 2007 and [changed to the option](https://en.wikipedia.org/wiki/2008_Army_Black_Knights_football_team). That is 2 of the 14 springs since 1982 in which an academy coach came back from a losing season with an offense of his own. No coach in the game does it.
+- Neither is built. Proposed, not confirmed: at an academy, a head coach with an offense of his own puts the option in with a chance of 1 in 7 in the spring after a losing season, and he and his staff learn it as an older save's do (`option_staff::after_load`). The firing rate below the FBS is a matter of every small school, not of the option.
 
 A fourth world with full squads and its last three seasons on the match engine (seed 883, `academy_check option build 883 3 0.05 2023`):
 
@@ -207,7 +221,7 @@ An older save (a world from before this build, seed 827) loads, and at the next 
 - He keeps it only while he uses it. At a school that runs something else that offense becomes his after 3 to 7 years.
 - Elsewhere the school says yes or no once, when he comes: yes 45% of the time at the smallest college, 10% at the biggest.
 - To its own coach the option is worth 6 points a game in the spring install, as much as a firm guideline.
-- An academy's head search gives an option coach 6 points and calls the 12 best-regarded of them, but not a man who led one of the other two academies. None of the 16 since 1979 had.
+- An academy's head search gives an option coach 6 points and calls the 12 best-regarded of them, but not a man who led one of the other two academies. None of the 16 since 1981 had.
 - Another school that runs it gives him 4 points and calls the same names when its head coach left on his own, and nothing after a firing. A school that doesn't run it takes 1.5 off him.
 - An academy's head coach from defense or special teams leaves the offense to the option's men, as Navy's did in 2023, also while his coordinator's job is open.
 - The gun came in between 2005 and 2023. A staff today plays 15% to 90% of its snaps from it, by its coach.

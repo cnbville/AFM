@@ -111,7 +111,7 @@ pub const PUNT_STEP: f64 = 2.5;
 /// (real 2025 0.062).
 pub const RET_GRAB_KICKOFF: f64 = 1.2;
 pub const RET_GRAB_PUNT: f64 = 0.6;
-pub const RET_IBB: f64 = 6.5;
+pub const RET_IBB: f64 = 10.5;
 pub const RET_PERSONAL: f64 = 0.6;
 pub const XP_ALL_OUT: f64 = 0.15;
 
@@ -2397,6 +2397,7 @@ fn kick_sim<'a>(
         clock_run: ClockRun::Normal,
         designed_run: false,
         lane: None,
+        lane_at: f64::INFINITY,
         bites: Vec::new(),
         sooner: [0.0; super::sim::MAX_AGENTS],
         triggers: Vec::new(),
