@@ -17,6 +17,7 @@ use afm_engine::player::Level;
 use afm_engine::positions::{Position, weight};
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::desk::Head;
+use afm_engine::world::prizes as won;
 use afm_engine::world::records::{Book, RECORD_STATS, STREAKS, Scope};
 use afm_engine::world::staff::deals;
 use afm_engine::world::{Stage, World};
@@ -25,7 +26,7 @@ use serde_json::{Value, json};
 use super::links::{self, Linker};
 use super::mail::{self, tidy};
 use super::textfind::{Best, has_ci, starts_ci};
-use super::{desk, people, tables};
+use super::{desk, people, prizes, tables};
 use crate::reads;
 use crate::views::{self, TeamRef};
 
@@ -148,7 +149,10 @@ pub fn dashboard(w: &World) -> Value {
             "stat_label": views::record_note(w, me),
         }));
     }
-    let last_game = w.seat_games().iter().enumerate().next_back();
+    // The last game of the job you have: a game you coached somewhere else
+    // is no news here, and its film isn't yours any more.
+    let since = w.career.as_ref().and_then(|c| c.desk.of_since.or(Some(c.started)));
+    let last_game = w.seat_games().iter().enumerate().next_back().filter(|(_, g)| since.is_none_or(|s| g.date >= s));
     if let Some((k, g)) = last_game {
         let side = usize::from(match me {
             TeamRef::College(i) | TeamRef::Nfl(i) | TeamRef::HighSchool(i) | TeamRef::Other(i) => g.teams[0] != i,
@@ -974,6 +978,9 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
             "hall": h.inducted,
         })
     });
+    // His league's, his state's and the junior colleges' awards.
+    let others: Vec<Value> =
+        won::of_player(w, id).map(|x| json!({ "year": x.year, "award": won::words(w, x) })).collect();
     let nfl_awards: Vec<Value> =
         w.nfl_book.awards.iter().filter(|a| a.2 == id).map(|a| json!({ "year": a.0, "award": a.1 })).collect();
     let stories: Vec<String> = p.notes.iter().rev().take(40).map(|s| s.to_string()).collect();
@@ -1000,6 +1007,7 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["game_logs"] = json!(logs);
     v["splits"] = json!(splits);
     v["honors"] = json!(honors);
+    v["other_awards"] = json!(others);
     v["nfl_awards"] = json!(nfl_awards);
     v["with_you"] = with_you(w, k);
     v["draft_case"] = draft_case(w, k);
@@ -1540,7 +1548,8 @@ pub fn history(w: &World, args: &Value) -> Value {
                 .values()
                 .flat_map(|h| h.awards.iter().map(|a| a.0))
                 .chain(w.nfl_book.awards.iter().map(|a| a.0))
-                .chain(w.nfl_book.coach_awards.iter().map(|a| a.0));
+                .chain(w.nfl_book.coach_awards.iter().map(|a| a.0))
+                .chain(w.prizes.won.iter().map(|x| x.year as i32));
             let asked = args.get("year").and_then(Value::as_i64).map(|y| y as i32);
             let year = views::newest_year(asked, held, w.season_shown(CalLevel::World));
             let mut v: Vec<Value> = Vec::new();
@@ -1557,6 +1566,13 @@ pub fn history(w: &World, args: &Value) -> Value {
             // The coaches' awards (minor bug B31), linked by coach index.
             for a in w.nfl_book.coach_awards.iter().filter(|a| a.0 == year) {
                 v.push(json!({ "award": a.1, "coach": true, "coachId": a.2, "name": a.3, "team": views::team_brief(w, TeamRef::Nfl(a.4)), "level": "NFL" }));
+            }
+            // The coaches' awards in college and high school, and the
+            // high school players' (`world/prizes.rs`): the whole country's,
+            // and your own league's and state's. Every league's and state's
+            // are under "By award".
+            for x in w.prizes.won.iter().filter(|x| x.year as i32 == year && (x.prize.national() || prizes::near(w, x))) {
+                v.push(prizes::row(w, x));
             }
             v.sort_by(|a, b| a["level"].as_str().cmp(&b["level"].as_str()).then(a["award"].as_str().cmp(&b["award"].as_str())));
             json!({ "year": year, "rows": v })
@@ -1918,6 +1934,7 @@ pub fn coach_page(w: &World, c: usize) -> Result<Value, String> {
     developed.sort_by_key(|x| std::cmp::Reverse(x["year"].as_i64().unwrap_or(0)));
     developed.truncate(60);
     v["tree"] = json!(tree);
+    v["awards"] = json!(prizes::coach(w, c));
     v["developed"] = json!(developed);
     v["contract"] = json!(
         deals::of(w, c)

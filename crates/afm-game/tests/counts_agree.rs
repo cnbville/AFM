@@ -171,6 +171,15 @@ fn agree(g: &mut Game) -> Truth {
     let rows = |k: &str| sd[k].as_array().map_or(0, Vec::len);
     assert_eq!(rows("due") + rows("signed") + n(&sd["walk_ons"]), cls.total(), "{when}: signing day's class rows");
     assert_eq!(rows("out"), cls.offers_out(), "{when}: signing day's targets still out");
+    // The class pages it keeps: every man who held off and every man lost
+    // has his reason.
+    for d in sd["results"].as_array().expect("the kept signing days") {
+        let today = d["signed"].as_array().unwrap().iter().filter(|r| r["today"] == true).count();
+        assert_eq!(n(&d["signed_n"]), today, "{when}: who signed that day");
+        for r in d["held"].as_array().unwrap().iter().chain(d["lost"].as_array().unwrap()) {
+            assert!(r["why"].as_str().is_some_and(|x| !x.is_empty()), "{when}: no reason on {r}");
+        }
+    }
 
     let page = ok(g, "team_page", json!({}));
     let books = &page["books"];

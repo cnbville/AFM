@@ -485,6 +485,8 @@ fn live(
                 Ask::Toss => p.staff_toss.map_or(Input::Staff, Input::Toss),
                 Ask::Challenge => Input::Challenge(p.staff_challenge),
                 Ask::Halftime => Input::Halftime(PlanChange::default()),
+                Ask::EndEarly => Input::EndEarly(p.staff_end),
+                Ask::Overnight => Input::Resume,
             },
         };
         said.push(input.clone());

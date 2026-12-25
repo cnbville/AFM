@@ -640,6 +640,21 @@ fn lines_on(
             act: None,
         });
     }
+    // The days put on a recruit's offer: yours, and the ones you know of at
+    // other schools (`docs/design/exploding-offers.md`).
+    if lv == Lv::College {
+        for x in crate::lane_frontoffice::dates::on_day(w, d) {
+            out.push(Line {
+                k: K::Rec,
+                minute: None,
+                short: x.short,
+                full: x.full,
+                sub: x.sub,
+                go: Some(json!({ "screen": "recruit_file", "label": "His file", "id": x.id })),
+                act: None,
+            });
+        }
+    }
     // Letters waiting on your answer, on the day they're due.
     if let Some(c) = &w.career {
         for m in c.desk.mails.iter().filter(|m| m.answered.is_none() && m.answer_by == Some(d) && !m.answers.is_empty())

@@ -35,7 +35,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
       - name: Compile
-        run: cargo build --release --bin urgency_check
+        run: .github/scripts/compile_tools.sh --bin urgency_check
       - name: The world, staff urgency ${{ matrix.urgency }}
         env:
           AFM_URGENCY: ${{ matrix.urgency }}

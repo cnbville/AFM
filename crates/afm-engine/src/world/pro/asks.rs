@@ -621,7 +621,7 @@ fn take_back(w: &mut World, t: usize, i: usize, d: Date) {
 /// What his agent hears when he calls every club about man `i`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Calls {
-    /// What his club wants for him, in trade points.
+    /// What his club wants for him, in picks (`trades::player_price`).
     pub ask: f64,
     /// Clubs that would start or rotate him, that he would join.
     pub want: usize,
@@ -653,7 +653,7 @@ pub fn calls(w: &World, d: Date, seller: usize, i: usize) -> Calls {
             x.no_room += 1;
             continue;
         }
-        let v = trades::player_points(w, b, i);
+        let v = trades::player_price(w, b, i);
         x.top = x.top.max(v);
         if v < x.ask {
             x.under += 1;

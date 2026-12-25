@@ -3,6 +3,7 @@
 //! assignments; the battles come out of them.
 
 use super::geom::{V2, WIDTH, v2, width};
+use super::option::Order;
 
 /// Offensive spots on one snap. Linemen are left tackle to right tackle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -217,6 +218,8 @@ pub enum Motion {
 }
 
 impl Motion {
+    /// Every motion (not `None`).
+    pub const ALL: [Motion; 5] = [Motion::Jet, Motion::Orbit, Motion::Across, Motion::Shift, Motion::Tail];
     pub fn name(self) -> &'static str {
         ["", "jet motion", "orbit motion", "motion across", "shift", "tail motion"][self as usize]
     }
@@ -270,7 +273,11 @@ impl Formation {
     }
 }
 
-pub const LOOK_COUNT: usize = 7 * 3 * SET_COUNT;
+pub const LOOK_COUNT: usize = LOOK_GROUPS.len() * 3 * SET_COUNT;
+
+/// The groups the looks run over, in `Formation::look`'s order.
+pub const LOOK_GROUPS: [Personnel; 7] =
+    [Personnel::P11, Personnel::P12, Personnel::P21, Personnel::P10, Personnel::P22, Personnel::P13, Personnel::Flex];
 
 /// Where a receiver lines up wide on a side, from the sideline in.
 fn wide_y(side: f64, ball_y: f64, from_sideline: f64) -> f64 {
@@ -1536,11 +1543,35 @@ pub struct OffCall {
     /// 16): a catch, then laterals until a man breaks free or is caught.
     #[serde(default)]
     pub laterals: bool,
+    /// Your order on an option (option offense lane OP3): the quarterback
+    /// gives, keeps or pitches it without reading anybody. None lets him
+    /// read it, as every AI staff does. Read it through `ordered`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<Order>,
 }
 
 impl OffCall {
     pub fn new(formation: Formation, kind: PlayKind, dir: f64, tempo: bool) -> OffCall {
-        OffCall { formation, kind, dir, tempo, alt: None, why: "", fake: false, hail: false, laterals: false }
+        OffCall {
+            formation,
+            kind,
+            dir,
+            tempo,
+            alt: None,
+            why: "",
+            fake: false,
+            hail: false,
+            laterals: false,
+            order: None,
+        }
+    }
+    /// The order the play can take: a check at the line to another play
+    /// leaves the old one's behind.
+    pub fn ordered(&self) -> Option<Order> {
+        match self.kind {
+            PlayKind::Run(rc) => self.order.filter(|o| super::option::orders(rc).contains(o)),
+            _ => None,
+        }
     }
     /// A throw off a run fake: the tag, or a play-action concept.
     pub fn play_action(&self) -> bool {
@@ -1571,8 +1602,27 @@ impl OffCall {
             PlayKind::Kneel => "kneel".into(),
             PlayKind::Spike => "spike".into(),
         };
-        format!("{pre}{body}")
+        let order = self.ordered().map_or(String::new(), |o| format!("ordered {}, ", o.name()));
+        format!("{pre}{order}{body}")
     }
+}
+
+/// The motion a call's words open with ("jet motion, inside zone left"),
+/// "none" without one.
+pub fn motion_in(call: &str) -> &'static str {
+    Motion::ALL.into_iter().map(Motion::name).find(|m| call.contains(&format!("{m}, "))).unwrap_or("none")
+}
+
+/// A call's words without the motion and the order in front: the play.
+pub fn play_in(call: &str) -> &str {
+    let mut c = call;
+    for m in Motion::ALL.into_iter().map(Motion::name) {
+        c = c.strip_prefix(m).and_then(|x| x.strip_prefix(", ")).unwrap_or(c);
+    }
+    for o in Order::ALL {
+        c = c.strip_prefix("ordered ").and_then(|x| x.strip_prefix(o.name())?.strip_prefix(", ")).unwrap_or(c);
+    }
+    c
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

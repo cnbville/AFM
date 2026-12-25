@@ -1230,6 +1230,12 @@ fn last_shown(p: &Person) -> Option<f64> {
     p.player.history.iter().rev().filter(|h| h.level.is_college()).find_map(|h| h.performance.get())
 }
 
+/// What his own college seasons have shown of him (None: he has never played
+/// in college).
+pub(crate) fn shown(w: &World, p: &Person) -> Option<f64> {
+    season_read(w, p).or_else(|| last_shown(p))
+}
+
 /// A college player as everyone outside his staff can read him (Cain
 /// 2026-12-12, "use what's visible"): his season as the market reads it
 /// (`season_read`); a man with no games last season by the last college
@@ -1238,11 +1244,11 @@ fn last_shown(p: &Person) -> Option<f64> {
 /// which nobody outside his staff sees; only a world with no season read
 /// anywhere (an older save's empty table) falls back to them.
 pub fn market_read(w: &World, p: &Person, u: &Unproven) -> f64 {
-    season_read(w, p).or_else(|| last_shown(p)).or_else(|| u.at(w, p)).unwrap_or(p.player.overall())
+    shown(w, p).or_else(|| u.at(w, p)).unwrap_or(p.player.overall())
 }
 
 /// [`market_read`] for one man, reading the stars table only when he has
 /// never played in college.
 pub fn market_read_one(w: &World, p: &Person) -> f64 {
-    season_read(w, p).or_else(|| last_shown(p)).unwrap_or_else(|| market_read(w, p, &Unproven::read(w)))
+    shown(w, p).unwrap_or_else(|| market_read(w, p, &Unproven::read(w)))
 }

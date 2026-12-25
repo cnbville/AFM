@@ -45,7 +45,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: national-check
-      - run: cargo build --release --bin national_check
+      - run: .github/scripts/compile_tools.sh --bin national_check
       - run: mkdir -p tools && cp target/release/national_check tools/
       - uses: actions/upload-artifact@v4
         with:

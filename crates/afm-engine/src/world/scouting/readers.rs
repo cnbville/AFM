@@ -360,11 +360,16 @@ pub fn has_analytics(w: &World, staff: Staff) -> bool {
     }
 }
 
+/// A look before its reader is known: who took it (a reader code), what
+/// kind and the day.
+pub(crate) type RawLook = (u32, Kind, crate::calendar::Date);
+
 /// The analytics staff's reads of a college player's numbers: one a
-/// season in the book, written as the season closes (SK6).
-fn numbers_looks(w: &World, staff: Staff, i: usize) -> Vec<(u32, Kind, crate::calendar::Date)> {
+/// season in the book, written as the season closes (SK6). The same at
+/// every staff that has one (`has_analytics`).
+pub(crate) fn numbers_looks(w: &World, i: usize) -> Vec<RawLook> {
     let p = &w.people[i];
-    if !has_analytics(w, staff) || !matches!(p.stage, Stage::College | Stage::Declared) {
+    if !matches!(p.stage, Stage::College | Stage::Declared) {
         return Vec::new();
     }
     w.stats
@@ -528,7 +533,7 @@ fn scout_reader(s: &scouts::Scout, group: usize, job: &str) -> Reader {
 pub fn evidence(w: &World, staff: Staff, id: u32) -> (Vec<Reader>, Vec<Evidence>, Vec<u32>) {
     let Some(i) = super::place(w, id) else { return Default::default() };
     let group = Group::of(w.people[i].player.position) as usize;
-    let mut raw: Vec<(u32, Kind, crate::calendar::Date)> = Vec::new();
+    let mut raw: Vec<RawLook> = Vec::new();
     if let Staff::Club(t) = staff
         && let Some(f) = w.clubs.get(t).and_then(|c| c.files.get(&id))
     {
@@ -548,9 +553,19 @@ pub fn evidence(w: &World, staff: Staff, id: u32) -> (Vec<Reader>, Vec<Evidence>
     raw.extend(own_roster(w, staff, i));
     // The analytics staff runs the numbers on everyone the staff is
     // looking at.
-    if !raw.is_empty() {
-        raw.extend(numbers_looks(w, staff, i));
+    if !raw.is_empty() && has_analytics(w, staff) {
+        raw.extend(numbers_looks(w, i));
     }
+    assemble(raw, |who| reader(w, staff, who, group))
+}
+
+/// A file's readers and looks, oldest first, from who took each look, with
+/// each reader's code (`reader` gives the man behind a code; a look whose
+/// man isn't there any more is left out).
+pub(crate) fn assemble(
+    mut raw: Vec<RawLook>,
+    mut reader: impl FnMut(u32) -> Option<Reader>,
+) -> (Vec<Reader>, Vec<Evidence>, Vec<u32>) {
     raw.sort_by_key(|x| x.2);
     let mut codes: Vec<u32> = Vec::new();
     let mut readers: Vec<Reader> = Vec::new();
@@ -559,7 +574,7 @@ pub fn evidence(w: &World, staff: Staff, id: u32) -> (Vec<Reader>, Vec<Evidence>
         let r = match codes.iter().position(|&c| c == who) {
             Some(r) => r,
             None => {
-                let Some(rd) = reader(w, staff, who, group) else { continue };
+                let Some(rd) = reader(who) else { continue };
                 let mut rd = rd;
                 if let Link::Scout(_) = rd.link {
                     rd.link = Link::Scout(who as u8);

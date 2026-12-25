@@ -786,6 +786,10 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
     };
     let level = team.level();
     let b = boss(w, team);
+    if super::farewell::ours(s) {
+        super::farewell::open(w, s, &b);
+        return;
+    }
     s.who.push(Who::Cast(b.r.token()));
     if super::boss_moments::ours(s) {
         super::boss_moments::open(w, s, team, &b);
@@ -1340,7 +1344,7 @@ fn settle(w: &mut World, team: Team, d: Date) {
 /// A talk he plays by his own choices, not a typed one: what he puts behind
 /// you after a good year is a yes already.
 pub fn by_picks(s: &Scene) -> bool {
-    (s.kind == Kind::BossMeeting && s.c == REWARD) || super::boss_moments::ours(s)
+    (s.kind == Kind::BossMeeting && s.c == REWARD) || super::boss_moments::ours(s) || super::farewell::ours(s)
 }
 
 fn reward_open(w: &World, s: &mut Scene, team: Team, b: &Cast) {
@@ -1548,6 +1552,10 @@ fn meeting_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     }
     let b = boss(w, team);
     s.you(&scene::your_name(w), picked.label.clone());
+    if super::farewell::ours(s) {
+        super::farewell::answer(w, s, &b, code);
+        return;
+    }
     if super::boss_moments::ours(s) {
         super::boss_moments::answer(w, s, team, &b, code);
         return;
@@ -2062,7 +2070,11 @@ fn ask(w: &mut World, s: &mut Scene, team: Team, k: AskKind) {
 /// someone is the boss (you are "you").
 fn boss_words(w: &World, s: &mut Scene, from: usize) {
     if let Some(team) = s.team.or(Team::seat(w)) {
-        s.in_words_of(crate::world::pronoun::cast(w, boss(w, team).r), from);
+        let pro = match super::farewell::coach(w, s) {
+            Some(c) => crate::world::pronoun::coach(w, c),
+            None => crate::world::pronoun::cast(w, boss(w, team).r),
+        };
+        s.in_words_of(pro, from);
     }
 }
 
@@ -2087,6 +2099,10 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     // He judges the season whether or not you come to hear it.
     if s.c == 2 {
         judge(w, team, s.b as i32);
+    }
+    if super::farewell::ours(s) {
+        super::farewell::hand(s);
+        return;
     }
     let b = boss(w, team);
     if super::boss_moments::ours(s) {

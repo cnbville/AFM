@@ -290,9 +290,10 @@ pub fn state_towns(code: &str) -> &'static [TownRow] {
 /// schools grow (a small school needs nearly every boy; a big one cuts,
 /// and loses boys to other sports and jobs), so its boys in a class go as
 /// its enrollment to this power. Proposed, not confirmed: with each state's
-/// class as before, about 28% of the boys of a 200-student school play,
+/// class as before, about 28% of the boys of a 200-student school played,
 /// 16% of a 800-student one, 12% of a 1,650-student one and 10% of a
-/// 2,700-student one, and a school averages 71 boys over four classes
+/// 2,700-student one (on the sizes before each state had its own,
+/// `school_sizes`), and a school averages 71 boys over four classes
 /// (NFHS 2024-25: 1,031,039 boys in 11-player football at 14,269 schools,
 /// 72 a school).
 pub const POOL_BEND: f64 = 0.65;
@@ -344,8 +345,13 @@ pub fn generate_state_schools(
         let j = order_rng.int(0, i as i32) as usize;
         slots.swap(i, j);
     }
-    let mut schools = Vec::with_capacity(n);
+    let mut schools: Vec<HighSchool> = Vec::with_capacity(n);
     let mut per_town: Vec<usize> = vec![0; towns.len()];
+    // Each town's real schools, for the sizes (`school_sizes`), and what is
+    // drawn for each school before its size is known: its own size, its
+    // name's draw, its money and its weight room's draw.
+    let mut real_sizes = super::school_sizes::town_sizes(&row.code, &mut order_rng);
+    let mut drawn_for: Vec<(f64, f64, f64, f64)> = Vec::with_capacity(n);
     for k in 0..n {
         let id = first_id + k;
         let real = k < row.powerhouses.len();
@@ -391,27 +397,15 @@ pub fn generate_state_schools(
         // stays so the rest of the stream does not move.
         let draw = if real { rng.chance(0.45) } else { rng.chance(0.12) };
         let private = if real { super::hs_playoffs::real_private(&row.powerhouses[k].0) } else { draw };
-        let enrollment = (match area {
+        let kind = match area {
             Area::UrbanCore | Area::Suburb => 1400.0,
             Area::SmallTown => 600.0,
             Area::Rural => 250.0,
-        } * rng.log_normal(0.5)) as u32;
-        let enrollment = if real { enrollment.max(1500) } else { enrollment.max(MIN_ENROLLMENT) };
+        } * rng.log_normal(0.5);
+        let own = if real || private { None } else { real_sizes.get_mut(town.as_str()).and_then(|v| v.pop()) };
         let national = real && NATIONAL_POWERHOUSES.iter().any(|p| name.starts_with(p));
-        let prestige = if real {
-            clamp(0.8 + 0.04 * (5 - k.min(5)) as f64 + if national { 0.08 } else { 0.0 }, 0.0, 1.0)
-        } else {
-            clamp(0.15 + 0.3 * (enrollment as f64 / 2500.0).min(1.0) + rng.normal(0.0, 0.12), 0.02, 0.72)
-        };
-        let resources = clamp(
-            0.25 * money
-                + 0.2 * (enrollment as f64 / 2500.0).min(1.0)
-                + 0.45 * prestige
-                + if private { 0.12 } else { 0.0 }
-                + rng.normal(0.0, 0.07),
-            0.02,
-            1.0,
-        );
+        let name_draw = if real { 0.0 } else { rng.normal(0.0, 0.12) };
+        drawn_for.push((own.map_or(kind, f64::from), name_draw, money, rng.normal(0.0, 0.07)));
         let name =
             if real { name } else { names::high_school_name(&town, per_town[t_idx].saturating_sub(1), private, rng) };
         // The town's household money moves the area's (2010 Census median
@@ -435,12 +429,12 @@ pub fn generate_state_schools(
             fictional_name,
             real,
             private,
-            enrollment,
+            enrollment: 0,
             classification: 0,
-            resources,
+            resources: 0.0,
             area_money: money,
             area_safety: safety,
-            prestige,
+            prestige: 0.0,
             national,
             coach: None,
             oc: None,
@@ -448,11 +442,37 @@ pub fn generate_state_schools(
             roster: Vec::new(),
             seasons: Vec::new(),
             state_titles: 0,
-            chain: Chain::new(prestige),
+            chain: Chain::default(),
             trainer: None,
             strength: None,
             fired_interim: None,
         });
+    }
+    // The state's real sizes, then the name and the weight room, which read
+    // them.
+    let sizes = {
+        let rough: Vec<super::school_sizes::Rough> = schools
+            .iter()
+            .zip(&drawn_for)
+            .map(|(s, d)| super::school_sizes::Rough { name: &s.name, real: s.real, private: s.private, size: d.0 })
+            .collect();
+        super::school_sizes::fit(&row.code, &rough)
+    };
+    for (k, s) in schools.iter_mut().enumerate() {
+        let (_, name_draw, money, room_draw) = drawn_for[k];
+        s.enrollment = sizes[k];
+        let big = (s.enrollment as f64 / 2500.0).min(1.0);
+        s.prestige = if s.real {
+            clamp(0.8 + 0.04 * (5 - k.min(5)) as f64 + if s.national { 0.08 } else { 0.0 }, 0.0, 1.0)
+        } else {
+            clamp(0.15 + 0.3 * big + name_draw, 0.02, 0.72)
+        };
+        s.resources = clamp(
+            0.25 * money + 0.2 * big + 0.45 * s.prestige + if s.private { 0.12 } else { 0.0 } + room_draw,
+            0.02,
+            1.0,
+        );
+        s.chain = Chain::new(s.prestige);
     }
     // Classifications by enrollment, biggest first, as in most states.
     let classes = row.number_of_classes.max(1) as usize;

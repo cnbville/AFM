@@ -742,7 +742,7 @@ pub(crate) fn moved(w: &mut World, id: u32) {
     }
 }
 
-fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
+pub(crate) fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
     let today = w.today;
     // The season ahead's end (another league's seat on its own calendar: a
     // CFL promise in December is for the coming season).
@@ -1071,8 +1071,31 @@ fn settle(
                 w.folk.mine.nudge(c.key(), if kept { 0.1 } else { -0.2 * cost });
             }
         }
-        PromiseTo::Coach(c) => w.folk.mine.nudge(super::coach_key(c), if kept { 0.1 } else { -0.2 }),
+        PromiseTo::Coach(c) => w.folk.mine.nudge(super::coach_key(c), if kept { 0.1 } else { -COACH_BROKEN }),
     }
+}
+
+/// What a promise you broke costs your standing with a coach.
+pub(crate) const COACH_BROKEN: f32 = 0.2;
+
+/// The kind of a typed promise a coach on your staff can hold you to: that
+/// you'll be here, or a raise or a title.
+pub(crate) fn coach_kind(kind: &str) -> Option<PromiseKind> {
+    match kind {
+        "stay" => Some(PromiseKind::Stay),
+        "contract" => Some(PromiseKind::Raise),
+        _ => None,
+    }
+}
+
+/// Whether a coach works for this team.
+pub(crate) fn on_staff_of(w: &World, c: usize, team: Team) -> bool {
+    w.coaches.get(c).and_then(|x| x.job.as_ref()).is_some_and(|j| Team::from_employer(j.employer) == team)
+}
+
+/// Whether a coach is on your staff.
+pub(crate) fn on_your_staff(w: &World, c: usize) -> bool {
+    Team::seat(w).is_some_and(|t| on_staff_of(w, c, t))
 }
 
 /// Whether a built promise holds today, as he sees it: read off its fact
@@ -1281,9 +1304,7 @@ fn still_with(w: &World, p: &Promise, team: Team) -> bool {
         PromiseTo::Player(id) => super::person(w, id).is_some_and(|i| {
             team.roster(w).contains(&i) || matches!(team, Team::College(_)) && w.people[i].stage == Stage::HighSchool
         }),
-        PromiseTo::Coach(c) => {
-            w.coaches.get(c).and_then(|x| x.job.as_ref()).is_some_and(|j| Team::from_employer(j.employer) == team)
-        }
+        PromiseTo::Coach(c) => on_staff_of(w, c, team),
         PromiseTo::Cast(..) => true,
     }
 }
@@ -3475,7 +3496,8 @@ pub(crate) fn read_kind(w: &World, i: usize, p: &super::scene::PromiseRead) -> O
         "place" => PromiseKind::Place(rank),
         "contract" => PromiseKind::Contract,
         "stay" => PromiseKind::Stay,
-        "usage" if p.usage.is_some() => PromiseKind::Usage,
+        // The team's football has to be his side of the ball's.
+        "usage" if p.usage.and_then(|u| usage_for(w, i, u)).is_some() => PromiseKind::Usage,
         // Only your NFL club, to a man in the coming draft, before it's done.
         "draft" if draft_promise_open(w, i) => PromiseKind::Draft(draft_round(&p.condition_words)),
         // Only to a man on your college or NFL team, where the room names
@@ -3483,6 +3505,12 @@ pub(crate) fn read_kind(w: &World, i: usize, p: &super::scene::PromiseRead) -> O
         "captain" if super::captain::open(w, i) => PromiseKind::Captain,
         _ => return None,
     })
+}
+
+/// A usage term as he holds you to it: the team's football takes its number
+/// from what your team has been playing (`usage::styled`).
+fn usage_for(w: &World, i: usize, u: super::usage::Usage) -> Option<super::usage::Usage> {
+    if u.what == super::usage::What::Style { super::usage::styled(w, i, &u) } else { Some(u) }
 }
 
 /// The new spot an open promise or plan of yours is about.
@@ -3550,7 +3578,7 @@ pub(crate) fn read_terms(
     };
     let mut t = Terms { by, dated: !p.by.is_empty(), cond, ahead: p.against, ..Terms::default() };
     if kind == PromiseKind::Usage {
-        t.usage = p.usage;
+        t.usage = p.usage.and_then(|u| usage_for(w, i, u));
     }
     if cond == Cond::Stat
         && let Some(st) = super::promise::Stat::of(w.people[i].player.position)

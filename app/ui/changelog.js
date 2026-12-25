@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1349", date: "25 Dec", title: "Army, Navy and Air Force run the option and 8 more",
+    notes: [
+      "When a player agrees to change positions in a talk with you, the game now remembers it, so the move never comes back as a broken promise. Ask one of your backups to try a new spot.",
+      "A yes to a new position now counts in every one-on-one, in high school, college and the NFL.",
+      "Once he agrees, you can put the move on his practice plan right from the talk.",
+      "If he says no later, or you promise him he stays, his yes is gone and you need to ask again.",
+      "The practice plan now warns you before a new position breaks a promise you made him.",
+      "Your boss now asks for a fair number of eligible players, based on your level and the size of your roster.",
+    ],
+  },
+  {
     v: "0.2.1338", date: "25 Dec", title: "Let college and high school injuries need surgery and 40 more",
     notes: [
       "Cutting an NFL veteran in season now costs what it really costs: with four seasons in the league he's owed the rest of his salary. The release window shows it before you decide.",

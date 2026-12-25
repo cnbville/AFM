@@ -382,6 +382,11 @@ impl World {
         lines.extend(super::folk::scene::due(self, d));
         let frame = self.stop_frame();
         lines.extend(self.your_days_on(d, frame.as_ref()).into_iter().map(|x| x.1));
+        // Fragments of one line: some of the days' texts are whole
+        // sentences, and the reader of this line ends it.
+        for l in &mut lines {
+            l.truncate(l.trim_end_matches('.').len());
+        }
         (!lines.is_empty()).then(|| lines.join(" · "))
     }
 
@@ -417,7 +422,8 @@ impl World {
     /// you can do at your seat. A condition is read only on its own day.
     fn your_days_on(&self, d: Date, frame: Option<&crate::training::rules::Frame>) -> Vec<(String, String)> {
         use crate::calendar::Level;
-        let Some(s) = self.seat else { return Vec::new() };
+        // Out of work there is no team to decide for.
+        let Some(s) = self.seat.filter(|_| self.seat_team().is_some()) else { return Vec::new() };
         let y = &self.dates;
         let mut v: Vec<(String, String)> = Vec::new();
         let mut add = |on: bool, name: &str, line: String| {
@@ -1516,7 +1522,9 @@ pub(crate) fn job_changed(w: &mut World) {
             super::ground::close(w);
         }
         super::scouting::jobs::left(w);
+        super::scouting::schools::left_club(w);
         super::storylines::seat_changed(w);
+        super::folk::you::job_changed(w);
     }
     // The people side keeps its own owner (`Mine.team`), so it changes
     // hands here too when only it still held the old job.
@@ -2131,11 +2139,13 @@ impl World {
         }
         // A file from when each state's boys followed its count of programs
         // draws its next classes by the boys who really play there. The boys
-        // already in school stay where they are.
+        // already in school stay where they are. One from when every state's
+        // schools were drawn at the same sizes takes the real ones too.
         if self.mix_rev < super::MIX_REV {
             for (info, real) in self.states.iter_mut().zip(super::state_share::all()) {
                 info.class_share = real.boys;
             }
+            super::school_sizes::after_load(self);
             self.mix_rev = super::MIX_REV;
         }
         super::program::admissions_after_load(self);
@@ -2145,13 +2155,18 @@ impl World {
         // back to what it is without his talent in it. A file from before
         // a frame kept its own height: the same for his inches. What he
         // weighs today and how tall he is stay.
+        // A file from when a boy lost the skills his spot doesn't use: each
+        // man gets his own back, so a safety has hands.
         if self.frame_rev < super::FRAME_REV {
-            let pounds = self.frame_rev < 1;
+            let (pounds, inches) = (self.frame_rev < 1, self.frame_rev < 2);
             for p in self.people.iter_mut() {
                 if pounds {
                     crate::athlete::frame_after_load(&mut p.player);
                 }
-                crate::athlete::frame_height_after_load(&mut p.player);
+                if inches {
+                    crate::athlete::frame_height_after_load(&mut p.player);
+                }
+                crate::athlete::skills_after_load(&mut p.player);
             }
             self.frame_rev = super::FRAME_REV;
         }
@@ -2263,6 +2278,9 @@ impl World {
         super::capital::rooms::after_load(self);
         // A file from before the support departments staffs them once.
         super::departments::ensure(self);
+        // A file with the portal open from before every staff kept its own
+        // reads of the men in it.
+        super::recruiting::portal_files::after_load(self);
         // A save from after an expansion club joined may hold agents who
         // don't know it yet.
         let clubs = self.nfl.len();
@@ -2323,6 +2341,9 @@ impl World {
         // A save past a job change from before the people side had its
         // hook: what it still held of the job you left goes (`folk::job`).
         super::folk::job::after_load(self);
+        // A save from before the coaches on your own staffs were kept among
+        // the people who know you.
+        super::front_office::market::known_after_load(self);
     }
 
     /// Dates and rules fixed in minor bugs batch 6 reach a saved year: the

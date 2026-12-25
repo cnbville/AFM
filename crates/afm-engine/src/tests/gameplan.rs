@@ -30,6 +30,8 @@ pub(super) fn sit(down: u8, togo: f64, yl: f64) -> Situation {
         half_go: false,
         fourth: Default::default(),
         trying: false,
+        kick_reach: 0.0,
+        for_kick: false,
     }
 }
 

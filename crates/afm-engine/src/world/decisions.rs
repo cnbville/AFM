@@ -123,7 +123,8 @@ pub fn open(w: &World) -> Vec<Decision> {
     v.sort_by(|a, b| {
         let held = |d: &Decision| d.kind == RULING_WAITS;
         held(b).cmp(&held(a)).then_with(|| b.holds.cmp(&a.holds)).then_with(|| match (a.by, b.by) {
-            (Some(x), Some(y)) => x.cmp(&y),
+            // Two due together: the one that costs you something first.
+            (Some(x), Some(y)) => x.cmp(&y).then_with(|| b.costs.cmp(&a.costs)),
             (Some(_), None) => std::cmp::Ordering::Less,
             (None, Some(_)) => std::cmp::Ordering::Greater,
             (None, None) => b.since.cmp(&a.since),
@@ -523,13 +524,13 @@ fn nil_payday(w: &World, v: &mut Vec<Decision>) {
 /// began to wait, with the reason of today. Force Sign takes his yes either
 /// way (`college::take_yes`). Nothing lapses with it, so it holds no day.
 fn class_places(w: &World, v: &mut Vec<Decision>) {
-    use super::front_office::college::{NoPlace, class_room, no_place};
+    use super::front_office::college::{NoPlace, PlacesToday, class_room};
     let waiting = super::front_office::class_places::waiting(w);
     if waiting.is_empty() {
         return;
     }
     let Some(j) = super::front_office::program(w) else { return };
-    let left = super::counts::places_left(w, j);
+    let places = PlacesToday::read(w, j);
     let room = class_room(w, j);
     let ids: Vec<u32> = waiting.iter().map(|x| x.0).collect();
     let at = super::front_office::indices(w, &ids);
@@ -538,16 +539,22 @@ fn class_places(w: &World, v: &mut Vec<Decision>) {
         let p = &w.people[i];
         let pos = p.player.position;
         let who = format!("{} ({}) would say yes", p.name, pos.name());
-        let why = no_place(&left, pos).filter(|_| room.get(&id) != Some(&true));
+        let why = places.why(w, id).filter(|_| room.get(&id) != Some(&true));
+        let words = || places.words(w, id).unwrap_or_default();
         let (kind, what, if_not) = match why {
-            Some(n @ NoPlace::Class) => (
+            Some(NoPlace::Held) => (
+                "A yes waits on your date",
+                format!("{who}, but {}", words()),
+                "His offer stands, and he can still choose another school. The place is his if the other man lets your date pass. Force Sign, in his menu under More, takes his yes today and leaves the held place as it is.",
+            ),
+            Some(NoPlace::Class) => (
                 "A yes waits for a place",
-                format!("{who}, but {}", n.words(pos)),
+                format!("{who}, but {}", words()),
                 "His offer stands, and he can still choose another school. Your staff takes no yes past the class's places: one opens when a commitment you hold leaves, you pull one's offer, or your staff's estimate moves as men decide to leave. Force Sign, in his menu under More, takes his yes today and opens a place for him.",
             ),
-            Some(n @ NoPlace::Position) => (
+            Some(NoPlace::Position) => (
                 "A yes needs your word",
-                format!("{who}, but {}", n.words(pos)),
+                format!("{who}, but {}", words()),
                 "His offer stands, and he can still choose another school. Your staff goes past its plan only for a man above everyone still open on your board. Force Sign, in his menu under More, takes his yes today.",
             ),
             None => (
@@ -675,7 +682,8 @@ fn your_deals(w: &World, v: &mut Vec<Decision>) {
             if_not: "They call the next name on their list.".into(),
             cost: String::new(),
             holds: false,
-            costs: true,
+            // One you'd pass over for another on the table is no loss.
+            costs: market::leads(w, o.employer),
         });
     }
 }

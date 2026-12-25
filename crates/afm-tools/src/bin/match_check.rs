@@ -677,11 +677,12 @@ fn main() {
     // (`game/repeat.rs`). Several joined by "+" share the sheet.
     if let Ok(spec) = std::env::var("AFM_SPAM") {
         use afm_engine::game::playbook::{Backfield, PASS_CONCEPTS, Personnel, PlayKind, Set};
+        use afm_engine::game::roster::SheetCall;
         let (names, stick) = spec.split_once(':').unwrap_or((&spec, "1"));
         let plays: Vec<_> = names
             .split('+')
             .map(|n| PASS_CONCEPTS.iter().position(|c| c.name == n).expect("AFM_SPAM: a pass concept's name"))
-            .map(|i| (Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(i)))
+            .map(|i| SheetCall(Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(i), None))
             .collect();
         let stick = stick.parse().expect("AFM_SPAM: a share");
         for t in teams.iter_mut() {
@@ -11795,12 +11796,13 @@ fn rec_diag(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game:
 }
 
 /// AFM_PICKS=1: where picks and breakups come from (scheme-fit lane SF5,
-/// items 15 to 17; the audit's table in `afm/scheme-fit/full-pass.md`,
-/// "Where picks come from"), over every targeted throw in the league: throws
-/// and picks by air yards, picks by the interceptor's position (all, behind
-/// man coverage, on throws of 30+ air yards), the linemen's picks made while
-/// in a block, and breakups a 100 targeted throws by position with picks left
-/// out. Real: the 2024 NFL with FTN coverage charting (`docs/design/scheme-fit.md`).
+/// items 15 to 17, and the catch point lane, 2026-12-25), over every targeted
+/// throw in the league: throws, picks, catches and breakups by air yards, who
+/// picks them off (all, behind man coverage, by band), how often a man holds
+/// a ball he gets a hand on, the linemen's picks made while in a block, and
+/// breakups a 100 targeted throws by position with picks left out. Real: the
+/// NFL 2022-25 (`data/real-world/catch_point.json`; its targets, so without
+/// throwaways and spikes, and the line's share with 3-4 outside linebackers).
 fn pick_diag(
     results: &[afm_engine::game::GameResult],
     pos_of: &std::collections::HashMap<u32, afm_engine::positions::Position>,
@@ -11814,19 +11816,20 @@ fn pick_diag(
         Some(P::S) => 3,
         _ => 4,
     };
-    // Upper end of each band, its name, and the real share of throws, pick
-    // rate, completion rate (%) and breakups a 100 throws by anyone (2024
-    // NFL play-by-play, regular season: incompletions with a pass defensed).
-    const BANDS: [(f64, &str, f64, f64, f64, f64); 5] = [
-        (0.0, "behind the line", 18.2, 0.80, 78.7, 7.38),
-        (10.0, "0-9", 49.7, 1.22, 71.7, 8.21),
-        (20.0, "10-19", 20.7, 3.39, 55.0, 13.60),
-        (30.0, "20-29", 7.1, 6.06, 38.3, 15.91),
-        (f64::INFINITY, "30+", 4.3, 6.72, 28.9, 18.84),
+    // Upper end of each band, its name, and the real share of throws, picked,
+    // caught, broken up, broken up by the line (%), and each group's share of
+    // the band's picks.
+    type Band = (f64, &'static str, [f64; 5], [f64; 4]);
+    const BANDS: [Band; 5] = [
+        (0.0, "behind the line", [17.8, 0.75, 82.9, 8.1, 5.9], [67.0, 13.0, 9.0, 11.0]),
+        (10.0, "0-9", [49.9, 1.44, 74.4, 9.2, 1.8], [8.0, 25.0, 37.0, 30.0]),
+        (20.0, "10-19", [20.7, 3.69, 57.8, 13.6, 0.9], [1.0, 17.0, 39.0, 43.0]),
+        (30.0, "20-29", [7.2, 5.54, 41.5, 15.8, 0.5], [0.0, 5.0, 39.0, 57.0]),
+        (f64::INFINITY, "30+", [4.4, 6.95, 30.3, 17.2, 0.1], [0.0, 2.0, 41.0, 57.0]),
     ];
     // Per band: throws, picks, completions, breakups by the line, by the back seven.
     let mut band = [[0.0f64; 5]; 5];
-    let mut int_by = [[0.0f64; 5]; 3];
+    let mut int_by = [[0.0f64; 5]; 2];
     // Picks by band and the interceptor's group (scheme-fit lane SF6).
     let mut int_band = [[0.0f64; 5]; 5];
     let mut pbu_by = [0.0f64; 5];
@@ -11849,9 +11852,6 @@ fn pick_diag(
                 if p.coverage_man {
                     int_by[1][g] += 1.0;
                 }
-                if b == 4 {
-                    int_by[2][g] += 1.0;
-                }
                 if g == 0 && p.interceptor.is_some_and(|id| p.blocks.iter().any(|x| x.1 == id)) {
                     dl_blk += 1.0;
                 }
@@ -11863,66 +11863,67 @@ fn pick_diag(
         }
     }
     let picks: f64 = int_by[0].iter().sum();
+    let per = |x: f64| 100.0 * x / tgt.max(1.0);
     println!(
-        "\nWhere picks and breakups come from (AFM_PICKS): {tgt:.0} targeted throws, picked {:.2}% (real 2.3%)",
-        100.0 * picks / tgt.max(1.0)
+        "\nWhere picks and breakups come from (AFM_PICKS): {tgt:.0} targeted throws, picked {:.2}% (real 2.33%), caught {:.1}% (68.1%), broken up {:.1}% (10.7%)",
+        per(picks),
+        per(band.iter().map(|b| b[2]).sum()),
+        per(pbu_by.iter().sum())
     );
     println!(
         "  bands by the book's air yards, where the ball came down (real: where the target was, so a miss lands in another band)"
     );
-    for (k, (_, name, real_share, real_int, real_cmp, real_pbu)) in BANDS.iter().enumerate() {
-        let n = band[k][0].max(1.0);
+    for (b, (_, name, real, _)) in band.iter().zip(&BANDS) {
+        let n = b[0].max(1.0) / 100.0;
         println!(
-            "  {name:<16} share {:5.1}% (real {real_share:4.1}%)  picked {:5.2}% (real {real_int:4.2}%)  complete {:5.1}% (real {real_cmp:4.1}%)  broken up {:5.2} (real {real_pbu:5.2}; the line {:4.2}, the back seven {:5.2})",
-            100.0 * band[k][0] / tgt.max(1.0),
-            100.0 * band[k][1] / n,
-            100.0 * band[k][2] / n,
-            100.0 * (band[k][3] + band[k][4]) / n,
-            100.0 * band[k][3] / n,
-            100.0 * band[k][4] / n
+            "  {name:<16} share {:5.1}% ({:4.1}%)  picked {:5.2}% ({:4.2}%)  caught {:5.1}% ({:4.1}%)  broken up {:5.2} ({:5.2})  by the line {:4.2} ({:4.2})",
+            per(b[0]),
+            real[0],
+            b[1] / n,
+            real[1],
+            b[2] / n,
+            real[2],
+            (b[3] + b[4]) / n,
+            real[3],
+            b[3] / n,
+            real[4]
         );
     }
-    let share = |row: &[f64; 5], g: usize| 100.0 * row[g] / row.iter().sum::<f64>().max(1.0);
-    for (k, (name, real)) in [
-        ("all picks", "line 4% (+5% 3-4 OLBs), safeties 39%"),
-        ("behind man", "safeties 43%"),
-        ("on 30+ throws", "safeties 56-61%"),
-    ]
-    .iter()
-    .enumerate()
-    {
+    let who = |name: &str, row: &[f64; 5], real: &[f64; 4]| {
+        let n = row.iter().sum::<f64>().max(1.0) / 100.0;
         println!(
-            "  {name:<14} ({:.0}): line {:4.1}%, linebackers {:4.1}%, corners {:4.1}%, safeties {:4.1}%  (real {real})",
-            int_by[k].iter().sum::<f64>(),
-            share(&int_by[k], 0),
-            share(&int_by[k], 1),
-            share(&int_by[k], 2),
-            share(&int_by[k], 3)
+            "  picks {name:<16} ({:.0}): line {:4.1}% ({:.0}%), linebackers {:4.1}% ({:.0}%), corners {:4.1}% ({:.0}%), safeties {:4.1}% ({:.0}%)",
+            100.0 * n,
+            row[0] / n,
+            real[0],
+            row[1] / n,
+            real[1],
+            row[2] / n,
+            real[2],
+            row[3] / n,
+            real[3]
         );
+    };
+    who("in all", &int_by[0], &[7.0, 15.0, 37.0, 41.0]);
+    who("behind man", &int_by[1], &[7.0, 11.0, 40.0, 42.0]);
+    for (row, (_, name, _, real)) in int_band.iter().zip(&BANDS) {
+        who(name, row, real);
     }
-    for (k, (_, name, ..)) in BANDS.iter().enumerate() {
-        println!(
-            "  picks on {name:<16} ({:.0}): line {:4.1}%, linebackers {:4.1}%, corners {:4.1}%, safeties {:4.1}%",
-            int_band[k].iter().sum::<f64>(),
-            share(&int_band[k], 0),
-            share(&int_band[k], 1),
-            share(&int_band[k], 2),
-            share(&int_band[k], 3)
-        );
-    }
+    println!("  the line's picks made while in a block: {dl_blk:.0} of {:.0}", int_by[0][0]);
     println!(
-        "  the line's picks made while in a block: {dl_blk:.0} of {:.0} (the audit's league: 175 of 195)",
-        int_by[0][0]
-    );
-    let per = |x: f64| 100.0 * x / tgt.max(1.0);
-    println!(
-        "  breakups a 100 targeted throws, picks left out: the line {:.2} (real 2.0), linebackers {:.2}, corners {:.2}, safeties {:.2}; the back seven {:.2} (real 8.2); drops {:.2}",
+        "  breakups a 100 targeted throws, picks left out: the line {:.2} (real 2.15), linebackers {:.2} (1.52), corners {:.2} (4.79), safeties {:.2} (2.28); drops {:.2}",
         per(pbu_by[0]),
         per(pbu_by[1]),
         per(pbu_by[2]),
         per(pbu_by[3]),
-        per(pbu_by[1] + pbu_by[2] + pbu_by[3]),
         per(drops)
+    );
+    let held = |g: usize| 100.0 * int_by[0][g] / (int_by[0][g] + pbu_by[g]).max(1.0);
+    println!(
+        "  a man holds what he gets a hand on: linebackers {:.0}% (real 19%), corners {:.0}% (15%), safeties {:.0}% (30%)",
+        held(1),
+        held(2),
+        held(3)
     );
 }
 

@@ -10,6 +10,7 @@ use afm_engine::world::hs_playoffs;
 use serde_json::{Value, json};
 
 use super::{division_arg, state_arg};
+use crate::lane_core::prizes;
 use crate::views::{self, TeamRef};
 
 pub fn more(w: &World, args: &Value) -> Value {
@@ -181,27 +182,25 @@ fn honor_teams(w: &World, args: &Value) -> Value {
     })
 }
 
-/// Every winner of one award (item 23), college and NFL.
+/// Every winner of one award (item 23): college, high school and the NFL,
+/// players and coaches. A league's or a state's award is one entry with the
+/// league or state picked beside it.
 fn award(w: &World, args: &Value) -> Value {
-    let mut names: Vec<(&str, &str)> = Vec::new();
+    let mut names: std::collections::BTreeSet<(&str, String)> = Default::default();
     for h in w.stats.honors.values() {
-        for (_, a) in &h.awards {
-            names.push(("College", a));
-        }
+        names.extend(h.awards.iter().map(|(_, a)| ("College", a.to_string())));
     }
-    for a in &w.nfl_book.awards {
-        names.push(("NFL", a.1));
-    }
-    names.sort_unstable();
-    names.dedup();
+    names.extend(w.prizes.won.iter().map(|x| (prizes::level(x), prizes::kind(w, x))));
+    names.extend(w.nfl_book.awards.iter().map(|a| ("NFL", a.1.to_string())));
+    names.extend(w.nfl_book.coach_awards.iter().map(|a| ("NFL", a.1.clone())));
     let pick = args.get("award").and_then(Value::as_str);
     let level = args.get("award_level").and_then(Value::as_str);
     let (lv, name) = names
         .iter()
-        .find(|(l, n)| Some(*n) == pick && level.is_none_or(|x| x == *l))
+        .find(|(l, n)| Some(n.as_str()) == pick && level.is_none_or(|x| x == *l))
         .or(names.first())
-        .copied()
-        .unwrap_or(("College", ""));
+        .cloned()
+        .unwrap_or(("College", String::new()));
     let mut rows: Vec<Value> = Vec::new();
     if lv == "College" {
         for (id, h) in &w.stats.honors {
@@ -220,12 +219,27 @@ fn award(w: &World, args: &Value) -> Value {
                 }));
             }
         }
-    } else {
+    }
+    // The leagues or states of this award, and the one picked: your own
+    // first.
+    let of: Vec<_> = w.prizes.won.iter().filter(|x| prizes::level(x) == lv && prizes::kind(w, x) == name).collect();
+    let fields: std::collections::BTreeSet<String> = of.iter().filter_map(|x| prizes::field(w, x)).collect();
+    let asked = args.get("field").and_then(Value::as_str);
+    let mine = of.iter().rev().find(|x| !x.prize.national() && prizes::near(w, x)).and_then(|x| prizes::field(w, x));
+    let field = fields.iter().find(|f| Some(f.as_str()) == asked).cloned().or(mine).or(fields.first().cloned());
+    rows.extend(of.iter().filter(|x| prizes::field(w, x) == field).map(|x| prizes::row(w, x)));
+    if lv == "NFL" {
         for a in w.nfl_book.awards.iter().filter(|a| a.1 == name) {
             rows.push(json!({
                 "year": a.0, "id": a.2, "name": a.3,
                 "pos": views::person_index(w, a.2).map(|k| w.people[k].player.position.name()),
                 "linked": views::person_index(w, a.2).is_some(),
+                "team": views::team_brief(w, TeamRef::Nfl(a.4)),
+            }));
+        }
+        for a in w.nfl_book.coach_awards.iter().filter(|a| a.1 == name) {
+            rows.push(json!({
+                "year": a.0, "coach": true, "coachId": a.2, "name": a.3,
                 "team": views::team_brief(w, TeamRef::Nfl(a.4)),
             }));
         }
@@ -236,6 +250,8 @@ fn award(w: &World, args: &Value) -> Value {
         "award": name,
         "award_level": lv,
         "awards": names.iter().map(|(l, n)| json!({ "level": l, "name": n })).collect::<Vec<_>>(),
+        "fields": fields,
+        "field": field,
         "rows": rows,
     })
 }

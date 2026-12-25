@@ -1519,7 +1519,7 @@ function linkArgs(d) {
   return args;
 }
 document.addEventListener("click", async (ev) => {
-  let el = ev.target.closest("[data-go],[data-act],[data-sort],[data-nav],input,st-menu,textarea,label");
+  let el = ev.target.closest("[data-go],[data-act],[data-sort],[data-nav],button,input,st-menu,textarea,label");
   // A click anywhere on a table row opens its first link, as in FM.
   if (!el) { const tr = ev.target.closest("st-table tbody tr"); el = tr && !tr.classList.contains("group") && tr.querySelector("[data-go]"); }
   if (!el || !el.dataset || (!el.dataset.go && !el.dataset.act && !el.dataset.sort && !el.dataset.nav)) return;

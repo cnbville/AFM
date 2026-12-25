@@ -128,7 +128,18 @@ pub fn is_transfer(w: &World, i: usize) -> bool {
 /// and `lift` what the rest of the offer adds, in appeal points. None when
 /// your program isn't in a transfer's race.
 pub fn read(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64) -> Option<OfferRead> {
-    if is_transfer(w, i) { transfer(w, i, j, money, lift) } else { recruit(w, i, j, money, lift) }
+    let mut r = plain(w, i, j, money, lift)?;
+    // A date you put on his offer: from the day he answers it, what waiting
+    // would cost him counts (`deadlines`, exploding offers).
+    if !r.transfer {
+        r.bar = crate::world::deadlines::yours::bar_today(w, i, j, r.bar, r.next);
+    }
+    Some(r)
+}
+
+/// [`read`] against his own bar alone, whatever day is on the offer.
+pub(crate) fn plain(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64) -> Option<OfferRead> {
+    if is_transfer(w, i) { transfer(w, i, j, money, lift, false) } else { recruit(w, i, j, money, lift) }
 }
 
 /// A high school recruit: his list with your program on it.
@@ -168,9 +179,16 @@ fn recruit(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64) -> Opti
     })
 }
 
+/// Where your offer stands with a transfer once there is a place for him,
+/// whatever your roster holds today: what forcing his signing reads
+/// (`portal::take_yes`).
+pub fn with_a_place(w: &World, i: usize, j: usize) -> Option<OfferRead> {
+    transfer(w, i, j, None, 0.0, true)
+}
+
 /// A transfer: the portal's race with your money in it, against his bar.
-fn transfer(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64) -> Option<OfferRead> {
-    let race = rec::portal_race_at(w, i, j, money);
+fn transfer(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64, place: bool) -> Option<OfferRead> {
+    let race = rec::portal_race_at(w, i, j, money, place);
     let mine = race.iter().find(|r| r.0 == j)?.1 + lift;
     let next = race.iter().filter(|r| r.0 != j).max_by(|x, y| x.1.total_cmp(&y.1).then(y.0.cmp(&x.0)));
     // Alone: your offer against waiting in the portal for another one,
@@ -180,7 +198,7 @@ fn transfer(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64) -> Opt
     // money never moved a transfer nobody else was after.
     let lead = match next {
         Some(n) => mine - n.1,
-        None => portal::ALONE + mine - rec::portal_wait(w, i, j)?,
+        None => portal::ALONE + mine - rec::portal_wait(w, i, j, place)?,
     };
     Some(OfferRead {
         lead,

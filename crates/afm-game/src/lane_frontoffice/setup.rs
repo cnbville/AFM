@@ -39,7 +39,12 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         }),
         "market_accept" => game.wm().and_then(|w| {
             let k = args.get("k").and_then(Value::as_u64).ok_or("Missing k.")? as usize;
-            let text = market::accept(w, k)?;
+            let zone = w.seat_zone();
+            let mut text = market::accept(w, k)?;
+            // The new team's time zone moves the clock on screen.
+            if w.seat_zone() != zone {
+                text.push_str(&format!(" Your clock runs on {} time from here.", w.seat_zone().name()));
+            }
             Ok(json!({ "text": text, "status": crate::views::status(w) }))
         }),
         "market_decline" => game.wm().and_then(|w| {
@@ -285,7 +290,7 @@ fn known_row(w: &World, k: &market::Known) -> Value {
     let c = &w.coaches[k.coach];
     let now = match c.job {
         Some(j) => format!("{} at {}", market::role_title(j.role), market::employer_name(w, j.employer)),
-        None if c.retired => "Retired".into(),
+        None if c.retired => afm_engine::world::staff::roads::words(w, k.coach).unwrap_or_else(|| "Retired".into()),
         None => "Out of coaching".into(),
     };
     let close = match k.strength {
@@ -300,7 +305,9 @@ fn known_row(w: &World, k: &market::Known) -> Value {
 /// The people who know you, closest first.
 pub(crate) fn known_json(w: &World, n: usize) -> Value {
     let Some(c) = &w.career else { return json!([]) };
-    json!(c.known.iter().take(n).map(|k| known_row(w, k)).collect::<Vec<_>>())
+    let mut all: Vec<&market::Known> = c.known.iter().collect();
+    all.sort_by(|a, b| b.strength.total_cmp(&a.strength).then(b.to.cmp(&a.to)).then(a.coach.cmp(&b.coach)));
+    json!(all.into_iter().take(n).map(|k| known_row(w, k)).collect::<Vec<_>>())
 }
 
 /// Every assistant's job at a level (first-playable topic 2): each team
@@ -423,7 +430,8 @@ fn roads_json(w: &World) -> Value {
     let road = roads::of(w, me);
     let on = match road.map(|a| a.road) {
         Some(Road::Television(_)) => "tv",
-        Some(Road::YearOut) => "year",
+        // Teaching is an AI coach's road; yours is the year out.
+        Some(Road::YearOut | Road::Teaching) => "year",
         Some(Road::Retired) => "retired",
         None if w.coaches[me].junior_now().is_some() => "analyst",
         None => "look",
@@ -615,7 +623,7 @@ pub(crate) fn market_view(w: &World) -> Value {
                 "family": o.family,
                 "made": date_text(o.made),
                 "until": date_text(o.until),
-                "starts": market::starts_on(w, o.employer, o.role).map(date_text),
+                "starts": market::start_words(w, o.employer, o.role),
             })
         })
         .collect();
@@ -623,7 +631,7 @@ pub(crate) fn market_view(w: &World) -> Value {
         json!({
             "team": employer_json(w, s.offer.employer),
             "role": market::role_title(s.offer.role),
-            "starts": date_text(s.starts),
+            "wait": market::start_words(w, s.offer.employer, s.offer.role),
         })
     });
     let applied: Vec<Value> = m
@@ -652,6 +660,9 @@ pub(crate) fn market_view(w: &World) -> Value {
         "reputation": crate::views::coach_standing_words(w, c.coach),
         "family": family_json(w),
         "known": known_json(w, 12),
+        // What the man who let you go says when a search calls him.
+        "boss_word": afm_engine::world::folk::farewell::word_said(w)
+            .map(|(good, text)| json!({ "good": good, "text": text })),
     })
 }
 

@@ -116,7 +116,7 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
                 player(w, i, Voice::You, &mut out);
             }
             promises(w, |to| *to == PromiseTo::Player(id), Voice::You, true, &mut out);
-            plans(w, id, Voice::You, &mut out);
+            plans(w, PromiseTo::Player(id), Voice::You, &mut out);
             if let Some(to) = folk::talks::move_agreed(w, id) {
                 out.push(format!(
                     "You told the coach yes when he asked you to move to {}. You haven't made the move yet",
@@ -141,7 +141,7 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
             }
             promises(w, |to| *to == PromiseTo::Player(id), Voice::Son, ours, &mut out);
             if ours {
-                plans(w, id, Voice::Son, &mut out);
+                plans(w, PromiseTo::Player(id), Voice::Son, &mut out);
             }
         }
         (Kind::Recruit | Kind::Transfer, Them::Player(id)) => {
@@ -153,6 +153,7 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
         (Kind::Staff, Them::Coach(c)) => {
             staff(w, c, &mut out);
             promises(w, |to| *to == PromiseTo::Coach(c), Voice::You, true, &mut out);
+            plans(w, PromiseTo::Coach(c), Voice::You, &mut out);
             // His word to you and whether he delivered (talk direction
             // item 18).
             out.extend(super::super::his_word::words(w, c));
@@ -897,9 +898,9 @@ fn promises(w: &World, to: impl Fn(&PromiseTo) -> bool, v: Voice, none: bool, ou
 
 /// The plans the coach told him (`folk::plans`), newest first, each with
 /// how it stands: he expects them, short of a promise.
-fn plans(w: &World, id: u32, v: Voice, out: &mut Vec<String>) {
+fn plans(w: &World, him: PromiseTo, v: Voice, out: &mut Vec<String>) {
     use crate::world::folk::plans::{self, End};
-    for x in plans::on_his_mind(w, id) {
+    for x in plans::on_his_mind(w, him) {
         let stands = match (x.end.map(|e| e.0), plans::state(w, x)) {
             (Some(End::Done), _) => "and it happened".to_string(),
             (Some(End::Changed), _) => format!("and later told {} face to face it had changed", v.him()),

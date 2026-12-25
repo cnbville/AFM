@@ -142,7 +142,7 @@ fn the_interim_answers_his_offer() {
         assert!(!live.usual && live.package == put, "{live:?} against {put:?}");
         let past = w.career.as_ref().unwrap().deal.past.last().unwrap();
         assert_eq!((past.title.as_str(), live.title.as_str()), ("Interim head coach", "Head coach"));
-        assert!(home::cant_ask(&w).unwrap().contains("haven't coached a game"));
+        assert!(home::cant_ask(&w).unwrap().contains("before you've coached a game in it"));
         assert_eq!(news(&w, "job:interim:").unwrap().letter.is_some(), skipped);
         assert!(news(&w, "job:deal:").is_none());
     }

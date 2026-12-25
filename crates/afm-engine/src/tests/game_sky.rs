@@ -3,7 +3,7 @@
 //! finish the same night.
 
 use crate::calendar::sky::{Resume, Sky, Turn};
-use crate::game::live::{LiveGame, Params, Settings, StopMode};
+use crate::game::live::{Ask, Input, LiveGame, Params, Settings, StopMode};
 use crate::game::replay::ReplaySetup;
 use crate::game::stats::Finish;
 use crate::game::synthetic::synthetic_team;
@@ -123,9 +123,122 @@ fn a_game_that_cant_finish_tonight_goes_on_tomorrow_or_ends_there() {
                 next += 1;
                 assert!(last.n >= r.stats.skies[0].from && last.quarter >= 4);
             }
-            Finish::SameDay => panic!("held past the night"),
+            Finish::SameDay | Finish::NoContest => panic!("held past the night"),
         }
     }
     println!("called {called}, next day {next}");
     assert!(called > 0 && next > 0, "called {called}, next day {next}");
+}
+
+#[test]
+fn nobody_comes_back_so_the_score_stands_or_it_never_counted() {
+    let level = Level::FBS;
+    let (mut stands, mut void) = (0, 0);
+    for seed in 60..66u64 {
+        let (home, away) = teams(level, seed as u32, 0.7, 0.4);
+        let mut setup = GameSetup::new(&home, &away, level, seed);
+        // Before halftime it is a no contest whoever leads.
+        setup.sky = sky(&[Turn { hold: 150, resume: Resume::Never, ..rain(0.3) }]);
+        let r = play_game(&setup);
+        assert_eq!(r.stats.finish(), Finish::NoContest);
+        assert!(r.stats.plays.iter().all(|p| p.quarter <= 2), "nothing is played after it");
+        assert!(r.log.iter().any(|l| l.2.contains("it's a no contest")), "{:?}", r.log);
+        // Past halftime the leader has won it.
+        setup.sky = sky(&[Turn { hold: 150, resume: Resume::Never, ..rain(0.7) }]);
+        let r = play_game(&setup);
+        let level = r.stats.score[0] == r.stats.score[1];
+        assert_eq!(r.stats.finish(), if level { Finish::NoContest } else { Finish::Called });
+        *(if level { &mut void } else { &mut stands }) += 1;
+    }
+    assert!(stands > void, "{stands} stand, {void} level");
+}
+
+#[test]
+fn the_field_stays_wet_after_the_rain() {
+    let dry_sky = |at: f64| Turn { at, temperature: 52.0, wind: 14.0, wind_along: -0.6, ..Turn::default() };
+    for turf in [false, true] {
+        let (home, away) = teams(Level::NFL, 9, 0.55, 0.5);
+        let mut setup = GameSetup::new(&home, &away, Level::NFL, 9);
+        setup.cond.turf = turf;
+        setup.sky = sky(&[rain(0.2), dry_sky(0.5)]);
+        let r = play_game(&setup);
+        let [rained, stopped] = [r.stats.skies[0], r.stats.skies[1]];
+        assert!(rained.rain && rained.soaked == 0.0, "the rain itself is the wet ball");
+        assert!(!stopped.rain && stopped.soaked > 0.0, "{stopped:?}");
+        assert!(
+            r.log.iter().any(|l| l.2.starts_with("The rain stops.") && l.2.contains("still wet") != turf),
+            "{:?}",
+            r.log
+        );
+        // Grass holds more of it than turf.
+        assert_eq!(stopped.soaked < 0.5, turf);
+        // The next day it is dry again.
+        setup.sky = sky(&[rain(0.2), Turn { hold: 150, resume: Resume::Tomorrow, ..dry_sky(0.4) }]);
+        let r = play_game(&setup);
+        assert_eq!(r.stats.finish(), Finish::NextDay);
+        assert_eq!(r.stats.skies[1].soaked, 0.0);
+    }
+}
+
+#[test]
+fn your_live_game_sleeps_until_its_other_day() {
+    let level = Level::FBS;
+    let (home, away) = teams(level, 71, 0.55, 0.5);
+    let mut setup = GameSetup::new(&home, &away, level, 71);
+    setup.sky = sky(&[Turn { hold: 150, resume: Resume::Tomorrow, ..rain(0.3) }]);
+    let whole = play_game(&setup);
+    assert_eq!(whole.stats.finish(), Finish::NextDay);
+    // Whatever stops for you, the night does.
+    for stop in [StopMode::Off, StopMode::Situations] {
+        let settings = Settings { stop, ..Settings::default() };
+        let mut live = LiveGame::new(home.clone(), away.clone(), Params::of(&setup), 0, settings);
+        live.to_the_night();
+        let step = live.run();
+        assert_eq!(step.pending.unwrap().ask, Ask::Overnight);
+        let last = step.result.stats.plays.last().unwrap().n;
+        assert!(last < whole.stats.skies[0].from, "nothing of the next day shows: {last}");
+        // Saved overnight and loaded, it waits at the same place: a save
+        // keeps the answers and where the staff had it to, not the stop.
+        let ctl = serde_json::to_string(&live.ctl).unwrap();
+        live.ctl = serde_json::from_str(&ctl).unwrap();
+        assert!(live.ctl.pending.is_none());
+        assert_eq!(live.run().pending.unwrap().ask, Ask::Overnight);
+        // The books and the film read the whole game.
+        same("the books", &whole, &live.clone().finish());
+        live.answer(Input::Resume);
+        same("the rest", &whole, &live.finish());
+    }
+}
+
+#[test]
+fn ending_it_early_is_yours_to_say() {
+    let level = Level::HS;
+    let (mut ended, mut finished) = (0, 0);
+    for seed in 40..52u64 {
+        let (home, away) = teams(level, seed as u32, 0.75, 0.35);
+        let mut setup = GameSetup::new(&home, &away, level, seed);
+        setup.sky = sky(&[Turn { hold: 140, resume: Resume::Tomorrow, ..rain(0.8) }]);
+        let alone = play_game(&setup).stats.finish();
+        let mut live = LiveGame::new(home.clone(), away.clone(), Params::of(&setup), 0, Settings::default());
+        // Answer with the staff up to the lightning.
+        let mut step = live.run();
+        for _ in 0..200 {
+            match &step.pending {
+                Some(p) if !matches!(p.ask, Ask::EndEarly | Ask::Overnight) => step = live.answer(Input::Staff),
+                _ => break,
+            }
+        }
+        let p = step.pending.expect("the night stops it");
+        if p.ask != Ask::EndEarly {
+            assert_eq!(alone, Finish::NextDay, "a close game you lead goes on tomorrow");
+            continue;
+        }
+        assert_eq!(p.staff_end, alone == Finish::Called);
+        assert_eq!(live.clone().answer(Input::EndEarly(true)).pending.map(|p| p.ask), None);
+        ended += 1;
+        assert_eq!(live.answer(Input::EndEarly(false)).pending.unwrap().ask, Ask::Overnight);
+        assert_eq!(live.finish().stats.finish(), Finish::NextDay);
+        finished += 1;
+    }
+    assert!(ended > 0 && finished == ended, "asked {ended}");
 }

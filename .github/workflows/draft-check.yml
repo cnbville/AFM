@@ -51,23 +51,13 @@ jobs:
         run: .github/scripts/make-room.sh
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
-      # The engine takes about 13 GB to compile and the game's crate starts
-      # beside it: without room in swap GitHub shuts the machine down
-      # (ci.yml, "More swap").
-      - name: More swap
-        run: |
-          sudo fallocate -l 20G /swapfile-engine
-          sudo chmod 600 /swapfile-engine
-          sudo mkswap /swapfile-engine
-          sudo swapon /swapfile-engine
-          free -m
       - name: Compile the tool
         env:
           TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-        run: cargo build --release $TOOL
+        run: .github/scripts/compile_tools.sh $TOOL
       - name: Download the world
         env:
           GH_TOKEN: ${{ github.token }}

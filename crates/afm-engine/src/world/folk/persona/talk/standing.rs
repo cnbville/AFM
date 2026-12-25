@@ -690,6 +690,7 @@ fn recruitment(w: &World, i: usize, v: Voice) -> Vec<String> {
             schools_list(w, i, others.clone(), v)
         ));
     }
+    out.extend(days(w, i, v));
     let Some(j) = j else { return out };
     let school = w.program_name(j);
     let best = others.iter().copied().max_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige));
@@ -719,6 +720,90 @@ fn recruitment(w: &World, i: usize, v: Voice) -> Vec<String> {
             w.program_name(b)
         ),
     });
+    out
+}
+
+/// Days a place or a number that went with its day stays on his mind, and a
+/// yes given on one.
+const DAY_FRESH: i32 = 45;
+
+/// The days schools put on him (exploding offers, `world::deadlines`): the
+/// ones running, the coach's own first, with what ends on them and which way
+/// he leans as it stands; then what a day just past left him with. Before
+/// this a recruit with four days left at another school talked as if he had
+/// all year.
+fn days(w: &World, i: usize, v: Voice) -> Vec<String> {
+    use crate::world::deadlines::{self, Deadline, State};
+    let id = w.people[i].player.id;
+    let mine = college_seat(w);
+    let (you, your, obj) = (v == Voice::You, v.your(), v.obj());
+    let mut of: Vec<&Deadline> = w.deadlines.of(id).iter().collect();
+    of.sort_by_key(|x| (!x.open(), Some(x.prog) != mine, x.by, x.prog));
+    let mut out = Vec::new();
+    for x in of {
+        let school = w.program_name(x.prog);
+        let own = mine == Some(x.prog);
+        let by = claims_date(x.by);
+        if let Some(d) = x.ended() {
+            if d.days_to(w.today) > DAY_FRESH {
+                continue;
+            }
+            let on = claims_date(d);
+            let let_pass = if you { "you let" } else { "he let" };
+            out.push(match x.state {
+                State::Gone(_) if x.is_extra() => {
+                    format!("{school}'s better offer went back on {on}, when {let_pass} its day pass")
+                }
+                State::Gone(_) if own && crate::world::front_office::college::offered_here(w, id) => {
+                    format!("{school} gave {your} place away on {on}, when {let_pass} its day pass, and has offered {obj} again since")
+                }
+                State::Gone(_) => format!("{school} gave {your} place away on {on}, when {let_pass} its day pass"),
+                State::Slid(_) if !own => format!("{school}'s day passed on {on}, and its offer is still there"),
+                State::Yes(_) if x.soft >= 0.3 && w.people[i].cal.commit.is_some_and(|c| c.0 == x.prog) => format!(
+                    "{} {your} word to {school} with its day running out, sooner than {} would have chosen",
+                    if you { "You gave" } else { "He gave" },
+                    v.subj()
+                ),
+                _ => continue,
+            });
+            continue;
+        }
+        let mut words = match (x.is_extra(), own) {
+            (false, _) => format!(
+                "{school} gave {obj} until {by} to commit: after that day {your} place there goes to another recruit"
+            ),
+            (true, true) => {
+                format!("{school}'s better offer to {obj} is good until {by}: after that it goes back to what it was")
+            }
+            (true, false) => format!("{school}'s best number for {obj} is good until {by}: after that it goes down"),
+        };
+        if own && deadlines::yours::waits(w, x) {
+            words.push_str(if you {
+                ". You asked for more time and have no answer yet"
+            } else {
+                ". You asked for more time for him and have no answer yet"
+            });
+        } else if own && x.stands {
+            words.push_str(". You asked for more time, and the coach told you the day stands");
+        } else if x.more > 0 {
+            words.push_str(if x.more == 1 { ". It was moved back once" } else { ". It was moved back more than once" });
+        }
+        let read = if own { deadlines::yours::weigh(w, i, x) } else { deadlines::weigh(w, i, x) };
+        if let Some(r) = read {
+            let would = if you { "you'd" } else { "he'd" };
+            words.push_str(&if !r.yes() {
+                format!(". As it stands {would} let that day pass")
+            } else if own {
+                format!(
+                    ". As it stands {would} say yes by then, but {} it before the day",
+                    if you { "you don't promise" } else { "he doesn't promise" }
+                )
+            } else {
+                format!(". As it stands {would} say yes to {school} by then")
+            });
+        }
+        out.push(words);
+    }
     out
 }
 

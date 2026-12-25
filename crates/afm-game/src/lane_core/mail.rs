@@ -28,6 +28,7 @@ use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Weekd
 use afm_engine::positions::Position;
 use afm_engine::world::coach::Group;
 use afm_engine::world::desk::{Answer, Head, KEEP_DAYS, Mail, Reveal};
+use afm_engine::world::front_office::signing_day;
 use afm_engine::world::kept::Rows;
 use afm_engine::world::news::{Channel, NewsKind};
 use afm_engine::world::records::Stat;
@@ -42,6 +43,7 @@ use crate::views::{self, TeamRef};
 mod bowl;
 mod carousel;
 mod compliance;
+mod dates;
 mod honors;
 mod moments;
 mod nil;
@@ -94,7 +96,9 @@ pub const PEOPLE: u16 = 1 << 9;
 pub const MEDIA: u16 = 1 << 10;
 pub const LEAGUE: u16 = 1 << 11;
 
-/// What a picked answer does (`Answer::act`).
+/// What a picked answer does (`Answer::act`). Each number once, the engine's
+/// among them: `pick` answers them all in one `match`, so the compiler stops
+/// a number that two answers share.
 pub mod act {
     /// The answers that only file the reply or put names on your list
     /// (files the reply, every named player, the one player, the first
@@ -131,6 +135,10 @@ pub mod act {
     pub const DECLINE_TITLE: u8 = 13;
     /// Turns down your bowl (target: your program).
     pub const DECLINE_BOWL: u8 = 14;
+    /// A week more on the day you put on the recruit's offer (target).
+    pub const DATE_TIME: u8 = 18;
+    /// The day you put on the recruit's offer (target) stands.
+    pub const DATE_STANDS: u8 = 19;
 }
 
 /// What leaving a word to the staff does, in an answer's words (J13): who
@@ -673,8 +681,10 @@ pub fn after_days(w: &mut World) {
             // A day's letter written before the day was over (the six-part
             // day): the lines posted since join it, and it is new again.
             (old.subject, old.body, old.table, old.ids, old.why) = (m.subject, m.body, m.table, m.ids, m.why);
-            // The answers and the badge belong with the names they act on.
+            // The answers and the badge belong with the names they act on,
+            // and a letter about one man may have grown into a list.
             (old.answers, old.count, old.loud) = (m.answers, m.count, m.loud.max(old.loud));
+            old.about = m.about;
             old.keys |= m.keys;
             old.read = false;
         }
@@ -708,8 +718,23 @@ fn your_names(w: &World) -> (String, String, String) {
     (format!("Coach {last}"), format!("{}, {title}", c.you.name), c.you.name.clone())
 }
 
-/// What your boss hired you to do, in his words.
-fn expectation(w: &World, me: TeamRef) -> String {
+/// What your boss hired you to do, in his words: the season the people who
+/// run the place want of a head coach, your part of it from the head coach
+/// you work for.
+pub(super) fn expectation(w: &World, me: TeamRef) -> String {
+    use afm_engine::world::coach::Role;
+    let part = match w.career.as_ref().and_then(|c| c.role) {
+        Some(Role::OffensiveCoordinator) => Some("offense"),
+        Some(Role::DefensiveCoordinator) => Some("defense"),
+        Some(Role::PositionCoach(g)) => Some(g.name()),
+        Some(Role::HeadCoach) | None => None,
+    };
+    if let Some(part) = part {
+        return match w.your_boss() {
+            Some(hc) => format!("You work for {}, the head coach, who judges you on your {part}.", w.coaches[hc].name),
+            None => format!("Your {part} is yours. The next head coach decides who stays on his staff."),
+        };
+    }
     match me {
         TeamRef::Other(i) => {
             let k = afm_engine::world::pro::other::league_of(i);
@@ -848,6 +873,8 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         let mut awards: Vec<honors::Line> = Vec::new();
         let mut practice: Vec<String> = Vec::new();
         let mut staff_moves: Vec<String> = Vec::new();
+        // Your own games a storm moves or calls off.
+        let mut storms: Vec<String> = Vec::new();
         // The day's signing date and the services' ranking, for the notice.
         let mut sign_day: Option<signing::Day> = None;
         let mut ranked: Option<String> = None;
@@ -924,6 +951,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
                     }
                 }
                 Kind::Coaching if mine => staff_moves.push(link(e)),
+                Kind::Weather if mine => storms.push(link(e)),
                 // Recruiting and portal moves are written from the people
                 // themselves below; your games from the game itself.
                 Kind::Commitment
@@ -960,6 +988,30 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
                     links::game(k, &format!("{ws}-{ls}"))
                 ),
             );
+        }
+        for (k, text) in storms.into_iter().enumerate() {
+            let off = text.contains("no contest");
+            let stopped = text.contains("The rest is played on");
+            let subject = if off {
+                "Weather: your game is called off"
+            } else if stopped {
+                "Weather: your game is stopped"
+            } else {
+                "Weather: your game moves"
+            };
+            let mut m = pen.notice(&format!("storm|{my_name}|{k}"), d, subject.into());
+            m.minute = 7 * 60;
+            let after = if off {
+                "It counts for neither side, and it will not be made up."
+            } else if stopped {
+                "It goes on from the play where it stopped, with the score and the clock as they stood."
+            } else {
+                "Your schedule shows the new day. Plan the week around it."
+            };
+            m.body = vec![format!("{},", pen.dear), text, after.into()];
+            m.keys |= LEAGUE;
+            m.loud = 2;
+            pen.out.push(m);
         }
         let ds = date_text(d);
         if !clips.is_empty() {
@@ -1116,6 +1168,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         places::letters(&mut pen, from, to);
         nil::answers(&mut pen, from, to);
         nil::payday(&mut pen, from, to);
+        dates::letters(&mut pen, from, to);
     }
 
     report::morning(&mut pen, from, to);
@@ -1232,11 +1285,16 @@ fn commit_one(pen: &Pen, pi: usize, d: Date, k: usize, walk: bool) -> Mail {
     );
     let others = turned_down(w, pi, k);
     m.body = vec![
-        format!(
-            "{}, {name} just called: he is committed to us{}.",
-            pen.dear,
-            if walk { " as a preferred walk-on" } else { "" }
-        ),
+        // He told you himself that morning (Ground's scene).
+        if afm_engine::world::ground::scenes::called_ahead(w, p.player.id, d) {
+            format!("{}, {name} posted it tonight, as he told you this morning: he is committed to us.", pen.dear)
+        } else {
+            format!(
+                "{}, {name} just called: he is committed to us{}.",
+                pen.dear,
+                if walk { " as a preferred walk-on" } else { "" }
+            )
+        },
         format!(
             "He is a {what} from {} ({}), class of {}.{}",
             views::hometown(w, p),
@@ -1246,6 +1304,10 @@ fn commit_one(pen: &Pen, pi: usize, d: Date, k: usize, walk: bool) -> Mail {
         ),
         "It is a verbal: nothing is binding until he signs, so the staff keeps recruiting him like he hasn't.".into(),
     ];
+    // The day you had given him, and how pressed his yes was.
+    if let Some(line) = dates::yes_line(w, p.player.id, pi, d) {
+        m.body.insert(1, line);
+    }
     m.keys = RECRUITING | PLAYERS;
     m.about = Some((ABOUT_PLAYER, p.player.id));
     m.ids = vec![p.player.id];
@@ -1264,25 +1326,60 @@ fn commit_one(pen: &Pen, pi: usize, d: Date, k: usize, walk: bool) -> Mail {
     m
 }
 
+/// What a yes your date pressed is worth, for the ones among a day's
+/// commitments.
+fn pressed_words(n: usize) -> String {
+    if n == 1 {
+        "One of them said yes because your date was running. His word is softer for it over the next weeks, so stay close to him.".into()
+    } else {
+        format!(
+            "{n} of them said yes because your date was running. Their word is softer for it over the next weeks, so stay close to them."
+        )
+    }
+}
+
 /// Several commitments of one day as one letter, the highest rated first.
 fn commit_list(pen: &Pen, pi: usize, d: Date, tag: &str, list: &[(usize, bool)]) -> Mail {
     let w = pen.w;
     let n = list.len();
     let mut m = pen.memo(tag, d, pen.stamp(d, 21 * 60), Job::Personnel, format!("Commitments: {n} players"));
+    // The ones who told you themselves that morning (Ground's scene).
+    let ahead: Vec<String> = list
+        .iter()
+        .map(|&(k, _)| &w.people[k])
+        .filter(|p| afm_engine::world::ground::scenes::called_ahead(w, p.player.id, d))
+        .map(|p| links::player(p.player.id, &p.name))
+        .collect();
     m.body = vec![
-        format!("{}, {n} recruits just called: they are committed to us.", pen.dear),
+        if ahead.is_empty() {
+            format!("{}, {n} recruits just called: they are committed to us.", pen.dear)
+        } else {
+            format!(
+                "{}, {n} recruits are committed to us tonight. This morning's call: {}.",
+                pen.dear,
+                ahead.join(", ")
+            )
+        },
         "They are verbals: nothing is binding until they sign, so the staff keeps recruiting them like they haven't."
             .into(),
     ];
+    // The men who answered a day of yours have it first among their
+    // reasons, and the ones it pressed a word on what that means.
+    let dated: Vec<_> = list.iter().map(|&(k, _)| dates::yes_reason(w, w.people[k].player.id, pi, d)).collect();
+    match dated.iter().flatten().filter(|x| x.1).count() {
+        0 => {}
+        p => m.body.insert(1, pressed_words(p)),
+    }
     m.table = vec![
         ["Player", "Pos", "Stars", "Hometown", "High school", "Why us", "Turned down"]
             .iter()
             .map(|x| x.to_string())
             .collect(),
     ];
-    for &(k, walk) in list {
+    for (&(k, walk), dated) in list.iter().zip(dated) {
         let p = &w.people[k];
-        let why = lane_help::pick_why(w, k, pi, None);
+        let mut why: Vec<String> = dated.into_iter().map(|x| x.0).collect();
+        why.extend(lane_help::pick_why(w, k, pi, None));
         let others = turned_down(w, pi, k);
         let dash = || "\u{2013}".to_string();
         m.table.push(vec![
@@ -1291,7 +1388,7 @@ fn commit_list(pen: &Pen, pi: usize, d: Date, tag: &str, list: &[(usize, bool)])
             if p.stars > 0 { format!("{}★", p.stars) } else { dash() },
             views::hometown(w, p),
             links::team(w, TeamRef::HighSchool(p.hs)),
-            if why.is_empty() { dash() } else { why.join(" ") },
+            if why.is_empty() { dash() } else { format!("{}.", why.join(". ")) },
             if others.is_empty() { dash() } else { others.join(", ") },
         ]);
     }
@@ -1350,7 +1447,9 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                     && j != pi
                     && inside(d)
                     && p.stage == Stage::HighSchool
-                    && (cal.offers.contains(&pi) || cal.early_offers.iter().any(|o| o.0 == pi))
+                    && (cal.offers.contains(&pi)
+                        || cal.early_offers.iter().any(|o| o.0 == pi)
+                        || lane_help::ran_out(w, p.player.id, j, d))
                 {
                     lost.push((d, k, j));
                 }
@@ -1395,24 +1494,55 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
             for (d, k, j) in lost {
                 let p = &w.people[k];
                 let what = pos_line(w, k);
+                let kept = signing_day::loss(w, p.player.id).filter(|l| l.to == j);
+                let kind = kept.map(|l| l.kind).unwrap_or_default();
+                let flipped = kind == signing_day::Kind::Flipped;
+                // His letter came the same day, so it is over.
+                let letter = p.cal.signed.is_some_and(|s| s.program == j && s.date == d);
                 let mut m = pen.memo(
                     &format!("lost|{}", p.player.id),
                     d,
                     pen.stamp(d, 21 * 60 + 20),
                     Job::Personnel,
-                    format!("{} picks {}", p.name, w.program_name(j)),
+                    format!("{} {} {}", p.name, if flipped { "flips to" } else { "picks" }, w.program_name(j)),
                 );
                 m.body = vec![
                     format!(
-                        "{}, {} ({what}, class of {}) committed to {} today. We had offered him.",
+                        "{}, {} ({what}, class of {}) {} {} today. {}",
                         pen.dear,
                         links::player(p.player.id, &p.name),
                         p.class_of,
-                        links::team(w, TeamRef::College(j))
+                        if letter { "signed with" } else { "committed to" },
+                        links::team(w, TeamRef::College(j)),
+                        match kind {
+                            signing_day::Kind::Flipped => "He was committed to us.",
+                            signing_day::Kind::Dated => "Our offer to him had run out.",
+                            _ => "We had offered him.",
+                        },
                     ),
-                    "A verbal is not a signature: the staff can keep recruiting him, or move his place to the next name on the board."
-                        .into(),
+                    match kind {
+                        _ if letter => "A signed letter binds him. His place goes to the next name on the board.",
+                        signing_day::Kind::CantSign => {
+                            "His grades keep him from signing with us, so there is nothing to chase unless they change."
+                        }
+                        signing_day::Kind::NoPlace => {
+                            "A verbal is not a signature: if a place opens in the class, the staff can go back to him."
+                        }
+                        // Going back to him soon costs your word on dates.
+                        signing_day::Kind::Dated if dates::too_soon(w, p.player.id) => {
+                            "A verbal is not a signature, but going back to him now would tell people your dates can be waited out."
+                        }
+                        signing_day::Kind::Dated => {
+                            "A verbal is not a signature: the staff can go back to him with a new offer."
+                        }
+                        _ => "A verbal is not a signature: the staff can keep recruiting him, or move his place to the next name on the board.",
+                    }
+                    .into(),
                 ];
+                // The days that ran on him when he chose.
+                if let Some(line) = dates::lost_line(w, p.player.id, j, pi, d) {
+                    m.body.insert(1, line);
+                }
                 m.why = lane_help::pick_why(w, k, j, Some(pi));
                 m.keys = RECRUITING | PLAYERS;
                 m.about = Some((ABOUT_PLAYER, p.player.id));
@@ -1427,20 +1557,59 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                 }
                 pen.out.push(m);
             }
+            // A signing day closes with this letter even when nobody signed.
+            for day in signing_day::days(w).filter(|x| inside(x.date) && !(x.letters.is_empty() && x.held.is_empty())) {
+                signed.entry(day.date).or_default();
+            }
             let mut days: Vec<_> = signed.into_iter().collect();
             days.sort_by_key(|x| x.0);
             for (d, mut ks) in days {
                 ks.sort_by_key(|&k| std::cmp::Reverse(w.people[k].stars));
+                let day = signing_day::days(w).find(|x| x.date == d);
                 let mut m = pen.memo(
                     &format!("signed|{}", d.0),
                     d,
                     pen.stamp(d, 18 * 60),
                     Job::Personnel,
-                    format!("Signings: {} today", ks.len()),
+                    if ks.is_empty() {
+                        "Signing day: nobody signed with us".into()
+                    } else {
+                        format!("Signings: {} today", ks.len())
+                    },
                 );
-                m.body = vec![format!("{}, the paperwork is in for these players:", pen.dear)];
-                m.table =
-                    vec![vec!["Player".into(), "Pos".into(), "Stars".into(), "Hometown".into(), "High school".into()]];
+                m.body = if ks.is_empty() {
+                    vec![format!("{}, the letters are in, and none of them is ours.", pen.dear)]
+                } else {
+                    vec![format!("{}, the paperwork is in for these players:", pen.dear)]
+                };
+                // The day's other half: who held off and who we lost, each
+                // with his reason on the class page.
+                if let Some(day) = day {
+                    let mut said = Vec::new();
+                    if !day.held.is_empty() {
+                        said.push(format!("{} of our commits held off", day.held.len()));
+                    }
+                    let lost = |l: &&signing_day::Kept| !l.ours && signing_day::loss_to(w, l.id, l.to).is_some();
+                    let lost = day.letters.iter().filter(lost).count();
+                    if lost > 0 {
+                        let men = if lost == 1 { "man" } else { "men" };
+                        said.push(format!("{lost} {men} we were after signed elsewhere"));
+                    }
+                    let page = links::screen("signingday", "The class page");
+                    m.body.push(match said.is_empty() {
+                        true => format!("{page} keeps the day."),
+                        false => format!("{}. {page} has every name and why.", said.join(" and ")),
+                    });
+                }
+                if !ks.is_empty() {
+                    m.table = vec![vec![
+                        "Player".into(),
+                        "Pos".into(),
+                        "Stars".into(),
+                        "Hometown".into(),
+                        "High school".into(),
+                    ]];
+                }
                 for &k in ks.iter().take(40) {
                     let p = &w.people[k];
                     m.table.push(vec![
@@ -1453,20 +1622,24 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                 }
                 m.ids = ks.iter().map(|&k| w.people[k].player.id).collect();
                 m.keys = RECRUITING | PLAYERS;
-                m.answers = vec![
-                    answer(
-                        "Call every signee tonight",
-                        "You call each signee. Each one's mood rises and the calls are logged.",
-                        act::CALL_ALL,
-                        0,
-                    ),
-                    answer(
-                        "Post a welcome to the class",
-                        "A welcome goes out to the class. Each one's mood rises a little.",
-                        act::CHEER_ALL,
-                        0,
-                    ),
-                ];
+                m.answers = if ks.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![
+                        answer(
+                            "Call every signee tonight",
+                            "You call each signee. Each one's mood rises and the calls are logged.",
+                            act::CALL_ALL,
+                            0,
+                        ),
+                        answer(
+                            "Post a welcome to the class",
+                            "A welcome goes out to the class. Each one's mood rises a little.",
+                            act::CHEER_ALL,
+                            0,
+                        ),
+                    ]
+                };
                 m.loud = 2;
                 pen.out.push(m);
             }
@@ -2572,17 +2745,6 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
         }
         (m.answers.get(k).cloned().ok_or("No such answer.")?, m.ids.clone())
     };
-    // Your head coach's wish for your side's plan: the engine files your
-    // answer on his letter, and it may wait for you again.
-    let say = match a.act {
-        act::HIS_WAY => Some(side::Say::HisWay),
-        act::MAKE_CASE => Some(side::Say::Case),
-        act::KEEP_MINE => Some(side::Say::Keep),
-        _ => None,
-    };
-    if let Some(say) = say {
-        return side::answer(w, a.target, say).map(|_| ());
-    }
     let lift = |w: &mut World, pid: u32, mood: f32, trust: f32| {
         if let Some(i) = views::person_index(w, pid) {
             let coach = w.career.as_ref().map(|c| c.coach as u32);
@@ -2596,12 +2758,26 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
     let mut contacts: Vec<(u8, u32, &str)> = Vec::new();
     let mut list: Vec<u32> = Vec::new();
     match a.act {
+        // Your head coach's wish for your side's plan: the engine files your
+        // answer on his letter, and it may wait for you again.
+        act::HIS_WAY => return side::answer(w, a.target, side::Say::HisWay).map(|_| ()),
+        act::MAKE_CASE => return side::answer(w, a.target, side::Say::Case).map(|_| ()),
+        act::KEEP_MINE => return side::answer(w, a.target, side::Say::Keep).map(|_| ()),
         act::CALL => {
             lift(w, a.target, 0.08, 0.03);
             contacts.push((0, a.target, "Call"));
         }
         act::DECLINE_TITLE => {
             w.decline_title_game(a.target as usize)?;
+        }
+        act::DATE_TIME => {
+            use afm_engine::world::deadlines::yours;
+            let by = yours::extend_rule(w, a.target)?.by;
+            let to = by.add(7).min(yours::last_day(w));
+            yours::extend(w, a.target, to)?;
+        }
+        act::DATE_STANDS => {
+            afm_engine::world::deadlines::yours::stand(w, a.target)?;
         }
         act::DECLINE_BOWL => {
             afm_engine::world::bowls::turn_down(w, a.target as usize)?;

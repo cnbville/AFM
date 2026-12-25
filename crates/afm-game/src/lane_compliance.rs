@@ -608,6 +608,26 @@ fn rules(w: &World, bodies: &[Body]) -> Vec<Value> {
         .collect()
 }
 
+/// The college sports law's rules, once it is signed (`world::sports_act`):
+/// rows beside the NCAA's.
+fn law(w: &World) -> Vec<Value> {
+    afm_engine::world::sports_act::rules(w)
+        .into_iter()
+        .map(|r| {
+            json!({
+                "name": r.name,
+                "cite": "Protect College Sports Act",
+                "group": "The college sports law",
+                "what": r.what,
+                "costs": r.costs,
+                "binds": r.binds,
+                "new": null,
+                "idle": null,
+            })
+        })
+        .collect()
+}
+
 /// How a case runs at the NCAA today, a line a step.
 fn how_it_runs(w: &World) -> Vec<String> {
     let p = book::process(w.today);
@@ -684,6 +704,7 @@ fn view(w: &World) -> Value {
     };
     let at = Org::Program(j);
     let head = ground_staff::you_are_head(w);
+    let book_rules = [law(w), rules(w, &[Body::Ncaa, Body::Commission])].concat();
     json!({
         "level": "college",
         "suspension": sits::view(w),
@@ -700,7 +721,7 @@ fn view(w: &World) -> Value {
         "past": past(w, at),
         "record": record(w, j, head),
         "periods": periods(w),
-        "rules": rules(w, &[Body::Ncaa, Body::Commission]),
+        "rules": book_rules,
         "runs": how_it_runs(w),
         "coming": coming(w),
         "progress": progress::view(w, j),

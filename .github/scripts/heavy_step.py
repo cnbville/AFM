@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Runs one heavy cargo command of CI's test job (ci.yml) or a Full tests shard
-(full-tests.yml) with the machine's memory in its log:
+"""Runs one heavy command of CI's test job (ci.yml), a Full tests shard
+(full-tests.yml) or a tool's compile (compile_tools.sh) with the machine's
+memory in its log:
 
     python3 .github/scripts/heavy_step.py [--engine-built] -- cargo ...
 

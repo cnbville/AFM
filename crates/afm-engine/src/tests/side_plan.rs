@@ -226,7 +226,9 @@ fn he_hears_your_case_once() {
         let ans = side_plan::case(&mut w, x.part).unwrap();
         assert!(side_plan::case(&mut w, x.part).is_err(), "once");
         let (y, m) = (asked(&w).wishes[0].clone(), letter(&w, x.letter));
-        assert!(m.body.last().unwrap().contains(&y.answer.as_ref().unwrap().1), "his words are on the letter");
+        let said = &y.answer.as_ref().unwrap().1;
+        assert!(m.body.last().unwrap().contains(said), "his words are on the letter");
+        assert!(!said.contains("numbers"), "no game is played, so there are no numbers to point to: {said}");
         let now = level(&w, &n, x.part);
         match ans {
             Answer::Yes => assert_eq!((now, m.answered), (x.from, Some(1))),

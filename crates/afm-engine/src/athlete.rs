@@ -859,36 +859,7 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
     }
     let n = lower_with(strength_noise, 4.0, base.get(Attr::LowerBody).to_bits() as u32);
     ceilings.set(Attr::LowerBody, clamp(base.get(Attr::LowerBody) + n, MIN_RATING, RATING_BOUND));
-    // His best spot is his best spot: where another position would rate him
-    // higher, the skills only that position uses are trimmed until it doesn't.
-    let best = overall_for(natural, &ceilings) * 0.95;
-    for _ in 0..3 {
-        for q in PLACED {
-            let excess = overall_for(q, &ceilings) - best;
-            if q == natural || excess <= 0.0 {
-                continue;
-            }
-            // Only skills: the body is his own, and elusiveness is rated for
-            // his size (update 3, A2), so a Sewell keeps his moves.
-            let own: Vec<(Attr, f64)> = Attr::ALL
-                .iter()
-                .filter(|&&a| {
-                    weight(natural, a) == 0.0
-                        && weight(q, a) > 0.0
-                        && a != Attr::Elusiveness
-                        && ATTRIBUTE_PROFILES[a.index()].group != crate::attributes::AttributeGroup::Physical
-                })
-                .map(|&a| (a, weight(q, a)))
-                .collect();
-            let total: f64 = own.iter().map(|(_, w)| w).sum();
-            if total <= 0.0 {
-                continue;
-            }
-            for (a, _) in own {
-                ceilings.set(a, (ceilings.get(a) - excess / total).max(MIN_RATING));
-            }
-        }
-    }
+    best_spot(natural, &mut ceilings, |_| true);
     let (height, frame_height) = fitted_height(natural, fh, fw, talent);
     let frame = fitted_frame(natural, fw);
     let weight = clamp(playing_weight(frame, natural) * (1.0 - boy_share(natural)), WEIGHT_RANGE.0, WEIGHT_RANGE.1);
@@ -897,6 +868,114 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
     body.frame_height = frame_height;
     thin_tops(&mut ceilings);
     (ceilings, body, natural, compete)
+}
+
+/// The most a skill can give way to `best_spot`, in rating points times its
+/// share of the other spot's overall.
+const SPOT_CUT: f64 = 200.0;
+
+/// His best spot is his best spot: where another position would rate him
+/// higher, the skills only that position uses give way until it doesn't,
+/// each by what that position asks of it, the least change that does it.
+/// Only skills: the body is his own, and elusiveness is rated for his size
+/// (update 3, A2), so a Sewell keeps his moves. A skill a spot barely reads
+/// barely gives way (`SPOT_CUT`): until 2026-12-25 every such skill lost the
+/// same points with no end to it, and a corner's overall holds 1% of hands
+/// and 2% of composure, so one point of overall over cost a safety 30 of
+/// each. 89% of a world's FBS safeties and 54% of its NFL ones had hands of
+/// 1 to 12, and so did tight ends' vision, tackles' communication and
+/// linebackers' press. `only` picks the skills that may give way.
+fn best_spot(natural: Position, ceilings: &mut Attributes, only: impl Fn(Attr) -> bool) {
+    let best = overall_for(natural, ceilings) * 0.95;
+    let mut taken = Attributes::filled(0.0);
+    for _ in 0..3 {
+        for q in PLACED {
+            let excess = overall_for(q, ceilings) - best;
+            if q == natural || excess <= 0.0 {
+                continue;
+            }
+            let own: Vec<(Attr, f64)> = Attr::ALL
+                .iter()
+                .filter(|&&a| {
+                    weight(natural, a) == 0.0
+                        && weight(q, a) > 0.0
+                        && a != Attr::Elusiveness
+                        && ATTRIBUTE_PROFILES[a.index()].group != AttributeGroup::Physical
+                        && only(a)
+                })
+                .map(|&a| (a, weight(q, a)))
+                .collect();
+            if own.is_empty() {
+                continue;
+            }
+            let square: f64 = own.iter().map(|(_, w)| w * w).sum();
+            for (a, w) in own {
+                let cut = (excess / square * w).min((SPOT_CUT * w - taken.get(a)).max(0.0));
+                taken.add(a, cut);
+                ceilings.set(a, (ceilings.get(a) - cut).max(MIN_RATING));
+            }
+        }
+    }
+}
+
+/// The mean of the best spot's overall in the boys' shapes (`best_fit`)
+/// among the boys whose best spot is each position: what talent is read
+/// against as it scales a shape (`create`).
+static TYPICAL_FIT: LazyLock<[f64; POSITION_COUNT]> = LazyLock::new(|| {
+    let mut rng = Rng::new("athlete-typical-fit");
+    let (mut sum, mut n) = ([0.0; POSITION_COUNT], [0.0; POSITION_COUNT]);
+    for _ in 0..20_000 {
+        let (shape, frame, _, _, _) = draw_shape(&mut rng);
+        let (k, fit) = best_fit(&shape, frame);
+        sum[k.index()] += fit;
+        n[k.index()] += 1.0;
+    }
+    let all = sum.iter().sum::<f64>() / n.iter().sum::<f64>();
+    std::array::from_fn(|k| if n[k] > 100.0 { sum[k] / n[k] } else { all })
+});
+
+/// What a man has of a skill he gave up as a boy (`development::unrelated`),
+/// as a share of its ceiling: FBS linemen and linebackers have 0.38 to 0.45 of
+/// their composure's (`positions`).
+const GIVEN_UP: f64 = 0.4;
+
+/// A man from a file saved when `best_spot` took whole skills: each skill
+/// below what any boy of his talent is drawn with is drawn again as his own
+/// (his id sets it), gives way as a new boy's does, and he has as much of
+/// it today as he has of the skills his spot uses.
+pub(crate) fn skills_after_load(p: &mut Player) {
+    if p.position.is_specialist() {
+        return;
+    }
+    let scale = p.original_potential / TYPICAL_FIT[p.position.index()];
+    // `leaning`'s low end, less three spreads of the ceiling's own draw.
+    let least = 38.0 * scale - 12.0;
+    let mut rng = Rng::new(p.id.wrapping_mul(0x9E37_79B9) ^ 0x4A4D_5EED);
+    let mut back = Vec::new();
+    let (mut have, mut of) = (0.0, 0.0);
+    for a in Attr::ALL {
+        let z = rng.normal(0.0, 1.0);
+        let skill = ATTRIBUTE_PROFILES[a.index()].group != AttributeGroup::Physical
+            && a != Attr::Elusiveness
+            && a.category() != crate::attributes::Category::KickingAndSnapping;
+        if skill && p.ceilings.get(a) < least {
+            back.push(a);
+            p.ceilings.set(a, thin_top(leaning(z) * scale));
+        } else if skill && weight(p.position, a) > 0.0 {
+            have += p.attributes.get(a);
+            of += p.ceilings.get(a);
+        }
+    }
+    if back.is_empty() || of <= 0.0 {
+        return;
+    }
+    best_spot(p.position, &mut p.ceilings, |a| back.contains(&a));
+    for a in back {
+        let given_up = crate::development::unrelated(p.position, a, false);
+        let share = if given_up { GIVEN_UP } else { clamp(have / of, 0.0, 1.0) };
+        let now = p.attributes.get(a);
+        p.attributes.set(a, (p.ceilings.get(a) * share).max(now));
+    }
 }
 
 /// Where a rating or ceiling starts to thin out, and how fast it thins

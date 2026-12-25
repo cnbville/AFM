@@ -160,3 +160,36 @@ fn a_head_coachs_class_reopens_by_the_firing_rule_and_some_follow_him() {
     assert!(followed > 0 && followed < reopened.len(), "{followed} of {} followed", reopened.len());
     assert!(ids.iter().all(|&id| at(&w, id).cal.signed.is_none() || at(&w, id).cal.commit.is_some_and(|c| c.0 == a)));
 }
+
+/// Each program's commits list (`World::kept_commits`) holds who a walk of
+/// everyone finds, built before the moves and read again after each: a
+/// kid reopens, follows a coach, commits anew.
+#[test]
+fn the_commits_list_finds_what_a_walk_finds() {
+    let (mut w, seat) = seat_with_kids();
+    let (a, b, m) = two_schools(&w, seat);
+    let ids = commit_all(&mut w, a);
+    let same = |w: &World, when: &str| {
+        for j in [a, b, seat] {
+            let walk: Vec<usize> =
+                (0..w.people.len()).filter(|&i| w.people[i].cal.commit.is_some_and(|c| c.0 == j)).collect();
+            assert_eq!(w.kept_commits(&[j]), walk, "program {j} {when}");
+        }
+    };
+    same(&w, "as built");
+    staff::leave(&mut w, m, "left for another job");
+    staff::hire(&mut w, m, Employer::College(b), Role::PositionCoach(Group::DL));
+    assert!(!w.kept_commits(&[b]).is_empty(), "some follow him");
+    same(&w, "after an assistant's move");
+    let hc = w.programs[a].head_coach.unwrap();
+    staff::leave(&mut w, hc, "left for another job");
+    let reopened = crate::world::recruiting::decommit_after_firing(&mut w, a);
+    assert!(!reopened.is_empty());
+    same(&w, "after the head coach left");
+    // One who reopened commits back to the school he left.
+    let i = crate::world::scouting::place(&w, reopened[0]).unwrap();
+    let today = w.today;
+    crate::world::recruiting::commit_now(&mut w, i, a, today, false);
+    same(&w, "after he came back");
+    assert!(ids.contains(&reopened[0]) && w.kept_commits(&[a]).contains(&i));
+}

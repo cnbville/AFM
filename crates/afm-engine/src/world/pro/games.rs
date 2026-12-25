@@ -483,6 +483,8 @@ pub(crate) fn venue(w: &World, home: usize, away: usize, at: Moment, neutral: bo
             town: Some(&town),
             date: at.date,
             hour: at.minute as f64 / 60.0 - et_offset(code) as f64,
+            // The NFL waits it out.
+            if_late: sky::Resume::Tonight,
         };
         sky::game_sky(&slot, &wx, along)
     };
@@ -700,6 +702,7 @@ pub(crate) fn seat_setup(w: &World, f: &Fixture) -> Option<super::super::live_se
     setup.indoor = v.indoor;
     let params = crate::game::live::Params::of(&setup);
     Some(super::super::live_seat::SeatSetup {
+        begun: None,
         level: crate::calendar::Level::Nfl,
         teams: [f.home, f.away],
         names: [w.nfl_team_name(f.home), w.nfl_team_name(f.away)],
