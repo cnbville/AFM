@@ -262,19 +262,18 @@ fn portal_on_the_needs_map(g: &mut Game) {
     let man = |v: &Value| v["men"].as_array().unwrap().iter().find(|m| m["id"] == json!(id)).unwrap().clone();
     let counted = |v: &Value| v["roster_line"].as_str().unwrap().split(' ').next().unwrap().parse::<u32>().unwrap();
     // The engine's own count of the seat's roster and of next fall's places,
-    // and the roster line: the roster and the one count against the limit,
-    // which is next fall's in the winter.
+    // and the roster line: the roster and the one count against the limit
+    // today (`under_limit::headline`: this fall's in season, as here).
     let engine = |g: &Game| {
         let w = g.world.as_ref().unwrap();
         let (_, j) = w.seat_team().expect("a college seat");
         (counts::roster_count(w, Team::College(j)), counts::places_next(w, j, counts::next_fall(w)))
     };
     let line = |g: &Game| {
-        let (on, next) = engine(g);
+        let (on, _) = engine(g);
         let w = g.world.as_ref().unwrap();
         let (_, j) = w.seat_team().expect("a college seat");
         let head = under_limit::headline(w, j);
-        assert_eq!(head, next, "in the winter the count against the limit is next fall's");
         let rule = under_limit::limit(w, j, head.season).rule;
         json!(format!("{} · {}", on.words(), under_limit::standing(&head, rule)))
     };

@@ -498,9 +498,6 @@ pub(crate) fn class_is_set(w: &mut World) {
 /// drives bowl opt-outs and each underclassman's January choice, which he
 /// makes now and acts on by the deadlines.
 pub(crate) fn draft_reads(w: &mut World) {
-    // The clubs' fall (section 7): school calls on the spring list (last
-    // December's reads), then cross-checks, before the reads are redone.
-    super::pro::scouts::fall(w);
     let year = w.year;
     let draft_year = year + 1;
     // The hidden-gem footprint (world item 9): this season's flags, as the
@@ -994,7 +991,7 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
 pub(crate) fn combine_invites(w: &mut World) {
     // The declared underclassmen were on nobody's spring list: the clubs
     // write them up from film now (section 7, topic 3).
-    super::pro::scouts::underclassmen(w);
+    super::pro::scout_year::underclassmen(w);
     // Last year's invites are done with: a pro is never invited again (trial
     // 9: the flag stayed on, so veterans "tested among the best" every year).
     // Cleared only where the calendar's rest is kept: clearing never makes

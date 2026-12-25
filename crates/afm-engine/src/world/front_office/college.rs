@@ -2379,7 +2379,7 @@ pub fn set_term(w: &mut World, id: u32, years: u8) -> Result<String, String> {
         return Ok(format!("{name} stays on a one-year deal."));
     }
     // The seasons his money years pay for, from the first one on.
-    let seasons = crate::world::eligibility::seasons_left(&w.people[i], w.programs[j].division, year);
+    let seasons = crate::world::eligibility::seasons_open(w, &w.people[i], w.programs[j].division, year);
     if (seasons as u8) < years {
         return Err(format!("He has {seasons} seasons left to play."));
     }

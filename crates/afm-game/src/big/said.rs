@@ -2053,7 +2053,7 @@ pub fn nil_term(w: &World, a: &Value) -> Option<Said> {
     let year = fc::deals_year(w);
     if years < 2
         || fc::contract_of(w, id).is_some()
-        || (afm_engine::world::eligibility::seasons_left(&w.people[i], w.programs[j].division, year) as u8) < years
+        || (afm_engine::world::eligibility::seasons_open(w, &w.people[i], w.programs[j].division, year) as u8) < years
         || nil_bid::term_taken(nil_bid::guarantee(&w.people[i]), years) < 2
     {
         return None;
