@@ -597,7 +597,7 @@ pub(crate) fn staff_hears(w: &mut World, i: usize, e: Event, d: Date, board: &st
         });
     }
     body.push("I'd call him about him, not about football.".into());
-    let last = p.name.rsplit(' ').next().unwrap_or(&p.name).to_string();
+    let last = crate::world::names::surname_of(&p.name).to_string();
     crate::world::ground::staff::memo(w, d, 9 * 60, man, format!("News from {last}'s home"), body, 1);
 }
 

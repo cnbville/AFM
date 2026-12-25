@@ -3616,7 +3616,7 @@ impl<'a> Sim<'a> {
     /// A pass rusher's flaws and tools against this set, on the rush's
     /// scale (individual practice topic 2): Long arm on the power rush
     /// (in full against a shorter-armed blocker), Spin on the finesse move
-    /// (in full against a tackle who oversets), and No plan or a Real
+    /// (in full against a tackle who oversets), and Rushes without a plan or a Real
     /// counter on his counter move. In the run game: Lets the blocker into
     /// his chest on the shed.
     fn rush_craft(&self, d: usize, b: usize, mv: Move, pass: bool, countered: bool) -> f64 {
