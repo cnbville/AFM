@@ -156,7 +156,7 @@ pub fn open(w: &World) -> Vec<Wait> {
     }
     for t in w.folk.hiring.talks.iter().filter(|t| t.closed.is_none() && t.coach < w.coaches.len()) {
         if let Some((d, _)) = &t.thinking {
-            let what = format!("your offer as {}", staffing::role_from(t.role).name().to_lowercase());
+            let what = format!("your offer as {}", crate::text::lower(staffing::role_from(t.role).name()));
             let since = t.log.last().map_or(t.opened, |x| x.0);
             add(Source::Coach(t.coach), folk::coach_link(w, t.coach), what, Some(since), day(*d));
         }
@@ -187,7 +187,7 @@ pub fn open(w: &World) -> Vec<Wait> {
         let searches = if c.market.applied.is_empty() { Vec::new() } else { super::staff::searches(w) };
         for &(e, r, d) in c.market.applied.iter().filter(|x| super::staff::holder(w, x.0, x.1).is_none()) {
             let by = searches.iter().find(|s| s.0 == e && s.1 == r).map(|s| s.2);
-            let what = format!("your name for its {} job", r.name().to_lowercase());
+            let what = format!("your name for its {} job", crate::text::lower(r.name()));
             add(Source::Job(e, r), market::employer_name(w, e), what, Some(d), by.and_then(day));
         }
     }
