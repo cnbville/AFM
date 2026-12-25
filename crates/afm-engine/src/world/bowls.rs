@@ -38,6 +38,12 @@ pub struct Visit {
     pub teams: [u16; 2],
 }
 
+/// The first season five-win teams filled bowls by their Academic Progress
+/// Rate, and the first in which a bowl's own league may send one of its own
+/// before the rate decides.
+const RATE_ORDER: i32 = 2015;
+const OWN_LEAGUE_FIRST: i32 = 2026;
+
 /// Seasons a bowl's guests are remembered.
 const VISITS_KEPT: i32 = 4;
 
@@ -221,9 +227,31 @@ impl<'a> Draw<'a> {
             .map(|(t, _)| t)
     }
 
-    /// Anyone left for bowl `k`: teams with the wins, then five-win teams,
-    /// who may say no.
-    fn left_over(&self, k: usize, taken: &HashSet<usize>, opp: Option<usize>) -> Option<usize> {
+    /// The five-win teams that could fill a place, in the order the NCAA
+    /// asks them: by their four-year Academic Progress Rate since the 2015
+    /// season, by the committee's order before it or without a rate. From
+    /// 2026 a bowl's own league (`conf`) may first send any of its own with
+    /// a rate of 930 or better (`apr`).
+    fn short_order(&self, conf: &str) -> Vec<usize> {
+        let (w, year) = (self.w, self.cs.year);
+        let mut v: Vec<usize> = self.ranked.iter().copied().filter(|&t| self.cs.results[t].wins == 5).collect();
+        if year < RATE_ORDER {
+            return v;
+        }
+        let rate = |t: usize| super::apr::public_rate(w, t);
+        v.sort_by_key(|&t| {
+            let own = year >= OWN_LEAGUE_FIRST
+                && in_pool(w, t, conf, year)
+                && rate(t).is_some_and(|r| r >= super::apr::LINE);
+            // The league sends the one it likes, the country goes by rate.
+            (!own, if own { None } else { Some(std::cmp::Reverse(rate(t))) })
+        });
+        v
+    }
+
+    /// Anyone left for bowl `k`, whose place was `conf`'s: teams with the
+    /// wins, then five-win teams, who may say no.
+    fn left_over(&self, k: usize, conf: &str, taken: &HashSet<usize>, opp: Option<usize>) -> Option<usize> {
         let w = self.w;
         let ok = |t: usize, wins: std::ops::RangeInclusive<u32>| {
             self.free(t, taken)
@@ -235,11 +263,8 @@ impl<'a> Draw<'a> {
             let short = |t: &usize| ok(*t, 5..=5);
             let says_yes = |t: &usize| w.runs_program(*t) || !short_says_no(w, self.cs.year, *t);
             // With no yes left a league leans on the first of them.
-            self.ranked
-                .iter()
-                .copied()
-                .find(|t| short(t) && says_yes(t))
-                .or_else(|| self.ranked.iter().copied().find(short))
+            let order = self.short_order(conf);
+            order.iter().copied().find(|t| short(t) && says_yes(t)).or_else(|| order.iter().copied().find(short))
         })
     }
 
@@ -258,7 +283,7 @@ impl<'a> Draw<'a> {
         for (k, s) in slots.iter_mut() {
             for side in 0..2 {
                 if s[side].is_none() {
-                    s[side] = self.left_over(*k, taken, s[1 - side]);
+                    s[side] = self.left_over(*k, BOWLS[*k].ties[side], taken, s[1 - side]);
                     taken.extend(s[side]);
                 }
             }
@@ -409,7 +434,7 @@ fn swap(w: &mut World, t: usize, why: No) -> Result<usize, String> {
     taken.extend(cs.turned_down.iter().map(|x| x.team as usize));
     taken.insert(t);
     let by = Draw::new(w, cs, &ranked, &pos)
-        .left_over(bowl, &taken, Some(against))
+        .left_over(bowl, &w.programs[t].conference, &taken, Some(against))
         .ok_or("No team is left to take the place, so your league holds you to the game.")?;
     let fined = fine(w, t, year);
     let wins = |t: usize| format!("{}-{}", cs.results[t].wins, cs.results[t].losses);

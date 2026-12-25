@@ -1645,7 +1645,9 @@ fn year_marks(w: &World, t: TeamRef) -> Vec<(Date, Vec<&'static str>, String, St
                     "Winter conditioning",
                     "Where most of the weight goes on",
                 );
-                add(y.spring_game, &["training", "gameplan"], "Spring game", "The end of spring practice");
+                if !afm_engine::world::apr::loses_spring(w, p, y.season) {
+                    add(y.spring_game, &["training", "gameplan"], "Spring game", "The end of spring practice");
+                }
                 add(y.fall_camp, &["training", "development"], "Fall camp", "Growth lands; the depth chart forms");
                 let set = if t.plays_bowls(w) {
                     "The playoff and bowls are set"

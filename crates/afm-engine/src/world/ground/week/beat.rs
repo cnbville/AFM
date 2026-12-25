@@ -168,7 +168,11 @@ pub fn beat(w: &World, monday: Date) -> Beat {
         add(sat, "Junior day");
     }
     add(y.combine_start, "The NFL combine");
-    add(y.spring_practice.0, "Spring practice opens");
+    // None under a Level Two penalty for grades (`apr`).
+    let spring = !super::seat_program(w).is_some_and(|c| crate::world::apr::loses_spring(w, c, y.season));
+    if spring {
+        add(y.spring_practice.0, "Spring practice opens");
+    }
     add(y.official_visits_from, "Official visits open for juniors");
     let prog = super::seat_program(w);
     let road = prog.and_then(|p| spring_road(w, p, y.season));
@@ -176,7 +180,9 @@ pub fn beat(w: &World, monday: Date) -> Beat {
         add(a, "The spring road opens");
         add(b, "The road closes");
     }
-    add(y.spring_game, "The spring game");
+    if spring {
+        add(y.spring_game, "The spring game");
+    }
     add(y.draft[0].date, "The NFL draft");
     add(y.spring_term_end, "Your spring term ends");
     add(memorial_day(s), "Memorial Day");
