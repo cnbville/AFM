@@ -88,6 +88,7 @@ pub mod news;
 pub(crate) mod nfl_year;
 pub mod nil_bid;
 pub mod norms;
+pub mod option_staff;
 pub mod room_read;
 pub mod spot_room;
 pub use nfl_year::NflTeamSeason;
@@ -1115,6 +1116,11 @@ pub struct World {
     /// every standing put on the trade's one scale when it loads.
     #[serde(default)]
     pub(crate) standing_rev: u8,
+    /// The version of the option's coaches (`option_staff::REV`): a file
+    /// saved before staffs could run the option reads 0, and the service
+    /// academies' staffs learn it when it loads.
+    #[serde(default)]
+    pub(crate) option_rev: u8,
     /// The version of the programs' developer records
     /// (`developer::DEVELOPER_REV`): a file saved before lane DL9 reads 0
     /// and reads every program's record once when it loads.
@@ -1440,9 +1446,11 @@ pub struct World {
 pub struct CalendarLog {
     pub year: i32,
     /// Spring system changes by college staffs (S3), and the FBS programs
-    /// running each system after spring (offenses, fronts, shells).
+    /// running each system after spring (the common offenses, fronts,
+    /// shells, and last the option: a fit array's slots).
     pub system_switches: u32,
-    pub fbs_systems: [u32; 11],
+    #[serde(deserialize_with = "systems::widen")]
+    pub fbs_systems: [u32; systems::SLOTS],
     pub games: u32,
     pub snow_games: u32,
     pub rain_games: u32,
@@ -1878,6 +1886,9 @@ impl World {
             p.prestige_start = p.prestige;
         }
         program::seed_pipelines(self);
+        // Whatever the spin-up made of it, the option starts where it
+        // really was that season.
+        option_staff::start(self);
     }
 
     /// The world with programs, schools and staffs but no players or history yet.
@@ -2020,6 +2031,7 @@ impl World {
             leaves: Default::default(),
             pro_role_rev: pro::role::PRO_ROLE_REV,
             standing_rev: staff::STANDING_REV,
+            option_rev: option_staff::REV,
             developer_rev: developer::DEVELOPER_REV,
             room_rev: room_read::ROOM_REV,
             room_norms: Default::default(),
@@ -2121,6 +2133,8 @@ impl World {
         // Every program's rooms from its number (Capital lane C2).
         capital::rooms::after_load(&mut w);
         staff::staff_everyone(&mut w);
+        // The schools that ran the option that season.
+        option_staff::start(&mut w);
         pro::fill_league(&mut w);
         systems::spring_install(&mut w);
         systems::set_spots(&mut w);

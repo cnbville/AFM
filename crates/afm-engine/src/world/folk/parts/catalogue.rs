@@ -18,7 +18,7 @@ use crate::world::folk::talks::{self, PromiseKind, PromiseTo};
 use crate::world::folk::usage::What;
 use crate::world::folk::{Team, terms};
 use crate::world::staff::hot_seat;
-use crate::world::systems::{FRONTS, Installed, OFFENSES, SHELLS};
+use crate::world::systems::{FRONTS, Installed, OFFENSES, OPTION, SHELLS};
 use crate::world::{Stage, World};
 
 /// A fact the world keeps.
@@ -1366,8 +1366,13 @@ pub fn offers(w: &World, c: &Ctx) -> Vec<Offer> {
             },
             Fact::System => {
                 let inst = installed(w, team);
-                let mut v: Vec<(u32, String)> =
-                    systems().into_iter().map(|(c, t)| (c as u32, crate::text::upper_first(&t))).collect();
+                // No pro staff puts the option in.
+                let pro = matches!(team, Team::Nfl(_));
+                let mut v: Vec<(u32, String)> = systems()
+                    .into_iter()
+                    .filter(|x| !(pro && x.0 == system_code(0, OPTION)))
+                    .map(|(c, t)| (c as u32, crate::text::upper_first(&t)))
+                    .collect();
                 if let Some(inst) = inst {
                     let now = [system_code(0, inst.off), system_code(1, inst.front), system_code(2, inst.shell)];
                     v.sort_by_key(|x| !now.contains(&(x.0 as u16)));

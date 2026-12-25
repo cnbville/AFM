@@ -53,7 +53,7 @@ fn print_log(l: &CalendarLog) {
         ("bowl practice gain (sum)", format!("{:.0}", l.bowl_practice_gain)),
         ("four-game redshirts / tricks", format!("{} / {}", l.four_game_redshirts, l.redshirt_tricks)),
         (
-            "system switches (FBS WC AR WZ PG SO / 43 34 / C3 C4 man C2)",
+            "system switches (FBS WC AR WZ PG SO / 43 34 / C3 C4 man C2 / option)",
             format!("{} ({:?})", l.system_switches, l.fbs_systems),
         ),
         (

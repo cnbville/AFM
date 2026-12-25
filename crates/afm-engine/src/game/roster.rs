@@ -356,9 +356,9 @@ pub enum OffScheme {
     /// High school wing-T: misdirection runs, little passing.
     WingT,
     /// The triple option from the flexbone (Army, Navy, Air Force; option
-    /// offense lane OP1): the fullback, the quarterback and the slotbacks
-    /// carry it, with a throw now and then. No world team installs it until
-    /// the option lane's second step.
+    /// offense): the fullback, the quarterback and the slotbacks carry it,
+    /// with a throw now and then. Only a coach who comes from it installs it
+    /// (`world::option_staff`).
     Option,
 }
 
@@ -519,6 +519,9 @@ pub struct Staff {
     /// (`bold`).
     #[serde(default)]
     pub head: Option<Bold>,
+    /// How it plays the option, when that is its offense.
+    #[serde(default)]
+    pub option: super::option::Mix,
 }
 
 fn ten() -> f64 {
@@ -560,6 +563,7 @@ impl Staff {
             dime: 0.0,
             tight: 0.0,
             kick_lean: 0.0,
+            option: Default::default(),
             head: None,
         }
     }

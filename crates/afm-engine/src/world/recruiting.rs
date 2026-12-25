@@ -15,7 +15,6 @@ use super::news::count;
 use super::program::{Admit, GradeCat, Program, record_impact};
 use super::season::{key_normal, key_uniform};
 use super::{Alumnus, CommitTiming, Person, Stage, World, division_level, geo};
-use crate::athlete::college_roster;
 use crate::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Moment, Period};
 use crate::career::{PIPELINE, Step};
 use crate::player::{Level, PlayingTime};
@@ -3427,17 +3426,15 @@ fn class_plan(
     let mut plan = ClassPlan { whole_roster, ..Default::default() };
     for pos in Position::ALL {
         let k = pos.index();
-        let mut target = college_roster(pos) * scale;
+        // An option staff wants its own squad (`option_staff::squad`).
+        let on_squad = super::option_staff::squad(prog, pos);
+        let mut target = on_squad * scale;
         if pos.is_specialist() {
             // Each staff has its own habit: 3.1 kickers a roster means some carry 3, some 4.
             // Under a scholarship limit the walk-ons fill out a real squad's
             // specialists, as at every other position.
             let habit = key_uniform(seed ^ 0x5EC1_A115 ^ k as u64, prog.id as u64);
-            let squad = if whole_roster {
-                target
-            } else {
-                college_roster(pos) * level_roster(prog.division) / REAL_ROSTER_TOTAL
-            };
+            let squad = if whole_roster { target } else { on_squad * level_roster(prog.division) / REAL_ROSTER_TOTAL };
             let total = (squad + habit).floor();
             let on_scholarship = specialist_scholarships(pos).min(total);
             plan.scholarship[k] = plan_count(on_scholarship, now[k][0], stay[k][0]);
@@ -3464,16 +3461,12 @@ fn class_plan(
             } else {
                 // Preferred walk-ons fill out a real squad for the level
                 // (topic 5.1), on top of the scholarship signees.
-                let squad = college_roster(pos) * level_roster(prog.division) / REAL_ROSTER_TOTAL;
+                let squad = on_squad * level_roster(prog.division) / REAL_ROSTER_TOTAL;
                 let signed = plan.scholarship[k] as f64;
                 plan.walk_on[k] = plan_count(squad, now[k][0] + now[k][1] + signed, stay[k][0] + stay[k][1] + signed);
             }
         }
-        let depth = if plan.whole_roster {
-            target
-        } else {
-            college_roster(pos) * level_roster(prog.division) / REAL_ROSTER_TOTAL
-        };
+        let depth = if plan.whole_roster { target } else { on_squad * level_roster(prog.division) / REAL_ROSTER_TOTAL };
         plan.open_at[k] = crate::rng::round_half_up(depth - now[k][0] - now[k][1]).max(0.0) as usize;
     }
     let room = limit.saturating_sub(returning.round() as usize);
@@ -4235,7 +4228,7 @@ fn utility(
 /// ([`home_weight`]; 1 for a transfer).
 #[allow(clippy::too_many_arguments)]
 fn utility_fit(
-    fits: &[f64; 11],
+    fits: &super::systems::PerSystem,
     schools: &[super::high_school::HighSchool],
     p: &Person,
     wants: &super::background::Wants,
@@ -6031,7 +6024,7 @@ struct Offers<'a> {
     w: &'a World,
     view: &'a RosterView,
     i: usize,
-    fits: &'a [f64; 11],
+    fits: &'a super::systems::PerSystem,
     home: f64,
     field: &'a TopTwo,
     year: i32,
@@ -7064,7 +7057,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         /// He has applied to the service academies (`academy_applicant`).
         applicant: bool,
         /// His fit to each system (S6).
-        fit: [f64; 11],
+        fit: super::systems::PerSystem,
         /// His S5 speed floor: 3 for the fastest 1 in 100 timed at his
         /// position (`times::SPEED_FLOOR`), else 0.
         fast: u8,
@@ -7722,7 +7715,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     };
     // Each recruit's fit to every system, read once: what a school's systems
     // would show him off in (S7) weighs in every offer.
-    let pool_fits: Vec<[f64; 11]> = pool
+    let pool_fits: Vec<super::systems::PerSystem> = pool
         .par_iter()
         .map(|r| {
             let p = &w.people[r.person];
@@ -11912,7 +11905,7 @@ impl Purse {
 /// wants ([`utility`]).
 /// `i` is his place in the people; his room there is as he reads it
 /// (`spot_room::open`).
-pub(crate) fn place_appeal(w: &World, fits: &[f64; 11], i: usize, j: usize) -> f64 {
+pub(crate) fn place_appeal(w: &World, fits: &super::systems::PerSystem, i: usize, j: usize) -> f64 {
     let p = &w.people[i];
     let room = super::spot_room::open(w, i, j);
     utility_fit(fits, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, 0.0, 0.6, room, 1.0)

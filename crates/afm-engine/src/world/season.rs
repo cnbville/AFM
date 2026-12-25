@@ -298,10 +298,11 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             };
             // The roster read as one class: the places a college carries
             // are not a high school's.
-            let open = |filled: &[f64; POSITION_COUNT]| {
+            let squad = college.then(|| Position::ALL.map(|q| super::option_staff::squad(&r.programs[t], q)));
+            let open = move |filled: &[f64; POSITION_COUNT]| {
                 let class = filled.iter().sum::<f64>() / ROOM_CLASSES;
-                if college {
-                    crate::athlete::college_open(filled, class, ROOM_CLASSES)
+                if let Some(squad) = &squad {
+                    crate::athlete::college_open(filled, class, ROOM_CLASSES, squad)
                 } else {
                     crate::athlete::open_places(filled, class, ROOM_CLASSES)
                 }
@@ -1980,7 +1981,7 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
     // in more (proposed, not confirmed).
     let aware = players.iter().map(|p| p.a(Attr::FootballIq)).sum::<f64>() / players.len().max(1) as f64;
     let install = {
-        let oc = caller(oc_call, inst.off);
+        let oc = caller(oc_call, inst.slot(super::systems::Kind::Offense));
         let who = oc_call.unwrap_or(usize::MAX) as u64;
         let miss = 0.15 * (1.0 - oc.skill / 20.0).max(0.0) * key_normal(0x1257 ^ w.year as u64, who);
         // The film rooms put a little more of the plan in (Capital lane C2).
@@ -1997,8 +1998,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
         prog.real_name.clone(),
         players,
         GameStaff {
-            offense: caller(oc_call, inst.off),
-            defense: caller(dc_call, 7 + inst.shell),
+            offense: caller(oc_call, inst.slot(super::systems::Kind::Offense)),
+            defense: caller(dc_call, inst.slot(super::systems::Kind::Shell)),
             game_management: hc.map_or(9.0, |a| a.game_management),
             strictness: hc.map_or(10.0, |a| a.discipline),
             off_scheme: inst.offense(),
@@ -2017,6 +2018,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             tight: oc_call.map_or(0.0, |c| key_normal(0x41CB, c as u64)),
             // The head coach's kickoff habit, kept for his career.
             kick_lean: head.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
+            // How his staff plays the option, when it runs it.
+            option: super::option_staff::mix(w, prog),
             year: w.year,
             film_study,
             install,
