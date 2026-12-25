@@ -1870,13 +1870,14 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // (`game::sim`, `block_base`, `FEET_*`; `scrimmage`, `protect_eyes`,
         // `hot_men`, `KNOW_HOT`).
         Role::PassPro => {
-            let mut v = vec![PassBlocking, Footwork, HandUse, Strength, LowerBody, Balance, Agility, Acceleration];
-            // His bend against the arc and his anchor against the bull rush
-            // count only where a rusher's move was weighed against his block
-            // (`game::sim`, `block_base`): every move when a rusher took him
-            // on (`pick_move`), the move in play when he helped
-            // (`PlayRecord::weighed`). A tight end or a back kept in who
-            // chips, helps or has nobody shows only what he met.
+            let mut v = vec![PassBlocking, Footwork, HandUse, LowerBody, Balance, Agility, Acceleration];
+            // His bend against the arc, his anchor against the bull rush and
+            // his upper body in the hand fight count only where a rusher's
+            // move was weighed against his block (`game::sim`,
+            // `block_base`): every move when a rusher took him on
+            // (`pick_move`), the move in play when he helped
+            // (`PlayRecord::weighed`). A tight end, a back or a receiver
+            // kept in who chips, helps or has nobody shows only what he met.
             use crate::game::sim::Move;
             let weighed = |m: Move| r.weighed.contains(&(me, m));
             if weighed(Move::Speed) {
@@ -1884,6 +1885,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             if weighed(Move::Power) {
                 v.push(Anchor);
+            }
+            if weighed(Move::Finesse) {
+                v.push(Strength);
             }
             v.extend([FootballIq, Traffic]);
             // A twist asks a lineman's eyes after the snap, a blitzer who
