@@ -1813,7 +1813,7 @@ async function holiday() {
     const pass_dates = all.filter((v) => (v.mine || v.maybe) && !v.on).flatMap(span).filter((d) => !kept.has(d));
     const room = document.createElement("div");
     room.className = "holiday-room";
-    room.innerHTML = `<div class="hol-sun"></div><div class="hol-copy"><div class="st-label">On holiday</div><div class="h1 hol-day" aria-live="polite">Your staff has the keys</div><div class="hol-clock"></div><div class="st-bar"><i style="width:0"></i></div><p class="sub">Back in ${days} days, or sooner for a day of yours${stops.length || stop_dates.length ? " or a day you picked" : ""}.</p>${awayStopHtml(false)}</div>`;
+    room.innerHTML = `<div class="hol-sun"></div><div class="hol-copy"><div class="st-label">On holiday</div><div class="h1 hol-day" aria-live="polite">Your staff has the keys</div><div class="hol-clock"></div><div class="st-bar"><i style="width:0"></i></div><p class="sub">Away for ${days} days, or until a day of yours${stops.length || stop_dates.length ? " or a day you picked" : ""}.</p>${awayStopHtml(false)}</div>`;
     document.body.appendChild(room);
     // The days play: Space, a second holiday and the autosave wait.
     S.busy = true;
