@@ -428,6 +428,7 @@ pub(crate) fn promised(w: &mut World, who: Who, words: &str) {
 pub(crate) fn staff(w: &mut World, employer: Employer) {
     let t = super::detect::weekly::team_of_employer(employer);
     super::detect::daily::look(w, t);
+    super::recast(w, t);
 }
 
 // --- The next step ------------------------------------------------------------------------

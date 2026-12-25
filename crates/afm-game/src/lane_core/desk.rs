@@ -135,7 +135,9 @@ fn row(w: &World, m: &Mail) -> Value {
     })
 }
 
-/// The inbox list (10b, 10d, 10e, 10f): newest first under day headings.
+/// The inbox list (10b, 10d, 10e, 10f): newest first under day headings. The
+/// mail of the jobs you left keeps to a list of its own (`past`); a search
+/// and your saved mails look through both.
 pub fn list(w: &World, args: &Value) -> Value {
     let Some(c) = &w.career else { return json!({ "rows": [], "unread": 0 }) };
     let show = args.get("show").and_then(Value::as_str).unwrap_or("all");
@@ -145,7 +147,10 @@ pub fn list(w: &World, args: &Value) -> Value {
     let saved = args.get("saved").and_then(Value::as_bool).unwrap_or(false);
     // Mail arrives at its stamp (the six-part day): nothing shows before
     // its hour.
-    let mails: Vec<&Mail> = c.desk.mails.iter().filter(|m| shown(w, m)).collect();
+    let past = args.get("past").and_then(Value::as_bool).unwrap_or(false);
+    let both = saved || !q.is_empty();
+    let all: Vec<&Mail> = c.desk.mails.iter().filter(|m| shown(w, m)).collect();
+    let mails: Vec<&Mail> = all.iter().copied().filter(|m| m.job.is_some() == past).collect();
     let mut counts = vec![0u32; KEYWORDS.len()];
     for m in &mails {
         for (i, n) in counts.iter_mut().enumerate() {
@@ -154,7 +159,7 @@ pub fn list(w: &World, args: &Value) -> Value {
             }
         }
     }
-    let rows: Vec<Value> = mails
+    let rows: Vec<Value> = if both { &all } else { &mails }
         .iter()
         .rev()
         .filter(|m| match show {
@@ -183,7 +188,8 @@ pub fn list(w: &World, args: &Value) -> Value {
         "unread": unread(w),
         "quiet": quiet(w),
         "need": super::needs::count(w),
-        "saved": mails.iter().filter(|m| m.saved).count(),
+        "saved": all.iter().filter(|m| m.saved).count(),
+        "past": all.iter().filter(|m| m.job.is_some()).count(),
         "keywords": KEYWORDS.iter().zip(counts).map(|(k, n)| json!({ "name": k, "count": n })).collect::<Vec<_>>(),
         "notes": notes_count(w),
         "asking": super::asking::count(w),

@@ -189,6 +189,7 @@ fn head_left(w: &mut World, t: TeamKey, c: usize, d: Date, filled: bool) {
     if done {
         end(w, K::CoachFarewell, sc, "went_out", None);
     }
+    super::super::job_over(w, t, c);
     if !on(w, t) {
         return;
     }
@@ -306,6 +307,7 @@ fn coordinator_left(w: &mut World, t: TeamKey, c: usize, d: Date) {
     if why.starts_with("fired") || why.starts_with("let go") {
         end(w, K::CoordinatorHeat, s_coach(c), "fired", None);
     }
+    super::super::job_over(w, t, c);
     if !why.starts_with("left for another job") || !on(w, t) {
         return;
     }
