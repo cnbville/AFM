@@ -8,28 +8,28 @@
 
 `open_class` (`crates/afm-tools/src/bin/open_class.rs`): the same boys from 14 through high school, college, the draft and their pro careers, once with a standard career's hidden ceilings and once without.
 
-Four classes, seeds 2026 to 2029, standard | open:
+Four classes, seeds 2026 to 2029, on the sizes of 25 December, standard | open:
 
 | Level and age | Overall | One in a hundred | His skills | His body |
 | --- | --- | --- | --- | --- |
-| High school, 14 | 24.1 / 24.5 | 34.9 / 37.6 | 20.3 / 20.7 | 31.6 / 31.5 |
-| High school, 17 | 29.9 / 29.8 | 46.1 / 46.3 | 25.5 / 25.2 | 39.6 / 39.5 |
-| College, 18 | 43.9 / 44.2 | 56.5 / 56.9 | 39.0 / 39.7 | 54.9 / 54.4 |
-| College, 20 | 48.8 / 48.0 | 64.1 / 64.2 | 44.7 / 43.5 | 58.2 / 58.1 |
-| College, 22 | 51.7 / 50.0 | 67.0 / 67.4 | 48.3 / 45.5 | 59.4 / 59.9 |
-| NFL, 22 | 69.4 / 70.0 | 82.8 / 81.0 | 66.8 / 69.8 | 76.4 / 74.4 |
-| NFL, 24 | 70.7 / 71.4 | 84.2 / 83.3 | 68.5 / 71.4 | 76.7 / 74.8 |
-| NFL, 28 | 74.7 / 75.7 | 88.8 / 88.8 | 73.7 / 77.2 | 77.7 / 75.8 |
+| High school, 14 | 24.1 / 24.3 | 34.9 / 37.5 | 20.3 / 20.6 | 31.6 / 31.4 |
+| High school, 17 | 29.9 / 29.9 | 46.1 / 46.5 | 25.5 / 25.5 | 39.6 / 39.4 |
+| College, 18 | 43.9 / 44.8 | 56.5 / 57.5 | 39.0 / 40.6 | 54.9 / 54.1 |
+| College, 20 | 48.8 / 49.3 | 64.1 / 65.1 | 44.7 / 45.4 | 58.2 / 57.8 |
+| College, 22 | 51.7 / 51.5 | 67.0 / 68.2 | 48.3 / 47.6 | 59.4 / 59.7 |
+| NFL, 22 | 69.4 / 70.9 | 82.7 / 82.1 | 66.8 / 71.3 | 76.3 / 74.1 |
+| NFL, 24 | 70.7 / 72.1 | 84.2 / 84.2 | 68.5 / 72.5 | 76.7 / 74.6 |
+| NFL, 28 | 74.7 / 76.3 | 88.8 / 88.3 | 73.7 / 78.3 | 77.7 / 74.2 |
 
-- **The level holds.** Boys, freshmen and the best men of every college year are within half a point. Behind them college men are up to 1.6 points lower by 22: the ones who sit at small colleges fade in what nobody works on. Pros are 0.6 to 1.1 points higher.
-- **Why pros are a little better:** a pro keeps learning and nothing stops him, so 17% of pro seasons are at 80 or better against 12%. At 90 and over it's the same (0.7%).
-- **Pros win more by skill and less by body** (3 points up, 2 down). With no hidden ceiling, an average athlete who learns his job makes a club.
-- **The best 14-year-olds stand out more** (one in a hundred 3 points higher), and by 17 it's gone: the past fades.
-- **A late start is made up.** Skills at 14 run from 24.8 (began at 5 to 7) to 17.0 (began at 14). At 21 they are 45.7 and 44.8.
-- **Late risers are real.** On the star ratings the world uses, 19 of 100 draft picks were recruits with two stars or fewer, 16 in the standard class. In the real 2026 draft it was 50 of 257, 19 of 100 ([On3](https://www.on3.com/nfl/draft/2026/draft-by-stars/)). Five-stars drafted: 53 and 64 of 100, real [63](https://www.on3.com/rivals/news/on3-data-reveals-5-star-recruits-have-63-draft-rate).
-- **A new position costs more.** Skills his job never used stay where they were at 14, so a cornerback of 18 who moves to receiver is 6.5 points behind there (3.9 in the standard class), and 4% of freshmen play a new spot against 9%.
-- **Fewer quarterbacks in high school:** 4.0% of seniors against 5.8%. Drafted: 5.4% and 7.0%.
-- **The class's own draft tells less** of who becomes good: players who went in round 1 and never became a starter are 9% and 34% on two seeds (6% and 6% in the standard class). This tool's clubs read one report a man. A world's clubs have files, many looks and his numbers, so the seasons below decide.
+- **The level holds.** In high school and college the two classes are within a point of each other at every age. From 18 on the best one in a hundred are about a point better in the open one.
+- **Pros are 1.4 to 1.6 points better.** A pro keeps learning and nothing stops him, so 20% of pro seasons are at 80 or better against 12%. At 90 and over it's the same (0.7%).
+- **Pros win more by skill and less by body** (4 to 5 points up, 2 to 3 down). In the standard class the better athlete is also the more skilled man (a correlation of 0.3 in the NFL). In the open one it's the other way round (-0.3 to -0.4): what a man learns no longer follows his body, so an average athlete who learns his job makes a club.
+- **The best 14-year-olds stand out more** (one in a hundred 2.6 points higher), and by 17 it's half a point: the past fades.
+- **A late start is made up.** Skills at 14 run from 24.6 (began at 5 to 7) to 16.8 (began at 14). At 21 they are 47.9 and 47.1.
+- **Late risers are real.** On the star ratings the world uses, 19 of 100 draft picks were recruits with two stars or fewer, 16 in the standard class (measured on the sizes of the evening before). In the real 2026 draft it was 50 of 257, 19 of 100 ([On3](https://www.on3.com/nfl/draft/2026/draft-by-stars/)). Five-stars drafted: 53 and 64 of 100, real [63](https://www.on3.com/rivals/news/on3-data-reveals-5-star-recruits-have-63-draft-rate).
+- **Every position keeps its share.** Quarterbacks are 6.2% of high school seniors (5.8% in the standard class) and 6.6% of the draft (6.4%); no other spot is more than half a point off among the seniors.
+- **Fewer men change position:** 5% of college men play a spot they didn't play in high school, 9% in the standard class. Skills his job never used stay where they were at 14, so a move costs him more.
+- **Kickers and punters arrive rawer:** at 21 in FBS they are 6 and 4 points below the standard class's.
 
 ### Whole seasons, every team
 

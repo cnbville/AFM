@@ -37,7 +37,7 @@ pub fn drilled(a: Attr) -> bool {
 
 /// One focus's year with every session attended, for a college man of 20
 /// with typical coaches and hours of his own.
-pub const FOCUS_YEAR: f64 = 3.5;
+pub const FOCUS_YEAR: f64 = 5.25;
 /// What practice, meetings and film teach the same man in a year, in every
 /// skill his job uses. The snaps he starts add about a quarter to it.
 pub const EVERYDAY_YEAR: f64 = 4.75;
@@ -49,7 +49,7 @@ pub const EVERYDAY_YEAR: f64 = 4.75;
 /// world's three seasons under both rules (`open_check`) and two classes of
 /// 250,000 (`open_class`). Proposed, not confirmed.
 const SPOT_YEAR: [f64; POSITION_COUNT] =
-    [0.40, 0.0, 0.12, 0.55, 0.30, 0.12, 0.50, 0.20, 0.48, 0.60, 0.45, -0.20, -0.55, -2.0];
+    [0.20, -0.20, -0.08, 0.35, 0.10, -0.08, 0.30, 0.0, 0.28, 0.40, 0.25, -0.40, -0.75, -2.1];
 
 /// What practice, meetings and film teach in a year at a spot
 /// (`EVERYDAY_YEAR`).
@@ -651,7 +651,7 @@ mod tests {
 
     #[test]
     fn everybody_learns_slower_with_age_and_shorter_practices() {
-        assert_eq!([14, 19, 30, 38].map(|age| pace(age, Level::FCS)), [1.06, 1.06, 0.48, 0.48]);
+        assert_eq!([14, 19, 30, 38].map(|age| pace(age, Level::SmallCollege)), [1.06, 1.06, 0.48, 0.48]);
         for age in 19..30 {
             assert!(pace(age + 1, Level::FBS) < pace(age, Level::FBS));
         }
