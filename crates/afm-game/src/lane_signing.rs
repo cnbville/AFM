@@ -104,8 +104,8 @@ fn since(w: &World, j: usize, p: &Person) -> Value {
 }
 
 /// Why he chose another school, as your desk kept it.
-fn lost_why(w: &World, id: u32) -> Value {
-    json!(signing_day::loss(w, id).map(|l| &l.why))
+fn lost_why(w: &World, id: u32, to: usize) -> Value {
+    json!(signing_day::loss_to(w, id, to).map(|l| &l.why))
 }
 
 /// How many of the class's losses the page lists.
@@ -128,40 +128,43 @@ fn result(w: &World, j: usize, day: &signing_day::Day) -> Value {
         })
         .collect();
     let n = signed.len();
+    // Best first, in the letters' own order between equals.
+    let best = |r: &Value| std::cmp::Reverse(r["stars"].as_u64().unwrap_or(0));
+    signed.sort_by_key(best);
     // The rest of the class by then: the early period's men on February's
     // page.
     let mut before: Vec<usize> = counts::class_members(w, j, day.class)
         .into_iter()
         .filter(|m| m.1 != InClass::Committed && !m.2)
         .map(|m| m.0)
-        .filter(|&i| w.people[i].cal.signed.is_some_and(|s| s.date < day.date))
+        .filter(|&i| w.people[i].cal.signed.is_none_or(|s| s.date < day.date))
         .collect();
     by_stars(w, &mut before);
     signed.extend(before.iter().map(|&i| {
         let p = &w.people[i];
         let mut r = man(w, p);
-        r["on"] = json!(p.cal.signed.map(|s| date_text(s.date)));
+        r["on"] = json!(p.cal.signed.map_or("On campus".to_string(), |s| date_text(s.date)));
         r
     }));
-    let held: Vec<Value> = day
-        .held
-        .iter()
-        .map(|h| (h.id, h.why.clone(), false))
-        .chain(
-            day.told.iter().map(|&id| (id, "Your class had no place for him, and he was told so.".to_string(), true)),
-        )
-        .filter_map(|(id, why, told)| {
-            let mut r = row(id)?;
-            r["why"] = json!(why);
+    let held: Vec<Value> = (day.held.iter().map(|h| (h, false)))
+        .chain(day.told.iter().map(|h| (h, true)))
+        .map(|(h, told)| {
+            // A senior nobody signed has left the game: his name is all
+            // that's kept.
+            let mut r = row(h.id).unwrap_or_else(|| json!({ "name": h.name, "pos": h.pos, "stars": 0 }));
+            r["why"] = json!(h.why);
             r["told"] = json!(told);
-            r["since"] = since(w, j, who(id)?);
-            Some(r)
+            r["since"] = match who(h.id) {
+                Some(p) => since(w, j, p),
+                None => json!({ "words": "Never signed", "tone": "" }),
+            };
+            r
         })
         .collect();
     // Who you lost: the day's letters elsewhere first, then every man of
     // the class who chose another school before it. A man you only follow
     // (never offered) isn't one.
-    let lost_that_day = |l: &&signing_day::Kept| !l.ours && signing_day::loss(w, l.id).is_some_and(|x| x.to == l.to);
+    let lost_that_day = |l: &&signing_day::Kept| !l.ours && signing_day::loss_to(w, l.id, l.to).is_some();
     let mut lost: Vec<Value> = day
         .letters
         .iter()
@@ -170,14 +173,20 @@ fn result(w: &World, j: usize, day: &signing_day::Day) -> Value {
             let mut r = row(l.id)?;
             r["to"] = json!(w.program_name(l.to));
             r["today"] = json!(true);
-            r["why"] = lost_why(w, l.id);
+            r["why"] = lost_why(w, l.id, l.to);
             Some(r)
         })
         .collect();
-    let mut earlier: Vec<&signing_day::Loss> = signing_day::losses(w)
-        .filter(|l| l.date <= day.date && !day.letters.iter().any(|x| x.id == l.id && x.to == l.to))
-        .filter(|l| who(l.id).is_some_and(|p| p.class_of == day.class && p.cal.signed.is_none_or(|s| s.program != j)))
-        .collect();
+    lost.sort_by_key(best);
+    // Each man's last choice by that day.
+    let mut last: std::collections::BTreeMap<u32, &signing_day::Loss> = Default::default();
+    last.extend(signing_day::losses(w).filter(|l| l.date <= day.date).map(|l| (l.id, l)));
+    last.retain(|&id, _| {
+        who(id).is_some_and(|p| p.class_of == day.class && p.cal.signed.is_none_or(|s| s.program != j))
+    });
+    let flipped = last.values().filter(|l| l.kind == signing_day::Kind::Flipped).count();
+    let mut earlier: Vec<&signing_day::Loss> =
+        last.into_values().filter(|l| !day.letters.iter().any(|x| x.id == l.id)).collect();
     earlier.sort_by(|a, b| {
         let stars = |l: &signing_day::Loss| who(l.id).map_or(0, |p| p.stars);
         stars(b).cmp(&stars(a)).then(b.date.cmp(&a.date)).then(a.id.cmp(&b.id))
@@ -202,10 +211,7 @@ fn result(w: &World, j: usize, day: &signing_day::Day) -> Value {
         "told_n": day.told.len(),
         "lost": lost,
         "lost_n": lost_n,
-        "flipped_n": signing_day::losses(w)
-            .filter(|l| l.kind == signing_day::Kind::Flipped && l.date <= day.date)
-            .filter(|l| who(l.id).is_some_and(|p| p.class_of == day.class))
-            .count(),
+        "flipped_n": flipped,
         "rank": { "n": day.rank.0, "of": day.rank.1, "conf": day.conf.0, "conf_of": day.conf.1,
             "conference": w.conference_name(&w.programs[j].conference) },
     })
@@ -270,7 +276,7 @@ fn letters(w: &World) -> Vec<Value> {
             r["flip"] = json!(l.flip);
             r["line"] = json!(l.line);
             r["time"] = json!(at);
-            r["why"] = if l.ours { Value::Null } else { lost_why(w, w.people[l.i].player.id) };
+            r["why"] = if l.ours { Value::Null } else { lost_why(w, w.people[l.i].player.id, l.program) };
             r
         })
         .collect()

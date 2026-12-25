@@ -86,11 +86,14 @@ pub(crate) enum Wait {
     LeftOver,
 }
 
-/// A commitment of yours who didn't sign on the day, and why.
+/// A commitment of yours who didn't sign on the day, and why. His name is
+/// kept with him: a senior nobody signs leaves the world.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct HeldOff {
     pub id: u32,
+    pub name: String,
+    pub pos: String,
     pub why: String,
 }
 
@@ -104,7 +107,7 @@ pub struct Day {
     pub letters: Vec<Kept>,
     pub held: Vec<HeldOff>,
     /// Commitments told that morning there was no place for them.
-    pub told: Vec<u32>,
+    pub told: Vec<HeldOff>,
     /// Where the class stood once the letters were in: (its place, of how
     /// many) in the division and in the conference.
     pub rank: (Option<u32>, usize),
@@ -152,6 +155,12 @@ pub fn loss(w: &World, id: u32) -> Option<&Loss> {
     w.front_office.college.sign_days.losses.iter().rev().find(|l| l.id == id)
 }
 
+/// The kept reason recruit `id` chose program `to`, his last choice or an
+/// earlier one.
+pub fn loss_to(w: &World, id: u32, to: usize) -> Option<&Loss> {
+    losses(w).filter(|l| (l.id, l.to) == (id, to)).last()
+}
+
 /// How far ahead `chosen` was of `yours` for him, reason by reason, as his
 /// decision weighs them today: home, playing time, the money, development,
 /// the name, academics and the facilities (taken out of the name, as the
@@ -168,7 +177,7 @@ pub fn edges(w: &World, i: usize, chosen: usize, yours: usize) -> [f64; 7] {
 
 /// The reasons of [`edges`], as a coach names them.
 pub const REASONS: [&str; 7] =
-    ["home", "playing time", "the money", "development", "the name", "academics", "the facilities"];
+    ["distance from home", "playing time", "the money", "development", "the name", "academics", "the facilities"];
 
 /// The academic line that stops him at `j`, as a fact: `short_of_line`
 /// without the advice behind it.
@@ -242,7 +251,8 @@ pub(crate) fn chose(w: &mut World, i: usize, to: usize) {
     }
     let Some(l) = read(w, j, i, to) else { return };
     let book = &mut w.front_office.college.sign_days;
-    book.losses.retain(|x| x.id != l.id);
+    // A choice he later changes stays: the day it stood reads it still.
+    book.losses.retain(|x| (x.id, x.to) != (l.id, l.to));
     book.losses.push(l);
     if book.losses.len() > KEEP_LOSSES {
         book.losses.remove(0);
@@ -288,20 +298,19 @@ pub(crate) fn close(w: &mut World, class: i32, held: &[(usize, Wait, Option<usiz
         .into_iter()
         .map(|l| Kept { id: w.people[l.i].player.id, to: l.program, ours: l.ours, flip: l.flip, line: l.line })
         .collect();
-    let held = held
+    let man = |i: usize, why: String| {
+        let p = &w.people[i].player;
+        HeldOff { id: p.id, name: w.people[i].name.clone(), pos: p.position.name().to_string(), why }
+    };
+    let held = held.iter().map(|&(i, wait, rival)| man(i, wait_words(w, j, i, wait, rival))).collect();
+    let told = told
         .iter()
-        .map(|&(i, wait, rival)| HeldOff { id: w.people[i].player.id, why: wait_words(w, j, i, wait, rival) })
+        .filter_map(|&id| w.person_at(id))
+        .map(|i| man(i, "Your class had no place for him, and he was told so.".to_string()))
         .collect();
     let at = class_rank::place(w, &class_rank::scores(w, class), j);
-    let day = Day {
-        date: w.today,
-        class,
-        letters,
-        held,
-        told: told.to_vec(),
-        rank: (at.rank, at.of),
-        conf: (at.conf_rank, at.conf_of),
-    };
+    let day =
+        Day { date: w.today, class, letters, held, told, rank: (at.rank, at.of), conf: (at.conf_rank, at.conf_of) };
     let book = &mut w.front_office.college.sign_days;
     book.days.retain(|d| d.class == class && d.date != day.date);
     book.days.push(day);

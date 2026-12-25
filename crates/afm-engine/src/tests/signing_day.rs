@@ -33,6 +33,7 @@ fn a_signing_day_is_kept_with_a_reason_for_every_man_who_held_off() {
             assert!(day.letters.iter().any(|l| l.id == id && l.ours), "{} signed with you", p.name);
         } else if p.cal.signed.is_none() && p.cal.commit.is_some_and(|c| c.0 == mine) {
             let h = day.held.iter().find(|h| h.id == id).expect("a man who held off is on the page");
+            assert_eq!(h.name, p.name);
             assert!(h.why.len() > 15, "with his reason: {:?}", h.why);
             seen += 1;
         }
@@ -59,6 +60,11 @@ fn a_lost_recruit_reads_the_thing_that_decided_it() {
     let l = sd::loss(&w, ids[0]).unwrap();
     assert_eq!((l.kind, l.to), (Kind::Flipped, to));
     assert!(l.why.contains("committed to you and flipped"), "{}", l.why);
+    // He changes his mind: both choices keep their reason, the last speaks.
+    let next = (to + 1..w.programs.len()).find(|&j| j != mine && w.programs[j].division == Division::FBS).unwrap();
+    recruiting::commit_now(&mut w, i, next, d, false);
+    assert_eq!(sd::loss(&w, ids[0]).unwrap().to, next);
+    assert_eq!(sd::loss_to(&w, ids[0], to).unwrap().kind, Kind::Flipped);
     // One you told there was no place.
     let last = *ids.last().unwrap();
     assert!(cp::over(&w).contains(&last), "the class is still over");

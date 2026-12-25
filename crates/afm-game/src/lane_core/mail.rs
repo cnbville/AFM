@@ -1362,8 +1362,7 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                     if !day.held.is_empty() {
                         said.push(format!("{} of our commits held off", day.held.len()));
                     }
-                    let lost =
-                        |l: &&signing_day::Kept| !l.ours && signing_day::loss(w, l.id).is_some_and(|x| x.to == l.to);
+                    let lost = |l: &&signing_day::Kept| !l.ours && signing_day::loss_to(w, l.id, l.to).is_some();
                     let lost = day.letters.iter().filter(lost).count();
                     if lost > 0 {
                         let men = if lost == 1 { "man" } else { "men" };

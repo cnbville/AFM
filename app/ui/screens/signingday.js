@@ -16,7 +16,7 @@
 // lost and why, and the rank, December's day and February's as tabs.
 "use strict";
 
-const sgWho = (r, college) => (college ? `<a class="link name" data-go="recruit_file" data-id="${r.id}">${esc(r.name)}</a>` : playerLink(r.id, r.name));
+const sgWho = (r, college) => (r.id == null ? esc(r.name) : college ? `<a class="link name" data-go="recruit_file" data-id="${r.id}">${esc(r.name)}</a>` : playerLink(r.id, r.name));
 const sgSub = (r) => [r.pos, r.school, r.town].filter(Boolean).map(esc).join(" · ");
 // A call button; why there is none goes on the row's own line (`sgNoCall`).
 function sgCall(r, college) {
@@ -29,13 +29,21 @@ function sgOneNo(rows) {
   const why = rows.length ? sgNoCall(rows[0]) : "";
   return why && rows.every((r) => sgNoCall(r) === why) ? why : "";
 }
-// A row: his stars, his name and where he's from, then each of `says` on a
+const sgStars = (r) => (r.stars ? ` <span class="sg-st">${stars(r.stars)}</span>` : "");
+// A row: his name with his stars, where he's from, then each of `says` on a
 // line of its own under it (nothing is cut), and `right` beside it.
 function sgRow(r, college, right, says) {
   // A man under the academic line can't sign today (lane J17).
   const line = (r.cant_sign ? ` ${fcCantSign(r.cant_sign)}` : "") + (r.no_place ? ' <span class="st-pill gold" title="Your class is over its places and he is among the last of your commitments on your board: your recruiting coordinator tells him there is no place when the letters land, unless you make room or tell him first.">No place in the class</span>' : "");
   const more = (says || []).filter(Boolean).map((t) => `<small class="sg-why">${t}</small>`).join("");
-  return `<li><span class="sg-st">${stars(r.stars) || '<span class="sg-dim">–</span>'}</span><span><b>${sgWho(r, college)}</b>${line}<small>${sgSub(r)}</small>${more}</span><span class="sg-r">${right || ""}</span></li>`;
+  return `<li><span><b>${sgWho(r, college)}${sgStars(r)}</b>${line}<small>${sgSub(r)}</small>${more}</span><span class="sg-r">${right || ""}</span></li>`;
+}
+// Your staff's read of where he leans, with the school when the words don't
+// name it.
+function sgLean(r, mine) {
+  const at = r.committed_to ? `Committed to ${r.committed_to}. ` : r.leader && r.leader !== mine ? `Leans ${r.leader}. ` : "";
+  const named = r.lean.includes(r.committed_to || r.leader || "");
+  return esc((named ? "" : at) + r.lean);
 }
 const sgList = (rows) => `<ul class="st-feed sg-list">${rows.join("")}</ul>`;
 // The class's rank, as the NowCard's facts.
@@ -54,11 +62,11 @@ function sgResult(x, d, i) {
     return `${head}<div class="st-glass sg-now"><div><span class="st-label">${esc(d.date)}</span><h1>${n ? `${n} of your players signed` : "Nobody signed"}</h1>${next}</div></div>
       <div class="st-glass sg-col"><h2>At the table <small>${n} signed</small></h2>${n ? sgList(d.signed.map((r) => sgRow(r, false, d.signed.length && r.flip ? '<span class="st-pill gold">A flip</span>' : "", [`Signed with ${esc(r.to)}. ${esc(r.line)}`]))) : stEmpty('class="small"', "None of your seniors signed that day.")}</div>`;
   }
-  const bits = [`${n} signed that day`, d.held_n ? `${d.held_n} held off` : "", d.told_n ? `${d.told_n} told there was no place` : "", d.lost_n ? `${d.lost_n} ${men(d.lost_n)} you offered chose another school${d.flipped_n ? `, ${d.flipped_n} of them a flip from you` : ""}` : ""].filter(Boolean);
-  const now = `<div class="st-glass sg-now"><div><span class="st-label">${esc(d.date)} · the letters are in</span><h1>${n ? `${n} signed with you` : "Nobody signed with you"}</h1><p>${bits.join(". ")}.</p>${next}</div>${sgRank(d.rank)}</div>`;
+  const bits = [d.held_n ? `${d.held_n} held off` : "", d.told_n ? `${d.told_n} told there was no place` : "", d.lost_n ? `${d.lost_n} ${men(d.lost_n)} you offered chose another school${d.flipped_n ? `, ${d.flipped_n} of them a flip from you` : ""}` : ""].filter(Boolean);
+  const now = `<div class="st-glass sg-now"><div><span class="st-label">${esc(d.date)} · the letters are in</span><h1>${n ? `${n} signed with you` : "Nobody signed with you"}</h1>${bits.length ? `<p>${bits.join(". ")}.</p>` : ""}${next}</div>${sgRank(d.rank)}</div>`;
   const signed = d.signed.map((r) => sgRow(r, true, r.today ? (r.flip ? '<span class="st-pill gold">A flip to you</span>' : '<span class="st-pill good">That day</span>') : `<small>${esc(r.on || "")}</small>`, [r.line ? esc(r.line) : ""]));
   const held = d.held.map((r) => sgRow(r, true, `<span class="st-pill ${r.since.tone}">${esc(r.since.words)}</span>`, [esc(r.why)]));
-  const lost = d.lost.map((r) => sgRow(r, true, r.today ? '<span class="st-pill">That day</span>' : `<small>${esc(r.on || "")}</small>`, [`Chose ${esc(r.to)}. ${esc(r.why || "")}`]));
+  const lost = d.lost.map((r) => sgRow(r, true, r.today ? '<span class="st-pill">That day</span>' : `<small>${esc(r.on || "")}</small>`, [esc((r.why || "").includes(r.to) ? r.why : `Chose ${r.to}. ${r.why || ""}`)]));
   return `${head}${now}<div class="sg-cols">
       <div class="st-glass sg-col"><h2>Who signed <small>${d.signed.length} in the class by then</small></h2>${signed.length ? sgList(signed) : stEmpty('class="small"', "Nobody had signed with you.")}</div>
       <div class="st-glass sg-col"><h2>Who held off <small>your commitments who didn't sign</small></h2>${held.length ? sgList(held) : stEmpty('class="small"', "Every commitment of yours signed.")}</div>
@@ -105,13 +113,13 @@ screens.signingday = async (a) => {
       ${signedRows ? `<div class="sg-sec"><span class="st-label">Signed</span><ul class="st-feed sg-list">${signedRows}</ul></div>` : ""}
       ${college ? `<div class="sg-dim sg-foot">${esc(x.left)}${x.walk_ons ? ` · ${x.walk_ons} preferred ${x.walk_ons === 1 ? "walk-on" : "walk-ons"}, who sign no paper` : ""}</div>` : ""}</div>`;
   // The letters as they come in.
-  const feed = letters.map((l) => `<li class="${l.ours ? "sg-ours" : ""}"><span class="n">${esc(l.time)}</span><span class="sg-st">${stars(l.stars)}</span><span><b>${sgWho(l, college)} <span class="sg-dim">signs with</span> ${esc(l.to)}</b><small>${esc(l.line)}</small>${l.why ? `<small class="sg-why">${esc(l.why)}</small>` : ""}</span><span class="sg-r">${l.flip ? '<span class="st-pill gold">A flip</span>' : ""}${l.ours ? '<span class="st-pill good">Yours</span>' : ""}</span></li>`).join("");
+  const feed = letters.map((l) => `<li class="${l.ours ? "sg-ours" : ""}"><span class="n">${esc(l.time)}</span><span><b>${sgWho(l, college)}${sgStars(l)} <span class="sg-dim">signs with</span> ${esc(l.to)}</b><small>${esc(l.line)}</small>${l.why ? `<small class="sg-why">${esc(l.why)}</small>` : ""}</span><span class="sg-r">${l.flip ? '<span class="st-pill gold">A flip</span>' : ""}${l.ours ? '<span class="st-pill good">Yours</span>' : ""}</span></li>`).join("");
   const letterCol = `<div class="st-glass sg-col"><h2>The letters <small>${x.letters_in ? `${letters.length} today` : `land at ${esc(x.letters_at)}`}</small></h2>
       ${letters.length ? `<ul class="st-feed sg-feed">${feed}</ul>` : (x.letters_in ? stEmpty('class="small"', "Nobody you follow signed today.") : stEmpty('class="small"', "Nobody's paper is in yet.", `Compliance files the agreements at ${esc(x.letters_at)}.`))}</div>`;
   // Who is still out, each with a call.
   const shown = out.slice(0, 60);
   const outNo = sgOneNo(shown);
-  const outRows = shown.map((r) => sgRow(r, true, sgCall(r, true), [`${r.committed_to ? `Committed to ${esc(r.committed_to)}. ` : r.leader ? `Leans ${esc(r.leader)}. ` : ""}${esc(r.lean)}`, !outNo ? esc(sgNoCall(r)) : ""])).join("");
+  const outRows = shown.map((r) => sgRow(r, true, sgCall(r, true), [sgLean(r, x.school), !outNo ? esc(sgNoCall(r)) : ""])).join("");
   const outCol = college
     ? `<div class="st-glass sg-col"><h2>Still out <small>${out.length} holding your offer</small></h2>
         ${outNo ? `<div class="sg-dim">${esc(outNo)}</div>` : ""}
