@@ -462,6 +462,11 @@ fn need(w: &World, d: Duty) -> Result<usize, String> {
     .into())
 }
 
+/// Your program when its board is yours to work, or why it isn't.
+pub(crate) fn board_mine(w: &World) -> Result<usize, String> {
+    need(w, Duty::Board)
+}
+
 /// Your board for a signing stage. Whoever holds the board, only the
 /// offers you made or signed go out (SK26); the fill switch is your
 /// standing word to your coordinator for the open spots.
@@ -1423,7 +1428,8 @@ fn scan_board(w: &mut World, j: usize, d: Date) {
             continue;
         }
         changes.push((k, now));
-        let tracked = t.offered.is_some() || t.priority;
+        // A man your date let go is still one you want to hear of.
+        let tracked = t.offered.is_some() || t.priority || crate::world::deadlines::last_on(w, t.id, j).is_some();
         let stars = recruiting_stars(p);
         let who = format!("{} ({}, {})", p.name, p.player.position, stars_text(stars));
         let other = |c: usize| w.program_name(c).to_string();
@@ -2250,6 +2256,19 @@ pub(crate) fn money_from(w: &World, j: usize, i: usize) -> Option<f64> {
     Some(t.and_then(promised).map_or(0.0, |(x, c)| weighed(w, i, x, c)) * term_weight(w, i, years))
 }
 
+/// Your two yearly numbers on a recruit as you set them, (the school's, the
+/// collective's); before July 2025 the first is all of it.
+pub fn numbers(w: &World, id: u32) -> (Option<f64>, Option<f64>) {
+    w.front_office.college.board.iter().find(|t| t.id == id).map_or((None, None), |t| (t.nil, t.nil_coll))
+}
+
+/// What two numbers of yours would weigh with recruit `i`, on the term you
+/// offer him ([`money_from`] for numbers you haven't set).
+pub(crate) fn money_at(w: &World, i: usize, (nil, coll): (Option<f64>, Option<f64>)) -> f64 {
+    let years = promise_years(w, w.people[i].player.id);
+    weighed(w, i, nil.unwrap_or(0.0), coll.unwrap_or(0.0)) * term_weight(w, i, years)
+}
+
 /// What your term weighs with him against one year of the same money (the
 /// new NIL scheme, item 12): his own read of a guarantee.
 fn term_weight(w: &World, i: usize, years: u8) -> f64 {
@@ -2562,6 +2581,9 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     t.pulled = None;
     t.by = by;
     t.why = why;
+    // An offer back after its date took the place away: the date meant less
+    // than you said (exploding offers).
+    crate::world::deadlines::yours::came_back(w, id, j);
     // He hears it now: the offer is on his list, and an early one is remembered.
     let sign_year = rec::next_class(w);
     let word = offer_word(w, j);
@@ -2800,8 +2822,13 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
     let free = fresh && t.by == Source::Inherited;
     t.pulled = Some(today);
     t.priority = false;
-    if no_room && !free && w.people[i].cal.commit.is_some_and(|c| c.0 == j) {
+    let told = no_room && !free && w.people[i].cal.commit.is_some_and(|c| c.0 == j);
+    if told {
         t.seen = Standing::Open;
+    }
+    // A day running on the offer goes with it.
+    crate::world::deadlines::yours::pulled(w, id, j);
+    if told {
         super::class_places::no_place(w, i, j, today, super::class_places::Told::You);
         let name = w.people[i].name.clone();
         let text = format!(
@@ -4667,10 +4694,35 @@ fn offer_check(w: &mut World, j: usize, id: u32) -> Option<String> {
     if class_room(w, j).get(&id) != Some(&false) {
         return commit_here(w, j, id);
     }
-    let i = super::index_of(w, id)?;
-    let left = crate::world::counts::places_left(w, j);
-    let pos = w.people[i].player.position;
-    no_place(&left, pos).map(|n| format!("He'd say yes today, but {}. {FORCE_HINT}", n.words(pos)))
+    no_place_words(w, j, id).map(|n| format!("He'd say yes today, but {n}. {FORCE_HINT}"))
+}
+
+/// [`offer_check`] for what comes with a date (`deadlines::yours::set`): a
+/// man it already wins over commits now, and needs no day.
+pub(crate) fn yes_now(w: &mut World, j: usize, id: u32) -> Option<String> {
+    offer_check(w, j, id)
+}
+
+/// He says yes to your date (`deadlines::yours::says_yes`): he commits
+/// that evening, whatever the class did meanwhile (`commit_with`).
+pub(crate) fn date_yes(w: &mut World, j: usize, id: u32) -> Option<String> {
+    commit_here(w, j, id)
+}
+
+/// Your date passed without his word (`deadlines::yours::passed`). `back`
+/// None: the offer went with it, and he stays on your board without one.
+/// Else only what came with the date goes: your numbers before it come
+/// back, when money hung on it. Never a pulled offer: the day was agreed.
+pub(crate) fn date_passed(w: &mut World, id: u32, back: Option<Option<(Option<f64>, Option<f64>)>>) {
+    let Some(t) = w.front_office.college.board.iter_mut().find(|t| t.id == id) else { return };
+    match back {
+        None => {
+            t.offered = None;
+            t.priority = false;
+        }
+        Some(Some((nil, coll))) => (t.nil, t.nil_coll) = (nil, coll),
+        Some(None) => {}
+    }
 }
 
 /// Where the override is, for every line that says a yes waits.
@@ -4765,7 +4817,14 @@ fn commit_with(w: &mut World, j: usize, id: u32, left: &crate::world::counts::Pl
     let from = p.cal.commit.map(|c| w.program_name(c.0).to_string());
     let today = w.today;
     let past = no_place(left, p.player.position) == Some(NoPlace::Position);
+    let date = crate::world::deadlines::yours::open(w, id).copied();
+    let dated = date.filter(|x| today >= x.answers);
     rec::commit_now(w, i, j, today, false);
+    // You gave your word on his place, so he has it even when the class
+    // filled up meanwhile: he opens one of his own, as a Force Sign does.
+    if date.is_some() && left.open == 0 {
+        super::class_places::force(w, id, true);
+    }
     // The morning scan has heard it from you already.
     let seen = standing(&w.programs, &w.people[i], j);
     if let Some(t) = w.front_office.college.board.iter_mut().find(|t| t.id == id) {
@@ -4776,9 +4835,18 @@ fn commit_with(w: &mut World, j: usize, id: u32, left: &crate::world::counts::Pl
         p.cal.commit_timing = Some(crate::world::CommitTiming::Early);
     }
     let (name, pos) = (p.name.clone(), p.player.position);
-    let text = match from {
-        Some(old) => format!("{name} ({pos}) flips his commitment from {old} to you: your offer was what he wanted."),
-        None => format!("{name} ({pos}) commits to you: your offer was what he wanted, and he's done waiting."),
+    let text = match (from, dated) {
+        (Some(old), None) => {
+            format!("{name} ({pos}) flips his commitment from {old} to you: your offer was what he wanted.")
+        }
+        (Some(old), Some(x)) => format!(
+            "{name} ({pos}) flips his commitment from {old} to you before your date of {} runs out.",
+            crate::calendar::text::date_words(x.by)
+        ),
+        (None, None) => {
+            format!("{name} ({pos}) commits to you: your offer was what he wanted, and he's done waiting.")
+        }
+        (None, Some(x)) => crate::world::deadlines::yours::yes_words(w, i, &x),
     };
     let text = if past { format!("{text} He is past your staff's plan at {pos}.") } else { text };
     note(w, text.clone(), Some(id));
@@ -4788,11 +4856,27 @@ fn commit_with(w: &mut World, j: usize, id: u32, left: &crate::world::counts::Pl
 
 /// Whether a recruit would commit to you today if you asked him
 /// (`board_check`'s rule without doing it): he would say yes
-/// (`race_ready`) and the class has a place left. A full plan at his
-/// position doesn't stop you, only your staff (`class_room`). Live talks
+/// (`race_ready`) and the class has a place left your dates don't hold for
+/// others. A full plan at his position doesn't stop you, only your staff
+/// (`class_room`). Live talks
 /// v3 (lane N5a): asking him to commit runs `board_check`.
 pub(crate) fn commit_ready(w: &World, j: usize, id: u32) -> bool {
-    race_ready(w, j, id) && crate::world::counts::places_left(w, j).open > 0
+    race_ready(w, j, id) && !matches!(class_full(w, j, id), Some(NoPlace::Class | NoPlace::Held))
+}
+
+/// Whether the class itself has no place for him, whatever your staff's
+/// plan at his position: full of commitments, or down to the places your
+/// dates hold for other men.
+fn class_full(w: &World, j: usize, id: u32) -> Option<NoPlace> {
+    use crate::world::deadlines::{open_on, yours::held};
+    let open = crate::world::counts::places_left(w, j).open;
+    if open_on(w, id, j).is_some() {
+        None
+    } else if open == 0 {
+        Some(NoPlace::Class)
+    } else {
+        (open <= held(w, j).all).then_some(NoPlace::Held)
+    }
 }
 
 /// Whether a recruit would say yes to you today: of the class signing
@@ -4823,6 +4907,8 @@ pub(crate) fn race_ready(w: &World, j: usize, id: u32) -> bool {
 ///   taken, by your staff or by you (Cain 2026-12-01).
 /// - The class and his position have a place: the first yeses take them,
 ///   as at every AI school.
+/// - A place a date of yours holds for another man isn't given away while
+///   the day runs (`deadlines::yours::held`); the man himself has it.
 /// - The class has places but the commitments at his position fill your
 ///   staff's plan there: the plan is guidance, not a limit (Cain
 ///   2026-12-23). Your staff takes him when talent beats need (`over_plan`,
@@ -4849,6 +4935,7 @@ fn class_room_with(w: &World, j: usize) -> (HashMap<u32, bool>, crate::world::co
         .map(|t| t.id)
         .collect();
     let at = super::indices(w, &live);
+    let held = crate::world::deadlines::yours::held(w, j);
     // Whether a recruit nobody has yet, at a position with places left,
     // stands above the man being read: your board is best first.
     let mut open_above = false;
@@ -4865,9 +4952,10 @@ fn class_room_with(w: &World, j: usize) -> (HashMap<u32, bool>, crate::world::co
                 room.insert(id, true);
             }
             s @ (Standing::Open | Standing::CommittedElsewhere) => {
-                let takes = match no_place(&left, pos) {
+                let dated = held.all > 0 && crate::world::deadlines::open_on(w, id, j).is_some();
+                let takes = match no_place_beside(&left, pos, &held, dated) {
                     None => true,
-                    Some(NoPlace::Class) => false,
+                    Some(NoPlace::Class | NoPlace::Held) => false,
                     Some(NoPlace::Position) => !open_above && over_plan(&left, pos),
                 };
                 room.insert(id, takes);
@@ -4897,6 +4985,9 @@ pub enum NoPlace {
     /// The class has places, but the commitments you hold at his position
     /// fill your staff's plan there: your call (`take_yes`).
     Position,
+    /// The last place, in the class or at his position, is held for a man
+    /// you gave a date (`deadlines::yours::held`).
+    Held,
 }
 
 impl NoPlace {
@@ -4905,6 +4996,7 @@ impl NoPlace {
         match self {
             NoPlace::Class => "class",
             NoPlace::Position => "position",
+            NoPlace::Held => "held",
         }
     }
 
@@ -4916,6 +5008,7 @@ impl NoPlace {
                 "the commitments you hold at {} fill your staff's plan there: the class has places, so taking him is your call",
                 pos.name()
             ),
+            NoPlace::Held => "the last place is held for a man you gave a date".to_string(),
         }
     }
 }
@@ -4932,11 +5025,50 @@ pub fn no_place(left: &crate::world::counts::PlacesLeft, pos: Position) -> Optio
     }
 }
 
+/// [`no_place`] with the places your dates hold taken out
+/// (`deadlines::yours::held`). `dated`: he is one of the men they are held
+/// for, so his is there whatever fills the class.
+fn no_place_beside(
+    left: &crate::world::counts::PlacesLeft,
+    pos: Position,
+    held: &crate::world::deadlines::yours::Held,
+    dated: bool,
+) -> Option<NoPlace> {
+    if dated {
+        return None;
+    }
+    let k = pos.index();
+    no_place(left, pos).or_else(|| {
+        (left.open <= held.all || (held.at[k] > 0 && left.at[k] <= held.at[k])).then_some(NoPlace::Held)
+    })
+}
+
 /// Why a recruit holding your offer has no place in the class today, or
 /// None when he has one (`class_room`).
 pub fn no_place_for(w: &World, j: usize, id: u32) -> Option<NoPlace> {
     let i = super::index_of(w, id)?;
-    no_place(&crate::world::counts::places_left(w, j), w.people[i].player.position)
+    let left = crate::world::counts::places_left(w, j);
+    let held = crate::world::deadlines::yours::held(w, j);
+    let dated = crate::world::deadlines::open_on(w, id, j).is_some();
+    no_place_beside(&left, w.people[i].player.position, &held, dated)
+}
+
+/// The same in your staff's words, with the man and the day a held place
+/// waits for.
+pub fn no_place_words(w: &World, j: usize, id: u32) -> Option<String> {
+    let why = no_place_for(w, j, id)?;
+    let pos = w.people[super::index_of(w, id)?].player.position;
+    let at = (crate::world::counts::places_left(w, j).open > crate::world::deadlines::yours::held(w, j).all).then_some(pos);
+    if why == NoPlace::Held
+        && let Some((name, day)) = crate::world::deadlines::yours::holder(w, j, at)
+    {
+        let day = crate::calendar::text::date_words(day);
+        return Some(match at {
+            Some(p) => format!("the last place at {} is held for {name} until {day}", p.name()),
+            None => format!("the last place in your class is held for {name} until {day}"),
+        });
+    }
+    Some(why.words(pos))
 }
 
 /// What program `j` means to a recruit today, in `race`'s units (your own

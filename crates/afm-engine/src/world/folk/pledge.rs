@@ -170,6 +170,14 @@ pub fn make(w: &mut World, i: usize, j: usize, k: Kind, ear: Ear) -> Option<(f64
     make_at(w, i, j, k, pos, ear)
 }
 
+/// What a promise would pull with recruit `i` for school `j`, before it is
+/// made: how much playing time means to the listener, what it adds and how
+/// far he would believe it.
+pub fn worth(w: &World, i: usize, j: usize, k: Kind, ear: Ear) -> f64 {
+    let care = super::claims::group_cares(&w.people[i], ear)[Group::PlayingTime as usize] as f64;
+    PULL[k as usize] * care * ADDS[k as usize] * belief(w, k, i, j, ear)
+}
+
 /// `make` with the position your words named: a promise on where he plays
 /// is about that one, whatever he plays today.
 pub fn make_at(w: &mut World, i: usize, j: usize, k: Kind, pos: Position, ear: Ear) -> Option<(f64, f64)> {
@@ -177,9 +185,8 @@ pub fn make_at(w: &mut World, i: usize, j: usize, k: Kind, pos: Position, ear: E
     if case::of(p, j).is_some_and(|c| c.promise != 0) {
         return None;
     }
-    let care = super::claims::group_cares(p, ear)[Group::PlayingTime as usize] as f64;
     let b = belief(w, k, i, j, ear);
-    let pull = PULL[k as usize] * care * ADDS[k as usize] * b;
+    let pull = worth(w, i, j, k, ear);
     let today = w.today;
     let c = case::case_mut(w, i, j);
     c.promise = k as u8 + 1;

@@ -412,6 +412,14 @@ pub(crate) fn close_day(w: &mut World, d: Date) {
     let Some(j) = super::program(w).filter(|&j| w.front_office.college.program == Some(j)) else { return };
     let now = read(w, j);
     let wait = waiting_now(w, j);
+    // A yes that waits on a date of yours is on the needs list with the man
+    // and the day; the letter is about a full class or a full plan.
+    let told: Vec<u32> = if crate::world::deadlines::yours::held(w, j).all == 0 {
+        wait.clone()
+    } else {
+        let full = |id| college::no_place_for(w, j, id) != Some(college::NoPlace::Held);
+        wait.iter().copied().filter(|&id| full(id)).collect()
+    };
     let left = now.raw();
     let over = over_ids(w, &now);
     let forced = forced(w, now.year);
@@ -434,7 +442,7 @@ pub(crate) fn close_day(w: &mut World, d: Date) {
     // Who waits, and since when.
     let since: std::collections::HashMap<u32, Date> = book.waiting.iter().copied().collect();
     book.waiting = wait.iter().map(|&id| (id, since.get(&id).copied().unwrap_or(d))).collect();
-    book.alert(d, wait, left);
+    book.alert(d, told, left);
     if went_over {
         say_over(w, d);
     }

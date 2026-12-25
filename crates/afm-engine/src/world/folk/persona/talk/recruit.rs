@@ -923,10 +923,7 @@ pub fn committed_to_you(w: &World, him: Them) -> bool {
 /// class is full of commitments (`college::no_place_for`). A plan full at
 /// his position never stops one you asked for (`college::commit_ready`).
 fn waits_words(w: &World, j: usize, id: u32, act: &str) -> String {
-    let why = front_office::index_of(w, id).and_then(|i| {
-        let pos = w.people[i].player.position;
-        front_office::college::no_place_for(w, j, id).map(|n| n.words(pos))
-    });
+    let why = front_office::college::no_place_words(w, j, id);
     format!("He'd {act}, but {}.", why.unwrap_or_else(|| "your class has no place for him yet".to_string()))
 }
 
