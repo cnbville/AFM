@@ -38,6 +38,7 @@ use super::people::{self, Job};
 use crate::lane_help;
 use crate::views::{self, TeamRef};
 
+mod bowl;
 mod carousel;
 mod compliance;
 mod dates;
@@ -125,10 +126,12 @@ pub mod act {
     /// Turns down your Group of 6 title game (target: your program), to
     /// protect your playoff place (2027 on).
     pub const DECLINE_TITLE: u8 = 13;
+    /// Turns down your bowl (target: your program).
+    pub const DECLINE_BOWL: u8 = 14;
     /// A week more on the day you put on the recruit's offer (target).
-    pub const DATE_TIME: u8 = 14;
+    pub const DATE_TIME: u8 = 15;
     /// The day you put on the recruit's offer (target) stands.
-    pub const DATE_STANDS: u8 = 15;
+    pub const DATE_STANDS: u8 = 16;
 }
 
 /// What leaving a word to the staff does, in an answer's words (J13): who
@@ -347,6 +350,15 @@ impl<'a> Pen<'a> {
         self.colors(&mut m, self.me);
         m.sign = "Sincerely,".into();
         m.keys |= JOB;
+        m
+    }
+
+    /// The same letterhead from its head coach, about his own staff.
+    fn head_letter(&self, tag: &str, d: Date, minute: u16, subject: String) -> Mail {
+        let mut m = self.boss_letter(tag, d, minute, subject);
+        if let Some(h) = crate::counts::team(self.me).head_coach(self.w) {
+            (m.from, m.role) = (self.w.coaches[h].name.clone(), "Head coach".into());
+        }
         m
     }
 
@@ -587,9 +599,10 @@ pub fn after_days(w: &mut World) {
         // Out of work nothing of a team's is written, but the desk still
         // keeps its 30 days and files on from today, so the next job's
         // desk starts the day it starts (sanity check Y1).
-        // The letter that ended the last job is the one thing still written.
+        // The letter that ended the last job and the answers of the places
+        // you put your name in at are still written.
         let last = match w.career.as_ref() {
-            Some(c) => yours::parting(w, &|id| c.desk.has(id)),
+            Some(c) => yours::elsewhere(w, None, &|id| c.desk.has(id)),
             None => Vec::new(),
         };
         let today = w.today;
@@ -1098,6 +1111,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         portal::window_close(&mut pen, from, to);
         places::letters(&mut pen, from, to);
         nil::answers(&mut pen, from, to);
+        nil::payday(&mut pen, from, to);
         dates::letters(&mut pen, from, to);
     }
 
@@ -2076,6 +2090,7 @@ fn weekly_mail(pen: &mut Pen, from: Date, to: Date, coach: usize) {
                 carousel::monday(pen, d);
                 polls::where_we_stand(pen, d);
                 title_game::choice(pen, d);
+                bowl::choice(pen, d);
             }
             Weekday::Wed => match pen.me {
                 TeamRef::Nfl(_) => injuries(pen, d),
@@ -2495,6 +2510,9 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
         act::DATE_STANDS => {
             afm_engine::world::deadlines::yours::stand(w, a.target)?;
         }
+        act::DECLINE_BOWL => {
+            afm_engine::world::bowls::turn_down(w, a.target as usize)?;
+        }
         act::NOTE => {
             lift(w, a.target, 0.04, 0.01);
             contacts.push((0, a.target, "Note"));
@@ -2551,6 +2569,10 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
 #[cfg(test)]
 #[path = "left_tests.rs"]
 mod left_tests;
+
+#[cfg(test)]
+#[path = "past_tests.rs"]
+mod past_tests;
 
 #[cfg(test)]
 #[path = "leave_tests.rs"]

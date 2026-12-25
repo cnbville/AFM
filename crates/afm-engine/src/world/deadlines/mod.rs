@@ -733,19 +733,19 @@ fn over(w: &mut World, i: usize, x: &Deadline, d: Date, kept: bool, r: &Weighed)
         w.deadlines.told.push((x.id, d, why.clone()));
         yours::passed(w, i, x, d, &why);
     } else if kept {
-        gone(w, i, x, d, &format!("{why}."), true);
+        gone(w, i, x, d, Some(&why));
     } else {
         staffs::slides(w, i, x, d, &why);
     }
 }
 
-/// Ends a date with his place (or the extra) gone. `why` is the reason for
-/// his story, a clause and its full stop. `kept` books it to the coach's
-/// name: a place that filled up before the day is nobody's word.
-fn gone(w: &mut World, i: usize, x: &Deadline, d: Date, why: &str, kept: bool) {
+/// Ends a date with his place (or the extra) gone. `why` is the clause on
+/// why he let it pass, for his story; None when he called to say yes and the
+/// place had been filled, which is nobody's word to keep.
+fn gone(w: &mut World, i: usize, x: &Deadline, d: Date, why: Option<&str>) {
     let Some(k) = w.deadlines.at(x.id, x.prog, Deadline::open) else { return };
     w.deadlines.dates[k].state = State::Gone(d);
-    if kept {
+    if why.is_some() {
         w.deadlines.book(x.coach, 1.0, 0.0);
     }
     count(w, x.prog, Counted::Gone);
@@ -763,23 +763,38 @@ fn gone(w: &mut World, i: usize, x: &Deadline, d: Date, why: &str, kept: bool) {
     let (age, stars) = (p.row_age(), rec::recruiting_stars(p));
     let (id, name, pos) = (p.player.id, p.name.clone(), p.player.position);
     let line = pick(seed ^ 0x11, id, 3);
-    p.note(if place {
-        match line {
-            0 => format!("At {age} he let {school}'s date of {by} pass, and his place went with it: {why}"),
-            1 => format!("At {age} {school} wanted his word by {by} and gave the place to its next man when it didn't come: {why}"),
-            _ => format!("At {age} an offer from {school} ran out on {by}: {why}"),
+    let note = match (why, place) {
+        (None, _) if line == 0 => {
+            format!("At {age} he called {school} to say yes inside its date of {by}, and his place had been filled.")
         }
-    } else {
-        match line {
-            0 => format!("At {age} {school} put its best number on the table until {by}. He let it go: {why}"),
-            1 => format!("At {age} {school}'s bigger NIL number ran out on {by} without his word: {why}"),
-            _ => format!("At {age} he wouldn't be bought by a date: {school}'s best number was gone after {by}, and {why}"),
+        (None, _) => {
+            format!(
+                "At {age} he was ready to say yes to {school} by {by}, but another recruit had taken the last place first."
+            )
         }
-    });
+        (Some(why), true) => match line {
+            0 => format!("At {age} he let {school}'s date of {by} pass, and his place went with it: {why}."),
+            1 => format!(
+                "At {age} {school} wanted his word by {by} and gave the place to its next man when it didn't come: {why}."
+            ),
+            _ => format!("At {age} an offer from {school} ran out on {by}: {why}."),
+        },
+        (Some(why), false) => match line {
+            0 => format!("At {age} {school} put its best number on the table until {by}. He let it go: {why}."),
+            1 => format!("At {age} {school}'s bigger NIL number ran out on {by} without his word: {why}."),
+            _ => format!(
+                "At {age} he wouldn't be bought by a date: {school}'s best number was gone after {by}, and {why}."
+            ),
+        },
+    };
+    p.note(note);
     if place && stars >= 4 {
-        let text = match line {
-            0 => format!("{school} moves on from {stars}-star {pos} {name}: its date passed without his word."),
-            1 => format!("{stars}-star {pos} {name} lets {school}'s deadline pass, and the offer is gone."),
+        let text = match (why, line) {
+            (None, _) => {
+                format!("{stars}-star {pos} {name} wanted to say yes to {school}, but his place there was gone.")
+            }
+            (_, 0) => format!("{school} moves on from {stars}-star {pos} {name}: its date passed without his word."),
+            (_, 1) => format!("{stars}-star {pos} {name} lets {school}'s deadline pass, and the offer is gone."),
             _ => {
                 format!("No answer from {stars}-star {pos} {name} by {by}, so {school} takes its offer off the table.")
             }

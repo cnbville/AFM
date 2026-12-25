@@ -557,7 +557,7 @@ pub(super) fn passed(w: &mut World, i: usize, x: &Deadline, d: Date, why: &str) 
             }
         }
     }
-    gone(w, i, x, d, &format!("{why}."), true);
+    gone(w, i, x, d, Some(why));
     let text = match x.ends {
         Ends::Place => {
             format!("{name} let your date of {day} pass: {why}. The offer is gone, and his place is open again.")
@@ -731,7 +731,7 @@ pub fn preview(w: &World, id: u32, by: Date, ask: Ask) -> Result<Preview, String
     }
     let words = match guess {
         Guess::Takes if lead >= r.bar && extra.is_some() => "He'd say yes to this today: you don't need the date.",
-        Guess::Takes => "He'd take it, as your staff sees it.",
+        Guess::Takes => "He'd say yes by then.",
         Guess::CoinFlip => "It could go either way.",
         Guess::Leans => "He'd more likely let it pass.",
         Guess::LetsItGo => "He'd let it pass.",

@@ -294,7 +294,7 @@ pub(super) fn says_yes(w: &mut World, i: usize, x: &Deadline, d: Date) {
     let left = counts::places_left(w, x.prog);
     let k = w.people[i].player.position.index();
     if left.open == 0 || (left.at[k] == 0 && left.past[k] >= OVER_PLAN) {
-        gone(w, i, x, d, "when he called to say yes, the place had been filled.", false);
+        gone(w, i, x, d, None);
         return;
     }
     rec::commit_now(w, i, x.prog, d, false);

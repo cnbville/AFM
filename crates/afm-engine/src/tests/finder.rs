@@ -554,3 +554,41 @@ fn trades_shut_at_the_deadlines_own_hour() {
     assert!(deals::window_shut(&w).unwrap().contains("has passed"));
     assert!(finder::can_start(&w, shoppable(&w)[1]).is_err());
 }
+
+#[test]
+fn the_trade_screens_books_are_the_ones_the_rules_read() {
+    // NFL-003: both cap panels come from one reader, `deals::books`, which
+    // `deals::check` holds each club to; each man's share is
+    // `trades::trade_cost`'s, this year and next.
+    let mut w = world();
+    let me = mine(&w);
+    let (i, club) = shopped(&mut w);
+    let id = w.people[i].player.id;
+    let p = deals::Proposal {
+        other: club,
+        give: deals::Side { players: vec![id], picks: vec![] },
+        get: deals::Side { players: vec![], picks: vec![deals::picks_of(&w, club)[0]] },
+        conditional: None,
+    };
+    let at: std::collections::HashMap<u32, usize> = [(id, i)].into_iter().collect();
+    let tc = trades::trade_cost(&w, w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap(), w.today);
+    let [mine_b, theirs] = deals::books(&w, me, &p, &at, None);
+    assert_eq!((mine_b.team, theirs.team), (me, club));
+    assert!((theirs.taken_on - tc.buyer).abs() < 1.0);
+    assert!((mine_b.kept_bonus - tc.seller_bonus).abs() < 1.0);
+    assert!((mine_b.kept_paid + mine_b.kept_bonus - tc.seller_now).abs() < 1.0);
+    assert!((mine_b.next_kept_bonus - tc.seller_next).abs() < 1.0);
+    // Before the first game only the 51 biggest hits count: a man who
+    // comes in can push another off the count, never cost more than his own.
+    assert!(theirs.change <= tc.buyer + 1.0);
+    assert!(theirs.next_change <= tc.buyer_next + 1.0);
+    assert!((theirs.room_after - (theirs.limit - theirs.committed_after)).abs() < 1.0);
+    // The rules read the same books: the buyer pushed 2M past the cap fails.
+    let year = w.year;
+    let short = theirs.room_after + 2.0e6;
+    w.clubs[club].dead.push(pro::DeadCharge { year, amount: short, player: 0, why: DeadWhy::Released });
+    let [_, after] = deals::books(&w, me, &p, &at, None);
+    assert!(after.room_after < -1.0);
+    let err = deals::check(&w, me, &p, &at).unwrap_err();
+    assert!(err.contains("over the cap"), "{err}");
+}

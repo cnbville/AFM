@@ -477,15 +477,22 @@ fn nil_payday(w: &World, v: &mut Vec<Decision>) {
     if w.today.days_to(day) > NIL_AHEAD {
         return;
     }
-    let n = super::front_office::college::without_deal(w, j);
+    let (here, coming) = super::front_office::college::without_deal(w, j);
+    let n = here + coming;
     if n == 0 {
         return;
     }
+    let who = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+    let who = match (here, coming) {
+        (_, 0) => format!("{here} of your scholarship players"),
+        (0, _) => who(coming, "signee", "signees"),
+        _ => format!("{here} of your scholarship players and {}", who(coming, "signee", "signees")),
+    };
     v.push(Decision {
         source: Source::NilPayday,
         kind: "NIL payday",
         what: format!(
-            "NIL payday on {}: {n} of your players {} no deal",
+            "NIL payday on {}: {who} {} no deal",
             crate::calendar::date_text(day),
             if n == 1 { "has" } else { "have" }
         ),

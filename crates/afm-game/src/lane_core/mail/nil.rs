@@ -4,6 +4,9 @@
 //! table). A recruit's promise, a transfer's offer and a roster player's deal
 //! each leave one answer (`front_office::college::Reaction`); it reaches you
 //! at the next section stop (`due`). Nothing here raises a world event.
+//!
+//! On 1 July one more memo says what the payday paid and names every player
+//! it left with nothing or far under his worth (`payday`).
 
 use std::collections::BTreeMap;
 
@@ -112,6 +115,91 @@ pub(super) fn answers(pen: &mut Pen, from: Date, to: Date) {
         m.loud = 1;
         pen.out.push(m);
     }
+}
+
+/// The memo of the NIL payday, once it is paid (`college::Payday`): what
+/// went out of each pot, who took his number badly and which scholarship
+/// players got nothing, by name. The walk-ons without money are a count:
+/// they came without any.
+pub(super) fn payday(pen: &mut Pen, from: Date, to: Date) {
+    let w = pen.w;
+    let TeamRef::College(j) = pen.me else { return };
+    let desk = &w.front_office.college;
+    let Some(day) = desk.paid.as_ref().filter(|p| desk.program == Some(j) && w.has_come(p.at)) else { return };
+    let at = w.local(day.at);
+    if at.date < from || at.date > to {
+        return;
+    }
+    let find = |id: u32| views::person_index(w, id).map(|k| &w.people[k]);
+    let upset: Vec<_> = day.men.iter().filter(|m| m.upset).filter_map(|m| Some((m, find(m.id)?))).collect();
+    let none: Vec<_> =
+        day.men.iter().filter(|m| !m.upset && !m.walk_on).filter_map(|m| Some((m, find(m.id)?))).collect();
+    let walk_ons = day.men.iter().filter(|m| !m.upset && m.walk_on).count();
+    let count = |n: usize, one: &str, many: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {many}") };
+    // Everyone it left with nothing, the ones who took it badly among them.
+    let nothing = none.len() + upset.iter().filter(|m| m.0.money <= 0.0).count();
+    let mut short = Vec::new();
+    if nothing > 0 {
+        short.push(format!("{nothing} got nothing"));
+    }
+    if !upset.is_empty() {
+        short.push(format!("{} took it badly", upset.len()));
+    }
+    let subject =
+        if short.is_empty() { "NIL payday: paid".into() } else { format!("NIL payday: {}", short.join(", ")) };
+    let mut m = pen.memo("nilpayday", at.date, at.minute, Job::Collective, subject);
+    let year = day.at.date.year();
+    let out = if afm_engine::world::ncaa::two_pots(day.at.date) {
+        format!("{} in revenue share and {} from the collective", dollars(day.school), dollars(day.coll))
+    } else {
+        dollars(day.school + day.coll)
+    };
+    m.body = vec![format!(
+        "{}, your NIL deals for {year}-{:02} are paid: {out}, to {}.",
+        pen.dear,
+        (year + 1) % 100,
+        count(day.players as usize, "player", "players")
+    )];
+    if nothing > 0 {
+        m.body.push(format!("{} paid nothing.", count(nothing, "scholarship player was", "scholarship players were")));
+    }
+    if !upset.is_empty() {
+        m.body.push(format!(
+            "{} it badly: under half of what the roster split gives a man in the same role. Their lean toward the portal grew.",
+            count(upset.len(), "player took", "players took")
+        ));
+    }
+    if walk_ons > 0 {
+        m.body.push(format!("{} no deal either.", count(walk_ons, "walk-on has", "walk-ons have")));
+    }
+    if upset.is_empty() && none.is_empty() {
+        m.body.push("Every scholarship player has money from you.".into());
+    }
+    m.body
+        .push("The next payday is 1 July next year. [[s:nil_desk|The NIL desk]] is where you set its numbers.".into());
+    if !upset.is_empty() || !none.is_empty() {
+        m.table = vec![vec!["Player".into(), "Pos".into(), "Class".into(), "Paid".into(), "Roster split".into()]];
+        for (title, men) in [("## Took it badly", &upset), ("## Paid nothing, said nothing", &none)] {
+            if men.is_empty() {
+                continue;
+            }
+            m.table.push(vec![title.into()]);
+            for (x, p) in men {
+                m.table.push(vec![
+                    links::player(p.player.id, &p.name),
+                    p.player.position.name().into(),
+                    views::class_text(w, p),
+                    if x.money > 0.0 { dollars(x.money) } else { "Nothing".into() },
+                    if x.worth > 0.0 { dollars(x.worth) } else { "-".into() },
+                ]);
+            }
+        }
+        m.ids = upset.iter().chain(&none).map(|x| x.0.id).collect();
+    }
+    m.count = (upset.len() + none.len()) as u32;
+    m.keys = MONEY | PLAYERS;
+    m.loud = if upset.is_empty() { 1 } else { 2 };
+    pen.out.push(m);
 }
 
 #[cfg(test)]

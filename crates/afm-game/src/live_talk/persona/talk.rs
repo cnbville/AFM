@@ -1171,6 +1171,10 @@ mod leverage_recruit_tests;
 mod offer_flow_tests;
 
 #[cfg(test)]
+#[path = "offer_date_tests.rs"]
+mod offer_date_tests;
+
+#[cfg(test)]
 #[path = "call_about_tests.rs"]
 mod call_about_tests;
 

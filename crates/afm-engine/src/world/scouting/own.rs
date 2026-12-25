@@ -220,10 +220,10 @@ pub fn sign(w: &mut World, k: usize, place: Option<u8>) -> Result<String, String
             let (areas, nats) = scout_sizes(w, t);
             let extra = r.hires.iter().filter(|h| h.0 == 255).count();
             // Sandbox mode's money switch: the owner pays for every post,
-            // up to the places a file can name (0-249; 250 and up are the
-            // GM, the coaches and the events).
+            // up to the places a file can name (past them come the men who
+            // have left, the GM, the coaches and the events).
             let cap = if w.sandbox(crate::world::sandbox::Switch::Money) {
-                crate::world::pro::scouts::GM as usize
+                crate::world::pro::scouts::FORMER as usize
             } else {
                 areas + nats + 2
             };
@@ -258,6 +258,9 @@ pub fn close_review(w: &mut World) -> Result<String, String> {
     let year = w.year;
     let mut rng = Rng::new(w.options.seed ^ 0x5E71_0000 ^ (year as u32).wrapping_mul(7_919));
     let budget = crate::world::finance::nfl::spend_level(w, t);
+    // The departments as the files name them: a man hired away by you
+    // changes his old club's too.
+    let before: Vec<Vec<Scout>> = w.clubs.iter().map(|c| c.scouts.clone()).collect();
     let mut scouts = std::mem::take(&mut w.clubs[t].scouts);
     let call_of = |k: usize| r.calls.iter().find(|x| x.0 as usize == k).map_or(Call::Renew, |x| x.1);
     let mut changed: Vec<u8> = Vec::new();
@@ -362,6 +365,9 @@ pub fn close_review(w: &mut World) -> Result<String, String> {
         out[k] = s;
     }
     w.clubs[t].scouts = out;
+    for (u, old) in before.iter().enumerate() {
+        scouts::settle(w, u, old);
+    }
     // A new man doesn't carry the old one's look-backs.
     for g in w.scouting.records.drafts.iter_mut().chain(w.scouting.records.classes.iter_mut()) {
         if g.lead.is_some_and(|l| changed.contains(&(l as u8)) && l < 250) {
@@ -2010,14 +2016,12 @@ pub fn settle(w: &mut World, meeting: usize, id: u32, side: u8) -> Result<String
     match staff {
         Staff::Club(_) => {
             let g = super::board::seat_grades(w);
-            let mut order = super::board::ordered(w, &g);
-            if let Some(k) = order.iter().position(|&x| x == id) {
-                order.remove(k);
-                let to = (k as f64 - 3.0 * shift).round().clamp(0.0, order.len() as f64) as usize;
-                order.insert(to, id);
-                let year = super::public::draft_year(w);
-                w.scouting.board.for_year(year);
-                w.scouting.board.order = order;
+            if let Some(k) = super::board::ordered(w, &g).iter().position(|&x| x == id) {
+                let to = (k as f64 - 3.0 * shift).round().max(0.0) as usize;
+                // Between the two is where your staff has him already.
+                if to != k {
+                    super::board::place(w, id, Some(to))?;
+                }
             }
         }
         Staff::Program(_) => {

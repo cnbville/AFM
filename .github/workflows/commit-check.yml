@@ -6,11 +6,9 @@ name: Commit check (world)
 # on their offers, once without (AFM_DATES=off) and once with twice as many,
 # each on its own machine.
 # By hand only, about an hour and a half. Nothing is published: the reports
-# go to the run's summary and its artifacts.
+# go to the run's summary, its artifacts and its notices, which the API shows
+# too (`gh api repos/<repo>/check-runs/<job id>/annotations`).
 on:
-  push:
-    branches: [claude/project-thread-csswqo]
-    paths: [.github/workflows/commit-check.yml]
   workflow_dispatch:
     inputs:
       tag:
@@ -67,6 +65,8 @@ jobs:
           rm "$f"
           target/release/commit_check out/march.afmworld "$DAYS" rows-${{ matrix.dates }}.csv 2>&1 | tee commit-${{ matrix.dates }}.txt
           { echo '```'; cat commit-${{ matrix.dates }}.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          t=$(sed 's/%/%25/g' commit-${{ matrix.dates }}.txt | awk '{printf "%s%%0A", $0}')
+          echo "::notice title=Days on offers ${{ matrix.dates }}::$t"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
