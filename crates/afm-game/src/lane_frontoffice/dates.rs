@@ -183,7 +183,7 @@ fn running(w: &World, x: &Deadline) -> Value {
         "asked": yours::waits(w, x).then(|| x.asked.map(day_text)).flatten(),
         "why": x.asked.and_then(|d| w.deadlines.told(x.id, d)),
         "stands": x.stands,
-        "moved": x.more > 0,
+        "moved": x.more,
         "later": later,
         "week": week.0,
         "why_not": yours::extend_rule(w, x.id).err(),

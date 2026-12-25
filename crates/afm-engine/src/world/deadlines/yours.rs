@@ -725,9 +725,13 @@ pub fn preview(w: &World, id: u32, by: Date, ask: Ask) -> Result<Preview, String
     if push.pride >= 0.008 {
         bad.push("He's proud, and won't like being told when.".to_string());
     }
-    if let Some(k) = r.next.filter(|&k| !p.cal.visits.iter().any(|v| v.0 == k && v.2 == crate::world::Visit::Official))
-    {
-        bad.push(format!("He hasn't taken his official visit to {} yet.", w.program_name(k)));
+    if let Some(k) = next.filter(|_| push.unseen > 0.0) {
+        bad.push(format!("He hasn't taken his official visit to {k} yet."));
+    }
+    if had_official(p, j) {
+        good.push("He has had his official visit with you.".to_string());
+    } else if push.early >= 2.0 * EARLY_WEEK {
+        bad.push("He hasn't had his official visit with you, and it's early for him to choose.".to_string());
     }
     let words = match guess {
         Guess::Takes if lead >= r.bar && extra.is_some() => "He'd say yes to this today: you don't need the date.",

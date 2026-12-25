@@ -127,6 +127,66 @@ fn pride_and_a_family_that_wants_time_push_back() {
 }
 
 #[test]
+fn going_early_costs_him_the_schools_he_has_not_seen() {
+    let (mut w, mine) = seat();
+    let (a, b) = rivals(&w, mine);
+    let i = open(&w)[0];
+    let day = w.today;
+    let on = |w: &mut World, prog: usize, visits: Vec<(usize, Date, Visit)>| {
+        let p = &mut w.people[i];
+        p.cal.offers = vec![a, b];
+        p.cal.early_offers.clear();
+        p.cal.commit_timing = Some(CommitTiming::Late);
+        p.cal.visits = visits;
+        let x = date(w, i, prog, day.add(8), Ends::Place);
+        deadlines::weigh(w, i, &x).unwrap()
+    };
+    let full = vec![(a, day, Visit::Official), (b, day, Visit::Official)];
+    let first = on(&mut w, a, full.clone());
+    let next = first.next.unwrap();
+    assert_eq!(next, b);
+    assert_eq!(first.push.unseen, 0.0, "he has seen it");
+    // A school far away he has never been to, then one he knows from a game.
+    let far = w
+        .programs
+        .iter()
+        .position(|q| q.division == w.programs[b].division && !crate::world::recruiting::knows_campus(&w.people[i], q))
+        .unwrap();
+    let blind = {
+        let p = &mut w.people[i];
+        p.cal.offers = vec![a, far];
+        p.cal.visits = vec![(a, day, Visit::Official)];
+        let x = date(&w, i, a, day.add(8), Ends::Place);
+        deadlines::weigh(&w, i, &x).unwrap().push.unseen
+    };
+    let known = {
+        let p = &mut w.people[i];
+        p.cal.visits.push((far, day, Visit::Unofficial));
+        let x = date(&w, i, a, day.add(8), Ends::Place);
+        deadlines::weigh(&w, i, &x).unwrap().push.unseen
+    };
+    assert!(blind > known && known > 0.0, "{blind} {known}");
+    assert_eq!(first.push.early, 0.0, "another school's bar carries the weeks to his day already");
+}
+
+#[test]
+fn your_date_before_his_official_visit_with_you_comes_early() {
+    let (mut w, mine) = seat();
+    let i = open(&w)[0];
+    let id = w.people[i].player.id;
+    w.people[i].cal.commit_timing = Some(CommitTiming::Late);
+    let x = date(&w, i, mine, w.today.add(8), Ends::Place);
+    w.deadlines.put(x);
+    let read = |w: &World| yours::weigh(w, i, yours::open(w, id).unwrap()).unwrap();
+    let before = read(&w);
+    assert!(before.push.early > 0.0, "weeks before his own day, and he hasn't been here");
+    let day = w.today;
+    w.people[i].cal.visits.push((mine, day, Visit::Official));
+    let after = read(&w);
+    assert!(after.push.early == 0.0 && after.need < before.need, "{} {}", after.need, before.need);
+}
+
+#[test]
 fn what_he_believes_reads_the_places_the_record_and_who_he_is() {
     let (mut w, mine) = seat();
     let (j, _) = rivals(&w, mine);

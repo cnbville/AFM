@@ -19,7 +19,10 @@
 //!   coach kept his dates before (`Store::names`), how often this one was
 //!   moved, and for you the trust he and his family have in you.
 //! - **The push.** Short notice, his pride, a family or a handler that wants
-//!   time and a careful kid all raise the lead he needs (`Push`).
+//!   time and a careful kid all raise the lead he needs (`Push`), and so
+//!   does what going early costs him: the school next on his list he hasn't
+//!   seen, and with you the weeks before his own day while he hasn't had
+//!   his official visit.
 //! - **His answer** comes late: nearly half of them wait for the last day
 //!   (`answer_day`), and he gets his other visits in first
 //!   (`recruiting::plan_visits`).
@@ -55,6 +58,17 @@ const SOFT_DAYS: f64 = 60.0;
 /// The most of his word's hold a pressed yes costs, on the first day of a
 /// yes he was nowhere near giving on his own.
 const SOFT_MOST: f64 = 0.5;
+/// What choosing before he has seen the school next on his list costs, in
+/// appeal points: half of what his official visit there would add
+/// (`recruiting::OFFICIAL_PULL`), for he can't know he'd like it. Half of
+/// this for a campus he knows already.
+const UNSEEN: f64 = 0.01;
+/// What a date of yours costs for each week it comes before his own day,
+/// eight at most, while he hasn't had his official visit with you: after
+/// it he only waits for his own mind (`recruiting::visited_leader`). An AI
+/// school's bar carries those weeks already (`recruiting::WAIT_WEEKS`).
+const EARLY_WEEK: f64 = 0.002;
+const EARLY_WEEKS: f64 = 8.0;
 /// What losing the only offer he has weighs, in appeal points: nothing is
 /// behind it.
 const FEAR_ALONE: f64 = 0.15;
@@ -325,15 +339,22 @@ pub struct Push {
     pub sure: f64,
     /// A competitor likes the chase (below nothing).
     pub nerve: f64,
+    /// He'd choose without the official visit to the school next on his
+    /// list.
+    pub unseen: f64,
+    /// He'd choose you weeks before his own day, and before his official
+    /// visit with you.
+    pub early: f64,
 }
 
 impl Push {
     pub fn sum(&self) -> f64 {
-        (self.notice + self.pride + self.family + self.sure + self.nerve).max(0.0)
+        (self.notice + self.pride + self.family + self.sure + self.nerve + self.unseen + self.early).max(0.0)
     }
 }
 
-/// The push of a date `days` away when he heard of it.
+/// The push of a date `days` away when he heard of it: what lies in him, his
+/// home and the notice ([`weighed`] adds what going early costs him).
 pub(crate) fn push_of(p: &Person, days: i32) -> Push {
     let t = &p.player.personality.traits;
     let over = |x: u8| ((x as f64 - 10.0) / 10.0).clamp(0.0, 1.0);
@@ -352,7 +373,33 @@ pub(crate) fn push_of(p: &Person, days: i32) -> Push {
         },
         sure: 0.008 * over(t.loyalty) + 0.008 * under(t.adaptability),
         nerve: -0.006 * ((p.player.personality.competitiveness - 10.0) / 10.0).clamp(0.0, 1.0),
+        ..Push::default()
     }
+}
+
+/// Whether he has had his official visit to a school.
+pub(crate) fn had_official(p: &Person, j: usize) -> bool {
+    p.cal.visits.iter().any(|v| v.0 == j && v.2 == super::Visit::Official)
+}
+
+/// What choosing now costs him with the school next on his list: the
+/// weekend there he hasn't had.
+fn unseen(p: &Person, next: &super::Program) -> f64 {
+    match had_official(p, next.id) {
+        true => 0.0,
+        false if rec::knows_campus(p, next) => UNSEEN / 2.0,
+        false => UNSEEN,
+    }
+}
+
+/// What a date of yours costs for the weeks it comes before his own day.
+fn early(w: &World, i: usize, j: usize) -> f64 {
+    if had_official(&w.people[i], j) {
+        return 0.0;
+    }
+    let own = super::scouting::services::decision_day(w, i);
+    let weeks = own.map_or(0.0, |d| (w.today.days_to(d) as f64 / 7.0).clamp(0.0, EARLY_WEEKS));
+    EARLY_WEEK * weeks
 }
 
 /// The lead a school needs on the day he answers. Without a date he wants
@@ -484,7 +531,12 @@ pub(crate) fn weigh(w: &World, i: usize, x: &Deadline) -> Option<Weighed> {
 }
 
 fn weighed(w: &World, i: usize, x: &Deadline, lead: f64, next: Option<usize>, bar: f64, extra: Option<f64>) -> Weighed {
-    let push = push_of(&w.people[i], x.set.days_to(x.by));
+    let p = &w.people[i];
+    let push = Push {
+        unseen: next.map_or(0.0, |k| unseen(p, &w.programs[k])),
+        early: if fo::program(w) == Some(x.prog) { early(w, i, x.prog) } else { 0.0 },
+        ..push_of(p, x.set.days_to(x.by))
+    };
     let q = belief(w, i, x.prog, x.coach, x.left, x.more, extra.is_some());
     let alone = next.is_none();
     Weighed { lead, alone, next, bar, need: need(bar, push.sum(), q, extra, alone), belief: q, push, extra }
@@ -526,7 +578,7 @@ fn wants_time(w: &World, i: usize, x: &Deadline, r: &Weighed) -> bool {
     }
     let p = &w.people[i];
     let t = &p.player.personality.traits;
-    let unseen = r.next.is_some_and(|k| !p.cal.visits.iter().any(|v| v.0 == k && v.2 == super::Visit::Official));
+    let unseen = r.next.is_some_and(|k| !had_official(p, k));
     let chance =
         0.25 + match p.family.decider {
             Decider::Himself => 0.0,
@@ -820,17 +872,19 @@ fn why_time(w: &World, i: usize, r: &Weighed) -> String {
     let id = p.player.id;
     let seed = w.options.seed as u64 ^ (w.today.0 as u64) << 20 ^ 0x71;
     let say = |v: &[&str]| v[pick(seed, id, v.len())].to_string();
-    let unseen = r
-        .next
-        .filter(|&k| !p.cal.visits.iter().any(|v| v.0 == k && v.2 == super::Visit::Official))
-        .map(|k| w.program_name(k));
     let home = p.family.decider != Decider::Himself;
-    match unseen {
-        Some(o) if !home || key_uniform(seed ^ 0x72, id as u64) < 0.55 => match pick(seed, id, 3) {
-            0 => format!("he hasn't seen {o} yet and wants to before he decides"),
-            1 => format!("he owes {o} a visit first"),
-            _ => format!("he won't tell {o} no without having been there"),
-        },
+    match r.next.filter(|&k| !had_official(p, k)) {
+        Some(k) if !home || key_uniform(seed ^ 0x72, id as u64) < 0.55 => {
+            let o = w.program_name(k);
+            match (rec::knows_campus(p, &w.programs[k]), pick(seed, id, 3)) {
+                (false, 0) => format!("he hasn't seen {o} yet and wants to before he decides"),
+                (false, 1) => format!("he owes {o} a visit first"),
+                (false, _) => format!("he won't tell {o} no without having been there"),
+                (true, 0) => format!("he wants his official visit to {o} first"),
+                (true, 1) => format!("he hasn't had his weekend with the staff at {o} yet"),
+                (true, _) => format!("he won't tell {o} no before his official visit there"),
+            }
+        }
         _ => match p.family.decider {
             Decider::Handler => say(&[
                 "other schools are still calling, and he wants to hear them out",
@@ -865,19 +919,16 @@ pub(crate) fn why_not(w: &World, i: usize, r: &Weighed) -> String {
             _ => format!("he wasn't giving up on {other}"),
         };
     }
-    let unseen = r
-        .next
-        .filter(|&k| !p.cal.visits.iter().any(|v| v.0 == k && v.2 == super::Visit::Official))
-        .map(|k| w.program_name(k));
     let parts = [
         (r.push.family / 0.012, 0),
         (r.push.pride / 0.016, 1),
         (r.push.notice / 0.02, 2),
         ((0.45 - r.belief) / 0.3, 3),
-        (if unseen.is_some() { 0.7 } else { 0.0 }, 4),
-        (0.45, 5),
+        (r.push.unseen / 0.012, 4),
+        (r.push.early / 0.016, 5),
+        (0.4, 6),
     ];
-    let top = parts.iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map_or(5, |x| x.1);
+    let top = parts.iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map_or(6, |x| x.1);
     match top {
         0 if p.family.decider == Decider::Handler => say(&[
             "the man who speaks for him wasn't done shopping him",
@@ -896,10 +947,17 @@ pub(crate) fn why_not(w: &World, i: usize, r: &Weighed) -> String {
         2 => say(&["it came too fast for him", "a few days weren't enough for him"]),
         3 => say(&["he never believed the place would be gone", "he thought they were bluffing"]),
         4 => {
-            let other = unseen.unwrap_or("his other schools");
+            let other = r.next.map_or("his other schools", |k| w.program_name(k));
             match pick(seed, p.player.id, 2) {
-                0 => format!("he wanted to see {other} first"),
+                0 => format!("he wanted his weekend at {other} first"),
                 _ => format!("he still had a visit to {other} on his mind"),
+            }
+        }
+        5 => {
+            let you = fo::program(w).map_or("their school", |j| w.program_name(j));
+            match pick(seed, p.player.id, 2) {
+                0 => format!("he hadn't had his official visit to {you} yet"),
+                _ => format!("he meant to decide later, once he had been to {you}"),
             }
         }
         _ => say(&["he wanted to be sure", "he wasn't ready to give his word", "he meant to see his recruitment out"]),

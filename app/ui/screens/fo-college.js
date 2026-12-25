@@ -564,7 +564,7 @@ function fcDateBody() {
     : "";
   const head = (small) => `<div class="fc-h"><span class="st-label">Commit by a date</span>${small ? `<small class="sub">${small}</small>` : ""}</div>`;
   if (o) {
-    const facts = [o.in <= 0 ? "The day ends tonight." : `${fcPlural(o.in, "day")} left.`, o.back, o.moved ? "You gave him more time once." : "", o.stands ? "You told him the date stands." : ""].filter(Boolean).join(" ");
+    const facts = [o.in <= 0 ? "The day ends tonight." : `${fcPlural(o.in, "day")} left.`, o.back, o.moved ? `You gave him more time ${o.moved === 1 ? "once" : o.moved === 2 ? "twice" : `${o.moved} times`}.` : "", o.stands ? "You told him the date stands." : ""].filter(Boolean).join(" ");
     const ask = o.asked ? `<div class="fc-answer"><span class="st-pill gold">Asks for more time</span><span>${esc(o.why || "He wants longer than the day you gave him.")}</span><small>${esc(o.asked)}</small></div>` : "";
     const later = o.later.length
       ? `<div class="fc-vset">${stMenu('data-fcdate="to" aria-label="His new day"', o.later.map((d) => [d.d, d.date]), o.later.some((d) => d.d === k.to) ? k.to : o.week)}<button class="st-btn small ${o.asked ? "primary" : "glass"}" data-fc="datemore" data-id="${f.id}" title="${o.asked ? "He asked, so it costs you nothing" : "Nobody asked for it: people learn that your dates move"}">Give him the time</button></div>`

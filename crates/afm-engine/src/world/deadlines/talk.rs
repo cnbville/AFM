@@ -50,6 +50,8 @@ fn said(w: &World, i: usize, x: &Deadline, r: &Weighed) -> Vec<String> {
     };
     let next = r.next.map(|k| w.program_name(k).to_string());
     let home = p.family.decider != Decider::Himself;
+    // He asks for more time on it, with his reason.
+    let asks = wants_time(w, i, x, r);
     let mut out = vec![if r.yes() {
         match (x.is_extra(), &next) {
             (true, _) => one(vec![
@@ -86,7 +88,7 @@ fn said(w: &World, i: usize, x: &Deadline, r: &Weighed) -> Vec<String> {
                 "He tells you straight that {n} is first with him right now. A yes by {by} isn't likely, and he says so."
             ),
         ])
-    } else if wants_time(w, i, x, r) {
+    } else if asks {
         let why = why_time(w, i, r);
         one(vec![
             format!("He says {by} is soon for him: {why}. He promises nothing."),
@@ -119,6 +121,21 @@ fn said(w: &World, i: usize, x: &Deadline, r: &Weighed) -> Vec<String> {
     }
     if r.belief < 0.4 {
         minds.push(((0.45 - r.belief) / 0.3, doubt(w, i, x)));
+    }
+    if let Some(n) = next.as_ref().filter(|_| r.push.unseen > 0.0 && !asks) {
+        minds.push((
+            r.push.unseen / 0.012,
+            one(vec![
+                format!("He hasn't had his official visit to {n} yet, and he'd like to have it before he decides."),
+                format!("He tells you he still wants his official visit to {n}."),
+            ]),
+        ));
+    }
+    if r.push.early >= 2.0 * EARLY_WEEK {
+        minds.push((
+            r.push.early / 0.016,
+            "It's early for him to choose, and he'd like his official visit with you first.".into(),
+        ));
     }
     if home {
         let who = crate::world::folk::dialogue::decider_words(w, i);
