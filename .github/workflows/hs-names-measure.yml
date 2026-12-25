@@ -9,6 +9,7 @@ on:
     paths: [.github/hs-names/run.txt]
 permissions:
   contents: write
+  actions: read
 jobs:
   tools:
     runs-on: ubuntu-latest
@@ -34,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        names: ['on', 'off']
+        names: ['on']
     steps:
       - uses: actions/checkout@v4
       - name: Make room
@@ -62,7 +63,7 @@ jobs:
           s=$(ls out/step*.afmworld | sed 's/.*step\([0-9]*\).*/\1/' | sort -n | tail -1)
           # Another step only if one as long as the longest still fits.
           while [ "$s" -lt 11 ] && [ $((SECONDS - t0 + long * 11 / 10)) -lt 19200 ]; do
-            a=$SECONDS; n=$((s+1)); d="hs-names-out/step$(printf %02d $n)-${{ matrix.names }}"; mkdir -p "$d"
+            a=$SECONDS; n=$((s+1)); d="hs-names-out/step$(printf %02d $n)-moved"; mkdir -p "$d"
             tools/play_on out/step$s.afmworld 734 out/step$n.afmworld 2>&1 | grep -v 'ROSTER\|UNDRAFTED' | tee "$d/play.txt"
             test -s out/step$n.afmworld
             rm out/step$s.afmworld; s=$n
@@ -87,7 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        names: ['on', 'off']
+        names: ['on']
     steps:
       - uses: actions/checkout@v4
       - name: Make room
@@ -110,7 +111,7 @@ jobs:
           s=$(ls out/step*.afmworld | sed 's/.*step\([0-9]*\).*/\1/' | sort -n | tail -1)
           # Another step only if one as long as the longest still fits.
           while [ "$s" -lt 11 ] && [ $((SECONDS - t0 + long * 11 / 10)) -lt 19200 ]; do
-            a=$SECONDS; n=$((s+1)); d="hs-names-out/step$(printf %02d $n)-${{ matrix.names }}"; mkdir -p "$d"
+            a=$SECONDS; n=$((s+1)); d="hs-names-out/step$(printf %02d $n)-moved"; mkdir -p "$d"
             tools/play_on out/step$s.afmworld 734 out/step$n.afmworld 2>&1 | grep -v 'ROSTER\|UNDRAFTED' | tee "$d/play.txt"
             test -s out/step$n.afmworld
             rm out/step$s.afmworld; s=$n
@@ -127,15 +128,11 @@ jobs:
           path: out/step*.afmworld
           retention-days: 4
           compression-level: 0
-  leg3:
-    needs: leg2
-    if: ${{ !cancelled() && needs.leg2.result != 'skipped' }}
+  held:
+    needs: leg1
+    if: ${{ !cancelled() && needs.leg1.result != 'skipped' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 358
-    strategy:
-      fail-fast: false
-      matrix:
-        names: ['on', 'off']
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Make room
@@ -144,34 +141,15 @@ jobs:
         with:
           name: names-tools
           path: tools
-      - uses: actions/download-artifact@v4
-        with:
-          name: half-${{ matrix.names }}-2
-          path: out
-      - name: Play on
+      - name: Read round 4's held world again, its build names filled
         env:
-          AFM_HS_NAMES: ${{ matrix.names }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          chmod +x tools/*
+          chmod +x tools/*; mkdir -p out hs-names-out/held
+          gh run download 51744191301 -n half-off-1 -D out
+          f=$(ls out/step*.afmworld | tail -1); echo "$f" > hs-names-out/held/read.txt
+          AFM_SINCE=2025 tools/chain_check "$f" >> hs-names-out/held/read.txt 2>&1 || true
+          for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> hs-names-out/held/read.txt; AFM_SINCE=2025 AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 tools/chain_check "$f" >> hs-names-out/held/read.txt 2>&1 || true; done
           git config user.name hs-names; git config user.email hs-names@users.noreply.github.com
-          t0=$SECONDS; long=0
-          s=$(ls out/step*.afmworld | sed 's/.*step\([0-9]*\).*/\1/' | sort -n | tail -1)
-          # Another step only if one as long as the longest still fits.
-          while [ "$s" -lt 11 ] && [ $((SECONDS - t0 + long * 11 / 10)) -lt 19200 ]; do
-            a=$SECONDS; n=$((s+1)); d="hs-names-out/step$(printf %02d $n)-${{ matrix.names }}"; mkdir -p "$d"
-            tools/play_on out/step$s.afmworld 734 out/step$n.afmworld 2>&1 | grep -v 'ROSTER\|UNDRAFTED' | tee "$d/play.txt"
-            test -s out/step$n.afmworld
-            rm out/step$s.afmworld; s=$n
-            f=out/step$s.afmworld
-            AFM_SINCE=2025 tools/chain_check "$f" > "$d/read.txt" 2>&1 || true
-            for m in 20 40; do echo "=== AFM_MIN_CLASS=$m" >> "$d/read.txt"; AFM_SINCE=2025 AFM_MIN_CLASS=$m AFM_TITLES_ONLY=1 tools/chain_check "$f" >> "$d/read.txt" 2>&1 || true; done
-            git add -f hs-names-out; git commit -q -m "High school names measure: step $s, names ${{ matrix.names }}"
-            for i in 1 2 3 4 5; do git pull -q --rebase --autostash origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 7; done
-            b=$((SECONDS - a)); [ "$b" -gt "$long" ] && long=$b; echo "step $s took $b s"
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: half-${{ matrix.names }}-3
-          path: out/step*.afmworld
-          retention-days: 4
-          compression-level: 0
+          git add -f hs-names-out; git commit -q -m "High school names measure: the held world read again"
+          for i in 1 2 3 4 5; do git pull -q --rebase --autostash origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 7; done
