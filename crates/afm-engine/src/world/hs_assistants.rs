@@ -211,7 +211,13 @@ pub fn barred(w: &World, h: usize, c: usize) -> Option<String> {
         return Some(format!("{name} is on your staff already."));
     }
     if co.retired {
-        return Some(format!("{name} has retired from coaching."));
+        return Some(match super::staff::teachers::now(co) {
+            Some(now) => format!("{name} is done coaching. {now}."),
+            None => format!("{name} has retired from coaching."),
+        });
+    }
+    if super::staff::teachers::teaching(w, c) {
+        return Some(format!("{name} gave up coaching to teach and isn't ready to come back."));
     }
     if co.age_on(w.today) > 70 {
         return Some(format!("{name} is past 70 and isn't looking for a new job."));
@@ -434,7 +440,10 @@ pub(crate) fn year(w: &mut World) {
     let mut gone = Vec::new();
     for (key, c, why) in leaving {
         match c {
-            Some(c) => super::staff::leave(w, c, "stepped away"),
+            Some(c) => {
+                super::staff::leave(w, c, "stepped away");
+                super::staff::teachers::after(w, c, "stepped away");
+            }
             None => {
                 if let Some(k) = w.career.as_mut()
                     && let Some(i) = k.hs_staff.iter().position(|a| a.key() == key)
@@ -750,6 +759,7 @@ fn free_coaches(w: &World, h: usize, offense: bool) -> Vec<usize> {
     let me = w.career.as_ref().map(|k| k.coach);
     let mut v: Vec<usize> = super::staff::live(w)
         .filter(|c| c.job.is_none() && c.junior_now().is_none() && !c.retired && c.age < 62 && Some(c.id) != me)
+        .filter(|c| !super::staff::roads::sitting_out(w, c.id))
         .filter(|c| c.came_up.offense() == offense)
         .filter(|c| {
             c.history.last().is_some_and(|l| {

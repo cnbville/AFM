@@ -283,7 +283,7 @@ fn known_row(w: &World, k: &market::Known) -> Value {
     let c = &w.coaches[k.coach];
     let now = match c.job {
         Some(j) => format!("{} at {}", market::role_title(j.role), market::employer_name(w, j.employer)),
-        None if c.retired => "Retired".into(),
+        None if c.retired => afm_engine::world::staff::roads::words(w, k.coach).unwrap_or_else(|| "Retired".into()),
         None => "Out of coaching".into(),
     };
     let close = match k.strength {
@@ -421,7 +421,8 @@ fn roads_json(w: &World) -> Value {
     let road = roads::of(w, me);
     let on = match road.map(|a| a.road) {
         Some(Road::Television(_)) => "tv",
-        Some(Road::YearOut) => "year",
+        // Teaching is an AI coach's road; yours is the year out.
+        Some(Road::YearOut | Road::Teaching) => "year",
         Some(Road::Retired) => "retired",
         None if w.coaches[me].junior_now().is_some() => "analyst",
         None => "look",

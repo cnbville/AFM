@@ -154,6 +154,8 @@ pub fn why_left(why: &str) -> &'static str {
     match why {
         "fired" => "he was fired",
         "retired" => "he retired",
+        crate::world::staff::teachers::ADMINISTRATION => "he moved into school administration",
+        w if w.contains("family") => "he stepped away for his family",
         w if w.contains("burned out") => "he stepped away, worn out",
         w if w.contains("health") => "he stepped away for his health",
         w if w.contains("resigned") => "he resigned",

@@ -35,6 +35,7 @@ pub mod place;
 pub(crate) mod review;
 pub mod roads;
 pub mod side_read;
+pub mod teachers;
 pub(crate) mod trees;
 pub(crate) mod trust;
 
@@ -3032,6 +3033,17 @@ fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<
     if interim::hs_call(w, c, s, openings) {
         return;
     }
+    // He decides first: a teacher can retire on his pension, move into
+    // administration or go back to teaching (`staff/teachers.rs`).
+    if let Some(job) = w.coaches[c].job
+        && let Some(why) = teachers::leaves(w, c, s, job)
+    {
+        leave(w, c, why);
+        teachers::after(w, c, why);
+        let prestige = employer_prestige(w, Employer::HighSchool(s));
+        openings.push(Opening { employer: Employer::HighSchool(s), role: Role::HeadCoach, prestige });
+        return;
+    }
     // The season against the school's bar (lane PB2, `staff/review.rs`),
     // with the stories around him in season shares.
     let Some(job) = w.coaches[c].job else { return };
@@ -4873,6 +4885,7 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
     };
     let free: Vec<usize> = live(w)
         .filter(|c| c.job.is_none() && !c.retired && c.age < 66 && !c.history.is_empty())
+        .filter(|c| !roads::sitting_out(w, c.id))
         .filter(|c| {
             hs_state.is_none()
                 || (!c.history.iter().any(|s| {
@@ -6100,13 +6113,16 @@ pub(crate) fn hs_staff_year(w: &mut World) {
             if new_head && u < 0.5 {
                 leave(w, slot, "let go by the new head coach");
             } else if u > 1.0 - 1.0 / 12.0 {
+                // He teaches; he isn't another school's man this spring.
                 leave(w, slot, "stepped away");
+                teachers::after(w, slot, "stepped away");
             }
         }
     }
     // Who's out of work, by state, for the head coaches to call.
     let mut free: HashMap<usize, Vec<usize>> = HashMap::new();
-    for c in live(w).filter(|c| c.job.is_none() && c.junior_now().is_none() && !c.retired && c.age < 62) {
+    let looking = |c: &&Coach| c.job.is_none() && c.junior_now().is_none() && !c.retired && c.age < 62;
+    for c in live(w).filter(looking).filter(|c| !roads::sitting_out(w, c.id)) {
         let last = c.history.last();
         let fits = last.is_some_and(|l| match l.employer {
             Employer::HighSchool(_) => true,

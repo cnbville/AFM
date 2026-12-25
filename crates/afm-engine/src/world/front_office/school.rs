@@ -372,6 +372,14 @@ fn stipend_base(code: &str) -> f64 {
     }
 }
 
+/// Whether the head job is a coach's salary of its own, not a stipend on a
+/// teacher's: the big public schools of Texas.
+pub(crate) fn coaching_salary(w: &World, h: usize) -> bool {
+    let school = &w.high_schools[h];
+    let texas = w.states.get(school.state).is_some_and(|s| *s.code == *"TX");
+    texas && school.enrollment >= 1500 && !school.private
+}
+
 /// What a high school head job pays a year as an offer reads it: the
 /// teaching salary and the coaching stipend (a big Texas school's
 /// coordinator salary covers both).
@@ -381,7 +389,7 @@ pub(crate) fn offer_pay(w: &World, h: usize) -> f64 {
     let pay = TEACHER_PAY.iter().find(|x| x.0 == code).map_or(62.0, |x| x.1) * 1000.0;
     let raise = 1.03f64.powi(w.year - 2024);
     let size = (school.enrollment as f64 / 2000.0).min(1.2);
-    if code == "TX" && school.enrollment >= 1500 && !school.private {
+    if coaching_salary(w, h) {
         (pay + 25_000.0 + 30_000.0 * size + 15_000.0 * school.prestige) * raise
     } else {
         (pay * 1.06 + stipend_base(&code) * (0.55 + 0.6 * size) * (1.0 + 0.4 * school.prestige)) * raise
