@@ -8182,6 +8182,21 @@
   "title": "Watch tab: no film control cut off",
   "tldr": "Every control under a film can now be clicked, including full screen and all the camera views, on laptop-sized windows."
  },
+ "1659": {
+  "auto": false,
+  "bullets": [
+   "Your old club keeps its draft board, tiers, do-not-draft list and visit lists.",
+   "Your scouting pools, notes, your own film and visits, and your players all come with you.",
+   "Your new club's scouts and doctors have their own reports, and their own track record.",
+   "Leave during the draft and your old club finishes its picks without you.",
+   "A high school family you talked to no longer follows you to a different school."
+  ],
+  "h": "b854a70189e6",
+  "look": "the draft board on your first day at a new NFL club.",
+  "players": true,
+  "title": "Your old club keeps its draft board",
+  "tldr": "Take a new job and you start with your new team's own draft board and scouting work, while everything that is really yours comes along."
+ },
  "318": {
   "auto": true,
   "bullets": [],

@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1394", date: "25 Dec", title: "Your old club keeps its draft board",
+    notes: [
+      "Take a new job and you start with your new team's own draft board and scouting work, while everything that is really yours comes along.",
+      "Your old club keeps its draft board, tiers, do-not-draft list and visit lists.",
+      "Your scouting pools, notes, your own film and visits, and your players all come with you.",
+      "Your new club's scouts and doctors have their own reports, and their own track record.",
+      "Leave during the draft and your old club finishes its picks without you.",
+      "A high school family you talked to no longer follows you to a different school.",
+    ],
+  },
+  {
     v: "0.2.1393", date: "25 Dec", title: "Suspensions told to the press are real",
     notes: [
       "When you tell the press a player is suspended, he is suspended. When you tell him he's back, he's back.",

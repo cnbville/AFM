@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1394 (25 Dec, shipped): your old club keeps its draft board (PR #1659)
+**TLDR:** Take a new job and you start with your new team's own draft board and scouting work, while everything that is really yours comes along.
+- Your old club keeps its draft board, tiers, do-not-draft list and visit lists. (PR #1659)
+- Your scouting pools, notes, your own film and visits, and your players all come with you. (PR #1659)
+- Your new club's scouts and doctors have their own reports, and their own track record. (PR #1659)
+- Leave during the draft and your old club finishes its picks without you. (PR #1659)
+- A high school family you talked to no longer follows you to a different school. (PR #1659)
+- Look at: the draft board on your first day at a new NFL club. (PR #1659)
+
 ## 0.2.1393 (25 Dec, shipped): suspensions told to the press are real (PR #1646)
 **TLDR:** When you tell the press a player is suspended, he is suspended. When you tell him he's back, he's back.
 - Announcing a suspension in any news story about a player's conduct now sits him, goes on your rulings list and counts for how fair your discipline looks. (PR #1646)
