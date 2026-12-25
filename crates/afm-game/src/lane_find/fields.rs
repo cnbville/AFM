@@ -534,7 +534,7 @@ pub fn catalog(seat: Seat, w: &World) -> Vec<Group> {
             name: "Other sports",
             id: "FS8",
             fields: vec![
-                Field::new("sport", "Other sport", FKind::Word).opts(&SPORTS),
+                Field::new("sport", "Other sport", FKind::Text).opts(&SPORTS),
                 Field::new("m100", "100 m", FKind::Num).lower().dp(2),
                 Field::new("m200", "200 m", FKind::Num).lower().dp(2),
                 Field::new("hurdles", "110 m hurdles", FKind::Num).lower().dp(2),
@@ -1360,24 +1360,19 @@ fn sos(ctx: &Ctx, i: usize) -> Val {
     season.and_then(|s| s.sos).map_or(Val::None, points)
 }
 
-/// His other sport and its public marks (FS8): his best 100m and 200m on
+/// His other sports, one a line (`training::sports`), and their public
+/// marks (FS8): his best 100m and 200m on
 /// record from the meets (`world::times`), hurdles, the shot, basketball points and wrestling wins from the box scores, about
 /// as his athletic tools would give them.
 fn other_sport(ctx: &Ctx, i: usize, k: &str) -> Val {
-    use afm_engine::training::offseason::Sport;
+    use afm_engine::training::sports::Sport;
     let p = ctx.p(i);
     if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
         return Val::None;
     }
-    let s = afm_engine::training::offseason::other_sport(&p.player);
     if k == "sport" {
-        return Val::N(match s {
-            None => 0.0,
-            Some(Sport::Baseball) => 1.0,
-            Some(Sport::Basketball) => 2.0,
-            Some(Sport::Wrestling) => 3.0,
-            Some(Sport::Track) => 4.0,
-        });
+        let v: Vec<String> = p.sports.all().map(|s| afm_engine::text::upper_first(s.name())).collect();
+        return Val::T(if v.is_empty() { SPORTS[0].into() } else { v.join("\n") });
     }
     if matches!(k, "m100" | "m200") {
         use afm_engine::world::times::Event;
@@ -1389,23 +1384,23 @@ fn other_sport(ctx: &Ctx, i: usize, k: &str) -> Val {
     let a = &p.player.attributes;
     let n = |salt: u64| key_normal(0x0750 ^ salt, id);
     let forty = file::tests(&p.player, Kind::Film, ctx.w.year).forty;
-    let big = p.player.body.weight >= 250.0;
-    match (k, s) {
-        ("hurdles", Some(Sport::Track)) if !big && p.player.body.height >= 71.0 => Val::N(
+    let plays = |s: Sport| p.sports.plays(s);
+    match k {
+        "hurdles" if plays(Sport::Track) && p.player.body.height >= 71.0 => Val::N(
             ((14.3 + (forty - 4.40) * 3.0 - 0.02 * (a.get(Attr::Agility) - 70.0) + 0.25 * n(3)) * 100.0).round()
                 / 100.0,
         ),
-        ("shot", Some(Sport::Track)) if big => {
+        "shot" if plays(Sport::Throws) => {
             Val::N(((38.0 + 0.45 * (a.get(Attr::Strength) - 50.0) + 3.0 * n(4)) * 10.0).round() / 10.0)
         }
-        ("hoops", Some(Sport::Basketball)) => Val::N(
+        "hoops" if plays(Sport::Basketball) => Val::N(
             ((6.0 + 0.25 * (a.get(Attr::Agility) - 50.0) + 0.15 * (a.get(Attr::Jumping) - 50.0) + 4.0 * n(5))
                 .clamp(1.0, 32.0)
                 * 10.0)
                 .round()
                 / 10.0,
         ),
-        ("wrestle", Some(Sport::Wrestling)) => Val::N(
+        "wrestle" if plays(Sport::Wrestling) => Val::N(
             (18.0 + 0.4 * (a.get(Attr::Strength) - 50.0) + 0.2 * (a.get(Attr::Balance) - 50.0) + 6.0 * n(6))
                 .clamp(2.0, 52.0)
                 .round(),

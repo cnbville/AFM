@@ -26,7 +26,7 @@ use super::{Division, World, college, league_rules, nfl_year, plans, postseason,
 use crate::calendar::{CfbPostseason, Date, Event, Kind, Level, Link, Loudness, Moment, YearDates};
 
 /// Whether a huge moment is yours. With no seat everything is (the tools).
-pub(crate) fn yours(seat: Option<super::Seat>, e: &Event) -> bool {
+pub fn yours(seat: Option<super::Seat>, e: &Event) -> bool {
     let Some(s) = seat else { return true };
     // Lines the calendar writes for your own school or career.
     if matches!(e.rule, "Your school" | "Your career") {
@@ -152,8 +152,8 @@ struct Reach {
 /// calendar already holds (the draft, the Super Bowl), the year's fixed days
 /// (cutdown, the trade deadline, the playoff rounds, conference title day,
 /// the College Football Playoff), your own team's scheduled games that carry
-/// stakes, its postseason games once they are set, and the rounds it can
-/// still reach. Oldest first, one row a date.
+/// stakes, its postseason games once they are set, the rounds it can still
+/// reach, and your boss's meetings. Oldest first, one row a date.
 pub fn ahead(w: &World, until: Date) -> Vec<BigDay> {
     let seat = w.seat;
     let mut rows = Rows { after: w.today, until, out: Vec::new() };
@@ -188,6 +188,15 @@ pub fn ahead(w: &World, until: Date) -> Vec<BigDay> {
     for s in seasons {
         for r in reach(w, s) {
             rows.reach(r);
+        }
+    }
+    // Your boss's meetings, which are filed only the day before: missing one
+    // costs you with him.
+    let meetings = super::folk::boss::ahead(w, until);
+    if let (false, Some(team)) = (meetings.is_empty(), super::folk::Team::run(w)) {
+        let boss = crate::text::lower(&super::folk::boss::boss(w, team).title);
+        for (date, title, stops) in meetings {
+            rows.put(date, format!("{title}, a meeting with your {boss}."), whose(stops));
         }
     }
     rows.out.sort_by_key(|b| b.date);

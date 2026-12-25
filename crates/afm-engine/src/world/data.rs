@@ -16,10 +16,12 @@ const COLLEGE_START_RECORDS_CSV: &str = include_str!("../../../../data/real-worl
 const COLLEGE_TITLES_CSV: &str = include_str!("../../../../data/real-world/college_titles.csv");
 const COLLEGE_SEATS_CSV: &str = include_str!("../../../../data/real-world/college_seats.csv");
 const HS_STATES_CSV: &str = include_str!("../../../../data/real-world/hs_states.csv");
+const HS_PARTICIPATION_CSV: &str = include_str!("../../../../data/real-world/hs_participation.csv");
 const RIVALRIES_CSV: &str = include_str!("../../../../data/real-world/rivalries.csv");
 const LEAGUE_SCHEDULES_CSV: &str = include_str!("../../../../data/real-world/league_schedules.csv");
 const LEAGUE_GAMES_CSV: &str = include_str!("../../../../data/real-world/league_games.csv");
 const RIVALRY_HOSTS_CSV: &str = include_str!("../../../../data/real-world/rivalry_hosts.csv");
+const FUTURE_GAMES_CSV: &str = include_str!("../../../../data/real-world/future_games.csv");
 const TALENT_CSV: &str = include_str!("../../../../data/real-world/talent_by_state.csv");
 const NFL_TEAMS_CSV: &str = include_str!("../../../../data/real-world/nfl_teams.csv");
 
@@ -96,6 +98,11 @@ pub struct StateRow {
     pub code: String,
     pub governing_body: String,
     pub programs: u32,
+    /// The state's schools and boys in 11-player football, and its schools
+    /// in 6-, 8- and 9-player football (NFHS survey, 2023-24).
+    pub surveyed: u32,
+    pub boys: u32,
+    pub small_sided: u32,
     pub number_of_classes: u32,
     pub transfer_rule: String,
     /// The state's top 5 programs (name, town) on the ranking date.
@@ -485,6 +492,54 @@ pub fn rivalry_past(a: &str, b: &str) -> Option<&'static RivalryPast> {
     RIVALRY_PAST.get(&(a.to_string(), b.to_string()))
 }
 
+/// A game FBS schools have published for 2026 or later (`future_games.csv`,
+/// written by `scripts/future_games.py`): the whole 2026 season as it was
+/// played, then every contract on the schools' own lists and the league
+/// opponents already announced, as they stood in December 2026.
+pub(crate) struct Published {
+    pub season: i32,
+    pub home: &'static str,
+    pub away: &'static str,
+    /// Two league mates' league game.
+    pub league: bool,
+    /// Its neutral stadium; empty at the host's own.
+    pub stadium: &'static str,
+}
+
+/// The last season the published lists were read in: a career past it has
+/// made its own books.
+pub(crate) const PUBLISHED_READ: i32 = 2026;
+
+static FUTURE_TABLE: LazyLock<Table> = LazyLock::new(|| Table::parse(FUTURE_GAMES_CSV));
+
+static PUBLISHED: LazyLock<std::collections::BTreeMap<i32, Vec<Published>>> = LazyLock::new(|| {
+    let t = &*FUTURE_TABLE;
+    let c = |n: &str| t.col(n);
+    let (season, home, away, league, stadium) = (c("season"), c("home"), c("away"), c("league"), c("stadium"));
+    let mut out: std::collections::BTreeMap<i32, Vec<Published>> = Default::default();
+    for r in &t.rows {
+        let Ok(y) = r[season].parse() else { continue };
+        out.entry(y).or_default().push(Published {
+            season: y,
+            home: &r[home],
+            away: &r[away],
+            league: r[league] == "1",
+            stadium: &r[stadium],
+        });
+    }
+    out
+});
+
+/// The published games of a season.
+pub(crate) fn published(season: i32) -> &'static [Published] {
+    PUBLISHED.get(&season).map_or(&[], |v| v)
+}
+
+/// The published games from a season on.
+pub(crate) fn published_from(season: i32) -> impl Iterator<Item = &'static Published> {
+    PUBLISHED.range(season..).flat_map(|(_, v)| v)
+}
+
 /// Programs that played since 1984 and have since dropped football, with
 /// their first span's division and conference (`college_history_dropped.csv`).
 pub static DROPPED_COLLEGES: LazyLock<Vec<CollegeRow>> = LazyLock::new(|| {
@@ -582,6 +637,7 @@ fn college_rows(csv: &str) -> Vec<CollegeRow> {
 pub static STATES: LazyLock<Vec<StateRow>> = LazyLock::new(|| {
     let t = Table::parse(HS_STATES_CSV);
     let talent = Table::parse(TALENT_CSV);
+    let survey = Table::parse(HS_PARTICIPATION_CSV);
     let (code, body, programs, classes, transfer, top5) = (
         t.col("state"),
         t.col("governing_body"),
@@ -596,9 +652,13 @@ pub static STATES: LazyLock<Vec<StateRow>> = LazyLock::new(|| {
         talent.col("avg_nfl_draftees_per_year"),
         talent.col("top_hometowns"),
     );
+    let (scode, schools, boys, small) =
+        (survey.col("state"), survey.col("schools_11"), survey.col("boys_11"), survey.col("small_sided_schools"));
     t.rows
         .iter()
         .map(|r| {
+            let srow = survey.rows.iter().find(|x| x[scode] == r[code]).expect("every state is in the survey");
+            let count = |k: usize| srow[k].parse::<u32>().expect("a count in the survey");
             let trow = talent.rows.iter().find(|x| x[tcode] == r[code]);
             let powerhouses = r[top5]
                 .split(';')
@@ -613,6 +673,9 @@ pub static STATES: LazyLock<Vec<StateRow>> = LazyLock::new(|| {
                 code: r[code].clone(),
                 governing_body: r[body].clone(),
                 programs: r[programs].parse().unwrap_or(100),
+                surveyed: count(schools),
+                boys: count(boys),
+                small_sided: count(small),
                 // The cell's leading number: Florida's reads "7 (plus Independent
                 // League and FIT)". DC's is blank (the source covers the 50
                 // states), so it keeps the default of 4.

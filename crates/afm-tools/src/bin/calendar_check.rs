@@ -27,6 +27,14 @@ fn main() {
         println!("--- {} ---", log.year);
         print_log(log);
     }
+    // The bowls turned down, each year's, and the committee's quarterback calls.
+    for (year, events) in w.event_history.iter() {
+        for e in
+            events.iter().filter(|e| e.text.contains(" turns down the ") || e.text.contains("the committee weighed"))
+        {
+            println!("{year} bowls: {}", e.text);
+        }
+    }
     for (year, events) in w.event_history.iter().rev().take(1) {
         println!("=== loud events {year} ===");
         for e in events.iter().filter(|e| e.loud >= Loudness::Big) {
@@ -53,7 +61,7 @@ fn print_log(l: &CalendarLog) {
         ("bowl practice gain (sum)", format!("{:.0}", l.bowl_practice_gain)),
         ("four-game redshirts / tricks", format!("{} / {}", l.four_game_redshirts, l.redshirt_tricks)),
         (
-            "system switches (FBS WC AR WZ PG SO / 43 34 / C3 C4 man C2)",
+            "system switches (FBS WC AR WZ PG SO / 43 34 / C3 C4 man C2 / option)",
             format!("{} ({:?})", l.system_switches, l.fbs_systems),
         ),
         (

@@ -26,14 +26,17 @@ pub mod film;
 pub mod footage;
 pub mod grades;
 pub mod hs;
+pub mod jobs;
 pub mod letters;
 pub mod lines;
 pub mod live;
 pub mod lookback;
+pub mod med_news;
 pub mod outside;
 pub mod own;
 pub mod physical;
 pub mod pitch;
+pub mod pools;
 pub mod portal_tape;
 pub mod predraft;
 pub mod pro;
@@ -374,6 +377,12 @@ pub struct Scouting {
     /// Your draft board as you set it.
     #[serde(default)]
     pub board: board::SeatBoard,
+    /// Your own scouting pools: they come with you to another club.
+    #[serde(default)]
+    pub pools: pools::Pools,
+    /// What you said about your club's open jobs: it stays with the club.
+    #[serde(default)]
+    pub jobs: jobs::Jobs,
     /// The draft while it is live in your war room.
     #[serde(default)]
     pub live: Option<live::LiveDraft>,
@@ -441,6 +450,7 @@ pub(crate) fn day(w: &mut crate::world::World, d: Date) {
     public::day(w, d);
     services::day(w, d);
     predraft::day(w, d);
+    med_news::day(w, d);
     supp::day(w, d);
     if d.parts().1 == 8 && d.parts().2 == 1 {
         own::ai_athletes(w);

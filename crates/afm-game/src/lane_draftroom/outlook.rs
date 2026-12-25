@@ -9,7 +9,7 @@
 
 use afm_engine::calendar::{Date, YearDates};
 use afm_engine::world::eligibility::{division_of, exhausted_after};
-use afm_engine::world::scouting::public;
+use afm_engine::world::scouting::{med_news, public};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -166,7 +166,7 @@ pub fn view(w: &World) -> Reply {
                     let (lo, hi) = (r.saturating_sub(1).max(1), (r + 1).min(8));
                     if r >= 8 { "Free agent".to_string() } else if hi >= 8 { format!("Round {lo} or later") } else { format!("Rounds {lo}-{hi}") }
                 }),
-                "public": pub_rank, "mock": mock, "invites": invites, "read": range(read), "staff": staff,
+                "public": pub_rank, "mock": mock, "medical": this_cycle.then(|| med_news::words(w, id)).flatten(), "invites": invites, "read": range(read), "staff": staff,
                 "team": views::team_of(w, p).map(|t| team_brief(w, t)),
             }),
         ));

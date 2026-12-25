@@ -104,7 +104,7 @@ impl GoalKind {
             GoalKind::Clean => "keep the program out of trouble".into(),
             GoalKind::Grades => match level {
                 Level::College => "keep the academic progress rate up".into(),
-                _ => "keep the players eligible: two at most ruled out for grades".into(),
+                _ => "keep the players eligible for grades".into(),
             },
             GoalKind::Develop => "develop the young players".into(),
             GoalKind::Crowds => "fill the stadium".into(),
@@ -1060,7 +1060,10 @@ fn why_goal_words(w: &World, team: Team, g: GoalKind, tier: u8) -> String {
         }
         GoalKind::Recruiting(_) => "The rankings are how the boosters judge a staff in February.".into(),
         GoalKind::Clean => "One arrest in the paper is a week of phone calls for him.".into(),
-        GoalKind::Grades => "The academic people report to the board.".into(),
+        GoalKind::Grades => format!(
+            "The academic people report to the board: {} at most ruled out.",
+            super::standing::grades_most(w, team)
+        ),
         GoalKind::Develop => {
             "A rebuild: he wants the young players he gave you to grow faster than young players do elsewhere.".into()
         }
@@ -2160,6 +2163,32 @@ pub fn meeting_days(w: &World, team: Team, season: i32) -> Option<(Date, Date, D
         ),
         _ => (y.hs_school_start.add(-12), y.hs_school_start.add(45), y.december_graduation.add(-5)),
     }))
+}
+
+/// Your boss's meetings after today, up to and including `until`, before
+/// they are filed (`day` files each the day before): its day, its title and
+/// whether it stops your day. A holiday reads them, so it can say which
+/// ones you'd miss.
+pub fn ahead(w: &World, until: Date) -> Vec<(Date, &'static str, bool)> {
+    let (Some(team), Some(since)) = (Team::run(w), w.folk.mine.since) else { return Vec::new() };
+    let mut v: Vec<(Date, &'static str, bool)> = Vec::new();
+    for season in [w.year, w.year + 1] {
+        let Some((pre, mid, post)) = meeting_days(w, team, season) else { continue };
+        v.push((pre, "The season's goals", true));
+        v.push((mid, "The midseason check-in", false));
+        v.push((post, "The season review", true));
+    }
+    // The filing day counts, as `day` does.
+    v.retain(|x| since.days_to(x.0) > 20);
+    v.extend(crate::world::ground::campaign::talk_ahead(w).map(|d| (d, crate::world::ground::campaign::TALK, true)));
+    v.retain(|x| {
+        x.0 > w.today
+            && x.0 <= until
+            && !w.folk.scenes.iter().any(|s| s.kind == Kind::BossMeeting && s.date == x.0 && s.title == x.1)
+    });
+    v.sort_by_key(|x| x.0);
+    v.dedup();
+    v
 }
 
 /// The meetings on the calendar: before the season, at midseason and after

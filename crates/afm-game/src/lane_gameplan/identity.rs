@@ -11,7 +11,7 @@ use afm_engine::player::Level as PlayerLevel;
 use afm_engine::world::World;
 use afm_engine::world::folk::coach_key;
 use afm_engine::world::plans;
-use afm_engine::world::systems::{self, FRONTS, Kind, OFFENSES, SHELLS};
+use afm_engine::world::systems::{self, FRONTS, Kind, OFFENSES, OPTION, OPTION_SLOT, PerSystem, SHELLS, SLOTS};
 use serde_json::{Value, json};
 
 use super::{Seat, abbr, coach_link, head, is_pass, is_snap, lvl, opp_of, pct, season_games, season_words, seat};
@@ -22,9 +22,13 @@ const SHELL_NAMES: [&str; 4] = ["Cover 3", "quarters", "man and pressure", "Cove
 const PERSONNEL: [Personnel; 4] = [Personnel::P10, Personnel::P11, Personnel::P12, Personnel::P21];
 pub(crate) const FIT_WORDS: [&str; 4] = ["Poor", "Thin", "Good", "Strong"];
 
-/// The offenses you can ask for at your level: the wing-T at high school.
+/// The offenses you can ask for at your level: the wing-T at high school,
+/// the triple option at high school and college.
 fn offenses(level: Cal) -> Vec<OffScheme> {
     let mut v = OFFENSES.to_vec();
+    if matches!(level, Cal::Nfl | Cal::Other) {
+        v.retain(|&o| o != OffScheme::Option);
+    }
     if level == Cal::HighSchool {
         v.push(OffScheme::WingT);
     }
@@ -54,15 +58,15 @@ fn pace_key(p: Pace) -> &'static str {
 /// Your staff's read of how a system fits the roster, in points a game
 /// against the average of its kind (`systems::roster_fit`), blurred by the
 /// staff's eye the way every read is (a fixed lean per reader and system).
-pub(crate) fn fit_reads(w: &World, s: &Seat) -> [f64; 11] {
+pub(crate) fn fit_reads(w: &World, s: &Seat) -> PerSystem {
     let roster = roster_people(w, s.tr);
     let v = systems::roster_fit(w, &roster);
     let reader = reader_key(w);
-    let mut out = [0.0; 11];
-    for kind in [Kind::Offense, Kind::Front, Kind::Shell] {
-        let r = kind.range();
-        let mean = v[r.clone()].iter().sum::<f64>() / r.len() as f64;
-        for slot in r {
+    let mut out = [0.0; SLOTS];
+    for kind in Kind::ALL {
+        let r = kind.common();
+        let mean = r.iter().map(|&s| v[s]).sum::<f64>() / r.len() as f64;
+        for &slot in kind.slots() {
             let rel = v[slot] - mean;
             let read = match crate::reads::range(50.0 + 10.0 * rel, 4.0, reader, s.t as u32 ^ 0x5F17, 200 + slot) {
                 crate::reads::Read::Range(lo, hi) => (lo as f64 + hi as f64) / 2.0,
@@ -120,9 +124,18 @@ fn own_sub(name: &str, set: bool, agree: bool, own: &str) -> String {
     }
 }
 
-fn best(know: &[f64; 11], r: std::ops::Range<usize>) -> usize {
-    let start = r.start;
-    r.max_by(|&a, &b| know[a].total_cmp(&know[b])).unwrap_or(start)
+/// The common system of a kind a coach knows best, by its place in the
+/// kind's list.
+pub(super) fn best(know: &PerSystem, kind: Kind) -> usize {
+    let v = kind.common().iter().enumerate();
+    v.max_by(|a, b| know[*a.1].total_cmp(&know[*b.1])).map_or(0, |x| x.0)
+}
+
+/// The offense a coach knows best, by its place in `OFFENSES`: the triple
+/// option when he comes from it (nobody hides that), else his best common
+/// one in your staff's read.
+pub(super) fn best_offense(w: &World, c: Option<usize>, know: &PerSystem) -> usize {
+    if c.is_some_and(|c| afm_engine::world::option_staff::from_it(w, c)) { OPTION } else { best(know, Kind::Offense) }
 }
 
 /// One game's measure for a guideline: (value 0-1, snaps it counts).
@@ -218,13 +231,13 @@ pub(super) fn view(w: &World) -> Reply {
         count(&|p| p == P::WR),
     );
     // The coordinators' knowledge as your staff reads it (hidden values).
-    let know_of = |c: Option<usize>| c.map_or([0.75; 11], |c| super::know_read(w, c, 8.0));
+    let know_of = |c: Option<usize>| c.map_or([0.75; SLOTS], |c| super::know_read(w, c, 8.0));
     let oknow = know_of(oc);
     let dknow = know_of(dc);
     let you = |c: Option<usize>| c.is_some_and(|c| w.coaches[c].is_yours());
     let caller_name = |c: Option<usize>, side: &str| match c {
         Some(c) if w.coaches[c].is_yours() => "you".to_string(),
-        Some(c) => w.coaches[c].name.split_whitespace().last().unwrap_or("he").to_string(),
+        Some(c) => afm_engine::world::names::surname_of(&w.coaches[c].name).to_string(),
         None => format!("the {side}"),
     };
     let oname = caller_name(oc, "offense");
@@ -275,7 +288,7 @@ pub(super) fn view(w: &World) -> Reply {
     // The front he knows best, and his own: what went in this season when
     // nothing is said (his pick for the roster), else the one he knows best.
     let best_front = {
-        let f = FRONTS[best(&dknow, 5..7) - 5];
+        let f = FRONTS[best(&dknow, Kind::Front)];
         if f == afm_engine::game::Front::FourThree { BaseFront::FourThree } else { BaseFront::ThreeFour }
     };
     let own_front = match g.front.to {
@@ -288,7 +301,8 @@ pub(super) fn view(w: &World) -> Reply {
     } else {
         BaseFront::ThreeFour
     });
-    let fslot = |b: BaseFront| 5 + FRONTS.iter().position(|&x| x == b.front()).unwrap_or(0);
+    let fplace = |b: BaseFront| FRONTS.iter().position(|&x| x == b.front()).unwrap_or(0);
+    let fslot = |b: BaseFront| Kind::Front.slot(fplace(b));
     let nickel_fit =
         |b: BaseFront| if b.nickel_base() { 0.3 * ((cbs + ss) as f64 - 9.0).clamp(-3.0, 3.0) } else { 0.0 };
     let front_fit = |b: BaseFront| fits[fslot(b)] + nickel_fit(b);
@@ -306,11 +320,8 @@ pub(super) fn view(w: &World) -> Reply {
         // with one, two, three and four receivers).
         let expect = if front_pick.nickel_base() { (1.0 - base) + k * 0.67 * base } else { base * (1.0 + 0.33 * k) };
         let installed = if st.front == front_pick.front() { "installed" } else { "not installed" };
-        let ov = systems::overlap(
-            Kind::Front,
-            fslot(front_pick) - 5,
-            FRONTS.iter().position(|&x| x == st.front).unwrap_or(0),
-        );
+        let ov =
+            systems::overlap(Kind::Front, fplace(front_pick), FRONTS.iter().position(|&x| x == st.front).unwrap_or(0));
         let agree = !ddis.contains(&"front");
         rows.push(json!({
             "key": "front", "group": "Defense", "name": "Base front",
@@ -350,7 +361,7 @@ pub(super) fn view(w: &World) -> Reply {
             .unwrap_or(0);
         let gj = games_json("man", &Value::Null);
         let agree = !ddis.contains(&"man");
-        let dbest = best(&dknow, 7..11) - 7;
+        let dbest = best(&dknow, Kind::Shell);
         rows.push(json!({
             "key": "man", "group": "Defense", "name": "Coverage",
             "sub": own_sub(&dname, want.is_some(), agree, &format!("{:.0}% man", 100.0 * own)),
@@ -408,12 +419,13 @@ pub(super) fn view(w: &World) -> Reply {
 
     // ---- Offense: the system.
     {
-        let best_o = OFFENSES[best(&oknow, 0..5)];
+        let best_o = OFFENSES[best_offense(w, oc, &oknow)];
         let own_o = if g.system.to.is_none() && OFFENSES.contains(&st.off_scheme) { st.off_scheme } else { best_o };
         let pick = g.system.to.unwrap_or(st.off_scheme);
-        let slot = |o: OffScheme| OFFENSES.iter().position(|&x| x == o).unwrap_or(3);
+        let place = |o: OffScheme| OFFENSES.iter().position(|&x| x == o).unwrap_or(3);
+        let slot = |o: OffScheme| Kind::Offense.slot(place(o));
         let ofit = |o: OffScheme| if o == OffScheme::WingT { fits[3] - 0.2 } else { fits[slot(o)] };
-        let ov = systems::overlap(Kind::Offense, slot(pick), slot(st.off_scheme));
+        let ov = systems::overlap(Kind::Offense, place(pick), place(st.off_scheme));
         let agree = !odis.contains(&"system");
         let spring = match (g.system.to, g.system.firm) {
             _ if you(oc) => "your call",
@@ -538,7 +550,7 @@ pub(super) fn view(w: &World) -> Reply {
             "value": g.pace.to.map(pace_key), "own": pace_key(own_p), "own_share": own,
             "shares": Pace::ALL.iter().map(|p| p.share()).collect::<Vec<_>>(),
             "firm": firm_of(g.pace.firm, g.pace.to.is_some()), "firm_labels": ["Firm", "Lean", off_label],
-            "fit": fit_json(if g.pace.to == Some(Pace::NoHuddle) { (fits[1] + fits[4]) / 2.0 } else { fits[OFFENSES.iter().position(|&o| o == st.off_scheme).unwrap_or(0)] }),
+            "fit": fit_json(if g.pace.to == Some(Pace::NoHuddle) { (fits[1] + fits[4]) / 2.0 } else { fits[Kind::Offense.slot(OFFENSES.iter().position(|&o| o == st.off_scheme).unwrap_or(0))] }),
             "expect": pct(expect), "unit": "% no-huddle",
             "season": avg(&gj).map(|x| x.round()), "games": gj, "target": pct(expect), "own_line": pct(own),
             "measure": "no-huddle snaps outside the two-minute drill",
@@ -566,11 +578,16 @@ pub(super) fn view(w: &World) -> Reply {
         let expect = want.map_or(own, |t| guide::expected(own, t, k));
         let gj = games_json("run", &Value::Null);
         let agree = !odis.contains(&"run");
-        let runfit = if expect >= own { (fits[2] + fits[3]) / 2.0 } else { (fits[0] + fits[1]) / 2.0 };
+        let option = st.off_scheme == OffScheme::Option;
+        let runfit = match expect >= own {
+            true if option => fits[OPTION_SLOT],
+            true => (fits[2] + fits[3]) / 2.0,
+            false => (fits[0] + fits[1]) / 2.0,
+        };
         rows.push(json!({
             "key": "run", "group": "Offense", "name": "Run or pass",
             "sub": own_sub(&oname, want.is_some(), agree, &format!("{:.0}% runs", 100.0 * own)),
-            "kind": "track", "min": 20, "max": 80, "step": 5, "label_lo": "throw", "label_hi": "run",
+            "kind": "track", "min": 20, "max": if option { 90 } else { 80 }, "step": 5, "label_lo": "throw", "label_hi": "run",
             "value": want.map(pct), "own": pct(own),
             "firm": firm_of(g.run.firm, want.is_some()), "firm_labels": ["Firm", "Lean", off_label],
             "fit": fit_json(runfit),
@@ -694,20 +711,20 @@ pub(super) fn view(w: &World) -> Reply {
         let knows = if both {
             format!(
                 "Knows the {} and {} best",
-                scheme_name(OFFENSES[best(&know, 0..5)]),
-                SHELL_NAMES[best(&know, 7..11) - 7]
+                scheme_name(OFFENSES[best_offense(w, Some(c), &know)]),
+                SHELL_NAMES[best(&know, Kind::Shell)]
             )
         } else if offense {
-            let b = best(&know, 0..5);
-            let how = match know[b] {
+            let b = best_offense(w, Some(c), &know);
+            let how = match know[Kind::Offense.slot(b)] {
                 x if x >= 0.85 => "inside out",
                 x if x >= 0.7 => "well",
                 _ => "in part",
             };
             format!("Knows the {} best, {how}", scheme_name(OFFENSES[b]))
         } else {
-            let f = best(&know, 5..7) - 5;
-            let sh = best(&know, 7..11) - 7;
+            let f = best(&know, Kind::Front);
+            let sh = best(&know, Kind::Shell);
             format!("Knows the {} and {} best", if f == 0 { "4-3" } else { "3-4" }, SHELL_NAMES[sh])
         };
         let trust = w.folk.mine.trust_of(coach_key(c)).unwrap_or(0.5);
@@ -810,14 +827,15 @@ fn apply_one(g: &mut Guidelines, c: &Value) -> Result<(), String> {
                 OffScheme::WideZone,
                 OffScheme::PowerGap,
                 OffScheme::SpreadOption,
-                OffScheme::WingT
+                OffScheme::WingT,
+                OffScheme::Option
             ]
             .into_iter()
             .find(|&o| scheme_key(o) == s))
         ),
         "personnel" => upd!(personnel, to.as_str().and_then(|s| PERSONNEL.into_iter().find(|p| p.name() == s))),
         "pace" => upd!(pace, to.as_str().and_then(|s| Pace::ALL.into_iter().find(|&p| pace_key(p) == s))),
-        "run" => upd!(run, share_arg(&to, 0.2, 0.8)?),
+        "run" => upd!(run, share_arg(&to, 0.2, 0.9)?),
         "stick" => upd!(stick, share_arg(&to, 0.4, 1.0)?),
         _ => return Err(format!("No guideline called {key}.")),
     }
@@ -825,8 +843,8 @@ fn apply_one(g: &mut Guidelines, c: &Value) -> Result<(), String> {
 }
 
 /// Set guidelines: one `{key, to, firm}` or `{changes: [...]}`. Only the
-/// head coach; the wing-T only at high school; the 4-2-5 and 3-3-5 not in
-/// the NFL.
+/// head coach; the wing-T only at high school; the triple option, the
+/// 4-2-5 and the 3-3-5 not in the NFL.
 pub(super) fn set(w: &mut World, args: &Value) -> Result<(), String> {
     head(w)?;
     let level = w.seat_team().map(|x| x.0).ok_or("You have no team.")?;
@@ -843,6 +861,9 @@ pub(super) fn set(w: &mut World, args: &Value) -> Result<(), String> {
     }
     if level != Cal::HighSchool && g.system.to == Some(OffScheme::WingT) {
         return Err("The wing-T is a high school offense: no college or NFL staff installs it.".into());
+    }
+    if matches!(level, Cal::Nfl | Cal::Other) && g.system.to == Some(OffScheme::Option) {
+        return Err("No pro staff runs the triple option.".into());
     }
     if matches!(level, Cal::Nfl | Cal::Other) && g.front.to.is_some_and(|b| b.nickel_base()) {
         return Err("NFL staffs list a 4-3 or a 3-4 base; nickel is a package for the depth chart.".into());

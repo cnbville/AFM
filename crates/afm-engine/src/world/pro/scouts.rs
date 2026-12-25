@@ -239,8 +239,17 @@ pub fn covers(region: u8, areas: usize) -> Vec<u8> {
     } else if region < REGIONS {
         vec![region]
     } else {
-        vec![SPLIT[(region - REGIONS) as usize % SPLIT.len()]]
+        vec![first_region(region)]
     }
+}
+
+/// The region an area scout's sources are in: the first his place covers.
+/// It is the same in every department that has his place (`covers`), so it
+/// is read from the place alone. A man who has left keeps his place while
+/// his old club's department grows or shrinks after him, and today's count
+/// of area scouts can have no such place.
+pub(crate) fn first_region(region: u8) -> u8 {
+    if region < REGIONS { region } else { SPLIT[(region - REGIONS) as usize % SPLIT.len()] }
 }
 
 /// The eight scouting regions a club splits the country into.
@@ -838,10 +847,8 @@ fn eye(w: &World, t: usize, who: u8, group: usize) -> Eye {
                 say: (0.8 + 0.02 * s.conviction as f64) * if s.role == Role::Director { 1.2 } else { 1.0 },
                 bias: Some(s.bias),
                 home: s.home,
-                contacts: (s.role == Role::Area && s.contacts > 0.0).then(|| {
-                    let areas = club.scouts.iter().filter(|x| x.role == Role::Area).count();
-                    (covers(s.region, areas)[0], s.contacts as f64)
-                }),
+                contacts: (s.role == Role::Area && s.contacts > 0.0)
+                    .then(|| (first_region(s.region), s.contacts as f64)),
             }
         }
     }
@@ -2060,15 +2067,7 @@ const MAJOR_COST: f64 = 3.0;
 /// most.
 fn medical_cost(w: &World, t: usize, i: usize, visited: bool) -> (f64, bool) {
     let p = &w.people[i];
-    // Your doctors' recheck counts at your club.
-    let recheck = crate::world::scouting::readers::seat_staff(w)
-        == Some(crate::world::scouting::readers::Staff::Club(t))
-        && w.scouting
-            .dept
-            .looks
-            .get(&p.player.id)
-            .is_some_and(|v| v.iter().any(|l| l.kind == crate::world::scouting::Kind::Medical));
-    let examined = p.cal.combine_invite || visited || recheck;
+    let examined = examined(w, t, i, visited);
     let rating = w.clubs.get(t).map_or(10, |c| c.support.medical.rating);
     let rating = if rating == 0 { 10.0 } else { rating as f64 };
     let sd = if examined { 0.35 } else { 0.8 } * crate::world::scouting::file::sharp(rating);
@@ -2083,6 +2082,35 @@ fn medical_cost(w: &World, t: usize, i: usize, visited: bool) -> (f64, bool) {
     } else {
         (0.0, false)
     }
+}
+
+/// Whether club `t`'s own doctors have examined him: at the combine, on a
+/// top-30 visit, or at your club on your recheck.
+fn examined(w: &World, t: usize, i: usize, visited: bool) -> bool {
+    let p = &w.people[i];
+    let recheck = || {
+        crate::world::scouting::readers::seat_staff(w) == Some(crate::world::scouting::readers::Staff::Club(t))
+            && w.scouting
+                .dept
+                .looks
+                .get(&p.player.id)
+                .is_some_and(|v| v.iter().any(|l| l.kind == crate::world::scouting::Kind::Medical))
+    };
+    p.cal.combine_invite || visited || recheck()
+}
+
+/// What club `t`'s doctors would say of a man they examined, for the news
+/// (`scouting::med_news`): Some(true) when they failed him, Some(false) a
+/// major concern, None when they have neither or never examined him, or the
+/// club has no file on him.
+pub(crate) fn doctors_word(w: &World, t: usize, i: usize) -> Option<bool> {
+    let looks = w.clubs.get(t)?.files.get(&w.people[i].player.id)?;
+    let visited = looks.iter().any(|l| l.kind == LookKind::Visit);
+    if !examined(w, t, i, visited) {
+        return None;
+    }
+    let (cost, failed) = medical_cost(w, t, i, visited);
+    (cost >= MAJOR_COST).then_some(failed)
 }
 
 /// Draft-day news on the player's side: a slide far below where the public
@@ -2281,6 +2309,8 @@ pub(crate) fn after_rush(w: &mut World) {
     let mut board = std::mem::take(&mut w.scouting.board);
     board.turn(w.year + 1, |id| w.person_at(id).is_some_and(|i| w.people[i].stage == Stage::College));
     w.scouting.board = board;
+    crate::world::scouting::pools::turn(w);
+    crate::world::scouting::jobs::turn(w);
     // The draft is over: the departments get ready for next year's.
     let next = w.year + 1;
     staff(w, true, next);

@@ -1084,7 +1084,7 @@ pub const PANELS: &[Panel] = &[
         area: "P1",
         title: r#"High school players by home state against the state shares"#,
         kind: "map",
-        note: r#"Each state's share of every high school player in the world against the share the engine gives it (`states.class_share`, from its high school football population). Hover a state for both."#,
+        note: r#"Each state's share of every high school player in the world against the share the engine gives it (`states.class_share`, its real share of the boys in 11-player football, NFHS survey 2023-24). Hover a state for both."#,
         sql: r#"WITH t AS (SELECT home_state, COUNT(*) AS n FROM people WHERE stage = 'HighSchool' GROUP BY home_state)
          SELECT s.code AS state, 100.0 * t.n / (SELECT SUM(n) FROM t) AS world, 100.0 * s.class_share / (SELECT SUM(class_share) FROM states) AS real, t.n AS n
            FROM t JOIN states s ON s._row = t.home_state ORDER BY state"#,

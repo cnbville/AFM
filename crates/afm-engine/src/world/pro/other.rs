@@ -1896,7 +1896,7 @@ fn play_week(w: &mut World, d: Date, li: usize, f: &Format) {
             record(w, k, [h, a], &r, [&sh.who, &sa.who]);
             // Who has the quarterback's job after a benching.
             for (side, (fr, s)) in [(h, sh), (a, sa)].into_iter().enumerate() {
-                let day = crate::world::qb_job::day(&r.stats, side, &s.team.quarterbacks());
+                let day = crate::world::qb_job::team_day(&r.stats, side, &s.team, crate::player::Level::NFL);
                 crate::world::qb_job::after_game(w, crate::world::stories::TeamKey::Other(fr), &day);
             }
             let teams = [h as usize, a as usize];

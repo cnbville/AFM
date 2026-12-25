@@ -207,10 +207,8 @@ fn suspended(r: &Reader, m: &Man) -> Option<Point> {
         // leave a note, yours a ruling.
         let league = p.notes.iter().rev().take(6).any(|n| n.starts_with("Suspended") && n.contains("by the NFL"));
         let yours = m.mine
-            && w.folk.rules.rulings.iter().rev().any(|x| {
-                x.id == m.id
-                    && x.date.days_to(r.today) <= 60
-                    && matches!(x.response, Response::BenchGame | Response::Suspend(_))
+            && w.folk.rules.answers_on(m.id).iter().any(|x| {
+                x.date.days_to(r.today) <= 60 && matches!(x.response, Response::BenchGame | Response::Suspend(_))
             });
         let by = if yours && !league {
             "you"
@@ -240,6 +238,15 @@ fn suspended(r: &Reader, m: &Man) -> Option<Point> {
         // until you rule, by no ruling of yours yet.
         if why == crate::world::folk::arrests::HELD {
             return Some(Point::new(Kind::Suspended).state("by", "staff").state("ruled", "no").topic("you"));
+        }
+        // Out until you take him back or his case is settled: no last day
+        // and no number of games to name (the row's date is a ceiling).
+        if why.starts_with(crate::world::folk::arrests::INDEFINITELY) {
+            let mut pt = Point::new(Kind::Suspended).state("by", "you").topic("you");
+            if let Some((_, reason)) = why.split_once(" for ") {
+                pt = pt.text("reason", reason);
+            }
+            return Some(pt);
         }
         // The games he owes, whenever they are (`offfield`); the NCAA's and
         // his school's rulings are no call of yours.
@@ -510,10 +517,12 @@ fn bench_cause(r: &Reader, m: &Man, day: Date) -> &'static str {
     let w = r.w;
     let near = |d: Date| (d.days_to(day)).abs() <= 3;
     if w.folk.benched.iter().any(|x| x.0 == m.id)
-        || w.folk.rules.rulings.iter().any(|x| {
-            x.id == m.id
-                && near(x.date)
-                && matches!(x.response, Response::BenchStart | Response::BenchGame | Response::Suspend(_))
+        || w.folk.rules.answers_on(m.id).iter().any(|x| {
+            near(x.date)
+                && matches!(
+                    x.response,
+                    Response::BenchStart | Response::BenchGame | Response::Suspend(_) | Response::Indefinite
+                )
         })
     {
         "discipline"

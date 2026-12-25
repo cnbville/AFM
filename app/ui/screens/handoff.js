@@ -134,7 +134,7 @@ function hoHolidayHtml(p, picked, big) {
     const line = b.mine ? "Yours: the holiday comes back that morning." : b.maybe ? "Yours if your team plays: you are back the morning of its game." : "Not yours: it goes in the recap.";
     return `<div class="ho-hrow"><span class="when">${esc(b.dateText)}</span><span class="ho-ttl"><i class="ho-dot" style="background:${b.mine || b.maybe ? "var(--live)" : "var(--gold)"}"></i>${esc(b.text)}</span><span class="ho-ln">${line}</span><button type="button" class="st-btn small glass" data-big="${b.date}" aria-pressed="${on}" title="${b.maybe ? "Come back if your team plays in it" : "Come back the morning of this day"}">Stop for it</button></div>`;
   }).join("");
-  const bigHead = (p.big || []).length ? `<p class="ho-hhead">${p.big.length} huge date${p.big.length === 1 ? "" : "s"} inside, until ${esc(p.untilText)}.</p>` : `<p class="ho-hhead">No huge date falls before ${esc(p.untilText)}.</p>`;
+  const bigHead = (p.big || []).length ? `<p class="ho-hhead">${p.big.length} big date${p.big.length === 1 ? "" : "s"} inside, until ${esc(p.untilText)}.</p>` : `<p class="ho-hhead">No big date falls before ${esc(p.untilText)}.</p>`;
   // Open decisions that fall due inside: which bring you back, which your
   // staff takes and which lapse.
   const HOW = { stops: "You are back that morning.", staff: "Your staff takes it.", lapses: "It lapses without you." };

@@ -28,8 +28,10 @@
 //! `dept::college_day`) and by social messages too from 2012 (`era`), most
 //! in the winter after the season (`MONTH`).
 //!
-//! Your seat only: every AI staff gets the channel with lane NR15. Every
-//! size here is the build's pick, proposed, not confirmed.
+//! Every AI staff in Division I hears from the same kids by the same read
+//! (national recruiting NR15): `written` what a kid has sent by a day,
+//! `Shares` each school's part of it. Every size here is the build's pick,
+//! proposed, not confirmed.
 
 use rayon::prelude::*;
 
@@ -43,7 +45,7 @@ use crate::world::folk::tips;
 use crate::world::folk::voice::{Facts, Pen, Speaker};
 use crate::world::ground::{leads, projection};
 use crate::world::season::{key_normal, key_uniform};
-use crate::world::{Division, Stage, World, geo, recruiting};
+use crate::world::{Division, Person, Stage, World, geo, recruiting};
 
 /// Contacts a kid who hopes to play in college sends a week in a middle
 /// month of the online era, at a middle ambition and his whole hope:
@@ -263,6 +265,92 @@ fn tables(w: &World) -> Tables {
         }
     }
     Tables { level, dream: dreams }
+}
+
+/// Each Division I program's share of a kid's contacts, from each Ground
+/// area: among its own level's schools, and among the names he dreams of
+/// (national recruiting NR15; `chances` reads yours from his town).
+pub(crate) struct Shares {
+    areas: usize,
+    /// (its level's share, the dream's share), by program then area.
+    of: Vec<(f32, f32)>,
+}
+
+/// What a kid has sent so far: contacts by level, and to the names he
+/// dreams of.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Written {
+    level: [f32; DIVISION_COUNT],
+    dream: f32,
+}
+
+impl Shares {
+    pub(crate) fn read(w: &World) -> Shares {
+        let year = w.year;
+        let table = crate::world::ground::areas::table();
+        let areas = table.len();
+        let rows: Vec<Vec<(f64, f64)>> = w
+            .programs
+            .par_iter()
+            .map(|p| {
+                if !p.plays(year) {
+                    return vec![(0.0, 0.0); areas];
+                }
+                let campus = geo::campus(p.state, &p.city);
+                let stage = recruiting::bond_standing(p, year);
+                table
+                    .iter()
+                    .map(|a| {
+                        let miles = geo::miles_between(a.center, campus);
+                        (want(p.prestige_rel, miles, p.division), dream(stage, p.prestige_rel, miles))
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut level = vec![[0.0f64; DIVISION_COUNT]; areas];
+        let mut dreams = vec![0.0f64; areas];
+        for (p, row) in w.programs.iter().zip(&rows) {
+            for (a, x) in row.iter().enumerate() {
+                level[a][p.division as usize] += x.0;
+                dreams[a] += x.1;
+            }
+        }
+        let part = |x: f64, all: f64| if all > 0.0 { (x / all) as f32 } else { 0.0 };
+        let mut of = Vec::with_capacity(areas * rows.len());
+        for (p, row) in w.programs.iter().zip(&rows) {
+            of.extend(
+                row.iter().enumerate().map(|(a, x)| (part(x.0, level[a][p.division as usize]), part(x.1, dreams[a]))),
+            );
+        }
+        Shares { areas, of }
+    }
+
+    /// The chance a kid from `area` has sent a program his film by now.
+    pub(crate) fn chance(&self, prog: usize, div: Division, area: usize, sent: &Written) -> f64 {
+        let Some(&(level, dream)) = self.of.get(prog * self.areas + area.min(self.areas - 1)) else { return 0.0 };
+        1.0 - f64::from(-(sent.level[div as usize] * level + sent.dream * dream)).exp()
+    }
+}
+
+/// What a kid of the class signing after season `season` has sent by day
+/// `d`: his junior fall at `CLASS`'s younger share, then every week since
+/// February. `r` is his film's place in his class from the top (0-1).
+pub(crate) fn written(q: &Person, r: f64, season: i32, d: Date) -> Written {
+    let year = d.year();
+    let weeks = 52.0 * CLASS[1] + (Date::ymd(season, 2, 1).days_to(d).max(0) as f64 / 7.0).min(56.0) * CLASS[0];
+    let hope = ((1.0 - r - HOPE.0) / (HOPE.1 - HOPE.0)).clamp(0.0, 1.0);
+    let ambition = f64::from(q.player.personality.traits.ambition);
+    let money = q.bg.money.clamp(0.0, 1.0);
+    let means = if year < 2008 { 0.4 + 0.6 * money } else { 0.8 + 0.2 * money };
+    let all = CONTACTS * era(year) * weeks * hope * (0.5 + ambition / 20.0) * means;
+    let r = r.max(0.0005);
+    let mut level = [0.0f64; DIVISION_COUNT];
+    for dv in Division::ALL {
+        level[dv as usize] = appeal(dv) * aim(r / (share(dv) * SELF_READ), dv == Division::FBS);
+    }
+    let total: f64 = level.iter().sum::<f64>().max(1e-9);
+    let dreams = (DREAM * ambition / 10.0).min(DREAM_MAX);
+    Written { level: level.map(|x| (all * (1.0 - dreams) * x / total) as f32), dream: (all * dreams) as f32 }
 }
 
 /// A kid who reached out this week: his place in the world's people and
@@ -674,8 +762,8 @@ fn letter(w: &mut World, prog: usize, d: Date, staff: &[Personnel], week: &Week,
             });
         }
         let told = r.why.iter().any(|x| matches!(x, projection::Why::Sport(_)));
-        if !told && let Some(s) = crate::training::offseason::other_sport(&p.player) {
-            said.push(format!("He plays {} too.", s.name()));
+        if !told && let Some(does) = p.sports.does() {
+            said.push(format!("He {does} too."));
         }
         if let Some(t) = &notes[k] {
             said.push(t.clone());

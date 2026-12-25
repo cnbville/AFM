@@ -220,6 +220,7 @@ pub fn staff_read(w: &World, staff: Staff, i: usize) -> Read {
 
 /// A man the map counts: his read carried to each of the three falls
 /// (None: gone by then), and why he goes.
+#[derive(Clone)]
 pub struct Man {
     /// His place in the people list.
     pub i: usize,
@@ -242,6 +243,7 @@ pub struct Man {
 /// A man in the transfer portal: the reads he would have carried had he
 /// stayed, why he would have gone anyway, the reason he gave, and whether
 /// he plays his team's playoff run out before he goes.
+#[derive(Clone)]
 pub struct InPortal {
     pub stay: [Option<f64>; 3],
     pub stay_gone: Option<(usize, String)>,
@@ -400,6 +402,22 @@ pub fn verdict(v: Option<f64>, m: Option<&Marks>) -> &'static str {
     }
 }
 
+/// How much a job asks for a new man, 0-100, by the verdict on whoever has
+/// it: the draft room's own scale.
+pub fn need(verdict: &str) -> f64 {
+    match verdict {
+        HOLE => 100.0,
+        THIN => 75.0,
+        "Average" => 45.0,
+        "Solid" => 20.0,
+        _ => 5.0,
+    }
+}
+
+/// How much of a starting job's need the fall still to come is; the rest is
+/// the fall after it (`Map::need`).
+pub const COMING: f64 = 0.6;
+
 /// Whether a recruit is in one of program `c`'s classes, committed or
 /// signed and not yet on campus (`counts::in_class`, the classes every
 /// screen counts).
@@ -447,6 +465,7 @@ pub struct Tools<'a> {
 }
 
 /// One team's needs map.
+#[derive(Clone)]
 pub struct Map {
     pub team: Team,
     /// Now, next fall and two falls out.
@@ -479,6 +498,36 @@ impl Map {
     /// Spot `k`'s verdict in fall `n`.
     pub fn verdict(&self, k: usize, n: usize) -> &'static str {
         verdict(self.val(k, n), self.marks_at(SPOTS[k].1))
+    }
+
+    /// How much spot `k` asks for a new man, 0-100: its verdict in the fall
+    /// still to come and, for a good part, in the one after it, when the
+    /// man there may be out of contract or past his best.
+    pub fn need(&self, k: usize) -> f64 {
+        COMING * need(self.verdict(k, self.coming)) + (1.0 - COMING) * need(self.verdict(k, self.coming + 1))
+    }
+
+    /// The first man behind the starters at a position in fall `n`: the best
+    /// read of the ones who start nowhere (the first in the map's order on a
+    /// tie; None: nobody is left).
+    pub fn next_up(&self, pos: Position, n: usize) -> Option<usize> {
+        let starts = |j: usize| self.starters.iter().any(|s| s[n] == Some(j));
+        (0..self.men.len())
+            .filter(|&j| self.men[j].pos == pos && !starts(j))
+            .filter_map(|j| self.men[j].vals[n].map(|v| (j, v)))
+            .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+            .map(|x| x.0)
+    }
+
+    /// The map as it would stand without some of its men (places in the
+    /// people list). Everyone keeps his place in `men`.
+    pub fn without(&self, out: &[usize]) -> Map {
+        let mut m = self.clone();
+        for x in m.men.iter_mut().filter(|x| out.contains(&x.i)) {
+            x.vals = [None; 3];
+        }
+        m.starters = pick_starters(&m.men, &m.order, &|j, n| m.men[j].vals[n]);
+        m
     }
 
     /// The positions the map calls weak in the fall still to come (a hole
@@ -544,6 +593,8 @@ pub fn map(w: &World, team: Team, tools: &Tools) -> Map {
             }
         }
     }
+    // Who can still declare for the coming draft.
+    let draft = crate::world::scouting::public::Window::of(w);
     let mut men: Vec<Man> = Vec::new();
     for (i, commit) in people {
         let p = &w.people[i];
@@ -575,9 +626,10 @@ pub fn map(w: &World, team: Team, tools: &Tools) -> Map {
             }
             Stage::College => {
                 let div = division.unwrap_or_else(|| crate::world::eligibility::division_of(p, &w.programs));
-                let left = crate::world::eligibility::seasons_left(p, div, f0) as i32;
+                // The fall just played stays his from January 2 to the
+                // Super Bowl, and the falls to come read the count once.
                 for (n, h) in here.iter_mut().enumerate() {
-                    *h = left > n as i32;
+                    *h = crate::world::eligibility::seasons_open(w, p, div, falls[n]) > 0;
                 }
                 if let Some(n) = here.iter().position(|h| !h) {
                     gone = Some((n, format!("runs out of eligibility after {}", falls[n] - 1)));
@@ -603,12 +655,16 @@ pub fn map(w: &World, team: Team, tools: &Tools) -> Map {
         let path = growth::carry(tools.growth, m0, age, &tiers, growth::MID);
         let mut vals: [Option<f64>; 3] = [0, 1, 2].map(|n| here[n].then_some(path[n]));
         // A college player among the level's best leaves early for the
-        // draft once three years out of high school.
+        // draft once three years out of high school. A man whose time to
+        // declare for this draft has run out is back.
         if p.stage == Stage::College
             && let Some(m) = marks.get(&pos).and_then(|m| m.as_ref())
         {
             for n in 0..2 {
                 let season = falls[n];
+                if n == 0 && draft.year == season + 1 && !draft.undecided(w, i) {
+                    continue;
+                }
                 if vals[n].is_some_and(|v| v >= m.elite) && vals[n + 1].is_some() && season >= p.class_of + 2 {
                     for v in vals.iter_mut().skip(n + 1) {
                         *v = None;

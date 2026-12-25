@@ -42,6 +42,8 @@ pub enum Come {
     Pay,
     /// The portal is on his mind and he asked to see you.
     Future,
+    /// He thinks of sitting out the bowl (`bowl_talk`).
+    Bowl,
     /// A death or a sick parent at home.
     FamilyCrisis,
     /// His parent, about playing time.
@@ -159,6 +161,21 @@ pub fn comes(w: &World) -> Vec<Approach> {
                 words: format!("{name}'s family wants to talk about his playing time."),
             });
         }
+    }
+    // Men headed for the draft who think of sitting out the bowl.
+    let bowl = crate::world::bowl_talk::game_name(w);
+    for id in crate::world::bowl_talk::asking(w) {
+        let Some(i) = crate::world::folk::person(w, id) else { continue };
+        out.push(Approach {
+            who: Them::Player(id),
+            why: Come::Bowl,
+            about: id,
+            urgent: true,
+            words: format!(
+                "{} is thinking about sitting out the {bowl} and wants to talk to you first.",
+                w.people[i].name
+            ),
+        });
     }
     // Agents with another club's offer on a man you want.
     for pd in &w.market.pending {
@@ -418,6 +435,10 @@ fn file(w: &mut World, a: &Approach) -> Option<u32> {
             let (title, subject) = match why {
                 Come::TradeRequest => (format!("{name} wants to be traded"), Subject::Future),
                 Come::Future => (format!("{name} wants to talk about his future"), Subject::Future),
+                Come::Bowl => (
+                    format!("{name} wants to talk about the {}", crate::world::bowl_talk::game_name(w)),
+                    Subject::Future,
+                ),
                 Come::FamilyCrisis => (format!("{name} needs a word: something at home"), Subject::Life),
                 Come::Pay => (format!("{name} wants to talk about his contract"), Subject::Money),
                 _ => (format!("{name} wants to talk about his snaps"), Subject::Role),

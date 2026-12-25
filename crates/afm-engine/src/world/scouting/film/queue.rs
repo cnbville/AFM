@@ -83,7 +83,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
                     .filter(|&c| Some(c) != you);
                 let Some(c) = c else { continue };
                 let name = w.people[i].name.clone();
-                let last = name.split_whitespace().last().unwrap_or(&name).to_string();
+                let last = crate::world::names::surname_of(&name).to_string();
                 let soon = |x: Date| x >= d && x.days_to(d).abs() <= 21;
                 let (why, until) = if early.is_some_and(soon) {
                     (format!("see {last} before the early signing period"), early.unwrap_or(by).add(-1))
@@ -155,7 +155,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
                     let Some((from, job)) = scouts.get(k % scouts.len().max(1)).cloned() else { break };
                     let i = super::super::place(w, id).unwrap_or(0);
                     let name = w.people[i].name.clone();
-                    let last = name.split_whitespace().last().unwrap_or(&name).to_string();
+                    let last = crate::world::names::surname_of(&name).to_string();
                     let (why, until) = if draft.days_to(d).abs() <= 14 {
                         (format!("see {last} before the draft: we're split on him"), draft.add(-1))
                     } else {
@@ -192,7 +192,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
                     let Some(id) = pick else { continue };
                     let i = super::super::place(w, id).unwrap_or(0);
                     let name = w.people[i].name.clone();
-                    let last = name.split_whitespace().last().unwrap_or(&name).to_string();
+                    let last = crate::world::names::surname_of(&name).to_string();
                     add.push(Queued {
                         id,
                         from: w.coaches[c].name.clone(),

@@ -1,10 +1,10 @@
-//! The day on Ground (GR12-GR15): the morning map's overnight list, the
+//! The day on Ground (GR12-GR15): who moved overnight on the morning map, the
 //! in-flight list of everything you're waiting on, your calls and the
 //! coaches calling back at their hour, the night calls from the road, and
 //! the calls that stop the day at their minute (live moments).
 
 use super::road::{Visited, names};
-use super::{CallBack, Done, DoneKind, monday_of, seat_program};
+use super::{CallBack, Done, DoneKind, Moved, monday_of, seat_program};
 use crate::calendar::short_text;
 use crate::calendar::{Date, Moment, Weekday};
 use crate::world::World;
@@ -59,60 +59,71 @@ fn levels(w: &World, prog: usize) -> Vec<(Who, u8)> {
     v
 }
 
-/// The 5 AM stop: what changed overnight. Levels reached and lost since
-/// yesterday's morning, yesterday's road by man, calls missed.
+/// The 5 AM stop: who reached a level and who slipped from one since
+/// yesterday's morning, each with why.
 pub(crate) fn morning(w: &mut World, prog: usize, d: Date) {
     if w.ground.week.overnight_day == Some(d) {
         return;
     }
+    let first = w.ground.week.overnight_day.is_none();
     let now = levels(w, prog);
     let old = std::mem::take(&mut w.ground.week.levels);
-    let mut lines: Vec<String> = Vec::new();
-    if !old.is_empty() {
-        for &(who, lv) in &now {
-            let before = old.binary_search_by(|x| x.0.cmp(&who)).map_or(0, |i| old[i].1);
-            if lv != before {
-                let name = people::name(w, who);
-                let at = where_words(w, who);
-                let l = Level::ALL[lv.min(3) as usize];
-                lines.push(if lv > before {
-                    format!("{name} ({at}): {}", l.name())
-                } else {
-                    format!("{name} ({at}) slipped to {}", l.name())
-                });
+    let mut moved: Vec<Moved> = Vec::new();
+    if !first {
+        for &(who, to) in &now {
+            let from = match old.binary_search_by(|x| x.0.cmp(&who)) {
+                Ok(i) => old[i].1,
+                // His first memory of your staff: he stood where your
+                // program's and your men's own ties had him.
+                Err(_) => standing::holders(w, prog)
+                    .into_iter()
+                    .map(|h| Level::of(standing::base(w, who, h)) as u8)
+                    .max()
+                    .unwrap_or(0),
+            };
+            if to != from {
+                let why = standing::why(w, prog, who);
+                let why = why.split_once(": ").map_or(String::new(), |x| x.1.to_string());
+                moved.push(Moved { who, from, to, why });
             }
         }
-    }
-    let y = d.add(-1);
-    let mut by_man: Vec<(u32, u16, usize, usize)> = Vec::new();
-    for x in w.ground.week.log.iter().filter(|x| x.date == y && x.kind == DoneKind::Visit) {
-        let Some(m) = x.man else { continue };
-        match by_man.iter_mut().find(|b| b.0 == m) {
-            Some(b) => {
-                b.2 += 1;
-                b.3 += x.ids.len();
-            }
-            None => by_man.push((m, x.area.unwrap_or(0), 1, x.ids.len())),
-        }
-    }
-    for (m, a, n, k) in by_man {
-        lines.push(format!(
-            "{} in {}: {} {}, {} {} seen",
-            super::last_name(w, m),
-            crate::world::ground::areas::area(a).name,
-            n,
-            if n == 1 { "school" } else { "schools" },
-            k,
-            if k == 1 { "recruit" } else { "recruits" }
-        ));
-    }
-    for x in w.ground.week.log.iter().filter(|x| x.date == y && x.kind == DoneKind::Missed) {
-        lines.push(x.text.clone());
     }
     let wk = &mut w.ground.week;
     wk.levels = now;
-    wk.overnight = lines;
+    wk.moved = moved;
     wk.overnight_day = Some(d);
+}
+
+/// One man's day on the road, from the log.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RoadDay {
+    pub man: u32,
+    pub area: u16,
+    pub schools: usize,
+    pub kids: usize,
+}
+
+/// A day's road so far, man by man: how many schools he made and recruits
+/// he saw.
+pub fn road_day(w: &World, d: Date) -> Vec<RoadDay> {
+    let mut v: Vec<RoadDay> = Vec::new();
+    for x in w.ground.week.log.iter().filter(|x| x.date == d && x.kind == DoneKind::Visit && has_come(w, x)) {
+        let (Some(man), Some(area)) = (x.man, x.area) else { continue };
+        match v.iter_mut().find(|r| r.man == man) {
+            Some(r) => {
+                r.schools += 1;
+                r.kids += x.ids.len();
+            }
+            None => v.push(RoadDay { man, area, schools: 1, kids: x.ids.len() }),
+        }
+    }
+    v
+}
+
+/// Whether a line of the log has happened by now, on your clock: a visit
+/// and a coach's hour are written ahead of their time.
+pub fn has_come(w: &World, x: &Done) -> bool {
+    w.has_come(eastern(w, x.date, x.minute))
 }
 
 // --- Your calls (GR53) and calls back (GR12, GR14) ---------------------------------------
@@ -205,10 +216,39 @@ pub fn day_words(w: &World, c: &CallBack) -> String {
     if c.date == w.today { "today".to_string() } else { short_text(c.date) }
 }
 
+/// What came of a call you made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reached {
+    /// He picked up.
+    Up,
+    /// He was calling you back that very minute, and you took it.
+    Back,
+    /// He's teaching: he calls back.
+    Not,
+}
+
+/// A call you made: what came of it, in words and as it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Called {
+    pub said: String,
+    pub reached: Reached,
+}
+
+/// Whether you've talked with him on the phone in the week of `w.today`:
+/// he picked up, or you took his call back.
+pub fn talked(w: &World, who: Who) -> bool {
+    let monday = monday_of(w.today);
+    w.ground.week.log.iter().any(|x| {
+        x.who == Some(who)
+            && x.date >= monday
+            && (x.kind == DoneKind::Call || x.kind == DoneKind::CallBack && x.matters)
+    })
+}
+
 /// You call a high school coach (GR53): it counts by your name. In his hour
 /// (or in the evening) he picks up; otherwise you leave a message and he
 /// calls back at his next hour. 15 minutes on your ledger.
-pub fn call(w: &mut World, who: Who) -> Result<String, String> {
+pub fn call(w: &mut World, who: Who) -> Result<Called, String> {
     let prog = seat_program(w).ok_or("Ground's week is for a college seat.")?;
     if super::off_now(w) {
         return Err("You're off this week: your coordinator holds the phones.".into());
@@ -224,7 +264,7 @@ pub fn call(w: &mut World, who: Who) -> Result<String, String> {
     // his hour still ahead, a second message changes nothing.
     if let Some(c) = waiting(w).into_iter().find(|c| c.who == who).cloned() {
         match line(w, &c) {
-            Line::On => return take(w, c.id),
+            Line::On => return Ok(Called { said: take(w, c.id)?, reached: Reached::Back }),
             Line::Ahead if !picks_up(w, who, minute) => {
                 return Err(format!(
                     "You left {name} a message: he calls back {} at {}.",
@@ -253,7 +293,7 @@ pub fn call(w: &mut World, who: Who) -> Result<String, String> {
             format!("You called {name} ({at}).")
         };
         log(w, d, minute, DoneKind::Call, Some(who), text.clone(), false, if after > before { after as u8 } else { 0 });
-        return Ok(text);
+        return Ok(Called { said: text, reached: Reached::Up });
     }
     let (day, hour) = next_hour(w, who, d, minute);
     let m = matters(w, prog, who);
@@ -264,15 +304,17 @@ pub fn call(w: &mut World, who: Who) -> Result<String, String> {
         }
         let text = format!("{name} ({at}) called back at {}.", clock(hour));
         log(w, day, hour, DoneKind::CallBack, Some(who), text, false, 0);
-        return Ok(format!("{name} is teaching: he'll call back at his {} planning period.", clock(hour)));
+        let said = format!("{name} is teaching: he'll call back at his {} planning period.", clock(hour));
+        return Ok(Called { said, reached: Reached::Not });
     }
     let id = w.ground.week.next();
     w.ground.week.phone.push(CallBack { id, who, date: day, minute: hour, matters: true, state: 0, tries: 0 });
-    Ok(format!(
+    let said = format!(
         "{name} is teaching. You left a message: he calls back {} at {}.",
         if day == d { "today".to_string() } else { short_text(day) },
         clock(hour)
-    ))
+    );
+    Ok(Called { said, reached: Reached::Not })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -464,6 +506,10 @@ fn special(w: &World, prog: usize, man: usize, i: usize, d: Date) -> (bool, Opti
 /// the first time a 4-star or better, or a kid your staff now reads over
 /// your bar whatever his stars (`special`).
 pub(crate) fn night_call(w: &mut World, prog: usize, man: usize, area: u16, lines: &[Visited], k: u16, d: Date) {
+    // Your own day on the road: you were there, and you don't call yourself.
+    if crate::world::stories::seat_coach(w) == Some(man) {
+        return;
+    }
     let a = crate::world::ground::areas::area(area);
     let open = OPENERS[(crate::world::ground::key(&[0x41A7, man as u64]) % OPENERS.len() as u64) as usize]
         .replace("{area}", a.name);
@@ -478,7 +524,7 @@ pub(crate) fn night_call(w: &mut World, prog: usize, man: usize, area: u16, line
         if v.seen.is_empty() {
             parts.push(format!("Sat with the coach at {school}."));
         } else {
-            parts.push(format!("Saw {} at {school}.", names(w, &v.seen)));
+            parts.push(format!("Saw {} at {school}.", told(w, &v.seen)));
         }
         if let Some(c) = v.coach
             && v.after > v.before
@@ -523,6 +569,27 @@ pub(crate) fn night_call(w: &mut World, prog: usize, man: usize, area: u16, line
         heard: false,
         level,
     });
+}
+
+/// How many kids of one school a man names on the phone (proposed, not
+/// confirmed); the rest are in his visit notes.
+const TOLD: usize = 3;
+
+/// The kids he names from one school, the way a man says it at night: the
+/// best known first, then how many more. "Reyes, Banks and Cole, and four
+/// more".
+pub(crate) fn told(w: &World, ids: &[u32]) -> String {
+    if ids.len() <= TOLD + 1 {
+        return names(w, ids);
+    }
+    let mut best: Vec<(u8, usize)> = ids
+        .iter()
+        .enumerate()
+        .map(|(k, &id)| (crate::world::scouting::place(w, id).map_or(0, |i| w.people[i].stars), k))
+        .collect();
+    best.sort_by_key(|x| (std::cmp::Reverse(x.0), x.1));
+    let top: Vec<u32> = best.iter().take(TOLD).map(|x| ids[x.1]).collect();
+    format!("{}, and {} more", names(w, &top), crate::world::folk::count_words(ids.len() - TOLD))
 }
 
 fn up_words(lv: Level) -> &'static str {
@@ -585,7 +652,13 @@ pub fn in_flight(w: &World) -> Vec<Flight> {
     if let Some(m) = week.monday {
         let k = m.days_to(d);
         if (0..7).contains(&k) {
-            for r in week.roads.iter().filter(|r| r.days & (1 << k) != 0) {
+            // Until he has called in.
+            let called = |man: u32| {
+                week.log
+                    .iter()
+                    .any(|x| x.kind == DoneKind::NightCall && x.date == d && x.man == Some(man) && has_come(w, x))
+            };
+            for r in week.roads.iter().filter(|r| r.days & (1 << k) != 0 && !called(r.man)) {
                 v.push(Flight {
                     what: format!(
                         "{} in {}",
@@ -611,7 +684,7 @@ pub fn in_flight(w: &World) -> Vec<Flight> {
             minute: Some(c.minute),
         });
     }
-    for x in week.log.iter().filter(|x| x.kind == DoneKind::CallBack && !w.has_come(eastern(w, x.date, x.minute))) {
+    for x in week.log.iter().filter(|x| x.kind == DoneKind::CallBack && !has_come(w, x)) {
         let who = x.who.map_or_else(String::new, |p| people::name(w, p));
         v.push(Flight {
             what: format!("{who} calling back"),

@@ -97,7 +97,10 @@ impl Before {
                 continue;
             };
             let came = s.outcome.iter().map(|x| plain(x)).collect::<Vec<_>>().join(" ");
-            let note = if came.is_empty() { format!("Taken by {who}.") } else { format!("Taken by {who}. {came}") };
+            // One nobody can take for you (your boss's): you weren't there.
+            let taken =
+                if who.starts_with("nobody") { "You weren't there.".to_string() } else { format!("Taken by {who}.") };
+            let note = if came.is_empty() { taken } else { format!("{taken} {came}") };
             rows.push(Also {
                 kind: "staff".into(),
                 at: Moment::at(s.date, 12, 0),

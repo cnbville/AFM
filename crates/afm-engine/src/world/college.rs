@@ -25,6 +25,7 @@ use super::schedule::{self, Game, GameKind, Played, Site, Tag};
 use super::season::{self, COLLEGE_SPREAD, CoachContext, TeamResult, key_normal, key_uniform, win_chance};
 use super::{Stage, World, division_level, geo, league_rules};
 use crate::calendar::data::{BOWLS, CELEBRATION_BOWL, INDOOR_PROGRAMS, RIVALRIES, et_offset};
+use crate::calendar::sky::{self, Sky, Slot};
 use crate::calendar::weather::{self, Severe};
 use crate::calendar::{CfbPostseason, Date, Event, Kind, Level as CalLevel, Loudness, Moment};
 use crate::game::{Conditions, GameTeam, Venue, quick_game_in};
@@ -252,6 +253,11 @@ pub(crate) struct CollegeSeason {
     /// morning of a career that starts before it (minor bug 426).
     #[serde(default)]
     pub settled: Option<Date>,
+    /// The men of the teams still playing whom that count left without a
+    /// season (a redshirt kept, a hardship): their rosters list them as
+    /// before it until the team is done (`eligibility::class_now`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sat: Vec<u32>,
     /// Regular-season wins and losses already credited to head coaches.
     pub credited: Vec<(u32, u32)>,
     /// Titles already credited to a head coach who left before the season
@@ -269,6 +275,17 @@ pub(crate) struct CollegeSeason {
     pub honor_teams: Vec<super::honor_teams::HonorTeams>,
     /// Teams in a bowl or playoff game.
     pub bowl_teams: HashSet<usize>,
+    /// The bowls' guests of the last few seasons (`bowls::book`), so none
+    /// has the same team three years in a row.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bowl_book: Vec<super::bowls::Visit>,
+    /// The bowl places turned down this December, and who plays instead.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub turned_down: Vec<super::bowls::TurnedDown>,
+    /// Your men who think of sitting out the bowl and ask to see you first
+    /// (`bowl_talk`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bowl_doubts: Vec<super::bowl_talk::Doubt>,
     /// Each rivalry's record so far (A28), by index into `RIVALRIES`,
     /// carried from season to season.
     pub series: Vec<Series>,
@@ -397,12 +414,16 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         champions: [None; DIVISION_COUNT],
         finished: false,
         settled: None,
+        sat: Vec::new(),
         credited: vec![(0, 0); np],
         title_credited: Vec::new(),
         awards: Vec::new(),
         finalists: Vec::new(),
         honor_teams: Vec::new(),
         bowl_teams: HashSet::new(),
+        bowl_book: super::bowls::book(w),
+        turned_down: Vec::new(),
+        bowl_doubts: Vec::new(),
         series,
         rivalry_of,
         academy_holder: w.college_prev.as_ref().and_then(|c| c.academy_holder),
@@ -431,7 +452,7 @@ pub(crate) fn projected_strength(w: &World, prog: usize) -> f64 {
     let (mut sum, mut n) = (0.0, 0.0);
     for (pos, mut v) in by_pos {
         v.sort_by(|a, b| b.total_cmp(a));
-        for x in v.into_iter().take(crate::league::depth_slots(pos).starters) {
+        for x in v.into_iter().take(p.installed.places(pos).starters) {
             sum += x;
             n += 1.0;
         }
@@ -676,19 +697,35 @@ fn conditions(w: &World, g: &Game, k: usize) -> (Venue, Played, Option<Severe>) 
         clamp((usual - wx.temperature - 15.0) / 25.0, 0.0, 1.0) * clamp((45.0 - wx.temperature) / 15.0, 0.0, 1.0)
     });
     let playoff = matches!(g.kind, GameKind::Playoff(_));
-    let venue =
-        Venue { cond, neutral, wear, cold_unused, kickoff: local as f32, indoor, keep: false, year: w.year, playoff };
-    let mut played = Played {
+    // When in the game the rain comes and goes, and the lightning.
+    let sky = if indoor {
+        Sky::default()
+    } else {
+        let level = division_level(home.division.min(w.programs[g.away].division));
+        let (key, hour) = (k as u64, local as f64 + g.kickoff.1 as f64 / 60.0);
+        sky::game_sky(&Slot { seed, key, level, state, code, town: Some(city), date: g.date, hour }, &wx, along)
+    };
+    let venue = Venue {
+        cond,
+        sky,
+        neutral,
+        wear,
+        cold_unused,
+        kickoff: local as f32,
+        indoor,
+        keep: false,
+        year: w.year,
+        playoff,
+    };
+    let played = Played {
         temperature: wx.temperature,
         wind: wx.wind,
         rain: wx.rain,
         snow: wx.snow,
         indoor,
+        delay: sky.delay(),
         ..Played::default()
     };
-    if wx.lightning && !indoor {
-        played.delay = weather::lightning_delay(seed, g.date.0 as u64 * 1009 + k as u64);
-    }
     (venue, played, wx.severe)
 }
 
@@ -777,7 +814,7 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
             // Then the best of the rest, only while the position is short.
             rest.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
             for (pos, _, id) in rest {
-                if able[pos.index()] < season::two_deep(pos) {
+                if able[pos.index()] < season::two_deep(pos, prog.installed.places(pos)) {
                     able[pos.index()] += 1;
                 } else {
                     held.push(id);
@@ -1098,6 +1135,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             Some(r) => {
                 let [ha, hb] = r.stats.score;
                 played.score = [ha.max(0) as u32, hb.max(0) as u32];
+                (played.delay, played.finish) = (r.stats.delay(), r.stats.finish());
                 if ha == hb { (seed ^ k as u64) & 1 == 0 } else { ha > hb }
             }
             None => {
@@ -1369,7 +1407,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
         // Who has the quarterback's job after a benching.
         if let (Some(r), Some(t)) = (&r, &j.teams) {
             for (side, (prog, team)) in [(home, &t.0), (away, &t.1)].into_iter().enumerate() {
-                let day = super::qb_job::day(&r.stats, side, &team.quarterbacks());
+                let day = super::qb_job::team_day(&r.stats, side, team, crate::player::Level::FBS);
                 super::qb_job::after_game(w, super::stories::TeamKey::College(prog as u32), &day);
             }
         }
@@ -1822,7 +1860,7 @@ pub(crate) fn division_poll_of(cs: &CollegeSeason, division: Division) -> Option
 /// The order selection day reads by era: the committee's ranking (2014
 /// on), the BCS standings (1998-2013) or the AP poll (before), each with
 /// the teams below its top 25 in order of the power rating.
-fn selection_order(w: &World) -> Vec<usize> {
+pub(crate) fn selection_order(w: &World) -> Vec<usize> {
     let kind = match w.rules.cfb_postseason {
         CfbPostseason::PollsOnly => PollKind::Ap,
         CfbPostseason::Bcs => PollKind::Bcs,
@@ -2814,15 +2852,6 @@ pub(crate) fn selection_day(w: &mut World) {
         g.kickoff = (16, 0);
         g
     };
-    // Best eligible team left from a conference ("any" = anyone).
-    let pick = |conf: &str, taken: &HashSet<usize>, min_wins: u32| -> Option<usize> {
-        ranked.iter().copied().find(|&t| {
-            eligible(t)
-                && !taken.contains(&t)
-                && cs.results[t].wins >= min_wins
-                && (conf == "any" || w.programs[t].conference == conf)
-        })
-    };
     match rules.cfb_postseason {
         CfbPostseason::PollsOnly => {
             // The Bowl Alliance: #1 against #2 unless one is bound to the Rose.
@@ -2962,48 +2991,19 @@ pub(crate) fn selection_day(w: &mut World) {
             }
         }
     }
-    // The other bowls under their tie-ins (best eligible team left from each
-    // tie-in conference; teams with five wins fill the last places).
-    let bowls: Vec<usize> = (0..BOWLS.len()).filter(|&k| BOWLS[k].first <= season).collect();
-    for pass_wins in [6u32, 5] {
-        for &k in &bowls {
-            let bw = &BOWLS[k];
-            if used_bowls.contains(bw.name) {
-                continue;
-            }
-            let a = pick(bw.ties[0], &taken, pass_wins)
-                .or_else(|| (bw.ties[0] != "any").then(|| pick("any", &taken, pass_wins)).flatten());
-            let Some(a) = a else { continue };
-            taken.insert(a);
-            let b = pick(bw.ties[1], &taken, pass_wins)
-                .filter(|&b| w.programs[b].conference != w.programs[a].conference)
-                .or_else(|| {
-                    ranked.iter().copied().find(|&t| {
-                        eligible(t)
-                            && !taken.contains(&t)
-                            && cs.results[t].wins >= pass_wins
-                            && w.programs[t].conference != w.programs[a].conference
-                    })
-                });
-            let Some(b) = b else {
-                taken.remove(&a);
-                continue;
-            };
-            taken.insert(b);
-            let date = match bw.day {
-                Some(d) => y.bowl_season.0.add(d),
-                None => {
-                    if bw.name == "Rose Bowl" || bw.name == "Sugar Bowl" {
-                        jan1
-                    } else {
-                        jan1.add(-1)
-                    }
-                }
-            };
-            games.push(mk_bowl(bw.name, a, b, date));
-            used_bowls.insert(bw.name);
-        }
-    }
+    // The other bowls, each in its turn, with their leagues' teams (`bowls`).
+    let open: Vec<usize> =
+        (0..BOWLS.len()).filter(|&k| BOWLS[k].first <= season && !used_bowls.contains(BOWLS[k].name)).collect();
+    let draw = super::bowls::Draw::new(w, cs, &ranked, &pos);
+    games.extend(super::bowls::games(&draw, &open, &mut taken, |k, a, b| {
+        let bw = &BOWLS[k];
+        let date = match bw.day {
+            Some(d) => y.bowl_season.0.add(d),
+            None if bw.name == "Rose Bowl" || bw.name == "Sugar Bowl" => jan1,
+            None => jan1.add(-1),
+        };
+        mk_bowl(bw.name, a, b, date)
+    }));
     // The Celebration Bowl: SWAC and MEAC champions (FCS, since 2015).
     if season >= CELEBRATION_BOWL.2 {
         let fcs_champ = |conf: &str| {
@@ -3046,6 +3046,25 @@ pub(crate) fn selection_day(w: &mut World) {
         }
         w.calendar.post(e);
     }
+    // The committee's reason, when it is a lost quarterback.
+    let field: Vec<usize> = brackets.first().map_or(Vec::new(), |b| b.seed.keys().copied().collect());
+    if !field.is_empty()
+        && let Some((t, id)) = super::polls::snubbed_for_qb(w, &ranked, &field, 4)
+        && let Some(i) = super::folk::person(w, id)
+    {
+        let (name, qb) = (w.programs[t].real_name.clone(), w.people[i].name.clone());
+        let r = &w.college.as_ref().unwrap().results[t];
+        let text = format!(
+            "{name} ({}-{}) misses the playoff: the committee weighed the loss of its quarterback, {qb}.",
+            r.wins, r.losses
+        );
+        w.calendar.post(
+            Event::new(w.today, CalLevel::College, Kind::News, Loudness::Medium, text)
+                .program(t)
+                .person(id, &qb)
+                .school_link(t, &name),
+        );
+    }
     let cs = w.college.as_mut().unwrap();
     for g in games {
         cs.bowl_teams.insert(g.home);
@@ -3071,32 +3090,55 @@ pub(crate) fn no_season_left(p: &super::Person, division: Division, season: i32)
     super::eligibility::seasons_after(p, division, season) == 0
 }
 
-/// Bowl opt-outs (topic 3.2): players with high draft grades skip minor
-/// bowls, rarely playoff games, from their draft read, personality and what
-/// is at stake. Only players headed to the draft opt out: a senior in his
-/// last season, or an underclassman whose plan is to declare, who declares
-/// with it. Selection Day's afternoon runs it, once the bowls are set and
-/// this December's reads are in (from 2027 both come that same Sunday).
-/// Proposed, not confirmed: the chances below; opt-outs began around 2016
-/// and became common from 2018.
+/// How common sitting out a bowl was: nobody before Christian McCaffrey and
+/// Leonard Fournette made it news in December 2016, then more every year to
+/// dozens a December from 2020 (proposed, not confirmed: the shares of the
+/// full rates below).
+fn opt_out_era(season: i32) -> f64 {
+    match season {
+        ..=2015 => 0.002,
+        2016 => 0.05,
+        2017 => 0.15,
+        2018 => 0.3,
+        2019 => 0.45,
+        2020 | 2021 => 0.8,
+        _ => 1.0,
+    }
+}
+
+/// The share of men who skip a bowl by the round they are read in, first to
+/// seventh, and the undrafted within half a draft of it. Real lists run
+/// down the whole board: nearly every first-rounder, half of day two, a
+/// third of the fourth round, and later men with a pro day to train for.
+/// Before 2026-12-25 nobody read past round 3 could sit out, which left 8 to
+/// 17 a year where the lists name dozens. Proposed, not confirmed.
+const OPT_OUT: [f64; 8] = [0.85, 0.62, 0.5, 0.36, 0.28, 0.18, 0.12, 0.05];
+/// One of the big bowls holds a few more.
+const OPT_OUT_MAJOR: f64 = 0.75;
+
+/// The full-era chance a man read in `round` skips his first postseason
+/// game; `near` is an undrafted read the clubs would still call.
+pub(crate) fn opt_out_base(kind: GameKind, major: bool, round: u32, near: bool) -> f64 {
+    match (kind, round) {
+        (GameKind::Playoff(_) | GameKind::Title, 1) => 0.03,
+        (GameKind::Playoff(_) | GameKind::Title, 2 | 3) => 0.005,
+        (GameKind::Playoff(_) | GameKind::Title, _) => 0.0,
+        (_, 8..) if !near => 0.0,
+        (_, r) => OPT_OUT[(r.clamp(1, 8) - 1) as usize] * if major { OPT_OUT_MAJOR } else { 1.0 },
+    }
+}
+
+/// Bowl opt-outs (topic 3.2): players headed to the draft skip bowls, rarely
+/// playoff games, from their draft read, personality and what is at stake.
+/// Only players done with college opt out: a man with no season left, or
+/// one whose plan is to declare, who declares with it. Selection Day's
+/// afternoon runs it, once the bowls are set and this December's reads are
+/// in (from 2027 both come that same Sunday). Proposed, not confirmed: the
+/// chances (`OPT_OUT`, `opt_out_era`).
 pub(crate) fn opt_outs(w: &mut World) {
     let Some(cs) = w.college.as_ref().filter(|cs| cs.started) else { return };
     let season = cs.year;
-    // A yearly ramp (part D 19): a handful before 2016 (Christian
-    // McCaffrey and Leonard Fournette made it news that year), then rising
-    // every year into the 2020s (proposed, not confirmed: the shares of the
-    // full rate below).
-    let era = match season {
-        ..=2015 => 0.03,
-        2016 => 0.15,
-        2017 => 0.3,
-        2018 => 0.45,
-        2019 => 0.6,
-        2020 => 0.85,
-        2021 => 0.9,
-        2022 => 0.95,
-        _ => 1.0,
-    };
+    let era = opt_out_era(season);
     // Each bowl team's first postseason game, and its day.
     let mut first: HashMap<usize, (GameKind, bool, Date)> = HashMap::new();
     let mut later: Vec<&super::schedule::Game> =
@@ -3109,7 +3151,18 @@ pub(crate) fn opt_outs(w: &mut World) {
         }
     }
     let seed = w.options.seed as u64 ^ ((season as u64) << 20) ^ 0x0F70;
-    let mut outs: Vec<(u32, usize, String, bool, Date)> = Vec::new();
+    // The read half a draft past the last pick: the men clubs sign in May.
+    let near = {
+        let mut reads: Vec<f64> = w
+            .people
+            .iter()
+            .filter(|p| p.stage == Stage::College)
+            .filter_map(|p| p.cal.draft_read.map(|r| r.score))
+            .collect();
+        reads.sort_by(|a, b| b.total_cmp(a));
+        reads.get(super::recruiting::read_slots(w) * 3 / 2).copied().unwrap_or(f64::NEG_INFINITY)
+    };
+    let mut outs: Vec<(usize, Date, Date)> = Vec::new();
     for (i, p) in w.people.iter().enumerate() {
         if p.stage != Stage::College {
             continue;
@@ -3117,19 +3170,13 @@ pub(crate) fn opt_outs(w: &mut World) {
         let Some(c) = p.college else { continue };
         let Some(&(kind, major, game_day)) = first.get(&c) else { continue };
         let Some(read) = p.cal.draft_read else { continue };
-        let senior = last_season(p, w.programs[c].division, season);
+        // The same answer the December reads go by: a senior who has another
+        // season under the new rules decides like anyone with one left.
+        let senior = no_season_left(p, w.programs[c].division, season);
         if !senior && p.cal.declare_plan != Some(true) {
             continue;
         }
-        let base = match (kind, read.round) {
-            (GameKind::Playoff(_) | GameKind::Title, 1) => 0.03,
-            (GameKind::Playoff(_) | GameKind::Title, _) => 0.005,
-            (_, 1) if major => 0.45,
-            (_, 1) => 0.75,
-            (_, 2 | 3) if major => 0.15,
-            (_, 2 | 3) => 0.35,
-            _ => 0.0,
-        };
+        let base = opt_out_base(kind, major, read.round, read.score >= near);
         if base == 0.0 {
             continue;
         }
@@ -3138,38 +3185,53 @@ pub(crate) fn opt_outs(w: &mut World) {
             + 0.4 * (p.family.decider_wants.money - 0.25);
         let chance = clamp(base * era * lean, 0.0, 0.95);
         if key_uniform(seed, p.player.id as u64) < chance {
-            let game = match kind {
-                GameKind::Playoff(_) | GameKind::Title => "the playoff",
-                _ => "his bowl game",
-            };
-            let why = if senior { "to prepare for the draft" } else { "to enter the NFL draft" };
             // His own day to say so (part D 16): from the day after the
             // bowl draw to three days before the game, most in the first weeks.
             let span = (w.today.days_to(game_day) - 3).max(0) as f64;
             let u = key_uniform(seed ^ 0xDA7E, p.player.id as u64);
             let day = w.today.add(1 + (span * u.powf(1.5)).floor() as i32);
-            outs.push((p.player.id, i, format!("Opted out of {game} at {} {why}.", p.row_age()), senior, day));
+            outs.push((i, day, game_day));
         }
     }
-    for (id, i, note, senior, date) in outs {
-        let c = w.people[i].college.unwrap_or(0);
-        let name = w.people[i].name.clone();
-        w.people[i].note(note);
-        w.people[i].cal.opted_out = true;
-        w.people[i].cal.opt_out_on = Some(date);
-        w.log.opt_outs += 1;
-        let loud =
-            if w.people[i].cal.draft_read.is_some_and(|r| r.round == 1) { Loudness::Medium } else { Loudness::Small };
-        let why = if senior { "to prepare for the draft" } else { "and will enter the NFL draft" };
-        let text = format!("{name} of {} opts out of the postseason {why}.", w.programs[c].real_name);
-        w.calendar.post(
-            Event::new(date, CalLevel::College, Kind::News, loud, text)
-                .program(c)
-                .person(id, &name)
-                .school_link(c, &w.programs[c].real_name),
-        );
-        w.college.as_mut().unwrap().out.insert(id, "opted out");
+    // Your own men come to you first (`bowl_talk`).
+    let mine = super::bowl_talk::talks_first(w);
+    let (ask, outs): (Vec<_>, Vec<_>) = outs.into_iter().partition(|x| mine.is_some() && w.people[x.0].college == mine);
+    for (i, date, _) in outs {
+        skips_bowl(w, i, date);
     }
+    super::bowl_talk::ask(w, ask);
+}
+
+/// He sits out what is left of the season to get ready for the draft, and
+/// says so on `date`.
+pub(crate) fn skips_bowl(w: &mut World, i: usize, date: Date) {
+    let Some(cs) = w.college.as_ref() else { return };
+    let p = &w.people[i];
+    let Some(c) = p.college else { return };
+    let senior = no_season_left(p, w.programs[c].division, cs.year);
+    let next = cs.games.iter().filter(|g| g.played.is_none() && g.kind != GameKind::Regular && g.involves(c));
+    let game = match next.min_by_key(|g| g.date).map(|g| g.kind) {
+        Some(GameKind::Playoff(_) | GameKind::Title) => "the playoff",
+        _ => "his bowl game",
+    };
+    let why = if senior { "to prepare for the draft" } else { "to enter the NFL draft" };
+    let note = format!("Opted out of {game} at {} {why}.", p.row_age());
+    let (id, name) = (p.player.id, p.name.clone());
+    w.people[i].note(note);
+    w.people[i].cal.opted_out = true;
+    w.people[i].cal.opt_out_on = Some(date);
+    w.log.opt_outs += 1;
+    let loud =
+        if w.people[i].cal.draft_read.is_some_and(|r| r.round == 1) { Loudness::Medium } else { Loudness::Small };
+    let why = if senior { "to prepare for the draft" } else { "and will enter the NFL draft" };
+    let text = format!("{name} of {} opts out of the postseason {why}.", w.programs[c].real_name);
+    w.calendar.post(
+        Event::new(date, CalLevel::College, Kind::News, loud, text)
+            .program(c)
+            .person(id, &name)
+            .school_link(c, &w.programs[c].real_name),
+    );
+    w.college.as_mut().unwrap().out.insert(id, "opted out");
 }
 
 /// Bowl practices (A21): the days between selection day and a team's first
@@ -4300,6 +4362,15 @@ pub(crate) fn settle_eligibility(w: &mut World) {
     // The team he played his games for: a December transfer has moved on by now.
     let prog_of: HashMap<u32, usize> = cs.lines.iter().map(|(&id, l)| (id, l.program)).collect();
     let seed = w.options.seed as u64 ^ ((cs.year as u64) << 24) ^ 0x5E77;
+    // The men of the teams still playing, with the seasons they had used.
+    let on: Vec<bool> = (0..w.programs.len()).map(|t| playing_on(cs, t)).collect();
+    let before: Vec<(usize, u32)> = (season != el::COVID_SEASON)
+        .then(|| w.programs.iter().enumerate().filter(|(t, _)| on[*t]).flat_map(|(_, x)| x.roster.iter().copied()))
+        .into_iter()
+        .flatten()
+        .filter(|&i| w.people[i].stage == Stage::College)
+        .map(|i| (i, w.people[i].college_seasons))
+        .collect();
     let programs = &w.programs;
     let mut kept = 0u32;
     let mut hardships = 0u32;
@@ -4425,8 +4496,11 @@ pub(crate) fn settle_eligibility(w: &mut World) {
     w.log.medical_hardships += hardships;
     w.log.sixth_years += sixth;
     let today = w.today;
+    let sat = before.into_iter().filter(|&(i, had)| w.people[i].college_seasons == had);
+    let sat: Vec<u32> = sat.map(|(i, _)| w.people[i].player.id).collect();
     if let Some(cs) = w.college.as_mut() {
         cs.settled = Some(today);
+        cs.sat = sat;
     }
 }
 
@@ -4556,6 +4630,15 @@ pub(crate) fn redshirt_trick(w: &mut World) {
 pub(crate) fn still_playing(cs: &CollegeSeason, t: usize) -> bool {
     cs.games.iter().any(|g| g.played.is_none() && g.involves(t))
         || cs.brackets.iter().any(|b| b.champion.is_none() && b.slots.contains(&Some(t)))
+}
+
+/// Whether a team is still playing in January (`still_playing`, but not
+/// once it is knocked out), read from the end of the schedule, where the
+/// postseason's games are: every row of a roster asks it.
+pub(crate) fn playing_on(cs: &CollegeSeason, t: usize) -> bool {
+    use super::schedule::GameKind;
+    cs.games.iter().rev().take_while(|g| g.kind != GameKind::Regular).any(|g| g.played.is_none() && g.involves(t))
+        || super::postseason::alive(cs, t).is_some()
 }
 
 /// Whether an FBS team is still alive for the national title: a playoff or
@@ -5104,6 +5187,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
     setup.playoff = venue.playoff;
     setup.year = venue.year;
     setup.cond = venue.cond;
+    setup.sky = venue.sky;
     setup.neutral = venue.neutral;
     setup.wear = venue.wear;
     setup.cold_unused = venue.cold_unused;

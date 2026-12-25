@@ -205,7 +205,7 @@ pub(crate) fn dinners(w: &mut World, d: Date, j: usize, kids: &[usize]) {
         let p = &w.people[i];
         let s = share(warmth, home, family_say(p.family.decider));
         kept.push(Dinner { kid: p.player.id, program: j as u32, day: d, share: s });
-        let fam = p.name.split_whitespace().last().unwrap_or("his").to_string();
+        let fam = crate::world::names::surname_of(&p.name).to_string();
         let who = crate::text::lower(super::dialogue::decider_words(w, i));
         let how = if s >= 0.15 {
             format!("{who} stayed late, and they're still talking about it")
@@ -402,7 +402,7 @@ pub fn welcome(wives: usize, warmth: f32) -> f32 {
 
 /// "Coach Smith's wife".
 fn spouse_words(w: &World, c: usize) -> String {
-    let last = w.coaches[c].name.split_whitespace().last().unwrap_or("").to_string();
+    let last = crate::world::names::surname_of(&w.coaches[c].name).to_string();
     format!("Coach {last}'s wife")
 }
 
@@ -462,7 +462,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
 fn friend(w: &mut World, d: Date, c: usize, name: &str, she: bool) {
     let year = w.year;
     let born = year - w.coaches[c].age as i32;
-    let last = w.coaches[c].name.split_whitespace().last().unwrap_or("Smith").to_string();
+    let last = crate::world::names::surname_of(&w.coaches[c].name).to_string();
     let eth = w.coaches[c].ethnicity;
     let mut r = yp::stream(w.career.as_ref().map_or(0, |k| k.seed), 0xC1C1E ^ (c as u64) << 8);
     let (first, _) = yp::name_for(eth, born, true, &mut r);
