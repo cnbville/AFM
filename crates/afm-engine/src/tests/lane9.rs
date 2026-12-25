@@ -1451,6 +1451,9 @@ fn your_own_tape_reads_what_his_record_barely_tested() {
     let staff = readers::seat_staff(&w).unwrap();
     let i = (0..w.people.len())
         .filter(|&i| w.people[i].stage == Stage::HighSchool && w.people[i].player.position == P::TE)
+        // A school with men to spare: the smallest can't dress a team once
+        // one of theirs is hurt, and then there is no film of him.
+        .filter(|&i| w.high_schools[w.people[i].hs].roster.len() >= 40)
         .take(80)
         .find(|&i| tape::player_tape(&w, w.people[i].player.id).is_ok())
         .expect("a high school tight end with tape");

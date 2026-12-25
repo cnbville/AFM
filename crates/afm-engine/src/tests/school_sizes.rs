@@ -24,10 +24,10 @@ fn a_states_schools_are_its_real_sizes() {
     for r in STATES.iter() {
         let real = school_sizes::of(&r.code).expect("every state has real sizes");
         let n = public(&w, &r.code);
-        for q in [0.1, 0.5, 0.9] {
-            let is = f64::from(n[((n.len() - 1) as f64 * q).round() as usize]);
-            let want = f64::from(real.at(q));
-            assert!((is / want - 1.0).abs() < 0.15, "{} at {q}: {is} against {want}", r.code);
+        // Each school has the size at its place in the state's list.
+        for (k, &is) in n.iter().enumerate() {
+            let want = real.at((k as f64 + 0.5) / n.len() as f64);
+            assert_eq!(is, want, "{} school {k} of {}", r.code, n.len());
         }
     }
     // Texas has the country's smallest and biggest football schools side by
