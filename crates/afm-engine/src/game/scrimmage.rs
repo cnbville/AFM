@@ -6775,6 +6775,9 @@ const AIM_DEEP: f64 = 0.014;
 const DEEP_FROM: f64 = 20.0;
 const DEEP_JUDGE: f64 = 0.35;
 const DEEP_EASE: f64 = 0.2;
+/// How much more a long ball misses along its line for the air under it, for
+/// the league's typical starting passer (`throw`).
+const AIR_MISS: f64 = 0.25;
 
 /// Man coverage within a level: the man defender's reaction lag, seconds a
 /// point of Man Coverage about his level's typical starter at his position.
@@ -8492,9 +8495,29 @@ const MPH_A_YARD_A_SECOND: f64 = 2.045;
 /// 74 in the NFL (proposed, not confirmed).
 const GRAVITY_YARDS: f64 = 9.81 / 0.9144;
 
-fn ball_speed(arm: f64, dist: f64) -> f64 {
+/// A deep ball is dropped over the coverage, not driven on a line: from
+/// `ARC_FROM` yards from him, fully by `ARC_FULL`, he throws it no flatter
+/// than `DEEP_ARC` degrees, so an arm that could drive it takes speed off
+/// it (43 yards at 50 mph, not the 58 a typical NFL starter's arm has; NFL
+/// passers throw 45 to 50 mph over a game and 54 to 58 at best,
+/// `docs/research/throw-speed.md`). A weaker arm needs the arc to get it
+/// there at all, so college balls barely change and high school's not at all. Every
+/// NFL deep ball used to come out at his best speed, about 20 degrees up,
+/// and was there before the coverage could close (the NFL scoring lane,
+/// 2026-12-25; proposed, not confirmed).
+const DEEP_ARC: f64 = 25.0;
+const ARC_FROM: f64 = 25.0;
+const ARC_FULL: f64 = 35.0;
+
+pub(crate) fn ball_speed(arm: f64, dist: f64) -> f64 {
     let map = (BALL_MPH_AT_54 + (arm - 54.0) / BALL_POINTS_A_MPH) / MPH_A_YARD_A_SECOND;
-    map.max((GRAVITY_YARDS * dist).sqrt())
+    let map = map.max((GRAVITY_YARDS * dist).sqrt());
+    if dist <= ARC_FROM {
+        return map;
+    }
+    let arc = (GRAVITY_YARDS * dist / (2.0 * DEEP_ARC).to_radians().sin()).sqrt();
+    let share = ((dist - ARC_FROM) / (ARC_FULL - ARC_FROM)).min(1.0);
+    map + share * (arc - map).min(0.0)
 }
 
 /// How open a receiver will be when the ball gets there: the gap the
@@ -8952,23 +8975,22 @@ fn throw(
     // Depth is judged less well once the ball needs air under it: the miss
     // along the line grows from `DEEP_FROM` yards downfield and levels off
     // (`deep_judge`; a long throw across the field is not a deep ball). A
-    // deep ball needs the arm too: past 20 yards of flight, fully from 30, a
-    // weaker arm than the typical NFL starter's has to put more air under
-    // it, and a stronger one less, 1% of the miss a point. A ball's flight is
-    // the same at every level, so his arm is read against one passer, not
-    // his level's (a typical FBS starter's 62 misses a 30-yard ball 25%
-    // wider along its line than a typical pro's 87). Read against each
-    // level's own starter, the college game lost its real gap to the pros:
-    // the FBS test league completed 2.2 points fewer passes than the NFL's
-    // and gained 0.54 yards an attempt more (real 3.9 fewer and 0.24 more);
-    // read against the pro it is 3.5 and 0.20 (the throw's miss lane,
-    // 2026-12-08; it was 1.1 × the gap to a 75 past 25 yards of flight).
+    // deep ball needs the arm too: past 20 yards of flight, fully from 30,
+    // the ball his level's typical starter puts air under misses `AIR_MISS`
+    // more along its line, and a stronger arm than his league's typical
+    // starter's takes 1% of the miss a point off it, a weaker one adds it.
+    // It was read against the typical NFL starter's arm at every level, who
+    // had none of it because he drove the ball flat; he throws it with the
+    // same arc now (`DEEP_ARC`), so it misses as a college starter's does.
+    // Off-target NFL deep balls were too few: 26% of those 20 to 30 yards
+    // past the line fell with nobody's hand on them, FTN charting 38% (the
+    // NFL scoring lane, 2026-12-25; proposed, not confirmed).
     // A Hail Mary is thrown up to a spot among his men, not to one man on
     // the run, so its depth is no harder than its line (engine gaps item 15).
     let judge = if s.call.hail { 1.0 } else { deep_judge(down) };
-    let arm = super::synthetic::typical_starter(crate::player::Level::NFL, Position::QB, Attr::ArmStrength);
+    let arm = sim.typical_passer(Attr::ArmStrength);
     let ramp = clamp((dist - 20.0) / 10.0, 0.0, 1.0);
-    let deep = judge * (1.0 + ramp * (clamp(1.0 + 0.01 * (arm - power), 0.8, 1.4) - 1.0));
+    let deep = judge * (1.0 + ramp * (AIR_MISS + 0.01 * (arm - power)).clamp(0.05, 0.6));
     let e1 = sd * deep * gauss(sim.rng);
     let e2 = sd * gauss(sim.rng);
     let mut to = target + along.scale(e1) + across.scale(e2);
