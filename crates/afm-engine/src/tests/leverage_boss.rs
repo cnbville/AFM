@@ -136,6 +136,7 @@ fn a_title_an_offer_and_a_buyout_the_budget_cant_carry_give_you_the_better_hand(
         years: 5,
         why: String::new(),
         family: String::new(),
+        table: None,
     });
     let him = your_ad(&w);
     let l = read(&w, him);

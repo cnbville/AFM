@@ -367,8 +367,8 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
         }
         Kind::BossMeeting if s.c == boss_moments::TAG => Fixed::new(
             Tone::Standard,
-            "Let your agent sign",
-            "Your agent signs the offer",
+            "Let it be signed",
+            "The offer is signed as it stands",
             "You're the head coach on the terms he offered. Nobody asks for more.",
         )
         .gives(&["Any more money or years you could have asked for."])
