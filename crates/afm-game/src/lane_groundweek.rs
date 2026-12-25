@@ -9,9 +9,12 @@
 //! - `ground_road_set` {man, area (code "GA-404" or index), days [0-6]},
 //!   `ground_road_clear` {man}, `ground_hand` {on}.
 //! - `ground_call` {who}, `ground_take` {id} (a call back while he's on the
-//!   line: its `scene` when it plays as a talk), `ground_hear` {id}.
-//! - `ground_day`: the morning map's overnight list, the in-flight list,
-//!   the night calls and the calls waiting.
+//!   line), each with its `scene` when a head coach is on the line and it
+//!   plays as a talk, `ground_hear` {id}.
+//! - `ground_day`, the map's "Your day": who warmed or cooled overnight and
+//!   why, the calls you missed yesterday, the road man by man, yesterday's
+//!   and today's, what has happened today, the in-flight list, the night calls and the calls
+//!   waiting.
 //! - `ground_week_off` {from "YYYY-MM-DD", weeks}, `ground_may`,
 //!   `ground_may_invite` {n}, `ground_beats` {year}.
 //! - Lane G5, the scenes: `ground_scenes` (the 15 and what each came to
@@ -69,8 +72,8 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         }),
         "ground_call" => game.wm().and_then(|w| {
             let who = who_arg(args.get("who")).ok_or("Missing the person.")?;
-            let said = phone::call(w, who)?;
-            Ok(json!({ "said": said, "day": day_view(w) }))
+            let (said, scene) = scenes::ring(w, who)?;
+            Ok(json!({ "said": said, "scene": scene, "day": day_view(w) }))
         }),
         "ground_take" => game.wm().and_then(|w| {
             let id = args.get("id").and_then(Value::as_u64).ok_or("Missing the call.")? as u32;
@@ -475,10 +478,75 @@ fn slot_line(w: &World, s: &week::Slot) -> Option<String> {
     }
 }
 
-fn day_view(w: &World) -> Value {
-    if week::seat_program(w).is_none() {
-        return Value::Null;
+/// Who reached a level or slipped from one since yesterday's morning, those
+/// who slipped first, each with why.
+fn moved_json(w: &World, prog: usize) -> Vec<Value> {
+    let wk = &w.ground.week;
+    if wk.overnight_day != Some(w.today) {
+        return Vec::new();
     }
+    let name = |l: u8| standing::Level::ALL[l.min(3) as usize].name();
+    let mut v: Vec<&week::Moved> = wk.moved.iter().collect();
+    v.sort_by_key(|m| (m.to > m.from, std::cmp::Reverse(m.from.max(m.to)), m.who));
+    v.into_iter()
+        .map(|m| {
+            let mut p = person_json(w, prog, m.who);
+            p["from"] = json!(name(m.from));
+            p["to"] = json!(name(m.to));
+            p["up"] = json!(m.to > m.from);
+            p["why"] = json!(m.why);
+            p
+        })
+        .collect()
+}
+
+/// The coaches who called back on a day and got no answer.
+fn missed_json(w: &World, prog: usize, d: Date) -> Vec<Value> {
+    w.ground
+        .week
+        .log
+        .iter()
+        .filter(|x| x.kind == DoneKind::Missed && x.date == d)
+        .filter_map(|x| {
+            let mut p = person_json(w, prog, x.who?);
+            p["time"] = json!(phone::clock(x.minute));
+            Some(p)
+        })
+        .collect()
+}
+
+/// This morning's news of your ground for the 5 AM stop card, in a line:
+/// who warmed, who slipped, whose call you missed. None on a quiet morning.
+pub(crate) fn morning_line(w: &World) -> Option<String> {
+    let prog = week::seat_program(w)?;
+    if afm_engine::world::ground::staff_only(w, w.today) {
+        return None;
+    }
+    let moved = moved_json(w, prog);
+    let missed = missed_json(w, prog, w.today.add(-1));
+    let named = |rows: Vec<&Value>, word: &dyn Fn(&Value) -> String| match rows.as_slice() {
+        [] => None,
+        [one] => Some(word(one)),
+        [one, rest @ ..] => Some(format!("{} and {} more", word(one), rest.len())),
+    };
+    let text = |v: &Value, k: &str| v[k].as_str().unwrap_or_default().to_string();
+    let bits: Vec<String> = [
+        named(moved.iter().filter(|m| m["up"] == json!(true)).collect(), &|m| {
+            format!("{} is {} with you now", text(m, "name"), text(m, "to"))
+        }),
+        named(moved.iter().filter(|m| m["up"] == json!(false)).collect(), &|m| {
+            format!("{} slipped to {}", text(m, "name"), text(m, "to"))
+        }),
+        named(missed.iter().collect(), &|m| format!("you missed {}'s call", text(m, "name"))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (!bits.is_empty()).then(|| afm_engine::text::upper_first(&format!("{}.", bits.join("; "))))
+}
+
+fn day_view(w: &World) -> Value {
+    let Some(prog) = week::seat_program(w) else { return Value::Null };
     let d = w.today;
     let nights: Vec<Value> = w
         .ground
@@ -487,16 +555,18 @@ fn day_view(w: &World) -> Value {
         .iter()
         .filter(|x| x.kind == DoneKind::NightCall && x.date >= d.add(-1))
         .map(|x| {
-            let at = w.seat_zone().to_eastern(afm_engine::calendar::Moment::at(x.date, x.minute / 60, x.minute % 60));
             json!({
                 "id": x.id,
+                "today": x.date == d,
                 "date": iso(x.date),
                 "time": phone::clock(x.minute),
                 "man": x.man,
+                "name": x.man.map(|m| week::last_name(w, m)),
                 "text": x.text,
+                "said": x.text.trim_start_matches(|c| c != '"').trim_matches('"'),
                 "matters": x.matters,
                 "heard": x.heard,
-                "come": w.has_come(at),
+                "come": phone::has_come(w, x),
                 "area": x.area.map(area_json),
             })
         })
@@ -505,17 +575,35 @@ fn day_view(w: &World) -> Value {
         .into_iter()
         .map(|f| json!({ "what": f.what, "lands": f.lands, "date": iso(f.date), "time": f.minute.map(phone::clock) }))
         .collect();
-    let today: Vec<Value> = w
+    let mut done: Vec<&week::Done> = w
         .ground
         .week
         .log
         .iter()
-        .filter(|x| x.date == d && x.kind != DoneKind::NightCall)
-        .map(|x| json!({ "id": x.id, "time": phone::clock(x.minute), "text": x.text }))
+        .filter(|x| x.date == d && !matches!(x.kind, DoneKind::NightCall | DoneKind::Visit) && phone::has_come(w, x))
         .collect();
+    done.sort_by_key(|x| (x.minute, x.id));
+    let today: Vec<Value> = done
+        .into_iter()
+        .map(|x| json!({ "id": x.id, "time": phone::clock(x.minute), "text": x.text, "who": x.who.map(who_key) }))
+        .collect();
+    let y = d.add(-1);
+    let road = |day: Date| -> Vec<Value> {
+        phone::road_day(w, day)
+            .into_iter()
+            .map(|r| {
+                json!({ "man": r.man, "name": week::last_name(w, r.man), "area": area_json(r.area),
+                    "schools": r.schools, "kids": r.kids })
+            })
+            .collect()
+    };
     json!({
         "clock": w.clock_text(),
-        "overnight": if w.ground.week.overnight_day == Some(d) { w.ground.week.overnight.clone() } else { Vec::new() },
+        "yesterday": afm_engine::calendar::short_text(y),
+        "moved": moved_json(w, prog),
+        "missed": missed_json(w, prog, y),
+        "road": road(y),
+        "road_today": road(d),
         "in_flight": flights,
         "night_calls": nights,
         "waiting": waiting_json(w),

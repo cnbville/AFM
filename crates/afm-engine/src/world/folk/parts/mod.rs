@@ -500,6 +500,11 @@ pub fn make(w: &mut World, c: &Ctx, d: &Draft) -> Result<usize, String> {
     let mut p = Promise { made: today, due, who, team, public: d.public, ..Promise::blank(c.to, PromiseKind::Parts) };
     p.terms.written = d.written;
     p.terms.dated = !shape.care;
+    // Your newest word on where he plays replaces a yes to another spot.
+    let spot = shape.parts.iter().find(|x| x.fact == catalogue::Fact::Position).map(|x| x.arg as u8);
+    if let (PromiseTo::Player(id), Some(to)) = (c.to, spot) {
+        super::talks::newest_yes(w, id, to);
+    }
     p.shape = Some(Box::new(shape));
     w.folk.promises.push(p);
     let k = w.folk.promises.len() - 1;

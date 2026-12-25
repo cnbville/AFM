@@ -576,6 +576,7 @@ fn newest_spot(w: &mut World, id: u32, kind: PromiseKind) {
     match kind {
         PromiseKind::Move(to) => close_other_spots(w, id, to),
         PromiseKind::Position(to) => {
+            newest_yes(w, id, to);
             let gone = |p: &Promise| {
                 p.to == PromiseTo::Player(id) && p.kept.is_none() && matches!(p.kind, PromiseKind::Move(x) if x != to)
             };
@@ -614,9 +615,29 @@ pub(crate) fn agreed_to_move(w: &mut World, id: u32, to: u8) {
     w.folk.moves_agreed.push((id, to));
 }
 
+/// He says no to a move he had said yes to before. Returns whether there was
+/// a yes to take back.
+pub(crate) fn refused_move(w: &mut World, id: u32, to: u8) -> bool {
+    let n = w.folk.moves_agreed.len();
+    w.folk.moves_agreed.retain(|x| *x != (id, to));
+    w.folk.moves_agreed.len() < n
+}
+
+/// Your newer word that he plays `to` takes the place of a yes he gave to
+/// any other spot: from then on that move needs his yes again.
+pub(crate) fn newest_yes(w: &mut World, id: u32, to: u8) {
+    w.folk.moves_agreed.retain(|x| x.0 != id || x.1 == to);
+}
+
+/// The new spot he said yes to and hasn't moved to yet.
+pub fn move_agreed(w: &World, id: u32) -> Option<crate::positions::Position> {
+    let to = w.folk.moves_agreed.iter().find(|x| x.0 == id)?.1;
+    crate::positions::Position::ALL.get(to as usize).copied()
+}
+
 /// Whether a move to `to` is one he wanted: you promised or planned it with
 /// him, or he said yes to it.
-fn his_move(w: &World, id: u32, to: u8) -> bool {
+pub(crate) fn his_move(w: &World, id: u32, to: u8) -> bool {
     let promised = |p: &Promise| match p.kind {
         // Only one still open: a word kept or gone is no word on this move.
         _ if p.to != PromiseTo::Player(id) || p.kept.is_some() => false,
@@ -638,7 +659,30 @@ pub fn spot_word_against(w: &World, id: u32, to: u8) -> Option<String> {
         return None;
     }
     let mut mine = w.folk.promises.iter().filter(|p| p.to == PromiseTo::Player(id) && p.kept.is_none());
-    mine.find(|p| p.kind.spot().is_some_and(|x| x != to)).map(Promise::words)
+    mine.find(|p| names_another_spot(p, to)).map(|p| p.shape.as_deref().map_or_else(|| p.words(), |s| s.plain.clone()))
+}
+
+/// Whether an open promise says he plays a spot other than `to`, a built
+/// kind or a promise of parts.
+pub(crate) fn names_another_spot(p: &Promise, to: u8) -> bool {
+    match p.kind {
+        PromiseKind::Parts => p.shape.as_deref().is_some_and(|s| {
+            s.parts.iter().any(|x| {
+                x.done.is_none() && x.fact == super::parts::catalogue::Fact::Position && x.arg != u16::from(to)
+            })
+        }),
+        k => k.spot().is_some_and(|x| x != to),
+    }
+}
+
+/// The plan you told him that a move to `to` he never asked for changes, in
+/// plain words ("that he'd play linebacker"). None when he wants the move.
+pub fn spot_plan_against(w: &World, id: u32, to: u8) -> Option<String> {
+    if his_move(w, id, to) {
+        return None;
+    }
+    let mut mine = w.folk.plans.iter().filter(|x| x.to == id && x.end.is_none()).filter_map(|x| x.what.as_deref());
+    mine.find(|p| names_another_spot(p, to)).map(super::plans::about)
 }
 
 /// The men your open word on their spot holds in place, or is moving

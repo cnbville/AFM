@@ -349,7 +349,7 @@ struct WorldRow<'a> {
     college_spread: f64,
     draft_bars: Option<(f64, f64)>,
     /// Each job's (`Spot` order) typical college score in each system.
-    system_norms: Vec<[f64; 11]>,
+    system_norms: Vec<crate::world::systems::PerSystem>,
     novelty: Vec<Vec<f64>>,
     trends: Vec<&'a crate::world::trends::Trend>,
     level_scales: &'a [crate::level_rating::ScaleHistory],

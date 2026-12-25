@@ -465,8 +465,9 @@ fn room_against(w: &World, i: usize, j: usize, me: f64) -> Room {
     let pos = w.people[i].player.position;
     // While the world stands still (`recruiting::PaidScope`) the men are
     // read once a program; otherwise here, the same reads.
-    let fresh = || room_of(w, i, &men_in(w, j, Some(pos))[0], me);
-    let Some(kept) = super::recruiting::kept_men(w, j, |men| room_of(w, i, &men[pos.index()], me)) else {
+    let starters = w.programs[j].installed.places(pos).starters;
+    let fresh = || room_of(w, i, starters, &men_in(w, j, Some(pos))[0], me);
+    let Some(kept) = super::recruiting::kept_men(w, j, |men| room_of(w, i, starters, &men[pos.index()], me)) else {
         return fresh();
     };
     if w.paid_memo.check {
@@ -503,10 +504,10 @@ pub(crate) fn men_in(w: &World, j: usize, only: Option<Position>) -> Men {
     v.into_boxed_slice()
 }
 
-/// The room at `i`'s spot from the men there (`men_in`), against `me`.
-fn room_of(w: &World, i: usize, men: &[(f64, u8, usize)], me: f64) -> Room {
+/// The room at `i`'s spot from the men there (`men_in`), against `me`, for
+/// the `starters` its offense plays (`Installed::places`).
+fn room_of(w: &World, i: usize, starters: usize, men: &[(f64, u8, usize)], me: f64) -> Room {
     let pos = w.people[i].player.position;
-    let starters = crate::game::roster::starters(pos).max(1);
     let mut r = Room { starters, playing: playing(pos, starters), ..Room::default() };
     let next = super::eligibility::next_season(w);
     let gone = (arrival(w, &w.people[i]) - next).max(0) as u32;
@@ -528,9 +529,8 @@ fn room_of(w: &World, i: usize, men: &[(f64, u8, usize)], me: f64) -> Room {
 
 /// A room from men already read (each man's public read, his seasons from
 /// the arrival and his place in the people; `recruiting::RosterView`),
-/// against `me`, without `who`.
-pub(crate) fn from_men(pos: Position, men: &[(f64, u8, usize)], who: usize, me: f64) -> Room {
-    let starters = crate::game::roster::starters(pos).max(1);
+/// against `me`, without `who`, for the `starters` its offense plays.
+pub(crate) fn from_men(pos: Position, starters: usize, men: &[(f64, u8, usize)], who: usize, me: f64) -> Room {
     let mut r = Room { starters, playing: playing(pos, starters), ..Room::default() };
     for &(x, left, _) in men.iter().filter(|m| m.2 != who) {
         r.staying += 1;

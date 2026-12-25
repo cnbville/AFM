@@ -947,14 +947,24 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
             if let Some(i) = sub {
                 let id = w.people[i].player.id;
                 w.people[i].trust = (w.people[i].trust - 0.1).max(0.0);
-                w.folk.out.retain(|x| x.0 != id);
-                let until = facts::team_games(w, team)
-                    .iter()
-                    .map(|g| g.0)
-                    .filter(|&d| d >= w.today)
-                    .nth(1)
-                    .unwrap_or(w.today.add(14));
-                super::rules::sit(w, id, until, "suspended indefinitely".into(), Some(team));
+                if team.level() == Level::Nfl {
+                    // A club can't sit him past four weeks (Article 42), and
+                    // the league rules on the case: his next two games.
+                    w.folk.out.retain(|x| x.0 != id);
+                    let until = facts::team_games(w, team)
+                        .iter()
+                        .map(|g| g.0)
+                        .filter(|&d| d >= w.today)
+                        .nth(1)
+                        .unwrap_or(w.today.add(14));
+                    super::rules::sit(w, id, until, "suspended by the club".into(), Some(team));
+                } else {
+                    // The same ruling as in your office, until you take him
+                    // back or his court day.
+                    super::arrests::said_out(w, team, id);
+                    let name = w.people[i].name.clone();
+                    s.outcome.push(format!("{name} is suspended indefinitely: you can take him back in your rules."));
+                }
                 w.folk.mine.hard = (w.folk.mine.hard + 0.1).min(1.0);
                 w.folk.mine.nudge(boss.key(), 0.03);
             }
