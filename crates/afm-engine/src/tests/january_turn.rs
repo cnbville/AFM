@@ -90,7 +90,7 @@ fn a_man_with_a_season_to_come_is_in_next_falls_plan_all_winter() {
 #[test]
 fn a_redshirt_under_the_old_rules_loses_no_season_for_the_one_he_sits() {
     let (mut w, _, i, _) = january(false);
-    // Division II keeps four seasons in five years.
+    // The junior colleges keep redshirts, and the five-year clock.
     let p = &mut w.people[i];
     p.class_of = w.year;
     p.college_seasons = 0;
@@ -98,10 +98,13 @@ fn a_redshirt_under_the_old_rules_loses_no_season_for_the_one_he_sits() {
     p.cal.count_pending = false;
     w.college.as_mut().unwrap().settled = None;
     w.today = w.dates.fall_camp.add(60);
-    let next = el::seasons_open(&w, &w.people[i], Division::D2, w.year + 1);
+    let next = el::seasons_open(&w, &w.people[i], Division::JUCO, w.year + 1);
     assert_eq!(next, 4);
     w.people[i].cal.count_pending = true;
-    assert_eq!(el::seasons_open(&w, &w.people[i], Division::D2, w.year + 1), 3);
+    assert_eq!(el::seasons_open(&w, &w.people[i], Division::JUCO, w.year + 1), 3);
+    // Division III has none: the year counts though he sits it.
+    w.people[i].cal.count_pending = false;
+    assert_eq!(el::seasons_open(&w, &w.people[i], Division::D3, w.year + 1), 3);
 }
 
 #[test]
