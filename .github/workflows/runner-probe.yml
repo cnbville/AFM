@@ -1,0 +1,89 @@
+# Temporary (thread "Stop GitHub's test runs dying"): one machine, the same load
+# three times, only the swap file differs. Taken out again before this merges.
+name: Runner probe
+'on':
+  push:
+    branches:
+    - claude/project-thread-hskruu
+permissions:
+  contents: write
+  statuses: write
+jobs:
+  swap:
+    if: contains(github.event.head_commit.message, '[probe swap]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76]
+    steps:
+    - id: m
+      name: Which machine
+      run: |
+        v="$(cat /sys/class/dmi/id/sys_vendor)"
+        echo "$v $(cat /sys/class/dmi/id/product_name)"
+        findmnt -no SOURCE,FSTYPE /
+        if [[ "$v" == Amazon* ]]; then echo "aws=true" >> "$GITHUB_OUTPUT"; fi
+    - if: steps.m.outputs.aws != 'true' && matrix.n < 49
+      name: What writing a swap file costs
+      run: |
+        swapon --show; df -h / /mnt || true
+        sudo dd if=/dev/zero of=/swap-written bs=16M count=1024 oflag=direct
+        sudo dd if=/dev/zero of=/swap-written2 bs=16M count=512 oflag=direct
+    - if: steps.m.outputs.aws == 'true'
+      uses: actions/checkout@v4
+    - if: steps.m.outputs.aws == 'true'
+      name: The recorder
+      env:
+        BB_TOKEN: ${{ github.token }}
+      run: |
+        echo setup > /dev/shm/phase
+        sudo sysctl -w kernel.hung_task_timeout_secs=20 kernel.hung_task_warnings=1000 kernel.sysrq=1
+        sudo cp .github/probe/blackbox.py /usr/local/lib/blackbox.py
+        (umask 077; echo "BB_TOKEN=$BB_TOKEN" > /dev/shm/bb.env)
+        sudo systemd-run --quiet --unit=blackbox -p EnvironmentFile=/dev/shm/bb.env -p OOMScoreAdjust=-1000 -p MemorySwapMax=0 \
+          /usr/bin/python3 -u /usr/local/lib/blackbox.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "swap ${{ matrix.n }}"
+        sleep 6
+        rm /dev/shm/bb.env
+        systemctl is-active blackbox
+        sudo journalctl -u blackbox --no-pager | tail -5
+        swapon --show; df -h /
+    - if: steps.m.outputs.aws == 'true' && !cancelled()
+      name: Every block written once, no fence
+      timeout-minutes: 15
+      run: |
+        sudo dd if=/dev/zero of=/swap-written bs=16M count=768 oflag=direct
+        sudo chmod 600 /swap-written; sudo mkswap /swap-written; sudo swapon /swap-written; swapon --show
+        echo s-written > /dev/shm/phase
+        python3 .github/probe/stress.py memory 2
+        swapon --show
+        echo setup > /dev/shm/phase
+        sudo swapoff /swap-written
+    - if: steps.m.outputs.aws == 'true' && !cancelled()
+      name: Blocks only reserved, inside the fence
+      timeout-minutes: 10
+      run: |
+        sudo fallocate -l 12G /swap-reserved1
+        sudo chmod 600 /swap-reserved1; sudo mkswap /swap-reserved1; sudo swapon /swap-reserved1; swapon --show
+        echo s-reserved-fence > /dev/shm/phase
+        python3 .github/scripts/heavy_step.py -- python3 .github/probe/stress.py memory 1
+        swapon --show
+        echo setup > /dev/shm/phase
+        sudo swapoff /swap-reserved1
+    - if: steps.m.outputs.aws == 'true' && !cancelled()
+      name: Blocks only reserved, no fence
+      timeout-minutes: 15
+      run: |
+        sudo fallocate -l 12G /swap-reserved2
+        sudo chmod 600 /swap-reserved2; sudo mkswap /swap-reserved2; sudo swapon /swap-reserved2; swapon --show
+        echo s-reserved > /dev/shm/phase
+        python3 .github/probe/stress.py memory 2
+        swapon --show
+    - if: steps.m.outputs.aws == 'true' && !cancelled()
+      name: Lived
+      run: |
+        echo lived > /dev/shm/phase
+        sleep 5
+        sudo journalctl -k --no-pager | tail -60 || true
+        sudo systemctl stop blackbox
