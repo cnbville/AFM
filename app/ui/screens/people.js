@@ -210,7 +210,7 @@ async function ppRules() {
   if (r.none) return "";
   if (!r.run) {
     const sit = r.out.length ? `<div class="items">${r.out.map((o) => `<div class="item"><span class="when">to ${esc(o.through)}</span><span>${rich(o.link)}: ${esc(o.why)}</span></div>`).join("")}</div>` : stEmpty("", "Nobody is sitting.");
-    return `<div class="grid2"><div class="col"><section class="panel"><h2>The team’s rules</h2><p>${esc(r.headCoach)} sets the rules, runs the council and rules on every case. Your men live by them.</p><div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">Ask him for a word</button>${ydDoor(b.deal)}</div></section></div><div class="col"><section class="panel"><h2>Sitting now</h2>${sit}</section></div></div>`;
+    return `<div class="grid2"><div class="col"><section class="panel"><h2>The team’s rules</h2><p>${esc(r.headCoach)} sets the rules, runs the council and rules on every case. Your men live by them.</p><div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">Ask him for a word</button></div></section></div><div class="col"><section class="panel"><h2>Sitting now</h2>${sit}</section></div></div>`;
   }
   const levels = [[0, "Off"], [1, "Lenient"], [2, "Firm"], [3, "Strict"]];
   // The grades rule has its own settings (talk direction TD13).
@@ -259,7 +259,7 @@ function ppHeadCoach(b) {
   const c = b.boss;
   return `<div class="grid2"><div class="col"><section class="panel pp-person"><div class="pp-person-top">${face({ name: c.name, colors: null }, 64)}<div><div class="st-label">${esc(c.title)}</div><p class="bigline">${rich(c.link)}</p><p class="muted small">${c.age} · in the job since ${c.since} · ${rich(b.team.link)}</p></div></div>
       <div class="kv"><dt>Where you stand</dt><dd>${esc(c.trust.words)}</dd><dt>Your job covers</dt><dd>${esc(b.controls)}</dd></div>
-      <div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet">Ask him for a word</button></div></section></div>
+      <div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet">Ask him for a word</button>${ydDoor(b.deal)}</div></section></div>
     <div class="col"><section class="panel"><h2>Whose call it is</h2><p>The staff, the team’s rules, discipline, the press and the people above are his. If you see something you’d do differently, tell him.</p></section></div></div>`;
 }
 function ppCastCard(c, extra = "") {
