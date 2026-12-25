@@ -7009,6 +7009,56 @@ Throws of 20 yards or more in the air were the biggest single piece: +1.6 alone.
 
 Sizes proposed, not confirmed. The raw read-outs and the scripts are in the project folder at `afm/nfl-scoring/`.
 
+## The clock at the end of a play and on kicks (NFL drives, 2026-12-25)
+
+**Where the extra drives came from.** World 659's NFL clubs in October 2025 had 11.3 drives a team game (real 10.6 in 2025 and 2026) and started them 1.0 yard too far up the field, together worth about 1.6 of the points NFL teams score over real (the section above). A drive took nearly as many snaps as a real one (5.5, real 5.7), and the seconds between snaps were at real. The clock was lost at the ends of drives: a punt took 5.5 seconds of clock (real 9.4), a fourth down run that came up short 2.5 (5.3), an interception 6.4 (8.3).
+
+**The causes.** Four, each in one place:
+- **The whistle came with the hold.** The clock stopped on the tick a tackler held the man with the ball, not when he was down. A play that leaves the clock running has that time in the seconds to the next snap; a play that ends the drive lost it. Kicks lost more: a punt's clock started when the ball left the punter's foot, a field goal took 3.0 seconds from any distance, and a kickoff counted its flight, when the clock isn't running.
+- **A kickoff returner ran before he had the ball.** He was at a run on the tick it touched his hands, so NFL returns went 28.4 yards (real 25.9) and high school ones 18.2 (16.8).
+- **Kickoffs came down too deep.** NFL kickers aimed from the goal line to the 5, sized on the old test league's legs. With a world's legs 28% went for a touchback at the 35 (real 16%), and no kick ever got by the returner and rolled in for a touchback at the 20, as 3% of real ones do.
+- **The flags read a stale typical man.** What a man's Discipline means is read against his level's typical man, a fixed 67 in the NFL and 48 in the FBS. A world's starters average 74.9 and 51.9, so its officials took every man for a disciplined one, NFL defenses gave up 1.02 first downs a team game by penalty (real 1.33), and drives died that would have gone on.
+
+**The fix:**
+- A play the whistle stops the clock on runs until the man is down, 1.6 seconds after the hold (`TACKLE_DOWN`): a turnover, a safety, a flag taken, a last down that comes up short, and a first down where the chains stop the clock. One size meets the NFL's and the FBS's real seconds on every kind of play. The NFL's signal comes 0.8 seconds after a kick as it does 1.3 after a play (`KICK_WHISTLE`, `Game::signal`).
+- Every kick runs the clock from where its rule starts it: a punt from the snap, a kickoff from the touch, a place kick for its distance (`place_time`), and a punt left alone until it is downed (`PUNT_DOWNED`).
+- A kickoff returner takes 0.4 seconds to put the ball away before he runs (`KO_GATHER`), at every level.
+- NFL kickers aim from the 2 to the 7 (`KO_ZONE_AIM`), and a kick that comes down near the goal line gets by the returner into the end zone 8.5% of the time at the line, less farther out, more off a kicker with technique and less past a returner who tracks the ball (`KO_ROLL`).
+- The officials' typical man is the mean of the two teams' leagues' own typical starters (`Crew::standard`, `LeagueMen::discipline`), as the play calls have read their league since November. Three kinds of flag had been sized to real on the stale one and are sized again: false starts, face masks and the push-off (`FALSE_START`, `FACE_MASK`, `OPI_BASE`).
+
+**What it does** (over main 28eef41, the same teams and games before and after, seed 1; NFL 2,720 games, FBS and high school 2,000; real NFL is nflverse 2025-26, FBS cfbfastR 2024-25, high school MaxPreps 2026):
+
+| | NFL before | after | real | FBS before | after | real | High school before | after | real |
+|---|---|---|---|---|---|---|---|---|---|
+| Drives a team game | 11.33 | 11.08 | 10.58 | 11.86 | 11.69 | 11.90 | 9.95 | 9.73 |  |
+| Yards to the end zone at a drive's start | 68.2 | 69.1 | 69.3 | 70.9 | 71.0 | 70.0 | 65.4 | 65.8 |  |
+| after a kickoff | 66.7 | 68.6 | 69.1 | 73.8 | 74.4 | 74.2 | 64.4 | 65.4 |  |
+| after a punt | 76.9 | 76.6 | 75.9 | 74.6 | 74.4 | 73.4 | 69.7 | 69.2 |  |
+| Points a team game | 25.6 | 25.0 | 22.5 | 27.7 | 27.3 | 27.0 | 26.0 | 25.3 | 25.9 |
+| Plays a team game | 62.9 | 62.0 | 61.9 | 66.6 | 65.7 | 66.6 | 54.5 | 53.3 | 45.8 |
+| Kickoffs, touchback | 28.3% | 18.9% | 18.6% | 40.5% | 40.8% | 54.7% | 7.4% | 7.5% | 21.7% |
+| Yards a kickoff return | 28.4 | 25.7 | 25.9 | 21.7 | 20.3 | 20.3 | 18.2 | 16.7 | 16.8 |
+| Penalties a team game | 4.91 | 5.52 | 6.00 | 5.63 | 5.76 | 5.3 to 6.0 | 6.30 | 5.78 |  |
+| First downs by a flag before the snap or in place of the play | 1.02 | 1.20 | 1.33 | 1.02 | 1.10 |  | 0.73 | 0.70 |  |
+| Seconds of clock: a punt | 5.5 | 9.0 | 9.4 | 4.9 | 7.7 | 7.0 | 4.8 | 8.1 |  |
+| a field goal | 3.0 | 3.9 | 4.0 | 3.0 | 3.0 | 3.3 | 3.0 | 2.9 |  |
+| a returned kickoff | 7.3 | 5.8 | 6.0 | 6.6 | 4.6 | 5.9 | 5.0 | 4.0 |  |
+| an interception | 6.4 | 7.7 | 8.3 | 6.0 | 7.4 | 7.3 | 7.1 | 8.3 |  |
+| a lost fumble | 6.3 | 7.7 | 8.4 | 5.3 | 6.6 | 7.6 | 5.1 | 6.6 |  |
+| a fourth down run that comes up short | 2.5 | 5.4 | 5.3 | 2.5 | 4.0 | 4.4 | 2.5 | 4.1 |  |
+
+- Most NFL flags sit at real by kind now: offensive holding 0.87 a team game (0.67 before, real 0.89), pass interference 0.52 (0.43, real 0.50), false starts 1.14 (1.13), face masks 0.12 (0.12).
+- NFL points fell 0.7, not the 1.6 the extra drives and their starting spots were worth: half the extra drives are left, and the flags give 0.2 back, since a drive a penalty keeps alive goes on to score. On the test league they went from 23.8 to 23.7 and drives from 11.2 to 11.0.
+- Under 2022's rules NFL kickoffs come back 22.4 yards (23.6 before, real 23.2).
+
+**Left:**
+- NFL teams still get 0.5 drives too many. The clock at a drive's end is at real; what is left is how drives end: 2.75 touchdowns a team game (real 2.43), 1.26 turnovers (1.13) and 0.77 stops on downs (0.63) where real ones punt. Runs outside the tackles and scrambles are the next pieces.
+- FBS games run 0.9 plays and 0.2 drives a team fewer than before and end 1% under real, since the seconds between their snaps were sized with the short whistle. A returned college kickoff takes 4.6 seconds of clock (6.6 before, real 5.9).
+- Punt returners still run on the tick they catch it (12.3 yards a return in the NFL, real 9.9). The same pause cuts their long returns, already short of real, before their middle ones, so it waits for gunners who keep their lanes.
+- The play values and the fitted models (the win chance and the fourth down tables among them) are not measured again: the college pass measures them once, after its last engine piece.
+
+Sizes proposed, not confirmed. The raw read-outs and the scripts are in the project folder at `afm/nfl-drives/`.
+
 ## The 2026 rule books and Texas's overtime (2026-12-22)
 
 **Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.

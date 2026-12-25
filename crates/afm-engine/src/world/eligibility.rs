@@ -208,6 +208,14 @@ pub fn seasons_allowed(season: i32, division: Division) -> u32 {
 /// participation; the 2005-06 student brochure says the same).
 pub const JUCO_SEASONS: u32 = 2;
 
+/// The seasons a man can play for a school at `division` in all, the ones
+/// he has used counted: the division's allowance ([`seasons_allowed`]), and
+/// at a junior college its own two, whatever a four-year school could still
+/// get from him.
+fn seasons_there(season: i32, division: Division) -> u32 {
+    if division == Division::JUCO { JUCO_SEASONS } else { seasons_allowed(season, division) }
+}
+
 /// Whether a junior college could still play him: a season of its two left,
 /// the one in play or just played counted.
 pub fn juco_open(p: &Person) -> bool {
@@ -242,6 +250,14 @@ pub fn juco_player(p: &Person, programs: &[super::program::Program]) -> bool {
 pub fn seasons_left(p: &Person, division: Division, season: i32) -> u32 {
     let clock = (clock_last(p) - season + 1).max(0) as u32;
     seasons_allowed(season, division).saturating_sub(p.college_seasons).min(clock)
+}
+
+/// Seasons he can still give the school he is at, from `season` on, within
+/// his five-year clock. A junior college's sophomore has two seasons left
+/// ([`seasons_left`]) and none for the room he leaves.
+pub fn seasons_here(p: &Person, division: Division, season: i32) -> u32 {
+    let clock = (clock_last(p) - season + 1).max(0) as u32;
+    seasons_there(season, division).saturating_sub(p.college_seasons).min(clock)
 }
 
 /// Seasons he has left to play after `season` is played, from `season + 1`
@@ -282,14 +298,16 @@ pub fn next_season(w: &super::World) -> i32 {
     if counted_on(w, w.year).is_some() { w.year + 1 } else { w.year }
 }
 
-/// The seasons a man on a roster can play from `fall` on, `fall` included:
-/// 0 when he is gone by then. Every page that plans a fall to come reads it
-/// here. A season between today and `fall` counts as played, whether or not
-/// January 2 has counted it yet, and each fall's own rules say whether he
-/// plays it (a senior of 2025 gets a fifth year in 2026). A redshirt sitting
-/// the season in play under the old rules doesn't use one on it. Before, a page that read `seasons_left` at the season just
-/// played took it off twice from January 2 to the Super Bowl, so every man
-/// with one season to come read as gone in the portal window.
+/// The seasons a man on a roster can play there from `fall` on, `fall`
+/// included: 0 when he is gone by then, a junior college's sophomore too.
+/// Every page that plans a fall to come reads it here. A season between
+/// today and `fall` counts as played, whether or not January 2 has counted
+/// it yet, and each fall's own rules say whether he plays it (a senior of
+/// 2025 gets a fifth year in 2026). A redshirt sitting the season in play
+/// under the old rules doesn't use one on it. Before, a page that read
+/// `seasons_left` at the season just played took it off twice from January 2
+/// to the Super Bowl, so every man with one season to come read as gone in
+/// the portal window.
 pub fn seasons_open(w: &super::World, p: &Person, division: Division, fall: i32) -> u32 {
     let next = next_season(w);
     if fall < next {
@@ -303,7 +321,7 @@ pub fn seasons_open(w: &super::World, p: &Person, division: Division, fall: i32)
         && p.stage == Stage::College;
     let plays = |f: i32| {
         let used = p.college_seasons + ((f - next) as u32).saturating_sub(sitting as u32);
-        used < seasons_allowed(f, division)
+        used < seasons_there(f, division)
     };
     (fall..=clock_last(p)).take_while(|&f| plays(f)).count() as u32
 }
