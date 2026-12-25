@@ -1220,7 +1220,7 @@ function assistantFile(st, j) {
   const roles = j.roles.map((r) => `<button class="pg-role ${r.key === st.role ? "on" : ""}" data-pg="role" data-k="${r.key}"><b>${esc(r.title)}</b><small>${r.holder ? esc(r.holder) + " now" : "Open"}</small></button>`).join("");
   return `<aside class="pg-panel pg-jobfile"><div class="pg-filehead">${pgMark(j, true)}<div><b>${esc(j.name)}</b><small>${esc(j.line)}</small></div></div>
     <div class="pg-kv"><span>${PG.opts.year - 1}</span><span>${esc(j.record)}</span><span>Head coach</span><span>${c ? `${esc(c.name)}, ${esc(c.record)} in ${c.seasons} season${c.seasons === 1 ? "" : "s"}` : "The job is open: a search fills it, and the new man decides whether you stay"}</span>
-    ${cur ? `<span>You run</span><span>${esc(ctl[0].toUpperCase() + ctl.slice(1))}: the depth chart and the players' plans. ${c ? esc(c.name.split(" ").slice(-1)[0]) : "The head coach"} reads your order against his own and can overrule it.</span><span>You replace</span><span>${cur.holder ? `${esc(cur.holder)}. He goes to the coaching market.` : "Nobody: the job is open."}</span>` : ""}</div>
+    ${cur ? `<span>You run</span><span>${esc(ctl[0].toUpperCase() + ctl.slice(1))}: the depth chart and the players' plans. ${c ? esc(surname(c.name)) : "The head coach"} reads your order against his own and can overrule it.</span><span>You replace</span><span>${cur.holder ? `${esc(cur.holder)}. He goes to the coaching market.` : "Nobody: the job is open."}</span>` : ""}</div>
     <div class="pg-grades-h">The staff's jobs · pick yours</div><div class="pg-roles">${roles}</div></aside>`;
 }
 // No job yet: the level you want, and how the market works there.

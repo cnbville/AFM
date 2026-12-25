@@ -1473,10 +1473,11 @@ impl World {
 /// team keeps its desk. Each seat store says in its comment whose it is.
 /// The program's stay with the program and close here: the old job's mail
 /// is filed under its team (read, out of the unread count, cleared on its
-/// own day), Ground's program stores and the program's people go, and the
-/// stories whose only tie was the team let you go. Yours come with you:
-/// your notes, "my players", your watches, your finds, your own people and
-/// roots, and the stories that cast you by name. Last, the people side
+/// own day), Ground's program stores and the program's people go, your word
+/// on an NFL club's open jobs stays with the club, and the stories whose
+/// only tie was the team let you go. Yours come with you: your notes, "my
+/// players", your scouting pools, your watches, your finds, your own people
+/// and roots, and the stories that cast you by name. Last, the people side
 /// changes hands the same way (`folk::job`): the old job's meetings,
 /// goals, asks, cases and the rest stay with it, and your time at the job
 /// counts from the new one's first day.
@@ -1502,6 +1503,7 @@ pub(crate) fn job_changed(w: &mut World) {
         if seeded.is_some() && seeded != super::ground::ai::seat_college(w) {
             super::ground::close(w);
         }
+        super::scouting::jobs::left(w);
         super::storylines::seat_changed(w);
     }
     // The people side keeps its own owner (`Mine.team`), so it changes
@@ -2091,12 +2093,20 @@ impl World {
         // A file from before minor bug 246 recruits with the new footprints
         // and grows its next classes from the states' new talent from the
         // day it loads.
-        if self.mix_rev < super::MIX_REV {
+        if self.mix_rev < 1 {
             let (overflow, year) = (self.overflow, self.year);
             for p in self.programs.iter_mut() {
                 super::program::rebuild_footprint(p, &overflow, year);
             }
             super::refit_cultures(&mut self.states);
+        }
+        // A file from when each state's boys followed its count of programs
+        // draws its next classes by the boys who really play there. The boys
+        // already in school stay where they are.
+        if self.mix_rev < super::MIX_REV {
+            for (info, real) in self.states.iter_mut().zip(super::state_share::all()) {
+                info.class_share = real.boys;
+            }
             self.mix_rev = super::MIX_REV;
         }
         super::program::admissions_after_load(self);
@@ -2125,6 +2135,12 @@ impl World {
         if self.standing_rev < super::staff::STANDING_REV {
             super::staff::standing_after_load(self);
             self.standing_rev = super::staff::STANDING_REV;
+        }
+        // A file from before staffs could run the option: the service
+        // academies' staffs learn it, and put it in next spring.
+        if self.option_rev < super::option_staff::REV {
+            super::option_staff::after_load(self);
+            self.option_rev = super::option_staff::REV;
         }
         // Your high school staff's slots, and coordinators linked to the
         // school's own coaches (coaching careers gap 4).

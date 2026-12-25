@@ -293,7 +293,9 @@ impl Pick {
     fn of(args: &Value, offense: bool, inst: Option<Installed>) -> Pick {
         let yours = |kind: &str| -> String {
             match (kind, inst) {
-                ("offense", Some(i)) => OFFENSE[i.off.min(4)].0.to_string(),
+                // The tables hold no games in the triple option yet: every
+                // system pooled.
+                ("offense", Some(i)) => OFFENSE.get(i.off).map_or("all", |o| o.0).to_string(),
                 ("front", Some(i)) => FRONT[i.front.min(1)].0.to_string(),
                 ("shell", Some(i)) => SHELL[i.shell.min(3)].0.to_string(),
                 _ => "all".to_string(),

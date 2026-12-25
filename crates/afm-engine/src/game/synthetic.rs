@@ -214,6 +214,7 @@ pub fn finish_team(
         dime: Rng::new(seed ^ 0x6C8E_9CF5).normal(0.0, 1.0),
         tight: Rng::new(seed ^ 0x3A97_E1C5).normal(0.0, 1.0),
         kick_lean: Rng::new(seed ^ 0x1F3D_5B79).normal(0.0, 1.0),
+        option: Default::default(),
         head: None,
         year: 2026,
         film_study: 10.0,

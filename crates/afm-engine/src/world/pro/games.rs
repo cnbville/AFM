@@ -337,8 +337,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         tm.name.to_string(),
         players,
         GameStaff {
-            offense: caller(oc_call, inst.off),
-            defense: caller(dc_call, 7 + inst.shell),
+            offense: caller(oc_call, inst.slot(crate::world::systems::Kind::Offense)),
+            defense: caller(dc_call, inst.slot(crate::world::systems::Kind::Shell)),
             game_management: hc.map_or(10.0, |a| a.game_management),
             strictness: hc.map_or(10.0, |a| a.discipline),
             off_scheme: inst.offense(),
@@ -355,6 +355,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
             tight: oc_call.map_or(0.0, |c| key_normal(0x41CB, c as u64)),
             // The head coach's kickoff habit, kept for his career.
             kick_lean: head.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
+            option: Default::default(),
             year: w.year,
             film_study,
             install,

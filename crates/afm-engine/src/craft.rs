@@ -424,7 +424,7 @@ static INFO: [Info; CRAFT_COUNT] = [
         false,
     ),
     info(
-        "No plan",
+        "Rushes without a plan",
         "His counter comes less often and fits the set worse.",
         "A stalled rush dies.",
         Flaw,

@@ -143,7 +143,7 @@ pub(crate) fn draw_heir(rng: &mut Rng, share: f64, owner: &str, born: i32, she: 
         if spouse { (!she, born + rng.int(-2, 8)) } else { (rng.chance(HEIR_DAUGHTER), born + rng.int(26, 36)) };
     let first = crate::world::folk::cast::person_name(Ethnicity::White, kin_born, kin_she, rng);
     let first = first.split_whitespace().next().unwrap_or("Pat").to_string();
-    let surname = owner.rsplit(' ').next().unwrap_or("").to_string();
+    let surname = crate::world::names::surname_of(owner).to_string();
     Some(Kin { name: format!("{first} {surname}"), she: kin_she, born: kin_born, spouse })
 }
 

@@ -14,6 +14,9 @@ debug = []
 engine-reads = []
 
 [dependencies]
+# The threads a save runs on (`crew.rs`); a crate everything here already
+# builds, without its default features so it stays the same build.
+libc = { version = "0.2", default-features = false }
 rayon = "1.12"
 rmp-serde = "1"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
