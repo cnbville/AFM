@@ -1497,6 +1497,11 @@ pub(crate) fn apply_history(w: &mut super::World) {
             for c in staff {
                 super::staff::leave(w, c, "his school dropped football");
             }
+            // Its graduate assistants, its analysts and its support staff too.
+            for c in super::staff::juniors_of(w, super::coach::Employer::College(i)) {
+                super::staff::end_junior(w, c);
+            }
+            super::people::program_ends(w, i);
         }
     }
     if season > data::HISTORY_LAST + 1 {

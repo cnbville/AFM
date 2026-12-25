@@ -3954,8 +3954,8 @@ pub const PANELS: &[Panel] = &[
         title: r#"Support staff ratings by level"#,
         kind: "table",
         note: r#"Mean support head ratings (1-20) now: strength and conditioning, medical, analytics, academics, by level, and at NFL clubs (design N(5.5 + 7 x budget + 2 x era, 2.8))."#,
-        sql: r#"SELECT division AS level, ROUND(AVG(support__strength__rating), 1) AS strength, ROUND(AVG(support__medical__rating), 1) AS medical, ROUND(AVG(support__analytics__rating), 1) AS analytics,
-         ROUND(AVG(support__academic__rating), 1) AS academic, COUNT(*) AS n FROM programs GROUP BY division
+        sql: r#"SELECT division AS level, ROUND(AVG(NULLIF(support__strength__rating, 0)), 1) AS strength, ROUND(AVG(NULLIF(support__medical__rating, 0)), 1) AS medical, ROUND(AVG(NULLIF(support__analytics__rating, 0)), 1) AS analytics,
+         ROUND(AVG(NULLIF(support__academic__rating, 0)), 1) AS academic, SUM(support__strength__rating > 0) AS n FROM programs GROUP BY division
          UNION ALL SELECT 'NFL', ROUND(AVG(support__strength__rating), 1), ROUND(AVG(support__medical__rating), 1), ROUND(AVG(support__analytics__rating), 1), NULL, COUNT(*) FROM clubs"#,
         says: None,
         needs: W,

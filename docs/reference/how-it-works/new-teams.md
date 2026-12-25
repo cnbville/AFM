@@ -46,7 +46,7 @@ In July about 27 boards below the FBS put football on their table (`table`), and
 - **Who hardly ever cuts it:** the Ivy League, the NESCAC and Mississippi's junior colleges (`CUT_TIED`): none of the 32 did in 2005-2026.
 - **Students** drift every year (`lower/mod.rs`): high school graduates fall 13% from 2025 to 2041, the big schools keep theirs and the small private ones pay for it.
 - **What happens the same day** (`farewell`): the news with its two biggest reasons, the school's commits and signees are free, and its later games come off the books.
-- **After that:** its players enter the winter window as men whose program was dropped and can play at once elsewhere; its coaches are out of work when the football year turns; it signs nobody.
+- **After that:** its players enter the winter window as men whose program was dropped and can play at once elsewhere; its coaches, analysts and graduate assistants are out of work when the football year turns, and its support heads look for a job with the other men out of work (`people::program_ends`); it signs nobody.
 - **Your own school:** a letter in July when its board asks, with what worries it (`tell_you_asked`), and the answer after the season: a letter when it keeps football (`tell_you_kept`), and one that holds the clock when it doesn't (`tell_you_stop`). You and your staff are paid through the winter and out of work in February.
 
 ## New high schools

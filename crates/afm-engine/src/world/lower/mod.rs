@@ -654,10 +654,11 @@ pub(crate) fn at_yours(w: &World, p: usize) -> bool {
 /// year (`program::apply_history`), so you have the winter to find a job.
 pub(crate) fn tell_you_stop(w: &mut World, p: usize, stop: Option<&stops::Stop>) {
     use crate::world::yours::{self, From, Group, Letter, News, Weight};
+    let closes = stop.is_some_and(|s| s.closes);
     if !at_yours(w, p) {
+        tell_you_post(w, p, closes);
         return;
     }
-    let closes = stop.is_some_and(|s| s.closes);
     let line = if closes { "Your school closes after this school year" } else { "Your school drops football" };
     let why = stop.map(|s| leagues::and_list(&s.why)).filter(|x| !x.is_empty());
     let mut body = vec![match (closes, why) {
@@ -674,6 +675,20 @@ pub(crate) fn tell_you_stop(w: &mut World, p: usize, stop: Option<&stops::Stop>)
         .weight(Weight::Stop)
         .letter(Letter { from: From::Boss, subject: String::new(), body });
     yours::tell(w, news);
+}
+
+/// The same word when you hold an analyst's post there between jobs: it ends
+/// with the football year too.
+fn tell_you_post(w: &mut World, p: usize, closes: bool) {
+    use crate::world::coach::Employer;
+    use crate::world::front_office::market;
+    let post = market::me(w).and_then(|c| w.coaches[c].junior_now());
+    if post.is_none_or(|j| j.employer != Employer::College(p)) {
+        return;
+    }
+    let what = if closes { "closes after this school year" } else { "drops football" };
+    let text = format!("{} {what}. Your analyst post there ends in February.", w.program_name(p));
+    market::tell(w, &text);
 }
 
 /// A game you had under contract is off: the other school dropped football.

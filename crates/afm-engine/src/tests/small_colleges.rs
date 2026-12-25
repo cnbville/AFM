@@ -9,12 +9,16 @@ use crate::calendar::Date;
 use crate::calendar::rules::automatic_bid;
 use crate::player::PlayingTime;
 use crate::world::clock::PortalWindow;
+use crate::world::coach::{Employer, Group, Junior, Post};
 use crate::world::data::Division;
 use crate::world::finance::college;
+use crate::world::front_office::market;
 use crate::world::lower::{self, Read, closed_league, leagues, least, levels, members, most, next_home, stops, takes};
+use crate::world::people::Staffer;
 use crate::world::program;
 use crate::world::recruiting;
 use crate::world::seat::Job;
+use crate::world::staff::{self, roads};
 use crate::world::yours::{News, Weight};
 use crate::world::{SPIN_UP_YEARS, Signed, Stage, World, WorldOptions};
 
@@ -300,9 +304,16 @@ fn a_stop_lets_everyone_go() {
         let e = w.people[i].cal.portal.as_ref().unwrap_or_else(|| panic!("{} stays", w.people[i].name));
         assert_eq!(e.why, "program dropped");
     }
+    let employer = Employer::College(p);
+    let young = staff::new_junior(&mut w, employer, Post::Analyst, None);
+    let strength = Staffer { name: "Paul Strong".to_string(), rating: 12, born: year - 45, ..Staffer::default() };
+    w.programs[p].support.strength = strength;
     w.year += 1;
     program::apply_history(&mut w);
     assert!(w.programs[p].head_coach.is_none() && w.coaches[coach].job.is_none(), "the coach stays on the books");
+    assert!(w.coaches[young].junior_now().is_none() && staff::juniors_of(&w, employer).is_empty());
+    assert_eq!(w.programs[p].support.strength.rating, 0);
+    assert!(w.support_market.free.iter().any(|f| f.who.name == "Paul Strong" && f.out == year + 1));
 }
 
 /// Your own school's news: a move and a stop each hold the clock with a
@@ -357,6 +368,21 @@ fn your_own_school_tells_you() {
     stops::decide(&mut w, 2030);
     assert!(w.programs[p].plays(2031) && w.lower.table.is_empty());
     assert!(news(&w, "job:kept:").is_some());
+
+    // Between jobs, on an analyst's post at a school that ends football.
+    let me = market::me(&w).unwrap();
+    roads::resign(&mut w).unwrap();
+    let q = find(&w, "Ripon");
+    let post =
+        Junior { employer: Employer::College(q), post: Post::Analyst, group: Group::QB, since: 2030, until: None };
+    w.coaches[me].junior = Some(post);
+    stop(&mut w, q, false);
+    stops::farewell(&mut w);
+    let said = &w.career.as_ref().unwrap().market.log.last().unwrap().1;
+    assert!(said.contains("drops football. Your analyst post there ends in February."), "{said}");
+    w.year += 1;
+    program::apply_history(&mut w);
+    assert!(w.coaches[me].junior_now().is_none());
 }
 
 /// A college that closed never starts football again; one that only

@@ -293,6 +293,8 @@ pub struct MarketYear {
     pub aides_gone: u16,
     /// Assistants a new strength head brought with him.
     pub aides_brought: u16,
+    /// Heads out of work because their school dropped football.
+    pub ended: u16,
 }
 
 /// The support staff market (item 10): the men out of work and each
@@ -795,6 +797,25 @@ pub(crate) fn support_bosses(w: &mut World) {
         }
     }
     fill(w, &mut rng, open, &ys);
+}
+
+/// A program that plays no more lets its support staff go: the heads look
+/// for a job with the other men out of work, and the people below them find
+/// one outside the game. Its compliance office stays, for what the school
+/// still has to answer for.
+pub(crate) fn program_ends(w: &mut World, p: usize) {
+    let year = w.year;
+    let mut s = std::mem::take(&mut w.programs[p].support);
+    let heads: Vec<Free> = depts(Who::Prog(p))
+        .iter()
+        .map(|&d| Free { dept: d, who: std::mem::take(d.post_mut(&mut s)), out: year })
+        .filter(|f| f.who.rating > 0)
+        .collect();
+    let row = w.support_market.row(year);
+    row.ended += heads.len() as u16;
+    row.aides_gone = row.aides_gone.saturating_add(s.people.len() as u16);
+    w.support_market.free.extend(heads);
+    w.programs[p].support.compliance = s.compliance;
 }
 
 /// A new team's first heads (lane 10, SK68), hired the day it is founded
