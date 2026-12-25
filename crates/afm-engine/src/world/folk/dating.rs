@@ -473,7 +473,7 @@ fn draw(w: &World, d: Date, how: Met, r: &mut Rng) -> Seeing {
     let from = if r.chance(0.5) {
         if r.chance(0.5) { town.clone() } else { yp::place_in(w, town.state, r) }
     } else {
-        let s = yp::any_state(w, r);
+        let s = yp::any_state(r);
         yp::place_in(w, s, r)
     };
     let level = w.seat_team().map(|x| x.0);

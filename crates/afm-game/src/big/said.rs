@@ -1140,6 +1140,31 @@ fn hs_recommend(w: &World, a: &Value, who: afm_engine::world::hs_assistants::Who
     )
 }
 
+/// A man you suspended indefinitely, back before his court day: the games he
+/// has sat against what the charge usually costs. Nothing to ask when he
+/// can't be taken back today (the command says why).
+pub fn reinstate(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let r = folk::arrests::can_return(w, id).ok()?;
+    let sat = match r.sat {
+        Some(0) => " No game has come up since you suspended him.".to_string(),
+        Some(n) => format!(" He has sat {}.", noun(n as usize, "game", "games")),
+        None => String::new(),
+    };
+    let back = if r.weighed.is_some() {
+        "His court day still comes to you, and the games he sat count toward that ruling."
+    } else {
+        FINAL
+    };
+    said(
+        format!("Reinstate {}?", name(w, Some(id))),
+        format!("He's back with the team and can play from today.{sat}"),
+        r.weighed.unwrap_or_default(),
+        back,
+        "Reinstate him",
+    )
+}
+
 /// Letting a man on your high school staff go.
 pub fn hs_let_go(w: &World, a: &Value) -> Option<Said> {
     let slot = num(a, "slot")? as u32;

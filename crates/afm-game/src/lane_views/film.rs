@@ -426,7 +426,7 @@ impl Film {
             "hash": self.setup.rules.hash,
             "mine": self.mine,
             "teams": teams,
-            "venue": venue::venue(w, self.cal, self.date, self.teams[0], &self.setup),
+            "venue": venue::venue(w, self.cal, self.date, self.teams[0], &self.setup, &s.skies),
             "players": players,
             "plays": plays,
             "quarters": s.quarters,

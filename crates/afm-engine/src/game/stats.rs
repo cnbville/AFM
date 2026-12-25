@@ -1315,6 +1315,57 @@ pub struct GameStats {
     /// The changes made to a lineup during the game (`pull`), both teams.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub subs: Vec<super::pull::Note>,
+    /// How the weather turned during the game, in order; empty when the
+    /// kickoff's weather held.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skies: Vec<SkyNote>,
+}
+
+/// When a game held for lightning ended.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Finish {
+    #[default]
+    SameDay,
+    NextDay,
+    /// Both teams agreed to end it early.
+    Called,
+}
+
+/// The weather from one play of a game on, and the lightning delay before
+/// it (`calendar::sky`).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SkyNote {
+    /// The first play it is played in (1 is the opening kickoff).
+    pub from: u32,
+    pub temperature: f32,
+    pub wind: f32,
+    pub wind_along: f32,
+    pub rain: bool,
+    pub snow: bool,
+    /// Minutes play was held for lightning first.
+    #[serde(default)]
+    pub hold: u16,
+    /// The rest was played the next day.
+    #[serde(default)]
+    pub next_day: bool,
+    /// Never went on: both teams agreed to end it there, with the quarter
+    /// and the clock.
+    #[serde(default)]
+    pub called: Option<(u8, f32)>,
+}
+
+impl SkyNote {
+    /// The conditions it leaves on a field that kicked off in `c`.
+    pub fn over(&self, c: super::Conditions) -> super::Conditions {
+        super::Conditions {
+            temperature: self.temperature as f64,
+            wind: self.wind as f64,
+            wind_along: self.wind_along as f64,
+            rain: self.rain,
+            snow: self.snow,
+            ..c
+        }
+    }
 }
 
 /// A hit the officials flagged in a game (coach fire, item 4): what the
@@ -1335,6 +1386,28 @@ pub struct HitFlag {
 }
 
 impl GameStats {
+    /// The weather play `n` was played in, in a game that kicked off in `c`.
+    pub fn weather_at(&self, n: u32, c: super::Conditions) -> super::Conditions {
+        self.skies.iter().rev().find(|x| x.from <= n).map_or(c, |x| x.over(c))
+    }
+
+    /// Minutes of lightning delay in the game.
+    pub fn delay(&self) -> u32 {
+        self.skies.iter().map(|x| x.hold as u32).sum()
+    }
+
+    /// Whether a lightning delay ended the game, or its rest was played the
+    /// next day.
+    pub fn finish(&self) -> Finish {
+        if self.skies.iter().any(|x| x.called.is_some()) {
+            Finish::Called
+        } else if self.skies.iter().any(|x| x.next_day) {
+            Finish::NextDay
+        } else {
+            Finish::SameDay
+        }
+    }
+
     /// The game's personal fouls on hits, taken or declined, with who was
     /// thrown out (coach fire, item 4).
     pub fn hit_flags(&self) -> Vec<HitFlag> {

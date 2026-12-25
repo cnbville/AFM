@@ -279,6 +279,9 @@ pub fn game_body(r: &GameResult, teams: Option<[&GameTeam; 2]>) -> Head {
     b.insert("penalties".into(), Value::Array(penalties(s)));
     b.insert("officiating".into(), officiating(s, r));
     b.insert("timeouts_left".into(), json!(s.timeouts_left));
+    if !s.skies.is_empty() {
+        b.insert("skies".into(), json!(s.skies));
+    }
     b.insert(
         "between".into(),
         Value::Array(r.log.iter().map(|(n, t, what)| json!({ "after": n, "team": t, "what": what })).collect()),

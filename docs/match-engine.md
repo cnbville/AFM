@@ -7213,3 +7213,23 @@ First full read of who wins, a snap at a time (`AFM_RUNDIAG=1 match_check nfl`):
 ESPN's teams won 71% to 72% of their run blocks on average in 2024 and the best one 75%, so the front seven loses too many of its blocks on runs.
 
 **The games.** The blocks are written, not read, while a play runs, with one exception: a staff counts the sacks and pressures a lineman gave up today when it thinks about benching him (`game/pull.rs`), and a lost block that was missing now counts. So points (26.8 a team game), yards a run (4.57) and tackles (61.8) stay where they were, and only a game with such a benching differs. Plays kept before this date hold the old rows, and their readers still work.
+
+## Weather that changes during a game (2026-12-25)
+
+**The cause.** A game's weather was one draw at the kickoff, kept for the whole game (`GameSetup::cond`), and nothing in the engine could change it. Lightning only wrote a number of minutes on a college game's record. "About 55% chance of rain in a 3-hour window" was played as rain on every snap.
+
+**What was built** (`calendar/sky.rs`; `game/flow.rs`, `sky_turns`, `lightning_delay`, `agree_to_end`; how it works in `docs/reference/how-it-works/match-engine.md`, "Weather that changes during a game"). Every size is proposed, not confirmed.
+
+**What it measures** (`sky::tests`: 44,928 games a level in 24 states over 24 seasons, September to November):
+
+| | FBS | High school | NFL | Real |
+|---|---|---|---|---|
+| Games stopped by lightning | 2.0% | 2.1% | 2.1% | 23 a year, mostly college: 1.5% of FBS and FCS games, 2.7% if all were FBS |
+| Under an hour and a half | 57% | 57% | 59% | most |
+| Longest | 330 min | 330 min | 330 min | 348 min |
+| Held before the kickoff | 31% | 38% | 33% | 26% |
+| Not finished that night | 9% | 18% | 0% | 14%, mostly college |
+
+Real delays: Holle and Flanagan's count of 136 games changed by lightning in 2010-2015, and their conference poster (about 66 delays during games, 34 late starts, 12 at halftime, 18 never restarted), both read through search results, not in full. The rules: NCAA lightning guideline and rule 3-3-3, NFHS guidelines (October 2024) and rule 3-1-4 as the Ohio and Arizona associations quote it.
+
+**Games whose weather holds play as before.** The turns are drawn from their own keys, and a game without one takes no new path in the engine: weather due after the final whistle leaves every play the same (`tests/game_sky.rs`).
