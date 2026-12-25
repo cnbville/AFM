@@ -283,9 +283,18 @@ screens.fo_market = async () => {
   </div></div>`;
 };
 
-// ---------- Trades ----------
+// ---------- Trades (NFL-003): two club boards side by side ----------
+// Your club on the left, theirs on the right, each with its cap, what goes
+// from it, its draft picks and its players; the tray under both. Both cap
+// panels and the stop under them come from one reader (`fo_trade_books`),
+// the one the league's rules read, this year and next.
 function foTrade() {
-  return keep("fotrade", { team: null, give: [], givePicks: [], get: [], getPicks: [], cond: null, answer: null, request: null });
+  const tr = keep("fotrade", { team: null, give: [], givePicks: [], get: [], getPicks: [], cond: null, answer: null, request: null });
+  tr.tab ||= "build";
+  tr.yr ||= { give: null, get: null };
+  tr.q ||= { give: "", get: "" };
+  tr.pos ||= { give: "", get: "" };
+  return tr;
 }
 function foRequestStatus(s) {
   if (s.closing) return "Trade agreed · closing";
@@ -313,6 +322,188 @@ function foRequest(x, tr, give) {
     </div></div>`;
 }
 const foPickKey = (p) => `${p.year}:${p.round}:${p.orig}:${p.comp ? 1 : 0}`;
+const foUp = (t) => String(t || "").replace(/^./, (c) => c.toUpperCase());
+const foPickOf = (k) => { const [year, round, orig, comp] = k.split(":").map(Number); return { year, round, orig, comp: comp === 1 }; };
+// A pick a condition can sit on: after round one, in a later draft than this season (`deals::check`).
+const foCondPick = (k) => { const p = foPickOf(k), yr = foBooksLast?.[0]?.year; return p.round > 1 && (!yr || p.year > yr); };
+// The package as the game reads it, for its books, the GM's answer and the trade.
+function foTradeArgs(tr) {
+  return {
+    team: tr.team, give_players: tr.give, get_players: tr.get,
+    give_picks: tr.givePicks.map(foPickOf), get_picks: tr.getPicks.map(foPickOf),
+    conditional: tr.cond && tr.cond.pick && tr.cond.player ? { ...foPickOf(tr.cond.pick), kind: tr.cond.kind, n: tr.cond.n || 8, player: tr.cond.player } : null,
+  };
+}
+const foMs = (v) => (v == null ? "-" : Math.abs(v) < 500 ? "$0" : money(v, { sign: true }));
+const foRead = (r) => (r && r.ovr ? esc(rpair(r.ovr)) : '<span class="fo-ttag blue" title="Nobody on your staff has seen him">Not seen</span>');
+function foTags(r) {
+  return `${r.unavailable ? `<span class="fo-ttag bad" title="${esc(r.unavailable)}">Hurt</span>` : ""}${r.no_trade ? '<span class="fo-ttag" title="No-trade clause: he must waive it to be traded">NTC</span>' : ""}${r.block ? '<span class="fo-ttag gold" title="On your trading block">Block</span>' : ""}`;
+}
+// Both clubs' books, the last ones read, for the breakdown.
+let foBooksLast = null;
+
+// The cap head: what counts against what, the three figures and next year's line.
+function foCap(b) {
+  if (!b) return "";
+  const n = b.next;
+  const cls = (v) => (v > 500 ? " up" : v < -500 ? " neg" : "");
+  const limit = b.capped
+    ? `<b>${foM(b.committed)}</b> counting of <b>${foM(b.limit)}</b><div class="fo-bar"><i style="width:${b.limit > 0 ? Math.min(100, (b.committed / b.limit) * 100).toFixed(1) : 0}%"></i></div>`
+    : `<b>${foM(b.committed)}</b> paid in ${b.year}<br>No salary cap this year`;
+  const figs = b.capped
+    ? [["Cap room now", b.room, ""], ["Room change", -b.change, "sign"], ["After trade", b.room_after, ""]]
+    : [["Payroll now", b.committed, ""], ["Change", b.change, "sign"], ["After trade", b.committed_after, ""]];
+  const fig = figs.map(([l, v, s]) => `<span><span class="st-label">${l}</span><b class="${s ? cls(b.capped ? v : 0) : v < -500 ? " neg" : ""}">${s ? foMs(v) : foM(v)}</b></span>`).join("");
+  const nowN = n.room_after + n.change;
+  const note = b.lifted ? '<span class="fo-ttag blue">Cap off · sandbox</span>' : !b.capped ? "<span>The league stops no trade this year.</span>" : "";
+  return `<div class="fo-tlimit">${limit}</div>`
+    + `<button class="fo-tfig" data-act="fo" data-fo="tbooks" title="The cap breakdown, both clubs, this year and next">${fig}<i aria-hidden="true">›</i></button>`
+    + `<div class="fo-tnext"><span class="fo-tyr">${n.year}</span><span>Room <b>${foM(nowN)}</b></span><span>Change <b class="${cls(-n.change)}">${foMs(-n.change)}</b></span><span>After <b class="${n.room_after < -500 ? "neg" : ""}">${foM(n.room_after)}</b></span>${note ? `<span class="fo-tfill"></span>${note}` : ""}</div>`;
+}
+// What goes from one club: one man in full, a pick or two as tickets, or chips.
+function foStrip(side, players, picks, pts) {
+  const x = (data) => `<button class="fo-tx" data-act="fo" data-fo="tdrop" data-side="${side}" ${data} aria-label="Take it out">×</button>`;
+  let body;
+  if (!players.length && !picks.length) body = '<div class="fo-tnone">Pick players or picks below</div>';
+  else if (players.length === 1 && !picks.length) {
+    const r = players[0];
+    body = `<div class="fo-tward"><span class="fce-slot fce-card" data-face-id="${r.id}"></span><div><b>${playerLink(r.id, r.name)}</b><small>${esc(r.pos)} · ${r.age} · ${foRead(r)} · ${foM(r.hit)} cap hit${r.through ? ` · Through ${r.through}` : ""}</small></div>${x(`data-id="${r.id}"`)}</div>`;
+  } else if (!players.length && picks.length <= 2) {
+    body = picks.map((p) => `<div class="fo-tslot"><b>R${p.round}</b><span>${p.year} Draft${p.own ? "" : ` <small>${esc(p.from.name)}</small>`}${p.comp ? " <small>comp</small>" : ""}<small>${p.points} pts</small></span>${x(`data-k="${foPickKey(p)}"`)}</div>`).join("");
+  } else {
+    body = players.map((r) => `<span class="fo-tchip"><span class="fce-slot fce-card" data-face-id="${r.id}"></span>${esc(r.name)}<small>${esc(r.pos)} · ${foM(r.hit)}</small>${x(`data-id="${r.id}"`)}</span>`).join("")
+      + picks.map((p) => `<span class="fo-tchip"><b>R${p.round}</b>${p.year} · ${p.points}${p.comp ? " · comp" : ""}${x(`data-k="${foPickKey(p)}"`)}</span>`).join("");
+  }
+  return `<div class="fo-tstrip${players.length + picks.length > 2 || (players.length && picks.length) ? " many" : ""}"><div class="fo-tside"><span class="st-label">${side === "give" ? "You give" : "You get"}</span><strong>${Math.round(pts)} pts</strong></div>${body}</div>`;
+}
+// A club's picks by draft, as tickets: its own mark, or the club it came from.
+function foStubs(side, list, sel, tr) {
+  const years = [...new Set(list.map((p) => p.year))].sort((a, b) => a - b);
+  if (!years.length) return `<div class="fo-tdraft"><div class="fo-tline"><h3>Draft picks</h3></div><span class="muted">No picks to trade.</span></div>`;
+  const y = years.includes(tr.yr[side]) ? tr.yr[side] : years[0];
+  const row = list.filter((p) => p.year === y).sort((a, b) => a.round - b.round || a.comp - b.comp);
+  const stubs = row.map((p) => {
+    const k = foPickKey(p);
+    const on = sel.includes(k);
+    return `<button class="fo-tstub${on ? " on" : ""}" data-act="fo" data-fo="tpick" data-side="${side}" data-k="${k}" aria-pressed="${on}" title="${esc(p.text)} · ${p.points} point${p.points === 1 ? "" : "s"} on your chart">${mark(p.from, 22)}<b>R${p.round}</b><small>${p.comp ? '<i>Comp</i> ' : ""}${p.points} pts</small></button>`;
+  }).join("");
+  const count = years.map((yy) => [yy, `${yy}`, { badge: sel.filter((k) => k.startsWith(`${yy}:`)).length || "" }]);
+  return `<div class="fo-tdraft"><div class="fo-tline"><h3>Draft picks</h3>${stSwitch('class="small" aria-label="Draft"', count, y, (v) => `data-act="fo" data-fo="tyear" data-side="${side}" data-y="${v}"`)}</div><div class="fo-tstubs" style="--fo-n:${Math.max(4, Math.min(row.length, 8))}">${stubs}</div></div>`;
+}
+// A club's players as cards, filtered by name and position where you are.
+function foCards(side, rows, sel, tr) {
+  const pos = [...new Set(rows.map((r) => r.pos))].sort();
+  const list = rows.slice().sort((a, b) => b.points - a.points || mid(b.ovr) - mid(a.ovr));
+  const q = (tr.q[side] || "").toLowerCase();
+  const cards = list.map((r) => {
+    const on = sel.includes(r.id);
+    const hide = (q && !r.name.toLowerCase().includes(q)) || (tr.pos[side] && r.pos !== tr.pos[side]);
+    return `<div class="fo-tcard${on ? " on" : ""}${r.unavailable && !on ? " off" : ""}" data-act="fo" data-fo="tpl" data-side="${side}" data-id="${r.id}" data-n="${esc(r.name.toLowerCase())}" data-pos="${esc(r.pos)}"${r.unavailable ? ` data-off="${esc(r.unavailable)}" title="${esc(r.unavailable)}"` : ""}${hide ? " hidden" : ""}>
+      <span class="fce-slot fce-card" data-face-id="${r.id}"></span>
+      <div><b>${playerLink(r.id, r.name)}</b><small>${esc(r.pos)} · ${r.age} · ${foRead(r)}${foTags(r)}<em>${foM(r.hit)} · ${r.points} pts</em></small></div>
+      <span class="fo-tplus" aria-hidden="true">${on ? "✓" : "+"}</span></div>`;
+  }).join("");
+  return `<div class="fo-tplayers"><div class="fo-tline"><h3>Players</h3><input class="fo-tsearch" type="search" placeholder="Search players" aria-label="Search players" data-fo-q="${side}" value="${esc(tr.q[side] || "")}">${stMenu(`data-fo-pos="${side}" aria-label="Position"`, [["", "All positions"], ...pos.map((p) => [p, p])], tr.pos[side] || "")}</div>
+    <div class="fo-tgrid">${cards || stEmpty("", "Nobody to trade.", "A man on injured reserve or out of contract can't be traded.")}</div></div>`;
+}
+function foBoard(side, team, sub, books, rows, picks, sel, selPicks, tr, pts, name) {
+  const c = (team && team.colors) || ["#555", "#333"];
+  return `<section class="panel fo-tboard" style="--fo-tm:${esc(c[0])}">
+    <div class="fo-tclub"><div class="fo-tname">${mark(team, 40)}<div>${name || `<h2>${esc(team.name)}</h2>`}<small>${sub}</small></div></div>${foCap(books)}</div>
+    ${foStrip(side, rows.filter((r) => sel.includes(r.id)), picks.filter((p) => selPicks.includes(foPickKey(p))), pts)}
+    ${foStubs(side, picks, selPicks, tr)}
+    ${foCards(side, rows, sel, tr)}
+  </section>`;
+}
+// The GM's answer above the tray: a yes, a counter with the pick he wants, or a no.
+function foAnswer(ans, other) {
+  if (!ans) return "";
+  const kind = ans.accept ? "yes" : ans.counter ? "counter" : "no";
+  const gm = other ? `${esc(other.team.gm)}, ${esc(other.team.name)} GM · ` : "";
+  const act = ans.accept ? foBtn("tpropose", "Make the trade", {}, "primary")
+    : ans.counter ? `${ans.counter.map(foPick).join(" ")} ${foBtn("taddcounter", "Add it", {}, "primary")}` : "";
+  return `<div class="fo-tans ${kind}">${other ? mark(other.team, 34) : ""}<div><q>${esc(ans.text)}</q><small>${gm}Your chart: you give ${ans.points[0]}, you get ${ans.points[1]}.</small></div><span class="fo-tfill"></span>${act}</div>`;
+}
+// A condition on one of your picks: it moves up a round on what a man you get does.
+function foCondRow(tr, x, getP) {
+  if (!tr.cond) return "";
+  const picks = x.picks.filter((p) => tr.givePicks.includes(foPickKey(p)) && foCondPick(foPickKey(p)));
+  const kinds = [["games", "plays in"], ["starts", "starts"], ["pro_bowl", "makes the Pro Bowl"], ["snaps", "plays"]];
+  const n = tr.cond.kind === "pro_bowl" ? "" : `<input type="number" min="1" max="${tr.cond.kind === "snaps" ? 100 : 17}" data-fo-cond="n" value="${tr.cond.n || 8}" aria-label="How many"> ${tr.cond.kind === "snaps" ? "% of the snaps" : "games"}`;
+  return `<div class="panel fo-tcond"><b>Condition</b>${stMenu('data-fo-cond="pick" aria-label="The pick"', picks.map((p) => [foPickKey(p), foUp(p.text)]), tr.cond.pick)} moves up a round if ${stMenu('data-fo-cond="player" aria-label="Who"', getP.map((r) => [r.id, r.name]), tr.cond.player)} ${stMenu('data-fo-cond="kind" aria-label="On what"', kinds, tr.cond.kind)} ${n}<span class="fo-tfill"></span><button class="fo-tquiet" data-act="fo" data-fo="tuncond">Remove condition</button></div>`;
+}
+function foTray(x, tr, other, givePts, getPts, stop, giveP, getP) {
+  const empty = !(tr.give.length || tr.givePicks.length) || !(tr.get.length || tr.getPicks.length);
+  const why = !x.open ? x.shut : empty ? "Put something on each side first." : "";
+  const canCond = tr.givePicks.some(foCondPick) && getP.length;
+  const dis = (w) => (w ? ` disabled title="${esc(w)}"` : "");
+  return `<div class="panel fo-ttray"><div class="fo-tbal"><span class="st-label">Your chart</span><b>${Math.round(givePts)} given</b><span aria-hidden="true">⇄</span><b>${Math.round(getPts)} received</b></div>
+    <button class="fo-tquiet fo-tsep" data-act="fo" data-fo="tbooks">Cap breakdown</button>
+    ${stop ? `<span class="fo-tstop">${esc(stop)}</span>` : ""}<span class="fo-tfill"></span>
+    ${tr.cond ? "" : `<button class="fo-tquiet" data-act="fo" data-fo="tcond"${dis(canCond ? "" : "Give a pick after round one in a later draft, and get a player first.")}>+ Set condition</button>`}
+    <button class="fo-tquiet" data-act="fo" data-fo="tclear">Clear</button>
+    ${other ? aiCallBtn(other, "Call their GM", tr.get.length ? { id: tr.get[0] } : {}) : ""}
+    <button class="st-btn small glass" data-act="fo" data-fo="teval"${dis(why)}>Ask their GM</button>
+    <button class="st-btn small primary" data-act="fo" data-fo="tpropose"${dis(why || stop)}>Make the trade</button></div>`;
+}
+// Calls: other clubs' offers for your men, waiting and answered.
+function foCalls(x) {
+  const gmOf = (t) => (x.teams.find((o) => o.ref.id === t.ref.id) || {}).gm;
+  const card = (c) => {
+    const p = c.player;
+    return `<div class="fo-tcall${c.answered ? " done" : ""}">${mark(c.team, 40)}<div><b>${teamLink(c.team)}</b><small>${gmOf(c.team) ? `GM ${esc(gmOf(c.team))} · ` : ""}${c.answered ? `called ${esc(c.date)}, answered` : `answer by ${esc(c.until)}`}</small></div>
+      <div class="fo-tfor">${p ? `<span class="fce-slot fce-card" data-face-id="${p.id}"></span><div><b>${playerLink(p.id, p.name)}</b><small>${esc(p.pos)} · ${p.age} · ${foRead(p)}</small></div>` : ""}<span class="fo-tfill"></span><span class="fo-picks">${c.picks.map(foPick).join("")}</span></div>
+      <div class="st-actions">${c.answered ? "" : `${foBtn("call", "Accept", { k: c.k, yes: 1 }, "primary")}${p ? foBtn("tcounter", "Counter", { team: c.team.ref.id, id: p.id, picks: c.picks.map(foPickKey).join(",") }) : ""}<button class="fo-tquiet" data-act="fo" data-fo="call" data-k="${c.k}" data-yes="0">Turn down</button>`}</div></div>`;
+  };
+  const wait = x.calls.filter((c) => !c.answered), done = x.calls.filter((c) => c.answered);
+  return `<div class="fo-tlist"><div class="fo-tline"><h2>Calls waiting</h2><small class="muted">Clubs that want one of your players. Counter opens Build a trade with their offer in it. An unanswered call lapses on its date.</small></div>
+    ${wait.map(card).join("") || stEmpty("", "No calls waiting.", "Clubs call during their own trade windows. Putting a man on the block brings more calls.")}
+    ${done.length ? `<div class="fo-tline"><h3>Answered</h3></div>${done.map(card).join("")}` : ""}</div>`;
+}
+function foBlock(x, tr, giveP) {
+  const rows = x.block.map((r) => `<div class="fo-tcard flat"><span class="fce-slot fce-card" data-face-id="${r.id}"></span><div><b>${playerLink(r.id, r.name)}</b><small>${esc(r.pos)} · ${r.age} · ${foRead(r)}</small></div><span class="st-actions">${foBtn("shop", "Shop him", { id: r.id, name: r.name })}<button class="fo-tquiet" data-act="fo" data-fo="block" data-id="${r.id}" data-on="0">Take off</button></span></div>`).join("");
+  return `<div class="fo-ttwo"><div class="fo-tlist">${foRequest(x, tr, giveP) || `<div class="panel">${stEmpty("", "The trade finder opens with trades.", x.shut)}</div>`}</div>
+    <div class="panel fo-tlist"><div class="fo-tline"><h2>On the block</h2><small class="muted">Buyers in each window treat them as available</small></div>
+      ${rows || stEmpty("", "Nobody on the block.", "Put a player on the block below.")}
+      ${stMenu('data-fo-blockadd aria-label="Put a player on the block"', [["", "Put a player on the block…"], ...x.roster.filter((r) => !r.block).map((r) => [r.id, `${r.pos} ${r.name}`, { off: !!r.unavailable, tip: r.unavailable }])])}</div></div>`;
+}
+function foHistory(x) {
+  const made = x.made.map((m) => `<div class="fo-thist"><span>${esc(m.date)}</span><span>${esc(m.text)}</span></div>`).join("");
+  const conds = x.conditionals.map((c) => `<div class="fo-tconds">${foPick(c.pick)}<div><b>${esc(foUp(c.pick.text))}</b><small>${esc(c.cond)}${c.player ? ` (${esc(c.player)})` : ""}</small></div><span class="fo-ttag${c.from_me ? "" : " gold"}">${c.from_me ? "Yours" : "Theirs"}</span></div>`).join("");
+  return `<div class="fo-ttwo"><div class="panel fo-tlist"><h2>Trades you made</h2>${made || stEmpty("", "No trades yet.", "Trades your club makes, by you or your staff, are written here.")}</div>
+    <div class="panel fo-tlist"><h2>Conditional picks on the books</h2>${conds || stEmpty("", "None on the books.", "A pick with a condition shows here until it is settled after the season.")}${conds ? '<small class="muted">Settled after the season. A met condition moves the pick up a round.</small>' : ""}</div></div>`;
+}
+// The cap breakdown: both clubs, this year and next, from the same books.
+function foBreakdown() {
+  const bs = foBooksLast;
+  if (!bs) return;
+  const line = (a, b, cls = "") => `<div class="fo-tmoney ${cls}"><span>${a}</span><b>${b}</b></div>`;
+  const club = (b) => {
+    const n = b.next;
+    const kept = b.kept_paid + b.kept_bonus;
+    const off = b.change - b.taken_on - kept;
+    const now = b.capped
+      ? `${line(b.carryover > 500 ? `Cap, with ${foM(b.carryover)} carried over` : "Cap", foM(b.limit))}${line("Counting today", foM(b.committed))}${line("Room now", foM(b.room))}`
+      : `${line("Paid this year so far and to come", foM(b.committed))}`;
+    const moves = `${b.taken_on > 500 ? line("Coming in: pay still to come", foMs(b.taken_on), "sub") : ""}${b.kept_paid > 500 ? line("Going out: already paid them", foMs(b.kept_paid), "sub") : ""}${b.kept_bonus > 500 ? line("Going out: their bonus, kept", foMs(b.kept_bonus), "sub") : ""}${Math.abs(off) > 500 ? line("Off your count (men going out, the top 51)", foMs(off), "sub") : ""}`;
+    const after = b.capped ? `${line("Counting after the trade", foM(b.committed_after))}${line("Room after the trade", foM(b.room_after), "total")}` : line("Paid after the trade", foM(b.committed_after), "total");
+    return `<div class="fo-tbreak"><div class="fo-tname">${mark(b.team, 30)}<h3>${esc(b.team.name)}</h3>${b.lifted ? '<span class="fo-ttag blue">Cap off · sandbox</span>' : ""}</div>
+      <h4>${b.year} league year</h4>${now}${moves}${after}
+      <h4>${n.year} league year</h4>${line("Projected cap", foM(n.limit))}${line("Counting today", foM(n.committed))}${Math.abs(n.change) > 500 ? line("The trade", foMs(n.change), "sub") : ""}${n.kept_bonus > 500 ? line("Of it, bonus kept for men going out", foM(n.kept_bonus), "sub") : ""}${line("Room after the trade", foM(n.room_after), "total")}</div>`;
+  };
+  const o = document.createElement("div");
+  o.className = "overlay";
+  o.innerHTML = `<div class="box fo-tsheet" role="dialog" aria-modal="true" aria-label="Cap breakdown"><div class="fo-tline"><h2>Cap breakdown</h2><span class="fo-tfill"></span><button class="st-btn small glass" data-close>Close</button></div>
+    <div class="fo-ttwo">${bs.map(club).join("")}</div>
+    <p class="muted">The buyer takes on what is still to come of each man's pay; the seller keeps what it has paid him and what is left of his signing bonus. Before the first game only the 51 biggest cap hits count, so a man coming in can push another off the count. Next year's cap is the league's projection. ${bs.some((b) => !b.capped) ? "In a year with no cap the league stops no trade." : ""}</p></div>`;
+  document.body.appendChild(o);
+  const keys = (ev) => { if (ev.key === "Escape") { ev.preventDefault(); end(); } };
+  const end = () => { o.remove(); document.removeEventListener("keydown", keys, true); };
+  document.addEventListener("keydown", keys, true);
+  o.addEventListener("mousedown", (ev) => { if (ev.target === o) end(); });
+  o.querySelector("[data-close]").addEventListener("click", end);
+  o.querySelector("[data-close]").focus();
+}
 screens.fo_trades = async (a = {}) => {
   const x = await api("fo_trades");
   const tr = foTrade();
@@ -325,47 +516,49 @@ screens.fo_trades = async (a = {}) => {
     for (const id of a.get || []) if (!tr.get.includes(Number(id))) tr.get.push(Number(id));
     if (a.give) tr.request = null;
     for (const id of a.give || []) if (!tr.give.includes(Number(id))) tr.give.push(Number(id));
+    tr.tab = "build";
     delete a.team; delete a.get; delete a.give;
   }
+  if (a.tab) { tr.tab = a.tab; delete a.tab; }
   if (tr.team == null && x.teams.length) tr.team = x.teams[0].ref.id;
   const other = tr.team != null ? await api("fo_trade_team", { team: tr.team }) : null;
   // A man who has left the list since (injured reserve, a trade, a release)
   // comes out of the package you were building.
   tr.give = tr.give.filter((id) => x.roster.some((r) => r.id === id));
   if (other) tr.get = tr.get.filter((id) => other.rows.some((r) => r.id === id));
-  const pts = (list, sel, key) => list.filter((p) => sel.includes(key(p))).reduce((s, p) => s + (p.points || 0), 0);
+  tr.givePicks = tr.givePicks.filter((k) => x.picks.some((p) => foPickKey(p) === k));
+  if (other) tr.getPicks = tr.getPicks.filter((k) => other.picks.some((p) => foPickKey(p) === k));
+  const pts = (list, sel) => list.filter((p) => sel.includes(foPickKey(p))).reduce((s, p) => s + (p.points || 0), 0);
   const giveP = x.roster.filter((r) => tr.give.includes(r.id));
   const getP = other ? other.rows.filter((r) => tr.get.includes(r.id)) : [];
-  const givePts = giveP.reduce((s, r) => s + r.points, 0) + pts(x.picks, tr.givePicks, foPickKey);
-  const getPts = getP.reduce((s, r) => s + r.points, 0) + (other ? pts(other.picks, tr.getPicks, foPickKey) : 0);
-  const pickBox = (list, sel, side) => list.map((p) => `<label class="fo-pickbox ${sel.includes(foPickKey(p)) ? "on" : ""}"><input type="checkbox" data-fo-pick="${side}" data-k="${foPickKey(p)}" ${sel.includes(foPickKey(p)) ? "checked" : ""}>${foPick(p)}<small>${p.points}</small></label>`).join("") || '<span class="muted">No picks to trade.</span>';
-  const plist = (rows, sel, side) => `${stTable('class="fo-tradelist"', `<tr><th></th><th class="l">Player</th><th class="l">Pos</th><th>Age</th><th>Rating</th><th>Cap hit</th><th title="His value over his contract, on your chart">Value</th></tr>`, `${rows.slice().sort((a, b) => sel.includes(b.id) - sel.includes(a.id) || mid(b.ovr) - mid(a.ovr)).map((r) => `<tr class="${sel.includes(r.id) ? "on" : ""}"><td><input type="checkbox" data-fo-pl="${side}" data-id="${r.id}" ${sel.includes(r.id) ? "checked" : r.unavailable ? "disabled" : ""} ${r.unavailable ? `title="${esc(r.unavailable)}"` : r.no_trade ? 'title="No-trade clause"' : ""}></td><td class="l">${playerLink(r.id, r.name)}${r.unavailable ? ` <span class="st-pill bad" title="${esc(r.unavailable)}">Hurt</span>` : ""}${r.no_trade ? ' <span class="st-pill">NTC</span>' : ""}${r.block ? ' <span class="st-pill gold">Block</span>' : ""}</td><td class="l">${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td>${foM(r.hit)}</td><td class="${r.points < 0 ? "neg" : ""}">${r.points}</td></tr>`).join("")}`, { pin: 2 })}`;
-  const calls = x.calls.filter((c) => !c.answered).map((c) => `<div class="fo-call">${mark(c.team, 40)}<div><b>${teamLink(c.team)} call about ${c.player ? playerLink(c.player.id, c.player.name) : "a player"}</b><small>They offer ${c.picks.map(foPick).join(" ")} · answer by ${esc(c.until)}</small></div><div class="st-actions">${foBtn("call", "Accept", { k: c.k, yes: 1 }, "primary")} ${foBtn("call", "Turn down", { k: c.k, yes: 0 })}</div></div>`).join("");
-  const ans = tr.answer;
-  const condOpts = tr.givePicks.length && tr.get.length ? `<div class="fo-cond"><label class="fo-check"><input type="checkbox" data-fo-cond="on" ${tr.cond ? "checked" : ""}> Make one of your picks conditional</label>${tr.cond ? `${stMenu('data-fo-cond="pick" aria-label="The pick"', x.picks.filter((p) => tr.givePicks.includes(foPickKey(p)) && p.round > 1).map((p) => [foPickKey(p), p.text]), tr.cond.pick)} moves up a round ${stMenu('data-fo-cond="kind" aria-label="On what"', [["games", "if he plays in"], ["starts", "if he starts"], ["pro_bowl", "if he makes the Pro Bowl"], ["snaps", "if he plays"]], tr.cond.kind)}${tr.cond.kind !== "pro_bowl" ? `<input type="number" min="1" max="${tr.cond.kind === "snaps" ? 100 : 17}" data-fo-cond="n" value="${tr.cond.n || 8}"> ${tr.cond.kind === "snaps" ? "% of the snaps" : "games"}` : ""} · ${stMenu('data-fo-cond="player" aria-label="Who"', getP.map((r) => [r.id, r.name]), tr.cond.player)}` : ""}</div>` : "";
-  return `<div class="film"><div class="pad fo">
-    ${foHead(x.team, "Trades", `${x.open ? `Trades are open until the deadline, ${esc(x.deadline)}, 4 PM ET.` : esc(x.shut)} The other GM answers by his own read of the players, his chart and whether his club is chasing a title. Your chart: ${x.classic ? "the classic one" : "a surplus-value chart"}.`, foOwner("trades", x.owner))}
-    ${foRequest(x, tr, giveP)}
-    ${calls ? `<div class="panel"><h2>Calls waiting</h2>${calls}</div>` : ""}
-    <div class="panel fo-builder"><h2>Build a trade <small>with ${stMenu('data-fo-team aria-label="Trade with"', x.teams.map((t) => [t.ref.id, `${t.name} · ${t.mode}`]), tr.team)}</small></h2>
-      ${other ? `<div class="sub">${mark(other.team, 20)} ${teamLink(other.team)} · GM ${esc(other.team.gm)} · ${esc(other.team.mode)} · cap room ${foM(other.room)} ${aiCallBtn(other, "Call their GM", tr.get.length ? { id: tr.get[0] } : {})}</div>` : ""}
-      <div class="fo-sides">
-        <div><div class="st-label">You give · ${Math.round(givePts)} point${Math.round(givePts) === 1 ? "" : "s"}</div>${plist(x.roster, tr.give, "give")}<div class="fo-picks">${pickBox(x.picks, tr.givePicks, "give")}</div></div>
-        <div><div class="st-label">You get · ${Math.round(getPts)} point${Math.round(getPts) === 1 ? "" : "s"}</div>${other ? plist(other.rows, tr.get, "get") + `<div class="fo-picks">${pickBox(other.picks, tr.getPicks, "get")}</div>` : ""}</div>
+  const givePts = giveP.reduce((s, r) => s + r.points, 0) + pts(x.picks, tr.givePicks);
+  const getPts = getP.reduce((s, r) => s + r.points, 0) + (other ? pts(other.picks, tr.getPicks) : 0);
+  // Both clubs' cap with the package as it stands, and what stops it.
+  let books = null;
+  if (other) books = await api("fo_trade_books", foTradeArgs(tr)).catch(() => null);
+  foBooksLast = books ? books.books : null;
+  const both = (tr.give.length || tr.givePicks.length) && (tr.get.length || tr.getPicks.length);
+  const stop = x.open && both && books ? books.stop : null;
+  const tab = ["build", "calls", "block", "history"].includes(tr.tab) ? tr.tab : "build";
+  const waiting = x.calls.filter((c) => !c.answered).length;
+  setColors(x.team.colors);
+  const head = `<div class="fo-thead"><div class="h1">Trades</div>${stTabs('aria-label="Trades"', [["build", "Build a trade"], ["calls", "Calls", { badge: waiting || "" }], ["block", "Trading block"], ["history", "History"]], tab, (v) => `data-act="fo" data-fo="ttab" data-t="${v}"`)}<span class="fo-tfill"></span>
+    <small>${x.open ? `Deadline ${esc(x.deadline)} · 4 PM ET` : "Trades closed"}</small>${foOwner("trades", x.owner)}<button class="fo-tquiet fo-tfind" data-act="fo" data-fo="finder" data-resume="1">Trade finder ›</button></div>${gotoFor(S.route.screen, S.route.args)}`;
+  let body = "";
+  if (tab === "build") {
+    const name = stMenu('data-fo-team aria-label="Trade with"', x.teams.map((t) => [t.ref.id, t.name]), tr.team);
+    body = `${x.open ? "" : `<div class="panel fo-tbanner"><b>${esc(x.shut)}</b><small>You can still look at every club and build a package; asking their GM and trading open again with the league year, ${esc(x.league_year)}.</small></div>`}
+      <div class="fo-tpair${x.open ? "" : " shut"}">
+        ${foBoard("give", x.team, `Your club · your chart: ${x.classic ? "the classic one" : "a surplus-value chart"}`, books && books.books[0], x.roster, x.picks, tr.give, tr.givePicks, tr, givePts)}
+        ${other ? foBoard("get", other.team, `${esc(other.team.mode[0].toUpperCase() + other.team.mode.slice(1))} · GM ${esc(other.team.gm)}`, books && books.books[1], other.rows, other.picks, tr.get, tr.getPicks, tr, getPts, `<h2>${name}</h2>`) : ""}
       </div>
-      ${condOpts}
-      <div class="st-actions">${foBtn("teval", "Ask their GM", {}, "glass")} ${foBtn("tpropose", "Make the trade", {}, "primary")} ${foBtn("tclear", "Clear", {})}</div>
-      ${other ? aiSayBox(other.say ? { say: { ...other.say, args: { ...other.say.args, ...(tr.get.length ? { id: tr.get[0] } : {}) } } } : other, "fo-trade", { wrap: "panel", hand: true, preset: { cmd: "fo_say", args: { desk: "trade", club: tr.team }, limit: 400 }, words: { title: "Say it to their GM", ph: "Say what you want from their GM, and why. It goes on a call, where he answers.", foot: "The boxes above still work.", btn: "Call and say it" } }) : ""}
-      ${ans ? `<div class="fo-answer ${ans.accept ? "Signed" : "Counter"}"><b>${esc(ans.text)}</b>${ans.counter ? `<div>${ans.counter.map(foPick).join(" ")} ${foBtn("taddcounter", "Add it", {})}</div>` : ""}<small>Your chart: you give ${ans.points[0]}, you get ${ans.points[1]}.</small></div>` : ""}
-    </div>
-    <div class="grid2">
-      <div class="panel"><h2>Your trading block <small>buyers in each window treat them as available</small></h2>${x.block.length ? x.block.map((r) => `<div class="item"><span class="when">${esc(r.pos)}</span><span>${playerLink(r.id, r.name)} ${foBtn("block", "Take off", { id: r.id, on: 0 })} ${foBtn("shop", "Shop him", { id: r.id, name: r.name })}</span></div>`).join("") : stEmpty("", "Nobody on the block.", "Pick a player below.")}
-        ${stMenu('data-fo-blockadd aria-label="Put a player on the block"', [["", "Put a player on the block…"], ...x.roster.filter((r) => !r.block).map((r) => [r.id, `${r.pos} ${r.name}`, { off: !!r.unavailable, tip: r.unavailable }])])}</div>
-      <div class="panel"><h2>On the books</h2>${x.conditionals.map((c) => `<div class="item"><span class="when">${c.from_me ? "Yours" : "Theirs"}</span><span>${foPick(c.pick)} ${esc(c.cond)} (${esc(c.player || "")})</span></div>`).join("")}${x.made.map((m) => `<div class="item"><span class="when">${esc(m.date)}</span><span>${esc(m.text)}</span></div>`).join("") || (x.conditionals.length ? "" : stEmpty("", "No trades yet."))}</div>
-    </div>
-  </div></div>`;
+      <div class="fo-tbottom">${foAnswer(tr.answer, other)}${foCondRow(tr, x, getP)}${foTray(x, tr, other, givePts, getPts, stop, giveP, getP)}
+      ${other ? aiSayBox(other.say ? { say: { ...other.say, args: { ...other.say.args, ...(tr.get.length ? { id: tr.get[0] } : {}) } } } : other, "fo-trade", { wrap: "panel", hand: true, preset: { cmd: "fo_say", args: { desk: "trade", club: tr.team }, limit: 400 }, words: { title: "Say it to their GM", ph: "Say what you want from their GM, and why. It goes on a call, where he answers.", foot: "The boards above still work.", btn: "Call and say it" } }) : ""}</div>`;
+  } else if (tab === "calls") body = foCalls(x);
+  else if (tab === "block") body = foBlock(x, tr, giveP);
+  else body = foHistory(x);
+  return `<div class="film"><div class="pad fo fo-trades">${head}${body}</div></div>`;
 };
-
 // ---------- Roster moves: the cut, the 53, the squad, reserve, the wire ----------
 // A button whose move isn't open for him today: greyed, with why.
 const foOff = (text, why) => `<button class="st-btn small glass" disabled title="${esc(why)}">${esc(text)}</button>`;
@@ -525,6 +718,8 @@ function foChoose(title, note, options) {
 document.addEventListener("click", async (ev) => {
   const el = ev.target.closest("[data-act=fo]");
   if (!el) return;
+  // A name on a trade card opens his page; the card's own click picks him.
+  if (el.dataset.fo === "tpl" && ev.target.closest("a")) return;
   const d = el.dataset;
   const id = d.id != null ? Number(d.id) : undefined;
   // Its control says it is busy while the game works on it (`acting`).
@@ -622,23 +817,52 @@ document.addEventListener("click", async (ev) => {
       case "call": await foDo("fo_call", { k: Number(d.k), yes: d.yes === "1" }); break;
       case "block": await foDo("fo_block", { id, on: d.on === "1" }, "Off the block."); break;
       case "shop": go("fo_finder", { id }); break;
-      case "finder": go("fo_finder", { pick: true }); break;
+      case "finder": go("fo_finder", d.resume ? { resume: true } : { pick: true }); break;
+      case "ttab": foTrade().tab = d.t; foRedraw(); break;
+      case "tyear": foTrade().yr[d.side] = Number(d.y); foRedraw(); break;
+      case "tbooks": foBreakdown(); break;
+      case "tpl":
+      case "tpick":
+      case "tdrop": {
+        const tr = foTrade();
+        if (d.fo === "tpl" && d.off && !el.classList.contains("on")) { toast(d.off); break; }
+        const pick = d.k != null;
+        const list = d.side === "give" ? (pick ? tr.givePicks : tr.give) : pick ? tr.getPicks : tr.get;
+        const v = pick ? d.k : id;
+        const k = list.indexOf(v);
+        if (k >= 0) list.splice(k, 1);
+        else if (d.fo !== "tdrop") list.push(v);
+        if (d.side === "give" && !pick) tr.request = null;
+        // A condition reads a pick you still give and a man you still get.
+        if (tr.cond && (!tr.givePicks.includes(tr.cond.pick) || !tr.get.includes(tr.cond.player))) tr.cond = null;
+        tr.answer = null;
+        foRedraw();
+        break;
+      }
+      case "tcond": {
+        const tr = foTrade();
+        const pick = tr.givePicks.find(foCondPick);
+        if (pick && tr.get.length) tr.cond = { kind: "games", n: 8, pick, player: tr.get[0] };
+        tr.answer = null;
+        foRedraw();
+        break;
+      }
+      case "tuncond": Object.assign(foTrade(), { cond: null, answer: null }); foRedraw(); break;
+      // Counter a club's call: Build a trade with their offer in it.
+      case "tcounter":
+        Object.assign(foTrade(), { tab: "build", team: Number(d.team), give: [id], givePicks: [], get: [], getPicks: (d.picks || "").split(",").filter(Boolean), cond: null, answer: null, request: null });
+        foRedraw();
+        break;
       case "tclear": Object.assign(foTrade(), { request: null, give: [], givePicks: [], get: [], getPicks: [], cond: null, answer: null }); foRedraw(); break;
       case "teval":
       case "tpropose": {
         const tr = foTrade();
-        const pk = (k) => { const [year, round, orig, comp] = k.split(":").map(Number); return { year, round, orig, comp: comp === 1 }; };
-        const args = {
-          team: tr.team, give_players: tr.give, get_players: tr.get,
-          give_picks: tr.givePicks.map(pk), get_picks: tr.getPicks.map(pk),
-          conditional: tr.cond && tr.cond.pick && tr.cond.player ? { ...pk(tr.cond.pick), kind: tr.cond.kind, n: tr.cond.n || 8, player: tr.cond.player } : null,
-        };
         try {
-          const a = await api(d.fo === "teval" ? "fo_trade_eval" : "fo_trade_propose", args);
+          const a = await api(d.fo === "teval" ? "fo_trade_eval" : "fo_trade_propose", foTradeArgs(tr));
           tr.answer = a;
           if (d.fo === "tpropose" && a.accept) {
             toast("Trade made.");
-            Object.assign(tr, { give: [], givePicks: [], get: [], getPicks: [], cond: null });
+            Object.assign(tr, { give: [], givePicks: [], get: [], getPicks: [], cond: null, answer: null });
             S.status = null;
           }
           foRedraw();
@@ -668,31 +892,16 @@ document.addEventListener("change", async (ev) => {
   } else if (dd.foRequest !== undefined) {
     foTrade().request = t.value === "" ? "" : Number(t.value);
     foRedraw();
-  } else if (dd.foPl) {
-    const tr = foTrade();
-    if (dd.foPl === "give") tr.request = null;
-    const list = dd.foPl === "give" ? tr.give : tr.get;
-    const id = Number(dd.id);
-    const k = list.indexOf(id);
-    if (t.checked && k < 0) list.push(id);
-    if (!t.checked && k >= 0) list.splice(k, 1);
-    tr.answer = null;
-    foRedraw();
-  } else if (dd.foPick) {
-    const tr = foTrade();
-    const list = dd.foPick === "give" ? tr.givePicks : tr.getPicks;
-    const k = list.indexOf(dd.k);
-    if (t.checked && k < 0) list.push(dd.k);
-    if (!t.checked && k >= 0) list.splice(k, 1);
-    tr.answer = null;
+  } else if (dd.foPos !== undefined) {
+    foTrade().pos[dd.foPos] = t.value;
     foRedraw();
   } else if (dd.foTeam !== undefined) {
     Object.assign(foTrade(), { team: Number(t.value), get: [], getPicks: [], cond: null, answer: null });
+    foTrade().yr.get = null;
     foRedraw();
   } else if (dd.foCond) {
     const tr = foTrade();
-    if (dd.foCond === "on") tr.cond = t.checked ? { kind: "games", n: 8, pick: null, player: tr.get[0] || null } : null;
-    else if (tr.cond) tr.cond[dd.foCond] = dd.foCond === "n" || dd.foCond === "player" ? Number(t.value) : t.value;
+    if (tr.cond) tr.cond[dd.foCond] = dd.foCond === "n" || dd.foCond === "player" ? Number(t.value) : t.value;
     if (tr.cond && !tr.cond.pick) {
       const s = document.querySelector("[data-fo-cond=pick]");
       tr.cond.pick = s ? s.value : tr.givePicks[0];
@@ -704,4 +913,15 @@ document.addEventListener("change", async (ev) => {
   } else if (dd.foProtect) {
     await foDo("fo_protect", { id: Number(dd.foProtect), on: t.checked });
   }
+});
+// The trade boards' name search filters the cards where you are, without a redraw.
+document.addEventListener("input", (ev) => {
+  const t = ev.target;
+  const side = t.dataset && t.dataset.foQ;
+  if (!side) return;
+  const tr = foTrade();
+  tr.q[side] = t.value;
+  const q = t.value.trim().toLowerCase();
+  const grid = t.closest(".fo-tplayers");
+  for (const c of grid ? grid.querySelectorAll(".fo-tcard") : []) c.hidden = (q && !c.dataset.n.includes(q)) || (tr.pos[side] && c.dataset.pos !== tr.pos[side]);
 });
