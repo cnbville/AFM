@@ -826,6 +826,7 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
     }))
     .map(|mut v: Value| {
         v["film_now"] = film_now.unwrap_or(Value::Null);
+        v["medical_news"] = json!(sc::med_news::words(w, id));
         v
     })
 }
@@ -1493,7 +1494,12 @@ fn instruct(w: &mut World, args: &Value) -> Result<(), String> {
 pub fn public_boards(w: &World) -> Value {
     let year = w.year;
     let s = &w.scouting.public;
-    let name = |id: u32| sc::place(w, id).map(|i| row(w, i));
+    // His line, with what's out on his medicals.
+    let name = |id: u32| {
+        let mut r = row(w, sc::place(w, id)?);
+        r["medical"] = json!(sc::med_news::words(w, id));
+        Some(r)
+    };
     let desks: Vec<Value> = w
         .scouting
         .desks
@@ -2060,6 +2066,22 @@ pub fn predraft_view(w: &World) -> Reply {
             }))
         })
         .collect();
+    // Clubs' medical worries that came out, the most talked about first.
+    let mut hurt: Vec<(usize, u32)> = Vec::new();
+    for m in &pd.medicals {
+        match hurt.iter_mut().find(|h| h.1 == m.player) {
+            Some(h) => h.0 += 1,
+            None => hurt.push((1, m.player)),
+        }
+    }
+    hurt.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let medicals: Vec<Value> = hurt
+        .iter()
+        .filter_map(|&(_, id)| {
+            let i = sc::place(w, id)?;
+            Some(json!({ "player": row(w, i), "said": sc::med_news::words(w, id)? }))
+        })
+        .collect();
     let refuses: Vec<Value> = pd
         .refuses
         .iter()
@@ -2099,7 +2121,7 @@ pub fn predraft_view(w: &World) -> Reply {
         ["The draft", date_text(dates.draft[0].date)],
     ]);
     Ok(
-        json!({ "choices": choices, "leaks": leaks, "refuses": refuses, "lists": lists, "calendar": cal, "board": draft_board(w)? }),
+        json!({ "choices": choices, "leaks": leaks, "medicals": medicals, "refuses": refuses, "lists": lists, "calendar": cal, "board": draft_board(w)? }),
     )
 }
 
