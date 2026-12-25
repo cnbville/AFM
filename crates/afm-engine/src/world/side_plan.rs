@@ -584,7 +584,12 @@ pub struct Point {
     pub text: String,
     /// How far it speaks for you, or against you (the log odds of his yes).
     pub by: f64,
+    /// What he says when it weighed most for his yes, and for his no.
+    says: [&'static str; 2],
 }
+
+/// His yes and his no when nothing in your case stood out.
+const PLAIN: [&str; 2] = ["All right. Go with yours, and make it work.", "I hear you. I still want it in."];
 
 /// What a point is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -626,7 +631,15 @@ pub fn weigh(w: &World, team: &GameTeam, n: &Next, side: usize, hc: usize, x: &W
     let way = -(x.way() as f64);
     let s = split(w, x.part);
     let men = match numbers(x.part, &s) {
-        Some(text) => Point { about: About::Men, text, by: CASE_MEN * clamp(way * s.z, -2.5, 2.5) },
+        Some(text) => Point {
+            about: About::Men,
+            text,
+            by: CASE_MEN * clamp(way * s.z, -2.5, 2.5),
+            says: [
+                "Your men are better your way, I can see that. Go with yours.",
+                "Your own numbers say I'm right. I want it in.",
+            ],
+        },
         None => {
             let fit = suits(team, n.level, x.part).map_or(0.0, |f| clamp(way * f, -2.0, 2.0));
             let suit = match (x.part, way * fit > 0.0) {
@@ -642,7 +655,8 @@ pub fn weigh(w: &World, team: &GameTeam, n: &Next, side: usize, hc: usize, x: &W
             } else {
                 "Too few snaps this season to say what suits your men.".to_string()
             };
-            Point { about: About::Men, text, by: CASE_SUITS * fit }
+            let says = ["Your men suit it your way. Go with yours.", "Your men suit it my way. I want it in."];
+            Point { about: About::Men, text, by: CASE_SUITS * fit, says }
         }
     };
     let season = match last_season(w) {
@@ -653,12 +667,19 @@ pub fn weigh(w: &World, team: &GameTeam, n: &Next, side: usize, hc: usize, x: &W
                 r if r <= -0.4 => format!("{at} fell short of its men last season."),
                 _ => format!("{at} did about what its men should last season."),
             };
-            Point { about: About::LastSeason, text, by: CASE_SEASON * clamp(r, -2.0, 2.0) }
+            let no = if here {
+                "I left that side alone last season. I want it in."
+            } else {
+                "Your side fell short where you were last season. I want it in."
+            };
+            let says = ["Your side earned it last season. Go with yours.", no];
+            Point { about: About::LastSeason, text, by: CASE_SEASON * clamp(r, -2.0, 2.0), says }
         }
         None => Point {
             about: About::LastSeason,
             text: "You ran no side last season, so there is nothing to point to.".into(),
             by: 0.0,
+            says: PLAIN,
         },
     };
     let t = trust(w);
@@ -666,6 +687,7 @@ pub fn weigh(w: &World, team: &GameTeam, n: &Next, side: usize, hc: usize, x: &W
         about: About::Trust,
         text: Team::seat(w).map_or_else(String::new, |x| boss::over_you(w, x).words),
         by: CASE_TRUST * (t - 0.5) / 0.15,
+        says: ["I trust you with it. Go with yours.", "I'm not there with you yet. I want it in."],
     };
     let mould = w.coaches[hc].style().mould;
     let himself = Point {
@@ -677,6 +699,7 @@ pub fn weigh(w: &World, team: &GameTeam, n: &Next, side: usize, hc: usize, x: &W
         }
         .into(),
         by: -CASE_HAND * (mould - 10.5) / 2.5,
+        says: PLAIN,
     };
     let steps = x.short(x.from).max(1.0);
     let mut points = vec![men, season, trusts, himself];
@@ -685,38 +708,23 @@ pub fn weigh(w: &World, team: &GameTeam, n: &Next, side: usize, hc: usize, x: &W
             about: About::Size,
             text: "It is a big change he asks for.".into(),
             by: -CASE_STEP * (steps - 1.0),
+            says: PLAIN,
         });
     }
     let odds = CASE_BASE + points.iter().map(|p| p.by).sum::<f64>();
     Weigh { chance: 1.0 / (1.0 + (-odds).exp()), points }
 }
 
-/// What he says to your case: the thing that weighed most his way or yours.
+/// What he says to your case: about the thing that weighed most his way or
+/// yours.
 fn answer_words(ans: Answer, x: &Wish, r: &Weigh) -> String {
-    let most = |way: f64| {
-        r.points
-            .iter()
-            .filter(|p| way * p.by >= 0.3)
-            .max_by(|a, b| (way * a.by).total_cmp(&(way * b.by)))
-            .map(|p| p.about)
+    let (k, way) = match ans {
+        Answer::Half => return format!("Meet me halfway: {}.", has(x.part, x.to)),
+        Answer::Yes => (0, 1.0),
+        Answer::No => (1, -1.0),
     };
-    match ans {
-        Answer::Yes => match most(1.0) {
-            Some(About::Men) => "Your men are better your way, I can see that. Go with yours.",
-            Some(About::LastSeason) => "Your side earned it last season. Go with yours.",
-            Some(About::Trust) => "I trust you with it. Go with yours.",
-            _ => "All right. Go with yours, and make it work.",
-        }
-        .into(),
-        Answer::Half => format!("Meet me halfway: {}.", has(x.part, x.to)),
-        Answer::No => match most(-1.0) {
-            Some(About::Men) => "Your own numbers say I'm right. I want it in.",
-            Some(About::LastSeason) => "I left that side alone last season. I want it in.",
-            Some(About::Trust) => "I'm not there with you yet. I want it in.",
-            _ => "I hear you. I still want it in.",
-        }
-        .into(),
-    }
+    let most = r.points.iter().filter(|p| way * p.by >= 0.3).max_by(|a, b| (way * a.by).total_cmp(&(way * b.by)));
+    most.map_or(PLAIN, |p| p.says)[k].to_string()
 }
 
 // ----------------------------------------------------------- the week's mornings
