@@ -8,6 +8,9 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1392 (25 Dec, shipped): the college sports law's rules, matched to its own text (PR #1657)
+**TLDR:** The college sports law's rules, matched to its own text
+
 ## 0.2.1391 (25 Dec, shipped): watch tab: no film control cut off (PR #1658)
 **TLDR:** Every control under a film can now be clicked, including full screen and all the camera views, on laptop-sized windows.
 - The controls move to a second line when the window is narrow. (PR #1658)
